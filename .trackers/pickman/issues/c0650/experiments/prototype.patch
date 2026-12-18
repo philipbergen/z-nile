@@ -1,0 +1,2090 @@
+diff --git a/pickman/skills/pickman-test/SKILL.md b/pickman/skills/pickman-test/SKILL.md
+index 86afa4bc72..0d67891ea9 100644
+--- a/pickman/skills/pickman-test/SKILL.md
++++ b/pickman/skills/pickman-test/SKILL.md
+@@ -37,6 +37,8 @@ The assertions are `toBe`, `toEqual` (deep), `toBeNear`, `toBeTruthy` and `toThr
+ 
+ **Running an adapter's real source**: `@tests/lib/fakeengine` loads an adapter from a built place (`luau.load` with a fake environment) and runs it against a fake engine: instances whose remotes and attributes come from that place, signals whose handlers run in coroutines, `task.*` on a fake clock, and the real Logic. It covers what the lobby adapters use (f0061's design lists the surface). A spec that needs more extends the fake, without making it accept less, or more, than it does now.
+ 
++**Pickman's two layouts** (c0650): until f0568 puts Pickman in the shared place, a spec that looks into the game place finds its parts through `@tests/lib/layout`, never by a literal path: `layout.get()` reads `default.project.json` once and gives the Logic root and require prefix, the remotes folder, the server and client folders and each side's entry (the legacy `Main` scripts, or f0568's `init` modules, which `layout.start` starts as their place does). A half-moved tree (both roots, neither, or entry files that do not match) is an error, never a fallback. The fake engine follows the built place it is given in the same way, and the lobby place keeps its own names.
++
+ ## Simulations (`@tests/lib/sim`)
+ `tests/lib/sim.luau` runs any **model** (`new(seed)`, `step(state, intents, tick)`, `observe(state)`, plus `name` and `tickRate`) for N ticks from a script of timed intents and expectations, and returns a trace. The game's Logic provides a model; `tests/fixtures/sim/walker.luau` is a small one.
+ 
+diff --git a/pickman/tests/acceptance/c0128/golden.spec.luau b/pickman/tests/acceptance/c0128/golden.spec.luau
+index 8437f36a1c..44f8396438 100644
+--- a/pickman/tests/acceptance/c0128/golden.spec.luau
++++ b/pickman/tests/acceptance/c0128/golden.spec.luau
+@@ -14,6 +14,9 @@
+ -- run `pin.digest` on the file's text. On a failure, titles.spec and guards.spec say which case moved or which guard
+ -- went, and a diff against narrowing.patch (and, for f0026's adapters.spec, c0380's prototype.patch) shows the rest;
+ -- this file says that nothing else did.
++-- c0650: both files are narrowed again for Pickman's layout (tests/lib/layout.luau: the Logic prefix, the remotes and
++-- the entries, before and after f0568), so D24 and D26 are the digests of that narrowing (c0650
++-- experiments/prototype.patch) on top of the ones above.
+ local fs = require("@lune/fs")
+ local pin = require("@tests/lib/pin")
+ local renamed = require("@tests/lib/renamed")
+@@ -24,10 +27,10 @@ local ROOT = "tests/" .. "acceptance/"
+ local F24 = ROOT .. renamed.id("f0024") .. "/adapter.spec.luau"
+ local F26 = ROOT .. renamed.id("f0026") .. "/adapters.spec.luau"
+ 
+-local D24 = "7f791c55bab7441df495cc59a1ed1989ff6daa6494e0719e748ef38bd66b992b"
++local D24 = "3ed3fe39959ff7ff3206ffb6d572a77fe8ee08e8943fd0e87d1804fb7575848f"
+ -- c0380: f0026 adapters pins its three board texts up to the level (f0186 adds the revives after it); D26 is the
+ -- digest of that narrowing (c0380 experiments/prototype.patch)
+-local D26 = "74cf2df8cb0b8ff0c468090186df3ea97447a1be72c1074756d8cfbe5a23651f"
++local D26 = "7393549f63c7da3a885b7edcd1ffb903be8e16d483cbfc2f6cb3c72e85c04bfe"
+ 
+ local function exactly24(text: string): boolean
+ 	return pin.digest(text) == D24
+diff --git a/pickman/tests/acceptance/c0129/submits.spec.luau b/pickman/tests/acceptance/c0129/submits.spec.luau
+index c3b722352d..5e2cfeb572 100644
+--- a/pickman/tests/acceptance/c0129/submits.spec.luau
++++ b/pickman/tests/acceptance/c0129/submits.spec.luau
+@@ -3,13 +3,15 @@
+ -- The real Submits source runs here on a small stub `game` (BindToClose only) with a stub HiscoreStore: its
+ -- public table is exactly ready, step, pending and close. It never references Hiscores.onAgain, and no
+ -- server source defines or calls a play-again hook any more. (AC2, onAgain staying, is onagain.spec.)
++-- c0650: Submits requires Hiscores by the prefix of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+ local Hiscores = require("@logic/Hiscores")
+ local fs = require("@lune/fs")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local t = require("@tests/lib/t")
+ 
+ local SUBMITS = "src/server/Submits.luau"
+-local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
++local LOGIC = layout.get().logic
+ 
+ local function source(path: string): string
+ 	return string.gsub(fs.readFile(path), "%-%-[^\n]*", "")
+diff --git a/pickman/tests/acceptance/c0164/walls.spec.luau b/pickman/tests/acceptance/c0164/walls.spec.luau
+index ac68d91ec8..be303f39ff 100644
+--- a/pickman/tests/acceptance/c0164/walls.spec.luau
++++ b/pickman/tests/acceptance/c0164/walls.spec.luau
+@@ -6,6 +6,8 @@
+ -- carrying every other frame field and checks that MazeView.edible and DangerHud.wallState get the frame's edible state and flash
+ -- once every frame. views.spec and the narrowed main-walls.spec are pinned whole: the SHA-256 of its exact text with item ids masked and line endings
+ -- made LF (lesson zz-test/narrowing-pins-the-whole-file), so nothing else in f0126's file moves.
++-- c0650: both files are narrowed again for Pickman's layout (tests/lib/layout.luau: the client entry is Main, or after
++-- f0568 the client's init module, whose frame handler sits one block in), so both digests move with that narrowing.
+ local fs = require("@lune/fs")
+ local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+@@ -13,8 +15,8 @@ local views: any = require("@tests/acceptance/f0126/views.spec")
+ 
+ local VIEWS = "tests/acceptance/f0126/views.spec.luau"
+ local WALLS = "tests/place/main-walls.spec.luau"
+-local WALLS_SHA = "62c230cca653e82bd9aa4891fafefe643b686d7b332c9de6ca8d01ee5175e1cb"
+-local SHA = "1d86569120dd8c67e398c256736534ba9e87ef9ca8bbae81680ebdfaab094dcd"
++local WALLS_SHA = "229f7a0a301e9e3e32012c7adf35c47136e765947679958b82231f9451d988f0"
++local SHA = "4ec2ff8a6caa457f95fb7eb0e06e2a78df462fe153c35ec3b8e0657e9e722f82"
+ local CASE =
+ 	"Main turns the walls and the radar green while the ghosts are edible, and blue again after, every frame"
+ 
+diff --git a/pickman/tests/acceptance/c0200/adapters.spec.luau b/pickman/tests/acceptance/c0200/adapters.spec.luau
+index 665d962e69..af289ad470 100644
+--- a/pickman/tests/acceptance/c0200/adapters.spec.luau
++++ b/pickman/tests/acceptance/c0200/adapters.spec.luau
+@@ -2,8 +2,11 @@
+ -- c0200 AC3: fakeengine serves @game/ReplicatedStorage/Arcade/Logic/Travel as @arcade/Logic/Travel,
+ -- rejects the deleted @game/ReplicatedStorage/Shared/Logic/Travel path, and runs the real Starts, LobbyView,
+ -- and Returns sources from the built places on arcade's Travel.
++-- c0650: the game place's Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before
++-- and after f0568.
+ local Travel = require("@arcade/Logic/Travel")
+ local fake = require("@tests/lib/fakeengine")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -62,7 +65,7 @@ return t.spec("c0200 adapters on arcade Travel", function(it)
+ 		local g = fake.server(gamePlace, { LobbyPlaceId = 4242 })
+ 		local p2 = fake.player(43)
+ 		g.here(p2)
+-		g.boot(sourceOf(gamePlace, { "ServerScriptService", "Server", "Returns" }), function(): boolean
++		g.boot(sourceOf(gamePlace, layout.under(layout.get().server, "Returns")), function(): boolean
+ 			return true
+ 		end)
+ 		g.fire("ToLobby", p2)
+diff --git a/pickman/tests/acceptance/c0200/narrowed.spec.luau b/pickman/tests/acceptance/c0200/narrowed.spec.luau
+index ed6f584935..c628a01b27 100644
+--- a/pickman/tests/acceptance/c0200/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0200/narrowed.spec.luau
+@@ -2,6 +2,8 @@
+ -- c0200 AC4 whole-file pin: every one of the 15 promoted acceptance specs narrowed onto @arcade/Logic/Travel is
+ -- pinned whole by the SHA-256 of its exact text (CRLF -> LF, item ids masked to "ID", no whitespace collapsed),
+ -- taken from c0200/experiments/prototype.patch on origin/main (after f0197 and f0199 landed, before c0198).
++-- c0650: twelve of them are narrowed again for Pickman's layout (tests/lib/layout.luau), so each of their digests is
++-- taken from c0650/experiments/prototype.patch; f0061's travel and lobby-run specs and f0148's lobby spec keep theirs.
+ local fs = require("@lune/fs")
+ local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+@@ -17,31 +19,31 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0061/lobby-place.spec.luau",
+-		sha = "e3aac1fab41a7422e1467359cae60ae6755b664705f3f0f993a05f88f1b42cb5",
++		sha = "ea5b764b8ceb61b92fac7e272d8a349d941e90283e68d4c742d169a85d630d84",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0065/place.spec.luau",
+-		sha = "fce0de6e5f2f750618d851ca694390d1b2e8cf46e0c416eb5d54ae3b578edb04",
++		sha = "aacafd3470738415702424a37eb4f945b89924e4db61db7abf0bdc9a2120433b",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0026/adapters.spec.luau",
+-		sha = "e5bb6eee3888408d70e2ae19d38075cc2b41961652a37647e275b39c892d969e",
++		sha = "e647aa7429b05278dd53f29e84d45ae477f5a7e53888fcf0eda8457ead68c41f",
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+-		sha = "c179533050f5a50ed1e288b752c390ab8967d44d87f0fc04a2969bd2f3defc39",
++		sha = "9c4b3dd3e074b85dc00de949f0b4b7bb94a1a5cfd6b20e8887da1109f9a72e6c",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0128/golden.spec.luau",
+-		sha = "3cb2662911a280aecf7dbb2ed4938f33d90c97d2ae7adfb99f9972a453eeac39",
++		sha = "8f56ea1dc9cfea95b4553b598df9f389d98636d0922a1f1ec8f5b83e633fcda4",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0380/narrowed.spec.luau",
+-		sha = "30e02fa90e095a6a21a3755b0deb891524d33928868316fe5c14116d219e00e1",
++		sha = "fb9cebb502a535bf85b7c675ea1cbdaa6abe433149841a6e105bb6bfd3db1399",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0126/views.spec.luau",
+-		sha = "1d86569120dd8c67e398c256736534ba9e87ef9ca8bbae81680ebdfaab094dcd",
++		sha = "4ec2ff8a6caa457f95fb7eb0e06e2a78df462fe153c35ec3b8e0657e9e722f82",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0148/lobby.spec.luau",
+@@ -49,23 +51,23 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0202/arrival.spec.luau",
+-		sha = "eeed4bbcca103ac832cd15563d9648b33b2fa1df101d004b69462ddc891216e1",
++		sha = "c97feee97b019b43d2a598837436a4f766e4b6dae4de7ea456fe63e010b25838",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0202/offer.spec.luau",
+-		sha = "a14934efc980f96ba192a86ff14751299bd4e110ed097982db55d2a23eaf1232",
++		sha = "6730b03fdf0ae935d2419688348797dbb82d064d1c25974dd4a3d0393d279d7b",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0202/lobby.spec.luau",
+-		sha = "0cbe9d7fa029d98b64c3d7e121277ed2ce87489e6723d889c7b534f2a5afffab",
++		sha = "42baf544c5c7dad92eed52aaecf36b9e93b199167bac51694cab9a59ee7b3399",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0202/records.spec.luau",
+-		sha = "2672bf63b95a3a25d9df608a7d9b3f2cd9f12d9c91329415e5a7b3ac7c7ad592",
++		sha = "de53af1cfb23a1528e1a3fd031dd133abacb639d830bab8df8393cfb79096fbf",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0202/status.spec.luau",
+-		sha = "12eef9a5fd276f21b96d455a51adc018715e1f58b378a2ebb6f22e7bd903b628",
++		sha = "8119799e1b35c6285985ce07001b9133985f72bbab4f409a73f86c4b29088a9d",
+ 	},
+ }
+ 
+diff --git a/pickman/tests/acceptance/c0200/place.spec.luau b/pickman/tests/acceptance/c0200/place.spec.luau
+index bd38656c99..5342e12d28 100644
+--- a/pickman/tests/acceptance/c0200/place.spec.luau
++++ b/pickman/tests/acceptance/c0200/place.spec.luau
+@@ -4,11 +4,15 @@
+ -- tests/unit/Travel are deleted; nothing in pickman/src/ names Shared/Logic/Travel or ./Travel; all four adapters
+ -- (Starts, LobbyView, Continues, Returns) require @game/ReplicatedStorage/Arcade/Logic/Travel and resolve to
+ -- ReplicatedStorage.Arcade.Logic.Travel in the built places; architecture.md drops Travel and records c0200.
++-- c0650: the game place's adapters are found where Pickman's layout keeps them (tests/lib/layout.luau), and its Logic
++-- root (Shared, or Pickman after f0568) is the one checked for a copy and named among the needles.
+ local fs = require("@lune/fs")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
++local PICKMAN = layout.get()
+ local lobbyPlace = place.load("lobby.project.json")
+ 
+ local function node(root: any, path: { string }): any
+@@ -59,11 +63,12 @@ end
+ 
+ return t.spec("c0200 Pickman's Travel is the arcade library's", function(it)
+ 	it("both places map arcade Travel and have no Shared Travel", function()
+-		for _, root in { gamePlace, lobbyPlace } do
++		for _, spot in { { gamePlace, PICKMAN.root }, { lobbyPlace, "Shared" } } :: { any } do
++			local root, shared = spot[1], spot[2]
+ 			local arcadeTravel = node(root, { "ReplicatedStorage", "Arcade", "Logic", "Travel" })
+ 			t.expect(arcadeTravel ~= nil).toBe(true)
+ 			t.expect(arcadeTravel.ClassName).toBe("ModuleScript")
+-			t.expect(node(root, { "ReplicatedStorage", "Shared", "Logic", "Travel" })).toBe(nil)
++			t.expect(node(root, { "ReplicatedStorage", shared, "Logic", "Travel" })).toBe(nil)
+ 		end
+ 	end)
+ 
+@@ -71,7 +76,9 @@ return t.spec("c0200 Pickman's Travel is the arcade library's", function(it)
+ 		t.expect(fs.isDir("src/shared/Logic/Travel")).toBe(false)
+ 		t.expect(fs.isDir("tests/unit/Travel")).toBe(false)
+ 		for path, text in files("src") do
+-			for _, needle in { "Shared/Logic/Travel", '"./Travel"', '"../Travel"' } do
++			for _, needle in
++				{ "Shared/Logic/Travel", '"./Travel"', '"../Travel"', `{PICKMAN.root}/Logic/Travel` }
++			do
+ 				if has(text, needle) then
+ 					error(`{path} still names {needle}`)
+ 				end
+@@ -83,8 +90,8 @@ return t.spec("c0200 Pickman's Travel is the arcade library's", function(it)
+ 		local spots: { { root: any, path: { string } } } = {
+ 			{ root = lobbyPlace, path = { "ServerScriptService", "Lobby", "Starts" } },
+ 			{ root = lobbyPlace, path = { "StarterPlayer", "StarterPlayerScripts", "Lobby", "LobbyView" } },
+-			{ root = gamePlace, path = { "ServerScriptService", "Server", "Continues" } },
+-			{ root = gamePlace, path = { "ServerScriptService", "Server", "Returns" } },
++			{ root = gamePlace, path = layout.under(PICKMAN.server, "Continues") },
++			{ root = gamePlace, path = layout.under(PICKMAN.server, "Returns") },
+ 		}
+ 		for _, spot in spots do
+ 			local target = node(spot.root, { "ReplicatedStorage", "Arcade", "Logic", "Travel" })
+diff --git a/pickman/tests/acceptance/c0202/arrival.spec.luau b/pickman/tests/acceptance/c0202/arrival.spec.luau
+index 7f66c37453..b798db1e90 100644
+--- a/pickman/tests/acceptance/c0202/arrival.spec.luau
++++ b/pickman/tests/acceptance/c0202/arrival.spec.luau
+@@ -4,12 +4,16 @@
+ -- holds whoever sold it: the free start due, a play bought on the portal or in the lobby, or the library's pass
+ -- (pickman/<user id>); anything else is refused and sent back to LobbyPlaceId, kicked when that fails. A claim
+ -- that fails plays. The place installs the library's Receipts once.
++-- c0650: Continues is found in the server folder of Pickman's layout (tests/lib/layout.luau), its Logic requires
++-- are served under the layout's root, and f0568's namespaced game place has its own remotes in
++-- ReplicatedStorage.Pickman.Remotes (the lobby's stay in ReplicatedStorage.Remotes), before and after f0568.
+ local Game = require("@logic/Game")
+ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
+ local Travel = require("@arcade/Logic/Travel")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -29,7 +33,8 @@ end
+ local CATALOG = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Catalog" })
+ local WALLET = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Wallet" })
+ local RECEIPTS = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Receipts" })
+-local CONTINUES = sourceAt(gamePlace, { "ServerScriptService", "Server", "Continues" })
++local PICKMAN = layout.get()
++local CONTINUES = sourceAt(gamePlace, layout.under(PICKMAN.server, "Continues"))
+ 
+ local NOW = 1792108800
+ local STORE, TEST_STORE = "PaidPlay", "PaidPlayTest" -- Pickman's records (f0145's names, f0201's catalog)
+@@ -169,6 +174,20 @@ local function world(mode: any?, shared: any?): any
+ 		r.Name = name
+ 		r.Parent = remotes
+ 	end
++	local own = remotes -- the game place's remotes folder
++	if PICKMAN.namespaced then
++		local folder = node("Folder")
++		folder.Name = "Pickman"
++		folder.Parent = replicated
++		own = node("Folder")
++		own.Name = "Remotes"
++		own.Parent = folder
++		for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++			local r = node("RemoteEvent")
++			r.Name = name
++			r.Parent = own
++		end
++	end
+ 
+ 	local marketplace: any = setmetatable({
+ 		PromptProductPurchase = function(_: any, player: any, id: number)
+@@ -304,6 +323,7 @@ local function world(mode: any?, shared: any?): any
+ 			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			or string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
+ 		if name then
+ 			return (require :: any)("@logic/" .. name)
+ 		end
+@@ -414,7 +434,7 @@ local function world(mode: any?, shared: any?): any
+ 		initFailed.fire(p)
+ 	end
+ 	w.remote = function(name: string): any
+-		local r = remotes:FindFirstChild(name)
++		local r = own:FindFirstChild(name) or remotes:FindFirstChild(name)
+ 		if r == nil then
+ 			local folder = replicated:FindFirstChild("ArcadePaidPlay")
+ 			r = folder and folder:FindFirstChild(name)
+diff --git a/pickman/tests/acceptance/c0202/clients.spec.luau b/pickman/tests/acceptance/c0202/clients.spec.luau
+index 015f171c9a..a16d613538 100644
+--- a/pickman/tests/acceptance/c0202/clients.spec.luau
++++ b/pickman/tests/acceptance/c0202/clients.spec.luau
+@@ -6,15 +6,20 @@
+ -- screen, keeps its keys (Return, KeypadEnter, ButtonA ask; Backspace, ButtonB decline; passed on outside the offer)
+ -- and does nothing on a tap of its buttons while the library's screen is open over them. PayView draws the line from
+ -- the library's status and Prices, as rich text, and boots the library's screen.
++-- c0650: OfferView is found in the client folder of Pickman's layout (tests/lib/layout.luau), and the stub client, which
++-- runs the lobby's PayView too, serves Logic under the layout's prefix and the remotes where the layout keeps them
++-- besides the lobby's, before and after f0568.
+ local Flow = require("@logic/Flow")
+ local Lobby = require("@logic/Lobby")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
++local PICKMAN = layout.get()
+ local lobbyPlace = place.load("lobby.project.json")
+ 
+ local NOW = 1792108800
+@@ -140,12 +145,12 @@ local function client(root: any, path: { string }): any
+ 			},
+ 		},
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, _n: string): any
+-				return {
++			WaitForChild = function(_: any, n: string): any
++				return layout.nest(PICKMAN, n, {
+ 					WaitForChild = function(_: any, name: string): any
+ 						return assert(remotes[name], name)
+ 					end,
+-				}
++				})
+ 			end,
+ 		},
+ 	}
+@@ -197,6 +202,7 @@ local function client(root: any, path: { string }): any
+ 			return Prices
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			or string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
+ 		return (require :: any)("@logic/" .. assert(name, `stub: no module for {spec}`))
+ 	end
+ 	local view = luau.load(sourceAt(root, path), { environment = env, debugName = path[#path] })() :: any
+@@ -206,7 +212,7 @@ local function client(root: any, path: { string }): any
+ end
+ 
+ local function offerView(): any
+-	return client(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "OfferView" })
++	return client(gamePlace, layout.under(PICKMAN.client, "OfferView"))
+ end
+ 
+ local function continues(w: any): { any }
+diff --git a/pickman/tests/acceptance/c0202/lobby.spec.luau b/pickman/tests/acceptance/c0202/lobby.spec.luau
+index 6a7f79a158..02da4aed7d 100644
+--- a/pickman/tests/acceptance/c0202/lobby.spec.luau
++++ b/pickman/tests/acceptance/c0202/lobby.spec.luau
+@@ -3,12 +3,16 @@
+ -- play held goes (the arrival charges), none opens Pickman's play product, a grant starts the game at once, a read
+ -- that answers down goes and leaves the library's pass, which the game place's arrival takes; a press during a
+ -- read is dropped; a press while the test screen is open opens no second one; Receipts is installed once.
++-- c0650: Continues is found in the server folder of Pickman's layout (tests/lib/layout.luau), its Logic requires
++-- are served under the layout's root, and f0568's namespaced game place has its own remotes in
++-- ReplicatedStorage.Pickman.Remotes (the lobby's stay in ReplicatedStorage.Remotes), before and after f0568.
+ local Game = require("@logic/Game")
+ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
+ local Travel = require("@arcade/Logic/Travel")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -28,7 +32,8 @@ end
+ local CATALOG = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Catalog" })
+ local WALLET = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Wallet" })
+ local RECEIPTS = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Receipts" })
+-local CONTINUES = sourceAt(gamePlace, { "ServerScriptService", "Server", "Continues" })
++local PICKMAN = layout.get()
++local CONTINUES = sourceAt(gamePlace, layout.under(PICKMAN.server, "Continues"))
+ 
+ local NOW = 1792108800
+ local STORE, TEST_STORE = "PaidPlay", "PaidPlayTest" -- Pickman's records (f0145's names, f0201's catalog)
+@@ -168,6 +173,20 @@ local function world(mode: any?, shared: any?): any
+ 		r.Name = name
+ 		r.Parent = remotes
+ 	end
++	local own = remotes -- the game place's remotes folder
++	if PICKMAN.namespaced then
++		local folder = node("Folder")
++		folder.Name = "Pickman"
++		folder.Parent = replicated
++		own = node("Folder")
++		own.Name = "Remotes"
++		own.Parent = folder
++		for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++			local r = node("RemoteEvent")
++			r.Name = name
++			r.Parent = own
++		end
++	end
+ 
+ 	local marketplace: any = setmetatable({
+ 		PromptProductPurchase = function(_: any, player: any, id: number)
+@@ -303,6 +322,7 @@ local function world(mode: any?, shared: any?): any
+ 			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			or string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
+ 		if name then
+ 			return (require :: any)("@logic/" .. name)
+ 		end
+@@ -413,7 +433,7 @@ local function world(mode: any?, shared: any?): any
+ 		initFailed.fire(p)
+ 	end
+ 	w.remote = function(name: string): any
+-		local r = remotes:FindFirstChild(name)
++		local r = own:FindFirstChild(name) or remotes:FindFirstChild(name)
+ 		if r == nil then
+ 			local folder = replicated:FindFirstChild("ArcadePaidPlay")
+ 			r = folder and folder:FindFirstChild(name)
+diff --git a/pickman/tests/acceptance/c0202/offer.spec.luau b/pickman/tests/acceptance/c0202/offer.spec.luau
+index 85dc0b814c..05d9d486a8 100644
+--- a/pickman/tests/acceptance/c0202/offer.spec.luau
++++ b/pickman/tests/acceptance/c0202/offer.spec.luau
+@@ -4,12 +4,16 @@
+ -- screen live, the library's test screen in test mode) and holds the countdown; a receipt continues; a closed
+ -- screen releases; a closed server sells nothing; a decline or a leave during the write gives the revive back;
+ -- one write in flight; a revive bought within the library's USE_SECONDS of a use is used when the span ends.
++-- c0650: Continues is found in the server folder of Pickman's layout (tests/lib/layout.luau), its Logic requires
++-- are served under the layout's root, and f0568's namespaced game place has its own remotes in
++-- ReplicatedStorage.Pickman.Remotes (the lobby's stay in ReplicatedStorage.Remotes), before and after f0568.
+ local Game = require("@logic/Game")
+ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
+ local Travel = require("@arcade/Logic/Travel")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -29,7 +33,8 @@ end
+ local CATALOG = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Catalog" })
+ local WALLET = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Wallet" })
+ local RECEIPTS = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Receipts" })
+-local CONTINUES = sourceAt(gamePlace, { "ServerScriptService", "Server", "Continues" })
++local PICKMAN = layout.get()
++local CONTINUES = sourceAt(gamePlace, layout.under(PICKMAN.server, "Continues"))
+ 
+ local NOW = 1792108800
+ local STORE, TEST_STORE = "PaidPlay", "PaidPlayTest" -- Pickman's records (f0145's names, f0201's catalog)
+@@ -169,6 +174,20 @@ local function world(mode: any?, shared: any?): any
+ 		r.Name = name
+ 		r.Parent = remotes
+ 	end
++	local own = remotes -- the game place's remotes folder
++	if PICKMAN.namespaced then
++		local folder = node("Folder")
++		folder.Name = "Pickman"
++		folder.Parent = replicated
++		own = node("Folder")
++		own.Name = "Remotes"
++		own.Parent = folder
++		for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++			local r = node("RemoteEvent")
++			r.Name = name
++			r.Parent = own
++		end
++	end
+ 
+ 	local marketplace: any = setmetatable({
+ 		PromptProductPurchase = function(_: any, player: any, id: number)
+@@ -304,6 +323,7 @@ local function world(mode: any?, shared: any?): any
+ 			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			or string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
+ 		if name then
+ 			return (require :: any)("@logic/" .. name)
+ 		end
+@@ -414,7 +434,7 @@ local function world(mode: any?, shared: any?): any
+ 		initFailed.fire(p)
+ 	end
+ 	w.remote = function(name: string): any
+-		local r = remotes:FindFirstChild(name)
++		local r = own:FindFirstChild(name) or remotes:FindFirstChild(name)
+ 		if r == nil then
+ 			local folder = replicated:FindFirstChild("ArcadePaidPlay")
+ 			r = folder and folder:FindFirstChild(name)
+diff --git a/pickman/tests/acceptance/c0202/place.spec.luau b/pickman/tests/acceptance/c0202/place.spec.luau
+index 78a10848b6..94cf074506 100644
+--- a/pickman/tests/acceptance/c0202/place.spec.luau
++++ b/pickman/tests/acceptance/c0202/place.spec.luau
+@@ -6,11 +6,15 @@
+ -- Receipts, and the clients boot the library's test screen. architecture.md no longer declares Pay, and
+ -- game-design.md states that Pickman runs on the arcade's paid play and what its arrival takes. Source pins are read
+ -- with comments removed; what they leave to the running cases: everything the adapters do (AC1 to AC5).
++-- c0650: the game place's parts are found where Pickman's layout keeps them (tests/lib/layout.luau): its Logic root
++-- (Shared, or Pickman after f0568) is checked for the copies and named among the needles, before and after f0568.
+ local fs = require("@lune/fs")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
++local PICKMAN = layout.get()
+ local lobbyPlace = place.load("lobby.project.json")
+ 
+ local function node(root: any, path: { string }): any
+@@ -72,13 +76,23 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
+ 			t.expect(fs.isDir("tests/unit/Pay")).toBe(false)
+ 			t.expect(fs.isFile("src/shared/Purchases.luau")).toBe(false)
+ 			t.expect(fs.isFile("src/shared/TestPurchase.luau")).toBe(false)
+-			for _, root in { gamePlace, lobbyPlace } do
+-				t.expect(node(root, { "ReplicatedStorage", "Shared", "Logic", "Pay" })).toBe(nil)
+-				t.expect(node(root, { "ReplicatedStorage", "Shared", "Purchases" })).toBe(nil)
+-				t.expect(node(root, { "ReplicatedStorage", "Shared", "TestPurchase" })).toBe(nil)
++			for _, spot in { { gamePlace, PICKMAN.root }, { lobbyPlace, "Shared" } } :: { any } do
++				local root, shared = spot[1], spot[2]
++				t.expect(node(root, { "ReplicatedStorage", shared, "Logic", "Pay" })).toBe(nil)
++				t.expect(node(root, { "ReplicatedStorage", shared, "Purchases" })).toBe(nil)
++				t.expect(node(root, { "ReplicatedStorage", shared, "TestPurchase" })).toBe(nil)
+ 			end
++			local own = { `{PICKMAN.root}/Purchases`, `{PICKMAN.root}/TestPurchase` }
+ 			for path, text in files("src") do
+-				for _, needle in { "Logic/Pay", "Shared/Purchases", "Shared/TestPurchase", "ProcessReceipt" } do
++				for _, needle in
++					{
++						"Logic/Pay",
++						"Shared/Purchases",
++						"Shared/TestPurchase",
++						"ProcessReceipt",
++						table.unpack(own),
++					}
++				do
+ 					if has(text, needle) then
+ 						error(`{path} names {needle}`)
+ 					end
+@@ -97,7 +111,7 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
+ 		function()
+ 			for _, spot in
+ 				{
+-					{ gamePlace, { "ServerScriptService", "Server", "Continues" } },
++					{ gamePlace, layout.under(PICKMAN.server, "Continues") },
+ 					{ lobbyPlace, { "ServerScriptService", "Lobby", "Paid" } },
+ 				} :: { any }
+ 			do
+@@ -113,7 +127,7 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
+ 	it("both clients boot the library's test screen", function()
+ 		for _, spot in
+ 			{
+-				{ gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "OfferView" } },
++				{ gamePlace, layout.under(PICKMAN.client, "OfferView") },
+ 				{ lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby", "PayView" } },
+ 			} :: { any }
+ 		do
+diff --git a/pickman/tests/acceptance/c0202/records.spec.luau b/pickman/tests/acceptance/c0202/records.spec.luau
+index 51397ca7d5..077f9308e3 100644
+--- a/pickman/tests/acceptance/c0202/records.spec.luau
++++ b/pickman/tests/acceptance/c0202/records.spec.luau
+@@ -3,12 +3,16 @@
+ -- (PaidPlay, PaidPlayTest) and the record shape { free, plays, continues, receipts }: a record f0145 wrote is
+ -- used as it was, a receipt it granted is not granted again, its free hour holds, its test credits stay in test
+ -- mode, and every record the new build writes has exactly f0145's four fields.
++-- c0650: Continues is found in the server folder of Pickman's layout (tests/lib/layout.luau), its Logic requires
++-- are served under the layout's root, and f0568's namespaced game place has its own remotes in
++-- ReplicatedStorage.Pickman.Remotes (the lobby's stay in ReplicatedStorage.Remotes), before and after f0568.
+ local Game = require("@logic/Game")
+ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
+ local Travel = require("@arcade/Logic/Travel")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -28,7 +32,8 @@ end
+ local CATALOG = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Catalog" })
+ local WALLET = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Wallet" })
+ local RECEIPTS = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Receipts" })
+-local CONTINUES = sourceAt(gamePlace, { "ServerScriptService", "Server", "Continues" })
++local PICKMAN = layout.get()
++local CONTINUES = sourceAt(gamePlace, layout.under(PICKMAN.server, "Continues"))
+ 
+ local NOW = 1792108800
+ local STORE, TEST_STORE = "PaidPlay", "PaidPlayTest" -- Pickman's records (f0145's names, f0201's catalog)
+@@ -168,6 +173,20 @@ local function world(mode: any?, shared: any?): any
+ 		r.Name = name
+ 		r.Parent = remotes
+ 	end
++	local own = remotes -- the game place's remotes folder
++	if PICKMAN.namespaced then
++		local folder = node("Folder")
++		folder.Name = "Pickman"
++		folder.Parent = replicated
++		own = node("Folder")
++		own.Name = "Remotes"
++		own.Parent = folder
++		for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++			local r = node("RemoteEvent")
++			r.Name = name
++			r.Parent = own
++		end
++	end
+ 
+ 	local marketplace: any = setmetatable({
+ 		PromptProductPurchase = function(_: any, player: any, id: number)
+@@ -303,6 +322,7 @@ local function world(mode: any?, shared: any?): any
+ 			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			or string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
+ 		if name then
+ 			return (require :: any)("@logic/" .. name)
+ 		end
+@@ -413,7 +433,7 @@ local function world(mode: any?, shared: any?): any
+ 		initFailed.fire(p)
+ 	end
+ 	w.remote = function(name: string): any
+-		local r = remotes:FindFirstChild(name)
++		local r = own:FindFirstChild(name) or remotes:FindFirstChild(name)
+ 		if r == nil then
+ 			local folder = replicated:FindFirstChild("ArcadePaidPlay")
+ 			r = folder and folder:FindFirstChild(name)
+diff --git a/pickman/tests/acceptance/c0202/status.spec.luau b/pickman/tests/acceptance/c0202/status.spec.luau
+index 3d8f4d20d3..47ce4d4c6c 100644
+--- a/pickman/tests/acceptance/c0202/status.spec.luau
++++ b/pickman/tests/acceptance/c0202/status.spec.luau
+@@ -5,12 +5,16 @@
+ -- on every path that lets a player play (no status after a failed claim) and what the player holds after every
+ -- record it writes or hears; a test confirm whose grant or revive write fails releases the countdown at once; a
+ -- confirm with no screen open leaves every other hold; a Studio play with nothing to pay with plays.
++-- c0650: Continues is found in the server folder of Pickman's layout (tests/lib/layout.luau), its Logic requires
++-- are served under the layout's root, and f0568's namespaced game place has its own remotes in
++-- ReplicatedStorage.Pickman.Remotes (the lobby's stay in ReplicatedStorage.Remotes), before and after f0568.
+ local Game = require("@logic/Game")
+ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
+ local Travel = require("@arcade/Logic/Travel")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -30,7 +34,8 @@ end
+ local CATALOG = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Catalog" })
+ local WALLET = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Wallet" })
+ local RECEIPTS = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Receipts" })
+-local CONTINUES = sourceAt(gamePlace, { "ServerScriptService", "Server", "Continues" })
++local PICKMAN = layout.get()
++local CONTINUES = sourceAt(gamePlace, layout.under(PICKMAN.server, "Continues"))
+ 
+ local NOW = 1792108800
+ local STORE, TEST_STORE = "PaidPlay", "PaidPlayTest" -- Pickman's records (f0145's names, f0201's catalog)
+@@ -170,6 +175,20 @@ local function world(mode: any?, shared: any?): any
+ 		r.Name = name
+ 		r.Parent = remotes
+ 	end
++	local own = remotes -- the game place's remotes folder
++	if PICKMAN.namespaced then
++		local folder = node("Folder")
++		folder.Name = "Pickman"
++		folder.Parent = replicated
++		own = node("Folder")
++		own.Name = "Remotes"
++		own.Parent = folder
++		for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++			local r = node("RemoteEvent")
++			r.Name = name
++			r.Parent = own
++		end
++	end
+ 
+ 	local marketplace: any = setmetatable({
+ 		PromptProductPurchase = function(_: any, player: any, id: number)
+@@ -305,6 +324,7 @@ local function world(mode: any?, shared: any?): any
+ 			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			or string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
+ 		if name then
+ 			return (require :: any)("@logic/" .. name)
+ 		end
+@@ -415,7 +435,7 @@ local function world(mode: any?, shared: any?): any
+ 		initFailed.fire(p)
+ 	end
+ 	w.remote = function(name: string): any
+-		local r = remotes:FindFirstChild(name)
++		local r = own:FindFirstChild(name) or remotes:FindFirstChild(name)
+ 		if r == nil then
+ 			local folder = replicated:FindFirstChild("ArcadePaidPlay")
+ 			r = folder and folder:FindFirstChild(name)
+diff --git a/pickman/tests/acceptance/c0380/narrowed.spec.luau b/pickman/tests/acceptance/c0380/narrowed.spec.luau
+index ceebdd83f0..b70a3eea2f 100644
+--- a/pickman/tests/acceptance/c0380/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0380/narrowed.spec.luau
+@@ -10,6 +10,9 @@
+ -- c0176's model). This spec reads the files as text: any later change to one of them must update its digest here
+ -- (`exact` the file's text, then `serde.hash("sha256", …)`). That the files pass, before and after f0186, is their own
+ -- runs (AC2; E2 and E3 on the prototypes).
++-- c0650: d0124's and f0026's adapters specs, f0145's place spec and c0128's golden spec are narrowed again for
++-- Pickman's layout (tests/lib/layout.luau), so their digests here, and c0128's digest of f0026's file, move with it;
++-- no board text, cut or removed pin changes.
+ local fs = require("@lune/fs")
+ local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+@@ -25,12 +28,12 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+-		sha = "c179533050f5a50ed1e288b752c390ab8967d44d87f0fc04a2969bd2f3defc39",
++		sha = "9c4b3dd3e074b85dc00de949f0b4b7bb94a1a5cfd6b20e8887da1109f9a72e6c",
+ 		cuts = 2,
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0026/adapters.spec.luau",
+-		sha = "e5bb6eee3888408d70e2ae19d38075cc2b41961652a37647e275b39c892d969e",
++		sha = "e647aa7429b05278dd53f29e84d45ae477f5a7e53888fcf0eda8457ead68c41f",
+ 		cuts = 3,
+ 	},
+ 	{
+@@ -62,20 +65,21 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ 	{
+ 		path = "tests/acceptance/f0145/place.spec.luau",
+ 		-- c0202: architecture.md's Pay row and Lobby -> Pay are no longer pinned (paid play is the library's)
+-		sha = "97e7ab1d01e36769c8b8fec8ea5de70b43ab401a37610589001011daf68bc5eb",
++		sha = "39b8b747a48d859585a2eb00f624eaa4583ddd459dbc4a04fa4eb8d02a73a877",
+ 		cuts = 0,
+ 	},
+ 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
+ 	{
+ 		path = "tests/acceptance/c0128/golden.spec.luau",
+-		sha = "3cb2662911a280aecf7dbb2ed4938f33d90c97d2ae7adfb99f9972a453eeac39",
++		sha = "8f56ea1dc9cfea95b4553b598df9f389d98636d0922a1f1ec8f5b83e633fcda4",
+ 		cuts = 0,
+ 	},
+ }
+ 
+--- c0128's digest of f0026's adapters.spec before the narrowing, and after it (c0128's own normalisation)
++-- c0128's digest of f0026's adapters.spec before the narrowing, and after it (c0128's own normalisation; c0650: after
++-- c0650's narrowing on top of it)
+ local OLD_D26 = "744eeb0f1d525ee47f52c01dd8cab3c4bcd511fd2edf28919f894712f64cbfc6"
+-local NEW_D26 = "74cf2df8cb0b8ff0c468090186df3ea97447a1be72c1074756d8cfbe5a23651f"
++local NEW_D26 = "7393549f63c7da3a885b7edcd1ffb903be8e16d483cbfc2f6cb3c72e85c04bfe"
+ 
+ -- the one cut every narrowed file defines, word for word
+ local HELPER = [[
+diff --git a/pickman/tests/acceptance/d0124/adapters.spec.luau b/pickman/tests/acceptance/d0124/adapters.spec.luau
+index fa17a3006b..a2efecdd41 100644
+--- a/pickman/tests/acceptance/d0124/adapters.spec.luau
++++ b/pickman/tests/acceptance/d0124/adapters.spec.luau
+@@ -3,17 +3,23 @@
+ -- engine. One stub DataStoreService serves the game server (HiscoreStore) and the lobby (Boards), so a run written
+ -- by one is read back by the other. The stub copies every value it stores or returns, as the engine serializes,
+ -- and an UpdateAsync whose transform returns nil changes nothing.
++-- c0650: the game's adapters (HiscoreStore, Ranks, FlowView) get their Logic under the prefix of Pickman's layout
++-- (tests/lib/layout.luau) and their remotes where it keeps them; the lobby's keep ReplicatedStorage.Shared and
++-- ReplicatedStorage.Remotes, before and after f0568.
+ local Flow = require("@logic/Flow")
+ local Hiscores = require("@logic/Hiscores")
+ local Lobby = require("@logic/Lobby")
+ local Pad = require("@logic/Pad")
+ local Travel = require("@arcade/Logic/Travel")
+ local fs = require("@lune/fs")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local t = require("@tests/lib/t")
+ 
+ local H = Hiscores :: any
+ local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
++local PICKMAN = layout.get()
++local GAME = PICKMAN.logic -- the game's Logic prefix (c0650)
+ 
+ -- c0380: what follows the level changes (f0145's lives, then f0186's revives), so a board's lines are pinned up to
+ -- the level: each line of `text` that is the line `want` has there, or starts with it and a space, is cut back to it;
+@@ -157,6 +163,14 @@ local function child(parent: any, className: string, name: string): any
+ 	return n
+ end
+ 
++-- c0650: the game's remotes folder under a stub ReplicatedStorage, where Pickman's layout keeps it
++local function gameRemotes(storage: any): any
++	if PICKMAN.namespaced then
++		return child(child(storage, "Folder", "Pickman"), "Folder", "Remotes")
++	end
++	return child(storage, "Folder", "Remotes")
++end
++
+ local function proxyEnum(): any
+ 	return setmetatable({}, {
+ 		__index = function(_: any, group: string): any
+@@ -181,10 +195,14 @@ local function env(services: { [string]: any }, modules: { [string]: any }, extr
+ 		},
+ 		require = function(spec: string): any
+ 			local found = modules[spec]
+-			if found == nil and string.sub(spec, 1, #LOGIC) == LOGIC then
++			local prefix = if string.sub(spec, 1, #LOGIC) == LOGIC
++				then LOGIC
++				elseif string.sub(spec, 1, #GAME) == GAME then GAME
++				else nil
++			if found == nil and prefix ~= nil then
+ 				-- a Logic feature nobody stubbed is loaded as itself, so a later one-line require in an adapter keeps
+ 				-- these cases green (pickman-test/stub-loaders-fall-back); siblings and services still fail loudly
+-				found = (require :: any)("@logic/" .. string.sub(spec, #LOGIC + 1))
++				found = (require :: any)("@logic/" .. string.sub(spec, #prefix + 1))
+ 			end
+ 			assert(found ~= nil, `stub: no module for {spec}`)
+ 			return found
+@@ -398,7 +416,7 @@ local function world(): World
+ 		end,
+ 	}
+ 	-- the game server's store adapter
+-	local gameEnv = env({ DataStoreService = dataStores }, { [LOGIC .. "Hiscores"] = Hiscores }, {
++	local gameEnv = env({ DataStoreService = dataStores }, { [GAME .. "Hiscores"] = Hiscores }, {
+ 		task = {
+ 			spawn = function(fn: () -> ())
+ 				fn()
+@@ -791,7 +809,7 @@ return t.spec("d0124 adapters", function(it)
+ 	-- AC4 (adapter part) ---------------------------------------------------------------------------------------------
+ 	it("Ranks sends the place, or the miss, to a player still in the game", function()
+ 		local storage = node("ReplicatedStorage")
+-		child(storage, "Folder", "Remotes")
++		local remotes = gameRemotes(storage)
+ 		local players = node("Players")
+ 		local one = child(players, "Player", "One")
+ 		one.UserId = 1
+@@ -809,7 +827,7 @@ return t.spec("d0124 adapters", function(it)
+ 				},
+ 			})
+ 		).start()
+-		local remote = storage.Remotes:FindFirstChild("Rank")
++		local remote = remotes:FindFirstChild("Rank")
+ 		hear("1", 1, nil, 10)
+ 		hear("1", 2, 3, nil)
+ 		t.expect(#remote.toClient).toBe(2)
+@@ -821,7 +839,7 @@ return t.spec("d0124 adapters", function(it)
+ 
+ 	it("FlowView shows a heard miss and a heard place on the game-over overlay", function()
+ 		local storage = node("ReplicatedStorage")
+-		local remotes = child(storage, "Folder", "Remotes")
++		local remotes = gameRemotes(storage)
+ 		child(remotes, "RemoteEvent", "ToLobby")
+ 		child(remotes, "RemoteEvent", "LobbyStatus")
+ 		local rank = child(remotes, "RemoteEvent", "Rank")
+@@ -833,7 +851,7 @@ return t.spec("d0124 adapters", function(it)
+ 				ContextActionService = { BindAction = function() end },
+ 				Players = { LocalPlayer = localPlayer },
+ 				ReplicatedStorage = storage,
+-			}, { [LOGIC .. "Flow"] = Flow, [LOGIC .. "Pad"] = Pad })
++			}, { [GAME .. "Flow"] = Flow, [GAME .. "Pad"] = Pad })
+ 		)
+ 		view.start()
+ 		local function label(): any
+diff --git a/pickman/tests/acceptance/f0024/adapter.spec.luau b/pickman/tests/acceptance/f0024/adapter.spec.luau
+index 4dcd3dd8ae..ea35164d0d 100644
+--- a/pickman/tests/acceptance/f0024/adapter.spec.luau
++++ b/pickman/tests/acceptance/f0024/adapter.spec.luau
+@@ -4,14 +4,16 @@
+ -- stub `game` (its own small stub, not tests/lib/fakeengine): a DataStoreService whose UpdateAsync stores
+ -- whatever the transform returns, an immediate task.spawn, and a fixed os.time. Both files are absent until
+ -- the raft builds them, so this fails on the missing file.
++-- c0650: the adapter requires Hiscores by the prefix of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+ local Hiscores = require("@logic/Hiscores")
+ local fs = require("@lune/fs")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local t = require("@tests/lib/t")
+ 
+ local LOGIC = "src/shared/Logic/Hiscores/init.luau"
+ local ADAPTER = "src/server/HiscoreStore.luau"
+-local HISCORES = "@game/ReplicatedStorage/Shared/Logic/Hiscores"
++local HISCORES = layout.get().logic .. "Hiscores"
+ 
+ local FRI = 1792108800
+ 
+diff --git a/pickman/tests/acceptance/f0025/sessions.spec.luau b/pickman/tests/acceptance/f0025/sessions.spec.luau
+index 86bded29e2..6c42161d52 100644
+--- a/pickman/tests/acceptance/f0025/sessions.spec.luau
++++ b/pickman/tests/acceptance/f0025/sessions.spec.luau
+@@ -5,16 +5,21 @@
+ -- the player is still in the game, and parks a departed session until the runs let it go. Submits turns those
+ -- events into one HiscoreStore.submit per run through Hiscores. Sessions requires only Maze and Session, so
+ -- f0065's boot of it (no runs) behaves as today. Session itself is a spy here: its step returns scripted events.
++-- c0650: the Logic prefix, the remotes folder and the server entry (Main, or f0568's init module, which starts Sessions
++-- with Submits and the host's admission, f0568 R6) follow Pickman's layout (tests/lib/layout.luau), before and after
++-- f0568.
+ local Hiscores = require("@logic/Hiscores")
+ local Maze = require("@logic/Maze")
+ local Session = require("@logic/Session")
+ local fs = require("@lune/fs")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local t = require("@tests/lib/t")
+ 
+ local SESSIONS = "src/server/Sessions.luau"
+ local SUBMITS = "src/server/Submits.luau"
+-local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
++local PICKMAN = layout.get()
++local LOGIC = PICKMAN.logic
+ local ONE = 1 / Session.STEP_RATE
+ 
+ local function source(path: string): string
+@@ -118,7 +123,11 @@ local function world(runs: string): World
+ 	w.playersService = { PlayerRemoving = signal(), PlayerAdded = signal() }
+ 	local services: { [string]: any } = {
+ 		Players = w.playersService,
+-		ReplicatedStorage = folder({ Remotes = folder(w.remotes) }),
++		ReplicatedStorage = folder(
++			if PICKMAN.namespaced
++				then { Pickman = folder({ Remotes = folder(w.remotes) }) }
++				else { Remotes = folder(w.remotes) }
++		),
+ 		RunService = { Heartbeat = w.heartbeat },
+ 	}
+ 	local spy = setmetatable({
+@@ -341,8 +350,10 @@ return t.spec("f0025 Sessions wiring", function(it)
+ 	end)
+ 
+ 	it("the server's Main starts Sessions with Submits as its runs", function()
+-		local main = source("src/server/Main.server.luau")
+-		local call = "%.start%(%s*" .. "req" .. 'uire%(%s*"%./Submits"%s*%)%s*%)'
++		local main = source(PICKMAN.serverMainFile)
++		local call = if PICKMAN.namespaced
++			then "%.start%(%s*" .. "req" .. 'uire%(%s*"@self/Submits"%s*%)%s*,%s*context%.admitted%s*%)'
++			else "%.start%(%s*" .. "req" .. 'uire%(%s*"%./Submits"%s*%)%s*%)'
+ 		t.expect(string.find(main, call) ~= nil).toBe(true)
+ 	end)
+ 
+diff --git a/pickman/tests/acceptance/f0026/adapters.spec.luau b/pickman/tests/acceptance/f0026/adapters.spec.luau
+index 4abcadff36..3a8a5d8f76 100644
+--- a/pickman/tests/acceptance/f0026/adapters.spec.luau
++++ b/pickman/tests/acceptance/f0026/adapters.spec.luau
+@@ -5,10 +5,13 @@
+ -- the requests that arrive while it is under way; LobbyView asks again only after a failed answer; Ranks sends
+ -- only to a player still in the game. The lobby boot path and FlowView's empty FireServer stay as the promoted
+ -- specs pin them.
++-- c0650: the game's remotes (in its project file and under the stub ReplicatedStorage) and its entries (Main, or
++-- f0568's init modules) are where Pickman's layout keeps them (tests/lib/layout.luau), before and after f0568.
+ local Hiscores = require("@logic/Hiscores")
+ local LobbyModule = require("@logic/Lobby")
+ local Travel = require("@arcade/Logic/Travel")
+ local fs = require("@lune/fs")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+@@ -16,6 +19,7 @@ local t = require("@tests/lib/t")
+ local Lobby = LobbyModule :: any -- READ_GAP and boardTitle are this raft's additions
+ 
+ local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
++local PICKMAN = layout.get()
+ local FRI = 1792108800
+ 
+ -- c0380: what follows the level changes (f0145's lives, then f0186's revives), so a board's lines are pinned up to
+@@ -151,6 +155,14 @@ local function child(parent: any, className: string, name: string): any
+ 	return n
+ end
+ 
++-- c0650: the game's remotes folder under a stub ReplicatedStorage, where Pickman's layout keeps it
++local function gameRemotes(storage: any): any
++	if PICKMAN.namespaced then
++		return child(child(storage, "Folder", "Pickman"), "Folder", "Remotes")
++	end
++	return child(storage, "Folder", "Remotes")
++end
++
+ local unknown: { string } = {} -- modules a loaded adapter asked for that its stub does not serve
+ 
+ local function plainEnv(services: { [string]: any }, modules: { [string]: any }): { [string]: any }
+@@ -467,7 +479,7 @@ type Ranks = {
+ 
+ local function ranks(): Ranks
+ 	local storage = node("ReplicatedStorage")
+-	child(storage, "Folder", "Remotes")
++	local remotes = gameRemotes(storage)
+ 	local playersService = node("Players")
+ 	local r: Ranks = { remote = nil, heard = function() end, players = {} }
+ 	playersService.GetPlayerByUserId = function(_: any, id: number): any
+@@ -481,7 +493,7 @@ local function ranks(): Ranks
+ 		},
+ 	})
+ 	load("src/server/Ranks.luau", env).start()
+-	r.remote = storage.Remotes:FindFirstChild("Rank")
++	r.remote = remotes:FindFirstChild("Rank")
+ 	for _, id in { 1, 2 } do
+ 		local p = player(id)
+ 		p.Parent = playersService
+@@ -497,8 +509,11 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 		t.expect(lobby.tree.ReplicatedStorage.Remotes.Board).toBe(nil)
+ 		t.expect(lobby.tree.ReplicatedStorage.Remotes.StartGame["$className"]).toBe("RemoteEvent")
+ 		t.expect(lobby.tree.ReplicatedStorage.Remotes.Status["$className"]).toBe("RemoteEvent")
+-		t.expect(game.tree.ReplicatedStorage.Remotes.Rank).toBe(nil)
+-		t.expect(game.tree.ReplicatedStorage.Remotes.Ready["$className"]).toBe("RemoteEvent")
++		local own = if PICKMAN.namespaced
++			then game.tree.ReplicatedStorage.Pickman.Remotes
++			else game.tree.ReplicatedStorage.Remotes
++		t.expect(own.Rank).toBe(nil)
++		t.expect(own.Ready["$className"]).toBe("RemoteEvent")
+ 	end)
+ 
+ 	it("Starts never opens a store, the lobby Main boots Boards after it, and Boards only reads", function()
+@@ -971,7 +986,7 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 		t.expect(string.find(view, "Flow.hearRank", 1, true) ~= nil).toBe(true)
+ 		t.expect(string.find(view, "Flow.shownRank", 1, true) ~= nil).toBe(true)
+ 		t.expect(string.find(view, 'banner == "GAME OVER"', 1, true) ~= nil).toBe(true)
+-		local main = stripped("src/client/Main.client.luau")
++		local main = stripped(PICKMAN.clientMainFile)
+ 		t.expect((string.find(main, "Rank", 1, true))).toBe(nil)
+ 		t.expect(string.find(main, "Flow.overlay", 1, true) ~= nil).toBe(true)
+ 	end)
+@@ -997,7 +1012,7 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 	end)
+ 
+ 	it("the game server starts Ranks before Sessions", function()
+-		local main = stripped("src/server/Main.server.luau")
++		local main = stripped(PICKMAN.serverMainFile)
+ 		local ranksAt = string.find(main, 'Ranks["%)]*%.start%(')
+ 		local sessionsAt = string.find(main, 'Sessions["%)]*%.start%(')
+ 		t.expect(ranksAt ~= nil and sessionsAt ~= nil and ranksAt < sessionsAt).toBe(true)
+diff --git a/pickman/tests/acceptance/f0061/lobby-place.spec.luau b/pickman/tests/acceptance/f0061/lobby-place.spec.luau
+index 19286f36e7..1a0be12216 100644
+--- a/pickman/tests/acceptance/f0061/lobby-place.spec.luau
++++ b/pickman/tests/acceptance/f0061/lobby-place.spec.luau
+@@ -1,11 +1,15 @@
+ --!strict
+ -- f0670: the lobby place built from lobby.project.json: what it holds, what it does not, and that the game
+ -- place is untouched.
++-- c0650: the game place's remotes and server entry are found where Pickman's layout keeps them (tests/lib/layout.luau):
++-- Main, a Script, or after f0568 the server's init module, a ModuleScript the host starts.
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local lobby = place.load("lobby.project.json")
+ local game = place.load()
++local PICKMAN = layout.get()
+ 
+ local function find(root: any, path: { string }): any
+ 	local node = root
+@@ -112,8 +116,9 @@ return t.spec("f0670 lobby place", function(it)
+ 	it("the game place is untouched: no lobby scripts, remotes or attribute", function()
+ 		t.expect(find(game, { "ServerScriptService", "Lobby" })).toBe(nil)
+ 		t.expect(find(game, { "StarterPlayer", "StarterPlayerScripts", "Lobby" })).toBe(nil)
+-		t.expect(find(game, { "ReplicatedStorage", "Remotes", "StartGame" })).toBe(nil)
++		t.expect(find(game, layout.under(PICKMAN.remotes, "StartGame"))).toBe(nil)
+ 		t.expect(game:GetService("ServerScriptService"):GetAttribute("GamePlaceId")).toBe(nil)
+-		t.expect(find(game, { "ServerScriptService", "Server", "Main" }).ClassName).toBe("Script")
++		t.expect(find(game, PICKMAN.serverMain).ClassName)
++			.toBe(if PICKMAN.namespaced then "ModuleScript" else "Script")
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/f0065/client.spec.luau b/pickman/tests/acceptance/f0065/client.spec.luau
+index 0b95dca078..ea32ec7991 100644
+--- a/pickman/tests/acceptance/f0065/client.spec.luau
++++ b/pickman/tests/acceptance/f0065/client.spec.luau
+@@ -2,10 +2,12 @@
+ -- f0065 AC4: the real FlowView, run on the fake engine's client over the BUILT game place with the real Flow. It
+ -- keeps the server's latest LobbyStatus for Flow.overlay, shows the full-screen tap target only while a tap asks,
+ -- and sends ToLobby with no arguments, once per tap, click or continue key, only then.
++-- c0650: FlowView is found in the client folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Session = require("@logic/Session")
+ local fake = require("@tests/lib/fakeengine")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -13,7 +15,7 @@ local gamePlace = place.load()
+ 
+ local function source(): string
+ 	local node: any = gamePlace
+-	for _, name in { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" } do
++	for _, name in layout.under(layout.get().client, "FlowView") do
+ 		node = node and node:FindFirstChild(name)
+ 	end
+ 	assert(node, "no Client.FlowView in the game place")
+diff --git a/pickman/tests/acceptance/f0065/place.spec.luau b/pickman/tests/acceptance/f0065/place.spec.luau
+index 6dbae52ac1..c3f02a451a 100644
+--- a/pickman/tests/acceptance/f0065/place.spec.luau
++++ b/pickman/tests/acceptance/f0065/place.spec.luau
+@@ -3,11 +3,16 @@
+ -- and LobbyStatus (server to client) instead of PlayAgain; the lobby's id is the LobbyPlaceId attribute; the
+ -- server's Main starts Returns with Sessions.isOver, which asks Logic; the client asks Flow with the server's
+ -- report and sends the request through FlowView only.
++-- c0650: the remotes, the adapters and each side's entry (Main, or f0568's init module, whose start runs what Main
++-- ran) are found where Pickman's layout keeps them (tests/lib/layout.luau); f0568's server entry starts Returns with
++-- Sessions.isOver and the host's admission (f0568 R6), before and after f0568.
+ local fs = require("@lune/fs")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
++local PICKMAN = layout.get()
+ 
+ local function find(path: { string }): any
+ 	local node = game
+@@ -18,11 +23,11 @@ local function find(path: { string }): any
+ end
+ 
+ local function server(name: string): any
+-	return find({ "ServerScriptService", "Server", name })
++	return find(if name == "Main" then PICKMAN.serverMain else layout.under(PICKMAN.server, name))
+ end
+ 
+ local function client(name: string): any
+-	return find({ "StarterPlayer", "StarterPlayerScripts", "Client", name })
++	return find(if name == "Main" then PICKMAN.clientMain else layout.under(PICKMAN.client, name))
+ end
+ 
+ -- a script's source without comments, so a mention in a comment proves nothing
+@@ -54,7 +59,7 @@ end
+ return t.spec("f0065 the game place's way back", function(it)
+ 	it("the remotes are Ready, Intent, Snapshot, ToLobby and LobbyStatus, and PlayAgain is gone", function()
+ 		local names: { string } = {}
+-		for _, r in find({ "ReplicatedStorage", "Remotes" }):GetChildren() do
++		for _, r in find(PICKMAN.remotes):GetChildren() do
+ 			t.expect(r.ClassName).toBe("RemoteEvent")
+ 			table.insert(names, r.Name)
+ 		end
+@@ -74,7 +79,10 @@ return t.spec("f0065 the game place's way back", function(it)
+ 		local main = server("Main")
+ 		t.expect(includes(resolved(main), returns)).toBe(true)
+ 		t.expect(includes(resolved(main), server("Sessions"))).toBe(true)
+-		t.expect(string.find(source(main), "%.start%(%s*Sessions%.isOver%s*%)") ~= nil).toBe(true)
++		local call = if PICKMAN.namespaced
++			then "%.start%(%s*Sessions%.isOver%s*,%s*context%.admitted%s*,%s*context%.onAdmit%s*%)"
++			else "%.start%(%s*Sessions%.isOver%s*%)"
++		t.expect(string.find(source(main), call) ~= nil).toBe(true)
+ 	end)
+ 
+ 	it("Returns uses Travel, and Sessions.isOver asks Logic", function()
+diff --git a/pickman/tests/acceptance/f0065/returns.spec.luau b/pickman/tests/acceptance/f0065/returns.spec.luau
+index 2cfe0bc70a..63c5529fd4 100644
+--- a/pickman/tests/acceptance/f0065/returns.spec.luau
++++ b/pickman/tests/acceptance/f0065/returns.spec.luau
+@@ -2,7 +2,9 @@
+ -- f0065 AC3: the game place's Returns adapter sends a player back to the lobby only once the run is over, with
+ -- f0061's Travel rules. Its real source runs against the fake engine (@tests/lib/fakeengine) over the BUILT game
+ -- place, with the real Travel; whether a run is over comes from the `isOver` it is started with.
++-- c0650: Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+ local fake = require("@tests/lib/fakeengine")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -17,7 +19,7 @@ local function sourceOf(path: { string }): string
+ 	return node.Source
+ end
+ 
+-local SERVER = { "ServerScriptService", "Server", "Returns" }
++local SERVER = layout.under(layout.get().server, "Returns")
+ 
+ local P1 = fake.player(1)
+ local P2 = fake.player(2)
+diff --git a/pickman/tests/acceptance/f0065/run.spec.luau b/pickman/tests/acceptance/f0065/run.spec.luau
+index 413292fd2e..65b471960b 100644
+--- a/pickman/tests/acceptance/f0065/run.spec.luau
++++ b/pickman/tests/acceptance/f0065/run.spec.luau
+@@ -4,11 +4,13 @@
+ -- client's overlay is Flow.overlay of each frame with the last LobbyStatus the server sent. A request in play does
+ -- nothing; at game over the results and the prompt show, a tap goes, a failure says try again, and after the
+ -- cool-down a second tap goes.
++-- c0650: Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Maze = require("@logic/Maze")
+ local Session = require("@logic/Session")
+ local fake = require("@tests/lib/fakeengine")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -25,7 +27,7 @@ local RULES: Session.Config = {
+ 
+ local function returnsSource(): string
+ 	local node: any = gamePlace
+-	for _, name in { "ServerScriptService", "Server", "Returns" } do
++	for _, name in layout.under(layout.get().server, "Returns") do
+ 		node = node and node:FindFirstChild(name)
+ 	end
+ 	assert(node, "no Returns in the game place")
+diff --git a/pickman/tests/acceptance/f0065/sessions.spec.luau b/pickman/tests/acceptance/f0065/sessions.spec.luau
+index 7f5e4b0fa9..787aed3f96 100644
+--- a/pickman/tests/acceptance/f0065/sessions.spec.luau
++++ b/pickman/tests/acceptance/f0065/sessions.spec.luau
+@@ -3,17 +3,17 @@
+ -- with the real Logic, the way the server's Main starts them. Sessions.isOver says whether a player's own run is
+ -- over (asked of Logic), and Returns, started with it, sends that player to the lobby only then. A spy on
+ -- Session.join hands the spec the session Sessions made, so it can end the run with Session.kill.
++-- c0650: both are found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+ local Session = require("@logic/Session")
+ local fake = require("@tests/lib/fakeengine")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
+ 
+ local function sourceOf(name: string): string
+-	local node = gamePlace:FindFirstChild("ServerScriptService")
+-	node = node and node:FindFirstChild("Server")
+-	node = node and node:FindFirstChild(name)
++	local node = layout.find(gamePlace, layout.under(layout.get().server, name))
+ 	assert(node, `no Server.{name} in the game place`)
+ 	return (node :: any).Source
+ end
+diff --git a/pickman/tests/acceptance/f0126/views.spec.luau b/pickman/tests/acceptance/f0126/views.spec.luau
+index b5381c8677..61f6962029 100644
+--- a/pickman/tests/acceptance/f0126/views.spec.luau
++++ b/pickman/tests/acceptance/f0126/views.spec.luau
+@@ -8,6 +8,9 @@
+ -- and the HUD what the frame says.
+ -- The stub require falls back to the real Logic modules for any Logic feature, so an adapter that requires one more
+ -- (an issue in flight) still loads (pickman-test lesson stub-loaders-fall-back).
++-- c0650: the client's adapters and its entry (Main, or f0568's init module, started as its place starts it) are found
++-- where Pickman's layout keeps them (tests/lib/layout.luau), with their Logic prefix, sibling requires and remotes,
++-- before and after f0568.
+ local Awareness = require("@logic/Awareness")
+ local Blaster = require("@logic/Blaster")
+ local Flow = require("@logic/Flow")
+@@ -25,11 +28,15 @@ local Picks = require("@logic/Picks")
+ local Session = require("@logic/Session")
+ local Touch = require("@logic/Touch")
+ local View = require("@logic/View")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
++local PICKMAN = layout.get()
++-- how a client module requires its siblings: "./X", or "@self/X" from f0568's init module
++local SIBLING = if PICKMAN.namespaced then "@self/" else "./"
+ local classic = Maze.layout("classic")
+ local GOLD = { r = 255, g = 215, b = 0 }
+ -- f0109's colours are read from View (f0109 owns them, and may tune them); only the marks' gold is f0126's
+@@ -60,10 +67,8 @@ local LOGIC: { [string]: any } = {
+ }
+ 
+ local function script(name: string): any
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node =
++		layout.find(game, if name == "Main" then PICKMAN.clientMain else layout.under(PICKMAN.client, name))
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+@@ -202,11 +207,13 @@ local function requirer(stubs: { [string]: any }): (string) -> any
+ 		if stub ~= nil then
+ 			return stub
+ 		end
+-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++		local name = string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
+ 		if name then
+ 			return LOGIC[name] or (require :: any)("@logic/" .. name)
+ 		end
+-		if string.match(spec, "^%./[%w_]+$") then
++		if
++			string.match(spec, "^%./[%w_]+$") or (PICKMAN.namespaced and string.match(spec, "^@self/[%w_]+$"))
++		then
+ 			return anything()
+ 		end
+ 		error(`unexpected require {spec}`)
+@@ -442,8 +449,8 @@ local function mainWorld(): ((Session.Frame) -> (), Calls, any)
+ 				return anything() -- a service Main may come to use; the cases do not look at it
+ 			end
+ 			return {
+-				WaitForChild = function(_: any, _n: string): any
+-					return remotes
++				WaitForChild = function(_: any, n: string): any
++					return layout.nest(PICKMAN, n, remotes)
+ 				end,
+ 			}
+ 		end,
+@@ -463,11 +470,11 @@ local function mainWorld(): ((Session.Frame) -> (), Calls, any)
+ 			"PelletView",
+ 		}
+ 	do
+-		stubs["./" .. name] = recorder(name)
++		stubs[SIBLING .. name] = recorder(name)
+ 	end
+ 	-- Flow's overlay of a frame, real: it needs a trip from FlowView, which the stub gives as nil
+ 	env.require = requirer(stubs)
+-	luau.load(script("Main").Source, { environment = env, debugName = "Main" })()
++	layout.start(PICKMAN, luau.load(script("Main").Source, { environment = env, debugName = "Main" })())
+ 	return function(frame: Session.Frame)
+ 		(onFrame :: (Session.Frame) -> ())(frame)
+ 	end, calls, nil
+diff --git a/pickman/tests/acceptance/f0145/clients.spec.luau b/pickman/tests/acceptance/f0145/clients.spec.luau
+index 1af62cbd71..9338504af5 100644
+--- a/pickman/tests/acceptance/f0145/clients.spec.luau
++++ b/pickman/tests/acceptance/f0145/clients.spec.luau
+@@ -6,7 +6,10 @@
+ -- FlowView's Return still returns to the lobby at the game over). The CONTINUE and END GAME buttons show only during
+ -- the offer and send the same answers. The test purchase screen is the arcade library's since c0202 (a closed stand-in
+ -- here), pinned by f0201's specs.
++-- c0650: OfferView is found in the client folder of Pickman's layout (tests/lib/layout.luau), its Logic is required by
++-- the layout's prefix and its remotes found where the layout keeps them, before and after f0568.
+ local Flow = require("@logic/Flow")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -22,7 +25,8 @@ local function sourceAt(path: { string }): string
+ 	return node.Source
+ end
+ 
+-local OFFER_VIEW = sourceAt({ "StarterPlayer", "StarterPlayerScripts", "Client", "OfferView" })
++local PICKMAN = layout.get()
++local OFFER_VIEW = sourceAt(layout.under(PICKMAN.client, "OfferView"))
+ 
+ type Signal = { Connect: (any, (...any) -> ()) -> (), fire: (...any) -> () }
+ local function signal(): Signal
+@@ -146,12 +150,12 @@ local function world(): World
+ 			},
+ 		},
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, _n: string): any
+-				return {
++			WaitForChild = function(_: any, n: string): any
++				return layout.nest(PICKMAN, n, {
+ 					WaitForChild = function(_: any, name: string): any
+ 						return assert(remotes[name], name)
+ 					end,
+-				}
++				})
+ 			end,
+ 		},
+ 	}
+@@ -199,7 +203,7 @@ local function world(): World
+ 					end,
+ 				}
+ 			end
+-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			local name = string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
+ 			return (require :: any)("@logic/" .. assert(name, spec))
+ 		end,
+ 	}
+diff --git a/pickman/tests/acceptance/f0145/place.spec.luau b/pickman/tests/acceptance/f0145/place.spec.luau
+index eb8e467a7e..c7d87a6dbc 100644
+--- a/pickman/tests/acceptance/f0145/place.spec.luau
++++ b/pickman/tests/acceptance/f0145/place.spec.luau
+@@ -9,11 +9,16 @@
+ -- c0202 moved paid play into the arcade library; c0202's own place.spec pins that).
+ -- Source pins read with comments removed; what they leave to the adapters' running cases (AC5) and to OC1 and OC2:
+ -- everything the adapters do.
++-- c0650: the game place's entries (Main, or f0568's init modules), its client folder and its remotes are found where
++-- Pickman's layout keeps them (tests/lib/layout.luau); f0568's server entry hands Continues the host's admission too
++-- (f0568 R6), its client entry is checked with the client's adapters, and its Logic root is named among the needles.
+ local fs = require("@lune/fs")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
++local PICKMAN = layout.get()
+ local lobbyPlace = place.load("lobby.project.json")
+ 
+ local function source(root: any, path: { string }): string
+@@ -29,9 +34,9 @@ local function has(src: string, needle: string): boolean
+ 	return string.find(src, needle, 1, true) ~= nil
+ end
+ 
+-local function remoteNames(root: any): { string }
++local function remoteNames(root: any, path: { string }): { string }
+ 	local names = {}
+-	for _, r in root.ReplicatedStorage.Remotes:GetChildren() do
++	for _, r in layout.find(root, path):GetChildren() do
+ 		table.insert(names, r.Name)
+ 	end
+ 	table.sort(names)
+@@ -42,15 +47,17 @@ return t.spec("f0145 the places and the documents", function(it)
+ 	it(
+ 		"the game server hands Continues to Sessions.made before Sessions starts; the client boots OfferView and shows it each frame",
+ 		function()
+-			local server = source(gamePlace, { "ServerScriptService", "Server", "Main" })
++			local server = source(gamePlace, PICKMAN.serverMain)
+ 			-- an inline require or a local bound to it (f0148 owns the rest of this Main and its order)
+ 			local made = string.find(
+ 				server,
+-				'Sessions%.made%(%s*[%w_%.%(%)"/]-Continues"?%)?%.start%(%s*Sessions%.session%s*%)%s*%)'
++				if PICKMAN.namespaced
++					then 'Sessions%.made%(%s*[%w_%.%(%)"/@]-Continues"?%)?%.start%(%s*Sessions%.session%s*,%s*context%.admitted%s*%)%s*%)'
++					else 'Sessions%.made%(%s*[%w_%.%(%)"/]-Continues"?%)?%.start%(%s*Sessions%.session%s*%)%s*%)'
+ 			)
+ 			local start = string.find(server, "Sessions%.start%(")
+ 			t.expect(made ~= nil and start ~= nil and (made :: number) < (start :: number)).toBe(true)
+-			local client = source(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "Main" })
++			local client = source(gamePlace, PICKMAN.clientMain)
+ 			t.expect(string.find(client, "OfferView%.start%(%)") ~= nil).toBe(true)
+ 			t.expect(string.find(client, "OfferView%.show%(%s*overlay%s*%)") ~= nil).toBe(true)
+ 		end
+@@ -76,7 +83,7 @@ return t.spec("f0145 the places and the documents", function(it)
+ 	it("no client script requires Purchases; both places keep their remote lists", function()
+ 		for _, spot in
+ 			{
+-				{ gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client" } },
++				{ gamePlace, PICKMAN.client },
+ 				{ lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby" } },
+ 			} :: { any }
+ 		do
+@@ -84,12 +91,19 @@ return t.spec("f0145 the places and the documents", function(it)
+ 			for _, part in spot[2] do
+ 				node = node:FindFirstChild(part)
+ 			end
+-			for _, script in node:GetChildren() do
++			local scripts = node:GetChildren()
++			if node.ClassName == "ModuleScript" then -- f0568's client folder is its init module
++				table.insert(scripts, node)
++			end
++			for _, script in scripts do
+ 				t.expect(has(script.Source, "Shared/Purchases")).toBe(false)
++				t.expect(has(script.Source, `{PICKMAN.root}/Purchases`)).toBe(false)
+ 			end
+ 		end
+-		t.expect(remoteNames(gamePlace)).toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
+-		t.expect(remoteNames(lobbyPlace)).toEqual({ "StartGame", "Status" })
++		t.expect(remoteNames(gamePlace, PICKMAN.remotes))
++			.toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
++		t.expect(remoteNames(lobbyPlace, { "ReplicatedStorage", "Remotes" }))
++			.toEqual({ "StartGame", "Status" })
+ 	end)
+ 
+ 	it("game-design.md states the paid play; architecture.md declares Pay and Lobby -> Pay", function()
+diff --git a/pickman/tests/acceptance/f0145/runs.spec.luau b/pickman/tests/acceptance/f0145/runs.spec.luau
+index ffc578b1f8..738600882b 100644
+--- a/pickman/tests/acceptance/f0145/runs.spec.luau
++++ b/pickman/tests/acceptance/f0145/runs.spec.luau
+@@ -4,8 +4,11 @@
+ -- who leaves in the last life's dying pause, in an open continue offer or in a held one has their run end
+ -- (Session.leave) and submitted exactly once within Hiscores.LEAVE_STEPS, carrying the lives lost; and HiscoreStore's
+ -- real source writes a submit's lives into the stored row.
++-- c0650: the adapters are found in the server folder of Pickman's layout (tests/lib/layout.luau), their Logic is
++-- required by the layout's prefix and their remotes found where the layout keeps them, before and after f0568.
+ local Hiscores = require("@logic/Hiscores")
+ local Session = require("@logic/Session")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -21,9 +24,10 @@ local function sourceAt(path: { string }): string
+ 	return node.Source
+ end
+ 
+-local SESSIONS = sourceAt({ "ServerScriptService", "Server", "Sessions" })
+-local SUBMITS = sourceAt({ "ServerScriptService", "Server", "Submits" })
+-local HISCORE_STORE = sourceAt({ "ServerScriptService", "Server", "HiscoreStore" })
++local PICKMAN = layout.get()
++local SESSIONS = sourceAt(layout.under(PICKMAN.server, "Sessions"))
++local SUBMITS = sourceAt(layout.under(PICKMAN.server, "Submits"))
++local HISCORE_STORE = sourceAt(layout.under(PICKMAN.server, "HiscoreStore"))
+ 
+ type Signal = { Connect: (any, (...any) -> ()) -> (), fire: (...any) -> () }
+ local function signal(): Signal
+@@ -41,7 +45,7 @@ local function signal(): Signal
+ end
+ 
+ local function logic(spec: string): any
+-	local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++	local name = string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
+ 	return (require :: any)("@logic/" .. assert(name, spec))
+ end
+ 
+@@ -63,12 +67,12 @@ local function run(): Run
+ 	local services: { [string]: any } = {
+ 		Players = { PlayerRemoving = removing },
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, _n: string): any
+-				return {
++			WaitForChild = function(_: any, n: string): any
++				return layout.nest(PICKMAN, n, {
+ 					WaitForChild = function(_: any, name: string): any
+ 						return assert(remotes[name], name)
+ 					end,
+-				}
++				})
+ 			end,
+ 		},
+ 		RunService = { Heartbeat = heartbeat },
+diff --git a/pickman/tests/acceptance/f0148/adapters.spec.luau b/pickman/tests/acceptance/f0148/adapters.spec.luau
+index 412b1a14ec..a580110687 100644
+--- a/pickman/tests/acceptance/f0148/adapters.spec.luau
++++ b/pickman/tests/acceptance/f0148/adapters.spec.luau
+@@ -5,14 +5,19 @@
+ -- stored best when a run reaches a new level; Sessions makes each session with the start Sessions.starts gives and
+ -- hands every step's events to its listeners. Server authority: the start a run plays is the store's, never the
+ -- client's (the client's request only reaches the lobby's choice, which Best.choose bounds by the stored best).
++-- c0650: the game place's adapters and server entry (Main, or f0568's init module) are found where Pickman's layout
++-- keeps them (tests/lib/layout.luau), their Logic is served under the layout's prefix besides the lobby's, their
++-- remotes are asked for where the layout keeps them, and f0568's entry hands Bests the host's onAdmit (f0568 R6).
+ local Best = require("@logic/Best")
+ local Session = require("@logic/Session")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local lobby = place.load("lobby.project.json")
+ local gamePlace = place.load()
++local PICKMAN = layout.get()
+ 
+ local function sourceOf(root: any, path: { string }): string
+ 	local node: any = root
+@@ -126,6 +131,7 @@ local function engine(extra: { [string]: any }?): Engine
+ 		},
+ 		require = function(path: string): any
+ 			local feature = string.match(path, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++				or string.match(path, `^{PICKMAN.logic}([%w_]+)$`)
+ 			assert(feature, `the adapter requires {path}`)
+ 			return (require :: any)("@logic/" .. feature)
+ 		end,
+@@ -151,8 +157,8 @@ local function load(e: Engine, source: string, name: string): any
+ end
+ 
+ local LOBBY_BESTS = { "ServerScriptService", "Lobby", "Bests" }
+-local GAME_BESTS = { "ServerScriptService", "Server", "Bests" }
+-local SESSIONS = { "ServerScriptService", "Server", "Sessions" }
++local GAME_BESTS = layout.under(PICKMAN.server, "Bests")
++local SESSIONS = layout.under(PICKMAN.server, "Sessions")
+ 
+ return t.spec("f0148 the server adapters", function(it)
+ 	-- the lobby -------------------------------------------------------------------------------------------------------
+@@ -352,12 +358,12 @@ return t.spec("f0148 the server adapters", function(it)
+ 		local e = engine({
+ 			ReplicatedStorage = {
+ 				WaitForChild = function(_: any, n: string): any
+-					assert(n == "Remotes", n)
+-					return {
++					assert(n == (if PICKMAN.namespaced then "Pickman" else "Remotes"), n)
++					return layout.nest(PICKMAN, n, {
+ 						WaitForChild = function(_: any, r: string): any
+ 							return assert(remotes[r], r)
+ 						end,
+-					}
++					})
+ 				end,
+ 			},
+ 			RunService = { Heartbeat = heartbeat },
+@@ -519,9 +525,9 @@ return t.spec("f0148 the server adapters", function(it)
+ 					{ "Bests%.start%(%)", "%.choosing%(%s*Bests%.choose%s*%)", 'Starts"?%)?%.start%(' }
+ 				)
+ 			).toBe(true)
+-			local gameMain = code(gamePlace, { "ServerScriptService", "Server", "Main" })
++			local gameMain = code(gamePlace, PICKMAN.serverMain)
+ 			t.expect(order(gameMain, {
+-				"Bests%.start%(%)",
++				if PICKMAN.namespaced then "Bests%.start%(%s*context%.onAdmit%s*%)" else "Bests%.start%(%)",
+ 				"Sessions%.starts%(%s*Bests%.startOf%s*%)",
+ 				"Sessions%.listen%(%s*Bests%.reached%s*%)",
+ 				"Sessions%.start%(",
+diff --git a/pickman/tests/lib/fakeengine.luau b/pickman/tests/lib/fakeengine.luau
+index f890c46e25..482593e3a2 100644
+--- a/pickman/tests/lib/fakeengine.luau
++++ b/pickman/tests/lib/fakeengine.luau
+@@ -30,6 +30,10 @@
+ -- keep failing: the mutants recorded for f0061 that depend on it are re-run, as exact
+ -- substitutions, whenever it changes).
+ -- It models nothing about what the real engine does with TeleportAsync (E7 in f0061).
++-- c0650: a built place in either of Pickman's layouts (tests/lib/layout.luau). The fake's remotes folder sits where the
++-- built place has it (ReplicatedStorage.Remotes, or ReplicatedStorage.Pickman.Remotes after f0568), and the Logic
++-- modules are served under the place's own root (Shared, or Pickman); a place with both roots is an error. A view
++-- module (`fake.module`, the game client's) gets the root of the game project's layout.
+ local Awareness = require("@logic/Awareness")
+ local Flow = require("@logic/Flow")
+ local Hud = require("@logic/Hud")
+@@ -39,6 +43,7 @@ local Pad = require("@logic/Pad")
+ local Session = require("@logic/Session")
+ local Travel = require("@arcade/Logic/Travel")
+ local View = require("@logic/View")
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ 
+ local fake = {}
+@@ -85,8 +90,8 @@ local LOGIC: { [string]: any } = {
+ }
+ 
+ -- The require an adapter gets: the real Logic modules, or `overrides` for some of them (a spy on Session, say);
+--- an override can only replace a module the fake already serves.
+-local function requirer(overrides: { [string]: any }?): (string) -> any
++-- an override can only replace a module the fake already serves. `logicRoot` is the place's Logic root (c0650).
++local function requirer(overrides: { [string]: any }?, logicRoot: string): (string) -> any
+ 	if overrides then
+ 		for name in overrides do
+ 			if LOGIC[name] == nil and ARCADE[name] == nil then
+@@ -103,7 +108,7 @@ local function requirer(overrides: { [string]: any }?): (string) -> any
+ 		return (overrides and overrides[name]) or modules[name]
+ 	end
+ 	return function(spec: string): any
+-		local found = serve(spec, "Shared", LOGIC) or serve(spec, "Arcade", ARCADE)
++		local found = serve(spec, logicRoot, LOGIC) or serve(spec, "Arcade", ARCADE)
+ 		if found == nil then
+ 			error(`fake engine: no module for require("{spec}")`, 0)
+ 		end
+@@ -229,17 +234,45 @@ local function child(parent: any, className: string, name: string): any
+ 	return n
+ end
+ 
+--- ReplicatedStorage.Remotes with the RemoteEvents the built place has. Each remote has both ends: the
+--- server's (OnServerEvent, FireClient) and the client's (OnClientEvent, FireServer).
++-- A child of a built instance, or of a plain table a spec stands in for a place (which has no FindFirstChild)
++local function childOf(node: any, name: string): any
++	if type(node.FindFirstChild) == "function" then
++		return node:FindFirstChild(name)
++	end
++	return node[name]
++end
++
++-- The built place's Logic root and remotes folder: ReplicatedStorage.Shared and ReplicatedStorage.Remotes, or
++-- ReplicatedStorage.Pickman and its Remotes (f0568's namespaced game place); both roots is an error (c0650).
++local function placeRoot(lobbyPlace: any): (string, any)
++	local storage = lobbyPlace.ReplicatedStorage
++	local pickman, shared = childOf(storage, "Pickman"), childOf(storage, "Shared")
++	if pickman ~= nil and shared ~= nil then
++		error(
++			"fake engine: the built place has both ReplicatedStorage.Pickman and ReplicatedStorage.Shared",
++			0
++		)
++	end
++	if pickman ~= nil then
++		return "Pickman", pickman.Remotes
++	end
++	return "Shared", storage.Remotes
++end
++
++-- ReplicatedStorage with the remotes folder the built place has, where it has it, holding its RemoteEvents. Each
++-- remote has both ends: the server's (OnServerEvent, FireClient) and the client's (OnClientEvent, FireServer).
++-- Returns the fake ReplicatedStorage, its remotes folder and the place's Logic root (c0650).
+ local function replicatedStorage(
+ 	lobbyPlace: any,
+ 	sent: { Fired },
+ 	fired: { { any } },
+ 	firedOn: { FiredOn }
+-): any
++): (any, any, string)
+ 	local rs = fake.node("ReplicatedStorage")
+-	local remotes = child(rs, "Folder", "Remotes")
+-	for _, built in lobbyPlace.ReplicatedStorage.Remotes:GetChildren() do
++	local root, builtRemotes = placeRoot(lobbyPlace)
++	local remotes =
++		child(if root == "Pickman" then child(rs, "Folder", "Pickman") else rs, "Folder", "Remotes")
++	for _, built in builtRemotes:GetChildren() do
+ 		local r = child(remotes, "RemoteEvent", built.Name)
+ 		r.OnServerEvent = fake.signal()
+ 		r.OnClientEvent = fake.signal()
+@@ -251,13 +284,17 @@ local function replicatedStorage(
+ 			table.insert(firedOn, { remote = built.Name, args = { ... } })
+ 		end
+ 	end
+-	return rs
++	return rs, remotes, root
+ end
+ 
+ export type Fired = { player: any, args: { any }, remote: string }
+ export type FiredOn = { remote: string, args: { any } }
+ 
+-local function standardEnv(services: { [string]: any }, overrides: { [string]: any }?): { [string]: any }
++local function standardEnv(
++	services: { [string]: any },
++	root: string,
++	overrides: { [string]: any }?
++): { [string]: any }
+ 	return {
+ 		game = {
+ 			GetService = function(_: any, name: string): any
+@@ -268,7 +305,7 @@ local function standardEnv(services: { [string]: any }, overrides: { [string]: a
+ 				return found
+ 			end,
+ 		},
+-		require = requirer(overrides),
++		require = requirer(overrides, root),
+ 		Enum = setmetatable({}, {
+ 			__index = function(_: any, group: string): any
+ 				return setmetatable({}, {
+@@ -338,7 +375,7 @@ function fake.module(source: string, name: string, screen: { X: number, Y: numbe
+ 		RunService = { RenderStepped = renderStepped },
+ 		UserInputService = input,
+ 	}
+-	local env = standardEnv(services)
++	local env = standardEnv(services, layout.get().root)
+ 	env.workspace = workspace
+ 	-- the views' extra constructors, only here: the lobby's environment stays exactly as f0061 specified it (an
+ 	-- off-screen button placed by fromOffset must keep failing f0061's specs)
+@@ -411,7 +448,7 @@ function fake.server(lobbyPlace: any, attributes: { [string]: any }, logic: { [s
+ 	local clock = { now = 0 }
+ 	local sent: { Fired } = {}
+ 	local fired: { { any } } = {}
+-	local storage = replicatedStorage(lobbyPlace, sent, fired, {})
++	local storage, remotes, root = replicatedStorage(lobbyPlace, sent, fired, {})
+ 	local scripts = fake.node("ServerScriptService")
+ 	local builtAttributes = lobbyPlace.ServerScriptService:GetAttributes()
+ 	for name, value in builtAttributes do
+@@ -494,7 +531,7 @@ function fake.server(lobbyPlace: any, attributes: { [string]: any }, logic: { [s
+ 		ServerScriptService = scripts,
+ 		TeleportService = teleport,
+ 	}
+-	local env = standardEnv(services, logic)
++	local env = standardEnv(services, root, logic)
+ 	env.os = {
+ 		clock = function(): number
+ 			return clock.now
+@@ -502,7 +539,7 @@ function fake.server(lobbyPlace: any, attributes: { [string]: any }, logic: { [s
+ 		time = os.time,
+ 	}
+ 	env.task = task
+-	local startGame = storage.Remotes.StartGame
++	local startGame = remotes.StartGame
+ 	local server: Server
+ 	server = {
+ 		clock = clock,
+@@ -520,7 +557,7 @@ function fake.server(lobbyPlace: any, attributes: { [string]: any }, logic: { [s
+ 		end),
+ 		-- a client's request on any remote the built place has (`press` is the lobby's StartGame)
+ 		fire = checked(function(remote: string, player: any, ...: any)
+-			storage.Remotes:WaitForChild(remote).OnServerEvent:fire(player, ...)
++			remotes:WaitForChild(remote).OnServerEvent:fire(player, ...)
+ 		end),
+ 		tick = checked(function(seconds: number)
+ 			clock.now += seconds
+@@ -615,7 +652,7 @@ function fake.client(lobbyPlace: any): Client
+ 	local sent: { Fired } = {}
+ 	local fired: { { any } } = {}
+ 	local firedOn: { FiredOn } = {}
+-	local storage = replicatedStorage(lobbyPlace, sent, fired, firedOn)
++	local storage, remotes, root = replicatedStorage(lobbyPlace, sent, fired, firedOn)
+ 	-- ContextActionService: BindAction records the handler and its key codes ("KeyCode.<name>")
+ 	local bound: { Binding } = {}
+ 	local actions = {
+@@ -631,7 +668,7 @@ function fake.client(lobbyPlace: any): Client
+ 		ReplicatedStorage = storage,
+ 		ContextActionService = actions,
+ 	}
+-	local env = standardEnv(services)
++	local env = standardEnv(services, root)
+ 	local function find(name: string): any
+ 		for _, d in playerGui:GetDescendants() do
+ 			if d.Name == name then
+@@ -648,7 +685,7 @@ function fake.client(lobbyPlace: any): Client
+ 		end,
+ 		find = find,
+ 		status = function(phase: string, configured: boolean)
+-			storage.Remotes.Status.OnClientEvent:fire(phase, configured)
++			remotes.Status.OnClientEvent:fire(phase, configured)
+ 		end,
+ 		activate = function()
+ 			find("Start").Activated:fire()
+@@ -658,7 +695,7 @@ function fake.client(lobbyPlace: any): Client
+ 		bindings = bound,
+ 		-- the server sends this client something on a remote the built place has
+ 		receive = function(remote: string, ...: any)
+-			storage.Remotes:WaitForChild(remote).OnClientEvent:fire(...)
++			remotes:WaitForChild(remote).OnClientEvent:fire(...)
+ 		end,
+ 		-- a tap or click on a button the view put under the PlayerGui; a hidden button gets nothing
+ 		click = function(name: string)
+diff --git a/pickman/tests/lib/layout.luau b/pickman/tests/lib/layout.luau
+new file mode 100644
+index 0000000000..26f938ee30
+--- /dev/null
++++ b/pickman/tests/lib/layout.luau
+@@ -0,0 +1,143 @@
++--!strict
++-- c0650: where Pickman's game place keeps its parts, in either of its two layouts, so a promoted spec checks the same
++-- behaviour before and after f0568 (Pickman in the shared place) moves them. The layout is read once, from the game
++-- project file (default.project.json in the home a spec runs from), never guessed per lookup:
++--   * legacy: ReplicatedStorage.Shared holds Logic, ReplicatedStorage.Remotes the remotes, ServerScriptService.Server
++--     the server adapters with Main.server.luau, StarterPlayerScripts.Client the client adapters with Main.client.luau;
++--   * namespaced (f0568): ReplicatedStorage.Pickman holds Logic and its own Remotes folder, ServerStorage.Games.pickman
++--     the server adapters under the server's init.luau, ReplicatedStorage.Games.pickman the client adapters under the
++--     client's init.luau. Each init module returns its entry, and its `start` runs what Main ran at load.
++-- A tree that is half of each (both roots, or neither, or entry files that do not match the project file) is an
++-- error, so no spec passes on a half-moved place. The lobby place (lobby.project.json) keeps the legacy names in both.
++local fs = require("@lune/fs")
++local serde = require("@lune/serde")
++
++local layout = {}
++
++export type Layout = {
++	namespaced: boolean,
++	-- the ReplicatedStorage child that holds Pickman's Logic: "Pickman" or "Shared"
++	root: string,
++	-- the require prefix of a Pickman Logic module, up to its name
++	logic: string,
++	-- paths of instances in the built game place
++	remotes: { string },
++	server: { string },
++	client: { string },
++	-- the entry each side runs: the folder's own init module (namespaced) or its Main script (legacy)
++	serverMain: { string },
++	clientMain: { string },
++	-- the same entries as source files, from the home
++	serverMainFile: string,
++	clientMainFile: string,
++}
++
++local LEGACY: Layout = {
++	namespaced = false,
++	root = "Shared",
++	logic = "@game/ReplicatedStorage/Shared/Logic/",
++	remotes = { "ReplicatedStorage", "Remotes" },
++	server = { "ServerScriptService", "Server" },
++	client = { "StarterPlayer", "StarterPlayerScripts", "Client" },
++	serverMain = { "ServerScriptService", "Server", "Main" },
++	clientMain = { "StarterPlayer", "StarterPlayerScripts", "Client", "Main" },
++	serverMainFile = "src/server/Main.server.luau",
++	clientMainFile = "src/client/Main.client.luau",
++}
++
++local NAMESPACED: Layout = {
++	namespaced = true,
++	root = "Pickman",
++	logic = "@game/ReplicatedStorage/Pickman/Logic/",
++	remotes = { "ReplicatedStorage", "Pickman", "Remotes" },
++	server = { "ServerStorage", "Games", "pickman" },
++	client = { "ReplicatedStorage", "Games", "pickman" },
++	serverMain = { "ServerStorage", "Games", "pickman" },
++	clientMain = { "ReplicatedStorage", "Games", "pickman" },
++	serverMainFile = "src/server/init.luau",
++	clientMainFile = "src/client/init.luau",
++}
++
++local INITS: { string } = { "src/server/init.luau", "src/client/init.luau" }
++local MAINS: { string } = { "src/server/Main.server.luau", "src/client/Main.client.luau" }
++
++-- The layout a game project file (decoded) maps, checked against the entry files `isFile` says are there (paths from
++-- the home)
++function layout.of(project: any, isFile: (path: string) -> boolean): Layout
++	local storage = project.tree.ReplicatedStorage or {}
++	local shared, pickman = storage.Shared ~= nil, storage.Pickman ~= nil
++	if shared == pickman then
++		error(
++			`layout: default.project.json maps {if shared then "both" else "neither"} of Shared and Pickman`,
++			0
++		)
++	end
++	local want: { string } = if pickman then INITS else MAINS
++	local gone: { string } = if pickman then MAINS else INITS
++	for _, path in want do
++		if not isFile(path) then
++			error(`layout: {path} is missing for the project's layout`, 0)
++		end
++	end
++	for _, path in gone do
++		if isFile(path) then
++			error(`layout: {path} is left over from the other layout`, 0)
++		end
++	end
++	return if pickman then NAMESPACED else LEGACY
++end
++
++-- Pickman's layout, from default.project.json and the entry files beside it, in the home the spec runs from
++function layout.get(): Layout
++	return layout.of(serde.decode("json", fs.readFile("default.project.json")), fs.isFile)
++end
++
++-- the instance at `path` under `root` (a built place), or nil
++function layout.find(root: any, path: { string }): any
++	local node = root
++	for _, name in path do
++		node = node and node:FindFirstChild(name)
++	end
++	return node
++end
++
++-- `path` and then `more`, as one path
++function layout.under(path: { string }, ...: string): { string }
++	local out = table.clone(path)
++	for _, name in { ... } do
++		table.insert(out, name)
++	end
++	return out
++end
++
++-- What a spec's stub ReplicatedStorage:WaitForChild(name) hands back, given `folder`, its stub of the remotes folder
++-- (whose name those stubs never checked): in the namespaced layout the name "Pickman" gets a Pickman folder that holds
++-- `folder` as its Remotes (asking it for any other child is an error, as the real wait would never end); any other
++-- name gets `folder`, as before, because a stub may serve the lobby's code too, which keeps ReplicatedStorage.Remotes.
++function layout.nest(l: Layout, name: string, folder: any): any
++	if l.namespaced and name == "Pickman" then
++		return {
++			Name = "Pickman",
++			WaitForChild = function(_: any, child: string): any
++				assert(child == "Remotes", `stub: Pickman:WaitForChild("{child}") would wait for ever`)
++				return folder
++			end,
++		}
++	end
++	return folder
++end
++
++-- Starts what an entry's source returned (`entry`) as its place starts it: a legacy Main ran everything at load and
++-- returns nothing; a namespaced init returns its entry, whose `start` the host (or the standalone bootstrap) calls,
++-- here with `...` (the server's admission context; the client's takes none). Either one returning the other's shape
++-- is an error.
++function layout.start(l: Layout, entry: any, ...: any)
++	if not l.namespaced then
++		assert(entry == nil, "layout: a legacy Main returns nothing")
++		return
++	end
++	assert(type(entry) == "table" and type(entry.start) == "function", "layout: an init entry returns start")
++	entry.start(...)
++end
++
++return layout
+diff --git a/pickman/tests/place/main-walls.spec.luau b/pickman/tests/place/main-walls.spec.luau
+index 2efa13ebf5..cd972641c0 100644
+--- a/pickman/tests/place/main-walls.spec.luau
++++ b/pickman/tests/place/main-walls.spec.luau
+@@ -10,13 +10,29 @@
+ -- affected selector picks this spec whenever src/ changes, with comments and string literals removed, so a call
+ -- inside `--[[ ]]` or a `[[ ]]` string is not counted. Blocks are read by indentation (one tab per block, as stylua
+ -- writes it); a refactor that moves the calls into a helper called every frame updates this case.
++-- c0650: the client entry is found where Pickman's layout keeps it (tests/lib/layout.luau). In f0568's init module the
++-- frame handler sits one block deeper, directly in `function Client.start()` and nowhere else, so the rule reads the
++-- blocks from the handler's own indent and the variants are indented to match, before and after f0568.
+ local graph = require("@znile/tests/lib/graph")
++local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
++local PICKMAN = layout.get()
+ 
+ local HANDLER = "snapshots.OnClientEvent:Connect(function(frame: Session.Frame)"
++-- where the handler sits: at the top level of Main, or one block in, directly in the init module's start
++local BASE = if PICKMAN.namespaced then 1 else 0
++local START = "function Client.start()"
++local I = string.rep("\t", BASE)
++
++-- each line of a piece of Main's text, indented as deep as the handler sits
++local function ind(s: string): string
++	return (string.gsub(s, "[^\n]+", function(line: string): string
++		return I .. line
++	end))
++end
+ 
+ -- the code with comments and string literals removed (each literal becomes "" and keeps its line breaks)
+ local function code(src: string): string
+@@ -69,15 +85,16 @@ local function trim(line: string): string
+ 	return string.match(line, "^%s*(.-)%s*$") :: string
+ end
+ 
+--- the openers (trimmed) of the blocks around line `at`, innermost first, and the top-level line that opens them
+-local function enclosing(src: { string }, at: number): ({ string }, string?, number?)
++-- the openers (trimmed) of the blocks around line `at`, innermost first, and the line at indent `base` (the top level
++-- unless given) that opens them
++local function enclosing(src: { string }, at: number, base: number?): ({ string }, string?, number?)
+ 	local out: { string } = {}
+ 	local level = indent(src[at])
+ 	for i = at - 1, 1, -1 do
+ 		local line = src[i]
+ 		if string.match(line, "%S") and indent(line) < level then
+ 			level = indent(line)
+-			if level == 0 then
++			if level == (base or 0) then
+ 				return out, trim(line), i
+ 			end
+ 			table.insert(out, trim(line))
+@@ -114,10 +131,16 @@ local function broken(source: string): string?
+ 	if #edible ~= 1 then
+ 		return `{#edible} MazeView.edible calls`
+ 	end
+-	local blocks, handler, from = enclosing(src, edible[1])
++	local blocks, handler, from = enclosing(src, edible[1], BASE)
+ 	if handler ~= HANDLER or #blocks ~= 1 or blocks[1] ~= "if model then" then
+ 		return `MazeView.edible runs inside {table.concat(blocks, " / ")} of {handler}`
+ 	end
++	if BASE > 0 then
++		local around, top = enclosing(src, from :: number)
++		if top ~= START or #around ~= 0 then
++			return `the handler runs inside {table.concat(around, " / ")} of {top}`
++		end
++	end
+ 	if not noReturnBefore(src, from :: number, edible[1]) then
+ 		return "a return before MazeView.edible"
+ 	end
+@@ -125,7 +148,7 @@ local function broken(source: string): string?
+ 	if #radar ~= 1 then
+ 		return `{#radar} DangerHud.wallState calls`
+ 	end
+-	local around, top, start = enclosing(src, radar[1])
++	local around, top, start = enclosing(src, radar[1], BASE)
+ 	if top ~= HANDLER or #around ~= 0 then
+ 		return `DangerHud.wallState runs inside {table.concat(around, " / ")} of {top}`
+ 	end
+@@ -136,10 +159,7 @@ local function broken(source: string): string?
+ end
+ 
+ local function main(): string
+-	local node = game
+-	for _, n in { "StarterPlayer", "StarterPlayerScripts", "Client", "Main" } do
+-		node = node and node:FindFirstChild(n)
+-	end
++	local node = layout.find(game, PICKMAN.clientMain)
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node.Source
+ end
+@@ -162,33 +182,40 @@ return t.spec("R0056 Main hands the walls' state over on every frame", function(
+ 		"the rule names each hole: a call folded into the flash block, guarded, hidden, doubled or returned past",
+ 		function()
+ 			local src = main()
+-			local block = "\tif model then\n\t\tMazeView.edible(model, View.edible(frame.play))\n\tend\n"
+-			local radar = "\tDangerHud.wallState(overlay.flash, View.edible(frame.play))\n"
++			local block = ind("\tif model then\n\t\tMazeView.edible(model, View.edible(frame.play))\n\tend\n")
++			local radar = ind("\tDangerHud.wallState(overlay.flash, View.edible(frame.play))\n")
+ 			local h = HANDLER
+ 			local variants: { { src: string, says: string } } = {
+ 				{
+ 					src = swap(
+ 						src,
+-						"\tif model then\n\t\tMazeView.edible(",
+-						"\tif model and false then\n\t\tMazeView.edible("
++						ind("\tif model then\n\t\tMazeView.edible("),
++						ind("\tif model and false then\n\t\tMazeView.edible(")
+ 					),
+ 					says = `MazeView.edible runs inside if model and false then of {h}`,
+ 				},
+-				{ src = swap(src, block, "\t--[[\n" .. block .. "\t]]\n"), says = "0 MazeView.edible calls" },
+ 				{
+-					src = swap(src, radar, "\tlocal _ = [[\n" .. radar .. "\t]]\n"),
++					src = swap(src, block, ind("\t--[[\n") .. block .. ind("\t]]\n")),
++					says = "0 MazeView.edible calls",
++				},
++				{
++					src = swap(src, radar, ind("\tlocal _ = [[\n") .. radar .. ind("\t]]\n")),
+ 					says = "0 DangerHud.wallState calls",
+ 				},
+ 				{
+-					src = swap(src, block, "\tif not model then\n\t\treturn\n\tend\n" .. block),
++					src = swap(src, block, ind("\tif not model then\n\t\treturn\n\tend\n") .. block),
+ 					says = "a return before MazeView.edible",
+ 				},
+ 				{
+-					src = swap(src, block, block .. "\tMazeView.edible(model, false)\n"),
++					src = swap(src, block, block .. ind("\tMazeView.edible(model, false)\n")),
+ 					says = "2 MazeView.edible calls",
+ 				},
+ 				{
+-					src = swap(src, radar, "\tif overlay.flash then\n\t" .. radar .. "\tend\n"),
++					src = swap(
++						src,
++						radar,
++						ind("\tif overlay.flash then\n") .. "\t" .. radar .. ind("\tend\n")
++					),
+ 					says = `DangerHud.wallState runs inside if overlay.flash then of {h}`,
+ 				},
+ 				{ src = swap(src, radar, radar .. radar), says = "2 DangerHud.wallState calls" },
+@@ -198,10 +225,10 @@ return t.spec("R0056 Main hands the walls' state over on every frame", function(
+ 			end
+ 			-- and a call mentioned in a line comment or a quoted string is not a call: the rule still holds
+ 			local mentioned: { string } = {
+-				swap(src, radar, radar .. "\t-- " .. string.sub(radar, 2)),
+-				swap(src, radar, radar .. '\tlocal _ = "' .. string.sub(radar, 2, -2) .. '"\n'),
+-				swap(src, block, block .. "\t-- MazeView.edible(model, false)\n"),
+-				swap(src, block, block .. "\tlocal _ = 'MazeView.edible(model, false)'\n"),
++				swap(src, radar, radar .. ind("\t-- ") .. string.sub(radar, #I + 2)),
++				swap(src, radar, radar .. ind('\tlocal _ = "') .. string.sub(radar, #I + 2, -2) .. '"\n'),
++				swap(src, block, block .. ind("\t-- MazeView.edible(model, false)\n")),
++				swap(src, block, block .. ind("\tlocal _ = 'MazeView.edible(model, false)'\n")),
+ 			}
+ 			for _, variant in mentioned do
+ 				t.expect(broken(variant)).toBe(nil)
