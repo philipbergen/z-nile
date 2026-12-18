@@ -196,17 +196,17 @@ return t.spec("f0617 AC2: internal/trackerindex hot tree-SHA index", function(it
 			)
 			t.expect(ut.ok).toBe(true)
 
-			-- 2. Contract probe over internal/trackerindex exported API
-			local probeDir = `{base}/probe`
+			-- 2. Contract probe over internal/trackerindex exported API (inside a .cache copy of z-nile/go)
+			local goCopy = `{base}/go-copy`
+			t.expect(process.exec("cp", { "-R", goDir, goCopy }).ok).toBe(true)
+			local probeDir = `{goCopy}/internal/f0617probe`
 			fs.writeDir(probeDir)
-			fs.writeFile(
-				`{probeDir}/go.mod`,
-				`module trackerindexprobe\n\ngo 1.24\n\nreplace znile => {goDir}\n\n`
-					.. "req"
-					.. "uire znile v0.0.0\n"
-			)
 			fs.writeFile(`{probeDir}/trackerindex_contract_test.go`, PROBE_TEST_GO)
-			local pr = process.exec("go", { "test", "-count=1", "." }, { cwd = probeDir, env = env })
+			local pr = process.exec(
+				"go",
+				{ "test", "-count=1", "./internal/f0617probe" },
+				{ cwd = goCopy, env = env }
+			)
 			t.expect(pr.ok).toBe(true)
 		end
 	)

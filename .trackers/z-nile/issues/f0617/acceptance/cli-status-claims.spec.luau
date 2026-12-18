@@ -525,21 +525,21 @@ return t.spec(
 					`{wt2}/.trackers/z-nile/issues/c0099/c0099.md`,
 					issueDoc("c0099", "new-amber-otter-lynx", "draft", "")
 				)
-				local probeDir = `{base}/hot-cli-probe`
+				local goCopy = `{base}/go-copy`
+				t.expect(process.exec("cp", { "-R", goDir, goCopy }).ok).toBe(true)
+				local probeDir = `{goCopy}/internal/f0617probe`
 				fs.writeDir(probeDir)
-				fs.writeFile(
-					`{probeDir}/go.mod`,
-					`module hotcliprobe\n\ngo 1.24\n\nreplace znile => {goDir}\n\n`
-						.. "req"
-						.. "uire znile v0.0.0\n"
-				)
 				fs.writeFile(`{probeDir}/hot_cli_test.go`, HOT_CLI_PROBE_GO)
 				local pEnv = table.clone(env)
 				pEnv.F0617_ZN_BIN = znBin
 				pEnv.F0617_LIVE_BIN = liveBin
 				pEnv.F0617_MAIN_DIR = mainDir
 				pEnv.F0617_WT_DIRTY = wt2
-				local pr = process.exec("go", { "test", "-count=1", "." }, { cwd = probeDir, env = pEnv })
+				local pr = process.exec(
+					"go",
+					{ "test", "-count=1", "./internal/f0617probe" },
+					{ cwd = goCopy, env = pEnv }
+				)
 				t.expect(pr.ok).toBe(true)
 			end
 		)

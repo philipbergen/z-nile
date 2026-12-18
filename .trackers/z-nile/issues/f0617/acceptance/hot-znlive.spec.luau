@@ -389,18 +389,18 @@ return t.spec("f0617 AC3: znlive hot index RPCs, web latency, and async bus sync
 			)
 			t.expect(b.ok).toBe(true)
 
-			local probeDir = `{base}/probe`
+			local goCopy = `{base}/go-copy`
+			t.expect(process.exec("cp", { "-R", goDir, goCopy }).ok).toBe(true)
+			local probeDir = `{goCopy}/internal/f0617probe`
 			fs.writeDir(probeDir)
-			fs.writeFile(
-				`{probeDir}/go.mod`,
-				`module hotznliveprobe\n\ngo 1.24\n\nreplace znile => {goDir}\n\n`
-					.. "req"
-					.. "uire znile v0.0.0\n"
-			)
 			fs.writeFile(`{probeDir}/hot_znlive_test.go`, HOT_ZNLIVE_TEST_GO)
 			local pEnv = table.clone(env)
 			pEnv.F0617_ZNLIVE_BIN = liveBin
-			local pr = process.exec("go", { "test", "-count=1", "." }, { cwd = probeDir, env = pEnv })
+			local pr = process.exec(
+				"go",
+				{ "test", "-count=1", "./internal/f0617probe" },
+				{ cwd = goCopy, env = pEnv }
+			)
 			t.expect(pr.ok).toBe(true)
 		end
 	)
