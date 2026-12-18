@@ -281,15 +281,20 @@ func TestRefusedBeforeACall(t *testing.T) {
 	}
 }
 
-func TestRefusesMainCheckout(t *testing.T) {
+// f0618: in the main checkout zn idea works in the ticket's stage, which is cut from origin/main: a ticket origin/main
+// does not have is refused there, and no stage is left behind.
+func TestMainCheckoutStagesFromOrigin(t *testing.T) {
 	t.Parallel()
 	c := gittest.NewCheckouts(t, map[string]string{
 		"z-nile/projects.toml": "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
 	})
 	var out bytes.Buffer
 	code := Run(context.Background(), guardutil.Env{RepoRoot: c.Main, Environ: c.Env, Stdout: &out, Stderr: &out}, []string{"c0010"})
-	if code != 1 || !strings.Contains(out.String(), "idea must run inside a worktree") {
+	if code != 1 || !strings.Contains(out.String(), "c0010 is not in the backlog on origin/main") {
 		t.Errorf("in the main checkout: exit %d, %q", code, out.String())
+	}
+	if _, err := os.Stat(filepath.Join(c.Main, ".cache", "plumbing", "c0010")); !os.IsNotExist(err) {
+		t.Errorf("a refused stage was left behind: %v", err)
 	}
 }
 

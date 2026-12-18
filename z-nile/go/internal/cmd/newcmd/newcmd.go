@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -59,12 +60,18 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 }
 
 func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string) error {
-	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "new", "", ""); err != nil {
-		return stateutil.CLIFail(err.Error())
-	}
 	what := ""
 	if len(pos) > 0 {
 		what = pos[0]
+	}
+	// f0618: a backlog issue and a raft are published to origin/main from the main checkout (a raft's edits then go
+	// to its stage); an emergent issue, or one made with publishing off, is still written in a worktree.
+	fromMain := (what == "raft" || (what == "issue" && len(opts["--raft"]) == 0)) &&
+		stateutil.Publishing(ctx, e.RepoRoot, e.Environ, io.Discard)
+	if !fromMain {
+		if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "new", "", ""); err != nil {
+			return stateutil.CLIFail(err.Error())
+		}
 	}
 	switch what {
 	case "issue":
@@ -235,8 +242,9 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			}
 			return stateutil.CLIFailf("new: could not publish to origin/main: %s\n(PICKMAN_PUBLISH=0 creates it locally instead)", reason)
 		}
-		curRaft, _ := stateutil.CurrentRaft(ctx, e.RepoRoot, e.Environ, tracker)
-		if curRaft == nil {
+		if stateutil.InMain(ctx, e) {
+			_, _ = stateutil.PullMain(ctx, e)
+		} else if curRaft, _ := stateutil.CurrentRaft(ctx, e.RepoRoot, e.Environ, tracker); curRaft == nil {
 			if merr := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); merr != nil {
 				return merr
 			}
@@ -565,9 +573,22 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 		if err := stateutil.RememberClaim(e.RepoRoot, e.Environ, chosen, claim); err != nil {
 			return err
 		}
-		if err := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); err != nil {
+		// f0618: from the main checkout the claim's edits go to the raft's stage; a worktree merges and commits them
+		space := &stateutil.RaftSpace{Dir: e.RepoRoot, Tracker: tracker}
+		if stateutil.InMain(ctx, e) {
+			if words, _ := stateutil.PullMain(ctx, e); words != "" {
+				fmt.Fprintf(e.Stderr, "new raft: the main checkout was not brought up to origin/main: %s\n", words)
+			}
+			opened, oerr := stateutil.OpenRaftSpace(ctx, e, "new raft", chosen, ids...)
+			if oerr != nil {
+				return oerr
+			}
+			space = opened
+		} else if err := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); err != nil {
 			return err
 		}
+		defer space.Close()
+		tracker := space.Tracker
 		grouped := make([]string, 0)
 		for _, id := range ids {
 			item, gerr := tracker.Get(id)
@@ -577,13 +598,13 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			if serr := tracker.SetFront(item.Doc, "raft", chosen); serr != nil {
 				return stateutil.EngineErr(serr)
 			}
-			if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", item.Doc); aerr != nil || code != 0 {
-				return stateutil.EngineErr(fmt.Errorf("git add %s: %s", item.Doc, strings.TrimSpace(stderr)))
-			}
-			if aerr := stateutil.AppendAndStage(ctx, e.RepoRoot, e.Environ, item.Dir, id, "rafted", actor, stateutil.RaftDetail(chosen, via)); aerr != nil {
+			if aerr := space.Add(ctx, e, item.Doc); aerr != nil {
 				return aerr
 			}
-			rawDoc, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(item.Doc)))
+			if aerr := space.Record(ctx, e, item.Dir, id, "rafted", actor, stateutil.RaftDetail(chosen, via)); aerr != nil {
+				return aerr
+			}
+			rawDoc, rerr := os.ReadFile(filepath.Join(space.Dir, filepath.FromSlash(item.Doc)))
 			if rerr != nil {
 				return stateutil.EngineErr(rerr)
 			}
@@ -599,14 +620,19 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			if rerr := stateutil.RecordGrouped(ctx, e.RepoRoot, e.Environ, tracker, raftItem.Doc, grouped, false); rerr != nil {
 				return rerr
 			}
-			if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", raftItem.Doc); aerr != nil || code != 0 {
-				return stateutil.EngineErr(fmt.Errorf("git add %s: %s", raftItem.Doc, strings.TrimSpace(stderr)))
+			if aerr := space.Add(ctx, e, raftItem.Doc); aerr != nil {
+				return aerr
 			}
 		}
-		if _, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", fmt.Sprintf("tracker: %s members", chosen)); cerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git commit: %s", strings.TrimSpace(stderr)))
+		if cerr := space.Commit(ctx, e, fmt.Sprintf("tracker: %s members", chosen)); cerr != nil {
+			return cerr
 		}
 		model.AutospendMark(ctx, e, chosen)
+		if space.Stage != nil {
+			// the raft's document to edit is the staged one
+			fmt.Fprintln(e.Stdout, filepath.Join(space.Stage.Dir, filepath.FromSlash(fmt.Sprintf("%s/rafts/%s/%s.md", root, chosen, chosen))))
+			return nil
+		}
 		fmt.Fprintf(e.Stdout, "%s/rafts/%s/%s.md\n", root, chosen, chosen)
 		return nil
 	}

@@ -424,7 +424,10 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				if rerr != nil {
 					return nil, rerr
 				}
-				if d, _ := lfm.Get("design"); d != "ready" {
+				// f0618: a staged raft's design: is set ready by this transition itself, once its Theme, Order and
+				// coherence review pass below
+				stagedRaft := staged != nil && t == id && store.IsRaftID(id)
+				if d, _ := lfm.Get("design"); d != "ready" && !stagedRaft {
 					return nil, fmt.Errorf("%s is not design: ready: set it (z-design) before status %s prepared", t, id)
 				}
 				gap, derr := stateutil.DesignOpen(local, *localItem)
@@ -628,6 +631,11 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			}
 			if staged == nil || staged.Meta.Kind != plumbing.KindRaft {
 				continue
+			}
+			if m.id == id {
+				if werr := tracker.SetFront(item.Doc, "design", "ready"); werr != nil {
+					return stateutil.EngineErr(werr)
+				}
 			}
 			text, rerr := os.ReadFile(filepath.Join(local, filepath.FromSlash(item.Doc)))
 			if rerr != nil {

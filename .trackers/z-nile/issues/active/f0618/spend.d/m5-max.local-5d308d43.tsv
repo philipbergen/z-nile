@@ -2,3 +2,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 19:14	f0618: batched gitx plumbing, merge-tree, the plumbing stage and the git 2.38 floor	1449	71	build							tokens,wall,cpu,ai
 2026-12-18 19:25	2 runs	0	0	other			21.588	0.624			tokens,ai
 2026-12-18 19:25	f0618: close, approve and status from the main checkout; zn stage; staged check-design	826	58	build							tokens,wall,cpu,ai
+2026-12-18 19:39	9 runs	0	0	other			182.537	72.808			tokens,ai
+2026-12-18 19:39	f0618: capture, prep and raft from the main checkout: land --capture|--prep|--raft, stagegate, staged idea/guess/lessons, raft commands on a stage	1308	137	build							tokens,wall,cpu,ai
