@@ -425,6 +425,31 @@ local function projectsIn(dir: string): { { name: string, project: any } }
 	return out
 end
 
+-- The folders of other homes that `home`'s places map (c0648): every "$path" of a `*.project.json` at the top of
+-- `{top}/{home}` that leads out of the home, repo-relative, sorted, each once (the library's two among them). A project
+-- file that is not a Rojo project is an error (projectsIn): a cache keyed on them can't be judged without it.
+function graph.mountedFolders(top: string, home: string): { string }
+	local out: { string } = {}
+	local seen: { [string]: boolean } = {}
+	for _, entry in projectsIn(if home == "." then top else `{top}/{home}`) do
+		for _, m in graph.mappings(entry.project) do
+			local p = if home == "." then m.path else normalize(`{home}/{m.path}`)
+			local inside = home == "." or p == home or string.sub(p, 1, #home + 1) == home .. "/"
+			if
+				not inside
+				and string.sub(m.path, 1, 1) ~= "/"
+				and string.sub(p, 1, 3) ~= "../"
+				and not seen[p]
+			then
+				seen[p] = true
+				table.insert(out, p)
+			end
+		end
+	end
+	table.sort(out)
+	return out
+end
+
 -- The mappings (graph.gameRoots) of every project of the current folder, one list per place.
 local function currentPlaces(): { { GameRoot } }
 	local out: { { GameRoot } } = {}
@@ -465,6 +490,9 @@ function graph.serverFile(file: string, places: { { GameRoot } }?): boolean
 	return owners > 0 and servers == owners
 end
 
+-- the decoded project files of a place folder, read once, as gameRootsAt reads the default one
+local projectsAt: { [string]: { { name: string, project: any } } } = {}
+
 -- Resolve a require string from `from` (repo-relative file) to a repo-relative file, or nil.
 -- `game` optionally injects the @game roots (default: graph.gameRoots()).
 function graph.resolve(from: string, spec: string, game: { GameRoot }?): string?
@@ -472,7 +500,45 @@ function graph.resolve(from: string, spec: string, game: { GameRoot }?): string?
 	if string.sub(spec, 1, 6) == "@lune/" then
 		return nil
 	elseif string.sub(spec, 1, 6) == "@game/" then
-		return graph.resolveGame(spec, game or gameRootsAt(placeDirOf(from)))
+		if game ~= nil then
+			return graph.resolveGame(spec, game)
+		end
+		local dir = placeDirOf(from)
+		-- When a non-default *.project.json in `dir` owns `from` (e.g. portal/games.project.json or pickman/lobby.project.json),
+		-- resolve @game against that project's roots instead of default.project.json alone.
+		local relFrom = if dir == "." then from else string.sub(from, #dir + 2)
+		local defaultRoots = gameRootsAt(dir)
+		local function owns(roots: { GameRoot }, f: string): boolean
+			for _, r in roots do
+				if f == r.path or string.sub(f, 1, #r.path + 1) == r.path .. "/" then
+					return true
+				end
+			end
+			return false
+		end
+		if not owns(defaultRoots, from) then
+			local others = projectsAt[dir]
+			if not others then
+				others = projectsIn(dir)
+				projectsAt[dir] = others
+			end
+			for _, entry in others :: { { name: string, project: any } } do
+				if entry.name ~= "default.project.json" then
+					local pRoots = graph.gameRoots(entry.project)
+					if owns(pRoots, relFrom) then
+						local adjusted: { GameRoot } = {}
+						for _, r in pRoots do
+							table.insert(adjusted, {
+								instance = r.instance,
+								path = if dir == "." then r.path else normalize(`{dir}/{r.path}`),
+							})
+						end
+						return graph.resolveGame(spec, adjusted)
+					end
+				end
+			end
+		end
+		return graph.resolveGame(spec, defaultRoots)
 	elseif string.sub(spec, 1, 6) == "@self/" or spec == "@self" then
 		local selfDir = if isInit(from) then dirname(from) else string.gsub(from, "%.luau$", "")
 		base = selfDir .. string.sub(spec, 6)

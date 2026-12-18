@@ -1,0 +1,85 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 05:27	1 spec	0	0	test			7.890	4.391		7.890	tokens,ai
+2026-12-18 05:28	1 spec	0	0	test			2.976	2.382		2.976	tokens,ai
+2026-12-18 05:28	1 spec	0	0	test			3.311	2.218		3.311	tokens,ai
+2026-12-18 05:28	1 spec	0	0	test			11.436	2.381		11.436	tokens,ai
+2026-12-18 05:28	1 spec	0	0	test			2.905	2.337		2.905	tokens,ai
+2026-12-18 05:28	c0648: shared place home support (prototype applied, unit tests)	764	95	build							tokens,wall,cpu,ai
+2026-12-18 05:28	1 run	0	0	other			14.108	12.391			tokens,ai
+2026-12-18 05:31	affected	0	0	test			161.469	19.928		161.469	tokens,ai
+2026-12-18 05:33	3 runs	0	0	other			8.023	15.940			tokens,ai
+2026-12-18 05:44	3 runs	0	0	other			3.590	4.052			tokens,ai
+2026-12-18 05:44	d0652: move the skill rename map into Go	49	143	build							tokens,wall,cpu,ai
+2026-12-18 05:49	affected	0	0	test			280.370	21.009		280.370	tokens,ai
+2026-12-18 05:51	10 runs	0	0	other			301.829	32.080			tokens,ai
+2026-12-18 07:13	R0329: merge origin/main, drop d0652 (d0653 landed the fix)	344	51	build							tokens,wall,cpu,ai
+2026-12-18 07:14	1 spec	0	0	test			18.847	5.244		18.847	tokens,ai
+2026-12-18 07:14	1 spec	0	0	test			8.035	4.411		8.035	tokens,ai
+2026-12-18 07:14	1 spec	0	0	test			9.404	3.769		9.404	tokens,ai
+2026-12-18 07:14	1 spec	0	0	test			16.720	3.771		16.720	tokens,ai
+2026-12-18 07:15	1 spec	0	0	test			4.675	2.919		4.675	tokens,ai
+2026-12-18 07:23	affected	0	0	test			525.056	12.865		525.056	tokens,ai
+2026-12-18 07:25	affected	0	0	test			87.801	21.523		87.801	tokens,ai
+2026-12-18 07:24	1 run	0	0	other			5.479	2.123			tokens,ai
+2026-12-18 07:26	static	0	0	test			62.083	7.089		62.083	tokens,ai
+2026-12-18 07:26	1 spec	0	0	test			5.117	3.012		5.117	tokens,ai
+2026-12-18 07:27	1 spec	0	0	test			3.758	2.344		3.758	tokens,ai
+2026-12-18 07:27	1 spec	0	0	test			3.535	2.505		3.535	tokens,ai
+2026-12-18 07:27	1 spec	0	0	test			6.166	2.994		6.166	tokens,ai
+2026-12-18 07:27	8 specs	0	0	test			13.467	2.631		13.467	tokens,ai
+2026-12-18 07:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 07:31	affected	0	0	test			226.347	14.936		226.347	tokens,ai
+2026-12-18 07:31	2 specs	0	0	test			2.761	1.913		2.761	tokens,ai
+2026-12-18 07:31	R0329: record trace.md skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-18 07:43	R0329: dispatch zz-review	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-18 07:47	1 spec	0	0	test			37.591	4.544		37.591	tokens,ai
+2026-12-18 07:47	1 spec	0	0	test			8.971	4.290		8.971	tokens,ai
+2026-12-18 07:47	1 spec	0	0	test			11.506	4.207		11.506	tokens,ai
+2026-12-18 07:48	1 spec	0	0	test			25.523	4.178		25.523	tokens,ai
+2026-12-18 07:48	1 spec	0	0	test			15.711	4.618		15.711	tokens,ai
+2026-12-18 07:50	affected	0	0	test			6.420	3.658		6.420	tokens,ai
+2026-12-18 07:51	static	0	0	test			2.658	4.132		2.658	tokens,ai
+2026-12-18 07:51	10 specs	0	0	test			4.617	3.221		4.617	tokens,ai
+2026-12-18 07:51	1 spec	0	0	test			4.700	3.727		4.700	tokens,ai
+2026-12-18 07:51	1 spec	0	0	test			3.706	2.902		3.706	tokens,ai
+2026-12-18 07:52	1 spec	0	0	test			4.620	3.602		4.620	tokens,ai
+2026-12-18 07:52	1 spec	0	0	test			14.715	12.021		14.715	tokens,ai
+2026-12-18 07:52	1 spec	0	0	test			10.518	8.076		10.518	tokens,ai
+2026-12-18 07:52	2 specs	0	0	test			2.763	2.157		2.763	tokens,ai
+2026-12-18 07:52	2 specs	0	0	test			3.085	2.295		3.085	tokens,ai
+2026-12-18 07:52	2 specs	0	0	test			2.934	2.024		2.934	tokens,ai
+2026-12-18 07:52	2 specs	0	0	test			3.344	2.260		3.344	tokens,ai
+2026-12-18 07:56	15 runs	0	0	other			799.319	160.169			tokens,ai
+2026-12-18 07:56	R0329: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-18 07:59	7 specs	0	0	test			17.257	3.340		17.257	tokens,ai
+2026-12-18 07:59	1 spec	0	0	test			6.358	2.940		6.358	tokens,ai
+2026-12-18 07:59	1 spec	0	0	test			2.878	2.218		2.878	tokens,ai
+2026-12-18 07:59	1 spec	0	0	test			3.240	2.159		3.240	tokens,ai
+2026-12-18 07:59	1 spec	0	0	test			10.676	2.153		10.676	tokens,ai
+2026-12-18 07:59	1 spec	0	0	test			3.038	2.312		3.038	tokens,ai
+2026-12-18 07:59	6 runs	0	0	other			44.142	47.191			tokens,ai
+2026-12-18 07:59	c0648: final review 001 fixes	341	44	code-review							tokens,wall,cpu,ai
+2026-12-18 07:59	1 spec	0	0	test			4.090	1.926		4.090	tokens,ai
+2026-12-18 08:00	1 spec	0	0	test			3.068	2.222		3.068	tokens,ai
+2026-12-18 08:00	1 spec	0	0	test			3.723	2.192		3.723	tokens,ai
+2026-12-18 08:00	1 spec	0	0	test			12.831	2.053		12.831	tokens,ai
+2026-12-18 08:00	1 spec	0	0	test			2.595	1.977		2.595	tokens,ai
+2026-12-18 08:07	static	0	0	test			421.758	10.405		421.758	tokens,ai
+2026-12-18 08:09	static	0	0	test			99.322	7.342		99.322	tokens,ai
+2026-12-18 08:10	static	0	0	test			48.959	7.403		48.959	tokens,ai
+2026-12-18 08:10	c0648: type the mounted node's owner	1	1	code-review							tokens,wall,cpu,ai
+2026-12-18 08:10	1 spec	0	0	test			4.180	2.230		4.180	tokens,ai
+2026-12-18 08:10	1 spec	0	0	test			2.540	1.915		2.540	tokens,ai
+2026-12-18 08:10	1 spec	0	0	test			3.036	1.953		3.036	tokens,ai
+2026-12-18 08:10	1 spec	0	0	test			10.604	2.051		10.604	tokens,ai
+2026-12-18 08:10	1 spec	0	0	test			3.536	2.472		3.536	tokens,ai
+2026-12-18 08:13	static	0	0	test			163.013	8.002		163.013	tokens,ai
+2026-12-18 08:13	1 spec	0	0	test			2.734	2.063		2.734	tokens,ai
+2026-12-18 08:13	1 spec	0	0	test			2.495	1.786		2.495	tokens,ai
+2026-12-18 08:13	1 spec	0	0	test			2.755	2.049		2.755	tokens,ai
+2026-12-18 08:13	1 spec	0	0	test			3.936	1.754		3.936	tokens,ai
+2026-12-18 08:14	9 specs	0	0	test			11.003	2.074		11.003	tokens,ai
+2026-12-18 08:14	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 08:14	1 run	0	0	other			0.041	0.019			tokens,ai
+2026-12-18 08:14	R0329: answer final-review-001, harvest and trace	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-18 08:14	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

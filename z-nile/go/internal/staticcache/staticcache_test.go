@@ -231,7 +231,7 @@ func TestHomeKeyIsDeterministicIgnoresExcludedPathsFoldsDirtyOverlaysAndFailsClo
 
 func TestNonZnileLuneKeysIncludeSharedZnileLuauInputsWhileExcludingGoSkillsAppTemplatesAndHomeDotIsolatesSiblingHomes(t *testing.T) {
 	t.Parallel()
-	if paths := InputPaths("lune", "pickman", true); !slices.Contains(paths, "z-nile") {
+	if paths := InputPaths("lune", "pickman", true, nil); !slices.Contains(paths, "z-nile") {
 		t.Errorf("pickman lune inputs %v lack z-nile", paths)
 	}
 
@@ -320,8 +320,8 @@ func TestInputPathsPerKind(t *testing.T) {
 		{"lune", ".", true, []string{".", ".luaurc", "rokit.toml"}},
 	}
 	for _, c := range cases {
-		if got := InputPaths(c.kind, c.home, c.arcade); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("InputPaths(%s, %s, %v) = %v, want %v", c.kind, c.home, c.arcade, got, c.want)
+		if got := InputPaths(c.kind, c.home, c.arcade, nil); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("InputPaths(%s, %s, %v, nil) = %v, want %v", c.kind, c.home, c.arcade, got, c.want)
 		}
 	}
 }

@@ -10,10 +10,11 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/projects"
+	"znile/internal/watchmap"
 )
 
-// Run prints every root, `--projects` the registry's rows, or `--luau-dirs [<name>...]` the folders the format and lint
-// stages read. A registry that does not parse is exit 1, an unknown project exit 2: the gate never guesses its folders.
+// Run prints every root, `--projects` the registry's rows, `--place-dirs <home>` a home's extra place folders, or
+// `--luau-dirs [<name>...]` the folders the format and lint stages read. A registry that does not parse is exit 1, an unknown project exit 2: the gate never guesses its folders.
 func Run(_ context.Context, env guardutil.Env, args []string) int {
 	e := env.Normalized()
 	reg, err := projects.Load(e.RepoRoot)
@@ -32,6 +33,36 @@ func Run(_ context.Context, env guardutil.Env, args []string) int {
 	case "--projects":
 		for _, p := range reg.Projects {
 			fmt.Fprintf(e.Stdout, "%s\t%s\t%s\n", p.Name, p.Home, p.Root)
+		}
+	case "--place-dirs":
+		// `<project file>\t<home-relative folder>` for each src/ folder only a place other than default.project.json maps:
+		// the Roblox types stage checks it against that place's own sourcemap (c0648). A project file that does not read
+		// is exit 1, a folder that is no project's home exit 2.
+		if len(args) != 2 {
+			fmt.Fprintf(e.Stderr, "z-nile/roots: --place-dirs takes one home\n")
+			return 2
+		}
+		var p projects.Project
+		ok := false
+		for _, q := range reg.Projects {
+			if q.Home == args[1] {
+				p, ok = q, true
+			}
+		}
+		if !ok {
+			fmt.Fprintf(e.Stderr, "z-nile/roots: no project has the home %s in %s\n", args[1], projects.File)
+			return 2
+		}
+		reader := watchmap.FileReader(e.RepoRoot)
+		places, err := watchmap.PlacesOf(reader, p.Home)
+		if err != nil {
+			fmt.Fprintf(e.Stderr, "z-nile/roots: %v\n", err)
+			return 1
+		}
+		for _, pd := range watchmap.ExtraDirs(places, p.Home, reader.IsDir) {
+			for _, d := range pd.Dirs {
+				fmt.Fprintf(e.Stdout, "%s\t%s\n", pd.File, d)
+			}
 		}
 	case "--luau-dirs":
 		for _, name := range args[1:] {

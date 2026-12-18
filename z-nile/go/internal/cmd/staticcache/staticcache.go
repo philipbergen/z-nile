@@ -393,7 +393,27 @@ func computeKey(ctx context.Context, e guardutil.Env, kind, home, projectFile, d
 		return "", false
 	}
 	st, err := os.Stat(root + "/arcade")
-	paths := sc.InputPaths(kind, home, err == nil && st.IsDir())
+	var mounted []string
+	if kind == "roblox" || kind == "build" {
+		reg, regErr := projects.Load(root)
+		if regErr != nil {
+			reg = projects.Registry{} // a tree without the registry has no registered home to mount, as before
+		}
+		mounts, mErr := watchmap.Mounts(watchmap.FileReader(root), reg)
+		if mErr != nil {
+			return "", false // a place that does not read has no key: the stage runs
+		}
+		file, inHome := "", true // roblox: every place of the home
+		if kind == "build" {
+			file, inHome = strings.CutPrefix(projectFile, home+"/")
+		}
+		for _, p := range reg.Projects {
+			if p.Home == home && inHome {
+				mounted = watchmap.MountedFolders(mounts, p.Name, file)
+			}
+		}
+	}
+	paths := sc.InputPaths(kind, home, err == nil && st.IsDir(), mounted)
 	treeRaw, ok := git(ctx, e, "", append([]string{"ls-tree", "-r", "-z", "HEAD", "--"}, paths...)...)
 	if !ok {
 		return "", false
@@ -442,7 +462,7 @@ func computeKey(ctx context.Context, e guardutil.Env, kind, home, projectFile, d
 			dirty = append(dirty, sc.DirtyEntry{Path: p, Kind: "file", Mode: info.mode, Hash: h})
 		}
 	}
-	in := sc.HomeKeyInput{Kind: kind, Home: home, ProjectFile: projectFile, TreeEntries: tree, DirtyRead: true, DirtyEntries: dirty, ToolVersions: versions}
+	in := sc.HomeKeyInput{Kind: kind, Home: home, ProjectFile: projectFile, TreeEntries: tree, DirtyRead: true, DirtyEntries: dirty, ToolVersions: versions, Mounted: mounted}
 	if kind == "roblox" {
 		resolved := defs
 		if resolved == "" {

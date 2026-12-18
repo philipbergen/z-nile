@@ -170,7 +170,7 @@ const usage = `usage: ./zn <command> ...
   doctor [--parity] [--models]                  fast read-only host and repository parity check (--parity: repo parity only; --models: live CLI model catalog preflight)
   affected [--static | --touches <path>... | --project <name> | ...]
                                                 the specs and stages a change reaches (the gate's selector)
-  roots [--projects | --luau-dirs [<name>...]]  every project root, the registry's rows, or the folders the format and lint stages read
+  roots [--projects | --luau-dirs [<name>...] | --place-dirs <home>]  every project root, the registry's rows, the folders the format and lint stages read, or the src/ folders only another place of a home maps
   specs run|scope ...                           the spec runner's selection and scope (the gate's)
   preflight [--list]                            the checks a delivery runs before its first step
   guard-bash                                    judge one tool call on standard input (the pre-bash hook)

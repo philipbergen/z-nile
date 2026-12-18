@@ -78,6 +78,9 @@ type HomeKeyInput struct {
 	ToolVersions    map[string]string
 	HomesRead       bool
 	RegisteredHomes []string
+	// Mounted is the folders of other homes this home's places map (watchmap.MountedFolders: the build key's project
+	// file's own, every place's for roblox); their files are the roblox and build keys' inputs too (c0648).
+	Mounted []string
 }
 
 // Receipt is a stored pass of one home's static check.
@@ -224,8 +227,9 @@ func LuauCandidates(changedFiles, dirs []string) []string {
 }
 
 // InputPaths is the paths a home's key of kind reads, once each: the home, arcade's shared parts when there is an arcade,
-// z-nile and scripts for a Lune home, and the root .luaurc and rokit.toml.
-func InputPaths(kind, home string, hasArcade bool) []string {
+// for roblox and build the folders of other homes the home's places mount (c0648), z-nile and scripts for a Lune home,
+// and the root .luaurc and rokit.toml.
+func InputPaths(kind, home string, hasArcade bool, mounted []string) []string {
 	out := []string{}
 	seen := map[string]bool{}
 	add := func(p string) {
@@ -240,6 +244,9 @@ func InputPaths(kind, home string, hasArcade bool) []string {
 			add("arcade/src")
 			add("arcade/.luaurc")
 			add("arcade/default.project.json")
+		}
+		for _, m := range mounted {
+			add(m)
 		}
 	} else if home == "z-nile" {
 		add("scripts")
@@ -270,7 +277,7 @@ func isSiblingHome(path string, homes []string, excludeZnile bool) bool {
 	return false
 }
 
-func isRelevantPath(kind, home, path string, dirty bool, homes []string) bool {
+func isRelevantPath(kind, home, path string, dirty bool, homes, mounted []string) bool {
 	if IsCacheOrWorktree(path) || isTrackerOrBuildOutput(path) {
 		return false
 	}
@@ -278,7 +285,8 @@ func isRelevantPath(kind, home, path string, dirty bool, homes []string) bool {
 		return true
 	}
 	if kind == "roblox" || kind == "build" {
-		if underDir(path, "arcade/src") || path == "arcade/.luaurc" || path == "arcade/default.project.json" {
+		if underDir(path, "arcade/src") || path == "arcade/.luaurc" || path == "arcade/default.project.json" ||
+			underAnyDir(path, mounted) {
 			return true
 		}
 		if home == "." {
@@ -330,7 +338,7 @@ func HomeKey(in HomeKeyInput) (string, bool) {
 		if te.Mode == "160000" || te.Kind == "commit" {
 			return "", false
 		}
-		if isRelevantPath(in.Kind, in.Home, te.Name, false, in.RegisteredHomes) {
+		if isRelevantPath(in.Kind, in.Home, te.Name, false, in.RegisteredHomes, in.Mounted) {
 			merged[te.Name] = modeHash{te.Mode, te.SHA}
 		}
 	}
@@ -338,7 +346,7 @@ func HomeKey(in HomeKeyInput) (string, bool) {
 		if de.Kind == "other" {
 			return "", false
 		}
-		if isRelevantPath(in.Kind, in.Home, de.Path, true, in.RegisteredHomes) {
+		if isRelevantPath(in.Kind, in.Home, de.Path, true, in.RegisteredHomes, in.Mounted) {
 			if de.Kind == "missing" {
 				delete(merged, de.Path)
 			} else {
