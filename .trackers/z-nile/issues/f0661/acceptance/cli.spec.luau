@@ -273,7 +273,8 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 		local wt = `{f.main}/.worktree/f0661-guard`
 		fixture.git(f.main, { "worktree", "add", "-q", "-b", "f0661-guard", wt, "HEAD" })
 		local function zw(args: { string }, extra: { [string]: string }): (boolean, string, string)
-			local env: { [string]: string } = { PATH = process.env.PATH or "/usr/bin:/bin", HOME = process.env.HOME or "" }
+			local env: { [string]: string } =
+				{ PATH = process.env.PATH or "/usr/bin:/bin", HOME = process.env.HOME or "" }
 			for k, v in CLEAN do
 				env[k] = v
 			end

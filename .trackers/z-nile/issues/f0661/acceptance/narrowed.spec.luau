@@ -3,7 +3,8 @@
 -- (zz-test, Pin narrowed promoted specs whole). While sequestered each file's base blob at the merge base, with exactly
 -- these replacements, must give the file's text under @tests/lib/pin, and a joined comment or a dropped assertion
 -- must not; after promotion every replacement's new text stays in the file. Generated from the narrowing diff.
--- The paths are today's ids, not renamed.id's: compaction.txt maps older items that had c0500's id to others.
+-- The paths are today's, written whole so ./zn compact rewrites their ids with the folders it moves; not renamed.id's,
+-- which maps the ids older items had (compaction.txt sends an earlier c0500 to c0052).
 -- Requires only @lune/* and @tests/lib/* (c0460).
 local fs = require("@lune/fs")
 local pin = require("@tests/lib/pin")
@@ -16,7 +17,6 @@ end
 
 local TOP = trim(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout)
 local IS_SEQUESTERED = string.find(debug.info(1, "s"), ".trackers/", 1, true) ~= nil
-local ACC = "z-nile/tests/" .. "acceptance"
 
 local function replaceExactOnce(text: string, old: string, new: string, label: string): string
 	local first, last = string.find(text, old, 1, true)
@@ -36,7 +36,7 @@ type Narrowing = { path: string, edits: { { old: string, new: string } }, commen
 
 local NARROWED: { Narrowing } = {
 	{
-		path = `{ACC}/c0494/lineup-invariants.spec.luau`,
+		path = "z-nile/tests/acceptance/c0494/lineup-invariants.spec.luau",
 		edits = {
 			{
 				old = [=[
@@ -70,7 +70,7 @@ local NARROWED: { Narrowing } = {
 func expect(ok bool, format string, a ...any) {]=],
 	},
 	{
-		path = `{ACC}/c0500/lineup.luau`,
+		path = "z-nile/tests/acceptance/c0500/lineup.luau",
 		edits = {
 			{
 				old = [=[
@@ -180,7 +180,7 @@ func expectedLine(act, lvl, cli, alias string, whole g.Setting) string {
 func expect(ok bool, format string, a ...any) {]=],
 	},
 	{
-		path = `{ACC}/c0500/promoted-specs.spec.luau`,
+		path = "z-nile/tests/acceptance/c0500/promoted-specs.spec.luau",
 		edits = {
 			{
 				old = [=[
@@ -219,7 +219,7 @@ func expect(ok bool, format string, a ...any) {]=],
 t.expect(`invalid-toml:{entry.file}:{r.ok}`).toBe(`invalid-toml:{entry.file}:false`)]=],
 	},
 	{
-		path = `{ACC}/f0459/delegation-docs.spec.luau`,
+		path = "z-nile/tests/acceptance/f0459/delegation-docs.spec.luau",
 		edits = {
 			{
 				old = [=[
@@ -245,7 +245,7 @@ t.expect(`invalid-toml:{entry.file}:{r.ok}`).toBe(`invalid-toml:{entry.file}:fal
 -- f0459 AC7 (design-review-001 F8, F11): the documents say, in the Design's own sentences, what an interactive agy session]=],
 	},
 	{
-		path = `{ACC}/f0612/model-defaults.spec.luau`,
+		path = "z-nile/tests/acceptance/f0612/model-defaults.spec.luau",
 		edits = {
 			{
 				old = [=[
