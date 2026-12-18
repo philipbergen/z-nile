@@ -1,0 +1,2094 @@
+diff --git a/pickman/skills/pickman-test/SKILL.md b/pickman/skills/pickman-test/SKILL.md
+index 86afa4bc72..a8ebc080f9 100644
+--- a/pickman/skills/pickman-test/SKILL.md
++++ b/pickman/skills/pickman-test/SKILL.md
+@@ -8,7 +8,7 @@ description: How pickman's game is tested - its spec tiers (unit, helper, contra
+ This is pickman's half of testing. The gate, the runner, `check.sh` files, sequestration, the affected-spec selector and the repository guards are z-nile's, in the zz-test skill, and bind here too. The arcade's projects extend this skill (`extends: pickman-test`, c0184): a rule changed here changes theirs, so a change names its effect on them.
+ 
+ ## Running pickman's specs
+-Pickman's specs run from its home, `pickman/`: `cd pickman && lune run tests/run -- tests/unit/Maze`, or `pickman/check.sh` for pickman's whole gate (zz-test skill, Running tests). Every path below is relative to `pickman/`, where `pickman/.luaurc` points `@tests`, `@logic`, `@shared` and `@scripts` at pickman's own folders. `sim`, `place`, `fakeengine` and `plain` are pickman's helpers; the assertions (`@tests/lib/t`) and `renamed` are shared, re-exported from `pickman/tests/lib/`, and so is `place` (the Rojo-built place, `z-nile/tests/lib/place.luau`, c0185). `@arcade` is the library's `src/shared` (`../arcade/src/shared`).
++Pickman's specs run from its home, `pickman/`: `cd pickman && lune run tests/run -- tests/unit/Maze`, or `pickman/check.sh` for pickman's whole gate (zz-test skill, Running tests). Every path below is relative to `pickman/`, where `pickman/.luaurc` points `@tests`, `@logic`, `@shared` and `@scripts` at pickman's own folders. `sim`, `place`, `fakeengine`, `moved` and `plain` are pickman's helpers; the assertions (`@tests/lib/t`) and `renamed` are shared, re-exported from `pickman/tests/lib/`, and so is `place` (the Rojo-built place, `z-nile/tests/lib/place.luau`, c0185). `@arcade` is the library's `src/shared` (`../arcade/src/shared`).
+ 
+ ## Spec tiers
+ | dir | tier | may require |
+@@ -37,6 +37,8 @@ The assertions are `toBe`, `toEqual` (deep), `toBeNear`, `toBeTruthy` and `toThr
+ 
+ **Running an adapter's real source**: `@tests/lib/fakeengine` loads an adapter from a built place (`luau.load` with a fake environment) and runs it against a fake engine: instances whose remotes and attributes come from that place, signals whose handlers run in coroutines, `task.*` on a fake clock, and the real Logic. It covers what the lobby adapters use (f0061's design lists the surface). A spec that needs more extends the fake, without making it accept less, or more, than it does now.
+ 
++**Pickman's two place layouts (c0649)**: until f0568 lands, a spec that finds Pickman's parts in the built place must pass on today's layout (`ReplicatedStorage.Shared`, `ReplicatedStorage.Remotes`, `ServerScriptService.Server`, `StarterPlayerScripts.Client`) and on f0568's namespaced one (`ReplicatedStorage.Pickman` with its `Remotes`, `ServerStorage.Games.pickman`, `ReplicatedStorage.Games.pickman`, a `Bootstrap.Main` on each side). Write each path in today's layout and go through `@tests/lib/moved`: `moved.find(game, path)` finds it as written or where f0568 moves it (a `Main` becomes its entry module), and a place that holds it at both is half-moved, an error and never a pick; `moved.boot(game, side)` is the script that runs at load, `moved.logic(spec)` names the feature of a Logic require under either alias, `moved.modules{...}` and `moved.waitForRemotes(remotes)` build stub requires and a stub `ReplicatedStorage:WaitForChild` that answer both. `moved` looks into a built place; what the project file maps (which layout, the entry files) is c0650's `@tests/lib/layout`, which the fake engine follows.
++
+ ## Simulations (`@tests/lib/sim`)
+ `tests/lib/sim.luau` runs any **model** (`new(seed)`, `step(state, intents, tick)`, `observe(state)`, plus `name` and `tickRate`) for N ticks from a script of timed intents and expectations, and returns a trace. The game's Logic provides a model; `tests/fixtures/sim/walker.luau` is a small one.
+ 
+diff --git a/pickman/tests/acceptance/c0002/place-rules.spec.luau b/pickman/tests/acceptance/c0002/place-rules.spec.luau
+index 9311f9bb8a..074321abbc 100644
+--- a/pickman/tests/acceptance/c0002/place-rules.spec.luau
++++ b/pickman/tests/acceptance/c0002/place-rules.spec.luau
+@@ -1,14 +1,13 @@
+ --!strict
+ -- c0020 AC2: the Rojo-built place satisfies the structural rules.
++-- Narrowed by c0649 (2026-12-17): the script roots and Main scripts are today's or f0568's namespaced ones, through
++-- @tests/lib/moved; every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+-local ROOTS = {
+-	"ReplicatedStorage.Shared.",
+-	"ServerScriptService.Server.",
+-	"StarterPlayer.StarterPlayerScripts.Client.",
+-}
++local ROOTS = moved.roots(game)
+ 
+ return t.spec("place rules", function(it)
+ 	it("lists scripts only from the three script roots, including both Main scripts", function()
+@@ -22,8 +21,8 @@ return t.spec("place rules", function(it)
+ 			t.expect(ok).toBe(true)
+ 			names[full] = true
+ 		end
+-		t.expect(names["ServerScriptService.Server.Main"]).toBe(true)
+-		t.expect(names["StarterPlayer.StarterPlayerScripts.Client.Main"]).toBe(true)
++		t.expect(names[assert(moved.boot(game, "server")):GetFullName()]).toBe(true)
++		t.expect(names[assert(moved.boot(game, "client")):GetFullName()]).toBe(true)
+ 	end)
+ 
+ 	it("every script in the place starts with --!strict", function()
+@@ -37,10 +36,10 @@ return t.spec("place rules", function(it)
+ 	end)
+ 
+ 	it("ReplicatedStorage.Shared contains no Script or LocalScript", function()
+-		local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
++		local shared = moved.find(game, { "ReplicatedStorage", "Shared" })
+ 		t.expect(shared ~= nil).toBe(true)
+ 		local bad = {}
+-		for _, d in shared:GetDescendants() do
++		for _, d in assert(shared):GetDescendants() do
+ 			if d.ClassName == "Script" or d.ClassName == "LocalScript" then
+ 				table.insert(bad, d:GetFullName())
+ 			end
+diff --git a/pickman/tests/acceptance/c0041/graph-game.spec.luau b/pickman/tests/acceptance/c0041/graph-game.spec.luau
+index dcdfb2e8f6..e97942bc1d 100644
+--- a/pickman/tests/acceptance/c0041/graph-game.spec.luau
++++ b/pickman/tests/acceptance/c0041/graph-game.spec.luau
+@@ -1,7 +1,10 @@
+ --!strict
+ -- c0390 AC1: graph maps Roblox's @game alias to files through the Rojo project's $path nodes.
+ -- c0120 override: the spec runs from its project's home after the move
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local graph = require("@znile/tests/lib/graph")
++local moved = require("@tests/lib/moved")
+ local t = require("@tests/lib/t")
+ 
+ -- c0120 override: this spec runs from pickman/; the graph fixture is z-nile's, z-nile/tests/fixtures/graph, so ../z-nile/ in front.
+@@ -59,9 +62,9 @@ return t.spec("c0390 graph @game", function(it)
+ 
+ 	it("reads default.project.json when no project is given", function()
+ 		local real = rootsMap(graph.gameRoots())
+-		t.expect(real["ReplicatedStorage/Shared"]).toBe("src/shared")
+-		t.expect(real["ServerScriptService/Server"]).toBe("src/server")
+-		t.expect(real["StarterPlayer/StarterPlayerScripts/Client"]).toBe("src/client")
++		t.expect(moved.key(real, "ReplicatedStorage/Shared")).toBe("src/shared")
++		t.expect(moved.key(real, "ServerScriptService/Server")).toBe("src/server")
++		t.expect(moved.key(real, "StarterPlayer/StarterPlayerScripts/Client")).toBe("src/client")
+ 		-- a cached default never replaces an explicit project
+ 		-- c0120 override: the tooling's files live in z-nile/ (its home)
+ 		t.expect(rootsMap(graph.gameRoots(PROJECT))["ReplicatedStorage/Shared"])
+diff --git a/pickman/tests/acceptance/c0041/place-game.spec.luau b/pickman/tests/acceptance/c0041/place-game.spec.luau
+index 4bcef84b09..5c83f5afb4 100644
+--- a/pickman/tests/acceptance/c0041/place-game.spec.luau
++++ b/pickman/tests/acceptance/c0041/place-game.spec.luau
+@@ -1,6 +1,9 @@
+ --!strict
+ -- c0390 AC3: place.resolveRequire resolves @game paths from the root of the instance tree, as
+ -- Roblox does, and still rejects every other alias.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local roblox = require("@lune/roblox")
+ local t = require("@tests/lib/t")
+@@ -66,18 +69,18 @@ return t.spec("c0390 place.resolveRequire @game", function(it)
+ 
+ 	it("works on the Rojo-built place", function()
+ 		local game = place.load()
+-		local mainScript =
+-			game:GetService("ServerScriptService"):FindFirstChild("Server"):FindFirstChild("Main")
++		-- c0649: the server's Main script and Shared.Logic are today's or f0568's (Bootstrap.Main, Pickman.Logic)
++		local mainScript = assert(moved.boot(game, "server"))
++		local logicAlias = moved.alias(game, { "ReplicatedStorage", "Shared", "Logic" }) :: string
++		local mainAlias = "@game/" .. string.gsub(mainScript:GetFullName(), "%.", "/")
+ 		-- Shared.Logic is a Folder, so it is not requireable; Main is a Script
+-		t.expect(place.resolveRequire(mainScript, "@game/ReplicatedStorage/Shared/Logic")).toBe(nil)
+-		t.expect(place.resolveRequire(mainScript, "@game/ServerScriptService/Server/Main")).toBe(nil)
++		t.expect(place.resolveRequire(mainScript, logicAlias)).toBe(nil)
++		t.expect(place.resolveRequire(mainScript, mainAlias)).toBe(nil)
+ 		-- a module added to the built place resolves from a script in another root
+-		local builtLogic =
+-			game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("Logic")
++		local builtLogic = moved.find(game, { "ReplicatedStorage", "Shared", "Logic" })
+ 		local probe = make("ModuleScript", "C0390Probe", builtLogic)
+ 		local ok, err = pcall(function()
+-			t.expect(place.resolveRequire(mainScript, "@game/ReplicatedStorage/Shared/Logic/C0390Probe"))
+-				.toBe(probe)
++			t.expect(place.resolveRequire(mainScript, logicAlias .. "/C0390Probe")).toBe(probe)
+ 		end)
+ 		probe.Parent = nil
+ 		if not ok then
+diff --git a/pickman/tests/acceptance/c0106/narrow-adapter.spec.luau b/pickman/tests/acceptance/c0106/narrow-adapter.spec.luau
+index c14bc7932b..1d5612dc89 100644
+--- a/pickman/tests/acceptance/c0106/narrow-adapter.spec.luau
++++ b/pickman/tests/acceptance/c0106/narrow-adapter.spec.luau
+@@ -4,6 +4,9 @@
+ -- string); its narrowed case is run against witnesses it must accept and mutants it must reject.
+ local fs = require("@lune/fs")
+ local luau = require("@lune/luau")
++-- c0649 (2026-12-17): d0105's adapter.spec finds DangerHud through @tests/lib/moved (today's path, or f0568's), so
++-- its loader serves that module too, and its fingerprint below is of the narrowed file
++local moved = require("@tests/lib/moved")
+ local renamed = require("@tests/lib/renamed")
+ local t = require("@tests/lib/t")
+ 
+@@ -117,10 +120,15 @@ end
+ local function adapterPasses(source: string): boolean
+ 	local node = { ClassName = "ModuleScript", Source = source }
+ 	local fake: any = {}
++	-- c0649: DangerHud is only where today's layout keeps it (no Games folder), since @tests/lib/moved refuses a place
++	-- that holds a path in both layouts
+ 	fake.FindFirstChild = function(_: any, name: string): any
+ 		if name == "DangerHud" then
+ 			return node
+ 		end
++		if name == "Games" then
++			return nil
++		end
+ 		return fake
+ 	end
+ 	local spec = loadSpec("adapter.spec.luau", {
+@@ -129,13 +137,15 @@ local function adapterPasses(source: string): boolean
+ 				return fake
+ 			end,
+ 		},
++		["@tests/lib/moved"] = moved,
+ 		["@tests/lib/t"] = t,
+ 	})
+ 	return passes(caseNamed(spec, ADAPTER_CASE))
+ end
+ 
+ -- The fingerprint below is of adapter.spec as c0159 narrowed it (2026-10-31: its last case no longer requires
+--- Awareness.edgePoint, for f0158's danger ring); before that it was 732226448:2134.
++-- Awareness.edgePoint, for f0158's danger ring), then as c0649 narrowed it (2026-12-17: DangerHud is found through
++-- @tests/lib/moved); before c0649 it was 1671723699:2275, and before c0159 732226448:2134.
+ local REGION_FROM = "\t\t\t-- the radarBox call may take"
+ local REGION_TO = "\t\t\tlocal function count("
+ 
+@@ -200,6 +210,7 @@ return t.spec("c0106 the narrowed d0105 adapter spec", function(it)
+ 					return {}
+ 				end,
+ 			},
++			["@tests/lib/moved"] = moved,
+ 			["@tests/lib/t"] = t,
+ 		})
+ 		t.expect(hasExactly(spec, {
+@@ -212,7 +223,7 @@ return t.spec("c0106 the narrowed d0105 adapter spec", function(it)
+ 
+ 	it("adapter.spec is exactly today's file outside the narrowed radarBox assertion", function()
+ 		local sum, len = fingerprint(fs.readFile(DIR .. "adapter.spec.luau"), REGION_FROM, REGION_TO)
+-		t.expect(sum .. ":" .. len).toBe("1671723699:2275")
++		t.expect(sum .. ":" .. len).toBe("791220628:2407")
+ 	end)
+ 
+ 	it("the adapter fingerprint ignores tracker ids, so a compaction does not move it", function()
+@@ -220,6 +231,6 @@ return t.spec("c0106 the narrowed d0105 adapter spec", function(it)
+ 		local renumbered = string.gsub(text, "d0105", "d0123")
+ 		t.expect(renumbered ~= text).toBe(true)
+ 		local sum, len = fingerprint(renumbered, REGION_FROM, REGION_TO)
+-		t.expect(sum .. ":" .. len).toBe("1671723699:2275")
++		t.expect(sum .. ":" .. len).toBe("791220628:2407")
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/c0150/narrowed.spec.luau b/pickman/tests/acceptance/c0150/narrowed.spec.luau
+index b8034cb40d..797840f6de 100644
+--- a/pickman/tests/acceptance/c0150/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0150/narrowed.spec.luau
+@@ -25,7 +25,8 @@ local function exact(path: string): string
+ end
+ 
+ local KEYS_SHA = "5c0b8c38db40ae532222f545e2a627dee93606596f41a9415c842dab11457d6c"
+-local PLACE_SHA = "4c1a590829848fbcefd0955a53f441a96bf96640da4f489a03517b1eae9916a5"
++-- c0649 (2026-12-17) re-pinned PLACE_SHA to f0101's place.spec as it narrowed it (client paths through @tests/lib/moved)
++local PLACE_SHA = "3b79898fd2e1074f94647398a28b2943428ec1fcde6059b6ecf4dfab43763ff7"
+ 
+ return t.spec("c0150 the key-map and hop-camera pins, narrowed", function(it)
+ 	it("both specs are still there, and their items' check.sh files still run them", function()
+diff --git a/pickman/tests/acceptance/c0159/narrowed.spec.luau b/pickman/tests/acceptance/c0159/narrowed.spec.luau
+index f0a90ce74e..277bca2aae 100644
+--- a/pickman/tests/acceptance/c0159/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0159/narrowed.spec.luau
+@@ -17,10 +17,13 @@
+ -- spec swaps that ModuleScript's Source and puts it back after each run. It reads the files as text, so any later
+ -- change to one of them must update its digest here (only `--full` runs a text read; the requires keep this spec
+ -- selected for DangerHud and Awareness changes).
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local d0105 = require("@tests/acceptance/d0105/adapter.spec")
+ local f0033 = require("@tests/acceptance/f0033/adapters.spec")
+ local f0102 = require("@tests/acceptance/f0102/place.spec")
+ local fs = require("@lune/fs")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+@@ -42,11 +45,12 @@ local PINNED = {
+ 	{ dir = "tests/acceptance/c0106", file = "narrow-adapter.spec.luau" },
+ }
+ 
++-- c0649 (2026-12-17) re-pinned all four to the files as it narrowed them (Pickman paths through @tests/lib/moved)
+ local SHA: { [string]: string } = {
+-	["adapter.spec.luau"] = "1edeac3fea7d9110dc1c2df1f505962911acbfad5cbac381763156f70a15ddfb",
+-	["adapters.spec.luau"] = "e924857f23e329df401fff4be20a53fb9fb640fa55c90423b53dfbc0ae7755ba",
+-	["narrow-adapter.spec.luau"] = "1564e4533699751d2117b08c9306a6dbeb35b8ab4c7865a233dabb2463ae43ba",
+-	["place.spec.luau"] = "51d4688d3a5b9765366106b31e7de8f2276b426111deec46dbcb0c3b35992d9a",
++	["adapter.spec.luau"] = "7b607bd1478ee4fa09199c51fd1ae7239cbc3566fcf66051f1544bbc3fe97bb1",
++	["adapters.spec.luau"] = "933d9b72014070d71e650632bec38282cfe01da9088cbbd1bd3837c0cea4ef15",
++	["narrow-adapter.spec.luau"] = "6baafe867aec9b3ab2b6dfe72a73138c610f57013079052e7277d6422717bef0",
++	["place.spec.luau"] = "09d36bbbc1aeb83e3e6f449086368dbab810e875856aa809a13e6128fd869dc9",
+ }
+ 
+ -- the file's text with item ids masked and CRLF made LF; nothing else changes
+@@ -287,10 +291,7 @@ end
+ local game = place.load() -- the same DataModel the three specs read (place.load builds once per process)
+ 
+ local function dangerHud(): any
+-	local node: any = game
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", "DangerHud" } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "DangerHud" })
+ 	t.expect(node ~= nil and node.ClassName).toBe("ModuleScript")
+ 	return node
+ end
+diff --git a/pickman/tests/acceptance/d0105/adapter.spec.luau b/pickman/tests/acceptance/d0105/adapter.spec.luau
+index 3294bf80c6..38bfaddc02 100644
+--- a/pickman/tests/acceptance/d0105/adapter.spec.luau
++++ b/pickman/tests/acceptance/d0105/adapter.spec.luau
+@@ -3,16 +3,16 @@
+ -- before a snapshot is required. It keeps the default anchor and does not turn a CoreGui off.
+ -- Narrowed by c0159 (2026-10-31): the last case no longer requires Awareness.edgePoint, because f0158's danger ring
+ -- replaces the edge glows (decided with the user, 2026-10-26); it still requires the radar and the indicators.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function source(): string
+-	local node = game:FindFirstChild("StarterPlayer")
+-		:FindFirstChild("StarterPlayerScripts")
+-		:FindFirstChild("Client")
+-		:FindFirstChild("DangerHud")
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "DangerHud" })
+ 	t.expect(node ~= nil and node.ClassName).toBe("ModuleScript")
+ 	return string.gsub(node.Source, "%-%-[^\n]*", "")
+ end
+diff --git a/pickman/tests/acceptance/f0013/place.spec.luau b/pickman/tests/acceptance/f0013/place.spec.luau
+index e951440b95..69919cf2f6 100644
+--- a/pickman/tests/acceptance/f0013/place.spec.luau
++++ b/pickman/tests/acceptance/f0013/place.spec.luau
+@@ -1,17 +1,16 @@
+ --!strict
+ -- f0120 AC7: the built place has no auto-spawned characters, the three remotes, and a server entry
+ -- point that boots the Sessions adapter, which uses the Session and Maze features.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function resolved(from: any): { any }
+diff --git a/pickman/tests/acceptance/f0014/place.spec.luau b/pickman/tests/acceptance/f0014/place.spec.luau
+index 9e7e373485..14de28fc78 100644
+--- a/pickman/tests/acceptance/f0014/place.spec.luau
++++ b/pickman/tests/acceptance/f0014/place.spec.luau
+@@ -1,16 +1,15 @@
+ --!strict
+ -- f0130 AC6: the client entry point boots the three client adapters, and they use View.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function resolved(from: any): { any }
+diff --git a/pickman/tests/acceptance/f0018/adapter.spec.luau b/pickman/tests/acceptance/f0018/adapter.spec.luau
+index 5ca8e3ff18..c375f6d828 100644
+--- a/pickman/tests/acceptance/f0018/adapter.spec.luau
++++ b/pickman/tests/acceptance/f0018/adapter.spec.luau
+@@ -1,6 +1,9 @@
+ --!strict
+ -- f0170 AC6: the server adapter plays the real game and replicates frames. It stays thin: the choices
+ -- are named constants from Session, not decisions of its own.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -8,10 +11,7 @@ local game = place.load()
+ 
+ -- the adapter's source without comments, so a mention in a comment proves nothing
+ local function source(): string
+-	local node: any = game
+-	for _, name in { "ServerScriptService", "Server", "Sessions" } do
+-		node = node and node:FindFirstChild(name)
+-	end
++	local node: any = moved.find(game, { "ServerScriptService", "Server", "Sessions" })
+ 	local src = string.gsub(node.Source, "%-%-[^\n]*", "")
+ 	return src
+ end
+diff --git a/pickman/tests/acceptance/f0019/place.spec.luau b/pickman/tests/acceptance/f0019/place.spec.luau
+index f208758094..b7abd2756a 100644
+--- a/pickman/tests/acceptance/f0019/place.spec.luau
++++ b/pickman/tests/acceptance/f0019/place.spec.luau
+@@ -1,17 +1,16 @@
+ --!strict
+ -- f0180 AC3: the client draws the HUD with a thin HudView adapter: Main hands it each frame's play record,
+ -- and it shows Hud.model of it, laid out by Hud.layout for the current viewport. It sends nothing.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function client(name: string): any
+diff --git a/pickman/tests/acceptance/f0027/place.spec.luau b/pickman/tests/acceptance/f0027/place.spec.luau
+index fe50920bb8..670636556e 100644
+--- a/pickman/tests/acceptance/f0027/place.spec.luau
++++ b/pickman/tests/acceptance/f0027/place.spec.luau
+@@ -1,17 +1,16 @@
+ --!strict
+ -- f0027 AC3: Controls feeds touches through the fold and still sends key intents the old way.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local fs = require("@lune/fs")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function source(name: string): string
+diff --git a/pickman/tests/acceptance/f0028/place.spec.luau b/pickman/tests/acceptance/f0028/place.spec.luau
+index b911be5c1a..57ad992c96 100644
+--- a/pickman/tests/acceptance/f0028/place.spec.luau
++++ b/pickman/tests/acceptance/f0028/place.spec.luau
+@@ -1,16 +1,15 @@
+ --!strict
+ -- f0028 AC3: the mouse path stays, and touch look and snap call the same View functions.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function source(name: string): string
+diff --git a/pickman/tests/acceptance/f0029/jump.spec.luau b/pickman/tests/acceptance/f0029/jump.spec.luau
+index ae715b9c34..027f620b65 100644
+--- a/pickman/tests/acceptance/f0029/jump.spec.luau
++++ b/pickman/tests/acceptance/f0029/jump.spec.luau
+@@ -8,8 +8,11 @@
+ -- included), HudView and the touch GUI use the core-UI safe area. Hud.bandTop(core, device) is how far the
+ -- core area's top sits below the device area's; radarBox's fifth argument takes it, so the jump buttons and the
+ -- text-band clamp are measured where the HUD draws them.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Hud = require("@logic/Hud")
+ local Touch = require("@logic/Touch")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -269,10 +272,8 @@ return t.spec("f0029 jump button corner", function(it)
+ 		"DangerHud passes UserInputService.TouchEnabled as the touch argument, still once per render step",
+ 		function()
+ 			local game = place.load()
+-			local node = game:FindFirstChild("StarterPlayer")
+-				:FindFirstChild("StarterPlayerScripts")
+-				:FindFirstChild("Client")
+-				:FindFirstChild("DangerHud")
++			local node: any =
++				moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "DangerHud" })
+ 			t.expect(node ~= nil and node.ClassName).toBe("ModuleScript")
+ 			local src = string.gsub(node.Source, "%-%-[^\n]*", "")
+ 			local call = "local box = Hud.radarBox(view.X, view.Y, radarSize, UserInputService.TouchEnabled, bandTop())\n"
+diff --git a/pickman/tests/acceptance/f0029/place.spec.luau b/pickman/tests/acceptance/f0029/place.spec.luau
+index cf12e37f9f..ff3181edd3 100644
+--- a/pickman/tests/acceptance/f0029/place.spec.luau
++++ b/pickman/tests/acceptance/f0029/place.spec.luau
+@@ -1,16 +1,15 @@
+ --!strict
+ -- f0029 AC3: HudView applies GuiService insets itself and draws the snap control in the margin.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function source(name: string): string
+diff --git a/pickman/tests/acceptance/f0030/place.spec.luau b/pickman/tests/acceptance/f0030/place.spec.luau
+index 2fb7488504..721ad8d534 100644
+--- a/pickman/tests/acceptance/f0030/place.spec.luau
++++ b/pickman/tests/acceptance/f0030/place.spec.luau
+@@ -1,17 +1,16 @@
+ --!strict
+ -- f0290 AC4: the client draws pellets with a thin PelletView adapter: Main hands it each frame's pellets,
+ -- and it decodes them with Pellets and places and pulses them with View. It decides nothing and sends nothing.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function client(name: string): any
+diff --git a/pickman/tests/acceptance/f0031/adapter.spec.luau b/pickman/tests/acceptance/f0031/adapter.spec.luau
+index 04551ddd5d..6d9514c679 100644
+--- a/pickman/tests/acceptance/f0031/adapter.spec.luau
++++ b/pickman/tests/acceptance/f0031/adapter.spec.luau
+@@ -2,17 +2,16 @@
+ -- f0300 AC2: the server stays thin. Any call the Sessions adapter makes to Session.playAgain is for the
+ -- sending player's own session, and it leaves the decision (only at game over) to Logic.
+ -- Narrowed by c0063: the PlayAgain remote and its handler are no longer required (f0065 replaces them).
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ -- the adapter's source without comments, so a mention in a comment proves nothing
+diff --git a/pickman/tests/acceptance/f0031/place.spec.luau b/pickman/tests/acceptance/f0031/place.spec.luau
+index b2e289ef5f..0fb5f7de4d 100644
+--- a/pickman/tests/acceptance/f0031/place.spec.luau
++++ b/pickman/tests/acceptance/f0031/place.spec.luau
+@@ -2,17 +2,16 @@
+ -- f0300 AC3: the client presents the flow with a thin FlowView adapter: Main computes Flow.overlay of each
+ -- frame with the server's rules and hands its parts to FlowView, MazeView (the flash) and Camera (the cursor).
+ -- Narrowed by c0063: which remote, keys and field drive the request and the cursor is f0065's.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function client(name: string): any
+diff --git a/pickman/tests/acceptance/f0032/adapters.spec.luau b/pickman/tests/acceptance/f0032/adapters.spec.luau
+index 072674bbf2..629f2c0fef 100644
+--- a/pickman/tests/acceptance/f0032/adapters.spec.luau
++++ b/pickman/tests/acceptance/f0032/adapters.spec.luau
+@@ -2,17 +2,16 @@
+ -- f0310: the client adapter that draws the ghosts is a thin ModuleScript in the built place: it blends only
+ -- through View.interpolateGhosts with the elapsed real time, reads nothing it should not, and the client
+ -- entry point hands it every snapshot.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node: any = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function source(path: { string }): string
+@@ -23,6 +22,8 @@ local function source(path: { string }): string
+ end
+ 
+ local CLIENT = { "StarterPlayer", "StarterPlayerScripts", "Client" }
++-- the shared Logic root's alias: today's "@game/ReplicatedStorage/Shared", or f0568's ".../Pickman" (c0649)
++local SHARED = moved.alias(game, { "ReplicatedStorage", "Shared" }) :: string
+ 
+ return t.spec("f0310 ghost adapter", function(it)
+ 	it("GhostView is a ModuleScript beside the other client modules", function()
+@@ -66,7 +67,7 @@ return t.spec("f0310 ghost adapter", function(it)
+ 		function()
+ 			local src = source({ CLIENT[1], CLIENT[2], CLIENT[3], "GhostView" })
+ 			for spec in string.gmatch(src, 'require%(%s*"([^"]+)"%s*%)') do
+-				t.expect(string.sub(spec, 1, 30)).toBe("@game/ReplicatedStorage/Shared")
++				t.expect(string.sub(spec, 1, #SHARED)).toBe(SHARED)
+ 			end
+ 			t.expect((string.find(src, "ServerScriptService", 1, true))).toBe(nil)
+ 		end
+diff --git a/pickman/tests/acceptance/f0033/adapters.spec.luau b/pickman/tests/acceptance/f0033/adapters.spec.luau
+index e98e370326..a076ca6d6a 100644
+--- a/pickman/tests/acceptance/f0033/adapters.spec.luau
++++ b/pickman/tests/acceptance/f0033/adapters.spec.luau
+@@ -3,6 +3,9 @@
+ -- replicated snapshot and the camera's pose, draws what Awareness returns, and decides nothing.
+ -- Narrowed by c0159 (2026-10-31): the second case no longer requires Awareness.edgePoint, because f0158's danger
+ -- ring replaces the edge glows (decided with the user, 2026-10-26); it still requires the radar and the indicators.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -10,11 +13,7 @@ local game = place.load()
+ local CLIENT = { "StarterPlayer", "StarterPlayerScripts", "Client" }
+ 
+ local function find(path: { string }): any
+-	local node: any = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function source(name: string): string
+diff --git a/pickman/tests/acceptance/f0054/adapters.spec.luau b/pickman/tests/acceptance/f0054/adapters.spec.luau
+index b75d00148d..428ebb4f77 100644
+--- a/pickman/tests/acceptance/f0054/adapters.spec.luau
++++ b/pickman/tests/acceptance/f0054/adapters.spec.luau
+@@ -2,6 +2,9 @@
+ -- f0520 AC2: both adapters use the step rate, so the slowdown is real and smooth. The server's clock
+ -- steps at Session.STEP_RATE, and the client interpolates between snapshots over 1/STEP_RATE seconds. If
+ -- either kept the tick rate, the game would still run at full speed, or the camera would jump.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -9,10 +12,7 @@ local game = place.load()
+ 
+ -- an adapter's source without comments, so a mention in a comment proves nothing
+ local function source(path: { string }): string
+-	local node: any = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
++	local node: any = moved.find(game, path)
+ 	local src = string.gsub(node.Source, "%-%-[^\n]*", "")
+ 	return src
+ end
+diff --git a/pickman/tests/acceptance/f0100/place.spec.luau b/pickman/tests/acceptance/f0100/place.spec.luau
+index ae451efe2a..58ad9a26d0 100644
+--- a/pickman/tests/acceptance/f0100/place.spec.luau
++++ b/pickman/tests/acceptance/f0100/place.spec.luau
+@@ -3,17 +3,16 @@
+ -- the existing Intent remote (no new remote, and the server adapter is unchanged: Session.submit takes it; the key
+ -- that sends it is f0104's, checked there). The HUD draws the frame's count with Hud.shotIcons, and the beam
+ -- is drawn from View.beamEnd, decides nothing and sends nothing.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ local function client(name: string): any
+diff --git a/pickman/tests/acceptance/f0101/place.spec.luau b/pickman/tests/acceptance/f0101/place.spec.luau
+index 7692b26b5f..93e7c3ac04 100644
+--- a/pickman/tests/acceptance/f0101/place.spec.luau
++++ b/pickman/tests/acceptance/f0101/place.spec.luau
+@@ -4,16 +4,16 @@
+ -- by Hop.rise of it at the tick being shown (View.shownTick of the two latest snapshots, the blend the ghosts are
+ -- drawn at), so the rise matches the server's airborne window. Narrowed by c0150: Hop.rise may take further arguments
+ -- after the shown tick (f0126 passes the hop's length). Camera keeps no jump of its own and sends nothing. The ghosts are drawn GHOST-sized and the walls and doors at the lowered SCALE.wallHeight.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function client(name: string): any
+-	local node: any = game
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+diff --git a/pickman/tests/acceptance/f0102/place.spec.luau b/pickman/tests/acceptance/f0102/place.spec.luau
+index 415e4f301d..9e68da4e24 100644
+--- a/pickman/tests/acceptance/f0102/place.spec.luau
++++ b/pickman/tests/acceptance/f0102/place.spec.luau
+@@ -11,16 +11,16 @@
+ -- on a screen of its own under the radar, the Flow overlay and the HUD (its DisplayOrder rules), and colours
+ -- nothing by position. As before, the screen case reads orders, not which screen draws what: dots drawn on the
+ -- radar's screen, or one screen for both at -1, pass it; f0158's place.spec checks the drawn screens.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function client(name: string): any
+-	local node: any = game
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+diff --git a/pickman/tests/acceptance/f0104/place.spec.luau b/pickman/tests/acceptance/f0104/place.spec.luau
+index 18b6af5f61..8488e480fb 100644
+--- a/pickman/tests/acceptance/f0104/place.spec.luau
++++ b/pickman/tests/acceptance/f0104/place.spec.luau
+@@ -5,16 +5,16 @@
+ -- place.spec). The camera's part, the arrows and the aim, comes in through Controls.keys. The touch side keeps what
+ -- R0012 builds on: Controls.start(onSnap) and Camera.snap stay, and Main still starts Controls with Camera.snap
+ -- first. Camera looks with View.steer and aims with View.aim.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function client(name: string): any
+-	local node: any = game
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+@@ -25,10 +25,7 @@ local function source(name: string): string
+ end
+ 
+ local function logic(name: string): any
+-	local node: any = game
+-	for _, part in { "ReplicatedStorage", "Shared", "Logic", name } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(game, { "ReplicatedStorage", "Shared", "Logic", name })
+ 	return node
+ end
+ 
+diff --git a/pickman/tests/acceptance/f0109/place.spec.luau b/pickman/tests/acceptance/f0109/place.spec.luau
+index 69cee6357e..b4c32ea9f6 100644
+--- a/pickman/tests/acceptance/f0109/place.spec.luau
++++ b/pickman/tests/acceptance/f0109/place.spec.luau
+@@ -4,19 +4,19 @@
+ -- for Vector3, :SetAttribute, :IsA, the client services and fake.module): every wall part follows blue, green, white,
+ -- green, blue, and so does every wall dot of the danger radar (DangerHud's real source), whose walls follow the same
+ -- rule (the user, 2026-10-25). Main hands the lit and edible state to both. The pellets' and shots' colours are read from their views' sources.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Maze = require("@logic/Maze")
+ local View = require("@logic/View")
+ local fake = require("@tests/lib/fakeengine")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function client(name: string): any
+-	local node = game
+-	for _, n in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(n)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	return node
+ end
+ 
+diff --git a/pickman/tests/acceptance/f0110/adapters.spec.luau b/pickman/tests/acceptance/f0110/adapters.spec.luau
+index 8a84715ce5..44e440abe1 100644
+--- a/pickman/tests/acceptance/f0110/adapters.spec.luau
++++ b/pickman/tests/acceptance/f0110/adapters.spec.luau
+@@ -6,6 +6,8 @@
+ -- on a stub engine as tests/place/hud-shots does: on a touch screen it draws a non-active Fire and Hop frame at
+ -- Touch.buttons' rectangles, re-lays them when the screen changes, and HudView.buttons reports them. Main hands
+ -- HudView.buttons to Controls.start.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Blaster = require("@logic/Blaster")
+ local Hop = require("@logic/Hop")
+ local Hud = require("@logic/Hud")
+@@ -15,16 +17,14 @@ local Session = require("@logic/Session")
+ local Touch = require("@logic/Touch")
+ local View = require("@logic/View")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function script(name: string): any
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+@@ -78,7 +78,7 @@ local function requirer(modules: { [string]: any }): (string) -> any
+ 		if given ~= nil then
+ 			return given
+ 		end
+-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++		local name = moved.logic(spec)
+ 		if name then
+ 			return (require :: any)("@logic/" .. name)
+ 		end
+@@ -143,10 +143,7 @@ local function controls(buttons: (() -> Buttons?)?, aim: (() -> Maze.Heading?)?)
+ 			end,
+ 		},
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, name: string): any
+-				assert(name == "Remotes", name)
+-				return remotes
+-			end,
++			WaitForChild = moved.waitForRemotes(remotes),
+ 		},
+ 		UserInputService = {
+ 			InputBegan = world.began,
+@@ -155,14 +152,14 @@ local function controls(buttons: (() -> Buttons?)?, aim: (() -> Maze.Heading?)?)
+ 			WindowFocusReleased = signal(),
+ 		},
+ 	}
+-	local modules: { [string]: any } = {
+-		["@game/ReplicatedStorage/Shared/Logic/Blaster"] = Blaster,
+-		["@game/ReplicatedStorage/Shared/Logic/Hop"] = Hop,
+-		["@game/ReplicatedStorage/Shared/Logic/Maze"] = Maze,
+-		["@game/ReplicatedStorage/Shared/Logic/Movement"] = Movement,
+-		["@game/ReplicatedStorage/Shared/Logic/Touch"] = Touch,
+-		["@game/ReplicatedStorage/Shared/Logic/View"] = View,
+-	}
++	local modules: { [string]: any } = moved.modules({
++		Blaster = Blaster,
++		Hop = Hop,
++		Maze = Maze,
++		Movement = Movement,
++		Touch = Touch,
++		View = View,
++	})
+ 	local env = {
+ 		game = {
+ 			GetService = function(_: any, name: string): any
+@@ -287,11 +284,11 @@ local function hudView(touch: boolean): Screen
+ 		},
+ 		UserInputService = { TouchEnabled = touch },
+ 	}
+-	local modules: { [string]: any } = {
+-		["@game/ReplicatedStorage/Shared/Logic/Hud"] = Hud,
+-		["@game/ReplicatedStorage/Shared/Logic/Session"] = Session,
+-		["@game/ReplicatedStorage/Shared/Logic/Touch"] = Touch,
+-	}
++	local modules: { [string]: any } = moved.modules({
++		Hud = Hud,
++		Session = Session,
++		Touch = Touch,
++	})
+ 	local env = {
+ 		game = {
+ 			GetService = function(_: any, name: string): any
+diff --git a/pickman/tests/acceptance/f0126/adapters.spec.luau b/pickman/tests/acceptance/f0126/adapters.spec.luau
+index 00af74bd8b..c59ecfeecf 100644
+--- a/pickman/tests/acceptance/f0126/adapters.spec.luau
++++ b/pickman/tests/acceptance/f0126/adapters.spec.luau
+@@ -3,16 +3,16 @@
+ -- length, rebuilds the walls (holes open, marked walls gold) when View.wallsKey changes, gives the radar the frame's
+ -- maze and the HUD the pick and the boon; the shot's beam ends in the frame's maze; the walls flash with the marked
+ -- ones; nothing new sends anything to the server but Controls.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function client(name: string): any
+-	local node: any = game
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+@@ -123,10 +123,7 @@ return t.spec("f0126 adapters", function(it)
+ 	it(
+ 		"Session never moves the player or aims a shot in the session's shared maze, only in the member's",
+ 		function()
+-			local node: any = game
+-			for _, part in { "ReplicatedStorage", "Shared", "Logic", "Session" } do
+-				node = node and node:FindFirstChild(part)
+-			end
++			local node: any = moved.find(game, { "ReplicatedStorage", "Shared", "Logic", "Session" })
+ 			t.expect(node ~= nil).toBe(true)
+ 			local src = string.gsub(node.Source, "%-%-[^\n]*", "")
+ 			-- `s.maze` is the session's own, documented field: each member plays in its copy with the holes open
+diff --git a/pickman/tests/acceptance/f0126/controls.spec.luau b/pickman/tests/acceptance/f0126/controls.spec.luau
+index 3f064be011..1e9e493f52 100644
+--- a/pickman/tests/acceptance/f0126/controls.spec.luau
++++ b/pickman/tests/acceptance/f0126/controls.spec.luau
+@@ -4,21 +4,21 @@
+ -- (ButtonY) on a controller, and for a finger going down on the PICK button (Touch.buttons' pick rectangle, handed in
+ -- through f0110's buttons hook); and HudView draws the PICK button there, gold, captioned PICK, on touch screens only.
+ -- The stub require falls back to the real Logic modules (pickman-test lesson stub-loaders-fall-back).
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Hud = require("@logic/Hud")
+ local Session = require("@logic/Session")
+ local Touch = require("@logic/Touch")
+ local View = require("@logic/View")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function script(name: string): any
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+@@ -70,7 +70,7 @@ end
+ 
+ local function requirer(): (string) -> any
+ 	return function(spec: string): any
+-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++		local name = moved.logic(spec)
+ 		if name then
+ 			return (require :: any)("@logic/" .. name)
+ 		end
+@@ -157,9 +157,7 @@ local function controls(withPick: boolean): World
+ 			end,
+ 		},
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, _name: string): any
+-				return remotes
+-			end,
++			WaitForChild = moved.waitForRemotes(remotes),
+ 		},
+ 		UserInputService = {
+ 			InputBegan = world.began,
+diff --git a/pickman/tests/acceptance/f0143/controls.spec.luau b/pickman/tests/acceptance/f0143/controls.spec.luau
+index b27254d7c2..b8fb58a80a 100644
+--- a/pickman/tests/acceptance/f0143/controls.spec.luau
++++ b/pickman/tests/acceptance/f0143/controls.spec.luau
+@@ -6,19 +6,19 @@
+ -- never boosts; the left stick's click (ButtonL3, Pad.BUTTONS' "Boost") sends Boost alone. The stub require falls
+ -- back to the real Logic modules (pickman-test lesson stub-loaders-fall-back), so f0146's Pad and later features'
+ -- requires load.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Boost = require("@logic/Boost")
+ local Pad = require("@logic/Pad")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function source(name: string): string
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	assert(node, `no Client.{name} in the game place`)
+ 	return node.Source
+ end
+@@ -65,7 +65,7 @@ local function anything(): any
+ end
+ 
+ local function requirer(spec: string): any
+-	local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++	local name = moved.logic(spec)
+ 	if name then
+ 		return (require :: any)("@logic/" .. name)
+ 	end
+@@ -178,9 +178,7 @@ local function world(): World
+ 			end,
+ 		},
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, _name: string): any
+-				return remotes
+-			end,
++			WaitForChild = moved.waitForRemotes(remotes),
+ 		},
+ 		RunService = { Heartbeat = w.heartbeat },
+ 		UserInputService = {
+diff --git a/pickman/tests/acceptance/f0143/hud.spec.luau b/pickman/tests/acceptance/f0143/hud.spec.luau
+index f9f51a26a6..b6be7c56bb 100644
+--- a/pickman/tests/acceptance/f0143/hud.spec.luau
++++ b/pickman/tests/acceptance/f0143/hud.spec.luau
+@@ -4,20 +4,20 @@
+ -- it: at the lives block's corner plus Hud.boostIcon(l, lives shown, shots held) in the safe area, re-laid when the
+ -- lives, the shots or the screen change; yellow when ready, white while boosting, grey (90) while cooling; hidden
+ -- before the first status.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Hud = require("@logic/Hud")
+ local Session = require("@logic/Session")
+ local Touch = require("@logic/Touch")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function script(name: string): any
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+@@ -144,7 +144,7 @@ local function start(): World
+ 			end,
+ 		},
+ 		require = function(spec: string): any
+-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			local name = moved.logic(spec)
+ 			return (require :: any)("@logic/" .. assert(name, spec))
+ 		end,
+ 		os = {
+diff --git a/pickman/tests/acceptance/f0143/place.spec.luau b/pickman/tests/acceptance/f0143/place.spec.luau
+index 0db7054bc6..2fea8f5deb 100644
+--- a/pickman/tests/acceptance/f0143/place.spec.luau
++++ b/pickman/tests/acceptance/f0143/place.spec.luau
+@@ -7,17 +7,16 @@
+ -- on one press, and the colours of the HUD chevron (OC1). game-design.md states the boost; architecture.md declares
+ -- Session -> Boost and its row.
+ local fs = require("@lune/fs")
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function node(path: { string }): any
+-	local n: any = game
+-	for _, part in path do
+-		n = n and n:FindFirstChild(part)
+-	end
+-	return n
++	return moved.find(game, path)
+ end
+ 
+ local function client(name: string): any
+diff --git a/pickman/tests/acceptance/f0146/controls.spec.luau b/pickman/tests/acceptance/f0146/controls.spec.luau
+index 1375e0bb6b..bd30e5f984 100644
+--- a/pickman/tests/acceptance/f0146/controls.spec.luau
++++ b/pickman/tests/acceptance/f0146/controls.spec.luau
+@@ -8,19 +8,19 @@
+ -- folds the driving controller's Thumbstick1 through Pad.steer (stick up is Forward, never inverted) and sends what
+ -- it emits on the Intent remote. The stub require falls back to the real Logic
+ -- modules (pickman-test lesson stub-loaders-fall-back).
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Blaster = require("@logic/Blaster")
+ local Hop = require("@logic/Hop")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function source(name: string): string
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	assert(node, `no Client.{name} in the game place`)
+ 	return node.Source
+ end
+@@ -67,7 +67,7 @@ local function anything(): any
+ end
+ 
+ local function requirer(spec: string): any
+-	local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++	local name = moved.logic(spec)
+ 	if name then
+ 		return (require :: any)("@logic/" .. name)
+ 	end
+@@ -176,9 +176,7 @@ local function world(): World
+ 			end,
+ 		},
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, _name: string): any
+-				return remotes
+-			end,
++			WaitForChild = moved.waitForRemotes(remotes),
+ 		},
+ 		RunService = { Heartbeat = w.heartbeat },
+ 		UserInputService = {
+diff --git a/pickman/tests/acceptance/f0146/flow.spec.luau b/pickman/tests/acceptance/f0146/flow.spec.luau
+index fe8b233efc..f87d6642ec 100644
+--- a/pickman/tests/acceptance/f0146/flow.spec.luau
++++ b/pickman/tests/acceptance/f0146/flow.spec.luau
+@@ -2,21 +2,21 @@
+ -- f0146 AC3: the gamepad's continue on the game-over overlay, FlowView's real source on the fake client. FlowView binds
+ -- Pad.CONTINUE: a press asks (one ToLobby request) while the overlay asks, and sends nothing otherwise (in play the
+ -- same button jumps, through Controls, which passes it on). Flow.CONTINUE_KEYS stays Return and KeypadEnter.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Pad = require("@logic/Pad")
+ local Session = require("@logic/Session")
+ local fake = require("@tests/lib/fakeengine")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
+ 
+ local function source(): string
+-	local node: any = gamePlace
+-	for _, name in { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" } do
+-		node = node and node:FindFirstChild(name)
+-	end
++	local node: any = moved.find(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" })
+ 	assert(node, "no Client.FlowView in the game place")
+ 	return node.Source
+ end
+diff --git a/pickman/tests/acceptance/f0146/place.spec.luau b/pickman/tests/acceptance/f0146/place.spec.luau
+index c804ba6873..e0588977ea 100644
+--- a/pickman/tests/acceptance/f0146/place.spec.luau
++++ b/pickman/tests/acceptance/f0146/place.spec.luau
+@@ -10,6 +10,9 @@
+ -- frame, and the Roblox selection behaviour itself (OC1). game-design.md's Platforms row includes gamepad and states
+ -- the map; architecture.md declares Pad -> View, Pad -> Movement and the Pad row.
+ local fs = require("@lune/fs")
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved
++-- (the lobby keeps today's); every check is unchanged.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -17,10 +20,7 @@ local gamePlace = place.load()
+ local lobbyPlace = place.load("lobby.project.json")
+ 
+ local function node(root: any, path: { string }): any
+-	local n: any = root
+-	for _, part in path do
+-		n = n and n:FindFirstChild(part)
+-	end
++	local n: any = moved.find(root, path)
+ 	if n == nil then
+ 		error(`no {table.concat(path, ".")}`)
+ 	end
+diff --git a/pickman/tests/acceptance/f0147/hud.spec.luau b/pickman/tests/acceptance/f0147/hud.spec.luau
+index 88e197e8e6..d23a3aaa85 100644
+--- a/pickman/tests/acceptance/f0147/hud.spec.luau
++++ b/pickman/tests/acceptance/f0147/hud.spec.luau
+@@ -5,6 +5,8 @@
+ -- the counter in the row under the score, left-aligned like it, clear of every other HUD block, both radars, the
+ -- touch buttons and f0126's pick bar and boon banner on every sample screen. HudView draws it there and hides it
+ -- without a ramp. The tenth pick's banner says "BONANZA!".
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Awareness = require("@logic/Awareness")
+ local Hud = require("@logic/Hud")
+ local Levels = require("@logic/Levels")
+@@ -12,6 +14,7 @@ local Maze = require("@logic/Maze")
+ local Movement = require("@logic/Movement")
+ local Session = require("@logic/Session")
+ local Touch = require("@logic/Touch")
++local moved = require("@tests/lib/moved")
+ local t = require("@tests/lib/t")
+ 
+ type Rect = { x: number, y: number, w: number, h: number }
+@@ -289,7 +292,7 @@ return t.spec("f0147 the HUD's pick counter and power share", function(it)
+ 			},
+ 			workspace = { CurrentCamera = { ViewportSize = viewport } },
+ 			require = function(path: string): any
+-				local name = string.match(path, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++				local name = moved.logic(path)
+ 				assert(name, `HudView requires {path}`)
+ 				return (require :: any)("@logic/" .. name)
+ 			end,
+@@ -330,10 +333,7 @@ return t.spec("f0147 the HUD's pick counter and power share", function(it)
+ 				end,
+ 			},
+ 		}
+-		local node = game:FindFirstChild("StarterPlayer")
+-		for _, child in { "StarterPlayerScripts", "Client", "HudView" } do
+-			node = node and node:FindFirstChild(child)
+-		end
++		local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "HudView" })
+ 		assert(node, "HudView in the built place")
+ 		local mod = luau.load(node.Source, { debugName = "HudView", environment = env })()
+ 		mod.start()
+diff --git a/pickman/tests/acceptance/f0158/place.spec.luau b/pickman/tests/acceptance/f0158/place.spec.luau
+index e1c6825620..ea815cde58 100644
+--- a/pickman/tests/acceptance/f0158/place.spec.luau
++++ b/pickman/tests/acceptance/f0158/place.spec.luau
+@@ -11,21 +11,21 @@
+ -- boxes are gone and the adapter does no geometry (source reads).
+ -- Casts keep the spec type-legal on main before f0158 (Awareness.ring, RING, View.DANGER_COLOR) and f0109 (fake.module)
+ -- exist; a missing member fails at the call.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Awareness: any = require("@logic/Awareness")
+ local Maze = require("@logic/Maze")
+ local Session = require("@logic/Session")
+ local View: any = require("@logic/View")
+ local fake: any = require("@tests/lib/fakeengine")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function client(name: string): any
+-	local node: any = game
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+diff --git a/pickman/tests/acceptance/f0186/gameover.spec.luau b/pickman/tests/acceptance/f0186/gameover.spec.luau
+index e1b7d59566..886bc10b52 100644
+--- a/pickman/tests/acceptance/f0186/gameover.spec.luau
++++ b/pickman/tests/acceptance/f0186/gameover.spec.luau
+@@ -4,21 +4,21 @@
+ -- results line stays the score and the level. The game client's RevivesView draws the line, under FlowView's lines,
+ -- from each frame's play: it runs from its real source on a stub engine here, and the client's Main boots it and
+ -- shows it every frame.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Lobby = require("@logic/Lobby")
+ local Session = require("@logic/Session")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
+ 
+ local function sourceAt(path: { string }): string
+-	local node: any = gamePlace
+-	for _, part in path do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(gamePlace, path)
+ 	assert(node, `no {table.concat(path, ".")}`)
+ 	return node.Source
+ end
+@@ -89,7 +89,7 @@ local function revivesView(): (any, any)
+ 			end,
+ 		},
+ 		require = function(spec: string): any
+-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			local name = moved.logic(spec)
+ 			return (require :: any)("@logic/" .. assert(name, spec))
+ 		end,
+ 	}
+diff --git a/pickman/tests/acceptance/f0186/submit.spec.luau b/pickman/tests/acceptance/f0186/submit.spec.luau
+index ddf038379e..9340b6e8ed 100644
+--- a/pickman/tests/acceptance/f0186/submit.spec.luau
++++ b/pickman/tests/acceptance/f0186/submit.spec.luau
+@@ -4,19 +4,19 @@
+ -- passes the submission's revives as HiscoreStore.submit's seventh argument (after f0145's lives), nil for a run
+ -- without one, also for a player who leaves after a continue. HiscoreStore's real source writes a submit's revives
+ -- into every stored row and into the run's entry on the top-10 list.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Hiscores = require("@logic/Hiscores")
+ local Session = require("@logic/Session")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
+ 
+ local function sourceAt(path: { string }): string
+-	local node: any = gamePlace
+-	for _, part in path do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(gamePlace, path)
+ 	assert(node, `no {table.concat(path, ".")}`)
+ 	return node.Source
+ end
+@@ -41,7 +41,7 @@ local function signal(): Signal
+ end
+ 
+ local function logic(spec: string): any
+-	local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++	local name = moved.logic(spec)
+ 	return (require :: any)("@logic/" .. assert(name, spec))
+ end
+ 
+@@ -62,13 +62,11 @@ local function run(): Run
+ 	local services: { [string]: any } = {
+ 		Players = { PlayerRemoving = removing },
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, _n: string): any
+-				return {
+-					WaitForChild = function(_: any, name: string): any
+-						return assert(remotes[name], name)
+-					end,
+-				}
+-			end,
++			WaitForChild = moved.waitForRemotes({
++				WaitForChild = function(_: any, name: string): any
++					return assert(remotes[name], name)
++				end,
++			}),
+ 		},
+ 		RunService = { Heartbeat = heartbeat },
+ 	}
+diff --git a/pickman/tests/lib/moved.luau b/pickman/tests/lib/moved.luau
+new file mode 100644
+index 0000000000..e6931076da
+--- /dev/null
++++ b/pickman/tests/lib/moved.luau
+@@ -0,0 +1,243 @@
++--!strict
++-- Pickman's two place layouts (c0649): today's, where Pickman claims ReplicatedStorage.Shared,
++-- ReplicatedStorage.Remotes, ServerScriptService.Server and StarterPlayer.StarterPlayerScripts.Client, and f0568's
++-- namespaced one (ReplicatedStorage.Pickman with its Remotes, ServerStorage.Games.pickman,
++-- ReplicatedStorage.Games.pickman, and a Bootstrap.Main script on each side). A spec writes every path in today's
++-- layout; moved.resolve finds it as written or at its f0568 translation, so the spec's checks pass on both, and a
++-- place that holds it at both (half-moved) is an error.
++-- Pure over instance trees and texts: it reads nothing, and takes any tree whose nodes answer FindFirstChild.
++-- The fake engine (tests/lib/fakeengine.luau) follows the layout itself (c0650); this module only finds built-place
++-- paths and builds the stubs the c0649 specs hand to an adapter's source.
++local moved = {}
++
++export type Path = { string }
++type Move = { from: Path, to: Path }
++
++-- today's prefix -> f0568's, most specific first. A Main of today's Server or Client folder becomes the entry module
++-- itself: f0568 moves Main's wiring into the folder's init.luau (moved.boot is the script that runs at load).
++moved.MOVES = table.freeze({
++	{ from = { "ServerScriptService", "Server", "Main" }, to = { "ServerStorage", "Games", "pickman" } },
++	{
++		from = { "StarterPlayer", "StarterPlayerScripts", "Client", "Main" },
++		to = { "ReplicatedStorage", "Games", "pickman" },
++	},
++	{ from = { "ServerScriptService", "Server" }, to = { "ServerStorage", "Games", "pickman" } },
++	{
++		from = { "StarterPlayer", "StarterPlayerScripts", "Client" },
++		to = { "ReplicatedStorage", "Games", "pickman" },
++	},
++	{ from = { "ReplicatedStorage", "Remotes" }, to = { "ReplicatedStorage", "Pickman", "Remotes" } },
++	{ from = { "ReplicatedStorage", "Shared" }, to = { "ReplicatedStorage", "Pickman" } },
++} :: { Move })
++
++-- the script that runs at load on each side: today's Main, or f0568's standalone Bootstrap.Main
++moved.BOOTS = table.freeze({
++	server = {
++		{ "ServerScriptService", "Server", "Main" },
++		{ "ServerScriptService", "Bootstrap", "Main" },
++	},
++	client = {
++		{ "StarterPlayer", "StarterPlayerScripts", "Client", "Main" },
++		{ "StarterPlayer", "StarterPlayerScripts", "Bootstrap", "Main" },
++	},
++} :: { [string]: { Path } })
++
++-- the full-name prefixes every script of the place sits under: today's three roots, or f0568's (Pickman's shared
++-- folder, the two entry modules with their children, and the two Bootstrap folders)
++moved.ROOTS = table.freeze({
++	today = {
++		"ReplicatedStorage.Shared.",
++		"ServerScriptService.Server.",
++		"StarterPlayer.StarterPlayerScripts.Client.",
++	},
++	namespaced = {
++		"ReplicatedStorage.Pickman.",
++		"ServerStorage.Games.pickman",
++		"ReplicatedStorage.Games.pickman",
++		"ServerScriptService.Bootstrap.",
++		"StarterPlayer.StarterPlayerScripts.Bootstrap.",
++	},
++} :: { [string]: { string } })
++
++-- the @game aliases of Pickman's Logic folder, today's first
++moved.LOGIC =
++	table.freeze({ "@game/ReplicatedStorage/Shared/Logic/", "@game/ReplicatedStorage/Pickman/Logic/" })
++
++local function startsWith(path: Path, prefix: Path): boolean
++	if #path < #prefix then
++		return false
++	end
++	for i, name in prefix do
++		if path[i] ~= name then
++			return false
++		end
++	end
++	return true
++end
++
++-- f0568's path for a path written in today's layout, or nil when no move applies to it
++function moved.translate(path: Path): Path?
++	for _, move in moved.MOVES do
++		if startsWith(path, move.from) then
++			local out = table.clone(move.to)
++			for i = #move.from + 1, #path do
++				table.insert(out, path[i])
++			end
++			return out
++		end
++	end
++	return nil
++end
++
++local function walk(root: any, path: Path): any?
++	local node = root
++	for _, name in path do
++		if node == nil then
++			return nil
++		end
++		node = node:FindFirstChild(name)
++	end
++	return node
++end
++
++-- A tree that holds a path both as written and where f0568 moves it is half-moved: every lookup that meets one is an
++-- error, never a pick, so no spec passes on a half-moved place (c0650's layout.luau holds its project file to the same).
++local function halfMoved(what: string, today: string, there: string): never
++	error(`moved: {what} is both at {today} and at {there} (a half-moved place)`, 3)
++end
++
++-- The node at `path` (today's layout) under `root`, as written or where f0568 moves it, with the path it was found at;
++-- nil and nil when neither holds a node, and an error when both do.
++function moved.resolve(root: any, path: Path): (any?, Path?)
++	local node = walk(root, path)
++	local there = moved.translate(path)
++	local moved_ = if there ~= nil then walk(root, there) else nil
++	if node ~= nil and moved_ ~= nil then
++		halfMoved(path[#path], table.concat(path, "."), table.concat(there :: Path, "."))
++	end
++	if node ~= nil then
++		return node, path
++	end
++	if moved_ ~= nil then
++		return moved_, there
++	end
++	return nil, nil
++end
++
++function moved.find(root: any, path: Path): any?
++	return (moved.resolve(root, path))
++end
++
++-- The @game require alias of the node moved.resolve finds, such as "@game/ReplicatedStorage/Shared/Logic"; nil when
++-- neither layout holds it.
++function moved.alias(root: any, path: Path): string?
++	local _, at = moved.resolve(root, path)
++	if at == nil then
++		return nil
++	end
++	return "@game/" .. table.concat(at, "/")
++end
++
++-- The full name (dot-separated) of the node moved.resolve finds; nil when neither layout holds it.
++function moved.fullName(root: any, path: Path): string?
++	local _, at = moved.resolve(root, path)
++	if at == nil then
++		return nil
++	end
++	return table.concat(at, ".")
++end
++
++-- The script that runs at load on `side` ("server" or "client"): today's Main or f0568's Bootstrap.Main, nil when
++-- neither is there, and an error when both are.
++function moved.boot(root: any, side: string): any?
++	local paths = moved.BOOTS[side]
++	assert(paths ~= nil, `moved.boot: no side {side}`)
++	local today, there = walk(root, paths[1]), walk(root, paths[2])
++	if today ~= nil and there ~= nil then
++		halfMoved(`the {side} boot script`, table.concat(paths[1], "."), table.concat(paths[2], "."))
++	end
++	return if today ~= nil then today else there
++end
++
++-- The script roots (moved.ROOTS) of the place under `root`: today's while it has ServerScriptService.Server, else
++-- f0568's, and an error when it also has ServerStorage.Games.pickman.
++function moved.roots(root: any): { string }
++	local today = { "ServerScriptService", "Server" }
++	local there = moved.translate(today) :: Path
++	if walk(root, today) ~= nil then
++		if walk(root, there) ~= nil then
++			halfMoved("the server folder", table.concat(today, "."), table.concat(there, "."))
++		end
++		return table.clone(moved.ROOTS.today)
++	end
++	return table.clone(moved.ROOTS.namespaced)
++end
++
++-- The value of a map keyed by slash paths (graph.gameRoots' instance paths) at `key` written in today's layout, or at
++-- its f0568 translation; nil when neither key is there, and an error when both are.
++function moved.key<T>(map: { [string]: T }, key: string): T?
++	local found = map[key]
++	local there = moved.translate(string.split(key, "/"))
++	local thereKey = if there ~= nil then table.concat(there, "/") else nil
++	local other = if thereKey ~= nil then map[thereKey] else nil
++	if found ~= nil and other ~= nil then
++		halfMoved(`the map key {key}`, key, thereKey :: string)
++	end
++	if found ~= nil then
++		return found
++	end
++	return other
++end
++
++-- The feature name of a require of Pickman's Logic under either alias ("Maze" for
++-- "@game/ReplicatedStorage/Pickman/Logic/Maze"), or nil for any other require.
++function moved.logic(spec: string): string?
++	for _, prefix in moved.LOGIC do
++		if string.sub(spec, 1, #prefix) == prefix then
++			return string.match(string.sub(spec, #prefix + 1), "^([%w_]+)$")
++		end
++	end
++	return nil
++end
++
++-- A stub-require table: each feature module under both Logic aliases ({ Maze = Maze } answers
++-- "@game/ReplicatedStorage/Shared/Logic/Maze" and "@game/ReplicatedStorage/Pickman/Logic/Maze").
++function moved.modules(byFeature: { [string]: any }): { [string]: any }
++	local out: { [string]: any } = {}
++	for name, value in byFeature do
++		for _, prefix in moved.LOGIC do
++			out[prefix .. name] = value
++		end
++	end
++	return out
++end
++
++-- A plain-table stand-in for a place that holds `value` at `path` (from moved.resolve, so today's or f0568's), such
++-- as { ReplicatedStorage = { Pickman = { Remotes = value } } }.
++function moved.standIn(path: Path, value: any): { [string]: any }
++	local out: any = value
++	for i = #path, 1, -1 do
++		out = { [path[i]] = out }
++	end
++	return out
++end
++
++-- A stub ReplicatedStorage:WaitForChild that gives `remotes` for today's WaitForChild("Remotes") and for f0568's
++-- WaitForChild("Pickman"):WaitForChild("Remotes"), and raises for any other name: no adapter waits for another child.
++function moved.waitForRemotes(remotes: any): (any, string) -> any
++	local pickman = {
++		WaitForChild = function(_: any, name: string): any
++			assert(name == "Remotes", name)
++			return remotes
++		end,
++	}
++	return function(_: any, name: string): any
++		if name == "Pickman" then
++			return pickman
++		end
++		assert(name == "Remotes", name)
++		return remotes
++	end
++end
++
++return moved
+diff --git a/pickman/tests/place/bests-open.spec.luau b/pickman/tests/place/bests-open.spec.luau
+index 02689f77fd..db70bac36e 100644
+--- a/pickman/tests/place/bests-open.spec.luau
++++ b/pickman/tests/place/bests-open.spec.luau
+@@ -2,17 +2,17 @@
+ -- The game place's Bests adapter (f0148; R0094 code review 001 F2): `Bests.reached` runs for every step of every
+ -- session, so it asks the engine for the DataStore only when a run reached a level. The real source runs on a stub
+ -- whose GetDataStore counts its calls and always fails, as in a place that cannot reach DataStores.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
+ 
+ local function sourceOf(path: { string }): string
+-	local node: any = gamePlace
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
++	local node: any = moved.find(gamePlace, path)
+ 	assert(node, `{table.concat(path, ".")} in the built place`)
+ 	return node.Source
+ end
+@@ -47,7 +47,7 @@ local function boot(): (any, { n: number })
+ 			end,
+ 		},
+ 		require = function(path: string): any
+-			local feature = string.match(path, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			local feature = moved.logic(path)
+ 			assert(feature, `the adapter requires {path}`)
+ 			return (require :: any)("@logic/" .. feature)
+ 		end,
+diff --git a/pickman/tests/place/camera-pad.spec.luau b/pickman/tests/place/camera-pad.spec.luau
+index 7e60adb373..4fb2d76d04 100644
+--- a/pickman/tests/place/camera-pad.spec.luau
++++ b/pickman/tests/place/camera-pad.spec.luau
+@@ -4,20 +4,20 @@
+ -- View.look), the look stays where it is left when the stick is released, a read of nothing or inside the dead zone
+ -- changes nothing, it applies in play (the mouse locked) as well as with the cursor free, and R2 then fires where the
+ -- player looks (Camera.aim). Expected values come from the same Logic calls, so the spec does not restate the rates.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Maze = require("@logic/Maze")
+ local Pad = require("@logic/Pad")
+ local Session = require("@logic/Session")
+ local View = require("@logic/View")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ local SOURCE = (function(): string
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", "Camera" } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "Camera" })
+ 	assert(node, "no Client.Camera in the game place")
+ 	return node.Source
+ end)()
+@@ -89,7 +89,7 @@ local function rig(): Rig
+ 		Enum = enumProxy(),
+ 		CFrame = cframe,
+ 		require = function(spec: string): any
+-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			local name = moved.logic(spec)
+ 			return (require :: any)("@logic/" .. assert(name, spec))
+ 		end,
+ 		os = {
+diff --git a/pickman/tests/place/decline-during-revive.spec.luau b/pickman/tests/place/decline-during-revive.spec.luau
+index ebea60e103..9a49dfa472 100644
+--- a/pickman/tests/place/decline-during-revive.spec.luau
++++ b/pickman/tests/place/decline-during-revive.spec.luau
+@@ -3,22 +3,22 @@
+ -- when that write finds no revive held or cannot tell: the run ends at the next step, and no purchase screen opens
+ -- (no Roblox prompt live, no test screen in test mode) and nothing holds the countdown. The game place's real
+ -- Continues source, from the built place, on c0202's stub engine (copied from its offer.spec).
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
+ local Travel = require("@arcade/Logic/Travel")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
+ 
+ local function sourceAt(root: any, path: { string }): string
+-	local node = root
+-	for _, part in path do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node: any = moved.find(root, path)
+ 	assert(node, `no {table.concat(path, ".")}`)
+ 	return node.Source
+ end
+@@ -161,7 +161,17 @@ local function world(mode: any?, shared: any?): any
+ 	local replicated = node("ReplicatedStorage")
+ 	local remotes = node("Folder")
+ 	remotes.Name = "Remotes"
+-	remotes.Parent = replicated
++	-- c0649: the remotes folder sits where the built game place has it, in ReplicatedStorage or in f0568's
++	-- ReplicatedStorage.Pickman
++	local _, remotesAt = moved.resolve(gamePlace, { "ReplicatedStorage", "Remotes" })
++	if remotesAt ~= nil and remotesAt[2] == "Pickman" then
++		local pickman = node("Folder")
++		pickman.Name = "Pickman"
++		pickman.Parent = replicated
++		remotes.Parent = pickman
++	else
++		remotes.Parent = replicated
++	end
+ 	for _, name in { "StartGame", "Status", "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
+ 		local r = node("RemoteEvent")
+ 		r.Name = name
+@@ -301,7 +311,7 @@ local function world(mode: any?, shared: any?): any
+ 		elseif spec == "@game/ReplicatedStorage/Arcade/Logic/Travel" then
+ 			return Travel
+ 		end
+-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++		local name = moved.logic(spec)
+ 		if name then
+ 			return (require :: any)("@logic/" .. name)
+ 		end
+diff --git a/pickman/tests/place/flow-rank-prompt.spec.luau b/pickman/tests/place/flow-rank-prompt.spec.luau
+index 6bd117e976..246932c597 100644
+--- a/pickman/tests/place/flow-rank-prompt.spec.luau
++++ b/pickman/tests/place/flow-rank-prompt.spec.luau
+@@ -3,36 +3,33 @@
+ -- screen: R0011's all-time rank line (heard on the Rank remote, which the server makes at run time, so the built
+ -- place lacks it and this spec adds it) and f0065's prompt for the way back. Each is drawn in its own label, and
+ -- one never overwrites or hides the other.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Session = require("@logic/Session")
+ local fake = require("@tests/lib/fakeengine")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
+ 
+ local function source(): string
+-	local node: any = gamePlace
+-	for _, name in { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" } do
+-		node = node and node:FindFirstChild(name)
+-	end
++	local node: any = moved.find(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" })
+ 	assert(node, "no Client.FlowView in the game place")
+ 	return node.Source
+ end
+ 
+ -- the built place's remotes plus the Rank remote the server's Ranks makes when it starts
+-local withRank = {
+-	ReplicatedStorage = {
+-		Remotes = {
+-			GetChildren = function(_: any): { any }
+-				local list: { any } = gamePlace.ReplicatedStorage.Remotes:GetChildren()
+-				table.insert(list, { Name = "Rank" })
+-				return list
+-			end,
+-		},
+-	},
+-}
++local builtRemotes, remotesAt = moved.resolve(gamePlace, { "ReplicatedStorage", "Remotes" })
++local withRank = moved.standIn(assert(remotesAt, "no remotes folder in the game place"), {
++	GetChildren = function(_: any): { any }
++		local list: { any } = assert(builtRemotes):GetChildren()
++		table.insert(list, { Name = "Rank" })
++		return list
++	end,
++})
+ 
+ local function overlay(phase: string, trip: Flow.Trip?): Flow.Overlay
+ 	local p: any = { phase = phase, level = 4, score = 2500, lives = 0, timer = 10, frightened = 0 }
+diff --git a/pickman/tests/place/hud-shots.spec.luau b/pickman/tests/place/hud-shots.spec.luau
+index 6c84433848..6fe337a0c4 100644
+--- a/pickman/tests/place/hud-shots.spec.luau
++++ b/pickman/tests/place/hud-shots.spec.luau
+@@ -3,21 +3,21 @@
+ -- Touch, so the arguments it gives Hud.shotIcons (the lives shown and the shots held) are pinned by where the
+ -- bars end up on the screen (the Shots frame's own place plus each bar's), and so is the re-lay when either count
+ -- or the screen changes.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Boost = require("@logic/Boost")
+ local Hud = require("@logic/Hud")
+ local Session = require("@logic/Session")
+ local Touch = require("@logic/Touch")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function script(name: string): any
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+@@ -100,12 +100,12 @@ local function start(): World
+ 		},
+ 		UserInputService = { TouchEnabled = false },
+ 	}
+-	local modules: { [string]: any } = {
+-		["@game/ReplicatedStorage/Shared/Logic/Boost"] = Boost,
+-		["@game/ReplicatedStorage/Shared/Logic/Hud"] = Hud,
+-		["@game/ReplicatedStorage/Shared/Logic/Session"] = Session,
+-		["@game/ReplicatedStorage/Shared/Logic/Touch"] = Touch,
+-	}
++	local modules: { [string]: any } = moved.modules({
++		Boost = Boost,
++		Hud = Hud,
++		Session = Session,
++		Touch = Touch,
++	})
+ 	local env = {
+ 		game = {
+ 			GetService = function(_: any, name: string): any
+diff --git a/pickman/tests/place/revives-view.spec.luau b/pickman/tests/place/revives-view.spec.luau
+index 981466f311..d8111ce236 100644
+--- a/pickman/tests/place/revives-view.spec.luau
++++ b/pickman/tests/place/revives-view.spec.luau
+@@ -3,17 +3,18 @@
+ -- line exactly as f0186's Design §4 says: a ScreenGui "Revives" (ResetOnSpawn false, IgnoreGuiInset true,
+ -- DisplayOrder 1) in the player's PlayerGui, holding one TextLabel "Revives" in the Arcade font, yellow, TextScaled,
+ -- at (0.2, 0.64) and of size (0.6, 0.05), with no background, empty and hidden until a frame shows it.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
+ 
+ local function source(): string
+-	local node: any = gamePlace
+-	for _, name in { "StarterPlayer", "StarterPlayerScripts", "Client", "RevivesView" } do
+-		node = node and node:FindFirstChild(name)
+-	end
++	local node: any =
++		moved.find(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "RevivesView" })
+ 	assert(node, "no Client.RevivesView in the game place")
+ 	return node.Source
+ end
+@@ -60,7 +61,7 @@ local function started(): any
+ 			end,
+ 		},
+ 		require = function(spec: string): any
+-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			local name = moved.logic(spec)
+ 			return (require :: any)("@logic/" .. assert(name, spec))
+ 		end,
+ 	}
+diff --git a/pickman/tests/place/sticks-pads.spec.luau b/pickman/tests/place/sticks-pads.spec.luau
+index af59de022f..782cb8bf28 100644
+--- a/pickman/tests/place/sticks-pads.spec.luau
++++ b/pickman/tests/place/sticks-pads.spec.luau
+@@ -4,17 +4,17 @@
+ -- same way still turns; a read of nothing (a dropout) keeps it, so the same pad returning still pushed sends no second
+ -- turn (review 002 F1); a reconnect at rest sends nothing. Pads counts a pad's button press (InputBegan) as a full press, but a non-stick InputChanged (a trigger's
+ -- travel) as nothing, so it never takes over.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function source(name: string): string
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	assert(node, `no Client.{name} in the game place`)
+ 	return node.Source
+ end
+@@ -95,13 +95,11 @@ local function world(): World
+ 	}
+ 	local services: { [string]: any } = {
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, _name: string): any
+-				return {
+-					WaitForChild = function(_: any, _n: string): any
+-						return intent
+-					end,
+-				}
+-			end,
++			WaitForChild = moved.waitForRemotes({
++				WaitForChild = function(_: any, _n: string): any
++					return intent
++				end,
++			}),
+ 		},
+ 		RunService = { Heartbeat = heartbeat },
+ 		UserInputService = {
+@@ -127,7 +125,7 @@ local function world(): World
+ 		},
+ 		Enum = enum,
+ 		require = function(spec: string): any
+-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			local name = moved.logic(spec)
+ 			return (require :: any)("@logic/" .. assert(name, spec))
+ 		end,
+ 	}
+diff --git a/pickman/tests/place/structure.spec.luau b/pickman/tests/place/structure.spec.luau
+index 488f225ac0..6fcf3c2205 100644
+--- a/pickman/tests/place/structure.spec.luau
++++ b/pickman/tests/place/structure.spec.luau
+@@ -1,26 +1,25 @@
+ --!strict
+ -- The Rojo project maps src/ onto the DataModel the way the game expects.
++-- Narrowed by c0649 (2026-12-17): each path is today's or f0568's namespaced one, through @tests/lib/moved; a Main
++-- is the script that runs at load (f0568's Bootstrap.Main).
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function find(path: { string }): any
+-	local node = game
+-	for _, name in path do
+-		node = node and node:FindFirstChild(name)
+-	end
+-	return node
++	return moved.find(game, path)
+ end
+ 
+ return t.spec("place structure", function(it)
+ 	it("Server.Main is a Script", function()
+-		local main = find({ "ServerScriptService", "Server", "Main" })
++		local main = moved.boot(game, "server")
+ 		t.expect(main and main.ClassName).toBe("Script")
+ 	end)
+ 
+ 	it("Client.Main is a LocalScript", function()
+-		local main = find({ "StarterPlayer", "StarterPlayerScripts", "Client", "Main" })
++		local main = moved.boot(game, "client")
+ 		t.expect(main and main.ClassName).toBe("LocalScript")
+ 	end)
+ 
+diff --git a/pickman/tests/place/touch-adapters.spec.luau b/pickman/tests/place/touch-adapters.spec.luau
+index c630c727d3..2819beec63 100644
+--- a/pickman/tests/place/touch-adapters.spec.luau
++++ b/pickman/tests/place/touch-adapters.spec.luau
+@@ -3,6 +3,8 @@
+ -- fold itself is pinned by the f0027-f0029 acceptance specs. Controls' real source runs here on its own small
+ -- stub engine (touch signals, one inset area, a recording Intent remote) with the real Touch and View, so its
+ -- wiring is pinned by what it does. Camera and HudView keep source pins for one line each.
++-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
++-- every check is unchanged.
+ local Blaster = require("@logic/Blaster")
+ local Boost = require("@logic/Boost")
+ local Hop = require("@logic/Hop")
+@@ -12,16 +14,14 @@ local Pad = require("@logic/Pad")
+ local Touch = require("@logic/Touch")
+ local View = require("@logic/View")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function script(name: string): any
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+@@ -141,10 +141,7 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
+ 			end,
+ 		},
+ 		ReplicatedStorage = {
+-			WaitForChild = function(_: any, name: string): any
+-				assert(name == "Remotes", name)
+-				return remotes
+-			end,
++			WaitForChild = moved.waitForRemotes(remotes),
+ 		},
+ 		UserInputService = {
+ 			InputBegan = world.began,
+@@ -153,16 +150,16 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
+ 			WindowFocusReleased = world.unfocused,
+ 		},
+ 	}
+-	local modules: { [string]: any } = {
+-		["@game/ReplicatedStorage/Shared/Logic/Blaster"] = Blaster,
+-		["@game/ReplicatedStorage/Shared/Logic/Boost"] = Boost,
+-		["@game/ReplicatedStorage/Shared/Logic/Pad"] = Pad,
+-		["@game/ReplicatedStorage/Shared/Logic/Hop"] = Hop,
+-		["@game/ReplicatedStorage/Shared/Logic/Maze"] = Maze,
+-		["@game/ReplicatedStorage/Shared/Logic/Movement"] = Movement,
+-		["@game/ReplicatedStorage/Shared/Logic/Touch"] = Touch,
+-		["@game/ReplicatedStorage/Shared/Logic/View"] = View,
+-	}
++	local modules: { [string]: any } = moved.modules({
++		Blaster = Blaster,
++		Boost = Boost,
++		Pad = Pad,
++		Hop = Hop,
++		Maze = Maze,
++		Movement = Movement,
++		Touch = Touch,
++		View = View,
++	})
+ 	local env = {
+ 		game = {
+ 			GetService = function(_: any, name: string): any
+diff --git a/pickman/tests/runtime/structure.luau b/pickman/tests/runtime/structure.luau
+index 75465bce4b..87536b50cd 100644
+--- a/pickman/tests/runtime/structure.luau
++++ b/pickman/tests/runtime/structure.luau
+@@ -1,12 +1,23 @@
+ --!strict
+ -- Runs inside a real Roblox server of the published place (Open Cloud Luau Execution), not under Lune.
+ -- Returns "PASS"; anything else, or an error, fails.
++-- Narrowed by c0649 (2026-12-17): the place has today's layout or f0568's namespaced one (ServerStorage.Games.pickman,
++-- ServerScriptService.Bootstrap.Main, ReplicatedStorage.Pickman.Remotes); each check holds on either.
+ local game: any = (getfenv() :: any).game -- Roblox's global; the Lune type definitions don't declare it
+ 
+ local server = game:GetService("ServerScriptService"):FindFirstChild("Server")
+-assert(server, "ServerScriptService.Server is missing")
+-assert(server:FindFirstChild("Main"), "Server.Main is missing")
++local main = server and server:FindFirstChild("Main")
+ local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
++if server == nil then -- f0568's namespaced layout
++	local games = game:GetService("ServerStorage"):FindFirstChild("Games")
++	server = games and games:FindFirstChild("pickman")
++	local boot = game:GetService("ServerScriptService"):FindFirstChild("Bootstrap")
++	main = boot and boot:FindFirstChild("Main")
++	local pickman = game:GetService("ReplicatedStorage"):FindFirstChild("Pickman")
++	remotes = pickman and pickman:FindFirstChild("Remotes")
++end
++assert(server, "ServerScriptService.Server is missing")
++assert(main, "Server.Main is missing")
+ assert(remotes, "ReplicatedStorage.Remotes is missing")
+ for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
+ 	assert(remotes:FindFirstChild(name), "Remotes." .. name .. " is missing")
