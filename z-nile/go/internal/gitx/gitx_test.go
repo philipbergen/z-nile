@@ -2,8 +2,10 @@ package gitx_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -180,5 +182,161 @@ func TestWorktreeOperationsAndParser(t *testing.T) {
 	after, err := gitx.WorktreeList(ctx, repo)
 	if err != nil || len(after) != 1 {
 		t.Fatalf("WorktreeList after prune = %+v, %v", after, err)
+	}
+}
+
+// threeWay makes a repository with a base commit and two branches off it: ours and theirs write files (path -> content).
+func threeWay(t *testing.T, ours, theirs map[string]string) (repo, base, o, th string) {
+	t.Helper()
+	repo = t.TempDir()
+	runGit(t, repo, "init", "-q", "-b", "main")
+	write := func(files map[string]string) {
+		for p, c := range files {
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(repo, p)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(repo, p), []byte(c), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		runGit(t, repo, "add", "-A")
+	}
+	commit := func(msg string) string {
+		runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", msg)
+		return runGit(t, repo, "rev-parse", "HEAD")
+	}
+	write(map[string]string{"a.txt": "one\ntwo\nthree\n", "b.txt": "b\n"})
+	base = commit("base")
+	write(ours)
+	o = commit("ours")
+	runGit(t, repo, "switch", "-q", "--detach", base)
+	write(theirs)
+	th = commit("theirs")
+	return repo, base, o, th
+}
+
+func TestParseMergeTreeOutput(t *testing.T) {
+	t.Parallel()
+	tree := strings.Repeat("a", 40)
+	if r, err := gitx.ParseMergeTreeOutput([]byte(tree+"\x00"), 0, ""); err != nil || r.TreeOID != tree || r.Conflict || len(r.Conflicts) != 0 {
+		t.Fatalf("clean: %+v %v", r, err)
+	}
+	r, err := gitx.ParseMergeTreeOutput([]byte(tree+"\x00a.txt\x00c.txt\x00\x00Auto-merging a.txt\x00"), 1, "")
+	if err != nil || !r.Conflict || r.TreeOID != tree || !reflect.DeepEqual(r.Conflicts, []string{"a.txt", "c.txt"}) {
+		t.Fatalf("conflict: %+v %v", r, err)
+	}
+	if _, err := gitx.ParseMergeTreeOutput(nil, 128, "fatal: bad object"); err == nil {
+		t.Fatal("exit 128 must be an error")
+	}
+	if _, err := gitx.ParseMergeTreeOutput([]byte("not a tree\x00"), 0, ""); err == nil {
+		t.Fatal("output without a tree must be an error")
+	}
+	if _, err := gitx.ParseMergeTreeOutput(nil, 129, "error: unknown option `write-tree'"); err == nil || !strings.Contains(err.Error(), gitx.MergeTreeFloor) {
+		t.Fatalf("an old git must be the floor's refusal: %v", err)
+	}
+}
+
+func TestMergeTreeWriteTree(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	env := gittest.Env(t)
+	// clean: both sides change different files
+	repo, base, o, th := threeWay(t, map[string]string{"c.txt": "c\n"}, map[string]string{"b.txt": "b2\n"})
+	head := runGit(t, repo, "rev-parse", "HEAD")
+	status := runGit(t, repo, "status", "--porcelain")
+	r, err := gitx.MergeTreeWriteTreeEnv(ctx, repo, env, base, o, th)
+	if err != nil {
+		t.Fatalf("clean merge: %v", err)
+	}
+	names := runGit(t, repo, "ls-tree", "-r", "--name-only", r.TreeOID)
+	if names != "a.txt\nb.txt\nc.txt" || runGit(t, repo, "show", r.TreeOID+":b.txt") != "b2" {
+		t.Fatalf("merged tree: %s", names)
+	}
+	if runGit(t, repo, "rev-parse", "HEAD") != head || runGit(t, repo, "status", "--porcelain") != status {
+		t.Fatal("merge-tree touched HEAD, the index or the working tree")
+	}
+	// conflict: both sides change the same line
+	repo, base, o, th = threeWay(t, map[string]string{"a.txt": "one by o\ntwo\nthree\n"}, map[string]string{"a.txt": "one by t\ntwo\nthree\n"})
+	r, err = gitx.MergeTreeWriteTreeEnv(ctx, repo, env, base, o, th)
+	if !errors.Is(err, gitx.ErrMergeConflict) || !reflect.DeepEqual(r.Conflicts, []string{"a.txt"}) || r.TreeOID == "" {
+		t.Fatalf("conflict: %+v %v", r, err)
+	}
+	// an object the store does not hold: an error that is not a conflict
+	if _, err := gitx.MergeTreeWriteTreeEnv(ctx, repo, env, base, o, strings.Repeat("0", 39)+"1"); err == nil || errors.Is(err, gitx.ErrMergeConflict) {
+		t.Fatalf("an unknown object must be an error, not a conflict: %v", err)
+	}
+	if _, err := gitx.MergeTreeWriteTreeEnv(ctx, repo, env, "HEAD", o, th); err == nil {
+		t.Fatal("a name that is not an object id is refused")
+	}
+}
+
+func TestCommitTreeParentsRoundTrip(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	env := gittest.Env(t)
+	repo, _, o, th := threeWay(t, map[string]string{"c.txt": "c\n"}, map[string]string{"d.txt": "d\n"})
+	tree := runGit(t, repo, "rev-parse", o+"^{tree}")
+	who := gitx.CommitIdentity{AuthorName: "Ann Author", AuthorEmail: "ann@example.invalid", AuthorDate: "1700000000 +0100",
+		CommitterName: "Cid Committer", CommitterEmail: "cid@example.invalid", CommitterDate: "1700000100 -0800"}
+	msg := "R0001: bind c0001\n\nVerdict: approve\nTrace: x/trace.md\n"
+	a, err := gitx.CommitTreeParentsEnv(ctx, repo, env, tree, []string{o, th}, msg, who)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := gitx.CommitTreeParentsEnv(ctx, repo, env, tree, []string{o, th}, msg, who)
+	if err != nil || a != b {
+		t.Fatalf("equal inputs give equal ids: %s %s %v", a, b, err)
+	}
+	m, err := gitx.ReadCommit(ctx, repo, env, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Tree != tree || !reflect.DeepEqual(m.Parents, []string{o, th}) || m.Message != msg || m.Identity != who {
+		t.Fatalf("read back: %+v", m)
+	}
+	// the commit read back is written again as the same commit
+	c, err := gitx.CommitTreeParentsEnv(ctx, repo, env, m.Tree, m.Parents, m.Message, m.Identity)
+	if err != nil || c != a {
+		t.Fatalf("a commit read and written again: %s, want %s (%v)", c, a, err)
+	}
+	if swapped, _ := gitx.CommitTreeParentsEnv(ctx, repo, env, tree, []string{th, o}, msg, who); swapped == a {
+		t.Fatal("the parents' order is part of the commit")
+	}
+	if _, err := gitx.CommitTreeParentsEnv(ctx, repo, env, tree, []string{"main"}, msg, who); err == nil {
+		t.Fatal("a parent that is not an object id is refused")
+	}
+	// CommitTreeEnv writes what `git commit-tree -m` writes
+	env2 := gittest.Env(t, "GIT_AUTHOR_DATE=1700000000 +0000", "GIT_COMMITTER_DATE=1700000000 +0000",
+		"GIT_AUTHOR_NAME=n", "GIT_AUTHOR_EMAIL=n@example.invalid", "GIT_COMMITTER_NAME=n", "GIT_COMMITTER_EMAIL=n@example.invalid")
+	got, err := gitx.CommitTreeEnv(ctx, repo, env2, tree, o, "one line", "n", "n@example.invalid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := gittest.Run(t, repo, env2, "commit-tree", tree, "-p", o, "-m", "one line"); got != want {
+		t.Fatalf("CommitTreeEnv wrote %s, git commit-tree -m writes %s", got, want)
+	}
+}
+
+func TestLsRemoteRef(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	env := gittest.Env(t)
+	repo, _, o, _ := threeWay(t, map[string]string{"c.txt": "c\n"}, map[string]string{"d.txt": "d\n"})
+	bare := filepath.Join(t.TempDir(), "origin.git")
+	runGit(t, filepath.Dir(bare), "init", "-q", "--bare", "-b", "main", bare)
+	runGit(t, repo, "push", "-q", bare, o+":refs/heads/main")
+	refsBefore := runGit(t, repo, "for-each-ref")
+	got, err := gitx.LsRemoteRef(ctx, repo, env, bare, "refs/heads/main")
+	if err != nil || got != o {
+		t.Fatalf("ls-remote: %s %v, want %s", got, err, o)
+	}
+	if runGit(t, repo, "for-each-ref") != refsBefore {
+		t.Fatal("ls-remote changed a local ref")
+	}
+	if _, err := gitx.LsRemoteRef(ctx, repo, env, bare, "refs/heads/nope"); err == nil {
+		t.Fatal("a missing ref is an error")
 	}
 }

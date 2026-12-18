@@ -443,3 +443,18 @@ fallbacks = ["kimi", "grok"]
 		t.Fatalf("legacy fallbacks = %+v, want [kimi, grok]", legGot)
 	}
 }
+
+// f0619: auto_merge may name the run gate; any other gate is refused, naming the three it may hold.
+func TestAutoMergeGates(t *testing.T) {
+	t.Parallel()
+	layer, err := guardutil.Parse("[dispatch]\nauto_merge = [\"prep\", \"raft\", \"run\"]\n", "t.models.toml")
+	if err != nil {
+		t.Fatalf("auto_merge naming run: %v", err)
+	}
+	if got, _ := layer.Settings["autoMerge"].([]string); strings.Join(got, ",") != "prep,raft,run" {
+		t.Fatalf("auto_merge read as %v", layer.Settings["autoMerge"])
+	}
+	if _, err := guardutil.Parse("[dispatch]\nauto_merge = [\"deploy\"]\n", "t.models.toml"); err == nil || !strings.Contains(err.Error(), "may merge only prep, raft, run") {
+		t.Fatalf("an unknown gate: %v", err)
+	}
+}

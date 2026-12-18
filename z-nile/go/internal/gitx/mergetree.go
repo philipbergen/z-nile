@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -96,55 +95,4 @@ func MergeTreeWithBaseEnv(ctx context.Context, dir string, env []string, base, o
 		return MergeTreeResult{}, fmt.Errorf("invalid merge-tree commits %q %q %q", base, ours, theirs)
 	}
 	return runMergeTree(ctx, dir, env, "--merge-base="+base, ours, theirs)
-}
-
-// CommitTreeParentsEnv creates a commit object from treeSHA with zero or more parents, touching no index, working
-// tree or HEAD.
-func CommitTreeParentsEnv(ctx context.Context, dir string, env []string, treeSHA string, parents []string, message, authorName, authorEmail string) (string, error) {
-	switch len(parents) {
-	case 0:
-		return CommitTreeEnv(ctx, dir, env, treeSHA, "", message, authorName, authorEmail)
-	case 1:
-		return CommitTreeEnv(ctx, dir, env, treeSHA, parents[0], message, authorName, authorEmail)
-	}
-	if !isHexOID(treeSHA) {
-		return "", fmt.Errorf("invalid tree sha %q", treeSHA)
-	}
-	args := []string{}
-	overrides := map[string]string{}
-	if authorName != "" {
-		args = append(args, "-c", "user.name="+authorName)
-		overrides["GIT_AUTHOR_NAME"] = authorName
-		overrides["GIT_COMMITTER_NAME"] = authorName
-	}
-	if authorEmail != "" {
-		args = append(args, "-c", "user.email="+authorEmail)
-		overrides["GIT_AUTHOR_EMAIL"] = authorEmail
-		overrides["GIT_COMMITTER_EMAIL"] = authorEmail
-	}
-	args = append(args, "commit-tree", treeSHA)
-	for _, p := range parents {
-		if p == "" || strings.HasPrefix(p, "-") {
-			return "", fmt.Errorf("invalid parent %q", p)
-		}
-		args = append(args, "-p", p)
-	}
-	args = append(args, "-m", message)
-	runEnv := env
-	if len(overrides) > 0 {
-		base := env
-		if base == nil {
-			base = os.Environ()
-		}
-		runEnv = setEnvVars(base, overrides)
-	}
-	stdout, stderr, err := RunEnv(ctx, dir, runEnv, nil, args...)
-	if err != nil {
-		return "", fmt.Errorf("git commit-tree: %s (%w)", strings.TrimSpace(stderr), err)
-	}
-	sha := strings.TrimSpace(stdout)
-	if !isHexOID(sha) {
-		return "", fmt.Errorf("git commit-tree returned invalid oid %q", sha)
-	}
-	return sha, nil
 }

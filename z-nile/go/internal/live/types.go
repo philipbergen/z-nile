@@ -164,6 +164,22 @@ type Request struct {
 	GivenBack  bool   `json:"given_back,omitempty"`
 	AbsPaths   bool   `json:"abs_paths,omitempty"`
 	RepoRoot   string `json:"repo_root,omitempty"`
+	// Train carries the parameters of the merge train's ops (train-enqueue, train-report, train-status, train-cancel).
+	Train *TrainRequest `json:"train,omitempty"`
+}
+
+// TrainRequest carries the parameters of a merge train op over the wire.
+type TrainRequest struct {
+	Root     string `json:"root,omitempty"`
+	Raft     string `json:"raft,omitempty"`
+	Bind     string `json:"bind,omitempty"`
+	Tip      string `json:"tip,omitempty"`
+	ForkBase string `json:"fork_base,omitempty"`
+	Slot     string `json:"slot,omitempty"`
+	Gen      int64  `json:"gen,omitempty"`
+	Result   string `json:"result,omitempty"`
+	SHA      string `json:"sha,omitempty"`
+	Why      string `json:"why,omitempty"`
 }
 
 // PoolRequest carries parameters for a pooled test execution or pool drain over the wire.

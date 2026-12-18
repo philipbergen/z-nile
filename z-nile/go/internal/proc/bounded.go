@@ -39,6 +39,10 @@ type RunOptions struct {
 	PollInterval time.Duration
 	StarterGone  func() bool
 	Signal       SignalFunc
+	// NoDeadlineEnv leaves ZN_BOUNDED_DEADLINE out of the child's environment (one Env already carries stays): for a command a
+	// person would run, such as the dispatcher's ./zn done, whose live calls must reach the repository's own daemon and are refused
+	// from a check or a probe, which that variable marks.
+	NoDeadlineEnv bool
 }
 
 // RunResult reports the outcome and measured timing of a RunBounded invocation.
@@ -114,8 +118,11 @@ func RunBounded(ctx context.Context, name string, args []string, opts RunOptions
 	} else {
 		envBase = append([]string(nil), opts.Env...)
 	}
-	deadlineEpoch := time.Now().Add(timeout).Unix()
-	env := withEnvOverride(envBase, "ZN_BOUNDED_DEADLINE", strconv.FormatInt(deadlineEpoch, 10))
+	env := envBase
+	if !opts.NoDeadlineEnv {
+		deadlineEpoch := time.Now().Add(timeout).Unix()
+		env = withEnvOverride(envBase, "ZN_BOUNDED_DEADLINE", strconv.FormatInt(deadlineEpoch, 10))
+	}
 
 	cmd := exec.Command(name, args...)
 	cmd.Dir = opts.Dir

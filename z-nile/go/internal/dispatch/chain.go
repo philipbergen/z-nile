@@ -47,7 +47,8 @@ const (
 	GatePrep = "prep"
 	// GateRaft is the gate of a rafting pull request.
 	GateRaft = "raft"
-	// GateRun is the gate of a raft's implementation, which is always a person's to merge.
+	// GateRun is the gate of a raft's implementation, its top layer's pull request: a person's to land unless
+	// dispatch.auto_merge names it, when the dispatcher lands it with ./zn done <R-id> --match-head <head>.
 	GateRun = "run"
 )
 
@@ -69,6 +70,7 @@ type PR struct {
 	Judged     string   // why its head is not this gate's to merge, "" when it is
 	JudgedMain string   // the main it was judged against
 	ItemIDs    []string // the items it carries, for the comparison after the merge
+	Branch     string   // its head branch: a raft's run PR is its top layer's, <R-id>/<n>/<id>
 }
 
 // LastStep is the last step's outcome in the run's state.
@@ -169,11 +171,11 @@ func gate(f Facts, name string, pr PR) Action {
 	the := fmt.Sprintf("the %s PR #%d", name, pr.Number)
 	why := ""
 	switch {
-	case name == GateRun:
-		why = fmt.Sprintf("ready to merge: the run PR #%d is a human's to merge (then ./zn dispatch %s again)", pr.Number, f.ID)
+	case name == GateRun && !slices.Contains(f.AutoMerge, name):
+		why = fmt.Sprintf("ready to land: the run PR #%d is a human's to land (auto_merge does not name run): ./zn done %s, then ./zn dispatch %s again", pr.Number, f.ID, f.ID)
 	case !slices.Contains(f.AutoMerge, name):
 		why = the + " waits for a merge (dispatch.auto_merge leaves it to a human)"
-	case pr.Draft:
+	case pr.Draft && name != GateRun: // a layer's pull request stays a draft: zn done lands the raft, never GitHub
 		why = the + " is a draft"
 	case !pr.Green:
 		why = the + " waits for green CI"
@@ -255,8 +257,8 @@ func movedNothing(f Facts, done string) string {
 		return fmt.Sprintf("z-ready ended but %s is not active on origin/main", f.ID)
 	case done == "z-ready" && issue && f.Raft == "":
 		return fmt.Sprintf("z-ready ended but %s has no raft on origin/main", f.ID)
-	case done == "z-run" && raft && f.Where == "active" && (f.PR == nil || f.PR.Draft):
-		return fmt.Sprintf("z-run ended but %s's PR is still a draft: ./zn done did not run", f.ID)
+	case done == "z-run" && raft && f.Where == "active" && (f.PR == nil || f.PR.State != "OPEN"):
+		return fmt.Sprintf("z-run ended but %s's top layer has no open pull request", f.ID)
 	}
 	return ""
 }
@@ -302,8 +304,14 @@ func nextRaft(f Facts) Action {
 		return run("z-ready", f.ID)
 	case f.Where == "backlog":
 		return stop(ExitFailure, "%s is %s in the backlog: z-raft prepares it first", f.ID, f.Status)
-	case f.PR != nil && f.PR.State == "OPEN" && !f.PR.Draft: // `./zn done` takes it out of draft
+	case f.PR != nil && f.PR.State == "OPEN" && (!f.PR.Draft || ranCode(f)):
+		// the run PR is the top layer's, which stays a draft: once z-code ended ok, its draft state does not gate it
 		return gate(f, GateRun, *f.PR)
 	}
 	return run("z-run", f.ID)
+}
+
+// ranCode says whether the chain's last step is z-run (the skill z-code) ended ok: it delivered and stopped at Phase 5.
+func ranCode(f Facts) bool {
+	return f.Last != nil && f.Last.Step == "z-run" && f.Last.Outcome == OutcomeOK
 }

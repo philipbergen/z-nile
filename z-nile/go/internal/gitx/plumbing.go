@@ -486,44 +486,16 @@ func setEnvVars(base []string, overrides map[string]string) []string {
 
 // CommitTreeEnv creates a commit object from treeSHA and optional parentSHA using plumbing and env.
 func CommitTreeEnv(ctx context.Context, dir string, env []string, treeSHA, parentSHA, message, authorName, authorEmail string) (string, error) {
-	if !isHexOID(treeSHA) {
-		return "", fmt.Errorf("invalid tree sha %q", treeSHA)
-	}
-	args := make([]string, 0, 10)
-	overrides := make(map[string]string)
-	if authorName != "" {
-		args = append(args, "-c", "user.name="+authorName)
-		overrides["GIT_AUTHOR_NAME"] = authorName
-		overrides["GIT_COMMITTER_NAME"] = authorName
-	}
-	if authorEmail != "" {
-		args = append(args, "-c", "user.email="+authorEmail)
-		overrides["GIT_AUTHOR_EMAIL"] = authorEmail
-		overrides["GIT_COMMITTER_EMAIL"] = authorEmail
-	}
-	args = append(args, "commit-tree", treeSHA)
+	var parents []string
 	if parentSHA != "" {
-		args = append(args, "-p", parentSHA)
+		parents = []string{parentSHA}
 	}
-	args = append(args, "-m", message)
-
-	runEnv := env
-	if len(overrides) > 0 {
-		base := env
-		if base == nil {
-			base = os.Environ()
-		}
-		runEnv = setEnvVars(base, overrides)
+	// `commit-tree -m` ends the message with one newline; the message goes in on stdin here, so it is given that newline
+	if !strings.HasSuffix(message, "\n") {
+		message += "\n"
 	}
-	stdout, stderr, err := RunEnv(ctx, dir, runEnv, nil, args...)
-	if err != nil {
-		return "", fmt.Errorf("git commit-tree: %s (%w)", strings.TrimSpace(stderr), err)
-	}
-	sha := strings.TrimSpace(stdout)
-	if !isHexOID(sha) {
-		return "", fmt.Errorf("git commit-tree returned invalid oid %q", sha)
-	}
-	return sha, nil
+	who := CommitIdentity{AuthorName: authorName, AuthorEmail: authorEmail, CommitterName: authorName, CommitterEmail: authorEmail}
+	return CommitTreeParentsEnv(ctx, dir, env, treeSHA, parents, message, who)
 }
 
 // CommitTree creates a commit object from treeSHA and optional parentSHA using plumbing only.
@@ -582,4 +554,128 @@ func PlumbingCommit(ctx context.Context, dir string, changes []TreeChange, opts 
 		}
 	}
 	return commitSHA, nil
+}
+
+// ErrMergeConflict says git merge-tree found conflicting paths.
+var ErrMergeConflict = errors.New("git merge-tree conflict")
+
+// MergeTreeWriteTreeEnv merges ours and theirs over mergeBase (three commit ids) in the object database only, read by
+// the one merge-tree reader (MergeTreeWithBaseEnv): a conflict returns the tree, the conflicted paths and
+// ErrMergeConflict; any other failure is another error.
+func MergeTreeWriteTreeEnv(ctx context.Context, dir string, env []string, mergeBase, ours, theirs string) (MergeTreeResult, error) {
+	for _, oid := range []string{mergeBase, ours, theirs} {
+		if !isHexOID(oid) {
+			return MergeTreeResult{}, fmt.Errorf("invalid commit sha %q", oid)
+		}
+	}
+	res, err := MergeTreeWithBaseEnv(ctx, dir, env, mergeBase, ours, theirs)
+	if err == nil && res.Conflict {
+		return res, ErrMergeConflict
+	}
+	return res, err
+}
+
+// CommitIdentity is a commit's author and committer, with their raw dates ("<unix> <+hhmm>").
+type CommitIdentity struct{ AuthorName, AuthorEmail, AuthorDate, CommitterName, CommitterEmail, CommitterDate string }
+
+// CommitMeta is a commit object read back: its tree, parents, identity and message bytes.
+type CommitMeta struct {
+	Tree     string
+	Parents  []string
+	Identity CommitIdentity
+	Message  string
+}
+
+// parseIdent splits a "Name <email> <unix> <+hhmm>" header value.
+func parseIdent(v string) (name, email, date string) {
+	lt, gt := strings.Index(v, "<"), strings.LastIndex(v, ">")
+	if lt < 0 || gt < lt {
+		return strings.TrimSpace(v), "", ""
+	}
+	return strings.TrimSpace(v[:lt]), v[lt+1 : gt], strings.TrimSpace(v[gt+1:])
+}
+
+// ReadCommit reads a commit object with git cat-file.
+func ReadCommit(ctx context.Context, dir string, env []string, sha string) (CommitMeta, error) {
+	if !isHexOID(sha) {
+		return CommitMeta{}, fmt.Errorf("invalid commit sha %q", sha)
+	}
+	stdout, stderr, err := RunEnv(ctx, dir, env, nil, "cat-file", "commit", sha)
+	if err != nil {
+		return CommitMeta{}, fmt.Errorf("git cat-file commit %s: %s (%w)", sha, strings.TrimSpace(stderr), err)
+	}
+	head, msg, _ := strings.Cut(stdout, "\n\n")
+	var m CommitMeta
+	m.Message = msg
+	for _, line := range strings.Split(head, "\n") {
+		key, val, _ := strings.Cut(line, " ")
+		switch key {
+		case "tree":
+			m.Tree = val
+		case "parent":
+			m.Parents = append(m.Parents, val)
+		case "author":
+			m.Identity.AuthorName, m.Identity.AuthorEmail, m.Identity.AuthorDate = parseIdent(val)
+		case "committer":
+			m.Identity.CommitterName, m.Identity.CommitterEmail, m.Identity.CommitterDate = parseIdent(val)
+		}
+	}
+	if !isHexOID(m.Tree) {
+		return CommitMeta{}, fmt.Errorf("%s is not a commit with a tree", sha)
+	}
+	return m, nil
+}
+
+// CommitTreeParentsEnv writes a commit of tree with the given parents, message and identity, and returns its id.
+func CommitTreeParentsEnv(ctx context.Context, dir string, env []string, tree string, parents []string, message string, who CommitIdentity) (string, error) {
+	if !isHexOID(tree) {
+		return "", fmt.Errorf("invalid tree sha %q", tree)
+	}
+	args := []string{"commit-tree", tree}
+	for _, p := range parents {
+		if !isHexOID(p) {
+			return "", fmt.Errorf("invalid parent sha %q", p)
+		}
+		args = append(args, "-p", p)
+	}
+	overrides := map[string]string{}
+	for k, v := range map[string]string{"GIT_AUTHOR_NAME": who.AuthorName, "GIT_AUTHOR_EMAIL": who.AuthorEmail,
+		"GIT_AUTHOR_DATE": who.AuthorDate, "GIT_COMMITTER_NAME": who.CommitterName, "GIT_COMMITTER_EMAIL": who.CommitterEmail,
+		"GIT_COMMITTER_DATE": who.CommitterDate} {
+		if v != "" {
+			overrides[k] = v
+		}
+	}
+	runEnv := env
+	if len(overrides) > 0 {
+		base := env
+		if base == nil {
+			base = os.Environ()
+		}
+		runEnv = setEnvVars(base, overrides)
+	}
+	stdout, stderr, err := RunEnv(ctx, dir, runEnv, []byte(message), args...)
+	if err != nil {
+		return "", fmt.Errorf("git commit-tree: %s (%w)", strings.TrimSpace(stderr), err)
+	}
+	sha := strings.TrimSpace(stdout)
+	if !isHexOID(sha) {
+		return "", fmt.Errorf("git commit-tree returned invalid oid %q", sha)
+	}
+	return sha, nil
+}
+
+// LsRemoteRef reads one ref of a remote without changing anything locally.
+func LsRemoteRef(ctx context.Context, dir string, env []string, remote, ref string) (string, error) {
+	stdout, stderr, err := RunEnv(ctx, dir, env, nil, "ls-remote", "--", remote, ref)
+	if err != nil {
+		return "", fmt.Errorf("git ls-remote %s %s: %s (%w)", remote, ref, strings.TrimSpace(stderr), err)
+	}
+	for _, line := range strings.Split(stdout, "\n") {
+		sha, name, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if ok && name == ref && isHexOID(sha) {
+			return sha, nil
+		}
+	}
+	return "", fmt.Errorf("git ls-remote %s: no %s", remote, ref)
 }

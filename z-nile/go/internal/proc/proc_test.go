@@ -37,6 +37,26 @@ func TestTimingFormatAndWrite(t *testing.T) {
 	}
 }
 
+// f0619 (final-review-001 F2): NoDeadlineEnv adds no ZN_BOUNDED_DEADLINE, and keeps one the given environment carries.
+func TestRunBoundedNoDeadlineEnv(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		env  []string
+		want string
+	}{
+		{[]string{"PATH=" + os.Getenv("PATH")}, "none"},
+		{[]string{"PATH=" + os.Getenv("PATH"), "ZN_BOUNDED_DEADLINE=42"}, "42"},
+	} {
+		var out bytes.Buffer
+		res, err := proc.RunBounded(context.Background(), "sh", []string{"-c", "echo ${ZN_BOUNDED_DEADLINE:-none}"}, proc.RunOptions{
+			Env: c.env, Stdout: &out, Timeout: 5 * time.Second, NoDeadlineEnv: true,
+		})
+		if err != nil || res.ExitCode != 0 || strings.TrimSpace(out.String()) != c.want {
+			t.Errorf("env %v: got %q (%+v, %v), want %q", c.env, out.String(), res, err, c.want)
+		}
+	}
+}
+
 func TestRunBoundedNormalAndErrors(t *testing.T) {
 	t.Parallel()
 	var out bytes.Buffer

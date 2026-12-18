@@ -243,6 +243,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['return cwd[:idx+len("/.cache/")]'] = "the same prefix; nothing is written",
 		['return fmt.Sprintf("refusing to start %s: inside a check run only a CLI under this checkout\'s .cache may start (found %s)", name, bin)'] = "a message",
 	},
+	["z-nile/go/internal/cmd/done/train.go"] = {
+		['bin = filepath.Join(mainRoot, ".cache", "bin", "znlive")'] = "f0619: the live layer's binary in the main checkout, only run (zn done's train calls): gobuild.sh builds it",
+	},
 	["z-nile/go/internal/cmd/focus/focus.go"] = {
 		['cacheDir := filepath.Join(e.RepoRoot, ".cache")'] = `the folder itself (os.MkdirAll of an existing folder writes nothing); the focus file in it is {RENAMED}`,
 	},

@@ -75,6 +75,15 @@ type Server struct {
 	BusSync func(ctx context.Context, channel string) live.Reply
 	// IndexMeta returns optional index and bus metadata attached to the `status` reply.
 	IndexMeta func() (indexInfo map[string]any, busInfo map[string]any)
+	// TrainEnqueue joins the merge train and streams the owner's lines with send until the slot ends; ctx ends when the
+	// owner hangs up. A refusal is one reply it sends itself. Nil: this daemon has no train.
+	TrainEnqueue func(ctx context.Context, r live.Request, send func(any) error) error
+	// TrainReport takes an owner's report to its slot.
+	TrainReport func(r live.Request) live.Reply
+	// TrainStatus is the train's snapshot.
+	TrainStatus func(r live.Request) live.Reply
+	// TrainCancel ends a raft's slot canceled.
+	TrainCancel func(r live.Request) live.Reply
 
 	open  atomic.Int64
 	mu    sync.Mutex
@@ -270,6 +279,11 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	switch r.Op {
+	case "train-enqueue":
+		go func() { // owner: this handler; ends when the connection closes
+			io.Copy(io.Discard, c)
+			cancel()
+		}()
 	case "wait", "events":
 		if rep := s.Core.Check(r); rep != nil {
 			send(c, rep)
@@ -403,6 +417,23 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			return
 		}
 		rep := s.BusSync(cctx, r.Channel)
+		if rep["seq"] == nil {
+			rep["seq"] = s.Core.Seq()
+		}
+		send(c, rep)
+	case "train-enqueue":
+		if s.TrainEnqueue == nil {
+			s.refuse(c, "unavailable", "this daemon has no merge train (a named state folder serves one only with --repo-root)")
+			return
+		}
+		_ = s.TrainEnqueue(cctx, r, func(v any) error { return sendStream(c, v) })
+	case "train-report", "train-status", "train-cancel":
+		fn := map[string]func(live.Request) live.Reply{"train-report": s.TrainReport, "train-status": s.TrainStatus, "train-cancel": s.TrainCancel}[r.Op]
+		if fn == nil {
+			s.refuse(c, "unavailable", "this daemon has no merge train (a named state folder serves one only with --repo-root)")
+			return
+		}
+		rep := fn(r)
 		if rep["seq"] == nil {
 			rep["seq"] = s.Core.Seq()
 		}
