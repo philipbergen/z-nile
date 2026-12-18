@@ -1,0 +1,26 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 06:30	1 spec	0	0	test			11.997	2.911		11.997	tokens,ai
+2026-12-18 06:30	1 spec	0	0	test			0.433	0.484		0.433	tokens,ai
+2026-12-18 06:30	2 specs	0	0	test			2.915	2.167		2.915	tokens,ai
+2026-12-18 06:31	d0653: define c0115 RenamedSkills natively in Go and isolate ZN_LIVE_ROOT in stateutil test	20	133	build							tokens,wall,cpu,ai
+2026-12-18 06:31	1 spec	0	0	test			10.668	1.675		10.668	tokens,ai
+2026-12-18 06:31	1 spec	0	0	test			0.435	0.474		0.435	tokens,ai
+2026-12-18 06:33	static	0	0	test			143.790	14.135		143.790	tokens,ai
+2026-12-18 06:33	1 spec	0	0	test			2.029	1.630		2.029	tokens,ai
+2026-12-18 06:33	1 spec	0	0	test			2.314	1.778		2.314	tokens,ai
+2026-12-18 06:33	1 spec	0	0	test			1.996	1.605		1.996	tokens,ai
+2026-12-18 06:34	1 spec	0	0	test			4.104	1.795		4.104	tokens,ai
+2026-12-18 06:34	1 spec	0	0	test			11.291	2.142		11.291	tokens,ai
+2026-12-18 06:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=6232663 in=5962621 out=270042	0	0	build	6232663	gemini-4-neon-high					wall,cpu,ai
+2026-12-18 06:45	1 spec	0	0	test			10.838	1.555		10.838	tokens,ai
+2026-12-18 06:45	1 spec	0	0	test			10.838	1.527		10.838	tokens,ai
+2026-12-18 06:49	affected	0	0	test			214.976	12.092		214.976	tokens,ai
+2026-12-18 06:49	2 specs	0	0	test			2.256	1.430		2.256	tokens,ai
+2026-12-18 06:49	affected	0	0	test			1.303	1.847		1.303	tokens,ai
+2026-12-18 06:49	2 specs	0	0	test			2.506	1.768		2.506	tokens,ai
+2026-12-18 06:49	3 specs	0	0	test			16.982	1.720		16.982	tokens,ai
+2026-12-18 06:50	3 specs	0	0	test			12.972	1.691		12.972	tokens,ai
+2026-12-18 06:51	1 run	0	0	other			5.507	2.866			tokens,ai
+2026-12-18 06:55	R0331: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-18 07:00	affected	0	0	test			218.509	11.836		218.509	tokens,ai
+2026-12-18 07:00	R0331: bind d0653	20	133	deliver	6341290	gemini-4-neon-high					wall,cpu,ai

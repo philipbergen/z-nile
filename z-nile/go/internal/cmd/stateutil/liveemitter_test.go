@@ -111,6 +111,7 @@ func TestLiveBinArgvPerEventKind(t *testing.T) {
 
 // F8: a spec run (a check fence marker) never reaches the person's default .cache/live daemon.
 func TestInProcessLiveDirRefusesDefaultUnderFence(t *testing.T) {
+	t.Setenv("ZN_LIVE_ROOT", "")
 	repo := t.TempDir()
 	if err := os.Mkdir(filepath.Join(repo, ".git"), 0o755); err != nil { // where.MainCheckout needs only the folder
 		t.Fatal(err)
