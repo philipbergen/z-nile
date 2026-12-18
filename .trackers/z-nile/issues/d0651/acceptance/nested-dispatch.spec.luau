@@ -64,6 +64,7 @@ local function makeMinSysBin(dir: string)
 		"uname",
 		"wc",
 		"xargs",
+		"xattr",
 	}
 	for _, name in tools do
 		local found = trim(process.exec("sh", { "-c", `command -v {name} 2>/dev/null || true` }).stdout)
