@@ -1,7 +1,7 @@
 --!strict
 -- d0651 AC1: nested ./zn dispatch with z-nile/bin (or symlinked wrappers) first on PATH
--- resolves ZN_REAL_GIT and ZN_REAL_GH to the non-wrapper binaries on PATH without needing
--- any deleted legacy engine marker.
+-- resolves ZN_REAL_GIT and ZN_REAL_GH to the non-wrapper binaries on PATH without dropping
+-- shared PATH dirs or falling back off-PATH when none exist.
 -- Requires only @tests/lib/* and @lune/* (c0460). Fixture under .cache/d0651-nested-dispatch.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -24,6 +24,53 @@ local function makeExec(path: string, body: string)
 	end
 	fs.writeFile(path, body)
 	t.expect(process.exec("chmod", { "+x", path }).ok).toBe(true)
+end
+
+local function makeMinSysBin(dir: string)
+	fs.writeDir(dir)
+	local tools = {
+		"awk",
+		"basename",
+		"bash",
+		"cat",
+		"chmod",
+		"cp",
+		"date",
+		"dirname",
+		"env",
+		"find",
+		"grep",
+		"head",
+		"kill",
+		"ln",
+		"ls",
+		"mkdir",
+		"mktemp",
+		"mv",
+		"perl",
+		"printf",
+		"ps",
+		"pwd",
+		"readlink",
+		"rm",
+		"sed",
+		"sh",
+		"sleep",
+		"sort",
+		"tail",
+		"test",
+		"touch",
+		"tr",
+		"uname",
+		"wc",
+		"xargs",
+	}
+	for _, name in tools do
+		local found = trim(process.exec("sh", { "-c", `command -v {name} 2>/dev/null || true` }).stdout)
+		if found ~= "" and fs.isFile(found) then
+			process.exec("ln", { "-sf", found, `{dir}/{name}` })
+		end
+	end
 end
 
 local MODELS = [[
@@ -68,6 +115,15 @@ local ISSUE_DOC = table.concat({
 	"",
 }, "\n")
 
+local function fakeClaudeBody(logFile: string): string
+	return table.concat({
+		"#!/bin/sh",
+		`printf 'ZN_REAL_GIT=%s\nZN_REAL_GH=%s\nPATH=%s\n' "$ZN_REAL_GIT" "$ZN_REAL_GH" "$PATH" > '{logFile}'`,
+		[[echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":10,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":2},"content":[{"type":"text","text":"ok"}]}}']],
+		[[echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"m":{"inputTokens":10,"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"outputTokens":2}}}']],
+	}, "\n") .. "\n"
+end
+
 return t.spec("d0651 AC1: nested dispatch skips z-nile wrappers on PATH", function(it)
 	it(
 		"nested ./zn dispatch with bin/ wrappers first on PATH resolves ZN_REAL_GIT and ZN_REAL_GH to non-wrapper binaries",
@@ -85,7 +141,8 @@ return t.spec("d0651 AC1: nested dispatch skips z-nile wrappers on PATH", functi
 			}, { noLessons = true })
 
 			local fakeBin = `{base}/fake-bin`
-			local fakeGh = `{fakeBin}/gh`
+			local fakeGhBin = `{base}/fake-gh-bin`
+			local fakeGh = `{fakeGhBin}/gh`
 			makeExec(fakeGh, '#!/bin/sh\necho "fake-gh $*"\n')
 
 			local realGit = trim(process.exec("sh", { "-c", "command -v git" }).stdout)
@@ -96,22 +153,16 @@ return t.spec("d0651 AC1: nested dispatch skips z-nile wrappers on PATH", functi
 			local logFile = `{base}/step-env.log`
 			local tokenFile = `{base}/agent-token`
 			fs.writeFile(tokenFile, "fake-agent-token\n")
-			makeExec(`{fakeBin}/claude`, table.concat({
-				"#!/bin/sh",
-				`printf 'ZN_REAL_GIT=%s\nZN_REAL_GH=%s\nPATH=%s\n' "$ZN_REAL_GIT" "$ZN_REAL_GH" "$PATH" > '{logFile}'`,
-				[[echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":10,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":2},"content":[{"type":"text","text":"ok"}]}}']],
-				[[echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"m":{"inputTokens":10,"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"outputTokens":2}}}']],
-			}, "\n") .. "\n")
+			makeExec(`{fakeBin}/claude`, fakeClaudeBody(logFile))
 
 			local physCustomGit = `{fixture.physical(customGitBin) :: string}/git`
-			local physFakeGh = `{fixture.physical(fakeBin) :: string}/gh`
+			local physFakeGh = `{fixture.physical(fakeGhBin) :: string}/gh`
 			local znBinDir = `{f.main}/z-nile/bin`
 
 			-- 1. Nested dispatch: parent step passed z-nile/bin first on PATH plus ZN_REAL_GIT / ZN_REAL_GH.
-			local r1 = process.exec(`{f.main}/zn`, { "dispatch", "z-design", "c0010" }, {
-				cwd = f.main,
+			local r1 = fixture.exec(f.main, `{f.main}/zn`, { "dispatch", "z-design", "c0010" }, {
 				env = {
-					PATH = `{znBinDir}:{fakeBin}:{customGitBin}:/usr/bin:/bin`,
+					PATH = `{znBinDir}:{fakeBin}:{fakeGhBin}:{customGitBin}:/usr/bin:/bin`,
 					ZN_REAL_GIT = physCustomGit,
 					ZN_REAL_GH = physFakeGh,
 					ZN_AGENT_TOKEN_FILE = tokenFile,
@@ -134,18 +185,20 @@ return t.spec("d0651 AC1: nested dispatch skips z-nile wrappers on PATH", functi
 			local _, secondBin = string.find(gotPath, `{znBinDir}:`, 2, true)
 			t.expect(secondBin == nil).toBe(true)
 
-			-- 2. Symlinked wrapper dir and symlinked wrapper binary inside a non-z-nile/bin dir are also skipped.
+			-- 2. Symlinked wrapper dir is stripped, while a shared PATH dir holding BOTH claude and
+			-- symlinked wrappers stays on PATH (so claude is found) and ResolveRealBinInDir skips the
+			-- symlinked git/gh wrappers in favor of later real binaries.
 			local symBinDir = `{base}/sym-bin`
 			t.expect(process.exec("ln", { "-s", znBinDir, symBinDir }).ok).toBe(true)
 			local mixedBin = `{base}/mixed-bin`
 			fs.writeDir(mixedBin)
+			makeExec(`{mixedBin}/claude`, fakeClaudeBody(logFile))
 			t.expect(process.exec("ln", { "-s", `{znBinDir}/git`, `{mixedBin}/git` }).ok).toBe(true)
 			t.expect(process.exec("ln", { "-s", `{znBinDir}/gh`, `{mixedBin}/gh` }).ok).toBe(true)
 			fs.removeFile(logFile)
-			local r2 = process.exec(`{f.main}/zn`, { "dispatch", "z-design", "c0010" }, {
-				cwd = f.main,
+			local r2 = fixture.exec(f.main, `{f.main}/zn`, { "dispatch", "z-design", "c0010" }, {
 				env = {
-					PATH = `{symBinDir}:{mixedBin}:{fakeBin}:{customGitBin}:/usr/bin:/bin`,
+					PATH = `{symBinDir}:{mixedBin}:{fakeGhBin}:{customGitBin}:/usr/bin:/bin`,
 					ZN_REAL_GIT = physCustomGit,
 					ZN_REAL_GH = physFakeGh,
 					ZN_AGENT_TOKEN_FILE = tokenFile,
@@ -155,13 +208,38 @@ return t.spec("d0651 AC1: nested dispatch skips z-nile wrappers on PATH", functi
 			})
 			t.assert(
 				fs.isFile(logFile),
-				`symlinked-wrapper dispatch did not invoke fake claude CLI (code={r2.code}):\n{r2.stdout}\n{r2.stderr}`
+				`shared mixed-bin dispatch did not invoke claude from mixed-bin (code={r2.code}):\n{r2.stdout}\n{r2.stderr}`
 			)
 			local logged2 = fs.readFile(logFile)
 			local gotGit2 = string.match(logged2, "ZN_REAL_GIT=([^\n]*)") or ""
 			local gotGh2 = string.match(logged2, "ZN_REAL_GH=([^\n]*)") or ""
 			t.expect(gotGit2).toBe(physCustomGit)
 			t.expect(gotGh2).toBe(physFakeGh)
+
+			-- 3. When no non-wrapper git or gh exists on PATH (minimal POSIX bin without /usr/bin,
+			-- git, or gh), ZN_REAL_GIT and ZN_REAL_GH are set to "" rather than falling back off-PATH.
+			local minSysBin = `{base}/min-sys-bin`
+			makeMinSysBin(minSysBin)
+			fs.removeFile(logFile)
+			local r3 = fixture.exec(f.main, `{f.main}/zn`, { "dispatch", "z-design", "c0010" }, {
+				env = {
+					PATH = `{znBinDir}:{fakeBin}:{minSysBin}`,
+					ZN_REAL_GIT = physCustomGit,
+					ZN_REAL_GH = physFakeGh,
+					ZN_AGENT_TOKEN_FILE = tokenFile,
+					ZN_TOP = f.main,
+					ZN_CWD = "",
+				},
+			})
+			t.assert(
+				fs.isFile(logFile),
+				`empty-fallback dispatch did not invoke fake claude CLI (code={r3.code}):\n{r3.stdout}\n{r3.stderr}`
+			)
+			local logged3 = fs.readFile(logFile)
+			local gotGit3 = string.match(logged3, "ZN_REAL_GIT=([^\n]*)") or ""
+			local gotGh3 = string.match(logged3, "ZN_REAL_GH=([^\n]*)") or ""
+			t.expect(gotGit3).toBe("")
+			t.expect(gotGh3).toBe("")
 		end
 	)
 end)
