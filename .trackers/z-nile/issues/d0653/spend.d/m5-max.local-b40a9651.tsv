@@ -1,0 +1,16 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 05:47	2 specs	0	0	test			5.208	3.444		5.208	tokens,ai
+2026-12-18 05:47	1 spec	0	0	test			2.695	2.281		2.695	tokens,ai
+2026-12-18 05:49	1 spec	0	0	test			2.071	1.729		2.071	tokens,ai
+2026-12-18 05:49	2 specs	0	0	test			2.544	1.777		2.544	tokens,ai
+2026-12-18 05:53	1 spec	0	0	test			4.134	1.679		4.134	tokens,ai
+2026-12-18 06:09	1 spec	0	0	test			20.910	3.755		20.910	tokens,ai
+2026-12-18 06:09	1 spec	0	0	test			12.440	4.383		12.440	tokens,ai
+2026-12-18 06:12	2 specs	0	0	test			6.548	3.678		6.548	tokens,ai
+2026-12-18 06:16	2 specs	0	0	test			1.753	0.955		1.753	tokens,ai
+2026-12-18 06:16	1 spec	0	0	test			15.549	2.932		15.549	tokens,ai
+2026-12-18 06:16	1 spec	0	0	test			8.253	3.604		8.253	tokens,ai
+2026-12-18 06:20	2 specs	0	0	test			4.187	2.433		4.187	tokens,ai
+2026-12-18 06:26	static	0	0	test			8.019	7.372		8.019	tokens,ai
+2026-12-18 06:27	6 runs	0	0	other			436.162	2513.225			tokens,ai
+2026-12-18 06:28	prep claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=177392 in=144865 out=32527	341	6	prep	177392	gemini-4-neon-high					wall,cpu,ai
