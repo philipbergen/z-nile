@@ -1,0 +1,13 @@
+.trackers/pickman/issues/active/f0169/acceptance/live.spec.luau
+	returns nil when unconfigured (missing key, universe or start place)
+	sets PaidPlay = 'live', PlayProductId and ContinueProductId on both game and lobby targets
+	fails closed on missing/bad/>2^53-1/non-digit/duplicate ids or live == beta universe, never leaking API key
+	Live.deploy builds all targets before publishing, writes GITHUB_OUTPUT, cleans up tmp on success/failure, and skips when unconfigured
+	Live.runtime selects tests/runtime + tests/runtime/live for game and tests/runtime/lobby + tests/runtime/live for --lobby
+	leaves Beta.plan in test mode with no PaidPlay attribute
+.trackers/pickman/issues/active/f0169/acceptance/runtime.spec.luau
+	returns PASS when PaidPlay is live, product ids are valid and distinct, remotes exist, and Receipts is installed
+	fails when PaidPlay is test, product ids are bad/equal, remotes are missing, or Receipts was not installed
+.trackers/pickman/issues/active/f0169/acceptance/workflow.spec.luau
+	defines a manual-only deploy-live.yml wired to scripts/deploy-live and scripts/runtime-test-live
+	keeps .github/workflows/deploy.yml Beta-only with no live variables

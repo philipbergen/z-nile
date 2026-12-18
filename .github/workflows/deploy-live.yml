@@ -1,0 +1,58 @@
+name: deploy-live
+# Manual-only publish to the live production Pickman experience (f0169).
+# Never runs on push or pull_request; Beta publishing stays in deploy.yml (test mode).
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: live-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: z-nile/setup.sh --tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: deploy
+        working-directory: pickman
+        run: lune run scripts/deploy-live
+        env:
+          ROBLOX_LIVE_API_KEY: ${{ secrets.ROBLOX_LIVE_API_KEY }}
+          ROBLOX_LIVE_UNIVERSE_ID: ${{ vars.ROBLOX_LIVE_UNIVERSE_ID }}
+          ROBLOX_LIVE_PLACE_ID: ${{ vars.ROBLOX_LIVE_PLACE_ID }}
+          ROBLOX_LIVE_GAME_PLACE_ID: ${{ vars.ROBLOX_LIVE_GAME_PLACE_ID }}
+          ROBLOX_LIVE_PLAY_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_PLAY_PRODUCT_ID }}
+          ROBLOX_LIVE_CONTINUE_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_CONTINUE_PRODUCT_ID }}
+          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
+      - name: Runtime test (live game)
+        if: steps.deploy.outputs.version != ''
+        working-directory: pickman
+        run: lune run scripts/runtime-test-live -- "$VERSION"
+        env:
+          VERSION: ${{ steps.deploy.outputs.version }}
+          ROBLOX_LIVE_API_KEY: ${{ secrets.ROBLOX_LIVE_API_KEY }}
+          ROBLOX_LIVE_UNIVERSE_ID: ${{ vars.ROBLOX_LIVE_UNIVERSE_ID }}
+          ROBLOX_LIVE_PLACE_ID: ${{ vars.ROBLOX_LIVE_PLACE_ID }}
+          ROBLOX_LIVE_GAME_PLACE_ID: ${{ vars.ROBLOX_LIVE_GAME_PLACE_ID }}
+          ROBLOX_LIVE_PLAY_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_PLAY_PRODUCT_ID }}
+          ROBLOX_LIVE_CONTINUE_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_CONTINUE_PRODUCT_ID }}
+          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
+      - name: Runtime test (live lobby)
+        if: steps.deploy.outputs.lobby_version != ''
+        working-directory: pickman
+        run: lune run scripts/runtime-test-live -- --lobby "$LOBBY_VERSION"
+        env:
+          LOBBY_VERSION: ${{ steps.deploy.outputs.lobby_version }}
+          ROBLOX_LIVE_API_KEY: ${{ secrets.ROBLOX_LIVE_API_KEY }}
+          ROBLOX_LIVE_UNIVERSE_ID: ${{ vars.ROBLOX_LIVE_UNIVERSE_ID }}
+          ROBLOX_LIVE_PLACE_ID: ${{ vars.ROBLOX_LIVE_PLACE_ID }}
+          ROBLOX_LIVE_GAME_PLACE_ID: ${{ vars.ROBLOX_LIVE_GAME_PLACE_ID }}
+          ROBLOX_LIVE_PLAY_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_PLAY_PRODUCT_ID }}
+          ROBLOX_LIVE_CONTINUE_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_CONTINUE_PRODUCT_ID }}
+          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
