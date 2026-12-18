@@ -62,15 +62,16 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	reason := strings.TrimSpace(reasonArg)
 	carry := len(opts["--carry"]) > 0
 
-	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "close", "", ""); err != nil {
-		return stateutil.CLIFail(err.Error())
-	}
 	kind := "issue"
 	if store.IsRaftID(id) {
 		kind = "raft"
 	}
 
 	if carry {
+		// a carried close edits this tree: never the main checkout (f0618 keeps --carry in a worktree)
+		if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "close --carry", "", ""); err != nil {
+			return stateutil.CLIFail(err.Error())
+		}
 		pub := stateutil.Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
 		if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
 			return err
@@ -217,6 +218,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	})
 	if perr != nil {
 		return stateutil.CLIFailf("close: %s", perr.Error())
+	}
+	// worktree-free (f0618): the close went to origin/main alone; a clean main checkout is brought up to it
+	if inMain, merr := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ); merr == nil && inMain {
+		_, _ = stateutil.PullMain(ctx, e)
 	}
 	fmt.Fprintf(e.Stdout, "closed %s on origin/main (%s): %s\n", id, res.SHA, reason)
 	return nil

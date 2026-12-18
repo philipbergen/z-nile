@@ -185,92 +185,138 @@ func insertNode(root *treeNode, parts []string, leaf *treeNode) error {
 	return nil
 }
 
-func parseLSTreeEntry(rec string) (meta, name string, ok bool) {
-	tab := strings.IndexByte(rec, '\t')
-	if tab <= 0 || tab == len(rec)-1 {
-		return "", "", false
-	}
-	return rec[:tab], rec[tab+1:], true
+// treeToWrite is one tree BuildTreeEnv writes: its entries in git's order and the id it predicts for them.
+type treeToWrite struct {
+	path    string
+	entries []treeEntry
+	oid     string
 }
 
-func makeTree(ctx context.Context, dir string, env []string, baseTreeish string, node *treeNode, prefix string) (string, bool, error) {
-	entries := make(map[string]string)
-	if baseTreeish != "" {
-		stdout, stderr, err := RunEnv(ctx, dir, env, nil, "ls-tree", "-z", baseTreeish)
-		if err != nil {
-			return "", false, fmt.Errorf("git ls-tree %s: %s (%w)", baseTreeish, strings.TrimSpace(stderr), err)
-		}
-		for _, rec := range strings.Split(stdout, "\x00") {
-			if rec == "" {
-				continue
-			}
-			meta, name, ok := parseLSTreeEntry(rec)
-			if !ok {
-				return "", false, fmt.Errorf("cannot parse ls-tree entry at %s: %q", prefix, rec)
-			}
-			entries[name] = meta
+// collectDirs lists the directory nodes of the change tree, the root ("") first.
+func collectDirs(node *treeNode, prefix string, out *[]string) {
+	*out = append(*out, prefix)
+	names := make([]string, 0, len(node.children))
+	for name, child := range node.children {
+		if !child.isFile && !child.delete {
+			names = append(names, name)
 		}
 	}
+	sort.Strings(names)
+	for _, name := range names {
+		collectDirs(node.children[name], joinTreePath(prefix, name), out)
+	}
+}
 
-	childNames := make([]string, 0, len(node.children))
+func joinTreePath(prefix, name string) string {
+	if prefix == "" {
+		return name
+	}
+	return prefix + "/" + name
+}
+
+// assembleTree applies node's changes to the base entries of its directory in memory, bottom-up, appending every
+// tree it makes to batch (children before parents) and returning the tree's predicted id, or emptied when nothing is
+// left in it.
+func assembleTree(node *treeNode, prefix string, base map[string][]treeEntry, hexLen int, batch *[]treeToWrite) (string, bool, error) {
+	entries := make(map[string]treeEntry, len(base[prefix])+len(node.children))
+	for _, e := range base[prefix] {
+		entries[e.Name] = e
+	}
+	names := make([]string, 0, len(node.children))
 	for name := range node.children {
-		childNames = append(childNames, name)
+		names = append(names, name)
 	}
-	sort.Strings(childNames)
-
-	for _, name := range childNames {
+	sort.Strings(names)
+	for _, name := range names {
 		child := node.children[name]
+		path := joinTreePath(prefix, name)
+		existing, has := entries[name]
 		switch {
 		case child.delete:
 			delete(entries, name)
 		case child.isFile:
-			if existing, ok := entries[name]; ok && strings.HasPrefix(existing, "040000 tree ") {
-				return "", false, fmt.Errorf("%s%s is a directory in base tree, cannot replace with file", prefix, name)
+			if has && existing.isTree() {
+				return "", false, fmt.Errorf("%s is a directory in base tree, cannot replace with file", path)
 			}
-			entries[name] = fmt.Sprintf("%s blob %s", child.mode, child.blob)
+			entries[name] = treeEntry{Mode: child.mode, Name: name, OID: child.blob}
 		default:
-			var subBase string
-			if existing, ok := entries[name]; ok {
-				if !strings.HasPrefix(existing, "040000 tree ") {
-					return "", false, fmt.Errorf("%s%s is a file in base tree, not a directory", prefix, name)
-				}
-				subBase = strings.TrimPrefix(existing, "040000 tree ")
+			if has && !existing.isTree() {
+				return "", false, fmt.Errorf("%s is a file in base tree, not a directory", path)
 			}
-			subSHA, emptied, err := makeTree(ctx, dir, env, subBase, child, prefix+name+"/")
+			sub, emptied, err := assembleTree(child, path, base, hexLen, batch)
 			if err != nil {
 				return "", false, err
 			}
 			if emptied {
 				delete(entries, name)
 			} else {
-				entries[name] = "040000 tree " + subSHA
+				entries[name] = treeEntry{Mode: "40000", Name: name, OID: sub}
 			}
 		}
 	}
-
-	names := make([]string, 0, len(entries))
-	for name := range entries {
-		names = append(names, name)
+	if len(entries) == 0 {
+		return "", true, nil
 	}
-	sort.Strings(names)
-
-	var buf bytes.Buffer
-	for _, name := range names {
-		buf.WriteString(entries[name])
-		buf.WriteByte('\t')
-		buf.WriteString(name)
-		buf.WriteByte(0)
+	list := make([]treeEntry, 0, len(entries))
+	for _, e := range entries {
+		list = append(list, e)
 	}
-
-	stdout, stderr, err := RunEnv(ctx, dir, env, buf.Bytes(), "mktree", "-z")
+	sort.Slice(list, func(i, j int) bool { return treeSortKey(list[i]) < treeSortKey(list[j]) })
+	content, err := encodeTreeObject(list)
 	if err != nil {
-		return "", false, fmt.Errorf("git mktree at %s: %s (%w)", prefix, strings.TrimSpace(stderr), err)
+		return "", false, err
 	}
-	treeSHA := strings.TrimSpace(stdout)
-	if !isHexOID(treeSHA) {
-		return "", false, fmt.Errorf("git mktree returned invalid oid %q", treeSHA)
+	oid := objectID("tree", content, hexLen)
+	*batch = append(*batch, treeToWrite{path: prefix, entries: list, oid: oid})
+	return oid, false, nil
+}
+
+// entryType is the object type a tree entry of mode names.
+func entryType(mode string) string {
+	switch mode {
+	case "40000", "040000":
+		return "tree"
+	case "160000":
+		return "commit"
 	}
-	return treeSHA, len(entries) == 0, nil
+	return "blob"
+}
+
+// writeTrees writes every tree of batch, in order, through ONE git mktree -z --batch, and verifies each id git
+// returns is the one predicted.
+func writeTrees(ctx context.Context, dir string, env []string, batch []treeToWrite) error {
+	if len(batch) == 0 {
+		return nil
+	}
+	var in bytes.Buffer
+	for _, t := range batch {
+		for _, e := range t.entries {
+			mode := e.Mode
+			if mode == "40000" {
+				mode = "040000"
+			}
+			fmt.Fprintf(&in, "%s %s %s\t%s\x00", mode, entryType(e.Mode), e.OID, e.Name)
+		}
+		in.WriteByte(0)
+	}
+	stdout, stderr, err := RunEnv(ctx, dir, env, in.Bytes(), "mktree", "-z", "--batch")
+	if err != nil {
+		return fmt.Errorf("git mktree --batch: %s (%w)", strings.TrimSpace(stderr), err)
+	}
+	got := strings.Fields(stdout)
+	if len(got) != len(batch) {
+		return fmt.Errorf("git mktree --batch wrote %d trees, want %d", len(got), len(batch))
+	}
+	for i, t := range batch {
+		if !strings.EqualFold(got[i], t.oid) {
+			where := t.path
+			if where == "" {
+				where = "the root"
+			}
+			return fmt.Errorf("git mktree wrote %s at %s, predicted %s", got[i], where, t.oid)
+		}
+	}
+	return nil
 }
 
 func emptyTreeOID(ctx context.Context, dir string, env []string) (string, error) {
@@ -285,10 +331,15 @@ func emptyTreeOID(ctx context.Context, dir string, env []string) (string, error)
 	return oid, nil
 }
 
-// BuildTreeEnv builds a new git tree object from baseTree and changes using env without touching the index or working tree.
+// BuildTreeEnv builds a new git tree object from baseTree (a tree or commit, "" for none) and changes using env
+// without touching the index or working tree, in a fixed number of git processes whatever the number of changes: one
+// cat-file --batch for every base tree along the changed paths, one hash-object for the new blobs, one mktree --batch
+// for every new tree (ids predicted in Go and verified), and the diff-tree that verifies no undeclared path changed.
 func BuildTreeEnv(ctx context.Context, dir string, env []string, baseTree string, changes []TreeChange) (string, error) {
 	root := newTreeNode()
 	declared := make(map[string]bool, len(changes))
+	var contents [][]byte
+	var leaves []*treeNode
 
 	for _, c := range changes {
 		parts, err := validateTreePath(c.Path)
@@ -313,29 +364,86 @@ func BuildTreeEnv(ctx context.Context, dir string, env []string, baseTree string
 		if mode != "100644" && mode != "100755" {
 			return "", fmt.Errorf("unsupported file mode %q for %q (expected 100644 or 100755)", mode, c.Path)
 		}
-		blob, err := HashObjectEnv(ctx, dir, env, c.Content)
+		leaf := &treeNode{isFile: true, mode: mode}
+		if err := insertNode(root, parts, leaf); err != nil {
+			return "", err
+		}
+		contents = append(contents, c.Content)
+		leaves = append(leaves, leaf)
+	}
+
+	hexLen := 0
+	base := map[string][]treeEntry{}
+	if baseTree != "" {
+		var dirs []string
+		collectDirs(root, "", &dirs)
+		specs := make([]string, len(dirs))
+		for i, d := range dirs {
+			if d == "" {
+				specs[i] = baseTree + "^{tree}"
+			} else {
+				specs[i] = baseTree + "^{tree}:" + d
+			}
+		}
+		results, err := catFileBatch(ctx, dir, env, specs)
 		if err != nil {
 			return "", err
 		}
-		if err := insertNode(root, parts, &treeNode{isFile: true, blob: blob, mode: mode}); err != nil {
+		if len(results) == 0 || results[0].Missing || results[0].Type != "tree" {
+			return "", fmt.Errorf("base tree %s cannot be read", baseTree)
+		}
+		hexLen = len(results[0].OID)
+		for i, res := range results {
+			if res.Missing || res.Type != "tree" {
+				continue
+			}
+			entries, err := parseTreeObject(res.Content, hexLen)
+			if err != nil {
+				return "", fmt.Errorf("base tree at %q: %w", dirs[i], err)
+			}
+			base[dirs[i]] = entries
+		}
+	}
+
+	oids, err := HashObjectsEnv(ctx, dir, env, contents)
+	if err != nil {
+		return "", err
+	}
+	for i, leaf := range leaves {
+		leaf.blob = strings.ToLower(oids[i])
+		if hexLen == 0 {
+			hexLen = len(leaf.blob)
+		} else if len(leaf.blob) != hexLen {
+			return "", fmt.Errorf("blob id %s does not match the base tree's object format", leaf.blob)
+		}
+	}
+	if hexLen == 0 {
+		hexLen = 40
+	}
+
+	var batch []treeToWrite
+	predicted, emptied, err := assembleTree(root, "", base, hexLen, &batch)
+	if err != nil {
+		return "", err
+	}
+	if err := writeTrees(ctx, dir, env, batch); err != nil {
+		return "", err
+	}
+	newTree := predicted
+	var emptyTree string
+	if emptied || baseTree == "" {
+		if emptyTree, err = emptyTreeOID(ctx, dir, env); err != nil {
 			return "", err
+		}
+		if emptied {
+			newTree = emptyTree
 		}
 	}
 
 	compareBase := baseTree
 	if compareBase == "" {
-		var err error
-		compareBase, err = emptyTreeOID(ctx, dir, env)
-		if err != nil {
-			return "", err
-		}
+		compareBase = emptyTree
 	}
-
-	newTree, _, err := makeTree(ctx, dir, env, baseTree, root, "")
-	if err != nil {
-		return "", err
-	}
-
 	diffOut, diffErr, err := RunEnv(ctx, dir, env, nil, "diff-tree", "-r", "--no-renames", "-z", "--name-only", compareBase, newTree)
 	if err != nil {
 		return "", fmt.Errorf("git diff-tree verification: %s (%w)", strings.TrimSpace(diffErr), err)

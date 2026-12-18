@@ -507,16 +507,16 @@ func TestApproveOnMain(t *testing.T) {
 	s.write(doc, string(raw))
 	s.push()
 	code, out = s.run(s.root, "", nil, "c0001")
-	s.want(code, 0, out, "c0001: approving in origin/main", "in a worktree of origin/main", "published c0001 to origin/main: it counts now")
-	if _, err := os.Stat(filepath.Join(s.root, ".worktree/.approve-c0001")); !os.IsNotExist(err) {
-		t.Errorf("the command's worktree is still there: %v", err)
+	s.want(code, 0, out, "c0001: approving in origin/main", "on origin/main's design", "published c0001 to origin/main: it counts now")
+	if _, err := os.Stat(filepath.Join(s.root, ".worktree")); !os.IsNotExist(err) {
+		t.Errorf("the approval made a worktree (f0618: it records from origin/main's own files): %v", err)
 	}
 	prov := s.git(s.root, "show", "origin/main:"+issueDir("c0001")+"/provenance.md")
 	if !strings.Contains(prov, "| confirmed |") || !strings.Contains(prov, "| approved | human:"+gittest.Name+" | design=") {
 		t.Errorf("provenance on main:\n%s", prov)
 	}
-	if head, main := s.git(s.root, "rev-parse", "HEAD"), s.git(s.root, "rev-parse", "origin/main~1"); head != main {
-		t.Error("the main checkout was moved, or more than one commit was published")
+	if head, main := s.git(s.root, "rev-parse", "HEAD"), s.git(s.root, "rev-parse", "origin/main"); head != main {
+		t.Error("the main checkout was not brought up to the one commit published")
 	}
 	code, out = s.run(s.root, "", nil, "c0001")
 	s.want(code, 0, out, "c0001 is already approved on origin/main")

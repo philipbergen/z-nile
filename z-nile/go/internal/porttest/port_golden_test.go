@@ -836,8 +836,27 @@ func portWriteErr(top, path, text string) error {
 	return os.WriteFile(path, []byte(text), mode)
 }
 
+// portFilesHome is the home a fixture copies the home's own files (lib, bin, vendor, templates) from: top itself, or,
+// when top is a bare copy of go/ (f0618's check.sh copies go/ alone under the checkout's .cache), the nearest z-nile
+// home above it that has them. The binary and the fixtures still come from and lie in top.
+func portFilesHome(top string) string {
+	if _, err := os.Stat(filepath.Join(top, "lib", "fence.sh")); err == nil {
+		return top
+	}
+	for d := filepath.Dir(top); d != "/" && d != "."; d = filepath.Dir(d) {
+		_, mod := os.Stat(filepath.Join(d, "go", "go.mod"))
+		_, zn := os.Stat(filepath.Join(d, "go", "cmd", "zn"))
+		_, fence := os.Stat(filepath.Join(d, "lib", "fence.sh"))
+		if mod == nil && zn == nil && fence == nil {
+			return d
+		}
+	}
+	return top
+}
+
 func portCopyFilesErr(top, dstMain, rel string, keep func(string) bool) error {
-	src := filepath.Join(top, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
+	home := portFilesHome(top)
+	src := filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
 	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
@@ -848,7 +867,7 @@ func portCopyFilesErr(top, dstMain, rel string, keep func(string) bool) error {
 		if d.IsDir() || !d.Type().IsRegular() || !keep(d.Name()) {
 			return nil
 		}
-		sub, err := filepath.Rel(top, p)
+		sub, err := filepath.Rel(home, p)
 		if err != nil {
 			return err
 		}
@@ -1212,7 +1231,8 @@ func (f *fx) openers() {
 // in the fixture's checkout.
 func (f *fx) copyFiles(rel string, keep func(string) bool) {
 	f.t.Helper()
-	src := filepath.Join(f.top, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
+	home := portFilesHome(f.top)
+	src := filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
 	err := filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) { // a later cutover may have removed it
@@ -1223,7 +1243,7 @@ func (f *fx) copyFiles(rel string, keep func(string) bool) {
 		if d.IsDir() || !d.Type().IsRegular() || !keep(d.Name()) {
 			return nil
 		}
-		sub, err := filepath.Rel(f.top, p)
+		sub, err := filepath.Rel(home, p)
 		if err != nil {
 			return err
 		}

@@ -140,6 +140,9 @@ func (c *command) place(id, top string, publishOnly bool) (int, error) {
 			return 0, err
 		}
 	}
+	if refused := c.stagedOnly(id, r, main); refused != "" {
+		return 0, stateutil.CLIFail(refused)
+	}
 	choice, refused := Choose(id, main, seen, publishOnly)
 	if choice == nil {
 		return 0, stateutil.CLIFail(refused)
@@ -151,14 +154,13 @@ func (c *command) place(id, top string, publishOnly bool) (int, error) {
 	case "pushed":
 		c.sayPushed(id, main, choice)
 		return 0, nil
+	case "main":
+		// worktree-free (f0618): recorded from origin/main's own files and published, no .worktree/.approve-<id>
+		return 0, c.approveMainPlumbing(id, r, main)
+	case "pending-main":
+		return 0, c.publishPending(id, r)
 	}
 	target := choice.Path
-	if choice.Kind == "main" {
-		target = r.scratch(id)
-		if err := c.makeScratch(id, target, r.trees); err != nil {
-			return 0, err
-		}
-	}
 	verb := "approving in"
 	if !choice.Record {
 		verb = "publishing from"
@@ -218,28 +220,6 @@ func (c *command) sayPushed(id string, main *Copy, choice *Choice) {
 		older = "; origin/main's older design stays unapproved: that pull request replaces it"
 	}
 	c.say("%s is approved in %s: it counts when its pull request merges%s", id, choice.Name, older)
-}
-
-// makeScratch puts the command's own detached worktree at origin/main's commit. One a killed run left is used again; anything else in its
-// way is refused, never removed.
-func (c *command) makeScratch(id, scratch string, trees []Tree) error {
-	sha, err := stateutil.MustGit(c.ctx, c.env, "rev-parse", originMain)
-	if err != nil {
-		return err
-	}
-	at := slices.IndexFunc(trees, func(t Tree) bool { return t.Path == scratch })
-	if at < 0 {
-		if _, err := os.Lstat(scratch); err == nil {
-			return stateutil.CLIFailf("%s: %s is in the way and is not a worktree: remove it, then ./zn approve %s", id, scratch, id)
-		}
-		_, err = stateutil.MustGit(c.ctx, c.env, "worktree", "add", "-q", "--detach", scratch, sha)
-		return err
-	}
-	if status, _, ok := stateutil.TryGit(c.ctx, c.env, "-C", scratch, "status", "--porcelain"); trees[at].Branch != "" || !ok || status != "" {
-		return stateutil.CLIFailf("%s: %s is in the way (a worktree on a branch, or with changes): remove it, then ./zn approve %s", id, scratch, id)
-	}
-	_, err = stateutil.MustGit(c.ctx, c.env, "-C", scratch, "checkout", "-q", "--detach", sha)
-	return err
 }
 
 // work is an issue in the checkout the command acts in.
@@ -668,6 +648,11 @@ func (w *work) publish(newest query.ApprovalRow) error {
 	if err != nil {
 		return err
 	}
+	return w.publishWith(newest, matched)
+}
+
+// publishWith appends newest, and its provenance row matched (nil: none), to origin/main's own files.
+func (w *work) publishWith(newest query.ApprovalRow, matched *stateutil.ProvenanceRow) error {
 	if err := stateutil.RefuseStale(w.ctx, w.env.RepoRoot, w.env.Environ, true); err != nil {
 		return err
 	}
