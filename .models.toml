@@ -148,14 +148,15 @@ heavy = { model = "kimi-code-k3.1-pro" }
 # A review on another
 # model than the one that wrote the text is preferred, but its own model is allowed (owner, 2026-11-24): `./zn model <review> --for
 # <id>` says `same-model=yes` when it happens, and the review's record carries it.
+# c0654 (owner, 2026-12-17: "using only claude models with agy"): agy runs Claude Sonnet 5.5 and Opus 5.5, no Gemini.
 [clis.agy]
-xlight = { model = "gemini-4-hydrogen-medium" }
-light = { model = "gemini-4-neon-medium" }
-heavy = { model = "gemini-4-neon-high" }
-ultra = { model = "gemini-4-carbon-high" }
+xlight = { model = "claude-sonnet-5-5-low" }
+light = { model = "claude-sonnet-5-5-medium" }
+heavy = { model = "claude-opus-5-5-high" }
+ultra = { model = "claude-opus-5-5-high" }
 [clis.agy.review]
-light = { model = "gemini-4-neon-medium" }
-heavy = { model = "gemini-4-carbon-medium" }
+light = { model = "claude-opus-5-5-medium" }
+heavy = { model = "claude-opus-5-5-high" }
 
 [activities.idea]
 max_tokens = 500000
