@@ -174,7 +174,6 @@ local ok, result = pcall(function(): number
 		"user.name=c0650",
 		"commit",
 		"-q",
-		"--no-verify",
 		"-m",
 		"c0650: f0568's namespaced layout",
 	})
