@@ -520,6 +520,12 @@ func (d *dispatcher) afterMerge(pr dispatch.PR, id string) (string, error) {
 			commit = view.MergeCommit.OID
 		}
 	}
+	if commit != "" {
+		if d.guard.gateMerged == nil {
+			d.guard.gateMerged = map[string]bool{}
+		}
+		d.guard.gateMerged[commit] = true // this dispatcher's own gate merge: a pull request's merge, for the tripwire
+	}
 	if commit == "" {
 		return fmt.Sprintf("PR #%d: GitHub names no merge commit for it (a merge queue, a delay, or gh failing), so nothing was compared with the main it was judged against: look at main%s", pr.Number, retry), nil
 	}

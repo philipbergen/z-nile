@@ -90,9 +90,11 @@ func (r *reader) standingOf(tracker *store.Tracker, item store.Item, lands, buil
 		}
 	}
 	s := &standing{place: originMain, rework: entries}
-	copied, approved := main, false
+	copied, approved, pending := main, false, false
 	if choice, _ := Choose(item.ID, main, seen, false); choice != nil {
 		switch choice.Kind {
+		case "pending-main":
+			pending = true
 		case "worktree":
 			at := slices.IndexFunc(seen, func(w Seen) bool { return w.Path == choice.Path })
 			copied, s.place, s.where = &seen[at].Copy, choice.Name, choice.Path
@@ -134,6 +136,10 @@ func (r *reader) standingOf(tracker *store.Tracker, item store.Item, lands, buil
 		}
 	}
 	s.verdict = WaitingOf(s.fact)
+	if pending && s.verdict.State == "waits" {
+		// recorded on origin/main's design, kept in refs/zn/pending-approve/<id>: only the publish is left (f0618)
+		s.verdict.Why = fmt.Sprintf("approved, not published (./zn approve %s --publish)", item.ID)
+	}
 	return s, nil
 }
 

@@ -100,7 +100,8 @@ func TestStepOutcomes(t *testing.T) {
 	r.expect(r.run("c0999"), 1, "c0999")
 
 	r.write(r.base+"/zn.log.no-worktree", "")
-	if got := r.run("z-design", "c0011", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "./zn worktree prep-item-c0011: no worktree today") {
+	// a design works in its stage (f0618); a code step still makes its worktree
+	if got := r.run("z-run", "R0013", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "./zn worktree R0013: no worktree today") {
 		t.Errorf("no worktree: %+v", got)
 	}
 }
@@ -268,7 +269,7 @@ func TestQuestionsAndRetry(t *testing.T) {
 	if err := save(st); err != nil {
 		t.Fatal(err)
 	}
-	doc := st.Worktree + "/" + items + "c0010/c0010.md"
+	doc := r.main + "/.cache/plumbing/c0010/" + items + "c0010/c0010.md" // a design's text is in its stage (f0618)
 	r.write(doc, strings.Replace(r.read(doc), "## Open to the human\nnone", "## Open to the human\n- F2: it is slow. Answer: no. Decision: is that fine?", 1))
 	starts := len(r.drove)
 	r.expect(r.run("c0010", "--cli", "claude"), 3, "F2")

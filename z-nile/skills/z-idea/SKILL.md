@@ -21,6 +21,8 @@ description: The idea stage - capture a new feature/defect/chore issue in the tr
 5. **Duplicates**: look for overlaps with `./zn list backlog`. If there's an overlap, say so and ask whether to merge.
 6. **Land it.** Commit in the capture worktree (`git add -A && git commit -m "tracker: new <id> <title>"`), run `./zn land` (its `capture` spend row is written by the commands (c0466)), then remove the worktree with the command it prints. No PR: land runs the gate locally and pushes to `main`. Under the dispatcher, land without asking (the user started it); the dispatcher pushes the capture for you. Report the ID and path.
 
+**From the main checkout (f0618).** `./zn new issue` and `./zn idea <id>` run in the main checkout too: the idea opens the issue's capture stage, `.cache/plumbing/<id>/` (or `./zn stage <id> --kind capture`), you edit the document there, and `./zn land --capture <id>` lands it on `origin/main` with no worktree and no pull request (zz-rules skill, Worktrees).
+
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: capture, draft the idea, challenge rounds, land.
 

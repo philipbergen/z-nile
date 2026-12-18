@@ -1,0 +1,28 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 20:42	f0618: carry the build from R0337 onto R0340's layer	4902	553	build							tokens,wall,cpu,ai
+2026-12-18 20:47	2 specs	0	0	test			3.454	3.054		3.454	tokens,ai
+2026-12-18 20:58	2 specs	0	0	test			3.155	2.982		3.155	tokens,ai
+2026-12-18 21:03	2 specs	0	0	test			3.168	3.033		3.168	tokens,ai
+2026-12-18 21:03	f0618: staged promote-check sets up Lune's typedefs in its clone, as the gate does	93	0	build							tokens,wall,cpu,ai
+2026-12-18 21:08	2 specs	0	0	test			2.757	2.149		2.757	tokens,ai
+2026-12-18 21:11	static	0	0	test			138.118	17.861		138.118	tokens,ai
+2026-12-18 21:08	1 run	0	0	other			0.913	0.650			tokens,ai
+2026-12-18 21:11	f0618: testpool strips the stage variables; gostatus counts zn stage	4	2	build							tokens,wall,cpu,ai
+2026-12-18 21:16	2 specs	0	0	test			26.785	9.668		26.785	tokens,ai
+2026-12-18 21:17	static	0	0	test			72.546	9.359		72.546	tokens,ai
+2026-12-18 21:17	1 spec	0	0	test			2.791	2.121		2.791	tokens,ai
+2026-12-18 21:17	1 spec	0	0	test			2.966	2.122		2.966	tokens,ai
+2026-12-18 21:17	1 spec	0	0	test			2.357	1.796		2.357	tokens,ai
+2026-12-18 21:17	1 spec	0	0	test			2.687	2.036		2.687	tokens,ai
+2026-12-18 21:18	1 spec	0	0	test			4.034	1.944		4.034	tokens,ai
+2026-12-18 21:18	3 runs	0	0	other			8.143	4.908			tokens,ai
+2026-12-18 21:18	f0618: list the promote-check clone's lune scratch folder on the reviewed .cache list	3	0	build							tokens,wall,cpu,ai
+2026-12-18 21:21	2 specs	0	0	test			2.414	1.867		2.414	tokens,ai
+2026-12-18 21:22	static	0	0	test			44.253	7.990		44.253	tokens,ai
+2026-12-18 21:22	1 spec	0	0	test			2.614	2.065		2.614	tokens,ai
+2026-12-18 21:22	1 spec	0	0	test			2.467	1.827		2.467	tokens,ai
+2026-12-18 21:22	1 spec	0	0	test			2.365	1.804		2.365	tokens,ai
+2026-12-18 21:22	1 spec	0	0	test			3.828	1.849		3.828	tokens,ai
+2026-12-18 21:23	2 specs	0	0	test			3.033	2.098		3.033	tokens,ai
+2026-12-18 21:21	1 run	0	0	other			0.910	0.686			tokens,ai
+2026-12-18 21:23	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

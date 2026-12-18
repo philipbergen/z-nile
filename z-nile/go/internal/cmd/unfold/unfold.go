@@ -32,13 +32,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 		return stateutil.CLIFail("usage: unfold <R-id> <issue>...")
 	}
 	raftID := pos[0]
-	if err := stateutil.RaftingStart(ctx, e, "unfold"); err != nil {
+	// f0618: from the main checkout the command works on the raft's stage, never the checkout
+	space, err := stateutil.OpenRaftSpace(ctx, e, "unfold", raftID, pos[1:]...)
+	if err != nil {
 		return err
 	}
-	tracker, err := store.OpenTracker(e.RepoRoot)
-	if err != nil {
-		return stateutil.EngineErr(err)
-	}
+	defer space.Close()
+	tracker := space.Tracker
 
 	foundRaft, err := tracker.Find(raftID)
 	if err != nil {
@@ -47,7 +47,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 	if foundRaft == nil {
 		dead := "missing"
 		for _, root := range tracker.Roots() {
-			if guardutil.IsDir(filepath.Join(e.RepoRoot, filepath.FromSlash(stateutil.RetiredDir(root, raftID)))) {
+			if guardutil.IsDir(filepath.Join(space.Dir, filepath.FromSlash(stateutil.RetiredDir(root, raftID)))) {
 				dead = "retired"
 			}
 		}
@@ -80,13 +80,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 			if serr := tracker.SetFront(item.Doc, "raft", ""); serr != nil {
 				return stateutil.EngineErr(serr)
 			}
-			if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", item.Doc); aerr != nil || code != 0 {
-				return stateutil.EngineErr(fmt.Errorf("git add %s: %s", item.Doc, strings.TrimSpace(stderr)))
+			if aerr := space.Add(ctx, e, item.Doc); aerr != nil {
+				return aerr
 			}
 		}
 		msg := fmt.Sprintf("tracker: unfold %s from %s (%s: no claim)", strings.Join(gone, " "), raftID, dead)
-		if _, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", msg); cerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git commit: %s", strings.TrimSpace(stderr)))
+		if cerr := space.Commit(ctx, e, msg); cerr != nil {
+			return cerr
 		}
 		fmt.Fprintf(e.Stdout, "unfolded %s from %s (%s: nothing to claim)\n", strings.Join(gone, ", "), raftID, dead)
 		return nil
@@ -199,8 +199,8 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 		if serr := tracker.SetFront(item.Doc, "raft", ""); serr != nil {
 			return stateutil.EngineErr(serr)
 		}
-		if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", item.Doc); aerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git add %s: %s", item.Doc, strings.TrimSpace(stderr)))
+		if aerr := space.Add(ctx, e, item.Doc); aerr != nil {
+			return aerr
 		}
 	}
 	if serr := tracker.SetFront(raft.Doc, "issues", frontmatter.FormatIDList(left)); serr != nil {
@@ -209,11 +209,11 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 	if rerr := stateutil.RecordGrouped(ctx, e.RepoRoot, e.Environ, tracker, raft.Doc, ids, true); rerr != nil {
 		return rerr
 	}
-	if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", raft.Doc); aerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git add %s: %s", raft.Doc, strings.TrimSpace(stderr)))
+	if aerr := space.Add(ctx, e, raft.Doc); aerr != nil {
+		return aerr
 	}
-	if _, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", fmt.Sprintf("tracker: unfold %s from %s", strings.Join(ids, " "), raftID)); cerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git commit: %s", strings.TrimSpace(stderr)))
+	if cerr := space.Commit(ctx, e, fmt.Sprintf("tracker: unfold %s from %s", strings.Join(ids, " "), raftID)); cerr != nil {
+		return cerr
 	}
 	fmt.Fprintf(e.Stdout, "unfolded %s from %s\n", strings.Join(ids, ", "), raftID)
 	return nil

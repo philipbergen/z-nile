@@ -20,10 +20,12 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
 	"znile/internal/modelstep"
+	"znile/internal/plumbing"
 	"znile/internal/proc"
 )
 
@@ -320,7 +322,12 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 			return dispatch.ExitUser, nil
 		case outcome == dispatch.OutcomeTripwire:
 			return dispatch.ExitTripwire, nil
-		case outcome != dispatch.OutcomeOK:
+		}
+		if open := d.stagedOpen(id); len(open) > 0 {
+			d.say("stop: needs the user: %[1]s has %[2]s under ## Open to the human in its stage with no ruling; rule on each in the staged document, then ./zn dispatch retry %[1]s", id, strings.Join(open, ", "))
+			return dispatch.ExitUser, nil
+		}
+		if outcome != dispatch.OutcomeOK {
 			return dispatch.ExitFailure, nil
 		}
 		return dispatch.ExitDone, nil
@@ -382,4 +389,22 @@ func (d *dispatcher) planStep(def dispatch.Step, step, id string, opts options, 
 		d.say("final review: %s was readied as light and is not light at its tip: %s", id, lapsed)
 	}
 	return err
+}
+
+// stagedOpen is what id's stage holds under ## Open to the human with no ruling (f0618): a staged step's findings stop
+// the run for a person as a worktree's did.
+func (d *dispatcher) stagedOpen(id string) []string {
+	dir := d.stageOf(id)
+	if dir == "" {
+		return nil
+	}
+	meta, err := plumbing.LoadStage(dir)
+	if err != nil {
+		return nil
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(meta.ItemDir), id+".md"))
+	if err != nil {
+		return nil
+	}
+	return query.OpenPending(string(raw))
 }

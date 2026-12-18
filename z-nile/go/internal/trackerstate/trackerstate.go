@@ -136,6 +136,12 @@ func ItemOf(path string, roots []string) (Item, bool) {
 	return Item{}, false
 }
 
+// IsConfig says whether path names git's configuration or a file that grants authority (.models.toml, .luaurc, ...):
+// never tracker state.
+func IsConfig(path string) bool {
+	return configNames[strings.ToLower(path[strings.LastIndex(path, "/")+1:])]
+}
+
 // NotPlain says why path is not plain, "" when it is.
 func NotPlain(path string) string { return notPlain(path) }
 

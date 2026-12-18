@@ -40,13 +40,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if keeperID == otherID {
 		return stateutil.CLIFail("recombine needs two different rafts")
 	}
-	if err := stateutil.RaftingStart(ctx, e, "recombine"); err != nil {
+	// f0618: from the main checkout the command works on the raft's stage, never the checkout
+	space, err := stateutil.OpenRaftSpace(ctx, e, "recombine", keeperID, append([]string{otherID}, pos[2:]...)...)
+	if err != nil {
 		return err
 	}
-	tracker, err := store.OpenTracker(e.RepoRoot)
-	if err != nil {
-		return stateutil.EngineErr(err)
-	}
+	defer space.Close()
+	tracker := space.Tracker
 	keeper, err := tracker.Get(keeperID)
 	if err != nil {
 		return stateutil.EngineErr(err)
@@ -59,7 +59,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if r.Kind != store.KindRaft || r.State != store.StateBacklog {
 			return stateutil.CLIFailf("%s is in %s: recombine takes backlog rafts only", r.ID, r.Dir)
 		}
-		raw, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(r.Doc)))
+		raw, rerr := os.ReadFile(filepath.Join(space.Dir, filepath.FromSlash(r.Doc)))
 		if rerr != nil {
 			return stateutil.EngineErr(rerr)
 		}
@@ -122,10 +122,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		all = append(all, *item)
 	}
 	for _, m := range all {
-		if cerr := stateutil.CheckRecord(e.RepoRoot, m.Dir); cerr != nil {
+		if cerr := stateutil.CheckRecord(space.Dir, m.Dir); cerr != nil {
 			return cerr
 		}
-		if uerr := stateutil.RefuseUnraftable(e.RepoRoot, tracker, m, *keeper); uerr != nil {
+		if uerr := stateutil.RefuseUnraftable(space.Dir, tracker, m, *keeper); uerr != nil {
 			return uerr
 		}
 		fm, ferr := tracker.ReadFront(m.Doc)
@@ -254,10 +254,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if serr := tracker.SetFront(item.Doc, "raft", keeperID); serr != nil {
 			return stateutil.EngineErr(serr)
 		}
-		if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", item.Doc); aerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git add %s: %s", item.Doc, strings.TrimSpace(stderr)))
+		if aerr := space.Add(ctx, e, item.Doc); aerr != nil {
+			return aerr
 		}
-		if aerr := stateutil.AppendAndStage(ctx, e.RepoRoot, e.Environ, item.Dir, id, "rafted", actor, stateutil.RaftDetail(keeperID, via)); aerr != nil {
+		if aerr := space.Record(ctx, e, item.Dir, id, "rafted", actor, stateutil.RaftDetail(keeperID, via)); aerr != nil {
 			return aerr
 		}
 		if !slices.Contains(list, id) {
@@ -270,25 +270,21 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if rerr := stateutil.RecordGrouped(ctx, e.RepoRoot, e.Environ, tracker, keeper.Doc, moving, false); rerr != nil {
 		return rerr
 	}
-	if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", keeper.Doc); aerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git add %s: %s", keeper.Doc, strings.TrimSpace(stderr)))
+	if aerr := space.Add(ctx, e, keeper.Doc); aerr != nil {
+		return aerr
 	}
 
 	var keptInOther []string
 	if retire {
 		dest := stateutil.RetiredDir(other.Root, otherID)
-		parentAbs := filepath.Dir(filepath.Join(e.RepoRoot, filepath.FromSlash(dest)))
-		if err := os.MkdirAll(parentAbs, 0o755); err != nil {
-			return stateutil.EngineErr(err)
-		}
 		if serr := tracker.SetFront(other.Doc, "retired", keeperID); serr != nil {
 			return stateutil.EngineErr(serr)
 		}
-		if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", other.Doc); aerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git add %s: %s", other.Doc, strings.TrimSpace(stderr)))
+		if aerr := space.Add(ctx, e, other.Doc); aerr != nil {
+			return aerr
 		}
-		if _, stderr, code, merr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "mv", other.Dir, dest); merr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git mv %s %s: %s", other.Dir, dest, strings.TrimSpace(stderr)))
+		if merr := space.Move(ctx, e, other.Dir, dest); merr != nil {
+			return merr
 		}
 	} else {
 		ofm, oerr := tracker.ReadFront(other.Doc)
@@ -308,8 +304,8 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if rerr := stateutil.RecordGrouped(ctx, e.RepoRoot, e.Environ, tracker, other.Doc, moving, true); rerr != nil {
 			return rerr
 		}
-		if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", other.Doc); aerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git add %s: %s", other.Doc, strings.TrimSpace(stderr)))
+		if aerr := space.Add(ctx, e, other.Doc); aerr != nil {
+			return aerr
 		}
 	}
 
@@ -319,8 +315,8 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		commitList = strings.Join(moving, " ")
 		printList = strings.Join(moving, ", ")
 	}
-	if _, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", fmt.Sprintf("tracker: recombine %s into %s (%s)", otherID, keeperID, commitList)); cerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git commit: %s", strings.TrimSpace(stderr)))
+	if cerr := space.Commit(ctx, e, fmt.Sprintf("tracker: recombine %s into %s (%s)", otherID, keeperID, commitList)); cerr != nil {
+		return cerr
 	}
 	fmt.Fprintf(e.Stdout, "recombined %s into %s: %s\n", otherID, keeperID, printList)
 	if retire {

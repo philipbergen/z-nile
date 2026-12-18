@@ -104,6 +104,8 @@ fence.STEP_VARS = {
 	"ZN_ACTOR", -- c0282: the actor of a dispatched step; never inherited by specs
 	"ZN_VIA", -- c0282: the dispatcher script step; never inherited by specs
 	"BASH_MAX_TIMEOUT_MS", -- adapters.STEP_ENV["claude-cli"]: a model step's tool setting; no spec reads it
+	"ZN_STAGE_DIR", -- f0618: the stage a staged step works in; a spec never inherits the run's stage
+	"ZN_STAGE_ROOT", -- f0618: the main checkout of that stage
 }
 
 -- A spec must not depend on which AI CLI runs the gate: no variable that names the caller's CLI (the session variables

@@ -258,6 +258,18 @@ func CheckRecord(dir, itemDir string) error {
 
 // AppendAndStage appends one provenance row to itemDir/provenance.md and stages it with git add.
 func AppendAndStage(ctx context.Context, dir string, env []string, itemDir, id, event, actor, detail string) error {
+	if err := AppendProvenance(dir, itemDir, id, event, actor, detail); err != nil {
+		return err
+	}
+	relPath := itemDir + "/provenance.md"
+	if _, stderr, code, rerr := cli.GitRun(ctx, dir, env, "add", relPath); rerr != nil || code != 0 {
+		return EngineErr(fmt.Errorf("git add %s: %s", relPath, strings.TrimSpace(stderr)))
+	}
+	return nil
+}
+
+// AppendProvenance appends an event row to the provenance.md under dir/itemDir, creating it, without staging it.
+func AppendProvenance(dir, itemDir, id, event, actor, detail string) error {
 	relPath := itemDir + "/provenance.md"
 	fullPath := filepath.Join(dir, filepath.FromSlash(relPath))
 	existing := ""
@@ -276,9 +288,6 @@ func AppendAndStage(ctx context.Context, dir string, env []string, itemDir, id, 
 	}
 	if err := fsx.ReplaceFile(fullPath, []byte(text), 0o644); err != nil {
 		return EngineErr(fmt.Errorf("%s: %w", relPath, err))
-	}
-	if _, stderr, code, rerr := cli.GitRun(ctx, dir, env, "add", relPath); rerr != nil || code != 0 {
-		return EngineErr(fmt.Errorf("git add %s: %s", relPath, strings.TrimSpace(stderr)))
 	}
 	return nil
 }

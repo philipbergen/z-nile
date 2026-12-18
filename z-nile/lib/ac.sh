@@ -52,6 +52,7 @@ export ZN_ROOT
 # sentinel is written. Only that last write may fail without refusing, and only inside the runner's jail: fence.sh's
 # pickman_home_fence decides, by the jail's markers, never by the failure.
 _ac_rel=${_ac_script#"$ZN_ROOT/"}
+[[ $_ac_rel == .cache/plumbing/*/* ]] && _ac_rel=${_ac_rel#.cache/plumbing/*/} # f0618: a staged check.sh resolves its home as the tracked one
 _ac_home=
 if _ac_projects=$("$ZN_ROOT/zn" roots --projects); then
   # process substitution, not a here-string: bash writes a here-string to a temp file, which a jail may refuse

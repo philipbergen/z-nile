@@ -39,16 +39,24 @@ type Result struct {
 	Attempts int
 }
 
-type brokerRequest struct {
+// BrokerRequest is one request to the dispatcher's publish broker: put SHA (built on Base) on main, or on Ref (an
+// operational state ref). Kind "prep" or "raft" asks it to land item ID's stage (f0618), which it judges, re-merges
+// onto a main that moved and pushes itself; "" is a plain tracker-state push.
+type BrokerRequest struct {
 	Token string `json:"token"`
 	SHA   string `json:"sha"`
 	Base  string `json:"base"`
+	Kind  string `json:"kind,omitempty"`
+	ID    string `json:"id,omitempty"`
 	Ref   string `json:"ref,omitempty"`
 }
 
-type brokerResponse struct {
+// BrokerResult is the broker's answer: whether it pushed, its words, and the commit that landed (which differs from
+// the request's when it re-merged onto a main that moved).
+type BrokerResult struct {
 	OK      bool   `json:"ok"`
 	Message string `json:"message"`
+	SHA     string `json:"sha,omitempty"`
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
@@ -126,24 +134,34 @@ func BrokerPushRef(ctx context.Context, dir, token, ref, sha string) error {
 }
 
 func brokerPush(ctx context.Context, dir, token, sha, base, ref string, timeout time.Duration) (bool, string, error) {
+	res, err := BrokerPushRequest(ctx, dir, BrokerRequest{Token: token, SHA: sha, Base: base, Ref: ref}, timeout)
+	return res.OK, res.Message, err
+}
+
+// BrokerPushRequest hands req to the dispatcher that serves dir and waits for its answer. A timeout of 0 is
+// DefaultBrokerTimeout; a broker that does not answer in time is a refusal that says so.
+func BrokerPushRequest(ctx context.Context, dir string, req BrokerRequest, timeout time.Duration) (BrokerResult, error) {
+	if timeout <= 0 {
+		timeout = DefaultBrokerTimeout
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return false, "", fmt.Errorf("create broker dir %s: %w", dir, err)
+		return BrokerResult{}, fmt.Errorf("create broker dir %s: %w", dir, err)
 	}
 	id, err := randomHex16()
 	if err != nil {
-		return false, "", fmt.Errorf("generate broker request id: %w", err)
+		return BrokerResult{}, fmt.Errorf("generate broker request id: %w", err)
 	}
 	stem := filepath.Join(dir, id)
-	payload, err := json.Marshal(brokerRequest{Token: token, SHA: sha, Base: base, Ref: ref})
+	payload, err := json.Marshal(req)
 	if err != nil {
-		return false, "", fmt.Errorf("marshal broker request: %w", err)
+		return BrokerResult{}, fmt.Errorf("marshal broker request: %w", err)
 	}
 	if err := os.WriteFile(stem+".tmp", payload, 0o600); err != nil {
-		return false, "", fmt.Errorf("write broker request: %w", err)
+		return BrokerResult{}, fmt.Errorf("write broker request: %w", err)
 	}
 	if err := os.Rename(stem+".tmp", stem+".req"); err != nil {
 		_ = os.Remove(stem + ".tmp")
-		return false, "", fmt.Errorf("publish broker request: %w", err)
+		return BrokerResult{}, fmt.Errorf("publish broker request: %w", err)
 	}
 
 	resPath := stem + ".res"
@@ -155,17 +173,17 @@ func brokerPush(ctx context.Context, dir, token, sha, base, ref string, timeout 
 	for {
 		if data, rerr := os.ReadFile(resPath); rerr == nil {
 			_ = os.Remove(resPath)
-			var resp brokerResponse
+			var resp BrokerResult
 			if jerr := json.Unmarshal(data, &resp); jerr != nil {
-				return false, "the broker's answer does not parse", nil
+				return BrokerResult{Message: "the broker's answer does not parse"}, nil
 			}
-			return resp.OK, resp.Message, nil
+			return resp, nil
 		}
 		select {
 		case <-ctx.Done():
-			return false, "", ctx.Err()
+			return BrokerResult{}, ctx.Err()
 		case <-deadline.C:
-			return false, fmt.Sprintf("no answer from the dispatcher's publish broker in %v", timeout), nil
+			return BrokerResult{Message: fmt.Sprintf("no answer from the dispatcher's publish broker in %v", timeout)}, nil
 		case <-ticker.C:
 		}
 	}
