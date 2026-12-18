@@ -123,6 +123,24 @@ light = ["gemini-4-neon-medium"]
 heavy = ["gemini-4-carbon-high"]
 ` + activities
 
+// the same table with every level that can be written as a plain id written so ("claude-haiku-5-5-low" is claude-haiku-5-5 at
+// effort low on claude, which takes its effort as a flag; ultra keeps its context, which a plain id cannot carry)
+const singlePlain = `
+[clis.claude]
+xlight = "claude-haiku-5-5-low"
+light = "claude-sonnet-5-5-medium"
+heavy = "claude-opus-5-5-high"
+ultra = { model = "claude-fable-5-2", effort = "high", context = 1000000 }
+[clis.agy]
+xlight = "gemini-4-hydrogen-medium"
+light = "claude-sonnet-5-5-medium"
+heavy = "claude-opus-5-5-high"
+ultra = "gemini-4-carbon-high"
+[clis.agy.review]
+light = "gemini-4-neon-medium"
+heavy = "gemini-4-carbon-high"
+` + activities
+
 var (
 	levels  = []string{"easy", "normal", "risky"}
 	answers = map[string]string{"design-answer": "design", "final-answer": "code", "trace": "code", "fix": "code"}
@@ -276,7 +294,7 @@ func TestF0661AC1Resolution(t *testing.T) {
 }
 
 func TestF0661AC2SingleIsUnchanged(t *testing.T) {
-	plain, listed := layersOf(t, single), layersOf(t, singleListed)
+	plain, listed, ids := layersOf(t, single), layersOf(t, singleListed), layersOf(t, singlePlain)
 	acts := append([]string{}, g.Activities...)
 	for a := range answers {
 		acts = append(acts, a)
@@ -288,8 +306,9 @@ func TestF0661AC2SingleIsUnchanged(t *testing.T) {
 					a, _ := g.ResolveActivity(plain, cli, act, lvl, "", "")
 					b, _, errB := g.ResolveActivityAt(plain, cli, act, lvl, "", "", turn)
 					c, _, errC := g.ResolveActivityAt(listed, cli, act, lvl, "", "", turn)
-					if errB != nil || errC != nil || !reflect.DeepEqual(a, b) || !reflect.DeepEqual(a, c) {
-						t.Errorf("%s %s/%s turn %d: table %+v, turned %+v, one-entry list %+v", cli, act, lvl, turn, a, b, c)
+					d, _, errD := g.ResolveActivityAt(ids, cli, act, lvl, "", "", turn)
+					if errB != nil || errC != nil || errD != nil || !reflect.DeepEqual(a, b) || !reflect.DeepEqual(a, c) || !reflect.DeepEqual(a, d) {
+						t.Errorf("%s %s/%s turn %d: table %+v, turned %+v, one-entry list %+v, plain id %+v", cli, act, lvl, turn, a, b, c, d)
 					}
 					if a != nil && a.Entries > 1 {
 						t.Errorf("%s %s/%s: one model has %d entries", cli, act, lvl, a.Entries)
@@ -300,15 +319,26 @@ func TestF0661AC2SingleIsUnchanged(t *testing.T) {
 		for _, alias := range g.Aliases {
 			a, _, _ := g.ResolveAlias(plain, cli, alias)
 			c, _, _ := g.ResolveAlias(listed, cli, alias)
-			if !reflect.DeepEqual(a, c) {
-				t.Errorf("%s alias %s: table %+v, one-entry list %+v", cli, alias, a, c)
+			d, _, _ := g.ResolveAlias(ids, cli, alias)
+			if !reflect.DeepEqual(a, c) || !reflect.DeepEqual(a, d) {
+				t.Errorf("%s alias %s: table %+v, one-entry list %+v, plain id %+v", cli, alias, a, c, d)
 			}
 		}
 	}
 	pm, _ := g.ModelsOf(plain, "agy")
 	lm, _ := g.ModelsOf(listed, "agy")
-	if !slices.Equal(pm, lm) {
-		t.Errorf("models of agy: %v and %v", pm, lm)
+	im, _ := g.ModelsOf(ids, "agy")
+	if !slices.Equal(pm, lm) || !slices.Equal(pm, im) {
+		t.Errorf("models of agy: %v, %v and %v", pm, lm, im)
+	}
+	// grok splits a plain id's effort as it does a list entry's
+	grok := func(light string) *g.Spec {
+		l := layersOf(t, "[clis.grok]\nxlight = \"grok-4.7\"\nlight = "+light+"\nheavy = \"grok-4.7\"\nultra = \"grok-4.7\"\n"+activities)
+		return at(t, l, "grok", "code", "normal", 5)
+	}
+	tbl, id, list := grok(`{ model = "grok-4.7", effort = "high" }`), grok(`"grok-4.7-high"`), grok(`["grok-4.7-high"]`)
+	if !reflect.DeepEqual(tbl, id) || !reflect.DeepEqual(tbl, list) || id.Model != "grok-4.7" || id.Effort != "high" {
+		t.Errorf("grok light: table %+v, plain id %+v, list %+v", tbl, id, list)
 	}
 }
 
@@ -459,6 +489,20 @@ func TestF0661AC4SessionFilter(t *testing.T) {
 	}
 }
 
+// an activity that names a model, not an alias, finds it in any entry of the CLI's lists
+func TestF0661AC4DirectModelInAnyEntry(t *testing.T) {
+	text := strings.Replace(rotating, "[activities.design]\nmax_tokens = 3000000\neasy = \"xlight\"\nnormal = \"heavy\"",
+		"[activities.design]\nmax_tokens = 3000000\neasy = \"xlight\"\nnormal = { model = \"gemini-4-neon-high\" }", 1)
+	if text == rotating {
+		t.Fatal("the design normal line moved")
+	}
+	l := layersOf(t, text)
+	s := at(t, l, "agy", "design", "normal", 3)
+	if s.Model != "gemini-4-neon-high" {
+		t.Errorf("agy design normal: %s, want gemini-4-neon-high (heavy's second entry)", s.Model)
+	}
+}
+
 func TestF0661AC4FallbackAndBuilder(t *testing.T) {
 	l := layersOf(t, rotating)
 	for turn := 0; turn < 4; turn++ {
@@ -485,6 +529,10 @@ func TestF0661AC5Validation(t *testing.T) {
 		{"heavy = [3]", "clis.agy.heavy[1]"},
 		{`heavy = ["claude-opus-5-5-high", true]`, "clis.agy.heavy[2]"},
 		{`heavy = ["claude-opus-5-5-high", ["gemini-4-neon-high"]]`, "clis.agy.heavy[2]"},
+		{`heavy = ["claude-opus-5-5-high", { id = "gemini-4-neon-high" }]`, "clis.agy.heavy[2]"}, // [catalog]'s entry shape
+		{`heavy = ["claude-opus-5-5-high", { model = "gemini-4-neon-high", colour = "red" }]`, "clis.agy.heavy[2]"},
+		{`heavy = 3`, "clis.agy.heavy"},
+		{`heavy = "not an id!"`, "clis.agy.heavy"},
 	} {
 		_, err := g.Parse(strings.Replace(base, "HEAVY", c.heavy, 1), "z-nile/.models.toml")
 		if err == nil || !strings.Contains(err.Error(), "z-nile/.models.toml") || !strings.Contains(err.Error(), c.want) {

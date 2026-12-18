@@ -151,7 +151,7 @@ func (w *worker) capability() (can *Capability, why string) {
 	}
 	if problem != "" {
 		// a session that must name its model and does not is handed nothing, and the one line says what to set
-		return &Capability{CLI: name, Lacks: func(string, string) string {
+		return &Capability{CLI: name, Lacks: func(string, string, int) string {
 			return fmt.Sprintf("a session that names its model (%s)", problem)
 		}}, ""
 	}
@@ -167,8 +167,8 @@ func (w *worker) waitingLines(rafts []RaftFact, workers []board.LiveWorker) []st
 	if _, err := guardutil.Config(layers); err != nil {
 		return nil
 	}
-	return WaitingFor(rafts, workers, func(activity, level string) string {
-		need, err := guardutil.Waiting(layers, activity, level)
+	return WaitingFor(rafts, workers, func(activity, level string, turn int) string {
+		need, err := guardutil.WaitingAt(layers, activity, level, turn)
 		if err != nil {
 			return activity + "/" + level
 		}

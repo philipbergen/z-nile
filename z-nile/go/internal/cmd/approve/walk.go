@@ -273,7 +273,7 @@ func (c *command) walk(pos []string, opts map[string][]string) (int, error) {
 		c.say("In a session, run /z-approve %s; it writes rulings, then the person runs ./zn approve --apply %s in a terminal.", run, run)
 		return 0, nil
 	}
-	code, err := c.launch(run, mainRoot, scopeArgs)
+	code, err := c.launch(run, mainRoot, scopeArgs, walkTurn(g.rows))
 	if err != nil {
 		return 0, err
 	}
@@ -513,7 +513,17 @@ func (c *command) ruling(pos []string, opts map[string][]string) error {
 }
 
 // walkModel is the model that walks the owner through a run, and why there is none. where names the table that says so.
-func (c *command) walkModel() (spec *guardutil.Spec, where, reason string) {
+// walkTurn is the turn (f0661) of a walkthrough: the lowest number among the tickets it walks, 0 for none (a raft's turn
+// for a run of one raft's members, an issue's own for --walk <issue>).
+func walkTurn(rows []QueueRow) int {
+	ids := make([]string, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	return guardutil.TurnOf("R", ids)
+}
+
+func (c *command) walkModel(turn int) (spec *guardutil.Spec, where, reason string) {
 	where = "[roles.approve]"
 	layers, err := guardutil.WalkLayers(c.env.RepoRoot, ".")
 	if err != nil {
@@ -533,7 +543,10 @@ func (c *command) walkModel() (spec *guardutil.Spec, where, reason string) {
 	if name == "" {
 		return nil, where, problem
 	}
-	spec, why := guardutil.ResolveActivity(layers, name, "approve", "normal", "", "")
+	spec, why, rerr := guardutil.ResolveActivityAt(layers, name, "approve", "normal", "", "", turn)
+	if rerr != nil {
+		return nil, where, rerr.Error()
+	}
 	if spec != nil {
 		return spec, where, ""
 	}
@@ -545,10 +558,10 @@ func (c *command) walkModel() (spec *guardutil.Spec, where, reason string) {
 }
 
 // launch starts the owner's CLI on the run, at the terminal, and returns its exit code.
-func (c *command) launch(run, root, scopeArgs string) (int, error) {
+func (c *command) launch(run, root, scopeArgs string, turn int) (int, error) {
 	help := fmt.Sprintf("The run is written: %s --queue prints it, and /z-approve %s in a session walks it; then ./zn approve --apply %s.",
 		strings.TrimSpace("./zn approve "+scopeArgs), run, run)
-	spec, where, reason := c.walkModel()
+	spec, where, reason := c.walkModel(turn)
 	if spec == nil {
 		return 0, stateutil.CLIFailf("approve: .models.toml names no usable %s (%s). %s", where, reason, help)
 	}

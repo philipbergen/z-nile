@@ -112,6 +112,7 @@ z-nile/go/internal/cmd/guardutil/modelconsent.go
 z-nile/go/internal/cmd/guardutil/modelpreflight.go
 z-nile/go/internal/cmd/guardutil/models.go
 z-nile/go/internal/cmd/guardutil/provenance.go
+z-nile/go/internal/cmd/guardutil/rotation.go
 z-nile/go/internal/cmd/guardutil/sendback.go
 z-nile/go/internal/cmd/guardutil/sessionread.go
 z-nile/go/internal/cmd/guardutil/toml.go
@@ -165,6 +166,7 @@ z-nile/go/internal/cmd/query/stat_darwin.go
 z-nile/go/internal/cmd/query/stat_linux.go
 z-nile/go/internal/cmd/query/tributaries.go
 z-nile/go/internal/cmd/query/tributaryfacts.go
+z-nile/go/internal/cmd/query/turn.go
 z-nile/go/internal/cmd/query/workstreams.go
 z-nile/go/internal/cmd/reachcheck/reachcheck.go
 z-nile/go/internal/cmd/ready/ready.go
@@ -339,6 +341,7 @@ z-nile/go/internal/testpool/treemode_go124.go
 z-nile/go/internal/testpool/treemode_go125.go
 z-nile/go/internal/testpool/types.go
 z-nile/go/internal/testpool/worker.go
+z-nile/go/internal/tomlx/toml.go
 z-nile/go/internal/trackerstate/bindvet.go
 z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/go/internal/watchmap/capture.go

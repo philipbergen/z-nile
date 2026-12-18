@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"znile/internal/tomlx"
 )
 
 // ModelInfo describes one model offered by an AI CLI.
@@ -583,7 +585,7 @@ func isValidModelForCLI(cli, model string) bool {
 	case "claude":
 		return strings.HasPrefix(model, "claude-") && len(model) > len("claude-")
 	case "grok":
-		return strings.HasPrefix(model, "grok-") && len(model) > len("grok-")
+		return true // f0661: grok runs several families, as agent
 	case "kimi":
 		return strings.HasPrefix(model, "kimi-code-") && len(model) > len("kimi-code-")
 	case "agy":
@@ -976,6 +978,9 @@ func parseStringList(v string) []string {
 }
 
 func parseInlineModel(v string) (model, effort string) {
+	if strings.HasPrefix(v, `"`) || strings.HasPrefix(v, "'") {
+		return unquoteSimpleTOML(v), "" // f0661: a plain id is a level of one model
+	}
 	if !strings.HasPrefix(v, "{") {
 		return "", ""
 	}
@@ -1012,4 +1017,35 @@ func guessCLIForModel(model, fallback string) string {
 		return fallback
 	}
 	return "claude"
+}
+
+// RotatingLevels names the levels of a .models.toml that rotate (f0661): every clis.<cli>.<alias> and
+// clis.<cli>.review.<alias> (an alias: xlight, light, heavy, ultra) that is a list of two or more entries, sorted. A file
+// the TOML reader refuses names none; a CLI's `models` and `offers` lists are no levels.
+func RotatingLevels(text string) []string {
+	isAlias := func(k string) bool { return k == "xlight" || k == "light" || k == "heavy" || k == "ultra" }
+	doc, err := tomlx.Parse(text)
+	if err != nil {
+		return nil
+	}
+	clis, _ := doc["clis"].(map[string]any)
+	var out []string
+	for cli, raw := range clis {
+		tbl, _ := raw.(map[string]any)
+		for k, v := range tbl {
+			if arr, ok := v.([]any); ok && len(arr) > 1 && isAlias(k) {
+				out = append(out, "clis."+cli+"."+k)
+			}
+			if k == "review" {
+				rt, _ := v.(map[string]any)
+				for rk, rv := range rt {
+					if arr, ok := rv.([]any); ok && len(arr) > 1 && isAlias(rk) {
+						out = append(out, "clis."+cli+".review."+rk)
+					}
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }

@@ -81,6 +81,9 @@ func Line(activity, level string, spec guardutil.Spec, same *bool) string {
 			fields = append(fields, "same-model=no")
 		}
 	}
+	if spec.Entries > 1 {
+		fields = append(fields, fmt.Sprintf("entry=%d/%d", spec.Entry, spec.Entries))
+	}
 	return strings.Join(fields, " ")
 }
 
@@ -103,6 +106,8 @@ func SessionModel(env map[string]string, layers []guardutil.ModelsLayer, cliName
 		named, why = guardutil.AgyModel(env)
 	case "agent":
 		named, why = guardutil.AgentModel(env)
+	case "grok":
+		named, why = guardutil.GrokModel(env)
 	default:
 		return "", fmt.Sprintf("%s runs more than one model (%s) and z-nile cannot read which one this session runs: give %s one model in .models.toml", cliName, strings.Join(held, ", "), cliName), nil
 	}
@@ -425,9 +430,13 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 
 	activity := target
+	turn, terr := query.TurnFor(dir, tracker, forItem, activity)
+	if terr != nil {
+		return die(2, "model: "+terr.Error())
+	}
 	authors, authorNote := authorsOf(dir, tracker, forItem, activity)
 	if forItem != nil && forItem.Kind == store.KindRaft && activity == "final-review" && len(authors) == 0 {
-		guess, _ := guardutil.BuilderGuess(layers, cliName, level)
+		guess, _ := guardutil.BuilderGuessAt(layers, cliName, level, turn)
 		if guess != "" {
 			authorNote = fmt.Sprintf("model: the builder's model is a guess (%s: what code resolves to on %s; no spend row names it): same-model is not reported", guess, cliName)
 		} else {
@@ -435,7 +444,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		}
 	}
 
-	spec, why, err := guardutil.ResolveReview(layers, cliName, activity, level, authors, session)
+	spec, why, err := guardutil.ResolveReviewAt(layers, cliName, activity, level, authors, session, turn)
 	if err != nil {
 		return die(2, "model: "+err.Error())
 	}
@@ -444,7 +453,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		if nerr != nil {
 			return die(2, "model: "+nerr.Error())
 		}
-		waiting, werr := guardutil.Waiting(layers, activity, level)
+		waiting, werr := guardutil.WaitingAt(layers, activity, level, turn)
 		if werr != nil {
 			return die(2, "model: "+werr.Error())
 		}

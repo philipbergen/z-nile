@@ -31,7 +31,7 @@ func (c *recorded) input() Input {
 		in.ClaimOf = func(r RaftFact) *ClaimFact { return c.Claim[r.ID] }
 	}
 	if c.CLI != "" {
-		in.Capable = &Capability{CLI: c.CLI, Lacks: func(activity, level string) string { return c.Lacks[activity+"/"+level] }}
+		in.Capable = &Capability{CLI: c.CLI, Lacks: func(activity, level string, _ int) string { return c.Lacks[activity+"/"+level] }}
 	}
 	return in
 }

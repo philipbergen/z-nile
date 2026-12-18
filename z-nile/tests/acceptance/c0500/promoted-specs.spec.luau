@@ -208,7 +208,8 @@ return t.spec("c0500 AC1: promoted acceptance specs are invariant to root model 
 			local swappedRules = (
 				string.gsub(
 					realZzRules,
-					"%(agy reviews with Gemini 4 Neon and Gemini 4 Carbon%)",
+					-- f0661 override: agy reviews with Claude and Gemini by ticket now
+					"%(agy reviews with Claude and Gemini, by ticket%)",
 					"(agy reviews with Gemini 5 Boron and Gemini 5 Oxygen)"
 				)
 			)

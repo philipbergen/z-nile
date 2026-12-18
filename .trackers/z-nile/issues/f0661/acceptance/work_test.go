@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"znile/internal/cmd/board"
 	g "znile/internal/cmd/guardutil"
 	"znile/internal/cmd/work"
 )
@@ -67,9 +68,24 @@ func TestF0661AC4TurnIn(t *testing.T) {
 		Rafts:  []work.RaftFact{{ID: "R0010", Issues: []string{"f0042", "c0007", "d0019"}}, {ID: "R0011"}},
 		Issues: []work.IssueFact{{ID: "f0042", Raft: "R0010"}, {ID: "c0005"}},
 	}
-	for unit, want := range map[string]int{"R0010": 7, "f0042": 42, "c0005": 5, "R0011": 0, "R0999": 0, "": 0} {
-		if got := work.TurnIn(in, unit); got != want {
-			t.Errorf("TurnIn(%q) = %d, want %d", unit, got, want)
+	cases := []struct {
+		d        work.Decision
+		activity string
+		want     int
+	}{
+		{work.Decision{Raft: "R0010", Action: "build"}, "code", 7},        // a raft's step: its lowest member's number
+		{work.Decision{Raft: "R0010", Ticket: "f0042"}, "code", 7},        // a member's raft step: the raft's
+		{work.Decision{Raft: "R0010", Ticket: "f0042"}, "idea", 42},       // a member's rework: its own number
+		{work.Decision{Raft: "R0010", Ticket: "f0042"}, "design", 42},     // the same for a design rework
+		{work.Decision{Ticket: "f0042"}, "final-answer", 7},               // the raft read from the issue
+		{work.Decision{Ticket: "c0005"}, "design", 5},                     // in no raft
+		{work.Decision{Ticket: "c0005"}, "code", 5},                       // in no raft, a raft step is still its own
+		{work.Decision{Raft: "R0011", Action: "build"}, "code", 0},        // a raft with no members
+		{work.Decision{Raft: "R0999", Action: "build"}, "raft-review", 0}, // a raft the facts lack
+	}
+	for _, c := range cases {
+		if got := work.TurnIn(in, c.d, c.activity); got != c.want {
+			t.Errorf("TurnIn(%+v, %s) = %d, want %d", c.d, c.activity, got, c.want)
 		}
 	}
 }
@@ -95,5 +111,23 @@ func TestF0661AC4LacksByTurn(t *testing.T) {
 		if lack := on.Lacks("design", "normal", turn); lack != "" {
 			t.Errorf("turn %d: design lacks %s", turn, lack)
 		}
+	}
+	// the waiting line names the turn's pick, not turn 0's
+	if lack := on.Lacks("idea-challenge", "normal", 21); !strings.Contains(lack, "agy running claude-sonnet-5-5-medium") {
+		t.Errorf("turn 21 waits for %q", lack)
+	}
+}
+
+// the waiting lines of the board pass each active raft's own turn to the need
+func TestF0661AC4WaitingForTakesTheRaftsTurn(t *testing.T) {
+	rafts := []work.RaftFact{{ID: "R0020", Where: "active", DesignReady: true, DepsMet: true, Issues: []string{"f0031", "c0013"}}}
+	workers := []board.LiveWorker{{Can: []string{"none/normal"}}}
+	turns := []int{}
+	lines := work.WaitingFor(rafts, workers, func(activity, level string, turn int) string {
+		turns = append(turns, turn)
+		return activity + "/" + level
+	})
+	if len(lines) != 1 || len(turns) != 1 || turns[0] != 13 {
+		t.Errorf("WaitingFor lines %v with turns %v, want one line with turn 13", lines, turns)
 	}
 }

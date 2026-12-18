@@ -139,7 +139,7 @@ type ClaimFact struct {
 // waiting line words it.
 type Capability struct {
 	CLI   string
-	Lacks func(activity, level string) string
+	Lacks func(activity, level string, turn int) string // turn: the unit's ticket turn (f0661), which picks a rotating level's entry
 }
 
 // Input is everything Decide reads.
