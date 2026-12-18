@@ -7,4 +7,70 @@ if [[ -z $real ]]; then
   echo "gh (z-nile wrapper): the real gh is not known (run under ./zn dispatch)" >&2
   exit 2
 fi
-exec "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)/zn" wrap -- gh "$@"
+is_wrapper_path() {
+  case "$1" in
+  [zZ]-[nN][iI][lL][eE]/[bB][iI][nN]/[gG][iI][tT] | \
+    */[zZ]-[nN][iI][lL][eE]/[bB][iI][nN]/[gG][iI][tT] | \
+    [zZ]-[nN][iI][lL][eE]/[bB][iI][nN]/[gG][hH] | \
+    */[zZ]-[nN][iI][lL][eE]/[bB][iI][nN]/[gG][hH])
+    return 0
+    ;;
+  esac
+  return 1
+}
+if [[ $real != */* ]]; then
+  echo "gh (z-nile wrapper): ZN_REAL_GH ($real) must be a path, not a bare command name (refusing to recurse)" >&2
+  exit 2
+fi
+if is_wrapper_path "$real"; then
+  echo "gh (z-nile wrapper): ZN_REAL_GH ($real) resolves to a z-nile wrapper (refusing to recurse)" >&2
+  exit 2
+fi
+self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+if [[ $real -ef ${BASH_SOURCE[0]} || $real -ef "$self_dir/git" || $real -ef "$self_dir/gh" ]]; then
+  echo "gh (z-nile wrapper): ZN_REAL_GH ($real) resolves to a z-nile wrapper (refusing to recurse)" >&2
+  exit 2
+fi
+cur="$real"
+hops=0
+while [[ -L $cur && $hops -lt 16 ]]; do
+  if is_wrapper_path "$cur"; then
+    echo "gh (z-nile wrapper): ZN_REAL_GH ($real) resolves to a z-nile wrapper (refusing to recurse)" >&2
+    exit 2
+  fi
+  link="$(readlink "$cur")" || break
+  if [[ $link == /* ]]; then
+    cur="$link"
+  else
+    parent_phys="$(cd "$(dirname "$cur")" 2>/dev/null && pwd -P)"
+    cur="${parent_phys:-$(dirname "$cur")}/$link"
+  fi
+  hops=$((hops + 1))
+done
+if [[ -L $cur ]]; then
+  echo "gh (z-nile wrapper): ZN_REAL_GH ($real) symlink loop or too many symlinks (refusing to recurse)" >&2
+  exit 2
+fi
+cur_dir="$(cd "$(dirname "$cur")" 2>/dev/null && pwd -P)"
+phys="${cur_dir:+$cur_dir/$(basename "$cur")}"
+if is_wrapper_path "${phys:-$cur}"; then
+  echo "gh (z-nile wrapper): ZN_REAL_GH ($real) resolves to a z-nile wrapper (refusing to recurse)" >&2
+  exit 2
+fi
+if [[ -f $cur && -r $cur ]]; then
+  magic=""
+  LC_ALL=C IFS= read -r -n 2 magic <"$cur" 2>/dev/null || true
+  if [[ $magic == "#!" ]]; then
+    line_i=0
+    while ((line_i < 20)) && IFS= read -r line; do
+      case "$line" in
+      *"(z-nile wrapper)"*)
+        echo "gh (z-nile wrapper): ZN_REAL_GH ($real) resolves to a z-nile wrapper (refusing to recurse)" >&2
+        exit 2
+        ;;
+      esac
+      line_i=$((line_i + 1))
+    done <"$cur"
+  fi
+fi
+exec "$(cd "$self_dir/../.." && pwd -P)/zn" wrap -- gh "$@"
