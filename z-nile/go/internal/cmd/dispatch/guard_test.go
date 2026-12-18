@@ -191,7 +191,6 @@ func TestCredential(t *testing.T) {
 func TestStepEnvironment(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, nil)
-	r.write(r.main+"/z-nile/engine/wrap.luau", "")
 	r.write(r.main+"/z-nile/bin/git", "#!/bin/sh\nexec "+gittest.RealGit(t)+" \"$@\"\n")
 	r.write(r.main+"/z-nile/bin/gh", "#!/bin/sh\nexit 9\n")
 	r.git(r.main, "add", "-A")
@@ -481,5 +480,49 @@ func TestBrokerRefusesValidBindCommit(t *testing.T) {
 	}
 	if afterMain := r.git(r.origin, "rev-parse", "main"); afterMain != beforeMain {
 		t.Fatalf("origin/main moved from %s to %s", beforeMain, afterMain)
+	}
+}
+
+func TestNestedDispatchSkipsWrappersWithoutLegacyMarker(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	r.write(r.main+"/z-nile/bin/git", "#!/usr/bin/env bash\n# git (z-nile wrapper)\nexec "+gittest.RealGit(t)+" \"$@\"\n")
+	r.write(r.main+"/z-nile/bin/gh", "#!/usr/bin/env bash\n# gh (z-nile wrapper)\nexit 9\n")
+	r.git(r.main, "add", "-A")
+	r.git(r.main, "commit", "-qm", "post-cutover wrappers without engine dir")
+	r.git(r.main, "push", "-q", "origin", "main")
+
+	symBin := filepath.Join(r.base, "sym-bin")
+	if err := os.Symlink(filepath.Join(r.main, "z-nile", "bin"), symBin); err != nil {
+		t.Fatal(err)
+	}
+	sharedBin := filepath.Join(r.base, "shared-bin")
+	if err := os.MkdirAll(sharedBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(r.main, "z-nile", "bin", "git"), filepath.Join(sharedBin, "git")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(r.main, "z-nile", "bin", "gh"), filepath.Join(sharedBin, "gh")); err != nil {
+		t.Fatal(err)
+	}
+
+	path := cli.EnvLookup(r.environ, "PATH")
+	got := r.in(r.main, []string{
+		"PATH=" + filepath.Join(r.main, "z-nile", "bin") + ":" + symBin + ":" + sharedBin + ":" + path,
+	}, "z-design", "c0010", "--cli", "claude")
+	r.expect(got, 0)
+	if len(r.drove) != 1 {
+		t.Fatalf("%d steps started, want 1", len(r.drove))
+	}
+	req := r.drove[0]
+	if realGit := cli.EnvLookup(req.Env, "ZN_REAL_GIT"); realGit == "" || strings.Contains(realGit, "z-nile/bin") || strings.Contains(realGit, "shared-bin") {
+		t.Errorf("ZN_REAL_GIT = %q, want real git outside wrappers", realGit)
+	}
+	if realGH := cli.EnvLookup(req.Env, "ZN_REAL_GH"); realGH != filepath.Join(r.gh, "gh") {
+		t.Errorf("ZN_REAL_GH = %q, want %q", realGH, filepath.Join(r.gh, "gh"))
+	}
+	if stepPath := cli.EnvLookup(req.Env, "PATH"); !strings.Contains(stepPath, sharedBin) || strings.Contains(stepPath, symBin) {
+		t.Errorf("step PATH = %q: must keep sharedBin and strip symBin", stepPath)
 	}
 }

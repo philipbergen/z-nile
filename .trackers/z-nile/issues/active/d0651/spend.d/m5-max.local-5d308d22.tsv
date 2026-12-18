@@ -1,0 +1,6 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 05:27	1 spec	0	0	test			13.866	2.922		13.866	tokens,ai
+2026-12-18 05:27	1 spec	0	0	test			6.352	2.905		6.352	tokens,ai
+2026-12-18 05:27	1 spec	0	0	test			7.793	1.950		7.793	tokens,ai
+2026-12-18 05:26	1 run	0	0	other			25.106	0.056			tokens,ai
+2026-12-18 05:28	d0651: implement wrapper exclusion and self-recursion guards	641	6	build							tokens,wall,cpu,ai

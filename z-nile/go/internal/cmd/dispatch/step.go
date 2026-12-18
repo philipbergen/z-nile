@@ -631,7 +631,7 @@ func (d *dispatcher) realPath() string {
 		if !filepath.IsAbs(at) {
 			at = filepath.Join(d.root, at)
 		}
-		if dir != "" && !guardutil.IsFile(filepath.Join(at, "..", "engine", "wrap.luau")) {
+		if dir != "" && !guardutil.IsWrapperBinDir(at) {
 			out = append(out, dir)
 		}
 	}
@@ -682,7 +682,7 @@ func (d *dispatcher) realTool(given, name string) string {
 	if given != "" {
 		return given
 	}
-	return guardutil.ResolveBinInDir(d.root, name, d.realPath())
+	return guardutil.ResolveRealBinInDir(d.root, name, d.realPath())
 }
 
 // draft is the one place a reviewer writes: the dispatcher numbers the review and moves it to the item's folder.
