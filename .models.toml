@@ -146,11 +146,13 @@ max_calls = 200
 max_minutes = 240
 [clis.kimi]
 heavy = { model = "kimi-code-k3.1-pro" }
-# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium) two tickets in three and Claude Sonnet 5.5 (low) the third,
-# light on Claude Sonnet 5.5 (medium) and Gemini 4 Hydrogen (high), heavy on Claude Opus 5.5 (high) and Gemini 4 Neon (high),
+# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), Claude Sonnet 5.5 (low) and Gemini Helium (medium) in turn,
+# light on Claude Sonnet 5.5 (medium) and Gemini Helium (high), heavy on Claude Opus 5.5 (high) and Gemini 4 Neon (high),
 # ultra on Claude Opus 5.5 (high) and Gemini 4 Carbon (high), and reviews with Claude Sonnet 5.5 (medium) and Gemini 4 Neon
 # medium (review.light) and Claude Opus 5.5 (high) and Gemini 4 Carbon high (review.heavy),
 # with zero extra-high (xhigh) anywhere: its ids carry the effort, so none is set.
+# Gemini Helium (owner, 2026-12-18: Hydrogen's successor, a small fast agent model) takes the cheap levels, xlight and light;
+# heavy, ultra and the reviews stay on Opus, Neon and Carbon, where nothing yet shows Helium their equal.
 # A CLI may add a `review` sub-table of the same aliases: design-review, raft-review, final-review and idea-challenge
 # take an alias from it when it defines that alias (else the plain one), and every other activity ignores it. A closer file's
 # `review` table merges per alias, as the plain aliases do. `[clis.agy.review]` sets light and heavy, so idea-challenge
@@ -167,8 +169,8 @@ heavy = { model = "kimi-code-k3.1-pro" }
 # ticket. All of these ids are models of agy: a session on any of them is recognised, and an activity another model needs is
 # handed to `./zn dispatch <step> <id> --cli agy`.
 [clis.agy]
-xlight = ["gemini-4-hydrogen-medium", "claude-sonnet-5-5-low", "gemini-4-hydrogen-medium"]
-light = ["claude-sonnet-5-5-medium", "gemini-4-hydrogen-high"]
+xlight = ["gemini-4-hydrogen-medium", "claude-sonnet-5-5-low", "gemini-helium-medium"]
+light = ["claude-sonnet-5-5-medium", "gemini-helium-high"]
 heavy = ["claude-opus-5-5-high", "gemini-4-neon-high"]
 ultra = ["claude-opus-5-5-high", "gemini-4-carbon-high"]
 [clis.agy.review]

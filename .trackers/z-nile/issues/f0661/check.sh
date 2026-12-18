@@ -64,7 +64,7 @@ check "AC6: grok rotates through its families: it hands on as agent does, its se
 check "AC7: ./zn model's line ends entry=<i>/<n> for a list of two or more, and is unchanged for one model" gotest cmd/model model_test.go '^TestF0661AC7[A-Z]' 1
 check "AC8: ./zn model, ./zn dispatch, an agy session, a grok session and the lifecycle guard follow the ticket's pick end to end" lune run tests/run -- "$A/cli.spec.luau"
 check "AC9: the setup page opens on keep for a models file whose levels rotate and refuses to rewrite it, naming them" gotest setup setup_test.go '^TestF0661AC9[A-Z]' 3
-check "AC10: the checked-in .models.toml rotates agy, agent and grok on two models or more, never pairs a writer with its own model, and the rule is documented; c0654 is closed" ac10
+check "AC10: the checked-in .models.toml rotates agy, agent and grok on two models or more, agy among them on Gemini Helium, never pairs a writer with its own model, and the rule is documented; c0654 is closed" ac10
 check "AC11: the promoted specs this chore narrows differ from their base only by the narrowing, pinned whole" lune run tests/run -- "$A/narrowed.spec.luau"
 
 finish

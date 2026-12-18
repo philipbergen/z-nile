@@ -101,7 +101,7 @@ return t.spec("f0459 delegation docs", function(it)
 			-- f0661 override: agy rotates both families by ticket, so its lineup sentence names the rotation
 			has(
 				text,
-				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium) two tickets in three and Claude Sonnet 5.5 (low) the third,",
+				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), Claude Sonnet 5.5 (low) and Gemini Helium (medium) in turn,",
 				".models.toml"
 			)
 			has(

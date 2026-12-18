@@ -678,6 +678,16 @@ func TestF0661AC10RootTable(t *testing.T) {
 	if !slices.Equal(keys, []string{"heavy", "light"}) {
 		t.Errorf("[clis.agy.review] sets %v", keys)
 	}
+	// the owner's call (2026-12-18): agy rotates Gemini Helium in too
+	helium := false
+	for _, s := range cfg.CLIs["agy"].Aliases {
+		for _, e := range g.EntriesOf(s) {
+			helium = helium || g.IdentityOf(e.Model).Family == "gemini-helium"
+		}
+	}
+	if !helium {
+		t.Error("[clis.agy] names no Gemini Helium entry")
+	}
 	for _, cli := range []string{"agy", "agent", "grok"} {
 		for turn := 0; turn < 60; turn++ {
 			for _, pair := range g.Pairs {
