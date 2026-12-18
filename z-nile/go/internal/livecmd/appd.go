@@ -21,13 +21,15 @@ import (
 // appd is the daemon's optional HTTP face (f0437): nothing listens until `serve --http` or the app op asks, and the
 // listener serves 127.0.0.1 only. Its address is written to <state>/http for as long as it serves.
 type appd struct {
-	ctx       context.Context
-	core      *live.Core
-	dir       string // the state directory's real path
-	root      string // the repository of the default state folder; empty for a named (test) folder, where any z-nile/app page may be named
-	setupRoot string // resolved repository root for setup (/api/setup), or empty when unnamed/unset
-	appRoot   string // optional extracted app root carrying z-nile/app/{index.html,live.js}
-	stderr    io.Writer
+	ctx           context.Context
+	core          *live.Core
+	index         web.IndexProvider
+	queueExplicit bool
+	dir           string // the state directory's real path
+	root          string // the repository of the default state folder; empty for a named (test) folder, where any z-nile/app page may be named
+	setupRoot     string // resolved repository root for setup (/api/setup), or empty when unnamed/unset
+	appRoot       string // optional extracted app root carrying z-nile/app/{index.html,live.js}
+	stderr        io.Writer
 
 	mu   sync.Mutex
 	h    *web.Handler
@@ -52,12 +54,14 @@ func (b daemonSetupBackend) resolveLookup(ctx context.Context) host.Lookup {
 	return setup.GHLookup(ctx, nil)
 }
 
+// Load reads the current setup state for the daemon's repository root.
 func (b daemonSetupBackend) Load() (setup.State, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), daemonScanBudget)
 	defer cancel()
 	return setup.LoadStateContext(ctx, b.root, b.liveDir, b.resolveLookup(ctx), b.lookPath, b.runner)
 }
 
+// Save applies a setup update for the daemon's repository root and returns the refreshed state.
 func (b daemonSetupBackend) Save(upd setup.Update) (setup.State, error) {
 	if b.root == "" {
 		return setup.State{}, fmt.Errorf("cannot save setup without a repository root")
@@ -132,14 +136,16 @@ func (a *appd) ensure(port int, page string) (string, error) {
 		sroot = a.root
 	}
 	h := &web.Handler{
-		Core:       a.core,
-		PagePath:   page,
-		Addr:       addr,
-		Pages:      pages,
-		FactsPath:  filepath.Join(a.dir, "approvals.json"),
-		ThemesPath: filepath.Join(a.dir, "themes.json"),
-		UnitsPath:  filepath.Join(a.dir, "units.json"),
-		Setup:      daemonSetupBackend{root: sroot, liveDir: a.dir},
+		Core:          a.core,
+		Index:         a.index,
+		QueueExplicit: a.queueExplicit,
+		PagePath:      page,
+		Addr:          addr,
+		Pages:         pages,
+		FactsPath:     filepath.Join(a.dir, "approvals.json"),
+		ThemesPath:    filepath.Join(a.dir, "themes.json"),
+		UnitsPath:     filepath.Join(a.dir, "units.json"),
+		Setup:         daemonSetupBackend{root: sroot, liveDir: a.dir},
 	}
 	if a.root != "" {
 		fb := filepath.Join(a.root, "z-nile", "app", "index.html")

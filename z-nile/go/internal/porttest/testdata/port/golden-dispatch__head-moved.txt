@@ -8,7 +8,6 @@ spend: c0010 prep 123 tokens claude-heavy-high
 stop: the prep PR #7 waits for a human: its fetched head <SHA> is not the head GitHub reports (<SHA>)
 --- stderr
 --- origin main
-port: tracker: c0010 preparing
 port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep

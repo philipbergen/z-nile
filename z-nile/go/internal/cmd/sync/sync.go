@@ -69,7 +69,11 @@ func run(ctx context.Context, env guardutil.Env, fetchOnly, syncBoard, boardOnly
 	if _, err := stateutil.MustGit(ctx, env, "fetch", "--quiet", "origin", "main"); err != nil {
 		return err
 	}
+	_ = stateutil.FetchAllBus(ctx, env.RepoRoot, env.Environ, false)
 	if !fetchOnly {
+		if applied, _ := stateutil.NewBus(env).ApplyOriginCompaction(ctx, stateutil.Publishing(ctx, env.RepoRoot, env.Environ, nil)); applied {
+			stateutil.DefaultEmitter().Poke(ctx, env, "bus:status", "")
+		}
 		if err := bring(ctx, env, syncBoard, opts); err != nil {
 			return err
 		}

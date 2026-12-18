@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/model"
+	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
 	"znile/internal/store"
@@ -529,7 +530,8 @@ func WriteRaftSpend(dir string, tracker *store.Tracker, raft store.Item) error {
 	}
 	all := make([]model.SpendRow, 0)
 	for _, issue := range members {
-		rows, rerr := model.ReadSpendRows(filepath.Join(dir, filepath.FromSlash(issue.Dir)))
+		lifeCut := spendutil.ItemLifeCut(filepath.Join(dir, filepath.FromSlash(issue.Doc)))
+		rows, rerr := spendutil.RowsForItem(context.Background(), dir, nil, issue.ID, filepath.Join(dir, filepath.FromSlash(issue.Dir)), lifeCut, false)
 		if rerr != nil {
 			return rerr
 		}
@@ -1179,7 +1181,8 @@ func ReviewNoteFor(dir string, tracker *store.Tracker, item store.Item, phase, m
 	writers := make([]string, 0)
 	seen := make(map[string]bool)
 	for _, owner := range owners {
-		rows, err := model.ReadSpendRows(filepath.Join(dir, filepath.FromSlash(owner.Dir)))
+		lifeCut := spendutil.ItemLifeCut(filepath.Join(dir, filepath.FromSlash(owner.Doc)))
+		rows, err := spendutil.RowsForItem(context.Background(), dir, nil, owner.ID, filepath.Join(dir, filepath.FromSlash(owner.Dir)), lifeCut, false)
 		if err != nil {
 			return ""
 		}

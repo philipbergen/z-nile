@@ -21,6 +21,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/host"
 	"znile/internal/projects"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -82,12 +83,17 @@ type reader struct {
 	names      []string
 	inTree     map[string]bool
 	byID       map[string]at
+	docBlobs   map[string]string
+	busRecs    map[string]statebus.StatusRecord
 	docs       map[string]string // a path on origin/main -> its text, "" when it has none
 	refs       []refRow
 	tips       map[string]map[int]tip       // active raft -> position -> layer
 	onLayers   map[string]map[string]string // active raft -> file of its folder -> the highest layer's text
 	promoted   map[string]map[string]string // issue folder -> promoted spec -> text
 	holders    map[string]holder
+	hotStatus  map[string][2]string // optional pre-overlaid (status, stamp) from znlive hot index
+	hotBranch  string               // optional pre-resolved current branch name (avoids git branch)
+	hotBranchS bool
 	preCodeOff bool
 }
 
@@ -167,18 +173,28 @@ func newReader(ctx context.Context, env guardutil.Env) (*reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &reader{ctx: ctx, env: env, tracker: tracker, reg: reg, inTree: make(map[string]bool), byID: make(map[string]at), docs: make(map[string]string),
+	r := &reader{ctx: ctx, env: env, tracker: tracker, reg: reg, inTree: make(map[string]bool), byID: make(map[string]at), docBlobs: make(map[string]string), docs: make(map[string]string),
 		tips: make(map[string]map[int]tip), onLayers: make(map[string]map[string]string), promoted: make(map[string]map[string]string)}
 	r.mainRoot, _ = cli.MainRoot(ctx, env.RepoRoot, env.Environ)
 	sha, ok := r.git("rev-parse", "--verify", "--quiet", originMain)
 	if r.main = strings.TrimSpace(sha); !ok || r.main == "" {
 		return r, nil
 	}
-	listed, ok := r.git("ls-tree", "-r", "--name-only", originMain)
+	listed, ok := r.git("ls-tree", "-r", originMain)
 	if !ok {
 		return nil, fmt.Errorf("git cannot list the files of %s", originMain)
 	}
-	r.names = restack.Lines(listed)
+	for _, line := range restack.Lines(listed) {
+		meta, path, hasTab := strings.Cut(line, "\t")
+		if !hasTab || path == "" {
+			continue
+		}
+		fields := strings.Fields(meta)
+		if len(fields) >= 3 && fields[1] == "blob" {
+			r.docBlobs[path] = fields[2]
+		}
+		r.names = append(r.names, path)
+	}
 	slices.Sort(r.names)
 	for _, path := range r.names {
 		r.inTree[path] = true
@@ -186,6 +202,7 @@ func newReader(ctx context.Context, env guardutil.Env) (*reader, error) {
 			r.byID[id] = a
 		}
 	}
+	r.busRecs, _ = stateutil.ReadStatusOverlay(ctx, env.RepoRoot, env.Environ, false, false)
 	rows, _ := r.git("for-each-ref", "--format=%(objectname) %(refname:short)", "refs/heads", "refs/remotes/origin")
 	for _, line := range restack.Lines(rows) {
 		if sha, name, ok := strings.Cut(line, " "); ok {
@@ -282,7 +299,7 @@ func (r *reader) load(keep []string) error {
 			dirs[a.dir] = id
 		}
 		front := cli.LenientFront(r.docs[a.path])
-		status := cli.EffectiveStatus(front, a.state)
+		status, _, _ := stateutil.EffectiveStatusOverlayFor(front, a.state, r.docBlobs[a.path], r.busRecs, id)
 		if review := a.dir + "/" + ideaReview; front["raft"] == "" && status == "new" && r.inTree[review] {
 			want = append(want, review)
 		}
@@ -561,8 +578,21 @@ func (r *reader) onTopLayer(raft string) bool {
 }
 
 func (r *reader) branch() string {
+	if r.hotBranchS {
+		return r.hotBranch
+	}
 	out, _ := r.git("branch", "--show-current")
 	return strings.TrimSpace(out)
+}
+
+func (r *reader) effectiveStatusFor(front map[string]string, state, docPath, id string) (string, string) {
+	if r.hotStatus != nil {
+		if pair, ok := r.hotStatus[id]; ok {
+			return pair[0], pair[1]
+		}
+	}
+	eff, stamp, _ := stateutil.EffectiveStatusOverlayFor(front, state, r.docBlobs[docPath], r.busRecs, id)
+	return eff, stamp
 }
 
 // held is the raft this checkout is in, "" for none.
@@ -596,9 +626,10 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	if err != nil {
 		return RaftFact{}, err
 	}
+	effStatus, effStamp := r.effectiveStatusFor(front, a.state, a.path, id)
 	fact := RaftFact{
-		ID: id, Title: cmp.Or(front["title"], id), Where: a.state, Status: cli.EffectiveStatus(front, a.state), Root: a.root(),
-		Stamp: front["status"], Kind: front["type"], Tributary: front["tributary"], DesignReady: front["design"] == "ready", DepsMet: true,
+		ID: id, Title: cmp.Or(front["title"], id), Where: a.state, Status: effStatus, Root: a.root(),
+		Stamp: effStamp, Kind: front["type"], Tributary: front["tributary"], DesignReady: front["design"] == "ready", DepsMet: true,
 	}
 	listed := frontmatter.IDList(front["issues"])
 	docs := make(map[string]string, len(listed))
@@ -715,7 +746,8 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 	a := r.byID[id]
 	text := r.docs[a.path]
 	front := cli.LenientFront(text)
-	raft := deliveryutil.ReadyRaft{ID: id, Where: a.state, Status: cli.EffectiveStatus(front, a.state), Dir: a.dir, Design: front["design"], Doc: text,
+	effStatus, _ := r.effectiveStatusFor(front, a.state, a.path, id)
+	raft := deliveryutil.ReadyRaft{ID: id, Where: a.state, Status: effStatus, Dir: a.dir, Design: front["design"], Doc: text,
 		Grouped: front["grouped"], Questions: r.inTree[a.dir+"/questions.md"], PreCodeApprovalOff: r.preCodeOff}
 	if raft.Where != "backlog" || raft.Status != "prepared" {
 		why, _ := deliveryutil.ReadyCheckReason(raft)
@@ -928,8 +960,9 @@ func (r *reader) issueFact(id string) IssueFact {
 	_, added := front["waits"]
 	_, sized := stateutil.ParseSize(front["size"])
 	level, _ := query.ParseRiskLevel(front["risk"])
+	effStatus, _ := r.effectiveStatusFor(front, a.state, a.path, id)
 	fact := IssueFact{
-		ID: id, Root: a.root(), Status: cli.EffectiveStatus(front, a.state), Raft: front["raft"], DesignReady: front["design"] == "ready",
+		ID: id, Root: a.root(), Status: effStatus, Raft: front["raft"], DesignReady: front["design"] == "ready",
 		Sized: sized, Deps: frontmatter.IDList(front["depends_on"]), Added: added, Level: level, Tributary: front["tributary"],
 	}
 	fact.Mine = fact.Status == "preparing" && r.mainRoot != "" && guardutil.IsDir(filepath.Join(r.mainRoot, ".worktree", "prep-"+front["slug"]))
@@ -1023,7 +1056,9 @@ func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error
 	if err != nil {
 		return Input{}, err
 	}
-	if cli.EnvLookup(env.Environ, "ZN_PRE_CODE_APPROVAL") == "" {
+	if off, set := deliveryutil.PreCodeEnvOverride(env.Environ); set {
+		r.preCodeOff = off
+	} else {
 		sf, warn := host.ReadOriginSettings(ctx, env.RepoRoot, env.Environ)
 		if warn != "" && env.Stderr != nil {
 			fmt.Fprintln(env.Stderr, warn)

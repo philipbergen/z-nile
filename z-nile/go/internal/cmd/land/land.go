@@ -55,7 +55,7 @@ type Options struct {
 
 type spendPlanner struct{}
 
-// PrepareCapture writes the gate's rows of the checkout's buffer and each ticket's capture row into their spend files.
+// PrepareCapture plans the gate's rows of the checkout's buffer and each ticket's capture row for refs/zn/state/spend (zero spend.d files on main).
 func (spendPlanner) PrepareCapture(ctx context.Context, env guardutil.Env, root string, homes map[string]string, landIDs []string) (*PlannedSpend, error) {
 	extra := make(map[string][]spendutil.Row)
 	for _, id := range landIDs {
@@ -71,15 +71,18 @@ func (spendPlanner) PrepareCapture(ctx context.Context, env guardutil.Env, root 
 	if err != nil {
 		return nil, err
 	}
-	paths, err := spendutil.WritePlannedFiles(planned)
-	if err != nil {
-		spendutil.RestorePlanned(planned)
-		return nil, err
-	}
 	return &PlannedSpend{
-		Paths:       paths,
-		Restore:     func() error { spendutil.RestorePlanned(planned); return nil },
-		WriteBuffer: func() error { return spendutil.WritePlannedBuffer(root, planned) },
+		Paths:   nil,
+		Restore: func() error { return nil },
+		WriteBuffer: func() error {
+			if len(planned.AllRows) > 0 {
+				if _, werr := spendutil.WriteBusSpend(ctx, root, env.Environ, planned.AllRows, "tracker: land capture spend"); werr != nil {
+					return werr
+				}
+				stateutil.DefaultEmitter().Poke(ctx, env, "bus:spend", "")
+			}
+			return spendutil.WritePlannedBuffer(root, planned)
+		},
 	}, nil
 }
 

@@ -18,15 +18,17 @@ import (
 
 // Options configures a livecmd invocation with build provenance, extracted app root, and optional I/O overrides.
 type Options struct {
-	Version     string
-	AppRoot     string
-	ServePrefix []string
-	Stdout      io.Writer
-	Stderr      io.Writer
-	StdinTTY    *bool
-	StdoutTTY   *bool
-	Env         []string
-	Stdin       io.Reader
+	Version       string
+	AppRoot       string
+	RepoRoot      string
+	QueueExplicit bool
+	ServePrefix   []string
+	Stdout        io.Writer
+	Stderr        io.Writer
+	StdinTTY      *bool
+	StdoutTTY     *bool
+	Env           []string
+	Stdin         io.Reader
 }
 
 func (o Options) isStdinTTY() bool {
@@ -87,7 +89,7 @@ const (
 	ExitTimeout     = 75
 )
 
-const usageText = "usage: znlive serve|register|beat|claim|release|gone|stop|workers|claims|wait|events|poke|emit|app|progress|session|term|status|shutdown|pool-exec|pool-status|pool-drain [flags]"
+const usageText = "usage: znlive serve|register|beat|claim|release|gone|stop|workers|claims|wait|events|poke|emit|app|progress|session|term|status|shutdown|pool-exec|pool-status|pool-drain|index-list|index-status|index-work|index-snapshot|bus-sync [flags]"
 
 type limits map[string]int
 
@@ -154,7 +156,8 @@ func RunLive(args []string, opts Options) int {
 	case "serve":
 		return serve(o, opts)
 	case "register", "beat", "claim", "release", "gone", "stop", "workers", "claims", "wait", "events", "poke",
-		"emit", "app", "status", "shutdown", "progress", "session":
+		"emit", "app", "status", "shutdown", "progress", "session",
+		"index-list", "index-status", "index-work", "index-snapshot", "bus-sync":
 		return client(op, kind, o, opts)
 	case "term":
 		return runTerm(o, opts)

@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/checkdesign"
 	"znile/internal/cmd/cli"
@@ -17,13 +18,15 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
+	"znile/internal/live"
 	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
 var statusDocPathRe = regexp.MustCompile(`/([fdcR]\d{4})/([^/]+)$`)
 
-// Run executes `zn status [<id>] [<to>]` in env and returns the process exit code.
+// Run executes `zn status [--fresh] [<id>] [<to>]` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, nil)
@@ -42,6 +45,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if len(pos) > 1 {
 		to = pos[1]
 	}
+	fresh := len(opts["--fresh"]) > 0
 	if to != "" {
 		if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "status", "", ""); err != nil {
 			return stateutil.CLIFail(err.Error())
@@ -51,10 +55,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		return stateutil.CLIFail("status needs an origin remote (PICKMAN_PUBLISH=0 disables it)")
 	}
 	if id == "" {
-		return listStatuses(ctx, e)
+		return listStatuses(ctx, e, fresh)
 	}
 	if to == "" {
-		return showStatus(ctx, e, id)
+		return showStatus(ctx, e, id, fresh)
 	}
 	if _, ok := cli.ParseStatus(to); !ok {
 		return stateutil.CLIFailf("unknown status %s (new, preparing, prepared, active, done)", to)
@@ -92,11 +96,37 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	return nil
 }
 
-func listStatuses(ctx context.Context, e guardutil.Env) error {
-	listed, roots, err := stateutil.OriginPaths(ctx, e.RepoRoot, e.Environ)
+func listStatuses(ctx context.Context, e guardutil.Env, fresh bool) error {
+	if !fresh {
+		if rep, ok := stateutil.CallLiveIndex(ctx, e.RepoRoot, e.Environ, live.Request{Op: "index-status"}); ok && rep.OK() {
+			if rawLines, ok := rep["lines"].([]any); ok {
+				for _, l := range rawLines {
+					if s, ok := l.(string); ok {
+						fmt.Fprintln(e.Stdout, s)
+					}
+				}
+				return nil
+			}
+		}
+	}
+	_, _, err := stateutil.OriginPaths(ctx, e.RepoRoot, e.Environ)
 	if err != nil {
 		return err
 	}
+	busRecs, berr := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, fresh)
+	if berr != nil && fresh {
+		return stateutil.EngineErr(berr)
+	}
+	listed, blobs, roots, err := stateutil.OriginTreeWithBlobs(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	type docEntry struct {
+		id   string
+		path string
+	}
+	docs := make([]docEntry, 0, len(listed))
+	specs := make([]string, 0, len(listed))
 	for _, p := range listed {
 		m := statusDocPathRe.FindStringSubmatch(p)
 		if m == nil {
@@ -106,23 +136,44 @@ func listStatuses(ctx context.Context, e guardutil.Env) error {
 		if file != fid+".md" || !publish.Allowed(p, roots, "") || stateutil.StateOfPath(p) == store.StateDone {
 			continue
 		}
-		shown, stderr, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+p)
-		if gerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git show origin/main:%s: %s", p, strings.TrimSpace(stderr)))
-		}
+		docs = append(docs, docEntry{id: fid, path: p})
+		specs = append(specs, "origin/main:"+p)
+	}
+	texts, bterr := guardutil.BatchBlobs(ctx, e.RepoRoot, e.Environ, specs)
+	if bterr != nil {
+		return stateutil.EngineErr(bterr)
+	}
+	for _, d := range docs {
+		shown := texts["origin/main:"+d.path]
 		fm := cli.LenientFront(shown)
-		st := cli.EffectiveStatus(fm, string(stateutil.StateOfPath(p)))
+		st, _, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(d.path)), blobs[d.path], busRecs, d.id)
 		if st != "closed" {
-			fmt.Fprintf(e.Stdout, "%s %s %s\n", fid, st, fm["title"])
+			fmt.Fprintf(e.Stdout, "%s %s %s\n", d.id, st, fm["title"])
 		}
 	}
 	return nil
 }
 
-func showStatus(ctx context.Context, e guardutil.Env, id string) error {
+func showStatus(ctx context.Context, e guardutil.Env, id string, fresh bool) error {
+	if !fresh {
+		if rep, ok := stateutil.CallLiveIndex(ctx, e.RepoRoot, e.Environ, live.Request{Op: "index-status", Unit: id}); ok {
+			if rep.OK() {
+				if st, _ := rep["status"].(string); st != "" {
+					fmt.Fprintln(e.Stdout, st)
+					return nil
+				}
+			} else if rep.Refused() == "missing" {
+				return stateutil.CLIFailf("%s is not on origin/main", id)
+			}
+		}
+	}
 	listed, _, err := stateutil.OriginPaths(ctx, e.RepoRoot, e.Environ)
 	if err != nil {
 		return err
+	}
+	busRecs, berr := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, fresh)
+	if berr != nil && fresh {
+		return stateutil.EngineErr(berr)
 	}
 	p := stateutil.DocPath(listed, id)
 	if p == "" {
@@ -132,18 +183,26 @@ func showStatus(ctx context.Context, e guardutil.Env, id string) error {
 	if gerr != nil || code != 0 {
 		return stateutil.EngineErr(fmt.Errorf("git show origin/main:%s: %s", p, strings.TrimSpace(stderr)))
 	}
-	st := cli.EffectiveStatus(cli.LenientFront(shown), string(stateutil.StateOfPath(p)))
+	blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, p)
+	st, _, _ := stateutil.EffectiveStatusOverlayFor(cli.LenientFront(shown), string(stateutil.StateOfPath(p)), blob, busRecs, id)
 	fmt.Fprintln(e.Stdout, st)
 	return nil
 }
 
 func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[string][]string) error {
 	unblocker := ""
+	actor := ""
+	via := "status"
 	if to == "new" {
 		var werr error
-		unblocker, _, werr = stateutil.Who(ctx, e.RepoRoot, e.Environ, opts)
+		unblocker, via, werr = stateutil.Who(ctx, e.RepoRoot, e.Environ, opts)
 		if werr != nil {
 			return werr
+		}
+		actor = unblocker
+	} else {
+		if a, v, werr := stateutil.Who(ctx, e.RepoRoot, e.Environ, opts); werr == nil {
+			actor, via = a, v
 		}
 	}
 	tracker, err := store.OpenTracker(e.RepoRoot)
@@ -155,6 +214,22 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 		return err
 	}
 
+	listed, _, err := stateutil.OriginPaths(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return err
+	}
+	_, blobs, _, err := stateutil.OriginTreeWithBlobs(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	readOrigin := func(p string) (string, bool, error) {
+		shown, _, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+p)
+		if gerr != nil || code != 0 {
+			return "", false, nil
+		}
+		return shown, true, nil
+	}
+
 	type movedItem struct {
 		id   string
 		from string
@@ -162,14 +237,18 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 	var moved []movedItem
 	carried := false
 	told := stateutil.LiveFields{Unit: id}
+	value, serr := stateutil.FreshStamp(ctx, e.RepoRoot, e.Environ, to)
+	if serr != nil {
+		return serr
+	}
 
-	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+	validateAndBuild := func(curBus map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, error) {
 		moved = nil
-		p := stateutil.DocPath(snap.Paths, id)
+		p := stateutil.DocPath(listed, id)
 		if p == "" {
 			return nil, fmt.Errorf("%s is not on origin/main", id)
 		}
-		text, exists, rerr := snap.Read(p)
+		text, exists, rerr := readOrigin(p)
 		if rerr != nil || !exists {
 			return nil, fmt.Errorf("%s is not on origin/main", id)
 		}
@@ -180,7 +259,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			Risk:      fm["risk"],
 			Project:   stateutil.ProjectOfPath(e.RepoRoot, p),
 		}
-		from := cli.EffectiveStatus(fm, string(stateutil.StateOfPath(p)))
+		from, idStamp, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(p)), blobs[p], curBus, id)
 		carried = stateutil.CarriedByPR(from, to)
 
 		listVal := fm["issues"]
@@ -200,21 +279,21 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			targets = append(targets, frontmatter.IDList(listVal)...)
 		}
 
-		value, serr := cli.CryptoStamp(to)
-		if serr != nil {
-			return nil, serr
+		nextBus := make(map[string]statebus.StatusRecord, len(curBus)+len(targets))
+		for k, v := range curBus {
+			nextBus[k] = v
 		}
-		changes := make([]publish.Change, 0)
 		rafted := false
 		originHashes := make(map[string]string)
 		groupedHere := make([]string, 0)
+		nowSec := float64(time.Now().UnixMilli()) / 1000.0
 
 		for _, t := range targets {
-			tp := stateutil.DocPath(snap.Paths, t)
+			tp := stateutil.DocPath(listed, t)
 			if tp == "" {
 				return nil, fmt.Errorf("%s is not on origin/main", t)
 			}
-			tt, tex, trerr := snap.Read(tp)
+			tt, tex, trerr := readOrigin(tp)
 			if trerr != nil || !tex {
 				return nil, fmt.Errorf("%s is not on origin/main", t)
 			}
@@ -230,7 +309,8 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				}
 				return nil, fmt.Errorf("%s is readied (in active/): use ./zn stop %s", t, raftID)
 			}
-			cur := cli.EffectiveStatus(tf, string(tWhere))
+			tBlob := blobs[tp]
+			cur, tStamp, overlaid := stateutil.EffectiveStatusOverlayFor(tf, string(tWhere), tBlob, curBus, t)
 			if cur == "closed" {
 				return nil, fmt.Errorf("%s is closed (won't do): nothing moves a closed issue", t)
 			}
@@ -239,25 +319,25 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			var rwEntries []stateutil.ReworkEntry
 			var rwState *stateutil.ReworkState
 			rwOriginHash := ""
-			if rwText, hasRW, rwReadErr := snap.Read(tDir + "/" + stateutil.ReworkFile); rwReadErr == nil && hasRW {
+			if rwText, hasRW, rwReadErr := readOrigin(tDir + "/" + stateutil.ReworkFile); rwReadErr == nil && hasRW {
 				parsed, perr := stateutil.ParseRework(rwText)
 				if perr != nil {
 					return nil, fmt.Errorf("%s: %s does not parse: %s", t, stateutil.ReworkFile, perr.Error())
 				}
 				rwEntries = parsed
-				parts, perr2 := stateutil.TreeParts(ctx, e.RepoRoot, e.Environ, t, tDir, snap.Paths, snap.Read)
+				parts, perr2 := stateutil.TreeParts(ctx, e.RepoRoot, e.Environ, t, tDir, listed, readOrigin)
 				hasHash := false
 				if perr2 == nil && parts != nil {
 					rwOriginHash = query.HashContract(parts)
 					hasHash = true
 				}
-				appText, _, _ := snap.Read(tDir + "/" + query.ApprovalFile)
+				appText, _, _ := readOrigin(tDir + "/" + query.ApprovalFile)
 				eval := stateutil.EvalReworkState(parsed, tf["design"] == "ready", rwOriginHash, hasHash, "backlog", "", stateutil.LastApprovalWhen(appText))
 				rwState = &eval
 			}
 
 			if t != id && carried && store.IsRaftID(id) {
-				originHashes[t] = stateutil.RecordHash(t, stateutil.TreeFolderFiles(snap.Paths, snap.Read, tDir))
+				originHashes[t] = stateutil.RecordHash(t, stateutil.TreeFolderFiles(listed, readOrigin, tDir))
 			}
 
 			if t == id && !store.IsRaftID(id) && to == "preparing" && tf["raft"] != "" && !(rwState != nil && rwState.Open) {
@@ -267,13 +347,17 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			if t != id {
 				owner := tf["raft"]
 				if owner != "" && owner != id {
-					op := stateutil.DocPath(snap.Paths, owner)
+					op := stateutil.DocPath(listed, owner)
 					ot := ""
 					hasOT := false
+					ownerStamp := ""
 					if op != "" {
-						ot, hasOT, _ = snap.Read(op)
+						ot, hasOT, _ = readOrigin(op)
+						if hasOT {
+							_, ownerStamp, _ = stateutil.EffectiveStatusOverlayFor(cli.LenientFront(ot), string(stateutil.StateOfPath(op)), blobs[op], curBus, owner)
+						}
 					}
-					same := carried && fm["status"] != "" && hasOT && cli.LenientFront(ot)["status"] == fm["status"]
+					same := carried && idStamp != "" && hasOT && ownerStamp == idStamp
 					if !same {
 						return nil, fmt.Errorf("%s belongs to %s on origin/main, not %s", t, owner, id)
 					}
@@ -298,8 +382,8 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 					}
 					continue
 				}
-				if carried && cur == "preparing" && tf["status"] != fm["status"] && !(tf["status"] != "" && tf["status"] == stateutil.RememberedClaim(e.RepoRoot, t)) {
-					return nil, fmt.Errorf("%s is claimed by another terminal (%s): drop it from %s or release (if it is this checkout's own claim and its claim file was cleared: ./zn status %s new, then claim it again)", t, tf["status"], id, t)
+				if carried && cur == "preparing" && tStamp != idStamp && !(tStamp != "" && tStamp == stateutil.RememberedClaim(e.RepoRoot, t)) {
+					return nil, fmt.Errorf("%s is claimed by another terminal (%s): drop it from %s or release (if it is this checkout's own claim and its claim file was cleared: ./zn status %s new, then claim it again)", t, tStamp, id, t)
 				}
 			}
 
@@ -346,7 +430,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 						if !recap {
 							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run ./zn idea %s --text "..." and ./zn land -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
 						}
-						ideaRev, hasIdeaRev, _ := snap.Read(tDir + "/idea-review-001.md")
+						ideaRev, hasIdeaRev, _ := readOrigin(tDir + "/idea-review-001.md")
 						if ideaWhy := stateutil.IdeaDesignRefusal(tt, ideaRev, hasIdeaRev, t); ideaWhy != "" {
 							return nil, fmt.Errorf("%s", ideaWhy)
 						}
@@ -364,8 +448,13 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			}
 
 			_, hasStoredStatus := tf["status"]
-			if !(stateutil.CanMoveStatus(cur, to) || stateutil.CanClaimStatus(cur, to, hasStoredStatus, store.IsRaftID(id))) {
-				return nil, fmt.Errorf("%s is %s on origin/main: cannot move to %s", t, cur, to)
+			hasStored := hasStoredStatus || overlaid
+			if !(stateutil.CanMoveStatus(cur, to) || stateutil.CanClaimStatus(cur, to, hasStored, store.IsRaftID(id))) {
+				whereLabel := "origin/main"
+				if overlaid {
+					whereLabel = "refs/zn/state/status"
+				}
+				return nil, fmt.Errorf("%s is %s on %s: cannot move to %s", t, cur, whereLabel, to)
 			}
 
 			if t == id && !store.IsRaftID(id) && to == "preparing" {
@@ -382,7 +471,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				hasIdeaRev := false
 				if strings.HasSuffix(tp, suffix) {
 					revPath := tp[:len(tp)-len(suffix)] + "/idea-review-001.md"
-					ideaRev, hasIdeaRev, _ = snap.Read(revPath)
+					ideaRev, hasIdeaRev, _ = readOrigin(revPath)
 				}
 				if why := stateutil.IdeaDesignRefusal(tt, ideaRev, hasIdeaRev, t); why != "" {
 					return nil, fmt.Errorf("%s", why)
@@ -390,24 +479,28 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			}
 
 			moved = append(moved, movedItem{id: t, from: cur})
-			updated, werr := stateutil.WithFront(tt, "status", value)
-			if werr != nil {
-				return nil, werr
-			}
-			changes = append(changes, publish.Change{Path: tp, Content: updated})
-
-			if unblocker != "" && !store.IsRaftID(t) {
-				slash := strings.LastIndexByte(tp, '/')
-				recPath := "provenance.md"
-				if slash >= 0 {
-					recPath = tp[:slash+1] + "provenance.md"
+			if !carried {
+				var unblocked []statebus.UnblockedEvent
+				if prev, ok := curBus[t]; ok && len(prev.Unblocked) > 0 {
+					unblocked = append(unblocked, prev.Unblocked...)
 				}
-				existingRec, hasRec, _ := snap.Read(recPath)
-				row, rerr := stateutil.RecordProvenance(existingRec, hasRec, t, "unblocked", unblocker, "", stateutil.NowProvenanceUTC())
-				if rerr != nil {
-					return nil, fmt.Errorf("%s: %s", recPath, rerr.Error())
+				if unblocker != "" && !store.IsRaftID(t) {
+					unblocked = append(unblocked, statebus.UnblockedEvent{
+						When:  stateutil.NowProvenanceUTC(),
+						Actor: unblocker,
+					})
 				}
-				changes = append(changes, publish.Change{Path: recPath, Content: row})
+				nextBus[t] = statebus.StatusRecord{
+					Version:     1,
+					ID:          t,
+					State:       to,
+					Stamp:       value,
+					BaseDocBlob: tBlob,
+					UpdatedAt:   nowSec,
+					Actor:       actor,
+					Via:         via,
+					Unblocked:   unblocked,
+				}
 			}
 		}
 
@@ -477,67 +570,53 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			}
 		}
 
-		if carried {
-			return nil, nil
-		}
-		return changes, nil
+		return nextBus, nil
 	}
 
-	res, perr := stateutil.PublishCommit(ctx, e, build, func() string {
-		return fmt.Sprintf("tracker: %s %s", id, to)
-	}, publish.Options{
-		Guard: stateutil.GuardOptions(nil),
-		Env:   e.Environ,
-	})
-	if perr != nil {
-		return stateutil.CLIFail(perr.Error())
+	// Pre-check whether this transition is carried by the PR (preparing -> prepared) or operational on refs/zn/state/status.
+	initBus, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
+	if p := stateutil.DocPath(listed, id); p != "" {
+		if text, ok, _ := readOrigin(p); ok {
+			fm := cli.LenientFront(text)
+			from, _, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(p)), blobs[p], initBus, id)
+			carried = stateutil.CarriedByPR(from, to)
+		}
 	}
 
 	if carried {
-		val, serr := cli.CryptoStamp(to)
-		if serr != nil {
-			return stateutil.EngineErr(serr)
+		if _, verr := validateAndBuild(initBus); verr != nil {
+			return stateutil.CLIFail(verr.Error())
 		}
 		for _, m := range moved {
 			item, gerr := tracker.Get(m.id)
 			if gerr != nil {
 				return stateutil.EngineErr(gerr)
 			}
-			if werr := tracker.SetFront(item.Doc, "status", val); werr != nil {
+			if werr := tracker.SetFront(item.Doc, "status", value); werr != nil {
 				return stateutil.EngineErr(werr)
 			}
 		}
 	} else {
-		if merr := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); merr != nil {
-			return merr
+		bus := stateutil.NewBus(e)
+		if _, berr := bus.MutateStatusCAS(ctx, true, func(cur map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, string, error) {
+			next, verr := validateAndBuild(cur)
+			if verr != nil {
+				return nil, "", verr
+			}
+			return next, fmt.Sprintf("tracker: %s %s", id, to), nil
+		}); berr != nil {
+			return stateutil.CLIFail(berr.Error())
 		}
 		if !store.IsRaftID(id) {
 			if to == "preparing" {
-				item, gerr := tracker.Get(id)
-				if gerr != nil {
-					return stateutil.EngineErr(gerr)
-				}
-				var text string
-				if cli.EnvLookup(e.Environ, "ZN_FRONT_DOOR") == "1" && res.SHA != "" {
-					shown, stderr, code, serr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", res.SHA+":"+item.Doc)
-					if serr != nil || code != 0 {
-						return stateutil.EngineErr(fmt.Errorf("git show %s:%s: %s", res.SHA, item.Doc, strings.TrimSpace(stderr)))
-					}
-					text = shown
-				} else {
-					raw, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(item.Doc)))
-					if rerr != nil {
-						return stateutil.EngineErr(rerr)
-					}
-					text = string(raw)
-				}
-				if rerr := stateutil.RememberClaim(e.RepoRoot, e.Environ, id, cli.LenientFront(text)["status"]); rerr != nil {
+				if rerr := stateutil.RememberClaim(e.RepoRoot, e.Environ, id, value); rerr != nil {
 					return rerr
 				}
 			} else {
 				stateutil.RemoveClaim(e.RepoRoot, id)
 			}
 		}
+		stateutil.LivePoke(ctx, e, fmt.Sprintf("tracker: %s %s", id, to), "")
 	}
 
 	if store.IsRaftID(id) && len(moved) > 0 && moved[0].from == "active" {

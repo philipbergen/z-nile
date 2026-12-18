@@ -428,7 +428,18 @@ func newGatherer(ctx context.Context, env guardutil.Env, spend SpendTotalsReader
 		return nil, err
 	}
 	if spend == nil {
-		spend = defaultSpendTotals
+		busSpend, _ := spendutil.ReadAllBusSpend(ctx, env.RepoRoot, env.Environ, true)
+		spend = func(itemDir string) (tokens int, minutes float64, ok bool) {
+			rows, err := spendutil.RowsIn(itemDir)
+			if err != nil {
+				return 0, 0, false
+			}
+			id := filepath.Base(itemDir)
+			lifeCut := spendutil.ItemLifeCut(filepath.Join(itemDir, id+".md"))
+			rows = spendutil.UnionRows(rows, busSpend[id], lifeCut)
+			totals := spendutil.SumLedger(rows)
+			return int(totals.Tokens), totals.Minutes, true
+		}
 	}
 	return &gatherer{reader: r, tracker: tracker, spend: spend, units: make(map[string]*unitLayers)}, nil
 }

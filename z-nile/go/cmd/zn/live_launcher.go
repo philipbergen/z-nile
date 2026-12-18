@@ -26,7 +26,7 @@ import (
 const exitLiveUnavailable = 3
 
 // liveUsage is `./zn live` with no op.
-const liveUsage = "usage: ./zn live <op> [flags]; ops: build register beat claim release gone stop workers claims wait events poke emit app progress session term status shutdown serve pool-exec pool-status pool-drain"
+const liveUsage = "usage: ./zn live <op> [flags]; ops: build register beat claim release gone stop workers claims wait events poke emit app progress session term status shutdown serve pool-exec pool-status pool-drain index-list index-status index-work index-snapshot bus-sync"
 
 // liveBuildTimeout bounds one build of znlive.
 var liveBuildTimeout = 10 * time.Minute
@@ -67,9 +67,19 @@ func runLiveLauncher(args []string, d deps) int {
 		return 2
 	}
 	// this checkout's own main checkout is the live layer's root, wherever the caller's folder is (it may be another
-	// repository); the default state directory is <root>/.cache/live, which the daemon recognises by its real path
-	set := map[string]string{"ZN_LIVE_ROOT": liveRoot}
-	if envLookup(d.env, "ZN_LIVE_DIR") == "" {
+	// repository); the default state directory is <root>/.cache/live, which the daemon recognises by its real path.
+	// When --dir is passed or ZN_LIVE_DIR is already set, do not export a default ZN_LIVE_ROOT pointing at the outer repo.
+	hasDirFlag := false
+	for _, a := range args[1:] {
+		if a == "--dir" || a == "-dir" || strings.HasPrefix(a, "--dir=") || strings.HasPrefix(a, "-dir=") {
+			hasDirFlag = true
+			break
+		}
+	}
+	hasEnvDir := envLookup(d.env, "ZN_LIVE_DIR") != ""
+	set := map[string]string{}
+	if !hasDirFlag && !hasEnvDir {
+		set["ZN_LIVE_ROOT"] = liveRoot
 		set["ZN_LIVE_DIR"] = filepath.Join(liveRoot, ".cache", "live")
 	}
 	env := withEnv(d.env, set)

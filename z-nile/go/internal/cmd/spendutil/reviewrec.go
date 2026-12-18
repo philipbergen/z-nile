@@ -1,6 +1,7 @@
 package spendutil
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -30,7 +31,8 @@ func SpendWriters(tr *store.Tracker, item store.Item, phase, cwd string) ([]stri
 	found := make([]string, 0)
 	for _, owner := range owners {
 		dir := filepath.Join(cwd, filepath.FromSlash(owner.Dir))
-		rows, err := RowsIn(dir)
+		lifeCut := ItemLifeCut(filepath.Join(cwd, filepath.FromSlash(owner.Doc)))
+		rows, err := RowsForItem(context.Background(), cwd, nil, owner.ID, dir, lifeCut, false)
 		if err != nil {
 			return []string{}, fmt.Sprintf("the spend rows of %s could not be read (%s)", item.ID, err.Error())
 		}

@@ -18,8 +18,12 @@ import (
 	"unicode/utf8"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/live"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerindex"
+	"znile/internal/where"
+	"znile/internal/wire"
 )
 
 // ScannedItem describes one tracker item folder discovered by a plain directory scan.
@@ -400,7 +404,100 @@ func RunList(ctx context.Context, pos []string, flagOpts map[string][]string, op
 	})
 }
 
-func runListWith(_ context.Context, pos []string, flagOpts map[string][]string, opts Options, deps listDeps) error {
+func tryHotList(ctx context.Context, opts Options, reg projects.Registry, only, stateWord, tributary string) (bool, error) {
+	if cli.EnvLookup(opts.Env, "ZN_LIVE") == "off" {
+		return false, nil
+	}
+	// Resolve worktree gitdir/commondir and verify checkout HEAD == target main without spawning git.
+	gitDir, commonDir, wtRoot := trackerindex.ResolveGitDirs(opts.Dir, cli.EnvLookup(opts.Env, "GIT_CEILING_DIRECTORIES"))
+	if gitDir == "" || commonDir == "" || wtRoot == "" {
+		return false, nil
+	}
+	headSHA, okH := trackerindex.ReadWorktreeHEADFast(gitDir, commonDir)
+	targetMainSHA, okM := trackerindex.ReadTargetMainFast(commonDir, "origin")
+	if !okH || !okM || headSHA != targetMainSHA {
+		return false, nil
+	}
+	// Dial znlive BEFORE checking working-tree cleanliness so clean runs without a daemon spawn zero git subprocesses.
+	liveDirEnv := cli.EnvLookup(opts.Env, "ZN_LIVE_DIR")
+	if liveDirEnv != "" && !filepath.IsAbs(liveDirEnv) {
+		return false, nil
+	}
+	stateDir, err := where.StateDir("", liveDirEnv, wtRoot)
+	if err != nil {
+		return false, nil
+	}
+	if where.IsDefaultDir(stateDir, wtRoot) && cli.EnvLookup(opts.Env, "ZN_LIVE_ALLOW_DEFAULT") != "1" {
+		for _, m := range []string{"PICKMAN_FENCE_SPECS", "PICKMAN_TEST_FENCE", "ZN_BOUNDED_DEADLINE"} {
+			if cli.EnvLookup(opts.Env, m) != "" {
+				return false, nil
+			}
+		}
+	}
+	realDir, err := filepath.EvalSymlinks(stateDir)
+	if err != nil {
+		return false, nil
+	}
+	conn, err := wire.Dial(where.ClientSocket(realDir), filepath.Join(realDir, "lock"))
+	if err != nil {
+		return false, nil
+	}
+	// Verify working tree has no dirty/untracked files under registered project roots.
+	args := append([]string{"status", "--porcelain", "--"}, reg.Roots()...)
+	porcelain, _, code, gerr := cli.GitRun(ctx, wtRoot, opts.Env, args...)
+	if gerr != nil || code != 0 || strings.TrimSpace(porcelain) != "" {
+		_ = conn.Close()
+		return false, nil
+	}
+	absPaths := cli.EnvLookup(opts.Env, "ZN_ABSOLUTE_PATHS") == "1"
+	req := live.Request{
+		Op:       "index-list",
+		Dir:      realDir,
+		Proto:    live.Proto,
+		Tags:     live.Tags{Project: only, Tributary: tributary},
+		State:    stateWord,
+		AbsPaths: absPaths,
+		RepoRoot: wtRoot,
+	}
+	res, err := wire.Call(conn, req, 2*time.Second, nil)
+	if err != nil || res.Reply == nil || !res.Reply.OK() {
+		return false, nil
+	}
+	bw := bufio.NewWriter(opts.Stdout)
+	if rawLines, ok := res.Reply["lines"].([]any); ok {
+		for _, l := range rawLines {
+			if s, ok := l.(string); ok {
+				_, _ = bw.WriteString(s)
+				_ = bw.WriteByte('\n')
+			}
+		}
+	}
+	if err := bw.Flush(); err != nil {
+		return true, engineErr(err)
+	}
+	if rawProbs, ok := res.Reply["problems"].([]any); ok && len(rawProbs) > 0 {
+		for _, rp := range rawProbs {
+			if pm, ok := rp.(map[string]any); ok {
+				lvl, _ := pm["level"].(string)
+				code, _ := pm["code"].(string)
+				pPath, _ := pm["path"].(string)
+				msg, _ := pm["message"].(string)
+				fmt.Fprintf(opts.Stderr, "%s %s %s: %s\n", lvl, code, pPath, msg)
+			}
+		}
+		return true, silentFailError{}
+	}
+	if rawWarns, ok := res.Reply["warnings"].([]any); ok {
+		for _, rw := range rawWarns {
+			if s, ok := rw.(string); ok {
+				fmt.Fprintln(opts.Stderr, s)
+			}
+		}
+	}
+	return true, nil
+}
+
+func runListWith(ctx context.Context, pos []string, flagOpts map[string][]string, opts Options, deps listDeps) error {
 	opts = opts.normalized()
 	if deps.now == nil {
 		deps.now = time.Now
@@ -417,8 +514,6 @@ func runListWith(_ context.Context, pos []string, flagOpts map[string][]string, 
 	if err != nil {
 		return cliFail(err.Error())
 	}
-
-	fullFound := ScanItems(opts.Dir, reg)
 
 	stateWord := ""
 	tributary := ""
@@ -441,6 +536,12 @@ func runListWith(_ context.Context, pos []string, flagOpts map[string][]string, 
 			}
 		}
 	}
+
+	if handled, herr := tryHotList(ctx, opts, reg, only, stateWord, tributary); handled {
+		return herr
+	}
+
+	fullFound := ScanItems(opts.Dir, reg)
 
 	start := deps.now()
 	cache := readFrontCache(opts.Dir)

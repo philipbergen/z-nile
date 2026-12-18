@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -479,19 +478,33 @@ func TestRealSpendPlanner(t *testing.T) {
 	var said bytes.Buffer
 	env := guardutil.Env{RepoRoot: s.tree, Environ: s.env, Stdout: &said, Stderr: &said}
 	p, err := spendPlanner{}.PrepareCapture(context.Background(), env, s.tree, map[string]string{"c0001": root + "/issues/c0001"}, []string{"c0001"})
-	if err != nil || len(p.Paths) != 1 || !regexp.MustCompile(`^`+regexp.QuoteMeta(root)+`/issues/c0001/spend\.d/.+\.tsv$`).MatchString(p.Paths[0]) {
-		t.Fatalf("%+v %v", p, err)
+	if err != nil || len(p.Paths) != 0 {
+		t.Fatalf("expected zero spend.d paths on main: %+v %v", p, err)
 	}
-	raw, err := os.ReadFile(filepath.Join(s.tree, p.Paths[0]))
-	if err != nil || !strings.Contains(string(raw), "capture") || !strings.Contains(string(raw), "tokens,wall,cpu,ai") {
-		t.Errorf("wrote %q %v", raw, err)
+	if err := p.WriteBuffer(); err != nil {
+		t.Fatalf("WriteBuffer: %v", err)
+	}
+	listed := s.git(s.tree, "ls-tree", "-r", "--name-only", "refs/zn/state/spend", "items/c0001")
+	if listed == "" {
+		t.Fatalf("expected items/c0001 on refs/zn/state/spend, got empty")
+	}
+	raw := s.git(s.tree, "show", "refs/zn/state/spend:"+strings.Split(listed, "\n")[0])
+	if !strings.Contains(raw, "capture") || !strings.Contains(raw, "tokens,wall,cpu,ai") {
+		t.Errorf("wrote %q", raw)
 	}
 	if err := p.Restore(); err != nil || s.git(s.tree, "status", "--porcelain") != "" {
-		t.Errorf("the tree was not put back: %v", err)
+		t.Errorf("the tree was not clean: %v", err)
 	}
 	// the dispatcher records its own steps
 	env.Environ = append([]string{"ZN_DISPATCH=1"}, s.env...)
+	beforeSHA := s.git(s.tree, "rev-parse", "refs/zn/state/spend")
 	if p, err = (spendPlanner{}).PrepareCapture(context.Background(), env, s.tree, map[string]string{"c0001": root + "/issues/c0001"}, []string{"c0001"}); err != nil || len(p.Paths) != 0 {
 		t.Errorf("in a dispatched step: %+v %v", p, err)
+	}
+	if err := p.WriteBuffer(); err != nil {
+		t.Errorf("dispatched WriteBuffer: %v", err)
+	}
+	if afterSHA := s.git(s.tree, "rev-parse", "refs/zn/state/spend"); afterSHA != beforeSHA {
+		t.Errorf("dispatched step unexpectedly wrote spend: before=%s after=%s", beforeSHA, afterSHA)
 	}
 }

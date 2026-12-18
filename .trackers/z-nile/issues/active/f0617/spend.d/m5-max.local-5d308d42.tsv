@@ -1,0 +1,209 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 14:32	f0617: implement internal/statebus and publish.BrokerPushRef	2026	4	build							tokens,wall,cpu,ai
+2026-12-18 14:33	1 spec	0	0	test			9.096	2.650		9.096	tokens,ai
+2026-12-18 14:39	1 spec	0	0	test			4.930	2.706		4.930	tokens,ai
+2026-12-18 14:39	1 spec	0	0	test			8.185	2.413		8.185	tokens,ai
+2026-12-18 14:42	1 spec	0	0	test			15.252	2.486		15.252	tokens,ai
+2026-12-18 14:43	f0617: implement internal/trackerindex and wire znlive hot index, web views, and async bus sync	5171	56	build							tokens,wall,cpu,ai
+2026-12-18 14:50	1 spec	0	0	test			18.327	2.685		18.327	tokens,ai
+2026-12-18 14:53	1 spec	0	0	test			19.006	3.163		19.006	tokens,ai
+2026-12-18 14:51	2 runs	0	0	other			6.775	5.582			tokens,ai
+2026-12-18 14:55	f0617: wire refs/zn/state/status, hot CLI queries, and broker statebus push	1202	305	build							tokens,wall,cpu,ai
+2026-12-18 15:07	1 spec	0	0	test			36.519	2.913		36.519	tokens,ai
+2026-12-18 15:08	1 spec	0	0	test			37.757	3.066		37.757	tokens,ai
+2026-12-18 15:10	1 spec	0	0	test			38.207	2.691		38.207	tokens,ai
+2026-12-18 15:08	3 runs	0	0	other			1.124	0.527			tokens,ai
+2026-12-18 15:10	f0617: migrate spend onto refs/zn/state/spend, unify readers, and remap on renumber/compact	587	207	build							tokens,wall,cpu,ai
+2026-12-18 15:13	2 specs	0	0	test			15.476	4.129		15.476	tokens,ai
+2026-12-18 15:14	1 spec	0	0	test			11.660	3.273		11.660	tokens,ai
+2026-12-18 15:16	1 spec	0	0	test			9.533	2.518		9.533	tokens,ai
+2026-12-18 15:16	1 spec	0	0	test			8.261	1.927		8.261	tokens,ai
+2026-12-18 15:17	1 spec	0	0	test			15.349	2.129		15.349	tokens,ai
+2026-12-18 15:17	1 spec	0	0	test			18.279	1.764		18.279	tokens,ai
+2026-12-18 15:18	1 spec	0	0	test			39.665	2.524		39.665	tokens,ai
+2026-12-18 15:18	1 spec	0	0	test			9.683	2.033		9.683	tokens,ai
+2026-12-18 15:18	1 spec	0	0	test			0.536	0.528		0.536	tokens,ai
+2026-12-18 15:13	6 runs	0	0	other			36.034	32.516			tokens,ai
+2026-12-18 15:19	f0617: update porttest goldens, live watch file, skill docs, and verification log	36	42	build							tokens,wall,cpu,ai
+2026-12-18 15:19	1 spec	0	0	test			8.252	1.999		8.252	tokens,ai
+2026-12-18 15:19	1 spec	0	0	test			7.049	2.006		7.049	tokens,ai
+2026-12-18 15:19	1 spec	0	0	test			14.940	1.921		14.940	tokens,ai
+2026-12-18 15:20	1 spec	0	0	test			16.548	1.740		16.548	tokens,ai
+2026-12-18 15:20	1 spec	0	0	test			39.930	2.580		39.930	tokens,ai
+2026-12-18 15:20	1 spec	0	0	test			11.216	2.323		11.216	tokens,ai
+2026-12-18 15:21	1 spec	0	0	test			14.399	3.225		14.399	tokens,ai
+2026-12-18 15:22	f0617: keep RemoteBucket zero when no remote claims/heartbeats exist to avoid 30s warm-hit misses	9	3	build							tokens,wall,cpu,ai
+2026-12-18 15:22	1 spec	0	0	test			7.971	2.588		7.971	tokens,ai
+2026-12-18 15:22	1 spec	0	0	test			8.408	2.383		8.408	tokens,ai
+2026-12-18 15:22	1 spec	0	0	test			15.882	2.395		15.882	tokens,ai
+2026-12-18 15:23	1 spec	0	0	test			17.687	1.777		17.687	tokens,ai
+2026-12-18 15:23	1 spec	0	0	test			38.116	1.971		38.116	tokens,ai
+2026-12-18 15:23	1 spec	0	0	test			9.332	2.032		9.332	tokens,ai
+2026-12-18 15:24	1 spec	0	0	test			10.568	1.799		10.568	tokens,ai
+2026-12-18 15:26	static	0	0	test			144.009	18.693		144.009	tokens,ai
+2026-12-18 15:26	1 spec	0	0	test			2.290	1.731		2.290	tokens,ai
+2026-12-18 15:27	1 spec	0	0	test			2.540	1.856		2.540	tokens,ai
+2026-12-18 15:27	1 spec	0	0	test			2.295	1.729		2.295	tokens,ai
+2026-12-18 15:27	f0617: avoid unreviewed .cache literal in record --flush warning	1	1	build							tokens,wall,cpu,ai
+2026-12-18 15:27	1 spec	0	0	test			8.073	2.541		8.073	tokens,ai
+2026-12-18 15:27	1 spec	0	0	test			6.981	1.813		6.981	tokens,ai
+2026-12-18 15:27	1 spec	0	0	test			14.099	1.819		14.099	tokens,ai
+2026-12-18 15:28	1 spec	0	0	test			17.892	2.051		17.892	tokens,ai
+2026-12-18 15:28	1 spec	0	0	test			37.335	2.028		37.335	tokens,ai
+2026-12-18 15:28	1 spec	0	0	test			8.736	2.025		8.736	tokens,ai
+2026-12-18 15:29	1 spec	0	0	test			10.794	1.980		10.794	tokens,ai
+2026-12-18 15:30	static	0	0	test			73.737	7.339		73.737	tokens,ai
+2026-12-18 15:30	1 spec	0	0	test			2.318	1.779		2.318	tokens,ai
+2026-12-18 15:30	1 spec	0	0	test			3.115	2.263		3.115	tokens,ai
+2026-12-18 15:30	1 spec	0	0	test			2.823	2.043		2.823	tokens,ai
+2026-12-18 15:30	1 spec	0	0	test			4.467	1.805		4.467	tokens,ai
+2026-12-18 15:31	7 specs	0	0	test			52.701	1.854		52.701	tokens,ai
+2026-12-18 15:32	4 runs	0	0	other			7.743	7.643			tokens,ai
+2026-12-18 15:33	f0617: batch upfront fetch and skip empty statebus channels during bus-sync	17	0	build							tokens,wall,cpu,ai
+2026-12-18 15:33	1 spec	0	0	test			8.996	2.942		8.996	tokens,ai
+2026-12-18 15:33	1 spec	0	0	test			7.519	1.959		7.519	tokens,ai
+2026-12-18 15:34	1 spec	0	0	test			15.146	2.220		15.146	tokens,ai
+2026-12-18 15:34	1 spec	0	0	test			18.070	2.059		18.070	tokens,ai
+2026-12-18 15:34	1 spec	0	0	test			38.066	2.468		38.066	tokens,ai
+2026-12-18 15:35	1 spec	0	0	test			9.225	2.002		9.225	tokens,ai
+2026-12-18 15:35	1 spec	0	0	test			11.543	2.229		11.543	tokens,ai
+2026-12-18 15:37	static	0	0	test			77.744	7.655		77.744	tokens,ai
+2026-12-18 15:37	1 spec	0	0	test			2.248	1.715		2.248	tokens,ai
+2026-12-18 15:37	1 spec	0	0	test			2.290	1.685		2.290	tokens,ai
+2026-12-18 15:37	1 spec	0	0	test			2.595	1.934		2.595	tokens,ai
+2026-12-18 15:37	1 spec	0	0	test			4.912	2.320		4.912	tokens,ai
+2026-12-18 15:38	7 specs	0	0	test			53.821	1.769		53.821	tokens,ai
+2026-12-18 15:40	4 runs	0	0	other			7.290	10.862			tokens,ai
+2026-12-18 15:40	f0617: cache QueryStatus/QueryWorkSummary with compact pre-encoded JSON on Snapshot	127	63	build							tokens,wall,cpu,ai
+2026-12-18 15:40	1 spec	0	0	test			8.438	2.796		8.438	tokens,ai
+2026-12-18 15:40	1 spec	0	0	test			8.207	1.930		8.207	tokens,ai
+2026-12-18 15:40	1 spec	0	0	test			14.803	2.032		14.803	tokens,ai
+2026-12-18 15:41	1 spec	0	0	test			17.052	1.898		17.052	tokens,ai
+2026-12-18 15:41	1 spec	0	0	test			38.986	1.973		38.986	tokens,ai
+2026-12-18 15:42	1 spec	0	0	test			8.942	2.127		8.942	tokens,ai
+2026-12-18 15:42	1 spec	0	0	test			11.598	2.105		11.598	tokens,ai
+2026-12-18 15:44	static	0	0	test			106.214	12.968		106.214	tokens,ai
+2026-12-18 15:44	1 spec	0	0	test			2.276	1.744		2.276	tokens,ai
+2026-12-18 15:44	1 spec	0	0	test			2.854	2.110		2.854	tokens,ai
+2026-12-18 15:44	1 spec	0	0	test			2.738	2.053		2.738	tokens,ai
+2026-12-18 15:44	1 spec	0	0	test			4.237	1.751		4.237	tokens,ai
+2026-12-18 15:45	7 specs	0	0	test			53.273	2.056		53.273	tokens,ai
+2026-12-18 15:47	2 runs	0	0	other			22.133	112.846			tokens,ai
+2026-12-18 15:47	f0617: use fastBusSnapshot in BusClaims/BusWorkers to avoid redundant dir walks on /api/state	40	4	build							tokens,wall,cpu,ai
+2026-12-18 15:47	1 spec	0	0	test			8.011	2.597		8.011	tokens,ai
+2026-12-18 15:48	1 spec	0	0	test			8.106	1.943		8.106	tokens,ai
+2026-12-18 15:48	1 spec	0	0	test			14.356	2.139		14.356	tokens,ai
+2026-12-18 15:48	1 spec	0	0	test			16.902	1.898		16.902	tokens,ai
+2026-12-18 15:49	1 spec	0	0	test			37.746	1.929		37.746	tokens,ai
+2026-12-18 15:49	1 spec	0	0	test			9.585	2.010		9.585	tokens,ai
+2026-12-18 15:49	1 spec	0	0	test			11.597	2.310		11.597	tokens,ai
+2026-12-18 15:51	static	0	0	test			76.085	10.994		76.085	tokens,ai
+2026-12-18 15:51	1 spec	0	0	test			2.289	1.749		2.289	tokens,ai
+2026-12-18 15:51	1 spec	0	0	test			2.897	2.159		2.897	tokens,ai
+2026-12-18 15:51	1 spec	0	0	test			2.912	2.218		2.912	tokens,ai
+2026-12-18 15:51	1 spec	0	0	test			4.124	2.020		4.124	tokens,ai
+2026-12-18 15:52	7 specs	0	0	test			52.666	2.128		52.666	tokens,ai
+2026-12-18 15:53	f0617: target WorktreesSig to active prep/raft/waiting issues to eliminate O(N) stat scans on warm hits	66	19	build							tokens,wall,cpu,ai
+2026-12-18 15:54	1 spec	0	0	test			8.154	2.588		8.154	tokens,ai
+2026-12-18 15:54	1 spec	0	0	test			6.765	1.855		6.765	tokens,ai
+2026-12-18 15:54	1 spec	0	0	test			14.333	1.870		14.333	tokens,ai
+2026-12-18 15:54	1 spec	0	0	test			16.737	1.922		16.737	tokens,ai
+2026-12-18 15:55	1 spec	0	0	test			37.449	2.282		37.449	tokens,ai
+2026-12-18 15:55	1 spec	0	0	test			9.138	2.288		9.138	tokens,ai
+2026-12-18 15:55	1 spec	0	0	test			10.097	1.932		10.097	tokens,ai
+2026-12-18 15:57	static	0	0	test			72.687	10.641		72.687	tokens,ai
+2026-12-18 15:57	1 spec	0	0	test			2.706	1.943		2.706	tokens,ai
+2026-12-18 15:57	1 spec	0	0	test			2.598	1.846		2.598	tokens,ai
+2026-12-18 15:57	1 spec	0	0	test			2.626	1.958		2.626	tokens,ai
+2026-12-18 15:57	1 spec	0	0	test			3.641	1.697		3.641	tokens,ai
+2026-12-18 15:58	7 specs	0	0	test			52.598	1.738		52.598	tokens,ai
+2026-12-18 15:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 16:02	affected	0	0	test			211.023	13.523		211.023	tokens,ai
+2026-12-18 16:02	2 specs	0	0	test			2.681	1.756		2.681	tokens,ai
+2026-12-18 16:02	2 specs	0	0	test			0.497	0.499		0.497	tokens,ai
+2026-12-18 16:02	R0336: record addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-18 16:03	affected	0	0	test			2.223	2.690		2.223	tokens,ai
+2026-12-18 16:07	affected	0	0	test			2.971	3.161		2.971	tokens,ai
+2026-12-18 16:29	R0336: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-18 16:30	R0336: fix F6 deduplicate DaemonEnv and record c0524 substitution	70	65	code-review							tokens,wall,cpu,ai
+2026-12-18 16:34	R0336: fix F5 3-way ancestry merge on statebus remap and keep compact local	530	118	code-review							tokens,wall,cpu,ai
+2026-12-18 16:39	R0336: fix F4 busSyncer beat liveness, idle remote fetch, and generation retry	474	65	code-review							tokens,wall,cpu,ai
+2026-12-18 16:41	R0336: fix F2 ResolveGitDirs/ReadWorktreeHEADFast and dial before status in tryHotList	411	57	code-review							tokens,wall,cpu,ai
+2026-12-18 16:54	R0336: fix F1 extract single trackerfmt reader, web facts parity, scoped approvals, and WorktreesSig	3781	2611	code-review							tokens,wall,cpu,ai
+2026-12-18 17:02	R0336: fix F3 CollectHot parity on active rafts, rework, prep-slug Mine, and ZN_PRE_CODE_APPROVAL=off	881	146	code-review							tokens,wall,cpu,ai
+2026-12-18 17:02	1 spec	0	0	test			9.474	2.590		9.474	tokens,ai
+2026-12-18 17:03	1 spec	0	0	test			21.481	2.939		21.481	tokens,ai
+2026-12-18 17:04	1 spec	0	0	test			56.930	4.445		56.930	tokens,ai
+2026-12-18 17:04	1 spec	0	0	test			24.409	2.386		24.409	tokens,ai
+2026-12-18 17:05	1 spec	0	0	test			39.991	2.171		39.991	tokens,ai
+2026-12-18 17:05	1 spec	0	0	test			11.484	2.800		11.484	tokens,ai
+2026-12-18 17:05	1 spec	0	0	test			11.644	2.211		11.644	tokens,ai
+2026-12-18 17:10	static	0	0	test			234.396	17.126		234.396	tokens,ai
+2026-12-18 17:10	1 spec	0	0	test			2.395	1.822		2.395	tokens,ai
+2026-12-18 17:10	1 spec	0	0	test			2.384	1.741		2.384	tokens,ai
+2026-12-18 17:10	1 spec	0	0	test			2.659	1.979		2.659	tokens,ai
+2026-12-18 17:10	1 spec	0	0	test			4.418	2.073		4.418	tokens,ai
+2026-12-18 17:11	8 specs	0	0	test			62.472	2.322		62.472	tokens,ai
+2026-12-18 17:12	R0336: make TestBusSyncerBeatOnlyLivenessPropagation clock deterministic under load	20	13	code-review							tokens,wall,cpu,ai
+2026-12-18 17:12	1 spec	0	0	test			11.547	2.359		11.547	tokens,ai
+2026-12-18 17:12	1 spec	0	0	test			11.197	3.124		11.197	tokens,ai
+2026-12-18 17:13	1 spec	0	0	test			17.923	2.541		17.923	tokens,ai
+2026-12-18 17:13	1 spec	0	0	test			19.330	2.274		19.330	tokens,ai
+2026-12-18 17:14	1 spec	0	0	test			55.854	2.526		55.854	tokens,ai
+2026-12-18 17:14	1 spec	0	0	test			23.707	3.856		23.707	tokens,ai
+2026-12-18 17:14	1 spec	0	0	test			11.762	2.468		11.762	tokens,ai
+2026-12-18 17:17	static	0	0	test			104.165	6.954		104.165	tokens,ai
+2026-12-18 17:17	1 spec	0	0	test			3.191	2.400		3.191	tokens,ai
+2026-12-18 17:17	1 spec	0	0	test			2.767	1.981		2.767	tokens,ai
+2026-12-18 17:17	1 spec	0	0	test			2.945	2.212		2.945	tokens,ai
+2026-12-18 17:17	1 spec	0	0	test			4.508	2.205		4.508	tokens,ai
+2026-12-18 17:18	8 specs	0	0	test			55.572	2.010		55.572	tokens,ai
+2026-12-18 17:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 17:22	affected	0	0	test			212.672	7.199		212.672	tokens,ai
+2026-12-18 17:22	2 specs	0	0	test			3.327	2.125		3.327	tokens,ai
+2026-12-18 17:27	affected	0	0	test			0.009	0.006		0.009	tokens,ai
+2026-12-18 17:28	affected	0	0	test			44.750	6.814		44.750	tokens,ai
+2026-12-18 17:31	affected	0	0	test			195.389	13.281		195.389	tokens,ai
+2026-12-18 17:32	affected	0	0	test			1.616	2.001		1.616	tokens,ai
+2026-12-18 17:33	R0336: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-18 17:36	affected	0	0	test			1.853	2.457		1.853	tokens,ai
+2026-12-18 18:04	16 runs	0	0	other			116.938	195.835			tokens,ai
+2026-12-18 18:07	R0336: final-review-002	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-18 18:18	f0617: fix final-review-002 F1-F3	1001	194	code-review							tokens,wall,cpu,ai
+2026-12-18 18:19	1 spec	0	0	test			13.614	2.619		13.614	tokens,ai
+2026-12-18 18:19	1 spec	0	0	test			7.656	1.959		7.656	tokens,ai
+2026-12-18 18:19	1 spec	0	0	test			17.768	1.787		17.768	tokens,ai
+2026-12-18 18:19	1 spec	0	0	test			18.590	2.171		18.590	tokens,ai
+2026-12-18 18:20	1 spec	0	0	test			38.324	2.033		38.324	tokens,ai
+2026-12-18 18:20	1 spec	0	0	test			9.704	2.282		9.704	tokens,ai
+2026-12-18 18:20	1 spec	0	0	test			12.171	2.872		12.171	tokens,ai
+2026-12-18 18:23	static	0	0	test			112.193	13.776		112.193	tokens,ai
+2026-12-18 18:23	1 spec	0	0	test			2.275	1.719		2.275	tokens,ai
+2026-12-18 18:23	1 spec	0	0	test			2.328	1.705		2.328	tokens,ai
+2026-12-18 18:23	1 spec	0	0	test			2.686	1.990		2.686	tokens,ai
+2026-12-18 18:23	1 spec	0	0	test			3.994	1.915		3.994	tokens,ai
+2026-12-18 18:24	8 specs	0	0	test			52.330	1.700		52.330	tokens,ai
+2026-12-18 18:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 18:29	affected	0	0	test			284.546	6.813		284.546	tokens,ai
+2026-12-18 18:29	2 specs	0	0	test			2.700	1.778		2.700	tokens,ai
+2026-12-18 18:36	affected	0	0	test			424.898	13.081		424.898	tokens,ai
+2026-12-18 18:36	affected	0	0	test			1.728	2.035		1.728	tokens,ai
+2026-12-18 18:37	R0336: final-refute-002	0	0	code-review							tokens,wall,cpu,ai
+2026-12-18 18:49	affected	0	0	test			2.001	2.561		2.001	tokens,ai
+2026-12-18 18:51	1 spec	0	0	test			9.141	1.401		9.141	tokens,ai
+2026-12-18 18:50	4 runs	0	0	other			28.089	114.608			tokens,ai
+2026-12-18 18:53	R0336: final-review-003	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-18 18:57	1 spec	0	0	test			8.069	2.471		8.069	tokens,ai
+2026-12-18 18:57	1 spec	0	0	test			6.699	1.859		6.699	tokens,ai
+2026-12-18 18:57	1 spec	0	0	test			12.695	1.677		12.695	tokens,ai
+2026-12-18 18:58	1 spec	0	0	test			15.153	1.854		15.153	tokens,ai
+2026-12-18 18:58	1 spec	0	0	test			30.379	1.663		30.379	tokens,ai
+2026-12-18 18:58	1 spec	0	0	test			8.161	1.915		8.161	tokens,ai
+2026-12-18 18:59	1 spec	0	0	test			9.657	1.917		9.657	tokens,ai
+2026-12-18 19:00	static	0	0	test			82.840	16.420		82.840	tokens,ai
+2026-12-18 19:00	1 spec	0	0	test			2.812	2.125		2.812	tokens,ai
+2026-12-18 19:00	1 spec	0	0	test			2.576	1.914		2.576	tokens,ai
+2026-12-18 19:00	1 spec	0	0	test			2.651	1.983		2.651	tokens,ai
+2026-12-18 19:00	1 spec	0	0	test			4.247	1.992		4.247	tokens,ai
+2026-12-18 19:01	8 specs	0	0	test			47.749	2.045		47.749	tokens,ai
+2026-12-18 19:01	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

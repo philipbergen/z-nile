@@ -189,6 +189,12 @@ func (h *Handler) readUnits() (unitsView, string) {
 // units answers GET /api/units. It reads and reports; nothing here accepts input. A page that holds the tag of the bytes it has is
 // told "not modified" and nothing is sent again.
 func (h *Handler) units(w http.ResponseWriter, r *http.Request) {
+	if h.Index != nil {
+		if body, tag, ok := h.Index.UnitsJSON(r.Context()); ok {
+			servePreEncoded(w, r, body, tag)
+			return
+		}
+	}
 	view, tag := h.readUnits()
 	serveFacts(w, r, view, tag)
 }

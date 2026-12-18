@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"znile/internal/trackerfmt"
 )
 
 // How the last row of an approval.md stands against an issue's contract now.
@@ -83,19 +85,7 @@ func DecodePartHashes(cell string) (map[string]string, error) { return decodeApp
 
 // DifferentParts names the parts whose hashes differ between was and now, in contract order.
 func DifferentParts(was, now map[string]string) []string {
-	diff := make([]string, 0)
-	for name, hash := range now {
-		if was[name] != hash {
-			diff = append(diff, name)
-		}
-	}
-	for name := range was {
-		if _, ok := now[name]; !ok {
-			diff = append(diff, name)
-		}
-	}
-	sortContractNames(diff)
-	return diff
+	return trackerfmt.DifferentParts(was, now)
 }
 
 // RenderApproval writes approval rows as an approval.md.

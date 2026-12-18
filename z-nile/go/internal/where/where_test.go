@@ -236,3 +236,34 @@ func TestStableSocketDirIgnoresTMPDIR(t *testing.T) {
 		t.Fatalf("the test switch folder: %s", got)
 	}
 }
+
+func TestDaemonEnv(t *testing.T) {
+	t.Parallel()
+	in := []string{
+		"PATH=/usr/bin",
+		"HOME=/tmp/h",
+		"LC_ALL=C",
+		"ZN_DISPATCH=1",
+		"TMPDIR=/tmp/x",
+		"PICKMAN_FENCE_SPECS=1",
+		"GIT_CEILING_DIRECTORIES=/tmp",
+		"GIT_CONFIG_KEY_0=protocol.allow",
+		"GIT_CONFIG_VALUE_0=never",
+	}
+	got := where.DaemonEnv(in)
+	joined := "\n" + strings.Join(got, "\n") + "\n"
+	for _, want := range []string{"PATH=/usr/bin", "HOME=/tmp/h", "LC_ALL=C", "PICKMAN_FENCE_SPECS=1", "GIT_CEILING_DIRECTORIES=/tmp", "GIT_CONFIG_KEY_0=protocol.allow", "GIT_CONFIG_VALUE_0=never", "ZN_LIVE_BUS_SYNC=off"} {
+		if !strings.Contains(joined, "\n"+want+"\n") {
+			t.Fatalf("DaemonEnv missing %q in %v", want, got)
+		}
+	}
+	for _, drop := range []string{"ZN_DISPATCH=1", "TMPDIR=/tmp/x"} {
+		if strings.Contains(joined, "\n"+drop+"\n") {
+			t.Fatalf("DaemonEnv leaked %q in %v", drop, got)
+		}
+	}
+	explicit := where.DaemonEnv([]string{"PICKMAN_FENCE_SPECS=1", "ZN_LIVE_BUS_SYNC=on"})
+	if strings.Contains(strings.Join(explicit, "\n"), "ZN_LIVE_BUS_SYNC=off") {
+		t.Fatalf("DaemonEnv overwrote explicit ZN_LIVE_BUS_SYNC: %v", explicit)
+	}
+}

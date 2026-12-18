@@ -7,12 +7,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
-	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -119,48 +120,60 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, true); err != nil {
 		return err
 	}
+	listed, _, err := stateutil.OriginPaths(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return err
+	}
+	_, blobs, _, err := stateutil.OriginTreeWithBlobs(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	rp := stateutil.DocPath(listed, raftID)
+	if rp == "" {
+		return stateutil.CLIFailf("unfold: %s is not on origin/main", raftID)
+	}
+	rt, _, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+rp)
+	if gerr != nil || code != 0 {
+		return stateutil.CLIFailf("unfold: %s is not on origin/main", raftID)
+	}
+	rf := cli.LenientFront(rt)
 	resumed := false
-	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+	bus := stateutil.NewBus(e)
+	_, berr := bus.MutateStatusCAS(ctx, true, func(cur map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, string, error) {
 		resumed = false
-		rp := stateutil.DocPath(snap.Paths, raftID)
-		if rp == "" {
-			return nil, fmt.Errorf("%s is not on origin/main", raftID)
-		}
-		rt, ok, rerr := snap.Read(rp)
-		if rerr != nil || !ok {
-			return nil, fmt.Errorf("%s is not on origin/main", raftID)
-		}
-		rf := cli.LenientFront(rt)
-		st := cli.EffectiveStatus(rf, string(stateutil.StateOfPath(rp)))
-		if st == "preparing" && mine != "" && rf["status"] == mine {
+		st, curStamp, _ := stateutil.EffectiveStatusOverlayFor(rf, string(stateutil.StateOfPath(rp)), blobs[rp], cur, raftID)
+		if st == "preparing" && mine != "" && curStamp == mine {
 			resumed = true
-			return nil, nil
+			return cur, fmt.Sprintf("tracker: unfold from %s (claim)", raftID), nil
 		}
 		if st != "prepared" {
-			return nil, fmt.Errorf("%s is %s on origin/main: unfold takes a prepared raft (or one this checkout claimed)", raftID, st)
+			return nil, "", fmt.Errorf("%s is %s on origin/main: unfold takes a prepared raft (or one this checkout claimed)", raftID, st)
 		}
-		updated, werr := stateutil.WithFront(rt, "status", claim)
-		if werr != nil {
-			return nil, werr
+		next := make(map[string]statebus.StatusRecord, len(cur)+1)
+		for k, v := range cur {
+			next[k] = v
 		}
-		return []publish.Change{{Path: rp, Content: updated}}, nil
-	}
-	_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
-		return fmt.Sprintf("tracker: unfold from %s (claim)", raftID)
-	}, publish.Options{
-		Guard: stateutil.GuardOptions(nil),
-		Env:   e.Environ,
+		next[raftID] = statebus.StatusRecord{
+			Version:     1,
+			ID:          raftID,
+			State:       "preparing",
+			Stamp:       claim,
+			BaseDocBlob: blobs[rp],
+			UpdatedAt:   float64(time.Now().UnixMilli()) / 1000.0,
+			Actor:       "unfold",
+			Via:         "unfold",
+			Unblocked:   cur[raftID].Unblocked,
+		}
+		return next, fmt.Sprintf("tracker: unfold from %s (claim)", raftID), nil
 	})
-	if perr != nil {
-		return stateutil.CLIFailf("unfold: %s", perr.Error())
+	if berr != nil {
+		return stateutil.CLIFailf("unfold: %s", berr.Error())
 	}
 	if !resumed {
 		if rerr := stateutil.RememberClaim(e.RepoRoot, e.Environ, raftID, claim); rerr != nil {
 			return rerr
 		}
-		if merr := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); merr != nil {
-			return merr
-		}
+		stateutil.LivePoke(ctx, e, fmt.Sprintf("tracker: %s preparing", raftID), "")
 	}
 
 	raft, err = tracker.Get(raftID)

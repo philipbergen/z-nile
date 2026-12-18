@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
@@ -18,6 +19,7 @@ import (
 	"znile/internal/fsx"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -390,7 +392,9 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 		}
 		chosen := ""
 		root := ""
+		var claimedNewMembers map[string]string
 		build := func(snap publish.Snapshot) ([]publish.Change, error) {
+			claimedNewMembers = nil
 			root = ""
 			for _, id := range ids {
 				p := stateutil.DocPath(snap.Paths, id)
@@ -425,6 +429,8 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			if !hasCounter {
 				n = stateutil.NextLegacyNumber(known)
 			}
+			var newMemberPaths map[string]string
+			busRecs, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
 			chosen = store.FormatID("R", n)
 			changes := make([]publish.Change, 0)
 			kinds := make(map[string]bool)
@@ -445,7 +451,8 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 					return nil, fmt.Errorf("%s already belongs to %s", id, owner)
 				}
 				where := stateutil.StateOfPath(p)
-				st := cli.EffectiveStatus(fm, string(where))
+				blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, p)
+				st, _, _ := stateutil.EffectiveStatusOverlayFor(fm, string(where), blob, busRecs, id)
 				if where != store.StateBacklog {
 					return nil, fmt.Errorf("%s is %s on origin/main: a raft takes backlog issues only", id, st)
 				}
@@ -464,11 +471,10 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 					return nil, fmt.Errorf("%s is a %s; a %s raft cannot contain it", id, tName, rtype)
 				}
 				if st == "new" {
-					updated, werr := stateutil.WithFront(text, "status", claim)
-					if werr != nil {
-						return nil, werr
+					if newMemberPaths == nil {
+						newMemberPaths = make(map[string]string)
 					}
-					changes = append(changes, publish.Change{Path: p, Content: updated})
+					newMemberPaths[id] = p
 				}
 			}
 			if kinds["new"] && kinds["prepared"] {
@@ -516,6 +522,7 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			if raise != nil {
 				changes = append(changes, *raise)
 			}
+			claimedNewMembers = newMemberPaths
 			return changes, nil
 		}
 		_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
@@ -526,6 +533,34 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 		})
 		if perr != nil {
 			return stateutil.CLIFailf("new raft: %s", perr.Error())
+		}
+		if len(claimedNewMembers) > 0 {
+			bus := stateutil.NewBus(e)
+			_, berr := bus.MutateStatusCAS(ctx, true, func(cur map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, string, error) {
+				next := make(map[string]statebus.StatusRecord, len(cur)+len(claimedNewMembers))
+				for k, v := range cur {
+					next[k] = v
+				}
+				nowSec := float64(time.Now().UnixMilli()) / 1000.0
+				for mid, mp := range claimedNewMembers {
+					blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, mp)
+					next[mid] = statebus.StatusRecord{
+						Version:     1,
+						ID:          mid,
+						State:       "preparing",
+						Stamp:       claim,
+						BaseDocBlob: blob,
+						UpdatedAt:   nowSec,
+						Actor:       actor,
+						Via:         "new-raft",
+						Unblocked:   cur[mid].Unblocked,
+					}
+				}
+				return next, fmt.Sprintf("tracker: new raft %s members preparing", chosen), nil
+			})
+			if berr != nil {
+				return stateutil.CLIFailf("new raft: %s", berr.Error())
+			}
 		}
 		if err := stateutil.RememberClaim(e.RepoRoot, e.Environ, chosen, claim); err != nil {
 			return err

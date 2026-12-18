@@ -17,8 +17,11 @@ import (
 
 	"znile/internal/live"
 	"znile/internal/notify"
+	"znile/internal/statebus"
 	"znile/internal/store"
 	"znile/internal/testpool"
+	"znile/internal/trackerindex"
+	"znile/internal/web"
 	"znile/internal/where"
 	"znile/internal/wire"
 )
@@ -61,7 +64,8 @@ func serve(o *optsState, opts Options) int {
 	tickEvery, e3 := durationOpt(o, o.tickEvery, "", defaultTick)
 	checkEvery, e4 := durationOpt(o, o.checkEvery, "", defaultCheck)
 	poolIdle, e5 := durationOpt(o, o.poolIdle, "", testpool.DefaultIdleTimeout)
-	if err := errors.Join(e1, e2, e3, e4, e5); err != nil {
+	busSyncEvery, e6 := durationOpt(o, o.busSyncEvery, "", defaultBusSync)
+	if err := errors.Join(e1, e2, e3, e4, e5, e6); err != nil {
 		return fail(ExitUsage, "%v", err)
 	}
 	checkEvery = min(checkEvery, maxCheck)
@@ -70,7 +74,7 @@ func serve(o *optsState, opts Options) int {
 		return fail(ExitUnavailable, "cannot find the state directory (%v). Run it inside the repository, or pass --dir", err)
 	}
 	if !named {
-		for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "pool-max", "pool-per-key", "pool-idle", "pool-scratch"} {
+		for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "pool-max", "pool-per-key", "pool-idle", "pool-scratch", "bus-sync-every", "repo-root"} {
 			if o.visited[f] {
 				return fail(ExitUsage, "--%s configures the shared daemon and is for tests: use it only with a throwaway --dir", f)
 			}
@@ -123,10 +127,35 @@ func serve(o *optsState, opts Options) int {
 	root := ""
 	if !named {
 		root = filepath.Dir(filepath.Dir(real)) // the default state folder is <root>/.cache/live
+	} else {
+		// Named test daemons never attach to an implicitly inherited ZN_LIVE_ROOT; only an explicit --repo-root attaches Index and busSyncLoop.
+		if o.repoRoot != "" {
+			root = o.repoRoot
+		} else if opts.RepoRoot != "" {
+			root = opts.RepoRoot
+		}
 	}
 	setupRoot := root
 	if setupRoot == "" {
 		setupRoot = os.Getenv("ZN_LIVE_ROOT")
+	}
+	var idx *trackerindex.Index
+	var bs *busSyncer
+	var webIdx web.IndexProvider
+	if root != "" {
+		bus := &statebus.Bus{RepoRoot: root, Remote: "origin"}
+		idx = trackerindex.New(trackerindex.Config{
+			RepoRoot:  root,
+			LiveCore:  core,
+			Bus:       bus,
+			LostAfter: lostAfter,
+		})
+		bs = newBusSyncer(core, bus, idx, lostAfter, stderr)
+		webIdx = webIndexAdapter{idx: idx}
+		// Pre-warm the hot tracker index before serving requests so the first client RPC/HTTP hit is already warm.
+		warmCtx, warmCancel := context.WithTimeout(ctx, 10*time.Second)
+		_, _, _ = idx.Get(warmCtx)
+		warmCancel()
 	}
 	workerBin, _ := os.Executable()
 	pool, err := testpool.New(testpool.Config{
@@ -155,7 +184,7 @@ func serve(o *optsState, opts Options) int {
 	} else {
 		defer os.RemoveAll(chal)
 	}
-	app := &appd{ctx: ctx, core: core, dir: real, root: root, setupRoot: setupRoot, appRoot: opts.AppRoot, stderr: stderr}
+	app := &appd{ctx: ctx, core: core, index: webIdx, queueExplicit: opts.QueueExplicit, dir: real, root: root, setupRoot: setupRoot, appRoot: opts.AppRoot, stderr: stderr}
 	srv := &wire.Server{Core: core, Dir: real, Build: build, SockPath: sock, PID: os.Getpid(), Started: time.Now(),
 		Repaired: st.Repaired, Skipped: st.Skipped, Shutdown: stop, App: app.ensure, OwnerToken: app.ownerToken,
 		ExtraOpen:        func() int { return app.open() + pool.BusyCount() },
@@ -163,6 +192,14 @@ func serve(o *optsState, opts Options) int {
 		PoolStatus:       WirePoolStatus(pool),
 		PoolDrain:        WirePoolDrain(pool),
 		PoolChallengeDir: chal,
+	}
+	if idx != nil && bs != nil {
+		srv.IndexList = wireIndexList(idx, core)
+		srv.IndexStatus = wireIndexStatus(idx, core)
+		srv.IndexWork = wireIndexWork(idx, core)
+		srv.IndexSnapshot = wireIndexSnapshot(idx, core)
+		srv.BusSync = wireBusSync(bs, core)
+		srv.IndexMeta = bs.meta
 	}
 	if chalErr != nil {
 		srv.PoolExec, srv.PoolDrain = nil, nil
@@ -186,17 +223,28 @@ func serve(o *optsState, opts Options) int {
 	}()
 	notifySince := core.Seq()
 	notifier := notify.New(real, stderr, nil)
+	notifier.Index = webIdx
 	notifyDone := make(chan struct{})
 	go func() { // owner: serve; ends when ctx ends
 		defer close(notifyDone)
 		runNotifier(ctx, core, notifier, notifySince)
 	}()
+	busDone := make(chan struct{})
+	if bs != nil {
+		go func() { // owner: serve; ends when ctx ends
+			defer close(busDone)
+			bs.runLoop(ctx, busSyncEvery)
+		}()
+	} else {
+		close(busDone)
+	}
 	fmt.Fprintf(stderr, "znlive serve: build %s pid %d serving %s on %s\n", build, os.Getpid(), real, sock)
 	fmt.Fprintf(stderr, "znlive serve: environment names (%d): %s\n", len(os.Environ()), envNames())
 	serr := srv.Serve(ctx, ln)
 	stop()
 	<-done
 	<-notifyDone
+	<-busDone
 	app.close()
 	perr := pool.Close()
 	code := ExitOK
@@ -334,7 +382,7 @@ func runNotifier(ctx context.Context, core *live.Core, n *notify.Notifier, since
 			if ev.Seq > since {
 				since = ev.Seq
 			}
-			if ev.Reason == "approvals" || ev.Reason == "themes" {
+			if ev.Reason == "approvals" || ev.Reason == "themes" || strings.HasPrefix(ev.Reason, "tracker: ") || strings.HasPrefix(ev.Reason, "bus:") {
 				trigger = true
 			}
 		}

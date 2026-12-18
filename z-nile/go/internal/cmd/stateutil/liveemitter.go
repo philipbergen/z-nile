@@ -326,19 +326,7 @@ func ResolveInProcessLiveDir(cwd string, env []string) (dir string, named bool, 
 }
 
 func liveAutostartDaemonEnv(env []string) []string {
-	out := make([]string, 0, len(env))
-	for _, kv := range env {
-		name, _, _ := strings.Cut(kv, "=")
-		switch name {
-		case "PATH", "HOME", "USER", "LOGNAME", "LANG", "TZ":
-			out = append(out, kv)
-		default:
-			if strings.HasPrefix(name, "LC_") {
-				out = append(out, kv)
-			}
-		}
-	}
-	return out
+	return where.DaemonEnv(env)
 }
 
 // startLiveDaemon is the daemon autostart runLiveInProcess uses; a test swaps it to count starts without spawning.
