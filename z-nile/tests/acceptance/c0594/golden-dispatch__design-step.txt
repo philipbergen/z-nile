@@ -70,9 +70,7 @@ script=0
   "model": "claude-heavy-high",
   "outcome": "ok",
   "pending": {},
-  "pushed": [
-    "<SHA>"
-  ],
+  "pushed": {},
   "runtime": "claude-cli",
   "startedAt": "<TIME>",
   "step": "z-design",
@@ -81,7 +79,6 @@ script=0
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main
-port: tracker: c0010 preparing
 port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep
@@ -126,9 +123,7 @@ tokens: 123
   "model": "claude-heavy-high",
   "outcome": "ok",
   "pending": {},
-  "pushed": [
-    "<SHA>"
-  ],
+  "pushed": {},
   "runtime": "claude-cli",
   "startedAt": "<TIME>",
   "step": "z-design",

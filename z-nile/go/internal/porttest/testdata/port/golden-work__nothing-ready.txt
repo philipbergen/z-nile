@@ -30,7 +30,7 @@ $ zn work --nope
 exit 1
 --- stdout
 --- stderr
-usage: work [<R-id>|<issue-id>|<tributary>] | next [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status (unknown option --nope)
+usage: work [<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status [--fresh] (unknown option --nope)
 $ zn work --ui
 exit 0
 --- stdout

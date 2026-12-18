@@ -13,6 +13,8 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
 	"znile/internal/store"
 )
 
@@ -212,7 +214,8 @@ func authorsOf(dir string, tracker *store.Tracker, item *store.Item, activity st
 	}
 	found := make([]string, 0)
 	for _, owner := range owners {
-		rows, err := ReadSpendRows(filepath.Join(dir, filepath.FromSlash(owner.Dir)))
+		lifeCut := spendutil.ItemLifeCut(filepath.Join(dir, filepath.FromSlash(owner.Doc)))
+		rows, err := spendutil.RowsForItem(context.Background(), dir, nil, owner.ID, filepath.Join(dir, filepath.FromSlash(owner.Dir)), lifeCut, false)
 		if err != nil {
 			return nil, fmt.Sprintf("model: the writer's model could not be read (the spend rows of %s could not be read (%s)): same-model is not reported", item.ID, err.Error())
 		}
@@ -246,7 +249,12 @@ func handOffFirst(ctx context.Context, dir string, env []string, tracker *store.
 	shown, _, code, gerr := cli.GitRun(ctx, dir, env, "show", "origin/main:"+target.Doc)
 	stamp := ""
 	if gerr == nil && code == 0 {
-		stamp = ClaimIn(shown)
+		busRecs, _ := stateutil.ReadStatusOverlay(ctx, dir, env, true, false)
+		docBlob := stateutil.OriginBlobSHA(ctx, dir, env, target.Doc)
+		eff, effStamp, _ := stateutil.EffectiveStatusOverlayFor(cli.LenientFront(shown), string(target.State), docBlob, busRecs, targetID)
+		if eff == "preparing" && claimStampRe.MatchString(effStamp) {
+			stamp = effStamp
+		}
 	}
 	if stamp == "" {
 		return "", "", nil
@@ -537,13 +545,13 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 				raftID = forItem.ID
 				if mItems, merr := tracker.Members(forItem.ID); merr == nil {
 					for _, m := range mItems {
-						if rows, rerr := ReadSpendRows(filepath.Join(dir, filepath.FromSlash(m.Dir))); rerr == nil {
+						if rows, rerr := runner.readItemRows(m); rerr == nil {
 							existing = append(existing, rows...)
 						}
 					}
 				}
 			} else {
-				if rows, rerr := ReadSpendRows(filepath.Join(dir, filepath.FromSlash(forItem.Dir))); rerr == nil {
+				if rows, rerr := runner.readItemRows(*forItem); rerr == nil {
 					existing = rows
 				}
 			}

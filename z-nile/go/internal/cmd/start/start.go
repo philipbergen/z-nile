@@ -244,10 +244,12 @@ func startBacklogRaft(ctx context.Context, e guardutil.Env, tracker *store.Track
 					return nil, fmt.Errorf("%s is not on origin/main", id)
 				}
 				fm := cli.LenientFront(text)
-				if mine != "" && fm["status"] == mine {
+				busRecs, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
+				blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, p)
+				st, effStamp, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(p)), blob, busRecs, id)
+				if mine != "" && (fm["status"] == mine || effStamp == mine) {
 					continue
 				}
-				st := cli.EffectiveStatus(fm, string(stateutil.StateOfPath(p)))
 				if st != "prepared" {
 					return nil, fmt.Errorf("%s is %s on origin/main, not prepared", id, st)
 				}

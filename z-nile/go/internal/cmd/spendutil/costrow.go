@@ -33,6 +33,7 @@ type Planned struct {
 	HasBufferPrevious bool
 	BufferPrevious    string
 	Rows              map[string][]Row
+	AllRows           map[string][]Row
 }
 
 var (
@@ -206,6 +207,7 @@ func PlanFold(ctx context.Context, root string, env []string, homes map[string]s
 		HasBufferPrevious: hasPrevBuf,
 		BufferPrevious:    prevBuf,
 		Rows:              took,
+		AllRows:           byID,
 	}, nil
 }
 

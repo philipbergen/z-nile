@@ -180,6 +180,9 @@ func TestRegisterAntigravitySessionEnv(t *testing.T) {
 func socketDir(t *testing.T) string {
 	t.Helper()
 	base := os.TempDir()
+	if strings.HasPrefix(base, "/private/var/") {
+		base = strings.TrimPrefix(base, "/private")
+	}
 	if len(filepath.Join(base, "zt-0123456789", "s")) > 100 {
 		base = "/tmp"
 	}

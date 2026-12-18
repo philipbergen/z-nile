@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
 	"znile/internal/store"
 )
@@ -293,16 +294,25 @@ func (a *autoSpendRunner) readFiledLog(id string) string {
 	return string(raw)
 }
 
+func (a *autoSpendRunner) readItemRows(item store.Item) ([]SpendRow, error) {
+	absDir := filepath.Join(a.dir, filepath.FromSlash(item.Dir))
+	lifeCut := spendutil.ItemLifeCut(filepath.Join(a.dir, filepath.FromSlash(item.Doc)))
+	return spendutil.RowsForItem(a.ctx, a.dir, a.env, item.ID, absDir, lifeCut, false)
+}
+
 func (a *autoSpendRunner) writeRows(top string, homes map[string]string, extra map[string][]SpendRow) error {
 	planned, err := spendutil.PlanFold(a.ctx, top, a.env, homes, extra, true)
 	if err != nil {
 		return err
 	}
-	planned.Root = a.dir
-	if _, err := spendutil.WritePlannedFiles(planned); err != nil {
+	if _, err := spendutil.WriteBusSpend(a.ctx, a.dir, a.env, planned.AllRows, "tracker: autospend"); err != nil {
 		return err
 	}
-	return spendutil.WritePlannedBuffer(top, planned)
+	if err := spendutil.WritePlannedBuffer(top, planned); err != nil {
+		return err
+	}
+	stateutil.DefaultEmitter().Poke(a.ctx, guardutil.Env{RepoRoot: a.dir, Environ: a.env}, "bus:spend", "")
+	return nil
 }
 
 func (a *autoSpendRunner) prepStats(itemDir string) (added, removed int) {
@@ -376,13 +386,13 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 			raftID = id
 			if mItems, merr := a.tracker.Members(id); merr == nil {
 				for _, m := range mItems {
-					if rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(m.Dir))); rerr == nil {
+					if rows, rerr := a.readItemRows(m); rerr == nil {
 						existing = append(existing, rows...)
 					}
 				}
 			}
 		} else {
-			if rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir))); rerr == nil {
+			if rows, rerr := a.readItemRows(*item); rerr == nil {
 				existing = rows
 			}
 		}
@@ -402,7 +412,7 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 			a.record(id, "design-review", latestRefute)
 		}
 		if item.Kind == store.KindIssue {
-			rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir)))
+			rows, rerr := a.readItemRows(*item)
 			if rerr != nil {
 				a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", rerr.Error()))
 				return
@@ -535,7 +545,7 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 		for _, m := range mItems {
 			members = append(members, m.ID)
 			memberDirs[m.ID] = m.Dir
-			rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(m.Dir)))
+			rows, rerr := a.readItemRows(m)
 			if rerr != nil {
 				a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", rerr.Error()))
 				return
@@ -543,7 +553,7 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 			existing = append(existing, rows...)
 		}
 	} else {
-		rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir)))
+		rows, rerr := a.readItemRows(*item)
 		if rerr != nil {
 			a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", rerr.Error()))
 			return
@@ -673,7 +683,7 @@ func CaptureRow(ctx context.Context, env guardutil.Env, id string) (*SpendRow, e
 	if err != nil || item == nil || item.State == store.StateDone {
 		return nil, err
 	}
-	rows, err := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir)))
+	rows, err := a.readItemRows(*item)
 	if err != nil || autospendCovered(rows, "capture", "") {
 		return nil, err
 	}

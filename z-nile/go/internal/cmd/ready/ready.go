@@ -354,7 +354,9 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		return stateutil.EngineErr(err)
 	}
 	raftFM := cli.LenientFront(string(raftRaw))
-	st := cli.EffectiveStatus(raftFM, string(raft.State))
+	busRecs, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
+	raftBlob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, raft.Doc)
+	st, _, _ := stateutil.EffectiveStatusOverlayFor(raftFM, string(raft.State), raftBlob, busRecs, raft.ID)
 	reissue := raft.State == store.StateActive && st == "active"
 
 	members, err := tracker.Members(raft.ID)

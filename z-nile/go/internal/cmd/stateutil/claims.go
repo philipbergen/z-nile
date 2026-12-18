@@ -84,6 +84,13 @@ func StampTaken(ctx context.Context, dir string, env []string, value, ref string
 		return true, nil
 	}
 	if code == 1 {
+		if busRecs, berr := ReadStatusOverlay(ctx, dir, env, false, false); berr == nil {
+			for _, rec := range busRecs {
+				if rec.Stamp == value {
+					return true, nil
+				}
+			}
+		}
 		return false, nil
 	}
 	return false, fmt.Errorf("%s", strings.TrimRight(stderr+stdout, " \t\r\n"))

@@ -345,27 +345,19 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 	if perr != nil {
 		return stateutil.CLIFail("spend: could not write the measured row")
 	}
-	planned.Root = e.RepoRoot
-	wrote, werr := spendutil.WritePlannedFiles(planned)
-	if werr != nil || len(wrote) == 0 {
+	sha, werr := spendutil.WriteBusSpend(ctx, e.RepoRoot, e.Environ, planned.AllRows, fmt.Sprintf("tracker: spend %s %s", id, phase))
+	if werr != nil || sha == "" {
+		if werr != nil {
+			return stateutil.CLIFail("spend: could not write the measured row: " + werr.Error())
+		}
 		return stateutil.CLIFail("spend: could not write the measured row")
 	}
-
-	addArgs := append([]string{"add", "--"}, wrote...)
-	if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, addArgs...); aerr != nil || code != 0 {
-		spendutil.RestorePlanned(planned)
-		return stateutil.CLIFail("spend: could not stage the row: " + strings.TrimSpace(stderr))
-	}
-	commitArgs := append([]string{"commit", "-q", "--only", "-m", fmt.Sprintf("tracker: spend %s %s", id, phase), "--"}, wrote...)
-	if stdout, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, commitArgs...); cerr != nil || code != 0 {
-		spendutil.RestorePlanned(planned)
-		return stateutil.CLIFail("spend: could not commit the row: " + strings.TrimSpace(stderr+stdout))
-	}
 	if berr := spendutil.WritePlannedBuffer(top, planned); berr != nil {
-		// The Luau leaves this write unchecked. The row is committed either way; an unrewritten buffer folds the same
+		// The row is written on refs/zn/state/spend either way; an unrewritten buffer folds the same
 		// measurements into a second row on the next spend, so say so.
 		fmt.Fprintf(e.Stderr, "spend: the row is committed, but .cache/measure.tsv was not updated: %v\n", berr)
 	}
+	stateutil.DefaultEmitter().Poke(ctx, e, "bus:spend", "")
 	for _, share := range kept {
 		var emitTok *int64
 		var emitAI *float64
@@ -376,7 +368,6 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		stateutil.LiveSpent(ctx, e, share.ID, phase, modelID, emitTok, emitAI, nil)
 		fmt.Fprintf(e.Stdout, "%s %s +%d/-%d measured\n", share.ID, phase, share.Added, share.Removed)
 	}
-	headOut, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD")
-	fmt.Fprintln(e.Stdout, strings.TrimSpace(headOut))
+	fmt.Fprintln(e.Stdout, sha)
 	return nil
 }

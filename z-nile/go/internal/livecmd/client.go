@@ -83,7 +83,7 @@ func callBudget() time.Duration {
 // (a test's) may use them.
 func timingFlags(o *optsState) []string {
 	var named []string
-	for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "sock-dir", "pool-max", "pool-per-key", "pool-idle", "pool-scratch"} {
+	for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "sock-dir", "pool-max", "pool-per-key", "pool-idle", "pool-scratch", "bus-sync-every", "repo-root"} {
 		if o.visited[f] {
 			named = append(named, "--"+f)
 		}

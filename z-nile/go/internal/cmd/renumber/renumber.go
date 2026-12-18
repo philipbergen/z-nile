@@ -125,6 +125,13 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 	if err != nil {
 		return err
 	}
+	if !byDir {
+		pushRemote := stateutil.Publishing(ctx, root, environ, env.Stderr)
+		if berr := stateutil.NewBus(env).RemapItemIDs(ctx, idMap, pushRemote, fmt.Sprintf("tracker: renumber %s -> %s", old, to)); berr != nil {
+			return stateutil.CLIFailf("renumber: could not remap refs/zn/state/*: %v", berr)
+		}
+		stateutil.DefaultEmitter().Poke(ctx, env, "bus:remap", "")
+	}
 	fmt.Fprintf(env.Stdout, "%s -> %s\n", old, to)
 	return nil
 }

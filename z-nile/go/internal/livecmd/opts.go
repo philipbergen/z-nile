@@ -21,6 +21,8 @@ type optsState struct {
 	follow                                     bool
 	limit                                      limits
 	lostAfter, idleExit, tickEvery, checkEvery string
+	busSyncEvery, repoRoot                     string
+	state, channel                             string
 	sockDir, page                              string
 	port                                       int
 	http, owner, open, urlStderr               bool
@@ -39,7 +41,9 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 		"risk": &o.risk, "model": &o.model, "lost-after": &o.lostAfter, "idle-exit": &o.idleExit,
 		"tick-every": &o.tickEvery, "check-every": &o.checkEvery, "sock-dir": &o.sockDir, "page": &o.page,
 		"skill": &o.skill, "done": &o.done, "now": &o.now, "next": &o.next, "status": &o.status,
-		"pool-idle": &o.poolIdle, "pool-scratch": &o.poolScratch} {
+		"pool-idle": &o.poolIdle, "pool-scratch": &o.poolScratch,
+		"bus-sync-every": &o.busSyncEvery, "repo-root": &o.repoRoot,
+		"state": &o.state, "channel": &o.channel} {
 		fs.StringVar(p, name, "", name)
 	}
 	fs.IntVar(&o.poolMax, "pool-max", 0, "serve: max warm test pool workers (named --dir only)")
@@ -89,7 +93,8 @@ func (o *optsState) request(op, kind, dir string) live.Request {
 			Round: o.round, Model: o.model},
 		Outcome: o.outcome, Tokens: o.tokens, Seconds: o.seconds, Wall: o.wall, Ref: o.ref, Reason: o.reason, Kind: kind,
 		Follow: o.follow, Timeout: o.timeout, Port: o.port, Page: o.page, Owner: o.owner, Skill: o.skill, Done: o.done,
-		Now: o.now, Next: o.next, Status: o.status, DoneCount: o.doneCount, Total: o.total}
+		Now: o.now, Next: o.next, Status: o.status, DoneCount: o.doneCount, Total: o.total,
+		State: o.state, Channel: o.channel}
 	if o.can != "" {
 		r.Can = strings.Split(o.can, ",")
 	}

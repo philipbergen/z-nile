@@ -1,11 +1,13 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"sync"
 	"syscall"
 )
 
@@ -21,7 +23,7 @@ var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/live.js": func(h *Handler, w http.ResponseWriter, _ *http.Request) {
 		h.asset(w, "live.js", "text/javascript; charset=utf-8")
 	},
-	"/api/state":     func(h *Handler, w http.ResponseWriter, _ *http.Request) { h.state(w) },
+	"/api/state":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.state(w, r) },
 	"/api/events":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.events(w, r) },
 	"/api/approvals": func(h *Handler, w http.ResponseWriter, r *http.Request) { h.approvals(w, r) },
 	"/api/themes":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.themes(w, r) },
@@ -43,6 +45,7 @@ var Routes = func() []string {
 // or missing list is written to the page as `[]`, never `{}` or null.
 type list[T any] []T
 
+// UnmarshalJSON decodes either a JSON array or an empty JSON object into list.
 func (l *list[T]) UnmarshalJSON(b []byte) error {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(b, &obj) == nil && obj != nil { // an object (null decodes to a nil map, not here)
@@ -63,6 +66,7 @@ func (l *list[T]) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// MarshalJSON encodes list as a JSON array, rendering nil as [].
 func (l list[T]) MarshalJSON() ([]byte, error) {
 	if l == nil {
 		return []byte("[]"), nil
@@ -197,8 +201,57 @@ func (h *Handler) readFacts() (approvalsView, string) {
 	return approvalsView{State: "ok", Facts: &fs}, tagOf(b)
 }
 
+type scopedFactsCache struct {
+	mu      sync.Mutex
+	path    string
+	mtimeNs int64
+	size    int64
+	scoped  bool
+}
+
+var scopedCache scopedFactsCache
+
+// hasScopedFacts reports whether h.FactsPath exists on disk and carries a non-empty scope
+// (written by `./zn approve <scope> --queue`), cached by file mtime+size so warm unscoped
+// /api/approvals hits do one stat and zero JSON parses.
+func (h *Handler) hasScopedFacts() bool {
+	if h.FactsPath == "" {
+		return false
+	}
+	st, err := os.Lstat(h.FactsPath)
+	if err != nil || !st.Mode().IsRegular() || st.Size() <= 0 || st.Size() > maxFacts {
+		return false
+	}
+	mtimeNs := st.ModTime().UnixNano()
+	size := st.Size()
+	scopedCache.mu.Lock()
+	if scopedCache.path == h.FactsPath && scopedCache.mtimeNs == mtimeNs && scopedCache.size == size {
+		res := scopedCache.scoped
+		scopedCache.mu.Unlock()
+		return res
+	}
+	scopedCache.mu.Unlock()
+
+	view, _ := h.readFacts()
+	scoped := view.State == "ok" && view.Facts != nil && view.Facts.Scope != ""
+
+	scopedCache.mu.Lock()
+	scopedCache.path = h.FactsPath
+	scopedCache.mtimeNs = mtimeNs
+	scopedCache.size = size
+	scopedCache.scoped = scoped
+	scopedCache.mu.Unlock()
+	return scoped
+}
+
 // approvals answers GET /api/approvals. It reads and reports; nothing here accepts input.
 func (h *Handler) approvals(w http.ResponseWriter, r *http.Request) {
+	if h.Index != nil && !h.QueueExplicit && !h.hasScopedFacts() {
+		if body, tag, ok := h.Index.ApprovalsJSON(r.Context()); ok {
+			servePreEncoded(w, r, body, tag)
+			return
+		}
+	}
 	view, tag := h.readFacts()
 	serveFacts(w, r, view, tag)
 }
@@ -222,9 +275,22 @@ func hasControlChar(s string) bool {
 
 // CollectWaiting reads approvalsPath and themesPath and returns unique waiting items in order.
 func CollectWaiting(approvalsPath, themesPath string) []WaitingItem {
+	return CollectWaitingWithIndex(context.Background(), nil, approvalsPath, themesPath)
+}
+
+// CollectWaitingWithIndex reads waiting items from idx when available, falling back to approvalsPath and themesPath on disk.
+func CollectWaitingWithIndex(ctx context.Context, idx IndexProvider, approvalsPath, themesPath string) []WaitingItem {
 	var out []WaitingItem
 	seen := map[string]bool{}
-	apView, _ := (&Handler{FactsPath: approvalsPath}).readFacts()
+	var apView approvalsView
+	if idx != nil {
+		if body, _, ok := idx.ApprovalsJSON(ctx); ok {
+			_ = json.Unmarshal(body, &apView)
+		}
+	}
+	if apView.State != "ok" || apView.Facts == nil {
+		apView, _ = (&Handler{FactsPath: approvalsPath}).readFacts()
+	}
 	if apView.State == "ok" && apView.Facts != nil {
 		for _, th := range apView.Facts.Themes {
 			for _, rf := range th.Rafts {
@@ -252,7 +318,15 @@ func CollectWaiting(approvalsPath, themesPath string) []WaitingItem {
 			}
 		}
 	}
-	thView, _ := (&Handler{ThemesPath: themesPath}).readThemes()
+	var thView themesView
+	if idx != nil {
+		if body, _, ok := idx.ThemesJSON(ctx); ok {
+			_ = json.Unmarshal(body, &thView)
+		}
+	}
+	if thView.State != "ok" || thView.Facts == nil {
+		thView, _ = (&Handler{ThemesPath: themesPath}).readThemes()
+	}
 	if thView.State == "ok" && thView.Facts != nil {
 		for _, th := range thView.Facts.Themes {
 			for _, u := range th.Units {

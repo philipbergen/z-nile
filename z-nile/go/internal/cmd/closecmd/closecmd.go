@@ -169,7 +169,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if p != "" && hasText {
 			fm := cli.LenientFront(text)
 			facts.Where = string(stateutil.StateOfPath(p))
-			facts.Status = cli.EffectiveStatus(fm, facts.Where)
+			busRecs, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
+			blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, p)
+			facts.Status, _, _ = stateutil.EffectiveStatusOverlayFor(fm, facts.Where, blob, busRecs, id)
 			facts.Raft = fm["raft"]
 
 			grepArgs := make([]string, 0, len(snap.Roots)*2+10)

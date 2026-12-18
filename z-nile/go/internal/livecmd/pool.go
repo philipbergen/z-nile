@@ -26,7 +26,10 @@ import (
 
 type repeatableStrings []string
 
+// String formats repeatableStrings as a comma-separated list for flag.Value.
 func (r *repeatableStrings) String() string { return strings.Join(*r, ",") }
+
+// Set appends one value to repeatableStrings for flag.Value.
 func (r *repeatableStrings) Set(v string) error {
 	*r = append(*r, v)
 	return nil
