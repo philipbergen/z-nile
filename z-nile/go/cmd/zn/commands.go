@@ -65,6 +65,7 @@ var nativeGoCommands = []string{
 	"specs",
 	"spend",
 	"stack",
+	"stage",
 	"stamp",
 	"start",
 	"static-cache",

@@ -18,7 +18,9 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
+	"znile/internal/gitx"
 	"znile/internal/live"
+	"znile/internal/plumbing"
 	"znile/internal/publish"
 	"znile/internal/statebus"
 	"znile/internal/store"
@@ -46,7 +48,19 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		to = pos[1]
 	}
 	fresh := len(opts["--fresh"]) > 0
-	if to != "" {
+	var staged *stateutil.Staged
+	if to == "prepared" && id != "" {
+		st, found, serr := stateutil.FindStaged(ctx, e, id)
+		if serr != nil {
+			return serr
+		}
+		if found {
+			staged = &st
+		}
+	}
+	// f0618: a claim and its release are refs/zn/state/status records, and prepared on a stage writes only the stage:
+	// none of them edits the main checkout.
+	if to != "" && to != "preparing" && to != "new" && staged == nil {
 		if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "status", "", ""); err != nil {
 			return stateutil.CLIFail(err.Error())
 		}
@@ -85,7 +99,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 			return stateutil.CLIFail(refusal)
 		}
 	}
-	if err := setStatus(ctx, e, id, to, opts); err != nil {
+	if err := setStatus(ctx, e, id, to, opts, staged); err != nil {
 		return err
 	}
 	if to == "preparing" {
@@ -189,7 +203,7 @@ func showStatus(ctx context.Context, e guardutil.Env, id string, fresh bool) err
 	return nil
 }
 
-func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[string][]string) error {
+func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[string][]string, staged *stateutil.Staged) error {
 	unblocker := ""
 	actor := ""
 	via := "status"
@@ -208,6 +222,16 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 	tracker, err := store.OpenTracker(e.RepoRoot)
 	if err != nil {
 		return stateutil.EngineErr(err)
+	}
+	// local is where the carried checks read the items' own files: the checkout, or a staged item's view (f0618).
+	local := e.RepoRoot
+	if staged != nil {
+		view, verr := stateutil.OpenStageView(ctx, e.Environ, *staged)
+		if verr != nil {
+			return verr
+		}
+		defer view.Close()
+		local, tracker = view.Dir, view.Tracker
 	}
 	pub := stateutil.Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
@@ -403,21 +427,21 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				if d, _ := lfm.Get("design"); d != "ready" {
 					return nil, fmt.Errorf("%s is not design: ready: set it (z-design) before status %s prepared", t, id)
 				}
-				gap, derr := stateutil.DesignOpen(e.RepoRoot, *localItem)
+				gap, derr := stateutil.DesignOpen(local, *localItem)
 				if derr != nil {
 					return nil, derr
 				}
 				if gap != "" {
 					return nil, fmt.Errorf("%s: %s", t, gap)
 				}
-				bad, cerr := checkdesign.Refusal(ctx, e, localItem)
+				bad, cerr := checkdesign.RefusalAt(ctx, e, local, localItem)
 				if cerr != nil {
 					return nil, cerr
 				}
 				if bad != "" {
 					return nil, fmt.Errorf("%s: %s", t, bad)
 				}
-				unnamed, gperr := stateutil.GuessedGap(e.RepoRoot, tracker, *localItem)
+				unnamed, gperr := stateutil.GuessedGap(local, tracker, *localItem)
 				if gperr != nil {
 					return nil, gperr
 				}
@@ -436,7 +460,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 						}
 					}
 					localGuessPath := localItem.Dir + "/" + query.GuessesFile
-					localGuessBytes, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(localGuessPath)))
+					localGuessBytes, rerr := os.ReadFile(filepath.Join(local, filepath.FromSlash(localGuessPath)))
 					hasLocalGuess := rerr == nil
 					localGuessText := string(localGuessBytes)
 					for _, entry := range rwEntries {
@@ -533,7 +557,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			if gerr != nil {
 				return nil, gerr
 			}
-			rawDoc, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(raftItem.Doc)))
+			rawDoc, rerr := os.ReadFile(filepath.Join(local, filepath.FromSlash(raftItem.Doc)))
 			if rerr != nil {
 				return nil, rerr
 			}
@@ -556,7 +580,13 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			}
 			groupedVal, _ := rfm.Get("grouped")
 			gmap, _ := stateutil.ParseGrouped(groupedVal)
-			folderFiles, ferr := stateutil.GitFolderFiles(ctx, e.RepoRoot, e.Environ, raftItem.Dir, false)
+			var folderFiles map[string]string
+			var ferr error
+			if staged != nil {
+				folderFiles, ferr = stateutil.FolderFilesOnDisk(local, raftItem.Dir)
+			} else {
+				folderFiles, ferr = stateutil.GitFolderFiles(ctx, e.RepoRoot, e.Environ, raftItem.Dir, false)
+			}
 			if ferr != nil {
 				return nil, ferr
 			}
@@ -587,6 +617,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 		if _, verr := validateAndBuild(initBus); verr != nil {
 			return stateutil.CLIFail(verr.Error())
 		}
+		var members []gitx.TreeChange
 		for _, m := range moved {
 			item, gerr := tracker.Get(m.id)
 			if gerr != nil {
@@ -594,6 +625,27 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			}
 			if werr := tracker.SetFront(item.Doc, "status", value); werr != nil {
 				return stateutil.EngineErr(werr)
+			}
+			if staged == nil || staged.Meta.Kind != plumbing.KindRaft {
+				continue
+			}
+			text, rerr := os.ReadFile(filepath.Join(local, filepath.FromSlash(item.Doc)))
+			if rerr != nil {
+				return stateutil.EngineErr(rerr)
+			}
+			if m.id == id {
+				// the raft's own document is on the stage's disk
+				if werr := os.WriteFile(filepath.Join(staged.Dir, filepath.FromSlash(item.Doc)), text, 0o644); werr != nil {
+					return stateutil.EngineErr(werr)
+				}
+				continue
+			}
+			// a member lives in refs/zn/stage/<R-id> alone
+			members = append(members, gitx.TreeChange{Path: item.Doc, Content: text, Mode: "100644"})
+		}
+		if staged != nil && len(members) > 0 {
+			if _, cerr := stateutil.CommitToStage(ctx, e.Environ, *staged, members, fmt.Sprintf("tracker: %s %s", id, to)); cerr != nil {
+				return cerr
 			}
 		}
 	} else {

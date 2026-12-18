@@ -246,6 +246,17 @@ func EnsureStage(ctx context.Context, mainRoot string, env []string, kind Kind, 
 	if meta.Kind != kind && !(meta.Kind == KindCapture && kind == KindPrep) {
 		return StageMeta{}, "", fmt.Errorf("%s has a %s stage open, not a %s one: land it, or ./zn stage drop %s", id, meta.Kind, kind, id)
 	}
+	if meta.Kind != kind {
+		// a capture's stage goes on as the design's: the same folder, now landed as a prep
+		meta.Kind = kind
+		raw, err := EncodeStageMeta(meta)
+		if err != nil {
+			return StageMeta{}, "", err
+		}
+		if err := os.WriteFile(filepath.Join(dir, StageMetaFile), raw, 0o644); err != nil {
+			return StageMeta{}, "", err
+		}
+	}
 	fresh, err := FreshMain(ctx, mainRoot, env)
 	if err != nil {
 		return meta, dir, nil // offline: the stage stands as it is

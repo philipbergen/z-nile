@@ -42,6 +42,11 @@ const UsageText = `usage: ./zn <command> ...
                                                 (--carry: edit this tree only, landed by the branch's pull request)
   sync [--fetch | --sync-board]                 bring origin/main into this checkout (--fetch: update origin/main only; --sync-board: wait for board refresh)
   land [-m <message>]                           in a capture worktree: merge origin/main, run the gate, push the capture to main
+  land --capture|--prep|--raft <id> [-m <message>]
+                                                land an item's stage (.cache/plumbing/<id>/) on origin/main: merge-tree
+                                                onto fresh main, check what the step may change, push; no pull request
+  stage <id> [--kind capture|prep|raft]         open (or reuse) an item's worktree-free stage, .cache/plumbing/<id>/
+  stage status <id> | stage drop <id>           show an item's stage, or drop it and refs/zn/stage/<id>
   stamp <state>                                 print a fresh status stamp (diagnostics)
   run [--time S] [--cpu S] -- <command>         run a command that stops at its limits, when it ends and when you do
                                                 (the bounded runner, z-nile/lib/bounded.pl; started before this engine)
