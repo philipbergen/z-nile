@@ -19,3 +19,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 20:25	2 specs	0	0	test			7.943	6.128		7.943	tokens,ai
 2026-12-18 20:25	26 runs	0	0	other			277.830	221.894			tokens,ai
 2026-12-18 20:25	f0618: staged zn check and promote-check (the .check-staged.sh copy from ZN_STAGE_ROOT, LintStagedCheck, the own-folder refusal, a throwaway clone with repo-fence over the promoted specs); ac.sh resolves a staged check.sh's home; guard tables (plumbing preserved, ZN_STAGE_DIR/ZN_STAGE_ROOT step and isolated vars, reviewed .cache lines); Git 2.38 in SETUP.md; skill docs; live watch files	387	8	build							tokens,wall,cpu,ai
+2026-12-18 20:25	2 runs	0	0	other			1.827	0.139			tokens,ai
+2026-12-18 20:25	f0618: the staged check tests run in parallel (modtest's rule)	3	0	build							tokens,wall,cpu,ai

@@ -8,6 +8,7 @@ import (
 )
 
 func TestOwnFolderRefusesALiteralPath(t *testing.T) {
+	t.Parallel()
 	dir := ".trackers/z-nile/issues/c0663"
 	for _, text := range []string{
 		`test -d "$ZN_ROOT/.trackers/z-nile/issues/c0663/acceptance"`,
@@ -27,6 +28,7 @@ func TestOwnFolderRefusesALiteralPath(t *testing.T) {
 }
 
 func TestStagedScriptSwapsTheBootstrapOnce(t *testing.T) {
+	t.Parallel()
 	text := "#!/usr/bin/env bash\n" + bootstrap + "\ncheck \"AC1\" true\n"
 	got, err := stagedScript(text, "check.sh")
 	if err != nil {
@@ -43,6 +45,7 @@ func TestStagedScriptSwapsTheBootstrapOnce(t *testing.T) {
 }
 
 func TestOverlayLeavesTheStagedCopyOut(t *testing.T) {
+	t.Parallel()
 	from, dest := t.TempDir(), filepath.Join(t.TempDir(), "item")
 	for name, body := range map[string]string{"check.sh": "a", ".check-staged.sh": "b", "acceptance/x.spec.luau": "c"} {
 		p := filepath.Join(from, filepath.FromSlash(name))
