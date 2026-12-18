@@ -34,3 +34,9 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 07:42	1 spec	0	0	test			2.636	1.943		2.636	tokens,ai
 2026-12-18 07:42	1 spec	0	0	test			0.434	0.434		0.434	tokens,ai
 2026-12-18 07:42	1 spec	0	0	test			0.421	0.430		0.421	tokens,ai
+2026-12-18 07:48	1 spec	0	0	test			9.783	2.871		9.783	tokens,ai
+2026-12-18 07:48	1 spec	0	0	test			10.639	2.888		10.639	tokens,ai
+2026-12-18 07:48	51 specs	0	0	test			8.559	3.170		8.559	tokens,ai
+2026-12-18 07:49	affected	0	0	test			21.360	14.456		21.360	tokens,ai
+2026-12-18 07:53	3 runs	0	0	other			36.858	11.899			tokens,ai
+2026-12-18 07:55	R0333: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
