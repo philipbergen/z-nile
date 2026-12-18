@@ -13,7 +13,7 @@ check "AC1: the hook wrappers run the built zn hook (else the shim) with no lune
 	lune run tests/run -- "$A/hooks-routing.spec.luau"
 check "AC2: zn list makes no audit call, spawns no git in-repo, keeps its filters and errors, parses with cli.FrontBlock only, and serves unchanged documents from its stat-validated cache" \
 	lune run tests/run -- "$A/fast-list.spec.luau"
-check "AC3: LocalGitPlaces, Locate, gitRepoTop and gitCommonDir spawn no git on found or no repository, ask git when they cannot judge, and isInRepoTracker keeps every f0428 refusal through the index reader" \
+check "AC3: LocalGitPlaces, gitRepoTop and gitCommonDir spawn no git on found or no repository, Locate none where no external tracker is, all ask git when they cannot judge, and isInRepoTracker keeps every f0428 refusal through the index reader" \
 	lune run tests/run -- "$A/fast-locate.spec.luau"
 # the promoted c0191 and c0524 specs c0611 narrows, found by id (compaction may renumber c0524)
 check "AC4: Go quality gates, restated docs, cache list and fence allow list, and the narrowed promoted c0191 and c0524 specs exist, are pinned whole and pass" \
