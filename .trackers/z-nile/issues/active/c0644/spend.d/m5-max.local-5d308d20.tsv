@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-17 22:29	1 run	0	0	other			0.016	0.012			tokens,ai
+2026-12-17 22:35	1 run	0	0	other			9.920	0.163			tokens,ai
+2026-12-17 22:35	c0644: template-based parallel porttest in both copies	1172	130	build							tokens,wall,cpu,ai
+2026-12-17 22:44	affected	0	0	test			555.478	44.925		555.478	tokens,ai
+2026-12-18 03:06	2 runs	0	0	other			5.349	0.097			tokens,ai
+2026-12-18 03:09	static	0	0	test			173.249	8.041		173.249	tokens,ai
+2026-12-18 03:12	static	0	0	test			69.765	152.963		69.765	tokens,ai
+2026-12-18 03:12	1 spec	0	0	test			3.164	2.490		3.164	tokens,ai
+2026-12-18 03:12	1 spec	0	0	test			3.475	2.625		3.475	tokens,ai
+2026-12-18 03:12	1 spec	0	0	test			3.558	2.620		3.558	tokens,ai
+2026-12-18 03:12	1 spec	0	0	test			5.730	4.260		5.730	tokens,ai
+2026-12-18 03:10	2 runs	0	0	other			1.443	0.967			tokens,ai
+2026-12-18 03:12	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
