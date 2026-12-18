@@ -1,0 +1,7 @@
+- final-review-001 F1 (erred zz-test, upstream z-design): one-off: the fixture environment dropped the step's variables but kept the CLI session's, which a dispatched agy step carries into a fixture's ./zn commit
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: the dispatcher's landing ran through RunBounded, whose deadline variable marks a probe that znlive refuses to serve
+- final-review-001 F3 (erred zz-execute, upstream z-design): one-off: the first enqueue swallowed origin's unread main and queued a slot that could never verify
+- final-review-001 F4 (erred zz-execute, upstream z-design): one-off: done's gate took origin's main for the base it built on, which a train slot behind another is not
+- final-review-001 F5 (erred zz-execute): one-off: a dead branch left after review 002 F4 and a lock re-taken without re-checking Close
+- note ws-R0338 (erred zz-execute): zz-execute/restack-takes-own-commit-pushes-for-foreign
+- note R0338 restack onto bf7d89d2c (erred zz-execute): a clean textual resolution still failed go build on merge-tree names f0618 had landed in parallel; zz-execute/run-every-hand-merged-hunk (note added)

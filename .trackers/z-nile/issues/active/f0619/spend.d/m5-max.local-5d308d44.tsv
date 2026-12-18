@@ -43,6 +43,8 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 20:14	affected	0	0	test			206.907	7.453		206.907	tokens,ai
 2026-12-18 20:15	2 runs	0	0	other			3.660	4.906			tokens,ai
 2026-12-18 20:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 20:17	1 run	0	0	other			2.763	5.765			tokens,ai
+2026-12-18 20:18	d0668: hot index tests opt in with ZN_LIVE= (the fence exports ZN_LIVE=off)	2	2	build							tokens,wall,cpu,ai
 2026-12-18 20:21	static	0	0	test			208.514	7.758		208.514	tokens,ai
 2026-12-18 20:22	static	0	0	test			59.677	7.422		59.677	tokens,ai
 2026-12-18 20:23	static	0	0	test			47.534	7.628		47.534	tokens,ai
@@ -73,6 +75,18 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 20:44	1 spec	0	0	test			4.199	2.177		4.199	tokens,ai
 2026-12-18 20:44	2 specs	0	0	test			2.928	2.026		2.928	tokens,ai
 2026-12-18 20:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 20:48	affected	0	0	test			233.063	8.059		233.063	tokens,ai
+2026-12-18 20:51	2 specs	0	0	test			3.492	2.374		3.492	tokens,ai
+2026-12-18 20:52	affected	0	0	test			58.318	15.281		58.318	tokens,ai
+2026-12-18 20:54	affected	0	0	test			116.333	14.338		116.333	tokens,ai
+2026-12-18 20:56	affected	0	0	test			122.990	14.921		122.990	tokens,ai
+2026-12-18 20:57	affected	0	0	test			55.774	16.064		55.774	tokens,ai
+2026-12-18 20:57	affected	0	0	test			3.034	3.963		3.034	tokens,ai
+2026-12-18 20:58	R0338: addressed during execution (d0668)	0	0	deliver							tokens,wall,cpu,ai
+2026-12-18 20:58	affected	0	0	test			6.008	5.403		6.008	tokens,ai
+2026-12-18 21:01	affected	0	0	test			3.330	4.001		3.330	tokens,ai
+2026-12-18 21:27	15 runs	0	0	other			171.609	446.511			tokens,ai
+2026-12-18 21:28	R0338: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
 2026-12-18 21:33	8 runs	0	0	other			58.343	71.527			tokens,ai
 2026-12-18 21:33	R0338: final-review-001 F1-F5 (step vars out of fixtures, no inherited deadline for the landing, unavailable train on an unread main, train slot gate --base, dead push branch and Report after Close)	134	20	code-review							tokens,wall,cpu,ai
 2026-12-18 21:34	6 runs	0	0	other			17.066	11.554			tokens,ai
@@ -85,3 +99,21 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 21:43	1 spec	0	0	test			3.803	1.830		3.803	tokens,ai
 2026-12-18 21:43	3 specs	0	0	test			3.470	2.102		3.470	tokens,ai
 2026-12-18 21:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 21:49	4 runs	0	0	other			0.081	0.057			tokens,ai
+2026-12-18 21:49	R0338: final-refute-001, harvest, trace for the restacked top layer, lesson on restack and ./zn commit pushes	11	0	code-review							tokens,wall,cpu,ai
+2026-12-18 21:51	static	0	0	test			92.890	8.019		92.890	tokens,ai
+2026-12-18 21:51	1 spec	0	0	test			2.516	1.932		2.516	tokens,ai
+2026-12-18 21:51	1 spec	0	0	test			2.548	1.901		2.548	tokens,ai
+2026-12-18 21:51	1 spec	0	0	test			2.942	2.210		2.942	tokens,ai
+2026-12-18 21:51	1 spec	0	0	test			4.186	2.157		4.186	tokens,ai
+2026-12-18 21:51	R0338: trace names the refinished top layer	0	0	code-review							tokens,wall,cpu,ai
+2026-12-18 22:03	affected	0	0	test			246.485	16.557		246.485	tokens,ai
+2026-12-18 22:05	affected	0	0	test			2.833	3.544		2.833	tokens,ai
+2026-12-18 22:09	2 specs	0	0	test			2.914	1.906		2.914	tokens,ai
+2026-12-18 22:12	R0338: final-review-002	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-18 23:39	affected	0	0	test			8.692	18.574		8.692	tokens,ai
+2026-12-18 23:41	2 specs	0	0	test			3.271	2.192		3.271	tokens,ai
+2026-12-18 23:44	affected	0	0	test			147.549	14.849		147.549	tokens,ai
+2026-12-18 23:28	1 run	0	0	other			4400.734	65.781			tokens,ai
+2026-12-18 23:45	R0338: trace names the restacked top layer and gitx/mergetree.go	0	0	deliver							tokens,wall,cpu,ai
+2026-12-18 23:50	R0338: lesson note on the restack's duplicate merge-tree reader	1	0	deliver							tokens,wall,cpu,ai
