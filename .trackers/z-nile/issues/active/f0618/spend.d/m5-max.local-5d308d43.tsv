@@ -6,3 +6,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 19:39	f0618: capture, prep and raft from the main checkout: land --capture|--prep|--raft, stagegate, staged idea/guess/lessons, raft commands on a stage	1308	137	build							tokens,wall,cpu,ai
 2026-12-18 19:47	4 runs	0	0	other			32.298	2.466			tokens,ai
 2026-12-18 19:48	f0618: the broker lands a staged prep or raft (brokerLand), refuses a plain readying; the tripwire's own-target rule and IsValidDraftToReadyPrep	413	48	build							tokens,wall,cpu,ai
+2026-12-18 19:58	6 runs	0	0	other			269.512	1.595			tokens,ai
+2026-12-18 19:58	f0618: tracker-only dispatch steps work from the main checkout in their stage; staged gate, open bullets and unchallenged captures in the chain; stage-aware prompt (G22)	212	40	build							tokens,wall,cpu,ai

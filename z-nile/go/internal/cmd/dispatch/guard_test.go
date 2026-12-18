@@ -214,6 +214,7 @@ func TestStepEnvironment(t *testing.T) {
 		"ZN_CLI": "claude", "ZN_DISPATCH_CLI": "claude", "ZN_ACTOR": "agent:claude-heavy effort high", "ZN_PUBLISH_BROKER": home + "/broker",
 		"GH_TOKEN": "agent-token", "GITHUB_TOKEN": "agent-token", "GH_CONFIG_DIR": home + "/gh", "GH_PROMPT_DISABLED": "1", "GIT_TERMINAL_PROMPT": "0",
 		"SSH_AUTH_SOCK": "", "CLAUDE_CODE_SESSION_ID": "", "GROK_SESSION_ID": "", "KIMI_SESSION_ID": "", "ANTIGRAVITY_CONVERSATION_ID": "",
+		"ZN_STAGE_DIR": r.main + "/.cache/plumbing/c0010", "ZN_STAGE_ROOT": r.main,
 		"GIT_CONFIG_COUNT": "3", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_KEY_1": "credential.helper", "GIT_CONFIG_VALUE_1": "", "GIT_CONFIG_KEY_2": "credential.helper",
 	} {
 		if value := cli.EnvLookup(req.Env, name); value != want {
@@ -226,7 +227,7 @@ func TestStepEnvironment(t *testing.T) {
 	if helper := cli.EnvLookup(req.Env, "GIT_CONFIG_VALUE_2"); !strings.Contains(helper, "$ZN_AGENT_GH_TOKEN") || strings.Contains(helper, "agent-token") {
 		t.Errorf("git's credential helper is %q", helper)
 	}
-	if cli.EnvLookup(req.Env, "ZN_PUBLISH_TOKEN") == "" || req.Cwd != r.main+"/.worktree/prep-item-c0010" || req.Cap != 5000 || req.StallSeconds != 60 {
+	if cli.EnvLookup(req.Env, "ZN_PUBLISH_TOKEN") == "" || req.Cwd != r.main || req.Cap != 5000 || req.StallSeconds != 60 {
 		t.Errorf("the request: %+v", req)
 	}
 }

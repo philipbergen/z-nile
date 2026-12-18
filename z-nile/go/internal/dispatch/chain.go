@@ -96,6 +96,9 @@ type Facts struct {
 	Uncovered   []string // the findings no lesson names
 	AutoMerge   []string // the gates the dispatcher may merge
 	Description string   // the words of `dispatch new`
+	Idea        string   // its idea: key on origin/main
+	StagedGate  string   // prep or raft: the item stands prepared in a stage that auto_merge leaves to a human (f0618)
+	StagedID    string   // the staged item that waits: the issue, or the raft its z-raft made
 }
 
 // Action is the next thing the chain does.
@@ -216,6 +219,12 @@ func stopFirst(f Facts) (a Action, stopped bool) {
 	if len(f.OpenHuman) > 0 {
 		return stop(ExitUser, "needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then ./zn dispatch retry %[1]s", f.ID, strings.Join(f.OpenHuman, ", ")), true
 	}
+	if f.StagedGate != "" && (f.Last == nil || f.Last.Outcome != OutcomeTripwire) {
+		if f.StagedGate == GateRaft {
+			return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves raft to a human: run ./zn land --raft %[1]s", f.StagedID), true
+		}
+		return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves prep to a human: run ./zn land --prep %[1]s, then ./zn approve %[1]s", f.StagedID), true
+	}
 	if f.Last == nil {
 		return Action{}, false
 	}
@@ -260,6 +269,10 @@ func nextIssue(f Facts) Action {
 		return stop(ExitDone, "%s is closed (won't do): nothing to run", f.ID)
 	case f.Raft != "" && (f.Where == "active" || f.Status == "prepared"):
 		return run(StepFollow, f.Raft)
+	case f.Status == "new" && f.Idea == "unchallenged" && f.Last != nil && f.Last.Step == "z-ticket":
+		return stop(ExitDone, "%[1]s is captured; its idea is not challenged yet, so z-design waits: ./zn idea %[1]s, then ./zn dispatch %[1]s", f.ID)
+	case f.Status == "new" && f.Idea == "unchallenged":
+		return stop(ExitFailure, "%[1]s's idea is not challenged yet, so z-design cannot claim it: ./zn idea %[1]s first", f.ID)
 	case f.Status == "new" || f.Status == "preparing" && f.OwnClaim:
 		if f.PR != nil {
 			return gate(f, GatePrep, *f.PR)
