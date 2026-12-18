@@ -471,13 +471,10 @@ func modelguard(repo string) {
 	for _, act := range []string{"idea", "idea-challenge", "approve"} {
 		expect(!g.Delegated("agy", act), "agy hands on %s", act)
 	}
-	// f0661 override: grok rotates through several families as agent does (the same agent-host binary), so it hands on
-	// what agent hands on; claude and kimi still hand on nothing
-	for _, cli := range []string{"claude", "kimi"} {
+	for _, cli := range []string{"claude", "grok", "kimi"} {
 		expect(!g.Delegated(cli, "code"), "%s hands on code", cli)
 	}
 	expect(g.Delegated("agent", "code") && !g.Delegated("agent", "idea") && !g.Delegated("agent", "approve"), "agent's hand-on set")
-	expect(g.Delegated("grok", "code") && !g.Delegated("grok", "idea") && !g.Delegated("grok", "approve"), "grok's hand-on set")
 }
 
 // == agy-config.spec.luau (c0492 AC1)

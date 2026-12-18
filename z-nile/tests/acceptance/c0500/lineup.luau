@@ -224,20 +224,6 @@ func reviewOf(layer g.ModelsLayer, cli string) (map[string]g.Setting, bool) {
 	return r, ok
 }
 
-// f0661 override: a level written as a list rotates, so an activity with no ticket (turn 0) resolves the entry at its
-// ordinal (its index in g.Activities) mod the list's length, and an alias resolves the first; picked returns that entry,
-// its 1-based place and the list's length
-func picked(e g.Setting, act string) (g.Setting, int, int) {
-	all := append([]g.Setting{e}, e.Rest...)
-	i := 0
-	if act != "" {
-		i = slices.Index(g.Activities, act) % len(all)
-	}
-	one := all[i]
-	one.Rest = nil
-	return one, i + 1, len(all)
-}
-
 // --- the checks, one per promoted spec of c0500 ---
 
 // c0474/pin-scope: the frozen snapshot and its pin, the pin rendered again from it, root's structural scope, and the
@@ -294,8 +280,10 @@ func pinScope(repo string) {
 	expect(hasGX && gx.Model != "" && gx.Model == ax.Model, "grok.xlight %q is not agent's %q", gx.Model, ax.Model)
 	gl, hasGL := entryOf(root, "grok", "light")
 	expect(hasGL && gl.Model != "", "grok.light missing")
-	// f0661 override: grok rotates by activity like agy and agent, so it may set heavy and ultra (the pin that it does
-	// not is dropped)
+	for _, alias := range []string{"heavy", "ultra"} {
+		_, has := entryOf(root, "grok", alias)
+		expect(!has, "grok.%s is set", alias)
+	}
 	_, agentReview := root.CLIs["agent"]["review"]
 	expect(!agentReview, "agent has a review table")
 	for _, alias := range []string{"xlight", "light", "ultra"} {
@@ -353,20 +341,14 @@ func pinScope(repo string) {
 	}
 }
 
-// the one line `./zn model` prints for a resolution (model.Line), and the one c0492 built from the table's entry (f0661
-// override: the entry the rotation picks at turn 0, and ` entry=<i>/<n>` at the end when the level is a list of several)
-func expectedLine(act, lvl, cli, alias string, whole g.Setting) string {
-	e, i, n := picked(whole, act)
+// the one line `./zn model` prints for a resolution (model.Line), and the one c0492 built from the table's entry
+func expectedLine(act, lvl, cli, alias string, e g.Setting) string {
 	ctx := "-"
 	if e.Context > 0 {
 		ctx = strconv.Itoa(e.Context)
 	}
-	line := fmt.Sprintf("activity=%s level=%s cli=%s alias=%s model=%s effort=%s context=%s subagent=%s",
+	return fmt.Sprintf("activity=%s level=%s cli=%s alias=%s model=%s effort=%s context=%s subagent=%s",
 		dash(act), dash(lvl), cli, alias, e.Model, dash(e.Effort), ctx, model.SubagentWord(cli, e.Model))
-	if n > 1 {
-		line += fmt.Sprintf(" entry=%d/%d", i, n)
-	}
-	return line
 }
 
 // what `./zn model <activity> --risk <level>` prints on cli for a session on session (no item, so no authors)
@@ -536,8 +518,7 @@ func activitiesCaps(repo string) {
 	}
 	deliver("idea", "claude", "grok", "agent", "agy")
 	deliver("idea-challenge", "claude", "grok", "agent", "agy")
-	// f0661 override: grok sets heavy and ultra (it rotates by activity like agy and agent), so it delivers design too
-	deliver("design", "claude", "grok", "agent", "kimi", "agy")
+	deliver("design", "claude", "agent", "kimi", "agy")
 	gx, hasGX := entryOf(root, "grok", "xlight")
 	ax, _ := entryOf(root, "agent", "xlight")
 	expect(hasGX && gx.Model != "" && gx.Model == ax.Model, "grok.xlight %q is not agent's %q", gx.Model, ax.Model)
@@ -545,6 +526,10 @@ func activitiesCaps(repo string) {
 	expect(hasGL && gl.Model != "", "grok.light missing")
 	s, _, err := g.ResolveAlias(layers, "grok", "light")
 	expect(err == nil && s != nil, "grok light does not resolve")
+	for _, alias := range []string{"heavy", "ultra"} {
+		_, has := entryOf(root, "grok", alias)
+		expect(!has, "grok.%s is set", alias)
+	}
 	for _, alias := range []string{"xlight", "light", "ultra"} {
 		_, has := entryOf(root, "kimi", alias)
 		expect(!has, "kimi.%s is set", alias)

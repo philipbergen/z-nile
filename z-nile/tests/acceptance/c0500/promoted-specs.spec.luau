@@ -285,10 +285,9 @@ return t.spec("c0500 AC1: promoted acceptance specs are invariant to root model 
 		t.expect(runSpec(repo, SPECS[2], true).ok).toBe(false)
 
 		-- 4. Dropping grok.light fails activities-caps and pin-scope
-		-- f0661 override: grok.light may be a list now, so the line dropped is whatever `light = ` line [clis.grok] holds
-		local noGrokLight, dropped =
-			string.gsub(realModels, "(\n%[clis%.grok%]\n.-)\nlight = [^\n]*", "%1", 1)
-		t.expect(dropped).toBe(1)
+		local noGrokLight = (
+			string.gsub(realModels, 'light = { model = "grok%-4%.7", effort = "high" }\n', "")
+		)
 		commitModels(repo, noGrokLight)
 		t.expect(runSpec(repo, SPECS[5], true).ok).toBe(false)
 		t.expect(runSpec(repo, SPECS[1], true).ok).toBe(false)

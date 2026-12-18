@@ -158,6 +158,9 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 			[".trackers/z-nile/issues/f0013/f0013.md"] = doc("f0013", "raft: R0020\n"),
 			[".trackers/z-nile/issues/c0004/c0004.md"] = doc("c0004", "raft: R0020\n"),
 			[".trackers/z-nile/issues/f0021/f0021.md"] = doc("f0021", "raft: \n"),
+			-- a closer models file gives grok one model for f0031 alone
+			[".trackers/z-nile/issues/f0031/f0031.md"] = doc("f0031", "raft: \n"),
+			[".trackers/z-nile/issues/f0031/.models.toml"] = '[clis.grok]\nxlight = "gemini-4-neon"\nlight = "gemini-4-neon"\nheavy = "gemini-4-neon"\nultra = "gemini-4-neon"\n',
 			[".trackers/z-nile/rafts/R0020/R0020.md"] = doc("R0020", "issues: [f0013, c0004]\n"),
 		})
 		fs.writeFile(`{f.main}/.f0661-seeded`, "seeded\n")
@@ -240,6 +243,9 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 			zn({ "model", "idea-challenge", "--for", "f0021", "--cli", "agy" }, agyOn("gemini-4-neon-medium"))
 		t.expect(ok).toBe(false)
 		t.expect(has(err, "waiting for a worker with idea-challenge/normal")).toBe(true)
+		-- the line names the ticket's pick, not turn 0's (which is the session's own model)
+		t.expect(has(err, "agy running claude-sonnet-5-5-medium")).toBe(true)
+		t.expect(has(err, "agy running gemini-4-neon-medium")).toBe(false)
 		-- f0013 is (1 + 13) mod 2 = 0 too; c0004 is (1 + 4) mod 2 = 1 (neon-medium)
 		ok, out, err =
 			zn({ "model", "idea-challenge", "--for", "c0004", "--cli", "agy" }, agyOn("gemini-4-neon-medium"))
@@ -262,5 +268,43 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 		t.assert(ok, err)
 		t.expect(has(out, "design/normal")).toBe(true)
 		t.expect(has(out, "idea-challenge/normal")).toBe(true)
+	end)
+	it("the lifecycle guard holds a grok session to its ticket's pick", function()
+		local wt = `{f.main}/.worktree/f0661-guard`
+		fixture.git(f.main, { "worktree", "add", "-q", "-b", "f0661-guard", wt, "HEAD" })
+		local function zw(args: { string }, extra: { [string]: string }): (boolean, string, string)
+			local env: { [string]: string } = { PATH = process.env.PATH or "/usr/bin:/bin", HOME = process.env.HOME or "" }
+			for k, v in CLEAN do
+				env[k] = v
+			end
+			for k, v in extra do
+				env[k] = v
+			end
+			local r = process.exec(`{wt}/zn`, args, { cwd = wt, env = env })
+			return r.ok, r.stdout, r.stderr
+		end
+		-- design normal on grok heavy [opus, neon]: f0021 is (2 + 21) mod 2 = 1, gemini-4-neon
+		local ok, out, err = zw({ "status", "f0021", "preparing" }, grokOn("claude-opus-5-5"))
+		t.expect(ok).toBe(false)
+		t.expect(has(out .. err, "this grok session runs claude-opus-5-5")).toBe(true)
+		t.expect(has(out .. err, "gemini-4-neon")).toBe(true)
+		t.expect(has(out .. err, "./zn dispatch z-design f0021 --cli grok")).toBe(true)
+		-- two CLIs' session variables and no ZN_CLI: refused, never waved through
+		local clash = grokOn("gemini-4-neon")
+		clash.CLAUDE_CODE_SESSION_ID = "f0661-claude"
+		ok, out, err = zw({ "status", "f0021", "preparing" }, clash)
+		t.expect(ok).toBe(false)
+		t.expect(has(out .. err, "GROK_SESSION_ID")).toBe(true)
+		-- grok with one model for f0031: the session file is still read, and a missing one is named as grok's
+		local missing = grokOn("gemini-4-neon")
+		missing.GROK_SESSION_ID = "f0661-none"
+		ok, out, err = zw({ "status", "f0031", "preparing" }, missing)
+		t.expect(ok).toBe(false)
+		t.expect(has(out .. err, "grok session")).toBe(true)
+		t.expect(has(out .. err, "ANTIGRAVITY")).toBe(false)
+		-- on the pick the guard says nothing
+		ok, out, err = zw({ "status", "f0021", "preparing" }, grokOn("gemini-4-neon"))
+		t.expect(has(out .. err, "grok session runs")).toBe(false)
+		t.expect(has(out .. err, "model guard")).toBe(false)
 	end)
 end)
