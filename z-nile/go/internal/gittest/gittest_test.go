@@ -54,7 +54,7 @@ func TestNoBackgroundMaintenance(t *testing.T) {
 // A test run inside a dispatched step reaches neither the run's broker, which would take its publish for the step's, nor the agent's credential.
 // serial: changes the process's environment (t.Setenv)
 func TestEnvDropsTheStep(t *testing.T) {
-	names := []string{"ZN_PUBLISH_BROKER", "ZN_PUBLISH_TOKEN", "ZN_DISPATCH", "ZN_DISPATCH_DIR", "ZN_AGENT_GH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"}
+	names := []string{"ZN_PUBLISH_BROKER", "ZN_PUBLISH_TOKEN", "ZN_DISPATCH", "ZN_DISPATCH_DIR", "ZN_AGENT_GH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "ZN_STAGE_DIR", "ZN_STAGE_ROOT"}
 	for _, name := range names {
 		t.Setenv(name, "the-step's")
 	}

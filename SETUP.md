@@ -17,6 +17,8 @@ z-nile/setup.sh
 | Go 1.24 or newer (`go`) | `brew install go` | distro packages, or go.dev/dl. Required: `./zn` is a short shell script that builds the `zn` program from `z-nile/go/` into `.cache/bin/zn` on first use and again whenever its Go sources change, then runs it. Go also builds and tests the live layer (`./zn live build`). Without Go and without a built `.cache/bin/zn`, `./zn` cannot run and the gate fails with one line naming this file |
 | Node.js (`node`) | `brew install node` | distro packages; preinstalled on GitHub runners. z-nile's gate needs it: whenever the gate picks z-nile its `app page (node)` stage runs the app page's checks in node (f0578), and the raft board's page script is tested under node (`z-nile/tests/acceptance/c0042/smoke.spec.luau`) |
 
+Git must be 2.38 or newer (f0618). The tracker-only transitions (capture, prep, raft, approve, rework and close) run from the main checkout without a `.worktree/` checkout: they stage an item under `.cache/plumbing/<id>/` and land it on `origin/main` with `git merge-tree --write-tree --merge-base`, which older Git lacks. `./zn doctor` names an older Git. Apple's command-line tools and current distro packages are newer; on an older Linux distribution, install Git from its backports or git-scm.com.
+
 ## What `z-nile/setup.sh` does
 1. **Rokit** (the toolchain manager, v1.2.0): downloads the prebuilt release asset with `gh release download -R rojo-rbx/rokit`, then runs `rokit self-install`.
    - This installs to `~/.rokit/bin` and adds `. "$HOME/.rokit/env"` to your shell profile.

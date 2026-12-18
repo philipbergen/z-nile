@@ -15,10 +15,21 @@ import (
 	"znile/internal/store"
 )
 
-// RunPromoteCheck executes `./zn promote-check <R-id|issue-id>` and returns its exit code.
+// RunPromoteCheck executes `./zn promote-check <R-id|issue-id>` and returns its exit code. A staged item's runs in a
+// throwaway clone with its stage laid over it (f0618).
 func RunPromoteCheck(ctx context.Context, env guardutil.Env, args []string) int {
 	e := env.Normalized()
 	pos, _ := cli.ParseFlags(args, nil)
+	if len(pos) > 0 && pos[0] != "" {
+		if st, item, found, err := stagedItem(ctx, e, pos[0]); err != nil {
+			return stateutil.WriteErr(e.Stderr, "promote-check", err)
+		} else if found {
+			if err := promoteStaged(ctx, e, st, item); err != nil {
+				return stateutil.WriteErr(e.Stderr, "promote-check", err)
+			}
+			return 0
+		}
+	}
 	if err := runPromoteCheck(ctx, e, pos); err != nil {
 		return stateutil.WriteErr(e.Stderr, "promote-check", err)
 	}

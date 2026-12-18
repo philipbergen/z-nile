@@ -161,6 +161,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['for f in "$1/.cache/bin/zn" "${ZN_GO_BIN:-}" "${ZN_PREBUILT_ZN:-}"; do'] = "a read: whether a built ./zn binary is there (c0524); writes nothing",
 		['echo "check.sh: ./zn needs Go 1.24 or newer to build (SETUP.md), or a built .cache/bin/zn" >&2'] = "a message",
 	},
+	["z-nile/lib/ac.sh"] = {
+		["[[ $_ac_rel == .cache/plumbing/*/* ]] && _ac_rel=${_ac_rel#.cache/plumbing/*/} # f0618: a staged check.sh resolves its home as the tracked one"] = "f0618: a staged check.sh under .cache/plumbing/<id>/ takes the tracked one's project home; a string match on a path, writes nothing",
+	},
 	["z-nile/lib/goenv.sh"] = {
 		["local base=${XDG_CACHE_HOME:-$HOME/.cache}"] = "user cache root under HOME/.cache/zn/go-build for shared GOCACHE (c0609); checked for symlinks and probed before use, else falls back",
 	},
@@ -304,6 +307,8 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/cmd/stateutil/render.go"] = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
 		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
+		["land an item's stage (.cache/plumbing/<id>/) on origin/main: merge-tree"] = "f0618: usage text naming the stage folder",
+		["stage <id> [--kind capture|prep|raft]         open (or reuse) an item's worktree-free stage, .cache/plumbing/<id>/"] = "f0618: usage text naming the stage folder",
 	},
 	["z-nile/go/internal/cmd/staticcache/staticcache.go"] = {
 		['resolved = ".cache/globalTypes.d.luau"'] = "c0614: read-only SHA-256 hash of the downloaded globalTypes definitions; writes nothing",
@@ -319,6 +324,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/cmd/work/livecall.go"] = {
 		['bin = filepath.Join(root, ".cache", "bin", "znlive")'] = "the live layer's binary (f0424), only run, never written: gobuild.sh builds it",
+	},
+	["z-nile/go/internal/dispatch/prompt.go"] = {
+		[ [=[stage := "the stage its command opens under `.cache/plumbing/<id>/` (`./zn idea <id>` or `./zn stage <id>` for an issue, `./zn new raft` prints a raft's)"]=] ] = "f0618: prompt text naming where a staged step works; writes nothing",
 	},
 	["z-nile/go/internal/host/front.go"] = {
 		['func (t *Tracker) HooksDir() string { return filepath.Join(t.Dir, ".cache", "nohooks") }'] = "f0428: an empty folder the host's git calls use for hooks, made by plainFolders after a link check",
@@ -349,6 +357,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/livecmd/serve.go"] = {
 		["root = filepath.Dir(filepath.Dir(real)) // the default state folder is <root>/.cache/live"] = "a comment after code; the line computes a root from a real path and writes nothing",
+	},
+	["z-nile/go/internal/plumbing/meta.go"] = {
+		['StageDirRel = ".cache/plumbing"'] = "f0618: the stages' folder under the main checkout's .cache, kept by the sweep (plumbing is a preserved name); EnsureStage writes an item's own files there, never a fixture",
 	},
 	["z-nile/go/internal/proofcache/proofcache.go"] = {
 		['fb := filepath.Join(mainRoot, ".cache", "globalTypes.d.luau")'] = "c0613: read-only linked-worktree fallback SHA-256 hash of the main checkout's globalTypes definitions; writes nothing",

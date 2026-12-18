@@ -10,3 +10,12 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 19:58	f0618: tracker-only dispatch steps work from the main checkout in their stage; staged gate, open bullets and unchallenged captures in the chain; stage-aware prompt (G22)	212	40	build							tokens,wall,cpu,ai
 2026-12-18 20:09	12 runs	0	0	other			383.457	3.592			tokens,ai
 2026-12-18 20:09	f0618: c0594 goldens and case files in lockstep (staged design worker, legacy PR worker, staged risky draft); a worktree's command reads its own checkout; the dispatcher's own gate merges pass the own-target rule; zn stage names its full base	315	213	build							tokens,wall,cpu,ai
+2026-12-18 20:23	9 specs	0	0	test			40.544	3.778		40.544	tokens,ai
+2026-12-18 20:24	4 specs	0	0	test			2.213	1.770		2.213	tokens,ai
+2026-12-18 20:24	1 spec	0	0	test			2.316	1.959		2.316	tokens,ai
+2026-12-18 20:24	4 specs	0	0	test			3.023	2.050		3.023	tokens,ai
+2026-12-18 20:24	1 spec	0	0	test			3.925	2.682		3.925	tokens,ai
+2026-12-18 20:24	1 spec	0	0	test			4.319	3.134		4.319	tokens,ai
+2026-12-18 20:25	2 specs	0	0	test			7.943	6.128		7.943	tokens,ai
+2026-12-18 20:25	26 runs	0	0	other			277.830	221.894			tokens,ai
+2026-12-18 20:25	f0618: staged zn check and promote-check (the .check-staged.sh copy from ZN_STAGE_ROOT, LintStagedCheck, the own-folder refusal, a throwaway clone with repo-fence over the promoted specs); ac.sh resolves a staged check.sh's home; guard tables (plumbing preserved, ZN_STAGE_DIR/ZN_STAGE_ROOT step and isolated vars, reviewed .cache lines); Git 2.38 in SETUP.md; skill docs; live watch files	387	8	build							tokens,wall,cpu,ai

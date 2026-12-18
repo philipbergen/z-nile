@@ -2048,12 +2048,26 @@ func gitBlobSHA1(text string) string {
 
 // LintCheckItem lints an item's check.sh (and unfinished raft members' check.sh files), exempting done/ items.
 func LintCheckItem(base string, item CheckLintTarget, members []CheckLintTarget) ([]string, error) {
+	return lintCheckItemAt(base, base, item, members)
+}
+
+// LintStagedCheck lints a staged item's check.sh (f0618): its text and document are read from the stage, the
+// registry and the paths it names from the main checkout base, where the check runs.
+func LintStagedCheck(base, stage string, item CheckLintTarget) ([]string, error) {
+	return lintCheckItemAt(base, stage, item, nil)
+}
+
+func lintCheckItemAt(base, textBase string, item CheckLintTarget, members []CheckLintTarget) ([]string, error) {
 	if item.State == store.StateDone {
 		return nil, nil
 	}
 	rootDir := base
 	if rootDir == "" {
 		rootDir = "."
+	}
+	textDir := textBase
+	if textDir == "" {
+		textDir = "."
 	}
 	reg, err := projects.Load(rootDir)
 	if err != nil {
@@ -2068,14 +2082,14 @@ func LintCheckItem(base string, item CheckLintTarget, members []CheckLintTarget)
 	out := make([]string, 0)
 	lintOne := func(dir, id string, extraMembers []CheckLintTarget) {
 		file := dir + "/check.sh"
-		absFile := filepath.Join(rootDir, filepath.FromSlash(file))
+		absFile := filepath.Join(textDir, filepath.FromSlash(file))
 		if !guardutil.IsFile(absFile) {
 			return
 		}
 		home := reg.HomeOf(file)
-		own := Owned(home, cpTouched(filepath.Join(rootDir, filepath.FromSlash(dir), id+".md")), homes)
+		own := Owned(home, cpTouched(filepath.Join(textDir, filepath.FromSlash(dir), id+".md")), homes)
 		for _, m := range extraMembers {
-			own = append(own, Owned(home, cpTouched(filepath.Join(rootDir, filepath.FromSlash(m.Dir), m.ID+".md")), homes)...)
+			own = append(own, Owned(home, cpTouched(filepath.Join(textDir, filepath.FromSlash(m.Dir), m.ID+".md")), homes)...)
 		}
 		raw, rerr := os.ReadFile(absFile)
 		if rerr != nil {
