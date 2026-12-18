@@ -983,8 +983,8 @@ func stagedItem(ctx context.Context, dir string, env []string, id string, tracke
 		}
 	} else {
 		main, err := cli.MainRoot(ctx, dir, env)
-		if err != nil {
-			return nil, nil
+		if in, ierr := cli.InMainCheckout(ctx, dir, env); err != nil || ierr != nil || !in {
+			return nil, nil // a worktree's command reads its own checkout
 		}
 		_, found, ok, ferr := plumbing.FindStage(main, id)
 		if ferr != nil {

@@ -49,6 +49,8 @@ type guard struct {
 	target string
 	// brokerPushed are the commits brokerLand put on main: the only way a step's own target becomes ready
 	brokerPushed map[string]bool
+	// gateMerged are the merge commits of the pull requests this dispatcher merged at its gates
+	gateMerged map[string]bool
 }
 
 // snapshot is the main checkout before a step.
@@ -243,7 +245,7 @@ func (d *dispatcher) ownTargetLanded(mark, fresh string) string {
 			continue // CheckEach refuses a commit whose registry cannot be read
 		}
 		ids, _ := trackerstate.Readied(d.inMain, sha+"^", sha, roots)
-		if slices.Contains(ids, target) && !d.guard.brokerPushed[sha] && !d.prMerged(sha) {
+		if slices.Contains(ids, target) && !d.guard.brokerPushed[sha] && !d.guard.gateMerged[sha] && !d.prMerged(sha) {
 			return fmt.Sprintf("main has %s, which makes this run's own %s ready by a way other than its broker (./zn land inside a step goes through ZN_PUBLISH_BROKER)", sha, target)
 		}
 	}

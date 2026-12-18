@@ -51,7 +51,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if err != nil {
 		return stateutil.CLIFail(err.Error())
 	}
-	fmt.Fprintf(e.Stdout, "%s: %s stage at %s (%s from %s)\n", id, meta.Kind, dir+"/"+meta.ItemDir, meta.StageRef, short(meta.BaseSHA))
+	fmt.Fprintf(e.Stdout, "%s: %s stage at %s (%s from %s)\n", id, meta.Kind, dir+"/"+meta.ItemDir, meta.StageRef, meta.BaseSHA)
 	return nil
 }
 

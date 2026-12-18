@@ -40,9 +40,21 @@ func InMain(ctx context.Context, e guardutil.Env) bool {
 	return err == nil && in
 }
 
-// FindStaged is id's open stage: the one ZN_STAGE_DIR names (refused, naming it, when it is another item's), else
-// <main>/.cache/plumbing/<id>/ when it holds a record. found is false when id has none.
+// FindStaged is id's open stage: the one ZN_STAGE_DIR names (refused, naming it, when it is another item's), else,
+// for a command run in the main checkout, <main>/.cache/plumbing/<id>/ when it holds a record. found is false when id
+// has none. A worktree's command reads its own checkout, whatever stage the main checkout holds.
 func FindStaged(ctx context.Context, e guardutil.Env, id string) (Staged, bool, error) {
+	if cli.EnvLookup(e.Environ, plumbing.StageDirEnv) == "" {
+		if in, err := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ); err != nil || !in {
+			return Staged{}, false, nil
+		}
+	}
+	return FindStagedAnywhere(ctx, e, id)
+}
+
+// FindStagedAnywhere is FindStaged from any checkout of the repository: `zn land --capture|--prep|--raft` names the
+// stage it lands, so it finds it wherever it runs.
+func FindStagedAnywhere(ctx context.Context, e guardutil.Env, id string) (Staged, bool, error) {
 	if dir := cli.EnvLookup(e.Environ, plumbing.StageDirEnv); dir != "" {
 		meta, err := plumbing.StageOf(dir, id)
 		if err != nil {

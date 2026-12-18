@@ -6,7 +6,7 @@ dispatch: z-design on claude: ok (done), 123 tokens
 spend: c0010 prep 123 tokens claude-heavy-high
 --- stderr
 --- file ../fakes/log
-cli=claude mode=script cwd=<FX>/main/.worktree/prep-first-chore
+cli=claude mode=script cwd=<FX>/main
 dir=<FX>/main/.cache/dispatch/c0010 zncli=claude dispatch=1 headless=1
 token=fake-agent-token/fake-agent-token ghdir=<FX>/main/.cache/dispatch/c0010/gh ssh= actor=agent:claude-heavy effort high
 session= path0=<FX>/main/z-nile/bin
@@ -14,7 +14,7 @@ arg=-p
 arg=You are running the z-nile step z-design for c0010, headless and unattended, under ./zn dispatch.
 Read `z-nile/skills/z-design/SKILL.md` and follow it for c0010.
 Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
-Work only in `<FX>/main/.worktree/prep-first-chore`: it is your working directory. Never edit the main checkout.
+Run `./zn` in `<FX>/main`: it is your working directory, the main checkout, which you read and never edit. The item's files are in its stage, `<FX>/main/.cache/plumbing/c0010` (`$ZN_STAGE_DIR`), the only folder you write; land it with `./zn land --prep c0010`, which goes through the run's broker.
 Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
 Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
 Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
@@ -35,18 +35,18 @@ arg={"sandbox":{"enabled":false}}
 arg=--effort
 arg=high
 + ./zn status c0010 preparing
-+ git checkout -q -- .
-+ git fetch -q origin
-+ git merge -q --ff-only origin/main
-+ doc=.trackers/z-nile/issues/c0010/c0010.md
-+ sed -i.bak -e 's/^design: draft/design: ready/' .trackers/z-nile/issues/c0010/c0010.md
-+ rm -f .trackers/z-nile/issues/c0010/c0010.md.bak
-+ mkdir -p .trackers/z-nile/issues/c0010/acceptance
++ d=<FX>/main/.cache/plumbing/c0010/.trackers/z-nile/issues/c0010
++ sed -i.bak -e 's/^design: draft/design: ready/' <FX>/main/.cache/plumbing/c0010/.trackers/z-nile/issues/c0010/c0010.md
++ rm -f <FX>/main/.cache/plumbing/c0010/.trackers/z-nile/issues/c0010/c0010.md.bak
++ mkdir -p <FX>/main/.cache/plumbing/c0010/.trackers/z-nile/issues/c0010/acceptance
 + echo '--!strict'
 + ./zn status c0010 prepared
-+ git add -A
-+ git commit -qm 'tracker: prep c0010 First chore'
-+ git push -q origin HEAD HEAD:refs/pull/7/head
+spend: not recorded (main checkout: run it in the item's worktree)
++ ./zn land --prep c0010 -m 'tracker: prep c0010 First chore'
+gate: z-nile/check.sh --static
+gate --static
+gate --static
+landed <SHA> on main: c0010's prep, from its stage (no pull request)
 script=0
 --- file .cache/dispatch/c0010/state.json
 {
@@ -70,20 +70,24 @@ script=0
   "model": "claude-heavy-high",
   "outcome": "ok",
   "pending": {},
-  "pushed": {},
+  "pushed": [
+    "<SHA>"
+  ],
   "runtime": "claude-cli",
   "startedAt": "<TIME>",
   "step": "z-design",
   "tokens": 123,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main
+port: tracker: prep c0010 First chore
 port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep
 .trackers/demo/rafts/.gitkeep
 .trackers/next
+.trackers/z-nile/issues/c0010/acceptance/ok.spec.luau
 .trackers/z-nile/issues/c0010/c0010.md
 .trackers/z-nile/issues/c0010/check.sh
 .trackers/z-nile/issues/c0010/idea-review-001.md
@@ -123,11 +127,13 @@ tokens: 123
   "model": "claude-heavy-high",
   "outcome": "ok",
   "pending": {},
-  "pushed": {},
+  "pushed": [
+    "<SHA>"
+  ],
   "runtime": "claude-cli",
   "startedAt": "<TIME>",
   "step": "z-design",
   "tokens": 123,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- stderr

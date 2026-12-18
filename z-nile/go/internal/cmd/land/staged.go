@@ -39,7 +39,7 @@ func (l *lander) runStaged(kind plumbing.Kind, id string) error {
 	if !stateutil.Publishing(l.ctx, l.env.RepoRoot, l.env.Environ, l.env.Stderr) {
 		return stateutil.CLIFail("land needs publishing: an origin, and PICKMAN_PUBLISH not 0")
 	}
-	st, found, err := stateutil.FindStaged(l.ctx, l.env, id)
+	st, found, err := stateutil.FindStagedAnywhere(l.ctx, l.env, id)
 	if err != nil {
 		return err
 	}

@@ -33,7 +33,7 @@ stop: needs the user: answer <FX>/main/.cache/dispatch/c0010/questions.md, then 
   "startedAt": "<TIME>",
   "step": "z-design",
   "tokens": 123,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- file .cache/dispatch/c0010/questions.md
 ## Q1
@@ -86,7 +86,7 @@ tokens: 123
   "startedAt": "<TIME>",
   "step": "z-design",
   "tokens": 123,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- stderr
 $ zn dispatch retry c0010 --cli claude

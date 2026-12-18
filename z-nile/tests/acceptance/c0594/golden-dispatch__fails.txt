@@ -31,7 +31,7 @@ dispatch: z-design on claude: failed (boom), 0 tokens
   "startedAt": "<TIME>",
   "step": "z-design",
   "tokens": 0,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main

@@ -109,8 +109,8 @@ func stagedItem(ctx context.Context, dir string, env []string, id string) (item 
 		}
 	} else {
 		main, merr := cli.MainRoot(ctx, dir, env)
-		if merr != nil {
-			return Item{}, false, nil
+		if in, ierr := cli.InMainCheckout(ctx, dir, env); merr != nil || ierr != nil || !in {
+			return Item{}, false, nil // a worktree's command reads its own checkout
 		}
 		var ok bool
 		if meta, stageDir, ok, err = plumbing.FindStage(main, id); err != nil || !ok {

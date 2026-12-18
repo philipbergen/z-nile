@@ -8,3 +8,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 19:48	f0618: the broker lands a staged prep or raft (brokerLand), refuses a plain readying; the tripwire's own-target rule and IsValidDraftToReadyPrep	413	48	build							tokens,wall,cpu,ai
 2026-12-18 19:58	6 runs	0	0	other			269.512	1.595			tokens,ai
 2026-12-18 19:58	f0618: tracker-only dispatch steps work from the main checkout in their stage; staged gate, open bullets and unchallenged captures in the chain; stage-aware prompt (G22)	212	40	build							tokens,wall,cpu,ai
+2026-12-18 20:09	12 runs	0	0	other			383.457	3.592			tokens,ai
+2026-12-18 20:09	f0618: c0594 goldens and case files in lockstep (staged design worker, legacy PR worker, staged risky draft); a worktree's command reads its own checkout; the dispatcher's own gate merges pass the own-target rule; zn stage names its full base	315	213	build							tokens,wall,cpu,ai
