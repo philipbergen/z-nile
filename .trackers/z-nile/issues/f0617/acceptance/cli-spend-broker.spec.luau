@@ -455,16 +455,16 @@ return t.spec(
 
 				-- 9. Zero .worktree/zn-dispatch created and fail-closed broker contract probe (F2)
 				t.expect(fs.isDir(`{mainDir}/.worktree/zn-dispatch`)).toBe(false)
-				local probeDir = `{base}/broker-probe`
+				local goCopy = `{base}/go-copy`
+				t.expect(process.exec("cp", { "-R", goDir, goCopy }).ok).toBe(true)
+				local probeDir = `{goCopy}/internal/f0617probe`
 				fs.writeDir(probeDir)
-				fs.writeFile(
-					`{probeDir}/go.mod`,
-					`module spendbrokerprobe\n\ngo 1.24\n\nreplace znile => {goDir}\n\n`
-						.. "req"
-						.. "uire znile v0.0.0\n"
-				)
 				fs.writeFile(`{probeDir}/broker_probe_test.go`, BROKER_AND_DISPATCH_PROBE_GO)
-				local pr = process.exec("go", { "test", "-count=1", "." }, { cwd = probeDir, env = env })
+				local pr = process.exec(
+					"go",
+					{ "test", "-count=1", "./internal/f0617probe" },
+					{ cwd = goCopy, env = env }
+				)
 				t.expect(pr.ok).toBe(true)
 			end
 		)
