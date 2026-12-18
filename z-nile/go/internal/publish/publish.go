@@ -43,6 +43,7 @@ type brokerRequest struct {
 	Token string `json:"token"`
 	SHA   string `json:"sha"`
 	Base  string `json:"base"`
+	Ref   string `json:"ref,omitempty"`
 }
 
 type brokerResponse struct {
@@ -78,10 +79,53 @@ func BrokerPush(ctx context.Context, dir, token, sha, base string, timeout time.
 	if timeout <= 0 {
 		timeout = DefaultBrokerTimeout
 	}
-	return brokerPush(ctx, dir, token, sha, base, timeout)
+	return brokerPush(ctx, dir, token, sha, base, "", timeout)
 }
 
-func brokerPush(ctx context.Context, dir, token, sha, base string, timeout time.Duration) (bool, string, error) {
+func isAllowedStateRef(ref string) bool {
+	switch ref {
+	case "refs/zn/state/status", "refs/zn/state/claims", "refs/zn/state/heartbeats", "refs/zn/state/spend":
+		return true
+	default:
+		return false
+	}
+}
+
+func isValidHexSHA(s string) bool {
+	if len(s) != 40 && len(s) != 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+// BrokerPushRef asks the dispatcher serving dir to validate and push sha onto an operational state ref (refs/zn/state/{status,claims,heartbeats,spend}).
+func BrokerPushRef(ctx context.Context, dir, token, ref, sha string) error {
+	if !isAllowedStateRef(ref) {
+		return fmt.Errorf("broker push ref %q refused: only refs/zn/state/{status,claims,heartbeats,spend} are allowed", ref)
+	}
+	if !isValidHexSHA(sha) {
+		return fmt.Errorf("broker push ref %q refused: invalid commit sha %q", ref, sha)
+	}
+	ok, msg, err := brokerPush(ctx, dir, token, sha, "", ref, DefaultBrokerTimeout)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		if msg == "" {
+			msg = "rejected"
+		}
+		return fmt.Errorf("broker push %s failed: %s", ref, msg)
+	}
+	return nil
+}
+
+func brokerPush(ctx context.Context, dir, token, sha, base, ref string, timeout time.Duration) (bool, string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return false, "", fmt.Errorf("create broker dir %s: %w", dir, err)
 	}
@@ -90,7 +134,7 @@ func brokerPush(ctx context.Context, dir, token, sha, base string, timeout time.
 		return false, "", fmt.Errorf("generate broker request id: %w", err)
 	}
 	stem := filepath.Join(dir, id)
-	payload, err := json.Marshal(brokerRequest{Token: token, SHA: sha, Base: base})
+	payload, err := json.Marshal(brokerRequest{Token: token, SHA: sha, Base: base, Ref: ref})
 	if err != nil {
 		return false, "", fmt.Errorf("marshal broker request: %w", err)
 	}
@@ -385,7 +429,7 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 		var pushMsg string
 		if brokerDir != "" {
 			var berr error
-			pushedOK, pushMsg, berr = brokerPush(ctx, brokerDir, brokerToken, candidate, base, brokerTimeout)
+			pushedOK, pushMsg, berr = brokerPush(ctx, brokerDir, brokerToken, candidate, base, "", brokerTimeout)
 			if berr != nil {
 				return Result{Attempts: attempt}, berr
 			}
