@@ -350,7 +350,9 @@ return t.spec("c0611 AC2 audit-free, git-free, cached zn list", function(it)
 	it(
 		"list's frontmatter comes from cli.FrontBlock with no second parser, and the query and cli Go cases pass and are all listed",
 		function()
-			local status = fs.readFile(`{TOP}/z-nile/go/internal/cmd/cli/status.go`)
+			local statusPath = `{TOP}/z-nile/go/internal/cmd/cli/status.go`
+			t.assert(fs.isFile(statusPath), "missing file: z-nile/go/internal/cmd/cli/status.go")
+			local status = fs.readFile(statusPath)
 			t.expect(has(status, "func FrontBlock(")).toBe(true)
 			local lenient = string.match(status, "func LenientFront%(.-\n}") or ""
 			t.assert(lenient ~= "", "missing LenientFront")

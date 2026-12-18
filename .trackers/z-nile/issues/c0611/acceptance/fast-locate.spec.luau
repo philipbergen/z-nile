@@ -141,6 +141,9 @@ return t.spec("c0611 AC3 the front door without git", function(it)
 			t.expect(has(read("z-nile/go/internal/host/gitindex.go"), "func indexEntryMode(")).toBe(true)
 			local front = read("z-nile/go/internal/host/front.go")
 			t.expect(has(front, "func isInRepoTrackerViaGit(")).toBe(true)
+			-- locate ignores the caller's GIT_* variables, as readRepo's scrubbed environment does (F3)
+			t.expect(has(front, "LocalGitPlaces(real, nil)")).toBe(true)
+			t.expect(has(front, "LocalGitPlaces(real, os.Environ())")).toBe(false)
 			-- the old fast path that skipped the index check is not rebuilt
 			t.expect(has(front, "isInRepoFilesystem(main, trDir)")).toBe(false)
 
@@ -159,6 +162,9 @@ return t.spec("c0611 AC3 the front door without git", function(it)
 				"TestInRepoTrackerRefusesIndexedSymlink",
 				"TestInRepoTrackerFallsBackOnV4AndSplitIndex",
 				"TestLocateNoGitSpawn",
+				"TestLocateIgnoresGitEnvAndCeilingInWorktree",
+				"TestIndexEntryModeUnmergedStages",
+				"TestLocalGitPlacesWorktreeConfigAndExtensions",
 				"TestLocateFindsNoTrackerWhereThereIsNone",
 				"TestLocateResolvesTheOneTrackerFromEveryFolder",
 				"TestLocateRefusesWhenGitCannotSay",

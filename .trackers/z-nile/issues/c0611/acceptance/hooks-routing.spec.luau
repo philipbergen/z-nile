@@ -367,6 +367,7 @@ return t.spec("c0611 AC1 native Go zn hook subcommands and their wrappers", func
 				{ ZN_LIVE = "off" },
 				{ ZN_DISPATCH = "1" },
 				{ PICKMAN_FENCE_SPECS = "1" },
+				{ PICKMAN_TEST_FENCE = "/x" },
 				{ ZN_BOUNDED_DEADLINE = "1" },
 			}
 			for _, fenced in fencedEnvs do
@@ -612,7 +613,7 @@ return t.spec("c0611 AC1 native Go zn hook subcommands and their wrappers", func
 	end)
 
 	it(
-		"the prebuilt zn's hook post-steps forwards progress from a worktree without git and skips ZN_LIVE=off and a hostile id",
+		"the prebuilt zn's hook post-steps forwards progress from a worktree without git and skips ZN_LIVE=off, the dispatch and fence variables and a hostile id",
 		function()
 			local zn = prebuiltZn()
 			local repo = `{BASE}/ps-repo`
@@ -695,6 +696,10 @@ return t.spec("c0611 AC1 native Go zn hook subcommands and their wrappers", func
 
 			local skipCases: { { env: { [string]: string }, conv: string } } = {
 				{ env = { ZN_LIVE = "off" }, conv = "conv-c0611-steps" },
+				{ env = { ZN_DISPATCH = "1" }, conv = "conv-c0611-steps" },
+				{ env = { PICKMAN_FENCE_SPECS = "1" }, conv = "conv-c0611-steps" },
+				{ env = { PICKMAN_TEST_FENCE = "/x" }, conv = "conv-c0611-steps" },
+				{ env = { ZN_BOUNDED_DEADLINE = "1" }, conv = "conv-c0611-steps" },
 				{ env = {}, conv = "../hostile" },
 			}
 			for _, case in skipCases do
@@ -737,6 +742,7 @@ return t.spec("c0611 AC1 native Go zn hook subcommands and their wrappers", func
 				"TestSessionEndSkipsCallNothing",
 				"TestSessionEndRepoDirPrecedence",
 				"TestDefaultDepsReapIsTheReaper",
+				"TestDefaultDepsResolvesToolsFromEnvPath",
 			})
 		end
 	)

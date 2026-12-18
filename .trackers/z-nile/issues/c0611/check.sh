@@ -16,12 +16,18 @@ check "AC2: zn list makes no audit call, spawns no git in-repo, keeps its filter
 check "AC3: LocalGitPlaces, Locate, gitRepoTop and gitCommonDir spawn no git on found or no repository, ask git when they cannot judge, and isInRepoTracker keeps every f0428 refusal through the index reader" \
 	lune run tests/run -- "$A/fast-locate.spec.luau"
 # the promoted c0191 and c0524 specs c0611 narrows, found by id (compaction may renumber c0524)
-check "AC4: Go quality gates, restated docs and cache list, and the narrowed promoted c0191 and c0524 specs exist and pass" \
+check "AC4: Go quality gates, restated docs, cache list and fence allow list, and the narrowed promoted c0191 and c0524 specs exist, are pinned whole and pass" \
 	bash -c 'lune run tests/run -- "$1/go-and-docs.spec.luau" &&
 		c0191="$(basename "$("$ZN_ROOT/zn" find c0191)")" && c0524="$(basename "$("$ZN_ROOT/zn" find c0524)")" &&
 		[[ -n $c0191 && -n $c0524 ]] &&
 		lune run tests/run -- "tests/acceptance/$c0191/hooks.spec.luau" "tests/acceptance/$c0524/gate-and-hooks.spec.luau"' _ "$A"
-check "AC5: zn list on the real checkout finishes in under 15 ms warm median, through ZN_LAUNCHER_TOP and through the front door (check.sh only)" \
-	lune run "$A/list-timing.luau" -- "$ZN_ROOT"
+# AC5 times the real checkout, so it runs before ./zn done only, bounded, and only the script whose SHA-256 this
+# sequestered file names (list-timing.luau is not a *.spec.luau, so approval's contract hash covers it through here)
+LIST_TIMING_SHA256=ecac5e41bda67825e784ddb7aca38f11c7d6e16e3e03dc29f4e78cf45cca4ab1
+check "AC5: zn list on the real checkout finishes in under 15 ms warm median, through ZN_LAUNCHER_TOP and through the front door (check.sh only, before ./zn done)" \
+	bash -c '[ "$1" != "$2/acceptance" ] || {
+		s="$({ sha256sum "$1/list-timing.luau" 2>/dev/null || shasum -a 256 "$1/list-timing.luau"; } | cut -c1-64)" &&
+		{ [ "$s" = "$3" ] || { echo "list-timing.luau is not the approved script (sha256 $s)" >&2; false; }; } &&
+		"$ZN_ROOT/zn" run --time 120 -- lune run "$1/list-timing.luau" -- "$ZN_ROOT"; }' _ "$A" "$HERE" "$LIST_TIMING_SHA256"
 
 finish
