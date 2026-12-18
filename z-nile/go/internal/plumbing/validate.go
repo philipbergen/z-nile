@@ -11,12 +11,9 @@ import (
 	"znile/internal/trackerstate"
 )
 
-// configNames are git's settings and the files that grant authority: never a stage's to carry (the same list
-// trackerstate refuses).
-var configNames = map[string]bool{".gitattributes": true, ".gitmodules": true, ".models.toml": true, ".luaurc": true, ".config.luau": true}
-
-// IsConfig says whether path names git's configuration or a file that grants authority.
-func IsConfig(p string) bool { return configNames[strings.ToLower(path.Base(p))] }
+// IsConfig says whether path names git's configuration or a file that grants authority: never a stage's to carry
+// (trackerstate's own list).
+func IsConfig(p string) bool { return trackerstate.IsConfig(p) }
 
 // FileEntry is one file of a snapshot: its mode and blob id, and its content when it was read from the stage's disk.
 type FileEntry struct {

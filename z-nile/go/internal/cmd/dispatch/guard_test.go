@@ -10,6 +10,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/gittest"
 	"znile/internal/modelstep"
+	"znile/internal/publish"
 	"znile/internal/trackerstate"
 )
 
@@ -245,7 +246,10 @@ func TestBroker(t *testing.T) {
 	write("4.req", `not json`)
 	write("5.tmp", `{"token":"run","sha":"`+sha+`"}`)
 	var pushed []string
-	push := func(sha string) (bool, string) { pushed = append(pushed, sha); return true, "pushed" }
+	push := func(req publish.BrokerRequest) publish.BrokerResult {
+		pushed = append(pushed, req.SHA)
+		return publish.BrokerResult{OK: true, Message: "pushed"}
+	}
 	serveBroker(dir, "run", push)
 	serveBroker(dir, "run", push) // each request is answered once
 	serveBroker(filepath.Join(dir, "none"), "run", push)

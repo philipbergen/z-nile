@@ -21,6 +21,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/modelstep"
 	"znile/internal/projects"
+	"znile/internal/publish"
 	"znile/internal/store"
 )
 
@@ -447,6 +448,7 @@ func (r *modelRun) start(prompt string) error {
 	serving := brokerDir == ""
 	if serving {
 		brokerDir, brokerToken = filepath.Join(r.stateDir, "broker"), r.deps.NewID()
+		r.guard.target = r.id
 	}
 	cfg, err := guardutil.Config(r.pick.layers)
 	if err != nil {
@@ -538,14 +540,12 @@ func (r *modelRun) start(prompt string) error {
 		}
 		var before snapshot
 		serve := func() {
-			serveBrokerWithRefs(brokerDir, brokerToken, func(sha string) (bool, string) {
-				ok, said := r.brokerPush(sha)
-				if ok {
-					st.Pushed = append(st.Pushed, sha)
+			serveBroker(brokerDir, brokerToken, func(req publish.BrokerRequest) publish.BrokerResult {
+				res := r.answerStep(r.id, req)
+				if res.OK && req.Ref == "" {
+					st.Pushed = append(st.Pushed, res.SHA)
 				}
-				return ok, said
-			}, func(ref, sha string) (bool, string) {
-				return r.brokerPushRef(ref, sha)
+				return res
 			})
 		}
 		if serving {

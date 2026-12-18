@@ -59,7 +59,6 @@ type BrokerResult struct {
 	SHA     string `json:"sha,omitempty"`
 }
 
-
 func sleepCtx(ctx context.Context, d time.Duration) error {
 	if d <= 0 {
 		return ctx.Err()
