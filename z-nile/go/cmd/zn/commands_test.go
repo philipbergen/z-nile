@@ -14,7 +14,7 @@ import (
 var decoyCalls string
 
 // utilities are the commands run answers before the front door, in the caller's folder.
-var utilities = []string{"app", "init", "install", "live", "replace-file", "run", "upgrade", "version", "wrap"}
+var utilities = []string{"app", "hook", "init", "install", "live", "replace-file", "run", "upgrade", "version", "wrap"}
 
 // dispatches says run has a Go runner for the command.
 func dispatches(name string) bool {
@@ -25,8 +25,8 @@ func dispatches(name string) bool {
 // c0524: nativeGoCommands is every live command, sorted and unique; each has a Go runner; each runs in Go with no Lune
 // and no Perl started; replace-file --help writes nothing and wrap with no tool exits 2.
 func TestNativeGoCommands(t *testing.T) {
-	if len(nativeGoCommands) != 84 {
-		t.Errorf("nativeGoCommands has %d commands, want 84", len(nativeGoCommands))
+	if len(nativeGoCommands) != 85 {
+		t.Errorf("nativeGoCommands has %d commands, want 85", len(nativeGoCommands))
 	}
 	for i, name := range nativeGoCommands {
 		if name == "" {
@@ -44,7 +44,7 @@ func TestNativeGoCommands(t *testing.T) {
 			t.Errorf("nativeGoCommands names %s", gone)
 		}
 	}
-	for _, want := range []string{"local-limit", "preflight", "proof-cache", "reach-check", "replace-file", "settings", "static-cache", "watch-trace", "wrap"} {
+	for _, want := range []string{"guard-bash", "hook", "local-limit", "preflight", "proof-cache", "reach-check", "replace-file", "settings", "static-cache", "watch-trace", "wrap"} {
 		if !slices.Contains(nativeGoCommands, want) {
 			t.Errorf("nativeGoCommands lacks %s", want)
 		}
@@ -78,6 +78,10 @@ func TestNativeGoCommands(t *testing.T) {
 			t.Errorf("%s: %s", name, f.errOut.String())
 		}
 		switch name {
+		case "hook":
+			if code != 0 || !strings.HasPrefix(f.out.String(), "usage: zn hook") {
+				t.Errorf("hook --help: exit %d: %q", code, f.out.String())
+			}
 		case "replace-file":
 			if code != 0 || !strings.HasPrefix(f.out.String(), "usage: zn replace-file") {
 				t.Errorf("replace-file --help: exit %d: %q", code, f.out.String())

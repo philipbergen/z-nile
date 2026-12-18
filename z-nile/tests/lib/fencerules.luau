@@ -294,6 +294,12 @@ local C0610 = renamed.id("c0610")
 ALLOWED[`z-nile/tests/acceptance/{C0610}/cleanup-and-scratch.spec.luau`] = {
 	PICKMAN_TEST_FENCE = "runs a copied runner as a top-level run",
 }
+-- c0611: its acceptance spec clears or sets the two fence markers for one hook or zn child process against a .cache fixture
+local C0611 = renamed.id("c0611")
+ALLOWED[`z-nile/tests/acceptance/{C0611}/hooks-routing.spec.luau`] = {
+	PICKMAN_TEST_FENCE = "clears or sets the marker for one hook or zn child process against a .cache fixture, never for git or a run (c0611)",
+	PICKMAN_FENCE_ = "clears or sets PICKMAN_FENCE_SPECS for one hook or zn child process against a .cache fixture, never for git or a run (c0611)",
+}
 fencerules.ALLOWED = ALLOWED
 
 -- The exempt files for a registry whose project roots are `roots`: the guards' own files, and c0640's fence specs and

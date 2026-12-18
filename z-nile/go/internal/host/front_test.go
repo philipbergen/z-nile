@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -90,7 +91,10 @@ var realHome = os.Getenv("HOME")
 
 // TestMain sets the fixtures' HOME (a git identity, nothing else) and removes it and the fixture templates at the end.
 func TestMain(m *testing.M) {
-	fxtree.Sweep(os.TempDir(), time.Hour) // the templates of killed runs, which never removed them (c0179)
+	if os.Getenv("ZN_HOST_SUBTEST") != "" {
+		os.Exit(m.Run())
+	}
+	fxtree.Sweep(os.TempDir(), time.Hour) // the templates of killed runs, which never released them (c0179)
 	home, err := os.MkdirTemp("", "zn-host-home-")
 	if err == nil {
 		home, err = filepath.EvalSymlinks(home)
@@ -586,5 +590,298 @@ func TestCheckDataAllowsRootCatchAll(t *testing.T) {
 	}
 	if err := tr.checkData("refs/remotes/origin/main", "tracker origin/main"); err == nil {
 		t.Fatal("checkData accepted symlink inside .trackers/__root__")
+	}
+}
+
+func makeRecordingGitStub(t *testing.T, root, logFile string, failing bool) string {
+	t.Helper()
+	stubDir := filepath.Join(root, "git-stub")
+	if err := os.MkdirAll(stubDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	realGit, err := gitx.LookGitInEnv(root, os.Environ())
+	if err != nil {
+		t.Fatalf("lookpath git: %v", err)
+	}
+	var body string
+	if failing {
+		body = fmt.Sprintf("#!/bin/sh\nprintf 'GIT:%%s\\n' \"$*\" >> '%s'\nexit 99\n", logFile)
+	} else {
+		body = fmt.Sprintf("#!/bin/sh\nprintf 'GIT:%%s\\n' \"$*\" >> '%s'\nexec '%s' \"$@\"\n", logFile, realGit)
+	}
+	if err := os.WriteFile(filepath.Join(stubDir, "git"), []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return stubDir
+}
+
+func runHostSubprocess(t *testing.T, op, dir, stubDir string, extraEnv []string) (string, error) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHostSubprocessHelper$")
+	env := make([]string, 0, len(os.Environ())+len(extraEnv)+3)
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "GIT_DIR=") || strings.HasPrefix(kv, "GIT_INDEX_FILE=") || strings.HasPrefix(kv, "GIT_WORK_TREE=") || strings.HasPrefix(kv, "GIT_COMMON_DIR=") {
+			continue
+		}
+		if strings.HasPrefix(kv, "PATH=") {
+			if stubDir != "" {
+				env = append(env, "PATH="+stubDir+string(os.PathListSeparator)+strings.TrimPrefix(kv, "PATH="))
+				continue
+			}
+		}
+		if strings.HasPrefix(kv, "ZN_HOST_SUBTEST=") || strings.HasPrefix(kv, "ZN_HOST_SUBDIR=") {
+			continue
+		}
+		env = append(env, kv)
+	}
+	env = append(env, "ZN_HOST_SUBTEST="+op, "ZN_HOST_SUBDIR="+dir)
+	env = append(env, extraEnv...)
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
+	// Extract the marker line written by TestHostSubprocessHelper so test framework lines do not interfere.
+	for _, line := range strings.Split(string(out), "\n") {
+		if res, ok := strings.CutPrefix(line, "SUBRESULT:"); ok {
+			return res, err
+		}
+	}
+	return string(out), err
+}
+
+func TestHostSubprocessHelper(t *testing.T) {
+	op := os.Getenv("ZN_HOST_SUBTEST")
+	if op == "" {
+		return
+	}
+	dir := os.Getenv("ZN_HOST_SUBDIR")
+	switch op {
+	case "isInRepoTracker":
+		fmt.Printf("SUBRESULT:%v\n", isInRepoTracker(dir))
+	case "Locate":
+		tr, err := Locate(dir)
+		if err != nil {
+			fmt.Printf("SUBRESULT:err=%s\n", err.Error())
+		} else if tr == nil {
+			fmt.Printf("SUBRESULT:nil\n")
+		} else {
+			fmt.Printf("SUBRESULT:host=%s|dir=%s|work=%s\n", tr.Host, tr.Dir, tr.Work)
+		}
+	default:
+		t.Fatalf("unknown op %q", op)
+	}
+}
+
+func TestInRepoTrackerRefusesIndexedSymlink(t *testing.T) {
+	t.Parallel()
+	root := realTemp(t)
+	hostDir := filepath.Join(root, "host")
+	if err := os.MkdirAll(filepath.Join(hostDir, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(hostDir, "elsewhere"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run(t, hostDir, "init", "-q", "-b", "main")
+	if err := os.WriteFile(filepath.Join(hostDir, "z-nile", "projects.toml"), []byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hostDir, "elsewhere", "keep"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("elsewhere", filepath.Join(hostDir, ".trackers")); err != nil {
+		t.Fatal(err)
+	}
+	run(t, hostDir, "add", "-A")
+	run(t, hostDir, "commit", "-q", "-m", "seed")
+	// Replace working-tree symlink with a real .trackers folder containing next.
+	if err := os.Remove(filepath.Join(hostDir, ".trackers")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(hostDir, ".trackers", "z-nile", "issues"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hostDir, ".trackers", "next"), []byte("issue 1 a-b-c\nraft 1 d-e-f\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if isInRepoTracker(hostDir) {
+		t.Fatal("isInRepoTracker returned true when index holds .trackers as 120000 symlink")
+	}
+	_, err := Locate(hostDir)
+	if err == nil || !strings.Contains(err.Error(), "already tracks") {
+		t.Fatalf("Locate on indexed symlink fixture: got %v, want \"already tracks\" refusal", err)
+	}
+}
+
+func TestInRepoTrackerFallsBackOnV4AndSplitIndex(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		flag string
+	}{
+		{"v4 index", "--index-version=4"},
+		{"split index", "--split-index"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := realTemp(t)
+			repo := filepath.Join(root, "repo")
+			makeSeededRepo(t, repo)
+			if err := os.MkdirAll(filepath.Join(repo, "z-nile"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Join(repo, ".trackers", "z-nile", "issues"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(repo, "z-nile", "projects.toml"), []byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(repo, ".trackers", "next"), []byte("issue 1 a-b-c\nraft 1 d-e-f\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			run(t, repo, "add", "-A")
+			run(t, repo, "commit", "-q", "-m", "inrepo")
+			if tc.flag == "--index-version=4" {
+				run(t, repo, "update-index", "--index-version", "4")
+			} else {
+				run(t, repo, "update-index", "--split-index")
+			}
+
+			logFile := filepath.Join(root, "git.log")
+			stubDir := makeRecordingGitStub(t, root, logFile, false)
+			out, err := runHostSubprocess(t, "isInRepoTracker", repo, stubDir, nil)
+			if err != nil {
+				t.Fatalf("subprocess failed: %v\n%s", err, out)
+			}
+			if strings.TrimSpace(out) != "true" {
+				t.Fatalf("isInRepoTracker(%s) = %q, want true", tc.name, out)
+			}
+			logged, err := os.ReadFile(logFile)
+			if err != nil {
+				t.Fatalf("git log missing: %v", err)
+			}
+			if !strings.Contains(string(logged), "ls-files") {
+				t.Fatalf("%s: expected ls-files call on fallback, got:\n%s", tc.name, string(logged))
+			}
+		})
+	}
+}
+
+func TestLocateNoGitSpawn(t *testing.T) {
+	t.Parallel()
+	root := realTemp(t)
+	repo := filepath.Join(root, "inrepo")
+	makeSeededRepo(t, repo)
+	if err := os.MkdirAll(filepath.Join(repo, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, ".trackers", "z-nile", "issues"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "z-nile", "projects.toml"), []byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "z-nile", "settings.toml"), []byte("[tracker]\nmode = \"in-repo\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".trackers", "next"), []byte("issue 1 a-b-c\nraft 1 d-e-f\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, repo, "add", "-A")
+	run(t, repo, "commit", "-q", "-m", "inrepo")
+
+	logFile := filepath.Join(root, "git.log")
+	stubDir := makeRecordingGitStub(t, root, logFile, true)
+	for _, dir := range []string{repo, filepath.Join(repo, "z-nile"), filepath.Join(repo, ".trackers", "z-nile")} {
+		out, err := runHostSubprocess(t, "Locate", dir, stubDir, nil)
+		if err != nil {
+			t.Fatalf("Locate(%s) failed: %v\n%s", dir, err, out)
+		}
+		if strings.TrimSpace(out) != "nil" {
+			t.Fatalf("Locate(%s) = %q, want nil", dir, out)
+		}
+	}
+	if b, err := os.ReadFile(logFile); err == nil && len(b) > 0 {
+		t.Fatalf("Locate spawned git in in-repo checkout:\n%s", string(b))
+	}
+}
+
+func TestLocateIgnoresGitEnvAndCeilingInWorktree(t *testing.T) {
+	t.Parallel()
+	f := newFrontFixture(t)
+	hostWt := filepath.Join(f.base, "hostwt")
+	run(t, f.host, "worktree", "add", "-q", "--detach", hostWt)
+	sub := filepath.Join(hostWt, "deep")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	decoy := filepath.Join(f.base, "decoy")
+	makeSeededRepo(t, decoy)
+
+	out, err := runHostSubprocess(t, "Locate", sub, "", []string{
+		"GIT_CEILING_DIRECTORIES=" + hostWt,
+		"GIT_DIR=" + filepath.Join(decoy, ".git"),
+	})
+	if err != nil {
+		t.Fatalf("subprocess failed: %v\n%s", err, out)
+	}
+	want := fmt.Sprintf("host=%s|dir=%s|work=%s", f.host, f.tracker_(), f.standing())
+	if strings.TrimSpace(out) != want {
+		t.Fatalf("Locate in linked worktree with GIT_CEILING_DIRECTORIES and GIT_DIR = %q, want %q", strings.TrimSpace(out), want)
+	}
+}
+
+func TestLocateInsideBareRepoRefusesReasonGit(t *testing.T) {
+	t.Parallel()
+	root := realTemp(t)
+	inrepo := filepath.Join(root, "inrepo")
+	makeSeededRepo(t, inrepo)
+	if err := os.MkdirAll(filepath.Join(inrepo, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(inrepo, ".trackers", "z-nile", "issues"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(inrepo, "z-nile", "projects.toml"), []byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(inrepo, "z-nile", "settings.toml"), []byte("[tracker]\nmode = \"in-repo\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(inrepo, ".trackers", "next"), []byte("issue 1 a-b-c\nraft 1 d-e-f\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, inrepo, "add", "-A")
+	run(t, inrepo, "commit", "-q", "-m", "inrepo")
+
+	bare := filepath.Join(inrepo, "bare.git")
+	if err := os.MkdirAll(bare, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run(t, bare, "init", "-q", "--bare")
+
+	for _, dir := range []string{bare, filepath.Join(bare, "refs")} {
+		tr, err := Locate(dir)
+		if tr != nil || err == nil {
+			t.Fatalf("Locate(%s) = (%v, %v), want ReasonGit refusal", dir, tr, err)
+		}
+		var ref *TrackerRefusal
+		if !errors.As(err, &ref) || ref.Reason != ReasonGit {
+			t.Fatalf("Locate(%s) err = %v, want ReasonGit", dir, err)
+		}
+	}
+}
+
+func TestReadExactCappedRejectsConcurrentGrowth(t *testing.T) {
+	t.Parallel()
+	// File reports size=5 at f.Stat() time, but reader supplies 6 bytes (concurrent append).
+	if b, ok := readExactCapped(strings.NewReader("123456"), 5, 64); ok || b != nil {
+		t.Fatalf("readExactCapped accepted grown input: (%q, %v)", string(b), ok)
+	}
+	// File reports size=5 at f.Stat() time, but reader supplies 4 bytes (concurrent truncation).
+	if b, ok := readExactCapped(strings.NewReader("1234"), 5, 64); ok || b != nil {
+		t.Fatalf("readExactCapped accepted truncated input: (%q, %v)", string(b), ok)
+	}
+	// Exact size succeeds.
+	if b, ok := readExactCapped(strings.NewReader("12345"), 5, 64); !ok || string(b) != "12345" {
+		t.Fatalf("readExactCapped exact input = (%q, %v), want (\"12345\", true)", string(b), ok)
 	}
 }
