@@ -104,14 +104,17 @@ staged_body() {
     echo "staged proof: the clone failed"
     return 1
   }
-  git -C "$m" config user.name f0618 && git -C "$m" config user.email f0618@example.invalid || return 1
+  export GIT_AUTHOR_NAME=f0618 GIT_AUTHOR_EMAIL=f0618@example.invalid GIT_COMMITTER_NAME=f0618 GIT_COMMITTER_EMAIL=f0618@example.invalid
   for f in lib/ac.sh lib/fence.sh lib/scratch.sh; do # this working tree's guards (home-relative), committed or not
     cp "$PWD/$f" "$m/z-nile/$f" || return 1
   done
   if [[ -n $(git -C "$m" status --porcelain) ]]; then
     git -C "$m" commit -qam "f0618 proof: the working tree's guards" && git -C "$m" push -q origin main || return 1
   fi
-  mkdir -p "$m/.cache" && printf 'gitdir: /nonexistent/pickman-fence\n' >"$m/.cache/.git" || return 1
+  mkdir -p "$m/.cache" "$STAGED/home" && printf 'gitdir: /nonexistent/pickman-fence\n' >"$m/.cache/.git" || return 1
+  if [[ -d "${HOME:-}/.rokit" ]]; then
+    cp -R "$HOME/.rokit" "$STAGED/home/.rokit" || return 1
+  fi
 
   # f18zn <args...>: the built zn in the clone's main checkout, as a person at a plain shell
   f18zn() {
