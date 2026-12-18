@@ -1,0 +1,7 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 03:06	12 specs	0	0	test			39.805	4.463		39.805	tokens,ai
+2026-12-18 03:06	1 spec	0	0	test			8.046	3.401		8.046	tokens,ai
+2026-12-18 03:06	1 spec	0	0	test			4.745	2.673		4.745	tokens,ai
+2026-12-18 03:06	1 spec	0	0	test			3.685	2.329		3.685	tokens,ai
+2026-12-18 03:06	1 spec	0	0	test			3.055	2.389		3.055	tokens,ai
+2026-12-18 03:06	3 runs	0	0	other			4.403	4.891			tokens,ai
