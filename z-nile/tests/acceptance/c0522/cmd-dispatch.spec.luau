@@ -225,9 +225,17 @@ func TestC0522DispatchAcceptance(t *testing.T) {
 		if gitOut(t, hostDir, "for-each-ref") != hostRefs || gitOut(t, hostDir, "symbolic-ref", "HEAD") != hostHead || gitOut(t, hostDir, "status", "--porcelain") != "" {
 			t.Error("host git history or worktree changed under hostile process env")
 		}
+		// c0637 override: the preparing stamp is on bare main or on refs/zn/state/status (f0617)
 		doc := gitOut(t, bare, "show", "main:.trackers/up/issues/f0001/f0001.md")
 		if !strings.Contains(doc, "status: preparing-") {
-			t.Errorf("tracker bare main missing preparing status on f0001:\n%s", doc)
+			rec := ""
+			if gitOut(t, bare, "for-each-ref", "--format=%(refname)", "refs/zn/state/status") != "" {
+				rec = strings.ReplaceAll(gitOut(t, bare, "show", "refs/zn/state/status:items/f0001.json"), " ", "")
+			}
+			blob := gitOut(t, bare, "rev-parse", "main:.trackers/up/issues/f0001/f0001.md")
+			if !strings.Contains(rec, "\"state\":\"preparing\"") || !strings.Contains(rec, "\"stamp\":\"preparing-") || !strings.Contains(rec, "\"base_doc_blob\":\""+blob+"\"") {
+				t.Errorf("tracker bare main and refs/zn/state/status both missing preparing status on f0001:\n%s\n%s", doc, rec)
+			}
 		}
 	})
 

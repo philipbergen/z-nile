@@ -279,8 +279,17 @@ return t.spec("c0522 AC5: both-form parity for all 9 Wave B state commands", fun
 
 			local stBack = runZn(wt, { "status", "c0010", "new" })
 			t.expect(stBack.code).toBe(0)
-			local prov = fixture.git(bare, { "show", "main:.trackers/z-nile/issues/c0010/provenance.md" })
-			t.expect(has(prov, "| unblocked |")).toBe(true)
+			-- c0637 override: unblocked is recorded in main's provenance.md or on refs/zn/state/status (f0617)
+			local prov =
+				fixture.exec(bare, "git", { "show", "main:.trackers/z-nile/issues/c0010/provenance.md" })
+			if not (prov.ok and has(prov.stdout, "| unblocked |")) then
+				local rec = fixture.git(bare, { "show", "refs/zn/state/status:items/c0010.json" })
+				t.expect(string.match(rec, '"state"%s*:%s*"([^"]+)"')).toBe("new")
+				t.expect(has(rec, '"unblocked"')).toBe(true)
+				local who = runZn(wt, { "who", "c0010" })
+				t.expect(who.code).toBe(0)
+				t.expect(has(who.stdout, "unblocked")).toBe(true)
+			end
 
 			local stCarry = runZn(wt, { "status", "c0011", "prepared" })
 			t.expect(stCarry.code).toBe(0)
