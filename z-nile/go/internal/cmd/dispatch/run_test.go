@@ -83,24 +83,30 @@ func TestStepOutcomes(t *testing.T) {
 	}
 	r.expect(r.run("z-design", "c0010", "--cli", "nothere"), 1, "--cli nothere is not a supported CLI (claude, ")
 	r.expect(r.run("zz-review", "c0010", "--cli", "claude", "--mode", "code"), 1, "mode")
-	r.expect(r.run("zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	// an item with no stage is reviewed in its author's worktree, never the main checkout (c0010's z-design above
+	// opened its stage, which a review from the main checkout files into: R0340 final-review-001 F3)
+	r.expect(r.run("zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	if said := r.run("zz-review", "c0010", "--cli", "claude", "--mode", "design"); strings.Contains(said.out, "not the main checkout") {
+		t.Errorf("a staged item's review was refused in the main checkout:\n%s", said.out)
+	}
 	// Symlink and relative path pointing to the main checkout must also be refused by zz-review.
 	mainLink := filepath.Join(t.TempDir(), "main-link")
 	if err := os.Symlink(r.main, mainLink); err != nil {
 		t.Fatal(err)
 	}
-	r.expect(r.in(mainLink, nil, "zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	r.expect(r.in(mainLink, nil, "zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
 	// affected: local (a path relative to the rig's own checkout; nothing outside the package is read)
 	if wd, err := os.Getwd(); err == nil {
 		if rel, err := filepath.Rel(wd, r.main); err == nil {
-			r.expect(r.in(rel, nil, "zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+			r.expect(r.in(rel, nil, "zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
 		}
 	}
 	r.expect(r.run("z-nope", "c0010"), 1, "z-nope")
 	r.expect(r.run("c0999"), 1, "c0999")
 
 	r.write(r.base+"/zn.log.no-worktree", "")
-	if got := r.run("z-design", "c0011", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "./zn worktree prep-item-c0011: no worktree today") {
+	// a design works in its stage (f0618); a code step still makes its worktree
+	if got := r.run("z-run", "R0013", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "./zn worktree R0013: no worktree today") {
 		t.Errorf("no worktree: %+v", got)
 	}
 }
@@ -268,7 +274,7 @@ func TestQuestionsAndRetry(t *testing.T) {
 	if err := save(st); err != nil {
 		t.Fatal(err)
 	}
-	doc := st.Worktree + "/" + items + "c0010/c0010.md"
+	doc := r.main + "/.cache/plumbing/c0010/" + items + "c0010/c0010.md" // a design's text is in its stage (f0618)
 	r.write(doc, strings.Replace(r.read(doc), "## Open to the human\nnone", "## Open to the human\n- F2: it is slow. Answer: no. Decision: is that fine?", 1))
 	starts := len(r.drove)
 	r.expect(r.run("c0010", "--cli", "claude"), 3, "F2")

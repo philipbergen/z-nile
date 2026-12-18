@@ -19,7 +19,7 @@ c0011: Second chore; waits because: no approval (0 guesses); 0 guess(es); will b
   contract 13d8eaa5f135: the app shows the same; if they differ, answer n
 Approve c0011 (Second chore)? [y/N] 
 c0011: approving in origin/main
-approved c0011 <SHA> in a worktree of origin/main
+approved c0011 <SHA> on origin/main's design
 published c0011 to origin/main: it counts now
 <RUN>: 1 approved, 0 already approved, 0 reworked, 0 left waiting, 0 refused
 --- stderr

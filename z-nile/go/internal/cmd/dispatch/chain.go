@@ -13,6 +13,8 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
+	"znile/internal/frontmatter"
+	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -126,6 +128,7 @@ func (d *dispatcher) facts(st *State, id, description string) (dispatch.Facts, e
 		return f, nil
 	}
 	f.Kind, f.Where, f.Status, f.Design, f.Raft, f.Folder = "issue", o.state, o.status, o.front["design"], o.front["raft"], path.Dir(o.path)
+	f.Idea = o.front["idea"]
 	if store.IsRaftID(id) {
 		f.Kind = "raft"
 	}
@@ -137,11 +140,16 @@ func (d *dispatcher) facts(st *State, id, description string) (dispatch.Facts, e
 			f.LocalRaft = cli.LenientFront(string(raw))["raft"]
 		}
 	}
-	if st.Worktree != "" {
-		if raw, err := os.ReadFile(filepath.Join(st.Worktree, filepath.FromSlash(o.path))); err == nil {
+	text := st.Worktree
+	if dir := d.stageOf(id); dir != "" {
+		text = dir // a staged item's text is its stage's (f0618)
+	}
+	if text != "" {
+		if raw, err := os.ReadFile(filepath.Join(text, filepath.FromSlash(o.path))); err == nil {
 			f.OpenHuman = query.OpenPending(string(raw))
 		}
 	}
+	f.StagedGate, f.StagedID = d.stagedGate(f, o.path)
 	branch := ""
 	switch {
 	case f.Kind == "issue" && (f.Status == "preparing" || (f.Status == "new" && f.OwnClaim)):
@@ -325,4 +333,43 @@ func (d *dispatcher) describeStep(action dispatch.Action) error {
 		d.say("note: %s", p.note)
 	}
 	return nil
+}
+
+// stagedGate says whether id stands prepared in a stage that waits for a person (f0618): an issue's prep stage whose
+// document is design: ready and prepared while origin's is not, or a raft stage whose raft takes the issue and is
+// prepared, when auto_merge leaves that kind to a human. It returns the kind and the staged item, "" when none waits.
+func (d *dispatcher) stagedGate(f dispatch.Facts, docPath string) (string, string) {
+	if f.Kind != "issue" || f.Design == "ready" && f.Status == "prepared" {
+		return "", ""
+	}
+	if meta, dir, found, err := plumbing.FindStage(d.main, f.ID); err == nil && found && meta.Kind == plumbing.KindPrep {
+		front := readFront(filepath.Join(dir, filepath.FromSlash(docPath)))
+		if front["design"] == "ready" && strings.HasPrefix(front["status"], "prepared-") && !slices.Contains(f.AutoMerge, dispatch.GatePrep) {
+			return dispatch.GatePrep, f.ID
+		}
+	}
+	if slices.Contains(f.AutoMerge, dispatch.GateRaft) {
+		return "", ""
+	}
+	stages, _ := filepath.Glob(filepath.Join(d.main, filepath.FromSlash(plumbing.StageDirRel), "R*", plumbing.StageMetaFile))
+	for _, file := range stages {
+		meta, err := plumbing.LoadStage(filepath.Dir(file))
+		if err != nil || meta.Kind != plumbing.KindRaft {
+			continue
+		}
+		front := readFront(filepath.Join(filepath.Dir(file), filepath.FromSlash(meta.ItemDir), meta.ID+".md"))
+		if strings.HasPrefix(front["status"], "prepared-") && slices.Contains(frontmatter.IDList(front["issues"]), f.ID) {
+			return dispatch.GateRaft, meta.ID
+		}
+	}
+	return "", ""
+}
+
+// readFront is a document's front matter as it stands, empty when it cannot be read.
+func readFront(file string) map[string]string {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return map[string]string{}
+	}
+	return cli.LenientFront(string(raw))
 }

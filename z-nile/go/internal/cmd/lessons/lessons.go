@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/skills"
 	"znile/internal/host"
+	"znile/internal/plumbing"
 	"znile/internal/projects"
 )
 
@@ -66,6 +67,58 @@ type Item struct {
 	Reviews    map[string]string
 	Harvest    string
 	HasHarvest bool
+}
+
+// ItemAt reads item id's reviews and harvest from its folder itemDir; any is false when it holds neither.
+func ItemAt(id, itemDir string) (item Item, any bool) {
+	item = Item{ID: id, Reviews: make(map[string]string)}
+	entries, err := os.ReadDir(itemDir)
+	if err != nil {
+		return item, false
+	}
+	for _, e := range entries {
+		name := e.Name()
+		full := filepath.Join(itemDir, name)
+		if !guardutil.IsFile(full) {
+			continue
+		}
+		if name == "harvest.md" {
+			if raw, ferr := os.ReadFile(full); ferr == nil {
+				item.Harvest = string(raw)
+				item.HasHarvest = true
+				any = true
+			}
+		} else if stem, ok := strings.CutSuffix(name, ".md"); ok && isStem(stem) {
+			if raw, ferr := os.ReadFile(full); ferr == nil {
+				item.Reviews[stem] = string(raw)
+				any = true
+			}
+		}
+	}
+	return item, any
+}
+
+// stagedItem is id as its open stage holds it (f0618): the stage ZN_STAGE_DIR names (an error when it is another
+// item's), else <main>/.cache/plumbing/<id>/; found is false when id has none.
+func stagedItem(ctx context.Context, dir string, env []string, id string) (item Item, found bool, err error) {
+	stageDir := cli.EnvLookup(env, plumbing.StageDirEnv)
+	var meta plumbing.StageMeta
+	if stageDir != "" {
+		if meta, err = plumbing.StageOf(stageDir, id); err != nil {
+			return Item{}, false, err
+		}
+	} else {
+		main, merr := cli.MainRoot(ctx, dir, env)
+		if in, ierr := cli.InMainCheckout(ctx, dir, env); merr != nil || ierr != nil || !in {
+			return Item{}, false, nil // a worktree's command reads its own checkout
+		}
+		var ok bool
+		if meta, stageDir, ok, err = plumbing.FindStage(main, id); err != nil || !ok {
+			return Item{}, false, err
+		}
+	}
+	item, _ = ItemAt(id, filepath.Join(stageDir, filepath.FromSlash(meta.ItemDir)))
+	return item, true, nil
 }
 
 // Tree holds every loaded skill, lesson, reviewed item, ledger, and legacy file under a checkout.
@@ -1546,31 +1599,7 @@ func Load(root string) (Tree, error) {
 						continue
 					}
 					tree.Found[id] = true
-					item := Item{ID: id, Reviews: make(map[string]string)}
-					any := false
-					itemDir := filepath.Join(parent, id)
-					if entries, rerr := os.ReadDir(itemDir); rerr == nil {
-						for _, e := range entries {
-							name := e.Name()
-							full := filepath.Join(itemDir, name)
-							if !guardutil.IsFile(full) {
-								continue
-							}
-							if name == "harvest.md" {
-								if raw, ferr := os.ReadFile(full); ferr == nil {
-									item.Harvest = string(raw)
-									item.HasHarvest = true
-									any = true
-								}
-							} else if stem, ok := strings.CutSuffix(name, ".md"); ok && isStem(stem) {
-								if raw, ferr := os.ReadFile(full); ferr == nil {
-									item.Reviews[stem] = string(raw)
-									any = true
-								}
-							}
-						}
-					}
-					if any {
+					if item, any := ItemAt(id, filepath.Join(parent, id)); any {
 						tree.Items = append(tree.Items, item)
 					}
 				}
@@ -1725,6 +1754,12 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		if len(pos) > 0 {
 			items = make([]Item, 0)
 			for _, id := range pos {
+				if staged, ok, serr := stagedItem(ctx, dir, opts.Env, id); serr != nil {
+					return usage(serr.Error())
+				} else if ok {
+					items = append(items, staged) // f0618: a staged item is read from its stage
+					continue
+				}
 				found := false
 				for _, item := range tree.Items {
 					if item.ID == id {

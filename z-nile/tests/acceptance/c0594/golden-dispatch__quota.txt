@@ -32,7 +32,7 @@ dispatch: claude is out of quota; rerun with --cli <name> to run it on another C
   "startedAt": "<TIME>",
   "step": "z-design",
   "tokens": 0,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main

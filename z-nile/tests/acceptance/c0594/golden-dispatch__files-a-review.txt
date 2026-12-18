@@ -1,4 +1,9 @@
-$ zn dispatch zz-review c0010 --mode design --cli claude  (in .worktree/prep-first-chore)
+$ zn stage c0010 --kind prep
+exit 0
+--- stdout
+c0010: prep stage at <FX>/main/.cache/plumbing/c0010/.trackers/z-nile/issues/c0010 (refs/zn/stage/c0010 from <SHA>)
+--- stderr
+$ zn dispatch zz-review c0010 --mode design --cli claude
 exit 0
 --- stdout
 dispatch: the writer's model could not be read (c0010 has no prep spend row with a model): same-model is not reported
@@ -8,8 +13,7 @@ dispatch: the review is .trackers/z-nile/issues/c0010/design-review-001.md
 spend: c0010 design-review 123 tokens claude-heavy-high
 --- stderr
 --- git status --short
-?? .trackers/z-nile/issues/c0010/design-review-001.md
---- file .worktree/prep-first-chore/.trackers/z-nile/issues/c0010/design-review-001.md
+--- file .cache/plumbing/c0010/.trackers/z-nile/issues/c0010/design-review-001.md
 # Review
 
 | # | Severity | Finding |
@@ -18,15 +22,15 @@ spend: c0010 design-review 123 tokens claude-heavy-high
 
 Verdict: changes required
 --- file ../fakes/log
-cli=claude mode=script cwd=<FX>/main/.worktree/prep-first-chore
+cli=claude mode=script cwd=<FX>/main
 dir=<FX>/main/.cache/dispatch/c0010 zncli=claude dispatch=1 headless=1
 token=fake-agent-token/fake-agent-token ghdir=<FX>/main/.cache/dispatch/c0010/gh ssh= actor=agent:claude-heavy effort high
-session= path0=<FX>/main/.worktree/prep-first-chore/z-nile/bin
+session= path0=<FX>/main/z-nile/bin
 arg=-p
 arg=You are running the z-nile step zz-review for c0010, headless and unattended, under ./zn dispatch.
 Read `z-nile/skills/zz-review/SKILL.md` and act as the clean adversarial reviewer of c0010 in design mode. Write your review to `<FX>/main/.cache/dispatch/c0010/review.md` and nothing else: the dispatcher numbers it and moves it into place as that mode's file (`design-review-NNN.md`). Before you end, run `./zn lessons --check-review <FX>/main/.cache/dispatch/c0010/review.md` and fix every problem it names.
 Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
-Work only in `<FX>/main/.worktree/prep-first-chore`: it is your working directory. Never edit the main checkout.
+Run `./zn` in `<FX>/main`: it is your working directory, the main checkout, which you read and never edit. The item you review is in its stage, `<FX>/main/.cache/plumbing/c0010` (`$ZN_STAGE_DIR`); write only your review, where this prompt says.
 Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
 Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
 Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
@@ -75,7 +79,7 @@ script=0
   "startedAt": "<TIME>",
   "step": "zz-review",
   "tokens": 123,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main

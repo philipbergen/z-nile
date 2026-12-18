@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
@@ -123,7 +124,22 @@ func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts 
 	if len(flags["-m"]) > 0 {
 		l.message = flags["-m"][0]
 	}
-	err := l.run()
+	var err error
+	var kinds []plumbing.Kind
+	var id string
+	for _, flag := range []string{"--capture", "--prep", "--raft"} {
+		if ids := flags[flag]; len(ids) > 0 {
+			kinds, id = append(kinds, stagedFlags[flag]), ids[len(ids)-1]
+		}
+	}
+	switch len(kinds) {
+	case 0:
+		err = l.run()
+	case 1:
+		err = l.runStaged(kinds[0], id)
+	default:
+		err = stateutil.CLIFail("land takes one of --capture, --prep and --raft")
+	}
 	if err != nil {
 		return stateutil.WriteErr(env.Stderr, "land", err)
 	}
@@ -239,6 +255,9 @@ func (l *lander) take(base string) error {
 			return listed, code, err == nil && code == 0
 		},
 		HasOpenIdeaRework: reworks.idea,
+		IdeaRounds: func(base string) int {
+			return ideaRoundsAt(l, base, ".")
+		},
 	})
 	if reworks.err == nil && refused == "" {
 		subject := l.message

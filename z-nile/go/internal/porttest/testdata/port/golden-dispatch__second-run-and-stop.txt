@@ -38,7 +38,7 @@ stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live ./zn d
   "startedAt": "<TIME>",
   "step": "z-design",
   "tokens": 0,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main

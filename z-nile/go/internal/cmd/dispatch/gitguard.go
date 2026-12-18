@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,6 +45,12 @@ type guard struct {
 	models string // the main .models.toml is read at, the same for the whole run
 	runID  string
 	lock   *os.File
+	// target is the item the step this run serves works on, "" for none: the tripwire's own-target rule (f0618)
+	target string
+	// brokerPushed are the commits brokerLand put on main: the only way a step's own target becomes ready
+	brokerPushed map[string]bool
+	// gateMerged are the merge commits of the pull requests this dispatcher merged at its gates
+	gateMerged map[string]bool
 }
 
 // snapshot is the main checkout before a step.
@@ -197,10 +204,21 @@ func (d *dispatcher) vetMain() (string, error) {
 	case mark != "" && mark != fresh && !d.isAncestor(mark, fresh):
 		return fmt.Sprintf("origin's main was rewritten during this run: %s is no longer in it", mark), nil
 	case mark != "" && mark != fresh:
+		if why := d.ownTargetLanded(mark, fresh); why != "" {
+			return why, nil
+		}
 		opts := trackerstate.Options{Sequestered: true, Allow: trackerstate.IsWatchPassed}
 		pass := func(sha string) bool {
+			if d.guard.brokerPushed[sha] {
+				return true
+			}
 			if ok, _ := trackerstate.VetBindCommit(d.inMain, sha, d.registryAt); ok {
 				return true
+			}
+			if roots, ok := d.rootsAt(sha + "^"); ok {
+				if id, ok := trackerstate.IsValidDraftToReadyPrep(d.inMain, sha+"^", sha, roots); ok && id != d.guard.target {
+					return true // another item's prep, landed by its own run's broker or its person
+				}
 			}
 			return d.prMerged(sha)
 		}
@@ -210,6 +228,28 @@ func (d *dispatcher) vetMain() (string, error) {
 	}
 	d.guard.mark = fresh
 	return "", nil
+}
+
+// ownTargetLanded says which first-parent commit of mark..fresh made the run's own target ready by any way but this
+// run's brokerLand or a pull request's merge, "" for none (f0618): judged before any accept rule, since the first
+// takes a document-only move.
+func (d *dispatcher) ownTargetLanded(mark, fresh string) string {
+	target := d.guard.target
+	if target == "" {
+		return ""
+	}
+	list, _ := d.git(d.main, "rev-list", "--first-parent", "--reverse", mark+".."+fresh)
+	for _, sha := range strings.Fields(list) {
+		roots, ok := d.rootsAt(sha + "^")
+		if !ok {
+			continue // CheckEach refuses a commit whose registry cannot be read
+		}
+		ids, _ := trackerstate.Readied(d.inMain, sha+"^", sha, roots)
+		if slices.Contains(ids, target) && !d.guard.brokerPushed[sha] && !d.guard.gateMerged[sha] && !d.prMerged(sha) {
+			return fmt.Sprintf("main has %s, which makes this run's own %s ready by a way other than its broker (./zn land inside a step goes through ZN_PUBLISH_BROKER)", sha, target)
+		}
+	}
+	return ""
 }
 
 // guardStart is how every run that starts a step begins. It says why the run stops, "" when it goes on.

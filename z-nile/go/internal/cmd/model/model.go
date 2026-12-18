@@ -504,30 +504,19 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 
 	if forItem != nil && forItem.State != store.StateDone && tracker != nil {
-		mainWhy := ""
-		if cli.HasOrigin(ctx, dir, opts.Env) {
-			if inMain, merr := cli.InMainCheckout(ctx, dir, opts.Env); merr == nil && inMain {
-				mainWhy = "spend: not recorded (main checkout: run it in the item's worktree)"
-			}
-		}
-		runner := &autoSpendRunner{
-			ctx:     ctx,
-			dir:     dir,
-			env:     opts.Env,
-			envMap:  envMap,
-			stderr:  func(s string) { fmt.Fprint(stderr, s) },
-			mainWhy: mainWhy,
-			tracker: tracker,
+		// a staged item (f0618) is read from its stage, where its reviews are
+		runner := openRunner(ctx, guardutil.Env{RepoRoot: dir, Environ: opts.Env, Stderr: stderr}, tracker, forItem.ID)
+		defer runner.done()
+		if staged, serr := runner.tracker.Get(forItem.ID); runner.staged && serr == nil && staged != nil {
+			forItem = staged
 		}
 		switch {
 		case activity == "design-review" && forItem.Kind == store.KindIssue:
 			roundNum := 0
-			if entries, rerr := os.ReadDir(filepath.Join(dir, filepath.FromSlash(forItem.Dir))); rerr == nil {
-				for _, e := range entries {
-					if m := designRevNumRe.FindStringSubmatch(e.Name()); m != nil {
-						if n, nerr := strconv.Atoi(m[1]); nerr == nil && n > roundNum {
-							roundNum = n
-						}
+			for _, name := range runner.readDirNames(forItem.Dir) {
+				if m := designRevNumRe.FindStringSubmatch(name); m != nil {
+					if n, nerr := strconv.Atoi(m[1]); nerr == nil && n > roundNum {
+						roundNum = n
 					}
 				}
 			}
@@ -543,7 +532,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			raftID := ""
 			if forItem.Kind == store.KindRaft {
 				raftID = forItem.ID
-				if mItems, merr := tracker.Members(forItem.ID); merr == nil {
+				if mItems, merr := runner.tracker.Members(forItem.ID); merr == nil {
 					for _, m := range mItems {
 						if rows, rerr := runner.readItemRows(m); rerr == nil {
 							existing = append(existing, rows...)
@@ -555,12 +544,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 					existing = rows
 				}
 			}
-			files := make([]string, 0)
-			if entries, rerr := os.ReadDir(filepath.Join(dir, filepath.FromSlash(forItem.Dir))); rerr == nil {
-				for _, e := range entries {
-					files = append(files, e.Name())
-				}
-			}
+			files := runner.readDirNames(forItem.Dir)
 			pending := autospendUnrowed(files, existing, runner.readFiledLog(forItem.ID), raftID)
 			if len(pending) > 0 {
 				runner.record(forItem.ID, "design-review", pending[0])

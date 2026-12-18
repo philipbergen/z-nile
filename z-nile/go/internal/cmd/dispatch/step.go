@@ -20,7 +20,9 @@ import (
 	"znile/internal/dispatch"
 	"znile/internal/gitx"
 	"znile/internal/modelstep"
+	"znile/internal/plumbing"
 	"znile/internal/projects"
+	"znile/internal/publish"
 	"znile/internal/store"
 )
 
@@ -125,7 +127,7 @@ func (d *dispatcher) resolve(step, id, project, mode string) (pick, error) {
 		if tracker, item, err = d.item(id); err != nil {
 			return pick{}, err
 		}
-		if p.level, err = query.ItemRiskLevel(d.root, tracker, item); err != nil {
+		if p.level, err = query.ItemRiskLevel(tracker.BaseDir, tracker, item); err != nil {
 			return pick{}, err
 		}
 		dir = item.Dir
@@ -173,13 +175,43 @@ func (d *dispatcher) resolve(step, id, project, mode string) (pick, error) {
 }
 
 // item finds an item in the checkout the command ran in: a review's author's worktree, which holds the text it judges.
+// A staged item (f0618) is read from its stage, which holds its text as the step left it: a risk the design raised
+// picks the risky reviewer, and a raft `zn new raft` staged resolves before it lands.
 func (d *dispatcher) item(id string) (*store.Tracker, *store.Item, error) {
+	if dir := d.stageOf(id); dir != "" {
+		if reg, err := projects.Load(d.main); err == nil {
+			tracker := store.NewTracker(dir, reg)
+			if item, err := tracker.Get(id); err == nil && item != nil {
+				return tracker, item, nil
+			}
+		}
+	}
 	tracker, err := store.OpenTracker(d.root)
 	if err != nil {
 		return nil, nil, err
 	}
 	item, err := tracker.Get(id)
 	return tracker, item, err
+}
+
+// stageOf is the folder of id's open stage, "" for none: the one ZN_STAGE_DIR names when it is id's, else the one
+// under the main checkout when the command runs there. A worktree's command reads its own checkout.
+func (d *dispatcher) stageOf(id string) string {
+	if id == "" {
+		return ""
+	}
+	if dir := d.getenv(plumbing.StageDirEnv); dir != "" {
+		if _, err := plumbing.StageOf(dir, id); err == nil {
+			return filepath.Clean(dir)
+		}
+	}
+	if d.root != d.main {
+		return ""
+	}
+	if _, dir, found, err := plumbing.FindStage(d.main, id); err == nil && found {
+		return dir
+	}
+	return ""
 }
 
 // lapsed says why a raft readied as light is not light at its tip, for its final review's prompt; "" for anything else.
@@ -205,6 +237,7 @@ type modelRun struct {
 	opts               options
 	pick               pick
 	cwd                string // the worktree the step works in
+	stageDir           string // the item's stage, "" for none (f0618)
 	stateDir           string
 	item               *store.Item // a review's item, whose folder takes the review
 	round              *dispatch.RoundStep
@@ -272,6 +305,12 @@ func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string
 	if step == "z-ticket" && r.outcome == dispatch.OutcomeOK {
 		target, adoptedFrom = r.adopt()
 	}
+	if step == "z-raft" && r.outcome == dispatch.OutcomeOK && !store.IsRaftID(id) {
+		// z-raft started on an issue spends on the raft it made, whose members share the row
+		if raft := d.raftMadeFor(id); raft != "" {
+			target = raft
+		}
+	}
 	filed := ""
 	if r.isReview() && r.outcome == dispatch.OutcomeOK {
 		filed = r.fileReview()
@@ -282,7 +321,7 @@ func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string
 			return "", err
 		}
 		note, attemptNotes := r.notesFor(target, filed)
-		d.recordWithNotes(st, target, phase, r.attempts, note, attemptNotes, step == reviewStep, r.cwd)
+		d.recordWithNotes(st, target, phase, r.attempts, note, attemptNotes, step == reviewStep, r.itemRoot())
 	}
 	// a step that refused before its CLI started names itself too, or the chain would read no last step and run it again
 	st.Step, st.Outcome, st.Run = step, r.outcome, nil
@@ -305,16 +344,34 @@ func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string
 	return r.outcome, nil
 }
 
-// place settles the worktree the step works in: a review runs in its author's, any other step in its own.
+// place settles the worktree the step works in: a review runs in its author's, any other step in its own. A
+// tracker-only step (f0618) works from the main checkout instead: a capture and a raft with no stage yet (their
+// commands open one), a design in its item's stage, which it opens or reuses as a retry left it, and a design or raft
+// review of a staged item, which is filed into the stage.
 func (r *modelRun) place() (err error) {
 	switch {
 	case r.step == reviewStep:
 		r.cwd = r.root
+		if dir := r.getenv(plumbing.StageDirEnv); dir != "" && r.opts.mode != "final" {
+			if _, err := plumbing.StageOf(dir, r.id); err != nil {
+				return err
+			}
+			r.stageDir = filepath.Clean(dir) // a staged item's review, started by its step (f0618)
+		}
 		inMain, merr := cli.InMainCheckout(r.ctx, r.root, r.env.Environ)
 		if merr != nil {
 			return fmt.Errorf("zz-review cannot verify worktree: %w", merr)
 		}
-		if inMain || r.cwd == r.main {
+		if (inMain || r.cwd == r.main) && r.stageDir == "" && r.opts.mode != "final" && r.id != "" {
+			// a design or raft review started from the main checkout with no ZN_STAGE_DIR (a z-raft step that made
+			// its raft, a person's main-checkout session) reviews the item's stage there (final-review-001 F3)
+			if _, dir, found, ferr := plumbing.FindStage(r.main, r.id); ferr != nil {
+				return ferr
+			} else if found {
+				r.stageDir = dir
+			}
+		}
+		if (inMain || r.cwd == r.main) && r.stageDir == "" {
 			return fmt.Errorf("zz-review runs in its author's worktree, not the main checkout")
 		}
 		if r.id == "" {
@@ -330,24 +387,35 @@ func (r *modelRun) place() (err error) {
 		r.cwd = r.main
 		return nil
 	}
-	name := r.id
 	switch r.step {
 	case "z-ticket":
-		name = "capture-zn-" + strconv.FormatInt(r.deps.Now().Unix(), 10)
+		r.cwd = r.main
+		return nil
 	case "z-design":
-		_, item, err := r.dispatcher.item(r.id)
-		if err != nil {
-			return err
-		}
-		name = "prep-" + item.Slug
+		_, r.stageDir, err = plumbing.EnsureStage(r.ctx, r.main, r.env.Environ, plumbing.KindPrep, r.id)
+		r.cwd = r.main
+		return err
 	case "z-raft":
-		name = "raft-" + r.opts.forIssue
-		if r.opts.forIssue == "" {
-			name = "raft-" + strings.ToLower(r.id)
+		r.cwd = r.main
+		if store.IsRaftID(r.id) {
+			if _, _, found, ferr := plumbing.FindStage(r.main, r.id); ferr != nil {
+				return ferr
+			} else if found {
+				_, r.stageDir, err = plumbing.EnsureStage(r.ctx, r.main, r.env.Environ, plumbing.KindRaft, r.id)
+			}
 		}
+		return err
 	}
-	r.cwd, err = r.worktree(name)
+	r.cwd, err = r.worktree(r.id)
 	return err
+}
+
+// itemRoot is the folder an item's paths are read from: its stage, or the step's checkout.
+func (r *modelRun) itemRoot() string {
+	if r.stageDir != "" {
+		return r.stageDir
+	}
+	return r.cwd
 }
 
 // roundStep says where the item's review stands under the rounds its level and the pinned main allow; nil in raft mode, which keeps one review
@@ -360,7 +428,7 @@ func (r *modelRun) roundStep(tracker *store.Tracker) (*dispatch.RoundStep, error
 	if r.opts.mode == "final" {
 		kind = "final"
 	}
-	step, _, err := query.StepFor(r.cwd, tracker, r.item, kind, func(itemDir string) (query.RoundLimits, error) {
+	step, _, err := query.StepFor(r.itemRoot(), tracker, r.item, kind, func(itemDir string) (query.RoundLimits, error) {
 		layers, err := r.layers(itemDir)
 		return query.RoundLimits(guardutil.RoundsOf(layers)), err
 	})
@@ -373,7 +441,8 @@ func (r *modelRun) roundStep(tracker *store.Tracker) (*dispatch.RoundStep, error
 
 func (r *modelRun) prompt() (string, error) {
 	in := dispatch.PromptInput{Step: r.step, ID: r.id, Mode: r.opts.mode, SkillPath: "z-nile/skills/" + dispatch.SkillName(r.step) + "/SKILL.md",
-		Worktree: r.cwd, StateDir: r.stateDir, Description: r.opts.description, Project: r.opts.project}
+		Worktree: r.cwd, StateDir: r.stateDir, Description: r.opts.description, Project: r.opts.project,
+		Staged: r.cwd == r.main && r.step != reviewStep || r.stageDir != "", StageDir: r.stageDir}
 	if r.step == "z-run" {
 		path, _, ok := r.zn(r.main, "prompt", r.id, "--path")
 		if !ok {
@@ -447,6 +516,7 @@ func (r *modelRun) start(prompt string) error {
 	serving := brokerDir == ""
 	if serving {
 		brokerDir, brokerToken = filepath.Join(r.stateDir, "broker"), r.deps.NewID()
+		r.guard.target = r.id
 	}
 	cfg, err := guardutil.Config(r.pick.layers)
 	if err != nil {
@@ -538,14 +608,12 @@ func (r *modelRun) start(prompt string) error {
 		}
 		var before snapshot
 		serve := func() {
-			serveBrokerWithRefs(brokerDir, brokerToken, func(sha string) (bool, string) {
-				ok, said := r.brokerPush(sha)
-				if ok {
-					st.Pushed = append(st.Pushed, sha)
+			serveBroker(brokerDir, brokerToken, func(req publish.BrokerRequest) publish.BrokerResult {
+				res := r.answerStep(r.id, req)
+				if res.OK && req.Ref == "" {
+					st.Pushed = append(st.Pushed, res.SHA)
 				}
-				return ok, said
-			}, func(ref, sha string) (bool, string) {
-				return r.brokerPushRef(ref, sha)
+				return res
 			})
 		}
 		if serving {
@@ -647,18 +715,23 @@ func (r *modelRun) environ(spec guardutil.Spec, legacy bool, token, brokerDir, b
 		return nil, err
 	}
 	set := map[string]string{
-		"PATH":              filepath.Join(repo, "z-nile", "bin") + string(filepath.ListSeparator) + path,
-		"ZN_DISPATCH":       "1",
-		"ZN_HEADLESS":       "1",
-		"ZN_DISPATCH_DIR":   r.stateDir,
-		"ZN_DISPATCH_HOME":  r.home,
-		"ZN_REAL_GIT":       r.realTool(r.deps.Git, "git"),
-		"ZN_REAL_GH":        r.realTool(r.deps.GH, "gh"),
-		"ZN_PUBLISH_BROKER": brokerDir,
-		"ZN_PUBLISH_TOKEN":  brokerToken,
-		"ZN_DISPATCHER_PID": strconv.Itoa(os.Getpid()),
-		"ZN_CLI":            spec.CLI, // a ./zn model or a nested dispatch in the step reads it
-		"ZN_ACTOR":          stateutil.ProvenanceAgent(spec.Model, spec.Effort),
+		"PATH":                filepath.Join(repo, "z-nile", "bin") + string(filepath.ListSeparator) + path,
+		"ZN_DISPATCH":         "1",
+		"ZN_HEADLESS":         "1",
+		"ZN_DISPATCH_DIR":     r.stateDir,
+		"ZN_DISPATCH_HOME":    r.home,
+		"ZN_REAL_GIT":         r.realTool(r.deps.Git, "git"),
+		"ZN_REAL_GH":          r.realTool(r.deps.GH, "gh"),
+		"ZN_PUBLISH_BROKER":   brokerDir,
+		"ZN_PUBLISH_TOKEN":    brokerToken,
+		"ZN_DISPATCHER_PID":   strconv.Itoa(os.Getpid()),
+		"ZN_CLI":              spec.CLI, // a ./zn model or a nested dispatch in the step reads it
+		"ZN_ACTOR":            stateutil.ProvenanceAgent(spec.Model, spec.Effort),
+		plumbing.StageDirEnv:  r.stageDir,
+		plumbing.StageRootEnv: "",
+	}
+	if r.stageDir != "" {
+		set[plumbing.StageRootEnv] = r.main
 	}
 	// the session of the shell that started the run is not the step's: its CLI sets its own
 	for _, pair := range guardutil.SessionVars {
@@ -693,9 +766,9 @@ func (r *modelRun) draft() string { return filepath.Join(r.stateDir, "review.md"
 // filing says which round a review would be filed as now.
 func (r *modelRun) filing() (dispatch.Filing, error) {
 	in := dispatch.FilingInput{Mode: r.opts.mode, Dir: r.item.Dir, Prefix: r.reviewPrefix(), RaftID: r.id,
-		Reviews: query.FilesWith(filepath.Join(r.cwd, filepath.FromSlash(r.item.Dir)), r.reviewPrefix())}
+		Reviews: query.FilesWith(filepath.Join(r.itemRoot(), filepath.FromSlash(r.item.Dir)), r.reviewPrefix())}
 	if r.opts.mode == "raft" {
-		raw, err := os.ReadFile(filepath.Join(r.cwd, filepath.FromSlash(r.item.Doc)))
+		raw, err := os.ReadFile(filepath.Join(r.itemRoot(), filepath.FromSlash(r.item.Doc)))
 		if err != nil {
 			return dispatch.Filing{}, err
 		}
@@ -725,7 +798,7 @@ func (r *modelRun) fileReview() string {
 	}
 	stem := fmt.Sprintf("%s%03d", r.reviewPrefix(), filing.Number)
 	if why == "" {
-		err := os.Rename(r.draft(), filepath.Join(r.cwd, filepath.FromSlash(dir), stem+".md"))
+		err := os.Rename(r.draft(), filepath.Join(r.itemRoot(), filepath.FromSlash(dir), stem+".md"))
 		if err == nil {
 			line := fmt.Sprintf("dispatch: the review is %s/%s.md", dir, stem)
 			r.say("%s", line)

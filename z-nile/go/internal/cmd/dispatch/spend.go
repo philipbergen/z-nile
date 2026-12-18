@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
 	"znile/internal/frontmatter"
+	"znile/internal/plumbing"
 	"znile/internal/statebus"
 	"znile/internal/store"
 )
@@ -29,6 +30,61 @@ func itemDir(wt, id string) string {
 		return ""
 	}
 	return item.Dir
+}
+
+// membersOf is the members of raft id as its step left them: its stage's document (f0618) when cwd is its stage or it
+// has one open, which is the only place they are until the raft lands; else the checkout cwd's document, which a
+// rafting pull request may not have merged yet; else origin/main's. nil when none lists any.
+func (d *dispatcher) membersOf(id, cwd string) []string {
+	listed := func(text string) []string { return frontmatter.IDList(cli.LenientFront(text)["issues"]) }
+	stage := ""
+	if _, err := plumbing.StageOf(cwd, id); err == nil {
+		stage = cwd
+	} else {
+		stage = d.stageOf(id)
+	}
+	if stage != "" {
+		if meta, err := plumbing.LoadStage(stage); err == nil {
+			if raw, err := os.ReadFile(filepath.Join(stage, filepath.FromSlash(meta.ItemDir), id+".md")); err == nil {
+				if members := listed(string(raw)); len(members) > 0 {
+					return members
+				}
+			}
+		}
+	}
+	if dir := itemDir(cwd, id); dir != "" {
+		if raw, err := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(dir), id+".md")); err == nil {
+			if members := listed(string(raw)); len(members) > 0 {
+				return members
+			}
+		}
+	}
+	if o := d.itemOnMain(id); o != nil {
+		return frontmatter.IDList(o.front["issues"])
+	}
+	return nil
+}
+
+// raftMadeFor is the raft a z-raft step started on issue id made: the one open stage whose raft lists id (f0618: a
+// raft is staged until it lands), else the raft origin/main files id under. "" when neither names one.
+func (d *dispatcher) raftMadeFor(id string) string {
+	entries, _ := os.ReadDir(filepath.Join(d.main, filepath.FromSlash(plumbing.StageDirRel)))
+	var staged []string
+	for _, e := range entries {
+		if !store.IsRaftID(e.Name()) {
+			continue
+		}
+		if _, dir, found, err := plumbing.FindStage(d.main, e.Name()); err == nil && found && slices.Contains(d.membersOf(e.Name(), dir), id) {
+			staged = append(staged, e.Name())
+		}
+	}
+	if len(staged) == 1 {
+		return staged[0]
+	}
+	if o := d.itemOnMain(id); o != nil && store.IsRaftID(o.front["raft"]) {
+		return o.front["raft"]
+	}
+	return ""
 }
 
 // unmeasured names the cells of a row that nobody measured, in the form the ledger keeps.
@@ -137,10 +193,7 @@ func (d *dispatcher) recordWithNotes(st *State, id, phase string, attempts []Att
 	}
 	var members []string
 	if strings.HasPrefix(id, "R") {
-		// the members as the step's own worktree holds them, which a rafting pull request may not have merged yet
-		if raw, err := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(itemDir(cwd, id)), id+".md")); err == nil {
-			members = frontmatter.IDList(cli.LenientFront(string(raw))["issues"])
-		}
+		members = d.membersOf(id, cwd)
 	}
 	for _, a := range attempts {
 		if a.Tokens <= 0 {
@@ -217,9 +270,13 @@ func (d *dispatcher) recordFinalReview(id string, attempts []Attempt, note strin
 }
 
 // flushRows writes the rows whose item may take them now and returns the others. A row that fails again is kept and said.
+// A raft's row kept with no members (its step could not read them) takes them now, once the raft lists them.
 func (d *dispatcher) flushRows(rows []Row) []Row {
 	var keep []Row
 	for _, row := range rows {
+		if strings.HasPrefix(row.ID, "R") && len(row.Members) == 0 {
+			row.Members = d.membersOf(row.ID, d.root)
+		}
 		if !dispatch.RowWritable(row.ID, row.Phase, d.stateOnMain(row.ID), len(row.Members) > 0) {
 			keep = append(keep, row)
 			continue
