@@ -63,7 +63,7 @@ index 9311f9bb8a..074321abbc 100644
  		t.expect(shared ~= nil).toBe(true)
  		local bad = {}
 -		for _, d in shared:GetDescendants() do
-+		for _, d in assert(shared):GetDescendants() do
++		for _, d in assert(shared, "no shared folder in the game place"):GetDescendants() do
  			if d.ClassName == "Script" or d.ClassName == "LocalScript" then
  				table.insert(bad, d:GetFullName())
  			end
@@ -1807,7 +1807,7 @@ index 6bd117e976..246932c597 100644
 +local builtRemotes, remotesAt = moved.resolve(gamePlace, { "ReplicatedStorage", "Remotes" })
 +local withRank = moved.standIn(assert(remotesAt, "no remotes folder in the game place"), {
 +	GetChildren = function(_: any): { any }
-+		local list: { any } = assert(builtRemotes):GetChildren()
++		local list: { any } = assert(builtRemotes, "no built remotes folder"):GetChildren()
 +		table.insert(list, { Name = "Rank" })
 +		return list
 +	end,

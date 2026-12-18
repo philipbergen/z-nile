@@ -15,7 +15,7 @@ local t = require("@tests/lib/t")
 local PINS: { { path: string, sha: string } } = {
 	{
 		path = "tests/acceptance/c0002/place-rules.spec.luau",
-		sha = "8a6a8a8feb65310c83f59acbcf23514b9db4c0f3b2f5a9364259ec56b177e517",
+		sha = "d8fb5d4f3acafe052df2c6cf997379d1ff181f564e3d19ee00d62e8b4017b500",
 	},
 	{
 		path = "tests/acceptance/c0041/graph-game.spec.luau",
@@ -187,7 +187,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/place/flow-rank-prompt.spec.luau",
-		sha = "b07953449e8f99d88f279159325241d849dfc2a3216d25a7996c16a7da7c9711",
+		sha = "10209d0a98e725fe17db8f6c706ddf54004ae0f52b6d545da7ea9862242cfe6e",
 	},
 	{
 		path = "tests/place/hud-shots.spec.luau",
