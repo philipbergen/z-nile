@@ -202,6 +202,7 @@ func TestCheckAndRecordRoundTrip(t *testing.T) {
 
 // The session's gate switches never reach a fixture (gittest.Env drops them): the round trip is the same with the cache
 // switched off and pointed elsewhere in this process's own environment (R0319 final-review-001 F3).
+// serial: changes the process's environment (t.Setenv)
 func TestCheckAndRecordRoundTripIgnoresTheSessionSwitches(t *testing.T) {
 	for _, kv := range [][2]string{{"ZN_STATIC_CACHE", "off"}, {"ZN_STATIC_CACHE_DIR", "/nonexistent/static-pass"}, {"ZN_PROOF_CACHE", "off"}} {
 		t.Setenv(kv[0], kv[1])

@@ -36,6 +36,7 @@ func setupCheckRepo(t *testing.T, script string) string {
 }
 
 func TestCheckRunsReadsExit75AsRedAndRefusesACList(t *testing.T) {
+	t.Parallel()
 	dir := setupCheckRepo(t, "#!/usr/bin/env bash\necho ok\nexit 0\n")
 	var out, errBuf bytes.Buffer
 	env := guardutil.Env{RepoRoot: dir, Environ: gittest.Env(t), Stdout: &out, Stderr: &errBuf}

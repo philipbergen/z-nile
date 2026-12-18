@@ -16,6 +16,7 @@ import (
 )
 
 func TestFormatTermModes(t *testing.T) {
+	t.Parallel()
 	in := TermInput{CurrentDir: "/x/repo", AgentState: "working"}
 	claim := &live.Claim{Unit: "R0243", Activity: "implement", Step: "R0243/1/f0526"}
 	prog := &live.Progress{Session: "s", Unit: "R0001", Status: "working", Done: "Claim R0243", Now: "Implement f0526",
@@ -95,6 +96,7 @@ func TestFormatTermModes(t *testing.T) {
 }
 
 func TestTermInputReadsThePendingApproval(t *testing.T) {
+	t.Parallel()
 	if !termInput([]byte(`{"tool_confirmation_pending":true}`)).ToolConfirmationPending {
 		t.Error("true was not read")
 	}
@@ -105,6 +107,7 @@ func TestTermInputReadsThePendingApproval(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestTermNoAutoStartAndFallback(t *testing.T) {
 	root := t.TempDir()
 	root, _ = filepath.EvalSymlinks(root)
@@ -151,6 +154,7 @@ func TestTermNoAutoStartAndFallback(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestRegisterAntigravitySessionEnv(t *testing.T) {
 	for _, name := range sessionEnv {
 		t.Setenv(name, "")
@@ -176,6 +180,9 @@ func TestRegisterAntigravitySessionEnv(t *testing.T) {
 func socketDir(t *testing.T) string {
 	t.Helper()
 	base := os.TempDir()
+	if strings.HasPrefix(base, "/private/var/") {
+		base = strings.TrimPrefix(base, "/private")
+	}
 	if len(filepath.Join(base, "zt-0123456789", "s")) > 100 {
 		base = "/tmp"
 	}
@@ -213,6 +220,7 @@ func fakeDaemon(t *testing.T, state, reply string) {
 	}()
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestTermAsksARunningDaemon(t *testing.T) {
 	root := t.TempDir()
 	root, _ = filepath.EvalSymlinks(root)

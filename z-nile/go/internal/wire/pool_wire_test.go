@@ -62,6 +62,7 @@ func readLine(t *testing.T, br *bufio.Reader) map[string]any {
 
 // final-review-001 F2: a caller that does not create the file the daemon names (a write-jailed one cannot) is refused
 // before anything runs, for pool-exec and pool-drain alike; one that creates it is accepted.
+// serial: swaps the package-level ioTimeout (wire.SetIOTimeout)
 func TestPoolChallengeGatesExecAndDrain(t *testing.T) {
 	defer wire.SetIOTimeout(300 * time.Millisecond)()
 	chal := filepath.Join(shortDir(t), "zl.chal")
@@ -118,6 +119,7 @@ func TestPoolChallengeGatesExecAndDrain(t *testing.T) {
 }
 
 // final-review-001 F5: a reader that pauses longer than the write limit still gets every byte and the child's exit code.
+// serial: swaps the package-level ioTimeout (wire.SetIOTimeout)
 func TestPoolStreamSurvivesStalledReader(t *testing.T) {
 	defer wire.SetIOTimeout(100 * time.Millisecond)()
 	chunk := strings.Repeat("x", 64<<10)
@@ -159,6 +161,7 @@ func TestPoolStreamSurvivesStalledReader(t *testing.T) {
 
 // final-review-001 F6: a pool-exec's limit is the caller's, not clamped; none means no read deadline at all.
 func TestPoolTimeoutIsTheCallers(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		timeout float64
 		want    time.Duration

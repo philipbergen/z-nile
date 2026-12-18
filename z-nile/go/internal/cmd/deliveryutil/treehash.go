@@ -124,9 +124,11 @@ func TouchesUnowned(paths []string, reg projects.Registry) bool {
 }
 
 // BlastPaths builds the sorted deduplicated pathspecs for one git ls-tree -z --full-tree blast-radius read.
-func BlastPaths(raftProject string, reg projects.Registry, extra any) []string {
+// mounts are the homes' mounts at the tree the paths are read from; nil with mountsOK false (a project file that did not
+// read) reads the whole repository.
+func BlastPaths(raftProject string, reg projects.Registry, extra any, mounts []watchmap.Mount, mountsOK bool) []string {
 	wholeRepo := false
-	if raftProject == "" || raftProject == "z-nile" {
+	if raftProject == "" || raftProject == "z-nile" || !mountsOK {
 		wholeRepo = true
 	} else {
 		rp, ok := reg.Named(raftProject)
@@ -204,9 +206,9 @@ func BlastPaths(raftProject string, reg projects.Registry, extra any) []string {
 		return out
 	}
 
-	homes := map[string]bool{raftProject: true}
-	for _, name := range extraList {
-		homes[name] = true
+	homes := map[string]bool{}
+	for _, name := range watchmap.MountedHomes(append([]string{raftProject}, extraList...), mounts) {
+		homes[name] = true // a home that mounts another's folders, or whose folders another mounts, goes with it (c0648)
 	}
 	if homes["arcade"] {
 		for _, p := range reg.Projects {
@@ -269,7 +271,8 @@ func BlastRadius(ctx context.Context, env guardutil.Env, rev, raftProject string
 		return "", false
 	}
 	e := env.Normalized()
-	paths := BlastPaths(raftProject, reg, extra)
+	mounts, err := watchmap.Mounts(watchmap.RevReader(ctx, e.RepoRoot, e.Environ, rev), reg)
+	paths := BlastPaths(raftProject, reg, extra, mounts, err == nil)
 	args := make([]string, 0, len(paths)+5)
 	args = append(args, "ls-tree", "-z", "--full-tree", rev, "--")
 	args = append(args, paths...)
@@ -284,7 +287,12 @@ func BlastRadius(ctx context.Context, env guardutil.Env, rev, raftProject string
 	return Digest(parsed, reg.Roots())
 }
 
-// StaticProjects computes the projects whose static stages changed paths affect (watchmap.StaticProjects).
-func StaticProjects(reg projects.Registry, changed []string) (projectsList []string, all bool) {
-	return watchmap.StaticProjects(watchmap.BuildRules(reg), changed)
+// StaticProjects computes the projects whose static stages changed paths affect (watchmap.StaticProjects), with the
+// homes' mounts read through r (the tree the registry is from); a project file that does not read is every project.
+func StaticProjects(r watchmap.Reader, reg projects.Registry, changed []string) (projectsList []string, all bool) {
+	mounts, err := watchmap.Mounts(r, reg)
+	if err != nil {
+		return nil, true
+	}
+	return watchmap.StaticProjects(watchmap.BuildRules(reg, mounts), changed)
 }

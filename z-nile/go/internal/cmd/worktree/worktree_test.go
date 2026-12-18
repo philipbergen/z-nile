@@ -50,6 +50,7 @@ func initTestRepo(t *testing.T) string {
 }
 
 func TestWorktreeNamedAndRaftAndRejections(t *testing.T) {
+	t.Parallel()
 	dir := initTestRepo(t)
 	var out, errBuf bytes.Buffer
 	env := guardutil.Env{RepoRoot: dir, Environ: gittest.Env(t), Stdout: &out, Stderr: &errBuf}
@@ -107,6 +108,7 @@ func TestWorktreeNamedAndRaftAndRejections(t *testing.T) {
 }
 
 func TestDecideNamedAndPruneFlags(t *testing.T) {
+	t.Parallel()
 	now := int64(1_800_000_000)
 	old := now - 700_000
 	fresh := now - 60

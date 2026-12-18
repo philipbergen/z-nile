@@ -14,6 +14,7 @@ import (
 )
 
 func TestNameOKAndShapeOK(t *testing.T) {
+	t.Parallel()
 	for _, good := range []string{"a", "z-nile", "pickman", "app2", "a-b-c", "x1-y2"} {
 		if !projects.NameOK(good) {
 			t.Errorf("NameOK(%q) = false, want true", good)
@@ -58,6 +59,7 @@ func TestNameOKAndShapeOK(t *testing.T) {
 }
 
 func TestFolderOfAndRootOf(t *testing.T) {
+	t.Parallel()
 	if f, ok := projects.FolderOf(".trackers/z-nile"); !ok || f != "z-nile" {
 		t.Fatalf("FolderOf(.trackers/z-nile) = (%q, %v)", f, ok)
 	}
@@ -83,6 +85,7 @@ func TestFolderOfAndRootOf(t *testing.T) {
 }
 
 func TestParseValidAndResolution(t *testing.T) {
+	t.Parallel()
 	raw := strings.Join([]string{
 		`# Header comment with 'single' and "double" quotes`,
 		`retired = [`,
@@ -174,6 +177,7 @@ func TestParseValidAndResolution(t *testing.T) {
 }
 
 func TestParseRejections(t *testing.T) {
+	t.Parallel()
 	bad := []struct {
 		name string
 		text string
@@ -216,6 +220,7 @@ func TestParseRejections(t *testing.T) {
 }
 
 func TestBasicStringEscapesAndLiteralStrings(t *testing.T) {
+	t.Parallel()
 	// Valid \u0061 -> "a" in basic string; literal single-quoted string keeps backslashes verbatim (tested by invalid name failure)
 	reg, err := projects.Parse("[[project]]\nname = \"\\u0061\"\nroot = \".trackers/\\u0061\"\n")
 	if err != nil {
@@ -231,6 +236,7 @@ func TestBasicStringEscapesAndLiteralStrings(t *testing.T) {
 }
 
 func TestLoadAndAt(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := projects.Load(dir); err == nil {
 		t.Fatal("Load missing file succeeded")

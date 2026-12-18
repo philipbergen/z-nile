@@ -46,6 +46,8 @@ type metricsRunner struct {
 	memberCache   map[string][]store.Item
 	seenRows      map[string]bool
 	cachedRows    map[string][]spendutil.Row
+	busSpendReady bool
+	busSpend      map[string][]spendutil.Row
 }
 
 type retiredRaft struct {
@@ -124,6 +126,14 @@ func (m *metricsRunner) originBlobs(id string) ([]string, bool) {
 	return m.originSpend[id], true
 }
 
+func (m *metricsRunner) loadBusSpend() map[string][]spendutil.Row {
+	if !m.busSpendReady {
+		m.busSpendReady = true
+		m.busSpend, _ = spendutil.ReadAllBusSpend(m.ctx, m.e.RepoRoot, m.e.Environ, true)
+	}
+	return m.busSpend
+}
+
 func (m *metricsRunner) ledgerRows(issue store.Item) ([]spendutil.Row, bool, error) {
 	attach := func(rows []spendutil.Row) ([]spendutil.Row, bool, error) {
 		absDir := filepath.Join(m.e.RepoRoot, filepath.FromSlash(issue.Dir))
@@ -135,7 +145,9 @@ func (m *metricsRunner) ledgerRows(issue store.Item) ([]spendutil.Row, bool, err
 		out := make([]spendutil.Row, 0, len(rows)+len(measured))
 		out = append(out, rows...)
 		out = append(out, measured...)
-		return out, true, nil
+		lifeCut := spendutil.ItemLifeCut(filepath.Join(m.e.RepoRoot, filepath.FromSlash(issue.Doc)))
+		busRows := m.loadBusSpend()[issue.ID]
+		return spendutil.UnionRows(out, busRows, lifeCut), true, nil
 	}
 
 	relPath := issue.Dir + "/spend.md"

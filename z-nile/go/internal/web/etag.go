@@ -61,3 +61,16 @@ func serveFacts(w http.ResponseWriter, r *http.Request, view any, tag string) {
 	}
 	json.NewEncoder(w).Encode(view)
 }
+
+// servePreEncoded answers a facts route directly from pre-encoded JSON bytes in RAM with ETag / 304 support.
+func servePreEncoded(w http.ResponseWriter, r *http.Request, body []byte, tag string) {
+	w.Header().Set("Content-Type", "application/json")
+	if tag != "" {
+		w.Header().Set("ETag", tag)
+		if etagMatches(r.Header.Get("If-None-Match"), tag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
+	_, _ = w.Write(body)
+}

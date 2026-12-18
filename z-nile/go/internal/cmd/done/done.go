@@ -22,6 +22,7 @@ import (
 	"znile/internal/proofcache"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/watchmap"
 )
 
 // reviewVerdictRe is legacy Luau's "\n[Vv]erdict:%s*(%a+)": the space class crosses a newline, as Lua's %s does.
@@ -337,7 +338,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		if deliveryutil.TouchesUnowned(raftDiff, revReg) {
 			extra = "ALL"
 		} else {
-			sp, all := deliveryutil.StaticProjects(revReg, raftDiff)
+			sp, all := deliveryutil.StaticProjects(watchmap.RevReader(ctx, e.RepoRoot, e.Environ, rev), revReg, raftDiff)
 			if all {
 				extra = "ALL"
 			} else {
@@ -366,7 +367,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			landPicked = append(landPicked, p.Name)
 		}
 	} else {
-		sp, all := deliveryutil.StaticProjects(landReg, raftDiff)
+		sp, all := deliveryutil.StaticProjects(watchmap.RevReader(ctx, e.RepoRoot, e.Environ, land), landReg, raftDiff)
 		if all {
 			landExtra = "ALL"
 			for _, p := range landReg.Projects {

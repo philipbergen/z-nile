@@ -209,10 +209,12 @@ func TestProofCacheCheckItemSkipsAndLint(t *testing.T) {
 // A key round trip on a throwaway repository: check-gate and check-item miss, the records store their receipts, and
 // the same checks then hit with the same key, head and blast digest. The tool pins come from stand-ins on PATH (the
 // library probes them on the process's PATH, so this test sets it and is not parallel).
+// serial: changes the process's environment (t.Setenv)
 func TestProofCacheKeyRoundTrip(t *testing.T) { keyRoundTrip(t) }
 
 // The session's gate switches never reach a fixture (gittest.Env drops them): the round trip is the same with the cache
 // switched off and pointed elsewhere in this process's own environment (R0319 final-review-001 F3).
+// serial: changes the process's environment (t.Setenv)
 func TestProofCacheKeyRoundTripIgnoresTheSessionSwitches(t *testing.T) {
 	for _, kv := range [][2]string{{"ZN_PROOF_CACHE", "off"}, {"ZN_PROOF_CACHE_DIR", "/nonexistent/proofs"}, {"ZN_STATIC_CACHE", "off"}, {"ZN_LUAU_SPECS", "run"}} {
 		t.Setenv(kv[0], kv[1])

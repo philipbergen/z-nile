@@ -1,5 +1,7 @@
 .luaurc
 z-nile/.luaurc
+z-nile/go/cmd/goaffected/main.go
+z-nile/go/cmd/gobudget/main.go
 z-nile/go/cmd/sigguard/main.go
 z-nile/go/cmd/zn/commands.go
 z-nile/go/cmd/zn/front.go
@@ -190,6 +192,7 @@ z-nile/go/internal/cmd/skills/skills.go
 z-nile/go/internal/cmd/specs/specs.go
 z-nile/go/internal/cmd/spend/spend.go
 z-nile/go/internal/cmd/spendutil/buffer.go
+z-nile/go/internal/cmd/spendutil/bus.go
 z-nile/go/internal/cmd/spendutil/costrow.go
 z-nile/go/internal/cmd/spendutil/dispatchpending.go
 z-nile/go/internal/cmd/spendutil/history.go
@@ -201,6 +204,7 @@ z-nile/go/internal/cmd/spendutil/sessions.go
 z-nile/go/internal/cmd/spendutil/spend.go
 z-nile/go/internal/cmd/stack/stack.go
 z-nile/go/internal/cmd/start/start.go
+z-nile/go/internal/cmd/stateutil/bus.go
 z-nile/go/internal/cmd/stateutil/claims.go
 z-nile/go/internal/cmd/stateutil/closing.go
 z-nile/go/internal/cmd/stateutil/execenv.go
@@ -236,6 +240,7 @@ z-nile/go/internal/cmd/watchtrace/watchtrace.go
 z-nile/go/internal/cmd/who/who.go
 z-nile/go/internal/cmd/work/carriers.go
 z-nile/go/internal/cmd/work/cmd.go
+z-nile/go/internal/cmd/work/hot.go
 z-nile/go/internal/cmd/work/livecall.go
 z-nile/go/internal/cmd/work/skill_fallback.go
 z-nile/go/internal/cmd/work/work.go
@@ -262,9 +267,13 @@ z-nile/go/internal/fxtree/flags_other.go
 z-nile/go/internal/fxtree/sweep.go
 z-nile/go/internal/fxtree/tree.go
 z-nile/go/internal/gittest/gittest.go
+z-nile/go/internal/gittest/template.go
 z-nile/go/internal/gitx/darwingit.go
 z-nile/go/internal/gitx/plumbing.go
 z-nile/go/internal/gitx/worktree.go
+z-nile/go/internal/goaffected/goaffected.go
+z-nile/go/internal/gobudget/gobudget.go
+z-nile/go/internal/gobudget/wrap.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/gitindex.go
 z-nile/go/internal/host/gitplaces.go
@@ -281,6 +290,7 @@ z-nile/go/internal/live/start.go
 z-nile/go/internal/live/types.go
 z-nile/go/internal/livecmd/appd.go
 z-nile/go/internal/livecmd/autostart.go
+z-nile/go/internal/livecmd/busindex.go
 z-nile/go/internal/livecmd/client.go
 z-nile/go/internal/livecmd/livecmd.go
 z-nile/go/internal/livecmd/opts.go
@@ -294,6 +304,7 @@ z-nile/go/internal/modelstep/adapters.go
 z-nile/go/internal/modelstep/kimisession.go
 z-nile/go/internal/modelstep/modelstep.go
 z-nile/go/internal/modelstep/runner.go
+z-nile/go/internal/modtest/doc.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/proc/bounded.go
 z-nile/go/internal/proc/flock.go
@@ -323,6 +334,11 @@ z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/wizard.go
 z-nile/go/internal/sigguard/sigguard.go
 z-nile/go/internal/slowtier/slowtier.go
+z-nile/go/internal/statebus/bus.go
+z-nile/go/internal/statebus/codec.go
+z-nile/go/internal/statebus/sync.go
+z-nile/go/internal/statebus/types.go
+z-nile/go/internal/statebus/validate.go
 z-nile/go/internal/staticcache/staticcache.go
 z-nile/go/internal/store/layer.go
 z-nile/go/internal/store/store.go
@@ -339,6 +355,17 @@ z-nile/go/internal/testpool/treemode_go124.go
 z-nile/go/internal/testpool/treemode_go125.go
 z-nile/go/internal/testpool/types.go
 z-nile/go/internal/testpool/worker.go
+z-nile/go/internal/trackerfmt/contract.go
+z-nile/go/internal/trackerfmt/rework.go
+z-nile/go/internal/trackerfmt/rounds.go
+z-nile/go/internal/trackerfmt/sections.go
+z-nile/go/internal/trackerfmt/spend.go
+z-nile/go/internal/trackerindex/index.go
+z-nile/go/internal/trackerindex/parse.go
+z-nile/go/internal/trackerindex/query.go
+z-nile/go/internal/trackerindex/refs.go
+z-nile/go/internal/trackerindex/types.go
+z-nile/go/internal/trackerindex/webviews.go
 z-nile/go/internal/trackerstate/bindvet.go
 z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/go/internal/watchmap/capture.go
@@ -347,6 +374,7 @@ z-nile/go/internal/watchmap/cpulimit.go
 z-nile/go/internal/watchmap/current.go
 z-nile/go/internal/watchmap/git.go
 z-nile/go/internal/watchmap/graph.go
+z-nile/go/internal/watchmap/places.go
 z-nile/go/internal/watchmap/procstart_darwin.go
 z-nile/go/internal/watchmap/procstart_linux.go
 z-nile/go/internal/watchmap/select.go

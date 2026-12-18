@@ -21,6 +21,7 @@ func writeTrackerFile(t *testing.T, root, rel, content string) {
 	}
 }
 
+// serial: a subprocess helper that other tests start
 func TestTrackerPureHelpers(t *testing.T) {
 	for _, id := range []string{"f0001", "d0020", "c0520"} {
 		if !store.IsIssueID(id) || store.IsRaftID(id) {
@@ -85,6 +86,7 @@ func TestTrackerPureHelpers(t *testing.T) {
 }
 
 func TestTrackerLookupListAndMutations(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	writeTrackerFile(t, base, "z-nile/projects.toml", `
 [[project]]

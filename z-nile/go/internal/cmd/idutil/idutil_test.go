@@ -15,6 +15,7 @@ import (
 )
 
 func TestRewrite(t *testing.T) {
+	t.Parallel()
 	idMap := map[string]string{"c0100": "c0010", "c0010": "c0001", "R0002": "R0001"}
 	for text, want := range map[string]string{
 		"c0100 c0010":                   "c0010 c0001",
@@ -32,6 +33,7 @@ func TestRewrite(t *testing.T) {
 
 // Issues and rafts are numbered apart, in the order of their numbers; of two kinds with one number, c goes before d and d before f.
 func TestPlan(t *testing.T) {
+	t.Parallel()
 	got := FormatMap(Plan([]string{"f0002", "c0100", "R0009", "d0020", "c0020", "f0020", "R0004"}), "plan")
 	if want := "# plan\nR0004 R0001\nR0009 R0002\nc0020 c0002\nc0100 c0005\nd0020 d0003\nf0002 f0001\nf0020 f0004\n"; got != want {
 		t.Errorf("Plan = %q, want %q", got, want)
@@ -39,6 +41,7 @@ func TestPlan(t *testing.T) {
 }
 
 func TestRewritePaths(t *testing.T) {
+	t.Parallel()
 	idMap := map[string]string{"c0010": "c0001"}
 	for text, want := range map[string]string{
 		"tests/acceptance/c0010 c0010":             "tests/acceptance/c0001 c0010",
@@ -57,6 +60,7 @@ func TestRewritePaths(t *testing.T) {
 }
 
 func TestFormatMap(t *testing.T) {
+	t.Parallel()
 	if got := FormatMap(map[string]string{"f0002": "f0003", "c0001": "c0001"}, "why"); got != "# why\nc0001 c0001\nf0002 f0003\n" {
 		t.Errorf("map = %q", got)
 	}
@@ -120,6 +124,7 @@ func apply(t *testing.T, root string, env []string, idMap map[string]string) {
 
 // TestApplyMoves pins the moves of a chain, where one item's new name is another's old one, and which files keep the ids they name.
 func TestApplyMoves(t *testing.T) {
+	t.Parallel()
 	root, env := repo(t, map[string]string{
 		tracker + "issues/c0002/c0002.md":                  "c0002 c0003",
 		tracker + "issues/done/c0003/c0003.md":             "c0003",
@@ -162,6 +167,7 @@ func TestApplyMoves(t *testing.T) {
 
 // TestKeepRecords pins that each record that matched still does under the new ids, and one that did not still does not.
 func TestKeepRecords(t *testing.T) {
+	t.Parallel()
 	doc := func(id, text string) string {
 		return "---\nid: " + id + "\n---\n\n## Problem\n\n" + id + " " + text + "\n"
 	}
@@ -238,6 +244,7 @@ func TestKeepRecords(t *testing.T) {
 }
 
 func TestResealRework(t *testing.T) {
+	t.Parallel()
 	oldH := strings.Repeat("a", 64)
 	newH := strings.Repeat("b", 64)
 	otherH := strings.Repeat("c", 64)
@@ -286,6 +293,7 @@ func TestResealRework(t *testing.T) {
 }
 
 func TestCleanTree(t *testing.T) {
+	t.Parallel()
 	root, env := repo(t, map[string]string{"a": "a"})
 	ctx := context.Background()
 	if err := os.MkdirAll(filepath.Join(root, ".cache"), 0o755); err != nil {
@@ -316,6 +324,7 @@ func TestCleanTree(t *testing.T) {
 
 // The engine's scratch folder is no change of the tree, and a commit of everything leaves it out, whether git ignores it or not.
 func TestCommitAllLeavesScratchOut(t *testing.T) {
+	t.Parallel()
 	for _, ignored := range []bool{false, true} {
 		files := map[string]string{"a": "1"}
 		if ignored {

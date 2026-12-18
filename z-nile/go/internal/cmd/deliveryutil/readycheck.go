@@ -140,10 +140,13 @@ type LightFacts struct {
 
 // SingleReadyOpts configures single-issue readiness evaluation.
 type SingleReadyOpts struct {
-	OnMembers    []string
-	Dispatched   bool
-	PreCodeKnown bool
-	PreCodeOff   bool
+	OnMembers       []string
+	Dispatched      bool
+	PreCodeKnown    bool
+	PreCodeOff      bool
+	EffectiveStatus string
+	GroupedByKnown  bool
+	GroupedBy       string
 }
 
 // SingleReadyCheck is the result of CheckSingleReady (matching lightready.Check).
@@ -929,10 +932,13 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 			strings.HasPrefix(rel, "design-refute-") && strings.HasSuffix(rel, ".md")
 	})
 	preCodeOff, _ := PreCodeApprovalOff(ctx, dir, env)
+	busRecs, _ := stateutil.ReadStatusOverlay(ctx, dir, env, true, false)
+	raftBlob := stateutil.OriginBlobSHA(ctx, dir, env, raft.Doc)
+	raftEff, _, _ := stateutil.EffectiveStatusOverlayFor(raftFM, string(raft.State), raftBlob, busRecs, raft.ID)
 	why, _ := ReadyCheckReason(ReadyRaft{
 		ID:                 raft.ID,
 		Where:              string(raft.State),
-		Status:             cli.EffectiveStatus(raftFM, string(raft.State)),
+		Status:             raftEff,
 		Dir:                raft.Dir,
 		Design:             raftFM["design"],
 		Doc:                raftDoc,
@@ -950,10 +956,24 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 	return why
 }
 
-// PreCodeApprovalOff reports whether pre_code_approval is "off" on origin/main and not overridden by ZN_PRE_CODE_APPROVAL.
+// PreCodeEnvOverride parses ZN_PRE_CODE_APPROVAL when set.
+// "off", "0", or "false" (case-insensitive) overrides pre_code_approval to off (true);
+// any other non-empty value overrides it to on (false).
+func PreCodeEnvOverride(env []string) (off bool, set bool) {
+	v := strings.TrimSpace(cli.EnvLookup(env, "ZN_PRE_CODE_APPROVAL"))
+	if v == "" {
+		return false, false
+	}
+	if strings.EqualFold(v, "off") || v == "0" || strings.EqualFold(v, "false") {
+		return true, true
+	}
+	return false, true
+}
+
+// PreCodeApprovalOff reports whether pre_code_approval is "off" on origin/main or overridden by ZN_PRE_CODE_APPROVAL.
 func PreCodeApprovalOff(ctx context.Context, dir string, env []string) (bool, string) {
-	if cli.EnvLookup(env, "ZN_PRE_CODE_APPROVAL") != "" {
-		return false, ""
+	if off, set := PreCodeEnvOverride(env); set {
+		return off, ""
 	}
 	sf, warn := host.ReadOriginSettings(ctx, dir, env)
 	return sf.PreCodeApproval == host.SwitchOff, warn
@@ -971,19 +991,30 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 	}
 	front := cli.LenientFront(text)
 	stOfDoc := string(stateutil.StateOfPath(doc))
-	at := cli.EffectiveStatus(front, stOfDoc)
+	at := opts.EffectiveStatus
+	if at == "" {
+		busRecs, _ := stateutil.ReadStatusOverlay(ctx, dir, env, true, false)
+		docBlob := stateutil.OriginBlobSHA(ctx, dir, env, doc)
+		at, _, _ = stateutil.EffectiveStatusOverlayFor(front, stOfDoc, docBlob, busRecs, id)
+	}
 	if stOfDoc != "backlog" || at != "prepared" {
 		return SingleReadyCheck{Why: fmt.Sprintf("it is %s in %s, not prepared in the backlog", at, stOfDoc)}
 	}
 	if front["raft"] != "" {
 		return SingleReadyCheck{Why: fmt.Sprintf("%s already belongs to %s", id, front["raft"])}
 	}
-	for _, p := range paths {
-		pid, rel, _, okItem := publish.ItemPath(p)
-		if okItem && store.IsRaftID(pid) && rel == pid+".md" && stateutil.StateOfPath(p) != store.StateDone {
-			if rt, rok, rerr := read(p); rerr == nil && rok {
-				if slices.Contains(frontmatter.IDList(cli.LenientFront(rt)["issues"]), id) {
-					return SingleReadyCheck{Why: fmt.Sprintf("%s is listed by %s: z-raft is grouping it", id, pid), GroupedBy: pid}
+	if opts.GroupedByKnown {
+		if opts.GroupedBy != "" {
+			return SingleReadyCheck{Why: fmt.Sprintf("%s is listed by %s: z-raft is grouping it", id, opts.GroupedBy), GroupedBy: opts.GroupedBy}
+		}
+	} else {
+		for _, p := range paths {
+			pid, rel, _, okItem := publish.ItemPath(p)
+			if okItem && store.IsRaftID(pid) && rel == pid+".md" && stateutil.StateOfPath(p) != store.StateDone {
+				if rt, rok, rerr := read(p); rerr == nil && rok {
+					if slices.Contains(frontmatter.IDList(cli.LenientFront(rt)["issues"]), id) {
+						return SingleReadyCheck{Why: fmt.Sprintf("%s is listed by %s: z-raft is grouping it", id, pid), GroupedBy: pid}
+					}
 				}
 			}
 		}
@@ -1043,8 +1074,10 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 	}
 	preCodeOff := opts.PreCodeOff
 	settingsWarn := ""
-	if !opts.PreCodeKnown && cli.EnvLookup(env, "ZN_PRE_CODE_APPROVAL") == "" {
-		if rawSettings, okSettings, serr := read("z-nile/settings.toml"); serr == nil && okSettings {
+	if !opts.PreCodeKnown {
+		if off, set := PreCodeEnvOverride(env); set {
+			preCodeOff = off
+		} else if rawSettings, okSettings, serr := read("z-nile/settings.toml"); serr == nil && okSettings {
 			if sf, perr := host.ParseSettings(rawSettings); perr != nil {
 				settingsWarn = fmt.Sprintf("origin/main:z-nile/settings.toml: %v", perr)
 			} else {

@@ -45,6 +45,7 @@ func hook(t *testing.T, r *deliverytest.Repo, body string) {
 }
 
 func TestDoneLandsTheFixture(t *testing.T) {
+	t.Parallel()
 	r := landable(t)
 	code, out, errOut := doneOn(t, r, nil, deliverytest.Raft)
 	if code != 0 || !strings.Contains(out, "landed R0001") {
@@ -56,6 +57,7 @@ func TestDoneLandsTheFixture(t *testing.T) {
 }
 
 func TestDoneRefusesAStaleTrace(t *testing.T) {
+	t.Parallel()
 	r := landable(t)
 	r.Trace("0000000000000000000000000000000000000000")
 	r.Commit("R0001: stale trace")
@@ -65,6 +67,7 @@ func TestDoneRefusesAStaleTrace(t *testing.T) {
 
 // Main refuses the binding commit and has not moved: done puts everything back and says so.
 func TestDoneRollsBackWhenMainRefusesThePush(t *testing.T) {
+	t.Parallel()
 	r := landable(t)
 	hook(t, r, "while read -r old new ref; do [ \"$ref\" = refs/heads/main ] && { echo 'main is closed' >&2; exit 1; }; done\nexit 0\n")
 	before := r.Snapshot()
@@ -83,6 +86,7 @@ func TestDoneRollsBackWhenMainRefusesThePush(t *testing.T) {
 // Another landing reaches main while done pushes (the hook puts a commit on main and refuses once): done merges onto
 // the new main and lands on top of it.
 func TestDoneMergesAgainWhenMainMoved(t *testing.T) {
+	t.Parallel()
 	r := landable(t)
 	hook(t, r, `flag="$PWD/moved-once"
 while read -r old new ref; do
@@ -116,6 +120,7 @@ exit 0
 // TestDonePostPushPRSyncOrderAndNonBlocking verifies Go done runs zero gh calls before main is pushed,
 // batches open PR lookups via GraphQL post-push without calling pr view, and warns without rollback on gh failures.
 func TestDonePostPushPRSyncOrderAndNonBlocking(t *testing.T) {
+	t.Parallel()
 	r := landable(t)
 	base := filepath.Dir(r.Origin)
 	ghOrigin := filepath.Join(base, "github.com", "acme", "demo.git")

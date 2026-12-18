@@ -254,6 +254,43 @@ func RealPath(p string) (string, error) {
 	}
 }
 
+// DaemonEnv filters env to the allowlist a newly autostarted znlive daemon inherits:
+// PATH, HOME, USER, LOGNAME, LANG, TZ, LC_*, ZN_LIVE_BUS_SYNC, and active spec/git fence variables.
+// When any spec-fence variable is present and ZN_LIVE_BUS_SYNC is unset, it injects ZN_LIVE_BUS_SYNC=off.
+func DaemonEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	hasFence := false
+	hasBusSync := false
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		switch name {
+		case "PATH", "HOME", "USER", "LOGNAME", "LANG", "TZ",
+			"GIT_CEILING_DIRECTORIES", "GIT_ALLOW_PROTOCOL",
+			"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_COUNT":
+			out = append(out, kv)
+		case "ZN_LIVE_BUS_SYNC":
+			hasBusSync = true
+			out = append(out, kv)
+		case "ZN_SPEC_FENCE":
+			hasFence = true
+			out = append(out, kv)
+		default:
+			if strings.HasPrefix(name, "LC_") ||
+				strings.HasPrefix(name, "GIT_CONFIG_KEY_") ||
+				strings.HasPrefix(name, "GIT_CONFIG_VALUE_") {
+				out = append(out, kv)
+			} else if strings.HasPrefix(name, "PICKMAN_FENCE_") {
+				hasFence = true
+				out = append(out, kv)
+			}
+		}
+	}
+	if hasFence && !hasBusSync {
+		out = append(out, "ZN_LIVE_BUS_SYNC=off")
+	}
+	return out
+}
+
 // IsDefaultDir reports whether dir (symlinks resolved) is the default state directory: <root>/.cache/live, where root is
 // ZN_LIVE_ROOT when that is set (`./zn live` sets it to its own checkout's main checkout), else the main checkout of the
 // repository around cwd. Everything else is a named state directory (a test's). Client and daemon decide the same way.

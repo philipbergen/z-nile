@@ -7,6 +7,7 @@ import (
 )
 
 func TestEnvIsTTY(t *testing.T) {
+	t.Parallel()
 	if (Env{Stdin: &bytes.Buffer{}}).IsTTY() {
 		t.Fatal("buffer stdin must not report TTY")
 	}
@@ -19,6 +20,7 @@ func TestEnvIsTTY(t *testing.T) {
 }
 
 func TestProvenanceAndReworkCanonicalParsers(t *testing.T) {
+	t.Parallel()
 	rec, err := RecordProvenance("", false, "c0010", "unblocked", "human:Ada", "note|1", "2026-12-07 10:00")
 	if err != nil {
 		t.Fatalf("RecordProvenance failed: %v", err)

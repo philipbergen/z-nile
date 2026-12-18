@@ -9,6 +9,7 @@ import (
 
 // TestHistoryCacheBothWriters pins that a cache file Luau wrote (an empty list is `{}`) is read, and that what Go writes reads back.
 func TestHistoryCacheBothWriters(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "tracker-history.json")
 	luau := `{"sha":"k","parsed":{"closed":{},"spells":{"c0001":{},"c0002":[{"state":"new","from":"2026-12-01T00:00:00Z"}]},"today":"2026-12-13","doneAt":{"c0002":5},"activeAt":{},"warnings":{}}}`
 	if err := os.WriteFile(path, []byte(luau), 0o600); err != nil {

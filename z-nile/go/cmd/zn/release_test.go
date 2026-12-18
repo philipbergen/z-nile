@@ -301,6 +301,7 @@ func TestUpgradeCommandWithoutPayloadOrCheckout(t *testing.T) {
 	}
 }
 
+// serial: swaps the package-level znileCommit
 func TestUpgradeCommandSucceedsWithMockServer(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)

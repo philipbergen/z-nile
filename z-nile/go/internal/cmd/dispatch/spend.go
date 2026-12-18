@@ -1,22 +1,22 @@
 package dispatch
 
 import (
-	"errors"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
 	"znile/internal/frontmatter"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
-
-const dispatchWorktree = "zn-dispatch" // where the dispatcher commits the rows it writes
 
 // itemDir is the folder of id in the checkout wt, "" when it has none.
 func itemDir(wt, id string) string {
@@ -73,82 +73,51 @@ func memberRows(row Row) []Row {
 	return rows
 }
 
-// takeBack returns a buffer file to what it held before this run wrote it, and keeps what others appended since.
-func takeBack(path, before, after string) error {
-	now, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	since, ours := strings.CutPrefix(string(now), after)
-	switch text := before + since; {
-	case err != nil || !ours:
-		return err
-	case text == "":
-		return os.Remove(path)
-	default:
-		return os.WriteFile(path, []byte(text), 0o644)
-	}
-}
-
-// publishMeasured writes a row to its item's ledger in the dispatcher's own worktree and commits those files alone. An error leaves the buffer
-// and the files as they were.
-func (d *dispatcher) publishMeasured(row Row) (err error) {
-	wt, err := d.worktree(dispatchWorktree)
-	if err != nil {
-		return err
-	}
-	d.zn(wt, "sync") // a stale worktree still takes the row
-	if itemDir(wt, row.ID) == "" {
-		return fmt.Errorf("no folder for %s", row.ID)
-	}
+// publishMeasured writes a row onto refs/zn/state/spend via git plumbing and syncs the spend channel without creating .worktree/zn-dispatch.
+func (d *dispatcher) publishMeasured(row Row) error {
 	if strings.HasPrefix(row.ID, "R") && len(row.Members) == 0 {
 		return fmt.Errorf("%s lists no members", row.ID)
 	}
 	rows := memberRows(row)
-	homes := map[string]string{} // every member is found before anything is written
+	when := stateutil.NowProvenanceUTC()
+	byID := make(map[string][]spendutil.Row, len(rows))
 	for _, r := range rows {
-		if homes[r.ID] = itemDir(wt, r.ID); homes[r.ID] == "" {
-			return fmt.Errorf("no folder for %s", r.ID)
+		var tokPtr *int64
+		if r.Tokens > 0 {
+			v := r.Tokens
+			tokPtr = &v
 		}
+		byID[r.ID] = append(byID[r.ID], spendutil.Row{
+			When:       when,
+			Subject:    r.Note,
+			Minutes:    r.Minutes,
+			How:        "measured",
+			Phase:      r.Phase,
+			Tokens:     tokPtr,
+			Model:      r.Model,
+			Wall:       r.Wall,
+			CPU:        r.CPU,
+			AI:         r.Wall,
+			Unmeasured: unmeasured(r.Wall, r.CPU, r.Tokens),
+		})
 	}
-	path := spendutil.BufferFile(wt)
-	held := func() string { raw, _ := os.ReadFile(path); return string(raw) } // no file is an empty buffer
-	before := held()
-	var planned spendutil.Planned
-	after := before
-	defer func() {
-		if err != nil {
-			spendutil.RestorePlanned(planned)
-			err = errors.Join(err, takeBack(path, before, after))
-		}
-	}()
-	for _, r := range rows {
-		err := d.buffer(wt, r)
-		after = held()
-		if err != nil {
-			return fmt.Errorf("could not buffer the row: %w", err)
-		}
-	}
-	if planned, err = spendutil.PlanFold(d.ctx, wt, d.env.Environ, homes, nil, false); err != nil {
+	msg := fmt.Sprintf("tracker: spend %s %s", row.ID, row.Phase)
+	if _, err := spendutil.WriteBusSpend(d.ctx, d.root, d.env.Environ, byID, msg); err != nil {
 		return err
 	}
-	paths, err := spendutil.WritePlannedFiles(planned)
-	if err != nil {
-		return err
+	if cli.HasOrigin(d.ctx, d.root, d.env.Environ) {
+		syncCtx, cancel := context.WithTimeout(d.ctx, 3*time.Second)
+		defer cancel()
+		bus := &statebus.Bus{
+			RepoRoot:    d.root,
+			Remote:      "origin",
+			Env:         d.env.Environ,
+			BrokerDir:   cli.EnvLookup(d.env.Environ, "ZN_PUBLISH_BROKER"),
+			BrokerToken: cli.EnvLookup(d.env.Environ, "ZN_PUBLISH_TOKEN"),
+		}
+		_, _ = bus.SyncChannel(syncCtx, statebus.ChannelSpend)
 	}
-	if len(paths) == 0 {
-		return errors.New("no row")
-	}
-	if _, ok := d.git(wt, append([]string{"add", "--"}, paths...)...); !ok {
-		return fmt.Errorf("could not stage the row in %s", paths[0])
-	}
-	commit := []string{"commit", "-q", "--only", "-m", fmt.Sprintf("tracker: spend %s %s", row.ID, row.Phase), "--"}
-	if _, said, ok := d.gitRaw(wt, append(commit, paths...)...); !ok {
-		return fmt.Errorf("%s: %s", paths[0], strings.TrimSpace(said))
-	}
-	if err := spendutil.WritePlannedBuffer(wt, planned); err != nil {
-		d.warn("dispatch: the row is committed and its buffer line could not be taken out: %v", err)
-	}
+	stateutil.DefaultEmitter().Poke(d.ctx, d.env, "bus:spend", "")
 	for _, r := range rows {
 		stateutil.LiveSpent(d.ctx, d.env, r.ID, r.Phase, r.Model, &r.Tokens, r.Wall, r.Wall) // AI seconds are the row's wall
 	}

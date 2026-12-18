@@ -11,6 +11,7 @@ import (
 // it holds an identity and nothing else: a setting that changes how git behaves there would change what the security tests
 // see (c0179 code review F1). The tests' own git calls take their template from GIT_TEMPLATE_DIR instead.
 func TestFixtureHomeGitConfigHoldsOnlyAnIdentity(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), ".gitconfig"))
 	if err != nil {
 		t.Fatal(err)

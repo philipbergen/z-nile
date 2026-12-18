@@ -11,6 +11,7 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gitx"
+	"znile/internal/statebus"
 )
 
 func testCleanPathForModel() string {
@@ -68,6 +69,7 @@ func writeModelFile(t *testing.T, p, content string) {
 }
 
 func TestCheckGuardRules(t *testing.T) {
+	t.Parallel()
 	if msg := CheckGuard(GuardFacts{Command: "status-preparing", ID: "c0010", Dispatched: true, CLI: "agy"}); msg != "" {
 		t.Fatalf("dispatched must bypass guard, got %q", msg)
 	}
@@ -92,6 +94,7 @@ func TestCheckGuardRules(t *testing.T) {
 }
 
 func TestPrepStatsUncommittedAndUntracked(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	homeDir := filepath.Join(base, "home")
 	if err := os.MkdirAll(homeDir, 0o755); err != nil {
@@ -132,38 +135,42 @@ func TestPrepStatsUncommittedAndUntracked(t *testing.T) {
 	writeModelFile(t, filepath.Join(wtDir, ".trackers/demo/issues/c0010/experiments/e1.txt"), "e1\ne2")
 	writeModelFile(t, filepath.Join(wtDir, ".trackers/demo/issues/c0010/experiments/empty.txt"), "")
 
-	// Dispatched mode ("lines") writes added=9 (2+5+2), removed=1.
+	// Dispatched mode ("lines") writes added=9 (2+5+2), removed=1 to refs/zn/state/spend with zero spend.d files.
 	dispEnv := append(append([]string{}, env...), "ZN_DISPATCH=1")
 	var errBuf bytes.Buffer
 	AutospendRow(context.Background(), guardutil.Env{RepoRoot: wtDir, Environ: dispEnv, Stderr: &errBuf, SkipBeat: true}, "c0010", "prep", "")
-	spendFiles, err := filepath.Glob(filepath.Join(wtDir, ".trackers/demo/issues/c0010/spend.d/*.tsv"))
-	if err != nil || len(spendFiles) != 1 {
-		t.Fatalf("expected 1 spend.d tsv file in dispatched mode, got %v err=%v stderr=%q", spendFiles, err, errBuf.String())
+	if spendFiles, _ := filepath.Glob(filepath.Join(wtDir, ".trackers/demo/issues/c0010/spend.d/*.tsv")); len(spendFiles) != 0 {
+		t.Fatalf("expected zero spend.d tsv files in dispatched mode, got %v", spendFiles)
 	}
-	raw, err := os.ReadFile(spendFiles[0])
-	if err != nil {
-		t.Fatal(err)
+	bus := &statebus.Bus{RepoRoot: wtDir, Remote: "origin", Env: env}
+	blobs, err := bus.ReadSpendForItem(context.Background(), "c0010")
+	if err != nil || len(blobs) != 1 {
+		t.Fatalf("expected 1 spend bus entry in dispatched mode, got %v err=%v stderr=%q", blobs, err, errBuf.String())
 	}
-	if !strings.Contains(string(raw), "\tprep lines; measure in dispatch row\t9\t1\tprep\t") {
-		t.Fatalf("expected dispatched prep row with added=9 removed=1, got:\n%s", string(raw))
+	var raw string
+	for _, v := range blobs {
+		raw = v
+	}
+	if !strings.Contains(raw, "\tprep lines; measure in dispatch row\t9\t1\tprep\t") {
+		t.Fatalf("expected dispatched prep row with added=9 removed=1, got:\n%s", raw)
 	}
 
 	// Interactive mode (no ZN_DISPATCH) writes added=9, removed=1 too.
-	if err := os.Remove(spendFiles[0]); err != nil {
-		t.Fatal(err)
-	}
+	runModelGit(t, wtDir, env, "update-ref", "-d", "refs/zn/state/spend")
 	errBuf.Reset()
 	AutospendRow(context.Background(), guardutil.Env{RepoRoot: wtDir, Environ: env, Stderr: &errBuf, SkipBeat: true}, "c0010", "prep", "")
-	spendFiles, err = filepath.Glob(filepath.Join(wtDir, ".trackers/demo/issues/c0010/spend.d/*.tsv"))
-	if err != nil || len(spendFiles) != 1 {
-		t.Fatalf("expected 1 spend.d tsv file in interactive mode, got %v err=%v stderr=%q", spendFiles, err, errBuf.String())
+	if spendFiles, _ := filepath.Glob(filepath.Join(wtDir, ".trackers/demo/issues/c0010/spend.d/*.tsv")); len(spendFiles) != 0 {
+		t.Fatalf("expected zero spend.d tsv files in interactive mode, got %v", spendFiles)
 	}
-	raw, err = os.ReadFile(spendFiles[0])
-	if err != nil {
-		t.Fatal(err)
+	blobs, err = bus.ReadSpendForItem(context.Background(), "c0010")
+	if err != nil || len(blobs) != 1 {
+		t.Fatalf("expected 1 spend bus entry in interactive mode, got %v err=%v stderr=%q", blobs, err, errBuf.String())
 	}
-	if !strings.Contains(string(raw), "\t9\t1\tprep\t") {
-		t.Fatalf("expected interactive prep row with added=9 removed=1, got:\n%s", string(raw))
+	for _, v := range blobs {
+		raw = v
+	}
+	if !strings.Contains(raw, "\t9\t1\tprep\t") {
+		t.Fatalf("expected interactive prep row with added=9 removed=1, got:\n%s", raw)
 	}
 
 	// Offline repo without origin/main falls back to HEAD and still counts uncommitted/untracked files.

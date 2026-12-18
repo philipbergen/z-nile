@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"znile/internal/projects"
+	"znile/internal/watchmap"
 )
 
 // DoneRaftInfo describes a raft moving from active/ to done/.
@@ -92,9 +93,9 @@ func isTrackerEntry(e lsEntry, roots []string) bool {
 	return false
 }
 
-func blastPaths(raftProject string, reg projects.Registry, extra any) []string {
+func blastPaths(raftProject string, reg projects.Registry, extra any, mounts []watchmap.Mount, mountsOK bool) []string {
 	wholeRepo := false
-	if raftProject == "" || raftProject == "z-nile" {
+	if raftProject == "" || raftProject == "z-nile" || !mountsOK {
 		wholeRepo = true
 	} else if rp, ok := reg.Named(raftProject); !ok || rp.Home == "." {
 		wholeRepo = true
@@ -165,9 +166,9 @@ func blastPaths(raftProject string, reg projects.Registry, extra any) []string {
 		sort.Strings(out)
 		return out
 	}
-	homes := map[string]bool{raftProject: true}
-	for _, n := range extraList {
-		homes[n] = true
+	homes := map[string]bool{}
+	for _, n := range watchmap.MountedHomes(append([]string{raftProject}, extraList...), mounts) {
+		homes[n] = true // a home that mounts another's folders, or whose folders another mounts, goes with it (c0648)
 	}
 	if homes["arcade"] {
 		for _, p := range reg.Projects {
@@ -302,7 +303,8 @@ func VerifyStagedDoneTree(ctx context.Context, root string, environ []string, la
 		}
 	}
 
-	bp := blastPaths(raftProject, reg, extra)
+	mounts, mErr := watchmap.Mounts(watchmap.RevReader(ctx, root, environ, landSHA), reg)
+	bp := blastPaths(raftProject, reg, extra, mounts, mErr == nil)
 	diffArgs := append([]string{"diff-tree", "-r", "--no-renames", "--raw", "-z", landSHA, stagedTree, "--"}, bp...)
 	diffOut, _, code, err := gitRun(ctx, root, environ, diffArgs...)
 	if err != nil || code != 0 {

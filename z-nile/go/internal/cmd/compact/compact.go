@@ -136,6 +136,9 @@ func run(ctx context.Context, env guardutil.Env, force bool) error {
 	if err := idutil.CommitAll(ctx, root, environ, "tracker: compact ids"); err != nil {
 		return err
 	}
+	// Do not mutate shared commonDir refs/zn/state/* or poke znlive from an unmerged compaction worktree:
+	// origin/main:.trackers/compaction.txt is applied idempotently to refs/zn/state/{status,spend} post-merge
+	// by `zn sync` and `znlive` once the compaction PR lands on origin/main.
 	fmt.Fprintf(env.Stdout, "compacted %d issues and %d rafts; the map is in %s\n", next.Issue-1, next.Raft-1, guardutil.MapFile)
 	if len(inFlight) > 0 {
 		fmt.Fprintf(env.Stdout, "in flight: %s: on each, run ./zn remap before merging origin/main\n", strings.Join(inFlight, ", "))

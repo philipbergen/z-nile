@@ -8,6 +8,7 @@ import (
 
 func rendered(t *testing.T) string {
 	t.Helper()
+	// affected: z-nile/templates
 	raw, err := os.ReadFile("../../../templates/raft/check.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -16,6 +17,7 @@ func rendered(t *testing.T) string {
 }
 
 func TestHead(t *testing.T) {
+	t.Parallel()
 	text := rendered(t)
 	head := Head(text)
 	if strings.Contains(text, "{{") || !strings.Contains(head, "promote-check R0050") || strings.Contains(head, "finish") || !strings.HasSuffix(head, "\n") {
@@ -30,6 +32,7 @@ func TestHead(t *testing.T) {
 }
 
 func TestJudge(t *testing.T) {
+	t.Parallel()
 	text := rendered(t)
 	head := Head(text)
 	for name, accepted := range map[string]string{

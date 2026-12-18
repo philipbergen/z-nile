@@ -91,9 +91,7 @@ gh pr view raft-c0010 --json number,state,isDraft,mergeable,statusCheckRollup,he
   "mode": "chain",
   "outcome": "failed",
   "pending": {},
-  "pushed": [
-    "<SHA>"
-  ],
+  "pushed": {},
   "startedAt": "<TIME>",
   "step": "z-ready",
   "tokens": 123,
@@ -102,7 +100,6 @@ gh pr view raft-c0010 --json number,state,isDraft,mergeable,statusCheckRollup,he
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main
 port: tracker: squashed 7
-port: tracker: c0010 preparing
 port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep
@@ -112,7 +109,6 @@ port: seed
 .trackers/z-nile/issues/c0010/c0010.md
 .trackers/z-nile/issues/c0010/check.sh
 .trackers/z-nile/issues/c0010/idea-review-001.md
-.trackers/z-nile/issues/c0010/spend.d/<HOST>.tsv
 .trackers/z-nile/issues/c0011/acceptance/ok.spec.luau
 .trackers/z-nile/issues/c0011/c0011.md
 .trackers/z-nile/issues/c0011/check.sh

@@ -23,6 +23,7 @@ func progressOf(r live.Reply) *live.Progress {
 }
 
 func TestProgressValidationAndEviction(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	bad := []live.Request{
 		{Op: "progress"},
@@ -85,6 +86,7 @@ func TestProgressValidationAndEviction(t *testing.T) {
 }
 
 func TestProgressSnapshotAndGonePrune(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "w1", 11, "shared")
 	r.reg(t, "w2", 12, "shared")
@@ -122,6 +124,7 @@ func TestProgressSnapshotAndGonePrune(t *testing.T) {
 }
 
 func TestSessionJoin(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	rep := r.session("s")
 	if !rep.OK() || rep["worker"] != nil || rep["claim"] != nil || rep["progress"] != nil {

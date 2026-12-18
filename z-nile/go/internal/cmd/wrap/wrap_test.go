@@ -99,6 +99,7 @@ func (f *fixture) privateRefs() string {
 }
 
 func TestUsageAndTheRealToolUnknown(t *testing.T) {
+	t.Parallel()
 	env := gittest.Env(t)
 	for _, args := range [][]string{{}, {"hg", "status"}} {
 		r := wrap(t, "", env, args...)
@@ -119,6 +120,7 @@ func TestUsageAndTheRealToolUnknown(t *testing.T) {
 }
 
 func TestGitPassesThroughInTheCallersDirectory(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := wrap(t, f.repo, f.env, "git", "rev-parse", "--show-toplevel")
 	if r.code != 0 || strings.TrimSpace(r.stdout) != f.repo {
@@ -135,6 +137,7 @@ func TestGitPassesThroughInTheCallersDirectory(t *testing.T) {
 }
 
 func TestGitShellAliasRefused(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.git(f.repo, "config", "alias.sh", "!echo ran > ran.txt")
 	r := wrap(t, f.repo, f.env, "git", "sh")
@@ -152,6 +155,7 @@ func TestGitShellAliasRefused(t *testing.T) {
 }
 
 func TestGitPlumbingRefused(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	r := wrap(t, f.repo, f.env, "git", "send-pack", "origin")
 	if r.code != 1 || r.stderr != "git (z-nile wrapper): git send-pack is refused under the dispatcher: push with git push\n" {
@@ -169,6 +173,7 @@ func TestGitPlumbingRefused(t *testing.T) {
 
 // c0117 wrapper.spec: z-nile/bin/git refuses every way of putting the branch's code on main.
 func TestGitRefusesEveryWayOfPuttingCodeOnMain(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.git(f.repo, "checkout", "-q", "-b", "feat")
 	write(t, filepath.Join(f.repo, "code.lua"), "return 1\n")
@@ -238,6 +243,7 @@ func TestGitRefusesEveryWayOfPuttingCodeOnMain(t *testing.T) {
 
 // c0117 wrapper-guards.spec (F3): z-nile/bin/git refuses every rewind of main, a tracker-only tail included.
 func TestGitRefusesEveryRewindOfMain(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	// main moves on: another terminal's tracker commit
 	f.commitItem("two\n", "tracker two")
@@ -299,6 +305,7 @@ func TestGitRefusesEveryRewindOfMain(t *testing.T) {
 
 // c0117 wrapper.spec: z-nile/bin/git lets tracker state reach main and a branch reach its own name.
 func TestGitLetsTrackerStateReachMainAndABranchItsName(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.git(f.repo, "checkout", "-q", "-b", "feat")
 	write(t, filepath.Join(f.repo, "code.lua"), "return 1\n")
@@ -349,6 +356,7 @@ func fakeGH(t *testing.T, dir, aliases string) (gh, log string) {
 // c0117 wrapper.spec and wrapper-guards.spec (F4): z-nile/bin/gh refuses a merge and API writes before the real gh runs,
 // and passes the skills' commands.
 func TestGHRefusesMergesAndWritesBeforeTheRealGHRuns(t *testing.T) {
+	t.Parallel()
 	dir := tempDir(t)
 	gh, log := fakeGH(t, dir, "m: pr merge\n")
 	env := gittest.Env(t, "ZN_REAL_GH="+gh)
@@ -398,6 +406,7 @@ func TestGHRefusesMergesAndWritesBeforeTheRealGHRuns(t *testing.T) {
 }
 
 func TestGHPassesTheSkillsCommands(t *testing.T) {
+	t.Parallel()
 	dir := tempDir(t)
 	gh, log := fakeGH(t, dir, "")
 	env := gittest.Env(t, "ZN_REAL_GH="+gh)
@@ -435,6 +444,7 @@ func TestGHPassesTheSkillsCommands(t *testing.T) {
 }
 
 func TestRefusesWrapperRealTool(t *testing.T) {
+	t.Parallel()
 	dir := tempDir(t)
 	znBin := filepath.Join(dir, "z-nile", "bin")
 	if err := os.MkdirAll(znBin, 0o755); err != nil {

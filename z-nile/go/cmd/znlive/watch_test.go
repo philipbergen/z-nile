@@ -47,6 +47,8 @@ func unwatched(watch string, sources []string) string {
 // (c0524 retired live-autostart and livecall, white-box specs of the deleted engine).
 // This runs in the Go stage whenever z-nile/go is touched (a Luau spec's own watch file could not name a file not yet written).
 func TestLiveSpecsWatchEveryGoSource(t *testing.T) {
+	t.Parallel()
+	// affected: module (internal/modtest TestLiveSpecsWatchEveryGoSource)
 	goRoot, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -72,6 +74,7 @@ func TestLiveSpecsWatchEveryGoSource(t *testing.T) {
 
 // F9: a scratch Go file that no watch file names is reported by name.
 func TestScratchGoFileIsReported(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, "internal", "x"), 0o755)
 	for _, f := range []string{"go.mod", "main.go", "main_test.go", "internal/x/x.go"} {

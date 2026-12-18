@@ -30,6 +30,7 @@ func TestPathWarning(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			pres, before := parsePathOrder(c.pathEnv, userBin, sysBin)
 			if pres != c.wantPres || before != c.wantBefore {
 				t.Fatalf("parsePathOrder(%q) = (%v, %v), want (%v, %v)", c.pathEnv, pres, before, c.wantPres, c.wantBefore)
@@ -83,14 +84,19 @@ func TestInstallUserWritesLocalBinAndPathWarning(t *testing.T) {
 	if err := os.WriteFile(src, []byte("zn-user-bytes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	home := filepath.Join(dir, "home")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatal(err)
+	// each subtest installs into a home of its own, so the two runs beside each other never share userBin (final-review-001 F3)
+	newHome := func(t *testing.T) (home, userBinDir, userBin string) {
+		home = filepath.Join(resolved(t), "home")
+		if err := os.MkdirAll(home, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		userBinDir = filepath.Join(home, ".local", "bin")
+		return home, userBinDir, filepath.Join(userBinDir, "zn")
 	}
-	userBinDir := filepath.Join(home, ".local", "bin")
-	userBin := filepath.Join(userBinDir, "zn")
 
 	t.Run("warns when /usr/local/bin precedes ~/.local/bin", func(t *testing.T) {
+		t.Parallel()
+		home, userBinDir, userBin := newHome(t)
 		var out, errOut bytes.Buffer
 		d := deps{
 			hasAssets:  func() bool { return true },
@@ -115,6 +121,8 @@ func TestInstallUserWritesLocalBinAndPathWarning(t *testing.T) {
 	})
 
 	t.Run("silent when ~/.local/bin precedes /usr/local/bin", func(t *testing.T) {
+		t.Parallel()
+		home, userBinDir, _ := newHome(t)
 		var out, errOut bytes.Buffer
 		d := deps{
 			hasAssets:  func() bool { return true },
@@ -205,6 +213,7 @@ func TestPlanRefresh(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			got := planRefresh(c.in)
 			if got != c.want {
 				t.Fatalf("planRefresh(%+v) = %+v, want %+v", c.in, got, c.want)
@@ -386,6 +395,7 @@ func TestParseVersionCommit(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			if got := parseVersionCommit(c.out); got != c.want {
 				t.Fatalf("parseVersionCommit(%q) = %q, want %q", c.out, got, c.want)
 			}

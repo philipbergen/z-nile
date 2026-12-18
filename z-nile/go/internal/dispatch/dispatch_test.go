@@ -16,6 +16,7 @@ func pr(number int, change func(*PR)) *PR {
 
 // Each row is one state of an item and what the chain does next. Rows with a Last hold what only a moved item may do.
 func TestNextAction(t *testing.T) {
+	t.Parallel()
 	issue := func(change func(*Facts)) Facts {
 		f := Facts{ID: "c0010", Kind: "issue", Where: "backlog", Status: "new", AutoMerge: []string{GatePrep, GateRaft}}
 		change(&f)
@@ -97,6 +98,7 @@ func TestNextAction(t *testing.T) {
 }
 
 func TestPrompt(t *testing.T) {
+	t.Parallel()
 	base := PromptInput{ID: "R0010", SkillPath: "s.md", Worktree: "/w", StateDir: "/s"}
 	with := func(change func(*PromptInput)) string {
 		in := base
@@ -140,6 +142,7 @@ func TestPrompt(t *testing.T) {
 }
 
 func TestSteps(t *testing.T) {
+	t.Parallel()
 	for _, row := range []struct{ name, want string }{
 		{"zz-rules", "read inside one"}, {"pickman-arch", "a project's skill"}, {"deploy", "unknown step deploy"},
 	} {
@@ -160,6 +163,7 @@ func TestSteps(t *testing.T) {
 
 // A step that ended ok and moved nothing is told so only while every part of the reason holds.
 func TestMovedNothing(t *testing.T) {
+	t.Parallel()
 	rows := []struct {
 		done, why string
 		facts     Facts
@@ -194,6 +198,7 @@ func TestMovedNothing(t *testing.T) {
 }
 
 func TestCheckPRMerged(t *testing.T) {
+	t.Parallel()
 	const merged = `[{"merged_at":"2026-01-01T00:00:00Z","merge_commit_sha":"abc","base":{"ref":"main"}}]`
 	asked := []string{}
 	answers := func(bodies ...string) func(string) (string, bool) {
@@ -224,6 +229,7 @@ func TestCheckPRMerged(t *testing.T) {
 }
 
 func TestPlanFiling(t *testing.T) {
+	t.Parallel()
 	const record = "\nGrouped: [c0001@aa, c0002@bb]\n"
 	rows := []struct {
 		name string
@@ -253,6 +259,7 @@ func TestPlanFiling(t *testing.T) {
 }
 
 func TestReports(t *testing.T) {
+	t.Parallel()
 	for _, row := range []struct {
 		id, phase, state string
 		members          bool

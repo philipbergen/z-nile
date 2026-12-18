@@ -101,6 +101,7 @@ func TestFrontBlockMatchesLenientFront(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			block, closeEnd, found := FrontBlock(tc.text)
 			if found != tc.wantFound || block != tc.wantBlock || closeEnd != tc.wantEnd {
 				t.Fatalf("FrontBlock = (%q, %d, %v), want (%q, %d, %v)", block, closeEnd, found, tc.wantBlock, tc.wantEnd, tc.wantFound)

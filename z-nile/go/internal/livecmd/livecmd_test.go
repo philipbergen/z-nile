@@ -65,6 +65,7 @@ func httpGet(t *testing.T, url string) (int, string) {
 
 // TestAppdRootRule verifies that for the default state folder the page must lie in the repository, its worktrees, or ExtraRoot.
 func TestAppdRootRule(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	root, _ = filepath.EvalSymlinks(root)
 	mk := func(base string) string {
@@ -120,6 +121,7 @@ func TestAppdRootRule(t *testing.T) {
 }
 
 func TestUnknownOpMessage(t *testing.T) {
+	t.Parallel()
 	var out, errb bytes.Buffer
 	res := wire.Result{Reply: live.Reply{"ok": false, "refused": "usage", "why": "unknown op app"}}
 	code := refusal("app", "/x", res, &out, &errb)
@@ -129,12 +131,14 @@ func TestUnknownOpMessage(t *testing.T) {
 }
 
 func TestDaemonEnvKeepsTZ(t *testing.T) {
+	t.Parallel()
 	got := daemonEnv([]string{"TZ=Asia/Kolkata", "CLAUDECODE=1", "PATH=/bin", "LC_ALL=C", "TMPDIR=/x", "ZN_WORKER=w"})
 	if strings.Join(got, " ") != "TZ=Asia/Kolkata PATH=/bin LC_ALL=C" {
 		t.Fatalf("%v", got)
 	}
 }
 
+// serial: changes the process's working folder
 func TestRunLiveUsageAndUnknown(t *testing.T) {
 	var out, errb bytes.Buffer
 	code := RunLive(nil, Options{Stdout: &out, Stderr: &errb})
@@ -149,6 +153,7 @@ func TestRunLiveUsageAndUnknown(t *testing.T) {
 }
 
 func TestAppPagePrefersAppRoot(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	appDir := filepath.Join(dir, "z-nile", "app")
 	if err := os.MkdirAll(appDir, 0o755); err != nil {
@@ -162,12 +167,14 @@ func TestAppPagePrefersAppRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("appPage: %v", err)
 	}
+	// affected: local (the absolute form of the test's own temp file)
 	want, _ := filepath.Abs(idx)
 	if got != want {
 		t.Fatalf("appPage = %q, want %q", got, want)
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestOwnerAppTokenAndGuards(t *testing.T) {
 	yes := true
 	no := false
@@ -269,6 +276,7 @@ func TestOwnerAppTokenAndGuards(t *testing.T) {
 }
 
 func TestDaemonSetupBackendLoadAndSave(t *testing.T) {
+	t.Parallel()
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	root := filepath.Join(dir, "repo")
 	bareOrigin := filepath.Join(dir, "origin.git")
@@ -337,6 +345,7 @@ func TestDaemonSetupBackendLoadAndSave(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestOpenURLOutsideCallBudgetAndBounded(t *testing.T) {
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	appDir := filepath.Join(dir, "z-nile", "app")
@@ -432,6 +441,7 @@ func TestOpenURLOutsideCallBudgetAndBounded(t *testing.T) {
 }
 
 func TestResolveAutostartTarget(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	realBin := filepath.Join(tmp, "znlive")
 	if err := os.WriteFile(realBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {

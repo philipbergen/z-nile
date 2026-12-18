@@ -39,6 +39,7 @@ func mode(t *testing.T, path string) os.FileMode {
 	return st.Mode()
 }
 
+// serial: changes the process's working folder
 func TestHelpAndUsage(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
@@ -57,6 +58,7 @@ func TestHelpAndUsage(t *testing.T) {
 	}
 }
 
+// serial: changes the process's working folder
 func TestDashFileAfterDoubleDash(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
@@ -69,6 +71,7 @@ func TestDashFileAfterDoubleDash(t *testing.T) {
 }
 
 func TestStdinAndSourceWrite0644(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "dest")
 	if code, _, errOut := run(t, "from-stdin", dest); code != 0 {
@@ -93,6 +96,7 @@ func TestStdinAndSourceWrite0644(t *testing.T) {
 }
 
 func TestSymlinksAreReplacedNotFollowed(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "victim-dir"), 0o755); err != nil {
 		t.Fatal(err)
@@ -127,6 +131,7 @@ func TestSymlinksAreReplacedNotFollowed(t *testing.T) {
 }
 
 func TestRefusalsKeepDestAndLeaveNoTemp(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	real := filepath.Join(dir, "real-dir")
 	if err := os.MkdirAll(real, 0o755); err != nil {

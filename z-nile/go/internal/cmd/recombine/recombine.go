@@ -8,12 +8,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
-	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -151,57 +152,77 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, true); err != nil {
 		return err
 	}
-	build := func(snap publish.Snapshot) ([]publish.Change, error) {
-		changes := make([]publish.Change, 0, 2)
-		for _, rid := range []string{keeperID, otherID} {
-			rp := stateutil.DocPath(snap.Paths, rid)
-			if rp == "" {
-				return nil, fmt.Errorf("%s is not on origin/main", rid)
-			}
-			rt, ok, rerr := snap.Read(rp)
-			if rerr != nil || !ok {
-				return nil, fmt.Errorf("%s is not on origin/main", rid)
-			}
-			where := stateutil.StateOfPath(rp)
-			st := cli.EffectiveStatus(cli.LenientFront(rt), string(where))
-			if where != store.StateBacklog || (st != "prepared" && st != "new") {
-				return nil, fmt.Errorf("%s is %s on origin/main: recombine takes a prepared or new backlog raft", rid, st)
-			}
-			updated, werr := stateutil.WithFront(rt, "status", claim)
-			if werr != nil {
-				return nil, werr
-			}
-			changes = append(changes, publish.Change{Path: rp, Content: updated})
-		}
-		for _, id := range moving {
-			p := stateutil.DocPath(snap.Paths, id)
-			if p == "" {
-				return nil, fmt.Errorf("%s is not on origin/main", id)
-			}
-			text, ok, rerr := snap.Read(p)
-			if rerr != nil || !ok {
-				return nil, fmt.Errorf("%s is not on origin/main", id)
-			}
-			fm := cli.LenientFront(text)
-			owner, hasOwner := fm["raft"]
-			if owner != otherID {
-				label := owner
-				if !hasOwner {
-					label = "no raft"
-				}
-				return nil, fmt.Errorf("%s belongs to %s on origin/main, not %s", id, label, otherID)
-			}
-		}
-		return changes, nil
+	listed, _, err := stateutil.OriginPaths(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return err
 	}
-	_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
-		return fmt.Sprintf("tracker: recombine %s into %s (claim)", otherID, keeperID)
-	}, publish.Options{
-		Guard: stateutil.GuardOptions(nil),
-		Env:   e.Environ,
+	_, blobs, _, err := stateutil.OriginTreeWithBlobs(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	raftDocs := make(map[string]map[string]string, 2)
+	raftPaths := make(map[string]string, 2)
+	for _, rid := range []string{keeperID, otherID} {
+		rp := stateutil.DocPath(listed, rid)
+		if rp == "" {
+			return stateutil.CLIFailf("recombine: %s is not on origin/main", rid)
+		}
+		rt, _, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+rp)
+		if gerr != nil || code != 0 {
+			return stateutil.CLIFailf("recombine: %s is not on origin/main", rid)
+		}
+		raftDocs[rid] = cli.LenientFront(rt)
+		raftPaths[rid] = rp
+	}
+	for _, id := range moving {
+		p := stateutil.DocPath(listed, id)
+		if p == "" {
+			return stateutil.CLIFailf("recombine: %s is not on origin/main", id)
+		}
+		text, _, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+p)
+		if gerr != nil || code != 0 {
+			return stateutil.CLIFailf("recombine: %s is not on origin/main", id)
+		}
+		fm := cli.LenientFront(text)
+		owner, hasOwner := fm["raft"]
+		if owner != otherID {
+			label := owner
+			if !hasOwner {
+				label = "no raft"
+			}
+			return stateutil.CLIFailf("recombine: %s belongs to %s on origin/main, not %s", id, label, otherID)
+		}
+	}
+	bus := stateutil.NewBus(e)
+	_, berr := bus.MutateStatusCAS(ctx, true, func(cur map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, string, error) {
+		next := make(map[string]statebus.StatusRecord, len(cur)+2)
+		for k, v := range cur {
+			next[k] = v
+		}
+		nowSec := float64(time.Now().UnixMilli()) / 1000.0
+		for _, rid := range []string{keeperID, otherID} {
+			rp := raftPaths[rid]
+			where := stateutil.StateOfPath(rp)
+			st, _, _ := stateutil.EffectiveStatusOverlayFor(raftDocs[rid], string(where), blobs[rp], cur, rid)
+			if where != store.StateBacklog || (st != "prepared" && st != "new") {
+				return nil, "", fmt.Errorf("%s is %s on origin/main: recombine takes a prepared or new backlog raft", rid, st)
+			}
+			next[rid] = statebus.StatusRecord{
+				Version:     1,
+				ID:          rid,
+				State:       "preparing",
+				Stamp:       claim,
+				BaseDocBlob: blobs[rp],
+				UpdatedAt:   nowSec,
+				Actor:       actor,
+				Via:         "recombine",
+				Unblocked:   cur[rid].Unblocked,
+			}
+		}
+		return next, fmt.Sprintf("tracker: recombine %s into %s (claim)", otherID, keeperID), nil
 	})
-	if perr != nil {
-		return stateutil.CLIFailf("recombine: %s", perr.Error())
+	if berr != nil {
+		return stateutil.CLIFailf("recombine: %s", berr.Error())
 	}
 	if rerr := stateutil.RememberClaim(e.RepoRoot, e.Environ, keeperID, claim); rerr != nil {
 		return rerr
@@ -209,9 +230,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if rerr := stateutil.RememberClaim(e.RepoRoot, e.Environ, otherID, claim); rerr != nil {
 		return rerr
 	}
-	if merr := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); merr != nil {
-		return merr
-	}
+	stateutil.LivePoke(ctx, e, fmt.Sprintf("tracker: %s preparing", keeperID), "")
 
 	keeper, err = tracker.Get(keeperID)
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 )
 
 func TestStopUsageAndInvalidID(t *testing.T) {
+	t.Parallel()
 	var out, errBuf bytes.Buffer
 	env := guardutil.Env{RepoRoot: t.TempDir(), Stdout: &out, Stderr: &errBuf}
 	if code := Run(context.Background(), env, nil); code == 0 {

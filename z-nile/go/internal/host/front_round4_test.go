@@ -58,6 +58,7 @@ func TestAnotherRefNamedOriginMainIsRefused(t *testing.T) {
 	run(t, f.tracker_(), "fetch", "-q", "origin", "refs/heads/shadow:refs/zn-test/shadow")
 	sha := run(t, f.tracker_(), "rev-parse", "refs/zn-test/shadow")
 	for _, ref := range []string{"refs/tags/origin/main", "refs/heads/origin/main", "refs/origin/main"} {
+		// serial: the cases share the parent's f
 		t.Run(ref, func(t *testing.T) {
 			run(t, f.tracker_(), "update-ref", ref, sha)
 			_, err := tr.Prepare()
@@ -68,6 +69,7 @@ func TestAnotherRefNamedOriginMainIsRefused(t *testing.T) {
 			}
 		})
 	}
+	// serial: the cases share the parent's f
 	t.Run("a tag at the judged commit itself", func(t *testing.T) {
 		judged := run(t, f.tracker_(), "rev-parse", "refs/remotes/origin/main")
 		run(t, f.tracker_(), "update-ref", "refs/tags/origin/main", judged)
@@ -75,6 +77,7 @@ func TestAnotherRefNamedOriginMainIsRefused(t *testing.T) {
 		refusal(t, err, ReasonShortName, "refs/tags/origin/main")
 		run(t, f.tracker_(), "update-ref", "-d", "refs/tags/origin/main")
 	})
+	// serial: the cases share the parent's f
 	t.Run("a file in the git directory", func(t *testing.T) {
 		p := filepath.Join(f.tracker_(), ".git", "origin", "main")
 		os.MkdirAll(filepath.Dir(p), 0o755)
@@ -203,6 +206,7 @@ func TestARewoundMainMovesTheWorktree(t *testing.T) {
 
 // P3: a zn that waits for the lock says when the zn that holds it is stopped (Ctrl-Z), and how to go on.
 func TestAWaitingZnSaysTheHolderIsStopped(t *testing.T) {
+	t.Parallel()
 	f := newFrontFixture(t)
 	ready := filepath.Join(f.base, "locked")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -213,8 +217,8 @@ func TestAWaitingZnSaysTheHolderIsStopped(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { helper.Process.Kill(); helper.Wait() }()
-	for i := 0; i < 600 && !exists(ready); i++ {
-		time.Sleep(50 * time.Millisecond)
+	for i := 0; i < 1500 && !exists(ready); i++ { // f0615 L4: the same 30 s bound, 20 ms a step
+		time.Sleep(20 * time.Millisecond)
 	}
 	if !exists(ready) {
 		t.Fatal("the helper never took the lock")
@@ -227,6 +231,7 @@ func TestAWaitingZnSaysTheHolderIsStopped(t *testing.T) {
 }
 
 // TestLockHolderHelper is the zn TestAWaitingZnSaysTheHolderIsStopped stops: it runs only with its variables set.
+// serial: a subprocess helper that other tests start
 func TestLockHolderHelper(t *testing.T) {
 	dir := os.Getenv("HOST_LOCK_HELPER")
 	if dir == "" {
@@ -243,6 +248,7 @@ func TestLockHolderHelper(t *testing.T) {
 
 // P1: a repository zn opens runs git with no PATH entry inside it (nor, for a tracker, inside its host), and the git it
 // runs is the one that PATH names, never one zn's own process PATH finds first.
+// serial: changes the process's environment (t.Setenv)
 func TestAnOpenedRepositoryRunsNoProgramFromInsideIt(t *testing.T) {
 	f := newFixture(t)
 	marker := filepath.Join(f.base, "ran")

@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/gitx"
+	"znile/internal/statebus"
 )
 
 func cleanTestPath() string {
@@ -149,6 +150,7 @@ func newSpendFixture(t *testing.T) spendFixture {
 }
 
 func TestSpendRefusalsBeginFoldAndRaftSharing(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
 	env, origin, mainDir, wtDir, runSpend := f.env, f.origin, f.mainDir, f.wtDir, f.run
 	originBefore := runGit(t, origin, env, "rev-parse", "main")
@@ -232,32 +234,52 @@ func (f spendFixture) spendFiles(t *testing.T, id string) []string {
 	return got
 }
 
-// lastRow parses an issue's one spend.d file and returns its last row.
+// busSpendBlobs reads an issue's TSV blobs from refs/zn/state/spend.
+func (f spendFixture) busSpendBlobs(t *testing.T, id string) map[string]string {
+	t.Helper()
+	bus := &statebus.Bus{RepoRoot: f.wtDir, Remote: "origin", Env: f.env}
+	m, err := bus.ReadSpendForItem(context.Background(), id)
+	if err != nil {
+		t.Fatalf("%s: ReadSpendForItem: %v", id, err)
+	}
+	return m
+}
+
+// lastRow parses an issue's latest row from refs/zn/state/spend.
 func (f spendFixture) lastRow(t *testing.T, id string) spendutil.Row {
 	t.Helper()
-	files := f.spendFiles(t, id)
-	if len(files) != 1 {
-		t.Fatalf("%s: want one spend.d file, got %v", id, files)
+	blobs := f.busSpendBlobs(t, id)
+	if len(blobs) == 0 {
+		t.Fatalf("%s: want refs/zn/state/spend entries, got none", id)
 	}
-	rows, err := spendutil.ParseTSV(readFile(t, files[0]))
-	if err != nil || len(rows) == 0 {
-		t.Fatalf("%s: parse %s: rows=%d err=%v", id, files[0], len(rows), err)
+	var all []spendutil.Row
+	for w, body := range blobs {
+		rows, err := spendutil.ParseTSV(body)
+		if err != nil {
+			t.Fatalf("%s: parse writer %s: %v", id, w, err)
+		}
+		all = append(all, rows...)
 	}
-	return rows[len(rows)-1]
+	if len(all) == 0 {
+		t.Fatalf("%s: no rows parsed from refs/zn/state/spend", id)
+	}
+	return all[len(all)-1]
 }
 
 func TestSpendRollbackRestoresFilesAndKeepsBuffer(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
 	if code, _, errS := f.run(f.wtDir, f.env, "c0010", "--phase", "design-review", "--model", "claude-opus-4-6"); code != 0 {
 		t.Fatalf("seed spend: code=%d err=%q", code, errS)
 	}
-	held := f.spendFiles(t, "c0010")
-	if len(held) != 1 {
-		t.Fatalf("seed spend wrote %v", held)
+	if len(f.spendFiles(t, "c0010")) != 0 {
+		t.Fatalf("seed spend must not create spend.d files: %v", f.spendFiles(t, "c0010"))
 	}
-	heldBefore := readFile(t, held[0])
-	if len(f.spendFiles(t, "c0011")) != 0 {
-		t.Fatal("c0011 must start with no spend.d file")
+	if len(f.busSpendBlobs(t, "c0010")) != 1 {
+		t.Fatalf("seed spend must write 1 writer blob to refs/zn/state/spend")
+	}
+	if len(f.busSpendBlobs(t, "c0011")) != 0 {
+		t.Fatal("c0011 must start with no spend bus entry")
 	}
 	if code, _, errS := f.run(f.wtDir, f.env, "R0010", "--phase", "design-review", "--begin"); code != 0 {
 		t.Fatalf("begin: code=%d err=%q", code, errS)
@@ -268,24 +290,24 @@ func TestSpendRollbackRestoresFilesAndKeepsBuffer(t *testing.T) {
 		t.Fatalf("the begin line is not in the buffer: %q", bufBefore)
 	}
 
-	// A commit that fails: the shared hooks folder of the fixture's own repository.
-	writeFile(t, filepath.Join(f.mainDir, ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n", 0o755)
+	// Block refs/zn/state/spend updates via a lock file so AppendLocalSpend fails cleanly and keeps the buffer untouched.
+	lockPath := filepath.Join(f.mainDir, ".git", "refs", "zn", "state", "spend.lock")
+	writeFile(t, lockPath, "locked\n", 0o644)
+	t.Cleanup(func() { _ = os.Remove(lockPath) })
 	code, _, errS := f.run(f.wtDir, f.env, "R0010", "--phase", "design-review", "--model", "claude-opus-4-6")
-	if code != 1 || !strings.Contains(errS, "could not commit the row") {
-		t.Fatalf("failed commit: code=%d err=%q", code, errS)
+	if code != 1 || !strings.Contains(errS, "could not write the measured row") {
+		t.Fatalf("failed bus write: code=%d err=%q", code, errS)
 	}
 	if got := f.spendFiles(t, "c0011"); len(got) != 0 {
-		t.Fatalf("rollback left a new spend.d file: %v", got)
-	}
-	if got := readFile(t, held[0]); got != heldBefore {
-		t.Fatalf("rollback did not put c0010's file back:\nbefore %q\nafter  %q", heldBefore, got)
+		t.Fatalf("failed write left a spend.d file: %v", got)
 	}
 	if got := readFile(t, bufPath); got != bufBefore {
-		t.Fatalf("a failed commit changed the buffer:\nbefore %q\nafter  %q", bufBefore, got)
+		t.Fatalf("a failed write changed the buffer:\nbefore %q\nafter  %q", bufBefore, got)
 	}
 }
 
 func TestSpendSpanReadsSessionsAndSharesTokensOnce(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
 	if code, _, errS := f.run(f.wtDir, f.env, "R0010", "--phase", "design-review", "--begin"); code != 0 {
 		t.Fatalf("begin: code=%d err=%q", code, errS)
@@ -332,15 +354,19 @@ func TestSpendSpanReadsSessionsAndSharesTokensOnce(t *testing.T) {
 }
 
 func TestSpendCommitsOnlyItsRow(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
+	headBefore := runGit(t, f.wtDir, f.env, "rev-parse", "HEAD")
 	writeFile(t, filepath.Join(f.wtDir, "unrelated.txt"), "other work\n", 0o644)
 	runGit(t, f.wtDir, f.env, "add", "unrelated.txt")
 	if code, _, errS := f.run(f.wtDir, f.env, "c0010", "--phase", "design-review", "--model", "claude-opus-4-6"); code != 0 {
 		t.Fatalf("spend: code=%d err=%q", code, errS)
 	}
-	committed := runGit(t, f.wtDir, f.env, "show", "--name-only", "--format=", "HEAD")
-	if strings.Contains(committed, "unrelated.txt") || !strings.Contains(committed, "spend.d/") {
-		t.Fatalf("the spend commit must hold its row alone: %q", committed)
+	if headAfter := runGit(t, f.wtDir, f.env, "rev-parse", "HEAD"); headAfter != headBefore {
+		t.Fatalf("spend must not advance branch HEAD: before=%s after=%s", headBefore, headAfter)
+	}
+	if len(f.busSpendBlobs(t, "c0010")) != 1 {
+		t.Fatalf("expected c0010 spend entry on refs/zn/state/spend")
 	}
 	if staged := runGit(t, f.wtDir, f.env, "diff", "--cached", "--name-only"); staged != "unrelated.txt" {
 		t.Fatalf("other staged work must stay staged: %q", staged)
@@ -348,6 +374,7 @@ func TestSpendCommitsOnlyItsRow(t *testing.T) {
 }
 
 func TestSpendReportsAnUnwrittenBuffer(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
 	if code, _, errS := f.run(f.wtDir, f.env, "c0010", "--phase", "design-review", "--begin"); code != 0 {
 		t.Fatalf("begin: code=%d err=%q", code, errS)

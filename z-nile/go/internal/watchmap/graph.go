@@ -24,11 +24,11 @@ type gameRoot struct{ instance, path string }
 type resolver struct {
 	root    string
 	aliases map[string]map[string]string
-	games   map[string][]gameRoot
+	games   map[string][]Place
 }
 
 func newResolver(root string) *resolver {
-	return &resolver{root: root, aliases: map[string]map[string]string{}, games: map[string][]gameRoot{}}
+	return &resolver{root: root, aliases: map[string]map[string]string{}, games: map[string][]Place{}}
 }
 
 func isFile(root, rel string) bool {
@@ -136,8 +136,9 @@ func mappings(node map[string]any, instance string, out *[]gameRoot) {
 	}
 }
 
-// gameRootsOf is the mapped nodes of the place a file belongs to (the nearest default.project.json at or above its
-// folder), longest instance path first.
+// gameRootsOf is the mapped nodes of the place a file belongs to, longest instance path first: of the project files at
+// the top of its place folder (the nearest folder at or above it with a default.project.json), the one that maps the
+// file, default.project.json first (OwnerOf, c0648).
 func (r *resolver) gameRootsOf(file string) []gameRoot {
 	dir := path.Dir(file)
 	for dir != "." && !strings.HasPrefix(dir, "..") && !isFile(r.root, dir+"/default.project.json") {
@@ -146,30 +147,15 @@ func (r *resolver) gameRootsOf(file string) []gameRoot {
 	if strings.HasPrefix(dir, "..") {
 		dir = "."
 	}
-	if hit, ok := r.games[dir]; ok {
-		return hit
+	places, ok := r.games[dir]
+	if !ok {
+		places, _ = PlacesOf(FileReader(r.root), dir) // an unreadable project file maps nothing, as before
+		r.games[dir] = places
 	}
-	out := []gameRoot{}
-	var project struct {
-		Tree map[string]any `json:"tree"`
+	if owner, found := OwnerOf(places, file); found {
+		return owner.Roots
 	}
-	if raw, err := os.ReadFile(filepath.Join(r.root, filepath.FromSlash(dir), "default.project.json")); err == nil && json.Unmarshal(raw, &project) == nil {
-		mappings(project.Tree, "", &out)
-	}
-	if dir != "." {
-		for i := range out {
-			out[i].path = normalize(dir + "/" + out[i].path)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i].instance, out[j].instance
-		if len(a) != len(b) {
-			return len(a) > len(b)
-		}
-		return a < b
-	})
-	r.games[dir] = out
-	return out
+	return nil
 }
 
 // module is the file a module path without its extension names, "" when there is none.

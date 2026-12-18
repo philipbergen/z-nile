@@ -3,9 +3,11 @@ package watchmap
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
+	"znile/internal/goaffected"
 	"znile/internal/projects"
 )
 
@@ -23,6 +25,7 @@ type Rules struct {
 	Roots      []string
 	RootHome   string
 	RootOwners map[string]string
+	Mounts     []Mount // every home's mounts of another home's folders (c0648)
 }
 
 // Context is what selection reads: the rules, each spec's watched paths, the current layer's acceptance specs, and the
@@ -33,9 +36,9 @@ type Context struct {
 	Current, Own []string
 }
 
-// BuildRules is the rules of a registry.
-func BuildRules(reg projects.Registry) Rules {
-	r := Rules{Roots: reg.Roots(), RootOwners: map[string]string{}}
+// BuildRules is the rules of a registry and its homes' mounts (Mounts, read from the tree the rules judge).
+func BuildRules(reg projects.Registry, mounts []Mount) Rules {
+	r := Rules{Roots: reg.Roots(), RootOwners: map[string]string{}, Mounts: mounts}
 	for _, p := range reg.Projects {
 		prefix := ""
 		if p.Home != "." {
@@ -206,8 +209,51 @@ func StaticProjects(rules Rules, changed []string) (list []string, all bool) {
 				names = append(names, name)
 			}
 		}
+		for _, m := range rules.mountsOf(path) {
+			names = append(names, m.Mounter) // its places are built from the folder too (c0648)
+		}
+		if rules.readByZNileGo(path) {
+			names = append(names, "z-nile") // its Go tests read the file: the gate's selector must see it (f0615)
+		}
 	}
 	return Unique(names), false
+}
+
+// readByZNileGo reports whether path is, or is under, a file or folder that z-nile's Go tests read
+// (goaffected.WatchedScripts) while z-nile is a project of the registry.
+func (r Rules) readByZNileGo(path string) bool {
+	if !slices.ContainsFunc(r.Homes, func(h Home) bool { return h.Name == "z-nile" }) {
+		return false
+	}
+	for _, ws := range goaffected.WatchedScripts() {
+		if path == ws.Prefix || strings.HasPrefix(path, ws.Prefix+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// mountsOf is the mounts whose folder holds path.
+func (r Rules) mountsOf(path string) []Mount {
+	out := []Mount{}
+	for _, m := range r.Mounts {
+		if path == m.Folder || strings.HasPrefix(path, m.Folder+"/") {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// withMounters is changed with, for each path under a mounted folder, the project file that mounts it: a place spec
+// watches its project file, and that place is built from the folder (c0648).
+func (r Rules) withMounters(changed []string) []string {
+	out := append([]string{}, changed...)
+	for _, path := range changed {
+		for _, m := range r.mountsOf(path) {
+			out = append(out, join(m.Home, m.File))
+		}
+	}
+	return Unique(out)
 }
 
 func (r Rules) openSpec(path string) bool {
@@ -235,7 +281,7 @@ func Affected(ctx Context, changed []string, only string) []string {
 		bindings = append(bindings, Binding{Spec: spec, Watch: FileFor(spec), Paths: paths})
 	}
 	picked := []string{}
-	for _, spec := range Select(bindings, changed, ctx.Current) {
+	for _, spec := range Select(bindings, ctx.Rules.withMounters(changed), ctx.Current) {
 		if !ctx.Rules.underRoot(spec) {
 			picked = append(picked, spec)
 		}

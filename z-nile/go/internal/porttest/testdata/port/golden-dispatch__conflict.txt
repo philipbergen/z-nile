@@ -12,7 +12,6 @@ stop: the prep PR #7 is not mergeable
 --- stderr
 --- origin main
 port: main moves on
-port: tracker: c0010 preparing
 port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep

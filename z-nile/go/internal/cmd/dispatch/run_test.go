@@ -37,10 +37,6 @@ func (r *rig) writes(text string) {
 func TestStepOutcomes(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, nil)
-	design := func(code int, words ...string) {
-		t.Helper()
-		r.expect(r.run("z-design", "c0010", "--cli", "claude"), code, words...)
-	}
 	for _, c := range []struct {
 		outcome, detail string
 		code            int
@@ -54,14 +50,17 @@ func TestStepOutcomes(t *testing.T) {
 		{"stalled", "60 s", 1, "stalled (60 s)"},
 		{"stopped", "asked", 1, "stopped (asked)"},
 	} {
-		r.drove = nil
-		r.drive = func(modelstep.RunRequest) modelstep.RunResult {
-			return ended(modelstep.RunOutcome(c.outcome), c.detail, 100)
-		}
-		design(c.code, c.say)
-		if st := r.state("c0010"); len(r.drove) != 1 || st.Outcome != c.outcome || *st.Tokens != 100 || st.Run != nil || st.Mode != modeStep {
-			t.Errorf("%s: %d starts, the state %+v", c.outcome, len(r.drove), st)
-		}
+		t.Run(c.outcome, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t, nil) // each outcome on its own copy of the rig (f0615 L2)
+			r.drive = func(modelstep.RunRequest) modelstep.RunResult {
+				return ended(modelstep.RunOutcome(c.outcome), c.detail, 100)
+			}
+			r.expect(r.run("z-design", "c0010", "--cli", "claude"), c.code, c.say)
+			if st := r.state("c0010"); len(r.drove) != 1 || st.Outcome != c.outcome || *st.Tokens != 100 || st.Run != nil || st.Mode != modeStep {
+				t.Errorf("%s: %d starts, the state %+v", c.outcome, len(r.drove), st)
+			}
+		})
 	}
 
 	// what stops a step before its CLI starts
@@ -91,6 +90,7 @@ func TestStepOutcomes(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.expect(r.in(mainLink, nil, "zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	// affected: local (a path relative to the rig's own checkout; nothing outside the package is read)
 	if wd, err := os.Getwd(); err == nil {
 		if rel, err := filepath.Rel(wd, r.main); err == nil {
 			r.expect(r.in(rel, nil, "zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
@@ -624,19 +624,26 @@ func TestSpendRows(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, map[string]string{items + "active/c0014/c0014.md": issueDoc("c0014", "active-quiet-lucky-otter", "", "ready"), items + "active/c0014/check.sh": checkText})
 	ledger := func(id string) string {
+		listed := strings.TrimSpace(r.git(r.main, "ls-tree", "-r", "--name-only", "refs/zn/state/spend", "items/"+id))
+		if listed == "" {
+			return ""
+		}
 		var all strings.Builder
-		files, _ := filepath.Glob(r.main + "/.worktree/zn-dispatch/" + items + id + "/spend*")
-		more, _ := filepath.Glob(r.main + "/.worktree/zn-dispatch/" + items + id + "/spend.d/*")
-		for _, f := range append(files, more...) {
-			all.WriteString(r.read(f))
+		for _, p := range strings.Split(listed, "\n") {
+			if p != "" {
+				all.WriteString(r.git(r.main, "show", "refs/zn/state/spend:"+p))
+			}
 		}
 		return all.String()
 	}
 	r.expect(r.run("z-design", "c0010", "--cli", "claude"), 0, "spend: c0010 prep 100 tokens claude-heavy-high")
+	if _, err := os.Stat(r.main + "/.worktree/zn-dispatch"); err == nil {
+		t.Error("expected zero .worktree/zn-dispatch created")
+	}
 	if row := ledger("c0010"); !strings.Contains(row, "claude-heavy-high") || !strings.Contains(row, "dispatch z-design") || !strings.Contains(row, "2.5") {
 		t.Errorf("the ledger: %q", row)
 	}
-	if said := r.git(r.main+"/.worktree/zn-dispatch", "log", "-1", "--format=%s", "--name-only"); !strings.HasPrefix(said, "tracker: spend c0010 prep") || strings.Contains(said, "c0011") {
+	if said := r.git(r.main, "log", "-1", "--format=%s", "--name-only", "refs/zn/state/spend"); !strings.HasPrefix(said, "tracker: spend c0010 prep") || strings.Contains(said, "c0011") {
 		t.Errorf("the commit: %s", said)
 	}
 
@@ -690,21 +697,17 @@ func TestFlushPending(t *testing.T) {
 	}
 
 	// a publish that fails puts everything back, and the row waits
-	tree := r.author("zn-dispatch")
-	r.write(tree+"/"+items+"c0010/spend.d", "a file where the ledger's folder goes\n")
+	spendLock := r.main + "/.git/refs/zn/state/spend.lock"
+	r.write(spendLock, "locked\n")
 	d := r.dispatcher()
 	need[string](t, "freshMain")(d.freshMain())
-	before := r.git(tree, "status", "--porcelain")
 	if err := d.flush(st); err != nil {
 		t.Fatal(err)
 	}
 	if len(st.Pending) != 2 || !strings.Contains(d.env.Stderr.(*strings.Builder).String(), "c0010's pending prep row still can't be written") {
 		t.Errorf("after a failed publish: %+v", st.Pending)
 	}
-	if after := r.git(tree, "status", "--porcelain"); after != before {
-		t.Errorf("a failed publish left %q, was %q", after, before)
-	}
-	if err := os.Remove(tree + "/" + items + "c0010/spend.d"); err != nil {
+	if err := os.Remove(spendLock); err != nil {
 		t.Fatal(err)
 	}
 
@@ -716,8 +719,11 @@ func TestFlushPending(t *testing.T) {
 	if got := strings.Count(d.env.Stdout.(*strings.Builder).String(), "(pending, now written)"); got != 2 {
 		t.Errorf("%d rows were written, want the item's own and the nested one's", got)
 	}
-	if n := r.git(tree, "rev-list", "--count", "origin/main..HEAD"); n != "2" {
-		t.Errorf("%s commits, want 2", n)
+	if _, err := os.Stat(r.main + "/.worktree/zn-dispatch"); err == nil {
+		t.Error("expected zero .worktree/zn-dispatch created")
+	}
+	if listed := strings.TrimSpace(r.git(r.main, "ls-tree", "-r", "--name-only", "refs/zn/state/spend", "items/c0010")); listed == "" {
+		t.Errorf("expected c0010 spend on refs/zn/state/spend")
 	}
 	if kept := r.state("c0010").Pending; len(kept) != 1 || kept[0].Phase != "deliver" {
 		t.Errorf("the item keeps %+v", kept)

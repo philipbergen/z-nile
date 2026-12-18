@@ -28,18 +28,53 @@ const csp = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'u
 // DefaultHeartbeat is how often an idle event stream sends a comment, so a dead connection is noticed.
 const DefaultHeartbeat = 15 * time.Second
 
+// BusClaim is a read-only projection of a remote operational claim for /api/state merging.
+type BusClaim struct {
+	Unit     string
+	Activity string
+	Action   string
+	Step     string
+	Worker   string
+	Since    float64
+}
+
+// BusWorker is a read-only projection of a remote operational worker for /api/state merging.
+type BusWorker struct {
+	ID        string
+	CLI       string
+	State     string
+	Mode      string
+	Account   string
+	Started   float64
+	Heard     float64
+	LostSince float64
+	Can       []string
+	Holds     *BusClaim
+}
+
+// IndexProvider supplies pre-encoded hot tracker JSON views and remote operational state from RAM without executing external commands.
+type IndexProvider interface {
+	UnitsJSON(ctx context.Context) (body []byte, etag string, ok bool)
+	ThemesJSON(ctx context.Context) (body []byte, etag string, ok bool)
+	ApprovalsJSON(ctx context.Context) (body []byte, etag string, ok bool)
+	BusClaims(ctx context.Context) []BusClaim
+	BusWorkers(ctx context.Context) []BusWorker
+}
+
 // Handler answers the app's three GET paths from a Core.
 type Handler struct {
-	Core       *live.Core
-	PagePath   string        // the app page, read from disk at each request; empty means none
-	Fallback   string        // the page that answers when PagePath cannot be read (the main checkout's); empty means none
-	Pages      Pages         // what may be served as the app
-	Addr       string        // host:port the listener answers on; the Host and Origin checks are built from it
-	Heartbeat  time.Duration // 0 means DefaultHeartbeat
-	FactsPath  string        // the approval facts the engine wrote (<state>/approvals.json); empty means none
-	ThemesPath string        // the themes facts the board refresh wrote (<state>/themes.json); empty means none
-	UnitsPath  string        // the units index the board refresh wrote (<state>/units.json); empty means none
-	Setup      SetupBackend  // optional backend answering /api/setup when an owner token is presented
+	Core          *live.Core
+	Index         IndexProvider // optional hot in-memory tracker index; nil falls back to disk JSON files
+	QueueExplicit bool          // true only when an explicit scoped approval queue file was passed
+	PagePath      string        // the app page, read from disk at each request; empty means none
+	Fallback      string        // the page that answers when PagePath cannot be read (the main checkout's); empty means none
+	Pages         Pages         // what may be served as the app
+	Addr          string        // host:port the listener answers on; the Host and Origin checks are built from it
+	Heartbeat     time.Duration // 0 means DefaultHeartbeat
+	FactsPath     string        // the approval facts the engine wrote (<state>/approvals.json); empty means none
+	ThemesPath    string        // the themes facts the board refresh wrote (<state>/themes.json); empty means none
+	UnitsPath     string        // the units index the board refresh wrote (<state>/units.json); empty means none
+	Setup         SetupBackend  // optional backend answering /api/setup when an owner token is presented
 
 	IdleTimeout  time.Duration // an idle keep-alive connection closes after it; 0 means 60 s
 	MaxConns     int           // open connections; 0 means 64
@@ -246,15 +281,19 @@ type stateView struct {
 	Claims  []claimView  `json:"claims"`
 }
 
-func (h *Handler) state(w http.ResponseWriter) {
+func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 	snap := h.Core.Snapshot()
 	by := map[string]*live.Claim{}
+	seenClaims := map[string]bool{}
+	seenWorkers := map[string]bool{}
 	v := stateView{Seq: snap.Seq, Now: float64(time.Now().UnixMilli()) / 1000, Workers: []workerView{}, Claims: []claimView{}}
 	for _, c := range snap.Claims {
 		by[c.Worker] = c
+		seenClaims[c.Unit+"\x00"+c.Activity+"\x00"+c.Worker] = true
 		v.Claims = append(v.Claims, claimView{Unit: c.Unit, Activity: c.Activity, Step: c.Step, Worker: c.Worker, Since: c.Since})
 	}
 	for _, wk := range snap.Workers {
+		seenWorkers[wk.ID] = true
 		wv := workerView{ID: wk.ID, CLI: wk.CLI, State: wk.State, Mode: wk.Mode, Account: wk.Account, Started: wk.Started,
 			Heard: wk.Heard, LostSince: wk.LostSince, Stop: wk.Stop, Can: wk.Can}
 		if wv.Can == nil {
@@ -264,6 +303,33 @@ func (h *Handler) state(w http.ResponseWriter) {
 			wv.Holds = &holds{Unit: c.Unit, Activity: c.Activity, Action: c.Action, Step: c.Step, Since: c.Since}
 		}
 		v.Workers = append(v.Workers, wv)
+	}
+	if h.Index != nil {
+		ctx := r.Context()
+		for _, bc := range h.Index.BusClaims(ctx) {
+			k := bc.Unit + "\x00" + bc.Activity + "\x00" + bc.Worker
+			if seenClaims[k] {
+				continue
+			}
+			seenClaims[k] = true
+			v.Claims = append(v.Claims, claimView{Unit: bc.Unit, Activity: bc.Activity, Step: bc.Step, Worker: bc.Worker, Since: bc.Since})
+		}
+		for _, bw := range h.Index.BusWorkers(ctx) {
+			if seenWorkers[bw.ID] {
+				continue
+			}
+			seenWorkers[bw.ID] = true
+			can := bw.Can
+			if can == nil {
+				can = []string{}
+			}
+			wv := workerView{ID: bw.ID, CLI: bw.CLI, State: bw.State, Mode: bw.Mode, Account: bw.Account, Started: bw.Started,
+				Heard: bw.Heard, LostSince: bw.LostSince, Can: can}
+			if bw.Holds != nil {
+				wv.Holds = &holds{Unit: bw.Holds.Unit, Activity: bw.Holds.Activity, Action: bw.Holds.Action, Step: bw.Holds.Step, Since: bw.Holds.Since}
+			}
+			v.Workers = append(v.Workers, wv)
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)

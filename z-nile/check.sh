@@ -320,12 +320,39 @@ fi
 # A slow run has none. Without a usable Go (absent, or older than 1.24, never downloading another: GOTOOLCHAIN=local)
 # a gate that needs the first three fails with one line naming SETUP.md; any other gate skips the stages with one line
 # and passes, and the live layer is unavailable on this machine.
+# f0615: in an affected or static gate the Go stages test only the packages the change affects, as cmd/goaffected
+# selects them (the reverse closure of the changed packages through go list -deps, the packages whose tests read a
+# changed file outside the module, and the always-run internal/modtest); nothing when it prints nothing. When Go, the
+# selector or its module is missing, or the selector fails (said once on stderr), the rule above stands: the whole
+# module when the change touches z-nile/go. A full gate (and so watch-net) always tests ./... .
 go_checks= go_build= go_note= go_fail=
+go_test_pkgs=(./...)
+root_dir=$(pwd -P)
+go_in() { (cd z-nile/go && GOCACHE=$(go_shared_cache "$root_dir/.cache/go-build") "$@"); }
 if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
   source z-nile/lib/goenv.sh
   go_build=1
+  go_why=$(go_status) || true
+  go_sel_ok=
+  if [[ $mode != full && -z $go_why && -f z-nile/go/go.mod && -d z-nile/go/cmd/goaffected ]]; then
+    go_sel_err=$(mktemp "${TMPDIR:-/tmp}/zn-goaffected.XXXXXX")
+    if go_sel=$(go_in go run ./cmd/goaffected --repo-root "$root_dir" ${base_args[@]+"${base_args[@]}"} 2>"$go_sel_err"); then
+      go_sel_ok=1
+    else
+      echo "check.sh: goaffected failed ($(grep -m1 . "$go_sel_err")): testing ./... when z-nile/go changed" >&2
+    fi
+    rm -f "$go_sel_err"
+  fi
   if [[ $mode == full ]]; then
     go_checks=1
+  elif [[ -n $go_sel_ok ]]; then
+    if [[ -n $go_sel ]]; then
+      go_checks=1
+      go_test_pkgs=()
+      while IFS= read -r go_pkg; do
+        [[ -n $go_pkg ]] && go_test_pkgs+=("$go_pkg")
+      done <<<"$go_sel"
+    fi
   else
     touched=$(./zn affected --touches z-nile/go ${base_args[@]+"${base_args[@]}"}) || {
       echo "check.sh: could not read whether z-nile/go changed" >&2
@@ -333,7 +360,6 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
     }
     [[ $touched == yes ]] && go_checks=1
   fi
-  go_why=$(go_status) || true
   if [[ -n $go_why ]]; then
     if [[ -n $go_checks ]]; then
       if [[ $go_why == absent ]]; then
@@ -404,7 +430,8 @@ if [[ -n $plan ]]; then
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
   if [[ -n $go_checks ]]; then
-    printf 'go format: gofmt -l z-nile/go\ngo vet: go vet ./... in z-nile/go\ngo signal-guard: go run ./cmd/sigguard . in z-nile/go\ngo test: pickman_signal_jail -- go test ./... in z-nile/go\n'
+    printf 'go format: gofmt -l z-nile/go\ngo vet: go vet ./... in z-nile/go\ngo signal-guard: go run ./cmd/sigguard . in z-nile/go\n'
+    printf 'go test: pickman_signal_jail -- go test %s in z-nile/go\n' "${go_test_pkgs[*]}"
   fi
   [[ -n $go_build ]] && printf 'go build: znlive\n'
   [[ -n $go_build && -d z-nile/go/cmd/zn ]] && printf 'go build: zn\n'
@@ -568,14 +595,43 @@ fi
 for h in ${run_srcs[@]+"${run_srcs[@]}"}; do
   (cd "$h" && rojo sourcemap default.project.json -o sourcemap.json)
 done
-roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home
+roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home; a src/ folder only another place maps, against that place's sourcemap (c0648)
   local h=$1 up
   up=$(cd "$h" && pwd -P)
   up=${up#"$(pwd -P)"}
   up=${up//[^\/]/}
   up=${up//\//../}
-  (cd "$h" && luau-lsp analyze --definitions="${up}$defs" --sourcemap=sourcemap.json --base-luaurc="${up}.luaurc" \
-    --ignore='**/_Index/**' src)
+  local listed=
+  [[ -f z-nile/projects.toml ]] && { listed=$(./zn roots --place-dirs "$h") || {
+    echo "z-nile/roots: the places of $h cannot be read"
+    return 1
+  }; }
+  (
+    cd "$h" || exit 1
+    local rc=0 file dir f sm sm_dir= ignores=() files=() dirs=()
+    while IFS=$'\t' read -r file dir; do
+      [[ -n $file ]] || continue
+      [[ " ${files[*]-} " == *" $file "* ]] || files+=("$file")
+    done < <(printf '%s\n' "$listed") # not a here-string: bash writes one to a temp file, which a jail may refuse
+    if [[ ${#files[@]} -gt 0 ]]; then
+      sm_dir=$(mktemp -d "${TMPDIR:-/tmp}/zn-sourcemap.XXXXXX") || exit 1
+      trap 'rm -rf "$sm_dir"' EXIT
+      for file in "${files[@]}"; do
+        dirs=()
+        while IFS=$'\t' read -r f dir; do
+          [[ $f == "$file" ]] && dirs+=("$dir")
+        done < <(printf '%s\n' "$listed")
+        sm="$sm_dir/sourcemap-${file%.project.json}.json"
+        rojo sourcemap "$file" -o "$sm" || exit 1
+        luau-lsp analyze --definitions="${up}$defs" --sourcemap="$sm" --base-luaurc="${up}.luaurc" \
+          --ignore='**/_Index/**' "${dirs[@]}" || rc=1
+        for dir in "${dirs[@]}"; do ignores+=("--ignore=$dir/**"); done
+      done
+    fi
+    luau-lsp analyze --definitions="${up}$defs" --sourcemap=sourcemap.json --base-luaurc="${up}.luaurc" \
+      --ignore='**/_Index/**' ${ignores[@]+"${ignores[@]}"} src || rc=1
+    exit $rc
+  )
 }
 lune_version=$(lune --version | awk '{print $2}')
 [[ -d "$HOME/.lune/.typedefs/$lune_version" ]] || lune setup >/dev/null
@@ -616,7 +672,6 @@ if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
 fi
 # the live layer's Go stages, concurrent with the rest; Go's build cache is shared outside jailed specs (c0609)
 [[ -z $go_note ]] || echo "$go_note"
-go_in() { (cd z-nile/go && GOCACHE=$(go_shared_cache "$root_dir/.cache/go-build") "$@"); }
 go_format() {
   local bad
   bad=$(cd z-nile/go && gofmt -l .) || return 1
@@ -629,21 +684,21 @@ go_test_flags() {
       cache_flag=""
     fi
   fi
+  # the packages to test follow the flags: the ones given, or the whole module
   if [[ -n $cache_flag ]]; then
-    printf '%s\n' "$cache_flag" "-timeout" "300s" "./..."
+    printf '%s\n' "$cache_flag" "-timeout" "300s" "${@:-./...}"
   else
-    printf '%s\n' "-timeout" "300s" "./..."
+    printf '%s\n' "-timeout" "300s" "${@:-./...}"
   fi
 }
 go_test_guarded() {
   local flags=() flag
   while IFS= read -r flag; do
     [[ -n $flag ]] && flags+=("$flag")
-  done < <(go_test_flags)
+  done < <(go_test_flags "${go_test_pkgs[@]}")
   go_in go run ./cmd/sigguard . || return 1
   go_in pickman_signal_jail -- go test "${flags[@]}"
 }
-root_dir=$(pwd -P)
 if [[ -n $go_checks ]]; then
   par_start "go format (gofmt -l z-nile/go)" go_format
   par_start "go vet (z-nile/go)" go_in go vet ./...

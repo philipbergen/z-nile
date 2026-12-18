@@ -45,7 +45,13 @@ func (d *dispatcher) itemOnMain(id string) *onMain {
 		return nil
 	}
 	front, state := cli.LenientFront(text), string(stateutil.StateOfPath(doc))
-	return &onMain{path: doc, front: front, state: state, status: cli.EffectiveStatus(front, state)}
+	busRecs, _ := stateutil.ReadStatusOverlay(d.ctx, d.root, d.env.Environ, true, false)
+	blob := stateutil.OriginBlobSHA(d.ctx, d.root, d.env.Environ, doc)
+	eff, stamp, applied := stateutil.EffectiveStatusOverlayFor(front, state, blob, busRecs, id)
+	if applied && stamp != "" {
+		front["status"] = stamp
+	}
+	return &onMain{path: doc, front: front, state: state, status: eff}
 }
 
 // stateOnMain is where an item lies on origin/main, "" when main does not list it.
@@ -138,7 +144,7 @@ func (d *dispatcher) facts(st *State, id, description string) (dispatch.Facts, e
 	}
 	branch := ""
 	switch {
-	case f.Kind == "issue" && f.Status == "preparing":
+	case f.Kind == "issue" && (f.Status == "preparing" || (f.Status == "new" && f.OwnClaim)):
 		branch = "prep-" + o.front["slug"]
 	case f.Kind == "issue" && f.Status == "prepared" && f.Raft == "":
 		branch = "raft-" + id

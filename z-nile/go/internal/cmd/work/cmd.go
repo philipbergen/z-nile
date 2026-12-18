@@ -18,7 +18,7 @@ import (
 	"znile/internal/store"
 )
 
-const usage = "[<R-id>|<issue-id>|<tributary>] | next [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status"
+const usage = "[<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status [--fresh]"
 
 var digitsRe = regexp.MustCompile(`^\d+$`)
 
@@ -43,7 +43,7 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 	c := &command{ctx: ctx, env: env}
 	c.pos, c.opts = cli.ParseFlags(args, nil)
 	for _, option := range sortedKeys(c.opts) {
-		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui"}, option) {
+		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui", "--fresh"}, option) {
 			return stateutil.CLIFailf("usage: work %s (unknown option %s)", usage, option)
 		}
 	}
@@ -121,10 +121,19 @@ func (c *command) theme(word string) (string, error) {
 	return word, nil
 }
 
-// collect fetches main, best effort, and reads the facts.
+// collect fetches main, best effort (and refs/zn/state/*), and reads the facts.
 func (c *command) collect(asked string) (Input, error) {
+	fresh := c.has("--fresh")
+	if !fresh {
+		if in, ok := CollectHot(c.ctx, c.env, asked); ok {
+			return in, nil
+		}
+	}
 	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
 		_, _, _, _ = cli.GitRun(c.ctx, c.env.RepoRoot, c.env.Environ, "fetch", "--quiet", "origin", "main")
+		if err := stateutil.FetchAllBus(c.ctx, c.env.RepoRoot, c.env.Environ, fresh); err != nil && fresh {
+			return Input{}, err
+		}
 	}
 	return Collect(c.ctx, c.env, asked)
 }
@@ -191,7 +200,7 @@ func (c *command) printGraph(raft string) error {
 
 func (c *command) next(released int) error {
 	if len(c.pos) > 2 || c.has("--ui") {
-		return stateutil.CLIFail("usage: ./zn work next [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>]")
+		return stateutil.CLIFail("usage: ./zn work next [--fresh] [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>]")
 	}
 	asked, theme := "", ""
 	if len(c.pos) == 2 {
@@ -254,8 +263,8 @@ func (c *command) carry(in Input, d Decision, asked string) error {
 
 // start registers the session as a worker and prints the skill it follows, with what it was started for.
 func (c *command) start(sub string) error {
-	if c.has("--released", "--one") || len(c.pos) > 1 {
-		return stateutil.CLIFail("usage: ./zn work [<R-id>|<issue-id>|<tributary>] | next [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status")
+	if c.has("--released", "--one", "--fresh") || len(c.pos) > 1 {
+		return stateutil.CLIFail("usage: ./zn work [<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status [--fresh]")
 	}
 	isID := store.IsRaftID(sub) || store.IsIssueID(sub)
 	if sub != "" && !isID {

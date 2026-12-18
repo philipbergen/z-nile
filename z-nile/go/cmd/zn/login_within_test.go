@@ -277,7 +277,7 @@ func assertStubsGone(t *testing.T, stubs string) {
 				t.Errorf("the stub ssh %v recorded in %s was left running", left, p)
 				break
 			}
-			time.Sleep(100 * time.Millisecond)
+			time.Sleep(20 * time.Millisecond) // f0615 L4: a bounded poll of 20 ms a step
 		}
 	}
 }

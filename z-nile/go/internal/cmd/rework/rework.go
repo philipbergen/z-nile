@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -256,7 +257,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, true); err != nil {
 		return err
 	}
+	busRecs, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
+	var reanchorDoc string
+	var reanchorOld statebus.StatusRecord
+	var needReanchor bool
 	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+		reanchorDoc = ""
+		needReanchor = false
 		doc := stateutil.DocPath(snap.Paths, id)
 		if doc == "" {
 			return nil, fmt.Errorf("%s is not on origin/main", id)
@@ -330,7 +337,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 			if werr != nil {
 				return nil, werr
 			}
-			if cli.EffectiveStatus(fm, "backlog") != "preparing" {
+			preBlob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, doc)
+			eff, _, overlaid := stateutil.EffectiveStatusOverlayFor(fm, "backlog", preBlob, busRecs, id)
+			if overlaid && eff == "preparing" {
+				reanchorDoc = doc
+				reanchorOld = busRecs[id]
+				needReanchor = true
+			} else if eff != "preparing" {
 				stamp, serr := cli.CryptoStamp("new")
 				if serr != nil {
 					return nil, serr
@@ -344,7 +357,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		}
 		return changes, nil
 	}
-	_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
+	res, perr := stateutil.PublishCommit(ctx, e, build, func() string {
 		return fmt.Sprintf("tracker: rework %s %s W%d", id, stage, chosenN)
 	}, publish.Options{
 		Guard: stateutil.GuardOptions(nil),
@@ -352,6 +365,28 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	})
 	if perr != nil {
 		return stateutil.CLIFail(perr.Error())
+	}
+	if needReanchor && reanchorDoc != "" && res.SHA != "" {
+		if newBlobOut, _, bcode, berr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "--quiet", res.SHA+":"+reanchorDoc); berr == nil && bcode == 0 {
+			newBlob := strings.TrimSpace(newBlobOut)
+			if newBlob != "" {
+				bus := stateutil.NewBus(e)
+				_, _ = bus.MutateStatusCAS(ctx, true, func(cur map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, string, error) {
+					next := make(map[string]statebus.StatusRecord, len(cur)+1)
+					for k, v := range cur {
+						next[k] = v
+					}
+					rec := reanchorOld
+					if existing, ok := cur[id]; ok {
+						rec = existing
+					}
+					rec.BaseDocBlob = newBlob
+					rec.UpdatedAt = float64(time.Now().UnixMilli()) / 1000.0
+					next[id] = rec
+					return next, fmt.Sprintf("tracker: rework %s re-anchor preparing claim", id), nil
+				})
+			}
+		}
 	}
 	if inMain, merr := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ); merr == nil && inMain {
 		_, _ = stateutil.PullMain(ctx, e)

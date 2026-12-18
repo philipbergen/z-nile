@@ -538,12 +538,14 @@ func (r *modelRun) start(prompt string) error {
 		}
 		var before snapshot
 		serve := func() {
-			serveBroker(brokerDir, brokerToken, func(sha string) (bool, string) {
+			serveBrokerWithRefs(brokerDir, brokerToken, func(sha string) (bool, string) {
 				ok, said := r.brokerPush(sha)
 				if ok {
 					st.Pushed = append(st.Pushed, sha)
 				}
 				return ok, said
+			}, func(ref, sha string) (bool, string) {
+				return r.brokerPushRef(ref, sha)
 			})
 		}
 		if serving {

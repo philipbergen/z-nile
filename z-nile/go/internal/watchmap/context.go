@@ -33,7 +33,11 @@ func FileReader(root string) Reader {
 // BuildContext reads every home's watch files. Any problem fails the whole read: the context is nil and the problems
 // are named.
 func BuildContext(root string, reg projects.Registry) (*Context, []string) {
-	rules := BuildRules(reg)
+	mounts, err := Mounts(FileReader(root), reg)
+	if err != nil {
+		return nil, []string{err.Error()}
+	}
+	rules := BuildRules(reg, mounts)
 	watches := map[string][]string{}
 	problems := []string{}
 	for _, h := range rules.Homes {

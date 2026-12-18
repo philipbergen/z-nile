@@ -317,6 +317,7 @@ func TestInitRetriesAFailedPush(t *testing.T) {
 }
 
 // A hook of the user's template or the tracker never runs, and the template's hooks are not copied into the clone.
+// serial: changes the process's environment (t.Setenv)
 func TestInitRunsNoHooks(t *testing.T) {
 	f := newInitFixture(t)
 	marker := filepath.Join(f.base, "marker")
@@ -493,7 +494,9 @@ func TestInitRefusesATrackerThatIsAHostRemote(t *testing.T) {
 	}
 }
 
+// serial: swaps the package-level walkStop
 func TestInitRefusesTheUnusualHosts(t *testing.T) { // sequential: it sets the walk seam every CheckHost reads
+	// serial: runs inside a serial test (swaps the package-level walkStop)
 	t.Run("submodule", func(t *testing.T) {
 		f := newInitFixture(t)
 		run(t, f.host, "-c", "protocol.file.allow=always", "submodule", "add", "-q", f.seed, "vendor/sub")
@@ -501,6 +504,7 @@ func TestInitRefusesTheUnusualHosts(t *testing.T) { // sequential: it sets the w
 		o.Root = filepath.Join(f.host, "vendor", "sub")
 		f.refuses(t, o, "submodule")
 	})
+	// serial: runs inside a serial test (swaps the package-level walkStop)
 	t.Run("separate git dir", func(t *testing.T) {
 		f := newInitFixture(t)
 		sep := filepath.Join(f.base, "sep")
@@ -509,6 +513,7 @@ func TestInitRefusesTheUnusualHosts(t *testing.T) { // sequential: it sets the w
 		o.Root = sep
 		f.refuses(t, o, "main checkout")
 	})
+	// serial: runs inside a serial test (swaps the package-level walkStop)
 	t.Run("bare host with worktrees", func(t *testing.T) {
 		f := newInitFixture(t)
 		run(t, f.upstream, "worktree", "add", "-q", "-b", "side", filepath.Join(f.base, "bare-wt"))
@@ -516,6 +521,7 @@ func TestInitRefusesTheUnusualHosts(t *testing.T) { // sequential: it sets the w
 		o.Root = f.upstream
 		f.refuses(t, o, "bare")
 	})
+	// serial: runs inside a serial test (swaps the package-level walkStop)
 	t.Run("not a repository", func(t *testing.T) {
 		f := newInitFixture(t)
 		stopWalkAt(t, f.base)
@@ -525,11 +531,13 @@ func TestInitRefusesTheUnusualHosts(t *testing.T) { // sequential: it sets the w
 		o.Root = d
 		f.refuses(t, o, "not a git repository")
 	})
+	// serial: runs inside a serial test (swaps the package-level walkStop)
 	t.Run("program-running local config", func(t *testing.T) {
 		f := newInitFixture(t)
 		run(t, f.host, "config", "core.sshCommand", "touch never")
 		f.refuses(t, f.opts(), "core.sshCommand")
 	})
+	// serial: runs inside a serial test (swaps the package-level walkStop)
 	t.Run("the host tracks .trackers", func(t *testing.T) {
 		f := newInitFixture(t)
 		if err := os.MkdirAll(filepath.Join(f.host, ".trackers"), 0o755); err != nil {
@@ -544,18 +552,21 @@ func TestInitRefusesTheUnusualHosts(t *testing.T) { // sequential: it sets the w
 func TestInitRefusesWhenTheRolesCannotBeWorkedOut(t *testing.T) {
 	t.Parallel()
 	t.Run("no remote", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		run(t, f.host, "remote", "remove", "origin")
 		run(t, f.host, "remote", "remove", "fork")
 		f.refuses(t, f.opts(), "no remote")
 	})
 	t.Run("nobody is signed in", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		o := f.opts()
 		o.Lookup = func(RemoteID) (Facts, error) { return Facts{}, ErrNotSignedIn }
 		f.refuses(t, o, "gh auth login")
 	})
 	t.Run("an override that is not a remote", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		o := f.opts()
 		o.Overrides = Overrides{Fork: "nope"}
@@ -566,6 +577,7 @@ func TestInitRefusesWhenTheRolesCannotBeWorkedOut(t *testing.T) {
 func TestInitRefusesAnExistingTrackerThatIsNotACloneOfTheAddress(t *testing.T) {
 	t.Parallel()
 	t.Run("another repository", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		other := filepath.Join(f.base, "other.git")
 		os.MkdirAll(other, 0o755)
@@ -574,16 +586,19 @@ func TestInitRefusesAnExistingTrackerThatIsNotACloneOfTheAddress(t *testing.T) {
 		f.refuses(t, f.opts(), ".trackers", "not a clone")
 	})
 	t.Run("a plain folder", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", "x"), 0o755)
 		f.refuses(t, f.opts(), ".trackers", "not the top of its own git repository")
 	})
 	t.Run("a file", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		os.WriteFile(filepath.Join(f.host, ".trackers"), []byte("x"), 0o644)
 		f.refuses(t, f.opts(), ".trackers is a file")
 	})
 	t.Run("a symbolic link", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		clone := filepath.Join(f.base, "elsewhere")
 		run(t, f.base, "clone", "-q", f.tracker, clone)
@@ -593,23 +608,27 @@ func TestInitRefusesAnExistingTrackerThatIsNotACloneOfTheAddress(t *testing.T) {
 		f.refuses(t, f.opts(), ".trackers", "link")
 	})
 	t.Run("a .git that is a file", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers"), 0o755)
 		os.WriteFile(filepath.Join(f.host, ".trackers", ".git"), []byte("gitdir: ../../elsewhere\n"), 0o644)
 		f.refuses(t, f.opts(), ".trackers", "not the top of its own git repository")
 	})
 	t.Run("a .git folder git cannot read", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", ".git"), 0o755)
 		f.refuses(t, f.opts(), ".trackers", "cannot be read")
 	})
 	t.Run("a repository whose remote is not named origin", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		clone := filepath.Join(f.host, ".trackers")
 		run(t, f.base, "clone", "-q", "-o", "up", f.tracker, clone)
 		f.refuses(t, f.opts(), ".trackers", "origin")
 	})
 	t.Run("a clone whose config would run a program", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		clone := filepath.Join(f.host, ".trackers")
 		run(t, f.base, "clone", "-q", f.tracker, clone)
@@ -622,6 +641,7 @@ func TestInitRefusesReservedTrackerFileProjectNames(t *testing.T) {
 	t.Parallel()
 	for _, bad := range []string{"next", "watch-passed"} {
 		t.Run(bad, func(t *testing.T) {
+			t.Parallel()
 			f := newInitFixture(t)
 			o := f.opts()
 			o.Project = bad
@@ -650,6 +670,7 @@ func TestInitAcceptsAnExistingCloneOfTheAddress(t *testing.T) {
 func TestInitRefusesLinkedIgnoreFiles(t *testing.T) {
 	t.Parallel()
 	t.Run("info/exclude", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		out := filepath.Join(f.base, "outside")
 		os.WriteFile(out, []byte("keep\n"), 0o644)
@@ -664,6 +685,7 @@ func TestInitRefusesLinkedIgnoreFiles(t *testing.T) {
 		}
 	})
 	t.Run(".gitignore", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		out := filepath.Join(f.base, "outside")
 		os.WriteFile(out, []byte("keep\n"), 0o644)

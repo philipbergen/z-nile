@@ -118,6 +118,7 @@ func setupRepoFixture(t *testing.T) (mainDir, wtDir string, env []string) {
 }
 
 func TestNewIssueAndNewRaftPublished(t *testing.T) {
+	t.Parallel()
 	mainDir, wtDir, env := setupRepoFixture(t)
 
 	// Refused in main checkout.

@@ -22,6 +22,7 @@ import (
 	"znile/internal/proofcache"
 	"znile/internal/slowtier"
 	"znile/internal/store"
+	"znile/internal/watchmap"
 )
 
 // Run executes `./zn finish <issue-id>` and returns its exit code (0 or 1).
@@ -227,7 +228,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 				mbMain = mp
 			}
 		}
-		gPicked := pickedForGate(tracker.Registry, mbMain, issueProjName)
+		gPicked := pickedForGate(e.RepoRoot, tracker.Registry, mbMain, issueProjName)
 		if gIn, okG := proofcache.ComputeGateInput(ctx, e.RepoRoot, e.Environ, gPicked, "", ""); okG {
 			if gk, okK := proofcache.GateKey(gIn); okK {
 				preGateKey = gk
@@ -457,7 +458,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 			mbSha := strings.TrimSpace(mbOut)
 			if mbSha != "" && base == mbSha {
 				if postDiff, dErr := deliveryutil.DiffPaths(ctx, e, mbSha); dErr == nil {
-					postPicked := pickedForGate(tracker.Registry, postDiff, issueProjName)
+					postPicked := pickedForGate(e.RepoRoot, tracker.Registry, postDiff, issueProjName)
 					if postGIn, okG := proofcache.ComputeGateInput(ctx, e.RepoRoot, e.Environ, postPicked, "", ""); okG {
 						if postGKey, okK := proofcache.GateKey(postGIn); okK && gateReceiptEarned(ctx, e, postGIn, tracker.Registry, finalResults) {
 							proofcache.WriteReceipt(pDir, proofcache.Receipt{
@@ -535,8 +536,8 @@ func nonEmptyLines(text string) []string {
 	return out
 }
 
-func pickedForGate(reg projects.Registry, diffFiles []string, fallbackProject string) []string {
-	sp, all := deliveryutil.StaticProjects(reg, diffFiles)
+func pickedForGate(root string, reg projects.Registry, diffFiles []string, fallbackProject string) []string {
+	sp, all := deliveryutil.StaticProjects(watchmap.FileReader(root), reg, diffFiles)
 	if all {
 		out := make([]string, 0, len(reg.Projects))
 		for _, p := range reg.Projects {

@@ -33,6 +33,7 @@ func writePubFile(t *testing.T, dir, rel, content string) {
 }
 
 func TestItemPathAndAllowed(t *testing.T) {
+	t.Parallel()
 	if id, rel, root, ok := publish.ItemPath(".trackers/z-nile/issues/active/c0520/c0520.md"); !ok || id != "c0520" || rel != "c0520.md" || root != ".trackers/z-nile" {
 		t.Fatalf("ItemPath active issue = (%q, %q, %q, %v)", id, rel, root, ok)
 	}
@@ -94,6 +95,7 @@ func TestItemPathAndAllowed(t *testing.T) {
 }
 
 func TestCounterRewriteAndEditGuards(t *testing.T) {
+	t.Parallel()
 	if err := publish.ValidateCounterRaise("", false, "issue 1 alpha-beta\nraft 1 alpha-beta\n"); err != nil {
 		t.Fatalf("initial counter: %v", err)
 	}
@@ -150,6 +152,7 @@ func TestCounterRewriteAndEditGuards(t *testing.T) {
 }
 
 func TestValidateChangesGuardCallbacks(t *testing.T) {
+	t.Parallel()
 	baseDoc := "---\nid: c0010\nslug: test\nstatus: new-a-b-c\n---\n\n# body\n"
 	orig := map[string]string{
 		".trackers/z-nile/issues/c0010/c0010.md": baseDoc,
@@ -189,6 +192,7 @@ func TestValidateChangesGuardCallbacks(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestCommitCASRetryMoveNoopAndBroker(t *testing.T) {
 	t.Setenv("ZN_PUBLISH_BROKER", "")
 	t.Setenv("ZN_PUBLISH_TOKEN", "")

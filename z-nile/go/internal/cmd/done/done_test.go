@@ -10,6 +10,7 @@ import (
 )
 
 func TestDoneRefusesListModeAndMissingUsage(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var out, errBuf bytes.Buffer
 	code := Run(ctx, guardutil.Env{

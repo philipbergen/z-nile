@@ -8,7 +8,6 @@ spend: c0010 prep 123 tokens claude-heavy-high
 stop: the prep PR #7 waits for a human: z-nile/lib/x.sh is not tracker state (not under a project root's folder or .trackers/next)
 --- stderr
 --- origin main
-port: tracker: c0010 preparing
 port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep

@@ -17,6 +17,8 @@ import (
 // (the check does not run), a tracker-only commit (still a hit), and a source change and a check.sh change (each a
 // miss again): R0310 final-review-001 F4, the Go mirror's wiring of item-check receipts.
 func TestCheckReusesItemCheckReceipt(t *testing.T) {
+	t.Parallel()
+	// affected: rokit.toml
 	top, err := filepath.Abs("../../../../..")
 	if err != nil {
 		t.Fatal(err)

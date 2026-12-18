@@ -10,6 +10,7 @@ import (
 )
 
 func TestPathOverlapsAndTouchedModules(t *testing.T) {
+	t.Parallel()
 	if !query.PathOverlaps("a/b", "a/b") || !query.PathOverlaps("a/b", "a/b/c") || !query.PathOverlaps("a/b/c", "a/b") {
 		t.Fatal("PathOverlaps failed positive cases")
 	}
@@ -28,6 +29,7 @@ func TestPathOverlapsAndTouchedModules(t *testing.T) {
 }
 
 func TestWorkstreamsCommand(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	physDir, err := filepath.EvalSymlinks(dir)
 	if err != nil {

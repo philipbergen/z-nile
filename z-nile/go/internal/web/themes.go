@@ -118,6 +118,12 @@ func (h *Handler) readThemes() (themesView, string) {
 
 // themes answers GET /api/themes. It reads and reports; nothing here accepts input.
 func (h *Handler) themes(w http.ResponseWriter, r *http.Request) {
+	if h.Index != nil {
+		if body, tag, ok := h.Index.ThemesJSON(r.Context()); ok {
+			servePreEncoded(w, r, body, tag)
+			return
+		}
+	}
 	view, tag := h.readThemes()
 	serveFacts(w, r, view, tag)
 }

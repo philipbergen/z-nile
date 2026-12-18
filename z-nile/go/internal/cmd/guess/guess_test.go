@@ -68,6 +68,7 @@ func writeFile(t *testing.T, p, content string) {
 }
 
 func TestGuessRecordAndValidation(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	bare := filepath.Join(base, "origin.git")
 	mainDir := filepath.Join(base, "main")

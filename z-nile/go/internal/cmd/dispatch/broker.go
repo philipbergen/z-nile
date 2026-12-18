@@ -1,19 +1,27 @@
 package dispatch
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"znile/internal/gitx"
+	"znile/internal/statebus"
 	"znile/internal/trackerstate"
 )
 
-// serveBroker answers every request in dir with push. An agent's credential cannot push to main, so a step hands the tracker's own commits to
-// the dispatcher that runs it: a request is a file bound to the run by its token, and the answer is a file beside it. Claiming one is a rename,
-// which only one server wins. A failure is an answer, never a dead dispatcher.
+// serveBroker answers every request in dir with push (and optional refPush for refs/zn/state/*). An agent's credential
+// cannot push to main, so a step hands the tracker's own commits to the dispatcher that runs it: a request is a file
+// bound to the run by its token, and the answer is a file beside it. Claiming one is a rename, which only one server
+// wins. A failure is an answer, never a dead dispatcher.
 func serveBroker(dir, token string, push func(sha string) (bool, string)) {
+	serveBrokerWithRefs(dir, token, push, nil)
+}
+
+func serveBrokerWithRefs(dir, token string, push func(sha string) (bool, string), refPush func(ref, sha string) (bool, string)) {
 	entries, _ := os.ReadDir(dir) // no folder yet, no request yet
 	for _, e := range entries {
 		name, isRequest := strings.CutSuffix(e.Name(), ".req")
@@ -25,7 +33,7 @@ func serveBroker(dir, token string, push func(sha string) (bool, string)) {
 			OK      bool   `json:"ok"`
 			Message string `json:"message"`
 		}
-		answer.OK, answer.Message = answerRequest(stem+".taken", token, push)
+		answer.OK, answer.Message = answerRequest(stem+".taken", token, push, refPush)
 		_ = os.Remove(stem + ".taken")
 		raw, err := json.Marshal(answer)
 		if err == nil && os.WriteFile(stem+".rtmp", raw, 0o600) == nil {
@@ -34,10 +42,11 @@ func serveBroker(dir, token string, push func(sha string) (bool, string)) {
 	}
 }
 
-func answerRequest(file, token string, push func(sha string) (bool, string)) (ok bool, message string) {
+func answerRequest(file, token string, push func(sha string) (bool, string), refPush func(ref, sha string) (bool, string)) (ok bool, message string) {
 	var request struct {
 		Token string `json:"token"`
 		SHA   string `json:"sha"`
+		Ref   string `json:"ref,omitempty"`
 	}
 	raw, err := os.ReadFile(file)
 	switch {
@@ -48,7 +57,46 @@ func answerRequest(file, token string, push func(sha string) (bool, string)) (ok
 	case !fullSHA.MatchString(request.SHA):
 		return false, "the request does not parse"
 	}
+	if request.Ref != "" {
+		if _, allowed := statebus.ParseChannelRef(request.Ref); !allowed {
+			return false, fmt.Sprintf("ref %q is not an allowed refs/zn/state/* channel", request.Ref)
+		}
+		if refPush == nil {
+			return false, fmt.Sprintf("statebus ref push for %s is not enabled on this broker", request.Ref)
+		}
+		return refPush(request.Ref, request.SHA)
+	}
 	return push(request.SHA)
+}
+
+// brokerPushRef validates sha against statebus.ValidateCommit and pushes it to refs/zn/state/<ch> without touching main.
+func (d *dispatcher) brokerPushRef(ref, sha string) (bool, string) {
+	ch, allowed := statebus.ParseChannelRef(ref)
+	if !allowed {
+		return false, fmt.Sprintf("ref %q is not an allowed refs/zn/state/* channel", ref)
+	}
+	origin := d.pinOrigin()
+	remoteRef, err := statebus.RemoteRef("origin", ch)
+	if err != nil {
+		return false, err.Error()
+	}
+	_, _, _ = d.gitRaw(d.main, "fetch", "--quiet", origin.fetch, "+"+ref+":"+remoteRef)
+	oldSHA := ""
+	if out, _, ok := d.gitRaw(d.main, "rev-parse", "--verify", "--quiet", remoteRef); ok {
+		oldSHA = strings.TrimSpace(out)
+	}
+	if verr := statebus.ValidateCommit(context.Background(), d.main, nil, ref, oldSHA, sha); verr != nil {
+		return false, "statebus validation refused commit: " + verr.Error()
+	}
+	lease := oldSHA
+	if lease == "" {
+		lease = gitx.ZeroOID
+	}
+	if _, said, ok := d.gitRaw(d.main, "push", "-q", "--force-with-lease="+ref+":"+lease, origin.push, sha+":"+ref); !ok {
+		return false, strings.TrimRight(said, " \t\r\n")
+	}
+	_, _, _ = d.gitRaw(d.main, "update-ref", remoteRef, sha)
+	return true, "pushed"
 }
 
 // brokerPush puts sha on main with the person's credential: only a fast-forward of a main fetched now, only tracker state, judged commit by

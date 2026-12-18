@@ -74,6 +74,7 @@ func runGit(t *testing.T, dir string, env []string, args ...string) {
 }
 
 func TestRecordReportUnmeasuredAndSymlinkRefusal(t *testing.T) {
+	t.Parallel()
 	env := cleanTestEnv(t)
 	repo := t.TempDir()
 	runGit(t, repo, env, "init", "-q", "-b", "main")

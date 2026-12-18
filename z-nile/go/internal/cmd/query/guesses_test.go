@@ -10,6 +10,7 @@ import (
 )
 
 func TestParseGuessesRules(t *testing.T) {
+	t.Parallel()
 	valid := "# guesses\n- G1 (design, 2026-12-07): Open Q. Chose: Choice A. Why: Evidence.\n- G2 (build, 2026-12-08): Open 2. Chose: Choice B. Why: Reason 2.\n"
 	gs, err := query.ParseGuesses(valid)
 	if err != nil || len(gs) != 2 || gs[0].ID != "G1" || gs[0].Step != "design" || gs[1].ID != "G2" || gs[1].Step != "build" {
@@ -36,6 +37,7 @@ func TestParseGuessesRules(t *testing.T) {
 }
 
 func TestOrderMembersAndContractHashing(t *testing.T) {
+	t.Parallel()
 	ord, err := query.OrderMembers("R0010", "1. c0020\n2. c0010\n", []query.OrderMember{
 		{ID: "c0010", DependsOn: []string{"c0020"}},
 		{ID: "c0020"},
@@ -97,6 +99,7 @@ func TestOrderMembersAndContractHashing(t *testing.T) {
 }
 
 func TestGuessesCommand(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	physDir, err := filepath.EvalSymlinks(dir)
 	if err != nil {

@@ -155,6 +155,15 @@ type Request struct {
 	Total     int    `json:"total,omitempty"`
 	// Pool carries parameters for pool-exec and pool-drain ops.
 	Pool *PoolRequest `json:"pool,omitempty"`
+	// Index and bus-sync request parameters for hot trackerindex and operational state bus RPCs.
+	State      string `json:"state,omitempty"`
+	HeadCommit string `json:"head_commit,omitempty"`
+	Channel    string `json:"channel,omitempty"`
+	One        bool   `json:"one,omitempty"`
+	Released   bool   `json:"released,omitempty"`
+	GivenBack  bool   `json:"given_back,omitempty"`
+	AbsPaths   bool   `json:"abs_paths,omitempty"`
+	RepoRoot   string `json:"repo_root,omitempty"`
 }
 
 // PoolRequest carries parameters for a pooled test execution or pool drain over the wire.
