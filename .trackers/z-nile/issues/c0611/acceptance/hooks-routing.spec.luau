@@ -703,7 +703,9 @@ return t.spec("c0611 AC1 native Go zn hook subcommands and their wrappers", func
 				{ env = {}, conv = "../hostile" },
 			}
 			for _, case in skipCases do
-				fs.removeFile(liveLog)
+				if fs.isFile(liveLog) then
+					fs.removeFile(liveLog)
+				end
 				local e = table.clone(env)
 				for k, v in case.env do
 					e[k] = v
