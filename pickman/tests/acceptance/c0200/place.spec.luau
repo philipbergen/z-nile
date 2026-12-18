@@ -4,11 +4,15 @@
 -- tests/unit/Travel are deleted; nothing in pickman/src/ names Shared/Logic/Travel or ./Travel; all four adapters
 -- (Starts, LobbyView, Continues, Returns) require @game/ReplicatedStorage/Arcade/Logic/Travel and resolve to
 -- ReplicatedStorage.Arcade.Logic.Travel in the built places; architecture.md drops Travel and records c0200.
+-- c0650: the game place's adapters are found where Pickman's layout keeps them (tests/lib/layout.luau), and its Logic
+-- root (Shared, or Pickman after f0568) is the one checked for a copy and named among the needles.
 local fs = require("@lune/fs")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
+local PICKMAN = layout.get()
 local lobbyPlace = place.load("lobby.project.json")
 
 local function node(root: any, path: { string }): any
@@ -59,11 +63,12 @@ end
 
 return t.spec("c0200 Pickman's Travel is the arcade library's", function(it)
 	it("both places map arcade Travel and have no Shared Travel", function()
-		for _, root in { gamePlace, lobbyPlace } do
+		for _, spot in { { gamePlace, PICKMAN.root }, { lobbyPlace, "Shared" } } :: { any } do
+			local root, shared = spot[1], spot[2]
 			local arcadeTravel = node(root, { "ReplicatedStorage", "Arcade", "Logic", "Travel" })
 			t.expect(arcadeTravel ~= nil).toBe(true)
 			t.expect(arcadeTravel.ClassName).toBe("ModuleScript")
-			t.expect(node(root, { "ReplicatedStorage", "Shared", "Logic", "Travel" })).toBe(nil)
+			t.expect(node(root, { "ReplicatedStorage", shared, "Logic", "Travel" })).toBe(nil)
 		end
 	end)
 
@@ -71,7 +76,9 @@ return t.spec("c0200 Pickman's Travel is the arcade library's", function(it)
 		t.expect(fs.isDir("src/shared/Logic/Travel")).toBe(false)
 		t.expect(fs.isDir("tests/unit/Travel")).toBe(false)
 		for path, text in files("src") do
-			for _, needle in { "Shared/Logic/Travel", '"./Travel"', '"../Travel"' } do
+			for _, needle in
+				{ "Shared/Logic/Travel", '"./Travel"', '"../Travel"', `{PICKMAN.root}/Logic/Travel` }
+			do
 				if has(text, needle) then
 					error(`{path} still names {needle}`)
 				end
@@ -83,8 +90,8 @@ return t.spec("c0200 Pickman's Travel is the arcade library's", function(it)
 		local spots: { { root: any, path: { string } } } = {
 			{ root = lobbyPlace, path = { "ServerScriptService", "Lobby", "Starts" } },
 			{ root = lobbyPlace, path = { "StarterPlayer", "StarterPlayerScripts", "Lobby", "LobbyView" } },
-			{ root = gamePlace, path = { "ServerScriptService", "Server", "Continues" } },
-			{ root = gamePlace, path = { "ServerScriptService", "Server", "Returns" } },
+			{ root = gamePlace, path = layout.under(PICKMAN.server, "Continues") },
+			{ root = gamePlace, path = layout.under(PICKMAN.server, "Returns") },
 		}
 		for _, spot in spots do
 			local target = node(spot.root, { "ReplicatedStorage", "Arcade", "Logic", "Travel" })

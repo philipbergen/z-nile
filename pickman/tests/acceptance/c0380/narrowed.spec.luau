@@ -10,6 +10,9 @@
 -- c0176's model). This spec reads the files as text: any later change to one of them must update its digest here
 -- (`exact` the file's text, then `serde.hash("sha256", …)`). That the files pass, before and after f0186, is their own
 -- runs (AC2; E2 and E3 on the prototypes).
+-- c0650: d0124's and f0026's adapters specs, f0145's place spec and c0128's golden spec are narrowed again for
+-- Pickman's layout (tests/lib/layout.luau), so their digests here, and c0128's digest of f0026's file, move with it;
+-- no board text, cut or removed pin changes.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
@@ -25,12 +28,12 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	},
 	{
 		path = "tests/acceptance/d0124/adapters.spec.luau",
-		sha = "c179533050f5a50ed1e288b752c390ab8967d44d87f0fc04a2969bd2f3defc39",
+		sha = "9c4b3dd3e074b85dc00de949f0b4b7bb94a1a5cfd6b20e8887da1109f9a72e6c",
 		cuts = 2,
 	},
 	{
 		path = "tests/acceptance/f0026/adapters.spec.luau",
-		sha = "e5bb6eee3888408d70e2ae19d38075cc2b41961652a37647e275b39c892d969e",
+		sha = "e647aa7429b05278dd53f29e84d45ae477f5a7e53888fcf0eda8457ead68c41f",
 		cuts = 3,
 	},
 	{
@@ -62,20 +65,21 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	{
 		path = "tests/acceptance/f0145/place.spec.luau",
 		-- c0202: architecture.md's Pay row and Lobby -> Pay are no longer pinned (paid play is the library's)
-		sha = "97e7ab1d01e36769c8b8fec8ea5de70b43ab401a37610589001011daf68bc5eb",
+		sha = "39b8b747a48d859585a2eb00f624eaa4583ddd459dbc4a04fa4eb8d02a73a877",
 		cuts = 0,
 	},
 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
 	{
 		path = "tests/acceptance/c0128/golden.spec.luau",
-		sha = "3cb2662911a280aecf7dbb2ed4938f33d90c97d2ae7adfb99f9972a453eeac39",
+		sha = "8f56ea1dc9cfea95b4553b598df9f389d98636d0922a1f1ec8f5b83e633fcda4",
 		cuts = 0,
 	},
 }
 
--- c0128's digest of f0026's adapters.spec before the narrowing, and after it (c0128's own normalisation)
+-- c0128's digest of f0026's adapters.spec before the narrowing, and after it (c0128's own normalisation; c0650: after
+-- c0650's narrowing on top of it)
 local OLD_D26 = "744eeb0f1d525ee47f52c01dd8cab3c4bcd511fd2edf28919f894712f64cbfc6"
-local NEW_D26 = "74cf2df8cb0b8ff0c468090186df3ea97447a1be72c1074756d8cfbe5a23651f"
+local NEW_D26 = "7393549f63c7da3a885b7edcd1ffb903be8e16d483cbfc2f6cb3c72e85c04bfe"
 
 -- the one cut every narrowed file defines, word for word
 local HELPER = [[

@@ -12,3 +12,4 @@ pickman/src/shared/Logic/Best/init.luau
 pickman/src/shared/Logic/Game/init.luau
 pickman/src/shared/Logic/Lobby/init.luau
 pickman/src/shared/Logic/Session/init.luau
+pickman/tests/lib/layout.luau

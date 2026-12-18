@@ -3,17 +3,23 @@
 -- engine. One stub DataStoreService serves the game server (HiscoreStore) and the lobby (Boards), so a run written
 -- by one is read back by the other. The stub copies every value it stores or returns, as the engine serializes,
 -- and an UpdateAsync whose transform returns nil changes nothing.
+-- c0650: the game's adapters (HiscoreStore, Ranks, FlowView) get their Logic under the prefix of Pickman's layout
+-- (tests/lib/layout.luau) and their remotes where it keeps them; the lobby's keep ReplicatedStorage.Shared and
+-- ReplicatedStorage.Remotes, before and after f0568.
 local Flow = require("@logic/Flow")
 local Hiscores = require("@logic/Hiscores")
 local Lobby = require("@logic/Lobby")
 local Pad = require("@logic/Pad")
 local Travel = require("@arcade/Logic/Travel")
 local fs = require("@lune/fs")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local t = require("@tests/lib/t")
 
 local H = Hiscores :: any
 local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
+local PICKMAN = layout.get()
+local GAME = PICKMAN.logic -- the game's Logic prefix (c0650)
 
 -- c0380: what follows the level changes (f0145's lives, then f0186's revives), so a board's lines are pinned up to
 -- the level: each line of `text` that is the line `want` has there, or starts with it and a space, is cut back to it;
@@ -157,6 +163,14 @@ local function child(parent: any, className: string, name: string): any
 	return n
 end
 
+-- c0650: the game's remotes folder under a stub ReplicatedStorage, where Pickman's layout keeps it
+local function gameRemotes(storage: any): any
+	if PICKMAN.namespaced then
+		return child(child(storage, "Folder", "Pickman"), "Folder", "Remotes")
+	end
+	return child(storage, "Folder", "Remotes")
+end
+
 local function proxyEnum(): any
 	return setmetatable({}, {
 		__index = function(_: any, group: string): any
@@ -181,10 +195,14 @@ local function env(services: { [string]: any }, modules: { [string]: any }, extr
 		},
 		require = function(spec: string): any
 			local found = modules[spec]
-			if found == nil and string.sub(spec, 1, #LOGIC) == LOGIC then
+			local prefix = if string.sub(spec, 1, #LOGIC) == LOGIC
+				then LOGIC
+				elseif string.sub(spec, 1, #GAME) == GAME then GAME
+				else nil
+			if found == nil and prefix ~= nil then
 				-- a Logic feature nobody stubbed is loaded as itself, so a later one-line require in an adapter keeps
 				-- these cases green (pickman-test/stub-loaders-fall-back); siblings and services still fail loudly
-				found = (require :: any)("@logic/" .. string.sub(spec, #LOGIC + 1))
+				found = (require :: any)("@logic/" .. string.sub(spec, #prefix + 1))
 			end
 			assert(found ~= nil, `stub: no module for {spec}`)
 			return found
@@ -398,7 +416,7 @@ local function world(): World
 		end,
 	}
 	-- the game server's store adapter
-	local gameEnv = env({ DataStoreService = dataStores }, { [LOGIC .. "Hiscores"] = Hiscores }, {
+	local gameEnv = env({ DataStoreService = dataStores }, { [GAME .. "Hiscores"] = Hiscores }, {
 		task = {
 			spawn = function(fn: () -> ())
 				fn()
@@ -791,7 +809,7 @@ return t.spec("d0124 adapters", function(it)
 	-- AC4 (adapter part) ---------------------------------------------------------------------------------------------
 	it("Ranks sends the place, or the miss, to a player still in the game", function()
 		local storage = node("ReplicatedStorage")
-		child(storage, "Folder", "Remotes")
+		local remotes = gameRemotes(storage)
 		local players = node("Players")
 		local one = child(players, "Player", "One")
 		one.UserId = 1
@@ -809,7 +827,7 @@ return t.spec("d0124 adapters", function(it)
 				},
 			})
 		).start()
-		local remote = storage.Remotes:FindFirstChild("Rank")
+		local remote = remotes:FindFirstChild("Rank")
 		hear("1", 1, nil, 10)
 		hear("1", 2, 3, nil)
 		t.expect(#remote.toClient).toBe(2)
@@ -821,7 +839,7 @@ return t.spec("d0124 adapters", function(it)
 
 	it("FlowView shows a heard miss and a heard place on the game-over overlay", function()
 		local storage = node("ReplicatedStorage")
-		local remotes = child(storage, "Folder", "Remotes")
+		local remotes = gameRemotes(storage)
 		child(remotes, "RemoteEvent", "ToLobby")
 		child(remotes, "RemoteEvent", "LobbyStatus")
 		local rank = child(remotes, "RemoteEvent", "Rank")
@@ -833,7 +851,7 @@ return t.spec("d0124 adapters", function(it)
 				ContextActionService = { BindAction = function() end },
 				Players = { LocalPlayer = localPlayer },
 				ReplicatedStorage = storage,
-			}, { [LOGIC .. "Flow"] = Flow, [LOGIC .. "Pad"] = Pad })
+			}, { [GAME .. "Flow"] = Flow, [GAME .. "Pad"] = Pad })
 		)
 		view.start()
 		local function label(): any

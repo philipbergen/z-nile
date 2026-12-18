@@ -4,5 +4,6 @@ pickman/scripts/deploy-beta.luau
 pickman/scripts/lib/beta.luau
 pickman/scripts/runtime-test.luau
 pickman/tests/lib/fakeengine.luau
+pickman/tests/lib/layout.luau
 pickman/tests/lib/place.luau
 pickman/tests/lib/t.luau

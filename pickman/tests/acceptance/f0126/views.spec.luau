@@ -8,6 +8,9 @@
 -- and the HUD what the frame says.
 -- The stub require falls back to the real Logic modules for any Logic feature, so an adapter that requires one more
 -- (an issue in flight) still loads (pickman-test lesson stub-loaders-fall-back).
+-- c0650: the client's adapters and its entry (Main, or f0568's init module, started as its place starts it) are found
+-- where Pickman's layout keeps them (tests/lib/layout.luau), with their Logic prefix, sibling requires and remotes,
+-- before and after f0568.
 local Awareness = require("@logic/Awareness")
 local Blaster = require("@logic/Blaster")
 local Flow = require("@logic/Flow")
@@ -25,11 +28,15 @@ local Picks = require("@logic/Picks")
 local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
 local View = require("@logic/View")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
+local PICKMAN = layout.get()
+-- how a client module requires its siblings: "./X", or "@self/X" from f0568's init module
+local SIBLING = if PICKMAN.namespaced then "@self/" else "./"
 local classic = Maze.layout("classic")
 local GOLD = { r = 255, g = 215, b = 0 }
 -- f0109's colours are read from View (f0109 owns them, and may tune them); only the marks' gold is f0126's
@@ -60,10 +67,8 @@ local LOGIC: { [string]: any } = {
 }
 
 local function script(name: string): any
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node =
+		layout.find(game, if name == "Main" then PICKMAN.clientMain else layout.under(PICKMAN.client, name))
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
@@ -202,11 +207,13 @@ local function requirer(stubs: { [string]: any }): (string) -> any
 		if stub ~= nil then
 			return stub
 		end
-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+		local name = string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
 		if name then
 			return LOGIC[name] or (require :: any)("@logic/" .. name)
 		end
-		if string.match(spec, "^%./[%w_]+$") then
+		if
+			string.match(spec, "^%./[%w_]+$") or (PICKMAN.namespaced and string.match(spec, "^@self/[%w_]+$"))
+		then
 			return anything()
 		end
 		error(`unexpected require {spec}`)
@@ -442,8 +449,8 @@ local function mainWorld(): ((Session.Frame) -> (), Calls, any)
 				return anything() -- a service Main may come to use; the cases do not look at it
 			end
 			return {
-				WaitForChild = function(_: any, _n: string): any
-					return remotes
+				WaitForChild = function(_: any, n: string): any
+					return layout.nest(PICKMAN, n, remotes)
 				end,
 			}
 		end,
@@ -463,11 +470,11 @@ local function mainWorld(): ((Session.Frame) -> (), Calls, any)
 			"PelletView",
 		}
 	do
-		stubs["./" .. name] = recorder(name)
+		stubs[SIBLING .. name] = recorder(name)
 	end
 	-- Flow's overlay of a frame, real: it needs a trip from FlowView, which the stub gives as nil
 	env.require = requirer(stubs)
-	luau.load(script("Main").Source, { environment = env, debugName = "Main" })()
+	layout.start(PICKMAN, luau.load(script("Main").Source, { environment = env, debugName = "Main" })())
 	return function(frame: Session.Frame)
 		(onFrame :: (Session.Frame) -> ())(frame)
 	end, calls, nil

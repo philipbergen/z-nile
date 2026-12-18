@@ -5,12 +5,16 @@
 -- on every path that lets a player play (no status after a failed claim) and what the player holds after every
 -- record it writes or hears; a test confirm whose grant or revive write fails releases the countdown at once; a
 -- confirm with no screen open leaves every other hold; a Studio play with nothing to pay with plays.
+-- c0650: Continues is found in the server folder of Pickman's layout (tests/lib/layout.luau), its Logic requires
+-- are served under the layout's root, and f0568's namespaced game place has its own remotes in
+-- ReplicatedStorage.Pickman.Remotes (the lobby's stay in ReplicatedStorage.Remotes), before and after f0568.
 local Game = require("@logic/Game")
 local Maze = require("@logic/Maze")
 local PaidPlay = require("@arcade/Logic/PaidPlay")
 local Prices = require("@arcade/Prices")
 local Session = require("@logic/Session")
 local Travel = require("@arcade/Logic/Travel")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
@@ -30,7 +34,8 @@ end
 local CATALOG = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Catalog" })
 local WALLET = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Wallet" })
 local RECEIPTS = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Receipts" })
-local CONTINUES = sourceAt(gamePlace, { "ServerScriptService", "Server", "Continues" })
+local PICKMAN = layout.get()
+local CONTINUES = sourceAt(gamePlace, layout.under(PICKMAN.server, "Continues"))
 
 local NOW = 1792108800
 local STORE, TEST_STORE = "PaidPlay", "PaidPlayTest" -- Pickman's records (f0145's names, f0201's catalog)
@@ -170,6 +175,20 @@ local function world(mode: any?, shared: any?): any
 		r.Name = name
 		r.Parent = remotes
 	end
+	local own = remotes -- the game place's remotes folder
+	if PICKMAN.namespaced then
+		local folder = node("Folder")
+		folder.Name = "Pickman"
+		folder.Parent = replicated
+		own = node("Folder")
+		own.Name = "Remotes"
+		own.Parent = folder
+		for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
+			local r = node("RemoteEvent")
+			r.Name = name
+			r.Parent = own
+		end
+	end
 
 	local marketplace: any = setmetatable({
 		PromptProductPurchase = function(_: any, player: any, id: number)
@@ -305,6 +324,7 @@ local function world(mode: any?, shared: any?): any
 			return Travel
 		end
 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			or string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
 		if name then
 			return (require :: any)("@logic/" .. name)
 		end
@@ -415,7 +435,7 @@ local function world(mode: any?, shared: any?): any
 		initFailed.fire(p)
 	end
 	w.remote = function(name: string): any
-		local r = remotes:FindFirstChild(name)
+		local r = own:FindFirstChild(name) or remotes:FindFirstChild(name)
 		if r == nil then
 			local folder = replicated:FindFirstChild("ArcadePaidPlay")
 			r = folder and folder:FindFirstChild(name)

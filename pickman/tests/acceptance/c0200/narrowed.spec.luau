@@ -2,6 +2,8 @@
 -- c0200 AC4 whole-file pin: every one of the 15 promoted acceptance specs narrowed onto @arcade/Logic/Travel is
 -- pinned whole by the SHA-256 of its exact text (CRLF -> LF, item ids masked to "ID", no whitespace collapsed),
 -- taken from c0200/experiments/prototype.patch on origin/main (after f0197 and f0199 landed, before c0198).
+-- c0650: twelve of them are narrowed again for Pickman's layout (tests/lib/layout.luau), so each of their digests is
+-- taken from c0650/experiments/prototype.patch; f0061's travel and lobby-run specs and f0148's lobby spec keep theirs.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
@@ -17,31 +19,31 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0061/lobby-place.spec.luau",
-		sha = "e3aac1fab41a7422e1467359cae60ae6755b664705f3f0f993a05f88f1b42cb5",
+		sha = "ea5b764b8ceb61b92fac7e272d8a349d941e90283e68d4c742d169a85d630d84",
 	},
 	{
 		path = "tests/acceptance/f0065/place.spec.luau",
-		sha = "fce0de6e5f2f750618d851ca694390d1b2e8cf46e0c416eb5d54ae3b578edb04",
+		sha = "aacafd3470738415702424a37eb4f945b89924e4db61db7abf0bdc9a2120433b",
 	},
 	{
 		path = "tests/acceptance/f0026/adapters.spec.luau",
-		sha = "e5bb6eee3888408d70e2ae19d38075cc2b41961652a37647e275b39c892d969e",
+		sha = "e647aa7429b05278dd53f29e84d45ae477f5a7e53888fcf0eda8457ead68c41f",
 	},
 	{
 		path = "tests/acceptance/d0124/adapters.spec.luau",
-		sha = "c179533050f5a50ed1e288b752c390ab8967d44d87f0fc04a2969bd2f3defc39",
+		sha = "9c4b3dd3e074b85dc00de949f0b4b7bb94a1a5cfd6b20e8887da1109f9a72e6c",
 	},
 	{
 		path = "tests/acceptance/c0128/golden.spec.luau",
-		sha = "3cb2662911a280aecf7dbb2ed4938f33d90c97d2ae7adfb99f9972a453eeac39",
+		sha = "8f56ea1dc9cfea95b4553b598df9f389d98636d0922a1f1ec8f5b83e633fcda4",
 	},
 	{
 		path = "tests/acceptance/c0380/narrowed.spec.luau",
-		sha = "30e02fa90e095a6a21a3755b0deb891524d33928868316fe5c14116d219e00e1",
+		sha = "fb9cebb502a535bf85b7c675ea1cbdaa6abe433149841a6e105bb6bfd3db1399",
 	},
 	{
 		path = "tests/acceptance/f0126/views.spec.luau",
-		sha = "1d86569120dd8c67e398c256736534ba9e87ef9ca8bbae81680ebdfaab094dcd",
+		sha = "4ec2ff8a6caa457f95fb7eb0e06e2a78df462fe153c35ec3b8e0657e9e722f82",
 	},
 	{
 		path = "tests/acceptance/f0148/lobby.spec.luau",
@@ -49,23 +51,23 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/c0202/arrival.spec.luau",
-		sha = "eeed4bbcca103ac832cd15563d9648b33b2fa1df101d004b69462ddc891216e1",
+		sha = "c97feee97b019b43d2a598837436a4f766e4b6dae4de7ea456fe63e010b25838",
 	},
 	{
 		path = "tests/acceptance/c0202/offer.spec.luau",
-		sha = "a14934efc980f96ba192a86ff14751299bd4e110ed097982db55d2a23eaf1232",
+		sha = "6730b03fdf0ae935d2419688348797dbb82d064d1c25974dd4a3d0393d279d7b",
 	},
 	{
 		path = "tests/acceptance/c0202/lobby.spec.luau",
-		sha = "0cbe9d7fa029d98b64c3d7e121277ed2ce87489e6723d889c7b534f2a5afffab",
+		sha = "42baf544c5c7dad92eed52aaecf36b9e93b199167bac51694cab9a59ee7b3399",
 	},
 	{
 		path = "tests/acceptance/c0202/records.spec.luau",
-		sha = "2672bf63b95a3a25d9df608a7d9b3f2cd9f12d9c91329415e5a7b3ac7c7ad592",
+		sha = "de53af1cfb23a1528e1a3fd031dd133abacb639d830bab8df8393cfb79096fbf",
 	},
 	{
 		path = "tests/acceptance/c0202/status.spec.luau",
-		sha = "12eef9a5fd276f21b96d455a51adc018715e1f58b378a2ebb6f22e7bd903b628",
+		sha = "8119799e1b35c6285985ce07001b9133985f72bbab4f409a73f86c4b29088a9d",
 	},
 }
 

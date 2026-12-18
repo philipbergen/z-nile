@@ -6,11 +6,15 @@
 -- Receipts, and the clients boot the library's test screen. architecture.md no longer declares Pay, and
 -- game-design.md states that Pickman runs on the arcade's paid play and what its arrival takes. Source pins are read
 -- with comments removed; what they leave to the running cases: everything the adapters do (AC1 to AC5).
+-- c0650: the game place's parts are found where Pickman's layout keeps them (tests/lib/layout.luau): its Logic root
+-- (Shared, or Pickman after f0568) is checked for the copies and named among the needles, before and after f0568.
 local fs = require("@lune/fs")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
+local PICKMAN = layout.get()
 local lobbyPlace = place.load("lobby.project.json")
 
 local function node(root: any, path: { string }): any
@@ -72,13 +76,23 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
 			t.expect(fs.isDir("tests/unit/Pay")).toBe(false)
 			t.expect(fs.isFile("src/shared/Purchases.luau")).toBe(false)
 			t.expect(fs.isFile("src/shared/TestPurchase.luau")).toBe(false)
-			for _, root in { gamePlace, lobbyPlace } do
-				t.expect(node(root, { "ReplicatedStorage", "Shared", "Logic", "Pay" })).toBe(nil)
-				t.expect(node(root, { "ReplicatedStorage", "Shared", "Purchases" })).toBe(nil)
-				t.expect(node(root, { "ReplicatedStorage", "Shared", "TestPurchase" })).toBe(nil)
+			for _, spot in { { gamePlace, PICKMAN.root }, { lobbyPlace, "Shared" } } :: { any } do
+				local root, shared = spot[1], spot[2]
+				t.expect(node(root, { "ReplicatedStorage", shared, "Logic", "Pay" })).toBe(nil)
+				t.expect(node(root, { "ReplicatedStorage", shared, "Purchases" })).toBe(nil)
+				t.expect(node(root, { "ReplicatedStorage", shared, "TestPurchase" })).toBe(nil)
 			end
+			local own = { `{PICKMAN.root}/Purchases`, `{PICKMAN.root}/TestPurchase` }
 			for path, text in files("src") do
-				for _, needle in { "Logic/Pay", "Shared/Purchases", "Shared/TestPurchase", "ProcessReceipt" } do
+				for _, needle in
+					{
+						"Logic/Pay",
+						"Shared/Purchases",
+						"Shared/TestPurchase",
+						"ProcessReceipt",
+						table.unpack(own),
+					}
+				do
 					if has(text, needle) then
 						error(`{path} names {needle}`)
 					end
@@ -97,7 +111,7 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
 		function()
 			for _, spot in
 				{
-					{ gamePlace, { "ServerScriptService", "Server", "Continues" } },
+					{ gamePlace, layout.under(PICKMAN.server, "Continues") },
 					{ lobbyPlace, { "ServerScriptService", "Lobby", "Paid" } },
 				} :: { any }
 			do
@@ -113,7 +127,7 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
 	it("both clients boot the library's test screen", function()
 		for _, spot in
 			{
-				{ gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "OfferView" } },
+				{ gamePlace, layout.under(PICKMAN.client, "OfferView") },
 				{ lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby", "PayView" } },
 			} :: { any }
 		do

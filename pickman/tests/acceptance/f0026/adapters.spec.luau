@@ -5,10 +5,13 @@
 -- the requests that arrive while it is under way; LobbyView asks again only after a failed answer; Ranks sends
 -- only to a player still in the game. The lobby boot path and FlowView's empty FireServer stay as the promoted
 -- specs pin them.
+-- c0650: the game's remotes (in its project file and under the stub ReplicatedStorage) and its entries (Main, or
+-- f0568's init modules) are where Pickman's layout keeps them (tests/lib/layout.luau), before and after f0568.
 local Hiscores = require("@logic/Hiscores")
 local LobbyModule = require("@logic/Lobby")
 local Travel = require("@arcade/Logic/Travel")
 local fs = require("@lune/fs")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
@@ -16,6 +19,7 @@ local t = require("@tests/lib/t")
 local Lobby = LobbyModule :: any -- READ_GAP and boardTitle are this raft's additions
 
 local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
+local PICKMAN = layout.get()
 local FRI = 1792108800
 
 -- c0380: what follows the level changes (f0145's lives, then f0186's revives), so a board's lines are pinned up to
@@ -149,6 +153,14 @@ local function child(parent: any, className: string, name: string): any
 	local n = node(className, name)
 	n.Parent = parent
 	return n
+end
+
+-- c0650: the game's remotes folder under a stub ReplicatedStorage, where Pickman's layout keeps it
+local function gameRemotes(storage: any): any
+	if PICKMAN.namespaced then
+		return child(child(storage, "Folder", "Pickman"), "Folder", "Remotes")
+	end
+	return child(storage, "Folder", "Remotes")
 end
 
 local unknown: { string } = {} -- modules a loaded adapter asked for that its stub does not serve
@@ -467,7 +479,7 @@ type Ranks = {
 
 local function ranks(): Ranks
 	local storage = node("ReplicatedStorage")
-	child(storage, "Folder", "Remotes")
+	local remotes = gameRemotes(storage)
 	local playersService = node("Players")
 	local r: Ranks = { remote = nil, heard = function() end, players = {} }
 	playersService.GetPlayerByUserId = function(_: any, id: number): any
@@ -481,7 +493,7 @@ local function ranks(): Ranks
 		},
 	})
 	load("src/server/Ranks.luau", env).start()
-	r.remote = storage.Remotes:FindFirstChild("Rank")
+	r.remote = remotes:FindFirstChild("Rank")
 	for _, id in { 1, 2 } do
 		local p = player(id)
 		p.Parent = playersService
@@ -497,8 +509,11 @@ return t.spec("f0026 adapter boundaries", function(it)
 		t.expect(lobby.tree.ReplicatedStorage.Remotes.Board).toBe(nil)
 		t.expect(lobby.tree.ReplicatedStorage.Remotes.StartGame["$className"]).toBe("RemoteEvent")
 		t.expect(lobby.tree.ReplicatedStorage.Remotes.Status["$className"]).toBe("RemoteEvent")
-		t.expect(game.tree.ReplicatedStorage.Remotes.Rank).toBe(nil)
-		t.expect(game.tree.ReplicatedStorage.Remotes.Ready["$className"]).toBe("RemoteEvent")
+		local own = if PICKMAN.namespaced
+			then game.tree.ReplicatedStorage.Pickman.Remotes
+			else game.tree.ReplicatedStorage.Remotes
+		t.expect(own.Rank).toBe(nil)
+		t.expect(own.Ready["$className"]).toBe("RemoteEvent")
 	end)
 
 	it("Starts never opens a store, the lobby Main boots Boards after it, and Boards only reads", function()
@@ -971,7 +986,7 @@ return t.spec("f0026 adapter boundaries", function(it)
 		t.expect(string.find(view, "Flow.hearRank", 1, true) ~= nil).toBe(true)
 		t.expect(string.find(view, "Flow.shownRank", 1, true) ~= nil).toBe(true)
 		t.expect(string.find(view, 'banner == "GAME OVER"', 1, true) ~= nil).toBe(true)
-		local main = stripped("src/client/Main.client.luau")
+		local main = stripped(PICKMAN.clientMainFile)
 		t.expect((string.find(main, "Rank", 1, true))).toBe(nil)
 		t.expect(string.find(main, "Flow.overlay", 1, true) ~= nil).toBe(true)
 	end)
@@ -997,7 +1012,7 @@ return t.spec("f0026 adapter boundaries", function(it)
 	end)
 
 	it("the game server starts Ranks before Sessions", function()
-		local main = stripped("src/server/Main.server.luau")
+		local main = stripped(PICKMAN.serverMainFile)
 		local ranksAt = string.find(main, 'Ranks["%)]*%.start%(')
 		local sessionsAt = string.find(main, 'Sessions["%)]*%.start%(')
 		t.expect(ranksAt ~= nil and sessionsAt ~= nil and ranksAt < sessionsAt).toBe(true)

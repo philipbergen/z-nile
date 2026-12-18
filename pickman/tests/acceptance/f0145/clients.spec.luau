@@ -6,7 +6,10 @@
 -- FlowView's Return still returns to the lobby at the game over). The CONTINUE and END GAME buttons show only during
 -- the offer and send the same answers. The test purchase screen is the arcade library's since c0202 (a closed stand-in
 -- here), pinned by f0201's specs.
+-- c0650: OfferView is found in the client folder of Pickman's layout (tests/lib/layout.luau), its Logic is required by
+-- the layout's prefix and its remotes found where the layout keeps them, before and after f0568.
 local Flow = require("@logic/Flow")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
@@ -22,7 +25,8 @@ local function sourceAt(path: { string }): string
 	return node.Source
 end
 
-local OFFER_VIEW = sourceAt({ "StarterPlayer", "StarterPlayerScripts", "Client", "OfferView" })
+local PICKMAN = layout.get()
+local OFFER_VIEW = sourceAt(layout.under(PICKMAN.client, "OfferView"))
 
 type Signal = { Connect: (any, (...any) -> ()) -> (), fire: (...any) -> () }
 local function signal(): Signal
@@ -146,12 +150,12 @@ local function world(): World
 			},
 		},
 		ReplicatedStorage = {
-			WaitForChild = function(_: any, _n: string): any
-				return {
+			WaitForChild = function(_: any, n: string): any
+				return layout.nest(PICKMAN, n, {
 					WaitForChild = function(_: any, name: string): any
 						return assert(remotes[name], name)
 					end,
-				}
+				})
 			end,
 		},
 	}
@@ -199,7 +203,7 @@ local function world(): World
 					end,
 				}
 			end
-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			local name = string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
 	}

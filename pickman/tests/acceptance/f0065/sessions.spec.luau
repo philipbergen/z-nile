@@ -3,17 +3,17 @@
 -- with the real Logic, the way the server's Main starts them. Sessions.isOver says whether a player's own run is
 -- over (asked of Logic), and Returns, started with it, sends that player to the lobby only then. A spy on
 -- Session.join hands the spec the session Sessions made, so it can end the run with Session.kill.
+-- c0650: both are found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
 local Session = require("@logic/Session")
 local fake = require("@tests/lib/fakeengine")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 
 local function sourceOf(name: string): string
-	local node = gamePlace:FindFirstChild("ServerScriptService")
-	node = node and node:FindFirstChild("Server")
-	node = node and node:FindFirstChild(name)
+	local node = layout.find(gamePlace, layout.under(layout.get().server, name))
 	assert(node, `no Server.{name} in the game place`)
 	return (node :: any).Source
 end
