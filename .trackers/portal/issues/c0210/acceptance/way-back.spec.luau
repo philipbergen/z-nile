@@ -1,8 +1,8 @@
 --!strict
--- c0210 AC10: until f0187, Pickman's game place is told LobbyPlaceId, the start place's id, as before c0210 (pickman's
--- game over reads it). f0187 switches pickman to PortalPlaceId and deletes the line that writes it; its chore removes
--- this file.
-local Experience = require("@scripts/lib/experience")
+-- c0210 AC10: until f0187, the shared game place (where Pickman is played, f0568) is told LobbyPlaceId, the start
+-- place's id, as Pickman's game place was before c0210 (pickman's game over reads it). f0187 switches pickman to
+-- PortalPlaceId and deletes the line that writes it; its chore removes this file.
+local Experience = require("@portal_scripts/lib/experience")
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
@@ -98,11 +98,11 @@ local function deploy(var: string): (any, { Seen })
 	return r, seen
 end
 
-return t.spec("c0210 Pickman's way back, until f0187", function(it)
+return t.spec("c0210 Pickman's way back from the shared place, until f0187", function(it)
 	fs.writeDir(work)
 
-	for _, var in { "ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_PICKMAN_PLACE_ID" } do
-		it(`with {var}: the game is told LobbyPlaceId, the start place's id`, function()
+	for _, var in { "ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID" } do
+		it(`with {var}: the game place is told LobbyPlaceId, the start place's id`, function()
 			local r, seen = deploy(var)
 			t.expect(r.ok).toBe(true)
 			t.expect(seen[1].path).toBe("/universes/v1/111/places/333/versions")

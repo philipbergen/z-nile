@@ -1,9 +1,9 @@
 --!strict
 -- c0210 AC8: every build of the checked-in manifest builds with the real Rojo from portal/, through Beta.project's copy
 -- with every place published, and the built place's ServerScriptService holds every attribute the plan gives it, with
--- its type (a number for an id, the text "test" for PaidPlay). The checked-in project files are not changed.
-local Beta = require("@scripts/lib/beta")
-local Experience = require("@scripts/lib/experience")
+-- its type (a number for an id, text for PaidPlay and GamesHosted). The checked-in project files are not changed.
+local Beta = require("@portal_scripts/lib/beta")
+local Experience = require("@portal_scripts/lib/experience")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -16,16 +16,17 @@ local ENV: { [string]: string? } = {
 	ROBLOX_API_KEY = "KEY",
 	ROBLOX_BETA_UNIVERSE_ID = "111",
 	ROBLOX_BETA_PLACE_ID = "222",
-	ROBLOX_BETA_PICKMAN_PLACE_ID = "333",
-	ROBLOX_BETA_SNAKE_PLACE_ID = "444",
-	ROBLOX_BETA_INVADERS_PLACE_ID = "555",
-	ROBLOX_BETA_ASTEROIDS_PLACE_ID = "666",
+	ROBLOX_BETA_GAMES_PLACE_ID = "333",
+	ROBLOX_BETA_GAME_PLACE_ID = "",
 }
 
 return t.spec("c0210 every build of the manifest builds with its attributes", function(it)
 	fs.writeDir(work)
 	local manifest = Experience.parse(fs.readFile("experience.json")) :: Experience.Manifest
-	local plan = Beta.plan(ENV, manifest) :: Beta.Plan
+	local mounts = Beta.mounts(manifest, function(project: string): string?
+		return if fs.isFile(`{root}/{project}`) then fs.readFile(`{root}/{project}`) else nil
+	end)
+	local plan = Beta.plan(ENV, manifest, mounts) :: Beta.Plan
 	-- the builds no place publishes yet (the portal's own, until f0209) are built with the start place's attributes
 	local start = Beta.target(plan, "Portal") :: Beta.Target
 	local keys: { string } = {}
@@ -61,6 +62,7 @@ return t.spec("c0210 every build of the manifest builds with its attributes", fu
 					)
 			end
 			t.expect(sss:GetAttribute("PaidPlay")).toBe("test")
+			t.expect(typeof(sss:GetAttribute("GamesHosted"))).toBe("string")
 			t.expect(fs.readFile(source)).toBe(text)
 		end)
 	end
