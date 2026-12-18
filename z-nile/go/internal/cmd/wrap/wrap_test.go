@@ -433,3 +433,42 @@ func TestGHPassesTheSkillsCommands(t *testing.T) {
 		t.Fatalf("gh shell alias = %+v", r)
 	}
 }
+
+func TestRefusesWrapperRealTool(t *testing.T) {
+	dir := tempDir(t)
+	znBin := filepath.Join(dir, "z-nile", "bin")
+	if err := os.MkdirAll(znBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wrapGit := filepath.Join(znBin, "git")
+	wrapGh := filepath.Join(znBin, "gh")
+	write(t, wrapGit, "#!/usr/bin/env bash\necho 'git (z-nile wrapper)'\n")
+	write(t, wrapGh, "#!/usr/bin/env bash\necho 'gh (z-nile wrapper)'\n")
+	symGit := filepath.Join(dir, "sym-git")
+	if err := os.Symlink(wrapGit, symGit); err != nil {
+		t.Fatal(err)
+	}
+	loopA := filepath.Join(dir, "loop-a")
+	loopB := filepath.Join(dir, "loop-b")
+	if err := os.Symlink(loopB, loopA); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(loopA, loopB); err != nil {
+		t.Fatal(err)
+	}
+	copied := filepath.Join(dir, "copied-wrap")
+	write(t, copied, "#!/usr/bin/env bash\necho 'git (z-nile wrapper)'\n")
+
+	for _, bad := range []string{"git", wrapGit, wrapGh, symGit, copied, loopA, "./z-nile/bin/git", filepath.Join(dir, "missing", "Z-Nile", "Bin", "GIT")} {
+		r := wrap(t, dir, gittest.Env(t, "ZN_REAL_GIT="+bad), "git", "--version")
+		if r.code != 2 || !strings.Contains(r.stderr, "ZN_REAL_GIT") || !strings.Contains(r.stderr, "refusing to recurse") {
+			t.Fatalf("wrap git with ZN_REAL_GIT=%q = %+v", bad, r)
+		}
+	}
+	for _, bad := range []string{"gh", wrapGh, wrapGit, symGit, copied, loopA, "./z-nile/bin/gh", filepath.Join(dir, "missing", "Z-Nile", "Bin", "GH")} {
+		r := wrap(t, dir, gittest.Env(t, "ZN_REAL_GH="+bad), "gh", "pr", "list")
+		if r.code != 2 || !strings.Contains(r.stderr, "ZN_REAL_GH") || !strings.Contains(r.stderr, "refusing to recurse") {
+			t.Fatalf("wrap gh with ZN_REAL_GH=%q = %+v", bad, r)
+		}
+	}
+}
