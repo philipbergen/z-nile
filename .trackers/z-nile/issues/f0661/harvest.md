@@ -4,3 +4,7 @@
 - design-review-001 F4 (erred z-design): z-design/trace-each-outcome-through-its-consumers
 - design-review-001 F5 (erred zz-test, upstream z-design): one-off: check.sh ran go test unjailed with a root GOCACHE and left nine criteria in files promoted out of the module; jailed it, used go_shared_cache, and put unit tests in every touched package
 - design-review-001 F6 (erred zz-arch, upstream z-design): one-off: RotatingLevels named no reader and the page defaulted to custom on a rotating file; moved the one TOML reader to internal/tomlx and open the page on keep
+- design-review-002 F1 (erred zz-review): zz-review/run-the-evidence-you-cite
+- design-review-002 F2 (erred z-design): z-design/prep-specs-pass-format-and-lint
+- design-review-002 F3 (erred zz-test, upstream z-design): zz-test/split-paths-still-need-renamed-id
+- design-review-002 F4 (erred z-design): one-off: the design pointed the executor at a scratch prototype outside the repository and paraphrased the .models.toml sentence a narrowed spec pins; made the document self-contained and quoted the sentence
