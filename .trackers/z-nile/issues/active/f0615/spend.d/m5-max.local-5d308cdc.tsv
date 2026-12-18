@@ -41,3 +41,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 18:03	R0303: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
 2026-12-18 18:04	R0303: trace for the final-review-001 fixes	0	0	code-review							tokens,wall,cpu,ai
 2026-12-18 18:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 18:04	R0303: trace at the re-finished layer	0	0	code-review							tokens,wall,cpu,ai
