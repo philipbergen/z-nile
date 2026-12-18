@@ -2,12 +2,12 @@
 
 | issue | type | emergent | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|---|---|
-| c0611 | chore |  | 2907 | 43 | 0.0 | 0 |
+| c0611 | chore |  | 6038 | 486 | 0.0 | 0 |
 
-**Total:** +2907 / -43 lines, 0.0 agent-minutes, 0 tokens over 16 records
-<!-- totals: added=2907 removed=43 minutes=0.0 records=16 tokens=0 -->
+**Total:** +6038 / -486 lines, 0.0 agent-minutes, 0 tokens over 35 records
+<!-- totals: added=6038 removed=486 minutes=0.0 records=35 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
 | prep | 945 | 3 | 0.0 | 0 |
-| build | 1962 | 40 | 0.0 | 0 |
+| build | 5093 | 483 | 0.0 | 0 |

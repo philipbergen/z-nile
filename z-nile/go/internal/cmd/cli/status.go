@@ -50,36 +50,36 @@ var (
 	lenientKeyRe    = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]*$`)
 )
 
+// FrontBlock returns the inner --- delimited frontmatter block, the index just past the closing ---, and whether a closing delimiter was found.
+func FrontBlock(text string) (block string, closeEnd int, found bool) {
+	if !strings.HasPrefix(text, "---\n") {
+		return "", 0, false
+	}
+	const openLen = len("---\n")
+	rest := text[openLen:]
+	if rest == "---" || strings.HasPrefix(rest, "---\n") {
+		return "", openLen + len("---"), true
+	}
+	search := rest
+	offset := 0
+	for {
+		idx := strings.Index(search, "\n---")
+		if idx < 0 {
+			return "", 0, false
+		}
+		after := idx + len("\n---")
+		if after == len(search) || search[after] == '\n' {
+			return rest[:offset+idx], openLen + offset + after, true
+		}
+		offset += idx + 1
+		search = rest[offset:]
+	}
+}
+
 // LenientFront parses --- delimited frontmatter without failing on missing fences, blank lines, or duplicates.
 func LenientFront(text string) map[string]string {
 	out := make(map[string]string)
-	if !strings.HasPrefix(text, "---\n") {
-		return out
-	}
-	rest := text[len("---\n"):]
-	var block string
-	found := false
-	if rest == "---" || strings.HasPrefix(rest, "---\n") {
-		block = ""
-		found = true
-	} else {
-		search := rest
-		offset := 0
-		for {
-			idx := strings.Index(search, "\n---")
-			if idx < 0 {
-				break
-			}
-			after := idx + len("\n---")
-			if after == len(search) || search[after] == '\n' {
-				block = rest[:offset+idx]
-				found = true
-				break
-			}
-			offset += idx + 1
-			search = rest[offset:]
-		}
-	}
+	block, _, found := FrontBlock(text)
 	if !found || block == "" {
 		return out
 	}

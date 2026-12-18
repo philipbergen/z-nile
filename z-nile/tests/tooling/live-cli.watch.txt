@@ -119,6 +119,10 @@ z-nile/go/internal/cmd/guardutil/trail.go
 z-nile/go/internal/cmd/guardutil/tty_bsd.go
 z-nile/go/internal/cmd/guardutil/tty_linux.go
 z-nile/go/internal/cmd/guess/guess.go
+z-nile/go/internal/cmd/hook/hook.go
+z-nile/go/internal/cmd/hook/postedit.go
+z-nile/go/internal/cmd/hook/poststeps.go
+z-nile/go/internal/cmd/hook/sessionend.go
 z-nile/go/internal/cmd/idea/cmd.go
 z-nile/go/internal/cmd/idea/idea.go
 z-nile/go/internal/cmd/idutil/apply.go
@@ -148,6 +152,7 @@ z-nile/go/internal/cmd/proofcache/cmd.go
 z-nile/go/internal/cmd/provenance/provenance.go
 z-nile/go/internal/cmd/query/approval.go
 z-nile/go/internal/cmd/query/find.go
+z-nile/go/internal/cmd/query/frontcache.go
 z-nile/go/internal/cmd/query/guesses.go
 z-nile/go/internal/cmd/query/list.go
 z-nile/go/internal/cmd/query/options.go
@@ -155,6 +160,8 @@ z-nile/go/internal/cmd/query/prompt.go
 z-nile/go/internal/cmd/query/raftplan.go
 z-nile/go/internal/cmd/query/rounds.go
 z-nile/go/internal/cmd/query/stamp.go
+z-nile/go/internal/cmd/query/stat_darwin.go
+z-nile/go/internal/cmd/query/stat_linux.go
 z-nile/go/internal/cmd/query/tributaries.go
 z-nile/go/internal/cmd/query/tributaryfacts.go
 z-nile/go/internal/cmd/query/workstreams.go
@@ -258,6 +265,8 @@ z-nile/go/internal/gitx/darwingit.go
 z-nile/go/internal/gitx/plumbing.go
 z-nile/go/internal/gitx/worktree.go
 z-nile/go/internal/host/front.go
+z-nile/go/internal/host/gitindex.go
+z-nile/go/internal/host/gitplaces.go
 z-nile/go/internal/host/host.go
 z-nile/go/internal/host/init.go
 z-nile/go/internal/host/remote.go

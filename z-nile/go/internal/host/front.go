@@ -331,11 +331,19 @@ func readRegularCapped(p string, capBytes int64) ([]byte, bool) {
 	if err != nil || !st.Mode().IsRegular() || st.Size() > capBytes {
 		return nil, false
 	}
-	b, err := io.ReadAll(io.LimitReader(f, capBytes+1))
-	if err != nil || int64(len(b)) > capBytes {
+	size := st.Size()
+	if size < 0 {
 		return nil, false
 	}
-	return b, true
+	buf := make([]byte, size+1)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return nil, false
+	}
+	if int64(n) > capBytes {
+		return nil, false
+	}
+	return buf[:n], true
 }
 
 // exists says a path exists, a link included (Lstat).

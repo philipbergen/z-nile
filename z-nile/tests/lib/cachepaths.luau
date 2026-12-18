@@ -130,9 +130,18 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/scripts/fsevents-meter.sh"] = {
 		['bin="${FSEVENTS_METER_CACHE:-$checkout/.cache}/bin"'] = "the folder the Swift helper is built into on first use: the .cache/bin of the checkout the meter runs in (the current worktree's own ignored folder; ./zn builds znlive into the main checkout's, the meter does not), one executable and a module cache written by swiftc. FSEVENTS_METER_CACHE (a spec's seam to a fixture folder) is refused unless it lies inside that checkout, so the helper is never built outside it (c0179)",
 	},
-	-- f0526: agy's hook and title/statusLine command only run the live layer's binary, never write under .cache
+	-- c0611: agent hook wrappers prefer the built zn in .cache/bin/zn (only run, never rebuilt or written by hooks)
+	["scripts/hooks/pre-bash.sh"] = {
+		['zn="$top/.cache/bin/zn"'] = "the checkout's compiled Go zn (c0611), checked with ! -L / -f / -x and only run; gobuild.sh builds it",
+	},
+	["scripts/hooks/post-edit.sh"] = {
+		['zn="$top/.cache/bin/zn"'] = "the checkout's compiled Go zn (c0611), checked with ! -L / -f / -x and only run; gobuild.sh builds it",
+	},
 	["scripts/hooks/post-steps.sh"] = {
-		['znlive="${ZN_LIVE_BIN:-$dir/.cache/bin/znlive}"'] = "the live layer's binary in the session's main checkout, only run (f0526): gobuild.sh builds it",
+		['zn="$top/.cache/bin/zn"'] = "the checkout's compiled Go zn (c0611), checked with ! -L / -f / -x and only run; gobuild.sh builds it",
+	},
+	["scripts/hooks/session-end.sh"] = {
+		['zn="$top/.cache/bin/zn"'] = "the checkout's compiled Go zn (c0611), checked with ! -L / -f / -x and only run; gobuild.sh builds it",
 	},
 	["z-nile/scripts/agy-status.sh"] = {
 		['[[ -n $znlive || -z $dir || ! -e $dir/.git ]] || znlive="$dir/.cache/bin/znlive"'] = "the same binary, only run (f0526)",
@@ -234,6 +243,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/cmd/gostatus/load.go"] = {
 		['if name == ".cache" || name == ".git" || name == ".worktree" {'] = "skips .cache when walking the tree; writes nothing",
 	},
+	["z-nile/go/internal/cmd/hook/poststeps.go"] = {
+		['znlive = filepath.Join(mainDir, ".cache", "bin", "znlive")'] = "the live layer's binary in the session's main checkout, only run (f0526, c0611): gobuild.sh builds it",
+	},
 	["z-nile/go/internal/cmd/idea/cmd.go"] = {
 		['driven, err := driveAndRecord(spec, filepath.Join(s.env.RepoRoot, ".cache", "idea-run", s.id, phase))'] = "the idea stage's supervisor state for the primary attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",
 		['fbDriven, derr := driveAndRecord(fb, filepath.Join(s.env.RepoRoot, ".cache", "idea-run", s.id, phase+"-"+fb.CLI))'] = "f0612: isolated supervisor state for a quota-fallback idea attempt under this checkout's .cache",
@@ -257,6 +269,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/cmd/model/modelguard.go"] = {
 		['bufPath := filepath.Join(env.RepoRoot, ".cache", "measure.tsv")'] = "the checkout's measure buffer, only read",
+	},
+	["z-nile/go/internal/cmd/query/frontcache.go"] = {
+		['znDir = filepath.Join(dir, ".cache", "zn")'] = "c0611: stat-validated list frontmatter cache (.cache/zn/list-front.v1); verifies .cache and .cache/zn are plain directories, never follows links, and writes atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
 	},
 	["z-nile/go/internal/cmd/run/measure.go"] = {
 		['cacheDir := filepath.Join(root, ".cache")'] = "the folder itself, made with os.Mkdir (never through a link) before the buffer line is appended with O_APPEND|O_NOFOLLOW",
