@@ -323,6 +323,11 @@ z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/wizard.go
 z-nile/go/internal/sigguard/sigguard.go
 z-nile/go/internal/slowtier/slowtier.go
+z-nile/go/internal/statebus/bus.go
+z-nile/go/internal/statebus/codec.go
+z-nile/go/internal/statebus/sync.go
+z-nile/go/internal/statebus/types.go
+z-nile/go/internal/statebus/validate.go
 z-nile/go/internal/staticcache/staticcache.go
 z-nile/go/internal/store/layer.go
 z-nile/go/internal/store/store.go

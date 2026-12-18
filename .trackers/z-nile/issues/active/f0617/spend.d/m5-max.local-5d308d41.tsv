@@ -1,0 +1,5 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 14:25	1 spec	0	0	test			5.608	3.844		5.608	tokens,ai
+2026-12-18 14:25	1 spec	0	0	test			6.111	17.995		6.111	tokens,ai
+2026-12-18 14:28	4 runs	0	0	other			4.247	5.605			tokens,ai
+2026-12-18 14:29	f0617: implement internal/statebus and publish.BrokerPushRef	2026	4	build							tokens,wall,cpu,ai
