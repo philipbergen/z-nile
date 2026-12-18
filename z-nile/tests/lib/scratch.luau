@@ -27,6 +27,7 @@ scratch.PRESERVED_CACHE_DIRS = {
 	work = true,
 	["idea-run"] = true,
 	zn = true,
+	plumbing = true, -- f0618: the items' stages (.cache/plumbing/<id>/), which hold work nobody has landed yet
 } :: { [string]: boolean }
 
 local SWEEPABLE_TMP_DIR_PREFIXES = {

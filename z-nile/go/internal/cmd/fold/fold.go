@@ -35,13 +35,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if err != nil {
 		return err
 	}
-	if err := stateutil.RaftingStart(ctx, e, "fold"); err != nil {
+	// f0618: from the main checkout the command works on the raft's stage, never the checkout
+	space, err := stateutil.OpenRaftSpace(ctx, e, "fold", raftID, pos[1:]...)
+	if err != nil {
 		return err
 	}
-	tracker, err := store.OpenTracker(e.RepoRoot)
-	if err != nil {
-		return stateutil.EngineErr(err)
-	}
+	defer space.Close()
+	tracker := space.Tracker
 	raft, err := tracker.Get(raftID)
 	if err != nil {
 		return stateutil.EngineErr(err)
@@ -69,7 +69,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if gerr != nil {
 			return stateutil.EngineErr(gerr)
 		}
-		if cerr := stateutil.CheckRecord(e.RepoRoot, issue.Dir); cerr != nil {
+		if cerr := stateutil.CheckRecord(space.Dir, issue.Dir); cerr != nil {
 			return cerr
 		}
 		fm, ferr := tracker.ReadFront(issue.Doc)
@@ -79,7 +79,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if owner, _ := fm.Get("raft"); owner != "" {
 			return stateutil.CLIFailf("%s already belongs to %s", id, owner)
 		}
-		if uerr := stateutil.RefuseUnraftable(e.RepoRoot, tracker, *issue, *raft); uerr != nil {
+		if uerr := stateutil.RefuseUnraftable(space.Dir, tracker, *issue, *raft); uerr != nil {
 			return uerr
 		}
 		if s, _ := fm.Get("solo"); s == "true" && len(members)+len(ids) > 1 {
@@ -185,10 +185,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if serr := tracker.SetFront(item.Doc, "raft", raftID); serr != nil {
 			return stateutil.EngineErr(serr)
 		}
-		if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", item.Doc); aerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git add %s: %s", item.Doc, strings.TrimSpace(stderr)))
+		if aerr := space.Add(ctx, e, item.Doc); aerr != nil {
+			return aerr
 		}
-		if aerr := stateutil.AppendAndStage(ctx, e.RepoRoot, e.Environ, item.Dir, id, "rafted", actor, stateutil.RaftDetail(raftID, via)); aerr != nil {
+		if aerr := space.Record(ctx, e, item.Dir, id, "rafted", actor, stateutil.RaftDetail(raftID, via)); aerr != nil {
 			return aerr
 		}
 		if !slices.Contains(list, id) {
@@ -217,11 +217,11 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if rerr := stateutil.RecordGrouped(ctx, e.RepoRoot, e.Environ, tracker, raft.Doc, ids, false); rerr != nil {
 		return rerr
 	}
-	if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", raft.Doc); aerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git add %s: %s", raft.Doc, strings.TrimSpace(stderr)))
+	if aerr := space.Add(ctx, e, raft.Doc); aerr != nil {
+		return aerr
 	}
-	if _, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", fmt.Sprintf("tracker: fold %s into %s", strings.Join(ids, " "), raftID)); cerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git commit: %s", strings.TrimSpace(stderr)))
+	if cerr := space.Commit(ctx, e, fmt.Sprintf("tracker: fold %s into %s", strings.Join(ids, " "), raftID)); cerr != nil {
+		return cerr
 	}
 	fmt.Fprintf(e.Stdout, "folded %s into %s\n", strings.Join(ids, ", "), raftID)
 	return nil

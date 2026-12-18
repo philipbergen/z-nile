@@ -182,7 +182,7 @@ func TestPrepStatsUncommittedAndUntracked(t *testing.T) {
 	runModelGit(t, offlineDir, env, "commit", "-m", "init")
 	writeModelFile(t, filepath.Join(offlineDir, ".trackers/demo/issues/c0010/check.sh"), "#!/usr/bin/env bash\nnew1\nnew2\n")
 	writeModelFile(t, filepath.Join(offlineDir, ".trackers/demo/issues/c0010/acceptance/b.spec.luau"), "a\nb\nc")
-	r, rerr := newAutoSpendRunner(context.Background(), guardutil.Env{RepoRoot: offlineDir, Environ: env, Stderr: &errBuf, SkipBeat: true})
+	r, rerr := newAutoSpendRunner(context.Background(), guardutil.Env{RepoRoot: offlineDir, Environ: env, Stderr: &errBuf, SkipBeat: true}, "c0010")
 	if rerr != nil {
 		t.Fatalf("newAutoSpendRunner: %v", rerr)
 	}

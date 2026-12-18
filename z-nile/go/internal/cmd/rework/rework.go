@@ -12,6 +12,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/statebus"
@@ -69,6 +70,21 @@ func RefuseAgentFor(env guardutil.Env, cmdName, what, hint string) error {
 		return stateutil.CLIFailf("%s%s is refused without a terminal on stdin. Run %s yourself, in a terminal.", lead, cmdName, hint)
 	}
 	return nil
+}
+
+// originBlobs is the set of file paths in a git ls-tree -r -z listing (submodules and trees aside).
+func originBlobs(listing string) map[string]bool {
+	out := make(map[string]bool)
+	for _, rec := range strings.Split(listing, "\x00") {
+		meta, path, ok := strings.Cut(rec, "\t")
+		if !ok || path == "" {
+			continue
+		}
+		if fields := strings.Fields(meta); len(fields) == 3 && fields[1] == "blob" {
+			out[path] = true
+		}
+	}
+	return out
 }
 
 // Run executes `zn rework ...` in env and returns the process exit code.
@@ -159,13 +175,31 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	}
 	roots := reg.Roots()
 
+	// One ls-tree of every folder the issue may live in, under every root, and one batched read of its document and
+	// guesses.md: the git processes do not grow with the roots or the issue's files (f0618 §4.2).
+	states := []store.State{store.StateActive, store.StateBacklog, store.StateDone}
+	listArgs := make([]string, 0, 6+len(roots)*len(states))
+	listArgs = append(listArgs, "ls-tree", "-r", "-z", "--full-tree", "origin/main", "--")
+	for _, r := range roots {
+		for _, st := range states {
+			listArgs = append(listArgs, store.DirFor(store.KindIssue, st, id, r)+"/")
+		}
+	}
+	onOrigin := map[string]bool{}
+	if len(roots) > 0 { // with no pathspec ls-tree would list the whole tree
+		listOut, listErr, listCode, lerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, listArgs...)
+		if lerr != nil || listCode != 0 {
+			return stateutil.EngineErr(fmt.Errorf("git ls-tree origin/main: %s", strings.TrimSpace(listErr)))
+		}
+		onOrigin = originBlobs(listOut)
+	}
 	itemDir := ""
 	itemRoot := ""
 	var itemState store.State
 	for _, r := range roots {
-		for _, st := range []store.State{store.StateActive, store.StateBacklog, store.StateDone} {
+		for _, st := range states {
 			d := store.DirFor(store.KindIssue, st, id, r)
-			if _, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "cat-file", "-e", fmt.Sprintf("origin/main:%s/%s.md", d, id)); err == nil && code == 0 {
+			if onOrigin[fmt.Sprintf("%s/%s.md", d, id)] {
 				itemDir, itemRoot, itemState = d, r, st
 				break
 			}
@@ -180,10 +214,21 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if itemState == store.StateDone {
 		return stateutil.CLIFailf("%s is done on origin/main: cannot rework a done issue", id)
 	}
-	originDoc, stderr, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", fmt.Sprintf("origin/main:%s/%s.md", itemDir, id))
-	if gerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git show origin/main:%s/%s.md: %s", itemDir, id, strings.TrimSpace(stderr)))
+	docPath := fmt.Sprintf("%s/%s.md", itemDir, id)
+	guessPath := itemDir + "/" + query.GuessesFile
+	want := []string{docPath}
+	if onOrigin[guessPath] {
+		want = append(want, guessPath)
 	}
+	originFiles, rerr := gitx.BatchReadEnv(ctx, e.RepoRoot, e.Environ, "origin/main", want)
+	if rerr != nil {
+		return stateutil.EngineErr(fmt.Errorf("git cat-file --batch origin/main:%s: %w", docPath, rerr))
+	}
+	originDocBytes, ok := originFiles[docPath]
+	if !ok {
+		return stateutil.EngineErr(fmt.Errorf("git cat-file --batch origin/main:%s: missing", docPath))
+	}
+	originDoc := string(originDocBytes)
 	if stateutil.ClosedDoc(originDoc) {
 		return stateutil.CLIFailf("%s is closed (won't do) on origin/main: cannot rework a closed issue", id)
 	}
@@ -192,8 +237,8 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 
 	originGuessText := ""
 	hasOriginGuess := false
-	if og, _, ogCode, ogErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", fmt.Sprintf("origin/main:%s/%s", itemDir, query.GuessesFile)); ogErr == nil && ogCode == 0 {
-		originGuessText = og
+	if og, ok := originFiles[guessPath]; ok {
+		originGuessText = string(og)
 		hasOriginGuess = true
 	}
 	layerGuessText := ""
@@ -206,12 +251,15 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 			topLayer := layers[len(layers)-1]
 			topLayerName = topLayer.Name
 			if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, topLayer); ok && tip != "" {
-				if lg, _, lgCode, lgErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", fmt.Sprintf("%s:%s/%s", tip, itemDir, query.GuessesFile)); lgErr == nil && lgCode == 0 {
-					layerGuessText = lg
-					hasLayerGuess = true
-				}
-				if la, _, laCode, laErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", fmt.Sprintf("%s:%s/%s", tip, itemDir, query.ApprovalFile)); laErr == nil && laCode == 0 {
-					layerAppWhen = stateutil.LastApprovalWhen(la)
+				// the layer's guesses.md and approval.md in one batched read; a layer whose files cannot be read has neither
+				if layerFiles, lerr := gitx.BatchReadEnv(ctx, e.RepoRoot, e.Environ, tip, []string{guessPath, itemDir + "/" + query.ApprovalFile}); lerr == nil {
+					if lg, ok := layerFiles[guessPath]; ok {
+						layerGuessText = string(lg)
+						hasLayerGuess = true
+					}
+					if la, ok := layerFiles[itemDir+"/"+query.ApprovalFile]; ok {
+						layerAppWhen = stateutil.LastApprovalWhen(string(la))
+					}
 				}
 			}
 		}

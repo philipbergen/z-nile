@@ -140,6 +140,9 @@ func (c *command) place(id, top string, publishOnly bool) (int, error) {
 			return 0, err
 		}
 	}
+	if refused := c.stagedOnly(id, r, main); refused != "" {
+		return 0, stateutil.CLIFail(refused)
+	}
 	choice, refused := Choose(id, main, seen, publishOnly)
 	if choice == nil {
 		return 0, stateutil.CLIFail(refused)
@@ -151,14 +154,13 @@ func (c *command) place(id, top string, publishOnly bool) (int, error) {
 	case "pushed":
 		c.sayPushed(id, main, choice)
 		return 0, nil
+	case "main":
+		// worktree-free (f0618): recorded from origin/main's own files and published, no .worktree/.approve-<id>
+		return 0, c.approveMainPlumbing(id, r, main)
+	case "pending-main":
+		return 0, c.publishPending(id, r)
 	}
 	target := choice.Path
-	if choice.Kind == "main" {
-		target = r.scratch(id)
-		if err := c.makeScratch(id, target, r.trees); err != nil {
-			return 0, err
-		}
-	}
 	verb := "approving in"
 	if !choice.Record {
 		verb = "publishing from"
@@ -218,28 +220,6 @@ func (c *command) sayPushed(id string, main *Copy, choice *Choice) {
 		older = "; origin/main's older design stays unapproved: that pull request replaces it"
 	}
 	c.say("%s is approved in %s: it counts when its pull request merges%s", id, choice.Name, older)
-}
-
-// makeScratch puts the command's own detached worktree at origin/main's commit. One a killed run left is used again; anything else in its
-// way is refused, never removed.
-func (c *command) makeScratch(id, scratch string, trees []Tree) error {
-	sha, err := stateutil.MustGit(c.ctx, c.env, "rev-parse", originMain)
-	if err != nil {
-		return err
-	}
-	at := slices.IndexFunc(trees, func(t Tree) bool { return t.Path == scratch })
-	if at < 0 {
-		if _, err := os.Lstat(scratch); err == nil {
-			return stateutil.CLIFailf("%s: %s is in the way and is not a worktree: remove it, then ./zn approve %s", id, scratch, id)
-		}
-		_, err = stateutil.MustGit(c.ctx, c.env, "worktree", "add", "-q", "--detach", scratch, sha)
-		return err
-	}
-	if status, _, ok := stateutil.TryGit(c.ctx, c.env, "-C", scratch, "status", "--porcelain"); trees[at].Branch != "" || !ok || status != "" {
-		return stateutil.CLIFailf("%s: %s is in the way (a worktree on a branch, or with changes): remove it, then ./zn approve %s", id, scratch, id)
-	}
-	_, err = stateutil.MustGit(c.ctx, c.env, "-C", scratch, "checkout", "-q", "--detach", sha)
-	return err
 }
 
 // work is an issue in the checkout the command acts in.
@@ -368,42 +348,65 @@ func (w *work) who() (string, error) {
 
 // readyToApprove refuses a design with something left to rule on.
 func (w *work) readyToApprove(doc string) error {
-	if cli.LenientFront(doc)["design"] != "ready" {
-		return stateutil.CLIFailf("%s is not design: ready", w.id)
-	}
-	// a guessed bullet does not wait: approving is the person's ruling on every guess the contract covers
-	if pending := stateutil.OpenWaiting(doc); len(pending) > 0 {
-		return stateutil.CLIFailf("%s has an unruled open-list bullet (%s): rule each under ## Open to the human, then ./zn approve %s", w.id, strings.Join(pending, ", "), w.id)
-	}
-	unnamed, err := deliveryutil.GuessedGap(w.env.RepoRoot, w.tracker, w.item)
-	if err != nil {
-		return err
-	}
-	if unnamed != "" {
-		return stateutil.CLIFail(unnamed)
-	}
+	return approvable(w.id, doc, []func() (string, error){
+		func() (string, error) { return deliveryutil.GuessedGap(w.env.RepoRoot, w.tracker, w.item) },
+		w.guessesKept,
+	}, func() bool { return guardutil.IsFile(w.abs(w.item.Dir + "/check.sh")) })
+}
+
+// guessesKept names a guess this checkout dropped that origin/main or its own branch's remote still holds.
+func (w *work) guessesKept() (string, error) {
 	if cli.HasOrigin(w.ctx, w.env.RepoRoot, w.env.Environ) {
 		_, _, _ = stateutil.TryGit(w.ctx, w.env, "fetch", "--quiet", "origin") // the guesses last known to be pushed are judged without
 	}
 	refs := []string{originMain}
 	branch, err := stateutil.MustGit(w.ctx, w.env, "branch", "--show-current")
 	if err != nil {
-		return err
+		return "", err
 	}
 	if branch != "" {
 		refs = append(refs, "origin/"+branch)
 	}
-	dropped, err := deliveryutil.GuessesKept(w.ctx, w.env, w.item, refs)
-	if err != nil {
-		return err
+	return deliveryutil.GuessesKept(w.ctx, w.env, w.item, refs)
+}
+
+// approvable is every refusal of a design before an approval of it is recorded, shared by the worktree path
+// (readyToApprove) and the origin/main one (approveMainPlumbing) so the two cannot drift (R0340 final-review-001 F9):
+// the design is ready, no open-list bullet waits, each of gaps names nothing (in order; a gap is a refusal), and the
+// issue has a check.sh.
+func approvable(id, doc string, gaps []func() (string, error), hasCheck func() bool) error {
+	if cli.LenientFront(doc)["design"] != "ready" {
+		return stateutil.CLIFailf("%s is not design: ready", id)
 	}
-	if dropped != "" {
-		return stateutil.CLIFail(dropped)
+	// a guessed bullet does not wait: approving is the person's ruling on every guess the contract covers
+	if pending := stateutil.OpenWaiting(doc); len(pending) > 0 {
+		return stateutil.CLIFailf("%s has an unruled open-list bullet (%s): rule each under ## Open to the human, then ./zn approve %s", id, strings.Join(pending, ", "), id)
 	}
-	if !guardutil.IsFile(w.abs(w.item.Dir + "/check.sh")) {
-		return stateutil.CLIFailf("%s has no check.sh", w.id)
+	for _, gap := range gaps {
+		said, err := gap()
+		if err != nil {
+			return err
+		}
+		if said != "" {
+			return stateutil.CLIFail(said)
+		}
+	}
+	if !hasCheck() {
+		return stateutil.CLIFailf("%s has no check.sh", id)
 	}
 	return nil
+}
+
+// nextApproval is the approval row recorded now over the contract parts, after the latest rework, and approval.md's
+// text with it appended to rows.
+func nextApproval(id string, rows []query.ApprovalRow, who string, parts map[string]string, latestRework string) (query.ApprovalRow, string, error) {
+	when := stateutil.AfterISO(time.Now().UTC().Format(isoStamp), latestRework)
+	row := query.ApprovalRow{When: when, Who: who, Hash: query.HashContract(parts), Parts: query.PartHashes(parts)}
+	text, err := query.RenderApproval(append(rows, row))
+	if err != nil {
+		return row, "", stateutil.CLIFailf("%s: %s", id, err)
+	}
+	return row, text, nil
 }
 
 // rightBranch refuses a checkout whose commit nothing would push: a detached one in someone's worktree, and for an active issue anything
@@ -498,12 +501,11 @@ func (w *work) record() error {
 			}
 		}
 	}
-	when := stateutil.AfterISO(time.Now().UTC().Format(isoStamp), latestRework)
-	hash := query.HashContract(parts)
-	text, err := query.RenderApproval(append(rows, query.ApprovalRow{When: when, Who: who, Hash: hash, Parts: query.PartHashes(parts)}))
+	row, text, err := nextApproval(w.id, rows, who, parts, latestRework)
 	if err != nil {
-		return stateutil.CLIFailf("%s: %s", w.id, err)
+		return err
 	}
+	when, hash := row.When, row.Hash
 	if line, err = w.dirty(w.rec); err != nil {
 		return err
 	}
@@ -668,6 +670,11 @@ func (w *work) publish(newest query.ApprovalRow) error {
 	if err != nil {
 		return err
 	}
+	return w.publishWith(newest, matched)
+}
+
+// publishWith appends newest, and its provenance row matched (nil: none), to origin/main's own files.
+func (w *work) publishWith(newest query.ApprovalRow, matched *stateutil.ProvenanceRow) error {
 	if err := stateutil.RefuseStale(w.ctx, w.env.RepoRoot, w.env.Environ, true); err != nil {
 		return err
 	}

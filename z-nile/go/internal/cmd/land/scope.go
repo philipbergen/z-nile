@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
@@ -27,7 +29,8 @@ var (
 	frontKeyRe   = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9_-]*):`)
 	diffLineRe   = regexp.MustCompile(`^([A-Za-z])\t(.+)$`)
 	spendFileRe  = regexp.MustCompile(`^issues/([^/]+)/(?:spend\.md|spend\.d/[A-Za-z0-9._-]+\.tsv)$`)
-	ideaFileRe   = regexp.MustCompile(`^issues/([^/]+)/idea-(?:review|refute)-\d{3}\.md$`)
+	ideaFileRe   = regexp.MustCompile(`^issues/([^/]+)/idea-(?:review|refute)-(\d{3})\.md$`)
+	guessFileRe  = regexp.MustCompile(`^issues/([^/]+)/guesses\.md$`)
 	issueFileRe  = regexp.MustCompile(`^issues/([^/]+)/([^/]+)\.md$`)
 	issuePathRe  = regexp.MustCompile(`^issues/([^/]+)/`)
 )
@@ -39,6 +42,9 @@ type ScopeReader struct {
 	Show              func(rev, path string) (text string, ok bool)
 	ListAtBase        func(base, path string) (stdout string, exitCode int, ok bool)
 	HasOpenIdeaRework func(id, root, base string) bool
+	// IdeaRounds is the [rounds] idea limit of the base's .models.toml (f0618's capture-completion case); nil takes
+	// no idea round of a completing capture.
+	IdeaRounds func(base string) int
 }
 
 // FrontKeys returns the frontmatter keys of text in order; ok is false when one repeats, because two readers of such a document could
@@ -85,6 +91,26 @@ type scope struct {
 	captured map[string]bool
 }
 
+// completing says whether the base has id's stub as zn new issue published it: idea: unchallenged and design:
+// draft. A capture completing it may also challenge the idea, set the risk, add its idea rounds and its guesses.
+func (s *scope) completing(id, root string) bool {
+	text, ok := s.Show(s.base, root+"/issues/"+id+"/"+id+".md")
+	if !ok {
+		return false
+	}
+	fm := cli.LenientFront(text)
+	return fm["idea"] == "unchallenged" && fm["design"] == "draft"
+}
+
+// roundAllowed says whether a completing capture may add idea round n.
+func (s *scope) roundAllowed(n string) bool {
+	if s.IdeaRounds == nil {
+		return false
+	}
+	num, err := strconv.Atoi(n)
+	return err == nil && num >= 1 && num <= s.IdeaRounds(s.base)
+}
+
 // CaptureScope is the first reason the changes of diff (`git diff --name-status --no-renames <base> HEAD`) are more than a capture may
 // make, "" when there is none. A capture edits backlog issue documents that are `design: draft` on both sides, with the status line
 // unchanged; beside one it may bring that issue's spend record and, while an idea rework of it is open, its idea reviews.
@@ -116,6 +142,23 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's spend record belongs to an issue document this land changes)", path)})
 			continue
 		}
+		if m := ideaFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && kind == "A" && s.completing(m[1], root) && s.roundAllowed(m[2]) {
+			if refused := s.notPlain(path); refused != "" {
+				return refused
+			}
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's idea round must land alongside %s.md)", path, m[1])})
+			continue
+		}
+		if m := guessFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && put && s.completing(m[1], root) {
+			if refused := s.notPlain(path); refused != "" {
+				return refused
+			}
+			if refused := s.guesses(m[1], path, kind); refused != "" {
+				return refused
+			}
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's guesses must land alongside %s.md)", path, m[1])})
+			continue
+		}
 		if m := ideaFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && (put || kind == "D") && r.HasOpenIdeaRework(m[1], root, base) {
 			if refused := s.notPlain(path); put && refused != "" {
 				return refused
@@ -139,6 +182,30 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 	}
 	if !seen {
 		return "nothing to land: this branch has no change against origin/main"
+	}
+	return ""
+}
+
+// guesses is why a completing capture's guesses.md may not land: it parses, and an edit only appends to the base's.
+func (s *scope) guesses(id, path, kind string) string {
+	now, ok := s.Show("HEAD", path)
+	if !ok {
+		return fmt.Sprintf("cannot read %s", path)
+	}
+	after, err := query.ParseGuesses(now)
+	if err != nil {
+		return fmt.Sprintf("not a capture change: %s does not parse: %s", path, err)
+	}
+	if kind != "M" {
+		return ""
+	}
+	was, _ := s.Show(s.base, path)
+	before, err := query.ParseGuesses(was)
+	if err != nil {
+		return fmt.Sprintf("not a capture change: %s does not parse on origin/main: %s", path, err)
+	}
+	if len(after) < len(before) || !slices.EqualFunc(before, after[:len(before)], func(a, b query.Guess) bool { return a == b }) {
+		return fmt.Sprintf("not a capture change: %s changes %s's recorded guesses (a capture only appends)", path, id)
 	}
 	return ""
 }
@@ -192,13 +259,17 @@ func (s *scope) document(id, root, path string) string {
 	if now["id"] != id {
 		return refuse("must keep id: %s", id)
 	}
+	completing := was["idea"] == "unchallenged" && was["design"] == "draft"
 	for _, k := range append(wasKeys, nowKeys...) {
 		before, had := was[k]
 		after, has := now[k]
 		if CaptureKeys[k] || had == has && before == after {
 			continue
 		}
-		if k == "idea" && after == "challenged" && s.HasOpenIdeaRework(id, root, s.base) {
+		if k == "idea" && after == "challenged" && (completing || s.HasOpenIdeaRework(id, root, s.base)) {
+			continue
+		}
+		if k == "risk" && completing && (after == "easy" || after == "normal" || after == "risky") {
 			continue
 		}
 		return refuse("changes %s: (a capture edits only the title, depends_on, tributary, fixes and the sections)", k)

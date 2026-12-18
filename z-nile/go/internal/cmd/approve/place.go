@@ -51,11 +51,12 @@ type Seen struct {
 	Base    string // the contract's hash where this worktree left origin/main; "" when the issue was not ready there
 	Landed  bool   // origin/main held this contract at some commit since the worktree left it
 	Pushed  bool   // its branch is on origin at this commit
+	Pending bool   // not a worktree: refs/zn/pending-approve/<id>, an approval of origin/main's design not yet published
 }
 
 // Choice is the place to act in.
 type Choice struct {
-	Kind   string // "worktree" | "main" | "approved" | "pushed"
+	Kind   string // "worktree" | "main" | "pending-main" | "approved" | "pushed"
 	Path   string // the worktree, for "worktree"
 	Name   string // as printed
 	Record bool   // a new approval is recorded there; false: the one it holds is only published or pushed
@@ -139,7 +140,15 @@ func Choose(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice, stri
 		return chooseActive(id, main, seen, publishOnly)
 	}
 	var waiting, recorded, pushed []Seen
+	var pending *Choice
 	for _, w := range seen {
+		if w.Pending {
+			// a recorded approval of the very design origin/main holds unapproved: published as it is (f0618)
+			if forMain(main, w) {
+				pending = &Choice{Kind: "pending-main", Name: w.Name}
+			}
+			continue
+		}
 		mine := own(main, w)
 		switch {
 		case mine && !w.Copy.holds():
@@ -153,6 +162,8 @@ func Choose(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice, stri
 	switch {
 	case !publishOnly && len(waiting) > 0:
 		return firstOf(waiting, true), ""
+	case pending != nil:
+		return pending, ""
 	case len(recorded) > 0:
 		return firstOf(recorded, false), ""
 	case len(pushed) > 0:
@@ -586,6 +597,17 @@ func (r *reader) load(id string) (main *Copy, seen []Seen, err error) {
 			}
 		}
 		seen = append(seen, w)
+	}
+	if main != nil && !main.Active {
+		if _, ok := r.git("rev-parse", "-q", "--verify", pendingRef(id)); ok {
+			c, err := r.atRev(pendingRef(id), id)
+			if err != nil {
+				return nil, nil, err
+			}
+			if c != nil {
+				seen = append(seen, Seen{Name: pendingRef(id), Pending: true, Copy: *c})
+			}
+		}
 	}
 	return main, seen, nil
 }

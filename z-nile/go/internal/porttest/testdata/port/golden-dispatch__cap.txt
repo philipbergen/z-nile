@@ -32,7 +32,7 @@ spend: c0010 prep 20001 tokens claude-heavy-high
   "startedAt": "<TIME>",
   "step": "z-design",
   "tokens": 20001,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main

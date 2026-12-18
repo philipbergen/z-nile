@@ -16,6 +16,8 @@ The goal is an issue that **any strong agent can deliver on the first attempt wi
 - **Claim it**: `./zn status <id> preparing` publishes the claim atomically on `refs/zn/state/status` (off `main`) at once; run it before drafting. `./zn new` writes `idea: unchallenged`; `./zn idea` writes `<issue-dir>/idea-review-001.md` and sets `idea: challenged`. A ticket with no `idea:` key was captured before this stage and may be claimed as before. Give a claim back with `./zn status <id> new`. An issue already in a raft is redesigned through its raft: the claim refuses it until z-raft takes it out (`./zn unfold <R-id> <id>`). The one exception is when the owner sent it back via `./zn rework` (an open `idea` or `design` entry in `<issue-dir>/rework.md`), in which case `./zn status <id> preparing` claims it in place and keeps `raft:` intact. An open `idea` rework must be re-captured first (`./zn idea <id> --text ...` and `./zn land -m "tracker: new <id> <title>"`), and every `G<n>` guess cited in `rework.md` must exist in `guesses.md` before `./zn status <id> prepared`. z-design makes no raft: it ends at a prepared issue with no raft, which `./zn ready <issue-id>` readies alone.
 - If an issue is missing, create it first with the `z-idea` skill.
 
+**Or design it in its stage (f0618).** From the main checkout, `./zn status <id> preparing` claims it and `./zn stage <id>` opens its stage, `.cache/plumbing/<id>/`, which holds only the issue's folder: edit there (a dispatched step is given it as `$ZN_STAGE_DIR`), run `./zn check <id>` and `./zn promote-check <id>` against it, and `./zn status <id> prepared` edits the staged document. Step 6 then lands it with `./zn land --prep <id>`. A design that graduates a lesson into a `SKILL.md` still needs the prep worktree and its pull request.
+
 ## 2. Product decisions and architecture
 `pickman/game-design.md` holds the user's product decisions for the game, and it's binding. A design that needs to change a decision stops and asks the user. The issue's Design **quotes the decisions it relies on**, so z-raft can carry them into the raft's Theme and the execution prompt.
 
@@ -84,6 +86,8 @@ A passing design review is required only for a `risk: risky` ticket (c0458). A `
   - review rounds, and what changed because of them;
   - anything left for Observed.
 - **Next step**: `./zn ready <issue-id>` from the main checkout (it makes the issue's single raft in its claim commit; `./zn ready <issue-id> --on <R-id>` when a dependency is finished in `<R-id>` but not landed), then `/z-code <R-id>`. A raft of several is z-raft's, only for members a person names.
+
+- **A staged prep (f0618)** lands with `./zn land --prep <id>` instead of a push and a PR: the same validation the dispatcher's broker runs, then one push to `origin/main`. Under the dispatcher it goes through the run's broker; when `auto_merge` leaves prep to a human the step ends at the gate with the stage kept, and the person runs `./zn land --prep <id>`, then `./zn approve <id>`.
 
 ## Anti-rationalization
 | Rationalization | Reality |

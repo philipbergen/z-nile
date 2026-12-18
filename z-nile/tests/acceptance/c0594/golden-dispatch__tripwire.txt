@@ -33,7 +33,7 @@ dispatch: TRIPWIRE: the main checkout changed during the step: M z-nile/lib/x.sh
   "startedAt": "<TIME>",
   "step": "z-design",
   "tokens": 123,
-  "worktree": "<FX>/main/.worktree/prep-first-chore"
+  "worktree": "<FX>/main"
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main

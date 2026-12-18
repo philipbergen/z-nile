@@ -25,3 +25,4 @@
 - design-review-003 F4 (erred z-design): one-off: one sentence in 4.5 kept the old reading of a raft's stage after section 2 changed
 - design-review-003 F5 (erred none): one-off: the bound was right and its composition unstated; section 2 lists it now
 - design-review-003 F6 (erred z-design): one-off: an exit trap at top level cannot see a variable set inside check's command substitution
+- note check.sh's staged_proof (AC5) cannot pass as written: the clone's fixture user.email makes the spec runner refuse, and HOME=$STAGED/home breaks rokit's lune shim; with those two lines changed it passes (erred z-design): one-off: a fixture clone that runs the real spec runner keeps the real identity (fixture commits by GIT_AUTHOR_*/GIT_COMMITTER_* only) and a HOME the rokit shims and lune setup can use; no second item has hit it, so no lesson file yet (R0340 final-review-001 F8)
