@@ -485,9 +485,15 @@ func sameRepoWorktree(cwd, top string, env []string) string {
 
 // gitCommonDir is git's common directory of the repository at dir, absolute and physical, or "".
 func gitCommonDir(dir string, env []string) string {
+	cleanEnv := cleanGitEnv(env)
+	switch _, common, place := host.LocalGitPlaces(dir, cleanEnv); place {
+	case host.PlaceFound:
+		return common
+	case host.PlaceNone:
+		return ""
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cleanEnv := cleanGitEnv(env)
 	lookupEnv := cleanEnv
 	if lookupEnv == nil {
 		lookupEnv = os.Environ()
@@ -772,9 +778,22 @@ func gitRepoTop(cwd string, env []string) (top string, rel string, ok bool) {
 	if r, err := filepath.EvalSymlinks(cwd); err == nil {
 		realCwd = r
 	}
+	cleanEnv := cleanGitEnv(env)
+	switch localTop, _, place := host.LocalGitPlaces(realCwd, cleanEnv); place {
+	case host.PlaceFound:
+		r, err := filepath.Rel(localTop, realCwd)
+		if err != nil || strings.HasPrefix(r, "..") {
+			return "", "", false
+		}
+		if r == "." {
+			r = ""
+		}
+		return localTop, filepath.ToSlash(r), true
+	case host.PlaceNone:
+		return "", "", false
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cleanEnv := cleanGitEnv(env)
 	lookupEnv := cleanEnv
 	if lookupEnv == nil {
 		lookupEnv = os.Environ()

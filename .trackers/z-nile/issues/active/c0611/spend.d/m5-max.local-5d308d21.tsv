@@ -5,3 +5,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 03:06	1 spec	0	0	test			3.685	2.329		3.685	tokens,ai
 2026-12-18 03:06	1 spec	0	0	test			3.055	2.389		3.055	tokens,ai
 2026-12-18 03:06	3 runs	0	0	other			4.403	4.891			tokens,ai
+2026-12-18 03:15	4 runs	0	0	other			85.219	157.450			tokens,ai
+2026-12-18 03:15	c0611: local host.LocalGitPlaces, git index reader, and git-free front door	1962	40	build							tokens,wall,cpu,ai

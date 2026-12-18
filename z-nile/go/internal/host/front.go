@@ -146,6 +146,21 @@ func Locate(cwd string) (*Tracker, error) {
 	return t, nil
 }
 
+func locateWithoutGit(real string) (*Tracker, error) {
+	for p := real; p != filepath.Dir(p); p = filepath.Dir(p) {
+		if filepath.Base(p) == ".git" && filepath.Base(filepath.Dir(p)) == trackerFolder {
+			return nil, refuseTracker(ReasonNotClone, "Run zn from a folder of the host or of a worktree of the tracker.", "%s is inside the tracker's git directory %s", real, p)
+		}
+		if filepath.Base(p) == ".git" && exists(filepath.Join(filepath.Dir(p), trackerFolder)) {
+			return nil, refuseTracker(ReasonNotClone, "Run zn from a folder of the host's working tree.", "%s is inside the git directory of the host %s", real, filepath.Dir(p))
+		}
+		if exists(filepath.Join(p, trackerFolder)) {
+			return nil, refuseTracker(ReasonGit, "Run git status in that folder to see why (git missing from PATH, a damaged repository, an owner git does not trust), fix it, then run the command again.", "git cannot say which repository %s is in, and %s holds a .trackers", real, p)
+		}
+	}
+	return nil, nil
+}
+
 func locate(cwd string) (*Tracker, error) {
 	real, err := resolve(cwd)
 	if err != nil {
@@ -154,20 +169,27 @@ func locate(cwd string) (*Tracker, error) {
 	if st, err := os.Stat(real); err != nil || !st.IsDir() {
 		return nil, nil
 	}
-	top, common, ok := gitPlaces(real)
-	if !ok {
-		for p := real; p != filepath.Dir(p); p = filepath.Dir(p) {
-			if filepath.Base(p) == ".git" && filepath.Base(filepath.Dir(p)) == trackerFolder {
-				return nil, refuseTracker(ReasonNotClone, "Run zn from a folder of the host or of a worktree of the tracker.", "%s is inside the tracker's git directory %s", real, p)
-			}
-			if filepath.Base(p) == ".git" && exists(filepath.Join(filepath.Dir(p), trackerFolder)) {
-				return nil, refuseTracker(ReasonNotClone, "Run zn from a folder of the host's working tree.", "%s is inside the git directory of the host %s", real, filepath.Dir(p))
-			}
-			if exists(filepath.Join(p, trackerFolder)) {
-				return nil, refuseTracker(ReasonGit, "Run git status in that folder to see why (git missing from PATH, a damaged repository, an owner git does not trust), fix it, then run the command again.", "git cannot say which repository %s is in, and %s holds a .trackers", real, p)
+	var top, common string
+	var ok bool
+	switch _, tCommon, place := LocalGitPlaces(real, nil); place {
+	case PlaceFound:
+		if filepath.Base(tCommon) == ".git" {
+			main := filepath.Dir(tCommon)
+			if filepath.Base(main) != trackerFolder {
+				trDir := filepath.Join(main, trackerFolder)
+				if !exists(trDir) || isInRepoTracker(main) {
+					return nil, nil
+				}
 			}
 		}
-		return nil, nil
+		top, common, ok = gitPlaces(real)
+	case PlaceNone:
+		return locateWithoutGit(real)
+	default:
+		top, common, ok = gitPlaces(real)
+	}
+	if !ok {
+		return locateWithoutGit(real)
 	}
 	if filepath.Base(common) != ".git" {
 		if exists(filepath.Join(top, trackerFolder)) { // a separate git directory or a submodule
@@ -207,12 +229,61 @@ func locate(cwd string) (*Tracker, error) {
 }
 
 // isInRepoTracker reports whether main is an in-repo z-nile repository storing its own unified .trackers/ directory
-// rather than a host repository holding an external .trackers clone. Fails closed on every check: .trackers must be a
-// real directory (not a symlink, not indexed as 120000) without a .git entry, and either (1) z-nile/go/cmd/zn/main.go is
-// a real regular file with z-nile/projects.toml tracked (or regular when HEAD is unborn), or (2) z-nile/projects.toml
-// and .trackers/next are real regular files and z-nile/settings.toml either does not exist or is a real regular file
-// that declares mode = "in-repo".
+// rather than a host repository holding an external .trackers clone. Order: (1) .trackers must be a real directory
+// without a .git entry; (2) indexEntryMode reads main/.git/index in Go and delegates to isInRepoTrackerViaGit whenever
+// the index cannot be read or holds .trackers at mode 0120000; (3) only IndexRead without 0120000 reaches the
+// filesystem proof (z-nile/ real directory, z-nile/projects.toml and .trackers/next regular files, z-nile/settings.toml
+// absent or declaring mode = "in-repo"), returning true without git or delegating to isInRepoTrackerViaGit otherwise.
 func isInRepoTracker(main string) bool {
+	trDir := filepath.Join(main, trackerFolder)
+	st, err := os.Lstat(trDir)
+	if err != nil || st.Mode()&fs.ModeSymlink != 0 || !st.IsDir() {
+		return false
+	}
+	if exists(filepath.Join(trDir, ".git")) {
+		return false
+	}
+	sha256, cfgOK := parseGitConfig(filepath.Join(main, ".git", "config"))
+	if !cfgOK {
+		return isInRepoTrackerViaGit(main)
+	}
+	mode, ans := indexEntryMode(filepath.Join(main, ".git", "index"), trackerFolder, sha256)
+	if ans != IndexRead || mode == 0o120000 {
+		return isInRepoTrackerViaGit(main)
+	}
+	if inRepoLayoutOnDisk(main, trDir) {
+		return true
+	}
+	return isInRepoTrackerViaGit(main)
+}
+
+func inRepoLayoutOnDisk(main, trDir string) bool {
+	zDir := filepath.Join(main, "z-nile")
+	zSt, err := os.Lstat(zDir)
+	if err != nil || zSt.Mode()&fs.ModeSymlink != 0 || !zSt.IsDir() {
+		return false
+	}
+	if !isRegularNoSymlink(filepath.Join(main, registryPath)) ||
+		!isRegularNoSymlink(filepath.Join(trDir, "next")) {
+		return false
+	}
+	settingsPath := filepath.Join(main, "z-nile", "settings.toml")
+	if _, err := os.Lstat(settingsPath); errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	if !isRegularNoSymlink(settingsPath) {
+		return false
+	}
+	b, ok := readRegularCapped(settingsPath, 64<<10)
+	if !ok {
+		return false
+	}
+	parsed, err := ParseSettings(string(b))
+	return err == nil && parsed.Mode == ModeInRepo
+}
+
+// isInRepoTrackerViaGit is the git-backed fallback for isInRepoTracker (rev-parse HEAD, ls-files --stage, and ls-files --error-unmatch).
+func isInRepoTrackerViaGit(main string) bool {
 	trDir := filepath.Join(main, trackerFolder)
 	st, err := os.Lstat(trDir)
 	if err != nil || st.Mode()&fs.ModeSymlink != 0 || !st.IsDir() {
@@ -242,28 +313,7 @@ func isInRepoTracker(main string) bool {
 			return true
 		}
 	}
-	zDir := filepath.Join(main, "z-nile")
-	zSt, err := os.Lstat(zDir)
-	if err != nil || zSt.Mode()&fs.ModeSymlink != 0 || !zSt.IsDir() {
-		return false
-	}
-	settingsPath := filepath.Join(main, "z-nile", "settings.toml")
-	if !isRegularNoSymlink(filepath.Join(main, registryPath)) ||
-		!isRegularNoSymlink(filepath.Join(trDir, "next")) {
-		return false
-	}
-	if _, err := os.Lstat(settingsPath); errors.Is(err, fs.ErrNotExist) {
-		return true
-	}
-	if !isRegularNoSymlink(settingsPath) {
-		return false
-	}
-	b, ok := readRegularCapped(settingsPath, 64<<10)
-	if !ok {
-		return false
-	}
-	parsed, err := ParseSettings(string(b))
-	return err == nil && parsed.Mode == ModeInRepo
+	return inRepoLayoutOnDisk(main, trDir)
 }
 
 func isRegularNoSymlink(p string) bool {
