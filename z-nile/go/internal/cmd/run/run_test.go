@@ -78,7 +78,7 @@ func TestFormatUsageAndEffectiveCPU(t *testing.T) {
 	t.Parallel()
 
 	u := cmdrun.FormatUsage("no command given")
-	want := "bounded: no command given\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..129600, default 60)\n"
+	want := "bounded: no command given\nusage: ./zn run [--time S] [--cpu S] [--own-status] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..129600, default 60)\n"
 	if u != want {
 		t.Fatalf("FormatUsage = %q, want %q", u, want)
 	}
@@ -391,5 +391,33 @@ func TestRunDirectExecPathResolution(t *testing.T) {
 	})
 	if codeRel != 0 || relOut.String() != "from-cwd\n" {
 		t.Fatalf("relative slash command = (%d, out=%q, err=%q)", codeRel, relOut.String(), relErr.String())
+	}
+}
+
+func TestClassifyExitOwnStatus(t *testing.T) {
+	t.Parallel()
+
+	in := cmdrun.ClassifyInput{Command: "x", ExitCode: 1, EffectiveCPU: 100, CPUSeconds: 95}
+	if c := cmdrun.ClassifyExit(in); c.ExitCode != cmdrun.ExitCPULimit {
+		t.Fatalf("status 1 near the allowance without --own-status = %+v", c)
+	}
+	in.OwnStatus = true
+	if c := cmdrun.ClassifyExit(in); c.ExitCode != 1 || !strings.Contains(c.Stderr, "note:") {
+		t.Fatalf("status 1 near the allowance with --own-status = %+v", c)
+	}
+	in.ExitCode = 128 + int(syscall.SIGXCPU)
+	if c := cmdrun.ClassifyExit(in); c.ExitCode != cmdrun.ExitCPULimit {
+		t.Fatalf("SIGXCPU with --own-status = %+v", c)
+	}
+}
+
+func TestParseArgsOwnStatusTwiceRefused(t *testing.T) {
+	t.Parallel()
+
+	if _, err := cmdrun.ParseArgs([]string{"--own-status", "--own-status", "--", "true"}); err == nil || err.Error() != "--own-status given twice" {
+		t.Fatalf("err = %v", err)
+	}
+	if p, err := cmdrun.ParseArgs([]string{"--own-status", "--", "true"}); err != nil || !p.OwnStatus {
+		t.Fatalf("parsed = %+v, err = %v", p, err)
 	}
 }

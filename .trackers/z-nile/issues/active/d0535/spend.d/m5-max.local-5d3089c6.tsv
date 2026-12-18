@@ -1,0 +1,124 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-15 05:17	1 spec	0	0	test			18.901	32.490		18.901	tokens,ai
+2026-12-15 05:17	1 spec	0	0	test			1.632	1.150		1.632	tokens,ai
+2026-12-15 05:17	1 spec	0	0	test			1.636	1.160		1.636	tokens,ai
+2026-12-15 05:17	1 spec	0	0	test			1.826	1.420		1.826	tokens,ai
+2026-12-15 05:17	1 spec	0	0	test			1.631	1.130		1.631	tokens,ai
+2026-12-15 05:20	1 spec	0	0	test			16.506	14.510		16.506	tokens,ai
+2026-12-15 05:20	1 spec	0	0	test			2.681	1.380		2.681	tokens,ai
+2026-12-15 05:20	1 spec	0	0	test			1.645	1.190		1.645	tokens,ai
+2026-12-15 05:20	1 spec	0	0	test			1.863	1.420		1.863	tokens,ai
+2026-12-15 05:20	1 spec	0	0	test			1.630	1.150		1.630	tokens,ai
+2026-12-15 05:22	6 runs	0	0	other			69.527	331.960			tokens,ai
+2026-12-15 05:22	d0535: done gates its own diff, bounded --own-status, failed: recap; Go mirrors	109	55	build							tokens,wall,cpu,ai
+2026-12-15 05:29	73 specs	0	0	test			435.381	1663.910		435.381	tokens,ai
+2026-12-15 05:40	134 specs	0	0	test			585.425	2187.630		585.425	tokens,ai
+2026-12-15 05:45	8 specs	0	0	test			33.435	24.800		33.435	tokens,ai
+2026-12-15 05:45	4 runs	0	0	other			664.878	795.430			tokens,ai
+2026-12-15 05:46	d0535: keep the gate's --time pin and d0331's zz-execute paragraph	2	2	build							tokens,wall,cpu,ai
+2026-12-15 05:47	1 spec	0	0	test			24.507	19.090		24.507	tokens,ai
+2026-12-15 05:49	1 spec	0	0	test			137.397	101.980		137.397	tokens,ai
+2026-12-15 05:49	1 spec	0	0	test			2.664	1.360		2.664	tokens,ai
+2026-12-15 05:49	1 spec	0	0	test			2.859	1.390		2.859	tokens,ai
+2026-12-15 05:49	1 spec	0	0	test			2.890	1.380		2.890	tokens,ai
+2026-12-15 05:49	1 spec	0	0	test			1.853	1.240		1.853	tokens,ai
+2026-12-15 05:49	1 spec	0	0	test			2.046	1.510		2.046	tokens,ai
+2026-12-15 05:52	affected	0	0	test			153.917	1002.640		153.917	tokens,ai
+2026-12-15 05:53	3 runs	0	0	other			224.195	371.490			tokens,ai
+2026-12-15 16:17	1 spec	0	0	test			98.231	80.550		98.231	tokens,ai
+2026-12-15 16:18	3 runs	0	0	other			98.917	80.720			tokens,ai
+2026-12-15 16:20	1 spec	0	0	test			52.265	39.130		52.265	tokens,ai
+2026-12-15 16:20	1 spec	0	0	test			4.678	3.100		4.678	tokens,ai
+2026-12-15 16:20	1 spec	0	0	test			4.481	2.910		4.481	tokens,ai
+2026-12-15 16:21	1 spec	0	0	test			3.289	2.550		3.289	tokens,ai
+2026-12-15 16:21	1 spec	0	0	test			2.280	1.720		2.280	tokens,ai
+2026-12-15 16:22	1 spec	0	0	test			22.916	20.090		22.916	tokens,ai
+2026-12-15 16:22	1 spec	0	0	test			5.887	3.150		5.887	tokens,ai
+2026-12-15 16:22	1 spec	0	0	test			4.087	2.910		4.087	tokens,ai
+2026-12-15 16:22	1 spec	0	0	test			3.060	2.550		3.060	tokens,ai
+2026-12-15 16:22	1 spec	0	0	test			2.639	2.070		2.639	tokens,ai
+2026-12-15 16:22	1 spec	0	0	test			5.532	1.940		5.532	tokens,ai
+2026-12-15 16:24	1 spec	0	0	test			55.275	36.680		55.275	tokens,ai
+2026-12-15 16:24	1 spec	0	0	test			6.531	3.360		6.531	tokens,ai
+2026-12-15 16:24	1 spec	0	0	test			5.117	3.050		5.117	tokens,ai
+2026-12-15 16:24	1 spec	0	0	test			5.487	3.480		5.487	tokens,ai
+2026-12-15 16:24	1 spec	0	0	test			6.326	3.250		6.326	tokens,ai
+2026-12-15 16:24	1 spec	0	0	test			5.965	2.640		5.965	tokens,ai
+2026-12-15 16:24	1 spec	0	0	test			5.766	2.440		5.766	tokens,ai
+2026-12-15 16:25	1 spec	0	0	test			54.989	38.050		54.989	tokens,ai
+2026-12-15 16:26	1 spec	0	0	test			7.163	3.410		7.163	tokens,ai
+2026-12-15 16:26	1 spec	0	0	test			5.511	3.060		5.511	tokens,ai
+2026-12-15 16:26	1 spec	0	0	test			5.494	3.690		5.494	tokens,ai
+2026-12-15 16:26	1 spec	0	0	test			5.329	3.260		5.329	tokens,ai
+2026-12-15 16:27	7 runs	0	0	other			58.803	46.210			tokens,ai
+2026-12-15 16:27	d0535: done gate selects its own changes; bounded --own-status; failed: recap	99	55	build							tokens,wall,cpu,ai
+2026-12-15 16:28	1 spec	0	0	test			44.899	33.650		44.899	tokens,ai
+2026-12-15 16:28	1 spec	0	0	test			5.786	3.290		5.786	tokens,ai
+2026-12-15 16:28	1 spec	0	0	test			4.708	2.950		4.708	tokens,ai
+2026-12-15 16:28	1 spec	0	0	test			5.150	3.430		5.150	tokens,ai
+2026-12-15 16:28	1 spec	0	0	test			3.081	2.350		3.081	tokens,ai
+2026-12-15 16:30	static	0	0	test			120.882	922.610		120.882	tokens,ai
+2026-12-15 16:30	1 spec	0	0	test			2.696	1.990		2.696	tokens,ai
+2026-12-15 16:31	1 spec	0	0	test			3.075	2.210		3.075	tokens,ai
+2026-12-15 16:31	1 spec	0	0	test			2.662	1.920		2.662	tokens,ai
+2026-12-15 16:31	1 spec	0	0	test			4.312	3.540		4.312	tokens,ai
+2026-12-15 16:31	9 specs	0	0	test			22.222	22.050		22.222	tokens,ai
+2026-12-15 16:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-15 16:32	d0535: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-15 16:32	R0295: trace skeleton	0	0	code-review							tokens,wall,cpu,ai
+2026-12-15 16:33	3 specs	0	0	test			3.491	1.720		3.491	tokens,ai
+2026-12-15 16:34	3 specs	0	0	test			5.940	2.130		5.940	tokens,ai
+2026-12-15 16:34	3 specs	0	0	test			6.142	2.800		6.142	tokens,ai
+2026-12-15 16:35	affected	0	0	test			98.733	860.270		98.733	tokens,ai
+2026-12-15 16:35	1 spec	0	0	test			18.131	15.910		18.131	tokens,ai
+2026-12-15 16:35	1 spec	0	0	test			10.477	2.010		10.477	tokens,ai
+2026-12-15 16:35	1 spec	0	0	test			2.887	1.680		2.887	tokens,ai
+2026-12-15 16:35	1 spec	0	0	test			2.059	1.550		2.059	tokens,ai
+2026-12-15 16:36	1 spec	0	0	test			2.278	1.850		2.278	tokens,ai
+2026-12-15 16:36	2 specs	0	0	test			1.864	1.230		1.864	tokens,ai
+2026-12-15 16:36	1 spec	0	0	test			3.108	1.630		3.108	tokens,ai
+2026-12-15 16:36	2 specs	0	0	test			2.254	2.110		2.254	tokens,ai
+2026-12-15 16:36	2 specs	0	0	test			1.847	1.300		1.847	tokens,ai
+2026-12-15 16:38	40 specs	0	0	test			115.975	555.920		115.975	tokens,ai
+2026-12-15 16:42	68 specs	0	0	test			240.601	550.220		240.601	tokens,ai
+2026-12-15 16:43	11 runs	0	0	other			415.642	1142.370			tokens,ai
+2026-12-15 16:48	R0295: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-15 16:49	1 spec	0	0	test			6.378	3.430		6.378	tokens,ai
+2026-12-15 16:53	9 specs	0	0	test			133.647	224.670		133.647	tokens,ai
+2026-12-15 16:53	1 spec	0	0	test			8.432	6.840		8.432	tokens,ai
+2026-12-15 16:53	6 runs	0	0	other			240.514	286.080			tokens,ai
+2026-12-15 16:54	d0535: fix final-review-001 F1, F3, F4, F5; answer and escalate F2	155	14	code-review							tokens,wall,cpu,ai
+2026-12-15 16:54	1 spec	0	0	test			2.264	1.860		2.264	tokens,ai
+2026-12-15 16:54	1 spec	0	0	test			2.268	1.830		2.268	tokens,ai
+2026-12-15 16:54	2 runs	0	0	other			4.934	3.860			tokens,ai
+2026-12-15 16:54	d0535: mutants and log for review fixes	0	0	code-review							tokens,wall,cpu,ai
+2026-12-15 16:54	1 spec	0	0	test			17.503	15.400		17.503	tokens,ai
+2026-12-15 16:55	1 spec	0	0	test			3.088	1.780		3.088	tokens,ai
+2026-12-15 16:55	1 spec	0	0	test			2.068	1.510		2.068	tokens,ai
+2026-12-15 16:55	1 spec	0	0	test			2.486	1.990		2.486	tokens,ai
+2026-12-15 16:55	1 spec	0	0	test			2.056	1.500		2.056	tokens,ai
+2026-12-15 16:55	d0535: order the recap spec's watch file	1	1	code-review							tokens,wall,cpu,ai
+2026-12-15 16:55	1 spec	0	0	test			17.334	15.480		17.334	tokens,ai
+2026-12-15 16:55	1 spec	0	0	test			2.892	1.620		2.892	tokens,ai
+2026-12-15 16:55	1 spec	0	0	test			2.044	1.560		2.044	tokens,ai
+2026-12-15 16:55	1 spec	0	0	test			2.274	1.820		2.274	tokens,ai
+2026-12-15 16:55	1 spec	0	0	test			2.051	1.490		2.051	tokens,ai
+2026-12-15 16:57	static	0	0	test			119.000	875.690		119.000	tokens,ai
+2026-12-15 16:57	1 spec	0	0	test			2.287	1.650		2.287	tokens,ai
+2026-12-15 16:57	1 spec	0	0	test			2.484	1.920		2.484	tokens,ai
+2026-12-15 16:57	1 spec	0	0	test			2.259	1.730		2.259	tokens,ai
+2026-12-15 16:57	1 spec	0	0	test			4.142	3.480		4.142	tokens,ai
+2026-12-15 16:58	10 specs	0	0	test			18.772	19.260		18.772	tokens,ai
+2026-12-15 16:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-15 16:58	R0295: trace for the review fixes	0	0	code-review							tokens,wall,cpu,ai
+2026-12-15 18:10	1 run	0	0	other			0.201	0.010			tokens,ai
+2026-12-17 14:16	2 specs	0	0	test			31.818	26.700		31.818	tokens,ai
+2026-12-17 14:16	5 specs	0	0	test			13.198	1.320		13.198	tokens,ai
+2026-12-17 14:17	1 spec	0	0	test			12.990	1.390		12.990	tokens,ai
+2026-12-17 14:17	1 spec	0	0	test			2.443	1.180		2.443	tokens,ai
+2026-12-17 14:17	1 spec	0	0	test			1.422	1.150		1.422	tokens,ai
+2026-12-17 14:17	1 spec	0	0	test			1.630	1.180		1.630	tokens,ai
+2026-12-17 14:17	1 spec	0	0	test			1.424	1.170		1.424	tokens,ai
+2026-12-17 14:18	1 spec	0	0	test			8.320	1.310		8.320	tokens,ai
+2026-12-17 14:18	5 runs	0	0	other			70.862	46.260			tokens,ai
+2026-12-17 14:22	R0295: wire c0606/c0608 into d0535 depends_on and Overrides	0	0	code-review							tokens,wall,cpu,ai

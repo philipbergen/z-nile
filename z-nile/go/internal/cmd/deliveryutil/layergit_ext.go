@@ -454,11 +454,6 @@ func DoneSkipGate(raftID string, attempt int) string {
 	return fmt.Sprintf("done: %s blast-radius tree hash unchanged; skipping gate on attempt %d", raftID, attempt)
 }
 
-// DoneNeedsBase reports whether ./zn done's affected gate must pass --base <forkBase> (failing closed on empty digests).
-func DoneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface string) bool {
-	return forkBase != mergedOnto && !(forkSurface != "" && curSurface != "" && curSurface == forkSurface)
-}
-
 // DoneRetry decides the next action after a binding-commit push fails ("failed", "lost", "again", or "moved").
 func DoneRetry(mainMoved bool, attempt int, basesRestored bool) string {
 	if !mainMoved {

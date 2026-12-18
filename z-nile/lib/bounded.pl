@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 # The bounded runner (c0191): `./zn run [--time S] [--cpu S] [--] <command> [args...]` runs one command so that it
 # cannot outlive its limits, its caller or its parent. See z-nile/skills/zz-test/SKILL.md, "Bounded commands".
+#   --own-status  the command reports its own failures (a runner of many processes): a status 1 is its own, never read as the CPU limit
 #   --time S  wall-clock limit in seconds (default 60, at most 129600: 36 hours)
 #   --cpu S   CPU-time limit per process in seconds (`ulimit -t`, inherited by every child; at most 3600; default: --time, at most 3600). It only ever
 #             lowers the limit the caller already has: a caller under a lower one keeps it (a limit cannot be raised again)
@@ -22,14 +23,14 @@ my $LIB = dirname( abs_path($0) );    # z-nile/lib: cpu.sh, the one place a CPU 
 $SIG{CHLD} = 'DEFAULT';               # an ignored SIGCHLD (inherited) would make every waitpid fail
 
 sub usage {
-    print STDERR "bounded: $_[0]\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...]"
+    print STDERR "bounded: $_[0]\nusage: ./zn run [--time S] [--cpu S] [--own-status] [--report FILE] [--] <command> [args...]"
       . " (S: whole seconds, --time 1..$MAX_TIME, default $DEFAULT_TIME)\n";
     exit 2;
 }
 
 -d $LIB && -f "$LIB/cpu.sh"
   or do { print STDERR "bounded: $LIB/cpu.sh is missing: bounded.pl needs it beside it (the one place a CPU limit is lowered)\n"; exit 2 };
-my ( $time, $cpu, $report );
+my ( $time, $cpu, $report, $ownStatus );
 while ( @ARGV && $ARGV[0] =~ /^-/ ) {
     my $o = shift @ARGV;
     last if $o eq '--';
@@ -38,6 +39,11 @@ while ( @ARGV && $ARGV[0] =~ /^-/ ) {
         usage("--report needs a path") unless defined $path && $path ne '';
         usage("--report given twice")  if defined $report;
         $report = $path;
+        next;
+    }
+    if ( $o eq '--own-status' ) {
+        usage("--own-status given twice") if $ownStatus;
+        $ownStatus = 1;
         next;
     }
     usage("unknown option $o") unless $o eq '--time' || $o eq '--cpu';
@@ -170,12 +176,13 @@ if ($timedout) {
 # CPU limit: the kernel's SIGXCPU ends the process (status 128+24), and the Rokit shim turns that into a plain exit 1, so a
 # command is said to have been stopped by the limit only when it ended in one of those two ways having used 90% or more
 # of the allowance; any other status is the command's own, with a note when it came close (`times` sums the CPU of every
-# child, while the limit is per process)
+# child, while the limit is per process). A command that runs many processes and reports their failures itself (--own-status:
+# the gate, the spec runner, the watch net) opts out of the status-1 reading: each of its processes is under its own limit.
 my ( @names, @nums, %signo ) = ( split( ' ', $Config{sig_name} ), split( ' ', $Config{sig_num} ) );
 @signo{@names} = @nums;
 my $xcpu = 128 + ( $signo{XCPU} // 24 );
 if ( $code != 0 && $cu + $cs >= 0.9 * $effective ) {
-    if ( $code == 1 || $code == $xcpu ) {
+    if ( $code == $xcpu || ( $code == 1 && !$ownStatus ) ) {
         printf STDERR "bounded: stopped at the CPU limit (--cpu %d s, used %.1f s): %s\n", $effective, $cu + $cs, $ARGV[0];
         exit 125;
     }

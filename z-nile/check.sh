@@ -63,7 +63,7 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
     kzone_guard || exit 1
   fi
   set +e
-  perl "$root/z-nile/lib/bounded.pl" --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"
+  perl "$root/z-nile/lib/bounded.pl" --time 3600 --own-status -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"
   code=$?
   set -e
   exit "$code"
