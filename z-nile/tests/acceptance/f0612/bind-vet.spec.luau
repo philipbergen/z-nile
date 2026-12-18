@@ -5,6 +5,8 @@
 -- rejects forged binds, post-finish sequestered edits, or unvetted direct pushes with exit 5, while
 -- z-nile/bin/git keeps refusing and z-nile/engine/bindvet.luau is registered in light.PROTECTED.
 -- Requires only @lune/* and @tests/lib/* (z-design rule).
+-- c0524: the Luau engine is gone; bindvet is the Go internal/trackerstate/bindvet.go, protected as part of the
+-- z-nile/go/ folder, and the real-done fixture's z-nile/ change is a plain file (no .luau may sit in z-nile/engine/).
 local fakecli = require("@tests/lib/fakecli")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -137,7 +139,7 @@ local function harness(): fakecli.Harness
 			"Real done member change",
 			"R0015"
 		)
-			.. "### Touched modules\n- `z-nile/engine/real_done_probe.luau`\n\n## Acceptance criteria\n- AC1: real done fixture passes\n",
+			.. "### Touched modules\n- `z-nile/real_done_probe.md`\n\n## Acceptance criteria\n- AC1: real done fixture passes\n",
 		[".trackers/z-nile/issues/active/c0025/check.sh"] = table.concat({
 			"#!/usr/bin/env bash",
 			'HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"',
@@ -416,7 +418,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 		fixture.git(h.f.other, { "pull", "-q", "--ff-only", "origin", "main" })
 		local wt = mustIn(h.f.other, { "worktree", "R0015" }, "worktree R0015")
 		mustIn(wt, { "start", "R0015" }, "start R0015")
-		fs.writeFile(`{wt}/z-nile/engine/real_done_probe.luau`, "--!strict\nreturn 1\n")
+		fs.writeFile(`{wt}/z-nile/real_done_probe.md`, "real done probe\n")
 		mustIn(wt, { "commit", "-m", "implement c0025", "--time", "1" }, "commit c0025")
 		mustIn(wt, { "finish", "c0025" }, "finish c0025")
 		seal.trace(wt, "R0015")
@@ -764,11 +766,10 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 			t.expect(has(fs.readFile(`{h.fakes}/wrap-err.txt`), "not tracker state")).toBe(true)
 			t.expect(fixture.git(h.f.origin, { "rev-parse", "main" })).toBe(beforeMain)
 
-			-- Guard module bindvet.luau must be registered as light-protected in both Luau and Go.
-			local lightLuau = fs.readFile(`{TOP}/z-nile/engine/light.luau`)
+			-- Guard module bindvet must be registered as light-protected: the Go bindvet sits in the protected z-nile/go/.
 			local readyGo = fs.readFile(`{TOP}/z-nile/go/internal/cmd/deliveryutil/readycheck.go`)
-			t.expect(has(lightLuau, "z-nile/engine/bindvet.luau")).toBe(true)
-			t.expect(has(readyGo, "z-nile/engine/bindvet.luau")).toBe(true)
+			t.expect(fs.isFile(`{TOP}/z-nile/go/internal/trackerstate/bindvet.go`)).toBe(true)
+			t.expect(has(readyGo, '"z-nile/go/"')).toBe(true)
 		end
 	)
 end)

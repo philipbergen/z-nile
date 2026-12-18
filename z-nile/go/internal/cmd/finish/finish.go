@@ -4,6 +4,7 @@ package finish
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -299,7 +300,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 					if gateHit {
 						stepOk = true
 					} else {
-						stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", "run", "z-nile/watch-check")
+						stepOk = deliveryutil.RunTrackerStage(ctx, e, []string{"watch-check"})
 					}
 				case "zn-help":
 					_, hErr, hCode, herr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "./zn", "--help")
@@ -310,8 +311,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 				case "spec":
 					if step.Path != "" {
 						rel := strings.TrimPrefix(step.Path, "z-nile/")
-						stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr,
-							"lune", "run", "z-nile/specs", "--", "run", "--project", "z-nile", "--out", preflightOut, "--", rel)
+						stepOk = deliveryutil.RunSpecs(ctx, e, []string{"--project", "z-nile", "--out", preflightOut, "--", rel})
 					}
 				}
 				if !stepOk {
@@ -328,9 +328,8 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 			fmt.Fprintln(e.Stdout, "finish: inside a spec run, so the affected specs are skipped")
 		} else {
 			for _, project := range tracker.Registry.Projects {
-				argv := append([]string{"run", "z-nile/affected", "--", "--project", project.Name, "--own-acceptance"}, paths...)
-				lOut, lErr, lCode, lerr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "lune", argv...)
-				if lerr != nil || lCode != 0 {
+				lOut, lErr, lOK := deliveryutil.OwnAcceptanceSpecs(ctx, e, project.Name, paths)
+				if !lOK {
 					_ = os.Remove(resultsAbs)
 					cleanupScratch()
 					return stateutil.CLIFailf("affected failed: %s", lErr)
@@ -342,8 +341,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 				}
 				remaining, satisfied := deliveryutil.PreflightSplit(specs, greenPreflight, homePrefix)
 				if len(remaining) > 0 {
-					runArgs := append([]string{"run", "z-nile/specs", "--", "run", "--project", project.Name, "--out", resultsRel, "--"}, remaining...)
-					sOk, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", runArgs...)
+					sOk := deliveryutil.RunSpecs(ctx, e, append([]string{"--project", project.Name, "--out", resultsRel, "--"}, remaining...))
 					if !sOk {
 						_ = os.Remove(resultsAbs)
 						cleanupScratch()
@@ -579,9 +577,11 @@ func gateReceiptEarned(ctx context.Context, e guardutil.Env, gateInput proofcach
 		fmt.Fprintf(e.Stdout, "proof-cache: no gate receipt: the gate runs %d specs finish did not pass (%s)\n", len(missing), strings.Join(firstOf(missing, 5), ", "))
 		return false
 	}
-	for _, args := range proofcache.TrackerStageArgs("") {
-		if _, _, code, err := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "lune", args...); err != nil || code != 0 {
-			fmt.Fprintf(e.Stdout, "proof-cache: no gate receipt: %s fails\n", args[1])
+	for _, args := range proofcache.TrackerStageCommands("") {
+		quiet := e
+		quiet.Stdout, quiet.Stderr = io.Discard, io.Discard
+		if !deliveryutil.RunTrackerStage(ctx, quiet, args) {
+			fmt.Fprintf(e.Stdout, "proof-cache: no gate receipt: z-nile/%s fails\n", args[0])
 			return false
 		}
 	}

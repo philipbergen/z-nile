@@ -357,3 +357,35 @@ func TestLoadAndRun(t *testing.T) {
 		t.Errorf("Load with isolated env: %v %q", err, res.Problems)
 	}
 }
+
+// c0524: after the cutover there is no engine and no lib/bounded.pl: every command of the real commands.go is Go, and
+// the engine, lib and scripts counts are 0 lines.
+func TestAfterTheCutoverEveryCommandIsGo(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	commands, err := os.ReadFile(filepath.Join("..", "..", "..", "cmd", "zn", "commands.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, root, "z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(t, root, "z-nile/go/cmd/zn/commands.go", string(commands))
+	gitEnv := gittest.Env(t)
+	res, err := LoadEnv(ctx, gitEnv, root, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(ParseGoCommands(string(commands)))
+	if n != 84 {
+		t.Errorf("commands.go lists %d commands, want 84", n)
+	}
+	for _, c := range res.LineCounts {
+		if c.Files != 0 || c.Lines != 0 {
+			t.Errorf("%+v: want 0 files and 0 lines", c)
+		}
+	}
+	var out, errOut bytes.Buffer
+	env := guardutil.Env{RepoRoot: root, Environ: gitEnv, Stdout: &out, Stderr: &errOut}
+	if code := Run(ctx, env, nil); code != 0 || !strings.HasPrefix(out.String(), fmt.Sprintf("Commands (%d Go, 0 Luau):\n", n)) {
+		t.Errorf("exit %d: %s%s", code, out.String(), errOut.String())
+	}
+}

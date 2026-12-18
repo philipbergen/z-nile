@@ -48,6 +48,7 @@ func TestInstallRootWritesSystemBin(t *testing.T) {
 	sysBin := filepath.Join(dir, "usr", "local", "bin", "zn")
 	var out, errOut bytes.Buffer
 	d := deps{
+		hasAssets:  func() bool { return true },
 		env:        []string{"HOME=" + filepath.Join(dir, "root"), "PATH=/usr/local/bin:/usr/bin:/bin"},
 		stdout:     &out,
 		stderr:     &errOut,
@@ -92,6 +93,7 @@ func TestInstallUserWritesLocalBinAndPathWarning(t *testing.T) {
 	t.Run("warns when /usr/local/bin precedes ~/.local/bin", func(t *testing.T) {
 		var out, errOut bytes.Buffer
 		d := deps{
+			hasAssets:  func() bool { return true },
 			env:        []string{"HOME=" + home, "PATH=/usr/local/bin:" + userBinDir + ":/usr/bin"},
 			stdout:     &out,
 			stderr:     &errOut,
@@ -115,6 +117,7 @@ func TestInstallUserWritesLocalBinAndPathWarning(t *testing.T) {
 	t.Run("silent when ~/.local/bin precedes /usr/local/bin", func(t *testing.T) {
 		var out, errOut bytes.Buffer
 		d := deps{
+			hasAssets:  func() bool { return true },
 			env:        []string{"HOME=" + home, "PATH=" + userBinDir + ":/usr/local/bin:/usr/bin"},
 			stdout:     &out,
 			stderr:     &errOut,
@@ -225,6 +228,7 @@ func TestRefreshNeverWritesSystemBinaryOwnedByRootOrOtherUser(t *testing.T) {
 		var errOut bytes.Buffer
 		rebuilt := false
 		d := deps{
+			hasAssets:  func() bool { return true },
 			env:        []string{"HOME=" + home, "PATH=/usr/bin:/bin"},
 			stderr:     &errOut,
 			getuid:     func() int { return 501 },
@@ -275,6 +279,7 @@ func TestRefreshSkipsNoticeWhenSystemBinaryMatchesOriginMain(t *testing.T) {
 	}
 	var errOut bytes.Buffer
 	d := deps{
+		hasAssets:  func() bool { return true },
 		env:        []string{"HOME=" + home, "PATH=/usr/bin:/bin"},
 		stderr:     &errOut,
 		getuid:     func() int { return 501 },
@@ -332,6 +337,7 @@ func TestInstallRootFromUserBinRebuildsFromOriginMain(t *testing.T) {
 	var out, errOut bytes.Buffer
 	var rebuiltTop, rebuiltCommit, rebuiltOut string
 	d := deps{
+		hasAssets:  func() bool { return true },
 		env:        []string{"HOME=" + home, "PATH=" + filepath.Dir(userBin) + ":/usr/local/bin:/usr/bin"},
 		stdout:     &out,
 		stderr:     &errOut,
@@ -384,5 +390,60 @@ func TestParseVersionCommit(t *testing.T) {
 				t.Fatalf("parseVersionCommit(%q) = %q, want %q", c.out, got, c.want)
 			}
 		})
+	}
+}
+
+// c0524: a checkout's zn carries no assets, so install never copies it: it builds origin/main's zn with origin/main's
+// znbuild.sh onto the target, and refuses (exit 4) a checkout with no origin/main holding znbuild.sh.
+func TestInstallFromACheckoutBuildsOriginMain(t *testing.T) {
+	t.Parallel()
+	dir := resolved(t)
+	repo := filepath.Join(dir, "repo")
+	gitOut(t, dir, "init", "-q", "-b", "main", repo)
+	if err := os.MkdirAll(filepath.Join(repo, "z-nile", "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "z-nile", "lib", "znbuild.sh"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, repo, "add", "-A")
+	gitOut(t, repo, "commit", "-q", "-m", "seed znbuild")
+	home := filepath.Join(dir, "home")
+	userBin := filepath.Join(home, ".local", "bin", "zn")
+	self := filepath.Join(repo, ".cache", "bin", "zn")
+	var errOut bytes.Buffer
+	var rebuilt []string
+	d := deps{
+		hasAssets:  func() bool { return false },
+		env:        []string{"HOME=" + home, "PATH=" + filepath.Dir(userBin) + ":/usr/local/bin:/usr/bin"},
+		stdout:     &bytes.Buffer{},
+		stderr:     &errOut,
+		getuid:     func() int { return 501 },
+		executable: func() (string, error) { return self, nil },
+		sysBinPath: filepath.Join(dir, "usr", "local", "bin", "zn"),
+		cwd:        func() (string, error) { return repo, nil },
+		shimTop:    repo,
+		rebuildZn: func(top, commit, dst string) error {
+			rebuilt = append(rebuilt, top, commit, dst)
+			return nil
+		},
+	}
+	if code := runInstall(d, nil); code != exitRefused || !strings.Contains(errOut.String(), "no origin/main") || rebuilt != nil {
+		t.Fatalf("no origin: exit %d, rebuilt %v, stderr %q", code, rebuilt, errOut.String())
+	}
+	origin := filepath.Join(dir, "origin.git")
+	gitOut(t, dir, "init", "--bare", "-q", "-b", "main", origin)
+	gitOut(t, repo, "remote", "add", "origin", origin)
+	gitOut(t, repo, "push", "-q", "-u", "origin", "main")
+	want := gitStdout(t, repo, "log", "-1", "--format=%H", "origin/main", "--", "z-nile")
+	errOut.Reset()
+	if code := runInstall(d, nil); code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	if len(rebuilt) != 3 || rebuilt[0] != repo || rebuilt[1] != want || rebuilt[2] != userBin {
+		t.Fatalf("rebuilt %v, want [%s %s %s]", rebuilt, repo, want, userBin)
+	}
+	if _, err := os.Stat(userBin); err == nil {
+		t.Error("the checkout's own zn was copied")
 	}
 }

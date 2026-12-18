@@ -1,0 +1,38 @@
+# R0319 final-refute-001: answers to final-review-001
+
+- F1: fixed 3fe6ea548: the Q1 A ruling's class is applied to every promoted spec it did not list that read a deleted file (guess G20), each kept case by case; consequences: check.sh's static cache now turns on in any fixture with a runnable ./zn, and four pins retire; both are checked below.
+  - Specs narrowed:
+    - The list specs c0060/retrofit, c0302/fixtures and c0172/narrowed drop the rows of retired files.
+    - The digest pins c0172/narrowed and c0447/overrides follow their narrowed targets.
+    - c0613/gate-proof-cache and c0614/{home-static-cache,luau-incremental} name the Go caches. `z-nile/check.sh` now keys its static cache on `-x ./zn`, as its proof cache already was. It used to key on the Go source folder, which these fixtures strip, so the gate fell back to whole folders.
+    - c0500/isolated-pins and c0500/tooling-specs run checks of one Go lineup driver. The driver moved out of promoted-specs into `c0500/lineup.luau`, and gained the Go forms of the six deleted tooling lineup specs: each check holds the cases that read the root `.models.toml`.
+    - c0474/review-table-checks reads that driver's models-review-table check. It was a sixteenth spec of the same kind: a static sweep for literal paths of deleted files found it.
+    - c0322/expectation pins the same expectation in `spendutil/ported_test.go`.
+    - tooling/slow-tier counts the 65 rows slow.tsv keeps (its count case renamed).
+  - Pins retired: c0266/pinned, c0283/overrides, c0371/uses-module and c0572/overrides-pinned were whole-file or structural pins whose only subject is a retired file.
+  - AC8's lists and c0524's `Overrides:` name all of them.
+  - Consequences, in full:
+    - The `check.sh` change turns the static cache on in any fixture whose `./zn` is runnable. The 23 specs that drive the gate with `--static` or `--affected` pass (106 cases), as do the three cache specs.
+    - The narrowed and retired set, the AC8 guard and the other candidates the sweep found pass:
+      - 14 files, 30 cases.
+      - The sweep's candidates: c0115, c0520, c0521/reap-cmd, c0549, c0557 ×5, c0581/suspend, f0507/unit, speccache-regressions, watchcmd-multi.
+    - `./zn watch-check` and `./zn reach-check` pass.
+    - Retiring the four pins is a scope call the owner sees as G20 at approval.
+- F2: fixed 1348479a4: the facts encoders refuse a string that is not valid UTF-8 and leave the earlier file in place, as the Luau encoder did; consequences: a title with bad bytes now fails the refresh instead of writing it. TestFactsRefuseInvalidUTF8 holds the rule, and f0481/refresh-approvals passes 1/1.
+- F3: fixed 9fc7e72d3: `gittest.Env` drops the session's gate switches and cache folders: ZN_PROOF_CACHE(_DIR), ZN_STATIC_CACHE(_DIR), ZN_GO_TEST_CACHE, ZN_LUAU_SPECS, ZN_MUTANTS, ZN_LESSONS_HARVEST and ZN_PRE_CODE_APPROVAL; consequences: a test that wants one of them must set it itself. Two new round-trip tests failed with the old helper and pass with `ZN_PROOF_CACHE=off ZN_STATIC_CACHE=off` exported. proofcache, staticcache and gittest are ok.
+- F4: fixed e6caf9b57: `c0524.md`'s Verification log copies each owner ruling word for word, with its date and source file (Q1–Q4 from answered-1.md, Q5 and Q6 from answered-2.md). It lists, one by one, the six sequestered changes no ruling covers, F1's included. PR #1396's description names the same; consequences: the guard is not touched beyond F1's entries, and `./zn approve c0524 --check` still fails until the owner approves the changed contract. That approval is the owner's alone, so F4 goes under `## Open to the human` when the review settles.
+- F5: fixed 908fd1f2c: reach-check fails closed on a symlink, or on a folder it cannot read, under the folders it walks: "is a symlink, which the check does not follow" or "cannot be read, so it cannot be checked"; consequences: a checkout that links a folder under z-nile now fails the check where it passed. None exists in the tree: `./zn reach-check` passes, and the porttest reach-check goldens are unchanged. TestALinkOrAnUnreadableFolderFailsClosed failed first and passes now.
+- F6: refuted: the design allows exactly this. `c0524.md` Maintainability says "Each format still has one reader per language side: `[gate]` in Go (`internal/host/settings.go`) and in the test harness (`z-nile/tests/lib/testsettings.luau`), as `projects.toml` has `internal/projects` and `testprojects.luau` since `c0557`; the done-tree rules stay with their Luau owners (G9)". G9 (approved) moves the done-tree check into the test harness. Its readers went with it unchanged: they are the harness side's one reader of each format, not a second Go-side reader. c0613/done-proof-reuse (2/2) holds the rules end to end through `./zn done`. The reviewer's own consequence (Go-parsed facts would widen the JSON input and need a Luau-side shape check) is why the design kept them there. The reviewer was right that no guess named the readers themselves, so G21 now does.
+- F7: fixed f3d8674e2: the light path protects `z-nile/lib/gobuild.sh`, `znbuild.sh` and `goenv.sh`; consequences: an easy ticket touching how `./zn` is built now needs a full design. TestLightProtectsTheEngineBuild failed first, and deliveryutil is ok.
+- F8: fixed f3d8674e2: guesses G13 to G19 record the build's judgement calls, and the E9 deviations sit in the log with a pointer to them; consequences: none beyond the record, since the owner sees them at approval.
+- F9: fixed f3d8674e2: the stale engine references are gone; consequences: a checkout whose template sits only at the old engine place now errors (checked below).
+  - `board` has one template path: `TemplatePath`. The fallback and the io/fs import are gone, and TestTemplateHasOnePlace replaces TestTemplateFallback.
+  - README.html's two engine rows become one `z-nile/go` row.
+  - fence.sh's comment no longer points at the deleted replace-file script.
+  - Consequences, in full: the board and porttest tests are ok, and so is c0118/docs (4/4).
+- F10: refuted: the exit-1 verdict is the CPU limit's own signature, kept on purpose and pinned.
+  - The merge base's `z-nile/lib/bounded.pl:170` says: "the kernel's SIGXCPU ends the process (status 128+24), and the Rokit shim turns that into a plain exit 1". `zn run` keeps that rule (run.go:195-199).
+  - c0521/run-cmd.spec.luau:125-131 pins exit 1 or 152 at ≥ 90% CPU as 125 ("stopped at the CPU limit").
+  - run_test.go's c4 pins the exact message for exit 1.
+  - Keeping the verdict for SIGXCPU only, as recommended, would report a real limit hit through the Rokit shim as a plain failure. That is the wrong cause, the other way round.
+  - The classification predates this raft, as the reviewer notes. This raft changes neither it nor the pins.

@@ -1,7 +1,8 @@
 --!strict
 -- f0480 AC1: z-nile/lib/znbuild.sh builds a static executable with mode 0755 carrying znlive,
--- z-nile/app/index.html, z-nile/app/live.js and z-nile/lib/bounded.pl, and zn run / zn live / zn app
--- behave the same as ./zn run / ./zn live / ./zn app.
+-- z-nile/app/index.html and z-nile/app/live.js, and zn run / zn live / zn app behave the same as
+-- ./zn run / ./zn live / ./zn app. c0524: `zn run` is native Go (the Perl bounded runner is gone) and the
+-- build embeds only static assets; both cases run with the source checkout deleted.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -60,7 +61,7 @@ return t.spec("f0480 AC1 zn embeds znlive, app assets and bounded.pl", function(
 		process.exec("git", { "init", "-q", "-b", "main", src })
 		zn.commit(src, "seed payload", "f0480-payload")
 
-		local built = zn.build("payload", zn.hostLuneArgs(), src, home)
+		local built = zn.build("payload", {}, src, home)
 		if not built.ok then
 			error(`znbuild.sh failed ({built.code}): {built.stderr}`, 2)
 		end
@@ -107,7 +108,7 @@ return t.spec("f0480 AC1 zn embeds znlive, app assets and bounded.pl", function(
 		process.exec("git", { "init", "-q", "-b", "main", src })
 		zn.commit(src, "seed live", "f0480-payload")
 
-		local built = zn.build("payload-live", zn.hostLuneArgs(), src, home)
+		local built = zn.build("payload-live", {}, src, home)
 		if not built.ok then
 			error(`znbuild.sh failed ({built.code}): {built.stderr}`, 2)
 		end

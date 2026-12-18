@@ -2,13 +2,16 @@ package stateutil
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
+	"znile/internal/assets"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/projects"
@@ -144,9 +147,20 @@ var (
 	problemComment = regexp.MustCompile(`(?s)## Problem\n<!--.*?-->`)
 )
 
-// RenderTemplateFile reads repo-relative template path under dir and renders it with vars.
+// Templates reads a template the binary carries (assets.Template; a test stands in for a build without them).
+var Templates = assets.Template
+
+// RenderTemplateFile reads repo-relative template path under dir and renders it with vars. A template of TemplatesDir
+// that dir does not hold (a host's tracker, whose z-nile/ is data only) is read from the templates the binary carries.
 func RenderTemplateFile(dir, relPath string, vars map[string]string) (string, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(relPath)))
+	if errors.Is(err, fs.ErrNotExist) {
+		if rel, ok := strings.CutPrefix(relPath, TemplatesDir+"/"); ok {
+			if b, found := Templates(rel); found {
+				raw, err = b, nil
+			}
+		}
+	}
 	if err != nil {
 		return "", EngineErr(err)
 	}

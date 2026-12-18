@@ -635,8 +635,9 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 					})
 				}
 				if proofcache.VerifyStagedDoneTree(ctx, e.RepoRoot, e.Environ, land, landRaftProjName, landReg, landExtra, doneMemberInfos) {
-					// the done tree's own rules, evaluated by the Luau check from this tree (R0310 final-review-001 F3, F5)
-					valOK, valSaid := proofcache.ValidateDoneInTree(ctx, e.RepoRoot, e.Environ, proofcache.DoneValidateInput{
+					// the done tree's check, in Go, with the harness's rules evaluated from this tree (R0310 final-review-001
+					// F3, F5; R0319 final-review-001 F6)
+					valOK, valSaid := deliveryutil.ValidateDoneTree(ctx, e.RepoRoot, e.Environ, proofcache.DoneValidateInput{
 						Root:         ".",
 						Project:      landRaftProjName,
 						Home:         landRaftHome,
@@ -657,12 +658,12 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 					// a receipt's key leaves the tracker's non-Luau files out, and the gate's tracker stages read them: they
 					// run on the done tree as the gate would (R0310 final-review-001 F2, F7); this path is taken only when main's
 					// surface did not move, where the gate would take no --base (final-review-002 F5)
-					for _, stageArgs := range proofcache.TrackerStageArgs("") {
-						if ok, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", stageArgs...); !ok {
+					for _, stageArgs := range proofcache.TrackerStageCommands("") {
+						if !deliveryutil.RunTrackerStage(ctx, e, stageArgs) {
 							if rerr := rollback(); rerr != nil {
 								return rerr
 							}
-							return stateutil.CLIFailf("%s fails on the done tree (rolled back); fix and retry done%s", strings.TrimPrefix(stageArgs[1], "z-nile/"), deliveryutil.RestackHint(landing.ID))
+							return stateutil.CLIFailf("%s fails on the done tree (rolled back); fix and retry done%s", stageArgs[0], deliveryutil.RestackHint(landing.ID))
 						}
 					}
 					fmt.Fprintf(e.Stdout, "done: %s proof receipt matched (%s); verified done/ paths and promoted acceptance specs without re-running gate\n", landing.ID, landGateKey[:12])

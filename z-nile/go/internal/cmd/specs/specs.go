@@ -25,9 +25,6 @@ import (
 	"znile/internal/watchmap"
 )
 
-// lockHeld is the runner's exit code when another suite of this checkout holds its lock: nothing ran.
-const lockHeld = 75
-
 // CaseResult is one case of a spec file.
 type CaseResult struct {
 	Name string
@@ -48,6 +45,10 @@ type Record struct {
 func ValidRecord(raw map[string]any, file string) (*Record, bool) {
 	loaded, isBool := raw["loaded"].(bool)
 	cases, isList := raw["cases"].([]any)
+	if empty, isObject := raw["cases"].(map[string]any); isObject && len(empty) == 0 {
+		// Lune encodes an empty table as {}: a suspended spec's record (tests/lib/suspend.luau) has no cases (c0524)
+		cases, isList = nil, true
+	}
 	if raw["file"] != file || !isBool || !isList {
 		return nil, false
 	}
@@ -221,9 +222,6 @@ func runSpecs(ctx context.Context, env guardutil.Env, home string, files []strin
 			return nil, 1, err // it never started, or its output could not be passed on
 		}
 		code = cmd.ProcessState.ExitCode()
-	}
-	if code == lockHeld {
-		return nil, lockHeld, nil
 	}
 	recorded, ok := readResults(results)
 	if !ok {

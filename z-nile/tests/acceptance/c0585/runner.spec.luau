@@ -1,8 +1,8 @@
 --!strict
--- c0585 AC1: `./zn run` (z-nile/lib/bounded.pl) takes a wall-clock limit of up to 129600 seconds (36 hours) and refuses
+-- c0585 AC1: `./zn run` (the Go zn, c0524) takes a wall-clock limit of up to 129600 seconds (36 hours) and refuses
 -- 129601 naming the new range, while `--cpu` keeps its cap of 3600 and an omitted `--cpu` takes `--time` only up to
 -- 3600; the PreToolUse hook's refusals name the new limit. Nothing here waits for a limit: every command ends at once.
--- Requires only @tests/lib/* and @lune/*; z-nile is reached only through `./zn` and `lune run`.
+-- Requires only @tests/lib/* and @lune/*; z-nile is reached only through `./zn`.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -84,7 +84,7 @@ return t.spec("c0585 AC1 the bounded runner's 36-hour wall-clock limit", functio
 			cwd = TOP,
 			tool_input = { command = "while true; do sleep 20; done", run_in_background = true },
 		})
-		local r = process.exec("lune", { "run", `{TOP}/z-nile/guard-bash` }, {
+		local r = process.exec(ZN, { "guard-bash" }, {
 			cwd = TOP,
 			env = { ZN_CHECKOUT = TOP },
 			stdio = { stdin = payload },

@@ -98,12 +98,13 @@ local function initRepo(dir: string, registry: string)
 	commit(dir, "seed")
 end
 
+-- c0524: z-nile's tools are the fixture's own Go `./zn` (roots, affected, watch-check, specs), not `lune run z-nile/*`
 local function runRoots(dir: string, args: { string }): (boolean, string)
-	local argv = { "run", "z-nile/roots", "--" }
+	local argv = { "roots" }
 	for _, a in args do
 		table.insert(argv, a)
 	end
-	local r = process.exec("lune", argv, { cwd = dir })
+	local r = process.exec(`{dir}/zn`, argv, { cwd = dir })
 	return r.ok, r.stdout .. r.stderr
 end
 
@@ -118,11 +119,11 @@ local function runZn(dir: string, cwdRel: string, args: { string }): (boolean, s
 end
 
 local function runAffected(dir: string, args: { string }): (boolean, string)
-	local argv = { "run", "z-nile/affected", "--" }
+	local argv = { "affected" }
 	for _, a in args do
 		table.insert(argv, a)
 	end
-	local r = process.exec("lune", argv, { cwd = dir })
+	local r = process.exec(`{dir}/zn`, argv, { cwd = dir })
 	return r.ok, r.stdout .. r.stderr
 end
 
@@ -251,12 +252,12 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 			write(dir, "pickman/tests/unit/p.spec.luau", "--!strict\nreturn { name = 'p', cases = {} }\n")
 			write(dir, "pickman/tests/unit/p.watch.txt", "pickman/src/p.luau\n")
 			write(dir, "z-nile/tests/tooling/z.spec.luau", "--!strict\nreturn { name = 'z', cases = {} }\n")
-			write(dir, "z-nile/tests/tooling/z.watch.txt", "z-nile/engine/projects.luau\n")
+			write(dir, "z-nile/tests/tooling/z.watch.txt", "z-nile/check.sh\n")
 			fixture.git(dir, { "add", "-A" })
 			commit(dir, "add root spec and helper")
 
 			-- Missing watch file under root tests/ fails watch-check before bootstrap
-			local wcBad = process.exec("lune", { "run", "z-nile/watch-check" }, { cwd = dir })
+			local wcBad = process.exec(`{dir}/zn`, { "watch-check" }, { cwd = dir })
 			t.expect(wcBad.ok).toBe(false)
 			t.expect(has(wcBad.stdout .. wcBad.stderr, "tests/unit/root.spec.luau")).toBe(true)
 
@@ -271,7 +272,7 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 			t.expect(has(rootWatch, "z-nile/")).toBe(false)
 
 			-- watch-check passes once root watch file is written
-			local wc = process.exec("lune", { "run", "z-nile/watch-check" }, { cwd = dir })
+			local wc = process.exec(`{dir}/zn`, { "watch-check" }, { cwd = dir })
 			t.expect(wc.ok).toBe(true)
 
 			-- Static ownership: root code/docs/tracker -> app only; named -> named only; shared -> ALL; .claude -> z-nile
@@ -340,8 +341,9 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 					'return t.spec("root runner", function(it)',
 					'\tit("runs at repository root with root .cache", function()',
 					'\t\tt.expect(string.match(process.cwd, "/ac4%-with%-root/?$") ~= nil).toBe(true)',
-					'\t\tfs.writeDir(".cache/f0490-root-probe")',
-					'\t\tfs.writeFile(".cache/f0490-root-probe/ok", "1")',
+					-- a file at the top of .cache: the runner's fixture cleanup (c0610) removes the folders a passing
+					-- spec names under .cache, never a file
+					'\t\tfs.writeFile(".cache/f0490-root-probe.ok", "1")',
 					"\tend)",
 					"end)",
 					"",
@@ -375,13 +377,13 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 			local rRootOut = rRoot.stdout .. rRoot.stderr
 			t.expect(rRoot.ok).toBe(true)
 			t.expect(has(rRootOut, "1 passed, 0 failed, 1 spec files")).toBe(true)
-			t.expect(fs.isFile(`{dir}/.cache/f0490-root-probe/ok`)).toBe(true)
+			t.expect(fs.isFile(`{dir}/.cache/f0490-root-probe.ok`)).toBe(true)
 			t.expect(fs.isFile(`{dir}/.cache/.git`)).toBe(true)
 
-			-- z-nile/specs -- run --project app --all works without root tests/run.luau
+			-- ./zn specs run --project app --all works without root tests/run.luau
 			local rSpecs = process.exec(
-				"lune",
-				{ "run", "z-nile/specs", "--", "run", "--project", "app", "--all" },
+				`{dir}/zn`,
+				{ "specs", "run", "--project", "app", "--all" },
 				{ cwd = dir }
 			)
 			t.expect(rSpecs.ok).toBe(true)
@@ -397,9 +399,11 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 			t.expect(has(rDocs.stdout .. rDocs.stderr, "is no project's home")).toBe(true)
 
 			-- check.sh --project app --plan includes root specs, .trackers/__root__, and root src in Lune types (not Roblox types without default.project.json)
+			-- (--full: an affected plan on a clean tree formats and lints only the changed files, none, since the static
+			-- cache's luau-targets; the full plan names the project's folders)
 			local rPlan = process.exec(
 				"bash",
-				{ "z-nile/check.sh", "--project", "app", "--plan" },
+				{ "z-nile/check.sh", "--project", "app", "--full", "--plan" },
 				{ cwd = dir }
 			)
 			local planOut = rPlan.stdout .. rPlan.stderr
@@ -453,11 +457,11 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 			local calls = if fs.isFile(stubLog) then fs.readFile(stubLog) else ""
 			t.expect(has(calls, "rojo|")).toBe(false)
 
-			-- z-nile/specs -- run --project app --all also succeeds cleanly when root tests/ is absent
+			-- ./zn specs run --project app --all also succeeds cleanly when root tests/ is absent
 			fs.removeDir(`{dir}/tests`)
 			local rNoTests = process.exec(
-				"lune",
-				{ "run", "z-nile/specs", "--", "run", "--project", "app", "--all" },
+				`{dir}/zn`,
+				{ "specs", "run", "--project", "app", "--all" },
 				{ cwd = dir }
 			)
 			t.expect(rNoTests.ok).toBe(true)
@@ -531,7 +535,7 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 	it(
 		"AC7: real repository registers no root project and docs describe optional .trackers/__root__",
 		function()
-			local r = process.exec("lune", { "run", "z-nile/roots", "--", "--projects" }, { cwd = TOP })
+			local r = process.exec(`{TOP}/zn`, { "roots", "--projects" }, { cwd = TOP })
 			t.expect(r.ok).toBe(true)
 			for line in string.gmatch(r.stdout, "[^\n]+") do
 				local parts = string.split(line, "\t")

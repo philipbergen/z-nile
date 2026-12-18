@@ -79,13 +79,14 @@ return t.spec("c0572 dispatch stall and tool timeout defaults", function(it)
 	it(
 		"models.luau and guardutil/models.go default constants match 900 and 2400 and guardutil Go tests verify SettingsOf defaults and overrides",
 		function()
-			local luauSrc = fs.readFile(`{TOP}/z-nile/engine/models.luau`)
-			t.expect(string.find(luauSrc, "models.STALL_SECONDS = 900", 1, true) ~= nil).toBe(true)
-			t.expect(string.find(luauSrc, "models.TOOL_SECONDS = 2400", 1, true) ~= nil).toBe(true)
-			t.expect(string.find(luauSrc, "models.STALL_SECONDS = 300", 1, true) ~= nil).toBe(false)
-			t.expect(string.find(luauSrc, "models.TOOL_SECONDS = 900", 1, true) ~= nil).toBe(false)
-			t.expect(string.find(luauSrc, "stallSeconds = models.STALL_SECONDS", 1, true) ~= nil).toBe(true)
-			t.expect(string.find(luauSrc, "toolSeconds = models.TOOL_SECONDS", 1, true) ~= nil).toBe(true)
+			-- c0524: z-nile/engine/models.luau is gone; its defaults and their use live in guardutil/models.go
+			local luauSrc = fs.readFile(`{TOP}/z-nile/go/internal/cmd/guardutil/models.go`)
+			t.expect(string.match(luauSrc, "DefaultStallSeconds%s*=%s*900%f[^%d]") ~= nil).toBe(true)
+			t.expect(string.match(luauSrc, "DefaultToolSeconds%s*=%s*2400%f[^%d]") ~= nil).toBe(true)
+			t.expect(string.match(luauSrc, "DefaultStallSeconds%s*=%s*300%f[^%d]") ~= nil).toBe(false)
+			t.expect(string.match(luauSrc, "DefaultToolSeconds%s*=%s*900%f[^%d]") ~= nil).toBe(false)
+			t.expect(string.find(luauSrc, "StallSeconds: DefaultStallSeconds", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(luauSrc, "ToolSeconds: DefaultToolSeconds", 1, true) ~= nil).toBe(true)
 
 			local goSrc = fs.readFile(`{TOP}/z-nile/go/internal/cmd/guardutil/models.go`)
 			t.expect(string.match(goSrc, "DefaultStallSeconds%s*=%s*900%f[^%d]") ~= nil).toBe(true)

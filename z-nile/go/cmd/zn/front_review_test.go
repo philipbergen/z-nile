@@ -1,59 +1,21 @@
 package main
 
 import (
-	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
-	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
 	"znile/internal/host"
-	"znile/internal/proc"
 )
 
-// builtInAHost is every engine command the front door lets through: the ones proven in a host.
+// builtInAHost is every command the front door lets through: the ones proven in a host.
 var builtInAHost = map[string]bool{"new": true, "list": true, "audit": true, "status": true, "guesses": true, "find": true}
 
-// handledInGo are commands handled directly by cmd/zn without invoking the Luau engine on a host's tracker.
-var handledInGo = map[string]bool{"run": true, "app": true, "release": true}
-
-// engineCommands are the command names the engine's own usage text lists, so a command added to the engine is in the
-// table of the next test without anyone remembering it.
-func engineCommands(t *testing.T) []string {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(engineRoot(t), "z-nile", "engine", "main.luau"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(b)
-	at := strings.Index(text, "usage: ./zn <command>")
-	if at < 0 {
-		t.Fatal("no usage text in the engine")
-	}
-	end := at + 20000
-	if end > len(text) {
-		end = len(text)
-	}
-	seen := map[string]bool{}
-	for _, m := range regexp.MustCompile(`(?m)^  ([a-z][a-z-]*)[ \[<]`).FindAllStringSubmatch(text[at:end], -1) {
-		seen[m[1]] = true
-	}
-	var names []string
-	for n := range seen {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	if len(names) < 30 {
-		t.Fatalf("read only %d commands from the engine's usage: %v", len(names), names)
-	}
-	return names
-}
+// handledInGo are commands that never reach a host's tracker: they run before the front door (a GitHub release is one).
+var handledInGo = map[string]bool{"release": true}
 
 // hostWithEngine is a host after `zn init`, standing in a subfolder, with the real engine ready to run.
 func hostWithEngine(t *testing.T) (f *fake, hostDir, bare string, eng *engineRun) {
@@ -62,7 +24,7 @@ func hostWithEngine(t *testing.T) (f *fake, hostDir, bare string, eng *engineRun
 	os.MkdirAll(filepath.Join(hostDir, "src"), 0o755)
 	f.d.cwd = func() (string, error) { return filepath.Join(hostDir, "src"), nil }
 	f.out.Reset()
-	return f, hostDir, bare, realEngine(t, f)
+	return f, hostDir, bare, watchHost(t, f)
 }
 
 func (f *fake) step(t *testing.T, args ...string) string {
@@ -75,23 +37,23 @@ func (f *fake) step(t *testing.T, args ...string) string {
 	return f.out.String()
 }
 
-// A: only what is built runs in a host. Every other command of the engine, one the engine will gain and `new raft`
-// are refused before the engine starts, naming the command, and nothing is written.
+// A: only what is built runs in a host. Every other command that reads a tracker and `new raft` are refused before they
+// run, naming the command, and nothing is written; an unknown command is refused as anywhere (exit 1).
 func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 	t.Parallel()
 	f, hostDir, _, _ := hostWithEngine(t)
-	starts := 0
-	f.d.exec = func(path string, argv, env []string) error { starts++; return nil }
-	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { starts++; return 0, nil }
 	tr := filepath.Join(hostDir, ".trackers")
 	before := gitStdout(t, tr, "for-each-ref")
 	var refused [][]string
-	for _, n := range engineCommands(t) {
-		if !builtInAHost[n] && !handledInGo[n] {
+	for _, n := range nativeGoCommands {
+		if wantsFrontDoor([]string{n}) && !builtInAHost[n] && !handledInGo[n] {
 			refused = append(refused, []string{n})
 		}
 	}
-	refused = append(refused, []string{"release", "R0001"}, []string{"a-command-the-engine-will-gain"}, []string{"new", "raft", "feature", "x", "f0001"}, []string{"new"})
+	if len(refused) < 60 {
+		t.Fatalf("only %d commands are refused in a host: %v", len(refused), refused)
+	}
+	refused = append(refused, []string{"release", "R0001"}, []string{"new", "raft", "feature", "x", "f0001"}, []string{"new"})
 	for _, args := range refused {
 		f.errOut.Reset()
 		if code := run(args, f.d); code != exitRefused {
@@ -106,8 +68,9 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 	if code := run([]string{"release"}, f.d); code != exitRefused {
 		t.Errorf("[release]: exit %d, want %d: %s", code, exitRefused, f.errOut.String())
 	}
-	if starts != 0 {
-		t.Errorf("the engine started %d times for refused commands", starts)
+	f.errOut.Reset()
+	if code := run([]string{"a-command-zn-will-gain"}, f.d); code != 1 || !strings.HasPrefix(f.errOut.String(), "unknown command: ") {
+		t.Errorf("an unknown command: exit %d: %s", code, f.errOut.String())
 	}
 	if _, err := os.Lstat(filepath.Join(tr, ".worktree")); err == nil {
 		t.Error("a refused command made the worktree")
@@ -116,22 +79,17 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 		t.Error("the tracker's refs changed")
 	}
 	for _, args := range [][]string{{"new", "issue", "f", "x"}, {"list"}, {"audit"}, {"status"}, {"guesses", "f0001"}, {"find", "f0001"}, {"--help"}, {"help"}, {"version"}} {
-		starts = 0
 		f.out.Reset()
 		f.errOut.Reset()
 		code := run(args, f.d)
 		switch args[0] {
-		case "version", "list", "audit", "new", "status":
-			if code != 0 || starts != 0 {
-				t.Errorf("%v: exit %d, %d starts: %s", args, code, starts, f.errOut.String())
-			}
 		case "guesses", "find":
-			if code == exitRefused || starts != 0 {
-				t.Errorf("%v: exit %d, %d starts: %s", args, code, starts, f.errOut.String())
+			if code == exitRefused {
+				t.Errorf("%v: exit %d: %s", args, code, f.errOut.String())
 			}
 		default:
-			if code != 0 || starts != 1 {
-				t.Errorf("%v: exit %d, %d starts: %s", args, code, starts, f.errOut.String())
+			if code != 0 {
+				t.Errorf("%v: exit %d: %s", args, code, f.errOut.String())
 			}
 		}
 	}
@@ -276,12 +234,6 @@ func TestSeveralProjectsFollowTheFolder(t *testing.T) {
 func TestAuditPrintsAbsolutePaths(t *testing.T) {
 	t.Parallel()
 	f, hostDir, bare, _ := hostWithEngine(t)
-	childStarts := 0
-	origChild := f.d.child
-	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
-		childStarts++
-		return origChild(path, argv, env, out, errw)
-	}
 	other := filepath.Join(resolved(t), "other")
 	gitOut(t, filepath.Dir(other), "clone", "-q", bare, other)
 	os.MkdirAll(filepath.Join(other, ".trackers", "up", "issues", "f0009"), 0o755)
@@ -290,9 +242,8 @@ func TestAuditPrintsAbsolutePaths(t *testing.T) {
 	gitOut(t, other, "commit", "-q", "-m", "a broken ticket")
 	gitOut(t, other, "push", "-q", "origin", "main")
 	f.out.Reset()
-	// audit runs natively in Go in the host front door without spawning a Lune child process
-	if code := run([]string{"audit"}, f.d); code != 1 || childStarts != 0 {
-		t.Fatalf("audit: exit %d, childStarts %d: %s%s", code, childStarts, f.out.String(), f.errOut.String())
+	if code := run([]string{"audit"}, f.d); code != 1 {
+		t.Fatalf("audit: exit %d: %s%s", code, f.out.String(), f.errOut.String())
 	}
 	work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
 	named := false
@@ -308,69 +259,6 @@ func TestAuditPrintsAbsolutePaths(t *testing.T) {
 	}
 	if !named {
 		t.Errorf("audit did not name the broken ticket: %q", f.out.String())
-	}
-}
-
-// L, P10: the registry read the front door starts is stopped when its context ends, with everything it started: the
-// test waits on the marker the fake writes, then cancels; no fixed time.
-func TestTheRegistryReadIsBounded(t *testing.T) {
-	t.Parallel()
-	dir := resolved(t)
-	pidFile := filepath.Join(dir, "child")
-	fake := filepath.Join(dir, "bin", "lune")
-	os.MkdirAll(filepath.Dir(fake), 0o755)
-	os.WriteFile(fake, []byte("#!/bin/sh\nsleep 30 &\necho $! > '"+pidFile+".tmp'\nmv '"+pidFile+".tmp' '"+pidFile+"'\nwait\n"), 0o755)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		_, err := projectHomes(ctx, dir, dir, []string{"PATH=/usr/bin:/bin"})
-		done <- err
-	}()
-	var pid int
-	for deadline := time.Now().Add(30 * time.Second); pid == 0 && time.Now().Before(deadline); {
-		if b, err := os.ReadFile(pidFile); err == nil {
-			pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
-		} else {
-			time.Sleep(20 * time.Millisecond)
-		}
-	}
-	if pid == 0 {
-		t.Fatal("the fake never started its child")
-	}
-	cancel()
-	select {
-	case err := <-done:
-		if err == nil {
-			t.Error("a registry read that was stopped succeeded")
-		}
-	case <-time.After(20 * time.Second):
-		t.Fatal("the read did not stop when its context ended")
-	}
-	for i := 0; i < 100 && proc.ProbePID(pid) == nil; i++ {
-		time.Sleep(20 * time.Millisecond)
-	}
-	if proc.ProbePID(pid) == nil {
-		_ = proc.SignalPID(pid, syscall.SIGKILL)
-		t.Errorf("the read's child (pid %d) outlived it", pid)
-	}
-}
-
-// E: the registry is read with the payload's own reader, named by its absolute path, never a file of the tracker's.
-func TestTheRegistryIsReadByThePayloadsReader(t *testing.T) {
-	t.Parallel()
-	dir := resolved(t)
-	payloadDir, work := filepath.Join(dir, "payload"), filepath.Join(dir, "work")
-	os.MkdirAll(filepath.Join(payloadDir, "bin"), 0o755)
-	os.MkdirAll(filepath.Join(work, "z-nile"), 0o755)
-	argsFile := filepath.Join(dir, "args")
-	os.WriteFile(filepath.Join(payloadDir, "bin", "lune"), []byte("#!/bin/sh\necho \"$@\" > '"+argsFile+"'\nprintf 'up\\tup\\t.trackers/up\\n'\n"), 0o755)
-	homes, err := projectHomes(context.Background(), payloadDir, work, []string{"PATH=/usr/bin:/bin"})
-	if err != nil || len(homes) != 1 || homes[0] != "up" {
-		t.Fatalf("%v %v", homes, err)
-	}
-	if got, want := strings.TrimSpace(readFile(t, argsFile)), "run "+filepath.Join(payloadDir, "z-nile", "roots")+" -- --projects"; got != want {
-		t.Errorf("the reader was started as %q, want %q", got, want)
 	}
 }
 

@@ -54,7 +54,8 @@ return t.spec("c0830 every .cache path in scripts/ is reviewed", function(it)
 			-- c0120 override: the spec runs from z-nile/, so the walk reads the checkout from its top (cachepaths.files)
 			local files = cachepaths.files()
 			t.expect(files["z-nile/check.sh"] ~= nil).toBe(true) -- the walk found the gate
-			t.expect(files["z-nile/lib/sh.luau"] ~= nil).toBe(true)
+			-- c0524 override: z-nile/lib/sh.luau is deleted; the walk finds the fence, which survives
+			t.expect(files["z-nile/lib/fence.sh"] ~= nil).toBe(true)
 			local found = cachepaths.scan(files, cachepaths.ALLOWED)
 			if #found > 0 then
 				error(
@@ -67,8 +68,12 @@ return t.spec("c0830 every .cache path in scripts/ is reviewed", function(it)
 				for line, why in lines do
 					t.expect(#why > 0).toBe(true)
 					t.expect(string.find(line, ".cache", 1, true) ~= nil).toBe(true)
-					t.expect(string.sub(path, 1, 8) == "scripts/" or string.sub(path, 1, 7) == "z-nile/")
-						.toBe(true)
+					-- c0524 override: the root ./zn joins the scan, and so do the scripts/ of every registered home
+					local covered = path == "zn"
+					for _, dir in cachepaths.ROOTS do
+						covered = covered or string.sub(path, 1, #dir + 1) == `{dir}/`
+					end
+					t.expect(covered).toBe(true)
 				end
 			end
 		end

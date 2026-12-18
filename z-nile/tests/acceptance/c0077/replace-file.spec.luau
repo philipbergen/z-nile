@@ -1,13 +1,12 @@
 --!strict
 -- c0830: every unjailed writer under .cache replaces whatever is at its path instead of writing through it.
--- z-nile/lib/replace-file.pl writes a sibling temporary file (created exclusively, never followed) and renames it
--- onto the path; a rename replaces a link of any kind and refuses a real directory. z-nile/check.sh unlinks the
+-- `./zn replace-file` (c0524: the Go port of z-nile/lib/replace-file.pl) writes a sibling temporary file (created
+-- exclusively, never followed) and renames it onto the path; a rename replaces a link of any kind and refuses a real directory. z-nile/check.sh unlinks the
 -- links at the top of .cache before it writes there, and the launcher (fence.REAPER) unlinks them after the specs'
 -- group is killed, whatever ended it. Every path here is a stand-in under .cache; nothing real is linked to.
 local fence = require("@tests/lib/fence")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
-local sh = require("@scripts/lib/sh")
 local t = require("@tests/lib/t")
 
 type Result = { ok: boolean, code: number, stdout: string, stderr: string }
@@ -16,7 +15,9 @@ local root = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }
 -- c0120 override: the stand-ins live under the home's .cache (specs run from z-nile/, and the jail refuses the top's)
 local here = (string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))
 local base = `{here}/.cache/c0830-replace`
-local REPLACE = `{root}/z-nile/lib/replace-file.pl`
+-- c0524 override: the writer is the Go zn's `replace-file` (z-nile/lib/replace-file.pl and the Luau sh.writeReplacing
+-- that called it are deleted), run through the checkout's ./zn
+local ZN = `{root}/zn`
 
 local function has(text: string, part: string): boolean
 	return string.find(text, part, 1, true) ~= nil
@@ -41,7 +42,8 @@ end
 local function leftovers(dir: string): { string }
 	local out: { string } = {}
 	for _, name in fs.readDir(dir) do
-		if has(name, ".pickman-tmp.") then
+		-- c0524 override: the Go port names its temporary file .<name>.zn-tmp.<pid>.<hex>; the Perl one's name still counts
+		if has(name, ".pickman-tmp.") or has(name, ".zn-tmp.") then
 			table.insert(out, name)
 		end
 	end
@@ -49,11 +51,22 @@ local function leftovers(dir: string): { string }
 end
 
 local function replace(dest: string, src: string?, stdin: string?): Result
-	local args = { REPLACE, dest }
+	-- c0524 override: `./zn replace-file -- <dest> [<src>]` instead of `perl replace-file.pl <dest> [<src>]`
+	local args = { "replace-file", "--", dest }
 	if src then
 		table.insert(args, src)
 	end
-	return process.exec("perl", args, { stdio = { stdin = stdin or "" } })
+	return process.exec(ZN, args, { stdio = { stdin = stdin or "" } })
+end
+
+-- c0524 override: sh.writeReplacing (the Luau engine's writer under .cache) is deleted with the engine; the writers
+-- that replaced it call `./zn replace-file`, so the case pins that call as a writer would make it: the text on stdin,
+-- and an error raised when the replace fails
+local function writeReplacing(path: string, text: string)
+	local r = replace(path, nil, text)
+	if not r.ok then
+		error(r.stderr, 0)
+	end
 end
 
 -- a fresh case folder holding a victim folder with one file, and a victim file
@@ -83,6 +96,14 @@ local function gateCopy(name: string): string
 		'{ "name": "stand-in-lobby", "tree": { "$className": "DataModel" } }\n'
 	)
 	fs.writeFile(`{dir}/z-nile/check.sh`, fs.readFile(`{root}/z-nile/check.sh`))
+	-- c0524 override: the gate writes under .cache through `./zn replace-file`, so the stand-in has the checkout's ./zn
+	-- launcher, which runs the Go zn the outer runner hands down (ZN_PREBUILT_ZN: the stand-in has no binary of its own)
+	fs.writeFile(`{dir}/zn`, fs.readFile(`{root}/zn`))
+	process.exec("chmod", { "+x", `{dir}/zn` })
+	-- c0524 override: the gate's tracker stages (./zn watch-check, then reach-check) run between the builds and the
+	-- tests and read the registry, so the stand-in names its one project at the root as a registry: the same project the
+	-- gate assumes for a tree without one (pickman, home ".", root "tracker")
+	fs.writeFile(`{dir}/z-nile/projects.toml`, '[[project]]\nname = "pickman"\nroot = "tracker"\n')
 	for _, lib in fs.readDir(`{root}/z-nile/lib`) do
 		if fs.isFile(`{root}/z-nile/lib/{lib}`) then
 			fs.writeFile(`{dir}/z-nile/lib/{lib}`, fs.readFile(`{root}/z-nile/lib/{lib}`))
@@ -210,6 +231,7 @@ return t.spec("c0830 writers under .cache never follow a symlink", function(it)
 	it("a source that can't be read fails after the temporary file is made, and leaves none", function()
 		local dir = case("unreadable")
 		fs.writeFile(`{dir}/target`, "old")
+		-- c0524 override: the Go port refuses a source that is not a regular file before it makes the temporary file
 		local r = replace(`{dir}/target`, `{dir}/victim-dir`) -- a folder: it opens, but reading it fails
 		t.expect(r.ok).toBe(false)
 		t.expect(has(r.stderr, "replace-file")).toBe(true)
@@ -221,12 +243,12 @@ return t.spec("c0830 writers under .cache never follow a symlink", function(it)
 		local dir, victimDir = case("writer")
 		local before = listing(victimDir)
 		link(victimDir, `{dir}/tracker-focus`)
-		sh.writeReplacing(`{dir}/tracker-focus`, "c0010")
+		writeReplacing(`{dir}/tracker-focus`, "c0010")
 		t.expect(isLink(`{dir}/tracker-focus`)).toBe(false)
 		t.expect(fs.readFile(`{dir}/tracker-focus`)).toBe("c0010")
 		t.expect(listing(victimDir)).toBe(before)
 		-- and a real directory there is an error, not a stray file inside it
-		local ok = pcall(sh.writeReplacing, victimDir, "x")
+		local ok = pcall(writeReplacing, victimDir, "x")
 		t.expect(ok).toBe(false)
 		t.expect(listing(victimDir)).toBe(before)
 	end)

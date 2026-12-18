@@ -1,6 +1,9 @@
 --!strict
 -- c0547 AC2: Go model, capture, and busy pass unit tests and match legacy Luau byte-for-byte
 -- via a payload-less native Go zn binary.
+-- c0524 (G11): the Luau form is gone. The legacy Luau leg is the output it printed on this fixture at the cutover's
+-- merge base (captured by E9), pinned below as literals in the order the runs happen. maskRun masks the fixture's
+-- root as <REPO> and commit hashes (12+ hex) as <sha>, on the literal and the Go output alike.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -100,7 +103,7 @@ local function copyTooling(top: string, dst: string)
 		error(`cp zn failed: {cpZn.stderr}`, 2)
 	end
 	fs.writeDir(`{dst}/z-nile`)
-	for _, sub in { "engine", "lib", "templates", "roots.luau" } do
+	for _, sub in { "lib", "templates" } do
 		local src = `{top}/z-nile/{sub}`
 		if fs.isDir(src) or fs.isFile(src) then
 			local cp = process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` })
@@ -114,16 +117,98 @@ local function copyTooling(top: string, dst: string)
 	end
 end
 
+-- the fixture's root as <REPO>, and commit hashes (12 or more hex digits) as <sha>
+local function maskRun(s: string, dir: string): string
+	local escaped = string.gsub(dir, "([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+	local out = string.gsub(s, escaped, "<REPO>")
+	out = string.gsub(out, string.rep("[0-9a-f]", 12) .. "[0-9a-f]*", "<sha>")
+	return out
+end
+
+-- The legacy Luau form's exit code and masked stdout and stderr per compareBoth run, in order (E9)
+local LUAU_RUNS: { { args: string, code: number, stdout: string, stderr: string } } = {
+	{
+		args = "model --can --cli claude",
+		code = 0,
+		stderr = "",
+		stdout = "idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky\n",
+	},
+	{
+		args = "model design --for c0010 --cli claude",
+		code = 0,
+		stderr = "",
+		stdout = "activity=design level=risky cli=claude alias=heavy model=claude-opus-5-5 effort=high context=- subagent=opus\n",
+	},
+	{
+		args = "model design-review --risk risky --cli grok",
+		code = 1,
+		stderr = "model: grok cannot deliver design-review/risky (ultra): grok does not define ultra; waiting for a worker with design-review/risky (ultra: claude)\n",
+		stdout = "",
+	},
+	{
+		args = "model --risk easy --for c0010 --cli claude",
+		code = 2,
+		stderr = "model: name an activity or an alias\nusage: ./zn model <activity|alias> [--risk easy|normal|risky | --for <id>] [--cli <name>]\n       ./zn model --can [--cli <name>]\n",
+		stdout = "",
+	},
+	{
+		args = "model design",
+		code = 2,
+		stderr = "model: which CLI is this? pass --cli <name> or set ZN_CLI (claude, grok, agent, kimi, agy)\n",
+		stdout = "",
+	},
+	{
+		args = "capture c0010",
+		code = 0,
+		stderr = "",
+		stdout = "capture <sha> .trackers/z-nile/issues/c0010/c0010.md tracker: new c0010 cap-test\n---\nid: c0010\ntype: chore\ntitle: Cap test\nslug: cap-test\nraft:\ndepends_on: []\nemergent: false\nrisk: risky\ndesign: draft\ncreated: 2026-12-01\nstatus: new-a-b-c\n---\n\n# c0010: Cap test\n\n## Problem\nOriginal captured text.\n",
+	},
+	{
+		args = "capture c0011",
+		code = 0,
+		stderr = "",
+		stdout = "capture <sha> .trackers/z-nile/issues/c0011/c0011.md edit c0010 and add c0011 (no capture commit: first add)\n---\nid: c0011\ntype: chore\ntitle: First add\nslug: first-add\nraft:\ndepends_on: []\nemergent: false\nrisk: normal\ndesign: draft\ncreated: 2026-12-01\nstatus: new-a-b-c\n---\n\n# c0011: First add\n\n## Problem\nAdded without capture subject.\n",
+	},
+	{
+		args = "capture notanid",
+		code = 1,
+		stderr = "usage: capture <id>\n",
+		stdout = "",
+	},
+	{
+		args = "capture c9999",
+		code = 1,
+		stderr = "capture: no history for c9999 on origin/main\n",
+		stdout = "",
+	},
+	{
+		args = "busy",
+		code = 0,
+		stderr = "",
+		stdout = "",
+	},
+	{
+		args = "busy",
+		code = 1,
+		stderr = "",
+		stdout = "branch other-branch changes z-nile/tests/acceptance, .trackers/z-nile\n",
+	},
+	{
+		args = "busy",
+		code = 1,
+		stderr = "",
+		stdout = "raft R0001 is active\n",
+	},
+}
+local luauRuns = 0
+
 local function compareBoth(dir: string, goBin: string, args: { string }, extraEnv: { [string]: string }?)
-	local luauEnv: { [string]: string } = {
-		ZN_LIVE = "off",
-		ZN_GO_BIN = "",
-		ZN_CLI = "",
-		CLAUDE_CODE_SESSION_ID = "",
-		GROK_SESSION_ID = "",
-		KIMI_SESSION_ID = "",
-		ANTIGRAVITY_CONVERSATION_ID = "",
-	}
+	luauRuns += 1
+	local luauRes = LUAU_RUNS[luauRuns]
+	t.assert(
+		luauRes ~= nil and luauRes.args == table.concat(args, " "),
+		`no legacy Luau output pinned for run {luauRuns}: {table.concat(args, " ")}`
+	)
 	local nativeEnv: { [string]: string } = {
 		ZN_LIVE = "off",
 		ZN_CLI = "",
@@ -134,15 +219,13 @@ local function compareBoth(dir: string, goBin: string, args: { string }, extraEn
 	}
 	if extraEnv then
 		for k, v in extraEnv do
-			luauEnv[k] = v
 			nativeEnv[k] = v
 		end
 	end
-	local luauRes = fixture.exec(dir, "./zn", args, { env = luauEnv })
 	local goRes = fixture.exec(dir, goBin, args, { env = nativeEnv })
 	t.expect(goRes.code).toBe(luauRes.code)
-	t.expect(goRes.stdout).toBe(luauRes.stdout)
-	t.expect(goRes.stderr).toBe(luauRes.stderr)
+	t.expect(maskRun(goRes.stdout, dir)).toBe(luauRes.stdout)
+	t.expect(maskRun(goRes.stderr, dir)).toBe(luauRes.stderr)
 	return goRes
 end
 

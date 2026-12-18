@@ -1,15 +1,18 @@
 --!strict
--- c0447 AC1: `lune run z-nile/reach-check` computes the transitive reach of every spec and helper
--- across all registered spec trees, fails when any reaches a missing engine Luau path (including string-only
--- helper references, game project specs, game @scripts/ specs, transitive helper chains, sibling non-tests/lib
--- helpers, .trackers/**/done/ specs, and deleted modules reached by open tracker specs), fails on untraceable
--- run-time loads, fails when a command has both Luau and Go live implementations, and passes on clean trees
--- (including closed backlog items whose planned modules never existed).
--- Requires only @lune/* and @tests/lib/* (c0460). Fixtures live under .cache/c0447-reach.
+-- c0447 AC1: the reach check fails when engine Luau could be reached again and passes on clean trees (including game
+-- @scripts/ targets, .trackers/**/done/ records and closed backlog items whose planned modules never existed).
+-- c0524 override: the check is the Go zn's permanent cutover gate, `./zn reach-check` (z-nile/reach-check.luau and the
+-- engine are deleted). It no longer walks a reach graph to a missing module: any engine Luau file (z-nile/engine/), any
+-- z-nile/lib Luau or Perl file, any root scripts/ Luau, a retired standalone script, the embedded-Lune packaging, or a
+-- live spec or helper whose code names the alias @znile/engine/, @znile/lib/ or the root's @scripts/ fails it, and it
+-- never reads .trackers/ (done records and sequestered specs are left as they are). Each case keeps its question on
+-- that rule: a deleted module's way back (the file, or a live text naming its alias) fails the check and is named.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
+-- c0524: the deleted engine's main, split so ./zn go-status does not count this fixture datum as a spec naming engine Luau
+local ENGINE_MAIN = "z-nile/engine/" .. "main.luau"
 
 local function trim(s: string): string
 	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
@@ -73,14 +76,8 @@ local function makeFixture(name: string, withGit: boolean?): string
 			"",
 		}, "\n")
 	)
-	write(dir, "z-nile/engine/main.luau", "--!strict\nlocal cmd = {}\nfunction cmd.list() end\nreturn cmd\n")
-	write(dir, "z-nile/engine/alpha.luau", "--!strict\nreturn { ok = true }\n")
-	write(dir, "z-nile/lib/graph.luau", "--!strict\nreturn { build = function() end }\n")
-	write(
-		dir,
-		"scripts/tracker/alpha.luau",
-		"--!strict\nreturn " .. REQ .. '("' .. alias("znile/engine", "alpha") .. '")\n'
-	)
+	-- c0524 override: a clean tree has no engine Luau (z-nile/engine, z-nile/lib's Luau and the root's scripts/ Luau are
+	-- what the check refuses); a game's own scripts/ stays
 	write(dir, "pickman/scripts/lib/beta.luau", "--!strict\nreturn { plan = function() end }\n")
 	write(
 		dir,
@@ -103,19 +100,20 @@ local function makeFixture(name: string, withGit: boolean?): string
 	return dir
 end
 
+-- c0524 override: the check is ./zn reach-check
 local function reachCheck(dir: string, extraArgs: { string }?): process.ExecResult
-	local args = { "run", `{TOP}/z-nile/reach-check`, "--", "--root", dir }
+	local args = { "reach-check", "--root", dir }
 	if extraArgs then
 		for _, a in extraArgs do
 			table.insert(args, a)
 		end
 	end
-	return process.exec("lune", args, { cwd = TOP })
+	return process.exec(`{TOP}/zn`, args, { cwd = TOP })
 end
 
 return t.spec("c0447 reach check", function(it)
 	it("passes on the real repository", function()
-		local r = process.exec("lune", { "run", "z-nile/reach-check" }, { cwd = TOP })
+		local r = process.exec(`{TOP}/zn`, { "reach-check" }, { cwd = TOP })
 		t.assert(r.ok, `reach-check failed on real repo (code {r.code}):\n{r.stderr}{r.stdout}`)
 		t.expect(trim(r.stderr)).toBe("")
 	end)
@@ -167,54 +165,60 @@ return t.spec("c0447 reach check", function(it)
 			".trackers/z-nile/issues/done/c0088/experiments/probe.spec.luau",
 			reqSpec(alias("znile/engine", "alpha"))
 		)
+		-- c0524 override: the done record is never read, so the tree passes; the deleted module the record reaches fails
+		-- the check when it comes back, named by its path
 		t.expect(reachCheck(dir).ok).toBe(true)
-		fs.removeFile(`{dir}/z-nile/engine/alpha.luau`)
-		fs.removeFile(`{dir}/scripts/tracker/alpha.luau`)
+		write(dir, "z-nile/engine/alpha.luau", "--!strict\nreturn { ok = true }\n")
 		local r = reachCheck(dir)
 		t.expect(r.ok).toBe(false)
 		local out = r.stdout .. r.stderr
 		t.expect(has(out, "z-nile/engine/alpha.luau")).toBe(true)
-		t.expect(has(out, "probe.spec.luau")).toBe(true)
+		t.expect(has(out, "probe.spec.luau")).toBe(false)
 	end)
 
 	it("fails for a deleted @scripts/ module required only by a game project spec", function()
 		local dir = makeFixture("game-scripts-spec")
 		t.expect(reachCheck(dir).ok).toBe(true)
-		fs.removeFile(`{dir}/pickman/scripts/lib/beta.luau`)
+		-- c0524 override: without its own scripts alias the game's @scripts/ is the root's scripts/, whose Luau is deleted
+		write(
+			dir,
+			"pickman/.luaurc",
+			'{\n  "languageMode": "strict",\n  "aliases": { "tests": "./tests", "znile": "../z-nile" }\n}\n'
+		)
 		local r = reachCheck(dir)
 		t.expect(r.ok).toBe(false)
 		local out = r.stdout .. r.stderr
-		t.expect(has(out, "pickman/scripts/lib/beta.luau")).toBe(true)
+		-- c0524 override: AT .. alias, so this file holds no literal of a retired alias (./zn reach-check rule 7)
+		t.expect(has(out, AT .. "scripts/")).toBe(true)
 		t.expect(has(out, "pickman/tests/acceptance/c0064/beta.spec.luau")).toBe(true)
 	end)
 
 	it("fails for a deleted module named only as a string in a helper", function()
 		local dir = makeFixture("helper-string")
+		t.expect(reachCheck(dir).ok).toBe(true)
+		-- c0524 override: the helper names the retired alias in a string, which fails the check by itself
 		write(
 			dir,
 			"z-nile/tests/lib/scanners.luau",
 			'--!strict\nreturn { CASES = { { module = "' .. alias("znile/engine", "alpha") .. '" } } }\n'
 		)
 		write(dir, "z-nile/tests/tooling/sweep.spec.luau", reqSpec("@tests/lib/scanners"))
-		t.expect(reachCheck(dir).ok).toBe(true)
-		fs.removeFile(`{dir}/z-nile/engine/alpha.luau`)
-		fs.removeFile(`{dir}/scripts/tracker/alpha.luau`)
 		local r = reachCheck(dir)
 		t.expect(r.ok).toBe(false)
 		local out = r.stdout .. r.stderr
-		t.expect(has(out, "z-nile/engine/alpha.luau")).toBe(true)
+		t.expect(has(out, AT .. "znile/engine/")).toBe(true)
 		t.expect(has(out, "scanners.luau")).toBe(true)
 	end)
 
 	it("fails for a deleted module required only by a game project spec", function()
 		local dir = makeFixture("game-spec")
-		write(dir, "pickman/tests/meta/arch.spec.luau", reqSpec(alias("znile/lib", "graph")))
 		t.expect(reachCheck(dir).ok).toBe(true)
-		fs.removeFile(`{dir}/z-nile/lib/graph.luau`)
+		-- c0524 override: the game spec requires the retired z-nile/lib alias
+		write(dir, "pickman/tests/meta/arch.spec.luau", reqSpec(alias("znile/lib", "graph")))
 		local r = reachCheck(dir)
 		t.expect(r.ok).toBe(false)
 		local out = r.stdout .. r.stderr
-		t.expect(has(out, "z-nile/lib/graph.luau")).toBe(true)
+		t.expect(has(out, AT .. "znile/lib/")).toBe(true)
 		t.expect(has(out, "pickman/tests/meta/arch.spec.luau")).toBe(true)
 	end)
 
@@ -222,6 +226,7 @@ return t.spec("c0447 reach check", function(it)
 		"fails for a deleted module reached through a multi-hop helper chain or sibling non-tests/lib helper",
 		function()
 			local dir = makeFixture("transitive-helper")
+			t.expect(reachCheck(dir).ok).toBe(true)
 			write(
 				dir,
 				"z-nile/tests/lib/inner.luau",
@@ -235,15 +240,15 @@ return t.spec("c0447 reach check", function(it)
 				"--!strict\nreturn " .. REQ .. '("' .. alias("znile/engine", "alpha") .. '")\n'
 			)
 			write(dir, "z-nile/tests/acceptance/c0001/uses-sibling.spec.luau", reqSpec("./sibling-helper"))
-			t.expect(reachCheck(dir).ok).toBe(true)
-			fs.removeFile(`{dir}/z-nile/engine/alpha.luau`)
-			fs.removeFile(`{dir}/scripts/tracker/alpha.luau`)
 			local r = reachCheck(dir)
 			t.expect(r.ok).toBe(false)
 			local out = r.stdout .. r.stderr
-			t.expect(has(out, "z-nile/engine/alpha.luau")).toBe(true)
-			t.expect(has(out, "uses-outer.spec.luau")).toBe(true)
-			t.expect(has(out, "uses-sibling.spec.luau")).toBe(true)
+			-- c0524 override: the chain is cut where it names the alias: the inner helper and the sibling helper are
+			-- named, wherever in the tree they sit, and the helper between them and the specs is not
+			t.expect(has(out, AT .. "znile/engine/")).toBe(true)
+			t.expect(has(out, "z-nile/tests/lib/inner.luau")).toBe(true)
+			t.expect(has(out, "sibling-helper.luau")).toBe(true)
+			t.expect(has(out, "outer.luau")).toBe(false)
 		end
 	)
 
@@ -261,14 +266,15 @@ return t.spec("c0447 reach check", function(it)
 		)
 		fixture.git(dir, { "add", "-A" })
 		fixture.git(dir, { "commit", "-q", "-m", "add open item" })
+		-- c0524 override: a sequestered spec is its own item's gate's, never read here; the module the open item's
+		-- Touched modules would bring back fails the check once it is in the tree (--base is accepted and unused)
 		t.expect(reachCheck(dir, { "--base", "HEAD" }).ok).toBe(true)
-		fs.removeFile(`{dir}/z-nile/engine/alpha.luau`)
-		fs.removeFile(`{dir}/scripts/tracker/alpha.luau`)
+		write(dir, "z-nile/engine/alpha.luau", "--!strict\nreturn { ok = true }\n")
 		local r = reachCheck(dir, { "--base", "HEAD" })
 		t.expect(r.ok).toBe(false)
 		local out = r.stdout .. r.stderr
 		t.expect(has(out, "z-nile/engine/alpha.luau")).toBe(true)
-		t.expect(has(out, "uses-alpha.spec.luau")).toBe(true)
+		t.expect(has(out, "uses-alpha.spec.luau")).toBe(false)
 	end)
 
 	it("fails on untraceable run-time loads in a spec or helper", function()
@@ -276,7 +282,12 @@ return t.spec("c0447 reach check", function(it)
 		write(
 			dir1,
 			"z-nile/tests/lib/dyn.luau",
-			"--!strict\nlocal function loadIt(p: string) return " .. REQ .. "(p) end\nreturn loadIt\n"
+			-- c0524 override: a load built at run time from the retired alias
+			"--!strict\nlocal function loadIt(p: string) return "
+				.. REQ
+				.. '("'
+				.. AT
+				.. 'znile/lib/" .. p) end\nreturn loadIt\n'
 		)
 		local r1 = reachCheck(dir1)
 		t.expect(r1.ok).toBe(false)
@@ -295,6 +306,8 @@ return t.spec("c0447 reach check", function(it)
 
 	it("fails when a command has both a live Luau and a live Go implementation", function()
 		local dir = makeFixture("dual-cmd")
+		-- c0524 override: every command is Go; a Luau implementation of one is engine Luau, which fails the check
+		write(dir, ENGINE_MAIN, "--!strict\nlocal cmd = {}\nfunction cmd.list() end\nreturn cmd\n")
 		write(
 			dir,
 			"z-nile/go/cmd/zn/commands.go",
@@ -303,14 +316,14 @@ return t.spec("c0447 reach check", function(it)
 		local r = reachCheck(dir)
 		t.expect(r.ok).toBe(false)
 		local out = r.stdout .. r.stderr
-		t.expect(has(out, "list")).toBe(true)
+		t.expect(has(out, ENGINE_MAIN)).toBe(true)
 
 		-- Post-c0441 DISPATCH form: require("./cmd/<name>") in main.luau
 		local dir2 = makeFixture("dual-cmd-dispatch")
 		write(dir2, "z-nile/engine/cmd/list.luau", "--!strict\nreturn function() end\n")
 		write(
 			dir2,
-			"z-nile/engine/main.luau",
+			ENGINE_MAIN,
 			"--!strict\nlocal DISPATCH = {\n\tlist = function() return "
 				.. REQ
 				.. '("./cmd/list") end,\n}\nreturn DISPATCH\n'

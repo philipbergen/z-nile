@@ -6,10 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"znile/internal/gitx"
+	"znile/internal/store"
 )
 
 func cleanTestPath() string {
@@ -297,5 +299,44 @@ func TestMergeRefUnitesProvenance(t *testing.T) {
 	rows, err := ParseProvenance(string(mergedBytes))
 	if err != nil || len(rows) != 3 {
 		t.Fatalf("expected 3 united rows after MergeRef, got %d err=%v\n%s", len(rows), err, string(mergedBytes))
+	}
+}
+
+// OriginMainIDs reads origin/main as last fetched, in every state folder, by kind, and never fetches: with no origin/main it refuses.
+func TestOriginMainIDs(t *testing.T) {
+	t.Parallel()
+	env := cleanTestEnv(t)
+	dir := t.TempDir()
+	runGitTest(t, dir, env, "init", "-q", "-b", "local")
+	ctx := context.Background()
+	if _, err := OriginMainIDs(ctx, dir, env, store.KindIssue); err == nil || !strings.Contains(err.Error(), "cannot read origin/main") {
+		t.Errorf("no origin/main: %v", err)
+	}
+	doc := func(id string) string { return "---\nid: " + id + "\ntitle: T\nslug: s\n---\n" }
+	for path, text := range map[string]string{
+		"z-nile/projects.toml":                           "[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n",
+		".trackers/pickman/issues/c0100/c0100.md":        doc("c0100"),
+		".trackers/pickman/issues/done/d0300/d0300.md":   doc("d0300"),
+		".trackers/pickman/issues/active/f0350/f0350.md": doc("f0350"),
+		".trackers/pickman/rafts/done/R0400/R0400.md":    doc("R0400"),
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGitTest(t, dir, env, "add", "-A")
+	runGitTest(t, dir, env, "commit", "-qm", "origin")
+	runGitTest(t, dir, env, "update-ref", "refs/remotes/origin/main", "HEAD")
+	issues, err := OriginMainIDs(ctx, dir, env, store.KindIssue)
+	slices.Sort(issues)
+	if err != nil || !slices.Equal(issues, []string{"c0100", "d0300", "f0350"}) {
+		t.Errorf("issues: %v, %v", issues, err)
+	}
+	if rafts, err := OriginMainIDs(ctx, dir, env, store.KindRaft); err != nil || !slices.Equal(rafts, []string{"R0400"}) {
+		t.Errorf("rafts: %v, %v", rafts, err)
 	}
 }

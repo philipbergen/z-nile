@@ -6,7 +6,9 @@
 local cachepaths = require("@tests/lib/cachepaths")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
-local projects = require("@znile/engine/projects")
+-- c0524 override: the registry parser is the harness's own (tests/lib/testprojects, relocated from the deleted Luau
+-- registry module, c0557), the one cachepaths reads
+local projects = require("@tests/lib/testprojects")
 local t = require("@tests/lib/t")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
@@ -42,11 +44,16 @@ return t.spec("c0184 the hand-named pickman folders come from the registry", fun
 			local reg = projects.parse(THREE) :: projects.Registry
 			t.expect(cachepaths.rootsOf(reg))
 				.toEqual({ "scripts", "z-nile", "pickman/scripts", "snake/scripts" })
-			local live = projects.load(TOP)
+			-- c0524 override: the live registry is read by its reader for the shell, Go `./zn roots --projects` (name, home
+			-- and root per line), so the list is held to the registry as the gate reads it
+			local live = process.exec(`{TOP}/zn`, { "roots", "--projects" }, { cwd = TOP })
+			t.expect(live.ok).toBe(true)
 			local want = { "scripts", "z-nile" }
-			for _, p in live.projects do
-				if p.name ~= "z-nile" then
-					table.insert(want, `{p.home}/scripts`)
+			for line in string.gmatch(live.stdout, "[^\n]+") do
+				local name, home = string.match(line, "^([^\t]+)\t([^\t]+)\t[^\t]+$")
+				t.expect(name ~= nil).toBe(true)
+				if name ~= "z-nile" then
+					table.insert(want, `{home}/scripts`)
 				end
 			end
 			t.expect(cachepaths.ROOTS).toEqual(want)
@@ -59,14 +66,15 @@ return t.spec("c0184 the hand-named pickman folders come from the registry", fun
 		function()
 			local scan = fresh("scan")
 			-- the runner, its harness, the guards, and the registry readers with a registry naming snake
+			-- c0524 override: the registry's reader is the ./zn launcher (z-nile/roots.luau and the Luau registry module are
+			-- deleted), which reads the registry of the checkout it is in and runs the Go zn the outer runner hands down
 			copy(scan, {
 				"z-nile/tests/run.luau",
 				"z-nile/tests/lib",
 				"z-nile/tests/tooling/repo-fence.spec.luau",
 				"z-nile/.luaurc",
 				"z-nile/lib",
-				"z-nile/engine/projects.luau",
-				"z-nile/roots.luau",
+				"zn",
 				".luaurc",
 				"rokit.toml",
 				".gitignore",

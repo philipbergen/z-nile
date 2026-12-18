@@ -133,13 +133,13 @@ func TestAnOriginMainFileInTheWorktreesGitDirIsRefused(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	p := filepath.Join(f.tracker_(), ".git", "worktrees", standingName, "origin", "main")
 	os.MkdirAll(filepath.Dir(p), 0o755)
 	os.WriteFile(p, []byte(run(t, f.tracker_(), "rev-parse", "HEAD")+"\n"), 0o644)
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonShortName, p)
 }
 
@@ -150,14 +150,14 @@ func TestAnOldCloneStopsFetchingTags(t *testing.T) {
 	f := newFrontFixture(t)
 	run(t, f.tracker_(), "config", "--unset", "remote.origin.tagopt")
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	if got := run(t, f.tracker_(), "config", "remote.origin.tagopt"); got != "--no-tags" {
 		t.Errorf("tagopt %q after Prepare", got)
 	}
 	run(t, f.tracker_(), "update-ref", "refs/tags/origin/main", run(t, f.tracker_(), "rev-parse", "HEAD"))
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonShortName, "refs/tags/origin/main")
 	if !strings.Contains(err.Error(), "git tag -d origin/main") || !strings.Contains(err.Error(), "git push origin :refs/tags/origin/main") {
 		t.Errorf("the next step does not name the local delete and the upstream one: %v", err)

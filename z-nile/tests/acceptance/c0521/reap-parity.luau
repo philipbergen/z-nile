@@ -1,5 +1,7 @@
 --!strict
--- c0521 AC5: Unjailed live macOS parity for `./zn reap` (Luau vs freshly built Go `zn`).
+-- c0521 AC5: Unjailed live macOS parity for `./zn reap` (freshly built Go `zn` against the Luau form's output).
+-- c0524 (G11): the Luau form is gone; each parity case pins the Go output to the text the Luau `zn reap` printed
+-- at the cutover's merge base (captured by E9), so the Luau leg is the literal it printed.
 -- `ps` and `lsof` are setuid and cannot run inside tests/run's macOS jail, so check.sh runs this
 -- script directly (bounded by `./zn run --time 120`), matching c0191/reap-e2e.luau.
 -- Builds Go `zn` in a fresh $TMPDIR folder, cleans up all decoys and temp files on exit, and never
@@ -125,17 +127,6 @@ local ok, runErr = pcall(function(): boolean
 		error(`znbuild.sh failed ({build.code}):\n{build.stdout}{build.stderr}`, 0)
 	end
 
-	local function runLuau(args: { string }): process.ExecResult
-		local argv = { "reap" }
-		for _, a in args do
-			table.insert(argv, a)
-		end
-		return process.exec(`{TOP}/zn`, argv, {
-			cwd = TOP,
-			env = { ZN_GO_BIN = "" },
-		})
-	end
-
 	local function runGo(args: { string }): process.ExecResult
 		local argv = { "reap" }
 		for _, a in args do
@@ -148,12 +139,11 @@ local ok, runErr = pcall(function(): boolean
 	end
 
 	if process.os ~= "macos" then
-		local rl = runLuau({})
 		local rg = runGo({})
 		expect(
 			"non-macOS refusal parity",
-			rl.code == 2 and rg.code == 2 and rl.stderr == rg.stderr and rl.stdout == rg.stdout,
-			`luau=({rl.code},{rl.stderr}) go=({rg.code},{rg.stderr})`
+			rg.code == 2 and rg.stdout == "" and has(rg.stderr, "reap: "),
+			`go=({rg.code},{rg.stderr})`
 		)
 		return true
 	end
@@ -162,15 +152,49 @@ local ok, runErr = pcall(function(): boolean
 	fs.writeDir(emptyDir)
 
 	-- 1. Option refusal exact exit-code, stdout, and stderr parity
-	local refusalCases: { { name: string, args: { string } } } = {
-		{ name = "invalid --min-age", args = { "--min-age", "notanumber" } },
-		{ name = "invalid --conversation (..)", args = { "--conversation", "bad..id" } },
-		{ name = "refused --root /", args = { "--root", "/" } },
-		{ name = "refused --min-age 5 without --root", args = { "--min-age", "5" } },
-		{ name = "refused --under 1", args = { "--under", "1", "--root", emptyDir } },
+	-- luau: the exit code, stdout and stderr the Luau `zn reap` printed at the merge base (E9)
+	type Luau = { code: number, stdout: string, stderr: string }
+	local refusalCases: { { name: string, args: { string }, luau: Luau } } = {
+		{
+			name = "invalid --min-age",
+			args = { "--min-age", "notanumber" },
+			luau = { code = 2, stdout = "", stderr = "reap: --min-age needs a whole number of seconds\n" },
+		},
+		{
+			name = "invalid --conversation (..)",
+			args = { "--conversation", "bad..id" },
+			luau = {
+				code = 2,
+				stdout = "",
+				stderr = "reap: --conversation bad..id is not a valid conversation id\n",
+			},
+		},
+		{
+			name = "refused --root /",
+			args = { "--root", "/" },
+			luau = {
+				code = 2,
+				stdout = "",
+				stderr = "reap: --root / must be an absolute folder that is neither / nor the home folder\n",
+			},
+		},
+		{
+			name = "refused --min-age 5 without --root",
+			args = { "--min-age", "5" },
+			luau = {
+				code = 2,
+				stdout = "",
+				stderr = "reap: --min-age 5 is under 60 seconds: name a --root to use it\n",
+			},
+		},
+		{
+			name = "refused --under 1",
+			args = { "--under", "1", "--root", emptyDir },
+			luau = { code = 2, stdout = "", stderr = "reap: --under 1 is no session's process\n" },
+		},
 	}
 	for _, tc in refusalCases do
-		local rl = runLuau(tc.args)
+		local rl = tc.luau
 		local rg = runGo(tc.args)
 		expect(
 			`AC5 refusal parity: {tc.name}`,
@@ -182,7 +206,8 @@ local ok, runErr = pcall(function(): boolean
 	-- 2. Empty --dry-run --root parity (using a fresh empty ZN_CACHE to prove Go zn ran reap natively without extracting embedded Lune)
 	local freshCache = `{TMP}/fresh-zncache`
 	fs.writeDir(freshCache)
-	local rEmptyL = runLuau({ "--dry-run", "--min-age", "0", "--root", emptyDir })
+	-- the Luau form's output at the merge base (E9)
+	local rEmptyL = { code = 0, stdout = "", stderr = "reap: no leaked processes\n" }
 	local rEmptyG = process.exec(goBin, { "reap", "--dry-run", "--min-age", "0", "--root", emptyDir }, {
 		cwd = TOP,
 		env = { ZN_CACHE = freshCache },
@@ -226,21 +251,16 @@ local ok, runErr = pcall(function(): boolean
 	end
 	decoyLstart = trim(process.exec("ps", { "-o", "lstart=", "-p", decoyPid }).stdout)
 
-	local rDryL = runLuau({ "--dry-run", "--min-age", "0", "--root", decoyDir })
 	local rDryG = runGo({ "--dry-run", "--min-age", "0", "--root", decoyDir })
 	local wantPid = `reap: would stop pid {decoyPid}`
 	expect(
 		"AC5 live orphan --dry-run parity",
-		rDryL.code == 0
-			and rDryG.code == 0
-			and rDryL.stdout == ""
+		rDryG.code == 0
 			and rDryG.stdout == ""
-			and has(rDryL.stderr, wantPid)
 			and has(rDryG.stderr, wantPid)
-			and has(rDryL.stderr, "orphaned (its parent is gone)")
 			and has(rDryG.stderr, "orphaned (its parent is gone)")
 			and has(rDryG.stderr, `cwd {decoyDir}:`),
-		`luau=({rDryL.code}, {rDryL.stderr}) go=({rDryG.code}, {rDryG.stderr})`
+		`go=({rDryG.code}, {rDryG.stderr})`
 	)
 	-- Neither dry-run signaled the decoy
 	local stillUp = trim(process.exec("ps", { "-o", "lstart=", "-p", decoyPid }).stdout)

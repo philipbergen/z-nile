@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,10 +16,10 @@ func setupWaveBRepo(t *testing.T) (repo, bare string) {
 		t.Fatal(err)
 	}
 	gitOut(t, bare, "init", "-q", "--bare", "-b", "main")
-	if err := os.MkdirAll(filepath.Join(repo, "z-nile", "engine"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(repo, "z-nile", "go", "cmd", "zn"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(repo, "z-nile", "templates", "issue"), 0o755); err != nil {
@@ -120,11 +119,6 @@ func TestWaveB(t *testing.T) {
 			f := newFake(t, false)
 			f.d.cwd = func() (string, error) { return repo, nil }
 			f.d.env = append(f.d.env, "ZN_SPEC_TRACE="+traceDir, "ZN_LIVE=off")
-			childCalled := false
-			f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) {
-				childCalled = true
-				return 0, nil
-			}
 			var lowered []uint64
 			f.d.lowerCPU = func(lim uint64) { lowered = append(lowered, lim) }
 
@@ -138,8 +132,8 @@ func TestWaveB(t *testing.T) {
 			if tc.wantErr != "" && !strings.Contains(f.errOut.String(), tc.wantErr) {
 				t.Errorf("%v: stderr=%q missing %q", tc.args, f.errOut.String(), tc.wantErr)
 			}
-			if childCalled || len(f.execs) != 0 {
-				t.Errorf("%v: expected native Go dispatch (child=%v execs=%d)", tc.args, childCalled, len(f.execs))
+			if len(f.execs) != 0 {
+				t.Errorf("%v: expected native Go dispatch (execs=%d)", tc.args, len(f.execs))
 			}
 			if len(lowered) != 1 {
 				t.Errorf("%v: lowerCPU calls=%d, want 1", tc.args, len(lowered))

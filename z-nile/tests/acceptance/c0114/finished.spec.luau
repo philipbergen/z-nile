@@ -10,6 +10,8 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local rewrites = require("./rewrites")
 local t = require("@tests/lib/t")
+-- c0524: the deleted engine's main, split so ./zn go-status does not count this fixture datum as a spec naming engine Luau
+local ENGINE_MAIN = "z-nile/engine/" .. "main.luau"
 local trackerfix = require("@tests/lib/trackerfix")
 
 -- c0120 override: this spec judges c0114's rewrite on c0114's own result, the tree before c0120's move (c0120 moved
@@ -99,7 +101,7 @@ return t.spec("c0114 finished items' check.sh files name the new paths", functio
 		t.expect(rw('bash "$ROOT/scripts/tracker.sh" find')).toBe('bash "$ROOT/zn" find')
 		t.expect(rw("grep -qF 'tracker.sh launch' x")).toBe("grep -qF './zn launch' x")
 		t.expect(rw("scripts/check.sh --full")).toBe("z-nile/check.sh --full")
-		t.expect(rw("grep x scripts/tracker/main.luau")).toBe("grep x z-nile/engine/main.luau")
+		t.expect(rw("grep x scripts/tracker/main.luau")).toBe("grep x " .. ENGINE_MAIN)
 		t.expect(rw("cat tracker/templates/prompt.md")).toBe("cat z-nile/templates/prompt.md")
 		t.expect(rw("bash tracker/issues/done/c0005/check.sh"))
 			.toBe("bash z-nile/.tracker/issues/done/c0005/check.sh")

@@ -1,8 +1,10 @@
 --!strict
--- f0480 AC6: after `done` or `sync` exits 0, code outside `z-nile/engine/main.luau`
+-- f0480 AC6: after `done` or `sync` exits 0, code outside the command's own handler
 -- checks pickman's origin/main; when its latest `z-nile/` commit differs from the commit
 -- recorded in `~/.local/bin/zn`, it rebuilds `zn` from `origin/main` and atomically renames
 -- it onto `~/.local/bin/zn`. Non-`z-nile/` commits do not trigger a rebuild.
+-- c0524: zn carries no Lune, so no extracted Lune joins the PATH, and the z-nile/ edits that trigger a rebuild go to
+-- z-nile/README.md (z-nile/roots.luau is gone).
 local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -31,18 +33,8 @@ local function versionCommit(bin: string, cwd: string, home: string): string
 	return sha
 end
 
-local function toolDirs(home: string): string
+local function toolDirs(_home: string): string
 	local dirs = {}
-	local cacheRoot = `{home}/.cache/zn`
-	if fs.isDir(cacheRoot) then
-		for _, entry in fs.readDir(cacheRoot) do
-			local b = `{cacheRoot}/{entry}/bin`
-			if fs.isFile(`{b}/lune`) then
-				table.insert(dirs, b)
-				break
-			end
-		end
-	end
 	local goWhich = process.exec("sh", { "-c", "command -v go" })
 	if goWhich.ok then
 		local goBin = string.match(trim(goWhich.stdout), "^(.*)/[^/]+$")
@@ -126,7 +118,7 @@ return t.spec("f0480 AC6 auto-rebuild ~/.local/bin/zn after done and sync", func
 				trim(fixture.git(mainRepo, { "log", "-1", "--format=%H", "origin/main", "--", "z-nile" }))
 			local c1Short = string.sub(c1, 1, 12)
 
-			local built = zn.build("refresh-user", zn.hostLuneArgs(), mainRepo, home)
+			local built = zn.build("refresh-user", {}, mainRepo, home)
 			if not built.ok then
 				error(`initial znbuild.sh failed ({built.code}): {built.stderr}`, 2)
 			end
@@ -135,7 +127,7 @@ return t.spec("f0480 AC6 auto-rebuild ~/.local/bin/zn after done and sync", func
 			t.expect(zn.run(built.bin, mainRepo, home, { "install" }).code).toBe(0)
 			t.expect(versionCommit(installed, mainRepo, home)).toBe(c1Short)
 
-			-- Warm cache so extracted lune is available, and build PATH with lune + go + fixture HOME/.local/bin.
+			-- Run the installed zn once, and build PATH with go + fixture HOME/.local/bin.
 			t.expect(zn.run(installed, mainRepo, home, {}).code).toBe(0)
 			local stubs = `{base}/stubs`
 			writeGhMergeStub(stubs)
@@ -164,8 +156,8 @@ return t.spec("f0480 AC6 auto-rebuild ~/.local/bin/zn after done and sync", func
 			t.expect(versionCommit(installed, mainRepo, home)).toBe(c1Short)
 
 			-- 2. z-nile/ commit pushed remotely: bare `zn sync` rebuilds ~/.local/bin/zn from origin/main.
-			local rootsPath = `{other}/z-nile/roots.luau`
-			fs.writeFile(rootsPath, fs.readFile(rootsPath) .. "\n-- refresh-sync-bare\n")
+			local rootsPath = `{other}/z-nile/README.md`
+			fs.writeFile(rootsPath, fs.readFile(rootsPath) .. "\nrefresh-sync-bare\n")
 			zn.commit(other, "z-nile sync bare")
 			fixture.git(other, { "push", "-q", "origin", "main" })
 			local c3 = trim(fixture.git(other, { "log", "-1", "--format=%H", "origin/main", "--", "z-nile" }))
@@ -176,7 +168,7 @@ return t.spec("f0480 AC6 auto-rebuild ~/.local/bin/zn after done and sync", func
 			t.expect(versionCommit(installed, mainRepo, home)).toBe(c3Short)
 
 			-- 3. Another z-nile/ commit pushed remotely: `./zn sync` wrapper also rebuilds ~/.local/bin/zn.
-			fs.writeFile(rootsPath, fs.readFile(rootsPath) .. "\n-- refresh-sync-wrapper\n")
+			fs.writeFile(rootsPath, fs.readFile(rootsPath) .. "\nrefresh-sync-wrapper\n")
 			zn.commit(other, "z-nile sync wrapper")
 			fixture.git(other, { "push", "-q", "origin", "main" })
 			local c4 = trim(fixture.git(other, { "log", "-1", "--format=%H", "origin/main", "--", "z-nile" }))
@@ -215,7 +207,7 @@ return t.spec("f0480 AC6 auto-rebuild ~/.local/bin/zn after done and sync", func
 					"- Deliver a z-nile change through done.",
 					"",
 					"### Touched modules",
-					"- z-nile/roots.luau",
+					"- z-nile/README.md",
 					"",
 					"## Acceptance criteria",
 					"- AC1: fixture check passes",
@@ -261,10 +253,7 @@ return t.spec("f0480 AC6 auto-rebuild ~/.local/bin/zn after done and sync", func
 			if startRes.code ~= 0 then
 				error(`zn start R0001 failed ({startRes.code}): {startRes.stdout}\n{startRes.stderr}`, 2)
 			end
-			fs.writeFile(
-				`{wt}/z-nile/roots.luau`,
-				fs.readFile(`{wt}/z-nile/roots.luau`) .. "\n-- refresh-done\n"
-			)
+			fs.writeFile(`{wt}/z-nile/README.md`, fs.readFile(`{wt}/z-nile/README.md`) .. "\nrefresh-done\n")
 			zn.commit(wt, "z-nile via done")
 			local finRes = zn.run("zn", wt, home, { "finish", "f0001" }, runEnv)
 			if finRes.code ~= 0 then

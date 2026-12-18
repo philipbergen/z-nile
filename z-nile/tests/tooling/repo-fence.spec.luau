@@ -26,29 +26,41 @@ local env = process.env
 local bannedIn = fencerules.bannedIn
 local identitiesIn = fencerules.identitiesIn
 local ALLOWED = fencerules.ALLOWED
--- Every project root of the registry (design review 001 F5). Only a copy of the runner with no engine at all (some
--- fixtures copy only tests/ and z-nile/lib/) uses the roots c0114 shipped with; an engine that is there but fails to
--- load is an error, never a narrower scan (design review 002 F4).
+-- Every project root of the registry (design review 001 F5). Only a copy of the runner with no registry at all (some
+-- fixtures copy only tests/ and z-nile/lib/) uses the roots c0114 shipped with; a registry that is there but cannot be
+-- read is an error, never a narrower scan (design review 002 F4).
 local ROOTS: { string } = { "tracker", ".trackers/z-nile" }
 -- the folders that run as checks besides the root's scripts/ (c0120): every project's home, from the registry (c0184);
--- a copy with no engine keeps the two homes c0120 shipped with
+-- a copy with no registry keeps the two homes c0120 shipped with
 local HOMES: { string } = { "z-nile", "pickman" }
 local HAS_ROOT_HOME = false
--- the checkout's registry, read at its root (c0120: this spec also runs from pickman/, see `checkout`)
+-- the checkout's registry, read at its root (c0120: this spec also runs from pickman/, see `checkout`) by its reader
+-- for the shell, Go `./zn roots --projects` (c0524: name, home and root per line); a registry with no reader, or one
+-- the reader refuses, fails the spec
 if fs.isFile(`{checkout}/z-nile/projects.toml`) then
-	local okP, lib = pcall(require, "@tests/lib/testprojects")
-	if not okP then
-		error(`repo-fence: z-nile/tests/lib/testprojects.luau does not load: {lib}`)
+	if not fs.isFile(`{checkout}/zn`) then
+		error(`repo-fence: {checkout}/z-nile/projects.toml has no reader ({checkout}/zn)`)
 	end
-	local reg = (lib :: any).load(checkout)
-	ROOTS = (lib :: any).roots(reg)
+	local out = process.exec(`{checkout}/zn`, { "roots", "--projects" }, { cwd = checkout })
+	if not out.ok then
+		error(`repo-fence: ./zn roots --projects failed ({out.code}): {out.stderr}`)
+	end
+	ROOTS = {}
 	HOMES = {}
-	for _, p in reg.projects do
-		if p.home == "." then
+	for line in string.gmatch(out.stdout, "[^\n]+") do
+		local name, home, root = string.match(line, "^([^\t]+)\t([^\t]+)\t([^\t]+)$")
+		if not (name and home and root) then
+			error(`repo-fence: ./zn roots --projects printed a line that is not name, home and root: {line}`)
+		end
+		table.insert(ROOTS, root :: string)
+		if home == "." then
 			HAS_ROOT_HOME = true
 		else
-			table.insert(HOMES, p.home)
+			table.insert(HOMES, home :: string)
 		end
+	end
+	if #ROOTS == 0 then
+		error("repo-fence: ./zn roots --projects named no project")
 	end
 end
 local EXEMPT = fencerules.exemptSet(ROOTS)

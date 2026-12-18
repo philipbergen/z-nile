@@ -1,6 +1,9 @@
 --!strict
 -- c0547 AC1: Go guardutil, audit, skills (--check and write modes), and doctor (default, --parity, --models)
 -- pass unit tests and match legacy Luau byte-for-byte via a payload-less native Go zn binary.
+-- c0524 (G11): the Luau form is gone. The legacy Luau leg is the output it printed on this fixture at the cutover's
+-- merge base (captured by E9), pinned below as literals in the order the runs happen. maskRun masks the fixture's
+-- root as <REPO> and commit hashes (12+ hex) as <sha>, on the literal and the Go output alike.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -128,7 +131,7 @@ local function copyTooling(top: string, dst: string)
 		error(`cp zn failed: {cpZn.stderr}`, 2)
 	end
 	fs.writeDir(`{dst}/z-nile`)
-	for _, sub in { "engine", "lib", "templates", "roots.luau" } do
+	for _, sub in { "lib", "templates" } do
 		local src = `{top}/z-nile/{sub}`
 		if fs.isDir(src) or fs.isFile(src) then
 			local cp = process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` })
@@ -197,20 +200,141 @@ local function seedBasicRepo(top: string, dir: string, identity: string)
 	fixture.git(dir, { "commit", "-q", "-m", "seed" })
 end
 
+-- the fixture's root as <REPO>, and commit hashes (12 or more hex digits) as <sha>
+local function maskRun(s: string, dir: string): string
+	local escaped = string.gsub(dir, "([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+	local out = string.gsub(s, escaped, "<REPO>")
+	out = string.gsub(out, string.rep("[0-9a-f]", 12) .. "[0-9a-f]*", "<sha>")
+	return out
+end
+
+-- doctor's host lines (the tools found on this machine and the CLIs installed) as "<host> <check>"
+local function maskHost(s: string): string
+	local out: { string } = {}
+	for line in string.gmatch(s, "[^\n]*\n?") do
+		if line ~= "" then
+			local name = string.match(line, "^%u+%s+(prereq:[%w%-]+):")
+				or string.match(line, "^%u+%s+(optional:[%w%-]+):")
+				or string.match(line, "^%u+%s+(models:aliases):")
+			table.insert(out, if name then `<host> {name}\n` else line)
+		end
+	end
+	return table.concat(out)
+end
+
+-- The legacy Luau form's exit code and masked stdout and stderr per compareBoth run, in order (E9)
+local LUAU_RUNS: { { args: string, code: number, stdout: string, stderr: string } } = {
+	{
+		args = "audit",
+		code = 0,
+		stderr = "",
+		stdout = "audit: 0 errors, 0 warnings\n",
+	},
+	{
+		args = "audit",
+		code = 1,
+		stderr = "",
+		stdout = "warning next-behind .trackers/next: issue counter 11 is not above 11, in use\nerror no-slug .trackers/z-nile/issues/c0011: c0011.md has no slug:\naudit: 1 errors, 1 warnings\n",
+	},
+	{
+		args = "audit",
+		code = 1,
+		stderr = "",
+		stdout = "warning next-behind <REPO>/.trackers/next: issue counter 11 is not above 11, in use\nerror no-slug <REPO>/.trackers/z-nile/issues/c0011: c0011.md has no slug:\naudit: 1 errors, 1 warnings\n",
+	},
+	{
+		args = "skills --check",
+		code = 0,
+		stderr = "",
+		stdout = "skills: 1 skills, one link each, .agents/skills.json ok\n",
+	},
+	{
+		args = "skills --bogus",
+		code = 1,
+		stderr = "usage: ./zn skills [--check] (unknown option --bogus)\n",
+		stdout = "",
+	},
+	{
+		args = "doctor --parity",
+		code = 0,
+		stderr = "",
+		stdout = "OK   parity:skills: 1 skills, .claude/skills/* and .agents/skills.json ok\nOK   parity:hooks: .claude/settings.json, .agents/hooks.json, and hook scripts in parity\nOK   parity:verifier: .agents/agents/verifier.md read-only and sandboxed\ndoctor: ok (3 checks, 0 warnings)\n",
+	},
+	{
+		args = "doctor --parity --models",
+		code = 1,
+		stderr = "usage: ./zn doctor [--parity] [--models]\n",
+		stdout = "",
+	},
+	{
+		args = "doctor --models",
+		code = 0,
+		stderr = "",
+		stdout = "OK   models:live:agy: all 4 configured models present in live agy models catalog (4 available)\ndoctor: ok (1 checks, 0 warnings)\n",
+	},
+	{
+		args = "doctor --models",
+		code = 1,
+		stderr = "",
+		stdout = "FAIL models:live:agy: stale .models.toml keys not in live agy models: [clis.agy].heavy=gemini-4-neon-high (available: gemini-4-hydrogen-medium); [clis.agy].light=gemini-4-hydrogen-high (available: gemini-4-hydrogen-medium); [clis.agy].ultra=gemini-4-carbon-high (available: gemini-4-hydrogen-medium)\ndoctor: failed (1 failures, 0 warnings)\n",
+	},
+	{
+		args = "doctor --models",
+		code = 1,
+		stderr = "",
+		stdout = "FAIL models:live:agy: refusing to start /usr/bin/true: inside a check run only a CLI under this checkout's .cache may start (found /usr/bin/true)\ndoctor: failed (1 failures, 0 warnings)\n",
+	},
+	{
+		args = "doctor",
+		code = 1,
+		stderr = "",
+		stdout = "<host> prereq:git\n<host> prereq:gh\nFAIL rokit:tools: rokit.toml: missing\n<host> optional:go\nOK   parity:skills: 1 skills, .claude/skills/* and .agents/skills.json ok\nOK   parity:hooks: .claude/settings.json, .agents/hooks.json, and hook scripts in parity\nOK   parity:verifier: .agents/agents/verifier.md read-only and sandboxed\n<host> models:aliases\ndoctor: failed (1 failures, 0 warnings)\n",
+	},
+	{
+		args = "doctor --parity",
+		code = 1,
+		stderr = "",
+		stdout = "OK   parity:skills: 1 skills, .claude/skills/* and .agents/skills.json ok\nOK   parity:hooks: .claude/settings.json, .agents/hooks.json, and hook scripts in parity\nFAIL parity:verifier: .agents/agents/verifier.md: name must be verifier; .agents/agents/verifier.md: description is required; .agents/agents/verifier.md: subagent must be true; .agents/agents/verifier.md: mainAgent must be false; .agents/agents/verifier.md: commandExecutionPolicy must be sandbox; .agents/agents/verifier.md: tools: is required (YAML block list)\ndoctor: failed (1 failures, 0 warnings)\n",
+	},
+}
+local luauRuns = 0
+
+-- The legacy Luau form's skills write-mode runs on its twin repository, its .agents/skills.json and link (E9)
+local LUAU_SKILLS_WRITE = {
+	code = 0,
+	stderr = "",
+	stdout = "linked .claude/skills/z-demo -> ../../z-nile/skills/z-demo\nwrote .agents/skills.json\nskills: 1 skills linked\n",
+}
+local LUAU_SKILLS_JSON = '{\n  "entries": [\n    { "path": "z-nile/skills" }\n  ]\n}\n'
+local LUAU_SKILLS_LINK = "../../z-nile/skills/z-demo"
+local LUAU_SKILLS_AGAIN = {
+	code = 0,
+	stderr = "",
+	stdout = "skills: 1 skills linked\n",
+}
+local LUAU_SKILLS_REFUSED = {
+	code = 1,
+	stderr = ".claude/skills/z-demo: not a link; move what it holds into the skill's real folder and remove it\n",
+	stdout = "",
+}
+
 local function compareBoth(dir: string, goBin: string, args: { string }, extraEnv: { [string]: string }?)
-	local luauEnv: { [string]: string } = { ZN_LIVE = "off", ZN_GO_BIN = "" }
+	luauRuns += 1
+	local luauRes = LUAU_RUNS[luauRuns]
+	t.assert(
+		luauRes ~= nil and luauRes.args == table.concat(args, " "),
+		`no legacy Luau output pinned for run {luauRuns}: {table.concat(args, " ")}`
+	)
 	local nativeEnv: { [string]: string } = { ZN_LIVE = "off" }
 	if extraEnv then
 		for k, v in extraEnv do
-			luauEnv[k] = v
 			nativeEnv[k] = v
 		end
 	end
-	local luauRes = fixture.exec(dir, "./zn", args, { env = luauEnv })
 	local goRes = fixture.exec(dir, goBin, args, { env = nativeEnv })
 	t.expect(goRes.code).toBe(luauRes.code)
-	t.expect(goRes.stdout).toBe(luauRes.stdout)
-	t.expect(goRes.stderr).toBe(luauRes.stderr)
+	t.expect(maskHost(maskRun(goRes.stdout, dir))).toBe(luauRes.stdout)
+	t.expect(maskHost(maskRun(goRes.stderr, dir))).toBe(luauRes.stderr)
 	return goRes
 end
 
@@ -320,53 +444,32 @@ return t.spec("c0547 AC1 Go audit, skills, and doctor unit tests and native pari
 			t.expect(skBadFlag.code).toBe(1)
 
 			-- skills write mode parity on twin repos (creating .claude/skills link and .agents/skills.json + idempotency + non-symlink refusal)
-			local repoL = `{base}/skills-luau`
 			local repoG = `{base}/skills-go`
-			seedBasicRepo(top, repoL, "c0547-ac1-l")
 			seedBasicRepo(top, repoG, "c0547-ac1-g")
-			for _, d in { repoL, repoG } do
+			for _, d in { repoG } do
 				process.exec("rm", { "-f", `{d}/.claude/skills/z-demo` })
 				fs.removeFile(`{d}/.agents/skills.json`)
 			end
-			local wL = fixture.exec(
-				repoL,
-				"./zn",
-				{ "skills" },
-				{ env = { ZN_LIVE = "off", ZN_GO_BIN = "" } }
-			)
+			local wL = LUAU_SKILLS_WRITE
 			local wG = fixture.exec(repoG, goBin, { "skills" }, { env = { ZN_LIVE = "off" } })
 			t.expect(wG.code).toBe(0)
 			t.expect(wG.code).toBe(wL.code)
 			t.expect(wG.stdout).toBe(wL.stdout)
 			t.expect(wG.stderr).toBe(wL.stderr)
-			t.expect(fs.readFile(`{repoG}/.agents/skills.json`))
-				.toBe(fs.readFile(`{repoL}/.agents/skills.json`))
-			local rlL = process.exec("readlink", { `{repoL}/.claude/skills/z-demo` })
+			t.expect(fs.readFile(`{repoG}/.agents/skills.json`)).toBe(LUAU_SKILLS_JSON)
 			local rlG = process.exec("readlink", { `{repoG}/.claude/skills/z-demo` })
 			t.expect(trim(rlG.stdout)).toBe("../../z-nile/skills/z-demo")
-			t.expect(trim(rlG.stdout)).toBe(trim(rlL.stdout))
+			t.expect(trim(rlG.stdout)).toBe(LUAU_SKILLS_LINK)
 			-- Idempotent second run writes nothing
-			local wL2 = fixture.exec(
-				repoL,
-				"./zn",
-				{ "skills" },
-				{ env = { ZN_LIVE = "off", ZN_GO_BIN = "" } }
-			)
+			local wL2 = LUAU_SKILLS_AGAIN
 			local wG2 = fixture.exec(repoG, goBin, { "skills" }, { env = { ZN_LIVE = "off" } })
 			t.expect(wG2.code).toBe(0)
 			t.expect(wG2.stdout).toBe(wL2.stdout)
 			t.expect(wG2.stderr).toBe(wL2.stderr)
 			-- Non-symlink entry refused before mutating
-			process.exec("rm", { "-f", `{repoL}/.claude/skills/z-demo` })
 			process.exec("rm", { "-f", `{repoG}/.claude/skills/z-demo` })
-			fs.writeFile(`{repoL}/.claude/skills/z-demo`, "plain file\n")
 			fs.writeFile(`{repoG}/.claude/skills/z-demo`, "plain file\n")
-			local wBadL = fixture.exec(
-				repoL,
-				"./zn",
-				{ "skills" },
-				{ env = { ZN_LIVE = "off", ZN_GO_BIN = "" } }
-			)
+			local wBadL = LUAU_SKILLS_REFUSED
 			local wBadG = fixture.exec(repoG, goBin, { "skills" }, { env = { ZN_LIVE = "off" } })
 			t.expect(wBadG.code).toBe(1)
 			t.expect(wBadG.code).toBe(wBadL.code)

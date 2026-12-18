@@ -110,7 +110,9 @@ func TestPrompt(t *testing.T) {
 		not  []string
 	}{
 		{"a capture", with(func(in *PromptInput) { in.Step, in.ID, in.Description, in.Project = "z-ticket", "", "fix it", "snake" }),
-			[]string{"step z-ticket, headless", `one issue in the snake project: "fix it".`, "`/s/questions.md`", "working directory"}, []string{"for R0010"}},
+			[]string{"step z-ticket, headless", `one issue in the snake project: "fix it".`, "`/s/questions.md`", "working directory",
+				"Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately.", "enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation",
+				"(including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks)"}, []string{"for R0010"}},
 		{"a run", with(func(in *PromptInput) { in.Step, in.PromptPath = "z-run", "/r/prompt.md" }), []string{"for R0010, headless", "`/r/prompt.md`"}, []string{"--path"}},
 		{"a run with no prompt path", with(func(in *PromptInput) { in.Step = "z-run" }), []string{"`./zn prompt R0010 --path`"}, nil},
 		{"a design", with(func(in *PromptInput) { in.Step = "z-design" }), []string{"Read `s.md` and follow it for R0010."}, nil},

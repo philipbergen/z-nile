@@ -26,7 +26,7 @@ return t.spec("f0480 AC3 zn version prints pickman z-nile commit", function(it)
 			local c1 = zn.commit(src, "initial z-nile", "f0480-version")
 
 			-- Build at C1
-			local b1 = zn.build("version-c1", zn.hostLuneArgs(), src, home)
+			local b1 = zn.build("version-c1", {}, src, home)
 			if not b1.ok then
 				error(`build c1 failed: {b1.stderr}`, 2)
 			end
@@ -41,7 +41,7 @@ return t.spec("f0480 AC3 zn version prints pickman z-nile commit", function(it)
 			local c2 = zn.commit(src, "outside edit", "f0480-version")
 			t.expect(c2 == c1).toBe(false)
 
-			local b2 = zn.build("version-c2", zn.hostLuneArgs(), src, home)
+			local b2 = zn.build("version-c2", {}, src, home)
 			if not b2.ok then
 				error(`build c2 failed: {b2.stderr}`, 2)
 			end
@@ -51,9 +51,9 @@ return t.spec("f0480 AC3 zn version prints pickman z-nile commit", function(it)
 			t.expect(has(v2.stdout, c2)).toBe(false)
 
 			-- Commit C3 inside z-nile/
-			fs.writeFile(`{src}/z-nile/engine/probe.luau`, "--!strict\nreturn {}\n")
+			fs.writeFile(`{src}/z-nile/probe.md`, "a z-nile/ edit (c0524: no engine folder)\n")
 			local c3 = zn.commit(src, "z-nile edit", "f0480-version")
-			local b3 = zn.build("version-c3", zn.hostLuneArgs(), src, home)
+			local b3 = zn.build("version-c3", {}, src, home)
 			if not b3.ok then
 				error(`build c3 failed: {b3.stderr}`, 2)
 			end

@@ -1,8 +1,8 @@
 --!strict
 -- c0547 AC5: Both-form parity spec for all 10 Wave A3 commands (`audit`, `skills`, `doctor`,
 -- `model`, `capture`, `stack`, `busy`, `check-design`, `lessons`, `trace`).
--- Reaches zero engine Luau modules so `c0447`'s `lune run z-nile/go-parity` runs it under both
--- `ZN_GO_BIN=""` (Luau) and `ZN_GO_BIN=<built-go-zn>` (Go).
+-- Reaches zero engine Luau modules. `c0447`'s go-parity ran it under both forms; since the c0524 cutover the
+-- fixture's `./zn` is the Go-only launcher, so it runs once, on Go, against the same expected outputs.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -92,7 +92,7 @@ local function copyTooling(top: string, dst: string)
 		error(`cp zn failed: {cpZn.stderr}`, 2)
 	end
 	fs.writeDir(`{dst}/z-nile`)
-	for _, sub in { "engine", "lib", "templates", "roots.luau" } do
+	for _, sub in { "lib", "templates" } do
 		local src = `{top}/z-nile/{sub}`
 		if fs.isDir(src) or fs.isFile(src) then
 			local cp = process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` })

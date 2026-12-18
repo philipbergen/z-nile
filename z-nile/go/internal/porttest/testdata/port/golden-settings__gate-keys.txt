@@ -1,0 +1,92 @@
+$ zn settings --gate luau_specs
+exit 0
+--- stdout
+on
+--- stderr
+$ zn settings --gate go_test_cache
+exit 0
+--- stdout
+off
+--- stderr
+$ zn settings --gate mutants
+exit 0
+--- stdout
+on
+--- stderr
+$ zn settings --gate lessons_harvest
+exit 0
+--- stdout
+on
+--- stderr
+$ zn settings --gate pre_code_approval
+exit 0
+--- stdout
+on
+--- stderr
+$ zn settings --gate luau_specs
+exit 0
+--- stdout
+suspended
+--- stderr
+$ zn settings --gate go_test_cache
+exit 0
+--- stdout
+on
+--- stderr
+$ zn settings --gate mutants
+exit 0
+--- stdout
+on
+--- stderr
+$ zn settings --gate lessons_harvest
+exit 0
+--- stdout
+on
+--- stderr
+$ zn settings --gate pre_code_approval
+exit 0
+--- stdout
+on
+--- stderr
+$ zn settings
+exit 2
+--- stdout
+--- stderr
+settings: unknown [gate] switch: <missing>
+usage: zn settings --gate <key>
+$ zn settings --gate
+exit 2
+--- stdout
+--- stderr
+settings: --gate needs a switch name
+usage: zn settings --gate <key>
+$ zn settings --gate 
+exit 2
+--- stdout
+--- stderr
+settings: --gate needs a switch name
+usage: zn settings --gate <key>
+$ zn settings --gate mutants --gate luau_specs
+exit 2
+--- stdout
+--- stderr
+settings: only one --gate flag may be passed
+usage: zn settings --gate <key>
+$ zn settings --gate nope
+exit 2
+--- stdout
+--- stderr
+settings: unknown [gate] switch: nope
+usage: zn settings --gate <key>
+$ zn settings --gate mutants --x
+exit 2
+--- stdout
+--- stderr
+settings: unknown argument: --x
+usage: zn settings --gate <key>
+$ zn settings mutants
+exit 2
+--- stdout
+--- stderr
+settings: unknown argument: mutants
+usage: zn settings --gate <key>

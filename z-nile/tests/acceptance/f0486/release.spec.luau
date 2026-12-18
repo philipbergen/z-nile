@@ -3,6 +3,8 @@
 -- unpushed commits), generates SHA256SUMS and first-install release notes, syncs commit to
 -- philipbergen/z-nile if missing, creates the release, refuses outside pickman or on duplicate tag,
 -- and keeps `zn release <R-id>` routing to the tracker engine.
+-- c0524: zn needs no Lune (none joins the PATH), and the unpushed and dirty z-nile/ edits go to z-nile/README.md
+-- (z-nile/roots.luau and z-nile/affected.luau are gone).
 local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -28,13 +30,6 @@ local function toolDirs(): string
 			if dir then
 				table.insert(dirs, dir)
 			end
-		end
-	end
-	local home = process.env.HOME
-	if home then
-		local luneDir = `{home}/.rokit/tool-storage/lune-org/lune/0.10.5`
-		if fs.isFile(`{luneDir}/lune`) then
-			table.insert(dirs, luneDir)
 		end
 	end
 	return table.concat(dirs, ":")
@@ -122,17 +117,11 @@ return t.spec("f0486 AC1 zn release publishes darwin/arm64 release and keeps zn 
 			fixture.git(repo, { "push", "-qu", "origin", "main" })
 
 			-- Unpushed local commit and uncommitted working-tree change inside z-nile/ must NOT be built!
-			fs.writeFile(
-				`{repo}/z-nile/roots.luau`,
-				fs.readFile(`{repo}/z-nile/roots.luau`) .. "\n-- unpushed\n"
-			)
+			fs.writeFile(`{repo}/z-nile/README.md`, fs.readFile(`{repo}/z-nile/README.md`) .. "\nunpushed\n")
 			local unpushed = zn.commit(repo, "unpushed z-nile edit")
-			fs.writeFile(
-				`{repo}/z-nile/affected.luau`,
-				fs.readFile(`{repo}/z-nile/affected.luau`) .. "\n-- dirty\n"
-			)
+			fs.writeFile(`{repo}/z-nile/README.md`, fs.readFile(`{repo}/z-nile/README.md`) .. "\ndirty\n")
 
-			local built = zn.build("release-cmd", zn.hostLuneArgs(), repo, home)
+			local built = zn.build("release-cmd", {}, repo, home)
 			if not built.ok then
 				error(`znbuild.sh failed ({built.code}): {built.stderr}`, 2)
 			end
@@ -204,7 +193,7 @@ return t.spec("f0486 AC1 zn release publishes darwin/arm64 release and keeps zn 
 			local home = `{base}/home`
 			fs.writeDir(home)
 
-			local built = zn.build("release-guards", zn.hostLuneArgs(), nil, home)
+			local built = zn.build("release-guards", {}, nil, home)
 			if not built.ok then
 				error(`znbuild.sh failed ({built.code}): {built.stderr}`, 2)
 			end

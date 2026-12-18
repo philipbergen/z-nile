@@ -1,20 +1,151 @@
 --!strict
 -- c0609 unit and integration checks: settings.parseGate, reap zn-sync-board end-to-end rules, promoted-spec
 -- whole-file pins, affected --touches parity, malformed origin settings warnings, and Luau async sync / lock.
+-- c0524: the parser is the runner's (tests/lib/testsettings.luau, G10); reap and affected are Go zn. The reap rules
+-- are Go's reap.Decide, called from a probe test compiled in a .cache copy of the packages it needs (the real tree is
+-- only read), on the same process trees as before, with the board refresh's Go command line.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local pin = require("@tests/lib/pin")
 local process = require("@lune/process")
-local reap = require("../../engine/reap")
 local serde = require("@lune/serde")
-local settings = require("../../lib/settings")
+local settings = require("../lib/testsettings")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
+local HERE = fixture.physical(".") :: string
+local REAP_BASE = `{HERE}/.cache/c0609-reap-probe`
 
 local function has(text: string?, needle: string): boolean
 	return text ~= nil and string.find(text, needle, 1, true) ~= nil
+end
+
+-- The probe: Go's reap.Decide and reap.WantCwd on three process trees, one line per tree (`<name>\tboard=<bool>
+-- \twantCwd=<pids>\ttargets=<pid> <why>;...`), then `maxAge\t<BoardMaxAge>`, written to C0609_OUT. The board, its
+-- child and the other refresh's command lines come from C0609_BOARD, C0609_CHILD and C0609_OTHER. Pure: it reads and
+-- signals no process.
+local REAP_PROBE = table.concat({
+	"package reap",
+	"",
+	"import (",
+	'\t"fmt"',
+	'\t"os"',
+	'\t"strings"',
+	'\t"testing"',
+	")",
+	"",
+	"func TestC0609BoardProbe(t *testing.T) {",
+	"\tconst now = int64(1_800_000_000)",
+	'\topts := Options{Now: now, UID: 501, Grace: 10, MinAge: 60, Roots: []string{"/repo"}, Scratch: []string{"/repo/.cache"}, Self: []int{}}',
+	"\tmk := func(age int, deadline string) []Proc {",
+	"\t\treturn []Proc{",
+	'\t\t\t{PID: 101, PPID: 1, UID: 501, Age: age, Cwd: "/repo", Command: os.Getenv("C0609_BOARD")},',
+	'\t\t\t{PID: 102, PPID: 101, UID: 501, Age: age, Cwd: "/repo", Command: "perl -e locker"},',
+	'\t\t\t{PID: 103, PPID: 101, UID: 501, Age: age, Cwd: "/repo", Command: os.Getenv("C0609_CHILD"), Deadline: deadline},',
+	"\t\t}",
+	"\t}",
+	"\tvar out []string",
+	"\tline := func(name string, procs []Proc) {",
+	"\t\tvar targets, want []string",
+	"\t\tfor _, tg := range Decide(procs, opts) {",
+	'\t\t\ttargets = append(targets, fmt.Sprintf("%d %s", tg.Proc.PID, tg.Why))',
+	"\t\t}",
+	"\t\tfor _, pid := range WantCwd(procs, opts) {",
+	"\t\t\twant = append(want, fmt.Sprint(pid))",
+	"\t\t}",
+	'\t\tout = append(out, fmt.Sprintf("%s\\tboard=%t\\twantCwd=%s\\ttargets=%s", name, IsBoardRefresh(procs[0]),',
+	'\t\t\tstrings.Join(want, ","), strings.Join(targets, ";")))',
+	"\t}",
+	'\tline("young", mk(120, fmt.Sprint(now-20)))',
+	'\tline("expired", mk(BoardMaxAge+1, ""))',
+	'\tline("nonBoard", []Proc{{PID: 104, PPID: 1, UID: 501, Age: 120, Cwd: "/repo", Command: os.Getenv("C0609_OTHER")}})',
+	'\tout = append(out, fmt.Sprintf("maxAge\\t%d", BoardMaxAge))',
+	'\tif err := os.WriteFile(os.Getenv("C0609_OUT"), []byte(strings.Join(out, "\\n")+"\\n"), 0o644); err != nil {',
+	"\t\tt.Fatal(err)",
+	"\t}",
+	"}",
+	"",
+}, "\n")
+
+type ReapTarget = { pid: number, why: string }
+type ReapLine = { board: boolean, wantCwd: { number }, targets: { ReapTarget } }
+
+-- Runs the probe in a .cache copy of z-nile/go's module (go.mod and the non-test files of every package reap needs)
+-- and returns its lines by tree name, and BoardMaxAge.
+local function reapProbe(board: string, child: string, other: string): ({ [string]: ReapLine }, number)
+	if fs.isDir(REAP_BASE) then
+		fs.removeDir(REAP_BASE)
+	end
+	fs.writeDir(`{REAP_BASE}/home`)
+	local env: { [string]: string } = {
+		HOME = `{REAP_BASE}/home`,
+		GOCACHE = `{HERE}/.cache/go-build`,
+		GOPATH = `{REAP_BASE}/gopath`,
+		GOFLAGS = "",
+		GOTOOLCHAIN = "local",
+		GOTELEMETRY = "off",
+		CGO_ENABLED = "0",
+	}
+	local src = `{TOP}/z-nile/go`
+	local list = process.exec(
+		"go",
+		{ "list", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}{{end}}", "./internal/cmd/reap" },
+		{ cwd = src, env = env }
+	)
+	t.assert(list.ok, `go list failed: {list.stderr}`)
+	local dest = `{REAP_BASE}/go`
+	fs.writeDir(dest)
+	fs.writeFile(`{dest}/go.mod`, fs.readFile(`{src}/go.mod`))
+	for line in string.gmatch(list.stdout, "[^\n]+") do
+		local rel = string.match(line, "^znile/(.+)$")
+		if rel then
+			fs.writeDir(`{dest}/{rel}`)
+			for _, name in fs.readDir(`{src}/{rel}`) do
+				if string.sub(name, -3) == ".go" and string.sub(name, -8) ~= "_test.go" then
+					fs.writeFile(`{dest}/{rel}/{name}`, fs.readFile(`{src}/{rel}/{name}`))
+				end
+			end
+		end
+	end
+	fs.writeFile(`{dest}/internal/cmd/reap/c0609_probe_test.go`, REAP_PROBE)
+	local outPath = `{REAP_BASE}/out.tsv`
+	local runEnv = table.clone(env)
+	runEnv.C0609_OUT = outPath
+	runEnv.C0609_BOARD = board
+	runEnv.C0609_CHILD = child
+	runEnv.C0609_OTHER = other
+	local r = process.exec(
+		"go",
+		{ "test", "-count=1", "-run", "^TestC0609BoardProbe$", "./internal/cmd/reap" },
+		{ cwd = dest, env = runEnv }
+	)
+	t.assert(r.ok, `the reap probe failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
+	local lines: { [string]: ReapLine } = {}
+	local maxAge = -1
+	for line in string.gmatch(fs.readFile(outPath), "[^\n]+") do
+		local age = string.match(line, "^maxAge\t(%d+)$")
+		if age then
+			maxAge = tonumber(age) :: number
+			continue
+		end
+		local name, board_, want, targets =
+			string.match(line, "^(%w+)\tboard=(%a+)\twantCwd=([^\t]*)\ttargets=(.*)$")
+		t.assert(name ~= nil, `unreadable probe line: {line}`)
+		local entry: ReapLine = { board = board_ == "true", wantCwd = {}, targets = {} }
+		for pid in string.gmatch(want :: string, "%d+") do
+			table.insert(entry.wantCwd, tonumber(pid) :: number)
+		end
+		for one in string.gmatch(targets :: string, "[^;]+") do
+			local pid, why = string.match(one, "^(%d+) (.*)$")
+			table.insert(entry.targets, { pid = tonumber(pid) :: number, why = why :: string })
+		end
+		lines[name :: string] = entry
+	end
+	if fs.isDir(REAP_BASE) then
+		fs.removeDir(REAP_BASE)
+	end
+	return lines, maxAge
 end
 
 return t.spec("c0609: settings, reap, affected, act-site warnings, and pins", function(it)
@@ -53,88 +184,39 @@ return t.spec("c0609: settings, reap, affected, act-site warnings, and pins", fu
 	it(
 		"reap shelters young zn-sync-board trees from orphans while enforcing deadlines and BOARD_MAX_AGE",
 		function()
-			local now = 1_800_000_000
-			local opts: reap.Options = {
-				now = now,
-				uid = 501,
-				grace = 10,
-				minAge = 60,
-				roots = { "/repo" },
-				scratch = { "/repo/.cache" },
-				self = {},
-				sessionAnywhere = false,
-			}
-			local boardCmd = "zn-sync-board z-nile/lib/bounded.pl --time 300 -- ./zn sync --board-only"
-			local function mk(age: number, deadlineChild: string?): { reap.Proc }
-				return {
-					{
-						pid = 101,
-						ppid = 1,
-						uid = 501,
-						age = age,
-						cpu = 0,
-						start = "",
-						cwd = "/repo",
-						command = boardCmd,
-					},
-					{
-						pid = 102,
-						ppid = 101,
-						uid = 501,
-						age = age,
-						cpu = 0,
-						start = "",
-						cwd = "/repo",
-						command = "perl -e locker",
-					},
-					{
-						pid = 103,
-						ppid = 101,
-						uid = 501,
-						age = age,
-						cpu = 0,
-						start = "",
-						cwd = "/repo",
-						command = "lune run z-nile/engine/main",
-						deadline = deadlineChild,
-					},
-				}
-			end
+			-- the detached refresh `zn sync` starts (internal/cmd/sync: argv[0] zn-sync-board, bounded by zn run), and a
+			-- tool under it past the deadline zn run marked it with
+			local exe = "/repo/.cache/bin/zn"
+			local boardCmd = `zn-sync-board run --time 300 -- {exe} sync --board-only`
+			local probe, maxAge = reapProbe(
+				boardCmd,
+				"git -C /repo fetch -q origin",
+				`zn-sync-board run --time 300 -- {exe} status`
+			)
+			t.expect(maxAge).toBe(360)
 
-			local young = mk(120, tostring(now - 20))
-			t.expect(reap.isBoardRefresh(young[1])).toBe(true)
-			local youngTargets = reap.decide(young, opts)
+			local young = probe.young
+			t.expect(young.board).toBe(true)
+			local youngTargets = young.targets
 			t.expect(#youngTargets).toBe(1)
-			t.expect(youngTargets[1].proc.pid).toBe(103)
+			t.expect(youngTargets[1].pid).toBe(103)
 			t.assert(
 				has(youngTargets[1].why, "deadline"),
 				`expected deadline target, got {youngTargets[1].why}`
 			)
 
-			local expired = mk(reap.BOARD_MAX_AGE + 1, nil)
-			t.expect(reap.isBoardRefresh(expired[1])).toBe(false)
-			local wantCwd = reap.wantCwd(expired, opts)
+			local expired = probe.expired
+			t.expect(expired.board).toBe(false)
+			local wantCwd = expired.wantCwd
 			t.assert(table.find(wantCwd, 101) ~= nil, "wantCwd missing expired zn-sync-board pid 101")
-			local expTargets = reap.decide(expired, opts)
+			local expTargets = expired.targets
 			t.expect(#expTargets).toBe(1)
-			t.expect(expTargets[1].proc.pid).toBe(101)
+			t.expect(expTargets[1].pid).toBe(101)
 			t.assert(has(expTargets[1].why, "orphaned"), `expected orphaned target, got {expTargets[1].why}`)
 
-			local nonBoard: { reap.Proc } = {
-				{
-					pid = 104,
-					ppid = 1,
-					uid = 501,
-					age = 120,
-					cpu = 0,
-					start = "",
-					cwd = "/repo",
-					command = "zn-sync-board z-nile/lib/bounded.pl --time 300 -- ./zn status",
-				},
-			}
-			local nonTargets = reap.decide(nonBoard, opts)
+			local nonTargets = probe.nonBoard.targets
 			t.expect(#nonTargets).toBe(1)
-			t.expect(nonTargets[1].proc.pid).toBe(104)
+			t.expect(nonTargets[1].pid).toBe(104)
 		end
 	)
 
@@ -194,10 +276,9 @@ return t.spec("c0609: settings, reap, affected, act-site warnings, and pins", fu
 	end)
 
 	it("affected supports multiple --touches flags, exact files, and exits 2 on missing value", function()
-		local rDir = process.exec("lune", {
-			"run",
-			"z-nile/affected",
-			"--",
+		local zn = `{TOP}/zn`
+		local rDir = process.exec(zn, {
+			"affected",
 			"--touches",
 			"z-nile/app",
 			"--touches",
@@ -207,10 +288,8 @@ return t.spec("c0609: settings, reap, affected, act-site warnings, and pins", fu
 		t.assert(rDir.ok, rDir.stderr)
 		t.expect((string.gsub(rDir.stdout, "%s+$", ""))).toBe("yes")
 
-		local rExact = process.exec("lune", {
-			"run",
-			"z-nile/affected",
-			"--",
+		local rExact = process.exec(zn, {
+			"affected",
 			"--touches",
 			"z-nile/app",
 			"--touches",
@@ -220,20 +299,18 @@ return t.spec("c0609: settings, reap, affected, act-site warnings, and pins", fu
 		t.assert(rExact.ok, rExact.stderr)
 		t.expect((string.gsub(rExact.stdout, "%s+$", ""))).toBe("yes")
 
-		local rMiss = process.exec("lune", {
-			"run",
-			"z-nile/affected",
-			"--",
+		local rMiss = process.exec(zn, {
+			"affected",
 			"--touches",
 			"z-nile/app",
 			"--touches",
 			"z-nile/tests/acceptance/f0483/setup-ui.node.js",
-			"z-nile/engine/main.luau",
+			"z-nile/go/cmd/zn/main.go",
 		}, { cwd = TOP })
 		t.assert(rMiss.ok, rMiss.stderr)
 		t.expect((string.gsub(rMiss.stdout, "%s+$", ""))).toBe("no")
 
-		local rMissing = process.exec("lune", { "run", "z-nile/affected", "--", "--touches" }, { cwd = TOP })
+		local rMissing = process.exec(zn, { "affected", "--touches" }, { cwd = TOP })
 		t.expect(rMissing.code).toBe(2)
 	end)
 

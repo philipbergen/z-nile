@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -133,6 +134,19 @@ func Guarded(ctx context.Context, dir string, env []string, stderr io.Writer, qu
 		displayDir = abs
 	}
 
+	if cli.EnvLookup(env, "ZN_FRONT_DOOR") == "1" {
+		if _, err := os.Stat(filepath.Join(workDir, "z-nile", "lib", "fence.sh")); errors.Is(err, fs.ErrNotExist) {
+			// a host's tracker holds no z-nile/lib (c0524: zn links no engine into it): fence.sh would answer from
+			// PICKMAN_FENCE_REAL_GIT alone, which the front door never passes on, so any value of it is guarded
+			if cli.EnvLookup(env, "PICKMAN_FENCE_REAL_GIT") == "" {
+				return false
+			}
+			if !quiet && stderr != nil {
+				fmt.Fprintf(stderr, "not publishing: %s is protected by the repository guards (a check run)\n", displayDir)
+			}
+			return true
+		}
+	}
 	script := `[ -f z-nile/lib/fence.sh ] || { echo "z-nile/lib/fence.sh is missing" >&2; exit 3; }; source z-nile/lib/fence.sh && pickman_guarded "$PWD"`
 	cmd := exec.CommandContext(runCtx, "bash", "-c", script)
 	cmd.Dir = workDir

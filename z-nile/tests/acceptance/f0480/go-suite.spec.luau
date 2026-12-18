@@ -1,7 +1,9 @@
 --!strict
 -- f0480 AC8: Go formatting (`gofmt`), static checks (`go vet ./...`), and unit tests pass across
 -- `z-nile/go`, including the extracted `internal/livecmd` and `cmd/zn` packages.
--- (The full `go test ./...` suite including PTY/rokit-Lune tests runs in `z-nile/check.sh` outside the spec jail.)
+-- (The full `go test ./...` suite including PTY tests runs in `z-nile/check.sh` outside the spec jail.)
+-- c0524: the Lune packer (cmd/znpack) and the payload package are gone; the embedded static assets are
+-- internal/assets, and the front-door tests are the Go-only launcher ones.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -41,7 +43,6 @@ return t.spec("f0480 AC8 Go formatting, vet, and full Go unit test suite", funct
 			"-count=1",
 			"./internal/livecmd",
 			"./internal/web",
-			"./cmd/znpack",
 		}, { cwd = godir, env = env })
 		if not testPkgs.ok then
 			error(`go test packages failed ({testPkgs.code}): {testPkgs.stdout}\n{testPkgs.stderr}`, 2)
@@ -53,13 +54,11 @@ return t.spec("f0480 AC8 Go formatting, vet, and full Go unit test suite", funct
 			"go",
 			"test",
 			"-count=1",
-			"-skip",
-			"^TestSpecialBitsAreComparedToo$",
-			"./internal/payload",
+			"./internal/assets",
 		}, { cwd = godir, env = env })
 		if not testPayload.ok then
 			error(
-				`go test ./internal/payload failed ({testPayload.code}): {testPayload.stdout}\n{testPayload.stderr}`,
+				`go test ./internal/assets failed ({testPayload.code}): {testPayload.stdout}\n{testPayload.stderr}`,
 				2
 			)
 		end
@@ -72,7 +71,7 @@ return t.spec("f0480 AC8 Go formatting, vet, and full Go unit test suite", funct
 			"-v",
 			"-count=1",
 			"-run",
-			"^(TestPathWarning|TestInstall|TestPlanRefresh|TestRefresh|TestBareZn|TestWithNoTrackerTheEngineStartsAsBefore|TestParseVersionCommit)",
+			"^(TestPathWarning|TestInstall|TestPlanRefresh|TestRefresh|TestTheLauncherNamesTheCheckout|TestWithNoTrackerACommandRunsAtTheTop|TestParseVersionCommit)",
 			"./cmd/zn",
 		}, { cwd = godir, env = env })
 		if not testCmd.ok then

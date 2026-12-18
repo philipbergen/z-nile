@@ -1,21 +1,10 @@
 .luaurc
 selene.toml
 z-nile/.luaurc
-z-nile/affected.luau
 z-nile/check.sh
-z-nile/engine/audit.luau
-z-nile/engine/board.luau
-z-nile/engine/boundcmd.luau
-z-nile/engine/compact.luau
-z-nile/engine/ids.luau
-z-nile/engine/projects.luau
-z-nile/engine/spend.luau
 z-nile/lib/ac.sh
 z-nile/lib/fence.sh
-z-nile/lib/graph.luau
-z-nile/lib/sh.luau
 z-nile/projects.toml
-z-nile/roots.luau
 z-nile/scripts/check.sh
 z-nile/scripts/tracker.sh
 z-nile/selene.toml
@@ -24,7 +13,6 @@ z-nile/templates/issue/check.sh
 z-nile/templates/raft/check.sh
 z-nile/tests/acceptance/c0114/finished.luau
 z-nile/tests/acceptance/c0114/rewrites.luau
-z-nile/tests/acceptance/c0120/finished.luau
 z-nile/tests/acceptance/c0120/override-markers.luau
 z-nile/tests/acceptance/c0120/rewrites.luau
 z-nile/tests/fixtures/graph/A/Impl.luau
@@ -47,4 +35,3 @@ z-nile/tests/lib/trackerfix.luau
 z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
 z-nile/tests/vacuous-exempt.txt
-z-nile/vacuous-exempt.luau

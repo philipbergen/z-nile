@@ -89,11 +89,12 @@ return t.spec("c0455 the harvest rules in the skills", function(it)
 
 	it("the usage of ./zn lessons names --graduate, in the engine and in the help text", function()
 		-- c0441 override: LESSONS_USAGE moved to z-nile/engine/cmd/lessons.luau
-		local main = read("z-nile/engine/main.luau")
+		-- c0524 override: the engine is the Go zn's: the help text is cmd/zn/main.go's, the usage lessons' own
+		local main = read("z-nile/go/cmd/zn/main.go")
 		local first = string.find(main, "--graduate", 1, true)
 		t.expect(first ~= nil).toBe(true)
-		local lessonsCmd = read("z-nile/engine/cmd/lessons.luau")
-		local usage = string.match(lessonsCmd, "LESSONS_USAGE = (.-)\n\n") or ""
+		local lessonsCmd = read("z-nile/go/internal/cmd/lessons/lessons.go")
+		local usage = string.match(lessonsCmd, "const lessonsUsage = (.-)\n\n") or ""
 		t.expect(has(usage, "--graduate")).toBe(true)
 	end)
 end)

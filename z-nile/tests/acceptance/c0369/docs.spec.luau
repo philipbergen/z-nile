@@ -8,7 +8,19 @@ local t = require("@tests/lib/t")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 
+-- c0524 override: a folder is a Go package, read as its non-test .go files together (the engine is the Go zn's)
 local function read(rel: string): string
+	if fs.isDir(`{TOP}/{rel}`) then
+		local names = fs.readDir(`{TOP}/{rel}`)
+		table.sort(names)
+		local out: { string } = {}
+		for _, name in names do
+			if string.match(name, "%.go$") and not string.match(name, "_test%.go$") then
+				table.insert(out, fs.readFile(`{TOP}/{rel}/{name}`))
+			end
+		end
+		return table.concat(out, "\n")
+	end
 	return fs.readFile(`{TOP}/{rel}`)
 end
 -- the phrases of `wanted` that `rel` lacks
@@ -97,35 +109,38 @@ return t.spec("c0369 the texts", function(it)
 				'(cd "$(./zn worktree', -- f0399's refusal of a layer below the top
 				"its approval lands with the raft", -- f0399's refusal of --publish for an issue in active/
 			}
-			t.expect(holds("z-nile/engine/approval.luau", gone)).toEqual({})
+			-- c0524 override: the engine is the Go zn's (z-nile/engine is deleted): the approval checks are deliveryutil's,
+			-- the usage and front door cmd/zn's, and done, approve (with its place) and work are their own packages; a
+			-- Go message names its values with format verbs where the Luau interpolated them
+			t.expect(holds("z-nile/go/internal/cmd/deliveryutil", gone)).toEqual({})
 			-- c0441 override: done and approve moved to z-nile/engine/cmd/{done,approve}.luau
-			t.expect(holds("z-nile/engine/main.luau", gone)).toEqual({})
-			t.expect(holds("z-nile/engine/cmd/done.luau", gone)).toEqual({})
-			t.expect(holds("z-nile/engine/cmd/approve.luau", gone)).toEqual({})
+			t.expect(holds("z-nile/go/cmd/zn", gone)).toEqual({})
+			t.expect(holds("z-nile/go/internal/cmd/done", gone)).toEqual({})
+			t.expect(holds("z-nile/go/internal/cmd/approve", gone)).toEqual({})
 			t.expect(holds("zn", gone)).toEqual({})
-			t.expect(holds("z-nile/engine/work.luau", gone)).toEqual({})
+			t.expect(holds("z-nile/go/internal/cmd/work", gone)).toEqual({})
 			-- work next's wait (f0399) named the raft's worktree
-			t.expect(holds("z-nile/engine/work.luau", { "in its worktree (" })).toEqual({})
-			t.expect(lacks("z-nile/engine/work.luau", {
-				'./zn approve {table.concat(ids, ", ")} from anywhere in the checkout (',
+			t.expect(holds("z-nile/go/internal/cmd/work", { "in its worktree (" })).toEqual({})
+			t.expect(lacks("z-nile/go/internal/cmd/work", {
+				"./zn approve %[2]s from anywhere in the checkout (",
 			})).toEqual({})
-			t.expect(lacks("z-nile/engine/cmd/done.luau", {
+			t.expect(lacks("z-nile/go/internal/cmd/done", {
 				"The person runs ./zn approve <id> in a terminal, from anywhere in the checkout;",
 			})).toEqual({})
-			t.expect(holds("z-nile/engine/approveplace.luau", gone)).toEqual({})
+			t.expect(holds("z-nile/go/internal/cmd/approve/place.go", gone)).toEqual({})
 			t.expect(holds("z-nile/tests/lib/seal.luau", { "refuses in the fixture's main checkout" }))
 				.toEqual({})
-			t.expect(lacks("z-nile/engine/approval.luau", {
-				"run ./zn approve {id} in a terminal, from anywhere in the checkout.",
-				"Run ./zn approve {id} again.`",
+			t.expect(lacks("z-nile/go/internal/cmd/deliveryutil/guesscheck.go", {
+				"run ./zn approve %s in a terminal, from anywhere in the checkout.",
+				"Run ./zn approve %s again.",
 			})).toEqual({})
 		end
 	)
 
 	it("the approve tooling specs approve with one command and answer the explainer page", function()
-		for _, rel in
-			{ "z-nile/tests/tooling/approve.spec.luau", "z-nile/tests/tooling/approve-publish.spec.luau" }
-		do
+		-- c0524 override: the tooling specs approve.spec and approve-publish.spec required the Luau engine and are retired
+		-- with it (Q3C); the spec that walks approve now is c0283's black-box approve.spec, through ./zn
+		for _, rel in { "z-nile/tests/acceptance/c0283/approve.spec.luau" } do
 			t.expect(lacks(rel, {
 				"explainer.html",
 				'<meta name="zn-contract" content="',

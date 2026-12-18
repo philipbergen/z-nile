@@ -14,29 +14,26 @@ import (
 	"znile/internal/gitx"
 )
 
-// frontFixture is a host with `zn init` done, so its tracker is a clone of a bare tracker, plus a stand-in for the
-// extracted payload (the folder the engine's files are linked from).
+// frontFixture is a host with `zn init` done, so its tracker is a clone of a bare tracker.
 type frontFixture struct {
 	*initFixture
-	payload string
-	pusher  string // pushFrom's clone of the tracker, made on its first call
+	pusher string // pushFrom's clone of the tracker, made on its first call
 }
 
 // frontTemplate is one frontFixture built once per test binary and kept outside every test's temp folder, so each
-// test copies it (a few hundred small files) instead of running the forty-odd git commands of a fresh host, init and
-// payload. base and payload are where the template was built: the copies' git config files name base, and are
-// rewritten to the copy's.
+// test copies it (a few hundred small files) instead of running the forty-odd git commands of a fresh host and init.
+// base is where the template was built: the copies' git config files name base, and are rewritten to the copy's.
 var frontTemplate struct {
-	once          sync.Once
-	dir           string // holds base/ and payload/
-	base, payload string // where the template was built
-	err           error
+	once sync.Once
+	dir  string // holds base/
+	base string // where the template was built
+	err  error
 }
 
 // copyTree copies src to dst (which must not exist): a copy-on-write clone where the volume can (fxtree), else cp -Rp.
 func copyTree(src, dst string) error { return fxtree.Copy(src, dst) }
 
-// buildFrontFixture is a host after zn init and a stand-in payload, under the fixtures' process-wide HOME (TestMain),
+// buildFrontFixture is a host after zn init, under the fixtures' process-wide HOME (TestMain),
 // so it sets no variable and may run in a parallel test.
 func buildFrontFixture(t *testing.T) *frontFixture {
 	t.Helper()
@@ -55,14 +52,6 @@ func buildFrontFixture(t *testing.T) *frontFixture {
 	for _, name := range []string{"origin", "fork"} {
 		run(t, f.host, "config", "remote."+name+".url", filepath.Join(filepath.Dir(f.host), "missing-in-the-front-door-template", name+".git"))
 	}
-	f.payload = realTemp(t)
-	for _, d := range []string{"engine", "lib", "vendor", "templates"} {
-		os.MkdirAll(filepath.Join(f.payload, "z-nile", d), 0o755)
-		os.WriteFile(filepath.Join(f.payload, "z-nile", d, "x"), []byte(d), 0o644)
-	}
-	for _, n := range []string{"roots.luau", "affected.luau"} {
-		os.WriteFile(filepath.Join(f.payload, "z-nile", n), []byte(n), 0o644)
-	}
 	return f
 }
 
@@ -71,25 +60,19 @@ func newFrontFixture(t *testing.T) *frontFixture {
 	tp := &frontTemplate
 	tp.once.Do(func() {
 		f := buildFrontFixture(t)
-		tp.base, tp.payload = f.base, f.payload
+		tp.base = f.base
 		if tp.dir, tp.err = os.MkdirTemp("", "zn-front-template-"); tp.err != nil {
 			return
 		}
-		for _, c := range [][2]string{{f.base, "base"}, {f.payload, "payload"}} {
-			if tp.err = copyTree(c[0], filepath.Join(tp.dir, c[1])); tp.err != nil {
-				return
-			}
-		}
+		tp.err = copyTree(f.base, filepath.Join(tp.dir, "base"))
 	})
 	if tp.err != nil || tp.dir == "" {
 		t.Fatalf("the fixture template could not be built (%v): see the first test that built it", tp.err)
 	}
 	root := realTemp(t)
-	base, payload := filepath.Join(root, "base"), filepath.Join(root, "payload")
-	for _, c := range [][2]string{{"base", base}, {"payload", payload}} {
-		if err := copyTree(filepath.Join(tp.dir, c[0]), c[1]); err != nil {
-			t.Fatal(err)
-		}
+	base := filepath.Join(root, "base")
+	if err := copyTree(filepath.Join(tp.dir, "base"), base); err != nil {
+		t.Fatal(err)
 	}
 	// the git config files name the remotes by absolute path: point them at the copy
 	rebase(t, base, tp.base, []string{"host/.trackers/.git/config", "host/.git/config"}) // not seed/.git/config: no seed in the template
@@ -97,7 +80,7 @@ func newFrontFixture(t *testing.T) *frontFixture {
 		fixture: &fixture{t: t, base: base, upstream: filepath.Join(base, "upstream.git"), fork: filepath.Join(base, "fork.git"),
 			host: filepath.Join(base, "host"), seed: filepath.Join(base, "seed")},
 		tracker: filepath.Join(base, "tracker.git"), home: os.Getenv("HOME"),
-	}, payload: payload}
+	}}
 }
 
 // realHome is the HOME the test binary started with (rokit's tool storage is found there); fixtureHome replaces it for
@@ -189,10 +172,10 @@ func TestLocateFindsNoTrackerWhereThereIsNone(t *testing.T) {
 	if tr, err := Locate(f.host); tr != nil || err != nil {
 		t.Fatalf("a plain host: %v, %v", tr, err)
 	}
-	// a repository like pickman: its tickets live inside it under .trackers/<project>, beside z-nile/engine/main.luau and tracked z-nile/projects.toml
+	// a repository like pickman: its tickets live inside it under .trackers/<project>, beside z-nile/go/cmd/zn/main.go and tracked z-nile/projects.toml
 	os.MkdirAll(filepath.Join(f.host, ".trackers", "z-nile", "issues"), 0o755)
-	os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
-	os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+	os.MkdirAll(filepath.Join(f.host, "z-nile", "go", "cmd", "zn"), 0o755)
+	os.WriteFile(filepath.Join(f.host, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 	os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
 	run(t, f.host, "add", "z-nile/projects.toml")
 	for _, dir := range []string{f.host, filepath.Join(f.host, "z-nile"), filepath.Join(f.host, ".trackers", "z-nile", "issues")} {
@@ -312,8 +295,8 @@ func TestLocateRefusesAndChangesNothing(t *testing.T) {
 	}
 }
 
-// A: Prepare makes the standing worktree at the fetched origin/main, links the engine's folders into it and hides
-// the links in the tracker's own exclude file. Nothing in the host changes, and the tracker is clean afterwards.
+// A: Prepare makes the standing worktree at the fetched origin/main and links nothing into it (the commands are zn's
+// own Go). Nothing in the host changes, and the tracker is clean afterwards.
 func TestPrepareMakesTheStandingWorktree(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
@@ -323,7 +306,7 @@ func TestPrepareMakesTheStandingWorktree(t *testing.T) {
 	}
 	hostBefore := hostTree(t, f.host)
 	hostSnap := snap(t, f.open())
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	w := f.standing()
@@ -334,9 +317,8 @@ func TestPrepareMakesTheStandingWorktree(t *testing.T) {
 		t.Errorf("the standing worktree is on branch %q, want detached", b)
 	}
 	for _, n := range []string{"engine", "lib", "vendor", "templates", "roots.luau", "affected.luau"} {
-		got, err := os.Readlink(filepath.Join(w, "z-nile", n))
-		if err != nil || got != filepath.Join(f.payload, "z-nile", n) {
-			t.Errorf("z-nile/%s links to %q (%v)", n, got, err)
+		if _, err := os.Lstat(filepath.Join(w, "z-nile", n)); err == nil {
+			t.Errorf("z-nile/%s is in the standing worktree", n)
 		}
 	}
 	for _, where := range []string{w, f.tracker_()} {
@@ -353,7 +335,7 @@ func TestPrepareMakesTheStandingWorktree(t *testing.T) {
 	}
 }
 
-// A: a second Prepare changes nothing, a moved origin/main is followed, and a moved payload re-points the links.
+// A: a second Prepare changes nothing, and a moved origin/main is followed.
 func TestPrepareIsIdempotentAndFollowsTheTracker(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
@@ -361,11 +343,11 @@ func TestPrepareIsIdempotentAndFollowsTheTracker(t *testing.T) {
 	if tr == nil {
 		t.Fatal("no tracker")
 	}
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	before := tree(t, f.tracker_())
-	steps, err := tr.Prepare(f.payload)
+	steps, err := tr.Prepare()
 	if err != nil || len(steps) != 0 {
 		t.Fatalf("second Prepare: %v %v", steps, err)
 	}
@@ -376,7 +358,7 @@ func TestPrepareIsIdempotentAndFollowsTheTracker(t *testing.T) {
 	commit(t, other, "second.txt")
 	run(t, other, "push", "-q", "origin", "main")
 	want := run(t, other, "rev-parse", "HEAD")
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	if got := run(t, f.standing(), "rev-parse", "HEAD"); got != want {
@@ -385,32 +367,18 @@ func TestPrepareIsIdempotentAndFollowsTheTracker(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(f.standing(), "second.txt")); err != nil {
 		t.Error("the new file is not in the standing worktree")
 	}
-	// a new payload folder
-	np := realTemp(t)
-	for _, d := range []string{"engine", "lib", "vendor", "templates"} {
-		os.MkdirAll(filepath.Join(np, "z-nile", d), 0o755)
-	}
-	for _, n := range []string{"roots.luau", "affected.luau"} {
-		os.WriteFile(filepath.Join(np, "z-nile", n), nil, 0o644)
-	}
-	if _, err := tr.Prepare(np); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := os.Readlink(filepath.Join(f.standing(), "z-nile", "engine")); got != filepath.Join(np, "z-nile", "engine") {
-		t.Errorf("engine link %q after a new payload", got)
-	}
 	if st := run(t, f.standing(), "status", "--porcelain"); st != "" {
 		t.Errorf("tracker status: %q", st)
 	}
 }
 
 // A: what the engine leaves in the standing worktree (an untracked folder, an ignored cache) never stops the refresh;
-// a tracked file someone changed there, or a real file where an engine link goes, stops it with the cause.
+// a tracked file someone changed there, or a file under z-nile/ that is not data, stops it with the cause.
 func TestPrepareRefusesWhatItCannotOverwrite(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr, _ := Locate(f.host)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	os.MkdirAll(filepath.Join(f.standing(), ".trackers", "upstream", "issues", "f0001"), 0o755)
@@ -419,7 +387,7 @@ func TestPrepareRefusesWhatItCannotOverwrite(t *testing.T) {
 	run(t, f.base, "clone", "-q", f.tracker, other)
 	commit(t, other, "second.txt")
 	run(t, other, "push", "-q", "origin", "main")
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatalf("residue stopped the refresh: %v", err)
 	}
 	// a tracked file changed in the standing worktree
@@ -427,19 +395,18 @@ func TestPrepareRefusesWhatItCannotOverwrite(t *testing.T) {
 	os.WriteFile(readme, []byte("edited\n"), 0o644)
 	commit(t, other, "third.txt")
 	run(t, other, "push", "-q", "origin", "main")
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonWorktree, "README.md")
 	if got := readText(t, readme); got != "edited\n" {
 		t.Errorf("the edit was lost: %q", got)
 	}
 	os.WriteFile(readme, nil, 0o644)
 	run(t, f.standing(), "checkout", "-q", "--", "README.md")
-	// a real file where a link goes
+	// a file under z-nile/ that is not data: untracked, so the standing worktree is not zn's (c0524: no engine path is hidden)
 	link := filepath.Join(f.standing(), "z-nile", "engine")
-	os.Remove(link)
 	os.WriteFile(link, []byte("mine"), 0o644)
-	_, err = tr.Prepare(f.payload)
-	refusal(t, err, ReasonEngineInPlay, "z-nile/engine")
+	_, err = tr.Prepare()
+	refusal(t, err, ReasonWorktree, "z-nile/engine")
 	if got := readText(t, link); got != "mine" {
 		t.Errorf("the file was replaced: %q", got)
 	}
@@ -449,8 +416,8 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 	t.Parallel()
 	t.Run("symlinked .trackers refused even beside z-nile engine", func(t *testing.T) {
 		f := newFixture(t)
-		os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
-		os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+		os.MkdirAll(filepath.Join(f.host, "z-nile", "go", "cmd", "zn"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
 		run(t, f.host, "add", "z-nile/projects.toml")
 		target := filepath.Join(f.base, "outside")
@@ -472,8 +439,8 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 	t.Run("host with engine but untracked projects.toml is refused", func(t *testing.T) {
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
-		os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
-		os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+		os.MkdirAll(filepath.Join(f.host, "z-nile", "go", "cmd", "zn"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
 		_, err := Locate(f.host)
 		refusal(t, err, ReasonNotClone, ".trackers")
@@ -490,8 +457,8 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 	t.Run("valid in-repo z-nile repo with .trackers returns nil", func(t *testing.T) {
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
-		os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
-		os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+		os.MkdirAll(filepath.Join(f.host, "z-nile", "go", "cmd", "zn"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
 		run(t, f.host, "add", "z-nile/projects.toml")
 		tr, err := Locate(f.host)
@@ -569,8 +536,8 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 	t.Run("external .trackers/.git beside z-nile engine is not treated as in-repo", func(t *testing.T) {
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", ".git"), 0o755)
-		os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
-		os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+		os.MkdirAll(filepath.Join(f.host, "z-nile", "go", "cmd", "zn"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
 		run(t, f.host, "add", "z-nile/projects.toml")
 		_, err := Locate(f.host)

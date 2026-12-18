@@ -1,15 +1,14 @@
-// Command zn is z-nile's one program: it carries this platform's Lune and the Luau engine, extracts them once to a
-// per-user cache folder and runs the engine's commands with them, so a machine needs no Lune. `zn version` runs in Go.
+// Command zn is z-nile's one program: every command runs in Go. A checkout's root ./zn shim builds it into
+// <checkout>/.cache/bin/zn and runs it, naming the checkout in ZN_LAUNCHER_TOP; znbuild.sh builds the standalone zn,
+// which carries the web app, the tracker templates and the vendored renderer (internal/assets).
 package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -17,15 +16,18 @@ import (
 	"syscall"
 	"time"
 
+	"znile/internal/assets"
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
 	cmdquery "znile/internal/cmd/query"
 	cmdreap "znile/internal/cmd/reap"
+	"znile/internal/cmd/replacefile"
 	cmdrun "znile/internal/cmd/run"
 	cmdsync "znile/internal/cmd/sync"
+	cmdwrap "znile/internal/cmd/wrap"
 	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/livecmd"
-	"znile/internal/payload"
-	"znile/internal/proc"
 )
 
 // build is stamped by the build with -ldflags -X main.build=<id>.
@@ -34,24 +36,167 @@ var build = "dev"
 // znileCommit is stamped by znbuild.sh with -ldflags -X main.znileCommit=<sha>.
 var znileCommit = ""
 
-// Exit codes: 0 is the engine's own (it replaces this process), the others are zn's.
-const (
-	exitRefused     = 4 // zn's own refusal: the engine uses 1 constantly and 3 means "no payload"
-	exitUnavailable = 3
-)
+// exitRefused is zn's own refusal: the commands use 1 constantly.
+const exitRefused = 4
+
+// usage is `./zn --help`: every command zn runs.
+const usage = `usage: ./zn <command> ...
+  new issue <f|d|c> <slug> [--raft R0010] [--desc "<line>"] [--fixes <ids>] [--project <name>]
+                                                create an issue (emergent if the raft is active) in the project
+                                                whose folder you are in, or --project (refused elsewhere)
+  new raft <feature|defect|chore> <slug> <issue>... [--single] [--project <name>]
+                                                make a raft of new issues (claimed with it) or prepared ones (z-raft)
+  fold <R-id> <issue>...                        put prepared, raftless issues into a prepared backlog raft (z-raft)
+  unfold <R-id> <issue>...                      take members out of a backlog raft, back to no raft (z-raft)
+  recombine <keeper> <other> [<issue>...]       move the other backlog raft's members (all, or those named) into the
+                                                keeper; retire the other when it ends up empty (z-raft)
+  release <R-id> [--force]                      give back a rafting claim: what carries its stamp goes back to
+                                                prepared (design ready) or new (z-raft)
+  release [--dry-run] [--tag <name>] [--repo <owner/repo>] [--out-dir <dir>]
+                                                build zn from origin/main and publish it as a GitHub Release
+  raft-plan [--apply]                           no default raft (f0464): names ./zn ready <id> for each prepared, raftless issue
+  status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
+  close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
+                                                (--carry: edit this tree only, landed by the branch's pull request)
+  sync [--fetch | --sync-board]                 bring origin/main into this checkout (--fetch: update origin/main only; --sync-board: wait for board refresh)
+  land [-m <message>]                           in a capture worktree: merge origin/main, run the gate, push the capture to main
+  stamp <state>                                 print a fresh status stamp (diagnostics)
+  run [--time S] [--cpu S] -- <command>         run a command that stops at its limits, when it ends and when you do
+                                                (the bounded runner; it runs in the caller's folder)
+  reap [--dry-run] [--min-age S] [--root DIR]... [--under PID | --session-end] [--conversation ID] [--log FILE] [--quiet] [--auto]
+                                                stop this user's leaked tool processes: orphans, commands past their
+                                                ./zn run deadline, and (at a session end) the session's own
+  replace-file [--] <dest> [<src>]              replace <dest> atomically with <src> or standard input (a link is
+                                                replaced, never followed; a folder is refused)
+  wrap -- git|gh <args...>                      the dispatch wrappers' rules (z-nile/bin/git, z-nile/bin/gh): run the
+                                                real git or gh, refusing what a dispatched step may not do
+  find <id>                                     print the item's current directory (from where ./zn was run)
+  list [backlog|active|done|closed] [<tributary>] [--project <name>]
+                                                list items: of --project, of the project whose folder you are
+                                                in, or of every project at the checkout's root
+  members <R-id>                                print directories of every issue in the raft (from where ./zn was run)
+  busy [<path>...]                              list what holds <path>s (default: every project root and promoted-spec
+                                                folder): rafts active on origin/main, branches and worktrees that
+                                                change them; exits 1 when anything does (read-only)
+  check <id>                                    run an item's check.sh (a raft runs its own)
+  check-design <id|R-id>                        lint an issue's or raft's design (checks (a)-(d))
+  go-status                                     print the command inventory, engine Luau line counts, per-tree spec reach counts, and naming helpers
+  reach-check [--root <dir>] [--base <ref>]     the cutover's invariant: no engine Luau, lib Luau or Perl, retired script or
+                                                Lune packaging, and no live spec naming them (problems on stderr, exit 1)
+  renumber <old|item directory> [<new>]         step an id (conflict resolution), or one copy of a duplicated id;
+                                                <new> defaults to the next free number (.trackers/next, by one)
+  audit                                         check the whole tracker tree: duplicates, documents, the counter
+  compact [--force]                             renumber every item from 0001 (a fresh worktree on origin/main)
+  remap                                         bring a branch from before a compaction onto the new ids
+  migrate                                       rename legacy-named documents to <ID>.md (adds slug: to the frontmatter)
+  approve <issue-id> [--check|--publish]       record the human's approval, check it, or publish it to origin/main
+  approve [<R-id>] [--walk <issue-id>] [--queue]
+                                                walk the owner through every ticket that waits for approval (a raft, one
+                                                ticket, or the folder's project): writes a run, starts the CLI on it, then --apply
+  approve --ruling <run> <issue-id> approve|change ...   a session writes one ruling; it records nothing
+  approve --apply <run>                         the person's y/N for each ruling in a terminal; only this records
+  rework <issue-id> --stage idea|design|code [--guess G<n>|none] --note "<owner>" [--lesson "<rule>" --ask "<question?>"] [--into <skill>/<slug>] | --lessons
+                                                send an issue back to idea, design or code (human terminal only)
+  guess <issue-id> --step design|raft|build --open <text> --chose <text> --why <text>
+                                                record one guess in the issue's guesses.md (commits nothing)
+  guesses <issue-id|R-id> [--check]             print each issue's guesses and its approval state (--check: do they parse)
+  ready <R-id|issue-id> [--on <R-id>]           claim the raft, move it to active/ on origin/main, write <root>/rafts/active/<R>/prompt.md
+  stop <R-id>                                   give back a readied or started raft: move it out of active/ on origin/main, remove its prompt
+  stop <issue>                                  give back one active issue whose raft is retired, missing or empty
+  start <R-id>                                  open the next layer: branch R0010/1/c0010, claim commit, draft PR on the layer below
+  finish <issue-id>                             make that layer one commit ("<issue>: <title>") once its checks are green,
+                                                and write that ticket's watch files from the layer's own diff
+  restack <R-id> [--continue | --abort]         rebase each layer onto the one below; a conflict leaves the rebase in progress (exit 3)
+                                                for you to resolve, then --continue; --abort puts every branch back; a red check stops
+  salvage <R-id> --from <stopped-R-id>          cherry-pick eligible unraised layers from a raise-stopped raft into <R-id>
+  stack <R-id>                                  print the layers, from git (read-only)
+  trace <R-id> [--check]                        print the final review's traceability table skeleton, or verify trace.md
+  focus <issue-id>                              attribute following commits to this issue
+  commit -m <msg> [--issue <id>]... [--phase build|code-review|deliver] [--model <id>]
+                                                stage all, record spend, commit, push. --time and --tokens are ignored
+  spend <id> --phase capture|prep|design-review|deliver [--begin] [--model <id>] [--note <text>]
+                                                explicit row for callers (normal stages are written automatically); --time and --tokens are ignored
+  record --id <id> --phase <phase> [--report <file>] [--wall <s>] [--cpu <s>] [--ai <s>] [--tokens <n>]
+                                                write one measured row (the tool's own; not for typed numbers)
+  provenance record <id> unblocked|confirmed|ranked [--actor <actor>] [--detail <k=v>]
+                                                append one row to the item's provenance.md on origin/main (c0263)
+                                                status <id> new, new raft, fold, recombine, new issue --raft and done
+                                                also take --actor and write their lifecycle row (c0282)
+  dispatch <id> [--dry-run] [--cli <name>]      run the chain on an item from its tracker state (idea, design, bundle,
+                                                ready, code), stopping at a merge gate, questions.md or a failure
+  dispatch new "<description>" [--project <name>] [--dry-run]
+                                                capture a new issue (z-idea) and run its chain
+  dispatch <step> <id> [--mode design|raft|final] [--dry-run] [--cli <name>]
+                                                run one step: a model step on the one CLI that runs it (--cli, ZN_CLI or the role's), a script step itself
+  dispatch stop|retry|status <id> [--cli <name>]
+                                                stop a running step (its process group), rerun the failed step, show it
+  done <R-id>                                   land the stack: one --no-ff merge onto main, one binding commit (refuses an unfinished layer)
+  watch-bootstrap                               write every spec's watch file from the commit that added it (once)
+  watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)
+  watch-net [--ready FILE] [--start S] [--limit S] run every project's fast suite on current main, then the slow tier,
+                                                and push a missed test's files or a slow-tier defect onto main
+                                                (S: positive whole seconds, else the default; --limit lowers the time the net's rounds may use, at most and by default 3600)
+  watch-check                                   check every watch file (one problem per line, exit 1)
+  watch-trace                                   rewrite watch files from the specs a run traced
+  worktree <R-id|name>                          create or reuse .worktree/<R-id|name>: a raft's is detached until a layer exists, then on that layer
+  worktree-prune [--all-merged]                 remove worktrees of rafts that are done on main (--all-merged: also clean merged/closed prep/capture/raft and >7d scratch worktrees)
+  workstreams <R-id>                            plan parallel workstreams (waves) for a raft
+  promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
+  prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)
+  work [<R-id>|<issue-id>|<tributary>] [--ui]   print the z-work skill (the worker a person starts; --ui opens the web app). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
+  work next [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>]
+                                                the one next action. Nothing named: the next step of any ticket in this folder's project, or any project from the checkout root (most unblocking first). A tributary named: the same, limited to its units and the units they depend on. A raft named: the next step of the raft or of a raft it waits on (--one: the raft's own)
+  work graph <R-id>                             the raft and every unit it waits on, by band, with what each needs and what is owed
+  work queue                                    one line per raft in that same set that work next will not take, the first reason
+  work status                                   who holds which raft in that same set, which layer, since when
+  capture <id>                                  print the item's document as captured (read-only)
+  who <id>                                      print the item's provenance, from git and its record (read-only)
+  model <activity|alias> [--risk easy|normal|risky | --for <id>] [--cli <name>]
+                                                print the one line naming the model, effort and context the CLI runs it on (exit 1: it cannot deliver it)
+  model --can [--cli <name>]                    print every activity/level the CLI can deliver, comma-separated
+  rounds <issue-or-raft-id> [--kind design|code|final]
+                                                print where the item's reviews stand: the next round, the answer, or settled
+  idea <id> [--text <rough>] [--cli <name>]     write the idea as checkable outcomes, challenge it up to [rounds] idea times, revise each round
+  metrics [<id>] [--include-active]            cost per issue and rework %; with an id, its approvals
+  live <op> [flags]                             the live layer (register, beat, claim, status, app, shutdown, ...): its daemon
+  app [--open] [--port N] [--page FILE]        make the live daemon serve the app on 127.0.0.1 (opt-in; starts the daemon if none runs) and
+                                                print its URL; --open also opens the browser
+  board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)
+                                                and open it in the browser; -O only writes it
+  lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]
+                                                list skill lessons; also --tags, --check, --graduate, --check-review <path>, --uncovered <id>... and --unattributed <id>...
+  skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
+                                                <project>/skills) and write .agents/skills.json; --check writes nothing and exits 1 on a problem
+  doctor [--parity] [--models]                  fast read-only host and repository parity check (--parity: repo parity only; --models: live CLI model catalog preflight)
+  affected [--static | --touches <path>... | --project <name> | ...]
+                                                the specs and stages a change reaches (the gate's selector)
+  roots [--projects | --luau-dirs [<name>...]]  every project root, the registry's rows, or the folders the format and lint stages read
+  specs run|scope ...                           the spec runner's selection and scope (the gate's)
+  preflight [--list]                            the checks a delivery runs before its first step
+  guard-bash                                    judge one tool call on standard input (the pre-bash hook)
+  vacuous-exempt [-- [--write | --check | --gate-needed <old> <new>]]
+                                                the items exempt from the vacuous-spec rule
+  local-limit                                   the local CPU and memory limits the gate's stages run under
+  settings --gate <key>                         print one gate switch of origin/main's z-nile/settings.toml
+  proof-cache <sub> ...                         the gate's proof receipts: what a passing run proved, and its check
+  static-cache luau-targets|check|record ...    the static checks' change-keyed receipts
+  init [--models] [--gitignore] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]
+                                                set a host repository up with a tracker of its own
+  install                                       build zn from origin/main and install it onto PATH (~/.local/bin/zn, or /usr/local/bin/zn as root)
+  upgrade                                       replace the installed zn with the latest GitHub Release
+  version                                       print zn's build, platform and z-nile commit`
 
 // deps are the things run touches outside itself, so a test can stand in for each.
 type deps struct {
-	embedded          func() (payload.Payload, bool)
-	exec              func(path string, argv, env []string) error
+	hasAssets         func() bool                                     // the binary carries its static files (assets.HasEmbedded): a standalone zn
+	extractApp        func(cacheRoot string, uid int) (string, error) // assets.ExtractApp
+	replaceWith       func(path string, argv, env []string) error
 	env               []string
 	stdin             io.Reader
 	stdout            io.Writer
 	stderr            io.Writer
-	cwd               func() (string, error)                                                       // the folder zn init is run in
-	chdir             func(string) error                                                           // changes zn's own folder before the engine starts (a host's tracker worktree)
-	lookup            host.Lookup                                                                  // what GitHub says about the host's remotes (zn init)
-	child             func(path string, argv, env []string, stdout, stderr io.Writer) (int, error) // runs the engine as zn's child (a host): its exit code
+	cwd               func() (string, error) // the folder zn is run in
+	lookup            host.Lookup            // what GitHub says about the host's remotes (zn init)
 	getuid            func() int
 	executable        func() (string, error)
 	sysBinPath        string
@@ -64,27 +209,46 @@ type deps struct {
 	binVersionCommit  func(path string) string
 	rebuildZn         func(top, commit, out string) error
 	onHostNative      func(dir string, env []string)
+	// reapExec and reapSignal stand in for reap's process listing and signals in tests; nil runs the real ones.
+	reapExec   func(ctx context.Context, dir string, env []string, name string, args ...string) (stdout, stderr string, exitCode int, err error)
+	reapSignal func(pid int, sig syscall.Signal) error
+
+	// shimTop is the checkout whose root ./zn shim started this binary (ZN_LAUNCHER_TOP), "" for a standalone zn.
+	shimTop string
+	// launcherTop is the checkout a command runs in when the shim named one: shimTop, or for `work` the other
+	// worktree of the same repository the caller stands in. "" means git's top of the caller's folder.
+	launcherTop string
 }
 
 func main() {
-	host.Prompts = terminalOf(os.Stdin) >= 0 // zn's own git may ask for a login only where the engine may
+	host.Prompts = terminalOf(os.Stdin) >= 0 // zn's own git may ask for a login only where a terminal is
 	os.Exit(run(os.Args[1:], deps{
-		embedded:    payload.Embedded,
-		exec:        syscall.Exec,
-		env:         os.Environ(),
+		hasAssets:   assets.HasEmbedded,
+		replaceWith: syscall.Exec,
+		env:         preferRealGit(os.Environ()),
 		stdin:       os.Stdin,
 		stdout:      os.Stdout,
 		stderr:      os.Stderr,
 		cwd:         osCwd,
-		chdir:       os.Chdir,
 		lookup:      ghLookup(runGH),
-		child:       runChild,
 		getuid:      os.Getuid,
 		executable:  os.Executable,
 		stdinIsTTY:  func() bool { return terminalOf(os.Stdin) >= 0 },
 		stdoutIsTTY: func() bool { return terminalOf(os.Stdout) >= 0 },
 		lowerCPU:    lowerCPULimit,
 	}))
+}
+
+// preferRealGit puts a real git ahead of Apple's xcrun shim on PATH (d0634), as the shell launcher did first of all.
+func preferRealGit(env []string) []string {
+	for i, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			out := append([]string(nil), env...)
+			out[i] = "PATH=" + gitx.PreferRealGitPath(v)
+			return out
+		}
+	}
+	return env
 }
 
 func versionLabel() string {
@@ -94,205 +258,352 @@ func versionLabel() string {
 	return build
 }
 
-// run is zn: `version`, `init`, `install`, `upgrade`, GitHub `release`, `run`, and `reap` run in Go,
-// `live` and `app` use the embedded runtime, and every other command goes to the engine under the extracted Lune. It
-// returns only when something failed or the (fake) exec returned.
+// isCommand says name is one of zn's commands (nativeGoCommands).
+func isCommand(name string) bool {
+	for _, c := range nativeGoCommands {
+		if c == name {
+			return true
+		}
+	}
+	return false
+}
+
+// run is zn. The commands that read no tracker (help, version, run, replace-file, wrap, init, install, upgrade, a
+// GitHub release, live, app) run first, in the caller's folder; every other command goes through the front door (a
+// host's tracker) or runs in the checkout it was asked of.
 func run(args []string, d deps) int {
-	if len(args) > 0 && args[0] == "init" { // answered in Go: the engine is not needed and not started
-		return runInit(args[1:], d)
+	if d.hasAssets == nil {
+		d.hasAssets = assets.HasEmbedded
 	}
-	if len(args) > 0 && args[0] == "install" {
-		return runInstall(d, args[1:])
+	if d.extractApp == nil {
+		d.extractApp = assets.ExtractApp
 	}
-	if len(args) > 0 && args[0] == "upgrade" {
-		return runUpgrade(args[1:], d)
+	d = withLauncher(args, d)
+	if len(args) == 0 {
+		return printUsage(d)
 	}
-	if len(args) > 0 && args[0] == "release" && isGitHubReleaseArgs(args[1:]) {
-		return runRelease(args[1:], d)
-	}
-	if len(args) >= 2 && args[0] == "sync" && args[1] == "--board-detach" {
-		if len(args) < 3 || args[2] == "" {
-			fmt.Fprintln(d.stderr, "sync: --board-detach requires mainRoot")
+	switch args[0] {
+	case "--help", "-h", "help":
+		return printUsage(d)
+	case "version":
+		if len(args) > 1 {
+			fmt.Fprintln(d.stderr, "usage: ./zn version")
 			return 2
 		}
-		if err := cmdsync.RunDetach(args[2], d.env); err != nil {
-			fmt.Fprintf(d.stderr, "sync: %v\n", err)
-			return 1
-		}
+		fmt.Fprintln(d.stdout, versionLine())
 		return 0
-	}
-	if len(args) > 0 && args[0] == "run" {
-		runEnv, ok := waitBoardReparent(d.env)
-		if !ok {
-			return 1
+	case "init":
+		return runInit(args[1:], d)
+	case "install":
+		return runInstall(d, args[1:])
+	case "upgrade":
+		return runUpgrade(args[1:], d)
+	case "run":
+		return runBounded(args[1:], d)
+	case "replace-file":
+		return replacefile.Run(args[1:], d.stdin, d.stdout, d.stderr)
+	case "wrap":
+		return runWrap(args[1:], d)
+	case "live", "app":
+		return runLive(args, d)
+	case "release":
+		if isGitHubReleaseArgs(args[1:]) {
+			return runRelease(args[1:], d)
 		}
-		var dir string
-		if d.cwd != nil {
-			if c, err := d.cwd(); err == nil {
-				dir = c
+	case "sync":
+		if len(args) >= 2 && args[1] == "--board-detach" {
+			if len(args) < 3 || args[2] == "" {
+				fmt.Fprintln(d.stderr, "sync: --board-detach requires mainRoot")
+				return 2
 			}
-		}
-		return cmdrun.Run(context.Background(), args[1:], cmdrun.Options{
-			Dir:    dir,
-			Env:    runEnv,
-			Stdin:  d.stdin,
-			Stdout: d.stdout,
-			Stderr: d.stderr,
-		})
-	}
-	p, ok := d.embedded()
-	if len(args) == 1 && args[0] == "version" {
-		ver := versionLabel()
-		if !ok {
-			fmt.Fprintf(d.stdout, "zn %s %s/%s payload none\n", ver, runtime.GOOS, runtime.GOARCH)
+			if err := cmdsync.RunDetach(args[2], d.env); err != nil {
+				fmt.Fprintf(d.stderr, "sync: %v\n", err)
+				return 1
+			}
 			return 0
 		}
-		id := p.ID
-		if p.Dirty {
-			id += "-dirty"
-		}
-		if znileCommit != "" {
-			fmt.Fprintf(d.stdout, "zn %s %s/%s payload %s lune %s (%s pin) z-nile %s\n", ver, runtime.GOOS, runtime.GOARCH, id, p.LuneSum(), p.Kind, znileCommit)
-		} else {
-			fmt.Fprintf(d.stdout, "zn %s %s/%s payload %s lune %s (%s pin)\n", ver, runtime.GOOS, runtime.GOARCH, id, p.LuneSum(), p.Kind)
-		}
-		return 0
 	}
-	var tracker *host.Tracker
-	if (ok || (len(args) > 0 && (args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args) || isWaveB2Cmd(args) || isWaveCCmd(args[0]) || isPortedCmd(args[0])))) && wantsFrontDoor(args) {
-		var err error
-		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
+	if !isCommand(args[0]) {
+		if err := cli.RecordSpecTrace(cli.EnvLookup(d.env, "ZN_SPEC_TRACE"), "usage"); err != nil {
+			fmt.Fprintln(d.stderr, err.Error())
+			return 2
+		}
+		fmt.Fprintf(d.stderr, "unknown command: %s\nrun ./zn --help for the commands\n", args[0])
+		return 1
+	}
+	if d.launcherTop == "" && wantsFrontDoor(args) {
+		tracker, err := locate(d)
+		if err != nil { // refused before any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
 			return exitRefused
 		}
-		if tracker != nil && !allowedInAHost(args) {
-			what := args[0]
-			switch {
-			case what == "new" && len(args) > 1:
-				what += " " + args[1]
-			case what == "status": // P8(b): it edits the ticket in zn's worktree, which no tracker merge carries yet
-				what = "status <id> prepared (it edits tracked files in zn's worktree, and the tracker merge that would carry them is not built yet)"
+		if tracker != nil {
+			if !allowedInAHost(args) {
+				what := args[0]
+				switch {
+				case what == "new" && len(args) > 1:
+					what += " " + args[1]
+				case what == "status": // P8(b): it edits the ticket in zn's worktree, which no tracker merge carries yet
+					what = "status <id> prepared (it edits tracked files in zn's worktree, and the tracker merge that would carry them is not built yet)"
+				}
+				return refuseInHost(what, d)
 			}
-			return refuseInHost(what, d)
+			return runInTracker(args, d, tracker)
 		}
 	}
-	if tracker == nil && len(args) > 0 && args[0] == "reap" {
-		var dir string
-		if d.cwd != nil {
-			if c, err := d.cwd(); err == nil {
-				dir = c
-			}
-		}
-		uid := 0
-		if d.getuid != nil {
-			uid = d.getuid()
-		}
+	return runLocal(args, d)
+}
+
+// versionLine is `zn version`: the build, the platform and, when stamped, the z-nile commit it was built from.
+func versionLine() string {
+	line := fmt.Sprintf("zn %s %s/%s native", versionLabel(), runtime.GOOS, runtime.GOARCH)
+	if znileCommit != "" {
+		line += " z-nile " + znileCommit
+	}
+	return line
+}
+
+// printUsage prints every command on stdout and exits 0.
+func printUsage(d deps) int {
+	if err := cli.RecordSpecTrace(cli.EnvLookup(d.env, "ZN_SPEC_TRACE"), "usage"); err != nil {
+		fmt.Fprintln(d.stderr, err.Error())
+		return 2
+	}
+	fmt.Fprintln(d.stdout, usage)
+	return 0
+}
+
+// runLocal runs a command in the checkout it was asked of (no host's tracker applies).
+func runLocal(args []string, d deps) int {
+	name := args[0]
+	switch {
+	case name == "reap":
 		return cmdreap.Run(context.Background(), args[1:], cmdreap.Runner{
-			Dir:    dir,
+			Dir:    callerCwd(d),
 			Env:    d.env,
 			Stdout: d.stdout,
 			Stderr: d.stderr,
-			UID:    uid,
+			UID:    uidOf(d),
+			Exec:   d.reapExec,
+			Signal: d.reapSignal,
 		})
-	}
-	if tracker == nil && len(args) > 0 && cmdquery.Handles(args[0]) {
+	case cmdquery.Handles(name):
 		lowerEngineCPU(d)
-		var dir string
-		env := d.env
-		if d.cwd != nil {
-			if cwd, err := d.cwd(); err == nil {
-				dir = cwd
-				if top, rel, ok := gitRepoTop(cwd, d.env); ok {
-					dir = top
-					env = withEnv(d.env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
-				}
-			}
-		}
-		code, _ := cmdquery.Run(context.Background(), args[0], args[1:], cmdquery.Options{
+		dir, env := topEnv(d, d.env)
+		code, _ := cmdquery.Run(context.Background(), name, args[1:], cmdquery.Options{
 			Dir:    dir,
 			Env:    env,
 			Stdout: d.stdout,
 			Stderr: d.stderr,
 		})
 		return code
-	}
-	if tracker == nil && len(args) > 0 && isWaveA3Cmd(args[0]) {
+	case isWaveA3Cmd(name):
 		lowerEngineCPU(d)
-		var dir string
-		env := appendRokitBin(d.env, d.env)
-		if d.cwd != nil {
-			if cwd, err := d.cwd(); err == nil {
-				dir = cwd
-				if top, rel, ok := gitRepoTop(cwd, env); ok {
-					dir = top
-					env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
-				}
-			}
-		}
-		return dispatchWaveA3(context.Background(), args[0], args[1:], cmdquery.Options{
+		dir, env := topEnv(d, appendRokitBin(d.env, d.env))
+		return dispatchWaveA3(context.Background(), name, args[1:], cmdquery.Options{
 			Dir:    dir,
 			Env:    env,
 			Stdout: d.stdout,
 			Stderr: d.stderr,
 		})
 	}
-	if tracker == nil && len(args) > 0 && isWaveBCmd(args) {
-		if code, handled := dispatchWaveB(args, d, nil, ""); handled {
+	for _, dispatch := range []func([]string, deps) (int, bool){dispatchWaveB, dispatchWaveB2, dispatchWaveC, dispatchPorted} {
+		if code, handled := dispatch(args, d); handled {
 			return code
 		}
 	}
-	if tracker == nil && len(args) > 0 && isWaveB2Cmd(args) {
-		if code, handled := dispatchWaveB2(args, d); handled {
-			return code
+	fmt.Fprintf(d.stderr, "zn: %s has no runner in this build\n", name)
+	return 1
+}
+
+// topEnv is the folder a command runs in (the checkout's top, else the caller's folder) and env with ZN_TOP and ZN_CWD
+// naming it.
+func topEnv(d deps, env []string) (string, []string) {
+	cwd := callerCwd(d)
+	if cwd == "" {
+		return "", env
+	}
+	if top, rel, ok := d.repoTop(cwd, env); ok {
+		return top, withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
+	}
+	return cwd, env
+}
+
+// callerCwd is the folder zn was run in, or "" when it cannot be read.
+func callerCwd(d deps) string {
+	getwd := d.cwd
+	if getwd == nil {
+		getwd = os.Getwd
+	}
+	cwd, err := getwd()
+	if err != nil {
+		return ""
+	}
+	return cwd
+}
+
+// withLauncher reads ZN_LAUNCHER_TOP, the checkout the root ./zn shim names, and keeps it from every program zn starts.
+// A standalone zn (one that carries its assets) trusts none of the launcher's or a caller's folders and resolves from
+// the folder it runs in alone (f0480). A checkout's zn runs in the shim's checkout, as the shell launcher did, except
+// that `work` started in another worktree of the same repository runs in that worktree.
+func withLauncher(args []string, d deps) deps {
+	top := envLookup(d.env, "ZN_LAUNCHER_TOP")
+	d.env = withoutEnv(d.env, "ZN_LAUNCHER_TOP")
+	if d.hasAssets() {
+		d.env = withoutEnv(d.env, "ZN_CALLER_CWD")
+		d.shimTop, d.launcherTop = "", ""
+		return d
+	}
+	if top == "" || !filepath.IsAbs(top) {
+		return d
+	}
+	if real, err := filepath.EvalSymlinks(top); err == nil {
+		top = real
+	}
+	d.shimTop, d.launcherTop = top, top
+	if len(args) > 0 && args[0] == "work" {
+		if other := sameRepoWorktree(callerCwd(d), top, d.env); other != "" {
+			d.launcherTop = other
 		}
 	}
-	if tracker == nil && len(args) > 0 && isWaveCCmd(args[0]) {
-		if code, handled := dispatchWaveC(args, d, p, ok); handled {
-			return code
+	return d
+}
+
+// sameRepoWorktree is the top of the worktree cwd stands in when it is another worktree of top's repository (they
+// share git's common directory), else "".
+func sameRepoWorktree(cwd, top string, env []string) string {
+	caller, _, ok := gitRepoTop(cwd, env)
+	if !ok || caller == top {
+		return ""
+	}
+	here, there := gitCommonDir(caller, env), gitCommonDir(top, env)
+	if here == "" || here != there {
+		return ""
+	}
+	return caller
+}
+
+// gitCommonDir is git's common directory of the repository at dir, absolute and physical, or "".
+func gitCommonDir(dir string, env []string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cleanEnv := cleanGitEnv(env)
+	lookupEnv := cleanEnv
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
+	}
+	gitPath, err := gitx.LookGitInEnv(dir, lookupEnv)
+	if err != nil {
+		return ""
+	}
+	cmd := exec.CommandContext(ctx, gitPath, "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	cmd.Env = cleanEnv
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	common := strings.TrimSpace(string(out))
+	if real, err := filepath.EvalSymlinks(common); err == nil {
+		common = real
+	}
+	return common
+}
+
+// repoTop is the checkout a command runs in and the caller's folder relative to it: the launcher's checkout when the
+// shim named one (the caller's folder relative to it when it lies inside, else its root, as the shell launcher did),
+// else git's top of cwd.
+func (d deps) repoTop(cwd string, env []string) (string, string, bool) {
+	if d.launcherTop == "" {
+		return gitRepoTop(cwd, env)
+	}
+	real := cwd
+	if r, err := filepath.EvalSymlinks(cwd); err == nil {
+		real = r
+	}
+	rel, err := filepath.Rel(d.launcherTop, real)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
+		rel = ""
+	}
+	return d.launcherTop, filepath.ToSlash(rel), true
+}
+
+// withoutEnv drops the named variables.
+func withoutEnv(env []string, names ...string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		drop := false
+		for _, n := range names {
+			drop = drop || k == n
+		}
+		if !drop {
+			out = append(out, kv)
 		}
 	}
-	if tracker == nil && len(args) > 0 {
-		if code, handled := dispatchPorted(args, d); handled {
-			return code
-		}
-	}
+	return out
+}
+
+// runBounded is `zn run`: the bounded runner, in the caller's folder. Started from a checkout's shim, its command sees
+// ZN_TOP naming that checkout, as the shell launcher exported it.
+func runBounded(args []string, d deps) int {
+	runEnv, ok := waitBoardReparent(d.env)
 	if !ok {
-		fmt.Fprintln(d.stderr, "zn: this binary has no embedded Lune and engine (it was built with a plain go build). Build it with z-nile/lib/znbuild.sh.")
-		return exitUnavailable
+		return 1
 	}
-	cache, err := payload.CacheFolder(d.env)
+	if d.shimTop != "" {
+		runEnv = withEnv(runEnv, map[string]string{"ZN_TOP": d.shimTop})
+	}
+	return cmdrun.Run(context.Background(), args, cmdrun.Options{
+		Dir:    callerCwd(d),
+		Env:    runEnv,
+		Stdin:  d.stdin,
+		Stdout: d.stdout,
+		Stderr: d.stderr,
+	})
+}
+
+// runWrap is `zn wrap -- git|gh`, the dispatch wrappers: it runs the real tool in the caller's folder, with no
+// repository of its own, so z-nile/bin/git never fails outside a repository.
+func runWrap(args []string, d deps) int {
+	return cmdwrap.Run(context.Background(), guardutil.Env{
+		RelCwd:     callerCwd(d),
+		Environ:    d.env,
+		Stdin:      d.stdin,
+		Stdout:     d.stdout,
+		Stderr:     d.stderr,
+		StdinIsTTY: d.stdinIsTTY,
+	}, args)
+}
+
+// runLive is `zn live <op>` and `zn app`: a standalone zn serves the app it carries; a checkout's zn runs the live
+// layer's own binary (live_launcher.go).
+func runLive(args []string, d deps) int {
+	if !d.hasAssets() {
+		return runLiveLauncher(args, d)
+	}
+	appRoot := ""
+	if args[0] == "app" || len(args) > 1 && (args[1] == "app" || args[1] == "serve") {
+		root, err := extractedApp(d)
+		if err != nil {
+			fmt.Fprintf(d.stderr, "zn: %v\n", err)
+			return exitRefused
+		}
+		appRoot = root
+	}
+	if args[0] == "app" {
+		return livecmd.RunApp(args[1:], liveOpts(d, appRoot))
+	}
+	return livecmd.RunLive(args[1:], liveOpts(d, appRoot))
+}
+
+// extractedApp writes the app this binary carries to the private cache folder and returns the root that holds
+// z-nile/app/{index.html,live.js}.
+func extractedApp(d deps) (string, error) {
+	cache, err := assets.CacheFolder(d.env)
 	if err != nil {
-		fmt.Fprintf(d.stderr, "zn: %v\n", err)
-		return exitRefused
+		return "", err
 	}
-	dir, _, err := payload.ExtractNotify(cache, p, d.stderr)
-	if err != nil {
-		fmt.Fprintf(d.stderr, "zn: %v\n", err)
-		return exitRefused
-	}
-	if len(args) > 0 && args[0] == "live" {
-		return livecmd.RunLive(args[1:], liveOpts(d, p.AppRoot(dir)))
-	}
-	if len(args) > 0 && args[0] == "app" {
-		return livecmd.RunApp(args[1:], liveOpts(d, p.AppRoot(dir)))
-	}
-	lune := filepath.Join(dir, "bin", "lune")
-	argv := append([]string{lune, "run", filepath.Join(dir, "z-nile", "engine", "main"), "--"}, args...)
-	if tracker != nil {
-		if len(args) > 0 && cmdquery.Handles(args[0]) {
-			return runNativeInTracker(args, d, tracker, dir)
-		}
-		if len(args) > 0 && isWaveA3Cmd(args[0]) {
-			return runNativeAuditInTracker(args, d, tracker, dir)
-		}
-		if len(args) > 0 && isWaveBCmd(args) {
-			if code, handled := dispatchWaveB(args, d, tracker, dir); handled {
-				return code
-			}
-		}
-		return runInTracker(d, tracker, dir, lune, argv)
-	}
-	return runLocalEngine(args, d, dir, lune, argv)
+	return d.extractApp(cache, uidOf(d))
 }
 
 func lowerEngineCPU(d deps) {
@@ -306,56 +617,6 @@ func lowerEngineCPU(d deps) {
 		}
 	}
 	d.lowerCPU(lim)
-}
-
-func runLocalEngine(args []string, d deps, dir, lune string, argv []string) int {
-	if len(args) > 0 && args[0] == "rework" && reworkNeedsTerminal(args[1:]) {
-		if code := checkReworkEnv(args[1:], d); code != 0 {
-			return code
-		}
-	}
-	lowerEngineCPU(d)
-	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
-	var top string
-	needsRepo := len(args) > 0 && args[0] != "--help" && args[0] != "-h" && args[0] != "help"
-	if needsRepo && d.cwd != nil {
-		if cwd, err := d.cwd(); err == nil {
-			if t, rel, ok := gitRepoTop(cwd, d.env); ok {
-				top = t
-				if d.chdir != nil {
-					if err := d.chdir(top); err != nil {
-						fmt.Fprintf(d.stderr, "zn: %v\n", err)
-						return exitRefused
-					}
-				}
-				env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
-			}
-		}
-	}
-	if top != "" && len(args) > 0 && (args[0] == "done" || args[0] == "sync") && d.child != nil {
-		code, err := d.child(lune, argv, env, d.stdout, d.stderr)
-		if errors.Is(err, errNotStarted) {
-			fmt.Fprintf(d.stderr, "zn: cannot run %s from the cache folder %s: %v (a noexec mount does this: set ZN_CACHE to a folder that allows running programs)\n", lune, dir, err)
-			return exitRefused
-		}
-		if err != nil {
-			fmt.Fprintf(d.stderr, "zn: the engine ended with an error: %s\n", host.TerminalSafe(err.Error()))
-			if code == 0 {
-				code = 1
-			}
-		}
-		if code == 0 {
-			if rc := refreshAfterExit0(d, top, args[0]); rc != 0 {
-				return rc
-			}
-		}
-		return code
-	}
-	if err := d.exec(lune, argv, env); err != nil {
-		fmt.Fprintf(d.stderr, "zn: cannot run %s from the cache folder %s: %v (a noexec mount does this: set ZN_CACHE to a folder that allows running programs)\n", lune, dir, err)
-		return exitRefused
-	}
-	return 0
 }
 
 func liveOpts(d deps, appRoot string) livecmd.Options {
@@ -576,61 +837,32 @@ func appendRokitBin(env, srcEnv []string) []string {
 	return append(out, "PATH="+gitx.PreferRealGitPath("/usr/bin:/bin")+string(os.PathListSeparator)+rokit)
 }
 
-// runInTracker runs the engine in a host's tracker: zn takes the tracker's lock, prepares the worktree, then runs the
-// engine as its child (not by exec), holding the lock itself until the engine has ended, so no program the engine
-// starts ever holds it. What the engine prints passes through a filter that escapes control bytes, so text the tracker
-// supplied (a title, a path) cannot drive the terminal. After the engine, Refresh judges the main it published to and
-// only then moves the standing worktree there: the engine itself never checks out a commit zn did not judge.
-func runInTracker(d deps, tracker *host.Tracker, dir, lune string, argv []string) int {
-	if d.child == nil { // an exec would drop the lock, the filter and the refresh
-		fmt.Fprintln(d.stderr, "zn: this zn cannot run the engine as its own child, which a host repository needs. Build zn with z-nile/lib/znbuild.sh, then run the command again")
-		return exitRefused
-	}
-	lock, err := host.LockTracker(tracker.Dir, 30*time.Second)
-	if err != nil {
-		fmt.Fprintf(d.stderr, "zn: %v\n", err)
-		return exitRefused
-	}
-	defer lock.Release()
-	env, err := enterTracker(d, tracker, dir, d.env)
-	if err != nil {
-		fmt.Fprintf(d.stderr, "zn: %v\n", err)
-		return exitRefused
-	}
-	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
-	code, err := d.child(lune, argv, withLuneFirst(env, filepath.Join(dir, "bin"), tracker.Host), out, errOut)
-	out.Flush()
-	errOut.Flush()
+// runInTracker runs a host-allowed command in a host's tracker, natively: zn takes the tracker's lock, prepares the
+// worktree, runs the command with what it prints passed through a filter that escapes control bytes (so text the
+// tracker supplied cannot drive the terminal), and after it Refresh judges the main it published to before the
+// standing worktree moves there.
+func runInTracker(args []string, d deps, tracker *host.Tracker) int {
 	switch {
-	case errors.Is(err, errNotStarted):
-		fmt.Fprintf(d.stderr, "zn: cannot run %s from the cache folder %s: %v (a noexec mount does this: set ZN_CACHE to a folder that allows running programs)\n", lune, dir, err)
-		return exitRefused
-	case err != nil: // it ran: what it published is refreshed all the same
-		fmt.Fprintf(d.stderr, "zn: the engine ended with an error: %s\n", host.TerminalSafe(err.Error()))
-		if code == 0 {
-			code = 1
-		}
+	case cmdquery.Handles(args[0]):
+		return runNativeInTracker(args, d, tracker)
+	case isWaveA3Cmd(args[0]):
+		return runNativeAuditInTracker(args, d, tracker)
+	case isWaveBCmd(args):
+		return runNativeWaveBInTracker(args, d, tracker)
 	}
-	steps, err := tracker.Refresh(dir)
-	for _, s := range steps {
-		fmt.Fprintln(d.stderr, "zn: "+s)
-	}
-	if err != nil {
-		fmt.Fprintf(d.stderr, "zn: the command ran, but the tracker's worktree stays where it was: %v\n", err)
-	}
-	return code
+	return refuseInHost(args[0], d)
 }
 
-// runNativeInTracker runs a host-allowed Wave A2 query command natively in Go under the tracker lock,
-// terminal output filter, sanitized environment, and post-run refresh without invoking Lune.
-func runNativeInTracker(args []string, d deps, tracker *host.Tracker, dir string) int {
+// runNativeInTracker runs a host-allowed query command natively in Go under the tracker lock, terminal output filter,
+// sanitized environment, and post-run refresh.
+func runNativeInTracker(args []string, d deps, tracker *host.Tracker) int {
 	lock, err := host.LockTracker(tracker.Dir, 30*time.Second)
 	if err != nil {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
 	}
 	defer lock.Release()
-	env, err := enterTrackerNative(d, tracker, dir, d.env)
+	env, err := enterTrackerNative(d, tracker, d.env)
 	if err != nil {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
@@ -647,42 +879,24 @@ func runNativeInTracker(args []string, d deps, tracker *host.Tracker, dir string
 	})
 	out.Flush()
 	errOut.Flush()
-	steps, err := tracker.Refresh(dir)
+	refreshTracker(d, tracker)
+	return code
+}
+
+// refreshTracker judges what the command published and moves the standing worktree there, saying each step.
+func refreshTracker(d deps, tracker *host.Tracker) {
+	steps, err := tracker.Refresh()
 	for _, s := range steps {
 		fmt.Fprintln(d.stderr, "zn: "+s)
 	}
 	if err != nil {
 		fmt.Fprintf(d.stderr, "zn: the command ran, but the tracker's worktree stays where it was: %v\n", err)
 	}
-	return code
 }
 
-// childStdin is the engine's standard input: zn's own (a test gives another).
-var childStdin io.Reader = os.Stdin
-
-// engineShell runs the lifeline (a test names one that cannot start, or a probe).
-var engineShell = "/bin/sh"
-
-// stopGroup stops zn when the engine's group stopped; TestMain swaps in a guard, so no test stops its own process.
-var stopGroup = stopOwnGroup
-
-// stopOwnGroup stops zn's whole process group, as the terminal's Ctrl-Z would have: a pipeline or a script zn is part
-// of sees its job stopped, and the shell continues the whole job (fg, bg).
-func stopOwnGroup() { _ = proc.StopOwnGroup() }
-
-// errNotStarted marks a child that never ran (a noexec mount, a missing shell), unlike one that ran and failed.
-var errNotStarted = errors.New("the engine could not be started")
-
-// forwarded are the signals zn passes to the engine's process group when they are sent to zn itself (kill, a
-// supervisor). With a terminal, the terminal sends Ctrl-C, Ctrl-\ and Ctrl-Z to the engine's group, its foreground
-// group, and not to zn, so each arrives once. A signal ignored when zn started (nohup's HUP) is left ignored, and so it
-// is for the engine.
-var forwarded = []syscall.Signal{syscall.SIGINT, syscall.SIGQUIT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGTSTP}
-
-// terminalOf is the terminal zn hands the engine, or -1: only when zn's standard input and output are both terminals
-// and zn's own group is the terminal's foreground group. zn started in the background (zn list &, or bg after Ctrl-Z)
-// never takes the terminal from the shell; with its output a pipe (zn list | less, | fzf) the pager keeps the keyboard;
-// a terminal on zn's input that is not its controlling one (tcgetpgrp fails) is no terminal to zn.
+// terminalOf is zn's terminal, or -1: only when zn's standard input and output are both terminals and zn's own group
+// is the terminal's foreground group. zn started in the background (zn list &) or with its output a pipe has none; a
+// terminal on zn's input that is not its controlling one (tcgetpgrp fails) is no terminal to zn.
 func terminalOf(in io.Reader) int {
 	f, ok := in.(*os.File)
 	if !ok || !isTerminal(int(f.Fd())) || !isTerminal(int(os.Stdout.Fd())) {
@@ -694,176 +908,8 @@ func terminalOf(in io.Reader) int {
 	return int(f.Fd())
 }
 
-// handTerminal makes to the terminal's foreground group, only when from holds it now: a terminal the shell has since
-// given to another job is never taken. zn ignores SIGTTOU while the engine runs (runChild), so a zn in the background
-// is never stopped for it.
-func handTerminal(tty, from, to int) {
-	if pg, err := tcgetpgrp(tty); err == nil && pg == from {
-		tcsetpgrp(tty, to)
-	}
-}
-
-// runChild runs the engine as zn's child, in a process group of its own with a lifeline (engineLifeline), and returns
-// its exit code (128+n for a signal n, as a shell reports it).
-//
-// When zn has a terminal to hand over (terminalOf), the engine's group is made the terminal's foreground group, so
-// git's and ssh's prompts on /dev/tty work and Ctrl-C, Ctrl-\ and Ctrl-Z reach the engine; zn takes the terminal back
-// when the engine ends, whatever way runChild returns. Ctrl-Z stops the engine's group; zn sees it stop, takes the
-// terminal back and stops its own group, so the shell gets its job back; when zn is continued (fg), it gives the
-// terminal to the engine's group again (when zn is in the foreground) and continues it. The tracker's lock stays held
-// while they are stopped (a zn that waits for it says the holder is stopped). With no terminal, a prompt fails at once
-// (noTerminal, host.NoPromptEnv) and a TSTP sent to zn stops them the same way.
-//
-// The engine starts with TTIN and TTOU at their defaults (the foreground group must be stoppable by them), even when
-// zn was started with them ignored; zn alone ignores TTOU while the engine runs, so its own writes of the engine's
-// output and its terminal hand-overs, made from the background, never stop it (a terminal set to tostop).
-//
-// A broken standard output (zn list | head -1) is not zn's death: zn catches SIGPIPE, stops reading the engine's
-// output, and the engine meets the broken pipe on its next write and ends; an engine that had already ended well is
-// reported as 141, as a shell reports a pipeline cut short.
-func runChild(path string, argv, env []string, stdout, stderr io.Writer) (int, error) {
-	life, lifeW, err := os.Pipe()
-	if err != nil {
-		return 0, fmt.Errorf("%w: %v", errNotStarted, err)
-	}
-	defer lifeW.Close()
-	outR, outW, err := os.Pipe()
-	if err != nil {
-		life.Close()
-		return 0, fmt.Errorf("%w: %v", errNotStarted, err)
-	}
-	errR, errW, err := os.Pipe()
-	if err != nil {
-		life.Close()
-		outR.Close()
-		outW.Close()
-		return 0, fmt.Errorf("%w: %v", errNotStarted, err)
-	}
-	tty := terminalOf(childStdin)
-	lifeline := proc.EngineLifelineScript(tty < 0)
-	if tty < 0 {
-		env = withEnv(env, noPrompts())
-	}
-	cmd := exec.Command(engineShell, append([]string{"-c", lifeline, "zn-engine", path}, argv[1:]...)...)
-	cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = env, childStdin, outW, errW
-	cmd.ExtraFiles = []*os.File{life} // fd 3: the lifeline
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if tty >= 0 {
-		// for Foreground, Ctty is zn's own descriptor of the terminal (the parent's numbering, unlike Setctty's)
-		cmd.SysProcAttr.Foreground, cmd.SysProcAttr.Ctty = true, tty
-	}
-	sigs := make(chan os.Signal, 8)
-	for _, s := range forwarded {
-		if !signal.Ignored(s) {
-			signal.Notify(sigs, s)
-		}
-	}
-	signal.Notify(sigs, syscall.SIGPIPE)
-	defer signal.Stop(sigs)
-	self := syscall.Getpgrp()
-	if tty >= 0 {
-		// a signal zn handles starts at its default in a child, an ignored one stays ignored: zn handles TTIN and TTOU
-		// (and drops them) while the engine starts, so the engine, the terminal's foreground group, starts with both at
-		// their defaults even when zn was started with them ignored
-		signal.Notify(make(chan os.Signal, 1), syscall.SIGTTIN, syscall.SIGTTOU)
-	}
-	err = cmd.Start()
-	if tty >= 0 {
-		// then zn alone ignores TTOU while the engine runs: its writes of the engine's output and its hand-overs of the
-		// terminal, made from the background, never stop it (a terminal set to tostop). After (deferred, so after the
-		// terminal is back) zn handles it again, so its own later git starts with it at its default too
-		signal.Ignore(syscall.SIGTTOU)
-		defer signal.Notify(make(chan os.Signal, 1), syscall.SIGTTOU)
-	}
-	life.Close()
-	outW.Close()
-	errW.Close()
-	if err != nil {
-		outR.Close()
-		errR.Close()
-		if tty >= 0 { // the child may have made its group the foreground one before it failed: its empty group holds it
-			takeBackFromFailedStart(tty, self)
-		}
-		return 0, fmt.Errorf("%w: %v", errNotStarted, err)
-	}
-	group := cmd.Process.Pid
-	if tty >= 0 {
-		defer handTerminal(tty, group, self) // whatever way runChild returns, a panic included
-	}
-	copied := make(chan error, 2)
-	copyOut := func(w io.Writer, r *os.File) { // ends when the engine's side closes, or the destination breaks
-		_, err := io.Copy(w, r)
-		r.Close() // a broken destination: the engine meets the broken pipe on its next write
-		copied <- err
-	}
-	go copyOut(stdout, outR)
-	go copyOut(stderr, errR)
-	done := make(chan struct{})
-	go func() { // passes signals on until zn stops reading the engine's output (done): after the engine ended, to what
-		// it left running. A TSTP then stops nothing: no process left in the group has a parent in zn's session outside
-		// it, so the group is orphaned, and a stop signal other than SIGSTOP never stops an orphaned group (POSIX).
-		for {
-			select {
-			case s := <-sigs:
-				if sig := s.(syscall.Signal); sig != syscall.SIGPIPE { // zn's output broke: the copier has closed
-					_ = proc.SignalGroup(group, sig)
-				}
-			case <-done:
-				return
-			}
-		}
-	}()
-	defer close(done)
-	ws, err := waitFollowingStops(group, tty)
-	if tty >= 0 {
-		handTerminal(tty, group, self)
-	}
-	var copyErr error
-	for i := 0; i < 2; i++ {
-		select {
-		case e := <-copied:
-			if e != nil && copyErr == nil {
-				copyErr = e
-			}
-		case <-time.After(2 * time.Second): // a program the engine left running holds its output: stop reading
-			outR.Close()
-			errR.Close()
-			i = 2
-		}
-	}
-	if err != nil {
-		return 0, err
-	}
-	code := ws.ExitStatus()
-	if ws.Signaled() {
-		code = 128 + int(ws.Signal())
-	}
-	if code == 0 && errors.Is(copyErr, syscall.EPIPE) {
-		return 141, nil
-	}
-	return code, nil
-}
-
-// takeBackFromFailedStart takes the terminal back after a start that failed once the child had made its own group
-// the foreground one: that group has no process left, and the terminal is taken from no other. The group can take a
-// moment to go once its process is reaped (seen on a loaded macOS): zn waits for it, at most a second.
-func takeBackFromFailedStart(tty, self int) {
-	for i := 0; i < 100; i++ {
-		pg, err := tcgetpgrp(tty)
-		if err != nil || pg == self {
-			return
-		}
-		if errors.Is(proc.ProbeGroup(pg), syscall.ESRCH) {
-			tcsetpgrp(tty, self)
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-// noPrompts are the engine's variables when zn has no terminal to hand it: host.NoPromptEnv's (git's prompts off,
-// ssh's askpass a program that fails, forced) and ZN_NO_TERMINAL, so the engine's words for a refused login say what
-// to do.
+// noPrompts are the commands' variables when zn has no terminal: host.NoPromptEnv's (git's prompts off, ssh's askpass
+// a program that fails, forced) and ZN_NO_TERMINAL, so the words for a refused login say what to do.
 func noPrompts() map[string]string {
 	set := map[string]string{"ZN_NO_TERMINAL": "1"}
 	for _, kv := range host.NoPromptEnv() {
@@ -871,61 +917,6 @@ func noPrompts() map[string]string {
 		set[k] = v
 	}
 	return set
-}
-
-// waitFollowingStops waits for the engine's runner to end, following its stops: when its group stops (Ctrl-Z, or a
-// TSTP forwarded), zn takes the terminal back (when it has one and the engine's group holds it), stops its own group,
-// and once continued gives the terminal to the engine's group again (when zn's group was brought to the foreground)
-// and continues it. A stop zn sends itself can land after kill returns (Linux): zn waits for its CONT instead.
-func waitFollowingStops(pid, tty int) (syscall.WaitStatus, error) {
-	self := syscall.Getpgrp()
-	for {
-		var ws syscall.WaitStatus
-		_, err := syscall.Wait4(pid, &ws, syscall.WUNTRACED, nil)
-		if errors.Is(err, syscall.EINTR) {
-			continue
-		}
-		if err != nil {
-			return ws, err
-		}
-		if !ws.Stopped() {
-			return ws, nil
-		}
-		if tty >= 0 {
-			handTerminal(tty, pid, self)
-		}
-		cont := make(chan os.Signal, 1)
-		signal.Notify(cont, syscall.SIGCONT)
-		stopGroup()
-		<-cont
-		signal.Stop(cont)
-		if tty >= 0 {
-			handTerminal(tty, self, pid)
-		}
-		_ = proc.SignalGroup(pid, syscall.SIGCONT)
-	}
-}
-
-// withLuneFirst puts the extracted Lune's folder first on PATH, so the engine's own `lune` spawns find it. An unset or
-// empty PATH becomes the system default, and every entry that is not an absolute path (an empty one, which means the
-// current folder, or ./bin) or lies inside one of roots (a host's folders, its tracker's included) is dropped
-// (host.CleanPath, the one PATH cleaner): zn changes folder before the engine starts, into a tracker someone else writes.
-func withLuneFirst(env []string, bin string, roots ...string) []string {
-	out := make([]string, 0, len(env)+1)
-	var entries []string
-	for _, e := range env {
-		if v, ok := strings.CutPrefix(e, "PATH="); ok {
-			if c := host.CleanPath(v, roots...); c != "" {
-				entries = strings.Split(c, ":")
-			}
-			continue
-		}
-		out = append(out, e)
-	}
-	if len(entries) == 0 {
-		entries = []string{"/usr/bin", "/bin"}
-	}
-	return append(out, "PATH="+bin+":"+strings.Join(entries, ":"))
 }
 
 // waitBoardReparent waits for a detached `zn-sync-board` session leader to be reparented away from its short-lived

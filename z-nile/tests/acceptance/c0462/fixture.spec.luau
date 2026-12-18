@@ -79,12 +79,16 @@ return t.spec("c0462 the runner fails a case with no assertion", function(it)
 				"z-nile/lib/ac.sh",
 				"z-nile/lib/fence.sh",
 				-- the unmeasured re-execution of the copied runner needs the bounded runner and what it loads
-				"z-nile/lib/bounded.pl",
+				-- c0524 override: that is the Go zn now, through the copied ./zn shim (bounded.pl and measure.pl are
+				-- deleted); the shim runs the ZN_PREBUILT_ZN the outer runner hands down
+				"zn",
 				"z-nile/lib/cpu.sh",
-				"z-nile/lib/measure.pl",
 			}
 		do
 			copyTree(rel)
+		end
+		if fs.isFile(`{repo}/zn`) then
+			t.assert(process.exec("chmod", { "+x", `{repo}/zn` }).ok, "chmod zn")
 		end
 		for _, rel in { "z-nile/lib/git-hooks", "z-nile/.luaurc", ".luaurc", "rokit.toml", ".gitignore" } do
 			copyTree(rel)

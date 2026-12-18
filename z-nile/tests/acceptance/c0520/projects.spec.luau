@@ -1,6 +1,6 @@
 --!strict
 -- c0520 AC1: z-nile/go/internal/projects parses z-nile/projects.toml and resolves project roots and home paths
--- natively with exact parity to z-nile/engine/projects.luau and lune run z-nile/roots -- --projects.
+-- natively with exact parity to the registry rules and ./zn roots --projects.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -251,7 +251,7 @@ root = ".trackers/z-nile"
 }
 
 func TestC0520ProjectsLoadAndAt(t *testing.T) {
-	// Live repo verification directly against z-nile/projects.toml, plus lune z-nile/roots parity while roots.luau exists
+	// Live repo verification directly against z-nile/projects.toml, plus ./zn roots --projects parity
 	repoTop := os.Getenv("C0520_REPO_TOP")
 	if repoTop == "" {
 		t.Fatal("missing C0520_REPO_TOP")
@@ -359,17 +359,11 @@ return t.spec("c0520 AC1 Go internal/projects registry resolution", function(it)
 			end
 			t.expect(hasOwnTest).toBe(true)
 
-			-- Capture reference output from lune run z-nile/roots -- --projects while roots.luau still exists
-			local rootsProjects = ""
-			if fs.isFile(`{top}/z-nile/roots.luau`) then
-				local rootsOut = process.exec(
-					"lune",
-					{ "run", "z-nile/roots", "--", "--projects" },
-					{ cwd = top }
-				)
-				t.expect(rootsOut.ok).toBe(true)
-				rootsProjects = trim(rootsOut.stdout)
-			end
+			-- Capture reference output from ./zn roots --projects (c0524: the Go form replaced z-nile/roots.luau)
+			local rootsOut = process.exec(`{top}/zn`, { "roots", "--projects" }, { cwd = top })
+			t.expect(rootsOut.ok).toBe(true)
+			local rootsProjects = trim(rootsOut.stdout)
+			t.expect(rootsProjects ~= "").toBe(true)
 
 			local home = fixture.physical(".") :: string
 			local base = `{home}/.cache/c0520-projects`

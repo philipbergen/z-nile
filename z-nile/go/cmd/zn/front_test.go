@@ -3,257 +3,30 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"errors"
-	"fmt"
-	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	"znile/internal/fxtree"
 	"znile/internal/host"
-	"znile/internal/lunepin"
-	"znile/internal/payload"
 )
 
-// startPath and startHome are the PATH and HOME the test process started with: newFake replaces PATH with a decoy folder
-// and a test replaces HOME, so a real Lune is looked for with these.
-var (
-	startPath = os.Getenv("PATH")
-	startHome = os.Getenv("HOME")
-)
-
-// findLune is the Lune the build pins and verifies (cmd/zn/lune.sum), or none (lunepin.Find: a rokit shim is never run,
-// and a candidate counts only by the pinned digest, or under a zip pin by the pinned version with an empty PATH).
-func findLune() (string, bool) {
-	sum, err := os.ReadFile("lune.sum")
-	if err != nil {
-		return "", false
-	}
-	return lunepin.Find(string(sum), startPath, startHome)
-}
-
-// engineRoot is the checkout this module is in, which holds the engine the real-engine tests pack.
-func engineRoot(t *testing.T) string {
-	t.Helper()
-	d, _ := filepath.Abs(".")
-	for ; d != filepath.Dir(d); d = filepath.Dir(d) {
-		if _, err := os.Stat(filepath.Join(d, "z-nile", "engine", "main.luau")); err == nil {
-			return d
-		}
-	}
-	t.Skip("no engine beside the module")
-	return ""
-}
-
-// realEngine puts the real Lune and this checkout's engine into the fake's payload and lets its exec run the engine as
-// a child (a real exec would replace the test): it records the folder the engine ran in, its environment and its exit
-// code, and prints its output into the fake's stdout.
+// engineRun is what a host-allowed command run in a tracker saw: the folder it ran in and its environment.
 type engineRun struct {
-	dir  string
-	env  []string
-	code int
-	cwd  string // what zn changed to
-	// cacheDir is the ZN_CACHE the payload is extracted under (round 5: a test runs the engine itself from there)
-	cacheDir string
+	dir string
+	env []string
 }
 
-// engineTemplate is the real engine packed and extracted once, through the product: its payload, the Lune bytes, and under dir
-// a cache folder holding what `zn` extracted, exactly as it lays it out. Every folder of it is then made read-only (0500),
-// so a test that tries to create, rename or delete there fails in that test, and each real-engine test checks its digest
-// when it ends (a test that wrote the shared cache is named). TestMain restores the modes and removes dir.
-var engineTemplate engineTpl
-
-type engineTpl struct {
-	once sync.Once
-	dir  string
-	lune []byte
-	p    payload.Payload
-	// digest is treeDigest of dir/cache when it was made
-	digest string
-	err    error
-}
-
-func buildEngineTemplate(t *testing.T, tp *engineTpl, root, lune string) {
-	var err error
-	if tp.lune, err = os.ReadFile(lune); err != nil {
-		tp.err = err
-		return
-	}
-	var tarBuf bytes.Buffer
-	if _, err := payload.Pack(root, []string{"z-nile/engine", "z-nile/lib", "z-nile/vendor", "z-nile/templates", "z-nile/roots.luau", "z-nile/affected.luau"}, &tarBuf); err != nil {
-		tp.err = err
-		return
-	}
-	tp.p = payload.New(tp.lune, tarBuf.Bytes(), "kind bin\n")
-	if tp.dir, tp.err = os.MkdirTemp("", "zn-engine-template-"); tp.err != nil {
-		return
-	}
-	if tp.dir, tp.err = filepath.EvalSymlinks(tp.dir); tp.err != nil {
-		return
-	}
-	cache := filepath.Join(tp.dir, "cache")
-	// the real extraction, through the product: one `zn --help` against an empty cache, with the engine start left out
-	f := newFake(t, false)
-	p := tp.p
-	f.d.embedded = func() (payload.Payload, bool) { return p, true }
-	f.d.env = append(f.d.env, "ZN_CACHE="+cache)
-	here := tp.dir
-	f.d.cwd = func() (string, error) { return here, nil }
-	f.d.exec = func(string, []string, []string) error { return nil }
-	f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { return 0, nil }
-	if code := run([]string{"--help"}, f.d); code != 0 {
-		tp.err = fmt.Errorf("zn --help against the empty template cache: exit %d: %s", code, f.errOut.String())
-		return
-	}
-	if luns, _ := filepath.Glob(filepath.Join(cache, "zn", "*", "bin", "lune")); len(luns) != 1 {
-		tp.err = fmt.Errorf("zn extracted %d payloads into the template cache, want 1", len(luns))
-		return
-	}
-	// the cache is only read: freeze it (read-only folders, immutable files: no mode bit changes, so zn still finds it complete),
-	// then take the digest, which includes the folders' modes
-	if err := fxtree.Freeze(cache); err != nil {
-		tp.err = err
-		return
-	}
-	if tp.digest, err = treeDigest(cache); err != nil {
-		tp.err = err
-	}
-}
-
-// treeDigest is a hash of every path, mode, size and content under dir: equal digests mean nothing changed.
-func treeDigest(dir string) (string, error) {
-	h := sha256.New()
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(dir, p)
-		fmt.Fprintf(h, "%s %v %d\n", rel, info.Mode(), info.Size())
-		if info.Mode().IsRegular() {
-			b, err := os.ReadFile(p)
-			if err != nil {
-				return err
-			}
-			h.Write(b)
-		}
-		return nil
-	})
-	return fmt.Sprintf("%x", h.Sum(nil)), err
-}
-
-// engineFor is the template (built on the first call) and the Lune it was made with, or a skip or failure when there is no
-// pinned Lune.
-func engineFor(t *testing.T) *engineTpl {
+// watchHost records, through the fake's onHostNative, where a command run in a host's tracker runs and with what.
+func watchHost(t *testing.T, f *fake) *engineRun {
 	t.Helper()
-	lune, ok := findLune()
-	if !ok {
-		if luneMissingIsFatal(os.Getenv) {
-			t.Fatal("no Lune that matches cmd/zn/lune.sum was found, and under the gate a real-engine test may not skip")
-		}
-		t.Skip("no Lune that matches cmd/zn/lune.sum was found: the test will not run an unverified binary")
-	}
-	root := engineRoot(t)
-	tp := &engineTemplate
-	tp.once.Do(func() { buildEngineTemplate(t, tp, root, lune) })
-	if tp.err != nil {
-		t.Fatalf("the engine template could not be built (%v): see the first test that built it", tp.err)
-	}
-	return tp
-}
-
-// realEngine is realEngineIn the cache every real-engine test shares, which zn finds complete and runs from: it extracts
-// nothing and the folders are read-only. A test that changed the cache is named when it ends.
-func realEngine(t *testing.T, f *fake) *engineRun {
-	t.Helper()
-	tp := engineFor(t)
-	cache := filepath.Join(tp.dir, "cache")
-	t.Cleanup(func() {
-		if d, err := treeDigest(cache); err != nil || d != tp.digest {
-			t.Errorf("this test changed the extracted engine cache the real-engine tests share (%v)", err)
-		}
-	})
-	return realEngineIn(t, f, cache)
-}
-
-// realEngineIn puts the real Lune and this checkout's engine into the fake's payload with ZN_CACHE at cache, and lets its
-// exec run the engine as a child (a real exec would replace the test).
-func realEngineIn(t *testing.T, f *fake, cache string) *engineRun {
-	t.Helper()
-	tp := engineFor(t)
-	luneBytes, p := tp.lune, tp.p
-	f.d.embedded = func() (payload.Payload, bool) { return p, true }
-	f.d.env = append(f.d.env, "ZN_CACHE="+cache, "ZN_ENGINE_CPU=600")
-	r := &engineRun{cacheDir: cache}
-	f.d.chdir = func(dir string) error { r.cwd = dir; return nil }
-	start := func(path string, argv, env []string, out, errw io.Writer) int {
-		// bounded: a runaway engine is killed with everything it started, after two minutes
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, luneBytes) || filepath.Base(path) != "lune" || !strings.HasPrefix(path, cache+"/") {
-			t.Fatalf("zn started %s, not the payload's own Lune extracted to %s", path, cache)
-		}
-		cmd := lunepin.Command(ctx, path, argv[1:]...)
-		cmd.Dir = r.cwd
-		if cmd.Dir == "" {
-			cmd.Dir, _ = f.d.cwd()
-		}
-		cmd.Env = env
-		cmd.Stdout, cmd.Stderr = out, errw
-		r.dir, r.env = cmd.Dir, env
-		err := cmd.Run()
-		var ee *exec.ExitError
-		switch {
-		case err == nil:
-			r.code = 0
-		case errors.As(err, &ee):
-			r.code = ee.ExitCode()
-		default:
-			t.Fatal(err)
-		}
-		return r.code
-	}
-	f.d.exec = func(path string, argv, env []string) error { start(path, argv, env, &f.out, &f.errOut); return nil }
-	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
-		return start(path, argv, env, out, errw), nil
-	}
-	f.d.onHostNative = func(dir string, env []string) {
-		r.dir, r.env = dir, env
-	}
+	r := &engineRun{}
+	f.d.onHostNative = func(dir string, env []string) { r.dir, r.env = dir, env }
 	return r
 }
-
-// runHostLegacyEngine invokes runInTracker directly against the extracted payload for child-runner error tests
-// now that all host-allowed commands run natively in Go.
-func runHostLegacyEngine(t *testing.T, f *fake, eng *engineRun, args ...string) int {
-	t.Helper()
-	tr, err := locate(f.d)
-	if err != nil || tr == nil {
-		t.Fatalf("locate tracker: %v (tr=%v)", err, tr)
-	}
-	luns, _ := filepath.Glob(filepath.Join(eng.cacheDir, "zn", "*", "bin", "lune"))
-	if len(luns) != 1 {
-		t.Fatalf("expected 1 extracted lune in %s, got %v", eng.cacheDir, luns)
-	}
-	payloadDir := filepath.Dir(filepath.Dir(luns[0]))
-	argv := append([]string{luns[0], "run", filepath.Join(payloadDir, "z-nile", "engine", "main"), "--"}, args...)
-	return runInTracker(f.d, tr, payloadDir, luns[0], argv)
-}
-
-// luneMissingIsFatal says a real-engine test that finds no pinned Lune fails rather than skips: under the gate
-// (check.sh runs inside one measured run, ZN_MEASURED), where a skip would pass the gate without the test.
-func luneMissingIsFatal(getenv func(string) string) bool { return getenv("ZN_MEASURED") != "" }
 
 func gitOut(t *testing.T, dir string, args ...string) string {
 	t.Helper()
@@ -296,7 +69,7 @@ func TestTrackerCommandsWorkFromAHostAndLeaveItUntouched(t *testing.T) {
 	f.out.Reset()
 	os.MkdirAll(filepath.Join(hostDir, "src"), 0o755)
 	f.d.cwd = func() (string, error) { return filepath.Join(hostDir, "src"), nil }
-	eng := realEngine(t, f)
+	eng := watchHost(t, f)
 	hostSnap, err := openHost(t, hostDir).Snapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -305,8 +78,8 @@ func TestTrackerCommandsWorkFromAHostAndLeaveItUntouched(t *testing.T) {
 		t.Helper()
 		f.out.Reset()
 		f.errOut.Reset()
-		if code := run(args, f.d); code != 0 || eng.code != 0 {
-			t.Fatalf("zn %v: exit %d, engine %d\nstdout %s\nstderr %s", args, code, eng.code, f.out.String(), f.errOut.String())
+		if code := run(args, f.d); code != 0 {
+			t.Fatalf("zn %v: exit %d\nstdout %s\nstderr %s", args, code, f.out.String(), f.errOut.String())
 		}
 		if st := gitOut(t, hostDir, "status", "--porcelain"); st != "" {
 			t.Errorf("zn %v: host status %q", args, st)
@@ -327,7 +100,7 @@ func TestTrackerCommandsWorkFromAHostAndLeaveItUntouched(t *testing.T) {
 	}
 	id, item := m[2], m[1]+"/"+m[2]+".md"
 	if eng.dir != filepath.Join(hostDir, ".trackers", ".worktree", "zn") {
-		t.Errorf("the engine ran in %s", eng.dir)
+		t.Errorf("the command ran in %s", eng.dir)
 	}
 	if !strings.Contains(strings.Join(eng.env, "\n")+"\n", "ZN_TOP="+eng.dir+"\n") {
 		t.Errorf("ZN_TOP is not the standing worktree: %v", eng.env)
@@ -356,17 +129,17 @@ func TestTrackerCommandsWorkFromAHostAndLeaveItUntouched(t *testing.T) {
 	}
 }
 
-// A: in a repository without a host .trackers/, bare zn sets physical ZN_TOP, relative ZN_CWD, chdirs to ZN_TOP, and runs
-// its own bundled engine; outside every repository, it starts as before without chdir or ZN_TOP/ZN_CWD.
-func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
+// A: in a repository without a host .trackers/, a command runs at the physical top with ZN_TOP and a relative ZN_CWD;
+// outside every repository it runs in the caller's folder with neither. An unknown command is refused (exit 1).
+func TestWithNoTrackerACommandRunsAtTheTop(t *testing.T) {
 	t.Parallel()
 	plain := resolved(t)
 	gitOut(t, plain, "init", "-q", "-b", "main")
 	like := resolved(t)
 	gitOut(t, like, "init", "-q", "-b", "main")
 	os.MkdirAll(filepath.Join(like, ".trackers", "z-nile", "issues"), 0o755)
-	os.MkdirAll(filepath.Join(like, "z-nile", "engine"), 0o755)
-	os.WriteFile(filepath.Join(like, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+	os.MkdirAll(filepath.Join(like, "z-nile", "go", "cmd", "zn"), 0o755)
+	os.WriteFile(filepath.Join(like, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 	os.WriteFile(filepath.Join(like, "z-nile", "projects.toml"), []byte("x"), 0o644)
 	outside := resolved(t)
 	for p := outside; p != filepath.Dir(p); p = filepath.Dir(p) {
@@ -390,100 +163,70 @@ func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 	}
 	for _, c := range cases {
 		f := newFake(t, true)
-		f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
 		f.d.cwd = func() (string, error) { return c.dir, nil }
-		changed := ""
-		f.d.chdir = func(d string) error { changed = d; return nil }
-		if code := run([]string{"no-such-command", "--all"}, f.d); code != 0 || len(f.execs) != 1 {
-			t.Fatalf("%s: exit %d, %d execs: %s", c.name, code, len(f.execs), f.errOut.String())
+		if code := run([]string{"no-such-command", "--all"}, f.d); code != 1 || !strings.HasPrefix(f.errOut.String(), "unknown command: no-such-command\n") {
+			t.Errorf("%s: exit %d: %q", c.name, code, f.errOut.String())
 		}
-		argv := f.execs[0].argv
-		if len(argv) != 6 || argv[1] != "run" || argv[3] != "--" || argv[4] != "no-such-command" || argv[5] != "--all" {
-			t.Errorf("%s: argv %q", c.name, argv)
-		}
-		if changed != c.wantTop {
-			t.Errorf("%s: zn changed folder to %q, want %q", c.name, changed, c.wantTop)
-		}
-		var gotTop, gotCwd string
-		var hasTop, hasCwd bool
-		for _, e := range f.execs[0].env {
-			if v, ok := strings.CutPrefix(e, "ZN_TOP="); ok {
-				gotTop, hasTop = v, true
-			}
-			if v, ok := strings.CutPrefix(e, "ZN_CWD="); ok {
-				gotCwd, hasCwd = v, true
-			}
-		}
+		dir, env := topEnv(f.d, f.d.env)
+		gotTop, gotCwd := envLookup(env, "ZN_TOP"), envLookup(env, "ZN_CWD")
 		if c.wantTop == "" {
-			if hasTop || hasCwd {
-				t.Errorf("%s: zn unexpectedly set ZN_TOP=%q ZN_CWD=%q", c.name, gotTop, gotCwd)
+			if dir != c.dir || gotTop != "" || gotCwd != "" {
+				t.Errorf("%s: ran in %q with ZN_TOP=%q ZN_CWD=%q, want the caller's folder and neither", c.name, dir, gotTop, gotCwd)
 			}
-		} else {
-			if !hasTop || gotTop != c.wantTop || !hasCwd || gotCwd != c.wantCwd {
-				t.Errorf("%s: got ZN_TOP=%q (%v) ZN_CWD=%q (%v), want (%q, %q)", c.name, gotTop, hasTop, gotCwd, hasCwd, c.wantTop, c.wantCwd)
-			}
+		} else if dir != c.wantTop || gotTop != c.wantTop || gotCwd != c.wantCwd {
+			t.Errorf("%s: ran in %q with ZN_TOP=%q ZN_CWD=%q, want (%q, %q)", c.name, dir, gotTop, gotCwd, c.wantTop, c.wantCwd)
 		}
 	}
 }
 
-func TestBareZnSetsTopCwdChdirsAndRunsBundledEngine(t *testing.T) {
+// G4, c0524: a checkout's zn started by the root ./zn shim runs in the shim's checkout (ZN_LAUNCHER_TOP), whatever the
+// caller's folder (the caller's folder relative to it when inside, else its root), and passes ZN_LAUNCHER_TOP to no
+// program; `work` from another worktree of the same repository runs in that worktree. A standalone zn ignores
+// ZN_LAUNCHER_TOP and ZN_CALLER_CWD and resolves from the caller's folder alone (f0480).
+func TestTheLauncherNamesTheCheckout(t *testing.T) {
 	t.Parallel()
-	repo := resolved(t)
-	gitOut(t, repo, "init", "-q", "-b", "main")
-	sub := filepath.Join(repo, "pickman", "src")
-	if err := os.MkdirAll(sub, 0o755); err != nil {
-		t.Fatal(err)
+	checkout := resolved(t)
+	gitOut(t, checkout, "init", "-q", "-b", "main")
+	gitOut(t, checkout, "commit", "-q", "--allow-empty", "-m", "seed")
+	sub := filepath.Join(checkout, "pickman", "src")
+	os.MkdirAll(sub, 0o755)
+	other := resolved(t)
+	gitOut(t, other, "init", "-q", "-b", "main")
+	wt := filepath.Join(resolved(t), "wt")
+	gitOut(t, checkout, "worktree", "add", "-q", "--detach", wt)
+	outside := resolved(t)
+	cases := []struct {
+		name, cwd, cmd   string
+		assets           bool
+		wantTop, wantRel string
+	}{
+		{"inside", sub, "list", false, checkout, "pickman/src"},
+		{"outside every repository", outside, "list", false, checkout, ""},
+		{"another repository", other, "list", false, checkout, ""},
+		{"another worktree", wt, "list", false, checkout, ""},
+		{"work from another worktree", wt, "work", false, wt, ""},
+		{"standalone ignores the launcher", other, "list", true, other, ""},
 	}
-	// Plant decoy ./zn and decoy z-nile/engine/main.luau in the checkout; bare zn must ignore both.
-	os.WriteFile(filepath.Join(repo, "zn"), []byte("#!/bin/sh\nexit 99\n"), 0o755)
-	os.MkdirAll(filepath.Join(repo, "z-nile", "engine"), 0o755)
-	os.WriteFile(filepath.Join(repo, "z-nile", "engine", "main.luau"), []byte("error('decoy')\n"), 0o644)
-
-	f := newFake(t, true)
-	cache := filepath.Join(homeOf(f), "c")
-	rokitBin := filepath.Join(homeOf(f), ".rokit", "bin")
-	os.MkdirAll(rokitBin, 0o755)
-	f.d.env = append(f.d.env, "ZN_CACHE="+cache)
-	f.d.cwd = func() (string, error) { return sub, nil }
-	changed := ""
-	f.d.chdir = func(d string) error { changed = d; return nil }
-	if code := run([]string{"no-such-command"}, f.d); code != 0 || len(f.execs) != 1 {
-		t.Fatalf("exit %d, %d execs: %s", code, len(f.execs), f.errOut.String())
-	}
-	if changed != repo {
-		t.Fatalf("chdir = %q, want %q", changed, repo)
-	}
-	call := f.execs[0]
-	extractedDir := filepath.Join(cache, "zn", mustID(f))
-	wantMain := filepath.Join(extractedDir, "z-nile", "engine", "main")
-	if call.path != filepath.Join(extractedDir, "bin", "lune") {
-		t.Fatalf("exec path = %q, want bundled lune", call.path)
-	}
-	if len(call.argv) < 3 || call.argv[2] != wantMain {
-		t.Fatalf("argv = %q, want bundled engine %q", call.argv, wantMain)
-	}
-	var gotTop, gotCwd, gotPath string
-	for _, e := range call.env {
-		if v, ok := strings.CutPrefix(e, "ZN_TOP="); ok {
-			gotTop = v
+	for _, c := range cases {
+		f := newFake(t, c.assets)
+		f.d.env = append(f.d.env, "ZN_LAUNCHER_TOP="+checkout, "ZN_CALLER_CWD="+checkout)
+		f.d.cwd = func() (string, error) { return c.cwd, nil }
+		d := withLauncher([]string{c.cmd}, f.d)
+		if envLookup(d.env, "ZN_LAUNCHER_TOP") != "" {
+			t.Errorf("%s: ZN_LAUNCHER_TOP reaches the commands", c.name)
 		}
-		if v, ok := strings.CutPrefix(e, "ZN_CWD="); ok {
-			gotCwd = v
+		if c.assets && envLookup(d.env, "ZN_CALLER_CWD") != "" {
+			t.Errorf("%s: a standalone zn passes ZN_CALLER_CWD on", c.name)
 		}
-		if v, ok := strings.CutPrefix(e, "PATH="); ok {
-			gotPath = v
+		dir, env := topEnv(d, d.env)
+		if dir != c.wantTop || envLookup(env, "ZN_TOP") != c.wantTop || envLookup(env, "ZN_CWD") != c.wantRel {
+			t.Errorf("%s: ran in %q with ZN_TOP=%q ZN_CWD=%q, want (%q, %q)", c.name, dir, envLookup(env, "ZN_TOP"), envLookup(env, "ZN_CWD"), c.wantTop, c.wantRel)
 		}
-	}
-	if gotTop != repo || gotCwd != "pickman/src" {
-		t.Fatalf("ZN_TOP=%q ZN_CWD=%q, want (%q, %q)", gotTop, gotCwd, repo, "pickman/src")
-	}
-	if !strings.HasPrefix(gotPath, filepath.Join(extractedDir, "bin")+":") || !strings.Contains(gotPath, rokitBin) {
-		t.Fatalf("PATH = %q, want bundled bin first and rokit bin fallback", gotPath)
 	}
 }
 
-// C: a tracker that cannot be used stops the command before the engine starts, naming the cause (exit 4), and changes
-// nothing; --help still prints.
+// C: a tracker that cannot be used stops the command before it runs, naming the cause (exit 4), and changes nothing;
+// --help still prints.
 func TestARefusedTrackerStopsBeforeTheEngine(t *testing.T) {
 	t.Parallel()
 	f, hostDir, bare := initHost(t)
@@ -498,21 +241,13 @@ func TestARefusedTrackerStopsBeforeTheEngine(t *testing.T) {
 	f = &fake{d: f.d}
 	f.out.Reset()
 	f.d.stdout, f.d.stderr = &f.out, &f.errOut
-	realEngine(t, f) // a payload that holds the whole engine, so Prepare gets as far as the registry
-	f.d.exec = func(path string, argv, env []string) error {
-		f.execs = append(f.execs, execCall{path, argv, env})
-		return nil
-	}
-	f.d.child = func(path string, argv, env []string, _, _ io.Writer) (int, error) {
-		return 0, f.d.exec(path, argv, env)
-	}
-	f.d.chdir = func(string) error { t.Error("zn changed folder"); return nil }
+	eng := watchHost(t, f)
 	hostBefore, _ := openHost(t, hostDir).Snapshot()
 	if code := run([]string{"status"}, f.d); code != exitRefused {
 		t.Errorf("exit %d", code)
 	}
-	if len(f.execs) != 0 {
-		t.Error("the engine started")
+	if eng.dir != "" {
+		t.Error("the command ran")
 	}
 	if !strings.Contains(f.errOut.String(), "z-nile/projects.toml") {
 		t.Errorf("stderr %q does not name the missing registry", f.errOut.String())
@@ -525,8 +260,8 @@ func TestARefusedTrackerStopsBeforeTheEngine(t *testing.T) {
 		t.Errorf("host changed: %v", d)
 	}
 	f.errOut.Reset()
-	if code := run([]string{"--help"}, f.d); code != 0 || len(f.execs) != 1 {
-		t.Errorf("--help: exit %d, %d execs", code, len(f.execs))
+	if code := run([]string{"--help"}, f.d); code != 0 || !strings.Contains(f.out.String(), "usage: ./zn <command>") {
+		t.Errorf("--help: exit %d: %q", code, f.out.String())
 	}
 }
 

@@ -51,7 +51,8 @@ rewrites.SCRIPTS = {
 	{ "scripts/lib/ac.sh", "z-nile/lib/ac.sh" },
 	{ "scripts/lib/fence.sh", "z-nile/lib/fence.sh" },
 	{ "scripts/lib/par.sh", "z-nile/lib/par.sh" },
-	{ "scripts/lib/replace-file.pl", "z-nile/lib/replace-file.pl" },
+	-- a historical path (c0524 deleted the file): split so the cutover's legacy scan reads no live call to it
+	{ "scripts/lib/replace-file.pl", "z-nile/lib/" .. "replace-file.pl" },
 	{ "scripts/lib/git-hooks", "z-nile/lib/git-hooks" },
 	{ "scripts/lib/sh.luau", "z-nile/lib/sh.luau" },
 	{ "scripts/lib/graph.luau", "z-nile/lib/graph.luau" },

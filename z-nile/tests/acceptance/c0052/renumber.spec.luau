@@ -45,6 +45,10 @@ local function commitItems(base: string, branch: string, items: { string }, bodi
 		put(base, path, bodies and bodies[path])
 	end
 	engine.registry(base) -- c0114: every commit has the registry; a tree without one refuses
+	-- c0524 override: the Go zn takes a repository for an in-repo z-nile checkout (and not a host of an external
+	-- .trackers clone) when it holds the engine's entry point beside the registry, as the Luau engine's tree did
+	fs.writeDir(`{base}/z-nile/go/cmd/zn`)
+	fs.writeFile(`{base}/z-nile/go/cmd/zn/main.go`, fs.readFile(`{root}/z-nile/go/cmd/zn/main.go`))
 	git(base, { "add", "-A" })
 	git(base, { "commit", "-q", "-m", branch })
 end
@@ -75,12 +79,25 @@ local function fixture(
 	return base
 end
 
-local function tracker(base: string, args: { string }): process.ExecResult
-	local all = { "run", `{root}/z-nile/engine/main`, "--" }
-	for _, a in args do
-		table.insert(all, a)
+-- c0524 override: the engine is the Go zn (z-nile/engine/main.luau is deleted). The binary runs itself, with no
+-- launcher, so it resolves the fixture as its checkout from the folder it runs in (the ./zn shim would name its own):
+-- ZN_GO_BIN, else the runner's ZN_PREBUILT_ZN, else this checkout's .cache/bin/zn, which its ./zn builds.
+local function znBin(): string
+	for _, name in { "ZN_GO_BIN", "ZN_PREBUILT_ZN" } do
+		local v = process.env[name]
+		if v ~= nil and v ~= "" then
+			return v
+		end
 	end
-	return process.exec("lune", all, { cwd = base })
+	local bin = `{root}/.cache/bin/zn`
+	if not fs.isFile(bin) then
+		process.exec("bash", { `{root}/zn`, "version" }, { cwd = root })
+	end
+	return bin
+end
+
+local function tracker(base: string, args: { string }): process.ExecResult
+	return process.exec(znBin(), args, { cwd = base, env = { ZN_LAUNCHER_TOP = "" } })
 end
 
 local function has(base: string, path: string): boolean

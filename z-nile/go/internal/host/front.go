@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode"
@@ -33,9 +32,7 @@ const (
 	ReasonNoRegistry     TrackerReason = "tracker-no-registry"              // z-nile/projects.toml is missing on origin/main
 	ReasonDirty          TrackerReason = "tracker-has-changes"              // uncommitted changes of someone else in the tracker's checkout
 	ReasonWorktree       TrackerReason = "tracker-worktree-in-the-way"      // the standing worktree is not zn's or holds changes
-	ReasonEngineInPlay   TrackerReason = "engine-file-in-the-way"           // a real file where an engine link goes
 	ReasonCodeInTracker  TrackerReason = "tracker-holds-code"               // the tracker's tree or checkout is not data only
-	ReasonNotIgnored     TrackerReason = "tracker-unhides-zn-paths"         // a tracked ignore rule shows a zn link
 	ReasonAddress        TrackerReason = "tracker-address-rewritten"        // the git config sends the tracker's fetch or push elsewhere
 	ReasonAttributes     TrackerReason = "tracker-attributes-run-a-program" // a filter=, merge= or diff= attribute in the tracker
 	ReasonGit            TrackerReason = "git-cannot-say"                   // git failed (missing, timed out, a damaged repository)
@@ -97,10 +94,6 @@ type Tracker struct {
 
 // HooksDir is the empty folder zn points every git of the engine at for its hooks (core.hooksPath), so no hook runs.
 func (t *Tracker) HooksDir() string { return filepath.Join(t.Dir, ".cache", "nohooks") }
-
-// engineLinks are the engine folders and files a tracker checkout links from the extracted payload, so the engine's
-// own relative paths (z-nile/lib/fence.sh, z-nile/templates, z-nile/roots...) resolve as they do in a z-nile repository.
-var engineLinks = []string{"engine", "lib", "vendor", "templates", "roots.luau", "affected.luau"}
 
 // registryPath is the tracker's registry, the file that makes a repository a zn tracker.
 const registryPath = "z-nile/projects.toml"
@@ -215,7 +208,7 @@ func locate(cwd string) (*Tracker, error) {
 
 // isInRepoTracker reports whether main is an in-repo z-nile repository storing its own unified .trackers/ directory
 // rather than a host repository holding an external .trackers clone. Fails closed on every check: .trackers must be a
-// real directory (not a symlink, not indexed as 120000) without a .git entry, and either (1) z-nile/engine/main.luau is
+// real directory (not a symlink, not indexed as 120000) without a .git entry, and either (1) z-nile/go/cmd/zn/main.go is
 // a real regular file with z-nile/projects.toml tracked (or regular when HEAD is unborn), or (2) z-nile/projects.toml
 // and .trackers/next are real regular files and z-nile/settings.toml either does not exist or is a real regular file
 // that declares mode = "in-repo".
@@ -240,7 +233,7 @@ func isInRepoTracker(main string) bool {
 			}
 		}
 	}
-	if isRegularNoSymlink(filepath.Join(main, "z-nile", "engine", "main.luau")) {
+	if isRegularNoSymlink(filepath.Join(main, "z-nile", "go", "cmd", "zn", "main.go")) {
 		if hasHead {
 			if _, err := r.git("ls-files", "--error-unmatch", "--", registryPath); err == nil {
 				return true
@@ -330,7 +323,7 @@ func (t *Tracker) check() error {
 	if paths := statusPaths(out); len(paths) > 0 {
 		return refuseTracker(ReasonDirty, "Commit or discard them there, then run the command again.", "%s has changes that zn did not make (%s)", t.Dir, listPaths(paths))
 	}
-	return checkFiles(t.Dir, false)
+	return checkFiles(t.Dir)
 }
 
 // checkRegistry refuses a commit of the tracker that has no registry: the engine reads the roots from nothing else.
@@ -383,30 +376,24 @@ var afterJudged func()
 // commit and judges that commit (data only, a registry), which is then the one commit it checks out; makes or moves the
 // standing worktree (detached, with none of the user's git config; the tracker's own branch is never moved, and a
 // commit that is not on origin/main is never left behind); refuses a linked .cache there and checks the worktree's own
-// tree; hides the engine links and the worktree folder in the tracker's exclude file; asks git whether every path zn
-// owns is ignored; links the engine from payloadDir, each link confined to a real z-nile folder inside the worktree;
-// refuses a file on disk at a path zn owns; keeps the engine's hooks folder empty; and last, just before the engine
-// pushes from it, checks the worktree's own config and its effective push address. It writes only inside the tracker.
-// The caller holds the tracker's lock (LockTracker) for the whole command.
-func (t *Tracker) Prepare(payloadDir string) ([]string, error) {
-	steps, err := t.prepare(payloadDir, true)
+// tree; hides the worktree folder in the tracker's exclude file; refuses a file on disk at a path zn owns; keeps the
+// commands' hooks folder empty; and last, just before a command pushes from it, checks the worktree's own config and
+// its effective push address. It writes only inside the tracker. The caller holds the tracker's lock (LockTracker) for
+// the whole command.
+func (t *Tracker) Prepare() ([]string, error) {
+	steps, err := t.prepare(true)
 	return steps, asRefusal(err)
 }
 
 // Refresh is Prepare without the fetch: after the engine ran, it judges the main the engine published to (and
 // whatever else that main holds by then) and, only when that passes, moves the standing worktree to it.
-func (t *Tracker) Refresh(payloadDir string) ([]string, error) {
-	steps, err := t.prepare(payloadDir, false)
+func (t *Tracker) Refresh() ([]string, error) {
+	steps, err := t.prepare(false)
 	return steps, asRefusal(err)
 }
 
-func (t *Tracker) prepare(payloadDir string, fetch bool) ([]string, error) {
+func (t *Tracker) prepare(fetch bool) ([]string, error) {
 	var steps []string
-	for _, n := range engineLinks {
-		if _, err := os.Stat(filepath.Join(payloadDir, "z-nile", n)); err != nil {
-			return nil, refuseTracker(ReasonEngineInPlay, "Remove that folder, and zn extracts its engine again on its next run.", "the engine zn extracted to %s lacks z-nile/%s", payloadDir, n)
-		}
-	}
 	tr, err := openTracker(t.Dir)
 	if err != nil {
 		return nil, refuseTracker(ReasonNotClone, "Run zn init in the host again.", "%v", err)
@@ -454,7 +441,7 @@ func (t *Tracker) prepare(payloadDir string, fetch bool) ([]string, error) {
 	if afterJudged != nil {
 		afterJudged()
 	}
-	hide := hideFile{root: t.Dir, lines: append([]string{"/.worktree/"}, linkLines()...)}
+	hide := hideFile{root: t.Dir, lines: []string{"/.worktree/"}}
 	if err := hide.check(); err != nil {
 		return steps, refuseTracker(ReasonNotClone, "Make it a plain file of the tracker's own git directory, then run the command again.", "%s: %v", hide.path(), err)
 	}
@@ -480,25 +467,9 @@ func (t *Tracker) prepare(payloadDir string, fetch bool) ([]string, error) {
 		return steps, err
 	}
 	if len(added) > 0 {
-		steps = append(steps, "hid the engine links in "+hide.path())
+		steps = append(steps, "hid the worktree folder in "+hide.path())
 	}
-	if err := t.checkIgnored(); err != nil {
-		return steps, err
-	}
-	if err := t.checkZNileFolder(); err != nil {
-		return steps, err
-	}
-	for _, n := range engineLinks {
-		p := filepath.Join(t.Work, "z-nile", n)
-		made, err := ensureLink(p, filepath.Join(payloadDir, "z-nile", n))
-		if err != nil {
-			return steps, err
-		}
-		if made {
-			steps = append(steps, "linked "+p)
-		}
-	}
-	if err := checkFiles(t.Work, true); err != nil {
+	if err := checkFiles(t.Work); err != nil {
 		return steps, err
 	}
 	if err := os.MkdirAll(t.HooksDir(), 0o755); err != nil {
@@ -547,14 +518,6 @@ func (t *Tracker) checkPushFrom(tr *Repo) error {
 	return checkOriginAddress(w)
 }
 
-func linkLines() []string {
-	var out []string
-	for _, n := range engineLinks {
-		out = append(out, "/z-nile/"+n)
-	}
-	return out
-}
-
 // plainFolders refuses when a folder that rel names under base, as far as it exists, is a link or not a folder: zn
 // never writes through one. Each component is looked at with Lstat, from base down.
 func plainFolders(base string, r TrackerReason, next string, rels ...string) error {
@@ -598,64 +561,6 @@ func checkOriginAddress(r *Repo) error {
 		return nil
 	}
 	return refuseTracker(ReasonNotClone, "Run zn init in the host again.", "%s has no remote named origin", r.dir)
-}
-
-// checkIgnored asks git whether every path zn owns as a link is ignored in the worktree: a tracked ignore rule that
-// un-hides one would let the engine's `git add -A` commit a link that holds the owner's cache path.
-func (t *Tracker) checkIgnored() error {
-	w := readRepo(t.Work)
-	for _, n := range engineLinks {
-		p := "z-nile/" + n
-		if _, err := w.git("check-ignore", "-q", "--no-index", "--", p); err != nil {
-			return refuseTracker(ReasonNotIgnored, "Remove that line in the tracker's main (commit and push), then run the command again.", "git no longer ignores %s in %s: a negation such as !/%s in the tracker's tracked .gitignore shows zn's link", p, t.Work, p)
-		}
-	}
-	return nil
-}
-
-// checkZNileFolder refuses a worktree whose z-nile is not a real folder inside it, so no link is written through a link.
-func (t *Tracker) checkZNileFolder() error {
-	z := filepath.Join(t.Work, "z-nile")
-	st, err := os.Lstat(z)
-	if err != nil || st.Mode()&fs.ModeSymlink != 0 || !st.IsDir() {
-		return refuseTracker(ReasonCodeInTracker, "Restore it as a folder (git checkout -- z-nile in that worktree), then run the command again.", "%s is not a real folder (a link?), and a tracker is data", z)
-	}
-	real, err := resolve(z)
-	work, err2 := resolve(t.Work)
-	if err != nil || err2 != nil || real != filepath.Join(work, "z-nile") || !within(t.Dir, real) {
-		return refuseTracker(ReasonCodeInTracker, "Restore it as a folder of that worktree, then run the command again.", "%s leads outside the tracker, and a tracker is data", z)
-	}
-	return nil
-}
-
-// isOwnLink says a status entry is one of zn's own engine links (untracked, so shown as "?? z-nile/<name>").
-func isOwnLink(entry string) bool {
-	if !strings.HasPrefix(entry, "?? z-nile/") {
-		return false
-	}
-	for _, n := range engineLinks {
-		if entry[3:] == "z-nile/"+n {
-			return true
-		}
-	}
-	return false
-}
-
-// foreignChanges are the status entries that are not zn's own links.
-func foreignChanges(out string) []string {
-	var paths []string
-	parts := strings.Split(out, "\x00")
-	for i := 0; i < len(parts); i++ {
-		e := parts[i]
-		if len(e) < 4 || isOwnLink(e) {
-			continue
-		}
-		paths = append(paths, e[3:])
-		if e[0] == 'R' || e[0] == 'C' {
-			i++
-		}
-	}
-	return paths
 }
 
 // standing makes the standing worktree at want (the judged commit of origin/main), or moves it there. It never moves
@@ -716,7 +621,7 @@ func (t *Tracker) standing(tr *Repo, want string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if paths := foreignChanges(out); len(paths) > 0 {
+	if paths := statusPaths(out); len(paths) > 0 {
 		return nil, refuseTracker(ReasonWorktree, "Commit or remove them there, then run the command again.", "%s has files that are not zn's (%s)", abs, listPaths(paths))
 	}
 	if strings.TrimSpace(have) == want {
@@ -745,33 +650,6 @@ func (r *Repo) rememberStanding(want string) error {
 	}
 	_, err := r.write("update-ref", standingRef, want)
 	return err
-}
-
-var linkSeq atomic.Uint64
-
-// ensureLink makes path a link to target, replacing a link that points elsewhere; a real file or folder there is
-// refused, because it is not zn's. The temporary name is unique to this call.
-func ensureLink(path, target string) (bool, error) {
-	st, err := os.Lstat(path)
-	switch {
-	case err == nil && st.Mode()&fs.ModeSymlink != 0:
-		if got, _ := os.Readlink(path); got == target {
-			return false, nil
-		}
-	case err == nil:
-		return false, refuseTracker(ReasonEngineInPlay, "Remove it from the tracker's main (commit and push), then run the command again.", "%s is a real file or folder where zn links its engine, and zn will not replace it", path)
-	case !errors.Is(err, fs.ErrNotExist):
-		return false, err
-	}
-	tmp := fmt.Sprintf("%s.zn-link-%d-%d", path, os.Getpid(), linkSeq.Add(1))
-	if err := os.Symlink(target, tmp); err != nil {
-		return false, err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
-		return false, err
-	}
-	return true, nil
 }
 
 // Lock is the tracker's command lock: one zn command at a time works in a tracker.
@@ -962,9 +840,8 @@ func (r *Repo) checkData(rev, what string) error {
 }
 
 // checkFiles refuses a checkout that holds on disk, where git may not show it (an ignored file), anything at a name zn
-// owns or a model CLI reads (at the top), or under z-nile/ anything but the data files and, in the worktree the engine
-// runs in, zn's own links.
-func checkFiles(root string, work bool) error {
+// owns or a model CLI reads (at the top), or under z-nile/ anything but the data files.
+func checkFiles(root string) error {
 	refuse := func(p string) error {
 		return refuseTracker(ReasonCodeInTracker, "Remove it, then run the command again.", "%s is at a path zn owns or a program reads as code, and a tracker is data", shellQuote(p))
 	}
@@ -990,14 +867,7 @@ func checkFiles(root string, work bool) error {
 		return err
 	}
 	for _, e := range ents {
-		link := false
-		for _, n := range engineLinks {
-			link = link || e.Name() == n
-		}
-		switch {
-		case dataFiles["z-nile/"+strings.ToLower(e.Name())] && e.Type().IsRegular():
-		case work && link && e.Type()&fs.ModeSymlink != 0:
-		default:
+		if !dataFiles["z-nile/"+strings.ToLower(e.Name())] || !e.Type().IsRegular() {
 			return refuse(filepath.Join(z, e.Name()))
 		}
 	}

@@ -233,6 +233,13 @@ func runInstall(d deps, args []string) int {
 		}
 		target = userBin
 	}
+	if !d.hasAssets() {
+		// a checkout's zn carries no assets: what is installed is always origin/main's zn, built by its znbuild.sh
+		if code := installFromOrigin(d, target); code != 0 {
+			return code
+		}
+		return installed(d, uid, target, sysBin)
+	}
 	self, err := realExeOf(d)
 	if err != nil {
 		fmt.Fprintf(d.stderr, "zn install: cannot find own executable: %v\n", err)
@@ -259,6 +266,37 @@ func runInstall(d deps, args []string) int {
 			return exitRefused
 		}
 	}
+	return installed(d, uid, target, sysBin)
+}
+
+// installFromOrigin builds origin/main's zn of the checkout the command was asked of (the shim's, else git's top of the
+// caller's folder) onto target. A checkout with no origin/main, or whose origin/main has no z-nile/lib/znbuild.sh, is
+// refused: a checkout's own .cache/bin/zn is never installed.
+func installFromOrigin(d deps, target string) int {
+	top := d.shimTop
+	if top == "" {
+		if t, _, ok := gitRepoTop(callerCwd(d), d.env); ok {
+			top = t
+		}
+	}
+	if top == "" {
+		fmt.Fprintln(d.stderr, "zn install: run it from a z-nile checkout (./zn install): this zn carries no app and is built from a checkout's origin/main")
+		return exitRefused
+	}
+	commit := originCommitFor(d, top)
+	if commit == "" || !hasOriginZnbuild(top, d.env) {
+		fmt.Fprintf(d.stderr, "zn install: %s has no origin/main with z-nile/lib/znbuild.sh to build zn from: run git fetch origin there, then ./zn install again\n", top)
+		return exitRefused
+	}
+	if err := rebuildFor(d, top, commit, target); err != nil {
+		fmt.Fprintf(d.stderr, "zn install: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+// installed says what was installed and warns when PATH does not find it first.
+func installed(d deps, uid int, target, sysBin string) int {
 	fmt.Fprintf(d.stdout, "installed %s\n", target)
 	if uid != 0 {
 		userDir := filepath.Dir(target)

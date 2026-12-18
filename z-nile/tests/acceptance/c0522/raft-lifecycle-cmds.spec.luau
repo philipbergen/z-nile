@@ -1,6 +1,8 @@
 --!strict
 -- c0522 AC2: Go fold, unfold, recombine, and release pass unit tests and match legacy Luau
 -- via a payload-less native Go zn binary across claims, dead-raft unfolds, retirement, and refusals.
+-- c0524 (G11): the Luau form is gone. The legacy Luau leg is the normalised output it printed on this fixture at
+-- the cutover's merge base (captured by E9), pinned below as literals.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -42,7 +44,6 @@ local function cleanEnv(): { [string]: string }
 		ZN_APPROVE_SESSION = "",
 		ZN_ACTOR = "",
 		ZN_VIA = "",
-		ZN_GO_BIN = "",
 		CLAUDECODE = "",
 		AI_AGENT = "",
 		CURSOR_AGENT = "",
@@ -61,7 +62,7 @@ local function copyTooling(top: string, dst: string)
 		error(`cp zn failed: {cpZn.stderr}`, 2)
 	end
 	fs.writeDir(`{dst}/z-nile`)
-	for _, sub in { "engine", "lib", "templates", "roots.luau" } do
+	for _, sub in { "lib", "templates" } do
 		local src = `{top}/z-nile/{sub}`
 		if fs.isDir(src) or fs.isFile(src) then
 			local cp = process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` })
@@ -210,6 +211,60 @@ local function normDynamic(text: string): string
 	return s
 end
 
+-- The legacy Luau form's exit code and normDynamic'd stdout and stderr per command, at the merge base (E9)
+local LUAU_CMDS: { [string]: { code: number, stdout: string, stderr: string } } = {
+	["fold R0010 c0012"] = {
+		code = 0,
+		stderr = "",
+		stdout = "folded c0012 into R0010\n",
+	},
+	["fold R0010 c0013"] = {
+		code = 1,
+		stderr = "c0013 is solo: true (a recorded user decision): it is rafted alone\n",
+		stdout = "",
+	},
+	["recombine R0010 R0010"] = {
+		code = 1,
+		stderr = "recombine needs two different rafts\n",
+		stdout = "",
+	},
+	["recombine R0010 R0020"] = {
+		code = 0,
+		stderr = "",
+		stdout = "recombined R0020 into R0010: c0011\nretired R0020: its folder moves to .trackers/z-nile/rafts/retired/R0020 in this branch\n",
+	},
+	["recombine R0010 R0020 c0011 c0011"] = {
+		code = 1,
+		stderr = "c0011 is named twice: name each member once\n",
+		stdout = "",
+	},
+	["release R0010"] = {
+		code = 0,
+		stderr = "",
+		stdout = "released R0010 (prepared)\nthis branch's own rafting commits are left as they are: reset it to origin/main or remove the worktree\n",
+	},
+	["release R0030"] = {
+		code = 1,
+		stderr = "R0030's claim <stamp> is not this checkout's: give back only your own claim (--force when the user says it is abandoned)\n",
+		stdout = "",
+	},
+	["release R0030 --force"] = {
+		code = 0,
+		stderr = "",
+		stdout = "released R0030 (prepared)\nthis branch's own rafting commits are left as they are: reset it to origin/main or remove the worktree\n",
+	},
+	["unfold R0010 c0012"] = {
+		code = 0,
+		stderr = "",
+		stdout = "unfolded c0012 from R0010\n",
+	},
+	["unfold R0099 c0014"] = {
+		code = 0,
+		stderr = "",
+		stdout = "unfolded c0014 from R0099 (missing: nothing to claim)\n",
+	},
+}
+
 return t.spec("c0522 AC2: Go fold, unfold, recombine, and release", function(it)
 	it(
 		"Go fold, unfold, recombine, and release pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn",
@@ -239,8 +294,7 @@ return t.spec("c0522 AC2: Go fold, unfold, recombine, and release", function(it)
 			local b = process.exec("go", { "build", "-o", goBin, "./cmd/zn" }, { cwd = goDir, env = env })
 			t.expect(b.ok).toBe(true)
 
-			-- 3. Side-by-side Luau vs payload-less Go parity
-			local _, _, wtL = seedPair(top, `{base}/luau`)
+			-- 3. Payload-less Go parity against the legacy Luau output (LUAU_CMDS)
 			local _, _, wtG = seedPair(top, `{base}/go`)
 
 			local cmdsBeforeReset: { { string } } = {
@@ -260,7 +314,9 @@ return t.spec("c0522 AC2: Go fold, unfold, recombine, and release", function(it)
 
 			local function runList(list: { { string } })
 				for _, args in list do
-					local rl = fixture.exec(wtL, "./zn", args, { env = cleanEnv() })
+					local key = table.concat(args, " ")
+					local rl = LUAU_CMDS[key]
+					t.assert(rl ~= nil, `no legacy Luau output pinned for {key}`)
 					local rg = fixture.exec(wtG, goBin, args, { env = cleanEnv() })
 					if rl.code ~= rg.code then
 						error(
@@ -268,8 +324,8 @@ return t.spec("c0522 AC2: Go fold, unfold, recombine, and release", function(it)
 						)
 					end
 					t.expect(rg.code).toBe(rl.code)
-					t.expect(normDynamic(rg.stdout)).toBe(normDynamic(rl.stdout))
-					t.expect(normDynamic(rg.stderr)).toBe(normDynamic(rl.stderr))
+					t.expect(normDynamic(rg.stdout)).toBe(rl.stdout)
+					t.expect(normDynamic(rg.stderr)).toBe(rl.stderr)
 				end
 			end
 
@@ -279,8 +335,6 @@ return t.spec("c0522 AC2: Go fold, unfold, recombine, and release", function(it)
 			t.expect(has(c14Doc, "raft: \n") or has(c14Doc, "raft:\n")).toBe(true)
 
 			-- release intentionally leaves local rafting commits unmerged; reset to origin/main before recombine
-			fixture.git(wtL, { "fetch", "-q", "origin", "main" })
-			fixture.git(wtL, { "reset", "--hard", "-q", "origin/main" })
 			fixture.git(wtG, { "fetch", "-q", "origin", "main" })
 			fixture.git(wtG, { "reset", "--hard", "-q", "origin/main" })
 			runList(cmdsAfterReset)

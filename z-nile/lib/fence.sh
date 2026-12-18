@@ -180,7 +180,7 @@ pickman_fence_sentinel() {
   local sentinel="$here/.cache/.git"
   [[ -L $sentinel ]] && rm -f "$sentinel"
   # written beside it and renamed in with rename(2): a rename replaces whatever is there (a link to a file or to a
-  # directory) instead of writing through it. Inline, not z-nile/lib/replace-file.pl: fixtures copy this file alone
+  # directory) instead of writing through it. Inline, not ./zn replace-file: fixtures copy this file alone
   local fresh
   fresh=$(mktemp "$here/.cache/.sentinel.XXXXXX") || return 1 # created exclusively, before any spec runs
   printf 'gitdir: /nonexistent/pickman-fence\n' >"$fresh" || { rm -f "$fresh"; return 1; }
@@ -227,19 +227,19 @@ pickman_fence() {
 # caller must treat that as guarded (c0114: "unguarded" is the one explicit "no"). The tracker's publisher asks this
 # instead of reading the guards' variables itself (c0650).
 # The one owner of the set of folders the guards cover (c0120 code review 005 F2): the checkout's top and every
-# project home its registry lists (`z-nile/roots -- --projects`), one per line. The runner, the gate and ac.sh all
+# project home its registry lists (`./zn roots --projects`), one per line. The runner, the gate and ac.sh all
 # take the set from here. A copy without the engine or the registry (some fixtures copy only z-nile/lib and the
 # runner) lists the top folders that hold a .tracker/; only a copy without the registry itself does.
 pickman_fence_dirs() {
   local top=$1 out name home root d
   printf '%s\n' "$top"
   # the registry present but its reader missing is a broken copy, never a reason to guess (code review 006 F4)
-  if [[ -f $top/z-nile/projects.toml && ! -f $top/z-nile/roots.luau ]]; then
-    echo "fence: $top/z-nile/projects.toml has no reader (z-nile/roots.luau); refusing to guess the homes. Stop and report this." >&2
+  if [[ -f $top/z-nile/projects.toml && ! -x $top/zn ]]; then
+    echo "fence: $top/z-nile/projects.toml has no reader ($top/zn); refusing to guess the homes. Stop and report this." >&2
     return 1
   fi
   if [[ -f $top/z-nile/projects.toml ]]; then
-    out=$(cd "$top" && PATH="$HOME/.rokit/bin:$PATH" lune run z-nile/roots -- --projects) || {
+    out=$(cd "$top" && "$top/zn" roots --projects) || {
       echo "fence: cannot read $top/z-nile/projects.toml's homes; refusing. Stop and report this." >&2
       return 1
     }
@@ -264,12 +264,12 @@ pickman_fence_dirs() {
 # pickman_fence_dirs free of duplicate "$top" entries.
 pickman_fence_homes() {
   local top=$1 out name home root d
-  if [[ -f $top/z-nile/projects.toml && ! -f $top/z-nile/roots.luau ]]; then
-    echo "fence: $top/z-nile/projects.toml has no reader (z-nile/roots.luau); refusing to guess the homes. Stop and report this." >&2
+  if [[ -f $top/z-nile/projects.toml && ! -x $top/zn ]]; then
+    echo "fence: $top/z-nile/projects.toml has no reader ($top/zn); refusing to guess the homes. Stop and report this." >&2
     return 1
   fi
   if [[ -f $top/z-nile/projects.toml ]]; then
-    out=$(cd "$top" && PATH="$HOME/.rokit/bin:$PATH" lune run z-nile/roots -- --projects) || {
+    out=$(cd "$top" && "$top/zn" roots --projects) || {
       echo "fence: cannot read $top/z-nile/projects.toml's homes; refusing. Stop and report this." >&2
       return 1
     }

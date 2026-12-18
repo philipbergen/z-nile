@@ -17,8 +17,9 @@ local function has(s: string, needle: string): boolean
 end
 
 -- the files and calls every restatement names
+-- c0524 override: z-nile/engine/scan.luau is deleted; the remaining Luau scanners are the test harness's, whose files
+-- the rule names (scan.advance stays named below, as the rule's helper)
 local NAMES = {
-	"z-nile/engine/scan.luau",
 	"z-nile/tests/lib/loops.luau",
 	"z-nile/tests/lib/scanners.luau",
 	"z-nile/tests/lib/hostile.luau",

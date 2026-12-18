@@ -31,6 +31,5 @@ func TestWaveD2HostRefusal(t *testing.T) {
 func TestWaveD2PureGoNoPayloadExtract(t *testing.T) {
 	t.Parallel()
 	repo := setupWaveCRepo(t)
-	checkExtracts(t, repo, append([][]string{{"local-limit", "--nope"}}, waveD2Guarded...), false)
-	checkExtracts(t, repo, [][]string{{"watch-trace", "--nope"}}, true)
+	checkExtracts(t, repo, append([][]string{{"local-limit", "--nope"}, {"watch-trace", "--nope"}}, waveD2Guarded...))
 }

@@ -63,7 +63,7 @@ func TestVerdictsMatchTheOriginal(t *testing.T) {
 
 func TestIsTooling(t *testing.T) {
 	for target, want := range map[string]bool{
-		"tests/run": true, "./z-nile/affected.luau": true, "../z-nile/local-limit": true, "snake/tests/run": true,
+		"tests/run": true, "./z-nile/tests/validate-done.luau": true, "../z-nile/local-limit": false, "./z-nile/affected.luau": false, "snake/tests/run": true,
 		"other/tests/run": false, "../scratch/affected": false, "a/b/tests/run": false,
 	} {
 		if got := IsTooling(target, []string{"snake", "a/b", ".."}); got != want {

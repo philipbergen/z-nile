@@ -3,6 +3,8 @@
 -- that adds them (committed, or untracked in the working tree), not in the gate's own `--project` form, and not on a
 -- layer branch, whose ticket's own sequestered specs it prints only with --own-acceptance (./zn finish's flag). The
 -- gate never passes that flag; finish does. Fixture: .cache/d0297-cli (no origin push, no publish).
+-- c0524: the selector is the Go `./zn affected` (z-nile/affected.luau and the Luau engine are gone); the fixture runs
+-- its own ./zn, and the flag's one caller is the Go engine's in-process selector call.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -31,15 +33,15 @@ local function write(dir: string, path: string, text: string)
 	fs.writeFile(`{dir}/{path}`, text)
 end
 
--- `lune run z-nile/affected -- <args>` in the fixture's main clone: its printed lines (raises when it fails)
+-- `./zn affected <args>` in the fixture's main clone: its printed lines (raises when it fails)
 local function affected(args: { string }): { string }
-	local argv = { "run", "z-nile/affected", "--" }
+	local argv = { "affected" }
 	for _, a in args do
 		table.insert(argv, a)
 	end
-	local r = fixture.exec(f.main, "lune", argv)
+	local r = fixture.exec(f.main, `{f.main}/zn`, argv)
 	if not r.ok then
-		error(`z-nile/affected {table.concat(args, " ")} failed ({r.code}): {r.stderr}{r.stdout}`, 2)
+		error(`zn affected {table.concat(args, " ")} failed ({r.code}): {r.stderr}{r.stdout}`, 2)
 	end
 	local out: { string } = {}
 	for line in string.gmatch(r.stdout, "[^\n]+") do
@@ -117,7 +119,7 @@ return t.spec("d0297 the program the gate runs never prints a sequestered spec",
 
 	it("AC2: ./zn finish is the one caller that passes --own-acceptance; the gate never does", function()
 		local gate = fs.readFile(`{TOP}/z-nile/check.sh`)
-		t.expect(string.find(gate, "z-nile/affected", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(gate, "./zn affected", 1, true) ~= nil).toBe(true)
 		-- uses of the flag in code: a comment that names it is not a use (in a .luau file a `--` line or a ` -- ` line
 		-- end, in any other file a `#` line or a ` # ` line end)
 		local function count(text: string, luau: boolean): number
@@ -148,7 +150,8 @@ return t.spec("d0297 the program the gate runs never prints a sequestered spec",
 			end
 			return out
 		end
-		-- (a) no file a gate, hook or forwarder runs from uses the flag (the selector, which defines it, aside)
+		-- (a) no file a gate, hook or forwarder runs from uses the flag (the selector, Go's internal/cmd/affected, which
+		-- defines it, is not among them)
 		local holders: { string } = {}
 		for _, path in ls({
 			"zn",
@@ -160,43 +163,48 @@ return t.spec("d0297 the program the gate runs never prints a sequestered spec",
 			"z-nile/scripts",
 			".claude",
 		}) do
-			if
-				path ~= "z-nile/affected.luau"
-				and count(fs.readFile(`{TOP}/{path}`), string.sub(path, -5) == ".luau") > 0
-			then
+			if count(fs.readFile(`{TOP}/{path}`), string.sub(path, -5) == ".luau") > 0 then
 				table.insert(holders, path)
 			end
 		end
 		t.expect(holders).toEqual({})
-		-- (b) in the engine, whichever file holds finish (c0180 may split main.luau by command), every use lies in the
-		-- argv of a selector call (from its "z-nile/affected" to the run that follows), in a file that also writes the
-		-- layer's results.txt; (c) there is at least one
+		-- (b) in the Go engine (non-test files outside the selector's own package), every use lies in the argv of an
+		-- in-process selector call (a line that calls `affected.Run(`), and every file that calls the helper holding it
+		-- writes the layer's results.txt (finish, and salvage, which redoes a finish); (c) there is at least one
+		local function goCount(text: string): number
+			local n = 0
+			for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+				local code = string.gsub(string.gsub(line, "^%s*//.*$", ""), "%s//%s.*$", "")
+				for _ in string.gmatch(code, "%-%-own%-acceptance") do
+					n += 1
+				end
+			end
+			return n
+		end
 		local total = 0
-		for _, path in ls({ "z-nile/engine" }) do
+		local helpers: { string } = {}
+		local goFiles: { string } = {}
+		for _, path in ls({ "z-nile/go" }) do
+			if
+				string.sub(path, -3) == ".go"
+				and string.sub(path, -8) ~= "_test.go"
+				and not string.find(path, "/internal/cmd/affected/", 1, true)
+			then
+				table.insert(goFiles, path)
+			end
+		end
+		for _, path in goFiles do
 			local text = fs.readFile(`{TOP}/{path}`)
-			local n = count(text, string.sub(path, -5) == ".luau")
+			local n = goCount(text)
 			if n > 0 then
-				t.expect({ path = path, writesResults = string.find(text, "results.txt", 1, true) ~= nil })
-					.toEqual({
-						path = path,
-						writesResults = true,
-					})
 				local inCalls = 0
-				local from = 1
-				while true do
-					local at = string.find(text, '"z-nile/affected"', from, true)
-					if not at then
-						break
+				local current = ""
+				for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+					current = string.match(line, "^func ([%w_]+)%(") or current
+					if string.find(line, "affected.Run(", 1, true) and goCount(line) > 0 then
+						inCalls += goCount(line)
+						table.insert(helpers, current)
 					end
-					local stop = #text
-					for _, run in { "sh.run(", "sh.stream(", "process.exec(" } do
-						local found = string.find(text, run, at, true)
-						if found and found < stop then
-							stop = found
-						end
-					end
-					inCalls += count(string.sub(text, at, stop), true)
-					from = stop + 1
 				end
 				t.expect({ path = path, outsideSelectorCalls = n - inCalls }).toEqual({
 					path = path,
@@ -206,5 +214,21 @@ return t.spec("d0297 the program the gate runs never prints a sequestered spec",
 			end
 		end
 		t.expect(total >= 1).toBe(true)
+		t.expect(#helpers >= 1).toBe(true)
+		local callers = 0
+		for _, helper in helpers do
+			for _, path in goFiles do
+				local text = fs.readFile(`{TOP}/{path}`)
+				if string.find(text, `.{helper}(`, 1, true) then
+					callers += 1
+					t.expect({ path = path, writesResults = string.find(text, "results.txt", 1, true) ~= nil })
+						.toEqual({
+							path = path,
+							writesResults = true,
+						})
+				end
+			end
+		end
+		t.expect(callers >= 1).toBe(true)
 	end)
 end)

@@ -3,6 +3,9 @@
 -- salvage (positive cherry-pick from a raise-stopped raft with excluded-path stripping),
 -- and done (full end-to-end landing, spec promotion, done/ moves, delivered provenance, bind commit)
 -- pass unit tests and match legacy Luau byte-for-byte via a payload-less native Go zn binary.
+-- c0524 (G11): the Luau form is gone. The legacy Luau leg is what it printed on this fixture at the cutover's merge
+-- base (captured by E9 with the runner's spec-run variables), pinned below as literals with the fixture's root masked
+-- as <REPO> as before; the Luau fixture's setup steps go with it.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -148,9 +151,7 @@ end
 local function copyTooling(top: string, dst: string)
 	process.exec("cp", { `{top}/zn`, `{dst}/zn` })
 	fs.writeDir(`{dst}/z-nile`)
-	for _, sub in
-		{ "engine", "lib", "templates", "roots.luau", "affected.luau", "specs.luau", "watch-check.luau" }
-	do
+	for _, sub in { "lib", "templates" } do
 		local src = `{top}/z-nile/{sub}`
 		if fs.isDir(src) or fs.isFile(src) then
 			process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` })
@@ -359,6 +360,32 @@ local function freshDir(rel: string): string
 	return fixture.physical(rel) or error(`missing dir {rel}`)
 end
 
+-- The legacy Luau form's exit code (and normPaths'd stderr or stdout where the case compared it) per step (E9)
+local LUAU_COMMIT = {
+	code = 0,
+	stderr = "commit: --time and --tokens are ignored; cost is measured\n",
+}
+local LUAU_FINISH = {
+	code = 0,
+}
+local LUAU_RESTACK_STACKED = {
+	code = 0,
+	stdout = "R0001 is already stacked\n",
+}
+local LUAU_RESTACK_CONFLICT = {
+	code = 3,
+}
+local LUAU_RESTACK_CONTINUE = {
+	code = 0,
+	stdout = "\n=== c0001 check.sh\nPASS  AC1: c0001 ok\n---- 1/1 criteria passed\nrestacked R0001\n",
+}
+local LUAU_SALVAGE = {
+	code = 0,
+}
+local LUAU_DONE = {
+	code = 0,
+}
+
 return t.spec("c0523 commit-finish-restack-salvage-done", function(it)
 	it(
 		"Go commit, finish, restack, salvage, and done pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn",
@@ -387,27 +414,15 @@ return t.spec("c0523 commit-finish-restack-salvage-done", function(it)
 			)
 			t.assert(buildRes.ok, `go build ./cmd/zn failed:\n{buildRes.stdout}\n{buildRes.stderr}`)
 
-			local repoL = seedFixture(top, base, "luau")
 			local repoG = seedFixture(top, base, "go")
 
-			-- Ready R0001 and start layer 1 in both repos via fixture.exec.
-			t.assert(
-				fixture.exec(repoL, "./zn", { "ready", "R0001" }, { env = { ZN_LIVE = "off" } }).ok,
-				"ready L"
-			)
+			-- Ready R0001 and start layer 1 via fixture.exec.
 			t.assert(
 				fixture.exec(repoG, goBin, { "ready", "R0001" }, { env = { ZN_LIVE = "off" } }).ok,
 				"ready G"
 			)
-			local wtL = trim(
-				fixture.exec(repoL, "./zn", { "worktree", "R0001" }, { env = { ZN_LIVE = "off" } }).stdout
-			)
 			local wtG = trim(
 				fixture.exec(repoG, goBin, { "worktree", "R0001" }, { env = { ZN_LIVE = "off" } }).stdout
-			)
-			t.assert(
-				fixture.exec(wtL, "./zn", { "start", "R0001" }, { env = { ZN_LIVE = "off" } }).ok,
-				"start L"
 			)
 			t.assert(
 				fixture.exec(wtG, goBin, { "start", "R0001" }, { env = { ZN_LIVE = "off" } }).ok,
@@ -415,14 +430,8 @@ return t.spec("c0523 commit-finish-restack-salvage-done", function(it)
 			)
 
 			-- Commit + finish parity
-			fs.writeFile(`{wtL}/z-nile/marker.txt`, "seed\nchange\n")
 			fs.writeFile(`{wtG}/z-nile/marker.txt`, "seed\nchange\n")
-			local cL = fixture.exec(
-				wtL,
-				"./zn",
-				{ "commit", "-m", "work c0001", "--time", "5" },
-				{ env = { ZN_LIVE = "off" } }
-			)
+			local cL = LUAU_COMMIT
 			local cG = fixture.exec(
 				wtG,
 				goBin,
@@ -430,10 +439,10 @@ return t.spec("c0523 commit-finish-restack-salvage-done", function(it)
 				{ env = { ZN_LIVE = "off" } }
 			)
 			t.expect(cG.code).toBe(cL.code)
-			t.expect(normPaths(cG.stderr, repoG)).toBe(normPaths(cL.stderr, repoL))
+			t.expect(normPaths(cG.stderr, repoG)).toBe(cL.stderr)
 			t.assert(string.find(cG.stdout, "committed: work c0001", 1, true) ~= nil, cG.stdout)
 
-			local fL = fixture.exec(wtL, "./zn", { "finish", "c0001" }, { env = { ZN_LIVE = "off" } })
+			local fL = LUAU_FINISH
 			local fG = fixture.exec(wtG, goBin, { "finish", "c0001" }, { env = { ZN_LIVE = "off" } })
 			t.expect(fG.code).toBe(fL.code)
 			t.assert(
@@ -442,32 +451,27 @@ return t.spec("c0523 commit-finish-restack-salvage-done", function(it)
 			)
 
 			-- Restack already-stacked, rebase onto updated main, and conflict exit 3 + --continue parity
-			local r0L = fixture.exec(wtL, "./zn", { "restack", "R0001" }, { env = { ZN_LIVE = "off" } })
+			local r0L = LUAU_RESTACK_STACKED
 			local r0G = fixture.exec(wtG, goBin, { "restack", "R0001" }, { env = { ZN_LIVE = "off" } })
 			t.expect(r0G.code).toBe(r0L.code)
-			t.expect(normPaths(r0G.stdout, repoG)).toBe(normPaths(r0L.stdout, repoL))
+			t.expect(normPaths(r0G.stdout, repoG)).toBe(r0L.stdout)
 
-			for _, r in { repoL, repoG } do
+			for _, r in { repoG } do
 				fs.writeFile(`{r}/z-nile/marker.txt`, "seed\nmain-conflict\n")
 				fixture.git(r, { "add", "z-nile/marker.txt" })
 				fixture.git(r, { "commit", "-qm", "conflict on main" })
 				fixture.git(r, { "push", "-q", "origin", "main" })
 			end
-			local cfL = fixture.exec(wtL, "./zn", { "restack", "R0001" }, { env = { ZN_LIVE = "off" } })
+			local cfL = LUAU_RESTACK_CONFLICT
 			local cfG = fixture.exec(wtG, goBin, { "restack", "R0001" }, { env = { ZN_LIVE = "off" } })
 			t.expect(cfG.code).toBe(3)
 			t.expect(cfL.code).toBe(3)
-			-- Resolve conflict in both worktrees and run restack --continue
-			for _, w in { wtL, wtG } do
+			-- Resolve conflict in the worktree and run restack --continue
+			for _, w in { wtG } do
 				fs.writeFile(`{w}/z-nile/marker.txt`, "seed\nmain-conflict\nchange\n")
 				fixture.git(w, { "add", "z-nile/marker.txt" })
 			end
-			local ctL = fixture.exec(
-				wtL,
-				"./zn",
-				{ "restack", "R0001", "--continue" },
-				{ env = { ZN_LIVE = "off" } }
-			)
+			local ctL = LUAU_RESTACK_CONTINUE
 			local ctG = fixture.exec(
 				wtG,
 				goBin,
@@ -476,37 +480,21 @@ return t.spec("c0523 commit-finish-restack-salvage-done", function(it)
 			)
 			t.expect(ctG.code).toBe(0)
 			t.expect(ctL.code).toBe(0)
-			t.expect(normPaths(ctG.stdout, repoG)).toBe(normPaths(ctL.stdout, repoL))
+			t.expect(normPaths(ctG.stdout, repoG)).toBe(ctL.stdout)
 
 			-- Positive salvage parity: raise-stop R0002, ready c0005 -> R0010, salvage R0010 --from R0002.
-			t.assert(
-				fixture.exec(repoL, "./zn", { "stop", "R0002" }, { env = { ZN_LIVE = "off" } }).ok,
-				"stop R0002 L"
-			)
 			t.assert(
 				fixture.exec(repoG, goBin, { "stop", "R0002" }, { env = { ZN_LIVE = "off" } }).ok,
 				"stop R0002 G"
 			)
 			t.assert(
-				fixture.exec(repoL, "./zn", { "ready", "c0005" }, { env = { ZN_LIVE = "off" } }).ok,
-				"ready c0005 L"
-			)
-			t.assert(
 				fixture.exec(repoG, goBin, { "ready", "c0005" }, { env = { ZN_LIVE = "off" } }).ok,
 				"ready c0005 G"
-			)
-			local swtL = trim(
-				fixture.exec(repoL, "./zn", { "worktree", "R0010" }, { env = { ZN_LIVE = "off" } }).stdout
 			)
 			local swtG = trim(
 				fixture.exec(repoG, goBin, { "worktree", "R0010" }, { env = { ZN_LIVE = "off" } }).stdout
 			)
-			local salL = fixture.exec(
-				swtL,
-				"./zn",
-				{ "salvage", "R0010", "--from", "R0002" },
-				{ env = { ZN_LIVE = "off" } }
-			)
+			local salL = LUAU_SALVAGE
 			local salG = fixture.exec(
 				swtG,
 				goBin,
@@ -526,7 +514,7 @@ return t.spec("c0523 commit-finish-restack-salvage-done", function(it)
 			)
 
 			-- Positive done parity: add valid final-review-001.md + filled trace.md on R0001/1/c0001 and land R0001 end-to-end!
-			for _, pair in { { w = wtL, cmd = "./zn" }, { w = wtG, cmd = goBin } } do
+			for _, pair in { { w = wtG, cmd = goBin } } do
 				local finishSha = fixture.git(pair.w, { "rev-parse", "HEAD" })
 				fs.writeFile(
 					`{pair.w}/.trackers/z-nile/rafts/active/R0001/final-review-001.md`,
@@ -560,7 +548,7 @@ return t.spec("c0523 commit-finish-restack-salvage-done", function(it)
 				fixture.git(pair.w, { "push", "-q", "origin", "R0001/1/c0001" })
 			end
 
-			local dL = fixture.exec(wtL, "./zn", { "done", "R0001" }, { env = { ZN_LIVE = "off" } })
+			local dL = LUAU_DONE
 			local dG = fixture.exec(wtG, goBin, { "done", "R0001" }, { env = { ZN_LIVE = "off" } })
 			t.expect(dG.code).toBe(0)
 			t.expect(dL.code).toBe(0)

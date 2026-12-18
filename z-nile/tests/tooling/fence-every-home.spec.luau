@@ -111,7 +111,7 @@ return t.spec("c0120 a check.sh fences every home's .cache", function(it)
 				{ "-c", '. "$1/z-nile/lib/fence.sh" && pickman_fence_dirs "$1"', "_", copy }
 			)
 			t.expect(r.ok).toBe(false)
-			t.expect(string.find(r.stderr, "has no reader (z-nile/roots.luau)", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(r.stderr, `has no reader ({copy}/zn)`, 1, true) ~= nil).toBe(true)
 		end
 	)
 

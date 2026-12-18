@@ -83,17 +83,43 @@ end
 -- The checkout that holds this harness: three folders above z-nile/tests/lib/hostile.luau.
 hostile.TOP = string.match(debug.info(1, "s"), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") or "."
 
--- Runs `argv` under c0191's bounded runner (`z-nile/lib/bounded.pl`: a process group of its own, a wall-clock limit of
--- `seconds` and a CPU limit, a watchdog that stops the group if the runner dies, a kill of the whole group when the
--- command ends; exit 124 on the wall-clock limit, 125 on the CPU limit, else the command's own). Not `exec` under
--- `alarm`: where `lune` is a launcher that spawns the real binary (rokit's shim), the alarm killed the launcher and
--- the real `lune` ran on at 100% CPU with no parent (c0193 E11).
+-- The Go zn that bounds a run (c0524): ZN_GO_BIN when set, else the checkout's own ./zn, else the spec runner's
+-- prebuilt binary (ZN_PREBUILT_ZN), for a fixture checkout that has no ./zn of its own. Nil when there is none.
+function hostile.znBin(): string?
+	local goBin = process.env.ZN_GO_BIN or ""
+	if goBin ~= "" then
+		return goBin
+	end
+	if fs.isFile(`{hostile.TOP}/zn`) then
+		return `{hostile.TOP}/zn`
+	end
+	local prebuilt = process.env.ZN_PREBUILT_ZN or ""
+	if prebuilt ~= "" then
+		return prebuilt
+	end
+	return nil
+end
+
+-- Runs `argv` under c0191's bounded runner, Go `zn run` (a process group of its own, a wall-clock limit of `seconds`
+-- and a CPU limit, a watchdog that stops the group if the runner dies, a kill of the whole group when the command
+-- ends; exit 124 on the wall-clock limit, 125 on the CPU limit, else the command's own). Not `exec` under `alarm`:
+-- where `lune` is a launcher that spawns the real binary (rokit's shim), the alarm killed the launcher and the real
+-- `lune` ran on at 100% CPU with no parent (c0193 E11). With no zn to run it fails closed (exit 2, stderr says why).
 function hostile.bounded(seconds: number, argv: { string }, cwd: string?): process.ExecResult
-	local args = { `{hostile.TOP}/z-nile/lib/bounded.pl`, "--time", tostring(seconds), "--" }
+	local zn = hostile.znBin()
+	if zn == nil then
+		return {
+			ok = false,
+			code = 2,
+			stdout = "",
+			stderr = "hostile.bounded: no zn to bound the run (ZN_GO_BIN, ./zn and ZN_PREBUILT_ZN are all missing)\n",
+		}
+	end
+	local args = { "run", "--time", tostring(seconds), "--" }
 	for _, a in argv do
 		table.insert(args, a)
 	end
-	return process.exec("perl", args, { cwd = cwd })
+	return process.exec(zn :: string, args, { cwd = cwd })
 end
 
 -- built in parts: the graph scanner would take literal require text in this file for a real require

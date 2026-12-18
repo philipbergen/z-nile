@@ -108,6 +108,15 @@ local function makeRunnerRepo(name: string): string
 	return repo
 end
 
+-- The real Go zn (c0524): the runner's prebuilt binary, else this checkout's ./zn
+local function realZn(): string
+	local prebuilt = process.env.ZN_PREBUILT_ZN or ""
+	if prebuilt ~= "" then
+		return prebuilt
+	end
+	return `{TOP}/zn`
+end
+
 local function writeStubGateTools(repo: string, goLog: string?)
 	fs.writeDir(`{repo}/bin`)
 	fs.writeDir(`{repo}/home/.lune/.typedefs/0.10.5`)
@@ -137,6 +146,19 @@ local function writeStubGateTools(repo: string, goLog: string?)
 			.. 'if [ "$2" = z-nile/affected ]; then echo "no"; exit 0; fi\n'
 			.. "exit 0\n"
 	)
+	-- c0524 override: the gate calls the Go zn where it ran the Luau engine and scripts through lune, so the fixture fakes
+	-- zn as it faked lune (the gate's calls set ZN_GO_BIN to it, which ./zn runs first): roots and affected answer as the
+	-- stub lune did, the commands that were lune scripts or engine commands answer nothing, reap stops nothing, and the
+	-- commands that were real before (replace-file, run) go to the real Go zn
+	writeExec(
+		`{repo}/bin/zn`,
+		'#!/bin/sh\ncase "$1" in\n'
+			.. '  roots) if [ "$2" = --projects ]; then printf "z-nile\\tz-nile\\t.trackers/z-nile\\n"; else echo "z-nile"; fi; exit 0 ;;\n'
+			.. '  affected) echo "no"; exit 0 ;;\n'
+			.. "  static-cache|proof-cache|settings|watch-check|reach-check|skills|doctor|reap) exit 0 ;;\n"
+			.. "esac\n"
+			.. `exec "{realZn()}" "$@"\n`
+	)
 end
 
 local function runTopRunner(
@@ -155,6 +177,9 @@ local function runTopRunner(
 		ZN_SPEC_CACHE = "off",
 		ZN_LUAU_SPECS = "run",
 		ZN_LIVE = "off",
+		-- c0524 override: the runner bounds itself with the Go zn, and the fixture's ./zn would run the .cache/bin/zn a
+		-- stubbed gate's fake go build left there, so the runner is handed the real one
+		ZN_GO_BIN = realZn(),
 	}
 	if extraEnv then
 		for k, v in extraEnv do
@@ -275,6 +300,7 @@ return t.spec("c0610 fixture cleanup, TMPDIR sweep, and ZN_SCRATCH_DIR routing",
 				env = {
 					PATH = `{repo}/bin:{process.env.PATH or ""}`,
 					HOME = `{repo}/home`,
+					ZN_GO_BIN = `{repo}/bin/zn`,
 					ZN_MEASURED = "1",
 					ZN_LIVE = "off",
 				},
@@ -288,6 +314,7 @@ return t.spec("c0610 fixture cleanup, TMPDIR sweep, and ZN_SCRATCH_DIR routing",
 				env = {
 					PATH = `{repo}/bin:{process.env.PATH or ""}`,
 					HOME = `{repo}/home`,
+					ZN_GO_BIN = `{repo}/bin/zn`,
 					ZN_MEASURED = "1",
 					ZN_LIVE = "off",
 				},
@@ -367,6 +394,7 @@ return t.spec("c0610 fixture cleanup, TMPDIR sweep, and ZN_SCRATCH_DIR routing",
 				env = {
 					PATH = `{repo}/bin:{process.env.PATH or ""}`,
 					HOME = `{repo}/home`,
+					ZN_GO_BIN = `{repo}/bin/zn`,
 					TMPDIR = tmpGate,
 					ZN_MEASURED = "1",
 					ZN_LIVE = "off",
@@ -461,6 +489,7 @@ return t.spec("c0610 fixture cleanup, TMPDIR sweep, and ZN_SCRATCH_DIR routing",
 				env = {
 					PATH = `{repo}/bin:{process.env.PATH or ""}`,
 					HOME = `{repo}/home`,
+					ZN_GO_BIN = `{repo}/bin/zn`,
 					ZN_SCRATCH_DIR = scratchRoot,
 					ZN_MEASURED = "1",
 					ZN_LIVE = "off",

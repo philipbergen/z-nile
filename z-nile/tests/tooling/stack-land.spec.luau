@@ -177,14 +177,8 @@ return t.spec("a raft lands as a stack of layers", function(it)
 		t.expect(watch2).toBe("pickman/src/beta.luau\npickman/src/shared.luau\n")
 		t.expect(has(watch2, "pickman/src/alpha.luau")).toBe(false)
 
-		local alpha = must(
-			fixture.exec(wt, "lune", { "run", "z-nile/affected", "--", "pickman/src/alpha.luau" }),
-			"affected alpha"
-		)
-		local beta = must(
-			fixture.exec(wt, "lune", { "run", "z-nile/affected", "--", "pickman/src/beta.luau" }),
-			"affected beta"
-		)
+		local alpha = zn(wt, { "affected", "--", "pickman/src/alpha.luau" })
+		local beta = zn(wt, { "affected", "--", "pickman/src/beta.luau" })
 		t.expect(has(alpha, "c0010-layer.spec.luau")).toBe(true)
 		t.expect(has(alpha, "c0020-layer.spec.luau")).toBe(false)
 		t.expect(has(beta, "c0020-layer.spec.luau")).toBe(true)

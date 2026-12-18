@@ -98,15 +98,21 @@ return t.spec("c0278 docs", function(it)
 	it(
 		"usage names close and list closed, and close is neither read-only nor allowed in the main checkout",
 		function()
-			local main = read("z-nile/engine/main.luau")
-			local usage = string.match(main, "local USAGE = %[%[(.-)%]%]") :: string
+			-- c0524 override: the usage and the command tables are the Go zn's (z-nile/engine/main.luau is deleted)
+			local main = read("z-nile/go/cmd/zn/main.go")
+			local usage = string.match(main, "const usage = `(.-)`") :: string
 			t.expect(usage ~= nil).toBe(true)
 			t.expect(says(usage, '\n  close <issue> --reason "<why>" [--carry]')).toBe(true)
 			t.expect(says(usage, "\n  list [backlog|active|done|closed]")).toBe(true)
-			local readOnly =
-				string.match(main, "local READ_ONLY: { %[string%]: boolean } = {(.-)\n}") :: string
-			t.expect(readOnly ~= nil).toBe(true)
-			t.expect(says(readOnly, "close")).toBe(false)
+			-- c0524 override: read-only is a Go command table's `readOnly: true`; no table registers close so
+			local readOnly = ""
+			for _, name in fs.readDir(`{TOP}/z-nile/go/cmd/zn`) do
+				if string.match(name, "%.go$") and not string.match(name, "_test%.go$") then
+					readOnly ..= read(`z-nile/go/cmd/zn/{name}`) .. "\n"
+				end
+			end
+			t.expect(readOnly ~= "").toBe(true)
+			t.expect(string.match(readOnly, '"close":%s*{[^\n]*readOnly: true') ~= nil).toBe(false)
 			local allowed = string.match(
 				rules(),
 				"The complete list of commands that may run there:\n(.-)\n   The tracker enforces"
@@ -114,8 +120,9 @@ return t.spec("c0278 docs", function(it)
 			t.expect(allowed ~= nil).toBe(true)
 			t.expect(says(allowed, "`close`")).toBe(false)
 			-- --carry is a flag that takes no value
-			local flags = string.match(main, 'local function flags%(.-opts%[a%] = { "true" }') :: string
-			t.expect(says(flags, 'a == "--carry"')).toBe(true)
+			-- c0524 override: the Go flag reader's flags without a value (internal/cmd/cli/flags.go)
+			local flags = read("z-nile/go/internal/cmd/cli/flags.go")
+			t.expect(string.match(flags, '\n\t"%-%-carry":%s+true,') ~= nil).toBe(true)
 		end
 	)
 end)

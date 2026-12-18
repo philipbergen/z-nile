@@ -6,6 +6,9 @@
 -- source, comments left out: each function's body calls `boardview.rounds`, and no string literal in it names review files
 -- in any spelling (design review 007 F2). Other places in
 -- main.luau that name review files for other purposes (z-raft's coherence review) are not metrics and are not read.
+-- c0524 override: the engine is the Go zn (z-nile/engine is deleted). The counters are the methods `designRoundsIn` and
+-- `codeRoundsIn` of z-nile/go/internal/cmd/metrics/metrics.go, and the shared rule is `spendutil.CountReviewRounds`, which
+-- the board counts through too. The finder and the reading below take Go as well (`func`, `}`, `//` and `/* */`).
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -14,15 +17,22 @@ local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" })
 
 -- The body of the function `name` declared in `text` (`local function <name>(` at any indent), up to the first line
 -- that is that indent followed by `end`; nil when there is no such function.
+-- c0524 override: or a Go `func <name>(` or `func (<receiver>) <name>(`, up to the line that is that indent and `}`
 local function body(text: string, name: string): string?
 	local lines = string.split(text, "\n")
 	for i, line in lines do
 		local indent = string.match(line, `^(%s*)local function {name}%(`)
+		local close = `{indent}end`
+		if not indent then
+			indent = string.match(line, `^(%s*)func {name}%(`)
+				or string.match(line, `^(%s*)func %b() {name}%(`)
+			close = `{indent}}`
+		end
 		if indent then
 			local out = { line }
 			for j = i + 1, #lines do
 				table.insert(out, lines[j])
-				if lines[j] == `{indent}end` then
+				if lines[j] == close then
 					return table.concat(out, "\n")
 				end
 			end
@@ -36,7 +46,9 @@ end
 -- `--[=[ ]=]`) and every string literal's text replaced by `""`, and every string literal's contents (quoted '…', "…",
 -- `…` and long [[ ]] / [=[ ]=] brackets). Neither a comment nor a string naming `boardview.rounds(` counts as the call
 -- (design review 007 F2, 008 F2), and a comment's `review` is not a pattern.
-local function scan(src: string): (string, { string })
+-- c0524 override: `go` also drops Go's comments (`//` to the line's end, `/* */`); a Go rune literal ('x') reads as a
+-- string, which only adds a literal that never names review files.
+local function scan(src: string, go: boolean?): (string, { string })
 	local code: { string } = {}
 	local strings: { string } = {}
 	local i, n = 1, #src
@@ -51,7 +63,13 @@ local function scan(src: string): (string, { string })
 	end
 	while i <= n do
 		local c = string.sub(src, i, i)
-		if c == "-" and string.sub(src, i + 1, i + 1) == "-" then
+		if go and c == "/" and string.sub(src, i + 1, i + 1) == "/" then
+			local nl = string.find(src, "\n", i, true)
+			i = nl or (n + 1)
+		elseif go and c == "/" and string.sub(src, i + 1, i + 1) == "*" then
+			local e = string.find(src, "*/", i + 2, true)
+			i = if e then e + 2 else n + 1
+		elseif not go and c == "-" and string.sub(src, i + 1, i + 1) == "-" then
 			local first, last = longClose(i + 2)
 			if first then
 				i = (last :: number) + 1
@@ -59,7 +77,7 @@ local function scan(src: string): (string, { string })
 				local nl = string.find(src, "\n", i, true)
 				i = nl or (n + 1)
 			end
-		elseif c == "[" and string.match(src, "^%[=*%[", i) then
+		elseif not go and c == "[" and string.match(src, "^%[=*%[", i) then
 			local first, last = longClose(i)
 			local e = last :: number
 			local closeLen = #(string.match(src, "^%[(=*)%[", i) :: string) + 2
@@ -92,20 +110,25 @@ end
 -- what a counter's body does, read without comments: whether it calls `boardview.rounds(`, and the string literals
 -- that name review files in any spelling (any literal containing `review`: `review%-%d`, `^design%-review%-(%d+)%.md$`,
 -- a `string.format` template), which only a counter of its own needs
-local function reads(b: string): (boolean, { string })
-	local code, strings = scan(b)
+-- c0524 override: `go` reads a Go body, whose call to the shared rule is `spendutil.CountReviewRounds(`
+local function reads(b: string, go: boolean?): (boolean, { string })
+	local code, strings = scan(b, go)
 	local own: { string } = {}
 	for _, s in strings do
 		if string.find(string.lower(s), "review", 1, true) then
 			table.insert(own, s)
 		end
 	end
-	return string.find(code, "boardview.rounds(", 1, true) ~= nil, own
+	local call = if go then "spendutil.CountReviewRounds(" else "boardview.rounds("
+	return string.find(code, call, 1, true) ~= nil, own
 end
 
 return t.spec("c0118 metrics rounds", function(it)
 	-- c0441 override: metrics moved to z-nile/engine/cmd/metrics.luau
-	local text = fs.readFile(`{TOP}/z-nile/engine/cmd/metrics.luau`)
+	-- c0524 override: metrics is the Go zn's
+	local text = fs.readFile(`{TOP}/z-nile/go/internal/cmd/metrics/metrics.go`)
+	-- c0524 override: the Go name of each counter (codeRounds became the method codeRoundsIn)
+	local GO_NAME: { [string]: string } = { designRoundsIn = "designRoundsIn", codeRounds = "codeRoundsIn" }
 
 	it("the body finder reads a nested function to its own end", function()
 		local sample =
@@ -155,11 +178,13 @@ return t.spec("c0118 metrics rounds", function(it)
 
 	for _, name in { "designRoundsIn", "codeRounds" } do
 		it(`metrics' {name} counts through boardview.rounds and keeps no pattern of its own`, function()
-			local b = body(text, name)
+			local b = body(text, GO_NAME[name])
 			if not b then
-				error(`z-nile/engine/cmd/metrics.luau has no local function {name} (c0116's metrics counter)`)
+				error(
+					`z-nile/go/internal/cmd/metrics/metrics.go has no func {GO_NAME[name]} (c0116's metrics counter)`
+				)
 			end
-			local calls, own = reads(b :: string)
+			local calls, own = reads(b :: string, true)
 			t.expect(calls).toBe(true)
 			if #own > 0 then
 				error(`{name} names round files itself: {table.concat(own, ", ")}`)

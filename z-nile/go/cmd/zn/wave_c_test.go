@@ -1,50 +1,11 @@
 package main
 
 import (
-	"archive/tar"
-	"bytes"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"znile/internal/payload"
 )
-
-func packWaveCPayload(t *testing.T, luneScript string) payload.Payload {
-	t.Helper()
-	var b bytes.Buffer
-	tw := tar.NewWriter(&b)
-	files := []string{
-		"z-nile/engine/main.luau",
-		"z-nile/lib/placeholder.txt",
-		"z-nile/vendor/placeholder.txt",
-		"z-nile/templates/placeholder.txt",
-		"z-nile/roots.luau",
-		"z-nile/affected.luau",
-	}
-	for _, name := range files {
-		body := "-- placeholder\n"
-		if err := tw.WriteHeader(&tar.Header{
-			Name:     name,
-			Mode:     0o644,
-			Size:     int64(len(body)),
-			Typeflag: tar.TypeReg,
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tw.Write([]byte(body)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	lune := []byte(luneScript)
-	tarBytes := b.Bytes()
-	return payload.Payload{Lune: lune, Tar: tarBytes, ID: payload.ID(lune, tarBytes)}
-}
 
 func setupWaveCRepo(t *testing.T) string {
 	t.Helper()
@@ -52,10 +13,10 @@ func setupWaveCRepo(t *testing.T) string {
 	gitOut(t, repo, "init", "-q", "-b", "main")
 	gitOut(t, repo, "config", "user.name", "wavec-test")
 	gitOut(t, repo, "config", "user.email", "wavec-test@example.invalid")
-	if err := os.MkdirAll(filepath.Join(repo, "z-nile", "engine"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(repo, "z-nile", "go", "cmd", "zn"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(
@@ -101,11 +62,6 @@ func TestWaveC(t *testing.T) {
 		f := newFake(t, false)
 		f.d.cwd = func() (string, error) { return repo, nil }
 		f.d.env = append(f.d.env, "ZN_SPEC_TRACE="+traceDir, "ZN_LIVE=off")
-		childCalled := false
-		f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) {
-			childCalled = true
-			return 0, nil
-		}
 		var lowered []uint64
 		f.d.lowerCPU = func(lim uint64) { lowered = append(lowered, lim) }
 
@@ -119,8 +75,8 @@ func TestWaveC(t *testing.T) {
 		if tc.wantErr != "" && !strings.Contains(f.errOut.String(), tc.wantErr) {
 			t.Errorf("%v: stderr=%q missing %q", tc.args, f.errOut.String(), tc.wantErr)
 		}
-		if childCalled || len(f.execs) != 0 {
-			t.Errorf("%v: expected native Go dispatch (child=%v execs=%d)", tc.args, childCalled, len(f.execs))
+		if len(f.execs) != 0 {
+			t.Errorf("%v: expected native Go dispatch (execs=%d)", tc.args, len(f.execs))
 		}
 		if len(lowered) != 1 {
 			t.Errorf("%v: lowerCPU calls=%d, want 1", tc.args, len(lowered))
@@ -139,12 +95,12 @@ func TestWaveCGuardRepoRoot(t *testing.T) {
 	repoDir := filepath.Join(base, "repo")
 	subDir := filepath.Join(repoDir, "sub")
 	otherDir := filepath.Join(base, "other")
-	for _, d := range []string{subDir, otherDir, filepath.Join(repoDir, "z-nile", "engine")} {
+	for _, d := range []string{subDir, otherDir, filepath.Join(repoDir, "z-nile", "go", "cmd", "zn")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(repoDir, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoDir, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	gitOut(t, repoDir, "init", "-q", "-b", "main")
@@ -189,10 +145,8 @@ func TestWaveCHostRefusal(t *testing.T) {
 	}
 	for _, emb := range []bool{false, true} {
 		f, _, _ := initedHost(t)
-		if emb {
-			p := packWaveCPayload(t, "#!/bin/sh\nexit 97\n")
-			f.d.embedded = func() (payload.Payload, bool) { return p, true }
-		}
+		standalone := emb
+		f.d.hasAssets = func() bool { return standalone }
 		for _, name := range allCmds {
 			f.out.Reset()
 			f.errOut.Reset()
@@ -279,47 +233,16 @@ func TestWaveCDoneRefresh(t *testing.T) {
 	}
 }
 
-func TestWaveCEmbeddedLunePath(t *testing.T) {
+// c0524: a command extracts nothing to the cache folder, in a standalone zn too.
+func TestWaveCExtractsNothing(t *testing.T) {
 	t.Parallel()
 	repo := setupWaveCRepo(t)
-	marker := filepath.Join(resolved(t), "lune-invoked.txt")
-	pay := packWaveCPayload(t, "#!/bin/sh\necho embedded-lune > "+marker+"\nexit 0\n")
-
-	issueDir := filepath.Join(repo, ".trackers", "z-nile", "issues", "active", "c0001")
-	if err := os.MkdirAll(issueDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(issueDir, "c0001.md"), []byte("---\nid: c0001\nslug: sample\nstatus: active\n---\n# c0001\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(issueDir, "check.sh"), []byte("#!/usr/bin/env bash\nlune --version\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	gitOut(t, repo, "add", "-A")
-	gitOut(t, repo, "commit", "-qm", "add c0001")
-
 	cacheDir := filepath.Join(resolved(t), "cache")
-	// 1. Pure-Go command must NOT extract payload.
-	fPure := newFake(t, false)
-	fPure.d.embedded = func() (payload.Payload, bool) { return pay, true }
-	fPure.d.cwd = func() (string, error) { return repo, nil }
-	fPure.d.env = append(fPure.d.env, "ZN_LIVE=off", "ZN_CACHE="+cacheDir)
-	_ = run([]string{"focus"}, fPure.d)
-	if _, err := os.Stat(filepath.Join(cacheDir, "zn")); err == nil {
-		t.Fatalf("pure-Go command focus extracted payload into %s", cacheDir)
-	}
-
-	// 2. Lune-spawning command (`check`) MUST extract payload and prepend bin/lune on PATH.
-	fCheck := newFake(t, false)
-	fCheck.d.embedded = func() (payload.Payload, bool) { return pay, true }
-	fCheck.d.cwd = func() (string, error) { return repo, nil }
-	fCheck.d.env = append(fCheck.d.env, "ZN_LIVE=off", "ZN_CACHE="+cacheDir)
-	code := run([]string{"check", "c0001"}, fCheck.d)
-	if code != 0 {
-		t.Fatalf("check c0001 with embedded lune failed: code=%d stdout=%q stderr=%q", code, fCheck.out.String(), fCheck.errOut.String())
-	}
-	raw, err := os.ReadFile(marker)
-	if err != nil || strings.TrimSpace(string(raw)) != "embedded-lune" {
-		t.Fatalf("expected embedded lune to be invoked via prepended PATH, got err=%v raw=%q", err, string(raw))
+	f := newFake(t, true)
+	f.d.cwd = func() (string, error) { return repo, nil }
+	f.d.env = append(f.d.env, "ZN_LIVE=off", "ZN_CACHE="+cacheDir)
+	_ = run([]string{"focus"}, f.d)
+	if _, err := os.Stat(cacheDir); err == nil {
+		t.Fatalf("focus wrote the cache folder %s", cacheDir)
 	}
 }

@@ -10,10 +10,10 @@ local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" })
 local HERE = (string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))
 local FOLDER = string.match(HERE, "([^/]+)$") :: string
 
--- the registry from its shell reader (name, home and root per line), so that no engine file is required
-local out = process.exec("lune", { "run", "z-nile/roots", "--", "--projects" }, { cwd = TOP })
+-- the registry from its shell reader, Go `./zn roots --projects` (name, home and root per line, c0524)
+local out = process.exec(`{TOP}/zn`, { "roots", "--projects" }, { cwd = TOP })
 if not out.ok then
-	error(`homespec: z-nile/roots --projects failed: {out.stderr}`)
+	error(`homespec: ./zn roots --projects failed: {out.stderr}`)
 end
 local reg: home.Registry = { projects = {} }
 local mine: home.Project? = nil

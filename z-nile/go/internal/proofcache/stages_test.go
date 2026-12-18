@@ -19,18 +19,18 @@ func TestProofCacheTrackerStages(t *testing.T) {
 		t.Fatal("z-nile/check.sh defines no gate_tracker_stages function")
 	}
 	var inGate []string
-	for _, m := range regexp.MustCompile(`lune run z-nile/([\w-]+)`).FindAllSubmatch(body[1], -1) {
+	for _, m := range regexp.MustCompile(`\./zn ([\w-]+)`).FindAllSubmatch(body[1], -1) {
 		inGate = append(inGate, string(m[1]))
 	}
 	if got, want := strings.Join(TrackerStages, ","), strings.Join(inGate, ","); got != want {
 		t.Fatalf("TrackerStages = %s, the gate runs %s", got, want)
 	}
-	args := TrackerStageArgs("abc")
-	if len(args) != 2 || strings.Join(args[0], " ") != "run z-nile/watch-check" || strings.Join(args[1], " ") != "run z-nile/reach-check --base abc" {
-		t.Fatalf("TrackerStageArgs(abc) = %v", args)
+	args := TrackerStageCommands("abc")
+	if len(args) != 2 || strings.Join(args[0], " ") != "watch-check" || strings.Join(args[1], " ") != "reach-check --base abc" {
+		t.Fatalf("TrackerStageCommands(abc) = %v", args)
 	}
-	if got := strings.Join(TrackerStageArgs("")[1], " "); got != "run z-nile/reach-check" {
-		t.Fatalf("TrackerStageArgs() reach-check = %q", got)
+	if got := strings.Join(TrackerStageCommands("")[1], " "); got != "reach-check" {
+		t.Fatalf("TrackerStageCommands() reach-check = %q", got)
 	}
 }
 

@@ -3,6 +3,8 @@
 -- *.spec.luau file is added or modified (across any project), omits it for sequestered specs and non-spec files,
 -- deduplicates when spec-isolation itself changes, updates specs scope accordingly, and zz-test/SKILL.md restates
 -- all three updated rules (replacing stale wording).
+-- c0524 override: the selector and `specs scope` are the Go zn's (`./zn affected`, `./zn specs scope`); the Luau
+-- z-nile/affected.luau, z-nile/specs.luau and z-nile/lib/select.luau are deleted.
 -- Requires only @lune/* and @tests/lib/* (c0460). Fixture lives under .cache/c0493-select.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -29,13 +31,13 @@ local function write(dir: string, rel: string, text: string)
 end
 
 local function affected(args: { string }): { string }
-	local argv = { "run", "z-nile/affected", "--" }
+	local argv = { "affected" }
 	for _, a in args do
 		table.insert(argv, a)
 	end
-	local r = fixture.exec(f.main, "lune", argv)
+	local r = fixture.exec(f.main, `{f.main}/zn`, argv)
 	if not r.ok then
-		error(`z-nile/affected {table.concat(args, " ")} failed ({r.code}): {r.stderr}{r.stdout}`, 2)
+		error(`zn affected {table.concat(args, " ")} failed ({r.code}): {r.stderr}{r.stdout}`, 2)
 	end
 	local out: { string } = {}
 	for line in string.gmatch(r.stdout, "[^\n]+") do
@@ -45,9 +47,9 @@ local function affected(args: { string }): { string }
 end
 
 local function scope(): string
-	local r = fixture.exec(f.main, "lune", { "run", "z-nile/specs", "--", "scope" })
+	local r = fixture.exec(f.main, `{f.main}/zn`, { "specs", "scope" })
 	if not r.ok then
-		error(`z-nile/specs scope failed ({r.code}): {r.stderr}{r.stdout}`, 2)
+		error(`zn specs scope failed ({r.code}): {r.stderr}{r.stdout}`, 2)
 	end
 	return (string.gsub(r.stdout, "%s+$", ""))
 end
@@ -60,7 +62,8 @@ return t.spec("c0493 affected selects spec-isolation on non-sequestered spec cha
 			["pickman/tests/unit/a.spec.luau"] = SPEC,
 			["pickman/tests/unit/a.watch.txt"] = "pickman/src/A.luau\n",
 			["z-nile/tests/tooling/z.spec.luau"] = SPEC,
-			["z-nile/tests/tooling/z.watch.txt"] = "z-nile/lib/select.luau\n",
+			-- c0524 override: a surviving z-nile/lib file (select.luau is deleted)
+			["z-nile/tests/tooling/z.watch.txt"] = "z-nile/lib/fence.sh\n",
 			[ISO_REPO_REL] = SPEC,
 			[ISO_WATCH_REL] = "z-nile/tests/lib/cachepaths.luau\n",
 			["z-nile/tests/lib/cachepaths.luau"] = "--!strict\nreturn {}\n",

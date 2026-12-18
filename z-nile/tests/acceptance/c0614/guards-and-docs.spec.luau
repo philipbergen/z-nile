@@ -1,6 +1,8 @@
 --!strict
 -- c0614 AC5: static-cache is registered in boundcmd TOOLING, light.PROTECTED.files (Luau and Go),
 -- cachepaths.ALLOWED, watch-net ZN_STATIC_CACHE=off, and skills/docs document the new behavior.
+-- c0524: the Luau engine and z-nile/static-cache script are gone; the gate calls the Go `./zn static-cache`, which zn
+-- bounds itself (no `lune run` TOOLING target), under the protected z-nile/go/ folder, and the PR sync is Go's.
 local cachepaths = require("@tests/lib/cachepaths")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -20,24 +22,20 @@ return t.spec("c0614 AC5: guards, registrations, cachepaths, and documentation",
 	it(
 		"static-cache is registered in boundcmd TOOLING, light.PROTECTED.files (Luau and Go), cachepaths.ALLOWED, watch-net ZN_STATIC_CACHE=off, and skills document the new behavior",
 		function()
-			-- 1. TOOLING allowlist (Luau + Go)
-			t.expect(has(fs.readFile(`{TOP}/z-nile/engine/boundcmd.luau`), '"z-nile/static-cache"'))
-				.toBe(true)
-			t.expect(
-				has(fs.readFile(`{TOP}/z-nile/go/internal/boundcmd/boundcmd.go`), '"z-nile/static-cache"')
-			)
-				.toBe(true)
+			-- 1. TOOLING allowlist: the static cache is `./zn static-cache`, no `lune run` target any more
+			local tooling = string.match(
+				fs.readFile(`{TOP}/z-nile/go/internal/boundcmd/boundcmd.go`),
+				"var ToolingTargets = setOf%((.-)%)"
+			) or ""
+			t.expect(has(tooling, '"z-nile/tests/run"')).toBe(true)
+			t.expect(has(tooling, '"z-nile/static-cache"')).toBe(false)
 
-			-- 2. light.PROTECTED.files (Luau + Go)
-			local lightLuau = fs.readFile(`{TOP}/z-nile/engine/light.luau`)
+			-- 2. light.PROTECTED: the static cache's Go command is under the protected z-nile/go/ folder
 			local lightGo = fs.readFile(`{TOP}/z-nile/go/internal/cmd/deliveryutil/readycheck.go`)
-			t.expect(has(lightLuau, '"z-nile/lib/staticcache.luau"')).toBe(true)
-			t.expect(has(lightLuau, '"z-nile/static-cache.luau"')).toBe(true)
-			t.expect(has(lightGo, '"z-nile/lib/staticcache.luau"')).toBe(true)
-			t.expect(has(lightGo, '"z-nile/static-cache.luau"')).toBe(true)
+			t.expect(has(lightGo, '"z-nile/go/"')).toBe(true)
+			t.expect(fs.isFile(`{TOP}/z-nile/go/internal/cmd/staticcache/staticcache.go`)).toBe(true)
 
-			-- 3. watch-net disables static cache (Luau + Go)
-			t.expect(has(fs.readFile(`{TOP}/z-nile/engine/watchcmd.luau`), "ZN_STATIC_CACHE")).toBe(true)
+			-- 3. watch-net disables static cache (Go)
 			t.expect(has(fs.readFile(`{TOP}/z-nile/go/internal/cmd/watchcmd/net.go`), "ZN_STATIC_CACHE"))
 				.toBe(true)
 
@@ -56,9 +54,9 @@ return t.spec("c0614 AC5: guards, registrations, cachepaths, and documentation",
 			t.expect(has(zzRules, "A failing gate or a failed retarget rolls back")).toBe(false)
 			t.expect(has(zzRules, "GraphQL")).toBe(true)
 
-			local stackLuau = fs.readFile(`{TOP}/z-nile/engine/stack.luau`)
-			t.expect(has(stackLuau, "gh pr view <n> --json baseRefName")).toBe(false)
-			t.expect(has(stackLuau, "post-push")).toBe(true)
+			local prSyncGo = fs.readFile(`{TOP}/z-nile/go/internal/cmd/done/prsync.go`)
+			t.expect(has(prSyncGo, "gh pr view <n> --json baseRefName")).toBe(false)
+			t.expect(has(prSyncGo, "post-push")).toBe(true)
 		end
 	)
 end)

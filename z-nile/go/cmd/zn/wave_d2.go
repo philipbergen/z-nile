@@ -15,7 +15,7 @@ var waveD2 = map[string]waveCommand{
 		return cmddispatch.Run(ctx, env, args, cmddispatch.Deps{})
 	}, beat: true},
 	"local-limit": {run: cmdlocallimit.Run, readOnly: true},
-	"watch-trace": {run: watchtrace.Run, readOnly: true, lune: true},
+	"watch-trace": {run: watchtrace.Run, readOnly: true},
 }
 
 func isWaveD2Cmd(name string) bool { _, ok := waveD2[name]; return ok }

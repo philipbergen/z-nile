@@ -221,9 +221,10 @@ func traceSpecs(ctx context.Context, env guardutil.Env, specs []string) (map[str
 
 var commandFileRe = regexp.MustCompile(`^z-nile/engine/cmd/([0-9A-Za-z-]+)\.luau$`)
 
-// plan is the new text of each watch file that changes.
+// plan is the new text of each watch file that changes. Since c0524 the tree has no z-nile/engine or z-nile/lib Luau: the
+// graph is the Luau that remains (z-nile/tests/lib), and with no engine the rewrite writes no engine lines.
 func plan(root string, targets []target, traced map[string][]string) (map[string]string, error) {
-	graph, err := watchmap.BuildGraph(root, []string{"z-nile/engine", "z-nile/lib"})
+	graph, err := watchmap.BuildGraph(root, []string{"z-nile/engine", "z-nile/lib", "z-nile/tests/lib"})
 	if err != nil {
 		return nil, err
 	}

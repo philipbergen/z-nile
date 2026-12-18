@@ -1,8 +1,11 @@
 --!strict
--- c0447 AC3: Both-form parity execution (`./zn` ZN_GO_BIN dispatch, `lune run z-nile/go-parity`,
+-- c0447 AC3: Both-form parity execution (`./zn` ZN_GO_BIN dispatch, the retired parity runner,
 -- and behavioural spec-cache bypass when ZN_GO_BIN is set). All modified commands run inside
 -- `.cache/c0447-parity` fixture copies via `fixture.exec` (never on TOP).
 -- Requires only @lune/* and @tests/lib/* (c0460). Fixtures live under .cache/c0447-parity.
+-- c0524 override: the both-form parity runner (z-nile/go-parity.luau) is retired with the Luau engine, and with it the
+-- cases that ran it (its --list, its refusal of a spec that reaches engine Luau, its both-form run); the cutover's own
+-- specs and `./zn reach-check` replace them. The ZN_GO_BIN fail-closed and the runner's cache-bypass cases stay.
 local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -18,7 +21,6 @@ local HERE = trim(process.exec("pwd", { "-P" }).stdout)
 local REAL_HOME = string.gsub(process.env.HOME or "", "/+$", "")
 local BASE = `{HERE}/.cache/c0447-parity`
 local REQ = "req" .. "uire"
-local AT = "@"
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -40,7 +42,7 @@ local function copyToolingFixture(name: string): string
 	fs.writeDir(fx)
 	engine.copy(TOP, fx)
 	engine.roots(fx)
-	-- Copy the test runner and minimal libs so `lune run tests/run` and `lune run z-nile/go-parity` can run inside fx.
+	-- Copy the test runner and minimal libs so `lune run tests/run` can run inside fx.
 	write(
 		`{fx}/.luaurc`,
 		'{\n  "languageMode": "strict",\n  "aliases": { "tests": "./z-nile/tests", "scripts": "./scripts", "znile": "./z-nile" }\n}\n'
@@ -119,25 +121,6 @@ local function readCount(path: string): number
 	return tonumber(trim(fs.readFile(path))) or 0
 end
 
-local function makeStampSpec(specPath: string, fx: string)
-	write(
-		specPath,
-		table.concat({
-			"--!strict",
-			"local fixture = " .. REQ .. '("@tests/lib/fixture")',
-			"local t = " .. REQ .. '("@tests/lib/t")',
-			'return t.spec("stamp parity", function(it)',
-			'\tit("stamps new", function()',
-			"\t\tlocal r = fixture.exec(" .. string.format("%q", fx) .. ', "./zn", { "stamp", "new" })',
-			"\t\tt.expect(r.ok).toBe(true)",
-			'\t\tt.expect(string.match(r.stdout, "^new%-%w+%-%w+%-%w+") ~= nil).toBe(true)',
-			"\tend)",
-			"end)",
-			"",
-		}, "\n")
-	)
-end
-
 return t.spec("c0447 both-form parity", function(it)
 	it(
 		"zn fails closed when ZN_GO_BIN is missing or a directory and execs it when an executable file",
@@ -175,81 +158,6 @@ return t.spec("c0447 both-form parity", function(it)
 	)
 
 	it(
-		"go-parity --list lists engine-free command specs and excludes engine-Luau and wrapper-only specs",
-		function()
-			local r = process.exec("lune", { "run", "z-nile/go-parity", "--", "--list" }, { cwd = TOP })
-			t.assert(r.ok, `go-parity --list failed (code {r.code}):\n{r.stderr}{r.stdout}`)
-			local out = r.stdout
-			t.expect(has(out, "z-nile/tests/acceptance/c0115/trusted-base.spec.luau")).toBe(true)
-			t.expect(has(out, "z-nile/tests/acceptance/c0116/promote.spec.luau")).toBe(true)
-			t.expect(has(out, "z-nile/tests/meta/bound-every-probe.spec.luau")).toBe(false)
-			t.expect(has(out, "z-nile/tests/meta/scanning-loops.spec.luau")).toBe(false)
-			t.expect(has(out, "z-nile/tests/acceptance/c0191/docs.spec.luau")).toBe(false)
-			t.expect(has(out, "z-nile/tests/acceptance/f0480/path-dispatch.spec.luau")).toBe(false)
-			t.expect(has(out, "z-nile/tests/acceptance/c0191/engine-cpu.spec.luau")).toBe(false)
-			t.expect(has(out, "z-nile/tests/tooling/audit-spec-left.spec.luau")).toBe(false)
-			t.expect(has(out, "z-nile/tests/tooling/live-cli.spec.luau")).toBe(false)
-			t.expect(has(out, "z-nile/tests/acceptance/f0483/setup-web.spec.luau")).toBe(false)
-			t.expect(has(out, "z-nile/tests/acceptance/f0481/live-notify.spec.luau")).toBe(false)
-		end
-	)
-
-	it("go-parity refuses a spec that reaches engine Luau naming the module inside a fixture copy", function()
-		local fx = copyToolingFixture("refuse-fx")
-		write(
-			`{fx}/z-nile/tests/tooling/reaches-engine.spec.luau`,
-			"--!strict\nlocal _ = " .. REQ .. '("' .. AT .. 'znile/engine/paths")\nreturn {}\n'
-		)
-		local r = fixture.exec(
-			fx,
-			"lune",
-			{ "run", "z-nile/go-parity", "--", "z-nile/tests/tooling/reaches-engine.spec.luau" }
-		)
-		t.expect(r.ok).toBe(false)
-		local out = r.stdout .. r.stderr
-		t.expect(has(out, "reaches-engine.spec.luau")).toBe(true)
-		t.expect(has(out, "z-nile/engine/paths.luau")).toBe(true)
-	end)
-
-	it(
-		"go-parity runs a clean spec against both forms, fails when Go diverges, and leaves checkout git status unchanged",
-		function()
-			local fx = copyToolingFixture("parity-fx")
-			local specRel = "z-nile/.cache/c0447-parity/stamp-parity.spec.luau"
-			local specPath = `{BASE}/stamp-parity.spec.luau`
-			makeStampSpec(specPath, fx)
-
-			local goodGo = `{BASE}/good-go-zn`
-			write(goodGo, '#!/usr/bin/env bash\necho "new-alpha-beta-gamma"\nexit 0\n')
-			t.assert(process.exec("chmod", { "+x", goodGo }).ok, "chmod goodGo failed")
-
-			local badGo = `{BASE}/bad-go-zn`
-			write(badGo, '#!/usr/bin/env bash\necho "wrong-output"\nexit 1\n')
-			t.assert(process.exec("chmod", { "+x", badGo }).ok, "chmod badGo failed")
-
-			local beforeStatus = process.exec("git", { "status", "--porcelain" }, { cwd = TOP }).stdout
-			local pass = process.exec(
-				"lune",
-				{ "run", "z-nile/go-parity", "--", "--go-bin", goodGo, specRel },
-				{ cwd = TOP }
-			)
-			t.assert(pass.ok, `expected parity pass, got (code {pass.code}):\n{pass.stdout}{pass.stderr}`)
-			t.expect(has(pass.stdout, "luau pass")).toBe(true)
-			t.expect(has(pass.stdout, "go pass")).toBe(true)
-			t.expect(process.exec("git", { "status", "--porcelain" }, { cwd = TOP }).stdout)
-				.toBe(beforeStatus)
-
-			local fail = process.exec(
-				"lune",
-				{ "run", "z-nile/go-parity", "--", "--go-bin", badGo, specRel },
-				{ cwd = TOP }
-			)
-			t.expect(fail.ok).toBe(false)
-			t.expect(has(fail.stdout .. fail.stderr, "go fail")).toBe(true)
-		end
-	)
-
-	it(
 		"tests/run bypasses the spec-pass cache when ZN_GO_BIN is set instead of reusing a Luau pass",
 		function()
 			local tmp = makeTempDir("c0447-cache")
@@ -271,11 +179,10 @@ return t.spec("c0447 both-form parity", function(it)
 						"z-nile/tests/lib",
 						"z-nile/tests/vacuous-exempt.txt",
 						"z-nile/lib",
-						"z-nile/engine/projects.luau",
-						"z-nile/engine/trace.luau",
+						-- c0524 override: z-nile/engine and the retired z-nile/*.luau scripts are deleted; the registry's
+						-- reader is the Go zn behind the copied shim (the runner's fence reads the homes through it)
+						"zn",
 						"z-nile/projects.toml",
-						"z-nile/roots.luau",
-						"z-nile/specs.luau",
 						"z-nile/.luaurc",
 						".luaurc",
 						"rokit.toml",
@@ -287,6 +194,7 @@ return t.spec("c0447 both-form parity", function(it)
 				if fs.isDir(`{repo}/z-nile/lib/git-hooks`) then
 					process.exec("chmod", { "-R", "+x", `{repo}/z-nile/lib/git-hooks` })
 				end
+				t.assert(process.exec("chmod", { "+x", `{repo}/zn` }).ok, "chmod zn")
 				-- Strip outer fence/jail entry in the copied $TMPDIR runner (same pattern as f0507/runner.spec.luau)
 				local runPath = `{repo}/z-nile/tests/run.luau`
 				local stripped, count =
@@ -356,7 +264,16 @@ return t.spec("c0447 both-form parity", function(it)
 				})
 
 				local dummyGo = `{tmp}/dummy-go`
-				write(dummyGo, "#!/usr/bin/env bash\nexit 0\n")
+				-- c0524 override: the fence reads the homes through ./zn roots, which runs ZN_GO_BIN, so the stand-in
+				-- answers `roots` with the real Go zn (the runner's prebuilt one, else this checkout's) and nothing else
+				local realZn = process.env.ZN_PREBUILT_ZN or ""
+				if realZn == "" then
+					realZn = `{TOP}/.cache/bin/zn`
+				end
+				write(
+					dummyGo,
+					`#!/usr/bin/env bash\nif [[ $1 == roots ]]; then exec {string.format("%q", realZn)} "$@"; fi\nexit 0\n`
+				)
 				t.assert(process.exec("chmod", { "+x", dummyGo }).ok, "chmod dummyGo failed")
 
 				local function runWith(goBin: string): process.ExecResult

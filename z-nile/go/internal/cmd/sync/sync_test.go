@@ -259,7 +259,7 @@ func TestDetachedBoardSurvivesImmediateStarterExit(t *testing.T) {
 		t.Fatalf("go build ./cmd/zn: %v\n%s", berr, out)
 	}
 	// Seed board template and projects.toml in s.other (ahead on origin) so `zn sync` fast-forwards s.main and renders .cache/board.html.
-	for _, rel := range []string{"z-nile/projects.toml", "z-nile/engine/board.html", "z-nile/vendor/marked.umd.js"} {
+	for _, rel := range []string{"z-nile/projects.toml", "z-nile/templates/board.html", "z-nile/vendor/marked.umd.js"} {
 		body, rerr := os.ReadFile(filepath.Join(top, rel))
 		if rerr != nil {
 			t.Fatalf("read %s: %v", rel, rerr)

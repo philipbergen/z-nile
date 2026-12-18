@@ -35,7 +35,7 @@ const (
 )
 
 // Tombstone is what a move of the counter leaves at its old places, so an engine from before the move refuses to number.
-const Tombstone = "moved to .trackers/next (c0489): this file never parses, so a tracker engine from before the move refuses to number\n"
+const Tombstone = publish.Tombstone
 
 var (
 	// git's settings and the ones that grant authority, a gate or a limit: never tracker state, in any case
@@ -50,7 +50,7 @@ var (
 )
 
 // LegacyCounters returns the places the counter had before.
-func LegacyCounters() []string { return []string{"z-nile/next", "tracker/next"} }
+func LegacyCounters() []string { return publish.LegacyCounters() }
 
 // Entry is one path of a raw diff.
 type Entry struct {
@@ -288,7 +288,7 @@ func oldCounterMoves(e Entry, opts Options) bool {
 		return false
 	}
 	text, read := opts.Read(blob)
-	return read && text == Tombstone
+	return read && (text == Tombstone || text == strings.TrimSuffix(Tombstone, "\n"))
 }
 
 func judgeItem(id string, before, after itemTree, moved map[string]string, read func(string) (string, bool)) string {

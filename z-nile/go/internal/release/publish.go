@@ -37,7 +37,6 @@ type PublishOptions struct {
 	OutDir        string
 	DryRun        bool
 	ReleaseRemote string
-	LunePath      string
 	Env           []string
 	GitRunner     GitRunFunc
 	GHRunner      GHRunFunc
@@ -192,9 +191,6 @@ func Publish(ctx context.Context, opts PublishOptions) error {
 		"--znile-commit", commit,
 		"--build-id", commit[:12],
 		"--out", binOut,
-	}
-	if opts.LunePath != "" {
-		buildArgs = append(buildArgs, "--lune", opts.LunePath)
 	}
 	if _, err := buildRun(ctx, buildArgs...); err != nil {
 		return fmt.Errorf("znbuild.sh failed: %w", err)

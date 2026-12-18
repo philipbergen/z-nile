@@ -137,6 +137,5 @@ func TestWaveB3HostRefusal(t *testing.T) {
 func TestWaveB3PureGoNoPayloadExtract(t *testing.T) {
 	t.Parallel()
 	repo := setupWaveCRepo(t)
-	checkExtracts(t, repo, [][]string{{"sync"}, {"approve", "--help"}, {"go-status", "extra"}}, false)
-	checkExtracts(t, repo, [][]string{{"land"}}, true)
+	checkExtracts(t, repo, [][]string{{"sync"}, {"approve", "--help"}, {"go-status", "extra"}, {"land"}})
 }
