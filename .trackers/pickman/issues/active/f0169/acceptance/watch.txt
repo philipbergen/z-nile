@@ -1,0 +1,4 @@
+pickman/scripts/deploy-live.luau
+pickman/scripts/lib/live.luau
+pickman/scripts/runtime-test-live.luau
+pickman/tests/runtime/live/paid-play.luau
