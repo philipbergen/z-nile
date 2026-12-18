@@ -1,0 +1,1303 @@
+diff --git a/pickman/skills/pickman-arch/SKILL.md b/pickman/skills/pickman-arch/SKILL.md
+index 560746067f..ce99344fd4 100644
+--- a/pickman/skills/pickman-arch/SKILL.md
++++ b/pickman/skills/pickman-arch/SKILL.md
+@@ -35,7 +35,7 @@ Both places share `src/shared` as `ReplicatedStorage.Shared`. A further place is
+    - `.luaurc` aliases (`@logic`, `@shared`, `@arcade`, `@tests`, `@scripts`, `@znile`) are only for `tests/`, `scripts/` and `z-nile/`, because Roblox doesn't read `.luaurc`. `@znile` names `z-nile/` (an alias can't hold a hyphen). `@arcade` is the library's `src/shared` (`../arcade/src/shared`): a spec reaches an arcade feature as `@arcade/Logic/<Feature>`, the Roblox path `ReplicatedStorage.Arcade.Logic.<Feature>` without its service (c0185).
+    - `src` reaches another Rojo root only through Roblox's built-in alias, across Rojo roots: e.g. an adapter's `require("@game/ReplicatedStorage/Shared/Logic/Session")`. Within one root, use relative paths or `@self`.
+    - `@game` requires in `src` go only into ReplicatedStorage, and from a server file (one that every place of the home that maps it, each `*.project.json`, puts under a `ServerScriptService` or `ServerStorage` node, and at least one place maps) also into `ServerStorage` (`@game/ServerStorage/Arcade/...`, c0185). `ServerStorage` and `ServerScriptService` never replicate to clients, so a client or shared file requiring there fails at runtime; running client scripts are clones under `Players.<p>.PlayerScripts`, so a require into `StarterPlayer` loads a second, separate module instance. The resolvers can't tell these apart, so `tests/meta` enforces the rule through `graph.srcAliasAllowed`.
+-   - Logic never uses `@game`: the engine-word rule in `tests/meta` already rejects the word `game` in Logic files. `tests/place` and `tests/meta` both resolve `@game` through `default.project.json`. Logic never requires outside its home either: a relative path into another home resolves on disk (Lune, the graph) but not in Roblox's instance tree, and the instance-tree spelling resolves in Roblox but not on disk, so an arcade feature reaches Logic as a parameter an adapter passes in, and `tests/meta` fails any Logic require that resolves outside the home (c0185).
++   - Logic never uses `@game`: the engine-word rule in `tests/meta` already rejects the word `game` in Logic files. `tests/place` and `tests/meta` both resolve `@game` through the project file that maps the requiring file, `default.project.json` first (c0648). Logic never requires outside its home either: a relative path into another home resolves on disk (Lune, the graph) but not in Roblox's instance tree, and the instance-tree spelling resolves in Roblox but not on disk, so an arcade feature reaches Logic as a parameter an adapter passes in, and `tests/meta` fails any Logic require that resolves outside the home (c0185).
+    - No dynamic requires in `src/`.
+ 6. **Dependencies between features must be declared** in the ```` ```deps ```` block of `pickman/architecture.md` (`architecture.md` from pickman's home; `Consumer -> Provider`), and the graph must stay acyclic.
+    - Adding an edge is a design decision, made in z-design and not during execution.
+diff --git a/z-nile/README.md b/z-nile/README.md
+index 5e0f22c92a..dc9b911b29 100644
+--- a/z-nile/README.md
++++ b/z-nile/README.md
+@@ -230,7 +230,7 @@ A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branc
+ A project with code has a home, `<name>/`, with its tracker root at `.trackers/<name>/`. `pickman/`, the arcade's five (`arcade/`, `portal/`, `snake/`, `invaders/` and `asteroids/`, c0184) and `artillery/` (c0549) have the same home; the gate checks it for every project of `z-nile/projects.toml` except z-nile, whose home holds the tooling:
+ - `check.sh`: the project's gate, `exec bash "$(dirname "$0")/../z-nile/check.sh" --project <name> "$@"`.
+ - `.luaurc`, with the aliases `logic`, `shared`, `tests` and `znile` pointed at the home's own folders (`znile` at `../z-nile`), `arcade` at the library's `src/shared` (`../arcade/src/shared`, the same line in every home, the library's included), and `stylua.toml` and `selene.toml`, the root's.
+-- `default.project.json`, and any other `*.project.json`: the places the home builds. Every `$path` is a folder of the home, but for the library's two (`../arcade/src/shared` and `../arcade/src/server`), which the default place maps as `ReplicatedStorage.Arcade` and `ServerStorage.Arcade` in every home (c0185). A `$path` is a string or `{"optional": "<path>"}`; any other value is reported, because the reader of the project files cannot follow it. The rule also asks Rojo itself what each project file builds, reports a file Rojo reads from outside the home and the library's two folders, a library file Rojo puts anywhere but at its node, and a project file Rojo loads from a mapped folder.
++- `default.project.json`, and any other `*.project.json`: the places the home builds. Every `$path` is a folder of the home, but for the library's two (`../arcade/src/shared` and `../arcade/src/server`), which the default place maps as `ReplicatedStorage.Arcade` and `ServerStorage.Arcade` in every home (c0185). The shared game place is the one other exception (c0648): `portal/games.project.json` may map a registered game's `src/shared`, `src/server` and `src/client`, and only at `ReplicatedStorage.<Game>`, `ServerStorage.Games.<game>` and `ReplicatedStorage.Games.<game>`. A file's `@game` requires resolve through the project file of its place folder that maps the file, `default.project.json` first, and the gate type-checks the folders only another place maps against that place's own sourcemap. A `$path` is a string or `{"optional": "<path>"}`; any other value is reported, because the reader of the project files cannot follow it. The rule also asks Rojo itself what each project file builds, reports a file Rojo reads from outside the home and the library's two folders, a library file Rojo puts anywhere but at its node, and a project file Rojo loads from a mapped folder.
+ - `src/shared/Logic/` and `src/server/`, and `src/client/` for a place with a client.
+ - `tests/run.luau` (the shared runner, run from the home), `tests/lib/t.luau` and `renamed.luau` (its re-exports), and `tests/meta/architecture.spec.luau`, `fence.spec.luau` and `home.spec.luau`: the structural rules of pickman-arch, the repository-fence spec and this home rule, each run from the home. `tests/lib/place.luau` (the shared place harness, re-exported) and `tests/place/library.spec.luau` (the shared place spec, called with it) are the home's place tier.
+ - `skills/<name>-arch/SKILL.md` and `skills/<name>-test/SKILL.md`, linked into `.claude/skills/` by `./zn skills`.
+diff --git a/z-nile/check.sh b/z-nile/check.sh
+index f8b27452f5..5921a5236f 100755
+--- a/z-nile/check.sh
++++ b/z-nile/check.sh
+@@ -568,14 +568,43 @@ fi
+ for h in ${run_srcs[@]+"${run_srcs[@]}"}; do
+   (cd "$h" && rojo sourcemap default.project.json -o sourcemap.json)
+ done
+-roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home
++roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home; a src/ folder only another place maps, against that place's sourcemap (c0648)
+   local h=$1 up
+   up=$(cd "$h" && pwd -P)
+   up=${up#"$(pwd -P)"}
+   up=${up//[^\/]/}
+   up=${up//\//../}
+-  (cd "$h" && luau-lsp analyze --definitions="${up}$defs" --sourcemap=sourcemap.json --base-luaurc="${up}.luaurc" \
+-    --ignore='**/_Index/**' src)
++  local listed=
++  [[ -f z-nile/projects.toml ]] && { listed=$(./zn roots --place-dirs "$h") || {
++    echo "z-nile/roots: the places of $(prefix "$h")cannot be read"
++    return 1
++  }; }
++  (
++    cd "$h" || exit 1
++    local rc=0 file dir f sm sm_dir= ignores=() files=() dirs=()
++    while IFS=$'\t' read -r file dir; do
++      [[ -n $file ]] || continue
++      [[ " ${files[*]-} " == *" $file "* ]] || files+=("$file")
++    done < <(printf '%s\n' "$listed") # not a here-string: bash writes one to a temp file, which a jail may refuse
++    if [[ ${#files[@]} -gt 0 ]]; then
++      sm_dir=$(mktemp -d "${TMPDIR:-/tmp}/zn-sourcemap.XXXXXX") || exit 1
++      trap 'rm -rf "$sm_dir"' EXIT
++      for file in "${files[@]}"; do
++        dirs=()
++        while IFS=$'\t' read -r f dir; do
++          [[ $f == "$file" ]] && dirs+=("$dir")
++        done < <(printf '%s\n' "$listed")
++        sm="$sm_dir/sourcemap-${file%.project.json}.json"
++        rojo sourcemap "$file" -o "$sm" || exit 1
++        luau-lsp analyze --definitions="${up}$defs" --sourcemap="$sm" --base-luaurc="${up}.luaurc" \
++          --ignore='**/_Index/**' "${dirs[@]}" || rc=1
++        for dir in "${dirs[@]}"; do ignores+=("--ignore=$dir/**"); done
++      done
++    fi
++    luau-lsp analyze --definitions="${up}$defs" --sourcemap=sourcemap.json --base-luaurc="${up}.luaurc" \
++      --ignore='**/_Index/**' ${ignores[@]+"${ignores[@]}"} src || rc=1
++    exit $rc
++  )
+ }
+ lune_version=$(lune --version | awk '{print $2}')
+ [[ -d "$HOME/.lune/.typedefs/$lune_version" ]] || lune setup >/dev/null
+diff --git a/z-nile/go/internal/cmd/affected/affected.go b/z-nile/go/internal/cmd/affected/affected.go
+index da01624203..7601610279 100644
+--- a/z-nile/go/internal/cmd/affected/affected.go
++++ b/z-nile/go/internal/cmd/affected/affected.go
+@@ -102,7 +102,11 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
+ 		return 0
+ 	}
+ 	if o.static {
+-		names, all := watchmap.StaticProjects(watchmap.BuildRules(reg), changed)
++		mounts, err := watchmap.Mounts(watchmap.FileReader(e.RepoRoot), reg)
++		if err != nil {
++			return fail("%v", err)
++		}
++		names, all := watchmap.StaticProjects(watchmap.BuildRules(reg, mounts), changed)
+ 		if all {
+ 			names = []string{"ALL"}
+ 		}
+diff --git a/z-nile/go/internal/cmd/deliveryutil/treehash.go b/z-nile/go/internal/cmd/deliveryutil/treehash.go
+index 59cfd0d56a..92e35528a3 100644
+--- a/z-nile/go/internal/cmd/deliveryutil/treehash.go
++++ b/z-nile/go/internal/cmd/deliveryutil/treehash.go
+@@ -124,9 +124,11 @@ func TouchesUnowned(paths []string, reg projects.Registry) bool {
+ }
+ 
+ // BlastPaths builds the sorted deduplicated pathspecs for one git ls-tree -z --full-tree blast-radius read.
+-func BlastPaths(raftProject string, reg projects.Registry, extra any) []string {
++// mounts are the homes' mounts at the tree the paths are read from; nil with mountsOK false (a project file that did not
++// read) reads the whole repository.
++func BlastPaths(raftProject string, reg projects.Registry, extra any, mounts []watchmap.Mount, mountsOK bool) []string {
+ 	wholeRepo := false
+-	if raftProject == "" || raftProject == "z-nile" {
++	if raftProject == "" || raftProject == "z-nile" || !mountsOK {
+ 		wholeRepo = true
+ 	} else {
+ 		rp, ok := reg.Named(raftProject)
+@@ -204,9 +206,9 @@ func BlastPaths(raftProject string, reg projects.Registry, extra any) []string {
+ 		return out
+ 	}
+ 
+-	homes := map[string]bool{raftProject: true}
+-	for _, name := range extraList {
+-		homes[name] = true
++	homes := map[string]bool{}
++	for _, name := range watchmap.MountedHomes(append([]string{raftProject}, extraList...), mounts) {
++		homes[name] = true // a home that mounts another's folders, or whose folders another mounts, goes with it (c0648)
+ 	}
+ 	if homes["arcade"] {
+ 		for _, p := range reg.Projects {
+@@ -269,7 +271,8 @@ func BlastRadius(ctx context.Context, env guardutil.Env, rev, raftProject string
+ 		return "", false
+ 	}
+ 	e := env.Normalized()
+-	paths := BlastPaths(raftProject, reg, extra)
++	mounts, err := watchmap.Mounts(watchmap.RevReader(ctx, e.RepoRoot, e.Environ, rev), reg)
++	paths := BlastPaths(raftProject, reg, extra, mounts, err == nil)
+ 	args := make([]string, 0, len(paths)+5)
+ 	args = append(args, "ls-tree", "-z", "--full-tree", rev, "--")
+ 	args = append(args, paths...)
+@@ -284,7 +287,12 @@ func BlastRadius(ctx context.Context, env guardutil.Env, rev, raftProject string
+ 	return Digest(parsed, reg.Roots())
+ }
+ 
+-// StaticProjects computes the projects whose static stages changed paths affect (watchmap.StaticProjects).
+-func StaticProjects(reg projects.Registry, changed []string) (projectsList []string, all bool) {
+-	return watchmap.StaticProjects(watchmap.BuildRules(reg), changed)
++// StaticProjects computes the projects whose static stages changed paths affect (watchmap.StaticProjects), with the
++// homes' mounts read through r (the tree the registry is from); a project file that does not read is every project.
++func StaticProjects(r watchmap.Reader, reg projects.Registry, changed []string) (projectsList []string, all bool) {
++	mounts, err := watchmap.Mounts(r, reg)
++	if err != nil {
++		return nil, true
++	}
++	return watchmap.StaticProjects(watchmap.BuildRules(reg, mounts), changed)
+ }
+diff --git a/z-nile/go/internal/cmd/done/done.go b/z-nile/go/internal/cmd/done/done.go
+index c548735613..6516a6c4fa 100644
+--- a/z-nile/go/internal/cmd/done/done.go
++++ b/z-nile/go/internal/cmd/done/done.go
+@@ -22,6 +22,7 @@ import (
+ 	"znile/internal/proofcache"
+ 	"znile/internal/publish"
+ 	"znile/internal/store"
++	"znile/internal/watchmap"
+ )
+ 
+ // reviewVerdictRe is legacy Luau's "\n[Vv]erdict:%s*(%a+)": the space class crosses a newline, as Lua's %s does.
+@@ -337,7 +338,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
+ 		if deliveryutil.TouchesUnowned(raftDiff, revReg) {
+ 			extra = "ALL"
+ 		} else {
+-			sp, all := deliveryutil.StaticProjects(revReg, raftDiff)
++			sp, all := deliveryutil.StaticProjects(watchmap.RevReader(ctx, e.RepoRoot, e.Environ, rev), revReg, raftDiff)
+ 			if all {
+ 				extra = "ALL"
+ 			} else {
+@@ -366,7 +367,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
+ 			landPicked = append(landPicked, p.Name)
+ 		}
+ 	} else {
+-		sp, all := deliveryutil.StaticProjects(landReg, raftDiff)
++		sp, all := deliveryutil.StaticProjects(watchmap.RevReader(ctx, e.RepoRoot, e.Environ, land), landReg, raftDiff)
+ 		if all {
+ 			landExtra = "ALL"
+ 			for _, p := range landReg.Projects {
+diff --git a/z-nile/go/internal/cmd/finish/finish.go b/z-nile/go/internal/cmd/finish/finish.go
+index 81f3941600..abaef025c3 100644
+--- a/z-nile/go/internal/cmd/finish/finish.go
++++ b/z-nile/go/internal/cmd/finish/finish.go
+@@ -22,6 +22,7 @@ import (
+ 	"znile/internal/proofcache"
+ 	"znile/internal/slowtier"
+ 	"znile/internal/store"
++	"znile/internal/watchmap"
+ )
+ 
+ // Run executes `./zn finish <issue-id>` and returns its exit code (0 or 1).
+@@ -227,7 +228,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
+ 				mbMain = mp
+ 			}
+ 		}
+-		gPicked := pickedForGate(tracker.Registry, mbMain, issueProjName)
++		gPicked := pickedForGate(e.RepoRoot, tracker.Registry, mbMain, issueProjName)
+ 		if gIn, okG := proofcache.ComputeGateInput(ctx, e.RepoRoot, e.Environ, gPicked, "", ""); okG {
+ 			if gk, okK := proofcache.GateKey(gIn); okK {
+ 				preGateKey = gk
+@@ -457,7 +458,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
+ 			mbSha := strings.TrimSpace(mbOut)
+ 			if mbSha != "" && base == mbSha {
+ 				if postDiff, dErr := deliveryutil.DiffPaths(ctx, e, mbSha); dErr == nil {
+-					postPicked := pickedForGate(tracker.Registry, postDiff, issueProjName)
++					postPicked := pickedForGate(e.RepoRoot, tracker.Registry, postDiff, issueProjName)
+ 					if postGIn, okG := proofcache.ComputeGateInput(ctx, e.RepoRoot, e.Environ, postPicked, "", ""); okG {
+ 						if postGKey, okK := proofcache.GateKey(postGIn); okK && gateReceiptEarned(ctx, e, postGIn, tracker.Registry, finalResults) {
+ 							proofcache.WriteReceipt(pDir, proofcache.Receipt{
+@@ -535,8 +536,8 @@ func nonEmptyLines(text string) []string {
+ 	return out
+ }
+ 
+-func pickedForGate(reg projects.Registry, diffFiles []string, fallbackProject string) []string {
+-	sp, all := deliveryutil.StaticProjects(reg, diffFiles)
++func pickedForGate(root string, reg projects.Registry, diffFiles []string, fallbackProject string) []string {
++	sp, all := deliveryutil.StaticProjects(watchmap.FileReader(root), reg, diffFiles)
+ 	if all {
+ 		out := make([]string, 0, len(reg.Projects))
+ 		for _, p := range reg.Projects {
+diff --git a/z-nile/go/internal/cmd/roots/roots.go b/z-nile/go/internal/cmd/roots/roots.go
+index 1fe19c2df8..8c66eca80e 100644
+--- a/z-nile/go/internal/cmd/roots/roots.go
++++ b/z-nile/go/internal/cmd/roots/roots.go
+@@ -10,6 +10,7 @@ import (
+ 
+ 	"znile/internal/cmd/guardutil"
+ 	"znile/internal/projects"
++	"znile/internal/watchmap"
+ )
+ 
+ // Run prints every root, `--projects` the registry's rows, or `--luau-dirs [<name>...]` the folders the format and lint
+@@ -33,6 +34,36 @@ func Run(_ context.Context, env guardutil.Env, args []string) int {
+ 		for _, p := range reg.Projects {
+ 			fmt.Fprintf(e.Stdout, "%s\t%s\t%s\n", p.Name, p.Home, p.Root)
+ 		}
++	case "--place-dirs":
++		// `<project file>\t<home-relative folder>` for each src/ folder only a place other than default.project.json maps:
++		// the Roblox types stage checks it against that place's own sourcemap (c0648). A project file that does not read
++		// is exit 1, a folder that is no project's home exit 2.
++		if len(args) != 2 {
++			fmt.Fprintf(e.Stderr, "z-nile/roots: --place-dirs takes one home\n")
++			return 2
++		}
++		var p projects.Project
++		ok := false
++		for _, q := range reg.Projects {
++			if q.Home == args[1] {
++				p, ok = q, true
++			}
++		}
++		if !ok {
++			fmt.Fprintf(e.Stderr, "z-nile/roots: no project has the home %s in %s\n", args[1], projects.File)
++			return 2
++		}
++		reader := watchmap.FileReader(e.RepoRoot)
++		places, err := watchmap.PlacesOf(reader, p.Home)
++		if err != nil {
++			fmt.Fprintf(e.Stderr, "z-nile/roots: %v\n", err)
++			return 1
++		}
++		for _, pd := range watchmap.ExtraDirs(places, p.Home, reader.IsDir) {
++			for _, d := range pd.Dirs {
++				fmt.Fprintf(e.Stdout, "%s\t%s\n", pd.File, d)
++			}
++		}
+ 	case "--luau-dirs":
+ 		for _, name := range args[1:] {
+ 			if _, ok := reg.Named(name); !ok {
+diff --git a/z-nile/go/internal/cmd/staticcache/staticcache.go b/z-nile/go/internal/cmd/staticcache/staticcache.go
+index 178dcc7fbf..50ea339305 100644
+--- a/z-nile/go/internal/cmd/staticcache/staticcache.go
++++ b/z-nile/go/internal/cmd/staticcache/staticcache.go
+@@ -393,7 +393,24 @@ func computeKey(ctx context.Context, e guardutil.Env, kind, home, projectFile, d
+ 		return "", false
+ 	}
+ 	st, err := os.Stat(root + "/arcade")
+-	paths := sc.InputPaths(kind, home, err == nil && st.IsDir())
++	var mounted []string
++	if kind == "roblox" || kind == "build" {
++		reg, regErr := projects.Load(root)
++		if regErr != nil {
++			reg = projects.Registry{} // a tree without the registry has no registered home to mount, as before
++		}
++		mounts, mErr := watchmap.Mounts(watchmap.FileReader(root), reg)
++		if mErr != nil {
++			return "", false // a place that does not read has no key: the stage runs
++		}
++		for _, m := range mounts {
++			if m.Home == home && (kind == "roblox" || watchmapJoin(m.Home, m.File) == projectFile) {
++				mounted = append(mounted, m.Folder)
++			}
++		}
++		mounted = watchmap.Unique(mounted)
++	}
++	paths := sc.InputPaths(kind, home, err == nil && st.IsDir(), mounted)
+ 	treeRaw, ok := git(ctx, e, "", append([]string{"ls-tree", "-r", "-z", "HEAD", "--"}, paths...)...)
+ 	if !ok {
+ 		return "", false
+@@ -442,7 +459,7 @@ func computeKey(ctx context.Context, e guardutil.Env, kind, home, projectFile, d
+ 			dirty = append(dirty, sc.DirtyEntry{Path: p, Kind: "file", Mode: info.mode, Hash: h})
+ 		}
+ 	}
+-	in := sc.HomeKeyInput{Kind: kind, Home: home, ProjectFile: projectFile, TreeEntries: tree, DirtyRead: true, DirtyEntries: dirty, ToolVersions: versions}
++	in := sc.HomeKeyInput{Kind: kind, Home: home, ProjectFile: projectFile, TreeEntries: tree, DirtyRead: true, DirtyEntries: dirty, ToolVersions: versions, Mounted: mounted}
+ 	if kind == "roblox" {
+ 		resolved := defs
+ 		if resolved == "" {
+@@ -625,3 +642,11 @@ func writePass(dir, key, kind, home, projectFile string) bool {
+ 	}
+ 	return true
+ }
++
++// watchmapJoin is a home's file, repo-relative.
++func watchmapJoin(home, file string) string {
++	if home == "." || home == "" {
++		return file
++	}
++	return home + "/" + file
++}
+diff --git a/z-nile/go/internal/proofcache/donevalidate.go b/z-nile/go/internal/proofcache/donevalidate.go
+index f0eac39fef..a8864d2291 100644
+--- a/z-nile/go/internal/proofcache/donevalidate.go
++++ b/z-nile/go/internal/proofcache/donevalidate.go
+@@ -13,6 +13,7 @@ import (
+ 	"strings"
+ 
+ 	"znile/internal/projects"
++	"znile/internal/watchmap"
+ )
+ 
+ // DoneRaftInfo describes a raft moving from active/ to done/.
+@@ -92,9 +93,9 @@ func isTrackerEntry(e lsEntry, roots []string) bool {
+ 	return false
+ }
+ 
+-func blastPaths(raftProject string, reg projects.Registry, extra any) []string {
++func blastPaths(raftProject string, reg projects.Registry, extra any, mounts []watchmap.Mount, mountsOK bool) []string {
+ 	wholeRepo := false
+-	if raftProject == "" || raftProject == "z-nile" {
++	if raftProject == "" || raftProject == "z-nile" || !mountsOK {
+ 		wholeRepo = true
+ 	} else if rp, ok := reg.Named(raftProject); !ok || rp.Home == "." {
+ 		wholeRepo = true
+@@ -165,9 +166,9 @@ func blastPaths(raftProject string, reg projects.Registry, extra any) []string {
+ 		sort.Strings(out)
+ 		return out
+ 	}
+-	homes := map[string]bool{raftProject: true}
+-	for _, n := range extraList {
+-		homes[n] = true
++	homes := map[string]bool{}
++	for _, n := range watchmap.MountedHomes(append([]string{raftProject}, extraList...), mounts) {
++		homes[n] = true // a home that mounts another's folders, or whose folders another mounts, goes with it (c0648)
+ 	}
+ 	if homes["arcade"] {
+ 		for _, p := range reg.Projects {
+@@ -302,7 +303,8 @@ func VerifyStagedDoneTree(ctx context.Context, root string, environ []string, la
+ 		}
+ 	}
+ 
+-	bp := blastPaths(raftProject, reg, extra)
++	mounts, mErr := watchmap.Mounts(watchmap.RevReader(ctx, root, environ, landSHA), reg)
++	bp := blastPaths(raftProject, reg, extra, mounts, mErr == nil)
+ 	diffArgs := append([]string{"diff-tree", "-r", "--no-renames", "--raw", "-z", landSHA, stagedTree, "--"}, bp...)
+ 	diffOut, _, code, err := gitRun(ctx, root, environ, diffArgs...)
+ 	if err != nil || code != 0 {
+diff --git a/z-nile/go/internal/proofcache/proofcache.go b/z-nile/go/internal/proofcache/proofcache.go
+index ba1875a312..dab59f834a 100644
+--- a/z-nile/go/internal/proofcache/proofcache.go
++++ b/z-nile/go/internal/proofcache/proofcache.go
+@@ -1210,11 +1210,12 @@ func computeBlastDigest(ctx context.Context, root string, environ []string, rev
+ 			break
+ 		}
+ 	}
++	mounts, mErr := watchmap.Mounts(watchmap.RevReader(ctx, root, environ, rev), reg)
+ 	var paths []string
+ 	if forceAll {
+-		paths = blastPaths("z-nile", reg, "ALL")
++		paths = blastPaths("z-nile", reg, "ALL", nil, true)
+ 	} else if len(uniq) > 0 {
+-		paths = blastPaths(uniq[0], reg, uniq[1:])
++		paths = blastPaths(uniq[0], reg, uniq[1:], mounts, mErr == nil)
+ 	} else {
+ 		return "", nil, false
+ 	}
+@@ -1432,7 +1433,11 @@ func ComputeFinishInput(ctx context.Context, root string, environ []string, issu
+ 	// --own-acceptance reads them in Luau): only when the ticket has no watch file yet or one names a changed path
+ 	specsWithGuards := sortedUnique(append(append([]string(nil), selectedSpecs...), preflightSpecPaths...))
+ 
+-	rules := watchmap.BuildRules(reg)
++	mounts, err := watchmap.Mounts(watchmap.FileReader(root), reg)
++	if err != nil {
++		return FinishKeyInput{}, false
++	}
++	rules := watchmap.BuildRules(reg, mounts)
+ 	sp, all := watchmap.StaticProjects(rules, changedFiles)
+ 	var blastProjs []string
+ 	if all {
+diff --git a/z-nile/go/internal/staticcache/staticcache.go b/z-nile/go/internal/staticcache/staticcache.go
+index 90da1cd28e..f58cea1a4b 100644
+--- a/z-nile/go/internal/staticcache/staticcache.go
++++ b/z-nile/go/internal/staticcache/staticcache.go
+@@ -78,6 +78,9 @@ type HomeKeyInput struct {
+ 	ToolVersions    map[string]string
+ 	HomesRead       bool
+ 	RegisteredHomes []string
++	// Mounted is the folders of other homes this home's places map (watchmap.MountedFolders: the build key's project
++	// file's own, every place's for roblox); their files are the roblox and build keys' inputs too (c0648).
++	Mounted []string
+ }
+ 
+ // Receipt is a stored pass of one home's static check.
+@@ -224,8 +227,9 @@ func LuauCandidates(changedFiles, dirs []string) []string {
+ }
+ 
+ // InputPaths is the paths a home's key of kind reads, once each: the home, arcade's shared parts when there is an arcade,
+-// z-nile and scripts for a Lune home, and the root .luaurc and rokit.toml.
+-func InputPaths(kind, home string, hasArcade bool) []string {
++// for roblox and build the folders of other homes the home's places mount (c0648), z-nile and scripts for a Lune home,
++// and the root .luaurc and rokit.toml.
++func InputPaths(kind, home string, hasArcade bool, mounted []string) []string {
+ 	out := []string{}
+ 	seen := map[string]bool{}
+ 	add := func(p string) {
+@@ -241,6 +245,9 @@ func InputPaths(kind, home string, hasArcade bool) []string {
+ 			add("arcade/.luaurc")
+ 			add("arcade/default.project.json")
+ 		}
++		for _, m := range mounted {
++			add(m)
++		}
+ 	} else if home == "z-nile" {
+ 		add("scripts")
+ 	} else if home != "." {
+@@ -270,7 +277,7 @@ func isSiblingHome(path string, homes []string, excludeZnile bool) bool {
+ 	return false
+ }
+ 
+-func isRelevantPath(kind, home, path string, dirty bool, homes []string) bool {
++func isRelevantPath(kind, home, path string, dirty bool, homes, mounted []string) bool {
+ 	if IsCacheOrWorktree(path) || isTrackerOrBuildOutput(path) {
+ 		return false
+ 	}
+@@ -278,7 +285,8 @@ func isRelevantPath(kind, home, path string, dirty bool, homes []string) bool {
+ 		return true
+ 	}
+ 	if kind == "roblox" || kind == "build" {
+-		if underDir(path, "arcade/src") || path == "arcade/.luaurc" || path == "arcade/default.project.json" {
++		if underDir(path, "arcade/src") || path == "arcade/.luaurc" || path == "arcade/default.project.json" ||
++			underAnyDir(path, mounted) {
+ 			return true
+ 		}
+ 		if home == "." {
+@@ -330,7 +338,7 @@ func HomeKey(in HomeKeyInput) (string, bool) {
+ 		if te.Mode == "160000" || te.Kind == "commit" {
+ 			return "", false
+ 		}
+-		if isRelevantPath(in.Kind, in.Home, te.Name, false, in.RegisteredHomes) {
++		if isRelevantPath(in.Kind, in.Home, te.Name, false, in.RegisteredHomes, in.Mounted) {
+ 			merged[te.Name] = modeHash{te.Mode, te.SHA}
+ 		}
+ 	}
+@@ -338,7 +346,7 @@ func HomeKey(in HomeKeyInput) (string, bool) {
+ 		if de.Kind == "other" {
+ 			return "", false
+ 		}
+-		if isRelevantPath(in.Kind, in.Home, de.Path, true, in.RegisteredHomes) {
++		if isRelevantPath(in.Kind, in.Home, de.Path, true, in.RegisteredHomes, in.Mounted) {
+ 			if de.Kind == "missing" {
+ 				delete(merged, de.Path)
+ 			} else {
+diff --git a/z-nile/go/internal/staticcache/staticcache_test.go b/z-nile/go/internal/staticcache/staticcache_test.go
+index 3ebfd2fbc1..0148eba32c 100644
+--- a/z-nile/go/internal/staticcache/staticcache_test.go
++++ b/z-nile/go/internal/staticcache/staticcache_test.go
+@@ -231,7 +231,7 @@ func TestHomeKeyIsDeterministicIgnoresExcludedPathsFoldsDirtyOverlaysAndFailsClo
+ 
+ func TestNonZnileLuneKeysIncludeSharedZnileLuauInputsWhileExcludingGoSkillsAppTemplatesAndHomeDotIsolatesSiblingHomes(t *testing.T) {
+ 	t.Parallel()
+-	if paths := InputPaths("lune", "pickman", true); !slices.Contains(paths, "z-nile") {
++	if paths := InputPaths("lune", "pickman", true, nil); !slices.Contains(paths, "z-nile") {
+ 		t.Errorf("pickman lune inputs %v lack z-nile", paths)
+ 	}
+ 
+@@ -320,8 +320,8 @@ func TestInputPathsPerKind(t *testing.T) {
+ 		{"lune", ".", true, []string{".", ".luaurc", "rokit.toml"}},
+ 	}
+ 	for _, c := range cases {
+-		if got := InputPaths(c.kind, c.home, c.arcade); !reflect.DeepEqual(got, c.want) {
+-			t.Errorf("InputPaths(%s, %s, %v) = %v, want %v", c.kind, c.home, c.arcade, got, c.want)
++		if got := InputPaths(c.kind, c.home, c.arcade, nil); !reflect.DeepEqual(got, c.want) {
++			t.Errorf("InputPaths(%s, %s, %v, nil) = %v, want %v", c.kind, c.home, c.arcade, got, c.want)
+ 		}
+ 	}
+ }
+diff --git a/z-nile/go/internal/watchmap/context.go b/z-nile/go/internal/watchmap/context.go
+index 12c273ae9c..ea5c1fc2e3 100644
+--- a/z-nile/go/internal/watchmap/context.go
++++ b/z-nile/go/internal/watchmap/context.go
+@@ -33,7 +33,11 @@ func FileReader(root string) Reader {
+ // BuildContext reads every home's watch files. Any problem fails the whole read: the context is nil and the problems
+ // are named.
+ func BuildContext(root string, reg projects.Registry) (*Context, []string) {
+-	rules := BuildRules(reg)
++	mounts, err := Mounts(FileReader(root), reg)
++	if err != nil {
++		return nil, []string{err.Error()}
++	}
++	rules := BuildRules(reg, mounts)
+ 	watches := map[string][]string{}
+ 	problems := []string{}
+ 	for _, h := range rules.Homes {
+diff --git a/z-nile/go/internal/watchmap/graph.go b/z-nile/go/internal/watchmap/graph.go
+index c9eaf61230..34f24448d0 100644
+--- a/z-nile/go/internal/watchmap/graph.go
++++ b/z-nile/go/internal/watchmap/graph.go
+@@ -24,11 +24,11 @@ type gameRoot struct{ instance, path string }
+ type resolver struct {
+ 	root    string
+ 	aliases map[string]map[string]string
+-	games   map[string][]gameRoot
++	games   map[string][]Place
+ }
+ 
+ func newResolver(root string) *resolver {
+-	return &resolver{root: root, aliases: map[string]map[string]string{}, games: map[string][]gameRoot{}}
++	return &resolver{root: root, aliases: map[string]map[string]string{}, games: map[string][]Place{}}
+ }
+ 
+ func isFile(root, rel string) bool {
+@@ -136,8 +136,9 @@ func mappings(node map[string]any, instance string, out *[]gameRoot) {
+ 	}
+ }
+ 
+-// gameRootsOf is the mapped nodes of the place a file belongs to (the nearest default.project.json at or above its
+-// folder), longest instance path first.
++// gameRootsOf is the mapped nodes of the place a file belongs to, longest instance path first: of the project files at
++// the top of its place folder (the nearest folder at or above it with a default.project.json), the one that maps the
++// file, default.project.json first (OwnerOf, c0648).
+ func (r *resolver) gameRootsOf(file string) []gameRoot {
+ 	dir := path.Dir(file)
+ 	for dir != "." && !strings.HasPrefix(dir, "..") && !isFile(r.root, dir+"/default.project.json") {
+@@ -146,30 +147,15 @@ func (r *resolver) gameRootsOf(file string) []gameRoot {
+ 	if strings.HasPrefix(dir, "..") {
+ 		dir = "."
+ 	}
+-	if hit, ok := r.games[dir]; ok {
+-		return hit
+-	}
+-	out := []gameRoot{}
+-	var project struct {
+-		Tree map[string]any `json:"tree"`
++	places, ok := r.games[dir]
++	if !ok {
++		places, _ = PlacesOf(FileReader(r.root), dir) // an unreadable project file maps nothing, as before
++		r.games[dir] = places
+ 	}
+-	if raw, err := os.ReadFile(filepath.Join(r.root, filepath.FromSlash(dir), "default.project.json")); err == nil && json.Unmarshal(raw, &project) == nil {
+-		mappings(project.Tree, "", &out)
+-	}
+-	if dir != "." {
+-		for i := range out {
+-			out[i].path = normalize(dir + "/" + out[i].path)
+-		}
++	if owner, found := OwnerOf(places, file); found {
++		return owner.Roots
+ 	}
+-	sort.Slice(out, func(i, j int) bool {
+-		a, b := out[i].instance, out[j].instance
+-		if len(a) != len(b) {
+-			return len(a) > len(b)
+-		}
+-		return a < b
+-	})
+-	r.games[dir] = out
+-	return out
++	return nil
+ }
+ 
+ // module is the file a module path without its extension names, "" when there is none.
+diff --git a/z-nile/go/internal/watchmap/places.go b/z-nile/go/internal/watchmap/places.go
+new file mode 100644
+index 0000000000..2d81c87faa
+--- /dev/null
++++ b/z-nile/go/internal/watchmap/places.go
+@@ -0,0 +1,269 @@
++package watchmap
++
++import (
++	"context"
++	"encoding/json"
++	"fmt"
++	"sort"
++	"strings"
++
++	"znile/internal/projects"
++)
++
++// libraryHome is the library every place maps (c0185): its two folders are each home's own input already, so they
++// are never a mount.
++const libraryHome = "arcade"
++
++// Place is one Rojo project file at the top of a home: its name there and every node it maps, paths repo-relative.
++type Place struct {
++	File  string
++	Roots []gameRoot
++}
++
++// Owns reports whether one of the place's mapped folders is file or holds it.
++func (p Place) Owns(file string) bool {
++	for _, g := range p.Roots {
++		if file == g.path || strings.HasPrefix(file, g.path+"/") {
++			return true
++		}
++	}
++	return false
++}
++
++// PlacesOf reads the *.project.json files at the top of home (repo-relative; "." for the root) through r:
++// default.project.json first, then the others by name. A file that is not JSON with a tree is an error naming it.
++func PlacesOf(r Reader, home string) ([]Place, error) {
++	names, err := r.ReadDir(home)
++	if err != nil {
++		if !r.IsDir(home) {
++			return nil, nil
++		}
++		return nil, fmt.Errorf("%s: %v", home, err)
++	}
++	files := []string{}
++	for _, n := range names {
++		if strings.HasSuffix(n, ".project.json") && r.IsFile(join(home, n)) {
++			files = append(files, n)
++		}
++	}
++	sort.Slice(files, func(i, j int) bool {
++		a, b := files[i] == "default.project.json", files[j] == "default.project.json"
++		if a != b {
++			return a
++		}
++		return files[i] < files[j]
++	})
++	out := []Place{}
++	for _, f := range files {
++		raw, err := r.ReadFile(join(home, f))
++		var project struct {
++			Tree map[string]any `json:"tree"`
++		}
++		if err != nil || json.Unmarshal([]byte(raw), &project) != nil || project.Tree == nil {
++			return nil, fmt.Errorf("%s is not a project file (JSON with a tree)", join(home, f))
++		}
++		roots := []gameRoot{}
++		mappings(project.Tree, "", &roots)
++		for i := range roots {
++			roots[i].path = normalize(join(home, roots[i].path))
++		}
++		sortRoots(roots)
++		out = append(out, Place{File: f, Roots: roots})
++	}
++	return out, nil
++}
++
++// OwnerOf is the place a file of home resolves its @game requires through: default.project.json when it maps the file
++// or when no other place does, else the first other place by name that maps it (c0648).
++func OwnerOf(places []Place, file string) (Place, bool) {
++	if len(places) == 0 {
++		return Place{}, false
++	}
++	if places[0].File == "default.project.json" && places[0].Owns(file) {
++		return places[0], true
++	}
++	for _, p := range places {
++		if p.File != "default.project.json" && p.Owns(file) {
++			return p, true
++		}
++	}
++	if places[0].File == "default.project.json" {
++		return places[0], true
++	}
++	return Place{}, false
++}
++
++// Mount is a folder (repo-relative) of the Mounted project's home that File, a project file at the top of the Mounter
++// project's Home, maps.
++type Mount struct{ Mounter, Home, File, Mounted, Folder string }
++
++// Mounts is every mount of the registry's homes, sorted: a $path of a home's top-level project file that leads into
++// another registered home's folder, the library's and the root's excepted. Any project file that does not read is an
++// error: the callers fail closed on it.
++func Mounts(r Reader, reg projects.Registry) ([]Mount, error) {
++	out := []Mount{}
++	for _, p := range reg.Projects {
++		if p.Home == "." {
++			continue
++		}
++		places, err := PlacesOf(r, p.Home)
++		if err != nil {
++			return nil, err
++		}
++		for _, pl := range places {
++			for _, g := range pl.Roots {
++				if g.path == p.Home || strings.HasPrefix(g.path, p.Home+"/") {
++					continue
++				}
++				for _, q := range reg.Projects {
++					if q.Home == "." || q.Name == p.Name || q.Name == libraryHome {
++						continue
++					}
++					if g.path == q.Home || strings.HasPrefix(g.path, q.Home+"/") {
++						out = append(out, Mount{Mounter: p.Name, Home: p.Home, File: pl.File, Mounted: q.Name, Folder: g.path})
++					}
++				}
++			}
++		}
++	}
++	sort.Slice(out, func(i, j int) bool {
++		a, b := out[i], out[j]
++		if a.Mounter != b.Mounter {
++			return a.Mounter < b.Mounter
++		}
++		if a.File != b.File {
++			return a.File < b.File
++		}
++		return a.Folder < b.Folder
++	})
++	return out, nil
++}
++
++// MountedHomes is names with every project one of them mounts or is mounted by, sorted, each once.
++func MountedHomes(names []string, mounts []Mount) []string {
++	in := map[string]bool{}
++	for _, n := range names {
++		in[n] = true
++	}
++	out := append([]string{}, names...)
++	for _, m := range mounts {
++		if in[m.Mounter] {
++			out = append(out, m.Mounted)
++		}
++		if in[m.Mounted] {
++			out = append(out, m.Mounter)
++		}
++	}
++	return Unique(out)
++}
++
++// MountedFolders is the folders the project files of mounter map in other homes, each once, sorted; with file given,
++// only that project file's.
++func MountedFolders(mounts []Mount, mounter, file string) []string {
++	out := []string{}
++	for _, m := range mounts {
++		if m.Mounter == mounter && (file == "" || m.File == file) {
++			out = append(out, m.Folder)
++		}
++	}
++	return Unique(out)
++}
++
++// PlaceDirs is a project file of a home other than default.project.json and the src/ folders only it maps,
++// home-relative.
++type PlaceDirs struct {
++	File string
++	Dirs []string
++}
++
++// ExtraDirs is, for each place of home but default.project.json, the folders under src/ it maps that
++// default.project.json neither maps nor holds, and that exist (isDir, repo-relative): the gate type-checks each against
++// that place's own sourcemap (c0648). Folders of another home are that home's to check.
++func ExtraDirs(places []Place, home string, isDir func(string) bool) []PlaceDirs {
++	var dflt *Place
++	for i := range places {
++		if places[i].File == "default.project.json" {
++			dflt = &places[i]
++		}
++	}
++	prefix := ""
++	if home != "." {
++		prefix = home + "/"
++	}
++	out := []PlaceDirs{}
++	for _, pl := range places {
++		if pl.File == "default.project.json" {
++			continue
++		}
++		dirs := []string{}
++		for _, g := range pl.Roots {
++			if !strings.HasPrefix(g.path, prefix+"src/") || !isDir(g.path) {
++				continue
++			}
++			if dflt != nil && dflt.Owns(g.path) {
++				continue
++			}
++			dirs = append(dirs, strings.TrimPrefix(g.path, prefix))
++		}
++		if dirs = Unique(dirs); len(dirs) > 0 {
++			out = append(out, PlaceDirs{File: pl.File, Dirs: dirs})
++		}
++	}
++	return out
++}
++
++// RevReader reads the tree of rev in the repository at root (git ls-tree and cat-file), paths repo-relative.
++func RevReader(ctx context.Context, root string, env []string, rev string) Reader {
++	kind := func(p string) string {
++		out, _, code, err := runGit(ctx, root, env, "cat-file", "-t", rev+":"+p)
++		if err != nil || code != 0 {
++			return ""
++		}
++		return strings.TrimSpace(out)
++	}
++	return Reader{
++		IsDir:  func(p string) bool { return kind(p) == "tree" },
++		IsFile: func(p string) bool { return kind(p) == "blob" },
++		ReadDir: func(p string) ([]string, error) {
++			spec := rev + ":"
++			if p != "." && p != "" {
++				spec += p
++			}
++			out, _, code, err := runGit(ctx, root, env, "ls-tree", "--name-only", spec)
++			if err != nil || code != 0 {
++				return nil, fmt.Errorf("git ls-tree %s failed", spec)
++			}
++			names := []string{}
++			for _, n := range strings.Split(strings.TrimSpace(out), "\n") {
++				if n != "" {
++					names = append(names, n)
++				}
++			}
++			return names, nil
++		},
++		ReadFile: func(p string) (string, error) {
++			out, _, code, err := runGit(ctx, root, env, "cat-file", "blob", rev+":"+p)
++			if err != nil || code != 0 {
++				return "", fmt.Errorf("git cat-file %s:%s failed", rev, p)
++			}
++			return out, nil
++		},
++	}
++}
++
++func join(home, rel string) string {
++	if home == "." || home == "" {
++		return rel
++	}
++	return home + "/" + rel
++}
++
++func sortRoots(roots []gameRoot) {
++	sort.Slice(roots, func(i, j int) bool {
++		a, b := roots[i].instance, roots[j].instance
++		if len(a) != len(b) {
++			return len(a) > len(b)
++		}
++		return a < b
++	})
++}
+diff --git a/z-nile/go/internal/watchmap/select.go b/z-nile/go/internal/watchmap/select.go
+index 9252a93294..b3a8cf90a0 100644
+--- a/z-nile/go/internal/watchmap/select.go
++++ b/z-nile/go/internal/watchmap/select.go
+@@ -23,6 +23,7 @@ type Rules struct {
+ 	Roots      []string
+ 	RootHome   string
+ 	RootOwners map[string]string
++	Mounts     []Mount // every home's mounts of another home's folders (c0648)
+ }
+ 
+ // Context is what selection reads: the rules, each spec's watched paths, the current layer's acceptance specs, and the
+@@ -33,9 +34,9 @@ type Context struct {
+ 	Current, Own []string
+ }
+ 
+-// BuildRules is the rules of a registry.
+-func BuildRules(reg projects.Registry) Rules {
+-	r := Rules{Roots: reg.Roots(), RootOwners: map[string]string{}}
++// BuildRules is the rules of a registry and its homes' mounts (Mounts, read from the tree the rules judge).
++func BuildRules(reg projects.Registry, mounts []Mount) Rules {
++	r := Rules{Roots: reg.Roots(), RootOwners: map[string]string{}, Mounts: mounts}
+ 	for _, p := range reg.Projects {
+ 		prefix := ""
+ 		if p.Home != "." {
+@@ -206,10 +207,36 @@ func StaticProjects(rules Rules, changed []string) (list []string, all bool) {
+ 				names = append(names, name)
+ 			}
+ 		}
++		for _, m := range rules.mountsOf(path) {
++			names = append(names, m.Mounter) // its places are built from the folder too (c0648)
++		}
+ 	}
+ 	return Unique(names), false
+ }
+ 
++// mountsOf is the mounts whose folder holds path.
++func (r Rules) mountsOf(path string) []Mount {
++	out := []Mount{}
++	for _, m := range r.Mounts {
++		if path == m.Folder || strings.HasPrefix(path, m.Folder+"/") {
++			out = append(out, m)
++		}
++	}
++	return out
++}
++
++// withMounters is changed with, for each path under a mounted folder, the project file that mounts it: a place spec
++// watches its project file, and that place is built from the folder (c0648).
++func (r Rules) withMounters(changed []string) []string {
++	out := append([]string{}, changed...)
++	for _, path := range changed {
++		for _, m := range r.mountsOf(path) {
++			out = append(out, join(m.Home, m.File))
++		}
++	}
++	return Unique(out)
++}
++
+ func (r Rules) openSpec(path string) bool {
+ 	return strings.HasSuffix(path, specSuffix) && !r.underRoot(path)
+ }
+@@ -235,7 +262,7 @@ func Affected(ctx Context, changed []string, only string) []string {
+ 		bindings = append(bindings, Binding{Spec: spec, Watch: FileFor(spec), Paths: paths})
+ 	}
+ 	picked := []string{}
+-	for _, spec := range Select(bindings, changed, ctx.Current) {
++	for _, spec := range Select(bindings, ctx.Rules.withMounters(changed), ctx.Current) {
+ 		if !ctx.Rules.underRoot(spec) {
+ 			picked = append(picked, spec)
+ 		}
+diff --git a/z-nile/go/internal/watchmap/select_test.go b/z-nile/go/internal/watchmap/select_test.go
+index 968dbd81dd..2abeb0718b 100644
+--- a/z-nile/go/internal/watchmap/select_test.go
++++ b/z-nile/go/internal/watchmap/select_test.go
+@@ -61,7 +61,7 @@ func TestParseInputs(t *testing.T) {
+ 
+ // Which static run a changed path forces: every project's, one project's, or none.
+ func TestForces(t *testing.T) {
+-	plain, catchAll := BuildRules(registry(t)), BuildRules(registry(t, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."}))
++	plain, catchAll := BuildRules(registry(t), nil), BuildRules(registry(t, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."}), nil)
+ 	for path, want := range map[string]string{
+ 		"zn": "all", ".luaurc": "all", "rokit.toml": "all", "selene.toml": "all", "stylua.toml": "all", "scripts/x.sh": "all",
+ 		".trackers/demo/tests/lib/x.luau": "", ".agents/skills.json": "z-nile", ".claude/settings.json": "z-nile",
+@@ -91,7 +91,7 @@ func TestForces(t *testing.T) {
+ }
+ 
+ func TestStaticProjects(t *testing.T) {
+-	rules := BuildRules(registry(t))
++	rules := BuildRules(registry(t), nil)
+ 	list, all := StaticProjects(rules, []string{".trackers/demo/issues/c0001/c0001.md", ".agents/x", "other/x", ".trackers", ".trackers/next", ".claude/x"})
+ 	if all {
+ 		t.Error("no path here forces every project")
+@@ -100,7 +100,7 @@ func TestStaticProjects(t *testing.T) {
+ 	if list, all := StaticProjects(rules, []string{"demo/src/x.luau", "zn"}); !all || list != nil {
+ 		t.Errorf("zn forces every project: %v %v", list, all)
+ 	}
+-	catchAll := BuildRules(registry(t, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."}))
++	catchAll := BuildRules(registry(t, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."}), nil)
+ 	for path, want := range map[string]string{"src/x.luau": "game", "zn": "", ".trackers": "", ".trackers/next": "", ".agents/x": "", ".claude/x": "", projects.RootTracker + "/issues/x": "game", "demo/x": "demo"} {
+ 		if got := catchAll.projectOf(path); got != want {
+ 			t.Errorf("with a project at the root, projectOf(%s) = %q, want %q", path, got, want)
+@@ -112,7 +112,7 @@ func TestStaticProjects(t *testing.T) {
+ // nobody named.
+ func TestAffected(t *testing.T) {
+ 	const sequestered = ".trackers/demo/issues/c0001/acceptance/c.spec.luau"
+-	ctx := Context{Rules: BuildRules(registry(t)), Watches: map[string][]string{demoSpec: {"demo/src/a.luau"}, toolSpec: {"z-nile/lib/b.luau"}, sequestered: {"demo/src/a.luau"}}}
++	ctx := Context{Rules: BuildRules(registry(t), nil), Watches: map[string][]string{demoSpec: {"demo/src/a.luau"}, toolSpec: {"z-nile/lib/b.luau"}, sequestered: {"demo/src/a.luau"}}}
+ 	same(t, "a watched source", Affected(ctx, []string{"demo/src/a.luau"}, ""), demoSpec)
+ 	same(t, "a watch file", Affected(ctx, []string{"demo/tests/a.watch.txt"}, ""), demoSpec)
+ 	same(t, "an open spec", Affected(ctx, []string{demoSpec}, ""), demoSpec, SpecIsolation)
+@@ -419,7 +419,7 @@ func TestWhoseProject(t *testing.T) {
+ 	const own = "issues/c0001/acceptance/x.spec.luau"
+ 	reg := registry(t, projects.Project{Name: "inner", Root: ".trackers/inner", Home: "demo/inner"}, projects.Project{Name: "old", Root: projects.Legacy, Home: "old"},
+ 		projects.Project{Name: "game", Root: projects.RootTracker, Home: "."})
+-	rules := BuildRules(reg)
++	rules := BuildRules(reg, nil)
+ 	for path, want := range map[string]string{"demo/inner/x": "inner", "demo/x": "demo", ".trackers/inner/" + own: "inner", projects.RootTracker + "/" + own: "game", "free/x": "game"} {
+ 		if got := rules.projectOf(path); got != want {
+ 			t.Errorf("projectOf(%s) = %q, want %q", path, got, want)
+@@ -445,7 +445,7 @@ func TestWhoseProject(t *testing.T) {
+ 	if h, ok := rules.rootProject(projects.RootTracker + "/" + own); ok {
+ 		t.Errorf("with no project at the root its tracker is %+v's", h)
+ 	}
+-	rules = BuildRules(registry(t))
++	rules = BuildRules(registry(t), nil)
+ 	stray := Context{Rules: rules, Own: []string{"free/x.spec.luau", demoSpec}}
+ 	same(t, "a spec of no project", Affected(stray, nil, "demo"), "tests/a.spec.luau")
+ 	if got := Scope(Context{Rules: rules, Watches: map[string][]string{"free/x.spec.luau": {"free/y"}}}, []string{"free/y"}); got != "ALL" {
+diff --git a/z-nile/skills/zz-test/SKILL.md b/z-nile/skills/zz-test/SKILL.md
+index 2280c44eb2..6265733f1d 100644
+--- a/z-nile/skills/zz-test/SKILL.md
++++ b/z-nile/skills/zz-test/SKILL.md
+@@ -72,7 +72,7 @@ The assertions are `toBe`, `toEqual` (deep), `toBeNear`, `toBeTruthy` and `toThr
+ ## Affected selection
+ `./zn affected` (`z-nile/go/internal/cmd/affected`) reads the watch map. A ticket's map is `tests/acceptance/<id>/watch.txt`, one repository-relative source path per line, written by `./zn finish` from the source files that layer's own diff changed (tracker files, documentation, skills, lessons, specs and watch files left out; a helper under `tests/` stays). Every other spec has `<name>.watch.txt` beside `<name>.spec.luau`. A change selects the specs whose watch file names one of the changed paths, the specs the change adds or edits (plus `z-nile/tests/acceptance/c0049/spec-isolation.spec.luau` whenever any non-sequestered `*.spec.luau` is added or modified), and, on a layer branch, that ticket's promoted acceptance specs (`tests/acceptance/<id>/`) when the change includes a source file its watch names. It never selects a sequestered spec (a spec under a project root: an item's `acceptance/` or `proofs/`), so a prep branch's own specs never run in the gate (d0297). `./zn finish` alone passes `--own-acceptance`, which adds its layer's own ticket's sequestered specs, so that it records them in the layer's `results.txt`. A tracker file, a skill, a lesson or a document selects nothing. Nothing falls back to every spec. `./zn affected --project <name>` prints one project's selection, relative to its home.
+ - **Full run** (`--full`) and `--slow` are unchanged, and the static stages are unchanged. Documentation, skills and lessons under `z-nile/` force no suite by themselves. `./zn`, the root's `scripts/` and root config files still force every project's static stages; a project's own harness still forces that project's. Those rules do not select specs.
+-- **Places**: a `.luaurc` or any `*.project.json` (under its home) selects a spec only when that spec's watch file names it. A spec that loads a home's place (it requires the home's `tests/lib/place.luau`) is selected when its watch file names what the place is built from: the home's project files and every `$path` they map. Verify an arcade change against its dependents with `z-nile/check.sh --affected` (every project), not `arcade/check.sh --affected` (the library's own specs).
++- **Places**: a `.luaurc` or any `*.project.json` (under its home) selects a spec only when that spec's watch file names it. A spec that loads a home's place (it requires the home's `tests/lib/place.luau`) is selected when its watch file names what the place is built from: the home's project files and every `$path` they map. Verify an arcade change against its dependents with `z-nile/check.sh --affected` (every project), not `arcade/check.sh --affected` (the library's own specs). A folder a place mounts from another home (c0648) counts as a change to the project file that mounts it: a change under it selects the specs that watch that project file, reruns the mounting home's static checks and moves its spec, static and proof cache keys.
+ - **Upkeep**: `./zn commit` rewrites a watch file when the commit renames or deletes a path it names, in that same commit. A watch file that names a missing path fails the gate (`./zn watch-check`).
+ - **Command-trace watch rewriting (`ZN_SPEC_TRACE`)**: `zn` (`z-nile/go/cmd/zn`) records each dispatched command (or `usage`) into colon-separated physical `.cache/spec-trace/<leaf>` directories named in `ZN_SPEC_TRACE` (failing closed with exit 2 on any invalid entry). `lune run tests/run -- --trace-out <cache-path>` runs specs concurrently with `speccache` bypassed and writes per-spec traced commands to `<cache-path>`, and `./zn watch-trace` uses that trace pass to rewrite the watch files that name the retired engine entry to each spec's exercised command sources plus the transitive require closure of the Luau that remains (`z-nile/tests/lib`); since the engine is Go (c0524) it writes no engine lines.
+ - **Capture**: `./zn finish` writes watch files on every layer, and `./zn watch-trace` rewrites them once from a trace run (the bullet above); `./zn commit`'s upkeep only renames or removes the paths its commit renamed or deleted, and the net's repairs only add paths. Finish writes the ticket's `acceptance/watch.txt` from that layer's own changed files, and a `<stem>.watch.txt` for a spec under `tests/` outside `acceptance/` that the layer added or edited: the union of the watch it already had and this layer's sources, keeping only paths that belong to the spec's suite. A layer that touches more than half of the modules under `z-nile/engine/cmd/` (a split or a sweep; there are none since c0524 deleted the Luau engine) is the one exception: there a tooling spec's watch outside the whole-engine guards gains only the command modules it already watches or names (`watchmap.FilterMultiCmdSources`). A layer that changes no source file watches what the spec requires. It does not write a `<stem>.watch.txt` beside a spec inside the ticket's acceptance folder. An empty list is never written. `./zn watch-check` fails the gate when a spec has no watch file or a watch file is empty, and names the path.
+diff --git a/z-nile/tests/lib/graph.luau b/z-nile/tests/lib/graph.luau
+index 374a5ae249..714444b820 100644
+--- a/z-nile/tests/lib/graph.luau
++++ b/z-nile/tests/lib/graph.luau
+@@ -425,6 +425,31 @@ local function projectsIn(dir: string): { { name: string, project: any } }
+ 	return out
+ end
+ 
++-- The folders of other homes that `home`'s places map (c0648): every "$path" of a `*.project.json` at the top of
++-- `{top}/{home}` that leads out of the home, repo-relative, sorted, each once (the library's two among them). A project
++-- file that is not a Rojo project is an error (projectsIn): a cache keyed on them can't be judged without it.
++function graph.mountedFolders(top: string, home: string): { string }
++	local out: { string } = {}
++	local seen: { [string]: boolean } = {}
++	for _, entry in projectsIn(if home == "." then top else `{top}/{home}`) do
++		for _, m in graph.mappings(entry.project) do
++			local p = if home == "." then m.path else normalize(`{home}/{m.path}`)
++			local inside = home == "." or p == home or string.sub(p, 1, #home + 1) == home .. "/"
++			if
++				not inside
++				and string.sub(m.path, 1, 1) ~= "/"
++				and string.sub(p, 1, 3) ~= "../"
++				and not seen[p]
++			then
++				seen[p] = true
++				table.insert(out, p)
++			end
++		end
++	end
++	table.sort(out)
++	return out
++end
++
+ -- The mappings (graph.gameRoots) of every project of the current folder, one list per place.
+ local function currentPlaces(): { { GameRoot } }
+ 	local out: { { GameRoot } } = {}
+@@ -472,7 +497,40 @@ function graph.resolve(from: string, spec: string, game: { GameRoot }?): string?
+ 	if string.sub(spec, 1, 6) == "@lune/" then
+ 		return nil
+ 	elseif string.sub(spec, 1, 6) == "@game/" then
+-		return graph.resolveGame(spec, game or gameRootsAt(placeDirOf(from)))
++		if game ~= nil then
++			return graph.resolveGame(spec, game)
++		end
++		local dir = placeDirOf(from)
++		-- When a non-default *.project.json in `dir` owns `from` (e.g. portal/games.project.json or pickman/lobby.project.json),
++		-- resolve @game against that project's roots instead of default.project.json alone.
++		local relFrom = if dir == "." then from else string.sub(from, #dir + 2)
++		local defaultRoots = gameRootsAt(dir)
++		local function owns(roots: { GameRoot }, f: string): boolean
++			for _, r in roots do
++				if f == r.path or string.sub(f, 1, #r.path + 1) == r.path .. "/" then
++					return true
++				end
++			end
++			return false
++		end
++		if not owns(defaultRoots, from) then
++			for _, entry in projectsIn(dir) do
++				if entry.name ~= "default.project.json" then
++					local pRoots = graph.gameRoots(entry.project)
++					if owns(pRoots, relFrom) then
++						local adjusted: { GameRoot } = {}
++						for _, r in pRoots do
++							table.insert(adjusted, {
++								instance = r.instance,
++								path = if dir == "." then r.path else normalize(`{dir}/{r.path}`),
++							})
++						end
++						return graph.resolveGame(spec, adjusted)
++					end
++				end
++			end
++		end
++		return graph.resolveGame(spec, defaultRoots)
+ 	elseif string.sub(spec, 1, 6) == "@self/" or spec == "@self" then
+ 		local selfDir = if isInit(from) then dirname(from) else string.gsub(from, "%.luau$", "")
+ 		base = selfDir .. string.sub(spec, 6)
+diff --git a/z-nile/tests/lib/home.luau b/z-nile/tests/lib/home.luau
+index ced6a2bebb..385e00370b 100644
+--- a/z-nile/tests/lib/home.luau
++++ b/z-nile/tests/lib/home.luau
+@@ -263,6 +263,21 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string },
+ 		-- the library's two folders, and the one node each may sit at
+ 		local libraryNode =
+ 			{ [LIBRARY_SHARED] = "ReplicatedStorage/Arcade", [LIBRARY_SERVER] = "ServerStorage/Arcade" }
++		-- portal/games.project.json may also mount registered game homes' shared, server and client folders
++		local sharedPlaceNodes: { [string]: { node: string, home: string } } = {}
++		if p.name == "portal" then
++			for _, q in reg.projects do
++				if q.name ~= "z-nile" and q.name ~= LIBRARY_HOME and q.name ~= "portal" and q.home ~= "." then
++					local title = string.upper(string.sub(q.name, 1, 1)) .. string.sub(q.name, 2)
++					sharedPlaceNodes[`{q.home}/src/shared`] =
++						{ node = `ReplicatedStorage/{title}`, home = q.home }
++					sharedPlaceNodes[`{q.home}/src/server`] =
++						{ node = `ServerStorage/Games/{q.name}`, home = q.home }
++					sharedPlaceNodes[`{q.home}/src/client`] =
++						{ node = `ReplicatedStorage/Games/{q.name}`, home = q.home }
++				end
++			end
++		end
+ 		local mapped: { [string]: { graph.GameRoot } } = {} -- project file -> its mappings
+ 		local saidNoRojo = false
+ 		for _, name in files do
+@@ -299,6 +314,22 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string },
+ 					elseif not physicallyInside(`{top}/{LIBRARY_HOME}`, `{top}/{h}/{path}`) then
+ 						bad(h, `{name} maps $path {path}, which is a link out of the library`)
+ 					end
++				elseif
++					not graph.insideFolder(path)
++					and name == "games.project.json"
++					and sharedPlaceNodes[target]
++				then
++					local allowed = sharedPlaceNodes[target]
++					if m.instance ~= allowed.node then
++						bad(
++							h,
++							`{name} maps {target} at {m.instance}, which is not its shared-place node ({allowed.node})`
++						)
++					elseif not fs.isDir(`{top}/{h}/{path}`) then
++						bad(h, `{name} maps $path {path}, which is no folder of {allowed.home}`)
++					elseif not physicallyInside(`{top}/{allowed.home}`, `{top}/{h}/{path}`) then
++						bad(h, `{name} maps $path {path}, which is a link out of {allowed.home}`)
++					end
+ 				elseif not graph.insideFolder(path) then
+ 					bad(h, `{name} maps $path {path}, which is outside the home`)
+ 				elseif not fs.isDir(`{top}/{h}/{path}`) then
+@@ -339,33 +370,56 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string },
+ 				if not real or not base then
+ 					bad(h, `{name}: the files Rojo reads cannot be resolved`)
+ 				else
+-					-- the library's two folders (by real path, when present) and the one node each may sit at
+-					local libs: { { root: string, node: string } } = {}
++					-- the library's two folders (and, for portal/games.project.json, registered game homes' folders)
++					local libs: { { root: string, node: string, parts: { string } } } = {}
+ 					for lib, node in libraryNode do
+ 						local at = realPaths({ `{top}/{lib}` })
+ 						if at then
+-							table.insert(libs, { root = at[1] .. "/", node = node })
++							table.insert(
++								libs,
++								{ root = at[1] .. "/", node = node, parts = string.split(node, "/") }
++							)
++						end
++					end
++					if name == "games.project.json" then
++						for folder, allowed in sharedPlaceNodes do
++							local at = realPaths({ `{top}/{folder}` })
++							if at then
++								table.insert(libs, {
++									root = at[1] .. "/",
++									node = allowed.node,
++									parts = string.split(allowed.node, "/"),
++								})
++							end
+ 						end
+ 					end
+ 					local outside, misplaced = 0, 0
+ 					for i, r in reads do
+-						local lib: { root: string, node: string }? = nil
++						local lib: { root: string, node: string, parts: { string } }? = nil
+ 						for _, l in libs do
+ 							if string.sub(real[i], 1, #l.root) == l.root then
+ 								lib = l
+ 							end
+ 						end
+ 						if lib then
+-							-- a library file is judged by where Rojo puts it, not only where it comes from: the server folder
++							-- an external file is judged by where Rojo puts it, not only where it comes from: a server folder
+ 							-- must never reach a client, however a link or a syncRules project got it into the place
+ 							local at = lib.node
+-							local service, leaf = string.match(at, "^([^/]+)/(.+)$")
++							local parts = lib.parts
++							local service = parts[1]
+ 							local sg = r.segs
+ 							local fine = r.rootClass == "DataModel"
+-								and #sg >= 2
++								and #sg >= #parts
+ 								and sg[1].name == service
+ 								and sg[1].class == service
+-								and sg[2].name == leaf
++							if fine then
++								for idx = 2, #parts do
++									if sg[idx].name ~= parts[idx] then
++										fine = false
++										break
++									end
++								end
++							end
+ 							if not fine then
+ 								misplaced += 1
+ 								if misplaced == 1 then
+diff --git a/z-nile/tests/lib/speccache.luau b/z-nile/tests/lib/speccache.luau
+index f00135ced5..7efecaf460 100644
+--- a/z-nile/tests/lib/speccache.luau
++++ b/z-nile/tests/lib/speccache.luau
+@@ -69,6 +69,7 @@ export type Snapshot = {
+ 	digests: TreeDigests,
+ 	trackerRoots: { string }?,
+ 	registeredHomes: { string }?,
++	mounted: { string }?,
+ }
+ 
+ local REPO_ROOT = string.match(fence.normalize(debug.info(1, "s")), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") or "."
+@@ -157,6 +158,14 @@ local function loadProjects(): any?
+ 	return if ok then mod else nil
+ end
+ 
++local function loadGraph(): any?
++	if not fs.isFile(`{REPO_ROOT}/z-nile/tests/lib/graph.luau`) then
++		return nil
++	end
++	local ok, mod = pcall(require, "./graph")
++	return if ok then mod else nil
++end
++
+ local function loadWatch(): any?
+ 	if not fs.isFile(`{REPO_ROOT}/z-nile/tests/lib/testwatch.luau`) then
+ 		return nil
+@@ -382,7 +391,8 @@ function speccache.inProjectBlastRadius(
+ 	home: string,
+ 	path: string,
+ 	registeredHomes: { string },
+-	trackerRoots: { string }
++	trackerRoots: { string },
++	mounted: { string }?
+ ): boolean
+ 	if speccache.isCachePath(path) then
+ 		return false
+@@ -433,6 +443,13 @@ function speccache.inProjectBlastRadius(
+ 		end
+ 		return true
+ 	end
++	-- a folder of another home this home's places map is built into them (c0648)
++	local folders: { string } = mounted or {}
++	for _, m in folders do
++		if path == m or string.sub(path, 1, #m + 1) == m .. "/" then
++			return true
++		end
++	end
+ 	return string.sub(path, 1, #home + 1) == home .. "/"
+ 		or string.sub(path, 1, 7) == "arcade/"
+ 		or isSharedHarness(path)
+@@ -465,7 +482,8 @@ function speccache.treeDigests(
+ 	entries: { [string]: TreeEntry },
+ 	home: string,
+ 	registeredHomes: { string },
+-	trackerRoots: { string }
++	trackerRoots: { string },
++	mounted: { string }?
+ ): TreeDigests
+ 	local paths: { string } = {}
+ 	for path in entries do
+@@ -481,7 +499,7 @@ function speccache.treeDigests(
+ 		local e = entries[path]
+ 		local line = `{path}\0{e.mode}\0{e.hash}\n`
+ 		table.insert(repoLines, line)
+-		if speccache.inProjectBlastRadius(home, path, registeredHomes, trackerRoots) then
++		if speccache.inProjectBlastRadius(home, path, registeredHomes, trackerRoots, mounted) then
+ 			table.insert(projLines, line)
+ 			table.insert(trkLines, line)
+ 		elseif speccache.inTrackerExtra(path, trackerRoots) then
+@@ -1073,7 +1091,19 @@ function speccache.snapshot(root: string, home: string, knownHomes: { string }?)
+ 		end
+ 	end
+ 
+-	local digests = speccache.treeDigests(entries, home, registeredHomes, trackerRoots)
++	-- the folders of other homes this home's places map (c0648); a place that does not read keeps the cache off
++	local mounted: { string } = {}
++	if home ~= "z-nile" then
++		local graphMod = loadGraph() -- a fixture without the graph library has no reader of places, as before c0648
++		if graphMod ~= nil then
++			local okM, found = pcall(graphMod.mountedFolders, root, home)
++			if not okM then
++				return nil
++			end
++			mounted = found
++		end
++	end
++	local digests = speccache.treeDigests(entries, home, registeredHomes, trackerRoots, mounted)
+ 	return {
+ 		os = process.os,
+ 		luneVersion = luneVer,
+@@ -1082,6 +1112,7 @@ function speccache.snapshot(root: string, home: string, knownHomes: { string }?)
+ 		digests = digests,
+ 		trackerRoots = trackerRoots,
+ 		registeredHomes = registeredHomes,
++		mounted = mounted,
+ 	}
+ end
+ 
+diff --git a/z-nile/tests/tooling/live-cli.watch.txt b/z-nile/tests/tooling/live-cli.watch.txt
+index 7cc14fa593..705075941e 100644
+--- a/z-nile/tests/tooling/live-cli.watch.txt
++++ b/z-nile/tests/tooling/live-cli.watch.txt
+@@ -337,6 +337,7 @@ z-nile/go/internal/watchmap/cpulimit.go
+ z-nile/go/internal/watchmap/current.go
+ z-nile/go/internal/watchmap/git.go
+ z-nile/go/internal/watchmap/graph.go
++z-nile/go/internal/watchmap/places.go
+ z-nile/go/internal/watchmap/procstart_darwin.go
+ z-nile/go/internal/watchmap/procstart_linux.go
+ z-nile/go/internal/watchmap/select.go
