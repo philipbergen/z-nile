@@ -69,6 +69,7 @@ export type Snapshot = {
 	digests: TreeDigests,
 	trackerRoots: { string }?,
 	registeredHomes: { string }?,
+	mounted: { string }?,
 }
 
 local REPO_ROOT = string.match(fence.normalize(debug.info(1, "s")), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") or "."
@@ -154,6 +155,14 @@ local function loadProjects(): any?
 		return nil
 	end
 	local ok, mod = pcall(require, "./testprojects")
+	return if ok then mod else nil
+end
+
+local function loadGraph(): any?
+	if not fs.isFile(`{REPO_ROOT}/z-nile/tests/lib/graph.luau`) then
+		return nil
+	end
+	local ok, mod = pcall(require, "./graph")
 	return if ok then mod else nil
 end
 
@@ -382,7 +391,8 @@ function speccache.inProjectBlastRadius(
 	home: string,
 	path: string,
 	registeredHomes: { string },
-	trackerRoots: { string }
+	trackerRoots: { string },
+	mounted: { string }?
 ): boolean
 	if speccache.isCachePath(path) then
 		return false
@@ -433,6 +443,13 @@ function speccache.inProjectBlastRadius(
 		end
 		return true
 	end
+	-- a folder of another home this home's places map is built into them (c0648)
+	local folders: { string } = mounted or {}
+	for _, m in folders do
+		if path == m or string.sub(path, 1, #m + 1) == m .. "/" then
+			return true
+		end
+	end
 	return string.sub(path, 1, #home + 1) == home .. "/"
 		or string.sub(path, 1, 7) == "arcade/"
 		or isSharedHarness(path)
@@ -465,7 +482,8 @@ function speccache.treeDigests(
 	entries: { [string]: TreeEntry },
 	home: string,
 	registeredHomes: { string },
-	trackerRoots: { string }
+	trackerRoots: { string },
+	mounted: { string }?
 ): TreeDigests
 	local paths: { string } = {}
 	for path in entries do
@@ -481,7 +499,7 @@ function speccache.treeDigests(
 		local e = entries[path]
 		local line = `{path}\0{e.mode}\0{e.hash}\n`
 		table.insert(repoLines, line)
-		if speccache.inProjectBlastRadius(home, path, registeredHomes, trackerRoots) then
+		if speccache.inProjectBlastRadius(home, path, registeredHomes, trackerRoots, mounted) then
 			table.insert(projLines, line)
 			table.insert(trkLines, line)
 		elseif speccache.inTrackerExtra(path, trackerRoots) then
@@ -1073,7 +1091,19 @@ function speccache.snapshot(root: string, home: string, knownHomes: { string }?)
 		end
 	end
 
-	local digests = speccache.treeDigests(entries, home, registeredHomes, trackerRoots)
+	-- the folders of other homes this home's places map (c0648); a place that does not read keeps the cache off
+	local mounted: { string } = {}
+	if home ~= "z-nile" then
+		local graphMod = loadGraph() -- a fixture without the graph library has no reader of places, as before c0648
+		if graphMod ~= nil then
+			local okM, found = pcall(graphMod.mountedFolders, root, home)
+			if not okM then
+				return nil
+			end
+			mounted = found
+		end
+	end
+	local digests = speccache.treeDigests(entries, home, registeredHomes, trackerRoots, mounted)
 	return {
 		os = process.os,
 		luneVersion = luneVer,
@@ -1082,6 +1112,7 @@ function speccache.snapshot(root: string, home: string, knownHomes: { string }?)
 		digests = digests,
 		trackerRoots = trackerRoots,
 		registeredHomes = registeredHomes,
+		mounted = mounted,
 	}
 end
 

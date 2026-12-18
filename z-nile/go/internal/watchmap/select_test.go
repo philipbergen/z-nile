@@ -61,7 +61,7 @@ func TestParseInputs(t *testing.T) {
 
 // Which static run a changed path forces: every project's, one project's, or none.
 func TestForces(t *testing.T) {
-	plain, catchAll := BuildRules(registry(t)), BuildRules(registry(t, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."}))
+	plain, catchAll := BuildRules(registry(t), nil), BuildRules(registry(t, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."}), nil)
 	for path, want := range map[string]string{
 		"zn": "all", ".luaurc": "all", "rokit.toml": "all", "selene.toml": "all", "stylua.toml": "all", "scripts/x.sh": "all",
 		".trackers/demo/tests/lib/x.luau": "", ".agents/skills.json": "z-nile", ".claude/settings.json": "z-nile",
@@ -91,7 +91,7 @@ func TestForces(t *testing.T) {
 }
 
 func TestStaticProjects(t *testing.T) {
-	rules := BuildRules(registry(t))
+	rules := BuildRules(registry(t), nil)
 	list, all := StaticProjects(rules, []string{".trackers/demo/issues/c0001/c0001.md", ".agents/x", "other/x", ".trackers", ".trackers/next", ".claude/x"})
 	if all {
 		t.Error("no path here forces every project")
@@ -100,7 +100,7 @@ func TestStaticProjects(t *testing.T) {
 	if list, all := StaticProjects(rules, []string{"demo/src/x.luau", "zn"}); !all || list != nil {
 		t.Errorf("zn forces every project: %v %v", list, all)
 	}
-	catchAll := BuildRules(registry(t, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."}))
+	catchAll := BuildRules(registry(t, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."}), nil)
 	for path, want := range map[string]string{"src/x.luau": "game", "zn": "", ".trackers": "", ".trackers/next": "", ".agents/x": "", ".claude/x": "", projects.RootTracker + "/issues/x": "game", "demo/x": "demo"} {
 		if got := catchAll.projectOf(path); got != want {
 			t.Errorf("with a project at the root, projectOf(%s) = %q, want %q", path, got, want)
@@ -112,7 +112,7 @@ func TestStaticProjects(t *testing.T) {
 // nobody named.
 func TestAffected(t *testing.T) {
 	const sequestered = ".trackers/demo/issues/c0001/acceptance/c.spec.luau"
-	ctx := Context{Rules: BuildRules(registry(t)), Watches: map[string][]string{demoSpec: {"demo/src/a.luau"}, toolSpec: {"z-nile/lib/b.luau"}, sequestered: {"demo/src/a.luau"}}}
+	ctx := Context{Rules: BuildRules(registry(t), nil), Watches: map[string][]string{demoSpec: {"demo/src/a.luau"}, toolSpec: {"z-nile/lib/b.luau"}, sequestered: {"demo/src/a.luau"}}}
 	same(t, "a watched source", Affected(ctx, []string{"demo/src/a.luau"}, ""), demoSpec)
 	same(t, "a watch file", Affected(ctx, []string{"demo/tests/a.watch.txt"}, ""), demoSpec)
 	same(t, "an open spec", Affected(ctx, []string{demoSpec}, ""), demoSpec, SpecIsolation)
@@ -419,7 +419,7 @@ func TestWhoseProject(t *testing.T) {
 	const own = "issues/c0001/acceptance/x.spec.luau"
 	reg := registry(t, projects.Project{Name: "inner", Root: ".trackers/inner", Home: "demo/inner"}, projects.Project{Name: "old", Root: projects.Legacy, Home: "old"},
 		projects.Project{Name: "game", Root: projects.RootTracker, Home: "."})
-	rules := BuildRules(reg)
+	rules := BuildRules(reg, nil)
 	for path, want := range map[string]string{"demo/inner/x": "inner", "demo/x": "demo", ".trackers/inner/" + own: "inner", projects.RootTracker + "/" + own: "game", "free/x": "game"} {
 		if got := rules.projectOf(path); got != want {
 			t.Errorf("projectOf(%s) = %q, want %q", path, got, want)
@@ -445,7 +445,7 @@ func TestWhoseProject(t *testing.T) {
 	if h, ok := rules.rootProject(projects.RootTracker + "/" + own); ok {
 		t.Errorf("with no project at the root its tracker is %+v's", h)
 	}
-	rules = BuildRules(registry(t))
+	rules = BuildRules(registry(t), nil)
 	stray := Context{Rules: rules, Own: []string{"free/x.spec.luau", demoSpec}}
 	same(t, "a spec of no project", Affected(stray, nil, "demo"), "tests/a.spec.luau")
 	if got := Scope(Context{Rules: rules, Watches: map[string][]string{"free/x.spec.luau": {"free/y"}}}, []string{"free/y"}); got != "ALL" {

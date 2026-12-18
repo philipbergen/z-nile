@@ -263,6 +263,21 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string }, 
 		-- the library's two folders, and the one node each may sit at
 		local libraryNode =
 			{ [LIBRARY_SHARED] = "ReplicatedStorage/Arcade", [LIBRARY_SERVER] = "ServerStorage/Arcade" }
+		-- portal/games.project.json may also mount registered game homes' shared, server and client folders
+		local sharedPlaceNodes: { [string]: { node: string, home: string } } = {}
+		if p.name == "portal" then
+			for _, q in reg.projects do
+				if q.name ~= "z-nile" and q.name ~= LIBRARY_HOME and q.name ~= "portal" and q.home ~= "." then
+					local title = string.upper(string.sub(q.name, 1, 1)) .. string.sub(q.name, 2)
+					sharedPlaceNodes[`{q.home}/src/shared`] =
+						{ node = `ReplicatedStorage/{title}`, home = q.home }
+					sharedPlaceNodes[`{q.home}/src/server`] =
+						{ node = `ServerStorage/Games/{q.name}`, home = q.home }
+					sharedPlaceNodes[`{q.home}/src/client`] =
+						{ node = `ReplicatedStorage/Games/{q.name}`, home = q.home }
+				end
+			end
+		end
 		local mapped: { [string]: { graph.GameRoot } } = {} -- project file -> its mappings
 		local saidNoRojo = false
 		for _, name in files do
@@ -298,6 +313,22 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string }, 
 						bad(h, `{name} maps $path {path}, which is no folder of the library`)
 					elseif not physicallyInside(`{top}/{LIBRARY_HOME}`, `{top}/{h}/{path}`) then
 						bad(h, `{name} maps $path {path}, which is a link out of the library`)
+					end
+				elseif
+					not graph.insideFolder(path)
+					and name == "games.project.json"
+					and sharedPlaceNodes[target]
+				then
+					local allowed = sharedPlaceNodes[target]
+					if m.instance ~= allowed.node then
+						bad(
+							h,
+							`{name} maps {target} at {m.instance}, which is not its shared-place node ({allowed.node})`
+						)
+					elseif not fs.isDir(`{top}/{h}/{path}`) then
+						bad(h, `{name} maps $path {path}, which is no folder of {allowed.home}`)
+					elseif not physicallyInside(`{top}/{allowed.home}`, `{top}/{h}/{path}`) then
+						bad(h, `{name} maps $path {path}, which is a link out of {allowed.home}`)
 					end
 				elseif not graph.insideFolder(path) then
 					bad(h, `{name} maps $path {path}, which is outside the home`)
@@ -339,33 +370,59 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string }, 
 				if not real or not base then
 					bad(h, `{name}: the files Rojo reads cannot be resolved`)
 				else
-					-- the library's two folders (by real path, when present) and the one node each may sit at
-					local libs: { { root: string, node: string } } = {}
+					-- the library's two folders (and, for portal/games.project.json, registered game homes' folders)
+					local libs: { { root: string, node: string, parts: { string }, owner: string } } = {}
 					for lib, node in libraryNode do
 						local at = realPaths({ `{top}/{lib}` })
 						if at then
-							table.insert(libs, { root = at[1] .. "/", node = node })
+							table.insert(libs, {
+								root = at[1] .. "/",
+								node = node,
+								parts = string.split(node, "/"),
+								owner = "the library's node",
+							})
+						end
+					end
+					if name == "games.project.json" then
+						for folder, allowed in sharedPlaceNodes do
+							local at = realPaths({ `{top}/{folder}` })
+							if at then
+								table.insert(libs, {
+									root = at[1] .. "/",
+									node = allowed.node,
+									parts = string.split(allowed.node, "/"),
+									owner = `{allowed.home}'s shared-place node`,
+								})
+							end
 						end
 					end
 					local outside, misplaced = 0, 0
 					for i, r in reads do
-						local lib: { root: string, node: string }? = nil
+						local lib: { root: string, node: string, parts: { string }, owner: string }? = nil
 						for _, l in libs do
 							if string.sub(real[i], 1, #l.root) == l.root then
 								lib = l
 							end
 						end
 						if lib then
-							-- a library file is judged by where Rojo puts it, not only where it comes from: the server folder
+							-- an external file is judged by where Rojo puts it, not only where it comes from: a server folder
 							-- must never reach a client, however a link or a syncRules project got it into the place
 							local at = lib.node
-							local service, leaf = string.match(at, "^([^/]+)/(.+)$")
+							local parts = lib.parts
+							local service = parts[1]
 							local sg = r.segs
 							local fine = r.rootClass == "DataModel"
-								and #sg >= 2
+								and #sg >= #parts
 								and sg[1].name == service
 								and sg[1].class == service
-								and sg[2].name == leaf
+							local differs: number? = nil -- the first segment below the service that is not the node's
+							for idx = 2, math.min(#parts, #sg) do
+								if sg[idx].name ~= parts[idx] then
+									differs = idx
+									fine = false
+									break
+								end
+							end
 							if not fine then
 								misplaced += 1
 								if misplaced == 1 then
@@ -376,10 +433,13 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string }, 
 										elseif
 											sg[1].name ~= service or sg[1].class ~= service
 										then `its first node is a {sg[1].class} named {sg[1].name}`
-										else `its second node is named {sg[2].name}`
+										elseif
+											differs
+										then `its {({ "first", "second", "third" })[differs] or `{differs}th`} node is named {sg[differs].name}`
+										else `it sits only {#sg} deep`
 									bad(
 										h,
-										`{name} makes Rojo put {r.file} at {r.instance} ({reason}), which is not the library's node ({at})`
+										`{name} makes Rojo put {r.file} at {r.instance} ({reason}), which is not {lib.owner} ({at})`
 									)
 								end
 							end

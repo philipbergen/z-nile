@@ -1210,11 +1210,12 @@ func computeBlastDigest(ctx context.Context, root string, environ []string, rev 
 			break
 		}
 	}
+	mounts, mErr := watchmap.Mounts(watchmap.RevReader(ctx, root, environ, rev), reg)
 	var paths []string
 	if forceAll {
-		paths = blastPaths("z-nile", reg, "ALL")
+		paths = blastPaths("z-nile", reg, "ALL", nil, true)
 	} else if len(uniq) > 0 {
-		paths = blastPaths(uniq[0], reg, uniq[1:])
+		paths = blastPaths(uniq[0], reg, uniq[1:], mounts, mErr == nil)
 	} else {
 		return "", nil, false
 	}
@@ -1432,7 +1433,11 @@ func ComputeFinishInput(ctx context.Context, root string, environ []string, issu
 	// --own-acceptance reads them in Luau): only when the ticket has no watch file yet or one names a changed path
 	specsWithGuards := sortedUnique(append(append([]string(nil), selectedSpecs...), preflightSpecPaths...))
 
-	rules := watchmap.BuildRules(reg)
+	mounts, err := watchmap.Mounts(watchmap.FileReader(root), reg)
+	if err != nil {
+		return FinishKeyInput{}, false
+	}
+	rules := watchmap.BuildRules(reg, mounts)
 	sp, all := watchmap.StaticProjects(rules, changedFiles)
 	var blastProjs []string
 	if all {

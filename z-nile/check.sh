@@ -568,14 +568,43 @@ fi
 for h in ${run_srcs[@]+"${run_srcs[@]}"}; do
   (cd "$h" && rojo sourcemap default.project.json -o sourcemap.json)
 done
-roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home
+roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home; a src/ folder only another place maps, against that place's sourcemap (c0648)
   local h=$1 up
   up=$(cd "$h" && pwd -P)
   up=${up#"$(pwd -P)"}
   up=${up//[^\/]/}
   up=${up//\//../}
-  (cd "$h" && luau-lsp analyze --definitions="${up}$defs" --sourcemap=sourcemap.json --base-luaurc="${up}.luaurc" \
-    --ignore='**/_Index/**' src)
+  local listed=
+  [[ -f z-nile/projects.toml ]] && { listed=$(./zn roots --place-dirs "$h") || {
+    echo "z-nile/roots: the places of $h cannot be read"
+    return 1
+  }; }
+  (
+    cd "$h" || exit 1
+    local rc=0 file dir f sm sm_dir= ignores=() files=() dirs=()
+    while IFS=$'\t' read -r file dir; do
+      [[ -n $file ]] || continue
+      [[ " ${files[*]-} " == *" $file "* ]] || files+=("$file")
+    done < <(printf '%s\n' "$listed") # not a here-string: bash writes one to a temp file, which a jail may refuse
+    if [[ ${#files[@]} -gt 0 ]]; then
+      sm_dir=$(mktemp -d "${TMPDIR:-/tmp}/zn-sourcemap.XXXXXX") || exit 1
+      trap 'rm -rf "$sm_dir"' EXIT
+      for file in "${files[@]}"; do
+        dirs=()
+        while IFS=$'\t' read -r f dir; do
+          [[ $f == "$file" ]] && dirs+=("$dir")
+        done < <(printf '%s\n' "$listed")
+        sm="$sm_dir/sourcemap-${file%.project.json}.json"
+        rojo sourcemap "$file" -o "$sm" || exit 1
+        luau-lsp analyze --definitions="${up}$defs" --sourcemap="$sm" --base-luaurc="${up}.luaurc" \
+          --ignore='**/_Index/**' "${dirs[@]}" || rc=1
+        for dir in "${dirs[@]}"; do ignores+=("--ignore=$dir/**"); done
+      done
+    fi
+    luau-lsp analyze --definitions="${up}$defs" --sourcemap=sourcemap.json --base-luaurc="${up}.luaurc" \
+      --ignore='**/_Index/**' ${ignores[@]+"${ignores[@]}"} src || rc=1
+    exit $rc
+  )
 }
 lune_version=$(lune --version | awk '{print $2}')
 [[ -d "$HOME/.lune/.typedefs/$lune_version" ]] || lune setup >/dev/null

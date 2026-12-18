@@ -102,7 +102,11 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		return 0
 	}
 	if o.static {
-		names, all := watchmap.StaticProjects(watchmap.BuildRules(reg), changed)
+		mounts, err := watchmap.Mounts(watchmap.FileReader(e.RepoRoot), reg)
+		if err != nil {
+			return fail("%v", err)
+		}
+		names, all := watchmap.StaticProjects(watchmap.BuildRules(reg, mounts), changed)
 		if all {
 			names = []string{"ALL"}
 		}

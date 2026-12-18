@@ -347,6 +347,7 @@ z-nile/go/internal/watchmap/cpulimit.go
 z-nile/go/internal/watchmap/current.go
 z-nile/go/internal/watchmap/git.go
 z-nile/go/internal/watchmap/graph.go
+z-nile/go/internal/watchmap/places.go
 z-nile/go/internal/watchmap/procstart_darwin.go
 z-nile/go/internal/watchmap/procstart_linux.go
 z-nile/go/internal/watchmap/select.go

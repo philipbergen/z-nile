@@ -1,0 +1,6 @@
+- final-review-001 F1 (erred z-design): zz-test/pin-fail-safes-where-they-act
+- final-review-001 F2 (erred z-design): one-off: the design leaned on the existing Rojo placement check and gave the new mounted folders no case for it
+- final-review-001 F3 (erred zz-execute, upstream z-design): one-off: the revision reader took any git failure for an absent file
+- final-review-001 F4 (erred zz-execute): one-off: a message reused prefix(), which appends a slash, before a verb
+- final-review-001 F5 (erred zz-execute): zz-test/one-rule-one-function
+- final-review-001 F6 (erred z-design): one-off: the chore checklist named one of the two homes with a second place

@@ -1,0 +1,333 @@
+.trackers/z-nile/issues/active/c0648/acceptance/cache.spec.luau
+	AC3: a place that does not read turns the snapshot off, so no stale result is reused
+	AC3: graph.mountedFolders names the folders of other homes a home's places map, and only those
+	AC3: the radius rule takes the mounted folders: a path under one is in, without them it is not
+	AC3: the snapshot carries the home's mounted folders into its project digest
+.trackers/z-nile/issues/active/c0648/acceptance/docs.spec.luau
+	AC10: README's project-file bullet names the shared game place, its three nodes and the @game owner
+	AC10: pickman-arch says @game resolves through the project file that maps the requiring file
+	AC10: zz-test's Places bullet says a mounted folder counts as a change to the project file that mounts it
+.trackers/z-nile/issues/active/c0648/acceptance/gate.spec.luau
+	AC9: a failure in the place's own analysis, or in the rest of src, fails the stage
+	AC9: a folder only another place maps is analyzed against that place's sourcemap, written outside the repository
+	AC9: a place list that cannot be read fails the stage instead of skipping the place
+.trackers/z-nile/issues/active/c0648/acceptance/graph.spec.luau
+	AC2: @game resolves through the place that maps the requiring file, default.project.json first
+.trackers/z-nile/issues/active/c0648/acceptance/home.spec.luau
+	AC1: a mounted folder at another of the three nodes is reported, naming the node it must sit at
+	AC1: a mounted folder that is missing, or a link out of its game's home, is reported
+	AC1: every other $path out of a home stays refused: another file, another home, an unregistered folder, other folders
+	AC1: portal/games.project.json may map a registered game's src/shared, src/server and src/client at its three nodes
+z-nile/tests/acceptance/c0001/ci-workflow.spec.luau
+z-nile/tests/acceptance/c0043/format.spec.luau
+z-nile/tests/acceptance/c0043/review-skill.spec.luau
+z-nile/tests/acceptance/c0043/table.spec.luau
+z-nile/tests/acceptance/c0043/ticket-prep.spec.luau
+z-nile/tests/acceptance/c0044/guard.spec.luau
+z-nile/tests/acceptance/c0047/override-check.spec.luau
+z-nile/tests/acceptance/c0048/board-docs.spec.luau
+z-nile/tests/acceptance/c0048/board-workflow.spec.luau
+z-nile/tests/acceptance/c0049/par-stages.spec.luau
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	ignores the runner's lock, which specs only read
+	no two spec files in the repo share a fixture directory
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	the scanner reports a directory used by two files
+	treats board and board-unit as different directories
+z-nile/tests/acceptance/c0052/new-spacing.spec.luau
+z-nile/tests/acceptance/c0052/skill-doc.spec.luau
+z-nile/tests/acceptance/c0055/setup-run.spec.luau
+z-nile/tests/acceptance/c0060/fixture.spec.luau
+z-nile/tests/acceptance/c0060/retrofit.spec.luau
+z-nile/tests/acceptance/c0077/cache-paths.spec.luau
+	a commented mention is not flagged, and a listed one passes
+	a listed line that is gone is reported
+	a new .cache mention in a Luau or a shell file is flagged
+	every .cache line in scripts/ and z-nile/ is on the reviewed list, and every listed line exists
+z-nile/tests/acceptance/c0077/replace-file.spec.luau
+z-nile/tests/acceptance/c0078/jail-signals.spec.luau
+z-nile/tests/acceptance/c0081/publish-guard.spec.luau
+z-nile/tests/acceptance/c0081/skill-doc.spec.luau
+z-nile/tests/acceptance/c0084/metrics-phases.spec.luau
+z-nile/tests/acceptance/c0114/layout.spec.luau
+z-nile/tests/acceptance/c0115/trusted-base.spec.luau
+z-nile/tests/acceptance/c0118/docs.spec.luau
+z-nile/tests/acceptance/c0118/metrics.spec.luau
+z-nile/tests/acceptance/c0119/scope-docs.spec.luau
+z-nile/tests/acceptance/c0120/ci.spec.luau
+z-nile/tests/acceptance/c0120/runner-home.spec.luau
+z-nile/tests/acceptance/c0127/rules.spec.luau
+z-nile/tests/acceptance/c0127/skill.spec.luau
+z-nile/tests/acceptance/c0131/accept.spec.luau
+z-nile/tests/acceptance/c0131/refuse.spec.luau
+z-nile/tests/acceptance/c0165/results.spec.luau
+z-nile/tests/acceptance/c0172/cicd.spec.luau
+z-nile/tests/acceptance/c0172/deploy.spec.luau
+z-nile/tests/acceptance/c0172/merge.spec.luau
+z-nile/tests/acceptance/c0172/narrowed.spec.luau
+z-nile/tests/acceptance/c0184/docs.spec.luau
+z-nile/tests/acceptance/c0184/generic.spec.luau
+z-nile/tests/acceptance/c0184/homes.spec.luau
+z-nile/tests/acceptance/c0185/crosshome.spec.luau
+z-nile/tests/acceptance/c0185/docs.spec.luau
+z-nile/tests/acceptance/c0185/graph.spec.luau
+z-nile/tests/acceptance/c0185/library.spec.luau
+z-nile/tests/acceptance/c0185/place.spec.luau
+z-nile/tests/acceptance/c0191/docs.spec.luau
+z-nile/tests/acceptance/c0191/hooks.spec.luau
+z-nile/tests/acceptance/c0193/docs.spec.luau
+z-nile/tests/acceptance/c0193/loops.spec.luau
+z-nile/tests/acceptance/c0193/problems.spec.luau
+z-nile/tests/acceptance/c0193/texts.spec.luau
+z-nile/tests/acceptance/c0193/tree.spec.luau
+	[zz-arch/scanning-loops-advance] has no loop that is neither proven nor listed, and no stale entry
+	covers the tooling's files and none of the specs, promoted specs, fixtures or vendored code
+	has a case for every scanner file that a landed sibling brought (raftcheck, boundcmd), once it exists
+	lists a scanners case only by a name that exists and whose module is the listed loop's own file
+	lists the loops of the c0193 incident's file once it exists (PR #125's raftcheck) and sweeps it
+z-nile/tests/acceptance/c0239/docs.spec.luau
+z-nile/tests/acceptance/c0239/land.spec.luau
+z-nile/tests/acceptance/c0246/paths.spec.luau
+z-nile/tests/acceptance/c0263/remap-shapes.spec.luau
+z-nile/tests/acceptance/c0266/docs.spec.luau
+z-nile/tests/acceptance/c0278/close-cli.spec.luau
+z-nile/tests/acceptance/c0278/docs.spec.luau
+z-nile/tests/acceptance/c0283/active-layer.spec.luau
+z-nile/tests/acceptance/c0283/approve.spec.luau
+z-nile/tests/acceptance/c0283/docs.spec.luau
+z-nile/tests/acceptance/c0283/publish.spec.luau
+z-nile/tests/acceptance/c0322/expectation.spec.luau
+z-nile/tests/acceptance/c0322/wiring.spec.luau
+z-nile/tests/acceptance/c0441/lessons-and-docs.spec.luau
+z-nile/tests/acceptance/c0441/spec-trace.spec.luau
+z-nile/tests/acceptance/c0447/docs-and-gate.spec.luau
+z-nile/tests/acceptance/c0447/go-parity.spec.luau
+z-nile/tests/acceptance/c0447/go-status.spec.luau
+z-nile/tests/acceptance/c0447/overrides.spec.luau
+z-nile/tests/acceptance/c0447/reach-check.spec.luau
+z-nile/tests/acceptance/c0462/count.spec.luau
+z-nile/tests/acceptance/c0462/docs.spec.luau
+z-nile/tests/acceptance/c0462/fixture.spec.luau
+z-nile/tests/acceptance/c0462/vacuous.spec.luau
+z-nile/tests/acceptance/c0488/done-cas-skip.spec.luau
+z-nile/tests/acceptance/c0488/treehash.spec.luau
+z-nile/tests/acceptance/c0489/host-and-docs.spec.luau
+z-nile/tests/acceptance/c0489/layout-and-treehash.spec.luau
+z-nile/tests/acceptance/c0520/frontmatter-store.spec.luau
+z-nile/tests/acceptance/c0520/gitx-publish.spec.luau
+z-nile/tests/acceptance/c0520/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0520/proc-fsx.spec.luau
+z-nile/tests/acceptance/c0520/projects.spec.luau
+z-nile/tests/acceptance/c0521/cli-parity.spec.luau
+z-nile/tests/acceptance/c0521/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0521/reap-cmd.spec.luau
+z-nile/tests/acceptance/c0521/run-cmd.spec.luau
+z-nile/tests/acceptance/c0522/cmd-dispatch.spec.luau
+z-nile/tests/acceptance/c0522/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0522/guess-and-rework.spec.luau
+z-nile/tests/acceptance/c0522/new-status-close.spec.luau
+z-nile/tests/acceptance/c0522/parity-cmds.spec.luau
+z-nile/tests/acceptance/c0522/raft-lifecycle-cmds.spec.luau
+z-nile/tests/acceptance/c0523/cmd-dispatch.spec.luau
+z-nile/tests/acceptance/c0523/commit-finish-restack-salvage-done.spec.luau
+z-nile/tests/acceptance/c0523/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0523/parity-cmds.spec.luau
+z-nile/tests/acceptance/c0523/ready-stop-start.spec.luau
+z-nile/tests/acceptance/c0523/worktree-focus-check.spec.luau
+z-nile/tests/acceptance/c0524/cutover-tree.spec.luau
+z-nile/tests/acceptance/c0524/gate-and-hooks.spec.luau
+z-nile/tests/acceptance/c0524/native-build.spec.luau
+z-nile/tests/acceptance/c0524/overrides-guard.spec.luau
+z-nile/tests/acceptance/c0524/replace-file.spec.luau
+z-nile/tests/acceptance/c0524/zn-shim.spec.luau
+z-nile/tests/acceptance/c0545/concurrency.spec.luau
+z-nile/tests/acceptance/c0545/docs.spec.luau
+z-nile/tests/acceptance/c0545/removal.spec.luau
+z-nile/tests/acceptance/c0545/watchnet.spec.luau
+z-nile/tests/acceptance/c0546/cli-and-basic-cmds.spec.luau
+z-nile/tests/acceptance/c0546/cli-parity.spec.luau
+z-nile/tests/acceptance/c0546/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0546/guesses-and-rounds.spec.luau
+z-nile/tests/acceptance/c0546/list-and-workstreams.spec.luau
+z-nile/tests/acceptance/c0547/audit-skills-doctor.spec.luau
+z-nile/tests/acceptance/c0547/cmd-dispatch.spec.luau
+z-nile/tests/acceptance/c0547/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0547/model-capture-busy.spec.luau
+z-nile/tests/acceptance/c0547/parity-cmds.spec.luau
+z-nile/tests/acceptance/c0547/stack-checkdesign-lessons-trace.spec.luau
+z-nile/tests/acceptance/c0549/pathlint.spec.luau
+z-nile/tests/acceptance/c0549/registry.spec.luau
+z-nile/tests/acceptance/c0549/watchmap.spec.luau
+z-nile/tests/acceptance/c0552/cmd-dispatch.spec.luau
+z-nile/tests/acceptance/c0552/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0552/metrics.spec.luau
+z-nile/tests/acceptance/c0552/parity-cmds.spec.luau
+z-nile/tests/acceptance/c0552/provenance-who.spec.luau
+z-nile/tests/acceptance/c0552/record-spend.spec.luau
+z-nile/tests/acceptance/c0557/docs-and-non-goals.spec.luau
+z-nile/tests/acceptance/c0557/game-decouple.spec.luau
+z-nile/tests/acceptance/c0557/helpers-decoupled.spec.luau
+z-nile/tests/acceptance/c0557/meta-decoupled.spec.luau
+z-nile/tests/acceptance/c0557/overrides-pinned.spec.luau
+z-nile/tests/acceptance/c0557/testlib-modules.spec.luau
+z-nile/tests/acceptance/c0581/docs.spec.luau
+z-nile/tests/acceptance/c0581/go-settings-gate.spec.luau
+z-nile/tests/acceptance/c0581/runner-suspended.spec.luau
+z-nile/tests/acceptance/c0581/suspend.spec.luau
+z-nile/tests/acceptance/c0581/watch-net-override.spec.luau
+z-nile/tests/acceptance/c0581/watch-net-red.spec.luau
+z-nile/tests/acceptance/c0585/docs.spec.luau
+z-nile/tests/acceptance/c0585/go-runner.spec.luau
+z-nile/tests/acceptance/c0585/monitor.spec.luau
+z-nile/tests/acceptance/c0585/runner.spec.luau
+z-nile/tests/acceptance/c0609/ceremony-switches.spec.luau
+z-nile/tests/acceptance/c0609/docs-and-guards.spec.luau
+z-nile/tests/acceptance/c0609/gate-app-gocache.spec.luau
+z-nile/tests/acceptance/c0609/settings-go.spec.luau
+z-nile/tests/acceptance/c0609/settings-luau.spec.luau
+z-nile/tests/acceptance/c0609/sync-async.spec.luau
+z-nile/tests/acceptance/c0610/cleanup-and-scratch.spec.luau
+z-nile/tests/acceptance/c0610/docs-and-guards.spec.luau
+z-nile/tests/acceptance/c0610/stamping.spec.luau
+z-nile/tests/acceptance/c0610/vscode-excludes.spec.luau
+z-nile/tests/acceptance/c0610/worktree-prune-all-merged.spec.luau
+z-nile/tests/acceptance/c0613/check-and-finish-reuse.spec.luau
+z-nile/tests/acceptance/c0613/done-proof-reuse.spec.luau
+z-nile/tests/acceptance/c0613/gate-proof-cache.spec.luau
+z-nile/tests/acceptance/c0613/go-parity.spec.luau
+z-nile/tests/acceptance/c0613/guards-and-docs.spec.luau
+z-nile/tests/acceptance/c0614/done-pr-batch-go.spec.luau
+z-nile/tests/acceptance/c0614/done-pr-batch-luau.spec.luau
+z-nile/tests/acceptance/c0614/guards-and-docs.spec.luau
+z-nile/tests/acceptance/c0614/home-static-cache.spec.luau
+z-nile/tests/acceptance/c0614/luau-incremental.spec.luau
+z-nile/tests/acceptance/d0331/docs.spec.luau
+z-nile/tests/acceptance/d0331/done-moved.spec.luau
+z-nile/tests/acceptance/d0331/done-push.spec.luau
+z-nile/tests/acceptance/d0331/layer-one.spec.luau
+z-nile/tests/acceptance/d0331/on-landed.spec.luau
+z-nile/tests/acceptance/d0331/restack-push.spec.luau
+z-nile/tests/acceptance/d0383/watch-net-kick.spec.luau
+z-nile/tests/acceptance/d0603/docs-and-lesson.spec.luau
+z-nile/tests/acceptance/d0603/gate-wiring.spec.luau
+z-nile/tests/acceptance/d0603/proc-guard.spec.luau
+z-nile/tests/acceptance/d0603/sigguard-ast.spec.luau
+z-nile/tests/acceptance/d0603/signal-jail.spec.luau
+	detects outer signal-confining sandbox when already jailed
+	enforces --require refusal on non-macOS and allows unjailed fallback without --require
+	enforces lune run tests/run delegation guards for fence.luau, run.luau enter(), sibling-home forwarding, env flags, and PICKMAN_TEST_FENCE while allowing intact bare, env-prefixed, and sibling-home runs
+	rejects invalid flags and missing command with exit 2
+z-nile/tests/acceptance/d0634/dispatch-gitpath.spec.luau
+z-nile/tests/acceptance/d0634/go-gitpath.spec.luau
+z-nile/tests/acceptance/d0634/livecmd-autostart.spec.luau
+z-nile/tests/acceptance/d0634/reap-gotest.spec.luau
+z-nile/tests/acceptance/d0634/shell-gitpath.spec.luau
+z-nile/tests/acceptance/d0634/stateutil-autostart.spec.luau
+z-nile/tests/acceptance/f0465/approve-apply-rework.spec.luau
+z-nile/tests/acceptance/f0465/docs-and-handoff.spec.luau
+z-nile/tests/acceptance/f0465/pre-code-ready.spec.luau
+z-nile/tests/acceptance/f0465/pre-code-work.spec.luau
+z-nile/tests/acceptance/f0465/rework-code.spec.luau
+z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau
+z-nile/tests/acceptance/f0465/rework-guards.spec.luau
+z-nile/tests/acceptance/f0475/doctor-cli.spec.luau
+z-nile/tests/acceptance/f0475/setup-doctor.spec.luau
+z-nile/tests/acceptance/f0480/go-suite.spec.luau
+z-nile/tests/acceptance/f0480/install.spec.luau
+z-nile/tests/acceptance/f0480/path-dispatch.spec.luau
+z-nile/tests/acceptance/f0480/payload-cmds.spec.luau
+z-nile/tests/acceptance/f0480/refresh-system.spec.luau
+z-nile/tests/acceptance/f0480/refresh-user.spec.luau
+z-nile/tests/acceptance/f0480/shared-cache.spec.luau
+z-nile/tests/acceptance/f0480/version.spec.luau
+z-nile/tests/acceptance/f0483/go-suite.spec.luau
+z-nile/tests/acceptance/f0483/init-models.spec.luau
+z-nile/tests/acceptance/f0483/init-modes.spec.luau
+z-nile/tests/acceptance/f0483/init-rerun.spec.luau
+z-nile/tests/acceptance/f0483/init-test-webhook.spec.luau
+z-nile/tests/acceptance/f0483/setup-web.spec.luau
+z-nile/tests/acceptance/f0483/work-ui.spec.luau
+z-nile/tests/acceptance/f0486/first-install.spec.luau
+z-nile/tests/acceptance/f0486/go-suite.spec.luau
+z-nile/tests/acceptance/f0486/release.spec.luau
+z-nile/tests/acceptance/f0486/upgrade-guards.spec.luau
+z-nile/tests/acceptance/f0486/upgrade-refusals.spec.luau
+z-nile/tests/acceptance/f0486/upgrade.spec.luau
+z-nile/tests/acceptance/f0490/root-project.spec.luau
+z-nile/tests/acceptance/f0507/runner.spec.luau
+z-nile/tests/acceptance/f0507/unit.spec.luau
+z-nile/tests/meta/architecture.spec.luau
+	every Luau file is --!strict
+	every require under tests/ resolves
+z-nile/tests/meta/bound-every-probe.spec.luau
+z-nile/tests/tooling/affected.spec.luau
+z-nile/tests/tooling/app-cli.spec.luau
+z-nile/tests/tooling/app-copy.spec.luau
+z-nile/tests/tooling/app-links.spec.luau
+z-nile/tests/tooling/app-md.spec.luau
+z-nile/tests/tooling/audit-spec-left.spec.luau
+z-nile/tests/tooling/autonomy-matrix.spec.luau
+z-nile/tests/tooling/boundcmd-cap.spec.luau
+z-nile/tests/tooling/cachepaths-shared-unit.spec.luau
+z-nile/tests/tooling/fence-inherited-env.spec.luau
+z-nile/tests/tooling/fence-leftovers.spec.luau
+z-nile/tests/tooling/finish-deleted.spec.luau
+z-nile/tests/tooling/fixture-elsewhere.spec.luau
+z-nile/tests/tooling/fxclone.spec.luau
+z-nile/tests/tooling/game-roots.spec.luau
+z-nile/tests/tooling/gate-engine-guards.spec.luau
+z-nile/tests/tooling/gate-home-cache.spec.luau
+z-nile/tests/tooling/gate-proof-tracker.spec.luau
+z-nile/tests/tooling/headless-autonomy.spec.luau
+z-nile/tests/tooling/home-rojo-failclosed.spec.luau
+z-nile/tests/tooling/kzone.spec.luau
+z-nile/tests/tooling/live-cli.spec.luau
+z-nile/tests/tooling/live-events.spec.luau
+z-nile/tests/tooling/live-gate.spec.luau
+z-nile/tests/tooling/live-runner-build.spec.luau
+z-nile/tests/tooling/lock-start-ids.spec.luau
+z-nile/tests/tooling/login-within.spec.luau
+z-nile/tests/tooling/luau-suspend-callers.spec.luau
+z-nile/tests/tooling/metrics-rounds.spec.luau
+z-nile/tests/tooling/migrate-odd.spec.luau
+z-nile/tests/tooling/models-skills.spec.luau
+z-nile/tests/tooling/own-acceptance-callers.spec.luau
+z-nile/tests/tooling/raft-plan-deps.spec.luau
+z-nile/tests/tooling/repo-fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+z-nile/tests/tooling/restack-guard.spec.luau
+z-nile/tests/tooling/rounds-dispatch.spec.luau
+z-nile/tests/tooling/rounds-idea.spec.luau
+z-nile/tests/tooling/rounds-work-next.spec.luau
+z-nile/tests/tooling/ruling-wording.spec.luau
+z-nile/tests/tooling/run-guard-relaunch.spec.luau
+z-nile/tests/tooling/run-lane-error.spec.luau
+z-nile/tests/tooling/run-record-merge.spec.luau
+z-nile/tests/tooling/runner-children-env.spec.luau
+z-nile/tests/tooling/runner-suspended-edges.spec.luau
+z-nile/tests/tooling/salvage.spec.luau
+z-nile/tests/tooling/settings.spec.luau
+z-nile/tests/tooling/shared-place-home.spec.luau
+	a mounted file at another game's node is reported, naming the third segment
+	a mounted server file Rojo would put on a client node is reported, naming the node
+	the gate's unreadable-place refusal names the home
+z-nile/tests/tooling/slow-tier.spec.luau
+z-nile/tests/tooling/speccache-regressions.spec.luau
+z-nile/tests/tooling/sweeper-interlock.spec.luau
+z-nile/tests/tooling/trace-out-cache.spec.luau
+z-nile/tests/tooling/tracker-guarded.spec.luau
+z-nile/tests/tooling/tracker-review-guards.spec.luau
+z-nile/tests/tooling/tributary-source.spec.luau
+z-nile/tests/tooling/watchcmd-multi.spec.luau
+z-nile/tests/tooling/work-theme-cli.spec.luau
+z-nile/tests/tooling/work-ui-flags.spec.luau
+z-nile/tests/tooling/work-walk-cli.spec.luau
