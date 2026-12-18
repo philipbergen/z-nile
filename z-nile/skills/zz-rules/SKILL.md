@@ -52,7 +52,7 @@ Every change is made in its own git worktree under `<repo>/.worktree/` and lands
    - `git fetch`, `./zn sync` (a fast-forward there, which also rebuilds the board), and read-only inspection (`git status|log|diff|show|worktree list`);
    - `git worktree add|remove|prune` and `git branch -D <merged branch>`;
    - `z-nile/setup.sh`, once, when bootstrapping a new machine (SETUP.md);
-   - `run` and `reap`, which touch no repository (`./zn run` runs a bounded command, only a command that is itself allowed there; `./zn reap` stops this user's leaked processes), and `replace-file` and `wrap`, which work in the caller's folder like `run` (`./zn replace-file <dest> [<src>]` replaces one file by rename, only a file that may itself be written there, such as one under `.cache/`; `./zn wrap -- git|gh` is what `z-nile/bin/git` and `z-nile/bin/gh` run in a dispatched step, only a git or gh command that is itself allowed there);
+   - `run`, `reap` and `hook`, which touch no repository (`./zn run` runs a bounded command, only a command that is itself allowed there; `./zn reap` stops this user's leaked processes; `./zn hook <pre-bash|post-edit|post-steps|session-end>` runs the compiled Go agent hook subcommands in the caller's folder), and `replace-file` and `wrap`, which work in the caller's folder like `run` (`./zn replace-file <dest> [<src>]` replaces one file by rename, only a file that may itself be written there, such as one under `.cache/`; `./zn wrap -- git|gh` is what `z-nile/bin/git` and `z-nile/bin/gh` run in a dispatched step, only a git or gh command that is itself allowed there);
    - `./zn ready` and `stop`, which publish to `origin/main`, fast-forward it there; `ready` writes the ignored `<root>/rafts/active/<R-id>/prompt.md` beside the raft and `stop` removes it;
    - `./zn dispatch` (Dispatch, below), which runs every step in a worktree of its own and writes only the ignored run state in `.cache/dispatch/`;
    - `./zn approve` in its walkthrough forms (a scope, `--walk`, `--queue`, `--apply`; `--ruling` writes one file in the run), which write only the ignored run folder `.cache/approve/<run>/` and publish an approval from a scratch worktree like the single-ticket form;
@@ -187,6 +187,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
 - `./zn compact [--force]`
 - `./zn remap`
 - `./zn run [--time S] [--cpu S] -- <command>`, `./zn reap [--dry-run]`
+- `./zn hook <pre-bash|post-edit|post-steps|session-end>` (compiled Go agent hook subcommands invoked by `scripts/hooks/*.sh` without spawning `lune` or `perl`, outside the front door)
 - `./zn replace-file [--] <dest> [<src>]` (replaces `<dest>` by rename with `<src>` or stdin, never writing through a link; the check scripts' atomic writes under `.cache/`)
 - `./zn wrap -- git|gh <args>...` (the dispatched step's git and gh rules: `z-nile/bin/git` and `z-nile/bin/gh` run it, The wrapper below)
 - `./zn live pool-exec`, `./zn live pool-status [--autostart]`, `./zn live pool-drain [--checkout DIR] [--kind spec|signal]` (macOS-only bounded pre-jailed CoW test worker pool under `znlive`, f0616; pools only `tests/run`, `go test`, and `*.test`, never general shell commands; `ZN_TEST_POOL=off` disables)

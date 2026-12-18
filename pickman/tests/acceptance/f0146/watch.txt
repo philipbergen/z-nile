@@ -6,5 +6,6 @@ pickman/src/shared/Logic/Pad/init.luau
 pickman/src/shared/Logic/Session/init.luau
 pickman/src/shared/Logic/View/init.luau
 pickman/tests/lib/fakeengine.luau
+pickman/tests/lib/layout.luau
 pickman/tests/lib/place.luau
 pickman/tests/lib/t.luau

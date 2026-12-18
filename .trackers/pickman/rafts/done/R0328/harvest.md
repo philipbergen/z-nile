@@ -1,0 +1,4 @@
+- final-review-001 F1 (erred z-design): one-off: the design ran the selector over the touched paths, not over what a later change to the new test helper selects
+- final-review-001 F2 (erred z-design): one-off: the design and skill said the helper reads the project file once, while the prototype read it on every call
+- note AC4 applied another ticket's experiment patch that c0524 had made unappliable between prep and execution, so the dead hunk was dropped (erred z-design): one-off: a sequestered check depended on a patch of files another landing raft was deleting
+- final-review-002 F1 (erred zz-review): one-off: round 1's recommendation used the fake engine's selection as a proxy for the specs that load it, which missed one with an incomplete watch

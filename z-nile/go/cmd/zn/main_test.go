@@ -457,3 +457,153 @@ func TestWorkUIOpenAppRefusesDotTestLiveBin(t *testing.T) {
 		}
 	}
 }
+
+func makeMainGitStub(t *testing.T, root, logFile string, failing bool) string {
+	t.Helper()
+	stubDir := filepath.Join(root, "git-stub")
+	if err := os.MkdirAll(stubDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	if failing {
+		body = fmt.Sprintf("#!/bin/sh\nprintf 'GIT:%%s\\n' \"$*\" >> '%s'\nexit 99\n", logFile)
+	} else {
+		realGit := gitx.PreferRealGit("/usr/bin/git")
+		if _, err := os.Stat(realGit); err != nil {
+			realGit = "/usr/bin/git"
+		}
+		body = fmt.Sprintf("#!/bin/sh\nprintf 'GIT:%%s\\n' \"$*\" >> '%s'\nexec '%s' \"$@\"\n", logFile, realGit)
+	}
+	if err := os.WriteFile(filepath.Join(stubDir, "git"), []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return stubDir
+}
+
+func TestGitRepoTopNoGitSpawn(t *testing.T) {
+	t.Parallel()
+	root := resolved(t)
+	repo := filepath.Join(root, "repo")
+	if err := os.MkdirAll(filepath.Join(repo, "sub", "leaf"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, repo, "init", "-q", "-b", "main")
+	write(t, filepath.Join(repo, "a.txt"), "x\n")
+	gitOut(t, repo, "add", "a.txt")
+	gitOut(t, repo, "commit", "-q", "-m", "seed")
+
+	logFile := filepath.Join(root, "git.log")
+	stubDir := makeMainGitStub(t, root, logFile, true)
+	env := []string{"PATH=" + stubDir + ":/usr/bin:/bin", "GIT_CEILING_DIRECTORIES=" + root}
+
+	top, rel, ok := gitRepoTop(filepath.Join(repo, "sub", "leaf"), env)
+	if !ok || top != repo || rel != "sub/leaf" {
+		t.Fatalf("gitRepoTop(sub/leaf) = (%q, %q, %v), want (%q, %q, true)", top, rel, ok, repo, "sub/leaf")
+	}
+	top, rel, ok = gitRepoTop(repo, env)
+	if !ok || top != repo || rel != "" {
+		t.Fatalf("gitRepoTop(repo) = (%q, %q, %v), want (%q, \"\", true)", top, rel, ok, repo)
+	}
+	outside := filepath.Join(root, "outside")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := gitRepoTop(outside, env); ok {
+		t.Fatal("gitRepoTop(outside) unexpectedly succeeded")
+	}
+	if b, err := os.ReadFile(logFile); err == nil && len(b) > 0 {
+		t.Fatalf("gitRepoTop spawned git:\n%s", string(b))
+	}
+}
+
+func TestGitCommonDirNoGitSpawn(t *testing.T) {
+	t.Parallel()
+	root := resolved(t)
+	repo := filepath.Join(root, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, repo, "init", "-q", "-b", "main")
+	write(t, filepath.Join(repo, "a.txt"), "x\n")
+	gitOut(t, repo, "add", "a.txt")
+	gitOut(t, repo, "commit", "-q", "-m", "seed")
+	wt := filepath.Join(root, "wt")
+	gitOut(t, repo, "worktree", "add", "-q", "--detach", wt)
+
+	logFile := filepath.Join(root, "git.log")
+	stubDir := makeMainGitStub(t, root, logFile, true)
+	env := []string{"PATH=" + stubDir + ":/usr/bin:/bin", "GIT_CEILING_DIRECTORIES=" + root}
+
+	got := gitCommonDir(wt, env)
+	want := filepath.Join(repo, ".git")
+	if got != want {
+		t.Fatalf("gitCommonDir(wt) = %q, want %q", got, want)
+	}
+	if b, err := os.ReadFile(logFile); err == nil && len(b) > 0 {
+		t.Fatalf("gitCommonDir spawned git:\n%s", string(b))
+	}
+}
+
+func TestGitCommonDirAsksGitOnUnknown(t *testing.T) {
+	t.Parallel()
+	root := resolved(t)
+	repo := filepath.Join(root, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, repo, "init", "-q", "-b", "main")
+	write(t, filepath.Join(repo, "a.txt"), "x\n")
+	gitOut(t, repo, "add", "a.txt")
+	gitOut(t, repo, "commit", "-q", "-m", "seed")
+	moved := filepath.Join(root, "real-git")
+	if err := os.Rename(filepath.Join(repo, ".git"), moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(moved, filepath.Join(repo, ".git")); err != nil {
+		t.Fatal(err)
+	}
+
+	logFile := filepath.Join(root, "git.log")
+	stubDir := makeMainGitStub(t, root, logFile, false)
+	env := []string{"PATH=" + stubDir + ":/usr/bin:/bin"}
+
+	got := gitCommonDir(repo, env)
+	if got != moved {
+		t.Fatalf("gitCommonDir(symlinked .git) = %q, want %q", got, moved)
+	}
+	b, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("expected git stub log: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 1 || !strings.Contains(lines[0], "rev-parse") {
+		t.Fatalf("expected 1 git rev-parse call, got %d:\n%s", len(lines), string(b))
+	}
+}
+
+func TestGitCommonDirStandaloneBareRepo(t *testing.T) {
+	t.Parallel()
+	root := resolved(t)
+	bare := filepath.Join(root, "bare.git")
+	if err := os.MkdirAll(bare, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, bare, "init", "-q", "--bare")
+
+	logFile := filepath.Join(root, "git.log")
+	stubDir := makeMainGitStub(t, root, logFile, false)
+	env := []string{"PATH=" + stubDir + ":/usr/bin:/bin"}
+
+	got := gitCommonDir(bare, env)
+	if got != bare {
+		t.Fatalf("gitCommonDir(bare.git) = %q, want %q", got, bare)
+	}
+	b, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("expected git stub log: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 1 || !strings.Contains(lines[0], "rev-parse") {
+		t.Fatalf("expected 1 git rev-parse call for bare.git, got %d:\n%s", len(lines), string(b))
+	}
+}

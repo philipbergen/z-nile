@@ -3,13 +3,15 @@
 -- The real Submits source runs here on a small stub `game` (BindToClose only) with a stub HiscoreStore: its
 -- public table is exactly ready, step, pending and close. It never references Hiscores.onAgain, and no
 -- server source defines or calls a play-again hook any more. (AC2, onAgain staying, is onagain.spec.)
+-- c0650: Submits requires Hiscores by the prefix of Pickman's layout (tests/lib/layout.luau), before and after f0568.
 local Hiscores = require("@logic/Hiscores")
 local fs = require("@lune/fs")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local t = require("@tests/lib/t")
 
 local SUBMITS = "src/server/Submits.luau"
-local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
+local LOGIC = layout.get().logic
 
 local function source(path: string): string
 	return string.gsub(fs.readFile(path), "%-%-[^\n]*", "")

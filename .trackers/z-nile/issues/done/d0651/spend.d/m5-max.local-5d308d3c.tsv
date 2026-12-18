@@ -1,0 +1,37 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 05:32	d0651: implement wrapper exclusion and self-recursion guards	641	6	build							tokens,wall,cpu,ai
+2026-12-18 05:32	1 spec	0	0	test			16.673	3.127		16.673	tokens,ai
+2026-12-18 05:32	1 spec	0	0	test			5.887	2.368		5.887	tokens,ai
+2026-12-18 05:32	1 spec	0	0	test			7.755	2.366		7.755	tokens,ai
+2026-12-18 05:36	static	0	0	test			176.722	15.845		176.722	tokens,ai
+2026-12-18 05:37	2 runs	0	0	other			4.554	0.231			tokens,ai
+2026-12-18 05:37	d0651: watch wrapperbin.go and self.go in live-cli.watch.txt	2	0	build							tokens,wall,cpu,ai
+2026-12-18 07:01	1 spec	0	0	test			68.922	5.119		68.922	tokens,ai
+2026-12-18 07:02	1 spec	0	0	test			10.204	3.614		10.204	tokens,ai
+2026-12-18 07:02	1 spec	0	0	test			16.108	4.058		16.108	tokens,ai
+2026-12-18 07:07	static	0	0	test			247.956	9.128		247.956	tokens,ai
+2026-12-18 07:07	1 spec	0	0	test			6.512	3.858		6.512	tokens,ai
+2026-12-18 07:07	1 spec	0	0	test			6.221	3.600		6.221	tokens,ai
+2026-12-18 07:07	1 spec	0	0	test			4.553	3.007		4.553	tokens,ai
+2026-12-18 07:07	1 spec	0	0	test			7.644	3.333		7.644	tokens,ai
+2026-12-18 07:08	3 specs	0	0	test			30.188	3.214		30.188	tokens,ai
+2026-12-18 07:08	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=6362170 in=6078417 out=283753	0	0	build	6362170	gemini-4-neon-high					wall,cpu,ai
+2026-12-18 07:08	2 specs	0	0	test			7.240	3.258		7.240	tokens,ai
+2026-12-18 07:23	affected	0	0	test			555.184	18.056		555.184	tokens,ai
+2026-12-18 07:23	affected	0	0	test			1.859	2.118		1.859	tokens,ai
+2026-12-18 07:23	2 specs	0	0	test			2.908	1.989		2.908	tokens,ai
+2026-12-18 07:24	1 spec	0	0	test			27.893	3.373		27.893	tokens,ai
+2026-12-18 07:24	1 spec	0	0	test			6.304	2.396		6.304	tokens,ai
+2026-12-18 07:24	1 spec	0	0	test			10.435	2.851		10.435	tokens,ai
+2026-12-18 07:27	7 specs	0	0	test			58.056	2.955		58.056	tokens,ai
+2026-12-18 07:27	2 specs	0	0	test			4.422	2.401		4.422	tokens,ai
+2026-12-18 07:35	1 spec	0	0	test			4.727	1.708		4.727	tokens,ai
+2026-12-18 07:40	1 spec	0	0	test			29.242	3.549		29.242	tokens,ai
+2026-12-18 07:40	1 spec	0	0	test			8.438	2.962		8.438	tokens,ai
+2026-12-18 07:40	1 spec	0	0	test			11.283	2.965		11.283	tokens,ai
+2026-12-18 07:41	affected	0	0	test			3.769	3.643		3.769	tokens,ai
+2026-12-18 07:41	3 specs	0	0	test			14.823	2.230		14.823	tokens,ai
+2026-12-18 07:39	1 run	0	0	other			0.141	0.090			tokens,ai
+2026-12-18 07:43	R0330: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-18 07:50	affected	0	0	test			401.050	23.786		401.050	tokens,ai
+2026-12-18 07:50	R0330: bind d0651	643	6	deliver	6477427	gemini-4-neon-high					wall,cpu,ai

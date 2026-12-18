@@ -14,6 +14,9 @@
 -- run `pin.digest` on the file's text. On a failure, titles.spec and guards.spec say which case moved or which guard
 -- went, and a diff against narrowing.patch (and, for f0026's adapters.spec, c0380's prototype.patch) shows the rest;
 -- this file says that nothing else did.
+-- c0650: both files are narrowed again for Pickman's layout (tests/lib/layout.luau: the Logic prefix, the remotes and
+-- the entries, before and after f0568), so D24 and D26 are the digests of that narrowing (c0650
+-- experiments/prototype.patch) on top of the ones above.
 local fs = require("@lune/fs")
 local pin = require("@tests/lib/pin")
 local renamed = require("@tests/lib/renamed")
@@ -24,10 +27,10 @@ local ROOT = "tests/" .. "acceptance/"
 local F24 = ROOT .. renamed.id("f0024") .. "/adapter.spec.luau"
 local F26 = ROOT .. renamed.id("f0026") .. "/adapters.spec.luau"
 
-local D24 = "7f791c55bab7441df495cc59a1ed1989ff6daa6494e0719e748ef38bd66b992b"
+local D24 = "3ed3fe39959ff7ff3206ffb6d572a77fe8ee08e8943fd0e87d1804fb7575848f"
 -- c0380: f0026 adapters pins its three board texts up to the level (f0186 adds the revives after it); D26 is the
 -- digest of that narrowing (c0380 experiments/prototype.patch)
-local D26 = "74cf2df8cb0b8ff0c468090186df3ea97447a1be72c1074756d8cfbe5a23651f"
+local D26 = "7393549f63c7da3a885b7edcd1ffb903be8e16d483cbfc2f6cb3c72e85c04bfe"
 
 local function exactly24(text: string): boolean
 	return pin.digest(text) == D24

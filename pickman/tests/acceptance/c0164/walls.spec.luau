@@ -6,6 +6,8 @@
 -- carrying every other frame field and checks that MazeView.edible and DangerHud.wallState get the frame's edible state and flash
 -- once every frame. views.spec and the narrowed main-walls.spec are pinned whole: the SHA-256 of its exact text with item ids masked and line endings
 -- made LF (lesson zz-test/narrowing-pins-the-whole-file), so nothing else in f0126's file moves.
+-- c0650: both files are narrowed again for Pickman's layout (tests/lib/layout.luau: the client entry is Main, or after
+-- f0568 the client's init module, whose frame handler sits one block in), so both digests move with that narrowing.
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
@@ -13,8 +15,8 @@ local views: any = require("@tests/acceptance/f0126/views.spec")
 
 local VIEWS = "tests/acceptance/f0126/views.spec.luau"
 local WALLS = "tests/place/main-walls.spec.luau"
-local WALLS_SHA = "62c230cca653e82bd9aa4891fafefe643b686d7b332c9de6ca8d01ee5175e1cb"
-local SHA = "1d86569120dd8c67e398c256736534ba9e87ef9ca8bbae81680ebdfaab094dcd"
+local WALLS_SHA = "229f7a0a301e9e3e32012c7adf35c47136e765947679958b82231f9451d988f0"
+local SHA = "4ec2ff8a6caa457f95fb7eb0e06e2a78df462fe153c35ec3b8e0657e9e722f82"
 local CASE =
 	"Main turns the walls and the radar green while the ghosts are edible, and blue again after, every frame"
 

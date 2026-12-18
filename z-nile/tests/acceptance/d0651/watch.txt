@@ -1,0 +1,10 @@
+z-nile/bin/gh
+z-nile/bin/git
+z-nile/go/internal/cmd/dispatch/guard_test.go
+z-nile/go/internal/cmd/dispatch/step.go
+z-nile/go/internal/cmd/guardutil/wrapperbin.go
+z-nile/go/internal/cmd/guardutil/wrapperbin_test.go
+z-nile/go/internal/cmd/wrap/wrap.go
+z-nile/go/internal/cmd/wrap/wrap_test.go
+z-nile/go/internal/wrapper/self.go
+z-nile/go/internal/wrapper/self_test.go

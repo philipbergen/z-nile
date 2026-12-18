@@ -4,8 +4,11 @@
 -- who leaves in the last life's dying pause, in an open continue offer or in a held one has their run end
 -- (Session.leave) and submitted exactly once within Hiscores.LEAVE_STEPS, carrying the lives lost; and HiscoreStore's
 -- real source writes a submit's lives into the stored row.
+-- c0650: the adapters are found in the server folder of Pickman's layout (tests/lib/layout.luau), their Logic is
+-- required by the layout's prefix and their remotes found where the layout keeps them, before and after f0568.
 local Hiscores = require("@logic/Hiscores")
 local Session = require("@logic/Session")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
@@ -21,9 +24,10 @@ local function sourceAt(path: { string }): string
 	return node.Source
 end
 
-local SESSIONS = sourceAt({ "ServerScriptService", "Server", "Sessions" })
-local SUBMITS = sourceAt({ "ServerScriptService", "Server", "Submits" })
-local HISCORE_STORE = sourceAt({ "ServerScriptService", "Server", "HiscoreStore" })
+local PICKMAN = layout.get()
+local SESSIONS = sourceAt(layout.under(PICKMAN.server, "Sessions"))
+local SUBMITS = sourceAt(layout.under(PICKMAN.server, "Submits"))
+local HISCORE_STORE = sourceAt(layout.under(PICKMAN.server, "HiscoreStore"))
 
 type Signal = { Connect: (any, (...any) -> ()) -> (), fire: (...any) -> () }
 local function signal(): Signal
@@ -41,7 +45,7 @@ local function signal(): Signal
 end
 
 local function logic(spec: string): any
-	local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+	local name = string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
 	return (require :: any)("@logic/" .. assert(name, spec))
 end
 
@@ -63,12 +67,12 @@ local function run(): Run
 	local services: { [string]: any } = {
 		Players = { PlayerRemoving = removing },
 		ReplicatedStorage = {
-			WaitForChild = function(_: any, _n: string): any
-				return {
+			WaitForChild = function(_: any, n: string): any
+				return layout.nest(PICKMAN, n, {
 					WaitForChild = function(_: any, name: string): any
 						return assert(remotes[name], name)
 					end,
-				}
+				})
 			end,
 		},
 		RunService = { Heartbeat = heartbeat },

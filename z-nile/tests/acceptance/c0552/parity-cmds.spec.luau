@@ -232,9 +232,22 @@ return t.spec("c0552 AC5: Wave B2 both-form CLI parity", function(it)
 			t.expect(okSpend.code).toBe(0)
 			t.expect(has(okSpend.stdout, "c0010 prep +0/-0 measured")).toBe(true)
 			t.expect(trim(fixture.git(origin, { "rev-parse", "main" }))).toBe(originTip)
-			local spendFiles = fs.readDir(`{wtDir}/.trackers/z-nile/issues/c0010/spend.d`)
-			t.expect(#spendFiles).toBe(1)
-			local spendTsv = fs.readFile(`{wtDir}/.trackers/z-nile/issues/c0010/spend.d/{spendFiles[1]}`)
+			-- c0637 override: the prep row is read from spend.d/ or from refs/zn/state/spend (f0617)
+			local spendDir = `{wtDir}/.trackers/z-nile/issues/c0010/spend.d`
+			local spendTsv: string
+			if fs.isDir(spendDir) then
+				local spendFiles = fs.readDir(spendDir)
+				t.expect(#spendFiles).toBe(1)
+				spendTsv = fs.readFile(`{spendDir}/{spendFiles[1]}`)
+			else
+				t.expect(fixture.git(origin, { "for-each-ref", "refs/zn/state/spend" })).toBe("")
+				local names =
+					fixture.git(wtDir, { "ls-tree", "--name-only", "refs/zn/state/spend", "items/c0010/" })
+				t.expect(names ~= "").toBe(true)
+				local busFiles = string.split(names, "\n")
+				t.expect(#busFiles).toBe(1)
+				spendTsv = fixture.git(wtDir, { "show", `refs/zn/state/spend:{busFiles[1]}` })
+			end
 			t.expect(has(spendTsv, "\tparity-run\t0\t0\ttest\t")).toBe(true)
 			t.expect(
 				has(

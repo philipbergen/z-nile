@@ -5,14 +5,19 @@
 -- stored best when a run reaches a new level; Sessions makes each session with the start Sessions.starts gives and
 -- hands every step's events to its listeners. Server authority: the start a run plays is the store's, never the
 -- client's (the client's request only reaches the lobby's choice, which Best.choose bounds by the stored best).
+-- c0650: the game place's adapters and server entry (Main, or f0568's init module) are found where Pickman's layout
+-- keeps them (tests/lib/layout.luau), their Logic is served under the layout's prefix besides the lobby's, their
+-- remotes are asked for where the layout keeps them, and f0568's entry hands Bests the host's onAdmit (f0568 R6).
 local Best = require("@logic/Best")
 local Session = require("@logic/Session")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local lobby = place.load("lobby.project.json")
 local gamePlace = place.load()
+local PICKMAN = layout.get()
 
 local function sourceOf(root: any, path: { string }): string
 	local node: any = root
@@ -126,6 +131,7 @@ local function engine(extra: { [string]: any }?): Engine
 		},
 		require = function(path: string): any
 			local feature = string.match(path, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+				or string.match(path, `^{PICKMAN.logic}([%w_]+)$`)
 			assert(feature, `the adapter requires {path}`)
 			return (require :: any)("@logic/" .. feature)
 		end,
@@ -151,8 +157,8 @@ local function load(e: Engine, source: string, name: string): any
 end
 
 local LOBBY_BESTS = { "ServerScriptService", "Lobby", "Bests" }
-local GAME_BESTS = { "ServerScriptService", "Server", "Bests" }
-local SESSIONS = { "ServerScriptService", "Server", "Sessions" }
+local GAME_BESTS = layout.under(PICKMAN.server, "Bests")
+local SESSIONS = layout.under(PICKMAN.server, "Sessions")
 
 return t.spec("f0148 the server adapters", function(it)
 	-- the lobby -------------------------------------------------------------------------------------------------------
@@ -352,12 +358,12 @@ return t.spec("f0148 the server adapters", function(it)
 		local e = engine({
 			ReplicatedStorage = {
 				WaitForChild = function(_: any, n: string): any
-					assert(n == "Remotes", n)
-					return {
+					assert(n == (if PICKMAN.namespaced then "Pickman" else "Remotes"), n)
+					return layout.nest(PICKMAN, n, {
 						WaitForChild = function(_: any, r: string): any
 							return assert(remotes[r], r)
 						end,
-					}
+					})
 				end,
 			},
 			RunService = { Heartbeat = heartbeat },
@@ -519,9 +525,9 @@ return t.spec("f0148 the server adapters", function(it)
 					{ "Bests%.start%(%)", "%.choosing%(%s*Bests%.choose%s*%)", 'Starts"?%)?%.start%(' }
 				)
 			).toBe(true)
-			local gameMain = code(gamePlace, { "ServerScriptService", "Server", "Main" })
+			local gameMain = code(gamePlace, PICKMAN.serverMain)
 			t.expect(order(gameMain, {
-				"Bests%.start%(%)",
+				if PICKMAN.namespaced then "Bests%.start%(%s*context%.onAdmit%s*%)" else "Bests%.start%(%)",
 				"Sessions%.starts%(%s*Bests%.startOf%s*%)",
 				"Sessions%.listen%(%s*Bests%.reached%s*%)",
 				"Sessions%.start%(",

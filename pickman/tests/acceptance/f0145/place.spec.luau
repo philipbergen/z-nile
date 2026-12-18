@@ -9,11 +9,16 @@
 -- c0202 moved paid play into the arcade library; c0202's own place.spec pins that).
 -- Source pins read with comments removed; what they leave to the adapters' running cases (AC5) and to OC1 and OC2:
 -- everything the adapters do.
+-- c0650: the game place's entries (Main, or f0568's init modules), its client folder and its remotes are found where
+-- Pickman's layout keeps them (tests/lib/layout.luau); f0568's server entry hands Continues the host's admission too
+-- (f0568 R6), its client entry is checked with the client's adapters, and its Logic root is named among the needles.
 local fs = require("@lune/fs")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
+local PICKMAN = layout.get()
 local lobbyPlace = place.load("lobby.project.json")
 
 local function source(root: any, path: { string }): string
@@ -29,9 +34,9 @@ local function has(src: string, needle: string): boolean
 	return string.find(src, needle, 1, true) ~= nil
 end
 
-local function remoteNames(root: any): { string }
+local function remoteNames(root: any, path: { string }): { string }
 	local names = {}
-	for _, r in root.ReplicatedStorage.Remotes:GetChildren() do
+	for _, r in layout.find(root, path):GetChildren() do
 		table.insert(names, r.Name)
 	end
 	table.sort(names)
@@ -42,15 +47,17 @@ return t.spec("f0145 the places and the documents", function(it)
 	it(
 		"the game server hands Continues to Sessions.made before Sessions starts; the client boots OfferView and shows it each frame",
 		function()
-			local server = source(gamePlace, { "ServerScriptService", "Server", "Main" })
+			local server = source(gamePlace, PICKMAN.serverMain)
 			-- an inline require or a local bound to it (f0148 owns the rest of this Main and its order)
 			local made = string.find(
 				server,
-				'Sessions%.made%(%s*[%w_%.%(%)"/]-Continues"?%)?%.start%(%s*Sessions%.session%s*%)%s*%)'
+				if PICKMAN.namespaced
+					then 'Sessions%.made%(%s*[%w_%.%(%)"/@]-Continues"?%)?%.start%(%s*Sessions%.session%s*,%s*context%.admitted%s*%)%s*%)'
+					else 'Sessions%.made%(%s*[%w_%.%(%)"/]-Continues"?%)?%.start%(%s*Sessions%.session%s*%)%s*%)'
 			)
 			local start = string.find(server, "Sessions%.start%(")
 			t.expect(made ~= nil and start ~= nil and (made :: number) < (start :: number)).toBe(true)
-			local client = source(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "Main" })
+			local client = source(gamePlace, PICKMAN.clientMain)
 			t.expect(string.find(client, "OfferView%.start%(%)") ~= nil).toBe(true)
 			t.expect(string.find(client, "OfferView%.show%(%s*overlay%s*%)") ~= nil).toBe(true)
 		end
@@ -76,7 +83,7 @@ return t.spec("f0145 the places and the documents", function(it)
 	it("no client script requires Purchases; both places keep their remote lists", function()
 		for _, spot in
 			{
-				{ gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client" } },
+				{ gamePlace, PICKMAN.client },
 				{ lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby" } },
 			} :: { any }
 		do
@@ -84,12 +91,19 @@ return t.spec("f0145 the places and the documents", function(it)
 			for _, part in spot[2] do
 				node = node:FindFirstChild(part)
 			end
-			for _, script in node:GetChildren() do
+			local scripts = node:GetChildren()
+			if node.ClassName == "ModuleScript" then -- f0568's client folder is its init module
+				table.insert(scripts, node)
+			end
+			for _, script in scripts do
 				t.expect(has(script.Source, "Shared/Purchases")).toBe(false)
+				t.expect(has(script.Source, `{PICKMAN.root}/Purchases`)).toBe(false)
 			end
 		end
-		t.expect(remoteNames(gamePlace)).toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
-		t.expect(remoteNames(lobbyPlace)).toEqual({ "StartGame", "Status" })
+		t.expect(remoteNames(gamePlace, PICKMAN.remotes))
+			.toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
+		t.expect(remoteNames(lobbyPlace, { "ReplicatedStorage", "Remotes" }))
+			.toEqual({ "StartGame", "Status" })
 	end)
 
 	it("game-design.md states the paid play; architecture.md declares Pay and Lobby -> Pay", function()

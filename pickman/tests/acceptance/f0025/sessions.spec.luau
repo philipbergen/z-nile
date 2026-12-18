@@ -5,16 +5,21 @@
 -- the player is still in the game, and parks a departed session until the runs let it go. Submits turns those
 -- events into one HiscoreStore.submit per run through Hiscores. Sessions requires only Maze and Session, so
 -- f0065's boot of it (no runs) behaves as today. Session itself is a spy here: its step returns scripted events.
+-- c0650: the Logic prefix, the remotes folder and the server entry (Main, or f0568's init module, which starts Sessions
+-- with Submits and the host's admission, f0568 R6) follow Pickman's layout (tests/lib/layout.luau), before and after
+-- f0568.
 local Hiscores = require("@logic/Hiscores")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
 local fs = require("@lune/fs")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local t = require("@tests/lib/t")
 
 local SESSIONS = "src/server/Sessions.luau"
 local SUBMITS = "src/server/Submits.luau"
-local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
+local PICKMAN = layout.get()
+local LOGIC = PICKMAN.logic
 local ONE = 1 / Session.STEP_RATE
 
 local function source(path: string): string
@@ -118,7 +123,11 @@ local function world(runs: string): World
 	w.playersService = { PlayerRemoving = signal(), PlayerAdded = signal() }
 	local services: { [string]: any } = {
 		Players = w.playersService,
-		ReplicatedStorage = folder({ Remotes = folder(w.remotes) }),
+		ReplicatedStorage = folder(
+			if PICKMAN.namespaced
+				then { Pickman = folder({ Remotes = folder(w.remotes) }) }
+				else { Remotes = folder(w.remotes) }
+		),
 		RunService = { Heartbeat = w.heartbeat },
 	}
 	local spy = setmetatable({
@@ -341,8 +350,10 @@ return t.spec("f0025 Sessions wiring", function(it)
 	end)
 
 	it("the server's Main starts Sessions with Submits as its runs", function()
-		local main = source("src/server/Main.server.luau")
-		local call = "%.start%(%s*" .. "req" .. 'uire%(%s*"%./Submits"%s*%)%s*%)'
+		local main = source(PICKMAN.serverMainFile)
+		local call = if PICKMAN.namespaced
+			then "%.start%(%s*" .. "req" .. 'uire%(%s*"@self/Submits"%s*%)%s*,%s*context%.admitted%s*%)'
+			else "%.start%(%s*" .. "req" .. 'uire%(%s*"%./Submits"%s*%)%s*%)'
 		t.expect(string.find(main, call) ~= nil).toBe(true)
 	end)
 

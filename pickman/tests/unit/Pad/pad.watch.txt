@@ -1,3 +1,4 @@
 pickman/src/shared/Logic/Pad/init.luau
 pickman/tests/lib/fakeengine.luau
+pickman/tests/lib/layout.luau
 pickman/tests/lib/t.luau

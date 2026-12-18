@@ -173,6 +173,7 @@ On 2026-09-30 two suites in one worktree deleted each other's fixtures. Fixture 
 - **If the tripwire fires**, or the shared remotes, branches, worktrees or identity look wrong: stop, post `BLOCKED:` with the output, and never repair the shared repository yourself. Every worktree and session shares it.
 
 ## Hooks (Claude Code only)
+- The four wrappers (`scripts/hooks/{pre-bash,post-edit,post-steps,session-end}.sh`) route to compiled Go `zn hook <name>` (preferring `<checkout>/.cache/bin/zn` without rebuilding, else `./zn`) with no `lune`, `perl` or `git`. `zn list` caches unchanged document frontmatter in `.cache/zn/list-front.v1` (validated by inode, size, mtime and ctime, never following symlinks, ignored on error).
 - After every `.luau` edit: stylua formats the file and selene lints it.
 - Before every Bash or Monitor call (PreToolUse, `scripts/hooks/pre-bash.sh`): an interpreter with no time limit, inline Python that loops or starts an untimed process, a `while`/`until` loop, a follow (`tail -f`, `watch`), a job started with `&` and not waited for, and a background call with anything unbounded in it, are refused, naming the wrapper.
 - At the end of a session (SessionEnd, `scripts/hooks/session-end.sh`): `./zn reap --session-end` stops what the session left running.

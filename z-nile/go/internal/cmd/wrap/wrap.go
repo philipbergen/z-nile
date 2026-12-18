@@ -71,7 +71,12 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		_, _ = fmt.Fprintf(stderr, "%s (z-nile wrapper): the real %s is not known (run under ./zn dispatch)\n", name, name)
 		return 2
 	}
-	t := &tool{ctx: ctx, env: env, name: name, real: real, dir: filepath.Join(env.RepoRoot, env.RelCwd), stderr: stderr}
+	dir := filepath.Join(env.RepoRoot, env.RelCwd)
+	if why := guardutil.CheckWrapperTool(dir, real); why != "" {
+		_, _ = fmt.Fprintf(stderr, "%s (z-nile wrapper): %s (%s) %s\n", name, key, real, why)
+		return 2
+	}
+	t := &tool{ctx: ctx, env: env, name: name, real: real, dir: dir, stderr: stderr}
 	var d wrapper.Decision
 	if name == "git" {
 		d = t.decideGit(args)

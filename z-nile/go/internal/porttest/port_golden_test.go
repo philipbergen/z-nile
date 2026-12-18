@@ -22,10 +22,10 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
-
-	"znile/internal/gitx"
+	"unsafe"
 )
 
 // portHome is the z-nile home this module lies in: the folder whose go/ it is. Fixtures, the binary and the files a
@@ -33,6 +33,7 @@ import (
 // beside it, under the checkout's .cache) runs whole inside the copy.
 func portHome(t testing.TB) string {
 	t.Helper()
+	// affected: z-nile/lib, z-nile/bin, z-nile/vendor, z-nile/templates
 	dir, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +55,7 @@ func portHome(t testing.TB) string {
 // portTop is the checkout this file lies in (TestPortBothForms alone: it runs both forms on the checkout itself).
 func portTop(t testing.TB) string {
 	t.Helper()
+	// affected: z-nile/lib, z-nile/bin, z-nile/vendor, z-nile/templates
 	dir, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -76,6 +78,10 @@ var (
 	portBuild    sync.Once
 	portBuilt    string
 	portBuildErr error
+
+	portTplOnce sync.Once
+	portTplDir  string
+	portTplErr  error
 )
 
 // portBin is the zn binary under test, built from the home's go/ into its .cache.
@@ -100,11 +106,16 @@ func portBin(t testing.TB, home string) string {
 	return portBuilt
 }
 
-// TestMain removes the binary portBin built.
+// TestMain removes the binary portBin built and the once-built fixture template.
 func TestMain(m *testing.M) {
 	code := m.Run()
 	if portBuilt != "" {
 		_ = os.Remove(portBuilt)
+	}
+	if portTplDir != "" {
+		for i := 0; i < 20 && os.RemoveAll(portTplDir) != nil; i++ {
+			time.Sleep(100 * time.Millisecond)
+		}
 	}
 	os.Exit(code)
 }
@@ -345,6 +356,132 @@ func (f *fx) git(dir string, args ...string) string {
 	return strings.TrimSpace(stdout.String())
 }
 
+const portMaxXcrunShimBytes = 1048576
+
+var (
+	portDarwinGitOnce  sync.Once
+	portDarwinGit      string
+	portDarwinGitCands = []string{
+		"/Library/Developer/CommandLineTools/usr/bin/git",
+		"/Applications/Xcode.app/Contents/Developer/usr/bin/git",
+	}
+)
+
+// portIsXcrunGitShim reports whether path is an executable regular file of 1..1048576 bytes containing Apple's xcrun shim markers.
+func portIsXcrunGitShim(path string) bool {
+	if path == "" {
+		return false
+	}
+	st, err := os.Stat(path)
+	if err != nil || !st.Mode().IsRegular() || st.Mode()&0o111 == 0 {
+		return false
+	}
+	sz := st.Size()
+	if sz < 1 || sz > portMaxXcrunShimBytes {
+		return false
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || len(raw) < 1 || len(raw) > portMaxXcrunShimBytes {
+		return false
+	}
+	return bytes.Contains(raw, []byte("libxcselect.dylib")) ||
+		bytes.Contains(raw, []byte("com.apple.dt.xcode_select.tool-shim"))
+}
+
+func portIsRealNonShimGit(path string) bool {
+	if path == "" {
+		return false
+	}
+	st, err := os.Stat(path)
+	if err != nil || !st.Mode().IsRegular() || st.Mode()&0o111 == 0 {
+		return false
+	}
+	return !portIsXcrunGitShim(path)
+}
+
+func portRealDarwinGit() string {
+	portDarwinGitOnce.Do(func() {
+		if runtime.GOOS != "darwin" || !portIsXcrunGitShim("/usr/bin/git") {
+			return
+		}
+		for _, cand := range portDarwinGitCands {
+			if portIsRealNonShimGit(cand) {
+				portDarwinGit = cand
+				return
+			}
+		}
+	})
+	return portDarwinGit
+}
+
+func portNormPathDir(seg string) string {
+	if seg == "" {
+		return ""
+	}
+	trimmed := strings.TrimRight(seg, "/")
+	if trimmed == "" {
+		return "/"
+	}
+	return trimmed
+}
+
+func portPreferRealGit(gitPath string) string {
+	if runtime.GOOS != "darwin" || filepath.Clean(gitPath) != "/usr/bin/git" {
+		return gitPath
+	}
+	if real := portRealDarwinGit(); real != "" {
+		return real
+	}
+	return gitPath
+}
+
+func portPreferRealGitPath(pathEnv string) string {
+	if runtime.GOOS != "darwin" || pathEnv == "" {
+		return pathEnv
+	}
+	real := portRealDarwinGit()
+	if real == "" {
+		return pathEnv
+	}
+	sep := string(os.PathListSeparator)
+	segs := strings.Split(pathEnv, sep)
+	usrNorm := portNormPathDir("/usr/bin")
+	usrIdx := -1
+	for i, seg := range segs {
+		if portNormPathDir(seg) == usrNorm {
+			usrIdx = i
+			break
+		}
+	}
+	if usrIdx < 0 {
+		return pathEnv
+	}
+	for _, cand := range portDarwinGitCands {
+		cdir := portNormPathDir(filepath.Dir(cand))
+		for i := 0; i < usrIdx; i++ {
+			if portNormPathDir(segs[i]) == cdir && portIsRealNonShimGit(cand) {
+				return pathEnv
+			}
+		}
+	}
+	chosenDir := filepath.Dir(real)
+	chosenNorm := portNormPathDir(chosenDir)
+	out := make([]string, 0, len(segs)+1)
+	for i, seg := range segs {
+		switch {
+		case i == usrIdx:
+			out = append(out, chosenDir, seg)
+		case i > usrIdx:
+			if portNormPathDir(seg) != chosenNorm {
+				out = append(out, seg)
+			}
+		default:
+			out = append(out, seg)
+		}
+	}
+	return strings.Join(out, sep)
+}
+
 // portPath is PATH without the dispatcher's z-nile/bin wrappers, which refuse a fixture's push to its own main (the
 // same rule as internal/gittest: the real git runs only in folders inside checked).
 func portPath() []string {
@@ -354,24 +491,31 @@ func portPath() []string {
 			out = append(out, p)
 		}
 	}
-	rewritten := gitx.PreferRealGitPath(strings.Join(out, string(os.PathListSeparator)))
+	rewritten := portPreferRealGitPath(strings.Join(out, string(os.PathListSeparator)))
 	if rewritten == "" {
 		return out
 	}
 	return filepath.SplitList(rewritten)
 }
 
-// portGit is the first git on portPath.
-func portGit(t testing.TB) string {
-	t.Helper()
+func portGitPath() (string, error) {
 	for _, p := range portPath() {
 		file := filepath.Join(p, "git")
 		if st, err := os.Stat(file); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
-			return gitx.PreferRealGit(file)
+			return portPreferRealGit(file), nil
 		}
 	}
-	t.Fatal("no git on PATH")
-	return ""
+	return "", errors.New("no git on PATH")
+}
+
+// portGit is the first git on portPath.
+func portGit(t testing.TB) string {
+	t.Helper()
+	g, err := portGitPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
 }
 
 // inside stops a case whose path has left the fixture: nothing here may touch the real repository.
@@ -663,6 +807,363 @@ type portCase struct {
 	run  func(f *fx)
 }
 
+var portTplRewrites = []string{
+	"main/.git/config",
+	"main/.git/FETCH_HEAD",
+	"origin.git/config",
+	"other/.git/config",
+}
+
+func portInsideErr(top, path string) error {
+	root := filepath.Join(top, ".cache", "port") + string(os.PathSeparator)
+	if !strings.HasPrefix(filepath.Clean(path)+string(os.PathSeparator), root) || strings.Contains(path, "..") {
+		return fmt.Errorf("%s is outside %s", path, root)
+	}
+	return nil
+}
+
+func portWriteErr(top, path, text string) error {
+	if err := portInsideErr(top, path); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	mode := os.FileMode(0o644)
+	if strings.HasPrefix(text, "#!") {
+		mode = 0o755
+	}
+	return os.WriteFile(path, []byte(text), mode)
+}
+
+func portCopyFilesErr(top, dstMain, rel string, keep func(string) bool) error {
+	src := filepath.Join(top, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
+	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if d.IsDir() || !d.Type().IsRegular() || !keep(d.Name()) {
+			return nil
+		}
+		sub, err := filepath.Rel(top, p)
+		if err != nil {
+			return err
+		}
+		text, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return portWriteErr(top, filepath.Join(dstMain, "z-nile", sub), string(text))
+	})
+}
+
+func portTplEnv(top, base string) []string {
+	out := []string{}
+	fenced := os.Getenv("PICKMAN_FENCE_HOOKS") != ""
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		keep := strings.HasPrefix(name, "PICKMAN_FENCE_") || fenced && portFence.MatchString(name)
+		for _, p := range portPass {
+			keep = keep || name == p
+		}
+		if keep {
+			out = append(out, kv)
+		}
+	}
+	rokit := os.Getenv("ROKIT_ROOT")
+	if home, err := os.UserHomeDir(); rokit == "" && err == nil {
+		rokit = filepath.Join(home, ".rokit")
+	}
+	path := append([]string{filepath.Join(base, "bin")}, portPath()...)
+	home := filepath.Join(base, "home")
+	ceiling := filepath.Join(top, ".cache", "port")
+	if was := os.Getenv("GIT_CEILING_DIRECTORIES"); was != "" {
+		ceiling = was + ":" + ceiling
+	}
+	return append(out, "PATH="+strings.Join(path, ":"), "HOME="+home, "XDG_CONFIG_HOME="+home+"/.config", "ZN_CACHE="+home+"/.cache",
+		"ROKIT_ROOT="+rokit, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CEILING_DIRECTORIES="+ceiling, "GIT_TERMINAL_PROMPT=0",
+		"GIT_AUTHOR_NAME=port", "GIT_AUTHOR_EMAIL=port@example.invalid", "GIT_COMMITTER_NAME=port", "GIT_COMMITTER_EMAIL=port@example.invalid",
+		"ZN_LIVE=off", "PICKMAN_WATCH_NET=off", "FAKE_DIR="+filepath.Join(base, "fakes"), "ZN_AGENT_TOKEN_FILE="+filepath.Join(base, "token"))
+}
+
+func portGitErr(top, base, dir string, args ...string) error {
+	if err := portInsideErr(top, dir); err != nil {
+		return err
+	}
+	gitBin, err := portGitPath()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, gitBin, args...)
+	cmd.Dir = dir
+	cmd.Env = portTplEnv(top, base)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git %s in %s: %w\n%s", strings.Join(args, " "), dir, err, out)
+	}
+	return nil
+}
+
+func portAuditTemplate(tpl string) error {
+	allowed := make(map[string]bool, len(portTplRewrites))
+	for _, rel := range portTplRewrites {
+		allowed[rel] = true
+		p := filepath.Join(tpl, filepath.FromSlash(rel))
+		if _, err := os.Stat(p); err != nil {
+			return fmt.Errorf("porttest template missing expected rewrite file %s: %w", rel, err)
+		}
+	}
+	needles := []string{tpl}
+	if real, err := filepath.EvalSymlinks(tpl); err == nil && real != "" && real != tpl {
+		needles = append(needles, real)
+	}
+	var leaks []string
+	err := filepath.WalkDir(tpl, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (d.Name() == "objects" || d.Name() == "logs") {
+			return filepath.SkipDir
+		}
+		rel, err := filepath.Rel(tpl, p)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if d.Type()&os.ModeSymlink != 0 {
+			target, err := os.Readlink(p)
+			if err != nil {
+				return err
+			}
+			for _, needle := range needles {
+				if strings.Contains(target, needle) {
+					leaks = append(leaks, rel)
+					break
+				}
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() || allowed[rel] {
+			return nil
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		for _, needle := range needles {
+			if bytes.Contains(raw, []byte(needle)) {
+				leaks = append(leaks, rel)
+				break
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if len(leaks) > 0 {
+		sort.Strings(leaks)
+		return fmt.Errorf("porttest template leaks its path in unlisted files: %s", strings.Join(leaks, ", "))
+	}
+	return nil
+}
+
+func portBuildTemplate(top string) (string, error) {
+	tpl := filepath.Join(top, ".cache", "port", fmt.Sprintf("tpl-%d", os.Getpid()))
+	if err := portInsideErr(top, tpl); err != nil {
+		return "", err
+	}
+	if err := os.RemoveAll(tpl); err != nil {
+		return "", err
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			_ = os.RemoveAll(tpl)
+		}
+	}()
+	mainDir := filepath.Join(tpl, "main")
+	originDir := filepath.Join(tpl, "origin.git")
+	otherDir := filepath.Join(tpl, "other")
+	for _, d := range []string{mainDir, filepath.Join(tpl, "fakes"), filepath.Join(tpl, "home", ".config"), filepath.Join(tpl, "bin"), filepath.Join(tpl, "decoy")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return "", err
+		}
+	}
+	if err := portWriteErr(top, filepath.Join(tpl, "token"), "fake-agent-token\n"); err != nil {
+		return "", err
+	}
+	for _, name := range []string{"claude", "grok"} {
+		if err := portWriteErr(top, filepath.Join(tpl, "bin", name), portFake); err != nil {
+			return "", err
+		}
+	}
+	if err := portWriteErr(top, filepath.Join(tpl, "bin", "gh"), portGh); err != nil {
+		return "", err
+	}
+	for _, name := range []string{"open", "xdg-open"} {
+		if err := portWriteErr(top, filepath.Join(tpl, "bin", name), "#!/bin/sh\necho \"open $*\" >> \"$FAKE_DIR/log\"\n"); err != nil {
+			return "", err
+		}
+	}
+	if err := portWriteErr(top, filepath.Join(tpl, "decoy", "lune"), "#!/bin/sh\necho \"lune $*\" >> \"$FAKE_DIR/../fallback.log\"\nexit 97\n"); err != nil {
+		return "", err
+	}
+	if perl, err := exec.LookPath("perl"); err == nil {
+		if err := portWriteErr(top, filepath.Join(tpl, "decoy", "perl"), "#!/bin/sh\ncase \"$*\" in *z-nile/lib/*.pl*) echo \"perl $*\" >> \"$FAKE_DIR/../fallback.log\"; exit 97 ;; esac\nexec "+perl+" \"$@\"\n"); err != nil {
+			return "", err
+		}
+	}
+	for p, text := range portSeed() {
+		if err := portWriteErr(top, filepath.Join(mainDir, p), text); err != nil {
+			return "", err
+		}
+	}
+	for _, rel := range []string{"z-nile/lib", "z-nile/bin", "z-nile/vendor"} {
+		if err := portCopyFilesErr(top, mainDir, rel, func(name string) bool { return !strings.HasSuffix(name, ".luau") && !strings.HasSuffix(name, ".pl") }); err != nil {
+			return "", err
+		}
+	}
+	if err := portCopyFilesErr(top, mainDir, "z-nile/templates", func(name string) bool { return name == "board.html" }); err != nil {
+		return "", err
+	}
+	for _, tool := range []string{"git", "gh"} {
+		if err := portWriteErr(top, filepath.Join(mainDir, "z-nile", "bin", tool), "#!/bin/sh\nexec \"$ZN_REAL_"+strings.ToUpper(tool)+"\" \"$@\"\n"); err != nil {
+			return "", err
+		}
+	}
+	steps := []struct {
+		dir  string
+		args []string
+	}{
+		{mainDir, []string{"init", "-q", "-b", "main"}},
+		{mainDir, []string{"config", "user.name", "port"}},
+		{mainDir, []string{"config", "user.email", "port@example.invalid"}},
+		{mainDir, []string{"add", "-A"}},
+		{mainDir, []string{"commit", "-q", "-m", "seed"}},
+		{tpl, []string{"clone", "-q", "--bare", mainDir, originDir}},
+		{mainDir, []string{"remote", "add", "origin", originDir}},
+		{mainDir, []string{"fetch", "-q", "origin"}},
+		{mainDir, []string{"branch", "-q", "--set-upstream-to=origin/main", "main"}},
+		{tpl, []string{"clone", "-q", originDir, otherDir}},
+	}
+	for _, st := range steps {
+		if err := portGitErr(top, tpl, st.dir, st.args...); err != nil {
+			return "", err
+		}
+	}
+	if err := portAuditTemplate(tpl); err != nil {
+		return "", err
+	}
+	ok = true
+	return tpl, nil
+}
+
+func portTemplate(t testing.TB, top string) string {
+	t.Helper()
+	portTplOnce.Do(func() {
+		portTplDir, portTplErr = portBuildTemplate(top)
+	})
+	if portTplErr != nil {
+		t.Fatal(portTplErr)
+	}
+	return portTplDir
+}
+
+// portCloneDarwin clones src to dst via macOS APFS clonefileat(2) (syscall 462) with zero subprocesses.
+func portCloneDarwin(src, dst string) error {
+	if runtime.GOOS != "darwin" {
+		return errors.New("clonefileat is darwin-only")
+	}
+	s, err := syscall.BytePtrFromString(src)
+	if err != nil {
+		return err
+	}
+	d, err := syscall.BytePtrFromString(dst)
+	if err != nil {
+		return err
+	}
+	const (
+		atFDCWD        = -2
+		sysClonefileat = 462
+	)
+	cwd := atFDCWD
+	_, _, errno := syscall.Syscall6(sysClonefileat, uintptr(cwd), uintptr(unsafe.Pointer(s)), uintptr(cwd), uintptr(unsafe.Pointer(d)), 0, 0)
+	if errno != 0 {
+		return errno
+	}
+	return nil
+}
+
+func portCopyTree(src, dst string) error {
+	if _, err := os.Lstat(dst); err == nil {
+		return fmt.Errorf("portCopyTree: %s already exists", dst)
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	if runtime.GOOS == "darwin" {
+		if err := portCloneDarwin(src, dst); err == nil {
+			return nil
+		}
+		_ = os.RemoveAll(dst)
+	}
+	if runtime.GOOS == "linux" {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		cmd := exec.CommandContext(ctx, "cp", "-a", "--reflink=auto", src, dst)
+		err := cmd.Run()
+		cancel()
+		if err == nil {
+			return nil
+		}
+		_ = os.RemoveAll(dst)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "cp", "-Rp", src, dst)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		_ = os.RemoveAll(dst)
+		return fmt.Errorf("cp -Rp %s %s: %w\n%s", src, dst, err, out)
+	}
+	return nil
+}
+
+func portRewriteTemplate(tpl, dst string) error {
+	needles := []string{tpl}
+	if real, err := filepath.EvalSymlinks(tpl); err == nil && real != "" && real != tpl {
+		if len(real) > len(tpl) {
+			needles = []string{real, tpl}
+		} else {
+			needles = []string{tpl, real}
+		}
+	}
+	for _, rel := range portTplRewrites {
+		p := filepath.Join(dst, filepath.FromSlash(rel))
+		st, err := os.Stat(p)
+		if err != nil {
+			return err
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		text := string(raw)
+		for _, needle := range needles {
+			text = strings.ReplaceAll(text, needle, dst)
+		}
+		if err := os.WriteFile(p, []byte(text), st.Mode().Perm()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func newFx(t *testing.T, c portCase, luau string) *fx {
 	t.Helper()
 	top := portHome(t)
@@ -678,6 +1179,7 @@ func newFx(t *testing.T, c portCase, luau string) *fx {
 		f.bin = portBin(t, top)
 	}
 	f.inside(f.base)
+	tpl := portTemplate(t, top)
 	if err := os.RemoveAll(f.base); err != nil {
 		t.Fatal(err)
 	}
@@ -689,42 +1191,12 @@ func newFx(t *testing.T, c portCase, luau string) *fx {
 			time.Sleep(100 * time.Millisecond)
 		}
 	})
-	for _, d := range []string{f.main, f.fake, f.base + "/home/.config", f.base + "/bin"} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := portCopyTree(tpl, f.base); err != nil {
+		t.Fatal(err)
 	}
-	f.write(f.base+"/token", "fake-agent-token\n")
-	for _, name := range []string{"claude", "grok"} {
-		f.write(f.base+"/bin/"+name, portFake)
+	if err := portRewriteTemplate(tpl, f.base); err != nil {
+		t.Fatal(err)
 	}
-	f.write(f.base+"/bin/gh", portGh)
-	f.openers()
-	f.write(f.base+"/decoy/lune", "#!/bin/sh\necho \"lune $*\" >> \"$FAKE_DIR/../fallback.log\"\nexit 97\n")
-	if perl, err := exec.LookPath("perl"); err == nil {
-		f.write(f.base+"/decoy/perl", "#!/bin/sh\ncase \"$*\" in *z-nile/lib/*.pl*) echo \"perl $*\" >> \"$FAKE_DIR/../fallback.log\"; exit 97 ;; esac\nexec "+perl+" \"$@\"\n")
-	}
-	for p, text := range portSeed() {
-		f.write(filepath.Join(f.main, p), text)
-	}
-	// the repository's own shell helpers and static files that commands read from the checkout they run in
-	for _, rel := range []string{"z-nile/lib", "z-nile/bin", "z-nile/vendor"} {
-		f.copyFiles(rel, func(name string) bool { return !strings.HasSuffix(name, ".luau") && !strings.HasSuffix(name, ".pl") })
-	}
-	f.copyFiles("z-nile/templates", func(name string) bool { return name == "board.html" })
-	for _, tool := range []string{"git", "gh"} { // the wrappers' own rules are not this port's: z-nile/engine/wrap.luau
-		f.write(f.main+"/z-nile/bin/"+tool, "#!/bin/sh\nexec \"$ZN_REAL_"+strings.ToUpper(tool)+"\" \"$@\"\n")
-	}
-	f.git(f.main, "init", "-q", "-b", "main")
-	f.git(f.main, "config", "user.name", "port")
-	f.git(f.main, "config", "user.email", "port@example.invalid")
-	f.git(f.main, "add", "-A")
-	f.git(f.main, "commit", "-q", "-m", "seed")
-	f.git(f.base, "clone", "-q", "--bare", f.main, f.origin)
-	f.git(f.main, "remote", "add", "origin", f.origin)
-	f.git(f.main, "fetch", "-q", "origin")
-	f.git(f.main, "branch", "-q", "--set-upstream-to=origin/main", "main")
-	f.git(f.base, "clone", "-q", f.origin, f.other)
 	return f
 }
 
@@ -773,13 +1245,14 @@ func goldenName(name string) string { return "golden-" + strings.ReplaceAll(name
 // TestPortGolden compares every command's record with its golden, and fails when a golden has no case or a listed
 // command has none.
 func TestPortGolden(t *testing.T) {
+	t.Parallel()
 	dir := os.Getenv("ZN_PORT_GOLDEN")
 	if dir == "" {
 		dir = filepath.Join("testdata", "port")
 	}
 	luau := os.Getenv("ZN_PORT_CAPTURE")
 	cases := portCases()
-	limit := make(chan struct{}, max(2, min(8, runtime.NumCPU()/2)))
+	limit := make(chan struct{}, max(2, runtime.NumCPU()))
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -817,6 +1290,7 @@ func TestPortGolden(t *testing.T) {
 		})
 	}
 	t.Run("every command has a case and every golden a case", func(t *testing.T) {
+		t.Parallel()
 		if luau != "" {
 			t.Skip("the goldens are being written")
 		}
@@ -869,6 +1343,7 @@ func TestPortGolden(t *testing.T) {
 // facts no golden can hold because they depend on today. It needs the Luau original, so it runs only when asked
 // (ZN_PORT_BOTH=1, as c0594's check.sh does) and goes with the Luau engine.
 func TestPortBothForms(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("ZN_PORT_BOTH") == "" {
 		t.Skip("ZN_PORT_BOTH is not set")
 	}
@@ -928,12 +1403,14 @@ func TestPortBothForms(t *testing.T) {
 	}
 	for _, args := range [][]string{{"go-status"}, {"roots"}, {"roots", "--projects"}, {"local-limit"}, {"reach-check"}, {"watch-check"}, {"vacuous-exempt"},
 		{"affected", "--", "z-nile/engine/board.luau", "z-nile/lib/ac.sh"}, {"affected", "--", "pickman/default.project.json", "z-nile/go/go.mod"}} {
+		// serial: defer verifies this checkout stays clean after the read-only subtests finish
 		t.Run(strings.ReplaceAll(strings.Join(args, " "), "/", "."), func(t *testing.T) {
 			if want, got := form(t, true, args), form(t, false, args); want != got {
 				t.Errorf("the forms differ\n%s", portDiff(want, got))
 			}
 		})
 	}
+	// serial: defer verifies this checkout stays clean after the read-only subtests finish
 	t.Run("board", func(t *testing.T) {
 		var want, got string
 		for i := 0; i < 2 && (i == 0 || want != got); i++ { // twice: main or the minute may move between the two
@@ -958,33 +1435,77 @@ func TestPortBothForms(t *testing.T) {
 // TestPortHostRefusal: in a repository that is not z-nile's own, every ported command is refused with exit 4 and
 // nothing is written (the front door's rule for a command that has no host form).
 func TestPortHostRefusal(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("ZN_PORT_CAPTURE") != "" {
 		t.Skip("the front door's rule, not the Luau engine's")
 	}
-	f := newFx(t, portCase{name: "host"}, "")
-	host := filepath.Join(f.base, "host")
-	f.write(host+"/README.md", "a host\n")
-	f.git(host, "init", "-q", "-b", "main")
-	f.git(host, "add", "-A")
-	f.git(host, "commit", "-qm", "a host")
-	for _, name := range portCommands {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		cmd := exec.CommandContext(ctx, f.bin, name)
-		cmd.Dir, cmd.Env, cmd.WaitDelay = host, f.env(nil), time.Second
-		said, err := cmd.CombinedOutput()
-		cancel()
-		if cmd.ProcessState == nil {
-			t.Fatalf("zn %s: %v", name, err)
+	top := portHome(t)
+	bin := portBin(t, top)
+	base := filepath.Join(top, ".cache", "port", fmt.Sprintf("host-%d", os.Getpid()))
+	if err := portInsideErr(top, base); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(base); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if t.Failed() && os.Getenv("ZN_PORT_KEEP") != "" {
+			return
 		}
-		if code := cmd.ProcessState.ExitCode(); code != 4 {
-			t.Errorf("zn %s in a host repository: exit %d, want 4\n%s", name, code, said)
+		for i := 0; i < 20 && os.RemoveAll(base) != nil; i++ {
+			time.Sleep(100 * time.Millisecond)
 		}
-		if dirt := f.git(host, "status", "--short", "--ignored"); dirt != "" {
-			t.Errorf("zn %s wrote in a host repository:\n%s", name, dirt)
+	})
+	hostTpl := filepath.Join(base, "host-tpl")
+	if err := portCopyTree(portTemplate(t, top), hostTpl); err != nil {
+		t.Fatal(err)
+	}
+	for _, sub := range []string{"main", "origin.git", "other"} {
+		if err := os.RemoveAll(filepath.Join(hostTpl, sub)); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if log, err := os.ReadFile(f.base + "/fallback.log"); err == nil {
-		t.Errorf("a refusal started lune or perl:\n%s", log)
+	hostDir := filepath.Join(hostTpl, "host")
+	if err := portWriteErr(top, filepath.Join(hostDir, "README.md"), "a host\n"); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"},
+		{"add", "-A"},
+		{"commit", "-qm", "a host"},
+	} {
+		if err := portGitErr(top, hostTpl, hostDir, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range portCommands {
+		name := name
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			subBase := filepath.Join(base, "cmd-"+name)
+			if err := portCopyTree(hostTpl, subBase); err != nil {
+				t.Fatal(err)
+			}
+			host := filepath.Join(subBase, "host")
+			sf := &fx{t: t, top: top, base: subBase, main: host, fake: filepath.Join(subBase, "fakes"), bin: bin}
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			cmd := exec.CommandContext(ctx, sf.bin, name)
+			cmd.Dir, cmd.Env, cmd.WaitDelay = host, sf.env(nil), time.Second
+			said, err := cmd.CombinedOutput()
+			cancel()
+			if cmd.ProcessState == nil {
+				t.Fatalf("zn %s: %v", name, err)
+			}
+			if code := cmd.ProcessState.ExitCode(); code != 4 {
+				t.Errorf("zn %s in a host repository: exit %d, want 4\n%s", name, code, said)
+			}
+			if dirt := sf.git(host, "status", "--short", "--ignored"); dirt != "" {
+				t.Errorf("zn %s wrote in a host repository:\n%s", name, dirt)
+			}
+			if log, err := os.ReadFile(filepath.Join(subBase, "fallback.log")); err == nil {
+				t.Errorf("zn %s refusal started lune or perl:\n%s", name, log)
+			}
+		})
 	}
 }
 

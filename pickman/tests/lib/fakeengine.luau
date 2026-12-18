@@ -30,6 +30,10 @@
 -- keep failing: the mutants recorded for f0061 that depend on it are re-run, as exact
 -- substitutions, whenever it changes).
 -- It models nothing about what the real engine does with TeleportAsync (E7 in f0061).
+-- c0650: a built place in either of Pickman's layouts (tests/lib/layout.luau). The fake's remotes folder sits where the
+-- built place has it (ReplicatedStorage.Remotes, or ReplicatedStorage.Pickman.Remotes after f0568), and the Logic
+-- modules are served under the place's own root (Shared, or Pickman); a place with both roots is an error. A view
+-- module (`fake.module`, the game client's) gets the root of the game project's layout.
 local Awareness = require("@logic/Awareness")
 local Flow = require("@logic/Flow")
 local Hud = require("@logic/Hud")
@@ -39,6 +43,7 @@ local Pad = require("@logic/Pad")
 local Session = require("@logic/Session")
 local Travel = require("@arcade/Logic/Travel")
 local View = require("@logic/View")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 
 local fake = {}
@@ -85,8 +90,8 @@ local LOGIC: { [string]: any } = {
 }
 
 -- The require an adapter gets: the real Logic modules, or `overrides` for some of them (a spy on Session, say);
--- an override can only replace a module the fake already serves.
-local function requirer(overrides: { [string]: any }?): (string) -> any
+-- an override can only replace a module the fake already serves. `logicRoot` is the place's Logic root (c0650).
+local function requirer(overrides: { [string]: any }?, logicRoot: string): (string) -> any
 	if overrides then
 		for name in overrides do
 			if LOGIC[name] == nil and ARCADE[name] == nil then
@@ -103,7 +108,7 @@ local function requirer(overrides: { [string]: any }?): (string) -> any
 		return (overrides and overrides[name]) or modules[name]
 	end
 	return function(spec: string): any
-		local found = serve(spec, "Shared", LOGIC) or serve(spec, "Arcade", ARCADE)
+		local found = serve(spec, logicRoot, LOGIC) or serve(spec, "Arcade", ARCADE)
 		if found == nil then
 			error(`fake engine: no module for require("{spec}")`, 0)
 		end
@@ -229,17 +234,45 @@ local function child(parent: any, className: string, name: string): any
 	return n
 end
 
--- ReplicatedStorage.Remotes with the RemoteEvents the built place has. Each remote has both ends: the
--- server's (OnServerEvent, FireClient) and the client's (OnClientEvent, FireServer).
+-- A child of a built instance, or of a plain table a spec stands in for a place (which has no FindFirstChild)
+local function childOf(node: any, name: string): any
+	if type(node.FindFirstChild) == "function" then
+		return node:FindFirstChild(name)
+	end
+	return node[name]
+end
+
+-- The built place's Logic root and remotes folder: ReplicatedStorage.Shared and ReplicatedStorage.Remotes, or
+-- ReplicatedStorage.Pickman and its Remotes (f0568's namespaced game place); both roots is an error (c0650).
+local function placeRoot(lobbyPlace: any): (string, any)
+	local storage = lobbyPlace.ReplicatedStorage
+	local pickman, shared = childOf(storage, "Pickman"), childOf(storage, "Shared")
+	if pickman ~= nil and shared ~= nil then
+		error(
+			"fake engine: the built place has both ReplicatedStorage.Pickman and ReplicatedStorage.Shared",
+			0
+		)
+	end
+	if pickman ~= nil then
+		return "Pickman", pickman.Remotes
+	end
+	return "Shared", storage.Remotes
+end
+
+-- ReplicatedStorage with the remotes folder the built place has, where it has it, holding its RemoteEvents. Each
+-- remote has both ends: the server's (OnServerEvent, FireClient) and the client's (OnClientEvent, FireServer).
+-- Returns the fake ReplicatedStorage, its remotes folder and the place's Logic root (c0650).
 local function replicatedStorage(
 	lobbyPlace: any,
 	sent: { Fired },
 	fired: { { any } },
 	firedOn: { FiredOn }
-): any
+): (any, any, string)
 	local rs = fake.node("ReplicatedStorage")
-	local remotes = child(rs, "Folder", "Remotes")
-	for _, built in lobbyPlace.ReplicatedStorage.Remotes:GetChildren() do
+	local root, builtRemotes = placeRoot(lobbyPlace)
+	local remotes =
+		child(if root == "Pickman" then child(rs, "Folder", "Pickman") else rs, "Folder", "Remotes")
+	for _, built in builtRemotes:GetChildren() do
 		local r = child(remotes, "RemoteEvent", built.Name)
 		r.OnServerEvent = fake.signal()
 		r.OnClientEvent = fake.signal()
@@ -251,13 +284,17 @@ local function replicatedStorage(
 			table.insert(firedOn, { remote = built.Name, args = { ... } })
 		end
 	end
-	return rs
+	return rs, remotes, root
 end
 
 export type Fired = { player: any, args: { any }, remote: string }
 export type FiredOn = { remote: string, args: { any } }
 
-local function standardEnv(services: { [string]: any }, overrides: { [string]: any }?): { [string]: any }
+local function standardEnv(
+	services: { [string]: any },
+	root: string,
+	overrides: { [string]: any }?
+): { [string]: any }
 	return {
 		game = {
 			GetService = function(_: any, name: string): any
@@ -268,7 +305,7 @@ local function standardEnv(services: { [string]: any }, overrides: { [string]: a
 				return found
 			end,
 		},
-		require = requirer(overrides),
+		require = requirer(overrides, root),
 		Enum = setmetatable({}, {
 			__index = function(_: any, group: string): any
 				return setmetatable({}, {
@@ -338,7 +375,7 @@ function fake.module(source: string, name: string, screen: { X: number, Y: numbe
 		RunService = { RenderStepped = renderStepped },
 		UserInputService = input,
 	}
-	local env = standardEnv(services)
+	local env = standardEnv(services, layout.get().root)
 	env.workspace = workspace
 	-- the views' extra constructors, only here: the lobby's environment stays exactly as f0061 specified it (an
 	-- off-screen button placed by fromOffset must keep failing f0061's specs)
@@ -411,7 +448,7 @@ function fake.server(lobbyPlace: any, attributes: { [string]: any }, logic: { [s
 	local clock = { now = 0 }
 	local sent: { Fired } = {}
 	local fired: { { any } } = {}
-	local storage = replicatedStorage(lobbyPlace, sent, fired, {})
+	local storage, remotes, root = replicatedStorage(lobbyPlace, sent, fired, {})
 	local scripts = fake.node("ServerScriptService")
 	local builtAttributes = lobbyPlace.ServerScriptService:GetAttributes()
 	for name, value in builtAttributes do
@@ -494,7 +531,7 @@ function fake.server(lobbyPlace: any, attributes: { [string]: any }, logic: { [s
 		ServerScriptService = scripts,
 		TeleportService = teleport,
 	}
-	local env = standardEnv(services, logic)
+	local env = standardEnv(services, root, logic)
 	env.os = {
 		clock = function(): number
 			return clock.now
@@ -502,7 +539,7 @@ function fake.server(lobbyPlace: any, attributes: { [string]: any }, logic: { [s
 		time = os.time,
 	}
 	env.task = task
-	local startGame = storage.Remotes.StartGame
+	local startGame = remotes.StartGame
 	local server: Server
 	server = {
 		clock = clock,
@@ -520,7 +557,7 @@ function fake.server(lobbyPlace: any, attributes: { [string]: any }, logic: { [s
 		end),
 		-- a client's request on any remote the built place has (`press` is the lobby's StartGame)
 		fire = checked(function(remote: string, player: any, ...: any)
-			storage.Remotes:WaitForChild(remote).OnServerEvent:fire(player, ...)
+			remotes:WaitForChild(remote).OnServerEvent:fire(player, ...)
 		end),
 		tick = checked(function(seconds: number)
 			clock.now += seconds
@@ -615,7 +652,7 @@ function fake.client(lobbyPlace: any): Client
 	local sent: { Fired } = {}
 	local fired: { { any } } = {}
 	local firedOn: { FiredOn } = {}
-	local storage = replicatedStorage(lobbyPlace, sent, fired, firedOn)
+	local storage, remotes, root = replicatedStorage(lobbyPlace, sent, fired, firedOn)
 	-- ContextActionService: BindAction records the handler and its key codes ("KeyCode.<name>")
 	local bound: { Binding } = {}
 	local actions = {
@@ -631,7 +668,7 @@ function fake.client(lobbyPlace: any): Client
 		ReplicatedStorage = storage,
 		ContextActionService = actions,
 	}
-	local env = standardEnv(services)
+	local env = standardEnv(services, root)
 	local function find(name: string): any
 		for _, d in playerGui:GetDescendants() do
 			if d.Name == name then
@@ -648,7 +685,7 @@ function fake.client(lobbyPlace: any): Client
 		end,
 		find = find,
 		status = function(phase: string, configured: boolean)
-			storage.Remotes.Status.OnClientEvent:fire(phase, configured)
+			remotes.Status.OnClientEvent:fire(phase, configured)
 		end,
 		activate = function()
 			find("Start").Activated:fire()
@@ -658,7 +695,7 @@ function fake.client(lobbyPlace: any): Client
 		bindings = bound,
 		-- the server sends this client something on a remote the built place has
 		receive = function(remote: string, ...: any)
-			storage.Remotes:WaitForChild(remote).OnClientEvent:fire(...)
+			remotes:WaitForChild(remote).OnClientEvent:fire(...)
 		end,
 		-- a tap or click on a button the view put under the PlayerGui; a hidden button gets nothing
 		click = function(name: string)
