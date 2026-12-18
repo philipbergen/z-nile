@@ -3,9 +3,11 @@ package watchmap
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
+	"znile/internal/goaffected"
 	"znile/internal/projects"
 )
 
@@ -210,8 +212,25 @@ func StaticProjects(rules Rules, changed []string) (list []string, all bool) {
 		for _, m := range rules.mountsOf(path) {
 			names = append(names, m.Mounter) // its places are built from the folder too (c0648)
 		}
+		if rules.readByZNileGo(path) {
+			names = append(names, "z-nile") // its Go tests read the file: the gate's selector must see it (f0615)
+		}
 	}
 	return Unique(names), false
+}
+
+// readByZNileGo reports whether path is, or is under, a file or folder that z-nile's Go tests read
+// (goaffected.WatchedScripts) while z-nile is a project of the registry.
+func (r Rules) readByZNileGo(path string) bool {
+	if !slices.ContainsFunc(r.Homes, func(h Home) bool { return h.Name == "z-nile" }) {
+		return false
+	}
+	for _, ws := range goaffected.WatchedScripts() {
+		if path == ws.Prefix || strings.HasPrefix(path, ws.Prefix+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // mountsOf is the mounts whose folder holds path.

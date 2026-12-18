@@ -90,6 +90,7 @@ func TestThePathCleanerComparesByIdentity(t *testing.T) {
 
 // Q5: Locate's own git (readRepo) never takes an absolute PATH entry inside the repository, and when the only git is
 // there it refuses, saying why, instead of running it.
+// serial: changes the process's environment (t.Setenv)
 func TestLocatesGitIsNeverInsideTheRepository(t *testing.T) {
 	f := newFrontFixture(t)
 	marker := filepath.Join(f.base, "ran")
@@ -112,6 +113,7 @@ func TestLocatesGitIsNeverInsideTheRepository(t *testing.T) {
 }
 
 // Q7: a tracker repository zn opens also drops PATH entries inside its host, outside the tracker.
+// serial: changes the process's environment (t.Setenv)
 func TestATrackerOpenedDropsPathEntriesOfItsHost(t *testing.T) {
 	f := newFrontFixture(t)
 	bin := filepath.Join(f.host, "tools")

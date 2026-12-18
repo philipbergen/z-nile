@@ -21,6 +21,7 @@ type recordedSignal struct {
 }
 
 func TestSignalAndProbeRefusalsAndDelivery(t *testing.T) {
+	t.Parallel()
 	var calls []recordedSignal
 	rec := func(target int, sig syscall.Signal) error {
 		calls = append(calls, recordedSignal{target: target, sig: sig})
@@ -81,6 +82,7 @@ func TestSignalAndProbeRefusalsAndDelivery(t *testing.T) {
 }
 
 func TestKillGroupWithSemantics(t *testing.T) {
+	t.Parallel()
 	// 1. Immediate ESRCH on SIGTERM returns nil without polling or SIGKILL
 	var calls []recordedSignal
 	esrchImmediate := func(target int, sig syscall.Signal) error {
@@ -146,6 +148,7 @@ func TestKillGroupWithSemantics(t *testing.T) {
 }
 
 func TestSignalAndKillGroupLiveChild(t *testing.T) {
+	t.Parallel()
 	cmd := exec.Command("/bin/sleep", "30")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
@@ -178,6 +181,7 @@ func TestSignalAndKillGroupLiveChild(t *testing.T) {
 }
 
 func TestLifelineScriptsGuardAndKillGroup(t *testing.T) {
+	t.Parallel()
 	bounded := proc.BoundedLifelineScript()
 	for _, badArg := range []string{"", "abc", "0", "1", "-1", "12x"} {
 		cmd := exec.Command("/bin/sh", "-c", bounded, "sh", badArg, "0.01")
@@ -256,6 +260,7 @@ func TestLifelineScriptsGuardAndKillGroup(t *testing.T) {
 }
 
 func TestInspectIsStoppedAndParseLinuxProcStat(t *testing.T) {
+	t.Parallel()
 	info, ok := proc.Inspect(os.Getpid())
 	if !ok || info.PGID <= 1 || info.Stopped {
 		t.Fatalf("Inspect(self): ok=%v info=%+v", ok, info)
@@ -325,10 +330,12 @@ func TestInspectIsStoppedAndParseLinuxProcStat(t *testing.T) {
 
 func fenceShPath(t *testing.T) string {
 	t.Helper()
+	// affected: z-nile/lib/fence.sh
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
+	// affected: z-nile/lib/fence.sh
 	p := filepath.Clean(filepath.Join(wd, "..", "..", "..", "lib", "fence.sh"))
 	if _, err := os.Stat(p); err != nil {
 		t.Fatalf("cannot locate fence.sh at %s: %v", p, err)
@@ -353,6 +360,7 @@ func assertOuterSandboxOrSkip(t *testing.T, fenceSh string) bool {
 }
 
 func TestSignalJailRefusesFileOnlyOuterSandbox(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS-only sandbox-exec probe")
 	}
@@ -391,6 +399,7 @@ func TestSignalJailRefusesFileOnlyOuterSandbox(t *testing.T) {
 }
 
 func TestSignalJailLiveConfinement(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS-only sandbox-exec probe")
 	}

@@ -15,6 +15,7 @@ import (
 )
 
 func TestRestackPlanPure(t *testing.T) {
+	t.Parallel()
 	if got := Decide(Facts{HasLocal: true, HasOrigin: true, LocalExtra: true, OriginExtra: true, Foreign: true}); got.Action != "foreign" {
 		t.Fatalf("expected foreign, got %+v", got)
 	}
@@ -132,6 +133,7 @@ func conflicted(t *testing.T) (mainRepo, wt string, env []string) {
 }
 
 func TestRestackConflictContinueAndAbort(t *testing.T) {
+	t.Parallel()
 	_, wt, env := conflicted(t)
 	ctx := context.Background()
 	var out, errBuf bytes.Buffer
@@ -159,6 +161,7 @@ func exists(p string) bool {
 
 // F3 (final-review-001, M5): --abort never resets a branch someone moved after the restack left it.
 func TestRestackAbortRefusesABranchThatMoved(t *testing.T) {
+	t.Parallel()
 	mainRepo, wt, env := conflicted(t)
 	gitRun(t, mainRepo, "update-ref", "refs/heads/R0001/1/c0001", "main")
 	gd := strings.TrimSpace(gitRun(t, wt, "rev-parse", "--absolute-git-dir"))
@@ -177,6 +180,7 @@ func TestRestackAbortRefusesABranchThatMoved(t *testing.T) {
 
 // F5 (final-review-001): a step of --abort that fails stops it with the marker kept, so --abort can run again.
 func TestRestackAbortKeepsItsMarkerWhenAStepFails(t *testing.T) {
+	t.Parallel()
 	_, wt, env := conflicted(t)
 	gd := strings.TrimSpace(gitRun(t, wt, "rev-parse", "--absolute-git-dir"))
 	lock := filepath.Join(gd, "index.lock")
@@ -204,6 +208,7 @@ func TestRestackAbortKeepsItsMarkerWhenAStepFails(t *testing.T) {
 
 // F2 (final-review-001): engine errors carry the "tracker restack: " prefix; a CLI refusal does not.
 func TestRestackErrorPrefixes(t *testing.T) {
+	t.Parallel()
 	mainRepo, wt, env := conflicted(t)
 	code, _, errOut := restackOn(t, wt, env, "R9999")
 	if code != 1 || errOut != "tracker restack: no such tracker item: R9999\n" {
@@ -221,6 +226,7 @@ func TestRestackErrorPrefixes(t *testing.T) {
 // F3 (final-review-001): a restack killed after its push leaves the push in its marker; the next restack reconciles
 // it with origin (records it as pushed) and finishes instead of reading the moved branch as someone else's.
 func TestRestackReconcilesAPushAKilledRunLeft(t *testing.T) {
+	t.Parallel()
 	r := deliverytest.New(t, deliverytest.Options{})
 	r.StartLayer()
 	r.Git(r.Main, "push", "-q", "-u", "origin", deliverytest.Layer)

@@ -19,6 +19,7 @@ func gitRevParsePlaces(dir string, env []string) (top, common string, ok bool) {
 	if err != nil {
 		return "", "", false
 	}
+	// affected: local (asks git about the fixture's own repository)
 	cmd := exec.Command(gitPath, "-C", dir, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
 	cmd.Env = lookupEnv
 	out, err := cmd.Output()
@@ -135,6 +136,7 @@ func TestLocalGitPlacesMatchesGit(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			top, common, place := LocalGitPlaces(tc.dir, tc.env)
 			if place != tc.wantPlace {
 				t.Fatalf("LocalGitPlaces(%s) place = %v, want %v (top=%q common=%q)", tc.dir, place, tc.wantPlace, top, common)
@@ -194,6 +196,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	base := baseCleanEnv()
 
 	t.Run("symlinked .git", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -210,6 +213,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("core.bare = true", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -220,6 +224,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("bare key without value", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -233,6 +238,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("core.worktree", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -247,6 +253,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("core.repositoryformatversion = 2", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -260,6 +267,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("[include] section", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -277,6 +285,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("config continuation backslash", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -290,6 +299,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("config.worktree in common dir", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -302,6 +312,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("decoy .git without refs inside outer repo", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		outer := filepath.Join(root, "outer")
 		makeSeededRepo(t, outer)
@@ -322,6 +333,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("decoy .git with HEAD = ref: foo inside outer repo", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		outer := filepath.Join(root, "outer")
 		makeSeededRepo(t, outer)
@@ -344,6 +356,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("symlinked HEAD", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -364,6 +377,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("env overrides", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -389,6 +403,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 		}
 		for _, tc := range envCases {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
 				env := append(append([]string(nil), base...), tc.extra...)
 				if _, _, place := LocalGitPlaces(repo, env); place != PlaceUnknown {
 					t.Fatalf("%s: got %v, want PlaceUnknown", tc.name, place)
@@ -403,6 +418,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("inside .git component", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -415,6 +431,7 @@ func TestLocalGitPlacesUnknownCases(t *testing.T) {
 	})
 
 	t.Run("foreign owner", func(t *testing.T) {
+		t.Parallel()
 		if os.Geteuid() != 0 {
 			t.Skip("non-root test cannot chown a repository to a foreign uid")
 		}
@@ -435,6 +452,7 @@ func TestLocalGitPlacesWorktreeConfigAndExtensions(t *testing.T) {
 	base := baseCleanEnv()
 
 	t.Run("extensions.worktreeConfig and config.worktree tested apart", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -480,6 +498,7 @@ func TestLocalGitPlacesWorktreeConfigAndExtensions(t *testing.T) {
 	})
 
 	t.Run("extensions.refStorage is PlaceUnknown", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		makeSeededRepo(t, repo)
@@ -493,6 +512,7 @@ func TestLocalGitPlacesWorktreeConfigAndExtensions(t *testing.T) {
 	})
 
 	t.Run("extensions.objectFormat=sha256 alone is PlaceFound", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "sha256")
 		makeSeededRepo(t, repo, "--object-format=sha256")
@@ -508,6 +528,7 @@ func TestLocalGitPlacesBareAndSeparateGitDirs(t *testing.T) {
 	base := []string{"HOME=/nonexistent"}
 
 	t.Run("standalone bare repo and refs subdir return PlaceUnknown", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		bare := filepath.Join(root, "bare.git")
 		if err := os.MkdirAll(bare, 0o755); err != nil {
@@ -527,6 +548,7 @@ func TestLocalGitPlacesBareAndSeparateGitDirs(t *testing.T) {
 	})
 
 	t.Run("bare repo nested inside outer checkout returns PlaceUnknown", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		outer := filepath.Join(root, "outer")
 		makeSeededRepo(t, outer)
@@ -543,6 +565,7 @@ func TestLocalGitPlacesBareAndSeparateGitDirs(t *testing.T) {
 	})
 
 	t.Run("separate git dir queried directly returns PlaceUnknown", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "repo")
 		sep := filepath.Join(root, "sep")

@@ -36,6 +36,7 @@ func realTemp(t *testing.T) string {
 }
 
 func TestPageRules(t *testing.T) {
+	t.Parallel()
 	root := realTemp(t)
 	good := tree(t, root, "index.html", "<p>ok</p>")
 	other := filepath.Join(root, "z-nile", "app", "other.html")
@@ -98,6 +99,7 @@ func TestPageRules(t *testing.T) {
 
 // A file that is replaced by a symlink after it passed is refused at read time.
 func TestReadRefusesASymlinkSwappedIn(t *testing.T) {
+	t.Parallel()
 	root := realTemp(t)
 	p := tree(t, root, "index.html", "<p>ok</p>")
 	pages := web.Pages{}
@@ -112,6 +114,7 @@ func TestReadRefusesASymlinkSwappedIn(t *testing.T) {
 }
 
 func TestHandlerSwappedSymlinkAndFallback(t *testing.T) {
+	t.Parallel()
 	root := realTemp(t)
 	main := tree(t, root, "index.html", "<p>main</p>")
 	wt := tree(t, filepath.Join(root, ".worktree", "wt"), "index.html", "<p>wt</p>")
@@ -140,6 +143,7 @@ func TestHandlerSwappedSymlinkAndFallback(t *testing.T) {
 }
 
 func TestLiveJSIsServedBesideThePage(t *testing.T) {
+	t.Parallel()
 	root := realTemp(t)
 	p := tree(t, root, "index.html", "<p>page</p>")
 	os.WriteFile(filepath.Join(root, "z-nile", "app", "live.js"), []byte("var x = 1;"), 0o600)
@@ -159,6 +163,7 @@ func TestLiveJSIsServedBesideThePage(t *testing.T) {
 
 // A file replaced by a hard link after it passed is refused at read time.
 func TestReadRefusesAHardLinkSwappedIn(t *testing.T) {
+	t.Parallel()
 	root := realTemp(t)
 	p := tree(t, root, "index.html", "<p>ok</p>")
 	secret := filepath.Join(realTemp(t), "secret.txt")
@@ -176,6 +181,7 @@ func TestReadRefusesAHardLinkSwappedIn(t *testing.T) {
 
 // After a good read, the z-nile/app folder is swapped for a symlink out of the root: the next read is refused.
 func TestReadChecksTheRulesOnEveryRead(t *testing.T) {
+	t.Parallel()
 	root := realTemp(t)
 	wt := tree(t, filepath.Join(root, ".worktree", "wt"), "index.html", "<p>wt</p>")
 	outside := realTemp(t)
@@ -194,6 +200,7 @@ func TestReadChecksTheRulesOnEveryRead(t *testing.T) {
 
 // The page and live.js come from one base: with live.js missing beside the worktree's page, both are the main checkout's.
 func TestPageAndScriptShareABase(t *testing.T) {
+	t.Parallel()
 	root := realTemp(t)
 	main := tree(t, root, "index.html", "main")
 	wt := tree(t, filepath.Join(root, ".worktree", "wt"), "index.html", "wt")

@@ -20,6 +20,7 @@ func write(t *testing.T, text string) string {
 }
 
 func TestLoad(t *testing.T) {
+	t.Parallel()
 	if got, err := Load(t.TempDir()); err != nil || len(got) != 0 {
 		t.Fatalf("no manifest: %v %v, want an empty tier", got, err)
 	}

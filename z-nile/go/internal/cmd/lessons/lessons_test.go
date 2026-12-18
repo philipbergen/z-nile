@@ -22,6 +22,7 @@ func writeLessonFile(t *testing.T, path, content string) {
 }
 
 func TestLessonsCheckAndSearch(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeLessonFile(t, filepath.Join(dir, "z-nile/projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/SKILL.md"), "---\nname: zz-test\n---\n")

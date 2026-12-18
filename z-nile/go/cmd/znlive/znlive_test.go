@@ -141,6 +141,7 @@ const nRounds, nProcs = 50, 20
 
 // AC10: of 20 `znlive claim` processes started together, in each round exactly one exits 0 and the others 1.
 func TestProcessRaceOneWinner(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.serve(r.dir)
 	for i := 0; i < nProcs; i++ {

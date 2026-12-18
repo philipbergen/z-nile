@@ -10,6 +10,7 @@ import (
 	"znile/internal/projects"
 )
 
+// serial: a subprocess helper that other tests start
 func TestParseTributariesAndHelpers(t *testing.T) {
 	trs, err := query.ParseTributaries("# comment\n[[tributary]]\nname = \"omarchy\"\npurpose = \"Go port\"\n\n[[tributary]]\nname = 'gate'\n")
 	if err != nil || len(trs) != 2 || trs[0].Name != "omarchy" || trs[0].Purpose != "Go port" || trs[1].Name != "gate" || trs[1].Purpose != "" {
@@ -55,6 +56,7 @@ func TestParseTributariesAndHelpers(t *testing.T) {
 }
 
 func TestListCommandAndItemCodes(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	physDir, err := filepath.EvalSymlinks(dir)
 	if err != nil {

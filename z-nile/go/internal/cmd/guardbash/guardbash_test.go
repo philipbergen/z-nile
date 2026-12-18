@@ -12,6 +12,7 @@ import (
 )
 
 func TestRunReadsTheCheckoutItIsTold(t *testing.T) {
+	t.Parallel()
 	checkout := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(checkout, "z-nile"), 0o755); err != nil {
 		t.Fatal(err)

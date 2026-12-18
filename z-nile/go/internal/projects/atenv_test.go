@@ -21,6 +21,7 @@ func cleanTestPath() string {
 	return gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator)))
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestAtEnvIsolatesProcessGitDir(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()

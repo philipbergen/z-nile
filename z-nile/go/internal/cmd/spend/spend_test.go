@@ -149,6 +149,7 @@ func newSpendFixture(t *testing.T) spendFixture {
 }
 
 func TestSpendRefusalsBeginFoldAndRaftSharing(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
 	env, origin, mainDir, wtDir, runSpend := f.env, f.origin, f.mainDir, f.wtDir, f.run
 	originBefore := runGit(t, origin, env, "rev-parse", "main")
@@ -247,6 +248,7 @@ func (f spendFixture) lastRow(t *testing.T, id string) spendutil.Row {
 }
 
 func TestSpendRollbackRestoresFilesAndKeepsBuffer(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
 	if code, _, errS := f.run(f.wtDir, f.env, "c0010", "--phase", "design-review", "--model", "claude-opus-4-6"); code != 0 {
 		t.Fatalf("seed spend: code=%d err=%q", code, errS)
@@ -286,6 +288,7 @@ func TestSpendRollbackRestoresFilesAndKeepsBuffer(t *testing.T) {
 }
 
 func TestSpendSpanReadsSessionsAndSharesTokensOnce(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
 	if code, _, errS := f.run(f.wtDir, f.env, "R0010", "--phase", "design-review", "--begin"); code != 0 {
 		t.Fatalf("begin: code=%d err=%q", code, errS)
@@ -332,6 +335,7 @@ func TestSpendSpanReadsSessionsAndSharesTokensOnce(t *testing.T) {
 }
 
 func TestSpendCommitsOnlyItsRow(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
 	writeFile(t, filepath.Join(f.wtDir, "unrelated.txt"), "other work\n", 0o644)
 	runGit(t, f.wtDir, f.env, "add", "unrelated.txt")
@@ -348,6 +352,7 @@ func TestSpendCommitsOnlyItsRow(t *testing.T) {
 }
 
 func TestSpendReportsAnUnwrittenBuffer(t *testing.T) {
+	t.Parallel()
 	f := newSpendFixture(t)
 	if code, _, errS := f.run(f.wtDir, f.env, "c0010", "--phase", "design-review", "--begin"); code != 0 {
 		t.Fatalf("begin: code=%d err=%q", code, errS)

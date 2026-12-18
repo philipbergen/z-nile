@@ -78,6 +78,7 @@ func runGit(t *testing.T, dir string, env []string, args ...string) string {
 }
 
 func TestWhoMergesGitRecordAndSpendWorker(t *testing.T) {
+	t.Parallel()
 	baseEnv := cleanTestEnv(t)
 	repo := t.TempDir()
 	runGit(t, repo, baseEnv, "init", "-q", "-b", "main")

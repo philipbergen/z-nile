@@ -75,6 +75,7 @@ func setupFinishFixture(t *testing.T, checkBody string) (string, []string) {
 }
 
 func TestFinishSquashesLayerAndWritesResults(t *testing.T) {
+	t.Parallel()
 	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 0\n")
 	ctx := context.Background()
 
@@ -93,6 +94,7 @@ func TestFinishSquashesLayerAndWritesResults(t *testing.T) {
 }
 
 func TestFinishReadsExit75AsARedCheck(t *testing.T) {
+	t.Parallel()
 	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 75\n")
 	ctx := context.Background()
 

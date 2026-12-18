@@ -56,10 +56,12 @@ func read(t *testing.T, env guardutil.Env, name string) string {
 }
 
 func TestTraceRewrite(t *testing.T) {
+	t.Parallel()
 	const before = "z-nile/engine/main.luau\nz-nile/lib/x.luau\n"
 	const row = `z-nile/tests/tooling/a.spec.luau\talpha\n`
 
 	t.Run("the traced command's sources replace main.luau", func(t *testing.T) {
+		t.Parallel()
 		env, out, errOut := fixture(t, row, "0")
 		if code := Run(context.Background(), env, nil); code != 0 {
 			t.Fatalf("exit %d: %s", code, errOut)
@@ -90,6 +92,7 @@ func TestTraceRewrite(t *testing.T) {
 	})
 
 	t.Run("--dry-run writes nothing", func(t *testing.T) {
+		t.Parallel()
 		env, out, errOut := fixture(t, row, "0")
 		if code := Run(context.Background(), env, []string{"--dry-run"}); code != 0 || !strings.Contains(out.String(), "1 would change") {
 			t.Fatalf("exit %d: %s%s", code, out, errOut)
@@ -107,6 +110,7 @@ func TestTraceRewrite(t *testing.T) {
 		"a command nobody knows of": {`z-nile/tests/tooling/a.spec.luau\tgamma\n`, "0", "unknown traced command: gamma"},
 	} {
 		t.Run(name+" changes no watch file", func(t *testing.T) {
+			t.Parallel()
 			env, _, errOut := fixture(t, c.trace, c.exit)
 			if code := Run(context.Background(), env, nil); code != 1 || !strings.Contains(errOut.String(), c.why) {
 				t.Errorf("exit %d, stderr %q, want %q", code, errOut, c.why)
@@ -119,6 +123,7 @@ func TestTraceRewrite(t *testing.T) {
 }
 
 func TestRefusals(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		args []string
 		code int
@@ -130,6 +135,7 @@ func TestRefusals(t *testing.T) {
 		"a watch file of no spec": {[]string{"--watch", "z-nile/tests/lone.watch.txt"}, 1, "covers no spec files"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			env, _, errOut := fixture(t, "", "0")
 			if err := os.WriteFile(filepath.Join(env.RepoRoot, "z-nile/tests/lone.watch.txt"), []byte("z-nile/lib/x.luau\n"), 0o644); err != nil {
 				t.Fatal(err)

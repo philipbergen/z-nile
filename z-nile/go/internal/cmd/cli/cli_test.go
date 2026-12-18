@@ -32,6 +32,7 @@ func runGitCLI(t *testing.T, dir string, args ...string) string {
 }
 
 func TestParseFlags(t *testing.T) {
+	t.Parallel()
 	pos, opts := cli.ParseFlags([]string{"--check", "--project", "z-nile", "c0010", "--kind", "final", "extra"}, nil)
 	if !slices.Equal(pos, []string{"c0010", "extra"}) {
 		t.Fatalf("pos = %v, want [c0010 extra]", pos)
@@ -72,6 +73,7 @@ func TestParseFlags(t *testing.T) {
 }
 
 func TestEnvAndPaths(t *testing.T) {
+	t.Parallel()
 	if got := cli.EnvLookup([]string{"A=1", "B=2", "A=3"}, "A"); got != "1" {
 		t.Fatalf("EnvLookup first match = %q, want 1", got)
 	}
@@ -109,6 +111,7 @@ func TestEnvAndPaths(t *testing.T) {
 }
 
 func TestListedRoot(t *testing.T) {
+	t.Parallel()
 	reg, err := projects.Parse("retired = []\n\n[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	if err != nil {
 		t.Fatal(err)
@@ -138,6 +141,7 @@ func TestListedRoot(t *testing.T) {
 }
 
 func TestGuardRepoRootRefusesForeignRepo(t *testing.T) {
+	t.Parallel()
 	// 1. Subdirectory without its own .git inside an enclosing git repository is refused.
 	parent := t.TempDir()
 	physParent, err := cli.PhysicalDir(parent)
@@ -212,6 +216,7 @@ func TestGuardRepoRootRefusesForeignRepo(t *testing.T) {
 }
 
 func TestRecordSpecTrace(t *testing.T) {
+	t.Parallel()
 	// Empty ZN_SPEC_TRACE is a no-op
 	if err := cli.RecordSpecTrace("", "find"); err != nil {
 		t.Fatalf("empty raw err = %v", err)
@@ -260,6 +265,7 @@ func TestRecordSpecTrace(t *testing.T) {
 }
 
 func TestLenientFrontStatusAndClosing(t *testing.T) {
+	t.Parallel()
 	// Missing fence -> empty; CRLF fence -> empty; blank lines skipped; last duplicate wins; hyphenated keys kept
 	if got := cli.LenientFront("plain text\n"); len(got) != 0 {
 		t.Fatalf("plain text LenientFront = %v", got)
@@ -319,6 +325,7 @@ func TestLenientFrontStatusAndClosing(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestGitRunResolvesGitFromEnvPATH(t *testing.T) {
 	dir := t.TempDir()
 	decoyDir := t.TempDir()

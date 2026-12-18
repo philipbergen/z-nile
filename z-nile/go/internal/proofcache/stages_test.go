@@ -10,6 +10,8 @@ import (
 // R0310 final-review-001 F7: the Go list is the gate's (check.sh's gate_tracker_stages), as proof-cache.spec holds the
 // Luau one to it.
 func TestProofCacheTrackerStages(t *testing.T) {
+	t.Parallel()
+	// affected: z-nile/check.sh
 	gate, err := os.ReadFile("../../../check.sh")
 	if err != nil {
 		t.Fatalf("read z-nile/check.sh: %v", err)
@@ -35,6 +37,7 @@ func TestProofCacheTrackerStages(t *testing.T) {
 }
 
 func TestProofCacheSpecsMissingFromResults(t *testing.T) {
+	t.Parallel()
 	homes := map[string]string{"z-nile": "z-nile", "root": "."}
 	slow := map[string]map[string]bool{"z-nile": {"tests/slow.spec.luau": true}}
 	results := "z-nile/tests/a.spec.luau\n\tcase\ntests/b.spec.luau\n\tcase\nz-nile/tests/suspended.spec.luau\n"

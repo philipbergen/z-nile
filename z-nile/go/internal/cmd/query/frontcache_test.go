@@ -112,6 +112,7 @@ func TestListFrontMatchesLenientFront(t *testing.T) {
 
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			p := filepath.Join(dir, fmt.Sprintf("doc-%d.md", i))
 			if err := os.WriteFile(p, []byte(tc.text), 0o644); err != nil {
 				t.Fatal(err)
@@ -318,6 +319,7 @@ func TestListCacheIgnoresCorruptOrForeign(t *testing.T) {
 		{"foreign header version", "zn-list-front v2 slug,title,type,raft,tributary,status,wont_do,issues\n"},
 		{"foreign header keys", "zn-list-front v1 slug,title\n"},
 	} {
+		// serial: the cases share the parent's wantOut
 		t.Run(tc.name, func(t *testing.T) {
 			if err := os.WriteFile(cacheFile, []byte(tc.content), 0o644); err != nil {
 				t.Fatal(err)
@@ -335,8 +337,8 @@ func TestListCacheIgnoresCorruptOrForeign(t *testing.T) {
 
 func TestListCacheFollowsNoLink(t *testing.T) {
 	t.Parallel()
-
 	t.Run("symlinked .cache", func(t *testing.T) {
+		t.Parallel()
 		dir := seedQueryFixture(t, 2, false, nil)
 		elsewhere := t.TempDir()
 		if err := os.Symlink(elsewhere, filepath.Join(dir, ".cache")); err != nil {
@@ -356,6 +358,7 @@ func TestListCacheFollowsNoLink(t *testing.T) {
 	})
 
 	t.Run("symlinked .cache/zn", func(t *testing.T) {
+		t.Parallel()
 		dir := seedQueryFixture(t, 2, true, nil)
 		elsewhere := t.TempDir()
 		if err := os.Symlink(elsewhere, filepath.Join(dir, ".cache", "zn")); err != nil {
@@ -375,6 +378,7 @@ func TestListCacheFollowsNoLink(t *testing.T) {
 	})
 
 	t.Run("symlinked list-front.v1", func(t *testing.T) {
+		t.Parallel()
 		dir := seedQueryFixture(t, 2, true, nil)
 		elsewhere := t.TempDir()
 		target := filepath.Join(elsewhere, "secret.txt")

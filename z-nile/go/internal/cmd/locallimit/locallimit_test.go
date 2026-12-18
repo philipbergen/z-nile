@@ -12,6 +12,7 @@ import (
 )
 
 func TestLocalLimitCount(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]int{
 		"":                                 0,
 		"local a = 1\nlocal\tb = 2\n":      2,

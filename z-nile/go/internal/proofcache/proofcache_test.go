@@ -40,6 +40,7 @@ func sampleGateState() GateState {
 }
 
 func TestProofCacheParityVector(t *testing.T) {
+	t.Parallel()
 	tp := sampleToolPins()
 	gs := sampleGateState()
 
@@ -111,6 +112,7 @@ func TestProofCacheParityVector(t *testing.T) {
 }
 
 func TestProofCacheDirAndDisabled(t *testing.T) {
+	t.Parallel()
 	if !IsDisabled("off") || IsDisabled("on") || IsDisabled("") {
 		t.Fatalf("unexpected IsDisabled behavior")
 	}
@@ -132,6 +134,7 @@ func TestProofCacheDirAndDisabled(t *testing.T) {
 }
 
 func TestProofCacheReceiptIOAndSymlinks(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	dir := filepath.Join(tmp, "proofs")
 	key := strings.Repeat("a", 64)

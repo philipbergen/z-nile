@@ -81,6 +81,7 @@ func salvageIn(t *testing.T, r *deliverytest.Repo, dir string) (int, string, str
 }
 
 func TestSalvageCarriesTheFinishedLayer(t *testing.T) {
+	t.Parallel()
 	r, wt := raiseStopped(t, "#!/usr/bin/env bash\nexit 0\n")
 	code, out, errOut := salvageIn(t, r, wt)
 	if code != 0 || !strings.Contains(out, "salvaged 1 layer(s) into R0001 from R0002") {
@@ -90,6 +91,7 @@ func TestSalvageCarriesTheFinishedLayer(t *testing.T) {
 
 // A salvaged layer whose check fails is rolled back: no layer branch, the worktree where it started, clean.
 func TestSalvageRollsBackALayerWhoseCheckFails(t *testing.T) {
+	t.Parallel()
 	r, wt := raiseStopped(t, "#!/usr/bin/env bash\nexit 1\n")
 	before := r.Snapshot() + "\n--\n" + r.Git(wt, "rev-parse", "HEAD")
 	code, out, errOut := salvageIn(t, r, wt)
@@ -107,6 +109,7 @@ func TestSalvageRollsBackALayerWhoseCheckFails(t *testing.T) {
 // F2: an unknown id is an engine error, with the "tracker salvage: " prefix (no origin, so no main-checkout refusal
 // comes first).
 func TestSalvageUnknownIDHasTheEnginePrefix(t *testing.T) {
+	t.Parallel()
 	r := deliverytest.New(t, deliverytest.Options{NoOrigin: true})
 	var out, errBuf bytes.Buffer
 	code := Run(context.Background(), guardutil.Env{RepoRoot: r.Main, Environ: r.Env, Stdout: &out, Stderr: &errBuf}, []string{"R9999", "--from", "R0002"})

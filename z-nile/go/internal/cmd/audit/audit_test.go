@@ -41,6 +41,7 @@ status: new
 }
 
 func TestAuditCleanAndBroken(t *testing.T) {
+	t.Parallel()
 	dir := makeMinimalTree(t)
 	var out, errBuf bytes.Buffer
 	code := Run(context.Background(), nil, nil, query.Options{
@@ -85,6 +86,7 @@ fixes: [c9999]
 }
 
 func TestProvenanceAndReworkRules(t *testing.T) {
+	t.Parallel()
 	good := "# Provenance: c0010\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-01-01 00:00 | approved | human:phil | design=0123456789ab |\n"
 	if probs := ProvenanceProblems(".trackers/z-nile/issues/c0010/provenance.md", good); len(probs) != 0 {
 		t.Fatalf("expected no provenance problems, got %v", probs)
@@ -106,6 +108,7 @@ func TestProvenanceAndReworkRules(t *testing.T) {
 }
 
 func TestAuditProvenanceDiagnosticUsesRelativeDisplayPath(t *testing.T) {
+	t.Parallel()
 	dir := makeMinimalTree(t)
 	writeFile(t, filepath.Join(dir, ".trackers/z-nile/issues/c0010/provenance.md"), "# Provenance: c9999\nnot-empty\n")
 	var out, errBuf bytes.Buffer

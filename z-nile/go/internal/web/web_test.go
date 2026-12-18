@@ -74,6 +74,7 @@ func (r *rig) get(path, host, origin string) *http.Response {
 
 // The listener is loopback only, whatever the caller asks for.
 func TestListenIsLoopbackOnly(t *testing.T) {
+	t.Parallel()
 	ln, err := web.Listen(0)
 	if err != nil {
 		t.Fatal(err)
@@ -86,6 +87,7 @@ func TestListenIsLoopbackOnly(t *testing.T) {
 }
 
 func TestStateShape(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	resp := r.get("/api/state", r.host, "")
 	if resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json") {
@@ -137,6 +139,7 @@ func TestStateShape(t *testing.T) {
 }
 
 func TestSameOriginOnly(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	_, port, _ := net.SplitHostPort(r.host)
 	for _, c := range []struct {
@@ -187,6 +190,7 @@ func TestSameOriginOnly(t *testing.T) {
 }
 
 func TestPageIsReadAtRequestTime(t *testing.T) {
+	t.Parallel()
 	page := filepath.Join(realTemp(t), "z-nile", "app", "index.html")
 	r := newRig(t, page, 0)
 	if resp := r.get("/", r.host, ""); resp.StatusCode != 404 {
@@ -229,6 +233,7 @@ func TestPageIsReadAtRequestTime(t *testing.T) {
 }
 
 func TestSecFetchSite(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	for site, want := range map[string]int{"cross-site": 403, "same-site": 403, "same-origin": 200, "none": 200} {
 		req, _ := http.NewRequest("GET", r.srv.URL+"/api/state", nil)
@@ -247,6 +252,7 @@ func TestSecFetchSite(t *testing.T) {
 
 // The view model carries what the page shows: no host name, no pid, no free text of an event but its step.
 func TestViewModelOmitsHostAndPid(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	body := readAll(r.get("/api/state", r.host, ""))
 	for _, banned := range []string{`"host":`, `"pid":`, `"session":`, `"start":`} {
@@ -313,6 +319,7 @@ func next(t *testing.T, ch <-chan string, prefix string) string {
 }
 
 func TestEventsDeliverClaimAndEmit(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	ch := r.events()
 	next(t, ch, "data: ") // the hello message: the stream is open and caught up
@@ -337,6 +344,7 @@ func TestEventsDeliverClaimAndEmit(t *testing.T) {
 }
 
 func TestEventsHeartbeatAndHostCheck(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 20*time.Millisecond)
 	next(t, r.events(), ": ping")
 	if resp := r.get("/api/events", "evil.example:1", ""); resp.StatusCode != 403 {
@@ -345,6 +353,7 @@ func TestEventsHeartbeatAndHostCheck(t *testing.T) {
 }
 
 func TestOpenCountsStreamsAndShutdownEndsThem(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	ch := r.events()
 	next(t, ch, "data: ")
@@ -355,6 +364,7 @@ func TestOpenCountsStreamsAndShutdownEndsThem(t *testing.T) {
 
 // f0420: the worker card shows the account label the owner gave, and only a worker that has one carries the key.
 func TestViewModelCarriesAccountLabel(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	rep := r.core.Do(live.Request{Op: "register", Proto: live.Proto, Worker: "kimi-3", CLI: "kimi", PID: os.Getpid(), Account: "alpha"})
 	if !rep.OK() {

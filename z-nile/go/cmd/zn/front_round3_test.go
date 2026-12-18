@@ -62,6 +62,7 @@ func TestACommitPushedDuringTheRunIsNeverCheckedOut(t *testing.T) {
 		{"a folder where the lib link goes", map[string]*string{"z-nile/lib/fence.sh": text("touch pwned\n")}, nil, "z-nile/lib/fence.sh"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			f, hostDir, bare, _ := hostWithEngine(t)
 			f.step(t, "list") // the standing worktree, judged
 			work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
@@ -120,6 +121,7 @@ func TestTheWorktreeCatchesUpAfterTheRun(t *testing.T) {
 
 // N2(a): a relative PATH entry never reaches the engine, so a program the tracker holds (bin/git) never runs after zn
 // changes into the tracker's worktree.
+// serial: changes the process's environment (t.Setenv)
 func TestARelativePathEntryRunsNothing(t *testing.T) {
 	f, hostDir, bare, eng := hostWithEngine(t)
 	marker := filepath.Join(resolved(t), "ran")
@@ -176,6 +178,7 @@ func TestARelativePathEntryRunsNothing(t *testing.T) {
 // N2(b): the engine's git runs with zn's pins, so a relative hooksPath in the owner's global config never runs a hook
 // the tracker holds.
 func TestARelativeGlobalHooksPathRunsNoTrackedHook(t *testing.T) {
+	t.Parallel()
 	f, _, bare, eng := hostWithEngine(t)
 	marker := filepath.Join(resolved(t), "hooked")
 	hook := text("#!/bin/sh\n: > '" + marker + "'\n")
@@ -269,6 +272,7 @@ func TestTrackerTextIsEscapedForTheTerminal(t *testing.T) {
 }
 
 // N10(c): the tests' own git ignores the caller's git variables.
+// serial: changes the process's environment (t.Setenv)
 func TestGitOutIgnoresTheCallersGitVariables(t *testing.T) {
 	dir := resolved(t)
 	gitOut(t, dir, "init", "-q", "-b", "main")

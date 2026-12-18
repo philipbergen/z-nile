@@ -28,6 +28,7 @@ func change(status, path string, more ...string) Entry {
 }
 
 func TestParse(t *testing.T) {
+	t.Parallel()
 	entries, err := ParseRaw(":100644 000000 abc 000 D\tsrc/guard.lua\n:000000 100644 000 abc A\ttracker/guard.lua\n")
 	if err != nil || len(entries) != 2 || entries[0] != (Entry{"100644", "000000", "abc", "000", "D", "src/guard.lua"}) || entries[1].NewMode != "100644" {
 		t.Errorf("ParseRaw = %+v, %v", entries, err)
@@ -41,6 +42,7 @@ func TestParse(t *testing.T) {
 }
 
 func TestItemOf(t *testing.T) {
+	t.Parallel()
 	for path, want := range map[string]Item{
 		"tracker/issues/c0010/c0010.md":                  {"c0010", "tracker/issues/c0010", "c0010.md"},
 		".trackers/z-nile/rafts/active/R0010/a/check.sh": {"R0010", ".trackers/z-nile/rafts/active/R0010", "a/check.sh"},
@@ -58,6 +60,7 @@ func TestItemOf(t *testing.T) {
 }
 
 func TestJudge(t *testing.T) {
+	t.Parallel()
 	const check, spec = "tracker/issues/c0010/check.sh", "tracker/issues/c0010/acceptance/a.spec.luau"
 	locked := Options{Sequestered: true}
 	rows := []struct {
@@ -157,6 +160,7 @@ func fakeGit(answers map[string]string) Git {
 }
 
 func TestCheckReadsTheMove(t *testing.T) {
+	t.Parallel()
 	const was, is = "tracker/issues/c0010/check.sh", "tracker/issues/active/c0010/check.sh"
 	answers := map[string]string{
 		"diff-tree -r --raw --no-renames --no-abbrev base tip": fmt.Sprintf(":100644 000000 aa 00 D\t%s\n:000000 100644 00 bb A\t%s", was, is),
@@ -188,6 +192,7 @@ func TestCheckReadsTheMove(t *testing.T) {
 
 // A check.sh git cannot read is no rewrite of one that reads as empty.
 func TestCheckUnreadable(t *testing.T) {
+	t.Parallel()
 	const was, is = "tracker/issues/c0010/check.sh", "tracker/issues/active/c0010/check.sh"
 	for _, readable := range []string{"aa", "bb"} {
 		git := fakeGit(map[string]string{
@@ -204,6 +209,7 @@ func TestCheckUnreadable(t *testing.T) {
 
 // A change that a later commit takes back is refused at the commit that made it, judged by the registry of that commit's parent.
 func TestCheckEach(t *testing.T) {
+	t.Parallel()
 	diff := func(base, sha string) string {
 		return "diff-tree -r --raw --no-renames --no-abbrev " + base + " " + sha
 	}

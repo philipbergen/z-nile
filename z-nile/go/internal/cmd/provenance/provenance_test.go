@@ -120,6 +120,7 @@ func setupRepo(t *testing.T) (mainDir, wtDir string, env []string) {
 }
 
 func TestProvenanceRecordRefusalsAndPublishing(t *testing.T) {
+	t.Parallel()
 	mainDir, wtDir, env := setupRepo(t)
 	ctx := context.Background()
 

@@ -40,6 +40,7 @@ func fixture(t *testing.T, doc, code string) (env guardutil.Env, out, errOut *by
 const greenDoc = `{"files":[{"file":"tests/fast.spec.luau","loaded":true,"cases":[{"name":"b\tc","ok":true},{"name":"a","ok":true}]}]}`
 
 func TestRunRecordsGreenCases(t *testing.T) {
+	t.Parallel()
 	env, _, errOut := fixture(t, greenDoc, "0")
 	old := "old/x.spec.luau\n\tz\n\ty\nz-nile/tests/fast.spec.luau\n\tgone\n"
 	file := filepath.Join(env.RepoRoot, "out.txt")
@@ -62,6 +63,7 @@ func TestRunRecordsGreenCases(t *testing.T) {
 // as the Luau original's type(rec.cases) == "table" took it (c0524: finish runs the Go form). A case list that is an
 // object with keys is still out of shape.
 func TestRunTakesASkipRecord(t *testing.T) {
+	t.Parallel()
 	skip := `{"files":[{"file":"tests/fast.spec.luau","loaded":true,"cases":{},"detail":"SKIP tests/fast.spec.luau: suspended","seconds":0}]}`
 	env, out, errOut := fixture(t, skip, "0")
 	if code := Run(context.Background(), env, []string{"run", "--project", "z-nile", "--out", "out.txt", "--", "tests/fast.spec.luau"}); code != 0 {
@@ -83,6 +85,7 @@ func TestRunTakesASkipRecord(t *testing.T) {
 }
 
 func TestRunPicksTheTier(t *testing.T) {
+	t.Parallel()
 	slowDoc := `{"files":[{"file":"tests/d/slow.spec.luau","loaded":true,"cases":[]}]}`
 	for name, c := range map[string]struct {
 		doc, want string
@@ -93,6 +96,7 @@ func TestRunPicksTheTier(t *testing.T) {
 		"a named slow spec is out": {greenDoc, "run tests/run -- tests/fast.spec.luau\n", []string{"--", "tests/d/slow.spec.luau", "tests/fast.spec.luau"}},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			env, out, errOut := fixture(t, c.doc, "0")
 			if code := Run(context.Background(), env, append([]string{"run", "--project", "z-nile"}, c.args...)); code != 0 {
 				t.Fatalf("exit %d: %s%s", code, out, errOut)
@@ -106,6 +110,7 @@ func TestRunPicksTheTier(t *testing.T) {
 
 // A run that did not prove every spec green writes nothing to --out.
 func TestRunFailsClosed(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		doc, runner, stdout string
 		code                int
@@ -118,6 +123,7 @@ func TestRunFailsClosed(t *testing.T) {
 		"a runner that exits 75":    {"", "75", "results file missing\n", 1}, // c0545: no lock code
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			env, out, errOut := fixture(t, c.doc, c.runner)
 			code := Run(context.Background(), env, []string{"run", "--project", "z-nile", "--out", "out.txt"})
 			if code != c.code || out.String() != c.stdout {
@@ -134,6 +140,7 @@ func TestRunFailsClosed(t *testing.T) {
 }
 
 func TestBadCommandLines(t *testing.T) {
+	t.Parallel()
 	for _, args := range [][]string{nil, {"nope"}, {"run"}, {"run", "--project"}, {"run", "--project", "z-nile", "--out"},
 		{"run", "--project", "none"}, {"run", "--project", "z-nile", "--bogus"}} {
 		env, _, errOut := fixture(t, greenDoc, "0")
@@ -144,6 +151,7 @@ func TestBadCommandLines(t *testing.T) {
 }
 
 func TestSlowTierIsRefusedWhenMalformed(t *testing.T) {
+	t.Parallel()
 	for _, text := range []string{"", "x\ttests/a\n", "1.5 tests/a\n", "1\ta\n2\ta\n", "1.2.3\ta\n"} {
 		env, _, errOut := fixture(t, greenDoc, "0")
 		if err := os.WriteFile(filepath.Join(env.RepoRoot, "z-nile/tests/slow.tsv"), []byte(text), 0o644); err != nil {
@@ -156,6 +164,7 @@ func TestSlowTierIsRefusedWhenMalformed(t *testing.T) {
 }
 
 func TestScopeIsAllWhenAnythingIsUnreadable(t *testing.T) {
+	t.Parallel()
 	env := guardutil.Env{RepoRoot: t.TempDir()}
 	var out bytes.Buffer
 	env.Stdout, env.Stderr = &out, &out

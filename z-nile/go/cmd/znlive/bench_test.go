@@ -34,6 +34,7 @@ func stats(t *testing.T, name string, v []float64) {
 
 // Wake latency: a waiter blocked in `znlive wait`, then a release or a poke from another process.
 func TestBenchWakeLatency(t *testing.T) {
+	t.Parallel()
 	r := benchRig(t)
 	var rel, poke []float64
 	for i := 0; i < 200; i++ {
@@ -67,6 +68,7 @@ func TestBenchWakeLatency(t *testing.T) {
 
 // A claim and a release from a shell, two process starts.
 func TestBenchClaimReleasePair(t *testing.T) {
+	t.Parallel()
 	r := benchRig(t)
 	var v []float64
 	for i := 0; i < 100; i++ {
@@ -80,6 +82,7 @@ func TestBenchClaimReleasePair(t *testing.T) {
 
 // Idle cost: five blocked waiters and a daemon for 120 s; the daemon's CPU time is read from ps.
 func TestBenchIdleCPU(t *testing.T) {
+	t.Parallel()
 	r := benchRig(t)
 	d := r.pids[0].Process.Pid
 	for i := 0; i < 5; i++ {

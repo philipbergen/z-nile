@@ -13,6 +13,7 @@ import (
 )
 
 func TestCaptureReadsOriginalDoc(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	docPath := filepath.Join(dir, ".trackers/z-nile/issues/c0010/c0010.md")
 	if err := os.MkdirAll(filepath.Dir(docPath), 0o755); err != nil {
@@ -71,6 +72,7 @@ func TestCaptureReadsOriginalDoc(t *testing.T) {
 }
 
 func TestCaptureUsageError(t *testing.T) {
+	t.Parallel()
 	var out, errBuf bytes.Buffer
 	code := Run(context.Background(), []string{"bad"}, nil, query.Options{
 		Dir:    t.TempDir(),

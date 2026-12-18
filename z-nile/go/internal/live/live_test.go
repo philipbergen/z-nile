@@ -130,6 +130,7 @@ func (r *rig) claim(w, unit, act string) live.Reply {
 
 // AC1: of 50 goroutine clients claiming one unit at once, in each of 200 rounds exactly one wins.
 func TestRaceOneWinnerEachRound(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	const n, rounds = 50, 200
 	for i := 0; i < n; i++ {
@@ -172,6 +173,7 @@ func TestRaceOneWinnerEachRound(t *testing.T) {
 
 // AC2: one claim per unit, one per worker, the cap, and the holder's repeat.
 func TestClaimRules(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "a", 101, "", "design/1")
 	r.reg(t, "b", 102, "")
@@ -215,6 +217,7 @@ func TestClaimRules(t *testing.T) {
 
 // AC3: register again keeps the claim and appends nothing; another session ends the old one first.
 func TestRegisterIdempotent(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "w", 105, "s1", "design/1")
 	if rep := r.claim("w", "u", "design"); !rep.OK() {
@@ -241,6 +244,7 @@ func TestRegisterIdempotent(t *testing.T) {
 
 // AC4: a pid that ended, or was reused with another start time, is released (lost) and removed.
 func TestDeadAndReusedPid(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.pr.set(107, false, "1700000000.0")
 	r.pr.set(108, false, "1700000000.0")
@@ -280,6 +284,7 @@ func TestDeadAndReusedPid(t *testing.T) {
 
 // AC5: a silent worker with a live pid becomes lost and keeps its claim; a beat revives it.
 func TestLostKeepsClaim(t *testing.T) {
+	t.Parallel()
 	r := newRig(100 * time.Second)
 	r.reg(t, "w", 109, "")
 	r.claim("w", "u", "design")
@@ -320,6 +325,7 @@ func wait(r *rig, w string, since *int64, d time.Duration) live.Reply {
 // AC6: wait starts at the worker's seen, so an event from before the wait connected wakes it, and the waiter's own
 // events never do.
 func TestWaitStartsAtSeen(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "a", 101, "")
 	r.reg(t, "b", 102, "")
@@ -348,6 +354,7 @@ func TestWaitStartsAtSeen(t *testing.T) {
 
 // A blocked wait wakes on a release made later, and a hang-up ends it.
 func TestWaitBlocksThenWakes(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "a", 101, "")
 	r.reg(t, "b", 102, "")
@@ -377,6 +384,7 @@ func TestWaitBlocksThenWakes(t *testing.T) {
 // F1: seen moves only on replies that show state. A beat, an emit or a poke between the decision (claims) and the
 // wait must not swallow the release that happened in the gap.
 func TestWaitNotSwallowedByLaterOps(t *testing.T) {
+	t.Parallel()
 	gaps := map[string]live.Request{
 		"beat":     {Op: "beat", Worker: "a"},
 		"emit":     {Op: "emit", Kind: "design-filed", Worker: "a"},
@@ -402,6 +410,7 @@ func TestWaitNotSwallowedByLaterOps(t *testing.T) {
 
 // F1: a claim reply, a workers reply and a status reply do show state.
 func TestSeenMovesOnStateReplies(t *testing.T) {
+	t.Parallel()
 	for _, op := range []string{"claims", "workers", "status"} {
 		r := newRig(time.Hour)
 		r.reg(t, "a", 101, "")
@@ -417,6 +426,7 @@ func TestSeenMovesOnStateReplies(t *testing.T) {
 
 // F9 (AC6): the waiter's own events of a waking kind (an emit, a release) do not wake it.
 func TestOwnWakingEventsDoNotWake(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "a", 101, "")
 	r.claim("a", "u", "design")
@@ -430,6 +440,7 @@ func TestOwnWakingEventsDoNotWake(t *testing.T) {
 
 // F9 (AC3): a repeat register with a changed field keeps the claim and appends one registered event.
 func TestRegisterChangedFieldKeepsClaim(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "w", 101, "s1", "design/1")
 	r.claim("w", "u", "design")
@@ -448,6 +459,7 @@ func TestRegisterChangedFieldKeepsClaim(t *testing.T) {
 
 // F2 (core side): a register with --as and no worker builds <cli>-<pid>@<host>.<as>, beside the parent.
 func TestRegisterAsBuildsID(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.pr.set(101, false, "s")
 	rep := r.c.Do(live.Request{Op: "register", CLI: "claude", PID: 101})
@@ -467,6 +479,7 @@ func TestRegisterAsBuildsID(t *testing.T) {
 // f0420: a worker's account label is a short, safe word the owner sets per terminal. It is part of the record, a change
 // of it re-registers and keeps the claim, and a label that is not a short safe word is refused before anything is stored.
 func TestRegisterAccountLabel(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.pr.set(101, false, "s")
 	rep := r.c.Do(live.Request{Op: "register", CLI: "claude", PID: 101, Account: "work.2-a_b"})
@@ -498,6 +511,7 @@ func TestRegisterAccountLabel(t *testing.T) {
 // f0420: a beat may name the worker by its CLI and pid (the id the daemon builds), so a command that cannot know the host
 // name beats in one call. It hears the worker, and an unknown pair is refused unknown.
 func TestBeatByCLIAndPID(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.pr.set(101, false, "s")
 	r.c.Do(live.Request{Op: "register", CLI: "claude", PID: 101})
@@ -516,6 +530,7 @@ func TestBeatByCLIAndPID(t *testing.T) {
 
 // F5: ids and free text are validated, and the ids the design builds pass.
 func TestValidation(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "claude-123@host.local.as", 101, "", "code-review/normal")
 	long := strings.Repeat("x", 129)
@@ -546,6 +561,7 @@ func TestValidation(t *testing.T) {
 
 // F7: a waiter whose own worker is removed is told at once.
 func TestWaiterToldWhenItsWorkerIsGone(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "a", 101, "s1")
 	got := make(chan live.Reply, 1)
@@ -571,6 +587,7 @@ func TestWaiterToldWhenItsWorkerIsGone(t *testing.T) {
 
 // F11: any op naming a lost worker, except gone and stop, revives it.
 func TestAnyOpRevivesLostWorker(t *testing.T) {
+	t.Parallel()
 	ops := []live.Request{{Op: "beat"}, {Op: "claims"}, {Op: "workers"}, {Op: "status"}, {Op: "poke"},
 		{Op: "emit", Kind: "x"}, {Op: "claim", Unit: "u", Activity: "a"},
 		{Op: "register", CLI: "t", PID: 101, Session: "s", Can: []string{"x/1"}}}
@@ -605,6 +622,7 @@ func TestAnyOpRevivesLostWorker(t *testing.T) {
 
 // F14: pids that are not processes are refused, a zombie is dead, and a failing or ignorant ps is an error.
 func TestPidRules(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	for _, pid := range []int{1, 99999 + 1, 4294967295} {
 		rep := r.c.Do(live.Request{Op: "register", Worker: "w", CLI: "t", PID: pid})
@@ -640,6 +658,7 @@ func TestPidRules(t *testing.T) {
 
 // F15: a wall-clock jump marks nobody lost; after a sleep (a late tick) every worker gets a fresh interval.
 func TestClockJumpAndSleep(t *testing.T) {
+	t.Parallel()
 	r := newRig(100 * time.Second)
 	r.reg(t, "w", 101, "")
 	r.claim("w", "u", "design")
@@ -672,6 +691,7 @@ func TestClockJumpAndSleep(t *testing.T) {
 
 // F16: a release with no outcome records done.
 func TestReleaseDefaultsToDone(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "w", 101, "")
 	r.claim("w", "u", "design")
@@ -689,6 +709,7 @@ func (failSink) Append(live.Event) error {
 
 // F6 (core side): a storage failure is refused with its own word and changes nothing.
 func TestStorageFailureRefused(t *testing.T) {
+	t.Parallel()
 	c := live.New(live.Config{Host: "h", Sink: failSink{}})
 	rep := c.Do(live.Request{Op: "register", Worker: "w", CLI: "t", PID: 101})
 	if rep.Refused() != "storage" || !strings.Contains(rep["why"].(string), "/x/events.jsonl") {
@@ -701,6 +722,7 @@ func TestStorageFailureRefused(t *testing.T) {
 
 // N1: a removal from the worker's previous registration does not refuse a wait whose --since predates it.
 func TestWaitSinceBeforeReregistrationNotGone(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "c", 101, "s1")
 	old := r.c.Seq()
@@ -725,6 +747,7 @@ func TestWaitSinceBeforeReregistrationNotGone(t *testing.T) {
 
 // N3: an underscore is fine in ids, and a host name outside the id class still builds a valid worker id.
 func TestUnderscoreAndOddHostNames(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.reg(t, "my_worker@box_1", 101, "")
 	if rep := r.claim("my_worker@box_1", "unit_1", "code_review"); !rep.OK() {
@@ -760,6 +783,7 @@ func counts(r *rig) (int, int) {
 // F2: a start recorded in ps's lstart spelling (step 1's logs) and a live pid with the same start in the kernel's keeps
 // the worker and its claim; a genuinely different start frees the claim; an unreadable record is refreshed.
 func TestStartSpellingsCompareAsTimes(t *testing.T) {
+	t.Parallel()
 	at := time.Unix(1_700_000_000, 0).In(time.Local)
 	lstart := at.Format("Mon Jan _2 15:04:05 2006")
 	r := restored(t, lstart, "1700000000.250000")
@@ -787,6 +811,7 @@ func TestStartSpellingsCompareAsTimes(t *testing.T) {
 // F11: a lost worker with no claim is removed after 24 hours (a gone event with a reason), so the daemon can idle out; a lost
 // worker with a claim is kept.
 func TestLostWorkerWithoutClaimIsRemovedAfterADay(t *testing.T) {
+	t.Parallel()
 	r := newRig(100 * time.Second)
 	r.reg(t, "idle", 101, "")
 	r.reg(t, "busy", 102, "")
@@ -830,6 +855,7 @@ func TestLostWorkerWithoutClaimIsRemovedAfterADay(t *testing.T) {
 // F11: the 24 hours of a lost worker with no claim count from when it was lost, across daemon restarts: from the log's
 // `lost` event, or from the snapshot's lost_since.
 func TestLostDayCountsAcrossRestarts(t *testing.T) {
+	t.Parallel()
 	for _, viaSnapshot := range []bool{false, true} {
 		r := newRig(100 * time.Second)
 		r.reg(t, "idle", 101, "")
@@ -870,6 +896,7 @@ func TestLostDayCountsAcrossRestarts(t *testing.T) {
 
 // C: a start recorded as ps's lstart (no zone) and read in another zone differs by whole hours: the same moment.
 func TestStartInAnotherZoneIsTheSameMoment(t *testing.T) {
+	t.Parallel()
 	at := time.Unix(1_700_000_000, 0)
 	for _, zone := range []time.Duration{5 * time.Hour, -8 * time.Hour, 14 * time.Hour} {
 		lstart := at.In(time.FixedZone("z", int(zone.Seconds()))).Format("Mon Jan _2 15:04:05 2006")
@@ -893,6 +920,7 @@ func TestStartInAnotherZoneIsTheSameMoment(t *testing.T) {
 // from before S1a) keeps the recorded model, also on its event when its can-list changed; only a call that names another
 // model is refused, and a new process under the same id may declare another.
 func TestRegisterFixesModel(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.pr.set(101, false, "s")
 	reg := func(m string, can ...string) live.Reply {
@@ -964,6 +992,7 @@ func TestRegisterFixesModel(t *testing.T) {
 
 // f0421 slice 3: the model and its mark survive a replay of the log (the registered event carries both).
 func TestRegisterModelReplays(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.pr.set(103, false, "s")
 	if rep := r.c.Do(live.Request{Op: "register", CLI: "agy", PID: 103, Tags: live.Tags{Model: "m (declared)"}}); !rep.OK() {
@@ -984,6 +1013,7 @@ func TestRegisterModelReplays(t *testing.T) {
 // replaces it. Another model under another session id is refused and the claim stays held; the same model (or none) under
 // another session id keeps the model and its mark on the worker the change creates; the bare spelling leaves the mark set.
 func TestRegisterModelAcrossSessions(t *testing.T) {
+	t.Parallel()
 	r := newRig(time.Hour)
 	r.pr.set(301, false, "s")
 	reg := func(session, m string) live.Reply {

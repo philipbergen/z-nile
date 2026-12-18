@@ -20,6 +20,7 @@ import (
 )
 
 func TestWaitingOf(t *testing.T) {
+	t.Parallel()
 	since := 3
 	for _, c := range []struct {
 		name string
@@ -52,6 +53,7 @@ func TestWaitingOf(t *testing.T) {
 }
 
 func TestWaitingOrder(t *testing.T) {
+	t.Parallel()
 	bands, _ := DepGraphBands([]DepUnit{{ID: "R0001", WaitsOn: []string{"R0002"}}, {ID: "R0002"}, {ID: "c0009"}})
 	got := WaitingOrder([]Placed{
 		{"c0001", "R0001", 1}, {"c0004", "R0002", 2}, {"c0005", "R0002", 1}, {"c0009", "c0009", 1}, {"c0003", "R0002", 2},
@@ -62,6 +64,7 @@ func TestWaitingOrder(t *testing.T) {
 }
 
 func TestChoose(t *testing.T) {
+	t.Parallel()
 	ready := Copy{Ready: true, HasHash: true, Hash: "new", State: "none", Slug: "x"}
 	with := func(c Copy, edit func(*Copy)) Copy { edit(&c); return c }
 	approved := with(ready, func(c *Copy) { c.State = "holds" })
@@ -125,6 +128,7 @@ func TestChoose(t *testing.T) {
 }
 
 func TestCopyOf(t *testing.T) {
+	t.Parallel()
 	doc := "---\nslug: s\nraft: R0001\ndesign: ready\nrisk: easy\n---\n"
 	parts := map[string]string{"design": "a", "check.sh": "b"}
 	row := func(p map[string]string) *string {
@@ -159,6 +163,7 @@ func TestCopyOf(t *testing.T) {
 }
 
 func TestRulingRefusal(t *testing.T) {
+	t.Parallel()
 	queue := []QueueRow{{ID: "c0001", State: "waits"}, {ID: "c0002", State: "working"}}
 	rule := func(edit func(*Ruling)) Ruling {
 		r := Ruling{"c0001", "-", "change", "design", "his words", "-", "-", "-"}
@@ -200,6 +205,7 @@ func TestRulingRefusal(t *testing.T) {
 }
 
 func TestRunStore(t *testing.T) {
+	t.Parallel()
 	root, now := t.TempDir(), time.Date(2026, 11, 2, 3, 4, 5, 0, time.UTC)
 	if got := RunID(now, 0xab); got != "20261102T030405Z-00ab" || !ValidRun(got) {
 		t.Errorf("RunID = %s", got)
@@ -275,6 +281,7 @@ func TestRunStore(t *testing.T) {
 }
 
 func TestRenderBrief(t *testing.T) {
+	t.Parallel()
 	got := RenderBrief("RUN", "everything", []BriefEntry{
 		{ID: "c0002", Title: "Two", State: "working", Why: "a rework is open"},
 		{ID: "c0001", Title: "One", Unit: "R0001", State: "waits", Why: "no approval", Stage: "built", Doc: "d.md", Place: "P", Rev: "abc", Hash: "h",
@@ -295,6 +302,7 @@ func TestRenderBrief(t *testing.T) {
 }
 
 func TestUnappliedRulings(t *testing.T) {
+	t.Parallel()
 	r := func(ticket, guess, action, stage string) Ruling {
 		return Ruling{Ticket: ticket, Guess: guess, Action: action, Stage: stage}
 	}
@@ -315,6 +323,7 @@ func TestUnappliedRulings(t *testing.T) {
 }
 
 func TestRefuseAgentFor(t *testing.T) {
+	t.Parallel()
 	yes, no := func() bool { return true }, func() bool { return false }
 	for _, c := range []struct {
 		env  []string
@@ -335,6 +344,7 @@ func TestRefuseAgentFor(t *testing.T) {
 }
 
 func TestApprovedPublishProblem(t *testing.T) {
+	t.Parallel()
 	approval := func(rows ...query.ApprovalRow) string {
 		text, err := query.RenderApproval(rows)
 		if err != nil {
@@ -482,6 +492,7 @@ func (s *site) want(code, wantCode int, out string, texts ...string) {
 }
 
 func TestApproveOnMain(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	s.issue("c0001", "one", "A.")
 	doc := issueDir("c0001") + "/c0001.md"
@@ -536,6 +547,7 @@ func (s *site) issueSolution(id, text string) {
 }
 
 func TestApproveOnPrepBranch(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	s.issue("c0001", "one", "A.")
 	s.push()
@@ -558,6 +570,7 @@ func TestApproveOnPrepBranch(t *testing.T) {
 }
 
 func TestWalkAndApply(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	s.issue("c0001", "one", "A.")
 	s.issue("c0002", "two", "A.")
@@ -615,6 +628,7 @@ func TestWalkAndApply(t *testing.T) {
 }
 
 func TestRefreshAll(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	s.issue("c0001", "one", "A.")
 	s.push()
@@ -636,38 +650,46 @@ func TestRefreshAll(t *testing.T) {
 
 // Every line the walkthrough forms refuse, and the launch of the owner's CLI with each way it can end.
 func TestWalkForms(t *testing.T) {
+	t.Parallel()
+	// the refused forms run beside the launches, on a site of their own (f0615 L2): neither half writes what the other reads
+	t.Run("refused forms", func(t *testing.T) {
+		t.Parallel()
+		s := newSite(t)
+		s.issue("c0001", "one", "A.")
+		s.push()
+		for line, want := range map[string]string{
+			"--ruling a-1 --apply a-1":              usageForms,
+			"--ruling a-1 --queue":                  usageForms,
+			"--apply a-1 --check":                   usageForms,
+			"--apply":                               "usage: approve --apply <run>",
+			"a-1 b --apply":                         "usage: approve --apply <run>",
+			"--apply --note x a-1":                  "usage: approve --apply <run> (unknown option --note)",
+			"R0001 --check":                         "a scope takes --queue, or no option",
+			"--publish":                             "a scope takes --queue, or no option",
+			"--bogus x":                             usageScope + " (unknown option --bogus)",
+			"R0001 --walk c0001":                    "usage: approve --walk <issue-id> [--queue]",
+			"--walk R0001":                          "usage: approve --walk <issue-id> [--queue]",
+			"c0001 --queue":                         "c0001 is a ticket: use ./zn approve --walk c0001 [--queue]",
+			"nope --queue":                          "approve: nope is not a raft or a ticket",
+			"R0001 R0002 --queue":                   "approve: R0001 is not a raft or a ticket",
+			"--ruling a-1 c0001 change --x y":       usageRuling + " (unknown option --x)",
+			"--ruling a-1 c0001":                    usageRuling,
+			"--ruling a-1 c0001 maybe":              usageRuling,
+			"--ruling a-1 c0001 approve":            "approve --ruling: ",
+			"--ruling a-1 c0001 approve --note x":   "c0001: an approval takes no --note, --lesson, --ask or --into",
+			"--ruling a-1 c0001 approve --ask x":    "c0001: an approval takes no --note, --lesson, --ask or --into",
+			"--ruling a-1 c0001 approve --into x":   "c0001: an approval takes no --note, --lesson, --ask or --into",
+			"--ruling a-1 c0001 approve --lesson x": "c0001: an approval takes no --note, --lesson, --ask or --into",
+		} {
+			code, out := s.run(s.root, "", nil, strings.Fields(line)...)
+			if code == 0 || !strings.Contains(out, want) {
+				t.Errorf("approve %s: exit %d, want %q:\n%s", line, code, want, out)
+			}
+		}
+	})
 	s := newSite(t)
 	s.issue("c0001", "one", "A.")
 	s.push()
-	for line, want := range map[string]string{
-		"--ruling a-1 --apply a-1":              usageForms,
-		"--ruling a-1 --queue":                  usageForms,
-		"--apply a-1 --check":                   usageForms,
-		"--apply":                               "usage: approve --apply <run>",
-		"a-1 b --apply":                         "usage: approve --apply <run>",
-		"--apply --note x a-1":                  "usage: approve --apply <run> (unknown option --note)",
-		"R0001 --check":                         "a scope takes --queue, or no option",
-		"--publish":                             "a scope takes --queue, or no option",
-		"--bogus x":                             usageScope + " (unknown option --bogus)",
-		"R0001 --walk c0001":                    "usage: approve --walk <issue-id> [--queue]",
-		"--walk R0001":                          "usage: approve --walk <issue-id> [--queue]",
-		"c0001 --queue":                         "c0001 is a ticket: use ./zn approve --walk c0001 [--queue]",
-		"nope --queue":                          "approve: nope is not a raft or a ticket",
-		"R0001 R0002 --queue":                   "approve: R0001 is not a raft or a ticket",
-		"--ruling a-1 c0001 change --x y":       usageRuling + " (unknown option --x)",
-		"--ruling a-1 c0001":                    usageRuling,
-		"--ruling a-1 c0001 maybe":              usageRuling,
-		"--ruling a-1 c0001 approve":            "approve --ruling: ",
-		"--ruling a-1 c0001 approve --note x":   "c0001: an approval takes no --note, --lesson, --ask or --into",
-		"--ruling a-1 c0001 approve --ask x":    "c0001: an approval takes no --note, --lesson, --ask or --into",
-		"--ruling a-1 c0001 approve --into x":   "c0001: an approval takes no --note, --lesson, --ask or --into",
-		"--ruling a-1 c0001 approve --lesson x": "c0001: an approval takes no --note, --lesson, --ask or --into",
-	} {
-		code, out := s.run(s.root, "", nil, strings.Fields(line)...)
-		if code == 0 || !strings.Contains(out, want) {
-			t.Errorf("approve %s: exit %d, want %q:\n%s", line, code, want, out)
-		}
-	}
 	mine := s.env
 	s.env = stateutil.WithEnvOverride(mine, "ZN_DISPATCH", "1")
 	code, out := s.run(s.root, "", nil, "--ruling", "a-1", "c0001", "approve")
@@ -741,6 +763,7 @@ func TestWalkForms(t *testing.T) {
 }
 
 func TestRefreshAllWritesProjectNameAndRewritesRootKey(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	s.write(".trackers/z-nile/tributaries.toml", "[[tributary]]\nname = \"alpha\"\npurpose = \"Alpha.\"\n")
 	s.issue("c0001", "wait", "S.")

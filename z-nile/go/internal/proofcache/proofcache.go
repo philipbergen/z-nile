@@ -19,6 +19,7 @@ import (
 	"strings"
 	"syscall"
 
+	"znile/internal/goaffected"
 	"znile/internal/host"
 	"znile/internal/projects"
 	"znile/internal/watchmap"
@@ -77,6 +78,10 @@ type GateKeyInput struct {
 	SelectedSpecs  []string  `json:"selectedSpecs"`
 	GoChecks       bool      `json:"goChecks"`
 	AppPageWanted  bool      `json:"appPageWanted"`
+	// GoInputs is the changed paths the Go stages' selection reads (cmd/goaffected: under z-nile/go or a watched row);
+	// with the tree in BlastDigest they decide which packages ran. Keyed only when GoChecks is set and it is not empty,
+	// so an input without it keeps its key.
+	GoInputs []string `json:"goInputs,omitempty"`
 }
 
 // ItemCheckKeyInput holds all canonical inputs hashed into an item-check receipt key.
@@ -341,7 +346,49 @@ func GateKey(input GateKeyInput) (string, bool) {
 	for _, s := range specs {
 		parts = append(parts, "spec="+s)
 	}
+	if goIn := sortedUnique(input.GoInputs); input.GoChecks && len(goIn) > 0 {
+		parts = append(parts, fmt.Sprintf("goInputCount=%d", len(goIn)))
+		for _, p := range goIn {
+			parts = append(parts, "goInput="+p)
+		}
+	}
 	return sha256Hex(strings.Join(parts, "\n")), true
+}
+
+// goSelection says whether the gate's Go stages run for a change and which changed paths decide what they test. zGo is
+// whether z-nile and its module z-nile/go are in the run; override is the caller's word on the Go stages (check-gate's
+// --go-checks), nil to derive it: they run when a changed path is one cmd/goaffected reads (goSelectionInputs).
+func goSelection(zGo bool, changed []string, override *bool) (checks bool, inputs []string) {
+	if zGo {
+		inputs = goSelectionInputs(changed)
+	}
+	checks = len(inputs) > 0
+	if override != nil {
+		checks = *override
+	}
+	if !checks {
+		inputs = nil
+	}
+	return checks, inputs
+}
+
+// goSelectionInputs is the changed paths cmd/goaffected's selection reads, sorted: those under z-nile/go and those
+// equal to or under a goaffected.WatchedScripts row. Any other path selects no package (its rule 9).
+func goSelectionInputs(changed []string) []string {
+	var out []string
+	for _, p := range changed {
+		if p == "z-nile/go" || strings.HasPrefix(p, "z-nile/go/") {
+			out = append(out, p)
+			continue
+		}
+		for _, ws := range goaffected.WatchedScripts() {
+			if p == ws.Prefix || strings.HasPrefix(p, ws.Prefix+"/") {
+				out = append(out, p)
+				break
+			}
+		}
+	}
+	return sortedUnique(out)
 }
 
 // ItemCheckKey derives the canonical 64-hex SHA-256 key for an item-check proof receipt.
@@ -1384,7 +1431,7 @@ func ComputeItemInput(ctx context.Context, root string, environ []string, itemID
 		return ItemCheckKeyInput{}, false
 	}
 	needRoblox := hasRobloxSrc(root, reg, []string{proj.Name})
-	needGo := proj.Name == "z-nile" && touchesAny(changedFiles, []string{"z-nile/go"})
+	needGo := proj.Name == "z-nile" && len(goSelectionInputs(changedFiles)) > 0
 	tp, ok := readToolPins(ctx, root, environ, "HEAD", needRoblox, needGo, false, "")
 	if !ok {
 		return ItemCheckKeyInput{}, false
@@ -1471,7 +1518,7 @@ func ComputeFinishInput(ctx context.Context, root string, environ []string, issu
 	needRoblox := hasRobloxSrc(root, reg, pickedForTools)
 	needGo := false
 	for _, p := range pickedForTools {
-		if p == "z-nile" && touchesAny(changedFiles, []string{"z-nile/go"}) {
+		if p == "z-nile" && len(goSelectionInputs(changedFiles)) > 0 {
 			needGo = true
 			break
 		}

@@ -12,6 +12,7 @@ import (
 )
 
 func TestParseGoMinorAndVerifier(t *testing.T) {
+	t.Parallel()
 	maj, min, ok := ParseGoMinor("go1.24.2")
 	if !ok || maj != 1 || min != 24 {
 		t.Fatalf("ParseGoMinor failed: %d.%d ok=%v", maj, min, ok)
@@ -47,6 +48,7 @@ tools:
 }
 
 func TestDoctorUsageAndParity(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	var out, errBuf bytes.Buffer
 	code := Run(context.Background(), nil, map[string][]string{"--parity": {"true"}, "--models": {"true"}}, query.Options{
@@ -78,6 +80,7 @@ func TestDoctorUsageAndParity(t *testing.T) {
 }
 
 func TestNormClaudeCmdAndQuotedParityHooks(t *testing.T) {
+	t.Parallel()
 	want := "$CLAUDE_PROJECT_DIR/scripts/hooks/pre-bash.sh"
 	for _, in := range []string{
 		`"$CLAUDE_PROJECT_DIR"/scripts/hooks/pre-bash.sh`,
@@ -112,6 +115,7 @@ func TestNormClaudeCmdAndQuotedParityHooks(t *testing.T) {
 }
 
 func TestDoctorModelsRelativePathAnchorsAtOptsDir(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	binDir := filepath.Join(dir, ".cache", "relbin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {

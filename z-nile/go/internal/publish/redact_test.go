@@ -22,6 +22,7 @@ func cleanTestPath() string {
 }
 
 func TestRedactAndRemoteWords(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	baseEnv := []string{"PATH=" + cleanTestPath(), "HOME=" + t.TempDir()}
@@ -57,6 +58,7 @@ func TestRedactAndRemoteWords(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestCommitEnvIgnoresProcessBrokerEnv(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()

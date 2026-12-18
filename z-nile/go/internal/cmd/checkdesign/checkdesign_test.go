@@ -6,6 +6,7 @@ import (
 )
 
 func TestCheckDesignRulesABCD(t *testing.T) {
+	t.Parallel()
 	doc := `---
 id: c0010
 type: chore

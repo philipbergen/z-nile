@@ -17,6 +17,7 @@ import (
 const draft = "## Problem\n- The gate is slow.\n\n## Solution\n- Make the gate fast.\n\n## Non-goals\n- A new gate.\n"
 
 func TestParse(t *testing.T) {
+	t.Parallel()
 	if d, why := ParseDraft("Sure!\n```md\n" + draft + "```\n"); d == nil || len(d.NonGoals) != 1 {
 		t.Fatalf("a fenced draft: %v %q", d, why)
 	}
@@ -157,6 +158,7 @@ func read(t *testing.T, env guardutil.Env, name string) string {
 }
 
 func TestRounds(t *testing.T) {
+	t.Parallel()
 	env, out, run := fixture(t)
 	if code := run(); code != 0 {
 		t.Fatalf("exit %d: %s", code, out)
@@ -177,6 +179,7 @@ func TestRounds(t *testing.T) {
 }
 
 func TestNothingIsWrittenWhenARoundFails(t *testing.T) {
+	t.Parallel()
 	env, out, run := fixture(t)
 	before := read(t, env, "c0001.md")
 	if code := run("BREAKS=2", "APPROVES=9"); code != 1 {
@@ -188,6 +191,7 @@ func TestNothingIsWrittenWhenARoundFails(t *testing.T) {
 }
 
 func TestAClosedTicketStartsNothing(t *testing.T) {
+	t.Parallel()
 	env, out, run := fixture(t)
 	item, err := store.OpenTracker(env.RepoRoot)
 	if err != nil {
@@ -209,6 +213,7 @@ func TestAClosedTicketStartsNothing(t *testing.T) {
 }
 
 func TestOnlyACLIUnderTheCacheStartsInsideACheck(t *testing.T) {
+	t.Parallel()
 	env, out, run := fixture(t)
 	real := filepath.Join(env.RepoRoot, "elsewhere")
 	if strings.Contains(real, "/.cache/") {
@@ -227,6 +232,7 @@ func TestOnlyACLIUnderTheCacheStartsInsideACheck(t *testing.T) {
 
 // What cannot run is refused before the CLI spends a token.
 func TestRefusedBeforeACall(t *testing.T) {
+	t.Parallel()
 	edit := func(env guardutil.Env, old, new string) {
 		path := filepath.Join(env.RepoRoot, ".models.toml")
 		if err := os.WriteFile(path, []byte(strings.Replace(models, old, new, 1)), 0o644); err != nil {
@@ -254,6 +260,7 @@ func TestRefusedBeforeACall(t *testing.T) {
 		}, want: "idea: live model preflight failed for grok"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			env, out, run := fixture(t)
 			if c.make != nil {
 				c.make(env)
@@ -288,6 +295,7 @@ func TestRefusesMainCheckout(t *testing.T) {
 
 // An approval that comes with findings, and a "revise" that comes with none, are both answered; with nothing serious open the review then ends.
 func TestEveryRoundThatIsNoCleanApprovalIsAnswered(t *testing.T) {
+	t.Parallel()
 	const want = "author challenge author"
 	for _, mixed := range []string{"approve", "revise"} {
 		env, out, run := fixture(t)
@@ -302,6 +310,7 @@ func TestEveryRoundThatIsNoCleanApprovalIsAnswered(t *testing.T) {
 
 // A first round that approves leaves no answer of an earlier run behind, and --text is what the author is given.
 func TestAnApprovalAtOnce(t *testing.T) {
+	t.Parallel()
 	env, out, _ := fixture(t)
 	env.Environ = modelstep.WithEnv(env.Environ, map[string]string{"APPROVES": "1"})
 	if code := Run(context.Background(), env, []string{"c0001", "--text", "only this thought"}); code != 0 {
@@ -317,6 +326,7 @@ func TestAnApprovalAtOnce(t *testing.T) {
 
 // Outside a check run a CLI may lie anywhere. A challenge by the model that wrote the text is marked so in its spend row, and no other row is.
 func TestSpendRows(t *testing.T) {
+	t.Parallel()
 	for _, same := range []bool{true, false} {
 		env, out, run := fixture(t)
 		write := func(rel, text string) {
@@ -348,6 +358,7 @@ func TestSpendRows(t *testing.T) {
 }
 
 func TestIdeaQuotaFallback(t *testing.T) {
+	t.Parallel()
 	env, out, _ := fixture(t)
 	const multi = `[dispatch]
 stall_seconds = 60
@@ -409,6 +420,7 @@ all = "light"
 }
 
 func TestIdeaChallengeFallbackPrefersNonSameModel(t *testing.T) {
+	t.Parallel()
 	env, out, _ := fixture(t)
 	// agy drafts on claude-sonnet-5-5-medium; on challenge quota, siblings in CLIS order are
 	// claude (claude-sonnet-5-5, SAME family as author) and grok (grok-4.7, DIFFERENT family).

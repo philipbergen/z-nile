@@ -107,6 +107,7 @@ func TestParseSHA256SUMSRefusals(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			if _, err := ParseSHA256SUMS(tc.text); err == nil {
 				t.Fatalf("ParseSHA256SUMS(%q) succeeded, want error", tc.name)
 			}

@@ -45,6 +45,7 @@ func rawGet(t *testing.T, addr, path string) (net.Conn, *bufio.Reader) {
 }
 
 func TestIdleKeepAliveConnectionsClose(t *testing.T) {
+	t.Parallel()
 	h := newHandler()
 	h.IdleTimeout = 150 * time.Millisecond
 	c, br := rawGet(t, served(t, h), "/api/state")
@@ -60,6 +61,7 @@ func TestIdleKeepAliveConnectionsClose(t *testing.T) {
 }
 
 func TestHeaderSizeIsCapped(t *testing.T) {
+	t.Parallel()
 	addr := served(t, newHandler())
 	c, err := net.Dial("tcp", addr)
 	if err != nil {
@@ -75,6 +77,7 @@ func TestHeaderSizeIsCapped(t *testing.T) {
 }
 
 func TestConnectionCap(t *testing.T) {
+	t.Parallel()
 	h := newHandler()
 	h.MaxConns = 2
 	addr := served(t, h)
@@ -101,6 +104,7 @@ func TestConnectionCap(t *testing.T) {
 }
 
 func TestStreamCap(t *testing.T) {
+	t.Parallel()
 	h := newHandler()
 	h.MaxStreams = 2
 	addr := served(t, h)
@@ -138,6 +142,7 @@ func TestStreamCap(t *testing.T) {
 
 // A reader that stops reading is dropped at the write deadline, and the open count falls back to zero.
 func TestStalledStreamReaderIsDropped(t *testing.T) {
+	t.Parallel()
 	h := newHandler()
 	h.WriteTimeout = 300 * time.Millisecond
 	addr := served(t, h)

@@ -12,6 +12,7 @@ import (
 )
 
 func TestStampNoIndex(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	dir := filepath.Join(base, "worktree")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

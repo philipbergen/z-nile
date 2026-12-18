@@ -13,6 +13,7 @@ import (
 // Mounts at a revision reads that revision's project files, not the working tree's, and a git failure or an unreadable
 // file is an error: the proof cache widens its radius on it (c0648 R7).
 func TestMountsReadAtTheRevision(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	env := gittest.Env(t, "GIT_CEILING_DIRECTORIES="+filepath.Dir(root))
 	write := func(p, text string) {
@@ -59,6 +60,7 @@ func TestMountsReadAtTheRevision(t *testing.T) {
 
 // Of two places other than the default that both map a file, the first by name owns it (c0648 R2).
 func TestOwnerOfFirstOtherPlaceByName(t *testing.T) {
+	t.Parallel()
 	_, r := tree(t, map[string]string{
 		"demo/default.project.json": defaultPlace,
 		"demo/b.project.json":       `{"tree":{"ReplicatedStorage":{"B":{"$path":"src/games"}}}}`,

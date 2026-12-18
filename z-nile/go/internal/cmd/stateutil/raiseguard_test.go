@@ -11,6 +11,7 @@ import (
 // when the raft and every raised member move together, each as a raise, and leaves anything else to the default
 // guard.
 func TestRaiseGuardMovesTheWholeRaise(t *testing.T) {
+	t.Parallel()
 	if GuardOptions(nil).ValidateMovedDoc != nil {
 		t.Fatal("a publish with no raise must not judge moved documents")
 	}

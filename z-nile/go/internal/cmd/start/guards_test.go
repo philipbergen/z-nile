@@ -36,6 +36,7 @@ func refused(t *testing.T, r *deliverytest.Repo, want string) {
 
 // M4: a readied raft starts only from a clean tree.
 func TestStartRefusesADirtyTree(t *testing.T) {
+	t.Parallel()
 	r := deliverytest.New(t, deliverytest.Options{})
 	r.Write("stray.txt", "x\n")
 	refused(t, r, "working tree is not clean\n")
@@ -43,6 +44,7 @@ func TestStartRefusesADirtyTree(t *testing.T) {
 
 // A raft origin/main does not hold readied (here: moved back to the backlog there) is never started.
 func TestStartRefusesARaftOriginDoesNotHoldReadied(t *testing.T) {
+	t.Parallel()
 	r := deliverytest.New(t, deliverytest.Options{})
 	r.Git(r.Main, "switch", "-q", "-c", "elsewhere")
 	if err := os.MkdirAll(filepath.Join(r.Main, ".trackers/pickman/rafts/backlog"), 0o755); err != nil {
@@ -59,6 +61,7 @@ func TestStartRefusesARaftOriginDoesNotHoldReadied(t *testing.T) {
 
 // F5: a status git cannot give is never read as a clean tree.
 func TestStartStopsWhenGitStatusFails(t *testing.T) {
+	t.Parallel()
 	r := deliverytest.New(t, deliverytest.Options{})
 	if err := os.WriteFile(filepath.Join(r.Main, ".git", "index"), []byte("not an index"), 0o644); err != nil {
 		t.Fatal(err)
@@ -71,6 +74,7 @@ func TestStartStopsWhenGitStatusFails(t *testing.T) {
 
 // F2: an unknown id is an engine error, with the "tracker start: " prefix.
 func TestStartUnknownIDHasTheEnginePrefix(t *testing.T) {
+	t.Parallel()
 	r := deliverytest.New(t, deliverytest.Options{})
 	code, _, errOut := startOn(t, r, "R9999")
 	if code != 1 || errOut != "tracker start: no such tracker item: R9999\n" {

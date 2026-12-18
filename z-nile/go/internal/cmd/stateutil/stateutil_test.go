@@ -81,6 +81,7 @@ func runGitTest(t *testing.T, dir string, env []string, args ...string) string {
 }
 
 func TestProvenanceRulesAndUnion(t *testing.T) {
+	t.Parallel()
 	base, err := RecordProvenance("", false, "c0010", "unblocked", "human:alice", "", "2026-12-01 10:00")
 	if err != nil {
 		t.Fatalf("RecordProvenance base: %v", err)
@@ -125,6 +126,7 @@ func TestProvenanceRulesAndUnion(t *testing.T) {
 }
 
 func TestSendbackGuardsAndState(t *testing.T) {
+	t.Parallel()
 	hash64 := strings.Repeat("a", 64)
 	w1, n1, err := AppendRework("", NewReworkEntry{
 		Stage:    "design",
@@ -180,6 +182,7 @@ func TestSendbackGuardsAndState(t *testing.T) {
 }
 
 func TestClosingAndRaftplanAndIdea(t *testing.T) {
+	t.Parallel()
 	if why := CheckCloseReason("", false); !strings.Contains(why, "--reason") {
 		t.Fatalf("expected missing reason error, got %q", why)
 	}
@@ -229,6 +232,7 @@ func TestClosingAndRaftplanAndIdea(t *testing.T) {
 }
 
 func TestRememberClaimFrontDoorSymlinkRefusal(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	realTarget := t.TempDir()
 	if err := os.Symlink(realTarget, filepath.Join(tmp, ".cache")); err != nil {
@@ -241,6 +245,7 @@ func TestRememberClaimFrontDoorSymlinkRefusal(t *testing.T) {
 }
 
 func TestGuardedFailsClosedWithoutFence(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	var errBuf bytes.Buffer
 	if !Guarded(context.Background(), tmp, cleanTestEnv(t), &errBuf, false) {
@@ -252,6 +257,7 @@ func TestGuardedFailsClosedWithoutFence(t *testing.T) {
 }
 
 func TestMergeRefUnitesProvenance(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	env := cleanTestEnv(t)
 	runGitTest(t, tmp, env, "init", "-b", "main")

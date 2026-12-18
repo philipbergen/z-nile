@@ -29,6 +29,7 @@ type vector struct {
 }
 
 func TestVerdictsMatchTheOriginal(t *testing.T) {
+	t.Parallel()
 	file := "testdata/verdicts.json"
 	if f := os.Getenv("BOUNDCMD_VERDICTS"); f != "" {
 		file = f
@@ -62,6 +63,7 @@ func TestVerdictsMatchTheOriginal(t *testing.T) {
 }
 
 func TestIsTooling(t *testing.T) {
+	t.Parallel()
 	for target, want := range map[string]bool{
 		"tests/run": true, "./z-nile/tests/validate-done.luau": true, "../z-nile/local-limit": false, "./z-nile/affected.luau": false, "snake/tests/run": true,
 		"other/tests/run": false, "../scratch/affected": false, "a/b/tests/run": false,
@@ -73,6 +75,7 @@ func TestIsTooling(t *testing.T) {
 }
 
 func TestParseHookCall(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		json string
 		want HookCall
@@ -106,6 +109,7 @@ func TestParseHookCall(t *testing.T) {
 }
 
 func TestFormatHookResponse(t *testing.T) {
+	t.Parallel()
 	v := Verdict{Rule: "loop", Say: "run `zn` <x> & stop"}
 	if code, out, errText := FormatHookResponse(HarnessClaude, v); code != 2 || out != "" || errText != "refused by z-nile (loop): run `zn` <x> & stop\n" {
 		t.Errorf("claude: %d %q %q", code, out, errText)

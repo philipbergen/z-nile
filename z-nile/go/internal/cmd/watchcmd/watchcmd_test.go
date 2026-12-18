@@ -223,6 +223,7 @@ func TestNetOutrun(t *testing.T) {
 	}
 }
 
+// serial: swaps the package-level guardWait
 func TestNetAlreadyRunning(t *testing.T) {
 	f := newFixture(t)
 	defer func(was time.Duration) { guardWait = was }(guardWait)
@@ -382,6 +383,7 @@ func TestKickStartsNothing(t *testing.T) {
 }
 
 func TestIsOpenDefect(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		path, status string
 		want         bool
@@ -487,6 +489,7 @@ func TestBootstrapSources(t *testing.T) {
 }
 
 func TestMentions(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]bool{"z-nile/zn": true, "\"z-nile/zn\"": true, "a/z-nile/zn": false, "z-nile/zn.luau z-nile/zn": true, "z-nile/zn2": false} {
 		if got := mentions(text, "z-nile/zn"); got != want {
 			t.Errorf("mentions(%q) = %v", text, got)

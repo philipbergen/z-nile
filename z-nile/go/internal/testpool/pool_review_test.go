@@ -23,6 +23,7 @@ import (
 
 // TestPoolExecHelperProcess is test-exec for the helper workers: the worker runs <test binary> -test.run=... --
 // test-exec --cpu N -- <cmd>, and this execs the command under the lowered limit.
+// serial: a subprocess helper that other tests start
 func TestPoolExecHelperProcess(t *testing.T) {
 	if os.Getenv("ZN_TP_EXEC_CHILD") != "1" {
 		return
@@ -124,6 +125,7 @@ func (rp *reviewPool) run(t *testing.T, req testpool.ExecRequest) (testpool.Exec
 // final-review-001 F1: the default pooled TMPDIR leaves a named daemon's socket inside it (no /tmp fallback, which the
 // jail closes), and is shorter than the direct path's <user temp folder>/pickman-run.XXXXXX by a wide margin.
 func TestPooledTmpdirLeavesRoomForANestedDaemonSocket(t *testing.T) {
+	t.Parallel()
 	// the layout, in a parent the test names (final-review-002 F4: the real /private/tmp/zp-<uid> is a live daemon's)
 	parent := t.TempDir()
 	rp := newReviewPool(t, testpool.Config{PrivateRootParent: parent})
@@ -155,6 +157,7 @@ func TestPooledTmpdirLeavesRoomForANestedDaemonSocket(t *testing.T) {
 // TestPrivateScratchRootRefusesWhatOthersCouldOwn: the default root is made 0700, and a folder open to others, a
 // symlink or a plain file in its place is refused (final-review-002 F2 and F4), all in temp folders.
 func TestPrivateScratchRootRefusesWhatOthersCouldOwn(t *testing.T) {
+	t.Parallel()
 	name := fmt.Sprintf("zp-%d", os.Getuid())
 	fresh := t.TempDir()
 	root, err := testpool.PrivateScratchRoot(fresh)
@@ -189,6 +192,7 @@ func TestPrivateScratchRootRefusesWhatOthersCouldOwn(t *testing.T) {
 // TestSocketRoomRule: a pooled TMPDIR with no room for a daemon socket is refused only where the direct path's has room
 // (final-review-002 F1).
 func TestSocketRoomRule(t *testing.T) {
+	t.Parallel()
 	short, long := "/s", "/"+strings.Repeat("l", 90)
 	for _, tc := range []struct {
 		pooled, direct string
@@ -211,6 +215,7 @@ func TestSocketRoomRule(t *testing.T) {
 
 // TestSocketListenHelper is the tool a pooled spec request runs in TestScratchFolderLengthsAndANestedDaemon: it listens
 // where a named daemon would (where.SocketPathIn in its TMPDIR) and says where.
+// serial: a subprocess helper that other tests start
 func TestSocketListenHelper(t *testing.T) {
 	if os.Getenv("ZN_TP_LISTEN") != "1" {
 		return
@@ -231,6 +236,7 @@ func TestSocketListenHelper(t *testing.T) {
 // ErrNoSocketRoom and starts no worker; a folder too long for both runs pooled (final-review-002 F1). The short and
 // band folders need a short parent, so they are made in a fresh folder under /private/tmp, never the pool's own root.
 func TestScratchFolderLengthsAndANestedDaemon(t *testing.T) {
+	t.Parallel()
 	rp := newReviewPool(t, testpool.Config{})
 	listenTools := t.TempDir()
 	lune := "#!/bin/sh\nexec \"$ZN_TP_LISTEN_BIN\" -test.run='^TestSocketListenHelper$'\n"
@@ -280,6 +286,7 @@ func TestScratchFolderLengthsAndANestedDaemon(t *testing.T) {
 // final-review-001 F8: two folders of one checkout with the same home label never share a worker, and each run
 // writes its own .cache.
 func TestKeyHoldsTheCacheFolder(t *testing.T) {
+	t.Parallel()
 	rp := newReviewPool(t, testpool.Config{ScratchRoot: filepath.Join(t.TempDir(), "scratch")})
 	ra, sa, err := rp.run(t, testpool.ExecRequest{Kind: testpool.KindSpec, Home: "same", Cwd: filepath.Join(rp.co, "a")})
 	if err != nil || ra.ExitCode != 0 {
@@ -304,6 +311,7 @@ func TestKeyHoldsTheCacheFolder(t *testing.T) {
 // final-review-001 F3: the child's CPU limit is the lowest of the caller's and --cpu, and a daemon whose own limit is
 // lower than that refuses before it touches a worker.
 func TestChildCPULimit(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		kind   string
 		cpu    int
@@ -334,6 +342,7 @@ func TestChildCPULimit(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestCallerCPULimitReachesTheChildAndAHigherOneIsRefused(t *testing.T) {
 	t.Setenv("ZN_TP_WITH_EXEC", "1")
 	rp := newReviewPool(t, testpool.Config{ScratchRoot: filepath.Join(t.TempDir(), "scratch"), OwnCPULimit: func() uint64 { return 1500 }})
@@ -363,6 +372,7 @@ func TestCallerCPULimitReachesTheChildAndAHigherOneIsRefused(t *testing.T) {
 // final-review-001 F4: the signal kind keeps the caller's TMPDIR and GOTMPDIR (Go's test cache keys on them), the same
 // on every request.
 func TestSignalKindKeepsTheCallersTempFolders(t *testing.T) {
+	t.Parallel()
 	env := testpool.SanitizeSignalEnvForTest([]string{"TMPDIR=/caller/tmp", "GOTMPDIR=/caller/gotmp", "PICKMAN_SIGNAL_JAIL=x", "KEEP=1"}, "w-1")
 	want := map[string]bool{"TMPDIR=/caller/tmp": true, "GOTMPDIR=/caller/gotmp": true, "PICKMAN_SIGNAL_JAIL=sandbox-pool": true, "KEEP=1": true}
 	for _, kv := range env {
@@ -391,6 +401,7 @@ func TestSignalKindKeepsTheCallersTempFolders(t *testing.T) {
 // final-review-001 F9: the worker's startup refusals are tested with a fake parent, probe and sweep: nothing here can
 // signal a real process.
 func TestWorkerStartRefusalsSendNoSignal(t *testing.T) {
+	t.Parallel()
 	args := []string{"--kind", "spec", "--scratch", t.TempDir(), "--parent-pid", "4242"}
 	var sweeps int
 	sweep := func(parent, self int) (int, error) {
@@ -416,6 +427,8 @@ func TestWorkerStartRefusalsSendNoSignal(t *testing.T) {
 
 // final-review-001 F11d: the Go copy of fence.STEP_VARS and fence.CLI_VARS still names every variable fence.luau does.
 func TestStrippedSpecVarsMatchFenceLuau(t *testing.T) {
+	t.Parallel()
+	// affected: z-nile/tests/lib
 	src, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "lib", "fence.luau"))
 	if err != nil {
 		t.Skipf("fence.luau not beside this tree (a copied Go tree): %v", err)
@@ -442,6 +455,7 @@ func TestStrippedSpecVarsMatchFenceLuau(t *testing.T) {
 // built without that, it refuses before any probe or signal, and a worker run with no Sweep sends none at all
 // (final-review-001 F9). Neither case reaches a real signal: the refusal comes first, and a nil Sweep has no path to one.
 func TestRealSweepNeedsAConfinedStart(t *testing.T) {
+	t.Parallel()
 	if n, err := testpool.ConfinedSweepForTest(false)(os.Getppid(), os.Getpid()); err == nil || n != 0 {
 		t.Fatalf("an unconfined start's sweep must refuse: n=%d err=%v", n, err)
 	}
@@ -476,6 +490,7 @@ func inheritedCap(t *testing.T, want uint64) uint64 {
 // a symlink in it to a folder outside leaves that folder's mode alone (final-review-002 F6a, final-review-003 F3). A
 // folder swapped for a symlink mid-walk cannot be timed in a test: os.Root is what keeps the walk inside the tree.
 func TestRemoveTreeWritableStaysInTheTree(t *testing.T) {
+	t.Parallel()
 	outside := t.TempDir()
 	if err := os.Chmod(outside, 0o755); err != nil {
 		t.Fatal(err)

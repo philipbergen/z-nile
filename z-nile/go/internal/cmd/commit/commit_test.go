@@ -64,6 +64,7 @@ func setupCommitFixture(t *testing.T) (string, []string) {
 }
 
 func TestCommitUsageAndPhaseValidation(t *testing.T) {
+	t.Parallel()
 	root, env := setupCommitFixture(t)
 	ctx := context.Background()
 
@@ -87,6 +88,7 @@ func TestCommitUsageAndPhaseValidation(t *testing.T) {
 }
 
 func TestCommitRecordsSpendAndIgnoresLegacyFlags(t *testing.T) {
+	t.Parallel()
 	root, env := setupCommitFixture(t)
 	ctx := context.Background()
 
@@ -115,6 +117,7 @@ func TestCommitRecordsSpendAndIgnoresLegacyFlags(t *testing.T) {
 // final-review-002 F2: a status git cannot give stops commit at that read, with its own name, as legacy sh.git does
 // (it is never read as a tree with no review file in it).
 func TestCommitStopsWhenGitStatusFails(t *testing.T) {
+	t.Parallel()
 	root, env := setupCommitFixture(t)
 	if err := os.WriteFile(filepath.Join(root, ".git", "index"), []byte("not an index"), 0o644); err != nil {
 		t.Fatal(err)
