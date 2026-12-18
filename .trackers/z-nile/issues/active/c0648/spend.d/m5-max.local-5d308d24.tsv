@@ -84,3 +84,14 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 08:14	R0329: answer final-review-001, harvest and trace	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
 2026-12-18 08:14	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-18 08:14	R0329: record trace.md	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-18 08:15	affected	0	0	test			52.478	12.748		52.478	tokens,ai
+2026-12-18 08:18	1 spec	0	0	test			2.405	1.501		2.405	tokens,ai
+2026-12-18 08:18	6 specs	0	0	test			3.728	1.580		3.728	tokens,ai
+2026-12-18 08:18	1 spec	0	0	test			3.231	1.774		3.231	tokens,ai
+2026-12-18 08:18	1 spec	0	0	test			2.273	1.861		2.273	tokens,ai
+2026-12-18 08:18	1 spec	0	0	test			3.281	2.265		3.281	tokens,ai
+2026-12-18 08:19	1 spec	0	0	test			10.955	2.389		10.955	tokens,ai
+2026-12-18 08:19	1 spec	0	0	test			2.444	1.929		2.444	tokens,ai
+2026-12-18 08:19	affected	0	0	test			2.657	2.908		2.657	tokens,ai
+2026-12-18 08:18	2 runs	0	0	other			2.189	7.697			tokens,ai
+2026-12-18 08:21	R0329: final-review-002	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
