@@ -51,7 +51,8 @@ docs() {
 ac4() { gotest cmd/guardutil rotation_test.go '^TestF0661AC4[A-Z]' 4 && gotest cmd/work work_test.go '^TestF0661AC4[A-Z]' 3; }
 ac6() { gotest cmd/guardutil rotation_test.go '^TestF0661AC6[A-Z]' 1 && gotest cmd/model model_test.go '^TestF0661AC6[A-Z]' 2 && gotest setup setup_test.go '^TestF0661AC6[A-Z]' 1; }
 # c0654 is folded into this ticket and closed with it
-folded() { [[ $("$ZN_ROOT/zn" status c0654 2>&1) == closed ]] || { echo "c0654 is not closed" >&2; return 1; }; }
+# (the working tree's list: `./zn close --carry` closes it in the layer's branch, and `./zn status` reads origin/main)
+folded() { "$ZN_ROOT/zn" list closed --project z-nile | grep -qw -e c0654 || { echo "c0654 is not closed" >&2; return 1; }; }
 ac10() { gotest cmd/guardutil rotation_test.go '^TestF0661AC10[A-Z]' 1 && docs && folded; }
 
 check "AC1: a level's list resolves at (activity ordinal + turn) mod its length; an answer takes its writer's ordinal, a bare alias the first entry" gotest cmd/guardutil rotation_test.go '^TestF0661AC1[A-Z]' 4
