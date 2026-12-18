@@ -18,6 +18,7 @@ func runGit(t *testing.T, dir string, args ...string) string {
 }
 
 func TestPlumbingCommitAndRefCAS(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -120,6 +121,7 @@ func TestPlumbingCommitAndRefCAS(t *testing.T) {
 }
 
 func TestWorktreeOperationsAndParser(t *testing.T) {
+	t.Parallel()
 	parsed := gitx.ParseWorktreeList(strings.Join([]string{
 		"worktree /repo",
 		"HEAD 1111111111111111111111111111111111111111",

@@ -185,6 +185,7 @@ func TestInspectTestCommand(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			got := setup.InspectTestCommand(tc.files, tc.pkgJSON, tc.makefile, tc.goMod, tc.cargoToml)
 			if got != tc.want {
 				t.Fatalf("got %q, want %q", got, tc.want)
@@ -493,6 +494,7 @@ func initTestRepoWithBareTracker(t *testing.T) (root, bareTracker string) {
 }
 
 func TestWizardModes(t *testing.T) {
+	t.Parallel()
 	noBin := func(string) (string, error) { return "", errors.New("not found") }
 
 	// 1. Separate mode via RunWizard + webhook creation, then clearing test_command ('-') and webhook ('-') removes notify.toml.
@@ -702,6 +704,7 @@ func TestCustomModelsRoundTripAndValidation(t *testing.T) {
 }
 
 func TestModeTransitionRefusalsAndCleanup(t *testing.T) {
+	t.Parallel()
 	noBin := func(string) (string, error) { return "", errors.New("not found") }
 
 	// 1. Setup in-repo first, then attempting to switch to separate while .trackers exists (without .git) refuses naming .trackers.

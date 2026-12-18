@@ -58,6 +58,7 @@ func files(places []Place) []string {
 }
 
 func TestPlacesOfAndOwnerOf(t *testing.T) {
+	t.Parallel()
 	_, r := tree(t, map[string]string{
 		"h/a.project.json":       `{"tree":{"A":{"$path":"src"}}}`,
 		"h/default.project.json": `{"tree":{"D":{"$path":"src/shared"}}}`,
@@ -86,6 +87,7 @@ func TestPlacesOfAndOwnerOf(t *testing.T) {
 }
 
 func TestMounts(t *testing.T) {
+	t.Parallel()
 	_, r, reg := mountFixture(t)
 	mounts, err := Mounts(r, reg)
 	if err != nil {
@@ -111,6 +113,7 @@ func TestMounts(t *testing.T) {
 }
 
 func TestExtraDirs(t *testing.T) {
+	t.Parallel()
 	_, r, _ := mountFixture(t)
 	places, err := PlacesOf(r, "demo")
 	if err != nil {

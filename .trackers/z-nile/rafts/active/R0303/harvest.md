@@ -1,0 +1,4 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): z-design/trace-each-outcome-through-its-consumers
+- final-review-001 F2 (erred z-design): z-design/trace-each-outcome-through-its-consumers
+- final-review-001 F3 (erred zz-execute): one-off: the campaign's classifier exempted string variables, so parent folders shared by parallel subtests slipped through; a scan of every parallel subtest that uses a parent variable set from a call found no other
+- final-review-001 F4 (erred zz-execute): one-off: a prefix of "." was never run through Select; a test now covers every spelling of the root

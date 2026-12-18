@@ -6,6 +6,7 @@ import (
 )
 
 func TestParseBindMessage(t *testing.T) {
+	t.Parallel()
 	msg := strings.Join([]string{
 		"R0311: bind f0612, c0613",
 		"",
@@ -43,6 +44,7 @@ func TestParseBindMessage(t *testing.T) {
 }
 
 func TestIsPostFinishPath(t *testing.T) {
+	t.Parallel()
 	members := map[string]bool{"c0010": true, "f0020": true}
 	allow := []string{
 		".trackers/z-nile/rafts/active/R0010/trace.md",
@@ -77,6 +79,7 @@ func TestIsPostFinishPath(t *testing.T) {
 }
 
 func TestJudgeBindDelta(t *testing.T) {
+	t.Parallel()
 	msg := BindMsg{
 		RaftID:    "R0010",
 		IssueIDs:  []string{"c0020"},

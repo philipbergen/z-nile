@@ -13,6 +13,7 @@ import (
 
 // final-review-002 F1: a name Env is given replaces the session's value, which a command would otherwise read first;
 // a name it is not given is inherited.
+// serial: changes the process's environment (t.Setenv)
 func TestEnvExtraReplacesTheInheritedValue(t *testing.T) {
 	t.Setenv("ZN_LIVE", "on")
 	t.Setenv("ZN_ACTOR", "agent:session effort high")
@@ -39,6 +40,7 @@ func TestEnvExtraReplacesTheInheritedValue(t *testing.T) {
 
 // A commit starts no maintenance of git's own: it would write into the repository while the test's folder is removed.
 func TestNoBackgroundMaintenance(t *testing.T) {
+	t.Parallel()
 	dir, env := t.TempDir(), Env(t)
 	Run(t, dir, env, "init", "-q", "-b", "main")
 	trace := t.TempDir() + "/trace"
@@ -50,6 +52,7 @@ func TestNoBackgroundMaintenance(t *testing.T) {
 }
 
 // A test run inside a dispatched step reaches neither the run's broker, which would take its publish for the step's, nor the agent's credential.
+// serial: changes the process's environment (t.Setenv)
 func TestEnvDropsTheStep(t *testing.T) {
 	names := []string{"ZN_PUBLISH_BROKER", "ZN_PUBLISH_TOKEN", "ZN_DISPATCH", "ZN_DISPATCH_DIR", "ZN_AGENT_GH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"}
 	for _, name := range names {
@@ -62,6 +65,7 @@ func TestEnvDropsTheStep(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestCleanPathAndRealGitPreferDarwinMachOGit(t *testing.T) {
 	if runtime.GOOS != "darwin" || !gitx.IsXcrunGitShim("/usr/bin/git") {
 		t.Skip("darwin xcrun shim only")

@@ -109,6 +109,7 @@ func setupStatusFixture(t *testing.T) (wtDir string, env []string) {
 }
 
 func TestStatusListShowAndTransitions(t *testing.T) {
+	t.Parallel()
 	wtDir, env := setupStatusFixture(t)
 
 	// List all statuses.
@@ -171,6 +172,7 @@ func TestStatusListShowAndTransitions(t *testing.T) {
 }
 
 func TestStatusPreparedCountsUncommittedAndUntrackedPrepLines(t *testing.T) {
+	t.Parallel()
 	wtDir, env := setupStatusFixture(t)
 
 	// Claim c0010 preparing on origin/main.

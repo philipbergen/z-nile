@@ -19,6 +19,7 @@ import (
 const root = ".trackers/z-nile"
 
 func TestFrontKeys(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		text string
 		want []string
@@ -38,6 +39,7 @@ func TestFrontKeys(t *testing.T) {
 }
 
 func TestAddedDependencyRefusal(t *testing.T) {
+	t.Parallel()
 	closed := "---\nid: c0002\nstatus: closed-a-b-c\n---\n"
 	for _, c := range []struct {
 		name   string
@@ -71,6 +73,7 @@ func doc(edits ...string) string {
 }
 
 func TestCaptureScope(t *testing.T) {
+	t.Parallel()
 	const path = root + "/issues/c0001/c0001.md"
 	edit := "M\t" + path + "\n"
 	plain := func(string) (string, bool) { return "100644", true }
@@ -184,6 +187,7 @@ func TestCaptureScope(t *testing.T) {
 }
 
 func TestIdeaReworkSubjectRefusal(t *testing.T) {
+	t.Parallel()
 	diff := "A\t" + root + "/issues/c0001/idea-review-001.md\nM\t" + root + "/issues/c0001/c0001.md\nM\t" + root + "/issues/c0002/c0002.md\nM\tz-nile/x.luau\nM\t" + root + "/issues/R0009/x.md\n"
 	open := func(id, in, _ string) bool { return in == root && id != "c0003" }
 	for subject, want := range map[string]string{
@@ -200,6 +204,7 @@ func TestIdeaReworkSubjectRefusal(t *testing.T) {
 }
 
 func TestKickForwards(t *testing.T) {
+	t.Parallel()
 	if StepKickRefusal([]string{"ZN_DISPATCH=1"}) == "" || StepKickRefusal([]string{"ZN_PUBLISH_BROKER=/b"}) == "" || StepKickRefusal([]string{"HOME=/"}) != "" {
 		t.Error("only a dispatched step may not kick the net")
 	}
@@ -326,6 +331,7 @@ func (s *site) mainMoves() {
 }
 
 func TestLand(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	s.kickErr = errors.New("no net")
 	code, out := s.run(nil, nil)
@@ -348,6 +354,7 @@ func TestLand(t *testing.T) {
 }
 
 func TestLandMessageAndNoSpend(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	s.planErr = errors.New("torn")
 	code, out := s.run(nil, nil, "-m", "tracker: say it plainly")
@@ -358,6 +365,7 @@ func TestLandMessageAndNoSpend(t *testing.T) {
 }
 
 func TestLandRefusals(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	before := s.git(s.main, "rev-parse", "origin/main")
 	code, out := s.run([]string{"PICKMAN_PUBLISH=0"}, nil)
@@ -387,6 +395,7 @@ func TestLandRefusals(t *testing.T) {
 }
 
 func TestLandGateDefault(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	var ran string
 	code := RunWithOptions(context.Background(), guardutil.Env{RepoRoot: s.tree, Environ: append([]string{"PICKMAN_LAND_GATE= "}, s.env...), Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}}, nil,
@@ -398,6 +407,7 @@ func TestLandGateDefault(t *testing.T) {
 
 // A race that is lost takes the spend back, merges the new main and plans it again (d0509).
 func TestLandRace(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	tries := 0
 	code, out := s.run(nil, func(sha string) (bool, string) {
@@ -418,6 +428,7 @@ func TestLandRace(t *testing.T) {
 }
 
 func TestLandNotPushed(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	clean := func(restores int) {
 		t.Helper()
@@ -435,6 +446,7 @@ func TestLandNotPushed(t *testing.T) {
 
 // The scope is checked again on the main that won the race: the ticket was closed there meanwhile.
 func TestLandRaceChangesTheScope(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	code, out := s.run(nil, func(string) (bool, string) {
 		s.write(s.doc(s.race), doc("title: old", "title: old\nslug: one", "status: new-a", "status: closed-a-b-c"))
@@ -450,6 +462,7 @@ func TestLandRaceChangesTheScope(t *testing.T) {
 
 // An issue that was approved may not be changed by a land, unless its rework is open.
 func TestLandApprovedDrift(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	row := "# Approvals\n\nrubbish\n"
 	s.write(s.race+"/"+root+"/issues/c0001/approval.md", row)
@@ -461,6 +474,7 @@ func TestLandApprovedDrift(t *testing.T) {
 }
 
 func TestRealSpendPlanner(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	var said bytes.Buffer
 	env := guardutil.Env{RepoRoot: s.tree, Environ: s.env, Stdout: &said, Stderr: &said}

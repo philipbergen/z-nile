@@ -231,6 +231,7 @@ func TestPublishDryRunAndFullRelease(t *testing.T) {
 	}
 }
 
+// serial: changes the process's working folder
 func TestPublishResolvesRelativeOutDir(t *testing.T) {
 	top := seedCheckout(t)
 	commit := strings.Repeat("e", 40)

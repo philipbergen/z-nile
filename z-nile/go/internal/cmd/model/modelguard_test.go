@@ -68,6 +68,7 @@ func writeModelFile(t *testing.T, p, content string) {
 }
 
 func TestCheckGuardRules(t *testing.T) {
+	t.Parallel()
 	if msg := CheckGuard(GuardFacts{Command: "status-preparing", ID: "c0010", Dispatched: true, CLI: "agy"}); msg != "" {
 		t.Fatalf("dispatched must bypass guard, got %q", msg)
 	}
@@ -92,6 +93,7 @@ func TestCheckGuardRules(t *testing.T) {
 }
 
 func TestPrepStatsUncommittedAndUntracked(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	homeDir := filepath.Join(base, "home")
 	if err := os.MkdirAll(homeDir, 0o755); err != nil {

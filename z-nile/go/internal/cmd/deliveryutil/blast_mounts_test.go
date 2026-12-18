@@ -11,6 +11,7 @@ import (
 
 // The proof blast radius follows the mounts both ways, and is the whole repository when they could not be read (c0648 R7).
 func TestBlastPathsFollowMounts(t *testing.T) {
+	t.Parallel()
 	reg := projects.Registry{Projects: []projects.Project{
 		{Name: "pickman", Home: "pickman", Root: ".trackers/pickman"}, {Name: "portal", Home: "portal", Root: ".trackers/portal"},
 	}}
@@ -30,6 +31,7 @@ func TestBlastPathsFollowMounts(t *testing.T) {
 
 // A place that does not read makes the static run every project (c0648 R4).
 func TestStaticProjectsUnreadablePlace(t *testing.T) {
+	t.Parallel()
 	r := watchmap.Reader{
 		IsDir:   func(string) bool { return false },
 		IsFile:  func(string) bool { return false },

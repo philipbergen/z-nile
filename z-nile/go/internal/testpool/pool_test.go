@@ -18,6 +18,7 @@ import (
 	"znile/internal/testpool"
 )
 
+// serial: a subprocess helper that other tests start
 func TestPoolWorkerHelperProcess(t *testing.T) {
 	if os.Getenv("ZN_TP_TEST_HELPER") != "1" {
 		return
@@ -85,6 +86,7 @@ func newHelperSpawner(failSweep *bool) testpool.Spawner {
 }
 
 func TestValidateCommand(t *testing.T) {
+	t.Parallel()
 	good := []struct {
 		kind string
 		cmd  []string
@@ -123,6 +125,7 @@ func TestValidateCommand(t *testing.T) {
 }
 
 func TestValidateScratchDir(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	co := filepath.Join(base, "repo")
 	okDir := filepath.Join(base, "scratch")
@@ -159,6 +162,7 @@ func TestValidateScratchDir(t *testing.T) {
 }
 
 func TestSanitizeSpecEnvAndToolPin(t *testing.T) {
+	t.Parallel()
 	p1 := testpool.ComputeToolPin("spec", "b1", "lune 0.10.5", "rokit1", "/tmp/a")
 	p2 := testpool.ComputeToolPin("spec", "b1", "lune 0.10.6", "rokit1", "/tmp/a")
 	if p1 == "" || p1 == p2 {
@@ -214,6 +218,7 @@ func TestSanitizeSpecEnvAndToolPin(t *testing.T) {
 }
 
 func TestProfileAndGuardLog(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	cache := filepath.Join(base, ".cache")
 	ws := filepath.Join(base, "w-1")
@@ -259,6 +264,7 @@ func TestProfileAndGuardLog(t *testing.T) {
 }
 
 func TestSweepAndAutostartPredicate(t *testing.T) {
+	t.Parallel()
 	if testpool.CanAutostartDefault(func() bool { return true }, func() bool { t.Fatal("must short-circuit"); return true }) {
 		t.Fatal("CanAutostartDefault returned true while outer confined")
 	}
@@ -322,6 +328,7 @@ func TestSweepAndAutostartPredicate(t *testing.T) {
 }
 
 func TestPoolReuseEvictAndBusyWait(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS-only pool test")
 	}

@@ -31,6 +31,7 @@ func same(t *testing.T, what string, got, want []string) {
 }
 
 func TestScanStrings(t *testing.T) {
+	t.Parallel()
 	src := "-- \"no\"\n--[[ 'no'\n]] a('it\\'s') [==[x\ny]] z]==] `b{c}\n` \"open\nd = 1 [[last"
 	var got []string
 	for _, k := range ScanStrings(src) {
@@ -43,6 +44,7 @@ func TestScanStrings(t *testing.T) {
 }
 
 func TestScanRequires(t *testing.T) {
+	t.Parallel()
 	src := `pcall(require, "a") pcall(require, x) pcall( require , "b", 3) x.require("q") y:require("q") require"z"
 require [[w]] require ` + "`a{b}`" + ` pcall(require) -- require("no")
 required("no") require("s" .. t) require(
@@ -55,6 +57,7 @@ required("no") require("s" .. t) require(
 }
 
 func TestMaskCode(t *testing.T) {
+	t.Parallel()
 	src := "a = 'bc' --x\n[[d\ne]] 'f\ng"
 	if got, want := MaskCode(src), "a = '  '    \n\"  \n  \"   \ng"; got != want {
 		t.Errorf("got %q, want %q", got, want)
@@ -62,6 +65,7 @@ func TestMaskCode(t *testing.T) {
 }
 
 func TestScanRuntimeLoads(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name, src string
 		want      []string
@@ -90,6 +94,7 @@ func TestScanRuntimeLoads(t *testing.T) {
 }
 
 func TestNamedAliases(t *testing.T) {
+	t.Parallel()
 	src := `"x` + scripts + `foo ` + scripts + `dir/ ` + scripts + `a.sh ` + scripts + `b.luau ` + scripts + `c. ` + lib + `"
 "bash z-nile/` + `engine/main.luau" -- "` + scripts + `comment"
 "xz-nile/` + `engine/main z-nile/` + `engine/main.x"`
@@ -98,6 +103,7 @@ func TestNamedAliases(t *testing.T) {
 }
 
 func TestResolveModule(t *testing.T) {
+	t.Parallel()
 	aliases := map[string]string{"tests": "demo/tests", "dots": "../x"}
 	have := map[string]bool{"a/b.luau": true, "a/d/init.luau": true, "demo/tests/t.luau": true, "a/d/in.luau": true, "a/self/p.luau": true}
 	for _, c := range []struct{ spec, from, want string }{
@@ -121,6 +127,7 @@ func TestResolveModule(t *testing.T) {
 }
 
 func TestParseCommands(t *testing.T) {
+	t.Parallel()
 	req := "req" + "uire"
 	src := "function cmd.beta(x) end cmd.gamma = function() end cmd[ \"a-b\" ] = function() end cmd['q'] = function() end\n" +
 		"-- function cmd.no() end\nlocal s = 'function cmd.no() end' cmd.data = 3\n" + req + "('./cmd/sync') " + req + "('./cmd/sync/x')"
@@ -131,6 +138,7 @@ func TestParseCommands(t *testing.T) {
 }
 
 func TestParseTrackerDocMeta(t *testing.T) {
+	t.Parallel()
 	m := ParseTrackerDocMeta("---\r\nstatus: closed (x)\r\ndesign:  ready \r\ndepends_on:\r\n  - c0001 x\r\n\r\n  - f0002\r\nid: c9\r\n---\r\n" +
 		"### Touched modules  \n`a/b` `zn` `x y/z` `plain` <!-- `c/d`\n`e/f` -->\n`.luaurc` ` a/b `\n## no `g/h`\n")
 	if !m.Closed || m.Design != "ready" {
@@ -146,6 +154,7 @@ func TestParseTrackerDocMeta(t *testing.T) {
 }
 
 func TestExecutesZn(t *testing.T) {
+	t.Parallel()
 	for src, want := range map[string]bool{
 		`fixture.exec(dir, "bash", { "./zn", "list" })`:    true,
 		`process.exec(top .. "/zn", {})`:                   true,
@@ -178,6 +187,7 @@ func input(files map[string]string, meta map[string]TrackerMeta, base ...string)
 }
 
 func TestAnalyzeCounts(t *testing.T) {
+	t.Parallel()
 	req := "req" + "uire"
 	res := Analyze(input(map[string]string{
 		"z-nile/engine/cli.luau":               "a\nb\n",
@@ -217,6 +227,7 @@ func TestAnalyzeCounts(t *testing.T) {
 }
 
 func TestAnalyzeMissing(t *testing.T) {
+	t.Parallel()
 	req := "req" + "uire"
 	gone := req + "('" + engine + "gone')"
 	file := "z-nile/engine/gone.luau"
@@ -279,6 +290,7 @@ func write(t *testing.T, root, name, text string) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestLoadAndRun(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
@@ -361,8 +373,10 @@ func TestLoadAndRun(t *testing.T) {
 // c0524: after the cutover there is no engine and no lib/bounded.pl: every command of the real commands.go is Go, and
 // the engine, lib and scripts counts are 0 lines.
 func TestAfterTheCutoverEveryCommandIsGo(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	root := t.TempDir()
+	// affected: z-nile/go/cmd/zn/commands.go
 	commands, err := os.ReadFile(filepath.Join("..", "..", "..", "cmd", "zn", "commands.go"))
 	if err != nil {
 		t.Fatal(err)

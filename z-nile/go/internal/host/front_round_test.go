@@ -75,6 +75,7 @@ func TestTheTrackerTreeIsDataOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range cases {
+		// serial: the cases share the parent's f
 		t.Run(c.name, func(t *testing.T) {
 			f.refusedThenCleared(t, tr, c.files, c.links, c.want)
 		})
@@ -85,6 +86,7 @@ func TestTheTrackerTreeIsDataOnly(t *testing.T) {
 		{"another case of z-nile", "100644", "Z-Nile/engine/x.luau"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			f := newFrontFixture(t)
 			tr := f.located(t)
 			other := filepath.Join(f.base, "index-clone")
@@ -102,6 +104,7 @@ func TestTheTrackerTreeIsDataOnly(t *testing.T) {
 		})
 	}
 	t.Run("the data files are data", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		tr := f.located(t)
 		f.pushFrom(t, map[string]*string{"z-nile/compaction.txt": str(""), ".trackers/upstream/issues/f0001/f0001.md": str("# x\n")}, nil)
@@ -220,6 +223,7 @@ func TestAnIgnoredFileAtAPathZnOwnsIsRefused(t *testing.T) {
 	for _, c := range []struct{ where, path, named string }{
 		{"tracker", ".claude/settings.json", ".claude"}, {"standing", "z-nile/.luaurc", "z-nile/.luaurc"}, {"standing", "zn", "zn"},
 	} {
+		// serial: the cases share the parent's f
 		t.Run(c.where+" "+c.path, func(t *testing.T) {
 			f.exclude(t, "/"+c.path)
 			root := f.tracker_()
@@ -250,6 +254,7 @@ func TestAnIgnoredFileAtAPathZnOwnsIsRefused(t *testing.T) {
 func TestNoComponentZnWritesThroughIsALink(t *testing.T) {
 	t.Parallel()
 	t.Run(".worktree", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		tr := f.located(t)
 		inside := filepath.Join(f.tracker_(), ".trackers", "upstream")
@@ -261,6 +266,7 @@ func TestNoComponentZnWritesThroughIsALink(t *testing.T) {
 		sameTree(t, "the link's target", before, tree(t, inside))
 	})
 	t.Run("the standing worktree's .cache", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		tr := f.located(t)
 		if _, err := tr.Prepare(); err != nil {
@@ -273,6 +279,7 @@ func TestNoComponentZnWritesThroughIsALink(t *testing.T) {
 		refusal(t, err, ReasonWorktree, filepath.Join(f.standing(), ".cache"))
 	})
 	t.Run(".git/info", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		tr := f.located(t)
 		elsewhere := realTemp(t)
@@ -286,6 +293,7 @@ func TestNoComponentZnWritesThroughIsALink(t *testing.T) {
 		sameTree(t, "the link's target", before, tree(t, elsewhere))
 	})
 	t.Run("the lock", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		target := filepath.Join(f.base, "victim")
 		os.WriteFile(target, []byte("keep"), 0o644)
@@ -371,6 +379,7 @@ func TestLocateRefusesEachMalformedLayout(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			f := newFrontFixture(t)
 			from := c.break_(t, f)
 			hb := hostTree(t, f.host)
@@ -383,6 +392,7 @@ func TestLocateRefusesEachMalformedLayout(t *testing.T) {
 		})
 	}
 	t.Run("a clone named .trackers in no host", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		lone := filepath.Join(realTemp(t), "x", ".trackers")
 		run(t, f.base, "clone", "-q", f.tracker, lone)

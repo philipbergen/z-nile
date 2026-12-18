@@ -15,8 +15,8 @@ import (
 
 func TestIndexEntryModeReadsGitIndexes(t *testing.T) {
 	t.Parallel()
-
 	t.Run("v2 regular, executable, symlink, and absent", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "v2")
 		makeSeededRepo(t, repo)
@@ -46,6 +46,7 @@ func TestIndexEntryModeReadsGitIndexes(t *testing.T) {
 	})
 
 	t.Run("v3 with intent-to-add extended flag", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "v3")
 		makeSeededRepo(t, repo)
@@ -73,6 +74,7 @@ func TestIndexEntryModeReadsGitIndexes(t *testing.T) {
 	})
 
 	t.Run("4095-byte path", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "longpath")
 		makeSeededRepo(t, repo)
@@ -97,6 +99,7 @@ func TestIndexEntryModeReadsGitIndexes(t *testing.T) {
 	})
 
 	t.Run("sha256 index", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "sha256")
 		makeSeededRepo(t, repo, "--object-format=sha256")
@@ -114,8 +117,8 @@ func TestIndexEntryModeReadsGitIndexes(t *testing.T) {
 
 func TestIndexEntryModeRefuses(t *testing.T) {
 	t.Parallel()
-
 	t.Run("truncated file", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "trunc")
 		makeSeededRepo(t, repo)
@@ -133,6 +136,7 @@ func TestIndexEntryModeRefuses(t *testing.T) {
 	})
 
 	t.Run("bad signature", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "badsig")
 		makeSeededRepo(t, repo)
@@ -151,6 +155,7 @@ func TestIndexEntryModeRefuses(t *testing.T) {
 	})
 
 	t.Run("v4 index", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "v4")
 		makeSeededRepo(t, repo)
@@ -161,6 +166,7 @@ func TestIndexEntryModeRefuses(t *testing.T) {
 	})
 
 	t.Run("split index (link extension)", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "split")
 		makeSeededRepo(t, repo)
@@ -171,6 +177,7 @@ func TestIndexEntryModeRefuses(t *testing.T) {
 	})
 
 	t.Run("sparse index (sdir extension)", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "sparse")
 		if err := os.MkdirAll(filepath.Join(repo, "sub"), 0o755); err != nil {
@@ -189,6 +196,7 @@ func TestIndexEntryModeRefuses(t *testing.T) {
 	})
 
 	t.Run("lowercase unknown extension", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		// Build a minimal valid 0-entry v2 index with a lowercase extension "xxxx" + 20-byte trailer.
 		var buf bytes.Buffer
@@ -209,6 +217,7 @@ func TestIndexEntryModeRefuses(t *testing.T) {
 	})
 
 	t.Run("symlinked index", func(t *testing.T) {
+		t.Parallel()
 		root := realTemp(t)
 		repo := filepath.Join(root, "symidx")
 		makeSeededRepo(t, repo)

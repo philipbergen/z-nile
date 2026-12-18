@@ -25,6 +25,7 @@ func dispatches(name string) bool {
 // c0524: nativeGoCommands is every live command, sorted and unique; each has a Go runner; each runs in Go with no Lune
 // and no Perl started; replace-file --help writes nothing and wrap with no tool exits 2.
 func TestNativeGoCommands(t *testing.T) {
+	t.Parallel()
 	if len(nativeGoCommands) != 85 {
 		t.Errorf("nativeGoCommands has %d commands, want 85", len(nativeGoCommands))
 	}

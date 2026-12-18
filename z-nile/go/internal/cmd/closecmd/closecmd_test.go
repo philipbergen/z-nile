@@ -109,6 +109,7 @@ func setupCloseFixture(t *testing.T) (wtDir string, env []string) {
 }
 
 func TestClosePublishedAndCarryAndDependents(t *testing.T) {
+	t.Parallel()
 	wtDir, env := setupCloseFixture(t)
 
 	// Refused when a live dependent names c0011.

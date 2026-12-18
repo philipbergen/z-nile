@@ -38,6 +38,7 @@ func TestTheWayOutWorksFromAFreshLocate(t *testing.T) {
 func TestPrepareJudgesTheFetchedMain(t *testing.T) {
 	t.Parallel()
 	t.Run("no registry", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		f.pushFrom(t, map[string]*string{registryPath: nil}, nil)
 		tr := f.located(t)
@@ -48,6 +49,7 @@ func TestPrepareJudgesTheFetchedMain(t *testing.T) {
 		}
 	})
 	t.Run("no origin/main and no way to fetch it", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		run(t, f.tracker_(), "update-ref", "-d", "refs/remotes/origin/main")
 		run(t, f.tracker_(), "config", "remote.origin.url", filepath.Join(f.base, "gone.git"))
@@ -118,6 +120,7 @@ func TestAttributesThatRunAProgramAreRefused(t *testing.T) {
 		{".gitattributes", "*.md diff=evil\n", "diff"},
 		{".gitattributes", "[attr]m filter=evil\n*.md m\n", "filter"},
 	} {
+		// serial: the cases share the parent's f
 		t.Run(c.path+" "+c.want, func(t *testing.T) {
 			head := run(t, f.standing(), "rev-parse", "HEAD")
 			f.pushFrom(t, map[string]*string{c.path: str(c.text)}, nil)
@@ -136,6 +139,7 @@ func TestAttributesThatRunAProgramAreRefused(t *testing.T) {
 
 // N3: the standing worktree is made and moved with none of the user's own git config, so a filter the user's global
 // attributes file selects never runs on the tracker's content.
+// serial: changes the process's environment (t.Setenv)
 func TestTheStandingCheckoutRunsNoUserFilter(t *testing.T) {
 	f := newFrontFixture(t)
 	f.ownHome(t)
@@ -189,6 +193,7 @@ func TestAPlainFolderIsNotTheStandingWorktree(t *testing.T) {
 }
 
 // N7: the commit judged is the commit checked out: origin/main moving between the check and the checkout changes nothing.
+// serial: swaps the package-level afterJudged
 func TestTheJudgedCommitIsTheOneCheckedOut(t *testing.T) {
 	f := newFrontFixture(t)
 	tr := f.located(t)
@@ -222,7 +227,9 @@ func TestTheJudgedCommitIsTheOneCheckedOut(t *testing.T) {
 
 // N8: when git cannot say which repository a folder is in (a damaged repository, no git), Locate refuses if a folder
 // above holds a .trackers, instead of starting the engine in the host.
+// serial: changes the process's environment (t.Setenv)
 func TestLocateRefusesWhenGitCannotSay(t *testing.T) {
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("a damaged host repository", func(t *testing.T) {
 		f := newFrontFixture(t)
 		os.WriteFile(filepath.Join(f.host, ".git", "HEAD"), []byte("garbage\n"), 0o644)
@@ -238,6 +245,7 @@ func TestLocateRefusesWhenGitCannotSay(t *testing.T) {
 			}
 		}
 	})
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("no git", func(t *testing.T) {
 		f := newFrontFixture(t)
 		t.Setenv("PATH", t.TempDir())
@@ -247,6 +255,7 @@ func TestLocateRefusesWhenGitCannotSay(t *testing.T) {
 		}
 		refusal(t, err, ReasonGit, f.host)
 	})
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("outside every repository, with no .trackers above", func(t *testing.T) {
 		if tr, err := Locate(t.TempDir()); tr != nil || err != nil {
 			t.Errorf("%v %v", tr, err)
@@ -260,6 +269,7 @@ func TestAWorktreeConfigSwitchedOnByAnyBooleanIsJudged(t *testing.T) {
 	t.Parallel()
 	for _, v := range []string{"yes", "on", "1"} {
 		t.Run(v, func(t *testing.T) {
+			t.Parallel()
 			f := newFrontFixture(t)
 			tr := f.located(t)
 			run(t, f.tracker_(), "config", "extensions.worktreeConfig", v)
@@ -294,6 +304,7 @@ func TestEveryErrorOfTheFrontDoorIsARefusal(t *testing.T) {
 		}
 	}
 	t.Run("git fails", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		idx := filepath.Join(f.tracker_(), ".git", "index")
 		os.Chmod(idx, 0)
@@ -302,6 +313,7 @@ func TestEveryErrorOfTheFrontDoorIsARefusal(t *testing.T) {
 		refusal(t, err, ReasonGit, "")
 	})
 	t.Run("a host with a separate git directory", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		host := filepath.Join(f.base, "host2")
 		run(t, f.base, "init", "-q", "-b", "main", "--separate-git-dir="+filepath.Join(realTemp(t), "g"), host)
@@ -310,6 +322,7 @@ func TestEveryErrorOfTheFrontDoorIsARefusal(t *testing.T) {
 		refusal(t, err, ReasonSeparateGitDir, host)
 	})
 	t.Run("the host's own refusal", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		p := filepath.Join(f.base, "blob")
 		os.WriteFile(p, []byte("x"), 0o644)
@@ -319,6 +332,7 @@ func TestEveryErrorOfTheFrontDoorIsARefusal(t *testing.T) {
 		refusal(t, err, ReasonHost, ".trackers/x")
 	})
 	t.Run("the lock", func(t *testing.T) {
+		t.Parallel()
 		f := newFrontFixture(t)
 		os.Symlink(filepath.Join(f.base, "victim"), filepath.Join(f.tracker_(), ".git", "zn.lock"))
 		_, err := LockTracker(f.tracker_(), 0)

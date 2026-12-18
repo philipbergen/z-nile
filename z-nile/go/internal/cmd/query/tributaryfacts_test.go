@@ -6,6 +6,7 @@ import (
 )
 
 func TestCheckTributaries(t *testing.T) {
+	t.Parallel()
 	got := CheckTributaries([]Tributary{
 		{Name: "fine-name", Purpose: "p"}, {Name: "fine-name", Purpose: "p"}, {Purpose: "p"},
 		{Name: "done", Purpose: "p"}, {Name: "Bad", Purpose: "p"}, {Name: "a--b", Purpose: "p"}, {Name: "x"},
@@ -31,6 +32,7 @@ func TestCheckTributaries(t *testing.T) {
 }
 
 func TestCommonTributary(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		declared []string
 		want     string
@@ -42,6 +44,7 @@ func TestCommonTributary(t *testing.T) {
 }
 
 func TestClassifyUnitOrder(t *testing.T) {
+	t.Parallel()
 	u := UnitFact{Done: true, Active: true, Asks: true, Holders: 1, Approval: true}
 	for _, want := range []Standing{StandingDone, StandingOwner, StandingApproval, StandingFlight, StandingFlight, StandingOpen} {
 		if got := ClassifyUnit(u); got != want {
@@ -63,6 +66,7 @@ func TestClassifyUnitOrder(t *testing.T) {
 }
 
 func TestCountTributaries(t *testing.T) {
+	t.Parallel()
 	list := []Tributary{{Name: "a", Purpose: "pa"}, {Name: "b", Purpose: "pb"}}
 	rows := CountTributaries(list, []TributaryMember{
 		{"a", StandingDone}, {"a", StandingFlight}, {"a", StandingOwner}, {"a", StandingApproval}, {"a", StandingOpen},

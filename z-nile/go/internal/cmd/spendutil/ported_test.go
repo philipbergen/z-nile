@@ -30,6 +30,7 @@ var (
 )
 
 func TestCommitRowsMatchesLuau(t *testing.T) {
+	t.Parallel()
 	rows := CommitRows("R0010: bind f0010, f0020", portedWhen, "deliver", portedTwo, "", portedMeasured, "wall,cpu")
 	if len(rows) != 2 || rows[0].Subject != "R0010: bind f0010, f0020" || rows[1].Subject != rows[0].Subject {
 		t.Fatalf("subjects: %+v", rows)
@@ -76,6 +77,7 @@ func TestCommitRowsMatchesLuau(t *testing.T) {
 }
 
 func TestCommitTrailersMatchesLuau(t *testing.T) {
+	t.Parallel()
 	rows := CommitRows("R0010: bind f0010, f0020", portedWhen, "deliver", portedTwo, "", portedMeasured, "wall,cpu")
 	got, err := CommitTrailers("deliver", portedTwo, rows, portedNote)
 	want := []string{
@@ -103,6 +105,7 @@ func TestCommitTrailersMatchesLuau(t *testing.T) {
 }
 
 func TestStagedStatsLeavesOutRootsAndAcceptance(t *testing.T) {
+	t.Parallel()
 	env := cleanTestEnv(t)
 	repo := filepath.Join(t.TempDir(), "repo")
 	runGit(t, filepath.Dir(repo), env, "init", "-q", "-b", "main", repo)
@@ -188,6 +191,7 @@ func writeRaftFixture(t *testing.T) string {
 }
 
 func TestWriteRaftMatchesLuau(t *testing.T) {
+	t.Parallel()
 	root := writeRaftFixture(t)
 	tr, err := store.OpenTracker(root)
 	if err != nil {
@@ -219,6 +223,7 @@ func TestWriteRaftMatchesLuau(t *testing.T) {
 }
 
 func TestWriterNameIsHostAndDJB2(t *testing.T) {
+	t.Parallel()
 	// c0552's E3: /tmp/test-root hashes to 6ac43480 with (sum*33 + byte) mod 2^32, as costrow.writer does.
 	got := WriterName("/tmp/test-root")
 	host, err := os.Hostname()
@@ -237,6 +242,7 @@ func TestWriterNameIsHostAndDJB2(t *testing.T) {
 }
 
 func TestSessionWrappersForwardToGuardutil(t *testing.T) {
+	t.Parallel()
 	claude := `{"type":"assistant","timestamp":"2026-12-09T10:00:05.000Z","message":{"id":"m1","model":"c-1","usage":{"input_tokens":10,"cache_creation_input_tokens":2,"output_tokens":3}}}`
 	grokUpdates := `{"timestamp":100,"totalTokens":50}`
 	grokEvents := `{"ts":"2026-12-09T10:00:00.000Z","type":"turn_started","model_id":"g-1"}` + "\n" + `{"ts":"2026-12-09T10:00:30.000Z","type":"turn_ended"}`

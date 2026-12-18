@@ -86,6 +86,7 @@ func TestRefusesLocalSmudgeDriver(t *testing.T) {
 
 // Q4 and (c): a filter driver from the user's global config (as git-lfs installs it), selected by fetched content, is
 // refused at worktree creation, naming the driver and the path; nothing is created.
+// serial: changes the process's environment (t.Setenv)
 func TestRefusesFilterAttribute(t *testing.T) {
 	f := newFixture(t)
 	m := filepath.Join(f.base, "gsmudge-ran")
@@ -322,6 +323,7 @@ func TestIsPayload(t *testing.T) {
 }
 
 // Low: a lock file is a change (a stale lock zn left blocks the owner's git), and one that vanishes mid-walk is skipped.
+// serial: swaps the package-level walkBarrier
 func TestLockFilesAreChanges(t *testing.T) {
 	f := newFixture(t)
 	r := f.open()

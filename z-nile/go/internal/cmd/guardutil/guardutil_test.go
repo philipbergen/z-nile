@@ -11,6 +11,7 @@ import (
 )
 
 func TestIDsCounterAndMap(t *testing.T) {
+	t.Parallel()
 	if s, ok := guardutil.SpaceOf("c0547"); !ok || s != "issue" {
 		t.Fatalf("SpaceOf(c0547) = (%q, %v)", s, ok)
 	}
@@ -52,6 +53,7 @@ func TestIDsCounterAndMap(t *testing.T) {
 }
 
 func TestTrailPureFunctions(t *testing.T) {
+	t.Parallel()
 	if !guardutil.IsDoc("c0010.md") || !guardutil.IsDoc("c0010-legacy.md") {
 		t.Fatal("IsDoc should accept item docs")
 	}
@@ -102,6 +104,7 @@ func TestTrailPureFunctions(t *testing.T) {
 }
 
 func TestLayerGitPure(t *testing.T) {
+	t.Parallel()
 	l, ok := guardutil.ParseLayer("origin/R0267/1/c0547")
 	if !ok || l.Raft != "R0267" || l.Position != 1 || l.Issue != "c0547" || l.Name != "R0267/1/c0547" {
 		t.Fatalf("ParseLayer = (%+v, %v)", l, ok)
@@ -127,6 +130,7 @@ func TestLayerGitPure(t *testing.T) {
 }
 
 func TestModelsAndConsentAndPreflight(t *testing.T) {
+	t.Parallel()
 	tomlText := `
 [clis.claude]
 xlight = { model = "claude-haiku-5-5", effort = "low" }
@@ -236,6 +240,7 @@ risky = 4
 }
 
 func TestSessionReadAgyAndCLIOf(t *testing.T) {
+	t.Parallel()
 	cliName, errMsg := guardutil.CLIOf("", map[string]string{"CLAUDE_CODE_SESSION_ID": "abc"})
 	if errMsg != "" || cliName != "claude" {
 		t.Fatalf("CLIOf = (%q, %q)", cliName, errMsg)
@@ -292,6 +297,7 @@ func TestSessionReadAgyAndCLIOf(t *testing.T) {
 }
 
 func TestModelsDefaultDispatchTimeouts(t *testing.T) {
+	t.Parallel()
 	if guardutil.DefaultStallSeconds != 900 {
 		t.Fatalf("DefaultStallSeconds = %d, want 900", guardutil.DefaultStallSeconds)
 	}
@@ -315,6 +321,7 @@ func TestModelsDefaultDispatchTimeouts(t *testing.T) {
 }
 
 func TestFallbackSpecs(t *testing.T) {
+	t.Parallel()
 	const newShape = `
 [dispatch]
 stall_seconds = 120

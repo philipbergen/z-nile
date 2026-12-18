@@ -41,6 +41,7 @@ func gh(args []string, aliases map[string][]string) bool {
 
 // c0117 wrapper.spec: reads git's own dry run: every ref it would update.
 func TestParsePorcelainReadsEveryRefTheDryRunWouldUpdate(t *testing.T) {
+	t.Parallel()
 	text := "To ../origin.git\n=\trefs/heads/x:refs/heads/x\t[up to date]\n" +
 		"*\trefs/heads/feat:refs/heads/main\t[new branch]\n-\t:refs/heads/old\t[deleted]\nDone\n"
 	want := []Update{
@@ -58,6 +59,7 @@ func TestParsePorcelainReadsEveryRefTheDryRunWouldUpdate(t *testing.T) {
 
 // c0117 wrapper.spec: a push to main passes with tracker state only; code, a deletion or an unknown base is refused.
 func TestDecidePushTrackerStateOnlyReachesMain(t *testing.T) {
+	t.Parallel()
 	toMain := []Update{{Flag: " ", Src: "abc", Dst: "refs/heads/main"}}
 	if d := push(toMain, []string{".trackers/z-nile/issues/c0010/c0010.md", ".trackers/next"}); !d.OK {
 		t.Fatalf("tracker state to main refused: %q", d.Why)
@@ -91,6 +93,7 @@ func TestDecidePushTrackerStateOnlyReachesMain(t *testing.T) {
 // c0117 wrapper-guards.spec: decidePush refuses a forced update of main on its own, whatever the check says (code
 // review 002 F4).
 func TestDecidePushRefusesAForcedUpdateOfMainWhateverTheCheckSays(t *testing.T) {
+	t.Parallel()
 	called := false
 	d := DecidePush(PushFacts{
 		Updates: []Update{{Flag: "+", Src: "refs/heads/feat", Dst: "refs/heads/main"}},
@@ -109,6 +112,7 @@ func TestDecidePushRefusesAForcedUpdateOfMainWhateverTheCheckSays(t *testing.T) 
 
 // c0117 wrapper.spec: splits git's own options from its command, values included.
 func TestSplitGitSeparatesGlobalsCommandAndRest(t *testing.T) {
+	t.Parallel()
 	g, c, r := SplitGit([]string{"--git-dir", ".git", "-c", "a=b", "push", "origin"})
 	if !reflect.DeepEqual(g, []string{"--git-dir", ".git", "-c", "a=b"}) || c != "push" || !reflect.DeepEqual(r, []string{"origin"}) {
 		t.Fatalf("SplitGit = %q %q %q", g, c, r)
@@ -130,6 +134,7 @@ func TestSplitGitSeparatesGlobalsCommandAndRest(t *testing.T) {
 
 // c0117 wrapper.spec: gh allows the skills' own commands and refuses a merge however it is spelled or aliased.
 func TestDecideGHRefusesAMergeHoweverSpelledOrAliased(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		args    []string
 		aliases map[string][]string
@@ -175,6 +180,7 @@ func TestDecideGHRefusesAMergeHoweverSpelledOrAliased(t *testing.T) {
 
 // The exact c0117 allow-list.
 func TestGHAllowedIsTheC0117List(t *testing.T) {
+	t.Parallel()
 	want := map[string][]string{
 		"pr":       {"create", "view", "comment", "ready", "edit", "list", "checks", "diff", "status", "close"},
 		"issue":    {"view", "list", "comment"},
@@ -203,6 +209,7 @@ func TestGHAllowedIsTheC0117List(t *testing.T) {
 
 // c0117 wrapper.spec: gh api reads and comments pass; every other write, GraphQL mutations included, is refused.
 func TestDecideGHAPIReadsAndCommentsOnly(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		args []string
 		ok   bool
@@ -235,6 +242,7 @@ func TestDecideGHAPIReadsAndCommentsOnly(t *testing.T) {
 // c0117 wrapper-guards.spec (F4 and code reviews 002 F2, 003 F3): gh api never takes an option's value for its
 // endpoint, refuses an option it doesn't know, a body gh reads itself for GraphQL and a query riding in a segment.
 func TestDecideGHAPIReadsItsOptions(t *testing.T) {
+	t.Parallel()
 	refused := []struct {
 		args []string
 		why  string
@@ -292,6 +300,8 @@ func TestDecideGHAPIReadsItsOptions(t *testing.T) {
 // c0117 wrapper.spec: every gh command the skills name is allowed, but the merges, which are the dispatcher's and a
 // human's.
 func TestDecideGHAllowsEveryCommandTheSkillsName(t *testing.T) {
+	t.Parallel()
+	// affected: z-nile/skills, pickman/skills
 	top, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
@@ -334,6 +344,7 @@ func TestDecideGHAllowsEveryCommandTheSkillsName(t *testing.T) {
 }
 
 func TestParseGHAliases(t *testing.T) {
+	t.Parallel()
 	text := "co: pr checkout\n  m:  'pr merge'  \nsh: !gh pr list | head\r\nbad line\nx:\n"
 	got := ParseGHAliases(text)
 	want := map[string][]string{
@@ -354,6 +365,7 @@ func TestParseGHAliases(t *testing.T) {
 }
 
 func TestSplitGHSkipsGlobalsAndExpandsAnAlias(t *testing.T) {
+	t.Parallel()
 	words := SplitGH([]string{"--repo", "o/r", "-Ro/r", "--hostname=h", "c", "--draft"}, map[string][]string{"c": {"pr", "create"}})
 	if !reflect.DeepEqual(words, []string{"pr", "create", "--draft"}) {
 		t.Fatalf("SplitGH = %q", words)

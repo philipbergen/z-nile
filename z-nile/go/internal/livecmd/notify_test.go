@@ -16,6 +16,7 @@ import (
 )
 
 func TestRunNotifierOffRequestPathAndFiltered(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "approvals.json"), []byte(`{"version":2,"at":10,"run":"20261129T010203Z-a1b2","scope":"","themes":[{"id":"alpha","project":"p","title":"alpha","purpose":"","rafts":[{"id":"R1","title":"R","tickets":[{"id":"c0001","title":"One","hash":"h1","why":"no approval"}]}]}]}`), 0o600)
 	os.WriteFile(filepath.Join(dir, "themes.json"), []byte(`{"version":1,"at":10,"live":true,"approvalsScope":"","themes":[{"id":"alpha","project":"p","title":"alpha","purpose":"","counts":{},"workers":[],"units":[{"id":"R0002","title":"Q","phase":"owner"}]}]}`), 0o600)

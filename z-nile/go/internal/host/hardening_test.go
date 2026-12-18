@@ -251,6 +251,7 @@ func TestFetchDeletesNothingWhenPruneIsConfigured(t *testing.T) {
 }
 
 // F4: reads ignore the user's global git config, even with a HOME that holds one.
+// serial: changes the process's environment (t.Setenv)
 func TestReadsIgnoreGlobalConfig(t *testing.T) {
 	f := newFixture(t)
 	home := realTemp(t)
@@ -269,6 +270,7 @@ func TestReadsIgnoreGlobalConfig(t *testing.T) {
 }
 
 // F4: the write path honours the user's global config (a url rewrite makes a fake remote resolve).
+// serial: changes the process's environment (t.Setenv)
 func TestWritesHonourGlobalConfig(t *testing.T) {
 	f := newFixture(t)
 	home := realTemp(t)
@@ -373,6 +375,7 @@ func TestEnvironmentAllowlist(t *testing.T) {
 }
 
 // F5: a file that vanishes during the walk, and a lock file, do not fail the snapshot.
+// serial: swaps the package-level walkBarrier
 func TestSnapshotSurvivesVanishingFile(t *testing.T) {
 	f := newFixture(t)
 	r := f.open()

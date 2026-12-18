@@ -78,6 +78,7 @@ func runGit(t *testing.T, dir string, env []string, args ...string) string {
 }
 
 func TestLedgerParseRenderExtendsAppendOnly(t *testing.T) {
+	t.Parallel()
 	tok := int64(250)
 	wall := 1.25
 	row1 := Row{
@@ -142,6 +143,7 @@ func TestLedgerParseRenderExtendsAppendOnly(t *testing.T) {
 }
 
 func TestBufferFoldAndTSV(t *testing.T) {
+	t.Parallel()
 	nowMS := int64(1760000000000)
 	w1, c1 := 1.5, 0.5
 	w2, c2 := 2.0, 0.75
@@ -177,6 +179,7 @@ func TestBufferFoldAndTSV(t *testing.T) {
 }
 
 func TestAppendBufferLineRefusesSymlinkCache(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	target := filepath.Join(tmp, "real-cache")
 	if err := os.MkdirAll(target, 0o755); err != nil {
@@ -191,6 +194,7 @@ func TestAppendBufferLineRefusesSymlinkCache(t *testing.T) {
 }
 
 func TestAutospendPrepStatsVsCommittedPrepStats(t *testing.T) {
+	t.Parallel()
 	env := cleanTestEnv(t)
 	tmp := t.TempDir()
 	origin := filepath.Join(tmp, "origin.git")
@@ -263,6 +267,7 @@ func TestAutospendPrepStatsVsCommittedPrepStats(t *testing.T) {
 }
 
 func TestReworkClassificationAndLines(t *testing.T) {
+	t.Parallel()
 	front := map[string]string{"fixes": "[f0010]", "shipped": "no"}
 	if !IsRuled(front, `Ruled (user, 2026-11-01), shipped: no: "never shipped"`) {
 		t.Fatal("expected IsRuled true")
@@ -299,6 +304,7 @@ func TestReworkClassificationAndLines(t *testing.T) {
 }
 
 func TestDispatchPendingAndRounds(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	home := DispatchHomeAt(tmp)
 	if err := os.MkdirAll(filepath.Join(home, "f0010"), 0o755); err != nil {
@@ -325,6 +331,7 @@ func TestDispatchPendingAndRounds(t *testing.T) {
 }
 
 func TestParseHistoryAndDoneDays(t *testing.T) {
+	t.Parallel()
 	env := cleanTestEnv(t)
 	tmp := t.TempDir()
 	runGit(t, tmp, env, "init", "-q", "-b", "main")

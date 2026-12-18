@@ -37,10 +37,6 @@ func (r *rig) writes(text string) {
 func TestStepOutcomes(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, nil)
-	design := func(code int, words ...string) {
-		t.Helper()
-		r.expect(r.run("z-design", "c0010", "--cli", "claude"), code, words...)
-	}
 	for _, c := range []struct {
 		outcome, detail string
 		code            int
@@ -54,14 +50,17 @@ func TestStepOutcomes(t *testing.T) {
 		{"stalled", "60 s", 1, "stalled (60 s)"},
 		{"stopped", "asked", 1, "stopped (asked)"},
 	} {
-		r.drove = nil
-		r.drive = func(modelstep.RunRequest) modelstep.RunResult {
-			return ended(modelstep.RunOutcome(c.outcome), c.detail, 100)
-		}
-		design(c.code, c.say)
-		if st := r.state("c0010"); len(r.drove) != 1 || st.Outcome != c.outcome || *st.Tokens != 100 || st.Run != nil || st.Mode != modeStep {
-			t.Errorf("%s: %d starts, the state %+v", c.outcome, len(r.drove), st)
-		}
+		t.Run(c.outcome, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t, nil) // each outcome on its own copy of the rig (f0615 L2)
+			r.drive = func(modelstep.RunRequest) modelstep.RunResult {
+				return ended(modelstep.RunOutcome(c.outcome), c.detail, 100)
+			}
+			r.expect(r.run("z-design", "c0010", "--cli", "claude"), c.code, c.say)
+			if st := r.state("c0010"); len(r.drove) != 1 || st.Outcome != c.outcome || *st.Tokens != 100 || st.Run != nil || st.Mode != modeStep {
+				t.Errorf("%s: %d starts, the state %+v", c.outcome, len(r.drove), st)
+			}
+		})
 	}
 
 	// what stops a step before its CLI starts
@@ -91,6 +90,7 @@ func TestStepOutcomes(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.expect(r.in(mainLink, nil, "zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	// affected: local (a path relative to the rig's own checkout; nothing outside the package is read)
 	if wd, err := os.Getwd(); err == nil {
 		if rel, err := filepath.Rel(wd, r.main); err == nil {
 			r.expect(r.in(rel, nil, "zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")

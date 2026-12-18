@@ -106,6 +106,7 @@ func TestAffectedRefusalsAndBranches(t *testing.T) {
 }
 
 func TestTouchesMultipleAndExactFileAndMissingValue(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	put(t, root, "z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	gitEnv := gittest.Env(t)

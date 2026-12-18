@@ -95,6 +95,7 @@ func readStatus(t *testing.T, sf string) map[string]any {
 
 // final-review-001 F7: a daemon lost after it accepted the run fails it with a message naming the lost pool, and the
 // status file says it ran, so no caller runs it again; one lost before it accepted still falls back silently.
+// serial: changes the process's working folder
 func TestPoolExecLostAfterStartIsNotRunAgain(t *testing.T) {
 	state, sock := stateWithSocket(t)
 	fakePoolDaemon(t, sock, `{"accepted":true}`, `{"stream":"stdout","data_b64":"aGFsZgo="}`)
@@ -116,6 +117,7 @@ func TestPoolExecLostAfterStartIsNotRunAgain(t *testing.T) {
 
 // final-review-001 F6: a run the pool stopped at its limit says so in words and exits 124; the limit is the time left
 // to ZN_BOUNDED_DEADLINE when the caller names none.
+// serial: changes the process's working folder
 func TestPoolExecTimedOutSaysSo(t *testing.T) {
 	state, sock := stateWithSocket(t)
 	fakePoolDaemon(t, sock, `{"accepted":true}`, `{"ok":true,"exit_code":124,"timed_out":true,"worker_id":"w-1"}`)
@@ -134,6 +136,7 @@ func TestPoolExecTimedOutSaysSo(t *testing.T) {
 
 // final-review-001 F6: the pool's own deadline is reported as a run that ran and timed out, not as a refusal.
 func TestWirePoolExecReportsDeadlineAsTimedOut(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS-only pool")
 	}
@@ -187,6 +190,7 @@ func (h *shHandle) Wait() error           { return h.cmd.Wait() }
 func (h *shHandle) Kill() error           { return proc.KillGroup(h.cmd.Process.Pid, 100*time.Millisecond) }
 
 // TestJailedPoolClientHelper is the client a jailed process runs (re-executed under sandbox-exec).
+// serial: a subprocess helper that other tests start
 func TestJailedPoolClientHelper(t *testing.T) {
 	if os.Getenv("ZN_LC_JAILED_HELPER") != "1" {
 		return
@@ -198,6 +202,7 @@ func TestJailedPoolClientHelper(t *testing.T) {
 // final-review-001 F2: a write-jailed process that reaches the daemon's socket cannot answer its challenge, so the
 // daemon runs nothing for it (exit 3, no status file); the same client unjailed runs.
 func TestJailedClientCannotRunThroughThePool(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" || !testpool.ProbeSandboxExec() {
 		t.Skip("needs sandbox-exec outside any sandbox")
 	}
@@ -260,6 +265,7 @@ func TestJailedClientCannotRunThroughThePool(t *testing.T) {
 }
 
 // TestAutostartUnderCPULimitHelper asks for the shared daemon from a process under a hard CPU-time limit.
+// serial: a subprocess helper that other tests start
 func TestAutostartUnderCPULimitHelper(t *testing.T) {
 	if os.Getenv("ZN_LC_AUTOSTART_HELPER") != "1" {
 		return
@@ -273,6 +279,7 @@ func TestAutostartUnderCPULimitHelper(t *testing.T) {
 // final-review-001 F3: a pool op under a hard CPU-time limit (./zn run, ./zn itself) never starts the shared daemon,
 // which would pass that limit to every later pooled run.
 func TestNoSharedDaemonStartedUnderACPULimit(t *testing.T) {
+	t.Parallel()
 	fakeMain := t.TempDir()
 	if err := os.Mkdir(filepath.Join(fakeMain, ".git"), 0o755); err != nil {
 		t.Fatal(err)
@@ -311,6 +318,7 @@ func TestNoSharedDaemonStartedUnderACPULimit(t *testing.T) {
 // TestDefaultAutostartRefusal is the table of why a pool call may not start the shared daemon, over fake readers: no
 // daemon is started and nothing is probed (final-review-002 F3).
 func TestDefaultAutostartRefusal(t *testing.T) {
+	t.Parallel()
 	yes := func() bool { return true }
 	no := func() bool { return false }
 	hard := func(n uint64) func() uint64 { return func() uint64 { return n } }
@@ -343,6 +351,7 @@ func TestDefaultAutostartRefusal(t *testing.T) {
 // the test names) answers unavailable, which sends the caller to its direct path; no worker is started, the count shows
 // in pool-status and the daemon's log says it once (final-review-002 F2).
 func TestSetupFailureLetsTheCallerRunDirectly(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS-only pool")
 	}
@@ -410,6 +419,7 @@ func (h countingHandle) Stdin() io.WriteCloser {
 // WirePoolExec: the reply is refused unavailable, no worker got the command, the count in pool-status rises and the
 // daemon's log names the cause (final-review-002 F2, final-review-003 F1, F2).
 func TestEveryFallbackAnswersUnavailable(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS-only pool")
 	}
@@ -464,6 +474,7 @@ func TestEveryFallbackAnswersUnavailable(t *testing.T) {
 	}
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
 			base := t.TempDir()
 			co := filepath.Join(base, "co")
 			_ = os.MkdirAll(filepath.Join(co, ".git"), 0o755)
@@ -519,6 +530,7 @@ func TestEveryFallbackAnswersUnavailable(t *testing.T) {
 // when it cannot apply a profile) is an abnormal exit, not a setup failure: the run fails with exit 1, the worker is
 // recycled, and the next request starts another (final-review-003 F1, recorded as a guess).
 func TestAWorkerThatDiesAtItsStartFailsTheRun(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS-only pool")
 	}

@@ -12,6 +12,7 @@ import (
 )
 
 func TestRunStepsStopsAtTheFirstFailure(t *testing.T) {
+	t.Parallel()
 	var ran []string
 	if failed := RunSteps(func(s Step) bool { ran = append(ran, s.Name); return s.Name != "zn-help" }); failed != "zn-help" {
 		t.Errorf("failed step %q", failed)
@@ -25,6 +26,7 @@ func TestRunStepsStopsAtTheFirstFailure(t *testing.T) {
 }
 
 func TestMergeResults(t *testing.T) {
+	t.Parallel()
 	const guard = "z-nile/tests/tooling/repo-fence.spec.luau"
 	pre := guard + "\n\tb\n\ta\nz-nile/tests/other.spec.luau\n\tx\n"
 	for name, c := range map[string]struct {
@@ -69,6 +71,7 @@ func fixture(t *testing.T, environ ...string) (guardutil.Env, *bytes.Buffer, str
 }
 
 func TestRunStartsEveryStepInOrder(t *testing.T) {
+	t.Parallel()
 	env, errOut, log := fixture(t)
 	if code := Run(context.Background(), env, nil); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut)
@@ -84,6 +87,7 @@ func TestRunStartsEveryStepInOrder(t *testing.T) {
 }
 
 func TestRunNamesTheStepThatFailed(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		set, why string
 		code     int

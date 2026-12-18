@@ -18,6 +18,7 @@ import (
 )
 
 func TestTimingFormatAndWrite(t *testing.T) {
+	t.Parallel()
 	tm := proc.Timing{Wall: 1250 * time.Millisecond, CPU: 50 * time.Millisecond}
 	if got := tm.Format(); got != "wall=1.250 cpu=0.050" {
 		t.Fatalf("Format() = %q", got)
@@ -37,6 +38,7 @@ func TestTimingFormatAndWrite(t *testing.T) {
 }
 
 func TestRunBoundedNormalAndErrors(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	res, err := proc.RunBounded(context.Background(), "sh", []string{"-c", "echo $ZN_BOUNDED_DEADLINE; exit 0"}, proc.RunOptions{
 		Stdout:  &out,
@@ -75,6 +77,7 @@ func TestRunBoundedNormalAndErrors(t *testing.T) {
 }
 
 func TestRunBoundedTimeoutStarterGoneAndContextCancel(t *testing.T) {
+	t.Parallel()
 	// Timeout with TERM trap -> grace -> KILL -> exit 124
 	pidFile := filepath.Join(t.TempDir(), "gc.pid")
 	t0 := time.Now()
@@ -136,6 +139,7 @@ func TestRunBoundedTimeoutStarterGoneAndContextCancel(t *testing.T) {
 }
 
 func TestAcquireLockContentionReleaseAndValidation(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	lockPath := filepath.Join(dir, "q.lock")
 

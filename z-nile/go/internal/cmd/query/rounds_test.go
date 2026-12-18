@@ -9,6 +9,7 @@ import (
 )
 
 func TestOpenlistAndRoundsStateMachine(t *testing.T) {
+	t.Parallel()
 	rev := "# Review 001\n\n### F1 [high] Bad\n### F2 [medium] Med\n### F3 [low] Low\n\n- JC1: fail\n\nVerdict: changes\n"
 	fs := query.ParseFindings(rev)
 	if len(fs) != 3 || fs[0].ID != "F1" || fs[0].Severity != "high" || fs[2].Severity != "low" {
@@ -83,6 +84,7 @@ func TestOpenlistAndRoundsStateMachine(t *testing.T) {
 }
 
 func TestParseModelsRoundsAndCommand(t *testing.T) {
+	t.Parallel()
 	// ParseModelsRounds errors & multi-layer walk
 	if _, err := query.ParseModelsRounds("[order]\na = 1\n", ".models.toml"); err == nil || !strings.Contains(err.Error(), "order is gone; a role names its cli, then its fallbacks") {
 		t.Fatalf("[order] err = %v", err)

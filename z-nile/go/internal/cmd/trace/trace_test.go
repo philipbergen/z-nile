@@ -6,6 +6,7 @@ import (
 )
 
 func TestTraceDeriveSkeletonAndCheck(t *testing.T) {
+	t.Parallel()
 	issue := IssueDoc{
 		ID:        "c0010",
 		DocPath:   ".trackers/z-nile/issues/active/c0010/c0010.md",

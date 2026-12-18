@@ -9,6 +9,7 @@ import (
 )
 
 func TestParseAndRoundTrip(t *testing.T) {
+	t.Parallel()
 	orig := strings.Join([]string{
 		"---",
 		"id: c0520",
@@ -62,6 +63,7 @@ func TestParseAndRoundTrip(t *testing.T) {
 }
 
 func TestSetDeleteAndSetField(t *testing.T) {
+	t.Parallel()
 	orig := "---\nid: c0010\n# keep\ntitle: status: keep\nstatus: new\n---\n\nstatus: keep-body\n"
 	doc, err := frontmatter.Parse(orig)
 	if err != nil {
@@ -112,6 +114,7 @@ func TestSetDeleteAndSetField(t *testing.T) {
 }
 
 func TestIDListAndFormatIDList(t *testing.T) {
+	t.Parallel()
 	ids := frontmatter.IDList("[f0010, d0020, c0030, R0040]")
 	want := []string{"f0010", "d0020", "c0030", "R0040"}
 	if !reflect.DeepEqual(ids, want) {
@@ -129,6 +132,7 @@ func TestIDListAndFormatIDList(t *testing.T) {
 }
 
 func TestParseRejections(t *testing.T) {
+	t.Parallel()
 	bad := []struct {
 		name string
 		text string

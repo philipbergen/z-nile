@@ -145,6 +145,7 @@ var startPath string
 // checkoutRoot is the checkout this module is in: the first folder up from here holding z-nile/go/cmd/zn/main.go.
 func checkoutRoot(t *testing.T) string {
 	t.Helper()
+	// affected: zn, z-nile/lib
 	d, err := filepath.Abs(".")
 	if err != nil {
 		t.Fatal(err)
@@ -160,6 +161,7 @@ func checkoutRoot(t *testing.T) string {
 
 // checkoutTemplate reads z-nile/templates/<rel> of the checkout this module is in.
 func checkoutTemplate(rel string) ([]byte, bool) {
+	// affected: z-nile/templates
 	d, err := filepath.Abs(".")
 	if err != nil {
 		return nil, false
@@ -206,6 +208,7 @@ func TestVersionRunsInGoWithoutExtracting(t *testing.T) {
 
 // c0524: a stamped build names its z-nile commit; an unstamped one does not.
 func TestVersionLineNamesTheCommit(t *testing.T) {
+	t.Parallel()
 	line := versionLine()
 	if znileCommit == "" && strings.Contains(line, "z-nile") {
 		t.Errorf("an unstamped build: %q", line)
@@ -435,6 +438,7 @@ func TestReworkEnvGuards(t *testing.T) {
 }
 
 func TestWorkUIOpenAppRefusesDotTestLiveBin(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	marker := filepath.Join(tmp, "ran")
 	dotTest := filepath.Join(tmp, "fake.test")

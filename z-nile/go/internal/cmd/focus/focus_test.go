@@ -12,6 +12,7 @@ import (
 )
 
 func TestFocusWritesFileAndRejectsMissing(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "z-nile"), 0o755); err != nil {
 		t.Fatal(err)

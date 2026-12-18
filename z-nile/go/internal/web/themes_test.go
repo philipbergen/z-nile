@@ -49,6 +49,7 @@ func themesOf(t *testing.T, r *rig) map[string]any {
 }
 
 func TestThemesAbsentNamesTheCommand(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.ThemesPath = filepath.Join(t.TempDir(), "themes.json")
 	got := themesOf(t, r)
@@ -61,6 +62,7 @@ func TestThemesAbsentNamesTheCommand(t *testing.T) {
 }
 
 func TestThemesServesTheFactsAndOnlyTheKnownFields(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.ThemesPath = writeThemes(t, goodThemes)
 	got := themesOf(t, r)
@@ -120,6 +122,7 @@ func TestThemesServesTheFactsAndOnlyTheKnownFields(t *testing.T) {
 }
 
 func TestThemesUnreadableFileIsNamedNotServed(t *testing.T) {
+	t.Parallel()
 	for name, text := range map[string]string{"not json": "{", "wrong version": `{"version":2,"themes":[]}`, "no themes": `{"version":1}`, "wrong shape": `{"version":1,"themes":{"a":1}}`} {
 		r := newRig(t, "", 0)
 		r.h.ThemesPath = writeThemes(t, text)
@@ -134,6 +137,7 @@ func TestThemesUnreadableFileIsNamedNotServed(t *testing.T) {
 }
 
 func TestThemesRefusesALinkAndAHugeFile(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	dir := t.TempDir()
 	real := filepath.Join(dir, "real.json")
@@ -155,6 +159,7 @@ func TestThemesRefusesALinkAndAHugeFile(t *testing.T) {
 }
 
 func TestThemesFifoDoesNotHang(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	p := filepath.Join(t.TempDir(), "themes.json")
 	if err := syscall.Mkfifo(p, 0o644); err != nil {
@@ -174,6 +179,7 @@ func TestThemesFifoDoesNotHang(t *testing.T) {
 }
 
 func TestThemesIsSameOriginGetOnly(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.ThemesPath = writeThemes(t, goodThemes)
 	if resp := r.get("/api/themes", "evil.example:80", ""); resp.StatusCode != 403 {
@@ -195,6 +201,7 @@ func TestThemesIsSameOriginGetOnly(t *testing.T) {
 
 // Lune's JSON encoder writes an empty table as {}, so the engine's file holds {} where a list is empty.
 func TestThemesReadsTheEnginesEmptyLists(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.ThemesPath = writeThemes(t, `{"version":1,"at":1,"live":false,"approvalsScope":"","themes":[{"id":"a","project":"p","title":"a","purpose":"x","counts":{"done":0,"flight":0,"approval":0,"owner":0,"open":0},"workers":{},"units":{}}]}`)
 	got := themesOf(t, r)
@@ -234,8 +241,10 @@ func themesWith(field, val string) string {
 
 // Every list of the themes file (themes, workers, units) takes the engine's `{}` as an empty list and refuses a non-empty object.
 func TestEveryThemesListTakesAnEmptyObjectAndRefusesAFullOne(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"themes", "workers", "units"} {
 		t.Run(field+" empty object", func(t *testing.T) {
+			t.Parallel()
 			r := newRig(t, "", 0)
 			r.h.ThemesPath = writeThemes(t, themesWith(field, "{}"))
 			if got := themesOf(t, r); got["state"] != "ok" {
@@ -243,6 +252,7 @@ func TestEveryThemesListTakesAnEmptyObjectAndRefusesAFullOne(t *testing.T) {
 			}
 		})
 		t.Run(field+" full object", func(t *testing.T) {
+			t.Parallel()
 			r := newRig(t, "", 0)
 			r.h.ThemesPath = writeThemes(t, themesWith(field, `{"a":1}`))
 			got := themesOf(t, r)
@@ -255,6 +265,7 @@ func TestEveryThemesListTakesAnEmptyObjectAndRefusesAFullOne(t *testing.T) {
 
 // A list key missing from the file (the only way a list is nil) is served as [], never null.
 func TestThemesMissingListsAreServedAsEmptyArrays(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.ThemesPath = writeThemes(t, `{"version":1,"at":1,"live":true,"approvalsScope":"","themes":[{"id":"a","project":"p","title":"a","purpose":"x","counts":{"done":0,"flight":0,"approval":0,"owner":0,"open":0}}]}`)
 	body := readAll(r.get("/api/themes", r.host, ""))

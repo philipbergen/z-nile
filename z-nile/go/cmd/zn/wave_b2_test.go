@@ -44,6 +44,7 @@ func TestWaveB2(t *testing.T) {
 	t.Parallel()
 	repo := setupWaveB2Repo(t)
 
+	// serial: its subtests share one repository: one records into its .cache/measure.tsv while the other reads it (final-review-001 F3)
 	t.Run("payloadless_local_dispatch_all_5", func(t *testing.T) {
 		traceDir := filepath.Join(resolved(t), ".cache", "spec-trace", "waveb2")
 		if err := os.MkdirAll(traceDir, 0o755); err != nil {
@@ -92,6 +93,7 @@ func TestWaveB2(t *testing.T) {
 		}
 	})
 
+	// serial: its subtests share one repository: one records into its .cache/measure.tsv while the other reads it (final-review-001 F3)
 	t.Run("spec_trace_invalid_exits_2", func(t *testing.T) {
 		f := newFake(t, false)
 		f.d.cwd = func() (string, error) { return repo, nil }

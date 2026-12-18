@@ -28,6 +28,7 @@ func countRule(vs []sigguard.Violation, rule string) int {
 }
 
 func TestCheckFileUnguardedSyscallKill(t *testing.T) {
+	t.Parallel()
 	src := loadFixture(t, "bad_syscall_kill.txt")
 	vs, err := sigguard.CheckFile("internal/foo/bad.go", src)
 	if err != nil {
@@ -50,6 +51,7 @@ func TestCheckFileUnguardedSyscallKill(t *testing.T) {
 }
 
 func TestCheckFileUnguardedShellGroupKill(t *testing.T) {
+	t.Parallel()
 	src := loadFixture(t, "bad_shell_group.txt")
 	vs, err := sigguard.CheckFile("internal/foo/shell.go", src)
 	if err != nil {
@@ -72,6 +74,7 @@ func TestCheckFileUnguardedShellGroupKill(t *testing.T) {
 }
 
 func TestCheckFileUnsafeTargetsAndNilOrRealFn(t *testing.T) {
+	t.Parallel()
 	src := loadFixture(t, "bad_unsafe_targets.txt")
 	vs, err := sigguard.CheckFile("internal/modelstep/modelstep_test.go", src)
 	if err != nil {
@@ -92,6 +95,7 @@ func TestCheckFileUnsafeTargetsAndNilOrRealFn(t *testing.T) {
 }
 
 func TestCheckFileAcceptsPatchedCodeAndSkillIdentifiers(t *testing.T) {
+	t.Parallel()
 	src := loadFixture(t, "good_patched.txt")
 	vs, err := sigguard.CheckFile("internal/modelstep/good_test.go", src)
 	if err != nil {
@@ -103,6 +107,7 @@ func TestCheckFileAcceptsPatchedCodeAndSkillIdentifiers(t *testing.T) {
 }
 
 func TestCheckDirWalksAndSkipsTestdataAndHidden(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mustWrite := func(rel string, data []byte) {
 		t.Helper()

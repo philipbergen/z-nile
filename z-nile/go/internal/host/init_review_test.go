@@ -51,6 +51,7 @@ func script(t *testing.T, dir, name, marker, rest string) string {
 
 // Finding 1: a commit that fails (no git identity) must not strand the skeleton files: the next run, with an identity,
 // finishes.
+// serial: changes the process's environment (t.Setenv)
 func TestInitRecoversFromAFailedCommit(t *testing.T) {
 	f := newInitFixture(t)
 	f.ownHome(t) // it rewrites the user's global git config
@@ -102,6 +103,7 @@ func TestInitHalfMadeClone(t *testing.T) {
 		run(t, d, "remote", "add", "origin", f.tracker)
 		return d
 	}
+	// serial: the cases share the parent's half
 	t.Run("of an empty tracker", func(t *testing.T) {
 		f := newInitFixture(t)
 		half(f)
@@ -110,6 +112,7 @@ func TestInitHalfMadeClone(t *testing.T) {
 			t.Errorf("steps %q", steps)
 		}
 	})
+	// serial: the cases share the parent's half
 	t.Run("of a tracker with history", func(t *testing.T) {
 		f := newInitFixture(t)
 		f.seedTracker(t, "main", map[string]string{"z-nile/projects.toml": registryTOML})
@@ -127,6 +130,7 @@ func TestInitHalfMadeClone(t *testing.T) {
 
 // Finding 3: the push goes to the repository typed, whatever a pushurl or a global rewrite says; nothing is printed of
 // the rewritten address.
+// serial: changes the process's environment (t.Setenv)
 func TestInitRefusesRewrittenAddresses(t *testing.T) {
 	other := func(f *initFixture) string {
 		o := filepath.Join(f.base, "elsewhere.git")
@@ -134,6 +138,7 @@ func TestInitRefusesRewrittenAddresses(t *testing.T) {
 		run(t, o, "init", "-q", "--bare", "-b", "main")
 		return o
 	}
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("an existing clone with a pushurl elsewhere", func(t *testing.T) {
 		f := newInitFixture(t)
 		o := other(f)
@@ -145,6 +150,7 @@ func TestInitRefusesRewrittenAddresses(t *testing.T) {
 			t.Error("pushed to the other repository")
 		}
 	})
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("pushInsteadOf in the global config", func(t *testing.T) {
 		f := newInitFixture(t)
 		o := other(f)
@@ -154,12 +160,14 @@ func TestInitRefusesRewrittenAddresses(t *testing.T) {
 			t.Error("pushed to the other repository")
 		}
 	})
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("insteadOf in the global config, before the clone", func(t *testing.T) {
 		f := newInitFixture(t)
 		o := other(f)
 		f.globalConfig(t, "[url \""+o+"\"]\n\tinsteadOf = "+f.tracker+"\n")
 		f.refuses(t, f.opts(), "tracker address", "rewritten")
 	})
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("an existing clone whose fetch alone is rewritten", func(t *testing.T) {
 		f := newInitFixture(t)
 		o := other(f)
@@ -167,6 +175,7 @@ func TestInitRefusesRewrittenAddresses(t *testing.T) {
 		f.globalConfig(t, "[url \""+o+"\"]\n\tinsteadOf = "+f.tracker+"\n[url \""+f.tracker+"\"]\n\tpushInsteadOf = "+o+"\n")
 		f.refuses(t, f.opts(), "fetch", "another repository")
 	})
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("a rewrite that names the same repository is fine", func(t *testing.T) {
 		f := newInitFixture(t)
 		f.globalConfig(t, "[url \"file://"+f.tracker+"\"]\n\tinsteadOf = "+f.tracker+"\n")
@@ -179,6 +188,7 @@ func TestInitRefusesRewrittenAddresses(t *testing.T) {
 func TestInitTrackersWithHistory(t *testing.T) {
 	t.Parallel()
 	t.Run("history only on trunk", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		f.seedTracker(t, "trunk", map[string]string{"z-nile/projects.toml": registryTOML})
 		f.refuses(t, f.opts(), "no `main`")
@@ -187,17 +197,20 @@ func TestInitTrackersWithHistory(t *testing.T) {
 		}
 	})
 	t.Run("history on main with no registry", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		f.seedTracker(t, "main", map[string]string{"README.md": "x\n"})
 		f.refuses(t, f.opts(), "z-nile/projects.toml", "not a z-nile tracker")
 	})
 	t.Run("an existing clone with no registry", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		f.seedTracker(t, "main", map[string]string{"README.md": "x\n"})
 		run(t, f.base, "clone", "-q", f.tracker, filepath.Join(f.host, ".trackers"))
 		f.refuses(t, f.opts(), "not a z-nile tracker")
 	})
 	t.Run("a local branch the remote lacks", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		clone := filepath.Join(f.host, ".trackers")
 		run(t, f.base, "clone", "-q", f.tracker, clone)
@@ -206,6 +219,7 @@ func TestInitTrackersWithHistory(t *testing.T) {
 		f.refuses(t, f.opts(), "side")
 	})
 	t.Run("a bare tracker whose HEAD is another branch gets main", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		run(t, f.tracker, "symbolic-ref", "HEAD", "refs/heads/trunk")
 		mustInit(t, f.opts())
@@ -240,6 +254,7 @@ func TestInitProjectOption(t *testing.T) {
 func TestInitVerifiesWhatIsIgnored(t *testing.T) {
 	t.Parallel()
 	t.Run("a later negation", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		p := filepath.Join(f.host, ".git", "info", "exclude")
 		os.WriteFile(p, []byte(readText(t, p)+".trackers/\n!.trackers/\n"), 0o644)
@@ -249,6 +264,7 @@ func TestInitVerifiesWhatIsIgnored(t *testing.T) {
 		}
 	})
 	t.Run("a tracked .gitignore negation beats info/exclude", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		os.WriteFile(filepath.Join(f.host, ".gitignore"), []byte("!.cache/\n"), 0o644)
 		_, err := Init(f.opts())
@@ -257,6 +273,7 @@ func TestInitVerifiesWhatIsIgnored(t *testing.T) {
 		}
 	})
 	t.Run("a leading space or a comment is not the line", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		p := filepath.Join(f.host, ".git", "info", "exclude")
 		os.WriteFile(p, []byte(readText(t, p)+" .trackers/\n#.worktree/\n"), 0o644)
@@ -271,6 +288,7 @@ func TestInitVerifiesWhatIsIgnored(t *testing.T) {
 }
 
 // Finding 7: clone.defaultRemoteName in the user's config changes nothing.
+// serial: changes the process's environment (t.Setenv)
 func TestInitIgnoresDefaultRemoteName(t *testing.T) {
 	f := newInitFixture(t)
 	f.globalConfig(t, "[clone]\n\tdefaultRemoteName = upstream\n")
@@ -304,6 +322,7 @@ func TestInitWritesTheIgnoreFileWhole(t *testing.T) {
 }
 
 // No hook of the user's, set through their global core.hooksPath, runs in the tracker clone, commit or push.
+// serial: changes the process's environment (t.Setenv)
 func TestInitRunsNoGlobalHooks(t *testing.T) {
 	for _, history := range []bool{false, true} {
 		f := newInitFixture(t)
@@ -345,6 +364,7 @@ func TestInitRunsNoGlobalHooks(t *testing.T) {
 
 // The clone, the listing and the push name git's own upload-pack and receive-pack, so a remote.origin.uploadpack or
 // receivepack in the user's global config runs nothing.
+// serial: changes the process's environment (t.Setenv)
 func TestInitNamesGitsOwnPackPrograms(t *testing.T) {
 	for _, history := range []bool{false, true} {
 		f := newInitFixture(t)
@@ -364,7 +384,9 @@ func TestInitNamesGitsOwnPackPrograms(t *testing.T) {
 
 // A tracker with history is attacker-controlled content: a .gitattributes that selects a filter driver the user's
 // config defines must not run it, and symlinks and submodules inside it write nothing.
+// serial: changes the process's environment (t.Setenv)
 func TestInitHostileTracker(t *testing.T) {
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("a filter driver", func(t *testing.T) {
 		f := newInitFixture(t)
 		marker := filepath.Join(f.base, "marker")
@@ -385,6 +407,7 @@ func TestInitHostileTracker(t *testing.T) {
 			t.Fatal("control: the filter does not run in a plain clone, so the test proves nothing")
 		}
 	})
+	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 	t.Run("a symlink and a submodule", func(t *testing.T) {
 		f := newInitFixture(t)
 		outside := filepath.Join(f.base, "outside")
@@ -451,6 +474,7 @@ root = ".trackers/upstream"`); got != want {
 func TestInitMoreRefusalsAndModes(t *testing.T) {
 	t.Parallel()
 	t.Run("the tracker is a host remote's push address", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		other := filepath.Join(f.base, "unrelated.git")
 		os.MkdirAll(other, 0o755)
@@ -460,6 +484,7 @@ func TestInitMoreRefusalsAndModes(t *testing.T) {
 		f.refuses(t, f.opts(), "tracker", "remote")
 	})
 	t.Run(".git/info is a link", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		real := filepath.Join(f.base, "realinfo")
 		os.Rename(filepath.Join(f.host, ".git", "info"), real)
@@ -467,6 +492,7 @@ func TestInitMoreRefusalsAndModes(t *testing.T) {
 		f.refuses(t, f.opts(), ".git/info", "link")
 	})
 	t.Run("info/exclude is a folder", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		p := filepath.Join(f.host, ".git", "info", "exclude")
 		os.Remove(p)
@@ -474,6 +500,7 @@ func TestInitMoreRefusalsAndModes(t *testing.T) {
 		f.refuses(t, f.opts(), "exclude", "not a plain file")
 	})
 	t.Run("a host with no fork goes on and says so", func(t *testing.T) {
+		t.Parallel()
 		f := newInitFixture(t)
 		run(t, f.host, "remote", "remove", "fork")
 		steps := mustInit(t, f.opts())
@@ -482,6 +509,7 @@ func TestInitMoreRefusalsAndModes(t *testing.T) {
 		}
 	})
 	t.Run("the flag on one run and off the next, and the reverse", func(t *testing.T) {
+		t.Parallel()
 		for _, first := range []bool{true, false} {
 			f := newInitFixture(t)
 			o := f.opts()

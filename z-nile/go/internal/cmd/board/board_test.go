@@ -18,6 +18,7 @@ import (
 func num64(f float64) *float64 { return &f }
 
 func TestDepGraph(t *testing.T) {
+	t.Parallel()
 	units := DepUnits(
 		[]RaftNode{
 			{ID: "R0001", Issues: []string{"c0001"}, DependsOn: []string{"c0003", "c0004", "c0005", "c0001", "c0099"}},
@@ -59,6 +60,7 @@ func TestDepGraph(t *testing.T) {
 }
 
 func TestDepBandsCycle(t *testing.T) {
+	t.Parallel()
 	bands, cyclic := DepBands([]DepUnit{
 		{ID: "a"}, {ID: "b", WaitsOn: []string{"a", "gone"}}, {ID: "x", WaitsOn: []string{"y"}}, {ID: "y", WaitsOn: []string{"x"}}, {ID: "z", WaitsOn: []string{"x"}},
 	})
@@ -71,6 +73,7 @@ func TestDepBandsCycle(t *testing.T) {
 }
 
 func TestEncodeJSON(t *testing.T) {
+	t.Parallel()
 	var unset *Live
 	got, err := EncodeJSON(map[string]any{
 		"b": "a<b>&\"\\\n\x01\x7f", "a": []string{}, "c": 12.50, "d": 3.0, "e": unset, "f": nil, "g": map[string]int{}, "h": Ratios{},
@@ -86,6 +89,7 @@ func TestEncodeJSON(t *testing.T) {
 }
 
 func TestStatsBuckets(t *testing.T) {
+	t.Parallel()
 	month := StatsBuckets("month", "2024-03-31")
 	if len(month) != 32 || month[0] != (StatsBucket{"2024-02-29", "2024-03-01", "Feb 29"}) {
 		t.Errorf("month starts at %+v and has %d days: a month back is clamped to its last day", month[0], len(month))
@@ -104,6 +108,7 @@ func TestStatsBuckets(t *testing.T) {
 }
 
 func TestStatsCompute(t *testing.T) {
+	t.Parallel()
 	items := []StatsItem{
 		{ID: "d0001", Type: "defect", Opened: "2026-12-01", Closed: "2026-12-03", Spells: []spendutil.Spell{
 			{State: "new", From: "2026-12-01T00:00:00Z", To: "2026-12-02T12:00:00Z"}, {State: "active", From: "2026-12-02T12:00:00Z"},
@@ -131,6 +136,7 @@ func TestStatsCompute(t *testing.T) {
 }
 
 func TestChartSVG(t *testing.T) {
+	t.Parallel()
 	two := []ChartSeries{{Key: "a", Label: "A<", Values: []*float64{num64(1), num64(3)}}, {Key: "b", Label: "B", Values: []*float64{num64(2), nil}}}
 	svg := ChartSVG(two, ChartOptions{ID: "i", Title: "T", Unit: "u", Labels: []string{"x", "y"}, Kind: "stacked"})
 	for _, want := range []string{
@@ -155,6 +161,7 @@ func TestChartSVG(t *testing.T) {
 }
 
 func TestColumns(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		stage    string
 		launched bool
@@ -177,6 +184,7 @@ func TestColumns(t *testing.T) {
 }
 
 func TestWeeklySeries(t *testing.T) {
+	t.Parallel()
 	asOf, _ := RowInstant("2026-12-13 12:00")
 	week, _ := RowInstant("2026-12-06 23:59") // the Sunday before: the week of Nov 30
 	rounds := RoundsByWeek([]Landed{{At: week, Design: 2, Code: 1}, {At: asOf + 1, Design: 9}}, asOf, 7)
@@ -206,6 +214,7 @@ func TestWeeklySeries(t *testing.T) {
 }
 
 func TestLiveView(t *testing.T) {
+	t.Parallel()
 	if Slim(nil) != nil || len((*Live)(nil).Holders()) != 0 {
 		t.Error("a layer that did not answer holds something")
 	}
@@ -236,6 +245,7 @@ func TestLiveView(t *testing.T) {
 }
 
 func TestBranchOf(t *testing.T) {
+	t.Parallel()
 	facts := checkoutFacts{refs: []branchRef{{"R0001-old", 5}, {"R0001/1/c0001", 20}, {"R0001/2/c0002", 8}, {"R0002-slug", 20}}}
 	for _, c := range []struct {
 		id    string
@@ -249,6 +259,7 @@ func TestBranchOf(t *testing.T) {
 }
 
 func TestBodyOf(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{"---\nid: x\n---\n\n# x\n": "# x\n", "no front": "no front", "---\nopen": "---\nopen", "---\n---": ""} {
 		if got := bodyOf(text); got != want {
 			t.Errorf("bodyOf(%q) = %q, want %q", text, got, want)
@@ -263,6 +274,7 @@ func checkout(t *testing.T) (string, guardutil.Env, *bytes.Buffer) {
 	for _, from := range []string{MarkedPath, TemplatePath} {
 		// read from the z-nile home above the module, never the checkout above it: AC7 of c0524 runs a copy of go/ with
 		// its home's files beside it
+		// affected: z-nile/vendor, z-nile/templates
 		raw, err := os.ReadFile(filepath.Join("../../../..", strings.TrimPrefix(from, "z-nile/")))
 		if err != nil {
 			t.Fatal(err)
@@ -301,6 +313,7 @@ func put(t *testing.T, root, rel, text string) {
 }
 
 func TestBuildHTML(t *testing.T) {
+	t.Parallel()
 	root, env, _ := checkout(t)
 	page, m, dropped, err := BuildHTML(context.Background(), env, root, Deps{})
 	if err != nil {
@@ -345,6 +358,7 @@ func TestBuildHTML(t *testing.T) {
 // The template has one place, z-nile/templates/board.html: the engine's old place is never read (R0319
 // final-review-001 F9), and a template that cannot be read is an error.
 func TestTemplateHasOnePlace(t *testing.T) {
+	t.Parallel()
 	root, env, _ := checkout(t)
 	if _, _, _, err := BuildHTML(context.Background(), env, root, Deps{}); err != nil {
 		t.Errorf("the template's place: %v", err)
@@ -371,6 +385,7 @@ func TestTemplateHasOnePlace(t *testing.T) {
 }
 
 func TestRenderPlaceholders(t *testing.T) {
+	t.Parallel()
 	m := &Model{NoPass: "a<b", Problems: []string{"{{STATS}}"}}
 	page, err := Render(m, "1{{MARKED}}2{{NOTICE}}3{{STATS}}4{{DATA}}5", "x{{DATA}}\n//# sourceMappingURL=y\n")
 	if err != nil || !strings.HasPrefix(page, "1x{{DATA}}\n2<p class=\"note\" id=\"no-pass\">a&lt;b</p>3") || !strings.HasSuffix(page, "}5") || !strings.Contains(page, `"{{STATS}}"`) {
@@ -382,6 +397,7 @@ func TestRenderPlaceholders(t *testing.T) {
 }
 
 func TestWriteMainBoardHTMLRefusesLink(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := WriteMainBoardHTML(root, "p"); err != nil {
 		t.Fatal(err)
@@ -396,6 +412,7 @@ func TestWriteMainBoardHTMLRefusesLink(t *testing.T) {
 }
 
 func TestRunOutput(t *testing.T) {
+	t.Parallel()
 	root, env, errOut := checkout(t)
 	out := env.Stdout.(*bytes.Buffer)
 	if code := Run(context.Background(), env, []string{"-O", "--out", "sub/p.html"}, Deps{}); code != 0 {
@@ -425,6 +442,7 @@ func TestRunOutput(t *testing.T) {
 // TestRefreshOrder pins that the approval facts are made before the themes facts, which count what those list, and that one that fails
 // is a warning alone.
 func TestRefreshOrder(t *testing.T) {
+	t.Parallel()
 	root, env, errOut := checkout(t)
 	live := filepath.Join(t.TempDir(), "live")
 	env.Environ = append(env.Environ, "ZN_LIVE_DIR="+live)
@@ -448,6 +466,7 @@ func TestRefreshOrder(t *testing.T) {
 }
 
 func TestIssueRiskAndSince(t *testing.T) {
+	t.Parallel()
 	root, env, _ := checkout(t)
 	put(t, root, ".trackers/p/issues/c0006/c0006.md", "---\nid: c0006\ntype: chore\ntitle: Easy\nrisk: easy\n---\n\n")
 	put(t, root, ".trackers/p/issues/c0007/c0007.md", "---\nid: c0007\ntype: chore\ntitle: Risky\nrisk: risky\n---\n\n")

@@ -1,5 +1,7 @@
 .luaurc
 z-nile/.luaurc
+z-nile/go/cmd/goaffected/main.go
+z-nile/go/cmd/gobudget/main.go
 z-nile/go/cmd/sigguard/main.go
 z-nile/go/cmd/zn/commands.go
 z-nile/go/cmd/zn/front.go
@@ -262,9 +264,13 @@ z-nile/go/internal/fxtree/flags_other.go
 z-nile/go/internal/fxtree/sweep.go
 z-nile/go/internal/fxtree/tree.go
 z-nile/go/internal/gittest/gittest.go
+z-nile/go/internal/gittest/template.go
 z-nile/go/internal/gitx/darwingit.go
 z-nile/go/internal/gitx/plumbing.go
 z-nile/go/internal/gitx/worktree.go
+z-nile/go/internal/goaffected/goaffected.go
+z-nile/go/internal/gobudget/gobudget.go
+z-nile/go/internal/gobudget/wrap.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/gitindex.go
 z-nile/go/internal/host/gitplaces.go
@@ -294,6 +300,7 @@ z-nile/go/internal/modelstep/adapters.go
 z-nile/go/internal/modelstep/kimisession.go
 z-nile/go/internal/modelstep/modelstep.go
 z-nile/go/internal/modelstep/runner.go
+z-nile/go/internal/modtest/doc.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/proc/bounded.go
 z-nile/go/internal/proc/flock.go

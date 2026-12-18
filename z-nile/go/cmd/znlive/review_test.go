@@ -154,6 +154,7 @@ func TestWaitSinceBeforeReregistration(t *testing.T) {
 
 // F9 (AC4): with the default tick, a worker whose process was killed is released (lost) and removed within 3 s.
 func TestDeadWorkerFreedWithinThreeSeconds(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.serve(r.dir) // the default liveness tick: 2 s
 	child := exec.Command("sleep", "60")
@@ -220,6 +221,7 @@ func settleUp(t *testing.T, r *rig) {
 // F8: a second build with no source change leaves the binary alone (a rebuilt binary restarts a running daemon).
 func TestGobuildSkipsUnchangedBuild(t *testing.T) {
 	t.Parallel()
+	// affected: z-nile/lib/gobuild.sh, z-nile/lib/goenv.sh
 	root, err := filepath.Abs("../../../..") // the checkout: z-nile/go/cmd/znlive up four
 	if err != nil {
 		t.Fatal(err)

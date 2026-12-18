@@ -19,6 +19,7 @@ func cleanTestPath() string {
 	return PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator)))
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestRunEnvAndPlumbingCommitEnvIsolateProcessEnv(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -64,6 +65,7 @@ func TestRunEnvAndPlumbingCommitEnvIsolateProcessEnv(t *testing.T) {
 }
 
 func TestDarwinGitPureRules(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	usrBin := filepath.Join(tmp, "usr", "bin")
 	cltBin := filepath.Join(tmp, "clt", "usr", "bin")

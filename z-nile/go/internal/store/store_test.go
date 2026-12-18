@@ -48,6 +48,7 @@ func seed(t *testing.T, c *live.Core) {
 // AC7: after a crash (no snapshot) and a restart the workers, claims and next seq are back, and nobody is lost
 // before lost-after has passed since the restart.
 func TestRestartRestoresState(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ck := &clock{t: time.Unix(1_700_000_000, 0)}
 	c1, st1 := open(t, dir, ck, 100*time.Second)
@@ -96,6 +97,7 @@ func TestRestartRestoresState(t *testing.T) {
 
 // The snapshot written at exit and the events after it give the same state as the whole log.
 func TestSnapshotThenEvents(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ck := &clock{t: time.Unix(1_700_000_000, 0)}
 	c1, st1 := open(t, dir, ck, time.Hour)
@@ -120,6 +122,7 @@ func TestSnapshotThenEvents(t *testing.T) {
 
 // AC8: a torn last line is truncated to the last newline, repaired is 1, and the next event is a whole line.
 func TestTornTailRepaired(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ck := &clock{t: time.Unix(1_700_000_000, 0)}
 	c1, st1 := open(t, dir, ck, time.Hour)
@@ -159,6 +162,7 @@ func TestTornTailRepaired(t *testing.T) {
 
 // A bad line that is not the last is skipped and counted, and the events around it survive.
 func TestBadMiddleLineSkipped(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	log := filepath.Join(dir, "events.jsonl")
 	body := `{"seq":1,"at":1,"kind":"poke"}` + "\nnot json\n" + `{"seq":2,"at":2,"kind":"poke"}` + "\n"
