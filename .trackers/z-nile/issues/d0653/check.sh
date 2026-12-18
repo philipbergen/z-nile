@@ -7,14 +7,19 @@ A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/d0653"
 
 run_ac2() {
+  lune run tests/run -- "$A/skills-and-live-root.spec.luau" || return 1
   (
     source "$ZN_ROOT/z-nile/lib/goenv.sh"
     source "$ZN_ROOT/z-nile/lib/fence.sh"
+    GOCACHE=$(go_shared_cache "$PWD/.cache/go-build")
+    export GOCACHE
+    outer_live="$PWD/.cache/d0653-outer-live-root"
+    mkdir -p "$outer_live"
     cd "$ZN_ROOT/z-nile/go"
     test -z "$(gofmt -l internal/cmd/skills internal/cmd/stateutil)" || return 1
     go vet ./internal/cmd/skills ./internal/cmd/stateutil || return 1
     go run ./cmd/sigguard . || return 1
-    out=$(pickman_signal_jail -- env ZN_LIVE_ROOT=/tmp/d0653-outer-live-root go test -v -count=1 ./internal/cmd/skills ./internal/cmd/stateutil) || {
+    out=$(pickman_signal_jail -- env ZN_LIVE_ROOT="$outer_live" go test -v -count=1 ./internal/cmd/skills ./internal/cmd/stateutil) || {
       printf '%s\n' "$out"
       return 1
     }
@@ -28,6 +33,6 @@ run_ac2() {
 }
 
 check "AC1: skills/renamed.go defines all 11 c0115 RenamedSkills and MoveMark natively in Go without reading deleted Luau" lune run tests/run -- "$A/skills-and-live-root.spec.luau"
-check "AC2: skills and stateutil Go tests pass under pickman_signal_jail with ZN_LIVE_ROOT set, and gofmt/vet/sigguard are clean" run_ac2
+check "AC2: stateutil ZN_LIVE_ROOT isolation contract and real-tree skills/stateutil Go tests pass under pickman_signal_jail with gofmt/vet/sigguard clean" run_ac2
 
 finish
