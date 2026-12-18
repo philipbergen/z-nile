@@ -1,0 +1,1 @@
+- note f0568's prep filed c0650 unchallenged; the dispatched z-design had to run ./zn idea and open idea PR #1414, which land refuses and the step cannot merge (erred z-idea, upstream z-design): z-idea/land-a-challenged-idea
