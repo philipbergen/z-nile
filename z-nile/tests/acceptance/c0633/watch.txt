@@ -1,0 +1,12 @@
+z-nile/go/internal/porttest/port_golden_test.go
+z-nile/go/internal/porttest/testdata/port/golden-dispatch__chain-design.txt
+z-nile/go/internal/porttest/testdata/port/golden-dispatch__design-step.txt
+z-nile/go/internal/porttest/testdata/port/golden-dispatch__files-a-review.txt
+z-nile/go/internal/porttest/testdata/port/golden-dispatch__new-in-a-project.txt
+z-nile/go/internal/porttest/testdata/port/golden-dispatch__new.txt
+z-nile/tests/acceptance/c0594/golden-dispatch__chain-design.txt
+z-nile/tests/acceptance/c0594/golden-dispatch__design-step.txt
+z-nile/tests/acceptance/c0594/golden-dispatch__files-a-review.txt
+z-nile/tests/acceptance/c0594/golden-dispatch__new-in-a-project.txt
+z-nile/tests/acceptance/c0594/golden-dispatch__new.txt
+z-nile/tests/acceptance/c0594/port_golden_test.go
