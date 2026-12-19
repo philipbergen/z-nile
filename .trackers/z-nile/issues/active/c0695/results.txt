@@ -1,0 +1,11 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/d0605/watch-extend.spec.luau
+	appends and reports only newly added live sources when deleted and already-watched sources also changed
+	prunes stale missing entries and opens suite-red without watch-miss when only already-watched or deleted sources changed
+	still runs the suite after a deletion-only commit, leaves a clean watch file unchanged, and opens suite-red
+	never writes an empty watch file when filtering drops every entry from current and sources
