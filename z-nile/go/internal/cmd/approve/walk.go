@@ -338,6 +338,9 @@ func newRun(root, scope string, g *gathered) (string, error) {
 func (c *command) writeRun(mainRoot, scope string) (run string, g *gathered, err error) {
 	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
 		c.fetchMain()
+		if qr, qerr := newReader(c.ctx, c.env); qerr == nil && qr.needsOriginFetch() {
+			_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin")
+		}
 	}
 	root := ""
 	if scope == "" {

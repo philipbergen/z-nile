@@ -6,6 +6,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
+	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gitx"
@@ -14,7 +15,10 @@ import (
 )
 
 // mainPlace is how the messages name an approval recorded on origin/main's design and kept in its pending ref.
-const mainPlace = "origin/main (pending ref)"
+const (
+	mainPlace           = "origin/main (pending ref)"
+	originLayerMaxTries = 3
+)
 
 // pendingRef is the local ref of an approval of origin/main's design that could not be published yet (f0618).
 func pendingRef(id string) string { return plumbing.PendingApproveRefPrefix + id }
@@ -36,28 +40,271 @@ func (c *command) stagedOnly(id string, r *reader, main *Copy) string {
 	return fmt.Sprintf("%s is prepared in its stage but not landed: run ./zn land --prep %s first", id, id)
 }
 
-// originFiles is the issue's folder on origin/main: its texts by name, the promoted specs, and the item it is.
-func (r *reader) originFiles(id string) (*folder, map[string]string, map[string]string, error) {
-	t := r.at(originMain)
+// refFiles reads issue id's folder, texts, and promoted specs as commit rev holds them.
+func (r *reader) refFiles(rev, id string) (*folder, map[string]string, map[string]string, error) {
+	t := r.at(rev)
 	if t == nil {
-		return nil, nil, nil, fmt.Errorf("origin/main cannot be read")
+		return nil, nil, nil, fmt.Errorf("%s cannot be read", rev)
 	}
 	f := t.folderOf(id)
 	if f == nil {
-		return nil, nil, nil, fmt.Errorf("%s is not on origin/main", id)
+		return nil, nil, nil, fmt.Errorf("%s is not at %s", id, rev)
 	}
-	if err := r.fetch(originMain, f.files); err != nil {
+	if err := r.fetch(rev, f.files); err != nil {
 		return nil, nil, nil, err
 	}
 	files, promoted := map[string]string{}, map[string]string{}
 	for _, p := range f.files {
 		if rel, ok := strings.CutPrefix(p, f.dir+"/"); ok {
-			files[rel] = r.blobs[originMain+":"+p]
+			files[rel] = r.blobs[rev+":"+p]
 		} else {
-			promoted[strings.TrimPrefix(p, f.promoted+"/")] = r.blobs[originMain+":"+p]
+			promoted[strings.TrimPrefix(p, f.promoted+"/")] = r.blobs[rev+":"+p]
 		}
 	}
 	return f, files, promoted, nil
+}
+
+// originFiles is the issue's folder on origin/main: its texts by name, the promoted specs, and the item it is.
+func (r *reader) originFiles(id string) (*folder, map[string]string, map[string]string, error) {
+	return r.refFiles(originMain, id)
+}
+
+// originLayerWork is the work of an active issue approved directly on origin/<layerName> without a local raft worktree.
+func (c *command) originLayerWork(id string, f *folder, layerName string) *work {
+	return &work{
+		command: c,
+		id:      id,
+		top:     "",
+		where:   "origin/" + layerName,
+		item:    store.Item{ID: id, Kind: store.KindIssue, State: store.StateActive, Dir: f.dir, Doc: f.dir + "/" + id + ".md"},
+		path:    f.dir + "/" + query.ApprovalFile,
+		rec:     f.dir + "/" + provenanceFile,
+	}
+}
+
+// isNonFastForward reports whether git push stderr indicates a non-fast-forward rejection safe to retry after refetching.
+func isNonFastForward(stderr string) bool {
+	s := strings.ToLower(stderr)
+	return strings.Contains(s, "non-fast-forward") ||
+		strings.Contains(s, "fetch first") ||
+		strings.Contains(s, "tip of your current branch is behind")
+}
+
+// originStillTopLayer checks origin via ls-remote to verify no higher layer of raft appeared during a retry.
+func (c *command) originStillTopLayer(id, raft, layerName string) error {
+	out, words, ok := stateutil.TryGit(c.ctx, c.env, "ls-remote", "--heads", "origin", "refs/heads/"+raft+"/*")
+	if !ok {
+		return stateutil.CLIFailf("%s: could not verify top layer of %s on origin: %s", id, raft, stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words))
+	}
+	var best guardutil.Layer
+	found := false
+	for _, line := range gitLines(out) {
+		_, ref, ok := strings.Cut(line, "\t")
+		if !ok {
+			continue
+		}
+		short, ok := strings.CutPrefix(ref, "refs/heads/")
+		if !ok {
+			continue
+		}
+		l, ok := guardutil.ParseLayer(short)
+		if !ok || l.Raft != raft {
+			continue
+		}
+		if !found || l.Position > best.Position || (l.Position == best.Position && l.Name > best.Name) {
+			best = l
+			found = true
+		}
+	}
+	if !found {
+		return stateutil.CLIFailf("%s: origin/%s is no longer on origin", id, layerName)
+	}
+	if best.Name != layerName {
+		return stateutil.CLIFailf("%s: origin/%s is no longer the top layer of %s (now origin/%s): re-run ./zn approve %s", id, layerName, raft, best.Name, id)
+	}
+	return nil
+}
+
+// approveOriginLayer records an approval directly on origin/<layerName> via index-free plumbing and a non-forced push.
+// It fails loudly with no offline fallback and no refs/zn/pending-approve/<id> ref, retrying only non-fast-forward pushes
+// while the contract hash, active raft state, and top layer remain unchanged.
+func (c *command) approveOriginLayer(id string, r *reader, layerName string) error {
+	layer, ok := guardutil.ParseLayer(layerName)
+	if !ok {
+		return stateutil.CLIFailf("%s: %s is not a valid layer branch", id, layerName)
+	}
+	who, err := (&work{command: c, id: id}).who()
+	if err != nil {
+		return err
+	}
+	if !stateutil.Publishing(c.ctx, c.env.RepoRoot, c.env.Environ, c.env.Stderr) {
+		return stateutil.CLIFailf("%s: cannot approve on origin/%s: publishing is off (PICKMAN_PUBLISH=0, or inside a check)", id, layerName)
+	}
+	initialHash := ""
+	for attempt := 1; attempt <= originLayerMaxTries; attempt++ {
+		if _, words, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "refs/heads/"+layerName+":refs/remotes/origin/"+layerName); !ok {
+			return stateutil.CLIFailf("%s: origin/%s could not be fetched: %s", id, layerName, stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words))
+		}
+		if attempt > 1 {
+			if _, words, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "main"); !ok {
+				return stateutil.CLIFailf("%s: origin/main could not be fetched on retry: %s", id, stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words))
+			}
+			if err := c.originStillTopLayer(id, layer.Raft, layerName); err != nil {
+				return err
+			}
+		}
+		baseSHA, err := stateutil.MustGit(c.ctx, c.env, "rev-parse", "--verify", "refs/remotes/origin/"+layerName+"^{commit}")
+		if err != nil {
+			return stateutil.CLIFailf("%s: %s", id, err)
+		}
+		mainSHA, err := stateutil.MustGit(c.ctx, c.env, "rev-parse", "--verify", originMain+"^{commit}")
+		if err != nil {
+			return stateutil.CLIFailf("%s: %s", id, err)
+		}
+		f, files, promoted, err := r.refFiles(baseSHA, id)
+		if err != nil {
+			return stateutil.CLIFailf("%s: %s", id, err)
+		}
+		doc := files[id+".md"]
+		raft := cli.LenientFront(doc)["raft"]
+		if !strings.Contains(f.dir, "/issues/active/") || raft != layer.Raft || !r.raftActiveOnMainAt(mainSHA, raft) {
+			return stateutil.CLIFailf("%s: %s is not active on origin/main: refusing to approve on origin/%s", id, layer.Raft, layerName)
+		}
+		w := c.originLayerWork(id, f, layerName)
+		parts, err := query.BuildContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile])
+		if err != nil {
+			return stateutil.CLIFailf("%s: %s", id, err)
+		}
+		hash := query.HashContract(parts)
+		if attempt == 1 {
+			initialHash = hash
+		} else if hash != initialHash {
+			return stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run ./zn approve %s", id, layerName, initialHash, hash, id)
+		}
+		var rows []query.ApprovalRow
+		if was, ok := files[query.ApprovalFile]; ok {
+			rows, err = query.ParseApproval(was)
+			if err != nil {
+				return stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, err)
+			}
+		}
+		lastWhen := ""
+		if len(rows) > 0 {
+			lastWhen = rows[len(rows)-1].When
+		}
+		entries, _, err := stateutil.ReadOriginRework(c.ctx, c.env.RepoRoot, c.env.Environ, id, mainSHA)
+		if err != nil {
+			return err
+		}
+		latestRework := ""
+		reworkedSince := false
+		if len(entries) > 0 {
+			latestRework = entries[len(entries)-1].When
+			layerState, patch, _, lerr := guardutil.LayerReworkState(c.ctx, c.env.RepoRoot, c.env.Environ, raft, id, map[int]string{layer.Position: baseSHA})
+			if lerr != nil {
+				return lerr
+			}
+			st := stateutil.EvalReworkState(entries, cli.LenientFront(doc)["design"] == "ready", hash, true, layerState, patch, lastWhen)
+			if err := w.refuseOpenRework(st, ": finish the rework before approving"); err != nil {
+				return err
+			}
+			reworkedSince = st.HasSince
+		}
+		if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince {
+			c.say("%s is already approved on origin/%s", id, layerName)
+			return nil
+		}
+		guessed := func() (string, error) {
+			return stateutil.GuessedProblem(id, doc, id, func(other string) (string, bool) {
+				if !store.IsIssueID(other) {
+					return "", false
+				}
+				for _, rev := range []string{baseSHA, mainSHA} {
+					t := r.at(rev)
+					if t == nil {
+						continue
+					}
+					of := t.folderOf(other)
+					if of == nil {
+						continue
+					}
+					text, ok, err := r.text(rev, of.dir+"/"+query.GuessesFile)
+					if ok && err == nil {
+						return text, true
+					}
+				}
+				return "", false
+			}), nil
+		}
+		kept := func() (string, error) {
+			t := r.at(mainSHA)
+			if t == nil {
+				return "", nil
+			}
+			layerGuesses, hasLayerGuesses := files[query.GuessesFile]
+			for _, root := range t.reg.Roots() {
+				for _, st := range []store.State{store.StateBacklog, store.StateActive, store.StateDone} {
+					at := store.DirFor(store.KindIssue, st, id, root) + "/" + query.GuessesFile
+					mainGuesses, ok, err := r.text(mainSHA, at)
+					if err != nil {
+						return "", err
+					}
+					if ok {
+						if prob := deliveryutil.GuessesDroppedProblem(id, mainGuesses, layerGuesses, hasLayerGuesses); prob != "" {
+							return prob, nil
+						}
+					}
+				}
+			}
+			return "", nil
+		}
+		hasCheck := func() bool { _, ok := files["check.sh"]; return ok }
+		if err := approvable(id, doc, []func() (string, error){guessed, kept}, hasCheck); err != nil {
+			return err
+		}
+		newest, approvalText, err := nextApproval(id, rows, who, parts, latestRework)
+		if err != nil {
+			return err
+		}
+		provWas, provOK, err := r.text(baseSHA, w.rec)
+		if err != nil {
+			return err
+		}
+		minute := newest.When[:10] + " " + newest.When[11:16]
+		matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: approvedDetail(newest.Hash)}
+		record, err := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
+		if err != nil {
+			return stateutil.CLIFailf("%s: %s", id, err)
+		}
+		changes := []gitx.TreeChange{
+			{Path: w.path, Content: []byte(approvalText), Mode: "100644"},
+			{Path: w.rec, Content: []byte(record), Mode: "100644"},
+		}
+		candidate, err := gitx.PlumbingCommit(c.ctx, c.env.RepoRoot, changes, gitx.CommitOptions{
+			Parent:  baseSHA,
+			Message: "tracker: approve " + id,
+			Env:     c.env.Environ,
+		})
+		if err != nil {
+			return stateutil.CLIFailf("%s: could not build approval commit for origin/%s: %s", id, layerName, err)
+		}
+		if _, words, ok := stateutil.TryGit(c.ctx, c.env, "push", "-q", "origin", candidate+":refs/heads/"+layerName); ok {
+			if tracking, _, tok := stateutil.TryGit(c.ctx, c.env, "rev-parse", "-q", "--verify", "refs/remotes/origin/"+layerName); !tok || tracking != candidate {
+				if uerr := gitx.UpdateRefEnv(c.ctx, c.env.RepoRoot, c.env.Environ, "refs/remotes/origin/"+layerName, candidate, baseSHA); uerr != nil {
+					c.warn("%s: origin/%s tracking ref was not updated: %v", id, layerName, uerr)
+				}
+			}
+			stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: id, Raft: raft})
+			c.say("approved %s %s on origin/%s", id, newest.Hash, layerName)
+			c.say("It lands with %s: pushed to origin/%s, nothing to publish.", raft, layerName)
+			return nil
+		} else if !isNonFastForward(words) {
+			return stateutil.CLIFailf("%s: failed to push approval to origin/%s: %s", id, layerName, stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words))
+		} else if attempt == originLayerMaxTries {
+			return stateutil.CLIFailf("%s: push to origin/%s rejected as non-fast-forward after %d tries: %s", id, layerName, originLayerMaxTries, stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words))
+		}
+	}
+	return nil
 }
 
 // mainWork is the work of an issue whose design is on origin/main: no checkout holds it, so it records nothing on disk.
