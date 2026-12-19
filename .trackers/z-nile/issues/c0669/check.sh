@@ -11,4 +11,6 @@ A="$HERE/acceptance"
 # `./zn members` and other cheap reads; everything else goes inside `check`.
 # check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
 
+check "AC1: presets and .models.toml name Helium" lune run tests/run -- "$PWD/tests/tooling/helium-defaults.spec.luau"
+
 finish
