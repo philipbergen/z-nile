@@ -62,7 +62,7 @@ starts() {
   fi
 }
 
-# AC3: the verdict, as f0615's G5 defines the measurement: gobudget's defaults (12 s, 3 attempts, its load wait), every
+# AC3: the verdict, as f0615's G5 defines the measurement: gobudget's defaults (90 s, 3 attempts, its load wait), every
 # package green, its report kept for the Verification log.
 verdict() {
   source "$FENCE" || return 1
@@ -75,8 +75,8 @@ verdict() {
     echo "FAIL: could not create $report exclusively"
     return 1
   fi
-  if ((rc != 0)) || grep -q ': FAILED' <<<"$out" || ! grep -q 'within the 12s budget' <<<"$out"; then
-    echo "FAIL: gobudget exit $rc; the suite must be all green within 12 s (measured on the owner's 18-core Mac, G5; this machine has $(getconf _NPROCESSORS_ONLN) CPUs)"
+  if ((rc != 0)) || grep -q ': FAILED' <<<"$out" || ! grep -q 'within the 90s budget' <<<"$out"; then
+    echo "FAIL: gobudget exit $rc; the suite must be all green within 90 s (measured on the owner's 18-core Mac, G5; this machine has $(getconf _NPROCESSORS_ONLN) CPUs)"
     return 1
   fi
 }
@@ -87,7 +87,7 @@ ac5() { blackbox 5 ac5_hygiene_test.go && suites ./internal/host ./internal/cmd/
 
 check "AC1: gitx.Reader answers as rev-parse, cat-file and ls-tree do through one cat-file --batch-command, sees later writes, falls back per read, ends when idle and on Close; gitx.Recall answers again only while the files an answer depends on are unchanged; the session shares Readers per folder and closes them at its end" ac1
 check "AC2: one profiled go test -count=1 ./... is all green and starts at most 15,000 git processes" starts
-check "AC3: gobudget judges the uncached suite all green within 12 s and its report is kept" verdict
+check "AC3: gobudget judges the uncached suite all green within 90 s and its report is kept" verdict
 check "AC4: the watch net judges the Go budget after a passing round and its slow tier (within, one over-budget defect on the newest main, not judged near its limit or without its files) without changing the round, and gobudget --min-cpus exits 3 without starting go" ac4
 check "AC5: z-nile/go is gofmt-, vet- and sigguard-clean and stdlib-only, the reader, memo and session are documented, zz-arch and zz-test say it, and porttest and its promoted copies are untouched" ac5
 

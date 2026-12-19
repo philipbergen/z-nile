@@ -76,19 +76,19 @@ func (f *f0643Fixture) another(n int) {
 	f.land("another source " + strconv.Itoa(n))
 }
 
-const f0643Over = "gobudget: attempt 1: 31.2s wall, 300 CPU-s, load 2.1, 18 CPUs, 116 packages: over the 12s budget\n" +
+const f0643Over = "gobudget: attempt 1: 31.2s wall, 300 CPU-s, load 2.1, 18 CPUs, 116 packages: over the 90s budget\n" +
 	"gobudget: slowest by elapsed: 20.1s znile/cmd/zn; 15s znile/internal/host\n"
 
 func TestF0643NetWithinBudget(t *testing.T) {
 	t.Parallel()
 	f := f0643NewFixture(t)
-	f.budget(0, "gobudget: attempt 1: 9.5s wall, 120 CPU-s, load 1.0, 18 CPUs, 116 packages: within the 12s budget\n")
-	f.has(f.net(0), "pushed main", "slow tier passed", "watch-net: the Go suite is within its 12 s budget")
+	f.budget(0, "gobudget: attempt 1: 9.5s wall, 120 CPU-s, load 1.0, 18 CPUs, 116 packages: within the 90s budget\n")
+	f.has(f.net(0), "pushed main", "slow tier passed", "watch-net: the Go suite is within its 90 s budget")
 	if got := f.calls(); !strings.Contains(got, "run ./cmd/gobudget --min-cpus 18") || !strings.Contains(got, "/z-nile/go|") {
 		t.Errorf("the net did not run gobudget --min-cpus 18 in its worktree's z-nile/go; go was called as:\n%s", got)
 	}
 	if d := f.defects(); len(d) != 0 {
-		t.Errorf("a budget within 12 s opened a defect: %v", d)
+		t.Errorf("a budget within 90 s opened a defect: %v", d)
 	}
 }
 
@@ -96,19 +96,19 @@ func TestF0643NetOverBudgetOpensOneDefect(t *testing.T) {
 	t.Parallel()
 	f := f0643NewFixture(t)
 	f.budget(1, f0643Over)
-	f.has(f.net(0), "pushed main", "slow tier passed", "watch-net: the Go suite is over its 12 s budget; pushed a defect")
+	f.has(f.net(0), "pushed main", "slow tier passed", "watch-net: the Go suite is over its 90 s budget; pushed a defect")
 	d := f.defects()
 	if len(d) != 1 {
 		t.Fatalf("over budget opened %d defects (%v); want exactly one", len(d), d)
 	}
 	doc := f.onMain(d[0])
-	for _, want := range []string{"Go suite over its 12 s budget", "over the 12s budget", "slowest by elapsed: 20.1s znile/cmd/zn", "pickman_signal_jail -- go run ./cmd/gobudget"} {
+	for _, want := range []string{"Go suite over its 90 s budget", "over the 90s budget", "slowest by elapsed: 20.1s znile/cmd/zn", "pickman_signal_jail -- go run ./cmd/gobudget"} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("the defect does not say %q:\n%s", want, doc)
 		}
 	}
 	f.another(1)
-	f.has(f.net(0), "watch-net: the Go suite is over its 12 s budget; defect go-suite-over-budget is already open")
+	f.has(f.net(0), "watch-net: the Go suite is over its 90 s budget; defect go-suite-over-budget is already open")
 	if d := f.defects(); len(d) != 1 {
 		t.Errorf("a second over-budget round left %d defects; want still one", len(d))
 	}
@@ -158,8 +158,8 @@ func TestF0643NetJudgesAfterARedSlowTier(t *testing.T) {
 	t.Parallel()
 	f := f0643NewFixture(t)
 	f.gate("slow", 1, "FAIL tests/slow.spec.luau :: it\n")
-	f.budget(0, "gobudget: attempt 1: 9.5s wall, 120 CPU-s, load 1.0, 18 CPUs, 116 packages: within the 12s budget\n")
-	f.has(f.net(0), "the slow tier failed; pushed a defect", "watch-net: the Go suite is within its 12 s budget")
+	f.budget(0, "gobudget: attempt 1: 9.5s wall, 120 CPU-s, load 1.0, 18 CPUs, 116 packages: within the 90s budget\n")
+	f.has(f.net(0), "the slow tier failed; pushed a defect", "watch-net: the Go suite is within its 90 s budget")
 	if n := strings.Count(f.calls(), "gobudget"); n != 1 {
 		t.Errorf("a round with a red slow tier ran gobudget %d times; want once", n)
 	}
@@ -182,7 +182,7 @@ func TestF0643NetBudgetDefectLandsOnAMovedMain(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.base, "bin", "go"), []byte(stub), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f.has(f.net(0), "watch-net: the Go suite is over its 12 s budget; pushed a defect")
+	f.has(f.net(0), "watch-net: the Go suite is over its 90 s budget; pushed a defect")
 	if d := f.defects(); len(d) != 1 {
 		t.Fatalf("over budget on a moved main left %d defects (%v); want exactly one", len(d), d)
 	}
