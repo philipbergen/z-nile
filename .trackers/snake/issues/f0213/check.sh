@@ -7,8 +7,9 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0213"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: SnakeView projects coords, yaw, interpolation, colours, head visibility, minimap, HUD, and boost FOV" lune run tests/run -- "$A/view.spec.luau"
+check "AC2: Input maps and arcade Pad/Touch/Look cores cover keyboard, gamepad, touch, 120 ms turn, and priority 2500" lune run tests/run -- "$A/input.spec.luau"
+check "AC3: SnakeSession runs isolated solo World, validates intents, rate-limits without blocking boost release, clamps dt, and throttles snapshots" lune run tests/run -- "$A/session.spec.luau"
+check "AC4: Namespaced project files, shared-place mounting, lazy loaders, server start(context)/Sessions, client adapters, and bootstraps match contract" lune run tests/run -- "$A/adapters.spec.luau"
 
 finish

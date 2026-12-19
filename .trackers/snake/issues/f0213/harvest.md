@@ -1,0 +1,14 @@
+- design-review-001 F1 (erred z-design): one-off: prototype missed @self/ require inside init.luau and TeleportService/UDim2.new stubs because meta/place/f0550 checks were deferred
+- design-review-001 F2 (erred z-design): one-off: server/init mode check returned normally instead of throwing before started=true, and top-level GetService broke load silence
+- design-review-001 F3 (erred z-design): one-off: yielding Wallet.arrive races (readyPending, post-yield disconnect), ambiguous non-Studio back refusal, and misplaced $attributes on Bootstrap
+- design-review-001 F4 (erred z-design): one-off: undocumented HudView exports and raw string.find pins on Controls instead of behavioral stub-engine adapter cases
+- design-review-001 F5 (erred z-design): one-off: whole-folder Receipts.start scan and closed stub loaders on shared entry points would break downstream f0212/f0215
+- design-review-001 F6 (erred z-design): one-off: underspecified Camera prevHead step tracking, Controls release-through/Pad.track/Touch insets, and BoardView headVisible BillboardGui gate
+- design-review-001 F7 (erred z-design): one-off: SnakeSession missed initial -math.huge timestamps, refused-intent rules, non-finite now handling, and snapshot table cloning
+- design-review-001 F8 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-002 F1 (erred zz-test, upstream z-design): one-off: unmemoized makeEnum() broke Enum equality and adapters.spec left Camera/Remotes/bootstraps/touch/snapshot-dispatch behavioral cases unexecuted
+- design-review-002 F2 (erred z-design): one-off: Controls.start(onLook) could not carry arrow-key or Thumbstick2 look to Camera without an explicit {lookBy, arrows, padLook} hooks interface
+- design-review-002 F3 (erred z-design): one-off: S5 said shallow-cloned while session.spec mutated an inner Tile table requiring element-level cloning
+- design-review-002 F4 (erred zz-test, upstream z-design): one-off: Remotes stub did not count load-time side effects, TeleportAsync failure fallback was untested, and Edge cases kept stale lines
+- design-review-003 F1 (erred zz-test, upstream z-design): one-off: Thumbstick1 assertion did not capture preStick and focusLost test did not hold arrows or Thumbstick2 beforehand
+- design-review-003 F2 (erred zz-test, upstream z-design): one-off: BoardView check omitted Head_2 presence and used a Food wildcard instead of exact Apple/GoldenApple/Crumb Part checks
