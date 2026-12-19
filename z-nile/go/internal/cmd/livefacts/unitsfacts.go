@@ -166,7 +166,11 @@ func BuildUnits(in UnitsInput) (UnitsFacts, error) {
 		u := unitOf(i.ItemFact, kindOf(false), in.Templates)
 		u.Raft = i.Raft
 		u.Risk = i.Risk
-		u.Since = i.Since
+		if i.State == "done" {
+			u.Since = i.DoneAt
+		} else {
+			u.Since = i.Since
+		}
 		units = append(units, u)
 	}
 	for _, r := range in.Model.Rafts {
@@ -175,6 +179,8 @@ func BuildUnits(in UnitsInput) (UnitsFacts, error) {
 		u.Risk = raftRisk(r.Issues, byID)
 		if r.State == "active" {
 			u.Since = r.ActiveAt
+		} else if r.State == "done" {
+			u.Since = r.DoneAt
 		}
 		units = append(units, u)
 	}
@@ -235,10 +241,10 @@ func InputsSig(m TrackerModel, deletionHead, templatesText, mapText string) stri
 	}
 	parts := []string{"v1", deletionHead, hash(templatesText), hash(mapText)}
 	for _, i := range m.Issues {
-		parts = append(parts, item(i.ItemFact, []string{i.Raft}, i.Risk, optFloat(i.Since)))
+		parts = append(parts, item(i.ItemFact, []string{i.Raft}, i.Risk, optFloat(i.Since), optFloat(i.DoneAt)))
 	}
 	for _, r := range m.Rafts {
-		parts = append(parts, item(r.ItemFact, []string{strings.Join(r.Issues, ",")}, optFloat(r.ActiveAt)))
+		parts = append(parts, item(r.ItemFact, []string{strings.Join(r.Issues, ",")}, optFloat(r.ActiveAt), optFloat(r.DoneAt)))
 	}
 	for _, d := range m.Dropped {
 		parts = append(parts, strings.Join([]string{d.ID, d.Kind, d.State, d.Title, d.Project, d.Tributary}, "\x02"))

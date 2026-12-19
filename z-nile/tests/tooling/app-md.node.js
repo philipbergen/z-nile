@@ -927,6 +927,16 @@ function hostile(name, src, what) {
   check("no inline handler or style comes from a renderer string", !/on[a-z]+=|style=/.test(MD.render("x").html));
 }
 
+/* ---- f0630: opt-in project linkification */
+{
+  const known = (kind, id) => (kind === "project" && (id === "pickman" || id === "arcade")) || (kind === "tributary" && id === "ui");
+  const off = MD.safe("project pickman and arcade", { known, linkProjects: false, sig: "s1|" });
+  const on = MD.safe("project pickman and arcade", { known, linkProjects: true, sig: "s1|p" });
+  check("f0630 linkProjects: false leaves project names plain", !off.includes("#/project/"));
+  check("f0630 linkProjects: true links registered project names", on.includes('href="#/project/pickman"') && on.includes('href="#/project/arcade"'), on);
+  check("f0630 hrefOf allows #/project/<name> only when known", MD.hrefOf("#/project/pickman", known) === "#/project/pickman" && MD.hrefOf("#/project/unknown", known) === null);
+}
+
 if (failed) { console.error(failed + " case(s) failed"); process.exit(1); }
 console.log("slowest case: " + worst.name + " (" + worst.chars + " characters in, " + worst.ms.toFixed(0) + " ms)");
 console.log("app-md: ok");
