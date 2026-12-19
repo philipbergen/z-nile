@@ -28,3 +28,7 @@ purpose = "Absorb the Dangerously Good AI guide, in Go only: skill evals, steelm
 [[tributary]]
 name = "ui"
 purpose = "God-view control center: one graphical river DAG across all tributaries and projects with live run controls, approval outbox, markdown/mock item sidepane, and on-screen scoped stats"
+
+[[tributary]]
+name = "eager"
+purpose = "Agents act eagerly, in parallel, and optimistically: advance across pipeline stages without re-asking, branch off unapproved work to unblock downstream flow, and merge automatically once approvals and gates pass"
