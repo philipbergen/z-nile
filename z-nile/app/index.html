@@ -58,7 +58,7 @@ button{cursor:pointer}
 
 /* single-screen app frame */
 .app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100vh}
-.top{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line-soft);background:var(--surface);min-width:0;flex-wrap:wrap}
+.top{display:flex;align-items:center;gap:6px 8px;padding:6px 12px;border-bottom:1px solid var(--line-soft);background:var(--surface);min-width:0;flex-wrap:wrap}
 .brand{display:flex;align-items:baseline;gap:8px;font-weight:700;white-space:nowrap}
 .brand .repo{font-family:var(--mono);font-size:15px}
 .brand .here{color:var(--text-2);font-weight:600}
@@ -152,17 +152,17 @@ table.tk{width:100%;border-collapse:collapse;font-size:13.5px}
 #srcbadge.sim{border-color:var(--line-ui);color:var(--text-2);background:var(--surface-2)}
 
 /* God View Control Center (f0630): zero literal colors, zero purple names, zero opacity/filter dimming */
-.gv-filters{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
-.gv-fgroup{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
-.gv-flabel{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-2);margin-right:2px}
-.gv-chip{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:999px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.gv-filters{order:10;flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding-top:6px;border-top:1px solid var(--line-soft);min-width:0}
+.gv-fgroup{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px}
+.gv-flabel{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-2);margin-right:2px}
+.gv-chip{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:999px;padding:1px 7px;font-size:11.5px;font-weight:600;white-space:nowrap}
 .gv-chip[aria-pressed="true"]{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
-.gv-timeline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text)}
+.gv-timeline{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text)}
 .gv-timeline[hidden]{display:none}
 .gv-tl-prominent{border:2px solid var(--accent);background:var(--tint);color:var(--text)}
-.gv-tl-err{color:var(--defect);font-size:12px;font-weight:650}
-.gv-tl-input{border:1px solid var(--line-ui);border-radius:6px;padding:2px 6px;background:var(--surface);color:var(--text);font-size:12px}
-.gv-shell{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;padding:12px 14px 48px;position:relative;overflow:hidden}
+.gv-tl-err{color:var(--defect);font-size:11.5px;font-weight:650}
+.gv-tl-input{border:1px solid var(--line-ui);border-radius:6px;padding:1px 5px;background:var(--surface);color:var(--text);font-size:11.5px}
+.gv-shell{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:10px;padding:8px 12px 44px;position:relative;overflow:hidden}
 .gv-main{min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:auto}
 .gv-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
 .gv-banners{display:grid;gap:6px}
@@ -624,8 +624,7 @@ function renderRail() {
 }
 function renderTop() {
   const light = document.documentElement.dataset.theme !== "dark";
-  $("#top").innerHTML = '<div class="brand"><span class="repo">pickman</span><span class="here">/ God View</span></div>' +
-    '<div class="top-sp"></div>' +
+  $("#top").innerHTML = '<div class="top-sp"></div>' +
     '<button type="button" class="btn ghost sm" data-gv-act="open-idea" data-k="gv-idea">+ Idea</button>' +
     '<button type="button" class="btn ghost sm" data-gv-act="toggle-stats" data-k="gv-stats">Stats</button>' +
     '<button type="button" class="btn ghost sm" data-gv-act="open-setup" data-k="gv-setup">Setup</button>' +
