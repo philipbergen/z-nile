@@ -1,0 +1,7 @@
+- design-review-001 F1 (erred z-design): z-design/prep-specs-pass-format-and-lint
+- design-review-001 F2 (erred z-design): one-off: missed luau-lsp analyze on tests/ during prototype check; fixed with :: any casts and added to E3 and Skipped checks
+- design-review-001 F3 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-001 F4 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-001 F5 (erred z-design): z-design/watch-steps-name-their-base
+- design-review-001 F6 (erred zz-test, upstream z-design): zz-test/kill-mutants-where-the-value-is-built
+- design-review-001 F7 (erred z-design): one-off: omitted ./zn commit watch upkeep and pickman/check.sh --affected in Implementation steps

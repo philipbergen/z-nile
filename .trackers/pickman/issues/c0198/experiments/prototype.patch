@@ -1,0 +1,4066 @@
+diff --git a/pickman/architecture.md b/pickman/architecture.md
+index dc6bdac..2f6d645 100644
+--- a/pickman/architecture.md
++++ b/pickman/architecture.md
+@@ -22,7 +22,6 @@ This file changes only through a `ticket-prep` design, never during execution un
+ | Best | A player's best level reached and the start level chosen in the lobby: the stored record's shape and its reading, the levels a run may start on, the claim, the lobby's level picker and its keys; the store is the adapters' (f0148) |
+ | Picks | Risky wall picks: which walls can be marked, the three marked walls and their seeded roll, the wall a player beside one would pick, how long a pick takes, the six boons and their even roll; the pick intent (f0126) |
+ | Lobby | What the lobby screen shows, engine-free: the hiscore panel model (empty until the boards exist) and the start button for a travel status (R0024, f0061); every row's and the best line's revive count ("REVIVES n") and the price of a play on sale, struck through as rich text (f0186) |
+-| Hiscores | Period keys, the qualify rule, ranking and the top-N read of the all-time, daily and weekly boards. The store is a parameter; no other feature is required (R0011, f0024); the revives a run used, read, stored and carried with its rows, list entries and best, never ranking them (f0186) |
+ | Session | One maze instance: players, validated and rate-limited intents, fixed-tick stepping, versioned snapshots, the server's fixed-step clock (R0004, f0013); fire intents, shots and drops (R0035, f0100); the hop intent and the airborne player (R0035, f0101); the pick intent, a pick stood and wasted, the picked holes in each member's maze, the boons granted, and the walls, pick and boon in the frame (f0126) |
+ | Hud | What the heads-up display shows and how big: score, level, lives, power share; viewport layout, including an optional safe-area inset (R0015, f0019; R0012, f0029); the shot bars after the lives (R0035, f0100); the pick's progress and the boon banner, and where they go (f0126); the boost's chevron after the shot bars (f0143) |
+ | Flow | The overlay of each run phase: READY!, the dying fade, the level-clear flash, GAME OVER with the results and the way back to the lobby (R0015, f0031; R0034, f0065); the game over's revives line, in Lobby's words (f0186) |
+@@ -33,7 +32,7 @@ Paid play is the arcade library's (`arcade/.tracker/architecture.md`, PaidPlay a
+ 
+ Travel is the arcade library's (`arcade/architecture.md`, Travel and Places, f0199), since c0200: Pickman's adapters (`Starts`, `LobbyView`, `Continues`, `Returns`) require `@game/ReplicatedStorage/Arcade/Logic/Travel`, and pickman's Logic (`Lobby`, `Flow`) takes `TravelPhase` (`"idle" | "going" | "cooling"`) as a parameter; no feature here requires it.
+ 
+-Hiscores has no row in the deps block. It takes the store as a parameter. Session, Lobby and Flow do not require it; the server and lobby adapters call it (R0011).
++Hiscores is the arcade library's (`arcade/architecture.md`, f0197), since c0198: Pickman's server adapters (`Submits`, `Ranks`, `lobby/server/Boards`) require `@game/ReplicatedStorage/Arcade/Logic/Hiscores`, `@game/ReplicatedStorage/Arcade/HiscoreGames` and `@game/ServerStorage/Arcade/Boards` (`Boards.open(HiscoreGames.pickman.prefix)`, prefix `""`, keeping `Hiscores`, `HiscoreEntries` and `HiscoreTop`); no feature here requires it.
+ 
+ ## Allowed dependencies
+ 
+diff --git a/pickman/src/lobby/server/Boards.luau b/pickman/src/lobby/server/Boards.luau
+index d82c001..f481cf8 100644
+--- a/pickman/src/lobby/server/Boards.luau
++++ b/pickman/src/lobby/server/Boards.luau
+@@ -1,194 +1,19 @@
+ --!strict
+--- Lobby server adapter: answers a player's request for a hiscore board. It only reads. The client sends a board id,
+--- never a score; what counts as an id, how long a read is shared and how a failing board is left alone are
+--- Hiscores. Every request is answered once, also when the read fails, and requests that arrive while a read is
+--- under way share it. Boards are kept per board key: one cache, one in-flight flag, one waiter list and one failure
+--- run each. The all-time board is the top-N list of runs, or the per-player board while no list is stored yet; its
+--- answer also carries the asker's own best. That is the one thing kept per player: a held best per present player,
+--- read at most once per CACHE_TTL, never twice at once, and dropped when they leave.
+-local DataStoreService = game:GetService("DataStoreService")
+-local Players = game:GetService("Players")
++-- Lobby server adapter: creates the Board remote and serves Pickman's boards through the arcade library's Boards.
++-- It only reads; all caching, coalescing, failure waits and per-player bests live in ServerStorage.Arcade.Boards.
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+-local Hiscores = require("@game/ReplicatedStorage/Shared/Logic/Hiscores")
+-
+-type KeyState = {
+-	cache: Hiscores.CacheEntry?,
+-	inflight: boolean,
+-	waiters: { Player },
+-	failure: Hiscores.Failure?,
+-}
++local ArcadeBoards = require("@game/ServerStorage/Arcade/Boards")
++local HiscoreGames = require("@game/ReplicatedStorage/Arcade/HiscoreGames")
+ 
+ local Boards = {}
+ 
+--- The rows of one board from the stores, or nil when any part of the read failed (a store that will not open, a
+--- page the store refuses, a row that cannot be read).
+-local function read(id: Hiscores.BoardId, now: number): { Hiscores.Row }?
+-	local ok, result = pcall(function()
+-		if id == "all" then
+-			local list = DataStoreService:GetDataStore(Hiscores.TOP_STORE, Hiscores.TOP_SCOPE)
+-				:GetAsync(Hiscores.TOP_KEY)
+-			local listed = Hiscores.topRows(list)
+-			if listed ~= nil then
+-				return listed
+-			end
+-		end
+-		local board = Hiscores.board(id, now)
+-		local orderedName, orderedScope = Hiscores.storeTarget("ordered", board, true)
+-		local companionName, companionScope = Hiscores.storeTarget("companion", board, true)
+-		local ordered = DataStoreService:GetOrderedDataStore(orderedName, orderedScope)
+-		local companion = DataStoreService:GetDataStore(companionName, companionScope)
+-		local page: { any }? = nil
+-		local failure = "no page"
+-		for attempt = 1, 2 do
+-			local size = Hiscores.pageAttempt(attempt) :: number
+-			local fine, got = pcall(function()
+-				return ordered:GetSortedAsync(false, size):GetCurrentPage()
+-			end)
+-			if fine then
+-				page = got
+-				break
+-			end
+-			failure = tostring(got)
+-		end
+-		if page == nil then
+-			error(failure, 0)
+-		end
+-		local pages = { Hiscores.scorePage(page, Hiscores.N) }
+-		local rows = Hiscores.rows(pages, function(key: string): (Hiscores.Companion?, string?)
+-			local fine, got = pcall(function()
+-				return companion:GetAsync(key)
+-			end)
+-			if fine then
+-				return got, nil
+-			end
+-			return nil, tostring(got)
+-		end, Hiscores.N)
+-		if rows == nil then
+-			error("a row could not be read", 0)
+-		end
+-		return rows
+-	end)
+-	if ok then
+-		return result
+-	end
+-	return nil
+-end
+-
+ function Boards.start()
+ 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+ 	local remote = Instance.new("RemoteEvent")
+ 	remote.Name = "Board"
+ 	remote.Parent = remotes
+-
+-	local keys: { [string]: KeyState } = {}
+-	-- each present player's all-time best and when it was read, keyed by user id and forgotten when they leave
+-	local bests: { [string]: { at: number, best: Hiscores.Best?, reading: boolean } } = {}
+-
+-	Players.PlayerRemoving:Connect(function(player: Player)
+-		bests[tostring(player.UserId)] = nil
+-	end)
+-
+-	-- read the player's best unless it is held fresh or already being read; a read that ends after the player left,
+-	-- or after a newer read began, is dropped
+-	local function readBest(player: Player, now: number)
+-		local userId = tostring(player.UserId)
+-		local held = bests[userId]
+-		if not Hiscores.needsRead(held, now, Hiscores.CACHE_TTL) then
+-			return
+-		end
+-		local mark = { at = now, best = if held then held.best else nil, reading = true }
+-		bests[userId] = mark
+-		local ok, got = pcall(function()
+-			local board = Hiscores.board("all", now)
+-			local name, scope = Hiscores.storeTarget("companion", board, true)
+-			return DataStoreService:GetDataStore(name, scope):GetAsync(Hiscores.entryKey(userId, board))
+-		end)
+-		if bests[userId] == mark and player.Parent ~= nil then
+-			bests[userId] = { at = now, best = if ok then Hiscores.best(got) else nil, reading = false }
+-		end
+-	end
+-
+-	local function answer(player: Player, id: string, rows: { Hiscores.Row }, failed: boolean)
+-		if player.Parent == nil then
+-			return
+-		end
+-		local held = if id == "all" then bests[tostring(player.UserId)] else nil
+-		remote:FireClient(
+-			player,
+-			id,
+-			Hiscores.lobbyRows(rows),
+-			Hiscores.rankOf(rows, tostring(player.UserId)),
+-			failed,
+-			if held then held.best else nil
+-		)
+-	end
+-
+-	-- the boards of other days and weeks are over: forget their state
+-	local function sweep(now: number)
+-		local current: { [string]: boolean } = {}
+-		for _, id in { "all", "day", "week" } do
+-			current[Hiscores.cacheKey(id :: Hiscores.BoardId, now)] = true
+-		end
+-		for key, held in keys do
+-			if not current[key] and not held.inflight then
+-				keys[key] = nil
+-			end
+-		end
+-	end
+-
+-	remote.OnServerEvent:Connect(function(player: Player, raw: any)
+-		local id: Hiscores.BoardId? = Hiscores.boardId(raw)
+-		if id == nil then
+-			return
+-		end
+-		local now = os.time()
+-		sweep(now)
+-		if id == "all" then
+-			readBest(player, now)
+-		end
+-		local key = Hiscores.cacheKey(id, now)
+-		local held = keys[key]
+-		if held == nil then
+-			held = { cache = nil, inflight = false, waiters = {}, failure = nil }
+-			keys[key] = held
+-		end
+-		local state = held :: KeyState
+-		local before = if state.cache then state.cache.rows else {}
+-		local fetched = false
+-		local cache, rows, failure = Hiscores.lookup(
+-			state.cache,
+-			now,
+-			Hiscores.CACHE_TTL,
+-			Hiscores.READ_GAP,
+-			state.inflight,
+-			function(): { Hiscores.Row }?
+-				fetched = true
+-				state.inflight = true
+-				table.insert(state.waiters, player)
+-				local result = read(id, now)
+-				state.inflight = false
+-				return result
+-			end,
+-			state.failure
+-		)
+-		if fetched then
+-			-- this request ran the read: every request that waited for it is answered, once
+-			state.cache, state.failure = cache, failure
+-			local waiting = state.waiters
+-			state.waiters = {}
+-			for _, waiter in waiting do
+-				answer(waiter, id, rows or before, rows == nil)
+-			end
+-		elseif rows ~= nil then
+-			answer(player, id, rows, false)
+-		elseif state.inflight then
+-			table.insert(state.waiters, player)
+-		else
+-			-- inside the wait a failed board earned: the rows held, without a read
+-			answer(player, id, before, true)
+-		end
+-	end)
++	ArcadeBoards.open(HiscoreGames.pickman.prefix).serve(remote)
+ end
+ 
+ return Boards
+diff --git a/pickman/src/server/HiscoreStore.luau b/pickman/src/server/HiscoreStore.luau
+deleted file mode 100644
+index dcde423..0000000
+--- a/pickman/src/server/HiscoreStore.luau
++++ /dev/null
+@@ -1,165 +0,0 @@
+---!strict
+--- Server adapter: writes a finished run to the hiscore boards. Everything that decides anything (the replace rule,
+--- the retries, the budgets, the ordered integer, the rank) is Hiscores.drive; this module only opens the stores,
+--- spends no thought on policy, and hands drive the calls it needs. A submit never waits: the write runs on its own
+--- thread. The stores are shared by every place of the experience, and a beta server has stores of its own because
+--- it is another experience, so the names carry no environment prefix. A run first goes to the per-player boards
+--- (Hiscores.drive), then, with the all-time bests drive read back, to the all-time top-N list of runs
+--- (Hiscores.driveTop); the rank a player hears is the run's place on that list, or that it missed it.
+-local DataStoreService = game:GetService("DataStoreService")
+-
+-local Hiscores = require("@game/ReplicatedStorage/Shared/Logic/Hiscores")
+-
+-local HiscoreStore = {}
+-
+-local pending = 0
+-local listener: ((userId: string, run: number, rank: number?, missed: number?) -> ())? = nil
+-
+-local BUDGETS: { [string]: EnumItem } = {
+-	get = Enum.DataStoreRequestType.StandardRead,
+-	set = Enum.DataStoreRequestType.StandardWrite,
+-	getSorted = Enum.DataStoreRequestType.OrderedRead,
+-	setSorted = Enum.DataStoreRequestType.OrderedWrite,
+-}
+-
+-local function orderedStore(board: Hiscores.Board): OrderedDataStore
+-	local name, scope = Hiscores.storeTarget("ordered", board, true)
+-	return DataStoreService:GetOrderedDataStore(name, scope)
+-end
+-
+-local function companionStore(board: Hiscores.Board): DataStore
+-	local name, scope = Hiscores.storeTarget("companion", board, true)
+-	return DataStoreService:GetDataStore(name, scope)
+-end
+-
+-local function topStore(): DataStore
+-	return DataStoreService:GetDataStore(Hiscores.TOP_STORE, Hiscores.TOP_SCOPE)
+-end
+-
+--- a pcall's result as the (value, error) pair Hiscores.Io uses
+-local function answer(call: () -> any): (any, string?)
+-	local ok, value = pcall(call)
+-	if ok then
+-		return value, nil
+-	end
+-	return nil, tostring(value)
+-end
+-
+-local io: Hiscores.Io = {
+-	get = function(board: Hiscores.Board, key: string): (Hiscores.Companion?, string?)
+-		return answer(function()
+-			return companionStore(board):GetAsync(key)
+-		end)
+-	end,
+-	updateEntry = function(
+-		board: Hiscores.Board,
+-		key: string,
+-		transform: (Hiscores.Companion?) -> Hiscores.Companion?
+-	): (Hiscores.Companion?, string?)
+-		return answer(function()
+-			return companionStore(board):UpdateAsync(key, transform :: any)
+-		end)
+-	end,
+-	updateScore = function(
+-		board: Hiscores.Board,
+-		key: string,
+-		transform: (number?) -> number?
+-	): (number?, string?)
+-		return answer(function()
+-			return orderedStore(board):UpdateAsync(key, transform :: any)
+-		end)
+-	end,
+-	top = function(board: Hiscores.Board): ({ Hiscores.Page }?, string?)
+-		local failure: string? = nil
+-		for attempt = 1, 2 do
+-			local size = Hiscores.pageAttempt(attempt) :: number
+-			local ok, page = pcall(function()
+-				local pages = orderedStore(board):GetSortedAsync(false, size)
+-				return Hiscores.scorePage(pages:GetCurrentPage(), Hiscores.N)
+-			end)
+-			if ok then
+-				return { page }, nil
+-			end
+-			failure = tostring(page)
+-		end
+-		return nil, failure
+-	end,
+-	budget = function(op: string): number
+-		return DataStoreService:GetRequestBudgetForRequestType(BUDGETS[op])
+-	end,
+-	wait = function(seconds: number)
+-		task.wait(seconds)
+-	end,
+-}
+-
+-local top: Hiscores.TopIo = {
+-	update = function(transform: ({ Hiscores.TopRun }?) -> { Hiscores.TopRun }?): (any, string?)
+-		return answer(function()
+-			return topStore():UpdateAsync(Hiscores.TOP_KEY, transform :: any)
+-		end)
+-	end,
+-}
+-
+--- Write a finished run (f0145: with the lives it spent, nil from an older caller; f0186: and the paid revives it
+--- used, nil for none). Returns at once; `listen` hears the run's place on the top-N list once the write is done.
+-function HiscoreStore.submit(
+-	userId: string,
+-	name: string,
+-	score: number,
+-	level: number,
+-	run: number,
+-	lives: number?,
+-	revives: number?
+-)
+-	pending += 1
+-	local ok, err = pcall(task.spawn, function()
+-		local fine, failure = pcall(function()
+-			local now = os.time()
+-			local entry = Hiscores.topRun({
+-				name = name,
+-				userId = userId,
+-				level = level,
+-				score = score,
+-				lives = lives,
+-				revives = revives,
+-			}, now, run, (game :: any).JobId)
+-			-- the per-player rows this run writes name it, so a server that merges this best first uses the run's id
+-			local attempt = {
+-				name = name,
+-				userId = userId,
+-				level = level,
+-				score = score,
+-				run = if entry then entry.id else nil,
+-				at = if entry then entry.at else nil,
+-				lives = lives,
+-				revives = revives,
+-			}
+-			local result = Hiscores.drive(io, attempt, now, Hiscores.RETRY)
+-			local placed = Hiscores.driveTop(top, io, entry, result.rows, Hiscores.RETRY)
+-			if placed.known and listener ~= nil then
+-				listener(userId, run, placed.place, placed.missed)
+-			end
+-		end)
+-		if not fine then
+-			warn(`[pickman] hiscore write failed: {failure}`)
+-		end
+-		pending -= 1
+-	end)
+-	if not ok then
+-		pending -= 1
+-		warn(`[pickman] hiscore write could not start: {err}`)
+-	end
+-end
+-
+--- Submits whose write has not ended yet: a closing server waits for them.
+-function HiscoreStore.pending(): number
+-	return pending
+-end
+-
+--- The one function called with (userId, run, rank, missed) once a run's place is known: `rank` is its place on the
+--- top-N list, or `missed` is N when it is not on it.
+-function HiscoreStore.listen(fn: (userId: string, run: number, rank: number?, missed: number?) -> ())
+-	listener = fn
+-end
+-
+-return HiscoreStore
+diff --git a/pickman/src/server/Ranks.luau b/pickman/src/server/Ranks.luau
+index 879d0d4..6361ebc 100644
+--- a/pickman/src/server/Ranks.luau
++++ b/pickman/src/server/Ranks.luau
+@@ -1,10 +1,12 @@
+ --!strict
+ -- Server adapter: tells a player their run's all-time place (or that it missed the top N) once it is written.
+--- The rank comes from the server's own write; nothing arrives from the client on this remote. It is created here, not in the place file.
++-- The rank comes from the arcade library's own write; nothing arrives from the client on this remote. It is created
++-- here, not in the place file.
+ local Players = game:GetService("Players")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+-local HiscoreStore = require("./HiscoreStore")
++local Boards = require("@game/ServerStorage/Arcade/Boards")
++local HiscoreGames = require("@game/ReplicatedStorage/Arcade/HiscoreGames")
+ 
+ local Ranks = {}
+ 
+@@ -14,13 +16,14 @@ function Ranks.start()
+ 	remote.Name = "Rank"
+ 	remote.Parent = remotes
+ 
+-	HiscoreStore.listen(function(userId: string, run: number, rank: number?, missed: number?)
+-		local player = Players:GetPlayerByUserId(tonumber(userId) or 0)
+-		-- the write can finish after the player has gone
+-		if player ~= nil and player.Parent ~= nil then
+-			remote:FireClient(player, run, rank, missed)
+-		end
+-	end)
++	Boards.open(HiscoreGames.pickman.prefix)
++		.listen(function(userId: string, run: number, rank: number?, missed: number?)
++			local player = Players:GetPlayerByUserId(tonumber(userId) or 0)
++			-- the write can finish after the player has gone
++			if player ~= nil and player.Parent ~= nil then
++				remote:FireClient(player, run, rank, missed)
++			end
++		end)
+ end
+ 
+ return Ranks
+diff --git a/pickman/src/server/Submits.luau b/pickman/src/server/Submits.luau
+index c851943..cf5c3df 100644
+--- a/pickman/src/server/Submits.luau
++++ b/pickman/src/server/Submits.luau
+@@ -1,9 +1,13 @@
+ --!strict
+--- Server adapter: turns a session's game over into one hiscore submit. Sessions hands it every step's events;
+--- Hiscores.onStep decides what counts, and HiscoreStore.submit (which returns at once) writes it. The only dedupe
+--- is each session's own run state. A closing server is held until the runs and writes in flight are done.
+-local HiscoreStore = require("./HiscoreStore")
+-local Hiscores = require("@game/ReplicatedStorage/Shared/Logic/Hiscores")
++-- Server adapter: turns a session's game over into one hiscore submit on the arcade library's Boards.
++-- Sessions hands it every step's events; Hiscores.onStep decides what counts, and boards.submit (which returns at
++-- once) writes it. The only dedupe is each session's own run state. A closing server is held until the runs and
++-- writes in flight are done.
++local Boards = require("@game/ServerStorage/Arcade/Boards")
++local HiscoreGames = require("@game/ReplicatedStorage/Arcade/HiscoreGames")
++local Hiscores = require("@game/ReplicatedStorage/Arcade/Logic/Hiscores")
++
++local boards = Boards.open(HiscoreGames.pickman.prefix)
+ 
+ type Held = { state: Hiscores.RunState, userId: string, name: string }
+ 
+@@ -29,17 +33,16 @@ function Submits.step(s: any, events: { any }, here: boolean): boolean
+ 	if h == nil then
+ 		return false
+ 	end
+-	local nextState, submission = Hiscores.onStep(h.state, events, here)
++	local nextState, submission = Hiscores.onStep(h.state, events, here, Hiscores.LEAVE_STEPS)
+ 	h.state = nextState
+ 	if submission then
+-		HiscoreStore.submit(
++		boards.submit(
+ 			h.userId,
+ 			h.name,
+ 			submission.score,
+ 			submission.level,
+-			submission.run,
+-			submission.lives, -- f0145: the lives the run spent
+-			submission.revives -- f0186: the paid revives it used, nil for none
++			submission.revives, -- f0186: the paid revives it used (0 for none)
++			submission.run
+ 		)
+ 	end
+ 	if nextState.drop then
+@@ -59,7 +62,7 @@ end
+ -- keeps stepping while this waits, so a parked run reaches its game over and submits.
+ function Submits.close()
+ 	local waited = 0
+-	while Hiscores.holdClose(Submits.pending(), HiscoreStore.pending(), waited) do
++	while Hiscores.holdClose(Submits.pending(), boards.pending(), waited) do
+ 		waited += task.wait(0.25)
+ 	end
+ end
+diff --git a/pickman/src/shared/Logic/Hiscores/init.luau b/pickman/src/shared/Logic/Hiscores/init.luau
+deleted file mode 100644
+index a667bda..0000000
+--- a/pickman/src/shared/Logic/Hiscores/init.luau
++++ /dev/null
+@@ -1,931 +0,0 @@
+---!strict
+--- Hiscores: period keys, the replace rule, ranking and the top-N read of the all-time, daily and weekly boards,
+--- and the retry policy that writes them. The store and the clock are parameters: time comes in as a unix
+--- instant, and a store is any table of this shape, so specs use the in-memory fake and the server adapter hands
+--- in the ordered store. No other feature is required.
+-
+-export type BoardId = "all" | "day" | "week"
+-export type Board = { id: BoardId, period: string? }
+--- `run` and `at` name the run that made a row (its top-N list id and instant); rows written before d0124 have neither
+-export type Attempt = {
+-	name: string,
+-	userId: string,
+-	level: number,
+-	score: number,
+-	run: string?,
+-	at: number?,
+-	lives: number?,
+-	revives: number?, -- f0186: the paid revives (continues) the run used; nil is none
+-}
+-export type Companion = {
+-	name: string,
+-	userId: string,
+-	level: number,
+-	score: number,
+-	run: string?,
+-	at: number?,
+-	lives: number?, -- f0145: the lives the run spent
+-	revives: number?, -- f0186: the paid revives the run used; nil for none and for a row stored before f0186
+-}
+-export type Row = {
+-	rank: number,
+-	name: string,
+-	userId: string,
+-	score: number,
+-	level: number,
+-	run: string?,
+-	at: number?,
+-	runScore: number?, -- the companion's own score: the score of the run the row names (the page score can lag it)
+-	lives: number?, -- f0145: the lives the run spent; nil for a row stored before them
+-	revives: number?, -- f0186: the paid revives the run used; nil for none
+-}
+-export type PageEntry = { key: string, score: number }
+-export type Page = { PageEntry }
+-export type Store = {
+-	get: (board: Board, key: string) -> Companion?,
+-	set: (board: Board, key: string, packed: number, entry: Companion) -> (),
+-	top: (board: Board, n: number) -> { Page },
+-}
+-export type Io = {
+-	get: (board: Board, key: string) -> (Companion?, string?),
+-	updateEntry: (board: Board, key: string, transform: (Companion?) -> Companion?) -> (Companion?, string?),
+-	updateScore: (board: Board, key: string, transform: (number?) -> number?) -> (number?, string?),
+-	top: (board: Board) -> ({ Page }?, string?),
+-	budget: (op: string) -> number,
+-	wait: (seconds: number) -> (),
+-}
+-export type Retry = { attempts: number, base: number, cap: number }
+--- rows: the all-time board read after the write
+-export type DriveResult = { wrote: { [string]: boolean }, rank: number?, rows: { Row }? }
+-export type RunState = { run: number, done: { [number]: boolean }, waited: number, drop: boolean }
+-export type Submission = { score: number, level: number, run: number, lives: number?, revives: number? }
+-export type StepEvent = { kind: string, score: number?, level: number?, lives: number?, revives: number? }
+-export type CacheEntry = { at: number, rows: { Row } }
+-export type Failure = { at: number, count: number } -- consecutive failed reads of one board key
+-export type TopRun = {
+-	id: string,
+-	name: string,
+-	userId: string,
+-	score: number,
+-	level: number,
+-	at: number,
+-	lives: number?,
+-	revives: number?,
+-}
+-export type TopIo = { update: (transform: ({ TopRun }?) -> { TopRun }?) -> (any, string?) }
+-export type TopResult = { known: boolean, place: number?, missed: number? }
+-export type Best = { score: number, level: number, revives: number? }
+-
+-local Hiscores = {}
+-
+-Hiscores.N = 10 -- the board size: the lobby panel's cap
+-Hiscores.ORDERED_STORE = "Hiscores"
+-Hiscores.COMPANION_STORE = "HiscoreEntries"
+-Hiscores.LEVEL_CAP = 10000 -- the ordered integer is score * LEVEL_CAP + min(level, LEVEL_CAP - 1)
+-Hiscores.RETRY = table.freeze({ attempts = 3, base = 0.25, cap = 1 }) :: Retry
+-Hiscores.LEAVE_STEPS = 45 -- how long a departed player's run is kept: the classic dying pause, in steps
+-Hiscores.CACHE_TTL = 15 -- seconds a read board is shared before it is read again
+-Hiscores.READ_GAP = 1 -- the first wait after a failed read; it doubles up to CACHE_TTL
+-Hiscores.CLOSE_WAIT = 25 -- seconds a closing server is held for hiscore work (the engine allows 30)
+-Hiscores.TOP_STORE = "HiscoreTop" -- the all-time top-N list of runs: one key holds the whole list
+-Hiscores.TOP_SCOPE = "all"
+-Hiscores.TOP_KEY = "runs"
+-
+-local SECONDS_PER_DAY = 86400
+-local MAX_INTEGER = 2 ^ 53 - 1
+-local MAX_SCORE = math.floor((MAX_INTEGER - (Hiscores.LEVEL_CAP - 1)) / Hiscores.LEVEL_CAP)
+-local NAME_MAX = 20
+-local ALL: BoardId, DAY: BoardId, WEEK: BoardId = "all", "day", "week"
+-local BOARD_IDS: { BoardId } = { ALL, DAY, WEEK }
+-
+-local function whole(x: any): boolean
+-	return type(x) == "number" and x == math.floor(x) and math.abs(x) ~= math.huge
+-end
+-
+--- Civil date of a day count since 1970-01-01 (proleptic Gregorian), by arithmetic: a host time zone cannot move it.
+-local function civil(days: number): (number, number, number)
+-	local z = days + 719468
+-	local era = z // 146097
+-	local doe = z - era * 146097
+-	local yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+-	local y = yoe + era * 400
+-	local doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+-	local mp = (5 * doy + 2) // 153
+-	local d = doy - (153 * mp + 2) // 5 + 1
+-	local m = if mp < 10 then mp + 3 else mp - 9
+-	if m <= 2 then
+-		y += 1
+-	end
+-	return y, m, d
+-end
+-
+-local function dateKey(days: number): string
+-	local y, m, d = civil(days)
+-	return string.format("%04d-%02d-%02d", y, m, d)
+-end
+-
+-local function dayCount(unix: number): number
+-	if type(unix) ~= "number" or unix ~= unix or math.abs(unix) == math.huge then
+-		error("Hiscores: the instant must be a finite number", 3)
+-	end
+-	return unix // SECONDS_PER_DAY
+-end
+-
+-function Hiscores.dayKey(unix: number): string
+-	return dateKey(dayCount(unix))
+-end
+-
+--- The Monday of the UTC week. 1970-01-01 was a Thursday, so a day count d is (d + 3) % 7 days past its Monday.
+-function Hiscores.weekKey(unix: number): string
+-	local days = dayCount(unix)
+-	return dateKey(days - (days + 3) % 7)
+-end
+-
+-function Hiscores.board(id: BoardId, unix: number): Board
+-	if id == "day" then
+-		return { id = id, period = Hiscores.dayKey(unix) }
+-	elseif id == "week" then
+-		return { id = id, period = Hiscores.weekKey(unix) }
+-	end
+-	return { id = "all", period = nil }
+-end
+-
+-function Hiscores.scope(board: Board): string
+-	if board.period == nil then
+-		return board.id
+-	end
+-	return `{board.id}:{board.period}`
+-end
+-
+-function Hiscores.cacheKey(id: BoardId, unix: number): string
+-	return Hiscores.scope(Hiscores.board(id, unix))
+-end
+-
+-function Hiscores.entryKey(userId: string, board: Board): string
+-	if board.period == nil then
+-		return userId
+-	end
+-	return `{userId}:{board.period}`
+-end
+-
+-function Hiscores.userIdFromKey(key: string, board: Board): string?
+-	if board.period == nil then
+-		return if string.match(key, "^%-?%d+$") then key else nil
+-	end
+-	local id, period = string.match(key, "^(%-?%d+):(.+)$")
+-	if id ~= nil and period == board.period then
+-		return id
+-	end
+-	return nil
+-end
+-
+-function Hiscores.cleanName(raw: any): string
+-	if type(raw) ~= "string" then
+-		return "Player"
+-	end
+-	local name = string.gsub(raw, "%c", "")
+-	name = string.match(name, "^%s*(.-)%s*$") :: string
+-	local chars = utf8.len(name)
+-	if chars ~= nil and chars > NAME_MAX then
+-		name = string.sub(name, 1, (utf8.offset(name, NAME_MAX + 1) :: number) - 1)
+-	elseif chars == nil and #name > NAME_MAX then
+-		name = string.sub(name, 1, NAME_MAX)
+-	end
+-	name = string.match(name, "^(.-)%s*$") :: string
+-	if name == "" then
+-		return "Player"
+-	end
+-	return name
+-end
+-
+-function Hiscores.valid(attempt: any): boolean
+-	if type(attempt) ~= "table" then
+-		return false
+-	end
+-	local userId, score, level = attempt.userId, attempt.score, attempt.level
+-	return type(userId) == "string"
+-		and string.match(userId, "^%-?%d+$") ~= nil
+-		and whole(score)
+-		and score >= 0
+-		and score <= MAX_SCORE
+-		and whole(level)
+-		and level >= 1
+-		and level <= MAX_INTEGER
+-		and type(attempt.name) == "string"
+-end
+-
+--- f0145: a lives-spent count as stored: a whole number of at least one, anything else nil
+-function Hiscores.lives(x: any): number?
+-	return if whole(x) and x >= 1 then x else nil
+-end
+-
+--- f0186: a run's revives as kept and shown: a whole count from 1 to 2^53 - 1, else nil (none). Every reader of a
+--- stored or sent count goes through it, so a junk value reads as none.
+-function Hiscores.revives(x: any): number?
+-	if whole(x) and x >= 1 and x <= MAX_INTEGER then
+-		return x
+-	end
+-	return nil
+-end
+-
+--- A row is replaced only by a strictly higher score, or the same score at a strictly higher level.
+-function Hiscores.qualifies(stored: Companion?, attempt: Attempt): boolean
+-	if not Hiscores.valid(attempt) then
+-		return false
+-	end
+-	if stored == nil then
+-		return true
+-	end
+-	return attempt.score > stored.score or (attempt.score == stored.score and attempt.level > stored.level)
+-end
+-
+--- The row to store, or nil when the stored one must stay. Never mutates `stored`.
+-function Hiscores.commit(stored: Companion?, attempt: Attempt): Companion?
+-	if not Hiscores.qualifies(stored, attempt) then
+-		return nil
+-	end
+-	local named = type(attempt.run) == "string" and attempt.run ~= "" and whole(attempt.at)
+-	return {
+-		name = Hiscores.cleanName(attempt.name),
+-		userId = attempt.userId,
+-		level = attempt.level,
+-		score = attempt.score,
+-		run = if named then attempt.run else nil,
+-		at = if named then attempt.at else nil,
+-		lives = Hiscores.lives(attempt.lives),
+-		revives = Hiscores.revives(attempt.revives),
+-	}
+-end
+-
+--- The ordered store keeps an integer only: the score, then the level (clamped) as the tie-break.
+-function Hiscores.pack(score: number, level: number): number
+-	return score * Hiscores.LEVEL_CAP + math.min(level, Hiscores.LEVEL_CAP - 1)
+-end
+-
+--- Try 1 waits nothing, later tries double from `base` up to `cap`. Nil outside 1..attempts.
+-function Hiscores.retryDelay(policy: Retry, n: number): number?
+-	if not whole(n) or n < 1 or n > policy.attempts then
+-		return nil
+-	end
+-	if n == 1 then
+-		return 0
+-	end
+-	return math.min(policy.base * 2 ^ (n - 2), policy.cap)
+-end
+-
+-function Hiscores.attemptDelays(policy: Retry): { number }
+-	local out: { number } = {}
+-	for n = 1, policy.attempts do
+-		table.insert(out, Hiscores.retryDelay(policy, n) :: number)
+-	end
+-	return out
+-end
+-
+-function Hiscores.spend(left: number, cost: number): (boolean, number)
+-	if cost < 1 or left < cost then
+-		return false, left
+-	end
+-	return true, left - cost
+-end
+-
+--- Page size of the ordered read: 10, then 50 once if the store rejects 10.
+-function Hiscores.pageAttempt(n: number): number?
+-	if n == 1 then
+-		return 10
+-	elseif n == 2 then
+-		return 50
+-	end
+-	return nil
+-end
+-
+--- The one place a packed integer becomes a displayed score. Entries without a whole `value` are skipped.
+-function Hiscores.scorePage(entries: { any }, n: number?): Page
+-	local page: Page = {}
+-	for _, entry in entries do
+-		if n ~= nil and #page >= n then
+-			break
+-		end
+-		if type(entry) == "table" and type(entry.key) == "string" and whole(entry.value) then
+-			table.insert(page, { key = entry.key, score = math.floor(entry.value / Hiscores.LEVEL_CAP) })
+-		end
+-	end
+-	return page
+-end
+-
+-function Hiscores.globalName(base: string, scope: string): string
+-	return `{base}_{string.gsub(scope, "[^%w]", "_")}`
+-end
+-
+--- (store name, scope) for a board. Without scopes the scope is part of the name and the scope is "global".
+-function Hiscores.storeTarget(kind: string, board: Board, useScope: boolean): (string, string)
+-	local base = if kind == "ordered" then Hiscores.ORDERED_STORE else Hiscores.COMPANION_STORE
+-	local scope = Hiscores.scope(board)
+-	if useScope then
+-		return base, scope
+-	end
+-	return Hiscores.globalName(base, scope), "global"
+-end
+-
+-local function sameUser(key: string, userId: string): boolean
+-	return key == userId or string.sub(key, 1, #userId + 1) == `{userId}:`
+-end
+-
+--- The top `n` rows of the pages the store gave. `lookup` answers a key's companion: (nil, nil) is an absent row
+--- (skipped), an error is a row the page says exists but cannot be read, which makes the whole board unknown (nil).
+-function Hiscores.rows(pages: { Page }, lookup: (string) -> (Companion?, string?), n: number): { Row }?
+-	local out: { Row } = {}
+-	if n < 1 then
+-		return out
+-	end
+-	local seen: { [string]: boolean } = {}
+-	for _, page in pages do
+-		for _, entry in page do
+-			local key = entry.key
+-			if type(key) ~= "string" or type(entry.score) ~= "number" or seen[key] then
+-				continue
+-			end
+-			seen[key] = true
+-			local companion, err = lookup(key)
+-			if err ~= nil then
+-				return nil
+-			end
+-			if
+-				type(companion) == "table"
+-				and type(companion.userId) == "string"
+-				and whole(companion.level)
+-				and companion.level >= 1
+-				and sameUser(key, companion.userId)
+-			then
+-				local named = type(companion.run) == "string" and companion.run ~= "" and whole(companion.at)
+-				table.insert(out, {
+-					rank = 0,
+-					name = Hiscores.cleanName(companion.name),
+-					userId = companion.userId,
+-					score = entry.score,
+-					level = companion.level,
+-					run = if named then companion.run else nil,
+-					at = if named then companion.at else nil,
+-					runScore = if whole(companion.score) and companion.score >= 0
+-						then companion.score
+-						else nil,
+-					lives = Hiscores.lives(companion.lives),
+-					revives = Hiscores.revives(companion.revives),
+-				})
+-			end
+-		end
+-	end
+-	table.sort(out, function(a: Row, b: Row): boolean
+-		if a.score ~= b.score then
+-			return a.score > b.score
+-		elseif a.level ~= b.level then
+-			return a.level > b.level
+-		end
+-		return a.userId < b.userId
+-	end)
+-	while #out > n do
+-		table.remove(out)
+-	end
+-	for i, row in out do
+-		row.rank = i
+-	end
+-	return out
+-end
+-
+-function Hiscores.rankOf(rows: { Row }, userId: string): number?
+-	for _, row in rows do
+-		if row.userId == userId then
+-			return row.rank
+-		end
+-	end
+-	return nil
+-end
+-
+-function Hiscores.lobbyRows(rows: { Row }): {
+-	{
+-		rank: number,
+-		name: string,
+-		score: number,
+-		level: number,
+-		lives: number?,
+-		revives: number?,
+-	}
+-}
+-	local out = {}
+-	for _, row in rows do
+-		table.insert(out, {
+-			rank = row.rank,
+-			name = row.name,
+-			score = row.score,
+-			level = row.level,
+-			lives = row.lives,
+-			revives = row.revives,
+-		})
+-	end
+-	return out
+-end
+-
+--- The in-memory store: one companion and one packed integer per scope and key.
+-function Hiscores.fake(): Store
+-	local entries: { [string]: { [string]: Companion } } = {}
+-	local packs: { [string]: { [string]: number } } = {}
+-	local store = {}
+-	function store.get(board: Board, key: string): Companion?
+-		local held = entries[Hiscores.scope(board)]
+-		return if held then held[key] else nil
+-	end
+-	function store.set(board: Board, key: string, packed: number, entry: Companion)
+-		local scope = Hiscores.scope(board)
+-		entries[scope] = entries[scope] or {}
+-		packs[scope] = packs[scope] or {}
+-		entries[scope][key] = entry
+-		packs[scope][key] = packed
+-	end
+-	function store.top(board: Board, n: number): { Page }
+-		local list: { { key: string, value: number } } = {}
+-		local held: { [string]: number } = packs[Hiscores.scope(board)] or {}
+-		for key, value in held do
+-			table.insert(list, { key = key, value = value })
+-		end
+-		table.sort(list, function(a, b)
+-			if a.value ~= b.value then
+-				return a.value > b.value
+-			end
+-			return a.key < b.key
+-		end)
+-		while #list > n do
+-			table.remove(list)
+-		end
+-		return { Hiscores.scorePage(list) }
+-	end
+-	return store
+-end
+-
+--- Write an attempt to every board it improves. Returns which boards were written.
+-function Hiscores.submit(store: Store, attempt: Attempt, unix: number): { [string]: boolean }
+-	local wrote = { all = false, day = false, week = false }
+-	if not Hiscores.valid(attempt) then
+-		return wrote
+-	end
+-	for _, id: BoardId in BOARD_IDS do
+-		local board = Hiscores.board(id, unix)
+-		local key = Hiscores.entryKey(attempt.userId, board)
+-		local made = Hiscores.commit(store.get(board, key), attempt)
+-		if made ~= nil then
+-			store.set(board, key, Hiscores.pack(made.score, made.level), made)
+-			wrote[id] = true
+-		end
+-	end
+-	return wrote
+-end
+-
+-function Hiscores.top(store: Store, id: BoardId, unix: number): { Row }
+-	local board = Hiscores.board(id, unix)
+-	local pages = store.top(board, Hiscores.N)
+-	return Hiscores.rows(pages, function(key: string): (Companion?, string?)
+-		return store.get(board, key), nil
+-	end, Hiscores.N) or {}
+-end
+-
+-local function affords(io: Io, ...: string): boolean
+-	for _, op in { ... } do
+-		if not (Hiscores.spend(io.budget(op), 1)) then
+-			return false
+-		end
+-	end
+-	return true
+-end
+-
+--- Write one board with retries. The companion row and the ordered integer are both transforms the store applies
+--- to what it actually holds, so a snapshot taken earlier is never published; the ordered one only ever raises.
+-local function driveBoard(io: Io, id: BoardId, attempt: Attempt, unix: number, delays: { number }): boolean
+-	local board = Hiscores.board(id, unix)
+-	local key = Hiscores.entryKey(attempt.userId, board)
+-	local seen: Companion? = nil
+-	local made: Companion? = nil
+-	local function entry(old: Companion?): Companion?
+-		seen = old
+-		made = Hiscores.commit(old, attempt)
+-		return made
+-	end
+-	local kept: Companion? = nil
+-	local replaced = false
+-	local function score(old: number?): number?
+-		local row = kept :: Companion
+-		return math.max(old or 0, Hiscores.pack(row.score, row.level))
+-	end
+-	for _, delay in delays do
+-		if delay > 0 then
+-			io.wait(delay)
+-		end
+-		if kept == nil and affords(io, "get", "set") then
+-			local _, err = io.updateEntry(board, key, entry)
+-			if err == nil then
+-				replaced = made ~= nil
+-				kept = made or seen
+-				if kept == nil then
+-					return false
+-				end
+-			end
+-		end
+-		if kept ~= nil and affords(io, "getSorted", "setSorted") then
+-			local _, err = io.updateScore(board, key, score)
+-			if err == nil then
+-				return replaced
+-			end
+-		end
+-	end
+-	return false
+-end
+-
+--- The all-time per-player board through `io`: one page, then each row's companion, each companion read spending
+--- "get". Nil when the page or any row on it cannot be read. The list budget reads 0 by contract, so the page
+--- read is never gated on it.
+-function Hiscores.readAll(io: Io, unix: number): { Row }?
+-	local all = Hiscores.board("all", unix)
+-	local pages = io.top(all)
+-	if pages == nil then
+-		return nil
+-	end
+-	return Hiscores.rows(pages, function(key: string): (Companion?, string?)
+-		if not (Hiscores.spend(io.budget("get"), 1)) then
+-			return nil, "budget"
+-		end
+-		return io.get(all, key)
+-	end, Hiscores.N)
+-end
+-
+--- Submit an attempt through `io` and read the all-time board to find its rank. A board that fails does not
+--- stop the others. The rank is nil when the page or any of its rows cannot be read.
+-function Hiscores.drive(io: Io, attempt: Attempt, unix: number, policy: Retry): DriveResult
+-	local wrote = { all = false, day = false, week = false }
+-	if Hiscores.valid(attempt) then
+-		local delays = Hiscores.attemptDelays(policy)
+-		for _, id: BoardId in BOARD_IDS do
+-			wrote[id] = driveBoard(io, id, attempt, unix, delays)
+-		end
+-	end
+-	local rank: number? = nil
+-	local rows = Hiscores.readAll(io, unix)
+-	if rows ~= nil then
+-		rank = Hiscores.rankOf(rows, attempt.userId)
+-	end
+-	return { wrote = wrote, rank = rank, rows = rows }
+-end
+-
+--- One submit per run: record `runId` on a copy of `done`, or refuse it (a bad id, or one already recorded).
+-function Hiscores.once(done: { [number]: boolean }, runId: number): (boolean, { [number]: boolean })
+-	if not whole(runId) or runId < 1 or done[runId] then
+-		return false, done
+-	end
+-	local nextDone = table.clone(done)
+-	nextDone[runId] = true
+-	return true, nextDone
+-end
+-
+--- The state of a session's first run. The run id is this counter, never a value a client or a tick supplies.
+-function Hiscores.newRun(): RunState
+-	return { run = 1, done = {}, waited = 0, drop = false }
+-end
+-
+--- A play again that the session accepted starts the next run; one it refused changes nothing.
+-function Hiscores.onAgain(state: RunState, ok: boolean): RunState
+-	if not ok then
+-		return state
+-	end
+-	return { run = state.run + 1, done = state.done, waited = state.waited, drop = false }
+-end
+-
+--- Keep a departed player's run for the dying pause, or drop it: at once when it has ended.
+-function Hiscores.leave(stepsWaited: number, sawOver: boolean): "drop" | "keep"
+-	if sawOver or stepsWaited >= Hiscores.LEAVE_STEPS then
+-		return "drop"
+-	end
+-	return "keep"
+-end
+-
+--- One server step of a run. Returns the next state and the submission when this step ended the run with a score.
+--- `here` is whether the player is still in the server; the steps away are counted.
+-function Hiscores.onStep(state: RunState, events: { StepEvent }, here: boolean): (RunState, Submission?)
+-	local saw = false
+-	local done = state.done
+-	local submission: Submission? = nil
+-	for _, event in events do
+-		if event.kind ~= "GameOver" then
+-			continue
+-		end
+-		saw = true
+-		if type(event.score) == "number" and type(event.level) == "number" then
+-			local fresh, nextDone = Hiscores.once(done, state.run)
+-			if fresh then
+-				done = nextDone
+-				submission = {
+-					score = event.score,
+-					level = event.level,
+-					run = state.run,
+-					lives = Hiscores.lives(event.lives),
+-					revives = Hiscores.revives(event.revives),
+-				}
+-			end
+-		end
+-	end
+-	local waited = if here then 0 else state.waited + 1
+-	local drop = not here and Hiscores.leave(waited, saw) == "drop"
+-	return { run = state.run, done = done, waited = waited, drop = drop }, submission
+-end
+-
+--- Whether a closing server still waits: while a run or a write is pending, and not past CLOSE_WAIT.
+-function Hiscores.holdClose(runs: number, drives: number, waited: number): boolean
+-	return (runs > 0 or drives > 0) and waited < Hiscores.CLOSE_WAIT
+-end
+-
+--- A board id a client may ask for: "all", "day" or "week", and nothing else (a number or a table is nil).
+-function Hiscores.boardId(raw: any): BoardId?
+-	if raw == "all" then
+-		return ALL
+-	elseif raw == "day" then
+-		return DAY
+-	elseif raw == "week" then
+-		return WEEK
+-	end
+-	return nil
+-end
+-
+--- How long a key that has failed `count` reads in a row is left alone: gap * 2^count, at most `ttl`.
+-function Hiscores.failureWait(gap: number, ttl: number, count: number): number
+-	return math.min(gap * 2 ^ count, ttl)
+-end
+-
+--- The shared read of one board key. A fresh cache answers; a stale one is read again unless a read is already
+--- under way or the key is inside the wait that its failed reads earned. `fetch` returns the rows, or nil for a
+--- failed read; an empty board is a board. Returns the cache, the rows (nil when nothing answered) and the failure.
+-function Hiscores.lookup(
+-	cache: CacheEntry?,
+-	now: number,
+-	ttl: number,
+-	gap: number,
+-	inflight: boolean,
+-	fetch: (() -> { Row }?)?,
+-	failure: Failure?
+-): (CacheEntry?, { Row }?, Failure?)
+-	if type(now) ~= "number" or now ~= now then
+-		return cache, nil, failure
+-	end
+-	if cache ~= nil and now >= cache.at and now - cache.at < ttl then
+-		return cache, cache.rows, failure
+-	end
+-	if inflight or fetch == nil then
+-		return cache, nil, failure
+-	end
+-	if
+-		failure ~= nil
+-		and (now < failure.at or now - failure.at < Hiscores.failureWait(gap, ttl, failure.count))
+-	then
+-		return cache, nil, failure
+-	end
+-	local rows = fetch()
+-	if rows == nil then
+-		return cache, nil, { at = now, count = (if failure then failure.count else 0) + 1 }
+-	end
+-	return { at = now, rows = rows }, rows, nil
+-end
+-
+--- The all-time top-N list of runs ----------------------------------------------------------------------------------
+--- One key of Hiscores.TOP_STORE holds the N best runs of all players, so one player can hold several places. It
+--- lives beside the per-player boards, which keep each player's best as before.
+-
+--- A run's id: unique per player, instant, run counter and server. `server` is the engine's job id, "" without one.
+-function Hiscores.runId(userId: string, unix: number, run: number, server: string?): string
+-	local job = if type(server) == "string" then server else ""
+-	return `{userId}:{string.format("%d", unix)}:{string.format("%d", run)}:{job}`
+-end
+-
+--- The list entry for a finished run, or nil for an attempt `valid` refuses.
+-function Hiscores.topRun(attempt: Attempt, unix: number, run: number, server: string?): TopRun?
+-	if not Hiscores.valid(attempt) or not whole(unix) or not whole(run) then
+-		return nil
+-	end
+-	local spent = Hiscores.lives(attempt.lives) -- f0145
+-	return {
+-		id = Hiscores.runId(attempt.userId, unix, run, server),
+-		name = Hiscores.cleanName(attempt.name),
+-		userId = attempt.userId,
+-		score = attempt.score,
+-		level = attempt.level,
+-		at = unix,
+-		lives = spent,
+-		revives = Hiscores.revives(attempt.revives),
+-	}
+-end
+-
+-local function validRun(e: any): boolean
+-	return type(e) == "table"
+-		and type(e.id) == "string"
+-		and e.id ~= ""
+-		and type(e.name) == "string"
+-		and whole(e.at)
+-		and Hiscores.valid({ name = e.name, userId = e.userId, score = e.score, level = e.level })
+-end
+-
+-local function before(a: TopRun, b: TopRun): boolean
+-	if a.score ~= b.score then
+-		return a.score > b.score
+-	elseif a.level ~= b.level then
+-		return a.level > b.level
+-	elseif a.at ~= b.at then
+-		return a.at < b.at -- the earlier run keeps a tied place
+-	end
+-	return a.id < b.id
+-end
+-
+--- The stored list in order: valid entries only, each id once, at most N.
+-local function ordered(list: any): { TopRun }
+-	local out: { TopRun } = {}
+-	if type(list) ~= "table" then
+-		return out
+-	end
+-	local seen: { [string]: boolean } = {}
+-	for _, e in list do
+-		if validRun(e) and not seen[e.id] then
+-			seen[e.id] = true
+-			table.insert(out, {
+-				id = e.id,
+-				name = Hiscores.cleanName(e.name),
+-				userId = e.userId,
+-				score = e.score,
+-				level = e.level,
+-				at = e.at,
+-				lives = Hiscores.lives(e.lives), -- f0145: the list's copy keeps the lives spent
+-				revives = Hiscores.revives(e.revives), -- f0186: and the revives
+-			})
+-		end
+-	end
+-	table.sort(out, before)
+-	while #out > Hiscores.N do
+-		table.remove(out)
+-	end
+-	return out
+-end
+-
+--- A per-player best row as a list entry, taken whole from its companion row: the companion's score and level, and,
+--- when it names its run, that run's id and instant, so the same run has one id (and one score) whichever server
+--- merges it. A row from before d0124 is an older run (at 0) with the id "best:<userId>:<score>:<level>", so a raised
+--- best is a new entry and the older one, a real older run, stays. Nil for a row without a valid companion score.
+-function Hiscores.bestRun(row: Row): TopRun?
+-	local score = row.runScore
+-	if type(score) ~= "number" or not whole(score) or score < 0 then
+-		return nil
+-	end
+-	if type(row.run) == "string" and row.run ~= "" and whole(row.at) then
+-		return {
+-			id = row.run :: string,
+-			name = row.name,
+-			userId = row.userId,
+-			score = score,
+-			level = row.level,
+-			at = row.at :: number,
+-			lives = Hiscores.lives(row.lives),
+-			revives = Hiscores.revives(row.revives),
+-		}
+-	end
+-	return {
+-		id = `best:{row.userId}:{string.format("%d", score)}:{string.format("%d", row.level)}`,
+-		name = row.name,
+-		userId = row.userId,
+-		score = score,
+-		level = row.level,
+-		at = 0,
+-		lives = Hiscores.lives(row.lives),
+-		revives = Hiscores.revives(row.revives),
+-	}
+-end
+-
+--- Put `run`, then every per-player best in `bests`, into `list`: the new list (at most N, in order) and the run's
+--- place in it, nil when it does not make the list. Entries are one per id, and an id already stored keeps its
+--- stored entry and place; nothing else is skipped. Never mutates `list`.
+-function Hiscores.mergeRun(list: { TopRun }, run: TopRun, bests: { Row }): ({ TopRun }, number?)
+-	-- the stored copy comes first, so `ordered` keeps it when an id is already there
+-	local all = ordered(list)
+-	table.insert(all, run)
+-	for _, row in bests do
+-		local made = Hiscores.bestRun(row)
+-		if made ~= nil then
+-			table.insert(all, made)
+-		end
+-	end
+-	local out = ordered(all)
+-	for i, e in out do
+-		if e.id == run.id then
+-			return out, i
+-		end
+-	end
+-	return out, nil
+-end
+-
+--- `mergeRun` with no bests.
+-function Hiscores.addRun(list: { TopRun }, run: TopRun): ({ TopRun }, number?)
+-	return Hiscores.mergeRun(list, run, {})
+-end
+-
+--- The lobby's rows of a stored list, ranked 1..N; nil when nothing is stored yet (not a table).
+-function Hiscores.topRows(list: any): { Row }?
+-	if type(list) ~= "table" then
+-		return nil
+-	end
+-	local out: { Row } = {}
+-	for i, e in ordered(list) do
+-		table.insert(out, {
+-			rank = i,
+-			name = e.name,
+-			userId = e.userId,
+-			score = e.score,
+-			level = e.level,
+-			lives = e.lives,
+-			revives = e.revives,
+-		})
+-	end
+-	return out
+-end
+-
+-local function sameIds(a: { TopRun }, b: { TopRun }): boolean
+-	if #a ~= #b then
+-		return false
+-	end
+-	for i, e in a do
+-		if e.id ~= b[i].id then
+-			return false
+-		end
+-	end
+-	return true
+-end
+-
+--- Write a run to the top-N list with retries, and say where it stands. `bests` is the per-player all-time board
+--- (drive's own read, after its write), merged in on every write so a best written by a build without the list is
+--- listed too; nil when it could not be read. The write is a transform the store applies to what it holds, so
+--- another server's list is never lost, and it writes nothing when the list would not change. A list is never
+--- created without the bests: with no list and no bests nothing is written. `known` is false when nothing was
+--- written or found, and then nothing is said about the run; otherwise `place` is its place, or `missed` is N.
+-function Hiscores.driveTop(top: TopIo, io: Io, run: TopRun?, bests: { Row }?, policy: Retry): TopResult
+-	local unknown: TopResult = { known = false, place = nil, missed = nil }
+-	if run == nil or not validRun(run) then
+-		return unknown
+-	end
+-	local entry = run :: TopRun
+-	local place: number? = nil
+-	local blind = false -- no list stored and no bests to start it from
+-	local function transform(old: { TopRun }?): { TopRun }?
+-		place = nil
+-		blind = type(old) ~= "table" and bests == nil
+-		if blind then
+-			return nil
+-		end
+-		local base: { TopRun } = if type(old) == "table" then old else {}
+-		local made, at = Hiscores.mergeRun(base, entry, bests or {})
+-		place = at
+-		if type(old) == "table" and sameIds(ordered(old), made) then
+-			return nil -- nothing changes
+-		end
+-		return made
+-	end
+-	for _, delay in Hiscores.attemptDelays(policy) do
+-		if delay > 0 then
+-			io.wait(delay)
+-		end
+-		if affords(io, "get", "set") then
+-			local _, err = top.update(transform)
+-			if err == nil then
+-				if blind then
+-					return unknown
+-				end
+-				return { known = true, place = place, missed = if place == nil then Hiscores.N else nil }
+-			end
+-		end
+-	end
+-	return unknown
+-end
+-
+--- A player's best from their all-time companion row: score and level, or nil when there is none.
+-function Hiscores.best(companion: any): Best?
+-	if type(companion) ~= "table" or not whole(companion.score) or companion.score < 0 then
+-		return nil
+-	end
+-	if not whole(companion.level) or companion.level < 1 then
+-		return nil
+-	end
+-	return { score = companion.score, level = companion.level, revives = Hiscores.revives(companion.revives) }
+-end
+-
+--- Whether a player's held best must be read again: nothing held, or a finished read that is no longer fresh. A
+--- read in flight is never doubled.
+-function Hiscores.needsRead(held: { at: number, reading: boolean }?, now: number, ttl: number): boolean
+-	if held == nil then
+-		return true
+-	end
+-	return not held.reading and not Hiscores.fresh(held.at, now, ttl)
+-end
+-
+--- Whether a value read at `at` still answers at `now`: not from the future, and younger than `ttl` seconds.
+-function Hiscores.fresh(at: number?, now: number, ttl: number): boolean
+-	return type(at) == "number" and type(now) == "number" and now >= at and now - at < ttl
+-end
+-
+-return Hiscores
+diff --git a/pickman/tests/acceptance/c0128/golden.spec.luau b/pickman/tests/acceptance/c0128/golden.spec.luau
+index 44f8396..0687bf8 100644
+--- a/pickman/tests/acceptance/c0128/golden.spec.luau
++++ b/pickman/tests/acceptance/c0128/golden.spec.luau
+@@ -27,10 +27,10 @@ local ROOT = "tests/" .. "acceptance/"
+ local F24 = ROOT .. renamed.id("f0024") .. "/adapter.spec.luau"
+ local F26 = ROOT .. renamed.id("f0026") .. "/adapters.spec.luau"
+ 
+-local D24 = "3ed3fe39959ff7ff3206ffb6d572a77fe8ee08e8943fd0e87d1804fb7575848f"
++local D24 = "54e5ab2542b0f7b60a099fcf64f1091b5bf4b1a884ab0c4ace65acc2415d36ed"
+ -- c0380: f0026 adapters pins its three board texts up to the level (f0186 adds the revives after it); D26 is the
+ -- digest of that narrowing (c0380 experiments/prototype.patch)
+-local D26 = "7393549f63c7da3a885b7edcd1ffb903be8e16d483cbfc2f6cb3c72e85c04bfe"
++local D26 = "12143e7c4811f67891021645c05fb7bbeb606147da98432c6d2546cf3825dea7"
+ 
+ local function exactly24(text: string): boolean
+ 	return pin.digest(text) == D24
+diff --git a/pickman/tests/acceptance/c0129/onagain.spec.luau b/pickman/tests/acceptance/c0129/onagain.spec.luau
+index 889866e..e7d3f90 100644
+--- a/pickman/tests/acceptance/c0129/onagain.spec.luau
++++ b/pickman/tests/acceptance/c0129/onagain.spec.luau
+@@ -1,7 +1,7 @@
+ --!strict
+ -- c0129 AC2: removing the adapter's play-again hook keeps the Logic it called. Hiscores.onAgain stays exported
+ -- (f0025's run.spec pins its behaviour), and an accepted play again is still the next run.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ return t.spec("c0129 Hiscores.onAgain stays", function(it)
+diff --git a/pickman/tests/acceptance/c0129/submits.spec.luau b/pickman/tests/acceptance/c0129/submits.spec.luau
+index 5e2cfeb..48e7a07 100644
+--- a/pickman/tests/acceptance/c0129/submits.spec.luau
++++ b/pickman/tests/acceptance/c0129/submits.spec.luau
+@@ -4,14 +4,15 @@
+ -- public table is exactly ready, step, pending and close. It never references Hiscores.onAgain, and no
+ -- server source defines or calls a play-again hook any more. (AC2, onAgain staying, is onagain.spec.)
+ -- c0650: Submits requires Hiscores by the prefix of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local fs = require("@lune/fs")
+-local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+ local t = require("@tests/lib/t")
+ 
+ local SUBMITS = "src/server/Submits.luau"
+-local LOGIC = layout.get().logic
++local ARCADE_HISCORES = "@game/ReplicatedStorage/Arcade/Logic/Hiscores"
++local ARCADE_GAMES = "@game/ReplicatedStorage/Arcade/HiscoreGames"
++local ARCADE_BOARDS = "@game/ServerStorage/Arcade/Boards"
+ 
+ local function source(path: string): string
+ 	return string.gsub(fs.readFile(path), "%-%-[^\n]*", "")
+@@ -24,7 +25,16 @@ local function loadSubmits(): any
+ 			return 0
+ 		end,
+ 	}
+-	local modules: { [string]: any } = { [LOGIC .. "Hiscores"] = Hiscores, ["./HiscoreStore"] = store }
++	local modules: { [string]: any } = {
++		[ARCADE_HISCORES] = Hiscores,
++		[ARCADE_GAMES] = { pickman = { prefix = "", progress = "Level" } },
++		[ARCADE_BOARDS] = {
++			open = function(prefix: string): any
++				assert(prefix == "", `expected pickman prefix "", got {prefix}`)
++				return store
++			end,
++		},
++	}
+ 	local env = {
+ 		game = { BindToClose = function(_: any, _fn: () -> ()) end },
+ 		task = {
+diff --git a/pickman/tests/acceptance/c0164/walls.spec.luau b/pickman/tests/acceptance/c0164/walls.spec.luau
+index be303f3..9e1bd61 100644
+--- a/pickman/tests/acceptance/c0164/walls.spec.luau
++++ b/pickman/tests/acceptance/c0164/walls.spec.luau
+@@ -16,7 +16,7 @@ local views: any = require("@tests/acceptance/f0126/views.spec")
+ local VIEWS = "tests/acceptance/f0126/views.spec.luau"
+ local WALLS = "tests/place/main-walls.spec.luau"
+ local WALLS_SHA = "229f7a0a301e9e3e32012c7adf35c47136e765947679958b82231f9451d988f0"
+-local SHA = "4ec2ff8a6caa457f95fb7eb0e06e2a78df462fe153c35ec3b8e0657e9e722f82"
++local SHA = "32cf1af18976471f8d668f0997432b0290092eafa3fa455f8b52a42e96bd9588"
+ local CASE =
+ 	"Main turns the walls and the radar green while the ghosts are edible, and blue again after, every frame"
+ 
+diff --git a/pickman/tests/acceptance/c0200/narrowed.spec.luau b/pickman/tests/acceptance/c0200/narrowed.spec.luau
+index c628a01..226ae98 100644
+--- a/pickman/tests/acceptance/c0200/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0200/narrowed.spec.luau
+@@ -27,23 +27,23 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0026/adapters.spec.luau",
+-		sha = "e647aa7429b05278dd53f29e84d45ae477f5a7e53888fcf0eda8457ead68c41f",
++		sha = "32c7be72b0a92bee54916abad9f79ca348a623c37451e796a87f002b91eb52e3",
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+-		sha = "9c4b3dd3e074b85dc00de949f0b4b7bb94a1a5cfd6b20e8887da1109f9a72e6c",
++		sha = "aa45635c3c172ac9648f20114629080e127e0ed3cd841f38f4468db3b96db9cb",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0128/golden.spec.luau",
+-		sha = "8f56ea1dc9cfea95b4553b598df9f389d98636d0922a1f1ec8f5b83e633fcda4",
++		sha = "d3dd1994ce38b855a5538b954952ff17fc08e74d19bef6f4678db6474669fb89",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0380/narrowed.spec.luau",
+-		sha = "fb9cebb502a535bf85b7c675ea1cbdaa6abe433149841a6e105bb6bfd3db1399",
++		sha = "180485e049d133218e93172dbafcc3058962fbb73aa6036689c806415da9ee13",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0126/views.spec.luau",
+-		sha = "4ec2ff8a6caa457f95fb7eb0e06e2a78df462fe153c35ec3b8e0657e9e722f82",
++		sha = "32cf1af18976471f8d668f0997432b0290092eafa3fa455f8b52a42e96bd9588",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0148/lobby.spec.luau",
+diff --git a/pickman/tests/acceptance/c0380/narrowed.spec.luau b/pickman/tests/acceptance/c0380/narrowed.spec.luau
+index b70a3ee..bc3acbc 100644
+--- a/pickman/tests/acceptance/c0380/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0380/narrowed.spec.luau
+@@ -28,17 +28,17 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+-		sha = "9c4b3dd3e074b85dc00de949f0b4b7bb94a1a5cfd6b20e8887da1109f9a72e6c",
++		sha = "aa45635c3c172ac9648f20114629080e127e0ed3cd841f38f4468db3b96db9cb",
+ 		cuts = 2,
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0026/adapters.spec.luau",
+-		sha = "e647aa7429b05278dd53f29e84d45ae477f5a7e53888fcf0eda8457ead68c41f",
++		sha = "32c7be72b0a92bee54916abad9f79ca348a623c37451e796a87f002b91eb52e3",
+ 		cuts = 3,
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0026/endtoend.spec.luau",
+-		sha = "8a93fc25d3db10e7caae1133e9a2e10371aaa33e9f1d4a67060b95b61515e980",
++		sha = "2170eb65b7504088829f63f37257bd0ec3c485f4e3e110526874f2b1f1db1332",
+ 		cuts = 1,
+ 	},
+ 	{
+@@ -48,12 +48,12 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0145/lives.spec.luau",
+-		sha = "a163257672bd45b858fc8cffb9c71ad4a5a8e76d3d3b0d0c51b296acfd4b39eb",
++		sha = "c74f76fcefed12664bd104489c90877e6ed02fefcdd2eb89ad9bbfb993d8f2b8",
+ 		cuts = 1,
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0145/top.spec.luau",
+-		sha = "4de3afeb25d91c72640f0eda428b37a42611b6962b9a9b6ee99a4f6836bbdf8d",
++		sha = "7ac496efae5c16cfbbdba2882afd23968ce8be82893b93747f4e02373bbe46f2",
+ 		cuts = 1,
+ 	},
+ 	{
+@@ -71,7 +71,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
+ 	{
+ 		path = "tests/acceptance/c0128/golden.spec.luau",
+-		sha = "8f56ea1dc9cfea95b4553b598df9f389d98636d0922a1f1ec8f5b83e633fcda4",
++		sha = "d3dd1994ce38b855a5538b954952ff17fc08e74d19bef6f4678db6474669fb89",
+ 		cuts = 0,
+ 	},
+ }
+@@ -79,7 +79,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ -- c0128's digest of f0026's adapters.spec before the narrowing, and after it (c0128's own normalisation; c0650: after
+ -- c0650's narrowing on top of it)
+ local OLD_D26 = "744eeb0f1d525ee47f52c01dd8cab3c4bcd511fd2edf28919f894712f64cbfc6"
+-local NEW_D26 = "7393549f63c7da3a885b7edcd1ffb903be8e16d483cbfc2f6cb3c72e85c04bfe"
++local NEW_D26 = "12143e7c4811f67891021645c05fb7bbeb606147da98432c6d2546cf3825dea7"
+ 
+ -- the one cut every narrowed file defines, word for word
+ local HELPER = [[
+diff --git a/pickman/tests/acceptance/c0649/narrowed.spec.luau b/pickman/tests/acceptance/c0649/narrowed.spec.luau
+index 88cece8..36d41ca 100644
+--- a/pickman/tests/acceptance/c0649/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0649/narrowed.spec.luau
+@@ -167,7 +167,7 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0186/submit.spec.luau",
+-		sha = "8ea8429078358580273bd6400b53ef9025eee16d86b3dfc3637f2d407eb34b14",
++		sha = "470e3cc81b3294e4c187dd21a2c7979209d91538105bb23e67f94a9cd9506277",
+ 	},
+ 	{
+ 		path = "tests/lib/moved.luau",
+diff --git a/pickman/tests/acceptance/c0650/pinned.spec.luau b/pickman/tests/acceptance/c0650/pinned.spec.luau
+index 8b6546d..9c73ea1 100644
+--- a/pickman/tests/acceptance/c0650/pinned.spec.luau
++++ b/pickman/tests/acceptance/c0650/pinned.spec.luau
+@@ -17,17 +17,17 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/c0128/golden.spec.luau",
+ 		base = "3cb2662911a280aecf7dbb2ed4938f33d90c97d2ae7adfb99f9972a453eeac39",
+-		sha = "8f56ea1dc9cfea95b4553b598df9f389d98636d0922a1f1ec8f5b83e633fcda4",
++		sha = "d3dd1994ce38b855a5538b954952ff17fc08e74d19bef6f4678db6474669fb89",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0129/submits.spec.luau",
+ 		base = "c5676a1ad7a18b35d70307d7c626870d826ab3d49e54c2d98e6bf15634988a02",
+-		sha = "979b4c9a4555fef2e4e74e0034ae36611d40d10ce370f15d8b5d6b66dd5cf0ab",
++		sha = "e0c40bc7d6d0b9789cb53a93df4e267ddadfa44f394cf8010182717dc12f56fa",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0164/walls.spec.luau",
+ 		base = "3b91fe8bd1edbbedea242614d8329803befb3481b596511879109d967c3ac1be",
+-		sha = "eb8ef831cf684abf42038c49c2bb2900a3e94f7a7f45079f770665047c88e27c",
++		sha = "e8493e4df6cb9e5d77ba440c291e3e14e3d43eec4fcff43653ff1c6ff11e52ae",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0200/adapters.spec.luau",
+@@ -37,7 +37,7 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/c0200/narrowed.spec.luau",
+ 		base = "595ad14567cdca8da3ac19f529d7d55c88bfbc98b8c9f036f12c73df134af90c",
+-		sha = "6ff442679379bc9cbb23dd0bbd8371db3480593f5304e620c3c4f3f5a6b53a3a",
++		sha = "a659b3a931f853359debcddeb2ffd3b91b2c46d3d1b74d625f2985c7b92f4f6e",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0200/place.spec.luau",
+@@ -82,27 +82,27 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/c0380/narrowed.spec.luau",
+ 		base = "30e02fa90e095a6a21a3755b0deb891524d33928868316fe5c14116d219e00e1",
+-		sha = "fb9cebb502a535bf85b7c675ea1cbdaa6abe433149841a6e105bb6bfd3db1399",
++		sha = "180485e049d133218e93172dbafcc3058962fbb73aa6036689c806415da9ee13",
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+ 		base = "c179533050f5a50ed1e288b752c390ab8967d44d87f0fc04a2969bd2f3defc39",
+-		sha = "9c4b3dd3e074b85dc00de949f0b4b7bb94a1a5cfd6b20e8887da1109f9a72e6c",
++		sha = "aa45635c3c172ac9648f20114629080e127e0ed3cd841f38f4468db3b96db9cb",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0024/adapter.spec.luau",
+ 		base = "1c1a5c0edfaaa26e8b2214d4f194a12cc6c0e963563fb22cadc379f04902bff3",
+-		sha = "26d0c1519009d71821b4397bd7721a200f4f67ec9e0284997324c0754a7dba13",
++		sha = "21ec4b3dbc977e980dadfedfe240396f51fc113a1fc453b9e15c2934afab2043",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0025/sessions.spec.luau",
+ 		base = "4641a9731fdaf71aa0ab7e69b06afaa665fcd160a95a2a13ff03bfdc199b98d4",
+-		sha = "13ab01b41284d90b443bb2437ad32d65f42c81a3dd4d9f2dc92102b6ab1c5da2",
++		sha = "c8c87f866224c28fe0b9d104ec17050f1585eecf3108eaf6b657a2e525d76828",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0026/adapters.spec.luau",
+ 		base = "e5bb6eee3888408d70e2ae19d38075cc2b41961652a37647e275b39c892d969e",
+-		sha = "e647aa7429b05278dd53f29e84d45ae477f5a7e53888fcf0eda8457ead68c41f",
++		sha = "32c7be72b0a92bee54916abad9f79ca348a623c37451e796a87f002b91eb52e3",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0061/lobby-place.spec.luau",
+@@ -137,7 +137,7 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/f0126/views.spec.luau",
+ 		base = "1d86569120dd8c67e398c256736534ba9e87ef9ca8bbae81680ebdfaab094dcd",
+-		sha = "4ec2ff8a6caa457f95fb7eb0e06e2a78df462fe153c35ec3b8e0657e9e722f82",
++		sha = "32cf1af18976471f8d668f0997432b0290092eafa3fa455f8b52a42e96bd9588",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0145/clients.spec.luau",
+@@ -152,7 +152,7 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/f0145/runs.spec.luau",
+ 		base = "93601ee03c440a20aac05ea7b5f68f62f65fcacd966786bc2872674798c8f496",
+-		sha = "0d93737f04ab7060a827237cfc9021da9eb2c728d95e9e1a8fbb38d4fd84100e",
++		sha = "6716c0d5852cbdff3ee81773792cc686b912e8e3e3284ab8216dcba414d2517d",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0148/adapters.spec.luau",
+diff --git a/pickman/tests/acceptance/d0124/adapters.spec.luau b/pickman/tests/acceptance/d0124/adapters.spec.luau
+index a2efecd..dec18ba 100644
+--- a/pickman/tests/acceptance/d0124/adapters.spec.luau
++++ b/pickman/tests/acceptance/d0124/adapters.spec.luau
+@@ -7,7 +7,7 @@
+ -- (tests/lib/layout.luau) and their remotes where it keeps them; the lobby's keep ReplicatedStorage.Shared and
+ -- ReplicatedStorage.Remotes, before and after f0568.
+ local Flow = require("@logic/Flow")
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local Lobby = require("@logic/Lobby")
+ local Pad = require("@logic/Pad")
+ local Travel = require("@arcade/Logic/Travel")
+@@ -416,7 +416,13 @@ local function world(): World
+ 		end,
+ 	}
+ 	-- the game server's store adapter
+-	local gameEnv = env({ DataStoreService = dataStores }, { [GAME .. "Hiscores"] = Hiscores }, {
++	local storage = node("ReplicatedStorage")
++	child(storage, "Folder", "Remotes")
++	local boardsEnv = env({
++		ReplicatedStorage = storage,
++		DataStoreService = dataStores,
++		Players = { PlayerRemoving = removing },
++	}, { ["@game/ReplicatedStorage/Arcade/Logic/Hiscores"] = Hiscores }, {
+ 		task = {
+ 			spawn = function(fn: () -> ())
+ 				fn()
+@@ -428,19 +434,16 @@ local function world(): World
+ 			w.warnings += 1
+ 		end,
+ 	})
+-	gameEnv.game.JobId = JOB
+-	w.store = load("src/server/HiscoreStore.luau", gameEnv)
++	boardsEnv.game.JobId = JOB
++	local arcadeBoards = load("../arcade/src/server/Boards.luau", boardsEnv)
++	w.store = arcadeBoards.open("")
+ 	w.store.listen(function(...: any)
+ 		table.insert(w.heard, table.pack(...))
+ 	end)
+-	-- the lobby's board adapter
+-	local storage = node("ReplicatedStorage")
+-	child(storage, "Folder", "Remotes")
+-	local lobbyEnv = env({
+-		ReplicatedStorage = storage,
+-		DataStoreService = dataStores,
+-		Players = { PlayerRemoving = removing },
+-	}, { [LOGIC .. "Hiscores"] = Hiscores }, { os = clock })
++	local lobbyEnv = env({ ReplicatedStorage = storage }, {
++		["@game/ServerStorage/Arcade/Boards"] = arcadeBoards,
++		["@game/ReplicatedStorage/Arcade/HiscoreGames"] = { pickman = { prefix = "", progress = "Level" } },
++	})
+ 	load("src/lobby/server/Boards.luau", lobbyEnv).start()
+ 	w.board = storage.Remotes:FindFirstChild("Board")
+ 	return w
+@@ -482,21 +485,21 @@ return t.spec("d0124 adapters", function(it)
+ 		"one player's two runs in a row, the second lower, are places 1 and 2 and the lobby lists both",
+ 		function()
+ 			local w = world()
+-			w.store.submit("7", "Ada", 80, 3, 1)
++			w.store.submit("7", "Ada", 80, 3, 0, 1)
+ 			w.now += 120
+-			w.store.submit("7", "Ada", 50, 2, 2)
++			w.store.submit("7", "Ada", 50, 2, 0, 2)
+ 			t.expect(#w.heard).toBe(2)
+ 			t.expect(heard(w, 1)).toEqual({ "7", 1, 1, nil } :: { any })
+ 			t.expect(heard(w, 2)).toEqual({ "7", 2, 2, nil } :: { any })
+ 			local answer = w.ask(7, "all")
+ 			t.expect(answer[1]).toBe("all")
+ 			t.expect(answer[2]).toEqual({
+-				{ rank = 1, name = "Ada", score = 80, level = 3 },
+-				{ rank = 2, name = "Ada", score = 50, level = 2 },
++				{ rank = 1, name = "Ada", score = 80, level = 3, revives = 0 },
++				{ rank = 2, name = "Ada", score = 50, level = 2, revives = 0 },
+ 			})
+ 			t.expect(answer[3]).toBe(1)
+ 			t.expect(answer[4]).toBe(false)
+-			t.expect(answer[5]).toEqual({ score = 80, level = 3 })
++			t.expect(answer[5]).toEqual({ score = 80, level = 3, revives = 0 })
+ 			-- the per-player best stays the better run
+ 			t.expect(w.data["HiscoreEntries|all"]["7"].score).toBe(80)
+ 			t.expect(w.data["Hiscores|all"]["7"]).toBe(Hiscores.pack(80, 3))
+@@ -510,19 +513,19 @@ return t.spec("d0124 adapters", function(it)
+ 			local w = world()
+ 			for i = 1, 12 do
+ 				w.now += 1
+-				w.store.submit(tostring(100 + i), `P{i}`, 1000 + i, 1, 1)
++				w.store.submit(tostring(100 + i), `P{i}`, 1000 + i, 1, 0, 1)
+ 			end
+ 			t.expect(#list(w)).toBe(10)
+ 			t.expect(list(w)[1].score).toBe(1012)
+ 			t.expect(list(w)[10].score).toBe(1003)
+-			w.store.submit("7", "Ada", 5, 1, 1)
++			w.store.submit("7", "Ada", 5, 1, 0, 1)
+ 			t.expect(heard(w, #w.heard)).toEqual({ "7", 1, nil, Hiscores.N } :: { any })
+ 			t.expect(#list(w)).toBe(10)
+ 			t.expect(w.data["HiscoreEntries|all"]["7"].score).toBe(5)
+ 			local answer = w.ask(7, "all")
+ 			t.expect(#answer[2]).toBe(10)
+ 			t.expect(answer[3]).toBe(nil)
+-			t.expect(answer[5]).toEqual({ score = 5, level = 1 })
++			t.expect(answer[5]).toEqual({ score = 5, level = 1, revives = 0 })
+ 		end
+ 	)
+ 
+@@ -533,7 +536,7 @@ return t.spec("d0124 adapters", function(it)
+ 			local w = world()
+ 			best(w, "7", "Ada", 900, 4)
+ 			best(w, "2", "Bea", 300, 1)
+-			w.store.submit("7", "Ada", 500, 2, 1)
++			w.store.submit("7", "Ada", 500, 2, 0, 1)
+ 			t.expect(scores(list(w))).toEqual({ "7=900", "7=500", "2=300" })
+ 			t.expect(list(w)[1].id).toBe("best:7:900:4")
+ 			t.expect(heard(w, 1)).toEqual({ "7", 1, 2, nil } :: { any })
+@@ -546,7 +549,7 @@ return t.spec("d0124 adapters", function(it)
+ 		function()
+ 			local w = world()
+ 			best(w, "2", "Bea", 300, 1)
+-			w.store.submit("7", "Ada", 950, 2, 1)
++			w.store.submit("7", "Ada", 950, 2, 0, 1)
+ 			t.expect(scores(list(w))).toEqual({ "7=950", "2=300" })
+ 			local firstTop = table.find(w.log, "update:HiscoreTop") :: number
+ 			local lastEntry = 0
+@@ -563,11 +566,11 @@ return t.spec("d0124 adapters", function(it)
+ 
+ 	it("a best written by a build without the list joins the list on anyone's next run", function()
+ 		local w = world()
+-		w.store.submit("2", "Bea", 300, 1, 1)
++		w.store.submit("2", "Bea", 300, 1, 0, 1)
+ 		-- another build, or an old server, writes only the per-player boards
+ 		best(w, "9", "Old", 900, 4)
+ 		w.now += 60
+-		w.store.submit("7", "Ada", 100, 1, 1)
++		w.store.submit("7", "Ada", 100, 1, 0, 1)
+ 		t.expect(scores(list(w))).toEqual({ "9=900", "2=300", "7=100" })
+ 		t.expect(list(w)[1].id).toBe("best:9:900:4")
+ 		t.expect(heard(w, 2)).toEqual({ "7", 1, 3, nil } :: { any })
+@@ -575,7 +578,7 @@ return t.spec("d0124 adapters", function(it)
+ 
+ 	it("the per-player all-time row a run writes names that run and its instant", function()
+ 		local w = world()
+-		w.store.submit("7", "Ada", 60, 2, 3)
++		w.store.submit("7", "Ada", 60, 2, 0, 3)
+ 		local row = w.data["HiscoreEntries|all"]["7"]
+ 		t.expect(row.run).toBe(`7:{FRI}:3:{JOB}`)
+ 		t.expect(row.at).toBe(FRI)
+@@ -584,28 +587,36 @@ return t.spec("d0124 adapters", function(it)
+ 
+ 	it("a run whose ordered write fails is listed at its own score by the next run", function()
+ 		local w = world()
+-		w.store.submit("2", "Bea", 100, 1, 1)
++		w.store.submit("2", "Bea", 100, 1, 0, 1)
+ 		w.failUpdate.Hiscores = true
+ 		w.failUpdate.HiscoreTop = true
+-		w.store.submit("7", "Ada", 600, 3, 1)
++		w.store.submit("7", "Ada", 600, 3, 0, 1)
+ 		w.failUpdate.Hiscores = false
+ 		w.failUpdate.HiscoreTop = false
+ 		-- Ada's companion row holds 600 and names her run; her ordered score never landed
+ 		t.expect(w.data["Hiscores|all"]["7"]).toBe(nil)
+ 		w.now += 60
+-		w.store.submit("2", "Bea", 50, 1, 2)
++		w.store.submit("2", "Bea", 50, 1, 0, 2)
+ 		t.expect(scores(list(w))).toEqual({ "2=100", "2=50" })
+ 		-- her next run repairs the ordered key: her row joins with its own score and her run's id
+-		w.store.submit("7", "Ada", 10, 1, 2)
++		w.store.submit("7", "Ada", 10, 1, 0, 2)
+ 		t.expect(scores(list(w))).toEqual({ "7=600", "2=100", "2=50", "7=10" })
+ 		t.expect(list(w)[1].id).toBe(`7:{FRI}:1:{JOB}`)
+ 	end)
+ 
+ 	it("a run's entry is keyed by the user, the server's clock, the run counter and the job id", function()
+ 		local w = world()
+-		w.store.submit("7", "  Ada  ", 60, 2, 3)
++		w.store.submit("7", "  Ada  ", 60, 2, 0, 3)
+ 		t.expect(list(w)).toEqual({
+-			{ id = `7:{FRI}:3:{JOB}`, name = "Ada", userId = "7", score = 60, level = 2, at = FRI },
++			{
++				id = `7:{FRI}:3:{JOB}`,
++				name = "Ada",
++				userId = "7",
++				score = 60,
++				level = 2,
++				revives = 0,
++				at = FRI,
++			},
+ 		})
+ 	end)
+ 
+@@ -617,7 +628,7 @@ return t.spec("d0124 adapters", function(it)
+ 		w.data["HiscoreEntries|all"]["8"].run = cy.id
+ 		w.data["HiscoreEntries|all"]["8"].at = cy.at
+ 		w.data["HiscoreTop|all"] = { runs = { cy, stored("8", 980, 1, FRI - 8, 2) } }
+-		w.store.submit("7", "Ada", 500, 2, 1)
++		w.store.submit("7", "Ada", 500, 2, 0, 1)
+ 		-- on the per-player board Ada is second; on the list two of Cy's runs stand above her
+ 		t.expect(heard(w, 1)).toEqual({ "7", 1, 3, nil } :: { any })
+ 	end)
+@@ -625,7 +636,7 @@ return t.spec("d0124 adapters", function(it)
+ 	it("a list that cannot be written says nothing, and the per-player boards are still written", function()
+ 		local w = world()
+ 		w.failUpdate.HiscoreTop = true
+-		w.store.submit("7", "Ada", 60, 2, 1)
++		w.store.submit("7", "Ada", 60, 2, 0, 1)
+ 		t.expect(#w.heard).toBe(0)
+ 		t.expect(w.data["HiscoreEntries|all"]["7"].score).toBe(60)
+ 		t.expect(w.data["Hiscores|day:2026-10-16"]["7:2026-10-16"]).toBe(Hiscores.pack(60, 2))
+@@ -637,7 +648,7 @@ return t.spec("d0124 adapters", function(it)
+ 		local w = world()
+ 		best(w, "2", "Bea", 300, 1)
+ 		w.failGet["HiscoreEntries:2"] = true
+-		w.store.submit("7", "Ada", 60, 2, 1)
++		w.store.submit("7", "Ada", 60, 2, 0, 1)
+ 		t.expect(list(w)).toBe(nil)
+ 		t.expect(#w.heard).toBe(0)
+ 		t.expect(w.data["HiscoreEntries|all"]["7"].score).toBe(60)
+@@ -654,13 +665,13 @@ return t.spec("d0124 adapters", function(it)
+ 		t.expect(answer.n).toBe(5)
+ 		t.expect(answer[1]).toBe("all")
+ 		t.expect(answer[2]).toEqual({
+-			{ rank = 1, name = "P7", score = 80, level = 3 },
+-			{ rank = 2, name = "P2", score = 60, level = 1 },
+-			{ rank = 3, name = "P7", score = 50, level = 2 },
++			{ rank = 1, name = "P7", score = 80, level = 3, revives = 0 },
++			{ rank = 2, name = "P2", score = 60, level = 1, revives = 0 },
++			{ rank = 3, name = "P7", score = 50, level = 2, revives = 0 },
+ 		})
+ 		t.expect(answer[3]).toBe(1)
+ 		t.expect(answer[4]).toBe(false)
+-		t.expect(answer[5]).toEqual({ score = 80, level = 3 })
++		t.expect(answer[5]).toEqual({ score = 80, level = 3, revives = 0 })
+ 		t.expect(w.count("sorted:")).toBe(0)
+ 	end)
+ 
+@@ -670,8 +681,8 @@ return t.spec("d0124 adapters", function(it)
+ 		best(w, "2", "Bea", 80, 3)
+ 		local answer = w.ask(9, "all")
+ 		t.expect(answer[2]).toEqual({
+-			{ rank = 1, name = "Bea", score = 80, level = 3 },
+-			{ rank = 2, name = "Ada", score = 50, level = 2 },
++			{ rank = 1, name = "Bea", score = 80, level = 3, revives = 0 },
++			{ rank = 2, name = "Ada", score = 50, level = 2, revives = 0 },
+ 		})
+ 		t.expect(answer[4]).toBe(false)
+ 		t.expect(answer[5]).toBe(nil)
+@@ -692,12 +703,12 @@ return t.spec("d0124 adapters", function(it)
+ 	it("day and week answers are the per-player boards and carry no best", function()
+ 		local w = world()
+ 		best(w, "7", "Ada", 80, 3)
+-		w.store.submit("7", "Ada", 60, 2, 1)
++		w.store.submit("7", "Ada", 60, 2, 0, 1)
+ 		table.clear(w.log)
+ 		for _, id in { "day", "week" } do
+ 			local answer = w.ask(7, id)
+ 			t.expect(answer[1]).toBe(id)
+-			t.expect(answer[2]).toEqual({ { rank = 1, name = "Ada", score = 60, level = 2 } })
++			t.expect(answer[2]).toEqual({ { rank = 1, name = "Ada", score = 60, level = 2, revives = 0 } })
+ 			t.expect(answer[3]).toBe(1)
+ 			t.expect(answer[5]).toBe(nil)
+ 		end
+@@ -708,8 +719,8 @@ return t.spec("d0124 adapters", function(it)
+ 	it("after an all-time answer, the same player's day and week answers still carry no best", function()
+ 		local w = world()
+ 		best(w, "7", "Ada", 80, 3)
+-		w.store.submit("7", "Ada", 60, 2, 1)
+-		t.expect(w.ask(7, "all")[5]).toEqual({ score = 80, level = 3 })
++		w.store.submit("7", "Ada", 60, 2, 0, 1)
++		t.expect(w.ask(7, "all")[5]).toEqual({ score = 80, level = 3, revives = 0 })
+ 		t.expect(w.ask(7, "day")[5]).toBe(nil)
+ 		t.expect(w.ask(7, "week")[5]).toBe(nil)
+ 	end)
+@@ -725,15 +736,15 @@ return t.spec("d0124 adapters", function(it)
+ 		t.expect(w.exactly("get:HiscoreEntries:7")).toBe(1)
+ 		w.now += 1
+ 		best(w, "7", "Ada", 90, 4)
+-		t.expect(w.ask(7, "all")[5]).toEqual({ score = 90, level = 4 })
++		t.expect(w.ask(7, "all")[5]).toEqual({ score = 90, level = 4, revives = 0 })
+ 		t.expect(w.exactly("get:HiscoreEntries:7")).toBe(2)
+ 		best(w, "7", "Ada", 95, 4)
+ 		w.removing:fire(w.players[7])
+-		t.expect(w.ask(7, "all")[5]).toEqual({ score = 95, level = 4 })
++		t.expect(w.ask(7, "all")[5]).toEqual({ score = 95, level = 4, revives = 0 })
+ 		t.expect(w.exactly("get:HiscoreEntries:7")).toBe(3)
+ 		-- another player's best is their own
+ 		best(w, "8", "Cy", 10, 1)
+-		t.expect(w.ask(8, "all")[5]).toEqual({ score = 10, level = 1 })
++		t.expect(w.ask(8, "all")[5]).toEqual({ score = 10, level = 1, revives = 0 })
+ 	end)
+ 
+ 	it("requests while a player's best is being read do not read it again, and each is answered", function()
+@@ -748,7 +759,7 @@ return t.spec("d0124 adapters", function(it)
+ 		t.expect(#w.board.toClient).toBe(4)
+ 		w.release()
+ 		t.expect(#w.board.toClient).toBe(5)
+-		t.expect(w.board.toClient[5].args[5]).toEqual({ score = 80, level = 3 })
++		t.expect(w.board.toClient[5].args[5]).toEqual({ score = 80, level = 3, revives = 0 })
+ 		w.holdGet["HiscoreEntries:7"] = nil
+ 		w.ask(7, "all")
+ 		t.expect(w.exactly("get:HiscoreEntries:7")).toBe(1)
+@@ -764,7 +775,7 @@ return t.spec("d0124 adapters", function(it)
+ 		w.send(7, "all")
+ 		w.send(7, "all")
+ 		local during = w.board.toClient[#w.board.toClient].args
+-		t.expect(during[5]).toEqual({ score = 80, level = 3 })
++		t.expect(during[5]).toEqual({ score = 80, level = 3, revives = 0 })
+ 		w.release()
+ 	end)
+ 
+@@ -779,7 +790,7 @@ return t.spec("d0124 adapters", function(it)
+ 		w.release()
+ 		best(w, "7", "Ada", 95, 4)
+ 		w.now += 1
+-		t.expect(w.ask(7, "all")[5]).toEqual({ score = 95, level = 4 })
++		t.expect(w.ask(7, "all")[5]).toEqual({ score = 95, level = 4, revives = 0 })
+ 		t.expect(w.exactly("get:HiscoreEntries:7")).toBe(2)
+ 	end)
+ 
+@@ -787,7 +798,7 @@ return t.spec("d0124 adapters", function(it)
+ 		local w = world()
+ 		best(w, "7", "Ada", 80, 3)
+ 		w.data["HiscoreTop|all"] = { runs = { stored("7", 80, 3, FRI, 1) } }
+-		t.expect(w.ask(7, "all")[5]).toEqual({ score = 80, level = 3 })
++		t.expect(w.ask(7, "all")[5]).toEqual({ score = 80, level = 3, revives = 0 })
+ 		w.now += Hiscores.CACHE_TTL
+ 		w.failGet["HiscoreEntries:7"] = true
+ 		local answer = w.ask(7, "all")
+@@ -820,9 +831,17 @@ return t.spec("d0124 adapters", function(it)
+ 		load(
+ 			"src/server/Ranks.luau",
+ 			env({ Players = players, ReplicatedStorage = storage }, {
+-				["./HiscoreStore"] = {
+-					listen = function(fn: any)
+-						hear = fn
++				["@game/ReplicatedStorage/Arcade/HiscoreGames"] = {
++					pickman = { prefix = "", progress = "Level" },
++				},
++				["@game/ServerStorage/Arcade/Boards"] = {
++					open = function(prefix: string): any
++						assert(prefix == "", `expected pickman prefix "", got {prefix}`)
++						return {
++							listen = function(fn: any)
++								hear = fn
++							end,
++						}
+ 					end,
+ 				},
+ 			})
+@@ -909,10 +928,10 @@ return t.spec("d0124 adapters", function(it)
+ 			return "(no Rows)"
+ 		end
+ 		local shown = {
+-			{ rank = 1, name = "Ada", score = 80, level = 3 },
+-			{ rank = 2, name = "Ada", score = 50, level = 2 },
++			{ rank = 1, name = "Ada", score = 80, level = 3, revives = 0 },
++			{ rank = 2, name = "Ada", score = 50, level = 2, revives = 0 },
+ 		}
+-		board.OnClientEvent:fire("all", shown, 1, false, { score = 80, level = 3 })
++		board.OnClientEvent:fire("all", shown, 1, false, { score = 80, level = 3, revives = 0 })
+ 		t.expect(upToLevel(rows(), "> 1 Ada 80 3\n2 Ada 50 2\nYOUR BEST 80 3"))
+ 			.toBe("> 1 Ada 80 3\n2 Ada 50 2\nYOUR BEST 80 3")
+ 		for _, d in gui:GetDescendants() do
+@@ -920,7 +939,7 @@ return t.spec("d0124 adapters", function(it)
+ 				d.Activated:fire()
+ 			end
+ 		end
+-		board.OnClientEvent:fire("day", shown, nil, false, { score = 80, level = 3 })
++		board.OnClientEvent:fire("day", shown, nil, false, { score = 80, level = 3, revives = 0 })
+ 		t.expect(upToLevel(rows(), "1 Ada 80 3\n2 Ada 50 2")).toBe("1 Ada 80 3\n2 Ada 50 2")
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/d0124/drivetop.spec.luau b/pickman/tests/acceptance/d0124/drivetop.spec.luau
+index a7ddd6a..4f768fe 100644
+--- a/pickman/tests/acceptance/d0124/drivetop.spec.luau
++++ b/pickman/tests/acceptance/d0124/drivetop.spec.luau
+@@ -5,7 +5,7 @@
+ -- retries like the per-player write (same delays, same budgets), writes nothing when the list would not change, and
+ -- says nothing (`known = false`) when nothing was written or found. It reads nothing itself. The doubles store
+ -- whatever the transform returns and hold no policy.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ local H = Hiscores :: any
+diff --git a/pickman/tests/acceptance/d0124/top.spec.luau b/pickman/tests/acceptance/d0124/top.spec.luau
+index 4187086..a1980de 100644
+--- a/pickman/tests/acceptance/d0124/top.spec.luau
++++ b/pickman/tests/acceptance/d0124/top.spec.luau
+@@ -3,7 +3,7 @@
+ -- hold several places; the per-player boards keep each player's best beside it. These are the pure rules: the
+ -- run's entry and id, the order, the cap, one entry per id, the place, the merge of the per-player bests and
+ -- the lobby's rows. The new functions are reached through `:: any` so this spec type-checks before they exist.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ local H = Hiscores :: any
+@@ -30,7 +30,7 @@ end
+ 
+ return t.spec("d0124 top-N list of runs", function(it)
+ 	it("the list lives in its own store, scope and key", function()
+-		t.expect(H.TOP_STORE).toBe("HiscoreTop")
++		t.expect(H.names("").top).toBe("HiscoreTop")
+ 		t.expect(H.TOP_SCOPE).toBe("all")
+ 		t.expect(H.TOP_KEY).toBe("runs")
+ 		t.expect(Hiscores.N).toBe(10)
+@@ -44,8 +44,15 @@ return t.spec("d0124 top-N list of runs", function(it)
+ 
+ 	it("a run's entry carries the cleaned name, the score, the level and the instant", function()
+ 		local e = H.topRun({ name = "  Ada\n", userId = "7", score = 50, level = 2 }, FRI, 1, "job-1")
+-		t.expect(e)
+-			.toEqual({ id = `7:{FRI}:1:job-1`, name = "Ada", userId = "7", score = 50, level = 2, at = FRI })
++		t.expect(e).toEqual({
++			id = `7:{FRI}:1:job-1`,
++			name = "Ada",
++			userId = "7",
++			score = 50,
++			level = 2,
++			revives = 0,
++			at = FRI,
++		})
+ 	end)
+ 
+ 	it("an attempt valid refuses, or a broken instant or run, has no entry", function()
+@@ -152,7 +159,7 @@ return t.spec("d0124 top-N list of runs", function(it)
+ 
+ 	it("a best that names no run is an older run with the id best:<userId>:<score>:<level>", function()
+ 		t.expect(H.bestRun(best("2", 80, 3)))
+-			.toEqual({ id = "best:2:80:3", name = "P2", userId = "2", score = 80, level = 3, at = 0 })
++			.toEqual({ id = "best:2:80:3", name = "P2", userId = "2", score = 80, level = 3, revives = 0, at = 0 })
+ 	end)
+ 
+ 	it("a best whose row names its run is that run: its id, its instant and its own score", function()
+@@ -162,11 +169,12 @@ return t.spec("d0124 top-N list of runs", function(it)
+ 			userId = "7",
+ 			score = 500,
+ 			level = 3,
++			revives = 0,
+ 			at = FRI,
+ 		})
+ 		t.expect(H.bestRun(best("7", 500, 3, "", FRI)).id).toBe("best:7:500:3")
+ 		t.expect(H.bestRun(best("7", 500, 3, "r", 0.5)))
+-			.toEqual({ id = "best:7:500:3", name = "P7", userId = "7", score = 500, level = 3, at = 0 })
++			.toEqual({ id = "best:7:500:3", name = "P7", userId = "7", score = 500, level = 3, revives = 0, at = 0 })
+ 	end)
+ 
+ 	it("a best is its companion row whole: its score, never the page's", function()
+@@ -242,9 +250,10 @@ return t.spec("d0124 top-N list of runs", function(it)
+ 			nil,
+ 			{ name = "Ada", userId = "7", score = 50, level = 2, run = "7:1:1:j", at = 1 } :: any
+ 		) :: any
+-		t.expect(made).toEqual({ name = "Ada", userId = "7", score = 50, level = 2, run = "7:1:1:j", at = 1 })
++		t.expect(made)
++			.toEqual({ name = "Ada", userId = "7", score = 50, level = 2, revives = 0, run = "7:1:1:j", at = 1 })
+ 		local plain = Hiscores.commit(nil, { name = "Ada", userId = "7", score = 50, level = 2 }) :: any
+-		t.expect(plain).toEqual({ name = "Ada", userId = "7", score = 50, level = 2 })
++		t.expect(plain).toEqual({ name = "Ada", userId = "7", score = 50, level = 2, revives = 0 })
+ 		local rows = Hiscores.rows({ { { key = "7", score = 50 } } }, function(): (any, string?)
+ 			return made, nil
+ 		end, Hiscores.N) :: { any }
+@@ -279,9 +288,9 @@ return t.spec("d0124 top-N list of runs", function(it)
+ 	it("the lobby's rows of a list are ranked 1..N in order, and nothing stored is nil", function()
+ 		local list = { run("2", 50, 2, FRI, "b"), run("1", 80, 3, FRI, "a"), run("1", 70, 1, FRI, "c") }
+ 		t.expect(H.topRows(list)).toEqual({
+-			{ rank = 1, name = "P1", userId = "1", score = 80, level = 3 },
+-			{ rank = 2, name = "P1", userId = "1", score = 70, level = 1 },
+-			{ rank = 3, name = "P2", userId = "2", score = 50, level = 2 },
++			{ rank = 1, name = "P1", userId = "1", score = 80, level = 3, revives = 0 },
++			{ rank = 2, name = "P1", userId = "1", score = 70, level = 1, revives = 0 },
++			{ rank = 3, name = "P2", userId = "2", score = 50, level = 2, revives = 0 },
+ 		})
+ 		t.expect(H.topRows(nil)).toBe(nil)
+ 		t.expect(H.topRows("runs")).toBe(nil)
+@@ -298,7 +307,7 @@ return t.spec("d0124 top-N list of runs", function(it)
+ 
+ 	it("a player's best is the score and level of their all-time row, or nil", function()
+ 		t.expect(H.best({ name = "Ada", userId = "1", score = 50, level = 2 }))
+-			.toEqual({ score = 50, level = 2 })
++			.toEqual({ score = 50, level = 2, revives = 0 })
+ 		t.expect(H.best(nil)).toBe(nil)
+ 		t.expect(H.best({ score = 50 })).toBe(nil)
+ 		t.expect(H.best({ score = 1.5, level = 2 })).toBe(nil)
+diff --git a/pickman/tests/acceptance/f0024/adapter.spec.luau b/pickman/tests/acceptance/f0024/adapter.spec.luau
+index ea35164..cd4ff21 100644
+--- a/pickman/tests/acceptance/f0024/adapter.spec.luau
++++ b/pickman/tests/acceptance/f0024/adapter.spec.luau
+@@ -5,15 +5,18 @@
+ -- whatever the transform returns, an immediate task.spawn, and a fixed os.time. Both files are absent until
+ -- the raft builds them, so this fails on the missing file.
+ -- c0650: the adapter requires Hiscores by the prefix of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local fs = require("@lune/fs")
+-local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
++local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+-local LOGIC = "src/shared/Logic/Hiscores/init.luau"
+-local ADAPTER = "src/server/HiscoreStore.luau"
+-local HISCORES = layout.get().logic .. "Hiscores"
++local LOGIC = "../arcade/src/shared/Logic/Hiscores/init.luau"
++local ADAPTER = "../arcade/src/server/Boards.luau"
++local HISCORES = "@game/ReplicatedStorage/Arcade/Logic/Hiscores"
++local builtPlace = place.load()
++local _BOARDS_NODE =
++	builtPlace:FindFirstChild("ServerStorage"):FindFirstChild("Arcade"):FindFirstChild("Boards")
+ 
+ local FRI = 1792108800
+ 
+@@ -121,6 +124,9 @@ local function world(): World
+ 	local env: { [string]: any } = {
+ 		game = {
+ 			GetService = function(_: any, name: string): any
++				if name == "Players" then
++					return { PlayerRemoving = { Connect = function() end } }
++				end
+ 				assert(name == "DataStoreService", `stub: game:GetService("{name}") is not modelled`)
+ 				return dataStores
+ 			end,
+@@ -157,8 +163,9 @@ local function world(): World
+ 			w.warnings += 1
+ 		end,
+ 	}
+-	local chunk = luau.load(fs.readFile(ADAPTER), { environment = env, debugName = "HiscoreStore" })
+-	w.store = chunk()
++	local chunk = luau.load(_BOARDS_NODE.Source, { environment = env, debugName = "Boards" })
++	local boards = chunk()
++	w.store = boards.open("")
+ 	w.store.listen(function(userId: string, run: number, rank: number)
+ 		table.insert(w.heard, { userId, run, rank } :: { any })
+ 	end)
+@@ -185,15 +192,16 @@ end
+ return t.spec("f0024 module shape", function(it)
+ 	it("the feature is one init module and it does not touch the engine or the clock", function()
+ 		t.expect(fs.isFile(LOGIC)).toBe(true)
+-		t.expect(fs.isDir("src/shared/Logic/Hiscores")).toBe(true)
++		t.expect(fs.isDir("../arcade/src/shared/Logic/Hiscores")).toBe(true)
+ 		local src = fs.readFile(LOGIC)
+ 		for _, word in { "game", "workspace", "Instance", "script", "Enum", "DataStore" } do
+ 			t.expect((string.find(src, `%f[%w_]{word}%f[^%w_]`))).toBe(nil)
+ 		end
+ 		t.expect((string.find(src, "os.date", 1, true))).toBe(nil)
+ 		t.expect((string.find(src, "os.time", 1, true))).toBe(nil)
+-		t.expect(string.find(src, 'ORDERED_STORE = "Hiscores"', 1, true) ~= nil).toBe(true)
+-		t.expect(string.find(src, 'COMPANION_STORE = "HiscoreEntries"', 1, true) ~= nil).toBe(true)
++		local names = Hiscores.names("")
++		t.expect(names.ordered).toBe("Hiscores")
++		t.expect(names.companion).toBe("HiscoreEntries")
+ 		t.expect(string.find(src, "LEVEL_CAP = 10000", 1, true) ~= nil).toBe(true)
+ 	end)
+ 
+@@ -231,7 +239,6 @@ return t.spec("f0024 module shape", function(it)
+ 				"OrderedList",
+ 				"HiscoresBeta",
+ 				"os.date",
+-				"FireClient",
+ 			}
+ 		do
+ 			t.expect((string.find(src, banned, 1, true))).toBe(nil)
+@@ -240,8 +247,8 @@ return t.spec("f0024 module shape", function(it)
+ 
+ 	it("two submits for one user id and run both drive, and the better one is stored", function()
+ 		local w = world()
+-		w.store.submit("7", "Ada", 50, 2, 1)
+-		w.store.submit("7", "Ada", 80, 3, 1)
++		w.store.submit("7", "Ada", 50, 2, 0, 1)
++		w.store.submit("7", "Ada", 80, 3, 0, 1)
+ 		t.expect(ordered(w, "all")["7"]).toBe(Hiscores.pack(80, 3))
+ 		t.expect((companion(w, "all")["7"] or {}).score).toBe(80)
+ 		t.expect(ordered(w, "day:2026-10-16")["7:2026-10-16"]).toBe(Hiscores.pack(80, 3))
+@@ -253,10 +260,10 @@ return t.spec("f0024 module shape", function(it)
+ 
+ 	it("the ordered write is drive's max: a higher value already stored stays", function()
+ 		local w = world()
+-		w.store.submit("9", "Old", 1, 1, 1)
++		w.store.submit("9", "Old", 1, 1, 0, 1)
+ 		-- another server's better run reached the ordered key first; its companion is not here yet
+ 		ordered(w, "all")["7"] = Hiscores.pack(8000, 1)
+-		w.store.submit("7", "Ada", 5000, 2, 1)
++		w.store.submit("7", "Ada", 5000, 2, 0, 1)
+ 		t.expect((companion(w, "all")["7"] or {}).score).toBe(5000)
+ 		t.expect(ordered(w, "all")["7"]).toBe(Hiscores.pack(8000, 1))
+ 		t.expect(ordered(w, "day:2026-10-16")["7:2026-10-16"]).toBe(Hiscores.pack(5000, 2))
+@@ -264,8 +271,8 @@ return t.spec("f0024 module shape", function(it)
+ 
+ 	it("a lower submit rewrites neither the row nor the ordered key", function()
+ 		local w = world()
+-		w.store.submit("7", "Ada", 50, 2, 1)
+-		w.store.submit("7", "Nope", 10, 9, 2)
++		w.store.submit("7", "Ada", 50, 2, 0, 1)
++		w.store.submit("7", "Nope", 10, 9, 0, 2)
+ 		t.expect((companion(w, "all")["7"] or {}).name).toBe("Ada")
+ 		t.expect((companion(w, "all")["7"] or {}).score).toBe(50)
+ 		t.expect(ordered(w, "all")["7"]).toBe(Hiscores.pack(50, 2))
+@@ -273,7 +280,7 @@ return t.spec("f0024 module shape", function(it)
+ 
+ 	it("stores are the shared names scoped by period, budgets are the modern request types", function()
+ 		local w = world()
+-		w.store.submit("7", "Ada", 50, 2, 1)
++		w.store.submit("7", "Ada", 50, 2, 0, 1)
+ 		local names: { string } = {}
+ 		for _, s in w.stores do
+ 			table.insert(names, `{s.name}|{s.scope}`)
+@@ -308,7 +315,7 @@ return t.spec("f0024 module shape", function(it)
+ 
+ 	it("each update is preceded by the read and write budgets of its own store", function()
+ 		local w = world()
+-		w.store.submit("7", "Ada", 50, 2, 1)
++		w.store.submit("7", "Ada", 50, 2, 0, 1)
+ 		local since: { [string]: boolean } = {}
+ 		local updates = 0
+ 		for _, entry in w.log do
+@@ -337,8 +344,8 @@ return t.spec("f0024 module shape", function(it)
+ 		local w = world()
+ 		t.expect(w.store.pending()).toBe(0)
+ 		w.hold = true
+-		w.store.submit("7", "Ada", 50, 2, 1)
+-		w.store.submit("8", "Bea", 40, 1, 1)
++		w.store.submit("7", "Ada", 50, 2, 0, 1)
++		w.store.submit("8", "Bea", 40, 1, 0, 1)
+ 		t.expect(w.store.pending()).toBe(2)
+ 		runNext(w)
+ 		t.expect(w.store.pending()).toBe(1)
+@@ -353,13 +360,13 @@ return t.spec("f0024 module shape", function(it)
+ 		function()
+ 			local w = world()
+ 			for i = 1, 30 do
+-				w.store.submit(tostring(100 + i), `P{i}`, 1000 + i, 1, 1)
++				w.store.submit(tostring(100 + i), `P{i}`, 1000 + i, 1, 0, 1)
+ 			end
+ 			w.sortedFailsAt = 10
+ 			table.clear(w.sizes)
+ 			table.clear(w.heard)
+ 			w.gets = 0
+-			w.store.submit("7", "Ada", 5000, 2, 1)
++			w.store.submit("7", "Ada", 5000, 2, 0, 1)
+ 			t.expect(w.sizes).toEqual({ 10, 50 })
+ 			t.expect(w.gets <= Hiscores.N).toBe(true)
+ 			t.expect(w.heard).toEqual({ { "7", 1, 1 } :: { any } })
+@@ -369,7 +376,7 @@ return t.spec("f0024 module shape", function(it)
+ 	it("no rank is heard when the board cannot be read, and the write still happens", function()
+ 		local w = world()
+ 		w.sortedFails = true
+-		w.store.submit("7", "Ada", 50, 2, 1)
++		w.store.submit("7", "Ada", 50, 2, 0, 1)
+ 		t.expect(ordered(w, "all")["7"]).toBe(Hiscores.pack(50, 2))
+ 		t.expect(#w.heard).toBe(0)
+ 	end)
+diff --git a/pickman/tests/acceptance/f0024/drive.spec.luau b/pickman/tests/acceptance/f0024/drive.spec.luau
+index 8541362..5281461 100644
+--- a/pickman/tests/acceptance/f0024/drive.spec.luau
++++ b/pickman/tests/acceptance/f0024/drive.spec.luau
+@@ -3,7 +3,7 @@
+ -- row it actually holds: commit for the companion, a max of the packed score for the ordered key. The doubles
+ -- here store whatever the transform returns and never do the policy themselves. A zero list budget still
+ -- reads the top.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ local FRI = 1792108800
+diff --git a/pickman/tests/acceptance/f0024/period.spec.luau b/pickman/tests/acceptance/f0024/period.spec.luau
+index 79a9d83..8f3f5ec 100644
+--- a/pickman/tests/acceptance/f0024/period.spec.luau
++++ b/pickman/tests/acceptance/f0024/period.spec.luau
+@@ -2,7 +2,7 @@
+ -- f0024 AC1: period keys are UTC calendar dates. The week starts on Monday. A local-time key fails
+ -- these instants on a machine whose zone is not UTC, and the module must not call os.date at all
+ -- (that half is adapter.spec, so a UTC CI host cannot hide a local os.date).
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ local SUN = 1792281600 -- 2026-10-18 00:00 UTC, Sunday
+diff --git a/pickman/tests/acceptance/f0024/replace.spec.luau b/pickman/tests/acceptance/f0024/replace.spec.luau
+index d710260..ef55ccd 100644
+--- a/pickman/tests/acceptance/f0024/replace.spec.luau
++++ b/pickman/tests/acceptance/f0024/replace.spec.luau
+@@ -1,7 +1,7 @@
+ --!strict
+ -- f0024 AC2: one row per user. It is replaced only by a strictly higher score, or the same score
+ -- with a strictly higher level. The stored name changes only when the row does.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ local FRI = 1792108800
+diff --git a/pickman/tests/acceptance/f0024/rows.spec.luau b/pickman/tests/acceptance/f0024/rows.spec.luau
+index 433a633..4228dcc 100644
+--- a/pickman/tests/acceptance/f0024/rows.spec.luau
++++ b/pickman/tests/acceptance/f0024/rows.spec.luau
+@@ -1,7 +1,7 @@
+ --!strict
+ -- f0024 AC3: the board is the real top N. A short page stays short, a duplicate key keeps the first
+ -- score, a higher level wins a tie only inside the page, and a hard-coded list cannot pass.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ local FRI = 1792108800
+@@ -121,7 +121,7 @@ return t.spec("f0024 top N rows", function(it)
+ 
+ 	it("lobby rows drop the user id and keep rank, name, score and level", function()
+ 		local rows: any = Hiscores.rows({ { { key = "3", score = 50 } } }, lookup, 10)
+-		local shown = Hiscores.lobbyRows(rows)
++		local shown = Hiscores.boardRows(rows)
+ 		t.expect(shown[1].rank).toBe(1)
+ 		t.expect(shown[1].name).toBe("Mid")
+ 		t.expect(shown[1].score).toBe(50)
+diff --git a/pickman/tests/acceptance/f0024/store.spec.luau b/pickman/tests/acceptance/f0024/store.spec.luau
+index c246732..6524a3d 100644
+--- a/pickman/tests/acceptance/f0024/store.spec.luau
++++ b/pickman/tests/acceptance/f0024/store.spec.luau
+@@ -1,7 +1,7 @@
+ --!strict
+ -- f0024 AC4: the fake keeps one row per user per board, N is 10, and store names have no
+ -- environment prefix. Page reads unpack the ordered value field, and use at most two page sizes.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local Lobby = require("@logic/Lobby")
+ local t = require("@tests/lib/t")
+ 
+@@ -17,8 +17,9 @@ return t.spec("f0024 in-memory store", function(it)
+ 		t.expect(Lobby.MAX_ROWS).toBe(10)
+ 		t.expect(Hiscores.N).toBe(10)
+ 		t.expect(Hiscores.N).toBe(Lobby.MAX_ROWS)
+-		t.expect(Hiscores.ORDERED_STORE).toBe("Hiscores")
+-		t.expect(Hiscores.COMPANION_STORE).toBe("HiscoreEntries")
++		local names = Hiscores.names("")
++		t.expect(names.ordered).toBe("Hiscores")
++		t.expect(names.companion).toBe("HiscoreEntries")
+ 	end)
+ 
+ 	it("scopes do not share a row, and one user is one row", function()
+@@ -91,10 +92,12 @@ return t.spec("f0024 in-memory store", function(it)
+ 
+ 	it("a rejected scope falls back to a global name with no beta or prod prefix", function()
+ 		t.expect(Hiscores.globalName("Hiscores", "day:2026-10-16")).toBe("Hiscores_day_2026_10_16")
+-		local ordered, scope = Hiscores.storeTarget("ordered", Hiscores.board("day", FRI), true)
++		local ordered, scope =
++			Hiscores.storeTarget(Hiscores.names(""), "ordered", Hiscores.board("day", FRI), true)
+ 		t.expect(ordered).toBe("Hiscores")
+ 		t.expect(scope).toBe("day:2026-10-16")
+-		local companion, globalScope = Hiscores.storeTarget("companion", Hiscores.board("week", SUN), false)
++		local companion, globalScope =
++			Hiscores.storeTarget(Hiscores.names(""), "companion", Hiscores.board("week", SUN), false)
+ 		t.expect(companion).toBe("HiscoreEntries_week_2026_10_12")
+ 		t.expect(globalScope).toBe("global")
+ 	end)
+diff --git a/pickman/tests/acceptance/f0025/leave.spec.luau b/pickman/tests/acceptance/f0025/leave.spec.luau
+index cbdea47..d3305ce 100644
+--- a/pickman/tests/acceptance/f0025/leave.spec.luau
++++ b/pickman/tests/acceptance/f0025/leave.spec.luau
+@@ -3,29 +3,34 @@
+ -- GameOver during that window still submits. The pause length is the classic 45, copied as a
+ -- number so Hiscores does not require Game.
+ local Game = require("@logic/Game")
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ return t.spec("f0025 disconnect window", function(it)
+ 	it("the window is the classic dying pause", function()
+ 		t.expect(Hiscores.LEAVE_STEPS).toBe(45)
+ 		t.expect(Hiscores.LEAVE_STEPS).toBe(Game.CLASSIC_CONFIG.dyingTicks)
+-		t.expect(Hiscores.leave(0, false)).toBe("keep")
+-		t.expect(Hiscores.leave(44, false)).toBe("keep")
+-		t.expect(Hiscores.leave(45, false)).toBe("drop")
+-		t.expect(Hiscores.leave(0, true)).toBe("drop")
++		t.expect(Hiscores.leave(0, false, Hiscores.LEAVE_STEPS)).toBe("keep")
++		t.expect(Hiscores.leave(44, false, Hiscores.LEAVE_STEPS)).toBe("keep")
++		t.expect(Hiscores.leave(45, false, Hiscores.LEAVE_STEPS)).toBe("drop")
++		t.expect(Hiscores.leave(0, true, Hiscores.LEAVE_STEPS)).toBe("drop")
+ 	end)
+ 
+ 	it("forty-four steps away is still in the server, and the next GameOver submits and drops", function()
+ 		local state = Hiscores.newRun()
+ 		for _ = 1, 44 do
+-			local nextState, sub = Hiscores.onStep(state, {}, false)
++			local nextState, sub = Hiscores.onStep(state, {}, false, Hiscores.LEAVE_STEPS)
+ 			t.expect(sub).toBe(nil)
+ 			t.expect(nextState.drop).toBe(false)
+ 			state = nextState
+ 		end
+ 		t.expect(state.waited).toBe(44)
+-		local over, sub: any = Hiscores.onStep(state, { { kind = "GameOver", score = 15, level = 3 } }, false)
++		local over, sub: any = Hiscores.onStep(
++			state,
++			{ { kind = "GameOver", score = 15, level = 3 } },
++			false,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(sub ~= nil).toBe(true)
+ 		t.expect(sub.score).toBe(15)
+ 		t.expect(sub.level).toBe(3)
+@@ -34,19 +39,24 @@ return t.spec("f0025 disconnect window", function(it)
+ 	end)
+ 
+ 	it("the first step away counts, coming back clears it, and a scoreless GameOver drops", function()
+-		local away, sub = Hiscores.onStep(Hiscores.newRun(), {}, false)
++		local away, sub = Hiscores.onStep(Hiscores.newRun(), {}, false, Hiscores.LEAVE_STEPS)
+ 		t.expect(sub).toBe(nil)
+ 		t.expect(away.waited).toBe(1)
+ 		t.expect(away.drop).toBe(false)
+-		local back, backSub = Hiscores.onStep(away, {}, true)
++		local back, backSub = Hiscores.onStep(away, {}, true, Hiscores.LEAVE_STEPS)
+ 		t.expect(backSub).toBe(nil)
+ 		t.expect(back.waited).toBe(0)
+ 		t.expect(back.drop).toBe(false)
+-		local dropped, missing = Hiscores.onStep(Hiscores.newRun(), { { kind = "GameOver" } }, false)
++		local dropped, missing =
++			Hiscores.onStep(Hiscores.newRun(), { { kind = "GameOver" } }, false, Hiscores.LEAVE_STEPS)
+ 		t.expect(missing).toBe(nil)
+ 		t.expect(dropped.drop).toBe(true)
+-		local quiet, ignored =
+-			Hiscores.onStep(Hiscores.newRun(), { { kind = "gameover", score = 5, level = 1 } }, false)
++		local quiet, ignored = Hiscores.onStep(
++			Hiscores.newRun(),
++			{ { kind = "gameover", score = 5, level = 1 } },
++			false,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(ignored).toBe(nil)
+ 		t.expect(quiet.drop).toBe(false)
+ 		t.expect(quiet.waited).toBe(1)
+diff --git a/pickman/tests/acceptance/f0025/run.spec.luau b/pickman/tests/acceptance/f0025/run.spec.luau
+index ed0c702..712cb03 100644
+--- a/pickman/tests/acceptance/f0025/run.spec.luau
++++ b/pickman/tests/acceptance/f0025/run.spec.luau
+@@ -1,7 +1,7 @@
+ --!strict
+ -- f0025 AC1: a run submits once, from the server's GameOver, using the adapter's run count.
+ -- A field on the event is not a run id. playAgain starts a new run that may submit again.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ return t.spec("f0025 one submit per run", function(it)
+@@ -23,8 +23,12 @@ return t.spec("f0025 one submit per run", function(it)
+ 		local state = Hiscores.newRun()
+ 		t.expect(state.run).toBe(1)
+ 		t.expect(state.drop).toBe(false)
+-		local nextState, sub: any =
+-			Hiscores.onStep(state, { { kind = "GameOver", score = 70, level = 2, run = 99 } }, true)
++		local nextState, sub: any = Hiscores.onStep(
++			state,
++			{ { kind = "GameOver", score = 70, level = 2, run = 99 } },
++			true,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(sub ~= nil).toBe(true)
+ 		t.expect(sub.run).toBe(1)
+ 		t.expect(sub.score).toBe(70)
+@@ -32,7 +36,12 @@ return t.spec("f0025 one submit per run", function(it)
+ 		t.expect(state.done[1]).toBe(nil)
+ 		t.expect(nextState.done[1]).toBe(true)
+ 		t.expect(nextState.waited).toBe(0)
+-		local _, second = Hiscores.onStep(nextState, { { kind = "GameOver", score = 999, level = 9 } }, true)
++		local _, second = Hiscores.onStep(
++			nextState,
++			{ { kind = "GameOver", score = 999, level = 9 } },
++			true,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(second).toBe(nil)
+ 	end)
+ 
+@@ -40,31 +49,48 @@ return t.spec("f0025 one submit per run", function(it)
+ 		local _, sub: any = Hiscores.onStep(Hiscores.newRun(), {
+ 			{ kind = "GameOver", score = 10, level = 1 },
+ 			{ kind = "GameOver", score = 99, level = 9 },
+-		}, true)
++		}, true, Hiscores.LEAVE_STEPS)
+ 		t.expect(sub.score).toBe(10)
+ 		t.expect(sub.level).toBe(1)
+ 		t.expect(sub.run).toBe(1)
+ 	end)
+ 
+ 	it("a missing score or a different kind does not submit", function()
+-		local _, missing = Hiscores.onStep(Hiscores.newRun(), { { kind = "GameOver" } }, true)
++		local _, missing =
++			Hiscores.onStep(Hiscores.newRun(), { { kind = "GameOver" } }, true, Hiscores.LEAVE_STEPS)
+ 		t.expect(missing).toBe(nil)
+-		local _, other =
+-			Hiscores.onStep(Hiscores.newRun(), { { kind = "Intent", score = 99999, level = 1 } }, true)
++		local _, other = Hiscores.onStep(
++			Hiscores.newRun(),
++			{ { kind = "Intent", score = 99999, level = 1 } },
++			true,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(other).toBe(nil)
+-		local _, lower =
+-			Hiscores.onStep(Hiscores.newRun(), { { kind = "gameover", score = 5, level = 1 } }, true)
++		local _, lower = Hiscores.onStep(
++			Hiscores.newRun(),
++			{ { kind = "gameover", score = 5, level = 1 } },
++			true,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(lower).toBe(nil)
+ 	end)
+ 
+ 	it("two fresh runs for one player both submit run 1: the dedupe dies with the run state", function()
+-		local first, a: any =
+-			Hiscores.onStep(Hiscores.newRun(), { { kind = "GameOver", score = 40, level = 1 } }, false)
++		local first, a: any = Hiscores.onStep(
++			Hiscores.newRun(),
++			{ { kind = "GameOver", score = 40, level = 1 } },
++			false,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(a ~= nil).toBe(true)
+ 		t.expect(a.run).toBe(1)
+ 		t.expect(first.drop).toBe(true)
+-		local _, b: any =
+-			Hiscores.onStep(Hiscores.newRun(), { { kind = "GameOver", score = 90, level = 3 } }, true)
++		local _, b: any = Hiscores.onStep(
++			Hiscores.newRun(),
++			{ { kind = "GameOver", score = 90, level = 3 } },
++			true,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(b ~= nil).toBe(true)
+ 		t.expect(b.run).toBe(1)
+ 		t.expect(b.score).toBe(90)
+@@ -72,20 +98,33 @@ return t.spec("f0025 one submit per run", function(it)
+ 	end)
+ 
+ 	it("a successful play again is a new run, and a failed one is the same state", function()
+-		local done =
+-			Hiscores.onStep(Hiscores.newRun(), { { kind = "GameOver", score = 70, level = 2 } }, true)
++		local done = Hiscores.onStep(
++			Hiscores.newRun(),
++			{ { kind = "GameOver", score = 70, level = 2 } },
++			true,
++			Hiscores.LEAVE_STEPS
++		)
+ 		local moved = Hiscores.onAgain(done, true)
+ 		t.expect(moved.run).toBe(2)
+ 		t.expect(moved == done).toBe(false)
+-		local afterThird, third: any =
+-			Hiscores.onStep(moved, { { kind = "GameOver", score = 5, level = 1 } }, true)
++		local afterThird, third: any = Hiscores.onStep(
++			moved,
++			{ { kind = "GameOver", score = 5, level = 1 } },
++			true,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(third ~= nil).toBe(true)
+ 		t.expect(third.run).toBe(2)
+ 		t.expect(third.score).toBe(5)
+ 		local stayed = Hiscores.onAgain(afterThird, false)
+ 		t.expect(stayed.run).toBe(2)
+ 		t.expect(stayed).toBe(afterThird)
+-		local _, repeatOver = Hiscores.onStep(stayed, { { kind = "GameOver", score = 8, level = 1 } }, true)
++		local _, repeatOver = Hiscores.onStep(
++			stayed,
++			{ { kind = "GameOver", score = 8, level = 1 } },
++			true,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(repeatOver).toBe(nil)
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/f0025/sessions.spec.luau b/pickman/tests/acceptance/f0025/sessions.spec.luau
+index 6c42161..315698a 100644
+--- a/pickman/tests/acceptance/f0025/sessions.spec.luau
++++ b/pickman/tests/acceptance/f0025/sessions.spec.luau
+@@ -8,7 +8,7 @@
+ -- c0650: the Logic prefix, the remotes folder and the server entry (Main, or f0568's init module, which starts Sessions
+ -- with Submits and the host's admission, f0568 R6) follow Pickman's layout (tests/lib/layout.luau), before and after
+ -- f0568.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local Maze = require("@logic/Maze")
+ local Session = require("@logic/Session")
+ local fs = require("@lune/fs")
+@@ -213,7 +213,19 @@ local function world(runs: string): World
+ 				return w.drives
+ 			end,
+ 		}
+-		w.mod.start(load(SUBMITS, { [LOGIC .. "Hiscores"] = Hiscores, ["./HiscoreStore"] = store }))
++		local boardsModule = {
++			open = function(prefix: string): any
++				assert(prefix == "", `expected pickman prefix "", got {prefix}`)
++				return store
++			end,
++		}
++		w.mod.start(load(SUBMITS, {
++			["@game/ReplicatedStorage/Arcade/Logic/Hiscores"] = Hiscores,
++			["@game/ReplicatedStorage/Arcade/HiscoreGames"] = {
++				pickman = { prefix = "", progress = "Level" },
++			},
++			["@game/ServerStorage/Arcade/Boards"] = boardsModule,
++		}))
+ 	else
+ 		w.mod.start()
+ 	end
+@@ -505,13 +517,13 @@ return t.spec("f0025 Sessions wiring", function(it)
+ 			w.script[s1] = gameOverAt(3, 70, 2)
+ 			frames(w, 6)
+ 			t.expect(#w.submits).toBe(1)
+-			t.expect(w.submits[1]).toEqual({ "1", "Ada", 70, 2, 1 } :: { any })
++			t.expect(w.submits[1]).toEqual({ "1", "Ada", 70, 2, 0, 1 } :: { any })
+ 			t.expect(w.steps[s1]).toBe(6)
+ 			t.expect(snapshots(w, p1)).toBe(6)
+ 			local p2 = join(w, 2, "", "Bob")
+ 			w.script[w.made[2]] = gameOverAt(1, 5, 1)
+ 			frame(w, ONE)
+-			t.expect(w.submits[2]).toEqual({ "2", "Bob", 5, 1, 1 } :: { any })
++			t.expect(w.submits[2]).toEqual({ "2", "Bob", 5, 1, 0, 1 } :: { any })
+ 			t.expect(snapshots(w, p2)).toBe(1)
+ 		end
+ 	)
+@@ -542,7 +554,7 @@ return t.spec("f0025 Sessions wiring", function(it)
+ 		leave(w, p1)
+ 		frames(w, 20)
+ 		t.expect(#w.submits).toBe(1)
+-		t.expect(w.submits[1]).toEqual({ "1", "Ada", 900, 4, 1 } :: { any })
++		t.expect(w.submits[1]).toEqual({ "1", "Ada", 900, 4, 0, 1 } :: { any })
+ 		t.expect(w.steps[s1]).toBe(12)
+ 	end)
+ 
+@@ -559,8 +571,8 @@ return t.spec("f0025 Sessions wiring", function(it)
+ 		w.script[s2] = gameOverAt(5, 120, 1)
+ 		frames(w, 6)
+ 		t.expect(#w.submits).toBe(2)
+-		t.expect(w.submits[1]).toEqual({ "1", "Ada", 300, 2, 1 } :: { any })
+-		t.expect(w.submits[2]).toEqual({ "1", "Ada", 120, 1, 1 } :: { any })
++		t.expect(w.submits[1]).toEqual({ "1", "Ada", 300, 2, 0, 1 } :: { any })
++		t.expect(w.submits[2]).toEqual({ "1", "Ada", 120, 1, 0, 1 } :: { any })
+ 		t.expect(snapshots(w, again)).toBe(6)
+ 	end)
+ 
+@@ -605,7 +617,7 @@ return t.spec("f0025 Sessions wiring", function(it)
+ 			t.expect(closed(co)).toBe(false)
+ 			frame(w, ONE)
+ 			tick(w, 0.25)
+-			t.expect(w.submits[1]).toEqual({ "1", "Ada", 640, 3, 1 } :: { any })
++			t.expect(w.submits[1]).toEqual({ "1", "Ada", 640, 3, 0, 1 } :: { any })
+ 			t.expect(closed(co)).toBe(false)
+ 			tick(w, 1)
+ 			t.expect(closed(co)).toBe(false)
+diff --git a/pickman/tests/acceptance/f0026/adapters.spec.luau b/pickman/tests/acceptance/f0026/adapters.spec.luau
+index 3a8a5d8..9287f1e 100644
+--- a/pickman/tests/acceptance/f0026/adapters.spec.luau
++++ b/pickman/tests/acceptance/f0026/adapters.spec.luau
+@@ -7,7 +7,7 @@
+ -- specs pin them.
+ -- c0650: the game's remotes (in its project file and under the stub ReplicatedStorage) and its entries (Main, or
+ -- f0568's init modules) are where Pickman's layout keeps them (tests/lib/layout.luau), before and after f0568.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local LobbyModule = require("@logic/Lobby")
+ local Travel = require("@arcade/Logic/Travel")
+ local fs = require("@lune/fs")
+@@ -322,7 +322,7 @@ local function boards(): BoardsWorld
+ 		ReplicatedStorage = storage,
+ 		DataStoreService = dataStores,
+ 		Players = { PlayerRemoving = removing },
+-	}, { [LOGIC .. "Hiscores"] = Hiscores })
++	}, { ["@game/ReplicatedStorage/Arcade/Logic/Hiscores"] = Hiscores })
+ 	env.os = {
+ 		time = function(): number
+ 			return w.now
+@@ -369,7 +369,12 @@ local function boards(): BoardsWorld
+ 			end
+ 		end,
+ 	}
+-	load("src/lobby/server/Boards.luau", env).start()
++	local arcadeBoards = load("../arcade/src/server/Boards.luau", env)
++	local wrapperEnv = plainEnv({ ReplicatedStorage = storage }, {
++		["@game/ServerStorage/Arcade/Boards"] = arcadeBoards,
++		["@game/ReplicatedStorage/Arcade/HiscoreGames"] = { pickman = { prefix = "", progress = "Level" } },
++	})
++	load("src/lobby/server/Boards.luau", wrapperEnv).start()
+ 	w.remote = storage.Remotes:FindFirstChild("Board")
+ 	return w
+ end
+@@ -486,9 +491,15 @@ local function ranks(): Ranks
+ 		return r.players[id]
+ 	end
+ 	local env = plainEnv({ Players = playersService, ReplicatedStorage = storage }, {
+-		["./HiscoreStore"] = {
+-			listen = function(fn: (string, number, number) -> ())
+-				r.heard = fn
++		["@game/ReplicatedStorage/Arcade/HiscoreGames"] = { pickman = { prefix = "", progress = "Level" } },
++		["@game/ServerStorage/Arcade/Boards"] = {
++			open = function(prefix: string): any
++				assert(prefix == "", `expected pickman prefix "", got {prefix}`)
++				return {
++					listen = function(fn: (string, number, number) -> ())
++						r.heard = fn
++					end,
++				}
+ 			end,
+ 		},
+ 	})
+@@ -525,7 +536,12 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 		local boardsAt = string.find(main, "Boards", 1, true)
+ 		t.expect(startsAt ~= nil and boardsAt ~= nil and startsAt < boardsAt).toBe(true)
+ 		t.expect(fs.isFile("src/lobby/server/Boards.luau")).toBe(true)
+-		local src = stripped("src/lobby/server/Boards.luau")
++		local wrapper = stripped("src/lobby/server/Boards.luau")
++		t.expect(string.find(wrapper, "ArcadeBoards.open", 1, true) ~= nil).toBe(true)
++		for _, banned in { "SetAsync", "UpdateAsync", "HiscoreStore", "AdvanceToNextPage" } do
++			t.expect((string.find(wrapper, banned, 1, true))).toBe(nil)
++		end
++		local src = stripped("../arcade/src/server/Boards.luau")
+ 		for _, needle in
+ 			{
+ 				"Hiscores.boardId",
+@@ -537,7 +553,7 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 		do
+ 			t.expect(string.find(src, needle, 1, true) ~= nil).toBe(true)
+ 		end
+-		for _, banned in { "SetAsync", "UpdateAsync", "HiscoreStore", "AdvanceToNextPage" } do
++		for _, banned in { "SetAsync", "HiscoreStore", "AdvanceToNextPage" } do
+ 			t.expect((string.find(src, banned, 1, true))).toBe(nil)
+ 		end
+ 	end)
+@@ -578,8 +594,8 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 		local healthy = w.answers(p1)[2]
+ 		t.expect(healthy[1]).toBe("all")
+ 		t.expect(healthy[2]).toEqual({
+-			{ rank = 1, name = "Bea", score = 80, level = 3 },
+-			{ rank = 2, name = "Ada", score = 50, level = 2 },
++			{ rank = 1, name = "Bea", score = 80, level = 3, revives = 0 },
++			{ rank = 2, name = "Ada", score = 50, level = 2, revives = 0 },
+ 		})
+ 		t.expect(healthy[3]).toBe(2)
+ 		t.expect(healthy[4]).toBe(false)
+@@ -663,7 +679,7 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 		function()
+ 			local w = boards()
+ 			seed(w)
+-			w.openFails = 1
++			w.openFails = 2
+ 			local p1, p2, p9 = player(1), player(2), player(9)
+ 			w.ask(p1, "all")
+ 			t.expect(four(w.answers(p1))).toEqual({ { "all", {}, nil, true } :: { any } })
+@@ -703,7 +719,7 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 			v.companion.all["2"] = nil
+ 			v.ask(p1, "all")
+ 			t.expect(four(v.answers(p1))).toEqual({
+-				{ "all", { { rank = 1, name = "Ada", score = 50, level = 2 } }, 1, false } :: { any },
++				{ "all", { { rank = 1, name = "Ada", score = 50, level = 2, revives = 0 } }, 1, false } :: { any },
+ 			})
+ 		end
+ 	)
+@@ -723,7 +739,7 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 			t.expect(#w.answers(p1)).toBe(1)
+ 			t.expect(#w.answers(p2)).toBe(0)
+ 			-- nothing is keyed by player, so nothing can outlive a visitor
+-			local src = stripped("src/lobby/server/Boards.luau")
++			local src = stripped("../arcade/src/server/Boards.luau")
+ 			t.expect((string.find(src, "lastFetch", 1, true))).toBe(nil)
+ 			t.expect((string.find(src, "%[%s*player%s*%]%s*="))).toBe(nil)
+ 		end
+@@ -741,7 +757,7 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 		t.expect(w.answers(p2)[1][4]).toBe(false)
+ 		t.expect(w.answers(p2)[2]).toEqual({
+ 			"day",
+-			{ { rank = 1, name = "Bea", score = 80, level = 3 } },
++			{ { rank = 1, name = "Bea", score = 80, level = 3, revives = 0 } },
+ 			1,
+ 			false,
+ 		} :: { any })
+@@ -771,7 +787,8 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 			t.expect(ordereds >= 1).toBe(true)
+ 			-- c0128: the per-player companion store is still read
+ 			t.expect(table.find(w.opens, "companion|HiscoreEntries|all") ~= nil).toBe(true)
+-			local name, scope = Hiscores.storeTarget("companion", Hiscores.board("all", FRI), true)
++			local name, scope =
++				Hiscores.storeTarget(Hiscores.names(""), "companion", Hiscores.board("all", FRI), true)
+ 			t.expect(`companion|{name}|{scope}`).toBe("companion|HiscoreEntries|all")
+ 		end
+ 	)
+@@ -823,8 +840,8 @@ return t.spec("f0026 adapter boundaries", function(it)
+ 			v.remotes.Board.OnClientEvent:fire(
+ 				"all",
+ 				rowsOf(
+-					{ rank = 1, name = "Bea", score = 80, level = 3 },
+-					{ rank = 2, name = "Ada", score = 50, level = 2 }
++					{ rank = 1, name = "Bea", score = 80, level = 3, revives = 0 },
++					{ rank = 2, name = "Ada", score = 50, level = 2, revives = 0 }
+ 				),
+ 				2,
+ 				false
+diff --git a/pickman/tests/acceptance/f0026/endtoend.spec.luau b/pickman/tests/acceptance/f0026/endtoend.spec.luau
+index 3526e26..17724fe 100644
+--- a/pickman/tests/acceptance/f0026/endtoend.spec.luau
++++ b/pickman/tests/acceptance/f0026/endtoend.spec.luau
+@@ -2,7 +2,7 @@
+ -- f0026 AC5: one server submit shows on the all-time panel and the day board, and the rank line
+ -- names that run once. A second GameOver in the run does not submit again.
+ local Flow = require("@logic/Flow")
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local Lobby = require("@logic/Lobby")
+ local t = require("@tests/lib/t")
+ 
+@@ -32,14 +32,14 @@ return t.spec("f0026 score reaches the lobby", function(it)
+ 		t.expect(wrote.all).toBe(true)
+ 		t.expect(wrote.day).toBe(true)
+ 		t.expect(wrote.week).toBe(true)
+-		local allRows = Hiscores.lobbyRows(Hiscores.top(store, "all", FRI))
++		local allRows = Hiscores.boardRows(Hiscores.top(store, "all", FRI))
+ 		local all = (Lobby :: any).boardPanel(allRows, "all")
+ 		t.expect(all.title).toBe("HISCORES")
+ 		t.expect(#all.rows).toBe(1)
+ 		t.expect(all.rows[1].name).toBe("Ada")
+ 		t.expect(all.rows[1].score).toBe(50)
+ 		t.expect(all.rows[1].level).toBe(2)
+-		local dayRows = Hiscores.lobbyRows(Hiscores.top(store, "day", FRI))
++		local dayRows = Hiscores.boardRows(Hiscores.top(store, "day", FRI))
+ 		local day = (Lobby :: any).boardPanel(dayRows, "day")
+ 		t.expect(day.title).toBe("TODAY")
+ 		t.expect(day.rows[1].score).toBe(50)
+@@ -54,11 +54,17 @@ return t.spec("f0026 score reaches the lobby", function(it)
+ 		local state, sub: any = Hiscores.onStep(
+ 			Hiscores.newRun(),
+ 			{ { kind = "GameOver", score = 50, level = 2, run = 99 } },
+-			true
++			true,
++			Hiscores.LEAVE_STEPS
+ 		)
+ 		t.expect(sub.run).toBe(1)
+ 		t.expect(sub.score).toBe(50)
+-		local _, again = Hiscores.onStep(state, { { kind = "GameOver", score = 80, level = 3 } }, true)
++		local _, again = Hiscores.onStep(
++			state,
++			{ { kind = "GameOver", score = 80, level = 3 } },
++			true,
++			Hiscores.LEAVE_STEPS
++		)
+ 		t.expect(again).toBe(nil)
+ 		local store = Hiscores.fake()
+ 		Hiscores.submit(store, { name = "Ada", userId = "7", score = sub.score, level = sub.level }, FRI)
+@@ -74,7 +80,7 @@ return t.spec("f0026 score reaches the lobby", function(it)
+ 		t.expect(
+ 			upToLevel(
+ 				(Lobby :: any).lines(
+-					(Lobby :: any).boardPanel(Hiscores.lobbyRows(Hiscores.top(store, "all", FRI)), "all"),
++					(Lobby :: any).boardPanel(Hiscores.boardRows(Hiscores.top(store, "all", FRI)), "all"),
+ 					rank
+ 				),
+ 				"> 1 Ada 50 2"
+diff --git a/pickman/tests/acceptance/f0026/read.spec.luau b/pickman/tests/acceptance/f0026/read.spec.luau
+index ebf552d..27c976e 100644
+--- a/pickman/tests/acceptance/f0026/read.spec.luau
++++ b/pickman/tests/acceptance/f0026/read.spec.luau
+@@ -1,7 +1,7 @@
+ --!strict
+ -- f0026 AC3: the lobby asks for a board id, never a score. A fresh cache is shared. A stale cache
+ -- refetches, a failed fetch does not wipe the rows, and a failing board waits longer each time. Time is a parameter.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ local FRI = 1792108800
+diff --git a/pickman/tests/acceptance/f0126/views.spec.luau b/pickman/tests/acceptance/f0126/views.spec.luau
+index 61f6962..7773459 100644
+--- a/pickman/tests/acceptance/f0126/views.spec.luau
++++ b/pickman/tests/acceptance/f0126/views.spec.luau
+@@ -16,7 +16,6 @@ local Blaster = require("@logic/Blaster")
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Ghosts = require("@logic/Ghosts")
+-local Hiscores = require("@logic/Hiscores")
+ local Hop = require("@logic/Hop")
+ local Hud = require("@logic/Hud")
+ local Levels = require("@logic/Levels")
+@@ -52,7 +51,6 @@ local LOGIC: { [string]: any } = {
+ 	Flow = Flow,
+ 	Game = Game,
+ 	Ghosts = Ghosts,
+-	Hiscores = Hiscores,
+ 	Hop = Hop,
+ 	Hud = Hud,
+ 	Levels = Levels,
+diff --git a/pickman/tests/acceptance/f0145/lives.spec.luau b/pickman/tests/acceptance/f0145/lives.spec.luau
+index 180b9db..611218f 100644
+--- a/pickman/tests/acceptance/f0145/lives.spec.luau
++++ b/pickman/tests/acceptance/f0145/lives.spec.luau
+@@ -1,10 +1,9 @@
+ --!strict
+--- f0145 AC3: the hiscore shows how many lives a run spent. The game over carries the lives the run lost (every death,
+--- continues included); Hiscores takes them into the run's submission, the stored row and the rows read back, as
+--- `lives` (a whole number >= 1; anything else, or a row stored before lives were kept, is nil). Narrowed by c0380:
+--- f0186 replaces the lives on the boards with the revives a run used, so the lobby's panel is pinned only for what
+--- both show, each row's rank, name, score and level first and no lives mark on a row without lives.
+-local Hiscores = require("@logic/Hiscores")
++-- f0145 AC3: the hiscore shows how many lives a run spent. Narrowed by c0380 (f0186 replaces lives on the boards
++-- with revives) and by c0198 (arcade's Hiscores, f0197, drops the stored lives field entirely in favour of revives,
++-- 0 for none). The lobby's panel still keeps each row's rank, name, score and level first and no lives mark on a
++-- row without lives.
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local Lobby = require("@logic/Lobby")
+ local t = require("@tests/lib/t")
+ 
+@@ -28,53 +27,48 @@ local function upToLevel(text: any, want: string): any
+ end
+ 
+ return t.spec("f0145 lives spent on the hiscore rows", function(it)
+-	it("Hiscores.lives keeps a whole count of at least one and nothing else", function()
+-		t.expect(Hiscores.lives(3)).toBe(3)
+-		t.expect(Hiscores.lives(7)).toBe(7)
+-		for _, bad in { 0, -1, 2.5, 0 / 0, math.huge, "3", true } :: { any } do
+-			t.expect(Hiscores.lives(bad)).toBe(nil)
++	it("arcade Hiscores keeps revives (0 for none) in place of lives", function()
++		t.expect(Hiscores.revivesOf(3)).toBe(3)
++		t.expect(Hiscores.revivesOf(0)).toBe(0)
++		for _, bad in { -1, 2.5, 0 / 0, math.huge, "3", true } :: { any } do
++			t.expect(Hiscores.revivesOf(bad)).toBe(0)
+ 		end
+-		t.expect(Hiscores.lives(nil)).toBe(nil)
++		t.expect(Hiscores.revivesOf(nil)).toBe(0)
+ 	end)
+ 
+-	it("a game over's lives go into the run's submission", function()
++	it("a game over submission carries score, level, run and revives (0 when absent)", function()
+ 		local _, sub = Hiscores.onStep(
+ 			Hiscores.newRun(),
+-			{ { kind = "GameOver", score = 900, level = 2, lives = 6 } },
+-			true
++			{ { kind = "GameOver", score = 900, level = 2, lives = 6 } :: any },
++			true,
++			Hiscores.LEAVE_STEPS
+ 		)
+ 		t.expect(sub ~= nil).toBe(true)
+-		t.expect((sub :: Hiscores.Submission).lives).toBe(6)
+-		local _, old =
+-			Hiscores.onStep(Hiscores.newRun(), { { kind = "GameOver", score = 900, level = 2 } }, true)
+-		t.expect((old :: Hiscores.Submission).lives).toBe(nil)
++		t.expect((sub :: Hiscores.Submission).revives).toBe(0)
++		t.expect((sub :: any).lives).toBe(nil)
+ 	end)
+ 
+-	it("a stored row keeps the attempt's lives, and the rows read back carry them", function()
++	it("a stored row carries revives and drops lives", function()
+ 		local store = Hiscores.fake()
+-		Hiscores.submit(store, { name = "Ada", userId = "7", level = 3, score = 800, lives = 6 }, NOW)
++		Hiscores.submit(store, { name = "Ada", userId = "7", level = 3, score = 800, revives = 2 }, NOW)
+ 		Hiscores.submit(store, { name = "Bea", userId = "2", level = 1, score = 600 }, NOW)
+ 		local rows = Hiscores.top(store, "all", NOW)
+ 		t.expect(#rows).toBe(2)
+ 		t.expect(rows[1].name).toBe("Ada")
+-		t.expect(rows[1].lives).toBe(6)
+-		t.expect(rows[2].lives).toBe(nil) -- a run without lives (an older build) shows none
+-		t.expect(Hiscores.lobbyRows(rows)[1].lives).toBe(6)
++		t.expect(rows[1].revives).toBe(2)
++		t.expect(rows[2].revives).toBe(0)
++		t.expect(Hiscores.boardRows(rows)[1].revives).toBe(2)
+ 	end)
+ 
+-	it("a broken lives value is stored and read as nothing, never as a count", function()
+-		local made =
+-			Hiscores.commit(nil, { name = "Ada", userId = "7", level = 3, score = 800, lives = 0 / 0 } :: any)
+-		t.expect(made ~= nil).toBe(true)
+-		t.expect((made :: Hiscores.Companion).lives).toBe(nil)
++	it("a broken revives value is read as zero, never as a count", function()
+ 		local rows = Hiscores.rows(
+ 			{ { { key = "7", score = 800 } } },
+ 			function(): (Hiscores.Companion?, string?)
+-				return { name = "Ada", userId = "7", level = 3, score = 800, lives = "6" } :: any, nil
++				return { name = "Ada", userId = "7", level = 3, score = 800, revives = "6" } :: any, nil
+ 			end,
+ 			Hiscores.N
+ 		)
+-		t.expect((rows :: { Hiscores.Row })[1].lives).toBe(nil)
++		t.expect((rows :: { Hiscores.Row })[1].revives).toBe(0)
+ 	end)
+ 
+ 	it(
+diff --git a/pickman/tests/acceptance/f0145/runs.spec.luau b/pickman/tests/acceptance/f0145/runs.spec.luau
+index 7386008..2c11d8a 100644
+--- a/pickman/tests/acceptance/f0145/runs.spec.luau
++++ b/pickman/tests/acceptance/f0145/runs.spec.luau
+@@ -6,7 +6,7 @@
+ -- real source writes a submit's lives into the stored row.
+ -- c0650: the adapters are found in the server folder of Pickman's layout (tests/lib/layout.luau), their Logic is
+ -- required by the layout's prefix and their remotes found where the layout keeps them, before and after f0568.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local Session = require("@logic/Session")
+ local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
+@@ -27,7 +27,8 @@ end
+ local PICKMAN = layout.get()
+ local SESSIONS = sourceAt(layout.under(PICKMAN.server, "Sessions"))
+ local SUBMITS = sourceAt(layout.under(PICKMAN.server, "Submits"))
+-local HISCORE_STORE = sourceAt(layout.under(PICKMAN.server, "HiscoreStore"))
++local BOARDS = sourceAt({ "ServerStorage", "Arcade", "Boards" })
++local NAMES = Hiscores.names("")
+ 
+ type Signal = { Connect: (any, (...any) -> ()) -> (), fire: (...any) -> () }
+ local function signal(): Signal
+@@ -93,8 +94,19 @@ local function run(): Run
+ 			BindToClose = function() end,
+ 		},
+ 		require = function(spec: string): any
+-			if spec == "./HiscoreStore" then
+-				return recorder
++			if spec == "@game/ServerStorage/Arcade/Boards" then
++				return {
++					open = function(prefix: string): any
++						assert(prefix == "", `expected pickman prefix "", got {prefix}`)
++						return recorder
++					end,
++				}
++			end
++			if spec == "@game/ReplicatedStorage/Arcade/HiscoreGames" then
++				return { pickman = { prefix = "", progress = "Level" } }
++			end
++			if spec == "@game/ReplicatedStorage/Arcade/Logic/Hiscores" then
++				return Hiscores
+ 			end
+ 			return logic(spec)
+ 		end,
+@@ -149,7 +161,8 @@ return t.spec("f0145 a run's end reaches the hiscore", function(it)
+ 		r.leave()
+ 		r.step(Hiscores.LEAVE_STEPS)
+ 		t.expect(#r.submits).toBe(1)
+-		t.expect(r.submits[1][6]).toBe(3)
++		t.expect(r.submits[1][5]).toBe(0)
++		t.expect(r.submits[1][6]).toBe(1)
+ 	end)
+ 
+ 	it("a player who leaves in an open offer is submitted once, with the lives lost", function()
+@@ -165,7 +178,8 @@ return t.spec("f0145 a run's end reaches the hiscore", function(it)
+ 		r.leave()
+ 		r.step(Hiscores.LEAVE_STEPS)
+ 		t.expect(#r.submits).toBe(1)
+-		t.expect(r.submits[1][6]).toBe(3)
++		t.expect(r.submits[1][5]).toBe(0)
++		t.expect(r.submits[1][6]).toBe(1)
+ 	end)
+ 
+ 	it("a player who leaves in a held offer (a purchase screen open) is submitted once", function()
+@@ -181,18 +195,20 @@ return t.spec("f0145 a run's end reaches the hiscore", function(it)
+ 		r.leave()
+ 		r.step(Hiscores.LEAVE_STEPS)
+ 		t.expect(#r.submits).toBe(1)
+-		t.expect(r.submits[1][6]).toBe(3)
++		t.expect(r.submits[1][5]).toBe(0)
++		t.expect(r.submits[1][6]).toBe(1)
+ 	end)
+ 
+ 	it("HiscoreStore's real source writes a submit's lives into the stored row", function()
+ 		local rows: { any } = {}
+ 		local services: { [string]: any } = {
++			Players = { PlayerRemoving = { Connect = function() end } },
+ 			DataStoreService = {
+ 				GetDataStore = function(_: any, name: string, _scope: string?): any
+ 					return {
+ 						UpdateAsync = function(_: any, _key: string, fn: (any) -> any): any
+ 							local made = fn(nil)
+-							if name == Hiscores.COMPANION_STORE then
++							if name == NAMES.companion then
+ 								table.insert(rows, made)
+ 							end
+ 							return made
+@@ -245,13 +261,20 @@ return t.spec("f0145 a run's end reaches the hiscore", function(it)
+ 					return 0
+ 				end,
+ 			},
+-			require = logic,
++			require = function(spec: string): any
++				if spec == "@game/ReplicatedStorage/Arcade/Logic/Hiscores" then
++					return Hiscores
++				end
++				return logic(spec)
++			end,
+ 		}
+-		local store = luau.load(HISCORE_STORE, { environment = env, debugName = "HiscoreStore" })() :: any
+-		store.submit("7", "Ada", 800, 3, 1, 6)
++		local boards = luau.load(BOARDS, { environment = env, debugName = "Boards" })() :: any
++		local store = boards.open("")
++		store.submit("7", "Ada", 800, 3, 0, 1)
+ 		t.expect(#rows >= 1).toBe(true)
+ 		for _, row in rows do
+-			t.expect(row.lives).toBe(6)
++			t.expect(row.revives).toBe(0)
++			t.expect(row.lives).toBe(nil)
+ 		end
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/f0145/top.spec.luau b/pickman/tests/acceptance/f0145/top.spec.luau
+index 2c6b60f..197f0c3 100644
+--- a/pickman/tests/acceptance/f0145/top.spec.luau
++++ b/pickman/tests/acceptance/f0145/top.spec.luau
+@@ -1,10 +1,8 @@
+ --!strict
+--- f0145 AC7 (runs once d0124, which f0145 depends on, has landed): d0124's all-time top-10 list of runs shows the lives
+--- each run spent too. Hiscores.topRun takes the attempt's lives into the run's entry, Hiscores.bestRun the row's into
+--- a merged best, and Hiscores.topRows the entry's into the lobby's rows; a run without them (stored before f0145) has
+--- none. Narrowed by c0380: f0186 replaces the lives on the boards with the revives a run used, so the lobby's rows
+--- read from the list are pinned only for what both show, each row's rank, name, score and level first, in order.
+-local Hiscores = require("@logic/Hiscores")
++-- f0145 AC7: d0124's all-time top-10 list of runs. Narrowed by c0380 (f0186 replaces lives on the boards with
++-- revives) and by c0198 (arcade's Hiscores, f0197, drops the stored lives field in favour of revives, 0 for none).
++-- The lobby's rows read from the list keep each row's rank, name, score and level first, in order.
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local Lobby = require("@logic/Lobby")
+ local t = require("@tests/lib/t")
+ 
+@@ -29,32 +27,35 @@ end
+ 
+ return t.spec("f0145 lives spent on the top-10 list", function(it)
+ 	it(
+-		"a run's entry on the list carries its lives; the lobby's rows read from the list keep its order",
++		"a run's entry on the list carries its revives; the lobby's rows read from the list keep its order",
+ 		function()
+ 			local run = Hiscores.topRun(
+-				{ name = "Ada", userId = "7", level = 3, score = 800, lives = 6 },
++				{ name = "Ada", userId = "7", level = 3, score = 800, revives = 2 },
+ 				NOW,
+ 				1,
+ 				"s"
+ 			)
+ 			t.expect(run ~= nil).toBe(true)
+-			t.expect((run :: Hiscores.TopRun).lives).toBe(6)
++			t.expect((run :: Hiscores.TopRun).revives).toBe(2)
+ 			local plain = Hiscores.topRun({ name = "Bea", userId = "2", level = 1, score = 600 }, NOW, 1, "s")
+-			t.expect((plain :: Hiscores.TopRun).lives).toBe(nil)
++			t.expect((plain :: Hiscores.TopRun).revives).toBe(0)
+ 			local list = (
+ 				Hiscores.addRun((Hiscores.addRun({}, run :: Hiscores.TopRun)), plain :: Hiscores.TopRun)
+ 			)
+ 			local rows = Hiscores.topRows(list) :: { Hiscores.Row }
+-			t.expect(rows[1].lives).toBe(6)
+-			t.expect(rows[2].lives).toBe(nil)
++			t.expect(rows[1].revives).toBe(2)
++			t.expect(rows[2].revives).toBe(0)
+ 			t.expect(
+-				upToLevel(Lobby.lines(Lobby.panel(Hiscores.lobbyRows(rows))), "1 Ada 800 3\n2 Bea 600 1")
++				upToLevel(
++					Lobby.lines(Lobby.panel(Hiscores.boardRows(rows) :: any)),
++					"1 Ada 800 3\n2 Bea 600 1"
++				)
+ 			)
+ 				.toBe("1 Ada 800 3\n2 Bea 600 1")
+ 		end
+ 	)
+ 
+-	it("a per-player best merged into the list keeps its row's lives; a broken value is none", function()
++	it("a per-player best merged into the list keeps its row's revives; a broken value is zero", function()
+ 		local best = Hiscores.bestRun({
+ 			rank = 1,
+ 			name = "Ada",
+@@ -62,11 +63,14 @@ return t.spec("f0145 lives spent on the top-10 list", function(it)
+ 			score = 800,
+ 			level = 3,
+ 			runScore = 800,
+-			lives = 4,
++			revives = 4,
+ 		})
+-		t.expect((best :: Hiscores.TopRun).lives).toBe(4)
+-		local broken =
+-			Hiscores.topRun({ name = "Ada", userId = "7", level = 3, score = 800, lives = 0 } :: any, NOW, 1)
+-		t.expect((broken :: Hiscores.TopRun).lives).toBe(nil)
++		t.expect((best :: Hiscores.TopRun).revives).toBe(4)
++		local broken = Hiscores.topRun(
++			{ name = "Ada", userId = "7", level = 3, score = 800, revives = -1 } :: any,
++			NOW,
++			1
++		)
++		t.expect(broken).toBe(nil)
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/f0186/boards.spec.luau b/pickman/tests/acceptance/f0186/boards.spec.luau
+index c286d7d..8386165 100644
+--- a/pickman/tests/acceptance/f0186/boards.spec.luau
++++ b/pickman/tests/acceptance/f0186/boards.spec.luau
+@@ -4,7 +4,7 @@
+ -- "REVIVES 0"; the lives a row carries (f0145's "♥n") are not shown. The viewer's own best line under the all-time
+ -- board shows its revives the same way. What the server sends is read defensively: a count that is not a whole
+ -- number of at least one shows as none.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local Lobby = require("@logic/Lobby")
+ local t = require("@tests/lib/t")
+ 
+@@ -58,14 +58,14 @@ return t.spec("f0186 the boards show revives", function(it)
+ 		local store = Hiscores.fake()
+ 		Hiscores.submit(store, { name = "Ada", userId = "7", level = 3, score = 800, revives = 2 }, NOW)
+ 		Hiscores.submit(store, { name = "Bea", userId = "2", level = 1, score = 600 }, NOW)
+-		local sent = Hiscores.lobbyRows(Hiscores.top(store, "day", NOW))
+-		t.expect(Lobby.lines(Lobby.boardPanel(sent, "day")))
++		local sent = Hiscores.boardRows(Hiscores.top(store, "day", NOW))
++		t.expect(Lobby.lines(Lobby.boardPanel(sent :: any, "day")))
+ 			.toBe("1 Ada 800 3 REVIVES 2\n2 Bea 600 1 REVIVES 0")
+ 		local run =
+ 			Hiscores.topRun({ name = "Cy", userId = "3", level = 4, score = 900, revives = 1 }, NOW, 1, "s")
+ 		local list = Hiscores.addRun({}, run :: Hiscores.TopRun)
+-		local listed = Hiscores.lobbyRows(Hiscores.topRows(list) :: { Hiscores.Row })
+-		t.expect(Lobby.lines(Lobby.boardPanel(listed, "all"))).toBe("1 Cy 900 4 REVIVES 1")
++		local listed = Hiscores.boardRows(Hiscores.topRows(list) :: { Hiscores.Row })
++		t.expect(Lobby.lines(Lobby.boardPanel(listed :: any, "all"))).toBe("1 Cy 900 4 REVIVES 1")
+ 		local best = Hiscores.best({ name = "Ada", userId = "7", score = 800, level = 3, revives = 2 })
+ 		t.expect(Lobby.bestLine(best, "all")).toBe("YOUR BEST 800 3 REVIVES 2")
+ 	end)
+diff --git a/pickman/tests/acceptance/f0186/rows.spec.luau b/pickman/tests/acceptance/f0186/rows.spec.luau
+index f2fcfcd..8ce310b 100644
+--- a/pickman/tests/acceptance/f0186/rows.spec.luau
++++ b/pickman/tests/acceptance/f0186/rows.spec.luau
+@@ -1,39 +1,35 @@
+ --!strict
+--- f0186 AC2: a hiscore entry records how many paid revives its run used. Hiscores takes the game over's `revives` into
+--- the run's submission, the stored row (the companion), the rows read back, the lobby's rows, the top-10 list's entries
+--- (topRun, the list's own copy, bestRun, topRows) and a player's best. A count is kept only as a whole number from 1 to
+--- 2^53 - 1 (`Hiscores.revives`); none (0), a row stored before f0186 and any junk value are nil, which every board
+--- shows as no revives. Revives never rank a row, never order the list and never make a row replace another; a row
+--- that does replace another carries its own run's revives.
+-local Hiscores = require("@logic/Hiscores")
++-- f0186 AC2: a hiscore entry records how many paid revives its run used. Narrowed by c0198 onto arcade's Hiscores
++-- (f0197), where a run's revives count is a whole number from 0 to 2^53 - 1 (`Hiscores.revivesOf`); none and any
++-- junk value read as 0, which every board shows as REVIVES 0. Revives never rank a row, never order the list and
++-- never make a row replace another; a row that does replace another carries its own run's revives.
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local t = require("@tests/lib/t")
+ 
+ local NOW = 1792108800
+ 
+ return t.spec("f0186 revives in the hiscore entries", function(it)
+-	it("Hiscores.revives keeps a whole count from 1 to 2^53 - 1 and nothing else", function()
+-		t.expect(Hiscores.revives(1)).toBe(1)
+-		t.expect(Hiscores.revives(4)).toBe(4)
+-		t.expect(Hiscores.revives(2 ^ 53 - 1)).toBe(2 ^ 53 - 1)
++	it("Hiscores.revivesOf keeps a whole count from 0 to 2^53 - 1 and turns anything else into 0", function()
++		t.expect(Hiscores.revivesOf(1)).toBe(1)
++		t.expect(Hiscores.revivesOf(4)).toBe(4)
++		t.expect(Hiscores.revivesOf(2 ^ 53 - 1)).toBe(2 ^ 53 - 1)
+ 		for _, bad in { 0, -1, 2.5, 0 / 0, math.huge, -math.huge, 2 ^ 53, "3", true, {} } :: { any } do
+-			t.expect(Hiscores.revives(bad)).toBe(nil)
++			t.expect(Hiscores.revivesOf(bad)).toBe(0)
+ 		end
+-		t.expect(Hiscores.revives(nil)).toBe(nil)
++		t.expect(Hiscores.revivesOf(nil)).toBe(0)
+ 	end)
+ 
+-	it("a game over's revives go into the run's submission; none is nil", function()
++	it("a game over's revives go into the run's submission; none is 0", function()
+ 		local function sub(event: { [string]: any }): Hiscores.Submission
+-			local _, s = Hiscores.onStep(Hiscores.newRun(), { event :: any }, true)
++			local _, s = Hiscores.onStep(Hiscores.newRun(), { event :: any }, true, Hiscores.LEAVE_STEPS)
+ 			assert(s, "no submission")
+ 			return s
+ 		end
+ 		t.expect(sub({ kind = "GameOver", score = 900, level = 2, revives = 2 }).revives).toBe(2)
+-		t.expect(sub({ kind = "GameOver", score = 900, level = 2, revives = 0 }).revives).toBe(nil)
+-		t.expect(sub({ kind = "GameOver", score = 900, level = 2 }).revives).toBe(nil)
+-		t.expect(sub({ kind = "GameOver", score = 900, level = 2, revives = "2" }).revives).toBe(nil)
+-		-- the rest of the submission is as it was
++		t.expect(sub({ kind = "GameOver", score = 900, level = 2, revives = 0 }).revives).toBe(0)
++		t.expect(sub({ kind = "GameOver", score = 900, level = 2 }).revives).toBe(0)
+ 		t.expect(sub({ kind = "GameOver", score = 900, level = 2 }))
+-			.toEqual({ score = 900, level = 2, run = 1 })
++			.toEqual({ score = 900, level = 2, revives = 0, run = 1 })
+ 	end)
+ 
+ 	it("a stored row keeps the attempt's revives, and the rows read back carry them", function()
+@@ -45,10 +41,10 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
+ 			t.expect(#rows).toBe(2)
+ 			t.expect(rows[1].name).toBe("Ada")
+ 			t.expect(rows[1].revives).toBe(2)
+-			t.expect(rows[2].revives).toBe(nil) -- none
+-			local sent = Hiscores.lobbyRows(rows)
++			t.expect(rows[2].revives).toBe(0)
++			local sent = Hiscores.boardRows(rows)
+ 			t.expect(sent[1].revives).toBe(2)
+-			t.expect(sent[2].revives).toBe(nil)
++			t.expect(sent[2].revives).toBe(0)
+ 		end
+ 		board("all")
+ 		board("day")
+@@ -59,15 +55,14 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
+ 		local stored: Hiscores.Companion = { name = "Ada", userId = "7", level = 2, score = 500, revives = 3 }
+ 		local plain = Hiscores.commit(stored, { name = "Ada", userId = "7", level = 3, score = 800 })
+ 		t.expect(plain ~= nil).toBe(true)
+-		t.expect((plain :: Hiscores.Companion).revives).toBe(nil)
++		t.expect((plain :: Hiscores.Companion).revives).toBe(0)
+ 		local bought = Hiscores.commit(
+ 			{ name = "Ada", userId = "7", level = 2, score = 500 },
+ 			{ name = "Ada", userId = "7", level = 3, score = 800, revives = 1 }
+ 		)
+ 		t.expect((bought :: Hiscores.Companion).revives).toBe(1)
+-		-- a row of a run without revives is the row it was
+ 		t.expect(Hiscores.commit(nil, { name = "Ada", userId = "7", level = 3, score = 800 }))
+-			.toEqual({ name = "Ada", userId = "7", level = 3, score = 800 })
++			.toEqual({ name = "Ada", userId = "7", level = 3, score = 800, revives = 0 })
+ 	end)
+ 
+ 	it("revives never make a row replace another, and never rank the boards", function()
+@@ -80,19 +75,18 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
+ 		Hiscores.submit(store, { name = "Cy", userId = "3", level = 3, score = 800 }, NOW)
+ 		Hiscores.submit(store, { name = "Al", userId = "1", level = 3, score = 800, revives = 1 }, NOW)
+ 		local rows = Hiscores.top(store, "all", NOW)
+-		t.expect({ rows[1].name, rows[2].name, rows[3].name }).toEqual({ "Al", "Bea", "Cy" }) -- the user id breaks the tie
++		t.expect({ rows[1].name, rows[2].name, rows[3].name }).toEqual({ "Al", "Bea", "Cy" })
+ 		Hiscores.submit(store, { name = "Bea", userId = "2", level = 3, score = 800 }, NOW)
+-		t.expect(Hiscores.top(store, "all", NOW)[2].revives).toBe(5) -- not replaced
++		t.expect(Hiscores.top(store, "all", NOW)[2].revives).toBe(5)
+ 	end)
+ 
+-	it("a broken stored or sent count reads as none, and never stops a row being stored or read", function()
++	it("a broken stored count reads as zero, and a bad attempt revives is refused", function()
+ 		local made = Hiscores.commit(
+ 			nil,
+ 			{ name = "Ada", userId = "7", level = 3, score = 800, revives = 0 / 0 } :: any
+ 		)
+-		t.expect(made ~= nil).toBe(true)
+-		t.expect((made :: Hiscores.Companion).revives).toBe(nil)
+-		for _, junk in { "2", 0, -1, 1.5, true } :: { any } do
++		t.expect(made).toBe(nil)
++		for _, junk in { "2", -1, 1.5, true } :: { any } do
+ 			local rows = Hiscores.rows(
+ 				{ { { key = "7", score = 800 } } },
+ 				function(): (Hiscores.Companion?, string?)
+@@ -101,7 +95,7 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
+ 				Hiscores.N
+ 			)
+ 			t.expect(#(rows :: { Hiscores.Row })).toBe(1)
+-			t.expect((rows :: { Hiscores.Row })[1].revives).toBe(nil)
++			t.expect((rows :: { Hiscores.Row })[1].revives).toBe(0)
+ 		end
+ 		local rows = Hiscores.rows(
+ 			{ { { key = "7", score = 800 } } },
+@@ -118,44 +112,41 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
+ 			Hiscores.topRun({ name = "Ada", userId = "7", level = 3, score = 800, revives = 2 }, NOW, 1, "s")
+ 		t.expect((run :: Hiscores.TopRun).revives).toBe(2)
+ 		local plain = Hiscores.topRun({ name = "Bea", userId = "2", level = 3, score = 800 }, NOW + 5, 1, "s")
+-		t.expect((plain :: Hiscores.TopRun).revives).toBe(nil)
+-		for _, junk in { "2", 0, -1, 1.5 } :: { any } do
++		t.expect((plain :: Hiscores.TopRun).revives).toBe(0)
++		for _, junk in { "2", -1, 1.5 } :: { any } do
+ 			local made = Hiscores.topRun(
+ 				{ name = "Ada", userId = "7", level = 3, score = 800, revives = junk } :: any,
+ 				NOW,
+ 				1,
+ 				"s"
+ 			)
+-			t.expect((made :: Hiscores.TopRun).revives).toBe(nil)
++			t.expect(made).toBe(nil)
+ 		end
+-		-- the list's own copy keeps them; the earlier run keeps the tied place, whatever its revives
+ 		local list = Hiscores.addRun((Hiscores.addRun({}, plain :: Hiscores.TopRun)), run :: Hiscores.TopRun)
+ 		t.expect(list[1].revives).toBe(2)
+ 		t.expect(list[1].name).toBe("Ada")
+-		t.expect(list[2].revives).toBe(nil)
++		t.expect(list[2].revives).toBe(0)
+ 		local rows = Hiscores.topRows(list) :: { Hiscores.Row }
+ 		t.expect(rows[1].revives).toBe(2)
+-		t.expect(rows[2].revives).toBe(nil)
+-		t.expect(Hiscores.lobbyRows(rows)[1].revives).toBe(2)
+-		-- a stored entry with junk, or with none (stored before f0186), reads as none
++		t.expect(rows[2].revives).toBe(0)
++		t.expect(Hiscores.boardRows(rows)[1].revives).toBe(2)
+ 		local junk: { any } = {
+ 			{ id = "a", name = "Ada", userId = "7", score = 800, level = 3, at = 1, revives = "2" } :: any,
+ 			{ id = "b", name = "Bea", userId = "2", score = 700, level = 3, at = 1 } :: any,
+ 		}
+ 		local stored = Hiscores.topRows(junk) :: { Hiscores.Row }
+-		t.expect(stored[1].revives).toBe(nil)
+-		t.expect(stored[2].revives).toBe(nil)
+-		-- a per-player best merged into the list brings its row's revives, whether or not it names its run
++		t.expect(stored[1].revives).toBe(0)
++		t.expect(stored[2].revives).toBe(0)
+ 		local named = Hiscores.bestRun({
+ 			rank = 1,
+ 			name = "Ada",
+ 			userId = "7",
+ 			score = 800,
+ 			level = 3,
++			revives = 3,
+ 			runScore = 800,
+ 			run = "7:1:1:s",
+ 			at = 1,
+-			revives = 3,
+ 		})
+ 		t.expect((named :: Hiscores.TopRun).revives).toBe(3)
+ 		local unnamed = Hiscores.bestRun({
+@@ -164,33 +155,32 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
+ 			userId = "7",
+ 			score = 800,
+ 			level = 3,
+-			runScore = 800,
+ 			revives = 4,
++			runScore = 800,
+ 		})
+ 		t.expect((unnamed :: Hiscores.TopRun).revives).toBe(4)
+-		-- a junk count on the row reads as none on both branches
+ 		local junkNamed = Hiscores.bestRun({
+ 			rank = 1,
+ 			name = "Ada",
+ 			userId = "7",
+ 			score = 800,
+ 			level = 3,
++			revives = 1.5,
+ 			runScore = 800,
+ 			run = "7:1:1:s",
+ 			at = 1,
+-			revives = 1.5,
+ 		})
+-		t.expect((junkNamed :: Hiscores.TopRun).revives).toBe(nil)
++		t.expect((junkNamed :: Hiscores.TopRun).revives).toBe(0)
+ 		local junkUnnamed = Hiscores.bestRun({
+ 			rank = 1,
+ 			name = "Ada",
+ 			userId = "7",
+ 			score = 800,
+ 			level = 3,
+-			runScore = 800,
+ 			revives = 1.5,
++			runScore = 800,
+ 		})
+-		t.expect((junkUnnamed :: Hiscores.TopRun).revives).toBe(nil)
++		t.expect((junkUnnamed :: Hiscores.TopRun).revives).toBe(0)
+ 		local merged = Hiscores.mergeRun({}, plain :: Hiscores.TopRun, {
+ 			{ rank = 1, name = "Cy", userId = "3", score = 900, level = 3, runScore = 900, revives = 1 },
+ 		})
+@@ -198,12 +188,12 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
+ 		t.expect(merged[1].revives).toBe(1)
+ 	end)
+ 
+-	it("a player's best carries its row's revives; a best without them is as it was", function()
++	it("a player's best carries its row's revives; a best without them is 0", function()
+ 		t.expect(Hiscores.best({ name = "Ada", userId = "7", score = 50, level = 2, revives = 2 }))
+ 			.toEqual({ score = 50, level = 2, revives = 2 })
+ 		t.expect(Hiscores.best({ name = "Ada", userId = "7", score = 50, level = 2 }))
+-			.toEqual({ score = 50, level = 2 })
++			.toEqual({ score = 50, level = 2, revives = 0 })
+ 		t.expect(Hiscores.best({ name = "Ada", userId = "7", score = 50, level = 2, revives = -1 }))
+-			.toEqual({ score = 50, level = 2 })
++			.toEqual({ score = 50, level = 2, revives = 0 })
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/f0186/submit.spec.luau b/pickman/tests/acceptance/f0186/submit.spec.luau
+index 9340b6e..9ce9d08 100644
+--- a/pickman/tests/acceptance/f0186/submit.spec.luau
++++ b/pickman/tests/acceptance/f0186/submit.spec.luau
+@@ -6,7 +6,7 @@
+ -- into every stored row and into the run's entry on the top-10 list.
+ -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+ -- every check is unchanged.
+-local Hiscores = require("@logic/Hiscores")
++local Hiscores = require("@arcade/Logic/Hiscores")
+ local Session = require("@logic/Session")
+ local luau = require("@lune/luau")
+ local moved = require("@tests/lib/moved")
+@@ -23,7 +23,8 @@ end
+ 
+ local SESSIONS = sourceAt({ "ServerScriptService", "Server", "Sessions" })
+ local SUBMITS = sourceAt({ "ServerScriptService", "Server", "Submits" })
+-local HISCORE_STORE = sourceAt({ "ServerScriptService", "Server", "HiscoreStore" })
++local BOARDS = sourceAt({ "ServerStorage", "Arcade", "Boards" })
++local NAMES = Hiscores.names("")
+ 
+ type Signal = { Connect: (any, (...any) -> ()) -> (), fire: (...any) -> () }
+ local function signal(): Signal
+@@ -86,8 +87,19 @@ local function run(): Run
+ 			BindToClose = function() end,
+ 		},
+ 		require = function(spec: string): any
+-			if spec == "./HiscoreStore" then
+-				return recorder
++			if spec == "@game/ServerStorage/Arcade/Boards" then
++				return {
++					open = function(prefix: string): any
++						assert(prefix == "", `expected pickman prefix "", got {prefix}`)
++						return recorder
++					end,
++				}
++			end
++			if spec == "@game/ReplicatedStorage/Arcade/HiscoreGames" then
++				return { pickman = { prefix = "", progress = "Level" } }
++			end
++			if spec == "@game/ReplicatedStorage/Arcade/Logic/Hiscores" then
++				return Hiscores
+ 			end
+ 			return logic(spec)
+ 		end,
+@@ -145,16 +157,17 @@ return t.spec("f0186 a run's revives reach the stored hiscore", function(it)
+ 		Session.decline(r.session(), "7")
+ 		r.step(1)
+ 		t.expect(#r.submits).toBe(1)
+-		t.expect(r.submits[1].n >= 7).toBe(true)
+-		t.expect(r.submits[1].args[7]).toBe(2)
+-		t.expect(r.submits[1].args[6]).toBe(9) -- f0145's lives lost: 3 a life set, 3 sets
++		t.expect(r.submits[1].n).toBe(6)
++		t.expect(r.submits[1].args[5]).toBe(2)
++		t.expect(r.submits[1].args[6]).toBe(1)
+ 		local plain = run()
+ 		Session.allowOffer(plain.session(), "7")
+ 		reach(plain, "offer")
+ 		Session.decline(plain.session(), "7")
+ 		plain.step(1)
+ 		t.expect(#plain.submits).toBe(1)
+-		t.expect(plain.submits[1].args[7]).toBe(nil)
++		t.expect(plain.submits[1].args[5]).toBe(0)
++		t.expect(plain.submits[1].args[6]).toBe(1)
+ 	end)
+ 
+ 	it("a player who leaves after a continue is submitted once, with that revive", function()
+@@ -166,7 +179,7 @@ return t.spec("f0186 a run's revives reach the stored hiscore", function(it)
+ 		r.leave()
+ 		r.step(Hiscores.LEAVE_STEPS)
+ 		t.expect(#r.submits).toBe(1)
+-		t.expect(r.submits[1].args[7]).toBe(1)
++		t.expect(r.submits[1].args[5]).toBe(1)
+ 	end)
+ 
+ 	it(
+@@ -176,14 +189,15 @@ return t.spec("f0186 a run's revives reach the stored hiscore", function(it)
+ 				local rows: { any } = {}
+ 				local lists: { any } = {}
+ 				local services: { [string]: any } = {
++					Players = { PlayerRemoving = { Connect = function() end } },
+ 					DataStoreService = {
+ 						GetDataStore = function(_: any, name: string, _scope: string?): any
+ 							return {
+ 								UpdateAsync = function(_: any, _key: string, fn: (any) -> any): any
+ 									local made = fn(nil)
+-									if name == Hiscores.COMPANION_STORE then
++									if name == NAMES.companion then
+ 										table.insert(rows, made)
+-									elseif name == Hiscores.TOP_STORE then
++									elseif name == NAMES.top then
+ 										table.insert(lists, made)
+ 									end
+ 									return made
+@@ -239,14 +253,19 @@ return t.spec("f0186 a run's revives reach the stored hiscore", function(it)
+ 					warn = function(...: any)
+ 						error(table.concat({ ... }, " "))
+ 					end,
+-					require = logic,
++					require = function(spec: string): any
++						if spec == "@game/ReplicatedStorage/Arcade/Logic/Hiscores" then
++							return Hiscores
++						end
++						return logic(spec)
++					end,
+ 				}
+-				local store =
+-					luau.load(HISCORE_STORE, { environment = env, debugName = "HiscoreStore" })() :: any
++				local boards = luau.load(BOARDS, { environment = env, debugName = "Boards" })() :: any
++				local store = boards.open("")
+ 				store.submit(...)
+ 				return rows, lists
+ 			end
+-			local rows, lists = write("7", "Ada", 800, 3, 1, 6, 2)
++			local rows, lists = write("7", "Ada", 800, 3, 2, 1)
+ 			t.expect(#rows).toBe(3) -- all-time, today, this week
+ 			for _, row in rows do
+ 				t.expect(row.revives).toBe(2)
+@@ -255,11 +274,11 @@ return t.spec("f0186 a run's revives reach the stored hiscore", function(it)
+ 			local entry = (lists[#lists] :: { any })[1]
+ 			t.expect(entry.userId).toBe("7")
+ 			t.expect(entry.revives).toBe(2)
+-			local plainRows, plainLists = write("7", "Ada", 800, 3, 1, 6)
++			local plainRows, plainLists = write("7", "Ada", 800, 3, 0, 1)
+ 			for _, row in plainRows do
+-				t.expect(row.revives).toBe(nil)
++				t.expect(row.revives).toBe(0)
+ 			end
+-			t.expect((plainLists[#plainLists] :: { any })[1].revives).toBe(nil)
++			t.expect((plainLists[#plainLists] :: { any })[1].revives).toBe(0)
+ 		end
+ 	)
+ end)
+diff --git a/pickman/tests/unit/Hiscores/hiscores.spec.luau b/pickman/tests/unit/Hiscores/hiscores.spec.luau
+deleted file mode 100644
+index 07f2add..0000000
+--- a/pickman/tests/unit/Hiscores/hiscores.spec.luau
++++ /dev/null
+@@ -1,70 +0,0 @@
+---!strict
+--- Hiscores: rules the acceptance specs do not pin.
+-local Hiscores = require("@logic/Hiscores")
+-local t = require("@tests/lib/t")
+-
+-local FRI = 1792108800
+-
+-return t.spec("Hiscores extras", function(it)
+-	it("the week key never moves forward within a UTC week and rolls on Monday", function()
+-		local monday = 1791763200
+-		for day = 0, 6 do
+-			t.expect(Hiscores.weekKey(monday + day * 86400 + 86399)).toBe("2026-10-12")
+-		end
+-		t.expect(Hiscores.weekKey(monday + 7 * 86400)).toBe("2026-10-19")
+-		t.expect(Hiscores.weekKey(monday - 1)).toBe("2026-10-05")
+-	end)
+-
+-	it("a name is cut by characters, not bytes, and a non-string is the placeholder", function()
+-		local long = string.rep("é", 25)
+-		local chars = utf8.len(Hiscores.cleanName(long))
+-		t.expect(chars).toBe(20)
+-		t.expect(Hiscores.cleanName(42)).toBe("Player")
+-		t.expect(Hiscores.cleanName("")).toBe("Player")
+-	end)
+-
+-	it("rankOf finds a user id and nothing else", function()
+-		local rows: any = {
+-			{ rank = 1, name = "A", userId = "1", score = 9, level = 1 },
+-			{ rank = 2, name = "B", userId = "15", score = 8, level = 1 },
+-		}
+-		t.expect(Hiscores.rankOf(rows, "15")).toBe(2)
+-		t.expect(Hiscores.rankOf(rows, "5")).toBe(nil)
+-	end)
+-
+-	it("a submit that qualifies on one board only writes that board", function()
+-		local store = Hiscores.fake()
+-		Hiscores.submit(store, { userId = "7", score = 50, level = 2, name = "Ada" }, FRI)
+-		-- the next day: the all-time row stands, the day board is new
+-		local wrote =
+-			Hiscores.submit(store, { userId = "7", score = 40, level = 9, name = "Ada" }, FRI + 86400)
+-		t.expect(wrote.all).toBe(false)
+-		t.expect(wrote.day).toBe(true)
+-		t.expect(wrote.week).toBe(false)
+-	end)
+-
+-	it("a zero budget is never spent and a positive one is reduced", function()
+-		local ok, left = Hiscores.spend(3, 0)
+-		t.expect(ok).toBe(false)
+-		t.expect(left).toBe(3)
+-		local spent, rest = Hiscores.spend(3, 3)
+-		t.expect(spent).toBe(true)
+-		t.expect(rest).toBe(0)
+-	end)
+-
+-	it(
+-		"a run without revives stores and reads back no revives field, and the largest count is kept",
+-		function()
+-			local row = Hiscores.commit(nil, { name = "A", userId = "1", score = 10, level = 1, revives = 0 })
+-			t.expect(row ~= nil).toBe(true)
+-			t.expect((row :: any).revives).toBe(nil)
+-			local store = Hiscores.fake()
+-			Hiscores.submit(store, { name = "A", userId = "1", score = 10, level = 1 }, FRI)
+-			local rows = Hiscores.top(store, "all", FRI)
+-			t.expect(#rows).toBe(1)
+-			t.expect(rows[1].revives).toBe(nil)
+-			t.expect(Hiscores.revives(2 ^ 53 - 1)).toBe(2 ^ 53 - 1)
+-			t.expect(Hiscores.revives(2 ^ 53)).toBe(nil)
+-		end
+-	)
+-end)
+diff --git a/pickman/tests/unit/Hiscores/hiscores.watch.txt b/pickman/tests/unit/Hiscores/hiscores.watch.txt
+deleted file mode 100644
+index ac8d103..0000000
+--- a/pickman/tests/unit/Hiscores/hiscores.watch.txt
++++ /dev/null
+@@ -1,67 +0,0 @@
+-pickman/.luaurc
+-pickman/check.sh
+-pickman/default.project.json
+-pickman/lobby.project.json
+-pickman/scripts/check.sh
+-pickman/scripts/deploy-beta.luau
+-pickman/scripts/lib/beta.luau
+-pickman/scripts/lib/opencloud.luau
+-pickman/scripts/runtime-test.luau
+-pickman/scripts/tracker.sh
+-pickman/selene.toml
+-pickman/src/client/BlastView.luau
+-pickman/src/client/Camera.luau
+-pickman/src/client/Controls.luau
+-pickman/src/client/DangerHud.luau
+-pickman/src/client/FlowView.luau
+-pickman/src/client/GhostView.luau
+-pickman/src/client/HudView.luau
+-pickman/src/client/Main.client.luau
+-pickman/src/client/MazeView.luau
+-pickman/src/client/PelletView.luau
+-pickman/src/client/RevivesView.luau
+-pickman/src/lobby/client/LobbyView.luau
+-pickman/src/lobby/client/Main.client.luau
+-pickman/src/lobby/client/PayView.luau
+-pickman/src/lobby/server/Boards.luau
+-pickman/src/lobby/server/Main.server.luau
+-pickman/src/lobby/server/Starts.luau
+-pickman/src/server/HiscoreStore.luau
+-pickman/src/server/Main.server.luau
+-pickman/src/server/Ranks.luau
+-pickman/src/server/Returns.luau
+-pickman/src/server/Sessions.luau
+-pickman/src/server/Submits.luau
+-pickman/src/shared/Logic/.gitkeep
+-pickman/src/shared/Logic/Awareness/init.luau
+-pickman/src/shared/Logic/Blaster/init.luau
+-pickman/src/shared/Logic/Flow/init.luau
+-pickman/src/shared/Logic/Game/init.luau
+-pickman/src/shared/Logic/Ghosts/Classic.luau
+-pickman/src/shared/Logic/Ghosts/Rng.luau
+-pickman/src/shared/Logic/Ghosts/init.luau
+-pickman/src/shared/Logic/Hiscores/init.luau
+-pickman/src/shared/Logic/Hop/init.luau
+-pickman/src/shared/Logic/Hud/init.luau
+-pickman/src/shared/Logic/Levels/init.luau
+-pickman/src/shared/Logic/Lobby/init.luau
+-pickman/src/shared/Logic/Maze/Layouts.luau
+-pickman/src/shared/Logic/Maze/init.luau
+-pickman/src/shared/Logic/Movement/init.luau
+-pickman/src/shared/Logic/Pellets/init.luau
+-pickman/src/shared/Logic/Session/init.luau
+-pickman/src/shared/Logic/Touch/init.luau
+-pickman/src/shared/Logic/View/init.luau
+-pickman/stylua.toml
+-pickman/tests/contract/.gitkeep
+-pickman/tests/fixtures/sim/walker.luau
+-pickman/tests/integration/.gitkeep
+-pickman/tests/lib/fakeengine.luau
+-pickman/tests/lib/layout.luau
+-pickman/tests/lib/place.luau
+-pickman/tests/lib/renamed.luau
+-pickman/tests/lib/sim.luau
+-pickman/tests/lib/t.luau
+-pickman/tests/run.luau
+-pickman/tests/runtime/lobby/structure.luau
+-pickman/tests/runtime/structure.luau
+diff --git a/pickman/tests/unit/Hiscores/read.spec.luau b/pickman/tests/unit/Hiscores/read.spec.luau
+deleted file mode 100644
+index 60672b4..0000000
+--- a/pickman/tests/unit/Hiscores/read.spec.luau
++++ /dev/null
+@@ -1,38 +0,0 @@
+---!strict
+--- Hiscores board read: rules the acceptance spec does not pin.
+-local Hiscores = require("@logic/Hiscores")
+-local t = require("@tests/lib/t")
+-
+-return t.spec("Hiscores read extras", function(it)
+-	it("the failure wait doubles from the gap and never passes the ttl", function()
+-		t.expect(Hiscores.failureWait(1, 15, 0)).toBe(1)
+-		t.expect(Hiscores.failureWait(1, 15, 3)).toBe(8)
+-		t.expect(Hiscores.failureWait(2, 7, 2)).toBe(7)
+-	end)
+-
+-	it("a fetch is called once for a stale cache and its rows are cached", function()
+-		local calls = 0
+-		local rows: { Hiscores.Row } = { { rank = 1, name = "A", userId = "1", score = 3, level = 1 } }
+-		local cache, got = Hiscores.lookup(nil, 100, 15, 1, false, function()
+-			calls += 1
+-			return rows
+-		end, nil)
+-		t.expect(calls).toBe(1)
+-		t.expect(got).toBe(rows)
+-		t.expect((cache :: Hiscores.CacheEntry).at).toBe(100)
+-		local again = Hiscores.lookup(cache, 101, 15, 1, false, function()
+-			calls += 1
+-			return nil
+-		end, nil)
+-		t.expect(calls).toBe(1)
+-		t.expect(again).toBe(cache)
+-	end)
+-
+-	it("no fetch function keeps everything as it was", function()
+-		local failure: Hiscores.Failure = { at = 0, count = 1 }
+-		local cache, rows, kept = Hiscores.lookup(nil, 50, 15, 1, false, nil, failure)
+-		t.expect(cache).toBe(nil)
+-		t.expect(rows).toBe(nil)
+-		t.expect(kept).toBe(failure)
+-	end)
+-end)
+diff --git a/pickman/tests/unit/Hiscores/read.watch.txt b/pickman/tests/unit/Hiscores/read.watch.txt
+deleted file mode 100644
+index c307c10..0000000
+--- a/pickman/tests/unit/Hiscores/read.watch.txt
++++ /dev/null
+@@ -1,65 +0,0 @@
+-pickman/.luaurc
+-pickman/check.sh
+-pickman/default.project.json
+-pickman/lobby.project.json
+-pickman/scripts/check.sh
+-pickman/scripts/deploy-beta.luau
+-pickman/scripts/lib/beta.luau
+-pickman/scripts/lib/opencloud.luau
+-pickman/scripts/runtime-test.luau
+-pickman/scripts/tracker.sh
+-pickman/selene.toml
+-pickman/src/client/BlastView.luau
+-pickman/src/client/Camera.luau
+-pickman/src/client/Controls.luau
+-pickman/src/client/DangerHud.luau
+-pickman/src/client/FlowView.luau
+-pickman/src/client/GhostView.luau
+-pickman/src/client/HudView.luau
+-pickman/src/client/Main.client.luau
+-pickman/src/client/MazeView.luau
+-pickman/src/client/PelletView.luau
+-pickman/src/lobby/client/LobbyView.luau
+-pickman/src/lobby/client/Main.client.luau
+-pickman/src/lobby/server/Boards.luau
+-pickman/src/lobby/server/Main.server.luau
+-pickman/src/lobby/server/Starts.luau
+-pickman/src/server/HiscoreStore.luau
+-pickman/src/server/Main.server.luau
+-pickman/src/server/Ranks.luau
+-pickman/src/server/Returns.luau
+-pickman/src/server/Sessions.luau
+-pickman/src/server/Submits.luau
+-pickman/src/shared/Logic/.gitkeep
+-pickman/src/shared/Logic/Awareness/init.luau
+-pickman/src/shared/Logic/Blaster/init.luau
+-pickman/src/shared/Logic/Flow/init.luau
+-pickman/src/shared/Logic/Game/init.luau
+-pickman/src/shared/Logic/Ghosts/Classic.luau
+-pickman/src/shared/Logic/Ghosts/Rng.luau
+-pickman/src/shared/Logic/Ghosts/init.luau
+-pickman/src/shared/Logic/Hiscores/init.luau
+-pickman/src/shared/Logic/Hop/init.luau
+-pickman/src/shared/Logic/Hud/init.luau
+-pickman/src/shared/Logic/Levels/init.luau
+-pickman/src/shared/Logic/Lobby/init.luau
+-pickman/src/shared/Logic/Maze/Layouts.luau
+-pickman/src/shared/Logic/Maze/init.luau
+-pickman/src/shared/Logic/Movement/init.luau
+-pickman/src/shared/Logic/Pellets/init.luau
+-pickman/src/shared/Logic/Session/init.luau
+-pickman/src/shared/Logic/Touch/init.luau
+-pickman/src/shared/Logic/View/init.luau
+-pickman/stylua.toml
+-pickman/tests/contract/.gitkeep
+-pickman/tests/fixtures/sim/walker.luau
+-pickman/tests/integration/.gitkeep
+-pickman/tests/lib/fakeengine.luau
+-pickman/tests/lib/layout.luau
+-pickman/tests/lib/place.luau
+-pickman/tests/lib/renamed.luau
+-pickman/tests/lib/sim.luau
+-pickman/tests/lib/t.luau
+-pickman/tests/run.luau
+-pickman/tests/runtime/lobby/structure.luau
+-pickman/tests/runtime/structure.luau
+diff --git a/pickman/tests/unit/Hiscores/run.spec.luau b/pickman/tests/unit/Hiscores/run.spec.luau
+deleted file mode 100644
+index ec556d7..0000000
+--- a/pickman/tests/unit/Hiscores/run.spec.luau
++++ /dev/null
+@@ -1,52 +0,0 @@
+---!strict
+--- Hiscores run policy: rules the acceptance specs do not pin.
+-local Hiscores = require("@logic/Hiscores")
+-local t = require("@tests/lib/t")
+-
+-return t.spec("Hiscores run policy extras", function(it)
+-	it("once refuses a fraction and a negative run, and leaves the table alone", function()
+-		local done = { [1] = true }
+-		local ok, same = Hiscores.once(done, 1.5)
+-		t.expect(ok).toBe(false)
+-		t.expect(same).toBe(done)
+-		local bad, unchanged = Hiscores.once(done, -1)
+-		t.expect(bad).toBe(false)
+-		t.expect(unchanged).toBe(done)
+-	end)
+-
+-	it("a later scored GameOver in the same events is submitted when the first had no score", function()
+-		local _, sub: any = Hiscores.onStep(Hiscores.newRun(), {
+-			{ kind = "GameOver" },
+-			{ kind = "GameOver", score = 30, level = 2 },
+-		}, true)
+-		t.expect(sub.score).toBe(30)
+-	end)
+-
+-	it("a player who stays keeps a zero wait and never drops", function()
+-		local state = Hiscores.newRun()
+-		for _ = 1, 100 do
+-			state = Hiscores.onStep(state, {}, true)
+-			t.expect(state.waited).toBe(0)
+-			t.expect(state.drop).toBe(false)
+-		end
+-	end)
+-
+-	it("the 45th step away drops, and the play-again state keeps the wait", function()
+-		local state = Hiscores.newRun()
+-		for _ = 1, 45 do
+-			state = Hiscores.onStep(state, {}, false)
+-		end
+-		t.expect(state.drop).toBe(true)
+-		local again = Hiscores.onAgain(state, true)
+-		t.expect(again.waited).toBe(state.waited)
+-		t.expect(again.drop).toBe(false)
+-		t.expect(again.run).toBe(2)
+-	end)
+-
+-	it("a closing server waits only while something is pending and the wait has not run out", function()
+-		t.expect(Hiscores.holdClose(0, 0, 100)).toBe(false)
+-		t.expect(Hiscores.holdClose(3, 0, 0)).toBe(true)
+-		t.expect(Hiscores.holdClose(0, 1, Hiscores.CLOSE_WAIT - 0.25)).toBe(true)
+-		t.expect(Hiscores.holdClose(0, 1, Hiscores.CLOSE_WAIT)).toBe(false)
+-	end)
+-end)
+diff --git a/pickman/tests/unit/Hiscores/run.watch.txt b/pickman/tests/unit/Hiscores/run.watch.txt
+deleted file mode 100644
+index c307c10..0000000
+--- a/pickman/tests/unit/Hiscores/run.watch.txt
++++ /dev/null
+@@ -1,65 +0,0 @@
+-pickman/.luaurc
+-pickman/check.sh
+-pickman/default.project.json
+-pickman/lobby.project.json
+-pickman/scripts/check.sh
+-pickman/scripts/deploy-beta.luau
+-pickman/scripts/lib/beta.luau
+-pickman/scripts/lib/opencloud.luau
+-pickman/scripts/runtime-test.luau
+-pickman/scripts/tracker.sh
+-pickman/selene.toml
+-pickman/src/client/BlastView.luau
+-pickman/src/client/Camera.luau
+-pickman/src/client/Controls.luau
+-pickman/src/client/DangerHud.luau
+-pickman/src/client/FlowView.luau
+-pickman/src/client/GhostView.luau
+-pickman/src/client/HudView.luau
+-pickman/src/client/Main.client.luau
+-pickman/src/client/MazeView.luau
+-pickman/src/client/PelletView.luau
+-pickman/src/lobby/client/LobbyView.luau
+-pickman/src/lobby/client/Main.client.luau
+-pickman/src/lobby/server/Boards.luau
+-pickman/src/lobby/server/Main.server.luau
+-pickman/src/lobby/server/Starts.luau
+-pickman/src/server/HiscoreStore.luau
+-pickman/src/server/Main.server.luau
+-pickman/src/server/Ranks.luau
+-pickman/src/server/Returns.luau
+-pickman/src/server/Sessions.luau
+-pickman/src/server/Submits.luau
+-pickman/src/shared/Logic/.gitkeep
+-pickman/src/shared/Logic/Awareness/init.luau
+-pickman/src/shared/Logic/Blaster/init.luau
+-pickman/src/shared/Logic/Flow/init.luau
+-pickman/src/shared/Logic/Game/init.luau
+-pickman/src/shared/Logic/Ghosts/Classic.luau
+-pickman/src/shared/Logic/Ghosts/Rng.luau
+-pickman/src/shared/Logic/Ghosts/init.luau
+-pickman/src/shared/Logic/Hiscores/init.luau
+-pickman/src/shared/Logic/Hop/init.luau
+-pickman/src/shared/Logic/Hud/init.luau
+-pickman/src/shared/Logic/Levels/init.luau
+-pickman/src/shared/Logic/Lobby/init.luau
+-pickman/src/shared/Logic/Maze/Layouts.luau
+-pickman/src/shared/Logic/Maze/init.luau
+-pickman/src/shared/Logic/Movement/init.luau
+-pickman/src/shared/Logic/Pellets/init.luau
+-pickman/src/shared/Logic/Session/init.luau
+-pickman/src/shared/Logic/Touch/init.luau
+-pickman/src/shared/Logic/View/init.luau
+-pickman/stylua.toml
+-pickman/tests/contract/.gitkeep
+-pickman/tests/fixtures/sim/walker.luau
+-pickman/tests/integration/.gitkeep
+-pickman/tests/lib/fakeengine.luau
+-pickman/tests/lib/layout.luau
+-pickman/tests/lib/place.luau
+-pickman/tests/lib/renamed.luau
+-pickman/tests/lib/sim.luau
+-pickman/tests/lib/t.luau
+-pickman/tests/run.luau
+-pickman/tests/runtime/lobby/structure.luau
+-pickman/tests/runtime/structure.luau
