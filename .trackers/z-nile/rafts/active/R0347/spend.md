@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0694 | defect |  | 683 | 52 | 0.0 | 544434 |
 
-**Total:** +683 / -52 lines, 0.0 agent-minutes, 544434 tokens over 11 records
-<!-- totals: added=683 removed=52 minutes=0.0 records=11 tokens=544434 -->
+**Total:** +683 / -52 lines, 0.0 agent-minutes, 544434 tokens over 32 records
+<!-- totals: added=683 removed=52 minutes=0.0 records=32 tokens=544434 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
