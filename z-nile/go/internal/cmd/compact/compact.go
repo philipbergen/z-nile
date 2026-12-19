@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 )
 
@@ -24,6 +25,8 @@ type Deps struct{}
 
 // Run renumbers the tracker as one commit in a worktree cut from origin/main. Branches in flight stop it, unless --force.
 func Run(ctx context.Context, env guardutil.Env, args []string, _ Deps) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	ctx, cancel := context.WithTimeout(ctx, idutil.Limit)
 	defer cancel()

@@ -99,7 +99,33 @@ func LookGitInEnv(dir string, env []string) (string, error) {
 }
 
 // RunEnv executes git with args in dir using env (when non-nil) and optional stdin, returning stdout, stderr, and any error.
+// A query in Recall's table, given no standard input by a caller whose context is not done, may be answered from the
+// memo while the files its answer depends on are unchanged, and a read SessionRead serves from the context's session.
 func RunEnv(ctx context.Context, dir string, env []string, stdin []byte, args ...string) (stdout, stderr string, err error) {
+	if stdin != nil || ctx.Err() != nil {
+		return runEnv(ctx, dir, env, stdin, args...)
+	}
+	if errOut, _, e, ok := FetchAnswer(dir, env, args); ok {
+		return "", errOut, e // a quiet fetch from a local origin whose outcome is sure (f0643)
+	}
+	if out, errOut, _, e, ok := NativeWrite(dir, env, args); ok {
+		return out, errOut, e
+	}
+	if out, errOut, _, e, ok := Native(dir, env, args); ok {
+		return out, errOut, e
+	}
+	if out, errOut, _, e, ok := ReadAnswer(ctx, dir, env, args); ok {
+		return out, errOut, e
+	}
+	stdout, stderr, _, err = Recall(dir, env, args, func() (string, string, int, error) {
+		out, errOut, runErr := runEnv(ctx, dir, env, nil, args...)
+		return out, errOut, execErrorCode(runErr), runErr
+	})
+	return stdout, stderr, err
+}
+
+// runEnv starts one git process for RunEnv.
+func runEnv(ctx context.Context, dir string, env []string, stdin []byte, args ...string) (stdout, stderr string, err error) {
 	lookupEnv := env
 	if lookupEnv == nil {
 		lookupEnv = os.Environ()
@@ -133,6 +159,9 @@ func Run(ctx context.Context, dir string, stdin []byte, args ...string) (stdout,
 
 // HashObjectEnv writes content into git's object store as a blob using env and returns its object ID.
 func HashObjectEnv(ctx context.Context, dir string, env []string, content []byte) (string, error) {
+	if oids, ok := nativeBlobs(dir, env, [][]byte{content}); ok {
+		return oids[0], nil
+	}
 	stdout, stderr, err := RunEnv(ctx, dir, env, content, "hash-object", "-w", "--stdin")
 	if err != nil {
 		return "", fmt.Errorf("git hash-object: %s (%w)", strings.TrimSpace(stderr), err)
@@ -285,7 +314,7 @@ func entryType(mode string) string {
 // writeTrees writes every tree of batch, in order, through ONE git mktree -z --batch, and verifies each id git
 // returns is the one predicted.
 func writeTrees(ctx context.Context, dir string, env []string, batch []treeToWrite) error {
-	if len(batch) == 0 {
+	if len(batch) == 0 || nativeTrees(dir, env, batch) {
 		return nil
 	}
 	var in bytes.Buffer
@@ -320,6 +349,9 @@ func writeTrees(ctx context.Context, dir string, env []string, batch []treeToWri
 }
 
 func emptyTreeOID(ctx context.Context, dir string, env []string) (string, error) {
+	if _, _, ok := writeRepo(dir, env); ok {
+		return emptyTreeSHA1, nil
+	}
 	stdout, stderr, err := RunEnv(ctx, dir, env, []byte{}, "hash-object", "-t", "tree", "--stdin")
 	if err != nil {
 		return "", fmt.Errorf("compute empty tree oid: %s (%w)", strings.TrimSpace(stderr), err)
@@ -444,9 +476,13 @@ func BuildTreeEnv(ctx context.Context, dir string, env []string, baseTree string
 	if compareBase == "" {
 		compareBase = emptyTree
 	}
-	diffOut, diffErr, err := RunEnv(ctx, dir, env, nil, "diff-tree", "-r", "--no-renames", "-z", "--name-only", compareBase, newTree)
-	if err != nil {
-		return "", fmt.Errorf("git diff-tree verification: %s (%w)", strings.TrimSpace(diffErr), err)
+	diffOut, ok := nativeTreeDiff(dir, env, compareBase, newTree)
+	if !ok {
+		var diffErr string
+		diffOut, diffErr, err = RunEnv(ctx, dir, env, nil, "diff-tree", "-r", "--no-renames", "-z", "--name-only", compareBase, newTree)
+		if err != nil {
+			return "", fmt.Errorf("git diff-tree verification: %s (%w)", strings.TrimSpace(diffErr), err)
+		}
 	}
 	for _, p := range strings.Split(diffOut, "\x00") {
 		if p != "" && !declared[p] {
@@ -510,6 +546,9 @@ func UpdateRefEnv(ctx context.Context, dir string, env []string, ref, newSHA, ol
 	}
 	if !isHexOID(newSHA) {
 		return fmt.Errorf("invalid new ref oid %q", newSHA)
+	}
+	if nativeUpdateRef(dir, env, ref, newSHA, oldSHA) {
+		return nil
 	}
 	args := []string{"update-ref", ref, newSHA}
 	if oldSHA != "" {
@@ -637,6 +676,9 @@ func CommitTreeParentsEnv(ctx context.Context, dir string, env []string, tree st
 			return "", fmt.Errorf("invalid parent sha %q", p)
 		}
 		args = append(args, "-p", p)
+	}
+	if sha, ok := nativeCommit(dir, env, tree, parents, message, who); ok {
+		return sha, nil
 	}
 	overrides := map[string]string{}
 	for k, v := range map[string]string{"GIT_AUTHOR_NAME": who.AuthorName, "GIT_AUTHOR_EMAIL": who.AuthorEmail,

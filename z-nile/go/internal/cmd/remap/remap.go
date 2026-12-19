@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/idutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
@@ -34,6 +35,8 @@ var treeRe = regexp.MustCompile(`^[0-9a-fA-F]+`)
 // Run gives the branch's items the numbers of origin/main's compaction map, and those the map does not know new ones from origin's
 // counter, commits that, and merges origin/main.
 func Run(ctx context.Context, env guardutil.Env, _ []string, _ Deps) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	ctx, cancel := context.WithTimeout(ctx, idutil.Limit)
 	defer cancel()

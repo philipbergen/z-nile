@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/statebus"
@@ -51,6 +52,8 @@ func localNumber(dir string, reg projects.Registry, space string, legacy func() 
 
 // Run executes `zn new ...` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, nil)
 	if err := run(ctx, e, pos, opts); err != nil {

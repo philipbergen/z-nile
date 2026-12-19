@@ -24,6 +24,7 @@ import (
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
+	"znile/internal/gitx"
 	"znile/internal/mergetrain"
 	"znile/internal/modelstep"
 	"znile/internal/plumbing"
@@ -111,6 +112,8 @@ func (d *dispatcher) stamp() string { return d.deps.Now().UTC().Format("2006-01-
 // Run is ./zn dispatch. It returns 0 when the item is done, 1 for a failure, 3 when a person is needed, 4 at a gate that waits and 5 for a
 // tripwire.
 func Run(ctx context.Context, env guardutil.Env, args []string, deps Deps) int {
+	ctx, end := gitx.StartSession(ctx) // one Reader per repository for the run's reads (f0643 R18)
+	defer end()
 	e := env.Normalized()
 	code, err := run(ctx, e, args, deps.withDefaults())
 	if err != nil {

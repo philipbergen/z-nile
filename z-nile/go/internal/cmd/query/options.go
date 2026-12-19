@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/gitx"
 )
 
 // Options configures working directory, environment, and output streams for query commands.
@@ -85,6 +86,8 @@ func needsRepoRootGuard(name string) bool {
 
 // Run dispatches a Wave A2 query command, enforcing ZN_SPEC_TRACE and repo-root guards, and returns (exitCode, handled).
 func Run(ctx context.Context, name string, args []string, opts Options) (int, bool) {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	if !Handles(name) {
 		return 0, false
 	}

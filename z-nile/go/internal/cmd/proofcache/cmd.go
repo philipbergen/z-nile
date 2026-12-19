@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/gitx"
 	pc "znile/internal/proofcache"
 	"znile/internal/store"
 )
@@ -59,6 +60,8 @@ type cmdEnv struct {
 // Run is the command: usage problems exit 2 as `proof-cache: <msg>` with the usage, a check.sh the lint refuses exits
 // 3, a failed check or key exits 1, and every cache that cannot answer is a SKIP (or DIRTY) with exit 0.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := cmdEnv{Env: env.Normalized(), environ: env.Environ}
 	if e.environ == nil {
 		e.environ = os.Environ()

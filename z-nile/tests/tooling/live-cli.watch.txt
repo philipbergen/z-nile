@@ -241,6 +241,7 @@ z-nile/go/internal/cmd/unfold/unfold.go
 z-nile/go/internal/cmd/vacuousexempt/vacuousexempt.go
 z-nile/go/internal/cmd/watchcheck/watchcheck.go
 z-nile/go/internal/cmd/watchcmd/bootstrap.go
+z-nile/go/internal/cmd/watchcmd/budget.go
 z-nile/go/internal/cmd/watchcmd/defect.go
 z-nile/go/internal/cmd/watchcmd/git.go
 z-nile/go/internal/cmd/watchcmd/kick.go
@@ -281,8 +282,13 @@ z-nile/go/internal/gittest/gittest.go
 z-nile/go/internal/gittest/template.go
 z-nile/go/internal/gitx/batch.go
 z-nile/go/internal/gitx/darwingit.go
+z-nile/go/internal/gitx/memo.go
 z-nile/go/internal/gitx/mergetree.go
+z-nile/go/internal/gitx/native.go
+z-nile/go/internal/gitx/nativewrite.go
 z-nile/go/internal/gitx/plumbing.go
+z-nile/go/internal/gitx/reader.go
+z-nile/go/internal/gitx/session.go
 z-nile/go/internal/gitx/worktree.go
 z-nile/go/internal/goaffected/goaffected.go
 z-nile/go/internal/gobudget/gobudget.go

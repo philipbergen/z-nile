@@ -16,12 +16,15 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
 
 // Run executes `./zn salvage <R-id> --from <stopped-R-id>` and returns its exit code (0 or 1).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := runSalvage(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "salvage", err)

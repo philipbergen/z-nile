@@ -11,6 +11,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/plumbing"
 	"znile/internal/store"
 )
@@ -19,6 +20,8 @@ const usage = "usage: stage <id> [--kind capture|prep|raft] | stage status <id> 
 
 // Run executes `zn stage ...` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, nil)
 	if err := run(ctx, e, pos, opts); err != nil {

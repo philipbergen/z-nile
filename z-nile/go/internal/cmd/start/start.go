@@ -14,12 +14,15 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/publish"
 	"znile/internal/store"
 )
 
 // Run executes `./zn start <R-id>` and returns its exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, _ := cli.ParseFlags(args, nil)
 	if err := runStart(ctx, e, pos); err != nil {

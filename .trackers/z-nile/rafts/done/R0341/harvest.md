@@ -1,0 +1,11 @@
+- final-review-001 F1 (erred zz-execute): one-off: ruling B was quoted in Problem as a scope decision but not recorded under Open to the human, where the trace's not-met check reads rulings
+- final-review-001 F2 (erred zz-execute): one-off: three native answers (a wildcard path's miss, show-ref of a ref to a missing object, a fetch under a global hideRefs) were not compared with git for those inputs
+- final-review-001 F3 (erred zz-execute): one-off: the native commit wrote inputs git normalizes (a repeated parent, upper-case ids, a -0000 zone) as given
+- final-review-001 F4 (erred zz-execute): one-off: the native ref store read packed-refs once and before the loose refs, and deleted without packed-refs.lock, unlike git's files backend against a concurrent pack-refs
+- final-review-001 F5 (erred z-design, upstream zz-review): z-design/measured-thresholds-name-their-load
+- final-review-001 F6 (erred zz-execute): one-off: three probes of the git program ran with no deadline inside a sync.Once
+- final-review-001 F7 (erred zz-execute): one-off: zz-arch named the Reader, memo and session that AC5 asks for, but not the native forms the later waves (G14 to G25) added
+- final-review-001 F8 (erred zz-execute): one-off: ruling B's edit of design section 7 changed its title and within line but missed three over-budget lines
+- final-review-001 F9 (erred zz-execute): one-off: a second config header reader and a test-only exported function were left from the native reader's waves
+- note the suite's own load (60 to 97 on 18 CPUs) failed wall-clock pins of other tickets (proc, trackerindex, znlive, watchcmd's cleanup) and rework's git count, so every gobudget attempt was not green (G28 to G30) (erred zz-execute): one-off: each test now waits for or measures its own precondition; measured on a quiet machine after the watch net ended
+- final-review-002 F1 (erred zz-execute): one-off: the listing test's hook sat at one place in listRefs, so a mutant that reverted the read order without moving it stayed green

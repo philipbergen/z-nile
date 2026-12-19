@@ -655,6 +655,13 @@ func AtEnv(ctx context.Context, cwd string, env []string, rev string) (Registry,
 	if rev == "" || strings.HasPrefix(rev, "-") {
 		return Registry{}, fmt.Errorf("invalid git revision %q", rev)
 	}
+	// At a work tree's top, where ls-tree's path and rev:path name the same file, a file found through the shared
+	// Reader is read with no process; anything else (no file, a bad revision) asks git, for its own words.
+	if _, err := os.Lstat(filepath.Join(cwd, ".git")); err == nil && !strings.HasPrefix(rev, ":") {
+		if objs, found, ok := gitx.ReadObjects(ctx, cwd, env, []string{rev + ":" + File}); ok && found[0] && objs[0].Type == "blob" {
+			return Parse(string(objs[0].Data))
+		}
+	}
 	lsCmd, err := gitCmdEnv(ctx, cwd, env, "ls-tree", "--name-only", rev, "--", File)
 	if err != nil {
 		return Registry{}, fmt.Errorf("cannot read %s: %w", rev, err)

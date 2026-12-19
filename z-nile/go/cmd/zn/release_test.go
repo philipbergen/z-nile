@@ -238,9 +238,15 @@ func TestReleaseWrapperScript(t *testing.T) {
 		childEnv = append(childEnv, e)
 	}
 	childEnv = append(childEnv, "HOME="+fakeHome, "PATH="+childPath)
+	// The builds share Go's cache, the one go would use here when GOCACHE is unset (under the fake HOME it would start
+	// cold), and -trimpath keys their compiles by import path, not by this test's fresh folder, so they stay cached from
+	// run to run (f0643).
 	if gc := os.Getenv("GOCACHE"); gc != "" {
 		childEnv = append(childEnv, "GOCACHE="+gc)
+	} else if dir, err := os.UserCacheDir(); err == nil {
+		childEnv = append(childEnv, "GOCACHE="+filepath.Join(dir, "go-build"))
 	}
+	childEnv = append(childEnv, "GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -trimpath"))
 
 	runZn := func(cwd string, args ...string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)

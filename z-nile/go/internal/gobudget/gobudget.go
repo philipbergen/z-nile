@@ -1,7 +1,8 @@
 // Package gobudget measures an uncached `go test` run against a wall-clock budget (f0615): it reads `go test -json`
 // streams and the per-binary CPU log that `gobudget --wrap` writes, judges attempts against the budget, renders the
 // report, and waits for the machine's load to fall before a run. It is the pure core of cmd/gobudget, the one definition
-// of the measurement f0643 judges the module's 12-second target by.
+// of the measurement f0643 judges the module's budget by (90 s, the owner's ruling of 2026-12-18; f0670 carries the
+// 12-second target).
 package gobudget
 
 import (
@@ -132,16 +133,25 @@ func Judge(budget time.Duration, attempts []Attempt) (best Attempt, ok bool) {
 	return best, best.Wall < budget
 }
 
+// budgetText is how the report names the budget: whole seconds as "<n>s" (90 s reads "90s", which f0643's check.sh looks
+// for), any other in Go's form.
+func budgetText(budget time.Duration) string {
+	if budget > 0 && budget%time.Second == 0 {
+		return strconv.FormatInt(int64(budget/time.Second), 10) + "s"
+	}
+	return budget.String()
+}
+
 // Report renders the attempts and the slowest `top` packages of the best attempt, by elapsed and (when measured) by CPU.
 func Report(budget time.Duration, attempts []Attempt, top int) string {
 	var b strings.Builder
 	for i, a := range attempts {
-		verdict := "within the " + budget.String() + " budget"
+		verdict := "within the " + budgetText(budget) + " budget"
 		switch {
 		case a.Failed:
 			verdict = "FAILED"
 		case a.Wall >= budget:
-			verdict = "over the " + budget.String() + " budget"
+			verdict = "over the " + budgetText(budget) + " budget"
 		}
 		fmt.Fprintf(&b, "gobudget: attempt %d: %s wall, %.1f CPU-s, load %s, %d CPUs, %d packages: %s\n",
 			i+1, a.Wall.Round(time.Millisecond), a.CPU.Seconds(), loadText(a.Load), a.CPUs, len(a.Packages), verdict)

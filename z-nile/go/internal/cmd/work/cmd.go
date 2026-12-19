@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -32,6 +33,8 @@ type command struct {
 
 // Run prints what a worker session is to do: the z-work skill, its next action, the queue, who holds what or a raft's graph.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := run(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "work", err)

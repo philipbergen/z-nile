@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/skills"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 )
 
@@ -364,6 +365,8 @@ func dirtyWorktrees(ctx context.Context, dir string, env []string, self string, 
 
 // Run executes `./zn busy [<path>...]` and returns 0 when clear, 1 when anything holds the paths or on error.
 func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."

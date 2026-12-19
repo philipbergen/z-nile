@@ -98,23 +98,36 @@ func TestRunBoundedNormalAndErrors(t *testing.T) {
 
 func TestRunBoundedTimeoutStarterGoneAndContextCancel(t *testing.T) {
 	t.Parallel()
-	// Timeout with TERM trap -> grace -> KILL -> exit 124
-	pidFile := filepath.Join(t.TempDir(), "gc.pid")
-	t0 := time.Now()
-	resTO, err := proc.RunBounded(context.Background(), "sh", []string{
-		"-c", `trap '' TERM; sleep 30 & echo $! > "$1"; wait`, "sh", pidFile,
-	}, proc.RunOptions{
-		Timeout: 200 * time.Millisecond,
-		Grace:   250 * time.Millisecond,
-	})
-	elapsed := time.Since(t0)
-	if err != nil {
-		t.Fatalf("timeout err: %v", err)
+	// Timeout with TERM trap -> grace -> KILL -> exit 124. The script writes its pid file only after its trap is set; a
+	// TERM that came before the shell set it (a loaded machine can take longer than the timeout to start sh) proves
+	// nothing about the grace, so that run alone is made again with a longer timeout.
+	const grace = 250 * time.Millisecond
+	var (
+		resTO   proc.RunResult
+		elapsed time.Duration
+		pidFile string
+		timeout time.Duration
+	)
+	for _, timeout = range []time.Duration{200 * time.Millisecond, time.Second, 3 * time.Second} {
+		pidFile = filepath.Join(t.TempDir(), "gc.pid")
+		t0 := time.Now()
+		var err error
+		resTO, err = proc.RunBounded(context.Background(), "sh", []string{
+			"-c", `trap '' TERM; sleep 30 & echo $! > "$1"; wait`, "sh", pidFile,
+		}, proc.RunOptions{Timeout: timeout, Grace: grace})
+		elapsed = time.Since(t0)
+		if err != nil {
+			t.Fatalf("timeout err: %v", err)
+		}
+		if _, serr := os.Stat(pidFile); serr == nil || resTO.Killed {
+			break
+		}
+		t.Logf("TERM came at %v before sh set its trap (%+v); again with a longer timeout", timeout, resTO)
 	}
 	if resTO.ExitCode != proc.ExitTimeout || !resTO.TimedOut || !resTO.Killed {
 		t.Fatalf("timeout res = %+v", resTO)
 	}
-	if elapsed < 400*time.Millisecond {
+	if elapsed < timeout+grace-50*time.Millisecond {
 		t.Fatalf("returned too early (%v), grace skipped", elapsed)
 	}
 	if b, rerr := os.ReadFile(pidFile); rerr == nil {

@@ -99,7 +99,7 @@ func dispatchWaveC(args []string, d deps) (int, bool) {
 			env = withEnv(env, map[string]string{"ZN_TOP": t, "ZN_CWD": r})
 		}
 	}
-	ctx := context.Background()
+	ctx := d.context()
 	if !waveCExemptRepoRoot(name) {
 		if err := cli.GuardRepoRoot(ctx, dir, env); err != nil {
 			fmt.Fprintln(stderr, err.Error())

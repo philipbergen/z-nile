@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"znile/internal/gitx"
 )
 
 // Mode identifies how a repository stores its z-nile tracker.
@@ -220,6 +222,21 @@ func ReadOriginSettings(ctx context.Context, root string, environ []string) (Set
 	if err != nil {
 		return SettingsFile{}, ""
 	}
+	var env []string
+	if len(environ) > 0 {
+		env = environ
+	}
+	// A command's session reads the file through its Reader (R22); a missing file is the zeroed defaults either way, and
+	// anything the Reader cannot answer is read per call.
+	if rd := gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: root, Env: env, Timeout: gitTimeout}); rd != nil {
+		obj, ok, err := rd.Read("origin/main:z-nile/settings.toml")
+		switch {
+		case err == nil && !ok:
+			return SettingsFile{}, ""
+		case err == nil && obj.Type == "blob":
+			return parseOriginSettings(string(obj.Data))
+		}
+	}
 	cctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, gitPath, "-C", root, "show", "origin/main:z-nile/settings.toml")
@@ -231,7 +248,12 @@ func ReadOriginSettings(ctx context.Context, root string, environ []string) (Set
 	if err := cmd.Run(); err != nil {
 		return SettingsFile{}, ""
 	}
-	parsed, err := ParseSettings(stdout.String())
+	return parseOriginSettings(stdout.String())
+}
+
+// parseOriginSettings parses origin/main's settings file, failing closed with a warning that names it.
+func parseOriginSettings(text string) (SettingsFile, string) {
+	parsed, err := ParseSettings(text)
 	if err != nil {
 		return SettingsFile{}, fmt.Sprintf("origin/main:z-nile/settings.toml: %v", err)
 	}

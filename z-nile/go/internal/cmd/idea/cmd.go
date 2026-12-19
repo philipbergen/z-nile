@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/modelstep"
 	"znile/internal/plumbing"
 	"znile/internal/store"
@@ -45,6 +46,8 @@ type stage struct {
 // Run drafts ticket <id>'s idea, has it challenged for up to [rounds] idea rounds and writes the ticket and its review files,
 // all of them or none.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := run(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "idea", err)

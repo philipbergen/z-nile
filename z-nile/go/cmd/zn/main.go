@@ -191,6 +191,7 @@ const usage = `usage: ./zn <command> ...
 
 // deps are the things run touches outside itself, so a test can stand in for each.
 type deps struct {
+	ctx               context.Context                                 // the command's context, carrying its git session (nil: context.Background())
 	hasAssets         func() bool                                     // the binary carries its static files (assets.HasEmbedded): a standalone zn
 	extractApp        func(cacheRoot string, uid int) (string, error) // assets.ExtractApp
 	replaceWith       func(path string, argv, env []string) error
@@ -275,6 +276,11 @@ func isCommand(name string) bool {
 // GitHub release, live, app) run first, in the caller's folder; every other command goes through the front door (a
 // host's tracker) or runs in the checkout it was asked of.
 func run(args []string, d deps) int {
+	// One git session per command (f0643 R18): its Readers serve the command's reads of each repository through one
+	// process, and its end closes them.
+	ctx, end := gitx.StartSession(d.context())
+	defer end()
+	d.ctx = ctx
 	if d.hasAssets == nil {
 		d.hasAssets = assets.HasEmbedded
 	}
@@ -363,6 +369,14 @@ func run(args []string, d deps) int {
 	return runLocal(args, d)
 }
 
+// context is the command's context: the one run made, carrying its git session.
+func (d deps) context() context.Context {
+	if d.ctx != nil {
+		return d.ctx
+	}
+	return context.Background()
+}
+
 // versionLine is `zn version`: the build, the platform and, when stamped, the z-nile commit it was built from.
 func versionLine() string {
 	line := fmt.Sprintf("zn %s %s/%s native", versionLabel(), runtime.GOOS, runtime.GOARCH)
@@ -387,7 +401,7 @@ func runLocal(args []string, d deps) int {
 	name := args[0]
 	switch {
 	case name == "reap":
-		return cmdreap.Run(context.Background(), args[1:], cmdreap.Runner{
+		return cmdreap.Run(d.context(), args[1:], cmdreap.Runner{
 			Dir:    callerCwd(d),
 			Env:    d.env,
 			Stdout: d.stdout,
@@ -399,7 +413,7 @@ func runLocal(args []string, d deps) int {
 	case cmdquery.Handles(name):
 		lowerEngineCPU(d)
 		dir, env := topEnv(d, d.env)
-		code, _ := cmdquery.Run(context.Background(), name, args[1:], cmdquery.Options{
+		code, _ := cmdquery.Run(d.context(), name, args[1:], cmdquery.Options{
 			Dir:    dir,
 			Env:    env,
 			Stdout: d.stdout,
@@ -409,7 +423,7 @@ func runLocal(args []string, d deps) int {
 	case isWaveA3Cmd(name):
 		lowerEngineCPU(d)
 		dir, env := topEnv(d, appendRokitBin(d.env, d.env))
-		return dispatchWaveA3(context.Background(), name, args[1:], cmdquery.Options{
+		return dispatchWaveA3(d.context(), name, args[1:], cmdquery.Options{
 			Dir:    dir,
 			Env:    env,
 			Stdout: d.stdout,
@@ -511,13 +525,20 @@ func gitCommonDir(dir string, env []string) string {
 	if err != nil {
 		return ""
 	}
-	cmd := exec.CommandContext(ctx, gitPath, "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
-	cmd.Env = cleanEnv
-	out, err := cmd.Output()
-	if err != nil {
+	out, _, code, _, native := gitx.Native(dir, cleanEnv, []string{"rev-parse", "--path-format=absolute", "--git-common-dir"})
+	if !native {
+		cmd := exec.CommandContext(ctx, gitPath, "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		cmd.Env = cleanEnv
+		raw, runErr := cmd.Output()
+		out, code = string(raw), 0
+		if runErr != nil {
+			code = 1
+		}
+	}
+	if code != 0 {
 		return ""
 	}
-	common := strings.TrimSpace(string(out))
+	common := strings.TrimSpace(out)
 	if real, err := filepath.EvalSymlinks(common); err == nil {
 		common = real
 	}
@@ -828,13 +849,20 @@ func gitRepoTop(cwd string, env []string) (top string, rel string, ok bool) {
 	if err != nil {
 		return "", "", false
 	}
-	cmd := exec.CommandContext(ctx, gitPath, "-C", realCwd, "rev-parse", "--path-format=absolute", "--show-toplevel")
-	cmd.Env = cleanEnv
-	out, err := cmd.Output()
-	if err != nil {
+	out, _, code, _, native := gitx.Native(realCwd, cleanEnv, []string{"rev-parse", "--path-format=absolute", "--show-toplevel"})
+	if !native {
+		cmd := exec.CommandContext(ctx, gitPath, "-C", realCwd, "rev-parse", "--path-format=absolute", "--show-toplevel")
+		cmd.Env = cleanEnv
+		raw, runErr := cmd.Output()
+		out, code = string(raw), 0
+		if runErr != nil {
+			code = 1
+		}
+	}
+	if code != 0 {
 		return "", "", false
 	}
-	rawTop := strings.TrimSpace(string(out))
+	rawTop := strings.TrimSpace(out)
 	if rawTop == "" {
 		return "", "", false
 	}
@@ -916,7 +944,7 @@ func runNativeInTracker(args []string, d deps, tracker *host.Tracker) int {
 		d.onHostNative(tracker.Work, env)
 	}
 	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
-	code, _ := cmdquery.Run(context.Background(), args[0], args[1:], cmdquery.Options{
+	code, _ := cmdquery.Run(d.context(), args[0], args[1:], cmdquery.Options{
 		Dir:    tracker.Work,
 		Env:    env,
 		Stdout: out,

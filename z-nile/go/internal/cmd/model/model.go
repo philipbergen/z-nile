@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
@@ -299,6 +300,8 @@ func handOffFirst(ctx context.Context, dir string, env []string, tracker *store.
 
 // Run executes `./zn model` and returns its exit code (0 ok, 1 cannot deliver, 2 usage/config error).
 func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."

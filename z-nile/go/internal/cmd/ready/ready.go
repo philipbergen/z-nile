@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
@@ -36,6 +37,8 @@ var (
 
 // Run executes `./zn ready <R-id|issue-id> [--on <R-id>]` and returns its exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, nil)
 	if err := runReady(ctx, e, pos, opts); err != nil {

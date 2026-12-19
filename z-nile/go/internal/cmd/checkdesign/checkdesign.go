@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/frontmatter"
+	"znile/internal/gitx"
 	"znile/internal/plumbing"
 	"znile/internal/store"
 )
@@ -870,6 +871,8 @@ func refusalOf(in Input) string {
 
 // Run executes `./zn check-design <id|R-id>` and returns its exit code (0 clean, 1 problems/usage, 2 git error).
 func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."

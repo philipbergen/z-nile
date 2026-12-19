@@ -11,6 +11,7 @@ import (
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/scratch"
 	"znile/internal/store"
 )
@@ -50,6 +51,8 @@ func List(ctx context.Context, dir string, env []string) ([]Entry, error) {
 
 // Run executes `./zn worktree <R-id|name> [--from <ref>]` and returns its exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, nil)
 	if err := runWorktree(ctx, e, pos, opts); err != nil {

@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/watchmap"
 )
@@ -33,6 +34,8 @@ type usageError struct{ error }
 // Run is `zn watch-trace [--dry-run] [--watch <watch-file>]...`. No watch file changes unless every spec ran green and has
 // its trace row and every rewrite could be planned.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	err := rewrite(ctx, e, args)
 	if err == nil {

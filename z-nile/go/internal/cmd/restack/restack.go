@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
@@ -29,6 +30,8 @@ func (e exitCodeErr) Error() string { return fmt.Sprintf("exit %d", e.code) }
 
 // Run executes `./zn restack <R-id> [--continue | --abort]` and returns its exit code (0, 1, 3 or 137).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := runRestack(ctx, e, args); err != nil {
 		var codeErr exitCodeErr

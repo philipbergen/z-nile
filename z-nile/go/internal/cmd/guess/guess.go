@@ -12,6 +12,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
@@ -29,6 +30,8 @@ func AppendGuess(existing, step, when, open, chose, why string) (text string, id
 
 // Run executes `zn guess <issue-id> --step ... --open ... --chose ... --why ...` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, map[string]bool{"--open": true, "--stage": false})
 	if err := run(ctx, e, pos, opts); err != nil {
