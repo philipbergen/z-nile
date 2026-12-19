@@ -1,3 +1,4 @@
 when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-19 15:42	R0316: final refute 002 (move serial comment to d0646, record Option 2 pin update)	0	0	code-review							tokens,wall,cpu,ai
 2026-12-19 15:43	R0316: format final-refute-002 finding lines	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 15:43	R0316: final-refute-002 (refuted F1 per owner Option 2, fixed F2 with consequences)	0	0	code-review							tokens,wall,cpu,ai
