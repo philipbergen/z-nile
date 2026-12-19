@@ -5,8 +5,8 @@
 | f0532 | feature |  | 3916 | 8 | 0.0 | 66139 |
 | f0626 | feature |  | 2413 | 23 | 0.0 | 0 |
 
-**Total:** +6329 / -31 lines, 0.0 agent-minutes, 66139 tokens over 37 records
-<!-- totals: added=6329 removed=31 minutes=0.0 records=37 tokens=66139 -->
+**Total:** +6329 / -31 lines, 0.0 agent-minutes, 66139 tokens over 44 records
+<!-- totals: added=6329 removed=31 minutes=0.0 records=44 tokens=66139 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
