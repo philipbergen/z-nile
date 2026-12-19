@@ -1,0 +1,9 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 22:50	1 run	0	0	other			127.149	150.807			tokens,ai
+2026-12-19 22:52	f0532: lead time by bucket and attempt timestamps	1332	4	build							tokens,wall,cpu,ai
+2026-12-19 22:58	static	0	0	test			288.629	33.303		288.629	tokens,ai
+2026-12-19 22:59	1 spec	0	0	test			11.529	6.100		11.529	tokens,ai
+2026-12-19 22:59	1 spec	0	0	test			13.721	6.085		13.721	tokens,ai
+2026-12-19 22:59	1 spec	0	0	test			11.280	6.143		11.280	tokens,ai
+2026-12-19 22:59	1 spec	0	0	test			28.870	6.342		28.870	tokens,ai
+2026-12-19 23:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

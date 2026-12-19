@@ -295,6 +295,8 @@ func (d *dispatcher) mergeGate(st *State, id string, action dispatch.Action, pr 
 	}
 	st.Step, st.Outcome, st.Detail = dispatch.StepMergeCheck, dispatch.OutcomeTripwire, why
 	st.History = append(st.History, Attempt{Step: st.Step, Outcome: st.Outcome, Detail: why})
+	now := d.deps.Now()
+	d.logAttempt(st.Dir, st.History[len(st.History)-1], now, now)
 	d.say("stop: %s", why)
 	return dispatch.ExitTripwire, save(st)
 }

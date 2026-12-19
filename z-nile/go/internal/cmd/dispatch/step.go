@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
@@ -249,8 +250,14 @@ type modelRun struct {
 }
 
 func (r *modelRun) addAttempt(a Attempt, spec *guardutil.Spec) {
+	now := r.deps.Now()
+	r.addAttemptTimed(a, spec, now, now)
+}
+
+func (r *modelRun) addAttemptTimed(a Attempt, spec *guardutil.Spec, started, ended time.Time) {
 	r.attempts = append(r.attempts, a)
 	r.attemptSpecs = append(r.attemptSpecs, spec)
+	r.logAttempt(r.stateDir, a, started, ended)
 }
 
 func (r *modelRun) refuse(outcome, name, runtime, model, why string) {
@@ -641,8 +648,8 @@ func (r *modelRun) start(prompt string) error {
 		}
 		r.outcome = outcome
 		r.activeSpec = &specCopy
-		r.addAttempt(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcome, Detail: detail,
-			Tokens: int64(res.Tokens), Minutes: math.Round(r.deps.Now().Sub(began).Minutes()*10) / 10, Wall: res.Wall, CPU: res.CPU}, &specCopy)
+		r.addAttemptTimed(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcome, Detail: detail,
+			Tokens: int64(res.Tokens), Minutes: math.Round(r.deps.Now().Sub(began).Minutes()*10) / 10, Wall: res.Wall, CPU: res.CPU}, &specCopy, began, r.deps.Now())
 		r.say("dispatch: %s on %s: %s (%s), %d tokens", r.step, spec.CLI, outcome, detail, res.Tokens)
 		if r.isReview() && outcome != dispatch.OutcomeOK { // only the attempt that ends the step well lands a review
 			_ = os.Rename(r.draft(), filepath.Join(r.stateDir, fmt.Sprintf("review-attempt-%d.md", len(r.attempts))))
@@ -924,11 +931,13 @@ func (d *dispatcher) scriptStep(st *State, step, id string, extra []string) (str
 			set["ZN_ACTOR"] = stateutil.ProvenanceHuman(m[1])
 		}
 	}
+	began := d.deps.Now()
 	code := d.runZn(dir, modelstep.WithEnv(d.env.Environ, set), d.env.Stdout, d.env.Stderr, argv[1:]...)
 	st.Step, st.CLI, st.Runtime, st.Model, st.Worktree, st.Outcome, st.Detail = step, "", "", "", dir, dispatch.OutcomeOK, "done"
 	if code != 0 {
 		st.Outcome, st.Detail = outcomeFailed, fmt.Sprintf("exit %d", code)
 	}
 	st.History = append(st.History, Attempt{Step: step, Runtime: dispatch.StepKindScript, Outcome: st.Outcome, Detail: st.Detail})
+	d.logAttempt(st.Dir, st.History[len(st.History)-1], began, d.deps.Now())
 	return st.Outcome, save(st)
 }

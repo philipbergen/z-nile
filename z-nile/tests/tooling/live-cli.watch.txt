@@ -99,6 +99,7 @@ z-nile/go/internal/cmd/dispatch/land.go
 z-nile/go/internal/cmd/dispatch/spend.go
 z-nile/go/internal/cmd/dispatch/state.go
 z-nile/go/internal/cmd/dispatch/step.go
+z-nile/go/internal/cmd/dispatch/times.go
 z-nile/go/internal/cmd/doctor/doctor.go
 z-nile/go/internal/cmd/done/bound.go
 z-nile/go/internal/cmd/done/done.go
@@ -142,6 +143,7 @@ z-nile/go/internal/cmd/land/land.go
 z-nile/go/internal/cmd/land/scope.go
 z-nile/go/internal/cmd/land/staged.go
 z-nile/go/internal/cmd/land/watchkick.go
+z-nile/go/internal/cmd/leadfacts/leadfacts.go
 z-nile/go/internal/cmd/lessons/lessons.go
 z-nile/go/internal/cmd/livefacts/approvalfacts.go
 z-nile/go/internal/cmd/livefacts/codemap.go
@@ -153,6 +155,7 @@ z-nile/go/internal/cmd/livefacts/themefacts.go
 z-nile/go/internal/cmd/livefacts/unitsfacts.go
 z-nile/go/internal/cmd/locallimit/locallimit.go
 z-nile/go/internal/cmd/metrics/metrics.go
+z-nile/go/internal/cmd/metrics/sections.go
 z-nile/go/internal/cmd/migrate/migrate.go
 z-nile/go/internal/cmd/model/autospend.go
 z-nile/go/internal/cmd/model/model.go
@@ -190,6 +193,7 @@ z-nile/go/internal/cmd/restack/plan.go
 z-nile/go/internal/cmd/restack/restack.go
 z-nile/go/internal/cmd/rework/rework.go
 z-nile/go/internal/cmd/roots/roots.go
+z-nile/go/internal/cmd/rulings/rulings.go
 z-nile/go/internal/cmd/run/measure.go
 z-nile/go/internal/cmd/run/run.go
 z-nile/go/internal/cmd/salvage/plan.go
@@ -302,6 +306,7 @@ z-nile/go/internal/host/remote.go
 z-nile/go/internal/host/roles.go
 z-nile/go/internal/host/settings.go
 z-nile/go/internal/host/unusual.go
+z-nile/go/internal/leadtime/leadtime.go
 z-nile/go/internal/live/core.go
 z-nile/go/internal/live/liveness.go
 z-nile/go/internal/live/ops.go
