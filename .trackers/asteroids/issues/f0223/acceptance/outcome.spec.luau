@@ -1,0 +1,240 @@
+--!strict
+-- f0223 AC2: Outcome pure leaf feature (revive offer state machine, hold, receipt wait, decline, leave, refuse,
+-- Hiscores.onStep integration, countdown/price/revives/overlay text, key maps, and rank/miss view).
+local Hiscores = require("@arcade/Logic/Hiscores")
+local Outcome = require("@logic/Outcome")
+local t = require("@tests/lib/t")
+
+return t.spec("f0223 outcome", function(it)
+	it("exposes constants matching Asteroids 60 Hz and Prices.revive", function()
+		t.expect(Outcome.TITLE).toBe("asteroids")
+		t.expect(Outcome.TICK_RATE).toBe(60)
+		t.expect(Outcome.OFFER_TICKS).toBe(600)
+		t.expect(Outcome.RECEIPT_WAIT_TICKS).toBe(1800)
+		t.expect(Outcome.REVIVE_LIVES).toBe(3)
+		t.expect(Outcome.OFFER.price).toBe("1 R$")
+	end)
+
+	it("validates offerTicks in new and allowOffer (O1)", function()
+		local s = Outcome.new()
+		t.expect(s.phase).toBe("playing")
+		t.expect(s.offerTicks).toBe(0)
+		Outcome.allowOffer(s, -5)
+		t.expect(s.offerTicks).toBe(0)
+		Outcome.allowOffer(s, 1.5)
+		t.expect(s.offerTicks).toBe(0)
+		Outcome.allowOffer(s, 0 / 0)
+		t.expect(s.offerTicks).toBe(0)
+		Outcome.allowOffer(s, Outcome.OFFER_TICKS)
+		t.expect(s.offerTicks).toBe(600)
+	end)
+
+	it("emits GameOver immediately when offer is off and is idempotent (O2)", function()
+		local s = Outcome.new(0)
+		local ev = Outcome.onRunOver(s, 450, 3, 1)
+		t.expect(s.phase).toBe("gameover")
+		t.expect(Outcome.isOver(s)).toBe(true)
+		t.expect(#ev).toBe(1)
+		t.expect(ev[1]).toEqual({ kind = "GameOver", score = 450, level = 3, revives = 1 })
+		t.expect(Outcome.onRunOver(s, 999, 9, 9)).toEqual({})
+	end)
+
+	it("runs the offer countdown, hold, receipt wait, and expiration (O2, O3, O4)", function()
+		local s = Outcome.new(10)
+		local ev = Outcome.onRunOver(s, 1200, 4, 2)
+		t.expect(s.phase).toBe("offer")
+		t.expect(Outcome.offering(s)).toBe(true)
+		t.expect(ev).toEqual({ { kind = "Offer", ticks = 10 } })
+
+		-- hold pauses the countdown
+		Outcome.hold(s, true)
+		t.expect(Outcome.holding(s)).toBe(true)
+		for _ = 1, 5 do
+			t.expect(Outcome.tick(s)).toEqual({})
+		end
+		t.expect(s.timer).toBe(10)
+
+		-- awaitReceipt holds for RECEIPT_WAIT_TICKS then releases automatically
+		Outcome.awaitReceipt(s)
+		t.expect(s.held).toBe(true)
+		t.expect(s.waiting).toBe(Outcome.RECEIPT_WAIT_TICKS)
+		for _ = 1, Outcome.RECEIPT_WAIT_TICKS - 1 do
+			t.expect(Outcome.tick(s)).toEqual({})
+		end
+		t.expect(s.waiting).toBe(1)
+		t.expect(s.held).toBe(true)
+		t.expect(Outcome.tick(s)).toEqual({})
+		t.expect(s.waiting).toBe(0)
+		t.expect(s.held).toBe(false)
+		t.expect(s.timer).toBe(10)
+
+		-- hold(false) clears any pending receipt wait
+		Outcome.awaitReceipt(s)
+		Outcome.hold(s, false)
+		t.expect(s.held).toBe(false)
+		t.expect(s.waiting).toBe(0)
+
+		-- count down to GameOver
+		for _ = 1, 9 do
+			t.expect(Outcome.tick(s)).toEqual({})
+		end
+		local over = Outcome.tick(s)
+		t.expect(s.phase).toBe("gameover")
+		t.expect(over).toEqual({ { kind = "GameOver", score = 1200, level = 4, revives = 2 } })
+		t.expect(Outcome.tick(s)).toEqual({})
+	end)
+
+	it("ends on the next tick when declined and ignores decline outside offer (O5)", function()
+		local s = Outcome.new(100)
+		t.expect(Outcome.decline(s)).toBe(false)
+		Outcome.onRunOver(s, 300, 2, 0)
+		Outcome.awaitReceipt(s)
+		t.expect(Outcome.decline(s)).toBe(true)
+		t.expect(s.phase).toBe("offer")
+		t.expect(s.held).toBe(false)
+		t.expect(s.waiting).toBe(0)
+		t.expect(s.timer).toBe(1)
+		local ev = Outcome.tick(s)
+		t.expect(s.phase).toBe("gameover")
+		t.expect(ev).toEqual({ { kind = "GameOver", score = 300, level = 2, revives = 0 } })
+		t.expect(Outcome.decline(s)).toBe(false)
+	end)
+
+	it("revives back to playing and submits once through Hiscores.onStep (O6)", function()
+		local s = Outcome.new(100)
+		local run = Hiscores.newRun()
+		local ev1 = Outcome.onRunOver(s, 500, 2, 0)
+		local sub1
+		run, sub1 = Hiscores.onStep(run, ev1 :: any, true, 0)
+		t.expect(sub1).toBe(nil)
+
+		t.expect(Outcome.revive(s)).toBe(true)
+		t.expect(s.phase).toBe("playing")
+		t.expect(s.revives).toBe(1)
+		t.expect(Outcome.revive(s)).toBe(false)
+
+		-- explicit sync from run state
+		Outcome.onRunOver(s, 1500, 5, 1)
+		t.expect(Outcome.revive(s, 2)).toBe(true)
+		t.expect(s.revives).toBe(2)
+
+		-- second death declined: one submission with final score, wave, and revives
+		local ev2 = Outcome.onRunOver(s, 2500, 6, 2)
+		run, sub1 = Hiscores.onStep(run, ev2 :: any, true, 0)
+		t.expect(sub1).toBe(nil)
+		Outcome.decline(s)
+		local ev3 = Outcome.tick(s)
+		local sub2
+		run, sub2 = Hiscores.onStep(run, ev3 :: any, true, 0)
+		t.expect(sub2).toEqual({ score = 2500, level = 6, revives = 2, run = 1 })
+	end)
+
+	it("submits immediately on leave during offer and never emits twice (O7)", function()
+		local s = Outcome.new(500)
+		t.expect(Outcome.leave(s)).toEqual({})
+		Outcome.onRunOver(s, 700, 3, 1)
+		local ev = Outcome.leave(s)
+		t.expect(s.phase).toBe("gameover")
+		t.expect(ev).toEqual({ { kind = "GameOver", score = 700, level = 3, revives = 1 } })
+		t.expect(Outcome.leave(s)).toEqual({})
+	end)
+
+	it("refuses without emitting GameOver so nothing submits (O8)", function()
+		local s = Outcome.new(500)
+		Outcome.refuse(s)
+		t.expect(s.phase).toBe("gameover")
+		t.expect(s.refused).toBe(true)
+		t.expect(Outcome.isOver(s)).toBe(true)
+		t.expect(Outcome.onRunOver(s, 900, 5, 0)).toEqual({})
+		t.expect(Outcome.leave(s)).toEqual({})
+		t.expect(Outcome.tick(s)).toEqual({})
+	end)
+
+	it("formats countdown seconds, prices, keys, revives, and overlays (O9, O10, O11)", function()
+		t.expect(Outcome.offerSeconds(0)).toBe(0)
+		t.expect(Outcome.offerSeconds(-5)).toBe(0)
+		t.expect(Outcome.offerSeconds(0 / 0)).toBe(0)
+		t.expect(Outcome.offerSeconds(1)).toBe(1)
+		t.expect(Outcome.offerSeconds(60)).toBe(1)
+		t.expect(Outcome.offerSeconds(61)).toBe(2)
+
+		t.expect(Outcome.offerPrice(nil)).toBe("1 R$ (TEST: NOTHING IS CHARGED)")
+		t.expect(Outcome.offerPrice({ mode = "test", held = 0 })).toBe("1 R$ (TEST: NOTHING IS CHARGED)")
+		t.expect(Outcome.offerPrice({ mode = "live", held = 0 })).toBe("1 R$")
+		t.expect(Outcome.offerPrice({ mode = "live", held = 2 })).toBe("YOU HOLD A REVIVE")
+		t.expect(Outcome.offerPrice({ mode = "closed", held = 0 })).toBe("STORE UNAVAILABLE")
+		t.expect(Outcome.offerPrice({ mode = "closed", held = 1 })).toBe("YOU HOLD A REVIVE")
+
+		t.expect(Outcome.offerKey("Return")).toBe("ask")
+		t.expect(Outcome.offerKey("KeypadEnter")).toBe("ask")
+		t.expect(Outcome.offerKey("ButtonA")).toBe("ask")
+		t.expect(Outcome.offerKey("Backspace")).toBe("decline")
+		t.expect(Outcome.offerKey("ButtonB")).toBe("decline")
+		t.expect(Outcome.offerKey("Space")).toBe(nil)
+		t.expect(Outcome.isReturnKey("Return")).toBe(true)
+		t.expect(Outcome.isReturnKey("ButtonA")).toBe(true)
+		t.expect(Outcome.isReturnKey("Backspace")).toBe(false)
+
+		t.expect(Outcome.revivesText(nil)).toBe("REVIVES 0")
+		t.expect(Outcome.revivesText(-1)).toBe("REVIVES 0")
+		t.expect(Outcome.revivesText(2.5)).toBe("REVIVES 0")
+		t.expect(Outcome.revivesText(3)).toBe("REVIVES 3")
+
+		local s = Outcome.new(121)
+		t.expect(Outcome.overlay(s)).toEqual({ fade = 0, offer = false, tap = false, cursor = false })
+		Outcome.onRunOver(s, 820, 3, 1)
+		local offerOv = Outcome.overlay(s)
+		t.expect(offerOv.banner).toBe("REVIVE?")
+		t.expect(offerOv.detail).toBe("SCORE 820   WAVE 3")
+		t.expect(offerOv.prompt).toBe("3 NEW LIVES   3")
+		t.expect(offerOv.revivesLine).toBe("REVIVES 1")
+		t.expect(offerOv.offer).toBe(true)
+		t.expect(offerOv.tap).toBe(false)
+		t.expect(offerOv.cursor).toBe(true)
+
+		Outcome.decline(s)
+		Outcome.tick(s)
+		local overIdle = Outcome.overlay(s)
+		t.expect(overIdle.banner).toBe("GAME OVER")
+		t.expect(overIdle.detail).toBe("SCORE 820   WAVE 3")
+		t.expect(overIdle.prompt).toBe("TAP TO RETURN TO THE PORTAL")
+		t.expect(overIdle.revivesLine).toBe("REVIVES 1")
+		t.expect(overIdle.offer).toBe(false)
+		t.expect(overIdle.tap).toBe(true)
+		t.expect(overIdle.cursor).toBe(true)
+
+		local overUnset = Outcome.overlay(s, { phase = "idle", configured = false })
+		t.expect(overUnset.prompt).toBe("The portal is not set up yet.")
+		t.expect(overUnset.tap).toBe(false)
+
+		local overCool = Outcome.overlay(s, { phase = "cooling", configured = true })
+		t.expect(overCool.prompt).toBe("Could not return. Try again in a moment.")
+		t.expect(overCool.tap).toBe(false)
+	end)
+
+	it("tracks rank and miss lines across runs (O12)", function()
+		t.expect(Outcome.rankLine(3)).toBe("ALL-TIME #3")
+		t.expect(Outcome.rankLine(0)).toBe(nil)
+		t.expect(Outcome.rankLine(1.5)).toBe(nil)
+		t.expect(Outcome.missLine(10)).toBe("NOT IN THE ALL-TIME TOP 10")
+		t.expect(Outcome.missLine(0)).toBe(nil)
+
+		local v = Outcome.newRankView()
+		-- early rank for run 1 waits for the gameover edge
+		v = Outcome.hearRank(v, 1, 2, false)
+		t.expect(Outcome.shownRank(v, false)).toBe(nil)
+		local was = false
+		v, was = Outcome.follow(v, true, was)
+		t.expect(was).toBe(true)
+		t.expect(Outcome.shownRank(v, true)).toBe("ALL-TIME #2")
+		-- miss replaces rank on the same run
+		v = Outcome.hearMiss(v, 1, 10, true)
+		t.expect(Outcome.shownRank(v, true)).toBe("NOT IN THE ALL-TIME TOP 10")
+		-- unrelated run is ignored
+		v = Outcome.hearRank(v, 9, 1, true)
+		t.expect(Outcome.shownRank(v, true)).toBe("NOT IN THE ALL-TIME TOP 10")
+		-- closing overlay clears shown rank
+		v, was = Outcome.follow(v, false, was)
+		t.expect(Outcome.shownRank(v, false)).toBe(nil)
+	end)
+end)

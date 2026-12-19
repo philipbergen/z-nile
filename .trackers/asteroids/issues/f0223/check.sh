@@ -7,8 +7,12 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0223"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: Classic.revive restores lives and preserves score, wave, and field" lune run tests/run -- "$A/classic.spec.luau"
+check "AC2: Outcome offer state machine, text, keys, and Hiscores integration" lune run tests/run -- "$A/outcome.spec.luau"
+check "AC3: Submits writes Asteroids runs to Boards and notifies ranks" lune run tests/run -- "$A/submits.spec.luau"
+check "AC4: Revives handles Wallet, Receipts, close-before-receipt, and refunds" lune run tests/run -- "$A/revives.spec.luau"
+check "AC5: Returns teleports to PortalPlaceId through Travel" lune run tests/run -- "$A/returns.spec.luau"
+check "AC6: OfferView and ReturnView render controls, price, revives, and TestPurchase gating" lune run tests/run -- "$A/client.spec.luau"
+check "AC7: architecture and library place checks pass" lune run tests/run -- tests/meta/architecture.spec.luau tests/place/library.spec.luau
 
 finish
