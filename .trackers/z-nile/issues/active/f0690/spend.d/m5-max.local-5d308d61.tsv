@@ -1,0 +1,5 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 19:31	2 specs	0	0	test			11.028	3.355		11.028	tokens,ai
+2026-12-19 19:36	affected	0	0	test			255.598	23.667		255.598	tokens,ai
+2026-12-19 19:32	4 runs	0	0	other			43.762	0.222			tokens,ai
+2026-12-19 19:37	f0690: distributed branch approvals (blocked on sequestered acceptance spec)	780	92	build							tokens,wall,cpu,ai
