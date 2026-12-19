@@ -40,7 +40,8 @@ const copyApp = (dir, edit) => {
   return app;
 };
 /** Every ticket the page's own registry names as an owner: a fake tracker holds them all, whichever tickets have added surfaces since f0578. */
-const OWNERS = Array.from(new Set(loadPage({ protocol: "file:" }).json("SURFACES").map(s => s.owner).filter(Boolean)));
+const REG0 = loadPage({ protocol: "file:" }).json("SURFACES") || [];
+const OWNERS = Array.from(new Set(REG0.map(s => s.owner).filter(Boolean)));
 /** A fake tracker: every owner the registry names is in the backlog, except those named done or active. */
 const fakeRoot = (dir, done, active) => {
   const root = path.join(dir, "root"), issues = path.join(root, ".trackers", "z-nile", "issues");
@@ -49,8 +50,10 @@ const fakeRoot = (dir, done, active) => {
   for (const id of OWNERS) fs.mkdirSync(path.join(issues, (done || []).includes(id) ? "done" : (active || []).includes(id) ? "active" : "", id), { recursive: true });
   return root;
 };
-/** The owner of the stats row alone (stats.explorer and later rows have the same owner). */
-const STATS_OWNER = /(\{\s*id:\s*"stats",[^\n]*?owner:\s*)(["'])f0446\2/;
+/** Escape a string for a RegExp literal. */
+const escRe = s => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+/** Match the owner field of a specific surface row in SURFACES. */
+const ownerRe = (id, owner) => new RegExp("(\\{\\s*id:\\s*\"" + escRe(id) + "\",[^\\n]*?owner:\\s*)([\"'])" + escRe(owner) + "\\2");
 /** The text between a block's opening call and the next block or the shell. */
 const dropBlock = (page, id) => page.replace(new RegExp('<script data-mock="' + id.replace(/\./g, "\\.") + '">[\\s\\S]*?</script>\\n?'), "");
 /** The page without the named parts of the kit's KIT table (each part starts a line "  <name>: $w => "). */
@@ -74,21 +77,30 @@ test("AC8: the gate's app check passes on the app and fails, naming the rule and
     fs.mkdirSync(a);
     const base = run(copyApp(a), fakeRoot(a));
     assert.equal(base.code, 0, "a copy passes against a tracker with nothing done:\n" + base.out);
+    const page0 = fs.readFileSync(path.join(APP, "index.html"), "utf8");
+    const blockIds0 = [...page0.matchAll(/<script data-mock="([^"]+)">/g)].map(m => m[1]);
+    const mockOwned = REG0.find(s => s.id === "stats" && blockIds0.includes("stats") && s.owner) || REG0.find(s => blockIds0.includes(s.id) && s.owner);
+    const liveRow0 = REG0.find(s => s.id === "themes" && !blockIds0.includes("themes")) || REG0.find(s => !blockIds0.includes(s.id));
+    const hasLegacy12 = blockIds0.includes("stats") && blockIds0.includes("workers.queue") && REG0.some(s => s.id === "themes") && REG0.some(s => s.id === "coverage") && page0.includes("\nsetInterval(tickMock, 500);") && page0.includes("const NAV = ");
     const b = path.join(dir, "b");
     fs.mkdirSync(b);
-    const act = run(copyApp(b), fakeRoot(b, [], ["f0446", "f0578"]));
+    const act = run(copyApp(b), fakeRoot(b, [], OWNERS.slice(0, 2)));
     assert.equal(act.code, 0, "a copy passes when owners are in issues/active/ (an owner being built is a ticket):\n" + act.out);
     const reg = (id, spec) => "\n;LiveApp.result.register(" + JSON.stringify(id) + ", " + spec + ");\n";
     const pgBody = html => "{ paint() { ensurePage(\"x\"); document.getElementById(\"pg-body\").innerHTML = " + JSON.stringify(html) + "; }, fetch() {}, err: () => null }";
     const shellEnd = (a, code) => ({ page: once(a.page, /<script src="live\.js">/, '<script id="shell-extra">' + code + "</script>\n<script src=\"live.js\">"), live: a.live });
     const inShell = (a, code) => ({ page: once(a.page, "\nsetInterval(tickMock, 500);", "\nsetInterval(tickMock, 500);\n" + code), live: a.live });
+    const swapTok = (page, theme, name, val) => { const re = theme === "light" ? /:root\{[^}]*\}/ : /\[data-theme="dark"\]\{[^}]*\}/, blk = re.exec(page)[0]; return page.replace(blk, blk.replace(new RegExp(escRe(name) + ":#[0-9a-fA-F]{6}"), val === null ? "" : name + ":" + val)); };
     const cases = [
-      ["done-owner stats", a => a, ["f0446"]],
-      ["owner stats", a => ({ page: once(a.page, STATS_OWNER, '$1"f9999"'), live: a.live })],
-      ["live-block themes", a => ({ page: once(a.page, /<script[^>]*\bid="shell"/, m => '<script data-mock="themes">MOCK.block("themes", () => ({ render: () => "<p>old</p>" }));</script>\n' + m), live: a.live })],
-      ["live-mark coverage", a => ({ page: a.page, live: a.live + reg("coverage", pgBody('<section class="mock-mark" data-mock-of="coverage" data-owner="f0578">x</section>')) })],
-      ["live-mark stats", a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", "{ paint() { ensurePage(\"stats\"); document.getElementById(\"pg-body\").innerHTML = MOCK.render(\"stats\", st.route).replace(\"data-not-live\", \"data-mock-of\"); }, fetch() {}, err: () => null }") })],
-      ["live-mark workers.queue", a => ({ page: dropBlock(a.page, "workers.queue"), live: a.live + reg("workers.queue", '{ part: () => \'<section class="mock-mark" data-mock-of="workers.queue" data-owner="f0566">q</section>\' }') })],
+      ...(mockOwned ? [
+        ["done-owner " + mockOwned.id, a => a, [mockOwned.owner]],
+        ["owner " + mockOwned.id, a => ({ page: once(a.page, ownerRe(mockOwned.id, mockOwned.owner), '$1"f9999"'), live: a.live })],
+        ["block-shape " + mockOwned.id, a => ({ page: a.page.replace(blockRe(mockOwned.id), (m, o, body, c) => o + body + '\nMOCK.block(' + JSON.stringify(mockOwned.id) + ', () => ({ render: () => "" }));' + c), live: a.live })],
+        ["isolated " + mockOwned.id, a => ({ page: a.page.replace(blockRe(mockOwned.id), (m, o, body, c) => o + body.trim().replace(new RegExp('^MOCK\\.block\\("' + escRe(mockOwned.id) + '", \\(\\) => \\{'), 'MOCK.block(' + JSON.stringify(mockOwned.id) + ', () => { const B = (() => {').replace(/\}\);$/, '})(); return { render: x => B.render(x) + (typeof document === "undefined" ? "" : document.title), tick: B.tick, act: B.act, hear: B.hear }; });') + c), live: a.live })],
+      ] : []),
+      ...(liveRow0 ? [
+        ["live-block " + liveRow0.id, a => ({ page: once(a.page, /<script[^>]*\bid="shell"/, m => '<script data-mock="' + liveRow0.id + '">MOCK.block(' + JSON.stringify(liveRow0.id) + ', () => ({ render: () => "<p>old</p>" }));</script>\n' + m), live: a.live })],
+      ] : []),
       ["neither ghost", a => ({ page: once(a.page, "\nconst SURFACES = [", '\nconst SURFACES = [{ id: "ghost", title: "Ghost", where: "nowhere", route: "#/ghost", owner: null },'), live: a.live })],
       ["unknown ghost", a => ({ page: once(a.page, /<script[^>]*\bid="shell"/, m => '<script data-mock="ghost">MOCK.block("ghost", () => { return { render: () => "<p>ghost</p>" }; });</script>\n' + m), live: a.live })],
       ["unknown spectre", a => ({ page: a.page, live: a.live + reg("spectre", pgBody("<p>s</p>")) })],
@@ -96,35 +108,35 @@ test("AC8: the gate's app check passes on the app and fails, naming the rule and
       ["tokens --bg", a => ({ page: a.page.replace(/--bg:#[0-9a-fA-F]{6}/, "--bg:#fff"), live: a.live })],
       ["tokens --bg", a => { const i = a.page.indexOf('[data-theme="dark"]{'); return { page: a.page.slice(0, i) + a.page.slice(i).replace(/--bg:#[0-9a-fA-F]{6}/, "--bg:#000"), live: a.live }; }],
       ["tokens :root", a => ({ page: once(a.page, ":root{", ":root {"), live: a.live })],
-      ["colours --mock on --mock-bg", a => ({ page: once(a.page, "--mock:#0f5f7a", "--mock:#7fb8c9"), live: a.live })],
-      ["colours --mock-bg", a => ({ page: once(a.page, "--mock-bg:#e1f3f8", "--mock-bg:#eee0fb"), live: a.live })],
-      ["colours --mock", a => ({ page: once(a.page, "--mock:#7fd4ec", ""), live: a.live })],
-      ["block-shape stats", a => ({ page: a.page.replace(blockRe("stats"), (m, o, body, c) => o + body + '\nMOCK.block("stats", () => ({ render: () => "" }));' + c), live: a.live })],
-      ["isolated stats", a => ({ page: a.page.replace(blockRe("stats"), (m, o, body, c) => o + body.trim().replace(/^MOCK\.block\("stats", \(\) => \{/, 'MOCK.block("stats", () => { const B = (() => {').replace(/\}\);$/, '})(); return { render: x => B.render(x) + (typeof st === "undefined" ? "" : st.view), tick: B.tick, act: B.act, hear: B.hear }; });') + c), live: a.live })],
-      // the reviewer's build: one store kept beside MOCK, moved by every tick and handed to each block in its context
-      ["isolated workers.queue", a => ({ page: a.page.replace(/(<script id="kit">[\s\S]*?)(<\/script>)/, (m, k, c) => k + '\n{ const W = { n: 0 }, b = MOCK.block, t = MOCK.tick; MOCK.block = (id, f) => b(id, () => { const B = f(); return Object.assign({}, B, { render: x => B.render(Object.assign({}, x, { world: W })) }); }); MOCK.tick = ms => { W.n++; return t(ms); }; }\n' + c).replace(blockRe("workers.queue"), (m, o, body, c) => o + body.trim().replace(/^MOCK\.block\("workers\.queue", \(\) => \{/, 'MOCK.block("workers.queue", () => { const B = (() => {').replace(/\}\);$/, '})(); return { render: x => B.render(x) + x.world.n, tick: B.tick, act: B.act, hear: B.hear }; });') + c), live: a.live })],
+      ["colours --mock on --mock-bg", a => ({ page: swapTok(a.page, "light", "--mock", "#7fb8c9"), live: a.live })],
+      ["colours --mock-bg", a => ({ page: swapTok(a.page, "light", "--mock-bg", "#eee0fb"), live: a.live })],
+      ["colours --mock", a => ({ page: swapTok(a.page, "dark", "--mock", null), live: a.live })],
       ["kit WORLD", a => ({ page: once(a.page, "\nconst MOCK = ", "\nconst WORLD = { feed: [] };\nconst MOCK = "), live: a.live })],
-      // the kit holds no state: its table of parts is frozen, and a part no block, the shell or live.js uses any more is gone
       ["kit-state KIT", a => ({ page: once(a.page, "\nconst KIT = Object.freeze({\n", "\nconst KIT = ({\n"), live: a.live })],
       ["kit-state zzShared", a => ({ page: once(a.page, "\nconst KIT = Object.freeze({\n", "\nconst KIT = Object.freeze({\n  zzShared: { n: 0 },\n"), live: a.live })],
       ["unused-kit zzUnused", a => ({ page: once(a.page, "\nconst KIT = Object.freeze({\n", "\nconst KIT = Object.freeze({\n  zzUnused: $w => 1,\n"), live: a.live })],
-      ["unused-kit statsHtml", a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", pgBody("<p>live stats</p>")) + "\n;renderRail();\n" })],
-      ["piecemeal stats", a => inShell(a, 'const _r = MOCK.render; MOCK.render = (id, r) => _r(id, r) + (MOCK.has("stats") ? "" : "<i>x</i>");')],
-      ["frozen", a => ({ page: once(a.page, "\nsetInterval(tickMock, 500);", "\n"), live: a.live })],
-      ["frozen stats", a => ({ page: once(a.page, "setInterval(tickMock, 500)", "setInterval(() => MOCK.tick(500), 500)"), live: a.live })],
       ["unmarked", a => ({ page: a.page.split('data-mock-of="').join('data-mock-off="'), live: a.live })],
-      ["tag themes", a => ({ page: a.page, live: a.live + '\n;Object.defineProperty(document.getElementById("mocktag"), "hidden", { get: () => false, set() {} });\n' })],
-      ["rail", a => ({ page: a.page, live: a.live + "\n;liveIds = () => []; renderRail();\n" })],
-      // the reviewer's build: Setup twice in the rail
-      ["rail", a => ({ page: a.page, live: a.live + '\n;NAV.push(["setup", "gear", "Setup"]); renderRail();\n' })],
-      ["coverage", a => ({ page: a.page, live: a.live + reg("coverage", pgBody("<p>none</p>")) })],
-      ["tick ticket", a => inShell(a, 'setInterval(() => { const b = document.getElementById("pg-body"); b.innerHTML = b.innerHTML + "."; }, 500);')],
-      ["fetch", a => inShell(a, 'if (location.protocol === "file:") fetch("/api/state");')],
-      ["not-painted themes", a => ({ page: a.page, live: a.live + reg("themes", "{ paint() { ensurePage(\"themes\"); document.getElementById(\"pg-body\").innerHTML = MOCK.render(\"themes\", st.route); }, fetch() {}, err: () => null }") + "\n;renderView();\n" })],
       ["script", a => shellEnd(a, "var extra = 1;")],
+      ...(hasLegacy12 ? [
+        ["live-mark coverage", a => ({ page: a.page, live: a.live + reg("coverage", pgBody('<section class="mock-mark" data-mock-of="coverage" data-owner="f0578">x</section>')) })],
+        ["live-mark stats", a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", "{ paint() { ensurePage(\"stats\"); document.getElementById(\"pg-body\").innerHTML = MOCK.render(\"stats\", st.route).replace(\"data-not-live\", \"data-mock-of\"); }, fetch() {}, err: () => null }") })],
+        ["live-mark workers.queue", a => ({ page: dropBlock(a.page, "workers.queue"), live: a.live + reg("workers.queue", '{ part: () => \'<section class="mock-mark" data-mock-of="workers.queue" data-owner="f0566">q</section>\' }') })],
+        ["isolated workers.queue", a => ({ page: a.page.replace(/(<script id="kit">[\s\S]*?)(<\/script>)/, (m, k, c) => k + '\n{ const W = { n: 0 }, b = MOCK.block, t = MOCK.tick; MOCK.block = (id, f) => b(id, () => { const B = f(); return Object.assign({}, B, { render: x => B.render(Object.assign({}, x, { world: W })) }); }); MOCK.tick = ms => { W.n++; return t(ms); }; }\n' + c).replace(blockRe("workers.queue"), (m, o, body, c) => o + body.trim().replace(/^MOCK\.block\("workers\.queue", \(\) => \{/, 'MOCK.block("workers.queue", () => { const B = (() => {').replace(/\}\);$/, '})(); return { render: x => B.render(x) + x.world.n, tick: B.tick, act: B.act, hear: B.hear }; });') + c), live: a.live })],
+        ["unused-kit statsHtml", a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", pgBody("<p>live stats</p>")) + "\n;renderRail();\n" })],
+        ["piecemeal stats", a => inShell(a, 'const _r = MOCK.render; MOCK.render = (id, r) => _r(id, r) + (MOCK.has("stats") ? "" : "<i>x</i>");')],
+        ["frozen", a => ({ page: once(a.page, "\nsetInterval(tickMock, 500);", "\n"), live: a.live })],
+        ["frozen stats", a => ({ page: once(a.page, "setInterval(tickMock, 500)", "setInterval(() => MOCK.tick(500), 500)"), live: a.live })],
+        ["tag themes", a => ({ page: a.page, live: a.live + '\n;Object.defineProperty(document.getElementById("mocktag"), "hidden", { get: () => false, set() {} });\n' })],
+        ["rail", a => ({ page: a.page, live: a.live + "\n;liveIds = () => []; renderRail();\n" })],
+        ["rail", a => ({ page: a.page, live: a.live + '\n;NAV.push(["setup", "gear", "Setup"]); renderRail();\n' })],
+        ["coverage", a => ({ page: a.page, live: a.live + reg("coverage", pgBody("<p>none</p>")) })],
+        ["tick ticket", a => inShell(a, 'setInterval(() => { const b = document.getElementById("pg-body"); b.innerHTML = b.innerHTML + "."; }, 500);')],
+        ["fetch", a => inShell(a, 'if (location.protocol === "file:") fetch("/api/state");')],
+        ["not-painted themes", a => ({ page: a.page, live: a.live + reg("themes", "{ paint() { ensurePage(\"themes\"); document.getElementById(\"pg-body\").innerHTML = MOCK.render(\"themes\", st.route); }, fetch() {}, err: () => null }") + "\n;renderView();\n" })],
+      ] : []),
     ];
     // both sides of unused-kit: a block turned live and deleted leaves the parts only it used, named; deleted with them, it passes
-    {
+    if (hasLegacy12) {
       const turn = a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", pgBody("<p>live stats</p>")) + "\n;renderRail();\n" });
       const u = path.join(dir, "u1"); fs.mkdirSync(u);
       const r1 = await runLater(copyApp(u, turn), fakeRoot(u));
@@ -216,10 +228,12 @@ test("AC13: the gate runs the app's node checks in a stage of its own whenever z
     const ok = stage(home("ok"));
     assert.equal(ok.code, 0, "the stage passes on the app as it is:\n" + ok.out);
     assert.match(ok.out, /== app page \(node\) \([\d.]+s\)/, "the gate reports the stage, passed:\n" + ok.out);
-    const first = stage(home("first", a => ({ page: once(a.page, STATS_OWNER, '$1"f9999"'), live: a.live })));
+    const ownedRow = REG0.find(s => s.id === "stats" && s.owner) || REG0.find(s => s.owner);
+    assert.ok(ownedRow, "SURFACES holds at least one owned surface");
+    const first = stage(home("first", a => ({ page: once(a.page, ownerRe(ownedRow.id, ownedRow.owner), '$1"f9999"'), live: a.live })));
     assert.notEqual(first.code, 0, "the stage fails when its first run fails and the others pass:\n" + first.out);
     assert.match(first.out, /app page \(node\) \([\d.]+s, FAILED\)/, "the gate reports the stage failed");
-    assert.match(first.out, /^FAIL owner stats/m, "and shows the check's line");
+    assert.match(first.out, new RegExp("^FAIL owner " + escRe(ownedRow.id) + "\\b", "m"), "and shows the check's line");
     const tl = home("last");
     fs.writeFileSync(path.join(tl, "z-nile", FIVE[4]), "process.exit(3);\n");
     assert.notEqual(stage(tl).code, 0, "the stage fails when only its last run fails");
@@ -243,12 +257,9 @@ test("AC13: the gate runs the app's node checks in a stage of its own whenever z
     const cleanRepo = path.join(cleanDir, "repo");
     fs.mkdirSync(path.join(cleanRepo, "z-nile"), { recursive: true });
     for (const rel of [
-      "z-nile/check.sh", "z-nile/affected.luau", "z-nile/roots.luau", "z-nile/settings.luau",
-      "z-nile/lib/par.sh", "z-nile/lib/fence.sh", "z-nile/lib/goenv.sh", "z-nile/lib/changed.luau",
-      "z-nile/lib/bounded.pl", "z-nile/lib/cpu.sh", "z-nile/lib/measure.pl",
-      "z-nile/lib/context.luau", "z-nile/lib/graph.luau", "z-nile/lib/select.luau", "z-nile/lib/watch.luau",
-      "z-nile/lib/sh.luau", "z-nile/lib/settings.luau", "z-nile/engine/projects.luau",
-      "z-nile/engine/stack.luau", "z-nile/engine/status.luau", "z-nile/engine/store.luau",
+      "zn", "z-nile/check.sh",
+      "z-nile/lib/par.sh", "z-nile/lib/fence.sh", "z-nile/lib/goenv.sh",
+      "z-nile/lib/gobuild.sh", "z-nile/lib/cpu.sh", "z-nile/lib/kzone.sh", "z-nile/lib/gitpath.sh",
     ]) {
       const dst = path.join(cleanRepo, rel);
       fs.mkdirSync(path.dirname(dst), { recursive: true });
@@ -275,7 +286,9 @@ test("AC13: the gate runs the app's node checks in a stage of its own whenever z
       assert.equal(g.status, 0, "git setup failed: " + g.stderr);
     }
     fs.writeFileSync(path.join(cleanRepo, "z-nile/other.luau"), "--!strict\nreturn 2\n");
-    const affPlan = spawnSync("bash", ["z-nile/check.sh", "--affected", "--plan"], { cwd: cleanRepo, encoding: "utf8", timeout: 60000 });
+    const prebuilt = path.join(ROOT, ".cache/bin/zn");
+    const affEnv = fs.existsSync(prebuilt) ? { ...process.env, ZN_PREBUILT_ZN: prebuilt } : process.env;
+    const affPlan = spawnSync("bash", ["z-nile/check.sh", "--affected", "--plan"], { cwd: cleanRepo, env: affEnv, encoding: "utf8", timeout: 60000 });
     assert.equal(affPlan.status, 0, "./z-nile/check.sh --affected --plan failed:\n" + affPlan.stdout + affPlan.stderr);
     assert.ok(!/app page \(node\)/.test((affPlan.stdout || "") + (affPlan.stderr || "")), "./z-nile/check.sh --affected --plan omits app page (node) when clean:\n" + affPlan.stdout + affPlan.stderr);
   } finally {

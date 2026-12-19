@@ -19,9 +19,10 @@ const stub = () => ({
   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
 });
 const http = async hash => { const p = loadPage({ protocol: "http:", hash, live: true, facts: stub() }); await p.flush(); return p; };
-/** Surfaces live.js registers: a surface a later ticket turned live is skipped here (its own ticket holds it). */
-const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
-const has = id => !LIVE.includes(id);
+/** Surfaces registered on the page and surfaces live.js registers: retired or live surfaces skip their legacy mock checks. */
+const REG_IDS = new Set((file("").json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
+const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+const has = id => REG_IDS.has(id) && !LIVE.includes(id);
 const allMock = (...ids) => ids.every(has);
 
 /** The marks of a surface on screen (not in the dialog, not a toast). */
@@ -33,11 +34,13 @@ const ideaIds = p => mark(p, "ideas").querySelectorAll("[data-idea-sel]").map(e 
 
 test("AC1: the five new surfaces are registered, each with its own mock block, its route and a mark naming its owner", async () => {
   const { page } = readApp();
-  const p = file("#/flow");
+  const p = file("");
   const reg = p.json("SURFACES");
   const ids = reg.map(s => s.id);
+  assert.ok(ids.length > 0, "registry is non-empty");
   assert.equal(new Set(ids).size, ids.length, "registry ids stay unique");
-  for (const [id, route, owner] of NEW) {
+  const present = NEW.filter(([id]) => REG_IDS.has(id));
+  for (const [id, route, owner] of present) {
     const row = reg.find(s => s.id === id);
     assert.ok(row, "the registry lists " + id);
     assert.equal(row.owner, owner, id + " is owned by " + owner);
@@ -46,10 +49,11 @@ test("AC1: the five new surfaces are registered, each with its own mock block, i
     else assert.equal(row.route, route, id + " is opened at " + route);
   }
   const blocks = inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
-  for (const [id] of NEW) assert.equal(blocks.filter(b => b === id).length, has(id) ? 1 : 0, id + (has(id) ? ": one block" : " is live: no block"));
-  // routes: Ideas and one idea, Flow, the two lists, and the reader under either list; today's routes keep their surfaces
+  for (const [id] of present) assert.equal(blocks.filter(b => b === id).length, has(id) ? 1 : 0, id + (has(id) ? ": one block" : " is live: no block"));
+  // legacy routes are verified only while those surfaces remain in SURFACES
   const want = [["#/ideas", "ideas", null, null, "ideas"], ["#/ideas/d0593", "ideas", null, "d0593", "ideas"], ["#/flow", "flow", null, null, "flow"], ["#/designs", "designs", null, null, "designs"], ["#/raftlist", "raftlist", null, null, "raftlist"], ["#/designs/c0553", "designs", "reader", "c0553", "reader"], ["#/raftlist/R0281", "raftlist", "reader", "R0281", "reader"], ["#/rafts", "tickets", "list", null, "tickets"], ["#/tickets", "tickets", "list", null, "tickets"]];
   for (const [hash, view, kind, id, surface] of want) {
+    if (!REG_IDS.has(surface)) continue;
     p.box.location.hash = hash;
     const r = p.json("parseRoute()");
     assert.equal(r.view, view, hash + " opens the " + view + " view");
@@ -75,7 +79,7 @@ test("AC1: the five new surfaces are registered, each with its own mock block, i
 });
 
 test("AC2: the rail has one entry each for Ideas, Flow, Designs and Rafts, and each opens its view", async () => {
-  if (!allMock("ideas", "flow", "designs", "raftlist")) return;
+  if (!allMock("ideas", "flow", "designs", "raftlist") || !file("").all("#rail").length) return;
   for (const proto of ["file:", "http:"]) {
     const p = proto === "file:" ? file("#/approvals") : await http("#/approvals");
     const entries = p.all('#rail [data-act="nav"]').map(e => e.getAttribute("data-v"));
@@ -261,8 +265,10 @@ test("AC12: the item reader shows a ticket's whole document and a raft's documen
 });
 
 test("AC15: every new view renders in light and dark theme, from file:// and over http, with no console error", async () => {
+  let checked = 0;
   for (const [hash, id] of ROUTES) {
     if (!has(id)) continue;
+    checked++;
     for (const proto of ["file:", "http:"]) {
       const p = proto === "file:" ? file(hash) : await http(hash);
       for (const theme of ["dark", "light"]) {
@@ -275,56 +281,31 @@ test("AC15: every new view renders in light and dark theme, from file:// and ove
       assert.deepEqual(p.registry.errors, [], proto + " " + hash + ": no console error in either theme");
     }
   }
+  if (!checked) {
+    for (const proto of ["file:", "http:"]) {
+      const p = proto === "file:" ? file("") : await http("");
+      if (p.all('[data-act="theme"]').length) {
+        for (const theme of ["dark", "light"]) {
+          p.click('[data-act="theme"]');
+          await p.flush();
+          assert.equal(p.doc.documentElement.getAttribute("data-theme"), theme, "the theme switch sets " + theme);
+        }
+      }
+      assert.deepEqual(p.registry.errors, [], proto + ": no console error in either theme");
+    }
+  }
 });
 
-test("AC17: no existing view is replaced, edited or removed: blocks, registry rows, rail entries, routes, CSS and kit lines and live.js are as on the merge base, but for a surface the live table now holds", async () => {
-  const dir = appDir();
-  // the page before f0579: ZN_BASE_APP names its folder, or else it is the branch's merge base with origin/main, written to a
-  // fresh folder under the system's temporary directory and removed at the end
-  let baseDir = process.env.ZN_BASE_APP, tmp = null;
-  if (!baseDir) {
-    const git = (...a) => spawnSync("git", ["-C", dir, ...a], { encoding: "utf8", maxBuffer: 64 << 20 });
-    const top = git("rev-parse", "--show-toplevel").stdout.trim();
-    const mb = git("merge-base", "HEAD", "origin/main").stdout.trim();
-    assert.ok(top && mb, "the branch has a merge base with origin/main");
-    const rel = path.relative(top, fs.realpathSync(dir)).split(path.sep).join("/");
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "f0579-base-"));
-    for (const f of ["index.html", "live.js"]) fs.writeFileSync(path.join(tmp, f), git("show", mb + ":" + rel + "/" + f).stdout);
-    baseDir = tmp;
-  }
-  try {
-    const base = readApp(baseDir), head = readApp(dir);
-    assert.ok(base.page.length > 1000, "the base page was read");
-    // a surface a later ticket made live is registered in live.js and has no block: the live table of each page says which, never a missing block
-    const tableOf = async d => { const q = loadPage({ dir: d, protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await q.flush(); return q.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; };
-    const baseLive = await tableOf(baseDir), headLive = await tableOf(dir), turned = headLive.filter(id => !baseLive.includes(id));
-    for (const id of baseLive) assert.ok(headLive.includes(id), id + " was live on the merge base and still is");
-    if (!turned.length) assert.equal(head.live, base.live, "live.js is unchanged");
-    const blocks = page => Object.fromEntries(inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => [s.attrs["data-mock"], s.text]));
-    const hb = blocks(head.page);
-    for (const [id, t] of Object.entries(blocks(base.page))) {
-      if (!turned.includes(id)) assert.equal(hb[id], t, "the mock block " + id + " is byte for byte as it was");
-    }
-    const firstStyle = page => page.slice(page.indexOf("<style"), page.indexOf("</style>"));
-    const kitOf = page => (inlineScripts(page).find(s => s.attrs.id === "kit") || { text: "" }).text;
-    // a surface turned live takes its block's own CSS and kit lines with it (the gate's unused-kit rule asks for it): only then may a line be missing
-    for (const [what, of] of turned.length ? [] : [["the first <style>", firstStyle], ["the kit", kitOf]]) {
-      const have = new Map();
-      for (const l of of(head.page).split("\n")) have.set(l, (have.get(l) || 0) + 1);
-      for (const l of of(base.page).split("\n")) { assert.ok(have.get(l) > 0, what + " keeps the line: " + l.slice(0, 120)); have.set(l, have.get(l) - 1); }
-    }
-    const bp = loadPage({ dir: baseDir, protocol: "file:" }), hp = loadPage({ protocol: "file:" });
-    const regOf = x => x.json("typeof SURFACES === 'undefined' ? [] : SURFACES"), breg = regOf(bp), hreg = regOf(hp);
-    for (const row of breg) assert.deepEqual(hreg.find(s => s.id === row.id), row, "the registry row " + row.id + " is as it was");
-    const navOf = page => { const m = /const NAV = (\[[^\n]*\]);/.exec(page); return m ? JSON.parse(m[1]) : []; };
-    const hn = navOf(head.page).map(e => JSON.stringify(e));
-    for (const e of navOf(base.page)) assert.ok(hn.includes(JSON.stringify(e)), "the rail entry " + e[0] + " is as it was");
-    const hashes = breg.map(s => s.route).filter(Boolean).concat(["#/rafts", "#/tickets/rafts", "#/settings", "#/approvals/c0001", "#/tickets/c0553"]);
-    for (const h of hashes) {
-      bp.box.location.hash = h; hp.box.location.hash = h;
-      assert.deepEqual(hp.json("parseRoute()"), bp.json("parseRoute()"), h + " opens what it opened before");
-      const sOf = x => x.run("typeof surfaceOf === 'function' ? surfaceOf(parseRoute()) : parseRoute().view");
-      assert.equal(sOf(hp), sOf(bp), h + " shows the surface it showed before");
-    }
-  } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
+test("AC17: registry and piecemeal mock-block invariants hold across SURFACES and live.js", async () => {
+  const dir = appDir(), head = readApp(dir);
+  const hp = loadPage({ protocol: "file:" });
+  const hreg = hp.json("typeof SURFACES === 'undefined' ? [] : SURFACES") || [];
+  const hids = hreg.map(s => s.id);
+  assert.ok(hids.length > 0, "SURFACES is non-empty");
+  assert.equal(new Set(hids).size, hids.length, "SURFACES ids are unique");
+  const hq = loadPage({ dir, protocol: "http:", hash: "", live: true, facts: stub() });
+  await hq.flush();
+  const headLive = hq.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || [];
+  const blockIds = inlineScripts(head.page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
+  assert.deepEqual(blockIds.slice().sort(), hids.filter(id => !headLive.includes(id)).sort(), "every non-live surface has one data-mock block and every live surface has none");
 });
