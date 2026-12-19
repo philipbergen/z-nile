@@ -13,3 +13,8 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-19 19:26	affected	0	0	test			72.623	359.845		72.623	tokens,ai
 2026-12-19 19:26	2 specs	0	0	test			2.995	2.813		2.995	tokens,ai
 2026-12-19 19:26	R0343: final Verification log and Addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-19 19:28	affected	0	0	test			3.470	4.203		3.470	tokens,ai
+2026-12-19 19:31	2 specs	0	0	test			3.044	2.321		3.044	tokens,ai
+2026-12-19 19:32	4 specs	0	0	test			5.614	2.467		5.614	tokens,ai
+2026-12-19 19:34	8 runs	0	0	other			30.139	45.364			tokens,ai
+2026-12-19 19:39	R0343: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
