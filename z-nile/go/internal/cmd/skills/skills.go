@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/dispatch"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 )
 
@@ -699,6 +700,8 @@ func ApplyAgents(root string, folders []Folder) ([]string, []string, error) {
 
 // Run executes `./zn skills [--check]` and returns its exit code.
 func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."

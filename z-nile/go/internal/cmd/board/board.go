@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/livefacts"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 )
 
 const (
@@ -203,6 +204,8 @@ func openPage(ctx context.Context, env guardutil.Env, path string) (opener strin
 // Run executes `./zn board`: it writes the page and says where, refreshes the live facts when this is the main checkout (a worktree's
 // tracker is a branch's, never the app's), and opens the page unless -O says not to.
 func Run(ctx context.Context, env guardutil.Env, args []string, deps Deps) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	env = env.Normalized()
 	if err := run(ctx, env, args, deps); err != nil {
 		return stateutil.WriteErr(env.Stderr, "board", err)

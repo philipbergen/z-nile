@@ -157,6 +157,24 @@ func readCommitTreeStrict(ctx context.Context, dir string, env []string, commitS
 	if len(refs) == 0 {
 		return map[string][]byte{}, nil
 	}
+	oids := make([]string, len(refs))
+	for i, r := range refs {
+		oids[i] = r.oid
+	}
+	if objs, found, ok := gitx.ReadObjects(ctx, dir, env, oids); ok { // the command's Reader (f0643), as cat-file --batch answers
+		out := make(map[string][]byte, len(refs))
+		for i, r := range refs {
+			if !found[i] || objs[i].Type != "blob" {
+				hdr := r.oid + " missing"
+				if found[i] {
+					hdr = fmt.Sprintf("%s %s %d", objs[i].OID, objs[i].Type, len(objs[i].Data))
+				}
+				return nil, fmt.Errorf("cat-file --batch returned %q for %s", hdr, r.path)
+			}
+			out[r.path] = objs[i].Data
+		}
+		return out, nil
+	}
 	var stdin bytes.Buffer
 	for _, r := range refs {
 		stdin.WriteString(r.oid)

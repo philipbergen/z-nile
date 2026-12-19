@@ -71,6 +71,27 @@ func GitRun(ctx context.Context, dir string, env []string, args ...string) (stdo
 	if lookErr != nil {
 		return "", "", -1, lookErr
 	}
+	if ctx.Err() != nil {
+		return runGit(ctx, gitPath, dir, env, args)
+	}
+	if errOut, code, e, ok := gitx.FetchAnswer(dir, env, args); ok {
+		return "", errOut, code, e // a quiet fetch from a local origin whose outcome is sure (f0643)
+	}
+	if out, errOut, code, e, ok := gitx.NativeWrite(dir, env, args); ok {
+		return out, errOut, code, e
+	}
+	if out, errOut, code, e, ok := gitx.Native(dir, env, args); ok {
+		return out, errOut, code, e
+	}
+	if out, errOut, code, e, ok := gitx.ReadAnswer(ctx, dir, env, args); ok {
+		return out, errOut, code, e
+	}
+	// A location, remote or config query is answered by the memo while the files its answer depends on are unchanged.
+	return gitx.Ask(dir, env, args, func() (string, string, int, error) { return runGit(ctx, gitPath, dir, env, args) })
+}
+
+// runGit starts one git for GitRun.
+func runGit(ctx context.Context, gitPath, dir string, env, args []string) (stdout, stderr string, exitCode int, err error) {
 	cmd := exec.CommandContext(ctx, gitPath, args...)
 	if len(cmd.Args) > 0 {
 		cmd.Args[0] = "git"

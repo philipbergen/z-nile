@@ -76,7 +76,7 @@ func dispatchWaveB2(args []string, d deps) (int, bool) {
 			env = withEnv(env, map[string]string{"ZN_TOP": dir, "ZN_CWD": ""})
 		}
 	}
-	ctx := context.Background()
+	ctx := d.context()
 	if name != "metrics" {
 		if err := cli.GuardRepoRoot(ctx, dir, env); err != nil {
 			fmt.Fprintln(stderr, err.Error())

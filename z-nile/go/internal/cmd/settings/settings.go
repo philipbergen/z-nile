@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"znile/internal/cmd/guardutil"
+	"znile/internal/gitx"
 	"znile/internal/host"
 )
 
@@ -25,6 +26,8 @@ var guarded = map[string]string{
 // Run parses `[--] --gate <key>` exactly as the Luau form did and prints the switch's origin/main value and a newline;
 // a reader warning (a malformed origin file) goes to stderr and the guarded default is printed. Usage problems exit 2.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	fail := func(msg string) int {
 		fmt.Fprintf(e.Stderr, "settings: %s\n%s\n", msg, usage)

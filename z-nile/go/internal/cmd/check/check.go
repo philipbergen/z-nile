@@ -8,11 +8,14 @@ import (
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
 // Run executes `./zn check <id>` and returns its exit code (0 or 1). A staged item's check runs on its stage (f0618).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, _ := cli.ParseFlags(args, nil)
 	if len(pos) == 0 || pos[0] == "" {

@@ -28,7 +28,8 @@ func TestSnapshot(t *testing.T) {
 			if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+c.script+"\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			env := guardutil.Env{RepoRoot: dir, Environ: []string{"PATH=" + os.Getenv("PATH"), "ZN_LIVE_BIN=" + bin}}
+			// a stub's first run can wait on the host's check of a new executable longer than the 2 s default (f0643)
+			env := guardutil.Env{RepoRoot: dir, Environ: []string{"PATH=" + os.Getenv("PATH"), "ZN_LIVE_BIN=" + bin, "ZN_LIVE_CALL_BUDGET=20"}}
 			got := LiveSnapshot(context.Background(), env)
 			if (got != nil) != c.there {
 				t.Fatalf("snapshot = %+v", got)
@@ -48,7 +49,8 @@ func TestFactsPokeHasNoMemory(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho \"$*\" >>'"+log+"'\nexit 3\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	env := guardutil.Env{RepoRoot: dir, Environ: []string{"PATH=" + os.Getenv("PATH"), "ZN_LIVE_BIN=" + bin}}
+	// a stub's first run can wait on the host's check of a new executable longer than the 2 s default (f0643)
+	env := guardutil.Env{RepoRoot: dir, Environ: []string{"PATH=" + os.Getenv("PATH"), "ZN_LIVE_BIN=" + bin, "ZN_LIVE_CALL_BUDGET=20"}}
 	LiveSnapshot(context.Background(), env)
 	LiveFactsPoke(context.Background(), env, "themes")
 	LiveFactsPoke(context.Background(), env, "units")

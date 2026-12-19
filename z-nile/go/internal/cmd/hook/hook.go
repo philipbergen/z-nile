@@ -44,6 +44,8 @@ func DefaultDeps() Deps {
 
 // Run dispatches `zn hook <pre-bash|post-edit|post-steps|session-end>` using DefaultDeps.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	return RunWith(ctx, env, args, DefaultDeps())
 }
 

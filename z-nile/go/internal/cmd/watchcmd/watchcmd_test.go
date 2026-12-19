@@ -305,8 +305,17 @@ func TestKick(t *testing.T) {
 		}
 		f.out.Reset()
 		f.said.Reset()
-		if err := os.RemoveAll(filepath.Join(f.main, ".cache")); err != nil { // a kick's files are named by its second and its process
-			t.Fatal(err)
+		// a kick's files are named by its second and its process; the last kick's launcher may still be writing its exit
+		// file after Kick returned (late on a loaded machine), so the removal is tried again until that write is done
+		var rmErr error
+		for try := 0; try < 100; try++ {
+			if rmErr = os.RemoveAll(filepath.Join(f.main, ".cache")); rmErr == nil {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if rmErr != nil {
+			t.Fatal(rmErr)
 		}
 		began := time.Now()
 		if got := Kick(context.Background(), f.env, KickOptions{Start: 5, Wait: wait}); got != want {

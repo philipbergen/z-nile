@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/reap"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 )
 
 // Options are what a caller replaces of the steps around the fetch and the merge; nil is the real one. When one of the four of the page
@@ -33,6 +34,8 @@ type Options struct {
 
 // Run executes `zn sync [--fetch | --sync-board]` in env and returns the exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	return RunWithOptions(ctx, env, args, Options{})
 }
 

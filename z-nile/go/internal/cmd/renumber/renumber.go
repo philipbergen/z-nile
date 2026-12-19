@@ -13,6 +13,7 @@ import (
 	"znile/internal/cmd/idutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -25,6 +26,8 @@ const usage = "usage: renumber <old> [<new>] (same type prefix)"
 // Run renames `<old>` to `<new>`, or to the next free number, with every reference to it. Given a folder it renames that copy alone and
 // rewrites only inside it: every other reference means the other copy.
 func Run(ctx context.Context, env guardutil.Env, args []string, _ Deps) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	ctx, cancel := context.WithTimeout(ctx, idutil.Limit)
 	defer cancel()

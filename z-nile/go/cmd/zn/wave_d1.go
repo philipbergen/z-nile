@@ -112,7 +112,7 @@ func runWave(name string, args []string, c waveCommand, d deps) int {
 	if !c.ownLimits {
 		lowerEngineCPU(d)
 	}
-	ctx := context.Background()
+	ctx := d.context()
 	if !c.readOnly {
 		if err := cli.GuardRepoRoot(ctx, env.RepoRoot, env.Environ); err != nil {
 			fmt.Fprintln(env.Stderr, err)

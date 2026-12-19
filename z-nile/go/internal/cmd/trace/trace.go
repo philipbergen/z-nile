@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stack"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
@@ -1086,6 +1087,8 @@ func sourceOf(paths []string) []string {
 
 // Run executes `./zn trace <R-id> [--check]` and returns its exit code.
 func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -116,6 +117,7 @@ type rig struct {
 	drove                     []modelstep.RunRequest
 	killed                    []int
 	ids                       atomic.Int64
+	changes                   atomic.Int64 // refs/rig/change-<n> of the commits change made
 	now                       func() time.Time
 	landLimit                 time.Duration // Deps.LandLimit, 0 for its default
 }
@@ -221,29 +223,64 @@ func (r *rig) git(dir string, args ...string) string {
 	return gittest.Run(r.t, dir, r.environ, args...)
 }
 
-// change commits files in the second clone on top of from; "-" as a text removes the file.
+// change commits files in the second clone on top of from; "-" as a text removes the file. One git fast-import makes the
+// commit (f0643: no checkout, add or commit), kept under refs/rig/ so it stays reachable; the clone's HEAD, index and
+// files are left as they are.
 func (r *rig) change(from string, files map[string]string) string {
 	r.t.Helper()
 	r.git(r.other, "fetch", "-q", "origin")
-	r.git(r.other, "checkout", "-q", "--detach", from)
-	r.git(r.other, "clean", "-fdq")
+	vars := map[string]string{}
+	for _, kv := range r.environ {
+		k, v, _ := strings.Cut(kv, "=")
+		vars[k] = v
+	}
+	quote := func(p string) string {
+		var b strings.Builder
+		b.WriteByte('"')
+		for _, c := range []byte(p) {
+			switch c {
+			case '"', '\\':
+				b.WriteByte('\\')
+				b.WriteByte(c)
+			case '\n':
+				b.WriteString(`\n`)
+			default:
+				b.WriteByte(c)
+			}
+		}
+		b.WriteByte('"')
+		return b.String()
+	}
+	when := fmt.Sprintf("%d +0000", time.Now().Unix()) // the clock git commit reads, not the dispatcher's
+	msg := "a change\n"
+	var in strings.Builder
+	fmt.Fprintf(&in, "commit refs/rig/change-%d\nmark :1\n", r.changes.Add(1))
+	fmt.Fprintf(&in, "author %s <%s> %s\n", vars["GIT_AUTHOR_NAME"], vars["GIT_AUTHOR_EMAIL"], when)
+	fmt.Fprintf(&in, "committer %s <%s> %s\n", vars["GIT_COMMITTER_NAME"], vars["GIT_COMMITTER_EMAIL"], when)
+	fmt.Fprintf(&in, "data %d\n%s\nfrom %s\n", len(msg), msg, from)
 	for _, path := range slices.Sorted(maps.Keys(files)) {
 		if files[path] == "-" {
-			r.git(r.other, "rm", "-q", path)
+			fmt.Fprintf(&in, "D %s\n", quote(path))
 			continue
 		}
-		r.write(r.other+"/"+path, files[path])
+		fmt.Fprintf(&in, "M 100755 inline %s\ndata %d\n%s\n", quote(path), len(files[path]), files[path])
 	}
-	r.git(r.other, "add", "-A")
-	r.git(r.other, "commit", "-q", "--allow-empty", "-m", "a change")
-	return r.git(r.other, "rev-parse", "HEAD")
+	in.WriteString("\nget-mark :1\n")
+	cmd := exec.Command(gittest.RealGit(r.t), "fast-import", "--quiet")
+	var stderr strings.Builder
+	cmd.Dir, cmd.Env, cmd.Stdin, cmd.Stderr = r.other, r.environ, strings.NewReader(in.String()), &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		r.t.Fatalf("git fast-import: %v\n%s", err, stderr.String())
+	}
+	return strings.TrimSpace(string(out))
 }
 
 // push puts a change on origin's main.
 func (r *rig) push(files map[string]string) string {
 	r.t.Helper()
 	sha := r.change("origin/main", files)
-	r.git(r.other, "push", "-q", "origin", "HEAD:main")
+	r.git(r.other, "push", "-q", "origin", sha+":refs/heads/main")
 	return sha
 }
 

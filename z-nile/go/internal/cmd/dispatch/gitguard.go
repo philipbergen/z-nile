@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
+	"znile/internal/gitx"
 	"znile/internal/modelstep"
 	"znile/internal/projects"
 	"znile/internal/trackerstate"
@@ -126,13 +127,41 @@ func (d *dispatcher) pause(wait time.Duration) bool {
 func (d *dispatcher) sweepRefs(dir string) {
 	locks := d.runLocks(dir)
 	refs, _ := d.git(dir, "for-each-ref", "--format=%(refname)", runRefs)
+	var lost, lockFiles []string
 	for _, ref := range strings.Fields(refs) {
 		m := runRefID.FindStringSubmatch(ref)
 		if m == nil || m[1] == d.guard.runID || modelstep.LockHeld(filepath.Join(locks, m[1]+".lock")) {
 			continue
 		}
+		lost, lockFiles = append(lost, ref), append(lockFiles, filepath.Join(locks, m[1]+".lock"))
+	}
+	d.deleteRefs(dir, lost)
+	for _, f := range lockFiles {
+		_ = os.Remove(f) // a lost run may have left none
+	}
+}
+
+// deleteRefs deletes refs in one transaction, in Go when gitx can be sure of git's result, else in one `update-ref
+// --stdin` (f0643), and one by one when that transaction fails (a ref another sweep already took), as each `update-ref
+// -d` would.
+func (d *dispatcher) deleteRefs(dir string, refs []string) {
+	if len(refs) == 0 || gitx.DeleteRefs(dir, d.env.Environ, refs) {
+		return
+	}
+	if len(refs) > 1 {
+		var b strings.Builder
+		for _, ref := range refs {
+			b.WriteString("delete " + ref + "\n")
+		}
+		ctx, cancel := context.WithTimeout(d.ctx, gitLimit)
+		_, _, err := gitx.RunEnv(ctx, dir, d.env.Environ, []byte(b.String()), "update-ref", "--stdin")
+		cancel()
+		if err == nil {
+			return
+		}
+	}
+	for _, ref := range refs {
 		d.git(dir, "update-ref", "-d", ref)
-		_ = os.Remove(filepath.Join(locks, m[1]+".lock")) // a lost run may have left none
 	}
 }
 
@@ -141,9 +170,7 @@ func (d *dispatcher) dropRefs(dir string) {
 		return
 	}
 	refs, _ := d.git(dir, "for-each-ref", "--format=%(refname)", runRefs+"run-"+d.guard.runID+"/")
-	for _, ref := range strings.Fields(refs) {
-		d.git(dir, "update-ref", "-d", ref)
-	}
+	d.deleteRefs(dir, strings.Fields(refs))
 	_ = os.Remove(d.guard.lock.Name())
 	modelstep.Release(d.guard.lock)
 }

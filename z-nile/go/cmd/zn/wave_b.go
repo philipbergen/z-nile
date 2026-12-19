@@ -96,7 +96,7 @@ func dispatchWaveB(args []string, d deps) (int, bool) {
 			env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
 		}
 	}
-	ctx := context.Background()
+	ctx := d.context()
 	if err := cli.GuardRepoRoot(ctx, dir, env); err != nil {
 		fmt.Fprintln(stderr, err.Error())
 		return 1, true
@@ -133,7 +133,7 @@ func runNativeWaveBInTracker(args []string, d deps, tracker *host.Tracker) int {
 		d.onHostNative(tracker.Work, env)
 	}
 	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
-	ctx := context.Background()
+	ctx := d.context()
 	name := args[0]
 	var code int
 	if terr := cli.RecordSpecTrace(cli.EnvLookup(env, "ZN_SPEC_TRACE"), name); terr != nil {

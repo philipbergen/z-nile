@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/skills"
+	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/plumbing"
 	"znile/internal/projects"
@@ -1623,6 +1624,8 @@ func Load(root string) (Tree, error) {
 
 // Run executes `./zn lessons` and returns its exit code (0 ok, 1 check/gap failure, 2 usage error).
 func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."

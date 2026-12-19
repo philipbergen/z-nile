@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 )
 
@@ -789,6 +790,8 @@ func CountErrors(problems []Problem) int {
 
 // Run executes the `./zn audit` command and returns its exit code (0 clean, 1 on errors).
 func Run(ctx context.Context, _ []string, _ map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."

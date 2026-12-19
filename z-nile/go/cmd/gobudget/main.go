@@ -2,7 +2,8 @@
 // it warms the build untimed, waits for the machine's load to fall, then runs `go test -count=1 -json` up to --attempts
 // times, stopping at the first attempt within budget, and prints the attempts and the slowest packages. With --cpu it
 // also measures each test binary's CPU through `go test -exec "<gobudget> --wrap <log>"`. It exits 0 within budget, 1
-// over budget or on a failing package, and 2 on a bad flag. The caller provides the signal jail:
+// over budget or on a failing package, 2 on a bad flag, and 3 when --min-cpus says this machine is not one the budget is
+// measured on (nothing is started then: f0643). The caller provides the signal jail:
 // `pickman_signal_jail -- go run ./cmd/gobudget` from z-nile/go.
 package main
 
@@ -22,7 +23,7 @@ import (
 	"znile/internal/gobudget"
 )
 
-const usage = `usage: gobudget [--budget 12s] [--attempts 3] [--load-wait 120s] [--load-max <NumCPU/2>] [--load-poll 1s] [--top 10] [--cpu] [--] [package ...]
+const usage = `usage: gobudget [--budget 90s] [--attempts 3] [--load-wait 120s] [--load-max <NumCPU/2>] [--load-poll 1s] [--top 10] [--cpu] [--min-cpus 0] [--] [package ...]
        gobudget --wrap <log> <binary> [args...]`
 
 func main() {
@@ -40,22 +41,31 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
+// numCPU is the machine's CPU count (a seam for the tests).
+var numCPU = runtime.NumCPU
+
 func run(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("gobudget", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	budget := fs.Duration("budget", 12*time.Second, "the wall-clock budget")
+	budget := fs.Duration("budget", 90*time.Second, "the wall-clock budget")
 	attempts := fs.Int("attempts", 3, "the most attempts")
 	loadWait := fs.Duration("load-wait", 120*time.Second, "how long to wait for the load to fall")
 	loadMax := fs.Float64("load-max", float64(runtime.NumCPU())/2, "the 1-minute load to wait below")
 	loadPoll := fs.Duration("load-poll", time.Second, "how often to read the load")
 	top := fs.Int("top", 10, "how many slow packages to list")
 	cpu := fs.Bool("cpu", false, "measure each test binary's CPU")
-	if err := fs.Parse(args); err != nil || *attempts < 1 || *budget <= 0 || *loadPoll <= 0 || *loadWait < 0 {
+	minCPUs := fs.Int("min-cpus", 0, "judge only a machine with at least this many CPUs (0: any)")
+	if err := fs.Parse(args); err != nil || *attempts < 1 || *budget <= 0 || *loadPoll <= 0 || *loadWait < 0 || *minCPUs < 0 {
 		if err == nil {
-			err = errors.New("--attempts must be at least 1, and --budget and --load-poll positive")
+			err = errors.New("--attempts must be at least 1, --budget and --load-poll positive, and --min-cpus not negative")
 		}
 		fmt.Fprintf(stderr, "gobudget: %v\n%s\n", err, usage)
 		return 2
+	}
+	// 0. a machine the budget is not measured on is not judged, and nothing starts (f0643 R25)
+	if n := numCPU(); n < *minCPUs {
+		fmt.Fprintf(stdout, "gobudget: not judged: this machine has %d CPUs, the budget is measured on %d\n", n, *minCPUs)
+		return 3
 	}
 	pkgs := fs.Args()
 	if len(pkgs) == 0 {

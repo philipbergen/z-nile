@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
@@ -29,6 +30,8 @@ var (
 
 // Run executes `./zn metrics` and returns its CLI exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := run(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "metrics", err)

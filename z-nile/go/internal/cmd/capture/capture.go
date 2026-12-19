@@ -11,12 +11,15 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/gitx"
 )
 
 var captureIDRe = regexp.MustCompile(`^[fdcR]\d{4}$`)
 
 // Run executes `./zn capture <id>` and returns its exit code.
 func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."

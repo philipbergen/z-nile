@@ -40,11 +40,51 @@ func catFileBatch(ctx context.Context, dir string, env []string, specs []string)
 		in.WriteString(s)
 		in.WriteByte('\n')
 	}
+	if objs, found, ok := ReadObjects(ctx, dir, env, specs); ok {
+		results := make([]catResult, len(specs))
+		for i, spec := range specs {
+			if !found[i] {
+				results[i] = catResult{Spec: spec, Missing: true}
+				continue
+			}
+			results[i] = catResult{Spec: spec, OID: objs[i].OID, Type: objs[i].Type, Content: objs[i].Data}
+		}
+		return results, nil
+	}
 	stdout, stderr, err := RunEnv(ctx, dir, env, in.Bytes(), "cat-file", "--batch")
 	if err != nil {
 		return nil, fmt.Errorf("git cat-file --batch: %s (%w)", strings.TrimSpace(stderr), err)
 	}
 	return parseCatFileBatch(specs, []byte(stdout))
+}
+
+// ReadObjects reads every rev through ctx's Reader (its session's, else the process's pooled one): found[i] is false
+// for a rev that names nothing, as `git cat-file --batch` answers "missing" or "ambiguous". ok is false when no Reader
+// serves (a stand-in git, no folder), a rev reads the index or starts with "-", or any read fails: the caller then
+// reads as it always did.
+func ReadObjects(ctx context.Context, dir string, env []string, revs []string) (objs []Object, found []bool, ok bool) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	for _, rev := range revs {
+		if rev == "" || strings.HasPrefix(rev, ":") || strings.HasPrefix(rev, "-") || strings.ContainsAny(rev, "\n\r\x00") {
+			return nil, nil, false
+		}
+	}
+	r := ReaderFor(ctx, ReaderOptions{Dir: dir, Env: env})
+	if r == nil {
+		return nil, nil, false
+	}
+	objs = make([]Object, len(revs))
+	found = make([]bool, len(revs))
+	for i, rev := range revs {
+		obj, has, err := r.Read(rev)
+		if err != nil {
+			return nil, nil, false
+		}
+		objs[i], found[i] = obj, has
+	}
+	return objs, found, true
 }
 
 // parseCatFileBatch is the one reader of git cat-file --batch output for the specs asked, in order.
@@ -118,6 +158,11 @@ func HashObjectsEnv(ctx context.Context, dir string, env []string, contents [][]
 	switch len(contents) {
 	case 0:
 		return nil, nil
+	}
+	if oids, ok := nativeBlobs(dir, env, contents); ok {
+		return oids, nil
+	}
+	switch len(contents) {
 	case 1:
 		oid, err := HashObjectEnv(ctx, dir, env, contents[0])
 		if err != nil {

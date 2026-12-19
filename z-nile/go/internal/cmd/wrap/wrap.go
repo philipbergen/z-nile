@@ -21,6 +21,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/trackerstate"
 	"znile/internal/wrapper"
@@ -47,6 +48,8 @@ type tool struct {
 // runs the real tool with args in the caller's directory (env.RepoRoot joined with env.RelCwd, the process's own when
 // both are empty), inheriting env's stdio, and returns its exit code. A bad usage or an unknown real tool exits 2.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	if ctx == nil {
 		ctx = context.Background()
 	}

@@ -542,7 +542,7 @@ func TestAutoMerge(t *testing.T) {
 			t.Fatal(err)
 		}
 		head := r.change("origin/main", files)
-		r.git(r.other, "push", "-q", "origin", "HEAD:refs/pull/7/head")
+		r.git(r.other, "push", "-q", "origin", head+":refs/pull/7/head")
 		return r, head
 	}
 	view := func(r *rig, head, more string) {

@@ -20,6 +20,7 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	sc "znile/internal/staticcache"
 	"znile/internal/watchmap"
@@ -42,6 +43,8 @@ func (u usageError) Error() string { return string(u) }
 // `MISS <key>`, or `MISS` when no key can be made) or records a pass (record). Usage problems exit 2; everything else
 // exits 0, a cache that cannot answer being a miss.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]

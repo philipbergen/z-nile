@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/projects"
 	"znile/internal/proofcache"
@@ -27,6 +28,8 @@ import (
 
 // Run executes `./zn finish <issue-id>` and returns its exit code (0 or 1).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := runFinish(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "finish", err)

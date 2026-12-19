@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/trace"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/slowtier"
 	"znile/internal/watchmap"
@@ -72,6 +73,8 @@ func ValidRecord(raw map[string]any, file string) (*Record, bool) {
 // Run is `zn specs run|scope`. It exits 2 on a bad command line, 1 on a red spec and 75 when the runner could not start
 // because another suite holds its lock.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	for len(args) > 0 && args[0] == "--" {
 		args = args[1:]

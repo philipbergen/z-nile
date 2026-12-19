@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
+	"znile/internal/gitx"
 	"znile/internal/publish"
 	"znile/internal/statebus"
 	"znile/internal/store"
@@ -21,6 +22,8 @@ import (
 
 // Run executes `zn unfold <R-id> <issue>...` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, _ := cli.ParseFlags(args, nil)
 	if err := run(ctx, e, pos); err != nil {

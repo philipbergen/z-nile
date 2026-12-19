@@ -1,0 +1,101 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 21:47	11 runs	0	0	other			346.016	3.106			tokens,ai
+2026-12-18 21:47	f0643: gitx Reader, Recall memo and sessions	2380	0	build							tokens,wall,cpu,ai
+2026-12-18 21:50	3 runs	0	0	other			48.901	0.246			tokens,ai
+2026-12-18 21:50	f0643: host reads through the memo and a per-call Reader	248	28	build							tokens,wall,cpu,ai
+2026-12-18 21:56	5 runs	0	0	other			128.560	1.523			tokens,ai
+2026-12-18 21:56	f0643: session reads, sessions per command, gobudget --min-cpus and the net's budget step	554	29	build							tokens,wall,cpu,ai
+2026-12-18 22:01	7 runs	0	0	other			250.115	1077.908			tokens,ai
+2026-12-18 22:02	f0643: a worktree with no Go module says nothing of the budget	25	7	build							tokens,wall,cpu,ai
+2026-12-18 22:05	5 runs	0	0	other			125.812	458.469			tokens,ai
+2026-12-18 22:05	f0643: the memo reads only the files it parses; CleanPath resolves each root and entry once	40	16	build							tokens,wall,cpu,ai
+2026-12-18 22:21	11 runs	0	0	other			634.097	2177.624			tokens,ai
+2026-12-18 22:23	f0643: zz-arch and zz-test name the reader, the memo, sessions and the budget; E5's measurements and stop in the Verification log	5	0	build							tokens,wall,cpu,ai
+2026-12-19 02:48	23 runs	0	0	other			213.253	10.661			tokens,ai
+2026-12-19 02:48	f0643: gitx.Native answers ref, location, worktree, config and remote reads in Go; a pooled Reader outside sessions; a session per command	2224	16	build							tokens,wall,cpu,ai
+2026-12-19 02:54	10 runs	0	0	other			206.471	2.810			tokens,ai
+2026-12-19 02:55	f0643: Native under GIT_CEILING_DIRECTORIES, check-ref-format, show-origin, symref listings and every remote URL; host reads Native, then the Reader, then the memo	294	71	build							tokens,wall,cpu,ai
+2026-12-19 02:57	5 runs	0	0	other			3.053	0.260			tokens,ai
+2026-12-19 02:57	f0643: gitx.ReadAnswer serves reads and their misses (path, revision, object) with git's own words through the Reader	277	20	build							tokens,wall,cpu,ai
+2026-12-19 03:00	6 runs	0	0	other			93.839	1.431			tokens,ai
+2026-12-19 03:00	f0643: Native config and remote queries carry the safe -c pins host reads with	22	12	build							tokens,wall,cpu,ai
+2026-12-19 03:01	2 runs	0	0	other			2.369	0.135			tokens,ai
+2026-12-19 03:01	f0643: the native shapes are built once per test binary; non-main shapes ask the core queries	50	9	build							tokens,wall,cpu,ai
+2026-12-19 03:21	50 runs	0	0	other			268.473	795.591			tokens,ai
+2026-12-19 03:21	f0643: Native reads the git build's own config files, sees through the z-nile git wrapper, lists the index (ls-files) and gives git's refusal outside a repository; the dispatcher deletes its run refs in one update-ref; the dispatch rig commits with one fast-import	682	27	build							tokens,wall,cpu,ai
+2026-12-19 03:28	13 runs	0	0	other			104.509	75.714			tokens,ai
+2026-12-19 03:31	f0643: the Reader and Native read refs, loose and whole packed objects, peels and paths from the repository's files; guesses G14-G20 and every touched module	447	6	build							tokens,wall,cpu,ai
+2026-12-19 03:35	18 runs	0	0	other			31.010	287.545			tokens,ai
+2026-12-19 03:35	f0643: a quiet fetch that would change no ref is skipped; statebus reads channel blobs through the Reader; the differential test asks each shape only the queries it exercises	328	6	build							tokens,wall,cpu,ai
+2026-12-19 03:46	20 runs	0	0	other			493.491	2402.591			tokens,ai
+2026-12-19 03:47	f0643: gitx writes blobs, trees, commits and plain refs in Go as git does, and verifies a built tree with a Go tree diff; git runs whenever it cannot be sure (G22)	707	4	build							tokens,wall,cpu,ai
+2026-12-19 03:53	22 runs	0	0	other			175.282	166.056			tokens,ai
+2026-12-19 03:53	f0643: a fetch of a ref the local origin lacks gets git's refusal without a process; loose run refs are deleted in Go (G23)	257	69	build							tokens,wall,cpu,ai
+2026-12-19 04:04	33 runs	0	0	other			351.150	1085.814			tokens,ai
+2026-12-19 04:04	f0643: TestReleaseWrapperScript's builds share Go's cache with -trimpath (G24)	6	0	build							tokens,wall,cpu,ai
+2026-12-19 04:06	3 runs	0	0	other			5.728	21.595			tokens,ai
+2026-12-19 04:06	f0643: Native answers recursive ls-tree from the object files (G25)	132	0	build							tokens,wall,cpu,ai
+2026-12-19 04:08	3 runs	0	0	other			84.295	5.545			tokens,ai
+2026-12-19 04:08	f0643: stateutil's snapshot stubs get a live-call budget that outlasts the host's first-run check (G26)	4	2	build							tokens,wall,cpu,ai
+2026-12-19 04:14	3 runs	0	0	other			299.192	688.890			tokens,ai
+2026-12-19 07:03	17 runs	0	0	other			365.400	2602.157			tokens,ai
+2026-12-19 07:04	f0643: Native learns the system config file's name from git var without GIT_CONFIG_SYSTEM (it echoed /dev/null back); TestKnownGitVarIsWhatGitSays asks the git the dispatch wrapper runs instead of skipping; gofmt	12	4	build							tokens,wall,cpu,ai
+2026-12-19 07:22	1 run	0	0	other			4.521	41.189			tokens,ai
+2026-12-19 07:23	R0341: gobudget's default budget, the watch net's lines and defect, and zz-test say 90 s, the owner's ruling B (check.sh on main, faf94a92d); f0670 carries 12 s	18	17	build							tokens,wall,cpu,ai
+2026-12-19 07:29	2 runs	0	0	other			4.155	0.391			tokens,ai
+2026-12-19 07:29	R0341: gobudget names a budget of whole seconds in seconds (90 s reads 90s, as AC3's check looks for), any other in Go's form	27	2	build							tokens,wall,cpu,ai
+2026-12-19 07:38	4 runs	0	0	other			22.561	5.733			tokens,ai
+2026-12-19 07:38	R0341: a Reader reads the repository's files only when its options say Files (sessions, the pool, host), so AC1's directly built Reader is cat-file's (G27); verification log; lessons	38	4	build							tokens,wall,cpu,ai
+2026-12-19 07:53	4 runs	0	0	other			21.195	0.237			tokens,ai
+2026-12-19 07:53	R0341: a session's Reader keeps its git for 30 s without a request, so one command reads through one process under load (G28; rework's git count flaked with a second cat-file); lesson tags and check line	37	2	build							tokens,wall,cpu,ai
+2026-12-19 08:13	7 runs	0	0	other			513.242	1.571			tokens,ai
+2026-12-19 08:13	R0341: proc's TERM-trap case, trackerindex's E3 latency and znlive's release-after-kill wait for or measure their own precondition, so the suite's own load does not fail them (G29)	64	25	build							tokens,wall,cpu,ai
+2026-12-19 08:30	2 runs	0	0	other			25.811	0.297			tokens,ai
+2026-12-19 08:30	R0341: TestKick's cleanup waits out the last kick's late exit-file write (G30); verification log	11	2	build							tokens,wall,cpu,ai
+2026-12-19 08:30	2 runs	0	0	other			11.921	0.225			tokens,ai
+2026-12-19 09:02	static	0	0	test			107.589	22.781		107.589	tokens,ai
+2026-12-19 09:02	1 spec	0	0	test			2.837	2.162		2.837	tokens,ai
+2026-12-19 09:02	1 spec	0	0	test			2.766	2.063		2.766	tokens,ai
+2026-12-19 09:02	1 spec	0	0	test			2.311	1.784		2.311	tokens,ai
+2026-12-19 09:02	1 spec	0	0	test			3.677	1.815		3.677	tokens,ai
+2026-12-19 09:03	2 specs	0	0	test			2.765	1.863		2.765	tokens,ai
+2026-12-19 08:55	1 run	0	0	other			1623.566	0.603			tokens,ai
+2026-12-19 09:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 09:03	2 specs	0	0	test			2.895	1.998		2.895	tokens,ai
+2026-12-19 09:04	affected	0	0	test			61.802	15.537		61.802	tokens,ai
+2026-12-19 09:05	R0341: final verification log entry; Addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-19 09:19	affected	0	0	test			3.081	3.933		3.081	tokens,ai
+2026-12-19 09:26	affected	0	0	test			208.312	14.119		208.312	tokens,ai
+2026-12-19 09:29	4 runs	0	0	other			3.411	3.458			tokens,ai
+2026-12-19 09:29	R0341: final-review-001	0	0	code-review		claude-fable-5-2-high					tokens,wall,cpu,ai
+2026-12-19 09:31	3 runs	0	0	other			5.861	0.192			tokens,ai
+2026-12-19 09:31	R0341: final-review-001 F1 (ruling B under Open to the human), F5 (a loaded gobudget verdict is not judged by the net), F8 (section 7 says 90 s)	61	4	code-review							tokens,wall,cpu,ai
+2026-12-19 09:39	16 runs	0	0	other			117.649	0.999			tokens,ai
+2026-12-19 09:40	R0341: final-review-001 F2 (wildcard paths, show-ref of a missing object, transfer/uploadpack config left to git), F3 (native commit lower-cases ids, leaves a repeated parent and -0000 to git), F4 (packed-refs re-read when rewritten, loose refs before packed, deletes hold packed-refs.lock), F6 (probes of the git program end at probeTimeout and a slow one is not remembered), F7 (zz-arch: git without a process), F9 (one config header reader; FetchChangesNothing is the tests')	435	85	code-review							tokens,wall,cpu,ai
+2026-12-19 09:40	R0341: final-refute-001; harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 09:49	1 run	0	0	other			2.721	0.061			tokens,ai
+2026-12-19 09:49	R0341: final-review-001 F6: the probes' timeout is a parameter, so their test runs in parallel and gives the answering git time under load	30	24	code-review							tokens,wall,cpu,ai
+2026-12-19 09:59	static	0	0	test			112.665	19.710		112.665	tokens,ai
+2026-12-19 09:59	1 spec	0	0	test			2.863	2.189		2.863	tokens,ai
+2026-12-19 09:59	1 spec	0	0	test			2.787	2.079		2.787	tokens,ai
+2026-12-19 09:59	1 spec	0	0	test			2.391	1.828		2.391	tokens,ai
+2026-12-19 09:59	1 spec	0	0	test			3.457	1.788		3.457	tokens,ai
+2026-12-19 09:59	2 specs	0	0	test			3.017	2.043		3.017	tokens,ai
+2026-12-19 09:52	1 run	0	0	other			150.593	0.205			tokens,ai
+2026-12-19 09:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 10:00	R0341: verification log for final-review-001's answers	0	0	deliver							tokens,wall,cpu,ai
+2026-12-19 10:01	affected	0	0	test			62.024	15.056		62.024	tokens,ai
+2026-12-19 10:17	affected	0	0	test			207.026	14.203		207.026	tokens,ai
+2026-12-19 10:13	4 runs	0	0	other			187.928	174.203			tokens,ai
+2026-12-19 10:19	R0341: final-review-002	0	0	code-review		claude-fable-5-2-high					tokens,wall,cpu,ai
+2026-12-19 10:20	5 runs	0	0	other			4.667	0.325			tokens,ai
+2026-12-19 10:20	R0341: final-review-002 F1: listRefs' test hook runs after the loose walk and inside every packed-refs read, and the test's step on the first, so it fails whichever read comes first	25	14	code-review							tokens,wall,cpu,ai
+2026-12-19 10:20	R0341: final-refute-002; harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 10:29	static	0	0	test			115.548	18.986		115.548	tokens,ai
+2026-12-19 10:29	1 spec	0	0	test			2.541	1.938		2.541	tokens,ai
+2026-12-19 10:29	1 spec	0	0	test			2.563	1.921		2.563	tokens,ai
+2026-12-19 10:29	1 spec	0	0	test			2.722	2.080		2.722	tokens,ai
+2026-12-19 10:29	1 spec	0	0	test			4.276	2.271		4.276	tokens,ai
+2026-12-19 10:29	2 specs	0	0	test			3.021	2.092		3.021	tokens,ai
+2026-12-19 10:21	1 run	0	0	other			0.036	0.012			tokens,ai
+2026-12-19 10:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

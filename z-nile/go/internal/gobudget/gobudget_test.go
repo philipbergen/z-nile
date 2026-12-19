@@ -113,6 +113,22 @@ func TestReportNamesAttemptsFailuresAndTheSlowest(t *testing.T) {
 	if strings.Contains(unmeasured, "slowest by CPU") {
 		t.Errorf("without --cpu there is no CPU line:\n%s", unmeasured)
 	}
+	// A budget of whole seconds reads in seconds (f0643's 90 s, ruling B: check.sh looks for "within the 90s budget");
+	// any other keeps Go's form.
+	long := Attempt{Wall: 100 * time.Second, Load: 1, CPUs: 18}
+	for _, c := range []struct {
+		budget time.Duration
+		a      Attempt
+		want   string
+	}{
+		{90 * time.Second, pass, ": within the 90s budget\n"},
+		{90 * time.Second, long, ": over the 90s budget\n"},
+		{1500 * time.Millisecond, long, ": over the 1.5s budget\n"},
+	} {
+		if got := Report(c.budget, []Attempt{c.a}, 1); !strings.Contains(got, c.want) {
+			t.Errorf("a %v budget does not say %q:\n%s", c.budget, c.want, got)
+		}
+	}
 }
 
 // fakeClock is a clock that moves only when slept on.

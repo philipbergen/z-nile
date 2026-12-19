@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/publish"
@@ -96,6 +97,8 @@ func (spendPlanner) MarkCapture(ctx context.Context, env guardutil.Env, landIDs 
 
 // Run executes `zn land [-m <message>]` in env and returns the exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	return RunWithOptions(ctx, env, args, Options{})
 }
 

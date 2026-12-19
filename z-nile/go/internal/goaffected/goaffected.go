@@ -61,6 +61,7 @@ func WatchedScripts() []WatchedScript {
 		{"z-nile/lib/goenv.sh", []string{"cmd/znlive"}},
 		{"z-nile/lib/znbuild.sh", []string{"internal/release"}},
 		{"z-nile/lib", []string{"cmd/zn", "internal/porttest", "internal/proofcache"}},
+		{"z-nile/bin/git", []string{"internal/gitx"}},
 		{"z-nile/bin", []string{"internal/porttest"}},
 		{"z-nile/vendor", []string{"cmd/zn", "internal/porttest", "internal/cmd/board", "internal/cmd/sync"}},
 		{"z-nile/templates", []string{"internal/raftcheck", "cmd/zn", "internal/porttest", "internal/cmd/board", "internal/cmd/sync"}},

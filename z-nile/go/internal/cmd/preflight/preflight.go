@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/trace"
 	"znile/internal/cmd/watchcheck"
+	"znile/internal/gitx"
 )
 
 // Step is one ordered preflight step. Kind is static, watch-check, zn-help or spec; Path is a spec's, from the top.
@@ -106,6 +107,8 @@ func Skip(doneGate string) bool { return doneGate == "promoted" }
 // Run is `zn preflight [--list]`: it prints the steps, or runs them from the top and stops at the first that fails. It
 // exits 1 when a step fails and 2 on a bad command line.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if len(args) == 1 && args[0] == "--list" {
 		for _, step := range order {

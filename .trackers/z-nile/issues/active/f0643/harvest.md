@@ -11,3 +11,5 @@
 - design-review-002 F1 (erred z-design): one-off: the memo's table was written from the query families, not from the exact argument lists of the measured callers, and its settle rule was not tried against the fixtures that write just before they read
 - design-review-002 F2 (erred z-design): one-off: what a long-lived cat-file reads only once (the index) and whose context owns a shared Reader were not traced against the adopting call sites
 - design-review-002 F3 (erred z-design): z-design/touched-paths-exist
+- note restack of the unfinished layer replayed only its tip commit (erred zz-execute): zz-execute/rebase-an-unfinished-layer-onto-main
+- note AC5 red on main's state, not the branch's (f0618 changed porttest without its c0594 copy) (erred z-design): z-design/checks-judge-the-branch-not-main

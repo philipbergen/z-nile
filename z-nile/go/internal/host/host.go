@@ -115,35 +115,48 @@ func (r *Repo) Dir() string { return r.dir }
 // (os.SameFile), so another case of the folder on a case-insensitive disk, the data volume's alias of a folder and a
 // tail that does not exist yet behind a linked prefix are all inside.
 func CleanPath(v string, roots ...string) string {
+	// Each root's spelling, resolved place and identity are read once per call, and each entry's resolved place once
+	// (f0643: they were read again for every entry and every root, a fifth of the host tests' own CPU).
+	type rootPlace struct{ clean, resolved string }
 	var rootInfo []os.FileInfo
+	var places []rootPlace
 	for _, r := range roots {
-		if st, err := os.Stat(r); r != "" && err == nil {
+		if r == "" {
+			continue
+		}
+		if st, err := os.Stat(r); err == nil {
 			rootInfo = append(rootInfo, st)
 		}
+		places = append(places, rootPlace{filepath.Clean(r), resolvedOr(r)})
 	}
 	var keep []string
 	for _, e := range strings.Split(v, ":") {
 		if !filepath.IsAbs(e) {
 			continue
 		}
-		lexical := false // a root that does not exist (yet) is still compared by its spelling
-		for _, r := range roots {
-			lexical = lexical || r != "" && (within(filepath.Clean(r), filepath.Clean(e)) || within(resolvedOr(r), resolvedOr(e)))
+		if len(places) == 0 {
+			keep = append(keep, e)
+			continue
 		}
-		if !lexical && !insideAny(e, rootInfo) {
+		clean, resolved := filepath.Clean(e), resolvedOr(e)
+		lexical := false // a root that does not exist (yet) is still compared by its spelling
+		for _, r := range places {
+			lexical = lexical || within(r.clean, clean) || within(r.resolved, resolved)
+		}
+		if !lexical && !insideAny(clean, resolved, rootInfo) {
 			keep = append(keep, e)
 		}
 	}
 	return strings.Join(keep, ":")
 }
 
-// insideAny says a path, as resolved, is one of roots or below one: the path and each of its ancestors are compared
-// with each root by identity.
-func insideAny(p string, roots []os.FileInfo) bool {
+// insideAny says a path, as spelled (clean) or resolved, is one of roots or below one: the path and each of its
+// ancestors are compared with each root by identity.
+func insideAny(clean, resolved string, roots []os.FileInfo) bool {
 	if len(roots) == 0 {
 		return false
 	}
-	for _, q := range []string{filepath.Clean(p), resolvedOr(p)} {
+	for _, q := range []string{clean, resolved} {
 		for a := q; ; a = filepath.Dir(a) {
 			if st, err := os.Stat(a); err == nil {
 				for _, r := range roots {
@@ -318,7 +331,7 @@ var readPins = []string{
 
 // git runs one read-only git command in the repository and returns its stdout.
 func (r *Repo) git(args ...string) (string, error) {
-	return r.exec(r.reads, append(append([]string{}, readPins...), args...))
+	return r.run(r.reads, append(append([]string{}, readPins...), args...), true)
 }
 
 // readGit runs a read-only git command (the tests use it to see what a read sees).
@@ -343,25 +356,69 @@ func (r *Repo) write(args ...string) (string, error) {
 	return r.exec(r.writes, append(pins, args...))
 }
 
-func (r *Repo) exec(env, args []string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
-	defer cancel()
+// exec runs git -C <dir> with args in env. A location, remote or config query is answered by gitx.Recall while the
+// files its answer depends on are unchanged (R19): consecutive host calls on one folder share it, and each sees any
+// change made between them. A failure keeps the error text it always had.
+func (r *Repo) exec(env, args []string) (string, error) { return r.run(env, args, false) }
+
+// run is exec; read is true for a read in host's read environment, which the shared Reader may also serve (R22's
+// forms, a success only: anything else, and every failure, keeps its per-call read and error text).
+func (r *Repo) run(env, args []string, read bool) (string, error) {
 	gitPath, err := lookGit(env)
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.CommandContext(ctx, gitPath, append([]string{"-C", r.dir}, args...)...)
-	cmd.Env = env
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		said := scrubURLs(strings.TrimSpace(stderr.String()))
-		if needsLoginHint(args, said) {
-			said += " (" + LoginHint + ")"
+	if out, errOut, _, nerr, ok := gitx.Native(r.dir, env, args); ok {
+		if nerr != nil {
+			return "", r.gitError(args, nerr, errOut)
 		}
-		return "", fmt.Errorf("host: git %s: %w: %s", scrubURLs(strings.Join(args, " ")), err, said)
+		return out, nil
 	}
-	return stdout.String(), nil
+	if read {
+		if out, errOut, _, rerr, ok := gitx.ReadAnswer(context.Background(), r.dir, env, args); ok {
+			if rerr != nil {
+				return "", r.gitError(args, rerr, errOut)
+			}
+			return out, nil
+		}
+	}
+	stdout, stderr, _, err := gitx.Recall(r.dir, env, args, func() (string, string, int, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, gitPath, append([]string{"-C", r.dir}, args...)...)
+		cmd.Env = env
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		runErr := cmd.Run()
+		code := 0
+		if runErr != nil {
+			code = -1
+			var ee *exec.ExitError
+			if errors.As(runErr, &ee) {
+				code = ee.ExitCode()
+			}
+		}
+		return stdout.String(), stderr.String(), code, runErr
+	})
+	if err != nil {
+		return "", r.gitError(args, err, stderr)
+	}
+	return stdout, nil
+}
+
+// gitError is the error of a failed git read or write: its arguments and git's words, addresses scrubbed.
+func (r *Repo) gitError(args []string, err error, stderr string) error {
+	said := scrubURLs(strings.TrimSpace(stderr))
+	if needsLoginHint(args, said) {
+		said += " (" + LoginHint + ")"
+	}
+	return fmt.Errorf("host: git %s: %w: %s", scrubURLs(strings.Join(args, " ")), err, said)
+}
+
+// reader is a Reader for one host call that reads several objects of the repository (R20): host's read environment
+// and pins, closed by the caller when the call returns.
+func (r *Repo) reader() *gitx.Reader {
+	return gitx.NewReader(context.Background(), gitx.ReaderOptions{Dir: r.dir, Env: r.reads, Args: readPins, Timeout: gitTimeout, Files: true})
 }
 
 // resolve makes p absolute and resolves symlinks in its longest existing prefix, so a path that does not exist yet
@@ -903,16 +960,30 @@ func (r *Repo) checkAttributes(base string) error {
 	refuse := func(path, attr, drv string) error {
 		return fmt.Errorf("host: refusing to create a worktree: %s selects the %s driver %q, which runs a program of the git config on the content (hosts that use Git LFS are refused for now)", quotePath(path), attr, drv)
 	}
-	out, err := r.git("ls-tree", "-r", "-z", "--name-only", base)
-	if err != nil {
-		return err
+	// One Reader serves the listing and every attributes file (R20); anything it cannot answer as the per-call read
+	// would is read per call, so a failure keeps its text.
+	rd := r.reader()
+	defer rd.Close()
+	var paths []string
+	if entries, ok, err := rd.Walk(base); err == nil && ok {
+		for _, e := range entries {
+			paths = append(paths, e.Path)
+		}
+	} else {
+		out, err := r.git("ls-tree", "-r", "-z", "--name-only", base)
+		if err != nil {
+			return err
+		}
+		paths = strings.Split(out, "\x00")
 	}
-	for _, p := range strings.Split(out, "\x00") {
+	for _, p := range paths {
 		if !strings.EqualFold(path.Base(p), ".gitattributes") {
 			continue
 		}
-		text, err := r.git("show", base+":"+p)
-		if err != nil {
+		var text string
+		if obj, ok, err := rd.Read(base + ":" + p); err == nil && ok && obj.Type == "blob" {
+			text = string(obj.Data)
+		} else if text, err = r.git("show", base+":"+p); err != nil {
 			return err
 		}
 		if attr, drv := programDriver(text); attr != "" {

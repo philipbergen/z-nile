@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/trace"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/proofcache"
 	"znile/internal/publish"
@@ -30,6 +31,8 @@ var reviewVerdictRe = regexp.MustCompile(`\n[Vv]erdict:\s*([A-Za-z]+)`)
 
 // Run executes `./zn done <R-id>` and returns its exit code (0 or 1).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, end := gitx.StartSession(ctx) // one Reader per repository for the command's reads (f0643 R18)
+	defer end()
 	e := env.Normalized()
 	if err := runDone(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "done", err)
