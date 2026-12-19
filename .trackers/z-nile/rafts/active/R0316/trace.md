@@ -1,12 +1,12 @@
 # Trace: R0316
 
-Commit: 5df31b5a3743f6ce99480de2adc38dfe16f29b34
+Commit: 76b15786e2be866a9c06dcf61223e42468eec2d3
 
 ## Claims
 
 | claim | design | test | code |
 |---|---|---|---|
-| d0646:P1: finish on Linux failed in five shipped places, and those fixes were first made on c0631, which may not edit z-nile/go | .trackers/z-nile/issues/active/d0646/d0646.md:20 | .trackers/z-nile/issues/active/d0646/check.sh:25 `check "AC4:` | z-nile/go/cmd/zn/main_test.go:44 z-nile/go/cmd/zn/release_test.go:327 z-nile/go/internal/cmd/remap/remap.go:224 z-nile/go/internal/porttest/port_golden_test.go:183 z-nile/go/internal/publish/publish_test.go:210 z-nile/go/internal/testpool/cpu_unix.go:11 z-nile/go/internal/testpool/worker.go:173 |
+| d0646:P1: finish on Linux failed in five shipped places, and those fixes were first made on c0631, which may not edit z-nile/go | .trackers/z-nile/issues/active/d0646/d0646.md:20 | .trackers/z-nile/issues/active/d0646/check.sh:25 `check "AC4:` | z-nile/go/cmd/znlive/znlive_test.go:349 z-nile/go/internal/cmd/approve/approve_test.go:649 z-nile/go/internal/cmd/dispatch/run_test.go:18 z-nile/go/internal/cmd/remap/remap.go:224 z-nile/go/internal/modelstep/modelstep_test.go:23 z-nile/go/internal/porttest/port_golden_test.go:183 z-nile/go/internal/testpool/cpu_unix.go:11 z-nile/go/internal/testpool/worker.go:173 |
 | d0646:S1: Linux amd64/arm64 chmod through the still-open O_PATH descriptor, and remappedBase returns the wrapping commit | .trackers/z-nile/issues/active/d0646/d0646.md:29 | .trackers/z-nile/issues/active/d0646/check.sh:16 `check "AC1:` | z-nile/go/internal/testpool/treemode_linux.go:52 z-nile/go/internal/cmd/remap/remap.go:221 |
 | d0646:AC1: treemode_linux.go is built only for linux && !go1.25 && (amd64 or arm64), treemode_go124.go is the complement, and the walk chmods through /proc/self/fd/ | .trackers/z-nile/issues/active/d0646/d0646.md:83 | .trackers/z-nile/issues/active/d0646/check.sh:16 `check "AC1:` | z-nile/go/internal/testpool/treemode_linux.go:1 z-nile/go/internal/testpool/treemode_go124.go:1 z-nile/go/internal/testpool/treemode_linux.go:52 |
 | d0646:AC2: swapping the directory for a symlink after the O_PATH open leaves the symlink target's mode unchanged and chmods the original inode | .trackers/z-nile/issues/active/d0646/d0646.md:84 | .trackers/z-nile/issues/active/d0646/check.sh:19 `check "AC2:` | z-nile/go/internal/testpool/treemode_linux_test.go:13 z-nile/go/internal/testpool/treemode_linux.go:47 |
@@ -27,11 +27,12 @@ Commit: 5df31b5a3743f6ce99480de2adc38dfe16f29b34
 
 | file | claims |
 |---|---|
-| z-nile/go/cmd/zn/main_test.go | d0646:P1 |
-| z-nile/go/cmd/zn/release_test.go | d0646:P1 |
+| z-nile/go/cmd/znlive/znlive_test.go | d0646:P1 |
+| z-nile/go/internal/cmd/approve/approve_test.go | d0646:P1 |
+| z-nile/go/internal/cmd/dispatch/run_test.go | d0646:P1 |
 | z-nile/go/internal/cmd/remap/remap.go | d0646:P1, d0646:S1, d0646:AC3, d0646:AC4 |
+| z-nile/go/internal/modelstep/modelstep_test.go | d0646:P1 |
 | z-nile/go/internal/porttest/port_golden_test.go | d0646:P1 |
-| z-nile/go/internal/publish/publish_test.go | d0646:P1 |
 | z-nile/go/internal/testpool/cpu_unix.go | d0646:P1 |
 | z-nile/go/internal/testpool/pool_review_test.go | d0646:P1 |
 | z-nile/go/internal/testpool/treemode_go124.go | d0646:P1, d0646:S1, d0646:AC1 |
