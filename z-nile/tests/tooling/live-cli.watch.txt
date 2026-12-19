@@ -156,6 +156,7 @@ z-nile/go/internal/cmd/livefacts/unitsfacts.go
 z-nile/go/internal/cmd/locallimit/locallimit.go
 z-nile/go/internal/cmd/metrics/metrics.go
 z-nile/go/internal/cmd/metrics/sections.go
+z-nile/go/internal/cmd/metrics/trust.go
 z-nile/go/internal/cmd/migrate/migrate.go
 z-nile/go/internal/cmd/model/autospend.go
 z-nile/go/internal/cmd/model/model.go
@@ -241,6 +242,7 @@ z-nile/go/internal/cmd/status/status.go
 z-nile/go/internal/cmd/stop/stop.go
 z-nile/go/internal/cmd/sync/sync.go
 z-nile/go/internal/cmd/trace/trace.go
+z-nile/go/internal/cmd/trustfacts/trustfacts.go
 z-nile/go/internal/cmd/unfold/unfold.go
 z-nile/go/internal/cmd/vacuousexempt/vacuousexempt.go
 z-nile/go/internal/cmd/watchcheck/watchcheck.go
@@ -404,6 +406,7 @@ z-nile/go/internal/trackerindex/webviews.go
 z-nile/go/internal/trackerstate/bindvet.go
 z-nile/go/internal/trackerstate/prep.go
 z-nile/go/internal/trackerstate/trackerstate.go
+z-nile/go/internal/trust/trust.go
 z-nile/go/internal/watchmap/capture.go
 z-nile/go/internal/watchmap/context.go
 z-nile/go/internal/watchmap/cpulimit.go

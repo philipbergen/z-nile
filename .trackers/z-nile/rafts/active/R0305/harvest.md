@@ -1,3 +1,5 @@
 - design-review-001 F1 (erred z-raft): one-off: an exit criterion claimed a placement (before `Unrecorded dispatcher spend`) that neither member's fixture can print; restated to what the members' ACs prove, first time seen in a raft
 - design-review-001 F2 (erred z-raft, upstream z-design): one-off: the `r.issues` agreement rested on an unstated detail of f0532's prototype (every issue, every state); the raft now states it and names f0626 AC5 as its pin
 - design-review-001 F3 (erred z-raft): one-off: the Experiments phase copied only the second member's execution-time experiments; now lists all four (f0532 E6, E7; f0626 E5, E6)
+- final-review-001 F1 (erred z-design): one-off: `docVersions` omitted `--reverse` on `git log`, fixed in 16dbc8a2d with `TestDocVersionsSameSecondOrder`
+- final-review-001 F2 (erred z-design): one-off: `logAttempt` dropped `attempts-since` write errors instead of calling `d.warn`, fixed in 16dbc8a2d

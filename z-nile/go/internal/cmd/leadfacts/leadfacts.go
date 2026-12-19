@@ -201,7 +201,7 @@ func docVersions(in Input, item store.Item) ([]leadtime.DocVersion, error) {
 	if total, _ := leadtime.Bullets(string(raw)); total == 0 {
 		return nil, nil
 	}
-	out, _, code, err := cli.GitRun(in.Ctx, in.Root, in.Env, "log", "--format=@@C %cI %H", "--name-only", "--no-renames", "--",
+	out, _, code, err := cli.GitRun(in.Ctx, in.Root, in.Env, "log", "--reverse", "--format=@@C %cI %H", "--name-only", "--no-renames", "--",
 		":(glob)"+item.Root+"/issues/**/"+item.ID+".md")
 	if err != nil || code != 0 {
 		return nil, fmt.Errorf("%s: the history of its document could not be read", item.ID)

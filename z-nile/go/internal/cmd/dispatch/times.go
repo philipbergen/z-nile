@@ -99,8 +99,10 @@ func LoggedSince(home string) (time.Time, bool, error) {
 // logAttempt appends a to dir's attempts.tsv, by rename, and writes home's since marker first when it has none.
 func (d *dispatcher) logAttempt(dir string, a Attempt, started, ended time.Time) {
 	if _, ok, err := LoggedSince(d.home); err == nil && !ok {
-		if err := os.MkdirAll(d.home, 0o755); err == nil {
-			_ = fsx.ReplaceFile(filepath.Join(d.home, SinceFile), []byte(started.UTC().Truncate(time.Second).Format(timeLayout)+"\n"), 0o644)
+		if err := os.MkdirAll(d.home, 0o755); err != nil {
+			d.warn("dispatch: the attempts-since marker could not be written: %v", err)
+		} else if err := fsx.ReplaceFile(filepath.Join(d.home, SinceFile), []byte(started.UTC().Truncate(time.Second).Format(timeLayout)+"\n"), 0o644); err != nil {
+			d.warn("dispatch: the attempts-since marker could not be written: %v", err)
 		}
 	}
 	path := filepath.Join(dir, AttemptsFile)

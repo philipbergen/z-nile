@@ -37,6 +37,7 @@ type section struct {
 
 var sections = []section{
 	{"lead time", printLeadTime},
+	{"trust streaks", printTrustStreaks},
 }
 
 func (m *metricsRunner) printSections(issues []store.Item) error {

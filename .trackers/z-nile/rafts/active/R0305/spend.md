@@ -3,14 +3,15 @@
 | issue | type | emergent | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|---|---|
 | f0532 | feature |  | 3916 | 8 | 0.0 | 66139 |
-| f0626 | feature |  | 1795 | 4 | 0.0 | 0 |
+| f0626 | feature |  | 2413 | 23 | 0.0 | 0 |
 
-**Total:** +5711 / -12 lines, 0.0 agent-minutes, 66139 tokens over 17 records
-<!-- totals: added=5711 removed=12 minutes=0.0 records=17 tokens=66139 -->
+**Total:** +6329 / -31 lines, 0.0 agent-minutes, 66139 tokens over 37 records
+<!-- totals: added=6329 removed=31 minutes=0.0 records=37 tokens=66139 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
 | capture | 0 | 0 | 0.0 | 0 |
 | prep | 4379 | 8 | 0.0 | 0 |
 | design-review | 0 | 0 | 0.0 | 0 |
-| build | 1332 | 4 | 0.0 | 0 |
+| build | 1889 | 20 | 0.0 | 0 |
+| code-review | 61 | 3 | 0.0 | 0 |
