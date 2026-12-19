@@ -1,0 +1,31 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 19:31	2 specs	0	0	test			11.028	3.355		11.028	tokens,ai
+2026-12-19 19:36	affected	0	0	test			255.598	23.667		255.598	tokens,ai
+2026-12-19 19:32	4 runs	0	0	other			43.762	0.222			tokens,ai
+2026-12-19 19:37	f0690: distributed branch approvals (blocked on sequestered acceptance spec)	780	92	build							tokens,wall,cpu,ai
+2026-12-19 22:22	2 specs	0	0	test			35.787	4.094		35.787	tokens,ai
+2026-12-19 22:27	2 specs	0	0	test			52.505	6.410		52.505	tokens,ai
+2026-12-19 22:39	static	0	0	test			735.905	13.504		735.905	tokens,ai
+2026-12-19 22:40	1 spec	0	0	test			12.974	5.139		12.974	tokens,ai
+2026-12-19 22:40	1 spec	0	0	test			15.945	5.158		15.945	tokens,ai
+2026-12-19 22:40	1 spec	0	0	test			20.484	5.903		20.484	tokens,ai
+2026-12-19 22:41	1 spec	0	0	test			59.203	5.321		59.203	tokens,ai
+2026-12-19 22:41	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 23:01	affected	0	0	test			1054.286	29.771		1054.286	tokens,ai
+2026-12-19 23:01	2 specs	0	0	test			24.132	5.690		24.132	tokens,ai
+2026-12-19 23:02	R0344: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-19 23:10	2 specs	0	0	test			55.259	6.858		55.259	tokens,ai
+2026-12-19 23:11	affected	0	0	test			18.026	7.513		18.026	tokens,ai
+2026-12-19 23:15	R0344: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-19 23:16	3 runs	0	0	other			6.219	4.487			tokens,ai
+2026-12-19 23:16	f0690: validate guesses.md via ParseGuesses in approveOriginLayer (final-review-001 F1)	71	0	code-review							tokens,wall,cpu,ai
+2026-12-19 23:19	2 specs	0	0	test			41.351	7.696		41.351	tokens,ai
+2026-12-19 23:29	static	0	0	test			565.322	11.821		565.322	tokens,ai
+2026-12-19 23:29	1 spec	0	0	test			7.626	4.317		7.626	tokens,ai
+2026-12-19 23:29	1 spec	0	0	test			7.933	4.665		7.933	tokens,ai
+2026-12-19 23:29	1 spec	0	0	test			7.219	5.248		7.219	tokens,ai
+2026-12-19 23:29	1 spec	0	0	test			27.127	6.397		27.127	tokens,ai
+2026-12-19 23:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 23:30	R0344: final-refute-001 and trace update	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 23:31	R0344: final-refute-001 sha wording	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 23:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

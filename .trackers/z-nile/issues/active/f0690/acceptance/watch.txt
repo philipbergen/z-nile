@@ -1,0 +1,8 @@
+z-nile/go/internal/cmd/approve/apply.go
+z-nile/go/internal/cmd/approve/approve.go
+z-nile/go/internal/cmd/approve/approve_test.go
+z-nile/go/internal/cmd/approve/gather.go
+z-nile/go/internal/cmd/approve/place.go
+z-nile/go/internal/cmd/approve/plumbing.go
+z-nile/go/internal/cmd/approve/walk.go
+z-nile/go/internal/cmd/deliveryutil/guesscheck.go

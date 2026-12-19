@@ -36,12 +36,13 @@ var (
 
 // standing is what is true of one ticket now: the copy an approval would record, where it is, and whether it waits.
 type standing struct {
-	copy    Copy
-	place   string
-	where   string // the worktree when the design is there, "" for origin/main
-	fact    Fact
-	verdict Verdict
-	rework  []stateutil.ReworkEntry
+	copy      Copy
+	place     string
+	where     string // the worktree when the design is there, "" for origin/main or an origin layer ref
+	originRef string // refs/remotes/origin/<topLayer> when read from an origin layer branch
+	fact      Fact
+	verdict   Verdict
+	rework    []stateutil.ReworkEntry
 }
 
 // originRework reads an issue's rework.md, which is published only to origin/main, from its backlog or its active folder.
@@ -98,8 +99,20 @@ func (r *reader) standingOf(tracker *store.Tracker, item store.Item, lands, buil
 		case "worktree":
 			at := slices.IndexFunc(seen, func(w Seen) bool { return w.Path == choice.Path })
 			copied, s.place, s.where = &seen[at].Copy, choice.Name, choice.Path
+		case "origin-layer":
+			at := slices.IndexFunc(seen, func(w Seen) bool { return w.LayerRef == choice.Path })
+			copied, s.place, s.originRef = &seen[at].Copy, choice.Name, choice.Path
 		case "approved", "pushed":
 			approved, s.place = true, choice.Name
+			if choice.Kind == "pushed" {
+				if at := slices.IndexFunc(seen, func(w Seen) bool { return w.OriginLayer && w.Name == choice.Name }); at >= 0 {
+					copied, s.originRef = &seen[at].Copy, seen[at].LayerRef
+				}
+			}
+		}
+	} else if !slices.ContainsFunc(seen, func(w Seen) bool { return w.Raft }) {
+		if at := slices.IndexFunc(seen, func(w Seen) bool { return w.OriginLayer }); at >= 0 {
+			copied, s.place, s.originRef = &seen[at].Copy, seen[at].Name, seen[at].LayerRef
 		}
 	}
 	if copied == nil {
@@ -145,6 +158,9 @@ func (r *reader) standingOf(tracker *store.Tracker, item store.Item, lands, buil
 
 // read returns a file as the place the approval records holds it.
 func (r *reader) read(s *standing, rel string) (text string, ok bool, err error) {
+	if s.originRef != "" {
+		return r.text(s.originRef, rel)
+	}
 	if s.where == "" {
 		return r.text(originMain, rel)
 	}
@@ -170,9 +186,12 @@ func (r *reader) guessesAt(s *standing, dir string) ([]query.Guess, error) {
 // revision is the short commit of the place.
 func (r *reader) revision(s *standing) string {
 	out, ok := "", false
-	if s.where != "" {
+	switch {
+	case s.originRef != "":
+		out, ok = r.git("rev-parse", "--short", s.originRef)
+	case s.where != "":
 		out, ok = r.gitIn(s.where, "rev-parse", "--short", "HEAD")
-	} else {
+	default:
 		out, ok = r.git("rev-parse", "--short", originMain)
 	}
 	if !ok {
@@ -473,8 +492,42 @@ func (g *gatherer) loadUnit(t ticket) error {
 		return nil
 	}
 	raft, err := g.tracker.Find(t.unit)
-	if err != nil || raft == nil {
+	if err != nil {
 		return err
+	}
+	if raft == nil || raft.State != store.StateActive {
+		if raftRoot, ok := g.originActiveRafts()[t.unit]; ok {
+			dir := store.DirFor(store.KindRaft, store.StateActive, t.unit, raftRoot)
+			docPath := dir + "/" + t.unit + ".md"
+			if text, found, rerr := g.text(originMain, docPath); rerr != nil {
+				return rerr
+			} else if found {
+				u := &unitLayers{
+					raft:   store.Item{ID: t.unit, Kind: store.KindRaft, State: store.StateActive, Dir: dir, Doc: docPath, Root: raftRoot},
+					front:  cli.LenientFront(text),
+					at:     make(map[string]int),
+					layers: guardutil.LayersOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit),
+					lands:  guardutil.ReadyRecordOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit).Lands,
+				}
+				for _, l := range u.layers {
+					u.at[l.Issue] = l.Position
+				}
+				if len(u.layers) == 0 {
+					n := 0
+					for _, member := range memberRe.FindAllString(u.front["issues"], -1) {
+						if store.IsIssueID(member) {
+							n++
+							u.at[member] = n
+						}
+					}
+				}
+				g.units[t.unit] = u
+				return nil
+			}
+		}
+	}
+	if raft == nil {
+		return nil
 	}
 	u := &unitLayers{raft: *raft, at: make(map[string]int)}
 	g.units[t.unit] = u
@@ -531,7 +584,7 @@ func pick(scope, root string, list []ticket) ([]ticket, error) {
 // checkPlace refuses when this checkout's copy of a waiting ticket is not the copy the approval records, so that the owner is never
 // shown one design while another is approved.
 func (g *gatherer) checkPlace(id string, s *standing) error {
-	if g.anyPlace {
+	if g.anyPlace || s.originRef != "" {
 		return nil
 	}
 	mine, why, err := inTree(g.top, id)
@@ -551,10 +604,99 @@ func (g *gatherer) checkPlace(id string, s *standing) error {
 	return nil
 }
 
+// addOriginActiveTickets upserts active issues discovered on origin/<topLayer> for active rafts with no local worktree.
+func (g *gatherer) addOriginActiveTickets(list []ticket, scope, root string) ([]ticket, error) {
+	active := g.originActiveRafts()
+	if len(active) == 0 {
+		return list, nil
+	}
+	idxByID := make(map[string]int, len(list))
+	for i, t := range list {
+		idxByID[t.item.ID] = i
+	}
+	changed := false
+	for _, raft := range guardutil.SortedKeys(active) {
+		raftRoot := active[raft]
+		if scope == "" && root != "" && raftRoot != root {
+			continue
+		}
+		if g.hasRaftWorktree(raft) {
+			continue
+		}
+		name, ref := g.originTopLayer(raft)
+		if name == "" {
+			continue
+		}
+		t := g.at(ref)
+		if t == nil {
+			continue
+		}
+		prefix := raftRoot + "/issues/active/"
+		for _, p := range t.under(raftRoot + "/issues/active") {
+			rel, ok := strings.CutPrefix(p, prefix)
+			if !ok {
+				continue
+			}
+			id, file, ok := strings.Cut(rel, "/")
+			if !ok || !store.IsIssueID(id) || file != id+".md" {
+				continue
+			}
+			text, found, err := g.text(ref, p)
+			if err != nil {
+				return nil, err
+			}
+			if !found {
+				continue
+			}
+			front := cli.LenientFront(text)
+			if front["raft"] != raft || cli.IsClosed(front) {
+				continue
+			}
+			dir := store.DirFor(store.KindIssue, store.StateActive, id, raftRoot)
+			tk := ticket{
+				item:  store.Item{ID: id, Kind: store.KindIssue, State: store.StateActive, Dir: dir, Doc: p, Root: raftRoot},
+				front: front,
+				unit:  raft,
+			}
+			if idx, exists := idxByID[id]; exists {
+				list[idx] = tk
+			} else {
+				idxByID[id] = len(list)
+				list = append(list, tk)
+			}
+			changed = true
+		}
+	}
+	if !changed {
+		return list, nil
+	}
+	unitOf := make(map[string]string, len(list))
+	for _, tk := range list {
+		unitOf[tk.item.ID] = tk.unit
+	}
+	for n := range list {
+		tk := &list[n]
+		tk.deps = nil
+		for _, dep := range frontmatter.IDList(tk.front["depends_on"]) {
+			unit := unitOf[dep]
+			if strings.HasPrefix(dep, "R") {
+				unit = dep
+			}
+			if unit != "" && unit != tk.unit && !slices.Contains(tk.deps, unit) {
+				tk.deps = append(tk.deps, unit)
+			}
+		}
+	}
+	return list, nil
+}
+
 // gather reads what waits in scope; root is the project an empty scope means, "" for every project.
 func (g *gatherer) gather(scope, root string) (*gathered, error) {
 	list, err := universe(g.env.RepoRoot, g.tracker)
 	if err != nil {
+		return nil, err
+	}
+	if list, err = g.addOriginActiveTickets(list, scope, root); err != nil {
 		return nil, err
 	}
 	picked, err := pick(scope, root, list)
@@ -717,9 +859,14 @@ func (g *gatherer) add(t ticket, s *standing) error {
 	raftTributary := ""
 	if u := g.units[t.unit]; u != nil {
 		raftTributary = u.front["tributary"]
-		raftDoc, _, err := g.read(s, u.raft.Doc)
+		raftDoc, found, err := g.read(s, u.raft.Doc)
 		if err != nil {
 			return err
+		}
+		if !found && s.originRef != "" {
+			if raftDoc, _, err = g.text(originMain, u.raft.Doc); err != nil {
+				return err
+			}
 		}
 		fact.UnitTitle = titleOf(raftDoc)
 		if s.fact.Stage == "built" {
@@ -727,6 +874,10 @@ func (g *gatherer) add(t ticket, s *standing) error {
 			entry.PR = g.prOf(entry.Layer)
 			fact.Branch, fact.PR = entry.Layer, entry.PR
 		}
+	}
+	if s.originRef != "" && entry.Layer == "" {
+		entry.Layer = strings.TrimPrefix(s.originRef, "refs/remotes/origin/")
+		fact.Branch = entry.Layer
 	}
 	fact.Tributary = livefacts.ThemeOf(raftTributary, t.front["tributary"])
 	if fact.Lines, err = g.tributaryLines(t); err != nil {
