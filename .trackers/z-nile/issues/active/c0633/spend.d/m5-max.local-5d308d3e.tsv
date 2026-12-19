@@ -1,0 +1,11 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 22:36	3 runs	0	0	other			35.519	76.093			tokens,ai
+2026-12-19 22:43	c0633: mask questions.md span in dispatch goldens	106	10	build							tokens,wall,cpu,ai
+2026-12-19 22:47	19 specs	0	0	test			186.913	5.559		186.913	tokens,ai
+2026-12-19 22:52	affected	0	0	test			282.828	68.673		282.828	tokens,ai
+2026-12-19 22:56	static	0	0	test			16.115	14.213		16.115	tokens,ai
+2026-12-19 22:56	1 spec	0	0	test			11.417	5.768		11.417	tokens,ai
+2026-12-19 22:56	1 spec	0	0	test			12.915	5.900		12.915	tokens,ai
+2026-12-19 22:57	1 spec	0	0	test			12.021	6.168		12.021	tokens,ai
+2026-12-19 22:57	1 spec	0	0	test			16.142	5.444		16.142	tokens,ai
+2026-12-19 22:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
