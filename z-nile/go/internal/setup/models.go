@@ -481,25 +481,25 @@ func RecommendedPreset(clis []CLIStatus) string {
 func PresetBindings(preset string) []ActivityBinding {
 	if preset == "agy" {
 		return []ActivityBinding{
-			{Activity: "idea", Level: "all", CLI: "agy", Model: "gemini-4-hydrogen-high"},
+			{Activity: "idea", Level: "all", CLI: "agy", Model: "gemini-helium-high"},
 			{Activity: "idea-challenge", Level: "all", CLI: "agy", Model: "gemini-4-carbon-high"},
 			{Activity: "design", Level: "easy", CLI: "agy", Model: "gemini-3.8-flash-high"},
-			{Activity: "design-review", Level: "easy", CLI: "agy", Model: "gemini-4-neon-high"},
-			{Activity: "design", Level: "normal", CLI: "agy", Model: "gemini-4-hydrogen-high"},
+			{Activity: "design-review", Level: "easy", CLI: "agy", Model: "gemini-helium-high"},
+			{Activity: "design", Level: "normal", CLI: "agy", Model: "gemini-helium-high"},
 			{Activity: "design-review", Level: "normal", CLI: "agy", Model: "gemini-4-argon-high"},
-			{Activity: "design", Level: "risky", CLI: "agy", Model: "gemini-4-hydrogen-high"},
+			{Activity: "design", Level: "risky", CLI: "agy", Model: "gemini-helium-high"},
 			{Activity: "design-review", Level: "risky", CLI: "agy", Model: "gemini-4-carbon-high"},
 			{Activity: "raft", Level: "easy", CLI: "agy", Model: "gemini-3.8-flash-high"},
-			{Activity: "raft-review", Level: "easy", CLI: "agy", Model: "gemini-4-neon-high"},
-			{Activity: "raft", Level: "normal", CLI: "agy", Model: "gemini-4-hydrogen-high"},
+			{Activity: "raft-review", Level: "easy", CLI: "agy", Model: "gemini-helium-high"},
+			{Activity: "raft", Level: "normal", CLI: "agy", Model: "gemini-helium-high"},
 			{Activity: "raft-review", Level: "normal", CLI: "agy", Model: "gemini-4-argon-high"},
-			{Activity: "raft", Level: "risky", CLI: "agy", Model: "gemini-4-hydrogen-high"},
+			{Activity: "raft", Level: "risky", CLI: "agy", Model: "gemini-helium-high"},
 			{Activity: "raft-review", Level: "risky", CLI: "agy", Model: "gemini-4-carbon-high"},
 			{Activity: "code", Level: "easy", CLI: "agy", Model: "gemini-3.8-flash-high"},
-			{Activity: "final-review", Level: "easy", CLI: "agy", Model: "gemini-4-neon-high"},
-			{Activity: "code", Level: "normal", CLI: "agy", Model: "gemini-4-hydrogen-high"},
+			{Activity: "final-review", Level: "easy", CLI: "agy", Model: "gemini-helium-high"},
+			{Activity: "code", Level: "normal", CLI: "agy", Model: "gemini-helium-high"},
 			{Activity: "final-review", Level: "normal", CLI: "agy", Model: "gemini-4-argon-high"},
-			{Activity: "code", Level: "risky", CLI: "agy", Model: "gemini-4-hydrogen-high"},
+			{Activity: "code", Level: "risky", CLI: "agy", Model: "gemini-helium-high"},
 			{Activity: "final-review", Level: "risky", CLI: "agy", Model: "gemini-4-carbon-high"},
 		}
 	}
@@ -532,11 +532,11 @@ func RenderPresetTOML(preset string) string {
 	if preset == "agy" {
 		return `[clis.agy]
 xlight = { model = "gemini-3.8-flash-high" }
-light = { model = "gemini-4-hydrogen-high" }
-heavy = { model = "gemini-4-hydrogen-high" }
+light = { model = "gemini-helium-high" }
+heavy = { model = "gemini-helium-high" }
 ultra = { model = "gemini-4-carbon-high" }
 [clis.agy.review]
-light = { model = "gemini-4-neon-high" }
+light = { model = "gemini-helium-high" }
 heavy = { model = "gemini-4-argon-high" }
 
 ` + activitiesTOML

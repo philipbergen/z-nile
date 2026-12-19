@@ -1,0 +1,4 @@
+.models.toml
+z-nile/go/cmd/zn/init_test.go
+z-nile/go/internal/setup/models.go
+z-nile/go/internal/setup/setup_test.go
