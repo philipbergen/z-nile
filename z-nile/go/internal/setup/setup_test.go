@@ -258,7 +258,7 @@ func TestNotifyTomlSecretIsolation(t *testing.T) {
 
 func TestScanCLIsAndParsers(t *testing.T) {
 	t.Parallel()
-	agyOut := "\x1b[2K\rLoading...\rgemini-3.8-flash-high  Gemini 3.8 Flash High\ngemini-4-hydrogen-xhigh  Gemini 4 Hydrogen XHigh\n"
+	agyOut := "\x1b[2K\rLoading...\rgemini-3.8-flash-high  Gemini 3.8 Flash High\ngemini-helium-xhigh  Gemini Helium XHigh\n"
 	agyModels := setup.ParseAgyModels(agyOut)
 	if len(agyModels) != 2 || agyModels[0].ID != "gemini-3.8-flash-high" || !agyModels[1].IsXHigh {
 		t.Fatalf("ParseAgyModels: %+v", agyModels)
@@ -313,7 +313,7 @@ func TestScanCLIsAndParsers(t *testing.T) {
 func TestPresetsAndNewModelsAndWarnings(t *testing.T) {
 	t.Parallel()
 	agyTOML := setup.RenderPresetTOML("agy")
-	if !strings.Contains(agyTOML, "gemini-4-hydrogen-high") || !strings.Contains(agyTOML, "gemini-4-neon-high") || strings.Contains(agyTOML, "xhigh") {
+	if !strings.Contains(agyTOML, "gemini-helium-high") || strings.Contains(agyTOML, "xhigh") {
 		t.Fatalf("unexpected agy preset:\n%s", agyTOML)
 	}
 	claudeTOML := setup.RenderPresetTOML("claude")
@@ -348,19 +348,19 @@ func TestPresetsAndNewModelsAndWarnings(t *testing.T) {
 		t.Fatalf("first run for claude should not mark IsNew: %+v", marked[1].Models)
 	}
 
-	fam, eff, xh := setup.SplitModelFamily("gemini-4-hydrogen-xhigh-fast", "")
-	if fam != "gemini-4-hydrogen" || eff != "xhigh" || !xh {
+	fam, eff, xh := setup.SplitModelFamily("gemini-helium-xhigh-fast", "")
+	if fam != "gemini-helium" || eff != "xhigh" || !xh {
 		t.Fatalf("SplitModelFamily got (%q, %q, %v)", fam, eff, xh)
 	}
 
 	bindings := []setup.ActivityBinding{
-		{Activity: "code", Level: "normal", CLI: "agy", Model: "gemini-4-hydrogen-xhigh"},
-		{Activity: "final-review", Level: "normal", CLI: "agy", Model: "gemini-4-hydrogen-high"},
+		{Activity: "code", Level: "normal", CLI: "agy", Model: "gemini-helium-xhigh"},
+		{Activity: "final-review", Level: "normal", CLI: "agy", Model: "gemini-helium-high"},
 	}
 	if xw := setup.CheckXHigh(bindings); len(xw) != 1 || xw[0].Activity != "code" {
 		t.Fatalf("CheckXHigh: %+v", xw)
 	}
-	if sw := setup.CheckSameFamily(bindings); len(sw) != 1 || sw[0].Family != "gemini-4-hydrogen" {
+	if sw := setup.CheckSameFamily(bindings); len(sw) != 1 || sw[0].Family != "gemini-helium" {
 		t.Fatalf("CheckSameFamily: %+v", sw)
 	}
 }
@@ -451,13 +451,13 @@ func TestRerunAndPlanApply(t *testing.T) {
 			modelsWrite = w.Content
 		}
 	}
-	if !strings.Contains(modelsWrite, "gemini-4-hydrogen-high") {
+	if !strings.Contains(modelsWrite, "gemini-helium-high") {
 		t.Fatalf("expected agy preset to win over echoed bindings, got:\n%s", modelsWrite)
 	}
 
 	updXHigh := upd
 	updXHigh.Preset = "custom"
-	updXHigh.Bindings = []setup.ActivityBinding{{Activity: "code", Level: "normal", CLI: "agy", Model: "gemini-4-hydrogen-xhigh"}}
+	updXHigh.Bindings = []setup.ActivityBinding{{Activity: "code", Level: "normal", CLI: "agy", Model: "gemini-helium-xhigh"}}
 	updXHigh.ConfirmXHigh = false
 	if _, err := setup.PlanApply(next, updXHigh); err == nil {
 		t.Fatalf("expected PlanApply to reject unconfirmed xhigh binding")
@@ -693,7 +693,7 @@ func TestCustomModelsRoundTripAndValidation(t *testing.T) {
 	}
 
 	// Invalid model for CLI must be rejected.
-	bad := []setup.ActivityBinding{{Activity: "code", Level: "normal", CLI: "claude", Model: "gemini-4-hydrogen-high"}}
+	bad := []setup.ActivityBinding{{Activity: "code", Level: "normal", CLI: "claude", Model: "gemini-helium-high"}}
 	if err := setup.ValidateBindings(bad); err == nil {
 		t.Fatalf("expected ValidateBindings to reject gemini model on claude CLI")
 	}
@@ -803,5 +803,20 @@ func TestLoadStateStrictErrors(t *testing.T) {
 	}
 	if _, err := setup.LoadStateWithLookPath(root3, live3, nil, noBin, nil); err == nil || !strings.Contains(err.Error(), "notify.toml") {
 		t.Fatalf("expected malformed notify.toml error, got: %v", err)
+	}
+}
+
+func TestPresetAgyParsesBackToBindings(t *testing.T) {
+	t.Parallel()
+	got := setup.ParseModelsBindings("# comment\n" + setup.RenderPresetTOML("agy"))
+	key := func(b setup.ActivityBinding) string { return b.Activity + "/" + b.Level }
+	gotBy := map[string]string{}
+	for _, b := range got {
+		gotBy[key(b)] = b.Model
+	}
+	for _, w := range setup.PresetBindings("agy") {
+		if gotBy[key(w)] != w.Model {
+			t.Fatalf("%s: parsed %q, preset %q", key(w), gotBy[key(w)], w.Model)
+		}
 	}
 }

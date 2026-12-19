@@ -387,7 +387,7 @@ func TestInitModels(t *testing.T) {
 		t.Fatal(err)
 	}
 	agy := filepath.Join(binDir, "agy")
-	if err := os.WriteFile(agy, []byte("#!/bin/sh\necho 'gemini-4-hydrogen-high  Gemini 4 Hydrogen High'\n"), 0o755); err != nil {
+	if err := os.WriteFile(agy, []byte("#!/bin/sh\necho 'gemini-helium-high  Gemini Helium High'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	h := newFake(t, true)
@@ -408,7 +408,7 @@ func TestInitModels(t *testing.T) {
 		t.Fatalf("model scan failed unexpectedly:\n%s", h.out.String())
 	}
 	data, err := os.ReadFile(filepath.Join(dir, ".models.toml"))
-	if err != nil || !strings.Contains(string(data), "gemini-4-hydrogen-high") {
+	if err != nil || !strings.Contains(string(data), "gemini-helium-high") {
 		t.Fatalf("models.toml=%q err=%v", data, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".trackers")); !os.IsNotExist(err) {
@@ -416,7 +416,7 @@ func TestInitModels(t *testing.T) {
 	}
 
 	// 4. Re-run after adding a new model marks it [NEW] and scans via envCLIRunner without error.
-	if err := os.WriteFile(agy, []byte("#!/bin/sh\necho 'gemini-4-hydrogen-high  Gemini 4 Hydrogen High'\necho 'gemini-4-xenon-high  Gemini 4 Xenon High'\n"), 0o755); err != nil {
+	if err := os.WriteFile(agy, []byte("#!/bin/sh\necho 'gemini-helium-high  Gemini Helium High'\necho 'gemini-4-xenon-high  Gemini 4 Xenon High'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	h2 := newFake(t, true)
