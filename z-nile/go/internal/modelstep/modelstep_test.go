@@ -23,11 +23,20 @@ func fakeCLI(t *testing.T, name, script string) string {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" != warm ] || exit 0\n"+script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// macOS checks a new program at its first start, for seconds on a loaded machine: that start is not the one a limit is measured on
+	// macOS checks a new program at its first start, for seconds on a loaded machine: that start is not the one a limit is measured on.
+	// Linux returns ETXTBSY when many tests exec a script in the moment after writing it; the kernel clears that once the writer is gone.
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := exec.CommandContext(ctx, bin, "warm").Run(); err != nil {
-		t.Fatal(err)
+	var warm error
+	for attempt := 0; attempt < 8 && ctx.Err() == nil; attempt++ {
+		warm = exec.CommandContext(ctx, bin, "warm").Run()
+		if warm == nil || !errors.Is(warm, syscall.ETXTBSY) {
+			break
+		}
+		time.Sleep(time.Duration(attempt+1) * time.Millisecond)
+	}
+	if warm != nil {
+		t.Fatal(warm)
 	}
 	return dir
 }

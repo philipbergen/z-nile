@@ -1,0 +1,11 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 04:27	d0646: keep go test green when claude is installed	27	2	build							tokens,wall,cpu,ai
+2026-12-19 04:34	d0646: skip real-engine tests on a platform lune.sum does not pin	18	4	build							tokens,wall,cpu,ai
+2026-12-19 04:37	d0646: retry a just-written znlive when the kernel says text file busy	6	1	build							tokens,wall,cpu,ai
+2026-12-19 04:38	static	0	0	test			29.072	82.770		29.072	tokens,ai
+2026-12-19 04:38	1 spec	0	0	test			1.002	0.780		1.002	tokens,ai
+2026-12-19 04:38	1 spec	0	0	test			1.002	0.860		1.002	tokens,ai
+2026-12-19 04:38	1 spec	0	0	test			1.002	0.850		1.002	tokens,ai
+2026-12-19 04:38	1 spec	0	0	test			2.603	2.130		2.603	tokens,ai
+2026-12-19 04:38	2 specs	0	0	test			1.402	1.320		1.402	tokens,ai
+2026-12-19 04:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

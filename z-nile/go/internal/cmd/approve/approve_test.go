@@ -649,6 +649,25 @@ func TestRefreshAll(t *testing.T) {
 }
 
 // Every line the walkthrough forms refuse, and the launch of the owner's CLI with each way it can end.
+// pathWithoutClaude is /usr/bin with claude left out, so a host that installs claude there still looks uninstalled.
+func pathWithoutClaude(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	entries, err := os.ReadDir("/usr/bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() == "claude" {
+			continue
+		}
+		if err := os.Symlink(filepath.Join("/usr/bin", e.Name()), filepath.Join(dir, e.Name())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
 func TestWalkForms(t *testing.T) {
 	t.Parallel()
 	// the refused forms run beside the launches, on a site of their own (f0615 L2): neither half writes what the other reads
@@ -736,7 +755,8 @@ func TestWalkForms(t *testing.T) {
 	s.env = stateutil.WithEnvOverride(mine, "ZN_CLI", "claude")
 	code, out = launched("", grok, 0, false)
 	s.want(code, 1, out, "names no usable [roles.approve] (claude cannot deliver approve/normal (grok-x)")
-	s.env = stateutil.WithEnvOverride(mine, "PATH", "/usr/bin:/bin")
+	// /usr/bin is not "no claude": a machine with claude installed there must still refuse the walk.
+	s.env = stateutil.WithEnvOverride(mine, "PATH", pathWithoutClaude(t))
 	code, out = launched("", claude, 0, false)
 	s.want(code, 1, out, "approve: claude is not on PATH")
 	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\nexit 9\n"), 0o755); err != nil {

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -348,9 +349,18 @@ func TestBinaryReplacedExits(t *testing.T) {
 	if err := os.WriteFile(copyOf, b, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(copyOf, "serve", "--dir", r.dir, "--idle-exit", "30s", "--check-every", "1s")
-	cmd.Env = r.env()
-	if err := cmd.Start(); err != nil {
+	// Linux returns ETXTBSY when a binary is executed in the moment after it is written.
+	var cmd *exec.Cmd
+	for attempt := 0; attempt < 8; attempt++ {
+		cmd = exec.Command(copyOf, "serve", "--dir", r.dir, "--idle-exit", "30s", "--check-every", "1s")
+		cmd.Env = r.env()
+		err = cmd.Start()
+		if err == nil || !errors.Is(err, syscall.ETXTBSY) {
+			break
+		}
+		time.Sleep(time.Duration(attempt+1) * time.Millisecond)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	r.pids = append(r.pids, cmd)

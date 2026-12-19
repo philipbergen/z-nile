@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"strconv"
@@ -169,10 +170,10 @@ func RunExec(args []string, stderr io.Writer) int {
 			return 1
 		}
 		want := uint64(cpu)
-		if rl.Cur == syscall.RLIM_INFINITY || rl.Cur > want {
+		if rl.Cur >= math.MaxInt64 || rl.Cur > want { // RLIM_INFINITY is the largest signed value on Darwin, the largest unsigned on Linux
 			rl.Cur = want
 		}
-		if rl.Max == syscall.RLIM_INFINITY || rl.Max > want {
+		if rl.Max >= math.MaxInt64 || rl.Max > want {
 			rl.Max = want
 		}
 		if err := syscall.Setrlimit(syscall.RLIMIT_CPU, &rl); err != nil {
