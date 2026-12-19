@@ -36,6 +36,16 @@ var (
 		":(glob)tracker/issues/**",
 		":(glob)tracker/rafts/**",
 	}
+	doneDocPath = []string{
+		":(glob).trackers/*/issues/done/**",
+		":(glob).trackers/*/rafts/done/**",
+		":(glob)**/.tracker/issues/done/**",
+		":(glob)**/.tracker/rafts/done/**",
+		":(glob)tracker/issues/done/**",
+		":(glob)tracker/rafts/done/**",
+	}
+	doneRowDayRe  = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}`)
+	doneRowTimeRe = regexp.MustCompile(`^[ T]([0-9]{2}:[0-9]{2})`)
 )
 
 // New creates a hot in-memory tracker Index configured by cfg.
@@ -501,6 +511,177 @@ func (idx *Index) loadReadyHoldersLocked(ctx context.Context, mainSHA string) ma
 	return out
 }
 
+func parseDoneRowInstant(when string) (float64, bool) {
+	day := doneRowDayRe.FindString(when)
+	if day == "" {
+		return 0, false
+	}
+	clock := "00:00"
+	if m := doneRowTimeRe.FindStringSubmatch(when[len(day):]); m != nil {
+		clock = m[1]
+	}
+	ts, err := time.Parse(time.RFC3339, day+"T"+clock+":00Z")
+	if err != nil {
+		return 0, false
+	}
+	return float64(ts.Unix()), true
+}
+
+func (idx *Index) loadDoneAtLocked(ctx context.Context, mainSHA string, items map[string]*IndexedItem) map[string]float64 {
+	if mainSHA == "" {
+		return map[string]float64{}
+	}
+	if idx.doneAtSHA == mainSHA && idx.doneAt != nil {
+		return idx.doneAt
+	}
+	out := make(map[string]float64)
+	args := append([]string{"log", mainSHA, "-m", "--first-parent", "--reverse", "--name-status", "--no-renames", "--format=%x1e%cI", "--"}, doneDocPath...)
+	if logOut, err := idx.runGit(ctx, args...); err == nil {
+		for _, rec := range strings.Split(logOut, "\x1e") {
+			rec = strings.TrimSpace(rec)
+			if rec == "" {
+				continue
+			}
+			head, body, _ := strings.Cut(rec, "\n")
+			ts, err := time.Parse(time.RFC3339, strings.TrimSpace(head))
+			if err != nil {
+				continue
+			}
+			sec := float64(ts.Unix())
+			added := make(map[string]bool)
+			deleted := make(map[string]bool)
+			for _, line := range strings.Split(body, "\n") {
+				statusCode, path, ok := strings.Cut(strings.TrimSpace(line), "\t")
+				if !ok || path == "" {
+					continue
+				}
+				m := treeItemRe.FindStringSubmatch(path)
+				if m == nil || m[3] != "done/" || m[5] != m[4]+".md" {
+					continue
+				}
+				id := m[4]
+				switch {
+				case strings.HasPrefix(statusCode, "D"):
+					deleted[id] = true
+				case strings.HasPrefix(statusCode, "A"):
+					added[id] = true
+				}
+			}
+			for id := range deleted {
+				if !added[id] {
+					delete(out, id)
+				}
+			}
+			for id := range added {
+				if _, exists := out[id]; !exists {
+					out[id] = sec
+				}
+			}
+		}
+	}
+	// Fallback for legacy done issues/rafts lacking a git done/ arrival commit: match board/collect.go dateDone() using committed spend files.
+	missingDirs := make([]string, 0)
+	missingIssues := make(map[string]*IndexedItem)
+	missingRafts := make([]*IndexedItem, 0)
+	for _, it := range items {
+		if it.Where != "done" {
+			continue
+		}
+		if _, ok := out[it.ID]; ok {
+			continue
+		}
+		if it.Kind == "issue" {
+			missingIssues[it.ID] = it
+			missingDirs = append(missingDirs, it.Dir)
+		} else if it.Kind == "raft" {
+			missingRafts = append(missingRafts, it)
+		}
+	}
+	// Also inspect committed spend for member issues of undated done rafts.
+	for _, r := range missingRafts {
+		for _, mid := range r.Issues {
+			if _, ok := missingIssues[mid]; ok {
+				continue
+			}
+			if mi := items[mid]; mi != nil && mi.Kind == "issue" {
+				missingIssues[mid] = mi
+				missingDirs = append(missingDirs, mi.Dir)
+			}
+		}
+	}
+	if len(missingDirs) > 0 {
+		sort.Strings(missingDirs)
+		lsArgs := append([]string{"ls-tree", "-r", mainSHA, "--"}, missingDirs...)
+		if lsOut, err := idx.runGit(ctx, lsArgs...); err == nil {
+			type spendRef struct {
+				id  string
+				rel string
+				oid string
+			}
+			refs := make([]spendRef, 0)
+			oidSet := make(map[string]bool)
+			oids := make([]string, 0)
+			for _, e := range parseLSTreeOutput(lsOut) {
+				m := treeItemRe.FindStringSubmatch(e.path)
+				if m == nil {
+					continue
+				}
+				rel := m[5]
+				if rel != "spend.md" && !(strings.HasPrefix(rel, "spend.d/") && (strings.HasSuffix(rel, ".tsv") || strings.HasSuffix(rel, ".md"))) {
+					continue
+				}
+				refs = append(refs, spendRef{id: m[4], rel: rel, oid: e.oid})
+				if !oidSet[e.oid] {
+					oidSet[e.oid] = true
+					oids = append(oids, e.oid)
+				}
+			}
+			if len(oids) > 0 {
+				if blobs, berr := idx.batchCatFile(ctx, oids); berr == nil {
+					byItem := make(map[string]map[string]string)
+					for _, ref := range refs {
+						if byItem[ref.id] == nil {
+							byItem[ref.id] = make(map[string]string)
+						}
+						byItem[ref.id][ref.rel] = blobs[ref.oid]
+					}
+					newest := make(map[string]float64, len(byItem))
+					for id, files := range byItem {
+						for _, row := range parseCommittedSpend(files) {
+							if at, ok := parseDoneRowInstant(row.When); ok && at > newest[id] {
+								newest[id] = at
+							}
+						}
+					}
+					for id, it := range missingIssues {
+						if it.Where == "done" {
+							if _, exists := out[id]; !exists {
+								if at := newest[id]; at > 0 {
+									out[id] = at
+								}
+							}
+						}
+					}
+					for _, r := range missingRafts {
+						latest := 0.0
+						for _, mid := range r.Issues {
+							if at := newest[mid]; at > latest {
+								latest = at
+							}
+						}
+						if latest > 0 {
+							out[r.ID] = latest
+						}
+					}
+				}
+			}
+		}
+	}
+	idx.doneAtSHA = mainSHA
+	idx.doneAt = out
+	return out
+}
+
 func parseDirItems(reg projects.Registry, rootToProj map[string]string, entries []treeBlobEntry, blobs map[string]string, templates map[string]bool, promoted map[string]map[string]string, preCodeOff bool) ([]IndexedItem, map[string]*IndexedItem) {
 	type dirBucket struct {
 		root      string
@@ -887,9 +1068,24 @@ func finalizeGraphAndAudit(snap *Snapshot) {
 						it.Since = &sec
 					}
 				}
+			} else if it.Where == "done" {
+				if ts, ok := snap.DoneAt[id]; ok {
+					sec := ts
+					it.Since = &sec
+				} else {
+					it.Since = nil
+				}
 			}
 		} else {
 			it.Themes = []string{own}
+			if it.Where == "done" {
+				if ts, ok := snap.DoneAt[id]; ok {
+					sec := ts
+					it.Since = &sec
+				} else {
+					it.Since = nil
+				}
+			}
 		}
 	}
 
@@ -1222,6 +1418,7 @@ func (idx *Index) fullRebuildLocked(ctx context.Context, fast IndexKey) (*Snapsh
 		Withdrawn:          withdrawn,
 		WithdrawnCut:       withdrawnCut,
 		ReadyHolders:       idx.loadReadyHoldersLocked(ctx, fast.MainCommitSHA),
+		DoneAt:             idx.loadDoneAtLocked(ctx, fast.MainCommitSHA, byID),
 		PreCodeApprovalOff: preCodeOff,
 	}
 	finalizeGraphAndAudit(base)
@@ -1247,6 +1444,7 @@ func (idx *Index) tryIncrementalRebuildLocked(ctx context.Context, prev *Snapsho
 	affectedDirs := make(map[string]bool)
 	affectedTribs := make(map[string]bool)
 	settingsChanged := false
+	doneChanged := false
 	for _, line := range strings.Split(diffOut, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -1270,6 +1468,9 @@ func (idx *Index) tryIncrementalRebuildLocked(ctx context.Context, prev *Snapsho
 		if m := treeItemRe.FindStringSubmatch(path); m != nil {
 			dir := m[1] + "/" + m[2] + "/" + m[3] + m[4]
 			affectedDirs[dir] = true
+			if m[3] == "done/" || strings.HasPrefix(m[5], "spend") {
+				doneChanged = true
+			}
 		}
 	}
 
@@ -1362,6 +1563,14 @@ func (idx *Index) tryIncrementalRebuildLocked(ctx context.Context, prev *Snapsho
 		byID[cp.ID] = &cp
 	}
 
+	doneAt := prev.DoneAt
+	if doneChanged || doneAt == nil {
+		doneAt = idx.loadDoneAtLocked(ctx, fast.MainCommitSHA, byID)
+	} else {
+		idx.doneAtSHA = fast.MainCommitSHA
+		idx.doneAt = doneAt
+	}
+
 	nextBase := &Snapshot{
 		Key:                fast,
 		BuiltAt:            float64(idx.cfg.Clock().UnixMilli()) / 1000.0,
@@ -1372,6 +1581,7 @@ func (idx *Index) tryIncrementalRebuildLocked(ctx context.Context, prev *Snapsho
 		Withdrawn:          prev.Withdrawn,
 		WithdrawnCut:       prev.WithdrawnCut,
 		ReadyHolders:       idx.loadReadyHoldersLocked(ctx, fast.MainCommitSHA),
+		DoneAt:             doneAt,
 		PreCodeApprovalOff: prev.PreCodeApprovalOff,
 	}
 	finalizeGraphAndAudit(nextBase)
@@ -1649,7 +1859,7 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 		}
 		cl := claimByUnit[id]
 		since := orig.Since
-		if since == nil {
+		if since == nil && orig.Where != "done" {
 			if applied && eff == "preparing" && recPtr != nil && recPtr.UpdatedAt > 0 {
 				ts := recPtr.UpdatedAt
 				since = &ts
@@ -1713,6 +1923,7 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 		Problems:           base.Problems,
 		SharedNumbers:      base.SharedNumbers,
 		ReadyHolders:       base.ReadyHolders,
+		DoneAt:             base.DoneAt,
 		PreCodeApprovalOff: base.PreCodeApprovalOff,
 	}
 	out.Key.WorktreesSig = computeWorktreesSigTargeted(idx.cfg.RepoRoot, out.Projects, out)

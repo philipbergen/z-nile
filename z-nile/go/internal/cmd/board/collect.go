@@ -683,9 +683,10 @@ func (m *Model) trackerModel(dropped []livefacts.Dropped) livefacts.TrackerModel
 				Tributary: i.Tributary, Themes: i.Themes, DependsOn: i.DependsOn, Holders: i.Holders,
 				Claimed: i.Claimed, ClaimedAt: i.ClaimedAt, Asks: i.Asks, InFlight: i.InFlight, Work: i.Work,
 			},
-			Raft:  i.Raft,
-			Risk:  i.Risk,
-			Since: i.Since,
+			Raft:   i.Raft,
+			Risk:   i.Risk,
+			Since:  i.Since,
+			DoneAt: i.DoneAt,
 		})
 	}
 	for _, r := range m.Rafts {
@@ -697,6 +698,7 @@ func (m *Model) trackerModel(dropped []livefacts.Dropped) livefacts.TrackerModel
 			},
 			Issues:   r.Issues,
 			ActiveAt: r.ActiveAt,
+			DoneAt:   r.DoneAt,
 		})
 	}
 	return out

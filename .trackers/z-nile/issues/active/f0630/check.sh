@@ -19,8 +19,8 @@ pinned() { # <sha256> <file> <ACn>
   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^$ac:" "$file"
 }
 
-G=ba2b0035cfd261dfc4467246836119ff154eeefb97ffa85aa17840691d156590
-C=10b2ff659858577c68f678fff74db7a7981c4eff86c8df3bd2c5309a4b7f9dfc
+G=7d205c6ae835d7291a5a34f74df81b270d2db4bda4f0feb1ffa36017fa5e68c4
+C=9c8233ee11ce52546f336e1dc6fb0ba25a84fd5b3e5720d264b83bb8a6442150
 
 check "AC1: single-screen God View replaces 12-view left rail, SURFACES has zero owner: null entries, and live vs mock surfaces follow file:// and http: rules" \
   pinned "$G" "$A/godview.test.mjs" AC1

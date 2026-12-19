@@ -273,6 +273,7 @@ type Snapshot struct {
 	Problems           []ItemProblem
 	SharedNumbers      map[string][]string
 	ReadyHolders       map[string]ReadyHolder
+	DoneAt             map[string]float64
 	PreCodeApprovalOff bool
 
 	unitsOnce     sync.Once
@@ -496,9 +497,11 @@ type Index struct {
 	wtMainSHA string
 	wtWaiting []WorktreeWaiting
 
-	// Cached ready holders, templates, withdrawn stubs, and layer branches.
+	// Cached ready holders, done timestamps, templates, withdrawn stubs, and layer branches.
 	holdersSHA    string
 	holders       map[string]ReadyHolder
+	doneAtSHA     string
+	doneAt        map[string]float64
 	templatesSHA  string
 	templates     map[string]bool
 	withdrawnSHA  string

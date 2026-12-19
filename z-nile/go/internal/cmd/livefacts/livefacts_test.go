@@ -369,7 +369,7 @@ func TestUnitsRiskSinceAndInputsSig(t *testing.T) {
 		t.Fatalf("active raft since = %v, want %v", got.Since, activeAt)
 	}
 
-	// InputsSig detects changes to issue Risk, issue Since, and raft ActiveAt.
+	// InputsSig detects changes to issue Risk, issue Since, issue DoneAt, raft ActiveAt, and raft DoneAt.
 	sig0 := InputsSig(m, "head", "", "")
 	m.Issues[0].Risk = "risky"
 	sig1 := InputsSig(m, "head", "", "")
@@ -381,6 +381,43 @@ func TestUnitsRiskSinceAndInputsSig(t *testing.T) {
 	sig3 := InputsSig(m, "head", "", "")
 	if sig0 == sig1 || sig1 == sig2 || sig2 == sig3 {
 		t.Errorf("InputsSig missed risk/since/activeAt change: %q %q %q %q", sig0, sig1, sig2, sig3)
+	}
+
+	// Done issues and rafts emit Since from DoneAt; legacy done units lacking DoneAt omit Since.
+	doneAt := 1796464800.0
+	doneRaftAt := 1796551200.0
+	dm := TrackerModel{
+		Issues: []IssueFact{
+			{ItemFact: ItemFact{ID: "c0010", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}}, Since: &since, DoneAt: &doneAt},
+			{ItemFact: ItemFact{ID: "c0011", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}}, Since: &since},
+		},
+		Rafts: []RaftItemFact{
+			{ItemFact: ItemFact{ID: "R0011", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}}, ActiveAt: &activeAt, DoneAt: &doneRaftAt},
+			{ItemFact: ItemFact{ID: "R0012", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}}, ActiveAt: &activeAt},
+		},
+	}
+	dgot := byID(dm)
+	if dgot["c0010"].Since == nil || *dgot["c0010"].Since != doneAt {
+		t.Fatalf("done issue c0010 since = %v, want %v", dgot["c0010"].Since, doneAt)
+	}
+	if dgot["c0011"].Since != nil {
+		t.Fatalf("undated done issue c0011 since = %v, want nil", dgot["c0011"].Since)
+	}
+	if dgot["R0011"].Since == nil || *dgot["R0011"].Since != doneRaftAt {
+		t.Fatalf("done raft R0011 since = %v, want %v", dgot["R0011"].Since, doneRaftAt)
+	}
+	if dgot["R0012"].Since != nil {
+		t.Fatalf("undated done raft R0012 since = %v, want nil", dgot["R0012"].Since)
+	}
+	dsig0 := InputsSig(dm, "head", "", "")
+	laterDone := doneAt + 60
+	dm.Issues[0].DoneAt = &laterDone
+	dsig1 := InputsSig(dm, "head", "", "")
+	laterRaftDone := doneRaftAt + 60
+	dm.Rafts[0].DoneAt = &laterRaftDone
+	dsig2 := InputsSig(dm, "head", "", "")
+	if dsig0 == dsig1 || dsig1 == dsig2 {
+		t.Errorf("InputsSig missed DoneAt change: %q %q %q", dsig0, dsig1, dsig2)
 	}
 }
 
