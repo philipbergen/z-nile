@@ -121,6 +121,48 @@ func parseCatFileBatch(specs []string, out []byte) ([]catResult, error) {
 	return results, nil
 }
 
+// BatchReadOIDsEnv reads every blob named by oids through one git cat-file --batch --buffer process.
+func BatchReadOIDsEnv(ctx context.Context, dir string, env []string, oids []string) (map[string][]byte, error) {
+	if len(oids) == 0 {
+		return map[string][]byte{}, nil
+	}
+	seen := make(map[string]bool, len(oids))
+	unique := make([]string, 0, len(oids))
+	var in bytes.Buffer
+	for _, raw := range oids {
+		if !isHexOID(raw) {
+			return nil, fmt.Errorf("git cat-file --batch: invalid object id %q", raw)
+		}
+		oid := strings.ToLower(raw)
+		if seen[oid] {
+			continue
+		}
+		seen[oid] = true
+		unique = append(unique, oid)
+		in.WriteString(oid)
+		in.WriteByte('\n')
+	}
+	stdout, stderr, err := RunEnv(ctx, dir, env, in.Bytes(), "cat-file", "--batch", "--buffer")
+	if err != nil {
+		return nil, fmt.Errorf("git cat-file --batch --buffer: %s (%w)", strings.TrimSpace(stderr), err)
+	}
+	results, err := parseCatFileBatch(unique, []byte(stdout))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]byte, len(results))
+	for _, res := range results {
+		if res.Missing {
+			return nil, fmt.Errorf("git cat-file --batch: object %s is missing", res.Spec)
+		}
+		if res.Type != "blob" {
+			return nil, fmt.Errorf("git cat-file --batch: object %s is a %s, not a blob", res.Spec, res.Type)
+		}
+		out[res.Spec] = res.Content
+	}
+	return out, nil
+}
+
 // BatchReadEnv reads every rev:path blob in paths through ONE git cat-file --batch process. A path absent at rev is
 // left out of the map; a path that names a tree, a malformed answer or a failing git is an error.
 func BatchReadEnv(ctx context.Context, dir string, env []string, rev string, paths []string) (map[string][]byte, error) {

@@ -16,7 +16,105 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/gitx"
 	"znile/internal/projects"
+	"znile/internal/store"
 )
+
+// DirEntry is one direct child of a directory in a Tree.
+type DirEntry struct {
+	Name  string
+	IsDir bool
+}
+
+// Tree abstracts the read operations RunAuditTree and MembershipTree need.
+type Tree struct {
+	Root       string
+	ReadFile   func(rel string) ([]byte, bool)
+	ReadDir    func(rel string) ([]DirEntry, bool)
+	IsFile     func(rel string) bool
+	IsDir      func(rel string) bool
+	FilesUnder func(dir string) []string
+}
+
+var (
+	auditScanKinds     = []struct{ dir, space string }{{"issues", "issue"}, {"rafts", "raft"}}
+	auditScanStateDirs = []string{"", "active/", "done/", "retired/"}
+)
+
+func diskTree(ctx context.Context, root string, env []string) Tree {
+	base := root
+	if base == "" {
+		base = "."
+	}
+	return Tree{
+		Root: root,
+		ReadFile: func(rel string) ([]byte, bool) {
+			rel = strings.TrimSuffix(rel, "/")
+			raw, err := os.ReadFile(filepath.Join(base, filepath.FromSlash(rel)))
+			if err != nil {
+				return nil, false
+			}
+			return raw, true
+		},
+		ReadDir: func(rel string) ([]DirEntry, bool) {
+			rel = strings.TrimSuffix(rel, "/")
+			abs := filepath.Join(base, filepath.FromSlash(rel))
+			entries, err := os.ReadDir(abs)
+			if err != nil {
+				return nil, false
+			}
+			out := make([]DirEntry, 0, len(entries))
+			for _, e := range entries {
+				ft := e.Type()
+				dirOK := ft.IsDir()
+				if !dirOK && (ft == fs.ModeSymlink || ft == 0) {
+					dirOK = guardutil.IsDir(filepath.Join(abs, e.Name()))
+				}
+				out = append(out, DirEntry{Name: e.Name(), IsDir: dirOK})
+			}
+			return out, true
+		},
+		IsFile: func(rel string) bool {
+			rel = strings.TrimSuffix(rel, "/")
+			return guardutil.IsFile(filepath.Join(base, filepath.FromSlash(rel)))
+		},
+		IsDir: func(rel string) bool {
+			rel = strings.TrimSuffix(rel, "/")
+			return guardutil.IsDir(filepath.Join(base, filepath.FromSlash(rel)))
+		},
+		FilesUnder: func(dir string) []string {
+			return filesUnder(ctx, base, strings.TrimSuffix(dir, "/"), env)
+		},
+	}
+}
+
+func scanItemsTree(t Tree, reg projects.Registry) []query.ScannedItem {
+	out := make([]query.ScannedItem, 0)
+	for _, root := range reg.Roots() {
+		for _, kind := range auditScanKinds {
+			for _, st := range auditScanStateDirs {
+				rel := root + "/" + kind.dir + "/" + st
+				entries, ok := t.ReadDir(strings.TrimSuffix(rel, "/"))
+				if !ok {
+					continue
+				}
+				for _, e := range entries {
+					if !store.IsRaftID(e.Name) && !store.IsIssueID(e.Name) {
+						continue
+					}
+					if e.IsDir {
+						out = append(out, query.ScannedItem{
+							ID:   e.Name,
+							Path: rel + e.Name,
+							Kind: kind.space,
+						})
+					}
+				}
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
 
 // Problem describes one error or warning reported by the whole-tree tracker audit.
 type Problem struct {
@@ -113,10 +211,10 @@ func filesUnder(ctx context.Context, root, dir string, env []string) []string {
 	return out
 }
 
-func leftovers(ctx context.Context, root string, env []string, found []query.ScannedItem, reg projects.Registry) []Problem {
+func leftoversTree(t Tree, found []query.ScannedItem, reg projects.Registry) []Problem {
 	out := make([]Problem, 0)
 	for _, r := range reg.Retired {
-		for _, f := range filesUnder(ctx, root, r, env) {
+		for _, f := range t.FilesUnder(r) {
 			if !slices.Contains(guardutil.LegacyCounters, f) {
 				out = append(out, Problem{
 					Level:   "error",
@@ -133,10 +231,9 @@ func leftovers(ctx context.Context, root string, env []string, found []query.Sca
 	}
 	for _, f := range found {
 		acc := f.Path + "/acceptance"
-		accAbs := filepath.Join(root, filepath.FromSlash(acc))
-		if strings.Contains(f.Path, "/done/") && guardutil.IsDir(accAbs) {
-			entries, err := os.ReadDir(accAbs)
-			if err == nil && len(entries) > 0 {
+		if strings.Contains(f.Path, "/done/") && t.IsDir(acc) {
+			entries, ok := t.ReadDir(acc)
+			if ok && len(entries) > 0 {
 				home := homeByID[f.ID]
 				if home == "" {
 					home = "."
@@ -146,7 +243,7 @@ func leftovers(ctx context.Context, root string, env []string, found []query.Sca
 					promoted = home + "/tests/acceptance/" + f.ID
 				}
 				msg := fmt.Sprintf("%s is done: its specs belong in %s, where done promotes them", f.ID, promoted)
-				if guardutil.IsDir(filepath.Join(root, filepath.FromSlash(promoted))) {
+				if t.IsDir(promoted) {
 					msg = fmt.Sprintf("%s is done: its specs are both in %s and promoted in %s: keep the promoted ones", f.ID, acc, promoted)
 				}
 				out = append(out, Problem{
@@ -163,18 +260,17 @@ func leftovers(ctx context.Context, root string, env []string, found []query.Sca
 		if p.Home != "." {
 			acc = p.Home + "/tests/acceptance"
 		}
-		abs := filepath.Join(root, filepath.FromSlash(acc))
-		if !guardutil.IsDir(abs) {
+		if !t.IsDir(acc) {
 			continue
 		}
-		entries, err := os.ReadDir(abs)
-		if err != nil {
+		entries, ok := t.ReadDir(acc)
+		if !ok {
 			continue
 		}
 		for _, e := range entries {
-			name := e.Name()
+			name := e.Name
 			home, exists := homeByID[name]
-			if exists && home != p.Home && guardutil.IsDir(filepath.Join(abs, name)) {
+			if exists && home != p.Home && t.IsDir(acc+"/"+name) {
 				want := "tests/acceptance"
 				if home != "." {
 					want = home + "/tests/acceptance"
@@ -206,31 +302,44 @@ func whereState(path string) string {
 
 // RunAudit executes the whole-tree tracker audit (matching audit.run in audit.luau) over root.
 func RunAudit(ctx context.Context, root string, env []string) []Problem {
+	return RunAuditTree(diskTree(ctx, root, env))
+}
+
+// RunAuditTree executes the whole-tree tracker audit over an abstract read-only Tree.
+func RunAuditTree(t Tree) []Problem {
 	problems := make([]Problem, 0)
 	add := func(level, code, path, msg string) {
 		problems = append(problems, Problem{Level: level, Code: code, Path: path, Message: msg})
 	}
-	reg, regErr := projects.Load(root)
+	root := t.Root
+	if root == "" {
+		root = "."
+	}
+	regRaw, ok := t.ReadFile(projects.File)
+	if !ok {
+		add("error", "registry", projects.File, fmt.Sprintf("no %s in %s: the tracker refuses to guess the project roots", projects.File, root))
+		return problems
+	}
+	reg, regErr := projects.Parse(string(regRaw))
 	if regErr != nil {
 		add("error", "registry", projects.File, regErr.Error())
 		return problems
 	}
 	roots := reg.Roots()
-	found := query.ScanItems(root, reg)
+	found := scanItemsTree(t, reg)
 
-	// Cache frontmatter reads by repo-relative doc path to avoid repeated disk I/O while preserving identical behavior.
+	// Cache frontmatter reads by repo-relative doc path to avoid repeated reads while preserving identical behavior.
 	docText := make(map[string]string)
 	docFront := make(map[string]map[string]string)
 	readDoc := func(relDoc string) (string, map[string]string, bool) {
 		if fm, ok := docFront[relDoc]; ok {
 			return docText[relDoc], fm, true
 		}
-		abs := filepath.Join(root, filepath.FromSlash(relDoc))
-		if !guardutil.IsFile(abs) {
+		if !t.IsFile(relDoc) {
 			return "", nil, false
 		}
-		raw, err := os.ReadFile(abs)
-		if err != nil {
+		raw, ok := t.ReadFile(relDoc)
+		if !ok {
 			return "", nil, false
 		}
 		txt := string(raw)
@@ -293,12 +402,11 @@ func RunAudit(ctx context.Context, root string, env []string) []Problem {
 				}
 			}
 		} else {
-			abs := filepath.Join(root, filepath.FromSlash(f.Path))
 			legacy := ""
-			if entries, err := os.ReadDir(abs); err == nil {
+			if entries, ok := t.ReadDir(f.Path); ok {
 				prefix := f.ID + "-"
 				for _, e := range entries {
-					name := e.Name()
+					name := e.Name
 					if strings.HasPrefix(name, prefix) && strings.HasSuffix(name, ".md") && len(name) > len(prefix)+len(".md") {
 						legacy = name
 					}
@@ -574,10 +682,8 @@ func RunAudit(ctx context.Context, root string, env []string) []Problem {
 
 	for _, f := range found {
 		recRel := f.Path + "/provenance.md"
-		recAbs := filepath.Join(root, filepath.FromSlash(recRel))
-		if guardutil.IsFile(recAbs) {
-			raw, err := os.ReadFile(recAbs)
-			if err == nil {
+		if t.IsFile(recRel) {
+			if raw, ok := t.ReadFile(recRel); ok {
 				// Match audit.luau:582 (root == "."): display "./<path>/provenance.md" in provenance diagnostics.
 				recPath := "./" + recRel
 				for _, why := range ProvenanceProblems(recPath, string(raw)) {
@@ -587,16 +693,14 @@ func RunAudit(ctx context.Context, root string, env []string) []Problem {
 		}
 	}
 
-	problems = append(problems, leftovers(ctx, root, env, found, reg)...)
+	problems = append(problems, leftoversTree(t, found, reg)...)
 
-	newPath := filepath.Join(root, filepath.FromSlash(guardutil.CounterFile))
-	livePath, liveFile := newPath, guardutil.CounterFile
-	if guardutil.IsFile(newPath) {
+	liveFile := guardutil.CounterFile
+	if t.IsFile(guardutil.CounterFile) {
 		for _, legacy := range guardutil.LegacyCounters {
-			lp := filepath.Join(root, filepath.FromSlash(legacy))
-			if guardutil.IsFile(lp) {
-				if raw, err := os.ReadFile(lp); err == nil {
-					if _, ok := guardutil.ParseCounter(string(raw)); ok {
+			if t.IsFile(legacy) {
+				if raw, ok := t.ReadFile(legacy); ok {
+					if _, parsed := guardutil.ParseCounter(string(raw)); parsed {
 						add("error", "old-counter", legacy, fmt.Sprintf("parses as a counter; it must stay a tombstone (the counter is %s)", guardutil.CounterFile))
 					}
 				}
@@ -605,14 +709,13 @@ func RunAudit(ctx context.Context, root string, env []string) []Problem {
 	} else {
 		foundLegacy := ""
 		for _, legacy := range guardutil.LegacyCounters {
-			lp := filepath.Join(root, filepath.FromSlash(legacy))
-			if guardutil.IsFile(lp) {
-				if raw, err := os.ReadFile(lp); err == nil {
-					if _, ok := guardutil.ParseCounter(string(raw)); ok {
+			if t.IsFile(legacy) {
+				if raw, ok := t.ReadFile(legacy); ok {
+					if _, parsed := guardutil.ParseCounter(string(raw)); parsed {
 						if foundLegacy == "" {
 							foundLegacy = legacy
-							livePath, liveFile = lp, legacy
-							if guardutil.IsFile(filepath.Join(root, filepath.FromSlash(projects.File))) {
+							liveFile = legacy
+							if t.IsFile(projects.File) {
 								add("warning", "counter-unmigrated", legacy, fmt.Sprintf("is still the counter: the first publish on an origin/main with %s moves it to %s", projects.File, guardutil.CounterFile))
 							}
 						} else {
@@ -623,12 +726,12 @@ func RunAudit(ctx context.Context, root string, env []string) []Problem {
 			}
 		}
 	}
-	if !guardutil.IsFile(livePath) {
+	if !t.IsFile(liveFile) {
 		add("error", "next-missing", guardutil.CounterFile, "no counter file: ids fall back to the next multiple of 10")
 	} else {
-		raw, err := os.ReadFile(livePath)
+		raw, okRead := t.ReadFile(liveFile)
 		c, ok := guardutil.Counter{}, false
-		if err == nil {
+		if okRead {
 			c, ok = guardutil.ParseCounter(string(raw))
 		}
 		if !ok {
@@ -733,7 +836,20 @@ func RunTributaries(root string) []Problem {
 
 // Membership says where each raft of ids and the issues whose raft: line names it disagree, in order: the rule ./zn ready holds a raft to.
 func Membership(root string, ids []string) ([]string, error) {
-	reg, err := projects.Load(root)
+	return MembershipTree(diskTree(context.Background(), root, nil), ids)
+}
+
+// MembershipTree checks raft membership consistency over an abstract read-only Tree.
+func MembershipTree(t Tree, ids []string) ([]string, error) {
+	root := t.Root
+	if root == "" {
+		root = "."
+	}
+	regRaw, ok := t.ReadFile(projects.File)
+	if !ok {
+		return nil, fmt.Errorf("no %s in %s: the tracker refuses to guess the project roots", projects.File, root)
+	}
+	reg, err := projects.Parse(string(regRaw))
 	if err != nil {
 		return nil, err
 	}
@@ -741,9 +857,9 @@ func Membership(root string, ids []string) ([]string, error) {
 	for _, id := range ids {
 		listed[id], members[id] = map[string]bool{}, map[string]bool{}
 	}
-	for _, f := range query.ScanItems(root, reg) {
-		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f.Path), f.ID+".md"))
-		if err != nil {
+	for _, f := range scanItemsTree(t, reg) {
+		raw, ok := t.ReadFile(f.Path + "/" + f.ID + ".md")
+		if !ok {
 			continue
 		}
 		front := Front(string(raw))
