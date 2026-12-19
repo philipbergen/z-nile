@@ -861,6 +861,10 @@ z-nile/tests/acceptance/c0594/port_golden_test.go
 z-nile/tests/acceptance/c0596/mutants.mjs
 z-nile/tests/acceptance/c0596/per-surface.mjs
 z-nile/tests/acceptance/c0611/list-timing.luau
+z-nile/tests/acceptance/c0633/edits_test.go
+z-nile/tests/acceptance/c0633/insert-call.txt
+z-nile/tests/acceptance/c0633/insert-mask.txt
+z-nile/tests/acceptance/c0633/mask_test.go
 z-nile/tests/acceptance/c0644/structure_test.go
 z-nile/tests/acceptance/c0644/template_behavior_test.go
 z-nile/tests/acceptance/c0648/owner_test.go
