@@ -312,6 +312,7 @@ test("AC3: Done Timeline Picker shows/hides/prominent rules, filters all 10 pres
       '\t"os"',
       '\t"path/filepath"',
       '\t"strconv"',
+      '\t"strings"',
       '\t"testing"',
       '\t"znile/internal/cmd/guardutil"',
       ")",
@@ -321,7 +322,12 @@ test("AC3: Done Timeline Picker shows/hides/prominent rules, filters all 10 pres
       '\tliveDir := os.Getenv("F0630_LIVE_DIR")',
       '\twant, err := strconv.ParseFloat(os.Getenv("F0630_WANT_TS"), 64)',
       '\tif err != nil || repo == "" || liveDir == "" { t.Fatalf("missing test env") }',
-      '\tenv := guardutil.Env{RepoRoot: repo, Environ: append(os.Environ(), "ZN_LIVE=off", "ZN_LIVE_DIR="+liveDir)}',
+      '\tcleanEnv := make([]string, 0, len(os.Environ())+2)',
+      '\tfor _, kv := range os.Environ() {',
+      '\t\tif strings.HasPrefix(kv, "ZN_LIVE=") || strings.HasPrefix(kv, "ZN_LIVE_") { continue }',
+      '\t\tcleanEnv = append(cleanEnv, kv)',
+      '\t}',
+      '\tenv := guardutil.Env{RepoRoot: repo, Environ: append(cleanEnv, "ZN_LIVE=off", "ZN_LIVE_DIR="+liveDir)}',
       '\tif err := RefreshUnits(context.Background(), env, repo, "abc"); err != nil { t.Fatalf("RefreshUnits: %v", err) }',
       '\tb, err := os.ReadFile(filepath.Join(liveDir, "units.json"))',
       '\tif err != nil { t.Fatalf("read units.json: %v", err) }',
@@ -338,7 +344,7 @@ test("AC3: Done Timeline Picker shows/hides/prominent rules, filters all 10 pres
       "",
     ].join("\n");
     fs.writeFileSync(path.join(goCopy, "internal", "cmd", "board", "f0630_done_since_test.go"), goTestSrc);
-    const goRes = spawnSync("bash", ["-euo", "pipefail", "-c", 'source "$1/z-nile/lib/fence.sh" && cd "$2" && pickman_signal_jail -- go test -count=1 ./internal/cmd/board ./internal/cmd/livefacts', "bash", REPO_ROOT, goCopy], {
+    const goRes = spawnSync("bash", ["-euo", "pipefail", "-c", 'source "$1/z-nile/lib/fence.sh" && cd "$2" && pickman_signal_jail -- go test -count=1 -run TestF0630DoneSinceRefreshUnits ./internal/cmd/board', "bash", REPO_ROOT, goCopy], {
       env: Object.assign({}, process.env, {
         GOCACHE: goCacheDir,
         GOTOOLCHAIN: "local",

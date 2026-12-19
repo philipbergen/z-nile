@@ -510,7 +510,10 @@ func sanitizeSignalEnv(callerEnv []string, workerID string) []string {
 			continue
 		}
 		switch k {
-		case "PICKMAN_SIGNAL_JAIL", "PICKMAN_TEST_POOL_WORKER", "ZN_TEST_POOL":
+		case "PICKMAN_SIGNAL_JAIL", "PICKMAN_TEST_POOL_WORKER", "ZN_TEST_POOL", "ZN_LIVE":
+			continue
+		}
+		if strings.HasPrefix(k, "ZN_LIVE_") {
 			continue
 		}
 		out = append(out, kv)

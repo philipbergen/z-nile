@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"znile/internal/gittest"
 	"znile/internal/statebus"
@@ -350,5 +352,171 @@ func TestUnitsOmittedRiskAndFieldSanitizationParity(t *testing.T) {
 		if u.ID == "c0099" && (u.Fate != "" || u.To != "") {
 			t.Errorf("malformed Fate/To not stripped on withdrawn stub: %+v", u)
 		}
+	}
+}
+
+func TestDoneSinceParityAndWarmCache(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	wantTime := "2026-11-17T10:20:30Z"
+	wantParsed, err := time.Parse(time.RFC3339, wantTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSec := float64(wantParsed.Unix())
+	env := gittest.Env(t, "GIT_AUTHOR_DATE="+wantTime, "GIT_COMMITTER_DATE="+wantTime)
+
+	tmp := t.TempDir()
+	origin := filepath.Join(tmp, "origin.git")
+	repo := filepath.Join(tmp, "repo")
+	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, tmp, env, "clone", "-q", origin, repo)
+
+	write := func(rel, content string) {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/tributaries.toml", "[[tributary]]\nname = \"ui\"\npurpose = \"UI\"\n")
+	write(".trackers/z-nile/rafts/done/R0001/R0001.md", "---\nid: R0001\ntype: chore\ntitle: Done raft\nslug: done-raft\nissues: [c0001]\ntributary: ui\ndesign: ready\ncreated: 2026-11-10\nstatus: done\n---\n\n# R0001\n")
+	write(".trackers/z-nile/issues/done/c0001/c0001.md", "---\nid: c0001\ntype: chore\ntitle: Done issue\nslug: done-issue\nraft: R0001\ntributary: ui\ndesign: ready\ncreated: 2026-11-10\nidea: challenged\nrisk: easy\nsize: 10\nstatus: done\n---\n\n# c0001\n")
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "tracker: done R0001 c0001")
+	gittest.Run(t, repo, env, "push", "-q", "-u", "origin", "main")
+
+	var gitCalls atomic.Int64
+	idx := New(Config{
+		RepoRoot: repo,
+		Bus:      &statebus.Bus{RepoRoot: repo, Remote: "origin", Env: env},
+		Env:      env,
+		Loader: LoaderHooks{
+			OnGitExec: func(args []string) { gitCalls.Add(1) },
+		},
+	})
+	body, _, ok := idx.UnitsJSON(ctx)
+	if !ok {
+		t.Fatal("UnitsJSON returned ok=false")
+	}
+	parseUnits := func(b []byte) map[string]*float64 {
+		t.Helper()
+		var v struct {
+			Facts struct {
+				Units []struct {
+					ID    string   `json:"id"`
+					Since *float64 `json:"since"`
+				} `json:"units"`
+			} `json:"facts"`
+		}
+		if err := json.Unmarshal(b, &v); err != nil {
+			t.Fatalf("unmarshal UnitsJSON: %v", err)
+		}
+		m := make(map[string]*float64, len(v.Facts.Units))
+		for _, u := range v.Facts.Units {
+			m[u.ID] = u.Since
+		}
+		return m
+	}
+	got := parseUnits(body)
+	if got["c0001"] == nil || *got["c0001"] != wantSec {
+		t.Fatalf("done issue c0001 since = %v, want %v", got["c0001"], wantSec)
+	}
+	if got["R0001"] == nil || *got["R0001"] != wantSec {
+		t.Fatalf("done raft R0001 since = %v, want %v", got["R0001"], wantSec)
+	}
+
+	// Warm cache hit performs zero git calls.
+	gitCalls.Store(0)
+	if _, _, err := idx.Get(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := gitCalls.Load(); n != 0 {
+		t.Fatalf("warm Get performed %d git calls, want 0", n)
+	}
+
+	// Incremental rebuild when a new done item arrives populates its since.
+	wantTime2 := "2026-11-18T12:00:00Z"
+	wantParsed2, _ := time.Parse(time.RFC3339, wantTime2)
+	wantSec2 := float64(wantParsed2.Unix())
+	env2 := gittest.Env(t, "GIT_AUTHOR_DATE="+wantTime2, "GIT_COMMITTER_DATE="+wantTime2)
+	write(".trackers/z-nile/issues/done/c0002/c0002.md", "---\nid: c0002\ntype: chore\ntitle: Second done\nslug: second-done\ntributary: ui\ndesign: ready\ncreated: 2026-11-11\nidea: challenged\nrisk: easy\nsize: 10\nstatus: done\n---\n\n# c0002\n")
+	gittest.Run(t, repo, env2, "add", "-A")
+	gittest.Run(t, repo, env2, "commit", "-qm", "tracker: done c0002")
+	gittest.Run(t, repo, env2, "push", "-q", "origin", "main")
+	body2, _, ok := idx.UnitsJSON(ctx)
+	if !ok {
+		t.Fatal("UnitsJSON (incremental) returned ok=false")
+	}
+	got2 := parseUnits(body2)
+	if got2["c0002"] == nil || *got2["c0002"] != wantSec2 {
+		t.Fatalf("incremental done issue c0002 since = %v, want %v", got2["c0002"], wantSec2)
+	}
+
+	// Merge-commit (--no-ff) landing moving a raft + issue into done/ populates since via -m --first-parent.
+	wantTime3 := "2026-11-19T08:15:00Z"
+	wantParsed3, _ := time.Parse(time.RFC3339, wantTime3)
+	wantSec3 := float64(wantParsed3.Unix())
+	env3 := gittest.Env(t, "GIT_AUTHOR_DATE="+wantTime3, "GIT_COMMITTER_DATE="+wantTime3)
+	gittest.Run(t, repo, env3, "checkout", "-qb", "land-r0002")
+	write(".trackers/z-nile/rafts/done/R0002/R0002.md", "---\nid: R0002\ntype: chore\ntitle: Merged done raft\nslug: merged-done-raft\nissues: [c0004]\ntributary: ui\ndesign: ready\ncreated: 2026-11-12\nstatus: done\n---\n\n# R0002\n")
+	write(".trackers/z-nile/issues/done/c0004/c0004.md", "---\nid: c0004\ntype: chore\ntitle: Merged done issue\nslug: merged-done-issue\nraft: R0002\ntributary: ui\ndesign: ready\ncreated: 2026-11-12\nidea: challenged\nrisk: easy\nsize: 10\nstatus: done\n---\n\n# c0004\n")
+	gittest.Run(t, repo, env3, "add", "-A")
+	gittest.Run(t, repo, env3, "commit", "-qm", "R0002: done c0004")
+	gittest.Run(t, repo, env3, "checkout", "-q", "main")
+	gittest.Run(t, repo, env3, "merge", "--no-ff", "-qm", "R0002: land merged done", "land-r0002")
+
+	// Cross-root relocation commit moving a done/ item from z-nile/.tracker/ to .trackers/z-nile/ preserves its original done/ timestamp.
+	wantTime4 := "2026-11-15T06:00:00Z"
+	wantParsed4, _ := time.Parse(time.RFC3339, wantTime4)
+	wantSec4 := float64(wantParsed4.Unix())
+	env4 := gittest.Env(t, "GIT_AUTHOR_DATE="+wantTime4, "GIT_COMMITTER_DATE="+wantTime4)
+	write("z-nile/.tracker/issues/done/c0005/c0005.md", "---\nid: c0005\ntype: chore\ntitle: Relocated done issue\nslug: relocated-done\ntributary: ui\ndesign: ready\ncreated: 2026-11-01\nidea: challenged\nrisk: easy\nsize: 10\nstatus: done\n---\n\n# c0005\n")
+	gittest.Run(t, repo, env4, "add", "-A")
+	gittest.Run(t, repo, env4, "commit", "-qm", "tracker: legacy done c0005")
+	wantTime5 := "2026-11-20T09:00:00Z"
+	env5 := gittest.Env(t, "GIT_AUTHOR_DATE="+wantTime5, "GIT_COMMITTER_DATE="+wantTime5)
+	if err := os.RemoveAll(filepath.Join(repo, "z-nile", ".tracker", "issues", "done", "c0005")); err != nil {
+		t.Fatal(err)
+	}
+	write(".trackers/z-nile/issues/done/c0005/c0005.md", "---\nid: c0005\ntype: chore\ntitle: Relocated done issue\nslug: relocated-done\ntributary: ui\ndesign: ready\ncreated: 2026-11-01\nidea: challenged\nrisk: easy\nsize: 10\nstatus: done\n---\n\n# c0005\n")
+	gittest.Run(t, repo, env5, "add", "-A")
+	gittest.Run(t, repo, env5, "commit", "-qm", "tracker: relocate done c0005")
+	gittest.Run(t, repo, env5, "push", "-q", "-u", "origin", "main")
+
+	idxFresh := New(Config{
+		RepoRoot: repo,
+		Bus:      &statebus.Bus{RepoRoot: repo, Remote: "origin", Env: env5},
+		Env:      env5,
+	})
+	body3, _, ok := idxFresh.UnitsJSON(ctx)
+	if !ok {
+		t.Fatal("UnitsJSON (merge+relocate) returned ok=false")
+	}
+	got3 := parseUnits(body3)
+	if got3["R0002"] == nil || *got3["R0002"] != wantSec3 {
+		t.Fatalf("merged done raft R0002 since = %v, want %v", got3["R0002"], wantSec3)
+	}
+	if got3["c0004"] == nil || *got3["c0004"] != wantSec3 {
+		t.Fatalf("merged done issue c0004 since = %v, want %v", got3["c0004"], wantSec3)
+	}
+	if got3["c0005"] == nil || *got3["c0005"] != wantSec4 {
+		t.Fatalf("relocated done issue c0005 since = %v, want original %v", got3["c0005"], wantSec4)
+	}
+
+	// Undated done item with empty DoneAt leaves Since nil.
+	snap := &Snapshot{
+		Items: map[string]*IndexedItem{
+			"c0003": {ID: "c0003", Kind: "issue", Where: "done", DocExists: true},
+		},
+		DoneAt: map[string]float64{},
+	}
+	finalizeGraphAndAudit(snap)
+	if snap.Items["c0003"].Since != nil {
+		t.Fatalf("undated done issue c0003 got non-nil Since: %v", *snap.Items["c0003"].Since)
 	}
 }

@@ -374,12 +374,15 @@ func TestCallerCPULimitReachesTheChildAndAHigherOneIsRefused(t *testing.T) {
 // on every request.
 func TestSignalKindKeepsTheCallersTempFolders(t *testing.T) {
 	t.Parallel()
-	env := testpool.SanitizeSignalEnvForTest([]string{"TMPDIR=/caller/tmp", "GOTMPDIR=/caller/gotmp", "PICKMAN_SIGNAL_JAIL=x", "KEEP=1"}, "w-1")
+	env := testpool.SanitizeSignalEnvForTest([]string{"TMPDIR=/caller/tmp", "GOTMPDIR=/caller/gotmp", "PICKMAN_SIGNAL_JAIL=x", "ZN_LIVE=on", "ZN_LIVE_DIR=/real/live", "KEEP=1"}, "w-1")
 	want := map[string]bool{"TMPDIR=/caller/tmp": true, "GOTMPDIR=/caller/gotmp": true, "PICKMAN_SIGNAL_JAIL=sandbox-pool": true, "KEEP=1": true}
 	for _, kv := range env {
 		delete(want, kv)
 		if kv == "PICKMAN_SIGNAL_JAIL=x" {
 			t.Fatalf("caller's PICKMAN_SIGNAL_JAIL kept: %v", env)
+		}
+		if kv == "ZN_LIVE=on" || kv == "ZN_LIVE_DIR=/real/live" {
+			t.Fatalf("caller's ZN_LIVE leaked into signal env: %v", env)
 		}
 	}
 	if len(want) != 0 {
