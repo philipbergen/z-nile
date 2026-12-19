@@ -9,3 +9,8 @@
 - guess: none
 - rejected: 17d784fa62aa123db7fc2c469976350f4ce7425ccea2acc8cc927ff989c4b19e
 - owner: Rework onto Go so temp-tree helpers, ./zn tmp, SessionStart hook, and jail stay green on today's Go-only cutover gate (reach-check and c0524/cutover-tree.spec).
+
+## W3 (design, 2026-12-19T22:33:35Z)
+- guess: none
+- rejected: 17d784fa62aa123db7fc2c469976350f4ce7425ccea2acc8cc927ff989c4b19e
+- owner: Rework onto Go so temp-tree helpers, ./zn tmp, SessionStart hook, and jail stay green on today's Go-only cutover gate (reach-check and c0524/cutover-tree.spec).
