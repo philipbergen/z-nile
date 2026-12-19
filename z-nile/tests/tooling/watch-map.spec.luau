@@ -255,7 +255,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 	)
 
 	it(
-		"a red spec whose watch file is extended while a watch-miss defect of its slug sits in done/ gets suite-red in the same commit",
+		"a red spec whose watch file is extended while a legacy watch-miss defect sits in done/ files watch-map-miss without suite-red",
 		function()
 			local f = redWorld("watchmap-red-done", {
 				["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\n",
@@ -266,11 +266,21 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 			})
 			local out = zn(f, { "watch-net" })
 			t.assert(has(out, "pushed main"), out)
-			local docs = suiteRedOnMain(f)
-			t.expect(#docs).toBe(1)
+			t.assert(has(out, "(watch-map-miss)"), out)
+			t.expect(#suiteRedOnMain(f)).toBe(0)
+			fixture.git(f.main, { "fetch", "-q", "origin", "main" })
+			local listed = fixture.git(f.main, {
+				"grep",
+				"-l",
+				"slug: watch-map-miss",
+				"origin/main",
+				"--",
+				"*.md",
+			})
+			t.assert(has(listed, "/c0401/"), listed)
 			local names = fixture.git(f.main, { "show", "--name-only", "--pretty=format:", "origin/main" })
 			t.assert(has(names, "pickman/tests/unit/miss.watch.txt"), names)
-			t.assert(has(names, string.match(docs[1], "^origin/main:(.*)$") :: string), names)
+			t.assert(has(names, "c0401.md"), names)
 		end
 	)
 
@@ -345,12 +355,12 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 			local listed = fixture.git(f.main, {
 				"grep",
 				"-l",
-				"slug: watch-miss-pickman-tests-unit-miss-spec-luau",
+				"slug: watch-map-miss",
 				"origin/main",
 				"--",
 				"*.md",
 			})
-			t.assert(has(listed, "/d0050/"), listed)
+			t.assert(has(listed, "/c0050/"), listed)
 			t.expect(#suiteRedOnMain(f)).toBe(0)
 		end
 	)

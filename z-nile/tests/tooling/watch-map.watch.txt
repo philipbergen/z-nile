@@ -105,6 +105,7 @@ z-nile/go/internal/cmd/sync/sync_test.go
 z-nile/go/internal/cmd/vacuousexempt/vacuousexempt.go
 z-nile/go/internal/cmd/watchcheck/watchcheck.go
 z-nile/go/internal/cmd/watchcmd/bootstrap.go
+z-nile/go/internal/cmd/watchcmd/defect.go
 z-nile/go/internal/cmd/watchcmd/net.go
 z-nile/go/internal/cmd/watchcmd/watchcmd_test.go
 z-nile/go/internal/cmd/watchtrace/watchtrace.go

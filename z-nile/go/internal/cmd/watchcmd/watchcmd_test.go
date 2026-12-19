@@ -18,7 +18,7 @@ import (
 	"znile/internal/watchmap"
 )
 
-const slug = "watch-miss-z-nile-tests-a-spec-luau"
+const slug = "watch-map-miss"
 
 type fixture struct {
 	t         *testing.T
@@ -142,24 +142,30 @@ func TestNetPassThenNothing(t *testing.T) {
 	}
 }
 
-// TestNetMendsTheMap is a failure the watch file did not name the sources of: the file grows, and one defect says why.
+// TestNetMendsTheMap is a failure the watch file did not name the sources of: the file grows, and one chore says why.
 func TestNetMendsTheMap(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	f.net(0)
 	f.write("z-nile/lib/new.luau", "")
 	f.land("a source")
+	commit := f.git(f.main, "rev-parse", "HEAD")
 	f.gate("full", 1, "FAIL tests/a.spec.luau :: it\n")
-	f.has(f.net(0), "z-nile/tests/a.spec.luau now watches z-nile/lib/new.luau from ", "captured .trackers/z-nile/issues/d0010/d0010.md ("+slug+")", "pushed main")
+	f.has(f.net(0), "z-nile/tests/a.spec.luau now watches z-nile/lib/new.luau from ", "captured .trackers/z-nile/issues/c0010/c0010.md ("+slug+")", "pushed main")
 	if got := f.onMain("z-nile/tests/a.watch.txt"); got != "z-nile/lib/new.luau\nz-nile/lib/old.luau" {
 		t.Errorf("the watch file = %q", got)
 	}
 	if got := f.onMain(".trackers/next"); got != "issue 11 a-b-c\nraft 3 a-b-c" {
 		t.Errorf("the counter = %q: c0009 is above it", got)
 	}
-	f.has(f.onMain(".trackers/z-nile/issues/d0010/d0010.md"), "slug: "+slug, "- `z-nile/tests/a.spec.luau`", "(z-nile/lib/new.luau)")
-	if mode := f.git(f.main, "ls-tree", "origin/main", ".trackers/z-nile/issues/d0010/check.sh"); !strings.HasPrefix(mode, "100755") {
+	f.has(f.onMain(".trackers/z-nile/issues/c0010/c0010.md"), "type: chore\n", "slug: "+slug+"\n", "tributary: gate\n", commit, "- `z-nile/tests/a.spec.luau`", "- z-nile/tests/a.spec.luau (added: z-nile/lib/new.luau)")
+	if mode := f.git(f.main, "ls-tree", "origin/main", ".trackers/z-nile/issues/c0010/check.sh"); !strings.HasPrefix(mode, "100755") {
 		t.Errorf("its check.sh is %q", mode)
+	}
+	checkText := f.onMain(".trackers/z-nile/issues/c0010/check.sh")
+	f.has(checkText, `"$ZN_ROOT/zn" watch-check`)
+	if strings.Contains(checkText, `" true`) {
+		t.Errorf("check.sh must not be vacuous true:\n%s", checkText)
 	}
 
 	// the same failure again: the map is complete now, so the change itself broke the spec
@@ -170,6 +176,75 @@ func TestNetMendsTheMap(t *testing.T) {
 	if got := f.git(f.main, "log", "-1", "--format=%s", "origin/main"); got != "watch-net: the suite failed" {
 		t.Errorf("main's last commit is %q", got)
 	}
+}
+
+func TestNetMissMultiAndDedupe(t *testing.T) {
+	t.Parallel()
+
+	t.Run("multi-spec miss files one chore summarizing both specs", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		f.write("z-nile/tests/b.spec.luau", "")
+		f.write("z-nile/tests/b.watch.txt", "z-nile/lib/old.luau\n")
+		f.land("add b")
+		f.net(0)
+		f.write("z-nile/lib/new1.luau", "")
+		f.write("z-nile/lib/new2.luau", "")
+		f.land("two sources")
+		commit := f.git(f.main, "rev-parse", "HEAD")
+		f.gate("full", 1, "FAIL tests/a.spec.luau :: it\nFAIL tests/b.spec.luau :: it\n")
+		said := f.net(0)
+		f.has(said, "captured .trackers/z-nile/issues/c0010/c0010.md (watch-map-miss)", "pushed main")
+		if strings.Contains(said, "c0011") || strings.Contains(said, "suite-red") {
+			t.Errorf("unexpected extra item:\n%s", said)
+		}
+		doc := f.onMain(".trackers/z-nile/issues/c0010/c0010.md")
+		f.has(doc, "type: chore\n", "slug: watch-map-miss\n", "tributary: gate\n", commit,
+			"- z-nile/tests/a.spec.luau (added: z-nile/lib/new1.luau, z-nile/lib/new2.luau)",
+			"- z-nile/tests/b.spec.luau (added: z-nile/lib/new1.luau, z-nile/lib/new2.luau)",
+			"- `z-nile/tests/a.spec.luau`",
+			"- `z-nile/tests/b.spec.luau`",
+		)
+	})
+
+	t.Run("open watch-map-miss chore suppresses duplicate and suite-red", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		f.write(".trackers/z-nile/issues/c0005/c0005.md", "---\nid: c0005\ntype: chore\nslug: watch-map-miss\nstatus: backlog\n---\n")
+		f.land("seed open chore")
+		f.net(0)
+		f.write("z-nile/lib/new.luau", "")
+		f.land("a source")
+		f.gate("full", 1, "FAIL tests/a.spec.luau :: it\n")
+		said := f.net(0)
+		f.has(said, "watch-net: chore watch-map-miss is already open", "pushed main")
+		if strings.Contains(said, "captured ") || strings.Contains(said, "suite-red") {
+			t.Errorf("unexpected capture on open chore:\n%s", said)
+		}
+		if got := f.onMain("z-nile/tests/a.watch.txt"); got != "z-nile/lib/new.luau\nz-nile/lib/old.luau" {
+			t.Errorf("watch file = %q", got)
+		}
+	})
+
+	t.Run("done retired closed defect and quoted matches do not suppress", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		f.write(".trackers/z-nile/issues/done/c0001/c0001.md", "---\nid: c0001\ntype: chore\nslug: watch-map-miss\nstatus: done\n---\n")
+		f.write(".trackers/z-nile/issues/retired/c0002/c0002.md", "---\nid: c0002\ntype: chore\nslug: watch-map-miss\nstatus: done\n---\n")
+		f.write(".trackers/z-nile/issues/c0003/c0003.md", "---\nid: c0003\ntype: chore\nslug: watch-map-miss\nstatus: closed-a-b-c\n---\n")
+		f.write(".trackers/z-nile/issues/d0004/d0004.md", "---\nid: d0004\ntype: defect\nslug: watch-map-miss\nstatus: backlog\n---\n")
+		f.write(".trackers/z-nile/issues/c0005/c0005.md", "---\nid: c0005\ntype: chore\nslug: other\nstatus: backlog\n---\nslug: watch-map-miss\n")
+		f.land("seed non-blocking docs")
+		f.net(0)
+		f.write("z-nile/lib/new.luau", "")
+		f.land("a source")
+		f.gate("full", 1, "FAIL tests/a.spec.luau :: it\n")
+		said := f.net(0)
+		f.has(said, "captured .trackers/z-nile/issues/c0010/c0010.md (watch-map-miss)", "pushed main")
+		if strings.Contains(said, "is already open") {
+			t.Errorf("non-blocking docs suppressed filing:\n%s", said)
+		}
+	})
 }
 
 func TestNetSlowTierRed(t *testing.T) {
@@ -425,8 +500,8 @@ func TestNetDeletedSourcesAndPrune(t *testing.T) {
 		if got := f.onMain("z-nile/tests/a.watch.txt"); got != "z-nile/lib/live.luau\nz-nile/lib/old.luau" {
 			t.Errorf("watch file = %q", got)
 		}
-		if doc := f.onMain(".trackers/z-nile/issues/d0010/d0010.md"); !strings.Contains(doc, "z-nile/lib/live.luau") || strings.Contains(doc, "gone.luau") {
-			t.Errorf("defect body = %q", doc)
+		if doc := f.onMain(".trackers/z-nile/issues/c0010/c0010.md"); !strings.Contains(doc, "z-nile/lib/live.luau") || strings.Contains(doc, "gone.luau") {
+			t.Errorf("chore body = %q", doc)
 		}
 	})
 
