@@ -22,9 +22,10 @@ type ItemFact struct {
 // IssueFact is an issue of the model.
 type IssueFact struct {
 	ItemFact
-	Raft  string   // "" when none
-	Risk  string   // its `risk:` level ("normal" when absent, "" when invalid)
-	Since *float64 // when its current status began (history's last open spell), UTC epoch seconds
+	Raft   string   // "" when none
+	Risk   string   // its `risk:` level ("normal" when absent, "" when invalid)
+	Since  *float64 // when its current status began (history's last open spell), UTC epoch seconds
+	DoneAt *float64 // when it entered done/, UTC epoch seconds
 }
 
 // RaftItemFact is a raft of the model.
@@ -32,6 +33,7 @@ type RaftItemFact struct {
 	ItemFact
 	Issues   []string // member issue ids
 	ActiveAt *float64 // when it last arrived in active/, epoch seconds
+	DoneAt   *float64 // when it entered done/, UTC epoch seconds
 }
 
 // Dropped is a document the board keeps out of its cards and counts but the units index lists: a closed ticket or a retired raft.
