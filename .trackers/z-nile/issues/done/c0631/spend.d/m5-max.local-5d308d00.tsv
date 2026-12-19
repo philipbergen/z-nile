@@ -1,0 +1,50 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-16 15:06	1 spec	0	0	test			4.060	6.610		4.060	tokens,ai
+2026-12-16 15:06	1 spec	0	0	test			2.837	2.640		2.837	tokens,ai
+2026-12-16 15:06	2 specs	0	0	test			2.637	2.760		2.637	tokens,ai
+2026-12-16 15:09	R0316: questions — c0631 pin digests stale after c0609	481	379	build							tokens,wall,cpu,ai
+2026-12-19 07:36	1 spec	0	0	test			2.828	2.860		2.828	tokens,ai
+2026-12-19 07:36	1 spec	0	0	test			2.635	1.280		2.635	tokens,ai
+2026-12-19 07:37	2 specs	0	0	test			2.837	1.590		2.837	tokens,ai
+2026-12-19 07:42	affected	0	0	test			165.363	45.640		165.363	tokens,ai
+2026-12-19 07:42	2 specs	0	0	test			2.063	1.300		2.063	tokens,ai
+2026-12-19 08:13	affected	0	0	test			118.844	32.164		118.844	tokens,ai
+2026-12-19 08:13	1 spec	0	0	test			2.648	2.081		2.648	tokens,ai
+2026-12-19 08:13	1 spec	0	0	test			3.746	2.191		3.746	tokens,ai
+2026-12-19 08:13	2 specs	0	0	test			3.068	1.846		3.068	tokens,ai
+2026-12-19 08:14	2 specs	0	0	test			2.509	1.838		2.509	tokens,ai
+2026-12-19 08:15	1 spec	0	0	test			0.517	0.554		0.517	tokens,ai
+2026-12-19 08:15	1 spec	0	0	test			0.426	0.476		0.426	tokens,ai
+2026-12-19 08:15	2 specs	0	0	test			0.405	0.463		0.405	tokens,ai
+2026-12-19 15:24	1 spec	0	0	test			14.733	4.859		14.733	tokens,ai
+2026-12-19 15:25	affected	0	0	test			58.171	19.660		58.171	tokens,ai
+2026-12-19 15:25	1 spec	0	0	test			0.469	0.500		0.469	tokens,ai
+2026-12-19 15:25	1 spec	0	0	test			3.493	1.953		3.493	tokens,ai
+2026-12-19 15:25	2 specs	0	0	test			3.155	1.877		3.155	tokens,ai
+2026-12-19 15:29	2 specs	0	0	test			3.758	2.422		3.758	tokens,ai
+2026-12-19 15:31	1 spec	0	0	test			3.235	3.101		3.235	tokens,ai
+2026-12-19 15:31	1 spec	0	0	test			2.027	1.786		2.027	tokens,ai
+2026-12-19 15:31	2 specs	0	0	test			3.175	1.872		3.175	tokens,ai
+2026-12-19 15:33	1 spec	0	0	test			3.216	1.719		3.216	tokens,ai
+2026-12-19 15:33	1 spec	0	0	test			0.413	0.463		0.413	tokens,ai
+2026-12-19 15:33	1 spec	0	0	test			0.405	0.464		0.405	tokens,ai
+2026-12-19 15:33	2 specs	0	0	test			0.423	0.473		0.423	tokens,ai
+2026-12-19 15:37	static	0	0	test			73.992	16.155		73.992	tokens,ai
+2026-12-19 15:37	1 spec	0	0	test			2.428	2.022		2.428	tokens,ai
+2026-12-19 15:37	1 spec	0	0	test			2.517	2.004		2.517	tokens,ai
+2026-12-19 15:37	1 spec	0	0	test			2.251	1.865		2.251	tokens,ai
+2026-12-19 15:37	1 spec	0	0	test			3.355	1.737		3.355	tokens,ai
+2026-12-19 15:37	4 specs	0	0	test			3.375	1.865		3.375	tokens,ai
+2026-12-19 15:29	7 runs	0	0	other			230.464	316.400			tokens,ai
+2026-12-19 15:37	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=10075409 in=9917546 out=157863	0	0	build	10075409	gemini-helium-medium					wall,cpu,ai
+2026-12-19 15:39	2 specs	0	0	test			2.495	1.747		2.495	tokens,ai
+2026-12-19 15:40	affected	0	0	test			81.031	23.416		81.031	tokens,ai
+2026-12-19 15:42	R0316: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-19 15:42	R0316: final refute 002 (move serial comment to d0646, record Option 2 pin update)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 15:43	R0316: format final-refute-002 finding lines	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 15:43	R0316: final-refute-002 (refuted F1 per owner Option 2, fixed F2 with consequences)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 15:43	R0316: record user ruling for final-review-002 F1 (Option 2)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 15:54	affected	0	0	test			1.599	2.951		1.599	tokens,ai
+2026-12-19 15:54	2 specs	0	0	test			2.719	2.006		2.719	tokens,ai
+2026-12-19 15:54	1 run	0	0	other			390.904	2.962			tokens,ai
+2026-12-19 15:54	R0316: bind d0646, c0631	34	4	deliver	10514615	gemini-helium-medium					wall,cpu,ai

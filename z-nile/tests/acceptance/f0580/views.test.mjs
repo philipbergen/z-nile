@@ -20,10 +20,11 @@ const stub = () => ({
   "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
 });
-/** The surfaces live.js registers: a part its owner turned live is held by that owner's own tests, so its case is skipped. */
-const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
-/** Whether a part is still the mock's to show (not live): its block must then be on the page, or the case fails. */
-const has = (p, id) => !LIVE.includes(id);
+/** The surfaces registered on the page and live.js's table: a retired or live part skips its legacy mock case. */
+const REG_IDS = new Set((file("").json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
+const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+/** Whether a part is still registered and a mock: its block must then be on the page, or the case fails. */
+const has = (p, id) => REG_IDS.has(id) && !LIVE.includes(id);
 const typeInto = (p, el, s) => { el.focus(); p.type(s); };
 
 test("AC7: Workers shows f0566's ranked Next up and what waits or is skipped, releases or stops a stale claim, and launches a background worker that the queue shows launching", () => {

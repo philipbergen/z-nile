@@ -1,0 +1,3 @@
+- final-review-001 F1 (erred zz-execute): one-off: Linux finish blockers were edited on c0631, which may not touch z-nile/go; an emergent defect in the same raft is the path when finish cannot proceed without that code
+- final-review-001 F2 (erred zz-execute): one-off: a mode-000 walk that closes an O_PATH descriptor and then Fchmodat by name follows a swapped symlink; chmod the still-open descriptor
+- final-review-001 F3 (erred zz-execute): one-off: a commit-tree return was still named and documented as a tree

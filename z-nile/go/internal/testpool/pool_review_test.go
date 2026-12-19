@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -480,7 +481,7 @@ func inheritedCap(t *testing.T, want uint64) uint64 {
 	if err := syscall.Getrlimit(syscall.RLIMIT_CPU, &rl); err != nil {
 		t.Fatal(err)
 	}
-	if rl.Cur != syscall.RLIM_INFINITY && rl.Cur < want {
+	if rl.Cur < math.MaxInt64 && rl.Cur < want { // RLIM_INFINITY is the largest signed value on Darwin, the largest unsigned on Linux
 		return rl.Cur
 	}
 	return want

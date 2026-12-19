@@ -221,9 +221,10 @@ func merge(ctx context.Context, env guardutil.Env, idMap map[string]string) erro
 	return err
 }
 
-// remappedBase gives the tree of the merge base of HEAD and origin/main with idMap applied, made in a worktree of its own that is gone
-// afterwards. That stands in a fresh temporary folder, never at a fixed name under .cache, where a link could send git elsewhere.
-func remappedBase(ctx context.Context, env guardutil.Env, idMap map[string]string) (tree string, err error) {
+// remappedBase gives the commit of the merge base of HEAD and origin/main with idMap applied, wrapping the remapped
+// tree. It is made in a worktree of its own that is gone afterwards. That stands in a fresh temporary folder, never
+// at a fixed name under .cache, where a link could send git elsewhere.
+func remappedBase(ctx context.Context, env guardutil.Env, idMap map[string]string) (commit string, err error) {
 	root, environ := env.RepoRoot, env.Environ
 	fork, err := idutil.Git(ctx, root, environ, "merge-base", "HEAD", "origin/main")
 	if err != nil {
@@ -265,5 +266,11 @@ func remappedBase(ctx context.Context, env guardutil.Env, idMap map[string]strin
 	if _, err := in("add", "-A"); err != nil {
 		return "", err
 	}
-	return in("write-tree")
+	tree, err := in("write-tree")
+	if err != nil {
+		return "", err
+	}
+	// --merge-base takes a commit. write-tree yields the remapped tree; wrapping it keeps a git that
+	// rejects a tree there (2.43: "is a tree, not a commit") and one that accepted the tree on the same base.
+	return in("commit-tree", tree, "-p", fork, "-m", "remapped merge base")
 }

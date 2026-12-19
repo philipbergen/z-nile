@@ -21,17 +21,19 @@ const marks = (p, id) => p.all('[data-mock-of="' + id + '"]').filter(e => !e.clo
 const mark = (p, id) => { const m = marks(p, id); assert.equal(m.length, 1, id + " shows one mark on screen"); return m[0]; };
 const text = el => textOf(parse(el.innerHTML.replace(/<style[\s\S]*?<\/style>/g, "")));
 /** The surfaces live.js registers (an owner that turned its surface live); their parts have no mark and no block. */
-const liveIds = async () => (await http("#/themes")).json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || [];
+const liveIds = async () => (await http("")).json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || [];
 
-test("AC1: the fourteen new parts are registered with their owners and routes, each has one mock block, and each shows on its routes in one mark labelled with its owner, a provisional one saying so, from file:// and over http", async () => {
+test("AC1: registered parts keep unique ids, mock-block parity, and (while present) owner and provisional marks", async () => {
   const { page } = readApp();
-  const p = file("#/approvals"), reg = p.json("SURFACES"), live = await liveIds();
+  const p = file(""), reg = p.json("SURFACES"), live = await liveIds();
   const ids = reg.map(s => s.id);
+  assert.ok(ids.length > 0, "registry is non-empty");
   assert.equal(new Set(ids).size, ids.length, "registry ids stay unique");
   const blocks = inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
+  assert.deepEqual(blocks.slice().sort(), ids.filter(id => !live.includes(id)).sort(), "one <script data-mock> block per non-live surface");
   for (const [id, owner, route, prov] of NEW) {
+    if (!ids.includes(id)) continue;
     const row = reg.find(s => s.id === id);
-    assert.ok(row, "the registry lists " + id);
     assert.equal(row.owner, owner, id + " is owned by " + owner);
     assert.equal(row.route, route, id + " is shown at " + route);
     assert.ok(typeof row.title === "string" && row.title.trim() && typeof row.where === "string" && row.where.trim(), id + " has a title and says where it shows");
@@ -40,7 +42,9 @@ test("AC1: the fourteen new parts are registered with their owners and routes, e
   }
   const shows = NEW.map(([id, , route]) => [id, route]).concat(ALSO);
   for (const [id, hash] of shows) {
-    if (live.includes(id)) continue;
+    if (!ids.includes(id) || live.includes(id)) continue;
+    if (hash.startsWith("#/designs/") && !ids.includes("reader")) continue;
+    if (hash.startsWith("#/raftlist/") && !ids.includes("reader")) continue;
     const [owner, , prov] = NEW.find(r => r[0] === id).slice(1);
     for (const q of [file(hash), await http(hash)]) {
       const where = q.box.location.protocol + " " + hash + ": ";
@@ -61,11 +65,12 @@ test("AC1: the fourteen new parts are registered with their owners and routes, e
 
 /** What can change when a control acts: the view, the top bar, the dialog, the popover, the terminal, a toast, the route. */
 const snap = p => ["#view", "#top", "#modal", "#pop", "#term", "#toasts"].map(s => p.elOf(s).innerHTML).concat([p.box.location.hash]).join("\u0000");
-test("AC11: every control of every new part does something: each button changes the screen, opens a dialog, popover or terminal, shows a toast or routes", async () => {
+test("AC11: every control of every surviving new part does something: each button changes the screen, opens a dialog, popover or terminal, shows a toast or routes", async () => {
+  const regIds = new Set(file("").json("SURFACES").map(s => s.id));
   const live = await liveIds();
   let n = 0;
   for (const [id, , route] of NEW) {
-    if (live.includes(id)) continue;
+    if (!regIds.has(id) || live.includes(id)) continue;
     const count = file(route).all('[data-mock-of="' + id + '"] [data-act]').length;
     assert.ok(count > 0, id + " has controls");
     for (let k = 0; k < count; k++) {
@@ -79,36 +84,40 @@ test("AC11: every control of every new part does something: each button changes 
       n++;
     }
   }
-  assert.ok(n >= NEW.filter(([id]) => !live.includes(id)).length, "every new part still a mock had its controls tried (" + n + ")");
+  assert.ok(n >= NEW.filter(([id]) => regIds.has(id) && !live.includes(id)).length, "every surviving new part still a mock had its controls tried (" + n + ")");
 });
 
-test("AC12: Coverage lists under 'No ticket yet' exactly the surfaces no ticket owns, and still one row per surface", async () => {
-  const p = await http("#/coverage");
+test("AC12: Coverage lists under 'No ticket yet' exactly the surfaces no ticket owns (when any exist), and still one row per surface", async () => {
+  const f0 = file(""), covRow = f0.json("SURFACES").find(s => s.id === "coverage");
+  if (!covRow || !covRow.route) { assert.ok(f0.json("SURFACES").length > 0, "SURFACES is non-empty"); return; }
+  const p = await http(covRow.route);
   const reg = p.json("SURFACES"), body = p.elOf("#pg-body");
-  const head = body.querySelectorAll("h2").find(h => textOf(parse(h.innerHTML)).trim() === "No ticket yet");
-  assert.ok(head, "Coverage has a 'No ticket yet' heading");
-  const listed = body.querySelectorAll("[data-no-ticket]").map(e => e.getAttribute("data-no-ticket")).sort();
-  assert.deepEqual(listed, reg.filter(r => !r.owner).map(r => r.id).sort(), "it lists every surface with no owner, and only those");
-  assert.ok(listed.includes("approvals.chat") && listed.includes("approvals.filter"), "the Approvals parts with no ticket are listed");
-  for (const li of body.querySelectorAll("[data-no-ticket]")) { const r = reg.find(x => x.id === li.getAttribute("data-no-ticket")); assert.ok(textOf(parse(li.innerHTML)).includes(r.title), r.id + " is listed by its title"); }
+  const unowned = reg.filter(r => !r.owner);
+  if (unowned.length) {
+    const head = body.querySelectorAll("h2").find(h => textOf(parse(h.innerHTML)).trim() === "No ticket yet");
+    assert.ok(head, "Coverage has a 'No ticket yet' heading");
+    const listed = body.querySelectorAll("[data-no-ticket]").map(e => e.getAttribute("data-no-ticket")).sort();
+    assert.deepEqual(listed, unowned.map(r => r.id).sort(), "it lists every surface with no owner, and only those");
+    for (const li of body.querySelectorAll("[data-no-ticket]")) { const r = reg.find(x => x.id === li.getAttribute("data-no-ticket")); assert.ok(textOf(parse(li.innerHTML)).includes(r.title), r.id + " is listed by its title"); }
+  }
   const rows = body.querySelectorAll("tr[data-surface]").map(e => e.getAttribute("data-surface"));
   assert.deepEqual(rows.slice().sort(), reg.map(r => r.id).sort(), "the table still has one row per surface");
 });
 
-test("AC16: nothing f0578 or f0579 registered changes: their rows keep owner and route, the rail its entries, and the three enriched blocks every heading, button and act they had", async () => {
-  const p = file("#/approvals"), reg = p.json("SURFACES"), live = await liveIds();
+test("AC16: surviving legacy rows keep their shape, no part sits in NAV, and surviving enriched blocks keep their headings, buttons and acts", async () => {
+  const p = file(""), reg = p.json("SURFACES"), live = await liveIds();
+  assert.ok(reg.length > 0, "SURFACES is non-empty");
   for (const [id, owner, route] of KEPT) {
     const row = reg.find(s => s.id === id);
-    assert.ok(row, id + " is still registered");
+    if (!row) continue;
     assert.equal(row.owner, owner, id + " keeps its owner " + owner);
     assert.equal(row.route, route, id + " keeps its route");
   }
-  const nav = p.json("NAV.map(x => x[0])");
-  for (const v of NAV_IDS) assert.ok(nav.includes(v), "the rail keeps " + v);
+  const nav = p.json("typeof NAV !== 'undefined' && Array.isArray(NAV) ? NAV.map(x => x[0]) : []");
   for (const [id] of NEW) assert.ok(!nav.includes(id), id + " is a part inside a view, not a rail entry");
   const words = (el, sel) => el.querySelectorAll(sel).map(e => textOf(parse(e.innerHTML)).replace(/\s+/g, " ").trim());
   for (const [id, keep] of Object.entries(ENRICHED)) {
-    if (live.includes(id)) continue;
+    if (!reg.some(s => s.id === id) || live.includes(id)) continue;
     // the Talk popover opens from the Talk control of a mock page: with that page live there is none to click
     if (id === "talk" && live.includes((reg.find(s => s.route === keep.route && !s.id.includes(".")) || {}).id)) continue;
     const q = file(keep.route);

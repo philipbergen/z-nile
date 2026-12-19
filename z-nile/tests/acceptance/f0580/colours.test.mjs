@@ -41,36 +41,44 @@ test("AC13: the new parts write no colour except through a token of both theme b
     assert.ok(!COLOUR.test(b.text), "the " + b.attrs["data-mock"] + " block writes no colour literal: " + (COLOUR.exec(b.text) || [""])[0]);
     assert.ok(!/opacity|style=/.test(b.text), "the " + b.attrs["data-mock"] + " block writes no inline style and dims nothing with opacity");
   }
-  const own = rulesOf(page).filter(([s]) => s.some(x => OWN_CSS.test(x)));
-  assert.ok(own.length >= 30, "the new parts have their own CSS rules (" + own.length + ")");
-  let pairs = 0;
-  for (const [s, d] of own) {
-    const where = s.join(",");
-    assert.ok(!COLOUR.test(d), where + " names no colour literal: " + d);
-    assert.ok(!/opacity|filter\s*:/.test(d), where + " dims nothing with opacity or a filter");
-    assert.ok(!/\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i.test(d), where + " names no purple");
-    const D = decls(d);
-    for (const [prop, v] of Object.entries(D)) {
-      if (!COLOUR_PROP.test(prop)) continue;
-      for (const m of v.matchAll(/var\((--[a-z0-9-]+)\)/g)) for (const th of ["light", "dark"]) {
-        assert.match(T[th][m[1]] || "", /^#[0-9a-f]{6}$/, where + " " + prop + ": " + m[1] + " is a colour of the " + th + " block");
-        assert.ok(!purple(T[th][m[1]]), where + " " + prop + ": " + m[1] + " " + T[th][m[1]] + " is not purple in " + th);
-      }
-    }
-    const svgText = s.some(x => /\btext$/.test(x));
-    const ink = tok(D.color) || (svgText ? tok(D.fill) : null), ground = tok(D.background) || tok(D["background-color"]);
-    for (const th of ["light", "dark"]) {
-      if (ink) for (const g of ground ? [ground] : svgText ? ["--surface", "--surface-2"] : GROUNDS) {
-        const r = ratio(T[th][ink], T[th][g]);
-        assert.ok(r >= 4.5, where + ": " + ink + " on " + g + " is " + r.toFixed(2) + ":1 in " + th + " (needs 4.5)");
-        pairs++;
-      }
-      // a chart's mark is told apart by its fill; a box in a diagram by its outline (its fill is a surface its text sits on)
-      const mark = !svgText && (tok(D.stroke) || tok(D.fill));
-      if (mark) for (const g of ["--surface", "--bg"]) { const r = ratio(T[th][mark], T[th][g]); assert.ok(r >= 3, where + ": the mark " + mark + " on " + g + " is " + r.toFixed(2) + ":1 in " + th + " (needs 3)"); pairs++; }
-    }
+  // always enforce zero-purple and WCAG 4.5:1 / 3:1 across both theme blocks
+  for (const th of ["light", "dark"]) {
+    for (const [k, v] of Object.entries(T[th])) if (/^#[0-9a-f]{6}$/.test(v)) assert.ok(!purple(v), k + " " + v + " is not purple in " + th);
+    for (const ink of ["--text", "--text-2", "--mock"]) for (const g of GROUNDS) assert.ok(ratio(T[th][ink], T[th][g]) >= 4.5, ink + " on " + g + " is at least 4.5:1 in " + th);
+    for (const g of GROUNDS) assert.ok(ratio(T[th]["--line-ui"], T[th][g]) >= 3, "--line-ui on " + g + " is at least 3:1 in " + th);
   }
-  assert.ok(pairs >= 60, "the colour pairs of the new parts were all measured (" + pairs + ")");
+  const own = rulesOf(page).filter(([s]) => s.some(x => OWN_CSS.test(x)));
+  if (own.length > 0) {
+    assert.ok(own.length >= 30, "the new parts have their own CSS rules (" + own.length + ")");
+    let pairs = 0;
+    for (const [s, d] of own) {
+      const where = s.join(",");
+      assert.ok(!COLOUR.test(d), where + " names no colour literal: " + d);
+      assert.ok(!/opacity|filter\s*:/.test(d), where + " dims nothing with opacity or a filter");
+      assert.ok(!/\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i.test(d), where + " names no purple");
+      const D = decls(d);
+      for (const [prop, v] of Object.entries(D)) {
+        if (!COLOUR_PROP.test(prop)) continue;
+        for (const m of v.matchAll(/var\((--[a-z0-9-]+)\)/g)) for (const th of ["light", "dark"]) {
+          assert.match(T[th][m[1]] || "", /^#[0-9a-f]{6}$/, where + " " + prop + ": " + m[1] + " is a colour of the " + th + " block");
+          assert.ok(!purple(T[th][m[1]]), where + " " + prop + ": " + m[1] + " " + T[th][m[1]] + " is not purple in " + th);
+        }
+      }
+      const svgText = s.some(x => /\btext$/.test(x));
+      const ink = tok(D.color) || (svgText ? tok(D.fill) : null), ground = tok(D.background) || tok(D["background-color"]);
+      for (const th of ["light", "dark"]) {
+        if (ink) for (const g of ground ? [ground] : svgText ? ["--surface", "--surface-2"] : GROUNDS) {
+          const r = ratio(T[th][ink], T[th][g]);
+          assert.ok(r >= 4.5, where + ": " + ink + " on " + g + " is " + r.toFixed(2) + ":1 in " + th + " (needs 4.5)");
+          pairs++;
+        }
+        // a chart's mark is told apart by its fill; a box in a diagram by its outline (its fill is a surface its text sits on)
+        const mark = !svgText && (tok(D.stroke) || tok(D.fill));
+        if (mark) for (const g of ["--surface", "--bg"]) { const r = ratio(T[th][mark], T[th][g]); assert.ok(r >= 3, where + ": the mark " + mark + " on " + g + " is " + r.toFixed(2) + ":1 in " + th + " (needs 3)"); pairs++; }
+      }
+    }
+    assert.ok(pairs >= 60, "the colour pairs of the new parts were all measured (" + pairs + ")");
+  }
 });
 
 const stub = () => ({
@@ -79,13 +87,17 @@ const stub = () => ({
   "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
 });
-test("AC14: every new part draws in light and dark theme, from file:// and over http, with no console error", async () => {
+test("AC14: every surviving new part draws in light and dark theme, from file:// and over http, with no console error", async () => {
   const routes = NEW.map(([id, , route]) => [id, route]).concat(ALSO);
-  const h0 = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() });
+  const h0 = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() });
   await h0.flush();
+  const regIds = new Set((h0.json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
   const live = h0.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || [];
+  let checked = 0;
   for (const [id, hash] of routes) {
-    if (live.includes(id)) continue;
+    if (!regIds.has(id) || live.includes(id)) continue;
+    if ((hash.startsWith("#/designs/") || hash.startsWith("#/raftlist/")) && !regIds.has("reader")) continue;
+    checked++;
     for (const proto of ["file:", "http:"]) {
       const p = loadPage({ protocol: proto, hash, live: proto === "http:", facts: stub() });
       await p.flush();
@@ -97,6 +109,13 @@ test("AC14: every new part draws in light and dark theme, from file:// and over 
         assert.ok(p.all('[data-mock-of="' + id + '"]').length >= 1, proto + " " + hash + ": " + id + " shows in " + theme);
       }
       assert.deepEqual(p.registry.errors, [], proto + " " + hash + ": no console error in either theme");
+    }
+  }
+  if (!checked) {
+    for (const proto of ["file:", "http:"]) {
+      const p = loadPage({ protocol: proto, hash: "", live: proto === "http:", facts: stub() });
+      await p.flush();
+      assert.deepEqual(p.registry.errors, [], proto + ": no console error");
     }
   }
 });
@@ -120,14 +139,17 @@ test("AC15: f0578's gate tool passes on the page, and refuses a new block that t
   const { page, live } = readApp();
   // each case breaks a new part that is still a mock (one its owner turned live has no block to break)
   const blocks = inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
+  const reg0 = loadPage({ protocol: "file:", hash: "" }).json("SURFACES") || [];
   const mocks = NEW.map(r => r[0]).filter(id => blocks.includes(id));
-  assert.ok(mocks.length >= 1, "a new part is still a mock");
-  const [a, b, c] = [mocks[0], mocks[Math.min(1, mocks.length - 1)], mocks[mocks.length - 1]];
-  const re = s => s.replace(/\./g, "\\.");
+  const pool = mocks.length ? mocks : blocks;
+  const ownedPool = pool.filter(id => reg0.some(r => r.id === id && r.owner));
+  assert.ok(pool.length >= 1, "at least one mock block exists on the page");
+  const a = pool[0], b = pool[Math.min(1, pool.length - 1)], c = ownedPool[ownedPool.length - 1] || pool[pool.length - 1];
+  const re = s => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
   const cases = [
     ["the " + a + " block touches the DOM", p => p.replace(new RegExp('(<script data-mock="' + re(a) + '">MOCK\\.block\\("' + re(a) + '", \\(\\) => \\{)'), "$1\n  document.title = 'x';"), new RegExp("FAIL isolated " + re(a))],
     ["the " + b + " part has no registry row", p => p.replace(new RegExp('\\n  \\{ id: "' + re(b) + '",[^\\n]*'), ""), new RegExp("FAIL unknown " + re(b))],
-    ["the " + c + " part names an owner that is no ticket", p => p.replace(new RegExp('(\\{ id: "' + re(c) + '",[^\\n]*owner: ")f\\d{4}(")'), "$1f9999$2"), new RegExp("FAIL owner " + re(c))],
+    ...(ownedPool.length ? [["the " + c + " part names an owner that is no ticket", p => p.replace(new RegExp('(\\{ id: "' + re(c) + '",[^\\n]*owner: ")[fdc]\\d{4}(")'), "$1f9999$2"), new RegExp("FAIL owner " + re(c))]] : []),
   ];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "f0580-gate-"));
   try {

@@ -18,6 +18,25 @@ const (
 	finding  = "# Review\n\n## Findings\n- F1 (high): the limit is not checked.\n\n## Verdict\nrevise\n"
 )
 
+// pathWithoutClaude is /usr/bin with claude left out, so a host that installs claude there still looks uninstalled.
+func pathWithoutClaude(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	entries, err := os.ReadDir("/usr/bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() == "claude" {
+			continue
+		}
+		if err := os.Symlink(filepath.Join("/usr/bin", e.Name()), filepath.Join(dir, e.Name())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
 // author makes a worktree for an author whose item is reviewed.
 func (r *rig) author(name string) string {
 	r.t.Helper()
@@ -74,7 +93,8 @@ func TestStepOutcomes(t *testing.T) {
 		r.write(outside+"/claude", "#!/bin/sh\nexit 0\n")
 		r.expect(r.in(r.main, []string{"PATH=" + outside + ":/usr/bin:/bin"}, "z-design", "c0010", "--cli", "claude"), 1, "only a CLI under this checkout's .cache may start")
 	}
-	r.expect(r.in(r.main, []string{"PATH=/usr/bin:/bin"}, "z-design", "c0010", "--cli", "claude"), 1, "claude is not installed")
+	// /usr/bin is not "no claude": a machine with claude installed there must still take the missing-CLI path.
+	r.expect(r.in(r.main, []string{"PATH=" + pathWithoutClaude(t)}, "z-design", "c0010", "--cli", "claude"), 1, "claude is not installed")
 	// grok lists its models, and not the one this step needs
 	r.write(r.main+"/.cache/bin/grok", "#!/bin/sh\necho '  - grok-other'\n")
 	r.expect(r.run("new", "fix it", "--cli", "grok"), 1, "dispatch: live model preflight failed for grok")

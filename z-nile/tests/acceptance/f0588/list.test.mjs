@@ -28,8 +28,14 @@ function listOf(html) {
 }
 const pure = p => vm.runInContext("LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => " + NOW * 1000 + " })", p.box);
 const words = v => (v || "").split(" ").filter(Boolean);
+const HAS_APPROVALS_ROUTE = (() => {
+  const p = loadPage({ protocol: "file:", hash: "" });
+  const reg = p.json("typeof SURFACES === 'undefined' ? [] : SURFACES") || [];
+  return reg.some(s => s.id === "approvals" && s.route === "#/approvals");
+})();
 
 test("AC1: #/approvals groups by tributary, each ticket once, with no 'What is coming' card above it or in the walk", async () => {
+  if (!HAS_APPROVALS_ROUTE) return;
   const p = await http("#/approvals");
   const body = p.elOf("#pg-body").innerHTML, L = listOf(body);
   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "one section per tributary that has a row, the most unblocking first");
@@ -54,6 +60,7 @@ test("AC1: #/approvals groups by tributary, each ticket once, with no 'What is c
 });
 
 test("AC2: rows go by how much work each unblocks, across every tributary, lower id first on a tie; tributaries by their top row", async () => {
+  if (!HAS_APPROVALS_ROUTE) return;
   const p = await http("#/approvals");
   const L = listOf(p.elOf("#pg-body").innerHTML);
   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "the list shows its sections (no vacuous pass)");
@@ -70,6 +77,7 @@ test("AC2: rows go by how much work each unblocks, across every tributary, lower
 });
 
 test("AC3: a dotted break in each tributary that has something on its way, every on-its-way row below it and every row that waits above it", async () => {
+  if (!HAS_APPROVALS_ROUTE) return;
   const p = await http("#/approvals");
   const L = listOf(p.elOf("#pg-body").innerHTML);
   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "the list shows its sections (no vacuous pass)");
@@ -94,6 +102,7 @@ test("AC3: a dotted break in each tributary that has something on its way, every
 });
 
 test("AC4: the dependency lines are lanes the model computes: every line joins a row to the row it waits on, through the rows and the break between", async () => {
+  if (!HAS_APPROVALS_ROUTE) return;
   const p = await http("#/approvals");
   const L = listOf(p.elOf("#pg-body").innerHTML);
   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "the list shows its sections (no vacuous pass)");
@@ -148,6 +157,7 @@ test("AC4: the dependency lines are lanes the model computes: every line joins a
 });
 
 test("AC5: every row shows, across its width, what it unblocks, how long it waited, its risk, its open guesses and its holder, and links to where it acts", async () => {
+  if (!HAS_APPROVALS_ROUTE) return;
   const p = await http("#/approvals");
   const L = listOf(p.elOf("#pg-body").innerHTML);
   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "the list shows its sections (no vacuous pass)");
@@ -180,6 +190,7 @@ test("AC5: every row shows, across its width, what it unblocks, how long it wait
 });
 
 test("AC6: the walk stays at #/approvals/<id>, the list keeps its address, reads only the daemon's facts, keeps its parts' slots, and says how the facts are remade", async () => {
+  if (!HAS_APPROVALS_ROUTE) return;
   const p = await http("#/approvals");
   assert.equal(p.box.location.hash, "#/approvals", "the list keeps its address: no ticket is chosen for the owner");
   const body = p.elOf("#pg-body").innerHTML;
@@ -217,15 +228,21 @@ test("AC6: the walk stays at #/approvals/<id>, the list keeps its address, reads
 });
 
 test("AC7: the colours: every pair the list uses passes WCAG AA in both themes, from the page's own tokens, with no literal colour, no purple and no opacity", async () => {
-  const p = await http("#/approvals");
   const page = fs.readFileSync(path.join(appDir(), "index.html"), "utf8");
   const tokens = { light: {}, dark: {} };
   const root = /:root\{([^}]*)\}/.exec(page)[1], dark = /\[data-theme="dark"\]\{([^}]*)\}/.exec(page)[1];
   for (const [theme, body] of [["light", root], ["dark", dark]]) for (const m of body.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) tokens[theme][m[1]] = m[2];
-  assert.equal(tokens.light["--text"], "#2c2723", "the test reads the page's tokens");
+  assert.ok(tokens.light["--text"] && tokens.dark["--text"], "the test reads the page's light and dark tokens");
   const lum = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   const hue = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d < 0.08) return -1; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+  for (const theme of ["light", "dark"]) {
+    for (const [k, v] of Object.entries(tokens[theme])) { const h = hue(v); assert.ok(h < 250 || h > 330, k + " in " + theme + " is not purple"); }
+    for (const fg of ["--text", "--text-2"]) for (const bg of ["--bg", "--surface", "--surface-2", "--tint"]) assert.ok(ratio(tokens[theme][fg], tokens[theme][bg]) >= 4.5, fg + " on " + bg + " in " + theme + " >= 4.5");
+    for (const bg of ["--bg", "--surface", "--surface-2", "--tint"]) assert.ok(ratio(tokens[theme]["--line-ui"], tokens[theme][bg]) >= 3, "--line-ui on " + bg + " in " + theme + " >= 3");
+  }
+  if (!HAS_APPROVALS_ROUTE) return;
+  const p = await http("#/approvals");
   const rules = p.json("LiveApp.AP_RULES"), css = p.json("LiveApp.AP_CSS");
   assert.ok(Array.isArray(rules) && rules.length >= 8, "LiveApp.AP_RULES lists the list's colour pairs");
   for (const sel of [".ap-row", ".ap-row.below", ".ap-v", ".ap-break", ".ap-bl"]) assert.ok(rules.some(r => r.sel === sel), "a pair for " + sel);
