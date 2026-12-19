@@ -47,3 +47,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-19 23:26	1 spec	0	0	test			29.659	5.913		29.659	tokens,ai
 2026-12-19 23:26	267 specs	0	0	test			33.709	4.877		33.709	tokens,ai
 2026-12-19 23:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 23:27	R0142: update trace.md Commit SHA after finish	0	0	code-review							tokens,wall,cpu,ai
