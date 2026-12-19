@@ -468,6 +468,7 @@ func (n *net) repairAndPush(ctx context.Context, output, head string) (bool, err
 		return false, err
 	}
 	var names []string // every failing spec, as its file where that is known
+	var missed []missEntry
 	extended, covered := false, false
 	for _, named := range watchmap.FailingSpecs(output) {
 		spec := n.specAt(reg, named)
@@ -494,16 +495,17 @@ func (n *net) repairAndPush(ctx context.Context, output, head string) (bool, err
 		extended = true
 		if len(added) > 0 {
 			fmt.Fprintf(n.out, "watch-net: %s now watches %s from %s\n", spec, strings.Join(added, " "), commit)
-			d := missDefect(spec, commit, added)
-			if len(docsNaming(ctx, n.wt, d.slug)) > 0 {
-				fmt.Fprintf(n.out, "watch-net: defect %s already exists\n", d.slug)
-				covered = true
-			} else if err := n.write(ctx, d); err != nil {
-				return false, err
-			}
+			missed = append(missed, missEntry{spec: spec, sources: added})
 		} else {
 			fmt.Fprintf(n.out, "watch-net: %s pruned missing entries from its watch file\n", spec)
 			covered = true
+		}
+	}
+	if len(missed) > 0 {
+		if openChore(ctx, n.wt, mapMiss) {
+			fmt.Fprintf(n.out, "watch-net: chore %s is already open\n", mapMiss)
+		} else if err := n.write(ctx, missChore(missed, commit)); err != nil {
+			return false, err
 		}
 	}
 	red, open := false, covered && openDefect(ctx, n.wt, suiteRed)
