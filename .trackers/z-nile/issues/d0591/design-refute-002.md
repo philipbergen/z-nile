@@ -1,0 +1,4 @@
+# Design refute 002
+
+- F1: fixed: Updated `acceptance/ac4_paused_main_test.go` so the chain-mode `retry` assertion expects `dispatch.ExitFailure`, `"z-design on claude: ok (done)"`, `"still new on origin/main"`, `len(r.drove) == 2`, and `st.Outcome == dispatch.OutcomeOK` (keeping `cmd/dispatch/chain.go:211` and the `c0594` golden unchanged); consequences: none.
+- F2: fixed: Updated `acceptance/ac3_network_retry_test.go` Part 2 to run in chain mode (`r.run("c0010", "--cli", "claude")`), asserting `dispatch.ExitFailure`, `"NETWORK:"`, `"transient network error"`, `"rerun ./zn dispatch c0010"`, and `st.Mode == modeChain && st.Outcome == dispatch.OutcomeNetwork && st.Step == "z-design"`, so Part 3's plain chain run bypasses `cmd/dispatch/chain.go:208` and genuinely requires `top()` to clear `OutcomeNetwork`; consequences: none.
