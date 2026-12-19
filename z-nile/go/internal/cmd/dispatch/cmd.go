@@ -24,6 +24,7 @@ import (
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
+	"znile/internal/mergetrain"
 	"znile/internal/modelstep"
 	"znile/internal/plumbing"
 	"znile/internal/proc"
@@ -46,6 +47,9 @@ type Deps struct {
 	GH      string // the real gh
 	SameRun func(modelstep.Identity) bool
 	Kill    func(pgid int)
+	// LandLimit bounds the ./zn done that lands a run at its gate: above every limit the merge train puts on a slot, so the train
+	// ends a slot and zn done rolls its worktree back before the dispatcher would stop it.
+	LandLimit time.Duration
 }
 
 func (d Deps) withDefaults() Deps {
@@ -63,6 +67,9 @@ func (d Deps) withDefaults() Deps {
 	}
 	if d.Kill == nil {
 		d.Kill = func(pgid int) { _ = proc.KillGroup(pgid, 0) }
+	}
+	if d.LandLimit <= 0 {
+		d.LandLimit = mergetrain.DefaultSlotLifetime + 30*time.Minute
 	}
 	return d
 }

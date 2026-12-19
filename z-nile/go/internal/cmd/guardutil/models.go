@@ -35,7 +35,7 @@ var (
 		"agy":    {"agy-cli"},
 	}
 
-	Gates      = []string{"prep", "raft"}
+	Gates      = []string{"prep", "raft", "run"}
 	Aliases    = []string{"xlight", "light", "heavy", "ultra"}
 	Activities = []string{
 		"idea", "idea-challenge", "design", "design-review",
@@ -869,7 +869,7 @@ func Parse(text, path string) (ModelsLayer, error) {
 					for _, g := range arr {
 						gs, ok := g.(string)
 						if !ok || !slices.Contains(Gates, gs) {
-							return ModelsLayer{}, fmt.Errorf("%s: dispatch.auto_merge names %v: the dispatcher may merge only %s (the run's PR is a human's)", path, g, strings.Join(Gates, ", "))
+							return ModelsLayer{}, fmt.Errorf("%s: dispatch.auto_merge names %v: the dispatcher may merge only %s", path, g, strings.Join(Gates, ", "))
 						}
 						gates = append(gates, gs)
 					}

@@ -66,7 +66,23 @@ func TestNextAction(t *testing.T) {
 		{"raft not prepared", raft(func(f *Facts) { f.Where, f.Status = "backlog", "new" }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "z-raft prepares it first"}},
 		{"raft runs", raft(func(*Facts) {}), Action{Kind: ActionKindStep, Step: "z-run", Target: "R0010"}},
 		{"raft's draft runs on", raft(func(f *Facts) { f.PR = pr(9, func(p *PR) { p.Draft = true }) }), Action{Kind: ActionKindStep, Step: "z-run", Target: "R0010"}},
-		{"implementation is a person's", raft(func(f *Facts) { f.PR = pr(9, nil); f.AutoMerge = append(f.AutoMerge, GateRun) }), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GateRun, PR: 9, Why: "a human's to merge"}},
+		{"implementation is a person's", raft(func(f *Facts) { f.PR = pr(9, nil) }), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GateRun, PR: 9, Why: "a human's to land (auto_merge does not name run)"}},
+		{"implementation lands under auto_merge run", raft(func(f *Facts) { f.PR = pr(9, nil); f.AutoMerge = append(f.AutoMerge, GateRun) }), Action{Kind: ActionKindMerge, Gate: GateRun, PR: 9, Target: "R0010", Head: "abc"}},
+		{"a draft top layer after z-code lands under run", raft(func(f *Facts) {
+			f.PR, f.Last = pr(9, func(p *PR) { p.Draft = true }), &LastStep{"z-run", OutcomeOK}
+			f.AutoMerge = append(f.AutoMerge, GateRun)
+		}), Action{Kind: ActionKindMerge, Gate: GateRun, PR: 9, Target: "R0010", Head: "abc"}},
+		{"a draft top layer after z-code without run is a person's", raft(func(f *Facts) {
+			f.PR, f.Last = pr(9, func(p *PR) { p.Draft = true }), &LastStep{"z-run", OutcomeOK}
+		}), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GateRun, PR: 9, Why: "a human's to land"}},
+		{"a draft top layer before z-code gets z-code", raft(func(f *Facts) {
+			f.PR = pr(9, func(p *PR) { p.Draft = true })
+			f.AutoMerge = append(f.AutoMerge, GateRun)
+		}), Action{Kind: ActionKindStep, Step: "z-run", Target: "R0010"}},
+		{"a red run PR stops under run", raft(func(f *Facts) {
+			f.PR = pr(9, func(p *PR) { p.Green = false })
+			f.AutoMerge = append(f.AutoMerge, GateRun)
+		}), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GateRun, PR: 9, Why: "waits for green CI"}},
 		{"done raft flushes", raft(func(f *Facts) { f.Where = "done" }), Action{Kind: ActionKindStop, Step: StepFlush, Code: ExitDone, Why: "R0010 is done"}},
 		{"questions first", raft(func(f *Facts) { f.Questions, f.Where = true, "done" }), Action{Kind: ActionKindStop, Code: ExitUser, Why: "questions.md"}},
 		{"questions before a tripwire", raft(func(f *Facts) { f.Questions, f.Last = true, &LastStep{"z-run", OutcomeTripwire} }), Action{Kind: ActionKindStop, Code: ExitUser, Why: "questions.md"}},
@@ -83,7 +99,7 @@ func TestNextAction(t *testing.T) {
 		{"design opened no PR", issue(func(f *Facts) { f.Status, f.OwnClaim, f.Last = "preparing", true, &LastStep{"z-design", OutcomeOK} }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "without opening"}},
 		{"ready moved no raft", raft(func(f *Facts) { f.Where, f.Status, f.Last = "backlog", "prepared", &LastStep{"z-ready", OutcomeOK} }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "is not active"}},
 		{"ready made no raft", issue(func(f *Facts) { prepared(f); f.Last = &LastStep{"z-ready", OutcomeOK} }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "has no raft"}},
-		{"run left a draft", raft(func(f *Facts) { f.Last = &LastStep{"z-run", OutcomeOK} }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "still a draft"}},
+		{"run left no pull request", raft(func(f *Facts) { f.Last = &LastStep{"z-run", OutcomeOK} }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "has no open pull request"}},
 	}
 	for _, row := range rows {
 		got := Next(row.facts)
@@ -176,9 +192,10 @@ func TestMovedNothing(t *testing.T) {
 		{"raft-plan", "in no raft", Facts{Kind: "issue"}, map[string]func(*Facts){"planned": func(f *Facts) { f.LocalRaft = "R0010" }}},
 		{"z-ready", "is not active", Facts{Kind: "raft", Where: "backlog"}, map[string]func(*Facts){"active": func(f *Facts) { f.Where = "active" }}},
 		{"z-ready", "has no raft", Facts{Kind: "issue"}, map[string]func(*Facts){"a raft": func(f *Facts) { f.Kind = "raft" }, "in one": func(f *Facts) { f.Raft = "R0010" }}},
-		{"z-run", "still a draft", Facts{Kind: "raft", Where: "active"}, map[string]func(*Facts){
-			"an issue": func(f *Facts) { f.Kind = "issue" }, "done": func(f *Facts) { f.Where = "done" }, "out of draft": func(f *Facts) { f.PR = pr(9, nil) }}},
-		{"z-run", "still a draft", Facts{Kind: "raft", Where: "active", PR: &PR{Draft: true}}, nil},
+		{"z-run", "has no open pull request", Facts{Kind: "raft", Where: "active"}, map[string]func(*Facts){
+			"an issue": func(f *Facts) { f.Kind = "issue" }, "done": func(f *Facts) { f.Where = "done" }, "an open PR": func(f *Facts) { f.PR = pr(9, nil) },
+			"an open draft": func(f *Facts) { f.PR = pr(9, func(p *PR) { p.Draft = true }) }}},
+		{"z-run", "has no open pull request", Facts{Kind: "raft", Where: "active", PR: &PR{State: "CLOSED"}}, nil},
 	}
 	for _, row := range rows {
 		if got := movedNothing(row.facts, row.done); !strings.Contains(got, row.why) {

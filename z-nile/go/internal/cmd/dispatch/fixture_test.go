@@ -117,6 +117,7 @@ type rig struct {
 	killed                    []int
 	ids                       atomic.Int64
 	now                       func() time.Time
+	landLimit                 time.Duration // Deps.LandLimit, 0 for its default
 }
 
 // rigRewrite are the files of a built rig that name its folders by absolute path: newRig's git steps leave them so.
@@ -268,8 +269,9 @@ func (r *rig) deps() Deps {
 			}
 			return res, ""
 		},
-		GH:   r.gh + "/gh",
-		Kill: func(pgid int) { r.killed = append(r.killed, pgid) },
+		GH:        r.gh + "/gh",
+		Kill:      func(pgid int) { r.killed = append(r.killed, pgid) },
+		LandLimit: r.landLimit,
 	}
 }
 

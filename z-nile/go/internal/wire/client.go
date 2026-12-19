@@ -22,6 +22,10 @@ var ErrForeign = errors.New("the socket file is owned by another user")
 
 const dialBudget = 2 * time.Second
 
+// trainPatience is how long a train-enqueue stream may last: a slot's lifetime (mergetrain.DefaultSlotLifetime), after
+// which the train ends it.
+const trainPatience = 2 * time.Hour
+
 // pause is the wait between two dial attempts. It is a variable only so that the package's own tests can replace
 // it with a synchronisation point (export_test.go); nothing else changes it.
 var pause = func() { time.Sleep(10 * time.Millisecond) }
@@ -124,6 +128,12 @@ func Call(conn net.Conn, r live.Request, patience time.Duration, onLine func([]b
 		switch {
 		case probe.End != "":
 			res.End = probe.End
+			// a train stream's end line says why it ended: the caller reads it as any other line
+			if r.Op == "train-enqueue" && onLine != nil {
+				if err := onLine(line); err != nil {
+					return res, err
+				}
+			}
 			return res, nil
 		case probe.OK != nil:
 			if err := json.Unmarshal(line, &res.Reply); err != nil {
@@ -152,6 +162,9 @@ func Patience(r live.Request) time.Duration {
 	}
 	if r.Op == "wait" || (r.Op == "events" && r.Follow) {
 		return timeout(r) + ioTimeout
+	}
+	if r.Op == "train-enqueue" {
+		return trainPatience + ioTimeout
 	}
 	return ioTimeout * 2
 }

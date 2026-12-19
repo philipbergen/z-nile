@@ -619,9 +619,117 @@ printf '{"number":7,"state":"MERGED","mergeCommit":{"oid":"%%s"}}' $new > %s/vie
 			rafts + "active/R0013/R0013.md": raftDoc("R0013", "active-sunny-heron-crimson", "c0012"), items + "active/c0012/c0012.md": issueDoc("c0012", "active-jolly-indigo-mellow", "R0013", "ready")})
 		r.onGitHub()
 		view(r, strings.Repeat("a", 40), green)
-		r.expect(r.run("R0013", "--cli", "claude"), 4, "stop: ")
+		r.expect(r.run("R0013", "--cli", "claude"), 4, "stop: ", "human")
+		if log := r.read(r.gh + "/log"); strings.Contains(log, "pr merge") || !strings.Contains(log, "pr view R0013/1/c0012 ") {
+			t.Errorf("a run's pull request is its top layer's, and is never merged on GitHub:\n%s", log)
+		}
+	})
+}
+
+const runLayer = "R0013/1/c0012"
+
+// runGateRig is a rig whose raft R0013 is active, delivered by z-code (state.json), with auto_merge naming run, its top
+// layer pushed and held by the worktree .worktree/R0013, and GitHub reporting that layer's draft pull request #7 at its tip.
+// The worktree's ./zn notes every call; a pinned done runs $ZN_LOG.bind when it is there, then fails, or outlives the limit
+// when $ZN_LOG.hang is there.
+func runGateRig(t *testing.T) (*rig, string) {
+	t.Helper()
+	const layer = runLayer
+	models := strings.Replace(modelsText, `["prep"]`, `["prep", "raft", "run"]`, 1)
+	r := newRig(t, map[string]string{".models.toml": models,
+		rafts + "R0013/R0013.md": "-", rafts + "R0013/check.sh": "-", items + "c0012/c0012.md": "-", items + "c0012/check.sh": "-",
+		rafts + "active/R0013/R0013.md": raftDoc("R0013", "active-sunny-heron-crimson", "c0012"), items + "active/c0012/c0012.md": issueDoc("c0012", "active-jolly-indigo-mellow", "R0013", "ready")})
+	r.landLimit = 10 * time.Second                                                         // only a done told to hang ($ZN_LOG.hang) waits it out
+	r.environ = modelstep.WithEnv(r.environ, map[string]string{"ZN_BOUNDED_DEADLINE": ""}) // the test's own ./zn run marker; the landing adds none
+	wt := r.main + "/.worktree/R0013"
+	r.git(r.main, "worktree", "add", "-q", "-b", layer, wt, "origin/main")
+	r.git(wt, "commit", "-q", "--allow-empty", "-m", "the layer's work")
+	r.git(wt, "push", "-q", "origin", layer)
+	head := r.git(wt, "rev-parse", "HEAD")
+	// this worktree's ./zn: a pinned done runs $ZN_LOG.bind when it is there and says its last line, then outlives the limit when
+	// $ZN_LOG.hang is there and fails at once otherwise; any other call succeeds
+	r.write(wt+"/zn", "#!/bin/sh\necho \"$* dispatch=${ZN_DISPATCH:-}${ZN_BOUNDED_DEADLINE:+ deadline}\" >> \"$ZN_LOG\"\n"+
+		"if [ \"$1 $3\" = \"done --match-head\" ]; then\n  [ ! -f \"$ZN_LOG.bind\" ] || sh \"$ZN_LOG.bind\" || exit 9\n  echo 'train: pushing'\n"+
+		"  [ ! -f \"$ZN_LOG.hang\" ] || exec sleep 60\n  exit 1\nfi\n")
+	r.onGitHub()
+	r.git(wt, "config", "url."+r.origin+".insteadOf", "https://github.com/someone/something.git")
+	r.write(r.gh+"/view", `{"number":7,"state":"OPEN","isDraft":true,"mergeable":"MERGEABLE","statusCheckRollup":[{"conclusion":"SUCCESS"}],"headRefOid":"`+head+`"}`)
+	st := blank("R0013", r.home("R0013")) // z-code delivered the raft and stopped at Phase 5
+	st.Mode, st.Step, st.Outcome = modeChain, "z-run", dispatch.OutcomeOK
+	st.History = []Attempt{{Step: "z-run", Outcome: dispatch.OutcomeOK}}
+	if err := save(st); err != nil {
+		t.Fatal(err)
+	}
+	return r, head
+}
+
+// f0619: the run PR is the top layer's that origin holds, also when that layer is an emergent member's, which the raft document's
+// issues: does not list.
+func TestRunGateEmergentTopLayer(t *testing.T) {
+	t.Parallel()
+	r, _ := runGateRig(t)
+	wt := r.main + "/.worktree/R0013"
+	r.git(wt, "switch", "-q", "-c", "R0013/2/d0020")
+	r.git(wt, "commit", "-q", "--allow-empty", "-m", "tracker: start R0013")
+	r.git(wt, "push", "-q", "origin", "R0013/2/d0020")
+	head := r.git(wt, "rev-parse", "HEAD")
+	r.write(r.gh+"/view", `{"number":8,"state":"OPEN","isDraft":true,"mergeable":"MERGEABLE","statusCheckRollup":[{"conclusion":"SUCCESS"}],"headRefOid":"`+head+`"}`)
+	r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "./zn done R0013 --match-head "+head+" did not land")
+	if log := r.read(r.gh + "/log"); !strings.Contains(log, "pr view R0013/2/d0020 ") || strings.Contains(log, "pr view "+runLayer+" ") {
+		t.Errorf("the run PR is the emergent top layer's:\n%s", log)
+	}
+	if log := r.read(r.znLog); !strings.Contains(log, "done R0013 --match-head "+head+" ") {
+		t.Errorf("the landing was not pinned to the top layer's head:\n%s", log)
+	}
+}
+
+// f0619: the dispatcher judges a run PR by its top layer on origin: a layer pushed past the head GitHub reports stops the
+// chain at the gate, naming the move, before any ./zn done starts.
+func TestRunGateLayerMoved(t *testing.T) {
+	t.Parallel()
+	r, head := runGateRig(t)
+	r.git(r.main+"/.worktree/R0013", "commit", "-q", "--allow-empty", "-m", "a later commit")
+	r.git(r.main+"/.worktree/R0013", "push", "-q", "origin", runLayer)
+	moved := r.git(r.main+"/.worktree/R0013", "rev-parse", "HEAD")
+	r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "a layer moved since the PR was judged: "+runLayer+" is "+moved+", the PR head "+head)
+	if log := r.read(r.znLog); strings.Contains(log, "done R0013") {
+		t.Errorf("./zn done ran for a moved layer:\n%s", log)
+	}
+}
+
+// f0619: a run lands at its gate only through ./zn done <R-id> --match-head <head> in the worktree on the top layer, under Deps.LandLimit.
+// Done's exit is never the answer: a raft bound on main after a failed done is finished with one more ./zn done, and a done the limit
+// stops with nothing bound stops at the gate, naming the limit and how to put the worktree back.
+func TestRunGateLandingLimit(t *testing.T) {
+	t.Parallel()
+	const layer = runLayer
+	t.Run("not bound: it stops at the gate", func(t *testing.T) {
+		t.Parallel()
+		r, head := runGateRig(t)
+		r.write(r.znLog+".hang", "")
+		before := r.git(r.origin, "rev-parse", "main")
+		r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "./zn done R0013 --match-head "+head+" did not land: ", "; main unchanged",
+			"it was stopped after 10s", "git -C "+r.main+"/.worktree/R0013 switch "+layer)
+		if log := r.read(r.znLog); !strings.Contains(log, "done R0013 --match-head "+head+" dispatch=\n") || strings.Contains(log, "done R0013 dispatch=") {
+			t.Errorf("the landing ran once, pinned, with ZN_DISPATCH cleared and no ZN_BOUNDED_DEADLINE (final-review-001 F2), and nothing finished it:\n%s", log)
+		}
+		if r.git(r.origin, "rev-parse", "main") != before || strings.Contains(r.read(r.gh+"/log"), "pr merge") {
+			t.Error("main moved, or the run was merged on GitHub")
+		}
+	})
+	t.Run("bound: it is finished", func(t *testing.T) {
+		t.Parallel()
+		r, head := runGateRig(t)
+		r.write(r.znLog+".bind", "cd '"+r.other+"' && git fetch -q origin && git checkout -q --detach origin/main && mkdir -p .trackers/z-nile/rafts/done && "+
+			"git mv .trackers/z-nile/rafts/active/R0013 .trackers/z-nile/rafts/done/R0013 && git commit -q -m 'R0013: bind R0013/1/c0012' && git push -q origin HEAD:main\n")
+		got := r.run("R0013", "--cli", "claude")
+		bind := r.git(r.origin, "rev-parse", "main")
+		r.expect(got, dispatch.ExitDone, "R0013 is bound on main as "+bind+" although ./zn done exited 1 (train: pushing): finishing it")
+		if log := r.read(r.znLog); !strings.Contains(log, "done R0013 --match-head "+head+" dispatch=\ndone R0013 dispatch=\n") {
+			t.Errorf("a bound raft is finished by one ./zn done R0013 after the pinned one:\n%s", log)
+		}
 		if strings.Contains(r.read(r.gh+"/log"), "pr merge") {
-			t.Error("a run's pull request was merged")
+			t.Error("the run was merged on GitHub")
 		}
 	})
 }

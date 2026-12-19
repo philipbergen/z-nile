@@ -31,6 +31,10 @@ type optsState struct {
 	doneCount, total                           int
 	poolMax, poolPerKey                        int
 	poolIdle, poolScratch                      string
+	bindSHA, tip, forkBase, slot, result, sha  string
+	why, trainLandTimeout, trainVerifyTimeout  string
+	gen                                        int64
+	trainMaxQueue                              int
 }
 
 func (o *optsState) bind(fs *flag.FlagSet) {
@@ -43,12 +47,16 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 		"skill": &o.skill, "done": &o.done, "now": &o.now, "next": &o.next, "status": &o.status,
 		"pool-idle": &o.poolIdle, "pool-scratch": &o.poolScratch,
 		"bus-sync-every": &o.busSyncEvery, "repo-root": &o.repoRoot,
-		"state": &o.state, "channel": &o.channel} {
+		"state": &o.state, "channel": &o.channel, "bind": &o.bindSHA, "tip": &o.tip, "fork-base": &o.forkBase,
+		"slot": &o.slot, "result": &o.result, "sha": &o.sha, "why": &o.why,
+		"train-land-timeout": &o.trainLandTimeout, "train-verify-timeout": &o.trainVerifyTimeout} {
 		fs.StringVar(p, name, "", name)
 	}
 	fs.IntVar(&o.poolMax, "pool-max", 0, "serve: max warm test pool workers (named --dir only)")
 	fs.IntVar(&o.poolPerKey, "pool-per-key", 0, "serve: max warm test pool workers per key (named --dir only)")
 	fs.IntVar(&o.pid, "pid", 0, "pid")
+	fs.Int64Var(&o.gen, "gen", 0, "train-report: the generation of the line answered")
+	fs.IntVar(&o.trainMaxQueue, "train-max-queue", 0, "serve: the merge train's queue bound in slots (named --dir only)")
 	fs.IntVar(&o.doneCount, "done-count", 0, "steps done")
 	fs.IntVar(&o.total, "total", 0, "steps in all")
 	fs.IntVar(&o.round, "round", 0, "round")
@@ -107,6 +115,10 @@ func (o *optsState) request(op, kind, dir string) live.Request {
 	}
 	if op == "events" {
 		r.Kind = o.kind
+	}
+	if strings.HasPrefix(op, "train-") {
+		r.Train = &live.TrainRequest{Root: o.repoRoot, Raft: o.raft, Bind: o.bindSHA, Tip: o.tip, ForkBase: o.forkBase,
+			Slot: o.slot, Gen: o.gen, Result: o.result, SHA: o.sha, Why: o.why}
 	}
 	return r
 }

@@ -18,7 +18,7 @@ import (
 
 func TestHotListFallsBackInCleanDivergedLinkedWorktree(t *testing.T) {
 	t.Parallel()
-	env := gittest.Env(t)
+	env := gittest.Env(t, "ZN_LIVE=") // a live-layer test opts in: the check fence exports ZN_LIVE=off (f0424)
 	tmp := t.TempDir()
 	origin := filepath.Join(tmp, "origin.git")
 	mainDir := filepath.Join(tmp, "main")

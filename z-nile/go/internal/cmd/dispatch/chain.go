@@ -151,20 +151,27 @@ func (d *dispatcher) facts(st *State, id, description string) (dispatch.Facts, e
 	}
 	f.StagedGate, f.StagedID = d.stagedGate(f, o.path)
 	branch := ""
+	if f.Kind == "raft" && f.Where == "active" {
+		branch = d.runBranch(id, o.front["issues"])
+	}
 	switch {
 	case f.Kind == "issue" && (f.Status == "preparing" || (f.Status == "new" && f.OwnClaim)):
 		branch = "prep-" + o.front["slug"]
 	case f.Kind == "issue" && f.Status == "prepared" && f.Raft == "":
 		branch = "raft-" + id
-	case f.Kind == "raft" && f.Where == "active":
-		branch = id + "-" + o.front["slug"]
 	}
 	if branch == "" {
 		return f, nil
 	}
 	f.PR = d.prView(branch)
-	if f.PR == nil || f.PR.State != "OPEN" || f.Kind != "issue" {
+	if f.PR == nil || f.PR.State != "OPEN" {
 		return f, nil
+	}
+	f.PR.Branch = branch
+	if f.Kind == "raft" {
+		var err error
+		f.PR.Judged, err = d.judgeRun(f.PR)
+		return f, err
 	}
 	gate := dispatch.GateRaft
 	if f.Status == "preparing" {
@@ -271,6 +278,9 @@ func (d *dispatcher) chain(st *State, id string, opts options) (int, error) {
 // mergeGate merges a gate's pull request and compares what landed with what was judged. A difference is kept as a step of its own, so the next
 // run reads it and holds.
 func (d *dispatcher) mergeGate(st *State, id string, action dispatch.Action, pr dispatch.PR) (int, error) {
+	if action.Gate == dispatch.GateRun {
+		return d.landRun(id, action, pr)
+	}
 	ok, err := d.merge(st, action.PR, action.Head)
 	if err != nil {
 		return 0, err

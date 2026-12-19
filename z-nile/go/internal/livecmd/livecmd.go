@@ -89,7 +89,7 @@ const (
 	ExitTimeout     = 75
 )
 
-const usageText = "usage: znlive serve|register|beat|claim|release|gone|stop|workers|claims|wait|events|poke|emit|app|progress|session|term|status|shutdown|pool-exec|pool-status|pool-drain|index-list|index-status|index-work|index-snapshot|bus-sync [flags]"
+const usageText = "usage: znlive serve|register|beat|claim|release|gone|stop|workers|claims|wait|events|poke|emit|app|progress|session|term|status|shutdown|pool-exec|pool-status|pool-drain|index-list|index-status|index-work|index-snapshot|bus-sync|train-enqueue|train-report|train-status|train-cancel [flags]"
 
 type limits map[string]int
 
@@ -157,7 +157,8 @@ func RunLive(args []string, opts Options) int {
 		return serve(o, opts)
 	case "register", "beat", "claim", "release", "gone", "stop", "workers", "claims", "wait", "events", "poke",
 		"emit", "app", "status", "shutdown", "progress", "session",
-		"index-list", "index-status", "index-work", "index-snapshot", "bus-sync":
+		"index-list", "index-status", "index-work", "index-snapshot", "bus-sync",
+		"train-enqueue", "train-report", "train-status", "train-cancel":
 		return client(op, kind, o, opts)
 	case "term":
 		return runTerm(o, opts)

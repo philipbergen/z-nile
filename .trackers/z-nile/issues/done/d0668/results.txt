@@ -1,0 +1,7 @@
+z-nile/tests/acceptance/f0617/cli-spend-broker.spec.luau
+z-nile/tests/acceptance/f0617/cli-status-claims.spec.luau
+z-nile/tests/acceptance/f0617/go-hygiene-and-docs.spec.luau
+z-nile/tests/acceptance/f0617/hot-znlive.spec.luau
+z-nile/tests/acceptance/f0617/non-goals-and-guards.spec.luau
+z-nile/tests/acceptance/f0617/statebus.spec.luau
+z-nile/tests/acceptance/f0617/trackerindex.spec.luau

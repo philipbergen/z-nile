@@ -459,6 +459,21 @@ func DoneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface string) bool {
 	return forkBase != mergedOnto && !(forkSurface != "" && curSurface != "" && curSurface == forkSurface)
 }
 
+// DoneGateArgs are the arguments of ./zn done's affected gate on a done tree built on mergedOnto: --base forkBase when
+// the blast radius moved since the fork (DoneNeedsBase); else --base mergedOnto when that is not origin's main (a merge
+// train slot verifies on its predecessor's speculative commit, whose changes are not its own: R0338 final-review-001
+// F4); else none, and the gate diffs against origin/main, which is mergedOnto.
+func DoneGateArgs(forkBase, mergedOnto, originMain, forkSurface, curSurface string) []string {
+	args := []string{"z-nile/check.sh", "--affected"}
+	switch {
+	case DoneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface):
+		return append(args, "--base", forkBase)
+	case mergedOnto != "" && originMain != "" && mergedOnto != originMain:
+		return append(args, "--base", mergedOnto)
+	}
+	return args
+}
+
 // DoneRetry decides the next action after a binding-commit push fails ("failed", "lost", "again", or "moved").
 func DoneRetry(mainMoved bool, attempt int, basesRestored bool) string {
 	if !mainMoved {
