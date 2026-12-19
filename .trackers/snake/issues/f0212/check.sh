@@ -7,8 +7,13 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0212"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: shared arena enforces cap 24, mid-map join at safest tile, leave/slot reuse, resizing only on next map, and idle reset" \
+  lune run tests/run -- "$A/arena.spec.luau"
+check "AC2: winner gets 250 x k total bonus with deterministic tie-break, winner banner text, and top-3 length ranking" \
+  lune run tests/run -- "$A/winner.spec.luau"
+check "AC3: per-player intent validation/rate limiting (unthrottled boost release), dt clamping, and compact snapshots within E6 budget" \
+  lune run tests/run -- "$A/replication.spec.luau"
+check "AC4: server ArenaSession integrates with f0550 Host/Wallet/Remotes and client ArenaHud renders winner banner and top-3 panel" \
+  lune run tests/run -- "$A/adapters.spec.luau"
 
 finish
