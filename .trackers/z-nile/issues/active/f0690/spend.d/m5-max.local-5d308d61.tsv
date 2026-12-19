@@ -30,3 +30,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-19 23:31	R0344: final-refute-001 sha wording	0	0	code-review							tokens,wall,cpu,ai
 2026-12-19 23:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-19 23:32	R0344: update trace.md for round 2	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 23:38	2 specs	0	0	test			34.142	7.352		34.142	tokens,ai
+2026-12-19 23:45	affected	0	0	test			396.447	26.116		396.447	tokens,ai
+2026-12-19 23:46	R0344: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
