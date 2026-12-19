@@ -855,6 +855,7 @@ z-nile/tests/acceptance/c0644/structure_test.go
 z-nile/tests/acceptance/c0644/template_behavior_test.go
 z-nile/tests/acceptance/c0648/owner_test.go
 z-nile/tests/acceptance/c0648/places_test.go
+z-nile/tests/acceptance/c0697/sync_test.go
 z-nile/tests/acceptance/f0480/znlib.luau
 z-nile/tests/acceptance/f0483/setup-ui.node.js
 z-nile/tests/acceptance/f0486/znlib.luau
