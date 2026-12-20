@@ -19,7 +19,7 @@ These rules are for the tooling: z-nile's files, which belong to no game. A proj
 | `z-nile/go/internal/plumbing/`, `z-nile/go/internal/cmd/stage`, `z-nile/go/internal/cmd/stagegate` | the worktree-free stage (f0618): `internal/plumbing` opens an item's stage under `.cache/plumbing/<id>/` with `refs/zn/stage/<id>`, packs it as one commit with batched git plumbing (`cat-file --batch`, `hash-object`, `mktree --batch`, `commit-tree`) and merges it onto `origin/main` with `merge-tree --write-tree`; `zn stage` opens, shows and drops one; `stagegate` is the one judge of a staged prep or raft that `zn land` and the dispatcher's broker share |
 | `z-nile/skills/` | z-nile's skills: the pipeline (`z-…`) and the skills called from inside a step (`zz-…`), linked into `.claude/skills/` by `./zn skills` |
 | `z-nile/templates/` | the item, raft and prompt templates |
-| `z-nile/evals/<target>/` | locked evaluation suites (`grader.md`, `baseline.md`, `lock.sha256`, `cases/`, `holdout/`) exempt from compaction |
+| `z-nile/evals/<target>/` | locked evaluation suites (`grader.md` with optional `optimize_cost_margin`, `baseline.md`, `lock.sha256`, `cases/`, `holdout/`) exempt from compaction; beside each sits `z-nile/evals/<target>.calibration.md` |
 | `z-nile/go/internal/eval/` | the eval harness core and runner (`internal/cmd/eval` is the `./zn eval` command) |
 | `z-nile/projects.toml` | the project registry: each project's name and root (its home is the folder holding the root) |
 | `<root>/tributaries.toml`, `z-nile/go/internal/cmd/query/tributaries.go` | a project's tributary definitions (name and purpose, in order) and the one reader of that file; a unit names its own tributary in a `tributary:` line (f0422) |

@@ -1,0 +1,15 @@
+z-nile/go/internal/cmd/eval/eval.go
+z-nile/go/internal/cmd/eval/optimize.go
+z-nile/go/internal/cmd/eval/optimize_test.go
+z-nile/go/internal/eval/optimize.go
+z-nile/go/internal/eval/optimize_log.go
+z-nile/go/internal/eval/optimize_log_test.go
+z-nile/go/internal/eval/optimize_test.go
+z-nile/go/internal/eval/parse.go
+z-nile/go/internal/eval/report.go
+z-nile/go/internal/eval/types.go
+z-nile/go/internal/modelstep/adapters.go
+z-nile/go/internal/modelstep/filesonly_test.go
+z-nile/go/internal/modelstep/final.go
+z-nile/go/internal/modelstep/modelstep.go
+z-nile/tests/lib/cachepaths.luau

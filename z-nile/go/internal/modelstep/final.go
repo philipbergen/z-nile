@@ -148,9 +148,114 @@ func assistantTurn(j object) string {
 	return ""
 }
 
-// ToolInputs returns decoded string values from the inputs of the model's own tool calls in stream order.
+// ToolCall is one tool call of a model's stream: the tool's name and each top-level string value of its input by key.
+type ToolCall struct {
+	Name  string
+	Input map[string]string
+}
+
+// ToolCalls reads the tool calls of claude-cli, cursor-cli, grok-cli, and agy streams in order; never a tool result and never text.
+func ToolCalls(raw string) []ToolCall {
+	var out []ToolCall
+	stringMap := func(m object) map[string]string {
+		in := make(map[string]string)
+		for k, v := range m {
+			if s, ok := v.(string); ok {
+				in[k] = s
+			}
+		}
+		return in
+	}
+	for _, line := range strings.Split(raw, "\n") {
+		j := decode(strings.TrimSpace(line))
+		if j == nil {
+			continue
+		}
+		switch {
+		case j["type"] == "assistant":
+			msg := obj(j["message"])
+			for _, rawBlock := range list(msg["content"]) {
+				block := obj(rawBlock)
+				if block["type"] != "tool_use" {
+					continue
+				}
+				out = append(out, ToolCall{
+					Name:  str(block["name"]),
+					Input: stringMap(obj(block["input"])),
+				})
+			}
+		case j["type"] == "tool_call" && j["subtype"] == "started":
+			name := str(j["name"])
+			inObj := obj(j["input"])
+			if inObj == nil {
+				inObj = obj(j["arguments"])
+			}
+			in := stringMap(inObj)
+			if tc := obj(j["tool_call"]); tc != nil {
+				keys := make([]string, 0, len(tc))
+				for k := range tc {
+					keys = append(keys, k)
+				}
+				slices.Sort(keys)
+				for _, k := range keys {
+					v := tc[k]
+					sub := obj(v)
+					if sub == nil {
+						continue
+					}
+					if k == "function" {
+						if name == "" {
+							name = str(sub["name"])
+						}
+						if rawArgs, ok := sub["arguments"].(string); ok && strings.TrimSpace(rawArgs) != "" {
+							if decoded := decode(rawArgs); decoded != nil {
+								for dk, dv := range stringMap(decoded) {
+									in[dk] = dv
+								}
+								continue
+							}
+						}
+					} else if name == "" {
+						name = k
+					}
+					for _, field := range []string{"args", "input", "arguments"} {
+						for dk, dv := range stringMap(obj(sub[field])) {
+							in[dk] = dv
+						}
+					}
+				}
+			}
+			out = append(out, ToolCall{Name: name, Input: in})
+		case j["type"] == "tool_call" && j["rawInput"] != nil:
+			name := str(j["toolName"])
+			if name == "" {
+				name = str(j["title"])
+			}
+			out = append(out, ToolCall{
+				Name:  name,
+				Input: stringMap(obj(j["rawInput"])),
+			})
+		case j["event"] == "step_update":
+			u := obj(j["step_update"])
+			if (u["step_type"] == "tool" || u["step_type"] == "subagent") && u["state"] == "ACTIVE" {
+				out = append(out, ToolCall{
+					Name:  str(u["tool_name"]),
+					Input: stringMap(obj(obj(u["tool_info"])["parameters"])),
+				})
+			}
+		}
+	}
+	return out
+}
+
+// ToolInputs returns one entry per tool call (its decoded input string values joined by newlines) in stream order.
 func ToolInputs(raw string) []string {
 	var out []string
+	appendCall := func(vals []string) {
+		if len(vals) > 0 {
+			out = append(out, strings.Join(vals, "\n"))
+		}
+	}
 	for _, line := range strings.Split(raw, "\n") {
 		j := decode(strings.TrimSpace(line))
 		if j == nil {
@@ -162,24 +267,32 @@ func ToolInputs(raw string) []string {
 			for _, rawBlock := range list(msg["content"]) {
 				block := obj(rawBlock)
 				if block["type"] == "tool_use" {
-					collectStrings(block["input"], &out)
+					var vals []string
+					collectStrings(block["input"], &vals)
+					appendCall(vals)
 				}
 			}
 		case j["type"] == "tool_call" && j["subtype"] == "started":
+			var vals []string
 			if tc := obj(j["tool_call"]); tc != nil {
-				collectCursorToolCall(tc, &out)
+				collectCursorToolCall(tc, &vals)
 			}
 			in := j["input"]
 			if in == nil || in == false {
 				in = j["arguments"]
 			}
-			collectStrings(in, &out)
+			collectStrings(in, &vals)
+			appendCall(vals)
 		case j["type"] == "tool_call" && j["rawInput"] != nil:
-			collectStrings(j["rawInput"], &out)
+			var vals []string
+			collectStrings(j["rawInput"], &vals)
+			appendCall(vals)
 		case j["event"] == "step_update":
 			u := obj(j["step_update"])
 			if (u["step_type"] == "tool" || u["step_type"] == "subagent") && u["state"] == "ACTIVE" {
-				collectStrings(obj(u["tool_info"])["parameters"], &out)
+				var vals []string
+				collectStrings(obj(u["tool_info"])["parameters"], &vals)
+				appendCall(vals)
 			}
 		}
 	}

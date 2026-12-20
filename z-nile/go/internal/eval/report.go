@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/fsx"
@@ -505,26 +506,105 @@ func checkNoSymlink(path string) error {
 	return nil
 }
 
-func prepareRunDir(repoRoot, target, stamp, split string) (base, runDir string, err error) {
+func checkSubDir(repoRoot, target, mode string) (base, modeDir string, err error) {
 	cacheDir := filepath.Join(repoRoot, ".cache")
 	evalsDir := filepath.Join(cacheDir, "evals")
 	base = filepath.Join(evalsDir, target)
-	runsDir := filepath.Join(base, "runs")
-	for _, p := range []string{cacheDir, evalsDir, base, runsDir} {
+	modeDir = filepath.Join(base, mode)
+	for _, p := range []string{cacheDir, evalsDir, base, modeDir} {
 		if err := checkNoSymlink(p); err != nil {
 			return "", "", err
 		}
 	}
-	if err := os.MkdirAll(runsDir, 0o755); err != nil {
+	return base, modeDir, nil
+}
+
+// CheckModeReportDir verifies that .cache, .cache/evals, .cache/evals/<target>, and .cache/evals/<target>/<mode> are not symlinks.
+func CheckModeReportDir(repoRoot, target, mode string) error {
+	_, _, err := checkSubDir(repoRoot, target, mode)
+	return err
+}
+
+// CheckOptimizeDirs verifies that .cache, .cache/evals, .cache/evals/<target>, optimize.lock and optimize-<date>.md are not symlinks or directories.
+func CheckOptimizeDirs(repoRoot, target, date string) (lockPath, logPath string, err error) {
+	base, lockPath, err := checkSubDir(repoRoot, target, "optimize.lock")
+	if err != nil {
+		return "", "", err
+	}
+	if fi, lerr := os.Lstat(lockPath); lerr == nil && !fi.Mode().IsRegular() {
+		return "", "", fmt.Errorf("eval: %s is not a regular file", lockPath)
+	}
+	logPath = filepath.Join(base, "optimize-"+date+".md")
+	if err := checkNoSymlink(logPath); err != nil {
+		return "", "", err
+	}
+	if fi, lerr := os.Lstat(logPath); lerr == nil && !fi.Mode().IsRegular() {
+		return "", "", fmt.Errorf("eval: %s is not a regular file", logPath)
+	}
+	return lockPath, logPath, nil
+}
+
+// OpenOptimizeFiles acquires the exclusive per-target optimize lock and opens optimize-<date>.md for append without following symlinks.
+func OpenOptimizeFiles(repoRoot, target, date string) (lockFile, logFile *os.File, logPath string, locked bool, err error) {
+	lockPath, logPath, err := CheckOptimizeDirs(repoRoot, target, date)
+	if err != nil {
+		return nil, nil, "", false, err
+	}
+	if err := os.MkdirAll(filepath.Dir(lockPath), 0o755); err != nil {
+		return nil, nil, "", false, fmt.Errorf("eval: creating optimize folder: %w", err)
+	}
+	lf, err := os.OpenFile(lockPath, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, 0o644)
+	if err != nil {
+		return nil, nil, "", false, fmt.Errorf("eval: opening %s: %w", lockPath, err)
+	}
+	if info, serr := lf.Stat(); serr != nil || !info.Mode().IsRegular() {
+		_ = lf.Close()
+		return nil, nil, "", false, fmt.Errorf("eval: %s is not a regular file", lockPath)
+	}
+	if err := syscall.Flock(int(lf.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		_ = lf.Close()
+		return nil, nil, "", true, fmt.Errorf("eval: optimize %s is already running in this checkout", target)
+	}
+	logF, err := os.OpenFile(logPath, os.O_WRONLY|os.O_APPEND|os.O_CREATE|syscall.O_NOFOLLOW, 0o644)
+	if err != nil {
+		_ = syscall.Flock(int(lf.Fd()), syscall.LOCK_UN)
+		_ = lf.Close()
+		return nil, nil, "", false, fmt.Errorf("eval: opening %s: %w", logPath, err)
+	}
+	if info, serr := logF.Stat(); serr != nil || !info.Mode().IsRegular() {
+		_ = logF.Close()
+		_ = syscall.Flock(int(lf.Fd()), syscall.LOCK_UN)
+		_ = lf.Close()
+		return nil, nil, "", false, fmt.Errorf("eval: %s is not a regular file", logPath)
+	}
+	return lf, logF, logPath, false, nil
+}
+
+// PrepareModeReportDir creates and returns a unique report directory under .cache/evals/<target>/<mode>/<stamp>-<split>.
+func PrepareModeReportDir(repoRoot, target, mode, stamp, split string) (string, error) {
+	_, runDir, err := prepareSubDir(repoRoot, target, mode, stamp, split)
+	return runDir, err
+}
+
+func prepareRunDir(repoRoot, target, stamp, split string) (base, runDir string, err error) {
+	return prepareSubDir(repoRoot, target, "runs", stamp, split)
+}
+
+func prepareSubDir(repoRoot, target, mode, stamp, split string) (base, runDir string, err error) {
+	base, modeDir, err := checkSubDir(repoRoot, target, mode)
+	if err != nil {
+		return "", "", err
+	}
+	if err := os.MkdirAll(modeDir, 0o755); err != nil {
 		return "", "", err
 	}
 	name := stamp + "-" + split
-	runDir = filepath.Join(runsDir, name)
+	runDir = filepath.Join(modeDir, name)
 	for n := 2; ; n++ {
 		if _, err := os.Lstat(runDir); os.IsNotExist(err) {
 			break
 		}
-		runDir = filepath.Join(runsDir, fmt.Sprintf("%s-%d", name, n))
+		runDir = filepath.Join(modeDir, fmt.Sprintf("%s-%d", name, n))
 	}
 	if err := os.Mkdir(runDir, 0o755); err != nil {
 		return "", "", err

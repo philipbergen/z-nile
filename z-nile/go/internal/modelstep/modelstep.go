@@ -45,6 +45,7 @@ type DriveRequest struct {
 	Pricing    *Pricing                // optional per-token USD rates
 	Guard      func(bin string) string // why this binary may not start, or ""
 	Accept     func(prose string) bool // whether an ok answer is usable
+	FilesOnly  bool                    // start the CLI with its tools limited to reading and editing files in Cwd
 }
 
 // Driven is how the try ended.
@@ -146,7 +147,10 @@ func Drive(ctx context.Context, d DriveRequest) Driven {
 	if err != nil {
 		return one(Attempt{Outcome: "failed", Detail: err.Error()}, "")
 	}
-	argv := adapter.Argv(Request{Prompt: d.Prompt, Model: spec.Model, Effort: spec.Effort, Cwd: d.Cwd, Session: NewSession()})
+	if d.FilesOnly && !adapter.FilesOnly {
+		return one(Attempt{Outcome: "failed", Detail: fmt.Sprintf("the %s CLI cannot confine its tools to its folder", spec.CLI)}, "")
+	}
+	argv := adapter.Argv(Request{Prompt: d.Prompt, Model: spec.Model, Effort: spec.Effort, Cwd: d.Cwd, Session: NewSession(), FilesOnly: d.FilesOnly})
 	bin := ResolveBin(argv[0], d.Path)
 	if bin == "" {
 		return one(Attempt{Outcome: "missing", Detail: fmt.Sprintf("%s is not installed (the %s CLI)", argv[0], spec.CLI)}, "")

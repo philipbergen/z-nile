@@ -98,7 +98,8 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 			}
 		}
 		if strings.HasSuffix(slash, "/internal/cmd/query/rounds.go") ||
-			strings.HasSuffix(slash, "/internal/cmd/guardutil/models.go") {
+			strings.HasSuffix(slash, "/internal/cmd/guardutil/models.go") ||
+			strings.HasSuffix(slash, "/internal/cmd/dream/eval.go") {
 			// read-only CLI query/model-table parsers matching markdown "Verdict: approve" or the ".models.toml" activity name "approve"; never imported by the daemon
 			return nil
 		}

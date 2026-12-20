@@ -1,0 +1,63 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 08:55	1 spec	0	0	test			2.966	2.809		2.966	tokens,ai
+2026-12-20 08:56	1 spec	0	0	test			2.962	2.174		2.962	tokens,ai
+2026-12-20 08:57	6 specs	0	0	test			2.421	1.902		2.421	tokens,ai
+2026-12-20 08:57	3 specs	0	0	test			2.328	1.885		2.328	tokens,ai
+2026-12-20 08:57	2 runs	0	0	other			5.064	3.988			tokens,ai
+2026-12-20 08:57	f0533: Nightly dream	2839	19	build							tokens,wall,cpu,ai
+2026-12-20 08:59	static	0	0	test			55.658	389.774		55.658	tokens,ai
+2026-12-20 08:59	f0533: update gostatus command count for dream	2	2	build							tokens,wall,cpu,ai
+2026-12-20 09:02	static	0	0	test			70.116	447.438		70.116	tokens,ai
+2026-12-20 09:02	1 spec	0	0	test			2.707	2.296		2.707	tokens,ai
+2026-12-20 09:02	1 spec	0	0	test			2.732	2.418		2.732	tokens,ai
+2026-12-20 09:02	1 spec	0	0	test			2.625	2.310		2.625	tokens,ai
+2026-12-20 09:02	1 spec	0	0	test			3.858	3.554		3.858	tokens,ai
+2026-12-20 09:03	2 specs	0	0	test			2.909	2.802		2.909	tokens,ai
+2026-12-20 09:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 09:03	2 specs	0	0	test			2.736	1.920		2.736	tokens,ai
+2026-12-20 14:46	affected	0	0	test			858.856	11.858		858.856	tokens,ai
+2026-12-20 14:53	2 specs	0	0	test			34.252	4.813		34.252	tokens,ai
+2026-12-20 14:54	f0533: add grok-cli ToolCalls comment and unit test	7	3	build							tokens,wall,cpu,ai
+2026-12-20 15:28	static	0	0	test			1901.466	2300.736		1901.466	tokens,ai
+2026-12-20 15:40	static	0	0	test			684.962	465.852		684.962	tokens,ai
+2026-12-20 15:40	1 spec	0	0	test			11.636	5.931		11.636	tokens,ai
+2026-12-20 15:41	1 spec	0	0	test			12.441	5.842		12.441	tokens,ai
+2026-12-20 15:41	1 spec	0	0	test			11.846	5.895		11.846	tokens,ai
+2026-12-20 15:42	1 spec	0	0	test			89.038	11.316		89.038	tokens,ai
+2026-12-20 15:43	2 specs	0	0	test			10.910	7.613		10.910	tokens,ai
+2026-12-20 15:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 16:22	affected	0	0	test			2273.809	2852.519		2273.809	tokens,ai
+2026-12-20 16:25	affected	0	0	test			9.456	6.913		9.456	tokens,ai
+2026-12-20 16:54	2 specs	0	0	test			9.483	7.066		9.483	tokens,ai
+2026-12-20 16:56	affected	0	0	test			6.366	6.929		6.366	tokens,ai
+2026-12-20 17:53	affected	0	0	test			223.713	10.580		223.713	tokens,ai
+2026-12-20 17:53	R0312: fix final-review-001 F2 F3 F4 F5 F7 F8 F9 F10	1410	93	code-review							tokens,wall,cpu,ai
+2026-12-20 17:54	R0312: final-refute-001, harvest, open items, and handoff	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 22:16	static	0	0	test			237.385	1258.074		237.385	tokens,ai
+2026-12-20 22:16	1 spec	0	0	test			9.744	3.681		9.744	tokens,ai
+2026-12-20 22:17	static	0	0	test			38.389	213.191		38.389	tokens,ai
+2026-12-20 22:17	1 spec	0	0	test			10.053	3.938		10.053	tokens,ai
+2026-12-20 22:18	1 spec	0	0	test			9.994	3.905		9.994	tokens,ai
+2026-12-20 22:18	7 runs	0	0	other			88.439	44.135			tokens,ai
+2026-12-20 22:48	static	0	0	test			89.309	230.854		89.309	tokens,ai
+2026-12-20 22:49	1 spec	0	0	test			3.374	2.765		3.374	tokens,ai
+2026-12-20 22:49	1 spec	0	0	test			7.521	4.257		7.521	tokens,ai
+2026-12-20 22:49	1 spec	0	0	test			4.407	3.426		4.407	tokens,ai
+2026-12-20 22:50	1 spec	0	0	test			22.358	5.201		22.358	tokens,ai
+2026-12-20 22:50	1 run	0	0	other			23.669	5.494			tokens,ai
+2026-12-20 22:50	R0312: update cachepaths allowlist for F9 dream summary line	1	1	build							tokens,wall,cpu,ai
+2026-12-20 22:53	static	0	0	test			52.845	225.046		52.845	tokens,ai
+2026-12-20 22:54	1 spec	0	0	test			2.688	2.283		2.688	tokens,ai
+2026-12-20 22:54	1 spec	0	0	test			2.844	2.503		2.844	tokens,ai
+2026-12-20 22:54	1 spec	0	0	test			2.627	2.310		2.627	tokens,ai
+2026-12-20 22:54	1 spec	0	0	test			4.194	3.750		4.194	tokens,ai
+2026-12-20 22:54	2 specs	0	0	test			2.950	2.830		2.950	tokens,ai
+2026-12-20 22:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 23:21	affected	0	0	test			242.815	1351.079		242.815	tokens,ai
+2026-12-20 23:23	affected	0	0	test			4.974	5.550		4.974	tokens,ai
+2026-12-20 23:24	affected	0	0	test			3.053	4.170		3.053	tokens,ai
+2026-12-20 23:24	2 specs	0	0	test			2.694	1.880		2.694	tokens,ai
+2026-12-20 23:24	affected	0	0	test			1.714	3.472		1.714	tokens,ai
+2026-12-20 23:39	R0312: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 23:45	affected	0	0	test			243.323	809.900		243.323	tokens,ai
+2026-12-20 23:46	R0312: bind f0628, f0629, f0533	3561	10	deliver	2828741	gemini-helium-medium					wall,cpu,ai
