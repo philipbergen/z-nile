@@ -1,0 +1,10 @@
+- design-review-001 F1 (erred z-design): one-off: line-scoped exclusion matcher missed **Note** (c0178) on runner-knobs-are-flags.md and three other **Why:** lines
+- design-review-001 F2 (erred z-design): one-off: acceptance fixtures missed top-level runner isolation and linked-worktree/go-main setup; prototype-verified in E6
+- design-review-001 F3 (erred z-design): one-off: Case 4 probe used || true without negative ZN_TEST_* refusal cases and lacked a runtime post-steps.sh no-shim case
+- design-review-001 F4 (erred z-design): z-design/depends-on-inherits-the-dependency-raft
+- design-review-001 F5 (erred z-design): one-off: missed hardcoded c0070Want SHA-256 pin in settings.spec.luau and misclassified three non-pinning narrowed specs
+- design-review-001 F6 (erred z-design): one-off: misclassified live front_round3_test.go:308 ZN_PUBLISH leak guard as a removed-variable check
+- design-review-001 F7 (erred z-design): z-design/guards-name-slow-tier-specs
+- design-review-001 F8 (erred z-design): one-off: omitted repo-fence dry-run record and missed dead ALLOWED["z-nile/check.sh"] entry after pickman_fence_all stays unrenamed
+- design-review-002 F1 (erred z-design, upstream zz-review): one-off: Case 4 bare VAR=val invocation hit outer-sandbox "$@" exit 127 inside tests/run; fixed with runJailUnjailed and prototype-verified in E6
+- design-review-002 F2 (erred z-design): one-off: Cases 2 and 3 hardcoded .cache/bin/zn instead of checking ZN_GO_BIN and ZN_PREBUILT_ZN via resolveZnBin()
