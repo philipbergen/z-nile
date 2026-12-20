@@ -1,0 +1,34 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 14:16	3 specs	0	0	test			3.056	2.701		3.056	tokens,ai
+2026-12-20 14:17	1 spec	0	0	test			2.276	1.878		2.276	tokens,ai
+2026-12-20 14:17	1 spec	0	0	test			2.265	1.891		2.265	tokens,ai
+2026-12-20 14:17	1 spec	0	0	test			2.272	1.886		2.272	tokens,ai
+2026-12-20 14:17	6 specs	0	0	test			17.170	2.141		17.170	tokens,ai
+2026-12-20 14:17	affected	0	0	test			9.181	13.346		9.181	tokens,ai
+2026-12-20 14:17	1 spec	0	0	test			0.635	0.598		0.635	tokens,ai
+2026-12-20 14:18	c0599: narrow c0560 and c0585 approval monitor specs	334	116	build							tokens,wall,cpu,ai
+2026-12-20 14:18	1 spec	0	0	test			2.542	2.049		2.542	tokens,ai
+2026-12-20 14:18	1 spec	0	0	test			2.423	2.020		2.423	tokens,ai
+2026-12-20 14:18	1 spec	0	0	test			2.419	2.013		2.419	tokens,ai
+2026-12-20 14:18	6 specs	0	0	test			19.149	2.298		19.149	tokens,ai
+2026-12-20 14:18	static	0	0	test			3.765	5.635		3.765	tokens,ai
+2026-12-20 14:18	1 spec	0	0	test			10.305	4.947		10.305	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			6.298	3.909		6.298	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			2.950	2.297		2.950	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			4.102	2.123		4.102	tokens,ai
+2026-12-20 14:19	6 specs	0	0	test			17.186	2.300		17.186	tokens,ai
+2026-12-20 14:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 14:19	2 specs	0	0	test			2.923	2.063		2.923	tokens,ai
+2026-12-20 14:20	affected	0	0	test			26.740	13.714		26.740	tokens,ai
+2026-12-20 14:20	2 specs	0	0	test			0.529	0.563		0.529	tokens,ai
+2026-12-20 14:20	R0379: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 14:23	affected	0	0	test			2.588	3.896		2.588	tokens,ai
+2026-12-20 14:25	R0379: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 14:27	affected	0	0	test			21.811	11.220		21.811	tokens,ai
+2026-12-20 14:27	1 spec	0	0	test			3.531	3.354		3.531	tokens,ai
+2026-12-20 14:27	1 spec	0	0	test			2.305	1.923		2.305	tokens,ai
+2026-12-20 14:27	1 spec	0	0	test			2.337	1.938		2.337	tokens,ai
+2026-12-20 14:27	6 specs	0	0	test			2.963	2.152		2.963	tokens,ai
+2026-12-20 14:27	2 specs	0	0	test			2.889	2.025		2.889	tokens,ai
+2026-12-20 14:28	affected	0	0	test			59.982	29.842		59.982	tokens,ai
+2026-12-20 14:29	R0379: bind c0599	0	0	deliver	24129860	gemini-helium-medium					wall,cpu,ai

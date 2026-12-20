@@ -13,7 +13,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 
-local function extractFastPollBody(): string
+local function extractFastMonitor(): (boolean, string)
 	local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
 	local start = string.find(rules, "\n## Approval monitor on wait\n", 1, true)
 	t.assert(start ~= nil, "missing heading: ## Approval monitor on wait")
@@ -23,9 +23,40 @@ local function extractFastPollBody(): string
 	local cmd = string.match(sec, "```bash\n(.-)\n```")
 	t.assert(cmd ~= nil and #(cmd :: string) > 0, "missing fenced ```bash poll command in zz-rules")
 	local body = string.match(cmd :: string, "bash %-c '(.-)'")
-	t.assert(body ~= nil and #(body :: string) > 0, "cannot extract bash -c body from canonical command")
-	t.assert(string.find(body :: string, "sleep 20", 1, true) ~= nil, "canonical poll body must sleep 20")
-	return (string.gsub(body :: string, "sleep 20", "sleep 1", 1))
+	if body ~= nil and #(body :: string) > 0 then
+		t.assert(string.find(body :: string, "sleep 20", 1, true) ~= nil, "canonical poll body must sleep 20")
+		return true, (string.gsub(body :: string, "sleep 20", "sleep 1", 1))
+	end
+	t.assert(
+		string.find(cmd :: string, "./zn run --time 7200 -- ./zn approve --wait --until", 1, true) ~= nil,
+		"canonical command must be either bash -c poll loop or ./zn approve --wait"
+	)
+	return false, ""
+end
+
+local function runMonitor(
+	isInline: boolean,
+	pollBody: string,
+	dir: string,
+	timeLimit: string,
+	deadline: string?,
+	ids: { string }
+): fixture.Result
+	local argv: { string } = if isInline
+		then { "run", "--time", timeLimit, "--", "bash", "-c", pollBody, "_" }
+		else { "run", "--time", timeLimit, "--", "./zn", "approve", "--wait" }
+	if deadline then
+		if isInline then
+			table.insert(argv, deadline)
+		else
+			table.insert(argv, "--until")
+			table.insert(argv, deadline)
+		end
+	end
+	for _, id in ids do
+		table.insert(argv, id)
+	end
+	return fixture.exec(dir, "./zn", argv)
 end
 
 -- c0585: the body takes the 36-hour deadline (epoch seconds) before the ids; an hour ahead never ends these runs
@@ -75,7 +106,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 	it(
 		"fails closed on empty ids, waits until all pending issues pass, and keeps worktrees unmerged",
 		function()
-			local pollBody = extractFastPollBody()
+			local isInline, pollBody = extractFastMonitor()
 			local f = trackerfix.new("c0560-approval-monitor")
 
 			for _, spec in { { id = "c0010", slug = "first-item" }, { id = "c0020", slug = "second-item" } } do
@@ -97,15 +128,11 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 
 			-- 1. Empty issue list fails closed with exit 2
 			local rEmpty =
-				fixture.exec(f.main, "./zn", { "run", "--time", "10", "--", "bash", "-c", pollBody, "_" })
+				runMonitor(isInline, pollBody, f.main, "10", if isInline then nil else DEADLINE, {})
 			t.expect(rEmpty.code).toBe(2)
 
 			-- 2. Neither approved -> bounded timeout exit 124
-			local rNone = fixture.exec(
-				f.main,
-				"./zn",
-				{ "run", "--time", "2", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0010", "c0020" }
-			)
+			local rNone = runMonitor(isInline, pollBody, f.main, "2", DEADLINE, { "c0010", "c0020" })
 			t.expect(rNone.code).toBe(124)
 
 			-- 3. Approve only c0010 on origin/main -> main syncs c0010, still exits 124 (c0020 pending)
@@ -115,11 +142,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 			fixture.git(f.other, { "commit", "-q", "-m", "tracker: approve c0010" })
 			fixture.git(f.other, { "push", "-q", "origin", "main" })
 
-			local rPartial = fixture.exec(
-				f.main,
-				"./zn",
-				{ "run", "--time", "4", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0010", "c0020" }
-			)
+			local rPartial = runMonitor(isInline, pollBody, f.main, "4", DEADLINE, { "c0010", "c0020" })
 			t.expect(rPartial.code).toBe(124)
 			t.expect(fs.isFile(`{f.main}/.trackers/z-nile/issues/c0010/approval.md`)).toBe(true)
 
@@ -129,11 +152,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 			fixture.git(f.other, { "commit", "-q", "-m", "tracker: approve c0020" })
 			fixture.git(f.other, { "push", "-q", "origin", "main" })
 
-			local rAll = fixture.exec(
-				f.main,
-				"./zn",
-				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0010", "c0020" }
-			)
+			local rAll = runMonitor(isInline, pollBody, f.main, "15", DEADLINE, { "c0010", "c0020" })
 			t.expect(rAll.code).toBe(0)
 
 			-- 5. Non-main worktree branch (prep-third-item): never merges origin/main, exits 124 then 0
@@ -152,11 +171,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 			fixture.git(f.other, { "commit", "-q", "-m", "advance main" })
 			fixture.git(f.other, { "push", "-q", "origin", "main" })
 
-			local rWtUnapp = fixture.exec(
-				wt,
-				"./zn",
-				{ "run", "--time", "2", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0030" }
-			)
+			local rWtUnapp = runMonitor(isInline, pollBody, wt, "2", DEADLINE, { "c0030" })
 			t.expect(rWtUnapp.code).toBe(124)
 			t.expect(fixture.git(wt, { "rev-parse", "HEAD" })).toBe(wtHeadBefore)
 
@@ -166,11 +181,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 			fixture.git(wt, { "commit", "-q", "-m", "tracker: approve c0030" })
 			local wtHeadApproved = fixture.git(wt, { "rev-parse", "HEAD" })
 
-			local rWtApp = fixture.exec(
-				wt,
-				"./zn",
-				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0030" }
-			)
+			local rWtApp = runMonitor(isInline, pollBody, wt, "15", DEADLINE, { "c0030" })
 			t.expect(rWtApp.code).toBe(0)
 			t.expect(fixture.git(wt, { "rev-parse", "HEAD" })).toBe(wtHeadApproved)
 		end

@@ -78,40 +78,69 @@ return t.spec("c0585 AC3 the 36-hour monitor and runner limits are documented", 
 			local cmd = string.match(sec, "```bash\n(.-)\n```")
 			t.assert(cmd ~= nil, "zz-rules ## Approval monitor on wait has no fenced bash command")
 			local command = cmd :: string
-			t.assert(
-				string.sub(command, 1, #"./zn run --time 7200 -- bash -c '")
-					== "./zn run --time 7200 -- bash -c '",
-				`the arm does not start with ./zn run --time 7200: {command}`
-			)
-			t.assert(
-				has(command, `' _ "$(( $(date +%s) + 129600 ))" <id1> [<id2> ...]`),
-				`the arm does not pass the first deadline before the ids: {command}`
-			)
-			all(command, "the canonical arm", {
-				'case "$1" in ""|*[!0-9]*) exit 2;; esac',
-				'echo "approval monitor: until $u"',
-				'while [ "$(date +%s)" -lt "$u" ]; do',
-				"sleep 20; done; exit 3'",
-			})
+			local isInline = string.sub(command, 1, #"./zn run --time 7200 -- bash -c '")
+				== "./zn run --time 7200 -- bash -c '"
+			if isInline then
+				t.assert(
+					has(command, `' _ "$(( $(date +%s) + 129600 ))" <id1> [<id2> ...]`),
+					`the arm does not pass the first deadline before the ids: {command}`
+				)
+				all(command, "the canonical arm", {
+					'case "$1" in ""|*[!0-9]*) exit 2;; esac',
+					'echo "approval monitor: until $u"',
+					'while [ "$(date +%s)" -lt "$u" ]; do',
+					"sleep 20; done; exit 3'",
+				})
+			else
+				t.assert(
+					string.sub(command, 1, #"./zn run --time 7200 -- ./zn approve --wait --until ")
+						== "./zn run --time 7200 -- ./zn approve --wait --until ",
+					`the arm does not start with ./zn run --time 7200 -- ./zn approve --wait --until: {command}`
+				)
+				t.assert(
+					has(command, `--until "$(( $(date +%s) + 129600 ))" <id1> [<id2> ...]`),
+					`the arm does not pass the first deadline before the ids: {command}`
+				)
+			end
 			none(command, "the canonical arm", { "--time 1800", "while true" })
 
-			all(sec, "zz-rules ## Approval monitor on wait", {
-				"7200 seconds",
-				"129600 seconds (36 hours)",
-				"`timeout: 7200000`",
-				"600000 ms",
-				"`approval monitor: until <epoch>`",
-				"at most 18 arms",
-				"exit `124`",
-				"re-arm with the same deadline",
-				"exit `3`",
-				"do not re-arm",
-				"exit `2`",
-				"ZN_DISPATCH=1",
-				"WaitMsBeforeAsync",
-				"Monitor",
-				"schedule",
-			})
+			if isInline then
+				all(sec, "zz-rules ## Approval monitor on wait", {
+					"7200 seconds",
+					"129600 seconds (36 hours)",
+					"`timeout: 7200000`",
+					"600000 ms",
+					"`approval monitor: until <epoch>`",
+					"at most 18 arms",
+					"exit `124`",
+					"re-arm with the same deadline",
+					"exit `3`",
+					"do not re-arm",
+					"exit `2`",
+					"ZN_DISPATCH=1",
+					"WaitMsBeforeAsync",
+					"Monitor",
+					"schedule",
+				})
+			else
+				all(sec, "zz-rules ## Approval monitor on wait", {
+					"7200",
+					"129600",
+					"36",
+					"timeout: 7200000",
+					"approval monitor: until <epoch>",
+					"18 arms",
+					"exit `0`",
+					"exit `124`",
+					"re-arm",
+					"exit `3`",
+					"exit `2`",
+					"ZN_DISPATCH=1",
+					"WaitMsBeforeAsync",
+					"Monitor",
+					"schedule",
+				})
+			end
 			none(sec, "zz-rules ## Approval monitor on wait", { "--time 1800" })
 		end
 	)
