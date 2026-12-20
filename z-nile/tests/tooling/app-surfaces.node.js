@@ -85,7 +85,7 @@ function scriptFails(page) {
   const markup = page.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<!--[\s\S]*?-->/gi, m => (/^<script/i.test(m) ? /^<script\b[^>]*>/i.exec(m)[0] : ""));
   for (const m of markup.matchAll(/<script\b([^>]*)>/gi)) {
     const src = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(m[1]);
-    if (src && (src[1] ?? src[2] ?? src[3]) !== "live.js") out.push("FAIL script src " + (src[1] ?? src[2] ?? src[3]) + ": the page loads no script but live.js");
+    if (src && !["live.js", "elk.bundled.js"].includes(src[1] ?? src[2] ?? src[3])) out.push("FAIL script src " + (src[1] ?? src[2] ?? src[3]) + ": the page loads no script but live.js or elk.bundled.js");
   }
   for (const m of markup.matchAll(/<[a-zA-Z][^>]*?\s(on[a-zA-Z]+)\s*=/g)) out.push("FAIL script " + m[1].toLowerCase() + ": an inline handler in the markup (the shell is the page's one event handler)");
   return out;

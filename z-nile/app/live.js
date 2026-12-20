@@ -2747,7 +2747,78 @@
         nowMs: Date.now(),
       });
     }
+    let _elkInst = null, _elkSeq = 0, _elkLastKey = "";
+    function scheduleElkRoute(model) {
+      if (typeof g.ELK !== "function" || !model || !model.columns || !model.columns.length || !model.edges || !model.edges.length) return;
+      const nodes = [];
+      for (const c of model.columns) for (const n of c.nodes) nodes.push(n);
+      if (!nodes.length) return;
+      const key = nodes.map(n => n.id + "@" + n.x + "," + n.y).join("|") + "::" + model.edges.length;
+      if (key === _elkLastKey) return;
+      _elkLastKey = key;
+      const seq = ++_elkSeq;
+      try {
+        if (!_elkInst) _elkInst = new g.ELK();
+        const nw = model.nodeW || 240, nh = model.nodeH || 104;
+        const graph = {
+          id: "root",
+          layoutOptions: {
+            "elk.algorithm": "layered",
+            "elk.direction": "DOWN",
+            "elk.edgeRouting": "ORTHOGONAL",
+            "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+            "elk.spacing.nodeNode": "14",
+            "elk.spacing.edgeNode": "10",
+            "elk.spacing.edgeEdge": "6",
+            "elk.layered.spacing.nodeNodeBetweenLayers": "22",
+            "elk.layered.spacing.edgeNodeBetweenLayers": "12",
+          },
+          children: nodes.map(n => ({ id: n.id, width: nw, height: nh, x: n.x, y: n.y })),
+          edges: model.edges.map((e, i) => ({ id: "e" + i, sources: [e.from], targets: [e.to], _from: e.from, _to: e.to })),
+        };
+        _elkInst.layout(graph).then(res => {
+          if (seq !== _elkSeq || !res || !res.edges) return;
+          const svg = typeof doc.querySelector === "function" ? doc.querySelector("svg.gv-edges") : null;
+          if (!svg || typeof svg.querySelectorAll !== "function") return;
+          const pathByKey = new Map();
+          for (const p of svg.querySelectorAll("path.gv-edge")) {
+            pathByKey.set(p.getAttribute("data-from") + "->" + p.getAttribute("data-to"), p);
+          }
+          // Reposition nodes to ELK's computed non-overlapping coordinates so edges align cleanly.
+          const colByNode = new Map();
+          for (const c of model.columns) for (const n of c.nodes) colByNode.set(n.id, c.x);
+          for (const cn of res.children || []) {
+            const art = typeof doc.querySelector === "function" ? doc.querySelector('.gv-river [data-node-id="' + cn.id + '"]') : null;
+            if (!art) continue;
+            const cx = colByNode.get(cn.id) || 0;
+            art.style.left = Math.round(cn.x - cx) + "px";
+            art.style.top = Math.round(cn.y) + "px";
+            art.setAttribute("data-x", String(Math.round(cn.x)));
+            art.setAttribute("data-y", String(Math.round(cn.y)));
+          }
+          for (const ee of res.edges) {
+            const sec = ee.sections && ee.sections[0];
+            if (!sec || !sec.startPoint || !sec.endPoint) continue;
+            const pts = [sec.startPoint].concat(sec.bendPoints || [], [sec.endPoint]);
+            const d = pts.map((pt, i) => (i === 0 ? "M " : " L ") + Math.round(pt.x) + " " + Math.round(pt.y)).join("");
+            const orig = graph.edges.find(x => x.id === ee.id);
+            if (!orig) continue;
+            const pEl = pathByKey.get(orig._from + "->" + orig._to);
+            if (pEl) pEl.setAttribute("d", d);
+          }
+          if (res.width && res.height) {
+            const w = Math.ceil(res.width) + 20, h = Math.ceil(res.height) + 20;
+            svg.setAttribute("width", String(w));
+            svg.setAttribute("height", String(h));
+            svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+            const canvas = svg.closest ? svg.closest(".gv-canvas") : null;
+            if (canvas) { canvas.style.width = w + "px"; canvas.style.height = h + "px"; }
+          }
+        }).catch(() => {});
+      } catch (_e) {}
+    }
     function syncStatsSlot(model) {
+      scheduleElkRoute(model);
       const mockApi = typeof MOCK !== "undefined" ? MOCK : g.MOCK;
       if (mockApi && typeof mockApi.set === "function") {
         mockApi.set({ scope: model.statsScope });
