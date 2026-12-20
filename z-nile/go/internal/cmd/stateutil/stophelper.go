@@ -18,6 +18,7 @@ import (
 	"znile/internal/publish"
 	"znile/internal/statebus"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 var (
@@ -259,6 +260,11 @@ func RaisedBy(reviews []string, levels map[string]string, noted map[string]bool)
 		}
 	}
 	return out, ""
+}
+
+// ApprovalRaisedBy delegates to trackerfmt.ApprovalRaisedBy for ratchet-up Approval: review lines.
+func ApprovalRaisedBy(reviews []string, currentModes map[string]string) (map[string]string, string) {
+	return trackerfmt.ApprovalRaisedBy(reviews, currentModes)
 }
 
 // RaisedOf reads final-review-NNN.md files from raft's top layer tip and returns any tickets raised by Level: lines.

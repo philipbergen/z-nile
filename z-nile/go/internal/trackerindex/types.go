@@ -122,6 +122,11 @@ type IndexedItem struct {
 	Raft                string
 	Design              string
 	Risk                string
+	ApprovalMode        string
+	UnitMode            string
+	ProvenanceText      string
+	HasPostCodeApproval bool
+	Built               bool
 	Tributary           string
 	Created             string
 	WontDo              string
@@ -510,6 +515,7 @@ type Index struct {
 	withdrawnCut  int
 	layerRefsSig  string
 	layerBranches map[string]string
+	layerBuilt    map[string]bool
 
 	// Cached commit->root tree SHA LRU (bounded to 256).
 	commitTree map[string]string

@@ -17,6 +17,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // DirEntry is one direct child of a directory in a Tree.
@@ -377,6 +378,13 @@ func RunAuditTree(t Tree) []Problem {
 			} else if f.Kind == "issue" {
 				if _, riskProb := auditRiskLevel(fm["risk"]); riskProb != "" {
 					add("error", "risk", f.Path, fmt.Sprintf("%s.md: %s", f.ID, riskProb))
+				}
+			}
+			if f.Kind == "raft" && fm["approval"] != "" {
+				add("error", "approval", f.Path, fmt.Sprintf("%s.md: a raft's approval is its members' strictest", f.ID))
+			} else if f.Kind == "issue" && fm["approval"] != "" {
+				if _, appErr := trackerfmt.ParseApprovalMode(fm["approval"]); appErr != nil {
+					add("error", "approval", f.Path, fmt.Sprintf("%s.md: %s", f.ID, appErr.Error()))
 				}
 			}
 			if f.Kind == "raft" && fm["light"] != "" {

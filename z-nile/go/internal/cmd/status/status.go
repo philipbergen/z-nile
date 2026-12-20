@@ -19,11 +19,13 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
+	"znile/internal/host"
 	"znile/internal/live"
 	"znile/internal/plumbing"
 	"znile/internal/publish"
 	"znile/internal/statebus"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 var statusDocPathRe = regexp.MustCompile(`/([fdcR]\d{4})/([^/]+)$`)
@@ -602,6 +604,41 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				}
 				sort.Strings(ids)
 				return nil, fmt.Errorf("%s's coherence review predates its record (%s): run a new raft-mode round (zz-review); never edit a review that is already written", id, strings.Join(ids, ", "))
+			}
+			var reviews []string
+			for name, content := range folderFiles {
+				if strings.HasPrefix(name, "design-review-") && strings.HasSuffix(name, ".md") {
+					reviews = append(reviews, content)
+				}
+			}
+			if len(reviews) > 0 {
+				preCodeOff := false
+				if v := cli.EnvLookup(e.Environ, "ZN_PRE_CODE_APPROVAL"); v != "" {
+					preCodeOff = strings.EqualFold(v, "off") || v == "0" || strings.EqualFold(v, "false")
+				} else {
+					sf, _ := host.ReadOriginSettings(ctx, e.RepoRoot, e.Environ)
+					preCodeOff = sf.PreCodeApproval == host.SwitchOff
+				}
+				modes := make(map[string]string)
+				for _, mid := range targets[1:] {
+					if mItem, merr := tracker.Get(mid); merr == nil {
+						if mRaw, rerr := os.ReadFile(filepath.Join(local, filepath.FromSlash(mItem.Doc))); rerr == nil {
+							mf := cli.LenientFront(string(mRaw))
+							if mode, perr := trackerfmt.ResolveApprovalMode(mf["approval"], mf["risk"], mf["type"], preCodeOff); perr == nil {
+								modes[mid] = mode
+							}
+						}
+					}
+				}
+				if len(modes) > 0 {
+					raises, prob := trackerfmt.ApprovalRaisedBy(reviews, modes)
+					if prob != "" {
+						return nil, fmt.Errorf("%s: %s", id, prob)
+					}
+					for _, mid := range guardutil.SortedKeys(raises) {
+						return nil, fmt.Errorf("%s: coherence design review raised %s Approval: %s; raise approval: %s in %s's frontmatter before status %s prepared", id, mid, raises[mid], raises[mid], mid, id)
+					}
+				}
 			}
 		}
 

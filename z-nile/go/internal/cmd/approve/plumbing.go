@@ -12,6 +12,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/plumbing"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // mainPlace is how the messages name an approval recorded on origin/main's design and kept in its pending ref.
@@ -216,7 +217,16 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 			}
 			reworkedSince = st.HasSince
 		}
-		if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince {
+		needsPostCode := false
+		if r.isBuiltLayerRef(raft, id) {
+			if tr, terr := store.OpenTracker(c.env.RepoRoot); terr == nil {
+				if r.collapsedRaftMode(tr, raft, id, doc) == "both" {
+					provTxt, _, _ := r.text(baseSHA, w.rec)
+					needsPostCode = !trackerfmt.HasPostCodeApproval(provTxt, hash)
+				}
+			}
+		}
+		if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince && !needsPostCode {
 			c.say("%s is already approved on origin/%s", id, layerName)
 			return nil
 		}
@@ -277,7 +287,11 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 			return err
 		}
 		minute := newest.When[:10] + " " + newest.When[11:16]
-		matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: approvedDetail(newest.Hash)}
+		detail := approvedDetail(newest.Hash)
+		if r.isBuiltLayerRef(layer.Raft, id) {
+			detail = approvedDetailFor(newest.Hash, true)
+		}
+		matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: detail}
 		record, err := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
 		if err != nil {
 			return stateutil.CLIFailf("%s: %s", id, err)

@@ -9,19 +9,22 @@ import (
 	"strings"
 
 	"znile/internal/cmd/board"
+	"znile/internal/trackerfmt"
 )
 
 // Fact is what one ticket's verdict is judged on.
 type Fact struct {
-	Stage       string   // "draft": the design is not ready; "designed"; "built": its layer exists
-	Approval    string   // "none" | "bad" | "holds" | "guesses" | "stale"
-	Changed     []string // the contract parts that differ from the last approval row
-	Guesses     int      // the count in guesses.md
-	Lands       bool     // its raft was readied with `Lands: approved`
-	ReworkOpen  bool
-	ReworkSince *int   // N of the newest rework entry when it is later than the last approval row
-	StackHold   string // non-empty formatted stack hold when this raft is held in the inbox
-	PreCode     bool   // its risk asks for an approval before coding, even with no guesses
+	Stage            string   // "draft": the design is not ready; "designed"; "built": its layer exists
+	Approval         string   // "none" | "bad" | "holds" | "guesses" | "stale"
+	Changed          []string // the contract parts that differ from the last approval row
+	Guesses          int      // the count in guesses.md
+	Lands            bool     // its raft was readied with `Lands: approved`
+	ReworkOpen       bool
+	ReworkSince      *int   // N of the newest rework entry when it is later than the last approval row
+	StackHold        string // non-empty formatted stack hold when this raft is held in the inbox
+	PreCode          bool   // its risk asks for an approval before coding, even with no guesses
+	Mode             string // resolved/collapsed approval mode; empty preserves legacy PreCode rule
+	PostCodeApproved bool   // newest approved row in provenance.md has stage=post-code matching contract hash
 }
 
 // Verdict says whether a ticket waits for the owner, and why.
@@ -42,6 +45,29 @@ type DepUnit = board.DepUnit
 
 // WaitingOf is the one rule for what waits for the owner: the first case that matches decides.
 func WaitingOf(f Fact) Verdict {
+	if f.Stage == "draft" {
+		return Verdict{"working", "its design is not ready"}
+	}
+	if f.ReworkOpen {
+		return Verdict{"working", "a rework is open"}
+	}
+	if f.StackHold != "" {
+		return Verdict{"waits", "held: " + f.StackHold}
+	}
+	if f.Mode != "" {
+		v := trackerfmt.EvalApprovalWaiting(trackerfmt.ApprovalWaitInput{
+			Stage:            f.Stage,
+			Mode:             f.Mode,
+			Approval:         f.Approval,
+			Changed:          f.Changed,
+			Guesses:          f.Guesses,
+			Lands:            f.Lands,
+			ReworkOpen:       f.ReworkOpen,
+			ReworkSince:      f.ReworkSince,
+			PostCodeApproved: f.PostCodeApproved,
+		})
+		return Verdict{State: v.State, Why: v.Why}
+	}
 	switch {
 	case f.Stage == "draft":
 		return Verdict{"working", "its design is not ready"}

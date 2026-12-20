@@ -24,6 +24,9 @@ Talk like a colleague at a whiteboard. Everyday words. No ticket id as an explan
 
 **Choice prompts** (f0504): the steps above keep their own wording; any other choice you put to the owner is worded and framed as the `## Choice prompts` section of `z-nile/skills/zz-rules/SKILL.md` says.
 
+## Approval modes (`approval:`) and raft checkpoints
+Members follow the strict total order `auto < post-code < pre-code < both`: `auto` lands with 0 approvals unless guesses, rework, `Lands: approved`, or drift trigger a walkthrough; `post-code` builds speculatively and pauses once pre-land; `pre-code` pauses once before coding and runs 0-touch to land while holding; `both` pauses pre-code and again pre-land on the built layer (`stage=post-code` on `provenance.md`). Multi-issue rafts collapse to the strictest member mode and show a `raft checkpoint <R-id>` summary line (keeping member rows in `queue.tsv`): rule once with `./zn approve --ruling <run> <R-id> approve` to batch-approve all waiting members in one confirmation and one commit.
+
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: one `update_steps` step per ticket walked; a ticket waiting on the owner stays `in_progress`.
 

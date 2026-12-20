@@ -27,6 +27,7 @@ import (
 	"znile/internal/stageproof"
 	"znile/internal/statebus"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 const (
@@ -727,6 +728,16 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	}
 	known, noted := deliveryutil.MemberLevels(ordered)
 	fact.Raised, fact.LevelProblem = stateutil.RaisedBy(finals, known, noted)
+	currentModes := make(map[string]string, len(fact.Issues))
+	for _, member := range fact.Issues {
+		mf := cli.LenientFront(docs[member])
+		if mode, merr := trackerfmt.ResolveApprovalMode(mf["approval"], mf["risk"], mf["type"], r.preCodeOff); merr == nil {
+			currentModes[member] = mode
+		}
+	}
+	if len(currentModes) > 0 {
+		fact.ApprovalRaised, fact.ApprovalProblem = trackerfmt.ApprovalRaisedBy(finals, currentModes)
+	}
 	if a.state != "done" {
 		why := r.blockFor(id, nil)
 		fact.Block = &why
@@ -888,21 +899,70 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 	if built {
 		ref = top.sha
 	}
+	memberModes := make(map[string]string, len(fact.Issues))
+	modeList := make([]string, 0, len(fact.Issues))
+	anyExplicit := len(fact.ApprovalRaised) > 0
+	copies := make(map[string]memberCopy, len(fact.Issues))
+	for _, id := range fact.Issues {
+		c := r.memberAt(ref, fact.Root, id)
+		copies[id] = c
+		originDoc := r.docs[r.byID[id].path]
+		ofm := cli.LenientFront(originDoc)
+		branchDoc := originDoc
+		if d := c.files[id+".md"]; d != "" {
+			branchDoc = d
+		}
+		bmf := cli.LenientFront(branchDoc)
+		if ofm["approval"] != "" || bmf["approval"] != "" {
+			anyExplicit = true
+		}
+		originMode, _ := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], r.preCodeOff)
+		localMode, _ := trackerfmt.ResolveApprovalMode(bmf["approval"], bmf["risk"], bmf["type"], r.preCodeOff)
+		mode := trackerfmt.EffectiveApprovalFloor(originMode, localMode)
+		if raised, ok := fact.ApprovalRaised[id]; ok {
+			mode = trackerfmt.EffectiveApprovalFloor(mode, raised)
+		}
+		memberModes[id] = mode
+		modeList = append(modeList, mode)
+	}
+	raftMode := trackerfmt.StrictestApproval(modeList)
+
 	for i, id := range fact.Issues {
 		layer := layerAt(*fact, i+1, id)
 		front := cli.LenientFront(r.docs[r.byID[id].path])
 		rework := r.rework(id)
-		if layer == nil || !layer.Finished && (layer.OnlyStart || layer.Commits == 0) {
-			if level, err := query.ParseRiskLevel(front["risk"]); err == nil && level == "easy" {
+		layerBuilt := layer != nil && trackerfmt.IsBuiltLayer(layer.OnlyStart, layer.Commits)
+		if layer == nil || (!layer.Finished && !layerBuilt) {
+			c := copies[id]
+			_, hasApp := c.files[approvalFile]
+			if !anyExplicit && !r.preCodeOff {
+				if level, err := query.ParseRiskLevel(front["risk"]); err == nil && level == "easy" {
+					continue
+				}
+			} else if raftMode != "pre-code" && raftMode != "both" {
+				if !hasApp && rework == "" {
+					continue
+				}
+				if hasApp && c.standing() != "" {
+					if fact.PreCodeUnapproved == nil {
+						fact.PreCodeUnapproved = make(map[string]string)
+					}
+					fact.PreCodeUnapproved[id] = c.standing()
+				} else if rework != "" {
+					if rwWhy := c.reworkedSince(rework, front["design"] == "ready", "backlog", ""); rwWhy != "" {
+						if fact.PreCodeUnapproved == nil {
+							fact.PreCodeUnapproved = make(map[string]string)
+						}
+						fact.PreCodeUnapproved[id] = rwWhy
+					}
+				}
 				continue
 			}
-			c := r.memberAt(ref, fact.Root, id)
-			_, hasApp := c.files[approvalFile]
-			if r.preCodeOff && !hasApp && rework == "" {
+			if r.preCodeOff && !hasApp && rework == "" && raftMode != "pre-code" && raftMode != "both" {
 				continue
 			}
 			why := ""
-			if !r.preCodeOff || hasApp {
+			if raftMode == "pre-code" || raftMode == "both" || !r.preCodeOff || hasApp {
 				why = c.standing()
 			}
 			if rework != "" && (why == "" || !parses(rework)) {
@@ -935,22 +995,85 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 	if fact.FinalReview != "approved" || !built {
 		return
 	}
+	legacy := !anyExplicit && !r.preCodeOff && !fact.Lands
 	for _, id := range fact.Issues {
 		rework := r.rework(id)
-		if !fact.Lands && rework == "" {
+		c := copies[id]
+		if legacy {
+			if rework == "" {
+				if _, approved := c.files[approvalFile]; !approved {
+					continue
+				}
+			}
+			why := ""
+			if _, approved := c.files[approvalFile]; approved && c.parts != nil {
+				why = c.standing()
+			}
+			if why == "" && rework != "" {
+				state, patch, _, _ := guardutil.LayerReworkState(r.ctx, r.env.RepoRoot, r.env.Environ, fact.ID, id, shasOf(tips))
+				why = c.reworkedSince(rework, cli.LenientFront(c.files[id+".md"])["design"] == "ready", cmp.Or(state, "backlog"), patch)
+			}
+			if why != "" {
+				fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, why))
+			}
 			continue
 		}
-		c := r.memberAt(top.sha, fact.Root, id)
-		why := ""
-		if _, approved := c.files[approvalFile]; fact.Lands || approved && c.parts != nil {
-			why = c.standing()
+		appText, hasApp := c.files[approvalFile]
+		appState := "none"
+		var changed []string
+		hash := ""
+		if c.parts != nil {
+			hash = query.HashContract(c.parts)
 		}
-		if why == "" && rework != "" {
-			state, patch, _, _ := guardutil.LayerReworkState(r.ctx, r.env.RepoRoot, r.env.Environ, fact.ID, id, shasOf(tips))
-			why = c.reworkedSince(rework, cli.LenientFront(c.files[id+".md"])["design"] == "ready", cmp.Or(state, "backlog"), patch)
+		if hasApp {
+			rows, perr := query.ParseApproval(appText)
+			if perr != nil {
+				appState = "bad"
+			} else if c.parts != nil {
+				changed = query.ChangedParts(rows[len(rows)-1], c.parts)
+				switch {
+				case len(changed) == 0:
+					appState = "holds"
+				case len(changed) == 1 && changed[0] == "guesses":
+					appState = "guesses"
+				default:
+					appState = "stale"
+				}
+			}
 		}
-		if why != "" {
-			fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, why))
+		guessCount := 0
+		if gt := c.files[query.GuessesFile]; gt != "" {
+			if parsed, gerr := query.ParseGuesses(gt); gerr == nil {
+				guessCount = len(parsed)
+			}
+		}
+		rwOpen := false
+		var rwSince *int
+		if rework != "" {
+			if entries, perr := guardutil.ParseRework(rework); perr == nil {
+				state, patch, _, _ := guardutil.LayerReworkState(r.ctx, r.env.RepoRoot, r.env.Environ, fact.ID, id, shasOf(tips))
+				st := stateutil.EvalReworkState(entries, cli.LenientFront(c.files[id+".md"])["design"] == "ready", hash, c.parts != nil, cmp.Or(state, "backlog"), patch, stateutil.LastApprovalWhen(appText))
+				rwOpen = st.Open
+				if st.HasSince {
+					s := st.Since
+					rwSince = &s
+				}
+			}
+		}
+		postCodeApproved := hash != "" && trackerfmt.HasPostCodeApproval(c.files["provenance.md"], hash)
+		v := trackerfmt.EvalApprovalWaiting(trackerfmt.ApprovalWaitInput{
+			Stage:            "built",
+			Mode:             raftMode,
+			Approval:         appState,
+			Changed:          changed,
+			Guesses:          guessCount,
+			Lands:            fact.Lands,
+			ReworkOpen:       rwOpen,
+			ReworkSince:      rwSince,
+			PostCodeApproved: postCodeApproved,
+		})
+		if v.State != "clear" {
+			fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, v.Why))
 		}
 	}
 	fact.Dispatched = cli.EnvLookup(r.env.Environ, "ZN_DISPATCH") != ""

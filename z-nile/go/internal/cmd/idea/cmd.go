@@ -17,9 +17,11 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
+	"znile/internal/host"
 	"znile/internal/modelstep"
 	"znile/internal/plumbing"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 var (
@@ -86,6 +88,31 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 	doc, err := s.load()
 	if err != nil {
 		return err
+	}
+	fm := cli.LenientFront(doc)
+	localMode, aerr := trackerfmt.ParseApprovalMode(fm["approval"])
+	if aerr != nil {
+		return stateutil.CLIFailf("idea: %s: %s", s.id, aerr.Error())
+	}
+	if orig, _, code, gerr := cli.GitRun(ctx, env.RepoRoot, env.Environ, "show", "origin/main:"+s.item.Doc); gerr == nil && code == 0 {
+		ofm := cli.LenientFront(orig)
+		preOff := false
+		if v := cli.EnvLookup(env.Environ, "ZN_PRE_CODE_APPROVAL"); v != "" {
+			preOff = strings.EqualFold(v, "off") || v == "0" || strings.EqualFold(v, "false")
+		} else {
+			sf, _ := host.ReadOriginSettings(ctx, env.RepoRoot, env.Environ)
+			preOff = sf.PreCodeApproval == host.SwitchOff
+		}
+		oldMode, oerr := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], preOff)
+		newMode := localMode
+		if newMode == "" {
+			newMode, _ = trackerfmt.ResolveApprovalMode("", fm["risk"], fm["type"], preOff)
+		}
+		if oerr == nil && newMode != "" {
+			if prob := trackerfmt.ApprovalDowngradeProblem(s.id, oldMode, newMode, doc); prob != "" {
+				return stateutil.CLIFail("idea: " + prob)
+			}
+		}
 	}
 	rough := doc
 	if text := opts["--text"]; len(text) > 0 {

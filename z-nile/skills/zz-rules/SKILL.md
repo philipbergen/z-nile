@@ -301,6 +301,9 @@ Show the person where the work stands. It applies to every interactive `z-` skil
 - **Next:** `<the next step, or the command the person owes>`
 ```
 
+## Approval modes (`approval:`)
+Optional issue frontmatter `approval:` (never on rafts) controls human alignment timing orthogonally to `risk:` under the strict total order `auto < post-code < pre-code < both`. When omitted under `pre_code_approval = "off"`, defaults follow `risk:` and `type:` (`easy` -> `auto`, `normal` chore/defect -> `auto`, `normal` feature -> `post-code`, `risky` -> `pre-code`); under legacy `pre_code_approval = "on"`, omitted `approval:` preserves legacy pre-code rules. Ratchet-up only: downgrades require an unfenced `Approval decision (user, YYYY-MM-DD): <reason>` line, and `Approval:` lines in reviews only raise. Multi-issue rafts collapse to their strictest member mode. `approval.md` stays strictly 4-column TSV; for `both`, the post-code checkpoint records `design=<12hex>; stage=post-code` on the newest `"approved"` row in `provenance.md` on a built active layer. Clean `auto` landings with 0 approvals print a read-only `approval-digest:` block.
+
 ## Lessons
 Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
 

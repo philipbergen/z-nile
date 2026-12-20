@@ -24,6 +24,7 @@ import (
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 var (
@@ -341,12 +342,18 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			return changes, nil
 		}
 		guardOpts := singleClaimGuard()
+		preOff, _ := deliveryutil.PreCodeApprovalOff(ctx, e.RepoRoot, e.Environ)
+		issueRaw, _ := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(issue.Doc)))
+		imf := cli.LenientFront(string(issueRaw))
+		iMode, _ := trackerfmt.ResolveApprovalMode(imf["approval"], imf["risk"], imf["type"], preOff)
+		omitLands := iMode == "auto" && (imf["approval"] != "" || preOff)
 		_, perr := deliveryutil.PublishCommit(ctx, e, build, func() string {
 			return deliveryutil.SingleReadyClaimMessage(chosen, issue.ID, deliveryutil.ClaimHow{
 				Dispatched: dispatched,
 				On:         onID,
 				Optimistic: optimistic,
 				Light:      isLight,
+				OmitLands:  omitLands,
 			})
 		}, publish.Options{
 			Guard: guardOpts,
@@ -460,18 +467,30 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 				return omErr
 			}
 		}
-		if _, warn := deliveryutil.PreCodeApprovalOff(ctx, e.RepoRoot, e.Environ); warn != "" {
+		preCodeOff, warn := deliveryutil.PreCodeApprovalOff(ctx, e.RepoRoot, e.Environ)
+		if warn != "" {
 			fmt.Fprintln(e.Stderr, warn)
 		}
 		if refused := deliveryutil.ReadyFactsReason(ctx, e.RepoRoot, e.Environ, tracker, *raft, members, dispatched, onMembers); refused != "" {
 			return stateutil.CLIFail(refused)
 		}
 		memberTribs := make([]string, 0, len(members))
+		memberModes := make([]string, 0, len(members))
+		anyExplicit := false
 		for _, m := range members {
 			if mRaw, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(m.Doc))); rerr == nil {
-				memberTribs = append(memberTribs, cli.LenientFront(string(mRaw))["tributary"])
+				mf := cli.LenientFront(string(mRaw))
+				memberTribs = append(memberTribs, mf["tributary"])
+				if mf["approval"] != "" {
+					anyExplicit = true
+				}
+				if mode, merr := trackerfmt.ResolveApprovalMode(mf["approval"], mf["risk"], mf["type"], preCodeOff); merr == nil {
+					memberModes = append(memberModes, mode)
+				}
 			}
 		}
+		raftMode := trackerfmt.StrictestApproval(memberModes)
+		omitLands := raftMode == "auto" && (anyExplicit || preCodeOff)
 		primaryTrib := raftFM["tributary"]
 		if primaryTrib == "" {
 			primaryTrib = "unsorted"
@@ -479,7 +498,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		if err := checkBudgetStart(ctx, e, query.TributaryThemesOf(primaryTrib, memberTribs)); err != nil {
 			return err
 		}
-		trailers := claimTrailersWithOpt(dispatched, onID, optimistic)
+		trailers := claimTrailersWithOpt(dispatched, onID, optimistic, omitLands)
 		all := append([]string{raft.ID}, ids...)
 		claim, cerr := deliveryutil.ClaimStamp(ctx, e)
 		if cerr != nil {
@@ -931,20 +950,26 @@ func singleClaimGuard() publish.GuardOptions {
 
 // claimTrailers are the claim commit's trailers: a raft a person readies (not under dispatch) lands only on approval,
 // which done reads back from "Lands: approved", and one built on another raft names it with "On:".
-func claimTrailers(dispatched bool, onID string) string {
-	return claimTrailersWithOpt(dispatched, onID, false)
+func claimTrailers(dispatched bool, onID string, omitLands bool) string {
+	return claimTrailersWithOpt(dispatched, onID, false, omitLands)
 }
 
-func claimTrailersWithOpt(dispatched bool, onID string, optimistic bool) string {
+func claimTrailersWithOpt(dispatched bool, onID string, optimistic bool, omitLands bool) string {
 	if dispatched {
 		return ""
 	}
-	trailers := "\n\nLands: approved"
+	var parts []string
+	if !omitLands {
+		parts = append(parts, "Lands: approved")
+	}
 	if onID != "" {
-		trailers += "\nOn: " + onID
+		parts = append(parts, "On: "+onID)
 		if optimistic {
-			trailers += "\nStack: optimistic"
+			parts = append(parts, "Stack: optimistic")
 		}
 	}
-	return trailers
+	if len(parts) == 0 {
+		return ""
+	}
+	return "\n\n" + strings.Join(parts, "\n")
 }

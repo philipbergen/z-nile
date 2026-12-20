@@ -28,6 +28,7 @@ import (
 	"znile/internal/publish"
 	"znile/internal/stageproof"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 	"znile/internal/watchmap"
 )
 
@@ -283,6 +284,77 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if h, held := holds[raft.ID]; held {
 		return stateutil.CLIFail(optstack.FormatHold(h))
 	}
+	preCodeOff, _ := deliveryutil.PreCodeApprovalOff(ctx, e.RepoRoot, e.Environ)
+	floorModes := make(map[string]string, len(issues))
+	anyExplicit := false
+	anyApprovalRow := false
+	totalGuesses := 0
+	totalRework := 0
+	highestRisk := "easy"
+	riskRank := map[string]int{"easy": 0, "normal": 1, "risky": 2}
+	digestMembers := make([]trackerfmt.ZeroApprovalMember, 0, len(issues))
+	for _, m := range issues {
+		mRaw, _ := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(m.Doc)))
+		bmf := cli.LenientFront(string(mRaw))
+		originRaw, _, oCode, oErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+m.Doc)
+		ofm := map[string]string{}
+		if oErr == nil && oCode == 0 {
+			ofm = cli.LenientFront(originRaw)
+		}
+		if bmf["approval"] != "" || ofm["approval"] != "" {
+			anyExplicit = true
+		}
+		originMode, _ := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], preCodeOff)
+		localMode, _ := trackerfmt.ResolveApprovalMode(bmf["approval"], bmf["risk"], bmf["type"], preCodeOff)
+		floorModes[m.ID] = trackerfmt.EffectiveApprovalFloor(originMode, localMode)
+		risk := bmf["risk"]
+		if risk == "" {
+			risk = "normal"
+		}
+		if riskRank[risk] > riskRank[highestRisk] {
+			highestRisk = risk
+		}
+		title := bmf["title"]
+		if title == "" {
+			title = m.Slug
+		}
+		mType := bmf["type"]
+		if mType == "" {
+			mType = "chore"
+		}
+		digestMembers = append(digestMembers, trackerfmt.ZeroApprovalMember{
+			ID:       m.ID,
+			Title:    title,
+			Type:     mType,
+			Risk:     risk,
+			Approval: floorModes[m.ID],
+		})
+	}
+	var finalTexts []string
+	raftAbsDir := filepath.Join(e.RepoRoot, filepath.FromSlash(raft.Dir))
+	if entries, rerr := os.ReadDir(raftAbsDir); rerr == nil {
+		for _, ent := range entries {
+			if !ent.IsDir() && strings.HasPrefix(ent.Name(), "final-review-") && strings.HasSuffix(ent.Name(), ".md") {
+				if raw, ferr := os.ReadFile(filepath.Join(raftAbsDir, ent.Name())); ferr == nil {
+					finalTexts = append(finalTexts, string(raw))
+				}
+			}
+		}
+	}
+	approvalRaised, approvalProb := trackerfmt.ApprovalRaisedBy(finalTexts, floorModes)
+	if approvalProb != "" {
+		return stateutil.CLIFailf("%s: %s: fix the review's Approval line before landing", raft.ID, approvalProb)
+	}
+	modeList := make([]string, 0, len(issues))
+	for _, m := range issues {
+		mode := floorModes[m.ID]
+		if raised, ok := approvalRaised[m.ID]; ok {
+			mode = trackerfmt.EffectiveApprovalFloor(mode, raised)
+		}
+		modeList = append(modeList, mode)
+	}
+	raftMode := trackerfmt.StrictestApproval(modeList)
+	legacyDone := !anyExplicit && !preCodeOff && !readyRec.Lands && len(approvalRaised) == 0
 	if staging {
 		for _, m := range issues {
 			appPath := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), query.ApprovalFile)
@@ -298,35 +370,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before ./zn done %s --stage", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
 			}
 		}
-	} else if readyRec.Lands {
-		waiting := make([]string, 0)
-		for _, m := range issues {
-			appPath := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), query.ApprovalFile)
-			appText := ""
-			if raw, rerr := os.ReadFile(appPath); rerr == nil {
-				appText = string(raw)
-			}
-			rw, rwErr := deliveryutil.ReworkStateFor(ctx, e, tracker, m, stateutil.LastApprovalWhen(appText))
-			if rwErr != nil {
-				return rwErr
-			}
-			if rw.Open && rw.OpenEntry != nil {
-				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before ./zn done %s", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
-			}
-			gap, gerr := deliveryutil.ApprovalGap(e.RepoRoot, tracker.Registry, m)
-			if gerr != nil {
-				return gerr
-			}
-			if gap != "" {
-				waiting = append(waiting, fmt.Sprintf("%s (%s)", m.ID, gap))
-			} else if rw.HasSince {
-				waiting = append(waiting, fmt.Sprintf("%s (reworked since approval (W%d))", m.ID, rw.Since))
-			}
-		}
-		if len(waiting) > 0 {
-			return stateutil.CLIFailf("%s waits for approval: %s. The person runs ./zn approve <id> in a terminal, from anywhere in the checkout; ./zn guesses %s lists what to review.", raft.ID, strings.Join(waiting, ", "), raft.ID)
-		}
-	} else {
+	} else if legacyDone {
 		for _, m := range initMembers {
 			_, _, catCode, catErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "cat-file", "-e", "refs/remotes/origin/main:"+m.Dir+"/"+query.ApprovalFile)
 			onMain := catErr == nil && catCode == 0
@@ -348,6 +392,79 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			if rw.HasSince {
 				return stateutil.CLIFailf("%s: reworked since approval (W%d). Run ./zn approve %s again.", m.ID, rw.Since, m.ID)
 			}
+		}
+	} else {
+		waiting := make([]string, 0)
+		for _, m := range issues {
+			mDir := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir))
+			appText := ""
+			hasApp := false
+			if raw, rerr := os.ReadFile(filepath.Join(mDir, query.ApprovalFile)); rerr == nil {
+				appText = string(raw)
+				hasApp = true
+				anyApprovalRow = true
+			}
+			provText := ""
+			if raw, rerr := os.ReadFile(filepath.Join(mDir, "provenance.md")); rerr == nil {
+				provText = string(raw)
+			}
+			guessCount := 0
+			if raw, rerr := os.ReadFile(filepath.Join(mDir, query.GuessesFile)); rerr == nil {
+				if gs, gerr := query.ParseGuesses(string(raw)); gerr == nil {
+					guessCount = len(gs)
+					totalGuesses += guessCount
+				}
+			}
+			rw, rwErr := deliveryutil.ReworkStateFor(ctx, e, tracker, m, stateutil.LastApprovalWhen(appText))
+			if rwErr != nil {
+				return rwErr
+			}
+			if rw.Open && rw.OpenEntry != nil {
+				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before ./zn done %s", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
+			}
+			if rw.HasSince {
+				totalRework++
+			}
+			appState := "none"
+			var changed []string
+			hash := ""
+			if parts, _, perr := query.CollectContract(e.RepoRoot, tracker.Registry, m); perr == nil && parts != nil {
+				hash = query.HashContract(parts)
+				ev := trackerfmt.EvalApproval(appText, hasApp, parts)
+				appState = ev.State
+				changed = ev.Changed
+			} else if hasApp {
+				if _, aerr := query.ParseApproval(appText); aerr != nil {
+					appState = "bad"
+				}
+			}
+			var rwSince *int
+			if rw.HasSince {
+				s := rw.Since
+				rwSince = &s
+			}
+			postCodeApproved := hash != "" && trackerfmt.HasPostCodeApproval(provText, hash)
+			v := trackerfmt.EvalApprovalWaiting(trackerfmt.ApprovalWaitInput{
+				Stage:            "built",
+				Mode:             raftMode,
+				Approval:         appState,
+				Changed:          changed,
+				Guesses:          guessCount,
+				Lands:            readyRec.Lands,
+				ReworkOpen:       rw.Open,
+				ReworkSince:      rwSince,
+				PostCodeApproved: postCodeApproved,
+			})
+			if v.State != "clear" {
+				why := v.Why
+				if readyRec.Lands && !anyExplicit && !preCodeOff && len(approvalRaised) == 0 && why == "no approval (0 guesses)" {
+					why = "no approval"
+				}
+				waiting = append(waiting, fmt.Sprintf("%s (%s)", m.ID, why))
+			}
+		}
+		if len(waiting) > 0 {
+			return stateutil.CLIFailf("%s waits for approval: %s. The person runs ./zn approve <id> in a terminal, from anywhere in the checkout; ./zn guesses %s lists what to review.", raft.ID, strings.Join(waiting, ", "), raft.ID)
 		}
 	}
 
@@ -1018,9 +1135,24 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			}
 		}
 	}
+	zeroDigest := ""
+	if !staging && raftMode == "auto" && !readyRec.Lands && totalGuesses == 0 && totalRework == 0 && !anyApprovalRow {
+		zeroDigest = trackerfmt.FormatZeroApprovalDigest(trackerfmt.ZeroApprovalDigest{
+			Raft:    raft.ID,
+			Mode:    raftMode,
+			Risk:    highestRisk,
+			Verdict: verdict,
+			Guesses: 0,
+			Rework:  0,
+			Members: digestMembers,
+		})
+	}
 	if viaTrain {
 		// the train gave the next slot its push when it accepted this landing: the pull requests are reconciled after it,
 		// off the landing path
+		if zeroDigest != "" {
+			fmt.Fprintln(e.Stdout, zeroDigest)
+		}
 		if err := afterLanding(ctx, e, tracker, *raft, true, ""); err != nil {
 			return err
 		}
@@ -1028,6 +1160,9 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return nil
 	}
 	reconcile()
+	if zeroDigest != "" {
+		fmt.Fprintln(e.Stdout, zeroDigest)
+	}
 	return afterLanding(ctx, e, tracker, *raft, true, "")
 }
 

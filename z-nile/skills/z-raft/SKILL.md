@@ -52,6 +52,9 @@ For each raft, `./zn status <R-id> prepared`: it is carried by the PR (it publis
 ## 6. Report
 The rafts and their members, the plan's skips, the coherence findings and what changed because of them, and the next step: `/z-ready <R-id>`.
 
+## Approval mode (`approval:`) and raft collapse
+Rafts never carry `approval:` in their own frontmatter: a raft's effective mode is the strictest member mode under `auto < post-code < pre-code < both` (`[pre-code, post-code]` collapses to `pre-code`, NOT `both`). Two checkpoints occur only when at least one member explicitly sets `approval: both`. If a coherence `design-review-NNN.md` raises `Approval: <ticket> <mode>`, raise that member's frontmatter before landing or readying. An `auto` raft that lands with 0 approvals and no triggers prints a read-only `approval-digest:` summary.
+
 ## Guess mode
 Guess mode is z-work's (z-work skill, Guess mode): a `rafting` pick, not under `./zn dispatch`.
 - A coherence review's open bullet (step 4) is answered with `./zn guess <member> --step raft` and a `Guessed (agent, YYYY-MM-DD): <member> G<n>` line, not left for the person.

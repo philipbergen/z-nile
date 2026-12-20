@@ -433,7 +433,9 @@ z-nile/go/internal/tmp/jail.go
 z-nile/go/internal/tmp/leftovers.go
 z-nile/go/internal/tmp/rules.go
 z-nile/go/internal/tmp/tmp.go
+z-nile/go/internal/trackerfmt/approval.go
 z-nile/go/internal/trackerfmt/contract.go
+z-nile/go/internal/trackerfmt/provenance.go
 z-nile/go/internal/trackerfmt/rework.go
 z-nile/go/internal/trackerfmt/rounds.go
 z-nile/go/internal/trackerfmt/sections.go

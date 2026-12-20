@@ -23,6 +23,7 @@ import (
 	"znile/internal/publish"
 	"znile/internal/statebus"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 var slugRe = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
@@ -97,10 +98,21 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	}
 	issueType, okPrefix := store.TypeForPrefix(prefix)
 	if !okPrefix || slug == "" {
-		return stateutil.CLIFail("usage: new issue <f|d|c> <slug> [--raft R0010] [--project <name>]")
+		return stateutil.CLIFail("usage: new issue <f|d|c> <slug> [--raft R0010] [--project <name>] [--approval <auto|post-code|pre-code|both>]")
 	}
 	if !ValidSlug(slug) {
 		return stateutil.CLIFailf("invalid slug: %s (lowercase words joined by hyphens)", slug)
+	}
+	approvalMode := ""
+	if vals := opts["--approval"]; len(vals) > 0 {
+		if vals[0] == "" {
+			return stateutil.CLIFail("approval is : auto, post-code, pre-code or both")
+		}
+		parsed, aerr := trackerfmt.ParseApprovalMode(vals[0])
+		if aerr != nil {
+			return stateutil.CLIFail(aerr.Error())
+		}
+		approvalMode = parsed
 	}
 	pub := stateutil.Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
@@ -208,6 +220,12 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			if derr != nil {
 				return nil, derr
 			}
+			if approvalMode != "" {
+				doc, derr = stateutil.WithFront(doc, "approval", approvalMode)
+				if derr != nil {
+					return nil, derr
+				}
+			}
 			checkText, cerr := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/issue/check.sh", vars)
 			if cerr != nil {
 				return nil, cerr
@@ -306,6 +324,12 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	doc, err = stateutil.WithFront(doc, "idea", "unchallenged")
 	if err != nil {
 		return err
+	}
+	if approvalMode != "" {
+		doc, err = stateutil.WithFront(doc, "approval", approvalMode)
+		if err != nil {
+			return err
+		}
 	}
 	if err := fsx.ReplaceFile(filepath.Join(absDir, id+".md"), []byte(doc), 0o644); err != nil {
 		return stateutil.EngineErr(err)

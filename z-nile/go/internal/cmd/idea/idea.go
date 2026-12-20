@@ -263,7 +263,7 @@ Findings:
 
 // ChallengePrompt asks a challenger for one review of the idea.
 func ChallengePrompt(doc string) string {
-	return `Challenge this idea once. Is each Problem and Solution sentence something a reader could find true or false? Is the solution the smallest that solves the problem? Are non-goals real fences? Reply in exactly this shape:
+	return `Challenge this idea once. Is each Problem and Solution sentence something a reader could find true or false? Is the solution the smallest that solves the problem? Are non-goals real fences? Should the issue's approval: mode be escalated (never downgraded)? Reply in exactly this shape:
 
 ## Findings
 - F1: <one disputed point, or the single word none>

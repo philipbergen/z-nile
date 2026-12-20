@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -455,7 +456,7 @@ func shouldReadItemFile(where, id, rel string) bool {
 		return rel == "approval.md"
 	}
 	switch rel {
-	case "check.sh", "guesses.md", "approval.md", "rework.md", "idea-review-001.md", "idea-refute-001.md", "questions.md", "trace.md", "spend.md":
+	case "check.sh", "guesses.md", "approval.md", "provenance.md", "rework.md", "idea-review-001.md", "idea-refute-001.md", "questions.md", "trace.md", "spend.md":
 		return true
 	}
 	if strings.HasPrefix(rel, "spend.d/") && (strings.HasSuffix(rel, ".tsv") || strings.HasSuffix(rel, ".md")) {
@@ -964,6 +965,8 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 		item.ReviewFiles = reviewFiles
 
 		if kind == "issue" {
+			item.ApprovalMode = fm["approval"]
+			item.ProvenanceText = files["provenance.md"]
 			item.CommittedSpend = parseCommittedSpend(files)
 			if guessesErr != "" {
 				item.ApprovalContractErr = guessesErr
@@ -975,6 +978,7 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 					item.ApprovalState = "bad"
 				} else {
 					item.ApprovalHash = trackerfmt.HashContract(parts)
+					item.HasPostCodeApproval = trackerfmt.HasPostCodeApproval(item.ProvenanceText, item.ApprovalHash)
 					verdict := trackerfmt.EvalApproval(item.ApprovalText, item.HasApproval, parts)
 					item.ApprovalState = verdict.State
 					item.ApprovalChanged = verdict.Changed
@@ -1040,6 +1044,71 @@ func finalizeGraphAndAudit(snap *Snapshot) {
 	snap.Deps = deps
 	snap.ReverseDeps = revDeps
 	snap.Members = members
+
+	// Collapse approval modes per raft (folding in final-review Approval: raises) and refresh ApprovalWhy.
+	for _, id := range ids {
+		it := snap.Items[id]
+		if it == nil || it.Kind != "raft" || it.Where == "done" || it.Where == "retired" {
+			continue
+		}
+		memberModes := make(map[string]string, len(it.Issues))
+		for _, mid := range it.Issues {
+			m := snap.Items[mid]
+			if m == nil {
+				continue
+			}
+			if mode, err := trackerfmt.ResolveApprovalMode(m.ApprovalMode, m.Risk, m.Type, snap.PreCodeApprovalOff); err == nil {
+				memberModes[mid] = mode
+			}
+		}
+		if len(memberModes) == 0 {
+			continue
+		}
+		var finals []string
+		for name, body := range it.ReviewFiles {
+			if strings.HasPrefix(name, "final-review-") && strings.HasSuffix(name, ".md") {
+				finals = append(finals, body)
+			}
+		}
+		if len(finals) > 0 {
+			if raises, prob := trackerfmt.ApprovalRaisedBy(finals, memberModes); prob == "" {
+				for mid, raised := range raises {
+					memberModes[mid] = trackerfmt.EffectiveApprovalFloor(memberModes[mid], raised)
+				}
+			}
+		}
+		modeList := make([]string, 0, len(memberModes))
+		for _, mode := range memberModes {
+			modeList = append(modeList, mode)
+		}
+		unitMode := trackerfmt.StrictestApproval(modeList)
+		lands := false
+		if rh, ok := snap.ReadyHolders[id]; ok {
+			lands = rh.Lands
+		}
+		for _, mid := range it.Issues {
+			if m := snap.Items[mid]; m != nil {
+				m.UnitMode = unitMode
+				_, m.ApprovalWhy = waitingReason(m, snap.PreCodeApprovalOff, lands)
+			}
+		}
+	}
+	for _, id := range ids {
+		it := snap.Items[id]
+		if it == nil || it.Kind != "issue" || it.UnitMode != "" {
+			continue
+		}
+		if mode, err := trackerfmt.ResolveApprovalMode(it.ApprovalMode, it.Risk, it.Type, snap.PreCodeApprovalOff); err == nil {
+			it.UnitMode = mode
+		}
+		lands := false
+		if it.Raft != "" {
+			if rh, ok := snap.ReadyHolders[it.Raft]; ok {
+				lands = rh.Lands
+			}
+		}
+		_, it.ApprovalWhy = waitingReason(it, snap.PreCodeApprovalOff, lands)
+	}
 
 	// Compute Themes, raft Risk, and active raft Since on each item.
 	for _, id := range ids {
@@ -1845,6 +1914,26 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 	}
 	if fast.RefsSig != idx.layerRefsSig || idx.layerBranches == nil {
 		idx.layerBranches = ReadLayerBranchesFast(gdir)
+		idx.layerBuilt = make(map[string]bool, len(idx.layerBranches))
+		for id, br := range idx.layerBranches {
+			if br == "" {
+				continue
+			}
+			out, _, err := gitx.RunEnv(ctx, idx.cfg.RepoRoot, idx.cfg.Env, nil, "log", "--format=%s", "origin/main.."+br)
+			if err != nil {
+				continue
+			}
+			var subjects []string
+			for _, line := range strings.Split(string(out), "\n") {
+				if line = strings.TrimSpace(line); line != "" {
+					subjects = append(subjects, line)
+				}
+			}
+			onlyStart := len(subjects) > 0 && !slices.ContainsFunc(subjects, func(s string) bool {
+				return !strings.HasPrefix(s, "tracker: start") && !strings.HasPrefix(s, "tracker: approve")
+			})
+			idx.layerBuilt[id] = trackerfmt.IsBuiltLayer(onlyStart, len(subjects))
+		}
 		idx.layerRefsSig = fast.RefsSig
 	}
 
@@ -1889,13 +1978,15 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 		if br := idx.layerBranches[id]; br != "" {
 			links.Branch = br
 		}
-		if orig.EffectiveStatus == eff && orig.StatusStamp == stamp && orig.Claim == cl && orig.Since == since && orig.Cost == nil && cost == nil && orig.Links == links {
+		builtFlag := orig.Built || idx.layerBuilt[id]
+		if orig.EffectiveStatus == eff && orig.StatusStamp == stamp && orig.Claim == cl && orig.Since == since && orig.Cost == nil && cost == nil && orig.Links == links && orig.Built == builtFlag {
 			items[id] = orig
 			continue
 		}
 		cp := *orig
 		cp.EffectiveStatus = eff
 		cp.StatusStamp = stamp
+		cp.Built = builtFlag
 		cp.Claim = cl
 		cp.Since = since
 		cp.Cost = cost
@@ -1981,7 +2072,9 @@ func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
 					checkBytes, _ := os.ReadFile(filepath.Join(itemDir, "check.sh"))
 					guessBytes, _ := os.ReadFile(filepath.Join(itemDir, "guesses.md"))
 					appBytes, appErr := os.ReadFile(filepath.Join(itemDir, "approval.md"))
+					provBytes, provErr := os.ReadFile(filepath.Join(itemDir, "provenance.md"))
 					rwBytes, rwErr := os.ReadFile(filepath.Join(itemDir, "rework.md"))
+					wtBuilt := idx.layerBuilt[id]
 
 					wtSpecs := map[string]string{}
 					if accEntries, aerr := os.ReadDir(filepath.Join(itemDir, "acceptance")); aerr == nil {
@@ -2028,7 +2121,9 @@ func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
 							mainIt.CheckShText == string(checkBytes) &&
 							mainIt.GuessesText == string(guessBytes) &&
 							mainIt.ApprovalText == string(appBytes) &&
+							mainIt.ProvenanceText == string(provBytes) &&
 							mainIt.ReworkText == string(rwBytes) &&
+							wtBuilt == mainIt.Built &&
 							sameSpecs && sameReviews {
 							continue
 						}
@@ -2050,6 +2145,9 @@ func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
 					if appErr == nil {
 						files["approval.md"] = string(appBytes)
 					}
+					if provErr == nil {
+						files["provenance.md"] = string(provBytes)
+					}
 					if rwErr == nil {
 						files["rework.md"] = string(rwBytes)
 					}
@@ -2061,6 +2159,15 @@ func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
 					}
 
 					built := buildIndexedItem(proj.Root, proj.Name, "issue", where, id, proj.Root+"/"+sub+"/"+id, files, blobSHAs, "", idx.templates, nil, base.PreCodeApprovalOff)
+					built.Built = wtBuilt
+					if mainIt := base.Items[id]; mainIt != nil {
+						om, _ := trackerfmt.ResolveApprovalMode(mainIt.ApprovalMode, mainIt.Risk, mainIt.Type, base.PreCodeApprovalOff)
+						lm, _ := trackerfmt.ResolveApprovalMode(built.ApprovalMode, built.Risk, built.Type, base.PreCodeApprovalOff)
+						built.UnitMode = trackerfmt.EffectiveApprovalFloor(om, lm)
+						if mainIt.UnitMode != "" {
+							built.UnitMode = trackerfmt.EffectiveApprovalFloor(mainIt.UnitMode, built.UnitMode)
+						}
+					}
 					if built.Cost == nil {
 						committed := built.CommittedSpend
 						if len(committed) == 0 {

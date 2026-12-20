@@ -29,6 +29,7 @@ import (
 	"znile/internal/projects"
 	"znile/internal/raftcheck"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 	"znile/internal/trackerstate"
 )
 
@@ -192,6 +193,19 @@ func (g Gate) Prep() (string, error) {
 		return fmt.Sprintf("%s: the landing has no %s", g.ID, docPath), nil
 	}
 	fm := cli.LenientFront(text)
+	preCodeOff, _ := deliveryutil.PreCodeApprovalOff(g.Ctx, g.Dir, g.Env)
+	newMode, merr := trackerfmt.ResolveApprovalMode(fm["approval"], fm["risk"], fm["type"], preCodeOff)
+	if merr != nil {
+		return fmt.Sprintf("%s: %s", g.ID, merr.Error()), nil
+	}
+	if was, hadWas := g.show(g.Main, docPath); hadWas {
+		ofm := cli.LenientFront(was)
+		if oldMode, oerr := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], preCodeOff); oerr == nil {
+			if prob := trackerfmt.ApprovalDowngradeProblem(g.ID, oldMode, newMode, text); prob != "" {
+				return prob, nil
+			}
+		}
+	}
 	if fm["design"] != "ready" {
 		return fmt.Sprintf("%s is not design: ready in its stage: z-design sets it before ./zn land --prep %s", g.ID, g.ID), nil
 	}
@@ -458,6 +472,35 @@ func (g Gate) Raft() (string, error) {
 		}
 		if !stateutil.ReviewCovers(files, gmap) {
 			return fmt.Sprintf("%s's coherence review predates its record: run a new raft-mode round (zz-review); never edit a review that is already written", g.ID), nil
+		}
+	}
+	if files, ferr := g.folderFiles(g.Merged, folder); ferr == nil {
+		var reviews []string
+		for name, content := range files {
+			if strings.HasPrefix(name, "design-review-") && strings.HasSuffix(name, ".md") {
+				reviews = append(reviews, content)
+			}
+		}
+		if len(reviews) > 0 {
+			preCodeOff, _ := deliveryutil.PreCodeApprovalOff(g.Ctx, g.Dir, g.Env)
+			modes := make(map[string]string, len(members))
+			for _, m := range members {
+				if mdoc, ok := g.show(g.Merged, root+"/issues/"+m+"/"+m+".md"); ok {
+					mf := cli.LenientFront(mdoc)
+					if mode, merr := trackerfmt.ResolveApprovalMode(mf["approval"], mf["risk"], mf["type"], preCodeOff); merr == nil {
+						modes[m] = mode
+					}
+				}
+			}
+			if len(modes) > 0 {
+				raises, prob := trackerfmt.ApprovalRaisedBy(reviews, modes)
+				if prob != "" {
+					return fmt.Sprintf("%s: %s", g.ID, prob), nil
+				}
+				for _, mid := range guardutil.SortedKeys(raises) {
+					return fmt.Sprintf("%s: coherence design review raised %s Approval: %s; raise approval: %s in %s's frontmatter before landing", g.ID, mid, raises[mid], raises[mid], mid), nil
+				}
+			}
 		}
 	}
 	return Audit(g.Ctx, g.Dir, g.Env, g.Home, g.Main, g.Merged, roots, rafts, "")

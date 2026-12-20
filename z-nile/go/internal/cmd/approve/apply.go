@@ -237,7 +237,13 @@ func (a *applier) look(r Ruling) (*subject, error) {
 	}
 	s := &subject{item: resolvedItem, raft: front["raft"], queued: a.queue[at], reader: reader}
 	lands := s.raft != "" && guardutil.ReadyRecordOf(a.ctx, a.env.RepoRoot, a.env.Environ, s.raft).Lands
-	if s.now, err = s.reader.standingOf(tracker, resolvedItem, lands, false); err != nil {
+	built := resolvedItem.State == store.StateActive && s.reader.isBuiltLayerRef(s.raft, r.Ticket)
+	docRaw := ""
+	if b, rerr := readFront(a.env.RepoRoot, resolvedItem.Doc); rerr == nil && b != nil {
+		docRaw = "approval: " + b["approval"] + "\nrisk: " + b["risk"] + "\ntype: " + b["type"] + "\n"
+	}
+	unitMode := s.reader.collapsedRaftMode(tracker, s.raft, r.Ticket, "---\n"+docRaw+"---\n")
+	if s.now, err = s.reader.standingOfMode(tracker, resolvedItem, lands, built, unitMode); err != nil {
 		return nil, err
 	}
 	if s.now == nil {
@@ -278,6 +284,9 @@ func (s *subject) walked() (same bool, changed string) {
 }
 
 func (a *applier) one(r Ruling) error {
+	if store.IsRaftID(r.Ticket) {
+		return a.applyRaftApprove(r)
+	}
 	s, err := a.look(r)
 	if err != nil || s == nil {
 		return err
@@ -286,6 +295,95 @@ func (a *applier) one(r Ruling) error {
 		return a.change(r, s)
 	}
 	return a.approve(r, s)
+}
+
+func (a *applier) applyRaftApprove(r Ruling) error {
+	if r.Action != "approve" {
+		a.refuse("%s: raft ruling must be approve, got %s", r.Ticket, r.Action)
+		return nil
+	}
+	tracker, err := store.OpenTracker(a.env.RepoRoot)
+	if err != nil {
+		return err
+	}
+	reader, err := newReader(a.ctx, a.env)
+	if err != nil {
+		return err
+	}
+	unitOf := map[string]string{}
+	if list, uerr := universe(a.env.RepoRoot, tracker); uerr == nil {
+		for _, tk := range list {
+			if tk.unit != "" && tk.unit != tk.item.ID {
+				unitOf[tk.item.ID] = tk.unit
+			}
+		}
+	}
+	for rid, rRoot := range reader.originActiveRafts() {
+		if name, ref := reader.originTopLayer(rid); name != "" {
+			if t := reader.at(ref); t != nil {
+				prefix := rRoot + "/issues/active/"
+				for _, p := range t.under(rRoot + "/issues/active") {
+					if rel, ok := strings.CutPrefix(p, prefix); ok {
+						if mid, file, okF := strings.Cut(rel, "/"); okF && store.IsIssueID(mid) && file == mid+".md" {
+							if txt, okT, _ := reader.text(ref, p); okT && cli.LenientFront(txt)["raft"] == rid {
+								unitOf[mid] = rid
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	var memberIDs []string
+	var subjects []*subject
+	for _, q := range a.queue {
+		if q.State != "waits" || unitOf[q.ID] != r.Ticket {
+			continue
+		}
+		mr := Ruling{Ticket: q.ID, Guess: "-", Action: "approve", Stage: "-", Note: "-", Lesson: "-", Ask: "-", Into: "-"}
+		s, err := a.look(mr)
+		if err != nil {
+			return err
+		}
+		if s == nil {
+			return nil
+		}
+		if s.now.verdict.State != "waits" {
+			a.refuse("%s: not recorded: member %s does not wait for approval now (%s)", r.Ticket, q.ID, s.now.verdict.Why)
+			return nil
+		}
+		if same, changed := s.walked(); !same {
+			a.refuse("%s: not recorded: member %s contract changed since the walkthrough %s (%s)", r.Ticket, q.ID, a.run, changed)
+			return nil
+		}
+		memberIDs = append(memberIDs, q.ID)
+		subjects = append(subjects, s)
+	}
+	if len(memberIDs) == 0 {
+		a.refuse("%s: no waiting members found in queue %s", r.Ticket, a.run)
+		return nil
+	}
+	a.say("%s: raft checkpoint covering %d member(s): %s", r.Ticket, len(memberIDs), strings.Join(memberIDs, ", "))
+	if !a.confirm("Approve raft %s (%s)?", r.Ticket, strings.Join(memberIDs, ", ")) {
+		a.tally.waiting++
+		a.say("%s: nothing recorded; the ruling waits for a later ./zn approve --apply %s", r.Ticket, a.run)
+		return nil
+	}
+	batchCmd := &command{ctx: a.ctx, env: a.within(a.top, "ZN_APPROVE_RUN", a.run, "ZN_APPROVE_NO_DONE", "1"), opts: a.opts}
+	if code := batchCmd.exit(batchCmd.batch(memberIDs, false)); code != 0 {
+		a.refuse("%s: batch approve failed (%d); nothing is marked applied: fix it, then ./zn approve --apply %s", r.Ticket, code, a.run)
+		return nil
+	}
+	a.tally.recorded++
+	for _, s := range subjects {
+		if s.item.State == store.StateActive || s.now.copy.Active {
+			if !slices.Contains(a.touchedRafts, r.Ticket) {
+				a.touchedRafts = append(a.touchedRafts, r.Ticket)
+			}
+			break
+		}
+	}
+	return a.mark(r, "recorded")
 }
 
 // continuing reports whether a ticket no longer waits only because an earlier change ruling of this run already sent it back.

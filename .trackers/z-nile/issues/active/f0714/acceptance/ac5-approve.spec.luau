@@ -123,16 +123,28 @@ func TestF0714BothCheckpointCheckAndLandFact(t *testing.T) {
 	}
 
 	// Run approve itself on the built both layer (NOT hand-writing provPost) and verify it appends 4-col approval.md + stage=post-code provenance.md.
-	t.Setenv("ZN_DISPATCH", "")
-	t.Setenv("ZN_APPROVE_SESSION", "")
-	t.Setenv("CLAUDECODE", "")
-	t.Setenv("ANTIGRAVITY_AGENT", "")
+	// Strip ZN_DISPATCH and PICKMAN_FENCE_SPECS from r.Env (not just os.Environ), ensure git identity & fence.sh exist, and push/fetch the layer branch.
+	humanEnv := make([]string, 0, len(r.Env))
+	for _, kv := range r.Env {
+		if strings.HasPrefix(kv, "ZN_DISPATCH=") || strings.HasPrefix(kv, "PICKMAN_FENCE_SPECS=") || strings.HasPrefix(kv, "ZN_APPROVE_SESSION=") || strings.HasPrefix(kv, "CLAUDECODE=") || strings.HasPrefix(kv, "ANTIGRAVITY_AGENT=") {
+			continue
+		}
+		humanEnv = append(humanEnv, kv)
+	}
+	r.Git(r.Main, "config", "user.name", "Pat")
+	r.Git(r.Main, "config", "user.email", "pat@example.invalid")
+	r.Write("z-nile/lib/fence.sh", "pickman_guarded() { echo unguarded; }\n")
+	r.Commit("add fence.sh stub")
+	r.Git(r.Main, "push", "-q", "origin", "HEAD:"+deliverytest.Layer)
+	r.Git(r.Main, "fetch", "-q", "origin", deliverytest.Layer)
 	out.Reset()
 	errBuf.Reset()
-	code = RunWithOptions(context.Background(), guardutil.Env{RepoRoot: r.Main, Environ: r.Env, Stdout: &out, Stderr: &errBuf}, []string{"c0001"}, Options{StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return "y" }})
+	code = RunWithOptions(context.Background(), guardutil.Env{RepoRoot: r.Main, Environ: humanEnv, Stdout: &out, Stderr: &errBuf}, []string{"c0001"}, Options{StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return "y" }})
 	if code != 0 {
 		t.Fatalf("approve c0001 on built both layer failed (%d): %s %s", code, out.String(), errBuf.String())
 	}
+	r.Git(r.Main, "fetch", "-q", "origin", deliverytest.Layer)
+	r.Git(r.Main, "merge", "--ff-only", "origin/"+deliverytest.Layer)
 	provRaw, err := os.ReadFile(filepath.Join(r.Main, deliverytest.IssueDir, "provenance.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -341,7 +353,7 @@ return t.spec("f0714 AC5: approve raft collapse and both post-code checkpoint", 
 			-- Apply raft-level approval in one confirmation and one batch commit via script PTY (keep stdin open with yes y).
 			local applyRes = fixture.exec(fx.main, "sh", {
 				"-c",
-				`yes y | script -q /dev/null sh -c './zn approve --apply {runID :: string}; echo "zn-exit=$?"'`,
+				`(printf "y\n"; sleep 2) | script -q /dev/null sh -c './zn approve --apply {runID :: string}; echo "zn-exit=$?"'`,
 			}, { env = env })
 			t.assert(applyRes.ok, `approve --apply {runID} failed: {say(applyRes)}`)
 			t.expect(has(say(applyRes), "zn-exit=0")).toBe(true)
@@ -369,7 +381,7 @@ return t.spec("f0714 AC5: approve raft collapse and both post-code checkpoint", 
 				fixture.git(fx.main, { "push", "-q", "origin", "HEAD:main" })
 				local staleApply = fixture.exec(fx.main, "sh", {
 					"-c",
-					`yes y | script -q /dev/null sh -c './zn approve --apply {runID2}; echo "zn-exit=$?"'`,
+					`(printf "y\n"; sleep 2) | script -q /dev/null sh -c './zn approve --apply {runID2}; echo "zn-exit=$?"'`,
 				}, { env = env })
 				t.expect(has(say(staleApply), "zn-exit=0")).toBe(false)
 			end

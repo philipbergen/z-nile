@@ -119,6 +119,9 @@ A `draft` from `./zn work next`, or the user's say-so, turns guess mode on (z-wo
 - The report lists every guess.
 - A question guess mode may not answer (a scope cut) is written as an open bullet in the document and published by a tracker pull request. Then give the claim back (`./zn status <id> new`): the claim gate keeps the issue from being picked again until the person rules.
 
+## Approval mode (`approval:`)
+Issue frontmatter accepts optional `approval:` under the strict total order `auto < post-code < pre-code < both` (defaults: `easy` -> `auto`, `normal` chore/defect -> `auto`, `normal` feature -> `post-code`, `risky` -> `pre-code`). Escalate only (ratchet-up): never downgrade `approval:` from `origin/main`'s resolved effective mode without an unfenced `Approval decision (user, YYYY-MM-DD): <reason>` line. If a `design-review-NNN.md` raises `Approval: <mode>`, raise `approval:` in frontmatter before `./zn check-design` or `./zn status <id> prepared`.
+
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: claim the issue, decide, design, write acceptance, review (if risky), commit and hand off.
 
