@@ -1,0 +1,16 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 02:13	1 run	0	0	other			0.173	0.217			tokens,ai
+2026-12-20 02:14	f0703: tributary graph tiers	115	78	build							tokens,wall,cpu,ai
+2026-12-20 02:16	static	0	0	test			16.126	26.432		16.126	tokens,ai
+2026-12-20 02:16	1 spec	0	0	test			4.423	3.398		4.423	tokens,ai
+2026-12-20 02:16	1 spec	0	0	test			3.724	2.667		3.724	tokens,ai
+2026-12-20 02:16	1 spec	0	0	test			5.461	3.782		5.461	tokens,ai
+2026-12-20 02:17	1 spec	0	0	test			12.895	3.833		12.895	tokens,ai
+2026-12-20 02:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 02:18	affected	0	0	test			68.390	27.621		68.390	tokens,ai
+2026-12-20 02:21	2 specs	0	0	test			168.410	4.742		168.410	tokens,ai
+2026-12-20 02:23	affected	0	0	test			26.654	7.071		26.654	tokens,ai
+2026-12-20 02:25	5 runs	0	0	other			87.334	9.123			tokens,ai
+2026-12-20 02:29	R0366: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 02:50	affected	0	0	test			955.282	42.110		955.282	tokens,ai
+2026-12-20 02:50	R0366: bind f0703	115	78	deliver	7083546	gemini-helium-medium					wall,cpu,ai
