@@ -1,0 +1,2 @@
+z-nile/go/internal/cmd/checkdesign/overpin_docs_test.go
+z-nile/go/internal/goaffected/goaffected.go
