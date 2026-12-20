@@ -35,3 +35,11 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-20 17:47	R0380: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
 2026-12-20 17:49	6 specs	0	0	test			20.592	3.722		20.592	tokens,ai
 2026-12-20 17:50	R0380: update trace for restacked 0585cd6f43	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 17:53	affected	0	0	test			136.788	27.827		136.788	tokens,ai
+2026-12-20 17:53	2 specs	0	0	test			2.901	2.007		2.901	tokens,ai
+2026-12-20 17:55	affected	0	0	test			124.136	22.509		124.136	tokens,ai
+2026-12-20 17:56	2 specs	0	0	test			3.416	1.470		3.416	tokens,ai
+2026-12-20 17:56	4 specs	0	0	test			2.271	1.594		2.271	tokens,ai
+2026-12-20 17:58	2 specs	0	0	test			0.474	0.507		0.474	tokens,ai
+2026-12-20 17:59	1 spec	0	0	test			0.559	0.516		0.559	tokens,ai
+2026-12-20 18:00	R0380: handoff (blocked on red main from R0359/c0194)	0	0	deliver							tokens,wall,cpu,ai
