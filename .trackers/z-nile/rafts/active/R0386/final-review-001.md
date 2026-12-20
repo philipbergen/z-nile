@@ -15,7 +15,7 @@ No findings.
 - Unknowns & experiments: E1–E5 run with bounded commands or exempt `lune run tests/run`, including stub-fixture sanity check (E5); E6 records the post-landing R0380 follow-up with fallback.
 - Producer / Consumer / Lifecycle Matrix: all four mandatory lines present and accurate.
 - Over-pinning: one test per checked AC; `c0585-narrow-pin.spec.luau` whole-file digest check is gated on `IS_SEQUESTERED` as required by `c0599`'s whole-file pin rule.
-- Level: `risk: normal` is appropriate for this two-spec chore; no `Level:` raise warranted.
+- Risk rating: `risk: normal` is appropriate for this two-spec chore; no raise warranted.
 
 ### Code checks (`git diff origin/main...HEAD`)
 - **Correctness**: `znBin()` resolves `ZN_GO_BIN` -> `ZN_PREBUILT_ZN` -> `{TOP}/.cache/bin/zn` (matching `c0052/new-spacing.spec.luau`); `runWait` invokes `bin` directly with `ZN_LAUNCHER_TOP = ""` (confirmed treated as unset by `z-nile/go/cmd/zn/main.go:487`); `freshWait` seeds `.trackers/next` (for `host.Locate` in-repo detection) and commits `bin/git` before `git add -A && git commit` (clean `git status --short`). `MON_HUNKS` hunks 3–4 match `c0585/monitor.spec.luau` byte-for-byte from pre-`c0599` base `6b6d577573eadcc58d77525e22f81c0394927f07`. Independently ran `z-nile/check.sh --affected` (`GATE PASSED (affected)`) and `ZN_PROOF_CACHE=off ./zn check c0721` (`4/4 criteria passed`).
