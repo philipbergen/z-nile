@@ -13,6 +13,7 @@ selene.toml
 stylua.toml
 z-nile/.luaurc
 z-nile/README.html
+z-nile/app/elk.bundled.js
 z-nile/app/index.html
 z-nile/app/live.js
 z-nile/bin/gh
@@ -956,6 +957,7 @@ z-nile/tests/acceptance/f0643/inject_gitx_reader.go.txt
 z-nile/tests/acceptance/f0643/inject_watchcmd_budget.go.txt
 z-nile/tests/acceptance/f0643/starts.sh
 z-nile/tests/acceptance/f0690/distributed_test.go
+z-nile/tests/acceptance/f0703/tributary-tiers.test.mjs
 z-nile/tests/fixtures/graph/A/Impl.luau
 z-nile/tests/fixtures/graph/A/init.luau
 z-nile/tests/fixtures/graph/B/init.luau
@@ -1004,4 +1006,6 @@ z-nile/tests/tooling/app-page-harness.js
 z-nile/tests/tooling/app-surfaces.node.js
 z-nile/tests/vacuous-exempt.txt
 z-nile/tests/validate-done.luau
+z-nile/vendor/elk.LICENSE
+z-nile/vendor/elk.bundled.js
 zn
