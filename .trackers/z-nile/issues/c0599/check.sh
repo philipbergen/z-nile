@@ -7,8 +7,22 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0599"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+ac4() {
+  ZN_LUAU_SPECS=run lune run tests/run -- \
+    tests/acceptance/c0560/docs.spec.luau \
+    tests/acceptance/c0560/hook.spec.luau \
+    tests/acceptance/c0560/poll-fixture.spec.luau \
+    tests/acceptance/c0585/docs.spec.luau \
+    tests/acceptance/c0585/monitor.spec.luau \
+    tests/acceptance/c0524/overrides-guard.spec.luau
+}
+
+check "AC1: c0560 docs, hook, and poll-fixture specs accept both inline bash and ./zn approve --wait under whole-file pins" \
+  lune run tests/run -- "$A/c0560-narrow.spec.luau"
+check "AC2: c0585 docs and monitor specs accept both inline bash and ./zn approve --wait under whole-file pins" \
+  lune run tests/run -- "$A/c0585-narrow.spec.luau"
+check "AC3: only the five declared c0560/c0585 promoted specs change; docs and runtime stay untouched" \
+  lune run tests/run -- "$A/scope.spec.luau"
+check "AC4: all five narrowed specs and c0524 overrides guard pass live" ac4
 
 finish
