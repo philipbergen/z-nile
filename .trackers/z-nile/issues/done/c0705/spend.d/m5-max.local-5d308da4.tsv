@@ -1,0 +1,29 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 01:50	1 spec	0	0	test			8.183	2.810		8.183	tokens,ai
+2026-12-20 01:50	1 spec	0	0	test			7.898	2.023		7.898	tokens,ai
+2026-12-20 01:50	1 spec	0	0	test			8.081	1.961		8.081	tokens,ai
+2026-12-20 01:51	1 spec	0	0	test			9.806	4.011		9.806	tokens,ai
+2026-12-20 01:51	1 spec	0	0	test			7.733	1.644		7.733	tokens,ai
+2026-12-20 01:52	2 specs	0	0	test			8.615	2.097		8.615	tokens,ai
+2026-12-20 01:53	1 spec	0	0	test			20.564	6.675		20.564	tokens,ai
+2026-12-20 01:54	1 spec	0	0	test			9.193	4.908		9.193	tokens,ai
+2026-12-20 01:54	affected	0	0	test			12.568	16.116		12.568	tokens,ai
+2026-12-20 01:53	9 runs	0	0	other			48.949	15.213			tokens,ai
+2026-12-20 01:55	c0705: narrow f0630 godview AC5 and update G digest	0	2	build							tokens,wall,cpu,ai
+2026-12-20 01:55	1 spec	0	0	test			7.440	4.595		7.440	tokens,ai
+2026-12-20 01:56	static	0	0	test			12.916	9.667		12.916	tokens,ai
+2026-12-20 01:56	1 spec	0	0	test			8.743	5.122		8.743	tokens,ai
+2026-12-20 01:56	1 spec	0	0	test			21.372	5.111		21.372	tokens,ai
+2026-12-20 01:56	1 spec	0	0	test			8.690	4.966		8.690	tokens,ai
+2026-12-20 01:57	1 spec	0	0	test			31.897	4.620		31.897	tokens,ai
+2026-12-20 01:57	1 spec	0	0	test			14.931	5.451		14.931	tokens,ai
+2026-12-20 01:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 01:58	affected	0	0	test			19.407	19.852		19.407	tokens,ai
+2026-12-20 02:00	2 specs	0	0	test			86.664	4.471		86.664	tokens,ai
+2026-12-20 02:00	R0365: verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 02:03	1 spec	0	0	test			14.793	4.929		14.793	tokens,ai
+2026-12-20 02:04	affected	0	0	test			10.768	6.826		10.768	tokens,ai
+2026-12-20 02:05	2 specs	0	0	test			22.156	4.796		22.156	tokens,ai
+2026-12-20 02:07	R0365: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 02:12	affected	0	0	test			81.478	38.605		81.478	tokens,ai
+2026-12-20 02:12	R0365: bind c0705	0	0	deliver	6015836	gemini-helium-medium					wall,cpu,ai
