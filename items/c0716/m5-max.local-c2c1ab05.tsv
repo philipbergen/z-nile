@@ -1,2 +1,3 @@
 when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-20 06:00	prep lines; measure in dispatch row	657	3	prep							tokens,wall,cpu,ai
+2026-12-20 06:01	dispatch z-design	0	0	prep	516553	gemini-helium-high	607.737	157.135	607.737		
