@@ -22,7 +22,6 @@ import (
 func TestCollectHotParityWithCollect(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	env := gittest.Env(t, "ZN_LIVE=") // a live-layer test opts in: the check fence exports ZN_LIVE=off (f0424)
 	tmp := t.TempDir()
 	origin := filepath.Join(tmp, "origin.git")
 	repo := filepath.Join(tmp, "repo")
@@ -33,6 +32,7 @@ func TestCollectHotParityWithCollect(t *testing.T) {
 	if realLive, err := filepath.EvalSymlinks(liveDir); err == nil {
 		liveDir = realLive
 	}
+	env := gittest.Env(t, "ZN_LIVE=", "ZN_LIVE_DIR="+liveDir) // a live-layer test opts in: the check fence exports ZN_LIVE=off (f0424)
 
 	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
 	gittest.Run(t, tmp, env, "clone", "-q", origin, repo)
@@ -172,8 +172,7 @@ func TestCollectHotParityWithCollect(t *testing.T) {
 
 	compareHotVsCold := func(label, asked string, extraEnv ...string) (Input, Input) {
 		t.Helper()
-		runEnv := append(append([]string(nil), env...), "ZN_LIVE_DIR="+liveDir)
-		runEnv = append(runEnv, extraEnv...)
+		runEnv := append(append([]string(nil), env...), extraEnv...)
 		ge := guardutil.Env{RepoRoot: repo, Environ: runEnv}
 
 		hotIn, ok := CollectHot(ctx, ge, asked)

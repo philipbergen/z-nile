@@ -1,0 +1,9 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 14:17	1 run	0	0	other			2.425	0.044			tokens,ai
+2026-12-20 14:18	d0717: skip default live env for test-exec and pass ZN_LIVE_DIR to gittest.Env	107	11	build							tokens,wall,cpu,ai
+2026-12-20 14:19	static	0	0	test			32.811	21.064		32.811	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			2.652	2.119		2.652	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			2.747	2.063		2.747	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			2.583	2.020		2.583	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			3.897	2.063		3.897	tokens,ai
+2026-12-20 14:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
