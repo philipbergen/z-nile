@@ -9,8 +9,11 @@ A="$HERE/acceptance"
 
 run_stacked_ac5() (
   set -euo pipefail
+  unset NODE_TEST_CONTEXT
   local tmp="$PWD/.cache/c0705-stacked-$$"
+  trap 'rm -rf "${tmp:-}"' EXIT
   local rc=0
+  local out=""
   rm -rf "$tmp"
   mkdir -p "$tmp"
   cp -R "$PWD/app" "$tmp/app"
@@ -26,14 +29,23 @@ run_stacked_ac5() (
     const patch = "if (n.id === \"f0021\" || n.id === \"f0020\") { n = Object.assign({}, n, { x: 120, y: n.id === \"f0020\" ? 200 : 320 }); }\n      ";
     fs.writeFileSync(p, orig.replace(needle, patch + needle));
   ' "$tmp/app/live.js"
-  ZN_APP_DIR="$tmp/app" ZN_ROOT="$ZN_ROOT" node --test --test-name-pattern "^AC5:" "$PWD/tests/acceptance/f0630/godview.test.mjs" || rc=$?
-  rm -rf "$tmp"
-  return "$rc"
+  out="$(ZN_APP_DIR="$tmp/app" ZN_ROOT="$ZN_ROOT" node --test --test-reporter=tap --test-name-pattern "^AC5:" "$PWD/tests/acceptance/f0630/godview.test.mjs")" || rc=$?
+  printf '%s\n' "$out"
+  if [[ $rc -ne 0 ]]; then
+    return "$rc"
+  fi
+  if ! printf '%s\n' "$out" | grep -qE '^ok [0-9]+ - AC5:'; then
+    echo "AC5 test did not run and pass under node --test" >&2
+    return 1
+  fi
 )
 
 run_f0630_godview_and_digest() (
   set -euo pipefail
+  unset NODE_TEST_CONTEXT
   local fdir check_file want got
+  local rc=0
+  local out=""
   fdir="$(cd "$ZN_ROOT" && "$ZN_ROOT/zn" find f0630)"
   check_file="$ZN_ROOT/$fdir/check.sh"
   want="$(sed -nE 's/^G=([0-9a-f]{64})$/\1/p' "$check_file")"
@@ -47,7 +59,15 @@ run_f0630_godview_and_digest() (
     echo "digest mismatch for f0630 godview.test.mjs: got $got, want $want (in $check_file)" >&2
     return 1
   fi
-  ZN_APP_DIR="$PWD/app" ZN_ROOT="$ZN_ROOT" node --test "$gdir/godview.test.mjs"
+  out="$(ZN_APP_DIR="$PWD/app" ZN_ROOT="$ZN_ROOT" node --test --test-reporter=tap "$gdir/godview.test.mjs")" || rc=$?
+  printf '%s\n' "$out"
+  if [[ $rc -ne 0 ]]; then
+    return "$rc"
+  fi
+  if ! printf '%s\n' "$out" | grep -qE '^ok [0-9]+ - AC5:' || ! printf '%s\n' "$out" | grep -qE '^ok [0-9]+ - AC12:'; then
+    echo "expected AC5 and AC12 tests did not run and pass under node --test" >&2
+    return 1
+  fi
 )
 
 check "AC1: godview.test.mjs removes only the two AC5 data-y/data-x assertions under whole-file @tests/lib/pin checks, done/f0630/check.sh updates only G=, and no undeclared promoted spec or z-nile/app file changes" \

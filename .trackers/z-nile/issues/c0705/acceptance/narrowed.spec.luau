@@ -114,39 +114,65 @@ return t.spec("c0705 narrowed f0630 godview AC5 pinned", function(it)
 	)
 
 	it("no undeclared promoted acceptance spec, done check.sh, or z-nile/app file is changed", function()
-		if not IS_SEQUESTERED then
-			return
-		end
-		local baseSha = mergeBase()
-		local diff = process.exec(
-			"git",
-			{ "diff", "--no-renames", "--name-only", baseSha, "--", ACC, "z-nile/app", F0630_DIR },
-			{ cwd = TOP }
-		)
-		t.assert(diff.ok, `git diff failed: {diff.stderr}`)
-		local untracked = process.exec(
-			"git",
-			{ "ls-files", "--others", "--exclude-standard", "--", ACC, "z-nile/app", F0630_DIR },
-			{ cwd = TOP }
-		)
-		t.assert(untracked.ok, `git ls-files failed: {untracked.stderr}`)
+		if IS_SEQUESTERED then
+			local baseSha = mergeBase()
+			local diff = process.exec("git", {
+				"diff",
+				"--no-renames",
+				"--name-only",
+				baseSha,
+				"--",
+				ACC,
+				"z-nile/app",
+				"z-nile/tests/tooling/app-live.node.js",
+				".trackers/z-nile/issues/done",
+			}, { cwd = TOP })
+			t.assert(diff.ok, `git diff failed: {diff.stderr}`)
+			local untracked = process.exec("git", {
+				"ls-files",
+				"--others",
+				"--exclude-standard",
+				"--",
+				ACC,
+				"z-nile/app",
+				"z-nile/tests/tooling/app-live.node.js",
+				".trackers/z-nile/issues/done",
+			}, { cwd = TOP })
+			t.assert(untracked.ok, `git ls-files failed: {untracked.stderr}`)
 
-		local allowed: { [string]: boolean } = {
-			[GODVIEW_SPEC] = true,
-			[F0630_CHECK] = true,
-		}
-		local ownPrefix = `{ACC}/{C0705_ID}/`
-		local undeclared: { string } = {}
-		for _, out in { diff.stdout, untracked.stdout } do
-			for rel in string.gmatch(out, "[^\n]+") do
-				if string.sub(rel, -10) == "/watch.txt" or string.sub(rel, 1, #ownPrefix) == ownPrefix then
-					continue
-				end
-				if not allowed[rel] then
-					table.insert(undeclared, rel)
+			local allowed: { [string]: boolean } = {
+				[GODVIEW_SPEC] = true,
+				[F0630_CHECK] = true,
+			}
+			local ownPrefix = `{ACC}/{C0705_ID}/`
+			local ownDonePrefix = `.trackers/z-nile/issues/done/{C0705_ID}/`
+			local undeclared: { string } = {}
+			for _, out in { diff.stdout, untracked.stdout } do
+				for rel in string.gmatch(out, "[^\n]+") do
+					if
+						(string.sub(rel, 1, #ACC + 1) == `{ACC}/` and string.sub(rel, -10) == "/watch.txt")
+						or string.sub(rel, 1, #ownPrefix) == ownPrefix
+						or string.sub(rel, 1, #ownDonePrefix) == ownDonePrefix
+					then
+						continue
+					end
+					if not allowed[rel] then
+						table.insert(undeclared, rel)
+					end
 				end
 			end
+			t.expect(undeclared).toEqual({})
+		else
+			-- After promotion: prove @tests/lib/pin detects both comment-join and deleted-pin mutants on done/f0630/check.sh
+			local checkText = fs.readFile(`{TOP}/{F0630_CHECK}`)
+			local d = pin.digest(checkText)
+			local joined = pin.joined(
+				checkText,
+				"# Digest check over acceptance test + harness + facts, masking tracker IDs so path rewrites never break the pin."
+			)
+			t.expect(pin.digest(joined) == d).toBe(false)
+			local dropped = pin.without(checkText, 'pinned "$G" "$A/godview.test.mjs" AC5')
+			t.expect(pin.digest(dropped) == d).toBe(false)
 		end
-		t.expect(undeclared).toEqual({})
 	end)
 end)
