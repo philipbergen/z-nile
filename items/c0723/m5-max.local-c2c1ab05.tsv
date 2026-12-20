@@ -4,3 +4,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-20 15:18	c0723 ok	0	0	idea-challenge	17722	gemini-4-neon-low	8.625	2.076			
 2026-12-20 15:18	c0723 ok	0	0	idea	17382	gemini-helium-low	7.093	1.715			
 2026-12-20 15:19	dispatch z-ticket	0	0	capture	42105	gemini-helium-low	73.497	18.699	73.497		
+2026-12-20 15:21	dispatch z-design	0	0	prep	51695	gemini-helium-low	108.143	20.777	108.143		
