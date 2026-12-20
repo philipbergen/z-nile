@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "R0312",
+  "state": "preparing",
+  "stamp": "preparing-heron-falcon-toucan",
+  "base_doc_blob": "b7e7fe71c7325ac4858dd24c3704c9f557d6a1e0",
+  "updated_at": 1797727580.165,
+  "actor": "agent:unknown effort unknown",
+  "via": "recombine"
+}
