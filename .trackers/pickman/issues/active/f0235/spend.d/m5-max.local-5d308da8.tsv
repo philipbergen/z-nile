@@ -1,0 +1,32 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 03:11	1 spec	0	0	test			6.328	3.147		6.328	tokens,ai
+2026-12-20 03:12	1 spec	0	0	test			5.016	3.170		5.016	tokens,ai
+2026-12-20 03:12	1 spec	0	0	test			5.457	3.093		5.457	tokens,ai
+2026-12-20 03:12	1 spec	0	0	test			6.324	3.237		6.324	tokens,ai
+2026-12-20 03:12	1 spec	0	0	test			12.767	3.233		12.767	tokens,ai
+2026-12-20 03:13	2 specs	0	0	test			53.288	3.455		53.288	tokens,ai
+2026-12-20 03:13	1 spec	0	0	test			12.976	3.526		12.976	tokens,ai
+2026-12-20 03:13	1 spec	0	0	test			7.149	3.377		7.149	tokens,ai
+2026-12-20 03:13	f0235: implement power pellet beacons while jumping	182	9	build							tokens,wall,cpu,ai
+2026-12-20 03:14	1 spec	0	0	test			9.099	3.329		9.099	tokens,ai
+2026-12-20 03:14	1 spec	0	0	test			8.174	3.203		8.174	tokens,ai
+2026-12-20 03:14	1 spec	0	0	test			6.608	2.950		6.608	tokens,ai
+2026-12-20 03:15	2 specs	0	0	test			22.685	3.133		22.685	tokens,ai
+2026-12-20 03:15	1 spec	0	0	test			11.486	3.023		11.486	tokens,ai
+2026-12-20 03:15	1 spec	0	0	test			6.084	3.040		6.084	tokens,ai
+2026-12-20 03:15	static	0	0	test			7.448	5.967		7.448	tokens,ai
+2026-12-20 03:15	f0235: annotate mixed slots array in beacon unit spec	9	5	build							tokens,wall,cpu,ai
+2026-12-20 03:15	1 spec	0	0	test			3.550	2.683		3.550	tokens,ai
+2026-12-20 03:15	1 spec	0	0	test			3.452	2.604		3.452	tokens,ai
+2026-12-20 03:16	1 spec	0	0	test			3.431	2.554		3.431	tokens,ai
+2026-12-20 03:16	2 specs	0	0	test			21.780	2.568		21.780	tokens,ai
+2026-12-20 03:16	1 spec	0	0	test			4.378	2.836		4.378	tokens,ai
+2026-12-20 03:16	1 spec	0	0	test			3.863	2.785		3.863	tokens,ai
+2026-12-20 03:16	static	0	0	test			10.029	6.008		10.029	tokens,ai
+2026-12-20 03:17	1 spec	0	0	test			8.147	5.428		8.147	tokens,ai
+2026-12-20 03:17	1 spec	0	0	test			9.907	4.384		9.907	tokens,ai
+2026-12-20 03:17	1 spec	0	0	test			6.853	4.484		6.853	tokens,ai
+2026-12-20 03:17	1 spec	0	0	test			25.911	4.354		25.911	tokens,ai
+2026-12-20 03:20	277 specs	0	0	test			165.310	3.568		165.310	tokens,ai
+2026-12-20 03:20	1 spec	0	0	test			10.511	4.274		10.511	tokens,ai
+2026-12-20 03:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
