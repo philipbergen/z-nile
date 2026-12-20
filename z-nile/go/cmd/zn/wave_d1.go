@@ -8,6 +8,7 @@ import (
 
 	cmdaffected "znile/internal/cmd/affected"
 	"znile/internal/cmd/cli"
+	cmdeval "znile/internal/cmd/eval"
 	"znile/internal/cmd/guardbash"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/idea"
@@ -40,6 +41,7 @@ var waveD1 = map[string]waveCommand{
 	"watch-check":    {run: cmdwatchcheck.Run, readOnly: true},
 	"vacuous-exempt": {run: cmdvacuousexempt.Run, readOnly: true},
 
+	"eval": {run: cmdeval.Run, beat: true},
 	"idea": {run: idea.Run, beat: true},
 	"work": {run: work.Run}, // it registers the worker itself, so it needs no beat
 

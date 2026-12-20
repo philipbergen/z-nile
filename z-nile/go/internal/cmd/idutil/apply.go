@@ -24,8 +24,11 @@ import (
 // Limit is the longest one of these commands may take: it runs git a few times for every item of the tracker.
 const Limit = 30 * time.Minute
 
-// templatesPrefix is the one folder whose ids are examples, never rewritten.
-const templatesPrefix = "z-nile/templates/"
+// templatesPrefix and evalsPrefix are the folders whose ids are examples or historical records, never rewritten.
+const (
+	templatesPrefix = "z-nile/templates/"
+	evalsPrefix     = "z-nile/evals/"
+)
 
 var streamNameRe = regexp.MustCompile(`^stream-(review|refute)-([fdc]\d{4})-(\d{3})\.md$`)
 
@@ -183,7 +186,7 @@ func Apply(ctx context.Context, root string, env []string, idMap map[string]stri
 	}
 	roots := reg.Roots()
 	for _, rel := range strings.Split(tracked, "\x00") {
-		if rel == "" || rel == guardutil.CounterFile || rel == guardutil.MapFile || strings.HasPrefix(rel, templatesPrefix) {
+		if rel == "" || rel == guardutil.CounterFile || rel == guardutil.MapFile || strings.HasPrefix(rel, templatesPrefix) || strings.HasPrefix(rel, evalsPrefix) {
 			continue
 		}
 		rewrite := func(text string) string { return RewritePaths(text, idMap, homes) }

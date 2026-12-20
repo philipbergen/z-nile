@@ -159,6 +159,8 @@ const usage = `usage: ./zn <command> ...
   rounds <issue-or-raft-id> [--kind design|code|final]
                                                 print where the item's reviews stand: the next round, the answer, or settled
   idea <id> [--text <rough>] [--cli <name>]     write the idea as checkable outcomes, challenge it up to [rounds] idea times, revise each round
+  eval <target> [--trials N] [--model <alias>]... [--holdout] [--cli <name>] [--judge-cli <name>]... [--case <glob>] [--parallel N] [--dry-run]
+                                                run a locked eval suite (also --relock --reason, --set-baseline <report.json>)
   metrics [<id>] [--include-active]            cost per issue and rework %; with an id, its approvals
   live <op> [flags]                             the live layer (register, beat, claim, status, app, shutdown, ...): its daemon
   app [--open] [--port N] [--page FILE]        make the live daemon serve the app on 127.0.0.1 (opt-in; starts the daemon if none runs) and

@@ -215,7 +215,11 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 		}
 		b, _ := os.ReadFile(p)
 		if !strings.Contains(slash, "/internal/cmd/") && strings.Contains(string(b), `"znile/internal/cmd/`) {
-			t.Errorf("%s imports znile/internal/cmd/ (daemon packages must not import zn CLI commands)", p)
+			// internal/eval is the eval harness (never imported by the daemon) and imports only the read-only models reader guardutil (f0529)
+			allowEval := strings.Contains(slash, "/internal/eval/") && onlyGuardutilCmdImport(string(b))
+			if !allowEval {
+				t.Errorf("%s imports znile/internal/cmd/ (daemon packages must not import zn CLI commands)", p)
+			}
 		}
 		if strings.HasSuffix(slash, "/internal/cmd/query/rounds.go") ||
 			strings.HasSuffix(slash, "/internal/cmd/guardutil/models.go") {
@@ -237,6 +241,21 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func onlyGuardutilCmdImport(src string) bool {
+	rest := src
+	for {
+		i := strings.Index(rest, `"znile/internal/cmd/`)
+		if i < 0 {
+			return true
+		}
+		rest = rest[i:]
+		if !strings.HasPrefix(rest, `"znile/internal/cmd/guardutil"`) {
+			return false
+		}
+		rest = rest[len(`"znile/internal/cmd/guardutil"`):]
 	}
 }
 

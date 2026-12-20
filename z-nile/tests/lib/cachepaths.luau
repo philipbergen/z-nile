@@ -246,6 +246,10 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/cmd/done/train.go"] = {
 		['bin = filepath.Join(mainRoot, ".cache", "bin", "znlive")'] = "f0619: the live layer's binary in the main checkout, only run (zn done's train calls): gobuild.sh builds it",
 	},
+	["z-nile/go/internal/cmd/eval/eval.go"] = {
+		["ZN_EVAL_WORK_ROOT  override the trial work root (default: $HOME/.cache/zn/eval-work/)"] = "f0529: usage text naming the default external eval work root; writes nothing",
+		['workRoot = filepath.Join(home, ".cache", "zn", "eval-work")'] = "f0529: default external eval work root under $HOME/.cache/zn/eval-work; RunCases refuses non-empty unmarked roots and manages per-run locked folders",
+	},
 	["z-nile/go/internal/cmd/focus/focus.go"] = {
 		['cacheDir := filepath.Join(e.RepoRoot, ".cache")'] = `the folder itself (os.MkdirAll of an existing folder writes nothing); the focus file in it is {RENAMED}`,
 	},
@@ -333,6 +337,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/dispatch/prompt.go"] = {
 		[ [=[stage := "the stage its command opens under `.cache/plumbing/<id>/` (`./zn idea <id>` or `./zn stage <id>` for an issue, `./zn new raft` prints a raft's)"]=] ] = "f0618: prompt text naming where a staged step works; writes nothing",
+	},
+	["z-nile/go/internal/eval/report.go"] = {
+		['cacheDir := filepath.Join(repoRoot, ".cache")'] = `f0529: report folder checked with checkNoSymlink on .cache, .cache/evals, .cache/evals/<target> and .cache/evals/<target>/runs; run folder created with os.Mkdir and report files {RENAMED}`,
 	},
 	["z-nile/go/internal/handoff/handoff.go"] = {
 		['var NoteMarkers = [3]string{"escalation.md", "-discarded-", ".cache/discarded"}'] = "f0627: AST string-literal markers checked by WriterProblems; pure package, writes nothing",
