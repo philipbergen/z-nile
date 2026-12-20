@@ -165,6 +165,8 @@ z-nile/go/internal/cmd/livefacts/sections.go
 z-nile/go/internal/cmd/livefacts/themefacts.go
 z-nile/go/internal/cmd/livefacts/unitsfacts.go
 z-nile/go/internal/cmd/locallimit/locallimit.go
+z-nile/go/internal/cmd/mergeready/judge.go
+z-nile/go/internal/cmd/mergeready/mergeready.go
 z-nile/go/internal/cmd/metrics/metrics.go
 z-nile/go/internal/cmd/metrics/sections.go
 z-nile/go/internal/cmd/metrics/trust.go

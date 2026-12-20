@@ -61,6 +61,9 @@ const usage = `usage: ./zn <command> ...
                                                 (--carry: edit this tree only, landed by the branch's pull request)
   sync [--fetch | --sync-board]                 bring origin/main into this checkout (--fetch: update origin/main only; --sync-board: wait for board refresh)
   land [-m <message>]                           in a capture worktree: merge origin/main, run the gate, push the capture to main
+  merge-ready [<pr>] [--base <sha>] [--head <sha>] [--main <ref>]
+                                                exit 0 when main has not moved or gained only tracker-only commits
+                                                disjoint from the PR (offline with no <pr>, read-only)
   stamp <state>                                 print a fresh status stamp (diagnostics)
   run [--time S] [--cpu S] -- <command>         run a command that stops at its limits, when it ends and when you do
                                                 (the bounded runner; it runs in the caller's folder)
