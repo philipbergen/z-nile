@@ -12,6 +12,12 @@ export type Turn = "Left" | "Right"
 export type Phase = "play" | "clear" | "over"
 export type SnakeState = "ready" | "alive" | "dying" | "over"
 
+export type GoldenApple = {
+	x: number,
+	y: number,
+	timer: number,
+}
+
 export type Snake = {
 	id: number,
 	body: { Tile },
@@ -22,6 +28,8 @@ export type Snake = {
 	score: number,
 	state: SnakeState,
 	timer: number,
+	boosting: boolean,
+	shedTimer: number,
 }
 
 export type World = {
@@ -29,9 +37,14 @@ export type World = {
 	layout: Maps.Layout,
 	snakes: { Snake },
 	apples: { Tile },
+	golden: GoldenApple?,
+	goldenTimer: number,
+	crumbs: { Tile },
+	shared: boolean,
 	phase: Phase,
 	timer: number,
 	untilStep: number,
+	halfStep: boolean,
 }
 
 export type Event =
@@ -39,6 +52,12 @@ export type Event =
 	| { kind: "placed", id: number, x: number, y: number, heading: Heading }
 	| { kind: "go", id: number }
 	| { kind: "ate", id: number, x: number, y: number }
+	| { kind: "ateGolden", id: number, x: number, y: number }
+	| { kind: "ateCrumb", id: number, x: number, y: number }
+	| { kind: "goldenSpawned", x: number, y: number }
+	| { kind: "goldenExpired", x: number, y: number }
+	| { kind: "shed", id: number, x: number, y: number }
+	| { kind: "crumbs", id: number, tiles: { Tile } }
 	| { kind: "died", id: number, x: number, y: number }
 	| { kind: "over", id: number }
 	| { kind: "cleared", map: number, ids: { number } }
@@ -52,6 +71,14 @@ World.TUNING = table.freeze({
 	appleGrow = 1,
 	applePoints = 10,
 	clearBonus = 100,
+	boostMinLength = 4,
+	boostShedSeconds = 0.5,
+	goldenIntervalSeconds = 20,
+	goldenLifeSeconds = 6,
+	goldenGrow = 3,
+	goldenPoints = 50,
+	crumbGrow = 1,
+	crumbPoints = 5,
 })
 
 local EPS = 1e-9
@@ -89,22 +116,48 @@ local function bodyAtSpawn(sp: Maps.Spawn): { Tile }
 	return body
 end
 
-local function placeSnake(s: Snake, sp: Maps.Spawn, events: { Event })
+local function clearFoodUnderBody(w: World, body: { Tile })
+	local golden = w.golden
+	if golden ~= nil then
+		for _, b in body do
+			if b.x == golden.x and b.y == golden.y then
+				w.golden = nil
+				break
+			end
+		end
+	end
+	if #w.crumbs > 0 then
+		local kept: { Tile } = {}
+		for _, c in w.crumbs do
+			local hit = false
+			for _, b in body do
+				if b.x == c.x and b.y == c.y then
+					hit = true
+					break
+				end
+			end
+			if not hit then
+				table.insert(kept, c)
+			end
+		end
+		w.crumbs = kept
+	end
+end
+
+local function placeSnake(w: World, s: Snake, sp: Maps.Spawn, events: { Event })
 	s.body = bodyAtSpawn(sp)
 	s.heading = sp.heading
 	s.turns = {}
 	s.grow = 0
+	s.boosting = false
+	s.shedTimer = World.TUNING.boostShedSeconds
 	s.state = "ready"
 	s.timer = World.TUNING.readySeconds
+	clearFoodUnderBody(w, s.body)
 	table.insert(events, { kind = "placed", id = s.id, x = sp.x, y = sp.y, heading = sp.heading })
 end
 
-local function topUpApples(w: World, draw: Draw)
-	local target = #w.snakes + 1
-	local need = target - #w.apples
-	if need <= 0 then
-		return
-	end
+local function buildFoodBlocked(w: World): { boolean }
 	local side = w.layout.side
 	local blocked = buildWallMask(w.layout)
 	for _, s in w.snakes do
@@ -121,6 +174,63 @@ local function topUpApples(w: World, draw: Draw)
 			blocked[(a.y - 1) * side + a.x] = true
 		end
 	end
+	local golden = w.golden
+	if golden ~= nil then
+		if golden.x >= 1 and golden.x <= side and golden.y >= 1 and golden.y <= side then
+			blocked[(golden.y - 1) * side + golden.x] = true
+		end
+	end
+	for _, c in w.crumbs do
+		if c.x >= 1 and c.x <= side and c.y >= 1 and c.y <= side then
+			blocked[(c.y - 1) * side + c.x] = true
+		end
+	end
+	return blocked
+end
+
+local function pickFreeTile(side: number, blocked: { boolean }, free: number, draw: Draw): (Tile?, number)
+	if free <= 0 then
+		return nil, 0
+	end
+	local total = side * side
+	local pick = draw(free)
+	local seen = 0
+	for i = 1, total do
+		if not blocked[i] then
+			seen += 1
+			if seen == pick then
+				blocked[i] = true
+				local x = (i - 1) % side + 1
+				local y = math.floor((i - 1) / side) + 1
+				return { x = x, y = y }, free - 1
+			end
+		end
+	end
+	return nil, free
+end
+
+local function freeTile(w: World, draw: Draw): Tile?
+	local side = w.layout.side
+	local blocked = buildFoodBlocked(w)
+	local total = side * side
+	local free = 0
+	for i = 1, total do
+		if not blocked[i] then
+			free += 1
+		end
+	end
+	local tile = pickFreeTile(side, blocked, free, draw)
+	return tile
+end
+
+local function topUpApples(w: World, draw: Draw)
+	local target = #w.snakes + 1
+	local need = target - #w.apples
+	if need <= 0 then
+		return
+	end
+	local side = w.layout.side
+	local blocked = buildFoodBlocked(w)
 	local total = side * side
 	local free = 0
 	for i = 1, total do
@@ -129,24 +239,12 @@ local function topUpApples(w: World, draw: Draw)
 		end
 	end
 	for _ = 1, need do
-		if free <= 0 then
+		local tile, nextFree = pickFreeTile(side, blocked, free, draw)
+		if tile == nil then
 			return
 		end
-		local pick = draw(free)
-		local seen = 0
-		for i = 1, total do
-			if not blocked[i] then
-				seen += 1
-				if seen == pick then
-					blocked[i] = true
-					free -= 1
-					local x = (i - 1) % side + 1
-					local y = math.floor((i - 1) / side) + 1
-					table.insert(w.apples, { x = x, y = y })
-					break
-				end
-			end
-		end
+		free = nextFree
+		table.insert(w.apples, tile)
 	end
 end
 
@@ -162,13 +260,17 @@ function World.start(w: World, layout: Maps.Layout, draw: Draw): { Event }
 	w.map = layout.map
 	w.layout = layout
 	w.apples = {}
+	w.golden = nil
+	w.goldenTimer = World.TUNING.goldenIntervalSeconds
+	w.crumbs = {}
 	w.phase = "play"
 	w.timer = 0
-	w.untilStep = 1 / Maps.speed(layout.map)
+	w.halfStep = true
+	w.untilStep = 1 / (2 * Maps.speed(layout.map))
 	local events: { Event } = { { kind = "map", map = layout.map } }
 	for i, s in w.snakes do
 		if s.state ~= "over" then
-			placeSnake(s, layout.spawns[i], events)
+			placeSnake(w, s, layout.spawns[i], events)
 		end
 	end
 	topUpApples(w, draw)
@@ -189,6 +291,8 @@ function World.new(players: number, draw: Draw): (World, { Event })
 			score = 0,
 			state = "ready",
 			timer = 0,
+			boosting = false,
+			shedTimer = World.TUNING.boostShedSeconds,
 		}
 	end
 	local w: World = {
@@ -196,12 +300,32 @@ function World.new(players: number, draw: Draw): (World, { Event })
 		layout = layout,
 		snakes = snakes,
 		apples = {},
+		golden = nil,
+		goldenTimer = World.TUNING.goldenIntervalSeconds,
+		crumbs = {},
+		shared = players > 1,
 		phase = "play",
 		timer = 0,
-		untilStep = 1 / Maps.speed(1),
+		untilStep = 1 / (2 * Maps.speed(1)),
+		halfStep = true,
 	}
 	local events = World.start(w, layout, draw)
 	return w, events
+end
+
+function World.boost(w: World, id: number, on: boolean): boolean
+	if w.phase ~= "play" then
+		return false
+	end
+	if type(on) ~= "boolean" then
+		return false
+	end
+	local s = w.snakes[id]
+	if s == nil or (s.state ~= "ready" and s.state ~= "alive") then
+		return false
+	end
+	s.boosting = on
+	return true
 end
 
 function World.turn(w: World, id: number, turn: Turn): boolean
@@ -413,7 +537,31 @@ function World.safest(w: World, id: number): Maps.Spawn?
 	return best
 end
 
-local function doStep(w: World, draw: Draw, events: { Event })
+local function dropCrumbIfFree(w: World, tile: Tile)
+	local side = w.layout.side
+	if tile.x < 1 or tile.x > side or tile.y < 1 or tile.y > side then
+		return
+	end
+	local blocked = buildFoodBlocked(w)
+	if not blocked[(tile.y - 1) * side + tile.x] then
+		table.insert(w.crumbs, { x = tile.x, y = tile.y })
+	end
+end
+
+local function doStep(w: World, draw: Draw, events: { Event }, isHalfStep: boolean)
+	if isHalfStep then
+		local anyBoosting = false
+		for _, s in w.snakes do
+			if s.state == "alive" and s.boosting then
+				anyBoosting = true
+				break
+			end
+		end
+		if not anyBoosting then
+			return
+		end
+	end
+
 	local side = w.layout.side
 	local walls = buildWallMask(w.layout)
 	local appleIdx: { [number]: number } = {}
@@ -422,22 +570,41 @@ local function doStep(w: World, draw: Draw, events: { Event })
 			appleIdx[(a.y - 1) * side + a.x] = i
 		end
 	end
+	local crumbIdx: { [number]: number } = {}
+	for i, c in w.crumbs do
+		if c.x >= 1 and c.x <= side and c.y >= 1 and c.y <= side then
+			crumbIdx[(c.y - 1) * side + c.x] = i
+		end
+	end
+	local goldenPos: number? = nil
+	if w.golden ~= nil then
+		local gx, gy = w.golden.x, w.golden.y
+		if gx >= 1 and gx <= side and gy >= 1 and gy <= side then
+			goldenPos = (gy - 1) * side + gx
+		end
+	end
 
+	local moving: { [number]: boolean } = {}
 	local newBodies: { [number]: { Tile } } = {}
 	local newGrows: { [number]: number } = {}
-	local ateTile: { [number]: Tile } = {}
-	local atePos: { [number]: number } = {}
+	local ateAppleTile: { [number]: Tile } = {}
+	local ateApplePos: { [number]: number } = {}
+	local ateGoldenTile: { [number]: Tile } = {}
+	local ateCrumbTile: { [number]: Tile } = {}
+	local ateCrumbPos: { [number]: number } = {}
 	local counts = table.create(side * side, 0)
 
 	for _, s in w.snakes do
-		if s.state == "ready" then
+		local isMoving = s.state == "alive" and (not isHalfStep or s.boosting)
+		if s.state == "ready" or (s.state == "alive" and not isMoving) then
 			for _, b in s.body do
 				if b.x >= 1 and b.x <= side and b.y >= 1 and b.y <= side then
 					local idx = (b.y - 1) * side + b.x
 					counts[idx] += 1
 				end
 			end
-		elseif s.state == "alive" then
+		elseif isMoving then
+			moving[s.id] = true
 			if #s.turns > 0 then
 				local turn = s.turns[1]
 				table.remove(s.turns, 1)
@@ -450,8 +617,15 @@ local function doStep(w: World, draw: Draw, events: { Event })
 				local idx = (head.y - 1) * side + head.x
 				if appleIdx[idx] ~= nil then
 					g += World.TUNING.appleGrow
-					ateTile[s.id] = head
-					atePos[s.id] = idx
+					ateAppleTile[s.id] = head
+					ateApplePos[s.id] = idx
+				elseif goldenPos ~= nil and idx == goldenPos then
+					g += World.TUNING.goldenGrow
+					ateGoldenTile[s.id] = head
+				elseif crumbIdx[idx] ~= nil then
+					g += World.TUNING.crumbGrow
+					ateCrumbTile[s.id] = head
+					ateCrumbPos[s.id] = idx
 				end
 			end
 			local keep = if g > 0 then #s.body else #s.body - 1
@@ -476,7 +650,7 @@ local function doStep(w: World, draw: Draw, events: { Event })
 
 	local dead: { [number]: boolean } = {}
 	for _, s in w.snakes do
-		if s.state == "alive" then
+		if moving[s.id] then
 			local h = newBodies[s.id][1]
 			if h.x < 1 or h.x > side or h.y < 1 or h.y > side then
 				dead[s.id] = true
@@ -489,14 +663,19 @@ local function doStep(w: World, draw: Draw, events: { Event })
 		end
 	end
 
-	local eatenSet: { [number]: boolean } = {}
-	local anyAte = false
+	local eatenApples: { [number]: boolean } = {}
+	local eatenCrumbs: { [number]: boolean } = {}
+	local anyAteApple = false
+	local anyAteCrumb = false
+	local deadList: { Snake } = {}
 	for _, s in w.snakes do
 		if dead[s.id] then
 			local h = newBodies[s.id][1]
 			s.lives -= 1
 			s.turns = {}
 			s.grow = 0
+			s.boosting = false
+			s.shedTimer = World.TUNING.boostShedSeconds
 			table.insert(events, { kind = "died", id = s.id, x = h.x, y = h.y })
 			if s.lives <= 0 then
 				s.lives = 0
@@ -507,27 +686,75 @@ local function doStep(w: World, draw: Draw, events: { Event })
 				s.state = "dying"
 				s.timer = World.TUNING.deathSeconds
 			end
-		elseif s.state == "alive" then
+			table.insert(deadList, s)
+		elseif moving[s.id] then
 			s.body = newBodies[s.id]
 			s.grow = newGrows[s.id]
-			local a = ateTile[s.id]
+			local a = ateAppleTile[s.id]
 			if a ~= nil then
 				s.score += World.TUNING.applePoints * w.map
-				eatenSet[appleIdx[atePos[s.id]]] = true
-				anyAte = true
+				eatenApples[appleIdx[ateApplePos[s.id]]] = true
+				anyAteApple = true
 				table.insert(events, { kind = "ate", id = s.id, x = a.x, y = a.y })
+			end
+			local ga = ateGoldenTile[s.id]
+			if ga ~= nil then
+				s.score += World.TUNING.goldenPoints * w.map
+				w.golden = nil
+				table.insert(events, { kind = "ateGolden", id = s.id, x = ga.x, y = ga.y })
+			end
+			local cr = ateCrumbTile[s.id]
+			if cr ~= nil then
+				s.score += World.TUNING.crumbPoints
+				eatenCrumbs[crumbIdx[ateCrumbPos[s.id]]] = true
+				anyAteCrumb = true
+				table.insert(events, { kind = "ateCrumb", id = s.id, x = cr.x, y = cr.y })
 			end
 		end
 	end
 
-	if anyAte then
+	if anyAteApple then
 		local kept: { Tile } = {}
 		for i, a in w.apples do
-			if not eatenSet[i] then
+			if not eatenApples[i] then
 				table.insert(kept, a)
 			end
 		end
 		w.apples = kept
+	end
+	if anyAteCrumb then
+		local kept: { Tile } = {}
+		for i, c in w.crumbs do
+			if not eatenCrumbs[i] then
+				table.insert(kept, c)
+			end
+		end
+		w.crumbs = kept
+	end
+
+	if w.shared and #deadList > 0 then
+		local occupied = buildFoodBlocked(w)
+		for _, s in deadList do
+			local dropped: { Tile } = {}
+			for i = 1, #s.body, 2 do
+				local b = s.body[i]
+				if b.x >= 1 and b.x <= side and b.y >= 1 and b.y <= side then
+					local idx = (b.y - 1) * side + b.x
+					if not occupied[idx] then
+						occupied[idx] = true
+						local tile = { x = b.x, y = b.y }
+						table.insert(w.crumbs, tile)
+						table.insert(dropped, tile)
+					end
+				end
+			end
+			if #dropped > 0 then
+				table.insert(events, { kind = "crumbs", id = s.id, tiles = dropped })
+			end
+		end
+	end
+
+	if anyAteApple then
 		topUpApples(w, draw)
 	end
 
@@ -566,9 +793,25 @@ function World.advance(w: World, dt: number, draw: Draw): { Event }
 			end
 		else
 			local nextEvent = w.untilStep
+			if w.goldenTimer > EPS and w.goldenTimer < nextEvent then
+				nextEvent = w.goldenTimer
+			end
+			local golden = w.golden
+			if golden ~= nil and golden.timer > EPS and golden.timer < nextEvent then
+				nextEvent = golden.timer
+			end
 			for _, s in w.snakes do
 				if (s.state == "ready" or s.state == "dying") and s.timer > EPS and s.timer < nextEvent then
 					nextEvent = s.timer
+				end
+				if
+					s.state == "alive"
+					and s.boosting
+					and #s.body > World.TUNING.boostMinLength
+					and s.shedTimer > EPS
+					and s.shedTimer < nextEvent
+				then
+					nextEvent = s.shedTimer
 				end
 			end
 			if nextEvent < 0 then
@@ -577,6 +820,12 @@ function World.advance(w: World, dt: number, draw: Draw): { Event }
 			local slice = if nextEvent < left then nextEvent else left
 			left -= slice
 			w.untilStep -= slice
+			if w.goldenTimer > 0 then
+				w.goldenTimer -= slice
+			end
+			if golden ~= nil and golden.timer > 0 then
+				golden.timer -= slice
+			end
 			local ended: { [number]: boolean } = {}
 			for _, s in w.snakes do
 				if (s.state == "ready" or s.state == "dying") and s.timer > 0 then
@@ -586,13 +835,21 @@ function World.advance(w: World, dt: number, draw: Draw): { Event }
 						ended[s.id] = true
 					end
 				end
+				if
+					s.state == "alive"
+					and s.boosting
+					and #s.body > World.TUNING.boostMinLength
+					and s.shedTimer > 0
+				then
+					s.shedTimer -= slice
+				end
 			end
 			local stepDue = w.untilStep <= EPS
 			for _, s in w.snakes do
 				if s.state == "dying" and s.timer <= EPS and (ended[s.id] or stepDue) then
 					local sp = World.safest(w, s.id)
 					if sp ~= nil then
-						placeSnake(s, sp, events)
+						placeSnake(w, s, sp, events)
 					end
 				elseif s.state == "ready" and s.timer <= EPS then
 					s.state = "alive"
@@ -600,9 +857,40 @@ function World.advance(w: World, dt: number, draw: Draw): { Event }
 					table.insert(events, { kind = "go", id = s.id })
 				end
 			end
+			for _, s in w.snakes do
+				if
+					s.state == "alive"
+					and s.boosting
+					and #s.body > World.TUNING.boostMinLength
+					and s.shedTimer <= EPS
+				then
+					local tail = table.remove(s.body)
+					s.shedTimer = math.max(0, s.shedTimer) + World.TUNING.boostShedSeconds
+					if tail ~= nil then
+						dropCrumbIfFree(w, tail)
+						table.insert(events, { kind = "shed", id = s.id, x = tail.x, y = tail.y })
+					end
+				end
+			end
+			local curGolden = w.golden
+			if curGolden ~= nil and curGolden.timer <= EPS then
+				local gx, gy = curGolden.x, curGolden.y
+				w.golden = nil
+				table.insert(events, { kind = "goldenExpired", x = gx, y = gy })
+			end
+			if w.goldenTimer <= EPS then
+				w.goldenTimer = math.max(0, w.goldenTimer) + World.TUNING.goldenIntervalSeconds
+				local tile = freeTile(w, draw)
+				if tile ~= nil then
+					w.golden = { x = tile.x, y = tile.y, timer = World.TUNING.goldenLifeSeconds }
+					table.insert(events, { kind = "goldenSpawned", x = tile.x, y = tile.y })
+				end
+			end
 			if stepDue then
-				w.untilStep += 1 / Maps.speed(w.map)
-				doStep(w, draw, events)
+				local wasHalf = w.halfStep
+				w.halfStep = not wasHalf
+				w.untilStep += 1 / (2 * Maps.speed(w.map))
+				doStep(w, draw, events, wasHalf)
 			end
 			local allOver = true
 			for _, s in w.snakes do
