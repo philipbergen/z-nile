@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0719 | defect |  | 1946 | 64 | 0.0 | 1890558 |
 
-**Total:** +1946 / -64 lines, 0.0 agent-minutes, 1890558 tokens over 30 records
-<!-- totals: added=1946 removed=64 minutes=0.0 records=30 tokens=1890558 -->
+**Total:** +1946 / -64 lines, 0.0 agent-minutes, 1890558 tokens over 33 records
+<!-- totals: added=1946 removed=64 minutes=0.0 records=33 tokens=1890558 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|

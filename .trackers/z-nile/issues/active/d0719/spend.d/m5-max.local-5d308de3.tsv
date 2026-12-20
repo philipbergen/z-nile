@@ -21,3 +21,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-20 16:45	R0382: address final-review-001	0	0	code-review							tokens,wall,cpu,ai
 2026-12-20 16:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-20 16:46	R0382: update trace and refute SHAs after folding harvest.md	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 16:56	affected	0	0	test			640.708	27.442		640.708	tokens,ai
+2026-12-20 16:59	affected	0	0	test			4.113	5.125		4.113	tokens,ai
+2026-12-20 17:01	R0382: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
