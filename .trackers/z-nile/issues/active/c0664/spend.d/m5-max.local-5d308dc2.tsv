@@ -1,0 +1,11 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 06:27	affected	0	0	test			201.170	21.191		201.170	tokens,ai
+2026-12-20 06:27	c0664: add Producer / Consumer / Lifecycle Matrix and tests	155	1	build							tokens,wall,cpu,ai
+2026-12-20 06:29	static	0	0	test			79.969	8.217		79.969	tokens,ai
+2026-12-20 06:30	4 runs	0	0	other			3.876	4.934			tokens,ai
+2026-12-20 06:35	static	0	0	test			258.115	811.024		258.115	tokens,ai
+2026-12-20 06:35	1 spec	0	0	test			4.182	3.405		4.182	tokens,ai
+2026-12-20 06:35	1 spec	0	0	test			3.913	3.349		3.913	tokens,ai
+2026-12-20 06:35	1 spec	0	0	test			3.274	2.829		3.274	tokens,ai
+2026-12-20 06:36	1 spec	0	0	test			18.257	6.125		18.257	tokens,ai
+2026-12-20 06:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

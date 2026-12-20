@@ -71,7 +71,7 @@ func WatchedScripts() []WatchedScript {
 		{"z-nile/tests/fixtures/inside-code-cases.json", []string{"internal/cmd/livefacts"}},
 		{"z-nile/tests/tooling", []string{"cmd/znlive", "internal/modtest"}},
 		{"z-nile/skills/z-work/SKILL.md", []string{"internal/cmd/work"}},
-		{"z-nile/skills", []string{"internal/wrapper"}},
+		{"z-nile/skills", []string{"internal/wrapper", "internal/cmd/skills"}},
 		{"pickman/skills", []string{"internal/wrapper"}},
 		{"rokit.toml", []string{"internal/cmd/check", "internal/proofcache"}},
 		{"z-nile/go/cmd/zn/commands.go", []string{"internal/cmd/gostatus"}},
