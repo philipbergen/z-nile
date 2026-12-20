@@ -4,3 +4,15 @@
 - design-review-001 F4 (erred z-raft, upstream z-design): z-raft/rc-pins-the-claims-it-makes
 - design-review-001 F5 (erred z-raft): zz-test/no-vacuous-pass
 - design-review-001 F6 (erred z-raft): one-off: a risk said no RC held the watch lists while RC0 ran a member's AC9 that lists and runs the test; reworded and checked before ready
+- final-review-001 F1 (erred zz-execute, upstream z-ready): one-off: owner-authorized commit 03d6586002 edited sequestered R0312/check.sh for grok-cli RC2 and got squashed into e20ebd64c1 without citing answered-1.md and 03d6586002 in PR #1515
+- final-review-001 F2 (erred zz-execute): one-off: dream.go audit leaked caller env, hardcoded claude before WalkAt, skipped PreflightCLI, dropped MaxCalls/MaxMinutes, halved timeout, compared physical vs logical path, missed agy-cli vs agy runtime mapping, and skipped stale run-* sweep
+- final-review-001 F3 (erred zz-execute, upstream z-design): one-off: ProposerContaminated did not reject ~/ or $ env paths before filepath.Join and used && instead of checking physical containment alone (which allows symlink escapes while keeping symlink-to-parent aliases valid)
+- final-review-001 F4 (erred zz-execute, upstream z-design): one-off: dream/eval.go read guesses.md at prep using rework.md's path at r.rev instead of searching prep's tree and used a private regex instead of query.ParseGuesses
+- final-review-001 F5 (erred zz-execute): one-off: dream/schedule.go realRunner ran exec.CommandContext without proc.RunBounded 30s deadline
+- final-review-001 F6 (erred zz-execute): one-off: live-CLI experiments (f0533 E6 Tier 3 stop rule, f0629 E4, f0628 E5) were skipped under headless dispatch without owner ruling
+- final-review-001 F7 (erred zz-execute): one-off: TestRuleO1_ covered 8 of 16 mode x flag cases and several TestRuleO/C package tests were constant or dry-run stubs instead of behavioral tests
+- final-review-001 F8 (erred zz-execute): one-off: cmd/eval/optimize.go opened lock/log before resolveWorkRoot/PreflightCLI and spawned one git cat-file per file instead of guardutil.BatchBlobs
+- final-review-001 F9 (erred zz-execute): one-off: dream.go omitted stdout counts/Seed: missed, omitted report-section not read lines, and ran git check-ignore per path
+- final-review-001 F10 (erred zz-execute): one-off: modelstep.ToolCalls iterated cursor-cli tool_call map without sorting keys
+- note final-review-001 F4 referenced lesson (erred zz-rules): zz-rules/item-history-spans-moves-and-compaction
+- note final-review-001 F7 referenced lesson (erred zz-test): zz-test/a-test-must-fail-with-the-feature-deleted

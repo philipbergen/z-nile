@@ -116,6 +116,9 @@ z-nile/go/internal/cmd/done/bound.go
 z-nile/go/internal/cmd/done/done.go
 z-nile/go/internal/cmd/done/prsync.go
 z-nile/go/internal/cmd/done/train.go
+z-nile/go/internal/cmd/dream/dream.go
+z-nile/go/internal/cmd/dream/eval.go
+z-nile/go/internal/cmd/dream/schedule.go
 z-nile/go/internal/cmd/eval/eval.go
 z-nile/go/internal/cmd/eval/modes.go
 z-nile/go/internal/cmd/eval/optimize.go
@@ -296,6 +299,11 @@ z-nile/go/internal/dispatch/filing.go
 z-nile/go/internal/dispatch/prompt.go
 z-nile/go/internal/dispatch/report.go
 z-nile/go/internal/dispatch/steps.go
+z-nile/go/internal/dream/audit.go
+z-nile/go/internal/dream/dream.go
+z-nile/go/internal/dream/lessons.go
+z-nile/go/internal/dream/model.go
+z-nile/go/internal/dream/taste.go
 z-nile/go/internal/eval/ablate.go
 z-nile/go/internal/eval/calibrate.go
 z-nile/go/internal/eval/grade.go

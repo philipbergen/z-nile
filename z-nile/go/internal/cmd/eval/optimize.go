@@ -146,12 +146,29 @@ func checkCleanAgainstHead(ctx context.Context, root string, environ []string, s
 			all[p] = true
 		}
 		for p := range all {
-			blobHash, inHead := headBlobs[p]
+			_, inHead := headBlobs[p]
 			_, onDisk := diskFiles[p]
 			if inHead != onDisk {
 				diffs[p] = diffEntry{path: p}
-				continue
 			}
+		}
+		var batchSpecs []string
+		var checkPaths []string
+		for p := range all {
+			_, inHead := headBlobs[p]
+			_, onDisk := diskFiles[p]
+			if inHead && onDisk {
+				checkPaths = append(checkPaths, p)
+				batchSpecs = append(batchSpecs, start+":"+p)
+			}
+		}
+		sort.Strings(checkPaths)
+		batchBlobs, herr := guardutil.BatchBlobs(ctx, root, environ, batchSpecs)
+		if herr != nil {
+			return fmt.Errorf("eval: optimize: reading HEAD blobs for %s: %w", cleanRel, herr)
+		}
+		for _, p := range checkPaths {
+			blobHash := headBlobs[p]
 			abs := filepath.Join(root, filepath.FromSlash(p))
 			fi, lerr := os.Lstat(abs)
 			if lerr != nil || fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
@@ -162,11 +179,11 @@ func checkCleanAgainstHead(ctx context.Context, root string, environ []string, s
 			if rerr != nil {
 				return fmt.Errorf("eval: optimize: reading %s: %w", p, rerr)
 			}
-			headBytes, herr := gitRawOutput(ctx, root, environ, "cat-file", "blob", start+":"+p)
-			if herr != nil {
-				return fmt.Errorf("eval: optimize: reading HEAD:%s: %w", p, herr)
+			headStr, ok := batchBlobs[start+":"+p]
+			if !ok {
+				return fmt.Errorf("eval: optimize: reading HEAD:%s: blob missing", p)
 			}
-			if !bytes.Equal(diskBytes, headBytes) {
+			if !bytes.Equal(diskBytes, []byte(headStr)) {
 				byFilter := false
 				if hOut, hoErr := gitRawOutput(ctx, root, environ, "hash-object", "--path="+p, abs); hoErr == nil {
 					if strings.TrimSpace(string(hOut)) == blobHash {
@@ -320,21 +337,15 @@ func runOptimize(ctx context.Context, env guardutil.Env, p parsedArgs) int {
 		return exitRefused
 	}
 
-	// Verify work root and preflight CLIs before acquiring lock/log? Lock/log check symlinks first (AC2).
 	now := time.Now()
 	stamp := now.Format("20060102-150405")
 	date := now.Format("2006-01-02")
 
-	// Check lock/log symlinks and acquire exclusive lock before starting any CLI.
-	lockFile, logFile, logPath, _, err := eval.OpenOptimizeFiles(env.RepoRoot, p.target, date)
-	if err != nil {
+	// Check lock/log symlinks (read-only) before work root and preflight so refusals write nothing (AC2).
+	if _, _, err := eval.CheckOptimizeDirs(env.RepoRoot, p.target, date); err != nil {
 		fmt.Fprintln(env.Stderr, err)
 		return exitRefused
 	}
-	defer func() {
-		_ = logFile.Close()
-		_ = lockFile.Close()
-	}()
 
 	workRoot, err := resolveWorkRoot(ctx, env, ec.checking)
 	if err != nil {
@@ -366,6 +377,17 @@ func runOptimize(ctx context.Context, env guardutil.Env, p parsedArgs) int {
 			return exitRefused
 		}
 	}
+
+	// Acquire exclusive lock and open log only after all exit-3 checks pass.
+	lockFile, logFile, logPath, _, err := eval.OpenOptimizeFiles(env.RepoRoot, p.target, date)
+	if err != nil {
+		fmt.Fprintln(env.Stderr, err)
+		return exitRefused
+	}
+	defer func() {
+		_ = logFile.Close()
+		_ = lockFile.Close()
+	}()
 
 	// Print calibration line on stdout at start (O22).
 	fmt.Fprintln(env.Stdout, eval.CalibrationLine(subID, cal, calErr, graderSHA, jdgID, wt))

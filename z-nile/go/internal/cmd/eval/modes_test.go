@@ -102,6 +102,9 @@ risky = "ultra"
 max_tokens = 3000000
 all = "heavy"
 `
+	if err := os.WriteFile(filepath.Join(repoRoot, ".gitignore"), []byte(".cache/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(repoRoot, ".models.toml"), []byte(models), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -203,6 +206,66 @@ func TestRuleC2_CalibrateDrawAndSecondPass(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "eval: up to 20 subject calls") {
 		t.Fatalf("missing worst-case bound: %q", out.String())
+	}
+
+	// Exercise real calibrate second-pass fill logic: first 10 subject calls leave 1 ungraded
+	// (no Verdict line), second pass supplies it, owner answers p 10 times, record is written.
+	counter := filepath.Join(t.TempDir(), "calls")
+	fakeDir := filepath.Join(root, ".cache", "fake-cal")
+	if err := os.MkdirAll(fakeDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := `#!/bin/sh
+n=$(cat "` + counter + `" 2>/dev/null || echo 0)
+n=$((n + 1))
+echo "$n" > "` + counter + `"
+prompt=""
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "-p" ]; then prompt="$a"; fi
+  prev="$a"
+done
+case "$prompt" in
+  *"## Questions"*)
+    printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"text","text":"- Q1: PASS | ok"}]}}'
+    printf '%s\n' '{"type":"result","subtype":"success","usage":{"input_tokens":5,"output_tokens":5}}'
+    ;;
+  *)
+    if [ "$n" = "1" ]; then
+      printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"text","text":"no verdict here"}]}}'
+    else
+      printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"text","text":"Verdict: changes\ntwo"}]}}'
+    fi
+    printf '%s\n' '{"type":"result","subtype":"success","usage":{"input_tokens":5,"output_tokens":5}}'
+    ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(fakeDir, "claude"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errOut.Reset()
+	workRoot := filepath.Join(root, ".cache", "eval-work")
+	if err := os.MkdirAll(workRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	calEnv := guardutil.Env{
+		RepoRoot:   root,
+		Environ:    []string{"ZN_CLI=claude", "HOME=" + t.TempDir(), "ZN_EVAL_WORK_ROOT=" + workRoot, "PATH=" + fakeDir + ":/usr/bin:/bin"},
+		Stdin:      strings.NewReader(strings.Repeat("p\n", 10)),
+		Stdout:     &out,
+		Stderr:     &errOut,
+		StdinIsTTY: func() bool { return true },
+	}
+	// Run inside a linked worktree so calibrate is not refused as main checkout.
+	if code := Run(context.Background(), calEnv, []string{"calibrate", "demo", "--seed", "s1"}); code != exitOK {
+		t.Fatalf("calibrate second-pass code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if !strings.Contains(out.String(), "eval: agreement ") {
+		t.Fatalf("missing agreement summary in %q", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(root, "z-nile", "evals", "demo.calibration.md")); err != nil {
+		t.Fatalf("calibration record not written: %v", err)
 	}
 }
 

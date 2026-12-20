@@ -247,6 +247,16 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/cmd/done/train.go"] = {
 		['bin = filepath.Join(mainRoot, ".cache", "bin", "znlive")'] = "f0619: the live layer's binary in the main checkout, only run (zn done's train calls): gobuild.sh builds it",
 	},
+	["z-nile/go/internal/cmd/dream/dream.go"] = {
+		['fmt.Fprintf(e.Stdout, "dream: wrote .cache/dream/%s.md (%d lesson, %d taste, %d dead, %d pairs, %d eval%s)\\n",'] = "f0533: stdout message naming the dream report under .cache/dream/; writes nothing",
+		['p := filepath.Join(r.root, ".cache", "dream", date+".md")'] = "f0533: dream's dated report under .cache/dream/, replaced atomically via fsx.ReplaceFile",
+		['return skip("the work folder " + phys + " is outside this checkout\'s .cache in a check run")'] = "f0533: check-run skip message; writes nothing",
+		['work := filepath.Join(home, ".cache", "zn", "dream-work")'] = "f0533: external work folder for dream's bounded doc-audit model step; temp subdirs removed on return",
+	},
+	["z-nile/go/internal/cmd/dream/schedule.go"] = {
+		['func (s Schedule) logPath() string { return filepath.Join(s.Main, ".cache", "dream", "schedule.log") }'] = "f0533: schedule log path written into the launchd plist or cron line; writes nothing directly",
+		['return "", "", 0, fmt.Errorf("refusing to run %s inside a check run: only one under this checkout\'s .cache may start (found %s)", name, phys)'] = "f0533: check-run refusal message; writes nothing",
+	},
 	["z-nile/go/internal/cmd/eval/eval.go"] = {
 		["ZN_EVAL_WORK_ROOT  override the trial work root (default: $HOME/.cache/zn/eval-work/)"] = "f0529: usage text naming the default external eval work root; writes nothing",
 		["optimize logs to .cache/evals/<target>/optimize-<date>.md and offers branch eval-optimize/<target>-<stamp> (never pushes)."] = "f0629: usage text naming the optimize log path under .cache/evals/; writes nothing (OpenOptimizeFiles enforces O_NOFOLLOW)",
@@ -396,6 +406,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['return clean + "/.cache/zn/static-pass"'] = "c0614: user cache dir under HOME/.cache/zn/static-pass; verified symlink-safe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
 		['return path == ".cache" || strings.HasPrefix(path, ".cache/") || strings.HasSuffix(path, "/.cache") ||'] = "c0614: exclusion predicate matching .cache paths; writes nothing",
 		['strings.Contains(path, "/.cache/") || path == ".worktree" || strings.HasPrefix(path, ".worktree/")'] = "c0614: exclusion predicate matching a /.cache/ component; writes nothing",
+	},
+	["z-nile/go/internal/dream/audit.go"] = {
+		['if s == ".cache" {'] = "f0533: skips .cache paths in dead-ref audit; writes nothing",
 	},
 	["z-nile/go/internal/taste/taste.go"] = {
 		['return filepath.Join(mainRoot, ".cache", CandidatesFile)'] = "f0531: taste-candidates.md under main checkout .cache; CheckCandidatesPath uses Lstat and AppendCandidate uses O_CREATE|O_EXCL / O_APPEND",

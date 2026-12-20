@@ -58,6 +58,7 @@ func TestR0312RC2_ToolCallsReadsWhatToolInputsReads(t *testing.T) {
 		"claude-cli": `{"type":"assistant","message":{"content":[{"type":"text","text":"x"},{"type":"tool_use","id":"u1","name":"Read","input":{"file_path":"docs/a.md"}}]}}`,
 		"cursor-cli": `{"type":"tool_call","subtype":"started","call_id":"c1","name":"read","input":{"path":"docs/a.md"}}`,
 		"agy":        `{"event":"step_update","step_update":{"step_index":3,"step_type":"tool","state":"ACTIVE","tool_name":"view_file","tool_info":{"parameters":{"AbsolutePath":"docs/a.md"}}}}`,
+		"grok-cli":   `{"type":"tool_call","toolCallId":"g1","title":"glob","kind":"list","status":"pending","toolName":"glob","rawInput":{"target_directory":"docs/a.md"},"content":[],"locations":[]}`,
 	}
 	for _, r := range ToolInputRuntimes {
 		if _, ok := lines[r]; !ok {

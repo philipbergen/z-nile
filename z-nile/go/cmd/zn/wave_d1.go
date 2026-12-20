@@ -8,6 +8,7 @@ import (
 
 	cmdaffected "znile/internal/cmd/affected"
 	"znile/internal/cmd/cli"
+	cmddream "znile/internal/cmd/dream"
 	cmdeval "znile/internal/cmd/eval"
 	"znile/internal/cmd/guardbash"
 	"znile/internal/cmd/guardutil"
@@ -41,6 +42,9 @@ var waveD1 = map[string]waveCommand{
 	"watch-check":    {run: cmdwatchcheck.Run, readOnly: true},
 	"vacuous-exempt": {run: cmdvacuousexempt.Run, readOnly: true},
 
+	"dream": {run: func(ctx context.Context, env guardutil.Env, args []string) int {
+		return cmddream.Run(ctx, env, args, nativeGoCommands)
+	}, readOnly: true},
 	"eval": {run: cmdeval.Run, beat: true},
 	"idea": {run: idea.Run, beat: true},
 	"work": {run: work.Run}, // it registers the worker itself, so it needs no beat

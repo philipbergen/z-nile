@@ -172,6 +172,7 @@ Workers run with a bot credential that can push branches and open PRs but cannot
 | `.models.toml`, dispatcher, chain, quota fallback, bot credential | c0117 | exists |
 | board, a tab per project | c0118 | exists |
 | remote runtimes (`claude-cloud`, `grok-bot`, `cursor-app`) | c0142 | captured |
+| nightly dream: `./zn dream`, `./zn dream schedule` | f0533 | exists |
 | `agy`, `kimi` and `deepseek` as CLIs | c0175 | captured |
 | a raft delivered as a stacked PR set, one layer per issue, each finished before the next | c0248 | designed |
 | `rank`, `./zn rank`, `./zn next`, lost first | c0249 | captured |

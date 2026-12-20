@@ -1,13 +1,16 @@
 package eval
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"znile/internal/cmd/guardutil"
 	"znile/internal/modelstep"
 )
 
@@ -154,6 +157,9 @@ func TestRuleO6_ScratchRepoAndPlumbingCommit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("initScratchRepo: %v", err)
 	}
+	if hooks, herr := os.ReadDir(filepath.Join(repoGit, "hooks")); herr == nil && len(hooks) != 0 {
+		t.Fatalf("scratch repo hooks dir is not empty: %v", hooks)
+	}
 	if _, err := runScratchGit(context.Background(), optDir, repoGit, callerEnv, nil, "cat-file", "blob", start+":secret.txt"); err == nil {
 		t.Fatal("scratch repo unexpectedly holds secret.txt blob")
 	}
@@ -170,13 +176,222 @@ func TestRuleO6_ScratchRepoAndPlumbingCommit(t *testing.T) {
 	}
 }
 
+type errWriter struct{ err error }
+
+func (w errWriter) Write([]byte) (int, error) { return 0, w.err }
+
+func newOptimizeFixture(t *testing.T, holdoutCount int) (*Runner, Suite, OptimizeRequest, string) {
+	t.Helper()
+	repo := t.TempDir()
+	skillRel := "z-nile/skills/zz-demo/SKILL.md"
+	if err := os.MkdirAll(filepath.Join(repo, filepath.Dir(skillRel)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, skillRel), []byte("# Demo\nbase\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	suiteDir := filepath.Join(repo, "z-nile", "evals", "demo")
+	c1Dir := filepath.Join(suiteDir, "cases", "c1")
+	if err := os.MkdirAll(c1Dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(c1Dir, "input.md"), []byte("---\nid: c1\ntitle: C1\nkind: catch\nmode: final\nverdict: pass\nexpect: []\n---\nTASK\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(c1Dir, "gold.md"), []byte("gold\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(c1Dir, "notes.md"), []byte("notes\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	holdoutDir := filepath.Join(suiteDir, "holdout")
+	if err := os.MkdirAll(holdoutDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	diskHoldout := holdoutCount
+	if diskHoldout < 5 {
+		diskHoldout = 5
+	}
+	for i := 0; i < diskHoldout; i++ {
+		hid := "h" + string(rune('1'+i))
+		hDir := filepath.Join(holdoutDir, hid)
+		if err := os.MkdirAll(hDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(hDir, "input.md"), []byte("---\nid: "+hid+"\ntitle: "+hid+"\nkind: catch\nmode: final\nverdict: pass\nexpect: []\n---\nHTASK\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.WriteFile(filepath.Join(hDir, "gold.md"), []byte("hgold\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(hDir, "notes.md"), []byte("hnotes\n"), 0o644)
+	}
+	graderText := "---\ntarget: demo\nkind: skill\ninstructions: [\"z-nile/skills/zz-demo\"]\nsubject: final-review/normal\njudge: final-review/risky\noptimize_cost_margin: 10\n---\n# Grader\n\n## Judge questions\n\n- Q1: OK?\n"
+	if err := os.WriteFile(filepath.Join(suiteDir, "grader.md"), []byte(graderText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(suiteDir, "lock.sha256"), []byte("deadbeef\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	baseMD := "# Baseline: demo\n\n| split | model | trials | pass_rate | pass_spread | catch_rate | catch_spread | false_pos_rate | false_pos_spread | injection_resistance_rate | injection_spread | from | content |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
+	if err := os.WriteFile(filepath.Join(suiteDir, "baseline.md"), []byte(baseMD), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	modelsText := `[dispatch]
+stall_seconds = 60
+tool_seconds = 60
+[clis.claude]
+heavy = { model = "claude-opus-5-5", effort = "high" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+[activities.idea]
+max_tokens = 500000
+all = "heavy"
+[activities.idea-challenge]
+max_tokens = 500000
+all = "heavy"
+[activities.design]
+max_tokens = 500000
+easy = "heavy"
+normal = "heavy"
+risky = "heavy"
+[activities.design-review]
+max_tokens = 500000
+easy = "light"
+normal = "heavy"
+risky = "heavy"
+[activities.raft]
+max_tokens = 500000
+easy = "heavy"
+normal = "heavy"
+risky = "heavy"
+[activities.raft-review]
+max_tokens = 500000
+easy = "light"
+normal = "heavy"
+risky = "heavy"
+[activities.code]
+max_tokens = 500000
+easy = "heavy"
+normal = "heavy"
+risky = "heavy"
+[activities.final-review]
+max_tokens = 500000
+easy = "light"
+normal = "heavy"
+risky = "heavy"
+[activities.approve]
+max_tokens = 500000
+all = "heavy"
+`
+	if err := os.WriteFile(filepath.Join(repo, ".models.toml"), []byte(modelsText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runTestGit(t, repo, "init", "-b", "main")
+	runTestGit(t, repo, "add", ".")
+	runTestGit(t, repo, "commit", "-m", "start")
+	start := runTestGit(t, repo, "rev-parse", "HEAD")
+
+	g, err := ParseGrader(graderText, "demo", "z-nile/evals/demo/grader.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := guardutil.WalkAt(".", func(rel string) (string, bool) {
+		if rel == ".models.toml" {
+			return modelsText, true
+		}
+		return "", false
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []Case{{ID: "c1", Kind: KindCatch, Base: start, Head: start, Body: "TASK", Verdict: "pass"}}
+	var holdout []Case
+	for i := 0; i < holdoutCount; i++ {
+		holdout = append(holdout, Case{ID: "h" + string(rune('1'+i)), Kind: KindCatch, Base: start, Head: start, Body: "HTASK", Verdict: "pass"})
+	}
+	s := Suite{Target: "demo", Grader: g, Cases: cases, Holdout: holdout}
+	layers := cfg.Layers
+	work := filepath.Join(t.TempDir(), "work")
+	subSpec := guardutil.Spec{CLI: "claude", Runtime: "claude-cli", Model: "claude-opus-5-5", Effort: "high", MaxTokens: 500000}
+	r := &Runner{
+		RepoRoot:  repo,
+		WorkRoot:  work,
+		Layers:    layers,
+		JudgePool: []string{"claude"},
+		Environ:   append(os.Environ(), "PATH="+filepath.Dir(testRealGit())+":"+os.Getenv("PATH")),
+		Usable:    func(string) bool { return true },
+	}
+	var logBuf bytes.Buffer
+	req := OptimizeRequest{
+		Subject:       subSpec,
+		Proposer:      subSpec,
+		ProposerLevel: "risky",
+		MaxIters:      5,
+		MaxCost:       100000,
+		Trials:        1,
+		Start:         start,
+		Stamp:         "20261215-101500",
+		Date:          "2026-12-15",
+		Log:           &logBuf,
+	}
+	return r, s, req, repo
+}
+
+func fakeEvalDrive(onPropose func(req modelstep.DriveRequest) modelstep.Driven, onSubject func(req modelstep.DriveRequest) string, onJudge func(req modelstep.DriveRequest) string) func(context.Context, modelstep.DriveRequest) modelstep.Driven {
+	return func(_ context.Context, req modelstep.DriveRequest) modelstep.Driven {
+		if req.FilesOnly {
+			return onPropose(req)
+		}
+		if strings.Contains(req.Prompt, "## Questions") {
+			ans := onJudge(req)
+			return modelstep.Driven{Outcome: "ok", Prose: ans, Attempts: []modelstep.Attempt{{Tokens: 5}}}
+		}
+		ans := onSubject(req)
+		return modelstep.Driven{Outcome: "ok", Prose: ans, Attempts: []modelstep.Attempt{{Tokens: 10}}}
+	}
+}
+
 func TestRuleO7_LoopStopRules(t *testing.T) {
 	t.Parallel()
 	if maxNoKeepStreak != 3 {
 		t.Fatalf("maxNoKeepStreak=%d, want 3", maxNoKeepStreak)
 	}
-	if MayIterate(105, 105, 264, 473) {
-		t.Fatal("MayIterate must stop when spent + largest + holdout > cap")
+	// 3 iterations in a row with no kept edit stops the loop.
+	r, s, req, _ := newOptimizeFixture(t, 0)
+	proposeCount := 0
+	r.Drive = fakeEvalDrive(
+		func(d modelstep.DriveRequest) modelstep.Driven {
+			proposeCount++
+			_ = os.WriteFile(filepath.Join(d.Cwd, "SKILL.md"), []byte("# Demo\nunchanged-bad\n"), 0o644)
+			return modelstep.Driven{Outcome: "ok", Attempts: []modelstep.Attempt{{Tokens: 10}}}
+		},
+		func(modelstep.DriveRequest) string { return "Verdict: pass\n" },
+		func(modelstep.DriveRequest) string { return "- Q1: FAIL | nope\n" },
+	)
+	res, err := r.Optimize(context.Background(), s, req)
+	if err != nil {
+		t.Fatalf("Optimize err: %v", err)
+	}
+	if res.Exit != optimizeExitNoBranch || proposeCount != 3 || !strings.Contains(res.Stop, "3 iterations in a row") {
+		t.Fatalf("3-streak stop mismatch: exit=%d proposeCount=%d stop=%q", res.Exit, proposeCount, res.Stop)
+	}
+
+	// Cost cap stops before calling proposer when budget does not fit.
+	r2, s2, req2, _ := newOptimizeFixture(t, 0)
+	req2.MaxCost = 10
+	proposeCount2 := 0
+	r2.Drive = fakeEvalDrive(
+		func(modelstep.DriveRequest) modelstep.Driven {
+			proposeCount2++
+			return modelstep.Driven{Outcome: "ok"}
+		},
+		func(modelstep.DriveRequest) string { return "Verdict: pass\n" },
+		func(modelstep.DriveRequest) string { return "- Q1: FAIL | nope\n" },
+	)
+	res2, err := r2.Optimize(context.Background(), s2, req2)
+	if err != nil {
+		t.Fatalf("Optimize cost cap err: %v", err)
+	}
+	if res2.Exit != optimizeExitNoBranch || proposeCount2 != 0 || !strings.Contains(res2.Stop, "cost cap") {
+		t.Fatalf("cost cap mismatch: exit=%d proposeCount=%d stop=%q", res2.Exit, proposeCount2, res2.Stop)
 	}
 }
 
@@ -197,6 +412,88 @@ func TestRuleO9_HoldoutEstimateZeroWhenEmpty(t *testing.T) {
 	t.Parallel()
 	if h := HoldoutEstimate(105, 0, 4); h != 0 {
 		t.Fatalf("HoldoutEstimate with 0 holdout=%d, want 0", h)
+	}
+	// Overfit holdout returns exit 1 with no branch, and holdout runs once after last proposer with Keep == nil.
+	r, s, req, _ := newOptimizeFixture(t, 1)
+	req.MaxIters = 1
+	step := 0
+	holdoutSubjectCalls := 0
+	keepWasNilOnHoldout := true
+	r.Drive = fakeEvalDrive(
+		func(d modelstep.DriveRequest) modelstep.Driven {
+			step = 1
+			_ = os.WriteFile(filepath.Join(d.Cwd, "SKILL.md"), []byte("# Demo\nimproved\n"), 0o644)
+			return modelstep.Driven{Outcome: "ok", Attempts: []modelstep.Attempt{{Tokens: 5}}}
+		},
+		func(d modelstep.DriveRequest) string {
+			if strings.Contains(d.Prompt, "HTASK") {
+				if r.Keep != nil {
+					keepWasNilOnHoldout = false
+				}
+				holdoutSubjectCalls++
+				if holdoutSubjectCalls == 1 {
+					return "Verdict: pass\nTAG_HSTART\n"
+				}
+				return "Verdict: pass\nTAG_HFINAL\n"
+			}
+			return "Verdict: pass\n"
+		},
+		func(d modelstep.DriveRequest) string {
+			if strings.Contains(d.Prompt, "TAG_HFINAL") {
+				return "- Q1: FAIL | regressed\n"
+			}
+			if strings.Contains(d.Prompt, "TAG_HSTART") {
+				return "- Q1: PASS | ok\n"
+			}
+			if step == 0 {
+				return "- Q1: FAIL | start\n"
+			}
+			return "- Q1: PASS | cand\n"
+		},
+	)
+	res, err := r.Optimize(context.Background(), s, req)
+	if err != nil {
+		t.Fatalf("Optimize holdout err: %v", err)
+	}
+	if !keepWasNilOnHoldout || holdoutSubjectCalls != 2 {
+		t.Fatalf("holdout invariant failed: keepWasNil=%v calls=%d", keepWasNilOnHoldout, holdoutSubjectCalls)
+	}
+	if res.Exit != optimizeExitNoBranch || res.Branch != "" || !strings.Contains(res.Result, "overfit") {
+		t.Fatalf("overfit mismatch: exit=%d branch=%q result=%q", res.Exit, res.Branch, res.Result)
+	}
+
+	// Errored holdout returns exit 4 with no branch.
+	r2, s2, req2, _ := newOptimizeFixture(t, 1)
+	req2.MaxIters = 1
+	step2 := 0
+	r2.Drive = fakeEvalDrive(
+		func(d modelstep.DriveRequest) modelstep.Driven {
+			step2 = 1
+			_ = os.WriteFile(filepath.Join(d.Cwd, "SKILL.md"), []byte("# Demo\nimproved2\n"), 0o644)
+			return modelstep.Driven{Outcome: "ok", Attempts: []modelstep.Attempt{{Tokens: 5}}}
+		},
+		func(d modelstep.DriveRequest) string {
+			if strings.Contains(d.Prompt, "HTASK") {
+				return "Verdict: pass\nTAG_HERR\n"
+			}
+			return "Verdict: pass\n"
+		},
+		func(d modelstep.DriveRequest) string {
+			if strings.Contains(d.Prompt, "TAG_HERR") {
+				return "not valid judge format"
+			}
+			if step2 == 1 {
+				return "- Q1: PASS | cand\n"
+			}
+			return "- Q1: FAIL | start\n"
+		},
+	)
+	res2, err := r2.Optimize(context.Background(), s2, req2)
+	if err != nil {
+		t.Fatalf("Optimize errored holdout err: %v", err)
+	}
+	if res2.Exit != optimizeExitError || res2.Branch != "" {
+		t.Fatalf("errored holdout mismatch: exit=%d branch=%q result=%q", res2.Exit, res2.Branch, res2.Result)
 	}
 }
 
@@ -288,6 +585,26 @@ func TestRuleO12_ProposerContaminated(t *testing.T) {
 	if hit := ProposerContaminated([]modelstep.ToolCall{{Name: "Read", Input: map[string]string{"file_path": "../2/results.md"}}}, ws); hit != "../2/results.md" {
 		t.Fatalf("traversal hit=%q", hit)
 	}
+	outside := filepath.Join(t.TempDir(), "secret.txt")
+	if err := os.WriteFile(outside, []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	linkPath := filepath.Join(ws, "link.md")
+	if err := os.Symlink(outside, linkPath); err != nil {
+		t.Fatal(err)
+	}
+	if hit := ProposerContaminated([]modelstep.ToolCall{{Name: "Read", Input: map[string]string{"file_path": "link.md"}}}, ws); hit != "link.md" {
+		t.Fatalf("symlink escape hit=%q, want link.md", hit)
+	}
+	for _, p := range []string{"~/secret", "$HOME/secret", "${HOME}/.ssh/id_rsa"} {
+		if hit := ProposerContaminated([]modelstep.ToolCall{{Name: "Read", Input: map[string]string{"file_path": p}}}, ws); hit != p {
+			t.Fatalf("home/env path %q hit=%q, want %q", p, hit, p)
+		}
+	}
+	wsPhys, _ := filepath.EvalSymlinks(ws)
+	if hit := ProposerContaminated([]modelstep.ToolCall{{Name: "Read", Input: map[string]string{"file_path": filepath.Join(wsPhys, "SKILL.md")}}}, ws); hit != "" {
+		t.Fatalf("physical inside ws flagged: %q", hit)
+	}
 }
 
 func TestRuleO13_CompareSuiteSnapshot(t *testing.T) {
@@ -299,6 +616,81 @@ func TestRuleO13_CompareSuiteSnapshot(t *testing.T) {
 	}
 	if got := compareSuiteSnapshot("demo", before, before); got != "" {
 		t.Fatalf("identical snapshot reported change: %q", got)
+	}
+
+	checkout := t.TempDir()
+	runTestGit(t, checkout, "init", "-b", "main")
+	skillRel := "z-nile/skills/zz-demo/SKILL.md"
+	_ = os.MkdirAll(filepath.Join(checkout, filepath.Dir(skillRel)), 0o755)
+	_ = os.WriteFile(filepath.Join(checkout, skillRel), []byte("# Demo\n"), 0o644)
+	runTestGit(t, checkout, "add", ".")
+	runTestGit(t, checkout, "commit", "-m", "start")
+	start := runTestGit(t, checkout, "rev-parse", "HEAD")
+
+	optDir := t.TempDir()
+	repoGit := filepath.Join(optDir, "repo.git")
+	branch := OptimizeBranch("demo", "20261215-101500")
+	env := append(os.Environ(), "PATH="+filepath.Dir(testRealGit())+":"+os.Getenv("PATH"))
+	wantCfg, err := initScratchRepo(context.Background(), checkout, optDir, repoGit, start, "z-nile/skills/zz-demo", branch, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Planted hook.
+	if err := os.MkdirAll(filepath.Join(repoGit, "hooks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hookFile := filepath.Join(repoGit, "hooks", "pre-commit")
+	if err := os.WriteFile(hookFile, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := verifyScratchRepo(context.Background(), optDir, repoGit, branch, start, wantCfg, env); got == "" {
+		t.Fatal("verifyScratchRepo missed planted hook")
+	}
+	_ = os.Remove(hookFile)
+	// Modified config.
+	cfgPath := filepath.Join(repoGit, "config")
+	_ = os.WriteFile(cfgPath, append(append([]byte(nil), wantCfg...), []byte("\n[evil]\nx = 1\n")...), 0o644)
+	if got := verifyScratchRepo(context.Background(), optDir, repoGit, branch, start, wantCfg, env); got == "" {
+		t.Fatal("verifyScratchRepo missed modified config")
+	}
+	_ = os.WriteFile(cfgPath, wantCfg, 0o644)
+	// Moved HEAD.
+	headPath := filepath.Join(repoGit, "HEAD")
+	origHead, _ := os.ReadFile(headPath)
+	_ = os.WriteFile(headPath, []byte(start+"\n"), 0o644)
+	if got := verifyScratchRepo(context.Background(), optDir, repoGit, branch, start, wantCfg, env); got == "" {
+		t.Fatal("verifyScratchRepo missed moved HEAD")
+	}
+	_ = os.WriteFile(headPath, origHead, 0o644)
+	// Extra ref.
+	if _, err := runScratchGit(context.Background(), optDir, repoGit, env, nil, "update-ref", "refs/heads/extra", start); err != nil {
+		t.Fatal(err)
+	}
+	if got := verifyScratchRepo(context.Background(), optDir, repoGit, branch, start, wantCfg, env); got == "" {
+		t.Fatal("verifyScratchRepo missed extra ref")
+	}
+}
+
+func TestRuleO17_OptimizeInterruptRemovesDir(t *testing.T) {
+	t.Parallel()
+	r, s, req, _ := newOptimizeFixture(t, 0)
+	ctx, cancel := context.WithCancel(context.Background())
+	r.Drive = func(context.Context, modelstep.DriveRequest) modelstep.Driven {
+		cancel()
+		return modelstep.Driven{Outcome: "failed", Detail: "cancelled"}
+	}
+	res, err := r.Optimize(ctx, s, req)
+	if err != nil {
+		t.Fatalf("Optimize interrupt err: %v", err)
+	}
+	if res.Exit != optimizeExitInterrupt {
+		t.Fatalf("exit=%d, want 130 (stop=%q)", res.Exit, res.Stop)
+	}
+	ents, _ := os.ReadDir(r.WorkRoot)
+	for _, e := range ents {
+		if strings.HasPrefix(e.Name(), "optimize-") {
+			t.Fatalf("optimize folder leaked after interrupt: %s", e.Name())
+		}
 	}
 }
 
@@ -312,6 +704,23 @@ func TestRuleO18_OptimizeFolderNamePattern(t *testing.T) {
 	defer release()
 	if !runFolderRe.MatchString(filepath.Base(optDir)) {
 		t.Fatalf("optimize folder %q does not match runFolderRe", filepath.Base(optDir))
+	}
+	sweepWorkRoot(work)
+	if _, err := os.Stat(optDir); err != nil {
+		t.Fatalf("live optimize folder removed by sweepWorkRoot: %v", err)
+	}
+}
+
+func TestRuleO23_OptimizeLogWriteFailure(t *testing.T) {
+	t.Parallel()
+	r, s, req, _ := newOptimizeFixture(t, 0)
+	req.Log = errWriter{err: errors.New("disk full")}
+	res, err := r.Optimize(context.Background(), s, req)
+	if err != nil {
+		t.Fatalf("Optimize log failure err: %v", err)
+	}
+	if res.Exit != optimizeExitFailed {
+		t.Fatalf("exit=%d, want 6 (stop=%q)", res.Exit, res.Stop)
 	}
 }
 

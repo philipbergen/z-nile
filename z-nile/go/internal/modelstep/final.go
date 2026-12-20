@@ -154,30 +154,95 @@ type ToolCall struct {
 	Input map[string]string
 }
 
-// ToolCalls reads the tool calls of a claude-cli stream in order; never a tool result and never text.
+// ToolCalls reads the tool calls of claude-cli, cursor-cli, grok-cli, and agy streams in order; never a tool result and never text.
 func ToolCalls(raw string) []ToolCall {
 	var out []ToolCall
+	stringMap := func(m object) map[string]string {
+		in := make(map[string]string)
+		for k, v := range m {
+			if s, ok := v.(string); ok {
+				in[k] = s
+			}
+		}
+		return in
+	}
 	for _, line := range strings.Split(raw, "\n") {
 		j := decode(strings.TrimSpace(line))
-		if j == nil || j["type"] != "assistant" {
+		if j == nil {
 			continue
 		}
-		msg := obj(j["message"])
-		for _, rawBlock := range list(msg["content"]) {
-			block := obj(rawBlock)
-			if block["type"] != "tool_use" {
-				continue
+		switch {
+		case j["type"] == "assistant":
+			msg := obj(j["message"])
+			for _, rawBlock := range list(msg["content"]) {
+				block := obj(rawBlock)
+				if block["type"] != "tool_use" {
+					continue
+				}
+				out = append(out, ToolCall{
+					Name:  str(block["name"]),
+					Input: stringMap(obj(block["input"])),
+				})
 			}
-			in := make(map[string]string)
-			for k, v := range obj(block["input"]) {
-				if s, ok := v.(string); ok {
-					in[k] = s
+		case j["type"] == "tool_call" && j["subtype"] == "started":
+			name := str(j["name"])
+			inObj := obj(j["input"])
+			if inObj == nil {
+				inObj = obj(j["arguments"])
+			}
+			in := stringMap(inObj)
+			if tc := obj(j["tool_call"]); tc != nil {
+				keys := make([]string, 0, len(tc))
+				for k := range tc {
+					keys = append(keys, k)
+				}
+				slices.Sort(keys)
+				for _, k := range keys {
+					v := tc[k]
+					sub := obj(v)
+					if sub == nil {
+						continue
+					}
+					if k == "function" {
+						if name == "" {
+							name = str(sub["name"])
+						}
+						if rawArgs, ok := sub["arguments"].(string); ok && strings.TrimSpace(rawArgs) != "" {
+							if decoded := decode(rawArgs); decoded != nil {
+								for dk, dv := range stringMap(decoded) {
+									in[dk] = dv
+								}
+								continue
+							}
+						}
+					} else if name == "" {
+						name = k
+					}
+					for _, field := range []string{"args", "input", "arguments"} {
+						for dk, dv := range stringMap(obj(sub[field])) {
+							in[dk] = dv
+						}
+					}
 				}
 			}
+			out = append(out, ToolCall{Name: name, Input: in})
+		case j["type"] == "tool_call" && j["rawInput"] != nil:
+			name := str(j["toolName"])
+			if name == "" {
+				name = str(j["title"])
+			}
 			out = append(out, ToolCall{
-				Name:  str(block["name"]),
-				Input: in,
+				Name:  name,
+				Input: stringMap(obj(j["rawInput"])),
 			})
+		case j["event"] == "step_update":
+			u := obj(j["step_update"])
+			if (u["step_type"] == "tool" || u["step_type"] == "subagent") && u["state"] == "ACTIVE" {
+				out = append(out, ToolCall{
+					Name:  str(u["tool_name"]),
+					Input: stringMap(obj(obj(u["tool_info"])["parameters"])),
+				})
+			}
 		}
 	}
 	return out

@@ -511,13 +511,16 @@ func ProposerContaminated(calls []modelstep.ToolCall, workspace string) string {
 		if strings.Contains(fp, "z-nile/evals") {
 			return fp
 		}
+		if strings.HasPrefix(fp, "~") || strings.Contains(fp, "$") {
+			return fp
+		}
 		cand := fp
 		if !filepath.IsAbs(cand) {
 			cand = filepath.Join(wsLogical, cand)
 		}
 		cand = filepath.Clean(cand)
 		candPhys := resolveLongestExisting(cand)
-		if !isInsideDir(cand, wsLogical) && !isInsideDir(cand, wsPhys) && !isInsideDir(candPhys, wsPhys) {
+		if !isInsideDir(candPhys, wsPhys) {
 			return fp
 		}
 	}
