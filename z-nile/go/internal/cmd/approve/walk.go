@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	usageHelp   = "usage: approve <issue-id>... [--check|--publish] | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
+	usageHelp   = "usage: approve <issue-id>... [--check|--publish] | --wait --until <epoch> [--time <seconds>] <issue-id>... | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
 	usageForms  = "usage: approve [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
 	usageScope  = "usage: approve [<R-id>] [--walk <issue-id>] [--queue]"
 	usageRuling = "usage: approve --ruling <run> <issue-id> approve | change --stage idea|design|code [--guess G<n>|none] --note <owner's words> [--lesson <rule> --ask <question?>] [--into <skill>/<slug>]"
@@ -40,6 +40,7 @@ type Options struct {
 	SpendTotals  SpendTotalsReader
 	RunRework    func(ctx context.Context, env guardutil.Env, args []string) int
 	RunDone      func(ctx context.Context, env guardutil.Env, args []string) int
+	RunSync      func(ctx context.Context, env guardutil.Env) int
 	LaunchCLI    func(ctx context.Context, root, model, opening, runID string) int
 }
 
@@ -206,10 +207,13 @@ func unknown(opts map[string][]string, known ...string) string {
 
 // run hands a bare issue id to the single-ticket form and everything else to the walkthrough's.
 func (c *command) run(args []string) (int, error) {
-	pos, opts := cli.ParseFlags(args, map[string]bool{"--publish": false})
+	pos, opts := cli.ParseFlags(args, map[string]bool{"--publish": false, "--wait": false, "--until": true, "--time": true})
 	if has(opts, "--help") {
 		c.say(usageHelp)
 		return 0, nil
+	}
+	if has(opts, "--wait") {
+		return c.wait(pos, opts)
 	}
 	walks := has(opts, "--queue", "--ruling", "--apply", "--walk") || len(pos) == 0 || !store.IsIssueID(pos[0])
 	if !walks {

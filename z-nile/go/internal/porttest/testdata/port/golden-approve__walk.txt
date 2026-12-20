@@ -1,7 +1,7 @@
 $ zn approve --help
 exit 0
 --- stdout
-usage: approve <issue-id>... [--check|--publish] | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>
+usage: approve <issue-id>... [--check|--publish] | --wait --until <epoch> [--time <seconds>] <issue-id>... | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>
 --- stderr
 $ zn approve c0011 --queue
 exit 1

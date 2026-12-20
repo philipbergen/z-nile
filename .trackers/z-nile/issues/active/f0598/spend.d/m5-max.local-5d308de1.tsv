@@ -1,0 +1,31 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 14:38	5 specs	0	0	test			93.765	8.199		93.765	tokens,ai
+2026-12-20 14:52	6 specs	0	0	test			446.765	5.716		446.765	tokens,ai
+2026-12-20 14:55	1 spec	0	0	test			50.550	5.185		50.550	tokens,ai
+2026-12-20 14:53	1 run	0	0	other			0.012	0.008			tokens,ai
+2026-12-20 14:57	f0598: implement approve --wait (blocked on c0585 monitor.spec runWait)	975	50	build							tokens,wall,cpu,ai
+2026-12-20 17:07	6 specs	0	0	test			27.165	4.900		27.165	tokens,ai
+2026-12-20 17:13	affected	0	0	test			340.745	38.928		340.745	tokens,ai
+2026-12-20 17:16	static	0	0	test			138.870	8.366		138.870	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			2.960	2.325		2.960	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			3.099	2.354		3.099	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			3.070	2.371		3.070	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			6.171	2.940		6.171	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			5.099	3.102		5.099	tokens,ai
+2026-12-20 17:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 17:17	affected	0	0	test			6.648	6.593		6.648	tokens,ai
+2026-12-20 17:17	2 specs	0	0	test			5.699	3.471		5.699	tokens,ai
+2026-12-20 17:20	6 specs	0	0	test			19.110	2.680		19.110	tokens,ai
+2026-12-20 17:20	affected	0	0	test			3.490	4.619		3.490	tokens,ai
+2026-12-20 17:26	R0380: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 17:26	f0598: fix F1 prevSnap order and F2 duplicated remote tick	35	11	code-review							tokens,wall,cpu,ai
+2026-12-20 17:28	6 specs	0	0	test			20.236	3.812		20.236	tokens,ai
+2026-12-20 17:32	static	0	0	test			270.765	8.892		270.765	tokens,ai
+2026-12-20 17:33	1 spec	0	0	test			12.047	4.375		12.047	tokens,ai
+2026-12-20 17:33	1 spec	0	0	test			15.653	4.899		15.653	tokens,ai
+2026-12-20 17:33	1 spec	0	0	test			5.009	3.776		5.009	tokens,ai
+2026-12-20 17:33	1 spec	0	0	test			7.451	3.464		7.451	tokens,ai
+2026-12-20 17:33	1 spec	0	0	test			3.745	2.791		3.745	tokens,ai
+2026-12-20 17:33	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 17:34	R0380: address final-review-001 (refute, trace, harvest)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 17:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

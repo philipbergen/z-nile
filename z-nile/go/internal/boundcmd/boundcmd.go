@@ -236,7 +236,7 @@ func terminalForm(word string, rest []string) bool {
 	if has["--apply"] || has["--publish"] {
 		return true
 	}
-	return !has["--check"] && !has["--queue"] && !has["--ruling"] && !has["--help"]
+	return !has["--check"] && !has["--queue"] && !has["--ruling"] && !has["--help"] && !has["--wait"]
 }
 
 // formAfter is `approve`, `rework`, or `stack` when rest starts with one and the words after it make a terminal form.

@@ -1,19 +1,29 @@
 package main
 
 import (
+	"context"
 	"slices"
 
 	"znile/internal/cmd/approve"
 	"znile/internal/cmd/gostatus"
+	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/land"
 	"znile/internal/cmd/mergeready"
 	"znile/internal/cmd/sync"
 	cmdtaste "znile/internal/cmd/taste"
 )
 
+func runApprove(ctx context.Context, env guardutil.Env, args []string) int {
+	return approve.RunWithOptions(ctx, env, args, approve.Options{
+		RunSync: func(c context.Context, e guardutil.Env) int {
+			return sync.Run(c, e, []string{"--sync-board"})
+		},
+	})
+}
+
 // waveB3 is the publishing commands and the port's own report (c0553).
 var waveB3 = map[string]waveCommand{
-	"approve":     {run: approve.Run, beat: true},
+	"approve":     {run: runApprove, beat: true},
 	"go-status":   {run: gostatus.Run, readOnly: true},
 	"land":        {run: land.Run, beat: true},
 	"merge-ready": {run: mergeready.Run, readOnly: true},

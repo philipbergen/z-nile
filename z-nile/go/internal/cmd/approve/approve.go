@@ -324,28 +324,42 @@ func (c *command) here(id, top string, publishOnly bool) (int, error) {
 	return 0, nil
 }
 
-// check says whether the latest approval still matches the design of this checkout, and which part changed.
-func (c *command) check(id string) error {
-	w, err := c.open(id, "")
+// checkOne evaluates one issue's approval and rework state, returning its status line on pass.
+func (c *command) checkOne(tracker *store.Tracker, id string) (string, error) {
+	item, err := tracker.Get(id)
 	if err != nil {
-		return err
+		return "", err
 	}
-	verdict, err := query.CheckApproval(c.env.RepoRoot, w.tracker.Registry, w.item)
+	w := &work{command: c, id: id, item: *item, tracker: tracker, path: item.Dir + "/" + query.ApprovalFile, rec: item.Dir + "/" + provenanceFile}
+	verdict, err := query.CheckApproval(c.env.RepoRoot, tracker.Registry, *item)
 	if err != nil {
-		return stateutil.CLIFailf("%s: %s", id, err)
+		return "", stateutil.CLIFailf("%s: %s", id, err)
 	}
 	switch verdict.State {
 	case "none":
-		return stateutil.CLIFailf("%s has no approval", id)
+		return "", stateutil.CLIFailf("%s has no approval", id)
 	case "bad":
-		return stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, verdict.Err)
+		return "", stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, verdict.Err)
 	case "changed":
-		return stateutil.CLIFailf("%s's contract changed since approval: %s. Run ./zn approve %s again.", id, strings.Join(verdict.Changed, ", "), id)
+		return "", stateutil.CLIFailf("%s's contract changed since approval: %s. Run ./zn approve %s again.", id, strings.Join(verdict.Changed, ", "), id)
 	}
 	if err := w.refuseReworked(verdict.Row.When); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s approved %s at %s by %s", id, verdict.Row.Hash, verdict.Row.When, verdict.Row.Who), nil
+}
+
+// check says whether the latest approval still matches the design of this checkout, and which part changed.
+func (c *command) check(id string) error {
+	tracker, err := store.OpenTracker(c.env.RepoRoot)
+	if err != nil {
 		return err
 	}
-	c.say("%s approved %s at %s by %s", id, verdict.Row.Hash, verdict.Row.When, verdict.Row.Who)
+	line, err := c.checkOne(tracker, id)
+	if err != nil {
+		return err
+	}
+	c.say("%s", line)
 	return nil
 }
 

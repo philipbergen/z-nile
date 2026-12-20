@@ -163,3 +163,34 @@ func TestStackResolveGuard(t *testing.T) {
 		}
 	}
 }
+
+func TestApproveWaitAllowedAndRecordingRefused(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	bg := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo", Background: true}
+	for _, cmd := range []string{
+		`./zn approve --wait --until 9999999999 c0010`,
+		`./zn run --time 7200 -- ./zn approve --wait --until 9999999999 c0010 c0020`,
+		`./zn approve --wait --time 7200 --until 9999999999 c0010`,
+	} {
+		if got := Check(cmd, ctx); !got.OK {
+			t.Errorf("fg %q refused: %+v", cmd, got)
+		}
+		if got := Check(cmd, bg); !got.OK {
+			t.Errorf("bg %q refused: %+v", cmd, got)
+		}
+	}
+	for _, cmd := range []string{
+		`./zn approve c0010`,
+		`./zn approve --wait --apply 20261215T000000Z-0a1b --until 9999999999`,
+		`./zn approve --wait --publish --until 9999999999 c0010`,
+		`./zn approve --wait --time --apply c0010`,
+		`./zn approve c0010 --note --wait`,
+		`./zn approve --apply 20261215T000000Z-0a1b --wait`,
+		`unset CLAUDECODE; ./zn approve --wait --until 9999999999 c0010`,
+	} {
+		if got := Check(cmd, bg); got.OK {
+			t.Errorf("expected %q to be refused, got OK", cmd)
+		}
+	}
+}
