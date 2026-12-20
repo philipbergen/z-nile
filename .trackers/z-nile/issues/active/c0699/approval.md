@@ -1,0 +1,3 @@
+# approval
+when	who	hash	parts
+2026-12-20T00:47:03Z	Phil Bergen	9c4acefd7a8701babe41adc5572c5c6d21b2139c08308cdc00eaa55d92e1c9c8	design=cd9fd81f2be449a9b2aa29f349a8b4a236c7e12efe25eaf5ec6fb2dd85530c92;check.sh=126675378ba165f6a4fd2a65beaeac84bcf66734484ea4665536a0165a124758;past-tributaries.spec.luau=a050fad9b02c064d77e43ea2f427eae8325187d9a03f448a366156b302a0d31f
