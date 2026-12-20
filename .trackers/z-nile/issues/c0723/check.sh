@@ -10,5 +10,6 @@ A="$HERE/acceptance"
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
 # check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: .models.toml header reminds maintainers to rerun targeted eval suites" lune run tests/run -- tests/tooling/eval-rerun-reminder.spec.luau
 
 finish
