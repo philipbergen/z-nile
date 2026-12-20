@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0356 | chore |  | 91 | 0 | 0.0 | 551389 |
 
-**Total:** +91 / -0 lines, 0.0 agent-minutes, 551389 tokens over 11 records
-<!-- totals: added=91 removed=0 minutes=0.0 records=11 tokens=551389 -->
+**Total:** +91 / -0 lines, 0.0 agent-minutes, 551389 tokens over 27 records
+<!-- totals: added=91 removed=0 minutes=0.0 records=27 tokens=551389 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
