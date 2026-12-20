@@ -33,6 +33,21 @@ export type Pose = { x: number, y: number } -- tile coordinates
 export type PelletPart = { x: number, y: number, z: number, diameter: number } -- world studs; y is up
 -- A power pellet's beacon (f0235): a square pillar, its centre and size in world studs; y is up.
 export type BeaconPart = { x: number, y: number, z: number, width: number, height: number }
+-- One region's regular-pill glow (f0236): a wide flat horizontal slab over the wall tops, centre and size in world
+-- studs (y is up), the inclusive tile bounds of its regular pellets, and their slot indices.
+export type PillGlowRegion = {
+	x: number,
+	y: number,
+	z: number,
+	width: number,
+	depth: number,
+	height: number,
+	x0: number,
+	y0: number,
+	x1: number,
+	y1: number,
+	slots: { number },
+}
 
 local PI = math.pi
 local TAU = 2 * math.pi
@@ -339,6 +354,113 @@ function View.beacons(
 				near = dx * dx + dy * dy < clearSq
 			end
 			out[i] = elevated and present[i] == true and not near
+		end
+	end
+	return out
+end
+
+-- f0236: while the drawn eye is above the wall tops, each cellTiles x cellTiles region holding regular pills shows
+-- a wide flat emerald slab just above the wall tops, dimmed as those pills are eaten. Distinct from f0235's narrow
+-- tall pale-pink power-pellet beacons in colour, shape and height. A region whose slab (expanded by `clear` tiles)
+-- strictly contains the eye's pose is hidden so the eye never passes through a lit slab.
+View.PILL_GLOW = table.freeze({
+	cellTiles = 7,
+	bottom = 9.2,
+	height = 0.5,
+	clear = 0.5,
+	minTransparency = 0.4,
+	maxTransparency = 0.8,
+	color = table.freeze({ r = 40, g = 230, b = 120 } :: Rgb),
+})
+
+-- Regions holding at least one regular pellet (`slot.kind == "pellet"`), grouped by floor(x / cellTiles) and
+-- floor(y / cellTiles) in deterministic row-major cell order. Each slab hugs its regular pellets' tile bounding box.
+function View.pillGlowRegions(slots: { Pellets.Slot }): { PillGlowRegion }
+	local g = View.PILL_GLOW
+	local cell = g.cellTiles
+	type Bucket =
+		{ cx: number, cy: number, x0: number, y0: number, x1: number, y1: number, slots: { number } }
+	local byKey: { [string]: Bucket } = {}
+	local list: { Bucket } = {}
+	for i, slot in slots do
+		if slot.kind == "pellet" then
+			local cx, cy = math.floor(slot.x / cell), math.floor(slot.y / cell)
+			local key = `{cx},{cy}`
+			local b = byKey[key]
+			if b == nil then
+				b = { cx = cx, cy = cy, x0 = slot.x, y0 = slot.y, x1 = slot.x, y1 = slot.y, slots = { i } }
+				byKey[key] = b
+				table.insert(list, b)
+			else
+				b.x0 = math.min(b.x0, slot.x)
+				b.y0 = math.min(b.y0, slot.y)
+				b.x1 = math.max(b.x1, slot.x)
+				b.y1 = math.max(b.y1, slot.y)
+				table.insert(b.slots, i)
+			end
+		end
+	end
+	table.sort(list, function(a: Bucket, b: Bucket): boolean
+		if a.cy ~= b.cy then
+			return a.cy < b.cy
+		end
+		return a.cx < b.cx
+	end)
+	local out: { PillGlowRegion } = {}
+	local tile = SCALE.tileStuds
+	local y = g.bottom + g.height / 2
+	for _, b in list do
+		table.insert(out, {
+			x = ((b.x0 + b.x1) / 2) * tile,
+			y = y,
+			z = ((b.y0 + b.y1) / 2) * tile,
+			width = (b.x1 - b.x0 + 1) * tile,
+			depth = (b.y1 - b.y0 + 1) * tile,
+			height = g.height,
+			x0 = b.x0,
+			y0 = b.y0,
+			x1 = b.x1,
+			y1 = b.y1,
+			slots = b.slots,
+		})
+	end
+	return out
+end
+
+-- Per-region transparency (1 = hidden), in `regions`' index order: hidden when not elevated, when zero regular
+-- pellets remain (or total == 0), or when `pose` is strictly inside the region's tile footprint expanded by
+-- 0.5 + PILL_GLOW.clear tiles. A nil or non-finite pose is inside no region.
+function View.pillGlows(
+	regions: { PillGlowRegion },
+	present: { boolean },
+	elevated: boolean,
+	pose: Pose?
+): { number }
+	local g = View.PILL_GLOW
+	local pad = 0.5 + g.clear
+	local span = g.maxTransparency - g.minTransparency
+	local out: { number } = {}
+	for i, r in regions do
+		local total = #r.slots
+		local inside = pose ~= nil
+			and pose.x > r.x0 - pad
+			and pose.x < r.x1 + pad
+			and pose.y > r.y0 - pad
+			and pose.y < r.y1 + pad
+		if not elevated or total == 0 or inside then
+			out[i] = 1
+		else
+			local left = 0
+			for _, idx in r.slots do
+				if present[idx] == true then
+					left += 1
+				end
+			end
+			if left == 0 then
+				out[i] = 1
+			else
+				out[i] = g.maxTransparency - span * (left / total)
+			end
 		end
 	end
 	return out

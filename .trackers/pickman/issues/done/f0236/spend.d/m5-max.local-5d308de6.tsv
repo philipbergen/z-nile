@@ -1,0 +1,43 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 15:28	1 spec	0	0	test			9.620	3.579		9.620	tokens,ai
+2026-12-20 15:29	1 spec	0	0	test			7.842	3.423		7.842	tokens,ai
+2026-12-20 15:29	1 spec	0	0	test			8.389	3.738		8.389	tokens,ai
+2026-12-20 15:29	1 spec	0	0	test			8.198	3.776		8.198	tokens,ai
+2026-12-20 15:29	1 spec	0	0	test			7.275	3.356		7.275	tokens,ai
+2026-12-20 15:29	1 spec	0	0	test			14.536	3.709		14.536	tokens,ai
+2026-12-20 15:29	1 spec	0	0	test			7.165	3.818		7.165	tokens,ai
+2026-12-20 15:30	1 spec	0	0	test			7.035	3.654		7.035	tokens,ai
+2026-12-20 15:30	static	0	0	test			19.289	6.291		19.289	tokens,ai
+2026-12-20 15:31	4 specs	0	0	test			41.031	3.676		41.031	tokens,ai
+2026-12-20 15:31	10 specs	0	0	test			26.838	4.259		26.838	tokens,ai
+2026-12-20 15:31	f0236: regular pill glows while jumping	271	2	build							tokens,wall,cpu,ai
+2026-12-20 15:32	1 spec	0	0	test			9.552	3.326		9.552	tokens,ai
+2026-12-20 15:32	1 spec	0	0	test			10.073	3.080		10.073	tokens,ai
+2026-12-20 15:32	1 spec	0	0	test			8.249	3.383		8.249	tokens,ai
+2026-12-20 15:32	1 spec	0	0	test			8.060	3.340		8.060	tokens,ai
+2026-12-20 15:33	1 spec	0	0	test			15.653	3.344		15.653	tokens,ai
+2026-12-20 15:33	1 spec	0	0	test			9.567	3.434		9.567	tokens,ai
+2026-12-20 15:33	static	0	0	test			25.429	6.229		25.429	tokens,ai
+2026-12-20 15:34	1 spec	0	0	test			16.478	5.896		16.478	tokens,ai
+2026-12-20 15:34	1 spec	0	0	test			21.079	4.708		21.079	tokens,ai
+2026-12-20 15:34	1 spec	0	0	test			13.005	4.744		13.005	tokens,ai
+2026-12-20 15:36	1 spec	0	0	test			67.202	4.956		67.202	tokens,ai
+2026-12-20 15:40	269 specs	0	0	test			235.933	4.405		235.933	tokens,ai
+2026-12-20 15:40	1 spec	0	0	test			11.399	4.578		11.399	tokens,ai
+2026-12-20 15:40	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 15:40	1 spec	0	0	test			9.272	3.214		9.272	tokens,ai
+2026-12-20 15:41	1 spec	0	0	test			10.981	4.413		10.981	tokens,ai
+2026-12-20 15:41	R0385: trace skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 15:43	affected	0	0	test			38.299	28.755		38.299	tokens,ai
+2026-12-20 15:46	R0385: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 15:46	R0385: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 15:48	affected	0	0	test			9.363	6.342		9.363	tokens,ai
+2026-12-20 15:48	1 spec	0	0	test			5.926	3.926		5.926	tokens,ai
+2026-12-20 15:48	1 spec	0	0	test			5.773	3.675		5.773	tokens,ai
+2026-12-20 15:48	1 spec	0	0	test			6.088	3.540		6.088	tokens,ai
+2026-12-20 15:48	1 spec	0	0	test			6.877	3.323		6.877	tokens,ai
+2026-12-20 15:48	1 spec	0	0	test			13.170	3.480		13.170	tokens,ai
+2026-12-20 15:49	1 spec	0	0	test			7.857	3.735		7.857	tokens,ai
+2026-12-20 15:49	1 spec	0	0	test			13.400	3.461		13.400	tokens,ai
+2026-12-20 15:49	1 spec	0	0	test			14.946	5.455		14.946	tokens,ai
+2026-12-20 15:49	R0385: bind f0236	273	2	deliver	17433602	gemini-helium-medium					wall,cpu,ai

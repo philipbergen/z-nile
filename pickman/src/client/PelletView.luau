@@ -8,6 +8,7 @@ local Pellets = require("@game/ReplicatedStorage/Shared/Logic/Pellets")
 local View = require("@game/ReplicatedStorage/Shared/Logic/View")
 
 local COLOR = Color3.fromRGB(255, 184, 174)
+local GLOW_COLOR = Color3.fromRGB(View.PILL_GLOW.color.r, View.PILL_GLOW.color.g, View.PILL_GLOW.color.b)
 
 export type Handle = {
 	maze: Maze.Maze,
@@ -15,7 +16,10 @@ export type Handle = {
 	parts: { BasePart },
 	power: { BasePart },
 	beacons: { [number]: BasePart },
+	glowRegions: { View.PillGlowRegion }, -- f0236: regular-pill regions in deterministic order
+	glows: { BasePart }, -- parallel to glowRegions, parented in sibling PillGlows model
 	shown: { [number]: boolean },
+	glowShown: { number }, -- parallel to glowRegions: last written transparency (1 = hidden)
 	present: { boolean },
 	code: string?,
 }
@@ -28,13 +32,17 @@ function PelletView.build(m: Maze.Maze, parent: Instance): Handle
 	local model = Instance.new("Model")
 	model.Name = "Pellets"
 	local slots = Pellets.slots(m)
+	local glowRegions = View.pillGlowRegions(slots)
 	local h: Handle = {
 		maze = m,
 		slots = slots,
 		parts = {},
 		power = {},
 		beacons = {},
+		glowRegions = glowRegions,
+		glows = {},
 		shown = {},
+		glowShown = {},
 		present = {},
 		code = nil,
 	}
@@ -75,6 +83,26 @@ function PelletView.build(m: Maze.Maze, parent: Instance): Handle
 		end
 	end
 	model.Parent = parent
+	local glowModel = Instance.new("Model")
+	glowModel.Name = "PillGlows"
+	for i, region in glowRegions do
+		local glow = Instance.new("Part")
+		glow.Name = "PillGlow"
+		glow.Anchored = true
+		glow.CanCollide = false
+		glow.CanQuery = false
+		glow.CanTouch = false
+		glow.CastShadow = false
+		glow.Material = Enum.Material.Neon
+		glow.Color = GLOW_COLOR
+		glow.Size = Vector3.new(region.width, region.height, region.depth)
+		glow.Position = Vector3.new(region.x, region.y, region.z)
+		glow.Transparency = 1
+		glow.Parent = glowModel
+		h.glows[i] = glow
+		h.glowShown[i] = 1
+	end
+	glowModel.Parent = parent
 	current = h
 	return h
 end
@@ -103,11 +131,19 @@ function PelletView.start(eye: () -> number?, pose: () -> View.Pose?)
 		for _, p in h.power do
 			p.Size = size
 		end
-		local lit = View.beacons(h.slots, h.present, View.elevated(eye()), pose())
+		local elevated = View.elevated(eye())
+		local at = pose()
+		local lit = View.beacons(h.slots, h.present, elevated, at)
 		for i, on in lit do
 			if h.shown[i] ~= on then
 				h.shown[i] = on
 				h.beacons[i].Transparency = if on then View.BEACON.transparency else 1
+			end
+		end
+		for i, tr in View.pillGlows(h.glowRegions, h.present, elevated, at) do
+			if h.glowShown[i] ~= tr then
+				h.glowShown[i] = tr
+				h.glows[i].Transparency = tr
 			end
 		end
 	end)
