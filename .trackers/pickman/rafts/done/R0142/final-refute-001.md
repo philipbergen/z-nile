@@ -1,0 +1,4 @@
+# Final Refute 001: R0142
+
+- F1: fixed 025c5f8b17: restacked R0142/1/c0228 onto origin/main (b772289402), staged the 10 directory-renamed tracker files under .trackers/pickman/ (no conflict markers), updated trace.md Commit SHA to 025c5f8b17ac3faa8d47b8fcfecc81f0db99c73e and tracker paths from pickman/.tracker/ to .trackers/pickman/, and verified ./zn trace R0142 --check returns ok: R0142; consequences: none (the three pickman/src/ files merged cleanly with identical line numbers, and c0228 check.sh passed 3/3).
+- F2: refuted: the unit assertion in pickman/tests/unit/View/marks.spec.luau was explicitly optional in both review-001 F1 and final-review-001 F2; + 0 normalization in View.runsKey (View/init.luau:423) is verified by final-review-001's bounded Lune probe, MazeView always passes View.walls(...) to View.runsKey, and leaving marks.spec.luau untouched avoids re-finishing the layer after restack. Harvested as a one-off in harvest.md.
