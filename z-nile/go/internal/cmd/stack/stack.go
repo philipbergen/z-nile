@@ -1,4 +1,4 @@
-// Package stack implements the native Go handler for `./zn stack <R-id>` and shared raft layer ordering.
+// Package stack implements `./zn stack <R-id> | status [<tributary>] | resolve <R-id> --action continue|restack|drop` and shared raft layer ordering.
 package stack
 
 import (
@@ -11,8 +11,10 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
+	"znile/internal/optstack"
 	"znile/internal/store"
 )
 
@@ -82,34 +84,66 @@ func OrderedMembers(dir string, tracker *store.Tracker, raft *store.Item) ([]sto
 	return out, nil
 }
 
-// Run executes `./zn stack <R-id>` and returns its exit code.
-func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Options) int {
+// Run executes `./zn stack <R-id> | status [<tributary>] | resolve <R-id> --action continue|restack|drop` and returns its exit code.
+func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
 	defer endSession()
-	dir := opts.Dir
-	if dir == "" {
-		dir = "."
-	}
-	stdout := opts.Stdout
-	if stdout == nil {
-		stdout = os.Stdout
-	}
-	stderr := opts.Stderr
-	if stderr == nil {
-		stderr = os.Stderr
-	}
+	e := env.Normalized()
+	const usage = "usage: stack <R-id> | status [<tributary>] | resolve <R-id> --action continue|restack|drop"
+	stdout := e.Stdout
+	stderr := e.Stderr
 	fail := func(msg string) int {
 		fmt.Fprintln(stderr, msg)
 		return 1
 	}
+	var pos []string
+	action := ""
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--help" || a == "-h" {
+			fmt.Fprintln(stdout, usage)
+			return 0
+		}
+		if a == "--action" {
+			if i+1 >= len(args) {
+				return fail(fmt.Sprintf("stack: --action requires a value\n%s", usage))
+			}
+			i++
+			action = args[i]
+			continue
+		}
+		if strings.HasPrefix(a, "--action=") {
+			action = strings.TrimPrefix(a, "--action=")
+			continue
+		}
+		if strings.HasPrefix(a, "-") {
+			return fail(fmt.Sprintf("stack: unknown flag %s\n%s", a, usage))
+		}
+		pos = append(pos, a)
+	}
 
 	if len(pos) == 0 || pos[0] == "" {
-		return fail("usage: stack <R-id>")
+		return fail(usage)
+	}
+	switch pos[0] {
+	case "status":
+		trib := ""
+		if len(pos) > 1 {
+			trib = pos[1]
+		}
+		return runStatus(ctx, e, trib)
+	case "resolve":
+		raftID := ""
+		if len(pos) > 1 {
+			raftID = pos[1]
+		}
+		return runResolve(ctx, e, raftID, action)
 	}
 	raftID := pos[0]
+	dir := e.RepoRoot
 
-	if cli.HasOrigin(ctx, dir, opts.Env) {
-		_, fErr, fCode, err := cli.GitRun(ctx, dir, opts.Env, "fetch", "--quiet", "origin")
+	if cli.HasOrigin(ctx, dir, e.Environ) {
+		_, fErr, fCode, err := cli.GitRun(ctx, dir, e.Environ, "fetch", "--quiet", "origin")
 		if err != nil || fCode != 0 {
 			return fail(fmt.Sprintf("stack: fetch failed: %s", strings.TrimSpace(fErr)))
 		}
@@ -136,32 +170,36 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 	}
 
 	have := make(map[int]guardutil.Layer)
-	for _, l := range guardutil.LayersOf(ctx, dir, opts.Env, raftID) {
+	for _, l := range guardutil.LayersOf(ctx, dir, e.Environ, raftID) {
 		have[l.Position] = l
 	}
 
-	below, _ := guardutil.SHAOf(ctx, dir, opts.Env, "origin/main")
+	below, _ := guardutil.SHAOf(ctx, dir, e.Environ, "origin/main")
 	if below == "" {
-		below, _ = guardutil.SHAOf(ctx, dir, opts.Env, "main")
+		below, _ = guardutil.SHAOf(ctx, dir, e.Environ, "main")
 	}
 
+	rec := guardutil.ReadyRecordOf(ctx, dir, e.Environ, raftID)
 	builtOn := ""
-	baseTip, basePr, rerr := guardutil.RaftBase(ctx, dir, opts.Env, tracker, raftID)
+	baseTip, basePr, rerr := guardutil.RaftBase(ctx, dir, e.Environ, tracker, raftID)
 	if rerr != nil {
 		return fail(rerr.Error())
 	}
 	if basePr != "main" {
 		below = baseTip
-		rec := guardutil.ReadyRecordOf(ctx, dir, opts.Env, raftID)
-		onLayers := guardutil.LayersOf(ctx, dir, opts.Env, rec.On)
+		onLayers := guardutil.LayersOf(ctx, dir, e.Environ, rec.On)
 		onName := "no layer"
 		if len(onLayers) > 0 {
 			onName = onLayers[len(onLayers)-1].Name
 		}
-		builtOn = fmt.Sprintf("built on %s (%s)\n", rec.On, onName)
+		optTag := ""
+		if rec.Optimistic {
+			optTag = " (optimistic tributary stack)"
+		}
+		builtOn = fmt.Sprintf("built on %s (%s)%s\n", rec.On, onName, optTag)
 	} else if l1, ok := have[1]; ok && below != "" {
-		tip1, _ := guardutil.LayerTip(ctx, dir, opts.Env, l1)
-		l1Base, _, l1Err := guardutil.LayerOneBase(ctx, dir, opts.Env, tracker, raftID, tip1, below)
+		tip1, _ := guardutil.LayerTip(ctx, dir, e.Environ, l1)
+		l1Base, _, l1Err := guardutil.LayerOneBase(ctx, dir, e.Environ, tracker, raftID, tip1, below)
 		if l1Err != nil {
 			return fail(l1Err.Error())
 		}
@@ -175,7 +213,7 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		state := "missing"
 		sha := "-"
 		if layer, ok := have[posNum]; ok {
-			tip, _ := guardutil.LayerTip(ctx, dir, opts.Env, layer)
+			tip, _ := guardutil.LayerTip(ctx, dir, e.Environ, layer)
 			if tip != "" {
 				if len(tip) >= 12 {
 					sha = tip[:12]
@@ -183,7 +221,7 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 					sha = tip
 				}
 			}
-			if tip != "" && below != "" && guardutil.LayerFinished(ctx, dir, opts.Env, tracker, layer, below) {
+			if tip != "" && below != "" && guardutil.LayerFinished(ctx, dir, e.Environ, tracker, layer, below) {
 				state = "finished"
 			} else {
 				state = "claimed"
@@ -201,5 +239,12 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		})
 	}
 	fmt.Fprintln(stdout, builtOn+guardutil.RenderStack(raftID, rows))
+	_, holds, herr := stateutil.ReadEffectiveHoldsWithOpts(ctx, e, tracker, false, cli.HasOrigin(ctx, dir, e.Environ), false)
+	if herr != nil {
+		return fail(fmt.Sprintf("stack: cannot verify stack holds for %s: %s", raftID, herr))
+	}
+	if h, held := holds[raftID]; held {
+		fmt.Fprintf(stdout, "held: %s\n", optstack.FormatHold(h))
+	}
 	return 0
 }

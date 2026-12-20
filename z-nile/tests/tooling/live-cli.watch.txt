@@ -228,6 +228,7 @@ z-nile/go/internal/cmd/spendutil/rework.go
 z-nile/go/internal/cmd/spendutil/rounds.go
 z-nile/go/internal/cmd/spendutil/sessions.go
 z-nile/go/internal/cmd/spendutil/spend.go
+z-nile/go/internal/cmd/stack/ops.go
 z-nile/go/internal/cmd/stack/stack.go
 z-nile/go/internal/cmd/stage/stage.go
 z-nile/go/internal/cmd/stagegate/stagegate.go
@@ -248,6 +249,7 @@ z-nile/go/internal/cmd/stateutil/publish.go
 z-nile/go/internal/cmd/stateutil/raftplan.go
 z-nile/go/internal/cmd/stateutil/render.go
 z-nile/go/internal/cmd/stateutil/sendback.go
+z-nile/go/internal/cmd/stateutil/stackhold.go
 z-nile/go/internal/cmd/stateutil/stage.go
 z-nile/go/internal/cmd/stateutil/stophelper.go
 z-nile/go/internal/cmd/staticcache/staticcache.go
@@ -359,6 +361,9 @@ z-nile/go/internal/modelstep/modelstep.go
 z-nile/go/internal/modelstep/runner.go
 z-nile/go/internal/modtest/doc.go
 z-nile/go/internal/notify/notify.go
+z-nile/go/internal/optstack/cascade.go
+z-nile/go/internal/optstack/graph.go
+z-nile/go/internal/optstack/hold.go
 z-nile/go/internal/plumbing/meta.go
 z-nile/go/internal/plumbing/pack.go
 z-nile/go/internal/plumbing/stage.go
@@ -396,6 +401,7 @@ z-nile/go/internal/stageproof/stageproof.go
 z-nile/go/internal/statebus/budget.go
 z-nile/go/internal/statebus/bus.go
 z-nile/go/internal/statebus/codec.go
+z-nile/go/internal/statebus/stackhold.go
 z-nile/go/internal/statebus/sync.go
 z-nile/go/internal/statebus/types.go
 z-nile/go/internal/statebus/validate.go

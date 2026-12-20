@@ -230,6 +230,7 @@ exit 0
 		"z-nile/lib/fence.sh",
 		"z-nile/templates/prompt.md",
 		"z-nile/templates/raft/check.sh",
+		"z-nile/templates/raft/doc.md",
 	} {
 		if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))); err == nil {
 			writeFile(t, main, rel, string(data))
@@ -781,6 +782,7 @@ import (
 	"context"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"znile/internal/cmd/guardutil"
@@ -797,6 +799,9 @@ func TestF0602Probe(t *testing.T) {
 	liveDir, err := os.MkdirTemp("", "znl-")
 	if err != nil { t.Fatalf("MkdirTemp liveDir: %v", err) }
 	defer os.RemoveAll(liveDir)
+	if realLive, err := filepath.EvalSymlinks(liveDir); err == nil {
+		liveDir = realLive
+	}
 	sock := where.ClientSocket(liveDir)
 	if len(sock) >= 104 {
 		t.Fatalf("unix socket path exceeds 104 bytes (%d): %s", len(sock), sock)

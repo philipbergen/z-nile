@@ -12,6 +12,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/optstack"
 	"znile/internal/stageproof"
 	"znile/internal/store"
 )
@@ -243,6 +244,16 @@ func (a *applier) look(r Ruling) (*subject, error) {
 		a.refuse("%s: not recorded: no design of it was found", r.Ticket)
 		return nil, nil
 	}
+	if s.raft != "" && (resolvedItem.State == store.StateActive || s.now.copy.Active) {
+		_, holds, herr := stateutil.ReadEffectiveHoldsWithOpts(a.ctx, a.env, tracker, false, cli.HasOrigin(a.ctx, a.env.RepoRoot, a.env.Environ), false)
+		if herr != nil {
+			return nil, herr
+		}
+		if h, held := holds[s.raft]; held {
+			s.now.fact.StackHold = optstack.FormatHold(h)
+			s.now.verdict = WaitingOf(s.now.fact)
+		}
+	}
 	doc, _, err := s.reader.read(s.now, resolvedItem.Doc)
 	if err != nil {
 		return nil, err
@@ -358,6 +369,11 @@ func (a *applier) approve(r Ruling, s *subject) error {
 		a.refuse("%s: not recorded: it does not wait for approval now (%s); ./zn approve --walk %s shows what is open", r.Ticket, s.now.verdict.Why, r.Ticket)
 		return nil
 	}
+	if s.now.fact.StackHold != "" && s.now.fact.Approval == "holds" {
+		a.say("%s (%s): already approved, still held (%s)", r.Ticket, s.title, s.now.fact.StackHold)
+		a.tally.already++
+		return a.mark(r, "already-approved")
+	}
 	if same, changed := s.walked(); !same {
 		a.refuse("%s: not recorded: its contract changed since the walkthrough %s (%s). Walk it again: ./zn approve --walk %s", r.Ticket, a.run, changed, r.Ticket)
 		return nil
@@ -384,6 +400,9 @@ func (a *applier) approve(r Ruling, s *subject) error {
 	if code := single.exit(single.single([]string{r.Ticket}, nil)); code != 0 {
 		a.refuse("%s: ./zn approve %s failed (%d); nothing is marked applied: fix it, then ./zn approve --apply %s", r.Ticket, r.Ticket, code, a.run)
 		return nil
+	}
+	if s.now.fact.StackHold != "" {
+		a.say("%s (%s): recorded approval; raft remains held (%s)", r.Ticket, s.title, s.now.fact.StackHold)
 	}
 	a.tally.recorded++
 	if s.item.State == store.StateActive || s.now.copy.Active {

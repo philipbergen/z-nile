@@ -30,6 +30,10 @@ func TestReadyUsageAndFlags(t *testing.T) {
 	if got := errBuf.String(); got != "--on is not for ./zn dispatch\n" {
 		t.Fatalf("unexpected stderr: %q", got)
 	}
+	errBuf.Reset()
+	if code := Run(context.Background(), env, []string{"R0001", "--optimistic"}); code == 0 || !strings.Contains(errBuf.String(), "--optimistic requires --on") {
+		t.Fatalf("expected --optimistic without --on refused, got code=%d stderr=%q", code, errBuf.String())
+	}
 }
 
 // F3 (final-review-001, M3): the single claim's push guard checks the moved issue document with the light-claim rules.

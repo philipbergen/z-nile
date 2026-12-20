@@ -111,6 +111,14 @@ func ValidateChannelTree(ch Channel, entries map[string][]byte) error {
 			if _, err := MergeBudgetTSV(trib, "", string(raw)); err != nil {
 				return fmt.Errorf("channel budget: %s: %w", p, err)
 			}
+		case ChannelStackHold:
+			if len(parts) != 2 || parts[0] != "rafts" || !strings.HasSuffix(parts[1], ".json") {
+				return fmt.Errorf("channel stack-hold: unexpected path %q (expected rafts/<R-id>.json)", p)
+			}
+			id := strings.TrimSuffix(parts[1], ".json")
+			if _, err := ParseStackHoldRecord(id, raw); err != nil {
+				return fmt.Errorf("channel stack-hold: %w", err)
+			}
 		}
 	}
 	return nil
@@ -120,7 +128,7 @@ func ValidateChannelTree(ch Channel, entries map[string][]byte) error {
 func ValidateCommit(ctx context.Context, dir string, env []string, ref, oldSHA, newSHA string) error {
 	ch, ok := ParseChannelRef(ref)
 	if !ok {
-		return fmt.Errorf("ref %q is not an allowed operational state bus ref (refs/zn/state/{status,claims,heartbeats,spend,budget})", ref)
+		return fmt.Errorf("ref %q is not an allowed operational state bus ref (refs/zn/state/{status,claims,heartbeats,spend,budget,stack-hold})", ref)
 	}
 	if !ValidHexOID(newSHA) {
 		return fmt.Errorf("ref %s: invalid new commit oid %q", ref, newSHA)

@@ -64,6 +64,8 @@ type RaftFact struct {
 	Lands         bool     // done asks every member for an approval that holds
 	On            string   // the raft it is built on
 	OnLanded      bool     // that raft is done
+	Optimistic    bool     // readied with Stack: optimistic
+	StackHold     string   // non-empty formatted hold when held in the inbox
 	Unapproved    []string // "<id> (<why>)" per member whose approval does not hold, read once the final review is approved
 	Outside       []string // depends_on ids of its members that are not members
 	CodeMax       int      // the most rounds its level allows, 0 when not known
@@ -163,6 +165,7 @@ type Input struct {
 	Carriers      map[string]Carrier // by raft or issue id
 	One           bool               // a named raft answers only its own next action
 	Tributary     string             // an unnamed pick is limited to this tributary and what it depends on
+	Optimistic    bool               // continuous optimistic tributary flow (--optimistic)
 	Claims        map[string]string  // unit id -> the worker that holds its activity
 	Capable       *Capability        // nil: it can deliver everything
 	lacking       map[string]string  // set by Decide: unit id -> its waiting line
@@ -485,6 +488,9 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 			return of(r, "restack", restackRedNote(r.ID, s.Layer, s.Layer[strings.LastIndex(s.Layer, "/")+1:]), "", nil)
 		}
 		return of(r, "restack", restackConflictNote(r.ID, s.Layer, s.Files), "", nil)
+	}
+	if r.StackHold != "" {
+		return of(r, "wait", fmt.Sprintf("%s is held in the inbox (%s): ask the person to run ./zn stack resolve %s --action continue|restack|drop", r.ID, r.StackHold, r.ID), "", nil)
 	}
 	for i, issue := range r.Issues {
 		if d, ok := forLayer(r, issue, layerAt(r, i+1, issue)); ok {

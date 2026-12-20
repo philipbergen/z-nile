@@ -20,6 +20,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
+	"znile/internal/optstack"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
@@ -51,14 +52,18 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 
 func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string) error {
 	for _, k := range guardutil.SortedKeys(opts) {
-		if k != "--on" {
+		if k != "--on" && k != "--optimistic" {
 			return stateutil.CLIFailf("usage: ready <R-id|issue-id> [--on <R-id>] (unknown option %s)", k)
 		}
 	}
 	dispatched := cli.EnvLookup(e.Environ, "ZN_DISPATCH") != ""
+	optimistic := len(opts["--optimistic"]) > 0
 	onID := ""
 	if vals := opts["--on"]; len(vals) > 0 {
 		onID = vals[0]
+	}
+	if optimistic && onID == "" {
+		return stateutil.CLIFail("--optimistic requires --on <R-id>")
 	}
 	if onID != "" && dispatched {
 		return stateutil.CLIFail("--on is not for ./zn dispatch")
@@ -109,6 +114,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		}
 		v := deliveryutil.CheckSingleReady(ctx, e.RepoRoot, e.Environ, item.ID, paths, read, deliveryutil.SingleReadyOpts{
 			OnMembers:  onMembers,
+			Stacked:    onID != "",
 			Dispatched: dispatched,
 		})
 		if v.SettingsWarn != "" {
@@ -167,7 +173,13 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		var onMembers []string
 		if onID != "" {
 			var omErr error
-			onMembers, omErr = readyOnMembers(ctx, e, tracker, *issue, []store.Item{*issue}, onID)
+			if optimistic {
+				rawIssue, _ := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(issue.Doc)))
+				trib := cli.LenientFront(string(rawIssue))["tributary"]
+				onMembers, omErr = readyOptimisticMembers(ctx, e, tracker, *issue, []store.Item{*issue}, trib, onID)
+			} else {
+				onMembers, omErr = readyOnMembers(ctx, e, tracker, *issue, []store.Item{*issue}, onID)
+			}
 			if omErr != nil {
 				return omErr
 			}
@@ -207,6 +219,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			front := cli.LenientFront(text)
 			verdict := deliveryutil.CheckSingleReady(ctx, e.RepoRoot, e.Environ, issue.ID, snap.Paths, snap.Read, deliveryutil.SingleReadyOpts{
 				OnMembers:  onMembers,
+				Stacked:    onID != "",
 				Dispatched: dispatched,
 			})
 			if verdict.SettingsWarn != "" {
@@ -332,6 +345,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			return deliveryutil.SingleReadyClaimMessage(chosen, issue.ID, deliveryutil.ClaimHow{
 				Dispatched: dispatched,
 				On:         onID,
+				Optimistic: optimistic,
 				Light:      isLight,
 			})
 		}, publish.Options{
@@ -437,7 +451,11 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		var onMembers []string
 		if onID != "" {
 			var omErr error
-			onMembers, omErr = readyOnMembers(ctx, e, tracker, *raft, members, onID)
+			if optimistic {
+				onMembers, omErr = readyOptimisticMembers(ctx, e, tracker, *raft, members, raftFM["tributary"], onID)
+			} else {
+				onMembers, omErr = readyOnMembers(ctx, e, tracker, *raft, members, onID)
+			}
 			if omErr != nil {
 				return omErr
 			}
@@ -461,7 +479,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		if err := checkBudgetStart(ctx, e, query.TributaryThemesOf(primaryTrib, memberTribs)); err != nil {
 			return err
 		}
-		trailers := claimTrailers(dispatched, onID)
+		trailers := claimTrailersWithOpt(dispatched, onID, optimistic)
 		all := append([]string{raft.ID}, ids...)
 		claim, cerr := deliveryutil.ClaimStamp(ctx, e)
 		if cerr != nil {
@@ -635,6 +653,78 @@ func readyOnMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker
 		ids = append(ids, b.ID)
 	}
 	return ids, nil
+}
+
+func readyOptimisticMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker, target store.Item, members []store.Item, candidateTrib, onID string) ([]string, error) {
+	hasOrigin := cli.HasOrigin(ctx, e.RepoRoot, e.Environ)
+	if hasOrigin {
+		_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "fetch", "--quiet", "origin")
+	}
+	nodes, holds, err := stateutil.ReadEffectiveHoldsWithOpts(ctx, e, tracker, false, hasOrigin, true)
+	if err != nil {
+		return nil, stateutil.CLIFailf("--on %s --optimistic: %s", onID, err.Error())
+	}
+	isMember := make(map[string]bool, len(members))
+	for _, m := range members {
+		isMember[m.ID] = true
+	}
+	candidateDeps := make([]string, 0)
+	for _, m := range members {
+		raw, _ := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(m.Doc)))
+		for _, dep := range frontmatter.IDList(cli.LenientFront(string(raw))["depends_on"]) {
+			if !isMember[dep] {
+				candidateDeps = append(candidateDeps, dep)
+			}
+		}
+	}
+	doneIssues := map[string]bool{}
+	if allIssues, aerr := tracker.All(store.KindIssue); aerr == nil {
+		for _, iss := range allIssues {
+			if iss.State == store.StateDone {
+				doneIssues[iss.ID] = true
+			}
+		}
+	}
+	if err := optstack.CanStackOptimistic(nodes, target.ID, candidateTrib, candidateDeps, doneIssues, onID, holds); err != nil {
+		return nil, stateutil.CLIFail(err.Error())
+	}
+	base, err := tracker.Find(onID)
+	if err != nil {
+		return nil, stateutil.EngineErr(err)
+	}
+	if base == nil || base.State != store.StateActive {
+		return nil, stateutil.CLIFailf("--on %s: %s is not an active raft", onID, onID)
+	}
+	baseIssues, err := deliveryutil.OrderedMembers(e.RepoRoot, tracker, *base)
+	if err != nil {
+		return nil, err
+	}
+	have := make(map[int]guardutil.Layer)
+	for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, onID) {
+		have[l.Position] = l
+	}
+	firstTip := ""
+	if l1, ok := have[1]; ok {
+		firstTip, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, l1)
+	}
+	below, _, berr := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, onID, firstTip, "")
+	if berr != nil {
+		return nil, stateutil.EngineErr(berr)
+	}
+	for i, b := range baseIssues {
+		layer, ok := have[i+1]
+		if !ok || layer.Issue != b.ID || !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, below) {
+			return nil, stateutil.CLIFailf("--on %s: %s's layer for %s is not finished: %s can be built on %s once every layer of %s is finished", onID, onID, b.ID, target.ID, onID, onID)
+		}
+		if tip, tok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer); tok && tip != "" {
+			below = tip
+		}
+	}
+	ancSet := optstack.AncestorIssues(nodes, onID)
+	for _, b := range baseIssues {
+		ancSet[b.ID] = true
+	}
+	return guardutil.SortedKeys(ancSet), nil
 }
 
 func projectOfRoot(dir, root string) string {
@@ -842,12 +932,19 @@ func singleClaimGuard() publish.GuardOptions {
 // claimTrailers are the claim commit's trailers: a raft a person readies (not under dispatch) lands only on approval,
 // which done reads back from "Lands: approved", and one built on another raft names it with "On:".
 func claimTrailers(dispatched bool, onID string) string {
+	return claimTrailersWithOpt(dispatched, onID, false)
+}
+
+func claimTrailersWithOpt(dispatched bool, onID string, optimistic bool) string {
 	if dispatched {
 		return ""
 	}
 	trailers := "\n\nLands: approved"
 	if onID != "" {
 		trailers += "\nOn: " + onID
+		if optimistic {
+			trailers += "\nStack: optimistic"
+		}
 	}
 	return trailers
 }

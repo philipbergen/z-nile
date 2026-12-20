@@ -21,6 +21,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gitx"
 	"znile/internal/projects"
+	"znile/internal/statebus"
 	"znile/internal/store"
 	"znile/internal/taste"
 )
@@ -340,6 +341,7 @@ func newRun(root, scope string, g *gathered) (string, error) {
 func (c *command) writeRun(mainRoot, scope string) (run string, g *gathered, err error) {
 	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
 		c.fetchMain()
+		_ = stateutil.NewBus(c.env).FetchRemoteChannels(c.ctx, statebus.ChannelStackHold)
 		if qr, qerr := newReader(c.ctx, c.env); qerr == nil && qr.needsOriginFetch() {
 			_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin")
 		}

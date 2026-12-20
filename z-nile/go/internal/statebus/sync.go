@@ -250,6 +250,26 @@ func mergeChannelEntries(ch Channel, baseEntries, localEntries, remoteEntries ma
 				out["tributaries/"+trib+"/"+w+".tsv"] = []byte(body)
 			}
 		}
+	case ChannelStackHold:
+		var bMap map[string]StackHoldRecord
+		if len(baseEntries) > 0 {
+			bMap, _ = parseStackHoldEntries(baseEntries)
+		}
+		lMap, err := parseStackHoldEntries(localEntries)
+		if err != nil {
+			return nil, err
+		}
+		rMap, err := parseStackHoldEntries(remoteEntries)
+		if err != nil {
+			return nil, err
+		}
+		for id, rec := range mergeStackHoldMaps3Way(bMap, lMap, rMap) {
+			enc, err := EncodeStackHoldRecord(rec)
+			if err != nil {
+				return nil, err
+			}
+			out["rafts/"+id+".json"] = enc
+		}
 	default:
 		return nil, fmt.Errorf("unknown channel %q", ch)
 	}

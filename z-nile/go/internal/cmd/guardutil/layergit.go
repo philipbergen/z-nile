@@ -35,20 +35,22 @@ type StackRow struct {
 	SHA      string
 }
 
-// ReadyRecord captures the Lands and On trailers of a raft's latest ready commit.
+// ReadyRecord captures the Lands, On, and Optimistic trailers of a raft's latest ready commit.
 type ReadyRecord struct {
-	Lands bool
-	On    string
+	Lands      bool
+	On         string
+	Optimistic bool
 }
 
 var (
-	finishCleanRe   = regexp.MustCompile("[\t\n\r]")
-	readyOnRe       = regexp.MustCompile(`^On: (R[0-9]{4})$`)
-	commitLogRowRe  = regexp.MustCompile(`^([0-9a-fA-F]+)\t([^\t]*)\t(.*)$`)
-	firstHexRe      = regexp.MustCompile(`^([0-9a-fA-F]+)`)
-	postReviewRe    = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-[0-9]+\.md$`)
-	postIssueFileRe = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(approval|provenance|guesses|rework)\.md$`)
-	postIssueDocRe  = regexp.MustCompile(`/issues/(?:active/)?([fdc][0-9]{4})/([fdc][0-9]{4})\.md$`)
+	finishCleanRe    = regexp.MustCompile("[\t\n\r]")
+	readyOnRe        = regexp.MustCompile(`^On: (R[0-9]{4})$`)
+	readySubjectIDRe = regexp.MustCompile(`^tracker: (?:ready|stop|start) (R[0-9]{4})(?:\s|$)`)
+	commitLogRowRe   = regexp.MustCompile(`^([0-9a-fA-F]+)\t([^\t]*)\t(.*)$`)
+	firstHexRe       = regexp.MustCompile(`^([0-9a-fA-F]+)`)
+	postReviewRe     = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-[0-9]+\.md$`)
+	postIssueFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(approval|provenance|guesses|rework)\.md$`)
+	postIssueDocRe   = regexp.MustCompile(`/issues/(?:active/)?([fdc][0-9]{4})/([fdc][0-9]{4})\.md$`)
 )
 
 // BaseSubject returns the base commit subject for raftID readied --on on.
@@ -150,7 +152,32 @@ func MainTip(ctx context.Context, dir string, env []string) (string, error) {
 	return "", errors.New("no main branch")
 }
 
-// ReadyRecordOf reads the Lands and On trailers from raftID's newest ready commit on origin/main or main.
+func parseReadyBody(raftID, body string) ReadyRecord {
+	subject := body
+	if nl := strings.IndexByte(subject, '\n'); nl >= 0 {
+		subject = subject[:nl]
+	}
+	prefix := fmt.Sprintf("tracker: ready %s ", raftID)
+	if !strings.HasPrefix(subject, prefix) {
+		return ReadyRecord{}
+	}
+	rec := ReadyRecord{}
+	for _, line := range strings.Split(body, "\n") {
+		switch {
+		case line == "Lands: approved":
+			rec.Lands = true
+		case line == "Stack: optimistic":
+			rec.Optimistic = true
+		default:
+			if m := readyOnRe.FindStringSubmatch(line); m != nil {
+				rec.On = m[1]
+			}
+		}
+	}
+	return rec
+}
+
+// ReadyRecordOf reads the Lands, On, and Optimistic trailers from raftID's newest ready commit on origin/main or main.
 func ReadyRecordOf(ctx context.Context, dir string, env []string, raftID string) ReadyRecord {
 	ref := ""
 	if _, ok := SHAOf(ctx, dir, env, "origin/main"); ok {
@@ -170,24 +197,54 @@ func ReadyRecordOf(ctx context.Context, dir string, env []string, raftID string)
 	if err != nil || code != 0 {
 		return ReadyRecord{}
 	}
-	subject := out
-	if nl := strings.IndexByte(subject, '\n'); nl >= 0 {
-		subject = subject[:nl]
+	return parseReadyBody(raftID, out)
+}
+
+// ReadyRecordsAll reads the newest ready/stop/start trailer record per raft ID on origin/main or main in one git log call.
+func ReadyRecordsAll(ctx context.Context, dir string, env []string) map[string]ReadyRecord {
+	res := make(map[string]ReadyRecord)
+	ref := ""
+	if _, ok := SHAOf(ctx, dir, env, "origin/main"); ok {
+		ref = "origin/main"
+	} else if _, ok := SHAOf(ctx, dir, env, "main"); ok {
+		ref = "main"
 	}
-	prefix := fmt.Sprintf("tracker: ready %s ", raftID)
-	if !strings.HasPrefix(subject, prefix) {
-		return ReadyRecord{}
+	if ref == "" {
+		return res
 	}
-	rec := ReadyRecord{}
-	for _, line := range strings.Split(out, "\n") {
-		if line == "Lands: approved" {
-			rec.Lands = true
+	out, _, code, err := cli.GitRun(ctx, dir, env,
+		"log", "--first-parent", "-E",
+		"--grep=^tracker: (ready|stop) R[0-9]{4} ",
+		"--grep=^tracker: start R[0-9]{4}",
+		"--format=%x1e%B", ref,
+	)
+	if err != nil || code != 0 {
+		return res
+	}
+	seen := make(map[string]bool)
+	for _, raw := range strings.Split(out, "\x1e") {
+		body := strings.TrimSpace(raw)
+		if body == "" {
+			continue
 		}
-		if m := readyOnRe.FindStringSubmatch(line); m != nil {
-			rec.On = m[1]
+		subj := body
+		if nl := strings.IndexByte(subj, '\n'); nl >= 0 {
+			subj = subj[:nl]
+		}
+		m := readySubjectIDRe.FindStringSubmatch(subj)
+		if m == nil {
+			continue
+		}
+		rid := m[1]
+		if seen[rid] {
+			continue
+		}
+		seen[rid] = true
+		if rec := parseReadyBody(rid, body); rec.Lands || rec.On != "" || rec.Optimistic {
+			res[rid] = rec
 		}
 	}
-	return rec
+	return res
 }
 
 // RaftBase returns the base commit SHA and PR base branch name ("main" or "<raftID>/base") for raftID.

@@ -9,17 +9,40 @@ import (
 	"strconv"
 	"strings"
 
+	"time"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
+	"znile/internal/optstack"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
 // ConflictExit is the distinct exit code returned when restack stops on a rebase conflict.
 const ConflictExit = 3
+
+// ErrRedCheck is returned when a restacked layer or raft fails check.sh.
+var ErrRedCheck = errors.New("restack check failed")
+
+// RedCheckError carries the user-facing message for a failed check.sh during restack.
+type RedCheckError struct {
+	Message string
+}
+
+// Error implements the error interface.
+func (e *RedCheckError) Error() string { return e.Message }
+
+// Unwrap returns ErrRedCheck.
+func (e *RedCheckError) Unwrap() error { return ErrRedCheck }
+
+type pendingPush struct {
+	layer guardutil.Layer
+	lease string
+	sha   string
+}
 
 type exitCodeErr struct {
 	code int
@@ -37,6 +60,11 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		var codeErr exitCodeErr
 		if errors.As(err, &codeErr) {
 			return codeErr.code
+		}
+		var redErr *RedCheckError
+		if errors.As(err, &redErr) {
+			fmt.Fprintln(e.Stderr, redErr.Message)
+			return 1
 		}
 		return stateutil.WriteErr(e.Stderr, "restack", err)
 	}
@@ -61,6 +89,10 @@ func runRestack(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	hasCont := len(opts["--continue"]) > 0
 	hasAbort := len(opts["--abort"]) > 0
+	hasCascade := len(opts["--cascade"]) > 0
+	if hasCascade && (hasCont || hasAbort) {
+		return stateutil.CLIFail("--cascade cannot be combined with --continue or --abort")
+	}
 	if hasCont && hasAbort {
 		return stateutil.CLIFail("usage: restack <R-id> [--continue | --abort]")
 	}
@@ -72,6 +104,9 @@ func runRestack(ctx context.Context, e guardutil.Env, args []string) error {
 	} else if hasAbort {
 		mode = "abort"
 		flag = " --abort"
+	} else if hasCascade {
+		mode = "cascade"
+		flag = " --cascade"
 	}
 	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "restack", raft.ID, fmt.Sprintf("./zn restack %s%s", raft.ID, flag)); err != nil {
 		return stateutil.CLIFail(err.Error())
@@ -87,15 +122,22 @@ func runRestack(ctx context.Context, e guardutil.Env, args []string) error {
 		return r.continueRun(*raft)
 	case "abort":
 		return r.abortRun(*raft)
+	case "cascade":
+		return r.runCascade(*raft)
 	default:
 		return r.start(*raft)
 	}
 }
 
 type runner struct {
-	ctx     context.Context
-	e       guardutil.Env
-	tracker *store.Tracker
+	ctx             context.Context
+	e               guardutil.Env
+	tracker         *store.Tracker
+	deferPush       bool
+	oldBaseOverride string
+	pendingPushes   []pendingPush
+	pendingWasOn    bool
+	pendingBasePr   string
 }
 
 func (r *runner) killAt(point string) error {
@@ -481,9 +523,15 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 			if err := left(layer.Name, before); err != nil {
 				return err
 			}
-			upstream, err := r.upstreamOf(layer, raft.ID, before, onto)
-			if err != nil {
-				return err
+			upstream := ""
+			if layer.Position == 1 && r.oldBaseOverride != "" && r.isAncestor(r.oldBaseOverride, before) {
+				upstream = r.oldBaseOverride
+			} else {
+				var uerr error
+				upstream, uerr = r.upstreamOf(layer, raft.ID, before, onto)
+				if uerr != nil {
+					return uerr
+				}
 			}
 			if upstream == "" {
 				return stateutil.CLIFailf("restack stopped at %s: no common base", layer.Name)
@@ -532,7 +580,7 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 			if err := r.writeState(state); err != nil {
 				return err
 			}
-			return stateutil.CLIFail(RedMessage(raft.ID, layer.Name, layer.Issue, Published(state)))
+			return &RedCheckError{Message: RedMessage(raft.ID, layer.Name, layer.Issue, Published(state))}
 		}
 		now, err := r.git("rev-parse", "HEAD")
 		if err != nil {
@@ -546,36 +594,60 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 			if lease == "" {
 				lease = state.Judged[layer.Name]
 			}
-			state.Pushing[layer.Name] = now
-			if err := r.writeState(state); err != nil {
-				return err
-			}
-			if err := r.killAt("before-push"); err != nil {
-				return err
-			}
-			if problem := r.pushLayer(layer, lease, raft.ID, Published(state)); problem != "" {
+			if r.deferPush {
+				r.pendingPushes = append(r.pendingPushes, pendingPush{layer: layer, lease: lease, sha: now})
+				r.pendingWasOn = wasOn
+				r.pendingBasePr = basePr
+			} else {
+				state.Pushing[layer.Name] = now
+				if err := r.writeState(state); err != nil {
+					return err
+				}
+				if err := r.killAt("before-push"); err != nil {
+					return err
+				}
+				if problem := r.pushLayer(layer, lease, raft.ID, Published(state)); problem != "" {
+					delete(state.Pushing, layer.Name)
+					if err := r.writeState(state); err != nil {
+						return err
+					}
+					return stateutil.CLIFail(problem)
+				}
+				if err := r.killAt("after-push"); err != nil {
+					return err
+				}
+				deliveryutil.NotePushed(r.ctx, r.e, layer.Name, now)
+				if err := r.killAt("after-note"); err != nil {
+					return err
+				}
+				state.Pushed[layer.Name] = now
 				delete(state.Pushing, layer.Name)
 				if err := r.writeState(state); err != nil {
 					return err
 				}
-				return stateutil.CLIFail(problem)
+				pushedAny = true
+				r.retarget(layer, wasOn, basePr)
 			}
-			if err := r.killAt("after-push"); err != nil {
-				return err
-			}
-			deliveryutil.NotePushed(r.ctx, r.e, layer.Name, now)
-			if err := r.killAt("after-note"); err != nil {
-				return err
-			}
-			state.Pushed[layer.Name] = now
-			delete(state.Pushing, layer.Name)
-			if err := r.writeState(state); err != nil {
-				return err
-			}
-			pushedAny = true
-			r.retarget(layer, wasOn, basePr)
 		}
 		below = now
+	}
+
+	if r.deferPush {
+		raftOK, cerr := deliveryutil.RunCheck(r.ctx, r.e, raft, nil)
+		if cerr != nil {
+			return cerr
+		}
+		if !raftOK {
+			msg := fmt.Sprintf("restack stopped at %s: raft check.sh failed on the restacked tip; nothing was pushed", raft.ID)
+			if rerr := r.rollbackDeferred(state); rerr != nil {
+				msg = fmt.Sprintf("%s (rollback error: %v)", msg, rerr)
+			}
+			return &RedCheckError{Message: msg}
+		}
+		if err := r.flushPendingPushes(raft.ID, state); err != nil {
+			return err
+		}
+		pushedAny = pushedAny || len(r.pendingPushes) > 0
 	}
 
 	if sf, err := r.stateFile(); err == nil && guardutil.IsFile(sf) {
@@ -837,5 +909,243 @@ func (r *runner) abortRun(raft store.Item) error {
 		return stateutil.EngineErr(err)
 	}
 	fmt.Fprintln(r.e.Stdout, AbortMessage(raft.ID, Published(st), moves))
+	return nil
+}
+
+func (r *runner) flushPendingPushes(raftID string, state *State) error {
+	for _, p := range r.pendingPushes {
+		state.Pushing[p.layer.Name] = p.sha
+		if err := r.writeState(state); err != nil {
+			return err
+		}
+		if problem := r.pushLayer(p.layer, p.lease, raftID, Published(state)); problem != "" {
+			delete(state.Pushing, p.layer.Name)
+			_ = r.writeState(state)
+			return stateutil.CLIFail(problem)
+		}
+		deliveryutil.NotePushed(r.ctx, r.e, p.layer.Name, p.sha)
+		state.Pushed[p.layer.Name] = p.sha
+		delete(state.Pushing, p.layer.Name)
+		if err := r.writeState(state); err != nil {
+			return err
+		}
+		r.retarget(p.layer, r.pendingWasOn, r.pendingBasePr)
+	}
+	return nil
+}
+
+func (r *runner) rollbackDeferred(st *State) error {
+	if _, err := r.git("reset", "--hard", "--quiet"); err != nil {
+		return err
+	}
+	if st.Back == "" {
+		target := st.Start
+		if target == "" {
+			target = "HEAD"
+		}
+		if _, err := r.git("switch", "--quiet", "--detach", target); err != nil {
+			return err
+		}
+	} else if _, err := r.git("switch", "--quiet", st.Back); err != nil {
+		return err
+	}
+	current, err := r.git("branch", "--show-current")
+	if err != nil {
+		return err
+	}
+	for _, o := range st.Orig {
+		now, _ := guardutil.SHAOf(r.ctx, r.e.RepoRoot, r.e.Environ, "refs/heads/"+o.Name)
+		target := RestoreTo(st, o.Name, o.SHA)
+		if now == target || (target == "" && o.Name == current) {
+			continue
+		}
+		var stepErr error
+		if target == "" {
+			_, stepErr = r.git("update-ref", "-d", "refs/heads/"+o.Name)
+		} else if o.Name == current {
+			_, stepErr = r.git("reset", "--hard", "--quiet", target)
+		} else {
+			_, stepErr = r.git("update-ref", "refs/heads/"+o.Name, target)
+		}
+		if stepErr != nil {
+			return stepErr
+		}
+	}
+	sf, err := r.stateFile()
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(sf); err != nil && !os.IsNotExist(err) {
+		return stateutil.EngineErr(err)
+	}
+	return nil
+}
+
+func (r *runner) persistCascadeHolds(update func(cur map[string]statebus.StackHoldRecord) map[string]statebus.StackHoldRecord, msg string) error {
+	bus := stateutil.NewBus(r.e)
+	_, err := bus.MutateStackHoldsCAS(r.ctx, true, func(cur map[string]statebus.StackHoldRecord) (map[string]statebus.StackHoldRecord, string, error) {
+		return update(cur), msg, nil
+	})
+	return err
+}
+
+func (r *runner) runCascade(raft store.Item) error {
+	if cli.HasOrigin(r.ctx, r.e.RepoRoot, r.e.Environ) {
+		if gout, fErr, fCode, ferr := cli.GitRun(r.ctx, r.e.RepoRoot, r.e.Environ, "fetch", "--quiet", "origin"); ferr != nil || fCode != 0 {
+			return deliveryutil.GitFailure([]string{"fetch", "--quiet", "origin"}, fCode, gout, fErr, ferr)
+		}
+	}
+	nodes, err := stateutil.ReadStackGraph(r.ctx, r.e, r.tracker, false)
+	if err != nil {
+		return stateutil.CLIFailf("cascade: %s", err.Error())
+	}
+	for _, n := range nodes {
+		if n.ID == raft.ID {
+			if n.HasOpenRework {
+				return stateutil.CLIFailf("cascade: %s still has open rework; finish rework before running --cascade", raft.ID)
+			}
+			if !n.AllFinished {
+				return stateutil.CLIFailf("cascade: %s is not finished yet; finish all layers before running --cascade", raft.ID)
+			}
+			break
+		}
+	}
+	if err := r.start(raft); err != nil {
+		return err
+	}
+	steps := optstack.PlanCascade(nodes, raft.ID)
+	if len(steps) == 0 {
+		fmt.Fprintf(r.e.Stdout, "cascade: no rafts stacked on %s\n", raft.ID)
+		return nil
+	}
+	mainRoot, err := cli.MainRoot(r.ctx, r.e.RepoRoot, r.e.Environ)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	actor := stateutil.StackActor(r.ctx, r.e)
+	skipped := map[string]bool{}
+	exitCode := 0
+
+	holdFailed := func(failingRaft, cause, detail, baseSHA string, code int) {
+		for _, rid := range optstack.TransitiveDependents(nodes, failingRaft) {
+			skipped[rid] = true
+		}
+		skipped[failingRaft] = true
+		if perr := r.persistCascadeHolds(func(cur map[string]statebus.StackHoldRecord) map[string]statebus.StackHoldRecord {
+			return optstack.HoldSubtree(cur, failingRaft, raft.ID, cause, detail, baseSHA, now, actor, nodes)
+		}, fmt.Sprintf("statebus: cascade hold %s (%s)", failingRaft, cause)); perr != nil {
+			fmt.Fprintf(r.e.Stderr, "cascade: FAILED to persist stack hold for %s: %v\n", failingRaft, perr)
+		}
+		fmt.Fprintf(r.e.Stderr, "cascade: held %s (%s: %s)\n", failingRaft, cause, detail)
+		if code == 0 {
+			code = 1
+		}
+		if code == ConflictExit || exitCode == 0 {
+			exitCode = code
+		}
+	}
+
+	for _, step := range steps {
+		if skipped[step.Raft] {
+			continue
+		}
+		layers := guardutil.LayersOf(r.ctx, r.e.RepoRoot, r.e.Environ, step.Raft)
+		_, hasLocalBase := guardutil.SHAOf(r.ctx, r.e.RepoRoot, r.e.Environ, step.Raft+"/base")
+		_, hasOriginBase := guardutil.SHAOf(r.ctx, r.e.RepoRoot, r.e.Environ, "origin/"+step.Raft+"/base")
+		if len(layers) == 0 && !hasLocalBase && !hasOriginBase {
+			if perr := r.persistCascadeHolds(func(cur map[string]statebus.StackHoldRecord) map[string]statebus.StackHoldRecord {
+				return optstack.ClearOnCascadePass(cur, step.Raft, nodes)
+			}, fmt.Sprintf("statebus: cascade clear unstarted %s", step.Raft)); perr != nil {
+				fmt.Fprintf(r.e.Stderr, "cascade: FAILED to clear stack hold for %s: %v\n", step.Raft, perr)
+				if exitCode == 0 {
+					exitCode = 1
+				}
+				continue
+			}
+			fmt.Fprintf(r.e.Stdout, "cascade: %s has no layers yet; hold cleared\n", step.Raft)
+			continue
+		}
+
+		wtPath := filepath.Join(mainRoot, ".worktree", step.Raft)
+		if !guardutil.IsDir(wtPath) {
+			holdFailed(step.Raft, statebus.HoldCauseNeedsRestack, fmt.Sprintf("worktree %s is missing", wtPath), "", 1)
+			continue
+		}
+		stepEnv := r.e
+		stepEnv.RepoRoot = wtPath
+		stepEnv.RelCwd = ""
+		stepEnv.Environ = stateutil.WithEnvOverride(stepEnv.Environ, "ZN_TOP", wtPath)
+		stepEnv.Environ = stateutil.WithEnvOverride(stepEnv.Environ, "ZN_CWD", "")
+
+		stOut, stErr, stCode, stExecErr := cli.GitRun(r.ctx, wtPath, stepEnv.Environ, "status", "--porcelain")
+		if stExecErr != nil || stCode != 0 || strings.TrimSpace(stOut) != "" {
+			detail := fmt.Sprintf("worktree %s is not clean", wtPath)
+			if stExecErr != nil || stCode != 0 {
+				detail = fmt.Sprintf("cannot check worktree %s: %s", wtPath, strings.TrimSpace(stErr))
+			}
+			holdFailed(step.Raft, statebus.HoldCauseNeedsRestack, detail, "", 1)
+			continue
+		}
+		stepTracker, terr := store.OpenTracker(wtPath)
+		if terr != nil {
+			holdFailed(step.Raft, statebus.HoldCauseNeedsRestack, fmt.Sprintf("cannot open tracker in %s: %v", wtPath, terr), "", 1)
+			continue
+		}
+		stepRaft, ferr := stepTracker.Find(step.Raft)
+		if ferr != nil || stepRaft == nil || stepRaft.Kind != store.KindRaft {
+			holdFailed(step.Raft, statebus.HoldCauseNeedsRestack, fmt.Sprintf("raft %s not found in %s", step.Raft, wtPath), "", 1)
+			continue
+		}
+		// Capture oldBase BEFORE BuildBase overwrites <step.Raft>/base.
+		oldBase, _ := guardutil.SHAOf(r.ctx, wtPath, stepEnv.Environ, step.Raft+"/base")
+		if oldBase == "" {
+			oldBase, _ = guardutil.SHAOf(r.ctx, wtPath, stepEnv.Environ, "origin/"+step.Raft+"/base")
+		}
+		parentLayers := guardutil.LayersOf(r.ctx, wtPath, stepEnv.Environ, step.Parent)
+		parentTip := ""
+		if len(parentLayers) > 0 {
+			parentTip, _ = guardutil.LayerTip(r.ctx, wtPath, stepEnv.Environ, parentLayers[len(parentLayers)-1])
+		}
+
+		stepRunner := &runner{
+			ctx:             r.ctx,
+			e:               stepEnv,
+			tracker:         stepTracker,
+			deferPush:       true,
+			oldBaseOverride: oldBase,
+		}
+		serr := stepRunner.start(*stepRaft)
+		if serr != nil {
+			var codeErr exitCodeErr
+			switch {
+			case errors.As(serr, &codeErr) && codeErr.code == ConflictExit:
+				holdFailed(step.Raft, statebus.HoldCauseConflict, fmt.Sprintf("merge conflict restacking %s onto %s", step.Raft, step.Parent), parentTip, ConflictExit)
+			case errors.Is(serr, ErrRedCheck):
+				holdFailed(step.Raft, statebus.HoldCauseCheckRed, serr.Error(), parentTip, 1)
+			default:
+				holdFailed(step.Raft, statebus.HoldCauseNeedsRestack, serr.Error(), parentTip, 1)
+			}
+			continue
+		}
+
+		if perr := r.persistCascadeHolds(func(cur map[string]statebus.StackHoldRecord) map[string]statebus.StackHoldRecord {
+			return optstack.ClearOnCascadePass(cur, step.Raft, nodes)
+		}, fmt.Sprintf("statebus: cascade pass %s", step.Raft)); perr != nil {
+			fmt.Fprintf(r.e.Stderr, "cascade: FAILED to clear stack hold for %s: %v\n", step.Raft, perr)
+			if exitCode == 0 {
+				exitCode = 1
+			}
+			continue
+		}
+		tipShort := parentTip
+		if len(tipShort) > 12 {
+			tipShort = tipShort[:12]
+		}
+		fmt.Fprintf(r.e.Stdout, "cascade: %s restacked and checked on %s\n", step.Raft, tipShort)
+	}
+	if exitCode != 0 {
+		return exitCodeErr{code: exitCode}
+	}
 	return nil
 }

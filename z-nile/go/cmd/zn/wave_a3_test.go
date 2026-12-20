@@ -198,11 +198,10 @@ func TestWaveA3GuardRepoRoot(t *testing.T) {
 		}
 	}
 
-	// READ_ONLY commands (audit, doctor, stack, trace) are exempt from guardRepoRoot.
+	// READ_ONLY commands (audit, doctor, trace) are exempt from guardRepoRoot.
 	exempt := [][]string{
 		{"audit"},
 		{"doctor", "--parity"},
-		{"stack", "R0010"},
 		{"trace", "R0010"},
 	}
 	for _, args := range exempt {

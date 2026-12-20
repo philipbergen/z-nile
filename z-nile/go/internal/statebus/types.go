@@ -32,17 +32,19 @@ const (
 	ChannelSpend Channel = "spend"
 	// ChannelBudget stores append-only per-tributary per-writer metered USD spend TSV blobs.
 	ChannelBudget Channel = "budget"
+	// ChannelStackHold stores operational optimistic stack-hold records per raft.
+	ChannelStackHold Channel = "stack-hold"
 )
 
 // AllChannels returns all operational state bus channels in canonical order.
 func AllChannels() []Channel {
-	return []Channel{ChannelStatus, ChannelClaims, ChannelHeartbeats, ChannelSpend, ChannelBudget}
+	return []Channel{ChannelStatus, ChannelClaims, ChannelHeartbeats, ChannelSpend, ChannelBudget, ChannelStackHold}
 }
 
 // ValidChannel reports whether ch is one of the operational state bus channels.
 func ValidChannel(ch Channel) bool {
 	switch ch {
-	case ChannelStatus, ChannelClaims, ChannelHeartbeats, ChannelSpend, ChannelBudget:
+	case ChannelStatus, ChannelClaims, ChannelHeartbeats, ChannelSpend, ChannelBudget, ChannelStackHold:
 		return true
 	default:
 		return false
@@ -147,6 +149,19 @@ type HostHeartbeats struct {
 	Seq       int64         `json:"seq"`
 	UpdatedAt float64       `json:"updated_at"`
 	Workers   []WorkerEntry `json:"workers"`
+}
+
+// StackHoldRecord represents one raft's operational stack-hold overlay on refs/zn/state/stack-hold.
+type StackHoldRecord struct {
+	Version   int    `json:"version"`
+	Raft      string `json:"raft"`
+	RootRaft  string `json:"root_raft"`
+	Cause     string `json:"cause"`
+	Detail    string `json:"detail"`
+	BaseSHA   string `json:"base_sha,omitempty"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+	Actor     string `json:"actor,omitempty"`
 }
 
 // SyncResult describes the outcome of synchronizing one state bus channel with a remote.

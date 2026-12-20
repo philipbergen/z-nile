@@ -143,6 +143,11 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 		f.AllApproved = allApproved
 		f.HasOpenRework = hasOpenRework
 	}
+	if _, holds, herr := stateutil.ReadEffectiveHoldsWithOpts(ctx, e, tracker, false, cli.HasOrigin(ctx, e.RepoRoot, e.Environ), false); herr != nil {
+		f.StackHeld = true
+	} else {
+		_, f.StackHeld = holds[raftID]
+	}
 
 	f.ReviewOK = landReviewOK(ctx, e, tracker, *raft)
 

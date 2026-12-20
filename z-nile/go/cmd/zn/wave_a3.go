@@ -17,14 +17,13 @@ import (
 	cmdmodel "znile/internal/cmd/model"
 	cmdquery "znile/internal/cmd/query"
 	cmdskills "znile/internal/cmd/skills"
-	cmdstack "znile/internal/cmd/stack"
 	cmdtrace "znile/internal/cmd/trace"
 	"znile/internal/host"
 )
 
 func isWaveA3Cmd(name string) bool {
 	switch name {
-	case "audit", "skills", "doctor", "model", "capture", "stack", "busy", "check-design", "lessons", "trace":
+	case "audit", "skills", "doctor", "model", "capture", "busy", "check-design", "lessons", "trace":
 		return true
 	}
 	return false
@@ -83,8 +82,6 @@ func dispatchWaveA3(ctx context.Context, name string, args []string, opts cmdque
 		return cmdmodel.Run(ctx, pos, flagOpts, opts)
 	case "capture":
 		return cmdcapture.Run(ctx, pos, flagOpts, opts)
-	case "stack":
-		return cmdstack.Run(ctx, pos, flagOpts, opts)
 	case "busy":
 		return cmdbusy.Run(ctx, pos, flagOpts, opts)
 	case "check-design":

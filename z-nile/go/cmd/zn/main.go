@@ -105,16 +105,16 @@ const usage = `usage: ./zn <command> ...
   guess <issue-id> --step design|raft|build --open <text> --chose <text> --why <text>
                                                 record one guess in the issue's guesses.md (commits nothing)
   guesses <issue-id|R-id> [--check]             print each issue's guesses and its approval state (--check: do they parse)
-  ready <R-id|issue-id> [--on <R-id>]           claim the raft, move it to active/ on origin/main, write <root>/rafts/active/<R>/prompt.md
+  ready <R-id|issue-id> [--on <R-id>] [--optimistic]  claim the raft, move it to active/ on origin/main, write <root>/rafts/active/<R>/prompt.md
   stop <R-id>                                   give back a readied or started raft: move it out of active/ on origin/main, remove its prompt
   stop <issue>                                  give back one active issue whose raft is retired, missing or empty
   start <R-id>                                  open the next layer: branch R0010/1/c0010, claim commit, draft PR on the layer below
   finish <issue-id>                             make that layer one commit ("<issue>: <title>") once its checks are green,
                                                 and write that ticket's watch files from the layer's own diff
-  restack <R-id> [--continue | --abort]         rebase each layer onto the one below; a conflict leaves the rebase in progress (exit 3)
+  restack <R-id> [--continue | --abort | --cascade]  rebase each layer onto the one below; --cascade restacks and re-checks stacked upper rafts
                                                 for you to resolve, then --continue; --abort puts every branch back; a red check stops
   salvage <R-id> --from <stopped-R-id>          cherry-pick eligible unraised layers from a raise-stopped raft into <R-id>
-  stack <R-id>                                  print the layers, from git (read-only)
+  stack <R-id> | status [<tributary>] | resolve <R-id> --action continue|restack|drop  print layers, tributary chains, or resolve a held stack
   trace <R-id> [--check]                        print the final review's traceability table skeleton, or verify trace.md
   focus <issue-id>                              attribute following commits to this issue
   commit -m <msg> [--issue <id>]... [--phase build|code-review|deliver] [--model <id>]
@@ -149,7 +149,7 @@ const usage = `usage: ./zn <command> ...
   promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
   prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)
   work [<R-id>|<issue-id>|<tributary>] [--ui]   print the z-work skill (the worker a person starts; --ui opens the web app). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
-  work next [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>]
+  work next [--fresh] [--released <n>] [--gave <unit>] [--one] [--optimistic] [<R-id>|<issue-id>|<tributary>]
                                                 the one next action. Nothing named: the next step of any ticket in this folder's project, or any project from the checkout root (most unblocking first). A tributary named: the same, limited to its units and the units they depend on. A raft named: the next step of the raft or of a raft it waits on (--one: the raft's own)
   work graph <R-id>                             the raft and every unit it waits on, by band, with what each needs and what is owed
   work queue                                    one line per raft in that same set that work next will not take, the first reason

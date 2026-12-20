@@ -16,6 +16,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -574,5 +575,15 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 		fmt.Fprintf(e.Stdout, "%s and %s are left as they are: close or keep them yourself\n", branch, pr)
 	}
 	fmt.Fprintf(e.Stdout, "stopped %s (%s)\n", raft.ID, strings.Join(ids, ", "))
+	if raft.State == store.StateActive {
+		held, herr := PropagateStackHold(ctx, e, tracker, raft.ID, statebus.HoldCauseStopped, fmt.Sprintf("%s was stopped", raft.ID))
+		if herr != nil {
+			fmt.Fprintf(e.Stderr, "warning: could not record stack hold on refs/zn/state/stack-hold for %s: %v (live derived holds still apply)\n", raft.ID, herr)
+		} else {
+			for _, u := range held {
+				fmt.Fprintf(e.Stdout, "held %s in inbox (stacked on %s: stopped)\n", u, raft.ID)
+			}
+		}
+	}
 	return nil
 }

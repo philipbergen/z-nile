@@ -22,6 +22,7 @@ import (
 	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/handoff"
+	"znile/internal/optstack"
 	"znile/internal/projects"
 	"znile/internal/proofcache"
 	"znile/internal/publish"
@@ -275,6 +276,13 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 
 	readyRec := guardutil.ReadyRecordOf(ctx, e.RepoRoot, e.Environ, raft.ID)
+	_, holds, herr := stateutil.ReadEffectiveHoldsWithOpts(ctx, e, tracker, false, cli.HasOrigin(ctx, e.RepoRoot, e.Environ), false)
+	if herr != nil {
+		return stateutil.CLIFailf("cannot verify stack holds for %s: %v", raft.ID, herr)
+	}
+	if h, held := holds[raft.ID]; held {
+		return stateutil.CLIFail(optstack.FormatHold(h))
+	}
 	if staging {
 		for _, m := range issues {
 			appPath := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), query.ApprovalFile)

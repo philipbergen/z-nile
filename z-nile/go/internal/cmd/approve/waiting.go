@@ -19,8 +19,9 @@ type Fact struct {
 	Guesses     int      // the count in guesses.md
 	Lands       bool     // its raft was readied with `Lands: approved`
 	ReworkOpen  bool
-	ReworkSince *int // N of the newest rework entry when it is later than the last approval row
-	PreCode     bool // its risk asks for an approval before coding, even with no guesses
+	ReworkSince *int   // N of the newest rework entry when it is later than the last approval row
+	StackHold   string // non-empty formatted stack hold when this raft is held in the inbox
+	PreCode     bool   // its risk asks for an approval before coding, even with no guesses
 }
 
 // Verdict says whether a ticket waits for the owner, and why.
@@ -46,6 +47,8 @@ func WaitingOf(f Fact) Verdict {
 		return Verdict{"working", "its design is not ready"}
 	case f.ReworkOpen:
 		return Verdict{"working", "a rework is open"}
+	case f.StackHold != "":
+		return Verdict{"waits", "held: " + f.StackHold}
 	case f.Approval == "bad":
 		return Verdict{"waits", "approval.md does not parse"}
 	case f.ReworkSince != nil:

@@ -263,3 +263,96 @@ func TestRestackReconcilesAPushAKilledRunLeft(t *testing.T) {
 		t.Fatalf("the reconciled push is not recorded: refs/zn/pushed=%s, pushed %s", got, pushed)
 	}
 }
+
+func TestRestackCascadeRefusesUnhealthyBaseBeforeMutating(t *testing.T) {
+	t.Parallel()
+	r := deliverytest.New(t, deliverytest.Options{})
+	r.StartLayer()
+	r.Git(r.Main, "push", "-q", "-u", "origin", deliverytest.Layer)
+	origTip := r.Git(r.Main, "rev-parse", deliverytest.Layer)
+	r.Git(r.Main, "switch", "-q", "main")
+	r.Write("other.txt", "other\n")
+	r.Commit("advance main")
+	r.Git(r.Main, "push", "-q", "origin", "main")
+	wt := filepath.Join(filepath.Dir(r.Main), "wt")
+	r.Git(r.Main, "worktree", "add", "-q", wt, deliverytest.Layer)
+
+	// R0001 layer is unfinished (not passed ./zn finish), so --cascade must refuse before rebasing/pushing R0001.
+	code, out, errOut := restackOn(t, wt, r.Env, "R0001", "--cascade")
+	if code == 0 || !strings.Contains(errOut, "is not finished yet") {
+		t.Fatalf("expected unfinished base refusal, got code=%d out=%q err=%q", code, out, errOut)
+	}
+	if afterTip := r.Git(wt, "rev-parse", deliverytest.Layer); afterTip != origTip {
+		t.Fatalf("refused --cascade mutated base tip: before=%s after=%s", origTip, afterTip)
+	}
+	if afterOrigin := r.Git(r.Origin, "rev-parse", deliverytest.Layer); afterOrigin != origTip {
+		t.Fatalf("refused --cascade pushed base tip: before=%s after=%s", origTip, afterOrigin)
+	}
+}
+
+func TestRestackCascadeFetchesOriginBeforeCheckingBaseHealth(t *testing.T) {
+	t.Parallel()
+	r := deliverytest.New(t, deliverytest.Options{})
+	r.StartLayer()
+	// Make R0001 layer finished on r.Main and push it to origin.
+	r.Write("feature.txt", "hello\n")
+	r.Git(r.Main, "add", "-A")
+	baseMain := r.Git(r.Main, "rev-parse", "origin/main")
+	r.Git(r.Main, "reset", "-q", "--soft", baseMain)
+	r.Git(r.Main, "commit", "-q", "-m", "c0001: "+deliverytest.Title)
+	r.Git(r.Main, "push", "-q", "-u", "origin", deliverytest.Layer)
+	origTip := r.Git(r.Main, "rev-parse", deliverytest.Layer)
+	// Compute git patch-id --stable of the layer commit so rework W1 is open against it.
+	showCmd := exec.Command(gittest.RealGit(t), "diff-tree", "-p", origTip)
+	showCmd.Dir = r.Main
+	showCmd.Env = r.Env
+	diffBytes, err := showCmd.Output()
+	if err != nil {
+		t.Fatalf("git diff-tree %s: %v", origTip, err)
+	}
+	pidCmd := exec.Command(gittest.RealGit(t), "patch-id", "--stable")
+	pidCmd.Env = r.Env
+	pidCmd.Stdin = bytes.NewReader(diffBytes)
+	pidOut, err := pidCmd.Output()
+	if err != nil {
+		t.Fatalf("git patch-id: %v", err)
+	}
+	patchID := strings.Fields(string(pidOut))[0]
+
+	wt := filepath.Join(filepath.Dir(r.Main), "wt-fetch")
+	r.Git(r.Main, "switch", "-q", "main")
+	r.Git(r.Main, "worktree", "add", "-q", wt, deliverytest.Layer)
+
+	// A second clone pushes an open rework.md on origin/main after wt was created.
+	other := filepath.Join(filepath.Dir(r.Main), "other")
+	r.Git(filepath.Dir(r.Main), "clone", "-q", r.Origin, other)
+	r.Git(other, "config", "user.name", "test")
+	r.Git(other, "config", "user.email", gittest.Email)
+	rwPath := filepath.Join(other, filepath.FromSlash(deliverytest.IssueDir), "rework.md")
+	if err := os.WriteFile(rwPath, []byte("# rework\n\n## W1 (code, 2026-12-20T05:00:00Z)\n- guess: none\n- rejected: patch "+patchID+"\n- owner: fix it\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.Git(other, "add", "-A")
+	r.Git(other, "commit", "-q", "-m", "tracker: rework c0001 code W1")
+	r.Git(other, "push", "-q", "origin", "main")
+
+	// Also advance origin/main's file so restack would rebase if it failed to fetch rework.md first.
+	if err := os.WriteFile(filepath.Join(other, "other.txt"), []byte("other\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.Git(other, "add", "-A")
+	r.Git(other, "commit", "-q", "-m", "advance main")
+	r.Git(other, "push", "-q", "origin", "main")
+
+	// wt's local origin/main is stale (does not have rework.md). --cascade must fetch origin first and refuse.
+	code, out, errOut := restackOn(t, wt, r.Env, "R0001", "--cascade")
+	if code == 0 || !strings.Contains(errOut, "still has open rework") {
+		t.Fatalf("expected open rework refusal after fetching origin, got code=%d out=%q err=%q", code, out, errOut)
+	}
+	if afterTip := r.Git(wt, "rev-parse", deliverytest.Layer); afterTip != origTip {
+		t.Fatalf("refused --cascade mutated base tip: before=%s after=%s", origTip, afterTip)
+	}
+	if afterOrigin := r.Git(r.Origin, "rev-parse", deliverytest.Layer); afterOrigin != origTip {
+		t.Fatalf("refused --cascade pushed base tip: before=%s after=%s", origTip, afterOrigin)
+	}
+}

@@ -173,7 +173,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		preCodeOff: preCodeOff,
 	}
 	for rid, rh := range sum.ReadyHolders {
-		r.holders[rid] = holder{who: rh.Who, when: rh.When, lands: rh.Lands, on: rh.On}
+		r.holders[rid] = holder{who: rh.Who, when: rh.When, lands: rh.Lands, on: rh.On, optimistic: rh.Optimistic}
 	}
 	for _, depID := range sum.DoneDeps {
 		r.byID[depID] = at{state: "done"}
@@ -410,6 +410,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Since:         rh.When,
 			Lands:         rh.Lands,
 			On:            rh.On,
+			Optimistic:    rh.Optimistic,
 			OnLanded:      rh.On != "" && r.landed(rh.On),
 			Light:         &light,
 			LightWhy:      lightWhy,
@@ -488,6 +489,11 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 
 	in.ClaimOf = r.rememberedRaft
 	in.KeeperProblem = r.keeperProblem
+	if hasActive {
+		if err := applyStackHolds(ctx, env, &in); err != nil {
+			return Input{}, false
+		}
+	}
 	applyBudgetBlocks(ctx, env, &in)
 	return in, true
 }

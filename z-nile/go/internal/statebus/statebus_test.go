@@ -531,3 +531,86 @@ func TestBudgetChannelValidationAndTwoCloneSync(t *testing.T) {
 		t.Fatalf("refs/heads/main moved during ChannelBudget sync: %s -> %s", mainBefore, after)
 	}
 }
+
+func TestChannelStackHoldValidationSyncAndRemap(t *testing.T) {
+	t.Parallel()
+	valid := `{"version":1,"raft":"R0020","root_raft":"R0010","cause":"rework","detail":"fix base","created_at":"2026-12-20T05:00:00Z","updated_at":"2026-12-20T05:00:00Z"}`
+	if err := ValidateChannelTree(ChannelStackHold, map[string][]byte{"rafts/R0020.json": []byte(valid)}); err != nil {
+		t.Fatalf("expected valid stack-hold record accepted: %v", err)
+	}
+	for _, tc := range []struct{ name, path, body string }{
+		{"bad prefix", "items/R0020.json", valid},
+		{"traversal", "rafts/../R0020.json", valid},
+		{"bad version", "rafts/R0020.json", strings.Replace(valid, `"version":1`, `"version":2`, 1)},
+		{"raft mismatch", "rafts/R0020.json", strings.Replace(valid, `"raft":"R0020"`, `"raft":"R0099"`, 1)},
+		{"unknown cause", "rafts/R0020.json", strings.Replace(valid, `"rework"`, `"bogus"`, 1)},
+		{"unknown field", "rafts/R0020.json", strings.Replace(valid, `"fix base"`, `"fix base","extra":1`, 1)},
+		{"bad base_sha", "rafts/R0020.json", strings.Replace(valid, `"fix base"`, `"fix base","base_sha":"XYZ"`, 1)},
+		{"bad timestamp", "rafts/R0020.json", strings.Replace(valid, "2026-12-20T05:00:00Z", "nope", 1)},
+		{"empty detail", "rafts/R0020.json", strings.Replace(valid, `"fix base"`, `"   "`, 1)},
+	} {
+		if err := ValidateChannelTree(ChannelStackHold, map[string][]byte{tc.path: []byte(tc.body)}); err == nil {
+			t.Errorf("%s: expected validation error", tc.name)
+		}
+	}
+
+	ctx := context.Background()
+	origin, c1, c2, env := setupTwoClones(t)
+	mainBefore := gitRun(t, origin, env, "rev-parse", "refs/heads/main")
+	b1 := &Bus{RepoRoot: c1, Remote: "origin", Env: env}
+	b2 := &Bus{RepoRoot: c2, Remote: "origin", Env: env}
+	rec20, _ := ParseStackHoldRecord("R0020", []byte(valid))
+	rec30, _ := ParseStackHoldRecord("R0030", []byte(strings.ReplaceAll(valid, "R0020", "R0030")))
+	rec40, _ := ParseStackHoldRecord("R0040", []byte(strings.ReplaceAll(valid, "R0020", "R0040")))
+
+	if _, err := b1.MutateStackHoldsCAS(ctx, true, func(cur map[string]StackHoldRecord) (map[string]StackHoldRecord, string, error) {
+		return map[string]StackHoldRecord{"R0020": rec20, "R0030": rec30}, "seed", nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b2.SyncChannel(ctx, ChannelStackHold); err != nil {
+		t.Fatal(err)
+	}
+	// b1 clears R0020 locally; b2 adds R0040 remotely -> 3-way merge keeps R0020 cleared and preserves R0030 + R0040.
+	if _, err := b1.MutateStackHoldsCAS(ctx, false, func(cur map[string]StackHoldRecord) (map[string]StackHoldRecord, string, error) {
+		delete(cur, "R0020")
+		return cur, "clear R0020", nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b2.MutateStackHoldsCAS(ctx, true, func(cur map[string]StackHoldRecord) (map[string]StackHoldRecord, string, error) {
+		cur["R0040"] = rec40
+		return cur, "add R0040", nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b1.SyncChannel(ctx, ChannelStackHold); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := b1.ReadStackHoldsAll(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := got["R0020"]; exists {
+		t.Fatalf("expected R0020 cleared after 3-way sync; got %+v", got)
+	}
+	if _, ok30 := got["R0030"]; !ok30 {
+		t.Fatalf("expected R0030 kept after 3-way sync; got %+v", got)
+	}
+	if _, ok40 := got["R0040"]; !ok40 {
+		t.Fatalf("expected R0040 kept after 3-way sync; got %+v", got)
+	}
+	if err := b1.RemapItemIDs(ctx, map[string]string{"R0030": "R0031", "R0010": "R0011"}, true, "remap"); err != nil {
+		t.Fatal(err)
+	}
+	remapped, _, err := b1.ReadStackHoldsAll(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r31, ok := remapped["R0031"]; !ok || r31.Raft != "R0031" || r31.RootRaft != "R0011" {
+		t.Fatalf("expected remapped R0031 with root R0011; got %+v", remapped)
+	}
+	if after := gitRun(t, origin, env, "rev-parse", "refs/heads/main"); after != mainBefore {
+		t.Fatalf("refs/heads/main moved during ChannelStackHold sync/remap: %s -> %s", mainBefore, after)
+	}
+}
