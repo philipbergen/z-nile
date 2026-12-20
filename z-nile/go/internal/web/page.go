@@ -15,6 +15,7 @@ const MaxPage = 4 << 20
 // ErrPage is a refused app file. Its text names the rule that was broken and never a path, because it is sent to clients.
 type ErrPage struct{ Why string }
 
+// Error returns the refusal reason for ErrPage.
 func (e *ErrPage) Error() string { return e.Why }
 
 func refusePage(why string) error { return &ErrPage{Why: why} }

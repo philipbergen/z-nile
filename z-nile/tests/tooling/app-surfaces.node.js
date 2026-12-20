@@ -49,7 +49,14 @@ function checkPage(page, fail) {
     /* a token the pairs are measured against is itself needed: "missing" is a failure, never a pair that was skipped as clean */
     for (const n of ["--line-ui"].concat(ON)) if (!T[n]) fail("FAIL colours " + n + ": missing from the " + k + " block");
     for (const b of ON) if (T["--line-ui"] && T[b] && ratio(T["--line-ui"], T[b]) < 3) fail("FAIL colours --line-ui on " + b + ": " + ratio(T["--line-ui"], T[b]).toFixed(2) + " < 3 in the " + k + " block");
+    for (let i = 0; i < 6; i++) {
+      const fg = "--proj-" + i, bg = "--proj-" + i + "-bg";
+      if (!T[fg] || !T[bg]) { fail("FAIL colours " + fg + "/" + bg + ": missing from the " + k + " block"); continue; }
+      for (const b of [bg].concat(ON)) if (T[b] && ratio(T[fg], T[b]) < 4.5) fail("FAIL colours " + fg + " on " + b + ": " + ratio(T[fg], T[b]).toFixed(2) + " < 4.5 in the " + k + " block");
+      for (const n of [fg, bg]) { const [h, sat] = hueSat(T[n]); if (h >= 235 && h <= 322 && sat >= 15) fail("FAIL colours " + n + ": " + T[n] + " is purple (hue " + Math.round(h) + ") in the " + k + " block"); }
+    }
   }
+  if (/<nav\b[^>]*\bid\s*=\s*["']rail["']/i.test(page)) fail("FAIL rail: left rail #rail must not exist in single-screen God View");
 }
 
 /* ---- the page's scripts as a browser reads them: a script inside an HTML comment, or of a type that is not JavaScript, never runs */
@@ -98,7 +105,7 @@ function registryFails(reg, root) {
     if (has(r, "route") && r.route !== null && (typeof r.route !== "string" || !/^#\//.test(r.route))) bad.push("its route is neither a hash nor null");
     if (has(r, "place") && r.place !== "top") bad.push('its place is not "top"');
     if (bad.length) out.push("FAIL registry " + id + ": " + bad.join(", "));
-    if (!has(r, "owner") || r.owner === null) continue;
+    if (!has(r, "owner") || r.owner === null) { out.push("FAIL owner " + id + " (owner must be a ticket id, never null)"); continue; }
     if (typeof r.owner !== "string" || !TICKET.test(r.owner)) out.push("FAIL owner " + id + " (" + r.owner + " is not a ticket id)");
     else if (!KNOWN(root, r.owner)) out.push("FAIL owner " + id + " (" + r.owner + " names no ticket in issues/, issues/active/ or issues/done/)");
   }
@@ -108,7 +115,7 @@ function registryFails(reg, root) {
 /* ---- from file://, what the shell draws around the view: #pg-h is empty for a block's surface (its mark holds the head) and the
    registry title for one without; the top bar holds only its chrome and slots of marks; the dialog, overlays and toasts only marks */
 const cls = n => " " + (n.attrs.class || "") + " ";
-const TOP = n => (n.tag === "div" && /^ (brand|ctl|top-sp) $/.test(cls(n))) || (n.tag === "button" && (cls(n) === " live " || n.attrs["data-act"] === "theme")) || n.attrs["data-slot"] !== undefined;
+const TOP = n => (n.tag === "div" && /^ (brand|ctl|top-sp) $/.test(cls(n))) || (n.tag === "button" && (cls(n) === " live " || n.attrs["data-act"] === "theme" || n.attrs["data-gv-act"] !== undefined)) || n.attrs["data-slot"] !== undefined;
 const markOrLine = n => n.attrs["data-mock-of"] !== undefined || n.attrs["data-not-live"] !== undefined;
 function chromeFails(p, reg, blockIds, r) {
   const out = [], row = reg.find(x => x.id === r.id) || { title: r.id };
@@ -246,7 +253,7 @@ async function checkSurfaces(app, root, page, live, fail) {
   for (const l of registryFails(reg, root)) fail(l);
   const ids = reg.map(r => r.id), row = id => reg.find(r => r.id === id), routeOf = id => { const r = row(id); return r && r.route ? r.route : "#/approvals"; }, ownerLabel = id => (row(id).owner || "no ticket yet");
   const facts = stubFacts(reg);
-  const h0 = load({ dir: app, protocol: "http:", hash: "#/themes", live: true, facts });
+  const h0 = load({ dir: app, protocol: "http:", hash: "#/god", live: true, facts });
   await h0.flush();
   const registered = surfacesOf(h0);
   for (const l of await lateFails(h0, reg, registered)) fail(l);
@@ -322,10 +329,8 @@ async function checkSurfaces(app, root, page, live, fail) {
     const top = H.parse(String(f0.run("MOCK.render(" + JSON.stringify(id) + ", st.route)"))).kids;
     if (top.length !== 1 || top[0].attrs["data-mock-of"] !== id) fail("FAIL unmarked " + id + ": MOCK.render does not wrap the block in one mark");
   }
-  if (!H.textOf(H.parse(f0.elOf("#rail").innerHTML)).includes("0/" + reg.length)) fail("FAIL rail: from file:// the rail does not read 0/" + reg.length);
-  /* the rail's entries are NAV's, each once */
-  const railOk = p => { const v = p.all('#rail [data-act="nav"]').map(e => e.getAttribute("data-v")), nav = p.json("NAV.map(x => x[0])") || []; return v.length === nav.length && new Set(v).size === v.length && nav.every(x => v.includes(x)) ? null : v.join(","); };
-  { const bad = railOk(f0); if (bad !== null) fail("FAIL rail: from file:// the rail's entries are not NAV's, each once: " + bad); }
+  if (f0.all("#rail").length) fail("FAIL rail: left rail #rail must not exist from file://");
+  if (f0.elOf(".cov-n").textContent.trim() !== "0/" + reg.length) fail("FAIL rail: from file:// Coverage badge does not read 0/" + reg.length);
   /* over http: live surfaces painted, unmarked and with the tag hidden; mock ones with the tag shown */
   const liveN = registered.filter(id => ids.includes(id)).length;
   for (const r of reg) {
@@ -333,8 +338,8 @@ async function checkSurfaces(app, root, page, live, fail) {
     const p = load({ dir: app, protocol: "http:", hash: r.route, live: true, facts });
     await p.flush();
     const all = p.elOf("#view").innerHTML + p.elOf("#top").innerHTML;
-    if (!H.textOf(H.parse(p.elOf("#rail").innerHTML)).includes(liveN + "/" + reg.length)) fail("FAIL rail: over http the rail does not read " + liveN + "/" + reg.length);
-    { const bad = railOk(p); if (bad !== null) fail("FAIL rail: over http the rail's entries are not NAV's, each once: " + bad); }
+    if (p.all("#rail").length) fail("FAIL rail: left rail #rail must not exist over http");
+    if (p.elOf(".cov-n").textContent.trim() !== liveN + "/" + reg.length) fail("FAIL rail: over http Coverage badge does not read " + liveN + "/" + reg.length);
     if (registered.includes(r.id)) {
       for (const n of marks(all)) if (!inSlot(n)) fail("FAIL live-mark " + r.id + ": " + r.route + " shows the mark of " + n.attrs["data-mock-of"] + " outside a slot");
       const painted = p.elOf("#pg-body") ? p.elOf("#pg-body").innerHTML : "";
@@ -383,7 +388,7 @@ async function checkSurfaces(app, root, page, live, fail) {
       whole.box.location.hash = routeOf(id);
       const route = Object.freeze(whole.json("parseRoute()"));
       let now = 0;
-      const ctx = () => Object.freeze({ route, now, owner: row(id) ? row(id).owner : null, paused: false, speed: 1, narrow: Object.freeze({ chat: false, queue: false }) });
+      const ctx = () => Object.freeze({ route, now, owner: row(id) ? row(id).owner : null, paused: false, speed: 1, narrow: Object.freeze({ chat: false, queue: false }), scope: null });
       B.render(ctx());
       for (let k = 0; k < 40; k++) { now += 500; if (typeof B.tick === "function" && B.tick(500, ctx())) B.render(ctx()); }
       const html = B.render(ctx());

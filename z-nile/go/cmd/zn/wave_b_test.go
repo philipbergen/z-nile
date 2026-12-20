@@ -56,6 +56,7 @@ func setupWaveBRepo(t *testing.T) (repo, bare string) {
 		t.Fatal(err)
 	}
 	// Copy real templates and fence.sh from the repository checkout.
+	// affected: z-nile/templates, z-nile/lib
 	srcRoot, err := filepath.Abs("../../..")
 	if err != nil {
 		t.Fatal(err)
@@ -94,6 +95,7 @@ func TestWaveB(t *testing.T) {
 	t.Parallel()
 	repo, _ := setupWaveBRepo(t)
 
+	// serial: its subtests share one repository and its origin: one pushes counter commits and stages files while another fetches and reads the tracker (final-review-001 F3)
 	t.Run("payloadless_local_dispatch_all_9", func(t *testing.T) {
 		traceDir := filepath.Join(resolved(t), ".cache", "spec-trace", "waveb")
 		if err := os.MkdirAll(traceDir, 0o755); err != nil {
@@ -146,6 +148,7 @@ func TestWaveB(t *testing.T) {
 		}
 	})
 
+	// serial: its subtests share one repository and its origin: one pushes counter commits and stages files while another fetches and reads the tracker (final-review-001 F3)
 	t.Run("spec_trace_invalid_exits_2", func(t *testing.T) {
 		f := newFake(t, false)
 		f.d.cwd = func() (string, error) { return repo, nil }
@@ -155,6 +158,7 @@ func TestWaveB(t *testing.T) {
 		}
 	})
 
+	// serial: its subtests share one repository and its origin: one pushes counter commits and stages files while another fetches and reads the tracker (final-review-001 F3)
 	t.Run("release_github_vs_tracker", func(t *testing.T) {
 		f := newFake(t, false)
 		f.d.cwd = func() (string, error) { return repo, nil }

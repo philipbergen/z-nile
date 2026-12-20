@@ -13,6 +13,7 @@ import (
 	"znile/internal/cmd/idutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -25,6 +26,8 @@ const usage = "usage: renumber <old> [<new>] (same type prefix)"
 // Run renames `<old>` to `<new>`, or to the next free number, with every reference to it. Given a folder it renames that copy alone and
 // rewrites only inside it: every other reference means the other copy.
 func Run(ctx context.Context, env guardutil.Env, args []string, _ Deps) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	ctx, cancel := context.WithTimeout(ctx, idutil.Limit)
 	defer cancel()
@@ -124,6 +127,13 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if !byDir {
+		pushRemote := stateutil.Publishing(ctx, root, environ, env.Stderr)
+		if berr := stateutil.NewBus(env).RemapItemIDs(ctx, idMap, pushRemote, fmt.Sprintf("tracker: renumber %s -> %s", old, to)); berr != nil {
+			return stateutil.CLIFailf("renumber: could not remap refs/zn/state/*: %v", berr)
+		}
+		stateutil.DefaultEmitter().Poke(ctx, env, "bus:remap", "")
 	}
 	fmt.Fprintf(env.Stdout, "%s -> %s\n", old, to)
 	return nil

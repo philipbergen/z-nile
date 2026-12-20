@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/guardutil"
+	"znile/internal/gitx"
 )
 
 // Format prints the report as plain text.
@@ -73,6 +74,8 @@ func Format(res AnalysisResult) string {
 
 // Run prints the report of the repository it stands in. It takes no argument.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if len(args) > 0 {
 		fmt.Fprintln(e.Stderr, "usage: ./zn go-status")

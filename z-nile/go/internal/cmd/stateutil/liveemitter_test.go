@@ -13,6 +13,7 @@ import (
 )
 
 func TestClipLiveReason(t *testing.T) {
+	t.Parallel()
 	if got := ClipLiveReason("hello\nworld"); got != "hello world" {
 		t.Fatalf("unexpected clip: %q", got)
 	}
@@ -23,6 +24,7 @@ func TestClipLiveReason(t *testing.T) {
 }
 
 func TestLiveEmitOffAndLatch(t *testing.T) {
+	t.Parallel()
 	em := NewEmitter()
 	now := time.Unix(1000, 0)
 	em.now = func() time.Time { return now }
@@ -70,6 +72,7 @@ func TestLiveEmitOffAndLatch(t *testing.T) {
 // F8 (final-review-001): ZN_LIVE_BIN gets livecall.luau's argv for every event kind, sorted flags, unknown fields
 // dropped, a poke's reason clipped, and a release only for the claim the daemon reports.
 func TestLiveBinArgvPerEventKind(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	logFile := filepath.Join(tmp, "argv.log")
 	stub := filepath.Join(tmp, "fake-live")
@@ -110,6 +113,7 @@ func TestLiveBinArgvPerEventKind(t *testing.T) {
 }
 
 // F8: a spec run (a check fence marker) never reaches the person's default .cache/live daemon.
+// serial: changes the process's environment (t.Setenv)
 func TestInProcessLiveDirRefusesDefaultUnderFence(t *testing.T) {
 	t.Setenv("ZN_LIVE_ROOT", "")
 	repo := t.TempDir()
@@ -135,6 +139,7 @@ func TestInProcessLiveDirRefusesDefaultUnderFence(t *testing.T) {
 }
 
 // F8: with no daemon, a poke (and a release's claims query) never starts one; an emit may, unless ZN_LIVE_NO_START=1.
+// serial: swaps the package-level startLiveDaemon
 func TestOnlyWriteOpsAutostartTheDaemon(t *testing.T) {
 	starts := 0
 	saved := startLiveDaemon
@@ -169,6 +174,7 @@ func TestOnlyWriteOpsAutostartTheDaemon(t *testing.T) {
 }
 
 func TestCheckAutostartExecutableAndDotTestLiveBin(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	dotTest := filepath.Join(tmp, "pkg.test")
 	if err := os.WriteFile(dotTest, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {

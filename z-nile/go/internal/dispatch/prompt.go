@@ -20,6 +20,8 @@ type PromptInput struct {
 	Round       int    // zz-review in design or final mode: the round it files
 	Light       bool   // ignored: the final brief is in every final review's prompt
 	Lapsed      string // a final review: why the raft, readied as light, is not light at its tip
+	Staged      bool   // a tracker-only step that works from the main checkout, which Worktree then names (f0618)
+	StageDir    string // a staged step: the item's stage, "" when its command opens one
 }
 
 // the checks of zz-review's Code mode, which every final review applies
@@ -112,9 +114,32 @@ func Prompt(in PromptInput) string {
 		fmt.Sprintf("You are running the z-nile step %s%s, headless and unattended, under ./zn dispatch.", in.Step, item),
 		what,
 		"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
-		fmt.Sprintf("Work only in `%s`: it is your working directory. Never edit the main checkout.", in.Worktree),
+		where(in),
 		fmt.Sprintf("Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `%s/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.", in.StateDir),
 		"Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.",
 		"Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.",
 	}, "\n") + "\n"
+}
+
+// where is the line that says where a step works: its worktree, or for a tracker-only step (f0618) the main checkout,
+// which it reads and never edits, and the stage that holds the only files it writes.
+func where(in PromptInput) string {
+	if !in.Staged {
+		return fmt.Sprintf("Work only in `%s`: it is your working directory. Never edit the main checkout.", in.Worktree)
+	}
+	if in.Step == review {
+		return fmt.Sprintf("Run `./zn` in `%s`: it is your working directory, the main checkout, which you read and never edit. The item you review is in its stage, `%s` (`$ZN_STAGE_DIR`); write only your review, where this prompt says.", in.Worktree, in.StageDir)
+	}
+	land := "`./zn land --prep " + in.ID + "`"
+	switch {
+	case in.Step == "z-ticket":
+		land = "`./zn land --capture <id>`"
+	case in.Step == "z-raft" || strings.HasPrefix(in.ID, "R"):
+		land = "`./zn land --raft <R-id>`"
+	}
+	stage := "the stage its command opens under `.cache/plumbing/<id>/` (`./zn idea <id>` or `./zn stage <id>` for an issue, `./zn new raft` prints a raft's)"
+	if in.StageDir != "" {
+		stage = fmt.Sprintf("its stage, `%s` (`$ZN_STAGE_DIR`)", in.StageDir)
+	}
+	return fmt.Sprintf("Run `./zn` in `%s`: it is your working directory, the main checkout, which you read and never edit. The item's files are in %s, the only folder you write; land it with %s, which goes through the run's broker.", in.Worktree, stage, land)
 }

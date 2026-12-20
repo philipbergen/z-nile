@@ -2,9 +2,12 @@ package dispatch
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -114,20 +117,75 @@ type rig struct {
 	drove                     []modelstep.RunRequest
 	killed                    []int
 	ids                       atomic.Int64
+	changes                   atomic.Int64 // refs/rig/change-<n> of the commits change made
 	now                       func() time.Time
+	landLimit                 time.Duration // Deps.LandLimit, 0 for its default
 }
 
+// rigRewrite are the files of a built rig that name its folders by absolute path: newRig's git steps leave them so.
+var rigRewrite = []string{".cache/main/.git/config", ".cache/main/.git/FETCH_HEAD", ".cache/origin.git/config", ".cache/other/.git/config"}
+
+// newRig makes the dispatcher's fixture: main (seeded, with origin as its upstream), origin.git and a second clone, other,
+// under <temp>/.cache. Rigs with the same seed are built once per test binary (gittest.Template, f0615) and copied.
 func newRig(t *testing.T, more map[string]string) *rig {
 	t.Helper()
-	base, err := filepath.EvalSymlinks(t.TempDir())
+	seed := rigSeed(more)
+	keys := slices.Sorted(maps.Keys(seed))
+	sum := sha256.New()
+	for _, k := range keys {
+		fmt.Fprintf(sum, "%d:%s%d:%s", len(k), k, len(seed[k]), seed[k])
+	}
+	root := gittest.Template(t, "rig-"+hex.EncodeToString(sum.Sum(nil)), rigRewrite, func(tb testing.TB, dir string) {
+		buildRig(tb, dir+"/.cache", seed, keys)
+	})
+	top, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	base += "/.cache" // a check run starts no CLI outside one, and the fixture's worktrees have none of their own
+	base := top + "/.cache" // a check run starts no CLI outside one, and the fixture's worktrees have none of their own
 	r := &rig{t: t, base: base, main: base + "/main", origin: base + "/origin.git", other: base + "/other", gh: base + "/gh", znLog: base + "/zn.log", now: time.Now}
 	bin := r.main + "/.cache/bin"
 	r.environ = modelstep.WithEnv(gittest.Env(t), map[string]string{"PATH": bin + ":" + gittest.CleanPath(), "ZN_AGENT_TOKEN_FILE": base + "/token", "ZN_LIVE": "off",
 		"ZN_LOG": r.znLog, "GH_FAKE": r.gh, "ZN_DISPATCH_DIR": "", "ZN_DISPATCH_CLI": "", "ZN_CLI": "", "ZN_PUBLISH_BROKER": "", "ZN_PUBLISH_TOKEN": ""})
+	return r
+}
+
+// buildRig builds a rig's folders under base: the seed committed in main, the stubs, origin.git and other.
+func buildRig(tb testing.TB, base string, seed map[string]string, keys []string) {
+	main, origin, other, gh := base+"/main", base+"/origin.git", base+"/other", base+"/gh"
+	bin := main + "/.cache/bin"
+	write := func(path, text string) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			tb.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+			tb.Fatal(err)
+		}
+	}
+	for _, path := range keys {
+		if text := seed[path]; text != "-" { // a seeded file this test does without
+			write(main+"/"+path, text)
+		}
+	}
+	for _, name := range []string{"claude", "grok"} {
+		write(bin+"/"+name, "#!/bin/sh\nexit 0\n")
+	}
+	write(base+"/token", "agent-token\n")
+	write(gh+"/gh", ghStub)
+	env := modelstep.WithEnv(gittest.Env(tb), map[string]string{"PATH": bin + ":" + gittest.CleanPath(), "ZN_LIVE": "off"})
+	git := func(dir string, args ...string) { gittest.Run(tb, dir, env, args...) }
+	git(main, "init", "-q", "-b", "main")
+	git(main, "add", "-A")
+	git(main, "commit", "-q", "-m", "seed")
+	git(base, "clone", "-q", "--bare", main, origin)
+	git(main, "remote", "add", "origin", origin)
+	git(main, "fetch", "-q", "origin")
+	git(main, "branch", "-q", "--set-upstream-to=origin/main", "main")
+	git(base, "clone", "-q", origin, other)
+}
+
+// rigSeed is the rig's seeded tree: the standing files with more laid over them ("-" drops a file).
+func rigSeed(more map[string]string) map[string]string {
 	seed := map[string]string{
 		"zn": znStub, ".gitignore": ".cache/\n.worktree/\n", ".models.toml": modelsText, "z-nile/projects.toml": registryText,
 		"z-nile/templates/raft/check.sh": raftTmpl, "z-nile/lib/x.sh": "# x\n", "demo/src/m.luau": "return 1\n",
@@ -139,25 +197,7 @@ func newRig(t *testing.T, more map[string]string) *rig {
 		rafts + "R0013/R0013.md": raftDoc("R0013", "prepared-sunny-heron-crimson", "c0012"), rafts + "R0013/check.sh": strings.NewReplacer("{{ID}}", "R0013", "{{PROJECT}}", "z-nile").Replace(raftTmpl),
 	}
 	maps.Copy(seed, more)
-	for path, text := range seed {
-		if text != "-" { // a seeded file this test does without
-			r.write(r.main+"/"+path, text)
-		}
-	}
-	for _, name := range []string{"claude", "grok"} {
-		r.write(bin+"/"+name, "#!/bin/sh\nexit 0\n")
-	}
-	r.write(base+"/token", "agent-token\n")
-	r.write(r.gh+"/gh", ghStub)
-	r.git(r.main, "init", "-q", "-b", "main")
-	r.git(r.main, "add", "-A")
-	r.git(r.main, "commit", "-q", "-m", "seed")
-	r.git(base, "clone", "-q", "--bare", r.main, r.origin)
-	r.git(r.main, "remote", "add", "origin", r.origin)
-	r.git(r.main, "fetch", "-q", "origin")
-	r.git(r.main, "branch", "-q", "--set-upstream-to=origin/main", "main")
-	r.git(base, "clone", "-q", r.origin, r.other)
-	return r
+	return seed
 }
 
 func (r *rig) write(path, text string) {
@@ -183,29 +223,64 @@ func (r *rig) git(dir string, args ...string) string {
 	return gittest.Run(r.t, dir, r.environ, args...)
 }
 
-// change commits files in the second clone on top of from; "-" as a text removes the file.
+// change commits files in the second clone on top of from; "-" as a text removes the file. One git fast-import makes the
+// commit (f0643: no checkout, add or commit), kept under refs/rig/ so it stays reachable; the clone's HEAD, index and
+// files are left as they are.
 func (r *rig) change(from string, files map[string]string) string {
 	r.t.Helper()
 	r.git(r.other, "fetch", "-q", "origin")
-	r.git(r.other, "checkout", "-q", "--detach", from)
-	r.git(r.other, "clean", "-fdq")
+	vars := map[string]string{}
+	for _, kv := range r.environ {
+		k, v, _ := strings.Cut(kv, "=")
+		vars[k] = v
+	}
+	quote := func(p string) string {
+		var b strings.Builder
+		b.WriteByte('"')
+		for _, c := range []byte(p) {
+			switch c {
+			case '"', '\\':
+				b.WriteByte('\\')
+				b.WriteByte(c)
+			case '\n':
+				b.WriteString(`\n`)
+			default:
+				b.WriteByte(c)
+			}
+		}
+		b.WriteByte('"')
+		return b.String()
+	}
+	when := fmt.Sprintf("%d +0000", time.Now().Unix()) // the clock git commit reads, not the dispatcher's
+	msg := "a change\n"
+	var in strings.Builder
+	fmt.Fprintf(&in, "commit refs/rig/change-%d\nmark :1\n", r.changes.Add(1))
+	fmt.Fprintf(&in, "author %s <%s> %s\n", vars["GIT_AUTHOR_NAME"], vars["GIT_AUTHOR_EMAIL"], when)
+	fmt.Fprintf(&in, "committer %s <%s> %s\n", vars["GIT_COMMITTER_NAME"], vars["GIT_COMMITTER_EMAIL"], when)
+	fmt.Fprintf(&in, "data %d\n%s\nfrom %s\n", len(msg), msg, from)
 	for _, path := range slices.Sorted(maps.Keys(files)) {
 		if files[path] == "-" {
-			r.git(r.other, "rm", "-q", path)
+			fmt.Fprintf(&in, "D %s\n", quote(path))
 			continue
 		}
-		r.write(r.other+"/"+path, files[path])
+		fmt.Fprintf(&in, "M 100755 inline %s\ndata %d\n%s\n", quote(path), len(files[path]), files[path])
 	}
-	r.git(r.other, "add", "-A")
-	r.git(r.other, "commit", "-q", "--allow-empty", "-m", "a change")
-	return r.git(r.other, "rev-parse", "HEAD")
+	in.WriteString("\nget-mark :1\n")
+	cmd := exec.Command(gittest.RealGit(r.t), "fast-import", "--quiet")
+	var stderr strings.Builder
+	cmd.Dir, cmd.Env, cmd.Stdin, cmd.Stderr = r.other, r.environ, strings.NewReader(in.String()), &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		r.t.Fatalf("git fast-import: %v\n%s", err, stderr.String())
+	}
+	return strings.TrimSpace(string(out))
 }
 
 // push puts a change on origin's main.
 func (r *rig) push(files map[string]string) string {
 	r.t.Helper()
 	sha := r.change("origin/main", files)
-	r.git(r.other, "push", "-q", "origin", "HEAD:main")
+	r.git(r.other, "push", "-q", "origin", sha+":refs/heads/main")
 	return sha
 }
 
@@ -231,8 +306,9 @@ func (r *rig) deps() Deps {
 			}
 			return res, ""
 		},
-		GH:   r.gh + "/gh",
-		Kill: func(pgid int) { r.killed = append(r.killed, pgid) },
+		GH:        r.gh + "/gh",
+		Kill:      func(pgid int) { r.killed = append(r.killed, pgid) },
+		LandLimit: r.landLimit,
 	}
 }
 

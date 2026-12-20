@@ -15,6 +15,8 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/frontmatter"
+	"znile/internal/gitx"
+	"znile/internal/plumbing"
 	"znile/internal/store"
 )
 
@@ -838,15 +840,39 @@ func Refusal(ctx context.Context, env guardutil.Env, item *store.Item) (string, 
 	if err != nil {
 		return "", err
 	}
-	probs := Problems(buildInput(env.RepoRoot, sc, item))
-	if len(probs) == 0 {
+	return refusalOf(buildInput(env.RepoRoot, sc, item)), nil
+}
+
+// RefusalAt is Refusal of item as viewDir holds it (a staged item, f0618): the item's own files are read from
+// viewDir, everything else (origin's paths, the pending acceptance of other items) from env's checkout.
+func RefusalAt(ctx context.Context, env guardutil.Env, viewDir string, item *store.Item) (string, error) {
+	env = env.Normalized()
+	if item == nil || item.Kind == store.KindRaft {
 		return "", nil
 	}
-	return strings.Join(probs, "\n") + fmt.Sprintf("\nfix them, or run ./zn check-design %s to see them again", item.ID), nil
+	tracker, err := store.OpenTracker(env.RepoRoot)
+	if err != nil {
+		return "", err
+	}
+	sc, _, err := loadShared(ctx, env.RepoRoot, env.Environ, tracker)
+	if err != nil {
+		return "", err
+	}
+	return refusalOf(buildInput(viewDir, sc, item)), nil
+}
+
+func refusalOf(in Input) string {
+	probs := Problems(in)
+	if len(probs) == 0 {
+		return ""
+	}
+	return strings.Join(probs, "\n") + fmt.Sprintf("\nfix them, or run ./zn check-design %s to see them again", in.ID)
 }
 
 // Run executes `./zn check-design <id|R-id>` and returns its exit code (0 clean, 1 problems/usage, 2 git error).
 func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."
@@ -887,7 +913,16 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 	}
 
 	if item.Kind == store.KindIssue {
-		probs := Problems(buildInput(dir, sc, item))
+		itemDir := dir
+		staged, serr := stagedItem(ctx, dir, opts.Env, id, tracker)
+		if serr != nil {
+			fmt.Fprintf(stderr, "tracker check-design: %s\n", serr.Error())
+			return 1
+		}
+		if staged != nil {
+			itemDir, item = staged.dir, staged.item
+		}
+		probs := Problems(buildInput(itemDir, sc, item))
 		if len(probs) > 0 {
 			fmt.Fprintln(stdout, strings.Join(probs, "\n"))
 			return 1
@@ -934,4 +969,38 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		return 1
 	}
 	return 0
+}
+
+type stagedHit struct {
+	dir  string
+	item *store.Item
+}
+
+// stagedItem is issue id as its open stage holds it (f0618): the stage ZN_STAGE_DIR names (refused when it is another
+// item's), else <main>/.cache/plumbing/<id>/; nil when id has none.
+func stagedItem(ctx context.Context, dir string, env []string, id string, tracker *store.Tracker) (*stagedHit, error) {
+	stageDir := cli.EnvLookup(env, plumbing.StageDirEnv)
+	if stageDir != "" {
+		if _, err := plumbing.StageOf(stageDir, id); err != nil {
+			return nil, err
+		}
+	} else {
+		main, err := cli.MainRoot(ctx, dir, env)
+		if in, ierr := cli.InMainCheckout(ctx, dir, env); err != nil || ierr != nil || !in {
+			return nil, nil // a worktree's command reads its own checkout
+		}
+		_, found, ok, ferr := plumbing.FindStage(main, id)
+		if ferr != nil {
+			return nil, ferr
+		}
+		if !ok {
+			return nil, nil
+		}
+		stageDir = found
+	}
+	item, err := store.NewTracker(stageDir, tracker.Registry).Get(id)
+	if err != nil {
+		return nil, err
+	}
+	return &stagedHit{dir: stageDir, item: item}, nil
 }

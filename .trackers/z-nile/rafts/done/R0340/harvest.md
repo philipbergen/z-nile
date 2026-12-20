@@ -1,0 +1,9 @@
+- final-review-001 F1 (erred zz-execute, upstream zz-arch): zz-execute/new-paths-keep-the-old-guards
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: the stage path for z-raft covered only a whole new raft; partial recombine and unfold of a sole or dead raft's member needed their own gate and guard cases, now pinned by stage_fix_test.go and dead_test.go
+- final-review-001 F3 (erred zz-execute, upstream z-design): one-off: dispatch's main-checkout refusal predated stages; a review of a staged item now files into its stage, and the stage-less refusal stays pinned on c0011
+- final-review-001 F4 (erred zz-execute, upstream z-design): one-off: autospend recorded only into a worktree, so staged steps lost their rows; it now writes into the stage view and z-raft's spend goes to the raft it made
+- final-review-001 F5 (erred zz-execute, upstream zz-test): zz-execute/new-paths-keep-the-old-guards
+- final-review-001 F6 (erred zz-execute, upstream zz-test): one-off: ac.sh and gittest's isolated env did not list the CLI session and stage variables the agy CLI sets; both now drop them, pinned by TestEnvDropsTheStep
+- final-review-001 F7 (erred zz-execute): one-off: publish.Commit and rework read blob by blob; both now batch, with process-count tests
+- final-review-001 F8 (erred zz-execute): one-off: a one-source lesson was filed where the harvest rules want a one-off note; moved to f0618's harvest.md
+- final-review-001 F9 (erred zz-execute): one-off: approve's origin/main path copied the worktree path's checks; both now call approvable and nextApproval, and Overrides lists exactly the changed c0594 files

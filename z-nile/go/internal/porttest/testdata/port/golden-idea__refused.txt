@@ -2,12 +2,12 @@ $ zn idea c0010
 exit 1
 --- stdout
 --- stderr
-idea must run inside a worktree: cd "$(./zn worktree <target>)"
+idea: which CLI runs idea? pass --cli <name> or set ZN_CLI
 $ zn idea  (in .worktree/job)
 exit 1
 --- stdout
 --- stderr
-usage: idea <id> [--text <rough>] [--cli <name>]
+usage: idea <id> [--text <rough>] [--cli <name>] [--stage]
 $ zn idea c0999  (in .worktree/job)
 exit 1
 --- stdout

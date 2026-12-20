@@ -15,6 +15,8 @@ import (
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
+	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
@@ -55,7 +57,7 @@ type Options struct {
 
 type spendPlanner struct{}
 
-// PrepareCapture writes the gate's rows of the checkout's buffer and each ticket's capture row into their spend files.
+// PrepareCapture plans the gate's rows of the checkout's buffer and each ticket's capture row for refs/zn/state/spend (zero spend.d files on main).
 func (spendPlanner) PrepareCapture(ctx context.Context, env guardutil.Env, root string, homes map[string]string, landIDs []string) (*PlannedSpend, error) {
 	extra := make(map[string][]spendutil.Row)
 	for _, id := range landIDs {
@@ -71,15 +73,18 @@ func (spendPlanner) PrepareCapture(ctx context.Context, env guardutil.Env, root 
 	if err != nil {
 		return nil, err
 	}
-	paths, err := spendutil.WritePlannedFiles(planned)
-	if err != nil {
-		spendutil.RestorePlanned(planned)
-		return nil, err
-	}
 	return &PlannedSpend{
-		Paths:       paths,
-		Restore:     func() error { spendutil.RestorePlanned(planned); return nil },
-		WriteBuffer: func() error { return spendutil.WritePlannedBuffer(root, planned) },
+		Paths:   nil,
+		Restore: func() error { return nil },
+		WriteBuffer: func() error {
+			if len(planned.AllRows) > 0 {
+				if _, werr := spendutil.WriteBusSpend(ctx, root, env.Environ, planned.AllRows, "tracker: land capture spend"); werr != nil {
+					return werr
+				}
+				stateutil.DefaultEmitter().Poke(ctx, env, "bus:spend", "")
+			}
+			return spendutil.WritePlannedBuffer(root, planned)
+		},
 	}, nil
 }
 
@@ -92,6 +97,8 @@ func (spendPlanner) MarkCapture(ctx context.Context, env guardutil.Env, landIDs 
 
 // Run executes `zn land [-m <message>]` in env and returns the exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	return RunWithOptions(ctx, env, args, Options{})
 }
 
@@ -120,7 +127,22 @@ func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts 
 	if len(flags["-m"]) > 0 {
 		l.message = flags["-m"][0]
 	}
-	err := l.run()
+	var err error
+	var kinds []plumbing.Kind
+	var id string
+	for _, flag := range []string{"--capture", "--prep", "--raft"} {
+		if ids := flags[flag]; len(ids) > 0 {
+			kinds, id = append(kinds, stagedFlags[flag]), ids[len(ids)-1]
+		}
+	}
+	switch len(kinds) {
+	case 0:
+		err = l.run()
+	case 1:
+		err = l.runStaged(kinds[0], id)
+	default:
+		err = stateutil.CLIFail("land takes one of --capture, --prep and --raft")
+	}
 	if err != nil {
 		return stateutil.WriteErr(env.Stderr, "land", err)
 	}
@@ -236,6 +258,9 @@ func (l *lander) take(base string) error {
 			return listed, code, err == nil && code == 0
 		},
 		HasOpenIdeaRework: reworks.idea,
+		IdeaRounds: func(base string) int {
+			return ideaRoundsAt(l, base, ".")
+		},
 	})
 	if reworks.err == nil && refused == "" {
 		subject := l.message

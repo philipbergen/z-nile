@@ -1,0 +1,5 @@
+# Provenance: f0703
+
+| when | event | actor | detail |
+|---|---|---|---|
+| 2026-12-20 00:29 | approved | human:Phil Bergen | design=7f0c0e9666a9 |

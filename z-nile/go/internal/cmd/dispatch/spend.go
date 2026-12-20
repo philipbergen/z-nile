@@ -1,22 +1,23 @@
 package dispatch
 
 import (
-	"errors"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
 	"znile/internal/frontmatter"
+	"znile/internal/plumbing"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
-
-const dispatchWorktree = "zn-dispatch" // where the dispatcher commits the rows it writes
 
 // itemDir is the folder of id in the checkout wt, "" when it has none.
 func itemDir(wt, id string) string {
@@ -29,6 +30,61 @@ func itemDir(wt, id string) string {
 		return ""
 	}
 	return item.Dir
+}
+
+// membersOf is the members of raft id as its step left them: its stage's document (f0618) when cwd is its stage or it
+// has one open, which is the only place they are until the raft lands; else the checkout cwd's document, which a
+// rafting pull request may not have merged yet; else origin/main's. nil when none lists any.
+func (d *dispatcher) membersOf(id, cwd string) []string {
+	listed := func(text string) []string { return frontmatter.IDList(cli.LenientFront(text)["issues"]) }
+	stage := ""
+	if _, err := plumbing.StageOf(cwd, id); err == nil {
+		stage = cwd
+	} else {
+		stage = d.stageOf(id)
+	}
+	if stage != "" {
+		if meta, err := plumbing.LoadStage(stage); err == nil {
+			if raw, err := os.ReadFile(filepath.Join(stage, filepath.FromSlash(meta.ItemDir), id+".md")); err == nil {
+				if members := listed(string(raw)); len(members) > 0 {
+					return members
+				}
+			}
+		}
+	}
+	if dir := itemDir(cwd, id); dir != "" {
+		if raw, err := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(dir), id+".md")); err == nil {
+			if members := listed(string(raw)); len(members) > 0 {
+				return members
+			}
+		}
+	}
+	if o := d.itemOnMain(id); o != nil {
+		return frontmatter.IDList(o.front["issues"])
+	}
+	return nil
+}
+
+// raftMadeFor is the raft a z-raft step started on issue id made: the one open stage whose raft lists id (f0618: a
+// raft is staged until it lands), else the raft origin/main files id under. "" when neither names one.
+func (d *dispatcher) raftMadeFor(id string) string {
+	entries, _ := os.ReadDir(filepath.Join(d.main, filepath.FromSlash(plumbing.StageDirRel)))
+	var staged []string
+	for _, e := range entries {
+		if !store.IsRaftID(e.Name()) {
+			continue
+		}
+		if _, dir, found, err := plumbing.FindStage(d.main, e.Name()); err == nil && found && slices.Contains(d.membersOf(e.Name(), dir), id) {
+			staged = append(staged, e.Name())
+		}
+	}
+	if len(staged) == 1 {
+		return staged[0]
+	}
+	if o := d.itemOnMain(id); o != nil && store.IsRaftID(o.front["raft"]) {
+		return o.front["raft"]
+	}
+	return ""
 }
 
 // unmeasured names the cells of a row that nobody measured, in the form the ledger keeps.
@@ -73,82 +129,51 @@ func memberRows(row Row) []Row {
 	return rows
 }
 
-// takeBack returns a buffer file to what it held before this run wrote it, and keeps what others appended since.
-func takeBack(path, before, after string) error {
-	now, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	since, ours := strings.CutPrefix(string(now), after)
-	switch text := before + since; {
-	case err != nil || !ours:
-		return err
-	case text == "":
-		return os.Remove(path)
-	default:
-		return os.WriteFile(path, []byte(text), 0o644)
-	}
-}
-
-// publishMeasured writes a row to its item's ledger in the dispatcher's own worktree and commits those files alone. An error leaves the buffer
-// and the files as they were.
-func (d *dispatcher) publishMeasured(row Row) (err error) {
-	wt, err := d.worktree(dispatchWorktree)
-	if err != nil {
-		return err
-	}
-	d.zn(wt, "sync") // a stale worktree still takes the row
-	if itemDir(wt, row.ID) == "" {
-		return fmt.Errorf("no folder for %s", row.ID)
-	}
+// publishMeasured writes a row onto refs/zn/state/spend via git plumbing and syncs the spend channel without creating .worktree/zn-dispatch.
+func (d *dispatcher) publishMeasured(row Row) error {
 	if strings.HasPrefix(row.ID, "R") && len(row.Members) == 0 {
 		return fmt.Errorf("%s lists no members", row.ID)
 	}
 	rows := memberRows(row)
-	homes := map[string]string{} // every member is found before anything is written
+	when := stateutil.NowProvenanceUTC()
+	byID := make(map[string][]spendutil.Row, len(rows))
 	for _, r := range rows {
-		if homes[r.ID] = itemDir(wt, r.ID); homes[r.ID] == "" {
-			return fmt.Errorf("no folder for %s", r.ID)
+		var tokPtr *int64
+		if r.Tokens > 0 {
+			v := r.Tokens
+			tokPtr = &v
 		}
+		byID[r.ID] = append(byID[r.ID], spendutil.Row{
+			When:       when,
+			Subject:    r.Note,
+			Minutes:    r.Minutes,
+			How:        "measured",
+			Phase:      r.Phase,
+			Tokens:     tokPtr,
+			Model:      r.Model,
+			Wall:       r.Wall,
+			CPU:        r.CPU,
+			AI:         r.Wall,
+			Unmeasured: unmeasured(r.Wall, r.CPU, r.Tokens),
+		})
 	}
-	path := spendutil.BufferFile(wt)
-	held := func() string { raw, _ := os.ReadFile(path); return string(raw) } // no file is an empty buffer
-	before := held()
-	var planned spendutil.Planned
-	after := before
-	defer func() {
-		if err != nil {
-			spendutil.RestorePlanned(planned)
-			err = errors.Join(err, takeBack(path, before, after))
-		}
-	}()
-	for _, r := range rows {
-		err := d.buffer(wt, r)
-		after = held()
-		if err != nil {
-			return fmt.Errorf("could not buffer the row: %w", err)
-		}
-	}
-	if planned, err = spendutil.PlanFold(d.ctx, wt, d.env.Environ, homes, nil, false); err != nil {
+	msg := fmt.Sprintf("tracker: spend %s %s", row.ID, row.Phase)
+	if _, err := spendutil.WriteBusSpend(d.ctx, d.root, d.env.Environ, byID, msg); err != nil {
 		return err
 	}
-	paths, err := spendutil.WritePlannedFiles(planned)
-	if err != nil {
-		return err
+	if cli.HasOrigin(d.ctx, d.root, d.env.Environ) {
+		syncCtx, cancel := context.WithTimeout(d.ctx, 3*time.Second)
+		defer cancel()
+		bus := &statebus.Bus{
+			RepoRoot:    d.root,
+			Remote:      "origin",
+			Env:         d.env.Environ,
+			BrokerDir:   cli.EnvLookup(d.env.Environ, "ZN_PUBLISH_BROKER"),
+			BrokerToken: cli.EnvLookup(d.env.Environ, "ZN_PUBLISH_TOKEN"),
+		}
+		_, _ = bus.SyncChannel(syncCtx, statebus.ChannelSpend)
 	}
-	if len(paths) == 0 {
-		return errors.New("no row")
-	}
-	if _, ok := d.git(wt, append([]string{"add", "--"}, paths...)...); !ok {
-		return fmt.Errorf("could not stage the row in %s", paths[0])
-	}
-	commit := []string{"commit", "-q", "--only", "-m", fmt.Sprintf("tracker: spend %s %s", row.ID, row.Phase), "--"}
-	if _, said, ok := d.gitRaw(wt, append(commit, paths...)...); !ok {
-		return fmt.Errorf("%s: %s", paths[0], strings.TrimSpace(said))
-	}
-	if err := spendutil.WritePlannedBuffer(wt, planned); err != nil {
-		d.warn("dispatch: the row is committed and its buffer line could not be taken out: %v", err)
-	}
+	stateutil.DefaultEmitter().Poke(d.ctx, d.env, "bus:spend", "")
 	for _, r := range rows {
 		stateutil.LiveSpent(d.ctx, d.env, r.ID, r.Phase, r.Model, &r.Tokens, r.Wall, r.Wall) // AI seconds are the row's wall
 	}
@@ -168,10 +193,7 @@ func (d *dispatcher) recordWithNotes(st *State, id, phase string, attempts []Att
 	}
 	var members []string
 	if strings.HasPrefix(id, "R") {
-		// the members as the step's own worktree holds them, which a rafting pull request may not have merged yet
-		if raw, err := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(itemDir(cwd, id)), id+".md")); err == nil {
-			members = frontmatter.IDList(cli.LenientFront(string(raw))["issues"])
-		}
+		members = d.membersOf(id, cwd)
 	}
 	for _, a := range attempts {
 		if a.Tokens <= 0 {
@@ -248,9 +270,13 @@ func (d *dispatcher) recordFinalReview(id string, attempts []Attempt, note strin
 }
 
 // flushRows writes the rows whose item may take them now and returns the others. A row that fails again is kept and said.
+// A raft's row kept with no members (its step could not read them) takes them now, once the raft lists them.
 func (d *dispatcher) flushRows(rows []Row) []Row {
 	var keep []Row
 	for _, row := range rows {
+		if strings.HasPrefix(row.ID, "R") && len(row.Members) == 0 {
+			row.Members = d.membersOf(row.ID, d.root)
+		}
 		if !dispatch.RowWritable(row.ID, row.Phase, d.stateOnMain(row.ID), len(row.Members) > 0) {
 			keep = append(keep, row)
 			continue

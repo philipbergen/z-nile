@@ -1,0 +1,4 @@
+# Design refute 003: f0213
+
+- F1: fixed: captured `local preStick = #fired` before the `Thumbstick1` `Change` event and scanned `for i = preStick + 1, #fired do` so it cannot pass vacuously on the earlier `A`-key turn; before `focusLost.fire()`, held `KeyCode.Space`, pressed `KeyCode.Right` (`arrowCalls[#arrowCalls].right == true`), and deflected `Thumbstick2` (`{ X = 0.7, Y = 0 }`, `padLookCalls[#padLookCalls].x > 0`), then asserted boost release, all four arrow flags `false`, and `padLookCalls[#padLookCalls]` reset to `(0, 0)`. consequences: none.
+- F2: fixed: updated the `BoardView` check in `adapters.spec.luau` to inspect `d.ClassName == "Part"` individually for `Head_1` (`false`), `Head_2` (`true`), `Head_3` (`false`), `Apple` (`true`), `GoldenApple` (`true`), and `Crumb` (`true`), removing the `Food` wildcard. consequences: none.

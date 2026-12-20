@@ -322,6 +322,8 @@ var strippedSpecVars = map[string]bool{
 	"ZN_ACTOR":            true,
 	"ZN_VIA":              true,
 	"BASH_MAX_TIMEOUT_MS": true,
+	"ZN_STAGE_DIR":        true, // f0618: the stage a staged step works in
+	"ZN_STAGE_ROOT":       true, // f0618: the main checkout of that stage
 	// fence.CLI_VARS
 	"CLAUDE_CODE_SESSION_ID":      true,
 	"KIMI_SESSION_ID":             true,
@@ -508,7 +510,10 @@ func sanitizeSignalEnv(callerEnv []string, workerID string) []string {
 			continue
 		}
 		switch k {
-		case "PICKMAN_SIGNAL_JAIL", "PICKMAN_TEST_POOL_WORKER", "ZN_TEST_POOL":
+		case "PICKMAN_SIGNAL_JAIL", "PICKMAN_TEST_POOL_WORKER", "ZN_TEST_POOL", "ZN_LIVE":
+			continue
+		}
+		if strings.HasPrefix(k, "ZN_LIVE_") {
 			continue
 		}
 		out = append(out, kv)

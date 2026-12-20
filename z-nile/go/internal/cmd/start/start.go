@@ -14,12 +14,15 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/publish"
 	"znile/internal/store"
 )
 
 // Run executes `./zn start <R-id>` and returns its exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, _ := cli.ParseFlags(args, nil)
 	if err := runStart(ctx, e, pos); err != nil {
@@ -244,10 +247,12 @@ func startBacklogRaft(ctx context.Context, e guardutil.Env, tracker *store.Track
 					return nil, fmt.Errorf("%s is not on origin/main", id)
 				}
 				fm := cli.LenientFront(text)
-				if mine != "" && fm["status"] == mine {
+				busRecs, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
+				blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, p)
+				st, effStamp, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(p)), blob, busRecs, id)
+				if mine != "" && (fm["status"] == mine || effStamp == mine) {
 					continue
 				}
-				st := cli.EffectiveStatus(fm, string(stateutil.StateOfPath(p)))
 				if st != "prepared" {
 					return nil, fmt.Errorf("%s is %s on origin/main, not prepared", id, st)
 				}

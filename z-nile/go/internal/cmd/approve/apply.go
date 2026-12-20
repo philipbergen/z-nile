@@ -95,6 +95,12 @@ func (c *command) apply(run, root string, shown []QueueRow) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
+		c.fetchMain()
+		if qr, qerr := newReader(c.ctx, c.env); qerr == nil && qr.needsOriginFetch() {
+			_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin")
+		}
+	}
 	a := &applier{command: c, run: run, root: root, top: top, done: found.Applied, queue: shown, reworked: make(map[string]bool)}
 	todo := unappliedRulings(*found)
 	if len(todo) == 0 {
@@ -145,6 +151,10 @@ func (a *applier) look(r Ruling) (*subject, error) {
 		a.refuse("%s: not in the queue of %s; skipped", r.Ticket, a.run)
 		return nil, nil
 	}
+	reader, err := newReader(a.ctx, a.env)
+	if err != nil {
+		return nil, err
+	}
 	tracker, err := store.OpenTracker(a.env.RepoRoot)
 	if err != nil {
 		return nil, err
@@ -153,27 +163,39 @@ func (a *applier) look(r Ruling) (*subject, error) {
 	if err != nil {
 		return nil, err
 	}
-	if item == nil {
+	var resolvedItem store.Item
+	var front map[string]string
+	if item != nil && item.State == store.StateActive {
+		resolvedItem = *item
+		front, err = readFront(a.env.RepoRoot, item.Doc)
+		if err != nil {
+			return nil, err
+		}
+	} else if origItem, origFront, _, found, ferr := reader.findOriginActiveItem(r.Ticket); ferr != nil {
+		return nil, ferr
+	} else if found {
+		resolvedItem = origItem
+		front = origFront
+	} else if item == nil {
 		a.refuse("%s: not recorded: it is not an open ticket in this checkout", r.Ticket)
 		return nil, nil
+	} else {
+		resolvedItem = *item
+		front, err = readFront(a.env.RepoRoot, item.Doc)
+		if err != nil {
+			return nil, err
+		}
 	}
-	front, err := readFront(a.env.RepoRoot, item.Doc)
-	if err != nil {
-		return nil, err
-	}
-	s := &subject{item: *item, raft: front["raft"], queued: a.queue[at]}
-	if s.reader, err = newReader(a.ctx, a.env); err != nil {
-		return nil, err
-	}
+	s := &subject{item: resolvedItem, raft: front["raft"], queued: a.queue[at], reader: reader}
 	lands := s.raft != "" && guardutil.ReadyRecordOf(a.ctx, a.env.RepoRoot, a.env.Environ, s.raft).Lands
-	if s.now, err = s.reader.standingOf(tracker, *item, lands, false); err != nil {
+	if s.now, err = s.reader.standingOf(tracker, resolvedItem, lands, false); err != nil {
 		return nil, err
 	}
 	if s.now == nil {
 		a.refuse("%s: not recorded: no design of it was found", r.Ticket)
 		return nil, nil
 	}
-	doc, _, err := s.reader.read(s.now, item.Doc)
+	doc, _, err := s.reader.read(s.now, resolvedItem.Doc)
 	if err != nil {
 		return nil, err
 	}

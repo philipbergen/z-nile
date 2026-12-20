@@ -82,8 +82,10 @@ func gitConfigCases(t *testing.T) map[string][]string {
 
 // d0607: a control step's git reads the fixture home's .gitconfig and no other config, whichever of the session's git
 // config variables are set.
+// serial: changes the process's environment (t.Setenv)
 func TestControlEnvReadsOnlyTheFixtureConfig(t *testing.T) {
 	for name, set := range gitConfigCases(t) {
+		// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 		t.Run(name, func(t *testing.T) {
 			inherit(t, set)
 			home := realTemp(t)
@@ -112,13 +114,18 @@ func TestControlEnvReadsOnlyTheFixtureConfig(t *testing.T) {
 
 // d0607: the control steps of the Init tests run their program with none of the session's git config variables set
 // and with all of them set to hostile values, so those tests prove what they claim in any session.
+// serial: changes the process's environment (t.Setenv)
 func TestInitControlsUnderInheritedGitConfig(t *testing.T) {
 	cases := gitConfigCases(t)
 	for _, name := range []string{"none", "all"} {
+		// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 		t.Run(name, func(t *testing.T) {
 			inherit(t, cases[name])
+			// serial: the subtest function is shared by the cases, which run in order
 			t.Run("TestInitCheckoutIsOfTheScannedCommit", TestInitCheckoutIsOfTheScannedCommit)
+			// serial: the subtest function is shared by the cases, which run in order
 			t.Run("TestInitRunsNoGlobalHooks", TestInitRunsNoGlobalHooks)
+			// serial: the subtest function is shared by the cases, which run in order
 			t.Run("TestInitHostileTracker", TestInitHostileTracker)
 		})
 	}
@@ -127,6 +134,7 @@ func TestInitControlsUnderInheritedGitConfig(t *testing.T) {
 // d0607 (R5, R6): XDG_CONFIG_HOME in a control step is the fixture home's .config whatever the session carries (git
 // ignores it while GIT_CONFIG_GLOBAL is set, so the origin check cannot see it), and the "all" case carries every
 // variable, so the wrapper's hostile run is the one the design names.
+// serial: changes the process's environment (t.Setenv)
 func TestControlEnvPinsXDGAndAllCaseHasEveryVariable(t *testing.T) {
 	cases := gitConfigCases(t)
 	inherit(t, cases["all"])

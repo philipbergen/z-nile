@@ -21,7 +21,7 @@ func record(id string, rows ...string) string {
 func (r *rig) judge(gate, id, folder, from string, n int, files map[string]string) (string, *dispatch.PR) {
 	r.t.Helper()
 	head := r.change(from, files)
-	r.git(r.other, "push", "-q", "origin", fmt.Sprintf("HEAD:refs/pull/%d/head", n))
+	r.git(r.other, "push", "-q", "origin", fmt.Sprintf("%s:refs/pull/%d/head", head, n))
 	pr := &dispatch.PR{Number: n, Head: head}
 	d := r.dispatcher()
 	why := need[string](r.t, "judgePR")(d.judgePR(gate, id, pr, folder))

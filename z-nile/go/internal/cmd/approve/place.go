@@ -41,22 +41,25 @@ type Copy struct {
 // Seen is a worktree the command may act in: the one on the issue's prep branch, its raft's when the issue is active, the one the
 // command runs in, and the command's own detached one of origin/main.
 type Seen struct {
-	Name    string // as printed: .worktree/<name>
-	Path    string
-	Here    bool
-	Prep    bool
-	Raft    bool
-	Scratch bool
-	Copy    Copy
-	Base    string // the contract's hash where this worktree left origin/main; "" when the issue was not ready there
-	Landed  bool   // origin/main held this contract at some commit since the worktree left it
-	Pushed  bool   // its branch is on origin at this commit
+	Name        string // as printed: .worktree/<name>
+	Path        string
+	Here        bool
+	Prep        bool
+	Raft        bool
+	Scratch     bool
+	Copy        Copy
+	Base        string // the contract's hash where this worktree left origin/main; "" when the issue was not ready there
+	Landed      bool   // origin/main held this contract at some commit since the worktree left it
+	Pushed      bool   // its branch is on origin at this commit
+	Pending     bool   // not a worktree: refs/zn/pending-approve/<id>, an approval of origin/main's design not yet published
+	OriginLayer bool   // not a worktree: refs/remotes/origin/<topLayer> for an active raft with no local worktree
+	LayerRef    string // full remote-tracking ref, e.g. refs/remotes/origin/R0001/1/c0001
 }
 
 // Choice is the place to act in.
 type Choice struct {
-	Kind   string // "worktree" | "main" | "approved" | "pushed"
-	Path   string // the worktree, for "worktree"
+	Kind   string // "worktree" | "main" | "pending-main" | "origin-layer" | "approved" | "pushed"
+	Path   string // the worktree for "worktree", or the remote-tracking ref for "origin-layer"
 	Name   string // as printed
 	Record bool   // a new approval is recorded there; false: the one it holds is only published or pushed
 }
@@ -107,39 +110,61 @@ func firstOf(list []Seen, record bool) *Choice {
 	return &Choice{Kind: "worktree", Path: best.Path, Name: best.Name, Record: record}
 }
 
-// chooseActive is the place of an issue in active/: its raft's worktree, and nothing else.
+// chooseActive is the place of an issue in active/: its raft's worktree, else its active origin layer branch.
 func chooseActive(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice, string) {
-	at := slices.IndexFunc(seen, func(w Seen) bool { return w.Raft })
-	if at < 0 {
-		if main.holds() {
+	if at := slices.IndexFunc(seen, func(w Seen) bool { return w.Raft }); at >= 0 {
+		w := seen[at]
+		switch {
+		case w.Copy.holds() && main != nil && main.holds() && w.Copy.Hash == main.Hash:
 			return &Choice{Kind: "approved", Name: originMain}, ""
+		case w.Copy.holds() && !w.Pushed:
+			return &Choice{Kind: "worktree", Path: w.Path, Name: w.Name}, ""
+		case w.Copy.holds():
+			return &Choice{Kind: "pushed", Name: w.Name}, ""
+		case publishOnly:
+			return nil, fmt.Sprintf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
+		case !w.Copy.Ready:
+			return nil, fmt.Sprintf("%s: nothing to approve: its copy in %s is not design: ready", id, w.Name)
 		}
-		return nil, fmt.Sprintf("%s is active in %s, and no worktree of %s is on this machine: run ./zn worktree %s, then ./zn approve %s", id, main.Raft, main.Raft, main.Raft, id)
+		return &Choice{Kind: "worktree", Path: w.Path, Name: w.Name, Record: true}, ""
 	}
-	w := seen[at]
-	switch {
-	case w.Copy.holds() && main.holds() && w.Copy.Hash == main.Hash:
+	if at := slices.IndexFunc(seen, func(w Seen) bool { return w.OriginLayer }); at >= 0 {
+		w := seen[at]
+		switch {
+		case w.Copy.holds():
+			if main != nil && main.holds() && w.Copy.Hash == main.Hash {
+				return &Choice{Kind: "approved", Name: originMain}, ""
+			}
+			return &Choice{Kind: "pushed", Name: w.Name}, ""
+		case publishOnly:
+			return nil, fmt.Sprintf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
+		case !w.Copy.Ready:
+			return nil, fmt.Sprintf("%s: nothing to approve: its copy in %s is not design: ready", id, w.Name)
+		}
+		return &Choice{Kind: "origin-layer", Path: w.LayerRef, Name: w.Name, Record: true}, ""
+	}
+	if main != nil && main.holds() {
 		return &Choice{Kind: "approved", Name: originMain}, ""
-	case w.Copy.holds() && !w.Pushed:
-		return &Choice{Kind: "worktree", Path: w.Path, Name: w.Name}, ""
-	case w.Copy.holds():
-		return &Choice{Kind: "pushed", Name: w.Name}, ""
-	case publishOnly:
-		return nil, fmt.Sprintf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
-	case !w.Copy.Ready:
-		return nil, fmt.Sprintf("%s: nothing to approve: its copy in %s is not design: ready", id, w.Name)
 	}
-	return &Choice{Kind: "worktree", Path: w.Path, Name: w.Name, Record: true}, ""
+	return nil, fmt.Sprintf("%s is active in %s, and no worktree of %s is on this machine (and no origin layer branch exists): run ./zn worktree %s, then ./zn approve %s", id, main.Raft, main.Raft, main.Raft, id)
 }
 
 // Choose returns the place an approval of id is recorded or published in, or the refusal. main is origin/main's copy, nil when it has
 // none; publishOnly is `--publish`, the retry of a recorded approval.
 func Choose(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice, string) {
-	if main != nil && main.Active {
+	if (main != nil && main.Active) || slices.ContainsFunc(seen, func(w Seen) bool { return w.OriginLayer }) {
 		return chooseActive(id, main, seen, publishOnly)
 	}
 	var waiting, recorded, pushed []Seen
+	var pending *Choice
 	for _, w := range seen {
+		if w.Pending {
+			// a recorded approval of the very design origin/main holds unapproved: published as it is (f0618)
+			if forMain(main, w) {
+				pending = &Choice{Kind: "pending-main", Name: w.Name}
+			}
+			continue
+		}
 		mine := own(main, w)
 		switch {
 		case mine && !w.Copy.holds():
@@ -153,6 +178,8 @@ func Choose(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice, stri
 	switch {
 	case !publishOnly && len(waiting) > 0:
 		return firstOf(waiting, true), ""
+	case pending != nil:
+		return pending, ""
 	case len(recorded) > 0:
 		return firstOf(recorded, false), ""
 	case len(pushed) > 0:
@@ -212,14 +239,16 @@ type revTree struct {
 // reader reads copies of issues from commits and worktrees. It remembers what a revision held, so a new one is made after anything that
 // moves a ref.
 type reader struct {
-	ctx        context.Context
-	env        guardutil.Env
-	top        string // the checkout the command runs in, as git names it
-	trees      []Tree // the main checkout first, which is never a place
-	revs       map[string]*revTree
-	blobs      map[string]string  // <rev>:<path> -> text
-	same       map[[3]string]bool // sameCommit's answers, which are the same for every issue
-	preCodeOff bool
+	ctx                context.Context
+	env                guardutil.Env
+	top                string // the checkout the command runs in, as git names it
+	trees              []Tree // the main checkout first, which is never a place
+	revs               map[string]*revTree
+	blobs              map[string]string  // <rev>:<path> -> text
+	same               map[[3]string]bool // sameCommit's answers, which are the same for every issue
+	preCodeOff         bool
+	originLayersLoaded bool
+	originLayers       map[string]guardutil.Layer
 }
 
 func gitLines(out string) []string {
@@ -512,6 +541,139 @@ func (r *reader) topLayer(raft string) (name, ref string) {
 	return name, "origin/" + name
 }
 
+// raftActiveOnMainAt reports whether raft has an active document at mainRev under any registered root.
+func (r *reader) raftActiveOnMainAt(mainRev, raft string) bool {
+	if !store.IsRaftID(raft) {
+		return false
+	}
+	t := r.at(mainRev)
+	if t == nil {
+		return false
+	}
+	for _, root := range t.reg.Roots() {
+		docPath := store.DirFor(store.KindRaft, store.StateActive, raft, root) + "/" + raft + ".md"
+		if _, found := slices.BinarySearch(t.paths, docPath); found {
+			return true
+		}
+	}
+	return false
+}
+
+// raftActiveOnMain reports whether raft is active on origin/main.
+func (r *reader) raftActiveOnMain(raft string) bool {
+	return r.raftActiveOnMainAt(originMain, raft)
+}
+
+// originActiveRafts maps every active raft ID on origin/main to its tracker root.
+func (r *reader) originActiveRafts() map[string]string {
+	out := make(map[string]string)
+	t := r.at(originMain)
+	if t == nil {
+		return out
+	}
+	for _, root := range t.reg.Roots() {
+		prefix := root + "/rafts/active/"
+		for _, p := range t.under(root + "/rafts/active") {
+			rel, ok := strings.CutPrefix(p, prefix)
+			if !ok {
+				continue
+			}
+			raft, file, ok := strings.Cut(rel, "/")
+			if ok && store.IsRaftID(raft) && file == raft+".md" {
+				out[raft] = root
+			}
+		}
+	}
+	return out
+}
+
+// hasRaftWorktree reports whether a local .worktree/<raft> directory exists in git's worktree list.
+func (r *reader) hasRaftWorktree(raft string) bool {
+	if raft == "" {
+		return false
+	}
+	want := filepath.Join(r.mainRoot(), ".worktree", raft)
+	for _, tree := range r.trees[1:] {
+		if tree.Path == want && guardutil.IsDir(tree.Path) {
+			return true
+		}
+	}
+	return false
+}
+
+// needsOriginFetch reports whether any active raft on origin/main lacks a local worktree.
+func (r *reader) needsOriginFetch() bool {
+	for raft := range r.originActiveRafts() {
+		if !r.hasRaftWorktree(raft) {
+			return true
+		}
+	}
+	return false
+}
+
+// originTopLayer returns the highest-position layer of raft from refs/remotes/origin, using full %(refname).
+func (r *reader) originTopLayer(raft string) (name, ref string) {
+	if !r.originLayersLoaded {
+		r.originLayersLoaded = true
+		r.originLayers = make(map[string]guardutil.Layer)
+		if out, ok := r.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin"); ok {
+			for _, line := range gitLines(out) {
+				short, ok := strings.CutPrefix(line, "refs/remotes/origin/")
+				if !ok {
+					continue
+				}
+				l, ok := guardutil.ParseLayer(short)
+				if !ok {
+					continue
+				}
+				prev, exists := r.originLayers[l.Raft]
+				if !exists || l.Position > prev.Position || (l.Position == prev.Position && l.Name > prev.Name) {
+					r.originLayers[l.Raft] = l
+				}
+			}
+		}
+	}
+	l, ok := r.originLayers[raft]
+	if !ok {
+		return "", ""
+	}
+	return l.Name, "refs/remotes/origin/" + l.Name
+}
+
+// findOriginActiveItem searches active origin-layer branches (with no local worktree) for active issue id.
+func (r *reader) findOriginActiveItem(id string) (store.Item, map[string]string, string, bool, error) {
+	if !store.IsIssueID(id) {
+		return store.Item{}, nil, "", false, nil
+	}
+	active := r.originActiveRafts()
+	for _, raft := range guardutil.SortedKeys(active) {
+		if r.hasRaftWorktree(raft) {
+			continue
+		}
+		name, ref := r.originTopLayer(raft)
+		if name == "" {
+			continue
+		}
+		root := active[raft]
+		dir := store.DirFor(store.KindIssue, store.StateActive, id, root)
+		docPath := dir + "/" + id + ".md"
+		text, ok, err := r.text(ref, docPath)
+		if err != nil {
+			return store.Item{}, nil, "", false, err
+		}
+		if !ok {
+			continue
+		}
+		front := cli.LenientFront(text)
+		if front["raft"] != raft || cli.IsClosed(front) {
+			continue
+		}
+		item := store.Item{ID: id, Kind: store.KindIssue, State: store.StateActive, Dir: dir, Doc: docPath, Root: root}
+		return item, front, ref, true, nil
+	}
+	return store.Item{}, nil, "", false, nil
+}
+
 func (r *reader) sameCommit(dir, remote, local string) bool {
 	key := [3]string{dir, remote, local}
 	same, asked := r.same[key]
@@ -586,6 +748,43 @@ func (r *reader) load(id string) (main *Copy, seen []Seen, err error) {
 			}
 		}
 		seen = append(seen, w)
+	}
+	if main != nil && !main.Active {
+		if _, ok := r.git("rev-parse", "-q", "--verify", pendingRef(id)); ok {
+			c, err := r.atRev(pendingRef(id), id)
+			if err != nil {
+				return nil, nil, err
+			}
+			if c != nil {
+				seen = append(seen, Seen{Name: pendingRef(id), Pending: true, Copy: *c})
+			}
+		}
+	}
+	if !slices.ContainsFunc(seen, func(w Seen) bool { return w.Raft }) {
+		if main != nil && main.Active && main.Raft != "" && r.raftActiveOnMain(main.Raft) && !r.hasRaftWorktree(main.Raft) {
+			if name, ref := r.originTopLayer(main.Raft); name != "" {
+				c, err := r.atRev(ref, id)
+				if err != nil {
+					return nil, nil, err
+				}
+				if c != nil && c.Active && c.Raft == main.Raft {
+					seen = append(seen, Seen{Name: "origin/" + name, OriginLayer: true, LayerRef: ref, Copy: *c, Pushed: true})
+				}
+			}
+		} else if main == nil {
+			if _, _, ref, found, err := r.findOriginActiveItem(id); err != nil {
+				return nil, nil, err
+			} else if found {
+				c, err := r.atRev(ref, id)
+				if err != nil {
+					return nil, nil, err
+				}
+				if c != nil && c.Active {
+					name := strings.TrimPrefix(ref, "refs/remotes/origin/")
+					seen = append(seen, Seen{Name: "origin/" + name, OriginLayer: true, LayerRef: ref, Copy: *c, Pushed: true})
+				}
+			}
+		}
 	}
 	return main, seen, nil
 }

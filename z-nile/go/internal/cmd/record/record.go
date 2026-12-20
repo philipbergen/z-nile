@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 )
 
 func optStr(opts map[string][]string, name string) string {
@@ -52,6 +53,8 @@ func optInt64(opts map[string][]string, name string) *int64 {
 
 // Run executes `./zn record` and returns its CLI exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := run(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "record", err)
@@ -60,7 +63,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 }
 
 func run(ctx context.Context, e guardutil.Env, args []string) error {
-	_, opts := cli.ParseFlags(args, nil)
+	_, opts := cli.ParseFlags(args, map[string]bool{"--flush": true})
 	root := cli.EnvLookup(e.Environ, "ZN_TOP")
 	if root == "" {
 		root = e.RepoRoot
@@ -134,6 +137,28 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	if err := spendutil.AppendBufferLine(root, line); err != nil {
 		return stateutil.CLIFail("record: could not append the measurement")
+	}
+	if _, flush := opts["--flush"]; flush {
+		id := optStr(opts, "--id")
+		if id == "" {
+			return stateutil.CLIFail("record: --flush requires --id <id>")
+		}
+		planned, perr := spendutil.PlanFold(ctx, root, e.Environ, map[string]string{id: id}, nil, false)
+		if perr != nil {
+			return stateutil.CLIFail("record: could not plan spend flush: " + perr.Error())
+		}
+		sha, werr := spendutil.WriteBusSpend(ctx, root, e.Environ, planned.AllRows, fmt.Sprintf("tracker: record flush %s", id))
+		if werr != nil {
+			return stateutil.CLIFail("record: could not write refs/zn/state/spend: " + werr.Error())
+		}
+		if berr := spendutil.WritePlannedBuffer(root, planned); berr != nil {
+			fmt.Fprintf(e.Stderr, "record: flushed to refs/zn/state/spend, but the measure buffer was not updated: %v\n", berr)
+		}
+		stateutil.DefaultEmitter().Poke(ctx, e, "bus:spend", "")
+		if sha != "" {
+			fmt.Fprintln(e.Stdout, sha)
+			return nil
+		}
 	}
 	fmt.Fprintln(e.Stdout, filepath.ToSlash(spendutil.BufferFile(root)))
 	return nil

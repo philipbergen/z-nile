@@ -419,6 +419,8 @@ func resolveCommand(name, dir, pathEnv string) (string, error) {
 
 // Run executes the bounded runner command and returns the resulting exit status.
 func Run(ctx context.Context, args []string, opts Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	stdin := opts.Stdin
 	if stdin == nil {
 		stdin = os.Stdin

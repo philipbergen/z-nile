@@ -74,6 +74,29 @@ func GuessesExtends(was string, now string, hasNow bool) bool {
 	return true
 }
 
+// GuessesDroppedProblem checks whether now extends was and returns the refusal naming the dropped/altered guess, or "" when valid.
+func GuessesDroppedProblem(id, was, now string, hasNow bool) string {
+	if GuessesExtends(was, now, hasNow) {
+		return ""
+	}
+	oldList, _ := query.ParseGuesses(was)
+	var newList []query.Guess
+	if hasNow {
+		newList, _ = query.ParseGuesses(now)
+	}
+	lost := "G1"
+	if len(oldList) > 0 {
+		lost = oldList[0].ID
+	}
+	for i, g := range oldList {
+		if i >= len(newList) || newList[i] != g {
+			lost = g.ID
+			break
+		}
+	}
+	return fmt.Sprintf("%s: guesses.md no longer holds %s as it was pushed: a guess is never removed or changed (add a new one that names it)", id, lost)
+}
+
 // GuessesKept verifies that issue's guesses.md on disk preserves every guess pushed on refs.
 func GuessesKept(ctx context.Context, env guardutil.Env, issue store.Item, refs []string) (string, error) {
 	e := env.Normalized()
@@ -106,23 +129,10 @@ func GuessesKept(ctx context.Context, env guardutil.Env, issue store.Item, refs 
 		}
 		for _, at := range places {
 			was, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", ref+":"+at)
-			if err == nil && code == 0 && !GuessesExtends(was, now, hasNow) {
-				oldList, _ := query.ParseGuesses(was)
-				var newList []query.Guess
-				if hasNow {
-					newList, _ = query.ParseGuesses(now)
+			if err == nil && code == 0 {
+				if prob := GuessesDroppedProblem(issue.ID, was, now, hasNow); prob != "" {
+					return prob, nil
 				}
-				lost := "G1"
-				if len(oldList) > 0 {
-					lost = oldList[0].ID
-				}
-				for i, g := range oldList {
-					if i >= len(newList) || newList[i] != g {
-						lost = g.ID
-						break
-					}
-				}
-				return fmt.Sprintf("%s: guesses.md no longer holds %s as it was pushed: a guess is never removed or changed (add a new one that names it)", issue.ID, lost), nil
 			}
 		}
 	}

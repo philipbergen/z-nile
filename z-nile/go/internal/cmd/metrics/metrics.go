@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
@@ -29,6 +30,8 @@ var (
 
 // Run executes `./zn metrics` and returns its CLI exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := run(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "metrics", err)
@@ -46,6 +49,8 @@ type metricsRunner struct {
 	memberCache   map[string][]store.Item
 	seenRows      map[string]bool
 	cachedRows    map[string][]spendutil.Row
+	busSpendReady bool
+	busSpend      map[string][]spendutil.Row
 }
 
 type retiredRaft struct {
@@ -124,6 +129,14 @@ func (m *metricsRunner) originBlobs(id string) ([]string, bool) {
 	return m.originSpend[id], true
 }
 
+func (m *metricsRunner) loadBusSpend() map[string][]spendutil.Row {
+	if !m.busSpendReady {
+		m.busSpendReady = true
+		m.busSpend, _ = spendutil.ReadAllBusSpend(m.ctx, m.e.RepoRoot, m.e.Environ, true)
+	}
+	return m.busSpend
+}
+
 func (m *metricsRunner) ledgerRows(issue store.Item) ([]spendutil.Row, bool, error) {
 	attach := func(rows []spendutil.Row) ([]spendutil.Row, bool, error) {
 		absDir := filepath.Join(m.e.RepoRoot, filepath.FromSlash(issue.Dir))
@@ -135,7 +148,9 @@ func (m *metricsRunner) ledgerRows(issue store.Item) ([]spendutil.Row, bool, err
 		out := make([]spendutil.Row, 0, len(rows)+len(measured))
 		out = append(out, rows...)
 		out = append(out, measured...)
-		return out, true, nil
+		lifeCut := spendutil.ItemLifeCut(filepath.Join(m.e.RepoRoot, filepath.FromSlash(issue.Doc)))
+		busRows := m.loadBusSpend()[issue.ID]
+		return spendutil.UnionRows(out, busRows, lifeCut), true, nil
 	}
 
 	relPath := issue.Dir + "/spend.md"
@@ -907,6 +922,10 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 	})
 	for _, line := range spendutil.ReworkLines(reworkRows, verdicts, doneDay != nil) {
 		fmt.Fprintln(e.Stdout, line)
+	}
+
+	if err := m.printSections(allIssues); err != nil {
+		return err
 	}
 
 	if mainRoot, merr := cli.MainRoot(ctx, e.RepoRoot, e.Environ); merr == nil && mainRoot != "" {

@@ -56,6 +56,10 @@ type GuardOptions struct {
 	ValidateRework     func(path, id, existing string, hasExisting bool, content string, active bool) (stage string, err error)
 	ValidateReworkDoc  func(path, id, stage, existing, content string) error
 	ValidateMovedDoc   func(change Change, old string, all []Change, onOrigin map[string]string, read func(string) (string, bool, error)) (handled bool, err error)
+	// ValidateDocEdit decides an edit to an existing item document that is not a rework's, when its caller allows
+	// one more edit than a status: line (unfold from a dead raft clears raft:); handled false leaves it to the rule
+	// for every other edit (R0340 final-review-001 F2).
+	ValidateDocEdit func(path, id, existing, content string) (handled bool, err error)
 }
 
 var (
@@ -762,8 +766,17 @@ func ValidateChanges(
 					return fmt.Errorf("%s: %w", c.Path, err)
 				}
 			} else {
-				if err := ValidateExistingEdit(pid, existing, c.Content); err != nil {
-					return fmt.Errorf("%s: %w", c.Path, err)
+				handled := false
+				if opts.ValidateDocEdit != nil {
+					var err error
+					if handled, err = opts.ValidateDocEdit(c.Path, pid, existing, c.Content); err != nil {
+						return fmt.Errorf("%s: %w", c.Path, err)
+					}
+				}
+				if !handled {
+					if err := ValidateExistingEdit(pid, existing, c.Content); err != nil {
+						return fmt.Errorf("%s: %w", c.Path, err)
+					}
 				}
 			}
 		}

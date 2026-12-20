@@ -1,0 +1,4 @@
+- F1: fixed 9a23e6dcb: the three easy review rows of PresetBindings("agy") now name gemini-helium-high, plus a parity test (TestPresetAgyParsesBackToBindings); consequences: easy reviews pair with flash-high writers, other family, no new same-family warning; go test ./internal/setup passes
+- F2: fixed 9a23e6dcb: c0669 Regression guard now names f0483/init-models.spec.luau and the duplicate prose line is removed; consequences: none
+- F3: fixed 9a23e6dcb: spec scopes [clis.agy] and asserts all ten helium-high rows; consequences: none, spec passes
+- F4: fixed 9a23e6dcb: both stale .models.toml comments name Helium; consequences: none

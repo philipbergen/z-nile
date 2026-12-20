@@ -62,6 +62,7 @@ func cleanModelEnv() []string {
 }
 
 func TestModelLineAndCan(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	gitInitWithOriginMain(t, dir, map[string]string{
 		"z-nile/projects.toml": "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
@@ -146,6 +147,7 @@ max_tokens = 100000
 }
 
 func TestModelUsageErrors(t *testing.T) {
+	t.Parallel()
 	var out, errBuf bytes.Buffer
 	code := Run(context.Background(), nil, map[string][]string{}, query.Options{
 		Dir:    t.TempDir(),
@@ -159,6 +161,7 @@ func TestModelUsageErrors(t *testing.T) {
 }
 
 func TestModelForItemRiskDiagnosticsAndRaftIssues(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	gitInitWithOriginMain(t, dir, map[string]string{
 		"z-nile/projects.toml": "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
@@ -251,6 +254,7 @@ max_tokens = 100000
 }
 
 func TestAgentSessionModel(t *testing.T) {
+	t.Parallel()
 	layer, err := guardutil.Parse(`
 [clis.agent]
 xlight = { model = "grok-4.7" }

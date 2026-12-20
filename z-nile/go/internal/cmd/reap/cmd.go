@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"znile/internal/gitx"
 	"znile/internal/proc"
 )
 
@@ -609,6 +610,8 @@ func runReapCore(
 
 // Run executes the zn reap command with the given flags and dependency-injected Runner.
 func Run(ctx context.Context, args []string, r Runner) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	stderr := r.Stderr
 	if stderr == nil {
 		stderr = os.Stderr

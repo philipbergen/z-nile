@@ -1,0 +1,28 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 23:03	f0626: approval trust streaks	557	16	build							tokens,wall,cpu,ai
+2026-12-19 23:08	static	0	0	test			257.246	16.731		257.246	tokens,ai
+2026-12-19 23:09	1 spec	0	0	test			15.301	6.272		15.301	tokens,ai
+2026-12-19 23:09	1 spec	0	0	test			17.288	5.060		17.288	tokens,ai
+2026-12-19 23:09	1 spec	0	0	test			10.666	5.586		10.666	tokens,ai
+2026-12-19 23:10	1 spec	0	0	test			40.137	6.161		40.137	tokens,ai
+2026-12-19 23:10	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 23:11	2 specs	0	0	test			25.825	5.540		25.825	tokens,ai
+2026-12-19 23:25	affected	0	0	test			704.970	28.125		704.970	tokens,ai
+2026-12-19 23:26	R0305: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-19 23:27	R0305: fix final-review-001 F1 and F2	61	3	code-review							tokens,wall,cpu,ai
+2026-12-19 23:28	R0305: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 23:34	static	0	0	test			288.304	15.870		288.304	tokens,ai
+2026-12-19 23:35	f0626: update watch.txt after F1/F2 fixes	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 23:40	static	0	0	test			292.391	887.869		292.391	tokens,ai
+2026-12-19 23:40	1 spec	0	0	test			3.709	3.267		3.709	tokens,ai
+2026-12-19 23:40	1 spec	0	0	test			4.824	3.555		4.824	tokens,ai
+2026-12-19 23:40	1 spec	0	0	test			5.584	4.099		5.584	tokens,ai
+2026-12-19 23:42	1 spec	0	0	test			91.191	9.824		91.191	tokens,ai
+2026-12-19 23:42	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 23:42	R0305: update trace commit after F1/F2 fix	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 23:45	R0305: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 00:03	affected	0	0	test			917.524	22.873		917.524	tokens,ai
+2026-12-20 00:03	2 specs	0	0	test			9.997	5.413		9.997	tokens,ai
+2026-12-20 00:03	affected	0	0	test			1.989	3.215		1.989	tokens,ai
+2026-12-20 00:03	2 specs	0	0	test			5.355	2.598		5.355	tokens,ai
+2026-12-20 00:04	R0305: bind f0532, f0626	631	0	deliver							tokens,wall,cpu,ai

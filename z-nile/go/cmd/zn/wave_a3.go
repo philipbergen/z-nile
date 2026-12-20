@@ -115,7 +115,7 @@ func runNativeAuditInTracker(args []string, d deps, tracker *host.Tracker) int {
 		d.onHostNative(tracker.Work, env)
 	}
 	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
-	code := dispatchWaveA3(context.Background(), args[0], args[1:], cmdquery.Options{
+	code := dispatchWaveA3(d.context(), args[0], args[1:], cmdquery.Options{
 		Dir:    tracker.Work,
 		Env:    env,
 		Stdout: out,

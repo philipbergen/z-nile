@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 )
 
@@ -24,6 +25,8 @@ type Deps struct{}
 
 // Run renumbers the tracker as one commit in a worktree cut from origin/main. Branches in flight stop it, unless --force.
 func Run(ctx context.Context, env guardutil.Env, args []string, _ Deps) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	ctx, cancel := context.WithTimeout(ctx, idutil.Limit)
 	defer cancel()
@@ -136,6 +139,9 @@ func run(ctx context.Context, env guardutil.Env, force bool) error {
 	if err := idutil.CommitAll(ctx, root, environ, "tracker: compact ids"); err != nil {
 		return err
 	}
+	// Do not mutate shared commonDir refs/zn/state/* or poke znlive from an unmerged compaction worktree:
+	// origin/main:.trackers/compaction.txt is applied idempotently to refs/zn/state/{status,spend} post-merge
+	// by `zn sync` and `znlive` once the compaction PR lands on origin/main.
 	fmt.Fprintf(env.Stdout, "compacted %d issues and %d rafts; the map is in %s\n", next.Issue-1, next.Raft-1, guardutil.MapFile)
 	if len(inFlight) > 0 {
 		fmt.Fprintf(env.Stdout, "in flight: %s: on each, run ./zn remap before merging origin/main\n", strings.Join(inFlight, ", "))

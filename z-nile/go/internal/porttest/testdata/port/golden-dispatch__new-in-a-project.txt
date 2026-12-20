@@ -13,7 +13,7 @@ dispatch: z-ticket on claude: ok (done), 123 tokens
 stop: z-ticket ended failed: ./zn dispatch retry 
 --- stderr
 --- file ../fakes/log
-cli=claude mode=ok cwd=<FX>/main/.worktree/capture-zn-<EPOCH>
+cli=claude mode=ok cwd=<FX>/main
 dir=<FX>/main/.cache/dispatch/new zncli=claude dispatch=1 headless=1
 token=fake-agent-token/fake-agent-token ghdir=<FX>/main/.cache/dispatch/new/gh ssh= actor=agent:claude-light effort medium
 session= path0=<FX>/main/z-nile/bin
@@ -21,8 +21,8 @@ arg=-p
 arg=You are running the z-nile step z-ticket, headless and unattended, under ./zn dispatch.
 Read `z-nile/skills/z-idea/SKILL.md` and follow it to capture this as one issue in the demo project: "a small thing".
 Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
-Work only in `<FX>/main/.worktree/capture-zn-<EPOCH>`: it is your working directory. Never edit the main checkout.
-Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/new/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+Run `./zn` in `<FX>/main`: it is your working directory, the main checkout, which you read and never edit. The item's files are in the stage its command opens under `.cache/plumbing/<id>/` (`./zn idea <id>` or `./zn stage <id>` for an issue, `./zn new raft` prints a raft's), the only folder you write; land it with `./zn land --capture <id>`, which goes through the run's broker.
+Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. <QUESTIONS> A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
 Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
 Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
 

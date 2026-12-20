@@ -93,6 +93,7 @@ func settle(t *testing.T, what string, ok func() bool) {
 }
 
 // F3: a follow is streamed line by line, and a reader that goes away leaves no connection and no goroutine behind.
+// serial: counts the process's goroutines
 func TestFollowStreamsAndHangupLeaksNothing(t *testing.T) {
 	h := start(t, nil)
 	h.call(live.Request{Op: "status"}) // the accept loop is serving: the server's own goroutines are up
@@ -129,6 +130,7 @@ func (f *flaky) Accept() (net.Conn, error) {
 
 // F13: a temporary Accept error is retried and does not end the daemon.
 func TestAcceptRetriesTemporaryErrors(t *testing.T) {
+	t.Parallel()
 	h := start(t, func(ln net.Listener) net.Listener {
 		f := &flaky{Listener: ln}
 		f.left.Store(3)
@@ -142,6 +144,7 @@ func TestAcceptRetriesTemporaryErrors(t *testing.T) {
 
 // F13: stopping closes the listener and cancels the waiters, which are told; Serve returns.
 func TestShutdownCancelsWaits(t *testing.T) {
+	t.Parallel()
 	h := start(t, nil)
 	h.call(live.Request{Op: "register", Worker: "w", CLI: "t", PID: os.Getpid()})
 	got := make(chan live.Reply, 1)
@@ -171,6 +174,7 @@ func TestShutdownCancelsWaits(t *testing.T) {
 
 // F16: a request over the size limit gets a usage reply before the connection closes.
 func TestOversizeRequestAnswered(t *testing.T) {
+	t.Parallel()
 	h := start(t, nil)
 	c, err := net.Dial("unix", h.sock)
 	if err != nil {
@@ -187,6 +191,7 @@ func TestOversizeRequestAnswered(t *testing.T) {
 
 // F16: the dir and proto refusals carry seq, and events against another repository's daemon names the dir.
 func TestRefusalsCarrySeqAndNameTheDir(t *testing.T) {
+	t.Parallel()
 	h := start(t, nil)
 	h.call(live.Request{Op: "poke"})
 	for _, r := range []live.Request{{Op: "status", Dir: "/elsewhere", Proto: live.Proto}, {Op: "events", Dir: "/elsewhere", Proto: live.Proto, Follow: true},
@@ -212,6 +217,7 @@ func TestRefusalsCarrySeqAndNameTheDir(t *testing.T) {
 // F13: a refused connection while the socket file exists is retried inside the budget. The daemon "comes back" from
 // inside the client's own pause between attempts, so the test has no sleep and no clock: the third attempt finds a
 // listener whatever the machine's load.
+// serial: swaps the package-level pause (wire.SetPause)
 func TestDialRetriesWhileSocketFileExists(t *testing.T) {
 	sock := filepath.Join(shortDir(t), "s.sock")
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
@@ -253,6 +259,7 @@ func TestDialRetriesWhileSocketFileExists(t *testing.T) {
 // F13: a socket file left by a killed daemon is refused at once when nobody holds the lock; while a daemon holds it
 // (starting) the client retries until it listens. "At once" is "without one pause", and the starting daemon listens
 // from inside the third pause, so neither half reads a clock.
+// serial: swaps the package-level pause (wire.SetPause)
 func TestDialUsesTheLockToTellDeadFromStarting(t *testing.T) {
 	d := shortDir(t)
 	sock, lock := filepath.Join(d, "s.sock"), filepath.Join(d, "lock")
@@ -300,6 +307,7 @@ func TestDialUsesTheLockToTellDeadFromStarting(t *testing.T) {
 }
 
 func TestAppOwnerTokenInWire(t *testing.T) {
+	t.Parallel()
 	h := start(t, nil)
 	h.srv.App = func(int, string) (string, error) { return "127.0.0.1:45555", nil }
 	h.srv.OwnerToken = func() (string, error) { return strings.Repeat("ab", 32), nil }

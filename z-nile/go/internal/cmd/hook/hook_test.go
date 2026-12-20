@@ -563,6 +563,7 @@ func TestSessionEndReapsWithExactArguments(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			state := t.TempDir()
 			var gotArgs []string
 			var out bytes.Buffer
@@ -593,7 +594,6 @@ func TestSessionEndReapsWithExactArguments(t *testing.T) {
 
 func TestSessionEndLogPathAndFolder(t *testing.T) {
 	t.Parallel()
-
 	// 1. XDG_STATE_HOME set
 	xdg := t.TempDir()
 	var gotArgs []string
@@ -652,6 +652,7 @@ func TestSessionEndSkipsCallNothing(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			state := filepath.Join(t.TempDir(), "state")
 			called := false
 			var out bytes.Buffer

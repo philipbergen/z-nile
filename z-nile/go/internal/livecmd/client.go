@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -83,7 +84,7 @@ func callBudget() time.Duration {
 // (a test's) may use them.
 func timingFlags(o *optsState) []string {
 	var named []string
-	for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "sock-dir", "pool-max", "pool-per-key", "pool-idle", "pool-scratch"} {
+	for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "sock-dir", "pool-max", "pool-per-key", "pool-idle", "pool-scratch", "bus-sync-every", "repo-root", "train-max-queue", "train-land-timeout", "train-verify-timeout"} {
 		if o.visited[f] {
 			named = append(named, "--"+f)
 		}
@@ -103,7 +104,8 @@ func client(op, kind string, o *optsState, opts Options) int {
 	var timer *time.Timer
 	var callDone chan struct{}
 	var closeCallDone func()
-	if op != "wait" && !o.follow {
+	// a train stream lasts until its slot ends; the train's own limits bound it
+	if op != "wait" && !o.follow && op != "train-enqueue" {
 		budget := callBudget()
 		callDone = make(chan struct{})
 		var once sync.Once
@@ -125,7 +127,12 @@ func client(op, kind string, o *optsState, opts Options) int {
 		fmt.Fprintf(stderr, "znlive %s: cannot find the state directory (%v). Run it inside the repository, or pass --dir\n", op, err)
 		return ExitUnavailable
 	}
-	if flagged := timingFlags(o); len(flagged) > 0 && !named {
+	flagged := timingFlags(o)
+	if op == "train-enqueue" {
+		// train-enqueue's --repo-root names the repository the raft lands in (the request's root), not the daemon's
+		flagged = slices.DeleteFunc(flagged, func(f string) bool { return f == "--repo-root" })
+	}
+	if len(flagged) > 0 && !named {
 		fmt.Fprintf(stderr, "znlive %s: %s configure the shared daemon and are for tests: use them only with --dir or ZN_LIVE_DIR naming a throwaway state directory\n", op, strings.Join(flagged, ", "))
 		return ExitUsage
 	}
@@ -179,6 +186,9 @@ func client(op, kind string, o *optsState, opts Options) int {
 	}
 	if closeCallDone != nil {
 		closeCallDone()
+	}
+	if op == "train-enqueue" {
+		return trainEnd(res, err, real, stdout, stderr)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "znlive %s: %v. Repeat the op; every op can be repeated\n", op, err)
@@ -280,6 +290,22 @@ func refusal(op, dir string, res wire.Result, stdout, stderr io.Writer) int {
 	return ExitRefused
 }
 
+// trainEnd is train-enqueue's exit: 0 for a stream that ended landed, 1 for any other end or a refusal, 3 for a daemon
+// that went away or has no train for the repository.
+func trainEnd(res wire.Result, err error, dir string, stdout, stderr io.Writer) int {
+	if err != nil {
+		fmt.Fprintf(stderr, "znlive train-enqueue: %v\n", err)
+		return ExitUnavailable
+	}
+	if res.Reply != nil && !res.Reply.OK() {
+		return refusal("train-enqueue", dir, res, stdout, stderr)
+	}
+	if res.End == "landed" {
+		return ExitOK
+	}
+	return ExitRefused
+}
+
 // checkUsage catches a request that cannot work, before any connection is made.
 func checkUsage(r live.Request) string {
 	need := func(ok bool, what string) string {
@@ -303,6 +329,15 @@ func checkUsage(r live.Request) string {
 		return need(r.Session != "", r.Op+" needs --session")
 	case "app":
 		return need(r.Port >= 0 && r.Port <= 65535, "app needs --port between 0 and 65535")
+	case "train-enqueue":
+		t := r.Train
+		return need(t != nil && t.Root != "" && t.Raft != "" && t.Bind != "" && t.Tip != "" && t.ForkBase != "",
+			"train-enqueue needs --repo-root, --raft, --bind, --tip and --fork-base")
+	case "train-report":
+		t := r.Train
+		return need(t != nil && t.Slot != "" && t.Gen > 0 && t.Result != "", "train-report needs --slot, --gen and --result")
+	case "train-cancel":
+		return need(r.Train != nil && r.Train.Raft != "", "train-cancel needs --raft")
 	}
 	return ""
 }

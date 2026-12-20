@@ -56,6 +56,7 @@ func approvalsOf(t *testing.T, r *rig) map[string]any {
 }
 
 func TestApprovalsAbsentSaysSo(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = filepath.Join(t.TempDir(), "approvals.json")
 	got := approvalsOf(t, r)
@@ -68,6 +69,7 @@ func TestApprovalsAbsentSaysSo(t *testing.T) {
 }
 
 func TestApprovalsServesTheFactsAndOnlyTheKnownFields(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, goodFacts)
 	got := approvalsOf(t, r)
@@ -102,6 +104,7 @@ func TestApprovalsServesTheFactsAndOnlyTheKnownFields(t *testing.T) {
 }
 
 func TestApprovalsUnreadableFileIsNamedNotServed(t *testing.T) {
+	t.Parallel()
 	for name, text := range map[string]string{"not json": "{", "wrong version": `{"version":3,"themes":[]}`, "no themes": `{"version":1}`} {
 		r := newRig(t, "", 0)
 		r.h.FactsPath = writeFacts(t, text)
@@ -116,6 +119,7 @@ func TestApprovalsUnreadableFileIsNamedNotServed(t *testing.T) {
 }
 
 func TestApprovalsRefusesALinkAndAHugeFile(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	dir := t.TempDir()
 	real := filepath.Join(dir, "real.json")
@@ -137,6 +141,7 @@ func TestApprovalsRefusesALinkAndAHugeFile(t *testing.T) {
 }
 
 func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, goodFacts)
 	if resp := r.get("/api/approvals", "evil.example:80", ""); resp.StatusCode != 403 {
@@ -152,6 +157,7 @@ func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
 // /api/setup is gated by a memory-only owner token minted on a clean human TTY + same-origin + Host + Sec-Fetch-Site
 // + Cache-Control: no-store, and configures setup/settings/models/webhook only (never approvals or rulings).
 func TestRoutesAreTheReviewedSet(t *testing.T) {
+	t.Parallel()
 	want := []string{"/", "/api/approvals", "/api/events", "/api/setup", "/api/state", "/api/themes", "/api/units", "/live.js"}
 	got := append([]string(nil), web.Routes...)
 	sort.Strings(got)
@@ -161,6 +167,7 @@ func TestRoutesAreTheReviewedSet(t *testing.T) {
 }
 
 func TestNoRouteOrMethodCanApprove(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, goodFacts)
 	for _, path := range []string{"/api/approve", "/api/approvals/approve", "/api/approvals/c0001", "/api/ruling", "/api/rulings", "/api/rework", "/api/send-back", "/api/apply"} {
@@ -182,6 +189,7 @@ func TestNoRouteOrMethodCanApprove(t *testing.T) {
 }
 
 func TestTheCoreHasNoApproveOp(t *testing.T) {
+	t.Parallel()
 	core := live.New(live.Config{})
 	for _, op := range []string{"approve", "approval", "ruling", "rework", "apply", "send-back"} {
 		rep := core.Do(live.Request{Op: op, Proto: live.Proto, Unit: "c0001"})
@@ -193,6 +201,8 @@ func TestTheCoreHasNoApproveOp(t *testing.T) {
 
 // No Go source of the daemon names an operation that records an approval: a new one must be argued here first.
 func TestNoGoSourceRecordsAnApproval(t *testing.T) {
+	t.Parallel()
+	// affected: module (internal/modtest TestNoGoSourceRecordsAnApproval)
 	root := filepath.Join("..", "..")
 	banned := []string{`"approve"`, `"/api/approve`, `"ruling"`, `"rework"`, `approve --apply`, `os/exec`}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -232,6 +242,7 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 
 // A named pipe in place of the facts file must not hang the request (f0437 review 5).
 func TestApprovalsFifoDoesNotHang(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	p := filepath.Join(t.TempDir(), "approvals.json")
 	if err := syscall.Mkfifo(p, 0o644); err != nil {
@@ -252,6 +263,7 @@ func TestApprovalsFifoDoesNotHang(t *testing.T) {
 
 // Lune's JSON encoder writes an empty table as {}: a real facts file holds {} for a ticket with no guesses, and for no themes.
 func TestApprovalsReadsTheEnginesEmptyLists(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, `{"version":1,"at":1,"run":"","scope":"","themes":{}}`)
 	if got := approvalsOf(t, r); got["state"] != "ok" {
@@ -270,6 +282,7 @@ func TestApprovalsReadsTheEnginesEmptyLists(t *testing.T) {
 const engineEmptyGuesses = `{"at":5,"run":"20261122T010203Z-a1b2","scope":"","themes":[{"id":"alpha","purpose":"first","rafts":[{"id":"R0001","single":false,"tickets":[{"design":{},"guesses":{},"hash":"0123","id":"c0001","idea":{"problem":"P","solution":"S"},"links":{},"place":"origin/main","reviews":{},"title":"T","why":"w"}],"title":"Raft"}],"title":"Alpha"}],"version":1}`
 
 func TestEngineEmptyListFixture(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, engineEmptyGuesses)
 	got := approvalsOf(t, r)
@@ -307,8 +320,10 @@ func factsWith(field, val string) string {
 }
 
 func TestEveryFactsListTakesAnEmptyObjectAndRefusesAFullOne(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"themes", "rafts", "tickets", "design", "extra", "fenced", "guesses", "reviews"} {
 		t.Run(field+" empty object", func(t *testing.T) {
+			t.Parallel()
 			r := newRig(t, "", 0)
 			r.h.FactsPath = writeFacts(t, factsWith(field, "{}"))
 			got := approvalsOf(t, r)
@@ -317,6 +332,7 @@ func TestEveryFactsListTakesAnEmptyObjectAndRefusesAFullOne(t *testing.T) {
 			}
 		})
 		t.Run(field+" full object", func(t *testing.T) {
+			t.Parallel()
 			r := newRig(t, "", 0)
 			r.h.FactsPath = writeFacts(t, factsWith(field, `{"a":1}`))
 			got := approvalsOf(t, r)
@@ -328,6 +344,7 @@ func TestEveryFactsListTakesAnEmptyObjectAndRefusesAFullOne(t *testing.T) {
 }
 
 func TestEmptyListsAreWrittenAsArrays(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, engineEmptyGuesses)
 	resp := r.get("/api/approvals", r.host, "")
@@ -345,6 +362,7 @@ func TestEmptyListsAreWrittenAsArrays(t *testing.T) {
 }
 
 func TestEmptyThemesObjectIsOkWithNoThemes(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, `{"version":1,"themes":{}}`)
 	resp := r.get("/api/approvals", r.host, "")
@@ -356,6 +374,7 @@ func TestEmptyThemesObjectIsOkWithNoThemes(t *testing.T) {
 
 // A list key missing from the file (the only way a list is nil) is served as [], never null.
 func TestApprovalsMissingListsAreServedAsEmptyArrays(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, `{"version":1,"themes":[{"id":"a","title":"A","purpose":"","rafts":[{"id":"R1","title":"R"}]},{"id":"b","title":"B","purpose":""}]}`)
 	body := readAll(r.get("/api/approvals", r.host, ""))
@@ -381,6 +400,7 @@ func TestApprovalsMissingListsAreServedAsEmptyArrays(t *testing.T) {
 
 // f0437: a raft names every theme it belongs to and a theme its project, so a filter by theme can count what the overview counts.
 func TestApprovalsServesProjectAndRaftThemes(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, `{"version":1,"at":1,"run":"","scope":"","themes":[{"id":"a","project":"z-nile","title":"a","purpose":"","rafts":[{"id":"R1","title":"R","themes":["a","b"],"tickets":[]}]}]}`)
 	got := approvalsOf(t, r)
@@ -396,6 +416,7 @@ func TestApprovalsServesProjectAndRaftThemes(t *testing.T) {
 // f0437 step 6 (G40, G41): the walk carries every section whole: Acceptance criteria and Test plan arrive as `extra`, and the
 // count of template comments the engine dropped as `comments`. A field the struct lacks would be dropped by the decoder.
 func TestApprovalsServesExtraAndComments(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	big := strings.Repeat("x", 300000) // far past the old 1,500-character clip: passed on whole
 	r.h.FactsPath = writeFacts(t, `{"version":1,"themes":[{"id":"a","title":"A","purpose":"","rafts":[{"id":"R1","title":"R","tickets":[{"id":"c1","title":"T","design":[],"extra":[{"heading":"Acceptance criteria","text":"`+big+`"},{"heading":"Test plan","text":"TP"}],"comments":3,"guesses":[],"reviews":[]}]}]}]}`)
@@ -415,6 +436,7 @@ func TestApprovalsServesExtraAndComments(t *testing.T) {
 
 // an older facts file has neither field: they are served as an empty list and zero, never null
 func TestApprovalsOldFactsHaveNoExtra(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, goodFacts)
 	got := approvalsOf(t, r)
@@ -431,6 +453,7 @@ func TestApprovalsOldFactsHaveNoExtra(t *testing.T) {
 // the engine, this test serves them through the reader exactly as the daemon does, and the page's renderer runs over what was
 // served. Skipped unless ZN_REAL_FACTS names the file, so the gate never reads the real tracker.
 func TestRealFactsChain(t *testing.T) {
+	t.Parallel()
 	in, out := os.Getenv("ZN_REAL_FACTS"), os.Getenv("ZN_REAL_SERVED")
 	if in == "" || out == "" {
 		t.Skip("one-time real-data proof: set ZN_REAL_FACTS and ZN_REAL_SERVED (tests/chain/walk-chain.sh does)")
@@ -454,6 +477,7 @@ func TestRealFactsChain(t *testing.T) {
 // review F4: the facts are version 2 now (whole sections); version 1 files are still read, and the version is passed on so the
 // page can say a file was made by an older engine. A version this daemon does not know says what it reads and what to do.
 func TestApprovalsAcceptsVersionsOneAndTwoAndPassesTheVersionOn(t *testing.T) {
+	t.Parallel()
 	for _, v := range []string{"1", "2"} {
 		r := newRig(t, "", 0)
 		r.h.FactsPath = writeFacts(t, `{"version":`+v+`,"at":1,"run":"r","scope":"","themes":[]}`)
@@ -473,6 +497,7 @@ func TestApprovalsAcceptsVersionsOneAndTwoAndPassesTheVersionOn(t *testing.T) {
 
 // review F6: a section that the contract ends at a heading inside a code block is reported by the engine and passed on
 func TestApprovalsServesFencedSections(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, `{"version":2,"themes":[{"id":"a","title":"A","purpose":"","rafts":[{"id":"R1","title":"R","tickets":[{"id":"c1","title":"T","fenced":[{"heading":"Design","lines":71}],"secret":1}]}]}]}`)
 	got := approvalsOf(t, r)
@@ -484,6 +509,7 @@ func TestApprovalsServesFencedSections(t *testing.T) {
 }
 
 func TestCollectWaitingApprovalsAndQuestions(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ap := filepath.Join(dir, "approvals.json")
 	th := filepath.Join(dir, "themes.json")
@@ -526,6 +552,7 @@ func TestCollectWaitingApprovalsAndQuestions(t *testing.T) {
 }
 
 func TestCollectWaitingRejectsEmptyAndControlChars(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ap := filepath.Join(dir, "approvals.json")
 	th := filepath.Join(dir, "themes.json")
@@ -548,6 +575,7 @@ func TestCollectWaitingRejectsEmptyAndControlChars(t *testing.T) {
 }
 
 func TestCollectWaitingAbsentOrUnreadable(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	got := web.CollectWaiting(filepath.Join(dir, "missing-ap.json"), filepath.Join(dir, "missing-th.json"))
 	if len(got) != 0 {

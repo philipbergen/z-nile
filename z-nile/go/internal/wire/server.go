@@ -63,6 +63,27 @@ type Server struct {
 	// it cannot leave its jail by asking the daemon to run a command (final-review-001 F2). The real daemon sets it;
 	// empty turns the challenge off (a test's bare server).
 	PoolChallengeDir string
+	// IndexList serves the hot `index-list` RPC from RAM.
+	IndexList func(ctx context.Context, r live.Request) live.Reply
+	// IndexStatus serves the hot `index-status` RPC from RAM.
+	IndexStatus func(ctx context.Context, r live.Request) live.Reply
+	// IndexWork serves the hot `index-work` RPC from RAM.
+	IndexWork func(ctx context.Context, r live.Request) live.Reply
+	// IndexSnapshot serves the `index-snapshot` diagnostics RPC.
+	IndexSnapshot func(ctx context.Context) live.Reply
+	// BusSync triggers an immediate bounded state bus synchronization pass.
+	BusSync func(ctx context.Context, channel string) live.Reply
+	// IndexMeta returns optional index and bus metadata attached to the `status` reply.
+	IndexMeta func() (indexInfo map[string]any, busInfo map[string]any)
+	// TrainEnqueue joins the merge train and streams the owner's lines with send until the slot ends; ctx ends when the
+	// owner hangs up. A refusal is one reply it sends itself. Nil: this daemon has no train.
+	TrainEnqueue func(ctx context.Context, r live.Request, send func(any) error) error
+	// TrainReport takes an owner's report to its slot.
+	TrainReport func(r live.Request) live.Reply
+	// TrainStatus is the train's snapshot.
+	TrainStatus func(r live.Request) live.Reply
+	// TrainCancel ends a raft's slot canceled.
+	TrainCancel func(r live.Request) live.Reply
 
 	open  atomic.Int64
 	mu    sync.Mutex
@@ -258,6 +279,11 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	switch r.Op {
+	case "train-enqueue":
+		go func() { // owner: this handler; ends when the connection closes
+			io.Copy(io.Discard, c)
+			cancel()
+		}()
 	case "wait", "events":
 		if rep := s.Core.Check(r); rep != nil {
 			send(c, rep)
@@ -345,6 +371,73 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			url += "#t=" + tok
 		}
 		send(c, live.Reply{"ok": true, "seq": s.Core.Seq(), "addr": addr, "url": url})
+	case "index-list":
+		if s.IndexList == nil {
+			s.refuse(c, "unavailable", "this daemon has no hot tracker index")
+			return
+		}
+		rep := s.IndexList(cctx, r)
+		if rep["seq"] == nil {
+			rep["seq"] = s.Core.Seq()
+		}
+		send(c, rep)
+	case "index-status":
+		if s.IndexStatus == nil {
+			s.refuse(c, "unavailable", "this daemon has no hot tracker index")
+			return
+		}
+		rep := s.IndexStatus(cctx, r)
+		if rep["seq"] == nil {
+			rep["seq"] = s.Core.Seq()
+		}
+		send(c, rep)
+	case "index-work":
+		if s.IndexWork == nil {
+			s.refuse(c, "unavailable", "this daemon has no hot tracker index")
+			return
+		}
+		rep := s.IndexWork(cctx, r)
+		if rep["seq"] == nil {
+			rep["seq"] = s.Core.Seq()
+		}
+		send(c, rep)
+	case "index-snapshot":
+		if s.IndexSnapshot == nil {
+			s.refuse(c, "unavailable", "this daemon has no hot tracker index")
+			return
+		}
+		rep := s.IndexSnapshot(cctx)
+		if rep["seq"] == nil {
+			rep["seq"] = s.Core.Seq()
+		}
+		send(c, rep)
+	case "bus-sync":
+		if s.BusSync == nil {
+			s.refuse(c, "unavailable", "this daemon has no operational state bus")
+			return
+		}
+		rep := s.BusSync(cctx, r.Channel)
+		if rep["seq"] == nil {
+			rep["seq"] = s.Core.Seq()
+		}
+		send(c, rep)
+	case "train-enqueue":
+		if s.TrainEnqueue == nil {
+			s.refuse(c, "unavailable", "this daemon has no merge train (a named state folder serves one only with --repo-root)")
+			return
+		}
+		_ = s.TrainEnqueue(cctx, r, func(v any) error { return sendStream(c, v) })
+	case "train-report", "train-status", "train-cancel":
+		fn := map[string]func(live.Request) live.Reply{"train-report": s.TrainReport, "train-status": s.TrainStatus, "train-cancel": s.TrainCancel}[r.Op]
+		if fn == nil {
+			s.refuse(c, "unavailable", "this daemon has no merge train (a named state folder serves one only with --repo-root)")
+			return
+		}
+		rep := fn(r)
+		if rep["seq"] == nil {
+			rep["seq"] = s.Core.Seq()
+		}
+		send(c, rep)
 	case "shutdown":
 		_ = send(c, live.Reply{"ok": true, "seq": s.Core.Seq()}) // shut down even if nobody hears the answer
 		if s.Shutdown != nil {
@@ -357,6 +450,15 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			rep["uptime"] = time.Since(s.Started).Seconds()
 			rep["dir"], rep["socket"] = s.Dir, s.SockPath
 			rep["repaired"], rep["skipped"] = s.Repaired, s.Skipped
+			if s.IndexMeta != nil {
+				idxInfo, busInfo := s.IndexMeta()
+				if idxInfo != nil {
+					rep["index"] = idxInfo
+				}
+				if busInfo != nil {
+					rep["bus"] = busInfo
+				}
+			}
 		}
 		if err := send(c, rep); err != nil {
 			return // the client went away; the op is done and every op can be repeated

@@ -21,6 +21,7 @@ import (
 const (
 	slowRed  = "slow-tier-red"
 	suiteRed = "suite-red"
+	mapMiss  = "watch-map-miss"
 	// ranWith tells a defect's reader why the command it names carries the override.
 	ranWith = "The net ran it with ZN_LUAU_SPECS=run: without it the gate reports z-nile's unchanged suite specs " +
 		"SKIP while they are suspended (origin/main:z-nile/settings.toml)."
@@ -28,35 +29,50 @@ const (
 
 var (
 	itemIDRe       = regexp.MustCompile(`/([fdcR]\d{4})/`)
-	notSlugRe      = regexp.MustCompile(`[^a-z0-9]+`)
 	counterPhrase  = regexp.MustCompile(`^issue \d+ (\S+)`)
 	defaultCounter = "issue 1 watch-net\nraft 1 watch-net\n"
 )
+
+type missEntry struct {
+	spec    string
+	sources []string
+}
 
 // defect is what the net writes of a failure it found.
 type defect struct {
 	slug, title, problem, nonGoals, solution, design, touched, criterion, plan string
 	checkName                                                                  string // of check.sh's one check, after "AC1: "
+	itemType, idPrefix, tributary, checkCmd                                    string
+	touchedList                                                                []string
 }
 
-// missDefect is a spec whose watch file did not name the sources that broke it.
-func missDefect(spec, commit string, sources []string) defect {
-	slug := strings.Trim(notSlugRe.ReplaceAllString(strings.ToLower(spec), "-"), "-")
-	if len(slug) > 48 {
-		slug = strings.TrimRight(slug[:48], "-")
+// missChore summarizes every failing spec whose watch file did not name the sources that broke it.
+func missChore(entries []missEntry, commit string) defect {
+	var bullets []string
+	var touched []string
+	seen := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		bullets = append(bullets, fmt.Sprintf("- %s (added: %s)", e.spec, strings.Join(e.sources, ", ")))
+		if !seen[e.spec] {
+			seen[e.spec] = true
+			touched = append(touched, e.spec)
+		}
 	}
 	return defect{
-		slug:  "watch-miss-" + slug,
-		title: "Watch map missed " + spec,
-		problem: fmt.Sprintf("%s failed on %s and its watch file did not name that change's source files (%s).\n"+
-			"The watch-net run added those files to the watch file.", spec, commit, strings.Join(sources, ", ")),
-		nonGoals:  "Rewriting the selector.",
-		solution:  "The watch file now names the source files of the change that broke the test.",
-		design:    "No code change beyond the watch file this run already wrote.",
-		touched:   spec,
-		criterion: fmt.Sprintf("%s's watch file names the source files of %s.", spec, commit),
-		plan:      "The failing spec, re-run after the watch file lists the change.",
-		checkName: "the watch file names the missed source files",
+		itemType:    "chore",
+		idPrefix:    "c",
+		tributary:   "gate",
+		slug:        mapMiss,
+		title:       "Watch map missed source files",
+		problem:     fmt.Sprintf("On %s, failing specs ran without the landed source files in their watch files:\n%s", commit, strings.Join(bullets, "\n")),
+		nonGoals:    "Rewriting the selector.",
+		solution:    "Each named watch file now lists the source files of the change that broke the test; verify the watch map covers these specs and keep watch-check green.",
+		design:      "No code change beyond the watch files this run already wrote.",
+		touchedList: touched,
+		criterion:   "Every watch file in the repository is sound (./zn watch-check passes).",
+		plan:        "`$ZN_ROOT/zn watch-check`.",
+		checkName:   "every watch file is sound",
+		checkCmd:    "\"$ZN_ROOT/zn\" watch-check",
 	}
 }
 
@@ -99,27 +115,50 @@ func suiteDefect(specs []string, commit string) defect {
 }
 
 func (d defect) doc(id, today string) string {
-	return strings.Join([]string{
-		"---", "id: " + id, "type: defect", "title: " + d.title, "slug: " + d.slug, "raft: ", "depends_on: []", "emergent: false",
-		"design: draft", "created: " + today, "status: backlog", "---", "",
-		"# " + id + ": " + d.title, "",
+	typ := d.itemType
+	if typ == "" {
+		typ = "defect"
+	}
+	header := []string{"---", "id: " + id, "type: " + typ, "title: " + d.title, "slug: " + d.slug, "raft: ", "depends_on: []"}
+	if d.tributary != "" {
+		header = append(header, "tributary: "+d.tributary)
+	}
+	header = append(header, "emergent: false", "design: draft", "created: "+today, "status: backlog", "---", "")
+	touched := d.touchedList
+	if len(touched) == 0 {
+		touched = []string{d.touched}
+	}
+	var touchedLines []string
+	for _, p := range touched {
+		touchedLines = append(touchedLines, "- `"+p+"`")
+	}
+	lines := append(header,
+		"# "+id+": "+d.title, "",
 		"## Problem", d.problem, "",
 		"## Non-goals", d.nonGoals, "",
 		"## Solution", d.solution, "",
 		"## Design", d.design, "",
-		"### Touched modules", "- `" + d.touched + "`", "",
+		"### Touched modules",
+	)
+	lines = append(lines, touchedLines...)
+	lines = append(lines, "",
 		"## Acceptance criteria", "",
-		"### Checked", "AC1: " + d.criterion, "",
+		"### Checked", "AC1: "+d.criterion, "",
 		"### Judged", "",
 		"### Observed", "",
 		"## Test plan", d.plan, "",
-	}, "\n")
+	)
+	return strings.Join(lines, "\n")
 }
 
 func (d defect) check() string {
+	cmd := d.checkCmd
+	if cmd == "" {
+		cmd = "true"
+	}
 	return "#!/usr/bin/env bash\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd -P)\"\n" +
 		"source \"$(git -C \"$HERE\" rev-parse --show-toplevel)/z-nile/lib/ac.sh\"\n" +
-		"check \"AC1: " + d.checkName + "\" true\nfinish\n"
+		"check \"AC1: " + d.checkName + "\" " + cmd + "\nfinish\n"
 }
 
 // IsOpenDefect reports whether the defect document at path is open: neither done or retired, nor closed as won't do.
@@ -136,19 +175,29 @@ func docsNaming(ctx context.Context, r repo, slug string) []string {
 	return linesOf(out)
 }
 
-// openDefect reports whether a defect with this slug is open. A document that only quotes the slug, in a design or a review, is none.
-func openDefect(ctx context.Context, r repo, slug string) bool {
+// openItem reports whether an item of itemType with this slug is open. A document that only quotes the slug, in a design or a review, is none.
+func openItem(ctx context.Context, r repo, itemType, slug string) bool {
 	for _, rel := range docsNaming(ctx, r, slug) {
 		raw, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(rel)))
 		if err != nil {
 			continue
 		}
 		front := cli.LenientFront(string(raw))
-		if front["type"] == "defect" && front["slug"] == slug && IsOpenDefect(rel, string(raw)) {
+		if front["type"] == itemType && front["slug"] == slug && IsOpenDefect(rel, string(raw)) {
 			return true
 		}
 	}
 	return false
+}
+
+// openDefect reports whether a defect with this slug is open.
+func openDefect(ctx context.Context, r repo, slug string) bool {
+	return openItem(ctx, r, "defect", slug)
+}
+
+// openChore reports whether a chore with this slug is open.
+func openChore(ctx context.Context, r repo, slug string) bool {
+	return openItem(ctx, r, "chore", slug)
 }
 
 // write adds the defect to z-nile's tracker in the worktree, under the next free number, and raises the counter.
@@ -186,7 +235,11 @@ func (n *net) write(ctx context.Context, d defect) error {
 		}
 	}
 	number := stateutil.NextFreeID("issue", counter, used)
-	id := store.FormatID("d", number)
+	prefix := d.idPrefix
+	if prefix == "" {
+		prefix = "d"
+	}
+	id := store.FormatID(prefix, number)
 	root := ".trackers/z-nile"
 	if p, ok := reg.Named("z-nile"); ok {
 		root = p.Root

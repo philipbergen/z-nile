@@ -6,6 +6,7 @@ import (
 )
 
 func TestNoPassLine(t *testing.T) {
+	t.Parallel()
 	const day, limit = 1796000000, 24 * 3600
 	if got := NoPassLine(day, day+limit, limit); got != "" {
 		t.Errorf("a pass at the limit is stale: %q", got)
@@ -21,6 +22,7 @@ func TestNoPassLine(t *testing.T) {
 }
 
 func TestPassLogs(t *testing.T) {
+	t.Parallel()
 	at, sha, ok := LastPass("30\tcc\twatch-net: the suite passed again\n20\tbb\twatch-net: the suite passed\n10\taa\twatch-net: the suite passed\n")
 	if !ok || at != 20 || sha != "bb" {
 		t.Errorf("last pass = %d %q %v", at, sha, ok)
@@ -36,6 +38,7 @@ func TestPassLogs(t *testing.T) {
 }
 
 func TestNetLock(t *testing.T) {
+	t.Parallel()
 	text := LockText(12, "Sun Dec 13")
 	if held, ok := ParseLock(text); !ok || held.PID != 12 || held.Start != "Sun Dec 13" {
 		t.Errorf("lock = %+v %v", held, ok)
@@ -46,6 +49,7 @@ func TestNetLock(t *testing.T) {
 }
 
 func TestAgain(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		requested   bool
 		round, left int
@@ -58,6 +62,7 @@ func TestAgain(t *testing.T) {
 }
 
 func TestStartState(t *testing.T) {
+	t.Parallel()
 	code := 0
 	for _, c := range []struct {
 		ready bool
@@ -72,6 +77,7 @@ func TestStartState(t *testing.T) {
 }
 
 func TestStepKick(t *testing.T) {
+	t.Parallel()
 	for _, env := range []map[string]string{{"ZN_DISPATCH": "1"}, {"ZN_PUBLISH_BROKER": "/b"}} {
 		if StepKick(env) == "" {
 			t.Errorf("a kick under %v is let through", env)
@@ -84,6 +90,7 @@ func TestStepKick(t *testing.T) {
 
 // The exempt list is read whole or not at all: ids in order, each once.
 func TestParseExempt(t *testing.T) {
+	t.Parallel()
 	if list, ok := ParseExempt("# ids\nc0001\r\n\nc0002\n"); !ok || len(list) != 2 || !list["c0001"] {
 		t.Errorf("a sound list: %v %v", list, ok)
 	}

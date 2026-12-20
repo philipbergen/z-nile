@@ -18,6 +18,25 @@ const (
 	finding  = "# Review\n\n## Findings\n- F1 (high): the limit is not checked.\n\n## Verdict\nrevise\n"
 )
 
+// pathWithoutClaude is /usr/bin with claude left out, so a host that installs claude there still looks uninstalled.
+func pathWithoutClaude(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	entries, err := os.ReadDir("/usr/bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() == "claude" {
+			continue
+		}
+		if err := os.Symlink(filepath.Join("/usr/bin", e.Name()), filepath.Join(dir, e.Name())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
 // author makes a worktree for an author whose item is reviewed.
 func (r *rig) author(name string) string {
 	r.t.Helper()
@@ -37,10 +56,6 @@ func (r *rig) writes(text string) {
 func TestStepOutcomes(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, nil)
-	design := func(code int, words ...string) {
-		t.Helper()
-		r.expect(r.run("z-design", "c0010", "--cli", "claude"), code, words...)
-	}
 	for _, c := range []struct {
 		outcome, detail string
 		code            int
@@ -54,14 +69,17 @@ func TestStepOutcomes(t *testing.T) {
 		{"stalled", "60 s", 1, "stalled (60 s)"},
 		{"stopped", "asked", 1, "stopped (asked)"},
 	} {
-		r.drove = nil
-		r.drive = func(modelstep.RunRequest) modelstep.RunResult {
-			return ended(modelstep.RunOutcome(c.outcome), c.detail, 100)
-		}
-		design(c.code, c.say)
-		if st := r.state("c0010"); len(r.drove) != 1 || st.Outcome != c.outcome || *st.Tokens != 100 || st.Run != nil || st.Mode != modeStep {
-			t.Errorf("%s: %d starts, the state %+v", c.outcome, len(r.drove), st)
-		}
+		t.Run(c.outcome, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t, nil) // each outcome on its own copy of the rig (f0615 L2)
+			r.drive = func(modelstep.RunRequest) modelstep.RunResult {
+				return ended(modelstep.RunOutcome(c.outcome), c.detail, 100)
+			}
+			r.expect(r.run("z-design", "c0010", "--cli", "claude"), c.code, c.say)
+			if st := r.state("c0010"); len(r.drove) != 1 || st.Outcome != c.outcome || *st.Tokens != 100 || st.Run != nil || st.Mode != modeStep {
+				t.Errorf("%s: %d starts, the state %+v", c.outcome, len(r.drove), st)
+			}
+		})
 	}
 
 	// what stops a step before its CLI starts
@@ -75,7 +93,8 @@ func TestStepOutcomes(t *testing.T) {
 		r.write(outside+"/claude", "#!/bin/sh\nexit 0\n")
 		r.expect(r.in(r.main, []string{"PATH=" + outside + ":/usr/bin:/bin"}, "z-design", "c0010", "--cli", "claude"), 1, "only a CLI under this checkout's .cache may start")
 	}
-	r.expect(r.in(r.main, []string{"PATH=/usr/bin:/bin"}, "z-design", "c0010", "--cli", "claude"), 1, "claude is not installed")
+	// /usr/bin is not "no claude": a machine with claude installed there must still take the missing-CLI path.
+	r.expect(r.in(r.main, []string{"PATH=" + pathWithoutClaude(t)}, "z-design", "c0010", "--cli", "claude"), 1, "claude is not installed")
 	// grok lists its models, and not the one this step needs
 	r.write(r.main+"/.cache/bin/grok", "#!/bin/sh\necho '  - grok-other'\n")
 	r.expect(r.run("new", "fix it", "--cli", "grok"), 1, "dispatch: live model preflight failed for grok")
@@ -84,23 +103,30 @@ func TestStepOutcomes(t *testing.T) {
 	}
 	r.expect(r.run("z-design", "c0010", "--cli", "nothere"), 1, "--cli nothere is not a supported CLI (claude, ")
 	r.expect(r.run("zz-review", "c0010", "--cli", "claude", "--mode", "code"), 1, "mode")
-	r.expect(r.run("zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	// an item with no stage is reviewed in its author's worktree, never the main checkout (c0010's z-design above
+	// opened its stage, which a review from the main checkout files into: R0340 final-review-001 F3)
+	r.expect(r.run("zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	if said := r.run("zz-review", "c0010", "--cli", "claude", "--mode", "design"); strings.Contains(said.out, "not the main checkout") {
+		t.Errorf("a staged item's review was refused in the main checkout:\n%s", said.out)
+	}
 	// Symlink and relative path pointing to the main checkout must also be refused by zz-review.
 	mainLink := filepath.Join(t.TempDir(), "main-link")
 	if err := os.Symlink(r.main, mainLink); err != nil {
 		t.Fatal(err)
 	}
-	r.expect(r.in(mainLink, nil, "zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	r.expect(r.in(mainLink, nil, "zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	// affected: local (a path relative to the rig's own checkout; nothing outside the package is read)
 	if wd, err := os.Getwd(); err == nil {
 		if rel, err := filepath.Rel(wd, r.main); err == nil {
-			r.expect(r.in(rel, nil, "zz-review", "c0010", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+			r.expect(r.in(rel, nil, "zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
 		}
 	}
 	r.expect(r.run("z-nope", "c0010"), 1, "z-nope")
 	r.expect(r.run("c0999"), 1, "c0999")
 
 	r.write(r.base+"/zn.log.no-worktree", "")
-	if got := r.run("z-design", "c0011", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "./zn worktree prep-item-c0011: no worktree today") {
+	// a design works in its stage (f0618); a code step still makes its worktree
+	if got := r.run("z-run", "R0013", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "./zn worktree R0013: no worktree today") {
 		t.Errorf("no worktree: %+v", got)
 	}
 }
@@ -268,7 +294,7 @@ func TestQuestionsAndRetry(t *testing.T) {
 	if err := save(st); err != nil {
 		t.Fatal(err)
 	}
-	doc := st.Worktree + "/" + items + "c0010/c0010.md"
+	doc := r.main + "/.cache/plumbing/c0010/" + items + "c0010/c0010.md" // a design's text is in its stage (f0618)
 	r.write(doc, strings.Replace(r.read(doc), "## Open to the human\nnone", "## Open to the human\n- F2: it is slow. Answer: no. Decision: is that fine?", 1))
 	starts := len(r.drove)
 	r.expect(r.run("c0010", "--cli", "claude"), 3, "F2")
@@ -536,7 +562,7 @@ func TestAutoMerge(t *testing.T) {
 			t.Fatal(err)
 		}
 		head := r.change("origin/main", files)
-		r.git(r.other, "push", "-q", "origin", "HEAD:refs/pull/7/head")
+		r.git(r.other, "push", "-q", "origin", head+":refs/pull/7/head")
 		return r, head
 	}
 	view := func(r *rig, head, more string) {
@@ -613,9 +639,117 @@ printf '{"number":7,"state":"MERGED","mergeCommit":{"oid":"%%s"}}' $new > %s/vie
 			rafts + "active/R0013/R0013.md": raftDoc("R0013", "active-sunny-heron-crimson", "c0012"), items + "active/c0012/c0012.md": issueDoc("c0012", "active-jolly-indigo-mellow", "R0013", "ready")})
 		r.onGitHub()
 		view(r, strings.Repeat("a", 40), green)
-		r.expect(r.run("R0013", "--cli", "claude"), 4, "stop: ")
+		r.expect(r.run("R0013", "--cli", "claude"), 4, "stop: ", "human")
+		if log := r.read(r.gh + "/log"); strings.Contains(log, "pr merge") || !strings.Contains(log, "pr view R0013/1/c0012 ") {
+			t.Errorf("a run's pull request is its top layer's, and is never merged on GitHub:\n%s", log)
+		}
+	})
+}
+
+const runLayer = "R0013/1/c0012"
+
+// runGateRig is a rig whose raft R0013 is active, delivered by z-code (state.json), with auto_merge naming run, its top
+// layer pushed and held by the worktree .worktree/R0013, and GitHub reporting that layer's draft pull request #7 at its tip.
+// The worktree's ./zn notes every call; a pinned done runs $ZN_LOG.bind when it is there, then fails, or outlives the limit
+// when $ZN_LOG.hang is there.
+func runGateRig(t *testing.T) (*rig, string) {
+	t.Helper()
+	const layer = runLayer
+	models := strings.Replace(modelsText, `["prep"]`, `["prep", "raft", "run"]`, 1)
+	r := newRig(t, map[string]string{".models.toml": models,
+		rafts + "R0013/R0013.md": "-", rafts + "R0013/check.sh": "-", items + "c0012/c0012.md": "-", items + "c0012/check.sh": "-",
+		rafts + "active/R0013/R0013.md": raftDoc("R0013", "active-sunny-heron-crimson", "c0012"), items + "active/c0012/c0012.md": issueDoc("c0012", "active-jolly-indigo-mellow", "R0013", "ready")})
+	r.landLimit = 10 * time.Second                                                         // only a done told to hang ($ZN_LOG.hang) waits it out
+	r.environ = modelstep.WithEnv(r.environ, map[string]string{"ZN_BOUNDED_DEADLINE": ""}) // the test's own ./zn run marker; the landing adds none
+	wt := r.main + "/.worktree/R0013"
+	r.git(r.main, "worktree", "add", "-q", "-b", layer, wt, "origin/main")
+	r.git(wt, "commit", "-q", "--allow-empty", "-m", "the layer's work")
+	r.git(wt, "push", "-q", "origin", layer)
+	head := r.git(wt, "rev-parse", "HEAD")
+	// this worktree's ./zn: a pinned done runs $ZN_LOG.bind when it is there and says its last line, then outlives the limit when
+	// $ZN_LOG.hang is there and fails at once otherwise; any other call succeeds
+	r.write(wt+"/zn", "#!/bin/sh\necho \"$* dispatch=${ZN_DISPATCH:-}${ZN_BOUNDED_DEADLINE:+ deadline}\" >> \"$ZN_LOG\"\n"+
+		"if [ \"$1 $3\" = \"done --match-head\" ]; then\n  [ ! -f \"$ZN_LOG.bind\" ] || sh \"$ZN_LOG.bind\" || exit 9\n  echo 'train: pushing'\n"+
+		"  [ ! -f \"$ZN_LOG.hang\" ] || exec sleep 60\n  exit 1\nfi\n")
+	r.onGitHub()
+	r.git(wt, "config", "url."+r.origin+".insteadOf", "https://github.com/someone/something.git")
+	r.write(r.gh+"/view", `{"number":7,"state":"OPEN","isDraft":true,"mergeable":"MERGEABLE","statusCheckRollup":[{"conclusion":"SUCCESS"}],"headRefOid":"`+head+`"}`)
+	st := blank("R0013", r.home("R0013")) // z-code delivered the raft and stopped at Phase 5
+	st.Mode, st.Step, st.Outcome = modeChain, "z-run", dispatch.OutcomeOK
+	st.History = []Attempt{{Step: "z-run", Outcome: dispatch.OutcomeOK}}
+	if err := save(st); err != nil {
+		t.Fatal(err)
+	}
+	return r, head
+}
+
+// f0619: the run PR is the top layer's that origin holds, also when that layer is an emergent member's, which the raft document's
+// issues: does not list.
+func TestRunGateEmergentTopLayer(t *testing.T) {
+	t.Parallel()
+	r, _ := runGateRig(t)
+	wt := r.main + "/.worktree/R0013"
+	r.git(wt, "switch", "-q", "-c", "R0013/2/d0020")
+	r.git(wt, "commit", "-q", "--allow-empty", "-m", "tracker: start R0013")
+	r.git(wt, "push", "-q", "origin", "R0013/2/d0020")
+	head := r.git(wt, "rev-parse", "HEAD")
+	r.write(r.gh+"/view", `{"number":8,"state":"OPEN","isDraft":true,"mergeable":"MERGEABLE","statusCheckRollup":[{"conclusion":"SUCCESS"}],"headRefOid":"`+head+`"}`)
+	r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "./zn done R0013 --match-head "+head+" did not land")
+	if log := r.read(r.gh + "/log"); !strings.Contains(log, "pr view R0013/2/d0020 ") || strings.Contains(log, "pr view "+runLayer+" ") {
+		t.Errorf("the run PR is the emergent top layer's:\n%s", log)
+	}
+	if log := r.read(r.znLog); !strings.Contains(log, "done R0013 --match-head "+head+" ") {
+		t.Errorf("the landing was not pinned to the top layer's head:\n%s", log)
+	}
+}
+
+// f0619: the dispatcher judges a run PR by its top layer on origin: a layer pushed past the head GitHub reports stops the
+// chain at the gate, naming the move, before any ./zn done starts.
+func TestRunGateLayerMoved(t *testing.T) {
+	t.Parallel()
+	r, head := runGateRig(t)
+	r.git(r.main+"/.worktree/R0013", "commit", "-q", "--allow-empty", "-m", "a later commit")
+	r.git(r.main+"/.worktree/R0013", "push", "-q", "origin", runLayer)
+	moved := r.git(r.main+"/.worktree/R0013", "rev-parse", "HEAD")
+	r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "a layer moved since the PR was judged: "+runLayer+" is "+moved+", the PR head "+head)
+	if log := r.read(r.znLog); strings.Contains(log, "done R0013") {
+		t.Errorf("./zn done ran for a moved layer:\n%s", log)
+	}
+}
+
+// f0619: a run lands at its gate only through ./zn done <R-id> --match-head <head> in the worktree on the top layer, under Deps.LandLimit.
+// Done's exit is never the answer: a raft bound on main after a failed done is finished with one more ./zn done, and a done the limit
+// stops with nothing bound stops at the gate, naming the limit and how to put the worktree back.
+func TestRunGateLandingLimit(t *testing.T) {
+	t.Parallel()
+	const layer = runLayer
+	t.Run("not bound: it stops at the gate", func(t *testing.T) {
+		t.Parallel()
+		r, head := runGateRig(t)
+		r.write(r.znLog+".hang", "")
+		before := r.git(r.origin, "rev-parse", "main")
+		r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "./zn done R0013 --match-head "+head+" did not land: ", "; main unchanged",
+			"it was stopped after 10s", "git -C "+r.main+"/.worktree/R0013 switch "+layer)
+		if log := r.read(r.znLog); !strings.Contains(log, "done R0013 --match-head "+head+" dispatch=\n") || strings.Contains(log, "done R0013 dispatch=") {
+			t.Errorf("the landing ran once, pinned, with ZN_DISPATCH cleared and no ZN_BOUNDED_DEADLINE (final-review-001 F2), and nothing finished it:\n%s", log)
+		}
+		if r.git(r.origin, "rev-parse", "main") != before || strings.Contains(r.read(r.gh+"/log"), "pr merge") {
+			t.Error("main moved, or the run was merged on GitHub")
+		}
+	})
+	t.Run("bound: it is finished", func(t *testing.T) {
+		t.Parallel()
+		r, head := runGateRig(t)
+		r.write(r.znLog+".bind", "cd '"+r.other+"' && git fetch -q origin && git checkout -q --detach origin/main && mkdir -p .trackers/z-nile/rafts/done && "+
+			"git mv .trackers/z-nile/rafts/active/R0013 .trackers/z-nile/rafts/done/R0013 && git commit -q -m 'R0013: bind R0013/1/c0012' && git push -q origin HEAD:main\n")
+		got := r.run("R0013", "--cli", "claude")
+		bind := r.git(r.origin, "rev-parse", "main")
+		r.expect(got, dispatch.ExitDone, "R0013 is bound on main as "+bind+" although ./zn done exited 1 (train: pushing): finishing it")
+		if log := r.read(r.znLog); !strings.Contains(log, "done R0013 --match-head "+head+" dispatch=\ndone R0013 dispatch=\n") {
+			t.Errorf("a bound raft is finished by one ./zn done R0013 after the pinned one:\n%s", log)
+		}
 		if strings.Contains(r.read(r.gh+"/log"), "pr merge") {
-			t.Error("a run's pull request was merged")
+			t.Error("the run was merged on GitHub")
 		}
 	})
 }
@@ -624,19 +758,26 @@ func TestSpendRows(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, map[string]string{items + "active/c0014/c0014.md": issueDoc("c0014", "active-quiet-lucky-otter", "", "ready"), items + "active/c0014/check.sh": checkText})
 	ledger := func(id string) string {
+		listed := strings.TrimSpace(r.git(r.main, "ls-tree", "-r", "--name-only", "refs/zn/state/spend", "items/"+id))
+		if listed == "" {
+			return ""
+		}
 		var all strings.Builder
-		files, _ := filepath.Glob(r.main + "/.worktree/zn-dispatch/" + items + id + "/spend*")
-		more, _ := filepath.Glob(r.main + "/.worktree/zn-dispatch/" + items + id + "/spend.d/*")
-		for _, f := range append(files, more...) {
-			all.WriteString(r.read(f))
+		for _, p := range strings.Split(listed, "\n") {
+			if p != "" {
+				all.WriteString(r.git(r.main, "show", "refs/zn/state/spend:"+p))
+			}
 		}
 		return all.String()
 	}
 	r.expect(r.run("z-design", "c0010", "--cli", "claude"), 0, "spend: c0010 prep 100 tokens claude-heavy-high")
+	if _, err := os.Stat(r.main + "/.worktree/zn-dispatch"); err == nil {
+		t.Error("expected zero .worktree/zn-dispatch created")
+	}
 	if row := ledger("c0010"); !strings.Contains(row, "claude-heavy-high") || !strings.Contains(row, "dispatch z-design") || !strings.Contains(row, "2.5") {
 		t.Errorf("the ledger: %q", row)
 	}
-	if said := r.git(r.main+"/.worktree/zn-dispatch", "log", "-1", "--format=%s", "--name-only"); !strings.HasPrefix(said, "tracker: spend c0010 prep") || strings.Contains(said, "c0011") {
+	if said := r.git(r.main, "log", "-1", "--format=%s", "--name-only", "refs/zn/state/spend"); !strings.HasPrefix(said, "tracker: spend c0010 prep") || strings.Contains(said, "c0011") {
 		t.Errorf("the commit: %s", said)
 	}
 
@@ -690,21 +831,17 @@ func TestFlushPending(t *testing.T) {
 	}
 
 	// a publish that fails puts everything back, and the row waits
-	tree := r.author("zn-dispatch")
-	r.write(tree+"/"+items+"c0010/spend.d", "a file where the ledger's folder goes\n")
+	spendLock := r.main + "/.git/refs/zn/state/spend.lock"
+	r.write(spendLock, "locked\n")
 	d := r.dispatcher()
 	need[string](t, "freshMain")(d.freshMain())
-	before := r.git(tree, "status", "--porcelain")
 	if err := d.flush(st); err != nil {
 		t.Fatal(err)
 	}
 	if len(st.Pending) != 2 || !strings.Contains(d.env.Stderr.(*strings.Builder).String(), "c0010's pending prep row still can't be written") {
 		t.Errorf("after a failed publish: %+v", st.Pending)
 	}
-	if after := r.git(tree, "status", "--porcelain"); after != before {
-		t.Errorf("a failed publish left %q, was %q", after, before)
-	}
-	if err := os.Remove(tree + "/" + items + "c0010/spend.d"); err != nil {
+	if err := os.Remove(spendLock); err != nil {
 		t.Fatal(err)
 	}
 
@@ -716,8 +853,11 @@ func TestFlushPending(t *testing.T) {
 	if got := strings.Count(d.env.Stdout.(*strings.Builder).String(), "(pending, now written)"); got != 2 {
 		t.Errorf("%d rows were written, want the item's own and the nested one's", got)
 	}
-	if n := r.git(tree, "rev-list", "--count", "origin/main..HEAD"); n != "2" {
-		t.Errorf("%s commits, want 2", n)
+	if _, err := os.Stat(r.main + "/.worktree/zn-dispatch"); err == nil {
+		t.Error("expected zero .worktree/zn-dispatch created")
+	}
+	if listed := strings.TrimSpace(r.git(r.main, "ls-tree", "-r", "--name-only", "refs/zn/state/spend", "items/c0010")); listed == "" {
+		t.Errorf("expected c0010 spend on refs/zn/state/spend")
 	}
 	if kept := r.state("c0010").Pending; len(kept) != 1 || kept[0].Phase != "deliver" {
 		t.Errorf("the item keeps %+v", kept)

@@ -301,13 +301,18 @@ func (f *fx) netLog() {
 // portReview is a review the dispatcher can file.
 const portReview = "# Review\n\n| # | Severity | Finding |\n|---|---|---|\n| F1 | med | The plan is thin |\n\nVerdict: changes required\n"
 
-// riskyDraft commits a risky draft of c0010 in its prep worktree and returns that folder, relative to the main checkout.
+// riskyDraft stages a risky draft of c0010 (f0618: a design works in its stage) and returns the stage's folder,
+// relative to the main checkout.
 func riskyDraft(f *fx) string {
 	f.t.Helper()
-	wt := f.worktree("prep-first-chore")
-	f.write(wt+"/"+portItems+"c0010/c0010.md", strings.Replace(portDoc("c0010", "First chore", "first-chore", "preparing-amber-walrus-copper", "draft", "tributary: stream"), "risk: normal", "risk: risky", 1))
-	f.git(wt, "commit", "-qam", "tracker: prep c0010 First chore")
-	return ".worktree/prep-first-chore"
+	f.zn(one("stage", "c0010", "--kind", "prep"))
+	f.write(f.main+"/.cache/plumbing/c0010/"+portItems+"c0010/c0010.md", strings.Replace(portDoc("c0010", "First chore", "first-chore", "preparing-amber-walrus-copper", "draft", "tributary: stream"), "risk: normal", "risk: risky", 1))
+	return ".cache/plumbing/c0010"
+}
+
+// staged runs zn in the main checkout with id's stage named, as a staged step's commands run (f0618).
+func (f *fx) staged(id string, args ...string) step {
+	return step{env: []string{"ZN_STAGE_DIR=" + f.main + "/.cache/plumbing/" + id, "ZN_STAGE_ROOT=" + f.main}, args: args}
 }
 
 // read is the text of a file of the fixture.
@@ -346,9 +351,20 @@ func readyRaft() map[string]string {
 }
 
 func dispatchCases() []portCase {
+	// a design edits its stage and lands it through the run's broker (f0618)
 	designScript := `set -ex
 ./zn status c0010 preparing
-git checkout -q -- .; git fetch -q origin; git merge -q --ff-only origin/main
+d="$ZN_STAGE_DIR/` + portItems + `c0010"
+sed -i.bak -e 's/^design: draft/design: ready/' "$d/c0010.md"; rm -f "$d/c0010.md.bak"
+mkdir -p "$d/acceptance"; echo '--!strict' > "$d/acceptance/ok.spec.luau"
+./zn status c0010 prepared
+./zn land --prep c0010 -m "tracker: prep c0010 First chore"
+`
+	// a design that opened its prep pull request before f0618, which the chain still gates
+	legacyScript := `set -ex
+./zn status c0010 preparing
+unset ZN_STAGE_DIR ZN_STAGE_ROOT
+git worktree add -q -b prep-first-chore .worktree/prep-first-chore origin/main; cd .worktree/prep-first-chore
 doc=` + portItems + `c0010/c0010.md
 sed -i.bak -e 's/^design: draft/design: ready/' "$doc"; rm -f "$doc.bak"
 mkdir -p ` + portItems + `c0010/acceptance; echo '--!strict' > ` + portItems + `c0010/acceptance/ok.spec.luau
@@ -360,6 +376,10 @@ git add -A; git commit -qm "tracker: prep c0010 First chore"; git push -q origin
 		f.write(f.fake+"/branch", "prep-first-chore\n")
 		f.write(f.fake+"/mode", mode)
 		f.write(f.fake+"/script.sh", designScript)
+	}
+	legacy := func(f *fx) {
+		worker(f, "script")
+		f.write(f.fake+"/script.sh", legacyScript)
 	}
 	state := func(f *fx, id string) {
 		f.show(".cache/dispatch/"+id+"/state.json", ".cache/dispatch/"+id+"/questions.md")
@@ -461,8 +481,8 @@ git add -A; git commit -qm "tracker: prep c0010 First chore"; git push -q origin
 		}},
 		{name: "dispatch/gate-refuses", run: func(f *fx) {
 			f.github()
-			worker(f, "script")
-			f.write(f.fake+"/script.sh", strings.Replace(designScript, "git add -A;", "echo '# stray' >> z-nile/lib/x.sh; git add -A;", 1))
+			legacy(f)
+			f.write(f.fake+"/script.sh", strings.Replace(legacyScript, "git add -A;", "echo '# stray' >> z-nile/lib/x.sh; git add -A;", 1))
 			f.zn(one("dispatch", "c0010", "--cli", "claude"))
 			f.remote()
 		}},
@@ -488,23 +508,23 @@ touch "$FAKE_DIR/nested"
 			f.write(f.fake+"/review.md", portReview)
 			f.zn(one("dispatch", "z-design", "c0010", "--cli", "claude"))
 			f.tail("../fakes/log", "nested: exit", 12)
-			f.showGit(wt, "status", "--short")
+			f.show(wt + "/" + portItems + "c0010/design-review-001.md")
 			f.showGit("", "for-each-ref", "--format=%(refname)", "refs/zn-dispatch")
 			state(f, "c0010")
 		}},
 		{name: "dispatch/unfilable-review", run: func(f *fx) {
 			wt := riskyDraft(f)
 			f.write(f.fake+"/mode", "ok") // no review.md at all
-			f.zn(within(wt, "dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "claude"))
+			f.zn(f.staged("c0010", "dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "claude"))
 			f.write(f.fake+"/mode", "script")
 			f.write(f.fake+"/script.sh", "printf 'It looks fine to me.\n' > \"$ZN_DISPATCH_DIR/review.md\"\n")
-			f.zn(within(wt, "dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "claude"))
+			f.zn(f.staged("c0010", "dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "claude"))
 			f.write(f.fake+"/script.sh", "cp \"$FAKE_DIR/review.md\" \"$ZN_DISPATCH_DIR/review.md\"; mkdir -p \"$ZN_DISPATCH_DIR/review.d\"; rm \"$ZN_DISPATCH_DIR/review.md\"; ln -s \"$FAKE_DIR/review.md\" \"$ZN_DISPATCH_DIR/review.md\"\n")
 			f.write(f.fake+"/review.md", portReview)
-			f.zn(within(wt, "dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "claude"))
-			f.zn(within(wt, "dispatch", "zz-review", "c0010", "--mode", "nope", "--cli", "claude"))
+			f.zn(f.staged("c0010", "dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "claude"))
+			f.zn(f.staged("c0010", "dispatch", "zz-review", "c0010", "--mode", "nope", "--cli", "claude"))
 			f.zn(one("dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "claude"))
-			f.showGit(wt, "status", "--short")
+			f.show(wt + "/" + portItems + "c0010/design-review-001.md")
 			state(f, "c0010")
 		}},
 		{name: "dispatch/other-review-modes", run: func(f *fx) {
@@ -531,15 +551,15 @@ touch "$FAKE_DIR/nested"
 		}},
 		{name: "dispatch/head-moved", run: func(f *fx) { // GitHub names another head than the one the pull request's ref holds
 			f.github()
-			worker(f, "script")
+			legacy(f)
 			f.write(f.fake+"/shown", strings.Repeat("1", 40)+"\n")
 			f.zn(one("dispatch", "c0010", "--cli", "claude"))
 			f.remote()
 		}},
 		{name: "dispatch/conflict", run: func(f *fx) {
 			f.github()
-			worker(f, "script")
-			f.write(f.fake+"/script.sh", designScript+`cd "$FAKE_DIR/../other"; git pull -q --ff-only
+			legacy(f)
+			f.write(f.fake+"/script.sh", legacyScript+`cd "$FAKE_DIR/../other"; git pull -q --ff-only
 sed -i.bak -e 's/^size: 40/size: 41/' -e 's/^design: draft/design: draft # x/' `+portItems+`c0010/c0010.md; rm -f `+portItems+`c0010/c0010.md.bak
 git commit -qam "main moves on"; git push -q origin HEAD:refs/heads/aside
 `)
@@ -588,12 +608,12 @@ git commit -qam "main moves on"; git push -q origin HEAD:refs/heads/aside
 			f.remote()
 		}},
 		{name: "dispatch/files-a-review", run: func(f *fx) {
-			riskyDraft(f)
+			wt := riskyDraft(f)
 			f.write(f.fake+"/mode", "script")
 			f.write(f.fake+"/script.sh", "printf '# Review\n\n| # | Severity | Finding |\n|---|---|---|\n| F1 | med | The plan is thin |\n\nVerdict: changes required\n' > \"$ZN_DISPATCH_DIR/review.md\"\n")
-			f.zn(within(".worktree/prep-first-chore", "dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "claude"))
-			f.showGit(".worktree/prep-first-chore", "status", "--short")
-			f.show(".worktree/prep-first-chore/"+portItems+"c0010/design-review-001.md", "../fakes/log")
+			f.zn(f.staged("c0010", "dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "claude"))
+			f.showGit("", "status", "--short")
+			f.show(wt+"/"+portItems+"c0010/design-review-001.md", "../fakes/log")
 			state(f, "c0010")
 		}},
 	}

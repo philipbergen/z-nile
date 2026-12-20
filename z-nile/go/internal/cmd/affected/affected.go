@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/guardutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/watchmap"
 )
@@ -53,6 +54,8 @@ func parse(args []string) (options, error) {
 
 // Run prints what a change reaches: 0, or 2 when the command line, the registry or a watch file is not sound.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	fail := func(format string, a ...any) int {
 		fmt.Fprintf(e.Stderr, "affected: "+format+"\n", a...)

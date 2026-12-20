@@ -1,0 +1,18 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 19:58	1 spec	0	0	test			14.292	3.330		14.292	tokens,ai
+2026-12-19 19:58	c0695: narrow d0605 watch extend	22	0	build							tokens,wall,cpu,ai
+2026-12-19 19:58	1 spec	0	0	test			13.308	2.330		13.308	tokens,ai
+2026-12-19 19:59	static	0	0	test			3.265	5.483		3.265	tokens,ai
+2026-12-19 19:59	1 spec	0	0	test			2.362	1.907		2.362	tokens,ai
+2026-12-19 19:59	1 spec	0	0	test			2.701	2.016		2.701	tokens,ai
+2026-12-19 19:59	1 spec	0	0	test			2.602	1.985		2.602	tokens,ai
+2026-12-19 19:59	1 spec	0	0	test			3.815	1.962		3.815	tokens,ai
+2026-12-19 19:59	2 specs	0	0	test			13.006	2.340		13.006	tokens,ai
+2026-12-19 19:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 19:59	R0346: trace skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-19 20:01	affected	0	0	test			20.123	11.861		20.123	tokens,ai
+2026-12-19 20:01	R0346: final-review-001	0	0	code-review		gemini-4-neon-low					tokens,wall,cpu,ai
+2026-12-19 22:59	R0346: bind c0695	0	0	deliver	1595005	gemini-helium-medium					wall,cpu,ai
+2026-12-19 22:26	affected	0	0	test			123.771	26.236		123.771	tokens,ai
+2026-12-19 22:27	2 specs	0	0	test			22.804	6.241		22.804	tokens,ai
+2026-12-19 22:59	affected	0	0	test			1072.916	40.291		1072.916	tokens,ai

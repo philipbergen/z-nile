@@ -14,7 +14,6 @@ port: seed
 .trackers/next
 .trackers/z-nile/issues/c0010/c0010.md
 .trackers/z-nile/issues/c0010/check.sh
-.trackers/z-nile/issues/c0010/spend.d/<HOST>.tsv
 .trackers/z-nile/issues/c0011/acceptance/ok.spec.luau
 .trackers/z-nile/issues/c0011/c0011.md
 .trackers/z-nile/issues/c0011/check.sh

@@ -1,0 +1,43 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 05:22	1 spec	0	0	test			2.949	2.858		2.949	tokens,ai
+2026-12-19 05:23	2 specs	0	0	test			10.441	2.602		10.441	tokens,ai
+2026-12-19 05:23	1 spec	0	0	test			2.211	1.803		2.211	tokens,ai
+2026-12-19 05:24	2 specs	0	0	test			16.506	1.796		16.506	tokens,ai
+2026-12-19 05:24	1 spec	0	0	test			19.502	2.167		19.502	tokens,ai
+2026-12-19 05:24	6 runs	0	0	other			84.013	177.942			tokens,ai
+2026-12-19 05:24	c0669: Helium model support	70	31	build							tokens,wall,cpu,ai
+2026-12-19 05:24	1 spec	0	0	test			0.488	0.499		0.488	tokens,ai
+2026-12-19 05:24	1 spec	0	0	test			0.467	0.480		0.467	tokens,ai
+2026-12-19 05:26	static	0	0	test			84.906	17.463		84.906	tokens,ai
+2026-12-19 05:27	static	0	0	test			94.808	8.500		94.808	tokens,ai
+2026-12-19 05:27	1 run	0	0	other			95.216	8.784			tokens,ai
+2026-12-19 05:28	c0669: stylua	8	2	build							tokens,wall,cpu,ai
+2026-12-19 05:28	1 spec	0	0	test			2.324	1.848		2.324	tokens,ai
+2026-12-19 05:29	static	0	0	test			91.005	8.451		91.005	tokens,ai
+2026-12-19 05:29	1 spec	0	0	test			2.617	2.075		2.617	tokens,ai
+2026-12-19 05:29	1 spec	0	0	test			2.496	1.846		2.496	tokens,ai
+2026-12-19 05:29	1 spec	0	0	test			2.396	1.834		2.396	tokens,ai
+2026-12-19 05:29	1 spec	0	0	test			4.363	1.873		4.363	tokens,ai
+2026-12-19 05:30	4 specs	0	0	test			20.223	2.420		20.223	tokens,ai
+2026-12-19 05:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 05:33	affected	0	0	test			133.617	16.229		133.617	tokens,ai
+2026-12-19 05:33	1 spec	0	0	test			0.532	0.518		0.532	tokens,ai
+2026-12-19 05:34	R0342: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-19 05:35	2 specs	0	0	test			20.273	2.575		20.273	tokens,ai
+2026-12-19 05:35	2 specs	0	0	test			24.274	2.238		24.274	tokens,ai
+2026-12-19 05:35	1 spec	0	0	test			2.665	2.080		2.665	tokens,ai
+2026-12-19 05:35	1 spec	0	0	test			2.713	2.200		2.713	tokens,ai
+2026-12-19 05:35	4 runs	0	0	other			51.097	9.762			tokens,ai
+2026-12-19 05:35	c0669: fix review findings	40	12	build							tokens,wall,cpu,ai
+2026-12-19 05:36	R0342: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 05:36	1 spec	0	0	test			0.493	0.506		0.493	tokens,ai
+2026-12-19 05:37	static	0	0	test			81.930	8.836		81.930	tokens,ai
+2026-12-19 05:37	1 spec	0	0	test			2.422	1.874		2.422	tokens,ai
+2026-12-19 05:38	1 spec	0	0	test			2.921	2.143		2.921	tokens,ai
+2026-12-19 05:38	1 spec	0	0	test			2.829	2.106		2.829	tokens,ai
+2026-12-19 05:38	1 spec	0	0	test			4.095	2.039		4.095	tokens,ai
+2026-12-19 05:38	4 specs	0	0	test			19.879	2.128		19.879	tokens,ai
+2026-12-19 05:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 05:39	R0342: trace refresh, guess	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 05:39	R0342: trace commit sha	0	0	code-review							tokens,wall,cpu,ai
+2026-12-19 05:58	R0342: bind c0669	105	31	deliver	280428	gemini-4-neon-medium					wall,cpu,ai

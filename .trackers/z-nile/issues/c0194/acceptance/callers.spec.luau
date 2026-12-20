@@ -2,6 +2,7 @@
 -- c0194: nothing the tooling runs makes a temporary tree outside .cache/.tmp. par.sh keeps its buffers in TMPDIR's
 -- tree; the only lines that name mktemp or a system temp folder in the tooling are the reviewed ones; an agent
 -- session gets TMPDIR and the mktemp shim from its SessionStart hook; `./zn tmp` reaches the command line.
+-- Reworked onto Go (c0524): requires only @lune/* and @tests/lib/* (zero @znile/lib or replace-file.pl).
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -10,18 +11,13 @@ local t = require("@tests/lib/t")
 type Result = { ok: boolean, code: number, stdout: string, stderr: string }
 
 local function trim(s: string): string
-	return (string.gsub(s, "^%s+", ""):gsub("%s+$", ""))
+	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
 end
 
 local here = trim(process.exec("pwd", { "-P" }).stdout)
 local root = trim(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout)
 local base = `{here}/.cache/c0194-callers`
-
-local tmp = require("@znile/lib/tmp")
-
-local function tmpRoot(dir: string): string
-	return tmp.root(dir) :: string
-end
+local ZN = `{root}/zn`
 
 local function has(text: string, part: string): boolean
 	return string.find(text, part, 1, true) ~= nil
@@ -38,26 +34,24 @@ local function read(rel: string): string
 	return fs.readFile(`{root}/{rel}`)
 end
 
--- a stand-in project: the files the hook and ./zn tmp need, copied from the tooling
-local function project(name: string): string
+-- a stand-in project holding the hook, the shim folder, the dispatcher wrappers (c0117), and a `zn` shim
+-- delegating to the checkout's prebuilt Go `zn` (zero Luau/Perl engine files).
+local function project(name: string, znScript: string?): string
 	local dir = `{base}/{name}`
 	process.exec("rm", { "-rf", dir })
-	for _, d in { "z-nile/lib", "z-nile/shim", "z-nile/bin", "scripts/hooks", ".cache" } do
+	for _, d in { "z-nile/shim", "z-nile/bin", "scripts/hooks", ".cache" } do
 		fs.writeDir(`{dir}/{d}`)
 	end
-	for _, rel in
-		{
-			"z-nile/lib/tmp.luau",
-			"z-nile/lib/tmpcli.luau",
-			"z-nile/lib/replace-file.pl",
-			"z-nile/shim/mktemp",
-			"scripts/hooks/session-tmp.sh",
-			"zn",
-		}
-	do
+	for _, rel in { "z-nile/shim/mktemp", "scripts/hooks/session-tmp.sh" } do
 		fs.writeFile(`{dir}/{rel}`, read(rel))
 		process.exec("chmod", { "+x", `{dir}/{rel}` })
 	end
+	if znScript then
+		fs.writeFile(`{dir}/zn`, znScript)
+	else
+		fs.writeFile(`{dir}/zn`, `#!/bin/sh\nexec "{ZN}" "$@"\n`)
+	end
+	process.exec("chmod", { "+x", `{dir}/zn` })
 	-- the dispatcher's wrappers (c0117) sit in z-nile/bin as they do in the real checkout: the hook must not shadow them
 	for _, wrapper in fs.readDir(`{root}/z-nile/bin`) do
 		fs.writeFile(`{dir}/z-nile/bin/{wrapper}`, read(`z-nile/bin/{wrapper}`))
@@ -66,22 +60,36 @@ local function project(name: string): string
 	return dir
 end
 
--- Every line in the tooling that makes a temporary tree by another route than z-nile/lib/tmp.luau: a flagged line is
--- allowed when it contains one of its file's fragments (the reason is beside each). Fragments, not whole lines, so
--- rewording the code around them does not break this sequestered spec.
+-- Every line in the tooling that names mktemp, os.tmpname, :-/tmp or "/tmp": allowed when it contains one of its
+-- file's reviewed fragments (fragments, not whole lines, so harmless edits around them do not break this spec).
 local ALLOWED: { [string]: { [string]: string } } = {
-	["z-nile/lib/tmp.luau"] = {
-		['"mktemp", "-d"'] = "the one maker: a fresh name inside the checked folder",
-		['"/tmp"'] = "leftovers reads the system temp folder to list the old trees; it makes none",
-	},
-	["z-nile/setup.sh"] = {
-		[".cache/.tmp/rokit.XXXXXX"] = "a template under .cache/.tmp: setup runs before lune exists",
-	},
-	["z-nile/lib/fence.sh"] = {
-		[".sentinel.XXXXXX"] = "a file beside the sentinel, renamed in; not a tree",
-	},
 	["z-nile/lib/tmp.sh"] = {
 		['mktemp -d "$root/$kind.XXXXXX"'] = "the gate's maker: a fresh name inside the checked folder",
+	},
+	["z-nile/setup.sh"] = {
+		[".cache/.tmp/rokit.XXXXXX"] = "a template under .cache/.tmp: setup runs before Go/zn exists",
+	},
+	["z-nile/lib/fence.sh"] = {
+		[".noindex.XXXXXX"] = "a file beside the marker, renamed in; not a tree",
+		[".sentinel.XXXXXX"] = "a file beside the sentinel, renamed in; not a tree",
+		["pickman-pool-sf.XXXXXX"] = "f0616: a single status file for the pool call, removed immediately",
+	},
+	["z-nile/lib/gobuild.sh"] = {
+		['mktemp "$out.XXXXXX"'] = "atomic temp file beside output binary, renamed in",
+		['mktemp "$out.id.XXXXXX"'] = "atomic build-id file beside output binary, renamed in",
+	},
+	["z-nile/lib/goenv.sh"] = {
+		['mktemp "$shared/.zn-probe.XXXXXX"'] = "writability probe file in shared cache dir, removed immediately",
+	},
+	["z-nile/lib/znbuild.sh"] = {
+		['mktemp -d "${TMPDIR:-/tmp}/znbuild-ref.XXXXXX"'] = "c0524: standalone build script; honours TMPDIR (.cache/.tmp in sessions and gates)",
+		['mktemp "$out.XXXXXX"'] = "atomic temp file beside output binary, renamed in",
+	},
+	["z-nile/check.sh"] = {
+		['zn_sweep_tmpdir "${TMPDIR:-/tmp}"'] = "c0610 AC6: EXIT-trap sweep of leaked entries in TMPDIR",
+		['mktemp "${TMPDIR:-/tmp}/gate-report.XXXXXX"'] = "single report file removed in EXIT trap",
+		['mktemp "${TMPDIR:-/tmp}/zn-goaffected.XXXXXX"'] = "single stderr temp file removed immediately",
+		['mktemp -d "${TMPDIR:-/tmp}/zn-sourcemap.XXXXXX"'] = "temporary sourcemap dir removed immediately",
 	},
 }
 
@@ -103,10 +111,12 @@ local function scan(): { string }
 			if
 				name == ".cache"
 				or name == ".tracker"
+				or name == ".trackers"
 				or name == "skills"
 				or path == "z-nile/tests"
 				or path == "z-nile/bin"
 				or path == "z-nile/shim"
+				or path == "z-nile/go"
 			then
 				continue
 			elseif fs.isDir(`{root}/{path}`) then
@@ -136,6 +146,16 @@ local function scan(): { string }
 	for _, d in { "z-nile", "scripts", "pickman/scripts" } do
 		walk(d)
 	end
+	-- remap.go must route through internal/tmp, never fall back to /tmp directly
+	local remapPath = `{root}/z-nile/go/internal/cmd/remap/remap.go`
+	if fs.isFile(remapPath) then
+		for line in string.gmatch(fs.readFile(remapPath), "[^\n]+") do
+			local code = trim(line)
+			if string.sub(code, 1, 2) ~= "//" and (has(code, '"/tmp"') or has(code, "os.MkdirTemp")) then
+				table.insert(out, `z-nile/go/internal/cmd/remap/remap.go: {code}`)
+			end
+		end
+	end
 	table.sort(out)
 	return out
 end
@@ -155,7 +175,7 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 		t.expect(fs.isDir(dir)).toBe(false)
 	end)
 
-	it("no tooling line makes a temporary tree outside z-nile/lib/tmp.luau but the reviewed ones", function()
+	it("no tooling line makes a temporary tree outside internal/tmp but the reviewed ones", function()
 		t.expect(table.concat(scan(), "\n")).toBe("")
 	end)
 
@@ -183,12 +203,11 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 			},
 		})
 		t.expect(r.ok).toBe(true)
-		t.expect(r.stdout).toBe("") -- a SessionStart hook's output goes into the model's context
+		t.expect(r.stdout).toBe("")
 		local lines = fs.readFile(envFile)
 		t.expect(has(lines, `export TMPDIR={proj}/.cache/.tmp\n`)).toBe(true)
 		t.expect(has(lines, `{proj}/z-nile/shim`)).toBe(true)
 		t.expect(has(lines, `{proj}/z-nile/bin`)).toBe(false)
-		-- the commands of the session source the file: a plain mktemp then lands in the folder
 		local made = trim(
 			process.exec(
 				"sh",
@@ -203,7 +222,6 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 	it(
 		"the folder the hook adds to PATH holds exactly the mktemp wrapper, so git, gh and ./zn still run (R0070 code review 001 F1)",
 		function()
-			-- the real folder: nothing but the wrapper
 			local listed = fs.readDir(`{root}/z-nile/shim`)
 			table.sort(listed)
 			t.expect(table.concat(listed, ",")).toBe("mktemp")
@@ -218,7 +236,6 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 			}
 			t.expect(process.exec("bash", { `{proj}/scripts/hooks/session-tmp.sh` }, { env = env }).ok)
 				.toBe(true)
-			-- source the env file the way a session does, in an interactive-shaped and a dispatch-shaped PATH
 			for _, start in { process.env.PATH or "", `{proj}/z-nile/bin:{process.env.PATH or ""}` } do
 				local out = must(
 					process.exec("sh", {
@@ -228,14 +245,12 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 						env = {
 							PATH = start,
 							HOME = process.env.HOME or "",
-							-- the dispatcher's git wrapper refuses until ZN_REAL_GIT is set, so only the interactive start runs git
 							DISPATCHED = if start ~= (process.env.PATH or "") then "1" else "",
 						},
 					}),
 					"source the env file"
 				)
 				local lines: { string } = string.split(out, "\n")
-				-- every entry the hook added (one the session did not start with) holds only mktemp
 				for _, entry in string.split(lines[1] :: string, ":") do
 					if
 						string.sub(entry, 1, #proj + 1) == proj .. "/"
@@ -250,7 +265,6 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 				t.expect(lines[3]).toBe(`{proj}/z-nile/shim/mktemp`)
 				t.expect(lines[4]).toBe("gitok")
 				if start ~= (process.env.PATH or "") then
-					-- under dispatch the wrappers stay ahead of the real git, as the dispatcher put them
 					t.expect(lines[2]).toBe(`{proj}/z-nile/bin/git`)
 				else
 					t.expect(has(lines[2] :: string, `{proj}/z-nile/bin`)).toBe(false)
@@ -287,24 +301,21 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 	)
 
 	it(
-		"the hook exports one clean line even when the command prints a warning on stderr, and refuses a stranger's answer",
+		"the hook exports one clean line even when zn warns on stderr, and refuses a stranger's answer",
 		function()
 			local proj = project("hookwarn")
-			local stubs = `{base}/hookwarn-stubs`
-			must(process.exec("rm", { "-rf", stubs }), "rm")
-			fs.writeDir(stubs)
-			-- a lune that warns on stderr and answers with the folder; HOME is the stand-in so the real Rokit lune is not first
+			-- stand-in zn that warns on stderr and prints <proj>/.cache/.tmp for `tmp root --dir <proj>`
 			fs.writeFile(
-				`{stubs}/lune`,
-				`#!/bin/sh\necho 'notice: something' >&2\necho '{proj}/.cache/.tmp'\n`
+				`{proj}/zn`,
+				`#!/bin/sh\nif [ "$1" = tmp ] && [ "$2" = root ]; then echo 'notice: something' >&2; echo '{proj}/.cache/.tmp'; exit 0; fi\nexit 0\n`
 			)
-			must(process.exec("chmod", { "+x", `{stubs}/lune` }), "chmod")
+			must(process.exec("chmod", { "+x", `{proj}/zn` }), "chmod")
 			local envFile = `{base}/hookwarn-env`
 			fs.writeFile(envFile, "")
 			local env = {
 				CLAUDE_PROJECT_DIR = proj,
 				CLAUDE_ENV_FILE = envFile,
-				PATH = `{stubs}:{process.env.PATH or ""}`,
+				PATH = process.env.PATH or "",
 				HOME = proj,
 			}
 			local r = process.exec("bash", { `{proj}/scripts/hooks/session-tmp.sh` }, { env = env })
@@ -313,7 +324,8 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 			t.expect(has(fs.readFile(envFile), "notice")).toBe(false)
 			-- an answer that is not this project's .cache/.tmp is not exported
 			fs.writeFile(envFile, "")
-			fs.writeFile(`{stubs}/lune`, "#!/bin/sh\necho '/somewhere/else'\n")
+			fs.writeFile(`{proj}/zn`, "#!/bin/sh\necho '/somewhere/else'\n")
+			must(process.exec("chmod", { "+x", `{proj}/zn` }), "chmod")
 			local bad = process.exec("bash", { `{proj}/scripts/hooks/session-tmp.sh` }, { env = env })
 			t.expect(bad.ok and fs.readFile(envFile) == "").toBe(true)
 			t.expect(has(bad.stderr, "TMPDIR left as it was")).toBe(true)
@@ -321,13 +333,13 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 	)
 
 	it(
-		"the shell maker needs no Lune: it uses TMPDIR's tree or the checkout's, writes the marker, and refuses a link",
+		"the shell maker needs no Lune or Go: it uses TMPDIR's tree or the checkout's, writes the marker, and refuses a link",
 		function()
 			local co = `{base}/shellnew`
 			must(process.exec("rm", { "-rf", co }), "rm")
 			fs.writeDir(`{co}/.cache`)
 			local function make(script: string, tmpdir: string?): Result
-				local env: { [string]: string } = { PATH = "/usr/bin:/bin" } -- no lune on PATH at all
+				local env: { [string]: string } = { PATH = "/usr/bin:/bin" }
 				if tmpdir then
 					env.TMPDIR = tmpdir
 				end
@@ -337,17 +349,14 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 					{ cwd = co, env = env }
 				)
 			end
-			-- no session TMPDIR: this checkout's own folder, with the marker
 			local own = make("pickman_tmp_new gate", "/c0194-no-such-tmpdir")
 			t.expect(own.ok).toBe(true)
 			t.expect((string.find(trim(own.stdout), `{co}/.cache/.tmp/gate.`, 1, true))).toBe(1)
 			t.expect(fs.isFile(`{co}/.cache/.tmp/.metadata_never_index`)).toBe(true)
-			-- a TMPDIR inside a .cache/.tmp is used as it is
 			local run = `{co}/.cache/.tmp/pickman-run.X`
 			fs.writeDir(run)
 			local inside = make("pickman_tmp_new par", run)
 			t.expect((string.find(trim(inside.stdout), `{run}/par.`, 1, true))).toBe(1)
-			-- a link at .tmp refuses and writes nothing through it
 			local stand = `{base}/shellnew-target`
 			must(process.exec("rm", { "-rf", stand }), "rm")
 			fs.writeDir(stand)
@@ -362,7 +371,7 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 
 	it("the hook sweeps the stale trees of the project's folder as it starts", function()
 		local proj = project("hooksweep")
-		local r0 = tmpRoot(proj)
+		local r0 = must(process.exec(ZN, { "tmp", "root", "--dir", proj }), "root")
 		fs.writeDir(`{r0}/old.A`)
 		must(process.exec("touch", { "-t", "202601010000", `{r0}/old.A` }), "touch")
 		local stubs = `{base}/hooksweep-stubs`
@@ -385,7 +394,7 @@ return t.spec("c0194 callers of the temporary trees", function(it)
 
 	it("./zn tmp reaches the command line from anywhere in a checkout", function()
 		local proj = project("zn")
-		local r = process.exec("bash", { `{proj}/zn`, "tmp", "root" }, {
+		local r = process.exec(ZN, { "tmp", "root", "--dir", proj }, {
 			cwd = `{proj}/z-nile`,
 			env = {
 				PATH = process.env.PATH or "",

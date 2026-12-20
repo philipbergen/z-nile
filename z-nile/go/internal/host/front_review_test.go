@@ -67,6 +67,7 @@ func TestTheTrackerHoldsNoCode(t *testing.T) {
 	}
 	// every path of the first round's list is in TestEachTreeEntryIsDataOrRefused; these prove Prepare applies the rule
 	for _, p := range []string{"z-nile/engine/x.luau", "z-nile/check.sh", "zn", ".claude/settings.json"} {
+		// serial: the cases share the parent's f
 		t.Run(p, func(t *testing.T) {
 			f.refusedThenCleared(t, tr, map[string]*string{p: str("x")}, nil, p)
 		})
@@ -188,9 +189,11 @@ func TestLocateRefusesWhereItCannotReadTheHost(t *testing.T) {
 }
 
 // H: an address the git config rewrites for fetching or pushing is refused without showing it.
+// serial: changes the process's environment (t.Setenv)
 func TestARewrittenPushAddressIsRefused(t *testing.T) {
 	other := ""
 	for _, how := range []string{"pushurl", "global"} {
+		// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 		t.Run(how, func(t *testing.T) {
 			f := newFrontFixture(t)
 			other = filepath.Join(f.base, "elsewhere-secret.git")

@@ -11,6 +11,7 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gitx"
+	"znile/internal/statebus"
 )
 
 func testCleanPath() string {
@@ -109,6 +110,7 @@ func setupStatusFixture(t *testing.T) (wtDir string, env []string) {
 }
 
 func TestStatusListShowAndTransitions(t *testing.T) {
+	t.Parallel()
 	wtDir, env := setupStatusFixture(t)
 
 	// List all statuses.
@@ -148,16 +150,17 @@ func TestStatusListShowAndTransitions(t *testing.T) {
 		t.Fatalf("expected remembered claim file: %v", err)
 	}
 
-	// Give back c0010 new -> appends unblocked provenance row and clears claim.
+	// Give back c0010 new -> records unblocked metadata on refs/zn/state/status and clears claim.
 	out.Reset()
 	errBuf.Reset()
 	code = Run(context.Background(), guardutil.Env{RepoRoot: wtDir, Environ: env, Stdout: &out, Stderr: &errBuf, SkipBeat: true}, []string{"c0010", "new"})
 	if code != 0 {
 		t.Fatalf("status c0010 new failed: code=%d stderr=%q", code, errBuf.String())
 	}
-	provBytes, err := os.ReadFile(filepath.Join(wtDir, ".trackers/demo/issues/c0010/provenance.md"))
-	if err != nil || !strings.Contains(string(provBytes), "| unblocked |") {
-		t.Fatalf("expected unblocked row in provenance.md, err=%v content=%q", err, string(provBytes))
+	bus := &statebus.Bus{RepoRoot: wtDir, Remote: "origin", Env: env}
+	recs, _, rerr := bus.ReadStatusAll(context.Background())
+	if rerr != nil || recs["c0010"].Unblocked == nil {
+		t.Fatalf("expected unblocked metadata on refs/zn/state/status, rec=%+v err=%v", recs["c0010"], rerr)
 	}
 
 	// Refused prepared under ZN_FRONT_DOOR=1.
@@ -171,6 +174,7 @@ func TestStatusListShowAndTransitions(t *testing.T) {
 }
 
 func TestStatusPreparedCountsUncommittedAndUntrackedPrepLines(t *testing.T) {
+	t.Parallel()
 	wtDir, env := setupStatusFixture(t)
 
 	// Claim c0010 preparing on origin/main.
@@ -241,16 +245,20 @@ func TestStatusPreparedCountsUncommittedAndUntrackedPrepLines(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("status c0010 prepared failed: code=%d out=%q stderr=%q", code, out.String(), errBuf.String())
 	}
-	spendFiles, err := filepath.Glob(filepath.Join(wtDir, ".trackers/demo/issues/c0010/spend.d/*.tsv"))
-	if err != nil || len(spendFiles) != 1 {
-		t.Fatalf("expected 1 spend.d tsv file, got %v err=%v", spendFiles, err)
+	if spendFiles, _ := filepath.Glob(filepath.Join(wtDir, ".trackers/demo/issues/c0010/spend.d/*.tsv")); len(spendFiles) != 0 {
+		t.Fatalf("expected zero spend.d tsv files, got %v", spendFiles)
 	}
-	raw, err := os.ReadFile(spendFiles[0])
-	if err != nil {
-		t.Fatal(err)
+	bus := &statebus.Bus{RepoRoot: wtDir, Remote: "origin", Env: env}
+	blobs, berr := bus.ReadSpendForItem(context.Background(), "c0010")
+	if berr != nil || len(blobs) != 1 {
+		t.Fatalf("expected 1 spend bus entry for c0010, got %v err=%v", blobs, berr)
+	}
+	var raw string
+	for _, v := range blobs {
+		raw = v
 	}
 	// check.sh (3 untracked lines) + acceptance/a.spec.luau (4 lines) + experiments/probe.txt (2 lines) = 9 added, 0 removed.
-	if !strings.Contains(string(raw), "\tprep lines; measure in dispatch row\t9\t0\tprep\t") {
-		t.Fatalf("expected prep spend row with added=9 removed=0, got:\n%s", string(raw))
+	if !strings.Contains(raw, "\tprep lines; measure in dispatch row\t9\t0\tprep\t") {
+		t.Fatalf("expected prep spend row with added=9 removed=0, got:\n%s", raw)
 	}
 }

@@ -1,0 +1,121 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 19:08	1 run	0	0	other			3.244	10.599			tokens,ai
+2026-12-18 19:16	f0619: gitx plumbing and internal/mergetrain (replay, queue, train) with tests	2132	35	build							tokens,wall,cpu,ai
+2026-12-18 19:19	1 run	0	0	other			67.127	26.341			tokens,ai
+2026-12-18 19:19	f0619: znlive train ops (live, wire, livecmd, serve) and watch file	248	9	build							tokens,wall,cpu,ai
+2026-12-18 19:24	1 run	0	0	other			37.238	34.669			tokens,ai
+2026-12-18 19:24	f0619: zn done lands through the train (D1-D5)	718	211	build							tokens,wall,cpu,ai
+2026-12-18 19:25	1 run	0	0	other			51.439	50.183			tokens,ai
+2026-12-18 19:27	f0619: run gate in guardutil and internal/dispatch	53	14	build							tokens,wall,cpu,ai
+2026-12-18 19:31	4 runs	0	0	other			40.828	225.421			tokens,ai
+2026-12-18 19:31	f0619: the dispatcher lands a run through ./zn done --match-head (run PR on the top layer, LandLimit, bound test shared with done)	268	44	build							tokens,wall,cpu,ai
+2026-12-18 19:31	f0619: skills document the merge train, its opt-outs and the run gate	5	4	build							tokens,wall,cpu,ai
+2026-12-18 19:34	2 runs	0	0	other			1.422	2.055			tokens,ai
+2026-12-18 19:34	f0619: live-cli watch file names the new Go sources	4	0	build							tokens,wall,cpu,ai
+2026-12-18 19:34	2 runs	0	0	other			2.448	2.400			tokens,ai
+2026-12-18 19:34	f0619: wire and livecmd tests for the train ops	138	0	build							tokens,wall,cpu,ai
+2026-12-18 19:40	10 runs	0	0	other			190.559	53.027			tokens,ai
+2026-12-18 19:40	f0619: dispatcher test for a moved top layer (kills R8b)	50	28	build							tokens,wall,cpu,ai
+2026-12-18 19:40	1 run	0	0	other			2.133	2.548			tokens,ai
+2026-12-18 19:43	affected	0	0	test			91.416	21.364		91.416	tokens,ai
+2026-12-18 19:47	affected	0	0	test			198.219	13.608		198.219	tokens,ai
+2026-12-18 19:48	5 runs	0	0	other			20.780	34.080			tokens,ai
+2026-12-18 19:48	f0619: new tests run in parallel; port goldens carry movedNothing's new stop	12	3	build							tokens,wall,cpu,ai
+2026-12-18 19:50	affected	0	0	test			88.020	12.936		88.020	tokens,ai
+2026-12-18 19:50	1 spec	0	0	test			4.894	4.154		4.894	tokens,ai
+2026-12-18 19:50	1 run	0	0	other			5.220	4.339			tokens,ai
+2026-12-18 19:50	f0619: done's live binary line on the reviewed .cache list; message names no path	4	1	build							tokens,wall,cpu,ai
+2026-12-18 19:53	affected	0	0	test			148.346	22.764		148.346	tokens,ai
+2026-12-18 19:54	R0338: lesson: restack of an unfinished layer after the raft below landed	2	0	build							tokens,wall,cpu,ai
+2026-12-18 19:59	static	0	0	test			131.861	9.092		131.861	tokens,ai
+2026-12-18 19:59	1 spec	0	0	test			4.009	2.683		4.009	tokens,ai
+2026-12-18 19:59	1 spec	0	0	test			3.899	2.814		3.899	tokens,ai
+2026-12-18 19:59	1 spec	0	0	test			3.671	2.691		3.671	tokens,ai
+2026-12-18 19:59	1 spec	0	0	test			5.682	2.317		5.682	tokens,ai
+2026-12-18 19:59	2 specs	0	0	test			3.052	2.052		3.052	tokens,ai
+2026-12-18 20:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 20:05	affected	0	0	test			314.142	8.883		314.142	tokens,ai
+2026-12-18 20:05	2 specs	0	0	test			3.296	2.125		3.296	tokens,ai
+2026-12-18 20:06	affected	0	0	test			53.636	7.775		53.636	tokens,ai
+2026-12-18 20:10	affected	0	0	test			232.284	15.886		232.284	tokens,ai
+2026-12-18 20:10	affected	0	0	test			2.982	3.599		2.982	tokens,ai
+2026-12-18 20:10	affected	0	0	test			2.895	3.622		2.895	tokens,ai
+2026-12-18 20:14	affected	0	0	test			206.907	7.453		206.907	tokens,ai
+2026-12-18 20:15	2 runs	0	0	other			3.660	4.906			tokens,ai
+2026-12-18 20:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 20:17	1 run	0	0	other			2.763	5.765			tokens,ai
+2026-12-18 20:18	d0668: hot index tests opt in with ZN_LIVE= (the fence exports ZN_LIVE=off)	2	2	build							tokens,wall,cpu,ai
+2026-12-18 20:21	static	0	0	test			208.514	7.758		208.514	tokens,ai
+2026-12-18 20:22	static	0	0	test			59.677	7.422		59.677	tokens,ai
+2026-12-18 20:23	static	0	0	test			47.534	7.628		47.534	tokens,ai
+2026-12-18 20:23	1 spec	0	0	test			3.091	2.346		3.091	tokens,ai
+2026-12-18 20:23	1 spec	0	0	test			3.409	2.561		3.409	tokens,ai
+2026-12-18 20:23	1 spec	0	0	test			3.256	2.057		3.256	tokens,ai
+2026-12-18 20:24	1 spec	0	0	test			4.299	1.964		4.299	tokens,ai
+2026-12-18 20:25	5 runs	0	0	other			56.630	336.132			tokens,ai
+2026-12-18 20:25	f0619: the run PR is the top layer origin holds, an emergent member's too	42	4	build							tokens,wall,cpu,ai
+2026-12-18 20:25	1 run	0	0	other			1.370	1.681			tokens,ai
+2026-12-18 20:29	static	0	0	test			98.361	8.984		98.361	tokens,ai
+2026-12-18 20:31	static	0	0	test			54.296	8.369		54.296	tokens,ai
+2026-12-18 20:31	1 spec	0	0	test			2.721	2.008		2.721	tokens,ai
+2026-12-18 20:31	1 spec	0	0	test			2.358	1.754		2.358	tokens,ai
+2026-12-18 20:31	1 spec	0	0	test			2.274	1.736		2.274	tokens,ai
+2026-12-18 20:31	1 spec	0	0	test			6.795	1.746		6.795	tokens,ai
+2026-12-18 20:31	2 specs	0	0	test			2.866	1.984		2.866	tokens,ai
+2026-12-18 20:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 20:35	static	0	0	test			96.102	7.130		96.102	tokens,ai
+2026-12-18 20:37	static	0	0	test			95.566	8.129		95.566	tokens,ai
+2026-12-18 20:38	2 runs	0	0	other			16.828	8.440			tokens,ai
+2026-12-18 20:38	R0338: dispatcher run-gate tests no longer race a 1 s limit (only the limit case waits, 10 s)	14	10	build							tokens,wall,cpu,ai
+2026-12-18 20:40	static	0	0	test			94.266	7.594		94.266	tokens,ai
+2026-12-18 20:44	static	0	0	test			95.239	8.172		95.239	tokens,ai
+2026-12-18 20:44	1 spec	0	0	test			2.641	2.013		2.641	tokens,ai
+2026-12-18 20:44	1 spec	0	0	test			2.666	1.938		2.666	tokens,ai
+2026-12-18 20:44	1 spec	0	0	test			3.002	2.244		3.002	tokens,ai
+2026-12-18 20:44	1 spec	0	0	test			4.199	2.177		4.199	tokens,ai
+2026-12-18 20:44	2 specs	0	0	test			2.928	2.026		2.928	tokens,ai
+2026-12-18 20:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 20:48	affected	0	0	test			233.063	8.059		233.063	tokens,ai
+2026-12-18 20:51	2 specs	0	0	test			3.492	2.374		3.492	tokens,ai
+2026-12-18 20:52	affected	0	0	test			58.318	15.281		58.318	tokens,ai
+2026-12-18 20:54	affected	0	0	test			116.333	14.338		116.333	tokens,ai
+2026-12-18 20:56	affected	0	0	test			122.990	14.921		122.990	tokens,ai
+2026-12-18 20:57	affected	0	0	test			55.774	16.064		55.774	tokens,ai
+2026-12-18 20:57	affected	0	0	test			3.034	3.963		3.034	tokens,ai
+2026-12-18 20:58	R0338: addressed during execution (d0668)	0	0	deliver							tokens,wall,cpu,ai
+2026-12-18 20:58	affected	0	0	test			6.008	5.403		6.008	tokens,ai
+2026-12-18 21:01	affected	0	0	test			3.330	4.001		3.330	tokens,ai
+2026-12-18 21:27	15 runs	0	0	other			171.609	446.511			tokens,ai
+2026-12-18 21:28	R0338: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-18 21:33	8 runs	0	0	other			58.343	71.527			tokens,ai
+2026-12-18 21:33	R0338: final-review-001 F1-F5 (step vars out of fixtures, no inherited deadline for the landing, unavailable train on an unread main, train slot gate --base, dead push branch and Report after Close)	134	20	code-review							tokens,wall,cpu,ai
+2026-12-18 21:34	6 runs	0	0	other			17.066	11.554			tokens,ai
+2026-12-18 21:36	R0338: f0619 mutants R10-R13b and verification log for final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-18 21:42	static	0	0	test			185.748	21.346		185.748	tokens,ai
+2026-12-18 21:43	static	0	0	test			45.485	7.690		45.485	tokens,ai
+2026-12-18 21:43	1 spec	0	0	test			2.443	1.867		2.443	tokens,ai
+2026-12-18 21:43	1 spec	0	0	test			3.520	2.478		3.520	tokens,ai
+2026-12-18 21:43	1 spec	0	0	test			2.982	2.233		2.982	tokens,ai
+2026-12-18 21:43	1 spec	0	0	test			3.803	1.830		3.803	tokens,ai
+2026-12-18 21:43	3 specs	0	0	test			3.470	2.102		3.470	tokens,ai
+2026-12-18 21:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 21:49	4 runs	0	0	other			0.081	0.057			tokens,ai
+2026-12-18 21:49	R0338: final-refute-001, harvest, trace for the restacked top layer, lesson on restack and ./zn commit pushes	11	0	code-review							tokens,wall,cpu,ai
+2026-12-18 21:51	static	0	0	test			92.890	8.019		92.890	tokens,ai
+2026-12-18 21:51	1 spec	0	0	test			2.516	1.932		2.516	tokens,ai
+2026-12-18 21:51	1 spec	0	0	test			2.548	1.901		2.548	tokens,ai
+2026-12-18 21:51	1 spec	0	0	test			2.942	2.210		2.942	tokens,ai
+2026-12-18 21:51	1 spec	0	0	test			4.186	2.157		4.186	tokens,ai
+2026-12-18 21:51	R0338: trace names the refinished top layer	0	0	code-review							tokens,wall,cpu,ai
+2026-12-18 22:03	affected	0	0	test			246.485	16.557		246.485	tokens,ai
+2026-12-18 22:05	affected	0	0	test			2.833	3.544		2.833	tokens,ai
+2026-12-18 22:09	2 specs	0	0	test			2.914	1.906		2.914	tokens,ai
+2026-12-18 22:12	R0338: final-review-002	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-18 23:39	affected	0	0	test			8.692	18.574		8.692	tokens,ai
+2026-12-18 23:41	2 specs	0	0	test			3.271	2.192		3.271	tokens,ai
+2026-12-18 23:44	affected	0	0	test			147.549	14.849		147.549	tokens,ai
+2026-12-18 23:28	1 run	0	0	other			4400.734	65.781			tokens,ai
+2026-12-18 23:45	R0338: trace names the restacked top layer and gitx/mergetree.go	0	0	deliver							tokens,wall,cpu,ai
+2026-12-18 23:50	R0338: lesson note on the restack's duplicate merge-tree reader	1	0	deliver							tokens,wall,cpu,ai
+2026-12-18 23:51	R0338: trace names the refinished top layer	0	0	deliver							tokens,wall,cpu,ai
+2026-12-19 00:02	R0338: bind f0619, d0668	3590	310	deliver							tokens,wall,cpu,ai

@@ -14,6 +14,8 @@ import (
 
 // TestInsideCodeCases reads the table of cases the page's renderer is tested on too.
 func TestInsideCodeCases(t *testing.T) {
+	t.Parallel()
+	// affected: z-nile/tests/fixtures/inside-code-cases.json
 	raw, err := os.ReadFile("../../../../tests/fixtures/inside-code-cases.json")
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +37,7 @@ func TestInsideCodeCases(t *testing.T) {
 	}
 	templates := TemplateComments([]string{"## Design\n" + table.Template + "\n"})
 	for _, c := range table.Cases {
+		// serial: the cases share the parent's templates
 		t.Run(c.Name, func(t *testing.T) {
 			s := Sections(c.Text, templates)
 			if s.Comments != c.Comments {
@@ -48,6 +51,7 @@ func TestInsideCodeCases(t *testing.T) {
 }
 
 func TestCodeMap(t *testing.T) {
+	t.Parallel()
 	lines := []string{
 		"```", "in", "~~~", "``", "```", // closes only at the same character, as long
 		"para", "    not code in a paragraph", "", "    code", "",
@@ -75,6 +79,7 @@ func TestCodeMap(t *testing.T) {
 }
 
 func TestClips(t *testing.T) {
+	t.Parallel()
 	if got := ClipAt("aé", 2); got != "a..." {
 		t.Errorf("ClipAt split a character: %q", got)
 	}
@@ -100,6 +105,7 @@ func TestClips(t *testing.T) {
 }
 
 func TestBuildApprovals(t *testing.T) {
+	t.Parallel()
 	tokens := int64(5)
 	entry := func(id, unit, tributary, state string) ApprovalEntry {
 		return ApprovalEntry{Project: "p", ID: id, Unit: unit, Tributary: tributary, State: state, Hash: "h" + id}
@@ -166,6 +172,7 @@ func TestBuildApprovals(t *testing.T) {
 
 // TestEmptyObjectIsAnEmptyList holds the files the Luau engine wrote: it writes an empty list as {}.
 func TestEmptyObjectIsAnEmptyList(t *testing.T) {
+	t.Parallel()
 	if w, err := WaitingFromJSON([]byte(`{"version":1,"themes":{},"at":7,"scope":"R0002"}`)); err != nil || w.At != 7 || w.Scope != "R0002" {
 		t.Errorf("waiting = %+v, %v", w, err)
 	}
@@ -225,6 +232,7 @@ func themeModel() TrackerModel {
 }
 
 func TestThemeFacts(t *testing.T) {
+	t.Parallel()
 	m := themeModel()
 	facts := BuildThemeFacts(ThemeInput{Themes: m.Themes, Units: ThemeUnits(m, map[string]bool{"c0006": true})})
 	if len(facts.Themes) != 4 || facts.Themes[2].ID != "nothing" || facts.Themes[3].ID != query.TributaryUnsorted {
@@ -250,6 +258,7 @@ func TestThemeFacts(t *testing.T) {
 }
 
 func TestParseWithdrawn(t *testing.T) {
+	t.Parallel()
 	log := strings.Join([]string{
 		"@@\t2026-12-02\tWithdraw c0001", "", ".trackers/p/issues/c0001/c0001.md", ".trackers/p/issues/c0001/review-001.md", "tests/fix/issues/c0009/c0009.md",
 		"@@\t2026-12-01\tmove", "", "a/.tracker/issues/c0002/c0002.md", "tracker/rafts/R0003/R0003.md", "tracker/issues/c0004/c0004.md", ".trackers/p/issues/c0001/c0001.md",
@@ -266,6 +275,7 @@ func TestParseWithdrawn(t *testing.T) {
 }
 
 func TestWriteUnits(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "live")
 	m := themeModel()
 	m.Issues[1].Body = "## Problem\n" + strings.Repeat("p", ProblemCap+1) + "\n\n## Design\n### One\n" + strings.Repeat("d", DesignCap) + "\n### Two\nlate\n"
@@ -310,6 +320,7 @@ func TestWriteUnits(t *testing.T) {
 }
 
 func TestUnitsRiskSinceAndInputsSig(t *testing.T) {
+	t.Parallel()
 	since := 1796292000.0
 	activeAt := 1796378400.0
 	m := TrackerModel{
@@ -358,7 +369,7 @@ func TestUnitsRiskSinceAndInputsSig(t *testing.T) {
 		t.Fatalf("active raft since = %v, want %v", got.Since, activeAt)
 	}
 
-	// InputsSig detects changes to issue Risk, issue Since, and raft ActiveAt.
+	// InputsSig detects changes to issue Risk, issue Since, issue DoneAt, raft ActiveAt, and raft DoneAt.
 	sig0 := InputsSig(m, "head", "", "")
 	m.Issues[0].Risk = "risky"
 	sig1 := InputsSig(m, "head", "", "")
@@ -371,9 +382,47 @@ func TestUnitsRiskSinceAndInputsSig(t *testing.T) {
 	if sig0 == sig1 || sig1 == sig2 || sig2 == sig3 {
 		t.Errorf("InputsSig missed risk/since/activeAt change: %q %q %q %q", sig0, sig1, sig2, sig3)
 	}
+
+	// Done issues and rafts emit Since from DoneAt; legacy done units lacking DoneAt omit Since.
+	doneAt := 1796464800.0
+	doneRaftAt := 1796551200.0
+	dm := TrackerModel{
+		Issues: []IssueFact{
+			{ItemFact: ItemFact{ID: "c0010", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}}, Since: &since, DoneAt: &doneAt},
+			{ItemFact: ItemFact{ID: "c0011", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}}, Since: &since},
+		},
+		Rafts: []RaftItemFact{
+			{ItemFact: ItemFact{ID: "R0011", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}}, ActiveAt: &activeAt, DoneAt: &doneRaftAt},
+			{ItemFact: ItemFact{ID: "R0012", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}}, ActiveAt: &activeAt},
+		},
+	}
+	dgot := byID(dm)
+	if dgot["c0010"].Since == nil || *dgot["c0010"].Since != doneAt {
+		t.Fatalf("done issue c0010 since = %v, want %v", dgot["c0010"].Since, doneAt)
+	}
+	if dgot["c0011"].Since != nil {
+		t.Fatalf("undated done issue c0011 since = %v, want nil", dgot["c0011"].Since)
+	}
+	if dgot["R0011"].Since == nil || *dgot["R0011"].Since != doneRaftAt {
+		t.Fatalf("done raft R0011 since = %v, want %v", dgot["R0011"].Since, doneRaftAt)
+	}
+	if dgot["R0012"].Since != nil {
+		t.Fatalf("undated done raft R0012 since = %v, want nil", dgot["R0012"].Since)
+	}
+	dsig0 := InputsSig(dm, "head", "", "")
+	laterDone := doneAt + 60
+	dm.Issues[0].DoneAt = &laterDone
+	dsig1 := InputsSig(dm, "head", "", "")
+	laterRaftDone := doneRaftAt + 60
+	dm.Rafts[0].DoneAt = &laterRaftDone
+	dsig2 := InputsSig(dm, "head", "", "")
+	if dsig0 == dsig1 || dsig1 == dsig2 {
+		t.Errorf("InputsSig missed DoneAt change: %q %q %q", dsig0, dsig1, dsig2)
+	}
 }
 
 func TestLiveDir(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		env  []string
 		want string
@@ -392,6 +441,7 @@ func TestLiveDir(t *testing.T) {
 // A string that is not valid UTF-8 (a title holding byte 255) is refused, never written as U+FFFD, and the earlier file
 // stays byte for byte: the caller warns and keeps it (R0319 final-review-001 F2, f0481/refresh-approvals step 5).
 func TestFactsRefuseInvalidUTF8(t *testing.T) {
+	t.Parallel()
 	bad := "Second waiting \xff"
 	if _, err := EncodeApprovals(ApprovalFacts{Version: FactsVersion, Scope: bad, Themes: []ApprovalTheme{}}); err == nil {
 		t.Error("approvals: a title with byte 255 encoded")

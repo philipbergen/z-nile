@@ -48,6 +48,7 @@ func refusedExactly(t *testing.T, root string, env []string, id, want string) {
 }
 
 func TestFinishRefusesADirtyTree(t *testing.T) {
+	t.Parallel()
 	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 0\n")
 	if err := os.WriteFile(filepath.Join(root, "stray.txt"), []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -56,12 +57,14 @@ func TestFinishRefusesADirtyTree(t *testing.T) {
 }
 
 func TestFinishRefusesOffItsLayerBranch(t *testing.T) {
+	t.Parallel()
 	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 0\n")
 	gitRun(t, root, "switch", "-q", "main")
 	refusedExactly(t, root, env, "c0001", "finish c0001 on its layer branch (this is main)\n")
 }
 
 func TestFinishRefusesAFailingCheck(t *testing.T) {
+	t.Parallel()
 	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 1\n")
 	refusedWith(t, root, env, "c0001", func(s string) bool {
 		return strings.HasSuffix(s, "c0001 check.sh failed; not finished\n")
@@ -70,6 +73,7 @@ func TestFinishRefusesAFailingCheck(t *testing.T) {
 
 // A risky ticket finishes only with the mutants its test plan owes.
 func TestFinishRefusesARiskyTicketWithNoMutants(t *testing.T) {
+	t.Parallel()
 	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 0\n")
 	doc := filepath.Join(root, ".trackers", "pickman", "issues", "active", "c0001", "c0001.md")
 	if err := os.WriteFile(doc, []byte("---\nid: c0001\nslug: sample\nstatus: active\nraft: R0001\nrisk: risky\ntitle: sample layer\n---\n# c0001\n\n## Test plan\nMutants: mutants.md\n"), 0o644); err != nil {
@@ -83,6 +87,7 @@ func TestFinishRefusesARiskyTicketWithNoMutants(t *testing.T) {
 
 // F2: an unknown id is an engine error, with the "tracker finish: " prefix.
 func TestFinishUnknownIDHasTheEnginePrefix(t *testing.T) {
+	t.Parallel()
 	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 0\n")
 	refusedExactly(t, root, env, "c9999", "tracker finish: no such tracker item: c9999\n")
 }
@@ -122,6 +127,7 @@ func commitFile(t *testing.T, root, name, body, msg string) {
 }
 
 func TestFinishRefusesALayerWhoseLayerBelowIsMissing(t *testing.T) {
+	t.Parallel()
 	root, env := twoIssues(t)
 	gitRun(t, root, "switch", "-q", "-c", "R0001/2/c0002")
 	commitFile(t, root, "two.txt", "two\n", "wip")
@@ -129,6 +135,7 @@ func TestFinishRefusesALayerWhoseLayerBelowIsMissing(t *testing.T) {
 }
 
 func TestFinishRefusesALayerNotBasedOnTheLayerBelow(t *testing.T) {
+	t.Parallel()
 	root, env := twoIssues(t)
 	gitRun(t, root, "switch", "-q", "-c", "R0001/1/c0001")
 	commitFile(t, root, "one.txt", "one\n", "c0001 work")
@@ -139,6 +146,7 @@ func TestFinishRefusesALayerNotBasedOnTheLayerBelow(t *testing.T) {
 
 // ApprovalRefusal: a recorded approval whose contract hash no longer matches stops finish.
 func TestFinishRefusesAChangedApproval(t *testing.T) {
+	t.Parallel()
 	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 0\n")
 	row := "2026-12-01T00:00:00Z\tPat\t" + strings.Repeat("0", 64) + "\tdesign=" + strings.Repeat("1", 64) + ";check.sh=" + strings.Repeat("2", 64) + ";guesses=" + strings.Repeat("3", 64) + ";risk=" + strings.Repeat("4", 64) + "\n"
 	commitFile(t, root, ".trackers/pickman/issues/active/c0001/approval.md", "# approval\nwhen\twho\thash\tparts\n"+row, "c0001: approval")

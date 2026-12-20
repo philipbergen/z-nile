@@ -27,6 +27,14 @@ func BatchBlobs(ctx context.Context, dir string, env []string, specs []string) (
 	if len(specs) == 0 {
 		return out, nil
 	}
+	if objs, found, ok := gitx.ReadObjects(ctx, dir, env, specs); ok {
+		for i, spec := range specs {
+			if found[i] && objs[i].Type == "blob" {
+				out[spec] = string(objs[i].Data)
+			}
+		}
+		return out, nil
+	}
 	gitBin, err := gitx.LookGitInEnv(dir, env)
 	if err != nil {
 		return nil, err

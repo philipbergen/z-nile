@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 20:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 21:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 23:50	R0338: lesson note on the restack's duplicate merge-tree reader	1	0	deliver							tokens,wall,cpu,ai
+2026-12-18 23:51	static	0	0	test			43.986	7.334		43.986	tokens,ai
+2026-12-18 23:51	1 spec	0	0	test			2.540	2.028		2.540	tokens,ai
+2026-12-18 23:51	1 spec	0	0	test			2.395	1.771		2.395	tokens,ai
+2026-12-18 23:51	1 spec	0	0	test			2.714	2.049		2.714	tokens,ai
+2026-12-18 23:51	1 spec	0	0	test			4.105	2.047		4.105	tokens,ai
+2026-12-18 23:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-18 23:51	R0338: trace names the refinished top layer	0	0	deliver							tokens,wall,cpu,ai
+2026-12-19 00:02	affected	0	0	test			208.332	14.102		208.332	tokens,ai
+2026-12-19 00:02	R0338: bind f0619, d0668	116	32	deliver	8470716	gemini-4-neon-high					wall,cpu,ai

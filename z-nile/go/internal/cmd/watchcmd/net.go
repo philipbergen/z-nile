@@ -39,7 +39,9 @@ type net struct {
 	main     repo // the main checkout
 	wt       repo // the net's own worktree of it
 	start    time.Duration
-	ready    string // the file that says the net has its worktree, "" for none
+	ready    string    // the file that says the net has its worktree, "" for none
+	began    time.Time // when the net started; with limit, the time its rounds may still use (the Go budget's step)
+	limit    int       // the net's limit in seconds, 0 for none known
 }
 
 // RunNet is `./zn watch-net [--ready FILE] [--start S] [--limit S]`: it runs every project's fast suite on the newest main in the net's
@@ -66,6 +68,7 @@ func RunNet(ctx context.Context, env guardutil.Env, args []string) int {
 
 func (n *net) run(ctx context.Context, limit int) (err error) {
 	began := time.Now()
+	n.began, n.limit = began, limit
 	// The main checkout is read once, while the kick that started this net still waits in its folder, which is gone soon after. Every
 	// later step names the main checkout or the net's worktree, never the folder the net was started in.
 	main, err := mainDir(ctx, repo{dir: n.env.RepoRoot, env: n.env.Environ})
@@ -287,7 +290,12 @@ func (n *net) round(ctx context.Context) error {
 		if err := n.recordPass(ctx, head); err != nil {
 			return err
 		}
-		return n.slowTier(ctx, head)
+		if err := n.slowTier(ctx, head); err != nil {
+			return err
+		}
+		// The Go suite's time does not depend on the slow tier: its budget is judged after it, passed or failed (f0643 G8).
+		n.budget(ctx, head)
+		return nil
 	}
 	if len(watchmap.FailingSpecs(output)) == 0 {
 		fmt.Fprint(n.err, output)
@@ -460,6 +468,7 @@ func (n *net) repairAndPush(ctx context.Context, output, head string) (bool, err
 		return false, err
 	}
 	var names []string // every failing spec, as its file where that is known
+	var missed []missEntry
 	extended, covered := false, false
 	for _, named := range watchmap.FailingSpecs(output) {
 		spec := n.specAt(reg, named)
@@ -486,16 +495,17 @@ func (n *net) repairAndPush(ctx context.Context, output, head string) (bool, err
 		extended = true
 		if len(added) > 0 {
 			fmt.Fprintf(n.out, "watch-net: %s now watches %s from %s\n", spec, strings.Join(added, " "), commit)
-			d := missDefect(spec, commit, added)
-			if len(docsNaming(ctx, n.wt, d.slug)) > 0 {
-				fmt.Fprintf(n.out, "watch-net: defect %s already exists\n", d.slug)
-				covered = true
-			} else if err := n.write(ctx, d); err != nil {
-				return false, err
-			}
+			missed = append(missed, missEntry{spec: spec, sources: added})
 		} else {
 			fmt.Fprintf(n.out, "watch-net: %s pruned missing entries from its watch file\n", spec)
 			covered = true
+		}
+	}
+	if len(missed) > 0 {
+		if openChore(ctx, n.wt, mapMiss) {
+			fmt.Fprintf(n.out, "watch-net: chore %s is already open\n", mapMiss)
+		} else if err := n.write(ctx, missChore(missed, commit)); err != nil {
+			return false, err
 		}
 	}
 	red, open := false, covered && openDefect(ctx, n.wt, suiteRed)

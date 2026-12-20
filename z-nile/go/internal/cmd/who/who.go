@@ -25,6 +25,8 @@ var (
 
 // Run executes `./zn who` and returns its CLI exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := run(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "who", err)
@@ -69,10 +71,28 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 		rows = parsed
 	}
+	lifeCut := ""
+	if docRaw, derr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(item.Doc))); derr == nil {
+		lifeCut = strings.TrimSpace(cli.LenientFront(string(docRaw))["created"])
+	}
+	if busRecs, berr := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false); berr == nil {
+		if rec, ok := busRecs[id]; ok {
+			for _, u := range rec.Unblocked {
+				if lifeCut != "" && u.When != "" && len(u.When) >= len(lifeCut) && u.When[:len(lifeCut)] < lifeCut {
+					continue
+				}
+				rows = append(rows, stateutil.ProvenanceRow{
+					When:  u.When,
+					Event: "unblocked",
+					Actor: u.Actor,
+				})
+			}
+		}
+	}
 
 	var spendRefs []stateutil.SpendRef
 	if item.Kind == store.KindIssue {
-		loaded, serr := SpendOf(e.RepoRoot, item.Dir)
+		loaded, serr := SpendOfWithBus(ctx, e.RepoRoot, e.Environ, id, item.Dir, lifeCut)
 		if serr != nil {
 			return stateutil.CLIFailf("who: %s", serr.Error())
 		}
@@ -224,8 +244,13 @@ func SideTrailers(ctx context.Context, dir string, env []string, life []guarduti
 
 // SpendOf reads an issue's spend.md and spend.d/*.{tsv,md} rows under root/relDir and maps them to SpendRef.
 func SpendOf(root, relDir string) ([]stateutil.SpendRef, error) {
+	return SpendOfWithBus(context.Background(), root, nil, filepath.Base(relDir), relDir, "")
+}
+
+// SpendOfWithBus reads committed spend.md + spend.d/*.{tsv,md} rows unioned with refs/zn/state/spend for itemID (filtered by lifeCut).
+func SpendOfWithBus(ctx context.Context, root string, env []string, itemID, relDir, lifeCut string) ([]stateutil.SpendRef, error) {
 	absDir := filepath.Join(root, filepath.FromSlash(relDir))
-	rows, err := spendutil.RowsIn(absDir)
+	rows, err := spendutil.RowsForItem(ctx, root, env, itemID, absDir, lifeCut, env != nil)
 	if err != nil {
 		// Re-express error with repo-relative prefix matching Luau `spend.rowsIn(found.dir)` output.
 		msg := strings.ReplaceAll(err.Error(), filepath.ToSlash(absDir), filepath.ToSlash(relDir))

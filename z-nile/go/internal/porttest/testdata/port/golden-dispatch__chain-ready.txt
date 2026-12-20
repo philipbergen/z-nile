@@ -2,7 +2,7 @@ $ zn approve c0013
 exit 0
 --- stdout
 c0013: approving in origin/main
-approved c0013 <SHA> in a worktree of origin/main
+approved c0013 <SHA> on origin/main's design
 published c0013 to origin/main: it counts now
 --- stderr
 $ zn dispatch R0013 --cli claude
@@ -16,7 +16,7 @@ parallel: no
 next: z-run R0013
 dispatch: z-run R0013 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
 dispatch: z-run on claude: ok (done), 123 tokens
-stop: z-run ended but R0013's PR is still a draft: ./zn done did not run
+stop: z-run ended but R0013's top layer has no open pull request
 --- stderr
 --- file .cache/dispatch/R0013/state.json
 {

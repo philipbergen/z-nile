@@ -54,6 +54,7 @@ func run(t *testing.T, root string, args ...string) (int, string, string) {
 }
 
 func TestCleanTreePassesAndDoneIsExempt(t *testing.T) {
+	t.Parallel()
 	root := cleanTree(t)
 	problems, err := CheckRoot(root)
 	if err != nil || len(problems) != 0 {
@@ -67,6 +68,7 @@ func TestCleanTreePassesAndDoneIsExempt(t *testing.T) {
 }
 
 func TestEveryRuleFailsClosedNamingThePath(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ rel, text string }{
 		{"z-nile/engine/main.luau", "return 1\n"},               // rule 1
 		{"z-nile/engine/cmd/deep.luau", "return 1\n"},           // rule 1, nested
@@ -105,6 +107,7 @@ func TestEveryRuleFailsClosedNamingThePath(t *testing.T) {
 // A folder the walk cannot follow fails closed too: a symlinked z-nile/engine (or lib, scripts, a home's tests) to a
 // folder of Luau, and a folder it cannot read, each name their path (R0319 final-review-001 F5).
 func TestALinkOrAnUnreadableFolderFailsClosed(t *testing.T) {
+	t.Parallel()
 	for _, dir := range []string{"z-nile/engine", "z-nile/lib", "scripts", "pickman/tests"} {
 		root := cleanTree(t)
 		_ = os.RemoveAll(filepath.Join(root, filepath.FromSlash(dir)))
@@ -135,6 +138,7 @@ func TestALinkOrAnUnreadableFolderFailsClosed(t *testing.T) {
 }
 
 func TestRegistryAndFlags(t *testing.T) {
+	t.Parallel()
 	empty := t.TempDir()
 	if code, _, errOut := run(t, empty); code != 1 || !strings.Contains(errOut, "projects.toml") {
 		t.Errorf("no registry: exit %d %q", code, errOut)

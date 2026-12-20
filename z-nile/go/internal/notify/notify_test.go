@@ -19,6 +19,7 @@ import (
 )
 
 func TestParseConfigStrict(t *testing.T) {
+	t.Parallel()
 	good := []struct {
 		name string
 		text string
@@ -30,6 +31,7 @@ func TestParseConfigStrict(t *testing.T) {
 	}
 	for _, tc := range good {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			cfg, err := notify.ParseConfig(tc.text)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -59,6 +61,7 @@ func TestParseConfigStrict(t *testing.T) {
 	}
 	for _, tc := range bad {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			_, err := notify.ParseConfig(tc.text)
 			if err == nil {
 				t.Fatalf("expected error for %s", tc.name)
@@ -71,6 +74,7 @@ func TestParseConfigStrict(t *testing.T) {
 }
 
 func TestFormatCardSlackDiscordNtfy(t *testing.T) {
+	t.Parallel()
 	item := web.WaitingItem{
 		Key:   "f0481:abc",
 		ID:    "f0481",
@@ -139,6 +143,7 @@ func TestFormatCardSlackDiscordNtfy(t *testing.T) {
 }
 
 func TestNotifierRetriesAndPersists(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	apPath := filepath.Join(dir, "approvals.json")
 	thPath := filepath.Join(dir, "themes.json")

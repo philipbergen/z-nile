@@ -2,6 +2,8 @@ package board
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -9,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"znile/internal/cmd/cli"
@@ -16,8 +19,10 @@ import (
 	"znile/internal/cmd/livefacts"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/who"
 	"znile/internal/projects"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -54,6 +59,15 @@ type reader struct {
 	dropped  []livefacts.Dropped
 	defined  map[string][]query.Tributary // by project name
 	broken   map[string]bool              // projects whose tributaries.toml does not read
+	busRecs  map[string]statebus.StatusRecord
+	busSpend map[string][]spendutil.Row
+}
+
+func gitBlobSHA1(data []byte) string {
+	h := sha1.New()
+	_, _ = h.Write([]byte("blob " + strconv.Itoa(len(data)) + "\x00"))
+	_, _ = h.Write(data)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 func (r *reader) abs(rel string) string {
@@ -138,6 +152,18 @@ func (r *reader) scan(p Project, kind string, isID func(string) bool) ([]rawItem
 			}
 			if ok {
 				item.state, item.project = state, p.Name
+				if r.busRecs != nil {
+					if rec, exists := r.busRecs[item.id]; exists {
+						if raw, rerr := os.ReadFile(r.abs(item.dir + "/" + item.id + ".md")); rerr == nil {
+							blob := gitBlobSHA1(raw)
+							_, stamp, applied := stateutil.EffectiveStatusOverlayFor(item.front, state, blob, r.busRecs, item.id)
+							if applied && stamp != "" {
+								item.front["status"] = stamp
+							}
+							_ = rec
+						}
+					}
+				}
 				out = append(out, item)
 			}
 		}
@@ -202,29 +228,38 @@ func (r *reader) readTributaries(p Project) error {
 	return nil
 }
 
-// readSpend reads an issue's spend.md alone: the rows of spend.d count once they are folded into it.
+// readSpend reads an issue's spend.md plus refs/zn/state/spend rows filtered by its current life.
 func (r *reader) readSpend(i *rawItem) error {
 	path := i.dir + "/spend.md"
-	if !guardutil.IsFile(r.abs(path)) {
-		return nil
+	var base []spendutil.Row
+	if guardutil.IsFile(r.abs(path)) {
+		raw, err := os.ReadFile(r.abs(path))
+		if err != nil {
+			return err
+		}
+		ledger, err := spendutil.ParseLedger(string(raw))
+		if err != nil {
+			r.problem("%s does not parse: %s", path, err)
+			i.noSpend = true
+			return nil
+		}
+		base = ledger.Rows
 	}
-	raw, err := os.ReadFile(r.abs(path))
-	if err != nil {
-		return err
+	lifeCut := strings.TrimSpace(i.front["created"])
+	if len(lifeCut) >= 10 {
+		lifeCut = lifeCut[:10]
+	} else {
+		lifeCut = ""
 	}
-	ledger, err := spendutil.ParseLedger(string(raw))
-	if err != nil {
-		r.problem("%s does not parse: %s", path, err)
-		i.noSpend = true
-		return nil
-	}
-	i.spend = ledger.Rows
+	i.spend = spendutil.UnionRows(base, r.busSpend[i.id], lifeCut)
 	return nil
 }
 
 // read reads every project of the checkout's registry. A closed issue and a retired raft are kept out of the items and listed in
 // dropped.
 func (r *reader) read() error {
+	r.busRecs, _ = stateutil.ReadStatusOverlay(r.ctx, r.dir, r.env, true, false)
+	r.busSpend, _ = spendutil.ReadAllBusSpend(r.ctx, r.dir, r.env, true)
 	reg, err := projects.Load(r.dir)
 	if err != nil {
 		return err

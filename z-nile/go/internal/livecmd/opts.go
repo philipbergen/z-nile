@@ -21,6 +21,8 @@ type optsState struct {
 	follow                                     bool
 	limit                                      limits
 	lostAfter, idleExit, tickEvery, checkEvery string
+	busSyncEvery, repoRoot                     string
+	state, channel                             string
 	sockDir, page                              string
 	port                                       int
 	http, owner, open, urlStderr               bool
@@ -29,6 +31,10 @@ type optsState struct {
 	doneCount, total                           int
 	poolMax, poolPerKey                        int
 	poolIdle, poolScratch                      string
+	bindSHA, tip, forkBase, slot, result, sha  string
+	why, trainLandTimeout, trainVerifyTimeout  string
+	gen                                        int64
+	trainMaxQueue                              int
 }
 
 func (o *optsState) bind(fs *flag.FlagSet) {
@@ -39,12 +45,18 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 		"risk": &o.risk, "model": &o.model, "lost-after": &o.lostAfter, "idle-exit": &o.idleExit,
 		"tick-every": &o.tickEvery, "check-every": &o.checkEvery, "sock-dir": &o.sockDir, "page": &o.page,
 		"skill": &o.skill, "done": &o.done, "now": &o.now, "next": &o.next, "status": &o.status,
-		"pool-idle": &o.poolIdle, "pool-scratch": &o.poolScratch} {
+		"pool-idle": &o.poolIdle, "pool-scratch": &o.poolScratch,
+		"bus-sync-every": &o.busSyncEvery, "repo-root": &o.repoRoot,
+		"state": &o.state, "channel": &o.channel, "bind": &o.bindSHA, "tip": &o.tip, "fork-base": &o.forkBase,
+		"slot": &o.slot, "result": &o.result, "sha": &o.sha, "why": &o.why,
+		"train-land-timeout": &o.trainLandTimeout, "train-verify-timeout": &o.trainVerifyTimeout} {
 		fs.StringVar(p, name, "", name)
 	}
 	fs.IntVar(&o.poolMax, "pool-max", 0, "serve: max warm test pool workers (named --dir only)")
 	fs.IntVar(&o.poolPerKey, "pool-per-key", 0, "serve: max warm test pool workers per key (named --dir only)")
 	fs.IntVar(&o.pid, "pid", 0, "pid")
+	fs.Int64Var(&o.gen, "gen", 0, "train-report: the generation of the line answered")
+	fs.IntVar(&o.trainMaxQueue, "train-max-queue", 0, "serve: the merge train's queue bound in slots (named --dir only)")
 	fs.IntVar(&o.doneCount, "done-count", 0, "steps done")
 	fs.IntVar(&o.total, "total", 0, "steps in all")
 	fs.IntVar(&o.round, "round", 0, "round")
@@ -89,7 +101,8 @@ func (o *optsState) request(op, kind, dir string) live.Request {
 			Round: o.round, Model: o.model},
 		Outcome: o.outcome, Tokens: o.tokens, Seconds: o.seconds, Wall: o.wall, Ref: o.ref, Reason: o.reason, Kind: kind,
 		Follow: o.follow, Timeout: o.timeout, Port: o.port, Page: o.page, Owner: o.owner, Skill: o.skill, Done: o.done,
-		Now: o.now, Next: o.next, Status: o.status, DoneCount: o.doneCount, Total: o.total}
+		Now: o.now, Next: o.next, Status: o.status, DoneCount: o.doneCount, Total: o.total,
+		State: o.state, Channel: o.channel}
 	if o.can != "" {
 		r.Can = strings.Split(o.can, ",")
 	}
@@ -102,6 +115,10 @@ func (o *optsState) request(op, kind, dir string) live.Request {
 	}
 	if op == "events" {
 		r.Kind = o.kind
+	}
+	if strings.HasPrefix(op, "train-") {
+		r.Train = &live.TrainRequest{Root: o.repoRoot, Raft: o.raft, Bind: o.bindSHA, Tip: o.tip, ForkBase: o.forkBase,
+			Slot: o.slot, Gen: o.gen, Result: o.result, SHA: o.sha, Why: o.why}
 	}
 	return r
 }

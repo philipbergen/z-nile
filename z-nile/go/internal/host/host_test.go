@@ -301,6 +301,7 @@ func TestSnapshotDelivery(t *testing.T) {
 func TestMutantsAreCaught(t *testing.T) {
 	t.Parallel()
 	t.Run("plain fetch", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		r := f.open()
 		before := snap(t, r)
@@ -313,6 +314,7 @@ func TestMutantsAreCaught(t *testing.T) {
 		}
 	})
 	t.Run("tracking worktree", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		r := f.open()
 		before := snap(t, r)
@@ -327,6 +329,7 @@ func TestMutantsAreCaught(t *testing.T) {
 		}
 	})
 	t.Run("pull moves the local default branch", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		r := f.open()
 		before := snap(t, r)
@@ -489,6 +492,7 @@ func TestRefusesOutsideRoot(t *testing.T) {
 }
 
 // Inherited GIT_* variables and the user's global git config neither steer nor are written by the helper.
+// serial: changes the process's environment (t.Setenv)
 func TestEnvironmentIsScrubbed(t *testing.T) {
 	f := newFixture(t)
 	decoy := realTemp(t)

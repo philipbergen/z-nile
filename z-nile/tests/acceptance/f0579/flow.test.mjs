@@ -13,8 +13,9 @@ const stub = () => ({
   "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
 });
-const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
-const allMock = (...ids) => ids.every(id => !LIVE.includes(id));
+const REG_IDS = new Set((loadPage({ protocol: "file:", hash: "" }).json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
+const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+const allMock = (...ids) => ids.every(id => REG_IDS.has(id) && !LIVE.includes(id));
 
 
 const open = (hash = "#/flow") => loadPage({ protocol: "file:", hash });
@@ -339,7 +340,7 @@ test("AC10: the Time, Cost and Rework lenses change each card's figure and each 
     const base = open(hash), marks = base.all("#pg-body [data-mock-of]");
     if (!marks.length) continue; // surface live: no mock mark
     const id = attr(marks[0], "data-mock-of");
-    if (LIVE.includes(id)) continue;
+    if (!REG_IDS.has(id) || LIVE.includes(id)) continue;
     const sigs = new Map();
     for (const el of base.all('#pg-body [data-mock-of="' + id + '"] [data-act]')) { const k = attr(el, "data-act") + "|" + attr(el, "data-v"); if (!sigs.has(k)) sigs.set(k, el); }
     for (const [k, el0] of sigs) {

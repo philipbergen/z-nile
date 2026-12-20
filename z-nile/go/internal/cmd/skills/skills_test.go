@@ -22,6 +22,7 @@ func writeSkillFile(t *testing.T, path, content string) {
 }
 
 func TestSkillsWriteAndCheck(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeSkillFile(t, filepath.Join(dir, "z-nile/projects.toml"), `[[project]]
 name = "z-nile"
@@ -77,6 +78,7 @@ description: "Demo skill"
 }
 
 func TestSkillsFrontmatterValidation(t *testing.T) {
+	t.Parallel()
 	found := []Found{
 		{
 			Folder: Folder{Project: "z-nile", Path: "z-nile/skills"},
@@ -92,6 +94,7 @@ func TestSkillsFrontmatterValidation(t *testing.T) {
 }
 
 func TestRenameBlockLoads(t *testing.T) {
+	t.Parallel()
 	if len(RenamedSkills) != 11 {
 		t.Fatalf("rename map has %d entries", len(RenamedSkills))
 	}

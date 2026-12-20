@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/watchmap"
 )
@@ -37,6 +38,8 @@ func refuse(code int, format string, args ...any) *failure {
 
 // Run prints the list, writes it, checks the written one, or says whether a range of commits needs the gate.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]

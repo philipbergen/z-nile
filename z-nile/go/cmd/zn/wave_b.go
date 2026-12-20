@@ -15,6 +15,7 @@ import (
 	cmdrecombine "znile/internal/cmd/recombine"
 	cmdrelease "znile/internal/cmd/release"
 	cmdrework "znile/internal/cmd/rework"
+	cmdstage "znile/internal/cmd/stage"
 	cmdstatus "znile/internal/cmd/status"
 	cmdunfold "znile/internal/cmd/unfold"
 	"znile/internal/host"
@@ -25,7 +26,7 @@ func isWaveBCmd(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "new", "status", "close", "fold", "unfold", "recombine", "release", "guess", "rework":
+	case "new", "status", "close", "fold", "unfold", "recombine", "release", "guess", "rework", "stage":
 		return true
 	}
 	return false
@@ -51,6 +52,8 @@ func runWaveBCmd(ctx context.Context, name string, args []string, env guardutil.
 		return cmdguess.Run(ctx, env, args)
 	case "rework":
 		return cmdrework.Run(ctx, env, args)
+	case "stage":
+		return cmdstage.Run(ctx, env, args)
 	}
 	return 1
 }
@@ -93,7 +96,7 @@ func dispatchWaveB(args []string, d deps) (int, bool) {
 			env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
 		}
 	}
-	ctx := context.Background()
+	ctx := d.context()
 	if err := cli.GuardRepoRoot(ctx, dir, env); err != nil {
 		fmt.Fprintln(stderr, err.Error())
 		return 1, true
@@ -130,7 +133,7 @@ func runNativeWaveBInTracker(args []string, d deps, tracker *host.Tracker) int {
 		d.onHostNative(tracker.Work, env)
 	}
 	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
-	ctx := context.Background()
+	ctx := d.context()
 	name := args[0]
 	var code int
 	if terr := cli.RecordSpecTrace(cli.EnvLookup(env, "ZN_SPEC_TRACE"), name); terr != nil {

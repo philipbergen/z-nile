@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+// serial: changes the process's environment (t.Setenv)
 func TestResolveDirForOpBoundedDeadline(t *testing.T) {
 	t.Setenv("ZN_LIVE_ROOT", "")
 	tmp := t.TempDir()
@@ -38,6 +39,7 @@ func TestResolveDirForOpBoundedDeadline(t *testing.T) {
 	}
 }
 
+// serial: changes the process's working folder
 func TestPoolNamedDirFlagRefusal(t *testing.T) {
 	tmp := t.TempDir()
 	_ = os.MkdirAll(filepath.Join(tmp, ".git"), 0o755)
@@ -52,6 +54,7 @@ func TestPoolNamedDirFlagRefusal(t *testing.T) {
 	}
 }
 
+// serial: changes the process's working folder
 func TestPoolExecUsageRefusal(t *testing.T) {
 	var out, errb bytes.Buffer
 	code := RunLive([]string{"pool-exec", "--kind", "signal"}, Options{

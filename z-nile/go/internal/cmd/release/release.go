@@ -1,21 +1,27 @@
-// Package release implements the tracker CLI `release` command (giving back a rafting claim on origin/main).
+// Package release implements the tracker CLI `release` command (giving back a rafting claim on refs/zn/state/status).
 package release
 
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
+	"znile/internal/gitx"
 	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
 // Run executes `zn release <R-id> [--force]` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, nil)
 	if err := run(ctx, e, pos, opts); err != nil {
@@ -43,6 +49,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if err != nil {
 		return err
 	}
+	_, blobs, _, err := stateutil.OriginTreeWithBlobs(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
 	rp := stateutil.DocPath(paths, raftID)
 	if rp == "" {
 		return stateutil.CLIFailf("%s is not on origin/main", raftID)
@@ -51,7 +61,8 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if gerr != nil || code != 0 {
 		return stateutil.EngineErr(fmt.Errorf("git show origin/main:%s: %s", rp, strings.TrimSpace(stderr)))
 	}
-	value := cli.LenientFront(shown)["status"]
+	busRecs, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
+	_, value, _ := stateutil.EffectiveStatusOverlayFor(cli.LenientFront(shown), string(stateutil.StateOfPath(rp)), blobs[rp], busRecs, raftID)
 	if !strings.HasPrefix(value, "preparing-") {
 		label := value
 		if label == "" {
@@ -65,18 +76,29 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		return stateutil.CLIFailf("%s's claim %s is not this checkout's: give back only your own claim (--force when the user says it is abandoned)", raftID, value)
 	}
 
+	type target struct {
+		id    string
+		path  string
+		value string
+	}
+	wantedMap := make(map[string]target)
+	// Carriers on origin/main (legacy preparing-... stamps).
 	carriers, cerr := stateutil.StampCarriers(ctx, e.RepoRoot, e.Environ, value, "", roots)
 	if cerr != nil {
 		return stateutil.CLIFailf("release: cannot list what carries %s: %s", value, cerr.Error())
 	}
-
-	type target struct {
-		path  string
-		value string
-	}
-	wanted := make([]target, 0, len(carriers))
 	for _, p := range carriers {
-		wanted = append(wanted, target{path: p, value: value})
+		if id, rel, _, ok := publish.ItemPath(p); ok && rel == id+".md" {
+			wantedMap[id] = target{id: id, path: p, value: value}
+		}
+	}
+	// Carriers on refs/zn/state/status.
+	for id, rec := range busRecs {
+		if rec.Stamp == value {
+			if p := stateutil.DocPath(paths, id); p != "" {
+				wantedMap[id] = target{id: id, path: p, value: value}
+			}
+		}
 	}
 
 	tracker, err := store.OpenTracker(e.RepoRoot)
@@ -106,35 +128,53 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		}
 		for _, id := range guardutil.SortedKeys(names) {
 			mineIssue := stateutil.RememberedClaim(e.RepoRoot, id)
-			item, ferr := tracker.Find(id)
-			if ferr != nil {
-				return stateutil.EngineErr(ferr)
-			}
-			if mineIssue != "" && mineIssue != value && item != nil {
-				wanted = append(wanted, target{path: item.Doc, value: mineIssue})
+			if mineIssue != "" && mineIssue != value {
+				if p := stateutil.DocPath(paths, id); p != "" {
+					wantedMap[id] = target{id: id, path: p, value: mineIssue}
+				}
 			}
 		}
 	}
 
-	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, true); err != nil {
-		return err
+	wantedIDs := make([]string, 0, len(wantedMap))
+	for id := range wantedMap {
+		wantedIDs = append(wantedIDs, id)
 	}
+	sort.Slice(wantedIDs, func(i, j int) bool {
+		return wantedMap[wantedIDs[i]].path < wantedMap[wantedIDs[j]].path
+	})
+
+	// Pre-read origin/main docs for all wanted targets.
+	targetDocs := make(map[string]map[string]string, len(wantedIDs))
+	for _, id := range wantedIDs {
+		p := wantedMap[id].path
+		text, _, scode, serr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+p)
+		if serr == nil && scode == 0 {
+			targetDocs[id] = cli.LenientFront(text)
+		}
+	}
+
 	var done []string
-	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+	bus := stateutil.NewBus(e)
+	_, berr := bus.MutateStatusCAS(ctx, true, func(cur map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, string, error) {
 		done = nil
-		changes := make([]publish.Change, 0, len(wanted))
-		for _, w := range wanted {
-			p := w.path
-			text, ok, rerr := snap.Read(p)
-			if rerr != nil || !ok {
+		next := make(map[string]statebus.StatusRecord, len(cur)+len(wantedIDs))
+		for k, v := range cur {
+			next[k] = v
+		}
+		nowSec := float64(time.Now().UnixMilli()) / 1000.0
+		changed := 0
+		for _, id := range wantedIDs {
+			w := wantedMap[id]
+			if stateutil.StateOfPath(w.path) != store.StateBacklog {
 				continue
 			}
-			id, rel, _, okPath := publish.ItemPath(p)
-			if !okPath || rel != id+".md" || stateutil.StateOfPath(p) != store.StateBacklog {
+			fm, ok := targetDocs[id]
+			if !ok {
 				continue
 			}
-			fm := cli.LenientFront(text)
-			if fm["status"] != w.value {
+			_, curStamp, _ := stateutil.EffectiveStatusOverlayFor(fm, string(store.StateBacklog), blobs[w.path], cur, id)
+			if curStamp != w.value {
 				continue
 			}
 			to := "new"
@@ -143,33 +183,35 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 			}
 			stamp, serr := cli.CryptoStamp(to)
 			if serr != nil {
-				return nil, serr
+				return nil, "", serr
 			}
-			updated, werr := stateutil.WithFront(text, "status", stamp)
-			if werr != nil {
-				return nil, werr
+			next[id] = statebus.StatusRecord{
+				Version:     1,
+				ID:          id,
+				State:       to,
+				Stamp:       stamp,
+				BaseDocBlob: blobs[w.path],
+				UpdatedAt:   nowSec,
+				Actor:       "release",
+				Via:         "release",
+				Unblocked:   cur[id].Unblocked,
 			}
 			done = append(done, fmt.Sprintf("%s (%s)", id, to))
-			changes = append(changes, publish.Change{Path: p, Content: updated})
+			changed++
 		}
-		if len(changes) == 0 {
-			return nil, fmt.Errorf("%s: nothing on origin/main carries %s", raftID, value)
+		if changed == 0 {
+			return nil, "", fmt.Errorf("%s: nothing on origin/main carries %s", raftID, value)
 		}
-		return changes, nil
-	}
-	_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
-		return fmt.Sprintf("tracker: release %s", raftID)
-	}, publish.Options{
-		Guard: stateutil.GuardOptions(nil),
-		Env:   e.Environ,
+		return next, fmt.Sprintf("tracker: release %s", raftID), nil
 	})
-	if perr != nil {
-		return stateutil.CLIFailf("release: %s", perr.Error())
+	if berr != nil {
+		return stateutil.CLIFailf("release: %s", berr.Error())
 	}
 	for _, d := range done {
 		id, _, _ := strings.Cut(d, " ")
 		stateutil.RemoveClaim(e.RepoRoot, id)
 	}
+	stateutil.LivePoke(ctx, e, fmt.Sprintf("tracker: %s release", raftID), "")
 	fmt.Fprintf(e.Stdout, "released %s\n", strings.Join(done, ", "))
 	fmt.Fprintln(e.Stdout, "this branch's own rafting commits are left as they are: reset it to origin/main or remove the worktree")
 	return nil

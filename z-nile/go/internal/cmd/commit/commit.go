@@ -10,6 +10,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
@@ -17,6 +18,8 @@ const usageCommit = "usage: commit -m <msg> [--issue <id>]... [--phase build|cod
 
 // Run executes `./zn commit` and returns its exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := runCommit(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "commit", err)

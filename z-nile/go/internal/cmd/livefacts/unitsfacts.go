@@ -1,13 +1,13 @@
 package livefacts
 
 import (
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"znile/internal/cmd/query"
 	"znile/internal/fsx"
+	"znile/internal/trackerfmt"
 )
 
 const (
@@ -30,31 +30,13 @@ const (
 )
 
 // SizedPart is a clipped Design part with its full size in bytes.
-type SizedPart struct {
-	Heading string `json:"heading"`
-	Text    string `json:"text"`
-	Size    int    `json:"size"`
-}
+type SizedPart = trackerfmt.SizedPart
 
 // UnitPreview is the clipped idea and design of an open unit.
-type UnitPreview struct {
-	Problem      string      `json:"problem"`
-	Solution     string      `json:"solution"`
-	Design       []SizedPart `json:"design"`
-	ProblemSize  int         `json:"problem_size"`
-	SolutionSize int         `json:"solution_size"`
-	Clipped      bool        `json:"clipped"`
-}
+type UnitPreview = trackerfmt.UnitPreview
 
-// Withdrawn is an id git remembers whose document is gone, with the day and the subject of the commit that removed it. Fate is
-// "withdrawn" (the subject says so), "renumbered" (the compaction map names it; To) or "removed".
-type Withdrawn struct {
-	ID      string `json:"-"`
-	When    string `json:"when"`
-	Subject string `json:"subject"`
-	Fate    string `json:"fate"`
-	To      string `json:"to,omitempty"`
-}
+// Withdrawn is an id git remembers whose document is gone, with the day and the subject of the commit that removed it.
+type Withdrawn = trackerfmt.Withdrawn
 
 // UnitFact is one document of the tracker: an open unit also carries a preview, a withdrawn stub how it went.
 type UnitFact struct {
@@ -95,11 +77,6 @@ type UnitsInput struct {
 	Withdrawn []Withdrawn
 }
 
-var (
-	deletedDocRe = regexp.MustCompile(`/([cfdR][0-9]{4})/([cfdR][0-9]{4})\.md$`)
-	withdrawRe   = regexp.MustCompile(`(?i)withdraw`)
-)
-
 // existing returns the ids of every document the model holds, closed and retired included: a withdrawn stub is never one of these.
 func (m TrackerModel) existing() map[string]bool {
 	out := make(map[string]bool)
@@ -115,106 +92,20 @@ func (m TrackerModel) existing() map[string]bool {
 	return out
 }
 
-// inTracker reports whether a path of the deletion log is in a tracker folder: a test fixture's path mints no stub.
-func inTracker(path string) bool {
-	return strings.Contains(path, "/.tracker/") || strings.Contains(path, "/.trackers/") ||
-		strings.HasPrefix(path, ".trackers/") || strings.HasPrefix(path, "tracker/")
-}
-
-// ParseWithdrawn returns the ids a deletion log names that exist no more, sorted by id. The log is `git log --diff-filter=D
-// --no-renames --name-only`, newest first, with the format `@@<tab><day><tab><subject>`; a document is the file `<id>/<id>.md`.
-// compactionMap maps an old id to the one that replaced it.
+// ParseWithdrawn delegates to trackerfmt.ParseWithdrawn (single reader per format).
 func ParseWithdrawn(log string, exists map[string]bool, compactionMap map[string]string) []Withdrawn {
-	seen := make(map[string]bool)
-	out := []Withdrawn{}
-	var when, subject string
-	have := false
-	for _, line := range strings.Split(log, "\n") {
-		if head, ok := strings.CutPrefix(line, "@@\t"); ok {
-			if when, subject, have = strings.Cut(head, "\t"); have {
-				when, subject = when[:min(len(when), 32)], ClipAt(subject, SubjectCap)
-			}
-			continue
-		}
-		m := deletedDocRe.FindStringSubmatch(line)
-		if !have || m == nil || m[1] != m[2] || !inTracker(line) || seen[m[1]] {
-			continue
-		}
-		id := m[1]
-		seen[id] = true
-		if exists[id] {
-			continue // a move is a delete and an add
-		}
-		w := Withdrawn{ID: id, When: when, Subject: subject, Fate: "removed", To: compactionMap[id]}
-		if w.To != "" {
-			w.Fate = "renumbered"
-		} else if withdrawRe.MatchString(subject) {
-			w.Fate = "withdrawn"
-		}
-		out = append(out, w)
-	}
-	slices.SortFunc(out, func(a, b Withdrawn) int { return strings.Compare(a.ID, b.ID) })
-	return out
+	return trackerfmt.ParseWithdrawn(log, exists, compactionMap)
 }
 
-// CloseFence closes the fenced block a clip cut open and says the code goes on, so that a page never calls the document's own text
-// unclosed.
+// CloseFence delegates to trackerfmt.CloseFence (single reader per format).
 func CloseFence(text string) string {
-	var ch byte
-	length := 0
-	for _, line := range strings.Split(text, "\n") {
-		lead := leadingSpaces(line)
-		rest := line[lead:]
-		if lead > 3 || rest == "" || (rest[0] != '`' && rest[0] != '~') {
-			continue
-		}
-		tail := strings.TrimLeft(rest, rest[:1])
-		run := len(rest) - len(tail)
-		if run < 3 {
-			continue
-		}
-		if length == 0 {
-			ch, length = rest[0], run
-		} else if rest[0] == ch && run >= length && blank(tail) {
-			length = 0
-		}
-	}
-	if length == 0 {
-		return text
-	}
-	return text + "\n" + strings.Repeat(string(ch), length) + "\n\n(the code continues in the ticket file)"
+	return trackerfmt.CloseFence(text)
 }
 
-func clipText(text string, capBytes int) (string, bool) {
-	if len(text) <= capBytes {
-		return text, false
-	}
-	return CloseFence(ClipAt(text, capBytes)), true
-}
-
-// previewOf clips a document's idea and design: Problem and Solution at their caps, the Design parts on one budget; a part past it
-// keeps its heading and its size.
+// previewOf clips a document's idea and design via trackerfmt.PreviewOf.
 func previewOf(body string, templates map[string]bool) *UnitPreview {
-	s := Sections(body, templates)
-	p := &UnitPreview{ProblemSize: len(s.Problem), SolutionSize: len(s.Solution), Design: []SizedPart{}}
-	var cutProblem, cutSolution bool
-	p.Problem, cutProblem = clipText(s.Problem, ProblemCap)
-	p.Solution, cutSolution = clipText(s.Solution, SolutionCap)
-	p.Clipped = cutProblem || cutSolution
-	left := DesignCap
-	for _, part := range s.Design {
-		sized := SizedPart{Heading: part.Heading, Size: len(part.Text)}
-		if left > 0 {
-			var cut bool
-			sized.Text, cut = clipText(part.Text, left)
-			p.Clipped = p.Clipped || cut
-			left -= len(part.Text)
-		} else {
-			p.Clipped = p.Clipped || part.Text != ""
-		}
-		p.Design = append(p.Design, sized)
-	}
-	return p
+	p := trackerfmt.PreviewOf(trackerfmt.Sections(body, templates))
+	return &p
 }
 
 func unitOf(i ItemFact, kind string, templates map[string]bool) UnitFact {
@@ -275,7 +166,11 @@ func BuildUnits(in UnitsInput) (UnitsFacts, error) {
 		u := unitOf(i.ItemFact, kindOf(false), in.Templates)
 		u.Raft = i.Raft
 		u.Risk = i.Risk
-		u.Since = i.Since
+		if i.State == "done" {
+			u.Since = i.DoneAt
+		} else {
+			u.Since = i.Since
+		}
 		units = append(units, u)
 	}
 	for _, r := range in.Model.Rafts {
@@ -284,6 +179,8 @@ func BuildUnits(in UnitsInput) (UnitsFacts, error) {
 		u.Risk = raftRisk(r.Issues, byID)
 		if r.State == "active" {
 			u.Since = r.ActiveAt
+		} else if r.State == "done" {
+			u.Since = r.DoneAt
 		}
 		units = append(units, u)
 	}
@@ -344,10 +241,10 @@ func InputsSig(m TrackerModel, deletionHead, templatesText, mapText string) stri
 	}
 	parts := []string{"v1", deletionHead, hash(templatesText), hash(mapText)}
 	for _, i := range m.Issues {
-		parts = append(parts, item(i.ItemFact, []string{i.Raft}, i.Risk, optFloat(i.Since)))
+		parts = append(parts, item(i.ItemFact, []string{i.Raft}, i.Risk, optFloat(i.Since), optFloat(i.DoneAt)))
 	}
 	for _, r := range m.Rafts {
-		parts = append(parts, item(r.ItemFact, []string{strings.Join(r.Issues, ",")}, optFloat(r.ActiveAt)))
+		parts = append(parts, item(r.ItemFact, []string{strings.Join(r.Issues, ",")}, optFloat(r.ActiveAt), optFloat(r.DoneAt)))
 	}
 	for _, d := range m.Dropped {
 		parts = append(parts, strings.Join([]string{d.ID, d.Kind, d.State, d.Title, d.Project, d.Tributary}, "\x02"))

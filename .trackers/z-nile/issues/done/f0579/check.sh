@@ -18,9 +18,9 @@ pinned() {
   fi
   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^$ac:" "$file"
 }
-V=280ba82b02933ad17691d79e938366908bc0bcd2ec02e6cbee5ccac46f3c2e86
-F=c14eff05e823c24b4ce3d9638050011575bfd75a56da5c763de820af62f8682f
-C=6a4396008d2b622bf128ff7ae0fc5c551b239c3dfe8cbb85b3de32db1a553d84
+V=e33d62d6bc51c76edb8c760bfa9afa23989d14950b2b65360ec86144807139e2
+F=cc43acd7ac1d6465a0ac85f636b808e58efc9ded3e5f5dc9a4dd01252c6082c7
+C=9436d6b4019bd29a518944f6de0a648807d50f9fb2597c4b6de45f4742826bfa
 
 check "AC1: SURFACES registers ideas, flow, designs, raftlist and reader with their routes and owners (f0563 for Ideas, f0565 for the rest), each with one data-mock block; each new route shows its surface's block in a mark naming its owner, from file:// and over http, and #/rafts and #/tickets still show Tickets" \
   pinned "$V" "$A/views.test.mjs" AC1

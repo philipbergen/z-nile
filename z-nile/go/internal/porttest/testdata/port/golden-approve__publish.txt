@@ -2,8 +2,8 @@ $ zn approve c0011
 exit 1
 --- stdout
 c0011: approving in origin/main
-approved c0011 <SHA> in a worktree of origin/main
-c0011: approved in a worktree of origin/main, but it does not count yet: push rejected after 5 tries: To <FX>/origin.git
+approved c0011 <SHA> on origin/main's design
+c0011: approved in origin/main (pending ref), but it does not count yet: push rejected after 5 tries: To <FX>/origin.git
  ! [rejected]        <SHA> -> main (stale info)
 error: failed to push some refs to '<FX>/origin.git'. Retry: ./zn approve c0011 --publish
 --- stderr
@@ -31,7 +31,7 @@ c0011 has no approval
 $ zn approve c0011 --publish
 exit 0
 --- stdout
-c0011: publishing from .worktree/.approve-c0011
+c0011: publishing from refs/zn/pending-approve/c0011
 published c0011 to origin/main: it counts now
 --- stderr
 --- origin main
@@ -54,7 +54,7 @@ port: seed
 .trackers/z-nile/issues/done/f0005/spend.md
 .trackers/z-nile/tributaries.toml
 $ zn approve c0011 --check
-exit 1
+exit 0
 --- stdout
+c0011 approved <SHA> at <TIME> by port
 --- stderr
-c0011 has no approval

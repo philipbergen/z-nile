@@ -18,6 +18,7 @@ func (failingReader) Read([]byte) (int, error) {
 }
 
 func TestReplaceFileBasicAndPermissions(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "file.txt")
 	if err := fsx.ReplaceFile(dest, []byte("hello\n"), 0); err != nil {
@@ -45,6 +46,7 @@ func TestReplaceFileBasicAndPermissions(t *testing.T) {
 }
 
 func TestReplaceFileSymlinksAndRefusals(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 
 	// Symlink to regular file
@@ -114,6 +116,7 @@ func TestReplaceFileSymlinksAndRefusals(t *testing.T) {
 	}
 }
 
+// serial: a subprocess helper that other tests start
 func TestSHA256Helpers(t *testing.T) {
 	const emptyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	const abcHash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"

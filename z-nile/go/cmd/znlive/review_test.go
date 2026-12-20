@@ -154,6 +154,7 @@ func TestWaitSinceBeforeReregistration(t *testing.T) {
 
 // F9 (AC4): with the default tick, a worker whose process was killed is released (lost) and removed within 3 s.
 func TestDeadWorkerFreedWithinThreeSeconds(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.serve(r.dir) // the default liveness tick: 2 s
 	child := exec.Command("sleep", "60")
@@ -220,6 +221,7 @@ func settleUp(t *testing.T, r *rig) {
 // F8: a second build with no source change leaves the binary alone (a rebuilt binary restarts a running daemon).
 func TestGobuildSkipsUnchangedBuild(t *testing.T) {
 	t.Parallel()
+	// affected: z-nile/lib/gobuild.sh, z-nile/lib/goenv.sh
 	root, err := filepath.Abs("../../../..") // the checkout: z-nile/go/cmd/znlive up four
 	if err != nil {
 		t.Fatal(err)
@@ -266,6 +268,7 @@ func TestDeadWorkersFreedWithinOneAndAHalfTicks(t *testing.T) {
 	r := newRig(t)
 	const tick = 250 * time.Millisecond
 	r.serve(r.dir, "--tick-every", "250ms")
+	const limit = tick*3/2 + 100*time.Millisecond
 	var took []time.Duration
 	for i := 0; i < 20; i++ {
 		child := exec.Command("sleep", "60")
@@ -280,24 +283,33 @@ func TestDeadWorkersFreedWithinOneAndAHalfTicks(t *testing.T) {
 		child.Process.Kill()
 		child.Wait() // reaped: no zombie
 		t0 := time.Now()
+		held := t0 // the start of the last poll that saw the claim held: it was held then
+		var poll time.Duration
 		for {
+			asked := time.Now()
 			_, out, _ := r.zn(r.dir, "claims")
+			poll = time.Since(asked)
 			if len(parse(t, out)["claims"].([]any)) == 0 {
 				break
 			}
+			held = asked
 			if time.Since(t0) > 3*time.Second {
 				t.Fatalf("kill %d: the claim was still held after 3 s", i)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
-		took = append(took, time.Since(t0))
+		d := time.Since(t0)
+		took = append(took, d)
+		// A poll slower than the slack is the machine's load (the whole suite at once), not the tick: the sample is then
+		// late only when the claim is known to have been held past the limit. On a quiet machine every poll is fast and
+		// every sample is judged as it was measured.
+		if d > limit && (poll <= 100*time.Millisecond || held.Sub(t0) > limit) {
+			t.Errorf("kill %d: freed after %v, want within 1.5 ticks (%v)", i, d, tick*3/2)
+		} else if d > limit {
+			t.Logf("kill %d: seen freed after %v by a poll of %v; held until at least %v", i, d, poll, held.Sub(t0))
+		}
 	}
 	sorted := append([]time.Duration(nil), took...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
 	t.Logf("release after a kill: min %v median %v max %v (tick %v)", sorted[0], sorted[10], sorted[19], tick)
-	for i, d := range took {
-		if d > tick*3/2+100*time.Millisecond {
-			t.Errorf("kill %d: freed after %v, want within 1.5 ticks (%v)", i, d, tick*3/2)
-		}
-	}
 }

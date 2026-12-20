@@ -16,6 +16,7 @@ import (
 // f0424 review 1 finding 1: every one-shot op has a hard budget. Go ignores SIGALRM, so the budget is the client's own: a
 // daemon that is stopped (SIGSTOP) accepts the connection and never answers, and the call must still end in exit 3.
 func TestOneShotBudgetEndsAStoppedDaemonCall(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	d := r.serve(r.dir)
 	if err := proc.SignalPID(d.Process.Pid, syscall.SIGSTOP); err != nil {
@@ -37,6 +38,7 @@ func TestOneShotBudgetEndsAStoppedDaemonCall(t *testing.T) {
 }
 
 func TestBudgetIsSettableAndWaitIsExempt(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	d := r.serve(r.dir)
 	_ = proc.SignalPID(d.Process.Pid, syscall.SIGSTOP)
@@ -60,6 +62,7 @@ func TestBudgetIsSettableAndWaitIsExempt(t *testing.T) {
 
 // finding 3: a check (the spec fence, a probe under ./zn run) never reaches the default state directory.
 func TestChecksNeverReachTheDefaultStateDir(t *testing.T) {
+	t.Parallel()
 	for _, marker := range []string{"PICKMAN_FENCE_SPECS=1", "PICKMAN_TEST_FENCE=/x", "ZN_BOUNDED_DEADLINE=99999999999"} {
 		r := newRig(t)
 		root := filepath.Join(r.tmp, "repo")
@@ -93,6 +96,7 @@ func TestChecksNeverReachTheDefaultStateDir(t *testing.T) {
 }
 
 func TestRelativeStateDirIsRefused(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	code, out, errs := r.znEnv(r.dir, []string{"ZN_LIVE_DIR=relative/state"}, "status")
 	_ = out
@@ -121,6 +125,7 @@ func exitCode(c *exec.Cmd) int {
 
 // finding 6: inside an agent's sandbox (ZN_LIVE_NO_START=1) a write op reaches a running daemon and never starts one.
 func TestNoStartTellsARunningDaemonAndStartsNone(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	code, _, errs := r.znEnv(r.dir, []string{"ZN_LIVE_NO_START=1"}, "emit", "spent", "--unit", "c1")
 	if code != 3 {
@@ -138,6 +143,7 @@ func TestNoStartTellsARunningDaemonAndStartsNone(t *testing.T) {
 
 // review 1 finding 10: an event carries AI seconds and, apart, wall seconds.
 func TestEmitCarriesWallApartFromSeconds(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.serve(r.dir)
 	if code, _, errs := r.zn(r.dir, "emit", "spent", "--unit", "c1", "--seconds", "7", "--wall", "9"); code != 0 {

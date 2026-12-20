@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"znile/internal/gitx"
@@ -39,15 +40,24 @@ type Result struct {
 	Attempts int
 }
 
-type brokerRequest struct {
+// BrokerRequest is one request to the dispatcher's publish broker: put SHA (built on Base) on main, or on Ref (an
+// operational state ref). Kind "prep" or "raft" asks it to land item ID's stage (f0618), which it judges, re-merges
+// onto a main that moved and pushes itself; "" is a plain tracker-state push.
+type BrokerRequest struct {
 	Token string `json:"token"`
 	SHA   string `json:"sha"`
 	Base  string `json:"base"`
+	Kind  string `json:"kind,omitempty"`
+	ID    string `json:"id,omitempty"`
+	Ref   string `json:"ref,omitempty"`
 }
 
-type brokerResponse struct {
+// BrokerResult is the broker's answer: whether it pushed, its words, and the commit that landed (which differs from
+// the request's when it re-merged onto a main that moved).
+type BrokerResult struct {
 	OK      bool   `json:"ok"`
 	Message string `json:"message"`
+	SHA     string `json:"sha,omitempty"`
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
@@ -78,28 +88,81 @@ func BrokerPush(ctx context.Context, dir, token, sha, base string, timeout time.
 	if timeout <= 0 {
 		timeout = DefaultBrokerTimeout
 	}
-	return brokerPush(ctx, dir, token, sha, base, timeout)
+	return brokerPush(ctx, dir, token, sha, base, "", timeout)
 }
 
-func brokerPush(ctx context.Context, dir, token, sha, base string, timeout time.Duration) (bool, string, error) {
+func isAllowedStateRef(ref string) bool {
+	switch ref {
+	case "refs/zn/state/status", "refs/zn/state/claims", "refs/zn/state/heartbeats", "refs/zn/state/spend":
+		return true
+	default:
+		return false
+	}
+}
+
+func isValidHexSHA(s string) bool {
+	if len(s) != 40 && len(s) != 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+// BrokerPushRef asks the dispatcher serving dir to validate and push sha onto an operational state ref (refs/zn/state/{status,claims,heartbeats,spend}).
+func BrokerPushRef(ctx context.Context, dir, token, ref, sha string) error {
+	if !isAllowedStateRef(ref) {
+		return fmt.Errorf("broker push ref %q refused: only refs/zn/state/{status,claims,heartbeats,spend} are allowed", ref)
+	}
+	if !isValidHexSHA(sha) {
+		return fmt.Errorf("broker push ref %q refused: invalid commit sha %q", ref, sha)
+	}
+	ok, msg, err := brokerPush(ctx, dir, token, sha, "", ref, DefaultBrokerTimeout)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		if msg == "" {
+			msg = "rejected"
+		}
+		return fmt.Errorf("broker push %s failed: %s", ref, msg)
+	}
+	return nil
+}
+
+func brokerPush(ctx context.Context, dir, token, sha, base, ref string, timeout time.Duration) (bool, string, error) {
+	res, err := BrokerPushRequest(ctx, dir, BrokerRequest{Token: token, SHA: sha, Base: base, Ref: ref}, timeout)
+	return res.OK, res.Message, err
+}
+
+// BrokerPushRequest hands req to the dispatcher that serves dir and waits for its answer. A timeout of 0 is
+// DefaultBrokerTimeout; a broker that does not answer in time is a refusal that says so.
+func BrokerPushRequest(ctx context.Context, dir string, req BrokerRequest, timeout time.Duration) (BrokerResult, error) {
+	if timeout <= 0 {
+		timeout = DefaultBrokerTimeout
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return false, "", fmt.Errorf("create broker dir %s: %w", dir, err)
+		return BrokerResult{}, fmt.Errorf("create broker dir %s: %w", dir, err)
 	}
 	id, err := randomHex16()
 	if err != nil {
-		return false, "", fmt.Errorf("generate broker request id: %w", err)
+		return BrokerResult{}, fmt.Errorf("generate broker request id: %w", err)
 	}
 	stem := filepath.Join(dir, id)
-	payload, err := json.Marshal(brokerRequest{Token: token, SHA: sha, Base: base})
+	payload, err := json.Marshal(req)
 	if err != nil {
-		return false, "", fmt.Errorf("marshal broker request: %w", err)
+		return BrokerResult{}, fmt.Errorf("marshal broker request: %w", err)
 	}
 	if err := os.WriteFile(stem+".tmp", payload, 0o600); err != nil {
-		return false, "", fmt.Errorf("write broker request: %w", err)
+		return BrokerResult{}, fmt.Errorf("write broker request: %w", err)
 	}
 	if err := os.Rename(stem+".tmp", stem+".req"); err != nil {
 		_ = os.Remove(stem + ".tmp")
-		return false, "", fmt.Errorf("publish broker request: %w", err)
+		return BrokerResult{}, fmt.Errorf("publish broker request: %w", err)
 	}
 
 	resPath := stem + ".res"
@@ -111,17 +174,17 @@ func brokerPush(ctx context.Context, dir, token, sha, base string, timeout time.
 	for {
 		if data, rerr := os.ReadFile(resPath); rerr == nil {
 			_ = os.Remove(resPath)
-			var resp brokerResponse
+			var resp BrokerResult
 			if jerr := json.Unmarshal(data, &resp); jerr != nil {
-				return false, "the broker's answer does not parse", nil
+				return BrokerResult{Message: "the broker's answer does not parse"}, nil
 			}
-			return resp.OK, resp.Message, nil
+			return resp, nil
 		}
 		select {
 		case <-ctx.Done():
-			return false, "", ctx.Err()
+			return BrokerResult{}, ctx.Err()
 		case <-deadline.C:
-			return false, fmt.Sprintf("no answer from the dispatcher's publish broker in %v", timeout), nil
+			return BrokerResult{Message: fmt.Sprintf("no answer from the dispatcher's publish broker in %v", timeout)}, nil
 		case <-ticker.C:
 		}
 	}
@@ -145,6 +208,77 @@ func firstLine(s string) string {
 		return s[:nl]
 	}
 	return s
+}
+
+// batchedReader is publish.Commit's lazy read of base (f0618 §3): the first read of a file in an item folder reads every
+// file base holds in that folder through one git cat-file --batch (gitx.BatchReadEnv) and keeps them, so a build's reads
+// cost one git process per folder whatever the files in it; any other path is read alone, once. A path under a root
+// or the counter that onOrigin does not list is absent with no git at all.
+func batchedReader(ctx context.Context, cwd string, env []string, base string, roots []string, onOrigin map[string]string) func(string) (string, bool, error) {
+	var mu sync.Mutex
+	var folders map[string][]string // item folder (with its trailing slash) -> the blobs base holds in it
+	asked := make(map[string]bool)
+	got := make(map[string][]byte)
+	folderOf := func(p string) string {
+		if _, rel, _, ok := ItemPath(p); ok {
+			return p[:len(p)-len(rel)]
+		}
+		return ""
+	}
+	return func(p string) (string, bool, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		_, listed := onOrigin[p]
+		if !listed {
+			if p == CounterFile {
+				return "", false, nil
+			}
+			for _, r := range roots {
+				if strings.HasPrefix(p, r+"/") {
+					return "", false, nil
+				}
+			}
+		}
+		if !asked[p] {
+			batch := []string{p}
+			if dir := folderOf(p); listed && dir != "" {
+				if folders == nil {
+					folders = make(map[string][]string)
+					for q, mode := range onOrigin {
+						if mode == "160000" { // a submodule's commit is no blob to read
+							continue
+						}
+						if d := folderOf(q); d != "" {
+							folders[d] = append(folders[d], q)
+						}
+					}
+				}
+				for _, q := range folders[dir] {
+					if q != p && !asked[q] {
+						batch = append(batch, q)
+					}
+				}
+			}
+			blobs, err := gitx.BatchReadEnv(ctx, cwd, env, base, batch)
+			if err != nil {
+				return "", false, fmt.Errorf("git cat-file --batch %s:%s: %w", base, p, err)
+			}
+			for _, q := range batch {
+				asked[q] = true
+				if b, ok := blobs[q]; ok {
+					got[q] = b
+				}
+			}
+		}
+		b, ok := got[p]
+		if !ok {
+			if listed {
+				return "", false, fmt.Errorf("git cat-file --batch %s:%s: listed by git ls-tree but not readable", base, p)
+			}
+			return "", false, nil
+		}
+		return string(b), true, nil
+	}
 }
 
 // legacyCounter returns, for a base with no .trackers/next, the first legacy counter on it that parses and its text (c0489): this publish
@@ -279,26 +413,7 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 			}
 		}
 
-		read := func(p string) (string, bool, error) {
-			if _, exists := onOrigin[p]; !exists {
-				if p == CounterFile {
-					return "", false, nil
-				}
-				for _, r := range roots {
-					if strings.HasPrefix(p, r+"/") {
-						return "", false, nil
-					}
-				}
-				if _, _, cerr := gitx.RunEnv(ctx, cwd, opts.Env, nil, "cat-file", "-e", base+":"+p); cerr != nil {
-					return "", false, nil
-				}
-			}
-			out, stderr, rerr := gitx.RunEnv(ctx, cwd, opts.Env, nil, "show", base+":"+p)
-			if rerr != nil {
-				return "", false, fmt.Errorf("git show %s:%s: %s (%w)", base, p, strings.TrimSpace(stderr), rerr)
-			}
-			return out, true, nil
-		}
+		read := batchedReader(ctx, cwd, opts.Env, base, roots, onOrigin)
 
 		oldFile, oldText, err := legacyCounter(ctx, cwd, opts.Env, base, onOrigin)
 		if err != nil {
@@ -385,7 +500,7 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 		var pushMsg string
 		if brokerDir != "" {
 			var berr error
-			pushedOK, pushMsg, berr = brokerPush(ctx, brokerDir, brokerToken, candidate, base, brokerTimeout)
+			pushedOK, pushMsg, berr = brokerPush(ctx, brokerDir, brokerToken, candidate, base, "", brokerTimeout)
 			if berr != nil {
 				return Result{Attempts: attempt}, berr
 			}

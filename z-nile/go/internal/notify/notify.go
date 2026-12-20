@@ -133,6 +133,7 @@ func rejectNonHTTPS(req *http.Request, via []*http.Request) error {
 
 // Notifier sends webhook cards for newly waiting items and persists delivered keys in notified.tsv.
 type Notifier struct {
+	Index    web.IndexProvider
 	dir      string
 	stderr   io.Writer
 	client   *http.Client
@@ -288,7 +289,7 @@ func (n *Notifier) Sync(ctx context.Context) {
 		fmt.Fprintf(n.stderr, "znlive notify: notified.tsv cannot be read (%v)\n", err)
 		return
 	}
-	items := web.CollectWaiting(filepath.Join(n.dir, "approvals.json"), filepath.Join(n.dir, "themes.json"))
+	items := web.CollectWaitingWithIndex(ctx, n.Index, filepath.Join(n.dir, "approvals.json"), filepath.Join(n.dir, "themes.json"))
 	if len(items) == 0 {
 		return
 	}

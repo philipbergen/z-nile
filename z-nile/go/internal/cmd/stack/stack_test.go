@@ -12,6 +12,7 @@ import (
 )
 
 func TestStackOrderAndRun(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	write := func(rel, body string) {
 		p := filepath.Join(dir, filepath.FromSlash(rel))

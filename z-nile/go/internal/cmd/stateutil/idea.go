@@ -12,14 +12,13 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/frontmatter"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // GuessedBullet records one unruled Guessed line parsed under "## Open to the human".
 type GuessedBullet = query.GuessedBullet
 
 var (
-	ideaKeyNLRe       = regexp.MustCompile(`\nidea:\s*([A-Za-z0-9-]+)`)
-	ideaKeyStartRe    = regexp.MustCompile(`^idea:\s*([A-Za-z0-9-]+)`)
 	htmlCommentRe     = regexp.MustCompile(`(?s)<!--.*?-->`)
 	designReviewNumRe = regexp.MustCompile(`^design-review-(\d+)\.md$`)
 )
@@ -51,25 +50,7 @@ func OpenProblem(review, refute, doc, reviewName string) string {
 
 // IdeaDesignRefusal enforces idea.luau:designRefusal before z-design may start on a ticket with an idea: key.
 func IdeaDesignRefusal(doc, review string, hasReview bool, id string) string {
-	key := ""
-	if m := ideaKeyNLRe.FindStringSubmatch(doc); m != nil {
-		key = m[1]
-	} else if strings.HasPrefix(doc, "idea:") {
-		if m := ideaKeyStartRe.FindStringSubmatch(doc); m != nil {
-			key = m[1]
-		}
-	}
-	if key == "" {
-		return ""
-	}
-	if key != "challenged" || !hasReview || strings.TrimSpace(review) == "" {
-		return fmt.Sprintf("no idea-review-001.md (the idea was not challenged): ./zn idea %s", id)
-	}
-	pending := OpenPending(doc)
-	if len(pending) > 0 {
-		return fmt.Sprintf("open to the human (%s): record each under ## Open to the human with Ruled (user, YYYY-MM-DD):", strings.Join(pending, ", "))
-	}
-	return ""
+	return trackerfmt.IdeaDesignRefusal(doc, review, hasReview, id)
 }
 
 // GuessesHas reports whether guessesText parses cleanly and contains an entry with ID guessID.

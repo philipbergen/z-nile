@@ -26,6 +26,7 @@ func write(t *testing.T, path, text string, mode os.FileMode) {
 // The embedded skill is the live file, byte for byte.
 func TestDefaultWorkSkill(t *testing.T) {
 	t.Parallel()
+	// affected: z-nile/skills/z-work/SKILL.md
 	skills := filepath.Join("..", "..", "..", "..", "skills")
 	if !guardutil.IsDir(skills) {
 		t.Skip("the module stands alone, without z-nile's skills")

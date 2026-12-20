@@ -118,11 +118,12 @@ func setupRepoFixture(t *testing.T) (mainDir, wtDir string, env []string) {
 }
 
 func TestNewIssueAndNewRaftPublished(t *testing.T) {
+	t.Parallel()
 	mainDir, wtDir, env := setupRepoFixture(t)
 
-	// Refused in main checkout.
+	// An emergent issue is refused in the main checkout (f0618: a backlog one publishes from it).
 	var out, errBuf bytes.Buffer
-	code := Run(context.Background(), guardutil.Env{RepoRoot: mainDir, Environ: env, Stdout: &out, Stderr: &errBuf, SkipBeat: true}, []string{"issue", "c", "blocked-main", "--project", "demo"})
+	code := Run(context.Background(), guardutil.Env{RepoRoot: mainDir, Environ: env, Stdout: &out, Stderr: &errBuf, SkipBeat: true}, []string{"issue", "c", "blocked-main", "--raft", "R0010", "--project", "demo"})
 	if code == 0 || !strings.Contains(errBuf.String(), "must run inside a worktree") {
 		t.Fatalf("expected main-checkout refusal, code=%d stderr=%q", code, errBuf.String())
 	}

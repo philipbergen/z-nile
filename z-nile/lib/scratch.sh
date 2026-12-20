@@ -154,7 +154,7 @@ zn_sweep_cache_fixtures() {
     name=${entry##*/}
     [[ -L $entry || ! -d $entry ]] && continue
     case "$name" in
-      tests-run.lock|tests-run.lock.takeover|gh-none|sim|spec-trace|bin|go-build|dispatch|watch-net|live|approve|work|idea-run|zn)
+      tests-run.lock|tests-run.lock.takeover|gh-none|sim|spec-trace|bin|go-build|dispatch|watch-net|live|approve|work|idea-run|zn|plumbing)
         continue
         ;;
     esac

@@ -63,19 +63,15 @@ func computeGateInputAtRevWhy(ctx context.Context, root string, environ []string
 	if !ok {
 		return GateKeyInput{}, "could not compute base engine digest"
 	}
-	goChecks := false
-	if opts.GoChecks != nil {
-		goChecks = *opts.GoChecks
-	} else {
-		for _, p := range pickedUniq {
-			if p == "z-nile" {
-				if st, err := os.Stat(filepath.Join(root, "z-nile", "go")); err == nil && st.IsDir() && touchesAny(changedFiles, []string{"z-nile/go"}) {
-					goChecks = true
-				}
-				break
-			}
+	zGo := false
+	for _, p := range pickedUniq {
+		if p == "z-nile" {
+			st, err := os.Stat(filepath.Join(root, "z-nile", "go"))
+			zGo = err == nil && st.IsDir()
+			break
 		}
 	}
+	goChecks, goInputs := goSelection(zGo, changedFiles, opts.GoChecks)
 	appWanted := false
 	if opts.AppPageWanted != nil {
 		appWanted = *opts.AppPageWanted
@@ -102,5 +98,6 @@ func computeGateInputAtRevWhy(ctx context.Context, root string, environ []string
 		SelectedSpecs:  selectedSpecs,
 		GoChecks:       goChecks,
 		AppPageWanted:  appWanted,
+		GoInputs:       goInputs,
 	}, ""
 }

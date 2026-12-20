@@ -99,7 +99,33 @@ func LookGitInEnv(dir string, env []string) (string, error) {
 }
 
 // RunEnv executes git with args in dir using env (when non-nil) and optional stdin, returning stdout, stderr, and any error.
+// A query in Recall's table, given no standard input by a caller whose context is not done, may be answered from the
+// memo while the files its answer depends on are unchanged, and a read SessionRead serves from the context's session.
 func RunEnv(ctx context.Context, dir string, env []string, stdin []byte, args ...string) (stdout, stderr string, err error) {
+	if stdin != nil || ctx.Err() != nil {
+		return runEnv(ctx, dir, env, stdin, args...)
+	}
+	if errOut, _, e, ok := FetchAnswer(dir, env, args); ok {
+		return "", errOut, e // a quiet fetch from a local origin whose outcome is sure (f0643)
+	}
+	if out, errOut, _, e, ok := NativeWrite(dir, env, args); ok {
+		return out, errOut, e
+	}
+	if out, errOut, _, e, ok := Native(dir, env, args); ok {
+		return out, errOut, e
+	}
+	if out, errOut, _, e, ok := ReadAnswer(ctx, dir, env, args); ok {
+		return out, errOut, e
+	}
+	stdout, stderr, _, err = Recall(dir, env, args, func() (string, string, int, error) {
+		out, errOut, runErr := runEnv(ctx, dir, env, nil, args...)
+		return out, errOut, execErrorCode(runErr), runErr
+	})
+	return stdout, stderr, err
+}
+
+// runEnv starts one git process for RunEnv.
+func runEnv(ctx context.Context, dir string, env []string, stdin []byte, args ...string) (stdout, stderr string, err error) {
 	lookupEnv := env
 	if lookupEnv == nil {
 		lookupEnv = os.Environ()
@@ -133,6 +159,9 @@ func Run(ctx context.Context, dir string, stdin []byte, args ...string) (stdout,
 
 // HashObjectEnv writes content into git's object store as a blob using env and returns its object ID.
 func HashObjectEnv(ctx context.Context, dir string, env []string, content []byte) (string, error) {
+	if oids, ok := nativeBlobs(dir, env, [][]byte{content}); ok {
+		return oids[0], nil
+	}
 	stdout, stderr, err := RunEnv(ctx, dir, env, content, "hash-object", "-w", "--stdin")
 	if err != nil {
 		return "", fmt.Errorf("git hash-object: %s (%w)", strings.TrimSpace(stderr), err)
@@ -185,95 +214,144 @@ func insertNode(root *treeNode, parts []string, leaf *treeNode) error {
 	return nil
 }
 
-func parseLSTreeEntry(rec string) (meta, name string, ok bool) {
-	tab := strings.IndexByte(rec, '\t')
-	if tab <= 0 || tab == len(rec)-1 {
-		return "", "", false
-	}
-	return rec[:tab], rec[tab+1:], true
+// treeToWrite is one tree BuildTreeEnv writes: its entries in git's order and the id it predicts for them.
+type treeToWrite struct {
+	path    string
+	entries []treeEntry
+	oid     string
 }
 
-func makeTree(ctx context.Context, dir string, env []string, baseTreeish string, node *treeNode, prefix string) (string, bool, error) {
-	entries := make(map[string]string)
-	if baseTreeish != "" {
-		stdout, stderr, err := RunEnv(ctx, dir, env, nil, "ls-tree", "-z", baseTreeish)
-		if err != nil {
-			return "", false, fmt.Errorf("git ls-tree %s: %s (%w)", baseTreeish, strings.TrimSpace(stderr), err)
-		}
-		for _, rec := range strings.Split(stdout, "\x00") {
-			if rec == "" {
-				continue
-			}
-			meta, name, ok := parseLSTreeEntry(rec)
-			if !ok {
-				return "", false, fmt.Errorf("cannot parse ls-tree entry at %s: %q", prefix, rec)
-			}
-			entries[name] = meta
+// collectDirs lists the directory nodes of the change tree, the root ("") first.
+func collectDirs(node *treeNode, prefix string, out *[]string) {
+	*out = append(*out, prefix)
+	names := make([]string, 0, len(node.children))
+	for name, child := range node.children {
+		if !child.isFile && !child.delete {
+			names = append(names, name)
 		}
 	}
+	sort.Strings(names)
+	for _, name := range names {
+		collectDirs(node.children[name], joinTreePath(prefix, name), out)
+	}
+}
 
-	childNames := make([]string, 0, len(node.children))
+func joinTreePath(prefix, name string) string {
+	if prefix == "" {
+		return name
+	}
+	return prefix + "/" + name
+}
+
+// assembleTree applies node's changes to the base entries of its directory in memory, bottom-up, appending every
+// tree it makes to batch (children before parents) and returning the tree's predicted id, or emptied when nothing is
+// left in it.
+func assembleTree(node *treeNode, prefix string, base map[string][]treeEntry, hexLen int, batch *[]treeToWrite) (string, bool, error) {
+	entries := make(map[string]treeEntry, len(base[prefix])+len(node.children))
+	for _, e := range base[prefix] {
+		entries[e.Name] = e
+	}
+	names := make([]string, 0, len(node.children))
 	for name := range node.children {
-		childNames = append(childNames, name)
+		names = append(names, name)
 	}
-	sort.Strings(childNames)
-
-	for _, name := range childNames {
+	sort.Strings(names)
+	for _, name := range names {
 		child := node.children[name]
+		path := joinTreePath(prefix, name)
+		existing, has := entries[name]
 		switch {
 		case child.delete:
 			delete(entries, name)
 		case child.isFile:
-			if existing, ok := entries[name]; ok && strings.HasPrefix(existing, "040000 tree ") {
-				return "", false, fmt.Errorf("%s%s is a directory in base tree, cannot replace with file", prefix, name)
+			if has && existing.isTree() {
+				return "", false, fmt.Errorf("%s is a directory in base tree, cannot replace with file", path)
 			}
-			entries[name] = fmt.Sprintf("%s blob %s", child.mode, child.blob)
+			entries[name] = treeEntry{Mode: child.mode, Name: name, OID: child.blob}
 		default:
-			var subBase string
-			if existing, ok := entries[name]; ok {
-				if !strings.HasPrefix(existing, "040000 tree ") {
-					return "", false, fmt.Errorf("%s%s is a file in base tree, not a directory", prefix, name)
-				}
-				subBase = strings.TrimPrefix(existing, "040000 tree ")
+			if has && !existing.isTree() {
+				return "", false, fmt.Errorf("%s is a file in base tree, not a directory", path)
 			}
-			subSHA, emptied, err := makeTree(ctx, dir, env, subBase, child, prefix+name+"/")
+			sub, emptied, err := assembleTree(child, path, base, hexLen, batch)
 			if err != nil {
 				return "", false, err
 			}
 			if emptied {
 				delete(entries, name)
 			} else {
-				entries[name] = "040000 tree " + subSHA
+				entries[name] = treeEntry{Mode: "40000", Name: name, OID: sub}
 			}
 		}
 	}
-
-	names := make([]string, 0, len(entries))
-	for name := range entries {
-		names = append(names, name)
+	if len(entries) == 0 {
+		return "", true, nil
 	}
-	sort.Strings(names)
-
-	var buf bytes.Buffer
-	for _, name := range names {
-		buf.WriteString(entries[name])
-		buf.WriteByte('\t')
-		buf.WriteString(name)
-		buf.WriteByte(0)
+	list := make([]treeEntry, 0, len(entries))
+	for _, e := range entries {
+		list = append(list, e)
 	}
-
-	stdout, stderr, err := RunEnv(ctx, dir, env, buf.Bytes(), "mktree", "-z")
+	sort.Slice(list, func(i, j int) bool { return treeSortKey(list[i]) < treeSortKey(list[j]) })
+	content, err := encodeTreeObject(list)
 	if err != nil {
-		return "", false, fmt.Errorf("git mktree at %s: %s (%w)", prefix, strings.TrimSpace(stderr), err)
+		return "", false, err
 	}
-	treeSHA := strings.TrimSpace(stdout)
-	if !isHexOID(treeSHA) {
-		return "", false, fmt.Errorf("git mktree returned invalid oid %q", treeSHA)
+	oid := objectID("tree", content, hexLen)
+	*batch = append(*batch, treeToWrite{path: prefix, entries: list, oid: oid})
+	return oid, false, nil
+}
+
+// entryType is the object type a tree entry of mode names.
+func entryType(mode string) string {
+	switch mode {
+	case "40000", "040000":
+		return "tree"
+	case "160000":
+		return "commit"
 	}
-	return treeSHA, len(entries) == 0, nil
+	return "blob"
+}
+
+// writeTrees writes every tree of batch, in order, through ONE git mktree -z --batch, and verifies each id git
+// returns is the one predicted.
+func writeTrees(ctx context.Context, dir string, env []string, batch []treeToWrite) error {
+	if len(batch) == 0 || nativeTrees(dir, env, batch) {
+		return nil
+	}
+	var in bytes.Buffer
+	for _, t := range batch {
+		for _, e := range t.entries {
+			mode := e.Mode
+			if mode == "40000" {
+				mode = "040000"
+			}
+			fmt.Fprintf(&in, "%s %s %s\t%s\x00", mode, entryType(e.Mode), e.OID, e.Name)
+		}
+		in.WriteByte(0)
+	}
+	stdout, stderr, err := RunEnv(ctx, dir, env, in.Bytes(), "mktree", "-z", "--batch")
+	if err != nil {
+		return fmt.Errorf("git mktree --batch: %s (%w)", strings.TrimSpace(stderr), err)
+	}
+	got := strings.Fields(stdout)
+	if len(got) != len(batch) {
+		return fmt.Errorf("git mktree --batch wrote %d trees, want %d", len(got), len(batch))
+	}
+	for i, t := range batch {
+		if !strings.EqualFold(got[i], t.oid) {
+			where := t.path
+			if where == "" {
+				where = "the root"
+			}
+			return fmt.Errorf("git mktree wrote %s at %s, predicted %s", got[i], where, t.oid)
+		}
+	}
+	return nil
 }
 
 func emptyTreeOID(ctx context.Context, dir string, env []string) (string, error) {
+	if _, _, ok := writeRepo(dir, env); ok {
+		return emptyTreeSHA1, nil
+	}
 	stdout, stderr, err := RunEnv(ctx, dir, env, []byte{}, "hash-object", "-t", "tree", "--stdin")
 	if err != nil {
 		return "", fmt.Errorf("compute empty tree oid: %s (%w)", strings.TrimSpace(stderr), err)
@@ -285,10 +363,15 @@ func emptyTreeOID(ctx context.Context, dir string, env []string) (string, error)
 	return oid, nil
 }
 
-// BuildTreeEnv builds a new git tree object from baseTree and changes using env without touching the index or working tree.
+// BuildTreeEnv builds a new git tree object from baseTree (a tree or commit, "" for none) and changes using env
+// without touching the index or working tree, in a fixed number of git processes whatever the number of changes: one
+// cat-file --batch for every base tree along the changed paths, one hash-object for the new blobs, one mktree --batch
+// for every new tree (ids predicted in Go and verified), and the diff-tree that verifies no undeclared path changed.
 func BuildTreeEnv(ctx context.Context, dir string, env []string, baseTree string, changes []TreeChange) (string, error) {
 	root := newTreeNode()
 	declared := make(map[string]bool, len(changes))
+	var contents [][]byte
+	var leaves []*treeNode
 
 	for _, c := range changes {
 		parts, err := validateTreePath(c.Path)
@@ -313,32 +396,93 @@ func BuildTreeEnv(ctx context.Context, dir string, env []string, baseTree string
 		if mode != "100644" && mode != "100755" {
 			return "", fmt.Errorf("unsupported file mode %q for %q (expected 100644 or 100755)", mode, c.Path)
 		}
-		blob, err := HashObjectEnv(ctx, dir, env, c.Content)
+		leaf := &treeNode{isFile: true, mode: mode}
+		if err := insertNode(root, parts, leaf); err != nil {
+			return "", err
+		}
+		contents = append(contents, c.Content)
+		leaves = append(leaves, leaf)
+	}
+
+	hexLen := 0
+	base := map[string][]treeEntry{}
+	if baseTree != "" {
+		var dirs []string
+		collectDirs(root, "", &dirs)
+		specs := make([]string, len(dirs))
+		for i, d := range dirs {
+			if d == "" {
+				specs[i] = baseTree + "^{tree}"
+			} else {
+				specs[i] = baseTree + "^{tree}:" + d
+			}
+		}
+		results, err := catFileBatch(ctx, dir, env, specs)
 		if err != nil {
 			return "", err
 		}
-		if err := insertNode(root, parts, &treeNode{isFile: true, blob: blob, mode: mode}); err != nil {
+		if len(results) == 0 || results[0].Missing || results[0].Type != "tree" {
+			return "", fmt.Errorf("base tree %s cannot be read", baseTree)
+		}
+		hexLen = len(results[0].OID)
+		for i, res := range results {
+			if res.Missing || res.Type != "tree" {
+				continue
+			}
+			entries, err := parseTreeObject(res.Content, hexLen)
+			if err != nil {
+				return "", fmt.Errorf("base tree at %q: %w", dirs[i], err)
+			}
+			base[dirs[i]] = entries
+		}
+	}
+
+	oids, err := HashObjectsEnv(ctx, dir, env, contents)
+	if err != nil {
+		return "", err
+	}
+	for i, leaf := range leaves {
+		leaf.blob = strings.ToLower(oids[i])
+		if hexLen == 0 {
+			hexLen = len(leaf.blob)
+		} else if len(leaf.blob) != hexLen {
+			return "", fmt.Errorf("blob id %s does not match the base tree's object format", leaf.blob)
+		}
+	}
+	if hexLen == 0 {
+		hexLen = 40
+	}
+
+	var batch []treeToWrite
+	predicted, emptied, err := assembleTree(root, "", base, hexLen, &batch)
+	if err != nil {
+		return "", err
+	}
+	if err := writeTrees(ctx, dir, env, batch); err != nil {
+		return "", err
+	}
+	newTree := predicted
+	var emptyTree string
+	if emptied || baseTree == "" {
+		if emptyTree, err = emptyTreeOID(ctx, dir, env); err != nil {
 			return "", err
+		}
+		if emptied {
+			newTree = emptyTree
 		}
 	}
 
 	compareBase := baseTree
 	if compareBase == "" {
-		var err error
-		compareBase, err = emptyTreeOID(ctx, dir, env)
+		compareBase = emptyTree
+	}
+	diffOut, ok := nativeTreeDiff(dir, env, compareBase, newTree)
+	if !ok {
+		var diffErr string
+		diffOut, diffErr, err = RunEnv(ctx, dir, env, nil, "diff-tree", "-r", "--no-renames", "-z", "--name-only", compareBase, newTree)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("git diff-tree verification: %s (%w)", strings.TrimSpace(diffErr), err)
 		}
-	}
-
-	newTree, _, err := makeTree(ctx, dir, env, baseTree, root, "")
-	if err != nil {
-		return "", err
-	}
-
-	diffOut, diffErr, err := RunEnv(ctx, dir, env, nil, "diff-tree", "-r", "--no-renames", "-z", "--name-only", compareBase, newTree)
-	if err != nil {
-		return "", fmt.Errorf("git diff-tree verification: %s (%w)", strings.TrimSpace(diffErr), err)
 	}
 	for _, p := range strings.Split(diffOut, "\x00") {
 		if p != "" && !declared[p] {
@@ -378,44 +522,16 @@ func setEnvVars(base []string, overrides map[string]string) []string {
 
 // CommitTreeEnv creates a commit object from treeSHA and optional parentSHA using plumbing and env.
 func CommitTreeEnv(ctx context.Context, dir string, env []string, treeSHA, parentSHA, message, authorName, authorEmail string) (string, error) {
-	if !isHexOID(treeSHA) {
-		return "", fmt.Errorf("invalid tree sha %q", treeSHA)
-	}
-	args := make([]string, 0, 10)
-	overrides := make(map[string]string)
-	if authorName != "" {
-		args = append(args, "-c", "user.name="+authorName)
-		overrides["GIT_AUTHOR_NAME"] = authorName
-		overrides["GIT_COMMITTER_NAME"] = authorName
-	}
-	if authorEmail != "" {
-		args = append(args, "-c", "user.email="+authorEmail)
-		overrides["GIT_AUTHOR_EMAIL"] = authorEmail
-		overrides["GIT_COMMITTER_EMAIL"] = authorEmail
-	}
-	args = append(args, "commit-tree", treeSHA)
+	var parents []string
 	if parentSHA != "" {
-		args = append(args, "-p", parentSHA)
+		parents = []string{parentSHA}
 	}
-	args = append(args, "-m", message)
-
-	runEnv := env
-	if len(overrides) > 0 {
-		base := env
-		if base == nil {
-			base = os.Environ()
-		}
-		runEnv = setEnvVars(base, overrides)
+	// `commit-tree -m` ends the message with one newline; the message goes in on stdin here, so it is given that newline
+	if !strings.HasSuffix(message, "\n") {
+		message += "\n"
 	}
-	stdout, stderr, err := RunEnv(ctx, dir, runEnv, nil, args...)
-	if err != nil {
-		return "", fmt.Errorf("git commit-tree: %s (%w)", strings.TrimSpace(stderr), err)
-	}
-	sha := strings.TrimSpace(stdout)
-	if !isHexOID(sha) {
-		return "", fmt.Errorf("git commit-tree returned invalid oid %q", sha)
-	}
-	return sha, nil
+	who := CommitIdentity{AuthorName: authorName, AuthorEmail: authorEmail, CommitterName: authorName, CommitterEmail: authorEmail}
+	return CommitTreeParentsEnv(ctx, dir, env, treeSHA, parents, message, who)
 }
 
 // CommitTree creates a commit object from treeSHA and optional parentSHA using plumbing only.
@@ -430,6 +546,9 @@ func UpdateRefEnv(ctx context.Context, dir string, env []string, ref, newSHA, ol
 	}
 	if !isHexOID(newSHA) {
 		return fmt.Errorf("invalid new ref oid %q", newSHA)
+	}
+	if nativeUpdateRef(dir, env, ref, newSHA, oldSHA) {
+		return nil
 	}
 	args := []string{"update-ref", ref, newSHA}
 	if oldSHA != "" {
@@ -474,4 +593,131 @@ func PlumbingCommit(ctx context.Context, dir string, changes []TreeChange, opts 
 		}
 	}
 	return commitSHA, nil
+}
+
+// ErrMergeConflict says git merge-tree found conflicting paths.
+var ErrMergeConflict = errors.New("git merge-tree conflict")
+
+// MergeTreeWriteTreeEnv merges ours and theirs over mergeBase (three commit ids) in the object database only, read by
+// the one merge-tree reader (MergeTreeWithBaseEnv): a conflict returns the tree, the conflicted paths and
+// ErrMergeConflict; any other failure is another error.
+func MergeTreeWriteTreeEnv(ctx context.Context, dir string, env []string, mergeBase, ours, theirs string) (MergeTreeResult, error) {
+	for _, oid := range []string{mergeBase, ours, theirs} {
+		if !isHexOID(oid) {
+			return MergeTreeResult{}, fmt.Errorf("invalid commit sha %q", oid)
+		}
+	}
+	res, err := MergeTreeWithBaseEnv(ctx, dir, env, mergeBase, ours, theirs)
+	if err == nil && res.Conflict {
+		return res, ErrMergeConflict
+	}
+	return res, err
+}
+
+// CommitIdentity is a commit's author and committer, with their raw dates ("<unix> <+hhmm>").
+type CommitIdentity struct{ AuthorName, AuthorEmail, AuthorDate, CommitterName, CommitterEmail, CommitterDate string }
+
+// CommitMeta is a commit object read back: its tree, parents, identity and message bytes.
+type CommitMeta struct {
+	Tree     string
+	Parents  []string
+	Identity CommitIdentity
+	Message  string
+}
+
+// parseIdent splits a "Name <email> <unix> <+hhmm>" header value.
+func parseIdent(v string) (name, email, date string) {
+	lt, gt := strings.Index(v, "<"), strings.LastIndex(v, ">")
+	if lt < 0 || gt < lt {
+		return strings.TrimSpace(v), "", ""
+	}
+	return strings.TrimSpace(v[:lt]), v[lt+1 : gt], strings.TrimSpace(v[gt+1:])
+}
+
+// ReadCommit reads a commit object with git cat-file.
+func ReadCommit(ctx context.Context, dir string, env []string, sha string) (CommitMeta, error) {
+	if !isHexOID(sha) {
+		return CommitMeta{}, fmt.Errorf("invalid commit sha %q", sha)
+	}
+	stdout, stderr, err := RunEnv(ctx, dir, env, nil, "cat-file", "commit", sha)
+	if err != nil {
+		return CommitMeta{}, fmt.Errorf("git cat-file commit %s: %s (%w)", sha, strings.TrimSpace(stderr), err)
+	}
+	head, msg, _ := strings.Cut(stdout, "\n\n")
+	var m CommitMeta
+	m.Message = msg
+	for _, line := range strings.Split(head, "\n") {
+		key, val, _ := strings.Cut(line, " ")
+		switch key {
+		case "tree":
+			m.Tree = val
+		case "parent":
+			m.Parents = append(m.Parents, val)
+		case "author":
+			m.Identity.AuthorName, m.Identity.AuthorEmail, m.Identity.AuthorDate = parseIdent(val)
+		case "committer":
+			m.Identity.CommitterName, m.Identity.CommitterEmail, m.Identity.CommitterDate = parseIdent(val)
+		}
+	}
+	if !isHexOID(m.Tree) {
+		return CommitMeta{}, fmt.Errorf("%s is not a commit with a tree", sha)
+	}
+	return m, nil
+}
+
+// CommitTreeParentsEnv writes a commit of tree with the given parents, message and identity, and returns its id.
+func CommitTreeParentsEnv(ctx context.Context, dir string, env []string, tree string, parents []string, message string, who CommitIdentity) (string, error) {
+	if !isHexOID(tree) {
+		return "", fmt.Errorf("invalid tree sha %q", tree)
+	}
+	args := []string{"commit-tree", tree}
+	for _, p := range parents {
+		if !isHexOID(p) {
+			return "", fmt.Errorf("invalid parent sha %q", p)
+		}
+		args = append(args, "-p", p)
+	}
+	if sha, ok := nativeCommit(dir, env, tree, parents, message, who); ok {
+		return sha, nil
+	}
+	overrides := map[string]string{}
+	for k, v := range map[string]string{"GIT_AUTHOR_NAME": who.AuthorName, "GIT_AUTHOR_EMAIL": who.AuthorEmail,
+		"GIT_AUTHOR_DATE": who.AuthorDate, "GIT_COMMITTER_NAME": who.CommitterName, "GIT_COMMITTER_EMAIL": who.CommitterEmail,
+		"GIT_COMMITTER_DATE": who.CommitterDate} {
+		if v != "" {
+			overrides[k] = v
+		}
+	}
+	runEnv := env
+	if len(overrides) > 0 {
+		base := env
+		if base == nil {
+			base = os.Environ()
+		}
+		runEnv = setEnvVars(base, overrides)
+	}
+	stdout, stderr, err := RunEnv(ctx, dir, runEnv, []byte(message), args...)
+	if err != nil {
+		return "", fmt.Errorf("git commit-tree: %s (%w)", strings.TrimSpace(stderr), err)
+	}
+	sha := strings.TrimSpace(stdout)
+	if !isHexOID(sha) {
+		return "", fmt.Errorf("git commit-tree returned invalid oid %q", sha)
+	}
+	return sha, nil
+}
+
+// LsRemoteRef reads one ref of a remote without changing anything locally.
+func LsRemoteRef(ctx context.Context, dir string, env []string, remote, ref string) (string, error) {
+	stdout, stderr, err := RunEnv(ctx, dir, env, nil, "ls-remote", "--", remote, ref)
+	if err != nil {
+		return "", fmt.Errorf("git ls-remote %s %s: %s (%w)", remote, ref, strings.TrimSpace(stderr), err)
+	}
+	for _, line := range strings.Split(stdout, "\n") {
+		sha, name, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if ok && name == ref && isHexOID(sha) {
+			return sha, nil
+		}
+	}
+	return "", fmt.Errorf("git ls-remote %s: no %s", remote, ref)
 }

@@ -5,19 +5,23 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -48,6 +52,8 @@ func localNumber(dir string, reg projects.Registry, space string, legacy func() 
 
 // Run executes `zn new ...` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, nil)
 	if err := run(ctx, e, pos, opts); err != nil {
@@ -57,12 +63,18 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 }
 
 func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string) error {
-	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "new", "", ""); err != nil {
-		return stateutil.CLIFail(err.Error())
-	}
 	what := ""
 	if len(pos) > 0 {
 		what = pos[0]
+	}
+	// f0618: a backlog issue and a raft are published to origin/main from the main checkout (a raft's edits then go
+	// to its stage); an emergent issue, or one made with publishing off, is still written in a worktree.
+	fromMain := (what == "raft" || (what == "issue" && len(opts["--raft"]) == 0)) &&
+		stateutil.Publishing(ctx, e.RepoRoot, e.Environ, io.Discard)
+	if !fromMain {
+		if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "new", "", ""); err != nil {
+			return stateutil.CLIFail(err.Error())
+		}
 	}
 	switch what {
 	case "issue":
@@ -233,8 +245,9 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			}
 			return stateutil.CLIFailf("new: could not publish to origin/main: %s\n(PICKMAN_PUBLISH=0 creates it locally instead)", reason)
 		}
-		curRaft, _ := stateutil.CurrentRaft(ctx, e.RepoRoot, e.Environ, tracker)
-		if curRaft == nil {
+		if stateutil.InMain(ctx, e) {
+			_, _ = stateutil.PullMain(ctx, e)
+		} else if curRaft, _ := stateutil.CurrentRaft(ctx, e.RepoRoot, e.Environ, tracker); curRaft == nil {
 			if merr := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); merr != nil {
 				return merr
 			}
@@ -390,7 +403,9 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 		}
 		chosen := ""
 		root := ""
+		var claimedNewMembers map[string]string
 		build := func(snap publish.Snapshot) ([]publish.Change, error) {
+			claimedNewMembers = nil
 			root = ""
 			for _, id := range ids {
 				p := stateutil.DocPath(snap.Paths, id)
@@ -425,6 +440,8 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			if !hasCounter {
 				n = stateutil.NextLegacyNumber(known)
 			}
+			var newMemberPaths map[string]string
+			busRecs, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
 			chosen = store.FormatID("R", n)
 			changes := make([]publish.Change, 0)
 			kinds := make(map[string]bool)
@@ -445,7 +462,8 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 					return nil, fmt.Errorf("%s already belongs to %s", id, owner)
 				}
 				where := stateutil.StateOfPath(p)
-				st := cli.EffectiveStatus(fm, string(where))
+				blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, p)
+				st, _, _ := stateutil.EffectiveStatusOverlayFor(fm, string(where), blob, busRecs, id)
 				if where != store.StateBacklog {
 					return nil, fmt.Errorf("%s is %s on origin/main: a raft takes backlog issues only", id, st)
 				}
@@ -464,11 +482,10 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 					return nil, fmt.Errorf("%s is a %s; a %s raft cannot contain it", id, tName, rtype)
 				}
 				if st == "new" {
-					updated, werr := stateutil.WithFront(text, "status", claim)
-					if werr != nil {
-						return nil, werr
+					if newMemberPaths == nil {
+						newMemberPaths = make(map[string]string)
 					}
-					changes = append(changes, publish.Change{Path: p, Content: updated})
+					newMemberPaths[id] = p
 				}
 			}
 			if kinds["new"] && kinds["prepared"] {
@@ -516,6 +533,7 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			if raise != nil {
 				changes = append(changes, *raise)
 			}
+			claimedNewMembers = newMemberPaths
 			return changes, nil
 		}
 		_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
@@ -527,12 +545,53 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 		if perr != nil {
 			return stateutil.CLIFailf("new raft: %s", perr.Error())
 		}
+		if len(claimedNewMembers) > 0 {
+			bus := stateutil.NewBus(e)
+			_, berr := bus.MutateStatusCAS(ctx, true, func(cur map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, string, error) {
+				next := make(map[string]statebus.StatusRecord, len(cur)+len(claimedNewMembers))
+				for k, v := range cur {
+					next[k] = v
+				}
+				nowSec := float64(time.Now().UnixMilli()) / 1000.0
+				for mid, mp := range claimedNewMembers {
+					blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, mp)
+					next[mid] = statebus.StatusRecord{
+						Version:     1,
+						ID:          mid,
+						State:       "preparing",
+						Stamp:       claim,
+						BaseDocBlob: blob,
+						UpdatedAt:   nowSec,
+						Actor:       actor,
+						Via:         "new-raft",
+						Unblocked:   cur[mid].Unblocked,
+					}
+				}
+				return next, fmt.Sprintf("tracker: new raft %s members preparing", chosen), nil
+			})
+			if berr != nil {
+				return stateutil.CLIFailf("new raft: %s", berr.Error())
+			}
+		}
 		if err := stateutil.RememberClaim(e.RepoRoot, e.Environ, chosen, claim); err != nil {
 			return err
 		}
-		if err := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); err != nil {
+		// f0618: from the main checkout the claim's edits go to the raft's stage; a worktree merges and commits them
+		space := &stateutil.RaftSpace{Dir: e.RepoRoot, Tracker: tracker}
+		if stateutil.InMain(ctx, e) {
+			if words, _ := stateutil.PullMain(ctx, e); words != "" {
+				fmt.Fprintf(e.Stderr, "new raft: the main checkout was not brought up to origin/main: %s\n", words)
+			}
+			opened, oerr := stateutil.OpenRaftSpace(ctx, e, "new raft", chosen, ids...)
+			if oerr != nil {
+				return oerr
+			}
+			space = opened
+		} else if err := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); err != nil {
 			return err
 		}
+		defer space.Close()
+		tracker := space.Tracker
 		grouped := make([]string, 0)
 		for _, id := range ids {
 			item, gerr := tracker.Get(id)
@@ -542,13 +601,13 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			if serr := tracker.SetFront(item.Doc, "raft", chosen); serr != nil {
 				return stateutil.EngineErr(serr)
 			}
-			if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", item.Doc); aerr != nil || code != 0 {
-				return stateutil.EngineErr(fmt.Errorf("git add %s: %s", item.Doc, strings.TrimSpace(stderr)))
-			}
-			if aerr := stateutil.AppendAndStage(ctx, e.RepoRoot, e.Environ, item.Dir, id, "rafted", actor, stateutil.RaftDetail(chosen, via)); aerr != nil {
+			if aerr := space.Add(ctx, e, item.Doc); aerr != nil {
 				return aerr
 			}
-			rawDoc, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(item.Doc)))
+			if aerr := space.Record(ctx, e, item.Dir, id, "rafted", actor, stateutil.RaftDetail(chosen, via)); aerr != nil {
+				return aerr
+			}
+			rawDoc, rerr := os.ReadFile(filepath.Join(space.Dir, filepath.FromSlash(item.Doc)))
 			if rerr != nil {
 				return stateutil.EngineErr(rerr)
 			}
@@ -564,14 +623,19 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			if rerr := stateutil.RecordGrouped(ctx, e.RepoRoot, e.Environ, tracker, raftItem.Doc, grouped, false); rerr != nil {
 				return rerr
 			}
-			if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", raftItem.Doc); aerr != nil || code != 0 {
-				return stateutil.EngineErr(fmt.Errorf("git add %s: %s", raftItem.Doc, strings.TrimSpace(stderr)))
+			if aerr := space.Add(ctx, e, raftItem.Doc); aerr != nil {
+				return aerr
 			}
 		}
-		if _, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", fmt.Sprintf("tracker: %s members", chosen)); cerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git commit: %s", strings.TrimSpace(stderr)))
+		if cerr := space.Commit(ctx, e, fmt.Sprintf("tracker: %s members", chosen)); cerr != nil {
+			return cerr
 		}
 		model.AutospendMark(ctx, e, chosen)
+		if space.Stage != nil {
+			// the raft's document to edit is the staged one
+			fmt.Fprintln(e.Stdout, filepath.Join(space.Stage.Dir, filepath.FromSlash(fmt.Sprintf("%s/rafts/%s/%s.md", root, chosen, chosen))))
+			return nil
+		}
 		fmt.Fprintf(e.Stdout, "%s/rafts/%s/%s.md\n", root, chosen, chosen)
 		return nil
 	}

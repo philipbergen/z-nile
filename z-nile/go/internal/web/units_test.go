@@ -60,6 +60,7 @@ func keysOf(m map[string]any) string {
 }
 
 func TestUnitsAbsentNamesTheCommand(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.UnitsPath = filepath.Join(t.TempDir(), "units.json")
 	got := unitsOf(t, r)
@@ -77,6 +78,7 @@ func TestUnitsAbsentNamesTheCommand(t *testing.T) {
 
 // The exact key set of every level: a field the daemon adds of its own (a path, a host) or one it passes by accident fails here.
 func TestUnitsServesTheFactsAndExactlyTheKnownKeys(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.UnitsPath = writeUnits(t, goodUnits)
 	got := unitsOf(t, r)
@@ -128,6 +130,7 @@ func TestUnitsServesTheFactsAndExactlyTheKnownKeys(t *testing.T) {
 }
 
 func TestUnitsUnreadableFileIsNamedNotServed(t *testing.T) {
+	t.Parallel()
 	for name, text := range map[string]string{
 		"not json":      "{",
 		"wrong version": `{"version":2,"units":[]}`,
@@ -147,6 +150,7 @@ func TestUnitsUnreadableFileIsNamedNotServed(t *testing.T) {
 }
 
 func TestUnitsRefusesALinkAndAFileOverFourMiB(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	dir := t.TempDir()
 	real := filepath.Join(dir, "real.json")
@@ -169,6 +173,7 @@ func TestUnitsRefusesALinkAndAFileOverFourMiB(t *testing.T) {
 }
 
 func TestUnitsFifoDoesNotHang(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	p := filepath.Join(t.TempDir(), "units.json")
 	if err := syscall.Mkfifo(p, 0o644); err != nil {
@@ -188,6 +193,7 @@ func TestUnitsFifoDoesNotHang(t *testing.T) {
 }
 
 func TestUnitsIsSameOriginGetOnly(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.UnitsPath = writeUnits(t, goodUnits)
 	if resp := r.get("/api/units", "evil.example:80", ""); resp.StatusCode != 403 {
@@ -209,6 +215,7 @@ func TestUnitsIsSameOriginGetOnly(t *testing.T) {
 
 // Lune's JSON encoder writes an empty table as {}: every list of the units file takes it as empty and refuses a full object.
 func TestUnitsReadsTheEnginesEmptyLists(t *testing.T) {
+	t.Parallel()
 	unit := func(field, val string) string {
 		lists := map[string]string{"themes": "[]", "members": "[]", "depends_on": "[]", "design": "[]"}
 		lists[field] = val
@@ -217,6 +224,7 @@ func TestUnitsReadsTheEnginesEmptyLists(t *testing.T) {
 	}
 	for _, field := range []string{"themes", "members", "depends_on", "design"} {
 		t.Run(field+" empty object", func(t *testing.T) {
+			t.Parallel()
 			r := newRig(t, "", 0)
 			r.h.UnitsPath = writeUnits(t, unit(field, "{}"))
 			if got := unitsOf(t, r); got["state"] != "ok" {
@@ -224,6 +232,7 @@ func TestUnitsReadsTheEnginesEmptyLists(t *testing.T) {
 			}
 		})
 		t.Run(field+" full object", func(t *testing.T) {
+			t.Parallel()
 			r := newRig(t, "", 0)
 			r.h.UnitsPath = writeUnits(t, unit(field, `{"a":1}`))
 			got := unitsOf(t, r)
@@ -245,6 +254,7 @@ func TestUnitsReadsTheEnginesEmptyLists(t *testing.T) {
 
 // An unknown kind or state is dropped from the served list and counted, never served and never the whole file refused.
 func TestUnitsDropsUnknownKindsAndStatesAndCountsThem(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.UnitsPath = writeUnits(t, `{"version":1,"at":1,"sig":"s","units":[
  {"id":"c0001","kind":"ticket","title":"ok","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[]},
@@ -262,6 +272,7 @@ func TestUnitsDropsUnknownKindsAndStatesAndCountsThem(t *testing.T) {
 }
 
 func TestUnitsAnswersNotModifiedForTheSameFileAndNewForAChange(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	p := writeUnits(t, goodUnits)
 	r.h.UnitsPath = p
@@ -308,6 +319,7 @@ func TestUnitsAnswersNotModifiedForTheSameFileAndNewForAChange(t *testing.T) {
 // the engine, this test serves it through the reader exactly as the daemon does, and the page's link code runs over what was
 // served. Skipped unless ZN_REAL_UNITS names the file, so the gate never reads the real tracker.
 func TestRealUnitsChain(t *testing.T) {
+	t.Parallel()
 	in, out := os.Getenv("ZN_REAL_UNITS"), os.Getenv("ZN_REAL_UNITS_SERVED")
 	if in == "" || out == "" {
 		t.Skip("one-time real-data proof: set ZN_REAL_UNITS and ZN_REAL_UNITS_SERVED (tests/chain/units-chain.sh does)")
@@ -353,6 +365,7 @@ func TestRealUnitsChain(t *testing.T) {
 // The same proof for the theme facts the link rules read tributary names from: tests/chain/units-chain.sh serves the real
 // themes.json through the reader and the page's code runs over what was served. Skipped unless ZN_REAL_THEMES names the file.
 func TestRealThemesChain(t *testing.T) {
+	t.Parallel()
 	in, out := os.Getenv("ZN_REAL_THEMES"), os.Getenv("ZN_REAL_THEMES_SERVED")
 	if in == "" || out == "" {
 		t.Skip("one-time real-data proof: set ZN_REAL_THEMES and ZN_REAL_THEMES_SERVED (tests/chain/units-chain.sh does)")
@@ -374,6 +387,7 @@ func TestRealThemesChain(t *testing.T) {
 
 // Review F4: the count of what was left out starts at nothing and is the reader's own: a file that says "dropped": -3 hides no drop.
 func TestUnitsDroppedIsTheReadersOwnCount(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.UnitsPath = writeUnits(t, `{"version":1,"at":1,"sig":"s","dropped":-3,"units":[
  {"id":"c0001","kind":"ticket","title":"ok","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[]},
@@ -387,6 +401,7 @@ func TestUnitsDroppedIsTheReadersOwnCount(t *testing.T) {
 // Review F1: the reader is the second line of defence. Every field the page builds an address or a command from is shape-checked
 // here too; what fails is dropped and counted.
 func TestUnitsFieldsAreShapeCheckedAndWhatFailsIsCounted(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.UnitsPath = writeUnits(t, `{"version":1,"at":1,"sig":"s","units":[
  {"id":"R0010","kind":"raft","title":"t","project":"p","state":"backlog","tributary":"A B","themes":["Bad Name","alpha","javascript:alert(1)//"],"raft":"../x","members":["javascript:alert(1)//\"><x>","c0002"],"depends_on":["x","c0003"]},
@@ -417,6 +432,7 @@ func TestUnitsFieldsAreShapeCheckedAndWhatFailsIsCounted(t *testing.T) {
 
 // Review F15: approvals, themes and units answer a matching If-None-Match with 304, and every tag carries the daemon's build id,
 // so a page that outlives a daemon upgrade asks again.
+// serial: swaps the package-level web.BuildID, which every handler test reads
 func TestEveryFactsRouteAnswersNotModifiedAndTagsCarryTheBuildID(t *testing.T) {
 	for _, route := range []string{"/api/approvals", "/api/themes", "/api/units"} {
 		r := newRig(t, "", 0)
@@ -454,6 +470,7 @@ func TestEveryFactsRouteAnswersNotModifiedAndTagsCarryTheBuildID(t *testing.T) {
 
 // Review F1: a theme id is a tributary name; one that is not is dropped from the themes and counted.
 func TestThemesIdsAreShapeCheckedAndCounted(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.ThemesPath = writeThemes(t, `{"version":1,"at":1,"live":true,"approvalsScope":"","themes":[
  {"id":"alpha","project":"p","title":"a","purpose":"x","counts":{"done":0,"flight":0,"approval":0,"owner":0,"open":0},"workers":[],"units":[]},
@@ -469,6 +486,7 @@ func TestThemesIdsAreShapeCheckedAndCounted(t *testing.T) {
 
 // f0588: the daemon passes a unit's risk and since through, and a value that is no level or a time before 0 is dropped and counted.
 func TestUnitsRiskAndSinceAreShapeChecked(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.UnitsPath = writeUnits(t, `{"version":1,"at":1,"sig":"s","units":[
  {"id":"c0001","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[],"risk":"risky","since":1796292000},

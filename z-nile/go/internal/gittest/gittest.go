@@ -28,11 +28,20 @@ var homes sync.Map // testing.TB -> fixture home, one per test
 // isolated names the variables Env always sets itself, dropping any inherited value, those of a dispatched step, which no fixture may have
 // (with the run's broker a fixture's publish asks the real dispatcher to push to the real main), and the gate's switches and cache
 // folders: the watch net and `ZN_PROOF_CACHE=off ./zn done` export them, and a test that wants one sets it itself (R0319
-// final-review-001 F3).
+// final-review-001 F3). The rest of a step's and a CLI session's variables go too (the check fence's STEP_VARS and
+// CLI_VARS, ZN_ACTOR aside): a fixture's ./zn commit read under agy would ask the session's transcript for its model
+// (R0338 final-review-001 F1).
 var isolated = []string{
 	"ZN_PUBLISH_BROKER", "ZN_PUBLISH_TOKEN", "ZN_DISPATCH", "ZN_DISPATCH_DIR", "ZN_AGENT_GH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
+	"ZN_CLI", "ZN_DISPATCH_CLI", "ZN_HEADLESS", "ZN_DISPATCH_HOME", "ZN_DISPATCHER_PID", "ZN_VIA",
+	"CLAUDE_CODE_SESSION_ID", "KIMI_SESSION_ID", "GROK_SESSION_ID", "ZN_ACCOUNT",
+	"ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_APP_DATA_DIR", "ANTIGRAVITY_AGENT",
 	"ZN_PROOF_CACHE", "ZN_PROOF_CACHE_DIR", "ZN_STATIC_CACHE", "ZN_STATIC_CACHE_DIR", "ZN_GO_TEST_CACHE", "ZN_LUAU_SPECS",
-	"ZN_MUTANTS", "ZN_LESSONS_HARVEST", "ZN_PRE_CODE_APPROVAL",
+	"ZN_MUTANTS", "ZN_LESSONS_HARVEST", "ZN_PRE_CODE_APPROVAL", "ZN_STAGE_DIR", "ZN_STAGE_ROOT",
+	// the caller CLI's session, transcript and account names (fence.luau's CLI_VARS but the agent marker, and the
+	// step's ZN_CLI): a test does not depend on which CLI runs go test (R0340 final-review-001 F6)
+	"CLAUDE_CODE_SESSION_ID", "KIMI_SESSION_ID", "GROK_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_APP_DATA_DIR",
+	"ZN_CLI", "ZN_DISPATCH_CLI", "ZN_ACCOUNT",
 	"HOME", "PATH", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
 	"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL",
 	"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",

@@ -11,6 +11,7 @@ import (
 )
 
 func TestReadyUsageAndFlags(t *testing.T) {
+	t.Parallel()
 	var out, errBuf bytes.Buffer
 	env := guardutil.Env{RepoRoot: t.TempDir(), Stdout: &out, Stderr: &errBuf}
 
@@ -33,6 +34,7 @@ func TestReadyUsageAndFlags(t *testing.T) {
 
 // F3 (final-review-001, M3): the single claim's push guard checks the moved issue document with the light-claim rules.
 func TestSingleClaimGuardChecksTheMovedIssue(t *testing.T) {
+	t.Parallel()
 	g := singleClaimGuard()
 	if g.ValidateMovedDoc == nil {
 		t.Fatal("the single claim publishes with no moved-document check")
@@ -52,6 +54,7 @@ func TestSingleClaimGuardChecksTheMovedIssue(t *testing.T) {
 // F3 (final-review-001): a raft a person readies carries "Lands: approved", the line done's approval wait reads
 // (done/guards_test.go TestDoneWaitsForApprovalWhenTheClaimSaysLandsApproved); a dispatched ready does not.
 func TestClaimTrailersCarryTheApprovalRule(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		dispatched bool
 		on, want   string

@@ -20,10 +20,14 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
+	"znile/internal/gitx"
+	"znile/internal/mergetrain"
 	"znile/internal/modelstep"
+	"znile/internal/plumbing"
 	"znile/internal/proc"
 )
 
@@ -44,6 +48,9 @@ type Deps struct {
 	GH      string // the real gh
 	SameRun func(modelstep.Identity) bool
 	Kill    func(pgid int)
+	// LandLimit bounds the ./zn done that lands a run at its gate: above every limit the merge train puts on a slot, so the train
+	// ends a slot and zn done rolls its worktree back before the dispatcher would stop it.
+	LandLimit time.Duration
 }
 
 func (d Deps) withDefaults() Deps {
@@ -61,6 +68,9 @@ func (d Deps) withDefaults() Deps {
 	}
 	if d.Kill == nil {
 		d.Kill = func(pgid int) { _ = proc.KillGroup(pgid, 0) }
+	}
+	if d.LandLimit <= 0 {
+		d.LandLimit = mergetrain.DefaultSlotLifetime + 30*time.Minute
 	}
 	return d
 }
@@ -102,6 +112,8 @@ func (d *dispatcher) stamp() string { return d.deps.Now().UTC().Format("2006-01-
 // Run is ./zn dispatch. It returns 0 when the item is done, 1 for a failure, 3 when a person is needed, 4 at a gate that waits and 5 for a
 // tripwire.
 func Run(ctx context.Context, env guardutil.Env, args []string, deps Deps) int {
+	ctx, end := gitx.StartSession(ctx) // one Reader per repository for the run's reads (f0643 R18)
+	defer end()
 	e := env.Normalized()
 	code, err := run(ctx, e, args, deps.withDefaults())
 	if err != nil {
@@ -320,7 +332,12 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 			return dispatch.ExitUser, nil
 		case outcome == dispatch.OutcomeTripwire:
 			return dispatch.ExitTripwire, nil
-		case outcome != dispatch.OutcomeOK:
+		}
+		if open := d.stagedOpen(id); len(open) > 0 {
+			d.say("stop: needs the user: %[1]s has %[2]s under ## Open to the human in its stage with no ruling; rule on each in the staged document, then ./zn dispatch retry %[1]s", id, strings.Join(open, ", "))
+			return dispatch.ExitUser, nil
+		}
+		if outcome != dispatch.OutcomeOK {
 			return dispatch.ExitFailure, nil
 		}
 		return dispatch.ExitDone, nil
@@ -382,4 +399,22 @@ func (d *dispatcher) planStep(def dispatch.Step, step, id string, opts options, 
 		d.say("final review: %s was readied as light and is not light at its tip: %s", id, lapsed)
 	}
 	return err
+}
+
+// stagedOpen is what id's stage holds under ## Open to the human with no ruling (f0618): a staged step's findings stop
+// the run for a person as a worktree's did.
+func (d *dispatcher) stagedOpen(id string) []string {
+	dir := d.stageOf(id)
+	if dir == "" {
+		return nil
+	}
+	meta, err := plumbing.LoadStage(dir)
+	if err != nil {
+		return nil
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(meta.ItemDir), id+".md"))
+	if err != nil {
+		return nil
+	}
+	return query.OpenPending(string(raw))
 }

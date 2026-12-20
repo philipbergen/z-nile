@@ -25,6 +25,7 @@ func write(t *testing.T, path, body string) {
 }
 
 func TestMainCheckoutFromWorktreeAndSentinel(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	main := filepath.Join(root, "main")
 	if err := os.MkdirAll(filepath.Join(main, ".git", "worktrees", "w"), 0o755); err != nil {
@@ -57,6 +58,7 @@ func TestMainCheckoutFromWorktreeAndSentinel(t *testing.T) {
 
 // AC12 (path part): the socket stays within sun_path for any state directory.
 func TestSocketPathShort(t *testing.T) {
+	t.Parallel()
 	long := "/" + strings.Repeat("d", 200)
 	if p := where.SocketPath(long); len(p) > 103 || filepath.Dir(p) != "/tmp" && len(p) > 100 {
 		t.Fatalf("%d bytes: %s", len(p), p)
@@ -68,6 +70,7 @@ func TestSocketPathShort(t *testing.T) {
 
 // F9 (AC4): permission denied is not death; pid 1 belongs to another user (or to us, as root) and lives.
 func TestEPERMCountsAsAlive(t *testing.T) {
+	t.Parallel()
 	if !(where.OSProbe{}).Alive(1) {
 		t.Fatal("pid 1 counted as dead")
 	}
@@ -77,6 +80,7 @@ func TestEPERMCountsAsAlive(t *testing.T) {
 }
 
 func TestProcsStartAndUnknown(t *testing.T) {
+	t.Parallel()
 	free := 0
 	for pid := 99000; pid > 2 && free == 0; pid-- {
 		if !(where.OSProbe{}).Alive(pid) {
@@ -97,6 +101,7 @@ func TestProcsStartAndUnknown(t *testing.T) {
 
 // F9 (AC12): an existing state directory with a looser mode is chmodded to 0700.
 func TestPrepareChmodsLooseDir(t *testing.T) {
+	t.Parallel()
 	d := filepath.Join(t.TempDir(), "state")
 	if err := os.Mkdir(d, 0o755); err != nil {
 		t.Fatal(err)
@@ -110,6 +115,7 @@ func TestPrepareChmodsLooseDir(t *testing.T) {
 }
 
 // F9 (AC12): the /tmp fallback is for a long TMPDIR, not a long state directory.
+// serial: changes the process's environment (t.Setenv)
 func TestSocketFallsBackToTmpForLongTMPDIR(t *testing.T) {
 	t.Setenv("TMPDIR", "/"+strings.Repeat("t", 110))
 	if p := where.SocketPath("/some/state"); filepath.Dir(p) != "/tmp" {
@@ -123,6 +129,7 @@ func TestSocketFallsBackToTmpForLongTMPDIR(t *testing.T) {
 
 // The macOS kernel table agrees with ps about a live process and a zombie.
 func TestProcsKernelTableAgreesWithPs(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS only")
 	}
@@ -172,6 +179,7 @@ func TestProcsKernelTableAgreesWithPs(t *testing.T) {
 // F2: the kernel reader and the ps fallback give the same start moment for the same process (within a second), which
 // live.StartSecs reads from either spelling.
 func TestKernelAndPsReadersAgree(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS only")
 	}
@@ -193,6 +201,7 @@ func TestKernelAndPsReadersAgree(t *testing.T) {
 
 // F1b: the default state directory's socket folder does not depend on TMPDIR, is the user's own, and keeps any state
 // directory's socket within the length limit; a named state directory (a test's) keeps it in the current TMPDIR.
+// serial: changes the process's environment (t.Setenv)
 func TestStableSocketDirIgnoresTMPDIR(t *testing.T) {
 	t.Setenv("TMPDIR", "/private/starters/deleted/tmp")
 	d, err := where.SocketDir(false, "")
@@ -225,5 +234,36 @@ func TestStableSocketDirIgnoresTMPDIR(t *testing.T) {
 	}
 	if got, _ := where.SocketDir(false, "/some/dir"); got != "/some/dir" {
 		t.Fatalf("the test switch folder: %s", got)
+	}
+}
+
+func TestDaemonEnv(t *testing.T) {
+	t.Parallel()
+	in := []string{
+		"PATH=/usr/bin",
+		"HOME=/tmp/h",
+		"LC_ALL=C",
+		"ZN_DISPATCH=1",
+		"TMPDIR=/tmp/x",
+		"PICKMAN_FENCE_SPECS=1",
+		"GIT_CEILING_DIRECTORIES=/tmp",
+		"GIT_CONFIG_KEY_0=protocol.allow",
+		"GIT_CONFIG_VALUE_0=never",
+	}
+	got := where.DaemonEnv(in)
+	joined := "\n" + strings.Join(got, "\n") + "\n"
+	for _, want := range []string{"PATH=/usr/bin", "HOME=/tmp/h", "LC_ALL=C", "PICKMAN_FENCE_SPECS=1", "GIT_CEILING_DIRECTORIES=/tmp", "GIT_CONFIG_KEY_0=protocol.allow", "GIT_CONFIG_VALUE_0=never", "ZN_LIVE_BUS_SYNC=off"} {
+		if !strings.Contains(joined, "\n"+want+"\n") {
+			t.Fatalf("DaemonEnv missing %q in %v", want, got)
+		}
+	}
+	for _, drop := range []string{"ZN_DISPATCH=1", "TMPDIR=/tmp/x"} {
+		if strings.Contains(joined, "\n"+drop+"\n") {
+			t.Fatalf("DaemonEnv leaked %q in %v", drop, got)
+		}
+	}
+	explicit := where.DaemonEnv([]string{"PICKMAN_FENCE_SPECS=1", "ZN_LIVE_BUS_SYNC=on"})
+	if strings.Contains(strings.Join(explicit, "\n"), "ZN_LIVE_BUS_SYNC=off") {
+		t.Fatalf("DaemonEnv overwrote explicit ZN_LIVE_BUS_SYNC: %v", explicit)
 	}
 }

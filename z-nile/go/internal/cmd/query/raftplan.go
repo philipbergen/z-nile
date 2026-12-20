@@ -6,8 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -30,6 +32,11 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 	if err != nil {
 		return engineErr(err)
 	}
+	bus := &statebus.Bus{RepoRoot: opts.Dir, Remote: "origin", Env: opts.Env}
+	if cli.HasOrigin(ctx, opts.Dir, opts.Env) {
+		_ = bus.FetchRemoteChannels(ctx, statebus.ChannelStatus)
+	}
+	busRecs, _, _ := bus.ReadStatusAll(ctx)
 	ids := make([]string, 0)
 	for _, it := range issues {
 		raw, err := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(it.Doc)))
@@ -38,6 +45,15 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 		}
 		fm := cli.LenientFront(string(raw))
 		st := cli.EffectiveStatus(fm, string(it.State))
+		if busRecs != nil {
+			if rec, ok := busRecs[it.ID]; ok {
+				if out, _, code, gerr := cli.GitRun(ctx, opts.Dir, opts.Env, "rev-parse", "--verify", "--quiet", "origin/main:"+it.Doc); gerr == nil && code == 0 {
+					blob := strings.TrimSpace(out)
+					rr := rec
+					st, _, _ = statebus.EffectiveStatusOverlay(&rr, blob, string(it.State), st, st == "closed")
+				}
+			}
+		}
 		if it.State == store.StateBacklog && st == "prepared" && fm["design"] == "ready" && fm["raft"] == "" {
 			ids = append(ids, it.ID)
 		}

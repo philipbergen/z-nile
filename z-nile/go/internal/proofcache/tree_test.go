@@ -192,6 +192,7 @@ func TestProofCacheGateInputParity(t *testing.T) {
 	t.Parallel()
 	// The Luau half (z-nile/proof-cache.luau) runs only where it still exists: since c0524 the tree has none, and the Go
 	// half's selection and finish checks below run alone (the key's Luau parity is pinned in internal/cmd/proofcache).
+	// affected: rokit.toml
 	top, err := filepath.Abs("../../../..")
 	if err != nil {
 		t.Fatal(err)

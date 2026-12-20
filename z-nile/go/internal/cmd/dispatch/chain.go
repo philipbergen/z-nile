@@ -13,6 +13,8 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
+	"znile/internal/frontmatter"
+	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -45,7 +47,13 @@ func (d *dispatcher) itemOnMain(id string) *onMain {
 		return nil
 	}
 	front, state := cli.LenientFront(text), string(stateutil.StateOfPath(doc))
-	return &onMain{path: doc, front: front, state: state, status: cli.EffectiveStatus(front, state)}
+	busRecs, _ := stateutil.ReadStatusOverlay(d.ctx, d.root, d.env.Environ, true, false)
+	blob := stateutil.OriginBlobSHA(d.ctx, d.root, d.env.Environ, doc)
+	eff, stamp, applied := stateutil.EffectiveStatusOverlayFor(front, state, blob, busRecs, id)
+	if applied && stamp != "" {
+		front["status"] = stamp
+	}
+	return &onMain{path: doc, front: front, state: state, status: eff}
 }
 
 // stateOnMain is where an item lies on origin/main, "" when main does not list it.
@@ -120,6 +128,7 @@ func (d *dispatcher) facts(st *State, id, description string) (dispatch.Facts, e
 		return f, nil
 	}
 	f.Kind, f.Where, f.Status, f.Design, f.Raft, f.Folder = "issue", o.state, o.status, o.front["design"], o.front["raft"], path.Dir(o.path)
+	f.Idea = o.front["idea"]
 	if store.IsRaftID(id) {
 		f.Kind = "raft"
 	}
@@ -131,26 +140,38 @@ func (d *dispatcher) facts(st *State, id, description string) (dispatch.Facts, e
 			f.LocalRaft = cli.LenientFront(string(raw))["raft"]
 		}
 	}
-	if st.Worktree != "" {
-		if raw, err := os.ReadFile(filepath.Join(st.Worktree, filepath.FromSlash(o.path))); err == nil {
+	text := st.Worktree
+	if dir := d.stageOf(id); dir != "" {
+		text = dir // a staged item's text is its stage's (f0618)
+	}
+	if text != "" {
+		if raw, err := os.ReadFile(filepath.Join(text, filepath.FromSlash(o.path))); err == nil {
 			f.OpenHuman = query.OpenPending(string(raw))
 		}
 	}
+	f.StagedGate, f.StagedID = d.stagedGate(f, o.path)
 	branch := ""
+	if f.Kind == "raft" && f.Where == "active" {
+		branch = d.runBranch(id, o.front["issues"])
+	}
 	switch {
-	case f.Kind == "issue" && f.Status == "preparing":
+	case f.Kind == "issue" && (f.Status == "preparing" || (f.Status == "new" && f.OwnClaim)):
 		branch = "prep-" + o.front["slug"]
 	case f.Kind == "issue" && f.Status == "prepared" && f.Raft == "":
 		branch = "raft-" + id
-	case f.Kind == "raft" && f.Where == "active":
-		branch = id + "-" + o.front["slug"]
 	}
 	if branch == "" {
 		return f, nil
 	}
 	f.PR = d.prView(branch)
-	if f.PR == nil || f.PR.State != "OPEN" || f.Kind != "issue" {
+	if f.PR == nil || f.PR.State != "OPEN" {
 		return f, nil
+	}
+	f.PR.Branch = branch
+	if f.Kind == "raft" {
+		var err error
+		f.PR.Judged, err = d.judgeRun(f.PR)
+		return f, err
 	}
 	gate := dispatch.GateRaft
 	if f.Status == "preparing" {
@@ -257,6 +278,9 @@ func (d *dispatcher) chain(st *State, id string, opts options) (int, error) {
 // mergeGate merges a gate's pull request and compares what landed with what was judged. A difference is kept as a step of its own, so the next
 // run reads it and holds.
 func (d *dispatcher) mergeGate(st *State, id string, action dispatch.Action, pr dispatch.PR) (int, error) {
+	if action.Gate == dispatch.GateRun {
+		return d.landRun(id, action, pr)
+	}
 	ok, err := d.merge(st, action.PR, action.Head)
 	if err != nil {
 		return 0, err
@@ -271,6 +295,8 @@ func (d *dispatcher) mergeGate(st *State, id string, action dispatch.Action, pr 
 	}
 	st.Step, st.Outcome, st.Detail = dispatch.StepMergeCheck, dispatch.OutcomeTripwire, why
 	st.History = append(st.History, Attempt{Step: st.Step, Outcome: st.Outcome, Detail: why})
+	now := d.deps.Now()
+	d.logAttempt(st.Dir, st.History[len(st.History)-1], now, now)
 	d.say("stop: %s", why)
 	return dispatch.ExitTripwire, save(st)
 }
@@ -319,4 +345,43 @@ func (d *dispatcher) describeStep(action dispatch.Action) error {
 		d.say("note: %s", p.note)
 	}
 	return nil
+}
+
+// stagedGate says whether id stands prepared in a stage that waits for a person (f0618): an issue's prep stage whose
+// document is design: ready and prepared while origin's is not, or a raft stage whose raft takes the issue and is
+// prepared, when auto_merge leaves that kind to a human. It returns the kind and the staged item, "" when none waits.
+func (d *dispatcher) stagedGate(f dispatch.Facts, docPath string) (string, string) {
+	if f.Kind != "issue" || f.Design == "ready" && f.Status == "prepared" {
+		return "", ""
+	}
+	if meta, dir, found, err := plumbing.FindStage(d.main, f.ID); err == nil && found && meta.Kind == plumbing.KindPrep {
+		front := readFront(filepath.Join(dir, filepath.FromSlash(docPath)))
+		if front["design"] == "ready" && strings.HasPrefix(front["status"], "prepared-") && !slices.Contains(f.AutoMerge, dispatch.GatePrep) {
+			return dispatch.GatePrep, f.ID
+		}
+	}
+	if slices.Contains(f.AutoMerge, dispatch.GateRaft) {
+		return "", ""
+	}
+	stages, _ := filepath.Glob(filepath.Join(d.main, filepath.FromSlash(plumbing.StageDirRel), "R*", plumbing.StageMetaFile))
+	for _, file := range stages {
+		meta, err := plumbing.LoadStage(filepath.Dir(file))
+		if err != nil || meta.Kind != plumbing.KindRaft {
+			continue
+		}
+		front := readFront(filepath.Join(filepath.Dir(file), filepath.FromSlash(meta.ItemDir), meta.ID+".md"))
+		if strings.HasPrefix(front["status"], "prepared-") && slices.Contains(frontmatter.IDList(front["issues"]), f.ID) {
+			return dispatch.GateRaft, meta.ID
+		}
+	}
+	return "", ""
+}
+
+// readFront is a document's front matter as it stands, empty when it cannot be read.
+func readFront(file string) map[string]string {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return map[string]string{}
+	}
+	return cli.LenientFront(string(raw))
 }

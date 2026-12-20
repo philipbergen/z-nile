@@ -1,0 +1,18 @@
+=== E6 Load Benchmark (1/30 s ticks, 600 ticks, realistic mid-game ~14 segs/snake, 15 Hz snapshot rate) ===
+N= 8 side=47 map= 1 avgSegs= 37.6 | step avg=0.019ms p95=0.014ms max=2.089ms | naive= 1824B (26.7KB/s/cli, 213.8KB/s tot) | compact= 468B (6.9KB/s/cli, 54.8KB/s tot) | static= 650B
+N= 8 side=47 map=10 avgSegs= 37.6 | step avg=0.054ms p95=0.039ms max=3.082ms | naive= 2112B (30.9KB/s/cli, 247.5KB/s tot) | compact= 457B (6.7KB/s/cli, 53.6KB/s tot) | static= 778B
+N=16 side=65 map= 1 avgSegs= 73.9 | step avg=0.053ms p95=0.028ms max=4.142ms | naive= 3368B (49.3KB/s/cli, 789.4KB/s tot) | compact= 890B (13.0KB/s/cli, 208.6KB/s tot) | static=1220B
+N=16 side=65 map=10 avgSegs= 74.9 | step avg=0.173ms p95=1.804ms max=11.973ms | naive= 3680B (53.9KB/s/cli, 862.5KB/s tot) | compact= 889B (13.0KB/s/cli, 208.3KB/s tot) | static=1450B
+N=24 side=79 map= 1 avgSegs=111.2 | step avg=0.106ms p95=0.042ms max=6.783ms | naive= 4945B (72.4KB/s/cli, 1738.6KB/s tot) | compact=1334B (19.5KB/s/cli, 469.1KB/s tot) | static=1858B
+N=24 side=79 map=10 avgSegs=118.5 | step avg=0.362ms p95=3.079ms max=10.016ms | naive= 5352B (78.4KB/s/cli, 1881.7KB/s tot) | compact=1364B (20.0KB/s/cli, 479.7KB/s tot) | static=2220B
+N=32 side=91 map= 1 avgSegs=147.2 | step avg=0.082ms p95=0.060ms max=13.031ms | naive= 6483B (95.0KB/s/cli, 3039.1KB/s tot) | compact=1752B (25.7KB/s/cli, 821.3KB/s tot) | static=2400B
+N=32 side=91 map=10 avgSegs=154.5 | step avg=0.683ms p95=4.454ms max=42.440ms | naive= 6901B (101.1KB/s/cli, 3234.9KB/s tot) | compact=1793B (26.3KB/s/cli, 840.6KB/s tot) | static=2838B
+=== E6 Worst-case (map 20, goal 50, all snakes length 40) ===
+N=16 side=65 map=20 len=40 | naive= 12907B (189.1KB/s@15Hz/cli) | compact= 4091B (59.9KB/s@15Hz/cli) | static= 4307B
+N=24 side=79 map=20 len=40 | naive= 18944B (277.5KB/s@15Hz/cli) | compact= 6164B (90.3KB/s@15Hz/cli) | static= 6384B
+N=32 side=91 map=20 len=40 | naive= 24970B (365.8KB/s@15Hz/cli) | compact= 8234B (120.6KB/s@15Hz/cli) | static= 8450B
+=== E6 Respawn burst (all N snakes dead at once on map 10) ===
+N= 8 side=47 | all-8-respawn burst = 8.92ms
+N=16 side=65 | all-16-respawn burst = 32.27ms
+N=24 side=79 | all-24-respawn burst = 82.13ms
+N=32 side=91 | all-32-respawn burst = 130.73ms

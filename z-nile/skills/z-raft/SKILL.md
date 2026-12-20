@@ -45,6 +45,8 @@ For each raft, `./zn status <R-id> prepared`: it is carried by the PR (it publis
 
 **Giving up.** `./zn release <R-id>` gives a claim back in one published commit: every raft and issue that carries its `preparing-…` stamp goes back to `prepared` (its design is ready on `origin/main`) or `new`. It releases only the claim this checkout remembers (`--force` for one the user says is abandoned), and gives back the issue claims this checkout made for the raft's members too. Then remove the worktree. A raft made by `new raft` that is released stays on `origin/main` at `new` with no member (an orphan): `./zn audit` warns about it, and a later rafting PR retires it with `./zn recombine <any raft of its project and type> <orphan>`, which moves it to `rafts/retired/`.
 
+**From the main checkout (f0618).** `./zn new raft` in the main checkout stages the raft in `.cache/plumbing/<R-id>/` and prints its document's path; `fold`, `unfold` and `recombine` edit that stage. On a stage, `./zn status <R-id> prepared` sets the raft's `design: ready` itself, once its Theme, Order, `grouped:` and coherence-review checks pass, and `./zn land --raft <R-id>` lands it with no pull request (a dispatched step's through the run's broker).
+
 ## 6. Report
 The rafts and their members, the plan's skips, the coherence findings and what changed because of them, and the next step: `/z-ready <R-id>`.
 

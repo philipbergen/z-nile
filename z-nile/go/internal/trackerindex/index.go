@@ -1,0 +1,2134 @@
+package trackerindex
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"znile/internal/frontmatter"
+	"znile/internal/gitx"
+	"znile/internal/projects"
+	"znile/internal/statebus"
+	"znile/internal/store"
+	"znile/internal/trackerfmt"
+)
+
+var (
+	treeItemRe     = regexp.MustCompile(`^(.*)/(issues|rafts)/(active/|done/|retired/)?([fdcR][0-9]{4})/(.+)$`)
+	deletedDocPath = []string{
+		":(glob).trackers/*/issues/**",
+		":(glob).trackers/*/rafts/**",
+		":(glob)**/.tracker/issues/**",
+		":(glob)**/.tracker/rafts/**",
+		":(glob)tracker/issues/**",
+		":(glob)tracker/rafts/**",
+	}
+	doneDocPath = []string{
+		":(glob).trackers/*/issues/done/**",
+		":(glob).trackers/*/rafts/done/**",
+		":(glob)**/.tracker/issues/done/**",
+		":(glob)**/.tracker/rafts/done/**",
+		":(glob)tracker/issues/done/**",
+		":(glob)tracker/rafts/done/**",
+	}
+	doneRowDayRe  = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}`)
+	doneRowTimeRe = regexp.MustCompile(`^[ T]([0-9]{2}:[0-9]{2})`)
+)
+
+// New creates a hot in-memory tracker Index configured by cfg.
+func New(cfg Config) *Index {
+	if cfg.LostAfter <= 0 {
+		cfg.LostAfter = DefaultLostAfter
+	}
+	if cfg.LostRemoveAfter <= 0 {
+		cfg.LostRemoveAfter = DefaultLostRemoveAfter
+	}
+	if cfg.Clock == nil {
+		cfg.Clock = time.Now
+	}
+	if cfg.GitCommonDir == "" && cfg.RepoRoot != "" {
+		cfg.GitCommonDir = ResolveGitCommonDir(cfg.RepoRoot)
+	}
+	if cfg.GitCommonDir == "" && cfg.RepoRoot != "" {
+		cfg.GitCommonDir = ResolveGitCommonDir(cfg.RepoRoot)
+	}
+	return &Index{
+		cfg:        cfg,
+		commitTree: make(map[string]string),
+	}
+}
+
+// Invalidate marks the cached snapshot stale so the next Get re-verifies refs and state.
+func (idx *Index) Invalidate() {
+	idx.mu.Lock()
+	idx.invalidated = true
+	idx.mu.Unlock()
+}
+
+// Stats returns cache hit, miss, tree-skip, and rebuild counters for idx.
+func (idx *Index) Stats() Stats {
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	st := Stats{
+		Hits:                atomic.LoadInt64(&idx.hits),
+		Misses:              idx.misses,
+		TreeSkips:           idx.treeSkips,
+		IncrementalRebuilds: idx.incrementalRebuild,
+		FullRebuilds:        idx.fullRebuild,
+	}
+	if idx.snap != nil {
+		st.MainCommitSHA = idx.snap.Key.MainCommitSHA
+		st.TrackerTreeSHA = idx.snap.Key.TrackerTreeSHA
+		st.ItemCount = len(idx.snap.Items)
+	}
+	return st
+}
+
+func (idx *Index) remoteName() string {
+	if idx.cfg.Bus != nil && idx.cfg.Bus.Remote != "" {
+		return idx.cfg.Bus.Remote
+	}
+	return "origin"
+}
+
+func (idx *Index) readMainCommitFast() string {
+	gdir := idx.cfg.GitCommonDir
+	if gdir == "" {
+		gdir = ResolveGitCommonDir(idx.cfg.RepoRoot)
+	}
+	if sha, ok := ReadTargetMainFast(gdir, idx.remoteName()); ok {
+		return sha
+	}
+	if sha, ok := ReadRefFast(gdir, "HEAD"); ok {
+		return sha
+	}
+	return ""
+}
+
+func (idx *Index) readBusRefPairFast(ch statebus.Channel) string {
+	gdir := idx.cfg.GitCommonDir
+	if gdir == "" {
+		gdir = ResolveGitCommonDir(idx.cfg.RepoRoot)
+	}
+	localRef, err := statebus.LocalRef(ch)
+	if err != nil {
+		return ""
+	}
+	remoteRef, err := statebus.RemoteRef(idx.remoteName(), ch)
+	if err != nil {
+		return ""
+	}
+	lsha, _ := ReadRefFast(gdir, localRef)
+	rsha, _ := ReadRefFast(gdir, remoteRef)
+	if lsha == "" && rsha == "" {
+		return ""
+	}
+	return lsha + "|" + rsha
+}
+
+func (idx *Index) currentFastKey(snap *Snapshot) IndexKey {
+	now := idx.cfg.Clock()
+	var liveSeq int64
+	if idx.cfg.LiveCore != nil {
+		liveSeq = idx.cfg.LiveCore.Seq()
+	}
+	gdir := idx.cfg.GitCommonDir
+	if gdir == "" {
+		gdir = ResolveGitCommonDir(idx.cfg.RepoRoot)
+	}
+	var projs []projects.Project
+	if snap != nil {
+		projs = snap.Projects
+	}
+	claimsRef := idx.readBusRefPairFast(statebus.ChannelClaims)
+	hbRef := idx.readBusRefPairFast(statebus.ChannelHeartbeats)
+	var remoteBucket int64
+	if claimsRef != "" || hbRef != "" {
+		remoteBucket = now.Unix() / 30
+	}
+	return IndexKey{
+		MainCommitSHA:    idx.readMainCommitFast(),
+		StatusRefSHA:     idx.readBusRefPairFast(statebus.ChannelStatus),
+		ClaimsRefSHA:     claimsRef,
+		HeartbeatsRefSHA: hbRef,
+		SpendRefSHA:      idx.readBusRefPairFast(statebus.ChannelSpend),
+		RefsSig:          ComputeRefsSig(gdir),
+		WorktreesSig:     computeWorktreesSigTargeted(idx.cfg.RepoRoot, projs, snap),
+		LiveSeq:          liveSeq,
+		RemoteBucket:     remoteBucket,
+	}
+}
+
+func fastKeysMatch(a, b IndexKey) bool {
+	return a.MainCommitSHA == b.MainCommitSHA &&
+		a.StatusRefSHA == b.StatusRefSHA &&
+		a.ClaimsRefSHA == b.ClaimsRefSHA &&
+		a.HeartbeatsRefSHA == b.HeartbeatsRefSHA &&
+		a.SpendRefSHA == b.SpendRefSHA &&
+		a.RefsSig == b.RefsSig &&
+		a.WorktreesSig == b.WorktreesSig &&
+		a.LiveSeq == b.LiveSeq &&
+		a.RemoteBucket == b.RemoteBucket
+}
+
+func (idx *Index) fastBusSnapshot(ctx context.Context) *Snapshot {
+	idx.mu.RLock()
+	snap := idx.snap
+	inv := idx.invalidated
+	idx.mu.RUnlock()
+
+	if snap != nil && !inv {
+		claimsRef := idx.readBusRefPairFast(statebus.ChannelClaims)
+		hbRef := idx.readBusRefPairFast(statebus.ChannelHeartbeats)
+		statusRef := idx.readBusRefPairFast(statebus.ChannelStatus)
+		var liveSeq int64
+		if idx.cfg.LiveCore != nil {
+			liveSeq = idx.cfg.LiveCore.Seq()
+		}
+		var remoteBucket int64
+		if claimsRef != "" || hbRef != "" {
+			remoteBucket = idx.cfg.Clock().Unix() / 30
+		}
+		if snap.Key.ClaimsRefSHA == claimsRef &&
+			snap.Key.HeartbeatsRefSHA == hbRef &&
+			snap.Key.StatusRefSHA == statusRef &&
+			snap.Key.LiveSeq == liveSeq &&
+			snap.Key.RemoteBucket == remoteBucket {
+			return snap
+		}
+	}
+	snap, _, err := idx.Get(ctx)
+	if err != nil {
+		return nil
+	}
+	return snap
+}
+
+// Get returns the current immutable Snapshot, reporting whether it was served from warm cache with zero git/disk rebuilds.
+func (idx *Index) Get(ctx context.Context) (*Snapshot, bool, error) {
+	// Fast path under read lock: 0 git subprocesses, 0 .trackers/ reads.
+	idx.mu.RLock()
+	snap := idx.snap
+	inv := idx.invalidated
+	idx.mu.RUnlock()
+
+	if snap != nil && !inv {
+		fast := idx.currentFastKey(snap)
+		if fastKeysMatch(snap.Key, fast) {
+			atomic.AddInt64(&idx.hits, 1)
+			return snap, true, nil
+		}
+	}
+
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+
+	if idx.cfg.GitCommonDir == "" && idx.cfg.RepoRoot != "" {
+		idx.cfg.GitCommonDir = ResolveGitCommonDir(idx.cfg.RepoRoot)
+	}
+
+	fast := idx.currentFastKey(idx.snap)
+
+	// Re-check under write lock in case another goroutine just rebuilt.
+	if idx.snap != nil && !idx.invalidated && fastKeysMatch(idx.snap.Key, fast) {
+		atomic.AddInt64(&idx.hits, 1)
+		return idx.snap, true, nil
+	}
+
+	idx.misses++
+	idx.invalidated = false
+
+	// Case 2: MainCommitSHA unchanged -> live/bus/worktree delta only (0 git tree reads).
+	if idx.snap != nil && idx.snap.Key.MainCommitSHA == fast.MainCommitSHA && fast.MainCommitSHA != "" {
+		next, err := idx.applyOverlaysLocked(ctx, idx.snap, fast)
+		if err != nil {
+			return nil, false, err
+		}
+		idx.snap = next
+		return next, false, nil
+	}
+
+	// Case 3: MainCommitSHA changed -> check TrackerTreeSHA via lightweight ls-tree.
+	if idx.snap != nil && fast.MainCommitSHA != "" {
+		treeSHA, mainTreeSHA, err := idx.computeTrackerTreeSHA(ctx, fast.MainCommitSHA, idx.snap.Projects)
+		if err == nil && treeSHA != "" && treeSHA == idx.snap.Key.TrackerTreeSHA {
+			idx.treeSkips++
+			fast.MainTreeSHA = mainTreeSHA
+			fast.TrackerTreeSHA = treeSHA
+			next, err := idx.applyOverlaysLocked(ctx, idx.snap, fast)
+			if err != nil {
+				return nil, false, err
+			}
+			idx.snap = next
+			return next, false, nil
+		}
+		// Case 4: TrackerTreeSHA changed -> incremental diff rebuild if projects.toml did not change.
+		if err == nil && idx.snap.Key.MainCommitSHA != "" {
+			next, ok, incErr := idx.tryIncrementalRebuildLocked(ctx, idx.snap, fast, mainTreeSHA, treeSHA)
+			if incErr != nil {
+				return nil, false, incErr
+			}
+			if ok {
+				idx.incrementalRebuild++
+				idx.snap = next
+				return next, false, nil
+			}
+		}
+	}
+
+	// Case 5: Cold full rebuild.
+	next, err := idx.fullRebuildLocked(ctx, fast)
+	if err != nil {
+		return nil, false, err
+	}
+	idx.fullRebuild++
+	idx.snap = next
+	return next, false, nil
+}
+
+func (idx *Index) runGit(ctx context.Context, args ...string) (string, error) {
+	if idx.cfg.Loader.OnGitExec != nil {
+		idx.cfg.Loader.OnGitExec(args)
+	}
+	out, stderr, err := gitx.RunEnv(ctx, idx.cfg.RepoRoot, idx.cfg.Env, nil, args...)
+	if err != nil {
+		return "", fmt.Errorf("git %s: %s (%w)", strings.Join(args, " "), strings.TrimSpace(stderr), err)
+	}
+	return out, nil
+}
+
+func (idx *Index) batchCatFile(ctx context.Context, specs []string) (map[string]string, error) {
+	out := make(map[string]string, len(specs))
+	if len(specs) == 0 {
+		return out, nil
+	}
+	if idx.cfg.Loader.OnGitExec != nil {
+		idx.cfg.Loader.OnGitExec([]string{"cat-file", "--batch"})
+	}
+	lookupEnv := idx.cfg.Env
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
+	}
+	gitPath, err := gitx.LookGitInEnv(idx.cfg.RepoRoot, lookupEnv)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, gitPath, "cat-file", "--batch")
+	if len(cmd.Args) > 0 {
+		cmd.Args[0] = "git"
+	}
+	cmd.Dir = idx.cfg.RepoRoot
+	if idx.cfg.Env != nil {
+		cmd.Env = idx.cfg.Env
+	}
+	var inBuf bytes.Buffer
+	for _, s := range specs {
+		inBuf.WriteString(s)
+		inBuf.WriteByte('\n')
+	}
+	cmd.Stdin = &inBuf
+	stdoutPipe, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	var stderrBuf bytes.Buffer
+	cmd.Stderr = &stderrBuf
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	br := bufio.NewReaderSize(stdoutPipe, 64*1024)
+	for _, spec := range specs {
+		header, rerr := br.ReadString('\n')
+		if rerr != nil {
+			_ = cmd.Wait()
+			return nil, fmt.Errorf("cat-file --batch header for %s: %w", spec, rerr)
+		}
+		header = strings.TrimRight(header, "\r\n")
+		if strings.HasSuffix(header, " missing") {
+			continue
+		}
+		fields := strings.Fields(header)
+		if len(fields) < 3 {
+			_ = cmd.Wait()
+			return nil, fmt.Errorf("cat-file --batch malformed header %q", header)
+		}
+		size, perr := strconv.Atoi(fields[2])
+		if perr != nil || size < 0 {
+			_ = cmd.Wait()
+			return nil, fmt.Errorf("cat-file --batch invalid size %q", fields[2])
+		}
+		body := make([]byte, size)
+		if _, rerr := io.ReadFull(br, body); rerr != nil {
+			_ = cmd.Wait()
+			return nil, fmt.Errorf("cat-file --batch body for %s: %w", spec, rerr)
+		}
+		_, _ = br.ReadByte() // trailing LF
+		out[spec] = string(body)
+	}
+	if err := cmd.Wait(); err != nil {
+		return nil, fmt.Errorf("git cat-file --batch: %s (%w)", strings.TrimSpace(stderrBuf.String()), err)
+	}
+	return out, nil
+}
+
+func (idx *Index) computeTrackerTreeSHA(ctx context.Context, commitSHA string, projs []projects.Project) (trackerTreeSHA string, mainTreeSHA string, err error) {
+	if commitSHA == "" {
+		return "", "", nil
+	}
+	if cached, ok := idx.commitTree[commitSHA]; ok {
+		mainTreeSHA = cached
+	} else {
+		if raw, rerr := idx.runGit(ctx, "rev-parse", commitSHA+"^{tree}"); rerr == nil {
+			mainTreeSHA = strings.TrimSpace(raw)
+			if len(idx.commitTree) >= 256 {
+				idx.commitTree = make(map[string]string)
+			}
+			idx.commitTree[commitSHA] = mainTreeSHA
+		}
+	}
+	args := []string{"ls-tree", commitSHA, "--", projects.File, "z-nile/settings.toml"}
+	for _, p := range projs {
+		args = append(args, p.Root)
+	}
+	out, gerr := idx.runGit(ctx, args...)
+	if gerr != nil {
+		return "", mainTreeSHA, gerr
+	}
+	lines := make([]string, 0)
+	for _, l := range strings.Split(out, "\n") {
+		l = strings.TrimSpace(l)
+		if l != "" {
+			lines = append(lines, l)
+		}
+	}
+	sort.Strings(lines)
+	h := sha256.New()
+	for _, l := range lines {
+		_, _ = h.Write([]byte(l))
+		_, _ = h.Write([]byte{'\n'})
+	}
+	return hex.EncodeToString(h.Sum(nil)), mainTreeSHA, nil
+}
+
+type treeBlobEntry struct {
+	oid  string
+	path string
+}
+
+func parseLSTreeOutput(out string) []treeBlobEntry {
+	var entries []treeBlobEntry
+	for _, line := range strings.Split(out, "\n") {
+		if line == "" {
+			continue
+		}
+		meta, path, ok := strings.Cut(line, "\t")
+		if !ok || path == "" {
+			continue
+		}
+		fields := strings.Fields(meta)
+		if len(fields) < 3 || fields[1] != "blob" {
+			continue
+		}
+		entries = append(entries, treeBlobEntry{oid: fields[2], path: path})
+	}
+	return entries
+}
+
+func shouldReadItemFile(where, id, rel string) bool {
+	if rel == id+".md" {
+		return true
+	}
+	if where == "done" || where == "retired" {
+		return rel == "approval.md"
+	}
+	switch rel {
+	case "check.sh", "guesses.md", "approval.md", "rework.md", "idea-review-001.md", "idea-refute-001.md", "questions.md", "trace.md", "spend.md":
+		return true
+	}
+	if strings.HasPrefix(rel, "spend.d/") && (strings.HasSuffix(rel, ".tsv") || strings.HasSuffix(rel, ".md")) {
+		return true
+	}
+	if strings.HasPrefix(rel, "acceptance/") && strings.HasSuffix(rel, ".spec.luau") {
+		return true
+	}
+	if reviewFileRe.MatchString(rel) || refuteFileRe.MatchString(rel) {
+		return true
+	}
+	return false
+}
+
+func (idx *Index) loadReadyHoldersLocked(ctx context.Context, mainSHA string) map[string]ReadyHolder {
+	if mainSHA == "" {
+		return map[string]ReadyHolder{}
+	}
+	if idx.holdersSHA == mainSHA && idx.holders != nil {
+		return idx.holders
+	}
+	out := make(map[string]ReadyHolder)
+	logOut, err := idx.runGit(ctx, "log", mainSHA, "--format=%x1e%s%x09%an <%ae>%x09%cI%x0a%b", "--grep=^tracker: ready")
+	if err == nil {
+		for _, rec := range strings.Split(logOut, "\x1e") {
+			head, body, _ := strings.Cut(rec, "\n")
+			parts := strings.SplitN(head, "\t", 3)
+			if len(parts) != 3 {
+				continue
+			}
+			idRest, ok := strings.CutPrefix(parts[0], "tracker: ready ")
+			if !ok || len(idRest) < 5 || !isRaftID(idRest[:5]) {
+				continue
+			}
+			rid := idRest[:5]
+			if _, exists := out[rid]; exists {
+				continue
+			}
+			h := ReadyHolder{Who: parts[1], When: parts[2]}
+			for _, line := range strings.Split(body, "\n") {
+				if line == "Lands: approved" {
+					h.Lands = true
+				}
+				if on, has := strings.CutPrefix(line, "On: "); has && isRaftID(on) && h.On == "" {
+					h.On = on
+				}
+			}
+			out[rid] = h
+		}
+	}
+	idx.holdersSHA = mainSHA
+	idx.holders = out
+	return out
+}
+
+func parseDoneRowInstant(when string) (float64, bool) {
+	day := doneRowDayRe.FindString(when)
+	if day == "" {
+		return 0, false
+	}
+	clock := "00:00"
+	if m := doneRowTimeRe.FindStringSubmatch(when[len(day):]); m != nil {
+		clock = m[1]
+	}
+	ts, err := time.Parse(time.RFC3339, day+"T"+clock+":00Z")
+	if err != nil {
+		return 0, false
+	}
+	return float64(ts.Unix()), true
+}
+
+func (idx *Index) loadDoneAtLocked(ctx context.Context, mainSHA string, items map[string]*IndexedItem) map[string]float64 {
+	if mainSHA == "" {
+		return map[string]float64{}
+	}
+	if idx.doneAtSHA == mainSHA && idx.doneAt != nil {
+		return idx.doneAt
+	}
+	out := make(map[string]float64)
+	args := append([]string{"log", mainSHA, "-m", "--first-parent", "--reverse", "--name-status", "--no-renames", "--format=%x1e%cI", "--"}, doneDocPath...)
+	if logOut, err := idx.runGit(ctx, args...); err == nil {
+		for _, rec := range strings.Split(logOut, "\x1e") {
+			rec = strings.TrimSpace(rec)
+			if rec == "" {
+				continue
+			}
+			head, body, _ := strings.Cut(rec, "\n")
+			ts, err := time.Parse(time.RFC3339, strings.TrimSpace(head))
+			if err != nil {
+				continue
+			}
+			sec := float64(ts.Unix())
+			added := make(map[string]bool)
+			deleted := make(map[string]bool)
+			for _, line := range strings.Split(body, "\n") {
+				statusCode, path, ok := strings.Cut(strings.TrimSpace(line), "\t")
+				if !ok || path == "" {
+					continue
+				}
+				m := treeItemRe.FindStringSubmatch(path)
+				if m == nil || m[3] != "done/" || m[5] != m[4]+".md" {
+					continue
+				}
+				id := m[4]
+				switch {
+				case strings.HasPrefix(statusCode, "D"):
+					deleted[id] = true
+				case strings.HasPrefix(statusCode, "A"):
+					added[id] = true
+				}
+			}
+			for id := range deleted {
+				if !added[id] {
+					delete(out, id)
+				}
+			}
+			for id := range added {
+				if _, exists := out[id]; !exists {
+					out[id] = sec
+				}
+			}
+		}
+	}
+	// Fallback for legacy done issues/rafts lacking a git done/ arrival commit: match board/collect.go dateDone() using committed spend files.
+	missingDirs := make([]string, 0)
+	missingIssues := make(map[string]*IndexedItem)
+	missingRafts := make([]*IndexedItem, 0)
+	for _, it := range items {
+		if it.Where != "done" {
+			continue
+		}
+		if _, ok := out[it.ID]; ok {
+			continue
+		}
+		if it.Kind == "issue" {
+			missingIssues[it.ID] = it
+			missingDirs = append(missingDirs, it.Dir)
+		} else if it.Kind == "raft" {
+			missingRafts = append(missingRafts, it)
+		}
+	}
+	// Also inspect committed spend for member issues of undated done rafts.
+	for _, r := range missingRafts {
+		for _, mid := range r.Issues {
+			if _, ok := missingIssues[mid]; ok {
+				continue
+			}
+			if mi := items[mid]; mi != nil && mi.Kind == "issue" {
+				missingIssues[mid] = mi
+				missingDirs = append(missingDirs, mi.Dir)
+			}
+		}
+	}
+	if len(missingDirs) > 0 {
+		sort.Strings(missingDirs)
+		lsArgs := append([]string{"ls-tree", "-r", mainSHA, "--"}, missingDirs...)
+		if lsOut, err := idx.runGit(ctx, lsArgs...); err == nil {
+			type spendRef struct {
+				id  string
+				rel string
+				oid string
+			}
+			refs := make([]spendRef, 0)
+			oidSet := make(map[string]bool)
+			oids := make([]string, 0)
+			for _, e := range parseLSTreeOutput(lsOut) {
+				m := treeItemRe.FindStringSubmatch(e.path)
+				if m == nil {
+					continue
+				}
+				rel := m[5]
+				if rel != "spend.md" && !(strings.HasPrefix(rel, "spend.d/") && (strings.HasSuffix(rel, ".tsv") || strings.HasSuffix(rel, ".md"))) {
+					continue
+				}
+				refs = append(refs, spendRef{id: m[4], rel: rel, oid: e.oid})
+				if !oidSet[e.oid] {
+					oidSet[e.oid] = true
+					oids = append(oids, e.oid)
+				}
+			}
+			if len(oids) > 0 {
+				if blobs, berr := idx.batchCatFile(ctx, oids); berr == nil {
+					byItem := make(map[string]map[string]string)
+					for _, ref := range refs {
+						if byItem[ref.id] == nil {
+							byItem[ref.id] = make(map[string]string)
+						}
+						byItem[ref.id][ref.rel] = blobs[ref.oid]
+					}
+					newest := make(map[string]float64, len(byItem))
+					for id, files := range byItem {
+						for _, row := range parseCommittedSpend(files) {
+							if at, ok := parseDoneRowInstant(row.When); ok && at > newest[id] {
+								newest[id] = at
+							}
+						}
+					}
+					for id, it := range missingIssues {
+						if it.Where == "done" {
+							if _, exists := out[id]; !exists {
+								if at := newest[id]; at > 0 {
+									out[id] = at
+								}
+							}
+						}
+					}
+					for _, r := range missingRafts {
+						latest := 0.0
+						for _, mid := range r.Issues {
+							if at := newest[mid]; at > latest {
+								latest = at
+							}
+						}
+						if latest > 0 {
+							out[r.ID] = latest
+						}
+					}
+				}
+			}
+		}
+	}
+	idx.doneAtSHA = mainSHA
+	idx.doneAt = out
+	return out
+}
+
+func parseDirItems(reg projects.Registry, rootToProj map[string]string, entries []treeBlobEntry, blobs map[string]string, templates map[string]bool, promoted map[string]map[string]string, preCodeOff bool) ([]IndexedItem, map[string]*IndexedItem) {
+	type dirBucket struct {
+		root      string
+		project   string
+		kind      string
+		where     string
+		id        string
+		dir       string
+		files     map[string]string
+		blobSHAs  map[string]string
+		legacyDoc string
+	}
+	buckets := make(map[string]*dirBucket)
+	for _, e := range entries {
+		m := treeItemRe.FindStringSubmatch(e.path)
+		if m == nil {
+			continue
+		}
+		root, kindDir, stateDir, id, rel := m[1], m[2], m[3], m[4], m[5]
+		proj, knownRoot := rootToProj[root]
+		if !knownRoot {
+			continue
+		}
+		kind := "issue"
+		if kindDir == "rafts" {
+			kind = "raft"
+		}
+		if (kind == "issue" && !isIssueID(id)) || (kind == "raft" && !isRaftID(id)) {
+			continue
+		}
+		where := strings.TrimSuffix(stateDir, "/")
+		if where == "" {
+			where = "backlog"
+		}
+		dir := root + "/" + kindDir + "/" + stateDir + id
+		b := buckets[dir]
+		if b == nil {
+			b = &dirBucket{
+				root:     root,
+				project:  proj,
+				kind:     kind,
+				where:    where,
+				id:       id,
+				dir:      dir,
+				files:    make(map[string]string),
+				blobSHAs: make(map[string]string),
+			}
+			buckets[dir] = b
+		}
+		b.blobSHAs[rel] = e.oid
+		if text, ok := blobs[e.oid]; ok {
+			b.files[rel] = text
+		}
+		if strings.HasPrefix(rel, id+"-") && strings.HasSuffix(rel, ".md") && !strings.Contains(rel, "/") {
+			b.legacyDoc = rel
+		}
+	}
+
+	dirs := make([]string, 0, len(buckets))
+	for d := range buckets {
+		dirs = append(dirs, d)
+	}
+	sort.Strings(dirs)
+
+	allDirs := make([]IndexedItem, 0, len(dirs))
+	byID := make(map[string]*IndexedItem, len(dirs))
+	for _, d := range dirs {
+		b := buckets[d]
+		var promSpecs map[string]string
+		if promoted != nil && b.kind == "issue" {
+			promSpecs = promoted[reg.PromotedDir(b.root, b.id)]
+		}
+		item := buildIndexedItem(b.root, b.project, b.kind, b.where, b.id, b.dir, b.files, b.blobSHAs, b.legacyDoc, templates, promSpecs, preCodeOff)
+		allDirs = append(allDirs, item)
+		cp := item
+		byID[item.ID] = &cp
+	}
+	return allDirs, byID
+}
+
+func parseCommittedSpend(files map[string]string) []trackerfmt.SpendRow {
+	var rows []trackerfmt.SpendRow
+	if md, ok := files["spend.md"]; ok && md != "" {
+		if parsed, err := trackerfmt.ParseSpendLedgerRows(md); err == nil {
+			rows = append(rows, parsed...)
+		}
+	}
+	keys := make([]string, 0)
+	for rel := range files {
+		if strings.HasPrefix(rel, "spend.d/") {
+			keys = append(keys, rel)
+		}
+	}
+	sort.Strings(keys)
+	for _, rel := range keys {
+		text := files[rel]
+		if text == "" {
+			continue
+		}
+		if strings.HasSuffix(rel, ".tsv") {
+			if parsed, err := trackerfmt.ParseSpendTSV(text); err == nil {
+				rows = append(rows, parsed...)
+			}
+		} else if strings.HasSuffix(rel, ".md") {
+			if parsed, err := trackerfmt.ParseSpendLedgerRows(text); err == nil {
+				rows = append(rows, parsed...)
+			}
+		}
+	}
+	return rows
+}
+
+func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHAs map[string]string, legacyDoc string, templates map[string]bool, promotedSpecs map[string]string, preCodeOff bool) IndexedItem {
+	docRel := id + ".md"
+	docText, docExists := files[docRel]
+	if !docExists && blobSHAs[docRel] != "" {
+		docExists = true
+	}
+	fm := trackerfmt.LenientFront(docText)
+	mainStatus := effectiveMainStatus(fm, where)
+	closed := mainStatus == "closed"
+	if kind == "issue" && where == "backlog" {
+		if base, ok := parseStatusBase(fm["status"]); ok && base == "closed" {
+			closed = true
+			mainStatus = "closed"
+		}
+	}
+	item := IndexedItem{
+		ID:              id,
+		Kind:            kind,
+		Where:           where,
+		Dir:             dir,
+		Doc:             dir + "/" + docRel,
+		Root:            root,
+		Project:         project,
+		Type:            fm["type"],
+		Title:           fm["title"],
+		Slug:            fm["slug"],
+		Raft:            fm["raft"],
+		Design:          fm["design"],
+		Risk:            fm["risk"],
+		Tributary:       fm["tributary"],
+		Created:         fm["created"],
+		WontDo:          fm["wont_do"],
+		Idea:            fm["idea"],
+		DocBlobSHA:      blobSHAs[docRel],
+		MainStatus:      mainStatus,
+		MainStatusRaw:   fm["status"],
+		EffectiveStatus: mainStatus,
+		StatusStamp:     fm["status"],
+		CloseReason:     strings.TrimSpace(fm["wont_do"]),
+		Issues:          frontmatter.IDList(fm["issues"]),
+		DependsOn:       frontmatter.IDList(fm["depends_on"]),
+		Grouped:         parseGroupedMap(fm["grouped"]),
+		Solo:            fm["solo"] == "true",
+		Single:          fm["single"] == "true",
+		Light:           fm["light"] == "true",
+		Emergent:        fm["emergent"] == "true",
+		Closed:          closed,
+		DocExists:       docExists,
+		LegacyDoc:       legacyDoc,
+		DocText:         docText,
+		ApprovalState:   "none",
+	}
+	if item.Type == "" && kind == "issue" {
+		if t, ok := store.TypeForPrefix(id[:1]); ok {
+			item.Type = t
+		}
+	}
+	if sz, err := strconv.Atoi(strings.TrimSpace(fm["size"])); err == nil {
+		item.Size = sz
+	}
+
+	if checkSh, ok := files["check.sh"]; ok || blobSHAs["check.sh"] != "" {
+		item.HasCheckSh = true
+		item.CheckShText = checkSh
+		item.HasExecCheck = trackerfmt.CheckShHasExecutableCheck(checkSh)
+	}
+	if _, ok := fm["waits"]; ok {
+		item.HasWaits = true
+	}
+	if _, ok := blobSHAs["questions.md"]; ok {
+		item.HasQuestions = true
+	}
+	if _, ok := blobSHAs["trace.md"]; ok {
+		item.HasTrace = true
+	}
+	if kind == "raft" && docText != "" {
+		item.OrderSection = trackerfmt.ContractSection(docText, "Order & dependencies")
+	}
+	guessesErr := ""
+	if gText, ok := files["guesses.md"]; ok {
+		item.HasGuesses = true
+		item.GuessesText = gText
+		if gs, gerr := trackerfmt.ParseGuesses(gText); gerr == nil {
+			facts := make([]GuessFact, 0, len(gs))
+			for _, g := range gs {
+				facts = append(facts, GuessFact{
+					ID: g.ID, Step: g.Step, When: g.When, Open: g.Open, Chose: g.Chose, Why: g.Why,
+				})
+			}
+			item.Guesses = facts
+			item.GuessesCount = len(facts)
+		} else {
+			guessesErr = gerr.Error()
+		}
+	}
+	if aText, ok := files["approval.md"]; ok {
+		item.HasApproval = true
+		item.ApprovalText = aText
+	}
+	if rText, ok := files["rework.md"]; ok {
+		item.HasRework = true
+		item.ReworkText = rText
+		if rwEntries, rerr := trackerfmt.ParseRework(rText); rerr == nil {
+			item.ReworkEntries = rwEntries
+		}
+	}
+	irText, hasIR := files["idea-review-001.md"]
+	if hasIR {
+		item.HasIdeaReview = true
+		item.IdeaReviewText = irText
+		item.IdeaApproved = trackerfmt.VerdictPasses(trackerfmt.VerdictOf(irText))
+	}
+	if where != "done" && where != "retired" && docText != "" {
+		item.HasOpenHuman = len(trackerfmt.OpenPending(docText)) > 0
+		item.IdeaRefusal = trackerfmt.IdeaDesignRefusal(docText, irText, hasIR, id)
+
+		sec := trackerfmt.Sections(docText, templates)
+		item.Problem = sec.Problem
+		item.Solution = sec.Solution
+		item.Comments = sec.Comments
+		item.Fenced = make([]FencedPart, 0, len(sec.Fenced))
+		for _, f := range sec.Fenced {
+			item.Fenced = append(item.Fenced, FencedPart{Heading: f.Heading, Lines: f.Lines})
+		}
+		item.DesignParts = make([]SectionPart, 0, len(sec.Design))
+		for _, dp := range sec.Design {
+			item.DesignParts = append(item.DesignParts, SectionPart{Heading: dp.Heading, Text: dp.Text, Size: len(dp.Text)})
+		}
+		if sec.Acceptance != "" {
+			item.ExtraParts = append(item.ExtraParts, SectionPart{Heading: "Acceptance criteria", Text: sec.Acceptance, Size: len(sec.Acceptance)})
+		}
+		if sec.TestPlan != "" {
+			item.ExtraParts = append(item.ExtraParts, SectionPart{Heading: "Test plan", Text: sec.TestPlan, Size: len(sec.TestPlan)})
+		}
+		prev := trackerfmt.PreviewOf(sec)
+		item.Preview = prev
+		item.ProblemSize = prev.ProblemSize
+		item.SolutionSize = prev.SolutionSize
+		item.Clipped = prev.Clipped
+
+		specs := map[string]string{}
+		reviews := make([]ReviewFact, 0)
+		reviewFiles := map[string]string{}
+		for rel, body := range files {
+			if name, ok := strings.CutPrefix(rel, "acceptance/"); ok && strings.HasSuffix(name, ".spec.luau") && name != ".spec.luau" {
+				specs[name] = body
+			}
+			if m := reviewFileRe.FindStringSubmatch(rel); m != nil {
+				reviewFiles[rel] = body
+				reviews = append(reviews, ReviewFact{Name: m[1], Verdict: trackerfmt.VerdictOf(body)})
+			} else if refuteFileRe.MatchString(rel) {
+				reviewFiles[rel] = body
+			}
+		}
+		if len(specs) == 0 && len(promotedSpecs) > 0 {
+			for name, body := range promotedSpecs {
+				if strings.HasSuffix(name, ".spec.luau") {
+					specs[name] = body
+				}
+			}
+		}
+		sort.Slice(reviews, func(i, j int) bool { return reviews[i].Name < reviews[j].Name })
+		item.AcceptanceSpecs = specs
+		item.Reviews = reviews
+		item.ReviewFiles = reviewFiles
+
+		if kind == "issue" {
+			item.CommittedSpend = parseCommittedSpend(files)
+			if guessesErr != "" {
+				item.ApprovalContractErr = guessesErr
+				item.ApprovalState = "bad"
+			} else {
+				parts, cerr := trackerfmt.BuildContract(docText, item.CheckShText, specs, item.GuessesText)
+				if cerr != nil {
+					item.ApprovalContractErr = cerr.Error()
+					item.ApprovalState = "bad"
+				} else {
+					item.ApprovalHash = trackerfmt.HashContract(parts)
+					verdict := trackerfmt.EvalApproval(item.ApprovalText, item.HasApproval, parts)
+					item.ApprovalState = verdict.State
+					item.ApprovalChanged = verdict.Changed
+					if verdict.Row != nil {
+						item.LastApprovalWhen = verdict.Row.When
+					}
+					item.ApprovalValid = verdict.State == "holds"
+				}
+			}
+			if len(item.ReworkEntries) > 0 {
+				layerState := "backlog"
+				if where == "active" {
+					layerState = "unfinished"
+				}
+				rwSt := trackerfmt.EvalReworkState(item.ReworkEntries, item.Design == "ready", item.ApprovalHash, item.ApprovalHash != "", layerState, "", item.LastApprovalWhen)
+				item.ReworkOpen = rwSt.Open
+				if rwSt.OpenEntry != nil {
+					item.ReworkStage = rwSt.OpenEntry.Stage
+				} else if rwSt.Latest != nil {
+					item.ReworkStage = rwSt.Latest.Stage
+				} else {
+					item.ReworkStage = item.ReworkEntries[len(item.ReworkEntries)-1].Stage
+				}
+				if rwSt.HasSince {
+					n := rwSt.Since
+					item.ReworkSince = &n
+				}
+			}
+			_, item.ApprovalWhy = waitingReason(&item, preCodeOff, false)
+		}
+	}
+	return item
+}
+
+func finalizeGraphAndAudit(snap *Snapshot) {
+	ids := make([]string, 0, len(snap.Items))
+	for id := range snap.Items {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	snap.ItemIDs = ids
+
+	deps := make(map[string][]string, len(ids))
+	revDeps := make(map[string][]string, len(ids))
+	members := make(map[string][]string)
+
+	for _, id := range ids {
+		it := snap.Items[id]
+		if len(it.DependsOn) > 0 {
+			dCopy := append([]string(nil), it.DependsOn...)
+			deps[id] = dCopy
+			for _, dep := range dCopy {
+				revDeps[dep] = append(revDeps[dep], id)
+			}
+		}
+		if it.Kind == "raft" && len(it.Issues) > 0 {
+			members[id] = append([]string(nil), it.Issues...)
+		}
+	}
+	for k := range revDeps {
+		sort.Strings(revDeps[k])
+	}
+	snap.Deps = deps
+	snap.ReverseDeps = revDeps
+	snap.Members = members
+
+	// Compute Themes, raft Risk, and active raft Since on each item.
+	for _, id := range ids {
+		it := snap.Items[id]
+		own := definedTributaryOf(snap, it.Root, it.Tributary, it.Where == "done")
+		if it.Kind == "raft" {
+			mLines := make([]string, 0, len(it.Issues))
+			mRisks := make([]string, 0, len(it.Issues))
+			missingMembers := 0
+			for _, mid := range it.Issues {
+				mi := snap.Items[mid]
+				if mi == nil || !mi.DocExists {
+					missingMembers++
+					continue
+				}
+				mLines = append(mLines, mi.Tributary)
+				mRisks = append(mRisks, mi.Risk)
+			}
+			it.Themes = tributaryThemesOf(own, mLines)
+			if lvl, err := trackerfmt.LevelForMembers(mRisks, missingMembers); err == nil {
+				it.Risk = lvl
+			} else {
+				it.Risk = ""
+			}
+			if it.Where == "active" {
+				if rh, ok := snap.ReadyHolders[id]; ok && rh.When != "" {
+					if ts, err := time.Parse(time.RFC3339, rh.When); err == nil {
+						sec := float64(ts.Unix())
+						it.Since = &sec
+					}
+				}
+			} else if it.Where == "done" {
+				if ts, ok := snap.DoneAt[id]; ok {
+					sec := ts
+					it.Since = &sec
+				} else {
+					it.Since = nil
+				}
+			}
+		} else {
+			it.Themes = []string{own}
+			if it.Where == "done" {
+				if ts, ok := snap.DoneAt[id]; ok {
+					sec := ts
+					it.Since = &sec
+				} else {
+					it.Since = nil
+				}
+			}
+		}
+	}
+
+	// Compute ItemProblems & SharedNumbers matching query/list.go.
+	probs := make([]ItemProblem, 0)
+	byKindID := make(map[string][]string, len(snap.AllDirs))
+	byKindOrder := make([]string, 0, len(snap.AllDirs))
+	for i := range snap.AllDirs {
+		d := &snap.AllDirs[i]
+		key := d.Kind + ":" + d.ID
+		if _, exists := byKindID[key]; !exists {
+			byKindOrder = append(byKindOrder, key)
+		}
+		byKindID[key] = append(byKindID[key], d.Dir)
+		if d.DocExists {
+			if d.Slug == "" {
+				probs = append(probs, ItemProblem{
+					Level:   "error",
+					Code:    "no-slug",
+					Path:    d.Dir,
+					Message: fmt.Sprintf("%s.md has no slug:", d.ID),
+				})
+			}
+		} else if d.LegacyDoc != "" {
+			probs = append(probs, ItemProblem{
+				Level:   "error",
+				Code:    "legacy-name",
+				Path:    d.Dir,
+				Message: fmt.Sprintf("%s uses the legacy name; run tracker.sh migrate", d.LegacyDoc),
+			})
+		} else {
+			probs = append(probs, ItemProblem{
+				Level:   "error",
+				Code:    "no-document",
+				Path:    d.Dir,
+				Message: fmt.Sprintf("no %s.md", d.ID),
+			})
+		}
+	}
+	for _, key := range byKindOrder {
+		paths := byKindID[key]
+		if len(paths) > 1 {
+			for _, p := range paths {
+				others := make([]string, 0, len(paths)-1)
+				for _, q := range paths {
+					if q != p {
+						others = append(others, q)
+					}
+				}
+				probs = append(probs, ItemProblem{
+					Level:   "error",
+					Code:    "duplicate",
+					Path:    p,
+					Message: "the same id is also at " + strings.Join(others, ", "),
+				})
+			}
+		}
+	}
+	sort.Slice(probs, func(i, j int) bool {
+		if probs[i].Path != probs[j].Path {
+			return probs[i].Path < probs[j].Path
+		}
+		return probs[i].Code < probs[j].Code
+	})
+	snap.Problems = probs
+
+	seenIssue := make(map[string]bool)
+	issueIDs := make([]string, 0)
+	for i := range snap.AllDirs {
+		d := &snap.AllDirs[i]
+		if d.Kind != "issue" || !isIssueID(d.ID) || d.Where == "retired" || !d.DocExists || seenIssue[d.ID] {
+			continue
+		}
+		seenIssue[d.ID] = true
+		issueIDs = append(issueIDs, d.ID)
+	}
+	sort.Strings(issueIDs)
+	byNum := make(map[string][]string)
+	for _, id := range issueIDs {
+		byNum[id[1:]] = append(byNum[id[1:]], id)
+	}
+	shared := make(map[string][]string)
+	for num, list := range byNum {
+		if len(list) > 1 {
+			shared[num] = list
+		}
+	}
+	snap.SharedNumbers = shared
+}
+
+func extractPromotedSpecs(reg projects.Registry, entries []treeBlobEntry, blobs map[string]string) map[string]map[string]string {
+	accRoots := reg.AcceptanceRoots()
+	if len(accRoots) == 0 {
+		return nil
+	}
+	out := make(map[string]map[string]string)
+	for _, e := range entries {
+		if !strings.HasSuffix(e.path, ".spec.luau") {
+			continue
+		}
+		for _, ar := range accRoots {
+			prefix := ar + "/"
+			rest, ok := strings.CutPrefix(e.path, prefix)
+			if !ok {
+				continue
+			}
+			id, rel, hasSlash := strings.Cut(rest, "/")
+			if !hasSlash || !isIssueID(id) || rel == "" {
+				continue
+			}
+			text, has := blobs[e.oid]
+			if !has {
+				continue
+			}
+			dir := ar + "/" + id
+			if out[dir] == nil {
+				out[dir] = make(map[string]string)
+			}
+			out[dir][rel] = text
+			break
+		}
+	}
+	return out
+}
+
+func (idx *Index) loadWithdrawnLocked(ctx context.Context, mainSHA string, byID map[string]*IndexedItem, compactionMap map[string]string) ([]WithdrawnStub, int) {
+	if mainSHA == "" {
+		return []WithdrawnStub{}, 0
+	}
+	if idx.withdrawnSHA == mainSHA && idx.withdrawn != nil {
+		return idx.withdrawn, idx.withdrawnCut
+	}
+	args := append([]string{"log", mainSHA, "--no-renames", "--diff-filter=D", "--format=@@%x09%cs%x09%s", "--name-only", "--"}, deletedDocPath...)
+	logOut, err := idx.runGit(ctx, args...)
+	if err != nil {
+		return []WithdrawnStub{}, 0
+	}
+	exists := make(map[string]bool, len(byID))
+	for id := range byID {
+		exists[id] = true
+	}
+	parsed := trackerfmt.ParseWithdrawn(logOut, exists, compactionMap)
+	kept := min(len(parsed), trackerfmt.WithdrawnMax)
+	stubs := make([]WithdrawnStub, 0, kept)
+	for _, w := range parsed[:kept] {
+		kind := "ticket"
+		if strings.HasPrefix(w.ID, "R") {
+			kind = "raft"
+		}
+		stubs = append(stubs, WithdrawnStub{
+			ID:      w.ID,
+			Kind:    kind,
+			When:    w.When,
+			Subject: w.Subject,
+			Fate:    w.Fate,
+			To:      w.To,
+		})
+	}
+	cut := len(parsed) - kept
+	idx.withdrawnSHA = mainSHA
+	idx.withdrawn = stubs
+	idx.withdrawnCut = cut
+	return stubs, cut
+}
+
+func (idx *Index) fullRebuildLocked(ctx context.Context, fast IndexKey) (*Snapshot, error) {
+	var reg projects.Registry
+	var err error
+	if fast.MainCommitSHA != "" {
+		reg, err = projects.AtEnv(ctx, idx.cfg.RepoRoot, idx.cfg.Env, fast.MainCommitSHA)
+	}
+	if err != nil || fast.MainCommitSHA == "" {
+		reg, err = projects.Load(idx.cfg.RepoRoot)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	var trackerTreeSHA, mainTreeSHA string
+	if fast.MainCommitSHA != "" {
+		trackerTreeSHA, mainTreeSHA, err = idx.computeTrackerTreeSHA(ctx, fast.MainCommitSHA, reg.Projects)
+		if err != nil {
+			return nil, err
+		}
+	}
+	fast.MainTreeSHA = mainTreeSHA
+	fast.TrackerTreeSHA = trackerTreeSHA
+	fast.WorktreesSig = ComputeWorktreesSig(idx.cfg.RepoRoot, reg.Projects)
+
+	rootToProj := make(map[string]string, len(reg.Projects))
+	lsArgs := []string{"ls-tree", "-r", fast.MainCommitSHA, "--", "z-nile/settings.toml", "z-nile/templates/issue/doc.md", "z-nile/templates/raft/doc.md", ".trackers/compaction.txt", "z-nile/compaction.txt"}
+	for _, p := range reg.Projects {
+		rootToProj[p.Root] = p.Name
+		lsArgs = append(lsArgs, p.Root)
+	}
+	accRoots := reg.AcceptanceRoots()
+	lsArgs = append(lsArgs, accRoots...)
+
+	var entries []treeBlobEntry
+	if fast.MainCommitSHA != "" {
+		out, gerr := idx.runGit(ctx, lsArgs...)
+		if gerr != nil {
+			return nil, gerr
+		}
+		entries = parseLSTreeOutput(out)
+	}
+
+	// Collect unique blob OIDs to read in one batch.
+	wantOIDs := make(map[string]bool)
+	oidList := make([]string, 0, len(entries))
+	addOID := func(oid string) {
+		if oid != "" && !wantOIDs[oid] {
+			wantOIDs[oid] = true
+			oidList = append(oidList, oid)
+		}
+	}
+	settingsOID := ""
+	issueTmplOID := ""
+	raftTmplOID := ""
+	compactOID := ""
+	legacyCompactOID := ""
+	tribOIDs := make(map[string]string)
+	for _, e := range entries {
+		switch e.path {
+		case "z-nile/settings.toml":
+			settingsOID = e.oid
+			addOID(e.oid)
+			continue
+		case "z-nile/templates/issue/doc.md":
+			issueTmplOID = e.oid
+			addOID(e.oid)
+			continue
+		case "z-nile/templates/raft/doc.md":
+			raftTmplOID = e.oid
+			addOID(e.oid)
+			continue
+		case ".trackers/compaction.txt":
+			compactOID = e.oid
+			addOID(e.oid)
+			continue
+		case "z-nile/compaction.txt":
+			legacyCompactOID = e.oid
+			addOID(e.oid)
+			continue
+		}
+		if root, rest, ok := projects.RootOf(e.path, reg.Roots()); ok && rest == "tributaries.toml" {
+			tribOIDs[root] = e.oid
+			addOID(e.oid)
+			continue
+		}
+		if strings.HasSuffix(e.path, ".spec.luau") {
+			matchedAcc := false
+			for _, ar := range accRoots {
+				if strings.HasPrefix(e.path, ar+"/") {
+					addOID(e.oid)
+					matchedAcc = true
+					break
+				}
+			}
+			if matchedAcc {
+				continue
+			}
+		}
+		m := treeItemRe.FindStringSubmatch(e.path)
+		if m == nil {
+			continue
+		}
+		where := strings.TrimSuffix(m[3], "/")
+		if where == "" {
+			where = "backlog"
+		}
+		if shouldReadItemFile(where, m[4], m[5]) {
+			addOID(e.oid)
+		}
+	}
+
+	blobs, err := idx.batchCatFile(ctx, oidList)
+	if err != nil {
+		return nil, err
+	}
+
+	preCodeOff := false
+	if settingsOID != "" {
+		preCodeOff = parsePreCodeApprovalOff(blobs[settingsOID])
+	}
+	var tmplTexts []string
+	if issueTmplOID != "" {
+		tmplTexts = append(tmplTexts, blobs[issueTmplOID])
+	}
+	if raftTmplOID != "" {
+		tmplTexts = append(tmplTexts, blobs[raftTmplOID])
+	}
+	templates := trackerfmt.TemplateComments(tmplTexts)
+	idx.templatesSHA = fast.MainCommitSHA
+	idx.templates = templates
+
+	var compactionMap map[string]string
+	mapText := ""
+	if compactOID != "" {
+		mapText = blobs[compactOID]
+	} else if legacyCompactOID != "" {
+		mapText = blobs[legacyCompactOID]
+	}
+	if mapText != "" {
+		if m, ok := trackerfmt.ParseCompactionMap(mapText); ok {
+			compactionMap = m
+		}
+	}
+
+	tribs := make(map[string][]TributaryDef, len(reg.Projects))
+	for _, p := range reg.Projects {
+		if oid := tribOIDs[p.Root]; oid != "" {
+			tribs[p.Root] = parseTributariesTOML(blobs[oid])
+		} else {
+			tribs[p.Root] = []TributaryDef{}
+		}
+	}
+
+	promotedSpecs := extractPromotedSpecs(reg, entries, blobs)
+	allDirs, byID := parseDirItems(reg, rootToProj, entries, blobs, templates, promotedSpecs, preCodeOff)
+	withdrawn, withdrawnCut := idx.loadWithdrawnLocked(ctx, fast.MainCommitSHA, byID, compactionMap)
+
+	base := &Snapshot{
+		Key:                fast,
+		BuiltAt:            float64(idx.cfg.Clock().UnixMilli()) / 1000.0,
+		Projects:           append([]projects.Project(nil), reg.Projects...),
+		Tributaries:        tribs,
+		Items:              byID,
+		AllDirs:            allDirs,
+		Withdrawn:          withdrawn,
+		WithdrawnCut:       withdrawnCut,
+		ReadyHolders:       idx.loadReadyHoldersLocked(ctx, fast.MainCommitSHA),
+		DoneAt:             idx.loadDoneAtLocked(ctx, fast.MainCommitSHA, byID),
+		PreCodeApprovalOff: preCodeOff,
+	}
+	finalizeGraphAndAudit(base)
+	return idx.applyOverlaysLocked(ctx, base, fast)
+}
+
+func (idx *Index) tryIncrementalRebuildLocked(ctx context.Context, prev *Snapshot, fast IndexKey, mainTreeSHA, trackerTreeSHA string) (*Snapshot, bool, error) {
+	args := []string{"diff-tree", "-r", "--no-renames", "--name-status", prev.Key.MainCommitSHA, fast.MainCommitSHA, "--", projects.File, "z-nile/settings.toml"}
+	for _, p := range prev.Projects {
+		args = append(args, p.Root)
+	}
+	diffOut, err := idx.runGit(ctx, args...)
+	if err != nil {
+		return nil, false, nil
+	}
+	rootToProj := make(map[string]string, len(prev.Projects))
+	roots := make([]string, 0, len(prev.Projects))
+	for _, p := range prev.Projects {
+		rootToProj[p.Root] = p.Name
+		roots = append(roots, p.Root)
+	}
+
+	affectedDirs := make(map[string]bool)
+	affectedTribs := make(map[string]bool)
+	settingsChanged := false
+	doneChanged := false
+	for _, line := range strings.Split(diffOut, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		statusCode, path, ok := strings.Cut(line, "\t")
+		if !ok || path == "" {
+			continue
+		}
+		if path == projects.File || path == "z-nile/templates/issue/doc.md" || path == "z-nile/templates/raft/doc.md" || path == ".trackers/compaction.txt" || path == "z-nile/compaction.txt" || strings.HasPrefix(statusCode, "D") {
+			return nil, false, nil // registry, templates, compaction map, or deletions changed -> full rebuild
+		}
+		if path == "z-nile/settings.toml" {
+			settingsChanged = true
+			continue
+		}
+		if root, rest, ok := projects.RootOf(path, roots); ok && rest == "tributaries.toml" {
+			affectedTribs[root] = true
+			continue
+		}
+		if m := treeItemRe.FindStringSubmatch(path); m != nil {
+			dir := m[1] + "/" + m[2] + "/" + m[3] + m[4]
+			affectedDirs[dir] = true
+			if m[3] == "done/" || strings.HasPrefix(m[5], "spend") {
+				doneChanged = true
+			}
+		}
+	}
+
+	if settingsChanged {
+		return nil, false, nil // preCodeOff change affects waiting evaluations globally -> full rebuild
+	}
+
+	fast.MainTreeSHA = mainTreeSHA
+	fast.TrackerTreeSHA = trackerTreeSHA
+	fast.WorktreesSig = ComputeWorktreesSig(idx.cfg.RepoRoot, prev.Projects)
+
+	// Query current blobs for affected dirs and tributaries.
+	lsPaths := make([]string, 0, len(affectedDirs)+len(affectedTribs))
+	for d := range affectedDirs {
+		lsPaths = append(lsPaths, d)
+	}
+	for r := range affectedTribs {
+		lsPaths = append(lsPaths, r+"/tributaries.toml")
+	}
+	sort.Strings(lsPaths)
+
+	var entries []treeBlobEntry
+	if len(lsPaths) > 0 {
+		lsArgs := append([]string{"ls-tree", "-r", fast.MainCommitSHA, "--"}, lsPaths...)
+		out, gerr := idx.runGit(ctx, lsArgs...)
+		if gerr != nil {
+			return nil, false, gerr
+		}
+		entries = parseLSTreeOutput(out)
+	}
+
+	wantOIDs := make(map[string]bool)
+	oidList := make([]string, 0, len(entries))
+	addOID := func(oid string) {
+		if oid != "" && !wantOIDs[oid] {
+			wantOIDs[oid] = true
+			oidList = append(oidList, oid)
+		}
+	}
+	tribOIDs := make(map[string]string)
+	for _, e := range entries {
+		if root, rest, ok := projects.RootOf(e.path, roots); ok && rest == "tributaries.toml" {
+			tribOIDs[root] = e.oid
+			addOID(e.oid)
+			continue
+		}
+		if m := treeItemRe.FindStringSubmatch(e.path); m != nil {
+			where := strings.TrimSuffix(m[3], "/")
+			if where == "" {
+				where = "backlog"
+			}
+			if shouldReadItemFile(where, m[4], m[5]) {
+				addOID(e.oid)
+			}
+		}
+	}
+
+	blobs, err := idx.batchCatFile(ctx, oidList)
+	if err != nil {
+		return nil, false, err
+	}
+
+	tribs := make(map[string][]TributaryDef, len(prev.Tributaries))
+	for k, v := range prev.Tributaries {
+		tribs[k] = v
+	}
+	for r := range affectedTribs {
+		if oid := tribOIDs[r]; oid != "" {
+			tribs[r] = parseTributariesTOML(blobs[oid])
+		} else {
+			tribs[r] = []TributaryDef{}
+		}
+	}
+
+	reg := projects.Registry{Projects: prev.Projects}
+	newDirs, _ := parseDirItems(reg, rootToProj, entries, blobs, idx.templates, nil, prev.PreCodeApprovalOff)
+
+	mergedDirs := make([]IndexedItem, 0, len(prev.AllDirs)+len(newDirs))
+	for _, d := range prev.AllDirs {
+		if !affectedDirs[d.Dir] {
+			mergedDirs = append(mergedDirs, d)
+		}
+	}
+	mergedDirs = append(mergedDirs, newDirs...)
+	sort.Slice(mergedDirs, func(i, j int) bool { return mergedDirs[i].Dir < mergedDirs[j].Dir })
+
+	byID := make(map[string]*IndexedItem, len(mergedDirs))
+	for i := range mergedDirs {
+		cp := mergedDirs[i]
+		byID[cp.ID] = &cp
+	}
+
+	doneAt := prev.DoneAt
+	if doneChanged || doneAt == nil {
+		doneAt = idx.loadDoneAtLocked(ctx, fast.MainCommitSHA, byID)
+	} else {
+		idx.doneAtSHA = fast.MainCommitSHA
+		idx.doneAt = doneAt
+	}
+
+	nextBase := &Snapshot{
+		Key:                fast,
+		BuiltAt:            float64(idx.cfg.Clock().UnixMilli()) / 1000.0,
+		Projects:           prev.Projects,
+		Tributaries:        tribs,
+		Items:              byID,
+		AllDirs:            mergedDirs,
+		Withdrawn:          prev.Withdrawn,
+		WithdrawnCut:       prev.WithdrawnCut,
+		ReadyHolders:       idx.loadReadyHoldersLocked(ctx, fast.MainCommitSHA),
+		DoneAt:             doneAt,
+		PreCodeApprovalOff: prev.PreCodeApprovalOff,
+	}
+	finalizeGraphAndAudit(nextBase)
+	applied, err := idx.applyOverlaysLocked(ctx, nextBase, fast)
+	if err != nil {
+		return nil, false, err
+	}
+	return applied, true, nil
+}
+
+func (idx *Index) refreshBusCacheLocked(ctx context.Context, fast IndexKey) error {
+	if idx.cfg.Bus == nil {
+		idx.busStatus = nil
+		idx.busClaims = nil
+		idx.busHbs = nil
+		idx.busSpend = nil
+		idx.busStatusSHA = ""
+		idx.busClaimsSHA = ""
+		idx.busHbsSHA = ""
+		idx.busSpendSHA = ""
+		return nil
+	}
+	if fast.StatusRefSHA != idx.busStatusSHA {
+		if fast.StatusRefSHA == "" {
+			idx.busStatus = map[string]statebus.StatusRecord{}
+		} else {
+			m, _, err := idx.cfg.Bus.ReadStatusAll(ctx)
+			if err != nil {
+				return err
+			}
+			idx.busStatus = m
+		}
+		idx.busStatusSHA = fast.StatusRefSHA
+	}
+	if fast.ClaimsRefSHA != idx.busClaimsSHA {
+		if fast.ClaimsRefSHA == "" {
+			idx.busClaims = map[string]statebus.HostClaims{}
+		} else {
+			m, _, err := idx.cfg.Bus.ReadClaimsAll(ctx)
+			if err != nil {
+				return err
+			}
+			idx.busClaims = m
+		}
+		idx.busClaimsSHA = fast.ClaimsRefSHA
+	}
+	if fast.HeartbeatsRefSHA != idx.busHbsSHA {
+		if fast.HeartbeatsRefSHA == "" {
+			idx.busHbs = map[string]statebus.HostHeartbeats{}
+		} else {
+			m, _, err := idx.cfg.Bus.ReadHeartbeatsAll(ctx)
+			if err != nil {
+				return err
+			}
+			idx.busHbs = m
+		}
+		idx.busHbsSHA = fast.HeartbeatsRefSHA
+	}
+	if fast.SpendRefSHA != idx.busSpendSHA {
+		if fast.SpendRefSHA == "" {
+			idx.busSpend = map[string]map[string]string{}
+		} else {
+			m, _, err := idx.cfg.Bus.ReadSpendAll(ctx)
+			if err != nil {
+				return err
+			}
+			idx.busSpend = m
+		}
+		idx.busSpendSHA = fast.SpendRefSHA
+	}
+	return nil
+}
+
+func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast IndexKey) (*Snapshot, error) {
+	if err := idx.refreshBusCacheLocked(ctx, fast); err != nil {
+		return nil, err
+	}
+	nowSec := float64(idx.cfg.Clock().UnixMilli()) / 1000.0
+	lostAfterSec := idx.cfg.LostAfter.Seconds()
+	evictAfterSec := (idx.cfg.LostAfter + idx.cfg.LostRemoveAfter).Seconds()
+
+	// Refresh worktree waiting designs only when WorktreesSig or MainCommitSHA changed.
+	if fast.WorktreesSig != idx.wtSig || fast.MainCommitSHA != idx.wtMainSHA {
+		idx.wtWaiting = idx.scanWorktreeWaiting(base)
+		idx.wtSig = fast.WorktreesSig
+		idx.wtMainSHA = fast.MainCommitSHA
+	}
+
+	// Build merged Workers and Claims from local live.Core + aged/evicted remote bus entries.
+	workersByID := make(map[string]IndexedWorker)
+	claims := make([]IndexedClaim, 0)
+	claimSeen := make(map[string]bool)
+	claimKey := func(u, a, w string) string { return u + "\x00" + a + "\x00" + w }
+
+	if idx.cfg.LiveCore != nil {
+		lsnap := idx.cfg.LiveCore.Snapshot()
+		for _, w := range lsnap.Workers {
+			can := append([]string(nil), w.Can...)
+			if can == nil {
+				can = []string{}
+			}
+			workersByID[w.ID] = IndexedWorker{
+				ID:        w.ID,
+				CLI:       w.CLI,
+				Model:     w.Model,
+				Account:   w.Account,
+				Mode:      w.Mode,
+				State:     w.State,
+				Host:      w.Host,
+				Started:   w.Started,
+				Heard:     w.Heard,
+				LostSince: w.LostSince,
+				Can:       can,
+			}
+		}
+		for _, c := range lsnap.Claims {
+			k := claimKey(c.Unit, c.Activity, c.Worker)
+			if claimSeen[k] {
+				continue
+			}
+			claimSeen[k] = true
+			claims = append(claims, IndexedClaim{
+				Unit:      c.Unit,
+				Activity:  c.Activity,
+				Action:    c.Action,
+				Step:      c.Step,
+				Worker:    c.Worker,
+				Source:    "live",
+				Since:     c.Since,
+				Raft:      c.Raft,
+				Project:   c.Project,
+				Tributary: c.Tributary,
+				Risk:      c.Risk,
+				Model:     c.Model,
+			})
+		}
+	}
+
+	// Track last heard timestamp per remote worker for claim eviction.
+	remoteWorkerHeard := make(map[string]float64)
+	remoteWorkerEvicted := make(map[string]bool)
+	for host, hb := range idx.busHbs {
+		for _, w := range hb.Workers {
+			heard := w.Heard
+			if heard <= 0 {
+				heard = hb.UpdatedAt
+			}
+			remoteWorkerHeard[w.ID] = heard
+			age := nowSec - heard
+			if age > evictAfterSec {
+				remoteWorkerEvicted[w.ID] = true
+				continue
+			}
+			if _, exists := workersByID[w.ID]; exists {
+				continue
+			}
+			st := w.State
+			var lostSince float64
+			if age > lostAfterSec {
+				st = "lost"
+				lostSince = heard + lostAfterSec
+			}
+			can := append([]string(nil), w.Can...)
+			if can == nil {
+				can = []string{}
+			}
+			workersByID[w.ID] = IndexedWorker{
+				ID:        w.ID,
+				CLI:       w.CLI,
+				Model:     w.Model,
+				Account:   w.Account,
+				Mode:      w.Mode,
+				State:     st,
+				Host:      host,
+				Started:   w.Started,
+				Heard:     heard,
+				LostSince: lostSince,
+				Can:       can,
+			}
+		}
+	}
+
+	for host, hc := range idx.busClaims {
+		for _, c := range hc.Claims {
+			if remoteWorkerEvicted[c.Worker] {
+				continue
+			}
+			refTime := hc.UpdatedAt
+			if h, ok := remoteWorkerHeard[c.Worker]; ok && h > 0 {
+				refTime = h
+			} else if refTime <= 0 {
+				refTime = c.Since
+			}
+			if refTime > 0 && nowSec-refTime > evictAfterSec {
+				continue
+			}
+			k := claimKey(c.Unit, c.Activity, c.Worker)
+			if claimSeen[k] {
+				continue
+			}
+			claimSeen[k] = true
+			claims = append(claims, IndexedClaim{
+				Unit:      c.Unit,
+				Activity:  c.Activity,
+				Action:    c.Action,
+				Step:      c.Step,
+				Worker:    c.Worker,
+				Host:      host,
+				Source:    "bus-claims",
+				Since:     c.Since,
+				Raft:      c.Raft,
+				Project:   c.Project,
+				Tributary: c.Tributary,
+				Risk:      c.Risk,
+				Model:     c.Model,
+			})
+		}
+	}
+
+	sort.Slice(claims, func(i, j int) bool {
+		if claims[i].Unit != claims[j].Unit {
+			return claims[i].Unit < claims[j].Unit
+		}
+		if claims[i].Activity != claims[j].Activity {
+			return claims[i].Activity < claims[j].Activity
+		}
+		return claims[i].Worker < claims[j].Worker
+	})
+
+	claimByWorker := make(map[string]*IndexedClaim, len(claims))
+	claimByUnit := make(map[string]*IndexedClaim, len(claims))
+	for i := range claims {
+		cp := claims[i]
+		if _, exists := claimByWorker[cp.Worker]; !exists {
+			claimByWorker[cp.Worker] = &cp
+		}
+		if _, exists := claimByUnit[cp.Unit]; !exists {
+			claimByUnit[cp.Unit] = &cp
+		}
+	}
+
+	workerIDs := make([]string, 0, len(workersByID))
+	for id := range workersByID {
+		workerIDs = append(workerIDs, id)
+	}
+	sort.Strings(workerIDs)
+	workers := make([]IndexedWorker, 0, len(workerIDs))
+	for _, id := range workerIDs {
+		w := workersByID[id]
+		w.Holds = claimByWorker[id]
+		workers = append(workers, w)
+	}
+
+	// Refresh layer branch mapping from local/origin refs when RefsSig changes (0 subprocesses).
+	gdir := idx.cfg.GitCommonDir
+	if gdir == "" {
+		gdir = ResolveGitCommonDir(idx.cfg.RepoRoot)
+	}
+	if fast.RefsSig != idx.layerRefsSig || idx.layerBranches == nil {
+		idx.layerBranches = ReadLayerBranchesFast(gdir)
+		idx.layerRefsSig = fast.RefsSig
+	}
+
+	// Copy Items map and apply refs/zn/state/{status,spend} overlays, claim pointers, Since, Cost, and Links cleanly.
+	items := make(map[string]*IndexedItem, len(base.Items))
+	for id, orig := range base.Items {
+		var recPtr *statebus.StatusRecord
+		if r, ok := idx.busStatus[id]; ok {
+			rr := r
+			recPtr = &rr
+		}
+		eff, stamp, applied := statebus.EffectiveStatusOverlay(recPtr, orig.DocBlobSHA, orig.Where, orig.MainStatus, orig.Closed)
+		if !applied {
+			stamp = orig.MainStatusRaw
+		}
+		cl := claimByUnit[id]
+		since := orig.Since
+		if since == nil && orig.Where != "done" {
+			if applied && eff == "preparing" && recPtr != nil && recPtr.UpdatedAt > 0 {
+				ts := recPtr.UpdatedAt
+				since = &ts
+			} else if cl != nil && cl.Since > 0 {
+				ts := cl.Since
+				since = &ts
+			}
+		}
+		var cost *CostFact
+		if orig.Kind == "issue" && orig.Where != "done" && orig.Where != "retired" && !orig.Closed {
+			busTSVs := idx.busSpend[id]
+			if len(orig.CommittedSpend) > 0 || len(busTSVs) > 0 {
+				lifeCut := ""
+				if len(orig.Created) >= 10 {
+					lifeCut = orig.Created[:10]
+				}
+				tot := trackerfmt.UnionAndSumSpend(orig.CommittedSpend, busTSVs, lifeCut)
+				if tot.Tokens > 0 || tot.Minutes > 0 {
+					cost = &CostFact{Tokens: float64(tot.Tokens), Minutes: tot.Minutes}
+				}
+			}
+		}
+		links := orig.Links
+		if br := idx.layerBranches[id]; br != "" {
+			links.Branch = br
+		}
+		if orig.EffectiveStatus == eff && orig.StatusStamp == stamp && orig.Claim == cl && orig.Since == since && orig.Cost == nil && cost == nil && orig.Links == links {
+			items[id] = orig
+			continue
+		}
+		cp := *orig
+		cp.EffectiveStatus = eff
+		cp.StatusStamp = stamp
+		cp.Claim = cl
+		cp.Since = since
+		cp.Cost = cost
+		cp.Links = links
+		items[id] = &cp
+	}
+
+	key := fast
+	key.MainTreeSHA = base.Key.MainTreeSHA
+	key.TrackerTreeSHA = base.Key.TrackerTreeSHA
+
+	out := &Snapshot{
+		Key:                key,
+		BuiltAt:            nowSec,
+		Projects:           base.Projects,
+		Tributaries:        base.Tributaries,
+		Items:              items,
+		ItemIDs:            base.ItemIDs,
+		AllDirs:            base.AllDirs,
+		Withdrawn:          base.Withdrawn,
+		WithdrawnCut:       base.WithdrawnCut,
+		WorktreeApprovals:  append([]WorktreeWaiting(nil), idx.wtWaiting...),
+		Deps:               base.Deps,
+		ReverseDeps:        base.ReverseDeps,
+		Members:            base.Members,
+		Claims:             claims,
+		Workers:            workers,
+		Problems:           base.Problems,
+		SharedNumbers:      base.SharedNumbers,
+		ReadyHolders:       base.ReadyHolders,
+		DoneAt:             base.DoneAt,
+		PreCodeApprovalOff: base.PreCodeApprovalOff,
+	}
+	out.Key.WorktreesSig = computeWorktreesSigTargeted(idx.cfg.RepoRoot, out.Projects, out)
+	idx.wtSig = out.Key.WorktreesSig
+	return out, nil
+}
+
+func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
+	if idx.cfg.RepoRoot == "" {
+		return nil
+	}
+	wtBase := filepath.Join(idx.cfg.RepoRoot, ".worktree")
+	wtEntries, err := os.ReadDir(wtBase)
+	if err != nil || len(wtEntries) == 0 {
+		return nil
+	}
+	var out []WorktreeWaiting
+	seenID := make(map[string]bool)
+
+	wtNames := make([]string, 0, len(wtEntries))
+	for _, e := range wtEntries {
+		if e.IsDir() && (strings.HasPrefix(e.Name(), "prep-") || isRaftID(e.Name())) {
+			wtNames = append(wtNames, e.Name())
+		}
+	}
+	sort.Strings(wtNames)
+
+	for _, wtName := range wtNames {
+		wtPath := filepath.Join(wtBase, wtName)
+		for _, proj := range base.Projects {
+			for _, sub := range []string{"issues", "issues/active"} {
+				where := "backlog"
+				if sub == "issues/active" {
+					where = "active"
+				}
+				dir := filepath.Join(wtPath, filepath.FromSlash(proj.Root), filepath.FromSlash(sub))
+				entries, rerr := os.ReadDir(dir)
+				if rerr != nil {
+					continue
+				}
+				for _, e := range entries {
+					id := e.Name()
+					if !isIssueID(id) || !e.IsDir() || seenID[id] {
+						continue
+					}
+					itemDir := filepath.Join(dir, id)
+					docBytes, derr := os.ReadFile(filepath.Join(itemDir, id+".md"))
+					if derr != nil {
+						continue
+					}
+					docText := string(docBytes)
+					checkBytes, _ := os.ReadFile(filepath.Join(itemDir, "check.sh"))
+					guessBytes, _ := os.ReadFile(filepath.Join(itemDir, "guesses.md"))
+					appBytes, appErr := os.ReadFile(filepath.Join(itemDir, "approval.md"))
+					rwBytes, rwErr := os.ReadFile(filepath.Join(itemDir, "rework.md"))
+
+					wtSpecs := map[string]string{}
+					if accEntries, aerr := os.ReadDir(filepath.Join(itemDir, "acceptance")); aerr == nil {
+						for _, ae := range accEntries {
+							if !ae.IsDir() && strings.HasSuffix(ae.Name(), ".spec.luau") {
+								if sb, serr := os.ReadFile(filepath.Join(itemDir, "acceptance", ae.Name())); serr == nil {
+									wtSpecs[ae.Name()] = string(sb)
+								}
+							}
+						}
+					}
+					wtReviews := map[string]string{}
+					if dirEntries, lerr := os.ReadDir(itemDir); lerr == nil {
+						for _, de := range dirEntries {
+							if !de.IsDir() && (reviewFileRe.MatchString(de.Name()) || refuteFileRe.MatchString(de.Name())) {
+								if rb, rerr := os.ReadFile(filepath.Join(itemDir, de.Name())); rerr == nil {
+									wtReviews[de.Name()] = string(rb)
+								}
+							}
+						}
+					}
+
+					// Skip if every relevant file is identical to the origin/main copy.
+					if mainIt := base.Items[id]; mainIt != nil {
+						sameSpecs := len(wtSpecs) == len(mainIt.AcceptanceSpecs)
+						if sameSpecs {
+							for k, v := range wtSpecs {
+								if mainIt.AcceptanceSpecs[k] != v {
+									sameSpecs = false
+									break
+								}
+							}
+						}
+						sameReviews := len(wtReviews) == len(mainIt.ReviewFiles)
+						if sameReviews {
+							for k, v := range wtReviews {
+								if mainIt.ReviewFiles[k] != v {
+									sameReviews = false
+									break
+								}
+							}
+						}
+						if mainIt.DocText == docText &&
+							mainIt.CheckShText == string(checkBytes) &&
+							mainIt.GuessesText == string(guessBytes) &&
+							mainIt.ApprovalText == string(appBytes) &&
+							mainIt.ReworkText == string(rwBytes) &&
+							sameSpecs && sameReviews {
+							continue
+						}
+					}
+
+					files := map[string]string{
+						id + ".md": docText,
+					}
+					blobSHAs := map[string]string{
+						id + ".md": "wt",
+					}
+					if len(checkBytes) > 0 {
+						files["check.sh"] = string(checkBytes)
+						blobSHAs["check.sh"] = "wt"
+					}
+					if len(guessBytes) > 0 {
+						files["guesses.md"] = string(guessBytes)
+					}
+					if appErr == nil {
+						files["approval.md"] = string(appBytes)
+					}
+					if rwErr == nil {
+						files["rework.md"] = string(rwBytes)
+					}
+					for k, v := range wtSpecs {
+						files["acceptance/"+k] = v
+					}
+					for k, v := range wtReviews {
+						files[k] = v
+					}
+
+					built := buildIndexedItem(proj.Root, proj.Name, "issue", where, id, proj.Root+"/"+sub+"/"+id, files, blobSHAs, "", idx.templates, nil, base.PreCodeApprovalOff)
+					if built.Cost == nil {
+						committed := built.CommittedSpend
+						if len(committed) == 0 {
+							if mainIt := base.Items[id]; mainIt != nil {
+								committed = mainIt.CommittedSpend
+							}
+						}
+						busTSVs := idx.busSpend[id]
+						if len(committed) > 0 || len(busTSVs) > 0 {
+							lifeCut := ""
+							if len(built.Created) >= 10 {
+								lifeCut = built.Created[:10]
+							}
+							tot := trackerfmt.UnionAndSumSpend(committed, busTSVs, lifeCut)
+							if tot.Tokens > 0 || tot.Minutes > 0 {
+								built.Cost = &CostFact{Tokens: float64(tot.Tokens), Minutes: tot.Minutes}
+							}
+						}
+					}
+					lands := false
+					if built.Raft != "" {
+						if rh, ok := base.ReadyHolders[built.Raft]; ok {
+							lands = rh.Lands
+						}
+					}
+					waits, why := waitingReason(&built, base.PreCodeApprovalOff, lands)
+					if !waits {
+						continue
+					}
+					seenID[id] = true
+					own := tributaryNameOf(built.Tributary, false)
+					raftID := built.Raft
+					raftTitle := built.Title
+					single := true
+					if raftID != "" {
+						single = false
+						if rItem := base.Items[raftID]; rItem != nil {
+							raftTitle = rItem.Title
+							single = rItem.Single
+						}
+					} else {
+						raftID = built.ID
+					}
+					out = append(out, WorktreeWaiting{
+						ID:        built.ID,
+						Title:     built.Title,
+						Project:   proj.Name,
+						Root:      proj.Root,
+						Raft:      raftID,
+						RaftTitle: raftTitle,
+						Single:    single,
+						Tributary: own,
+						Themes:    []string{own},
+						Hash:      built.ApprovalHash,
+						Why:       why,
+						Place:     "worktree " + wtName,
+						Branch:    wtName,
+						Problem:   built.Problem,
+						Solution:  built.Solution,
+						Design:    built.DesignParts,
+						Extra:     built.ExtraParts,
+						Comments:  built.Comments,
+						Fenced:    built.Fenced,
+						Guesses:   built.Guesses,
+						Reviews:   built.Reviews,
+						Cost:      built.Cost,
+						Links:     LinksFact{Branch: wtName},
+					})
+				}
+			}
+		}
+	}
+	return out
+}

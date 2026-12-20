@@ -20,7 +20,7 @@ import (
 const (
 	startBudget  = 2 * time.Second
 	logLimit     = 1 << 20 // daemon.log is moved to daemon.log.1 at this size
-	writeOpsList = "register beat claim release gone stop emit app progress"
+	writeOpsList = "register beat claim release gone stop emit app progress train-enqueue"
 )
 
 // writeOp reports whether op may start a daemon: the first write op does, a read op or a poke never does.
@@ -33,23 +33,9 @@ func writeOp(op string) bool {
 	return false
 }
 
-// daemonEnv is the environment of a daemon an op starts: an allowlist, so it carries nothing of the process that
-// started it (no session id, no ZN_* marker the bounded runner or the reaper reads, no TMPDIR of a folder that may be
-// deleted). PATH, HOME, USER, LOGNAME, LANG, TZ and LC_*; Go needs nothing else.
+// daemonEnv is the environment of a daemon an op starts, delegating to the single shared allowlist in where.DaemonEnv.
 func daemonEnv(env []string) []string {
-	var out []string
-	for _, kv := range env {
-		name, _, _ := strings.Cut(kv, "=")
-		switch name {
-		case "PATH", "HOME", "USER", "LOGNAME", "LANG", "TZ":
-			out = append(out, kv)
-		default:
-			if strings.HasPrefix(name, "LC_") {
-				out = append(out, kv)
-			}
-		}
-	}
-	return out
+	return where.DaemonEnv(env)
 }
 
 // openLog opens <state>/daemon.log for appending, moving a log over logLimit to daemon.log.1 first.
@@ -135,7 +121,8 @@ func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, e
 	args = append(args, "serve", "--dir", real, "--sock-dir", sockDir)
 	if named {
 		for _, f := range [][2]string{{"lost-after", o.lostAfter}, {"idle-exit", o.idleExit}, {"tick-every", o.tickEvery},
-			{"check-every", o.checkEvery}, {"pool-idle", o.poolIdle}, {"pool-scratch", o.poolScratch}} {
+			{"check-every", o.checkEvery}, {"pool-idle", o.poolIdle}, {"pool-scratch", o.poolScratch},
+			{"bus-sync-every", o.busSyncEvery}, {"repo-root", o.repoRoot}} {
 			if f[1] != "" {
 				args = append(args, "--"+f[0], f[1])
 			}

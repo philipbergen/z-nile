@@ -24,7 +24,9 @@ func refusedAs(t *testing.T, dir string, want Reason, mention string) {
 	}
 }
 
-func TestCheckHostAcceptsAnOrdinaryClone(t *testing.T) { // sequential: it sets the walk seam every CheckHost reads
+func TestCheckHostAcceptsAnOrdinaryClone(t *testing.T) {
+	t.Parallel()
+	// sequential: it sets the walk seam every CheckHost reads
 	f := newFixture(t)
 	before := snap(t, f.open())
 	if err := CheckHost(f.host); err != nil {
@@ -56,6 +58,7 @@ func stopWalkAt(t *testing.T, dir string) {
 	t.Cleanup(func() { walkStop = old })
 }
 
+// serial: swaps the package-level walkStop
 func TestCheckHostNotARepository(t *testing.T) { // sequential: it sets the walk seam every CheckHost reads
 	base := realTemp(t)
 	stopWalkAt(t, base)
@@ -119,6 +122,7 @@ func TestCheckHostNotTopLevel(t *testing.T) {
 }
 
 // F15: a folder under a dotfiles repository in $HOME is not told to use $HOME.
+// serial: changes the process's environment (t.Setenv)
 func TestCheckHostIgnoresARepositoryInTheUsersHome(t *testing.T) {
 	home := realTemp(t)
 	stopWalkAt(t, filepath.Dir(home))
@@ -315,6 +319,7 @@ func TestCheckHostDoesNotAddAShallowReason(t *testing.T) {
 }
 
 // round 2 item 6: the walk for an enclosing repository stops at the seam, and finds one otherwise
+// serial: swaps the package-level walkStop
 func TestCheckHostEnclosingWalkStopsAtTheSeam(t *testing.T) { // sequential: it sets the walk seam every CheckHost reads
 	base := realTemp(t)
 	outer := filepath.Join(base, "outer")
@@ -332,6 +337,7 @@ func TestCheckHostEnclosingWalkStopsAtTheSeam(t *testing.T) { // sequential: it 
 }
 
 // round 2 item 5: CheckHost judges the directory it was given, whatever git's own environment variables say
+// serial: changes the process's environment (t.Setenv)
 func TestCheckHostIgnoresGitEnvironment(t *testing.T) {
 	f := newFixture(t)
 	other := newFixture(t)

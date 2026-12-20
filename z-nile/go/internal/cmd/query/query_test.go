@@ -51,6 +51,7 @@ func execQueryQ(dir string, env []string, name string, args ...string) (int, str
 }
 
 func TestHandlesAndSpecTraceAndGuard(t *testing.T) {
+	t.Parallel()
 	for _, cmd := range []string{"find", "members", "list", "stamp", "guesses", "prompt", "raft-plan", "rounds", "workstreams"} {
 		if !query.Handles(cmd) {
 			t.Fatalf("Handles(%q) = false, want true", cmd)
@@ -92,6 +93,7 @@ func TestHandlesAndSpecTraceAndGuard(t *testing.T) {
 }
 
 func TestBasicQueryCommands(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	physBase, err := filepath.EvalSymlinks(base)
 	if err != nil {

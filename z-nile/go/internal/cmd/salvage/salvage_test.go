@@ -10,6 +10,7 @@ import (
 )
 
 func TestSalvagePlanPure(t *testing.T) {
+	t.Parallel()
 	beforeRaft := "---\nid: R0001\nissues: [c0001, c0002]\n---\n"
 	afterRaft := "---\nid: R0001\nissues: []\n---\n"
 	members := []StopMember{
@@ -41,6 +42,7 @@ func TestSalvagePlanPure(t *testing.T) {
 }
 
 func TestSalvageUsageAndValidation(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var out, errBuf bytes.Buffer
 	code := Run(ctx, guardutil.Env{RepoRoot: t.TempDir(), Stdout: &out, Stderr: &errBuf}, []string{"R0002"})

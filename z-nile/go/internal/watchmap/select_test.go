@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"znile/internal/goaffected"
 	"znile/internal/projects"
 )
 
@@ -27,6 +28,7 @@ func same(t *testing.T, what string, got []string, want ...string) {
 
 // Every line of tests/inputs.tsv that is no input refuses the whole file, by its number and its reason.
 func TestParseInputs(t *testing.T) {
+	t.Parallel()
 	roots := []string{".trackers/demo", "old/root"}
 	got, err := ParseInputs("# a note\n\ntests/a.spec.luau\tsrc/\ntests/a.spec.luau\t*\ntests/b.spec.luau\tref:refs/heads/main\ntests/b.spec.luau\t.trackers/next\n", "demo/", roots)
 	if err != nil || len(got) != 2 {
@@ -61,6 +63,7 @@ func TestParseInputs(t *testing.T) {
 
 // Which static run a changed path forces: every project's, one project's, or none.
 func TestForces(t *testing.T) {
+	t.Parallel()
 	plain, catchAll := BuildRules(registry(t), nil), BuildRules(registry(t, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."}), nil)
 	for path, want := range map[string]string{
 		"zn": "all", ".luaurc": "all", "rokit.toml": "all", "selene.toml": "all", "stylua.toml": "all", "scripts/x.sh": "all",
@@ -91,6 +94,7 @@ func TestForces(t *testing.T) {
 }
 
 func TestStaticProjects(t *testing.T) {
+	t.Parallel()
 	rules := BuildRules(registry(t), nil)
 	list, all := StaticProjects(rules, []string{".trackers/demo/issues/c0001/c0001.md", ".agents/x", "other/x", ".trackers", ".trackers/next", ".claude/x"})
 	if all {
@@ -111,6 +115,7 @@ func TestStaticProjects(t *testing.T) {
 // A change selects the specs that watch it, the specs it edits, and the isolation spec when one of those is open; never a sequestered one that
 // nobody named.
 func TestAffected(t *testing.T) {
+	t.Parallel()
 	const sequestered = ".trackers/demo/issues/c0001/acceptance/c.spec.luau"
 	ctx := Context{Rules: BuildRules(registry(t), nil), Watches: map[string][]string{demoSpec: {"demo/src/a.luau"}, toolSpec: {"z-nile/lib/b.luau"}, sequestered: {"demo/src/a.luau"}}}
 	same(t, "a watched source", Affected(ctx, []string{"demo/src/a.luau"}, ""), demoSpec)
@@ -146,6 +151,7 @@ func TestAffected(t *testing.T) {
 }
 
 func TestIsSource(t *testing.T) {
+	t.Parallel()
 	for path, want := range map[string]bool{
 		"z-nile/lib/x.luau": true, "zn": true, "demo/tests/lib/x.luau": true, ".agents/agents/reviewer.md": true,
 		"": false, "/etc/hosts": false, ".trackers/demo/x": false, "a/.trackers/x": false, "a/.tracker/x": false, "skills/x": false, "z-nile/skills/x.sh": false,
@@ -160,6 +166,7 @@ func TestIsSource(t *testing.T) {
 
 // A suite's specs watch only what its run can read.
 func TestForSuite(t *testing.T) {
+	t.Parallel()
 	paths := []string{"zn", "README", "z-nile/lib/x", "scripts/x", ".agents/x", ".github/x", "pickman/src/x", "arcade/src/x", "demo/src/x", "mods/x", ".trackers", ".tracker", ".trackers/x", ".tracker/x"}
 	reg, arcade := registry(t), registry(t, projects.Project{Name: "arcade", Root: ".trackers/arcade", Home: "arcade"}, projects.Project{Name: "game", Root: projects.RootTracker, Home: "."})
 	tools := []string{".agents/x", ".github/x", ".tracker", ".trackers", "README", "scripts/x", "z-nile/lib/x", "zn"}
@@ -184,6 +191,7 @@ func TestForSuite(t *testing.T) {
 }
 
 func TestParse(t *testing.T) {
+	t.Parallel()
 	if got, why := Parse("a/b\n\na/c\n"); why != "" || !slices.Equal(got, []string{"a/b", "a/c"}) {
 		t.Errorf("a sound watch file: %q, %q", got, why)
 	}
@@ -199,6 +207,7 @@ func TestParse(t *testing.T) {
 
 // A commit that names no member, two, or a stranger gives every member the whole layer's sources; one that changed no source counts for nothing.
 func TestAssign(t *testing.T) {
+	t.Parallel()
 	one := Commit{Message: "x\n\nIssue: c0001 +1/-0\n", Files: []string{"z-nile/a", "README.md"}}
 	two := Commit{Message: "x\n\nIssue: c0002\n", Files: []string{"z-nile/b"}}
 	docs := Commit{Message: "no trailer", Files: []string{"README.md"}}
@@ -221,6 +230,7 @@ func TestAssign(t *testing.T) {
 }
 
 func TestTextsThatNamePaths(t *testing.T) {
+	t.Parallel()
 	same(t, "required", RequirePaths("require('./c') require(\"@a/b\") require(\"@a/b\") require (`d`)"), "@a/b", "./c", "d")
 	same(t, "quoted", PathLiterals(`"z-nile/a" "z-nile/a" "noslash" "z-nile/README.md" "z-nile/b"`), "z-nile/a", "z-nile/b")
 	same(t, "failing", FailingSpecs("FAIL b.spec.luau :: x\nFAIL a.spec.luau\nPASS c.spec.luau\nFAIL b.spec.luau\n"), "a.spec.luau", "b.spec.luau")
@@ -254,6 +264,7 @@ func TestTextsThatNamePaths(t *testing.T) {
 
 // Collect reads a tree given as its files; a folder is what lies above one.
 func TestCollect(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{
 		"demo/src/a.luau": "", "demo/tests/a.spec.luau": "", "demo/tests/a.watch.txt": "demo/src/a.luau\n", "demo/tests/gone.watch.txt": "demo/src/none.luau\n",
 		"demo/tests/acceptance/c0001/b.spec.luau": "", "demo/tests/acceptance/c0001/c.spec.luau": "", "demo/tests/acceptance/c0001/watch.txt": "demo/src/a.luau\n", "demo/tests/acceptance/c0001/notes.txt": "",
@@ -314,6 +325,7 @@ func TestCollect(t *testing.T) {
 }
 
 func TestVacuous(t *testing.T) {
+	t.Parallel()
 	for path, want := range map[string]string{
 		".trackers/demo/issues/c0001/acceptance/x.spec.luau": "c0001", "a/.tracker/issues/done/f0002/x": "f0002", "demo/tests/acceptance/d0003/x.spec.luau": "d0003",
 		".trackers/demo/x": "", "demo/tests/acceptance/later/x": "", "demo/tests/acceptance": "", "acceptance/c0001/x": "", "demo/acceptance/c0001/x": "", "demo/tests/c0001/x": "", "tests/lib/c0001/x": "",
@@ -345,6 +357,7 @@ func TestVacuous(t *testing.T) {
 }
 
 func TestEngineRefsAndTraces(t *testing.T) {
+	t.Parallel()
 	engine := map[string]bool{"z-nile/engine/a.luau": true, "z-nile/engine/cmd/sync.luau": true, "z-nile/engine/cmd/land.luau": true}
 	same(t, "named files", EngineRefs("\"engine/a.luau\" `{TOP}/z-nile/engine/cmd/sync.luau` 'land' \"none.luau\"", engine), "z-nile/engine/a.luau", "z-nile/engine/cmd/sync.luau")
 	same(t, "any command the spec quotes", EngineRefs("`{TOP}/z-nile/engine/cmd/{name}.luau` 'land' \"nope\"", engine), "z-nile/engine/cmd/land.luau")
@@ -372,6 +385,7 @@ func TestEngineRefsAndTraces(t *testing.T) {
 }
 
 func TestRewriteTraced(t *testing.T) {
+	t.Parallel()
 	in := TracedWatch{WatchPath: "z-nile/tests/tooling/b.watch.txt", SpecPath: toolSpec, CurrentPaths: []string{mainPath, "z-nile/lib/kept"}, TracedCommands: []string{"sync", "usage"},
 		CoreClosure: []string{"z-nile/core"}, EngineClosures: map[string][]string{"sync": {"z-nile/sync"}}, AllEngineFiles: []string{"z-nile/whole"}, Quoted: []string{"z-nile/quoted"}}
 	rewrite := func(change func(*TracedWatch)) []string {
@@ -395,6 +409,7 @@ func TestRewriteTraced(t *testing.T) {
 
 // Only a layer that touches more than half of the commands is narrowed, and never an acceptance folder's list or one that reads the whole engine.
 func TestFilterMultiCmdSources(t *testing.T) {
+	t.Parallel()
 	a, b, c := cmdPrefix+"a.luau", cmdPrefix+"b.luau", cmdPrefix+"c.luau"
 	sweep := []string{"z-nile/lib/x", a, b, c}
 	for name, row := range map[string]struct {
@@ -416,6 +431,7 @@ func TestFilterMultiCmdSources(t *testing.T) {
 
 // Which project a path is of when homes nest, a root is old, or its owner is named by its folder alone.
 func TestWhoseProject(t *testing.T) {
+	t.Parallel()
 	const own = "issues/c0001/acceptance/x.spec.luau"
 	reg := registry(t, projects.Project{Name: "inner", Root: ".trackers/inner", Home: "demo/inner"}, projects.Project{Name: "old", Root: projects.Legacy, Home: "old"},
 		projects.Project{Name: "game", Root: projects.RootTracker, Home: "."})
@@ -454,6 +470,7 @@ func TestWhoseProject(t *testing.T) {
 }
 
 func TestWatchLists(t *testing.T) {
+	t.Parallel()
 	for spec, want := range map[string]string{demoSpec: "demo/tests/a.watch.txt", "demo/tests/acceptance/c0001/b.spec.luau": "demo/tests/acceptance/c0001/watch.txt"} {
 		if got := FileFor(spec); got != want {
 			t.Errorf("FileFor(%s) = %s, want %s", spec, got, want)
@@ -474,4 +491,26 @@ func TestWatchLists(t *testing.T) {
 	if LockHeld("7 \n", "") || LockHeld("7 x\n", "") || LockHeld("torn", "") {
 		t.Error("a lock nobody lives under holds")
 	}
+}
+
+// A file outside z-nile/ that a z-nile Go test reads (a goaffected.WatchedScripts row, such as pickman/skills) picks
+// z-nile too, so an unflagged gate runs the selector and the tests that read it (final-review-001 F1).
+func TestStaticProjectsPickZNileForItsWatchedFiles(t *testing.T) {
+	t.Parallel()
+	rules := BuildRules(registry(t, projects.Project{Name: "pickman", Root: ".trackers/pickman", Home: "pickman"}), nil)
+	list, all := StaticProjects(rules, []string{"pickman/skills/pickman-arch/SKILL.md"})
+	if all {
+		t.Fatal("a skill forces no project's static run")
+	}
+	same(t, "a watched skill outside z-nile", list, "pickman", "z-nile")
+	list, _ = StaticProjects(rules, []string{"pickman/game-design.md"})
+	same(t, "an unwatched file of the same project", list, "pickman")
+	for _, ws := range goaffected.WatchedScripts() {
+		if list, all := StaticProjects(rules, []string{ws.Prefix}); !all && !slices.Contains(list, "z-nile") {
+			t.Errorf("the watched row %s picks %q, not z-nile", ws.Prefix, list)
+		}
+	}
+	noZNile := BuildRules(projects.Registry{Projects: []projects.Project{{Name: "pickman", Root: ".trackers/pickman", Home: "pickman"}}}, nil)
+	list, _ = StaticProjects(noZNile, []string{"pickman/skills/pickman-arch/SKILL.md"})
+	same(t, "with no z-nile project", list, "pickman")
 }

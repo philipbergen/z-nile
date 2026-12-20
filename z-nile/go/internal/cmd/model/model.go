@@ -13,6 +13,9 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
@@ -212,7 +215,8 @@ func authorsOf(dir string, tracker *store.Tracker, item *store.Item, activity st
 	}
 	found := make([]string, 0)
 	for _, owner := range owners {
-		rows, err := ReadSpendRows(filepath.Join(dir, filepath.FromSlash(owner.Dir)))
+		lifeCut := spendutil.ItemLifeCut(filepath.Join(dir, filepath.FromSlash(owner.Doc)))
+		rows, err := spendutil.RowsForItem(context.Background(), dir, nil, owner.ID, filepath.Join(dir, filepath.FromSlash(owner.Dir)), lifeCut, false)
 		if err != nil {
 			return nil, fmt.Sprintf("model: the writer's model could not be read (the spend rows of %s could not be read (%s)): same-model is not reported", item.ID, err.Error())
 		}
@@ -246,7 +250,12 @@ func handOffFirst(ctx context.Context, dir string, env []string, tracker *store.
 	shown, _, code, gerr := cli.GitRun(ctx, dir, env, "show", "origin/main:"+target.Doc)
 	stamp := ""
 	if gerr == nil && code == 0 {
-		stamp = ClaimIn(shown)
+		busRecs, _ := stateutil.ReadStatusOverlay(ctx, dir, env, true, false)
+		docBlob := stateutil.OriginBlobSHA(ctx, dir, env, target.Doc)
+		eff, effStamp, _ := stateutil.EffectiveStatusOverlayFor(cli.LenientFront(shown), string(target.State), docBlob, busRecs, targetID)
+		if eff == "preparing" && claimStampRe.MatchString(effStamp) {
+			stamp = effStamp
+		}
 	}
 	if stamp == "" {
 		return "", "", nil
@@ -291,6 +300,8 @@ func handOffFirst(ctx context.Context, dir string, env []string, tracker *store.
 
 // Run executes `./zn model` and returns its exit code (0 ok, 1 cannot deliver, 2 usage/config error).
 func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."
@@ -496,30 +507,19 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 
 	if forItem != nil && forItem.State != store.StateDone && tracker != nil {
-		mainWhy := ""
-		if cli.HasOrigin(ctx, dir, opts.Env) {
-			if inMain, merr := cli.InMainCheckout(ctx, dir, opts.Env); merr == nil && inMain {
-				mainWhy = "spend: not recorded (main checkout: run it in the item's worktree)"
-			}
-		}
-		runner := &autoSpendRunner{
-			ctx:     ctx,
-			dir:     dir,
-			env:     opts.Env,
-			envMap:  envMap,
-			stderr:  func(s string) { fmt.Fprint(stderr, s) },
-			mainWhy: mainWhy,
-			tracker: tracker,
+		// a staged item (f0618) is read from its stage, where its reviews are
+		runner := openRunner(ctx, guardutil.Env{RepoRoot: dir, Environ: opts.Env, Stderr: stderr}, tracker, forItem.ID)
+		defer runner.done()
+		if staged, serr := runner.tracker.Get(forItem.ID); runner.staged && serr == nil && staged != nil {
+			forItem = staged
 		}
 		switch {
 		case activity == "design-review" && forItem.Kind == store.KindIssue:
 			roundNum := 0
-			if entries, rerr := os.ReadDir(filepath.Join(dir, filepath.FromSlash(forItem.Dir))); rerr == nil {
-				for _, e := range entries {
-					if m := designRevNumRe.FindStringSubmatch(e.Name()); m != nil {
-						if n, nerr := strconv.Atoi(m[1]); nerr == nil && n > roundNum {
-							roundNum = n
-						}
+			for _, name := range runner.readDirNames(forItem.Dir) {
+				if m := designRevNumRe.FindStringSubmatch(name); m != nil {
+					if n, nerr := strconv.Atoi(m[1]); nerr == nil && n > roundNum {
+						roundNum = n
 					}
 				}
 			}
@@ -535,24 +535,19 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			raftID := ""
 			if forItem.Kind == store.KindRaft {
 				raftID = forItem.ID
-				if mItems, merr := tracker.Members(forItem.ID); merr == nil {
+				if mItems, merr := runner.tracker.Members(forItem.ID); merr == nil {
 					for _, m := range mItems {
-						if rows, rerr := ReadSpendRows(filepath.Join(dir, filepath.FromSlash(m.Dir))); rerr == nil {
+						if rows, rerr := runner.readItemRows(m); rerr == nil {
 							existing = append(existing, rows...)
 						}
 					}
 				}
 			} else {
-				if rows, rerr := ReadSpendRows(filepath.Join(dir, filepath.FromSlash(forItem.Dir))); rerr == nil {
+				if rows, rerr := runner.readItemRows(*forItem); rerr == nil {
 					existing = rows
 				}
 			}
-			files := make([]string, 0)
-			if entries, rerr := os.ReadDir(filepath.Join(dir, filepath.FromSlash(forItem.Dir))); rerr == nil {
-				for _, e := range entries {
-					files = append(files, e.Name())
-				}
-			}
+			files := runner.readDirNames(forItem.Dir)
 			pending := autospendUnrowed(files, existing, runner.readFiledLog(forItem.ID), raftID)
 			if len(pending) > 0 {
 				runner.record(forItem.ID, "design-review", pending[0])

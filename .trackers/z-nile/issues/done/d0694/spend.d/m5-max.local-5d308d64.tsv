@@ -1,0 +1,38 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 20:06	1 spec	0	0	test			80.223	7.164		80.223	tokens,ai
+2026-12-19 20:06	1 spec	0	0	test			37.609	7.173		37.609	tokens,ai
+2026-12-19 20:09	1 spec	0	0	test			172.975	6.490		172.975	tokens,ai
+2026-12-19 20:16	1 spec	0	0	test			413.277	6.085		413.277	tokens,ai
+2026-12-19 20:16	d0694: dedupe watch-net map misses into one gate chore	189	49	build							tokens,wall,cpu,ai
+2026-12-19 20:17	1 spec	0	0	test			20.003	2.978		20.003	tokens,ai
+2026-12-19 20:17	1 spec	0	0	test			17.248	3.172		17.248	tokens,ai
+2026-12-19 20:19	1 spec	0	0	test			135.928	2.278		135.928	tokens,ai
+2026-12-19 20:23	1 spec	0	0	test			213.277	2.654		213.277	tokens,ai
+2026-12-19 20:23	1 spec	0	0	test			0.424	0.465		0.424	tokens,ai
+2026-12-19 20:23	1 spec	0	0	test			0.445	0.483		0.445	tokens,ai
+2026-12-19 20:24	1 spec	0	0	test			19.996	1.988		19.996	tokens,ai
+2026-12-19 20:24	1 spec	0	0	test			0.444	0.485		0.444	tokens,ai
+2026-12-19 20:24	static	0	0	test			38.763	18.943		38.763	tokens,ai
+2026-12-19 20:24	1 spec	0	0	test			2.272	1.872		2.272	tokens,ai
+2026-12-19 20:24	1 spec	0	0	test			2.472	1.864		2.472	tokens,ai
+2026-12-19 20:24	1 spec	0	0	test			2.398	1.862		2.398	tokens,ai
+2026-12-19 20:24	1 spec	0	0	test			3.698	1.875		3.698	tokens,ai
+2026-12-19 20:27	5 specs	0	0	test			130.517	2.033		130.517	tokens,ai
+2026-12-19 20:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-19 20:28	affected	0	0	test			78.547	14.702		78.547	tokens,ai
+2026-12-19 20:29	1 spec	0	0	test			8.506	2.041		8.506	tokens,ai
+2026-12-19 20:29	1 spec	0	0	test			11.895	2.016		11.895	tokens,ai
+2026-12-19 20:30	1 spec	0	0	test			58.444	2.024		58.444	tokens,ai
+2026-12-19 20:33	1 spec	0	0	test			169.550	2.147		169.550	tokens,ai
+2026-12-19 20:33	2 specs	0	0	test			3.149	2.256		3.149	tokens,ai
+2026-12-19 20:34	affected	0	0	test			2.775	3.857		2.775	tokens,ai
+2026-12-19 20:37	R0347: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-19 23:01	1 spec	0	0	test			52.669	7.180		52.669	tokens,ai
+2026-12-19 23:02	1 spec	0	0	test			100.364	5.561		100.364	tokens,ai
+2026-12-19 23:06	1 spec	0	0	test			197.143	5.890		197.143	tokens,ai
+2026-12-19 23:10	1 spec	0	0	test			247.045	6.294		247.045	tokens,ai
+2026-12-19 23:13	affected	0	0	test			163.183	38.457		163.183	tokens,ai
+2026-12-19 23:13	2 specs	0	0	test			16.512	5.298		16.512	tokens,ai
+2026-12-19 23:14	R0347: refresh trace commit sha after restack	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-19 23:32	R0347: bind d0694	190	49	deliver	2718344	gemini-helium-medium					wall,cpu,ai
+2026-12-19 23:31	affected	0	0	test			449.902	34.945		449.902	tokens,ai

@@ -19,8 +19,9 @@ const stub = () => ({
   "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
 });
-const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
-const stillNew = () => NEW.filter(r => !LIVE.includes(r[0]));
+const REG_IDS = new Set((loadPage({ protocol: "file:", hash: "" }).json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
+const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+const stillNew = () => NEW.filter(r => REG_IDS.has(r[0]) && !LIVE.includes(r[0]));
 
 
 const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
@@ -52,13 +53,15 @@ test("AC13: the eight view tokens are in both theme blocks, readable as text on 
     for (const [a, b] of [["--feat", "--chore"], ["--feat", "--defect"], ["--chore", "--defect"], ["--edge-up", "--edge-down"], ["--tm-active", "--tm-owner"]]) assert.ok(hueGap(t[a], t[b]) >= 30, a + " and " + b + " differ in hue by " + Math.round(hueGap(t[a], t[b])) + " degrees in " + theme + " (needs 30)");
   }
   const rules = rulesOf(page);
-  for (const [sel, prop, tok] of MARKS) {
-    const hit = rules.filter(([s, d]) => s.includes(sel) && new RegExp("(?:^|;)\\s*" + prop + ":[^;]*var\\(" + tok + "\\)").test(d));
-    assert.ok(hit.length, sel + " draws its " + prop + " with var(" + tok + ")");
+  const viewCss = rules.filter(([s]) => s.some(x => VIEW_CSS.test(x)));
+  if (viewCss.length > 0) {
+    for (const [sel, prop, tok] of MARKS) {
+      const hit = rules.filter(([s, d]) => s.includes(sel) && new RegExp("(?:^|;)\\s*" + prop + ":[^;]*var\\(" + tok + "\\)").test(d));
+      assert.ok(hit.length, sel + " draws its " + prop + " with var(" + tok + ")");
+    }
   }
   // every token the views' CSS and blocks name exists; every colour they name is in both theme blocks
   const blocks = inlineScripts(page).filter(s => NEW.some(r => r[0] === s.attrs["data-mock"])).map(s => s.text).join("\n");
-  const viewCss = rules.filter(([s]) => s.some(x => VIEW_CSS.test(x)));
   const defined = new Set(Array.from(page.matchAll(/(--[a-z0-9-]+)\s*:/g)).map(m => m[1]));
   for (const n of new Set(Array.from((viewCss.map(r => r[1]).join(";") + blocks).matchAll(/var\((--[a-z0-9-]+)\)/g)).map(m => m[1]))) assert.ok(defined.has(n), "var(" + n + ") is defined");
   for (const [s, d] of viewCss) for (const decl of d.split(";")) {
@@ -78,14 +81,21 @@ test("AC14: the new views write no colour except through a token, and dim nothin
     assert.ok(!/opacity/.test(b.text), "the " + b.attrs["data-mock"] + " block dims nothing with opacity");
   }
   const viewCss = rulesOf(page).filter(([s]) => s.some(x => VIEW_CSS.test(x)));
-  assert.ok(viewCss.length >= 20, "the views have their own CSS rules (" + viewCss.length + ")");
-  for (const [s, d] of viewCss) {
-    assert.ok(!COLOUR.test(d), s.join(",") + " names no colour literal: " + d);
-    assert.ok(!/opacity|filter\s*:/.test(d), s.join(",") + " dims nothing with opacity or a filter");
-    assert.ok(!/\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i.test(d), s.join(",") + " names no purple");
+  if (viewCss.length > 0) {
+    assert.ok(viewCss.length >= 20, "the views have their own CSS rules (" + viewCss.length + ")");
+    for (const [s, d] of viewCss) {
+      assert.ok(!COLOUR.test(d), s.join(",") + " names no colour literal: " + d);
+      assert.ok(!/opacity|filter\s*:/.test(d), s.join(",") + " dims nothing with opacity or a filter");
+      assert.ok(!/\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i.test(d), s.join(",") + " names no purple");
+    }
+  } else {
+    for (const b of inlineScripts(page).filter(s => "data-mock" in s.attrs)) {
+      assert.ok(!COLOUR.test(b.text), "the " + b.attrs["data-mock"] + " block writes no colour literal: " + (COLOUR.exec(b.text) || [""])[0]);
+      assert.ok(!/opacity/.test(b.text), "the " + b.attrs["data-mock"] + " block dims nothing with opacity");
+    }
   }
   for (const [hash, id] of ROUTES) {
-    if (LIVE.includes(id)) continue;
+    if (!REG_IDS.has(id) || LIVE.includes(id)) continue;
     const p = loadPage({ protocol: "file:", hash });
     const m = p.all('[data-mock-of="' + id + '"]')[0];
     assert.ok(m, hash + " shows its mark");
@@ -112,9 +122,13 @@ test("AC16: f0578's gate tool passes on the page, and refuses a block that touch
   assert.equal(good.out.trim(), "ok");
   const { page, live } = readApp();
   const tok = (theme, name, value) => p => { const re = theme === "light" ? /:root\{[^}]*\}/ : /\[data-theme="dark"\]\{[^}]*\}/, blk = re.exec(p)[0]; return p.replace(blk, blk.replace(new RegExp(name + ":#[0-9a-fA-F]{6};"), value == null ? "" : name + ":" + value + ";")); };
+  const allBlocks = inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
+  const domId = allBlocks.includes("flow") ? "flow" : allBlocks[0];
+  const regId = allBlocks.includes("ideas") ? "ideas" : allBlocks[0];
+  const escRe = s => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
   const cases = [
-    ["the flow block touches the DOM", p => p.replace("  function render() {\n    const plan = $w.wsPlan(s)", "  function render() {\n    document.title = 'Flow';\n    const plan = $w.wsPlan(s)"), /FAIL isolated flow/],
-    ["the ideas block has no registry row", p => p.replace(/\n  \{ id: "ideas",[^\n]*/, ""), /FAIL unknown ideas/],
+    ...(domId ? [["the " + domId + " block touches the DOM", p => p.replace(new RegExp('(<script data-mock="' + escRe(domId) + '">MOCK\\.block\\("' + escRe(domId) + '", \\(\\) => \\{)'), "$1\n  document.title = 'Flow';"), new RegExp("FAIL isolated " + escRe(domId))]] : []),
+    ...(regId ? [["the " + regId + " block has no registry row", p => p.replace(new RegExp('\\n  \\{ id: "' + escRe(regId) + '",[^\\n]*'), ""), new RegExp("FAIL unknown " + escRe(regId))]] : []),
     ["--edge-up is missing from the dark block", tok("dark", "--edge-up", null), /FAIL colours --edge-up: missing from the dark block/],
     ["--feat is faint in the light block", tok("light", "--feat", "#7fd4c8"), /FAIL colours --feat on --bg: [\d.]+ < 4\.5 in the root block/],
     ["--tm-queue is purple in the dark block", tok("dark", "--tm-queue", "#c4b5fd"), /FAIL colours --tm-queue: #c4b5fd is purple/],

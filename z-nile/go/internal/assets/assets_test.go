@@ -46,6 +46,7 @@ func privateTemp(t *testing.T) string {
 	return d
 }
 
+// serial: swaps the package-level source
 func TestNoEmbeddedFilesWithoutTheTag(t *testing.T) {
 	withFiles(t, nil)
 	if HasEmbedded() || AssetID() != "" {
@@ -59,6 +60,7 @@ func TestNoEmbeddedFilesWithoutTheTag(t *testing.T) {
 	}
 }
 
+// serial: swaps the package-level source
 func TestReadersAndEscapes(t *testing.T) {
 	m := appTree()
 	withFiles(t, m)
@@ -75,6 +77,7 @@ func TestReadersAndEscapes(t *testing.T) {
 	}
 }
 
+// serial: swaps the package-level source
 func TestAssetIDDeterministic(t *testing.T) {
 	m := appTree()
 	withFiles(t, m)
@@ -100,6 +103,7 @@ func TestAssetIDDeterministic(t *testing.T) {
 	}
 }
 
+// serial: swaps the package-level source
 func TestExtractAppWritesOnlyHTMLAndJS(t *testing.T) {
 	m := appTree()
 	withFiles(t, m)
@@ -140,6 +144,7 @@ func TestExtractAppWritesOnlyHTMLAndJS(t *testing.T) {
 	}
 }
 
+// serial: swaps the package-level source
 func TestEveryFolderAndFileIsCreatedPrivate(t *testing.T) {
 	m := appTree()
 	withFiles(t, m)
@@ -165,6 +170,7 @@ func TestEveryFolderAndFileIsCreatedPrivate(t *testing.T) {
 	}
 }
 
+// serial: swaps the package-level source
 func TestForeignOwnedCacheRefused(t *testing.T) {
 	m := appTree()
 	withFiles(t, m)
@@ -204,6 +210,7 @@ func TestForeignOwnedCacheRefused(t *testing.T) {
 	}
 }
 
+// serial: swaps the package-level source
 func TestGroupOrWorldWritableCacheRefused(t *testing.T) {
 	m := appTree()
 	withFiles(t, m)
@@ -245,6 +252,7 @@ func TestGroupOrWorldWritableCacheRefused(t *testing.T) {
 }
 
 func TestCacheFolder(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	cases := []struct {
 		env  []string

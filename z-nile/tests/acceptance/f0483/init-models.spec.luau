@@ -123,7 +123,7 @@ local function validateModelsThroughEngine(fxName: string, cli: string, modelsTo
 		fs.writeDir(logs)
 		fs.writeFile(
 			`{logs}/transcript.jsonl`,
-			'{"type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-04T10:00:00Z","model":"gemini-4-neon-high","input_tokens":10,"output_tokens":2,"cache_read_tokens":0}\n'
+			'{"type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-04T10:00:00Z","model":"gemini-helium-high","input_tokens":10,"output_tokens":2,"cache_read_tokens":0}\n'
 		)
 		extraEnv = { ANTIGRAVITY_APP_DATA_DIR = agyDir, ANTIGRAVITY_CONVERSATION_ID = conv }
 	end
@@ -229,7 +229,7 @@ return t.spec(
 					`{agyBin}/agy`,
 					"#!/bin/sh\n"
 						.. "echo 'gemini-3.8-flash-high  Gemini 3.8 Flash High'\n"
-						.. "echo 'gemini-4-hydrogen-high  Gemini 4 Hydrogen High'\n"
+						.. "echo 'gemini-helium-high  Gemini Helium High'\n"
 						.. "echo 'gemini-4-neon-high  Gemini 4 Neon High'\n"
 						.. "echo 'gemini-4-argon-high  Gemini 4 Argon High'\n"
 						.. "echo 'gemini-4-carbon-high  Gemini 4 Carbon High'\n"
@@ -254,8 +254,7 @@ return t.spec(
 				t.expect(fs.isFile(`{agyRepo}/.models.toml`)).toBe(true)
 				local agyToml = fs.readFile(`{agyRepo}/.models.toml`)
 				t.expect(string.find(agyToml, "gemini-3.8-flash-high", 1, true) ~= nil).toBe(true)
-				t.expect(string.find(agyToml, "gemini-4-hydrogen-high", 1, true) ~= nil).toBe(true)
-				t.expect(string.find(agyToml, "gemini-4-neon-high", 1, true) ~= nil).toBe(true)
+				t.expect(string.find(agyToml, "gemini-helium-high", 1, true) ~= nil).toBe(true)
 				t.expect(string.find(agyToml, "gemini-4-argon-high", 1, true) ~= nil).toBe(true)
 				t.expect(string.find(agyToml, "gemini-4-carbon-high", 1, true) ~= nil).toBe(true)
 				t.expect(string.find(agyToml, "xhigh", 1, true) == nil).toBe(true)
@@ -266,7 +265,7 @@ return t.spec(
 					`{agyBin}/agy`,
 					"#!/bin/sh\n"
 						.. "echo 'gemini-3.8-flash-high  Gemini 3.8 Flash High'\n"
-						.. "echo 'gemini-4-hydrogen-high  Gemini 4 Hydrogen High'\n"
+						.. "echo 'gemini-helium-high  Gemini Helium High'\n"
 						.. "echo 'gemini-4-neon-high  Gemini 4 Neon High'\n"
 						.. "echo 'gemini-4-argon-high  Gemini 4 Argon High'\n"
 						.. "echo 'gemini-4-carbon-high  Gemini 4 Carbon High'\n"

@@ -9,6 +9,8 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: Receipts.start keeps one install (returning true first, false after) and adds each later caller's granted/closed handlers (deduped by function identity), fanning out in registration order with presence check, entry snapshot, and task.spawn isolation" lune run tests/run -- "$A/receipts.spec.luau"
+check "AC2: arcade/architecture.md documents multi-caller Receipts.start handler registration while keeping every-place install and PaidPlay as a leaf" lune run tests/run -- "$A/docs.spec.luau"
+check "AC3: existing arcade paid-play, place, docs, and meta architecture/home specs stay green" lune run tests/run -- tests/meta/architecture.spec.luau tests/meta/home.spec.luau tests/acceptance/f0201/receipts.spec.luau tests/acceptance/f0201/wallet.spec.luau tests/acceptance/f0201/place.spec.luau tests/acceptance/f0395/docs.spec.luau tests/place/wallet-order.spec.luau tests/unit/PaidPlay/paidplay.spec.luau
 
 finish

@@ -65,6 +65,28 @@ local function watchMissDocsOnMain(f: trackerfix.Fixture): { string }
 	for name in string.gmatch(r.stdout, "[^\n]+") do
 		table.insert(out, name)
 	end
+	if #out > 0 then
+		return out
+	end
+	local c = fixture.exec(f.main, "git", {
+		"grep",
+		"-l",
+		"-F",
+		"slug: watch-map-miss",
+		"origin/main",
+		"--",
+		"*.md",
+	})
+	for name in string.gmatch(c.stdout, "[^\n]+") do
+		local front = string.match(fixture.git(f.main, { "show", name }), "^%-%-%-\n(.-)\n%-%-%-") or ""
+		if
+			has("\n" .. front .. "\n", "\ntype: chore\n")
+			and has("\n" .. front .. "\n", "\ntributary: gate\n")
+			and has("\n" .. front .. "\n", "\nslug: watch-map-miss\n")
+		then
+			table.insert(out, name)
+		end
+	end
 	return out
 end
 

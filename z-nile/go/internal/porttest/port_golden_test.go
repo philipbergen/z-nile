@@ -212,7 +212,7 @@ ok) ok ;;
 fail) echo boom >&2; exit 1 ;;
 quota) echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour","resetsAt":1}}'; sleep 20 ;;
 cap) echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":20000,"output_tokens":1}}}'; sleep 20 ;;
-script) sh "$FAKE_DIR/script.sh" >> "$FAKE_DIR/log" 2>&1; echo "script=$?" >> "$FAKE_DIR/log"; ok ;;
+script) bash "$FAKE_DIR/script.sh" >> "$FAKE_DIR/log" 2>&1; echo "script=$?" >> "$FAKE_DIR/log"; ok ;;
 prose) n=1; while [ -f "$FAKE_DIR/said-$n" ]; do n=$((n+1)); done; : > "$FAKE_DIR/said-$n"; cat "$FAKE_DIR/prose-$n" ;;
 esac
 `
@@ -836,8 +836,27 @@ func portWriteErr(top, path, text string) error {
 	return os.WriteFile(path, []byte(text), mode)
 }
 
+// portFilesHome is the home a fixture copies the home's own files (lib, bin, vendor, templates) from: top itself, or,
+// when top is a bare copy of go/ (f0618's check.sh copies go/ alone under the checkout's .cache), the nearest z-nile
+// home above it that has them. The binary and the fixtures still come from and lie in top.
+func portFilesHome(top string) string {
+	if _, err := os.Stat(filepath.Join(top, "lib", "fence.sh")); err == nil {
+		return top
+	}
+	for d := filepath.Dir(top); d != "/" && d != "."; d = filepath.Dir(d) {
+		_, mod := os.Stat(filepath.Join(d, "go", "go.mod"))
+		_, zn := os.Stat(filepath.Join(d, "go", "cmd", "zn"))
+		_, fence := os.Stat(filepath.Join(d, "lib", "fence.sh"))
+		if mod == nil && zn == nil && fence == nil {
+			return d
+		}
+	}
+	return top
+}
+
 func portCopyFilesErr(top, dstMain, rel string, keep func(string) bool) error {
-	src := filepath.Join(top, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
+	home := portFilesHome(top)
+	src := filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
 	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
@@ -848,7 +867,7 @@ func portCopyFilesErr(top, dstMain, rel string, keep func(string) bool) error {
 		if d.IsDir() || !d.Type().IsRegular() || !keep(d.Name()) {
 			return nil
 		}
-		sub, err := filepath.Rel(top, p)
+		sub, err := filepath.Rel(home, p)
 		if err != nil {
 			return err
 		}
@@ -1212,7 +1231,8 @@ func (f *fx) openers() {
 // in the fixture's checkout.
 func (f *fx) copyFiles(rel string, keep func(string) bool) {
 	f.t.Helper()
-	src := filepath.Join(f.top, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
+	home := portFilesHome(f.top)
+	src := filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
 	err := filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) { // a later cutover may have removed it
@@ -1223,7 +1243,7 @@ func (f *fx) copyFiles(rel string, keep func(string) bool) {
 		if d.IsDir() || !d.Type().IsRegular() || !keep(d.Name()) {
 			return nil
 		}
-		sub, err := filepath.Rel(f.top, p)
+		sub, err := filepath.Rel(home, p)
 		if err != nil {
 			return err
 		}
@@ -1237,6 +1257,51 @@ func (f *fx) copyFiles(rel string, keep func(string) bool) {
 	if err != nil {
 		f.t.Fatal(err)
 	}
+}
+
+// portQuestionsCases are the cases whose record holds the dispatch prompt's questions.md instruction (c0633).
+var portQuestionsCases = map[string]bool{
+	"dispatch/chain-design": true, "dispatch/design-step": true, "dispatch/files-a-review": true, "dispatch/new": true,
+	"dispatch/new-in-a-project": true,
+}
+
+// The span c0633 masks, on one line of the record: from the sentence that names questions.md up to the sentence that
+// starts portQuestionsTo. A sentence added inside it keeps the golden; every byte outside it stays pinned.
+const (
+	portQuestionsFrom = "When a decision still needs the user"
+	portQuestionsTo   = "A review that leaves a refutation"
+	portQuestionsMask = "<QUESTIONS> "
+)
+
+// portQuestionsMust are what the span must still say: where the questions go, c0528's 2 to 3 alternatives with a
+// recommendation, and the stop.
+var portQuestionsMust = []string{"/questions.md`", "2 to 3 concrete alternatives", "recommendation", ", and stop."}
+
+// portQuestions replaces the questions.md span of a record of portQuestionsCases with portQuestionsMask, and returns
+// any other case's record as it is.
+func portQuestions(name, got string) (string, error) {
+	if !portQuestionsCases[name] {
+		return got, nil
+	}
+	for _, anchor := range []string{portQuestionsFrom, portQuestionsTo} {
+		if n := strings.Count(got, anchor); n != 1 {
+			return "", fmt.Errorf("%s: the questions.md span's anchor %q is in the record %d times, want once", name, anchor, n)
+		}
+	}
+	from, to := strings.Index(got, portQuestionsFrom), strings.Index(got, portQuestionsTo)
+	if to < from {
+		return "", fmt.Errorf("%s: the questions.md span's end %q comes before its start %q", name, portQuestionsTo, portQuestionsFrom)
+	}
+	span := got[from:to]
+	if strings.Contains(span, "\n") {
+		return "", fmt.Errorf("%s: the questions.md span runs over more than one line:\n%s", name, span)
+	}
+	for _, must := range portQuestionsMust {
+		if !strings.Contains(span, must) {
+			return "", fmt.Errorf("%s: the questions.md span no longer says %q:\n%s", name, must, span)
+		}
+	}
+	return got[:from] + portQuestionsMask + got[to:], nil
 }
 
 // goldenName is the file of a case's golden.
@@ -1272,6 +1337,9 @@ func TestPortGolden(t *testing.T) {
 			f := newFx(t, c, luau)
 			c.run(f)
 			got := f.text()
+			if got, err = portQuestions(c.name, got); err != nil {
+				t.Fatal(err)
+			}
 			if log, err := os.ReadFile(f.base + "/fallback.log"); err == nil {
 				t.Errorf("the Go form started the Luau engine or a Perl helper:\n%s", log)
 			}

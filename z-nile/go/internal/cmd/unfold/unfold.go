@@ -3,21 +3,27 @@ package unfold
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
+	"znile/internal/gitx"
 	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
 // Run executes `zn unfold <R-id> <issue>...` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, _ := cli.ParseFlags(args, nil)
 	if err := run(ctx, e, pos); err != nil {
@@ -31,13 +37,25 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 		return stateutil.CLIFail("usage: unfold <R-id> <issue>...")
 	}
 	raftID := pos[0]
-	if err := stateutil.RaftingStart(ctx, e, "unfold"); err != nil {
+	// from the main checkout a raft that is not in the backlog on origin/main (retired, or gone) has no stage to
+	// open: its members' raft: lines are cleared on origin/main itself, with no claim, as the worktree form commits
+	// them (R0340 final-review-001 F2)
+	if stateutil.InMain(ctx, e) {
+		dead, err := deadOnOrigin(ctx, e, raftID)
+		if err != nil {
+			return err
+		}
+		if dead != "" {
+			return unfoldDead(ctx, e, raftID, dead, pos[1:])
+		}
+	}
+	// f0618: from the main checkout the command works on the raft's stage, never the checkout
+	space, err := stateutil.OpenRaftSpace(ctx, e, "unfold", raftID, pos[1:]...)
+	if err != nil {
 		return err
 	}
-	tracker, err := store.OpenTracker(e.RepoRoot)
-	if err != nil {
-		return stateutil.EngineErr(err)
-	}
+	defer space.Close()
+	tracker := space.Tracker
 
 	foundRaft, err := tracker.Find(raftID)
 	if err != nil {
@@ -46,7 +64,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 	if foundRaft == nil {
 		dead := "missing"
 		for _, root := range tracker.Roots() {
-			if guardutil.IsDir(filepath.Join(e.RepoRoot, filepath.FromSlash(stateutil.RetiredDir(root, raftID)))) {
+			if guardutil.IsDir(filepath.Join(space.Dir, filepath.FromSlash(stateutil.RetiredDir(root, raftID)))) {
 				dead = "retired"
 			}
 		}
@@ -79,13 +97,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 			if serr := tracker.SetFront(item.Doc, "raft", ""); serr != nil {
 				return stateutil.EngineErr(serr)
 			}
-			if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", item.Doc); aerr != nil || code != 0 {
-				return stateutil.EngineErr(fmt.Errorf("git add %s: %s", item.Doc, strings.TrimSpace(stderr)))
+			if aerr := space.Add(ctx, e, item.Doc); aerr != nil {
+				return aerr
 			}
 		}
 		msg := fmt.Sprintf("tracker: unfold %s from %s (%s: no claim)", strings.Join(gone, " "), raftID, dead)
-		if _, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", msg); cerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git commit: %s", strings.TrimSpace(stderr)))
+		if cerr := space.Commit(ctx, e, msg); cerr != nil {
+			return cerr
 		}
 		fmt.Fprintf(e.Stdout, "unfolded %s from %s (%s: nothing to claim)\n", strings.Join(gone, ", "), raftID, dead)
 		return nil
@@ -119,48 +137,60 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, true); err != nil {
 		return err
 	}
+	listed, _, err := stateutil.OriginPaths(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return err
+	}
+	_, blobs, _, err := stateutil.OriginTreeWithBlobs(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	rp := stateutil.DocPath(listed, raftID)
+	if rp == "" {
+		return stateutil.CLIFailf("unfold: %s is not on origin/main", raftID)
+	}
+	rt, _, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+rp)
+	if gerr != nil || code != 0 {
+		return stateutil.CLIFailf("unfold: %s is not on origin/main", raftID)
+	}
+	rf := cli.LenientFront(rt)
 	resumed := false
-	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+	bus := stateutil.NewBus(e)
+	_, berr := bus.MutateStatusCAS(ctx, true, func(cur map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, string, error) {
 		resumed = false
-		rp := stateutil.DocPath(snap.Paths, raftID)
-		if rp == "" {
-			return nil, fmt.Errorf("%s is not on origin/main", raftID)
-		}
-		rt, ok, rerr := snap.Read(rp)
-		if rerr != nil || !ok {
-			return nil, fmt.Errorf("%s is not on origin/main", raftID)
-		}
-		rf := cli.LenientFront(rt)
-		st := cli.EffectiveStatus(rf, string(stateutil.StateOfPath(rp)))
-		if st == "preparing" && mine != "" && rf["status"] == mine {
+		st, curStamp, _ := stateutil.EffectiveStatusOverlayFor(rf, string(stateutil.StateOfPath(rp)), blobs[rp], cur, raftID)
+		if st == "preparing" && mine != "" && curStamp == mine {
 			resumed = true
-			return nil, nil
+			return cur, fmt.Sprintf("tracker: unfold from %s (claim)", raftID), nil
 		}
 		if st != "prepared" {
-			return nil, fmt.Errorf("%s is %s on origin/main: unfold takes a prepared raft (or one this checkout claimed)", raftID, st)
+			return nil, "", fmt.Errorf("%s is %s on origin/main: unfold takes a prepared raft (or one this checkout claimed)", raftID, st)
 		}
-		updated, werr := stateutil.WithFront(rt, "status", claim)
-		if werr != nil {
-			return nil, werr
+		next := make(map[string]statebus.StatusRecord, len(cur)+1)
+		for k, v := range cur {
+			next[k] = v
 		}
-		return []publish.Change{{Path: rp, Content: updated}}, nil
-	}
-	_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
-		return fmt.Sprintf("tracker: unfold from %s (claim)", raftID)
-	}, publish.Options{
-		Guard: stateutil.GuardOptions(nil),
-		Env:   e.Environ,
+		next[raftID] = statebus.StatusRecord{
+			Version:     1,
+			ID:          raftID,
+			State:       "preparing",
+			Stamp:       claim,
+			BaseDocBlob: blobs[rp],
+			UpdatedAt:   float64(time.Now().UnixMilli()) / 1000.0,
+			Actor:       "unfold",
+			Via:         "unfold",
+			Unblocked:   cur[raftID].Unblocked,
+		}
+		return next, fmt.Sprintf("tracker: unfold from %s (claim)", raftID), nil
 	})
-	if perr != nil {
-		return stateutil.CLIFailf("unfold: %s", perr.Error())
+	if berr != nil {
+		return stateutil.CLIFailf("unfold: %s", berr.Error())
 	}
 	if !resumed {
 		if rerr := stateutil.RememberClaim(e.RepoRoot, e.Environ, raftID, claim); rerr != nil {
 			return rerr
 		}
-		if merr := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); merr != nil {
-			return merr
-		}
+		stateutil.LivePoke(ctx, e, fmt.Sprintf("tracker: %s preparing", raftID), "")
 	}
 
 	raft, err = tracker.Get(raftID)
@@ -186,8 +216,8 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 		if serr := tracker.SetFront(item.Doc, "raft", ""); serr != nil {
 			return stateutil.EngineErr(serr)
 		}
-		if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", item.Doc); aerr != nil || code != 0 {
-			return stateutil.EngineErr(fmt.Errorf("git add %s: %s", item.Doc, strings.TrimSpace(stderr)))
+		if aerr := space.Add(ctx, e, item.Doc); aerr != nil {
+			return aerr
 		}
 	}
 	if serr := tracker.SetFront(raft.Doc, "issues", frontmatter.FormatIDList(left)); serr != nil {
@@ -196,12 +226,108 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 	if rerr := stateutil.RecordGrouped(ctx, e.RepoRoot, e.Environ, tracker, raft.Doc, ids, true); rerr != nil {
 		return rerr
 	}
-	if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", raft.Doc); aerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git add %s: %s", raft.Doc, strings.TrimSpace(stderr)))
+	if aerr := space.Add(ctx, e, raft.Doc); aerr != nil {
+		return aerr
 	}
-	if _, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", fmt.Sprintf("tracker: unfold %s from %s", strings.Join(ids, " "), raftID)); cerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git commit: %s", strings.TrimSpace(stderr)))
+	if cerr := space.Commit(ctx, e, fmt.Sprintf("tracker: unfold %s from %s", strings.Join(ids, " "), raftID)); cerr != nil {
+		return cerr
 	}
 	fmt.Fprintf(e.Stdout, "unfolded %s from %s\n", strings.Join(ids, ", "), raftID)
+	return nil
+}
+
+// deadOnOrigin says why raft id has no backlog folder on origin/main: "retired", "missing", or "" when it has one (or
+// lies in active/ or done/, which the stage refuses as before).
+func deadOnOrigin(ctx context.Context, e guardutil.Env, id string) (string, error) {
+	paths, _, err := stateutil.OriginPaths(ctx, e.RepoRoot, e.Environ)
+	if err != nil {
+		return "", err
+	}
+	switch p := stateutil.DocPath(paths, id); {
+	case p == "":
+		return "missing", nil
+	case strings.Contains(p, "/rafts/retired/"):
+		return "retired", nil
+	}
+	return "", nil
+}
+
+// unfoldDead clears the raft: line of each issue named from raft id, which is dead on origin/main, in one commit
+// published to origin/main, and brings a clean main checkout up to it. Each issue must name the raft and lie in the
+// backlog, as the worktree form requires.
+func unfoldDead(ctx context.Context, e guardutil.Env, id, dead string, ids []string) error {
+	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, true); err != nil {
+		return err
+	}
+	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+		changes := make([]publish.Change, 0, len(ids))
+		for _, issue := range ids {
+			p := stateutil.DocPath(snap.Paths, issue)
+			if p == "" {
+				return nil, fmt.Errorf("%s is not on origin/main", issue)
+			}
+			text, ok, err := snap.Read(p)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, fmt.Errorf("%s is not on origin/main", issue)
+			}
+			doc, err := frontmatter.Parse(text)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", p, err)
+			}
+			if r, _ := doc.Get("raft"); r != id {
+				return nil, fmt.Errorf("%s is not a member of %s", issue, id)
+			}
+			switch stateutil.StateOfPath(p) {
+			case store.StateDone:
+				return nil, fmt.Errorf("%s is done: its raft: is history", issue)
+			case store.StateActive:
+				return nil, fmt.Errorf("%s is in active/: use ./zn stop %s (it gives the issue back to the backlog)", issue, issue)
+			}
+			if err := doc.Set("raft", ""); err != nil {
+				return nil, fmt.Errorf("%s: %w", p, err)
+			}
+			changes = append(changes, publish.Change{Path: p, Content: string(doc.Bytes())})
+		}
+		return changes, nil
+	}
+	res, err := stateutil.PublishCommit(ctx, e, build, func() string {
+		return fmt.Sprintf("tracker: unfold %s from %s (%s: no claim)", strings.Join(ids, " "), id, dead)
+	}, publish.Options{Guard: deadGuard(id), Env: e.Environ})
+	if err != nil {
+		return stateutil.CLIFailf("unfold: %s", err.Error())
+	}
+	_, _ = stateutil.PullMain(ctx, e)
+	fmt.Fprintf(e.Stdout, "unfolded %s from %s on origin/main (%s): %s: nothing to claim\n", strings.Join(ids, ", "), id, res.SHA, dead)
+	return nil
+}
+
+// deadGuard is the publish guard of an unfold from dead raft id: an existing document may change only by its raft: line
+// going from id to empty, and every other edit meets the usual rules.
+func deadGuard(id string) publish.GuardOptions {
+	opts := stateutil.GuardOptions(nil)
+	opts.ValidateDocEdit = func(_ string, _ string, existing, content string) (bool, error) {
+		return true, ClearsRaft(id, existing, content)
+	}
+	return opts
+}
+
+// ClearsRaft refuses an edit of an existing document that does more than clear its raft: line from raft id.
+func ClearsRaft(id, existing, content string) error {
+	was, err := frontmatter.Parse(existing)
+	if err != nil {
+		return errors.New("the document has no valid frontmatter")
+	}
+	if r, _ := was.Get("raft"); r != id {
+		return fmt.Errorf("an unfold from %s publishes only a member of %s", id, id)
+	}
+	if err := was.Set("raft", ""); err != nil {
+		return err
+	}
+	if string(was.Bytes()) != content {
+		return fmt.Errorf("an unfold from %s changes only the raft: line, to empty", id)
+	}
 	return nil
 }

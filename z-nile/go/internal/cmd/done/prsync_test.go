@@ -10,6 +10,7 @@ import (
 )
 
 func TestPRSyncParseRepo(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		url   string
 		owner string
@@ -33,6 +34,7 @@ func TestPRSyncParseRepo(t *testing.T) {
 }
 
 func TestPRSyncBuildQueryArgs(t *testing.T) {
+	t.Parallel()
 	args := BuildQueryArgs("acme", "demo", []string{"R0010/1/c0010", "R0010/2/c0020"})
 	joined := strings.Join(args, " ")
 	if !strings.HasPrefix(joined, "api graphql ") {
@@ -50,6 +52,7 @@ func TestPRSyncBuildQueryArgs(t *testing.T) {
 }
 
 func TestPRSyncParseGraphQLAndPRList(t *testing.T) {
+	t.Parallel()
 	raw := `{"data":{"repository":{"l1":{"nodes":[{"number":101,"baseRefName":"main"}]},"l2":{"nodes":[]},"l3":{"nodes":[{"number":103,"baseRefName":"R0010/2/c0020"}]}}}}`
 	prs, err := ParseGraphQL(raw, []string{"R0010/1/c0010", "R0010/2/c0020", "R0010/3/c0030"})
 	if err != nil {
@@ -73,6 +76,7 @@ func TestPRSyncParseGraphQLAndPRList(t *testing.T) {
 }
 
 func TestPRSyncReconcileConcurrentAndFallback(t *testing.T) {
+	t.Parallel()
 	var inFlight atomic.Int32
 	var maxInFlight atomic.Int32
 	var mu sync.Mutex

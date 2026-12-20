@@ -12,6 +12,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // ReworkFile is the canonical filename for owner rework records.
@@ -27,17 +28,7 @@ type ReworkEntry = guardutil.ReworkEntry
 type NewReworkEntry = guardutil.NewReworkEntry
 
 // ReworkState summarizes which rework.md entries remain open against an issue's current state.
-type ReworkState struct {
-	Open        bool
-	OpenEntries []ReworkEntry
-	OpenEntry   *ReworkEntry
-	NeedsIdea   bool
-	MaxIdeaN    int
-	HasMaxIdeaN bool
-	Since       int
-	HasSince    bool
-	Latest      *ReworkEntry
-}
+type ReworkState = trackerfmt.ReworkState
 
 // ParseRework delegates to guardutil.ParseRework (single reader per format).
 func ParseRework(text string) ([]ReworkEntry, error) {
@@ -81,7 +72,6 @@ func SendbackAppendOnly(existing string, hasExisting bool, content string) (stri
 
 var (
 	reworkNewStampRe = regexp.MustCompile(`^new-[a-z]+-[a-z]+-[a-z]+$`)
-	reworkPatchValRe = regexp.MustCompile(`^patch ([0-9a-f]+)$`)
 	reworkSpecRelRe  = regexp.MustCompile(`^acceptance/.+\.spec\.luau$`)
 )
 
@@ -133,181 +123,42 @@ func SendbackDocGuard(existing, content string) string {
 
 // MaxIdeaN returns the highest W number among idea-stage rework entries.
 func MaxIdeaN(entries []ReworkEntry) (int, bool) {
-	best := 0
-	found := false
-	for _, e := range entries {
-		if e.Stage == "idea" && (!found || e.N > best) {
-			best = e.N
-			found = true
-		}
-	}
-	return best, found
-}
-
-func isReworkLeap(y int) bool {
-	return (y%4 == 0 && y%100 != 0) || (y%400 == 0)
-}
-
-func reworkDaysInMonth(y, mo int) int {
-	days := []int{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
-	if mo == 2 && isReworkLeap(y) {
-		return 29
-	}
-	if mo >= 1 && mo <= 12 {
-		return days[mo-1]
-	}
-	return 31
+	return trackerfmt.MaxIdeaN(entries)
 }
 
 // NextISO steps a YYYY-MM-DDTHH:MM:SSZ UTC timestamp forward by one second.
 func NextISO(iso string) string {
-	y, mo, d, h, mi, sec, ok := guardutil.ParseReworkISO(iso)
-	if !ok {
-		return iso
-	}
-	sec++
-	if sec >= 60 {
-		sec = 0
-		mi++
-		if mi >= 60 {
-			mi = 0
-			h++
-			if h >= 24 {
-				h = 0
-				d++
-				if d > reworkDaysInMonth(y, mo) {
-					d = 1
-					mo++
-					if mo > 12 {
-						mo = 1
-						y++
-					}
-				}
-			}
-		}
-	}
-	return fmt.Sprintf("%04d-%02d-%02dT%02d:%02d:%02dZ", y, mo, d, h, mi, sec)
+	return trackerfmt.NextISO(iso)
 }
 
 // AfterISO returns a UTC timestamp strictly greater than floor when floor is non-empty.
 func AfterISO(now, floor string) string {
-	if floor == "" || now > floor {
-		return now
-	}
-	return NextISO(floor)
+	return trackerfmt.AfterISO(now, floor)
 }
 
 // EntryOpen reports whether one rework entry remains open against the item's design, contract hash, and layer state.
 func EntryOpen(entry ReworkEntry, designReady bool, contractHash string, hasContractHash bool, layerState, finishPatchID string) bool {
-	if entry.Stage == "idea" || entry.Stage == "design" {
-		return (!designReady) || (!hasContractHash) || (contractHash == entry.Rejected)
-	}
-	if entry.Stage == "code" {
-		if layerState == "backlog" {
-			return false
-		}
-		if layerState == "unfinished" {
-			return true
-		}
-		m := reworkPatchValRe.FindStringSubmatch(entry.Rejected)
-		if m == nil || finishPatchID == "" {
-			return true
-		}
-		return finishPatchID == m[1]
-	}
-	return false
+	return trackerfmt.EntryOpen(entry, designReady, contractHash, hasContractHash, layerState, finishPatchID)
 }
 
 // LastApprovalWhen returns the UTC timestamp of the newest approval.md row, or "" when absent or unparseable.
 func LastApprovalWhen(approvalText string) string {
-	if approvalText == "" {
-		return ""
-	}
-	rows, err := query.ParseApproval(approvalText)
-	if err != nil || len(rows) == 0 {
-		return ""
-	}
-	return rows[len(rows)-1].When
+	return trackerfmt.LastApprovalWhen(approvalText)
 }
 
 // EvalReworkState evaluates all rework.md entries against current design, contract hash, layer state, and latest approval.
 func EvalReworkState(entries []ReworkEntry, designReady bool, contractHash string, hasContractHash bool, layerState, finishPatchID, lastApprovalWhen string) ReworkState {
-	openEntries := make([]ReworkEntry, 0)
-	needsIdea := false
-	maxIdea, hasMaxIdea := MaxIdeaN(entries)
-	var latest *ReworkEntry
-	for i := range entries {
-		e := entries[i]
-		if e.Stage == "code" && layerState == "backlog" {
-			continue
-		}
-		newer := lastApprovalWhen == "" || e.When > lastApprovalWhen
-		if newer {
-			cp := e
-			latest = &cp
-		}
-		isOpen := false
-		if e.Stage == "code" {
-			if layerState == "finished" {
-				isOpen = EntryOpen(e, designReady, contractHash, hasContractHash, layerState, finishPatchID)
-			} else if layerState == "unfinished" && newer {
-				isOpen = true
-			}
-		} else {
-			if newer {
-				isOpen = EntryOpen(e, designReady, contractHash, hasContractHash, layerState, finishPatchID)
-			} else if hasContractHash && contractHash == e.Rejected {
-				isOpen = true
-			}
-		}
-		if isOpen {
-			openEntries = append(openEntries, e)
-			if e.Stage == "idea" {
-				needsIdea = true
-			}
-		}
-	}
-	isOpen := len(openEntries) > 0
-	var openEntry *ReworkEntry
-	if isOpen {
-		cp := openEntries[len(openEntries)-1]
-		openEntry = &cp
-	}
-	since := 0
-	hasSince := false
-	if !isOpen && latest != nil {
-		since = latest.N
-		hasSince = true
-	}
-	return ReworkState{
-		Open:        isOpen,
-		OpenEntries: openEntries,
-		OpenEntry:   openEntry,
-		NeedsIdea:   needsIdea,
-		MaxIdeaN:    maxIdea,
-		HasMaxIdeaN: hasMaxIdea,
-		Since:       since,
-		HasSince:    hasSince,
-		Latest:      latest,
-	}
+	return trackerfmt.EvalReworkState(entries, designReady, contractHash, hasContractHash, layerState, finishPatchID, lastApprovalWhen)
 }
 
 // FormatReworkSummary formats one rework entry for user-facing refusal or status output.
 func FormatReworkSummary(entry ReworkEntry) string {
-	runPart := ""
-	if entry.Run != "" {
-		runPart = ", walkthrough " + entry.Run
-	}
-	return fmt.Sprintf("W%d (%s, %s%s, guess %s): %s", entry.N, entry.Stage, entry.When, runPart, entry.Guess, entry.Owner)
+	return trackerfmt.FormatReworkSummary(entry)
 }
 
 // FormatReworkOpenList formats all open rework entries separated by "; ".
 func FormatReworkOpenList(entries []ReworkEntry) string {
-	parts := make([]string, 0, len(entries))
-	for _, e := range entries {
-		parts = append(parts, FormatReworkSummary(e))
-	}
-	return strings.Join(parts, "; ")
+	return trackerfmt.FormatReworkOpenList(entries)
 }
 
 // TreeParts builds canonical approval contract parts for an issue folder inside a publish snapshot.

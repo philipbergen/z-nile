@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
 	"znile/internal/store"
 )
@@ -181,12 +182,63 @@ func autospendLastMark(lines []BufferLine, id string) *BufferLine {
 
 type autoSpendRunner struct {
 	ctx     context.Context
-	dir     string
+	dir     string // the checkout the command runs in: its git, its measure buffer and its sessions
+	items   string // where the item's own files are read: dir, or its stage's view (f0618); "" is dir
+	staged  bool   // the item's files are its stage's, which no git diff of dir sees
 	env     []string
 	envMap  map[string]string
 	stderr  func(string)
 	mainWhy string
 	tracker *store.Tracker
+	close   func()
+}
+
+// mainCheckoutWhy is what a command run in the main checkout says for an item with no stage there: main's copy of the
+// item is not the work, so nothing is recorded.
+const mainCheckoutWhy = "spend: not recorded (main checkout: run it in the item's worktree)"
+
+// openRunner is the runner of a command run in env's checkout for id. When id has an open stage (f0618: the one
+// ZN_STAGE_DIR names, or the main checkout's), the item's files are read from the stage, as the command left them;
+// in the main checkout with no stage for id it records nothing and says why. tracker is the checkout's own.
+func openRunner(ctx context.Context, env guardutil.Env, tracker *store.Tracker, id string) *autoSpendRunner {
+	a := &autoSpendRunner{
+		ctx:     ctx,
+		dir:     env.RepoRoot,
+		env:     env.Environ,
+		envMap:  guardutil.EnvMap(env.Environ),
+		stderr:  func(s string) { fmt.Fprint(env.Stderr, s) },
+		tracker: tracker,
+	}
+	st, found, err := stateutil.FindStaged(ctx, env, id)
+	switch {
+	case err != nil:
+		a.mainWhy = fmt.Sprintf("spend: not recorded (%s)", err.Error())
+	case found:
+		view, verr := stateutil.OpenStageView(ctx, env.Environ, st)
+		if verr != nil {
+			a.mainWhy = fmt.Sprintf("spend: not recorded (%s)", verr.Error())
+			break
+		}
+		a.tracker, a.items, a.staged, a.close = view.Tracker, view.Dir, true, view.Close
+	case stateutil.InMain(ctx, env):
+		a.mainWhy = mainCheckoutWhy
+	}
+	return a
+}
+
+// done removes a throwaway stage view the runner read.
+func (a *autoSpendRunner) done() {
+	if a.close != nil {
+		a.close()
+	}
+}
+
+// itemsDir is the folder the item's paths are read under.
+func (a *autoSpendRunner) itemsDir() string {
+	if a.items != "" {
+		return a.items
+	}
+	return a.dir
 }
 
 func (a *autoSpendRunner) topDir() string {
@@ -293,19 +345,31 @@ func (a *autoSpendRunner) readFiledLog(id string) string {
 	return string(raw)
 }
 
+func (a *autoSpendRunner) readItemRows(item store.Item) ([]SpendRow, error) {
+	absDir := filepath.Join(a.itemsDir(), filepath.FromSlash(item.Dir))
+	lifeCut := spendutil.ItemLifeCut(filepath.Join(a.itemsDir(), filepath.FromSlash(item.Doc)))
+	return spendutil.RowsForItem(a.ctx, a.dir, a.env, item.ID, absDir, lifeCut, false)
+}
+
 func (a *autoSpendRunner) writeRows(top string, homes map[string]string, extra map[string][]SpendRow) error {
 	planned, err := spendutil.PlanFold(a.ctx, top, a.env, homes, extra, true)
 	if err != nil {
 		return err
 	}
-	planned.Root = a.dir
-	if _, err := spendutil.WritePlannedFiles(planned); err != nil {
+	if _, err := spendutil.WriteBusSpend(a.ctx, a.dir, a.env, planned.AllRows, "tracker: autospend"); err != nil {
 		return err
 	}
-	return spendutil.WritePlannedBuffer(top, planned)
+	if err := spendutil.WritePlannedBuffer(top, planned); err != nil {
+		return err
+	}
+	stateutil.DefaultEmitter().Poke(a.ctx, guardutil.Env{RepoRoot: a.dir, Environ: a.env}, "bus:spend", "")
+	return nil
 }
 
 func (a *autoSpendRunner) prepStats(itemDir string) (added, removed int) {
+	if a.staged {
+		return a.stagePrepStats(itemDir)
+	}
 	_, stats := spendutil.AutospendPrepStats(a.ctx, a.dir, a.env, itemDir)
 	for _, st := range stats {
 		added += st.Added
@@ -314,8 +378,75 @@ func (a *autoSpendRunner) prepStats(itemDir string) (added, removed int) {
 	return added, removed
 }
 
+// prepTargets are the paths under an item's folder whose lines a prep row counts.
+func prepTargets(itemDir string) []string {
+	return []string{itemDir + "/check.sh", itemDir + "/acceptance", itemDir + "/experiments"}
+}
+
+// stagePrepStats counts the lines the stage's check.sh, acceptance/ and experiments/ add and remove against
+// origin/main: both sides are copied into a throwaway folder and compared there by git diff --no-index, so neither
+// the main checkout nor its index is touched.
+func (a *autoSpendRunner) stagePrepStats(itemDir string) (added, removed int) {
+	tmp, err := os.MkdirTemp("", "zn-prep-lines-")
+	if err != nil {
+		return 0, 0
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	was, now := filepath.Join(tmp, "was"), filepath.Join(tmp, "now")
+	put := func(top, rel string, content []byte) bool {
+		p := filepath.Join(top, filepath.FromSlash(rel))
+		return os.MkdirAll(filepath.Dir(p), 0o755) == nil && os.WriteFile(p, content, 0o644) == nil
+	}
+	if os.MkdirAll(was, 0o755) != nil || os.MkdirAll(now, 0o755) != nil {
+		return 0, 0
+	}
+	targets := prepTargets(itemDir)
+	listed, _, code, err := cli.GitRun(a.ctx, a.dir, a.env, append([]string{"ls-tree", "-r", "--name-only", "--full-tree", "origin/main", "--"}, targets...)...)
+	if err == nil && code == 0 {
+		for _, p := range strings.Split(listed, "\n") {
+			if p == "" {
+				continue
+			}
+			if text, _, c, gerr := cli.GitRun(a.ctx, a.dir, a.env, "cat-file", "blob", "origin/main:"+p); gerr == nil && c == 0 && !put(was, p, []byte(text)) {
+				return 0, 0
+			}
+		}
+	}
+	for _, target := range targets {
+		_ = filepath.WalkDir(filepath.Join(a.itemsDir(), filepath.FromSlash(target)), func(p string, d os.DirEntry, werr error) error {
+			if werr != nil || !d.Type().IsRegular() {
+				return nil
+			}
+			rel, rerr := filepath.Rel(a.itemsDir(), p)
+			if rerr != nil {
+				return nil
+			}
+			if raw, rerr := os.ReadFile(p); rerr == nil {
+				put(now, filepath.ToSlash(rel), raw)
+			}
+			return nil
+		})
+	}
+	// --no-index exits 1 when the sides differ, which is the answer, not a failure
+	out, _, code, _ := cli.GitRun(a.ctx, tmp, a.env, "diff", "--no-index", "--no-renames", "--numstat", "--", "was", "now")
+	if code != 0 && code != 1 {
+		return 0, 0
+	}
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.SplitN(line, "\t", 3)
+		if len(f) < 3 {
+			continue
+		}
+		plus, _ := strconv.Atoi(f[0])
+		minus, _ := strconv.Atoi(f[1])
+		added += plus
+		removed += minus
+	}
+	return added, removed
+}
+
 func (a *autoSpendRunner) readDirNames(itemDir string) []string {
-	entries, err := os.ReadDir(filepath.Join(a.dir, filepath.FromSlash(itemDir)))
+	entries, err := os.ReadDir(filepath.Join(a.itemsDir(), filepath.FromSlash(itemDir)))
 	if err != nil {
 		return nil
 	}
@@ -376,13 +507,13 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 			raftID = id
 			if mItems, merr := a.tracker.Members(id); merr == nil {
 				for _, m := range mItems {
-					if rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(m.Dir))); rerr == nil {
+					if rows, rerr := a.readItemRows(m); rerr == nil {
 						existing = append(existing, rows...)
 					}
 				}
 			}
 		} else {
-			if rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir))); rerr == nil {
+			if rows, rerr := a.readItemRows(*item); rerr == nil {
 				existing = rows
 			}
 		}
@@ -402,7 +533,7 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 			a.record(id, "design-review", latestRefute)
 		}
 		if item.Kind == store.KindIssue {
-			rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir)))
+			rows, rerr := a.readItemRows(*item)
 			if rerr != nil {
 				a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", rerr.Error()))
 				return
@@ -535,7 +666,7 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 		for _, m := range mItems {
 			members = append(members, m.ID)
 			memberDirs[m.ID] = m.Dir
-			rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(m.Dir)))
+			rows, rerr := a.readItemRows(m)
 			if rerr != nil {
 				a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", rerr.Error()))
 				return
@@ -543,7 +674,7 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 			existing = append(existing, rows...)
 		}
 	} else {
-		rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir)))
+		rows, rerr := a.readItemRows(*item)
 		if rerr != nil {
 			a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", rerr.Error()))
 			return
@@ -637,43 +768,33 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 	}
 }
 
-func newAutoSpendRunner(ctx context.Context, env guardutil.Env) (*autoSpendRunner, error) {
+// newAutoSpendRunner is openRunner with the checkout's own tracker; done() releases it.
+func newAutoSpendRunner(ctx context.Context, env guardutil.Env, id string) (*autoSpendRunner, error) {
 	env = env.Normalized()
-	envMap := guardutil.EnvMap(env.Environ)
 	tracker, err := store.OpenTracker(env.RepoRoot)
 	if err != nil {
 		return nil, err
 	}
-	mainWhy := ""
-	if cli.HasOrigin(ctx, env.RepoRoot, env.Environ) {
-		if inMain, merr := cli.InMainCheckout(ctx, env.RepoRoot, env.Environ); merr == nil && inMain {
-			mainWhy = "spend: not recorded (main checkout: run it in the item's worktree)"
-		}
-	}
-	return &autoSpendRunner{
-		ctx:     ctx,
-		dir:     env.RepoRoot,
-		env:     env.Environ,
-		envMap:  envMap,
-		stderr:  func(s string) { fmt.Fprint(env.Stderr, s) },
-		mainWhy: mainWhy,
-		tracker: tracker,
-	}, nil
+	return openRunner(ctx, env, tracker, id), nil
 }
 
 // CaptureRow is the row a capture of id adds to its spend: what the session spent since id's last mark. It is nil when there is nothing
 // to add: the dispatcher records the step, the ticket is not open, or it has a capture row.
 func CaptureRow(ctx context.Context, env guardutil.Env, id string) (*SpendRow, error) {
 	env = env.Normalized()
-	a, err := newAutoSpendRunner(ctx, env)
-	if err != nil || a.envMap["ZN_DISPATCH"] != "" {
+	a, err := newAutoSpendRunner(ctx, env, id)
+	if err != nil {
 		return nil, err
+	}
+	defer a.done()
+	if a.envMap["ZN_DISPATCH"] != "" {
+		return nil, nil
 	}
 	item, err := a.tracker.Find(id)
 	if err != nil || item == nil || item.State == store.StateDone {
 		return nil, err
 	}
-	rows, err := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir)))
+	rows, err := a.readItemRows(*item)
 	if err != nil || autospendCovered(rows, "capture", "") {
 		return nil, err
 	}
@@ -687,14 +808,11 @@ func CaptureRow(ctx context.Context, env guardutil.Env, id string) (*SpendRow, e
 	return &row, nil
 }
 
-// AutospendMark writes a fresh span mark for id in the checkout's measure buffer; fails soft.
+// AutospendMark writes a fresh span mark for id in the checkout's measure buffer; fails soft. The main checkout takes
+// one too: its callers (status preparing, new issue, new raft, land --capture) are the claims and captures that run
+// there since f0618, and the buffer is ignored state under .cache.
 func AutospendMark(ctx context.Context, env guardutil.Env, id string) {
 	env = env.Normalized()
-	if cli.HasOrigin(ctx, env.RepoRoot, env.Environ) {
-		if inMain, merr := cli.InMainCheckout(ctx, env.RepoRoot, env.Environ); merr == nil && inMain {
-			return
-		}
-	}
 	runner := &autoSpendRunner{
 		ctx:    ctx,
 		dir:    env.RepoRoot,
@@ -712,10 +830,11 @@ func AutospendMark(ctx context.Context, env guardutil.Env, id string) {
 // AutospendRow writes an automatic spend row for id, phase, and key; fails soft.
 func AutospendRow(ctx context.Context, env guardutil.Env, id, phase, key string) {
 	env = env.Normalized()
-	runner, err := newAutoSpendRunner(ctx, env)
+	runner, err := newAutoSpendRunner(ctx, env, id)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spend: not recorded (%s)\n", err.Error())
 		return
 	}
+	defer runner.done()
 	runner.record(id, phase, key)
 }

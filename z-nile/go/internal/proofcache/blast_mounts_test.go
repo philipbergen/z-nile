@@ -10,6 +10,7 @@ import (
 
 // The proof blast radius follows the mounts both ways, and is the whole repository when they could not be read (c0648 R7).
 func TestBlastPathsFollowMounts(t *testing.T) {
+	t.Parallel()
 	reg := projects.Registry{Projects: []projects.Project{
 		{Name: "pickman", Home: "pickman", Root: ".trackers/pickman"}, {Name: "portal", Home: "portal", Root: ".trackers/portal"},
 	}}

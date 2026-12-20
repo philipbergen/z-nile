@@ -2,7 +2,7 @@ $ zn approve c0011
 exit 0
 --- stdout
 c0011: approving in origin/main
-approved c0011 <SHA> in a worktree of origin/main
+approved c0011 <SHA> on origin/main's design
 published c0011 to origin/main: it counts now
 --- stderr
 $ zn dispatch c0011 --cli claude
@@ -19,7 +19,7 @@ parallel: no
 next: z-run R0020
 dispatch: z-run R0020 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
 dispatch: z-run on claude: ok (done), 123 tokens
-stop: z-run ended but R0020's PR is still a draft: ./zn done did not run
+stop: z-run ended but R0020's top layer has no open pull request
 --- stderr
 --- origin main
 port: tracker: ready R0020 Second raft

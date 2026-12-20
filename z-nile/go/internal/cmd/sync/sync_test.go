@@ -90,6 +90,7 @@ func (s *site) run(dir string, fail error, args ...string) (code int, out, errOu
 }
 
 func TestFetchOnly(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	before := s.git(s.main, "rev-parse", "HEAD")
 	code, out, errOut, steps := s.run(s.main, nil, "--fetch")
@@ -102,6 +103,7 @@ func TestFetchOnly(t *testing.T) {
 }
 
 func TestMainCheckout(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	left := filepath.Join(s.main, ".trackers/z-nile/issues/c0002/prompt.md")
 	s.write(left, "ignored\n")
@@ -128,6 +130,7 @@ func TestMainCheckout(t *testing.T) {
 }
 
 func TestMainCheckoutThatCannotFastForward(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	s.git(s.main, "commit", "-q", "--allow-empty", "-m", "of its own")
 	code, out, errOut, steps := s.run(s.main, nil)
@@ -137,6 +140,7 @@ func TestMainCheckoutThatCannotFastForward(t *testing.T) {
 }
 
 func TestWorktree(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	tree := filepath.Join(filepath.Dir(s.main), "job")
 	s.git(s.main, "worktree", "add", "-q", "-b", "job", tree)
@@ -156,6 +160,7 @@ func TestWorktree(t *testing.T) {
 }
 
 func TestNoOrigin(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	s.git(s.main, "remote", "remove", "origin")
 	code, _, errOut, _ := s.run(s.main, nil)
@@ -166,6 +171,7 @@ func TestNoOrigin(t *testing.T) {
 
 // Without hooks one refresh makes the page and all the facts, and nothing in it fails the command.
 func TestDefaultRefresh(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	live := filepath.Join(filepath.Dir(s.main), "live")
 	s.env = append([]string{"ZN_LIVE_DIR=" + live}, slices.DeleteFunc(s.env, func(kv string) bool { return strings.HasPrefix(kv, "ZN_LIVE") })...)
@@ -191,6 +197,7 @@ func TestDefaultRefresh(t *testing.T) {
 }
 
 func TestBoardOnlySymlinkRefusedAndLockCoalesces(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
 	tree := filepath.Join(filepath.Dir(s.main), "wt")
 	s.git(s.main, "worktree", "add", "-q", "-b", "wt", tree)
@@ -234,11 +241,14 @@ func TestBoardOnlySymlinkRefusedAndLockCoalesces(t *testing.T) {
 }
 
 func TestDetachedBoardSurvivesImmediateStarterExit(t *testing.T) {
+	t.Parallel()
 	s := newSite(t)
+	// affected: z-nile/projects.toml, z-nile/templates, z-nile/vendor
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
+	// affected: z-nile/projects.toml, z-nile/templates, z-nile/vendor
 	goDir := filepath.Clean(filepath.Join(wd, "..", "..", ".."))
 	top := ""
 	for d := goDir; ; {

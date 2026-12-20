@@ -13,6 +13,7 @@ import (
 )
 
 func TestReadyCheckReasonEasyGuessesVsDispatch(t *testing.T) {
+	t.Parallel()
 	doc := `---
 id: c0001
 type: chore
@@ -87,6 +88,7 @@ t
 }
 
 func TestCheckPathsLint(t *testing.T) {
+	t.Parallel()
 	probs := ZNFindProblems(`d=$(./zn find c0001)
 cat "$ZN_ROOT/$d/c0001.md"
 `)
@@ -105,6 +107,7 @@ cat "$ZN_ROOT/$d/c0001.md"
 }
 
 func TestRefuseListMode(t *testing.T) {
+	t.Parallel()
 	if err := RefuseListMode([]string{"AC_LIST=1"}); err == nil {
 		t.Fatal("expected refusal when AC_LIST=1")
 	}
@@ -114,6 +117,7 @@ func TestRefuseListMode(t *testing.T) {
 }
 
 func TestCommandInEnvResolvesChildPATH(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	bin := filepath.Join(tmp, "my-child-tool")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho from-child-path\n"), 0o755); err != nil {
@@ -127,6 +131,7 @@ func TestCommandInEnvResolvesChildPATH(t *testing.T) {
 }
 
 func TestMutantsOwedAndCarries(t *testing.T) {
+	t.Parallel()
 	mText := "| rule | case | mutant | result |\n|---|---|---|---|\n| R1 | TestFoo | a.go:1 flip | killed |\n"
 	rows := MutantsRows(mText)
 	if len(rows) != 1 || rows[0].Result != "killed" {
@@ -143,6 +148,7 @@ func TestMutantsOwedAndCarries(t *testing.T) {
 }
 
 func TestPreflightStepsOmitsGatequeue(t *testing.T) {
+	t.Parallel()
 	steps := PreflightSteps()
 	if len(steps) != 7 {
 		t.Fatalf("PreflightSteps len = %d, want 7 (c0545 deleted gatequeue.spec.luau): %v", len(steps), steps)
@@ -157,6 +163,7 @@ func TestPreflightStepsOmitsGatequeue(t *testing.T) {
 // TestLightProtectsTheSuspensionSwitch pins that the light path treats the gate's suspension switch and its reader as
 // protected files, as light.luau's PROTECTED.files did before c0524 retired it.
 func TestLightProtectsTheSuspensionSwitch(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"z-nile/settings.toml", "z-nile/tests/lib/suspend.luau", "z-nile/check.sh"} {
 		if !lightProtectedFile(path, nil) {
 			t.Errorf("lightProtectedFile(%q) = false, want true", path)
@@ -169,9 +176,33 @@ func TestLightProtectsTheSuspensionSwitch(t *testing.T) {
 
 // The scripts that build the engine every ./zn call runs are protected too (R0319 final-review-001 F7).
 func TestLightProtectsTheEngineBuild(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"z-nile/lib/gobuild.sh", "z-nile/lib/znbuild.sh", "z-nile/lib/goenv.sh"} {
 		if !lightProtectedFile(path, nil) {
 			t.Errorf("lightProtectedFile(%q) = false, want true", path)
+		}
+	}
+}
+
+func TestDoneGateArgs(t *testing.T) {
+	t.Parallel()
+	const fork, main, spec = "f0rk", "ma1n", "spec"
+	for _, c := range []struct {
+		name                       string
+		mergedOnto, origin, fs, cs string
+		want                       string
+	}{
+		{"on main, radius unmoved", main, main, "s1", "s1", "--affected"},
+		{"on the fork itself", fork, fork, "s1", "s2", "--affected"},
+		{"on main, radius moved", main, main, "s1", "s2", "--affected --base f0rk"},
+		{"on main, a digest unknown", main, main, "", "s1", "--affected --base f0rk"},
+		{"a train slot behind another, radius unmoved", spec, main, "s1", "s1", "--affected --base spec"},
+		{"a train slot behind another, radius moved", spec, main, "s1", "s2", "--affected --base f0rk"},
+		{"origin's main unread", spec, "", "s1", "s1", "--affected"},
+	} {
+		got := strings.Join(DoneGateArgs(fork, c.mergedOnto, c.origin, c.fs, c.cs)[1:], " ")
+		if got != c.want {
+			t.Errorf("%s: gate args %q, want %q", c.name, got, c.want)
 		}
 	}
 }

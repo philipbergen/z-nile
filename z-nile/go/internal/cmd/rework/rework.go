@@ -12,8 +12,10 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/statebus"
 	"znile/internal/store"
 )
 
@@ -70,8 +72,25 @@ func RefuseAgentFor(env guardutil.Env, cmdName, what, hint string) error {
 	return nil
 }
 
+// originBlobs is the set of file paths in a git ls-tree -r -z listing (submodules and trees aside).
+func originBlobs(listing string) map[string]bool {
+	out := make(map[string]bool)
+	for _, rec := range strings.Split(listing, "\x00") {
+		meta, path, ok := strings.Cut(rec, "\t")
+		if !ok || path == "" {
+			continue
+		}
+		if fields := strings.Fields(meta); len(fields) == 3 && fields[1] == "blob" {
+			out[path] = true
+		}
+	}
+	return out
+}
+
 // Run executes `zn rework ...` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, reworkValuedFlags)
 	if err := run(ctx, e, pos, opts); err != nil {
@@ -158,13 +177,31 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	}
 	roots := reg.Roots()
 
+	// One ls-tree of every folder the issue may live in, under every root, and one batched read of its document and
+	// guesses.md: the git processes do not grow with the roots or the issue's files (f0618 §4.2).
+	states := []store.State{store.StateActive, store.StateBacklog, store.StateDone}
+	listArgs := make([]string, 0, 6+len(roots)*len(states))
+	listArgs = append(listArgs, "ls-tree", "-r", "-z", "--full-tree", "origin/main", "--")
+	for _, r := range roots {
+		for _, st := range states {
+			listArgs = append(listArgs, store.DirFor(store.KindIssue, st, id, r)+"/")
+		}
+	}
+	onOrigin := map[string]bool{}
+	if len(roots) > 0 { // with no pathspec ls-tree would list the whole tree
+		listOut, listErr, listCode, lerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, listArgs...)
+		if lerr != nil || listCode != 0 {
+			return stateutil.EngineErr(fmt.Errorf("git ls-tree origin/main: %s", strings.TrimSpace(listErr)))
+		}
+		onOrigin = originBlobs(listOut)
+	}
 	itemDir := ""
 	itemRoot := ""
 	var itemState store.State
 	for _, r := range roots {
-		for _, st := range []store.State{store.StateActive, store.StateBacklog, store.StateDone} {
+		for _, st := range states {
 			d := store.DirFor(store.KindIssue, st, id, r)
-			if _, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "cat-file", "-e", fmt.Sprintf("origin/main:%s/%s.md", d, id)); err == nil && code == 0 {
+			if onOrigin[fmt.Sprintf("%s/%s.md", d, id)] {
 				itemDir, itemRoot, itemState = d, r, st
 				break
 			}
@@ -179,10 +216,21 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if itemState == store.StateDone {
 		return stateutil.CLIFailf("%s is done on origin/main: cannot rework a done issue", id)
 	}
-	originDoc, stderr, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", fmt.Sprintf("origin/main:%s/%s.md", itemDir, id))
-	if gerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git show origin/main:%s/%s.md: %s", itemDir, id, strings.TrimSpace(stderr)))
+	docPath := fmt.Sprintf("%s/%s.md", itemDir, id)
+	guessPath := itemDir + "/" + query.GuessesFile
+	want := []string{docPath}
+	if onOrigin[guessPath] {
+		want = append(want, guessPath)
 	}
+	originFiles, rerr := gitx.BatchReadEnv(ctx, e.RepoRoot, e.Environ, "origin/main", want)
+	if rerr != nil {
+		return stateutil.EngineErr(fmt.Errorf("git cat-file --batch origin/main:%s: %w", docPath, rerr))
+	}
+	originDocBytes, ok := originFiles[docPath]
+	if !ok {
+		return stateutil.EngineErr(fmt.Errorf("git cat-file --batch origin/main:%s: missing", docPath))
+	}
+	originDoc := string(originDocBytes)
 	if stateutil.ClosedDoc(originDoc) {
 		return stateutil.CLIFailf("%s is closed (won't do) on origin/main: cannot rework a closed issue", id)
 	}
@@ -191,8 +239,8 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 
 	originGuessText := ""
 	hasOriginGuess := false
-	if og, _, ogCode, ogErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", fmt.Sprintf("origin/main:%s/%s", itemDir, query.GuessesFile)); ogErr == nil && ogCode == 0 {
-		originGuessText = og
+	if og, ok := originFiles[guessPath]; ok {
+		originGuessText = string(og)
 		hasOriginGuess = true
 	}
 	layerGuessText := ""
@@ -205,12 +253,15 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 			topLayer := layers[len(layers)-1]
 			topLayerName = topLayer.Name
 			if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, topLayer); ok && tip != "" {
-				if lg, _, lgCode, lgErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", fmt.Sprintf("%s:%s/%s", tip, itemDir, query.GuessesFile)); lgErr == nil && lgCode == 0 {
-					layerGuessText = lg
-					hasLayerGuess = true
-				}
-				if la, _, laCode, laErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", fmt.Sprintf("%s:%s/%s", tip, itemDir, query.ApprovalFile)); laErr == nil && laCode == 0 {
-					layerAppWhen = stateutil.LastApprovalWhen(la)
+				// the layer's guesses.md and approval.md in one batched read; a layer whose files cannot be read has neither
+				if layerFiles, lerr := gitx.BatchReadEnv(ctx, e.RepoRoot, e.Environ, tip, []string{guessPath, itemDir + "/" + query.ApprovalFile}); lerr == nil {
+					if lg, ok := layerFiles[guessPath]; ok {
+						layerGuessText = string(lg)
+						hasLayerGuess = true
+					}
+					if la, ok := layerFiles[itemDir+"/"+query.ApprovalFile]; ok {
+						layerAppWhen = stateutil.LastApprovalWhen(string(la))
+					}
 				}
 			}
 		}
@@ -256,7 +307,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, true); err != nil {
 		return err
 	}
+	busRecs, _ := stateutil.ReadStatusOverlay(ctx, e.RepoRoot, e.Environ, true, false)
+	var reanchorDoc string
+	var reanchorOld statebus.StatusRecord
+	var needReanchor bool
 	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+		reanchorDoc = ""
+		needReanchor = false
 		doc := stateutil.DocPath(snap.Paths, id)
 		if doc == "" {
 			return nil, fmt.Errorf("%s is not on origin/main", id)
@@ -330,7 +387,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 			if werr != nil {
 				return nil, werr
 			}
-			if cli.EffectiveStatus(fm, "backlog") != "preparing" {
+			preBlob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, doc)
+			eff, _, overlaid := stateutil.EffectiveStatusOverlayFor(fm, "backlog", preBlob, busRecs, id)
+			if overlaid && eff == "preparing" {
+				reanchorDoc = doc
+				reanchorOld = busRecs[id]
+				needReanchor = true
+			} else if eff != "preparing" {
 				stamp, serr := cli.CryptoStamp("new")
 				if serr != nil {
 					return nil, serr
@@ -344,7 +407,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		}
 		return changes, nil
 	}
-	_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
+	res, perr := stateutil.PublishCommit(ctx, e, build, func() string {
 		return fmt.Sprintf("tracker: rework %s %s W%d", id, stage, chosenN)
 	}, publish.Options{
 		Guard: stateutil.GuardOptions(nil),
@@ -352,6 +415,28 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	})
 	if perr != nil {
 		return stateutil.CLIFail(perr.Error())
+	}
+	if needReanchor && reanchorDoc != "" && res.SHA != "" {
+		if newBlobOut, _, bcode, berr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "--quiet", res.SHA+":"+reanchorDoc); berr == nil && bcode == 0 {
+			newBlob := strings.TrimSpace(newBlobOut)
+			if newBlob != "" {
+				bus := stateutil.NewBus(e)
+				_, _ = bus.MutateStatusCAS(ctx, true, func(cur map[string]statebus.StatusRecord) (map[string]statebus.StatusRecord, string, error) {
+					next := make(map[string]statebus.StatusRecord, len(cur)+1)
+					for k, v := range cur {
+						next[k] = v
+					}
+					rec := reanchorOld
+					if existing, ok := cur[id]; ok {
+						rec = existing
+					}
+					rec.BaseDocBlob = newBlob
+					rec.UpdatedAt = float64(time.Now().UnixMilli()) / 1000.0
+					next[id] = rec
+					return next, fmt.Sprintf("tracker: rework %s re-anchor preparing claim", id), nil
+				})
+			}
+		}
 	}
 	if inMain, merr := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ); merr == nil && inMain {
 		_, _ = stateutil.PullMain(ctx, e)

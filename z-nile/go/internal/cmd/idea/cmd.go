@@ -16,7 +16,9 @@ import (
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/modelstep"
+	"znile/internal/plumbing"
 	"znile/internal/store"
 )
 
@@ -37,11 +39,15 @@ type stage struct {
 	settings guardutil.Settings
 	checking func() bool
 	calls    int
+	base     string // where the ticket's files are: the checkout, or its stage (f0618)
+	staged   bool
 }
 
 // Run drafts ticket <id>'s idea, has it challenged for up to [rounds] idea rounds and writes the ticket and its review files,
 // all of them or none.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	if err := run(ctx, e, args); err != nil {
 		return stateutil.WriteErr(e.Stderr, "idea", err)
@@ -50,14 +56,33 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 }
 
 func run(ctx context.Context, env guardutil.Env, args []string) error {
-	pos, opts := cli.ParseFlags(args, nil)
-	if err := cli.RefuseInMainCheckout(ctx, env.RepoRoot, env.Environ, "idea", "", ""); err != nil {
+	pos, opts := cli.ParseFlags(args, map[string]bool{"--stage": false})
+	if len(pos) == 0 || !issueRe.MatchString(pos[0]) {
+		return stateutil.CLIFail("usage: idea <id> [--text <rough>] [--cli <name>] [--stage]")
+	}
+	s := &stage{ctx: ctx, env: env, id: pos[0], base: env.RepoRoot}
+	// f0618: in the main checkout (or with a stage named) the idea is written into the ticket's stage, never the
+	// checkout; a capture worktree keeps writing in place.
+	st, found, err := stateutil.FindStaged(ctx, env, s.id)
+	if err != nil {
+		return err
+	}
+	if !found && (len(opts["--stage"]) > 0 || stateutil.InMain(ctx, env)) {
+		main, merr := stateutil.StageMain(ctx, env)
+		if merr != nil {
+			return merr
+		}
+		meta, dir, oerr := plumbing.EnsureStage(ctx, main, env.Environ, plumbing.KindCapture, s.id)
+		if oerr != nil {
+			return stateutil.CLIFail(oerr.Error())
+		}
+		st, found = stateutil.Staged{Meta: meta, Dir: dir, Main: main}, true
+	}
+	if found {
+		s.base, s.staged = st.Dir, true
+	} else if err := cli.RefuseInMainCheckout(ctx, env.RepoRoot, env.Environ, "idea", "", ""); err != nil {
 		return stateutil.CLIFail(err.Error())
 	}
-	if len(pos) == 0 || !issueRe.MatchString(pos[0]) {
-		return stateutil.CLIFail("usage: idea <id> [--text <rough>] [--cli <name>]")
-	}
-	s := &stage{ctx: ctx, env: env, id: pos[0]}
 	doc, err := s.load()
 	if err != nil {
 		return err
@@ -82,6 +107,9 @@ func (s *stage) load() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if s.staged {
+		tracker = store.NewTracker(s.base, tracker.Registry)
+	}
 	item, err := tracker.Find(s.id)
 	if err != nil {
 		return "", err
@@ -100,7 +128,7 @@ func (s *stage) load() (string, error) {
 	return string(text), nil
 }
 
-func (s *stage) at(rel string) string { return filepath.Join(s.env.RepoRoot, filepath.FromSlash(rel)) }
+func (s *stage) at(rel string) string { return filepath.Join(s.base, filepath.FromSlash(rel)) }
 
 // models settles the one CLI that runs the stage: --cli, then ZN_CLI, then, where .models.toml still names roles, the idea
 // role's own. A CLI that cannot deliver an activity is an error, never a move to another.
@@ -332,6 +360,10 @@ func (s *stage) write(doc, rough string) error {
 		verdict = "nil"
 	}
 	fmt.Fprintf(s.env.Stdout, "idea: calls %d\n", s.calls)
+	if s.staged {
+		fmt.Fprintf(s.env.Stdout, "idea: verdict %s; written in its stage: land them with ./zn land --capture %s before ./zn status %s preparing\n", verdict, s.id, s.id)
+		return nil
+	}
 	fmt.Fprintf(s.env.Stdout, "idea: verdict %s; commit these and push them to origin/main before ./zn status %s preparing\n", verdict, s.id)
 	return nil
 }

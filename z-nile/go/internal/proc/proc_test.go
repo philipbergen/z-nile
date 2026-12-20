@@ -18,6 +18,7 @@ import (
 )
 
 func TestTimingFormatAndWrite(t *testing.T) {
+	t.Parallel()
 	tm := proc.Timing{Wall: 1250 * time.Millisecond, CPU: 50 * time.Millisecond}
 	if got := tm.Format(); got != "wall=1.250 cpu=0.050" {
 		t.Fatalf("Format() = %q", got)
@@ -36,7 +37,28 @@ func TestTimingFormatAndWrite(t *testing.T) {
 	}
 }
 
+// f0619 (final-review-001 F2): NoDeadlineEnv adds no ZN_BOUNDED_DEADLINE, and keeps one the given environment carries.
+func TestRunBoundedNoDeadlineEnv(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		env  []string
+		want string
+	}{
+		{[]string{"PATH=" + os.Getenv("PATH")}, "none"},
+		{[]string{"PATH=" + os.Getenv("PATH"), "ZN_BOUNDED_DEADLINE=42"}, "42"},
+	} {
+		var out bytes.Buffer
+		res, err := proc.RunBounded(context.Background(), "sh", []string{"-c", "echo ${ZN_BOUNDED_DEADLINE:-none}"}, proc.RunOptions{
+			Env: c.env, Stdout: &out, Timeout: 5 * time.Second, NoDeadlineEnv: true,
+		})
+		if err != nil || res.ExitCode != 0 || strings.TrimSpace(out.String()) != c.want {
+			t.Errorf("env %v: got %q (%+v, %v), want %q", c.env, out.String(), res, err, c.want)
+		}
+	}
+}
+
 func TestRunBoundedNormalAndErrors(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	res, err := proc.RunBounded(context.Background(), "sh", []string{"-c", "echo $ZN_BOUNDED_DEADLINE; exit 0"}, proc.RunOptions{
 		Stdout:  &out,
@@ -75,23 +97,37 @@ func TestRunBoundedNormalAndErrors(t *testing.T) {
 }
 
 func TestRunBoundedTimeoutStarterGoneAndContextCancel(t *testing.T) {
-	// Timeout with TERM trap -> grace -> KILL -> exit 124
-	pidFile := filepath.Join(t.TempDir(), "gc.pid")
-	t0 := time.Now()
-	resTO, err := proc.RunBounded(context.Background(), "sh", []string{
-		"-c", `trap '' TERM; sleep 30 & echo $! > "$1"; wait`, "sh", pidFile,
-	}, proc.RunOptions{
-		Timeout: 200 * time.Millisecond,
-		Grace:   250 * time.Millisecond,
-	})
-	elapsed := time.Since(t0)
-	if err != nil {
-		t.Fatalf("timeout err: %v", err)
+	t.Parallel()
+	// Timeout with TERM trap -> grace -> KILL -> exit 124. The script writes its pid file only after its trap is set; a
+	// TERM that came before the shell set it (a loaded machine can take longer than the timeout to start sh) proves
+	// nothing about the grace, so that run alone is made again with a longer timeout.
+	const grace = 250 * time.Millisecond
+	var (
+		resTO   proc.RunResult
+		elapsed time.Duration
+		pidFile string
+		timeout time.Duration
+	)
+	for _, timeout = range []time.Duration{200 * time.Millisecond, time.Second, 3 * time.Second} {
+		pidFile = filepath.Join(t.TempDir(), "gc.pid")
+		t0 := time.Now()
+		var err error
+		resTO, err = proc.RunBounded(context.Background(), "sh", []string{
+			"-c", `trap '' TERM; sleep 30 & echo $! > "$1"; wait`, "sh", pidFile,
+		}, proc.RunOptions{Timeout: timeout, Grace: grace})
+		elapsed = time.Since(t0)
+		if err != nil {
+			t.Fatalf("timeout err: %v", err)
+		}
+		if _, serr := os.Stat(pidFile); serr == nil || resTO.Killed {
+			break
+		}
+		t.Logf("TERM came at %v before sh set its trap (%+v); again with a longer timeout", timeout, resTO)
 	}
 	if resTO.ExitCode != proc.ExitTimeout || !resTO.TimedOut || !resTO.Killed {
 		t.Fatalf("timeout res = %+v", resTO)
 	}
-	if elapsed < 400*time.Millisecond {
+	if elapsed < timeout+grace-50*time.Millisecond {
 		t.Fatalf("returned too early (%v), grace skipped", elapsed)
 	}
 	if b, rerr := os.ReadFile(pidFile); rerr == nil {
@@ -136,6 +172,7 @@ func TestRunBoundedTimeoutStarterGoneAndContextCancel(t *testing.T) {
 }
 
 func TestAcquireLockContentionReleaseAndValidation(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	lockPath := filepath.Join(dir, "q.lock")
 

@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/idutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -28,6 +29,8 @@ var legacyRe = regexp.MustCompile(`^([fdcR]\d{4})-(.+)\.md$`)
 // Run converts every project's documents. It scans the folders itself: the store refuses the layout it is here to mend. It exits 1 when
 // a document is left for a person.
 func Run(ctx context.Context, env guardutil.Env, _ []string, _ Deps) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	e := env.Normalized()
 	ctx, cancel := context.WithTimeout(ctx, idutil.Limit)
 	defer cancel()

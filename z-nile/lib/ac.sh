@@ -52,6 +52,7 @@ export ZN_ROOT
 # sentinel is written. Only that last write may fail without refusing, and only inside the runner's jail: fence.sh's
 # pickman_home_fence decides, by the jail's markers, never by the failure.
 _ac_rel=${_ac_script#"$ZN_ROOT/"}
+[[ $_ac_rel == .cache/plumbing/*/* ]] && _ac_rel=${_ac_rel#.cache/plumbing/*/} # f0618: a staged check.sh resolves its home as the tracked one
 _ac_home=
 if _ac_projects=$("$ZN_ROOT/zn" roots --projects); then
   # process substitution, not a here-string: bash writes a here-string to a temp file, which a jail may refuse
@@ -71,6 +72,12 @@ if [[ -z $_ac_home ]]; then
 fi
 cd "$_ac_home" || exit 1
 export PATH="$HOME/.rokit/bin:$PATH"
+# A check does not depend on which AI CLI runs it, nor inherit a staged step's stage (fence.luau's CLI_VARS and the
+# stage pair of its STEP_VARS; R0340 final-review-001 F6): with an agy session's transcript names a ./zn in a fixture
+# read that session's model and refused. The agent markers (ANTIGRAVITY_AGENT, CLAUDECODE) stay, so an approval a check
+# reaches still refuses an agent.
+unset CLAUDE_CODE_SESSION_ID KIMI_SESSION_ID GROK_SESSION_ID ANTIGRAVITY_CONVERSATION_ID ANTIGRAVITY_APP_DATA_DIR \
+  ZN_CLI ZN_DISPATCH_CLI ZN_ACCOUNT ZN_STAGE_DIR ZN_STAGE_ROOT
 _ac_proof_key=
 _ac_proof_head=
 _ac_proof_blast=

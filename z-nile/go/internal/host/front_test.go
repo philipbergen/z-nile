@@ -275,6 +275,7 @@ func TestLocateRefusesAndChangesNothing(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			f := newFrontFixture(t)
 			c.break_(t, f)
 			hb, tb := hostTree(t, f.host), tree(t, f.tracker_())
@@ -419,6 +420,7 @@ func TestPrepareRefusesWhatItCannotOverwrite(t *testing.T) {
 func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 	t.Parallel()
 	t.Run("symlinked .trackers refused even beside z-nile engine", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, "z-nile", "go", "cmd", "zn"), 0o755)
 		os.WriteFile(filepath.Join(f.host, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
@@ -433,6 +435,7 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		refusal(t, err, ReasonTrackerLink, ".trackers")
 	})
 	t.Run("untrusted host without engine and tracked registry is refused", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
 		os.WriteFile(filepath.Join(f.host, ".trackers", "pickman", "x.md"), []byte("x"), 0o644)
@@ -441,6 +444,7 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		refusal(t, err, ReasonHost, ".trackers")
 	})
 	t.Run("host with engine but untracked projects.toml is refused", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
 		os.MkdirAll(filepath.Join(f.host, "z-nile", "go", "cmd", "zn"), 0o755)
@@ -450,6 +454,7 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		refusal(t, err, ReasonNotClone, ".trackers")
 	})
 	t.Run("host with tracked projects.toml but no engine is refused", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
 		os.MkdirAll(filepath.Join(f.host, "z-nile"), 0o755)
@@ -459,6 +464,7 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		refusal(t, err, ReasonNotClone, ".trackers")
 	})
 	t.Run("valid in-repo z-nile repo with .trackers returns nil", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
 		os.MkdirAll(filepath.Join(f.host, "z-nile", "go", "cmd", "zn"), 0o755)
@@ -471,6 +477,7 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		}
 	})
 	t.Run("valid in-repo z-nile repo with settings.toml and next returns nil", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", "__root__", "issues"), 0o755)
 		os.MkdirAll(filepath.Join(f.host, "z-nile"), 0o755)
@@ -492,6 +499,7 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		return f
 	}
 	t.Run("registry and next without settings.toml or engine returns nil", func(t *testing.T) {
+		t.Parallel()
 		f := inRepoWithoutEngine(t)
 		tr, err := Locate(f.host)
 		if err != nil || tr != nil {
@@ -515,6 +523,7 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		},
 	} {
 		t.Run("without an engine, "+name+" is refused", func(t *testing.T) {
+			t.Parallel()
 			f := inRepoWithoutEngine(t)
 			if err := change(f); err != nil {
 				t.Fatal(err)
@@ -524,6 +533,7 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		})
 	}
 	t.Run("symlinked settings.toml without engine is refused", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers"), 0o755)
 		os.MkdirAll(filepath.Join(f.host, "z-nile"), 0o755)
@@ -538,6 +548,7 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		refusal(t, err, ReasonNotClone, ".trackers")
 	})
 	t.Run("external .trackers/.git beside z-nile engine is not treated as in-repo", func(t *testing.T) {
+		t.Parallel()
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers", ".git"), 0o755)
 		os.MkdirAll(filepath.Join(f.host, "z-nile", "go", "cmd", "zn"), 0o755)
@@ -647,6 +658,7 @@ func runHostSubprocess(t *testing.T, op, dir, stubDir string, extraEnv []string)
 	return string(out), err
 }
 
+// serial: a subprocess helper that other tests start
 func TestHostSubprocessHelper(t *testing.T) {
 	op := os.Getenv("ZN_HOST_SUBTEST")
 	if op == "" {

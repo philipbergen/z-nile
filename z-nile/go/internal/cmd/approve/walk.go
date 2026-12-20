@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/livefacts"
 	"znile/internal/cmd/rework"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -104,11 +105,15 @@ func (c *command) within(top string, vars ...string) guardutil.Env {
 
 // Run executes `zn approve ...` in env and returns the exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	return RunWithOptions(ctx, env, args, Options{})
 }
 
 // RunWithOptions is Run with parts of its world replaced.
 func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts Options) int {
+	ctx, end := gitx.StartSession(ctx) // one Reader per repository for the command's reads (f0643 R18)
+	defer end()
 	env = env.Normalized()
 	if env.Environ == nil {
 		env.Environ = os.Environ()
@@ -333,6 +338,9 @@ func newRun(root, scope string, g *gathered) (string, error) {
 func (c *command) writeRun(mainRoot, scope string) (run string, g *gathered, err error) {
 	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
 		c.fetchMain()
+		if qr, qerr := newReader(c.ctx, c.env); qerr == nil && qr.needsOriginFetch() {
+			_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin")
+		}
 	}
 	root := ""
 	if scope == "" {

@@ -17,11 +17,55 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/skills"
+	"znile/internal/gitx"
 	"znile/internal/proc"
 )
 
 // GoMinMinor is the minimum Go 1.x minor version required for the optional live layer.
 const GoMinMinor = 24
+
+// GitMinMajor and GitMinMinor are the oldest git the worktree-free tracker transitions run on (git merge-tree
+// --write-tree, f0618).
+const (
+	GitMinMajor = 2
+	GitMinMinor = 38
+)
+
+var gitVerRe = regexp.MustCompile(`^\s*git version (\d+)\.(\d+)`)
+
+// ParseGitVersion reads the major and minor of a `git --version` line (`git version 2.50.1 (Apple Git-155)`,
+// `git version 2.38.0.windows.1`); ok is false when the text is no such line.
+func ParseGitVersion(version string) (int, int, bool) {
+	m := gitVerRe.FindStringSubmatch(version)
+	if m == nil {
+		return 0, 0, false
+	}
+	major, err1 := strconv.Atoi(m[1])
+	minor, err2 := strconv.Atoi(m[2])
+	if err1 != nil || err2 != nil {
+		return 0, 0, false
+	}
+	return major, minor, true
+}
+
+// gitCheck is doctor's prereq:git: git on PATH and, when its version was read, at least GitMinMajor.GitMinMinor.
+func gitCheck(gitBin, version string) CheckResult {
+	if gitBin == "" {
+		return CheckResult{Name: "prereq:git", Status: "fail", Detail: "git not found on PATH"}
+	}
+	if version == "" {
+		return CheckResult{Name: "prereq:git", Status: "ok", Detail: gitBin}
+	}
+	major, minor, ok := ParseGitVersion(version)
+	if !ok {
+		return CheckResult{Name: "prereq:git", Status: "ok", Detail: gitBin + " (version not read: " + strings.TrimSpace(version) + ")"}
+	}
+	if major < GitMinMajor || major == GitMinMajor && minor < GitMinMinor {
+		text := strings.TrimSpace(strings.SplitN(strings.TrimSpace(version), " (", 2)[0])
+		return CheckResult{Name: "prereq:git", Status: "fail", Detail: fmt.Sprintf("%s is older than %d.%d, which worktree-free tracker transitions need (git merge-tree --merge-base): see SETUP.md", text, GitMinMajor, GitMinMinor)}
+	}
+	return CheckResult{Name: "prereq:git", Status: "ok", Detail: gitBin}
+}
 
 // AllowedVerifierTools lists the read-only and command tools permitted in .agents/agents/verifier.md.
 var AllowedVerifierTools = map[string]bool{
@@ -87,6 +131,7 @@ type Input struct {
 	ParityInput
 	Bins         map[string]string
 	GoVersion    string
+	GitVersion   string
 	RokitToml    string
 	HasRokitToml bool
 	ModelsLayers []guardutil.ModelsLayer
@@ -506,11 +551,7 @@ func EvaluateParity(input ParityInput) Report {
 func Evaluate(input Input) Report {
 	checks := make([]CheckResult, 0, 8)
 
-	if gitBin := input.Bins["git"]; gitBin != "" {
-		checks = append(checks, CheckResult{Name: "prereq:git", Status: "ok", Detail: gitBin})
-	} else {
-		checks = append(checks, CheckResult{Name: "prereq:git", Status: "fail", Detail: "git not found on PATH"})
-	}
+	checks = append(checks, gitCheck(input.Bins["git"], input.GitVersion))
 
 	if ghBin := input.Bins["gh"]; ghBin != "" {
 		checks = append(checks, CheckResult{Name: "prereq:gh", Status: "ok", Detail: ghBin})
@@ -915,6 +956,20 @@ func collect(ctx context.Context, root string, env []string) Input {
 		}
 	}
 
+	gitVersion := ""
+	if gitBin := bins["git"]; gitBin != "" {
+		var outBuf bytes.Buffer
+		res, err := proc.RunBounded(ctx, gitBin, []string{"--version"}, proc.RunOptions{
+			Dir:     root,
+			Env:     env,
+			Stdout:  &outBuf,
+			Timeout: 15 * time.Second,
+		})
+		if err == nil && res.ExitCode == 0 {
+			gitVersion = strings.TrimSpace(outBuf.String())
+		}
+	}
+
 	parity := collectParityWithScripts(ctx, root, env, hookScriptsPresent)
 	layers, modelsErrObj := guardutil.WalkLayers(root, ".")
 	modelsErr := ""
@@ -927,6 +982,7 @@ func collect(ctx context.Context, root string, env []string) Input {
 		ParityInput:  parity,
 		Bins:         bins,
 		GoVersion:    goVersion,
+		GitVersion:   gitVersion,
 		RokitToml:    rokitToml,
 		HasRokitToml: hasRokit,
 		ModelsLayers: layers,
@@ -1007,6 +1063,8 @@ func collectModels(ctx context.Context, root string, env []string, guard func(st
 
 // Run executes `./zn doctor [--parity] [--models]` and returns its exit code.
 func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts query.Options) int {
+	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
+	defer endSession()
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."
