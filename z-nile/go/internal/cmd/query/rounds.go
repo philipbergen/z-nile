@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"znile/internal/cmd/cli"
@@ -204,6 +204,14 @@ func ItemRiskLevel(dir string, tracker *store.Tracker, item *store.Item) (string
 // StepFor returns the step that item's reviews of a kind stand at, and the latest round, with the item's files read under dir. limitsOf gives
 // the rounds allowed in the item's folder. A bad risk: is an error.
 func StepFor(dir string, tracker *store.Tracker, item *store.Item, kind string, limitsOf func(itemDir string) (RoundLimits, error)) (RoundStep, *RoundInfo, error) {
+	return StepForSince(dir, tracker, item, kind, 1, limitsOf)
+}
+
+// StepForSince evaluates StepFor considering only rounds >= minRound and rebasing the round cap to start at minRound (F2).
+func StepForSince(dir string, tracker *store.Tracker, item *store.Item, kind string, minRound int, limitsOf func(itemDir string) (RoundLimits, error)) (RoundStep, *RoundInfo, error) {
+	if minRound < 1 {
+		minRound = 1
+	}
 	level, err := ItemRiskLevel(dir, tracker, item)
 	if err != nil {
 		return RoundStep{}, nil, err
@@ -222,13 +230,26 @@ func StepFor(dir string, tracker *store.Tracker, item *store.Item, kind string, 
 	}
 	files := make(map[string]string)
 	for _, prefix := range roundKinds[kind] {
-		maps.Copy(files, FilesWith(filepath.Join(dir, filepath.FromSlash(item.Dir)), prefix))
+		for name, text := range FilesWith(filepath.Join(dir, filepath.FromSlash(item.Dir)), prefix) {
+			if minRound > 1 {
+				if digits, md := strings.CutSuffix(strings.TrimPrefix(name, prefix), ".md"); md {
+					if n, nerr := strconv.Atoi(digits); nerr == nil && n < minRound {
+						continue
+					}
+				}
+			}
+			files[name] = text
+		}
 	}
 	latest := LatestRound(files, kind, doc, func(issueID string) bool {
 		found, err := tracker.Find(issueID)
 		return err == nil && found != nil && found.Kind == store.KindIssue && found.State == store.StateBacklog
 	})
-	return NextRoundStep(latest, most), latest, nil
+	step := NextRoundStep(latest, most+(minRound-1))
+	if latest == nil && step.Number < minRound {
+		step.Number = minRound
+	}
+	return step, latest, nil
 }
 
 // FilesWith returns the files of dir whose names start with prefix, name -> text.
@@ -285,6 +306,22 @@ func RunRounds(ctx context.Context, pos []string, flagOpts map[string][]string, 
 		return engineErr(err)
 	}
 	line := strings.TrimRight(FormatRoundLine(id, kind, step, latest), " \t\r\n")
+	if kind == "code" && item.Kind == store.KindIssue && item.State == store.StateActive && step.Kind == "file" {
+		if raw, rerr := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(item.Doc))); rerr == nil {
+			fm := cli.LenientFront(string(raw))
+			if fm["risk"] == "risky" && fm["raft"] != "" {
+				if raftItem, ferr := tracker.Find(fm["raft"]); ferr == nil && raftItem != nil {
+					if rRaw, rrErr := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(raftItem.Doc))); rrErr == nil && cli.LenientFront(string(rRaw))["layers"] == "reviewed" {
+						if latest == nil {
+							line = fmt.Sprintf("%s code: no per-layer review yet; run code review round 1 of at most %d", id, step.Max)
+						} else {
+							line = fmt.Sprintf("%s code: round %d answered; run code review round %d of at most %d", id, latest.Number, step.Number, step.Max)
+						}
+					}
+				}
+			}
+		}
+	}
 	fmt.Fprintln(opts.Stdout, line)
 	return nil
 }

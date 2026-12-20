@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/store"
@@ -39,6 +40,25 @@ func RunMembers(_ context.Context, pos []string, opts Options) error {
 	members, err := tracker.Members(pos[0])
 	if err != nil {
 		return engineErr(err)
+	}
+	if raw := strings.TrimSpace(cli.EnvLookup(opts.Env, "ZN_BIND_MEMBERS")); raw != "" {
+		byID := make(map[string]store.Item, len(members))
+		for _, m := range members {
+			byID[m.ID] = m
+		}
+		filtered := make([]store.Item, 0)
+		for _, part := range strings.Split(raw, ",") {
+			id := strings.TrimSpace(part)
+			if id == "" {
+				continue
+			}
+			m, ok := byID[id]
+			if !ok {
+				return cliFail(fmt.Sprintf("ZN_BIND_MEMBERS: %s is not a member of %s", id, pos[0]))
+			}
+			filtered = append(filtered, m)
+		}
+		members = filtered
 	}
 	for _, m := range members {
 		fmt.Fprintln(opts.Stdout, cli.CallerPath(opts.Dir, opts.Env, m.Dir))

@@ -27,5 +27,5 @@ func finishBound(ctx context.Context, e guardutil.Env, tracker *store.Tracker, i
 		return true, err
 	}
 	raft := store.Item{ID: id, Kind: store.KindRaft, State: store.StateDone, Root: root, Dir: store.DirFor(store.KindRaft, store.StateDone, id, root)}
-	return true, afterLanding(ctx, e, tracker, raft, false, "already bound on main as "+sha)
+	return true, afterLanding(ctx, e, tracker, raft, false, false, "already bound on main as "+sha)
 }

@@ -343,10 +343,17 @@ func (r *runner) settleRebase(went gitExecResult, maxStops int) (gitExecResult, 
 		if went.ok || !r.rebaseOn() {
 			break
 		}
-		settled, reason := deliveryutil.SettleRebaseStop(r.ctx, r.e)
-		if !settled {
+		settled, reason := deliveryutil.TakeDerivedSpend(r.ctx, r.e, stateutil.IsRecordPath)
+		if !settled && reason != "" {
 			stoppedWhy = reason
 			break
+		}
+		if !settled {
+			settled, reason = deliveryutil.SettleRebaseStop(r.ctx, r.e)
+			if !settled {
+				stoppedWhy = reason
+				break
+			}
 		}
 		stdout, stderr, code, err := cli.GitRun(r.ctx, r.e.RepoRoot, contEnv, "-c", "core.editor=true", "-c", "rerere.enabled=false", "rebase", "--continue")
 		went = gitExecResult{ok: err == nil && code == 0, stdout: stdout, stderr: stderr}
@@ -463,11 +470,18 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 		return nil
 	}
 
+	prevLanded := false
 	for _, layer := range layers {
+		if guardutil.Landed(r.ctx, r.e.RepoRoot, r.e.Environ, r.tracker, layer.Issue) {
+			prevLanded = true
+			below = baseTip
+			continue
+		}
 		onto := below
-		if layer.Position == 1 {
+		if layer.Position == 1 || prevLanded {
 			onto = baseTip
 		}
+		prevLanded = false
 		localSHA, hasLocal := guardutil.SHAOf(r.ctx, r.e.RepoRoot, r.e.Environ, "refs/heads/"+layer.Name)
 		originSHA, hasOrigin := guardutil.SHAOf(r.ctx, r.e.RepoRoot, r.e.Environ, "refs/remotes/origin/"+layer.Name)
 		facts := Facts{
@@ -657,6 +671,7 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 		return err
 	}
 	if rebased || pushedAny {
+		deliveryutil.RefreshPRBodies(r.ctx, r.e, r.tracker, raft)
 		fields := map[string]any{"raft": raft.ID}
 		if p, ok := r.tracker.Registry.ProjectOf(raft.Root); ok && p.Name != "" {
 			fields["project"] = p.Name

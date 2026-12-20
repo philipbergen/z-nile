@@ -423,3 +423,31 @@ func TestApplyDispatchOutcomesAndStatus(t *testing.T) {
 		t.Errorf("R0013 with outcome=ok must stay unchanged: %q", lines[3])
 	}
 }
+
+func TestForRaftLanding2RebasedFinalMax(t *testing.T) {
+	t.Parallel()
+	base := RaftFact{
+		ID:         "R0010",
+		Where:      "active",
+		Marked:     true,
+		TraceName:  "trace-002.md",
+		Issues:     []string{"c0010", "c0020"},
+		Layers:     []LayerFact{{Position: 1, Issue: "c0010", Landed: true}, {Position: 2, Issue: "c0020", Name: "R0010/2/c0020", Commits: 1, Finished: true}},
+		Stacked:    true,
+		Trace:      true,
+		FinalRound: 2,
+		FinalMax:   3,
+	}
+	open := base
+	open.FinalReview = "open"
+	dOpen := ForRaft(open, nil)
+	if strings.Contains(dOpen.Why, "the last:") || !strings.Contains(dOpen.Why, "final-review-002.md") {
+		t.Errorf("open landing 2 round 1 (2 of 3) must not warn lastRound: %q", dOpen.Why)
+	}
+	due := base
+	due.FinalReview = "due"
+	dDue := ForRaft(due, nil)
+	if !strings.Contains(dDue.Why, "round 3 of at most 3") {
+		t.Errorf("due landing 2 round 2 must say 'round 3 of at most 3': %q", dDue.Why)
+	}
+}

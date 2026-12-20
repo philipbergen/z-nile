@@ -167,6 +167,10 @@ func run(ctx context.Context, env guardutil.Env, args []string) (int, error) {
 	files := slices.Clone(o.files)
 	if o.all || len(files) == 0 {
 		files = collect(home)
+	} else {
+		for i, f := range files {
+			files[i] = normalizeSpecArg(env.RepoRoot, home, f)
+		}
 	}
 	slowSet := map[string]bool{}
 	if o.project == "z-nile" {
@@ -179,11 +183,70 @@ func run(ctx context.Context, env guardutil.Env, args []string) (int, error) {
 	if len(files) == 0 {
 		return 0, record(env, o.out, prefix, files, nil)
 	}
+	var savedOutDir map[string][]byte
+	outDir := ""
+	if o.out != "" {
+		outAbs := o.out
+		if !filepath.IsAbs(outAbs) {
+			outAbs = filepath.Join(env.RepoRoot, env.RelCwd, outAbs)
+		}
+		outDir = filepath.Dir(filepath.Clean(outAbs))
+		cacheDir := filepath.Join(filepath.Clean(home), ".cache")
+		if strings.HasPrefix(outDir, cacheDir+string(filepath.Separator)) {
+			if st, serr := os.Lstat(outDir); serr == nil && st.Mode()&os.ModeSymlink != 0 {
+				return 1, fmt.Errorf("specs: refusing symlinked --out directory %s", outDir)
+			}
+			savedOutDir = snapshotRegularFiles(outDir)
+		}
+	}
 	records, code, err := runSpecs(ctx, env, home, files)
 	if err != nil || code != 0 {
 		return code, err
 	}
+	if len(savedOutDir) > 0 && outDir != "" {
+		if rerr := restoreMissingFiles(outDir, savedOutDir); rerr != nil {
+			return 1, rerr
+		}
+	}
 	return 0, record(env, o.out, prefix, files, records)
+}
+
+func snapshotRegularFiles(dir string) map[string][]byte {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	out := make(map[string][]byte, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		if data, rerr := os.ReadFile(filepath.Join(dir, entry.Name())); rerr == nil {
+			out[entry.Name()] = data
+		}
+	}
+	return out
+}
+
+func restoreMissingFiles(dir string, saved map[string][]byte) error {
+	if st, err := os.Lstat(dir); err == nil {
+		if st.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("specs: refusing symlinked --out directory %s", dir)
+		}
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("specs: recreate %s: %w", dir, err)
+	}
+	for name, data := range saved {
+		p := filepath.Join(dir, name)
+		if _, err := os.Lstat(p); os.IsNotExist(err) {
+			if err := fsx.ReplaceFile(p, data, 0o644); err != nil {
+				return fmt.Errorf("specs: restore %s: %w", p, err)
+			}
+		}
+	}
+	return nil
 }
 
 // collect is every spec file under home's tests, relative to home.
@@ -300,7 +363,35 @@ func record(env guardutil.Env, out, prefix string, files []string, records map[s
 			}
 		}
 	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
 	return fsx.ReplaceFile(out, []byte(trace.RenderResults(recorded)), 0o644)
+}
+
+// normalizeSpecArg turns an absolute spec path inside repoRoot into the home-relative slash path tests/run.luau reports.
+func normalizeSpecArg(repoRoot, home, f string) string {
+	if !filepath.IsAbs(f) {
+		return f
+	}
+	cleanF := filepath.Clean(f)
+	cleanRoot := filepath.Clean(repoRoot)
+	cleanHome := filepath.Clean(home)
+	if phys, err := filepath.EvalSymlinks(cleanF); err == nil {
+		cleanF = phys
+	}
+	if phys, err := filepath.EvalSymlinks(cleanRoot); err == nil {
+		cleanRoot = phys
+	}
+	if phys, err := filepath.EvalSymlinks(cleanHome); err == nil {
+		cleanHome = phys
+	}
+	if cleanF == cleanRoot || strings.HasPrefix(cleanF, cleanRoot+string(filepath.Separator)) {
+		if rel, err := filepath.Rel(cleanHome, cleanF); err == nil {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return f
 }
 
 // normalizeRel applies the "." and ".." segments of a relative path; a ".." that climbs above the start is kept.

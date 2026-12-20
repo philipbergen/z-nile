@@ -177,8 +177,11 @@ func TestSteps(t *testing.T) {
 	if _, err := ScriptArgv("z-run", "R0010", nil); err == nil {
 		t.Error("a model step has no command")
 	}
-	if _, err := PhaseOf(review, "code"); err == nil || !strings.Contains(err.Error(), "no mode code") {
+	if _, err := PhaseOf(review, "bogus"); err == nil || !strings.Contains(err.Error(), "no mode bogus") {
 		t.Errorf("an unknown mode: %v", err)
+	}
+	if phase, err := PhaseOf(review, "code"); err != nil || phase != "code-review" {
+		t.Errorf("code mode phase = (%q, %v), want (\"code-review\", nil)", phase, err)
 	}
 	if lessons, _ := LessonsOf("z-code", ""); lessons != "build" {
 		t.Errorf("z-code reads the %s lessons", lessons)
@@ -366,5 +369,27 @@ func TestAwaitingOutcomesAndMovedNothing(t *testing.T) {
 	span := p[i:j]
 	if strings.Contains(span, "\n") || !strings.Contains(span, "awaiting-approval") || !strings.Contains(span, "awaiting-land") {
 		t.Errorf("invalid prompt span: %q", span)
+	}
+}
+
+func TestFinalPromptTraceFileAndMarked(t *testing.T) {
+	t.Parallel()
+	marked := Prompt(PromptInput{Step: "zz-review", Mode: "final", ID: "R0010", Marked: true, Through: "c0010", SkillPath: "z-nile/skills/zz-review/SKILL.md", Worktree: "/w", StateDir: "/s"})
+	if !strings.Contains(marked, "--through c0010 --check --file /s/trace.md") || !strings.Contains(marked, "`trace-NNN.md`") {
+		t.Errorf("marked final prompt unexpected: %q", marked)
+	}
+	unmarked := Prompt(PromptInput{Step: "zz-review", Mode: "final", ID: "R0010", Marked: false, SkillPath: "z-nile/skills/zz-review/SKILL.md", Worktree: "/w", StateDir: "/s"})
+	if !strings.Contains(unmarked, "--check --file /s/trace.md") || !strings.Contains(unmarked, "`trace.md`") || strings.Contains(unmarked, "trace-NNN.md") {
+		t.Errorf("unmarked final prompt unexpected: %q", unmarked)
+	}
+	// Landing 2 round 1 (Round: 2, MinRound: 2) must omit LaterRule.
+	l2r1 := Prompt(PromptInput{Step: "zz-review", Mode: "final", ID: "R0010", Marked: true, Round: 2, MinRound: 2, SkillPath: "z-nile/skills/zz-review/SKILL.md", Worktree: "/w", StateDir: "/s"})
+	if strings.Contains(l2r1, "not round 1") || strings.Contains(l2r1, "final-review-001.md") || strings.Contains(l2r1, "Round 1 reviewed everything") {
+		t.Errorf("landing 2 round 1 must omit LaterRule: %q", l2r1)
+	}
+	// Landing 2 round 2 (Round: 3, MinRound: 2) prints relative round 2 and names round 002 files.
+	l2r2 := Prompt(PromptInput{Step: "zz-review", Mode: "final", ID: "R0010", Marked: true, Round: 3, MinRound: 2, SkillPath: "z-nile/skills/zz-review/SKILL.md", Worktree: "/w", StateDir: "/s"})
+	if !strings.Contains(l2r2, "This is round 2, not round 1.") || !strings.Contains(l2r2, "final-review-002.md") || !strings.Contains(l2r2, "final-refute-002.md") {
+		t.Errorf("landing 2 round 2 prompt unexpected: %q", l2r2)
 	}
 }

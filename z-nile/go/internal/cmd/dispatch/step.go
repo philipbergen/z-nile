@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/completion"
 	"znile/internal/dispatch"
 	"znile/internal/gitx"
 	"znile/internal/modelstep"
@@ -243,6 +244,7 @@ type modelRun struct {
 	stateDir           string
 	item               *store.Item // a review's item, whose folder takes the review
 	round              *dispatch.RoundStep
+	minRound           int
 	attempts           []Attempt
 	attemptSpecs       []*guardutil.Spec
 	activeSpec         *guardutil.Spec
@@ -280,10 +282,14 @@ func (r *modelRun) fail(why string) {
 func (r *modelRun) isReview() bool { return r.step == reviewStep && r.id != "" }
 
 func (r *modelRun) reviewPrefix() string {
-	if r.opts.mode == "final" {
+	switch r.opts.mode {
+	case "final":
 		return "final-review-"
+	case "code":
+		return "review-"
+	default:
+		return "design-review-"
 	}
-	return "design-review-"
 }
 
 // modelStep runs a model step on its primary CLI; on verified quota only, the delivering siblings are tried in order.
@@ -364,7 +370,7 @@ func (r *modelRun) place() (err error) {
 	switch {
 	case r.step == reviewStep:
 		r.cwd = r.root
-		if dir := r.getenv(plumbing.StageDirEnv); dir != "" && r.opts.mode != "final" {
+		if dir := r.getenv(plumbing.StageDirEnv); dir != "" && r.opts.mode != "final" && r.opts.mode != "code" {
 			if _, err := plumbing.StageOf(dir, r.id); err != nil {
 				return err
 			}
@@ -374,7 +380,7 @@ func (r *modelRun) place() (err error) {
 		if merr != nil {
 			return fmt.Errorf("zz-review cannot verify worktree: %w", merr)
 		}
-		if (inMain || r.cwd == r.main) && r.stageDir == "" && r.opts.mode != "final" && r.id != "" {
+		if (inMain || r.cwd == r.main) && r.stageDir == "" && r.opts.mode != "final" && r.opts.mode != "code" && r.id != "" {
 			// a design or raft review started from the main checkout with no ZN_STAGE_DIR (a z-raft step that made
 			// its raft, a person's main-checkout session) reviews the item's stage there (final-review-001 F3)
 			if _, dir, found, ferr := plumbing.FindStage(r.main, r.id); ferr != nil {
@@ -392,6 +398,27 @@ func (r *modelRun) place() (err error) {
 		var tracker *store.Tracker
 		if tracker, r.item, err = r.dispatcher.item(r.id); err != nil {
 			return err
+		}
+		if r.opts.mode == "code" {
+			if r.item.Kind != store.KindIssue {
+				return fmt.Errorf("--mode code takes an issue id, not %s", r.id)
+			}
+			rawDoc, rerr := os.ReadFile(filepath.Join(r.itemRoot(), filepath.FromSlash(r.item.Doc)))
+			if rerr != nil {
+				return rerr
+			}
+			fm := cli.LenientFront(string(rawDoc))
+			risk := fm["risk"]
+			if completion.RequiresReview(guardutil.IssueRiskOnMain(r.ctx, r.cwd, r.env.Environ, *r.item)) {
+				risk = "risky"
+			}
+			if !completion.RequiresReview(risk) {
+				return fmt.Errorf("--mode code is only for risk: risky issues (%s is %s)", r.id, fm["risk"])
+			}
+			if _, _, ok, _ := r.codeFinishStamp(tracker); !ok {
+				return fmt.Errorf("%s is not finished: ./zn finish %s", r.id, r.id)
+			}
+			return nil
 		}
 		r.round, err = r.roundStep(tracker)
 		return err
@@ -430,17 +457,68 @@ func (r *modelRun) itemRoot() string {
 	return r.cwd
 }
 
-// roundStep says where the item's review stands under the rounds its level and the pinned main allow; nil in raft mode, which keeps one review
-// per record.
+// codeFinishStamp resolves the finish commit SHA and patch-id for a code-mode review target issue.
+func (r *modelRun) codeFinishStamp(tracker *store.Tracker) (finishSHA, patchID string, ok bool, err error) {
+	if r.item == nil || r.item.Kind != store.KindIssue {
+		return "", "", false, nil
+	}
+	rawDoc, rerr := os.ReadFile(filepath.Join(r.itemRoot(), filepath.FromSlash(r.item.Doc)))
+	if rerr != nil {
+		return "", "", false, rerr
+	}
+	raftID := cli.LenientFront(string(rawDoc))["raft"]
+	if raftID == "" {
+		return "", "", false, nil
+	}
+	raft, gerr := tracker.Get(raftID)
+	if gerr != nil {
+		return "", "", false, gerr
+	}
+	issues, oerr := deliveryutil.OrderedMembers(r.itemRoot(), tracker, *raft)
+	if oerr != nil {
+		return "", "", false, oerr
+	}
+	have := make(map[int]guardutil.Layer)
+	for _, l := range guardutil.LayersOf(r.ctx, r.cwd, r.env.Environ, raftID) {
+		have[l.Position] = l
+	}
+	pos := 0
+	for i, iss := range issues {
+		if iss.ID == r.item.ID {
+			pos = i + 1
+			break
+		}
+	}
+	layer, hasLayer := have[pos]
+	if !hasLayer {
+		return "", "", false, nil
+	}
+	mainSHA, _ := guardutil.MainTip(r.ctx, r.cwd, r.env.Environ)
+	base, _, berr := guardutil.BaseFor(r.ctx, r.cwd, r.env.Environ, tracker, raftID, issues, have, pos, mainSHA)
+	if berr != nil || base == "" {
+		return "", "", false, nil
+	}
+	tip, _ := guardutil.LocalOrOriginTip(r.ctx, r.cwd, r.env.Environ, layer)
+	fsha, pid, fin := guardutil.FinishStamp(r.ctx, r.cwd, r.env.Environ, tracker, layer, base, tip)
+	return fsha, pid, fin, nil
+}
+
+// roundStep says where the item's review stands under the rounds its level and the pinned main allow; nil in raft or code mode.
 func (r *modelRun) roundStep(tracker *store.Tracker) (*dispatch.RoundStep, error) {
-	if r.opts.mode == "raft" {
+	if r.opts.mode == "raft" || r.opts.mode == "code" {
 		return nil, nil
 	}
 	kind := "design"
 	if r.opts.mode == "final" {
 		kind = "final"
 	}
-	step, _, err := query.StepFor(r.itemRoot(), tracker, r.item, kind, func(itemDir string) (query.RoundLimits, error) {
+	minRound := 1
+	if kind == "final" && guardutil.Marked(r.ctx, r.cwd, r.env.Environ, *r.item) {
+		onMain := guardutil.Rounds(r.ctx, r.cwd, r.env.Environ, guardutil.MainRef(r.ctx, r.cwd, r.env.Environ), r.item.Dir, "final-review-")
+		minRound = completion.NextRound(onMain, nil)
+	}
+	r.minRound = minRound
+	step, _, err := query.StepForSince(r.itemRoot(), tracker, r.item, kind, minRound, func(itemDir string) (query.RoundLimits, error) {
 		layers, err := r.layers(itemDir)
 		return query.RoundLimits(guardutil.RoundsOf(layers)), err
 	})
@@ -452,7 +530,7 @@ func (r *modelRun) roundStep(tracker *store.Tracker) (*dispatch.RoundStep, error
 }
 
 func (r *modelRun) prompt() (string, error) {
-	in := dispatch.PromptInput{Step: r.step, ID: r.id, Mode: r.opts.mode, SkillPath: "z-nile/skills/" + dispatch.SkillName(r.step) + "/SKILL.md",
+	in := dispatch.PromptInput{Step: r.step, ID: r.id, Mode: r.opts.mode, Through: r.opts.through, Marked: r.opts.mode == "final" && r.item != nil && guardutil.Marked(r.ctx, r.cwd, r.env.Environ, *r.item), SkillPath: "z-nile/skills/" + dispatch.SkillName(r.step) + "/SKILL.md",
 		Worktree: r.cwd, StateDir: r.stateDir, Description: r.opts.description, Project: r.opts.project,
 		Staged: r.cwd == r.main && r.step != reviewStep || r.stageDir != "", StageDir: r.stageDir}
 	if r.step == "z-run" {
@@ -464,6 +542,7 @@ func (r *modelRun) prompt() (string, error) {
 	}
 	if r.round != nil && r.round.Kind == "file" {
 		in.Round = r.round.Number
+		in.MinRound = r.minRound
 	}
 	var err error
 	if in.Lapsed, err = r.lapsed(r.step, r.opts.mode, r.id); err != nil {
@@ -936,6 +1015,53 @@ func (r *modelRun) filing() (dispatch.Filing, error) {
 		in.Grouped = cli.LenientFront(string(raw))["grouped"]
 		return dispatch.PlanFiling(in), nil
 	}
+	if r.opts.mode == "code" {
+		tracker, _, err := r.dispatcher.item(r.id)
+		if err != nil {
+			return dispatch.Filing{}, err
+		}
+		fsha, pid, fin, ferr := r.codeFinishStamp(tracker)
+		if ferr != nil {
+			return dispatch.Filing{}, ferr
+		}
+		if !fin {
+			return dispatch.Filing{Refusal: fmt.Sprintf("%s is not finished: ./zn finish %s", r.id, r.id)}, nil
+		}
+		revName, revText, refName, refText, num := guardutil.LatestIssueReview(r.ctx, r.itemRoot(), r.env.Environ, "", r.item.Dir)
+		if num > 0 {
+			rawDoc, _ := os.ReadFile(filepath.Join(r.itemRoot(), filepath.FromSlash(r.item.Doc)))
+			docText := string(rawDoc)
+			in.Current = completion.Current(revText, refText, fsha, pid)
+			risk := cli.LenientFront(docText)["risk"]
+			if completion.RequiresReview(guardutil.IssueRiskOnMain(r.ctx, r.cwd, r.env.Environ, *r.item)) {
+				risk = "risky"
+			}
+			in.Unanswered = completion.Layer(completion.LayerInput{
+				Risk:       risk,
+				FinishSHA:  fsha,
+				PatchID:    pid,
+				Review:     revText,
+				Refute:     refText,
+				Doc:        docText,
+				ReviewName: revName,
+				RefuteName: refName,
+				IsBacklog: func(id string) bool {
+					found, ferr := tracker.Find(id)
+					return ferr == nil && found != nil && found.Kind == store.KindIssue && found.State == store.StateBacklog
+				},
+			})
+			// If the only failure is currency (stale review that IS otherwise answered), allow next round.
+			if in.Unanswered != "" && !in.Current {
+				if strings.Contains(in.Unanswered, "not current") || strings.Contains(in.Unanswered, "no Commit:/Patch: stamp") {
+					in.Unanswered = ""
+				}
+			}
+		}
+		return dispatch.PlanFiling(in), nil
+	}
+	if r.opts.mode == "final" {
+		in.OnMain = guardutil.Rounds(r.ctx, r.cwd, r.env.Environ, "origin/main", r.item.Dir, "final-review-")
+	}
 	tracker, _, err := r.dispatcher.item(r.id)
 	if err != nil {
 		return dispatch.Filing{}, err
@@ -958,8 +1084,39 @@ func (r *modelRun) fileReview() string {
 		why = fmt.Sprintf("%s could not be read (%v)", dir, err)
 	}
 	stem := fmt.Sprintf("%s%03d", r.reviewPrefix(), filing.Number)
+	if why == "" && r.opts.mode == "code" {
+		rawDraft, rerr := os.ReadFile(r.draft())
+		if rerr != nil {
+			why = fmt.Sprintf("could not read review draft (%v)", rerr)
+		} else if completion.HasStamp(string(rawDraft)) {
+			why = "reviewer wrote a Commit: or Patch: stamp; the dispatcher stamps per-layer reviews"
+		} else if tracker, _, terr := r.dispatcher.item(r.id); terr != nil {
+			why = fmt.Sprintf("could not open tracker (%v)", terr)
+		} else if fsha, pid, ok, cerr := r.codeFinishStamp(tracker); cerr != nil || !ok {
+			why = fmt.Sprintf("%s is not finished: ./zn finish %s", r.id, r.id)
+		} else {
+			stamped := completion.Stamp(string(rawDraft), fsha, pid)
+			if werr := os.WriteFile(r.draft(), []byte(stamped), 0o644); werr != nil {
+				why = fmt.Sprintf("could not stamp review (%v)", werr)
+			}
+		}
+	}
+	traceDest := ""
+	traceDraft := filepath.Join(r.stateDir, "trace.md")
+	if why == "" && r.opts.mode == "final" {
+		if !guardutil.IsFile(traceDraft) {
+			why = fmt.Sprintf("the reviewer wrote no trace.md (%s)", traceDraft)
+		} else if guardutil.Marked(r.ctx, r.cwd, r.env.Environ, *r.item) {
+			traceDest = filepath.Join(r.itemRoot(), filepath.FromSlash(dir), fmt.Sprintf("trace-%03d.md", filing.Number))
+		} else {
+			traceDest = filepath.Join(r.itemRoot(), filepath.FromSlash(dir), "trace.md")
+		}
+	}
 	if why == "" {
 		err := os.Rename(r.draft(), filepath.Join(r.itemRoot(), filepath.FromSlash(dir), stem+".md"))
+		if err == nil && traceDest != "" {
+			err = os.Rename(traceDraft, traceDest)
+		}
 		if err == nil {
 			line := fmt.Sprintf("dispatch: the review is %s/%s.md", dir, stem)
 			r.say("%s", line)

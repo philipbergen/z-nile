@@ -118,6 +118,7 @@ type ReadyRaft struct {
 	PreCodeApprovalOff bool
 	Light              bool
 	OnMembers          []string
+	Landed             map[string]bool
 }
 
 // LightMember describes one ticket for LightReason.
@@ -644,10 +645,17 @@ func rcDesignAndCheck(id, design, doc string, files map[string]string) string {
 func rcDisagree(r ReadyRaft) string {
 	listed := make(map[string]bool, len(r.Listed))
 	for _, id := range r.Listed {
+		if r.Landed[id] {
+			continue
+		}
 		listed[id] = true
 	}
 	unlisted := make([]string, 0)
 	for _, m := range r.Members {
+		if r.Landed[m.ID] {
+			delete(listed, m.ID)
+			continue
+		}
 		if !listed[m.ID] {
 			unlisted = append(unlisted, m.ID)
 		}
@@ -934,8 +942,13 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 	for _, m := range members {
 		isMember[m.ID] = true
 	}
+	landed := make(map[string]bool)
 	built := make([]ReadyMember, 0, len(members))
 	for _, m := range members {
+		if m.State == store.StateDone {
+			landed[m.ID] = true
+			continue
+		}
 		mRaw, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(m.Doc)))
 		mDoc := string(mRaw)
 		mf := cli.LenientFront(mDoc)
@@ -1011,6 +1024,7 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 		PreCodeApprovalOff: preCodeOff,
 		Light:              raftFM["light"] == "true",
 		OnMembers:          onMembers,
+		Landed:             landed,
 	})
 	return why
 }
@@ -1327,6 +1341,11 @@ func gitShow(ctx context.Context, dir string, env []string, ref, path string) (s
 
 // LightGitOf evaluates light-path status and final-review Level raises for raft in dir (matching lightgit.of).
 func LightGitOf(ctx context.Context, dir string, env []string, tracker *store.Tracker, raft store.Item) LightGitVerdict {
+	return LightGitOfSince(ctx, dir, env, tracker, raft, 1)
+}
+
+// LightGitOfSince evaluates light-path status and Level raises using only final-review-NNN.md rounds >= minRound (F2).
+func LightGitOfSince(ctx context.Context, dir string, env []string, tracker *store.Tracker, raft store.Item, minRound int) LightGitVerdict {
 	diskDoc, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(raft.Doc)))
 	originRaftDoc, hasOriginRaft := gitShow(ctx, dir, env, "origin/main", raft.Doc)
 	claimed := (hasOriginRaft && cli.LenientFront(originRaftDoc)["light"] == "true") || cli.LenientFront(string(diskDoc))["light"] == "true"
@@ -1344,8 +1363,10 @@ func LightGitOf(ctx context.Context, dir string, env []string, tracker *store.Tr
 	if entries, rerr := os.ReadDir(raftAbsDir); rerr == nil {
 		names := make([]string, 0, len(entries))
 		for _, e := range entries {
-			if rcFinalReviewNameRe.MatchString(e.Name()) {
-				names = append(names, e.Name())
+			if m := rcFinalReviewNameRe.FindStringSubmatch(e.Name()); m != nil {
+				if n, nerr := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(e.Name(), "final-review-"), ".md")); nerr == nil && n >= minRound {
+					names = append(names, e.Name())
+				}
 			}
 		}
 		sort.Strings(names)

@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stack"
+	"znile/internal/completion"
 	"znile/internal/gitx"
 	"znile/internal/handoff"
 	"znile/internal/store"
@@ -99,6 +100,7 @@ type CheckInput struct {
 	RaftID         string
 	RaftDir        string
 	TableText      string
+	TraceName      string
 	ExpectedCommit string
 	StaleReason    string
 	Layers         []LayerHistory
@@ -115,8 +117,9 @@ var (
 	bulletDashRe    = regexp.MustCompile(`^[-*]\s+(.+)$`)
 	bulletNumRe     = regexp.MustCompile(`^\d+\.\s+(.+)$`)
 	acExplicitRe    = regexp.MustCompile(`^\*?\*?AC(\d+)\*?\*?\s*[:\-–—]?\s*(.*)$`)
-	approvalFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc]\d{4}/(?:approval|provenance|guesses|rework)\.md$`)
+	approvalFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc]\d{4}/(?:(?:approval|provenance|guesses|rework|harvest)\.md|(?:review|refute)-\d+\.md)$`)
 	reviewFileRe    = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-\d+\.md$`)
+	traceRevFileRe  = regexp.MustCompile(`^trace-\d+\.md$`)
 	finalRevFileRe  = regexp.MustCompile(`^final-(?:review|refute)-\d+\.md$`)
 	sepCellRe       = regexp.MustCompile(`^:?-+?:?$`)
 	claimIDRe       = regexp.MustCompile(`^([A-Za-z0-9_-]+:[A-Za-z]+\d+)`)
@@ -397,7 +400,7 @@ func isTrackerFileOf(p, raftID, raftDir string, issues []IssueDoc) bool {
 	prefix := raftDir + "/"
 	if strings.HasPrefix(p, prefix) {
 		name := strings.TrimPrefix(p, prefix)
-		if name == "trace.md" || name == "spend.md" || name == "staged.md" || name == raftID+".md" || name == handoff.FileName || reviewFileRe.MatchString(name) {
+		if name == "trace.md" || traceRevFileRe.MatchString(name) || name == "spend.md" || name == "staged.md" || name == raftID+".md" || name == handoff.FileName || reviewFileRe.MatchString(name) {
 			return true
 		}
 	}
@@ -432,6 +435,11 @@ func short12(sha string) string {
 
 // StaleReason evaluates whether trace.md is stale against the stack's layer history.
 func StaleReason(raftID, raftDir string, issues []IssueDoc, layers []LayerHistory, tableCommit string) (string, map[string]bool, string) {
+	return StaleReasonFor(raftID, raftDir, "trace.md", issues, layers, tableCommit)
+}
+
+// StaleReasonFor evaluates whether traceName is stale against the stack's layer history.
+func StaleReasonFor(raftID, raftDir, traceName string, issues []IssueDoc, layers []LayerHistory, tableCommit string) (string, map[string]bool, string) {
 	finishedIssues := make(map[string]bool)
 	topFinishSHA := ""
 	if len(layers) == 0 {
@@ -440,7 +448,10 @@ func StaleReason(raftID, raftDir string, issues []IssueDoc, layers []LayerHistor
 	if len(layers) != len(issues) {
 		return fmt.Sprintf("%s has %d layer(s) for %d issue(s)", raftID, len(layers), len(issues)), finishedIssues, ""
 	}
-	tracePath := raftDir + "/trace.md"
+	if traceName == "" {
+		traceName = "trace.md"
+	}
+	tracePath := raftDir + "/" + traceName
 	for i, issue := range issues {
 		layer := layers[i]
 		if layer.Issue != issue.ID {
@@ -470,9 +481,6 @@ func StaleReason(raftID, raftDir string, issues []IssueDoc, layers []LayerHistor
 		if i < len(layers)-1 {
 			for j := 1; j < len(layer.Commits); j++ {
 				c := layer.Commits[j]
-				if !c.SyncMerge {
-					return fmt.Sprintf("layer %s has commit %s after finish commit %s", layer.Name, short12(c.SHA), short12(first.SHA)), finishedIssues, topFinishSHA
-				}
 				for _, p := range c.Files {
 					if !isTrackerFileOf(p, raftID, raftDir, issues) {
 						return fmt.Sprintf("layer %s has commit %s after finish commit %s", layer.Name, short12(c.SHA), short12(first.SHA)), finishedIssues, topFinishSHA
@@ -783,7 +791,7 @@ func Check(input CheckInput) []string {
 		if rID == "" {
 			rID = "raft"
 		}
-		compStale, compFin, compTop := StaleReason(rID, input.RaftDir, input.Issues, input.Layers, parsed.Commit)
+		compStale, compFin, compTop := StaleReasonFor(rID, input.RaftDir, input.TraceName, input.Issues, input.Layers, parsed.Commit)
 		if staleWhy == "" {
 			staleWhy = compStale
 		}
@@ -1107,13 +1115,34 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		return 1
 	}
 
+	through := ""
+	tableFile := ""
 	for _, k := range guardutil.SortedKeys(flagOpts) {
-		if k != "--check" {
-			return fail(fmt.Sprintf("usage: trace <R-id> [--check] (unknown option %s)", k))
+		switch k {
+		case "--check":
+		case "--through":
+			if v := flagOpts[k]; len(v) > 0 {
+				through = strings.TrimSpace(v[len(v)-1])
+			}
+			if through == "" {
+				return fail("usage: trace <R-id> [--through <issue>] [--check [--file <path>]]")
+			}
+		case "--file":
+			if v := flagOpts[k]; len(v) > 0 {
+				tableFile = strings.TrimSpace(v[len(v)-1])
+			}
+			if tableFile == "" {
+				return fail("usage: trace <R-id> [--through <issue>] [--check [--file <path>]]")
+			}
+		default:
+			return fail(fmt.Sprintf("usage: trace <R-id> [--through <issue>] [--check [--file <path>]] (unknown option %s)", k))
 		}
 	}
 	if len(pos) != 1 || pos[0] == "" {
-		return fail("usage: trace <R-id> [--check]")
+		return fail("usage: trace <R-id> [--through <issue>] [--check [--file <path>]]")
+	}
+	if tableFile != "" && len(flagOpts["--check"]) == 0 {
+		return fail("--file requires --check")
 	}
 	raftID := pos[0]
 	if cli.HasOrigin(ctx, dir, opts.Env) {
@@ -1290,26 +1319,63 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	if err != nil {
 		return fail(err.Error())
 	}
-	layers := guardutil.LayersOf(ctx, dir, opts.Env, raft.ID)
+	marked := guardutil.Marked(ctx, dir, opts.Env, *raft)
+	if through != "" && !marked {
+		return fail(fmt.Sprintf("%s was readied before layers were reviewed one by one (no layers: reviewed): it lands whole, so trace takes no --through", raft.ID))
+	}
+	orderedIDs := make([]string, len(issues))
+	posByID := make(map[string]int, len(issues))
+	issueByID := make(map[string]store.Item, len(issues))
+	for i, iss := range issues {
+		orderedIDs[i] = iss.ID
+		posByID[iss.ID] = i + 1
+		issueByID[iss.ID] = iss
+	}
+	landed := make(map[string]bool, len(issues))
+	for _, iss := range issues {
+		if guardutil.Landed(ctx, dir, opts.Env, tracker, iss.ID) {
+			landed[iss.ID] = true
+		}
+	}
+	bindIDs, bErr := completion.BindMembers(orderedIDs, landed, through)
+	if bErr != nil {
+		return fail(bErr.Error())
+	}
+	bindIssues := make([]store.Item, 0, len(bindIDs))
+	for _, id := range bindIDs {
+		bindIssues = append(bindIssues, issueByID[id])
+	}
+	have := make(map[int]guardutil.Layer)
+	for _, l := range guardutil.LayersOf(ctx, dir, opts.Env, raft.ID) {
+		have[l.Position] = l
+	}
+	mainSHA, _ := guardutil.MainTip(ctx, dir, opts.Env)
+	bindLayers := make([]guardutil.Layer, 0, len(bindIssues))
+	for _, iss := range bindIssues {
+		if l, ok := have[posByID[iss.ID]]; ok {
+			bindLayers = append(bindLayers, l)
+		}
+	}
 
 	if len(flagOpts["--check"]) == 0 {
-		if len(layers) == 0 {
+		if len(bindLayers) == 0 {
 			return fail(fmt.Sprintf("%s has no layers: ./zn start %s", raft.ID, raft.ID))
 		}
-		if len(layers) != len(issues) {
-			return fail(fmt.Sprintf("%s has %d layer(s) for %d issue(s)", raft.ID, len(layers), len(issues)))
+		if len(bindLayers) != len(bindIssues) {
+			return fail(fmt.Sprintf("%s has %d layer(s) for %d issue(s)", raft.ID, len(bindLayers), len(bindIssues)))
 		}
-		tip0, _ := guardutil.LocalOrOriginTip(ctx, dir, opts.Env, layers[0])
-		baseTip, basePr, berr := guardutil.LayerOneBase(ctx, dir, opts.Env, tracker, raft.ID, tip0, "")
+		firstPos := posByID[bindIssues[0].ID]
+		baseTip, basePr, berr := guardutil.BaseFor(ctx, dir, opts.Env, tracker, raft.ID, issues, have, firstPos, mainSHA)
 		if berr != nil {
 			return fail(berr.Error())
 		}
 		onto := baseTip
 		topFinishSHA := ""
 		topTip := ""
-		for i, layer := range layers {
-			if layer.Position != i+1 || layer.Issue != issues[i].ID {
-				return fail(fmt.Sprintf("%s layer %d is %s, expected %s", raft.ID, i+1, layer.Name, issues[i].ID))
+		for i, layer := range bindLayers {
+			wantPos := posByID[bindIssues[i].ID]
+			if layer.Position != wantPos || layer.Issue != bindIssues[i].ID {
+				return fail(fmt.Sprintf("%s layer %d is %s, expected %s", raft.ID, wantPos, layer.Name, bindIssues[i].ID))
 			}
 			tip, _ := guardutil.LocalOrOriginTip(ctx, dir, opts.Env, layer)
 			if tip == "" {
@@ -1322,13 +1388,13 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			if !finOK || finishSHA == "" {
 				return fail(fmt.Sprintf("%s is not finished: ./zn finish %s", layer.Issue, layer.Issue))
 			}
-			if i == len(layers)-1 {
+			if i == len(bindLayers)-1 {
 				topFinishSHA = finishSHA
 				topTip = tip
 			}
 			onto = tip
 		}
-		issueDocs := buildIssueDocs(issues, topTip)
+		issueDocs := buildIssueDocs(bindIssues, topTip)
 		diffBase := traceDiffBase(baseTip, basePr, topTip)
 		changedSources := sourceOf(diffNamesBetween(diffBase, topTip))
 		claims, claimErrs := DeriveClaims(issueDocs)
@@ -1340,29 +1406,51 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 
 	// --check mode
-	if len(layers) == 0 {
+	if len(bindLayers) == 0 {
 		return fail(fmt.Sprintf("%s has no layers: ./zn start %s", raft.ID, raft.ID))
 	}
-	topLayer := layers[len(layers)-1]
+	topLayer := bindLayers[len(bindLayers)-1]
 	topTip, _ := guardutil.LocalOrOriginTip(ctx, dir, opts.Env, topLayer)
 	if topTip == "" {
 		return fail(fmt.Sprintf("%s has no tip", topLayer.Name))
 	}
 	useWT := headSHA() == topTip
-	tracePath := raft.Dir + "/trace.md"
-	tableText, hasTable := fileTextAt(topTip, tracePath, useWT)
+	traceName := "trace.md"
+	if marked {
+		ref := topTip
+		if useWT {
+			ref = ""
+		}
+		if rounds := guardutil.Rounds(ctx, dir, opts.Env, ref, raft.Dir, "trace-"); len(rounds) > 0 {
+			traceName = fmt.Sprintf("trace-%03d.md", rounds[len(rounds)-1])
+		}
+	}
+	tracePath := raft.Dir + "/" + traceName
+	var (
+		tableText string
+		hasTable  bool
+	)
+	if tableFile != "" {
+		raw, rerr := os.ReadFile(tableFile)
+		if rerr != nil {
+			return fail(fmt.Sprintf("no %s: %v", tableFile, rerr))
+		}
+		tableText, hasTable = string(raw), true
+	} else {
+		tableText, hasTable = fileTextAt(topTip, tracePath, useWT)
+	}
 	if !hasTable {
 		return fail(fmt.Sprintf("no %s: run ./zn trace %s and fill the table", tracePath, raft.ID))
 	}
 
-	tip0, _ := guardutil.LocalOrOriginTip(ctx, dir, opts.Env, layers[0])
-	baseTip, basePr, berr := guardutil.LayerOneBase(ctx, dir, opts.Env, tracker, raft.ID, tip0, "")
+	firstPos := posByID[bindIssues[0].ID]
+	baseTip, basePr, berr := guardutil.BaseFor(ctx, dir, opts.Env, tracker, raft.ID, issues, have, firstPos, mainSHA)
 	if berr != nil {
 		return fail(berr.Error())
 	}
 	onto := baseTip
-	layerHistories := make([]LayerHistory, 0, len(layers))
-	for _, layer := range layers {
+	layerHistories := make([]LayerHistory, 0, len(bindLayers))
+	for _, layer := range bindLayers {
 		tip, _ := guardutil.LocalOrOriginTip(ctx, dir, opts.Env, layer)
 		stacked := false
 		if tip != "" {
@@ -1392,7 +1480,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		}
 	}
 
-	issueDocs := buildIssueDocs(issues, topTip)
+	issueDocs := buildIssueDocs(bindIssues, topTip)
 	diffBase := traceDiffBase(baseTip, basePr, topTip)
 	changedSources := sourceOf(diffNamesBetween(diffBase, topTip))
 
@@ -1420,6 +1508,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		RaftID:         raft.ID,
 		RaftDir:        raft.Dir,
 		TableText:      tableText,
+		TraceName:      traceName,
 		Layers:         layerHistories,
 		HasLayers:      true,
 		Issues:         issueDocs,

@@ -304,6 +304,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/cmd/specs/specs.go"] = {
 		['results := filepath.Join(home, ".cache", fmt.Sprintf("spec-results-%d.json", os.Getpid()))'] = "the run's results file, named for the orchestrator's pid; the runner (inside the jail) writes it, this reads and removes it (c0165)",
+		['cacheDir := filepath.Join(filepath.Clean(home), ".cache")'] = "checks whether --out sits under a cache subdirectory so swept sibling result files can be restored after a passing run",
 	},
 	["z-nile/go/internal/cmd/spend/spend.go"] = {
 		['fmt.Fprintf(e.Stderr, "spend: the row is committed, but .cache/measure.tsv was not updated: %v\\n", berr)'] = "a message",

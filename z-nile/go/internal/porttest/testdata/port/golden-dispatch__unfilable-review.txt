@@ -31,7 +31,7 @@ $ zn dispatch zz-review c0010 --mode nope --cli claude
 exit 1
 --- stdout
 --- stderr
-tracker dispatch: zz-review has no mode nope (design, raft, final)
+tracker dispatch: zz-review has no mode nope (design, raft, final, code)
 $ zn dispatch zz-review c0010 --mode design --cli claude
 exit 1
 --- stdout

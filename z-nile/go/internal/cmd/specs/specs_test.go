@@ -172,3 +172,81 @@ func TestScopeIsAllWhenAnythingIsUnreadable(t *testing.T) {
 		t.Errorf("exit %d, %q", code, out.String())
 	}
 }
+
+func TestRunNormalizesAbsoluteSpecPathOutsideHome(t *testing.T) {
+	t.Parallel()
+	const rel = "../.trackers/z-nile/issues/active/c0248/acceptance/example.spec.luau"
+	doc := `{"files":[{"file":"` + rel + `","loaded":true,"cases":[{"name":"AC1","ok":true}]}]}`
+	env, out, errOut := fixture(t, doc, "0")
+	abs := filepath.Join(env.RepoRoot, ".trackers", "z-nile", "issues", "active", "c0248", "acceptance", "example.spec.luau")
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(abs, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := Run(context.Background(), env, []string{"run", "--project", "z-nile", "--out", "out.txt", "--", abs}); code != 0 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	got, err := os.ReadFile(filepath.Join(env.RepoRoot, "out.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := ".trackers/z-nile/issues/active/c0248/acceptance/example.spec.luau\n\tAC1\n"; string(got) != want {
+		t.Errorf("out.txt = %q, want %q", got, want)
+	}
+}
+
+func TestRunPreservesOutDirSiblingsSweptByRunner(t *testing.T) {
+	t.Parallel()
+	env, out, errOut := fixture(t, greenDoc, "0")
+	// Simulate tests/run's end-of-run sweep deleting z-nile/.cache/<subdir> during a passing run.
+	outDir := filepath.Join(env.RepoRoot, "z-nile", ".cache", "c0248-check")
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sibling := filepath.Join(outDir, "prev.txt")
+	if err := os.WriteFile(sibling, []byte("keep\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lune := filepath.Join(env.RepoRoot, "bin", "lune")
+	script := "#!/bin/sh\nrm -rf \"$SWEEP\"\nprintf '%s' \"$DOC\" > \"$PICKMAN_RESULTS\"\nexit 0\n"
+	if err := os.WriteFile(lune, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env.Environ = append(env.Environ, "SWEEP="+outDir)
+	outFile := filepath.Join(outDir, "cur.txt")
+	if code := Run(context.Background(), env, []string{"run", "--project", "z-nile", "--out", outFile}); code != 0 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	if got, err := os.ReadFile(sibling); err != nil || string(got) != "keep\n" {
+		t.Fatalf("sibling = (%q, %v), want %q", got, err, "keep\n")
+	}
+	if _, err := os.Stat(outFile); err != nil {
+		t.Fatalf("expected %s to be written: %v", outFile, err)
+	}
+}
+
+func TestRunRefusesSymlinkedOutDir(t *testing.T) {
+	t.Parallel()
+	env, out, errOut := fixture(t, greenDoc, "0")
+	realDir := filepath.Join(t.TempDir(), "outside")
+	if err := os.MkdirAll(realDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cacheDir := filepath.Join(env.RepoRoot, "z-nile", ".cache")
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linkDir := filepath.Join(cacheDir, "c0248-link")
+	if err := os.Symlink(realDir, linkDir); err != nil {
+		t.Fatal(err)
+	}
+	outFile := filepath.Join(linkDir, "cur.txt")
+	if code := Run(context.Background(), env, []string{"run", "--project", "z-nile", "--out", outFile}); code == 0 {
+		t.Fatalf("expected symlinked --out dir to be refused (stdout=%q stderr=%q)", out, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(realDir, "cur.txt")); !os.IsNotExist(err) {
+		t.Fatalf("wrote through symlinked --out dir")
+	}
+}

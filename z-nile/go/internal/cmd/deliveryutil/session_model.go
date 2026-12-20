@@ -9,10 +9,10 @@ import (
 )
 
 var (
-	addedReviewStemRe = regexp.MustCompile(`(final-review-\d{3})\.md$`)
+	addedReviewStemRe = regexp.MustCompile(`(?:^|/)((?:final-)?review-\d{3})\.md$`)
 )
 
-// AddedReview returns the stem (`final-review-NNN`) of a newly added final review file in git status --porcelain output, or "".
+// AddedReview returns the stem (`final-review-NNN` or `review-NNN`) of a newly added review file in git status --porcelain output, or "".
 func AddedReview(porcelain string) string {
 	for _, line := range strings.Split(porcelain, "\n") {
 		if len(line) < 4 || line[2] != ' ' {

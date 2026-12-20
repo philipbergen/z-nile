@@ -20,7 +20,7 @@ created: {{DATE}}
      Every issue design must agree with this. Include any changes to the project's architecture.md (in its home, as pickman/architecture.md). -->
 
 ## Order & dependencies
-<!-- Execution order of member issues and why. -->
+<!-- Execution order of member issues and why. The order here is the stack's order. -->
 
 ## Experiments phase
 <!-- All unknowns across the raft, run FIRST. For each: question, command, result (if run in prep),

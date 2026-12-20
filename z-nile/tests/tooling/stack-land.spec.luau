@@ -186,8 +186,8 @@ return t.spec("a raft lands as a stack of layers", function(it)
 
 		git(f.other, { "fetch", "-q", "origin" })
 		local seen = zn(f.other, { "stack", "R0010" })
-		t.expect(has(seen, "1 R0010/1/c0010 c0010 finished")).toBe(true)
-		t.expect(has(seen, "2 R0010/2/c0020 c0020 finished")).toBe(true)
+		t.expect(has(seen, "1 R0010/1/c0010 c0010 complete")).toBe(true)
+		t.expect(has(seen, "2 R0010/2/c0020 c0020 complete")).toBe(true)
 		t.expect(fs.isFile(`{f.other}/pickman/src/alpha.luau`)).toBe(false)
 	end)
 

@@ -33,6 +33,7 @@ record: ./zn commit -m "R0013: final-review-001" --phase code-review --model cla
 --- git status --short
 ?? .trackers/z-nile/rafts/active/R0013/design-review-001.md
 ?? .trackers/z-nile/rafts/active/R0013/final-review-001.md
+?? .trackers/z-nile/rafts/active/R0013/trace-001.md
 --- from cli=
 cli=claude mode=script cwd=<FX>/main/.worktree/R0013/1/c0013
 dir=<FX>/main/.cache/dispatch/R0013 zncli=claude dispatch=1 headless=1

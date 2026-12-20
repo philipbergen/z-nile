@@ -65,7 +65,7 @@ This raft is the {{PROJECT}} project's.
 ```
 {{WORKSTREAMS}}
 ```
-If it says `parallel: yes`, that work is another layer of this raft (`./zn stack`). `./zn finish` makes the layer you are on into one commit. Do not open a stream branch.
+If it says `parallel: yes`, build it with subagents committing on the layer you are on. `./zn finish` makes the layer you are on into one commit. Do not open a stream branch.
 
 ## Architecture
 {{ARCHITECTURE}}

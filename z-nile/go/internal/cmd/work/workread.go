@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/restack"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/completion"
 	"znile/internal/frontmatter"
 	"znile/internal/host"
 	"znile/internal/optstack"
@@ -38,7 +39,7 @@ const (
 
 var (
 	slotRe     = regexp.MustCompile(`^(.*)/(rafts|issues)/(active/|done/)?([A-Za-z]\d{4})/([A-Za-z]\d{4})\.md$`)
-	sideRe     = regexp.MustCompile(`^(questions\.md|trace\.md|(final-)?(review|refute)-\d+\.md)$`)
+	sideRe     = regexp.MustCompile(`^(questions\.md|trace(-\d+)?\.md|(final-)?(review|refute)-\d+\.md)$`)
 	itemDirRe  = regexp.MustCompile(`([fdcR]\d{4})$`)
 	raftTreeRe = regexp.MustCompile(`/\.worktree/(R\d{4})$`)
 )
@@ -421,30 +422,50 @@ func (r *reader) readHolders() {
 }
 
 // layerFacts returns the layers of a raft whose branches are there, and the commit the first is judged from.
-func (r *reader) layerFacts(issues []string, tips map[int]tip, base string) []LayerFact {
+func (r *reader) layerFacts(raftItem store.Item, marked bool, issues []string, tips map[int]tip, base string) []LayerFact {
 	if first, ok := tips[1]; ok {
 		base = r.mainFork(first.sha, base)
 	}
 	var out []LayerFact
+	prevLanded := false
 	for i, issue := range issues {
+		landed := r.landed(issue)
 		t, ok := tips[i+1]
-		if !ok || t.layer.Issue != issue || base == "" {
+		if !ok || t.layer.Issue != issue {
+			if landed {
+				out = append(out, LayerFact{Position: i + 1, Issue: issue, Name: guardutil.Branch(raftItem.ID, i+1, issue), Landed: true})
+				prevLanded = true
+			}
 			continue
 		}
-		fact := LayerFact{Position: i + 1, Issue: issue, Name: t.layer.Name}
-		if counted, ok := r.git("rev-list", "--count", base+".."+t.sha); ok {
-			fact.Commits, _ = strconv.Atoi(strings.TrimSpace(counted))
+		layerBase := base
+		if prevLanded && r.main != "" {
+			if ab, abErr := guardutil.AboveLandingBase(r.ctx, r.env.RepoRoot, r.env.Environ, t.sha, r.main, issue, raftItem.ID); abErr == nil {
+				layerBase = ab
+			}
 		}
-		_, fact.Finished = guardutil.LayerFinishSHA(r.ctx, r.env.RepoRoot, r.env.Environ, r.tracker, t.layer, base, t.sha)
-		if fact.Commits > 0 && !fact.Finished {
-			// a layer with only `tracker: start` and `tracker: approve` has no code yet, so its pre-code approval still counts
-			logged, _ := r.git("log", "--format=%s", base+".."+t.sha)
-			subjects := restack.Lines(logged)
-			fact.OnlyStart = len(subjects) > 0 && !slices.ContainsFunc(subjects, func(s string) bool {
-				return !strings.HasPrefix(s, "tracker: start") && !strings.HasPrefix(s, "tracker: approve")
-			})
+		fact := LayerFact{Position: i + 1, Issue: issue, Name: t.layer.Name, Landed: landed}
+		if layerBase != "" {
+			if counted, ok := r.git("rev-list", "--count", layerBase+".."+t.sha); ok {
+				fact.Commits, _ = strconv.Atoi(strings.TrimSpace(counted))
+			}
+			_, fact.Finished = guardutil.LayerFinishSHA(r.ctx, r.env.RepoRoot, r.env.Environ, r.tracker, t.layer, layerBase, t.sha)
+			if fact.Commits > 0 && !fact.Finished {
+				// a layer with only `tracker: start` and `tracker: approve` has no code yet, so its pre-code approval still counts
+				logged, _ := r.git("log", "--format=%s", layerBase+".."+t.sha)
+				subjects := restack.Lines(logged)
+				fact.OnlyStart = len(subjects) > 0 && !slices.ContainsFunc(subjects, func(s string) bool {
+					return !strings.HasPrefix(s, "tracker: start") && !strings.HasPrefix(s, "tracker: approve")
+				})
+			}
+			if fact.Finished && !fact.Landed && marked {
+				if issItem, ierr := r.tracker.Find(issue); ierr == nil && issItem != nil {
+					fact.ReviewReason = guardutil.CompleteReason(r.ctx, r.env.RepoRoot, r.env.Environ, r.tracker, raftItem, *issItem, t.layer, layerBase, t.sha)
+				}
+			}
 		}
 		out = append(out, fact)
+		prevLanded = landed
 		base = t.sha
 	}
 	return out
@@ -468,14 +489,26 @@ func (r *reader) stacked(issues []string, layers []LayerFact, tips map[int]tip, 
 	if first, ok := tips[1]; ok {
 		onto = r.mainFork(first.sha, base)
 	}
+	prevLanded := false
 	for i, issue := range issues {
+		if r.landed(issue) {
+			prevLanded = true
+			continue
+		}
 		t, ok := tips[i+1]
 		if !ok || t.layer.Issue != issue {
 			return false
 		}
-		if _, ok := r.git("merge-base", "--is-ancestor", onto, t.sha); !ok {
+		layerBase := onto
+		if prevLanded && r.main != "" {
+			if ab, abErr := guardutil.AboveLandingBase(r.ctx, r.env.RepoRoot, r.env.Environ, t.sha, r.main, issue, t.layer.Raft); abErr == nil {
+				layerBase = ab
+			}
+		}
+		if _, ok := r.git("merge-base", "--is-ancestor", layerBase, t.sha); !ok {
 			return false
 		}
+		prevLanded = false
 		onto = t.sha
 	}
 	if !onMain || slices.ContainsFunc(layers, func(l LayerFact) bool { return !l.Finished }) {
@@ -686,22 +719,82 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	fact.Level = query.HighestLevel(levels)
 	fact.CodeMax = guardutil.RoundsOf(layers).Code[fact.Level]
 	fact.FinalMax = fact.CodeMax
-	fact.FinalReview, fact.FinalRound, fact.FinalNote = reviewState(sides, cmp.Or(sides[id+".md"], text), r.isBacklog, fact.CodeMax)
 	fact.Questions = sides["questions.md"] != ""
-	fact.Trace = sides["trace.md"] != ""
+	fact.Marked = front["layers"] == "reviewed" || cli.LenientFront(sides[id+".md"])["layers"] == "reviewed"
+	minRound := 1
+	var onMain []int
+	if fact.Marked {
+		onMain = guardutil.Rounds(r.ctx, r.env.RepoRoot, r.env.Environ, originMain, a.dir, "final-review-")
+		minRound = completion.NextRound(onMain, nil)
+	}
+	landingSides := sides
+	if minRound > 1 {
+		landingSides = make(map[string]string, len(sides))
+		for name, text := range sides {
+			if rest, ok := strings.CutPrefix(name, "final-review-"); ok {
+				if digits, md := strings.CutSuffix(rest, ".md"); md {
+					if n, nerr := strconv.Atoi(digits); nerr == nil && n < minRound {
+						continue
+					}
+				}
+			}
+			if rest, ok := strings.CutPrefix(name, "final-refute-"); ok {
+				if digits, md := strings.CutSuffix(rest, ".md"); md {
+					if n, nerr := strconv.Atoi(digits); nerr == nil && n < minRound {
+						continue
+					}
+				}
+			}
+			landingSides[name] = text
+		}
+	}
+	fact.FinalMax = fact.CodeMax + (minRound - 1)
+	fact.FinalReview, fact.FinalRound, fact.FinalNote = reviewState(landingSides, cmp.Or(sides[id+".md"], text), r.isBacklog, fact.FinalMax)
+	fact.TraceName = "trace.md"
+	if fact.Marked {
+		local := guardutil.Rounds(r.ctx, r.env.RepoRoot, r.env.Environ, "", a.dir, "trace-")
+		if len(local) == 0 {
+			for name := range sides {
+				if rest, ok := strings.CutPrefix(name, "trace-"); ok {
+					if digits, md := strings.CutSuffix(rest, ".md"); md {
+						if n, nerr := strconv.Atoi(digits); nerr == nil && n > 0 {
+							local = append(local, n)
+						}
+					}
+				}
+			}
+		}
+		curName := fmt.Sprintf("trace-%03d.md", minRound)
+		if sides[curName] != "" {
+			fact.TraceName = curName
+			fact.Trace = true
+		} else if len(local) > 0 && slices.Contains(local, minRound) {
+			fact.TraceName = curName
+			fact.Trace = true
+		} else if len(onMain) == 0 && sides["trace.md"] != "" {
+			fact.TraceName = "trace.md"
+			fact.Trace = true
+		} else {
+			fact.TraceName = curName
+			fact.Trace = false
+		}
+	} else {
+		fact.Trace = sides["trace.md"] != ""
+	}
 	fact.TraceOK = fact.Trace && fact.FinalReview == "approved"
 
 	h, readied := r.holders[id]
 	fact.Holder, fact.Since, fact.Lands, fact.On, fact.Optimistic = h.who, h.when, h.lands, h.on, h.optimistic
 	fact.OnLanded = h.on != "" && r.landed(h.on)
-	finals := deliveryutil.EasyReviewTexts(sides)
+	finals := deliveryutil.EasyReviewTexts(landingSides)
 	base := r.main
 	tips := r.tips[id]
 	if a.state == "active" {
 		if readied && h.on != "" && !fact.OnLanded { // a raft built on an unlanded raft sits on its base commit, not on main
 			base = r.baseOf(id)
 		}
-		fact.Layers = r.layerFacts(fact.Issues, tips, base)
+		raftStoreItem := store.Item{ID: id, Dir: a.dir, Doc: a.path, Root: a.root()}
+		fact.Layers = r.layerFacts(raftStoreItem, fact.Marked, fact.Issues, tips, base)
 		fact.Stacked = r.stacked(fact.Issues, fact.Layers, tips, base, h.on == "" || fact.OnLanded)
 		fact.RestackStopped = r.restackStopped(id)
 	}
@@ -778,9 +871,14 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 		why, _ := deliveryutil.ReadyCheckReason(raft)
 		return why
 	}
+	landed := make(map[string]bool)
 	var members []string
 	for _, member := range sortedKeys(r.byID) {
 		if store.IsIssueID(member) && cli.LenientFront(r.docs[r.byID[member].path])["raft"] == id {
+			if r.byID[member].state == "done" {
+				landed[member] = true
+				continue
+			}
 			members = append(members, member)
 		}
 	}
@@ -816,6 +914,7 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 	raft.PreCodeApprovalOff = r.preCodeOff
 	raft.Light = front["light"] == "true"
 	raft.OnMembers = onMembers
+	raft.Landed = landed
 	why, _ := deliveryutil.ReadyCheckReason(raft)
 	return why
 }
@@ -944,6 +1043,9 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 	raftMode := trackerfmt.StrictestApproval(modeList)
 
 	for i, id := range fact.Issues {
+		if r.landed(id) {
+			continue
+		}
 		layer := layerAt(*fact, i+1, id)
 		front := cli.LenientFront(r.docs[r.byID[id].path])
 		rework := r.rework(id)

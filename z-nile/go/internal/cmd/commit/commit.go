@@ -4,17 +4,25 @@ package commit
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/completion"
+	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
 const usageCommit = "usage: commit -m <msg> [--issue <id>]... [--phase build|code-review|deliver] [--model <id>]"
+
+var layerRevFileRe = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(review|refute)-([0-9]+)\.md$`)
 
 // Run executes `./zn commit` and returns its exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
@@ -79,9 +87,9 @@ func runCommit(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	parsedLayer, isLayer := guardutil.ParseLayer(branch)
 	onLayer := isLayer && parsedLayer.Raft == raft.ID
-	porcelain, err := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "status", "--porcelain", "--untracked-files=all")
-	if err != nil {
-		return err
+	porcelain, pErr, pCode, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "status", "--porcelain", "--untracked-files=all")
+	if err != nil || pCode != 0 {
+		return deliveryutil.GitFailure([]string{"status", "--porcelain", "--untracked-files=all"}, pCode, porcelain, pErr, err)
 	}
 	reviewFile := deliveryutil.AddedReview(porcelain)
 	addsReview := reviewFile != ""
@@ -106,6 +114,10 @@ func runCommit(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFail(refusal)
 	}
 
+	if err := checkAndStampLayerReviews(ctx, e, tracker, *raft, parsedLayer, onLayer, porcelain); err != nil {
+		return err
+	}
+
 	if phase == "code-review" && modelName != "" {
 		if same := deliveryutil.ReviewNoteFor(e.RepoRoot, tracker, *raft, "build", modelName); same != "" {
 			message = message + " " + same
@@ -128,4 +140,168 @@ func runCommit(ctx context.Context, e guardutil.Env, args []string) error {
 		Model:    modelName,
 	})
 	return err
+}
+
+// checkAndStampLayerReviews enforces rules 9-13 on issue-folder review-NNN.md / refute-NNN.md files.
+func checkAndStampLayerReviews(ctx context.Context, e guardutil.Env, tracker *store.Tracker, raft store.Item, layer guardutil.Layer, onLayer bool, porcelain string) error {
+	if porcelain == "" {
+		return nil
+	}
+	type revEntry struct {
+		status string
+		path   string
+		kind   string
+	}
+	var entries []revEntry
+	for _, line := range strings.Split(porcelain, "\n") {
+		if len(line) < 4 || line[2] != ' ' {
+			continue
+		}
+		st := line[:2]
+		rest := line[3:]
+		if oldP, newP, isRen := strings.Cut(rest, " -> "); isRen {
+			if layerRevFileRe.MatchString(oldP) {
+				return stateutil.CLIFailf("cannot delete or rename committed %s", oldP)
+			}
+			if m := layerRevFileRe.FindStringSubmatch(newP); m != nil {
+				entries = append(entries, revEntry{status: st, path: newP, kind: m[1]})
+			}
+			continue
+		}
+		m := layerRevFileRe.FindStringSubmatch(rest)
+		if m == nil {
+			continue
+		}
+		if st[0] == 'D' || st[1] == 'D' {
+			return stateutil.CLIFailf("cannot delete committed %s", rest)
+		}
+		entries = append(entries, revEntry{status: st, path: rest, kind: m[1]})
+	}
+	if len(entries) == 0 {
+		return nil
+	}
+
+	var (
+		stampLoaded bool
+		finishSHA   string
+		patchID     string
+		finishOK    bool
+	)
+	loadFinish := func() (string, string, bool) {
+		if stampLoaded {
+			return finishSHA, patchID, finishOK
+		}
+		stampLoaded = true
+		if !onLayer {
+			return "", "", false
+		}
+		issues, err := deliveryutil.OrderedMembers(e.RepoRoot, tracker, raft)
+		if err != nil {
+			return "", "", false
+		}
+		have := make(map[int]guardutil.Layer)
+		for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID) {
+			have[l.Position] = l
+		}
+		mainSHA, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
+		base, _, bErr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, layer.Position, mainSHA)
+		if bErr != nil || base == "" {
+			return "", "", false
+		}
+		headSHA, hOK := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "HEAD")
+		if !hOK {
+			return "", "", false
+		}
+		finishSHA, patchID, finishOK = guardutil.FinishStamp(ctx, e.RepoRoot, e.Environ, tracker, layer, base, headSHA)
+		return finishSHA, patchID, finishOK
+	}
+
+	for _, ent := range entries {
+		abs := filepath.Join(e.RepoRoot, filepath.FromSlash(ent.path))
+		headText, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "HEAD:"+ent.path)
+		inHead := hErr == nil && hCode == 0
+		rawBytes, rErr := os.ReadFile(abs)
+		if rErr != nil {
+			return stateutil.EngineErr(rErr)
+		}
+		curText := string(rawBytes)
+
+		if inHead {
+			oldC, oldP := completion.StampsOf(headText)
+			newC, newP := completion.StampsOf(curText)
+			if oldC != newC || oldP != newP {
+				return stateutil.CLIFailf("cannot edit Commit: or Patch: stamp of committed %s", ent.path)
+			}
+			continue
+		}
+
+		// Rule 13: refuse fresh re-add of a round deleted earlier by plain git unless bytes match.
+		delOut, _, dCode, dErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "log", "-1", "--diff-filter=D", "--format=%H", "--", ent.path)
+		if dErr == nil && dCode == 0 {
+			if delSHA := strings.TrimSpace(delOut); delSHA != "" {
+				origText, _, oCode, oErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", delSHA+"^:"+ent.path)
+				if oErr == nil && oCode == 0 && origText != curText {
+					return stateutil.CLIFailf("%s was deleted in %s; restore it with git checkout %s^ -- %s", ent.path, delSHA, delSHA, ent.path)
+				}
+				continue
+			}
+		}
+
+		// Rule 9: refuse new layer review or refute on an unfinished layer.
+		fSHA, fPatch, ok := loadFinish()
+		if !ok {
+			who := raft.ID
+			if onLayer {
+				who = layer.Issue
+			}
+			return stateutil.CLIFailf("%s is not finished: ./zn finish %s", who, who)
+		}
+
+		// Rule 10: accept an existing stamp only when it is true.
+		if completion.HasStamp(curText) {
+			c, pt := completion.StampsOf(curText)
+			actualPatch := ""
+			if c != "" {
+				if resolved, rok := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, c); rok {
+					actualPatch, _ = guardutil.PatchID(ctx, e.RepoRoot, e.Environ, resolved)
+				}
+			}
+			if c == "" || pt == "" || actualPatch == "" || actualPatch != pt {
+				return stateutil.CLIFailf("%s has no commit's own stamp (Commit: %s Patch: %s)", ent.path, c, pt)
+			}
+			continue
+		}
+
+		// Rule 11: unstamped new review-NNN.md must name finishSHA or a commit with finishPatchID on Inputs:, then stamp it.
+		if ent.kind == "review" {
+			shas := completion.ReviewedShas(curText)
+			matched := false
+			for _, s := range shas {
+				if strings.HasPrefix(fSHA, s) || strings.HasPrefix(s, fSHA) {
+					matched = true
+					break
+				}
+				if resolved, rok := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, s); rok {
+					if pid, _ := guardutil.PatchID(ctx, e.RepoRoot, e.Environ, resolved); pid != "" && pid == fPatch {
+						matched = true
+						break
+					}
+				}
+			}
+			if !matched {
+				return stateutil.CLIFailf("%s Inputs: must name finish commit %s or a commit with patch %s", ent.path, fSHA, fPatch)
+			}
+			stamped := completion.Stamp(curText, fSHA, fPatch)
+			if err := fsx.ReplaceFile(abs, []byte(stamped), 0o644); err != nil {
+				return stateutil.EngineErr(err)
+			}
+		} else if ent.kind == "refute" {
+			// Refutes carry no Inputs: line, only Commit:/Patch: stamps from the finished layer (Rules 6, 9, 10).
+			stamped := completion.Stamp(curText, fSHA, fPatch)
+			if err := fsx.ReplaceFile(abs, []byte(stamped), 0o644); err != nil {
+				return stateutil.EngineErr(err)
+			}
+		}
+	}
+	return nil
 }

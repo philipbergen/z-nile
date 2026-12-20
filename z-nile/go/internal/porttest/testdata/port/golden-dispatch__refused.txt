@@ -2,7 +2,7 @@ $ zn dispatch
 exit 1
 --- stdout
 --- stderr
-usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final] | stop|retry|status <id>
+usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--through <issue>] | stop|retry|status <id>
 $ zn dispatch c0999
 exit 1
 --- stdout

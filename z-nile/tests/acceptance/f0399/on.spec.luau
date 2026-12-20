@@ -176,7 +176,9 @@ local function readyBody(raft: string): string
 end
 
 local function withoutStatus(doc: string): string
-	return (string.gsub(doc, "\nstatus: [^\n]*", ""))
+	local stripped = (string.gsub(doc, "\nstatus: [^\n]*", ""))
+	-- c0248 override: ready adds layers: reviewed.
+	return (string.gsub(stripped, "\nlayers: reviewed", ""))
 end
 
 return t.spec("f0399: a raft built on a raft that has not landed", function(it)

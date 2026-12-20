@@ -365,7 +365,9 @@ function scratch.sweepCacheFixtures(cacheDir: string)
 		return
 	end
 	for _, name in entries :: { string } do
-		if not scratch.PRESERVED_CACHE_DIRS[name] then
+		local keepCheck = process.env.ZN_AC_RUNNING == "1"
+			and string.match(name, "^[fdc]%d%d%d%d%-check$") ~= nil
+		if not scratch.PRESERVED_CACHE_DIRS[name] and not keepCheck then
 			local full = `{clean}/{name}`
 			if not process.exec("test", { "-L", full }).ok and fs.isDir(full) then
 				removePlainDir(full)
