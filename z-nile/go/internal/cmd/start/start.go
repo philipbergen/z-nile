@@ -7,10 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"znile/internal/budget"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/fsx"
@@ -143,6 +146,29 @@ func startBacklogRaft(ctx context.Context, e guardutil.Env, tracker *store.Track
 	members, err := tracker.Members(raft.ID)
 	if err != nil {
 		return stateutil.EngineErr(err)
+	}
+	if cfg, berr := budget.ReadOriginConfig(ctx, e.RepoRoot, e.Environ, "origin/main"); berr != nil {
+		return stateutil.CLIFailf("start: %s", berr.Error())
+	} else if cfg.Present {
+		primaryTrib := "unsorted"
+		if raw, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(raft.Doc))); rerr == nil {
+			if t := cli.LenientFront(string(raw))["tributary"]; t != "" {
+				primaryTrib = t
+			}
+		}
+		memberTribs := make([]string, 0, len(members))
+		for _, m := range members {
+			if raw, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(m.Doc))); rerr == nil {
+				memberTribs = append(memberTribs, cli.LenientFront(string(raw))["tributary"])
+			}
+		}
+		rows, lerr := budget.ReadLedger(ctx, e.RepoRoot, e.Environ, true)
+		if lerr != nil {
+			return stateutil.CLIFailf("start: cannot read budget ledger: %v", lerr)
+		}
+		if blocked, reason, _ := budget.CheckStart(cfg, rows, query.TributaryThemesOf(primaryTrib, memberTribs), time.Now().UTC()); blocked {
+			return stateutil.CLIFailf("start: budget wall: %s", reason)
+		}
 	}
 	inRaft := make(map[string]bool, len(members))
 	for _, m := range members {

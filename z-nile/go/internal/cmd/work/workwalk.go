@@ -345,6 +345,9 @@ func raftAnswer(r RaftFact, in *Input, waits []string) Answer {
 	if r.Where == "active" {
 		return activeRaftAnswer(r, in)
 	}
+	if r.BudgetWhy != "" {
+		return act(Decision{Raft: r.ID, Action: "none", Why: r.BudgetWhy})
+	}
 	if r.Questions {
 		a := owedOne(raftPath(r)+"/questions.md", "answer each question in it", r.ID+" needs a human (questions.md)")
 		a.Questions = true

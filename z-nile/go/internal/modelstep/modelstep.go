@@ -26,6 +26,7 @@ type Attempt struct {
 	Outcome string
 	Detail  string
 	Tokens  int
+	CostUSD float64
 	Wall    *float64
 	CPU     *float64
 	Prose   string
@@ -33,15 +34,17 @@ type Attempt struct {
 
 // DriveRequest is one activity's one try on the CLI that runs it.
 type DriveRequest struct {
-	Spec     ModelSpec
-	Settings Settings
-	Prompt   string
-	Cwd      string
-	StateDir string
-	Path     string                  // where the CLI is looked for
-	Env      []string                // the CLI's environment, completed with Path, ZN_CLI and the runtime's StepEnv
-	Guard    func(bin string) string // why this binary may not start, or ""
-	Accept   func(prose string) bool // whether an ok answer is usable
+	Spec       ModelSpec
+	Settings   Settings
+	Prompt     string
+	Cwd        string
+	StateDir   string
+	Path       string                  // where the CLI is looked for
+	Env        []string                // the CLI's environment, completed with Path, ZN_CLI and the runtime's StepEnv
+	HardCapUSD float64                 // request-time USD hard cap; 0 is none
+	Pricing    *Pricing                // optional per-token USD rates
+	Guard      func(bin string) string // why this binary may not start, or ""
+	Accept     func(prose string) bool // whether an ok answer is usable
 }
 
 // Driven is how the try ended.
@@ -160,13 +163,14 @@ func Drive(ctx context.Context, d DriveRequest) Driven {
 	// the resolved file runs under the CLI's own name: the session-end reaper knows a session's process by it
 	req := RunRequest{
 		Argv: argv, Program: bin, Cwd: d.Cwd, Env: WithEnv(d.Env, set), Adapter: adapter, Cap: spec.MaxTokens,
+		HardCapUSD: d.HardCapUSD, Pricing: d.Pricing,
 		StallSeconds: d.Settings.StallSeconds, ToolSeconds: d.Settings.ToolSeconds, StateDir: filepath.Join(d.StateDir, "1"),
 	}
 	if adapter.CallCapped {
 		req.MaxCalls, req.MaxSeconds = spec.MaxCalls, spec.MaxMinutes*60
 	}
 	res, text := Launch(ctx, req)
-	a := Attempt{Outcome: string(res.Outcome), Detail: res.Detail, Tokens: res.Tokens, Wall: res.Wall, CPU: res.CPU}
+	a := Attempt{Outcome: string(res.Outcome), Detail: res.Detail, Tokens: res.Tokens, CostUSD: res.CostUSD, Wall: res.Wall, CPU: res.CPU}
 	if a.Outcome == "ok" && d.Accept != nil && !d.Accept(text) {
 		a.Outcome, a.Detail = "failed", "the answer was not in the required shape"
 	}

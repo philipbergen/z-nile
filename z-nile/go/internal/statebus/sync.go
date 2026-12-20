@@ -232,6 +232,24 @@ func mergeChannelEntries(ch Channel, baseEntries, localEntries, remoteEntries ma
 				out["items/"+id+"/"+w+".tsv"] = []byte(body)
 			}
 		}
+	case ChannelBudget:
+		lMap, err := parseBudgetEntries(localEntries)
+		if err != nil {
+			return nil, err
+		}
+		rMap, err := parseBudgetEntries(remoteEntries)
+		if err != nil {
+			return nil, err
+		}
+		merged, err := mergeBudgetMaps(rMap, lMap)
+		if err != nil {
+			return nil, err
+		}
+		for trib, writers := range merged {
+			for w, body := range writers {
+				out["tributaries/"+trib+"/"+w+".tsv"] = []byte(body)
+			}
+		}
 	default:
 		return nil, fmt.Errorf("unknown channel %q", ch)
 	}

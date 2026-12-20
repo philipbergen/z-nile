@@ -2,7 +2,10 @@
 // facts the app shows from that same read.
 package board
 
-import "znile/internal/cmd/query"
+import (
+	"znile/internal/budget"
+	"znile/internal/cmd/query"
+)
 
 // Groups are the ids of a view by what can be done with them.
 type Groups struct {
@@ -162,6 +165,7 @@ type Model struct {
 	Issues      []Issue                            `json:"issues"`
 	Views       Views                              `json:"views"`
 	Tributaries map[string][]query.TributaryRow    `json:"tributaries"`
+	Budgets     map[string]budget.Status           `json:"budgets,omitempty"`
 	Flow        Flow                               `json:"flow"`
 	Home        map[string]string                  `json:"home"`
 	InitialView string                             `json:"initialView"`

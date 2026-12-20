@@ -470,3 +470,64 @@ func TestApplyOriginCompactionIdempotent(t *testing.T) {
 		t.Fatalf("reused c0010 was spuriously re-remapped: %+v", st2)
 	}
 }
+
+func TestBudgetChannelValidationAndTwoCloneSync(t *testing.T) {
+	t.Parallel()
+	if !ValidChannel(ChannelBudget) {
+		t.Fatalf("ChannelBudget should be valid")
+	}
+	// Reject bad paths, double extension, mismatched tributary, bad period, negative cost.
+	bad := []struct {
+		name    string
+		entries map[string][]byte
+	}{
+		{"wrong prefix", map[string][]byte{"items/pipeline/host-a.tsv": []byte(BudgetHeader + "\n")}},
+		{"double tsv", map[string][]byte{"tributaries/pipeline/host-a.tsv.tsv": []byte(BudgetHeader + "\n")}},
+		{"bad tributary", map[string][]byte{"tributaries/Bad_Name/host-a.tsv": []byte(BudgetHeader + "\n")}},
+		{"mismatched tributary", map[string][]byte{"tributaries/pipeline/host-a.tsv": []byte(BudgetHeader + "\n2026-12-19T12:00:00Z\tgate\t2026-W51\tr1\tf0001\tdesign\tm\t1.0000\t10\tok\n")}},
+		{"bad period", map[string][]byte{"tributaries/pipeline/host-a.tsv": []byte(BudgetHeader + "\n2026-12-19T12:00:00Z\tpipeline\t2026-99\tr1\tf0001\tdesign\tm\t1.0000\t10\tok\n")}},
+		{"negative cost", map[string][]byte{"tributaries/pipeline/host-a.tsv": []byte(BudgetHeader + "\n2026-12-19T12:00:00Z\tpipeline\t2026-W51\tr1\tf0001\tdesign\tm\t-1.0000\t10\tok\n")}},
+		{"wrong col count", map[string][]byte{"tributaries/pipeline/host-a.tsv": []byte(BudgetHeader + "\n2026-12-19T12:00:00Z\tpipeline\n")}},
+	}
+	for _, tc := range bad {
+		if err := ValidateChannelTree(ChannelBudget, tc.entries); err == nil {
+			t.Errorf("%s: expected validation error, got nil", tc.name)
+		}
+	}
+
+	// Two-clone sync merges append-only rows without advancing refs/heads/main.
+	ctx := context.Background()
+	origin, c1, c2, env := setupTwoClones(t)
+	mainBefore := gitRun(t, origin, env, "rev-parse", "refs/heads/main")
+	b1 := &Bus{RepoRoot: c1, Remote: "origin", Env: env}
+	b2 := &Bus{RepoRoot: c2, Remote: "origin", Env: env}
+
+	row1 := "2026-12-19T12:00:00Z\tpipeline\t2026-W51\tr1\tf0001\tdesign\tclaude-heavy\t1.2500\t1000\tok"
+	row2 := "2026-12-19T13:00:00Z\tpipeline\t2026-W51\tr2\tf0002\tbuild\tclaude-heavy\t2.5000\t2000\tbudget-cap"
+	if _, err := b1.AppendLocalBudget(ctx, "host-a", map[string][]string{"pipeline": {row1}}, "b1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b2.AppendLocalBudget(ctx, "host-a", map[string][]string{"pipeline": {row2}}, "b2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b1.SyncChannel(ctx, ChannelBudget); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b2.SyncChannel(ctx, ChannelBudget); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b1.SyncChannel(ctx, ChannelBudget); err != nil {
+		t.Fatal(err)
+	}
+	all, _, err := b1.ReadBudgetAll(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := all["pipeline"]["host-a"]
+	if !strings.Contains(got, row1) || !strings.Contains(got, row2) {
+		t.Fatalf("expected merged budget rows from both clones, got:\n%s", got)
+	}
+	if after := gitRun(t, origin, env, "rev-parse", "refs/heads/main"); after != mainBefore {
+		t.Fatalf("refs/heads/main moved during ChannelBudget sync: %s -> %s", mainBefore, after)
+	}
+}

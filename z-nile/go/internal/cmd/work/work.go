@@ -87,6 +87,7 @@ type RaftFact struct {
 
 	PreCodeUnapproved map[string]string     // issue -> short reason when its pre-code approval is missing or stale
 	CodeRework        map[string]CodeRework // issue -> open code rework on its finished layer
+	BudgetWhy         string                // non-empty when backlog start is blocked by a budget envelope or config error
 	Staged            *bool                 // published top-layer staged.md matches non-approval tree and origin/main
 	Dispatched        bool                  // running under ZN_DISPATCH
 }
@@ -122,6 +123,7 @@ type IssueFact struct {
 	GroupedBy      string // the raft not done that lists it while z-raft groups it
 	Tributary      string
 	ReworkOpen     *ReworkOpen
+	BudgetWhy      string // non-empty when backlog start is blocked by a budget envelope or config error
 }
 
 // Carrier is the session that last asked for an item, and how many seconds ago.
@@ -240,6 +242,9 @@ func issueOf(issues []IssueFact, id string) *IssueFact {
 
 // Claimable says whether an unnamed session may take this raft.
 func Claimable(r RaftFact) bool {
+	if r.BudgetWhy != "" {
+		return false
+	}
 	if r.Block != nil {
 		return *r.Block == ""
 	}
@@ -315,6 +320,9 @@ func nextClaimable(rafts []RaftFact, in *Input) *RaftFact {
 
 // oneReason returns the first reason this raft is not offered, "" when it is offered or done. all is nil when the issues were not read.
 func oneReason(r RaftFact, all []IssueFact, in *Input) string {
+	if r.Where == "backlog" && r.BudgetWhy != "" {
+		return r.BudgetWhy
+	}
 	if Claimable(r) || r.Where == "done" {
 		return ""
 	}
@@ -486,6 +494,9 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 }
 
 func forBacklogRaft(r RaftFact, all []IssueFact) Decision {
+	if r.BudgetWhy != "" {
+		return of(r, "none", r.BudgetWhy, "", nil)
+	}
 	if m := raftReworkMember(r, all); m != nil {
 		return reworkDraftDecision(*m, all)
 	}
@@ -494,6 +505,8 @@ func forBacklogRaft(r RaftFact, all []IssueFact) Decision {
 	}
 	why := r.ID + " has a dependency that is not done"
 	switch {
+	case r.BudgetWhy != "":
+		why = r.BudgetWhy
 	case blocked(r) != "":
 		why = blocked(r)
 	case !r.DesignReady:

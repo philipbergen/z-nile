@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/budget"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/doctor"
@@ -247,6 +248,10 @@ type modelRun struct {
 	activeSpec         *guardutil.Spec
 	primaryQuotaDetail string
 	outcome            string
+	budgetCfg          budget.Config
+	budgetPrimary      string
+	budgetThemes       []string
+	budgetChecked      bool
 }
 
 func (r *modelRun) addAttempt(a Attempt, spec *guardutil.Spec) {
@@ -491,8 +496,115 @@ func (r *modelRun) prepare() error {
 		r.st.CLI = r.pick.cli
 		r.refuse("undeliverable", r.pick.cli, "", "", r.pick.refusal)
 		r.warn("dispatch: %s", r.pick.refusal)
+		return nil
+	}
+	if err := r.checkBudget(); err != nil {
+		return err
 	}
 	return nil
+}
+
+func (r *modelRun) budgetMainRef() string {
+	if r.guard.models != "" {
+		return r.guard.models
+	}
+	return "origin/main"
+}
+
+func (r *modelRun) resolveUnitTributaries() (primary string, themes []string, where string) {
+	primary = "unsorted"
+	if r.id == "" {
+		return primary, []string{primary}, ""
+	}
+	var docText string
+	var memberLines []string
+	if tracker, item, err := r.dispatcher.item(r.id); err == nil && item != nil {
+		where = string(item.State)
+		if raw, rerr := os.ReadFile(filepath.Join(tracker.BaseDir, filepath.FromSlash(item.Doc))); rerr == nil {
+			docText = string(raw)
+		}
+		if item.Kind == store.KindRaft {
+			if members, merr := tracker.Members(item.ID); merr == nil {
+				for _, m := range members {
+					if raw, rerr := os.ReadFile(filepath.Join(tracker.BaseDir, filepath.FromSlash(m.Doc))); rerr == nil {
+						memberLines = append(memberLines, cli.LenientFront(string(raw))["tributary"])
+					}
+				}
+			}
+		}
+	}
+	if docText == "" {
+		if o := r.itemOnMain(r.id); o != nil {
+			where = o.state
+			if t := o.front["tributary"]; t != "" {
+				primary = t
+			}
+			return primary, query.TributaryThemesOf(primary, memberLines), where
+		}
+	}
+	if t := cli.LenientFront(docText)["tributary"]; t != "" {
+		primary = t
+	}
+	return primary, query.TributaryThemesOf(primary, memberLines), where
+}
+
+func (r *modelRun) checkBudget() error {
+	cfg, err := budget.ReadOriginConfig(r.ctx, r.main, r.env.Environ, r.budgetMainRef())
+	if err != nil {
+		spec := *r.pick.spec
+		r.refuse(outcomeFailed, spec.CLI, spec.Runtime, guardutil.SpecID(spec), err.Error())
+		r.warn("dispatch: %s", err.Error())
+		return nil
+	}
+	r.budgetCfg = cfg
+	r.budgetChecked = true
+	if !cfg.Present {
+		return nil
+	}
+	primary, themes, where := r.resolveUnitTributaries()
+	r.budgetPrimary = primary
+	r.budgetThemes = themes
+
+	// Soft wall check applies only to new backlog starts (never draining active runs or nested reviews).
+	if r.id != "" && where != string(store.StateActive) && r.getenv("ZN_DISPATCH_DIR") == "" {
+		rows, lerr := budget.ReadLedger(r.ctx, r.main, r.env.Environ, true)
+		if lerr != nil {
+			spec := *r.pick.spec
+			r.refuse(outcomeFailed, spec.CLI, spec.Runtime, guardutil.SpecID(spec), fmt.Sprintf("cannot read budget ledger: %v", lerr))
+			r.warn("dispatch: cannot read budget ledger: %v", lerr)
+			return nil
+		}
+		if blocked, reason, _ := budget.CheckStart(cfg, rows, themes, r.deps.Now()); blocked {
+			spec := *r.pick.spec
+			r.refuse("budget-wall", spec.CLI, spec.Runtime, guardutil.SpecID(spec), reason)
+			r.warn("dispatch: %s", reason)
+			return nil
+		}
+	}
+	return nil
+}
+
+func (r *modelRun) hardCapForSpec(spec guardutil.Spec, adapter modelstep.Adapter) (capUSD float64, pricing *modelstep.Pricing, refuseWhy string) {
+	if !r.budgetCfg.Present {
+		return 0, nil, ""
+	}
+	capUSD, trib, ok := budget.HardCapFor(r.budgetCfg, r.budgetThemes)
+	if !ok {
+		return 0, nil, ""
+	}
+	if !adapter.RequestCostMetered {
+		return 0, nil, fmt.Sprintf("tributary %s has hard_cap_usd $%.2f but %s/%s cannot be metered at request time (origin/main:%s)", trib, capUSD, spec.CLI, spec.Runtime, budget.ConfigPath)
+	}
+	p, priced := r.budgetCfg.PricingFor(spec.Model, spec.Effort)
+	if !priced {
+		return 0, nil, fmt.Sprintf("tributary %s has hard_cap_usd $%.2f but model %s (effort %q) has no [pricing.%q] entry (origin/main:%s)", trib, capUSD, spec.Model, spec.Effort, guardutil.SpecID(spec), budget.ConfigPath)
+	}
+	return capUSD, &modelstep.Pricing{
+		InputPerMTok:      p.InputPerMTok,
+		CacheWritePerMTok: p.CacheWritePerMTok,
+		CacheReadPerMTok:  p.CacheReadPerMTok,
+		OutputPerMTok:     p.OutputPerMTok,
+	}, ""
 }
 
 // appendLine adds a line to a log a person reads; a log that cannot be written stops no step.
@@ -556,6 +668,18 @@ func (r *modelRun) start(prompt string) error {
 				return "stop", why, nil
 			}
 		}
+		hardCapUSD, pricing, capRefuse := r.hardCapForSpec(spec, adapter)
+		if capRefuse != "" {
+			r.addAttempt(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcomeFailed, Detail: capRefuse}, &specCopy)
+			if isFallback {
+				r.say("dispatch: %s", capRefuse)
+				appendLine(filepath.Join(r.stateDir, trailFile), "dispatch: "+capRefuse)
+				return "skip", capRefuse, nil
+			}
+			r.outcome = outcomeFailed
+			r.warn("dispatch: %s", capRefuse)
+			return "stop", capRefuse, nil
+		}
 		check, err := guardutil.PreflightCLI(r.ctx, spec.CLI, bin, r.pick.layers, modelstep.WithEnv(r.env.Environ, map[string]string{"PATH": path}), nil)
 		if err != nil {
 			return "", "", err
@@ -598,6 +722,7 @@ func (r *modelRun) start(prompt string) error {
 		}
 		request := modelstep.RunRequest{
 			Argv: argv, Program: bin, Cwd: r.cwd, Env: environ, Adapter: adapter, Cap: spec.MaxTokens,
+			HardCapUSD: hardCapUSD, Pricing: pricing,
 			StallSeconds: r.pick.settings.StallSeconds, ToolSeconds: r.pick.settings.ToolSeconds, StateDir: r.stateDir,
 			OnStart: func(id modelstep.Identity) {
 				st.Run = &group{PGID: id.PGID, LockFile: id.LockFile}
@@ -649,7 +774,35 @@ func (r *modelRun) start(prompt string) error {
 		r.outcome = outcome
 		r.activeSpec = &specCopy
 		r.addAttemptTimed(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcome, Detail: detail,
-			Tokens: int64(res.Tokens), Minutes: math.Round(r.deps.Now().Sub(began).Minutes()*10) / 10, Wall: res.Wall, CPU: res.CPU}, &specCopy, began, r.deps.Now())
+			Tokens: int64(res.Tokens), CostUSD: res.CostUSD, Minutes: math.Round(r.deps.Now().Sub(began).Minutes()*10) / 10, Wall: res.Wall, CPU: res.CPU}, &specCopy, began, r.deps.Now())
+		if r.budgetCfg.Present && res.CostUSD > 0 {
+			trib := r.budgetPrimary
+			if trib == "" {
+				trib = "unsorted"
+			}
+			periodKind := "monthly"
+			if tc, ok := r.budgetCfg.Tributary(trib); ok {
+				periodKind = tc.Period
+			}
+			now := r.deps.Now().UTC()
+			periodKey, _, _, _ := budget.PeriodFor(periodKind, now)
+			phase, _ := dispatch.PhaseOf(r.step, r.opts.mode)
+			row := budget.LedgerRow{
+				When:      now,
+				Tributary: trib,
+				Period:    periodKey,
+				RunID:     filepath.Base(r.stateDir),
+				ItemID:    r.id,
+				Phase:     phase,
+				Model:     model,
+				CostUSD:   res.CostUSD,
+				Tokens:    int64(res.Tokens),
+				Outcome:   outcome,
+			}
+			if _, berr := budget.AppendLedger(r.ctx, r.main, r.env.Environ, []budget.LedgerRow{row}, fmt.Sprintf("budget: %s %s %s $%.4f", trib, r.id, outcome, res.CostUSD)); berr != nil {
+				r.warn("dispatch: could not append budget ledger row: %v", berr)
+			}
+		}
 		r.say("dispatch: %s on %s: %s (%s), %d tokens", r.step, spec.CLI, outcome, detail, res.Tokens)
 		if r.isReview() && outcome != dispatch.OutcomeOK { // only the attempt that ends the step well lands a review
 			_ = os.Rename(r.draft(), filepath.Join(r.stateDir, fmt.Sprintf("review-attempt-%d.md", len(r.attempts))))

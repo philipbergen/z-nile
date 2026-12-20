@@ -104,6 +104,11 @@ func isApprovalBlock(reason string) bool {
 	return false
 }
 
+// isBudgetBlock says whether ready's refusal is a budget envelope or budgets.toml failure (never `fix`).
+func isBudgetBlock(reason string) bool {
+	return strings.Contains(reason, "budget") && strings.Contains(reason, "budgets.toml")
+}
+
 // isReworkOpenBlock says whether ready's refusal is an open rework, which a draft clears.
 func isReworkOpenBlock(reason string) bool {
 	return strings.Contains(reason, "rework W") && (strings.Contains(reason, "is open") || strings.Contains(reason, "has not been re-captured"))
@@ -170,6 +175,9 @@ func raftReworkMember(r RaftFact, all []IssueFact) *IssueFact {
 // raftReworkPick returns a backlog raft's open-rework member when it is a pick in tier (1: no unmet dependency, 2: unmet ones that are
 // designed), or the reason it is none.
 func raftReworkPick(r RaftFact, all []IssueFact, tier int, in *Input) (*IssueFact, string) {
+	if r.BudgetWhy != "" {
+		return nil, r.BudgetWhy
+	}
 	m := raftReworkMember(r, all)
 	if m == nil {
 		return nil, ""
@@ -193,11 +201,14 @@ func raftReworkPick(r RaftFact, all []IssueFact, tier int, in *Input) (*IssueFac
 func needsCapture(rw *ReworkOpen) bool { return rw.NeedsIdea && !rw.IdeaRecaptured }
 
 // Fixable says whether ready refuses a backlog raft for something a worker can repair: not a dependency, not questions.md, not an
-// approval, not an open rework, and not an emptied raft (naming it retires it).
+// approval, not a budget block, not an open rework, and not an emptied raft (naming it retires it).
 func Fixable(r RaftFact, all []IssueFact) bool {
+	if r.BudgetWhy != "" {
+		return false
+	}
 	b := blocked(r)
 	return r.Where == "backlog" && r.Status == "prepared" && !r.Questions && r.DepsMet && b != "" &&
-		!isApprovalBlock(b) && !isReworkOpenBlock(b) && raftReworkMember(r, all) == nil &&
+		!isApprovalBlock(b) && !isReworkOpenBlock(b) && !isBudgetBlock(b) && raftReworkMember(r, all) == nil &&
 		(len(r.Issues) > 0 || !strings.Contains(b, "has no member issues"))
 }
 
@@ -206,6 +217,9 @@ func Fixable(r RaftFact, all []IssueFact) bool {
 func issuePick(i IssueFact, issues []IssueFact, tier int, free bool, rafts []RaftFact) (action, why string) {
 	if i.Raft != "" || i.Added || i.Status == "closed" || i.Status == "active" {
 		return "", ""
+	}
+	if i.BudgetWhy != "" {
+		return "", i.BudgetWhy
 	}
 	const beingDesigned = "is being designed (preparing): name it to resume"
 	switch {

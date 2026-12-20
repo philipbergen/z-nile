@@ -334,8 +334,17 @@ table.prov td.mut { color: var(--mut); }
     var h = '<button type="button" class="chip tr' + (trFilter === "" ? " on" : "") + '" data-tributary="">All</button>';
     rows.forEach(function (r) {
       var tip = r.name + ": " + r.done + " done, " + r.inFlight + " in flight, " + r.waiting + " waiting for approval, " + r.notStarted + " not started. " + r.purpose;
+      var badge = "";
+      var bs = data.budgets && data.budgets[r.name];
+      if (bs) {
+        if (bs.state === "review" || bs.state === "wall-spent") {
+          badge = ' <span class="badge review" title="' + esc(bs.reason || ("budget " + bs.state)) + '">REVIEW</span>';
+        } else if (bs.state === "warn" && bs.board_warning === true) {
+          badge = ' <span class="badge warn" title="' + esc("$" + bs.spent_usd.toFixed(2) + " / $" + bs.envelope_usd.toFixed(2) + " (" + bs.period_key + ")") + '">\u26a0 ' + Math.round(bs.pct) + "%</span>";
+        }
+      }
       h += '<button type="button" class="chip tr' + (trFilter === r.name ? " on" : "") + '" data-tributary="' + esc(r.name) + '" title="' + esc(tip) + '">' +
-        esc(r.name) + " " + r.done + "/" + r.inFlight + "/" + r.waiting + "/" + r.notStarted + "</button>";
+        esc(r.name) + " " + r.done + "/" + r.inFlight + "/" + r.waiting + "/" + r.notStarted + badge + "</button>";
     });
     return '<div class="trchips" data-tributaries="' + rows.length + '">' + h + "</div>";
   }

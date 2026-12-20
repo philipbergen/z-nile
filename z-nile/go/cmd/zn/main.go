@@ -164,6 +164,7 @@ const usage = `usage: ./zn <command> ...
                                                 print its URL; --open also opens the browser
   board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)
                                                 and open it in the browser; -O only writes it
+  budget [<tributary>]                          report per-tributary period, spend, envelope, hard cap, and review state (read-only)
   lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]
                                                 list skill lessons; also --tags, --check, --graduate, --check-review <path>, --uncovered <id>... and --unattributed <id>...
   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,

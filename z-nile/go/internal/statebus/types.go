@@ -15,6 +15,9 @@ const RemoteRefPrefix = "refs/zn/remote/"
 // SpendHeader is the canonical 12-column header line for spend channel TSV blobs.
 const SpendHeader = "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured"
 
+// BudgetHeader is the canonical 10-column header line for budget channel TSV blobs.
+const BudgetHeader = "when\ttributary\tperiod\trun_id\titem_id\tphase\tmodel\tcost_usd\ttokens\toutcome"
+
 // Channel identifies one operational state bus channel under refs/zn/state/.
 type Channel string
 
@@ -27,17 +30,19 @@ const (
 	ChannelHeartbeats Channel = "heartbeats"
 	// ChannelSpend stores append-only per-item per-writer spend TSV blobs.
 	ChannelSpend Channel = "spend"
+	// ChannelBudget stores append-only per-tributary per-writer metered USD spend TSV blobs.
+	ChannelBudget Channel = "budget"
 )
 
-// AllChannels returns all four state bus channels in canonical order.
+// AllChannels returns all operational state bus channels in canonical order.
 func AllChannels() []Channel {
-	return []Channel{ChannelStatus, ChannelClaims, ChannelHeartbeats, ChannelSpend}
+	return []Channel{ChannelStatus, ChannelClaims, ChannelHeartbeats, ChannelSpend, ChannelBudget}
 }
 
-// ValidChannel reports whether ch is one of the four operational state bus channels.
+// ValidChannel reports whether ch is one of the operational state bus channels.
 func ValidChannel(ch Channel) bool {
 	switch ch {
-	case ChannelStatus, ChannelClaims, ChannelHeartbeats, ChannelSpend:
+	case ChannelStatus, ChannelClaims, ChannelHeartbeats, ChannelSpend, ChannelBudget:
 		return true
 	default:
 		return false

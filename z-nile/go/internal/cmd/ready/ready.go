@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
+	"znile/internal/budget"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
@@ -173,6 +175,15 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		chk := singleOf(*issue, onMembers)
 		if chk.Why != "" {
 			return stateutil.CLIFailf("ready: %s has no raft, and ready does not ready it alone: %s", issue.ID, chk.Why)
+		}
+		if rawIssue, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(issue.Doc))); rerr == nil {
+			trib := cli.LenientFront(string(rawIssue))["tributary"]
+			if trib == "" {
+				trib = "unsorted"
+			}
+			if err := checkBudgetStart(ctx, e, []string{trib}); err != nil {
+				return err
+			}
 		}
 		chosen := ""
 		isLight := false
@@ -437,6 +448,19 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		if refused := deliveryutil.ReadyFactsReason(ctx, e.RepoRoot, e.Environ, tracker, *raft, members, dispatched, onMembers); refused != "" {
 			return stateutil.CLIFail(refused)
 		}
+		memberTribs := make([]string, 0, len(members))
+		for _, m := range members {
+			if mRaw, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(m.Doc))); rerr == nil {
+				memberTribs = append(memberTribs, cli.LenientFront(string(mRaw))["tributary"])
+			}
+		}
+		primaryTrib := raftFM["tributary"]
+		if primaryTrib == "" {
+			primaryTrib = "unsorted"
+		}
+		if err := checkBudgetStart(ctx, e, query.TributaryThemesOf(primaryTrib, memberTribs)); err != nil {
+			return err
+		}
 		trailers := claimTrailers(dispatched, onID)
 		all := append([]string{raft.ID}, ids...)
 		claim, cerr := deliveryutil.ClaimStamp(ctx, e)
@@ -515,6 +539,24 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 	fmt.Fprintf(e.Stdout, "%s %s\n", verb, raft.ID)
 	fmt.Fprintf(e.Stdout, "prompt for %s (%s): %d chars -> %s\n", raft.ID, strings.Join(ids, ", "), len(text), promptPath)
 	fmt.Fprintln(e.Stdout, parallel)
+	return nil
+}
+
+func checkBudgetStart(ctx context.Context, e guardutil.Env, themes []string) error {
+	cfg, err := budget.ReadOriginConfig(ctx, e.RepoRoot, e.Environ, "origin/main")
+	if err != nil {
+		return stateutil.CLIFailf("ready: %s", err.Error())
+	}
+	if !cfg.Present {
+		return nil
+	}
+	rows, err := budget.ReadLedger(ctx, e.RepoRoot, e.Environ, true)
+	if err != nil {
+		return stateutil.CLIFailf("ready: cannot read budget ledger: %v", err)
+	}
+	if blocked, reason, _ := budget.CheckStart(cfg, rows, themes, time.Now().UTC()); blocked {
+		return stateutil.CLIFailf("ready: budget wall: %s", reason)
+	}
 	return nil
 }
 
