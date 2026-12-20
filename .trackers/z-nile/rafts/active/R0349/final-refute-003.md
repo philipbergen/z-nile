@@ -1,0 +1,3 @@
+# Final refute 003: R0349
+
+- F1: refuted: pending owner ruling (cannot be fixed or ruled by this session). The five modified sequestered files (`check.sh`, `ac1_seed_suite_test.go`, `ac4_grading_test.go`, `ac6_wiring_test.go`, `helpers_test.go`) were applied prior to this dispatch in commits `ecddeb9b41` and `272ff58c8c` (squashed into `469cedc5c6` by `./zn restack`/`./zn finish`) to fix the four real prep spec bugs acknowledged in round 1; this session touched no sequestered file and cannot self-authorize a ruling. Routed to `## Open to the human` in `R0349.md` as `- final-review-003 F1: ...`.

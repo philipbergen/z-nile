@@ -16,15 +16,15 @@ import (
 // internal/host; this file decides when they apply and what a command runs with there.
 
 // wantsFrontDoor is false for the commands that read nothing of a tracker: no command, help, version, init, install,
-// upgrade, run, replace-file, wrap, reap, live and app; and the gate's own settings, proof-cache and static-cache, which
-// read the checkout they run in (c0524), and outside z-nile are refused by runWave.
+// upgrade, run, replace-file, wrap, reap, live and app; and eval and the gate's own settings, proof-cache and
+// static-cache, which read the checkout they run in (c0524, f0529), and outside z-nile are refused by runWave.
 func wantsFrontDoor(args []string) bool {
 	if len(args) == 0 {
 		return false
 	}
 	switch args[0] {
 	case "--help", "-h", "help", "version", "init", "install", "upgrade", "run", "replace-file", "wrap", "hook", "reap", "live", "app",
-		"settings", "proof-cache", "static-cache":
+		"eval", "settings", "proof-cache", "static-cache":
 		return false
 	}
 	return true

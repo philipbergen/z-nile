@@ -112,7 +112,21 @@ func cleanEnv(extra ...string) []string {
 
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	gitBin := os.Getenv("ZN_REAL_GIT")
+	if gitBin == "" {
+		gitBin = "git"
+		for _, p := range filepath.SplitList(os.Getenv("PATH")) {
+			if strings.HasSuffix(filepath.ToSlash(filepath.Clean(p)), "/z-nile/bin") {
+				continue
+			}
+			cand := filepath.Join(p, "git")
+			if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+				gitBin = cand
+				break
+			}
+		}
+	}
+	cmd := exec.Command(gitBin, args...)
 	cmd.Dir = dir
 	cmd.Env = cleanEnv("GIT_AUTHOR_NAME=Fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid",
 		"GIT_COMMITTER_NAME=Fixture", "GIT_COMMITTER_EMAIL=fixture@example.invalid",

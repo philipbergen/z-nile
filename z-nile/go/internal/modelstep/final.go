@@ -1,0 +1,236 @@
+package modelstep
+
+import (
+	"slices"
+	"strings"
+)
+
+// ProjectHookFiles lists repository-relative hook and settings files runtimes read from their starting directory.
+var ProjectHookFiles = []string{
+	".claude/settings.json",
+	".claude/settings.local.json",
+	".agents/hooks.json",
+	".cursor/hooks.json",
+}
+
+// ToolInputRuntimes lists the runtimes whose tool-call inputs ToolInputs reads.
+var ToolInputRuntimes = []string{"claude-cli", "cursor-cli", "agy", "grok-cli"}
+
+// FinalAnswer extracts the single final answer text from a CLI output stream without joining turns.
+func FinalAnswer(raw string) string {
+	var (
+		sawJSON    bool
+		lastResult string
+		lastTurn   string
+		grokText   strings.Builder
+		plain      []string
+	)
+	for _, line := range strings.Split(raw, "\n") {
+		trimmed := strings.TrimSpace(line)
+		j := decode(trimmed)
+		if j == nil {
+			if trimmed != "" {
+				plain = append(plain, trimmed)
+			}
+			continue
+		}
+		sawJSON = true
+		if res := terminalResult(j); strings.TrimSpace(res) != "" {
+			lastResult = res
+			continue
+		}
+		switch j["type"] {
+		case "text":
+			if s, ok := j["data"].(string); ok {
+				grokText.WriteString(s)
+				if strings.TrimSpace(grokText.String()) != "" {
+					lastTurn = grokText.String()
+				}
+			}
+			continue
+		case "tool_call", "tool_call_update":
+			grokText.Reset()
+			continue
+		}
+		if turn := assistantTurn(j); strings.TrimSpace(turn) != "" {
+			grokText.Reset()
+			lastTurn = turn
+		}
+	}
+	if lastResult != "" {
+		return lastResult
+	}
+	if lastTurn != "" {
+		return lastTurn
+	}
+	if !sawJSON {
+		return strings.Join(plain, "\n")
+	}
+	return ""
+}
+
+func terminalResult(j object) string {
+	switch {
+	case j["type"] == "result" && !isTrue(j["is_error"]):
+		if s, ok := j["result"].(string); ok {
+			return s
+		}
+	case j["event"] == "result":
+		r := obj(j["result"])
+		if r["status"] == "SUCCESS" {
+			if s, ok := r["response"].(string); ok {
+				return s
+			}
+		}
+	case j["type"] == "end":
+		if s, ok := j["content"].(string); ok && strings.TrimSpace(s) != "" {
+			return s
+		}
+		if s, ok := j["response"].(string); ok {
+			return s
+		}
+	}
+	return ""
+}
+
+func contentText(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	blocks, ok := v.([]any)
+	if !ok {
+		return ""
+	}
+	var parts []string
+	for _, raw := range blocks {
+		block := obj(raw)
+		if block["type"] == "text" {
+			if t := str(block["text"]); strings.TrimSpace(t) != "" {
+				parts = append(parts, t)
+			}
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+func assistantTurn(j object) string {
+	switch {
+	case j["type"] == "assistant":
+		if msg := obj(j["message"]); msg != nil {
+			if t := contentText(msg["content"]); strings.TrimSpace(t) != "" {
+				return t
+			}
+		}
+		if t := contentText(j["content"]); strings.TrimSpace(t) != "" {
+			return t
+		}
+		return str(j["text"])
+	case j["type"] == "message":
+		if t := contentText(j["content"]); strings.TrimSpace(t) != "" {
+			return t
+		}
+		if msg := obj(j["message"]); msg != nil {
+			if t := contentText(msg["content"]); strings.TrimSpace(t) != "" {
+				return t
+			}
+		}
+		return str(j["text"])
+	case j["event"] == "step_update":
+		u := obj(j["step_update"])
+		if u["step_type"] == "agent_response" && u["state"] == "DONE" {
+			for _, key := range []string{"text", "content", "response"} {
+				if t := contentText(u[key]); strings.TrimSpace(t) != "" {
+					return t
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// ToolInputs returns decoded string values from the inputs of the model's own tool calls in stream order.
+func ToolInputs(raw string) []string {
+	var out []string
+	for _, line := range strings.Split(raw, "\n") {
+		j := decode(strings.TrimSpace(line))
+		if j == nil {
+			continue
+		}
+		switch {
+		case j["type"] == "assistant":
+			msg := obj(j["message"])
+			for _, rawBlock := range list(msg["content"]) {
+				block := obj(rawBlock)
+				if block["type"] == "tool_use" {
+					collectStrings(block["input"], &out)
+				}
+			}
+		case j["type"] == "tool_call" && j["subtype"] == "started":
+			if tc := obj(j["tool_call"]); tc != nil {
+				collectCursorToolCall(tc, &out)
+			}
+			in := j["input"]
+			if in == nil || in == false {
+				in = j["arguments"]
+			}
+			collectStrings(in, &out)
+		case j["type"] == "tool_call" && j["rawInput"] != nil:
+			collectStrings(j["rawInput"], &out)
+		case j["event"] == "step_update":
+			u := obj(j["step_update"])
+			if (u["step_type"] == "tool" || u["step_type"] == "subagent") && u["state"] == "ACTIVE" {
+				collectStrings(obj(u["tool_info"])["parameters"], &out)
+			}
+		}
+	}
+	return out
+}
+
+func collectCursorToolCall(tc object, out *[]string) {
+	keys := make([]string, 0, len(tc))
+	for k := range tc {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		sub := obj(tc[k])
+		if sub == nil {
+			continue
+		}
+		if k == "function" {
+			if rawArgs, ok := sub["arguments"].(string); ok && strings.TrimSpace(rawArgs) != "" {
+				if decoded := decode(rawArgs); decoded != nil {
+					collectStrings(decoded, out)
+					continue
+				}
+			}
+		}
+		for _, field := range []string{"args", "input", "arguments"} {
+			if v, ok := sub[field]; ok && v != nil && v != false {
+				collectStrings(v, out)
+			}
+		}
+	}
+}
+
+func collectStrings(v any, out *[]string) {
+	switch x := v.(type) {
+	case string:
+		if x != "" {
+			*out = append(*out, x)
+		}
+	case []any:
+		for _, elem := range x {
+			collectStrings(elem, out)
+		}
+	case map[string]any:
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			collectStrings(x[k], out)
+		}
+	}
+}

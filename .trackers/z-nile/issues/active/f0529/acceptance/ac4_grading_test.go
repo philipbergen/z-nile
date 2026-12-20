@@ -252,7 +252,7 @@ func TestF0529AC4_AliasKind(t *testing.T) {
 	code, out, errOut = f.run("", "demo", "--dry-run", "--model", "heavy")
 	wantExit(t, code, 0, out, errOut)
 	contains(t, "dry run --model heavy", out, "on claude-opus-5-5-high (judge")
-	code, out, errOut = f.run("", "demo", "--trials", "1", "--case", "c1-*")
+	code, out, errOut = f.run("", "demo", "--trials", "1", "--case", "c1-*", "--judge-cli", "claude")
 	wantExit(t, code, 0, out, errOut)
 	r, _ := f.report("cases")
 	if at(r, "kind") != "alias" || at(r, "models", 0, "alias") != "ultra" || at(r, "models", 0, "model") != "claude-fable-5-2-high" {

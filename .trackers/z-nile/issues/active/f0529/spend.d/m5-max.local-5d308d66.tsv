@@ -1,0 +1,59 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 22:46	1 run	0	0	other			0.401	0.194			tokens,ai
+2026-12-19 23:19	f0529: implement zn eval harness and zz-review seed suite (blocked on sequestered AC4 spec)	6455	10	build							tokens,wall,cpu,ai
+2026-12-20 05:16	affected	0	0	test			267.154	28.549		267.154	tokens,ai
+2026-12-20 05:17	f0529: resolve real git in eval, update modtest/live-cli/wave/gostatus tests	96	11	build							tokens,wall,cpu,ai
+2026-12-20 05:26	affected	0	0	test			116.796	11.337		116.796	tokens,ai
+2026-12-20 05:50	4 runs	0	0	other			1253.601	89.866			tokens,ai
+2026-12-20 05:57	static	0	0	test			302.028	11.724		302.028	tokens,ai
+2026-12-20 05:58	static	0	0	test			87.072	403.365		87.072	tokens,ai
+2026-12-20 05:58	1 spec	0	0	test			2.704	2.256		2.704	tokens,ai
+2026-12-20 05:58	1 spec	0	0	test			2.978	2.563		2.978	tokens,ai
+2026-12-20 05:59	1 spec	0	0	test			3.949	2.907		3.949	tokens,ai
+2026-12-20 05:59	1 spec	0	0	test			25.124	5.038		25.124	tokens,ai
+2026-12-20 05:59	f0529: list eval .cache paths in cachepaths.luau	7	0	build							tokens,wall,cpu,ai
+2026-12-20 06:04	static	0	0	test			41.736	206.712		41.736	tokens,ai
+2026-12-20 06:04	1 spec	0	0	test			2.744	2.301		2.744	tokens,ai
+2026-12-20 06:04	1 spec	0	0	test			2.675	2.354		2.675	tokens,ai
+2026-12-20 06:04	1 spec	0	0	test			2.606	2.262		2.606	tokens,ai
+2026-12-20 06:04	1 spec	0	0	test			3.986	3.553		3.986	tokens,ai
+2026-12-20 06:04	3 specs	0	0	test			2.817	3.054		2.817	tokens,ai
+2026-12-20 06:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 06:05	2 specs	0	0	test			2.726	1.869		2.726	tokens,ai
+2026-12-20 06:09	R0349: final Verification log for f0529	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 06:17	affected	0	0	test			141.539	23.837		141.539	tokens,ai
+2026-12-20 06:21	R0349: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 06:22	5 runs	0	0	other			25.787	0.032			tokens,ai
+2026-12-20 06:24	R0349: fix final-review-001 F1, F3, F4, F5, F6, F7, F8	314	66	code-review							tokens,wall,cpu,ai
+2026-12-20 06:25	1 spec	0	0	test			7.008	5.769		7.008	tokens,ai
+2026-12-20 06:29	R0349: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 06:40	static	0	0	test			365.210	1421.906		365.210	tokens,ai
+2026-12-20 06:41	1 spec	0	0	test			5.839	4.408		5.839	tokens,ai
+2026-12-20 06:41	1 spec	0	0	test			3.141	2.729		3.141	tokens,ai
+2026-12-20 06:41	1 spec	0	0	test			3.025	2.610		3.025	tokens,ai
+2026-12-20 06:41	1 spec	0	0	test			4.527	4.055		4.527	tokens,ai
+2026-12-20 06:41	3 specs	0	0	test			3.410	3.591		3.410	tokens,ai
+2026-12-20 06:41	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 06:41	R0349: update trace.md and final-refute-001 for 91977a93e4	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 06:46	1 spec	0	0	test			24.674	5.182		24.674	tokens,ai
+2026-12-20 06:48	R0349: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 06:48	R0349: fix final-review-002 F2 and F3, add final-refute-002 and harvest	88	16	code-review							tokens,wall,cpu,ai
+2026-12-20 06:59	static	0	0	test			147.889	778.135		147.889	tokens,ai
+2026-12-20 06:59	1 spec	0	0	test			2.771	2.332		2.771	tokens,ai
+2026-12-20 06:59	1 spec	0	0	test			3.070	2.664		3.070	tokens,ai
+2026-12-20 06:59	1 spec	0	0	test			2.854	2.451		2.854	tokens,ai
+2026-12-20 06:59	1 spec	0	0	test			4.447	4.067		4.447	tokens,ai
+2026-12-20 06:59	3 specs	0	0	test			3.232	3.403		3.232	tokens,ai
+2026-12-20 06:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 07:00	R0349: update trace.md and final-refute-002 for 469cedc5c6	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 07:01	1 spec	0	0	test			8.255	5.186		8.255	tokens,ai
+2026-12-20 07:03	R0349: final-review-003	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 07:04	R0349: final-refute-003, harvest, and Open to the human	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 07:27	static	0	0	test			378.254	20.482		378.254	tokens,ai
+2026-12-20 07:38	static	0	0	test			619.851	1126.301		619.851	tokens,ai
+2026-12-20 07:38	1 spec	0	0	test			4.016	3.481		4.016	tokens,ai
+2026-12-20 07:38	1 spec	0	0	test			3.768	3.260		3.768	tokens,ai
+2026-12-20 07:38	1 spec	0	0	test			3.369	2.901		3.369	tokens,ai
+2026-12-20 07:39	1 spec	0	0	test			58.577	7.342		58.577	tokens,ai
+2026-12-20 07:39	3 specs	0	0	test			18.698	7.865		18.698	tokens,ai
+2026-12-20 07:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

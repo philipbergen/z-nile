@@ -12,7 +12,7 @@ import (
 
 // Calls that end before their command's real job, so no test starts a gate, a model or a browser.
 var (
-	waveD1Guarded = [][]string{{"idea"}, {"work", "--nope", "x"}, {"watch-bootstrap"}, {"watch-kick"}, {"watch-net"}}
+	waveD1Guarded = [][]string{{"eval"}, {"idea"}, {"work", "--nope", "x"}, {"watch-bootstrap"}, {"watch-kick"}, {"watch-net"}}
 	waveD1Free    = [][]string{{"affected"}, {"roots"}, {"guard-bash"}, {"preflight", "--nope"}, {"specs", "nope"}, {"reach-check", "nope"}, {"watch-check"}, {"vacuous-exempt", "--nope"}}
 )
 

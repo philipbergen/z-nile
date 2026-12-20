@@ -117,7 +117,21 @@ func borrowRepo(t *testing.T) string {
 }
 
 func gitOK(dir string, args ...string) bool {
-	cmd := exec.Command("git", args...)
+	gitBin := os.Getenv("ZN_REAL_GIT")
+	if gitBin == "" {
+		gitBin = "git"
+		for _, p := range filepath.SplitList(os.Getenv("PATH")) {
+			if strings.HasSuffix(filepath.ToSlash(filepath.Clean(p)), "/z-nile/bin") {
+				continue
+			}
+			cand := filepath.Join(p, "git")
+			if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+				gitBin = cand
+				break
+			}
+		}
+	}
+	cmd := exec.Command(gitBin, args...)
 	cmd.Dir = dir
 	cmd.Env = cleanEnv()
 	return cmd.Run() == nil

@@ -1883,6 +1883,71 @@ func ResolveReview(layers []ModelsLayer, cliName, activity, level string, author
 	return sp, "", nil
 }
 
+// PickReviewer is the review selection rule over a pool of CLIs (c0251, c0325), built only on ResolveReview.
+func PickReviewer(layers []ModelsLayer, pool []string, activity, level string, authors []string, usable func(cli string) bool) (*Spec, []string, error) {
+	var (
+		reasons  []string
+		fallback *Spec
+	)
+	for _, cliName := range pool {
+		if usable != nil && !usable(cliName) {
+			reasons = append(reasons, fmt.Sprintf("%s: not usable", cliName))
+			continue
+		}
+		sp, why, err := ResolveReview(layers, cliName, activity, level, authors, "")
+		if err != nil {
+			return nil, nil, err
+		}
+		if sp == nil {
+			if why == "" {
+				why = "cannot deliver " + activity
+			}
+			reasons = append(reasons, fmt.Sprintf("%s: %s", cliName, why))
+			continue
+		}
+		if !sp.SameAsAuthor {
+			return sp, reasons, nil
+		}
+		if fallback == nil {
+			fallback = sp
+		}
+	}
+	if fallback != nil {
+		return fallback, reasons, nil
+	}
+	if len(reasons) == 0 {
+		reasons = append(reasons, "no CLI in pool")
+	}
+	return nil, reasons, nil
+}
+
+// ResolveActivityAlias resolves alias on cliName for activity: the review table first when activity is a review.
+func ResolveActivityAlias(layers []ModelsLayer, cliName, activity, alias string) (*Spec, string, error) {
+	cfg, err := Config(layers)
+	if err != nil {
+		return nil, "", err
+	}
+	act, err := settingActivity(activity)
+	if err != nil {
+		return nil, "", err
+	}
+	if !isCLI(cliName) {
+		return nil, fmt.Sprintf("%s is not a supported CLI (%s)", cliName, strings.Join(CLIs, ", ")), nil
+	}
+	if !slices.Contains(Aliases, alias) {
+		return nil, fmt.Sprintf("%s is not an alias (%s)", alias, strings.Join(Aliases, ", ")), nil
+	}
+	if cfg.Legacy {
+		return ResolveAlias(layers, cliName, alias)
+	}
+	var defPtr *CliDef
+	if d, ok := cfg.CLIs[cliName]; ok {
+		defPtr = &d
+	}
+	sp, why := specFor(cliName, defPtr, Setting{Alias: alias}, cfg.Activities[act].MaxTokens, reviewAct[act])
+	return sp, why, nil
+}
+
 // BuilderGuess returns the model that code resolves to on cliName at level, or "" when unknown.
 func BuilderGuess(layers []ModelsLayer, cliName, level string) (string, error) {
 	cfg, err := Config(layers)

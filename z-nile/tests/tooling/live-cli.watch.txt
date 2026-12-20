@@ -114,6 +114,7 @@ z-nile/go/internal/cmd/done/bound.go
 z-nile/go/internal/cmd/done/done.go
 z-nile/go/internal/cmd/done/prsync.go
 z-nile/go/internal/cmd/done/train.go
+z-nile/go/internal/cmd/eval/eval.go
 z-nile/go/internal/cmd/finish/finish.go
 z-nile/go/internal/cmd/focus/focus.go
 z-nile/go/internal/cmd/fold/fold.go
@@ -286,6 +287,11 @@ z-nile/go/internal/dispatch/filing.go
 z-nile/go/internal/dispatch/prompt.go
 z-nile/go/internal/dispatch/report.go
 z-nile/go/internal/dispatch/steps.go
+z-nile/go/internal/eval/grade.go
+z-nile/go/internal/eval/parse.go
+z-nile/go/internal/eval/report.go
+z-nile/go/internal/eval/runner.go
+z-nile/go/internal/eval/types.go
 z-nile/go/internal/frontmatter/frontmatter.go
 z-nile/go/internal/fsx/fsx.go
 z-nile/go/internal/fxtree/clone_darwin.go
@@ -344,6 +350,7 @@ z-nile/go/internal/mergetrain/state.go
 z-nile/go/internal/mergetrain/train.go
 z-nile/go/internal/mergetrain/types.go
 z-nile/go/internal/modelstep/adapters.go
+z-nile/go/internal/modelstep/final.go
 z-nile/go/internal/modelstep/kimisession.go
 z-nile/go/internal/modelstep/modelstep.go
 z-nile/go/internal/modelstep/runner.go

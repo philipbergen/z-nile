@@ -98,6 +98,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"znile/internal/cmd/idutil"
@@ -105,10 +106,39 @@ import (
 
 func TestF0529ProbeCompactLeavesEvals(t *testing.T) {
 	root := t.TempDir()
+	cleanEnv := make([]string, 0, len(os.Environ()))
+	realGit := os.Getenv("ZN_REAL_GIT")
+	for _, kv := range os.Environ() {
+		k, v, ok := strings.Cut(kv, "=")
+		if !ok {
+			continue
+		}
+		if k == "PATH" {
+			var kept []string
+			for _, p := range filepath.SplitList(v) {
+				if strings.HasSuffix(filepath.ToSlash(filepath.Clean(p)), "/z-nile/bin") {
+					continue
+				}
+				kept = append(kept, p)
+				if realGit == "" {
+					cand := filepath.Join(p, "git")
+					if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+						realGit = cand
+					}
+				}
+			}
+			cleanEnv = append(cleanEnv, "PATH="+strings.Join(kept, string(os.PathListSeparator)))
+			continue
+		}
+		cleanEnv = append(cleanEnv, kv)
+	}
+	if realGit == "" {
+		realGit = "git"
+	}
 	run := func(args ...string) {
-		cmd := exec.Command("git", args...)
+		cmd := exec.Command(realGit, args...)
 		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=F", "GIT_AUTHOR_EMAIL=f@example.invalid", "GIT_COMMITTER_NAME=F", "GIT_COMMITTER_EMAIL=f@example.invalid")
+		cmd.Env = append(cleanEnv, "GIT_AUTHOR_NAME=F", "GIT_AUTHOR_EMAIL=f@example.invalid", "GIT_COMMITTER_NAME=F", "GIT_COMMITTER_EMAIL=f@example.invalid")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
@@ -132,7 +162,7 @@ func TestF0529ProbeCompactLeavesEvals(t *testing.T) {
 	put("z-nile/other.md", text)
 	run("add", "-A")
 	run("commit", "-q", "-m", "fixture")
-	if err := idutil.Apply(context.Background(), root, os.Environ(), map[string]string{"f9101": "f9001", "d9102": "d9002"}, nil); err != nil {
+	if err := idutil.Apply(context.Background(), root, cleanEnv, map[string]string{"f9101": "f9001", "d9102": "d9002"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{"z-nile/evals/demo/cases/c1/input.md", "z-nile/evals/demo/cases/c1/notes.md"} {

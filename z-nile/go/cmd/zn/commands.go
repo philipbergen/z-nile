@@ -18,6 +18,7 @@ var nativeGoCommands = []string{
 	"dispatch",
 	"doctor",
 	"done",
+	"eval",
 	"find",
 	"finish",
 	"focus",
