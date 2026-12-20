@@ -1,12 +1,10 @@
 package dispatch
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -14,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"znile/internal/cmd/audit"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/stagegate"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
 	"znile/internal/proc"
@@ -396,7 +394,7 @@ func (j *raftingJudge) recordPath(path, id, was, became string) string {
 // backstop is a gate's last word: the tracker's own readers on what the merge would make of today's main. A merged tree with an audit error
 // main does not have, or a carried raft whose list and members disagree, is refused whatever the shape of the change. issueDoc is a prep's
 // document, whose raft is held to its list too.
-func (d *dispatcher) backstop(number int, main, ref string, roots, rafts []string, issueDoc string) (string, error) {
+func (d *dispatcher) backstop(_ int, main, ref string, roots, rafts []string, issueDoc string) (string, error) {
 	out, ok := d.inMain("merge-tree", "--write-tree", main, ref)
 	if !ok {
 		return "its merge with origin's main conflicts or could not be made", nil
@@ -405,84 +403,7 @@ func (d *dispatcher) backstop(number int, main, ref string, roots, rafts []strin
 	if !fullSHA.MatchString(tree) {
 		return "its merge with origin's main made no tree", nil
 	}
-	if err := os.MkdirAll(d.home, 0o755); err != nil {
-		return "", err
-	}
-	scratch, err := os.MkdirTemp(d.home, fmt.Sprintf("judge-%d-", number))
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(scratch)
-	paths := append([]string{projects.File, trackerstate.Counter}, trackerstate.LegacyCounters()...)
-	paths = append(paths, roots...)
-	before, why := d.audited(filepath.Join(scratch, "main"), main, paths)
-	if why != "" {
-		return why, nil
-	}
-	merged := filepath.Join(scratch, "merged")
-	after, why := d.audited(merged, tree, paths)
-	if why != "" {
-		return why, nil
-	}
-	for _, problem := range after {
-		if !slices.Contains(before, problem) {
-			return "its merge would add an audit error: " + problem, nil
-		}
-	}
-	if raw, err := os.ReadFile(filepath.Join(merged, filepath.FromSlash(issueDoc))); issueDoc != "" && err == nil {
-		if raft := audit.Front(string(raw))["raft"]; raft != "" {
-			rafts = append(slices.Clone(rafts), raft)
-		}
-	}
-	bad, err := audit.Membership(merged, rafts)
-	if err != nil {
-		return fmt.Sprintf("the merged tree's raft membership could not be read: %v", err), nil
-	}
-	if len(bad) > 0 {
-		return "its merge would leave a carried raft inconsistent: " + bad[0], nil
-	}
-	return "", nil
-}
-
-// audited puts the tracker's part of a commit or tree in dir, as a repository of its own, and returns the errors its audit finds.
-func (d *dispatcher) audited(dir, rev string, paths []string) (errs []string, why string) {
-	label := filepath.Base(dir)
-	var here []string
-	for _, path := range paths {
-		if _, ok := d.inMain("cat-file", "-e", rev+":"+path); ok {
-			here = append(here, path)
-		}
-	}
-	tar := dir + ".tar"
-	if len(here) == 0 || os.MkdirAll(dir, 0o755) != nil {
-		return nil, fmt.Sprintf("the %s tree could not be exported for the audit", label)
-	}
-	if _, ok := d.inMain(append([]string{"archive", "--format=tar", "-o", tar, rev, "--"}, here...)...); !ok || d.untar(tar, dir) != nil {
-		return nil, fmt.Sprintf("the %s tree could not be exported for the audit", label)
-	}
-	_, made := d.git(dir, "init", "-q")
-	if made = made && guardutil.IsDir(filepath.Join(dir, ".git")); made { // without its own .git the next command would stage in the repository around it
-		_, made = d.git(dir, "add", "-A")
-	}
-	if !made {
-		return nil, fmt.Sprintf("the %s tree could not be prepared for the audit", label)
-	}
-	for _, p := range audit.RunAudit(d.ctx, dir, d.env.Environ) {
-		if p.Level == "error" {
-			errs = append(errs, audit.Format(p))
-		}
-	}
-	return errs, ""
-}
-
-func (d *dispatcher) untar(tar, dir string) error {
-	ctx, cancel := context.WithTimeout(d.ctx, gitLimit)
-	defer cancel()
-	cmd, err := stateutil.CommandInEnv(ctx, dir, d.env.Environ, "tar", "-xf", tar, "-C", dir)
-	if err != nil {
-		return err
-	}
-	return cmd.Run()
+	return stagegate.Audit(d.ctx, d.main, d.env.Environ, d.home, main, tree, roots, rafts, issueDoc)
 }
 
 // merge merges a gate's pull request with the person's credential, pinned to the head the gate judged: a push since voids it.

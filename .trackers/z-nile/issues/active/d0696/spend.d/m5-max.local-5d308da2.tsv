@@ -1,0 +1,22 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 01:34	d0696: in-memory git-tree audit for stagegate and dispatch backstop	593	610	build							tokens,wall,cpu,ai
+2026-12-20 05:07	static	0	0	test			91.872	24.603		91.872	tokens,ai
+2026-12-20 05:08	1 spec	0	0	test			6.117	4.050		6.117	tokens,ai
+2026-12-20 05:08	1 spec	0	0	test			8.262	3.814		8.262	tokens,ai
+2026-12-20 05:08	1 spec	0	0	test			11.062	4.130		11.062	tokens,ai
+2026-12-20 05:08	1 spec	0	0	test			17.749	4.342		17.749	tokens,ai
+2026-12-20 05:08	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 05:17	affected	0	0	test			482.781	18.786		482.781	tokens,ai
+2026-12-20 05:17	2 specs	0	0	test			3.006	2.083		3.006	tokens,ai
+2026-12-20 05:17	R0363: record finish and Phase 3 verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 05:21	affected	0	0	test			2.902	3.848		2.902	tokens,ai
+2026-12-20 05:26	R0363: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 05:28	d0696: fix F1 empty-main check and F3 parseLSTreeZ/symlink tests	146	2	code-review							tokens,wall,cpu,ai
+2026-12-20 05:33	static	0	0	test			158.051	13.005		158.051	tokens,ai
+2026-12-20 05:33	1 spec	0	0	test			17.714	6.374		17.714	tokens,ai
+2026-12-20 05:33	1 spec	0	0	test			6.961	4.222		6.961	tokens,ai
+2026-12-20 05:33	1 spec	0	0	test			6.059	3.825		6.059	tokens,ai
+2026-12-20 05:34	1 spec	0	0	test			21.906	4.227		21.906	tokens,ai
+2026-12-20 05:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 05:35	R0363: final-refute-001, harvest, and F2 escalation	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 05:37	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
