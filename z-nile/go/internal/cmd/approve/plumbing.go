@@ -300,6 +300,7 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 				}
 			}
 			stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: id, Raft: raft})
+			deliveryutil.NotePushed(c.ctx, c.env, layerName, candidate)
 			c.say("approved %s %s on origin/%s", id, newest.Hash, layerName)
 			c.say("It lands with %s: pushed to origin/%s, nothing to publish.", raft, layerName)
 			return nil

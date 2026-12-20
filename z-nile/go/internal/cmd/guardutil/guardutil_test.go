@@ -57,7 +57,7 @@ func TestTrailPureFunctions(t *testing.T) {
 	if !guardutil.IsDoc("c0010.md") || !guardutil.IsDoc("c0010-legacy.md") {
 		t.Fatal("IsDoc should accept item docs")
 	}
-	for _, nonDoc := range []string{"spend.md", "harvest.md", "prompt.md", "trace.md", "approval.md", "guesses.md", "rework.md", "provenance.md", "design-review-001.md", "final-refute-002.md", "stream-review-c0010-001.md", "sub/c0010.md"} {
+	for _, nonDoc := range []string{"spend.md", "harvest.md", "prompt.md", "trace.md", "approval.md", "guesses.md", "rework.md", "provenance.md", "staged.md", "design-review-001.md", "final-refute-002.md", "stream-review-c0010-001.md", "sub/c0010.md"} {
 		if guardutil.IsDoc(nonDoc) {
 			t.Errorf("IsDoc(%q) = true, want false", nonDoc)
 		}
@@ -126,6 +126,32 @@ func TestLayerGitPure(t *testing.T) {
 	})
 	if rendered != "R0267\n1 R0267/1/c0547 c0547 missing -" {
 		t.Fatalf("RenderStack = %q", rendered)
+	}
+	if !guardutil.IsPostFinishPath(".trackers/z-nile/rafts/active/R0267/staged.md", "R0267") {
+		t.Fatal("IsPostFinishPath should accept staged.md directly under active raft dir")
+	}
+	for _, bad := range []string{
+		".trackers/z-nile/rafts/active/R0999/staged.md",
+		".trackers/z-nile/rafts/active/R0267/sub/staged.md",
+		".trackers/z-nile/rafts/R0267/staged.md",
+		".trackers/z-nile/rafts/active/R0267/notes.md",
+	} {
+		if guardutil.IsPostFinishPath(bad, "R0267") {
+			t.Errorf("IsPostFinishPath(%q, R0267) = true, want false", bad)
+		}
+	}
+}
+
+func TestStagedMemberDirsFailsClosedOnBatchError(t *testing.T) {
+	t.Parallel()
+	missing := filepath.Join(t.TempDir(), "does-not-exist")
+	lsTree := "100644 blob " + strings.Repeat("a", 40) + "\t.trackers/z-nile/issues/active/c0010/c0010.md\x00"
+	dirs, err := guardutil.StagedMemberDirs(context.Background(), missing, nil, "HEAD", lsTree, ".trackers/z-nile", "R0010")
+	if err == nil {
+		t.Fatalf("expected error from StagedMemberDirs on unreadable dir, got dirs=%v", dirs)
+	}
+	if len(dirs) != 0 {
+		t.Fatalf("expected nil/empty dirs on error, got %v", dirs)
 	}
 }
 

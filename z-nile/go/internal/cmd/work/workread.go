@@ -21,6 +21,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/host"
 	"znile/internal/projects"
+	"znile/internal/stageproof"
 	"znile/internal/statebus"
 	"znile/internal/store"
 )
@@ -945,6 +946,58 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 			fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, why))
 		}
 	}
+	fact.Dispatched = cli.EnvLookup(r.env.Environ, "ZN_DISPATCH") != ""
+	if fact.TraceOK {
+		s := r.stagedOf(*fact, r.byID[fact.ID].dir, tips)
+		fact.Staged = &s
+	}
+}
+
+func (r *reader) stagedOf(fact RaftFact, raftDir string, tips map[int]tip) bool {
+	top, ok := topOf(tips)
+	if !ok {
+		return false
+	}
+	hasOrigin := cli.HasOrigin(r.ctx, r.env.RepoRoot, r.env.Environ)
+	pubRef := "refs/heads/" + top.layer.Name
+	if hasOrigin {
+		pubRef = "refs/remotes/origin/" + top.layer.Name
+	}
+	pubSHA, ok := r.git("rev-parse", "--verify", "--quiet", pubRef)
+	pubSHA = strings.TrimSpace(pubSHA)
+	if !ok || pubSHA == "" {
+		return false
+	}
+	rawStaged, ok := r.git("show", pubSHA+":"+raftDir+"/"+stageproof.File)
+	if !ok {
+		return false
+	}
+	proof, err := stageproof.Parse(rawStaged)
+	if err != nil {
+		return false
+	}
+	lsTreeText, ok := r.git("ls-tree", "-r", "-z", "--full-tree", pubSHA)
+	if !ok || lsTreeText == "" {
+		return false
+	}
+	memberDirs, err := guardutil.StagedMemberDirs(r.ctx, r.env.RepoRoot, r.env.Environ, pubSHA, lsTreeText, fact.Root, fact.ID)
+	if err != nil {
+		return false
+	}
+	treeHash, err := stageproof.NonApprovalTreeHash(lsTreeText, raftDir, memberDirs)
+	if err != nil {
+		return false
+	}
+	mainSHA, ok := r.git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main")
+	if !ok || strings.TrimSpace(mainSHA) == "" {
+		mainSHA, ok = r.git("rev-parse", "--verify", "--quiet", "refs/heads/main")
+	}
+	mainSHA = strings.TrimSpace(mainSHA)
+	if !ok || mainSHA == "" {
+		return false
+	}
+	requiredGate := stageproof.GateMode(deliveryutil.DoneGate(r.env.Environ))
+	return stageproof.Matches(proof, fact.ID, treeHash, mainSHA, requiredGate)
 }
 
 func parses(rework string) bool {

@@ -2,12 +2,19 @@ package work
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/gittest"
+	"znile/internal/stageproof"
 )
 
 // recorded is one call of the Luau original's work.decide, as its specs made it, with what it answered.
@@ -80,5 +87,163 @@ func TestRecordedDecisions(t *testing.T) {
 	}
 	if err := lines.Err(); err != nil || count < 300 || len(actions) < 15 {
 		t.Errorf("%d decisions with %d actions (%v): the recording is cut short", count, len(actions), err)
+	}
+}
+
+func TestForRaftStageTransitionsAndResumed(t *testing.T) {
+	t.Parallel()
+	if !slices.Contains(resumed, "stage") {
+		t.Fatalf("resumed must contain stage, got %v", resumed)
+	}
+	stagedFalse := false
+	stagedTrue := true
+	base := RaftFact{
+		ID:          "R0010",
+		Where:       "active",
+		Issues:      []string{"c0010"},
+		Layers:      []LayerFact{{Position: 1, Issue: "c0010", Name: "R0010/1/c0010", Commits: 1, Finished: true}},
+		Stacked:     true,
+		Trace:       true,
+		TraceOK:     true,
+		FinalReview: "approved",
+		Lands:       true,
+	}
+
+	// Unstaged + unapproved -> stage before wait
+	r := base
+	r.Staged = &stagedFalse
+	r.Unapproved = []string{"c0010 (no approval)"}
+	if d := ForRaft(r, nil); d.Action != "stage" || !strings.Contains(d.Why, "./zn done R0010 --stage") {
+		t.Fatalf("expected stage for unstaged unapproved raft, got %+v", d)
+	}
+
+	// Unstaged + dispatched + approved -> stage
+	r = base
+	r.Staged = &stagedFalse
+	r.Dispatched = true
+	if d := ForRaft(r, nil); d.Action != "stage" {
+		t.Fatalf("expected stage for unstaged dispatched raft, got %+v", d)
+	}
+
+	// Staged + unapproved -> wait for approve
+	r = base
+	r.Staged = &stagedTrue
+	r.Unapproved = []string{"c0010 (no approval)"}
+	if d := ForRaft(r, nil); d.Action != "wait" || !strings.Contains(d.Why, "./zn approve c0010") {
+		t.Fatalf("expected wait for staged unapproved raft, got %+v", d)
+	}
+
+	// Staged + approved + dispatched -> wait for person to run done
+	r = base
+	r.Staged = &stagedTrue
+	r.Dispatched = true
+	if d := ForRaft(r, nil); d.Action != "wait" || !strings.Contains(d.Why, "./zn done R0010") {
+		t.Fatalf("expected wait for staged dispatched raft, got %+v", d)
+	}
+
+	// Staged + approved + interactive -> done
+	r = base
+	r.Staged = &stagedTrue
+	if d := ForRaft(r, nil); d.Action != "done" {
+		t.Fatalf("expected done for staged approved interactive raft, got %+v", d)
+	}
+
+	// Built on unlanded raft -> skip stage and wait
+	r = base
+	r.Staged = &stagedFalse
+	r.On = "R0005"
+	r.OnLanded = false
+	r.Dispatched = true
+	if d := ForRaft(r, nil); d.Action != "wait" || !strings.Contains(d.Why, "built on R0005") {
+		t.Fatalf("expected wait on unlanded base raft, got %+v", d)
+	}
+}
+
+func TestStagedOfRequiresPublishedOriginCommit(t *testing.T) {
+	t.Parallel()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	origin := filepath.Join(base, "origin.git")
+	root := filepath.Join(base, "main")
+	env := gittest.Env(t, "PICKMAN_DONE_GATE=", "ZN_LIVE=off")
+	runGit := func(dir string, args ...string) string {
+		t.Helper()
+		out, errOut, code, gerr := cli.GitRun(context.Background(), dir, env, args...)
+		if gerr != nil || code != 0 {
+			t.Fatalf("git %v failed (%d, %v):\n%s\n%s", args, code, gerr, out, errOut)
+		}
+		return strings.TrimSpace(out)
+	}
+	write := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	runGit(base, "init", "-q", "--bare", "-b", "main", origin)
+	runGit(base, "init", "-q", "-b", "main", root)
+	runGit(root, "config", "user.name", gittest.Name)
+	runGit(root, "config", "user.email", gittest.Email)
+	runGit(root, "remote", "add", "origin", origin)
+
+	const (
+		raftDir  = ".trackers/z-nile/rafts/active/R0010"
+		issueDir = ".trackers/z-nile/issues/active/c0010"
+	)
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(raftDir+"/R0010.md", "---\nid: R0010\ntype: chore\ntitle: One\nslug: one\nissues: [c0010]\ndesign: ready\nstatus: active-a-b-c\n---\n")
+	write(issueDir+"/c0010.md", "---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nraft: R0010\ndesign: ready\nstatus: active-a-b-c\n---\n")
+	write("z-nile/src.txt", "base\n")
+	runGit(root, "add", "-A")
+	runGit(root, "commit", "-q", "-m", "seed")
+	runGit(root, "push", "-q", "-u", "origin", "main")
+	mainSHA := runGit(root, "rev-parse", "HEAD")
+
+	runGit(root, "checkout", "-q", "-b", "R0010/1/c0010")
+	write("z-nile/src.txt", "change\n")
+	runGit(root, "add", "-A")
+	runGit(root, "commit", "-q", "-m", "c0010: One")
+	runGit(root, "push", "-q", "-u", "origin", "R0010/1/c0010")
+
+	lsTree, errOut, code, gerr := cli.GitRun(context.Background(), root, env, "ls-tree", "-r", "-z", "--full-tree", "HEAD")
+	if gerr != nil || code != 0 {
+		t.Fatalf("ls-tree failed (%d, %v): %s", code, gerr, errOut)
+	}
+	treeHash, err := stageproof.NonApprovalTreeHash(lsTree, raftDir, []string{issueDir})
+	if err != nil {
+		t.Fatalf("NonApprovalTreeHash: %v", err)
+	}
+	write(raftDir+"/"+stageproof.File, stageproof.Render(stageproof.Proof{
+		Raft: "R0010",
+		Main: mainSHA,
+		Tree: treeHash,
+		Gate: stageproof.GateAffected,
+		When: "2026-12-19T18:00:00Z",
+	}))
+	runGit(root, "add", raftDir+"/"+stageproof.File)
+	runGit(root, "commit", "-q", "-m", "R0010: stage")
+	localSHA := runGit(root, "rev-parse", "HEAD")
+
+	r := &reader{ctx: context.Background(), env: guardutil.Env{RepoRoot: root, Environ: env}}
+	fact := RaftFact{ID: "R0010", Root: ".trackers/z-nile"}
+	tips := map[int]tip{1: {layer: guardutil.Layer{Raft: "R0010", Position: 1, Issue: "c0010", Name: "R0010/1/c0010"}, sha: localSHA}}
+
+	// Committed locally only -> must report unstaged (false).
+	if r.stagedOf(fact, raftDir, tips) {
+		t.Fatal("stagedOf must return false when staged.md is only in an unpushed local commit")
+	}
+
+	// Push and fetch -> must report staged (true).
+	runGit(root, "push", "-q", "origin", "R0010/1/c0010")
+	runGit(root, "fetch", "-q", "origin")
+	if !r.stagedOf(fact, raftDir, tips) {
+		t.Fatal("stagedOf must return true once staged.md is pushed to origin/<topLayer>")
 	}
 }

@@ -1,0 +1,33 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 01:24	affected	0	0	test			570.584	36.333		570.584	tokens,ai
+2026-12-20 01:14	10 runs	0	0	other			184.776	102.222			tokens,ai
+2026-12-20 01:25	f0512: implement optimistic done --stage and merge on approve (blocked on AC3 fixture)	1275	38	build							tokens,wall,cpu,ai
+2026-12-20 02:14	affected	0	0	test			192.846	20.145		192.846	tokens,ai
+2026-12-20 02:22	static	0	0	test			314.751	10.776		314.751	tokens,ai
+2026-12-20 02:31	static	0	0	test			474.092	11.907		474.092	tokens,ai
+2026-12-20 02:31	1 spec	0	0	test			6.202	3.915		6.202	tokens,ai
+2026-12-20 02:31	1 spec	0	0	test			5.359	3.381		5.359	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			5.363	3.757		5.363	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			6.920	3.193		6.920	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			4.360	3.122		4.360	tokens,ai
+2026-12-20 02:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 02:33	2 specs	0	0	test			32.785	4.654		32.785	tokens,ai
+2026-12-20 02:33	R0357: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 02:55	affected	0	0	test			1027.762	23.170		1027.762	tokens,ai
+2026-12-20 02:51	8 runs	0	0	other			280.408	46.074			tokens,ai
+2026-12-20 02:57	R0357: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 03:00	f0512: fix final-review-001 F1-F4	577	39	code-review							tokens,wall,cpu,ai
+2026-12-20 03:07	static	0	0	test			233.515	17.426		233.515	tokens,ai
+2026-12-20 03:07	1 spec	0	0	test			2.990	2.287		2.990	tokens,ai
+2026-12-20 03:07	1 spec	0	0	test			2.827	2.140		2.827	tokens,ai
+2026-12-20 03:07	1 spec	0	0	test			2.689	2.089		2.689	tokens,ai
+2026-12-20 03:07	1 spec	0	0	test			3.893	2.035		3.893	tokens,ai
+2026-12-20 03:07	1 spec	0	0	test			2.762	2.029		2.762	tokens,ai
+2026-12-20 03:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 03:08	R0357: final-refute-001, trace, harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 03:15	2 specs	0	0	test			34.905	4.373		34.905	tokens,ai
+2026-12-20 03:27	affected	0	0	test			677.635	25.727		677.635	tokens,ai
+2026-12-20 03:18	9 runs	0	0	other			111.492	37.206			tokens,ai
+2026-12-20 03:28	R0357: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 03:28	R0357: record final-review-002 F1 in harvest.md	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 03:28	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

@@ -178,6 +178,29 @@ func ApprovalRefusal(dir string, reg projects.Registry, issue store.Item, requir
 	}
 }
 
+// GuessesWithoutApproval returns a refusal when a member has any guess (or unreadable/malformed guesses.md) whose approval does not hold, "" otherwise.
+func GuessesWithoutApproval(dir string, tracker *store.Tracker, m store.Item) string {
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(m.Dir), "guesses.md"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return ""
+		}
+		return fmt.Sprintf("%s has unreadable guesses.md (%s): ./zn approve %s", m.ID, err.Error(), m.ID)
+	}
+	list, perr := query.ParseGuesses(string(raw))
+	if perr == nil && len(list) == 0 {
+		return ""
+	}
+	gap, gerr := ApprovalGap(dir, tracker.Registry, m)
+	if gerr != nil {
+		return fmt.Sprintf("%s has guesses with no approval (%s): ./zn approve %s", m.ID, gerr.Error(), m.ID)
+	}
+	if gap == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s has guesses with no approval (%s): ./zn approve %s", m.ID, gap, m.ID)
+}
+
 // ApprovalReasonOf formats the approval refusal from already-loaded contract parts and optional approval.md text.
 func ApprovalReasonOf(id, fileRel string, parts map[string]string, approvalText string, hasApproval, required bool) string {
 	if !hasApproval {

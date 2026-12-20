@@ -37,6 +37,7 @@ type Options struct {
 	ReadTerminal func() string // one line from the terminal, "" when it cannot be read
 	SpendTotals  SpendTotalsReader
 	RunRework    func(ctx context.Context, env guardutil.Env, args []string) int
+	RunDone      func(ctx context.Context, env guardutil.Env, args []string) int
 	LaunchCLI    func(ctx context.Context, root, model, opening, runID string) int
 }
 
