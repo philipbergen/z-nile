@@ -1,0 +1,32 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 01:42	12 runs	0	0	other			59.821	192.119			tokens,ai
+2026-12-20 01:42	f0709: WIP batch approve parallel (blocked on sequestered AC1/AC4 and out-of-scope files)	1822	45	build							tokens,wall,cpu,ai
+2026-12-20 01:56	1 spec	0	0	test			37.330	46.762		37.330	tokens,ai
+2026-12-20 01:59	static	0	0	test			96.180	397.675		96.180	tokens,ai
+2026-12-20 01:59	1 spec	0	0	test			4.475	4.006		4.475	tokens,ai
+2026-12-20 01:59	1 spec	0	0	test			4.329	3.812		4.329	tokens,ai
+2026-12-20 01:59	1 spec	0	0	test			3.905	3.399		3.905	tokens,ai
+2026-12-20 01:59	1 spec	0	0	test			6.705	5.781		6.705	tokens,ai
+2026-12-20 01:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=5323857 in=5242029 out=81828	0	0	build	5323857	gemini-helium-medium					wall,cpu,ai
+2026-12-20 01:59	R0364: trace skeleton	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-20 02:08	affected	0	0	test			421.334	26.711		421.334	tokens,ai
+2026-12-20 02:10	1 spec	0	0	test			14.434	4.632		14.434	tokens,ai
+2026-12-20 02:11	2 specs	0	0	test			54.650	5.095		54.650	tokens,ai
+2026-12-20 02:12	R0364: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 02:13	R0364: address final-review-001 (F2 race test, F3 helper, F4 log, final-refute-001)	129	157	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-20 02:13	R0364: format final-refute-001 F1 as refuted	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-20 02:14	R0364: record owner ruling for final-review-001 F1	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-20 02:14	R0364: add consequences to final-refute-001 and format Ruled line	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-20 02:22	affected	0	0	test			318.724	26.798		318.724	tokens,ai
+2026-12-20 02:25	1 spec	0	0	test			20.481	5.937		20.481	tokens,ai
+2026-12-20 02:26	2 specs	0	0	test			15.833	5.867		15.833	tokens,ai
+2026-12-20 02:27	R0364: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 02:32	static	0	0	test			315.284	599.497		315.284	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			3.505	2.978		3.505	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			8.154	3.639		8.154	tokens,ai
+2026-12-20 02:33	1 spec	0	0	test			25.977	5.139		25.977	tokens,ai
+2026-12-20 02:33	1 spec	0	0	test			30.389	8.453		30.389	tokens,ai
+2026-12-20 02:33	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=6365954 in=6270871 out=95083	0	0	build	6365954	gemini-helium-medium					wall,cpu,ai
+2026-12-20 02:34	R0364: refresh trace.md and answer final-review-002 F1	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-20 02:34	R0364: record build guess for final-review-002 F1	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-20 04:41	R0364: bind f0709	1796	46	deliver	6729038	gemini-helium-medium					wall,cpu,ai

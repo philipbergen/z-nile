@@ -36,6 +36,7 @@ z-nile/go/internal/boundcmd/split.go
 z-nile/go/internal/cmd/affected/affected.go
 z-nile/go/internal/cmd/approve/apply.go
 z-nile/go/internal/cmd/approve/approve.go
+z-nile/go/internal/cmd/approve/batch.go
 z-nile/go/internal/cmd/approve/gather.go
 z-nile/go/internal/cmd/approve/land.go
 z-nile/go/internal/cmd/approve/place.go

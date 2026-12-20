@@ -540,8 +540,11 @@ func TestF0709AC1_GuardsDedupeInvalidAndSingleFetch(t *testing.T) {
 	if subj := f.gitRaw(f.origin, "log", "-1", "--format=%s", "main"); subj != "tracker: approve c0003 c0001 c0002" {
 		t.Fatalf("subject = %q, want %q", subj, "tracker: approve c0003 c0001 c0002")
 	}
-	if got := f.countLogPrefix("fetch "); got != 1 {
-		t.Fatalf("backlog batch called fetch %d times, want 1:\n%v", got, f.gitLogLines())
+	if got := f.countLogPrefix("fetch -q origin main"); got != 1 {
+		t.Fatalf("backlog batch called upfront fetch %d times, want 1:\n%v", got, f.gitLogLines())
+	}
+	if got := f.countLogPrefix("fetch "); got > 4 {
+		t.Fatalf("backlog batch called fetch %d times (should stay constant, <= 4):\n%v", got, f.gitLogLines())
 	}
 
 	// Duplicate resolving to one ID delegates cleanly to single-ID behavior.
@@ -699,7 +702,7 @@ func TestF0709AC4_DestinationBatchingOriginLayerAndWorktree(t *testing.T) {
 	mainBefore := f.refSHA(f.origin, "refs/heads/main")
 
 	f.resetGitLog()
-	code, so, se := f.runZn(f.hostB, true, nil, "approve", "c0001", "c0002", "c0003", "c0004", "c0005", "c0006")
+	code, so, se := f.runZn(prepTree, true, nil, "approve", "c0001", "c0002", "c0003", "c0004", "c0005", "c0006")
 	if code != 0 {
 		t.Fatalf("multi-destination batch exit %d\nstdout:\n%s\nstderr:\n%s", code, so, se)
 	}

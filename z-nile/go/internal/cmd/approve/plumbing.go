@@ -53,12 +53,13 @@ func (r *reader) refFiles(rev, id string) (*folder, map[string]string, map[strin
 	if err := r.fetch(rev, f.files); err != nil {
 		return nil, nil, nil, err
 	}
+	raw := r.copyBlobs(rev, f.files)
 	files, promoted := map[string]string{}, map[string]string{}
 	for _, p := range f.files {
 		if rel, ok := strings.CutPrefix(p, f.dir+"/"); ok {
-			files[rel] = r.blobs[rev+":"+p]
+			files[rel] = raw[p]
 		} else {
-			promoted[strings.TrimPrefix(p, f.promoted+"/")] = r.blobs[rev+":"+p]
+			promoted[strings.TrimPrefix(p, f.promoted+"/")] = raw[p]
 		}
 	}
 	return f, files, promoted, nil

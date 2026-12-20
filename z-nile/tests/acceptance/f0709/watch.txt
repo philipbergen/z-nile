@@ -1,0 +1,7 @@
+z-nile/go/internal/cmd/approve/approve.go
+z-nile/go/internal/cmd/approve/batch.go
+z-nile/go/internal/cmd/approve/batch_test.go
+z-nile/go/internal/cmd/approve/place.go
+z-nile/go/internal/cmd/approve/plumbing.go
+z-nile/go/internal/cmd/approve/walk.go
+z-nile/go/internal/porttest/testdata/port/golden-approve__walk.txt

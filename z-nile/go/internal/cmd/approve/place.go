@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
@@ -239,6 +240,7 @@ type revTree struct {
 // reader reads copies of issues from commits and worktrees. It remembers what a revision held, so a new one is made after anything that
 // moves a ref.
 type reader struct {
+	mu                 sync.Mutex
 	ctx                context.Context
 	env                guardutil.Env
 	top                string // the checkout the command runs in, as git names it
@@ -296,21 +298,27 @@ func (r *reader) gitIn(dir string, args ...string) (string, bool) {
 
 // at returns what rev holds, nil when it is no commit with a registry of projects.
 func (r *reader) at(rev string) *revTree {
+	r.mu.Lock()
 	if t, ok := r.revs[rev]; ok {
+		r.mu.Unlock()
 		return t
 	}
-	r.revs[rev] = nil
+	r.mu.Unlock()
 	reg, err := projects.AtEnv(r.ctx, r.env.RepoRoot, r.env.Environ, rev)
-	if err != nil {
-		return nil
+	var t *revTree
+	if err == nil {
+		if listed, ok := r.git("ls-tree", "-r", "-z", "--name-only", "--full-tree", rev); ok {
+			t = &revTree{reg: reg, paths: strings.Split(strings.TrimSuffix(listed, "\x00"), "\x00")}
+			slices.Sort(t.paths)
+		}
 	}
-	listed, ok := r.git("ls-tree", "-r", "-z", "--name-only", "--full-tree", rev)
-	if !ok {
-		return nil
+	r.mu.Lock()
+	if existing, ok := r.revs[rev]; ok && existing != nil {
+		r.mu.Unlock()
+		return existing
 	}
-	t := &revTree{reg: reg, paths: strings.Split(strings.TrimSuffix(listed, "\x00"), "\x00")}
-	slices.Sort(t.paths)
 	r.revs[rev] = t
+	r.mu.Unlock()
 	return t
 }
 
@@ -366,11 +374,19 @@ func (t *revTree) folderOf(id string) *folder {
 // fetch reads the texts of paths at rev that were not read yet, in one git process.
 func (r *reader) fetch(rev string, paths []string) error {
 	var specs []string
+	seen := make(map[string]struct{}, len(paths))
+	r.mu.Lock()
 	for _, p := range paths {
-		if _, ok := r.blobs[rev+":"+p]; !ok {
-			specs = append(specs, rev+":"+p)
+		key := rev + ":" + p
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		if _, ok := r.blobs[key]; !ok {
+			seen[key] = struct{}{}
+			specs = append(specs, key)
 		}
 	}
+	r.mu.Unlock()
 	if len(specs) == 0 {
 		return nil
 	}
@@ -379,13 +395,27 @@ func (r *reader) fetch(rev string, paths []string) error {
 		return err
 	}
 	for _, s := range specs {
-		text, ok := got[s]
-		if !ok {
+		if _, ok := got[s]; !ok {
 			return fmt.Errorf("git cannot read %s", s)
 		}
-		r.blobs[s] = text
 	}
+	r.mu.Lock()
+	for _, s := range specs {
+		r.blobs[s] = got[s]
+	}
+	r.mu.Unlock()
 	return nil
+}
+
+// copyBlobs returns cached blob texts for paths at rev keyed by path.
+func (r *reader) copyBlobs(rev string, paths []string) map[string]string {
+	out := make(map[string]string, len(paths))
+	r.mu.Lock()
+	for _, p := range paths {
+		out[p] = r.blobs[rev+":"+p]
+	}
+	r.mu.Unlock()
+	return out
 }
 
 // text returns a file as rev holds it.
@@ -400,7 +430,10 @@ func (r *reader) text(rev, path string) (text string, ok bool, err error) {
 	if err := r.fetch(rev, []string{path}); err != nil {
 		return "", false, err
 	}
-	return r.blobs[rev+":"+path], true, nil
+	r.mu.Lock()
+	text = r.blobs[rev+":"+path]
+	r.mu.Unlock()
+	return text, true, nil
 }
 
 // prefetch reads the files of many issues at rev at once.
@@ -431,12 +464,13 @@ func (r *reader) atRev(rev, id string) (*Copy, error) {
 	if err := r.fetch(rev, f.files); err != nil {
 		return nil, err
 	}
+	raw := r.copyBlobs(rev, f.files)
 	files, promoted := make(map[string]string), make(map[string]string)
 	for _, p := range f.files {
 		if rel, ok := strings.CutPrefix(p, f.dir+"/"); ok {
-			files[rel] = r.blobs[rev+":"+p]
+			files[rel] = raw[p]
 		} else {
-			promoted[strings.TrimPrefix(p, f.promoted+"/")] = r.blobs[rev+":"+p]
+			promoted[strings.TrimPrefix(p, f.promoted+"/")] = raw[p]
 		}
 	}
 	optional := func(name string) *string {
@@ -611,29 +645,45 @@ func (r *reader) needsOriginFetch() bool {
 	return false
 }
 
-// originTopLayer returns the highest-position layer of raft from refs/remotes/origin, using full %(refname).
-func (r *reader) originTopLayer(raft string) (name, ref string) {
-	if !r.originLayersLoaded {
-		r.originLayersLoaded = true
-		r.originLayers = make(map[string]guardutil.Layer)
-		if out, ok := r.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin"); ok {
-			for _, line := range gitLines(out) {
-				short, ok := strings.CutPrefix(line, "refs/remotes/origin/")
-				if !ok {
-					continue
-				}
-				l, ok := guardutil.ParseLayer(short)
-				if !ok {
-					continue
-				}
-				prev, exists := r.originLayers[l.Raft]
-				if !exists || l.Position > prev.Position || (l.Position == prev.Position && l.Name > prev.Name) {
-					r.originLayers[l.Raft] = l
-				}
+// loadOriginLayers loads refs/remotes/origin layer refs once so parallel workers can read them without redundant for-each-ref calls.
+func (r *reader) loadOriginLayers() {
+	r.mu.Lock()
+	if r.originLayersLoaded {
+		r.mu.Unlock()
+		return
+	}
+	r.mu.Unlock()
+	layers := make(map[string]guardutil.Layer)
+	if out, ok := r.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin"); ok {
+		for _, line := range gitLines(out) {
+			short, ok := strings.CutPrefix(line, "refs/remotes/origin/")
+			if !ok {
+				continue
+			}
+			l, ok := guardutil.ParseLayer(short)
+			if !ok {
+				continue
+			}
+			prev, exists := layers[l.Raft]
+			if !exists || l.Position > prev.Position || (l.Position == prev.Position && l.Name > prev.Name) {
+				layers[l.Raft] = l
 			}
 		}
 	}
+	r.mu.Lock()
+	if !r.originLayersLoaded {
+		r.originLayers = layers
+		r.originLayersLoaded = true
+	}
+	r.mu.Unlock()
+}
+
+// originTopLayer returns the highest-position layer of raft from refs/remotes/origin, using full %(refname).
+func (r *reader) originTopLayer(raft string) (name, ref string) {
+	r.loadOriginLayers()
+	r.mu.Lock()
 	l, ok := r.originLayers[raft]
+	r.mu.Unlock()
 	if !ok {
 		return "", ""
 	}
@@ -676,14 +726,18 @@ func (r *reader) findOriginActiveItem(id string) (store.Item, map[string]string,
 
 func (r *reader) sameCommit(dir, remote, local string) bool {
 	key := [3]string{dir, remote, local}
+	r.mu.Lock()
 	same, asked := r.same[key]
+	r.mu.Unlock()
 	if !asked {
 		theirs, ok := r.gitIn(dir, "rev-parse", "-q", "--verify", "refs/remotes/origin/"+remote)
 		if ok {
 			mine, ok := r.gitIn(dir, "rev-parse", local)
 			same = ok && mine == theirs
 		}
+		r.mu.Lock()
 		r.same[key] = same
+		r.mu.Unlock()
 	}
 	return same
 }
