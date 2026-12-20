@@ -1304,6 +1304,52 @@ func portQuestions(name, got string) (string, error) {
 	return got[:from] + portQuestionsMask + got[to:], nil
 }
 
+// portIdeaHint strips the optional non-blocking tributary-sibling hint printed after s.write() in
+// idea/draft-and-challenge (f0715, narrowed by c0716). Pre-f0715 records have no hint and pass through
+// unchanged; when present, the hint must be 1..3 non-error lines naming c0011, cohort, and stream/tributary.
+const (
+	portIdeaHintFrom = "idea: verdict revise; commit these and push them to origin/main before ./zn status c0010 preparing\n"
+	portIdeaHintTo   = "--- stderr\n"
+)
+
+func portIdeaHint(name, got string) (string, error) {
+	if name != "idea/draft-and-challenge" {
+		return got, nil
+	}
+	for _, anchor := range []string{portIdeaHintFrom, portIdeaHintTo} {
+		if n := strings.Count(got, anchor); n != 1 {
+			return "", fmt.Errorf("%s: the idea sibling-hint anchor %q is in the record %d times, want once", name, anchor, n)
+		}
+	}
+	from := strings.Index(got, portIdeaHintFrom) + len(portIdeaHintFrom)
+	to := strings.Index(got, portIdeaHintTo)
+	if to < from {
+		return "", fmt.Errorf("%s: the idea sibling-hint end anchor comes before its start anchor", name)
+	}
+	hint := got[from:to]
+	if hint == "" {
+		return got, nil
+	}
+	if !strings.HasSuffix(hint, "\n") {
+		return "", fmt.Errorf("%s: the idea sibling hint lacks a trailing newline:\n%s", name, hint)
+	}
+	lines := strings.Split(strings.TrimSuffix(hint, "\n"), "\n")
+	if len(lines) > 3 {
+		return "", fmt.Errorf("%s: the idea sibling hint spans %d lines, want at most 3:\n%s", name, len(lines), hint)
+	}
+	lower := strings.ToLower(hint)
+	for _, bad := range []string{"error:", "fatal:", "panic:", "idea:"} {
+		if strings.Contains(lower, bad) {
+			return "", fmt.Errorf("%s: unexpected marker %q in idea sibling hint:\n%s", name, bad, hint)
+		}
+	}
+	if !strings.Contains(lower, "c0011") || !strings.Contains(lower, "cohort") ||
+		(!strings.Contains(lower, "stream") && !strings.Contains(lower, "tributary")) {
+		return "", fmt.Errorf("%s: idea sibling hint must name c0011, cohort, and stream/tributary:\n%s", name, hint)
+	}
+	return got[:from] + got[to:], nil
+}
+
 // goldenName is the file of a case's golden.
 func goldenName(name string) string { return "golden-" + strings.ReplaceAll(name, "/", "__") + ".txt" }
 
@@ -1338,6 +1384,9 @@ func TestPortGolden(t *testing.T) {
 			c.run(f)
 			got := f.text()
 			if got, err = portQuestions(c.name, got); err != nil {
+				t.Fatal(err)
+			}
+			if got, err = portIdeaHint(c.name, got); err != nil {
 				t.Fatal(err)
 			}
 			if log, err := os.ReadFile(f.base + "/fallback.log"); err == nil {

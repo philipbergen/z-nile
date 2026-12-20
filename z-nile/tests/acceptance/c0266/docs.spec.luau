@@ -129,7 +129,8 @@ return t.spec("c0266 the docs let z-nile's root hold every type", function(it)
 		at(
 			read("z-nile/README.md"),
 			-- c0436 override: z-idea and z-code are the renamed z-ticket and z-run
-			"One type per raft: feature (`f`), defect (`d`) or chore (`c`). Every project root holds all three, z-nile's included (c0266): a wrong spec is a chore, and a z-nile command, gate or guard that does the wrong thing is a defect (z-idea). A lone issue still gets a raft.",
+			-- c0716 override: drop "One type per raft:" sentence replaced by f0715 supporting-chore wording
+			"Every project root holds all three, z-nile's included (c0266): a wrong spec is a chore, and a z-nile command, gate or guard that does the wrong thing is a defect (z-idea). A lone issue still gets a raft.",
 			"README"
 		)
 		at(

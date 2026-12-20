@@ -1,0 +1,2 @@
+z-nile/go/internal/porttest/port_golden_test.go
+z-nile/tests/acceptance/c0594/port_golden_test.go

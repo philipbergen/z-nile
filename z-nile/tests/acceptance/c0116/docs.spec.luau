@@ -84,7 +84,12 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			at(s, "- **No argument**: ", w)
 			at(s, "`./zn raft-plan`", w)
 			at(s, "- **With arguments, it does what was asked**", w)
-			at(s, "one type, backlog only, one project, and solo issues alone", w)
+			-- c0716 override: accept either single-type or f0715 supporting-chore wording
+			at(s, "backlog only, one project, and solo issues alone", w)
+			t.expect(
+				string.find(s, "one type, backlog only, one project, and solo issues alone", 1, true) ~= nil
+					or string.find(s, "supporting chore", 1, true) ~= nil
+			).toBe(true)
 			for _, cmd in
 				{
 					"`./zn fold <R-id> <ids…>`",

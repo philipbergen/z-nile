@@ -565,15 +565,22 @@ return t.spec("c0546 AC4: Wave A2 query commands both-form CLI parity", function
 				.toBe("R0012 is not readied: run /z-ready R0012 (./zn ready R0012) in the main checkout")
 
 			-- 7. raft-plan (lists c0010, --apply refused in main checkout & allowed in wt, extra arg refused)
-			local wantSkip =
-				"skip c0010: no default raft (f0464): ./zn ready c0010 readies it alone; a raft of several is made only from members a person names (z-raft <ids>)"
+			-- c0716 override: accept either legacy f0464 skip wording or f0715 standalone skip wording
+			local function isValidSkip(s: string): boolean
+				local v = trim(s)
+				return string.sub(v, 1, 12) == "skip c0010: "
+					and not has(v, "\n")
+					and has(v, "./zn ready c0010")
+					and not has(v, "new raft")
+					and not has(v, "fold ")
+			end
 			r = runZn(wtRepo, { "raft-plan" })
 			t.expect(r.code).toBe(0)
-			t.expect(trim(r.stdout)).toBe(wantSkip)
+			t.expect(isValidSkip(r.stdout)).toBe(true)
 
 			r = runZn(wtRepo, { "raft-plan", "--apply" })
 			t.expect(r.code).toBe(0)
-			t.expect(trim(r.stdout)).toBe(wantSkip)
+			t.expect(isValidSkip(r.stdout)).toBe(true)
 
 			r = runZn(mainRepo, { "raft-plan", "--apply" })
 			t.expect(r.code).toBe(1)

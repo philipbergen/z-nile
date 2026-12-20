@@ -1,0 +1,15 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 14:44	1 spec	0	0	test			10.859	6.594		10.859	tokens,ai
+2026-12-20 14:44	1 spec	0	0	test			6.758	4.661		6.758	tokens,ai
+2026-12-20 14:52	9 specs	0	0	test			473.092	4.681		473.092	tokens,ai
+2026-12-20 14:53	3 runs	0	0	other			0.143	0.095			tokens,ai
+2026-12-20 14:54	c0716: apply exact hunks and record socket-path handoff	181	47	build							tokens,wall,cpu,ai
+2026-12-20 16:48	1 spec	0	0	test			15.728	8.095		15.728	tokens,ai
+2026-12-20 16:49	9 specs	0	0	test			44.995	6.096		44.995	tokens,ai
+2026-12-20 16:50	static	0	0	test			59.873	27.661		59.873	tokens,ai
+2026-12-20 16:51	1 spec	0	0	test			11.366	5.829		11.366	tokens,ai
+2026-12-20 16:51	1 spec	0	0	test			13.062	5.876		13.062	tokens,ai
+2026-12-20 16:51	1 spec	0	0	test			9.481	5.634		9.481	tokens,ai
+2026-12-20 16:51	1 spec	0	0	test			19.605	5.444		19.605	tokens,ai
+2026-12-20 16:52	7 specs	0	0	test			24.800	5.261		24.800	tokens,ai
+2026-12-20 16:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
