@@ -1178,8 +1178,79 @@ func writeFileMkdir(dest string, data []byte) error {
 	return os.WriteFile(dest, data, 0o644)
 }
 
+func removeFolderExcept(tplDir, dirRel string, diffFiles map[string]bool) error {
+	cleanDir := path.Clean(strings.TrimSuffix(dirRel, "/"))
+	if cleanDir == "." || cleanDir == "" || cleanDir == "/" || strings.HasPrefix(cleanDir, "../") || strings.Contains(cleanDir, "/../") {
+		return fmt.Errorf("eval: refusing removal key %q", dirRel)
+	}
+	target := filepath.Join(tplDir, filepath.FromSlash(cleanDir))
+	info, err := os.Lstat(target)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return nil
+	}
+	prefix := cleanDir + "/"
+	var filesToRemove []string
+	var dirs []string
+	err = filepath.WalkDir(target, func(p string, d os.DirEntry, werr error) error {
+		if werr != nil {
+			return werr
+		}
+		rel, rerr := filepath.Rel(tplDir, p)
+		if rerr != nil {
+			return rerr
+		}
+		relSlash := filepath.ToSlash(rel)
+		if d.IsDir() {
+			dirs = append(dirs, p)
+			return nil
+		}
+		if strings.HasPrefix(relSlash, prefix) && !diffFiles[relSlash] {
+			filesToRemove = append(filesToRemove, p)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, p := range filesToRemove {
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	// Remove empty directories deepest first.
+	for i := len(dirs) - 1; i >= 0; i-- {
+		ents, rerr := os.ReadDir(dirs[i])
+		if rerr == nil && len(ents) == 0 {
+			_ = os.Remove(dirs[i])
+		}
+	}
+	return nil
+}
+
 func overlayRevision(tplDir string, rev Revision, diffFiles map[string]bool) error {
+	// Apply removal keys (ending in "/") first so any explicit file entry still wins.
+	var removals []string
+	for rel := range rev {
+		if strings.HasSuffix(rel, "/") {
+			removals = append(removals, rel)
+		}
+	}
+	sort.Strings(removals)
+	for _, rel := range removals {
+		if err := removeFolderExcept(tplDir, rel, diffFiles); err != nil {
+			return err
+		}
+	}
 	for rel, data := range rev {
+		if strings.HasSuffix(rel, "/") {
+			continue
+		}
 		if err := writeFileMkdir(filepath.Join(tplDir, ".eval-instructions", filepath.FromSlash(rel)), data); err != nil {
 			return err
 		}
@@ -1452,6 +1523,19 @@ func truncBytes(s string, maxLen int) string {
 	return s[:maxLen]
 }
 
+func (r *Runner) warnUnscanned(stderr io.Writer, cli string) {
+	r.warnMu.Lock()
+	defer r.warnMu.Unlock()
+	if r.warnedUnscanned == nil {
+		r.warnedUnscanned = make(map[string]bool)
+	}
+	if r.warnedUnscanned[cli] {
+		return
+	}
+	r.warnedUnscanned[cli] = true
+	fmt.Fprintf(stderr, "eval: %s: tool calls are not read, so contamination is not scanned\n", cli)
+}
+
 // RunCases executes every (case, trial) job on subject against rev under an owned marked work root.
 func (r *Runner) RunCases(ctx context.Context, s Suite, cases []Case, rev Revision, subject guardutil.Spec, trials int) ([]TrialRecord, error) {
 	if trials <= 0 {
@@ -1503,10 +1587,10 @@ func (r *Runner) RunCases(ctx context.Context, s Suite, cases []Case, rev Revisi
 	subjectScanned := RuntimeScanned(subject.Runtime)
 	judgeScanned := RuntimeScanned(judgeSpec.Runtime)
 	if !subjectScanned {
-		fmt.Fprintf(stderr, "eval: %s: tool calls are not read, so contamination is not scanned\n", subject.CLI)
+		r.warnUnscanned(stderr, subject.CLI)
 	}
 	if !judgeScanned && judgeSpec.CLI != subject.CLI {
-		fmt.Fprintf(stderr, "eval: %s: tool calls are not read, so contamination is not scanned\n", judgeSpec.CLI)
+		r.warnUnscanned(stderr, judgeSpec.CLI)
 	}
 
 	driveFn := r.Drive
@@ -1556,6 +1640,7 @@ func (r *Runner) RunCases(ctx context.Context, s Suite, cases []Case, rev Revisi
 	defer cancel()
 
 	var (
+		keepMu      sync.Mutex
 		tripCheckMu sync.Mutex
 		tripMu      sync.Mutex
 		inFlight    = make(map[string]bool)
@@ -1691,6 +1776,12 @@ func (r *Runner) RunCases(ctx context.Context, s Suite, cases []Case, rev Revisi
 		}()
 		if tErr != nil {
 			rec.Error = tErr.Error()
+			if r.Keep != nil {
+				out := TrialOutput{Record: rec}
+				keepMu.Lock()
+				r.Keep(out)
+				keepMu.Unlock()
+			}
 			return rec
 		}
 
@@ -1702,6 +1793,20 @@ func (r *Runner) RunCases(ctx context.Context, s Suite, cases []Case, rev Revisi
 		defer os.RemoveAll(trialDir)
 		defer os.RemoveAll(checksDir)
 		defer os.RemoveAll(judgeDir)
+		answer := ""
+		if r.Keep != nil {
+			defer func() {
+				out := TrialOutput{
+					Record:  rec,
+					Answer:  answer,
+					Changed: append([]string(nil), changed...),
+					Diff:    diff,
+				}
+				keepMu.Lock()
+				r.Keep(out)
+				keepMu.Unlock()
+			}()
+		}
 		if err := os.MkdirAll(filepath.Dir(trialDir), 0o755); err != nil {
 			rec.Error = err.Error()
 			return rec
@@ -1742,7 +1847,7 @@ func (r *Runner) RunCases(ctx context.Context, s Suite, cases []Case, rev Revisi
 			}
 		}
 
-		answer := modelstep.FinalAnswer(subRes.Prose)
+		answer = modelstep.FinalAnswer(subRes.Prose)
 
 		// Prepare checks workspace.
 		if err := os.MkdirAll(checksDir, 0o755); err != nil {

@@ -505,26 +505,50 @@ func checkNoSymlink(path string) error {
 	return nil
 }
 
-func prepareRunDir(repoRoot, target, stamp, split string) (base, runDir string, err error) {
+func checkSubDir(repoRoot, target, mode string) (base, modeDir string, err error) {
 	cacheDir := filepath.Join(repoRoot, ".cache")
 	evalsDir := filepath.Join(cacheDir, "evals")
 	base = filepath.Join(evalsDir, target)
-	runsDir := filepath.Join(base, "runs")
-	for _, p := range []string{cacheDir, evalsDir, base, runsDir} {
+	modeDir = filepath.Join(base, mode)
+	for _, p := range []string{cacheDir, evalsDir, base, modeDir} {
 		if err := checkNoSymlink(p); err != nil {
 			return "", "", err
 		}
 	}
-	if err := os.MkdirAll(runsDir, 0o755); err != nil {
+	return base, modeDir, nil
+}
+
+// CheckModeReportDir verifies that .cache, .cache/evals, .cache/evals/<target>, and .cache/evals/<target>/<mode> are not symlinks.
+func CheckModeReportDir(repoRoot, target, mode string) error {
+	_, _, err := checkSubDir(repoRoot, target, mode)
+	return err
+}
+
+// PrepareModeReportDir creates and returns a unique report directory under .cache/evals/<target>/<mode>/<stamp>-<split>.
+func PrepareModeReportDir(repoRoot, target, mode, stamp, split string) (string, error) {
+	_, runDir, err := prepareSubDir(repoRoot, target, mode, stamp, split)
+	return runDir, err
+}
+
+func prepareRunDir(repoRoot, target, stamp, split string) (base, runDir string, err error) {
+	return prepareSubDir(repoRoot, target, "runs", stamp, split)
+}
+
+func prepareSubDir(repoRoot, target, mode, stamp, split string) (base, runDir string, err error) {
+	base, modeDir, err := checkSubDir(repoRoot, target, mode)
+	if err != nil {
+		return "", "", err
+	}
+	if err := os.MkdirAll(modeDir, 0o755); err != nil {
 		return "", "", err
 	}
 	name := stamp + "-" + split
-	runDir = filepath.Join(runsDir, name)
+	runDir = filepath.Join(modeDir, name)
 	for n := 2; ; n++ {
 		if _, err := os.Lstat(runDir); os.IsNotExist(err) {
 			break
 		}
-		runDir = filepath.Join(runsDir, fmt.Sprintf("%s-%d", name, n))
+		runDir = filepath.Join(modeDir, fmt.Sprintf("%s-%d", name, n))
 	}
 	if err := os.Mkdir(runDir, 0o755); err != nil {
 		return "", "", err

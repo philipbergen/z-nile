@@ -1,0 +1,16 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 08:12	f0628: Eval calibrate, ablate and pairwise	3788	12	build							tokens,wall,cpu,ai
+2026-12-20 08:18	static	0	0	test			89.221	20.693		89.221	tokens,ai
+2026-12-20 08:19	static	0	0	test			38.196	8.018		38.196	tokens,ai
+2026-12-20 08:22	static	0	0	test			67.149	427.312		67.149	tokens,ai
+2026-12-20 08:22	1 spec	0	0	test			2.622	2.208		2.622	tokens,ai
+2026-12-20 08:22	1 spec	0	0	test			2.735	2.410		2.735	tokens,ai
+2026-12-20 08:22	1 spec	0	0	test			2.634	2.306		2.634	tokens,ai
+2026-12-20 08:22	1 spec	0	0	test			3.033	3.027		3.033	tokens,ai
+2026-12-20 08:22	f0628: share report.go mode dir helper for c0077 cachepaths	30	44	build							tokens,wall,cpu,ai
+2026-12-20 08:27	static	0	0	test			53.147	372.373		53.147	tokens,ai
+2026-12-20 08:27	1 spec	0	0	test			2.695	2.272		2.695	tokens,ai
+2026-12-20 08:27	1 spec	0	0	test			2.694	2.374		2.694	tokens,ai
+2026-12-20 08:27	1 spec	0	0	test			2.600	2.279		2.600	tokens,ai
+2026-12-20 08:27	1 spec	0	0	test			3.997	3.555		3.997	tokens,ai
+2026-12-20 08:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

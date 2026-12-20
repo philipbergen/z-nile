@@ -22,9 +22,21 @@ import (
 
 const usageText = `usage: zn eval <target> [--trials N] [--model <alias>]... [--holdout] [--cli <name>] [--judge-cli <name>]...
                  [--case <glob>] [--parallel N] [--dry-run]
+       zn eval calibrate <target> [--holdout] [--model <alias>] [--cli <name>] [--judge-cli <name>]...
+                 [--parallel N] [--seed <text>] [--dry-run]
+       zn eval <target> --ablate <"<heading line>"|lessons> [--trials N] [--model <alias>]... [--holdout]
+                 [--cli <name>] [--judge-cli <name>]... [--case <glob>] [--parallel N] [--dry-run]
+       zn eval <target> --ab <ref-a> <ref-b> [--trials N] [--model <alias>]... [--holdout]
+                 [--cli <name>] [--judge-cli <name>]... [--case <glob>] [--parallel N] [--seed <text>] [--dry-run]
        zn eval <target> --relock --reason "<why>"
        zn eval <target> --set-baseline <report.json>
        zn eval --help
+
+Notes:
+  A suite folder named "calibrate" cannot be run by name.
+  calibrate needs the owner at a terminal in a worktree and writes z-nile/evals/<target>.calibration.md.
+  --ablate writes .cache/evals/<target>/ablate/<stamp>-<split>/report.md and report.json.
+  --ab writes .cache/evals/<target>/ab/<stamp>-<split>/report.md and report.json.
 
 Environment:
   ZN_EVAL_WORK_ROOT  override the trial work root (default: $HOME/.cache/zn/eval-work/)
@@ -44,6 +56,7 @@ const (
 
 type parsedArgs struct {
 	help        bool
+	calibrate   bool
 	target      string
 	trials      int
 	trialsSet   bool
@@ -58,6 +71,13 @@ type parsedArgs struct {
 	relock      bool
 	reason      string
 	setBaseline string
+	ablate      string
+	ablateSet   bool
+	abRefA      string
+	abRefB      string
+	abSet       bool
+	seed        string
+	seedSet     bool
 }
 
 func parseArgs(args []string) (parsedArgs, error) {
@@ -83,6 +103,10 @@ func parseArgs(args []string) (parsedArgs, error) {
 			return p, nil
 		}
 		if !strings.HasPrefix(arg, "--") {
+			if p.target == "" && !p.calibrate && arg == "calibrate" {
+				p.calibrate = true
+				continue
+			}
 			if p.target != "" {
 				return p, fmt.Errorf("unexpected extra argument %q", arg)
 			}
@@ -164,6 +188,43 @@ func parseArgs(args []string) (parsedArgs, error) {
 				return p, err
 			}
 			p.caseGlob = val
+		case "--ablate":
+			if err = setOnce(arg); err != nil {
+				return p, err
+			}
+			val, i, err = nextVal(i, arg)
+			if err != nil {
+				return p, err
+			}
+			if val != "lessons" && !strings.HasPrefix(val, "#") {
+				return p, fmt.Errorf("--ablate must be a heading line starting with # or lessons, got %q", val)
+			}
+			p.ablate, p.ablateSet = val, true
+		case "--ab":
+			if err = setOnce(arg); err != nil {
+				return p, err
+			}
+			if i+2 >= len(args) {
+				return p, fmt.Errorf("flag --ab requires two refs: --ab <ref-a> <ref-b>")
+			}
+			refA, refB := args[i+1], args[i+2]
+			if strings.HasPrefix(refA, "--") || strings.HasPrefix(refB, "--") {
+				return p, fmt.Errorf("flag --ab requires two refs not starting with --")
+			}
+			i += 2
+			p.abRefA, p.abRefB, p.abSet = refA, refB, true
+		case "--seed":
+			if err = setOnce(arg); err != nil {
+				return p, err
+			}
+			val, i, err = nextVal(i, arg)
+			if err != nil {
+				return p, err
+			}
+			if !eval.ValidSeed(val) {
+				return p, fmt.Errorf("--seed must match ^[A-Za-z0-9._-]{1,64}$, got %q", val)
+			}
+			p.seed, p.seedSet = val, true
 		case "--relock":
 			if err = setOnce(arg); err != nil {
 				return p, err
@@ -202,11 +263,31 @@ func parseArgs(args []string) (parsedArgs, error) {
 	}
 	hasRunFlags := p.trialsSet || p.parallelSet || len(p.models) > 0 || p.holdout || p.cliFlag != "" ||
 		len(p.judgeCLIs) > 0 || p.caseGlob != "" || p.dryRun
-	if p.relock && (p.setBaseline != "" || hasRunFlags) {
+	if p.calibrate {
+		if p.trialsSet {
+			return p, fmt.Errorf("--trials cannot be used with calibrate")
+		}
+		if p.caseGlob != "" {
+			return p, fmt.Errorf("--case cannot be used with calibrate")
+		}
+		if len(p.models) > 1 {
+			return p, fmt.Errorf("calibrate accepts at most one --model")
+		}
+		if p.ablateSet || p.abSet || p.relock || p.setBaseline != "" {
+			return p, fmt.Errorf("calibrate cannot be combined with --ablate, --ab, --relock or --set-baseline")
+		}
+	}
+	if p.ablateSet && p.abSet {
+		return p, fmt.Errorf("--ablate and --ab cannot be used together")
+	}
+	if p.seedSet && !p.calibrate && !p.abSet {
+		return p, fmt.Errorf("--seed can only be used with calibrate or --ab")
+	}
+	if p.relock && (p.setBaseline != "" || p.ablateSet || p.abSet || p.seedSet || hasRunFlags) {
 		return p, fmt.Errorf("--relock cannot be combined with other mode or run flags")
 	}
-	if p.setBaseline != "" && hasRunFlags {
-		return p, fmt.Errorf("--set-baseline cannot be combined with run flags")
+	if p.setBaseline != "" && (p.ablateSet || p.abSet || p.seedSet || hasRunFlags) {
+		return p, fmt.Errorf("--set-baseline cannot be combined with other mode or run flags")
 	}
 	return p, nil
 }
@@ -281,6 +362,12 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		return runRelock(ctx, e, p)
 	case p.setBaseline != "":
 		return runSetBaseline(ctx, e, p)
+	case p.calibrate:
+		return runCalibrate(ctx, e, p)
+	case p.ablateSet:
+		return runAblate(ctx, e, p)
+	case p.abSet:
+		return runAB(ctx, e, p)
 	default:
 		return runEval(ctx, e, p)
 	}
@@ -515,7 +602,15 @@ func runEval(ctx context.Context, env guardutil.Env, p parsedArgs) int {
 		fmt.Fprintf(env.Stdout, "eval: up to %d subject calls (max_tokens %d each) and %d judge calls (max_tokens %d each)\n",
 			calls, se.spec.MaxTokens, calls, se.judge.MaxTokens)
 	}
+	rev, revErr := eval.WorkingTree(env.RepoRoot, s.Grader)
+	graderSHA := graderDigest(env.RepoRoot, p.target)
+	cal, calErr := eval.ReadCalibration(env.RepoRoot, p.target)
 	if p.dryRun {
+		if revErr == nil {
+			for _, se := range subs {
+				fmt.Fprintln(env.Stdout, eval.CalibrationLine(guardutil.SpecID(se.spec), cal, calErr, graderSHA, guardutil.SpecID(se.judge), rev))
+			}
+		}
 		return exitOK
 	}
 
@@ -548,9 +643,8 @@ func runEval(ctx context.Context, env guardutil.Env, p parsedArgs) int {
 		}
 	}
 
-	rev, err := eval.WorkingTree(env.RepoRoot, s.Grader)
-	if err != nil {
-		fmt.Fprintln(env.Stderr, err)
+	if revErr != nil {
+		fmt.Fprintln(env.Stderr, revErr)
 		return exitRefused
 	}
 
@@ -698,6 +792,9 @@ func runEval(ctx context.Context, env guardutil.Env, p parsedArgs) int {
 		if !m.Compared {
 			fmt.Fprintf(env.Stdout, "eval: %s: %s\n", m.Model, m.NotCompared)
 		}
+	}
+	for _, m := range modelResults {
+		fmt.Fprintln(env.Stdout, eval.CalibrationLine(m.Model, cal, calErr, graderSHA, guardutil.SpecID(m.Judge.Spec), rev))
 	}
 	fmt.Fprintf(env.Stdout, "eval: report %s\n", filepath.Join(runDir, "report.md"))
 	fmt.Fprintf(env.Stdout, "eval: day %s\n", daily)

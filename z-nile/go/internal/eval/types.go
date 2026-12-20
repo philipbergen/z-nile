@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"sync"
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/modelstep"
@@ -193,6 +194,14 @@ type Report struct {
 	Exit                                                 int
 }
 
+// TrialOutput is what one finished trial produced; RunCases hands it to Runner.Keep before the trial's folders are removed.
+type TrialOutput struct {
+	Record  TrialRecord
+	Answer  string   // modelstep.FinalAnswer of the subject's stream; "" when the subject did not end ok or was contaminated
+	Changed []string // the clone's changed-files.txt
+	Diff    string   // the clone's diff.patch
+}
+
 // Runner runs cases against isolated clones under WorkRoot.
 type Runner struct {
 	RepoRoot  string
@@ -206,4 +215,8 @@ type Runner struct {
 	Usable    func(cli string) bool
 	Guard     func(bin string) string
 	Stderr    io.Writer
+	Keep      func(TrialOutput) // nil: nothing kept; called once per trial, one call at a time
+
+	warnMu          sync.Mutex
+	warnedUnscanned map[string]bool
 }
