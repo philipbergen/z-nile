@@ -1,0 +1,6 @@
+# Refute 001: R0364
+
+- F1: refuted: Owner explicitly approved Option A rulings on Q1–Q4 (2026-12-19, commit `747565703`), authorizing the AC1 fetch-bound adjustment (`fetch -q origin main == 1`, total `fetch <= 4`) and AC4 `prepTree` invocation in `acceptance/batch_test.go`.
+- F2: fixed: `TestReaderConcurrentAccess` now creates a real fixture git repo in `t.TempDir()` (`owner@example.invalid`) and concurrently calls `r.at`, `r.fetch`, `r.copyBlobs`, `r.text`, `r.loadOriginLayers`, `r.originTopLayer`, and `r.sameCommit` without manual `r.mu` locking; `TestHereBatchPartialFailureOffline` changed `owner@example.test` to `owner@example.invalid`; consequences: test-only, verified with `go -C z-nile/go test -race -count=1 ./internal/cmd/approve` (ok 4.474s).
+- F3: fixed: Extracted `classifyWorktreePublish` helper in `z-nile/go/internal/cmd/approve/batch.go`, called by both `batch()` and `hereBatch()`, eliminating the ~70-line duplication; consequences: could affect batch worktree routing, verified with `go -C z-nile/go test -race -count=1 ./internal/cmd/approve` (ok 4.474s).
+- F4: fixed: Populated `## Verification log` in `.trackers/z-nile/issues/active/f0709/f0709.md` with observed commands and results; consequences: none.

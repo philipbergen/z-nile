@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	usageHelp   = "usage: approve <issue-id> [--check|--publish] | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
+	usageHelp   = "usage: approve <issue-id>... [--check|--publish] | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
 	usageForms  = "usage: approve [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
 	usageScope  = "usage: approve [<R-id>] [--walk <issue-id>] [--queue]"
 	usageRuling = "usage: approve --ruling <run> <issue-id> approve | change --stage idea|design|code [--guess G<n>|none] --note <owner's words> [--lesson <rule> --ask <question?>] [--into <skill>/<slug>]"
@@ -203,7 +203,7 @@ func unknown(opts map[string][]string, known ...string) string {
 
 // run hands a bare issue id to the single-ticket form and everything else to the walkthrough's.
 func (c *command) run(args []string) (int, error) {
-	pos, opts := cli.ParseFlags(args, nil)
+	pos, opts := cli.ParseFlags(args, map[string]bool{"--publish": false})
 	if has(opts, "--help") {
 		c.say(usageHelp)
 		return 0, nil

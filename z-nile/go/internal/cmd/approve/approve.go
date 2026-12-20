@@ -90,13 +90,32 @@ func sameApproval(a, b query.ApprovalRow) bool {
 
 func approvedDetail(hash string) string { return fmt.Sprintf("design=%.12s", hash) }
 
-// single is the form with one issue id: record its approval where its design is and make it count, or say what is so.
+// single is the form with one or more issue ids: record their approval where their design is and make it count, or say what is so.
 func (c *command) single(pos []string, opts map[string][]string) (int, error) {
-	if k := unknown(opts, "--check", "--publish"); k != "" {
-		return 0, stateutil.CLIFailf("%s (unknown option %s)", usageSingle, k)
+	usage := usageSingle
+	if len(pos) > 1 {
+		usage = usageBatch
 	}
-	if len(pos) != 1 || has(opts, "--check") && has(opts, "--publish") {
-		return 0, stateutil.CLIFail(usageSingle)
+	if k := unknown(opts, "--check", "--publish"); k != "" {
+		return 0, stateutil.CLIFailf("%s (unknown option %s)", usage, k)
+	}
+	if len(pos) == 0 || has(opts, "--check") && has(opts, "--publish") {
+		return 0, stateutil.CLIFail(usage)
+	}
+	if len(pos) > 1 {
+		for _, arg := range pos {
+			if !store.IsIssueID(arg) {
+				return 0, stateutil.CLIFailf("approve: %s is not an issue id", arg)
+			}
+		}
+		ids := dedupeIDs(pos)
+		if len(ids) > 1 {
+			if has(opts, "--check") {
+				return c.checkBatch(ids)
+			}
+			return c.batch(ids, has(opts, "--publish"))
+		}
+		pos = ids
 	}
 	id := pos[0]
 	if has(opts, "--check") {
@@ -365,15 +384,25 @@ func (w *work) who() (string, error) {
 
 // readyToApprove refuses a design with something left to rule on.
 func (w *work) readyToApprove(doc string) error {
+	return w.readyToApproveWith(doc, true)
+}
+
+// readyToApproveWith refuses a design with something left to rule on; fetch controls whether origin is fetched for guessesKept.
+func (w *work) readyToApproveWith(doc string, fetch bool) error {
 	return approvable(w.id, doc, []func() (string, error){
 		func() (string, error) { return deliveryutil.GuessedGap(w.env.RepoRoot, w.tracker, w.item) },
-		w.guessesKept,
+		func() (string, error) { return w.guessesKeptWith(fetch) },
 	}, func() bool { return guardutil.IsFile(w.abs(w.item.Dir + "/check.sh")) })
 }
 
 // guessesKept names a guess this checkout dropped that origin/main or its own branch's remote still holds.
 func (w *work) guessesKept() (string, error) {
-	if cli.HasOrigin(w.ctx, w.env.RepoRoot, w.env.Environ) {
+	return w.guessesKeptWith(true)
+}
+
+// guessesKeptWith names a guess this checkout dropped that origin/main or its own branch's remote still holds.
+func (w *work) guessesKeptWith(fetch bool) (string, error) {
+	if fetch && cli.HasOrigin(w.ctx, w.env.RepoRoot, w.env.Environ) {
 		_, _, _ = stateutil.TryGit(w.ctx, w.env, "fetch", "--quiet", "origin") // the guesses last known to be pushed are judged without
 	}
 	refs := []string{originMain}
