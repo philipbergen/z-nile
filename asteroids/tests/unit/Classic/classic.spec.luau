@@ -33,4 +33,48 @@ return t.spec("Classic unit", function(it)
 		t.expect(Classic.rockCount(Classic.CONFIG, 5)).toBe(11)
 		t.expect(Classic.rockCount(Classic.CONFIG, 99)).toBe(11)
 	end)
+
+	it("spawns a wave with no ships and with two ships", function()
+		local g = Classic.new(7)
+		g.rocks = {}
+		Classic.spawnWave(g, {})
+		t.expect(#g.rocks).toBe(Classic.rockCount(g.config, 1))
+
+		g.rocks = {}
+		Classic.spawnWave(g, {
+			{ x = 256, y = 384, vx = 0, vy = 0, heading = 64 },
+			{ x = 768, y = 384, vx = 0, vy = 0, heading = 64 },
+		})
+		t.expect(#g.rocks).toBe(Classic.rockCount(g.config, 1))
+	end)
+
+	it("checks clearAt at points off the field centre", function()
+		local g = Classic.new(1)
+		g.rocks = { { id = 1, size = "large", x = 256, y = 384, vx = 0, vy = 0 } }
+		g.saucer = nil
+		-- large radius 40 + clearRadius 80 = 120
+		t.expect(Classic.clearAt(g, 256, 384)).toBe(false)
+		t.expect(Classic.clearAt(g, 375, 384)).toBe(false)
+		t.expect(Classic.clearAt(g, 376, 384)).toBe(true)
+		t.expect(Classic.clearAt(g, 768, 384)).toBe(true)
+	end)
+
+	it("holds saucer fire when target is nil", function()
+		local g = Classic.new(1)
+		g.rocks = {}
+		g.saucer = {
+			kind = "small",
+			x = 200,
+			y = 200,
+			vx = 3,
+			vy = 0,
+			travelled = 0,
+			fireElapsed = g.config.saucers.small.fireTicks,
+			turnElapsed = 0,
+		}
+		local events: { Classic.Event } = {}
+		Classic.saucerStep(g, nil, events)
+		t.expect(#g.saucerShots).toBe(0)
+		t.expect(#events).toBe(0)
+	end)
 end)

@@ -65,4 +65,40 @@ return t.spec("Pilot unit", function(it)
 		t.expect(empty.fire).toBe(false)
 		t.expect(empty.hyperspace).toBe(false)
 	end)
+
+	it("returns the configured home or falls back to the field centre", function()
+		local pDefault = Pilot.new(C, 512, 384)
+		local dx, dy = Pilot.home(pDefault, C)
+		t.expect(dx).toBe(512)
+		t.expect(dy).toBe(384)
+
+		local pCustom = Pilot.new(C, 256, 384)
+		pCustom.home = { x = 256, y = 384 }
+		local hx, hy = Pilot.home(pCustom, C)
+		t.expect(hx).toBe(256)
+		t.expect(hy).toBe(384)
+	end)
+
+	it("loses and respawns at the pilot home when set", function()
+		local p = Pilot.new(C, 256, 384)
+		p.home = { x = 256, y = 384 }
+		p.ship.x, p.ship.y = 600, 100
+		local events: { Pilot.Event } = {}
+		local function emit(e: Pilot.Event)
+			table.insert(events, e)
+		end
+		t.expect(Pilot.lose(p, C, "rock", emit)).toBe(false)
+		t.expect(p.ship.x).toBe(256)
+		t.expect(p.ship.y).toBe(384)
+		t.expect(events[1].x).toBe(600)
+		t.expect(events[1].y).toBe(100)
+		p.timer = 1
+		Pilot.clock(p, C, one, function()
+			return true
+		end, emit)
+		t.expect(p.shipState).toBe("alive")
+		t.expect(p.ship.x).toBe(256)
+		t.expect(p.ship.y).toBe(384)
+		t.expect(p.protect).toBe(C.protectTicks)
+	end)
 end)

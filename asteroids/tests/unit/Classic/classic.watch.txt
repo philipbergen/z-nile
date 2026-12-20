@@ -5,3 +5,4 @@ asteroids/src/shared/Logic/Pilot/init.luau
 asteroids/src/shared/Logic/Rocks/init.luau
 asteroids/src/shared/Logic/Saucers/init.luau
 asteroids/src/shared/Logic/Ship/init.luau
+asteroids/src/shared/Logic/TwoPlayer/init.luau

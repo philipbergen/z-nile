@@ -1,0 +1,87 @@
+.trackers/asteroids/issues/active/f0221/acceptance/contact.spec.luau
+	defaults to no friendly fire and ships that bounce
+	lets a shot pass through the other player's ship by default
+	with friendly fire on, destroys the other player's exposed ship, scores nothing and names the shooter
+	with friendly fire on, passes a protected ship and the shooter's own
+	with friendly fire on, gives the shot to a rock or the saucer before the other ship along its move
+	bounces two ships that touch: they move apart and swap their speeds along the line between them
+	swaps only the speeds along the line between them, and bounces across the wrap
+	separates ships that touch while moving apart, and keeps their speeds
+	never pushes a ship past the top speed
+	bounces protected ships too, but not a ship in hyperspace or lost
+	with bouncing off, lets the ships pass through each other unharmed
+.trackers/asteroids/issues/active/f0221/acceptance/field.spec.luau
+	starts both ships on one solo field, on opposite sides, at rest and pointing up
+	has 1.5 x the solo rocks in every wave, rounded down: 6, 9, 12, 15, then 16
+	starts each later wave with its 1.5 x count, after the shared wave clears
+	keeps every other solo number
+	shares one set of rocks, one saucer and one wave between both players
+	starts every rock 160 from both ships, or at the farther of its two points
+.trackers/asteroids/issues/active/f0221/acceptance/match.spec.luau
+	runs at the solo 60 ticks a second
+	replays the same seed and inputs to the same match, tick for tick
+	plays a different match from a different seed
+	reads each player's input as the solo input: exactly 1 or -1, exactly true
+	keeps its state and its events JSON-safe as it plays
+	tags every event of a player's own with their slot, and the field's with none
+	comes to its end with nobody steering well, both players out
+.trackers/asteroids/issues/active/f0221/acceptance/scores.spec.luau
+	steers player 1 by inputs[1] and player 2 by inputs[2]
+	gives each player their own 4 shots, from their own nose
+	scores a rock for the player whose shot breaks it
+	scores a ram for the player who rams, and costs only that player a life
+	gives each player their own extra life at every 10,000
+	brings each lost ship back at its own home, protected
+	fires the saucer at the nearer ship on the field, aimed from that player's score
+	holds the saucer's fire while neither ship is on the field, and fires at the one that is
+	lets a saucer shot destroy the first exposed ship it reaches, and pass a protected one
+	leads with player 1 on the first tick and player 2 on the next, and the lead wins a tie
+.trackers/asteroids/issues/active/f0221/acceptance/survivor.spec.luau
+	ends one player's run at their last life, and the other plays on
+	takes an out player's shots off the field on the tick they go out
+	keeps the out player's score and revives, and the wave, for the boards
+	keeps the waves coming to the survivor at 1.5 x the rocks, clear of the survivor only
+	ends the match when both are out, and then nothing changes
+	revives an out player with 3 new lives, keeping their score and next extra life
+	brings a revived ship back only once its home is clear
+	restarts a finished match with a revive, and the revived player plays on
+	refuses a revive for a player still playing, or one who has left
+	lets a player leave: out for good at once, ship and shots gone, and the other plays on
+asteroids/tests/unit/Classic/classic.spec.luau
+	ignores extra keys on the input table
+	treats a seed of -0 the same as 0
+	caps rockCount at maxRocks
+	spawns a wave with no ships and with two ships
+	checks clearAt at points off the field centre
+	holds saucer fire when target is nil
+asteroids/tests/unit/Field/field.spec.luau
+	maps each axis direction and one ulp off to the expected heading
+	sweeps a move longer than the radius in both directions
+	wraps negative values more than one field width away
+asteroids/tests/unit/Pilot/pilot.spec.luau
+	keeps two pilot tables stepped by the same functions independent
+	returns true from lose only on the last life
+	ignores extra keys and non-exact values in controls
+	returns the configured home or falls back to the field centre
+	loses and respawns at the pilot home when set
+asteroids/tests/unit/Rocks/rocks.spec.luau
+	computes steps 1 and 8 of every size range
+	splits a small rock into an empty list
+	numbers split pieces sequentially from firstId at the parent centre
+asteroids/tests/unit/Saucers/saucers.spec.luau
+	moves a small saucer entering from the right edge across the field
+	clamps smallShare to the last entry beyond the share table
+asteroids/tests/unit/Ship/ship.spec.luau
+	places the nose at headings 0 and 128
+	wraps the nose across the field edge
+	passes once round after 86 ticks turning by 1
+asteroids/tests/unit/TwoPlayer/twoplayer.spec.luau
+	does not bounce ships at exactly 24 apart, and bounces them at 23.9
+	refuses revive and leave for slots 0 and 3
+	treats a string inputs argument as no input for either player
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	ignores the runner's lock, which specs only read
+	no two spec files in the repo share a fixture directory
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	the scanner reports a directory used by two files
+	treats board and board-unit as different directories
