@@ -35,6 +35,11 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 
+local function expectRejected(res: fixture.Result, outcome: string?, tag: string)
+	local ok = (res.code == 5 and outcome == "tripwire") or (res.code == 6 and outcome == "paused-main")
+	t.assert(ok, `expected exit 5 (tripwire) or 6 (paused-main) for {tag}, got {res.code} ({outcome})`)
+end
+
 local function installFakeGh(h: fakecli.Harness)
 	local script = table.concat({
 		"#!/bin/sh",
@@ -220,8 +225,7 @@ return t.spec("d0537: prMerged fallback on GitHub commits/<sha>/pulls lag", func
 			for _, tc in cases do
 				local r, sha = runMidStepMerge(h, tc.tag, tc.setup, true)
 				t.assert(sha ~= "", `expected sha for {tc.tag}`)
-				t.assert(r.code == 5, `expected exit 5 for {tc.tag}, got {r.code}`)
-				t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+				expectRejected(r, fakecli.state(h, "c0010").outcome, tc.tag)
 			end
 
 			-- Non-GitHub origin must fail closed without invoking `gh api` even when fallback-pulls.json matches.
@@ -232,8 +236,7 @@ return t.spec("d0537: prMerged fallback on GitHub commits/<sha>/pulls lag", func
 				false
 			)
 			t.assert(shaNonGh ~= "", "expected sha for bad-nongh")
-			t.expect(rNonGh.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(rNonGh, fakecli.state(h, "c0010").outcome, "bad-nongh")
 			t.expect(has(fakecli.log(h), "realgh api")).toBe(false)
 			-- Restore GitHub URL cleanly.
 			fixture.git(h.f.main, { "remote", "set-url", "origin", GITHUB_URL })

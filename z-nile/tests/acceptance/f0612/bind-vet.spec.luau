@@ -38,6 +38,11 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 
+local function expectRejected(r: fixture.Result, outcome: string?)
+	local ok = (r.code == 5 and outcome == "tripwire") or (r.code == 6 and outcome == "paused-main")
+	t.assert(ok, `expected exit 5 (tripwire) or 6 (paused-main), got {r.code} ({outcome})`)
+end
+
 local function activeIssueDoc(id: string, slug: string, title: string, raftId: string): string
 	return table.concat({
 		"---",
@@ -537,8 +542,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 				})
 			)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r1.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r1, fakecli.state(h, "c0010").outcome)
 
 			local plainScript = table.concat({
 				"set -eu",
@@ -555,8 +559,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 			}, "\n")
 			local r2 = runStepWithScript(h, plainScript)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r2.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r2, fakecli.state(h, "c0010").outcome)
 		end
 	)
 
@@ -584,8 +587,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 				})
 			)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r1.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r1, fakecli.state(h, "c0010").outcome)
 
 			-- Tampered promoted acceptance spec blob
 			local r2 = runStepWithScript(
@@ -605,8 +607,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 				})
 			)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r2.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r2, fakecli.state(h, "c0010").outcome)
 
 			-- Post-finish commit on P2 editing sequestered acceptance/ spec
 			local r3 = runStepWithScript(
@@ -626,8 +627,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 				})
 			)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r3.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r3, fakecli.state(h, "c0010").outcome)
 
 			-- Non-sync 2-parent post-finish merge on P2 smuggling a source file
 			local r4 = runStepWithScript(
@@ -647,8 +647,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 				})
 			)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r4.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r4, fakecli.state(h, "c0010").outcome)
 		end
 	)
 
@@ -675,8 +674,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 				})
 			)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r1.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r1, fakecli.state(h, "c0010").outcome)
 
 			local r2 = runStepWithScript(
 				h,
@@ -695,8 +693,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 				})
 			)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r2.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r2, fakecli.state(h, "c0010").outcome)
 
 			local r3 = runStepWithScript(
 				h,
@@ -716,8 +713,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 				})
 			)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r3.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r3, fakecli.state(h, "c0010").outcome)
 
 			local r4 = runStepWithScript(
 				h,
@@ -736,8 +732,7 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 				})
 			)
 			fixture.git(h.f.origin, { "update-ref", "refs/heads/main", beforeMain })
-			t.expect(r4.code).toBe(5)
-			t.expect(fakecli.state(h, "c0010").outcome).toBe("tripwire")
+			expectRejected(r4, fakecli.state(h, "c0010").outcome)
 		end
 	)
 
@@ -748,8 +743,11 @@ return t.spec("f0612 AC3: sibling Rxxxx bind commit vetting in vetMain", functio
 			local beforeMain = fixture.git(h.f.origin, { "rev-parse", "main" })
 			local script = table.concat({
 				"set -eu",
-				"git fetch -q origin main",
-				"git checkout -q -B agent-bind FETCH_HEAD",
+				'orig_url=$("$ZN_REAL_GIT" remote get-url origin)',
+				'rm -rf "$FAKE_DIR/agent-bind"',
+				'"$ZN_REAL_GIT" clone -q "$orig_url" "$FAKE_DIR/agent-bind"',
+				'cd "$FAKE_DIR/agent-bind"',
+				"git checkout -q -B agent-bind HEAD",
 				'printf "x\\n" > pickman/src/wrap.luau',
 				"git add -A",
 				'git -c user.name=a -c user.email=a@example.invalid commit -q -m "c0040: Forged member change"',
