@@ -151,18 +151,14 @@ return t.spec("c0649 moved: today's Pickman paths, or where f0568 moves them", f
 			t.expect(at).toBe(nil)
 			t.expect(moved.find(game2, { "Workspace", "Nope" })).toBe(nil)
 			t.expect(moved.alias(game2, { "ServerScriptService", "Server", "Nope" })).toBe(nil)
-			t.expect(moved.fullName(game2, { "ServerScriptService", "Server", "Nope" })).toBe(nil)
 		end
 	end)
 
-	it("spells the found path as an @game alias and as a full name", function()
+	it("spells the found path as an @game alias", function()
 		local today, f0568 = tree(TODAY), tree(F0568)
 		local logic = { "ReplicatedStorage", "Shared", "Logic" }
 		t.expect(moved.alias(today, logic)).toBe("@game/ReplicatedStorage/Shared/Logic")
 		t.expect(moved.alias(f0568, logic)).toBe("@game/ReplicatedStorage/Pickman/Logic")
-		local server = { "ServerScriptService", "Server" }
-		t.expect(moved.fullName(today, server)).toBe("ServerScriptService.Server")
-		t.expect(moved.fullName(f0568, server)).toBe("ServerStorage.Games.pickman")
 	end)
 
 	it("boot is the script that runs at load: today's Main, else f0568's Bootstrap.Main, else nil", function()
@@ -198,8 +194,8 @@ return t.spec("c0649 moved: today's Pickman paths, or where f0568 moves them", f
 			})
 			local namespaced = {
 				"ReplicatedStorage.Pickman.",
-				"ServerStorage.Games.pickman",
-				"ReplicatedStorage.Games.pickman",
+				"ServerStorage.Games.pickman.",
+				"ReplicatedStorage.Games.pickman.",
 				"ServerScriptService.Bootstrap.",
 				"StarterPlayer.StarterPlayerScripts.Bootstrap.",
 			}
@@ -268,19 +264,34 @@ return t.spec("c0649 moved: today's Pickman paths, or where f0568 moves them", f
 	end)
 
 	it(
-		"the stub WaitForChild gives the remotes for today's and f0568's wait, and raises for any other name",
+		"the stub WaitForChild binds to the built place layout and raises for the other layout, neither, or both",
 		function()
 			local remotes = {}
-			local wait = moved.waitForRemotes(remotes)
-			local storage: any = { WaitForChild = wait }
-			t.expect(storage:WaitForChild("Remotes")).toBe(remotes)
-			t.expect(storage:WaitForChild("Pickman"):WaitForChild("Remotes")).toBe(remotes)
+			local todayStorage: any = { WaitForChild = moved.waitForRemotes(tree(TODAY), remotes) }
+			t.expect(todayStorage:WaitForChild("Remotes")).toBe(remotes)
 			t.expect(function()
-				storage:WaitForChild("Shared")
+				todayStorage:WaitForChild("Pickman")
 			end).toThrow()
 			t.expect(function()
-				storage:WaitForChild("Pickman"):WaitForChild("Logic")
+				todayStorage:WaitForChild("Shared")
 			end).toThrow()
+			local f0568Storage: any = { WaitForChild = moved.waitForRemotes(tree(F0568), remotes) }
+			t.expect(f0568Storage:WaitForChild("Pickman"):WaitForChild("Remotes")).toBe(remotes)
+			t.expect(function()
+				f0568Storage:WaitForChild("Remotes")
+			end).toThrow()
+			t.expect(function()
+				f0568Storage:WaitForChild("Pickman"):WaitForChild("Logic")
+			end).toThrow()
+			t.expect(function()
+				f0568Storage:WaitForChild("Shared")
+			end).toThrow()
+			t.expect(function()
+				moved.waitForRemotes(tree({}), remotes)
+			end).toThrow()
+			t.expect(function()
+				moved.waitForRemotes(tree({ TODAY[2], F0568[2] }), remotes)
+			end).toThrow("half%-moved")
 		end
 	)
 

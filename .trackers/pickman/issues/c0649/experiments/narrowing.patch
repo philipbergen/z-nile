@@ -1,5 +1,5 @@
 diff --git a/pickman/skills/pickman-test/SKILL.md b/pickman/skills/pickman-test/SKILL.md
-index 86afa4bc72..a8ebc080f9 100644
+index 0d67891ea9..fe7c9cd917 100644
 --- a/pickman/skills/pickman-test/SKILL.md
 +++ b/pickman/skills/pickman-test/SKILL.md
 @@ -8,7 +8,7 @@ description: How pickman's game is tested - its spec tiers (unit, helper, contra
@@ -11,17 +11,17 @@ index 86afa4bc72..a8ebc080f9 100644
  
  ## Spec tiers
  | dir | tier | may require |
-@@ -37,6 +37,8 @@ The assertions are `toBe`, `toEqual` (deep), `toBeNear`, `toBeTruthy` and `toThr
+@@ -39,6 +39,8 @@ The assertions are `toBe`, `toEqual` (deep), `toBeNear`, `toBeTruthy` and `toThr
  
- **Running an adapter's real source**: `@tests/lib/fakeengine` loads an adapter from a built place (`luau.load` with a fake environment) and runs it against a fake engine: instances whose remotes and attributes come from that place, signals whose handlers run in coroutines, `task.*` on a fake clock, and the real Logic. It covers what the lobby adapters use (f0061's design lists the surface). A spec that needs more extends the fake, without making it accept less, or more, than it does now.
+ **Pickman's two layouts** (c0650): until f0568 puts Pickman in the shared place, a spec that looks into the game place finds its parts through `@tests/lib/layout`, never by a literal path: `layout.get()` reads `default.project.json` once and gives the Logic root and require prefix, the remotes folder, the server and client folders and each side's entry (the legacy `Main` scripts, or f0568's `init` modules, which `layout.start` starts as their place does). A half-moved tree (both roots, neither, or entry files that do not match) is an error, never a fallback. The fake engine follows the built place it is given in the same way, and the lobby place keeps its own names.
  
-+**Pickman's two place layouts (c0649)**: until f0568 lands, a spec that finds Pickman's parts in the built place must pass on today's layout (`ReplicatedStorage.Shared`, `ReplicatedStorage.Remotes`, `ServerScriptService.Server`, `StarterPlayerScripts.Client`) and on f0568's namespaced one (`ReplicatedStorage.Pickman` with its `Remotes`, `ServerStorage.Games.pickman`, `ReplicatedStorage.Games.pickman`, a `Bootstrap.Main` on each side). Write each path in today's layout and go through `@tests/lib/moved`: `moved.find(game, path)` finds it as written or where f0568 moves it (a `Main` becomes its entry module), and a place that holds it at both is half-moved, an error and never a pick; `moved.boot(game, side)` is the script that runs at load, `moved.logic(spec)` names the feature of a Logic require under either alias, `moved.modules{...}` and `moved.waitForRemotes(remotes)` build stub requires and a stub `ReplicatedStorage:WaitForChild` that answer both. `moved` looks into a built place; what the project file maps (which layout, the entry files) is c0650's `@tests/lib/layout`, which the fake engine follows.
++**Pickman's two place layouts (c0649)**: until f0568 lands, a spec that finds Pickman's parts in the built place must pass on today's layout (`ReplicatedStorage.Shared`, `ReplicatedStorage.Remotes`, `ServerScriptService.Server`, `StarterPlayerScripts.Client`) and on f0568's namespaced one (`ReplicatedStorage.Pickman` with its `Remotes`, `ServerStorage.Games.pickman`, `ReplicatedStorage.Games.pickman`, a `Bootstrap.Main` on each side). Write each path in today's layout and go through `@tests/lib/moved`: `moved.find(game, path)` finds it as written or where f0568 moves it (a `Main` becomes its entry module), and a place that holds it at both is half-moved, an error and never a pick; `moved.boot(game, side)` is the script that runs at load, `moved.logic(spec)` names the feature of a Logic require under either alias, `moved.modules{...}` builds stub requires that answer both, and `moved.waitForRemotes(game, remotes)` builds a stub `ReplicatedStorage:WaitForChild` bound to the built place's layout (answering only `Remotes` on today's, or `Pickman` then `Remotes` on f0568's, raising for the other layout's, neither, or both). `moved` looks into a built place; what the project file maps (which layout, the entry files) is c0650's `@tests/lib/layout`, which the fake engine follows.
 +
  ## Simulations (`@tests/lib/sim`)
  `tests/lib/sim.luau` runs any **model** (`new(seed)`, `step(state, intents, tick)`, `observe(state)`, plus `name` and `tickRate`) for N ticks from a script of timed intents and expectations, and returns a trace. The game's Logic provides a model; `tests/fixtures/sim/walker.luau` is a small one.
  
 diff --git a/pickman/tests/acceptance/c0002/place-rules.spec.luau b/pickman/tests/acceptance/c0002/place-rules.spec.luau
-index 9311f9bb8a..074321abbc 100644
+index 9311f9bb8a..999ae4ffb7 100644
 --- a/pickman/tests/acceptance/c0002/place-rules.spec.luau
 +++ b/pickman/tests/acceptance/c0002/place-rules.spec.luau
 @@ -1,14 +1,13 @@
@@ -43,7 +43,18 @@ index 9311f9bb8a..074321abbc 100644
  
  return t.spec("place rules", function(it)
  	it("lists scripts only from the three script roots, including both Main scripts", function()
-@@ -22,8 +21,8 @@ return t.spec("place rules", function(it)
+@@ -17,13 +16,18 @@ return t.spec("place rules", function(it)
+ 			local full = s:GetFullName()
+ 			local ok = false
+ 			for _, prefix in ROOTS do
+-				ok = ok or string.sub(full, 1, #prefix) == prefix
++				ok = ok
++					or string.sub(full, 1, #prefix) == prefix
++					or (
++						string.find(prefix, "%.Games%.pickman%.$") ~= nil
++						and full == string.sub(prefix, 1, -2)
++					)
+ 			end
  			t.expect(ok).toBe(true)
  			names[full] = true
  		end
@@ -54,7 +65,7 @@ index 9311f9bb8a..074321abbc 100644
  	end)
  
  	it("every script in the place starts with --!strict", function()
-@@ -37,10 +36,10 @@ return t.spec("place rules", function(it)
+@@ -37,10 +41,10 @@ return t.spec("place rules", function(it)
  	end)
  
  	it("ReplicatedStorage.Shared contains no Script or LocalScript", function()
@@ -819,7 +830,7 @@ index 69cee6357e..b4c32ea9f6 100644
  end
  
 diff --git a/pickman/tests/acceptance/f0110/adapters.spec.luau b/pickman/tests/acceptance/f0110/adapters.spec.luau
-index 8a84715ce5..44e440abe1 100644
+index 8a84715ce5..023efd0960 100644
 --- a/pickman/tests/acceptance/f0110/adapters.spec.luau
 +++ b/pickman/tests/acceptance/f0110/adapters.spec.luau
 @@ -6,6 +6,8 @@
@@ -867,7 +878,7 @@ index 8a84715ce5..44e440abe1 100644
 -				assert(name == "Remotes", name)
 -				return remotes
 -			end,
-+			WaitForChild = moved.waitForRemotes(remotes),
++			WaitForChild = moved.waitForRemotes(game, remotes),
  		},
  		UserInputService = {
  			InputBegan = world.began,
@@ -949,7 +960,7 @@ index 00af74bd8b..c59ecfeecf 100644
  			local src = string.gsub(node.Source, "%-%-[^\n]*", "")
  			-- `s.maze` is the session's own, documented field: each member plays in its copy with the holes open
 diff --git a/pickman/tests/acceptance/f0126/controls.spec.luau b/pickman/tests/acceptance/f0126/controls.spec.luau
-index 3f064be011..1e9e493f52 100644
+index 3f064be011..5b38c674fd 100644
 --- a/pickman/tests/acceptance/f0126/controls.spec.luau
 +++ b/pickman/tests/acceptance/f0126/controls.spec.luau
 @@ -4,21 +4,21 @@
@@ -994,12 +1005,12 @@ index 3f064be011..1e9e493f52 100644
 -			WaitForChild = function(_: any, _name: string): any
 -				return remotes
 -			end,
-+			WaitForChild = moved.waitForRemotes(remotes),
++			WaitForChild = moved.waitForRemotes(game, remotes),
  		},
  		UserInputService = {
  			InputBegan = world.began,
 diff --git a/pickman/tests/acceptance/f0143/controls.spec.luau b/pickman/tests/acceptance/f0143/controls.spec.luau
-index b27254d7c2..b8fb58a80a 100644
+index b27254d7c2..beddb0c047 100644
 --- a/pickman/tests/acceptance/f0143/controls.spec.luau
 +++ b/pickman/tests/acceptance/f0143/controls.spec.luau
 @@ -6,19 +6,19 @@
@@ -1042,7 +1053,7 @@ index b27254d7c2..b8fb58a80a 100644
 -			WaitForChild = function(_: any, _name: string): any
 -				return remotes
 -			end,
-+			WaitForChild = moved.waitForRemotes(remotes),
++			WaitForChild = moved.waitForRemotes(game, remotes),
  		},
  		RunService = { Heartbeat = w.heartbeat },
  		UserInputService = {
@@ -1111,7 +1122,7 @@ index 0db7054bc6..2fea8f5deb 100644
  
  local function client(name: string): any
 diff --git a/pickman/tests/acceptance/f0146/controls.spec.luau b/pickman/tests/acceptance/f0146/controls.spec.luau
-index 1375e0bb6b..bd30e5f984 100644
+index 1375e0bb6b..87c0dd104d 100644
 --- a/pickman/tests/acceptance/f0146/controls.spec.luau
 +++ b/pickman/tests/acceptance/f0146/controls.spec.luau
 @@ -8,19 +8,19 @@
@@ -1154,7 +1165,7 @@ index 1375e0bb6b..bd30e5f984 100644
 -			WaitForChild = function(_: any, _name: string): any
 -				return remotes
 -			end,
-+			WaitForChild = moved.waitForRemotes(remotes),
++			WaitForChild = moved.waitForRemotes(game, remotes),
  		},
  		RunService = { Heartbeat = w.heartbeat },
  		UserInputService = {
@@ -1326,7 +1337,7 @@ index e1b7d59566..886bc10b52 100644
  		end,
  	}
 diff --git a/pickman/tests/acceptance/f0186/submit.spec.luau b/pickman/tests/acceptance/f0186/submit.spec.luau
-index ddf038379e..9340b6e8ed 100644
+index ddf038379e..f2f98d6fca 100644
 --- a/pickman/tests/acceptance/f0186/submit.spec.luau
 +++ b/pickman/tests/acceptance/f0186/submit.spec.luau
 @@ -4,19 +4,19 @@
@@ -1373,7 +1384,7 @@ index ddf038379e..9340b6e8ed 100644
 -					end,
 -				}
 -			end,
-+			WaitForChild = moved.waitForRemotes({
++			WaitForChild = moved.waitForRemotes(gamePlace, {
 +				WaitForChild = function(_: any, name: string): any
 +					return assert(remotes[name], name)
 +				end,
@@ -1383,10 +1394,10 @@ index ddf038379e..9340b6e8ed 100644
  	}
 diff --git a/pickman/tests/lib/moved.luau b/pickman/tests/lib/moved.luau
 new file mode 100644
-index 0000000000..e6931076da
+index 0000000000..fa343b6801
 --- /dev/null
 +++ b/pickman/tests/lib/moved.luau
-@@ -0,0 +1,243 @@
+@@ -0,0 +1,244 @@
 +--!strict
 +-- Pickman's two place layouts (c0649): today's, where Pickman claims ReplicatedStorage.Shared,
 +-- ReplicatedStorage.Remotes, ServerScriptService.Server and StarterPlayer.StarterPlayerScripts.Client, and f0568's
@@ -1441,8 +1452,8 @@ index 0000000000..e6931076da
 +	},
 +	namespaced = {
 +		"ReplicatedStorage.Pickman.",
-+		"ServerStorage.Games.pickman",
-+		"ReplicatedStorage.Games.pickman",
++		"ServerStorage.Games.pickman.",
++		"ReplicatedStorage.Games.pickman.",
 +		"ServerScriptService.Bootstrap.",
 +		"StarterPlayer.StarterPlayerScripts.Bootstrap.",
 +	},
@@ -1527,15 +1538,6 @@ index 0000000000..e6931076da
 +	return "@game/" .. table.concat(at, "/")
 +end
 +
-+-- The full name (dot-separated) of the node moved.resolve finds; nil when neither layout holds it.
-+function moved.fullName(root: any, path: Path): string?
-+	local _, at = moved.resolve(root, path)
-+	if at == nil then
-+		return nil
-+	end
-+	return table.concat(at, ".")
-+end
-+
 +-- The script that runs at load on `side` ("server" or "client"): today's Main or f0568's Bootstrap.Main, nil when
 +-- neither is there, and an error when both are.
 +function moved.boot(root: any, side: string): any?
@@ -1611,19 +1613,29 @@ index 0000000000..e6931076da
 +	return out
 +end
 +
-+-- A stub ReplicatedStorage:WaitForChild that gives `remotes` for today's WaitForChild("Remotes") and for f0568's
-+-- WaitForChild("Pickman"):WaitForChild("Remotes"), and raises for any other name: no adapter waits for another child.
-+function moved.waitForRemotes(remotes: any): (any, string) -> any
-+	local pickman = {
-+		WaitForChild = function(_: any, name: string): any
-+			assert(name == "Remotes", name)
-+			return remotes
-+		end,
-+	}
-+	return function(_: any, name: string): any
-+		if name == "Pickman" then
++-- A stub ReplicatedStorage:WaitForChild bound to the layout of the built place under `root`: today's
++-- WaitForChild("Remotes") when it has ReplicatedStorage.Remotes, or f0568's WaitForChild("Pickman"):WaitForChild("Remotes")
++-- when it has ReplicatedStorage.Pickman.Remotes, raising for any other name (including the other layout's).
++-- Raises immediately when neither exists, or when both do (half-moved).
++function moved.waitForRemotes(root: any, remotes: any): (any, string) -> any
++	local _, at = moved.resolve(root, { "ReplicatedStorage", "Remotes" })
++	assert(
++		at ~= nil,
++		"moved.waitForRemotes: no ReplicatedStorage.Remotes or ReplicatedStorage.Pickman.Remotes"
++	)
++	if #at == 3 and at[2] == "Pickman" then
++		local pickman = {
++			WaitForChild = function(_: any, name: string): any
++				assert(name == "Remotes", name)
++				return remotes
++			end,
++		}
++		return function(_: any, name: string): any
++			assert(name == "Pickman", name)
 +			return pickman
 +		end
++	end
++	return function(_: any, name: string): any
 +		assert(name == "Remotes", name)
 +		return remotes
 +	end
@@ -1763,7 +1775,7 @@ index ebea60e103..9a49dfa472 100644
  			return (require :: any)("@logic/" .. name)
  		end
 diff --git a/pickman/tests/place/flow-rank-prompt.spec.luau b/pickman/tests/place/flow-rank-prompt.spec.luau
-index 6bd117e976..246932c597 100644
+index 6bd117e976..0a5aad233b 100644
 --- a/pickman/tests/place/flow-rank-prompt.spec.luau
 +++ b/pickman/tests/place/flow-rank-prompt.spec.luau
 @@ -3,36 +3,33 @@
@@ -1901,7 +1913,7 @@ index 981466f311..d8111ce236 100644
  		end,
  	}
 diff --git a/pickman/tests/place/sticks-pads.spec.luau b/pickman/tests/place/sticks-pads.spec.luau
-index af59de022f..782cb8bf28 100644
+index af59de022f..a59cc8d973 100644
 --- a/pickman/tests/place/sticks-pads.spec.luau
 +++ b/pickman/tests/place/sticks-pads.spec.luau
 @@ -4,17 +4,17 @@
@@ -1937,7 +1949,7 @@ index af59de022f..782cb8bf28 100644
 -					end,
 -				}
 -			end,
-+			WaitForChild = moved.waitForRemotes({
++			WaitForChild = moved.waitForRemotes(game, {
 +				WaitForChild = function(_: any, _n: string): any
 +					return intent
 +				end,
@@ -1992,7 +2004,7 @@ index 488f225ac0..6fcf3c2205 100644
  	end)
  
 diff --git a/pickman/tests/place/touch-adapters.spec.luau b/pickman/tests/place/touch-adapters.spec.luau
-index c630c727d3..2819beec63 100644
+index c630c727d3..a9ff7de202 100644
 --- a/pickman/tests/place/touch-adapters.spec.luau
 +++ b/pickman/tests/place/touch-adapters.spec.luau
 @@ -3,6 +3,8 @@
@@ -2031,7 +2043,7 @@ index c630c727d3..2819beec63 100644
 -				assert(name == "Remotes", name)
 -				return remotes
 -			end,
-+			WaitForChild = moved.waitForRemotes(remotes),
++			WaitForChild = moved.waitForRemotes(game, remotes),
  		},
  		UserInputService = {
  			InputBegan = world.began,

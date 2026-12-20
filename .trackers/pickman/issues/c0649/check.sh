@@ -87,7 +87,8 @@ namespaced() (
     # f0568's prototype as origin/main has it, so a branch cannot change what this proves
     item="$(cd "$ZN_ROOT" && ./zn find f0568)"
     git -C "$ZN_ROOT" show "origin/main:$item/experiments/prototype.patch" >"$hold/prototype.patch"
-    git -C "$clone" apply "$hold/prototype.patch"
+    # c0648 updated pickman/skills/pickman-arch/SKILL.md on origin/main; exclude that doc file so the layout patch applies
+    git -C "$clone" apply --exclude=pickman/skills/pickman-arch/SKILL.md "$hold/prototype.patch"
   fi
   # the tree must have f0568's layout, or this proves nothing
   if ! grep -q '"Pickman"' "$clone/pickman/default.project.json" || [[ ! -f "$clone/pickman/src/server/init.luau" ]]; then
@@ -98,7 +99,7 @@ namespaced() (
   lune run tests/run -- "${SPECS[@]}"
 )
 
-check "AC1: tests/lib/moved finds each Pickman path as written in today's layout or where f0568 moves it, refuses a half-moved place, and builds the stubs that answer both" lune run tests/run -- "$A/moved.spec.luau"
+check "AC1: tests/lib/moved finds each Pickman path as written in today's layout or where f0568 moves it, refuses a half-moved place, and builds the stubs (with WaitForChild bound to the built place's layout)" lune run tests/run -- "$A/moved.spec.luau"
 check "AC2: the 39 promoted specs, the 9 place specs, tests/runtime/structure.luau and tests/lib/moved.luau are exactly the reviewed narrowed texts" lune run tests/run -- "$A/narrowed.spec.luau"
 check "AC3: every narrowed spec, and the specs that read them or run the runtime structure check, pass on today's layout" lune run tests/run -- "${SPECS[@]}"
 check "AC4: the same specs pass on f0568's namespaced layout (a clone outside the repository with f0568's prototype)" namespaced
