@@ -1,0 +1,19 @@
+pickman/tests/meta/place-watches.spec.luau
+	keeps client-script place watch files sorted, unique, non-blank, and valid
+	lists every client script each place spec reads
+pickman/tests/place/lobby-pad.spec.luau
+	a change to a gamepad with nothing selected selects START GAME; to a keyboard, nothing
+	a gamepad as the last input at start selects START GAME
+	a keyboard, a mouse or a touch as the last input selects nothing
+	a selection already made (a board tab) is kept when the gamepad is used
+	a selection cleared with a gamepad as the last input (ButtonB) is set back to START GAME
+	a selection cleared with the mouse as the last input stays clear
+pickman/tests/place/main-walls.spec.luau
+	Main calls MazeView.edible inside nothing but `if model then`, and DangerHud.wallState at the top
+	the rule names each hole: a call folded into the flash block, guarded, hidden, doubled or returned past
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
