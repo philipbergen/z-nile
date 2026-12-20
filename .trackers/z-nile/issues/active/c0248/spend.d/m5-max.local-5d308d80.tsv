@@ -156,3 +156,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-20 16:40	1 spec	0	0	test			35.073	6.701		35.073	tokens,ai
 2026-12-20 16:42	13 specs	0	0	test			139.652	510.971		139.652	tokens,ai
 2026-12-20 16:42	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 16:43	R0352: refresh trace skeleton for ad2ad5b0a5	0	0	deliver							tokens,wall,cpu,ai
