@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/board"
+	"znile/internal/dispatch"
 	"znile/internal/projects"
 )
 
@@ -1025,6 +1026,23 @@ func Say(d Decision) string {
 	return fmt.Sprintf("%s: %s%s - %s", where, d.Action, ticket, why)
 }
 
+// ApplyDispatchOutcomes returns a copy of rafts with DispatchOutcome populated for active rafts whose
+// dispatch state.json records an awaiting outcome and no questions.md.
+func ApplyDispatchOutcomes(rafts []RaftFact, runs map[string]*board.Dispatch) []RaftFact {
+	out := slices.Clone(rafts)
+	for i := range out {
+		if out[i].Where != "active" {
+			continue
+		}
+		run := runs[out[i].ID]
+		if run == nil || run.Questions || !dispatch.IsAwaitingOutcome(run.Outcome) {
+			continue
+		}
+		out[i].DispatchOutcome = run.Outcome
+	}
+	return out
+}
+
 // Status returns a line per active raft: its top layer, who holds it since when, and the approvals it waits for.
 func Status(rafts []RaftFact) []string {
 	rows := slices.DeleteFunc(slices.Clone(rafts), func(r RaftFact) bool { return r.Where != "active" })
@@ -1054,7 +1072,18 @@ func Status(rafts []RaftFact) []string {
 			}
 			waits = " waits for approval: " + strings.Join(ids, ", ")
 		}
-		out = append(out, fmt.Sprintf("%s %s holder %s since %s%s", r.ID, place, unknown(r.Holder), unknown(r.Since), waits))
+		disp := ""
+		switch r.DispatchOutcome {
+		case dispatch.OutcomeAwaitingApproval:
+			if waits != "" {
+				disp = " (dispatch: awaiting-approval)"
+			} else {
+				disp = " dispatch: awaiting-approval"
+			}
+		case dispatch.OutcomeAwaitingLand:
+			disp = " dispatch: awaiting-land"
+		}
+		out = append(out, fmt.Sprintf("%s %s holder %s since %s%s%s", r.ID, place, unknown(r.Holder), unknown(r.Since), waits, disp))
 	}
 	return out
 }

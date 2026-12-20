@@ -289,6 +289,13 @@ func (d *dispatcher) status(id string) error {
 		for _, line := range dispatch.TrailReport(string(trail), tokens, st.Outcome == outcomeRunning) {
 			d.say("%s", line)
 		}
+		if dispatch.IsAwaitingOutcome(st.Outcome) {
+			if st.Detail != "" {
+				d.say("status: %s (%s)", st.Outcome, st.Detail)
+			} else {
+				d.say("status: %s", st.Outcome)
+			}
+		}
 		text, err := st.text()
 		if err != nil {
 			return err

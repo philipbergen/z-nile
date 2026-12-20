@@ -169,6 +169,9 @@ func (c *command) status() error {
 		return err
 	}
 	rafts := Kept(in.Rafts, scope)
+	if mainRoot, merr := cli.MainRoot(c.ctx, c.env.RepoRoot, c.env.Environ); merr == nil {
+		rafts = ApplyDispatchOutcomes(rafts, board.ReadDispatch(mainRoot))
+	}
 	lines := Status(rafts)
 	if len(lines) == 0 {
 		lines = []string{"nobody holds a raft"}

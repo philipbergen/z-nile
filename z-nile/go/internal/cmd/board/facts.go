@@ -43,7 +43,8 @@ func gitText(ctx context.Context, dir string, env []string, args ...string) stri
 	return out
 }
 
-func readDispatch(dir string) map[string]*Dispatch {
+// ReadDispatch reads .cache/dispatch/<id>/state.json for every issue and raft folder under dir.
+func ReadDispatch(dir string) map[string]*Dispatch {
 	out := make(map[string]*Dispatch)
 	home := filepath.Join(dir, ".cache", "dispatch")
 	entries, err := os.ReadDir(home)
@@ -74,7 +75,7 @@ func readFacts(ctx context.Context, env guardutil.Env) checkoutFacts {
 	dir := env.RepoRoot
 	facts := checkoutFacts{
 		worktrees: make(map[string]string),
-		dispatch:  readDispatch(dir),
+		dispatch:  ReadDispatch(dir),
 		live:      Slim(stateutil.LiveSnapshot(ctx, env)),
 		noPass:    watchcmd.ReadNoPassLine(ctx, dir, env.Environ),
 	}

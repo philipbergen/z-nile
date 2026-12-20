@@ -157,3 +157,15 @@ func TestParseModelsRoundsAndCommand(t *testing.T) {
 		t.Fatalf("rounds bad kind = (%d, %q)", c, e)
 	}
 }
+
+func TestUnansweredZeroFindingsApprove(t *testing.T) {
+	t.Parallel()
+	approveRev := "# Final review 001\n\n## Findings\n- F1: none\n\nVerdict: approve\n"
+	if got := query.Unanswered(query.JudgedReview{Review: approveRev, ReviewName: "final-review-001.md"}); got != "" {
+		t.Fatalf("zero-findings approve review should be answered, got %q", got)
+	}
+	changesRev := "# Final review 001\n\n## Findings\nnone\n\nVerdict: changes\n"
+	if got := query.Unanswered(query.JudgedReview{Review: changesRev, ReviewName: "final-review-001.md"}); !strings.Contains(got, "changes") {
+		t.Fatalf("zero-findings changes review should fail Unanswered, got %q", got)
+	}
+}

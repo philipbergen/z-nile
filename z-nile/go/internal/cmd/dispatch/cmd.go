@@ -29,6 +29,7 @@ import (
 	"znile/internal/modelstep"
 	"znile/internal/plumbing"
 	"znile/internal/proc"
+	"znile/internal/store"
 )
 
 const (
@@ -350,6 +351,38 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 		}
 		if outcome != dispatch.OutcomeOK {
 			return dispatch.ExitFailure, nil
+		}
+		if step == "z-run" && store.IsRaftID(id) {
+			if o := d.itemOnMain(id); o != nil && o.state == "active" {
+				branch := d.runBranch(id, o.front["issues"])
+				ready, openHuman, unapproved := d.raftFinish(id, o, branch)
+				if len(openHuman) > 0 {
+					d.say("stop: needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then ./zn dispatch retry %[1]s", id, strings.Join(openHuman, ", "))
+					return dispatch.ExitUser, nil
+				}
+				if ready && len(unapproved) > 0 {
+					st.Outcome = dispatch.OutcomeAwaitingApproval
+					st.Detail = dispatch.AwaitingApprovalDetail(id, unapproved)
+					if err := save(st); err != nil {
+						return 0, err
+					}
+					d.say("stop: %s", st.Detail)
+					return dispatch.ExitGate, nil
+				}
+				if ready && !slices.Contains(d.autoMerge(id), dispatch.GateRun) {
+					pr := 0
+					if viewed := d.prView(branch); viewed != nil && viewed.State == "OPEN" {
+						pr = viewed.Number
+					}
+					st.Outcome = dispatch.OutcomeAwaitingLand
+					st.Detail = dispatch.AwaitingLandDetail(id, pr)
+					if err := save(st); err != nil {
+						return 0, err
+					}
+					d.say("stop: %s", st.Detail)
+					return dispatch.ExitGate, nil
+				}
+			}
 		}
 		return dispatch.ExitDone, nil
 	}

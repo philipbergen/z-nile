@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"znile/internal/cmd/board"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gittest"
@@ -245,5 +246,37 @@ func TestStagedOfRequiresPublishedOriginCommit(t *testing.T) {
 	runGit(root, "fetch", "-q", "origin")
 	if !r.stagedOf(fact, raftDir, tips) {
 		t.Fatal("stagedOf must return true once staged.md is pushed to origin/<topLayer>")
+	}
+}
+
+func TestApplyDispatchOutcomesAndStatus(t *testing.T) {
+	t.Parallel()
+	runs := map[string]*board.Dispatch{
+		"R0010": {Outcome: "awaiting-approval"},
+		"R0011": {Outcome: "awaiting-land"},
+		"R0012": {Outcome: "awaiting-land", Questions: true},
+		"R0013": {Outcome: "ok"},
+	}
+	rafts := []RaftFact{
+		{ID: "R0010", Where: "active", Issues: []string{"c0010"}, Stacked: true, FinalReview: "approved", Trace: true, TraceOK: true, Unapproved: []string{"c0010 (no approval)"}, Layers: []LayerFact{{Position: 1, Issue: "c0010", Finished: true}}},
+		{ID: "R0011", Where: "active", Layers: []LayerFact{{Position: 1, Issue: "c0011", Finished: true}}},
+		{ID: "R0012", Where: "active", Layers: []LayerFact{{Position: 1, Issue: "c0012", Finished: true}}},
+		{ID: "R0013", Where: "active", Layers: []LayerFact{{Position: 1, Issue: "c0013", Finished: true}}},
+	}
+	lines := Status(ApplyDispatchOutcomes(rafts, runs))
+	if len(lines) != 4 {
+		t.Fatalf("Status len = %d: %v", len(lines), lines)
+	}
+	if !strings.Contains(lines[0], "waits for approval: c0010") || !strings.Contains(lines[0], "(dispatch: awaiting-approval)") {
+		t.Errorf("R0010 = %q", lines[0])
+	}
+	if !strings.Contains(lines[1], "dispatch: awaiting-land") {
+		t.Errorf("R0011 = %q", lines[1])
+	}
+	if strings.Contains(lines[2], "awaiting-") {
+		t.Errorf("R0012 with questions.md must omit awaiting: %q", lines[2])
+	}
+	if strings.Contains(lines[3], "dispatch:") {
+		t.Errorf("R0013 with outcome=ok must stay unchanged: %q", lines[3])
 	}
 }

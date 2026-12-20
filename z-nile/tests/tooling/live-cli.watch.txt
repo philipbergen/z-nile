@@ -102,6 +102,7 @@ z-nile/go/internal/cmd/dispatch/brokerland.go
 z-nile/go/internal/cmd/dispatch/chain.go
 z-nile/go/internal/cmd/dispatch/cmd.go
 z-nile/go/internal/cmd/dispatch/credential.go
+z-nile/go/internal/cmd/dispatch/finish.go
 z-nile/go/internal/cmd/dispatch/gate.go
 z-nile/go/internal/cmd/dispatch/gitguard.go
 z-nile/go/internal/cmd/dispatch/land.go
