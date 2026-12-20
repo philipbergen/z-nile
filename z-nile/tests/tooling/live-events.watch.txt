@@ -168,6 +168,7 @@ z-nile/go/internal/cmd/dispatch/spend.go
 z-nile/go/internal/cmd/dispatch/spend_stage_test.go
 z-nile/go/internal/cmd/dispatch/state.go
 z-nile/go/internal/cmd/dispatch/step.go
+z-nile/go/internal/cmd/dispatch/times.go
 z-nile/go/internal/cmd/doctor/doctor.go
 z-nile/go/internal/cmd/doctor/doctor_test.go
 z-nile/go/internal/cmd/done/bound.go
@@ -230,6 +231,8 @@ z-nile/go/internal/cmd/land/land_test.go
 z-nile/go/internal/cmd/land/scope.go
 z-nile/go/internal/cmd/land/staged.go
 z-nile/go/internal/cmd/land/watchkick.go
+z-nile/go/internal/cmd/leadfacts/leadfacts.go
+z-nile/go/internal/cmd/leadfacts/leadfacts_test.go
 z-nile/go/internal/cmd/livefacts/approvalfacts.go
 z-nile/go/internal/cmd/livefacts/codemap.go
 z-nile/go/internal/cmd/livefacts/jsoncompat.go
@@ -243,6 +246,8 @@ z-nile/go/internal/cmd/locallimit/locallimit.go
 z-nile/go/internal/cmd/locallimit/locallimit_test.go
 z-nile/go/internal/cmd/metrics/metrics.go
 z-nile/go/internal/cmd/metrics/metrics_test.go
+z-nile/go/internal/cmd/metrics/sections.go
+z-nile/go/internal/cmd/metrics/trust.go
 z-nile/go/internal/cmd/migrate/migrate.go
 z-nile/go/internal/cmd/migrate/migrate_test.go
 z-nile/go/internal/cmd/model/autospend.go
@@ -310,6 +315,7 @@ z-nile/go/internal/cmd/rework/rework_count_test.go
 z-nile/go/internal/cmd/rework/rework_test.go
 z-nile/go/internal/cmd/roots/roots.go
 z-nile/go/internal/cmd/roots/roots_test.go
+z-nile/go/internal/cmd/rulings/rulings.go
 z-nile/go/internal/cmd/run/measure.go
 z-nile/go/internal/cmd/run/run.go
 z-nile/go/internal/cmd/run/run_test.go
@@ -329,6 +335,7 @@ z-nile/go/internal/cmd/spendutil/bus_test.go
 z-nile/go/internal/cmd/spendutil/costrow.go
 z-nile/go/internal/cmd/spendutil/dispatchpending.go
 z-nile/go/internal/cmd/spendutil/history.go
+z-nile/go/internal/cmd/spendutil/history_firstat_test.go
 z-nile/go/internal/cmd/spendutil/historycache_test.go
 z-nile/go/internal/cmd/spendutil/ledger.go
 z-nile/go/internal/cmd/spendutil/ported_test.go
@@ -377,6 +384,7 @@ z-nile/go/internal/cmd/sync/sync.go
 z-nile/go/internal/cmd/sync/sync_test.go
 z-nile/go/internal/cmd/trace/trace.go
 z-nile/go/internal/cmd/trace/trace_test.go
+z-nile/go/internal/cmd/trustfacts/trustfacts.go
 z-nile/go/internal/cmd/unfold/dead_test.go
 z-nile/go/internal/cmd/unfold/unfold.go
 z-nile/go/internal/cmd/unfold/unfold_test.go
@@ -483,6 +491,7 @@ z-nile/go/internal/host/memo_test.go
 z-nile/go/internal/host/settings.go
 z-nile/go/internal/host/unusual.go
 z-nile/go/internal/host/unusual_test.go
+z-nile/go/internal/leadtime/leadtime.go
 z-nile/go/internal/live/core.go
 z-nile/go/internal/live/live_test.go
 z-nile/go/internal/live/ops.go
@@ -707,6 +716,7 @@ z-nile/go/internal/trackerstate/bindvet_test.go
 z-nile/go/internal/trackerstate/prep.go
 z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/go/internal/trackerstate/trackerstate_test.go
+z-nile/go/internal/trust/trust.go
 z-nile/go/internal/watchmap/capture.go
 z-nile/go/internal/watchmap/context.go
 z-nile/go/internal/watchmap/cpulimit.go
@@ -868,6 +878,11 @@ z-nile/tests/acceptance/c0697/sync_test.go
 z-nile/tests/acceptance/f0480/znlib.luau
 z-nile/tests/acceptance/f0483/setup-ui.node.js
 z-nile/tests/acceptance/f0486/znlib.luau
+z-nile/tests/acceptance/f0532/dispatch_times_test.go
+z-nile/tests/acceptance/f0532/hygiene_test.go
+z-nile/tests/acceptance/f0532/leadtime_test.go
+z-nile/tests/acceptance/f0532/metrics_leadtime_test.go
+z-nile/tests/acceptance/f0532/rulings_test.go
 z-nile/tests/acceptance/f0578/facts.mjs
 z-nile/tests/acceptance/f0578/gate-checks.test.mjs
 z-nile/tests/acceptance/f0578/live-table.test.mjs
@@ -913,6 +928,11 @@ z-nile/tests/acceptance/f0619/ac4_landing_path_test.go
 z-nile/tests/acceptance/f0619/ac5_boundaries_test.go
 z-nile/tests/acceptance/f0619/ac6_dispatch_test.go
 z-nile/tests/acceptance/f0619/fixture_test.go
+z-nile/tests/acceptance/f0626/hygiene_test.go
+z-nile/tests/acceptance/f0626/metrics_trust_test.go
+z-nile/tests/acceptance/f0626/rulings_trust_test.go
+z-nile/tests/acceptance/f0626/trust_test.go
+z-nile/tests/acceptance/f0626/trustfacts_test.go
 z-nile/tests/acceptance/f0630/colours.test.mjs
 z-nile/tests/acceptance/f0630/facts.mjs
 z-nile/tests/acceptance/f0630/godview.test.mjs
@@ -924,6 +944,7 @@ z-nile/tests/acceptance/f0643/helpers_test.go
 z-nile/tests/acceptance/f0643/inject_gitx_reader.go.txt
 z-nile/tests/acceptance/f0643/inject_watchcmd_budget.go.txt
 z-nile/tests/acceptance/f0643/starts.sh
+z-nile/tests/acceptance/f0690/distributed_test.go
 z-nile/tests/inputs.tsv
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/deploylist.luau
