@@ -30,6 +30,7 @@ type ParsedHistory struct {
 	Spells   map[string][]Spell
 	Today    string
 	DoneAt   map[string]float64
+	FirstAt  map[string]float64 // the commit that first added the item's document in its current life; none for a life a compaction cut
 	DoneDay  map[string]string
 	ActiveAt map[string]float64
 	Warnings []string
@@ -167,6 +168,8 @@ func ParseHistory(logText string, roots []string, readMap func(sha, path string)
 		spells   []Spell
 		closed   string
 		doneAt   *float64
+		firstAt  *float64
+		firstCut bool
 		doneDay  string
 		activeAt *float64
 		dLoc     string
@@ -304,11 +307,16 @@ func ParseHistory(logText string, roots []string, readMap func(sha, path string)
 			loc = ""
 		}
 		if cut {
+			it.firstAt, it.firstCut = nil, true
 			it.doneAt = nil
 			it.doneDay = ""
 			it.activeAt = nil
 			it.dLoc = loc
 			return
+		}
+		if add != nil && it.firstAt == nil && !it.firstCut {
+			s := ISOSeconds(at)
+			it.firstAt = &s
 		}
 		if loc == "done" && it.dLoc != "done" && it.doneAt == nil {
 			s := ISOSeconds(at)
@@ -482,6 +490,7 @@ func ParseHistory(logText string, roots []string, readMap func(sha, path string)
 		Spells:   make(map[string][]Spell),
 		Today:    today,
 		DoneAt:   make(map[string]float64),
+		FirstAt:  make(map[string]float64),
 		DoneDay:  make(map[string]string),
 		ActiveAt: make(map[string]float64),
 		Warnings: warnings,
@@ -489,6 +498,9 @@ func ParseHistory(logText string, roots []string, readMap func(sha, path string)
 	for id, it := range items {
 		if it.doneAt != nil {
 			res.DoneAt[id] = *it.doneAt
+		}
+		if it.firstAt != nil {
+			res.FirstAt[id] = *it.firstAt
 		}
 		if it.doneDay != "" {
 			res.DoneDay[id] = it.doneDay
@@ -595,6 +607,7 @@ type histParsedFile struct {
 	Spells   map[string]histSpellList `json:"spells"`
 	Today    string                   `json:"today"`
 	DoneAt   map[string]float64       `json:"doneAt"`
+	FirstAt  map[string]float64       `json:"firstAt"`
 	ActiveAt map[string]float64       `json:"activeAt"`
 	Warnings histTextList             `json:"warnings"`
 }
@@ -648,6 +661,7 @@ func loadHistoryCache(path, key string) *ParsedHistory {
 		Spells:   make(map[string][]Spell, len(p.Spells)),
 		Today:    p.Today,
 		DoneAt:   p.DoneAt,
+		FirstAt:  p.FirstAt,
 		ActiveAt: p.ActiveAt,
 		Warnings: p.Warnings,
 	}
@@ -663,6 +677,7 @@ func storeHistoryCache(path, key string, parsed *ParsedHistory) error {
 		Spells:   make(map[string]histSpellList, len(parsed.Spells)),
 		Today:    parsed.Today,
 		DoneAt:   parsed.DoneAt,
+		FirstAt:  parsed.FirstAt,
 		ActiveAt: parsed.ActiveAt,
 		Warnings: append([]string{}, parsed.Warnings...),
 	}}
@@ -699,7 +714,7 @@ func HistoryRead(ctx context.Context, dir string, env []string) *ParsedHistory {
 		return nil
 	}
 	roots := reg.AllRoots()
-	key := "v7 " + strings.TrimSpace(headOut) + " " + strings.Join(roots, ",")
+	key := "v8 " + strings.TrimSpace(headOut) + " " + strings.Join(roots, ",")
 	cachePath := ""
 	if guardutil.IsDir(filepath.Join(dir, ".cache")) {
 		cachePath = filepath.Join(dir, ".cache", "tracker-history.json")

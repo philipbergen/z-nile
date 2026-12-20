@@ -924,6 +924,10 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		fmt.Fprintln(e.Stdout, line)
 	}
 
+	if err := m.printSections(allIssues); err != nil {
+		return err
+	}
+
 	if mainRoot, merr := cli.MainRoot(ctx, e.RepoRoot, e.Environ); merr == nil && mainRoot != "" {
 		unrecorded := spendutil.PendingReport(spendutil.DispatchHomeAt(mainRoot), "")
 		if len(unrecorded) > 0 {
