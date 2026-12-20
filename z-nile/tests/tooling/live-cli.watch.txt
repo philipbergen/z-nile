@@ -47,6 +47,7 @@ z-nile/go/internal/cmd/approve/land.go
 z-nile/go/internal/cmd/approve/place.go
 z-nile/go/internal/cmd/approve/plumbing.go
 z-nile/go/internal/cmd/approve/run.go
+z-nile/go/internal/cmd/approve/wait.go
 z-nile/go/internal/cmd/approve/waiting.go
 z-nile/go/internal/cmd/approve/walk.go
 z-nile/go/internal/cmd/audit/audit.go

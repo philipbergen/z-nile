@@ -1,0 +1,10 @@
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/wave_b3.go
+z-nile/go/internal/boundcmd/boundcmd.go
+z-nile/go/internal/boundcmd/boundcmd_test.go
+z-nile/go/internal/cmd/approve/approve.go
+z-nile/go/internal/cmd/approve/batch.go
+z-nile/go/internal/cmd/approve/wait.go
+z-nile/go/internal/cmd/approve/wait_test.go
+z-nile/go/internal/cmd/approve/walk.go
+z-nile/go/internal/porttest/testdata/port/golden-approve__walk.txt

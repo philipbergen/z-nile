@@ -118,34 +118,7 @@ func (c *command) checkBatch(ids []string) (int, error) {
 	}
 	results := make([]checkResult, len(ids))
 	runBounded(len(ids), func(i int) {
-		id := ids[i]
-		item, err := tracker.Get(id)
-		if err != nil {
-			results[i].err = err
-			return
-		}
-		w := &work{command: c, id: id, item: *item, tracker: tracker, path: item.Dir + "/" + query.ApprovalFile, rec: item.Dir + "/" + provenanceFile}
-		verdict, err := query.CheckApproval(c.env.RepoRoot, tracker.Registry, *item)
-		if err != nil {
-			results[i].err = stateutil.CLIFailf("%s: %s", id, err)
-			return
-		}
-		switch verdict.State {
-		case "none":
-			results[i].err = stateutil.CLIFailf("%s has no approval", id)
-			return
-		case "bad":
-			results[i].err = stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, verdict.Err)
-			return
-		case "changed":
-			results[i].err = stateutil.CLIFailf("%s's contract changed since approval: %s. Run ./zn approve %s again.", id, strings.Join(verdict.Changed, ", "), id)
-			return
-		}
-		if err := w.refuseReworked(verdict.Row.When); err != nil {
-			results[i].err = err
-			return
-		}
-		results[i].line = fmt.Sprintf("%s approved %s at %s by %s", id, verdict.Row.Hash, verdict.Row.When, verdict.Row.Who)
+		results[i].line, results[i].err = c.checkOne(tracker, ids[i])
 	})
 	failed := false
 	for _, res := range results {

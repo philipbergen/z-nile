@@ -97,6 +97,8 @@ const usage = `usage: ./zn <command> ...
   remap                                         bring a branch from before a compaction onto the new ids
   migrate                                       rename legacy-named documents to <ID>.md (adds slug: to the frontmatter)
   approve <issue-id> [--check|--publish]       record the human's approval, check it, or publish it to origin/main
+  approve --wait --until <epoch> [--time <seconds>] <issue-id>...
+                                                wait for local or remote approval within a bounded arm and deadline
   approve [<R-id>] [--walk <issue-id>] [--queue]
                                                 walk the owner through every ticket that waits for approval (a raft, one
                                                 ticket, or the folder's project): writes a run, starts the CLI on it, then --apply
