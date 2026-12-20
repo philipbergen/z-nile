@@ -205,6 +205,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/cmd/zn/main.go"] = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
+		["tmp <new|root|verify|sweep|jail|rm|leftovers> manage temporary trees under .cache/.tmp"] = "c0194: usage text; writes nothing",
 		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
 	},
 	["z-nile/go/cmd/zn/workui.go"] = {
@@ -400,6 +401,41 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/testpool/pool.go"] = {
 		['cacheDir := filepath.Join(cwd, ".cache")'] = "f0616: the jailed pool worker's own .cache, whose top-level links it unlinks and whose gh-none folder it makes; nothing is written through a link",
+		['directTmp = filepath.Join(cwd, ".cache", ".tmp", "pickman-run.XXXXXX")'] = "c0194: socket-room comparison path for the direct runner folder; writes nothing",
+	},
+	["z-nile/go/internal/tmp/jail.go"] = {
+		['cache := filepath.Join(dir, ".cache")'] = "c0194: plain-dir checked before ensuring a clone's .cache directory; refuses symlinks",
+		['c := filepath.Join(ownerDir, ".cache")'] = "c0194: path collected for JailProfile after ensureCacheDir verifies plain directory; writes nothing",
+		['return JailPlan{}, fmt.Errorf("%s is not a direct child of a .cache/.tmp folder", tree)'] = "c0194: refusal message; writes nothing",
+	},
+	["z-nile/go/internal/tmp/rules.go"] = {
+		['Rel = ".cache/.tmp"'] = "c0194: constant naming the temp root; writes nothing",
+		['if filepath.Base(parent) != ".tmp" || filepath.Base(filepath.Dir(parent)) != ".cache" {'] = "c0194: pure direct-child check; writes nothing",
+	},
+	["z-nile/go/internal/tmp/tmp.go"] = {
+		['cache := filepath.Join(base, ".cache")'] = "c0194: plain-dir checked via ensurePlainDir or Lstat before creating/sweeping .tmp; refuses symlinks",
+		['if parts[i] == ".tmp" && parts[i-1] == ".cache" {'] = "c0194: pure ancestor lookup; writes nothing",
+		['return "", fmt.Errorf("%s is not a direct child of a .cache/.tmp folder", tree)'] = "c0194: refusal message; writes nothing",
+		['return fmt.Errorf("%s is not a direct child of a .cache/.tmp folder", tree)'] = "c0194: refusal message; writes nothing",
+	},
+	["z-nile/go/internal/cmd/tmp/tmp.go"] = {
+		["new <kind> [--owner <pid>] [--dir <dir>]         create a fresh tree under .cache/.tmp"] = "c0194: usage text; writes nothing",
+		["root [--dir <dir>]                               ensure .cache/.tmp and print its path"] = "c0194: usage text; writes nothing",
+		['if parts[i] == ".tmp" && parts[i-1] == ".cache" {'] = "c0194: pure ancestor lookup; writes nothing",
+	},
+	["z-nile/lib/tmp.sh"] = {
+		["*/.cache/.tmp | */.cache/.tmp/*)"] = "c0194: pattern matching TMPDIR inside .cache/.tmp; writes nothing",
+		["*/.cache/.tmp)"] = "c0194: pattern matching TMPDIR equal to .cache/.tmp; writes nothing",
+		['base="${cand%%/.cache/.tmp/*}/.cache/.tmp"'] = "c0194: extracts .cache/.tmp prefix before checking every segment for symlinks; writes nothing",
+		['cache="$top/.cache"'] = "c0194: checked with _pickman_tmp_refuse_link before mkdir; refuses symlinks",
+	},
+	["z-nile/setup.sh"] = {
+		["mkdir -p .cache/.tmp"] = "c0194: bootstrap creates .cache/.tmp before Go/zn exists",
+		["tmp=$(mktemp -d .cache/.tmp/rokit.XXXXXX)"] = "c0194: temporary rokit download folder under .cache/.tmp, removed right after install",
+	},
+	["scripts/hooks/session-tmp.sh"] = {
+		['expected="$proj/.cache/.tmp"'] = "c0194: validates zn tmp root output; writes nothing",
+		['if [ -z "$phys_proj" ] || [ "$tmp_root" != "$phys_proj/.cache/.tmp" ]; then'] = "c0194: validates zn tmp root output against physical path; writes nothing",
 	},
 	["z-nile/go/internal/testpool/types.go"] = {
 		['"GH_CONFIG_DIR="+filepath.Join(here, ".cache", "gh-none"),'] = "f0616: a path in the jailed worker's environment (fence.sh's empty gh configuration); writes nothing",

@@ -80,6 +80,9 @@ func BuildSpecProfile(cache, workerScratch, sockPath string) (string, error) {
 		}
 		rules = append(rules, fmt.Sprintf(`(allow file-write* (subpath "%s"))`, d))
 	}
+	for _, d := range cacheDirs {
+		rules = append(rules, fmt.Sprintf(`(deny file-write* (subpath "%s/.tmp"))`, d))
+	}
 	for _, d := range scratchDirs {
 		if err := checkProfilePath("resolved workerScratch", d); err != nil {
 			return "", err

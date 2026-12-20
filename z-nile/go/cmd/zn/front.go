@@ -23,7 +23,7 @@ func wantsFrontDoor(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "--help", "-h", "help", "version", "init", "install", "upgrade", "run", "replace-file", "wrap", "hook", "reap", "live", "app",
+	case "--help", "-h", "help", "version", "init", "install", "upgrade", "run", "replace-file", "tmp", "wrap", "hook", "reap", "live", "app",
 		"eval", "settings", "proof-cache", "static-cache":
 		return false
 	}

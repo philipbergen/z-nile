@@ -377,6 +377,11 @@ loops.ALLOWED = {
 			loop = 'while not process.exec("mkdir", { lock }).ok do',
 			why = "waited grows 0.1 each pass and the run gives up at the limit",
 		},
+		{
+			loop = "while true do",
+			why = "nearestTmpRoot steps i forward by 12 on every pass and breaks when /.cache/.tmp is no longer found",
+			sweep = false,
+		},
 		{ loop = 'while up and up ~= "" do', why = "up loses its last folder each pass", sweep = false },
 	},
 	["z-nile/tests/lib/fixture.luau"] = {

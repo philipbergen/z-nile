@@ -25,6 +25,7 @@ import (
 	"znile/internal/cmd/replacefile"
 	cmdrun "znile/internal/cmd/run"
 	cmdsync "znile/internal/cmd/sync"
+	cmdtmp "znile/internal/cmd/tmp"
 	cmdwrap "znile/internal/cmd/wrap"
 	"znile/internal/gitx"
 	"znile/internal/host"
@@ -72,6 +73,7 @@ const usage = `usage: ./zn <command> ...
                                                 ./zn run deadline, and (at a session end) the session's own
   replace-file [--] <dest> [<src>]              replace <dest> atomically with <src> or standard input (a link is
                                                 replaced, never followed; a folder is refused)
+  tmp <new|root|verify|sweep|jail|rm|leftovers> manage temporary trees under .cache/.tmp
   wrap -- git|gh <args...>                      the dispatch wrappers' rules (z-nile/bin/git, z-nile/bin/gh): run the
                                                 real git or gh, refusing what a dispatched step may not do
   find <id>                                     print the item's current directory (from where ./zn was run)
@@ -318,6 +320,14 @@ func run(args []string, d deps) int {
 		return runBounded(args[1:], d)
 	case "replace-file":
 		return replacefile.Run(args[1:], d.stdin, d.stdout, d.stderr)
+	case "tmp":
+		return cmdtmp.Run(context.Background(), args[1:], cmdtmp.Options{
+			Cwd:    callerCwd(d),
+			Env:    d.env,
+			Stdin:  d.stdin,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+		})
 	case "wrap":
 		return runWrap(args[1:], d)
 	case "hook":

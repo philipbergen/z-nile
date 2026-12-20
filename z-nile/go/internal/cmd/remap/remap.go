@@ -23,6 +23,7 @@ import (
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/tmp"
 )
 
 // Deps is what remap asks of other packages: nothing.
@@ -230,11 +231,11 @@ func remappedBase(ctx context.Context, env guardutil.Env, idMap map[string]strin
 	if err != nil {
 		return "", err
 	}
-	tmp := cli.EnvLookup(environ, "TMPDIR")
-	if tmp == "" {
-		tmp = "/tmp"
+	tmpRoot, err := tmp.Place("", cli.EnvLookup(environ, "TMPDIR"), root, root)
+	if err != nil {
+		return "", err
 	}
-	dir, err := os.MkdirTemp(tmp, "tracker-remap-base.")
+	dir, err := tmp.New(tmpRoot, "tracker-remap-base", "", tmp.RealProbes())
 	if err != nil {
 		return "", err
 	}

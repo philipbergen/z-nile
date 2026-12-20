@@ -22,6 +22,7 @@ import (
 	"syscall"
 	"time"
 
+	"znile/internal/fsx"
 	"znile/internal/proc"
 	"znile/internal/scratch"
 	"znile/internal/where"
@@ -439,7 +440,7 @@ func (p *Pool) stateHash12() string {
 // /private/tmp/zp-<uid>/<stateHash12>, which keeps the pooled TMPDIR well under the direct path's
 // <user temp folder>/pickman-run.XXXXXX (final-review-001 F1). Under ZN_SCRATCH_DIR the base is <phys>/tmp/zp-<h>, the
 // caller's own folder; --pool-scratch (a named test daemon) is used as it is.
-func (p *Pool) resolvePoolScratchBase(physScratch string) (string, error) {
+func (p *Pool) resolvePoolScratchBase(kind, cwd, physScratch string) (string, error) {
 	h := p.stateHash12()
 	if physScratch != "" {
 		tmpDir := filepath.Join(physScratch, "tmp")
@@ -453,6 +454,38 @@ func (p *Pool) resolvePoolScratchBase(physScratch string) (string, error) {
 	}
 	if p.cfg.ScratchRoot != "" {
 		return stripTrailingSlash(p.cfg.ScratchRoot), nil
+	}
+	if p.cfg.PrivateRootParent == "" && kind == KindSpec && cwd != "" {
+		cacheDir := filepath.Join(cwd, ".cache")
+		if info, err := os.Lstat(cacheDir); err == nil {
+			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+				return "", fmt.Errorf("testpool: %s is not a plain directory", cacheDir)
+			}
+		} else if err := os.Mkdir(cacheDir, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+			return "", err
+		}
+		tmpDir := filepath.Join(cacheDir, ".tmp")
+		if info, err := os.Lstat(tmpDir); err == nil {
+			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+				return "", fmt.Errorf("testpool: %s is not a plain directory", tmpDir)
+			}
+		} else if err := os.Mkdir(tmpDir, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+			return "", err
+		}
+		if err := scratch.StampNoIndex(tmpDir); err != nil {
+			return "", err
+		}
+		base := filepath.Join(tmpDir, "zp-"+h)
+		if err := os.MkdirAll(base, 0o700); err != nil {
+			return "", err
+		}
+		start := "?"
+		if s, serr := proc.StartID(os.Getpid()); serr == nil && s != "" {
+			start = s
+		}
+		ownerPath := filepath.Join(base, ".pickman-owner")
+		_ = fsx.ReplaceFile(ownerPath, []byte(fmt.Sprintf("%d\t%s\n", os.Getpid(), start)), 0o644)
+		return base, nil
 	}
 	parent := p.cfg.PrivateRootParent
 	if parent == "" {
@@ -664,7 +697,7 @@ func (p *Pool) Exec(ctx context.Context, req ExecRequest, onStream StreamFunc) (
 		return ExecResult{}, ErrSandboxUnavailable
 	}
 
-	poolScratchBase, err := p.resolvePoolScratchBase(physScratch)
+	poolScratchBase, err := p.resolvePoolScratchBase(req.Kind, cwd, physScratch)
 	if err != nil {
 		return ExecResult{}, p.setupFailure("scratch-root", err)
 	}
@@ -687,10 +720,16 @@ func (p *Pool) Exec(ctx context.Context, req ExecRequest, onStream StreamFunc) (
 	// path's would, the direct path runs the request (final-review-002 F1): checked first on the longest folder this
 	// request could get, before any worker is touched, and again on the real one below.
 	directTmp := ""
-	if req.Kind == KindSpec && physScratch != "" {
-		directTmp = filepath.Join(physScratch, "tmp", "pickman-run.XXXXXX")
-		if err := socketRoom(p.longestReqDir(poolScratchBase), directTmp); err != nil {
-			return ExecResult{}, p.noRoom(directTmp, err)
+	if req.Kind == KindSpec {
+		if physScratch != "" {
+			directTmp = filepath.Join(physScratch, "tmp", "pickman-run.XXXXXX")
+		} else if p.cfg.ScratchRoot == "" && p.cfg.PrivateRootParent == "" && cwd != "" {
+			directTmp = filepath.Join(cwd, ".cache", ".tmp", "pickman-run.XXXXXX")
+		}
+		if directTmp != "" {
+			if err := socketRoom(p.longestReqDir(poolScratchBase), directTmp); err != nil {
+				return ExecResult{}, p.noRoom(directTmp, err)
+			}
 		}
 	}
 

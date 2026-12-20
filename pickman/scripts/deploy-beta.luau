@@ -10,12 +10,30 @@ local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 
+local function znPath(): string
+	local src = string.gsub(tostring((debug.info(1, "s"))), "^@", "")
+	local dir = string.match(src, "^(.*)/[^/]+$")
+	if dir and dir ~= "" then
+		local candidate = `{dir}/../../zn`
+		if fs.isFile(candidate) then
+			return candidate
+		end
+	end
+	return "../zn"
+end
+
+local zn = znPath()
+
 local function mustMktemp(): string
-	local r = process.exec("mktemp", { "-d" })
+	local r = process.exec(zn, { "tmp", "new", "deploy-beta" })
 	if not r.ok then
-		error(`mktemp -d failed ({r.code}): {r.stderr}{r.stdout}`, 2)
+		error(`zn tmp new deploy-beta failed ({r.code}): {r.stderr}{r.stdout}`, 2)
 	end
 	return (string.gsub(r.stdout, "%s+$", ""))
+end
+
+local function removeTmp(dir: string)
+	pcall(process.exec, zn, { "tmp", "rm", dir })
 end
 
 local okPlan, planned = pcall(Beta.plan, process.env)
@@ -48,6 +66,7 @@ for _, target in plan.targets do
 	local source = `{root}/{target.project}`
 	if not fs.isFile(source) then
 		print(`rojo build failed ({target.project}): the project file is missing`)
+		removeTmp(tmp)
 		process.exit(1)
 	end
 	-- a project's "$path"s are relative to the project file's own folder (c0120 F8: CI runs this from pickman/)
@@ -55,6 +74,7 @@ for _, target in plan.targets do
 	local okCopy, copy = pcall(Beta.project, fs.readFile(source), dir, target.attributes)
 	if not okCopy then
 		print(`rojo build failed ({target.project}): {copy}`)
+		removeTmp(tmp)
 		process.exit(1)
 	end
 	local projectCopy = `{tmp}/{target.place}.project.json`
@@ -63,6 +83,7 @@ for _, target in plan.targets do
 	local built = process.exec("rojo", { "build", projectCopy, "-o", out })
 	if not built.ok then
 		print(`rojo build failed ({target.project}):\n{built.stderr}{built.stdout}`)
+		removeTmp(tmp)
 		process.exit(1)
 	end
 	table.insert(files, out)
@@ -78,6 +99,7 @@ for i, target in plan.targets do
 		if #lines > 0 then
 			print(`published before the failure: {table.concat(lines, ", ")}`)
 		end
+		removeTmp(tmp)
 		process.exit(1)
 	end
 	print(`published the {target.place} place ({target.placeId}): version {result}`)
@@ -91,3 +113,4 @@ if github and github ~= "" then
 	local existing = if fs.isFile(github) then fs.readFile(github) else ""
 	fs.writeFile(github, `{existing}{table.concat(lines, "\n")}\n`)
 end
+removeTmp(tmp)

@@ -159,6 +159,7 @@ func TestSettleProvenanceRecords(t *testing.T) {
 	t.Run("unites two-sided appends across compaction", func(t *testing.T) {
 		t.Parallel()
 		c := gittest.NewCheckouts(t, map[string]string{
+			".gitignore":                  ".cache/\n",
 			"z-nile/projects.toml":        "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
 			".trackers/next":              counter(20),
 			"z-nile/lib/fence.sh":         "pickman_guarded() { echo unguarded; }\n",
@@ -197,6 +198,7 @@ func TestSettleProvenanceRecords(t *testing.T) {
 	t.Run("fails closed on edited base row and restores index", func(t *testing.T) {
 		t.Parallel()
 		c := gittest.NewCheckouts(t, map[string]string{
+			".gitignore":                  ".cache/\n",
 			"z-nile/projects.toml":        "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
 			".trackers/next":              counter(20),
 			"z-nile/lib/fence.sh":         "pickman_guarded() { echo unguarded; }\n",

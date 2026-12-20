@@ -255,6 +255,7 @@ z-nile/go/internal/cmd/status/status.go
 z-nile/go/internal/cmd/stop/stop.go
 z-nile/go/internal/cmd/sync/sync.go
 z-nile/go/internal/cmd/taste/taste.go
+z-nile/go/internal/cmd/tmp/tmp.go
 z-nile/go/internal/cmd/trace/trace.go
 z-nile/go/internal/cmd/trustfacts/trustfacts.go
 z-nile/go/internal/cmd/unfold/unfold.go
@@ -370,6 +371,10 @@ z-nile/go/internal/proc/procinfo_darwin.go
 z-nile/go/internal/proc/procinfo_linux.go
 z-nile/go/internal/proc/procinfo_other.go
 z-nile/go/internal/proc/signal.go
+z-nile/go/internal/proc/startid.go
+z-nile/go/internal/proc/startid_darwin.go
+z-nile/go/internal/proc/startid_linux.go
+z-nile/go/internal/proc/startid_other.go
 z-nile/go/internal/proc/timing.go
 z-nile/go/internal/projects/projects.go
 z-nile/go/internal/proofcache/cli_support.go
@@ -417,6 +422,10 @@ z-nile/go/internal/testpool/treemode_go125.go
 z-nile/go/internal/testpool/treemode_linux.go
 z-nile/go/internal/testpool/types.go
 z-nile/go/internal/testpool/worker.go
+z-nile/go/internal/tmp/jail.go
+z-nile/go/internal/tmp/leftovers.go
+z-nile/go/internal/tmp/rules.go
+z-nile/go/internal/tmp/tmp.go
 z-nile/go/internal/trackerfmt/contract.go
 z-nile/go/internal/trackerfmt/rework.go
 z-nile/go/internal/trackerfmt/rounds.go

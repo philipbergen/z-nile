@@ -28,6 +28,8 @@ scratch.PRESERVED_CACHE_DIRS = {
 	["idea-run"] = true,
 	zn = true,
 	plumbing = true, -- f0618: the items' stages (.cache/plumbing/<id>/), which hold work nobody has landed yet
+	[".tmp"] = true, -- c0194: temporary trees under .cache/.tmp (managed by ./zn tmp sweep and clearUnownedRuns)
+	["c0194-runner"] = true, -- c0194: AC3 jailed-cases-ran marker read by check.sh after tests/run exits
 } :: { [string]: boolean }
 
 local SWEEPABLE_TMP_DIR_PREFIXES = {

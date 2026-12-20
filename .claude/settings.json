@@ -44,6 +44,13 @@
         ]
       }
     ],
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/hooks/session-tmp.sh", "timeout": 20 }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "hooks": [

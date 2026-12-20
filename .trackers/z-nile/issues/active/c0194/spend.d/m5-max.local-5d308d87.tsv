@@ -1,0 +1,200 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 01:32	1 spec	0	0	test			22.384	5.030		22.384	tokens,ai
+2026-12-20 01:32	1 spec	0	0	test			16.492	4.264		16.492	tokens,ai
+2026-12-20 01:32	1 spec	0	0	test			22.040	4.419		22.040	tokens,ai
+2026-12-20 01:33	1 spec	0	0	test			18.130	4.325		18.130	tokens,ai
+2026-12-20 01:33	1 spec	0	0	test			13.185	4.333		13.185	tokens,ai
+2026-12-20 01:33	3 specs	0	0	test			34.234	4.620		34.234	tokens,ai
+2026-12-20 01:34	1 spec	0	0	test			14.543	4.414		14.543	tokens,ai
+2026-12-20 01:34	1 spec	0	0	test			22.055	4.384		22.055	tokens,ai
+2026-12-20 01:34	1 spec	0	0	test			18.719	6.446		18.719	tokens,ai
+2026-12-20 01:34	1 spec	0	0	test			22.569	7.802		22.569	tokens,ai
+2026-12-20 01:35	1 spec	0	0	test			12.201	3.130		12.201	tokens,ai
+2026-12-20 01:36	1 spec	0	0	test			10.245	3.231		10.245	tokens,ai
+2026-12-20 01:36	1 spec	0	0	test			12.089	3.816		12.089	tokens,ai
+2026-12-20 01:36	1 spec	0	0	test			11.032	3.234		11.032	tokens,ai
+2026-12-20 01:36	1 spec	0	0	test			12.315	3.354		12.315	tokens,ai
+2026-12-20 01:37	3 specs	0	0	test			20.297	4.525		20.297	tokens,ai
+2026-12-20 01:37	1 spec	0	0	test			11.462	4.820		11.462	tokens,ai
+2026-12-20 01:37	1 spec	0	0	test			9.523	3.650		9.523	tokens,ai
+2026-12-20 01:37	1 spec	0	0	test			10.373	4.318		10.373	tokens,ai
+2026-12-20 01:38	1 spec	0	0	test			16.524	6.059		16.524	tokens,ai
+2026-12-20 01:38	1 spec	0	0	test			10.389	4.342		10.389	tokens,ai
+2026-12-20 01:38	3 specs	0	0	test			12.330	6.468		12.330	tokens,ai
+2026-12-20 01:39	2 specs	0	0	test			12.040	5.386		12.040	tokens,ai
+2026-12-20 01:39	1 spec	0	0	test			9.930	4.043		9.930	tokens,ai
+2026-12-20 01:40	1 spec	0	0	test			10.079	4.136		10.079	tokens,ai
+2026-12-20 01:41	1 spec	0	0	test			10.022	4.110		10.022	tokens,ai
+2026-12-20 01:41	1 spec	0	0	test			11.143	4.696		11.143	tokens,ai
+2026-12-20 01:42	1 spec	0	0	test			9.644	3.728		9.644	tokens,ai
+2026-12-20 01:42	1 spec	0	0	test			10.948	4.866		10.948	tokens,ai
+2026-12-20 01:42	1 spec	0	0	test			10.874	4.731		10.874	tokens,ai
+2026-12-20 01:42	1 spec	0	0	test			11.188	4.062		11.188	tokens,ai
+2026-12-20 01:42	3 specs	0	0	test			10.948	5.489		10.948	tokens,ai
+2026-12-20 01:43	2 specs	0	0	test			8.458	2.111		8.458	tokens,ai
+2026-12-20 01:39	3 runs	0	0	other			10.302	4.286			tokens,ai
+2026-12-20 01:43	c0194: implement Go tmp, shim, hook, fence, callers, docs, and c0075 carve	2776	57	build							tokens,wall,cpu,ai
+2026-12-20 14:45	1 spec	0	0	test			9.865	4.044		9.865	tokens,ai
+2026-12-20 14:45	1 spec	0	0	test			5.868	4.040		5.868	tokens,ai
+2026-12-20 14:46	1 spec	0	0	test			8.207	4.573		8.207	tokens,ai
+2026-12-20 14:46	1 spec	0	0	test			7.956	4.308		7.956	tokens,ai
+2026-12-20 14:46	1 spec	0	0	test			6.551	4.083		6.551	tokens,ai
+2026-12-20 14:52	3 specs	0	0	test			356.661	4.619		356.661	tokens,ai
+2026-12-20 14:52	suite	0	0	test			223.375	19.027		223.375	tokens,ai
+2026-12-20 14:53	1 spec	0	0	test			13.249	6.053		13.249	tokens,ai
+2026-12-20 14:54	2 specs	0	0	test			35.910	4.523		35.910	tokens,ai
+2026-12-20 14:54	1 spec	0	0	test			41.694	9.159		41.694	tokens,ai
+2026-12-20 14:55	1 spec	0	0	test			12.719	6.638		12.719	tokens,ai
+2026-12-20 14:55	1 spec	0	0	test			7.907	4.951		7.907	tokens,ai
+2026-12-20 14:55	1 spec	0	0	test			11.251	5.892		11.251	tokens,ai
+2026-12-20 14:55	1 spec	0	0	test			10.241	6.422		10.241	tokens,ai
+2026-12-20 14:55	1 spec	0	0	test			5.904	4.354		5.904	tokens,ai
+2026-12-20 14:56	3 specs	0	0	test			14.102	8.794		14.102	tokens,ai
+2026-12-20 14:56	1 spec	0	0	test			1.444	0.904		1.444	tokens,ai
+2026-12-20 14:57	1 spec	0	0	test			14.433	6.372		14.433	tokens,ai
+2026-12-20 14:57	1 spec	0	0	test			8.533	4.580		8.533	tokens,ai
+2026-12-20 14:57	1 spec	0	0	test			13.024	6.342		13.024	tokens,ai
+2026-12-20 14:57	1 spec	0	0	test			16.546	6.784		16.546	tokens,ai
+2026-12-20 14:57	1 spec	0	0	test			8.128	4.962		8.128	tokens,ai
+2026-12-20 14:58	3 specs	0	0	test			44.855	9.937		44.855	tokens,ai
+2026-12-20 14:58	c0194: fall back to direct jail before main has c0194 profile.go and preserve AC3 marker	13	0	build							tokens,wall,cpu,ai
+2026-12-20 14:59	1 spec	0	0	test			15.317	6.530		15.317	tokens,ai
+2026-12-20 14:59	1 spec	0	0	test			11.754	4.755		11.754	tokens,ai
+2026-12-20 15:00	1 spec	0	0	test			15.790	5.947		15.790	tokens,ai
+2026-12-20 15:00	1 spec	0	0	test			14.331	6.307		14.331	tokens,ai
+2026-12-20 15:00	1 spec	0	0	test			13.389	4.704		13.389	tokens,ai
+2026-12-20 15:01	3 specs	0	0	test			33.188	9.959		33.188	tokens,ai
+2026-12-20 15:01	static	0	0	test			27.692	32.265		27.692	tokens,ai
+2026-12-20 15:02	c0194: use proc.SignalGroup instead of direct syscall.Kill in tmp/jail.go	24	1	build							tokens,wall,cpu,ai
+2026-12-20 15:02	1 spec	0	0	test			15.266	7.196		15.266	tokens,ai
+2026-12-20 15:03	1 spec	0	0	test			8.921	4.768		8.921	tokens,ai
+2026-12-20 15:03	1 spec	0	0	test			11.153	6.114		11.153	tokens,ai
+2026-12-20 15:03	1 spec	0	0	test			13.083	6.669		13.083	tokens,ai
+2026-12-20 15:03	1 spec	0	0	test			8.312	4.642		8.312	tokens,ai
+2026-12-20 15:04	3 specs	0	0	test			21.211	10.004		21.211	tokens,ai
+2026-12-20 15:19	static	0	0	test			901.446	19.900		901.446	tokens,ai
+2026-12-20 15:20	c0194: update gostatus count, remap test gitignore, and live-cli.watch.txt	13	2	build							tokens,wall,cpu,ai
+2026-12-20 15:21	1 spec	0	0	test			15.084	6.739		15.084	tokens,ai
+2026-12-20 15:21	1 spec	0	0	test			8.679	4.897		8.679	tokens,ai
+2026-12-20 15:21	1 spec	0	0	test			12.307	6.792		12.307	tokens,ai
+2026-12-20 15:21	1 spec	0	0	test			13.691	6.801		13.691	tokens,ai
+2026-12-20 15:21	1 spec	0	0	test			8.788	4.954		8.788	tokens,ai
+2026-12-20 15:22	3 specs	0	0	test			26.571	10.887		26.571	tokens,ai
+2026-12-20 15:36	static	0	0	test			833.993	22.061		833.993	tokens,ai
+2026-12-20 15:38	c0194: update watch.txt files from finish	1	0	build							tokens,wall,cpu,ai
+2026-12-20 15:39	1 spec	0	0	test			21.420	6.660		21.420	tokens,ai
+2026-12-20 15:39	1 spec	0	0	test			18.233	5.224		18.233	tokens,ai
+2026-12-20 15:39	1 spec	0	0	test			12.761	6.110		12.761	tokens,ai
+2026-12-20 15:39	1 spec	0	0	test			13.584	6.579		13.584	tokens,ai
+2026-12-20 15:39	1 spec	0	0	test			7.509	4.561		7.509	tokens,ai
+2026-12-20 15:40	3 specs	0	0	test			31.004	10.082		31.004	tokens,ai
+2026-12-20 15:52	static	0	0	test			735.366	19.541		735.366	tokens,ai
+2026-12-20 15:54	5 runs	0	0	other			12.509	1.290			tokens,ai
+2026-12-20 15:54	c0194: pick up d0717 ZN_LIVE_DIR test fixes for hotlist_test and hot_parity_test	6	9	build							tokens,wall,cpu,ai
+2026-12-20 15:55	1 spec	0	0	test			15.697	6.552		15.697	tokens,ai
+2026-12-20 15:55	1 spec	0	0	test			11.030	4.809		11.030	tokens,ai
+2026-12-20 15:55	1 spec	0	0	test			16.034	5.892		16.034	tokens,ai
+2026-12-20 15:55	1 spec	0	0	test			14.338	7.421		14.338	tokens,ai
+2026-12-20 15:56	1 spec	0	0	test			8.582	5.130		8.582	tokens,ai
+2026-12-20 15:56	3 specs	0	0	test			34.893	11.624		34.893	tokens,ai
+2026-12-20 16:15	static	0	0	test			1091.985	21.821		1091.985	tokens,ai
+2026-12-20 16:15	1 spec	0	0	test			5.812	4.397		5.812	tokens,ai
+2026-12-20 16:16	1 spec	0	0	test			10.667	4.704		10.667	tokens,ai
+2026-12-20 16:16	c0194: fix fence.luau loop entry order in loops.luau	6	9	build							tokens,wall,cpu,ai
+2026-12-20 16:16	1 spec	0	0	test			11.784	6.050		11.784	tokens,ai
+2026-12-20 16:16	1 spec	0	0	test			10.099	4.344		10.099	tokens,ai
+2026-12-20 16:17	1 spec	0	0	test			12.540	6.008		12.540	tokens,ai
+2026-12-20 16:17	1 spec	0	0	test			12.890	6.617		12.890	tokens,ai
+2026-12-20 16:17	1 spec	0	0	test			8.304	4.807		8.304	tokens,ai
+2026-12-20 16:18	3 specs	0	0	test			26.983	9.874		26.983	tokens,ai
+2026-12-20 16:25	static	0	0	test			459.587	16.509		459.587	tokens,ai
+2026-12-20 16:26	1 spec	0	0	test			8.561	5.544		8.561	tokens,ai
+2026-12-20 16:26	1 spec	0	0	test			10.489	5.757		10.489	tokens,ai
+2026-12-20 16:26	1 spec	0	0	test			8.291	5.273		8.291	tokens,ai
+2026-12-20 16:26	1 spec	0	0	test			12.825	8.765		12.825	tokens,ai
+2026-12-20 16:26	209 specs	0	0	test			16.100	44.263		16.100	tokens,ai
+2026-12-20 16:27	1 spec	0	0	test			3.356	2.659		3.356	tokens,ai
+2026-12-20 16:27	3 specs	0	0	test			4.614	3.961		4.614	tokens,ai
+2026-12-20 16:27	c0194: resolve zn relative to deploy-beta.luau instead of cwd	16	2	build							tokens,wall,cpu,ai
+2026-12-20 16:28	1 spec	0	0	test			12.905	5.813		12.905	tokens,ai
+2026-12-20 16:28	1 spec	0	0	test			11.698	3.880		11.698	tokens,ai
+2026-12-20 16:28	1 spec	0	0	test			17.995	3.866		17.995	tokens,ai
+2026-12-20 16:28	1 spec	0	0	test			8.902	5.525		8.902	tokens,ai
+2026-12-20 16:29	1 spec	0	0	test			6.467	3.765		6.467	tokens,ai
+2026-12-20 16:29	3 specs	0	0	test			6.385	5.623		6.385	tokens,ai
+2026-12-20 16:29	1 spec	0	0	test			1.214	0.925		1.214	tokens,ai
+2026-12-20 16:29	1 spec	0	0	test			1.157	0.968		1.157	tokens,ai
+2026-12-20 16:29	1 spec	0	0	test			6.025	5.029		6.025	tokens,ai
+2026-12-20 16:29	1 spec	0	0	test			0.858	0.832		0.858	tokens,ai
+2026-12-20 16:29	1 spec	0	0	test			0.875	0.854		0.875	tokens,ai
+2026-12-20 16:29	3 specs	0	0	test			0.888	0.855		0.888	tokens,ai
+2026-12-20 16:35	static	0	0	test			357.396	16.646		357.396	tokens,ai
+2026-12-20 16:35	1 spec	0	0	test			4.365	3.681		4.365	tokens,ai
+2026-12-20 16:35	1 spec	0	0	test			4.207	3.494		4.207	tokens,ai
+2026-12-20 16:35	1 spec	0	0	test			4.003	3.331		4.003	tokens,ai
+2026-12-20 16:36	1 spec	0	0	test			35.143	7.018		35.143	tokens,ai
+2026-12-20 16:37	209 specs	0	0	test			43.347	43.490		43.347	tokens,ai
+2026-12-20 16:37	9 specs	0	0	test			13.098	12.449		13.098	tokens,ai
+2026-12-20 16:37	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 16:42	1 spec	0	0	test			13.158	7.311		13.158	tokens,ai
+2026-12-20 16:42	1 spec	0	0	test			6.649	4.718		6.649	tokens,ai
+2026-12-20 16:42	1 spec	0	0	test			8.103	5.813		8.103	tokens,ai
+2026-12-20 16:42	1 spec	0	0	test			11.283	6.635		11.283	tokens,ai
+2026-12-20 16:42	1 spec	0	0	test			4.921	3.993		4.921	tokens,ai
+2026-12-20 16:42	3 specs	0	0	test			8.263	7.093		8.263	tokens,ai
+2026-12-20 16:44	1 spec	0	0	test			41.628	7.466		41.628	tokens,ai
+2026-12-20 16:44	1 spec	0	0	test			7.618	4.758		7.618	tokens,ai
+2026-12-20 16:44	1 spec	0	0	test			13.031	6.536		13.031	tokens,ai
+2026-12-20 16:44	1 spec	0	0	test			11.140	5.770		11.140	tokens,ai
+2026-12-20 16:44	1 spec	0	0	test			5.491	4.257		5.491	tokens,ai
+2026-12-20 16:45	3 specs	0	0	test			6.489	5.715		6.489	tokens,ai
+2026-12-20 16:45	2 specs	0	0	test			4.575	4.135		4.575	tokens,ai
+2026-12-20 17:01	affected	0	0	test			944.447	75.800		944.447	tokens,ai
+2026-12-20 17:01	2 specs	0	0	test			1.044	0.911		1.044	tokens,ai
+2026-12-20 17:02	R0359: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 17:02	R0359: trace skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 17:12	affected	0	0	test			495.706	40.595		495.706	tokens,ai
+2026-12-20 17:12	1 spec	0	0	test			27.688	6.230		27.688	tokens,ai
+2026-12-20 17:13	1 spec	0	0	test			12.422	4.651		12.422	tokens,ai
+2026-12-20 17:13	1 spec	0	0	test			7.663	5.208		7.663	tokens,ai
+2026-12-20 17:13	1 spec	0	0	test			6.915	5.410		6.915	tokens,ai
+2026-12-20 17:13	1 spec	0	0	test			6.830	4.025		6.830	tokens,ai
+2026-12-20 17:13	3 specs	0	0	test			0.887	0.736		0.887	tokens,ai
+2026-12-20 17:14	R0359: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 17:15	c0194: fix final-review-001 F1-F3	256	12	code-review							tokens,wall,cpu,ai
+2026-12-20 17:16	1 spec	0	0	test			6.112	5.022		6.112	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			2.929	2.541		2.929	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			3.518	3.075		3.518	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			4.103	3.409		4.103	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			3.665	3.095		3.665	tokens,ai
+2026-12-20 17:16	c0194: fallback outerGit in BuildJailPlan when outerCheckout has no .git	7	6	code-review							tokens,wall,cpu,ai
+2026-12-20 17:16	1 spec	0	0	test			6.653	5.236		6.653	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			5.704	3.629		5.704	tokens,ai
+2026-12-20 17:16	1 spec	0	0	test			4.872	3.683		4.872	tokens,ai
+2026-12-20 17:17	1 spec	0	0	test			9.306	5.335		9.306	tokens,ai
+2026-12-20 17:17	1 spec	0	0	test			4.927	4.000		4.927	tokens,ai
+2026-12-20 17:17	3 specs	0	0	test			8.507	6.905		8.507	tokens,ai
+2026-12-20 17:17	c0194: list new tmp.sh .cache lines in cachepaths.ALLOWED	2	0	code-review							tokens,wall,cpu,ai
+2026-12-20 17:17	1 spec	0	0	test			7.884	5.183		7.884	tokens,ai
+2026-12-20 17:17	1 spec	0	0	test			4.798	3.886		4.798	tokens,ai
+2026-12-20 17:17	1 spec	0	0	test			4.819	4.018		4.819	tokens,ai
+2026-12-20 17:18	1 spec	0	0	test			4.770	3.784		4.770	tokens,ai
+2026-12-20 17:18	1 spec	0	0	test			2.982	2.539		2.982	tokens,ai
+2026-12-20 17:18	3 specs	0	0	test			5.012	4.743		5.012	tokens,ai
+2026-12-20 17:18	R0359: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 17:24	static	0	0	test			307.718	12.112		307.718	tokens,ai
+2026-12-20 17:24	c0194: annotate tmp_test.go outside read for modtest	1	0	code-review							tokens,wall,cpu,ai
+2026-12-20 17:24	1 spec	0	0	test			4.551	3.473		4.551	tokens,ai
+2026-12-20 17:24	1 spec	0	0	test			2.894	2.479		2.894	tokens,ai
+2026-12-20 17:24	1 spec	0	0	test			3.463	3.020		3.463	tokens,ai
+2026-12-20 17:24	1 spec	0	0	test			3.991	3.311		3.991	tokens,ai
+2026-12-20 17:24	1 spec	0	0	test			2.809	2.369		2.809	tokens,ai
+2026-12-20 17:24	3 specs	0	0	test			4.584	4.376		4.584	tokens,ai
+2026-12-20 17:26	static	0	0	test			84.498	11.774		84.498	tokens,ai
+2026-12-20 17:26	1 spec	0	0	test			2.851	2.348		2.851	tokens,ai
+2026-12-20 17:26	1 spec	0	0	test			2.892	2.463		2.892	tokens,ai
+2026-12-20 17:26	1 spec	0	0	test			2.929	2.475		2.929	tokens,ai
+2026-12-20 17:26	1 spec	0	0	test			4.382	3.989		4.382	tokens,ai
+2026-12-20 17:26	209 specs	0	0	test			9.071	34.219		9.071	tokens,ai
+2026-12-20 17:26	9 specs	0	0	test			4.831	7.224		4.831	tokens,ai
+2026-12-20 17:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
