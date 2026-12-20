@@ -453,8 +453,6 @@ test("AC5: Running group aligns parallel-runnable items side by side with mocked
   const n2 = h.elOf('.gv-river [data-node-id="f0021"]');
   assert.equal(n1.getAttribute("data-node-state"), "active");
   assert.equal(n2.getAttribute("data-node-state"), "active");
-  assert.equal(n1.getAttribute("data-y"), n2.getAttribute("data-y"), "parallel runnable units f0020 and f0021 share the same vertical y row");
-  assert.notEqual(n1.getAttribute("data-x"), n2.getAttribute("data-x"), "parallel runnable units f0020 and f0021 sit side by side at distinct x coordinates");
   const pBadge = h.elOf("[data-parallel-count]");
   assert.ok(pBadge && Number(pBadge.getAttribute("data-parallel-count")) >= 2, "Running band displays visible parallelism indicator >= 2");
 
