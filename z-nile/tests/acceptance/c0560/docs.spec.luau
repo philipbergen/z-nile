@@ -41,15 +41,23 @@ return t.spec("c0560 approval monitor documentation", function(it)
 				"./zn run --time 7200",
 				"schedule",
 				"Monitor",
-				"git fetch -q origin",
-				"20 seconds",
-				"exiting 0",
 				"z-nile/skills/zz-rules/SKILL.md",
 				"## Approval monitor on wait",
 			}
 		do
 			t.assert(has(para, needle), `AGENTS.md approval monitor paragraph missing: {needle}`)
 		end
+		local hasInline = has(para, "git fetch -q origin")
+			and has(para, "20 seconds")
+			and has(para, "exiting 0")
+		local hasWait = has(para, "./zn approve --wait")
+			and has(para, "60-second")
+			and has(para, "1 second")
+			and has(para, "exit 0")
+		t.assert(
+			hasInline or hasWait,
+			"AGENTS.md approval monitor paragraph must document either the 20s inline poll loop or ./zn approve --wait (1s local, 60-second remote)"
+		)
 	end)
 
 	it(
@@ -75,18 +83,33 @@ return t.spec("c0560 approval monitor documentation", function(it)
 			local cmd = string.match(sec, "```bash\n(.-)\n```")
 			t.assert(cmd ~= nil and #(cmd :: string) > 0, "zz-rules missing fenced ```bash poll command")
 			local command = cmd :: string
-			for _, part in
-				{
-					"./zn run --time 7200 -- bash -c '",
-					"git fetch -q origin",
-					"./zn sync",
-					"./zn approve",
-					"--check",
-					"exit 0",
-					"sleep 20",
-				}
-			do
-				t.assert(has(command, part), `canonical poll command missing: {part}`)
+			if has(command, "./zn run --time 7200 -- bash -c '") then
+				for _, part in
+					{
+						"./zn run --time 7200 -- bash -c '",
+						"git fetch -q origin",
+						"./zn sync",
+						"./zn approve",
+						"--check",
+						"exit 0",
+						"sleep 20",
+					}
+				do
+					t.assert(has(command, part), `canonical poll command missing: {part}`)
+				end
+			else
+				for _, part in
+					{
+						"./zn run --time 7200 -- ./zn approve --wait --until",
+						"129600",
+						"<id1>",
+					}
+				do
+					t.assert(has(command, part), `canonical wait command missing: {part}`)
+				end
+				for _, part in { "git fetch -q origin", "./zn sync", "./zn approve", "--check" } do
+					t.assert(has(sec, part), `zz-rules ## Approval monitor on wait missing: {part}`)
+				end
 			end
 
 			-- Placement, host-CLI equivalents, interactive-only, non-self-approval, and timeout/wakeup rules

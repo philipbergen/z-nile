@@ -1,0 +1,20 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 14:16	3 specs	0	0	test			3.056	2.701		3.056	tokens,ai
+2026-12-20 14:17	1 spec	0	0	test			2.276	1.878		2.276	tokens,ai
+2026-12-20 14:17	1 spec	0	0	test			2.265	1.891		2.265	tokens,ai
+2026-12-20 14:17	1 spec	0	0	test			2.272	1.886		2.272	tokens,ai
+2026-12-20 14:17	6 specs	0	0	test			17.170	2.141		17.170	tokens,ai
+2026-12-20 14:17	affected	0	0	test			9.181	13.346		9.181	tokens,ai
+2026-12-20 14:17	1 spec	0	0	test			0.635	0.598		0.635	tokens,ai
+2026-12-20 14:18	c0599: narrow c0560 and c0585 approval monitor specs	334	116	build							tokens,wall,cpu,ai
+2026-12-20 14:18	1 spec	0	0	test			2.542	2.049		2.542	tokens,ai
+2026-12-20 14:18	1 spec	0	0	test			2.423	2.020		2.423	tokens,ai
+2026-12-20 14:18	1 spec	0	0	test			2.419	2.013		2.419	tokens,ai
+2026-12-20 14:18	6 specs	0	0	test			19.149	2.298		19.149	tokens,ai
+2026-12-20 14:18	static	0	0	test			3.765	5.635		3.765	tokens,ai
+2026-12-20 14:18	1 spec	0	0	test			10.305	4.947		10.305	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			6.298	3.909		6.298	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			2.950	2.297		2.950	tokens,ai
+2026-12-20 14:19	1 spec	0	0	test			4.102	2.123		4.102	tokens,ai
+2026-12-20 14:19	6 specs	0	0	test			17.186	2.300		17.186	tokens,ai
+2026-12-20 14:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

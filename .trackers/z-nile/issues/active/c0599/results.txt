@@ -1,0 +1,24 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/c0560/docs.spec.luau
+	AGENTS.md states the approval monitor on wait rule and points to zz-rules
+	zz-rules defines ## Approval monitor on wait with canonical command, placement, and boundaries
+z-nile/tests/acceptance/c0560/hook.spec.luau
+	accepts the documented command for Claude bg, agy bg, and Claude Monitor, and refuses bare loops
+z-nile/tests/acceptance/c0560/poll-fixture.spec.luau
+	fails closed on empty ids, waits until all pending issues pass, and keeps worktrees unmerged
+z-nile/tests/acceptance/c0585/docs.spec.luau
+	AGENTS.md: a subagent's command stops at most after 36 hours, and the monitor re-arms 7200-second arms
+	zz-rules: the canonical arm takes a 36-hour deadline and the section says how to re-arm and stop
+	zz-test: Bounded commands give --time at most 129600 and --cpu at most 3600
+z-nile/tests/acceptance/c0585/monitor.spec.luau
+	the first arm's deadline is now + 129600, and the arm names it first
+	exits 3 at once, before any poll, when the deadline has passed
+	exits 3 when the deadline passes while an id is still unapproved, before the arm's --time
+	exits 0 once every id passes, and never approves anything itself
+	exits 124 when the arm's --time ends before the deadline (the re-arm case)
+	exits 2 with no deadline, a deadline that is not a whole number, or no ids

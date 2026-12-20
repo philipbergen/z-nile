@@ -10,7 +10,7 @@ local t = require("@tests/lib/t")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 
-local function extractCommand(): (string, string)
+local function extractCommand(): (string, string, boolean)
 	local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
 	local start = string.find(rules, "\n## Approval monitor on wait\n", 1, true)
 	t.assert(start ~= nil, "missing heading: ## Approval monitor on wait")
@@ -22,8 +22,19 @@ local function extractCommand(): (string, string)
 	local trimmed = (string.gsub(string.gsub(cmd :: string, "^%s+", ""), "%s+$", ""))
 	local concrete = (string.gsub(trimmed, "<id1>.*$", "c0560 c0561"))
 	local body = string.match(trimmed, "bash %-c '(.-)'")
-	t.assert(body ~= nil and #(body :: string) > 0, "cannot extract bash -c body from canonical command")
-	return concrete, body :: string
+	if body ~= nil and #(body :: string) > 0 then
+		return concrete, body :: string, true
+	end
+	t.assert(
+		string.find(trimmed, "./zn run --time 7200 -- ./zn approve --wait --until", 1, true) ~= nil,
+		"canonical command must be either bash -c poll loop or ./zn approve --wait"
+	)
+	local inner = string.match(concrete, "^%./zn run %-%-time %d+ %-%- (.+)$")
+	t.assert(
+		inner ~= nil and #(inner :: string) > 0,
+		"cannot extract inner command from canonical wait command"
+	)
+	return concrete, inner :: string, false
 end
 
 local function runHook(payload: { [string]: any }): process.ExecResult
@@ -39,7 +50,7 @@ return t.spec("c0560 approval monitor hook compatibility", function(it)
 	it(
 		"accepts the documented command for Claude bg, agy bg, and Claude Monitor, and refuses bare loops",
 		function()
-			local cmd, body = extractCommand()
+			local cmd, body, isInline = extractCommand()
 
 			-- 1. Claude Code background Bash
 			local claudeBg = runHook({
@@ -69,9 +80,12 @@ return t.spec("c0560 approval monitor hook compatibility", function(it)
 				`agy background run_command denied: {agyBg.stdout}`
 			)
 
-			-- 3. Claude Code Monitor with the inner loop
-			local monitorLoop = (string.gsub(body, '"%$@"', "c0560"))
-			monitorLoop = (string.gsub(monitorLoop, '%[ "%$#" %-gt 0 %] || exit 2; ', ""))
+			-- 3. Claude Code Monitor with the inner loop or wait command
+			local monitorLoop = body
+			if isInline then
+				monitorLoop = (string.gsub(body, '"%$@"', "c0560"))
+				monitorLoop = (string.gsub(monitorLoop, '%[ "%$#" %-gt 0 %] || exit 2; ', ""))
+			end
 			local claudeMon = runHook({
 				tool_name = "Monitor",
 				cwd = TOP,
