@@ -1,6 +1,6 @@
 # Trace: R0376
 
-Commit: d9822fa5920e067202bd4e8c9e1a4dc07efeec09
+Commit: 0bb5b9bff3894609ed72b15facc1eca3c60b7b1b
 
 ## Claims
 
@@ -28,6 +28,7 @@ Commit: d9822fa5920e067202bd4e8c9e1a4dc07efeec09
 | z-nile/go/cmd/zn/wave_b3.go | c0152:AC5 |
 | z-nile/go/cmd/zn/wave_b3_test.go | c0152:AC5 |
 | z-nile/go/internal/cmd/gostatus/gostatus_test.go | c0152:AC5 |
+| z-nile/go/internal/cmd/mergeready/base_test.go | c0152:AC3 |
 | z-nile/go/internal/cmd/mergeready/judge.go | c0152:AC1, c0152:AC2, c0152:AC3, c0152:AC5 |
 | z-nile/go/internal/cmd/mergeready/judge_test.go | c0152:AC1, c0152:AC2, c0152:AC3, c0152:AC5 |
 | z-nile/go/internal/cmd/mergeready/mergeready.go | c0152:P1, c0152:P2, c0152:S2, c0152:AC1, c0152:AC2, c0152:AC3, c0152:AC5, c0152:AC6, c0152:AC7 |
