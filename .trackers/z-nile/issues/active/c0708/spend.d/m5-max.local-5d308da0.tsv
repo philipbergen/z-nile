@@ -1,0 +1,27 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 01:26	1 spec	0	0	test			15.202	5.749		15.202	tokens,ai
+2026-12-20 01:27	1 spec	0	0	test			12.695	5.101		12.695	tokens,ai
+2026-12-20 01:27	1 spec	0	0	test			16.054	4.633		16.054	tokens,ai
+2026-12-20 01:27	1 spec	0	0	test			16.463	4.894		16.463	tokens,ai
+2026-12-20 01:28	1 spec	0	0	test			17.479	4.277		17.479	tokens,ai
+2026-12-20 01:28	1 spec	0	0	test			14.200	3.989		14.200	tokens,ai
+2026-12-20 01:29	1 spec	0	0	test			13.321	4.010		13.321	tokens,ai
+2026-12-20 01:30	1 spec	0	0	test			22.945	4.768		22.945	tokens,ai
+2026-12-20 01:31	1 spec	0	0	test			31.304	5.889		31.304	tokens,ai
+2026-12-20 01:32	1 spec	0	0	test			15.158	4.422		15.158	tokens,ai
+2026-12-20 01:32	1 spec	0	0	test			17.152	4.571		17.152	tokens,ai
+2026-12-20 01:33	1 spec	0	0	test			15.980	4.676		15.980	tokens,ai
+2026-12-20 01:33	1 spec	0	0	test			13.409	4.618		13.409	tokens,ai
+2026-12-20 01:33	2 specs	0	0	test			22.054	4.704		22.054	tokens,ai
+2026-12-20 01:32	7 runs	0	0	other			1.032	0.450			tokens,ai
+2026-12-20 01:34	c0708: anchor sectionBody to full heading lines	2	2	build							tokens,wall,cpu,ai
+2026-12-20 02:07	1 spec	0	0	test			6.017	4.041		6.017	tokens,ai
+2026-12-20 02:07	1 spec	0	0	test			4.358	3.523		4.358	tokens,ai
+2026-12-20 02:07	1 spec	0	0	test			8.891	4.364		8.891	tokens,ai
+2026-12-20 02:08	static	0	0	test			23.181	26.316		23.181	tokens,ai
+2026-12-20 02:08	1 spec	0	0	test			6.538	4.459		6.538	tokens,ai
+2026-12-20 02:08	1 spec	0	0	test			10.409	4.496		10.409	tokens,ai
+2026-12-20 02:09	1 spec	0	0	test			7.190	4.475		7.190	tokens,ai
+2026-12-20 02:09	1 spec	0	0	test			25.970	4.766		25.970	tokens,ai
+2026-12-20 02:09	2 specs	0	0	test			18.299	4.812		18.299	tokens,ai
+2026-12-20 02:09	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

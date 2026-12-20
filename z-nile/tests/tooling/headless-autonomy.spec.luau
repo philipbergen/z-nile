@@ -15,9 +15,9 @@ local function skill(name: string): string
 end
 
 local function sectionBody(text: string, heading: string): string
-	local start = string.find(text, heading, 1, true)
+	local start = string.find(text, "\n" .. heading .. "\n", 1, true)
 	t.assert(start ~= nil, `missing heading: {heading}`)
-	local after = (start :: number) + #heading
+	local after = (start :: number) + #heading + 1
 	local nextHeading = string.find(text, "\n## ", after, true)
 	if nextHeading then
 		return string.sub(text, after, nextHeading - 1)
