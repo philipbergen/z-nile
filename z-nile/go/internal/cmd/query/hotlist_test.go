@@ -3,18 +3,58 @@ package query
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"znile/internal/gittest"
 	"znile/internal/live"
 	"znile/internal/trackerindex"
-	"znile/internal/where"
 	"znile/internal/wire"
 )
+
+func listenTempSocket(t *testing.T, liveDir string) (net.Listener, string) {
+	t.Helper()
+	base := filepath.Clean(os.TempDir())
+	if strings.HasPrefix(base, "/private/var/") {
+		base = strings.TrimPrefix(base, "/private")
+	}
+	var ln net.Listener
+	var sock string
+	var err error
+	for range 16 {
+		var b [4]byte
+		if _, rerr := rand.Read(b[:]); rerr != nil {
+			t.Fatalf("rand: %v", rerr)
+		}
+		sock = filepath.Join(base, "s"+hex.EncodeToString(b[:]))
+		if len(sock) > 100 {
+			t.Fatalf("socket path too long (%d bytes): %s", len(sock), sock)
+		}
+		ln, err = net.Listen("unix", sock)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			t.Fatalf("listen %s: %v", sock, err)
+		}
+	}
+	if err != nil {
+		t.Fatalf("listen after 16 attempts: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Remove(sock) })
+	if err := os.WriteFile(filepath.Join(liveDir, "socket"), []byte(sock+"\n"), 0o600); err != nil {
+		_ = ln.Close()
+		t.Fatalf("write socket pointer: %v", err)
+	}
+	return ln, sock
+}
 
 func TestHotListFallsBackInCleanDivergedLinkedWorktree(t *testing.T) {
 	t.Parallel()
@@ -60,11 +100,7 @@ func TestHotListFallsBackInCleanDivergedLinkedWorktree(t *testing.T) {
 		t.Fatalf("idx.Get warm: %v", err)
 	}
 	core := live.New(live.Config{Host: "test"})
-	sock := where.ClientSocket(liveDir)
-	ln, err := net.Listen("unix", sock)
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	ln, sock := listenTempSocket(t, liveDir)
 	srv := &wire.Server{
 		Core:     core,
 		Dir:      liveDir,
