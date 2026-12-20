@@ -36,7 +36,7 @@ local function znTmp(args: { string }, env: { [string]: string }?, cwd: string?)
 	for _, a in args do
 		table.insert(argv, a)
 	end
-	local opts: { env: { [string]: string }?, cwd: string? } = {}
+	local opts: process.ExecOptions = {}
 	if env then
 		opts.env = env
 	end

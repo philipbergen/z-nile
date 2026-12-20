@@ -85,12 +85,12 @@ return t.spec("c0194 the runner's temp folder", function(it)
 	end)
 
 	it("a temporary tree is not a fixture: the helper refuses anything under .cache/.tmp", function()
-		t.expect(fixture.zone(`{here}/.cache/fx`, here)).toBe(true)
+		t.expect(fixture.zone(`{here}/.cache/c0194-fx`, here)).toBe(true)
 		t.expect(fixture.zone(`{here}/.cache/.tmp/pickman-run.A/x`, here)).toBe(false)
 		t.expect(fixture.zone(`{here}/.cache/.tmp`, here)).toBe(false)
 		t.expect(fixture.zone(`{here}/.cache/.tmpx/fx`, here)).toBe(true) -- a different folder name
 		t.expect(fixture.zone(`{here}/.cache-other/fx`, here)).toBe(false)
-		t.expect(fixture.zone(`/elsewhere/.cache/fx`, here)).toBe(false)
+		t.expect(fixture.zone(`/elsewhere/.cache/c0194-fx`, here)).toBe(false)
 		-- and the check itself, on a real repository inside the run's folder
 		local tmpdir = env.TMPDIR or ""
 		must(process.exec("git", { "init", "-q", `{tmpdir}/not-a-fixture` }), "git init")
@@ -109,14 +109,14 @@ return t.spec("c0194 the runner's temp folder", function(it)
 			must(process.exec("rm", { "-rf", d }), "rm")
 		end
 		fs.writeDir(stand)
-		must(process.exec("git", { "init", "-q", `{stand}/.cache/fx` }), "git init")
-		must(process.exec("git", { "init", "-q", `{foreign}/.cache/fx` }), "git init")
+		must(process.exec("git", { "init", "-q", `{stand}/.cache/c0194-fx` }), "git init")
+		must(process.exec("git", { "init", "-q", `{foreign}/.cache/c0194-fx` }), "git init")
 		fs.writeFile(`{stand}/.luaurc`, `\{"aliases":\{"tests":"{root}/z-nile/tests"\}\}`)
 		fs.writeFile(
 			`{stand}/probe.luau`,
 			`local fixture = {REQ}("@tests/lib/fixture")\n`
-				.. 'print(pcall(fixture.check, ".cache/fx"))\n'
-				.. `print(pcall(fixture.check, "{foreign}/.cache/fx"))\n`
+				.. 'print(pcall(fixture.check, ".cache/c0194-fx"))\n'
+				.. `print(pcall(fixture.check, "{foreign}/.cache/c0194-fx"))\n`
 		)
 		local r = process.exec("lune", { "run", "probe" }, { cwd = stand })
 		local lines = string.split(trim(r.stdout), "\n")
@@ -164,14 +164,16 @@ return t.spec("c0194 the runner's temp folder", function(it)
 			t.expect(
 				paths(
 					fence.tmpFolders(
-						"/o/.cache/fx/z-nile",
-						"/o/.cache/fx",
-						"/o/.cache/fx",
+						"/o/.cache/c0194-fx/z-nile",
+						"/o/.cache/c0194-fx",
+						"/o/.cache/c0194-fx",
 						nil,
 						"/o/.cache:/o/z-nile/.cache"
 					)
 				)
-			).toBe("/o/.cache/fx/z-nile/.cache/.tmp own fixture\n/o/.cache/fx/.cache/.tmp fixture")
+			).toBe(
+				"/o/.cache/c0194-fx/z-nile/.cache/.tmp own fixture\n/o/.cache/c0194-fx/.cache/.tmp fixture"
+			)
 		end
 	)
 
