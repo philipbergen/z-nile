@@ -1,0 +1,17 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 15:26	d0722: bind short jailed temp socket written to liveDir/socket	84	12	build							tokens,wall,cpu,ai
+2026-12-20 15:29	static	0	0	test			102.231	27.076		102.231	tokens,ai
+2026-12-20 15:29	1 spec	0	0	test			12.525	5.195		12.525	tokens,ai
+2026-12-20 15:29	1 spec	0	0	test			17.753	4.780		17.753	tokens,ai
+2026-12-20 15:30	1 spec	0	0	test			11.450	5.007		11.450	tokens,ai
+2026-12-20 15:31	1 spec	0	0	test			57.818	5.078		57.818	tokens,ai
+2026-12-20 15:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 15:37	affected	0	0	test			306.287	30.157		306.287	tokens,ai
+2026-12-20 15:38	2 specs	0	0	test			21.200	4.746		21.200	tokens,ai
+2026-12-20 15:38	R0383: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 15:41	affected	0	0	test			12.954	8.543		12.954	tokens,ai
+2026-12-20 15:43	R0383: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 16:45	R0383: bind d0722	84	12	deliver							tokens,wall,cpu,ai
+2026-12-20 15:56	affected	0	0	test			680.195	42.814		680.195	tokens,ai
+2026-12-20 16:41	1 run	0	0	other			2572.127	38.728			tokens,ai
+2026-12-20 16:45	affected	0	0	test			145.407	23.868		145.407	tokens,ai
