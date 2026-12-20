@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 
 	"znile/internal/cmd/audit"
@@ -655,357 +654,40 @@ func stripRaft(text string) string {
 	return strings.Join(keep, "\n")
 }
 
-type gitFile struct {
-	mode string
-	oid  string
-}
-
-type diffEntry struct {
-	path    string
-	status  string
-	newMode string
-	newOID  string
-}
-
-func isRegularMode(mode string) bool { return mode == "100644" || mode == "100755" }
-
-func isHexOID(s string) bool {
-	if len(s) != 40 && len(s) != 64 {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
-			return false
-		}
-	}
-	return true
-}
-
-func parseLSTreeZ(raw string) (map[string]gitFile, error) {
-	out := make(map[string]gitFile)
-	if raw == "" {
-		return out, nil
-	}
-	if !strings.HasSuffix(raw, "\x00") {
-		return nil, fmt.Errorf("ls-tree output is not NUL-terminated")
-	}
-	for _, rec := range strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00") {
-		tab := strings.IndexByte(rec, '\t')
-		if tab < 0 {
-			return nil, fmt.Errorf("ls-tree record missing tab separator: %q", rec)
-		}
-		head, path := rec[:tab], rec[tab+1:]
-		if path == "" {
-			return nil, fmt.Errorf("ls-tree record has empty path: %q", rec)
-		}
-		fields := strings.Split(head, " ")
-		if len(fields) != 3 || fields[0] == "" || fields[1] == "" || !isHexOID(fields[2]) {
-			return nil, fmt.Errorf("ls-tree record has malformed header: %q", head)
-		}
-		out[path] = gitFile{mode: fields[0], oid: strings.ToLower(fields[2])}
-	}
-	return out, nil
-}
-
-func parseRawZ(raw string) ([]diffEntry, error) {
-	if raw == "" {
-		return nil, nil
-	}
-	if !strings.HasSuffix(raw, "\x00") {
-		return nil, fmt.Errorf("diff-tree output is not NUL-terminated")
-	}
-	parts := strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00")
-	if len(parts)%2 != 0 {
-		return nil, fmt.Errorf("diff-tree output has truncated record")
-	}
-	out := make([]diffEntry, 0, len(parts)/2)
-	for i := 0; i < len(parts); i += 2 {
-		meta, path := parts[i], parts[i+1]
-		if !strings.HasPrefix(meta, ":") {
-			return nil, fmt.Errorf("diff-tree record missing leading colon: %q", meta)
-		}
-		if path == "" {
-			return nil, fmt.Errorf("diff-tree record has empty path: %q", meta)
-		}
-		fields := strings.Split(meta[1:], " ")
-		if len(fields) != 5 {
-			return nil, fmt.Errorf("diff-tree record has malformed header: %q", meta)
-		}
-		newMode, newOID, status := fields[1], fields[3], fields[4]
-		switch status {
-		case "D":
-		case "A", "M", "T":
-			if !isHexOID(newOID) {
-				return nil, fmt.Errorf("diff-tree record has invalid new oid %q for %s", newOID, path)
-			}
-		default:
-			return nil, fmt.Errorf("diff-tree record has unknown status %q for %s", status, path)
-		}
-		out = append(out, diffEntry{path: path, status: status, newMode: newMode, newOID: strings.ToLower(newOID)})
-	}
-	return out, nil
-}
-
-func loadMainTree(ctx context.Context, dir string, env []string, main string, paths []string) (map[string]gitFile, bool) {
-	args := append([]string{"ls-tree", "-r", "-z", "--full-tree", main, "--"}, paths...)
-	out, _, code, err := cli.GitRun(ctx, dir, env, args...)
-	if err != nil || code != 0 {
-		return nil, false
-	}
-	files, perr := parseLSTreeZ(out)
-	if perr != nil || len(files) == 0 {
-		return nil, false
-	}
-	return files, true
-}
-
-func applyDiffTree(ctx context.Context, dir string, env []string, main, merged string, paths []string, mainFiles map[string]gitFile) (map[string]gitFile, bool) {
-	args := append([]string{"diff-tree", "-r", "--raw", "--no-renames", "--no-abbrev", "-z", main, merged, "--"}, paths...)
-	out, _, code, err := cli.GitRun(ctx, dir, env, args...)
-	if err != nil || code != 0 {
-		return nil, false
-	}
-	diffs, perr := parseRawZ(out)
-	if perr != nil {
-		return nil, false
-	}
-	mergedFiles := make(map[string]gitFile, len(mainFiles))
-	for p, f := range mainFiles {
-		mergedFiles[p] = f
-	}
-	for _, d := range diffs {
-		switch d.status {
-		case "D":
-			delete(mergedFiles, d.path)
-		case "A", "M", "T":
-			mergedFiles[d.path] = gitFile{mode: d.newMode, oid: d.newOID}
-		default:
-			return nil, false
-		}
-	}
-	return mergedFiles, true
-}
-
-func isAuditPath(p string, roots, legacyCounters []string) bool {
-	if p == projects.File || p == trackerstate.Counter || slices.Contains(legacyCounters, p) {
-		return true
-	}
-	for _, r := range roots {
-		prefix := r + "/"
-		if !strings.HasPrefix(p, prefix) {
-			continue
-		}
-		parts := strings.Split(strings.TrimPrefix(p, prefix), "/")
-		var id, file string
-		switch len(parts) {
-		case 3:
-			if parts[0] != "issues" && parts[0] != "rafts" {
-				return false
-			}
-			id, file = parts[1], parts[2]
-		case 4:
-			if (parts[0] != "issues" && parts[0] != "rafts") ||
-				(parts[1] != "active" && parts[1] != "done" && parts[1] != "retired") {
-				return false
-			}
-			id, file = parts[2], parts[3]
-		default:
-			return false
-		}
-		if !store.IsIssueID(id) && !store.IsRaftID(id) {
-			return false
-		}
-		return file == id+".md" || file == "provenance.md"
-	}
-	return false
-}
-
-func collectAuditOIDs(mainFiles, mergedFiles map[string]gitFile, roots, legacyCounters []string) []string {
-	seen := make(map[string]bool)
-	var oids []string
-	add := func(files map[string]gitFile) {
-		for p, f := range files {
-			if !isRegularMode(f.mode) || !isAuditPath(p, roots, legacyCounters) {
-				continue
-			}
-			if seen[f.oid] {
-				continue
-			}
-			seen[f.oid] = true
-			oids = append(oids, f.oid)
-		}
-	}
-	add(mainFiles)
-	add(mergedFiles)
-	sort.Strings(oids)
-	return oids
-}
-
-type gitTree struct {
-	ctx   context.Context
-	dir   string
-	env   []string
-	label string
-	files map[string]gitFile
-	dirs  map[string][]audit.DirEntry
-	blobs map[string][]byte
-	err   error
-}
-
-func newGitTree(ctx context.Context, dir string, env []string, label string, files map[string]gitFile, blobs map[string][]byte) *gitTree {
-	if blobs == nil {
-		blobs = make(map[string][]byte)
-	}
-	dirs := make(map[string][]audit.DirEntry)
-	childSeen := make(map[string]map[string]bool)
-	addChild := func(parent, child string, isDir bool) {
-		seen := childSeen[parent]
-		if seen == nil {
-			seen = make(map[string]bool)
-			childSeen[parent] = seen
-		}
-		if seen[child] {
-			return
-		}
-		seen[child] = true
-		dirs[parent] = append(dirs[parent], audit.DirEntry{Name: child, IsDir: isDir})
-	}
-	for p := range files {
-		parts := strings.Split(p, "/")
-		if len(parts) == 0 {
-			continue
-		}
-		addChild("", parts[0], len(parts) > 1)
-		for i := 0; i < len(parts)-1; i++ {
-			parent := strings.Join(parts[:i+1], "/")
-			addChild(parent, parts[i+1], i+1 < len(parts)-1)
-		}
-	}
-	for parent := range dirs {
-		entries := dirs[parent]
-		sort.Slice(entries, func(i, j int) bool { return entries[i].Name < entries[j].Name })
-		dirs[parent] = entries
-	}
-	return &gitTree{
-		ctx:   ctx,
-		dir:   dir,
-		env:   env,
-		label: label,
-		files: files,
-		dirs:  dirs,
-		blobs: blobs,
-	}
-}
-
-func (t *gitTree) ReadFile(rel string) ([]byte, bool) {
-	rel = strings.TrimSuffix(rel, "/")
-	f, ok := t.files[rel]
-	if !ok || !isRegularMode(f.mode) {
-		return nil, false
-	}
-	if b, ok := t.blobs[f.oid]; ok {
-		return b, true
-	}
-	fetched, err := gitx.BatchReadOIDsEnv(t.ctx, t.dir, t.env, []string{f.oid})
-	if err != nil {
-		if t.err == nil {
-			t.err = err
-		}
-		return nil, false
-	}
-	b, ok := fetched[f.oid]
-	if !ok {
-		if t.err == nil {
-			t.err = fmt.Errorf("missing blob %s for %s", f.oid, rel)
-		}
-		return nil, false
-	}
-	t.blobs[f.oid] = b
-	return b, true
-}
-
-func (t *gitTree) ReadDir(rel string) ([]audit.DirEntry, bool) {
-	rel = strings.TrimSuffix(rel, "/")
-	entries, ok := t.dirs[rel]
-	return entries, ok
-}
-
-func (t *gitTree) IsFile(rel string) bool {
-	rel = strings.TrimSuffix(rel, "/")
-	f, ok := t.files[rel]
-	return ok && isRegularMode(f.mode)
-}
-
-func (t *gitTree) IsDir(rel string) bool {
-	rel = strings.TrimSuffix(rel, "/")
-	_, ok := t.dirs[rel]
-	return ok
-}
-
-func (t *gitTree) FilesUnder(dir string) []string {
-	dir = strings.TrimSuffix(dir, "/")
-	prefix := dir + "/"
-	out := make([]string, 0)
-	for p := range t.files {
-		if p == dir || strings.HasPrefix(p, prefix) {
-			out = append(out, p)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-func (t *gitTree) tree() audit.Tree {
-	return audit.Tree{
-		Root:       t.label,
-		ReadFile:   t.ReadFile,
-		ReadDir:    t.ReadDir,
-		IsFile:     t.IsFile,
-		IsDir:      t.IsDir,
-		FilesUnder: t.FilesUnder,
-	}
-}
-
 // Audit is the backstop of a landing: the tracker's own audit of main and of merged (a commit or a tree on it). A
 // merged tree with an audit error main does not have, or a carried raft whose list and members disagree, is refused.
 // issueDoc is a prep's document, whose raft is held to its list too.
-func Audit(ctx context.Context, dir string, env []string, _ string, main, merged string, roots, rafts []string, issueDoc string) (string, error) {
-	legacyCounters := trackerstate.LegacyCounters()
-	paths := append([]string{projects.File, trackerstate.Counter}, legacyCounters...)
-	paths = append(paths, roots...)
-	mainFiles, ok := loadMainTree(ctx, dir, env, main, paths)
-	if !ok {
-		return "the main tree could not be prepared for the audit", nil
-	}
-	mergedFiles, ok := applyDiffTree(ctx, dir, env, main, merged, paths, mainFiles)
-	if !ok {
-		return "the merged tree could not be prepared for the audit", nil
-	}
-	blobs, err := gitx.BatchReadOIDsEnv(ctx, dir, env, collectAuditOIDs(mainFiles, mergedFiles, roots, legacyCounters))
+func Audit(ctx context.Context, dir string, env []string, _ string, main, merged string, roots []string, rafts []string, issueDoc string) (string, error) {
+	cache := audit.NewTreeCache()
+	beforeTree, err := audit.OpenTree(ctx, dir, env, main, cache)
 	if err != nil {
-		return "the audit blobs could not be read: " + err.Error(), nil
+		return fmt.Sprintf("the main tree could not be read for the audit: %v", err), nil
 	}
-	mainTree := newGitTree(ctx, dir, env, "main", mainFiles, blobs)
-	mergedTree := newGitTree(ctx, dir, env, "merged", mergedFiles, blobs)
-
+	if !beforeTree.HasEntries() {
+		if len(roots) == 0 {
+			return "the main tree could not be prepared for the audit", nil
+		}
+		args := append([]string{"ls-tree", "-r", "-z", "--full-tree", main, "--"}, roots...)
+		stdout, _, code, lerr := cli.GitRun(ctx, dir, env, args...)
+		if lerr != nil || code != 0 || stdout == "" {
+			return "the main tree could not be prepared for the audit", nil
+		}
+	}
+	mergedTree, err := audit.OpenTree(ctx, dir, env, merged, cache)
+	if err != nil {
+		return fmt.Sprintf("the merged tree could not be read for the audit: %v", err), nil
+	}
 	var before []string
-	for _, p := range audit.RunAuditTree(mainTree.tree()) {
+	for _, p := range beforeTree.RunAudit() {
 		if p.Level == "error" {
 			before = append(before, audit.Format(p))
 		}
 	}
-	if mainTree.err != nil {
-		return "the audit blobs could not be read: " + mainTree.err.Error(), nil
-	}
 	var after []string
-	for _, p := range audit.RunAuditTree(mergedTree.tree()) {
+	for _, p := range mergedTree.RunAudit() {
 		if p.Level == "error" {
 			after = append(after, audit.Format(p))
 		}
-	}
-	if mergedTree.err != nil {
-		return "the audit blobs could not be read: " + mergedTree.err.Error(), nil
 	}
 	for _, problem := range after {
 		if !slices.Contains(before, problem) {
@@ -1018,14 +700,8 @@ func Audit(ctx context.Context, dir string, env []string, _ string, main, merged
 				rafts = append(slices.Clone(rafts), raft)
 			}
 		}
-		if mergedTree.err != nil {
-			return "the audit blobs could not be read: " + mergedTree.err.Error(), nil
-		}
 	}
-	bad, err := audit.MembershipTree(mergedTree.tree(), rafts)
-	if mergedTree.err != nil {
-		return "the audit blobs could not be read: " + mergedTree.err.Error(), nil
-	}
+	bad, err := mergedTree.Membership(rafts)
 	if err != nil {
 		return fmt.Sprintf("the merged tree's raft membership could not be read: %v", err), nil
 	}

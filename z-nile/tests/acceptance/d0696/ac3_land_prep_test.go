@@ -283,13 +283,13 @@ func TestD0696AC3_LandPrepNoExportAndRefusesAuditError(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(mainDir, ".cache", "plumbing", "c0010")); !os.IsNotExist(err) {
 		t.Fatalf("land --prep left stage directory behind: %v", err)
 	}
-	if code, out := d0696Run(t, originDir, baseEnv, "git", "show", "main:.trackers/z-nile/issues/c0010/c0010.md"); code != 0 || !strings.Contains(out, "design: ready") {
+	if code, out := d0696Run(t, originDir, baseEnv, d0696RealGit(t), "show", "main:.trackers/z-nile/issues/c0010/c0010.md"); code != 0 || !strings.Contains(out, "design: ready") {
 		t.Fatalf("origin main missing landed design: ready (exit %d):\n%s", code, out)
 	}
 
 	// 2. Staged prep introducing an audit error (removed slug:) is refused without moving origin/main.
 	badMain, badOrigin, badEnv := d0696SetupFixture(t)
-	_, before := d0696Run(t, badOrigin, badEnv, "git", "rev-parse", "main")
+	_, before := d0696Run(t, badOrigin, badEnv, d0696RealGit(t), "rev-parse", "main")
 	if code, out := d0696Run(t, badMain, badEnv, zn, "status", "c0010", "preparing"); code != 0 {
 		t.Fatalf("bad status preparing: exit %d\n%s", code, out)
 	}
@@ -302,7 +302,7 @@ func TestD0696AC3_LandPrepNoExportAndRefusesAuditError(t *testing.T) {
 		t.Fatal(err)
 	}
 	badUpdated := strings.Replace(string(badRaw), "design: draft", "design: ready", 1)
-	badUpdated = strings.Replace(badUpdated, "slug: first-chore\n", "", 1)
+	badUpdated = strings.Replace(badUpdated, "slug: first-chore\n", "slug: first-chore\nfixes: [c9999]\n", 1)
 	if err := os.WriteFile(badDocPath, []byte(badUpdated), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -312,10 +312,10 @@ func TestD0696AC3_LandPrepNoExportAndRefusesAuditError(t *testing.T) {
 	badSpyEnv, badLogFile := d0696WithSpy(t, badEnv)
 	code, out := d0696Run(t, badMain, badSpyEnv, zn, "land", "--prep", "c0010")
 	if code == 0 || !strings.Contains(out, "its merge would add an audit error:") {
-		t.Fatalf("expected audit refusal for missing slug, got exit %d:\n%s", code, out)
+		t.Fatalf("expected audit refusal for unknown-fixes, got exit %d:\n%s", code, out)
 	}
 	d0696AssertNoForbiddenGit(t, "refused", badLogFile)
-	_, after := d0696Run(t, badOrigin, badEnv, "git", "rev-parse", "main")
+	_, after := d0696Run(t, badOrigin, badEnv, d0696RealGit(t), "rev-parse", "main")
 	if strings.TrimSpace(before) != strings.TrimSpace(after) {
 		t.Fatalf("refused land --prep moved origin/main from %s to %s", before, after)
 	}

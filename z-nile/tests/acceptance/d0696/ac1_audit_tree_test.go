@@ -189,6 +189,8 @@ id: c0010
 type: defect
 slug: dup-item
 status: active
+shipped: no
+fixes: [c9999]
 ---
 # dup
 `,
@@ -204,7 +206,6 @@ status: done
 		".trackers/z-nile/issues/done/c0012/acceptance/x.spec.luau": "--!strict\n",
 		"z-nile/tests/acceptance/c0012/x.spec.luau":                 "--!strict\n",
 		"demo/tests/acceptance/c0012/x.spec.luau":                   "--!strict\n",
-		"z-nile/next":       "issue 100 clear-sky\nraft 100 clear-sky\n",
 		"tracker/stale.txt": "stale\n",
 		".trackers/z-nile/rafts/R0010/R0010.md": `---
 id: R0010
@@ -239,6 +240,7 @@ status: prepared-amber-sunny-heron
 	// Legacy counter alongside .trackers/next triggers old-counter.
 	legacyHead := d0696Commit(t, dir, map[string]string{
 		".trackers/next": "issue 100 clear-sky\nraft 100 clear-sky\n",
+		"z-nile/next":    "issue 100 clear-sky\nraft 100 clear-sky\n",
 	})
 	diskLegacy := RunAudit(ctx, dir, env)
 	trLegacy, err := OpenTree(ctx, dir, env, legacyHead, cache)

@@ -51,6 +51,7 @@ z-nile/go/internal/cmd/approve/walk.go
 z-nile/go/internal/cmd/audit/audit.go
 z-nile/go/internal/cmd/audit/provenance.go
 z-nile/go/internal/cmd/audit/rework.go
+z-nile/go/internal/cmd/audit/source.go
 z-nile/go/internal/cmd/board/board.go
 z-nile/go/internal/cmd/board/boardprov.go
 z-nile/go/internal/cmd/board/boardview.go
