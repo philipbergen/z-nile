@@ -213,6 +213,8 @@ local function freshWait(name: string, approved: { [string]: boolean }): string
 	local dir = fresh(name)
 	fs.writeDir(`{dir}/z-nile`)
 	fs.writeFile(`{dir}/z-nile/projects.toml`, fs.readFile(`{TOP}/z-nile/projects.toml`))
+	fs.writeDir(`{dir}/.trackers`)
+	fs.writeFile(`{dir}/.trackers/next`, "issue 50 seed-word\nraft 10 seed-raft\n")
 	for _, id in { "c0010", "c0020" } do
 		fs.writeDir(`{dir}/.trackers/z-nile/issues/{id}`)
 		fs.writeFile(`{dir}/.trackers/z-nile/issues/{id}/{id}.md`, issueDoc(id))
@@ -230,19 +232,36 @@ local function freshWait(name: string, approved: { [string]: boolean }): string
 			end
 		end
 	end
-	fixture.git(dir, { "add", "-A" })
-	fixture.git(dir, { "commit", "-q", "-m", "tracker: seed" })
 	fs.writeDir(`{dir}/bin`)
 	fs.writeFile(
 		`{dir}/bin/git`,
 		`#!/bin/sh\nif [ "$1" = fetch ]; then echo "$*" >> "{dir}/git-fetches"; fi\nexec "{REAL_GIT}" "$@"\n`
 	)
 	fixture.exec(dir, "chmod", { "+x", "bin/git" })
+	fixture.git(dir, { "add", "-A" })
+	fixture.git(dir, { "commit", "-q", "-m", "tracker: seed" })
 	return dir
 end
 
+-- c0524/c0721: invoke the compiled Go zn binary directly (without ZN_LAUNCHER_TOP) so approve --wait
+-- inspects the fixture repository at dir instead of the launcher's checkout.
+local function znBin(): string
+	for _, name in { "ZN_GO_BIN", "ZN_PREBUILT_ZN" } do
+		local v = process.env[name]
+		if v ~= nil and v ~= "" then
+			return v
+		end
+	end
+	local bin = `{TOP}/.cache/bin/zn`
+	if not fs.isFile(bin) then
+		process.exec("bash", { `{TOP}/zn`, "version" }, { cwd = TOP })
+	end
+	return bin
+end
+
 local function runWait(dir: string, time: string, args: { string }): process.ExecResult
-	local argv = { "run", "--time", time, "--", ZN, "approve", "--wait" }
+	local bin = znBin()
+	local argv = { "run", "--time", time, "--", bin, "approve", "--wait" }
 ]=],
 	},
 	{
@@ -251,7 +270,11 @@ local function runWait(dir: string, time: string, args: { string }): process.Exe
 	return process.exec(ZN, argv, { cwd = dir })
 ]=],
 		new = [=[
-	return process.exec(ZN, argv, { cwd = dir, env = { PATH = `{dir}/bin:{process.env.PATH}` } })
+	return process.exec(
+		bin,
+		argv,
+		{ cwd = dir, env = { PATH = `{dir}/bin:{process.env.PATH}`, ZN_LAUNCHER_TOP = "" } }
+	)
 end
 
 local function arm(dir: string, time: string, args: { string }): process.ExecResult

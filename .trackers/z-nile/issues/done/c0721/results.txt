@@ -1,0 +1,15 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/c0585/monitor.spec.luau
+	the first arm's deadline is now + 129600, and the arm names it first
+	exits 3 at once, before any poll, when the deadline has passed
+	exits 3 when the deadline passes while an id is still unapproved, before the arm's --time
+	exits 0 once every id passes, and never approves anything itself
+	exits 124 when the arm's --time ends before the deadline (the re-arm case)
+	exits 2 with no deadline, a deadline that is not a whole number, or no ids
+z-nile/tests/acceptance/c0599/c0585-narrow.spec.luau
+	c0585 docs and monitor specs accept both inline bash and ./zn approve --wait under whole-file pins
