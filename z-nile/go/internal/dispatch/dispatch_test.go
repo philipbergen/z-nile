@@ -91,6 +91,14 @@ func TestNextAction(t *testing.T) {
 		{"failed step", raft(func(f *Facts) { f.Last = &LastStep{"z-run", "stall"} }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "z-run ended stall"}},
 		{"tripwire", raft(func(f *Facts) { f.Last = &LastStep{"z-run", OutcomeTripwire} }), Action{Kind: ActionKindStop, Code: ExitTripwire, Why: "z-run tripped the wire"}},
 		{"merge tripwire", raft(func(f *Facts) { f.Last = &LastStep{StepMergeCheck, OutcomeTripwire} }), Action{Kind: ActionKindStop, Code: ExitTripwire, Why: "a gate merge"}},
+		{"paused-main", raft(func(f *Facts) { f.Last = &LastStep{"z-run", OutcomePausedMain} }), Action{Kind: ActionKindStop, Code: ExitPaused, Why: "unverified external commit"}},
+		{"paused-main blocks staged gate", issue(func(f *Facts) {
+			f.StagedGate, f.StagedID, f.Last = GatePrep, "c0010", &LastStep{"z-design", OutcomePausedMain}
+		}), Action{Kind: ActionKindStop, Code: ExitPaused, Why: "unverified external commit"}},
+		{"network", raft(func(f *Facts) { f.Last = &LastStep{"z-run", OutcomeNetwork} }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "transient network error"}},
+		{"network blocks staged gate", issue(func(f *Facts) {
+			f.StagedGate, f.StagedID, f.Last = GatePrep, "c0010", &LastStep{"z-design", OutcomeNetwork}
+		}), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "transient network error"}},
 		{"unharvested", raft(func(f *Facts) { f.Last, f.Uncovered = &LastStep{"z-run", OutcomeOK}, []string{"final-review-001 F1"} }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "unharvested findings (final-review-001 F1)"}},
 		{"unharvested before a script step", raft(func(f *Facts) {
 			f.Last, f.Uncovered, f.Where, f.Status = &LastStep{"release", OutcomeOK}, []string{"F1"}, "backlog", "prepared"

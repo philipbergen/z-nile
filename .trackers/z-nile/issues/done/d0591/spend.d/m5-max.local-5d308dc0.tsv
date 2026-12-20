@@ -1,0 +1,35 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 03:55	affected	0	0	test			102.625	20.596		102.625	tokens,ai
+2026-12-20 03:58	affected	0	0	test			159.681	7.887		159.681	tokens,ai
+2026-12-20 03:59	2 specs	0	0	test			3.615	2.581		3.615	tokens,ai
+2026-12-20 04:02	affected	0	0	test			165.459	1091.774		165.459	tokens,ai
+2026-12-20 04:03	4 specs	0	0	test			34.342	2.036		34.342	tokens,ai
+2026-12-20 04:03	10 runs	0	0	other			41.687	9.733			tokens,ai
+2026-12-20 04:03	d0591: validate watch-net commits, retry fetch errors, pause on external main	1006	80	build							tokens,wall,cpu,ai
+2026-12-20 04:05	static	0	0	test			74.135	7.606		74.135	tokens,ai
+2026-12-20 04:07	static	0	0	test			69.959	419.995		69.959	tokens,ai
+2026-12-20 04:08	1 spec	0	0	test			2.874	2.389		2.874	tokens,ai
+2026-12-20 04:08	1 spec	0	0	test			2.672	2.312		2.672	tokens,ai
+2026-12-20 04:08	1 spec	0	0	test			2.524	2.190		2.524	tokens,ai
+2026-12-20 04:08	1 spec	0	0	test			3.730	3.387		3.730	tokens,ai
+2026-12-20 04:06	2 runs	0	0	other			0.497	0.065			tokens,ai
+2026-12-20 04:08	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 04:08	2 specs	0	0	test			2.677	1.859		2.677	tokens,ai
+2026-12-20 04:12	affected	0	0	test			159.932	8.276		159.932	tokens,ai
+2026-12-20 04:16	R0370: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 04:19	d0591: accept live watch-map-miss chore and fix case-collision test	255	60	code-review							tokens,wall,cpu,ai
+2026-12-20 04:22	static	0	0	test			110.661	1062.432		110.661	tokens,ai
+2026-12-20 04:22	1 spec	0	0	test			3.521	2.904		3.521	tokens,ai
+2026-12-20 04:22	1 spec	0	0	test			2.688	2.322		2.688	tokens,ai
+2026-12-20 04:22	1 spec	0	0	test			2.650	2.283		2.650	tokens,ai
+2026-12-20 04:22	1 spec	0	0	test			4.132	3.740		4.132	tokens,ai
+2026-12-20 04:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 04:22	R0370: final-refute-001, harvest, and updated trace	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 04:23	d0591: update verification log for review 001 fixes	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 04:23	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 04:23	R0370: update trace Commit SHA	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 04:28	R0370: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 04:42	affected	0	0	test			822.623	2178.416		822.623	tokens,ai
+2026-12-20 04:42	2 specs	0	0	test			3.069	2.926		3.069	tokens,ai
+2026-12-20 04:47	affected	0	0	test			261.201	1230.439		261.201	tokens,ai
+2026-12-20 04:48	R0370: bind d0591	1201	80	deliver	12363559	gemini-helium-medium					wall,cpu,ai

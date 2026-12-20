@@ -217,22 +217,79 @@ func (d *dispatcher) isAncestor(older, newer string) bool {
 
 func (d *dispatcher) inMain(args ...string) (string, bool) { return d.git(d.main, args...) }
 
-// vetMain says why the run stops, "" when main is as it may be. Main may only move forward, by tracker state or by a pull request's merge. The
-// first call accepts the main it finds, so a fresh clone or a second machine starts.
-func (d *dispatcher) vetMain() (string, error) {
+type vetKind int
+
+const (
+	vetOK vetKind = iota
+	vetNetwork
+	vetPausedMain
+	vetTripwire
+)
+
+// vetResult classifies a main/checkout verification outcome.
+type vetResult struct {
+	Kind   vetKind
+	Detail string
+}
+
+func (r vetResult) outcome() string {
+	switch r.Kind {
+	case vetNetwork:
+		return dispatch.OutcomeNetwork
+	case vetPausedMain:
+		return dispatch.OutcomePausedMain
+	case vetTripwire:
+		return dispatch.OutcomeTripwire
+	default:
+		return ""
+	}
+}
+
+func (r vetResult) exitCode() int {
+	switch r.Kind {
+	case vetNetwork:
+		return dispatch.ExitFailure
+	case vetPausedMain:
+		return dispatch.ExitPaused
+	case vetTripwire:
+		return dispatch.ExitTripwire
+	default:
+		return 0
+	}
+}
+
+func vetLabel(k vetKind) string {
+	switch k {
+	case vetPausedMain:
+		return "PAUSED"
+	case vetNetwork:
+		return "NETWORK"
+	default:
+		return "TRIPWIRE"
+	}
+}
+
+// vetMainResult checks main forward commit-by-commit, advancing d.guard.mark across vetted prefix commits.
+func (d *dispatcher) vetMainResult() (vetResult, error) {
 	fresh, err := d.freshMain()
 	if err != nil {
-		return "", err
+		return vetResult{}, err
 	}
 	mark := d.guard.mark
 	switch {
 	case fresh == "":
-		return "origin's main could not be fetched (after retries: the network?); ./zn dispatch retry once it is back", nil
+		return vetResult{
+			Kind:   vetNetwork,
+			Detail: "origin's main could not be fetched (after retries: the network?); rerun ./zn dispatch once it is back",
+		}, nil
 	case mark != "" && mark != fresh && !d.isAncestor(mark, fresh):
-		return fmt.Sprintf("origin's main was rewritten during this run: %s is no longer in it", mark), nil
+		return vetResult{
+			Kind:   vetTripwire,
+			Detail: fmt.Sprintf("origin's main was rewritten during this run: %s is no longer in it", mark),
+		}, nil
 	case mark != "" && mark != fresh:
 		if why := d.ownTargetLanded(mark, fresh); why != "" {
-			return why, nil
+			return vetResult{Kind: vetTripwire, Detail: why}, nil
 		}
 		opts := trackerstate.Options{Sequestered: true, Allow: trackerstate.IsWatchPassed}
 		pass := func(sha string) bool {
@@ -242,6 +299,9 @@ func (d *dispatcher) vetMain() (string, error) {
 			if ok, _ := trackerstate.VetBindCommit(d.inMain, sha, d.registryAt); ok {
 				return true
 			}
+			if ok, _ := trackerstate.VetWatchNetCommit(d.inMain, sha, d.registryAt); ok {
+				return true
+			}
 			if roots, ok := d.rootsAt(sha + "^"); ok {
 				if id, ok := trackerstate.IsValidDraftToReadyPrep(d.inMain, sha+"^", sha, roots); ok && id != d.guard.target {
 					return true // another item's prep, landed by its own run's broker or its person
@@ -249,12 +309,34 @@ func (d *dispatcher) vetMain() (string, error) {
 			}
 			return d.prMerged(sha)
 		}
-		if why := trackerstate.CheckEach(d.inMain, mark, fresh, d.rootsAt, opts, pass); why != "" {
-			return fmt.Sprintf("main has %s, which arrived during this run and is not tracker state or a pull request's merge into main", why), nil
+		list, ok := d.git(d.main, "rev-list", "--reverse", "--first-parent", mark+".."+fresh)
+		if !ok {
+			return vetResult{
+				Kind:   vetPausedMain,
+				Detail: fmt.Sprintf("main has could not list %s..%s, which arrived during this run and is not tracker state, a verified watch-net or bind commit, or a pull request's merge into main", mark, fresh),
+			}, nil
+		}
+		prev := mark
+		for _, sha := range strings.Fields(list) {
+			if why := trackerstate.CheckEach(d.inMain, prev, sha, d.rootsAt, opts, pass); why != "" {
+				return vetResult{
+					Kind:   vetPausedMain,
+					Detail: fmt.Sprintf("main has %s, which arrived during this run and is not tracker state, a verified watch-net or bind commit, or a pull request's merge into main", why),
+				}, nil
+			}
+			d.guard.mark = sha
+			prev = sha
 		}
 	}
 	d.guard.mark = fresh
-	return "", nil
+	return vetResult{}, nil
+}
+
+// vetMain says why the run stops, "" when main is as it may be. Main may only move forward, by tracker state or by a pull request's merge. The
+// first call accepts the main it finds, so a fresh clone or a second machine starts.
+func (d *dispatcher) vetMain() (string, error) {
+	res, err := d.vetMainResult()
+	return res.Detail, err
 }
 
 // ownTargetLanded says which first-parent commit of mark..fresh made the run's own target ready by any way but this
@@ -279,11 +361,11 @@ func (d *dispatcher) ownTargetLanded(mark, fresh string) string {
 	return ""
 }
 
-// guardStart is how every run that starts a step begins. It says why the run stops, "" when it goes on.
-func (d *dispatcher) guardStart() (string, error) {
+// guardStart is how every run that starts a step begins. It returns the verification outcome.
+func (d *dispatcher) guardStart() (vetResult, error) {
 	d.sweepRefs(d.main)
 	d.pinOrigin()
-	return d.vetMain()
+	return d.vetMainResult()
 }
 
 func (d *dispatcher) snapshot() snapshot {
@@ -293,23 +375,27 @@ func (d *dispatcher) snapshot() snapshot {
 	return snapshot{head: head, status: status, diff: diff}
 }
 
-// tripwire says what moved during a step that only the dispatcher may move, "" for nothing: the main checkout's files, origin's
-// configuration, main itself, and the checkout's HEAD, which may only go forward along main.
-func (d *dispatcher) tripwire(before snapshot) (string, error) {
+// tripwire says what moved during a step that only the dispatcher may move: the main checkout's files, origin's
+// configuration, main itself, and the checkout's HEAD, which may only go forward along vetted main.
+func (d *dispatcher) tripwire(before snapshot) (vetResult, error) {
 	after := d.snapshot()
 	if after.status != before.status || after.diff != before.diff {
-		return "the main checkout changed during the step: " + after.status, nil
+		return vetResult{Kind: vetTripwire, Detail: "the main checkout changed during the step: " + after.status}, nil
 	}
 	if now := d.originConfig(); now != d.guard.config {
-		return "origin's configuration changed during the step (remote.origin.* or url.*): " + now, nil
+		return vetResult{Kind: vetTripwire, Detail: "origin's configuration changed during the step (remote.origin.* or url.*): " + now}, nil
 	}
-	if why, err := d.vetMain(); why != "" || err != nil {
-		return why, err
+	res, err := d.vetMainResult()
+	if err != nil {
+		return vetResult{}, err
 	}
-	if after.head != before.head && !(d.isAncestor(after.head, d.guard.fresh) && d.isAncestor(before.head, after.head)) {
-		return fmt.Sprintf("the main checkout's HEAD moved from %s to %s, off origin's main", before.head, after.head), nil
+	if after.head != before.head && (d.guard.mark == "" || !(d.isAncestor(before.head, after.head) && d.isAncestor(after.head, d.guard.mark))) {
+		return vetResult{Kind: vetTripwire, Detail: fmt.Sprintf("the main checkout's HEAD moved from %s to %s, off origin's main", before.head, after.head)}, nil
 	}
-	return "", nil
+	if res.Kind != vetOK {
+		return res, nil
+	}
+	return vetResult{}, nil
 }
 
 // layers reads the .models.toml files from dir up, from a main of this run's own fetch: never origin by name, the tracking ref a step can

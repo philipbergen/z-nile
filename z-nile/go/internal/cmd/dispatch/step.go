@@ -572,15 +572,16 @@ func (r *modelRun) start(prompt string) error {
 			return "stop", why, nil
 		}
 		if serving {
-			why, err := r.vetMain()
+			res, err := r.vetMainResult()
 			if err != nil {
 				return "", "", err
 			}
-			if why != "" {
-				r.outcome = dispatch.OutcomeTripwire
-				r.addAttempt(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: dispatch.OutcomeTripwire, Detail: why}, &specCopy)
-				r.warn("dispatch: TRIPWIRE: %s", why)
-				return "stop", why, nil
+			if res.Kind != vetOK {
+				out := res.outcome()
+				r.outcome = out
+				r.addAttempt(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: out, Detail: res.Detail}, &specCopy)
+				r.warn("dispatch: %s: %s", vetLabel(res.Kind), res.Detail)
+				return "stop", res.Detail, nil
 			}
 		}
 		environ, err := r.environ(spec, cfg.Legacy, token, brokerDir, brokerToken, path)
@@ -637,13 +638,13 @@ func (r *modelRun) start(prompt string) error {
 		}
 		if serving {
 			serve()
-			why, err := r.tripwire(before)
+			vres, err := r.tripwire(before)
 			if err != nil {
 				return "", "", err
 			}
-			if why != "" {
-				outcome, detail = dispatch.OutcomeTripwire, why
-				r.warn("dispatch: TRIPWIRE: %s", why)
+			if vres.Kind != vetOK {
+				outcome, detail = vres.outcome(), vres.Detail
+				r.warn("dispatch: %s: %s", vetLabel(vres.Kind), vres.Detail)
 			}
 		}
 		r.outcome = outcome

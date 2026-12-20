@@ -30,7 +30,7 @@ func TestVetMain(t *testing.T) {
 	vet("tracker state", "")
 	code := r.push(map[string]string{"demo/src/m.luau": "return 3\n"})
 	r.push(map[string]string{items + "c0010/notes.md": "y\n"})
-	vet("code below tracker state", "is not tracker state or a pull request's merge into main")
+	vet("code below tracker state", "is not tracker state, a verified watch-net or bind commit, or a pull request's merge into main")
 	vet("a main it did not accept stays refused", "which arrived during this run")
 	r.write(r.gh+"/api", `[{"number":3,"merged_at":"2026-01-05T10:00:00Z","merge_commit_sha":"`+code+`","base":{"ref":"main"}}]`)
 	vet("code GitHub names as a pull request's merge", "")
@@ -50,24 +50,27 @@ func TestVetMain(t *testing.T) {
 func TestTripwire(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		during func(*rig)
-		want   string // "" when the step goes on
+		during   func(*rig)
+		want     string // "" when the step goes on
+		wantCode int
+		wantTag  string
+		wantOut  string
 	}{
-		"nothing":               {func(*rig) {}, ""},
-		"tracker state on main": {func(r *rig) { r.push(map[string]string{items + "c0011/notes.md": "x\n"}) }, ""},
+		"nothing":               {func(*rig) {}, "", 0, "", ""},
+		"tracker state on main": {func(r *rig) { r.push(map[string]string{items + "c0011/notes.md": "x\n"}) }, "", 0, "", ""},
 		"the checkout follows main": {func(r *rig) {
 			r.push(map[string]string{items + "c0011/notes.md": "x\n"})
 			r.git(r.main, "pull", "-q", "--ff-only")
-		}, ""},
-		"an ignored file":                {func(r *rig) { r.write(r.main+"/.cache/x", "x\n") }, ""},
-		"code on main":                   {func(r *rig) { r.push(map[string]string{"demo/src/m.luau": "return 2\n"}) }, "which arrived during this run"},
-		"an edit in the main checkout":   {func(r *rig) { r.write(r.main+"/demo/src/m.luau", "return 2\n") }, "the main checkout changed during the step"},
-		"a new file in it":               {func(r *rig) { r.write(r.main+"/demo/new/m.luau", "return 2\n") }, "demo/new/m.luau"},
-		"its HEAD moved back along main": {func(r *rig) { r.git(r.main, "reset", "-q", "--hard", "HEAD~1") }, "off origin's main"},
-		"a commit in it":                 {func(r *rig) { r.git(r.main, "commit", "-q", "--allow-empty", "-m", "x") }, "off origin's main"},
-		"origin repointed":               {func(r *rig) { r.git(r.main, "remote", "set-url", "origin", r.other) }, "origin's configuration changed"},
-		"a second address to push to":    {func(r *rig) { r.git(r.main, "remote", "set-url", "--add", "--push", "origin", r.other) }, "origin's configuration changed"},
-		"an address rewritten by a url":  {func(r *rig) { r.git(r.main, "config", "url."+r.other+".insteadOf", r.origin) }, "origin's configuration changed"},
+		}, "", 0, "", ""},
+		"an ignored file":                {func(r *rig) { r.write(r.main+"/.cache/x", "x\n") }, "", 0, "", ""},
+		"code on main":                   {func(r *rig) { r.push(map[string]string{"demo/src/m.luau": "return 2\n"}) }, "which arrived during this run", 6, "PAUSED: ", "paused-main"},
+		"an edit in the main checkout":   {func(r *rig) { r.write(r.main+"/demo/src/m.luau", "return 2\n") }, "the main checkout changed during the step", 5, "TRIPWIRE: ", "tripwire"},
+		"a new file in it":               {func(r *rig) { r.write(r.main+"/demo/new/m.luau", "return 2\n") }, "demo/new/m.luau", 5, "TRIPWIRE: ", "tripwire"},
+		"its HEAD moved back along main": {func(r *rig) { r.git(r.main, "reset", "-q", "--hard", "HEAD~1") }, "off origin's main", 5, "TRIPWIRE: ", "tripwire"},
+		"a commit in it":                 {func(r *rig) { r.git(r.main, "commit", "-q", "--allow-empty", "-m", "x") }, "off origin's main", 5, "TRIPWIRE: ", "tripwire"},
+		"origin repointed":               {func(r *rig) { r.git(r.main, "remote", "set-url", "origin", r.other) }, "origin's configuration changed", 5, "TRIPWIRE: ", "tripwire"},
+		"a second address to push to":    {func(r *rig) { r.git(r.main, "remote", "set-url", "--add", "--push", "origin", r.other) }, "origin's configuration changed", 5, "TRIPWIRE: ", "tripwire"},
+		"an address rewritten by a url":  {func(r *rig) { r.git(r.main, "config", "url."+r.other+".insteadOf", r.origin) }, "origin's configuration changed", 5, "TRIPWIRE: ", "tripwire"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -82,12 +85,12 @@ func TestTripwire(t *testing.T) {
 				r.expect(got, 0, "z-design on claude: ok (done)")
 				return
 			}
-			r.expect(got, 5, "TRIPWIRE: ", c.want)
-			if st := r.state("c0010"); st.Outcome != "tripwire" || len(st.History) != 1 || st.History[0].Tokens != 100 {
+			r.expect(got, c.wantCode, c.wantTag, c.want)
+			if st := r.state("c0010"); st.Outcome != c.wantOut || len(st.History) != 1 || st.History[0].Tokens != 100 {
 				t.Errorf("the state: %+v", st)
 			}
 			r.drive = nil
-			r.expect(r.run("c0010", "--cli", "claude"), 5) // every later run of the item stops until a person retries it
+			r.expect(r.run("c0010", "--cli", "claude"), c.wantCode) // every later run of the item stops until a person retries it
 			if len(r.drove) != 1 {
 				t.Errorf("%d steps started", len(r.drove))
 			}
@@ -529,5 +532,92 @@ func TestNestedDispatchSkipsWrappersWithoutLegacyMarker(t *testing.T) {
 	}
 	if stepPath := cli.EnvLookup(req.Env, "PATH"); !strings.Contains(stepPath, sharedBin) || strings.Contains(stepPath, symBin) {
 		t.Errorf("step PATH = %q: must keep sharedBin and strip symBin", stepPath)
+	}
+}
+
+func TestVetMainResultPrefixAdvanceAndLatches(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	d := r.dispatcher()
+	// Initial fetch sets mark.
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("initial vetMainResult = (%+v, %v)", res, err)
+	}
+	before := d.snapshot()
+	// Push one valid tracker commit, pull main to it, then push an unverified external commit.
+	good := r.push(map[string]string{items + "c0010/prefix.md": "ok\n"})
+	r.git(r.main, "pull", "-q", "--ff-only")
+	r.push(map[string]string{"demo/src/external.luau": "return 9\n"})
+
+	// tripwire advances d.guard.mark across good, accepts HEAD at good, and returns vetPausedMain (not vetTripwire).
+	res, err := d.tripwire(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Kind != vetPausedMain {
+		t.Fatalf("tripwire = %+v, want vetPausedMain", res)
+	}
+	if d.guard.mark != good {
+		t.Fatalf("d.guard.mark = %s, want %s", d.guard.mark, good)
+	}
+
+	// Ensure begin() does not overwrite outcomeLost when origin is unreachable.
+	offline := r.origin + ".offline"
+	if err := os.Rename(r.origin, offline); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Rename(offline, r.origin) }()
+	st := &State{ID: "c0010", Dir: r.home("c0010"), Outcome: outcomeLost, Detail: "its dispatcher died mid-step"}
+	code, stopped, err := d.begin(st)
+	if err != nil || !stopped || code != 1 {
+		t.Fatalf("begin(lost) = (%d, %v, %v), want (1, true, nil)", code, stopped, err)
+	}
+	if st.Outcome != outcomeLost || st.Detail != "its dispatcher died mid-step" {
+		t.Fatalf("begin(lost) mutated state: %+v", st)
+	}
+}
+
+func TestVetMainResultAcceptsLiveWatchMapMissChoreAndBrokerRefuses(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, map[string]string{
+		".trackers/next": "issue 655 copper-walrus\nraft 330 copper-walrus\n",
+	})
+	d := r.dispatcher()
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("initial vetMainResult = (%+v, %v)", res, err)
+	}
+	stubMapMiss := "#!/usr/bin/env bash\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd -P)\"\nsource \"$(git -C \"$HERE\" rev-parse --show-toplevel)/z-nile/lib/ac.sh\"\ncheck \"AC1: every watch file is sound\" \"$ZN_ROOT/zn\" watch-check\nfinish\n"
+	choreDoc := "---\nid: c0655\ntype: chore\ntitle: Watch map missed source files\nslug: watch-map-miss\nraft: \ndepends_on: []\ntributary: gate\nemergent: false\ndesign: draft\ncreated: 2026-12-19\nstatus: backlog\n---\n\n# c0655: Watch map missed source files\n"
+	r.git(r.other, "fetch", "-q", "origin", "main")
+	r.git(r.other, "checkout", "-q", "-B", "wn-live", "FETCH_HEAD")
+	write := func(rel, content string, mode os.FileMode) {
+		full := filepath.Join(r.other, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(full, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(".trackers/next", "issue 656 copper-walrus\nraft 330 copper-walrus\n", 0o644)
+	write("z-nile/tests/tooling/run-guard-relaunch.watch.txt", "z-nile/lib/x.sh\n", 0o644)
+	write(items+"c0655/c0655.md", choreDoc, 0o644)
+	write(items+"c0655/check.sh", stubMapMiss, 0o755)
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "watch-net: extend the map for a missed failure")
+	sha := r.git(r.other, "rev-parse", "HEAD")
+
+	// Broker still refuses the live watch-net repair commit.
+	r.git(r.main, "fetch", "-q", r.other, sha)
+	if okPush, said := d.brokerPush(sha); okPush || !strings.Contains(said, "pushes only tracker state to main") {
+		t.Fatalf("brokerPush = (%v, %q), want refusal", okPush, said)
+	}
+	// vetMainResult accepts it once it arrives on origin/main.
+	r.git(r.other, "push", "-q", "origin", "HEAD:main")
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("vetMainResult(live watch-map-miss) = (%+v, %v), want vetOK", res, err)
 	}
 }

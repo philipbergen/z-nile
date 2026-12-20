@@ -204,8 +204,8 @@ func (d *dispatcher) chain(st *State, id string, opts options) (int, error) {
 	if err := d.choose(opts); err != nil {
 		return 0, err
 	}
-	// a one-step run's outcome is not the chain's; a tripped wire or a lost step stops every run until a person retries it
-	if st.Mode != modeChain && st.Outcome != dispatch.OutcomeTripwire && st.Outcome != outcomeLost {
+	// a one-step run's outcome is not the chain's; a tripped wire, paused main or a lost step stops every run until a person retries it
+	if st.Mode != modeChain && st.Outcome != dispatch.OutcomeTripwire && st.Outcome != dispatch.OutcomePausedMain && st.Outcome != outcomeLost {
 		st.Outcome = ""
 	}
 	st.Mode = modeChain

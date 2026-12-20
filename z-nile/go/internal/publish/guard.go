@@ -316,9 +316,10 @@ func RewriteCheckPaths(text string, dirs map[string]string) string {
 	return out.String()
 }
 
-type counters struct {
-	issue int
-	raft  int
+// Counters holds the parsed issue and raft counter values from .trackers/next or a legacy counter file.
+type Counters struct {
+	Issue int
+	Raft  int
 }
 
 func parseCounterLine(line, name string) (int, bool) {
@@ -336,37 +337,42 @@ func parseCounterLine(line, name string) (int, bool) {
 	return n, true
 }
 
-func parseCounters(text string) (counters, bool) {
+// ParseCounters parses a two-line counter file ("issue <n> <phrase>\nraft <n> <phrase>").
+func ParseCounters(text string) (Counters, bool) {
 	if strings.Contains(text, "\r") {
-		return counters{}, false
+		return Counters{}, false
 	}
 	body := strings.TrimSuffix(text, "\n")
 	lines := strings.Split(body, "\n")
 	if len(lines) != 2 {
-		return counters{}, false
+		return Counters{}, false
 	}
 	issue, okI := parseCounterLine(lines[0], "issue")
 	raft, okR := parseCounterLine(lines[1], "raft")
 	if !okI || !okR {
-		return counters{}, false
+		return Counters{}, false
 	}
-	return counters{issue: issue, raft: raft}, true
+	return Counters{Issue: issue, Raft: raft}, true
+}
+
+func parseCounters(text string) (Counters, bool) {
+	return ParseCounters(text)
 }
 
 // ValidateCounterRaise validates counter syntax and ensures published counters never decrease.
 func ValidateCounterRaise(existing string, hasExisting bool, content string) error {
-	next, ok := parseCounters(content)
+	next, ok := ParseCounters(content)
 	if !ok {
 		return errors.New("counter is not two valid lines (issue <n> <phrase>, raft <n> <phrase>)")
 	}
 	if !hasExisting {
 		return nil
 	}
-	prev, ok := parseCounters(existing)
+	prev, ok := ParseCounters(existing)
 	if !ok {
 		return errors.New("counter on origin/main does not parse; fix it by pull request")
 	}
-	if next.issue < prev.issue || next.raft < prev.raft {
+	if next.Issue < prev.Issue || next.Raft < prev.Raft {
 		return errors.New("a published counter may only go up")
 	}
 	return nil
