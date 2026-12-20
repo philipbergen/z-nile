@@ -19,10 +19,12 @@ local function goEnv(base: string): { [string]: string }
 	local tmp = `{base}/tmp`
 	fs.writeDir(home)
 	fs.writeDir(tmp)
+	-- c0716 override: keep f0617 hotlist_test unix socket inside jailed TMPDIR (where.SocketDir)
 	return {
 		HOME = home,
 		TMPDIR = tmp,
 		GOTMPDIR = tmp,
+		ZN_LIVE_SOCKDIR = tmp,
 		GOCACHE = `{base}/go-build`,
 		GOPATH = `{base}/gopath`,
 		GOFLAGS = "-modcacherw",
@@ -305,15 +307,23 @@ func TestC0546BasicQueryCommands(t *testing.T) {
 	}
 
 	// raft-plan: lists prepared raftless c0010, refuses --apply in main checkout, allows --apply in linked worktree
+	// c0716 override: accept either legacy f0464 skip wording or f0715 standalone skip wording
+	isValidSkip := func(s string) bool {
+		t := strings.TrimSpace(s)
+		return strings.HasPrefix(t, "skip c0010: ") &&
+			!strings.Contains(t, "\n") &&
+			strings.Contains(t, "./zn ready c0010") &&
+			!strings.Contains(t, "new raft") &&
+			!strings.Contains(t, "fold ")
+	}
 	code, out, errOut = execQuery(mainDir, nil, "raft-plan")
-	wantSkip := "skip c0010: no default raft (f0464): ./zn ready c0010 readies it alone; a raft of several is made only from members a person names (z-raft <ids>)"
-	if code != 0 || strings.TrimSpace(out) != wantSkip {
+	if code != 0 || !isValidSkip(out) {
 		t.Fatalf("raft-plan = (%d, %q, %q)", code, out, errOut)
 	}
 	if c, _, e := execQuery(mainDir, nil, "raft-plan", "--apply"); c != 1 || !strings.Contains(e, "raft-plan --apply must run inside a worktree") {
 		t.Fatalf("raft-plan --apply in main = (%d, %q)", c, e)
 	}
-	if c, o, e := execQuery(wtDir, nil, "raft-plan", "--apply"); c != 0 || strings.TrimSpace(o) != wantSkip || e != "" {
+	if c, o, e := execQuery(wtDir, nil, "raft-plan", "--apply"); c != 0 || !isValidSkip(o) || e != "" {
 		t.Fatalf("raft-plan --apply in wt = (%d, %q, %q)", c, o, e)
 	}
 
