@@ -1,0 +1,78 @@
+#!/bin/sh
+# the run's mktemp: with no template, into the run's own TMPDIR (macOS mktemp ignores TMPDIR without a template)
+f=""
+p=""
+has_t=0
+has_p=0
+has_tpl=0
+args_left=$#
+while [ "$args_left" -gt 0 ]; do
+	a="$1"
+	shift
+	args_left=$((args_left - 1))
+	case "$a" in
+	--)
+		if [ "$args_left" -gt 0 ]; then
+			has_tpl=1
+		fi
+		exec /usr/bin/mktemp $f ${p:+-t "$p"} -- "$@"
+		;;
+	-d | -q | -u) f="$f $a" ;;
+	-t)
+		has_t=1
+		if [ "$args_left" -gt 0 ]; then
+			p="$1"
+			shift
+			args_left=$((args_left - 1))
+		fi
+		;;
+	-p)
+		has_p=1
+		if [ "$args_left" -gt 0 ]; then
+			dir="$1"
+			shift
+			args_left=$((args_left - 1))
+			exec /usr/bin/mktemp $f -p "$dir" "$@"
+		fi
+		;;
+	-*)
+		case "$a" in
+		*t)
+			rest="${a%?}"
+			case "$rest" in
+			-[dqu]*)
+				f="$f $rest"
+				has_t=1
+				if [ "$args_left" -gt 0 ]; then
+					p="$1"
+					shift
+					args_left=$((args_left - 1))
+				fi
+				;;
+			*) exec /usr/bin/mktemp "$a" "$@" ;;
+			esac
+			;;
+		-[dqu][dqu]*) f="$f $a" ;;
+		*) exec /usr/bin/mktemp "$a" "$@" ;;
+		esac
+		;;
+	*)
+		has_tpl=1
+		exec /usr/bin/mktemp $f "$a" "$@"
+		;;
+	esac
+done
+if [ "$has_p" -eq 0 ] && [ "$has_tpl" -eq 0 ]; then
+	if [ -z "${TMPDIR:-}" ] || [ ! -d "$TMPDIR" ]; then
+		echo "mktemp: TMPDIR is unset or not a folder; falling back to system temp" >&2
+		exec /usr/bin/mktemp $f ${p:+-t "$p"}
+	fi
+	tdir="${TMPDIR%/}"
+	case "$tdir" in
+	*/.cache/.tmp | */.cache/.tmp/*) ;;
+	*) echo "mktemp: TMPDIR ($tdir) is not under a .cache/.tmp folder" >&2 ;;
+	esac
+	[ -n "$p" ] || p="tmp"
+	exec /usr/bin/mktemp $f "$tdir/$p.XXXXXXXXXX"
+fi
+exec /usr/bin/mktemp $f ${p:+-t "$p"}

@@ -1,0 +1,5 @@
+raft: R0359
+main: 52e59da0a7215a1de72d8280337b97c1f4db5a04
+tree: 3b6fb3674c108064d107adb10d6db62d6cf6f0afd1e3d05d0f8c7500eb3806f5
+gate: affected
+when: 2026-12-20T17:50:03Z

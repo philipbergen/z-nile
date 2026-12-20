@@ -27,11 +27,14 @@ par_abort() { # Ctrl-C or TERM: stop the stages and remove the buffers
   exit 130
 }
 
+# shellcheck source=tmp.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/tmp.sh"
+
 par_start() {
   local label=$1 i
   shift
   if [[ -z $PAR_DIR ]]; then
-    PAR_DIR=$(mktemp -d "${TMPDIR:-/tmp}/par.XXXXXX")
+    PAR_DIR=$(pickman_tmp_new par)
     trap par_abort INT TERM
   fi
   i=$PAR_N

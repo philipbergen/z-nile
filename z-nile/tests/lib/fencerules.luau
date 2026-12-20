@@ -300,6 +300,20 @@ ALLOWED[`z-nile/tests/acceptance/{C0611}/hooks-routing.spec.luau`] = {
 	PICKMAN_TEST_FENCE = "clears or sets the marker for one hook or zn child process against a .cache fixture, never for git or a run (c0611)",
 	PICKMAN_FENCE_ = "clears or sets PICKMAN_FENCE_SPECS for one hook or zn child process against a .cache fixture, never for git or a run (c0611)",
 }
+-- c0194: its promoted acceptance specs assert the exact fence/jail env vars and sandbox-exec profile
+local C0194 = renamed.id("c0194")
+ALLOWED[`z-nile/tests/acceptance/{C0194}/runner.spec.luau`] = {
+	PICKMAN_TEST_FENCE = "clears the marker so a copied runner acts as a top-level run in a .cache fixture (c0194)",
+	["sandbox-exec"] = "checks PICKMAN_TEST_JAIL and emits/asserts the spec jail profile (c0194)",
+}
+ALLOWED[`z-nile/tests/acceptance/{C0194}/docs.spec.luau`] = {
+	PICKMAN_FENCE_ = "asserts Merging keeps PICKMAN_FENCE_REAL_GIT in zz-rules (c0194)",
+}
+ALLOWED[`z-nile/tests/acceptance/{C0194}/tmp.spec.luau`] = {
+	GIT_CEILING_DIRECTORIES = "passes a test ceiling to a stand-in sandbox-exec in `zn tmp jail` (c0194)",
+	PICKMAN_FENCE_ = "passes a test real-git path to a stand-in sandbox-exec in `zn tmp jail` (c0194)",
+	["sandbox-exec"] = "installs a stand-in sandbox-exec in a .cache fixture to test `zn tmp jail` (c0194)",
+}
 fencerules.ALLOWED = ALLOWED
 
 -- The exempt files for a registry whose project roots are `roots`: the guards' own files, and c0640's fence specs and

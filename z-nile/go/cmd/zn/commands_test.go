@@ -14,7 +14,7 @@ import (
 var decoyCalls string
 
 // utilities are the commands run answers before the front door, in the caller's folder.
-var utilities = []string{"app", "hook", "init", "install", "live", "replace-file", "run", "upgrade", "version", "wrap"}
+var utilities = []string{"app", "hook", "init", "install", "live", "replace-file", "run", "tmp", "upgrade", "version", "wrap"}
 
 // dispatches says run has a Go runner for the command.
 func dispatches(name string) bool {
@@ -26,8 +26,8 @@ func dispatches(name string) bool {
 // and no Perl started; replace-file --help writes nothing and wrap with no tool exits 2.
 func TestNativeGoCommands(t *testing.T) {
 	t.Parallel()
-	if len(nativeGoCommands) != 90 { // f0618: stage, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval
-		t.Errorf("nativeGoCommands has %d commands, want 90", len(nativeGoCommands))
+	if len(nativeGoCommands) != 91 { // f0618: stage, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval, c0194: tmp
+		t.Errorf("nativeGoCommands has %d commands, want 91", len(nativeGoCommands))
 	}
 	for i, name := range nativeGoCommands {
 		if name == "" {

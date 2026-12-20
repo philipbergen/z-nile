@@ -24,13 +24,27 @@ function fixture.physical(path: string): string?
 	return trim(r.stdout)
 end
 
+-- Pure: whether `physical` path lies under `<root>/.cache/` and NOT under `<root>/.cache/.tmp/`.
+function fixture.zone(physical: string, root: string): boolean
+	local cache = `{root}/.cache/`
+	if string.sub(physical .. "/", 1, #cache) ~= cache then
+		return false
+	end
+	local tmp = `{root}/.cache/.tmp/`
+	if string.sub(physical .. "/", 1, #tmp) == tmp then
+		return false
+	end
+	return true
+end
+
 -- Raises unless `dir` is a fixture repository: under this run's .cache folder (the spec runs at the checkout's root),
--- and the top of its own worktree (or a bare repository's own git directory).
+-- not under .cache/.tmp, and the top of its own worktree (or a bare repository's own git directory).
 function fixture.check(dir: string)
 	local here = fixture.physical(dir)
-	local cache = `{fixture.physical(".") or "?"}/.cache/`
+	local root = fixture.physical(".") or "?"
+	local cache = `{root}/.cache/`
 	local fail = `refusing to run in {dir}: it is not a fixture repository under {cache}`
-	if not here or string.sub(here .. "/", 1, #cache) ~= cache then
+	if not here or not fixture.zone(here, root) then
 		error(fail, 3)
 	end
 	local top = process.exec("git", { "rev-parse", "--show-toplevel" }, { cwd = here })

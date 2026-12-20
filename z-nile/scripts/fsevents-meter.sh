@@ -103,7 +103,9 @@ cpu() {
     printf "%.2f\n", s + d * 86400 }'
 }
 
-work="$(mktemp -d "${TMPDIR:-/tmp}/fsevents-meter.XXXXXX")" || exit 67
+# shellcheck source=../lib/tmp.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/lib/tmp.sh"
+work="$(pickman_tmp_new fsevents-meter)" || exit 67
 hpid=""
 cpid=""
 # The command runs as the leader of a process group of its own (set -m), so its children, which may outlive it, are in that

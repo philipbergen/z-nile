@@ -177,6 +177,8 @@ picked() { # picked <name>: is the project in this run?
 
 [[ -n $plan ]] || ./zn reap --auto || true
 source z-nile/lib/par.sh
+source z-nile/lib/tmp.sh
+pickman_tmp_sweep "$(pwd -P)"
 # f0578: the app page's node checks, a stage of their own, so they hold whatever the Luau specs do (c0581 can suspend those).
 # Each reads z-nile/app and writes nothing. The stage is wanted when the home has the app and any of the five files: a fixture
 # copy of the tooling copies none of them, so a fixture gate has no such stage; a home with the app and only some of them fails,
@@ -488,11 +490,12 @@ find .cache -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +
 zn_stamp_no_index .cache || exit 1
 pickman_fence_all "$(pwd -P)" strict || exit 1
 if [[ ${#srcs[@]} -gt 0 && ( ! -s $defs || -L $defs ) ]]; then
-  t=$(mktemp "${TMPDIR:-/tmp}/globalTypes.XXXXXX")
+  tdir=$(pickman_tmp_new globaltypes) || exit 1
+  t="$tdir/globalTypes.d.luau"
   curl -fsSL -o "$t" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.None.d.luau ||
-    { rm -f "$t"; echo "check.sh: could not download the Luau global types (globalTypes.d.luau)" >&2; exit 1; }
-  ./zn replace-file "$defs" "$t" || { rm -f "$t"; exit 1; }
-  rm -f "$t"
+    { rm -rf "$tdir"; echo "check.sh: could not download the Luau global types (globalTypes.d.luau)" >&2; exit 1; }
+  ./zn replace-file "$defs" "$t" || { rm -rf "$tdir"; exit 1; }
+  rm -rf "$tdir"
 fi
 # The gate's tracker stages, between its static stages and its specs: watch-check (every watch file names a path and
 # parses) and reach-check (no legacy engine Luau, lib Perl or Lune packaging came back, c0524). watch-check reads
@@ -534,7 +537,7 @@ build_place() { # $1 the output file, then the build command. rojo writes throug
   # so it builds in a fresh folder outside and the result is renamed in (./zn replace-file); the folder always goes
   local out=$1 d rc
   shift
-  d=$(mktemp -d "${TMPDIR:-/tmp}/check-build.XXXXXX") || return 1
+  d=$(pickman_tmp_new check-build) || return 1
   "$@" -o "$d/$(basename "$out")" && ./zn replace-file "$out" "$d/$(basename "$out")"
   rc=$?
   rm -rf "$d"

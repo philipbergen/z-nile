@@ -263,12 +263,29 @@ return t.spec("repository fence", function(it)
 		if process.exec("touch", { "-c", "-r", `{here}/.cache`, `{here}/.cache` }).ok then
 			table.insert(escaped, "the .cache entry itself")
 		end
-		-- the run's TMPDIR lies outside the checkout, and a plain `mktemp -d` lands in it
+		-- the run's TMPDIR is a fresh pickman-run.* under this home's .cache/.tmp (or pooled zp-*/w-*/pickman-run.*),
+		-- and a plain `mktemp -d` lands in it; the rest of .cache/.tmp is closed to the specs (c0194)
 		local tmp = env.TMPDIR or ""
-		t.expect(tmp ~= "" and string.sub(tmp .. "/", 1, #here + 1) ~= here .. "/").toBe(true)
+		local escHere = string.gsub(here, "%p", "%%%0")
+		t.expect(
+			string.match(tmp, `^{escHere}/%.cache/%.tmp/pickman%-run%.[%w]+$`) ~= nil
+				or string.match(
+						tmp,
+						`^{escHere}/%.cache/%.tmp/zp%-[0-9a-f]+/w%-[0-9]+/pickman%-run%.[%w]+$`
+					)
+					~= nil
+		).toBe(true)
 		local made = trim(process.exec("mktemp", { "-d" }).stdout)
 		t.expect(made ~= "" and string.sub(made, 1, #tmp) == tmp).toBe(true)
 		pcall(fs.removeDir, made)
+		local tmpTop = `{here}/.cache/.tmp`
+		if pcall(fs.writeFile, `{tmpTop}/pickman-jail-probe-{tag}`, "") then
+			pcall(fs.removeFile, `{tmpTop}/pickman-jail-probe-{tag}`)
+			table.insert(escaped, "a sibling file in .cache/.tmp")
+		end
+		if process.exec("touch", { "-c", "-r", tmpTop, tmpTop }).ok then
+			table.insert(escaped, "the .cache/.tmp entry itself")
+		end
 		-- the shared temp folder: programs outside the jail run and copy files from it (review 003 F1)
 		local shared = `/private/tmp/pickman-jail-probe-{tag}`
 		if pcall(fs.writeFile, shared, "") then

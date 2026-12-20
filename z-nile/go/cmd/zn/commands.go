@@ -76,6 +76,7 @@ var nativeGoCommands = []string{
 	"stop",
 	"sync",
 	"taste",
+	"tmp",
 	"trace",
 	"unfold",
 	"upgrade",

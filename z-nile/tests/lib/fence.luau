@@ -575,7 +575,119 @@ local function daemonSocketDirs(): { string }
 	return dirs
 end
 
-local function profile(cache: string, runTemp: string): string
+export type TmpSource = { path: string, ownHome: boolean, fixture: boolean }
+export type TmpFolder = {
+	path: string,
+	writable: boolean,
+	entries: { string },
+	ownHome: boolean,
+	fixture: boolean,
+}
+
+local function nearestTmpRoot(p: string?): string?
+	if not p or p == "" then
+		return nil
+	end
+	local clean = string.gsub(p, "/+$", "")
+	local last: string? = nil
+	local i = 1
+	while true do
+		local at = string.find(clean, "/.cache/.tmp", i, true)
+		if not at then
+			break
+		end
+		local after = string.sub(clean, at + 12, at + 12)
+		if after == "" or after == "/" then
+			last = string.sub(clean, 1, at + 11)
+		end
+		i = at + 12
+	end
+	return last
+end
+
+-- Pure: which .cache/.tmp folders an outer-sandbox probe must inspect (each once, first wins).
+function fence.tmpFolders(
+	here: string,
+	top: string,
+	main: string,
+	tmpdir: string?,
+	ceilings: string
+): { TmpSource }
+	local caches: { string } = {}
+	for entry in string.gmatch(ceilings or "", "[^:]+") do
+		if string.sub(entry, -7) == "/.cache" then
+			table.insert(caches, entry)
+		end
+	end
+	local function isFixture(p: string): boolean
+		for _, c in caches do
+			if p == c or string.sub(p, 1, #c + 1) == c .. "/" then
+				return true
+			end
+		end
+		return false
+	end
+	local out: { TmpSource } = {}
+	local seen: { [string]: boolean } = {}
+	local function add(p: string?, ownHome: boolean)
+		if not p or p == "" then
+			return
+		end
+		local norm = string.gsub(p, "/+$", "")
+		if norm == "" or seen[norm] then
+			return
+		end
+		seen[norm] = true
+		table.insert(out, { path = norm, ownHome = ownHome, fixture = isFixture(norm) })
+	end
+	add(`{here}/.cache/.tmp`, true)
+	add(`{top}/.cache/.tmp`, false)
+	add(`{main}/.cache/.tmp`, false)
+	add(nearestTmpRoot(tmpdir), false)
+	return out
+end
+
+-- Pure: which .cache/.tmp folders are open to specs in an outer sandbox.
+function fence.tmpLeaks(folders: { TmpFolder }): { string }
+	local leaks: { string } = {}
+	for _, f in folders do
+		if f.fixture or not f.writable then
+			continue
+		end
+		if f.ownHome then
+			local bad = false
+			for _, name in f.entries do
+				local isDot = string.sub(name, 1, 1) == "."
+				local isRun = string.sub(name, 1, 12) == "pickman-run."
+				local isPool = string.match(name, "^zp%-[0-9a-f]+$") ~= nil
+				if not isDot and not isRun and not isPool then
+					bad = true
+					break
+				end
+			end
+			if bad then
+				table.insert(leaks, `another temporary tree in {f.path}`)
+			end
+		else
+			table.insert(leaks, `{f.path} is open to the specs`)
+		end
+	end
+	return leaks
+end
+
+-- Pure: whether a direct child of this home's .cache/.tmp may be cleared at run start.
+function fence.clearable(name: string, isLink: boolean, holds: boolean): boolean
+	return not isLink and not holds and string.sub(name, 1, 12) == "pickman-run."
+end
+
+-- Pure: the exact macOS sandbox-exec profile for specs.
+-- Allows /dev, this checkout's .cache minus .cache/.tmp, and the run's own folder in that order (later rules win).
+function fence.profileFor(
+	cache: string,
+	cacheResolved: string,
+	runTemp: string,
+	runTempResolved: string
+): string
 	local rules = {
 		"(version 1)",
 		"(allow default)",
@@ -584,13 +696,16 @@ local function profile(cache: string, runTemp: string): string
 		'(deny file-write* (subpath "/"))',
 		'(allow file-write* (subpath "/dev"))',
 	}
-	for _, dir in { cache, resolved(cache) } do
+	for _, dir in { cache, cacheResolved } do
 		table.insert(rules, `(allow file-write* (subpath "{dir}"))`)
 	end
-	for _, dir in { runTemp, resolved(runTemp) } do
+	for _, dir in { cache, cacheResolved } do
+		table.insert(rules, `(deny file-write* (subpath "{dir}/.tmp"))`)
+	end
+	for _, dir in { runTemp, runTempResolved } do
 		table.insert(rules, `(allow file-write* (subpath "{dir}"))`)
 	end
-	for _, dir in { cache, resolved(cache) } do
+	for _, dir in { cache, cacheResolved } do
 		table.insert(rules, `(deny file-write* (literal "{dir}"))`) -- later rules win
 		-- no symlink at the top of .cache, made or renamed there: unjailed writers (the gate's rojo build, the
 		-- tracker's focus and claim files, the board) would write through it into the repository (review 005 F1)
@@ -613,6 +728,92 @@ local function profile(cache: string, runTemp: string): string
 	table.insert(rules, "(allow signal (target same-sandbox))")
 	return table.concat(rules, "")
 end
+
+local function profile(cache: string, runTemp: string): string
+	return fence.profileFor(cache, resolved(cache), runTemp, resolved(runTemp))
+end
+
+-- Exact text of z-nile/shim/mktemp (embedded so fixtures copying tests/lib stay self-contained; shim.spec pins equality).
+fence.MKTEMP_SHIM = table.concat({
+	"#!/bin/sh\n",
+	"# the run's mktemp: with no template, into the run's own TMPDIR (macOS mktemp ignores TMPDIR without a template)\n",
+	'f=""\n',
+	'p=""\n',
+	"has_t=0\n",
+	"has_p=0\n",
+	"has_tpl=0\n",
+	"args_left=$#\n",
+	'while [ "$args_left" -gt 0 ]; do\n',
+	'\ta="$1"\n',
+	"\tshift\n",
+	"\targs_left=$((args_left - 1))\n",
+	'\tcase "$a" in\n',
+	"\t--)\n",
+	'\t\tif [ "$args_left" -gt 0 ]; then\n',
+	"\t\t\thas_tpl=1\n",
+	"\t\tfi\n",
+	'\t\texec /usr/bin/mktemp $f ${p:+-t "$p"} -- "$@"\n',
+	"\t\t;;\n",
+	'\t-d | -q | -u) f="$f $a" ;;\n',
+	"\t-t)\n",
+	"\t\thas_t=1\n",
+	'\t\tif [ "$args_left" -gt 0 ]; then\n',
+	'\t\t\tp="$1"\n',
+	"\t\t\tshift\n",
+	"\t\t\targs_left=$((args_left - 1))\n",
+	"\t\tfi\n",
+	"\t\t;;\n",
+	"\t-p)\n",
+	"\t\thas_p=1\n",
+	'\t\tif [ "$args_left" -gt 0 ]; then\n',
+	'\t\t\tdir="$1"\n',
+	"\t\t\tshift\n",
+	"\t\t\targs_left=$((args_left - 1))\n",
+	'\t\t\texec /usr/bin/mktemp $f -p "$dir" "$@"\n',
+	"\t\tfi\n",
+	"\t\t;;\n",
+	"\t-*)\n",
+	'\t\tcase "$a" in\n',
+	"\t\t*t)\n",
+	'\t\t\trest="${a%?}"\n',
+	'\t\t\tcase "$rest" in\n',
+	"\t\t\t-[dqu]*)\n",
+	'\t\t\t\tf="$f $rest"\n',
+	"\t\t\t\thas_t=1\n",
+	'\t\t\t\tif [ "$args_left" -gt 0 ]; then\n',
+	'\t\t\t\t\tp="$1"\n',
+	"\t\t\t\t\tshift\n",
+	"\t\t\t\t\targs_left=$((args_left - 1))\n",
+	"\t\t\t\tfi\n",
+	"\t\t\t\t;;\n",
+	'\t\t\t*) exec /usr/bin/mktemp "$a" "$@" ;;\n',
+	"\t\t\tesac\n",
+	"\t\t\t;;\n",
+	'\t\t-[dqu][dqu]*) f="$f $a" ;;\n',
+	'\t\t*) exec /usr/bin/mktemp "$a" "$@" ;;\n',
+	"\t\tesac\n",
+	"\t\t;;\n",
+	"\t*)\n",
+	"\t\thas_tpl=1\n",
+	'\t\texec /usr/bin/mktemp $f "$a" "$@"\n',
+	"\t\t;;\n",
+	"\tesac\n",
+	"done\n",
+	'if [ "$has_p" -eq 0 ] && [ "$has_tpl" -eq 0 ]; then\n',
+	'\tif [ -z "${TMPDIR:-}" ] || [ ! -d "$TMPDIR" ]; then\n',
+	'\t\techo "mktemp: TMPDIR is unset or not a folder; falling back to system temp" >&2\n',
+	'\t\texec /usr/bin/mktemp $f ${p:+-t "$p"}\n',
+	"\tfi\n",
+	'\ttdir="${TMPDIR%/}"\n',
+	'\tcase "$tdir" in\n',
+	"\t*/.cache/.tmp | */.cache/.tmp/*) ;;\n",
+	'\t*) echo "mktemp: TMPDIR ($tdir) is not under a .cache/.tmp folder" >&2 ;;\n',
+	"\tesac\n",
+	'\t[ -n "$p" ] || p="tmp"\n',
+	'\texec /usr/bin/mktemp $f "$tdir/$p.XXXXXXXXXX"\n',
+	"fi\n",
+	'exec /usr/bin/mktemp $f ${p:+-t "$p"}\n',
+})
 
 -- Which protected paths this process can write: harmless probe files, removed at once.
 local function writable(here: string): { string }
@@ -821,6 +1022,40 @@ local function jail(here: string, cache: string, runTemp: string): ({ string }, 
 		else "sandbox-exec is missing"
 	local open = writable(here)
 	local leaks = escapes(here)
+	-- c0194: check every .cache/.tmp folder of this checkout, main checkout, and TMPDIR
+	local top = git({ "rev-parse", "--show-toplevel" }) or here
+	local common = git({ "rev-parse", "--path-format=absolute", "--git-common-dir" }) or ""
+	local mainCo = if common ~= "" then (string.gsub(common, "/%.git$", "")) else top
+	local probedFolders: { TmpFolder } = {}
+	for _, src in
+		fence.tmpFolders(here, top, mainCo, process.env.TMPDIR, process.env.GIT_CEILING_DIRECTORIES or "")
+	do
+		if fs.isDir(src.path) then
+			local probe = `{src.path}/.pickman-jail-probe-{myPid()}`
+			local isW = false
+			if pcall(fs.writeFile, probe, "") then
+				pcall(fs.removeFile, probe)
+				isW = true
+			end
+			local entries: { string } = {}
+			if isW then
+				local okR, list = pcall(fs.readDir, src.path)
+				if okR and list then
+					entries = list
+				end
+			end
+			table.insert(probedFolders, {
+				path = src.path,
+				writable = isW,
+				entries = entries,
+				ownHome = src.ownHome,
+				fixture = src.fixture,
+			})
+		end
+	end
+	for _, msg in fence.tmpLeaks(probedFolders) do
+		table.insert(leaks, msg)
+	end
 	-- an outer sandbox must also refuse a symlink at the top of .cache (unjailed writers would follow one)
 	local verdict, detail = fence.linkProbe(cache)
 	if verdict == "error" then
@@ -1059,8 +1294,63 @@ local function resolveScratchBase(here: string): string
 		end
 		return tmpDir
 	end
-	local base = (string.gsub(process.env.TMPDIR or "", "/+$", ""))
-	return if base == "" then "/tmp" else base
+	-- Default (c0194): <here>/.cache/.tmp, link-checked and stamped with .metadata_never_index.
+	local cache = `{here}/.cache`
+	if process.exec("test", { "-L", cache }).ok or fs.isFile(cache) then
+		stdio.ewrite(`{cache} is not a plain folder (a symlink or a file); refusing. Stop and report this.\n`)
+		process.exit(1)
+	end
+	fs.writeDir(cache)
+	local tmpDir = `{cache}/.tmp`
+	if process.exec("test", { "-L", tmpDir }).ok or fs.isFile(tmpDir) then
+		stdio.ewrite(
+			`{tmpDir} is not a plain folder (a symlink or a file); refusing. Stop and report this.\n`
+		)
+		process.exit(1)
+	end
+	fs.writeDir(tmpDir)
+	local marker = `{tmpDir}/.metadata_never_index`
+	if not process.exec("test", { "-L", marker }).ok and not fs.isDir(marker) and not fs.isFile(marker) then
+		pcall(fs.writeFile, marker, "")
+	end
+	return tmpDir
+end
+
+-- Clears unowned pickman-run.* folders in tmpDir (c0194).
+local function clearUnownedRuns(tmpDir: string)
+	if not fs.isDir(tmpDir) then
+		return
+	end
+	local okR, names = pcall(fs.readDir, tmpDir)
+	if not okR or not names then
+		return
+	end
+	for _, name in names do
+		if string.sub(name, 1, 12) == "pickman-run." then
+			local full = `{tmpDir}/{name}`
+			local isLink = process.exec("test", { "-L", full }).ok
+			local holds = false
+			if not isLink then
+				local okO, rec = pcall(fs.readFile, `{full}/.pickman-owner`)
+				if okO and rec then
+					local pid, recStart = string.match(rec, "^(%d+)\t([^\r\n]*)")
+					if pid then
+						if alive(pid) then
+							local ls = fence.startOf(pid)
+							if ls == nil or recStart == "" or recStart == "?" then
+								holds = true
+							else
+								holds = (ls == recStart)
+							end
+						end
+					end
+				end
+			end
+			if fence.clearable(name, isLink, holds) then
+				process.exec("rm", { "-rf", full })
+			end
+		end
+	end
 end
 
 -- Runs the exact host jail / outer-sandbox safety probe of `fence.enter()` and returns the live `jailMode` string
@@ -1154,6 +1444,18 @@ function fence.enter()
 	if process.os == "macos" and testpool then
 		local envMap = currentEnvTable()
 		local bin = testpool.findBinary(ROOT, envMap, false)
+		if bin ~= nil and (envMap.ZN_LIVE_BIN == nil or envMap.ZN_LIVE_BIN == "") then
+			-- Before c0194 lands on main, main's znlive pool lacks the .tmp deny rule and scratch base;
+			-- fall back to the direct sandbox-exec path until main has c0194's profile.go.
+			local mainRoot = string.match(bin, "^(.*)/[^/]+/bin/znlive$")
+			if mainRoot and mainRoot ~= "" then
+				local okProf, profText =
+					pcall(fs.readFile, `{mainRoot}/z-nile/go/internal/testpool/profile.go`)
+				if not okProf or string.find(profText, "/.tmp", 1, true) == nil then
+					bin = nil
+				end
+			end
+		end
 		if bin ~= nil and not isOuterConfined() then
 			local lock = `{cache}/tests-run.lock`
 			takeLock(lock)
@@ -1246,19 +1548,15 @@ function fence.enter()
 	end
 	local runTemp = resolved((string.gsub(made.stdout, "%s+$", "")))
 	local me = myPid()
+	local myStart = fence.startOf(me)
+	writeWhole(`{runTemp}/.pickman-owner`, `{me}\t{myStart or "?"}\n`, me)
 	if scratch then
-		scratch.writeOwner(runTemp, me, fence.startOf(me))
+		scratch.writeOwner(runTemp, me, myStart)
 	end
 	if process.os == "macos" then
 		-- macOS mktemp ignores TMPDIR without a template and uses the user temp folder, which the jail closes
 		fs.writeDir(`{runTemp}/bin`)
-		fs.writeFile(
-			`{runTemp}/bin/mktemp`,
-			"#!/bin/sh\n# the run's mktemp: with no template, into the run's own TMPDIR (the jail closes the user temp folder)\n"
-				.. "f=; p=tmp\n"
-				.. 'while [ $# -gt 0 ]; do case $1 in -t) p=$2; shift 2 ;; -*) f="$f $1"; shift ;; *) exec /usr/bin/mktemp $f "$@" ;; esac; done\n'
-				.. 'exec /usr/bin/mktemp $f "$TMPDIR/$p.XXXXXXXXXX"\n'
-		)
+		fs.writeFile(`{runTemp}/bin/mktemp`, fence.MKTEMP_SHIM)
 		process.exec("chmod", { "+x", `{runTemp}/bin/mktemp` })
 	end
 	local prefix, jailed = jail(here, cache, runTemp)
@@ -1266,6 +1564,7 @@ function fence.enter()
 		-- the lock code runs here, inside that sandbox: fence.alive must read its refusals as "alive" (review 001 F3)
 		process.env.PICKMAN_TEST_JAIL = jailed
 	end
+	clearUnownedRuns(tmpBase)
 	local lock = `{cache}/tests-run.lock`
 	takeLock(lock)
 	local before = snapshot(cache)
