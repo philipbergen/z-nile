@@ -1,0 +1,19 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 23:26	1 run	0	0	other			9.765	18.323			tokens,ai
+2026-12-19 23:26	c0702: audit git trees directly without export	1208	94	build							tokens,wall,cpu,ai
+2026-12-19 23:34	static	0	0	test			428.622	21.567		428.622	tokens,ai
+2026-12-19 23:43	static	0	0	test			453.821	732.755		453.821	tokens,ai
+2026-12-19 23:43	1 spec	0	0	test			4.163	3.548		4.163	tokens,ai
+2026-12-19 23:44	1 spec	0	0	test			8.985	4.880		8.985	tokens,ai
+2026-12-19 23:44	1 spec	0	0	test			4.726	3.918		4.726	tokens,ai
+2026-12-19 23:44	1 spec	0	0	test			6.163	4.963		6.163	tokens,ai
+2026-12-19 23:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 00:01	affected	0	0	test			996.573	2184.571		996.573	tokens,ai
+2026-12-20 00:01	2 specs	0	0	test			5.134	4.544		5.134	tokens,ai
+2026-12-20 00:03	affected	0	0	test			6.729	6.517		6.729	tokens,ai
+2026-12-20 00:03	2 specs	0	0	test			9.284	4.797		9.284	tokens,ai
+2026-12-20 00:04	2 specs	0	0	test			14.714	4.341		14.714	tokens,ai
+2026-12-20 00:06	2 specs	0	0	test			9.721	72.102		9.721	tokens,ai
+2026-12-20 00:07	R0351: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 00:38	R0351: bind c0702	1208	94	deliver	14364077	gemini-helium-low					wall,cpu,ai
+2026-12-20 00:28	1 run	0	0	other			1184.802	8.107			tokens,ai

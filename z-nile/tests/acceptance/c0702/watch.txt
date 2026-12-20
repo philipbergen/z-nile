@@ -1,0 +1,6 @@
+z-nile/go/internal/cmd/audit/audit.go
+z-nile/go/internal/cmd/audit/tree_test.go
+z-nile/go/internal/cmd/stagegate/stagegate.go
+z-nile/go/internal/cmd/stagegate/stagegate_test.go
+z-nile/go/internal/gitx/batch.go
+z-nile/go/internal/gitx/batch_oids_test.go
