@@ -31,6 +31,8 @@ export type Rgb = { r: number, g: number, b: number } -- 0..255
 export type Look = { yaw: number, pitch: number } -- radians, relative to the heading
 export type Pose = { x: number, y: number } -- tile coordinates
 export type PelletPart = { x: number, y: number, z: number, diameter: number } -- world studs; y is up
+-- A power pellet's beacon (f0235): a square pillar, its centre and size in world studs; y is up.
+export type BeaconPart = { x: number, y: number, z: number, width: number, height: number }
 
 local PI = math.pi
 local TAU = 2 * math.pi
@@ -106,6 +108,8 @@ function View.edible(play: Session.PlayFrame): boolean
 end
 -- Pellets float just below the eye line; a power pellet is bigger and pulses, in real seconds.
 View.PELLET = table.freeze({ height = 3, pellet = 1, power = 3, pulseSeconds = 0.5, pulseMin = 0.7 })
+-- Power pellet beacons (f0235): square pillars rising from the pellet's centre to top, shown while elevated.
+View.BEACON = table.freeze({ width = 3, top = 20, transparency = 0.3, clear = 1.5 }) -- clear: tiles
 
 -- An angle in (-pi, pi].
 local function wrap(a: number): number
@@ -300,6 +304,44 @@ function View.pulse(kind: Pellets.Kind, seconds: number): number
 	local p = View.PELLET
 	local wave = 0.5 + 0.5 * math.cos(2 * PI * seconds / p.pulseSeconds)
 	return p.pulseMin + (1 - p.pulseMin) * wave
+end
+
+-- On the slot's tile centre (View.world), from View.PELLET.height up to View.BEACON.top, BEACON.width wide.
+function View.beacon(slot: Pellets.Slot): BeaconPart
+	local x, z = View.world(slot.x, slot.y)
+	local bottom = View.PELLET.height
+	local height = View.BEACON.top - bottom
+	return { x = x, y = bottom + height / 2, z = z, width = View.BEACON.width, height = height }
+end
+
+-- The eye drawn at world height `eye` is strictly above View.SCALE.wallHeight; false for nil, NaN and +-inf.
+function View.elevated(eye: number?): boolean
+	return eye ~= nil and eye == eye and math.abs(eye) ~= math.huge and eye > View.SCALE.wallHeight
+end
+
+-- Keyed by slot index over every power slot of `slots` and no other slot:
+-- `elevated and present[i] == true and not near`, where near is `pose ~= nil` and the squared tile distance from
+-- the pose to the slot is strictly under BEACON.clear squared. A nil pose is near nothing.
+function View.beacons(
+	slots: { Pellets.Slot },
+	present: { boolean },
+	elevated: boolean,
+	pose: Pose?
+): { [number]: boolean }
+	local clearSq = View.BEACON.clear * View.BEACON.clear
+	local out: { [number]: boolean } = {}
+	for i, slot in slots do
+		if slot.kind == "power" then
+			local near = false
+			if pose ~= nil then
+				local dx = pose.x - slot.x
+				local dy = pose.y - slot.y
+				near = dx * dx + dy * dy < clearSq
+			end
+			out[i] = elevated and present[i] == true and not near
+		end
+	end
+	return out
 end
 
 function View.action(keyName: string): Action?
