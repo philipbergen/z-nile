@@ -1650,6 +1650,25 @@
       }
       return "future";
     }
+    const GV_TIERS = Object.freeze(["past", "current", "blocking", "blocked", "future"]);
+    const GV_TIER_LABEL = Object.freeze({ past: "Past", current: "Current", blocking: "Blocking", blocked: "Blocked", future: "Future" });
+    function classifyTier(unit, indexById, activeSet, waitingSet, effectiveDepsOf, unlandedDepCountOf) {
+      if (!unit) return null;
+      if (unit.state === "closed" || unit.state === "retired" || unit.state === "withdrawn") return null;
+      if (unit.state === "done") return "past";
+      const isWaiting = !!(waitingSet && (waitingSet.has(unit.id) || (unit.kind === "raft" && (unit.members || []).some(m => waitingSet.has(m)))));
+      const deps = typeof effectiveDepsOf === "function" ? effectiveDepsOf(unit) : [];
+      let hasUnmetDep = false;
+      for (const d of deps) {
+        const du = indexById && indexById.get(d);
+        if (du && (du.state === "backlog" || du.state === "active")) { hasUnmetDep = true; break; }
+      }
+      if (hasUnmetDep || isWaiting) return "blocked";
+      if (typeof unlandedDepCountOf === "function" && unlandedDepCountOf(unit.id) > 0) return "blocking";
+      const isActive = unit.state === "active" || !!(activeSet && (activeSet.has(unit.id) || (unit.kind === "raft" && (unit.members || []).some(m => activeSet.has(m)))));
+      if (isActive) return "current";
+      return "future";
+    }
     function buildModel(a) {
       a = a || {};
       const nowMs = a.nowMs == null ? env.now() : a.nowMs;
@@ -1741,9 +1760,21 @@
       const selStates = new Set(Array.isArray(flt.states) ? flt.states : GV_STATES);
 
       const allTopUnits = allUnits.filter(u => !raftOfMember.has(u.id));
+      const unlandedDepCount = new Map();
+      for (const u of allTopUnits) {
+        if (u.state !== "backlog" && u.state !== "active") continue;
+        for (const d of effOf(u)) {
+          unlandedDepCount.set(d, (unlandedDepCount.get(d) || 0) + 1);
+        }
+      }
+      const unlandedDepCountOf = id => unlandedDepCount.get(id) || 0;
       let undatedDone = 0;
       const stateOf = new Map();
-      for (const u of allUnits) stateOf.set(u.id, classifyState(u, indexById, activeSet, effOf));
+      const tierOf = new Map();
+      for (const u of allUnits) {
+        stateOf.set(u.id, classifyState(u, indexById, activeSet, effOf));
+        tierOf.set(u.id, classifyTier(u, indexById, activeSet, waitingSet, effOf, unlandedDepCountOf));
+      }
       for (const u of allTopUnits) {
         if (stateOf.get(u.id) === "done" && u.since == null) undatedDone++;
       }
@@ -1808,6 +1839,7 @@
           project: u.project,
           tributary: u.tributary || "unsorted",
           state: stateOf.get(u.id),
+          tier: tierOf.get(u.id),
           waiting: waitingSet.has(u.id),
           members: u.kind === "raft" ? topoMembers(u.members) : [],
           deps: effOf(u),
@@ -1845,6 +1877,8 @@
             crossProj: fromNode.project !== n.project,
             fromState: fromNode.state,
             toState: n.state,
+            fromTier: fromNode.tier,
+            toTier: n.tier,
             cycleBack: false,
             highlight: "",
             d: "",
@@ -1869,94 +1903,89 @@
       };
       for (const id of sortedIds) if (!color.get(id)) dfs(id);
 
-      // Compute band-local topological depths (acyclic edges only)
-      const bandGroup = id => {
-        const s = nodeMap.get(id).state;
-        return s === "done" ? "done" : s === "active" ? "active" : "backlog";
-      };
+      // Compute intra-tier topological depths (acyclic edges only)
       const depthMemo = new Map();
       const depthOf = id => {
         if (depthMemo.has(id)) return depthMemo.get(id);
-        const grp = bandGroup(id);
+        const tier = nodeMap.get(id).tier;
         let d = 0;
         for (const e of revVis.get(id) || []) {
           if (e.cycleBack) continue;
-          if (bandGroup(e.from) === grp) d = Math.max(d, depthOf(e.from) + 1);
+          if (nodeMap.get(e.from).tier === tier) d = Math.max(d, depthOf(e.from) + 1);
         }
         depthMemo.set(id, d);
         return d;
       };
       for (const id of sortedIds) nodeMap.get(id).depth = depthOf(id);
 
-      // Single column per tributary for done/backlog (avoid sideways scrolling);
-      // keep parallel active items side by side inside their column so parallelism stays visible.
-      const bandMax = grp => {
-        if (grp === "active") {
-          let m = -1;
-          for (const n of nodeMap.values()) if (bandGroup(n.id) === "active") m = Math.max(m, n.depth);
-          return m + 1;
-        }
-        const perCol = new Map();
-        let m = 0;
-        for (const id of sortedIds) {
-          if (bandGroup(id) !== grp) continue;
-          const n = nodeMap.get(id);
-          const cnt = (perCol.get(n.tributary) || 0) + 1;
-          perCol.set(n.tributary, cnt);
-          if (cnt > m) m = cnt;
-        }
-        return m;
-      };
-      const doneRows = bandMax("done");
-      const activeRows = bandMax("active");
-      const backlogRows = bandMax("backlog");
-      const ROW_STEP = 116, NODE_W = 240, NODE_H = 104, SUB_GAP = 10, COL_PAD = 8, COL_GAP = 10, CANVAS_PAD = 10, HEAD_H = 40, BAND_GAP = 32;
-      const doneTop = HEAD_H + 24;
-      const activeTop = doneTop + (doneRows ? doneRows * ROW_STEP + BAND_GAP : 0);
-      const backlogTop = activeTop + (activeRows ? activeRows * ROW_STEP + BAND_GAP : 0);
+      const NODE_W = 240, NODE_H = 104;
+      const BOX_PAD = 8, BOX_HEAD_H = 22, STACK_GAP = 8;
+      const COL_PAD = 16, COL_W = COL_PAD * 2 + BOX_PAD * 2 + NODE_W;
+      const COL_GAP = 20, CANVAS_PAD = 16, HEAD_H = 44, BAND_HEAD_H = 26, BAND_GAP = 32, DEPTH_GAP = 20;
 
       let parallelCount = 0;
       for (const n of nodeMap.values()) {
-        if (n.state === "active" && n.depth === 0) parallelCount++;
+        if (n.state !== "active") continue;
+        const hasActiveDep = (revVis.get(n.id) || []).some(e => !e.cycleBack && nodeMap.get(e.from).state === "active");
+        if (!hasActiveDep) parallelCount++;
       }
 
-      // Deterministic column geometry (zero DOM measurement; cards align with SVG edges)
+      // Deterministic fixed-width column geometry (zero DOM measurement; cards align with SVG edges)
       const colMeta = new Map();
       let curX = CANVAS_PAD;
       for (const trib of colOrder) {
-        const activeCounts = new Map();
-        let maxSub = 1;
-        for (const id of sortedIds) {
-          const n = nodeMap.get(id);
-          if (n.tributary !== trib || bandGroup(id) !== "active") continue;
-          const cnt = (activeCounts.get(n.depth) || 0) + 1;
-          activeCounts.set(n.depth, cnt);
-          if (cnt > maxSub) maxSub = cnt;
-        }
-        const colW = COL_PAD * 2 + maxSub * NODE_W + (maxSub - 1) * SUB_GAP;
-        colMeta.set(trib, { x: curX, w: colW, slot: new Map() });
-        curX += colW + COL_GAP;
+        colMeta.set(trib, { x: curX, w: COL_W });
+        curX += COL_W + COL_GAP;
       }
 
-      for (const grp of ["done", "active", "backlog"]) {
-        const baseY = grp === "done" ? doneTop : grp === "active" ? activeTop : backlogTop;
-        const nodesInGrp = sortedIds.map(id => nodeMap.get(id)).filter(n => bandGroup(n.id) === grp);
-        nodesInGrp.sort((p, q) => (p.depth - q.depth) || ((colIndex.get(p.tributary) || 0) - (colIndex.get(q.tributary) || 0)) || (p.id < q.id ? -1 : 1));
-        for (const n of nodesInGrp) {
-          const cm = colMeta.get(n.tributary);
-          if (grp === "active") {
-            n.y = baseY + n.depth * ROW_STEP;
-            const rk = "active:" + n.depth;
-            const sub = cm.slot.get(rk) || 0;
-            cm.slot.set(rk, sub + 1);
-            n.x = cm.x + COL_PAD + sub * (NODE_W + SUB_GAP);
-          } else {
-            const row = cm.slot.get(grp) || 0;
-            cm.slot.set(grp, row + 1);
-            n.y = baseY + row * ROW_STEP;
-            n.x = cm.x + COL_PAD;
+      // Shared cross-tributary tier bands and compact vertical depth boxes
+      const bands = [];
+      const depthBoxes = [];
+      let bandTop = HEAD_H + BAND_HEAD_H;
+      for (const tier of GV_TIERS) {
+        const tierNodes = sortedIds.map(id => nodeMap.get(id)).filter(n => n.tier === tier);
+        if (!tierNodes.length) continue;
+        const maxDepth = tierNodes.reduce((m, n) => Math.max(m, n.depth), 0);
+        let rowY = bandTop;
+        for (let d = 0; d <= maxDepth; d++) {
+          const cellMap = new Map();
+          for (const n of tierNodes) {
+            if (n.depth !== d) continue;
+            if (!cellMap.has(n.tributary)) cellMap.set(n.tributary, []);
+            cellMap.get(n.tributary).push(n);
           }
+          let maxStack = 1;
+          for (const list of cellMap.values()) {
+            if (list.length > maxStack) maxStack = list.length;
+          }
+          const rowH = BOX_HEAD_H + BOX_PAD + maxStack * NODE_H + (maxStack - 1) * STACK_GAP + BOX_PAD;
+          for (const trib of colOrder) {
+            const list = cellMap.get(trib);
+            if (!list || !list.length) continue;
+            list.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+            const cm = colMeta.get(trib);
+            const boxH = BOX_HEAD_H + BOX_PAD + list.length * NODE_H + (list.length - 1) * STACK_GAP + BOX_PAD;
+            depthBoxes.push({
+              tributary: trib,
+              tier,
+              depth: d,
+              x: cm.x + COL_PAD,
+              y: rowY,
+              w: NODE_W + BOX_PAD * 2,
+              h: boxH,
+              nodeIds: list.map(n => n.id),
+              count: list.length,
+            });
+            for (let i = 0; i < list.length; i++) {
+              list[i].x = cm.x + COL_PAD + BOX_PAD;
+              list[i].y = rowY + BOX_HEAD_H + BOX_PAD + i * (NODE_H + STACK_GAP);
+            }
+          }
+          rowY += rowH + (d < maxDepth ? DEPTH_GAP : 0);
         }
+        const bandHeight = rowY - bandTop;
+        bands.push({ id: tier, tier, label: GV_TIER_LABEL[tier], y: bandTop - BAND_HEAD_H, h: bandHeight + BAND_HEAD_H });
+        bandTop = rowY + BAND_GAP + BAND_HEAD_H;
       }
 
       // Cycle-safe upstream/downstream edge highlighting for focused node
@@ -2016,16 +2045,12 @@
         e.d = "M " + x1 + " " + y1 + " C " + midX + " " + y1 + ", " + midX + " " + y2 + ", " + x2 + " " + y2;
       }
 
-      const bands = [];
-      if (doneRows) bands.push({ id: "done", label: "Done", y: doneTop - 26, h: doneRows * ROW_STEP + 16 });
-      if (activeRows) bands.push({ id: "active", label: "Running", y: activeTop - 26, h: activeRows * ROW_STEP + 16 });
-      if (backlogRows) bands.push({ id: "backlog", label: "Backlog", y: backlogTop - 26, h: backlogRows * ROW_STEP + 16 });
-
       const nodes = sortedIds.map(id => nodeMap.get(id));
       const columns = colOrder.map(trib => {
         const cm = colMeta.get(trib);
         const colNodes = nodes.filter(n => n.tributary === trib).sort((p, q) => (p.y - q.y) || (p.x - q.x));
-        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes };
+        const colBoxes = depthBoxes.filter(b => b.tributary === trib).sort((p, q) => p.y - q.y);
+        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes, depthBoxes: colBoxes };
       });
 
       // Global unblocks counts over all units for Outbox classification
@@ -2117,13 +2142,17 @@
       }
 
       const maxX = Math.max(nodes.reduce((m, n) => Math.max(m, n.x + NODE_W + CANVAS_PAD), 600), colOrder.length ? curX - COL_GAP + CANVAS_PAD : 600);
-      const maxY = Math.max(nodes.reduce((m, n) => Math.max(m, n.y + NODE_H + 40), 360), backlogTop + backlogRows * ROW_STEP + 24);
+      const bandBottom = bands.length ? bands[bands.length - 1].y + bands[bands.length - 1].h : 0;
+      const maxY = Math.max(nodes.reduce((m, n) => Math.max(m, n.y + NODE_H + 40), 360), bandBottom + 24);
 
       return {
         projects: Array.from(projSet).sort(),
         tributaries: Array.from(tribSet).sort(),
         columns,
         bands,
+        depthBoxes,
+        tiers: GV_TIERS,
+        colW: COL_W,
         nodes,
         edges,
         parallelCount,
@@ -2206,7 +2235,7 @@
         ? '<div class="gv-members">' + n.members.map(mid => '<a class="lk mono" href="#/ticket/' + esc(encodeURIComponent(mid)) + '" data-gv-link="ticket">' + esc(mid) + "</a>").join("") + "</div>"
         : "";
       const posStyle = ' style="left:' + (n.x - (colX || 0)) + "px;top:" + n.y + "px;width:" + (nodeW || 240) + "px;height:" + (nodeH || 104) + 'px"';
-      return '<article class="gv-node" data-node-id="' + esc(n.id) + '" data-node-state="' + esc(n.state) + '" data-node-proj="' + esc(n.project) + '" data-node-trib="' + esc(n.tributary) + '" data-x="' + n.x + '" data-y="' + n.y + '" data-focused="' + (focused ? "true" : "false") + '"' + posStyle + ">" +
+      return '<article class="gv-node" data-node-id="' + esc(n.id) + '" data-node-state="' + esc(n.state) + '" data-tier="' + esc(n.tier) + '" data-depth="' + n.depth + '" data-node-proj="' + esc(n.project) + '" data-node-trib="' + esc(n.tributary) + '" data-x="' + n.x + '" data-y="' + n.y + '" data-focused="' + (focused ? "true" : "false") + '"' + posStyle + ">" +
         '<div class="gv-node-title"><a class="lk mono" href="' + linkHref + '" data-gv-link="' + kind + '">' + esc(n.id) + "</a> " + esc(md.visible(n.title)) + "</div>" +
         '<div class="gv-node-top">' + projBadgeLink(n.project) +
           '<span class="chip">' + esc(GV_STATE_LABEL[n.state] || n.state) + "</span>" +
@@ -2221,18 +2250,21 @@
       const svgPaths = model.edges.map(e => {
         const cls = "gv-edge" + (e.crossTrib ? " gv-edge-cross" : "") + (e.cycleBack ? " gv-edge-cycle" : "") + (e.highlight === "up" ? " gv-edge-up" : e.highlight === "down" ? " gv-edge-down" : "");
         const hl = e.highlight ? ' data-highlight="' + e.highlight + '"' : "";
-        return '<path class="' + cls + '" d="' + e.d + '" data-from="' + esc(e.from) + '" data-to="' + esc(e.to) + '" data-from-trib="' + esc(e.fromTrib) + '" data-to-trib="' + esc(e.toTrib) + '" data-from-proj="' + esc(e.fromProj) + '" data-to-proj="' + esc(e.toProj) + '" data-cross-trib="' + (e.crossTrib ? "true" : "false") + '" data-cross-proj="' + (e.crossProj ? "true" : "false") + '" data-from-state="' + esc(e.fromState) + '" data-to-state="' + esc(e.toState) + '" data-cycle-back="' + (e.cycleBack ? "true" : "false") + '"' + hl + ' marker-end="url(#gv-arrow)"></path>';
+        return '<path class="' + cls + '" d="' + e.d + '" data-from="' + esc(e.from) + '" data-to="' + esc(e.to) + '" data-from-trib="' + esc(e.fromTrib) + '" data-to-trib="' + esc(e.toTrib) + '" data-from-proj="' + esc(e.fromProj) + '" data-to-proj="' + esc(e.toProj) + '" data-cross-trib="' + (e.crossTrib ? "true" : "false") + '" data-cross-proj="' + (e.crossProj ? "true" : "false") + '" data-from-state="' + esc(e.fromState) + '" data-to-state="' + esc(e.toState) + '" data-from-tier="' + esc(e.fromTier) + '" data-to-tier="' + esc(e.toTier) + '" data-cycle-back="' + (e.cycleBack ? "true" : "false") + '"' + hl + ' marker-end="url(#gv-arrow)"></path>';
       }).join("");
       const hasFocus = model.edges.some(e => e.highlight);
       const svg = '<svg class="gv-edges" width="' + model.svgW + '" height="' + model.svgH + '" viewBox="0 0 ' + model.svgW + " " + model.svgH + '"' + (hasFocus ? ' data-has-focus="true"' : "") + ' aria-hidden="true">' +
         '<defs><marker id="gv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge-down)"></path></marker></defs>' +
         svgPaths + "</svg>";
       const bandsHtml = (model.bands || []).map(b =>
-        '<div class="gv-band" data-band="' + esc(b.id) + '" style="top:' + b.y + "px;width:" + model.svgW + "px;height:" + b.h + 'px"><span class="gv-band-h">' + esc(b.label) + "</span></div>"
+        '<div class="gv-band" data-band="' + esc(b.id) + '" data-tier="' + esc(b.tier || b.id) + '" style="top:' + b.y + "px;width:" + model.svgW + "px;height:" + b.h + 'px"><span class="gv-band-h">' + esc(b.label) + "</span></div>"
       ).join("");
       const colsHtml = model.columns.length ? '<div class="gv-canvas" style="width:' + model.svgW + "px;height:" + model.svgH + 'px">' + bandsHtml + svg + '<div class="gv-cols">' + model.columns.map(c =>
         '<section class="gv-col" data-col-trib="' + esc(c.tributary) + '" data-col-x="' + c.x + '" data-col-w="' + c.w + '" style="left:' + c.x + "px;width:" + c.w + "px;height:" + model.svgH + 'px">' +
           '<header class="gv-col-h"><a class="lk" href="#/tributary/' + esc(encodeURIComponent(c.tributary)) + '" data-gv-link="tributary">' + esc(c.tributary) + '</a><span class="chip">' + c.nodes.length + "</span></header>" +
+          (c.depthBoxes || []).map(b =>
+            '<div class="gv-depth-box" data-depth-box="' + esc(b.tributary + ":" + b.tier + ":" + b.depth) + '" data-box-trib="' + esc(b.tributary) + '" data-box-tier="' + esc(b.tier) + '" data-box-depth="' + b.depth + '" data-box-count="' + b.count + '" style="left:' + (b.x - c.x) + "px;top:" + b.y + "px;width:" + b.w + "px;height:" + b.h + 'px"><span class="gv-depth-h">Depth ' + b.depth + "</span></div>"
+          ).join("") +
           c.nodes.map(n => renderNode(n, model.selectedId, c.x, model.nodeW, model.nodeH)).join("") +
         "</section>"
       ).join("") + "</div></div>"
@@ -2382,7 +2414,7 @@
       "</div>";
     }
 
-    const god = { PRESETS: GV_PRESETS, projectBadge, timelineWindow, effectiveDeps, classifyState, buildModel, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
+    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, buildModel, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
 
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };

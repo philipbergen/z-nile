@@ -185,12 +185,14 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   await hAbs.flush();
   check("F5: absent Outbox displays approvals.why", hAbs.elOf('[data-region="outbox-note"]').innerHTML.includes("Missing approvals queue test"));
 
-  // 6. F6: River nodes lie within their tributary column tracks, parallel same-trib active items share y and distinct x, SVG size matches viewBox
+  // 6. F6: River nodes lie within fixed-width (288px) tributary column tracks, same-tier/depth items stack vertically inside a depth box, SVG size matches viewBox
   const f6Cols = h.all("[data-col-trib]");
   let colBoundsOk = f6Cols.length >= 2;
+  let fixedWidthOk = f6Cols.length >= 2;
   for (const c of f6Cols) {
     const cx = Number(c.getAttribute("data-col-x"));
     const cw = Number(c.getAttribute("data-col-w"));
+    if (cw !== 288) fixedWidthOk = false;
     for (const n of c.querySelectorAll("[data-node-id]")) {
       const nx = Number(n.getAttribute("data-x"));
       if (!(nx >= cx && nx + 240 <= cx + cw)) colBoundsOk = false;
@@ -200,7 +202,8 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   const n21 = h.elOf('.gv-river [data-node-id="f0021"]');
   const svgEl = h.elOf("svg.gv-edges");
   check("F6: all nodes lie inside their tributary column bounds", colBoundsOk);
-  check("F6: same-tributary parallel active items share y and distinct x", n20.getAttribute("data-y") === n21.getAttribute("data-y") && n20.getAttribute("data-x") !== n21.getAttribute("data-x"));
+  check("F6: all tributary columns keep fixed width 288px", fixedWidthOk);
+  check("F6: same-tributary active items stack vertically with shared x and distinct y", n20.getAttribute("data-x") === n21.getAttribute("data-x") && n20.getAttribute("data-y") !== n21.getAttribute("data-y"));
   check("F6: SVG width/height match viewBox", svgEl.getAttribute("viewBox") === "0 0 " + svgEl.getAttribute("width") + " " + svgEl.getAttribute("height"));
 
   // 7. F7: Focused edge highlighting (up/down) and topological raft member order
