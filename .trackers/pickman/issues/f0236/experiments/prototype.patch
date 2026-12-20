@@ -1,0 +1,229 @@
+diff --git a/pickman/src/client/PelletView.luau b/pickman/src/client/PelletView.luau
+index 6d8b819fe..40842952d 100644
+--- a/pickman/src/client/PelletView.luau
++++ b/pickman/src/client/PelletView.luau
+@@ -9,6 +9,7 @@ local Pellets = require("@game/ReplicatedStorage/Shared/Logic/Pellets")
+ local View = require("@game/ReplicatedStorage/Shared/Logic/View")
+ 
+ local COLOR = Color3.fromRGB(255, 184, 174)
++local GLOW_COLOR = Color3.fromRGB(View.PILL_GLOW.color.r, View.PILL_GLOW.color.g, View.PILL_GLOW.color.b)
+ 
+ export type Handle = {
+ 	maze: Maze.Maze,
+@@ -16,9 +17,12 @@ export type Handle = {
+ 	parts: { BasePart },
+ 	power: { BasePart },
+ 	beacons: { [number]: BasePart }, -- by slot index, one per power slot (f0235)
++	glowRegions: { View.PillGlowRegion }, -- f0236: regular-pill regions in deterministic order
++	glows: { BasePart }, -- parallel to glowRegions, parented in sibling PillGlows model
+ 	code: string?,
+ 	present: { boolean }, -- the last code shown, decoded
+ 	shown: { [number]: boolean }, -- by slot index: whether each beacon is shown now
++	glowShown: { number }, -- parallel to glowRegions: last written transparency (1 = hidden)
+ }
+ 
+ local PelletView = {}
+@@ -39,15 +43,19 @@ function PelletView.build(m: Maze.Maze, parent: Instance): Handle
+ 	local model = Instance.new("Model")
+ 	model.Name = "Pellets"
+ 	local slots = Pellets.slots(m)
++	local glowRegions = View.pillGlowRegions(slots)
+ 	local h: Handle = {
+ 		maze = m,
+ 		slots = slots,
+ 		parts = {},
+ 		power = {},
+ 		beacons = {},
++		glowRegions = glowRegions,
++		glows = {},
+ 		code = nil,
+ 		present = {},
+ 		shown = {},
++		glowShown = {},
+ 	}
+ 	for i, slot in slots do
+ 		local spot = View.pellet(slot)
+@@ -74,6 +82,21 @@ function PelletView.build(m: Maze.Maze, parent: Instance): Handle
+ 		end
+ 	end
+ 	model.Parent = parent
++	local glowModel = Instance.new("Model")
++	glowModel.Name = "PillGlows"
++	for i, region in glowRegions do
++		local glow = Instance.new("Part")
++		glow.Name = "PillGlow"
++		quiet(glow)
++		glow.Color = GLOW_COLOR
++		glow.Size = Vector3.new(region.width, region.height, region.depth)
++		glow.Position = Vector3.new(region.x, region.y, region.z)
++		glow.Transparency = 1
++		glow.Parent = glowModel
++		h.glows[i] = glow
++		h.glowShown[i] = 1
++	end
++	glowModel.Parent = parent
+ 	current = h
+ 	return h
+ end
+@@ -104,12 +127,20 @@ function PelletView.start(eye: () -> number?, pose: () -> View.Pose?)
+ 		for _, p in h.power do
+ 			p.Size = size
+ 		end
+-		for i, on in View.beacons(h.slots, h.present, View.elevated(eye()), pose()) do
++		local elevated = View.elevated(eye())
++		local at = pose()
++		for i, on in View.beacons(h.slots, h.present, elevated, at) do
+ 			if h.shown[i] ~= on then
+ 				h.shown[i] = on
+ 				h.beacons[i].Transparency = if on then View.BEACON.transparency else 1
+ 			end
+ 		end
++		for i, tr in View.pillGlows(h.glowRegions, h.present, elevated, at) do
++			if h.glowShown[i] ~= tr then
++				h.glowShown[i] = tr
++				h.glows[i].Transparency = tr
++			end
++		end
+ 	end)
+ end
+ 
+diff --git a/pickman/src/shared/Logic/View/init.luau b/pickman/src/shared/Logic/View/init.luau
+index e4acaadc2..d9f555cf1 100644
+--- a/pickman/src/shared/Logic/View/init.luau
++++ b/pickman/src/shared/Logic/View/init.luau
+@@ -33,6 +33,21 @@ export type Pose = { x: number, y: number } -- tile coordinates
+ export type PelletPart = { x: number, y: number, z: number, diameter: number } -- world studs; y is up
+ -- A power pellet's beacon (f0235): a square pillar, its centre and size in world studs; y is up.
+ export type BeaconPart = { x: number, y: number, z: number, width: number, height: number }
++-- One region's regular-pill glow (f0236): a wide flat horizontal slab over the wall tops, centre and size in world
++-- studs (y is up), the inclusive tile bounds of its regular pellets, and their slot indices.
++export type PillGlowRegion = {
++	x: number,
++	y: number,
++	z: number,
++	width: number,
++	depth: number,
++	height: number,
++	x0: number,
++	y0: number,
++	x1: number,
++	y1: number,
++	slots: { number },
++}
+ 
+ local PI = math.pi
+ local TAU = 2 * math.pi
+@@ -347,6 +362,113 @@ function View.beacons(
+ 	return out
+ end
+ 
++-- f0236: while the drawn eye is above the wall tops, each cellTiles x cellTiles region holding regular pills shows
++-- a wide flat emerald slab just above the wall tops, dimmed as those pills are eaten. Distinct from f0235's narrow
++-- tall pale-pink power-pellet beacons in colour, shape and height. A region whose slab (expanded by `clear` tiles)
++-- strictly contains the eye's pose is hidden so the eye never passes through a lit slab.
++View.PILL_GLOW = table.freeze({
++	cellTiles = 7,
++	bottom = 9.2,
++	height = 0.5,
++	clear = 0.5,
++	minTransparency = 0.4,
++	maxTransparency = 0.8,
++	color = table.freeze({ r = 40, g = 230, b = 120 } :: Rgb),
++})
++
++-- Regions holding at least one regular pellet (`slot.kind == "pellet"`), grouped by floor(x / cellTiles) and
++-- floor(y / cellTiles) in deterministic row-major cell order. Each slab hugs its regular pellets' tile bounding box.
++function View.pillGlowRegions(slots: { Pellets.Slot }): { PillGlowRegion }
++	local g = View.PILL_GLOW
++	local cell = g.cellTiles
++	type Bucket =
++		{ cx: number, cy: number, x0: number, y0: number, x1: number, y1: number, slots: { number } }
++	local byKey: { [string]: Bucket } = {}
++	local list: { Bucket } = {}
++	for i, slot in slots do
++		if slot.kind == "pellet" then
++			local cx, cy = math.floor(slot.x / cell), math.floor(slot.y / cell)
++			local key = `{cx},{cy}`
++			local b = byKey[key]
++			if b == nil then
++				b = { cx = cx, cy = cy, x0 = slot.x, y0 = slot.y, x1 = slot.x, y1 = slot.y, slots = { i } }
++				byKey[key] = b
++				table.insert(list, b)
++			else
++				b.x0 = math.min(b.x0, slot.x)
++				b.y0 = math.min(b.y0, slot.y)
++				b.x1 = math.max(b.x1, slot.x)
++				b.y1 = math.max(b.y1, slot.y)
++				table.insert(b.slots, i)
++			end
++		end
++	end
++	table.sort(list, function(a: Bucket, b: Bucket): boolean
++		if a.cy ~= b.cy then
++			return a.cy < b.cy
++		end
++		return a.cx < b.cx
++	end)
++	local out: { PillGlowRegion } = {}
++	local tile = SCALE.tileStuds
++	local y = g.bottom + g.height / 2
++	for _, b in list do
++		table.insert(out, {
++			x = ((b.x0 + b.x1) / 2) * tile,
++			y = y,
++			z = ((b.y0 + b.y1) / 2) * tile,
++			width = (b.x1 - b.x0 + 1) * tile,
++			depth = (b.y1 - b.y0 + 1) * tile,
++			height = g.height,
++			x0 = b.x0,
++			y0 = b.y0,
++			x1 = b.x1,
++			y1 = b.y1,
++			slots = b.slots,
++		})
++	end
++	return out
++end
++
++-- Per-region transparency (1 = hidden), in `regions`' index order: hidden when not elevated, when zero regular
++-- pellets remain (or total == 0), or when `pose` is strictly inside the region's tile footprint expanded by
++-- 0.5 + PILL_GLOW.clear tiles. A nil or non-finite pose is inside no region.
++function View.pillGlows(
++	regions: { PillGlowRegion },
++	present: { boolean },
++	elevated: boolean,
++	pose: Pose?
++): { number }
++	local g = View.PILL_GLOW
++	local pad = 0.5 + g.clear
++	local span = g.maxTransparency - g.minTransparency
++	local out: { number } = {}
++	for i, r in regions do
++		local total = #r.slots
++		local inside = pose ~= nil
++			and pose.x > r.x0 - pad
++			and pose.x < r.x1 + pad
++			and pose.y > r.y0 - pad
++			and pose.y < r.y1 + pad
++		if not elevated or total == 0 or inside then
++			out[i] = 1
++		else
++			local left = 0
++			for _, idx in r.slots do
++				if present[idx] == true then
++					left += 1
++				end
++			end
++			if left == 0 then
++				out[i] = 1
++			else
++				out[i] = g.maxTransparency - span * (left / total)
++			end
++		end
++	end
++	return out
++end
++
+ function View.action(keyName: string): Action?
+ 	return KEYS[keyName]
+ end
