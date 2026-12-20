@@ -1,0 +1,19 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 06:45	1 spec	0	0	test			4.997	3.906		4.997	tokens,ai
+2026-12-20 06:45	1 spec	0	0	test			3.485	2.809		3.485	tokens,ai
+2026-12-20 06:45	1 spec	0	0	test			5.425	3.847		5.425	tokens,ai
+2026-12-20 06:45	1 spec	0	0	test			3.484	2.768		3.484	tokens,ai
+2026-12-20 06:45	1 spec	0	0	test			4.713	2.788		4.713	tokens,ai
+2026-12-20 06:53	affected	0	0	test			424.577	26.804		424.577	tokens,ai
+2026-12-20 06:53	d0595: call watch misses chores on zz-test line 89	1	1	build							tokens,wall,cpu,ai
+2026-12-20 06:53	1 spec	0	0	test			6.276	4.436		6.276	tokens,ai
+2026-12-20 06:53	1 spec	0	0	test			7.340	4.387		7.340	tokens,ai
+2026-12-20 06:59	static	0	0	test			301.662	12.205		301.662	tokens,ai
+2026-12-20 07:00	1 run	0	0	other			1.740	3.269			tokens,ai
+2026-12-20 07:20	static	0	0	test			723.966	1552.548		723.966	tokens,ai
+2026-12-20 07:20	1 spec	0	0	test			6.042	5.063		6.042	tokens,ai
+2026-12-20 07:20	1 spec	0	0	test			5.954	4.966		5.954	tokens,ai
+2026-12-20 07:20	1 spec	0	0	test			6.042	4.635		6.042	tokens,ai
+2026-12-20 07:20	1 spec	0	0	test			11.442	8.277		11.442	tokens,ai
+2026-12-20 07:07	5 runs	0	0	other			10.439	5.380			tokens,ai
+2026-12-20 07:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
