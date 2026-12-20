@@ -25,6 +25,7 @@ A **guess** is any choice the approved contract of an issue does not already mak
 - Never guess under `./zn dispatch`: there nobody answers, and its Headless section stands.
 - Two limits: never guess an idea's open line, and never guess a choice that would drop or shrink a captured outcome. Only the user changes scope.
 - Nothing unapproved lands. The person reads `./zn guesses <R-id>` and runs `./zn approve`; `./zn done` checks the approval, so a raft with a member that is not approved ends at `wait`.
+- **Taste** (f0531): before you choose, read `taste.md` at the checkout's top and take the option its lines favour; when no option fits a line that bears on the choice, quote that line in the guess's Why. A guess never edits `taste.md`.
 
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: one `update_steps` step per `./zn work next` action of the raft, the landing last.

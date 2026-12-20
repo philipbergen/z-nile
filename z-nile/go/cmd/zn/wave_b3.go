@@ -7,6 +7,7 @@ import (
 	"znile/internal/cmd/gostatus"
 	"znile/internal/cmd/land"
 	"znile/internal/cmd/sync"
+	cmdtaste "znile/internal/cmd/taste"
 )
 
 // waveB3 is the publishing commands and the port's own report (c0553).
@@ -15,6 +16,7 @@ var waveB3 = map[string]waveCommand{
 	"go-status": {run: gostatus.Run, readOnly: true},
 	"land":      {run: land.Run, beat: true},
 	"sync":      {run: sync.Run, beat: true},
+	"taste":     {run: cmdtaste.Run, readOnly: true},
 }
 
 func isWaveB3Cmd(name string) bool { _, ok := waveB3[name]; return ok }

@@ -257,6 +257,18 @@ Two short notes keep agents from building on a wrong premise or on an approach t
 
 z-design reads the issue's own list, its project's and that of every other project a Touched path lies in, and proposes no listed approach without the owner's words in its Design, `Avoid override (user, YYYY-MM-DD): "<their words>" for <the entry's date and ref>`. zz-review raises a high finding when a design or a diff re-proposes one (Design mode and Code mode, **Avoid list**), fixed in its raft (c0394).
 
+## Owner taste
+The owner's enduring rulings live in one file for the whole repository, `taste.md` at the checkout's top (f0531), so a fresh agent does not guess against them. It holds at most 60 lines: the Go test `TestRepositoryTasteWithinCap` (`z-nile/go/internal/taste`), which every full gate and every gate that touches `z-nile/go` runs, fails when it holds more or is missing. After its title, `# Taste`, its sections come in this order:
+- `## Always` and `## Never`: one rule per line, `- <the rule> (YYYY-MM-DD, <item id>[ <where in it>])`, naming the date and the item of the owner's ruling it distils.
+- `## Loved` and `## Hated`: 3 to 5 examples each, `- <the example>: <why, one line> (YYYY-MM-DD, <item id>[ <where in it>])`.
+- `## The bar`: the few lines every piece of work is held to.
+
+z-design (step 2), z-work's guess mode and zz-review (Design mode and Code mode, **Taste**) read it, and a finding quotes the exact line a design or a diff breaks; none of them edits it. Only the owner edits `taste.md`, by hand, in a pull request.
+
+Candidates wait in the ignored `<main checkout>/.cache/taste-candidates.md`, which no skill reads. Its first line is `# Taste candidates`, and every other line is one candidate, with no colon before the one that ends its source:
+- `./zn approve --ruling <run> <issue-id> approve|change ... --taste "<rule>"` appends `- YYYY-MM-DD, <ticket>[ G<n>] run <run>: <the rule>` (the UTC date of the ruling; no guess for a ruling on none).
+- `./zn taste mine [--last N]` writes nothing: it prints the latest N (default 30) owner rulings on `origin/main`, newest first, in the same form, to copy by hand: `- YYYY-MM-DD, <item id> <Ruled|Scope decision|Decided> line <n>: <the owner's words>` for a `Ruled (user, YYYY-MM-DD)`, `Scope decision (user, YYYY-MM-DD)` or `Decided with the user (YYYY-MM-DD)` line of an issue or raft document, and `- YYYY-MM-DD, <item id> rework W<n>: <the owner's words>` for an entry of a `rework.md`.
+
 ## The seven stages
 A person reads one set of names for where a ticket is: **idea, design, bundle, code, review, approval, landed** (c0436). A bundle is the tickets that belong together, delivered together; z-nile calls one bundle a raft, and its id, its commands and its folders keep that word. The stored `status:` values and folders stand for the stages like this (they are not renamed):
 

@@ -57,6 +57,8 @@ Every change is made in its own git worktree under `<repo>/.worktree/` and lands
    - `./zn ready` and `stop`, which publish to `origin/main`, fast-forward it there; `ready` writes the ignored `<root>/rafts/active/<R-id>/prompt.md` beside the raft and `stop` removes it;
    - `./zn dispatch` (Dispatch, below), which runs every step in a worktree of its own and writes only the ignored run state in `.cache/dispatch/`;
    - `./zn approve` in its walkthrough forms (a scope, `--walk`, `--queue`, `--apply`; `--ruling` writes one file in the run), which write only the ignored run folder `.cache/approve/<run>/` and publish an approval from a scratch worktree like the single-ticket form;
+   - `./zn approve --ruling ... --taste "<rule>"` (f0531), which also appends one line to the ignored `.cache/taste-candidates.md`;
+   - `./zn taste mine [--last N]` (f0531), which reads `origin/main` and writes nothing;
    - the read-only tracker commands `list`, `audit`, `find`, `members`, `busy`, `metrics`, `workstreams`, `doctor`, `go-status`, `reach-check`, `status` (without a target status), `prompt <R-id>` (it reads a readied raft's prompt and writes nothing), `lessons`, `raft-plan` (without `--apply`), `skills --check` and `capture <id>` (they only read), `who <id>` (it reads the history and writes nothing), `work`, `work next` and `work status` (they print the next action or who holds a raft; next and status fetch origin and write nothing else), and the worktree commands `worktree` and `worktree-prune [--all-merged]`. (`./zn check` runs an item's checks and, for a raft, the full gate, so it runs in a worktree.)
    The tracker enforces part of this: `new`, `renumber`, `migrate`, `start`, `salvage`, `status <id> <to>`, `fold`, `unfold`, `recombine`, `release`, `raft-plan --apply`, `compact`, `remap` and `skills` (without `--check`) refuse to run in the main checkout of a repo that has an `origin`, and so does `restack` in every form (d0434); `ready` and `stop` refuse to run anywhere else.
 2. **Every change starts with a worktree**: `cd "$(./zn worktree <target>)"`.
@@ -186,6 +188,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
 - `./zn skills [--check]`
 - `./zn doctor [--parity] [--models]`
 - `./zn go-status` (read-only: lists every command as Go or Luau, remaining Engine Luau lines, per-tree spec reach counts, and helpers naming Engine Luau; since c0524 every command is Go and the counts are 0)
+- `./zn taste mine [--last N]` (f0531; read-only: prints the latest N owner rulings on `origin/main`, default 30, newest first, as taste candidates with their source; z-nile/README.md, Owner taste)
 - `./zn reach-check [--base REF]` (read-only, run by the gate: fails when the retired Luau engine, a `z-nile/lib` Luau or Perl file, a retired standalone script, the Lune packaging or a live spec requiring `@znile/engine` or `@znile/lib` comes back)
 - `./zn raft-plan [--apply]`, `./zn fold <R-id> <issue>...`, `./zn unfold <R-id> <issue>...`, `./zn recombine <keeper> <other> [<issue>...]`, `./zn release <R-id> [--force]`
 - `./zn compact [--force]`

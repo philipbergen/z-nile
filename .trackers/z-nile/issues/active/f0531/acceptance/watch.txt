@@ -1,0 +1,15 @@
+z-nile/go/cmd/zn/commands.go
+z-nile/go/cmd/zn/commands_test.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/wave_b3.go
+z-nile/go/cmd/zn/wave_b3_test.go
+z-nile/go/internal/boundcmd/boundcmd.go
+z-nile/go/internal/cmd/approve/walk.go
+z-nile/go/internal/cmd/gostatus/gostatus_test.go
+z-nile/go/internal/cmd/taste/taste.go
+z-nile/go/internal/cmd/taste/taste_test.go
+z-nile/go/internal/cmd/work/testdata/decisions.jsonl
+z-nile/go/internal/dispatch/prompt.go
+z-nile/go/internal/taste/taste.go
+z-nile/go/internal/taste/taste_test.go
+z-nile/tests/lib/cachepaths.luau

@@ -385,6 +385,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['return path == ".cache" || strings.HasPrefix(path, ".cache/") || strings.HasSuffix(path, "/.cache") ||'] = "c0614: exclusion predicate matching .cache paths; writes nothing",
 		['strings.Contains(path, "/.cache/") || path == ".worktree" || strings.HasPrefix(path, ".worktree/")'] = "c0614: exclusion predicate matching a /.cache/ component; writes nothing",
 	},
+	["z-nile/go/internal/taste/taste.go"] = {
+		['return filepath.Join(mainRoot, ".cache", CandidatesFile)'] = "f0531: taste-candidates.md under main checkout .cache; CheckCandidatesPath uses Lstat and AppendCandidate uses O_CREATE|O_EXCL / O_APPEND",
+	},
 	["z-nile/go/internal/testpool/pool.go"] = {
 		['cacheDir := filepath.Join(cwd, ".cache")'] = "f0616: the jailed pool worker's own .cache, whose top-level links it unlinks and whose gh-none folder it makes; nothing is written through a link",
 	},

@@ -1,0 +1,16 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 05:21	f0531: owner taste memory	791	18	build							tokens,wall,cpu,ai
+2026-12-20 05:25	static	0	0	test			208.472	881.609		208.472	tokens,ai
+2026-12-20 05:26	f0531: update command count tests and modtest parallel/affected annotations	12	4	build							tokens,wall,cpu,ai
+2026-12-20 05:30	static	0	0	test			205.734	570.527		205.734	tokens,ai
+2026-12-20 05:30	1 spec	0	0	test			9.466	4.605		9.466	tokens,ai
+2026-12-20 05:31	1 spec	0	0	test			14.351	4.998		14.351	tokens,ai
+2026-12-20 05:31	1 spec	0	0	test			36.581	5.335		36.581	tokens,ai
+2026-12-20 05:32	f0531: list taste-candidates.md in cachepaths ALLOWED	3	0	build							tokens,wall,cpu,ai
+2026-12-20 05:36	static	0	0	test			176.924	333.930		176.924	tokens,ai
+2026-12-20 05:36	1 spec	0	0	test			7.182	3.698		7.182	tokens,ai
+2026-12-20 05:37	1 spec	0	0	test			17.384	4.810		17.384	tokens,ai
+2026-12-20 05:37	1 spec	0	0	test			12.291	5.231		12.291	tokens,ai
+2026-12-20 05:37	1 spec	0	0	test			8.857	5.813		8.857	tokens,ai
+2026-12-20 05:37	3 specs	0	0	test			4.136	4.293		4.136	tokens,ai
+2026-12-20 05:37	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

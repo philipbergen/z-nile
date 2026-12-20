@@ -249,6 +249,7 @@ z-nile/go/internal/cmd/staticcache/staticcache.go
 z-nile/go/internal/cmd/status/status.go
 z-nile/go/internal/cmd/stop/stop.go
 z-nile/go/internal/cmd/sync/sync.go
+z-nile/go/internal/cmd/taste/taste.go
 z-nile/go/internal/cmd/trace/trace.go
 z-nile/go/internal/cmd/trustfacts/trustfacts.go
 z-nile/go/internal/cmd/unfold/unfold.go
@@ -390,6 +391,7 @@ z-nile/go/internal/staticcache/staticcache.go
 z-nile/go/internal/store/layer.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/store/tracker.go
+z-nile/go/internal/taste/taste.go
 z-nile/go/internal/testpool/clone_darwin.go
 z-nile/go/internal/testpool/clone_other.go
 z-nile/go/internal/testpool/cpu_unix.go

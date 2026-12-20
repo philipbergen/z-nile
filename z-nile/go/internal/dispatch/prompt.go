@@ -41,6 +41,7 @@ var codeChecks = []string{
 	"Overrides",
 	"Mutants",
 	"Avoid list",
+	"Taste",
 }
 
 // CodeChecks returns the names of the checks every final review applies.
