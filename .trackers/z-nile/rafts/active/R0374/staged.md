@@ -1,0 +1,5 @@
+raft: R0374
+main: c6c3289db28f09fd96d5709e43d89047762e960e
+tree: d9b240ccf3d587436c1efdcc4e033ef5bc85ec2fa1ce8ca19cca2a979432b139
+gate: affected
+when: 2026-12-20T17:35:45Z
