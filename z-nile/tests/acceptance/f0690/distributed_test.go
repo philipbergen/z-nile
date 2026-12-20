@@ -426,7 +426,7 @@ func (f *fixture) runZn(dir string, tty bool, extra map[string]string, args ...s
 		}
 		line := fmt.Sprintf(`%s; echo "zn-exit=$?"`, strings.Join(quoted, " "))
 		if runtime.GOOS == "darwin" {
-			cmd = exec.Command("sh", "-c", fmt.Sprintf(`printf "y\ny\ny\n" | script -q /dev/null sh -c %s`, shellQuote(line)))
+			cmd = exec.Command("sh", "-c", fmt.Sprintf(`(printf "y\ny\ny\n"; sleep 2) | script -q /dev/null sh -c %s`, shellQuote(line)))
 		} else {
 			cmd = exec.Command("sh", "-c", fmt.Sprintf(`printf "y\ny\ny\n" | script -q -c %s /dev/null`, shellQuote(line)))
 		}
@@ -645,6 +645,7 @@ func TestF0690AC2_EmergentItemAndSharedGuards(t *testing.T) {
 	}
 	// approvable: missing check.sh refused.
 	f.write(f.hostA, rootRel+"/issues/active/c0002/c0002.md", emergentDoc("c0002", "R0001", "ready", "active-amber-finch", "Emergent.", ""))
+	f.gitRaw(f.hostA, "add", rootRel+"/issues/active/c0002/c0002.md")
 	f.gitRaw(f.hostA, "rm", "-q", rootRel+"/issues/active/c0002/check.sh")
 	f.gitRaw(f.hostA, "commit", "-q", "-m", "c0002 drop check.sh")
 	f.gitRaw(f.hostA, "push", "-q", "origin", "R0001/1/c0001")
@@ -680,6 +681,7 @@ func TestF0690AC2_EmergentItemAndSharedGuards(t *testing.T) {
 		t.Fatalf("expected dropped-guess refusal on c0001, got %d:\n%s", code, out)
 	}
 	f.gitRaw(f.hostA, "checkout", "-q", "R0001/1/c0001")
+	f.gitRaw(f.hostA, "pull", "-q", "--ff-only", "origin", "R0001/1/c0001")
 	f.write(f.hostA, rootRel+"/issues/active/c0001/guesses.md",
 		"# guesses\n- G1 (design, 2026-12-19): format. Chose: table row. Why: matches provenance.\n- G2 (build, 2026-12-19): retry. Chose: three tries. Why: bounded.\n")
 	f.gitRaw(f.hostA, "add", rootRel+"/issues/active/c0001/guesses.md")

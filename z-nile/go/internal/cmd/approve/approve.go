@@ -124,12 +124,15 @@ func (c *command) place(id, top string, publishOnly bool) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if mainAt, _ := r.atRev(originMain, id); r.needsOriginFetch() || (mainAt != nil && mainAt.Active) {
+		_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin") // active rafts' layers; the last known ones are judged without
+		if r, err = newReader(c.ctx, c.env); err != nil {
+			return 0, err
+		}
+	}
 	main, seen, err := r.load(id)
 	if err != nil {
 		return 0, err
-	}
-	if main != nil && main.Active {
-		_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin") // its raft's layers; the last known ones are judged without
 	}
 	entries, _, err := stateutil.ReadOriginRework(c.ctx, c.env.RepoRoot, c.env.Environ, id, originMain)
 	if err != nil {
@@ -152,13 +155,15 @@ func (c *command) place(id, top string, publishOnly bool) (int, error) {
 		c.say("%s is already approved on origin/main", id)
 		return 0, nil
 	case "pushed":
-		c.sayPushed(id, main, choice)
+		c.sayPushed(id, main, seen, choice)
 		return 0, nil
 	case "main":
 		// worktree-free (f0618): recorded from origin/main's own files and published, no .worktree/.approve-<id>
 		return 0, c.approveMainPlumbing(id, r, main)
 	case "pending-main":
 		return 0, c.publishPending(id, r)
+	case "origin-layer":
+		return 0, c.approveOriginLayer(id, r, strings.TrimPrefix(choice.Path, "refs/remotes/origin/"))
 	}
 	target := choice.Path
 	verb := "approving in"
@@ -206,9 +211,21 @@ func (c *command) markReworked(id string, entries []stateutil.ReworkEntry, main 
 	return nil
 }
 
-func (c *command) sayPushed(id string, main *Copy, choice *Choice) {
+func (c *command) sayPushed(id string, main *Copy, seen []Seen, choice *Choice) {
+	raft := ""
 	if main != nil && main.Active {
-		raft := main.Raft
+		raft = main.Raft
+	}
+	isOrigin := slices.ContainsFunc(seen, func(w Seen) bool { return w.Name == choice.Name && w.OriginLayer })
+	if raft == "" {
+		for _, w := range seen {
+			if w.Name == choice.Name && (w.OriginLayer || w.Raft) && w.Copy.Raft != "" {
+				raft = w.Copy.Raft
+				break
+			}
+		}
+	}
+	if (main != nil && main.Active) || isOrigin {
 		if raft == "" {
 			raft = "its raft"
 		}

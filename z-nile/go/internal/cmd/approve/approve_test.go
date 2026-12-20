@@ -114,6 +114,15 @@ func TestChoose(t *testing.T) {
 		{name: "active, the same approval on main", main: &activeHolds, seen: []Seen{raft(approved, false)}, want: Choice{Kind: "approved", Name: originMain}},
 		{name: "active, nothing to publish", main: &active, seen: []Seen{raft(ready, false)}, publish: true, refused: "has no recorded approval to publish"},
 		{name: "active, not ready", main: &active, seen: []Seen{raft(draft, false)}, refused: "its copy in .worktree/R0001 is not design: ready"},
+		{name: "active, origin layer beats missing worktree", main: &active, seen: []Seen{{Name: "origin/R0001/1/c0001", OriginLayer: true, LayerRef: "refs/remotes/origin/R0001/1/c0001", Pushed: true, Copy: active}}, want: Choice{Kind: "origin-layer", Path: "refs/remotes/origin/R0001/1/c0001", Name: "origin/R0001/1/c0001", Record: true}},
+		{name: "active, origin layer beats main.holds when contract modified", main: &activeHolds, seen: []Seen{{Name: "origin/R0001/1/c0001", OriginLayer: true, LayerRef: "refs/remotes/origin/R0001/1/c0001", Pushed: true, Copy: active}}, want: Choice{Kind: "origin-layer", Path: "refs/remotes/origin/R0001/1/c0001", Name: "origin/R0001/1/c0001", Record: true}},
+		{name: "active, local worktree beats origin layer (R1)", main: &active, seen: []Seen{{Name: "origin/R0001/1/c0001", OriginLayer: true, LayerRef: "refs/remotes/origin/R0001/1/c0001", Pushed: true, Copy: active}, raft(ready, false)}, want: record("/r", ".worktree/R0001")},
+		{name: "active, origin layer already approved matching main", main: &activeHolds, seen: []Seen{{Name: "origin/R0001/1/c0001", OriginLayer: true, LayerRef: "refs/remotes/origin/R0001/1/c0001", Pushed: true, Copy: activeHolds}}, want: Choice{Kind: "approved", Name: originMain}},
+		{name: "active, origin layer approved differing from main", main: &activeHolds, seen: []Seen{{Name: "origin/R0001/1/c0001", OriginLayer: true, LayerRef: "refs/remotes/origin/R0001/1/c0001", Pushed: true, Copy: with(mainHolds, func(c *Copy) { c.Active, c.Raft = true, "R0001" })}}, want: Choice{Kind: "pushed", Name: "origin/R0001/1/c0001"}},
+		{name: "active, origin layer publish refused", main: &active, seen: []Seen{{Name: "origin/R0001/1/c0001", OriginLayer: true, LayerRef: "refs/remotes/origin/R0001/1/c0001", Pushed: true, Copy: active}}, publish: true, refused: "has no recorded approval to publish"},
+		{name: "active, origin layer draft refused", main: &active, seen: []Seen{{Name: "origin/R0001/1/c0001", OriginLayer: true, LayerRef: "refs/remotes/origin/R0001/1/c0001", Pushed: true, Copy: draft}}, refused: "its copy in origin/R0001/1/c0001 is not design: ready"},
+		{name: "emergent only on origin layer (main nil)", main: nil, seen: []Seen{{Name: "origin/R0001/1/c0001", OriginLayer: true, LayerRef: "refs/remotes/origin/R0001/1/c0001", Pushed: true, Copy: active}}, want: Choice{Kind: "origin-layer", Path: "refs/remotes/origin/R0001/1/c0001", Name: "origin/R0001/1/c0001", Record: true}},
+		{name: "emergent only on origin layer already approved", main: nil, seen: []Seen{{Name: "origin/R0001/1/c0001", OriginLayer: true, LayerRef: "refs/remotes/origin/R0001/1/c0001", Pushed: true, Copy: activeHolds}}, want: Choice{Kind: "pushed", Name: "origin/R0001/1/c0001"}},
 	} {
 		got, refused := Choose("c0001", c.main, c.seen, c.publish)
 		switch {
@@ -854,4 +863,122 @@ func TestRefreshAllWritesProjectNameAndRewritesRootKey(t *testing.T) {
 	if got := readProjects(); got != "z-nile/alpha" {
 		t.Fatalf("after rewrite projects = %q, want z-nile/alpha", got)
 	}
+}
+
+func TestIsNonFastForward(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		stderr string
+		want   bool
+	}{
+		{"! [rejected] R0001/1/c0001 -> R0001/1/c0001 (fetch first)", true},
+		{"! [rejected] R0001/1/c0001 -> R0001/1/c0001 (non-fast-forward)", true},
+		{"Updates were rejected because the tip of your current branch is behind", true},
+		{"error: failed to push some refs (NON-FAST-FORWARD)", true},
+		{"remote: error: denying non-hidden ref (receive.hideRefs)", false},
+		{"fatal: repository not found", false},
+		{"", false},
+	} {
+		if got := isNonFastForward(c.stderr); got != c.want {
+			t.Errorf("isNonFastForward(%q) = %v, want %v", c.stderr, got, c.want)
+		}
+	}
+}
+
+func TestOriginLayerHelpers(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.write(".trackers/z-nile/rafts/active/R0001/R0001.md", "---\nid: R0001\ntype: chore\ntitle: One\nslug: one\nissues: [c0001]\ndesign: ready\nstatus: active-a-b-c\n---\n")
+	s.write(".trackers/z-nile/rafts/R0002/R0002.md", "---\nid: R0002\ntype: chore\ntitle: Two\nslug: two\nissues: [c0002]\ndesign: ready\nstatus: prepared-a-b-c\n---\n")
+	s.write(".trackers/z-nile/rafts/done/R0003/R0003.md", "---\nid: R0003\ntype: chore\ntitle: Three\nslug: three\nissues: [c0003]\ndesign: ready\nstatus: done-a-b-c\n---\n")
+	s.push()
+	// Seed remote layer refs R0001/1/c0001, R0001/2/c0002, and a bogus local refs/heads/origin/R0001/9/c0009.
+	head := s.git(s.root, "rev-parse", "HEAD")
+	s.git(s.root, "update-ref", "refs/remotes/origin/R0001/1/c0001", head)
+	s.git(s.root, "update-ref", "refs/remotes/origin/R0001/2/c0002", head)
+	s.git(s.root, "update-ref", "refs/heads/origin/R0001/9/c0009", head)
+	s.git(s.root, "update-ref", "refs/remotes/origin/R0002/1/c0002", head)
+
+	r, err := newReader(context.Background(), guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.raftActiveOnMain("R0001") {
+		t.Error("expected R0001 active on origin/main")
+	}
+	for _, inactive := range []string{"R0002", "R0003", "R0004", "c0001"} {
+		if r.raftActiveOnMain(inactive) {
+			t.Errorf("expected %s not active on origin/main", inactive)
+		}
+	}
+	name, ref := r.originTopLayer("R0001")
+	if name != "R0001/2/c0002" || ref != "refs/remotes/origin/R0001/2/c0002" {
+		t.Errorf("originTopLayer(R0001) = (%q, %q), want (R0001/2/c0002, refs/remotes/origin/R0001/2/c0002)", name, ref)
+	}
+}
+
+func TestOriginLayerMalformedGuessesRefused(t *testing.T) {
+	t.Parallel()
+	const (
+		raftRel  = ".trackers/z-nile/rafts/active/R0001"
+		issueRel = ".trackers/z-nile/issues/active/c0001"
+		raftDoc  = "---\nid: R0001\ntype: chore\ntitle: One\nslug: one\nissues: [c0001]\ndesign: ready\nstatus: active-a-b-c\n---\n"
+		issueDoc = "---\nid: c0001\ntype: chore\ntitle: One\nslug: one\nraft: R0001\ndesign: ready\nstatus: active-a-b-c\n---\n\n# c0001: One\n\n## Problem\n- P.\n\n## Solution\n- S.\n\n## Design\n- D.\n\n## Acceptance criteria\n- AC1: ok.\n\n## Test plan\n- test.\n\n## Open to the human\nnone\n"
+		checkSh  = "#!/usr/bin/env bash\necho ok\n"
+	)
+	runCase := func(t *testing.T, guesses string, wantErr string) {
+		t.Helper()
+		s := newSite(t)
+		s.write(raftRel+"/R0001.md", raftDoc)
+		s.write(issueRel+"/c0001.md", issueDoc)
+		s.write(issueRel+"/check.sh", checkSh)
+		s.push()
+		// Create layer branch on origin with guesses.md present only on the layer (not origin/main).
+		s.git(s.root, "checkout", "-q", "-b", "R0001/1/c0001")
+		s.write(issueRel+"/guesses.md", guesses)
+		s.git(s.root, "add", issueRel+"/guesses.md")
+		s.git(s.root, "commit", "-q", "-m", "layer guesses")
+		s.git(s.root, "push", "-q", "origin", "R0001/1/c0001")
+		originDir := filepath.Join(filepath.Dir(s.root), "origin.git")
+		beforeTip := s.git(originDir, "rev-parse", "refs/heads/R0001/1/c0001")
+		// Return main checkout to main so no local worktree holds R0001.
+		s.git(s.root, "checkout", "-q", "main")
+		s.git(s.root, "branch", "-q", "-D", "R0001/1/c0001")
+		s.git(s.root, "fetch", "-q", "origin")
+
+		var said bytes.Buffer
+		code := RunWithOptions(context.Background(), guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &said, Stderr: &said}, []string{"c0001"}, Options{
+			StdinIsTTY:   func() bool { return true },
+			ReadTerminal: func() string { return "y" },
+		})
+		afterTip := s.git(originDir, "rev-parse", "refs/heads/R0001/1/c0001")
+		if wantErr != "" {
+			if code == 0 || !strings.Contains(said.String(), wantErr) {
+				t.Fatalf("approve c0001 exit %d, want error containing %q:\n%s", code, wantErr, said.String())
+			}
+			if afterTip != beforeTip {
+				t.Fatalf("origin refs/heads/R0001/1/c0001 moved from %s to %s on refused approval", beforeTip, afterTip)
+			}
+			return
+		}
+		if code != 0 {
+			t.Fatalf("approve c0001 exit %d, want 0:\n%s", code, said.String())
+		}
+		if afterTip == beforeTip {
+			t.Fatalf("origin refs/heads/R0001/1/c0001 did not advance on valid approval")
+		}
+	}
+
+	t.Run("malformed line refused", func(t *testing.T) {
+		t.Parallel()
+		runCase(t, "# guesses\n- G1 broken\n", "guesses.md")
+	})
+	t.Run("empty file refused", func(t *testing.T) {
+		t.Parallel()
+		runCase(t, "", `the first line must be "# guesses"`)
+	})
+	t.Run("valid file accepted", func(t *testing.T) {
+		t.Parallel()
+		runCase(t, "# guesses\n- G1 (build, 2026-12-19): format. Chose: row. Why: clear.\n", "")
+	})
 }
