@@ -1888,16 +1888,30 @@
       };
       for (const id of sortedIds) nodeMap.get(id).depth = depthOf(id);
 
-      const bandMax = (grp) => {
-        let m = -1;
-        for (const n of nodeMap.values()) if (bandGroup(n.id) === grp) m = Math.max(m, n.depth);
+      // Single column per tributary for done/backlog (avoid sideways scrolling);
+      // keep parallel active items side by side inside their column so parallelism stays visible.
+      const bandMax = grp => {
+        if (grp === "active") {
+          let m = -1;
+          for (const n of nodeMap.values()) if (bandGroup(n.id) === "active") m = Math.max(m, n.depth);
+          return m + 1;
+        }
+        const perCol = new Map();
+        let m = 0;
+        for (const id of sortedIds) {
+          if (bandGroup(id) !== grp) continue;
+          const n = nodeMap.get(id);
+          const cnt = (perCol.get(n.tributary) || 0) + 1;
+          perCol.set(n.tributary, cnt);
+          if (cnt > m) m = cnt;
+        }
         return m;
       };
-      const doneRows = Math.max(0, bandMax("done") + 1);
-      const activeRows = Math.max(0, bandMax("active") + 1);
-      const backlogRows = Math.max(0, bandMax("backlog") + 1);
-      const ROW_STEP = 156, NODE_W = 240, NODE_H = 104, SUB_GAP = 16, COL_PAD = 16, COL_GAP = 20, CANVAS_PAD = 16, HEAD_H = 44, BAND_GAP = 44;
-      const doneTop = HEAD_H + 28;
+      const doneRows = bandMax("done");
+      const activeRows = bandMax("active");
+      const backlogRows = bandMax("backlog");
+      const ROW_STEP = 116, NODE_W = 240, NODE_H = 104, SUB_GAP = 10, COL_PAD = 8, COL_GAP = 10, CANVAS_PAD = 10, HEAD_H = 40, BAND_GAP = 32;
+      const doneTop = HEAD_H + 24;
       const activeTop = doneTop + (doneRows ? doneRows * ROW_STEP + BAND_GAP : 0);
       const backlogTop = activeTop + (activeRows ? activeRows * ROW_STEP + BAND_GAP : 0);
 
@@ -1906,17 +1920,17 @@
         if (n.state === "active" && n.depth === 0) parallelCount++;
       }
 
-      // Deterministic per-column track geometry (zero DOM measurement; cards align with SVG edges)
+      // Deterministic column geometry (zero DOM measurement; cards align with SVG edges)
       const colMeta = new Map();
       let curX = CANVAS_PAD;
       for (const trib of colOrder) {
-        const colNodes = sortedIds.map(id => nodeMap.get(id)).filter(n => n.tributary === trib);
-        const rowCounts = new Map();
+        const activeCounts = new Map();
         let maxSub = 1;
-        for (const n of colNodes) {
-          const rk = bandGroup(n.id) + ":" + n.depth;
-          const cnt = (rowCounts.get(rk) || 0) + 1;
-          rowCounts.set(rk, cnt);
+        for (const id of sortedIds) {
+          const n = nodeMap.get(id);
+          if (n.tributary !== trib || bandGroup(id) !== "active") continue;
+          const cnt = (activeCounts.get(n.depth) || 0) + 1;
+          activeCounts.set(n.depth, cnt);
           if (cnt > maxSub) maxSub = cnt;
         }
         const colW = COL_PAD * 2 + maxSub * NODE_W + (maxSub - 1) * SUB_GAP;
@@ -1929,12 +1943,19 @@
         const nodesInGrp = sortedIds.map(id => nodeMap.get(id)).filter(n => bandGroup(n.id) === grp);
         nodesInGrp.sort((p, q) => (p.depth - q.depth) || ((colIndex.get(p.tributary) || 0) - (colIndex.get(q.tributary) || 0)) || (p.id < q.id ? -1 : 1));
         for (const n of nodesInGrp) {
-          n.y = baseY + n.depth * ROW_STEP;
           const cm = colMeta.get(n.tributary);
-          const rk = grp + ":" + n.depth;
-          const sub = cm.slot.get(rk) || 0;
-          cm.slot.set(rk, sub + 1);
-          n.x = cm.x + COL_PAD + sub * (NODE_W + SUB_GAP);
+          if (grp === "active") {
+            n.y = baseY + n.depth * ROW_STEP;
+            const rk = "active:" + n.depth;
+            const sub = cm.slot.get(rk) || 0;
+            cm.slot.set(rk, sub + 1);
+            n.x = cm.x + COL_PAD + sub * (NODE_W + SUB_GAP);
+          } else {
+            const row = cm.slot.get(grp) || 0;
+            cm.slot.set(grp, row + 1);
+            n.y = baseY + row * ROW_STEP;
+            n.x = cm.x + COL_PAD;
+          }
         }
       }
 
