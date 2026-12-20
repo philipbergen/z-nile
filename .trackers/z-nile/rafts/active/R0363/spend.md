@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0696 | defect |  | 2071 | 615 | 0.0 | 1528100 |
 
-**Total:** +2071 / -615 lines, 0.0 agent-minutes, 1528100 tokens over 31 records
-<!-- totals: added=2071 removed=615 minutes=0.0 records=31 tokens=1528100 -->
+**Total:** +2071 / -615 lines, 0.0 agent-minutes, 1528100 tokens over 33 records
+<!-- totals: added=2071 removed=615 minutes=0.0 records=33 tokens=1528100 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
