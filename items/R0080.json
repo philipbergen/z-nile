@@ -1,10 +1,10 @@
 {
   "version": 1,
   "id": "R0080",
-  "state": "prepared",
-  "stamp": "prepared-pink-toucan-toucan",
+  "state": "preparing",
+  "stamp": "preparing-toucan-brisk-jolly",
   "base_doc_blob": "5c987307e28e2ff11eb3f5e57183776954c3fe7a",
-  "updated_at": 1797727633.643,
-  "actor": "release",
-  "via": "release"
+  "updated_at": 1797803809.226,
+  "actor": "agent:unknown effort unknown",
+  "via": "recombine"
 }
