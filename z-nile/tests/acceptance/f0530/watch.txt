@@ -1,0 +1,11 @@
+z-nile/go/cmd/zn/wave_a3_test.go
+z-nile/go/internal/briefs/briefs.go
+z-nile/go/internal/briefs/briefs_test.go
+z-nile/go/internal/cmd/checkdesign/checkdesign.go
+z-nile/go/internal/cmd/checkdesign/checkdesign_test.go
+z-nile/go/internal/cmd/land/land.go
+z-nile/go/internal/cmd/land/scope.go
+z-nile/go/internal/cmd/work/testdata/decisions.jsonl
+z-nile/go/internal/dispatch/prompt.go
+z-nile/go/internal/porttest/port_cases_run_test.go
+z-nile/go/internal/porttest/stage_fix_test.go

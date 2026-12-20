@@ -33,6 +33,7 @@ z-nile/go/internal/boundcmd/boundcmd.go
 z-nile/go/internal/boundcmd/hook.go
 z-nile/go/internal/boundcmd/markers.go
 z-nile/go/internal/boundcmd/split.go
+z-nile/go/internal/briefs/briefs.go
 z-nile/go/internal/budget/config.go
 z-nile/go/internal/budget/eval.go
 z-nile/go/internal/budget/ledger.go
@@ -249,6 +250,7 @@ z-nile/go/internal/cmd/staticcache/staticcache.go
 z-nile/go/internal/cmd/status/status.go
 z-nile/go/internal/cmd/stop/stop.go
 z-nile/go/internal/cmd/sync/sync.go
+z-nile/go/internal/cmd/taste/taste.go
 z-nile/go/internal/cmd/trace/trace.go
 z-nile/go/internal/cmd/trustfacts/trustfacts.go
 z-nile/go/internal/cmd/unfold/unfold.go
@@ -307,6 +309,7 @@ z-nile/go/internal/gitx/worktree.go
 z-nile/go/internal/goaffected/goaffected.go
 z-nile/go/internal/gobudget/gobudget.go
 z-nile/go/internal/gobudget/wrap.go
+z-nile/go/internal/handoff/handoff.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/gitindex.go
 z-nile/go/internal/host/gitplaces.go
@@ -390,6 +393,7 @@ z-nile/go/internal/staticcache/staticcache.go
 z-nile/go/internal/store/layer.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/store/tracker.go
+z-nile/go/internal/taste/taste.go
 z-nile/go/internal/testpool/clone_darwin.go
 z-nile/go/internal/testpool/clone_other.go
 z-nile/go/internal/testpool/cpu_unix.go

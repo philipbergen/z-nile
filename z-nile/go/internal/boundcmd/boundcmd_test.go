@@ -124,3 +124,15 @@ func TestFormatHookResponse(t *testing.T) {
 		}
 	}
 }
+
+// f0531 H1: --taste is in valuedOpts, so a rule mentioning --apply is treated as data and allowed.
+func TestApproveRulingTasteValueIsData(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	if got := Check(`./zn approve --ruling 20261215T000000Z-0a1b c0010 approve --taste "Say --apply in plain words"`, ctx); !got.OK {
+		t.Fatalf("expected --taste value containing --apply to pass hook, got %+v", got)
+	}
+	if got := Check(`./zn approve --apply 20261215T000000Z-0a1b`, ctx); got.OK {
+		t.Fatalf("expected bare --apply to remain refused by hook, got %+v", got)
+	}
+}

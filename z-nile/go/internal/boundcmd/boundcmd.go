@@ -43,7 +43,7 @@ var (
 	// terminalWrappers hold the command in their arguments or script
 	terminalWrappers = setOf("script", "expect", "unbuffer", "socat")
 	// valuedOpts are the options of `zn approve|rework` that take a value (the value is data: a `--note` may say `--apply`)
-	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into")
+	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste")
 )
 
 var (

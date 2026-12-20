@@ -9,6 +9,8 @@ A raft is what `z-ready` hands out and `z-code` delivers as one PR. `z-design` d
 
 **The lock.** An issue's raft is its own `raft:` line. This skill writes it in its worktree, and the rafting PR carries it, so two PRs that raft the same issue edit the same line and the second cannot merge cleanly. The published claim (`preparing-…`) stamps the raft only: a prepared issue is never restamped.
 
+**Choice prompts** (f0504): every choice this skill puts to the owner (which tickets to group, a coherence finding's open bullet, a guess) is worded and framed as the `## Choice prompts` section of `z-nile/skills/zz-rules/SKILL.md` says.
+
 ## 1. Plan
 Work in a rafting worktree: `cd "$(./zn worktree raft-<slug>)"` (any short slug, for example `raft-backlog`), then `./zn sync`.
 - **No argument**: there is no default raft (f0464). `./zn raft-plan` prints one `skip <id>:` line for each prepared issue in no raft, naming `./zn ready <id>`, and runs nothing, even with `--apply`; neither `./zn work` nor `./zn dispatch` starts a rafting step, so by default each ticket is delivered on its own branch and pull request in `depends_on` order.

@@ -334,6 +334,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/dispatch/prompt.go"] = {
 		[ [=[stage := "the stage its command opens under `.cache/plumbing/<id>/` (`./zn idea <id>` or `./zn stage <id>` for an issue, `./zn new raft` prints a raft's)"]=] ] = "f0618: prompt text naming where a staged step works; writes nothing",
 	},
+	["z-nile/go/internal/handoff/handoff.go"] = {
+		['var NoteMarkers = [3]string{"escalation.md", "-discarded-", ".cache/discarded"}'] = "f0627: AST string-literal markers checked by WriterProblems; pure package, writes nothing",
+	},
 	["z-nile/go/internal/host/front.go"] = {
 		['func (t *Tracker) HooksDir() string { return filepath.Join(t.Dir, ".cache", "nohooks") }'] = "f0428: an empty folder the host's git calls use for hooks, made by plainFolders after a link check",
 		['if err := plainFolders(t.Dir, ReasonWorktree, "Remove the link (zn makes the folder itself), then run the command again.", ".worktree", ".worktree/"+standingName, ".cache", ".cache/nohooks"); err != nil {'] = "f0428: plainFolders refuses a link or a file at each folder, then makes the plain folder",
@@ -384,6 +387,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['return clean + "/.cache/zn/static-pass"'] = "c0614: user cache dir under HOME/.cache/zn/static-pass; verified symlink-safe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
 		['return path == ".cache" || strings.HasPrefix(path, ".cache/") || strings.HasSuffix(path, "/.cache") ||'] = "c0614: exclusion predicate matching .cache paths; writes nothing",
 		['strings.Contains(path, "/.cache/") || path == ".worktree" || strings.HasPrefix(path, ".worktree/")'] = "c0614: exclusion predicate matching a /.cache/ component; writes nothing",
+	},
+	["z-nile/go/internal/taste/taste.go"] = {
+		['return filepath.Join(mainRoot, ".cache", CandidatesFile)'] = "f0531: taste-candidates.md under main checkout .cache; CheckCandidatesPath uses Lstat and AppendCandidate uses O_CREATE|O_EXCL / O_APPEND",
 	},
 	["z-nile/go/internal/testpool/pool.go"] = {
 		['cacheDir := filepath.Join(cwd, ".cache")'] = "f0616: the jailed pool worker's own .cache, whose top-level links it unlinks and whose gh-none folder it makes; nothing is written through a link",

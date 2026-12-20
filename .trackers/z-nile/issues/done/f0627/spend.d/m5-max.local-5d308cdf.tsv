@@ -1,0 +1,35 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 05:45	f0627: dead-end handoff note	539	4	build							tokens,wall,cpu,ai
+2026-12-20 05:48	static	0	0	test			140.743	843.408		140.743	tokens,ai
+2026-12-20 05:48	1 spec	0	0	test			2.766	2.303		2.766	tokens,ai
+2026-12-20 05:48	1 spec	0	0	test			2.825	2.389		2.825	tokens,ai
+2026-12-20 05:48	1 spec	0	0	test			2.684	2.290		2.684	tokens,ai
+2026-12-20 05:48	f0627: list handoff NoteMarkers in cachepaths ALLOWED	3	0	build							tokens,wall,cpu,ai
+2026-12-20 05:49	static	0	0	test			39.594	191.919		39.594	tokens,ai
+2026-12-20 05:49	1 spec	0	0	test			2.949	2.447		2.949	tokens,ai
+2026-12-20 05:49	1 spec	0	0	test			4.870	3.147		4.870	tokens,ai
+2026-12-20 05:49	1 spec	0	0	test			4.866	3.421		4.866	tokens,ai
+2026-12-20 05:49	1 spec	0	0	test			4.777	4.245		4.777	tokens,ai
+2026-12-20 05:49	2 specs	0	0	test			3.578	3.328		3.578	tokens,ai
+2026-12-20 05:49	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 05:50	2 specs	0	0	test			4.058	2.602		4.058	tokens,ai
+2026-12-20 06:00	affected	0	0	test			95.638	19.426		95.638	tokens,ai
+2026-12-20 06:01	2 specs	0	0	test			3.040	2.108		3.040	tokens,ai
+2026-12-20 06:02	1 run	0	0	other			1.214	2.058			tokens,ai
+2026-12-20 06:04	R0306: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 06:05	R0306: add f0531 C6 and H1 unit tests (final-review-001 F3)	58	0	code-review							tokens,wall,cpu,ai
+2026-12-20 06:05	R0306: address final-review-001 (refute F1, fix F2 and F3)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 06:07	affected	0	0	test			80.580	9.247		80.580	tokens,ai
+2026-12-20 06:09	R0306: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 06:09	R0306: address final-review-002 (restore harvest, open F1 to human)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 06:12	static	0	0	test			150.698	1134.609		150.698	tokens,ai
+2026-12-20 06:12	1 spec	0	0	test			2.758	2.305		2.758	tokens,ai
+2026-12-20 06:12	1 spec	0	0	test			2.714	2.382		2.714	tokens,ai
+2026-12-20 06:12	1 spec	0	0	test			2.574	2.240		2.574	tokens,ai
+2026-12-20 06:12	1 spec	0	0	test			3.933	3.528		3.933	tokens,ai
+2026-12-20 06:12	2 specs	0	0	test			2.824	2.703		2.824	tokens,ai
+2026-12-20 06:12	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 06:12	R0306: refresh trace Commit for re-finished f0627	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 06:18	affected	0	0	test			266.850	1285.390		266.850	tokens,ai
+2026-12-20 06:18	2 specs	0	0	test			2.636	2.672		2.636	tokens,ai
+2026-12-20 06:18	R0306: bind f0530, f0531, f0504, f0627	546	5	deliver							tokens,wall,cpu,ai

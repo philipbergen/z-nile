@@ -22,6 +22,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/taste"
 )
 
 const (
@@ -484,15 +485,30 @@ func (c *command) ruling(pos []string, opts map[string][]string) error {
 	if cli.EnvLookup(c.env.Environ, "ZN_DISPATCH") != "" {
 		return stateutil.CLIFailf("%s: --ruling is refused while ZN_DISPATCH is set: only a person's session writes a ruling.", run)
 	}
-	if k := unknown(opts, "--ruling", "--stage", "--guess", "--note", "--lesson", "--ask", "--into"); k != "" {
+	if k := unknown(opts, "--ruling", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste"); k != "" {
 		return stateutil.CLIFailf("%s (unknown option %s)", usageRuling, k)
 	}
 	if len(pos) != 2 || pos[1] != "approve" && pos[1] != "change" {
 		return stateutil.CLIFail(usageRuling)
 	}
+	hasTaste := len(opts["--taste"]) > 0
+	tasteText := ""
+	if hasTaste {
+		tasteText = Cell(opts["--taste"][len(opts["--taste"])-1])
+		if tasteText == "" || tasteText == "-" {
+			return stateutil.CLIFail("approve --ruling: --taste needs the rule, in one line of the owner's words")
+		}
+	}
 	root, err := cli.MainRoot(c.ctx, c.env.RepoRoot, c.env.Environ)
 	if err != nil {
 		return err
+	}
+	candPath := ""
+	if hasTaste {
+		candPath = taste.CandidatesPath(root)
+		if err := taste.CheckCandidatesPath(candPath); err != nil {
+			return stateutil.CLIFailf("approve --ruling: %s is not a regular file: nothing is written", candPath)
+		}
 	}
 	value := func(name string) string {
 		if got := opts[name]; len(got) > 0 {
@@ -518,6 +534,14 @@ func (c *command) ruling(pos []string, opts map[string][]string) error {
 		guess = " " + r.Guess
 	}
 	c.say("ruling written for %s in %s: %s%s. Nothing is recorded until the person runs ./zn approve --apply %s.", r.Ticket, run, r.Action, guess, run)
+	if hasTaste {
+		date := time.Now().UTC().Format("2006-01-02")
+		line := taste.CandidateLine(date, taste.RulingRef(r.Ticket, r.Guess, run), tasteText)
+		if err := taste.AppendCandidate(candPath, line); err != nil {
+			return stateutil.CLIFailf("approve --ruling: the ruling is written, but its taste candidate is not (%v): add this line to %s by hand: %s", err, candPath, line)
+		}
+		c.say("taste candidate added to %s: %s", candPath, line)
+	}
 	return nil
 }
 

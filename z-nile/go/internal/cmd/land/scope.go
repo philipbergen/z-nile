@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"znile/internal/briefs"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
@@ -325,4 +326,56 @@ func IdeaReworkSubjectRefusal(diff, base, plannedSubject string, roots []string,
 		}
 	}
 	return ""
+}
+
+// SteelmanRefusal is why a capture may not land: for a plannedSubject "tracker: new <ids>", each named issue whose document diff adds
+// or modifies, whose risk is not easy and which carries no "## Filed by (agent)" section at base, needs a readable "## Steelman" with
+// a Premise that holds. "" when every one has it; otherwise one line per issue, in the subject's order.
+func SteelmanRefusal(diff, plannedSubject string, roots []string, show func(rev, path string) (string, bool), base string) string {
+	named := guardutil.NamedIDs(plannedSubject)
+	if len(named) == 0 {
+		return ""
+	}
+	changed := make(map[string]string)
+	for _, line := range strings.Split(diff, "\n") {
+		m := diffLineRe.FindStringSubmatch(line)
+		if m == nil || (m[1] != "A" && m[1] != "M") {
+			continue
+		}
+		_, rest, _ := projects.RootOf(m[2], roots)
+		im := issueFileRe.FindStringSubmatch(rest)
+		if im == nil || im[1] != im[2] || !store.IsIssueID(im[1]) {
+			continue
+		}
+		changed[im[1]] = m[2]
+	}
+	var lines []string
+	for _, id := range named {
+		path, ok := changed[id]
+		if !ok {
+			continue
+		}
+		doc, readOK := show("HEAD", path)
+		if !readOK {
+			lines = append(lines, fmt.Sprintf("cannot read %s at HEAD", path))
+			continue
+		}
+		if cli.LenientFront(doc)["risk"] == "easy" {
+			continue
+		}
+		if baseDoc, baseOK := show(base, path); baseOK && briefs.AgentFiled(baseDoc) {
+			continue
+		}
+		st := briefs.ReadSteelman(doc)
+		if len(st.Problems) > 0 {
+			for _, p := range st.Problems {
+				lines = append(lines, id+": "+p)
+			}
+			continue
+		}
+		if !briefs.PremiseHolds(st.Premise) {
+			lines = append(lines, fmt.Sprintf(`%s: a capture whose risk is not easy needs a "Premise:" line under "## Steelman": the premise of the ask that may be missing or wrong, with its evidence (a quoted line or a file in backticks), or "none found" (z-idea step 4)`, id))
+		}
+	}
+	return strings.Join(lines, "\n")
 }

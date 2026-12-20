@@ -13,6 +13,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/gitx"
+	"znile/internal/handoff"
 	"znile/internal/stageproof"
 	"znile/internal/store"
 )
@@ -400,7 +401,7 @@ func IsPostFinishPath(path, raftID string) bool {
 	if idx := strings.Index(path, raftPrefix); idx >= 0 {
 		name := path[idx+len(raftPrefix):]
 		if !strings.Contains(name, "/") {
-			if name == "trace.md" || name == "spend.md" || name == "staged.md" || name == raftID+".md" || postReviewRe.MatchString(name) {
+			if name == "trace.md" || name == "spend.md" || name == "staged.md" || name == raftID+".md" || name == handoff.FileName || postReviewRe.MatchString(name) {
 				return true
 			}
 		}

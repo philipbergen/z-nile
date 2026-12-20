@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"znile/internal/boundcmd"
+	"znile/internal/briefs"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
@@ -705,6 +706,21 @@ func Problems(input Input) []string {
 	checkC(input, &out)
 	if !easyNote {
 		checkD(sec.unknowns, input.Homes, &out)
+	}
+	st := briefs.ReadSteelman(input.Doc)
+	for _, p := range st.Problems {
+		out = append(out, "Steelman: "+p)
+	}
+	risk := frontField(input.Doc, "risk")
+	if risk == "" {
+		risk = "normal"
+	}
+	if risk != "easy" && st.Simpler == "" {
+		out = append(out, fmt.Sprintf(`Steelman: a %s design needs a "Simpler:" line under "## Steelman": the simpler architecture you would choose if the project were your own (z-design step 3)`, risk))
+	}
+	av := briefs.ReadAvoid(input.Doc)
+	for _, p := range av.Problems {
+		out = append(out, "Avoid: "+p)
 	}
 	return out
 }

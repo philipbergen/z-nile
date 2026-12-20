@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 23:16	f0530: steelman and avoid briefs	561	20	build							tokens,wall,cpu,ai
+2026-12-20 00:35	static	0	0	test			269.656	25.465		269.656	tokens,ai
+2026-12-20 05:06	static	0	0	test			207.395	9.803		207.395	tokens,ai
+2026-12-20 05:07	f0530: add Steelman line to existing c0010 test fixtures	11	2	build							tokens,wall,cpu,ai
+2026-12-20 05:10	static	0	0	test			132.563	11.005		132.563	tokens,ai
+2026-12-20 05:17	static	0	0	test			192.684	755.384		192.684	tokens,ai
+2026-12-20 05:17	1 spec	0	0	test			3.010	2.481		3.010	tokens,ai
+2026-12-20 05:17	1 spec	0	0	test			2.775	2.405		2.775	tokens,ai
+2026-12-20 05:17	1 spec	0	0	test			2.920	2.476		2.920	tokens,ai
+2026-12-20 05:17	1 spec	0	0	test			5.436	4.324		5.436	tokens,ai
+2026-12-20 05:13	6 runs	0	0	other			36.080	8.951			tokens,ai
+2026-12-20 05:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 06:18	R0306: bind f0530, f0531, f0504, f0627	563	14	deliver							tokens,wall,cpu,ai

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"znile/internal/handoff"
 )
 
 // PromptInput is what a model step's prompt names.
@@ -40,6 +42,8 @@ var codeChecks = []string{
 	"Bounded commands",
 	"Overrides",
 	"Mutants",
+	"Avoid list",
+	"Taste",
 }
 
 // CodeChecks returns the names of the checks every final review applies.
@@ -98,6 +102,9 @@ func task(in PromptInput) string {
 // Prompt returns the prompt of a model step.
 func Prompt(in PromptInput) string {
 	what := task(in)
+	if in.Step == "z-run" { // f0627: the raft's step reads the last worker's handoff and leaves its own
+		what += " " + handoff.ReadFirst + " " + handoff.WriteAtStop
+	}
 	if in.Step == review && in.Round > 1 && in.Mode != "raft" {
 		kind := "design"
 		if in.Mode == "final" {
@@ -115,7 +122,7 @@ func Prompt(in PromptInput) string {
 		what,
 		"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
 		where(in),
-		fmt.Sprintf("Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `%s/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.", in.StateDir),
+		fmt.Sprintf("Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `%s/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. Word each question and option as the `## Choice prompts` section of `z-nile/skills/zz-rules/SKILL.md` says. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.", in.StateDir),
 		"Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.",
 		"Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.",
 	}, "\n") + "\n"

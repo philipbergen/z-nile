@@ -1,0 +1,10 @@
+z-nile/go/internal/boundcmd/boundcmd_test.go
+z-nile/go/internal/cmd/approve/approve_test.go
+z-nile/go/internal/cmd/done/done.go
+z-nile/go/internal/cmd/guardutil/layergit.go
+z-nile/go/internal/cmd/stop/stop.go
+z-nile/go/internal/cmd/trace/trace.go
+z-nile/go/internal/dispatch/prompt.go
+z-nile/go/internal/handoff/handoff.go
+z-nile/go/internal/handoff/handoff_test.go
+z-nile/tests/lib/cachepaths.luau

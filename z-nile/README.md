@@ -143,6 +143,14 @@ A worker never guesses past a wall; it escalates formally. *designed* (c0250)
 - **You resolve.** The board lists blocked items first with the reason and the question. `./zn resolve <id> <decision>`, where the decision is `amend-design` (back to z-design with the note as input), `approve` (for example accept the new dependency, recorded in the design), `split` (carve out an issue), `retry` (more rounds or attempts) or `abort` (z-stop). The decision is committed to the item, with who made it, and the raft resumes at the blocked layer.
 - Nothing else stops a worker.
 
+### Handoff note
+What a worker tried and failed survives a deliberate stop. *exists* (f0627)
+- **When.** At `./zn stop`, at a switch to another CLI on quota, and when a dispatched step ends with its layer unfinished, the worker appends one entry to `handoff.md` in the raft's folder and commits it on the raft's top layer. A crash, kill, `/clear`, or context or time exhaustion writes none; nor does a finished raft or one a raise-stop emptied.
+- **The file.** Entries appended oldest first and never edited, each `## YYYY-MM-DD, <the layer's issue>, <stop|quota|step>` with `### Decided and why`, `### Done and left`, `### Key files` and `### Tried and failed` (`none` when a part has nothing), at most 60 lines each. `z-nile/go/internal/handoff` is its one reader (`Parse`, `Latest`) and holds the two sentences (`ReadFirst`, `WriteAtStop`) that zz-execute, z-work, the raft prompt and the dispatch prompt carry; its own test pins them, the four parts and the cap.
+- **Read first.** The next worker reads it before anything else and retries no approach under Tried and failed without first saying in a comment on the raft's pull request what differs this time. `./zn stop` names it (`handoff: <layer>:<path> holds <n> entries, ...`) or warns that the top layer holds none.
+- **Landing.** `./zn done` removes it in the binding commit: main never carries one.
+- **Notes that stand in for it.** A blocked raft's `escalation.md` (c0250) and a taken-over raft's recovery note (c0277) show the same four parts instead of a second file, rendered with `handoff.Render` and checked with `handoff.NoteProblems`; `handoff.WriterProblems`, run by the package's own test, fails a package that names either note without them.
+
 ### Provenance
 Every ticket says who did what to it.
 - The record is kept on the ticket and appended by the record's command. *exists* (c0263)
@@ -244,6 +252,31 @@ z-design reads the checklist for the issue's type before it writes the Design:
 - `z-nile/skills/z-design/checklists/defect.md`
 - `z-nile/skills/z-design/checklists/chore.md`
 
+## Steelman and Avoid
+Two short notes keep agents from building on a wrong premise or on an approach the owner already turned down (f0530).
+- **Steelman.** Every issue document has a `## Steelman` section after its Solution. z-idea writes a line that starts `Premise:` before a capture whose `risk:` is not `easy` lands: the premise of the ask that may be missing or wrong, with its evidence (a quoted line, or a file in backticks), or `none found`; `./zn land` refuses a `tracker: new` capture without it. z-design writes a line that starts `Simpler:` before the acceptance checks of a `normal` or `risky` design: the simpler architecture it would choose if the project were its own; `./zn check-design` and `./zn status <id> prepared` refuse a design without it. Both are derived text: they need no anchor in the ask, and nothing blocks on what they suggest.
+- **Avoid / Tried & rejected.** An approach the owner rejected is one dated entry in a `## Avoid / Tried & rejected` section, `- YYYY-MM-DD, <where the owner said it>: <the approach>. <why, or what to do instead>` (a continuation line starts with two spaces). The section is added with its first entry and is never empty. An issue keeps the rejections that concern only it in its own document; each project keeps its list in one doc:
+
+| project | its list |
+|---|---|
+| z-nile | `z-nile/README.md` (its last section) |
+| arcade | `arcade/architecture.md` |
+| every game and the portal | `<home>/game-design.md` |
+
+z-design reads the issue's own list, its project's and that of every other project a Touched path lies in, and proposes no listed approach without the owner's words in its Design, `Avoid override (user, YYYY-MM-DD): "<their words>" for <the entry's date and ref>`. zz-review raises a high finding when a design or a diff re-proposes one (Design mode and Code mode, **Avoid list**), fixed in its raft (c0394).
+
+## Owner taste
+The owner's enduring rulings live in one file for the whole repository, `taste.md` at the checkout's top (f0531), so a fresh agent does not guess against them. It holds at most 60 lines: the Go test `TestRepositoryTasteWithinCap` (`z-nile/go/internal/taste`), which every full gate and every gate that touches `z-nile/go` runs, fails when it holds more or is missing. After its title, `# Taste`, its sections come in this order:
+- `## Always` and `## Never`: one rule per line, `- <the rule> (YYYY-MM-DD, <item id>[ <where in it>])`, naming the date and the item of the owner's ruling it distils.
+- `## Loved` and `## Hated`: 3 to 5 examples each, `- <the example>: <why, one line> (YYYY-MM-DD, <item id>[ <where in it>])`.
+- `## The bar`: the few lines every piece of work is held to.
+
+z-design (step 2), z-work's guess mode and zz-review (Design mode and Code mode, **Taste**) read it, and a finding quotes the exact line a design or a diff breaks; none of them edits it. Only the owner edits `taste.md`, by hand, in a pull request.
+
+Candidates wait in the ignored `<main checkout>/.cache/taste-candidates.md`, which no skill reads. Its first line is `# Taste candidates`, and every other line is one candidate, with no colon before the one that ends its source:
+- `./zn approve --ruling <run> <issue-id> approve|change ... --taste "<rule>"` appends `- YYYY-MM-DD, <ticket>[ G<n>] run <run>: <the rule>` (the UTC date of the ruling; no guess for a ruling on none).
+- `./zn taste mine [--last N]` writes nothing: it prints the latest N (default 30) owner rulings on `origin/main`, newest first, in the same form, to copy by hand: `- YYYY-MM-DD, <item id> <Ruled|Scope decision|Decided> line <n>: <the owner's words>` for a `Ruled (user, YYYY-MM-DD)`, `Scope decision (user, YYYY-MM-DD)` or `Decided with the user (YYYY-MM-DD)` line of an issue or raft document, and `- YYYY-MM-DD, <item id> rework W<n>: <the owner's words>` for an entry of a `rework.md`.
+
 ## The seven stages
 A person reads one set of names for where a ticket is: **idea, design, bundle, code, review, approval, landed** (c0436). A bundle is the tickets that belong together, delivered together; z-nile calls one bundle a raft, and its id, its commands and its folders keep that word. The stored `status:` values and folders stand for the stages like this (they are not renamed):
 
@@ -316,3 +349,7 @@ ultra = { model = "claude-opus-5-5-high" }
 
 - **Where the walk reads**: `WalkAt` (in `models.go`) walks folder ancestors of the target directory on `origin/main`. `<game>/.models.toml` applies to home-scoped steps (`z-idea` in `<game>/`, or repositories whose tracker lives under `<game>/`). In a unified-tracker layout (`.trackers/<game>/`, `c0489`), place the same override in `.trackers/<game>/.models.toml` so item and raft steps (`z-design`, `z-raft`, `z-code`, `zz-review`, `./zn model --for <id>`) inherit it as well.
 - **Governance and verification**: `.models.toml` is read from `origin/main` (land changes through a reviewed PR; never edited by automated steps). Use `./zn doctor --models` to check root `.models.toml` CLI catalog availability (and `agy models` for `claude-opus-5-5-high`), and once the override lands on `origin/main`, verify per-project resolution from any terminal with `./zn dispatch z-design <id> --cli agy --dry-run` (or inside an `agy` session with `./zn model design --for <id>` and `./zn model final-review --for <R-id>`).
+
+## Avoid / Tried & rejected
+- 2026-11-23, f0437 G40: clipping a waiting ticket's design text in the approval walk or its expand ("first 1,500 of N characters").
+  The walk shows every section of every contract part whole; only the hard cap of 400,000 characters per section cuts.

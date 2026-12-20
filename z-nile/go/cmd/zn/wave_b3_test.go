@@ -24,6 +24,7 @@ func TestWaveB3(t *testing.T) {
 		{[]string{"land"}, 1, "land is for capture worktrees"},
 		{[]string{"approve", "--help"}, 0, ""},
 		{[]string{"go-status", "extra"}, 1, "usage: ./zn go-status"},
+		{[]string{"taste"}, 1, "usage: taste mine [--last N]"},
 	})
 }
 
