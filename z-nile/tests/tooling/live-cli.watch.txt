@@ -409,6 +409,7 @@ z-nile/go/internal/trackerindex/webviews.go
 z-nile/go/internal/trackerstate/bindvet.go
 z-nile/go/internal/trackerstate/prep.go
 z-nile/go/internal/trackerstate/trackerstate.go
+z-nile/go/internal/trackerstate/watchvet.go
 z-nile/go/internal/trust/trust.go
 z-nile/go/internal/watchmap/capture.go
 z-nile/go/internal/watchmap/context.go

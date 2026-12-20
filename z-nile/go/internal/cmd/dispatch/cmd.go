@@ -109,8 +109,8 @@ func (d *dispatcher) warn(format string, args ...any) {
 
 func (d *dispatcher) stamp() string { return d.deps.Now().UTC().Format("2006-01-02T15:04:05Z") }
 
-// Run is ./zn dispatch. It returns 0 when the item is done, 1 for a failure, 3 when a person is needed, 4 at a gate that waits and 5 for a
-// tripwire.
+// Run is ./zn dispatch. It returns 0 when the item is done, 1 for a failure, 3 when a person is needed, 4 at a gate that waits, 5 for a
+// tripwire and 6 when origin/main received an unverified external commit.
 func Run(ctx context.Context, env guardutil.Env, args []string, deps Deps) int {
 	ctx, end := gitx.StartSession(ctx) // one Reader per repository for the run's reads (f0643 R18)
 	defer end()
@@ -216,15 +216,19 @@ func (d *dispatcher) choose(opts options) error {
 	return nil
 }
 
-// begin runs the guards that every run which starts a step goes through. It says whether the run stops.
-func (d *dispatcher) begin(st *State) (stopped bool, err error) {
-	why, err := d.guardStart()
-	if why == "" || err != nil {
-		return false, err
+// begin runs the guards that every run which starts a step goes through. It returns the exit code and whether the run stops.
+func (d *dispatcher) begin(st *State) (code int, stopped bool, err error) {
+	res, err := d.guardStart()
+	if res.Kind == vetOK || err != nil {
+		return 0, false, err
 	}
-	st.Outcome, st.Detail = dispatch.OutcomeTripwire, why
-	d.say("stop: %s", why)
-	return true, save(st)
+	if res.Kind == vetNetwork && (st.Outcome == dispatch.OutcomeTripwire || st.Outcome == dispatch.OutcomePausedMain || st.Outcome == outcomeLost) {
+		d.say("stop: %s", res.Detail)
+		return dispatch.ExitFailure, true, nil
+	}
+	st.Outcome, st.Detail = res.outcome(), res.Detail
+	d.say("stop: %s", res.Detail)
+	return res.exitCode(), true, save(st)
 }
 
 // top is a run a person started: it takes the item's lock, and a dry run takes none and writes nothing.
@@ -247,8 +251,11 @@ func (d *dispatcher) top(id string, opts options, body func(*State) (int, error)
 		d.say("stop: %[1]s's last step was lost (its dispatcher died): ./zn dispatch retry %[1]s", key)
 		return dispatch.ExitFailure, save(st)
 	}
-	if stopped, err := d.begin(st); stopped || err != nil {
-		return dispatch.ExitTripwire, err
+	if st.Outcome == dispatch.OutcomeNetwork {
+		st.Outcome, st.Detail = "", ""
+	}
+	if code, stopped, err := d.begin(st); stopped || err != nil {
+		return code, err
 	}
 	if err := d.flush(st); err != nil {
 		return 0, err
@@ -267,8 +274,8 @@ func (d *dispatcher) retry(id string, opts options) (int, error) {
 		return dispatch.ExitFailure, nil
 	}
 	st := loadAt(id, dir)
-	if stopped, err := d.begin(st); stopped || err != nil {
-		return dispatch.ExitTripwire, err
+	if code, stopped, err := d.begin(st); stopped || err != nil {
+		return code, err
 	}
 	if err := d.flush(st); err != nil {
 		return 0, err
@@ -332,6 +339,10 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 			return dispatch.ExitUser, nil
 		case outcome == dispatch.OutcomeTripwire:
 			return dispatch.ExitTripwire, nil
+		case outcome == dispatch.OutcomePausedMain:
+			return dispatch.ExitPaused, nil
+		case outcome == dispatch.OutcomeNetwork:
+			return dispatch.ExitFailure, nil
 		}
 		if open := d.stagedOpen(id); len(open) > 0 {
 			d.say("stop: needs the user: %[1]s has %[2]s under ## Open to the human in its stage with no ruling; rule on each in the staged document, then ./zn dispatch retry %[1]s", id, strings.Join(open, ", "))

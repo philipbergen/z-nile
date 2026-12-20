@@ -22,6 +22,8 @@ const (
 	ExitGate = 4
 	// ExitTripwire is the exit code when main or the main checkout moved in a way the dispatcher did not make.
 	ExitTripwire = 5
+	// ExitPaused is the exit code when origin/main received an unverified external commit (worktree preserved).
+	ExitPaused = 6
 )
 
 const (
@@ -57,6 +59,10 @@ const (
 	OutcomeOK = "ok"
 	// OutcomeTripwire is the outcome of a run stopped by a tripwire.
 	OutcomeTripwire = "tripwire"
+	// OutcomePausedMain is the outcome when origin/main received an unverified external commit.
+	OutcomePausedMain = "paused-main"
+	// OutcomeNetwork is the outcome when origin/main could not be fetched after retries.
+	OutcomeNetwork = "network"
 )
 
 // PR is the pull request of the step that holds the item now.
@@ -221,7 +227,7 @@ func stopFirst(f Facts) (a Action, stopped bool) {
 	if len(f.OpenHuman) > 0 {
 		return stop(ExitUser, "needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then ./zn dispatch retry %[1]s", f.ID, strings.Join(f.OpenHuman, ", ")), true
 	}
-	if f.StagedGate != "" && (f.Last == nil || f.Last.Outcome != OutcomeTripwire) {
+	if f.StagedGate != "" && (f.Last == nil || (f.Last.Outcome != OutcomeTripwire && f.Last.Outcome != OutcomePausedMain && f.Last.Outcome != OutcomeNetwork)) {
 		if f.StagedGate == GateRaft {
 			return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves raft to a human: run ./zn land --raft %[1]s", f.StagedID), true
 		}
@@ -235,6 +241,10 @@ func stopFirst(f Facts) (a Action, stopped bool) {
 		return stop(ExitTripwire, "a gate merge did not land on the main it was judged against (state.json names it): look at main, then run ./zn dispatch retry %s: nothing else clears it", f.ID), true
 	case last.Outcome == OutcomeTripwire:
 		return stop(ExitTripwire, "%s tripped the wire: main or the main checkout moved in a way the dispatcher did not make (state.json names it); a human looks first, then runs ./zn dispatch retry %s: nothing else clears it", last.Step, f.ID), true
+	case last.Outcome == OutcomePausedMain:
+		return stop(ExitPaused, "%s paused because origin/main received an unverified external commit (state.json names it); worktree preserved; run ./zn dispatch retry %s once main is checked", last.Step, f.ID), true
+	case last.Outcome == OutcomeNetwork:
+		return stop(ExitFailure, "%s stopped on a transient network error (state.json names it); rerun ./zn dispatch %s once the network is back", last.Step, f.ID), true
 	case last.Outcome != OutcomeOK:
 		return stop(ExitFailure, "%s ended %s: ./zn dispatch retry %s", last.Step, last.Outcome, f.ID), true
 	case slices.Contains(reviewSteps, last.Step) && len(f.Uncovered) > 0:
