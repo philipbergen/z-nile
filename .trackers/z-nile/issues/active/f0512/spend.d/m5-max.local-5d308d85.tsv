@@ -33,3 +33,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-20 03:28	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-20 03:29	R0357: final-refute-002 and trace	0	0	code-review							tokens,wall,cpu,ai
 2026-12-20 03:29	R0357: lowercase consequences marker in final-refute-002	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 03:30	affected	0	0	test			2.718	3.800		2.718	tokens,ai
+2026-12-20 03:31	R0357: final-review-003	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
