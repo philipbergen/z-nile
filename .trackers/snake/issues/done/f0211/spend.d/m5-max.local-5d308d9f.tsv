@@ -1,0 +1,65 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 01:27	suite	0	0	test			11.237	3.549		11.237	tokens,ai
+2026-12-20 01:28	2 specs	0	0	test			15.171	3.781		15.171	tokens,ai
+2026-12-20 01:28	1 spec	0	0	test			27.646	3.238		27.646	tokens,ai
+2026-12-20 01:29	1 spec	0	0	test			13.835	3.406		13.835	tokens,ai
+2026-12-20 01:29	1 spec	0	0	test			13.616	3.224		13.616	tokens,ai
+2026-12-20 01:29	1 spec	0	0	test			13.404	3.177		13.404	tokens,ai
+2026-12-20 01:29	1 spec	0	0	test			13.723	3.561		13.723	tokens,ai
+2026-12-20 01:30	1 spec	0	0	test			19.721	3.609		19.721	tokens,ai
+2026-12-20 01:30	1 spec	0	0	test			23.117	3.882		23.117	tokens,ai
+2026-12-20 01:31	1 spec	0	0	test			34.810	3.278		34.810	tokens,ai
+2026-12-20 01:32	1 spec	0	0	test			14.714	3.170		14.714	tokens,ai
+2026-12-20 01:32	2 specs	0	0	test			15.577	3.324		15.577	tokens,ai
+2026-12-20 01:32	1 spec	0	0	test			11.303	2.481		11.303	tokens,ai
+2026-12-20 01:33	1 spec	0	0	test			11.307	2.677		11.307	tokens,ai
+2026-12-20 01:33	static	0	0	test			6.846	4.140		6.846	tokens,ai
+2026-12-20 01:33	static	0	0	test			7.382	4.123		7.382	tokens,ai
+2026-12-20 01:34	static	0	0	test			6.095	3.916		6.095	tokens,ai
+2026-12-20 01:34	1 spec	0	0	test			11.274	2.495		11.274	tokens,ai
+2026-12-20 01:35	1 spec	0	0	test			9.292	2.405		9.292	tokens,ai
+2026-12-20 01:35	1 spec	0	0	test			8.990	1.934		8.990	tokens,ai
+2026-12-20 01:35	1 spec	0	0	test			8.724	2.193		8.724	tokens,ai
+2026-12-20 01:35	1 spec	0	0	test			9.020	1.914		9.020	tokens,ai
+2026-12-20 01:35	1 spec	0	0	test			8.060	1.840		8.060	tokens,ai
+2026-12-20 01:35	1 spec	0	0	test			7.849	1.762		7.849	tokens,ai
+2026-12-20 01:36	1 spec	0	0	test			10.381	2.356		10.381	tokens,ai
+2026-12-20 01:36	3 runs	0	0	other			0.061	0.046			tokens,ai
+2026-12-20 01:37	f0211: implement Maps and World (blocked on tests/run exit 1)	1152	0	build							tokens,wall,cpu,ai
+2026-12-20 01:54	1 spec	0	0	test			4.596	2.398		4.596	tokens,ai
+2026-12-20 01:54	1 spec	0	0	test			4.483	2.580		4.483	tokens,ai
+2026-12-20 01:54	1 spec	0	0	test			4.627	2.980		4.627	tokens,ai
+2026-12-20 01:54	1 spec	0	0	test			5.695	3.360		5.695	tokens,ai
+2026-12-20 01:55	1 spec	0	0	test			7.121	3.304		7.121	tokens,ai
+2026-12-20 01:55	1 spec	0	0	test			6.515	3.434		6.515	tokens,ai
+2026-12-20 01:55	1 spec	0	0	test			8.165	3.384		8.165	tokens,ai
+2026-12-20 01:55	affected	0	0	test			5.266	4.049		5.266	tokens,ai
+2026-12-20 01:56	affected	0	0	test			50.655	26.772		50.655	tokens,ai
+2026-12-20 01:56	f0211: add unit spec watch files and verification log	3	0	build							tokens,wall,cpu,ai
+2026-12-20 01:57	1 spec	0	0	test			20.333	3.734		20.333	tokens,ai
+2026-12-20 01:57	1 spec	0	0	test			10.726	3.952		10.726	tokens,ai
+2026-12-20 01:57	1 spec	0	0	test			12.618	4.133		12.618	tokens,ai
+2026-12-20 01:58	1 spec	0	0	test			15.264	3.817		15.264	tokens,ai
+2026-12-20 01:58	1 spec	0	0	test			11.804	4.262		11.804	tokens,ai
+2026-12-20 01:58	1 spec	0	0	test			7.125	3.713		7.125	tokens,ai
+2026-12-20 01:58	static	0	0	test			5.905	4.935		5.905	tokens,ai
+2026-12-20 01:58	1 spec	0	0	test			5.892	4.223		5.892	tokens,ai
+2026-12-20 01:58	1 spec	0	0	test			7.715	4.427		7.715	tokens,ai
+2026-12-20 01:58	1 spec	0	0	test			6.528	4.647		6.528	tokens,ai
+2026-12-20 01:59	1 spec	0	0	test			7.874	3.725		7.874	tokens,ai
+2026-12-20 01:59	1 spec	0	0	test			4.023	3.071		4.023	tokens,ai
+2026-12-20 02:00	8 specs	0	0	test			65.157	2.482		65.157	tokens,ai
+2026-12-20 02:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 02:01	affected	0	0	test			31.669	17.653		31.669	tokens,ai
+2026-12-20 02:01	1 spec	0	0	test			8.801	3.560		8.801	tokens,ai
+2026-12-20 02:01	1 spec	0	0	test			6.663	3.474		6.663	tokens,ai
+2026-12-20 02:01	1 spec	0	0	test			6.852	3.274		6.852	tokens,ai
+2026-12-20 02:01	1 spec	0	0	test			8.633	3.286		8.633	tokens,ai
+2026-12-20 02:01	1 spec	0	0	test			7.732	3.163		7.732	tokens,ai
+2026-12-20 02:02	1 spec	0	0	test			17.048	3.486		17.048	tokens,ai
+2026-12-20 02:02	1 spec	0	0	test			8.341	3.277		8.341	tokens,ai
+2026-12-20 02:02	1 spec	0	0	test			12.449	4.609		12.449	tokens,ai
+2026-12-20 02:05	affected	0	0	test			7.953	3.823		7.953	tokens,ai
+2026-12-20 02:06	9 specs	0	0	test			14.714	3.658		14.714	tokens,ai
+2026-12-20 02:08	R0360: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 02:13	R0360: bind f0211	1156	0	deliver	5509082	gemini-helium-medium					wall,cpu,ai
