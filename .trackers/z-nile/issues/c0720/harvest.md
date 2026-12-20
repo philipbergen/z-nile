@@ -1,0 +1,16 @@
+- design-review-001 F1 (erred z-design): one-off: missed finish.go switch over deliveryutil.PreflightSteps() and minimal-fixture allow-list staleness when switching preflight steps to go-guard
+- design-review-001 F2 (erred z-design): one-off: proposed duplicating retained Luau rule tables in Go source, which creates a .cache quine and copies an approval token into non-test Go code
+- design-review-001 F3 (erred z-design): one-off: missed f0615 AlwaysOn exact-set overrides, live-cli.watch.txt update, and c0460/c0493 doc-pinning specs
+- design-review-001 F4 (erred z-design): one-off: pointed broad WatchedScripts rows at a shared library imported by cmd/zn instead of a leaf test-only package
+- design-review-001 F5 (erred z-design): z-design/an-ac-that-runs-the-edited-spec-pins-its-text
+- design-review-001 F6 (erred z-design): one-off: gated live fence.sh probes behind PICKMAN_TEST_FENCE, which go test never sets
+- design-review-001 F7 (erred z-design): one-off: assumed outer-sandbox in bare go test and omitted ZN_LIVE=off/ZN_TEST_POOL=off in TestSignalJail
+- design-review-001 F8 (erred z-design): one-off: left promoted.go ok-print timing, CheckSpecIsolation pickman check, and risk-easy EasyNote boundary implicit
+- design-review-002 F1 (erred z-design): z-design/an-ac-that-runs-the-edited-spec-pins-its-text
+- design-review-002 F2 (erred z-design): one-off: AC3 invoked real top/zn shim (ZN_LAUNCHER_TOP) and planted an architecture violation on preflight instead of a scanning-loops violation
+- design-review-002 F3 (erred z-design): one-off: AC4 asserted noBlast on z-nile/lib/git-hooks/pre-push despite existing WatchedScripts row z-nile/lib
+- design-review-002 F4 (erred z-design): one-off: luautables.go grammar omitted post-literal table assignments, nested for loops, booleans, casts, and nested witness sub-tables
+- design-review-002 F5 (erred z-design): zz-test/guard-needs-its-own-case
+- design-review-003 F1 (erred z-design): one-off: pin_overrides.py hunks were not stylua/selene-checked and c0613 fixture overwrote rule tables / placed badFinish before results.txt assertion
+- design-review-003 F2 (erred z-design): zz-test/guard-needs-its-own-case
+- design-review-003 F3 (erred z-design): one-off: importing pin_overrides.py during E4 without python3 -B left __pycache__ in staged acceptance/
