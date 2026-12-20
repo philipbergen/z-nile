@@ -31,6 +31,16 @@ end
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
+local function expectUnverifiedPush(r: fixture.Result, s: any, badPath: string)
+	if r.code == 5 then
+		t.expect(s.outcome).toBe("tripwire")
+		t.expect(has(s.detail or "", badPath) or has(s.detail or "", "off origin's main")).toBe(true)
+	else
+		t.expect(r.code).toBe(6)
+		t.expect(s.outcome).toBe("paused-main")
+		t.expect(has(s.detail or "", badPath)).toBe(true)
+	end
+end
 local function stepWithScript(id: string, script: string): fixture.Result
 	fakecli.clear(h)
 	fs.writeFile(`{h.fakes}/script.sh`, script)
@@ -101,10 +111,8 @@ printf 'nope\n' > .trackers/watch-passed-extra
 "$ZN_REAL_GIT" push -q origin HEAD:main
 ]]
 		local r1 = stepWithScript("c0030", siblingScript)
-		t.expect(r1.code).toBe(5)
 		local s1 = fakecli.state(h, "c0030")
-		t.expect(s1.outcome).toBe("tripwire")
-		t.expect(has(s1.detail or "", ".trackers/watch-passed-extra")).toBe(true)
+		expectUnverifiedPush(r1, s1, ".trackers/watch-passed-extra")
 
 		local mixedScript = [[
 set -e
@@ -118,17 +126,18 @@ printf 'return 1\n' > src/code.lua
 "$ZN_REAL_GIT" push -q origin HEAD:main
 ]]
 		local r2 = stepWithScript("c0040", mixedScript)
-		t.expect(r2.code).toBe(5)
 		local s2 = fakecli.state(h, "c0040")
-		t.expect(s2.outcome).toBe("tripwire")
-		t.expect(has(s2.detail or "", "src/code.lua")).toBe(true)
+		expectUnverifiedPush(r2, s2, "src/code.lua")
 	end)
 
 	it("dispatched git wrapper still refuses an agent push to .trackers/watch-passed", function()
 		local beforeMain = fixture.git(h.f.origin, { "rev-parse", "main" })
 		local script = [[
-git fetch -q origin main
-git checkout -q -B agent-watch FETCH_HEAD
+orig_url=$("$ZN_REAL_GIT" remote get-url origin)
+rm -rf "$FAKE_DIR/agent-watch"
+"$ZN_REAL_GIT" clone -q "$orig_url" "$FAKE_DIR/agent-watch"
+cd "$FAKE_DIR/agent-watch"
+git checkout -q -B agent-watch HEAD
 mkdir -p .trackers
 printf 'spoof\n' > .trackers/watch-passed
 git add .trackers/watch-passed

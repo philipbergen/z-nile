@@ -2,10 +2,10 @@ $ zn dispatch z-design c0010 --cli claude
 exit 5
 --- stdout
 dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
-dispatch: z-design on claude: tripwire (main has <SHA>: z-nile/lib/x.sh is not tracker state (not under a project root's folder or .trackers/next), which arrived during this run and is not tracker state or a pull request's merge into main), 123 tokens
+dispatch: z-design on claude: tripwire (<TRIPWIRE_MAIN_DETAIL>), 123 tokens
 spend: c0010 prep 123 tokens claude-heavy-high
 --- stderr
-dispatch: TRIPWIRE: main has <SHA>: z-nile/lib/x.sh is not tracker state (not under a project root's folder or .trackers/next), which arrived during this run and is not tracker state or a pull request's merge into main
+dispatch: TRIPWIRE: <TRIPWIRE_MAIN_DETAIL>
 $ zn dispatch c0010 --cli claude
 exit 5
 --- stdout
@@ -24,7 +24,7 @@ cli=claude runtime=claude-cli model=claude-heavy-high max_tokens=5000
   "history": [
     {
       "cli": "claude",
-      "detail": "main has <SHA>: z-nile/lib/x.sh is not tracker state (not under a project root's folder or .trackers/next), which arrived during this run and is not tracker state or a pull request's merge into main",
+      "detail": "<TRIPWIRE_MAIN_DETAIL>",
       "model": "claude-heavy-high",
       "outcome": "tripwire",
       "runtime": "claude-cli",

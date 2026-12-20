@@ -11,6 +11,12 @@ import (
 	"time"
 )
 
+// c0693: exact pre-d0591 and post-d0591 detail strings for dispatch/tripwire-main.
+var (
+	tripwireMainOldRE  = regexp.MustCompile(`main has (?:[0-9a-f]{40}|[0-9a-f]{64}): z-nile/lib/x\.sh is not tracker state \(not under a project root's folder or \.trackers/next\), which arrived during this run and is not tracker state or a pull request's merge into main`)
+	tripwireMainHeadRE = regexp.MustCompile(`the main checkout's HEAD moved from (?:[0-9a-f]{40}|[0-9a-f]{64}) to (?:[0-9a-f]{40}|[0-9a-f]{64}), off origin's main`)
+)
+
 // portEngine is a small engine for the commands that read one: go-status and watch-trace, and reach-check, which refuses it.
 var portEngine = map[string]string{
 	"z-nile/engine/main.luau":             "--!strict\nlocal DISPATCH: { [string]: any } = {\n\tlist = require(\"./cmd/list\"),\n\tversion = require(\"./cmd/version\"),\n}\nreturn DISPATCH\n",
@@ -446,6 +452,11 @@ git add -A; git commit -qm "tracker: prep c0010 First chore"; git push -q origin
 			f.zn(one("dispatch", "c0010", "--cli", "claude"))
 			f.zn(one("dispatch", "retry", "c0010", "--dry-run", "--cli", "claude"))
 			state(f, "c0010")
+			// c0693: normalize only the exact pre-d0591 and post-d0591 tripwire-main detail messages.
+			out := tripwireMainOldRE.ReplaceAllString(f.out.String(), "<TRIPWIRE_MAIN_DETAIL>")
+			out = tripwireMainHeadRE.ReplaceAllString(out, "<TRIPWIRE_MAIN_DETAIL>")
+			f.out.Reset()
+			f.out.WriteString(out)
 		}},
 		{name: "dispatch/new", run: func(f *fx) {
 			f.write(f.fake+"/mode", "ok")

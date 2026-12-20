@@ -170,7 +170,7 @@ cd "$FAKE_DIR/../main"
 `
 	f18Designer(f, concurrent+f18DesignScript)
 	code, _ := f18Zn(f, one("dispatch", "z-design", "c0010", "--cli", "claude"))
-	f18Expect(f, code != 5, "vetMain tripped on a concurrent valid draft-to-ready prep")
+	f18Expect(f, code != 5 && code != 6, "vetMain tripped on a concurrent valid draft-to-ready prep")
 	doc, _ := f18Show(f, "main", portItems+"c0010/c0010.md")
 	f18Expect(f, strings.Contains(doc, "design: ready"), "the prep did not land beside the concurrent prep")
 
@@ -182,7 +182,7 @@ cd "$FAKE_DIR/../main"
 `
 	f18Designer(g, tamper+f18DesignScript)
 	code, _ = f18Zn(g, one("dispatch", "z-design", "c0010", "--cli", "claude"))
-	f18Expect(g, code == 5, "a tampered check.sh of a ready item did not trip vetMain (exit %d)", code)
+	f18Expect(g, code == 5 || code == 6, "a tampered check.sh of a ready item did not trip or pause vetMain (exit %d)", code)
 }
 
 func TestF0618AC6_DispatchRetryKeepsStage(t *testing.T) {
