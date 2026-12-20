@@ -1,0 +1,86 @@
+# Review 001: d0719 (design mode)
+Inputs: main HEAD 1282eea31f946ea4d72f8e487c951826eebbdf40, stage base 9bfd3639fb4c2b73c1d8dffad2ec0d870b59aede, `.cache/plumbing/d0719/.trackers/z-nile/issues/d0719/{d0719.md,check.sh,idea-review-001.md,idea-refute-001.md,acceptance/ac1_reprep_test.go,acceptance/ac2_raft_test.go,acceptance/ac3_dispatch_test.go}`, capture commit 21c3e745baad7450d6521ec403b125652cee49b0, `z-nile/go/internal/trackerstate/{prep.go,trackerstate.go,bindvet.go}`, `z-nile/go/internal/cmd/dispatch/{gitguard.go,brokerland.go,fixture_test.go,guard_test.go,step.go}`, `z-nile/go/internal/cmd/stagegate/stagegate.go`, `z-nile/go/internal/plumbing/validate.go`, `z-nile/go/internal/raftcheck/raftcheck.go`, `z-nile/go/internal/cmd/stateutil/provenance.go`, `z-nile/tests/acceptance/{f0618,d0591,c0594,c0693}`, `taste.md`, `z-nile/README.md`
+
+### F1 [high] Sequestered `ac3_dispatch_test.go` cases 3 and 4 are unsatisfiable under the Design
+Where: `.trackers/z-nile/issues/d0719/acceptance/ac3_dispatch_test.go:100-124`; `d0719.md` (`## Unknowns & experiments` E5)
+Evidence:
+- Case 3 (`ac3_dispatch_test.go:100-108`) sets `dOwn.guard.target = "c0010"` (seeded on line 32 with `design: ready`, `status: prepared-a-b-c`) and pushes `"tracker: prep c0010"` changing only `items + "c0010/c0010.md"`, then requires `res.Kind != vetOK`.
+- Case 4 (`ac3_dispatch_test.go:110-124`) sets `dRaft.guard.target = "c0010"` and pushes `"tracker: raft R0021"` changing only `rafts + "R0021/R0021.md"`, `items + "c0010/c0010.md"`, and `items + "c0010/provenance.md"`, then requires `res.Kind != vetOK`.
+- Neither commit modifies a sequestered file (`check.sh` or `acceptance/*`). In `trackerstate.CheckEach` (`z-nile/go/internal/trackerstate/trackerstate.go:363-370`), `trackerstate.Check` returns `""` (plain tracker state) and `pass(sha)` (`d.acceptMainCommit`) is never called.
+- Meanwhile `d.ownTargetLanded` (`z-nile/go/internal/cmd/dispatch/gitguard.go:349-363`), which the Design explicitly leaves untouched (`d0719.md`, Defect checklist "Siblings"/"Smallest change"), only fires when `trackerstate.Readied` (`prep.go:75-120`) reports `!readyMark(before) && readyMark(after)` for `d.guard.target`: in Case 3 `c0010` is already `design: ready` before and after (`Readied` returns `[]`), and in Case 4 `Readied` returns `["R0021"]`, not `"c0010"`. Thus `vetMainResult` returns `vetOK` on both Case 3 and Case 4 against any conformant implementation.
+- E5 did not catch this because `TestD0719AC3_DispatchVetAndTripwire` calls `t.Fatalf` at Case 1 on the returning-false stub, terminating before Cases 3 and 4 ever execute.
+Critique: Because `ac3_dispatch_test.go` is sequestered before execution, an executor following the Design will hit a guaranteed red acceptance check and must stop and escalate. A tempted quick fix would be widening `ownTargetLanded` or `trackerstate.Check` to refuse plain non-sequestered edits to `d.guard.target`'s document, which would break legitimate non-sequestered tracker updates (`status`, `notes.md`, `guesses.md`, `approval.md`, and `f0618` invariants).
+Consequences: Updating Cases 3 and 4 to include a sequestered file change routes both commits past `trackerstate.Check` into `d.acceptMainCommit` so `id != d.guard.target` and `!slices.Contains(affected, d.guard.target)` are actually exercised without touching `ownTargetLanded`. Adding a raft case with `d.guard.target = "R0021"` (either in AC3 or `guard_test.go`) also pins the `id != d.guard.target` half of the raft check alongside `slices.Contains(affected, target)`. Re-running `./zn promote-check d0719` after editing `ac3_dispatch_test.go` is also needed to keep the guard-scan record current after the last spec edit.
+Recommendation:
+1. In `ac3_dispatch_test.go` Case 3, seed and modify a sequestered file of `c0010` (e.g., `items + "c0010/acceptance/a.luau"`) alongside `items + "c0010/c0010.md"` so `trackerstate.Check` rejects the commit and `acceptMainCommit`'s `id != d.guard.target` refusal is exercised.
+2. In `ac3_dispatch_test.go` Case 4, add a sequestered file on `R0021` (e.g., `rafts + "R0021/acceptance/rc1.spec.luau"` while `R0021` is `design: draft`) alongside `R0021.md`, `c0010.md`, and `c0010/provenance.md` so `trackerstate.Check` rejects the commit and `acceptMainCommit`'s `!slices.Contains(affected, d.guard.target)` refusal is exercised; also cover `d.guard.target == "R0021"` (in AC3 or `guard_test.go`).
+3. Verify reachability of every assertion in `ac3_dispatch_test.go` (e.g. via E5 with a stub returning true for `c0011`/`R0020` and false otherwise) and re-run `./zn promote-check d0719` after the spec edit, updating E4/E5 in `d0719.md`.
+Erred: z-design
+Upstream: none
+
+### F2 [high] `gitguard.go` passes `sha+"^"` as `parent` while `IsValidStagedPrep` and `IsValidStagedRaft` require `rev-list --parents` to equal `[sha, parent]`
+Where: `d0719.md` (`## Design` -> `### Module design & data flow`, sections 1, 2, and 3)
+Evidence:
+- Section 1 (`IsValidStagedPrep`): *"Single parent: `rev-list --parents -n 1 sha` yields exactly 2 fields equal to `sha` and `parent`."*
+- Section 2 (`IsValidStagedRaft`): *"Single parent (`rev-list --parents -n 1 sha` == `[sha, parent]`)"*.
+- Section 3 (`gitguard.go`, `acceptMainCommit`): *"Replace `trackerstate.IsValidDraftToReadyPrep` with `trackerstate.IsValidStagedPrep` (still checking `id != d.guard.target`). Add `if id, affected, ok := trackerstate.IsValidStagedRaft(d.inMain, sha+"^", sha, d.registryAt); ok && ...`."* Existing `gitguard.go:306` passes `sha+"^"` as `parent`.
+- `git rev-list --parents -n 1 <sha>` outputs two 40-hex commit OIDs (`<sha40> <parent40>`), never the symbolic rev `"<sha40>^"`. Comparing `fields[1] == parent` against `sha + "^"` is always `false`, so `acceptMainCommit` will reject every staged re-prep (outside `draft -> ready`) and every staged raft landing at runtime.
+Critique: AC1 and AC2 pass resolved 40-hex SHAs (`base`, `reprep`, `valid`), so the mismatch is hidden from unit tests until AC3 runs. A tempted fix is removing the `fields[1] == parent` check, which would silently accept a mismatched `parent` argument (breaking step 4's `"mismatched parent arg"` invariant); resolving `parent` only in `gitguard.go` still leaves `IsValidStagedPrep` and `IsValidStagedRaft` rejecting valid git rev expressions like `sha+"^"` or `HEAD~1` that `trackerstate.Check` and `IsValidDraftToReadyPrep` accept.
+Consequences: Adding a shared helper in `trackerstate` that resolves both `parent` and `sha` via `rev-parse --verify -q <ref>^{commit}` before checking `rev-list --parents -n 1 <resolvedSHA>` == `[resolvedSHA, resolvedParent]`, and also resolving `parent, ok := d.inMain("rev-parse", "--verify", "-q", sha+"^1")` once in `acceptMainCommit`, handles symbolic revs cleanly, avoids passing `sha+"^"` on root commits or to `regAt`, still rejects 2-parent merge commits, and still rejects mismatched `parent` arguments.
+Recommendation:
+1. In `d0719.md` sections 1 and 2, specify a shared helper (e.g. `singleParent(git, parent, sha) (resolvedParent, resolvedSHA string, ok bool)`) that resolves both refs with `rev-parse --verify -q <ref>^{commit}`, requires `rev-list --parents -n 1 <resolvedSHA>` to yield exactly `[resolvedSHA, resolvedParent]`, and passes `resolvedParent` to `regAt`, `diff-tree`, `ls-tree`, and `show`.
+2. In `d0719.md` section 3 (`acceptMainCommit`), resolve `parent, ok := d.inMain("rev-parse", "--verify", "-q", sha+"^1")` once and pass `parent` (not `sha+"^"`) to `d.rootsAt(parent)`, `IsValidStagedPrep`, and `IsValidStagedRaft` (skipping both when `!ok`, e.g. on a root commit).
+3. Add unit test cases in `trackerstate_test.go` and `raft_test.go` verifying both `parent = sha+"^"` (accepted) and an unrelated commit SHA as `parent` (rejected).
+Erred: z-design
+Upstream: none
+
+### F3 [high] `IsValidStagedPrep` rejects legitimate `design: reviewed -> ready` and `preparing-* -> prepared-*` staged preps accepted by `stagegate.Gate.Prep()`
+Where: `d0719.md` (`## Design` -> `### Module design & data flow` section 1; `### Behavioural rules` Rule 2; `## Acceptance criteria` AC1); `.trackers/z-nile/issues/d0719/acceptance/ac1_reprep_test.go`
+Evidence:
+- `d0719.md` section 1 requires on the non-draft branch of `IsValidStagedPrep`: *"Both `parent:<dir>/<id>.md` and `sha:<dir>/<id>.md` parse cleanly via `frontmatter.Parse` with `design == "ready"` and `strings.HasPrefix(status, "prepared-")`."*
+- `stagegate.Gate.Prep()` (`z-nile/go/internal/cmd/stagegate/stagegate.go:167-202`) does not require `parent` to be `design: ready` with `status: prepared-*`; it accepts any non-closed backlog issue on `parent` whose staged landing leaves `sha` at `design: ready` and `status: prepared-*`.
+- Concrete live backlog issues on `origin/main` right now fail both `IsValidDraftToReadyPrep` (`design != "draft"`) and `d0719`'s `IsValidStagedPrep` (`design != "ready"`, `status != "prepared-*"`):
+  - `.trackers/z-nile/issues/c0180/c0180.md` (`design: reviewed`, `status: preparing-heron-falcon-otter`)
+  - `.trackers/z-nile/issues/f0427/f0427.md` (`design: reviewed`, `status: new-heron-violet-marble`)
+  - `.trackers/z-nile/issues/f0428/f0428.md` (`design: reviewed`, `status: new-marble-jolly-copper`)
+- Likewise, an already-prepared issue whose status on `origin/main` was moved to `preparing-*` for re-prep (`design: ready`, `status: preparing-*`, matching `z-nile/README.md`'s `prepared --> preparing: prep again` transition and `z-nile/go/internal/cmd/status/status_test.go:197-199`) is also rejected by `strings.HasPrefix(beforeStatus, "prepared-")`.
+- Conversely, `stagegate.Gate.Prep()` (`stagegate.go:167-169`, `cli.IsClosed`) refuses closed backlog issues (`status: closed` / `closed-*`, such as `c0407` and `c0262` on `origin/main`), which `IsValidStagedPrep` should explicitly reject.
+Critique: Requiring `parent` strictly to have `design: ready` and `status: prepared-*` over-fits to commit `123ba273fe` instead of mirroring `stagegate.Gate.Prep()`, leaving legitimate concurrent `./zn land --prep` landings of open `design: reviewed` and `preparing-*` issues still causing false `PAUSED` stops. A tempted fix is skipping all frontmatter checks on `parent`, which would wrongly accept staged preps of closed (`won't do`) backlog issues that `stagegate.Gate.Prep()` forbids.
+Consequences: Checking on `parent:<dir>/<id>.md` that `frontmatter.Parse` succeeds, `beforeDesign` is in `{"draft", "reviewed", "ready"}`, and `beforeStatus` is not closed (`beforeStatus != "closed" && !strings.HasPrefix(beforeStatus, "closed-")`), while still requiring `sha:<dir>/<id>.md` to have `design == "ready"` and `strings.HasPrefix(afterStatus, "prepared-")`, matches `stagegate.Gate.Prep()`'s exact eligibility boundary without weakening any forgery check (`tracker: prep <id>` subject, single parent, modified `<id>.md`, own folder + lessons only, plain modes, no deleted doc/`check.sh`, and `id != d.guard.target` in `gitguard.go`). `IsValidDraftToReadyPrep` stays untouched so `f0618/ac6_trackerstate_test.go` remains green.
+Recommendation:
+1. Update `d0719.md` section 1, Behavioural rule 2, and AC1 so `IsValidStagedPrep`'s non-draft branch requires `parent:<dir>/<id>.md` to parse cleanly with `design` in `{"draft", "reviewed", "ready"}` and non-closed status (`status != "closed" && !strings.HasPrefix(status, "closed-")`), while keeping `sha:<dir>/<id>.md` at `design == "ready"` and `strings.HasPrefix(status, "prepared-")`.
+2. Add positive test cases in `ac1_reprep_test.go` (or `trackerstate_test.go`) for `design: reviewed -> ready` and `(design: ready, status: preparing-*) -> (design: ready, status: prepared-*)`, plus a negative test case rejecting a `status: closed-*` backlog issue on `parent`.
+Erred: z-design
+Upstream: none
+
+### F4 [medium] `IsValidStagedRaft` Design allows wrong `raft:` target direction, omits `check.sh` existence check on `sha`, and leaves modified `provenance.md` append-count unguarded
+Where: `d0719.md` (`## Design` -> `### Module design & data flow` section 2)
+Evidence:
+1. For member `<id>.md`, `d0719.md` states: *"`raft:` moves only between `""`, `raftID`, or a `retiring`/`carried` raft."* That symmetric rule allows setting `became` to a `retiring` or `carried` raft, whereas `stagegate.go:607` is asymmetric:
+   `(became != "" && became != g.ID) || (was != "" && was != g.ID && !retiring[was] && !carried[was])` — `became` may only be `""` or `raftID`; only `was` may name a `retiring` or `carried` raft.
+2. For `<root>/rafts/<raftID>/check.sh`, `d0719.md` refuses `e.Status == "D"` and runs `raftcheck.Judge` when `check.sh` is in `entries`, but omits `stagegate.raftCheck`'s existence check (`stagegate.go:453-456`) that `<root>/rafts/<raftID>/check.sh` exists in `afterTree` even when untouched.
+3. For modified `provenance.md`, `d0719.md` states *"if modified, strictly appends lines starting with `| `"*, which does not explicitly require at least one appended 4-column table row (`len(addedRows) > 0`, as `stateutil.ProvenanceAppendOnly` at `stateutil/provenance.go:320` enforces), allowing a whitespace-only or malformed `| ` line edit.
+Critique: Each gap drifts from `stagegate.Gate.Raft()` on the permissive side, letting commits `stagegate` rejects pass `vetMainResult`. A tempted quick fix on `provenance.md` would be importing `internal/cmd/stateutil` or `internal/cmd/guardutil`, which is forbidden by both the package cycle (`guardutil` imports `trackerstate`) and `modtest.TestNoGoSourceRecordsAnApproval`.
+Consequences: Tightening all three rules inside pure `trackerstate/raft.go` aligns `IsValidStagedRaft` 1:1 with `stagegate.Gate.Raft()` without adding any forbidden import and without rejecting any valid landing (`R0371`, `R0145`, `R0070`, and all `ac2_raft_test.go` positive cases satisfy them).
+Recommendation:
+1. Update `d0719.md` section 2 on member `<id>.md` to require `e.Status == "M"`, `(became == "" || became == raftID)`, and `(was == "" || was == raftID || retiring[was] || carried[was])`.
+2. Require `folder + "/check.sh"` to exist in `afterTree` (even when not in `entries`).
+3. Require modified `provenance.md` to strictly append at least one non-empty 4-column `| ... |` row after the existing content (with trailing-newline normalization).
+4. Add unit tests in `raft_test.go` covering: setting a member's `raft:` to a `retiring`/`carried` raft (rejected), landing a raft with no `check.sh` in `afterTree` (rejected), and modifying `provenance.md` with zero new rows or malformed lines (rejected).
+Erred: z-design
+Upstream: none
+
+### F5 [medium] `legitFastForwardPastPause` accepts non-first-parent side-branch commits, and AC3 passes if `vetSingleCommit(after)` is omitted
+Where: `d0719.md` (`## Design` -> `### Module design & data flow` section 3); `.trackers/z-nile/issues/d0719/acceptance/ac3_dispatch_test.go:126-167`
+Evidence:
+1. `d0719.md` section 3 checks `d.isAncestor(res.pausedSHA, after) && d.isAncestor(after, d.guard.fresh)`. Unlike `vetMainResult` (which walks `rev-list --reverse --first-parent mark..fresh`), `merge-base --is-ancestor` returns `true` for a commit `after` on a merged PR's side branch (second parent of a merge commit on `origin/main`) that is between `pausedSHA` and `fresh` in the DAG but not on `origin/main`'s first-parent line.
+2. In `ac3_dispatch_test.go:126-167`, Case 5 tests `before -> paused (external.luau) -> legit (notes.md)` with `after == legit` (expects `vetPausedMain`), and Case 6 tests `after == pausedSHA` and backwards `HEAD` (both expect `vetTripwire`). Neither case tests an **unverified** `after` strictly ahead of `pausedSHA` (e.g. `before -> paused1 -> paused2` with `after == paused2`), so an implementation of `legitFastForwardPastPause` that omits `d.vetSingleCommit(after)` passes every assertion in `ac3_dispatch_test.go`, contrary to Behavioural Rule 5 (*"while keeping `vetTripwire` ... for `after == pausedSHA`, unverified `after`..."*).
+Critique: `vetSingleCommit(after)` is the guard preventing a fast-forward onto a second unverified commit from downgrading exit 5 to exit 6; leaving it unpinned in the sequestered acceptance check lets a partial implementation pass AC3. Checking first-parent membership also closes the side-branch escape while saving a git invocation.
+Consequences: Checking that `after` appears in `git rev-list --first-parent res.pausedSHA..d.guard.fresh` simultaneously enforces `after != res.pausedSHA`, first-parent membership on `origin/main`, and `res.pausedSHA < after <= d.guard.fresh` in a single git call, matching `vetMainResult`'s traversal and every legitimate `git pull --ff-only` of `origin/main`.
+Recommendation:
+1. In `d0719.md` section 3, define `legitFastForwardPastPause` to require `res.Kind == vetPausedMain && res.pausedSHA != "" && d.guard.fresh != "" && d.isAncestor(before, after)`, that `after` is listed by `git rev-list --first-parent res.pausedSHA..d.guard.fresh`, and `d.vetSingleCommit(after)`.
+2. Add a negative case in `ac3_dispatch_test.go` (alongside Cases 5–6) pushing two unverified commits `paused1 -> paused2`, fast-forwarding `main` to `paused2` (`after != paused1`), and asserting `d.tripwire(before)` returns `vetTripwire`.
+Erred: z-design
+Upstream: none
+
+Verdict: changes
