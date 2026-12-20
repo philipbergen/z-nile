@@ -20,3 +20,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-20 05:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-20 05:35	R0363: final-refute-001, harvest, and F2 escalation	0	0	code-review							tokens,wall,cpu,ai
 2026-12-20 05:37	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 05:45	affected	0	0	test			347.769	20.023		347.769	tokens,ai
+2026-12-20 05:49	R0363: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
