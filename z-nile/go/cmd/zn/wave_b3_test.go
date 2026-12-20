@@ -24,6 +24,7 @@ func TestWaveB3(t *testing.T) {
 		{[]string{"land"}, 1, "land is for capture worktrees"},
 		{[]string{"approve", "--help"}, 0, ""},
 		{[]string{"go-status", "extra"}, 1, "usage: ./zn go-status"},
+		{[]string{"merge-ready", "--help"}, 0, ""},
 		{[]string{"taste"}, 1, "usage: taste mine [--last N]"},
 	})
 }
@@ -31,7 +32,7 @@ func TestWaveB3(t *testing.T) {
 func TestWaveB3GuardRepoRoot(t *testing.T) {
 	t.Parallel()
 	checkRepoGuard(t, [][]string{{"sync"}, {"land"}, {"approve", "--check", "c0001"}}, false)
-	checkRepoGuard(t, [][]string{{"go-status", "extra"}}, true)
+	checkRepoGuard(t, [][]string{{"go-status", "extra"}, {"merge-ready", "--help"}}, true)
 }
 
 // A sync that worked renews the installed binary, whose failure is then the command's; one that failed renews nothing.
@@ -132,11 +133,11 @@ func TestWaveB3ApproveEnvGuards(t *testing.T) {
 
 func TestWaveB3HostRefusal(t *testing.T) {
 	t.Parallel()
-	checkHostRefusal(t, []string{"sync", "land", "approve", "go-status"})
+	checkHostRefusal(t, []string{"sync", "land", "approve", "go-status", "merge-ready"})
 }
 
 func TestWaveB3PureGoNoPayloadExtract(t *testing.T) {
 	t.Parallel()
 	repo := setupWaveCRepo(t)
-	checkExtracts(t, repo, [][]string{{"sync"}, {"approve", "--help"}, {"go-status", "extra"}, {"land"}})
+	checkExtracts(t, repo, [][]string{{"sync"}, {"approve", "--help"}, {"go-status", "extra"}, {"land"}, {"merge-ready", "--help"}})
 }

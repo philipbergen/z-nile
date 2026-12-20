@@ -37,6 +37,7 @@ var nativeGoCommands = []string{
 	"live",
 	"local-limit",
 	"members",
+	"merge-ready",
 	"metrics",
 	"migrate",
 	"model",
