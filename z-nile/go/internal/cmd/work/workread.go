@@ -22,6 +22,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/host"
+	"znile/internal/optstack"
 	"znile/internal/projects"
 	"znile/internal/stageproof"
 	"znile/internal/statebus"
@@ -102,9 +103,10 @@ type reader struct {
 
 // holder is the newest ready commit of a raft.
 type holder struct {
-	who, when string
-	lands     bool
-	on        string
+	who, when  string
+	lands      bool
+	on         string
+	optimistic bool
 }
 
 // git runs git in the checkout; false when it failed.
@@ -406,6 +408,9 @@ func (r *reader) readHolders() {
 			if line == "Lands: approved" {
 				h.lands = true
 			}
+			if line == "Stack: optimistic" {
+				h.optimistic = true
+			}
 			if on, ok := strings.CutPrefix(line, "On: "); ok && store.IsRaftID(on) && h.on == "" {
 				h.on = on
 			}
@@ -686,7 +691,7 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	fact.TraceOK = fact.Trace && fact.FinalReview == "approved"
 
 	h, readied := r.holders[id]
-	fact.Holder, fact.Since, fact.Lands, fact.On = h.who, h.when, h.lands, h.on
+	fact.Holder, fact.Since, fact.Lands, fact.On, fact.Optimistic = h.who, h.when, h.lands, h.on, h.optimistic
 	fact.OnLanded = h.on != "" && r.landed(h.on)
 	finals := deliveryutil.EasyReviewTexts(sides)
 	base := r.main
@@ -1169,8 +1174,56 @@ func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error
 	in.ClaimOf = r.rememberedRaft
 	in.Session = guardutil.SessionID(env.RepoRoot, guardutil.EnvMap(env.Environ))
 	in.Carriers, err = Carriers(r.mainRoot)
+	if herr := applyStackHolds(ctx, env, &in); herr != nil {
+		return in, herr
+	}
 	applyBudgetBlocks(ctx, env, &in)
 	return in, err
+}
+
+func applyStackHolds(ctx context.Context, env guardutil.Env, in *Input) error {
+	hasActive := false
+	present := make(map[string]bool, len(in.Rafts))
+	for _, rf := range in.Rafts {
+		present[rf.ID] = true
+		if rf.Where == "active" {
+			hasActive = true
+		}
+	}
+	if !hasActive {
+		return nil
+	}
+	nodes := make([]optstack.Node, 0, len(in.Rafts))
+	for _, rf := range in.Rafts {
+		nodes = append(nodes, optstack.Node{
+			ID:            rf.ID,
+			Tributary:     rf.Tributary,
+			Where:         rf.Where,
+			On:            rf.On,
+			Optimistic:    rf.Optimistic,
+			HasOpenRework: raftHasOpenRework(rf, in.Issues),
+			Issues:        rf.Issues,
+		})
+	}
+	for _, rf := range in.Rafts {
+		if rf.On != "" && rf.OnLanded && !present[rf.On] {
+			present[rf.On] = true
+			nodes = append(nodes, optstack.Node{ID: rf.On, Where: "done"})
+		}
+	}
+	persisted, _, herr := stateutil.NewBus(env).ReadStackHoldsAll(ctx)
+	if herr != nil {
+		return fmt.Errorf("read stack holds: %w", herr)
+	}
+	holds := optstack.EffectiveHolds(nodes, persisted)
+	for i := range in.Rafts {
+		if in.Rafts[i].Where == "active" {
+			if h, held := holds[in.Rafts[i].ID]; held {
+				in.Rafts[i].StackHold = optstack.FormatHold(h)
+			}
+		}
+	}
+	return nil
 }
 
 func applyBudgetBlocks(ctx context.Context, env guardutil.Env, in *Input) {

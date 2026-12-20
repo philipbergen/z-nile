@@ -247,10 +247,11 @@ type ItemProblem struct {
 
 // ReadyHolder records the latest ready commit metadata for an active raft.
 type ReadyHolder struct {
-	Who   string `json:"who"`
-	When  string `json:"when"`
-	Lands bool   `json:"lands,omitempty"`
-	On    string `json:"on,omitempty"`
+	Who        string `json:"who"`
+	When       string `json:"when"`
+	Lands      bool   `json:"lands,omitempty"`
+	On         string `json:"on,omitempty"`
+	Optimistic bool   `json:"optimistic,omitempty"`
 }
 
 // Snapshot is an immutable point-in-time read-only view of all indexed tracker state.

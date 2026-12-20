@@ -488,10 +488,12 @@ func (b *busSyncer) runLoop(ctx context.Context, syncEvery time.Duration) {
 					switch {
 					case ev.Reason == "bus:spend":
 						b.markDirty(statebus.ChannelSpend)
+					case ev.Reason == "bus:stack-hold":
+						b.markDirty(statebus.ChannelStackHold)
 					case ev.Reason == "bus:status" || strings.HasPrefix(ev.Reason, "tracker: "):
 						b.markDirty(statebus.ChannelStatus)
 					case strings.HasPrefix(ev.Reason, "bus:"):
-						b.markDirty(statebus.ChannelStatus, statebus.ChannelClaims, statebus.ChannelHeartbeats, statebus.ChannelSpend)
+						b.markDirty(statebus.ChannelStatus, statebus.ChannelClaims, statebus.ChannelHeartbeats, statebus.ChannelSpend, statebus.ChannelStackHold)
 					}
 				}
 				if b.idx != nil {

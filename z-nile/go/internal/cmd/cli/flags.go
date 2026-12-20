@@ -31,6 +31,8 @@ var defaultBoolFlags = map[string]bool{
 	"--queue":          true,
 	"--continue":       true,
 	"--abort":          true,
+	"--cascade":        true,
+	"--optimistic":     true,
 	"--parity":         true,
 	"--models":         true,
 	"--ui":             true,

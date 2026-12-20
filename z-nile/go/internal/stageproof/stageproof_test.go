@@ -262,6 +262,7 @@ func TestDecidePrecedence(t *testing.T) {
 		{"defer done", func(f *stageproof.LandFact) { f.DeferDone = true }, "deferred"},
 		{"not approved", func(f *stageproof.LandFact) { f.AllApproved = false }, "approval"},
 		{"open rework", func(f *stageproof.LandFact) { f.HasOpenRework = true }, "rework"},
+		{"stack held", func(f *stageproof.LandFact) { f.StackHeld = true }, "held"},
 		{"dirty tree", func(f *stageproof.LandFact) { f.CleanTree = false }, "clean"},
 		{"not top layer", func(f *stageproof.LandFact) { f.OnTopLayer = false }, "top layer"},
 		{"review not ok", func(f *stageproof.LandFact) { f.ReviewOK = false }, "review"},

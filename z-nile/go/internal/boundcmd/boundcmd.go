@@ -42,8 +42,8 @@ var (
 	exemptArgs   = setOf("--version", "-v", "-V", "--help", "-h", "help", "setup", "list")
 	// terminalWrappers hold the command in their arguments or script
 	terminalWrappers = setOf("script", "expect", "unbuffer", "socat")
-	// valuedOpts are the options of `zn approve|rework` that take a value (the value is data: a `--note` may say `--apply`)
-	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste")
+	// valuedOpts are the options of `zn approve|rework|stack` that take a value (the value is data: a `--note` may say `--apply`)
+	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste", "--action")
 )
 
 var (
@@ -209,16 +209,29 @@ func cut100(s string) string { return sub(s, 1, 100) }
 func terminalForm(word string, rest []string) bool {
 	has := map[string]bool{}
 	skip := false
+	afterDash := false
 	for _, w := range rest {
 		if skip {
 			skip = false
 			continue
 		}
+		if w == "--" && !afterDash {
+			afterDash = true
+			continue
+		}
+		if afterDash && strings.HasPrefix(w, "-") {
+			continue
+		}
 		has[w] = true
-		skip = valuedOpts[w]
+		if !afterDash {
+			skip = valuedOpts[w]
+		}
 	}
 	if word == "rework" {
 		return !has["--lessons"] && !has["--help"]
+	}
+	if word == "stack" {
+		return has["resolve"] && !has["--help"]
 	}
 	if has["--apply"] || has["--publish"] {
 		return true
@@ -226,12 +239,12 @@ func terminalForm(word string, rest []string) bool {
 	return !has["--check"] && !has["--queue"] && !has["--ruling"] && !has["--help"]
 }
 
-// formAfter is `approve` or `rework` when rest starts with one and the words after it make a terminal form.
+// formAfter is `approve`, `rework`, or `stack` when rest starts with one and the words after it make a terminal form.
 func formAfter(rest []string) string {
 	if len(rest) > 0 && rest[0] == "--" {
 		rest = rest[1:]
 	}
-	if len(rest) > 0 && (rest[0] == "approve" || rest[0] == "rework") && terminalForm(rest[0], rest[1:]) {
+	if len(rest) > 0 && (rest[0] == "approve" || rest[0] == "rework" || rest[0] == "stack") && terminalForm(rest[0], rest[1:]) {
 		return rest[0]
 	}
 	return ""

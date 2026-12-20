@@ -983,7 +983,7 @@ func (b *Bus) AppendLocalSpend(ctx context.Context, writes map[string]map[string
 	return sha, nil
 }
 
-// RemapItemIDs remaps item paths and IDs across refs/zn/state/status and refs/zn/state/spend for renumber and compact.
+// RemapItemIDs remaps item paths and IDs across refs/zn/state/status, refs/zn/state/spend, and refs/zn/state/stack-hold for renumber and compact.
 func (b *Bus) RemapItemIDs(ctx context.Context, mapping map[string]string, pushRemote bool, msg string) error {
 	if len(mapping) == 0 {
 		return nil
@@ -997,12 +997,15 @@ func (b *Bus) RemapItemIDs(ctx context.Context, mapping map[string]string, pushR
 		msg = "statebus: remap item ids"
 	}
 	if pushRemote && b.hasRemote(ctx) {
-		_ = b.FetchRemoteChannels(ctx, ChannelStatus, ChannelSpend)
+		_ = b.FetchRemoteChannels(ctx, ChannelStatus, ChannelSpend, ChannelStackHold)
 	}
 	if _, err := b.remapStatusChannel(ctx, mapping, pushRemote, msg, false); err != nil {
 		return err
 	}
-	_, err := b.remapSpendChannel(ctx, mapping, pushRemote, msg, false)
+	if _, err := b.remapSpendChannel(ctx, mapping, pushRemote, msg, false); err != nil {
+		return err
+	}
+	_, err := b.remapStackHoldChannel(ctx, mapping, pushRemote, msg, false)
 	return err
 }
 

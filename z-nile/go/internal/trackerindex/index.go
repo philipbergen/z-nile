@@ -499,6 +499,9 @@ func (idx *Index) loadReadyHoldersLocked(ctx context.Context, mainSHA string) ma
 				if line == "Lands: approved" {
 					h.Lands = true
 				}
+				if line == "Stack: optimistic" {
+					h.Optimistic = true
+				}
 				if on, has := strings.CutPrefix(line, "On: "); has && isRaftID(on) && h.On == "" {
 					h.On = on
 				}

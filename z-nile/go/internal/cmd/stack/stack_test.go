@@ -6,9 +6,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
-	"znile/internal/cmd/query"
+	"znile/internal/cmd/guardutil"
 )
 
 func TestStackOrderAndRun(t *testing.T) {
@@ -55,17 +56,67 @@ issues: [c0010, c0020]
 	runGit("commit", "-m", "init")
 
 	var out, errBuf bytes.Buffer
-	code := Run(context.Background(), []string{"R0010"}, nil, query.Options{
-		Dir:    dir,
-		Env:    os.Environ(),
-		Stdout: &out,
-		Stderr: &errBuf,
-	})
+	code := Run(context.Background(), guardutil.Env{
+		RepoRoot: dir,
+		Environ:  os.Environ(),
+		Stdout:   &out,
+		Stderr:   &errBuf,
+	}, []string{"R0010"})
 	if code != 0 {
 		t.Fatalf("stack failed: code=%d stderr=%q", code, errBuf.String())
 	}
 	want := "R0010\n1 R0010/1/c0010 c0010 missing -\n2 R0010/2/c0020 c0020 missing -\n"
 	if out.String() != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+
+	// --help exits 0 with usage without mutating state or calling runResolve.
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), guardutil.Env{
+		RepoRoot: dir,
+		Environ:  []string{"ZN_DISPATCH=1"},
+		Stdout:   &out,
+		Stderr:   &errBuf,
+	}, []string{"resolve", "R0020", "--action", "continue", "--help"}); code != 0 || errBuf.Len() != 0 {
+		t.Fatalf("stack resolve --help failed: code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+	// Unknown flag exits 1.
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), guardutil.Env{
+		RepoRoot: dir,
+		Environ:  os.Environ(),
+		Stdout:   &out,
+		Stderr:   &errBuf,
+	}, []string{"status", "--bogus"}); code == 0 {
+		t.Fatalf("expected unknown flag refused, got code=0 out=%q", out.String())
+	}
+	// "-- --help" and "-- --help resolve ..." must fail as unknown flag before reaching runResolve.
+	for _, argv := range [][]string{
+		{"resolve", "R0020", "--action", "continue", "--", "--help"},
+		{"--", "--help", "resolve", "R0020", "--action", "continue"},
+	} {
+		out.Reset()
+		errBuf.Reset()
+		if code := Run(context.Background(), guardutil.Env{
+			RepoRoot: dir,
+			Environ:  []string{"ZN_DISPATCH=1"},
+			Stdout:   &out,
+			Stderr:   &errBuf,
+		}, argv); code == 0 || !strings.Contains(errBuf.String(), "unknown flag --") {
+			t.Fatalf("%v: expected unknown flag -- refusal, got code=%d out=%q err=%q", argv, code, out.String(), errBuf.String())
+		}
+	}
+	// --action=continue parses cleanly and reaches runResolve (hitting agent/dispatch guard, not usage).
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), guardutil.Env{
+		RepoRoot: dir,
+		Environ:  []string{"ZN_DISPATCH=1"},
+		Stdout:   &out,
+		Stderr:   &errBuf,
+	}, []string{"resolve", "R0020", "--action=continue"}); code == 0 || strings.Contains(errBuf.String(), "usage: stack") {
+		t.Fatalf("expected --action=continue to pass flag parsing and hit guard, got code=%d out=%q err=%q", code, out.String(), errBuf.String())
 	}
 }

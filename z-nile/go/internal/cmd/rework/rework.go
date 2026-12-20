@@ -441,6 +441,18 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if inMain, merr := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ); merr == nil && inMain {
 		_, _ = stateutil.PullMain(ctx, e)
 	}
+	if itemState == store.StateActive && raftID != "" {
+		tr, _ := store.OpenTracker(e.RepoRoot)
+		detail := fmt.Sprintf("rework W%d (%s) on %s in %s", chosenN, stage, id, raftID)
+		held, herr := stateutil.PropagateStackHold(ctx, e, tr, raftID, statebus.HoldCauseRework, detail)
+		if herr != nil {
+			fmt.Fprintf(e.Stderr, "warning: could not record stack hold on refs/zn/state/stack-hold for %s: %v (live derived holds still apply)\n", raftID, herr)
+		} else {
+			for _, u := range held {
+				fmt.Fprintf(e.Stdout, "held %s in inbox (stacked on %s: rework W%d (%s) on %s)\n", u, raftID, chosenN, stage, id)
+			}
+		}
+	}
 	fmt.Fprintf(e.Stdout, "reworked %s at %s stage (W%d)\n", id, stage, chosenN)
 	return nil
 }

@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
+	"znile/internal/optstack"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -699,6 +700,18 @@ func (g *gatherer) gather(scope, root string) (*gathered, error) {
 	if list, err = g.addOriginActiveTickets(list, scope, root); err != nil {
 		return nil, err
 	}
+	readyRecs := guardutil.ReadyRecordsAll(g.ctx, g.env.RepoRoot, g.env.Environ)
+	for i := range list {
+		if rec, ok := readyRecs[list[i].unit]; ok && rec.On != "" && rec.On != list[i].unit {
+			if !slices.Contains(list[i].deps, rec.On) {
+				list[i].deps = append(list[i].deps, rec.On)
+			}
+		}
+	}
+	_, stackHolds, herr := stateutil.ReadEffectiveHoldsWithOpts(g.ctx, g.env, g.tracker, false, false, false)
+	if herr != nil {
+		return nil, herr
+	}
 	picked, err := pick(scope, root, list)
 	if err != nil {
 		return nil, err
@@ -737,6 +750,12 @@ func (g *gatherer) gather(scope, root string) (*gathered, error) {
 		}
 		if s == nil {
 			continue
+		}
+		if t.item.State == store.StateActive {
+			if h, held := stackHolds[t.unit]; held {
+				s.fact.StackHold = optstack.FormatHold(h)
+				s.verdict = WaitingOf(s.fact)
+			}
 		}
 		standings[id] = s
 		switch {

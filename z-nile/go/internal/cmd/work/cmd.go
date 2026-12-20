@@ -46,7 +46,7 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 	c := &command{ctx: ctx, env: env}
 	c.pos, c.opts = cli.ParseFlags(args, nil)
 	for _, option := range sortedKeys(c.opts) {
-		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui", "--fresh"}, option) {
+		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui", "--fresh", "--optimistic"}, option) {
 			return stateutil.CLIFailf("usage: work %s (unknown option %s)", usage, option)
 		}
 	}
@@ -142,7 +142,7 @@ func (c *command) collect(asked string) (Input, error) {
 }
 
 func (c *command) queue() error {
-	if len(c.pos) != 1 || c.has("--released", "--one", "--ui") {
+	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic") {
 		return stateutil.CLIFail("usage: ./zn work queue")
 	}
 	in, err := c.collect("")
@@ -157,7 +157,7 @@ func (c *command) queue() error {
 }
 
 func (c *command) status() error {
-	if len(c.pos) != 1 || c.has("--released", "--one", "--ui") {
+	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic") {
 		return stateutil.CLIFail("usage: ./zn work status")
 	}
 	in, err := c.collect("")
@@ -189,7 +189,7 @@ func (c *command) status() error {
 }
 
 func (c *command) graph() error {
-	if len(c.pos) != 2 || c.has("--released", "--one", "--ui") || !store.IsRaftID(c.pos[1]) {
+	if len(c.pos) != 2 || c.has("--released", "--one", "--ui", "--optimistic") || !store.IsRaftID(c.pos[1]) {
 		return stateutil.CLIFail("usage: ./zn work graph <R-id>")
 	}
 	return c.printGraph(c.pos[1])
@@ -222,6 +222,9 @@ func (c *command) next(released int) error {
 			asked, theme = "", named
 		}
 	}
+	if c.has("--optimistic") && theme == "" {
+		return stateutil.CLIFail("--optimistic requires an explicit tributary name: ./zn work next <tributary> --optimistic")
+	}
 	in, err := c.collect(asked)
 	if err != nil {
 		return err
@@ -229,7 +232,7 @@ func (c *command) next(released int) error {
 	if in.Scope, err = c.scope(); err != nil {
 		return err
 	}
-	in.Tributary, in.Released = theme, released
+	in.Tributary, in.Released, in.Optimistic = theme, released, c.has("--optimistic")
 	if gave := c.opts["--gave"]; gave != nil {
 		in.GivenBack = gave[0]
 	}
@@ -269,7 +272,7 @@ func (c *command) carry(in Input, d Decision, asked string) error {
 
 // start registers the session as a worker and prints the skill it follows, with what it was started for.
 func (c *command) start(sub string) error {
-	if c.has("--released", "--one", "--fresh") || len(c.pos) > 1 {
+	if c.has("--released", "--one", "--fresh", "--optimistic") || len(c.pos) > 1 {
 		return stateutil.CLIFail("usage: ./zn work [<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status [--fresh]")
 	}
 	isID := store.IsRaftID(sub) || store.IsIssueID(sub)

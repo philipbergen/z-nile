@@ -8,6 +8,7 @@ import (
 
 	"znile/internal/cmd/board"
 	"znile/internal/dispatch"
+	"znile/internal/optstack"
 	"znile/internal/projects"
 )
 
@@ -684,7 +685,7 @@ func decideNamed(in *Input) Decision {
 		}
 		return decideTarget(in, named.ID, nil)
 	}
-	if in.One || r.Where == "done" || (r.Questions && r.Where == "active") {
+	if in.One || r.Where == "done" || (r.Questions && r.Where == "active") || (r.StackHold != "" && r.Where == "active") {
 		return ForRaft(*r, in.Issues)
 	}
 	return decideTarget(in, r.ID, nil)
@@ -697,6 +698,9 @@ var resumed = []string{"implement", "rework", "finish", "restack", "review", "tr
 func decideOnce(in *Input) Decision {
 	if in.Asked != "" {
 		return decideNamed(in)
+	}
+	if in.Optimistic {
+		return decideOptimistic(in)
 	}
 	if in.Released >= BlockedInARow {
 		return blank("none", blockedWhy(), "")
@@ -955,6 +959,223 @@ func Decide(in Input) Decision {
 		return waitFor(order[0], strings.Join(lines, "; "))
 	}
 	return d
+}
+
+func raftAllFinished(r RaftFact) bool {
+	if len(r.Issues) == 0 || len(r.Layers) < len(r.Issues) {
+		return false
+	}
+	for i, iss := range r.Issues {
+		l := layerAt(r, i+1, iss)
+		if l == nil || !l.Finished {
+			return false
+		}
+	}
+	return true
+}
+
+func raftHasOpenRework(r RaftFact, issues []IssueFact) bool {
+	if len(r.CodeRework) > 0 {
+		return true
+	}
+	for _, mid := range r.Issues {
+		if iss := issueOf(issues, mid); iss != nil && iss.ReworkOpen != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func decideOptimistic(in *Input) Decision {
+	trib := strings.TrimSpace(in.Tributary)
+	if optstack.IsImplicitTributary(trib) {
+		return blank("wait", fmt.Sprintf("optimistic tributary flow requires an explicit tributary (got %q)", in.Tributary), "")
+	}
+	if in.Released >= BlockedInARow {
+		return blank("none", blockedWhy(), "")
+	}
+	scopedRafts := Kept(in.Rafts, in.Scope)
+	scopedIssues := keptIssues(in.Issues, in.Scope)
+	present := map[string]bool{}
+	nodes := make([]optstack.Node, 0, len(scopedRafts))
+	for _, r := range scopedRafts {
+		present[r.ID] = true
+		nodes = append(nodes, optstack.Node{
+			ID:            r.ID,
+			Tributary:     r.Tributary,
+			Where:         r.Where,
+			On:            r.On,
+			Optimistic:    r.Optimistic,
+			AllFinished:   r.Where == "active" && raftAllFinished(r),
+			HasOpenRework: raftHasOpenRework(r, in.Issues),
+			Issues:        r.Issues,
+		})
+	}
+	for _, r := range scopedRafts {
+		if r.On != "" && r.OnLanded && !present[r.On] {
+			present[r.On] = true
+			nodes = append(nodes, optstack.Node{ID: r.On, Where: "done"})
+		}
+	}
+
+	tip := optstack.TributaryTip(nodes, trib)
+	// Fork check runs FIRST before any per-raft action.
+	if len(tip.Ambiguous) > 0 {
+		return blank("wait", tip.Reason, tip.Ambiguous[0])
+	}
+	if tip.Tip == "" {
+		plain := *in
+		plain.Optimistic = false
+		return decideOnce(&plain)
+	}
+
+	holds := optstack.EffectiveHolds(nodes, nil)
+
+	// Collect active rafts in this tributary, ordered base-first by stack depth.
+	var active []RaftFact
+	for _, r := range scopedRafts {
+		if r.Where == "active" && strings.TrimSpace(r.Tributary) == trib {
+			active = append(active, r)
+		}
+	}
+	slices.SortFunc(active, func(a, b RaftFact) int {
+		da := len(optstack.Ancestors(nodes, a.ID))
+		db := len(optstack.Ancestors(nodes, b.ID))
+		if da != db {
+			return da - db
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	for _, r := range active {
+		if r.StackHold != "" {
+			continue
+		}
+		if _, held := holds[r.ID]; held {
+			continue
+		}
+		d := ForRaft(r, in.Issues)
+		// Skip stage on non-tip base rafts so advancing origin/main never loops re-staging beneath an upper raft.
+		if d.Action == "stage" && r.ID != tip.Tip {
+			continue
+		}
+		if d.Action != "wait" && d.Action != "none" && d.Action != "end" {
+			if who := in.Claims[r.ID]; who != "" {
+				return blank("wait", fmt.Sprintf("%s is held by %s", r.ID, who), r.ID)
+			}
+			return d
+		}
+	}
+
+	chain := append([]string{tip.Tip}, optstack.Ancestors(nodes, tip.Tip)...)
+	for _, aid := range chain {
+		if rf := find(scopedRafts, aid); rf != nil && rf.StackHold != "" {
+			return ForRaft(*rf, nil)
+		}
+		if h, held := holds[aid]; held {
+			return blank("wait", optstack.FormatHold(h), aid)
+		}
+		if rf := find(scopedRafts, aid); rf != nil && raftHasOpenRework(*rf, in.Issues) {
+			return blank("wait", fmt.Sprintf("%s has open rework: finish rework before stacking on %s", aid, tip.Tip), aid)
+		}
+	}
+	tipRaft := find(scopedRafts, tip.Tip)
+	if tipRaft == nil || !raftAllFinished(*tipRaft) {
+		if tipRaft != nil {
+			return ForRaft(*tipRaft, in.Issues)
+		}
+		return blank("wait", fmt.Sprintf("tip %s is not finished", tip.Tip), tip.Tip)
+	}
+
+	// Tip is unique, finished, unheld, and has no open rework: recommend optimistic ready on the next prepared unit.
+	allowed := optstack.AncestorIssues(nodes, tip.Tip)
+	depsOK := func(deps []string, own []string) bool {
+		ownSet := map[string]bool{}
+		for _, m := range own {
+			ownSet[m] = true
+		}
+		for _, dep := range deps {
+			if dep == "" || ownSet[dep] || allowed[dep] {
+				continue
+			}
+			if iss := issueOf(in.Issues, dep); iss != nil {
+				return false
+			}
+		}
+		return true
+	}
+
+	var raftCands []string
+	for _, r := range scopedRafts {
+		if r.Where != "backlog" || r.Status != "prepared" || !r.DesignReady || r.BudgetWhy != "" || len(r.Issues) == 0 || r.Questions {
+			continue
+		}
+		if strings.TrimSpace(r.Tributary) != trib {
+			continue
+		}
+		if b := blocked(r); b != "" {
+			if r.BlockOn != nil {
+				if *r.BlockOn != "" && !strings.Contains(*r.BlockOn, "it must be done first") {
+					continue
+				}
+			} else if !strings.Contains(b, "it must be done first") {
+				continue
+			}
+		}
+		if _, held := in.Claims[r.ID]; held {
+			continue
+		}
+		if _, lacked := in.lacking[r.ID]; lacked {
+			continue
+		}
+		var extDeps []string
+		extDeps = append(extDeps, r.Outside...)
+		for _, mid := range r.Issues {
+			if mi := issueOf(in.Issues, mid); mi != nil {
+				extDeps = append(extDeps, mi.Deps...)
+			}
+		}
+		if depsOK(extDeps, r.Issues) {
+			raftCands = append(raftCands, r.ID)
+		}
+	}
+	if len(raftCands) > 0 {
+		ordered := Order(raftCands, in)
+		nextID := ordered[0]
+		return Decision{
+			Raft:   nextID,
+			Action: "ready",
+			Why:    fmt.Sprintf("%s is prepared; run ./zn ready %s --on %s --optimistic, then ask again.", nextID, nextID, tip.Tip),
+		}
+	}
+
+	var issueCands []string
+	for _, iss := range scopedIssues {
+		if iss.Raft != "" || iss.Status != "prepared" || !iss.DesignReady || iss.BudgetWhy != "" || iss.GroupedBy != "" || iss.ReadyWhy != "" {
+			continue
+		}
+		if strings.TrimSpace(iss.Tributary) != trib {
+			continue
+		}
+		if _, held := in.Claims[iss.ID]; held {
+			continue
+		}
+		if _, lacked := in.lacking[iss.ID]; lacked {
+			continue
+		}
+		if depsOK(iss.Deps, []string{iss.ID}) {
+			issueCands = append(issueCands, iss.ID)
+		}
+	}
+	if len(issueCands) > 0 {
+		ordered := Order(issueCands, in)
+		nextID := ordered[0]
+		return Decision{
+			Ticket: nextID,
+			Action: "ready",
+			Why:    fmt.Sprintf("%s is prepared; run ./zn ready %s --on %s --optimistic, then ask again.", nextID, nextID, tip.Tip),
+		}
+	}
+	return blank("wait", fmt.Sprintf("waiting for approval/merge of tip %s in tributary %s (no next prepared unit)", tip.Tip, trib), tip.Tip)
 }
 
 // Report is what `work next` prints: the decision's line, and for an unnamed session each raft and issue it passed over.

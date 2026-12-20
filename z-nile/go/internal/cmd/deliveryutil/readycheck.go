@@ -141,6 +141,7 @@ type LightFacts struct {
 // SingleReadyOpts configures single-issue readiness evaluation.
 type SingleReadyOpts struct {
 	OnMembers       []string
+	Stacked         bool
 	Dispatched      bool
 	PreCodeKnown    bool
 	PreCodeOff      bool
@@ -163,6 +164,7 @@ type SingleReadyCheck struct {
 type ClaimHow struct {
 	Dispatched bool
 	On         string
+	Optimistic bool
 	Light      bool
 }
 
@@ -1066,7 +1068,7 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 		HasReviews:     true,
 		Reviews:        EasyReviewTexts(files),
 	})
-	isLight := rule == ""
+	isLight := rule == "" && !opts.Stacked && len(opts.OnMembers) == 0
 	specs := ReadyCheckSpecs(files, map[string]string{})
 	tmplCheck := `check "RC0: light"` + "\n"
 	if raw, rerr := os.ReadFile(filepath.Join(dir, "z-nile", "templates", "raft", "check.sh")); rerr == nil {
@@ -1128,6 +1130,9 @@ func SingleReadyClaimMessage(raftID, issueID string, how ClaimHow) string {
 	}
 	if how.On != "" {
 		trailers = append(trailers, "On: "+how.On)
+		if how.Optimistic {
+			trailers = append(trailers, "Stack: optimistic")
+		}
 	}
 	if how.Light {
 		trailers = append(trailers, "Light: true")

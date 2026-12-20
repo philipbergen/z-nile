@@ -1,0 +1,41 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 06:58	affected	0	0	test			435.318	23.532		435.318	tokens,ai
+2026-12-20 06:50	5 runs	0	0	other			79.757	408.636			tokens,ai
+2026-12-20 06:58	f0602: implement delayed optimistic approval (blocked on stack_test.go fixtures)	2746	133	build							tokens,wall,cpu,ai
+2026-12-20 07:24	static	0	0	test			640.714	11.440		640.714	tokens,ai
+2026-12-20 07:28	2 specs	0	0	test			15.598	4.835		15.598	tokens,ai
+2026-12-20 07:26	9 runs	0	0	other			4.702	0.098			tokens,ai
+2026-12-20 14:28	R0374: merge origin/main (d0717 test-exec live dir fix)	12774	72	build							tokens,wall,cpu,ai
+2026-12-20 14:32	static	0	0	test			4.259	17.427		4.259	tokens,ai
+2026-12-20 14:32	f0602: remove stray merge marker in work_test.go	0	1	build							tokens,wall,cpu,ai
+2026-12-20 14:49	static	0	0	test			730.259	11.428		730.259	tokens,ai
+2026-12-20 14:49	1 spec	0	0	test			37.279	5.579		37.279	tokens,ai
+2026-12-20 14:50	1 spec	0	0	test			27.149	4.721		27.149	tokens,ai
+2026-12-20 14:50	1 spec	0	0	test			26.292	4.879		26.292	tokens,ai
+2026-12-20 14:51	1 spec	0	0	test			43.524	5.405		43.524	tokens,ai
+2026-12-20 14:51	1 spec	0	0	test			9.979	4.861		9.979	tokens,ai
+2026-12-20 14:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 14:53	2 specs	0	0	test			23.435	4.692		23.435	tokens,ai
+2026-12-20 14:53	R0374: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 15:32	affected	0	0	test			2021.442	31.010		2021.442	tokens,ai
+2026-12-20 15:33	R0374: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 15:39	f0602: fix final-review-001 F1-F7	517	87	code-review							tokens,wall,cpu,ai
+2026-12-20 15:39	R0374: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 16:39	static	0	0	test			996.799	12.682		996.799	tokens,ai
+2026-12-20 16:39	1 spec	0	0	test			5.877	3.751		5.877	tokens,ai
+2026-12-20 16:39	1 spec	0	0	test			7.461	4.373		7.461	tokens,ai
+2026-12-20 16:39	1 spec	0	0	test			8.636	4.642		8.636	tokens,ai
+2026-12-20 16:39	1 spec	0	0	test			8.896	4.001		8.896	tokens,ai
+2026-12-20 16:39	1 spec	0	0	test			3.496	2.567		3.496	tokens,ai
+2026-12-20 16:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 17:01	affected	0	0	test			932.559	25.817		932.559	tokens,ai
+2026-12-20 17:03	R0374: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 17:07	f0602: fix final-review-002 F1-F3	164	17	code-review							tokens,wall,cpu,ai
+2026-12-20 17:07	R0374: final-refute-002 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 17:17	static	0	0	test			350.691	15.853		350.691	tokens,ai
+2026-12-20 17:18	1 spec	0	0	test			3.140	2.499		3.140	tokens,ai
+2026-12-20 17:18	1 spec	0	0	test			3.111	2.320		3.111	tokens,ai
+2026-12-20 17:18	1 spec	0	0	test			3.074	2.377		3.074	tokens,ai
+2026-12-20 17:18	1 spec	0	0	test			4.340	2.282		4.340	tokens,ai
+2026-12-20 17:18	1 spec	0	0	test			2.854	2.138		2.854	tokens,ai
+2026-12-20 17:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

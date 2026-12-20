@@ -249,6 +249,149 @@ func TestStagedOfRequiresPublishedOriginCommit(t *testing.T) {
 	}
 }
 
+func TestOptimisticNonTipUnstagedAndFork(t *testing.T) {
+	t.Parallel()
+	falseVal := false
+	// (a) Non-tip R0010 with Staged == false beneath held active R0020 must advance past R0010 and wait on held R0020.
+	inHeld := Input{
+		Tributary:  "pipeline",
+		Optimistic: true,
+		Rafts: []RaftFact{
+			{
+				ID: "R0010", Tributary: "pipeline", Where: "active", Issues: []string{"c0010"},
+				Layers:  []LayerFact{{Position: 1, Issue: "c0010", Name: "R0010/1/c0010", Finished: true}},
+				Stacked: true, Trace: true, TraceOK: true, FinalReview: "approved",
+				Lands: true, Unapproved: []string{"c0010 (no approval)"}, Staged: &falseVal,
+			},
+			{
+				ID: "R0020", Tributary: "pipeline", Where: "active", On: "R0010", Optimistic: true,
+				Issues:  []string{"c0020"},
+				Layers:  []LayerFact{{Position: 1, Issue: "c0020", Name: "R0020/1/c0020", Finished: true}},
+				Stacked: true, Trace: true, TraceOK: true, FinalReview: "approved",
+				Lands:     true,
+				StackHold: "R0020 held on R0010 (rework: fix base) — run ./zn stack resolve R0020 --action continue|restack|drop",
+			},
+		},
+	}
+	dHeld := Decide(inHeld)
+	if dHeld.Action != "wait" || dHeld.Raft != "R0020" || !strings.Contains(dHeld.Why, "stack resolve") {
+		t.Fatalf("expected wait on held R0020 (never re-staging non-tip R0010); got %+v", dHeld)
+	}
+	inNamed := inHeld
+	inNamed.Optimistic = false
+	inNamed.Asked = "R0020"
+	dNamed := Decide(inNamed)
+	if dNamed.Action != "wait" || dNamed.Raft != "R0020" || !strings.Contains(dNamed.Why, "stack resolve") {
+		t.Fatalf("expected named work next R0020 to wait naming stack resolve instead of walking to R0010; got %+v", dNamed)
+	}
+
+	// (b) Forked tributary with one Staged == false raft must return wait on fork before per-raft actions.
+	inFork := Input{
+		Tributary:  "pipeline",
+		Optimistic: true,
+		Rafts: []RaftFact{
+			{
+				ID: "R0010", Tributary: "pipeline", Where: "active", Issues: []string{"c0010"},
+				Layers:  []LayerFact{{Position: 1, Issue: "c0010", Name: "R0010/1/c0010", Finished: true}},
+				Stacked: true, Trace: true, TraceOK: true, FinalReview: "approved",
+				Lands: true, Unapproved: []string{"c0010 (no approval)"}, Staged: &falseVal,
+			},
+			{
+				ID: "R0020", Tributary: "pipeline", Where: "active", Issues: []string{"c0020"},
+				Layers:  []LayerFact{{Position: 1, Issue: "c0020", Name: "R0020/1/c0020", Finished: true}},
+				Stacked: true, Trace: true, TraceOK: true, FinalReview: "approved",
+				Lands: true,
+			},
+		},
+	}
+	dFork := Decide(inFork)
+	if dFork.Action != "wait" || !strings.Contains(dFork.Why, "fork") || !strings.Contains(dFork.Why, "R0010") || !strings.Contains(dFork.Why, "R0020") {
+		t.Fatalf("expected wait on forked tributary naming R0010 and R0020; got %+v", dFork)
+	}
+}
+
+func TestOptimisticScopeCandidatesAndDerivedHold(t *testing.T) {
+	t.Parallel()
+	// (a) Scope isolates two projects sharing tributary "pipeline".
+	inScoped := Input{
+		Scope:      ".trackers/pickman",
+		Tributary:  "pipeline",
+		Optimistic: true,
+		Rafts: []RaftFact{
+			{
+				ID: "R0010", Root: ".trackers/pickman", Tributary: "pipeline", Where: "active", Issues: []string{"c0010"},
+				Layers:  []LayerFact{{Position: 1, Issue: "c0010", Name: "R0010/1/c0010", Finished: true}},
+				Stacked: true, Trace: true, TraceOK: true, FinalReview: "approved", Lands: true,
+				Unapproved: []string{"c0010 (no approval)"},
+			},
+			{
+				ID: "R0020", Root: ".trackers/z-nile", Tributary: "pipeline", Where: "active", Issues: []string{"c0020"},
+				Layers:  []LayerFact{{Position: 1, Issue: "c0020", Name: "R0020/1/c0020", Finished: true}},
+				Stacked: true, Trace: true, TraceOK: true, FinalReview: "approved", Lands: true,
+				Unapproved: []string{"c0020 (no approval)"},
+			},
+			{
+				ID: "R0030", Root: ".trackers/z-nile", Tributary: "pipeline", Where: "backlog", Status: "prepared",
+				DesignReady: true, Issues: []string{"c0030"},
+			},
+			{
+				ID: "R0040", Root: ".trackers/pickman", Tributary: "pipeline", Where: "backlog", Status: "prepared",
+				DesignReady: true, Issues: []string{"c0040"},
+			},
+		},
+	}
+	dScoped := Decide(inScoped)
+	if dScoped.Action != "ready" || dScoped.Raft != "R0040" || !strings.Contains(dScoped.Why, "--on R0010 --optimistic") {
+		t.Fatalf("expected scoped pickman ready R0040 --on R0010 --optimistic; got %+v", dScoped)
+	}
+
+	// (b) Unclaimable candidates (empty, Questions, closed dep, non-dep Block) are skipped in favor of R0050.
+	nonDepBlock := "missing coherence review"
+	inCands := Input{
+		Tributary:  "pipeline",
+		Optimistic: true,
+		Issues: []IssueFact{
+			{ID: "c0099", Status: "closed"},
+			{ID: "c0043", Status: "prepared", Raft: "R0043", Deps: []string{"c0099"}},
+		},
+		Rafts: []RaftFact{
+			{
+				ID: "R0010", Tributary: "pipeline", Where: "active", Issues: []string{"c0010"},
+				Layers:  []LayerFact{{Position: 1, Issue: "c0010", Name: "R0010/1/c0010", Finished: true}},
+				Stacked: true, Trace: true, TraceOK: true, FinalReview: "approved", Lands: true,
+				Unapproved: []string{"c0010 (no approval)"},
+			},
+			{ID: "R0041", Tributary: "pipeline", Where: "backlog", Status: "prepared", DesignReady: true, Issues: nil},
+			{ID: "R0042", Tributary: "pipeline", Where: "backlog", Status: "prepared", DesignReady: true, Issues: []string{"c0042"}, Questions: true},
+			{ID: "R0043", Tributary: "pipeline", Where: "backlog", Status: "prepared", DesignReady: true, Issues: []string{"c0043"}, Outside: []string{"c0099"}},
+			{ID: "R0044", Tributary: "pipeline", Where: "backlog", Status: "prepared", DesignReady: true, Issues: []string{"c0044"}, Block: &nonDepBlock},
+			{ID: "R0050", Tributary: "pipeline", Where: "backlog", Status: "prepared", DesignReady: true, Issues: []string{"c0050"}},
+		},
+	}
+	dCands := Decide(inCands)
+	if dCands.Action != "ready" || dCands.Raft != "R0050" {
+		t.Fatalf("expected valid candidate R0050 after skipping unclaimable rafts; got %+v", dCands)
+	}
+
+	// (c) Active unfinished R0020 on backlog R0010 with empty StackHold returns wait (derived stopped hold).
+	inDerived := Input{
+		Tributary:  "pipeline",
+		Optimistic: true,
+		Rafts: []RaftFact{
+			{ID: "R0010", Tributary: "pipeline", Where: "backlog", Status: "prepared", Issues: []string{"c0010"}},
+			{
+				ID: "R0020", Tributary: "pipeline", Where: "active", On: "R0010", Optimistic: true,
+				Issues: []string{"c0020"},
+				Layers: []LayerFact{{Position: 1, Issue: "c0020", Name: "R0020/1/c0020", Finished: false}},
+			},
+		},
+	}
+	dDerived := Decide(inDerived)
+	if dDerived.Action != "wait" || !strings.Contains(dDerived.Why, "R0010") || !strings.Contains(dDerived.Why, "stopped") {
+		t.Fatalf("expected wait on derived stopped hold from R0010; got %+v", dDerived)
+	}
+}
+
 func TestApplyDispatchOutcomesAndStatus(t *testing.T) {
 	t.Parallel()
 	runs := map[string]*board.Dispatch{

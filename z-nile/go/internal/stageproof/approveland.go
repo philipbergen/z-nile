@@ -6,6 +6,7 @@ type LandFact struct {
 	RaftID         string
 	AllApproved    bool
 	HasOpenRework  bool
+	StackHeld      bool
 	CleanTree      bool
 	OnTopLayer     bool
 	ReviewOK       bool
@@ -34,6 +35,8 @@ func Decide(f LandFact) LandDecision {
 		return LandDecision{Land: false, Why: "not all member approvals hold"}
 	case f.HasOpenRework:
 		return LandDecision{Land: false, Why: "member has open rework"}
+	case f.StackHeld:
+		return LandDecision{Land: false, Why: "raft is held in inbox pending stack resolution"}
 	case !f.CleanTree:
 		return LandDecision{Land: false, Why: "worktree is not clean"}
 	case !f.OnTopLayer:

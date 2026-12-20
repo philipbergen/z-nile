@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -1316,5 +1317,41 @@ func TestRulingTasteAppendFailureC6(t *testing.T) {
 	wantSuffix := "c0010 run " + runID + ": Keep it small"
 	if !strings.Contains(msg, wantSuffix) {
 		t.Fatalf("stderr missing manual candidate line %q: %q", wantSuffix, msg)
+	}
+}
+
+func TestRefreshAllDoesNotFetchAndFailsOnCorruptStackHold(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	liveDir := filepath.Join(s.root, ".cache", "live")
+	env := append(append([]string(nil), s.env...), "ZN_LIVE_DIR="+liveDir)
+	// Point origin at an unreachable path: RefreshAll must succeed without fetching.
+	s.git(s.root, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "unreachable.git"))
+	if _, err := RefreshAll(context.Background(), guardutil.Env{RepoRoot: s.root, Environ: env}, s.root); err != nil {
+		t.Fatalf("RefreshAll with unreachable origin failed (must not fetch): %v", err)
+	}
+	// Corrupt refs/zn/state/stack-hold locally: RefreshAll must fail closed instead of ignoring it.
+	badFile := filepath.Join(t.TempDir(), "bad.json")
+	if err := os.WriteFile(badFile, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	badBlob := strings.TrimSpace(s.git(s.root, "hash-object", "-w", badFile))
+	mktree := func(entry string) string {
+		cmd := exec.Command(gittest.RealGit(t), "mktree")
+		cmd.Dir = s.root
+		cmd.Env = s.env
+		cmd.Stdin = strings.NewReader(entry)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("mktree %q: %v\n%s", entry, err, string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+	rt := mktree("100644 blob " + badBlob + "\tR0020.json\n")
+	rootTree := mktree("040000 tree " + rt + "\trafts\n")
+	commitSHA := strings.TrimSpace(s.git(s.root, "commit-tree", rootTree, "-m", "corrupt hold"))
+	s.git(s.root, "update-ref", "refs/zn/state/stack-hold", commitSHA)
+	if _, err := RefreshAll(context.Background(), guardutil.Env{RepoRoot: s.root, Environ: env}, s.root); err == nil {
+		t.Fatalf("expected RefreshAll to fail closed on corrupt refs/zn/state/stack-hold")
 	}
 }

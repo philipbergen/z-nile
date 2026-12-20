@@ -136,3 +136,30 @@ func TestApproveRulingTasteValueIsData(t *testing.T) {
 		t.Fatalf("expected bare --apply to remain refused by hook, got %+v", got)
 	}
 }
+
+func TestStackResolveGuard(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	for _, cmd := range []string{
+		`./zn stack resolve R0020 --action continue`,
+		`./zn stack resolve R0020 --action drop`,
+		`./zn stack --action continue resolve R0020`,
+		`./zn stack resolve R0020 --action --help`,
+		`./zn stack resolve R0020 --action continue -- --help`,
+		`./zn stack -- --help resolve R0020 --action continue`,
+		`script -q /dev/null ./zn stack resolve R0020 --action restack`,
+	} {
+		if got := Check(cmd, ctx); got.OK {
+			t.Errorf("expected %q refused by hook, got OK", cmd)
+		}
+	}
+	for _, cmd := range []string{
+		`./zn stack R0020`,
+		`./zn stack status pipeline`,
+		`./zn stack resolve --help`,
+	} {
+		if got := Check(cmd, ctx); !got.OK {
+			t.Errorf("expected %q allowed by hook, got %+v", cmd, got)
+		}
+	}
+}
