@@ -7,8 +7,20 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0721"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+ac4() {
+  ZN_LUAU_SPECS=run lune run tests/run -- \
+    tests/acceptance/c0585/monitor.spec.luau \
+    tests/acceptance/c0599/c0585-narrow.spec.luau \
+    tests/acceptance/c0599/scope.spec.luau \
+    tests/acceptance/c0524/overrides-guard.spec.luau
+}
+
+check "AC1: runWait invokes compiled zn directly without ZN_LAUNCHER_TOP in an in-repo fixture" \
+  lune run tests/run -- "$A/monitor-launcher.spec.luau"
+check "AC2: c0585-narrow MON_HUNKS reconstructs monitor.spec.luau byte-for-byte from pre-c0599 base" \
+  lune run tests/run -- "$A/c0585-narrow-pin.spec.luau"
+check "AC3: only c0585/monitor.spec.luau and c0599/c0585-narrow.spec.luau change" \
+  lune run tests/run -- "$A/scope.spec.luau"
+check "AC4: live monitor, c0585-narrow, c0599 scope, and c0524 overrides guard pass" ac4
 
 finish
