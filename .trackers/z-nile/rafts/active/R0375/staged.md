@@ -1,0 +1,5 @@
+raft: R0375
+main: 6daa1b8b6691dd3e29fb706a402c384384ff22ba
+tree: a0759ec88937638e586c998e9a27a8aae4cf6e54cbad05d62e461fb50b1a3a4a
+gate: affected
+when: 2026-12-20T07:58:50Z
