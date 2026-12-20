@@ -1,0 +1,11 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 08:32	1 spec	0	0	test			2.832	2.624		2.832	tokens,ai
+2026-12-20 08:33	1 spec	0	0	test			2.361	1.859		2.361	tokens,ai
+2026-12-20 08:44	f0629: Eval optimize loop	3000	29	build							tokens,wall,cpu,ai
+2026-12-20 08:52	static	0	0	test			67.010	558.990		67.010	tokens,ai
+2026-12-20 08:52	1 spec	0	0	test			2.735	2.304		2.735	tokens,ai
+2026-12-20 08:52	1 spec	0	0	test			2.735	2.406		2.735	tokens,ai
+2026-12-20 08:52	1 spec	0	0	test			2.604	2.288		2.604	tokens,ai
+2026-12-20 08:52	1 spec	0	0	test			3.947	3.572		3.947	tokens,ai
+2026-12-20 08:52	2 specs	0	0	test			2.895	2.783		2.895	tokens,ai
+2026-12-20 08:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

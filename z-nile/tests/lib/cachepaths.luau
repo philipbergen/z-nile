@@ -249,6 +249,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/cmd/eval/eval.go"] = {
 		["ZN_EVAL_WORK_ROOT  override the trial work root (default: $HOME/.cache/zn/eval-work/)"] = "f0529: usage text naming the default external eval work root; writes nothing",
+		["optimize logs to .cache/evals/<target>/optimize-<date>.md and offers branch eval-optimize/<target>-<stamp> (never pushes)."] = "f0629: usage text naming the optimize log path under .cache/evals/; writes nothing (OpenOptimizeFiles enforces O_NOFOLLOW)",
 		['workRoot = filepath.Join(home, ".cache", "zn", "eval-work")'] = "f0529: default external eval work root under $HOME/.cache/zn/eval-work; RunCases refuses non-empty unmarked roots and manages per-run locked folders",
 	},
 	["z-nile/go/internal/cmd/focus/focus.go"] = {

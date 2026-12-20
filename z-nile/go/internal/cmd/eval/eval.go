@@ -24,6 +24,9 @@ const usageText = `usage: zn eval <target> [--trials N] [--model <alias>]... [--
                  [--case <glob>] [--parallel N] [--dry-run]
        zn eval calibrate <target> [--holdout] [--model <alias>] [--cli <name>] [--judge-cli <name>]...
                  [--parallel N] [--seed <text>] [--dry-run]
+       zn eval optimize <target> --max-cost <tokens> [--max-iters N] [--trials N] [--model <alias>]
+                 [--proposer <alias>] [--proposer-cli <name>] [--cli <name>] [--judge-cli <name>]...
+                 [--parallel N] [--dry-run]
        zn eval <target> --ablate <"<heading line>"|lessons> [--trials N] [--model <alias>]... [--holdout]
                  [--cli <name>] [--judge-cli <name>]... [--case <glob>] [--parallel N] [--dry-run]
        zn eval <target> --ab <ref-a> <ref-b> [--trials N] [--model <alias>]... [--holdout]
@@ -33,8 +36,11 @@ const usageText = `usage: zn eval <target> [--trials N] [--model <alias>]... [--
        zn eval --help
 
 Notes:
-  A suite folder named "calibrate" cannot be run by name.
+  A suite folder named "calibrate" or "optimize" cannot be run by name.
   calibrate needs the owner at a terminal in a worktree and writes z-nile/evals/<target>.calibration.md.
+  optimize edits one skill's SKILL.md inside a worktree (refused in the main checkout and when ZN_DISPATCH is set);
+    the proposer may only read and edit files in its own folder, and cost growth is bounded by optimize_cost_margin in grader.md.
+  optimize logs to .cache/evals/<target>/optimize-<date>.md and offers branch eval-optimize/<target>-<stamp> (never pushes).
   --ablate writes .cache/evals/<target>/ablate/<stamp>-<split>/report.md and report.json.
   --ab writes .cache/evals/<target>/ab/<stamp>-<split>/report.md and report.json.
 
@@ -57,6 +63,7 @@ const (
 type parsedArgs struct {
 	help        bool
 	calibrate   bool
+	optimize    bool
 	target      string
 	trials      int
 	trialsSet   bool
@@ -78,10 +85,16 @@ type parsedArgs struct {
 	abSet       bool
 	seed        string
 	seedSet     bool
+	maxCost     int
+	maxCostSet  bool
+	maxIters    int
+	maxItersSet bool
+	proposer    string
+	proposerCLI string
 }
 
 func parseArgs(args []string) (parsedArgs, error) {
-	p := parsedArgs{trials: 3, parallel: 2}
+	p := parsedArgs{trials: 3, parallel: 2, maxIters: 10}
 	seen := map[string]bool{}
 	setOnce := func(flag string) error {
 		if seen[flag] {
@@ -103,8 +116,12 @@ func parseArgs(args []string) (parsedArgs, error) {
 			return p, nil
 		}
 		if !strings.HasPrefix(arg, "--") {
-			if p.target == "" && !p.calibrate && arg == "calibrate" {
+			if p.target == "" && !p.calibrate && !p.optimize && arg == "calibrate" {
 				p.calibrate = true
+				continue
+			}
+			if p.target == "" && !p.calibrate && !p.optimize && arg == "optimize" {
+				p.optimize = true
 				continue
 			}
 			if p.target != "" {
@@ -248,6 +265,56 @@ func parseArgs(args []string) (parsedArgs, error) {
 				return p, err
 			}
 			p.setBaseline = val
+		case "--max-cost":
+			if err = setOnce(arg); err != nil {
+				return p, err
+			}
+			val, i, err = nextVal(i, arg)
+			if err != nil {
+				return p, err
+			}
+			n, cerr := strconv.ParseInt(val, 10, 64)
+			if cerr != nil || n < 1 || n > 1000000000000 {
+				return p, fmt.Errorf("--max-cost must be an integer in 1..1000000000000, got %q", val)
+			}
+			p.maxCost, p.maxCostSet = int(n), true
+		case "--max-iters":
+			if err = setOnce(arg); err != nil {
+				return p, err
+			}
+			val, i, err = nextVal(i, arg)
+			if err != nil {
+				return p, err
+			}
+			n, cerr := strconv.Atoi(val)
+			if cerr != nil || n < 1 || n > 100 {
+				return p, fmt.Errorf("--max-iters must be an integer in 1..100, got %q", val)
+			}
+			p.maxIters, p.maxItersSet = n, true
+		case "--proposer":
+			if err = setOnce(arg); err != nil {
+				return p, err
+			}
+			val, i, err = nextVal(i, arg)
+			if err != nil {
+				return p, err
+			}
+			if !slices.Contains(guardutil.Aliases, val) {
+				return p, fmt.Errorf("--proposer must be one of %s, got %q", strings.Join(guardutil.Aliases, ", "), val)
+			}
+			p.proposer = val
+		case "--proposer-cli":
+			if err = setOnce(arg); err != nil {
+				return p, err
+			}
+			val, i, err = nextVal(i, arg)
+			if err != nil {
+				return p, err
+			}
+			if !slices.Contains(guardutil.CLIs, val) {
+				return p, fmt.Errorf("--proposer-cli must be one of %s, got %q", strings.Join(guardutil.CLIs, ", "), val)
+			}
+			p.proposerCLI = val
 		default:
 			return p, fmt.Errorf("unknown flag %s", arg)
 		}
@@ -282,6 +349,20 @@ func parseArgs(args []string) (parsedArgs, error) {
 	}
 	if p.seedSet && !p.calibrate && !p.abSet {
 		return p, fmt.Errorf("--seed can only be used with calibrate or --ab")
+	}
+	hasOptimizeFlags := p.maxCostSet || p.maxItersSet || p.proposer != "" || p.proposerCLI != ""
+	if p.optimize {
+		if !p.maxCostSet {
+			return p, fmt.Errorf("optimize requires --max-cost <tokens>")
+		}
+		if len(p.models) > 1 {
+			return p, fmt.Errorf("optimize accepts at most one --model")
+		}
+		if p.holdout || p.caseGlob != "" || p.relock || seen["--reason"] || p.setBaseline != "" || p.ablateSet || p.abSet || p.seedSet {
+			return p, fmt.Errorf("optimize cannot be combined with --holdout, --case, --relock, --reason, --set-baseline, --ablate, --ab or --seed")
+		}
+	} else if hasOptimizeFlags {
+		return p, fmt.Errorf("--max-cost, --max-iters, --proposer and --proposer-cli can only be used with optimize")
 	}
 	if p.relock && (p.setBaseline != "" || p.ablateSet || p.abSet || p.seedSet || hasRunFlags) {
 		return p, fmt.Errorf("--relock cannot be combined with other mode or run flags")
@@ -364,6 +445,8 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		return runSetBaseline(ctx, e, p)
 	case p.calibrate:
 		return runCalibrate(ctx, e, p)
+	case p.optimize:
+		return runOptimize(ctx, e, p)
 	case p.ablateSet:
 		return runAblate(ctx, e, p)
 	case p.abSet:

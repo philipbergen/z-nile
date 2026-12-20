@@ -34,6 +34,7 @@ var (
 	checkHeadRe  = regexp.MustCompile(`^### (D[0-9]+):[ \t]*(.+)$`)
 	questionRe   = regexp.MustCompile(`^- (Q[0-9]+):[ \t]*(.+)$`)
 	runFolderRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*-[0-9]{8}-[0-9]{6}-[0-9]+-[0-9]+$`)
+	costMarginRe = regexp.MustCompile(`^(100(\.0{1,2})?|[0-9]{1,2}(\.[0-9]{1,2})?)$`)
 )
 
 func parseFrontmatter(text, filePath string) (map[string]string, string, error) {
@@ -276,6 +277,7 @@ func ParseGrader(text, target, filePath string) (Grader, error) {
 	allowed := map[string]bool{
 		"target": true, "kind": true, "instructions": true,
 		"alias": true, "subject": true, "judge": true, "strip": true,
+		"optimize_cost_margin": true,
 	}
 	for k := range keys {
 		if !allowed[k] {
@@ -337,19 +339,24 @@ func ParseGrader(text, target, filePath string) (Grader, error) {
 		}
 		g.Strip = strip
 	}
+	if rawMargin, ok := keys["optimize_cost_margin"]; ok {
+		bp, merr := parseCostMarginBP(rawMargin, filePath)
+		if merr != nil {
+			return Grader{}, merr
+		}
+		g.CostMargin = &bp
+	}
 
-	detBody, ok := mdSection(body, "Deterministic checks")
-	if !ok {
-		return Grader{}, fmt.Errorf("eval: %s: missing section ## Deterministic checks", filePath)
+	if detBody, ok := mdSection(body, "Deterministic checks"); ok {
+		checks, err := parseChecks(detBody, filePath)
+		if err != nil {
+			return Grader{}, err
+		}
+		if len(checks) == 0 {
+			return Grader{}, fmt.Errorf("eval: %s: ## Deterministic checks must contain at least one check", filePath)
+		}
+		g.Checks = checks
 	}
-	checks, err := parseChecks(detBody, filePath)
-	if err != nil {
-		return Grader{}, err
-	}
-	if len(checks) == 0 {
-		return Grader{}, fmt.Errorf("eval: %s: ## Deterministic checks must contain at least one check", filePath)
-	}
-	g.Checks = checks
 
 	qBody, ok := mdSection(body, "Judge questions")
 	if !ok {
@@ -364,6 +371,28 @@ func ParseGrader(text, target, filePath string) (Grader, error) {
 	}
 	g.Questions = qs
 	return g, nil
+}
+
+func parseCostMarginBP(raw, filePath string) (int, error) {
+	if !costMarginRe.MatchString(raw) {
+		return 0, fmt.Errorf("eval: %s: optimize_cost_margin %q must be a decimal from 0 to 100 with at most two decimals", filePath, raw)
+	}
+	wholeStr, fracStr, hasDot := strings.Cut(raw, ".")
+	whole, err := strconv.Atoi(wholeStr)
+	if err != nil {
+		return 0, fmt.Errorf("eval: %s: optimize_cost_margin %q: %w", filePath, raw, err)
+	}
+	frac := 0
+	if hasDot {
+		if len(fracStr) == 1 {
+			fracStr += "0"
+		}
+		frac, err = strconv.Atoi(fracStr)
+		if err != nil {
+			return 0, fmt.Errorf("eval: %s: optimize_cost_margin %q: %w", filePath, raw, err)
+		}
+	}
+	return whole*100 + frac, nil
 }
 
 func parseChecks(section, filePath string) ([]Check, error) {

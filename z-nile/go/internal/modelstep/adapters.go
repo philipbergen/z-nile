@@ -18,7 +18,10 @@ import (
 // runner feeds the usage.record lines of the session's wire file here; agy gives usage per finished step.
 
 // Request is what an adapter needs to build a CLI's command line.
-type Request struct{ Prompt, Model, Effort, Cwd, Session string }
+type Request struct {
+	Prompt, Model, Effort, Cwd, Session string
+	FilesOnly                           bool // passed to the adapter's Argv
+}
 
 // TokenUsage holds the four token buckets used for USD cost pricing.
 type TokenUsage struct {
@@ -82,6 +85,7 @@ type Adapter struct {
 	Runtime            string
 	CallCapped         bool // no running token count: the step stops on max_calls
 	RequestCostMetered bool // emits per-request usage during stream execution
+	FilesOnly          bool // whether Argv honours Request.FilesOnly (claude-cli only)
 	Argv               func(Request) []string
 	Feed               func(*Acc, string)
 }
@@ -844,10 +848,16 @@ func withEffort(args []string, flag, effort string) []string {
 }
 
 var runtimes = map[string]Adapter{
-	"claude-cli": {CLI: "claude", Runtime: "claude-cli", RequestCostMetered: true, Feed: claudeFeed, Argv: func(r Request) []string {
-		return withEffort([]string{"claude", "-p", r.Prompt, "--output-format", "stream-json", "--verbose",
-			"--model", r.Model, "--permission-mode", "bypassPermissions", "--permission-prompts", "none",
-			"--session-id", r.Session, "--settings", ClaudeSettings}, "--effort", r.Effort)
+	"claude-cli": {CLI: "claude", Runtime: "claude-cli", RequestCostMetered: true, FilesOnly: true, Feed: claudeFeed, Argv: func(r Request) []string {
+		args := []string{"claude", "-p", r.Prompt, "--output-format", "stream-json", "--verbose", "--model", r.Model}
+		if r.FilesOnly {
+			args = append(args, "--restricted", "--tools", "Read,Edit,Write", "--strict-mcp-config",
+				"--no-session-persistence", "--permission-mode", "acceptEdits")
+		} else {
+			args = append(args, "--permission-mode", "bypassPermissions")
+		}
+		args = append(args, "--permission-prompts", "none", "--session-id", r.Session, "--settings", ClaudeSettings)
+		return withEffort(args, "--effort", r.Effort)
 	}},
 	"grok-cli": {CLI: "grok", Runtime: "grok-cli", RequestCostMetered: true, Feed: grokFeed, Argv: func(r Request) []string {
 		return withEffort([]string{"grok", "-p", r.Prompt, "--output-format", "streaming-json", "-m", r.Model,

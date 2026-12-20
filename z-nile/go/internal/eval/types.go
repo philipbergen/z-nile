@@ -61,6 +61,7 @@ type Grader struct {
 	Instructions        []string
 	Subject, Judge      ActivityLevel
 	Strip               []string
+	CostMargin          *int // optimize_cost_margin in basis points; nil when grader.md sets none
 	Checks              []Check
 	Questions           []Question
 }

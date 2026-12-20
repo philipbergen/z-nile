@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/fsx"
@@ -522,6 +523,61 @@ func checkSubDir(repoRoot, target, mode string) (base, modeDir string, err error
 func CheckModeReportDir(repoRoot, target, mode string) error {
 	_, _, err := checkSubDir(repoRoot, target, mode)
 	return err
+}
+
+// CheckOptimizeDirs verifies that .cache, .cache/evals, .cache/evals/<target>, optimize.lock and optimize-<date>.md are not symlinks or directories.
+func CheckOptimizeDirs(repoRoot, target, date string) (lockPath, logPath string, err error) {
+	base, lockPath, err := checkSubDir(repoRoot, target, "optimize.lock")
+	if err != nil {
+		return "", "", err
+	}
+	if fi, lerr := os.Lstat(lockPath); lerr == nil && !fi.Mode().IsRegular() {
+		return "", "", fmt.Errorf("eval: %s is not a regular file", lockPath)
+	}
+	logPath = filepath.Join(base, "optimize-"+date+".md")
+	if err := checkNoSymlink(logPath); err != nil {
+		return "", "", err
+	}
+	if fi, lerr := os.Lstat(logPath); lerr == nil && !fi.Mode().IsRegular() {
+		return "", "", fmt.Errorf("eval: %s is not a regular file", logPath)
+	}
+	return lockPath, logPath, nil
+}
+
+// OpenOptimizeFiles acquires the exclusive per-target optimize lock and opens optimize-<date>.md for append without following symlinks.
+func OpenOptimizeFiles(repoRoot, target, date string) (lockFile, logFile *os.File, logPath string, locked bool, err error) {
+	lockPath, logPath, err := CheckOptimizeDirs(repoRoot, target, date)
+	if err != nil {
+		return nil, nil, "", false, err
+	}
+	if err := os.MkdirAll(filepath.Dir(lockPath), 0o755); err != nil {
+		return nil, nil, "", false, fmt.Errorf("eval: creating optimize folder: %w", err)
+	}
+	lf, err := os.OpenFile(lockPath, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, 0o644)
+	if err != nil {
+		return nil, nil, "", false, fmt.Errorf("eval: opening %s: %w", lockPath, err)
+	}
+	if info, serr := lf.Stat(); serr != nil || !info.Mode().IsRegular() {
+		_ = lf.Close()
+		return nil, nil, "", false, fmt.Errorf("eval: %s is not a regular file", lockPath)
+	}
+	if err := syscall.Flock(int(lf.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		_ = lf.Close()
+		return nil, nil, "", true, fmt.Errorf("eval: optimize %s is already running in this checkout", target)
+	}
+	logF, err := os.OpenFile(logPath, os.O_WRONLY|os.O_APPEND|os.O_CREATE|syscall.O_NOFOLLOW, 0o644)
+	if err != nil {
+		_ = syscall.Flock(int(lf.Fd()), syscall.LOCK_UN)
+		_ = lf.Close()
+		return nil, nil, "", false, fmt.Errorf("eval: opening %s: %w", logPath, err)
+	}
+	if info, serr := logF.Stat(); serr != nil || !info.Mode().IsRegular() {
+		_ = logF.Close()
+		_ = syscall.Flock(int(lf.Fd()), syscall.LOCK_UN)
+		_ = lf.Close()
+		return nil, nil, "", false, fmt.Errorf("eval: %s is not a regular file", logPath)
+	}
+	return lf, logF, logPath, false, nil
 }
 
 // PrepareModeReportDir creates and returns a unique report directory under .cache/evals/<target>/<mode>/<stamp>-<split>.
