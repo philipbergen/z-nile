@@ -21,6 +21,7 @@ import (
 	"znile/internal/cmd/trace"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
+	"znile/internal/handoff"
 	"znile/internal/projects"
 	"znile/internal/proofcache"
 	"znile/internal/publish"
@@ -768,6 +769,15 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 					}
 				}
 			}
+		}
+
+		// f0627: the landing removes the raft's handoff.md, so main never carries one
+		handoffRel := curRaft.Dir + "/" + handoff.FileName
+		if guardutil.IsFile(filepath.Join(e.RepoRoot, filepath.FromSlash(handoffRel))) {
+			if _, err := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "rm", "-q", "-f", "--", handoffRel); err != nil {
+				return nil, failWith(st, err)
+			}
+			fmt.Fprintf(e.Stdout, "removed %s from the landing: main never carries a handoff\n", handoffRel)
 		}
 
 		if gateFirst {

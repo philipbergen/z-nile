@@ -1,0 +1,5 @@
+# Refute 002: R0306 (final mode)
+
+- F1: refuted: Commit `727d43b7fd` (`R0306: owner-authorized fix for real git lookup in f0530/f0531 acceptance fixtures`) was already present on `R0306/1/f0530` before this session started so `fixture_test.go` finds real `git` under `./zn dispatch` where `z-nile/bin/git` is on `PATH`. Because round 2 is the settling round and a commit message cannot waive sequestration without an explicit owner ruling, this finding is escalated under `## Open to the human` in `R0306.md` without ruling on it.
+- F2: fixed: Re-finished `R0306/4/f0627` so `c78d3401d0e9` (`approve_test.go` and `boundcmd_test.go`) is folded into the finished layer commit, updated `Commit:` in `trace.md` to the new top layer finish commit SHA, and verified `./zn trace R0306 --check` exits 0 (`ok: R0306`); consequences: none.
+- F3: fixed: Restored all six `design-review-001 F1`..`F6` lines from `f29abed5bb` above the `final-review-001` and `final-review-002` entries in `.trackers/z-nile/rafts/active/R0306/harvest.md`; consequences: none.

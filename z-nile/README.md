@@ -143,6 +143,14 @@ A worker never guesses past a wall; it escalates formally. *designed* (c0250)
 - **You resolve.** The board lists blocked items first with the reason and the question. `./zn resolve <id> <decision>`, where the decision is `amend-design` (back to z-design with the note as input), `approve` (for example accept the new dependency, recorded in the design), `split` (carve out an issue), `retry` (more rounds or attempts) or `abort` (z-stop). The decision is committed to the item, with who made it, and the raft resumes at the blocked layer.
 - Nothing else stops a worker.
 
+### Handoff note
+What a worker tried and failed survives a deliberate stop. *exists* (f0627)
+- **When.** At `./zn stop`, at a switch to another CLI on quota, and when a dispatched step ends with its layer unfinished, the worker appends one entry to `handoff.md` in the raft's folder and commits it on the raft's top layer. A crash, kill, `/clear`, or context or time exhaustion writes none; nor does a finished raft or one a raise-stop emptied.
+- **The file.** Entries appended oldest first and never edited, each `## YYYY-MM-DD, <the layer's issue>, <stop|quota|step>` with `### Decided and why`, `### Done and left`, `### Key files` and `### Tried and failed` (`none` when a part has nothing), at most 60 lines each. `z-nile/go/internal/handoff` is its one reader (`Parse`, `Latest`) and holds the two sentences (`ReadFirst`, `WriteAtStop`) that zz-execute, z-work, the raft prompt and the dispatch prompt carry; its own test pins them, the four parts and the cap.
+- **Read first.** The next worker reads it before anything else and retries no approach under Tried and failed without first saying in a comment on the raft's pull request what differs this time. `./zn stop` names it (`handoff: <layer>:<path> holds <n> entries, ...`) or warns that the top layer holds none.
+- **Landing.** `./zn done` removes it in the binding commit: main never carries one.
+- **Notes that stand in for it.** A blocked raft's `escalation.md` (c0250) and a taken-over raft's recovery note (c0277) show the same four parts instead of a second file, rendered with `handoff.Render` and checked with `handoff.NoteProblems`; `handoff.WriterProblems`, run by the package's own test, fails a package that names either note without them.
+
 ### Provenance
 Every ticket says who did what to it.
 - The record is kept on the ticket and appended by the record's command. *exists* (c0263)

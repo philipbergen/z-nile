@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stack"
 	"znile/internal/gitx"
+	"znile/internal/handoff"
 	"znile/internal/store"
 )
 
@@ -396,7 +397,7 @@ func isTrackerFileOf(p, raftID, raftDir string, issues []IssueDoc) bool {
 	prefix := raftDir + "/"
 	if strings.HasPrefix(p, prefix) {
 		name := strings.TrimPrefix(p, prefix)
-		if name == "trace.md" || name == "spend.md" || name == "staged.md" || name == raftID+".md" || reviewFileRe.MatchString(name) {
+		if name == "trace.md" || name == "spend.md" || name == "staged.md" || name == raftID+".md" || name == handoff.FileName || reviewFileRe.MatchString(name) {
 			return true
 		}
 	}
@@ -415,7 +416,7 @@ func isAllowedAfterTrace(p, raftID, raftDir string) bool {
 	prefix := raftDir + "/"
 	if strings.HasPrefix(p, prefix) {
 		name := strings.TrimPrefix(p, prefix)
-		if name == raftID+".md" || name == "spend.md" || name == "staged.md" || finalRevFileRe.MatchString(name) {
+		if name == raftID+".md" || name == "spend.md" || name == "staged.md" || name == handoff.FileName || finalRevFileRe.MatchString(name) {
 			return true
 		}
 	}

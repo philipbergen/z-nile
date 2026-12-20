@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"znile/internal/handoff"
 )
 
 // PromptInput is what a model step's prompt names.
@@ -100,6 +102,9 @@ func task(in PromptInput) string {
 // Prompt returns the prompt of a model step.
 func Prompt(in PromptInput) string {
 	what := task(in)
+	if in.Step == "z-run" { // f0627: the raft's step reads the last worker's handoff and leaves its own
+		what += " " + handoff.ReadFirst + " " + handoff.WriteAtStop
+	}
 	if in.Step == review && in.Round > 1 && in.Mode != "raft" {
 		kind := "design"
 		if in.Mode == "final" {

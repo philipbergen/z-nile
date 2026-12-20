@@ -16,6 +16,7 @@ Work through the phases in order and don't skip any. Wherever you are unsure, th
    - **Salvaging after a raise stop**: if this raft carries unraised siblings released from an earlier raft that stopped on a final-review raise, run `./zn salvage <R-id> --from <stopped-R-id>` in the raft's worktree before building layers manually; it cherry-picks every eligible finished layer that does not depend directly or transitively on a raised ticket.
 3. Read the raft document, then every issue document and `check.sh`, in the raft's order.
    - Write down, for yourself, which files each issue touches.
+4. **Read the handoff first** (f0627). Read the raft folder's `handoff.md` first when it has one (`./zn stop` names it): earlier workers wrote there what they decided and why, what is done and left, the key files, and what they tried that failed. Do not retry an approach listed under Tried and failed without first saying in a comment on the raft's pull request what differs this time.
 
 ## Phase 1: Experiments (fail fast)
 - Run every probe, experiment, loop and background command you start yourself (anything that is not the gate, a check, a `./zn` command or the spec runner) through `./zn run --time <seconds> -- <command>`: it stops at its limit, when it ends and when you do. A `/clear` ends the background commands of the conversation it clears (the SessionEnd hook stops its tool shells).
@@ -123,6 +124,14 @@ To escalate:
 2. Push.
 3. Leave the PR in **draft**, or, if it's already ready (a `BLOCKED:` stop after `done`), leave it as it is and unmerged.
 4. Post a PR comment that starts with `BLOCKED:` and covers what you tried, the evidence, the 2 to 3 concrete alternatives with plain-English trade-offs and your recommendation (for non-credential, non-tripwire blocks), and the decision you need.
+
+## Handoff note (f0627)
+When you stop on purpose with your layer unfinished (before `./zn stop`, before you hand the raft to another CLI because this one's quota is near or spent, or before you end a dispatched step), append to `handoff.md` in the raft's folder one dated entry, `## YYYY-MM-DD, <the layer's issue>, <stop|quota|step>`, with the four parts `### Decided and why`, `### Done and left`, `### Key files` and `### Tried and failed` (`none` when a part has nothing), at most 60 lines, never editing an earlier entry, and commit it on the layer with `./zn commit`.
+- **Who writes it.** At `./zn stop`: the worker that stops a raft it is building, before it runs the stop (z-work step 5's block, z-stop step 2); a person who stops a raft from a terminal writes none, and `./zn stop` then warns that the top layer holds none. At a quota switch: the worker whose CLI says its quota is near or spent while it can still write (z-work, Handoff). At the end of a dispatched step: the step's worker, before it ends with its layer unfinished, a `questions.md` stop included (the dispatch prompt says so).
+- **Never written.** A crash, kill, `/clear`, or context or time exhaustion writes none, because a killed worker cannot write one and the engine does not summarise transcripts; so a dispatched step the dispatcher ends at its cap, a stall, a stop or the quota leaves none. A finished raft gets none, and neither does a raise-stop, which empties the raft: its tickets start again in new rafts or at design, and the final review that raised one is their record.
+- **The file.** One `handoff.md` per raft, entries appended oldest first and never edited. `internal/handoff` is its one reader (`handoff.Parse`); `./zn stop` prints `handoff: <layer>:<path> holds <n> entries, the last <heading>: the next worker reads it first`, or a warning for a top layer with none and for each rule an entry breaks, and never refuses for it.
+- **Landing.** `./zn done` removes it in the binding commit (`removed <done raft folder>/handoff.md from the landing: main never carries a handoff`); the layer keeps it in its history.
+- **Notes that stand in for it.** A blocked raft's `escalation.md` (c0250) and a taken-over raft's recovery note (c0277) show the same four parts instead of a second file: their writers render them with `handoff.Render` and check them with `handoff.NoteProblems`, and `internal/handoff`'s own test fails a package that names either note without using them (`handoff.WriterProblems`). Until c0250 lands, a blocked raft writes `questions.md` and stops (z-work step 5), and that stop writes `handoff.md` like any other.
 
 ## Anti-rationalization
 | Rationalization | Reality |

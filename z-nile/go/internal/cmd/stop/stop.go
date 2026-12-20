@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"znile/internal/cmd/audit"
 	"znile/internal/cmd/cli"
@@ -13,6 +14,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gitx"
+	"znile/internal/handoff"
 	"znile/internal/store"
 )
 
@@ -117,5 +119,65 @@ func stopIssue(ctx context.Context, e guardutil.Env, id string) error {
 // stopRaft is stateutil.StopActiveRaft: the one stop <R-id> protocol (plain give-back, raise-stop and the backlog
 // restamp) that Wave B's rework and this command share (G2, zz-arch Rule 5).
 func stopRaft(ctx context.Context, e guardutil.Env, raftID string) error {
-	return stateutil.StopActiveRaft(ctx, e, raftID)
+	if err := stateutil.StopActiveRaft(ctx, e, raftID); err != nil {
+		return err
+	}
+	reportHandoff(ctx, e, raftID)
+	return nil
+}
+
+// reportHandoff says where the stopped raft's handoff.md is on its top layer, or warns that it has none (f0627). A raft
+// with no layer branch, or one a raise-stop emptied, gets no line: nothing resumes it.
+func reportHandoff(ctx context.Context, e guardutil.Env, raftID string) {
+	tracker, err := store.OpenTracker(e.RepoRoot)
+	if err != nil {
+		return
+	}
+	raft, err := tracker.Get(raftID)
+	if err != nil {
+		return
+	}
+	if raw, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(raft.Doc))); rerr == nil {
+		if strings.TrimSpace(cli.LenientFront(string(raw))["issues"]) == "[]" {
+			return
+		}
+	}
+	layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raftID)
+	if len(layers) == 0 {
+		return
+	}
+	top := layers[len(layers)-1]
+	rel := store.DirFor(store.KindRaft, store.StateActive, raft.ID, raft.Root) + "/" + handoff.FileName
+	text, found := "", false
+	if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, top); ok {
+		out, _, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", tip+":"+rel)
+		text, found = out, gerr == nil && code == 0
+	}
+	out, warn := handoffLines(top.Name, rel, text, found)
+	for _, l := range out {
+		fmt.Fprintln(e.Stdout, l)
+	}
+	for _, l := range warn {
+		fmt.Fprintln(e.Stderr, l)
+	}
+}
+
+// handoffLines is stop's report of a top layer's handoff.md: the line for stdout and the warnings for stderr.
+func handoffLines(layer, rel, text string, found bool) (out, warn []string) {
+	if !found {
+		return nil, []string{fmt.Sprintf("warning: %s holds no %s: a worker that stops a raft it is building writes one first (zz-execute, Handoff note), so the next worker starts without the last one's dead ends", layer, rel)}
+	}
+	entries, problems := handoff.Parse(text)
+	for _, p := range problems {
+		warn = append(warn, fmt.Sprintf("warning: %s on %s: %s", rel, layer, p))
+	}
+	if len(entries) == 0 {
+		return nil, warn
+	}
+	noun := "entries"
+	if len(entries) == 1 {
+		noun = "entry"
+	}
+	last := entries[len(entries)-1]
+	return []string{fmt.Sprintf("handoff: %s:%s holds %d %s, the last %s: the next worker reads it first", layer, rel, len(entries), noun, last.Heading())}, warn
 }

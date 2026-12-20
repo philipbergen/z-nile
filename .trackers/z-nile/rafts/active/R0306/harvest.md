@@ -4,3 +4,9 @@
 - design-review-001 F4 (erred z-raft): z-raft/rc-pins-the-claims-it-makes
 - design-review-001 F5 (erred z-raft): z-raft/theme-quotes-are-copied
 - design-review-001 F6 (erred z-raft): z-raft/run-sequestered-specs-on-all-prototypes-together
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: owner-authorized `fixture_test.go` real-git lookup commit (`727d43b7fd`) was already on `R0306/1/f0530` to work around `z-nile/bin/git` on `PATH` under dispatch; flagged for owner ruling.
+- final-review-001 F2 (erred zz-execute): one-off: `trace.md` had been generated before restacking and kept its pre-restack `Commit:` line; re-verify `trace.md --check` after restack.
+- final-review-001 F3 (erred zz-execute): one-off: omitted unit test for `f0531` C6 post-ruling append failure and `boundcmd` `--taste --apply` case; added both.
+- final-review-002 F1 (erred zz-execute, upstream z-design): one-off: re-raised sequestration exception for `f0530/acceptance/fixture_test.go` and `f0531/acceptance/fixture_test.go`; escalated under `## Open to the human`.
+- final-review-002 F2 (erred zz-execute): one-off: non-tracker test commit `c78d3401d0e9` sat after `f0627`'s finish commit; re-finished `f0627` and updated `trace.md` `Commit:` line.
+- final-review-002 F3 (erred zz-execute): one-off: overwrote `harvest.md` when recording round 1; restored all six `design-review-001` entries.

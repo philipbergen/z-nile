@@ -308,6 +308,7 @@ z-nile/go/internal/gitx/worktree.go
 z-nile/go/internal/goaffected/goaffected.go
 z-nile/go/internal/gobudget/gobudget.go
 z-nile/go/internal/gobudget/wrap.go
+z-nile/go/internal/handoff/handoff.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/gitindex.go
 z-nile/go/internal/host/gitplaces.go

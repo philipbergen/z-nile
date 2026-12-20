@@ -1272,3 +1272,49 @@ func TestApplyOrdersRaftsByBandAndPreservesAppliedOnDoneFailure(t *testing.T) {
 		t.Fatalf("expected RunDone order [R0010 R0020], got %v\n%s", order, said2.String())
 	}
 }
+
+// f0531 C6: when AppendCandidate fails after rulings.tsv is written, approve --ruling exits non-zero and prints the
+// exact candidate line for the owner to add by hand.
+func TestRulingTasteAppendFailureC6(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	runID := "20261219T190000Z-cccc"
+	if err := WriteRun(s.root, runID, []QueueRow{
+		{ID: "c0010", Place: ".worktree/R0010", Hash: "abc123", State: "waits", Parts: "design=abc", Why: "no approval"},
+	}, "# brief\n"); err != nil {
+		t.Fatal(err)
+	}
+	candPath := filepath.Join(s.root, ".cache", "taste-candidates.md")
+	if err := os.MkdirAll(filepath.Dir(candPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(candPath, []byte("# Taste candidates\n"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(candPath, 0o644) })
+
+	var out, errBuf bytes.Buffer
+	code := RunWithOptions(context.Background(), guardutil.Env{
+		RepoRoot: s.root, Environ: s.env, Stdout: &out, Stderr: &errBuf,
+	}, []string{"--ruling", runID, "c0010", "approve", "--taste", "Keep it small"}, Options{
+		StdinIsTTY: func() bool { return false },
+	})
+	if code == 0 {
+		t.Fatalf("expected non-zero exit when taste-candidates.md is read-only (stdout=%q stderr=%q)", out.String(), errBuf.String())
+	}
+	rulingsRaw, err := os.ReadFile(filepath.Join(RunDir(s.root, runID), RulingsFile))
+	if err != nil {
+		t.Fatalf("expected rulings.tsv to be written: %v", err)
+	}
+	if !strings.Contains(string(rulingsRaw), "c0010\t-\tapprove") {
+		t.Fatalf("rulings.tsv missing ruling row:\n%s", string(rulingsRaw))
+	}
+	msg := errBuf.String()
+	if !strings.Contains(msg, "the ruling is written, but its taste candidate is not") {
+		t.Fatalf("stderr missing failure prefix: %q", msg)
+	}
+	wantSuffix := "c0010 run " + runID + ": Keep it small"
+	if !strings.Contains(msg, wantSuffix) {
+		t.Fatalf("stderr missing manual candidate line %q: %q", wantSuffix, msg)
+	}
+}
