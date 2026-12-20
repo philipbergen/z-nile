@@ -158,7 +158,7 @@ func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
 // + Cache-Control: no-store, and configures setup/settings/models/webhook only (never approvals or rulings).
 func TestRoutesAreTheReviewedSet(t *testing.T) {
 	t.Parallel()
-	want := []string{"/", "/api/approvals", "/api/events", "/api/setup", "/api/state", "/api/themes", "/api/units", "/live.js"}
+	want := []string{"/", "/api/approvals", "/api/events", "/api/setup", "/api/state", "/api/themes", "/api/units", "/elk.bundled.js", "/live.js"}
 	got := append([]string(nil), web.Routes...)
 	sort.Strings(got)
 	if strings.Join(got, ",") != strings.Join(want, ",") {

@@ -215,7 +215,7 @@ func (h *Handler) asset(w http.ResponseWriter, name, ctype string) {
 		}
 		p := base
 		if name != "index.html" {
-			p = script
+			p = filepath.Join(filepath.Dir(base), name)
 		}
 		if b, err := h.Pages.Read(p, name); err == nil {
 			w.Header().Set("Content-Type", ctype)

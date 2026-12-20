@@ -23,6 +23,9 @@ var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/live.js": func(h *Handler, w http.ResponseWriter, _ *http.Request) {
 		h.asset(w, "live.js", "text/javascript; charset=utf-8")
 	},
+	"/elk.bundled.js": func(h *Handler, w http.ResponseWriter, _ *http.Request) {
+		h.asset(w, "elk.bundled.js", "text/javascript; charset=utf-8")
+	},
 	"/api/state":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.state(w, r) },
 	"/api/events":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.events(w, r) },
 	"/api/approvals": func(h *Handler, w http.ResponseWriter, r *http.Request) { h.approvals(w, r) },
