@@ -1,10 +1,10 @@
 {
   "version": 1,
   "id": "R0070",
-  "state": "preparing",
-  "stamp": "preparing-crimson-sunny-marble",
+  "state": "prepared",
+  "stamp": "prepared-toucan-lucky-lynx",
   "base_doc_blob": "ea31bfa7d82cf6a9aac1f4d4d27eedbc4f315bc0",
-  "updated_at": 1797727563.761,
-  "actor": "agent:unknown effort unknown",
-  "via": "recombine"
+  "updated_at": 1797727629.034,
+  "actor": "release",
+  "via": "release"
 }
