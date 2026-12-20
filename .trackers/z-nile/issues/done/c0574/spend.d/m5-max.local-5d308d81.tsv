@@ -1,0 +1,17 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 00:32	1 spec	0	0	test			32.192	5.850		32.192	tokens,ai
+2026-12-20 00:33	c0574: set ZN_APPROVE_NO_DONE=1 in active-layer spec	1	0	build							tokens,wall,cpu,ai
+2026-12-20 00:33	1 spec	0	0	test			23.112	3.796		23.112	tokens,ai
+2026-12-20 00:33	static	0	0	test			7.430	8.929		7.430	tokens,ai
+2026-12-20 00:34	1 spec	0	0	test			5.333	3.878		5.333	tokens,ai
+2026-12-20 00:34	1 spec	0	0	test			16.246	4.366		16.246	tokens,ai
+2026-12-20 00:34	1 spec	0	0	test			10.135	4.598		10.135	tokens,ai
+2026-12-20 00:34	1 spec	0	0	test			17.127	4.203		17.127	tokens,ai
+2026-12-20 00:35	2 specs	0	0	test			42.803	4.538		42.803	tokens,ai
+2026-12-20 00:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 00:36	R0353: trace skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 00:38	affected	0	0	test			43.211	21.717		43.211	tokens,ai
+2026-12-20 00:39	R0353: final-review-001	0	0	code-review		gemini-4-neon-low					tokens,wall,cpu,ai
+2026-12-20 01:03	affected	0	0	test			262.986	26.052		262.986	tokens,ai
+2026-12-20 01:03	R0353: bind c0574	0	0	deliver	4369605	gemini-helium-medium					wall,cpu,ai
+2026-12-20 00:59	affected	0	0	test			225.712	22.946		225.712	tokens,ai

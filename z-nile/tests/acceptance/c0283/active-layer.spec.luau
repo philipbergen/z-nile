@@ -201,6 +201,7 @@ return t.spec("c0283 active-layer approval keeps layer finished and trace valid"
 		local env = table.clone(TERMINAL)
 		env.PATH = `{stubs}:{process.env.PATH or ""}`
 		env.HOME = process.env.HOME or ""
+		env.ZN_APPROVE_NO_DONE = "1" -- defer f0512 approve-runs-done so this spec verifies active-layer approve only
 		local line = `yes y | script -q /dev/null sh -c './zn approve {ID}; echo "zn-exit=$?"'`
 		local app = fixture.exec(f.main, "sh", { "-c", line }, { env = env })
 		t.expect(string.match(app.stdout, "zn%-exit=(%d+)")).toBe("0")
