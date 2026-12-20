@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 19:46	12 specs	0	0	test			3.545	3.054		3.545	tokens,ai
+2026-12-19 22:19	12 specs	0	0	test			11.677	6.393		11.677	tokens,ai
+2026-12-19 22:22	12 specs	0	0	test			58.214	6.150		58.214	tokens,ai
+2026-12-19 22:22	12 specs	0	0	test			3.192	1.306		3.192	tokens,ai
+2026-12-19 22:27	static	0	0	test			300.879	37.661		300.879	tokens,ai
+2026-12-19 22:38	static	0	0	test			601.451	12.281		601.451	tokens,ai
+2026-12-19 22:38	1 spec	0	0	test			31.315	6.102		31.315	tokens,ai
+2026-12-19 22:39	1 spec	0	0	test			29.994	5.228		29.994	tokens,ai
+2026-12-19 22:39	1 spec	0	0	test			19.006	4.408		19.006	tokens,ai
+2026-12-19 22:40	1 spec	0	0	test			40.189	4.700		40.189	tokens,ai
+2026-12-19 22:40	2 specs	0	0	test			19.115	5.319		19.115	tokens,ai
+2026-12-19 19:46	2 runs	0	0	other			0.333	0.097			tokens,ai
+2026-12-19 22:40	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=2339192 in=2285626 out=53566	0	0	build	2339192	gemini-helium-medium					wall,cpu,ai
+2026-12-20 02:33	12 specs	0	0	test			20.942	5.012		20.942	tokens,ai
+2026-12-20 02:34	12 specs	0	0	test			3.690	2.833		3.690	tokens,ai
+2026-12-20 02:46	static	0	0	test			746.380	19.579		746.380	tokens,ai
+2026-12-20 02:54	static	0	0	test			459.328	13.803		459.328	tokens,ai
+2026-12-20 02:54	1 spec	0	0	test			5.579	3.892		5.579	tokens,ai
+2026-12-20 02:54	1 spec	0	0	test			3.248	2.653		3.248	tokens,ai
+2026-12-20 02:54	1 spec	0	0	test			2.617	2.183		2.617	tokens,ai
+2026-12-20 02:54	1 spec	0	0	test			5.251	2.360		5.251	tokens,ai
+2026-12-20 02:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=7088860 in=6985410 out=103450	0	0	build	7088860	gemini-helium-medium					wall,cpu,ai
