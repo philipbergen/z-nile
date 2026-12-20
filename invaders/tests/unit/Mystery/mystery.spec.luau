@@ -11,17 +11,31 @@ return t.spec("Mystery unit", function(it)
 		end
 		t.expect(m.dir).toBe(1)
 		local ticksLR = 0
-		while Mystery.tick(m, 10) ~= "leave" do
+		local left = false
+		for _ = 1, 1000 do
 			ticksLR += 1
+			if Mystery.tick(m, 10) == "leave" then
+				left = true
+				break
+			end
 		end
+		t.expect(left).toBe(true)
+		local c = Mystery.CLASSIC
+		t.expect(ticksLR).toBe((c.fieldWidth + c.width) // c.speed)
 		for _ = 1, Mystery.CLASSIC.every do
 			Mystery.tick(m, 10)
 		end
 		t.expect(m.dir).toBe(-1)
 		local ticksRL = 0
-		while Mystery.tick(m, 10) ~= "leave" do
+		left = false
+		for _ = 1, 1000 do
 			ticksRL += 1
+			if Mystery.tick(m, 10) == "leave" then
+				left = true
+				break
+			end
 		end
+		t.expect(left).toBe(true)
 		t.expect(ticksRL).toBe(ticksLR)
 	end)
 end)

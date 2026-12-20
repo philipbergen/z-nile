@@ -1,4 +1,4 @@
-invaders/.tracker/issues/active/f0216/acceptance/barriers.spec.luau
+.trackers/invaders/issues/active/f0216/acceptance/barriers.spec.luau
 	are four bunkers of 8 x 6 blocks, all present, between the cannon and the formation
 	finds the present block holding a point, and nothing in a gap or a hole
 	erodes the hit block, its neighbours across and the one beyond, along the shot's travel
@@ -9,7 +9,7 @@ invaders/.tracker/issues/active/f0216/acceptance/barriers.spec.luau
 	lets an alien's shot past a cleared column of a bunker
 	is erased where marching aliens overlap it, on an advance and on every sideways step
 	tells which shot hit it: the cannon's has no slot, an alien's its slot
-invaders/.tracker/issues/active/f0216/acceptance/formation.spec.luau
+.trackers/invaders/issues/active/f0216/acceptance/formation.spec.luau
 	is 5 rows of 11, all alive, centred across, its front row at the given depth
 	scores 10 for the front two rows, 20 for the middle two and 30 for the back row
 	waits one tick per living alien between steps
@@ -21,7 +21,7 @@ invaders/.tracker/issues/active/f0216/acceptance/formation.spec.luau
 	hits only a living alien, inside its box
 	names a column's front-most living alien, and the living columns
 	never moves once empty
-invaders/.tracker/issues/active/f0216/acceptance/game.spec.luau
+.trackers/invaders/issues/active/f0216/acceptance/game.spec.luau
 	runs at 60 ticks a second
 	replays the same seed and inputs to the same game, tick for tick
 	plays a different game from a different seed
@@ -29,7 +29,7 @@ invaders/.tracker/issues/active/f0216/acceptance/game.spec.luau
 	keeps its state and its events JSON-safe as it plays
 	tells the beat the march's new wait on every step and advance
 	plays a whole game to its end with no input, and the end is an invasion or the last life
-invaders/.tracker/issues/active/f0216/acceptance/lives.spec.luau
+.trackers/invaders/issues/active/f0216/acceptance/lives.spec.luau
 	starts with 3 lives, no score, wave 1, no revives, playing
 	loses a life to a hit, clears the shots and pauses 120 ticks with nothing moving
 	ends the game when the last life is lost, and then nothing changes
@@ -37,7 +37,7 @@ invaders/.tracker/issues/active/f0216/acceptance/lives.spec.luau
 	lets the mystery ship's points win the extra life
 	gives one extra life at 1,500 points, once
 	gives the extra life at exactly 1,500, not before
-invaders/.tracker/issues/active/f0216/acceptance/mystery.spec.luau
+.trackers/invaders/issues/active/f0216/acceptance/mystery.spec.luau
 	appears 1,500 ticks (25 s) after the wave begins, from the left, and crosses the far end
 	alternates sides, and waits 1,500 ticks after each one leaves
 	does not appear while fewer than 8 aliens live, and appears once 8 do again
@@ -45,7 +45,7 @@ invaders/.tracker/issues/active/f0216/acceptance/mystery.spec.luau
 	is hit only inside its box
 	in the game: the cannon's 23rd shot hits it for 300, and the next ship waits again
 	in the game: does not count while the game is not playing
-invaders/.tracker/issues/active/f0216/acceptance/shots.spec.luau
+.trackers/invaders/issues/active/f0216/acceptance/shots.spec.luau
 	fires one shot from the cannon, and ignores a fire while it flies
 	does not remember a fire made while the shot flies
 	ends the shot at the far end, and then a fire works again
@@ -61,7 +61,7 @@ invaders/.tracker/issues/active/f0216/acceptance/shots.spec.luau
 	takes slots 2 and 3 from living columns only, chosen by the seed
 	costs a life when an alien's shot reaches the cannon, and misses beside it
 	hits the cannon where it stands after this tick's move
-invaders/.tracker/issues/active/f0216/acceptance/waves.spec.luau
+.trackers/invaders/issues/active/f0216/acceptance/waves.spec.luau
 	ends the game at once when the formation reaches the base line, with lives left
 	judges the living front row: with the front rows dead the formation comes closer before it invades
 	does not invade one advance short of the line
