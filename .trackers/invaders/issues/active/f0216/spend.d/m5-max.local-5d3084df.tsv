@@ -368,3 +368,12 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-20 02:18	1 spec	0	0	test			10.681	4.604		10.681	tokens,ai
 2026-12-20 01:36	3 runs	0	0	other			20.584	6.345			tokens,ai
 2026-12-20 02:19	R0144: update tracker paths in trace.md and results.txt	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 02:22	static	0	0	test			191.327	26.009		191.327	tokens,ai
+2026-12-20 02:32	static	0	0	test			538.168	10.773		538.168	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			4.045	3.098		4.045	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			4.167	3.044		4.167	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			4.172	3.153		4.172	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			5.304	2.548		5.304	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			3.922	2.860		3.922	tokens,ai
+2026-12-20 02:32	11 specs	0	0	test			3.523	2.386		3.523	tokens,ai
+2026-12-20 02:33	R0144: trace for 53db2d737	0	0	deliver							tokens,wall,cpu,ai
