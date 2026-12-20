@@ -1,0 +1,2 @@
+pickman/src/client/PelletView.luau
+pickman/src/shared/Logic/View/init.luau
