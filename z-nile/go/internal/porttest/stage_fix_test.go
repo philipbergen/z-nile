@@ -263,7 +263,9 @@ func stagePrepared(f *fx, id string) string {
 		stageExpect(f, code == 0, "zn %s: exit %d\n%s", strings.Join(args, " "), code, said)
 	}
 	dir := stagePath(f, id) + "/" + portItems + id
-	f.write(dir+"/"+id+".md", strings.Replace(f.read(dir+"/"+id+".md"), "design: draft", "design: ready", 1))
+	doc := strings.Replace(f.read(dir+"/"+id+".md"), "design: draft", "design: ready", 1)
+	doc = strings.Replace(doc, "\n## Design\n", "\n## Steelman\nSimpler: none simpler.\n\n## Design\n", 1)
+	f.write(dir+"/"+id+".md", doc)
 	f.write(dir+"/acceptance/ok.spec.luau", "--!strict\n")
 	code, said := stageZn(f, "status", id, "prepared")
 	stageExpect(f, code == 0, "zn status %s prepared on its stage: exit %d\n%s", id, code, said)

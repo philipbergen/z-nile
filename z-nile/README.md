@@ -244,6 +244,19 @@ z-design reads the checklist for the issue's type before it writes the Design:
 - `z-nile/skills/z-design/checklists/defect.md`
 - `z-nile/skills/z-design/checklists/chore.md`
 
+## Steelman and Avoid
+Two short notes keep agents from building on a wrong premise or on an approach the owner already turned down (f0530).
+- **Steelman.** Every issue document has a `## Steelman` section after its Solution. z-idea writes a line that starts `Premise:` before a capture whose `risk:` is not `easy` lands: the premise of the ask that may be missing or wrong, with its evidence (a quoted line, or a file in backticks), or `none found`; `./zn land` refuses a `tracker: new` capture without it. z-design writes a line that starts `Simpler:` before the acceptance checks of a `normal` or `risky` design: the simpler architecture it would choose if the project were its own; `./zn check-design` and `./zn status <id> prepared` refuse a design without it. Both are derived text: they need no anchor in the ask, and nothing blocks on what they suggest.
+- **Avoid / Tried & rejected.** An approach the owner rejected is one dated entry in a `## Avoid / Tried & rejected` section, `- YYYY-MM-DD, <where the owner said it>: <the approach>. <why, or what to do instead>` (a continuation line starts with two spaces). The section is added with its first entry and is never empty. An issue keeps the rejections that concern only it in its own document; each project keeps its list in one doc:
+
+| project | its list |
+|---|---|
+| z-nile | `z-nile/README.md` (its last section) |
+| arcade | `arcade/architecture.md` |
+| every game and the portal | `<home>/game-design.md` |
+
+z-design reads the issue's own list, its project's and that of every other project a Touched path lies in, and proposes no listed approach without the owner's words in its Design, `Avoid override (user, YYYY-MM-DD): "<their words>" for <the entry's date and ref>`. zz-review raises a high finding when a design or a diff re-proposes one (Design mode and Code mode, **Avoid list**), fixed in its raft (c0394).
+
 ## The seven stages
 A person reads one set of names for where a ticket is: **idea, design, bundle, code, review, approval, landed** (c0436). A bundle is the tickets that belong together, delivered together; z-nile calls one bundle a raft, and its id, its commands and its folders keep that word. The stored `status:` values and folders stand for the stages like this (they are not renamed):
 
@@ -316,3 +329,7 @@ ultra = { model = "claude-opus-5-5-high" }
 
 - **Where the walk reads**: `WalkAt` (in `models.go`) walks folder ancestors of the target directory on `origin/main`. `<game>/.models.toml` applies to home-scoped steps (`z-idea` in `<game>/`, or repositories whose tracker lives under `<game>/`). In a unified-tracker layout (`.trackers/<game>/`, `c0489`), place the same override in `.trackers/<game>/.models.toml` so item and raft steps (`z-design`, `z-raft`, `z-code`, `zz-review`, `./zn model --for <id>`) inherit it as well.
 - **Governance and verification**: `.models.toml` is read from `origin/main` (land changes through a reviewed PR; never edited by automated steps). Use `./zn doctor --models` to check root `.models.toml` CLI catalog availability (and `agy models` for `claude-opus-5-5-high`), and once the override lands on `origin/main`, verify per-project resolution from any terminal with `./zn dispatch z-design <id> --cli agy --dry-run` (or inside an `agy` session with `./zn model design --for <id>` and `./zn model final-review --for <R-id>`).
+
+## Avoid / Tried & rejected
+- 2026-11-23, f0437 G40: clipping a waiting ticket's design text in the approval walk or its expand ("first 1,500 of N characters").
+  The walk shows every section of every contract part whole; only the hard cap of 400,000 characters per section cuts.

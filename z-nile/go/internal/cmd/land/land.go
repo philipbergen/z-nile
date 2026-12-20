@@ -242,6 +242,10 @@ func (l *lander) take(base string) error {
 	if err != nil {
 		return err
 	}
+	show := func(rev, path string) (string, bool) {
+		text, _, code, err := cli.GitRun(l.ctx, l.env.RepoRoot, l.env.Environ, "show", rev+":"+path)
+		return text, err == nil && code == 0
+	}
 	refused := CaptureScope(diff, base, ScopeReader{
 		RegistryAt: func(string) (projects.Registry, error) { return reg, nil },
 		ModeAtHead: func(path string) (string, bool) {
@@ -249,10 +253,7 @@ func (l *lander) take(base string) error {
 			mode, _, _ := strings.Cut(listed, " ")
 			return mode, ok
 		},
-		Show: func(rev, path string) (string, bool) {
-			text, _, code, err := cli.GitRun(l.ctx, l.env.RepoRoot, l.env.Environ, "show", rev+":"+path)
-			return text, err == nil && code == 0
-		},
+		Show: show,
 		ListAtBase: func(base, path string) (string, int, bool) {
 			listed, _, code, err := cli.GitRun(l.ctx, l.env.RepoRoot, l.env.Environ, "ls-tree", base, "--", path)
 			return listed, code, err == nil && code == 0
@@ -271,6 +272,9 @@ func (l *lander) take(base string) error {
 		}
 		subject, _, _ = strings.Cut(subject, "\n")
 		refused = IdeaReworkSubjectRefusal(diff, base, subject, reg.Roots(), reworks.idea)
+		if refused == "" {
+			refused = SteelmanRefusal(diff, subject, reg.Roots(), show, base)
+		}
 	}
 	if reworks.err != nil {
 		return reworks.err

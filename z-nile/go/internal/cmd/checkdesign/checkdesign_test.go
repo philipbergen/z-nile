@@ -13,6 +13,9 @@ type: chore
 slug: demo
 risk: normal
 ---
+## Steelman
+Simpler: direct check is simpler.
+
 ## Acceptance criteria
 ### Checked
 - **AC1**: first check

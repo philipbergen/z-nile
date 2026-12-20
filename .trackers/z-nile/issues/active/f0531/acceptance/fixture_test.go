@@ -158,6 +158,21 @@ func (f *fixture) run(dir string, extra []string, name string, args ...string) (
 	defer cancel()
 	if name == "zn" {
 		name = f.zn
+	} else if name == "git" {
+		if rg := os.Getenv("ZN_REAL_GIT"); rg != "" {
+			name = rg
+		} else {
+			for _, p := range filepath.SplitList(os.Getenv("PATH")) {
+				if strings.HasSuffix(filepath.ToSlash(filepath.Clean(p)), "/z-nile/bin") {
+					continue
+				}
+				cand := filepath.Join(p, "git")
+				if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+					name = cand
+					break
+				}
+			}
+		}
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
@@ -306,6 +321,21 @@ func (f *fixture) runStdin(dir string, extra []string, stdin, name string, args 
 	defer cancel()
 	if name == "zn" {
 		name = f.zn
+	} else if name == "git" {
+		if rg := os.Getenv("ZN_REAL_GIT"); rg != "" {
+			name = rg
+		} else {
+			for _, p := range filepath.SplitList(os.Getenv("PATH")) {
+				if strings.HasSuffix(filepath.ToSlash(filepath.Clean(p)), "/z-nile/bin") {
+					continue
+				}
+				cand := filepath.Join(p, "git")
+				if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+					name = cand
+					break
+				}
+			}
+		}
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir

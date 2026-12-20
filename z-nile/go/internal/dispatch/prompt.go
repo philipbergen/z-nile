@@ -40,6 +40,7 @@ var codeChecks = []string{
 	"Bounded commands",
 	"Overrides",
 	"Mutants",
+	"Avoid list",
 }
 
 // CodeChecks returns the names of the checks every final review applies.

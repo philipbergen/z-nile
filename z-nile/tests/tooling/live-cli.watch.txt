@@ -33,6 +33,7 @@ z-nile/go/internal/boundcmd/boundcmd.go
 z-nile/go/internal/boundcmd/hook.go
 z-nile/go/internal/boundcmd/markers.go
 z-nile/go/internal/boundcmd/split.go
+z-nile/go/internal/briefs/briefs.go
 z-nile/go/internal/budget/config.go
 z-nile/go/internal/budget/eval.go
 z-nile/go/internal/budget/ledger.go
