@@ -1,0 +1,6 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 15:44	f0725 ok	0	0	idea	35409	claude-haiku-5-5-low	7.225	1.886			
+2026-12-20 15:44	f0725 ok	0	0	idea-challenge	53324	claude-sonnet-5-5-medium	27.118	5.499			
+2026-12-20 15:45	f0725 ok	0	0	idea	22279	claude-haiku-5-5-low	11.530	2.389			
+2026-12-20 15:45	static	0	0	test			7.240	8.878		7.240	tokens,ai
+2026-12-20 15:45	capture claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	capture							tokens,wall,cpu,ai
