@@ -1982,15 +1982,38 @@
         }
       }
 
+      const gutterLane = new Map();
       for (const e of edges) {
         const f = nodeMap.get(e.from), t = nodeMap.get(e.to);
         if (!f || !t) continue;
-        const x1 = f.x + NODE_W / 2;
-        const y1 = f.y + NODE_H;
-        const x2 = t.x + NODE_W / 2;
-        const y2 = t.y;
-        const midY = Math.round((y1 + y2) / 2);
-        e.d = "M " + x1 + " " + y1 + " C " + x1 + " " + midY + ", " + x2 + " " + midY + ", " + x2 + " " + y2;
+        const sameCol = f.x === t.x;
+        const adjacentDown = sameCol && t.y > f.y && (t.y - (f.y + NODE_H)) <= 24;
+        if (adjacentDown) {
+          const x = f.x + NODE_W / 2;
+          const y1 = f.y + NODE_H, y2 = t.y, my = Math.round((y1 + y2) / 2);
+          e.d = "M " + x + " " + y1 + " C " + x + " " + my + ", " + x + " " + my + ", " + x + " " + y2;
+          continue;
+        }
+        const lane = gutterLane.get(f.tributary) || 0;
+        gutterLane.set(f.tributary, lane + 1);
+        const offset = (lane % 4) * 3;
+        if (sameCol) {
+          // Route long same-column edges around intermediate cards via the right gutter (cubic bezier).
+          const xSide = f.x + NODE_W;
+          const gx = xSide + 4 + offset;
+          const y1 = f.y + NODE_H / 2;
+          const y2 = t.y + NODE_H / 2;
+          e.d = "M " + xSide + " " + y1 + " C " + gx + " " + y1 + ", " + gx + " " + y2 + ", " + xSide + " " + y2;
+          continue;
+        }
+        // Cross-column: route smoothly out through the gutter gap below `f` into `t`'s side port.
+        const goingRight = t.x > f.x;
+        const x1 = goingRight ? f.x + NODE_W : f.x;
+        const y1 = f.y + NODE_H - 14;
+        const x2 = goingRight ? t.x : t.x + NODE_W;
+        const y2 = t.y + NODE_H / 2;
+        const midX = Math.round((x1 + x2) / 2) + (goingRight ? offset : -offset);
+        e.d = "M " + x1 + " " + y1 + " C " + midX + " " + y1 + ", " + midX + " " + y2 + ", " + x2 + " " + y2;
       }
 
       const bands = [];
@@ -2200,7 +2223,8 @@
         const hl = e.highlight ? ' data-highlight="' + e.highlight + '"' : "";
         return '<path class="' + cls + '" d="' + e.d + '" data-from="' + esc(e.from) + '" data-to="' + esc(e.to) + '" data-from-trib="' + esc(e.fromTrib) + '" data-to-trib="' + esc(e.toTrib) + '" data-from-proj="' + esc(e.fromProj) + '" data-to-proj="' + esc(e.toProj) + '" data-cross-trib="' + (e.crossTrib ? "true" : "false") + '" data-cross-proj="' + (e.crossProj ? "true" : "false") + '" data-from-state="' + esc(e.fromState) + '" data-to-state="' + esc(e.toState) + '" data-cycle-back="' + (e.cycleBack ? "true" : "false") + '"' + hl + ' marker-end="url(#gv-arrow)"></path>';
       }).join("");
-      const svg = '<svg class="gv-edges" width="' + model.svgW + '" height="' + model.svgH + '" viewBox="0 0 ' + model.svgW + " " + model.svgH + '" aria-hidden="true">' +
+      const hasFocus = model.edges.some(e => e.highlight);
+      const svg = '<svg class="gv-edges" width="' + model.svgW + '" height="' + model.svgH + '" viewBox="0 0 ' + model.svgW + " " + model.svgH + '"' + (hasFocus ? ' data-has-focus="true"' : "") + ' aria-hidden="true">' +
         '<defs><marker id="gv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge-down)"></path></marker></defs>' +
         svgPaths + "</svg>";
       const bandsHtml = (model.bands || []).map(b =>
