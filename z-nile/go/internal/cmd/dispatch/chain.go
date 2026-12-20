@@ -153,6 +153,15 @@ func (d *dispatcher) facts(st *State, id, description string) (dispatch.Facts, e
 	branch := ""
 	if f.Kind == "raft" && f.Where == "active" {
 		branch = d.runBranch(id, o.front["issues"])
+		if !f.Questions && len(f.OpenHuman) == 0 && len(f.Uncovered) == 0 {
+			ready, openHuman, unapproved := d.raftFinish(id, o, branch)
+			if len(openHuman) > 0 {
+				f.OpenHuman = openHuman
+			} else {
+				f.ReadyToFinish = ready
+				f.Unapproved = unapproved
+			}
+		}
 	}
 	switch {
 	case f.Kind == "issue" && (f.Status == "preparing" || (f.Status == "new" && f.OwnClaim)):
@@ -226,6 +235,11 @@ func (d *dispatcher) chain(st *State, id string, opts options) (int, error) {
 				if err := d.flush(st); err != nil {
 					return 0, err
 				}
+				if dispatch.IsAwaitingOutcome(st.Outcome) {
+					st.Outcome, st.Detail = dispatch.OutcomeOK, action.Why
+				}
+			} else if dispatch.IsAwaitingOutcome(action.Outcome) {
+				st.Outcome, st.Detail = action.Outcome, action.Why
 			}
 			return action.Code, save(st)
 		case action.Kind == dispatch.ActionKindMerge:

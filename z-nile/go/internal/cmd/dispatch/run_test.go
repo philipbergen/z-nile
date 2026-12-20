@@ -1001,3 +1001,24 @@ all = "heavy"
 		}
 	}
 }
+
+func TestAwaitingStatusOutput(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	st := blank("R0010", r.home("R0010"))
+	st.Mode, st.Step, st.Outcome, st.Detail = modeChain, "z-run", dispatch.OutcomeAwaitingApproval, "awaiting human approval for c0010"
+	if err := save(st); err != nil {
+		t.Fatal(err)
+	}
+	r.expect(r.run("status", "R0010"), 0, "status: awaiting-approval (awaiting human approval for c0010)")
+
+	st.Outcome, st.Detail = dispatch.OutcomeOK, "done"
+	if err := save(st); err != nil {
+		t.Fatal(err)
+	}
+	res := r.run("status", "R0010")
+	r.expect(res, 0)
+	if strings.Contains(res.out, "status: ") {
+		t.Fatalf("ok status should not print extra status line, got %q", res.out)
+	}
+}

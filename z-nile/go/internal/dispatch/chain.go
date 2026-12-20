@@ -59,11 +59,43 @@ const (
 	OutcomeOK = "ok"
 	// OutcomeTripwire is the outcome of a run stopped by a tripwire.
 	OutcomeTripwire = "tripwire"
+	// OutcomeAwaitingApproval is the non-error outcome of a finished raft waiting only for human ./zn approve.
+	OutcomeAwaitingApproval = "awaiting-approval"
+	// OutcomeAwaitingLand is the non-error outcome of a finished raft waiting only for human ./zn done.
+	OutcomeAwaitingLand = "awaiting-land"
 	// OutcomePausedMain is the outcome when origin/main received an unverified external commit.
 	OutcomePausedMain = "paused-main"
 	// OutcomeNetwork is the outcome when origin/main could not be fetched after retries.
 	OutcomeNetwork = "network"
 )
+
+// IsAwaitingOutcome reports whether outcome is one of the non-error awaiting-human outcomes.
+func IsAwaitingOutcome(outcome string) bool {
+	return outcome == OutcomeAwaitingApproval || outcome == OutcomeAwaitingLand
+}
+
+// AwaitingApprovalDetail formats the operator message for a raft waiting only on human ./zn approve.
+func AwaitingApprovalDetail(raftID string, unapproved []string) string {
+	ids := make([]string, 0, len(unapproved))
+	for _, entry := range unapproved {
+		id := strings.TrimSpace(entry)
+		if idx := strings.Index(id, " ("); idx >= 0 {
+			id = strings.TrimSpace(id[:idx])
+		}
+		if id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return fmt.Sprintf("awaiting human approval for %s: run ./zn approve %s, then ./zn done %s", strings.Join(ids, ", "), strings.Join(ids, " "), raftID)
+}
+
+// AwaitingLandDetail formats the operator message for a raft waiting only on human ./zn done.
+func AwaitingLandDetail(raftID string, pr int) string {
+	if pr > 0 {
+		return fmt.Sprintf("ready to land (PR #%d): run ./zn done %s, then ./zn dispatch %s again", pr, raftID, raftID)
+	}
+	return fmt.Sprintf("ready to land: run ./zn done %s, then ./zn dispatch %s again", raftID, raftID)
+}
 
 // PR is the pull request of the step that holds the item now.
 type PR struct {
@@ -87,38 +119,41 @@ type LastStep struct {
 
 // Facts is the chain's view of an item, from origin/main, the step's worktree, the pull request and the run's state.
 type Facts struct {
-	ID          string
-	Folder      string // its folder on origin/main
-	Root        string // its project's root
-	Kind        string // issue, raft or none
-	Where       string // backlog, active, done or none
-	Status      string // its effective status on origin/main
-	Design      string
-	Raft        string
-	OwnClaim    bool   // the preparing claim is the one this checkout's dispatcher made
-	LocalRaft   string // the raft its rafting worktree puts it in, "" for none
-	PR          *PR
-	Questions   bool     // the run's state holds questions.md
-	OpenHuman   []string // unruled ids under "## Open to the human" in the step's worktree
-	Last        *LastStep
-	Uncovered   []string // the findings no lesson names
-	AutoMerge   []string // the gates the dispatcher may merge
-	Description string   // the words of `dispatch new`
-	Idea        string   // its idea: key on origin/main
-	StagedGate  string   // prep or raft: the item stands prepared in a stage that auto_merge leaves to a human (f0618)
-	StagedID    string   // the staged item that waits: the issue, or the raft its z-raft made
+	ID            string
+	Folder        string // its folder on origin/main
+	Root          string // its project's root
+	Kind          string // issue, raft or none
+	Where         string // backlog, active, done or none
+	Status        string // its effective status on origin/main
+	Design        string
+	Raft          string
+	OwnClaim      bool   // the preparing claim is the one this checkout's dispatcher made
+	LocalRaft     string // the raft its rafting worktree puts it in, "" for none
+	PR            *PR
+	Questions     bool     // the run's state holds questions.md
+	OpenHuman     []string // unruled ids under "## Open to the human" in the step's worktree
+	Last          *LastStep
+	Uncovered     []string // the findings no lesson names
+	AutoMerge     []string // the gates the dispatcher may merge
+	Description   string   // the words of `dispatch new`
+	Idea          string   // its idea: key on origin/main
+	StagedGate    string   // prep or raft: the item stands prepared in a stage that auto_merge leaves to a human (f0618)
+	StagedID      string   // the staged item that waits: the issue, or the raft its z-raft made
+	ReadyToFinish bool     // active raft with top-layer trace.md, settled approve final review, no unruled OpenHuman, no open rework
+	Unapproved    []string // member IDs (or "<id> (<why>)") whose approval does not hold under ./zn done's rules
 }
 
 // Action is the next thing the chain does.
 type Action struct {
-	Kind   string
-	Step   string
-	Target string // the item the step runs on
-	Gate   string
-	PR     int
-	Head   string // a merge: the head commit it is pinned to
-	Why    string
-	Code   int // a stop: its exit code
+	Kind    string
+	Step    string
+	Target  string // the item the step runs on
+	Gate    string
+	PR      int
+	Head    string // a merge: the head commit it is pinned to
+	Why     string
+	Code    int    // a stop: its exit code
+	Outcome string // a stop: OutcomeAwaitingApproval or OutcomeAwaitingLand when waiting only on human approve/done
 }
 
 var (
@@ -175,10 +210,11 @@ func gate(f Facts, name string, pr PR) Action {
 		return stop(ExitFailure, "the %s PR #%d merged but origin/main does not show it: ./zn sync", name, pr.Number)
 	}
 	the := fmt.Sprintf("the %s PR #%d", name, pr.Number)
-	why := ""
+	why, outcome := "", ""
 	switch {
 	case name == GateRun && !slices.Contains(f.AutoMerge, name):
 		why = fmt.Sprintf("ready to land: the run PR #%d is a human's to land (auto_merge does not name run): ./zn done %s, then ./zn dispatch %s again", pr.Number, f.ID, f.ID)
+		outcome = OutcomeAwaitingLand
 	case !slices.Contains(f.AutoMerge, name):
 		why = the + " waits for a merge (dispatch.auto_merge leaves it to a human)"
 	case pr.Draft && name != GateRun: // a layer's pull request stays a draft: zn done lands the raft, never GitHub
@@ -194,7 +230,7 @@ func gate(f Facts, name string, pr PR) Action {
 	default:
 		return Action{Kind: ActionKindMerge, Gate: name, PR: pr.Number, Target: f.ID, Head: pr.Head}
 	}
-	return Action{Kind: ActionKindStop, Code: ExitGate, Gate: name, PR: pr.Number, Why: why}
+	return Action{Kind: ActionKindStop, Code: ExitGate, Gate: name, PR: pr.Number, Why: why, Outcome: outcome}
 }
 
 // Next returns the next thing the chain does for an item. Stops come first: questions.md, a failed step, a review step that left an
@@ -245,7 +281,7 @@ func stopFirst(f Facts) (a Action, stopped bool) {
 		return stop(ExitPaused, "%s paused because origin/main received an unverified external commit (state.json names it); worktree preserved; run ./zn dispatch retry %s once main is checked", last.Step, f.ID), true
 	case last.Outcome == OutcomeNetwork:
 		return stop(ExitFailure, "%s stopped on a transient network error (state.json names it); rerun ./zn dispatch %s once the network is back", last.Step, f.ID), true
-	case last.Outcome != OutcomeOK:
+	case last.Outcome != OutcomeOK && !IsAwaitingOutcome(last.Outcome):
 		return stop(ExitFailure, "%s ended %s: ./zn dispatch retry %s", last.Step, last.Outcome, f.ID), true
 	case slices.Contains(reviewSteps, last.Step) && len(f.Uncovered) > 0:
 		return stop(ExitFailure, "%s left unharvested findings (%s): harvest them before the chain goes on", last.Step, strings.Join(f.Uncovered, "; ")), true
@@ -267,7 +303,7 @@ func movedNothing(f Facts, done string) string {
 		return fmt.Sprintf("z-ready ended but %s is not active on origin/main", f.ID)
 	case done == "z-ready" && issue && f.Raft == "":
 		return fmt.Sprintf("z-ready ended but %s has no raft on origin/main", f.ID)
-	case done == "z-run" && raft && f.Where == "active" && (f.PR == nil || f.PR.State != "OPEN"):
+	case done == "z-run" && raft && f.Where == "active" && (f.PR == nil || f.PR.State != "OPEN") && !(f.ReadyToFinish && (len(f.Unapproved) > 0 || !slices.Contains(f.AutoMerge, GateRun))):
 		return fmt.Sprintf("z-run ended but %s's top layer has no open pull request", f.ID)
 	}
 	return ""
@@ -304,6 +340,13 @@ func nextIssue(f Facts) Action {
 	return stop(ExitFailure, "%s is rafted but its rafting PR is not open", f.LocalRaft)
 }
 
+func prNum(pr *PR) int {
+	if pr == nil {
+		return 0
+	}
+	return pr.Number
+}
+
 func nextRaft(f Facts) Action {
 	switch {
 	case f.Where == "done":
@@ -314,14 +357,32 @@ func nextRaft(f Facts) Action {
 		return run("z-ready", f.ID)
 	case f.Where == "backlog":
 		return stop(ExitFailure, "%s is %s in the backlog: z-raft prepares it first", f.ID, f.Status)
+	case f.Where == "active" && f.ReadyToFinish && len(f.Unapproved) > 0:
+		return Action{
+			Kind:    ActionKindStop,
+			Code:    ExitGate,
+			Gate:    GateRun,
+			PR:      prNum(f.PR),
+			Outcome: OutcomeAwaitingApproval,
+			Why:     AwaitingApprovalDetail(f.ID, f.Unapproved),
+		}
 	case f.PR != nil && f.PR.State == "OPEN" && (!f.PR.Draft || ranCode(f)):
 		// the run PR is the top layer's, which stays a draft: once z-code ended ok, its draft state does not gate it
 		return gate(f, GateRun, *f.PR)
+	case f.Where == "active" && f.ReadyToFinish && !slices.Contains(f.AutoMerge, GateRun):
+		return Action{
+			Kind:    ActionKindStop,
+			Code:    ExitGate,
+			Gate:    GateRun,
+			PR:      prNum(f.PR),
+			Outcome: OutcomeAwaitingLand,
+			Why:     AwaitingLandDetail(f.ID, prNum(f.PR)),
+		}
 	}
 	return run("z-run", f.ID)
 }
 
-// ranCode says whether the chain's last step is z-run (the skill z-code) ended ok: it delivered and stopped at Phase 5.
+// ranCode says whether the chain's last step is z-run (the skill z-code) ended ok or awaiting human approve/land.
 func ranCode(f Facts) bool {
-	return f.Last != nil && f.Last.Step == "z-run" && f.Last.Outcome == OutcomeOK
+	return f.Last != nil && f.Last.Step == "z-run" && (f.Last.Outcome == OutcomeOK || IsAwaitingOutcome(f.Last.Outcome))
 }

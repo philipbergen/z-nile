@@ -446,7 +446,9 @@ func Unanswered(p JudgedReview) string {
 		if verdict == "" {
 			return fmt.Sprintf("%s has no Verdict line and no findings", p.ReviewName)
 		}
-		return fmt.Sprintf("%s Verdict is %s, not %s", p.ReviewName, verdict, verdictPassWord)
+		if !VerdictPasses(verdict) {
+			return fmt.Sprintf("%s Verdict is %s, not %s", p.ReviewName, verdict, verdictPassWord)
+		}
 	}
 	return ""
 }

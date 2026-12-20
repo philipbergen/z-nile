@@ -1,0 +1,36 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-19 23:16	f0663: implement awaiting-approval/awaiting-land finish status (blocked on sequestered acceptance spec)	383	41	build							tokens,wall,cpu,ai
+2026-12-20 05:16	affected	0	0	test			324.314	22.512		324.314	tokens,ai
+2026-12-20 05:06	9 runs	0	0	other			67.471	275.256			tokens,ai
+2026-12-20 05:17	f0663: watch finish.go in live-cli.watch.txt and record verification log	1	0	build							tokens,wall,cpu,ai
+2026-12-20 05:18	static	0	0	test			41.312	7.835		41.312	tokens,ai
+2026-12-20 05:20	static	0	0	test			73.336	8.017		73.336	tokens,ai
+2026-12-20 05:26	static	0	0	test			233.130	666.035		233.130	tokens,ai
+2026-12-20 05:21	1 run	0	0	other			2.549	3.176			tokens,ai
+2026-12-20 05:29	static	0	0	test			174.930	328.857		174.930	tokens,ai
+2026-12-20 05:29	1 spec	0	0	test			12.705	5.165		12.705	tokens,ai
+2026-12-20 05:30	1 spec	0	0	test			29.342	5.768		29.342	tokens,ai
+2026-12-20 05:30	1 spec	0	0	test			12.851	5.135		12.851	tokens,ai
+2026-12-20 05:31	1 spec	0	0	test			25.386	7.172		25.386	tokens,ai
+2026-12-20 05:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 05:38	affected	0	0	test			257.029	11.157		257.029	tokens,ai
+2026-12-20 05:39	R0350: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 05:41	f0663: fix movedNothing awaiting guard, add unit tests, fail closed on empty members	138	11	code-review							tokens,wall,cpu,ai
+2026-12-20 05:41	R0350: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 05:44	static	0	0	test			152.400	1076.577		152.400	tokens,ai
+2026-12-20 05:44	1 spec	0	0	test			4.697	3.409		4.697	tokens,ai
+2026-12-20 05:45	1 spec	0	0	test			3.619	3.116		3.619	tokens,ai
+2026-12-20 05:45	1 spec	0	0	test			6.098	3.944		6.098	tokens,ai
+2026-12-20 05:45	1 spec	0	0	test			5.242	4.523		5.242	tokens,ai
+2026-12-20 05:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 05:48	R0350: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 05:48	R0350: record final-review-002 F1 under Open to the human	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 05:58	affected	0	0	test			525.685	1583.508		525.685	tokens,ai
+2026-12-20 05:58	2 specs	0	0	test			3.212	3.191		3.212	tokens,ai
+2026-12-20 07:20	static	0	0	test			588.343	1634.020		588.343	tokens,ai
+2026-12-20 07:20	1 spec	0	0	test			6.111	5.004		6.111	tokens,ai
+2026-12-20 07:20	1 spec	0	0	test			6.152	5.085		6.152	tokens,ai
+2026-12-20 07:20	1 spec	0	0	test			5.114	4.496		5.114	tokens,ai
+2026-12-20 07:20	1 spec	0	0	test			13.907	8.007		13.907	tokens,ai
+2026-12-20 07:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=17647384 in=17465296 out=182088	0	0	build	17647384	gemini-helium-medium					wall,cpu,ai
+2026-12-20 07:52	R0350: bind f0663	515	43	deliver	17673743	gemini-helium-medium					wall,cpu,ai

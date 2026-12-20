@@ -215,12 +215,9 @@ func newF0663Rig(t *testing.T, models string, lands bool, reviewVerdict string, 
 	origin := filepath.Join(dir, "origin.git")
 	main := filepath.Join(dir, "main")
 	other := filepath.Join(dir, "other")
-	fakeBin := filepath.Join(dir, "bin")
+	fakeBin := filepath.Join(main, ".cache", "bin")
 	ghDir := filepath.Join(dir, "gh")
 	tokenFile := filepath.Join(dir, "agent-token")
-	if err := os.MkdirAll(fakeBin, 0o755); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.MkdirAll(ghDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -233,6 +230,7 @@ func newF0663Rig(t *testing.T, models string, lands bool, reviewVerdict string, 
 		"GIT_AUTHOR_NAME=Tester", "GIT_AUTHOR_EMAIL=tester@example.invalid",
 		"GIT_COMMITTER_NAME=Tester", "GIT_COMMITTER_EMAIL=tester@example.invalid",
 		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=" + filepath.Join(dir, ".gitconfig"),
 		"ZN_TEST_POOL=off",
 		"ZN_LIVE=off",
 		"ZN_TRAIN=off",
@@ -242,12 +240,15 @@ func newF0663Rig(t *testing.T, models string, lands bool, reviewVerdict string, 
 	r := &f0663Rig{t: t, dir: dir, origin: origin, main: main, other: other, bin: f0663Bin(t), ghDir: ghDir, env: env}
 	r.git(dir, "init", "-q", "--bare", "-b", "main", origin)
 	r.git(dir, "clone", "-q", origin, main)
+	if err := os.MkdirAll(fakeBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	r.git(dir, "clone", "-q", origin, other)
 	r.git(main, "config", "user.name", "Tester")
 	r.git(main, "config", "user.email", "tester@example.invalid")
 	r.git(other, "config", "user.name", "Tester")
 	r.git(other, "config", "user.email", "tester@example.invalid")
-	r.git(main, "config", "url."+origin+".insteadOf", "https://github.com/someone/something.git")
+	r.git(main, "config", "--global", "url."+origin+".insteadOf", "https://github.com/someone/something.git")
 	r.git(main, "remote", "set-url", "origin", "https://github.com/someone/something.git")
 
 	write := func(rel, body string) {
@@ -259,12 +260,13 @@ func newF0663Rig(t *testing.T, models string, lands bool, reviewVerdict string, 
 			t.Fatal(err)
 		}
 	}
+	write(".trackers/next", "issue 100 clear-sky\nraft 100 clear-sky\n")
 	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	write(".models.toml", models)
 	write("z-nile/settings.toml", "[tracker]\nmode = \"in-repo\"\n[gate]\nluau_specs = \"suspended\"\n")
 	write(".trackers/z-nile/issues/active/c0012/c0012.md", "---\nid: c0012\ntype: feature\ntitle: Demo\nslug: demo\nraft: R0013\ndepends_on: []\nemergent: false\nrisk: normal\nsize: 40\ndesign: ready\nidea: challenged\nstatus: active-sunny-heron-crimson\n---\n\n# c0012: Demo\n\n## Problem\n- Need demo.\n\n## Solution\n- Build demo.\n\n## Design\n- Simple.\n\n## Acceptance criteria\n- AC1: works.\n\n## Test plan\n- demo\n")
 	write(".trackers/z-nile/issues/active/c0012/check.sh", "#!/usr/bin/env bash\nexit 0\n")
-	write(".trackers/z-nile/issues/active/c0012/guesses.md", "# Guesses\n")
+	write(".trackers/z-nile/issues/active/c0012/guesses.md", "# guesses\n")
 	raftOpen := "none"
 	if openHuman != "" {
 		raftOpen = openHuman
@@ -273,7 +275,7 @@ func newF0663Rig(t *testing.T, models string, lands bool, reviewVerdict string, 
 	write(".trackers/z-nile/rafts/active/R0013/check.sh", "#!/usr/bin/env bash\nexit 0\n")
 	write("z-nile/skills/z-code/SKILL.md", "---\nname: z-code\ndescription: code\n---\n")
 	r.git(main, "add", "-A")
-	msg := "tracker: ready R0013"
+	msg := "tracker: ready R0013 Demo raft"
 	if lands {
 		msg += "\n\nLands: approved"
 	}
@@ -329,7 +331,21 @@ func (r *f0663Rig) writeFile(path, body string, mode os.FileMode) {
 
 func (r *f0663Rig) git(dir string, args ...string) string {
 	r.t.Helper()
-	cmd := exec.Command("git", args...)
+	gitBin := os.Getenv("ZN_REAL_GIT")
+	if gitBin == "" {
+		gitBin = "git"
+		for _, p := range filepath.SplitList(os.Getenv("PATH")) {
+			if strings.HasSuffix(filepath.ToSlash(filepath.Clean(p)), "/z-nile/bin") {
+				continue
+			}
+			cand := filepath.Join(p, "git")
+			if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+				gitBin = cand
+				break
+			}
+		}
+	}
+	cmd := exec.Command(gitBin, args...)
 	cmd.Dir = dir
 	cmd.Env = r.env
 	out, err := cmd.CombinedOutput()
@@ -643,7 +659,7 @@ func TestAC3BoardReadDispatchAndWorkStatus(t *testing.T) {
 	}
 
 	rafts := []work.RaftFact{
-		{ID: "R0010", Where: "active", FinalReview: "approved", Trace: true, TraceOK: true, Unapproved: []string{"c0010 (no approval)"}, Layers: []work.LayerFact{{Position: 1, Issue: "c0010", Finished: true}}},
+		{ID: "R0010", Where: "active", Issues: []string{"c0010"}, Stacked: true, FinalReview: "approved", Trace: true, TraceOK: true, Unapproved: []string{"c0010 (no approval)"}, Layers: []work.LayerFact{{Position: 1, Issue: "c0010", Finished: true}}},
 		{ID: "R0011", Where: "active", Layers: []work.LayerFact{{Position: 1, Issue: "c0011", Finished: true}}},
 		{ID: "R0012", Where: "active", Layers: []work.LayerFact{{Position: 1, Issue: "c0012", Finished: true}}},
 		{ID: "R0013", Where: "active", Layers: []work.LayerFact{{Position: 1, Issue: "c0013", Finished: true}}},

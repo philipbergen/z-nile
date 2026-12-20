@@ -87,6 +87,7 @@ type RaftFact struct {
 
 	PreCodeUnapproved map[string]string     // issue -> short reason when its pre-code approval is missing or stale
 	CodeRework        map[string]CodeRework // issue -> open code rework on its finished layer
+	DispatchOutcome   string                // awaiting-approval or awaiting-land when state.json has no questions.md
 	BudgetWhy         string                // non-empty when backlog start is blocked by a budget envelope or config error
 	Staged            *bool                 // published top-layer staged.md matches non-approval tree and origin/main
 	Dispatched        bool                  // running under ZN_DISPATCH

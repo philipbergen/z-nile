@@ -66,7 +66,7 @@ func TestNextAction(t *testing.T) {
 		{"raft not prepared", raft(func(f *Facts) { f.Where, f.Status = "backlog", "new" }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "z-raft prepares it first"}},
 		{"raft runs", raft(func(*Facts) {}), Action{Kind: ActionKindStep, Step: "z-run", Target: "R0010"}},
 		{"raft's draft runs on", raft(func(f *Facts) { f.PR = pr(9, func(p *PR) { p.Draft = true }) }), Action{Kind: ActionKindStep, Step: "z-run", Target: "R0010"}},
-		{"implementation is a person's", raft(func(f *Facts) { f.PR = pr(9, nil) }), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GateRun, PR: 9, Why: "a human's to land (auto_merge does not name run)"}},
+		{"implementation is a person's", raft(func(f *Facts) { f.PR = pr(9, nil) }), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GateRun, PR: 9, Outcome: OutcomeAwaitingLand, Why: "a human's to land (auto_merge does not name run)"}},
 		{"implementation lands under auto_merge run", raft(func(f *Facts) { f.PR = pr(9, nil); f.AutoMerge = append(f.AutoMerge, GateRun) }), Action{Kind: ActionKindMerge, Gate: GateRun, PR: 9, Target: "R0010", Head: "abc"}},
 		{"a draft top layer after z-code lands under run", raft(func(f *Facts) {
 			f.PR, f.Last = pr(9, func(p *PR) { p.Draft = true }), &LastStep{"z-run", OutcomeOK}
@@ -74,7 +74,7 @@ func TestNextAction(t *testing.T) {
 		}), Action{Kind: ActionKindMerge, Gate: GateRun, PR: 9, Target: "R0010", Head: "abc"}},
 		{"a draft top layer after z-code without run is a person's", raft(func(f *Facts) {
 			f.PR, f.Last = pr(9, func(p *PR) { p.Draft = true }), &LastStep{"z-run", OutcomeOK}
-		}), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GateRun, PR: 9, Why: "a human's to land"}},
+		}), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GateRun, PR: 9, Outcome: OutcomeAwaitingLand, Why: "a human's to land"}},
 		{"a draft top layer before z-code gets z-code", raft(func(f *Facts) {
 			f.PR = pr(9, func(p *PR) { p.Draft = true })
 			f.AutoMerge = append(f.AutoMerge, GateRun)
@@ -308,5 +308,63 @@ func TestReports(t *testing.T) {
 	text := strings.Repeat("a\n\n", 10)
 	if got := TrailReport(text, 7, true); len(got) != 10 || got[0] != "trail: 10 lines, last 8" || got[9] != "tokens: 7 running" {
 		t.Errorf("TrailReport = %q", got)
+	}
+}
+
+func TestAwaitingOutcomesAndMovedNothing(t *testing.T) {
+	t.Parallel()
+	if !IsAwaitingOutcome(OutcomeAwaitingApproval) || !IsAwaitingOutcome(OutcomeAwaitingLand) {
+		t.Fatal("IsAwaitingOutcome must accept both awaiting constants")
+	}
+	for _, bad := range []string{"", OutcomeOK, OutcomeTripwire, "failed", "running"} {
+		if IsAwaitingOutcome(bad) {
+			t.Errorf("IsAwaitingOutcome(%q) = true, want false", bad)
+		}
+	}
+	if got := AwaitingApprovalDetail("R0010", []string{"c0011 (no approval)", "c0012"}); !strings.Contains(got, "c0011, c0012") || !strings.Contains(got, "./zn approve c0011 c0012") || !strings.Contains(got, "./zn done R0010") {
+		t.Errorf("AwaitingApprovalDetail = %q", got)
+	}
+	if got := AwaitingLandDetail("R0010", 42); !strings.Contains(got, "PR #42") || !strings.Contains(got, "./zn done R0010") {
+		t.Errorf("AwaitingLandDetail(42) = %q", got)
+	}
+	if got := AwaitingLandDetail("R0010", 0); strings.Contains(got, "PR #") || !strings.Contains(got, "./zn done R0010") {
+		t.Errorf("AwaitingLandDetail(0) = %q", got)
+	}
+
+	// F2: z-run ended ok with PR == nil on a ReadyToFinish raft.
+	cases := []struct {
+		name      string
+		autoMerge []string
+		unapp     []string
+		wantCode  int
+		wantOut   string
+	}{
+		{"unapproved awaits approval", []string{GateRun}, []string{"c0010 (no approval)"}, ExitGate, OutcomeAwaitingApproval},
+		{"approved without auto_merge run awaits land", nil, nil, ExitGate, OutcomeAwaitingLand},
+		{"approved with auto_merge run and nil PR fails to prevent loop", []string{GateRun}, nil, ExitFailure, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := Next(Facts{
+				ID: "R0010", Kind: "raft", Where: "active", Status: "active",
+				AutoMerge: tc.autoMerge, ReadyToFinish: true, Unapproved: tc.unapp,
+				Last: &LastStep{Step: "z-run", Outcome: OutcomeOK},
+			})
+			if got.Kind != ActionKindStop || got.Code != tc.wantCode || got.Outcome != tc.wantOut {
+				t.Errorf("Next() = %+v, want stop code=%d outcome=%q", got, tc.wantCode, tc.wantOut)
+			}
+		})
+	}
+
+	// Prompt keeps the awaiting sentence strictly inside c0633's single-line masked span.
+	p := Prompt(PromptInput{Step: "z-run", ID: "R0010", SkillPath: "z-nile/skills/z-code/SKILL.md", Worktree: "/w", StateDir: "/s"})
+	i, j := strings.Index(p, "When a decision still needs the user"), strings.Index(p, "A review that leaves a refutation")
+	if i < 0 || j <= i {
+		t.Fatalf("c0633 anchors missing: from=%d to=%d", i, j)
+	}
+	span := p[i:j]
+	if strings.Contains(span, "\n") || !strings.Contains(span, "awaiting-approval") || !strings.Contains(span, "awaiting-land") {
+		t.Errorf("invalid prompt span: %q", span)
 	}
 }
