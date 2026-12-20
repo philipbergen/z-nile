@@ -47,11 +47,14 @@ end
 return t.spec("c0194 the runner's temp folder", function(it)
 	it("TMPDIR is a fresh folder under this home's .cache/.tmp, and a plain mktemp lands in it", function()
 		local tmpdir = env.TMPDIR or ""
+		local escHere = string.gsub(here, "%p", "%%%0")
 		t.expect(
-			string.match(
-				tmpdir,
-				"^" .. string.gsub(here, "%p", "%%%0") .. "/%.cache/%.tmp/pickman%-run%.[%w]+$"
-			) ~= nil
+			string.match(tmpdir, `^{escHere}/%.cache/%.tmp/pickman%-run%.[%w]+$`) ~= nil
+				or string.match(
+						tmpdir,
+						`^{escHere}/%.cache/%.tmp/zp%-[0-9a-f]+/w%-[0-9]+/pickman%-run%.[%w]+$`
+					)
+					~= nil
 		).toBe(true)
 		local made = trim(process.exec("mktemp", { "-d" }).stdout)
 		t.expect(string.sub(made, 1, #tmpdir + 1)).toBe(tmpdir .. "/")

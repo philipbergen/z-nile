@@ -169,6 +169,12 @@ return t.spec("c0194 the places that name the temporary folder", function(it)
 		t.expect(has(text, "| tmp | `./zn tmp new <kind>`")).toBe(true)
 	end)
 
+	it("zz-arch documents the Go temp-tree packages (c0524 rework)", function()
+		local text = read("z-nile/skills/zz-arch/SKILL.md")
+		t.expect(has(text, "internal/tmp")).toBe(true)
+		t.expect(has(text, "internal/cmd/tmp")).toBe(true)
+	end)
+
 	it("no skill sends an agent's clone to $TMPDIR any more", function()
 		for _, rel in
 			{
