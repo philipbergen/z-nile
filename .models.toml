@@ -6,6 +6,7 @@
 # design-challenge names no author: the table gives it the same model as design. Raft-mode review uses the raft role. A
 # review on the model that wrote the text is allowed, not preferred (owner, 2026-11-24): a challenge role's `author` puts that
 # model last in its tries, and the record says when a review ran on it.
+# Re-run targeted `./zn eval` suites after model swaps, model upgrades, or major skill rewrites.
 
 [dispatch]
 # the merge gates the dispatcher passes itself when the PR is green and mergeable; the run's PR is always a human's.
