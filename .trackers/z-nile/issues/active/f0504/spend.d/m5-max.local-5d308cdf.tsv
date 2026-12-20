@@ -1,0 +1,9 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 05:38	f0504: add red choiceprompts_test.go	92	0	build							tokens,wall,cpu,ai
+2026-12-20 05:39	f0504: lay out choices in plain English with full context	18	1	build							tokens,wall,cpu,ai
+2026-12-20 05:42	static	0	0	test			171.075	584.535		171.075	tokens,ai
+2026-12-20 05:42	1 spec	0	0	test			7.784	4.696		7.784	tokens,ai
+2026-12-20 05:42	1 spec	0	0	test			6.942	4.620		6.942	tokens,ai
+2026-12-20 05:42	1 spec	0	0	test			15.228	5.285		15.228	tokens,ai
+2026-12-20 05:43	1 spec	0	0	test			38.770	9.443		38.770	tokens,ai
+2026-12-20 05:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

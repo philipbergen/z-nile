@@ -22,6 +22,8 @@ Talk like a colleague at a whiteboard. Everyday words. No ticket id as an explan
 8. **Finish.** List every ruling you wrote, ticket by ticket, in the owner's words. If the command started you, tell the owner to exit this session so the command can ask them to confirm each approval. If you were started by `/z-approve` (or the owner's session has the agent's variables set, as a `!` command does), tell them to run `./zn approve --apply <run>` in a separate terminal of their own. A ruling the owner does not confirm records nothing and waits for a later `--apply`. For each confirmed `change` ruling, `--apply` runs `./zn rework` directly and records `reworked` in `applied.tsv`. Once all members of a ready active raft are approved, `./zn approve` and `--apply` immediately run `./zn done <R-id>` to bind and push `origin/main` (f0512).
 9. **A stack that is all approved.** When every ticket of a stack is ruled approve, say the stack is clear and which raft is taken next (`./zn work <lowest raft>`).
 
+**Choice prompts** (f0504): the steps above keep their own wording; any other choice you put to the owner is worded and framed as the `## Choice prompts` section of `z-nile/skills/zz-rules/SKILL.md` says.
+
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: one `update_steps` step per ticket walked; a ticket waiting on the owner stays `in_progress`.
 

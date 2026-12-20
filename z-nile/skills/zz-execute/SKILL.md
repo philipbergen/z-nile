@@ -116,6 +116,8 @@ Stop and report if any of these happen:
 
 **Three alternatives before blocking:** Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block (a failed experiment without a fallback, a design gap, or a wrong `check.sh`/acceptance spec), enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation. If any alternative satisfies the contract without cutting scope, proceed autonomously with it (recording the choice in `Verification log` or `./zn guess` as appropriate) instead of blocking. Only when none satisfies the contract without cutting scope, escalate with those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation.
 
+**Choice prompts** (f0504): the escalation, its `BLOCKED:` comment and every guess are worded and framed as the `## Choice prompts` section of `z-nile/skills/zz-rules/SKILL.md` says.
+
 To escalate:
 1. Commit whatever is green.
 2. Push.
