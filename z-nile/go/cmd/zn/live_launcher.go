@@ -68,7 +68,8 @@ func runLiveLauncher(args []string, d deps) int {
 	}
 	// this checkout's own main checkout is the live layer's root, wherever the caller's folder is (it may be another
 	// repository); the default state directory is <root>/.cache/live, which the daemon recognises by its real path.
-	// When --dir is passed or ZN_LIVE_DIR is already set, do not export a default ZN_LIVE_ROOT pointing at the outer repo.
+	// When --dir is passed, ZN_LIVE_DIR is already set, or op is test-exec, do not export defaults (preserving
+	// testpool's sanitized child environment for test-exec).
 	hasDirFlag := false
 	for _, a := range args[1:] {
 		if a == "--dir" || a == "-dir" || strings.HasPrefix(a, "--dir=") || strings.HasPrefix(a, "-dir=") {
@@ -78,7 +79,7 @@ func runLiveLauncher(args []string, d deps) int {
 	}
 	hasEnvDir := envLookup(d.env, "ZN_LIVE_DIR") != ""
 	set := map[string]string{}
-	if !hasDirFlag && !hasEnvDir {
+	if op != "test-exec" && !hasDirFlag && !hasEnvDir {
 		set["ZN_LIVE_ROOT"] = liveRoot
 		set["ZN_LIVE_DIR"] = filepath.Join(liveRoot, ".cache", "live")
 	}

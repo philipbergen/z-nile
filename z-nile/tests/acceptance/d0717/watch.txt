@@ -1,0 +1,4 @@
+z-nile/go/cmd/zn/live_launcher.go
+z-nile/go/cmd/zn/live_launcher_test.go
+z-nile/go/internal/cmd/query/hotlist_test.go
+z-nile/go/internal/cmd/work/hot_parity_test.go

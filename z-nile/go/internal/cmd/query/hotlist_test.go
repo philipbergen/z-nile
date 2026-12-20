@@ -18,7 +18,6 @@ import (
 
 func TestHotListFallsBackInCleanDivergedLinkedWorktree(t *testing.T) {
 	t.Parallel()
-	env := gittest.Env(t, "ZN_LIVE=") // a live-layer test opts in: the check fence exports ZN_LIVE=off (f0424)
 	tmp := t.TempDir()
 	origin := filepath.Join(tmp, "origin.git")
 	mainDir := filepath.Join(tmp, "main")
@@ -30,6 +29,7 @@ func TestHotListFallsBackInCleanDivergedLinkedWorktree(t *testing.T) {
 	if realLive, err := filepath.EvalSymlinks(liveDir); err == nil {
 		liveDir = realLive
 	}
+	env := gittest.Env(t, "ZN_LIVE=", "ZN_LIVE_DIR="+liveDir) // a live-layer test opts in: the check fence exports ZN_LIVE=off (f0424)
 
 	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
 	gittest.Run(t, tmp, env, "clone", "-q", origin, mainDir)
@@ -95,13 +95,11 @@ func TestHotListFallsBackInCleanDivergedLinkedWorktree(t *testing.T) {
 		<-srvDone
 	}()
 
-	runEnv := append(append([]string(nil), env...), "ZN_LIVE_DIR="+liveDir)
-
 	// 1. Clean main checkout uses hot index-list and increments idx.Stats().Hits.
 	var outMain, errMain bytes.Buffer
 	hitsBefore := idx.Stats().Hits
 	if err := RunList(context.Background(), nil, map[string][]string{}, Options{
-		Dir: mainDir, Env: runEnv, Stdout: &outMain, Stderr: &errMain,
+		Dir: mainDir, Env: env, Stdout: &outMain, Stderr: &errMain,
 	}); err != nil {
 		t.Fatalf("RunList(main): %v (stderr=%q)", err, errMain.String())
 	}
@@ -116,7 +114,7 @@ func TestHotListFallsBackInCleanDivergedLinkedWorktree(t *testing.T) {
 	var outWT, errWT bytes.Buffer
 	hitsBeforeWT := idx.Stats().Hits
 	if err := RunList(context.Background(), nil, map[string][]string{}, Options{
-		Dir: wtDir, Env: runEnv, Stdout: &outWT, Stderr: &errWT,
+		Dir: wtDir, Env: env, Stdout: &outWT, Stderr: &errWT,
 	}); err != nil {
 		t.Fatalf("RunList(wt loose): %v (stderr=%q)", err, errWT.String())
 	}
@@ -132,7 +130,7 @@ func TestHotListFallsBackInCleanDivergedLinkedWorktree(t *testing.T) {
 	var outPacked, errPacked bytes.Buffer
 	hitsBeforePacked := idx.Stats().Hits
 	if err := RunList(context.Background(), nil, map[string][]string{}, Options{
-		Dir: wtDir, Env: runEnv, Stdout: &outPacked, Stderr: &errPacked,
+		Dir: wtDir, Env: env, Stdout: &outPacked, Stderr: &errPacked,
 	}); err != nil {
 		t.Fatalf("RunList(wt packed): %v (stderr=%q)", err, errPacked.String())
 	}
