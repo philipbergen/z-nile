@@ -7,3 +7,8 @@ Answer each in the issue's Design before the first review round (z-design step 3
 - **Siblings**: every other caller or place that makes the same mistake, each fixed in this issue or captured as its own.
 - **Regression guard**: the new spec case is permanent once promoted; name the existing specs the fix could turn red.
 - **Smallest change**: no refactor beyond the fix; anything larger is a chore of its own.
+- **Producer / Consumer / Lifecycle Matrix** (c0664): before review, answer all four lines in the issue's Design (write `none` with a reason when a line does not apply):
+  - **Writers / producers**: every command, hook, script, branch, or commit shape that writes, mutates, or generates the affected state, ref, or file format.
+  - **Readers / consumers**: every command, gate, guard, wrapper, daemon, test, or skill that reads, parses, detects, or depends on it.
+  - **Runtime path-existence assumptions**: for every deleted, moved, or renamed path, every runtime check, wrapper detector, symlink, config, or fallback that assumes the path exists (or stops failing closed when it disappears).
+  - **Concurrent worktree / ticket blast radius**: every active worktree, open branch, prepared/active ticket, or in-flight raft that shares those files, refs, formats, or rules and could conflict or break when this lands.
