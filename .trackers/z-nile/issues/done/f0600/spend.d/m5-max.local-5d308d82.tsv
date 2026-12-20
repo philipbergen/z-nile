@@ -1,0 +1,51 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 00:37	f0600: implement per-tributary budget envelopes (blocked on acceptance spec line 308 timestamp format)	2398	60	build							tokens,wall,cpu,ai
+2026-12-20 02:14	static	0	0	test			246.938	25.705		246.938	tokens,ai
+2026-12-20 02:14	f0600: register budget sources in live-cli.watch.txt and update gostatus count	8	2	build							tokens,wall,cpu,ai
+2026-12-20 02:22	static	0	0	test			384.476	9.576		384.476	tokens,ai
+2026-12-20 02:22	1 spec	0	0	test			6.990	4.547		6.990	tokens,ai
+2026-12-20 02:22	1 spec	0	0	test			10.810	7.434		10.810	tokens,ai
+2026-12-20 02:31	static	0	0	test			485.413	11.278		485.413	tokens,ai
+2026-12-20 02:31	1 spec	0	0	test			5.205	3.726		5.205	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			5.846	3.664		5.846	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			4.929	3.592		4.929	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			6.941	3.190		6.941	tokens,ai
+2026-12-20 02:32	1 spec	0	0	test			4.374	3.105		4.374	tokens,ai
+2026-12-20 02:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 02:32	2 specs	0	0	test			4.480	3.059		4.480	tokens,ai
+2026-12-20 02:55	affected	0	0	test			1307.446	19.069		1307.446	tokens,ai
+2026-12-20 02:39	1 run	0	0	other			0.081	0.078			tokens,ai
+2026-12-20 02:57	R0354: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 02:59	R0354: fix F1 (work budget block on rework/named walk) and F2 (drop duplicate agyTokenUsage)	93	12	code-review							tokens,wall,cpu,ai
+2026-12-20 02:59	R0354: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 03:07	affected	0	0	test			389.434	22.471		389.434	tokens,ai
+2026-12-20 03:08	R0354: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 03:24	static	0	0	test			973.340	7.590		973.340	tokens,ai
+2026-12-20 03:24	1 spec	0	0	test			7.648	4.734		7.648	tokens,ai
+2026-12-20 03:24	1 spec	0	0	test			8.475	3.970		8.475	tokens,ai
+2026-12-20 03:24	1 spec	0	0	test			6.363	3.976		6.363	tokens,ai
+2026-12-20 03:25	1 spec	0	0	test			11.110	3.849		11.110	tokens,ai
+2026-12-20 03:25	1 spec	0	0	test			8.736	4.193		8.736	tokens,ai
+2026-12-20 03:25	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 03:25	R0354: update trace.md, final-refute-002, and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 03:26	R0354: record round-2 settling guess for f0600	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 03:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 03:26	R0354: point trace.md to finish commit 1448ee51a	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 03:28	affected	0	0	test			3.105	4.353		3.105	tokens,ai
+2026-12-20 03:28	2 specs	0	0	test			2.744	2.035		2.744	tokens,ai
+2026-12-20 04:41	affected	0	0	test			438.637	23.742		438.637	tokens,ai
+2026-12-20 04:41	2 specs	0	0	test			3.563	3.209		3.563	tokens,ai
+2026-12-20 04:43	affected	0	0	test			49.729	8.402		49.729	tokens,ai
+2026-12-20 04:45	affected	0	0	test			129.365	8.579		129.365	tokens,ai
+2026-12-20 04:49	affected	0	0	test			183.588	1224.507		183.588	tokens,ai
+2026-12-20 04:49	affected	0	0	test			1.496	3.047		1.496	tokens,ai
+2026-12-20 04:50	static	0	0	test			41.180	229.557		41.180	tokens,ai
+2026-12-20 04:50	1 spec	0	0	test			2.547	2.312		2.547	tokens,ai
+2026-12-20 04:50	1 spec	0	0	test			2.487	2.291		2.487	tokens,ai
+2026-12-20 04:50	1 spec	0	0	test			2.355	2.168		2.355	tokens,ai
+2026-12-20 04:50	1 spec	0	0	test			3.499	3.331		3.499	tokens,ai
+2026-12-20 04:50	1 spec	0	0	test			2.616	2.381		2.616	tokens,ai
+2026-12-20 04:32	1 run	0	0	other			3846.158	29.705			tokens,ai
+2026-12-20 04:50	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=10753614 in=10632904 out=120710	0	0	build	10753614	gemini-helium-medium					wall,cpu,ai
+2026-12-20 04:53	affected	0	0	test			103.696	932.345		103.696	tokens,ai
+2026-12-20 04:53	R0354: bind f0600	2487	62	deliver	10766350	gemini-helium-medium					wall,cpu,ai

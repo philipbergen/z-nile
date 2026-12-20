@@ -347,3 +347,58 @@ func TestKimiCountsFromItsWireFile(t *testing.T) {
 		t.Fatalf("kimi: %+v", d)
 	}
 }
+
+func TestCostMeteringAndNoDoubleCount(t *testing.T) {
+	t.Parallel()
+	// Verify RequestCostMetered flags.
+	for rt, want := range map[string]bool{
+		"claude-cli": true,
+		"grok-cli":   true,
+		"agy-cli":    true,
+		"cursor-cli": false,
+		"kimi-cli":   false,
+	} {
+		a, err := Get(rt)
+		if err != nil || a.RequestCostMetered != want {
+			t.Errorf("%s: RequestCostMetered=%v err=%v, want %v", rt, a.RequestCostMetered, err, want)
+		}
+	}
+
+	pricing := Pricing{InputPerMTok: 10, CacheWritePerMTok: 20, CacheReadPerMTok: 1, OutputPerMTok: 50}
+	acc := NewAcc()
+	acc.Pricing = &pricing
+	// Duplicate assistant content blocks for message m1 must count ONCE.
+	claudeFeed(acc, `{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100000,"cache_creation_input_tokens":50000,"cache_read_input_tokens":100000,"output_tokens":0}}}`)
+	claudeFeed(acc, `{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100000,"cache_creation_input_tokens":50000,"cache_read_input_tokens":100000,"output_tokens":0}}}`)
+	// Expected: 0.1*10 + 0.05*20 + 0.1*1 = 1.0 + 1.0 + 0.1 = 2.10
+	if got := acc.LiveCostUSD; got < 2.0999 || got > 2.1001 {
+		t.Fatalf("claude m1 cost = %g, want 2.10 (no double-count)", got)
+	}
+	// Explicit negative/non-finite stream cost is ignored; higher valid total_cost_usd wins.
+	claudeFeed(acc, `{"type":"result","subtype":"success","total_cost_usd":-5.0}`)
+	if got := CostUSD(acc); got < 2.0999 || got > 2.1001 {
+		t.Fatalf("negative stream cost corrupted CostUSD: %g", got)
+	}
+	claudeFeed(acc, `{"type":"result","subtype":"success","total_cost_usd":3.5}`)
+	if got := CostUSD(acc); got < 3.4999 || got > 3.5001 {
+		t.Fatalf("explicit stream total_cost_usd did not win: %g", got)
+	}
+}
+
+func TestHardCapKillsInclusiveWithBudgetCap(t *testing.T) {
+	t.Parallel()
+	pricing := Pricing{InputPerMTok: 10}
+	script := `echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100000,"output_tokens":0}}}'
+sleep 5
+`
+	d := drive(t, "claude", "claude-cli", script, func(d *DriveRequest) {
+		d.HardCapUSD = 1.0 // exact match: $1.00 >= $1.00 must kill immediately
+		d.Pricing = &pricing
+	})
+	if d.Outcome != "budget-cap" {
+		t.Fatalf("expected outcome budget-cap, got %+v", d)
+	}
+	if d.Attempts[0].CostUSD < 0.9999 {
+		t.Fatalf("expected CostUSD >= 1.00, got %+v", d.Attempts[0])
+	}
+}

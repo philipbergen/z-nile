@@ -20,27 +20,57 @@ import (
 // Request is what an adapter needs to build a CLI's command line.
 type Request struct{ Prompt, Model, Effort, Cwd, Session string }
 
+// TokenUsage holds the four token buckets used for USD cost pricing.
+type TokenUsage struct {
+	Input      int64
+	CacheWrite int64
+	CacheRead  int64
+	Output     int64
+}
+
+// Pricing holds per-million-token USD rates for one model.
+type Pricing struct {
+	InputPerMTok      float64
+	CacheWritePerMTok float64
+	CacheReadPerMTok  float64
+	OutputPerMTok     float64
+}
+
+// CostUSD computes the USD cost of u under pricing p.
+func (p Pricing) CostUSD(u TokenUsage) float64 {
+	return (float64(u.Input)*p.InputPerMTok +
+		float64(u.CacheWrite)*p.CacheWritePerMTok +
+		float64(u.CacheRead)*p.CacheReadPerMTok +
+		float64(u.Output)*p.OutputPerMTok) / 1_000_000.0
+}
+
 // Acc is what an adapter has read from a CLI's stream so far.
 type Acc struct {
-	Live           int            // the running token count
-	Final          *int           // the count the CLI reported at its end
-	ByMessage      map[string]int // the largest usage seen per message (agy: per step)
-	Quota          string         // why the CLI is out of quota, when it said so
-	ErrorText      string         // the CLI's own error report
-	HasError       bool           // an error was reported, with or without words
-	CLIText        string         // the last text the CLI itself printed, never the model's words
-	BackgroundIdle bool           // agy waits for its background tasks
-	Progress       int            // one more on each event that is neither a notice nor an error
-	Open           map[string]bool
-	Calls          int
-	CallIDs        map[string]bool
-	Turns          int
-	InTurn         bool
-	TurnHasID      bool
-	NoIDTurns      int    // turns in a row that carried no model_call_id
-	Unknown        string // why the call cap cannot be trusted on this stream
-	Session        string
-	Note           string // one short line for the trail: the tool and its target, or a message's first words
+	Live               int                // the running token count
+	Final              *int               // the count the CLI reported at its end
+	ByMessage          map[string]int     // the largest usage seen per message (agy: per step)
+	Pricing            *Pricing           // optional per-token USD rates
+	LiveCostUSD        float64            // monotonic running USD cost
+	FinalCostUSD       *float64           // USD cost reported at run end
+	ByMessageCost      map[string]float64 // largest USD cost seen per message/step
+	StreamTotalCostUSD float64            // largest explicit total_cost_usd/cost_usd seen in stream
+	UsageEvents        int                // monotonic counter for unnamed usage events
+	Quota              string             // why the CLI is out of quota, when it said so
+	ErrorText          string             // the CLI's own error report
+	HasError           bool               // an error was reported, with or without words
+	CLIText            string             // the last text the CLI itself printed, never the model's words
+	BackgroundIdle     bool               // agy waits for its background tasks
+	Progress           int                // one more on each event that is neither a notice nor an error
+	Open               map[string]bool
+	Calls              int
+	CallIDs            map[string]bool
+	Turns              int
+	InTurn             bool
+	TurnHasID          bool
+	NoIDTurns          int    // turns in a row that carried no model_call_id
+	Unknown            string // why the call cap cannot be trusted on this stream
+	Session            string
+	Note               string // one short line for the trail: the tool and its target, or a message's first words
 }
 
 // Outcome is how a step that ended by itself ended: "ok", "failed" or "quota".
@@ -48,11 +78,12 @@ type Outcome string
 
 // Adapter is one runtime: its command line and the reader of its stream.
 type Adapter struct {
-	CLI        string
-	Runtime    string
-	CallCapped bool // no running token count: the step stops on max_calls
-	Argv       func(Request) []string
-	Feed       func(*Acc, string)
+	CLI                string
+	Runtime            string
+	CallCapped         bool // no running token count: the step stops on max_calls
+	RequestCostMetered bool // emits per-request usage during stream execution
+	Argv               func(Request) []string
+	Feed               func(*Acc, string)
 }
 
 // QuotaWords is what a CLI prints when it is out of quota or rate limited (any of these, in any case).
@@ -90,7 +121,12 @@ func Mentions(text string, words []string) string {
 
 // NewAcc returns an empty accumulator.
 func NewAcc() *Acc {
-	return &Acc{ByMessage: map[string]int{}, Open: map[string]bool{}, CallIDs: map[string]bool{}}
+	return &Acc{
+		ByMessage:     map[string]int{},
+		ByMessageCost: map[string]float64{},
+		Open:          map[string]bool{},
+		CallIDs:       map[string]bool{},
+	}
 }
 
 type object = map[string]any
@@ -214,6 +250,91 @@ func sumLive(acc *Acc) {
 		n += v
 	}
 	acc.Live = n
+}
+
+func finiteNonNeg(v any) (float64, bool) {
+	f, ok := v.(float64)
+	if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f < 0 {
+		return 0, false
+	}
+	return f, true
+}
+
+func snakeUsage(v any) TokenUsage {
+	u := obj(v)
+	return TokenUsage{
+		Input:      int64(num(u["input_tokens"])),
+		CacheWrite: int64(num(u["cache_creation_input_tokens"])),
+		CacheRead:  int64(num(u["cache_read_input_tokens"])),
+		Output:     int64(num(u["output_tokens"])),
+	}
+}
+
+func recordMessageCost(acc *Acc, key string, u TokenUsage, streamObj object) {
+	if acc.ByMessageCost == nil {
+		acc.ByMessageCost = map[string]float64{}
+	}
+	cost := 0.0
+	if acc.Pricing != nil {
+		cost = acc.Pricing.CostUSD(u)
+	}
+	if streamObj != nil {
+		if c, ok := finiteNonNeg(streamObj["cost_usd"]); ok && c > cost {
+			cost = c
+		}
+	}
+	if cost > acc.ByMessageCost[key] {
+		acc.ByMessageCost[key] = cost
+	}
+	updateLiveCost(acc)
+}
+
+func recordStreamTotal(acc *Acc, j object) {
+	if j == nil {
+		return
+	}
+	for _, k := range []string{"total_cost_usd", "cost_usd"} {
+		if c, ok := finiteNonNeg(j[k]); ok && c > acc.StreamTotalCostUSD {
+			acc.StreamTotalCostUSD = c
+		}
+	}
+	updateLiveCost(acc)
+}
+
+func updateLiveCost(acc *Acc) {
+	sum := 0.0
+	for _, c := range acc.ByMessageCost {
+		sum += c
+	}
+	best := math.Max(acc.StreamTotalCostUSD, sum)
+	if best > acc.LiveCostUSD {
+		acc.LiveCostUSD = best
+	}
+}
+
+func setFinalCost(acc *Acc, c float64) {
+	if math.IsNaN(c) || math.IsInf(c, 0) || c < 0 {
+		return
+	}
+	if acc.FinalCostUSD == nil || c > *acc.FinalCostUSD {
+		v := c
+		acc.FinalCostUSD = &v
+	}
+	if c > acc.LiveCostUSD {
+		acc.LiveCostUSD = c
+	}
+}
+
+// CostUSD returns the metered USD cost of a step: max(LiveCostUSD, *FinalCostUSD).
+func CostUSD(acc *Acc) float64 {
+	if acc == nil {
+		return 0
+	}
+	best := acc.LiveCostUSD
+	if acc.FinalCostUSD != nil && *acc.FinalCostUSD > best {
+		best = *acc.FinalCostUSD
+	}
+	return best
 }
 
 func setFinal(acc *Acc, n int) { acc.Final = &n }
@@ -355,6 +476,8 @@ func claudeFeed(acc *Acc, line string) {
 		// every content block of one message repeats its usage: count the message once, at its largest
 		acc.ByMessage[id] = max(acc.ByMessage[id], snake(message["usage"]))
 		sumLive(acc)
+		recordMessageCost(acc, id, snakeUsage(message["usage"]), message)
+		recordStreamTotal(acc, j)
 		acc.Note = noteFromMessage(message)
 		for _, raw := range list(message["content"]) {
 			block := obj(raw)
@@ -388,15 +511,41 @@ func claudeFeed(acc *Acc, line string) {
 }
 
 func claudeResult(acc *Acc, j object) {
+	recordStreamTotal(acc, j)
 	if perModel, ok := j["modelUsage"].(object); ok {
 		n := 0.0
+		var u TokenUsage
 		for _, raw := range perModel {
-			u := obj(raw)
-			n += num(u["inputTokens"]) + num(u["cacheCreationInputTokens"]) + num(u["outputTokens"])
+			mu := obj(raw)
+			n += num(mu["inputTokens"]) + num(mu["cacheCreationInputTokens"]) + num(mu["outputTokens"])
+			u.Input += int64(num(mu["inputTokens"]))
+			u.CacheWrite += int64(num(mu["cacheCreationInputTokens"]))
+			u.CacheRead += int64(num(mu["cacheReadInputTokens"]))
+			u.Output += int64(num(mu["outputTokens"]))
 		}
 		setFinal(acc, int(n))
+		cost := acc.StreamTotalCostUSD
+		if acc.Pricing != nil {
+			if pc := acc.Pricing.CostUSD(u); pc > cost {
+				cost = pc
+			}
+		}
+		if cost > 0 {
+			setFinalCost(acc, cost)
+		}
 	} else if usage, ok := j["usage"].(object); ok {
 		setFinal(acc, snake(usage))
+		cost := acc.StreamTotalCostUSD
+		if acc.Pricing != nil {
+			if pc := acc.Pricing.CostUSD(snakeUsage(usage)); pc > cost {
+				cost = pc
+			}
+		}
+		if cost > 0 {
+			setFinalCost(acc, cost)
+		}
+	} else if acc.StreamTotalCostUSD > 0 {
+		setFinalCost(acc, acc.StreamTotalCostUSD)
 	}
 	subtype, hasSubtype := j["subtype"].(string)
 	if !isTrue(j["is_error"]) && (!hasSubtype || subtype == "success") {
@@ -459,9 +608,26 @@ func grokFeed(acc *Acc, line string) {
 	case j["type"] == "usage":
 		markProgress(acc)
 		acc.Live += snake(j["usage"])
+		acc.UsageEvents++
+		key := call
+		if !hasCall || key == "" {
+			key = fmt.Sprintf("usage-%d", acc.UsageEvents)
+		}
+		recordMessageCost(acc, key, snakeUsage(j["usage"]), j)
+		recordStreamTotal(acc, j)
 	case j["type"] == "end":
 		markProgress(acc)
 		setFinal(acc, snake(j["usage"]))
+		recordStreamTotal(acc, j)
+		cost := acc.StreamTotalCostUSD
+		if acc.Pricing != nil {
+			if pc := acc.Pricing.CostUSD(snakeUsage(j["usage"])); pc > cost {
+				cost = pc
+			}
+		}
+		if cost > 0 {
+			setFinalCost(acc, cost)
+		}
 		if s, ok := j["sessionId"].(string); ok {
 			acc.Session = s
 		}
@@ -636,6 +802,7 @@ func agyStep(acc *Acc, u object) {
 		// one count per step, however often its event repeats
 		acc.ByMessage[key] = agyUsage(usage)
 		sumLive(acc)
+		recordMessageCost(acc, key, snakeUsage(usage), u)
 	}
 }
 
@@ -643,8 +810,20 @@ func agyResult(acc *Acc, r object) {
 	if s := str(r["conversation_id"]); s != "" && acc.Session == "" {
 		acc.Session = s
 	}
+	recordStreamTotal(acc, r)
 	if n := agyUsage(r["usage"]); n > 0 {
 		setFinal(acc, n)
+		cost := acc.StreamTotalCostUSD
+		if acc.Pricing != nil {
+			if pc := acc.Pricing.CostUSD(snakeUsage(r["usage"])); pc > cost {
+				cost = pc
+			}
+		}
+		if cost > 0 {
+			setFinalCost(acc, cost)
+		}
+	} else if acc.StreamTotalCostUSD > 0 {
+		setFinalCost(acc, acc.StreamTotalCostUSD)
 	}
 	if r["status"] == "SUCCESS" {
 		markProgress(acc)
@@ -665,23 +844,23 @@ func withEffort(args []string, flag, effort string) []string {
 }
 
 var runtimes = map[string]Adapter{
-	"claude-cli": {CLI: "claude", Runtime: "claude-cli", Feed: claudeFeed, Argv: func(r Request) []string {
+	"claude-cli": {CLI: "claude", Runtime: "claude-cli", RequestCostMetered: true, Feed: claudeFeed, Argv: func(r Request) []string {
 		return withEffort([]string{"claude", "-p", r.Prompt, "--output-format", "stream-json", "--verbose",
 			"--model", r.Model, "--permission-mode", "bypassPermissions", "--permission-prompts", "none",
 			"--session-id", r.Session, "--settings", ClaudeSettings}, "--effort", r.Effort)
 	}},
-	"grok-cli": {CLI: "grok", Runtime: "grok-cli", Feed: grokFeed, Argv: func(r Request) []string {
+	"grok-cli": {CLI: "grok", Runtime: "grok-cli", RequestCostMetered: true, Feed: grokFeed, Argv: func(r Request) []string {
 		return withEffort([]string{"grok", "-p", r.Prompt, "--output-format", "streaming-json", "-m", r.Model,
 			"--always-approve", "--cwd", r.Cwd, "-s", r.Session}, "--reasoning-effort", r.Effort)
 	}},
-	"kimi-cli": {CLI: "kimi", Runtime: "kimi-cli", Feed: kimiFeed, Argv: func(r Request) []string {
+	"kimi-cli": {CLI: "kimi", Runtime: "kimi-cli", RequestCostMetered: false, Feed: kimiFeed, Argv: func(r Request) []string {
 		return []string{"kimi", "-p", r.Prompt, "--output-format", "stream-json", "-m", kimiModel(r.Model)}
 	}},
-	"agy-cli": {CLI: "agy", Runtime: "agy-cli", Feed: agyFeed, Argv: func(r Request) []string {
+	"agy-cli": {CLI: "agy", Runtime: "agy-cli", RequestCostMetered: true, Feed: agyFeed, Argv: func(r Request) []string {
 		return withEffort([]string{"agy", "-p", r.Prompt, "--output-format", "stream-json", "--model", r.Model,
 			"--dangerously-skip-permissions"}, "--effort", r.Effort)
 	}},
-	"cursor-cli": {CLI: "agent", Runtime: "cursor-cli", CallCapped: true, Feed: agentFeed, Argv: func(r Request) []string {
+	"cursor-cli": {CLI: "agent", Runtime: "cursor-cli", CallCapped: true, RequestCostMetered: false, Feed: agentFeed, Argv: func(r Request) []string {
 		model := r.Model
 		if r.Effort != "" {
 			model = fmt.Sprintf("%s[effort=%s]", r.Model, r.Effort)

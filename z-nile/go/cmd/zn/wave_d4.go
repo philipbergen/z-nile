@@ -1,6 +1,7 @@
 package main
 
 import (
+	cmdbudget "znile/internal/cmd/budget"
 	cmdproofcache "znile/internal/cmd/proofcache"
 	"znile/internal/cmd/settings"
 	cmdstaticcache "znile/internal/cmd/staticcache"
@@ -10,6 +11,7 @@ import (
 // proof receipts and its static checks' receipts. Like the gate's other commands they are exempt from the repository
 // guard and tell the live view nothing.
 var waveD4 = map[string]waveCommand{
+	"budget":       {run: cmdbudget.Run, readOnly: true},
 	"settings":     {run: settings.Run, readOnly: true},
 	"proof-cache":  {run: cmdproofcache.Run, readOnly: true},
 	"static-cache": {run: cmdstaticcache.Run, readOnly: true},

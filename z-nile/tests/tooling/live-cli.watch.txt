@@ -33,6 +33,10 @@ z-nile/go/internal/boundcmd/boundcmd.go
 z-nile/go/internal/boundcmd/hook.go
 z-nile/go/internal/boundcmd/markers.go
 z-nile/go/internal/boundcmd/split.go
+z-nile/go/internal/budget/config.go
+z-nile/go/internal/budget/eval.go
+z-nile/go/internal/budget/ledger.go
+z-nile/go/internal/budget/origin.go
 z-nile/go/internal/cmd/affected/affected.go
 z-nile/go/internal/cmd/approve/apply.go
 z-nile/go/internal/cmd/approve/approve.go
@@ -60,6 +64,7 @@ z-nile/go/internal/cmd/board/model.go
 z-nile/go/internal/cmd/board/read.go
 z-nile/go/internal/cmd/board/render.go
 z-nile/go/internal/cmd/board/stats.go
+z-nile/go/internal/cmd/budget/budget.go
 z-nile/go/internal/cmd/busy/busy.go
 z-nile/go/internal/cmd/capture/capture.go
 z-nile/go/internal/cmd/check/check.go
@@ -374,6 +379,7 @@ z-nile/go/internal/sigguard/sigguard.go
 z-nile/go/internal/slowtier/slowtier.go
 z-nile/go/internal/stageproof/approveland.go
 z-nile/go/internal/stageproof/stageproof.go
+z-nile/go/internal/statebus/budget.go
 z-nile/go/internal/statebus/bus.go
 z-nile/go/internal/statebus/codec.go
 z-nile/go/internal/statebus/sync.go

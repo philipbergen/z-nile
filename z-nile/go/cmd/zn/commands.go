@@ -7,6 +7,7 @@ var nativeGoCommands = []string{
 	"approve",
 	"audit",
 	"board",
+	"budget",
 	"busy",
 	"capture",
 	"check",

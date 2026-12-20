@@ -294,7 +294,17 @@ func seedBudgetRef(t *testing.T, repoDir, writer, tributary string, rows []strin
 	tribsTree := mktree(fmt.Sprintf("040000 tree %s\t%s\n", tribTree, tributary))
 	rootTree := mktree(fmt.Sprintf("040000 tree %s\ttributaries\n", tribsTree))
 
-	ct := exec.Command(gitBin(), "commit-tree", rootTree, "-m", "seed budget")
+	ctArgs := []string{"commit-tree", rootTree, "-m", "seed budget"}
+	if parentCmd := exec.Command(gitBin(), "rev-parse", "--verify", "--quiet", "refs/zn/state/budget"); true {
+		parentCmd.Dir = repoDir
+		parentCmd.Env = cleanBaseEnv()
+		if pOut, pErr := parentCmd.Output(); pErr == nil {
+			if parent := strings.TrimSpace(string(pOut)); parent != "" {
+				ctArgs = append(ctArgs, "-p", parent)
+			}
+		}
+	}
+	ct := exec.Command(gitBin(), ctArgs...)
 	ct.Dir = repoDir
 	ct.Env = append(cleanBaseEnv(),
 		"GIT_AUTHOR_NAME=Budget Tester", "GIT_AUTHOR_EMAIL=budget@example.invalid",
@@ -318,7 +328,7 @@ func currentMonthPeriod(now time.Time) string {
 func previousMonth(now time.Time) (string, string) {
 	u := now.UTC()
 	first := time.Date(u.Year(), u.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 0)
-	return fmt.Sprintf("%04d-%02d", first.Year(), first.Month()), first.Format("2006-01-02T12:00:00Z")
+	return fmt.Sprintf("%04d-%02d", first.Year(), first.Month()), first.Add(12 * time.Hour).Format(time.RFC3339)
 }
 
 func currentWeekPeriod(now time.Time) string {

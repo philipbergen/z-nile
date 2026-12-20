@@ -37,7 +37,7 @@ type Identity struct {
 	LockFile string
 }
 
-// RunOutcome is how a step ended: "ok", "failed", "quota", "cap", "cap-unknown", "stalled" or "stopped".
+// RunOutcome is how a step ended: "ok", "failed", "quota", "cap", "budget-cap", "cap-unknown", "stalled" or "stopped".
 type RunOutcome string
 
 // RunRequest is one supervised start of a model CLI.
@@ -48,9 +48,11 @@ type RunRequest struct {
 	Env              []string
 	Stdin            string
 	Adapter          Adapter
-	Cap              int // max_tokens: the running count past it ends the step
-	MaxCalls         int // a call-capped runtime's max_calls; 0 is none
-	MaxSeconds       int // its wall-time ceiling; 0 is none
+	Cap              int      // max_tokens: the running count past it ends the step
+	HardCapUSD       float64  // request-time USD hard cap; 0 is none
+	Pricing          *Pricing // optional per-token USD rates
+	MaxCalls         int      // a call-capped runtime's max_calls; 0 is none
+	MaxSeconds       int      // its wall-time ceiling; 0 is none
 	StallSeconds     int
 	ToolSeconds      int // the stall limit while a tool call runs
 	QuotaWaitSeconds int // 0 is QuotaWaitSeconds
@@ -66,6 +68,7 @@ type RunResult struct {
 	Outcome RunOutcome
 	Detail  string
 	Tokens  int
+	CostUSD float64
 	Final   *int
 	Session string
 	Wall    *float64
@@ -335,6 +338,8 @@ func (r *reader) limit(elapsed time.Duration, stopFile string) (RunOutcome, stri
 	switch {
 	case isFile(stopFile):
 		return "stopped", "stopped by ./zn dispatch stop"
+	case req.HardCapUSD > 0 && acc.LiveCostUSD >= req.HardCapUSD:
+		return "budget-cap", fmt.Sprintf("reached hard_cap_usd $%.4f at $%.4f", req.HardCapUSD, acc.LiveCostUSD)
 	case req.MaxCalls > 0 && acc.Unknown != "":
 		return "cap-unknown", "the call cap can't be trusted on this stream: " + acc.Unknown
 	case req.MaxCalls > 0 && acc.Calls > req.MaxCalls:
@@ -438,12 +443,14 @@ func Run(ctx context.Context, req RunRequest) RunResult {
 	if req.OnStart != nil {
 		req.OnStart(Identity{PGID: g.pgid, LockFile: lockFile})
 	}
-	r := &reader{req: &req, acc: NewAcc()}
+	acc := NewAcc()
+	acc.Pricing = req.Pricing
+	r := &reader{req: &req, acc: acc}
 	early, detail, exitOK := supervise(ctx, g, r, chunks, stopFile)
 	wall := time.Since(g.started).Seconds()
 	cpu := (cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()).Seconds()
 	readKimi(&req, r.acc)
-	res := RunResult{Tokens: Tokens(r.acc), Final: r.acc.Final, Session: r.acc.Session, Wall: &wall, CPU: &cpu}
+	res := RunResult{Tokens: Tokens(r.acc), CostUSD: CostUSD(r.acc), Final: r.acc.Final, Session: r.acc.Session, Wall: &wall, CPU: &cpu}
 	if early != "" {
 		res.Outcome, res.Detail = early, detail
 		return res
@@ -508,6 +515,15 @@ func supervise(ctx context.Context, g *group, r *reader, chunks <-chan chunk, st
 		select {
 		case c := <-chunks:
 			r.take(c)
+			if !c.stderr && r.req.HardCapUSD > 0 {
+				if early, detail := r.limit(elapsed, stopFile); early != "" {
+					if !swept {
+						g.kill()
+					}
+					drain(r, chunks)
+					return early, detail, false
+				}
+			}
 			continue
 		case err := <-exited:
 			// what the CLI left running goes with it; its streams end once nobody holds them any more

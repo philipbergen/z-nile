@@ -6,7 +6,9 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
+	"znile/internal/budget"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/livefacts"
@@ -654,6 +656,7 @@ func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Droppe
 	}
 	c.addCharts()
 	c.addStats()
+	c.addBudgets()
 	entries, problems := readProvenance(ctx, r.dir, r.env, c.provItems(), c.history != nil || spendutil.AtTop(ctx, r.dir, r.env))
 	for n := range c.m.Issues {
 		c.m.Issues[n].Provenance = entries[c.m.Issues[n].ID]
@@ -664,6 +667,37 @@ func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Droppe
 	c.m.Problems = append(r.problems, problems...)
 	slices.Sort(c.m.Problems)
 	return c.m, r.dropped, nil
+}
+
+// addBudgets populates Model.Budgets from origin/main:z-nile/budgets.toml and refs/zn/state/budget.
+// When z-nile/budgets.toml is absent, Model.Budgets stays nil so the field is omitted from board JSON.
+func (c *collector) addBudgets() {
+	cfg, err := budget.ReadOriginConfig(c.ctx, c.dir, c.env, "origin/main")
+	if err != nil {
+		c.problem("%s", err.Error())
+		return
+	}
+	if !cfg.Present || len(cfg.Tributaries) == 0 {
+		return
+	}
+	rows, lerr := budget.ReadLedger(c.ctx, c.dir, c.env, false)
+	if lerr != nil {
+		c.problem("budget ledger: %v", lerr)
+		return
+	}
+	now := time.Now().UTC()
+	out := make(map[string]budget.Status, len(cfg.Tributaries))
+	for name, tc := range cfg.Tributaries {
+		st, eerr := budget.Evaluate(tc, rows, now)
+		if eerr != nil {
+			c.problem("budget %s: %v", name, eerr)
+			continue
+		}
+		out[name] = st
+	}
+	if len(out) > 0 {
+		c.m.Budgets = out
+	}
 }
 
 // trackerModel returns what the live facts read of the model.

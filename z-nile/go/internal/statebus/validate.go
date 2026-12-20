@@ -92,6 +92,25 @@ func ValidateChannelTree(ch Channel, entries map[string][]byte) error {
 			if _, err := MergeSpendTSV("", string(raw)); err != nil {
 				return fmt.Errorf("channel spend: %s: %w", p, err)
 			}
+		case ChannelBudget:
+			if len(parts) != 3 || parts[0] != "tributaries" || !strings.HasSuffix(parts[2], ".tsv") {
+				return fmt.Errorf("channel budget: unexpected path %q (expected tributaries/<tributary>/<writer>.tsv)", p)
+			}
+			trib := parts[1]
+			if !ValidTributaryName(trib) {
+				return fmt.Errorf("channel budget: invalid tributary name %q in %q", trib, p)
+			}
+			writer := strings.TrimSuffix(parts[2], ".tsv")
+			if strings.HasSuffix(strings.ToLower(writer), ".tsv") {
+				return fmt.Errorf("channel budget: double .tsv extension refused in %q", p)
+			}
+			canon, err := CanonicalWriterKey(writer)
+			if err != nil || canon != writer {
+				return fmt.Errorf("channel budget: invalid writer filename %q in %q", parts[2], p)
+			}
+			if _, err := MergeBudgetTSV(trib, "", string(raw)); err != nil {
+				return fmt.Errorf("channel budget: %s: %w", p, err)
+			}
 		}
 	}
 	return nil
@@ -101,7 +120,7 @@ func ValidateChannelTree(ch Channel, entries map[string][]byte) error {
 func ValidateCommit(ctx context.Context, dir string, env []string, ref, oldSHA, newSHA string) error {
 	ch, ok := ParseChannelRef(ref)
 	if !ok {
-		return fmt.Errorf("ref %q is not an allowed operational state bus ref (refs/zn/state/{status,claims,heartbeats,spend})", ref)
+		return fmt.Errorf("ref %q is not an allowed operational state bus ref (refs/zn/state/{status,claims,heartbeats,spend,budget})", ref)
 	}
 	if !ValidHexOID(newSHA) {
 		return fmt.Errorf("ref %s: invalid new commit oid %q", ref, newSHA)

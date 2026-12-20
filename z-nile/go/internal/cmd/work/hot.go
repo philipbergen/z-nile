@@ -488,5 +488,6 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 
 	in.ClaimOf = r.rememberedRaft
 	in.KeeperProblem = r.keeperProblem
+	applyBudgetBlocks(ctx, env, &in)
 	return in, true
 }

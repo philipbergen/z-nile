@@ -11,7 +11,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
+	"znile/internal/budget"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
@@ -1167,7 +1169,75 @@ func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error
 	in.ClaimOf = r.rememberedRaft
 	in.Session = guardutil.SessionID(env.RepoRoot, guardutil.EnvMap(env.Environ))
 	in.Carriers, err = Carriers(r.mainRoot)
+	applyBudgetBlocks(ctx, env, &in)
 	return in, err
+}
+
+func applyBudgetBlocks(ctx context.Context, env guardutil.Env, in *Input) {
+	cfg, err := budget.ReadOriginConfig(ctx, env.RepoRoot, env.Environ, originMain)
+	if err != nil {
+		msg := "budget config error: " + err.Error()
+		for i := range in.Rafts {
+			if in.Rafts[i].Where == "backlog" {
+				in.Rafts[i].BudgetWhy = msg
+			}
+		}
+		for i := range in.Issues {
+			if in.Issues[i].Raft == "" && in.Issues[i].Status != "closed" && in.Issues[i].Status != "active" {
+				in.Issues[i].BudgetWhy = msg
+			}
+		}
+		return
+	}
+	if !cfg.Present {
+		return
+	}
+	rows, lerr := budget.ReadLedger(ctx, env.RepoRoot, env.Environ, false)
+	if lerr != nil {
+		msg := "budget ledger error: " + lerr.Error() + " (origin/main:" + budget.ConfigPath + ")"
+		for i := range in.Rafts {
+			if in.Rafts[i].Where == "backlog" {
+				in.Rafts[i].BudgetWhy = msg
+			}
+		}
+		for i := range in.Issues {
+			if in.Issues[i].Raft == "" && in.Issues[i].Status != "closed" && in.Issues[i].Status != "active" {
+				in.Issues[i].BudgetWhy = msg
+			}
+		}
+		return
+	}
+	now := time.Now().UTC()
+	issueTrib := make(map[string]string, len(in.Issues))
+	for i := range in.Issues {
+		t := in.Issues[i].Tributary
+		if t == "" {
+			t = "unsorted"
+		}
+		issueTrib[in.Issues[i].ID] = t
+		if in.Issues[i].Raft == "" && in.Issues[i].Status != "closed" && in.Issues[i].Status != "active" {
+			if blocked, reason, _ := budget.CheckStart(cfg, rows, []string{t}, now); blocked {
+				in.Issues[i].BudgetWhy = "budget wall: " + reason
+			}
+		}
+	}
+	for i := range in.Rafts {
+		if in.Rafts[i].Where != "backlog" {
+			continue
+		}
+		primary := in.Rafts[i].Tributary
+		if primary == "" {
+			primary = "unsorted"
+		}
+		var memberTribs []string
+		for _, mid := range in.Rafts[i].Issues {
+			memberTribs = append(memberTribs, issueTrib[mid])
+		}
+		themes := query.TributaryThemesOf(primary, memberTribs)
+		if blocked, reason, _ := budget.CheckStart(cfg, rows, themes, now); blocked {
+			in.Rafts[i].BudgetWhy = "budget wall: " + reason
+		}
+	}
 }
 
 // deadSingle says whether a single raft was emptied by a raise: nothing offers or fixes it. One with another problem stays visible.

@@ -66,6 +66,7 @@ func encode(v any) ([]byte, error) {
 // Attempt is one try of a step.
 type Attempt struct {
 	CLI     string   `json:"cli"`
+	CostUSD float64  `json:"cost_usd,omitempty"`
 	CPU     *float64 `json:"cpu,omitempty"`
 	Detail  string   `json:"detail"`
 	Minutes float64  `json:"minutes"`
