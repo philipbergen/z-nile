@@ -228,8 +228,9 @@ const (
 
 // vetResult classifies a main/checkout verification outcome.
 type vetResult struct {
-	Kind   vetKind
-	Detail string
+	Kind      vetKind
+	Detail    string
+	pausedSHA string
 }
 
 func (r vetResult) outcome() string {
@@ -269,6 +270,59 @@ func vetLabel(k vetKind) string {
 	}
 }
 
+// acceptMainCommit says whether sha may land on main despite not being plain tracker state.
+func (d *dispatcher) acceptMainCommit(sha string) bool {
+	if d.guard.brokerPushed[sha] {
+		return true
+	}
+	if ok, _ := trackerstate.VetBindCommit(d.inMain, sha, d.registryAt); ok {
+		return true
+	}
+	if ok, _ := trackerstate.VetWatchNetCommit(d.inMain, sha, d.registryAt); ok {
+		return true
+	}
+	if parent, ok := d.inMain("rev-parse", "--verify", "-q", sha+"^1"); ok {
+		if roots, ok := d.rootsAt(parent); ok {
+			if id, ok := trackerstate.IsValidStagedPrep(d.inMain, parent, sha, roots); ok && id != d.guard.target {
+				return true // another item's prep or re-prep, landed by its own run's broker or its person
+			}
+		}
+		if id, affected, ok := trackerstate.IsValidStagedRaft(d.inMain, parent, sha, d.registryAt); ok &&
+			id != d.guard.target && !slices.Contains(affected, d.guard.target) {
+			return true // another raft's staged landing, not touching this run's target
+		}
+	}
+	return d.prMerged(sha)
+}
+
+// vetSingleCommit says whether sha alone is tracker state or accepted by acceptMainCommit.
+func (d *dispatcher) vetSingleCommit(sha string) bool {
+	base, registry := trackerstate.EmptyTree, sha
+	if parent, ok := d.inMain("rev-parse", "--verify", "-q", sha+"^1"); ok {
+		base, registry = parent, parent
+	}
+	opts := trackerstate.Options{Sequestered: true, Allow: trackerstate.IsWatchPassed}
+	if roots, ok := d.rootsAt(registry); ok {
+		if trackerstate.Check(d.inMain, base, sha, roots, opts) == "" {
+			return true
+		}
+	}
+	return d.acceptMainCommit(sha)
+}
+
+// legitFastForwardPastPause says whether HEAD fast-forwarded along origin/main's first-parent line
+// to a vetted commit strictly ahead of the commit that paused vetMainResult.
+func (d *dispatcher) legitFastForwardPastPause(before, after string, res vetResult) bool {
+	if res.Kind != vetPausedMain || res.pausedSHA == "" || d.guard.fresh == "" || !d.isAncestor(before, after) {
+		return false
+	}
+	list, ok := d.git(d.main, "rev-list", "--first-parent", res.pausedSHA+".."+d.guard.fresh)
+	if !ok || !slices.Contains(strings.Fields(list), after) {
+		return false
+	}
+	return d.vetSingleCommit(after)
+}
+
 // vetMainResult checks main forward commit-by-commit, advancing d.guard.mark across vetted prefix commits.
 func (d *dispatcher) vetMainResult() (vetResult, error) {
 	fresh, err := d.freshMain()
@@ -292,23 +346,6 @@ func (d *dispatcher) vetMainResult() (vetResult, error) {
 			return vetResult{Kind: vetTripwire, Detail: why}, nil
 		}
 		opts := trackerstate.Options{Sequestered: true, Allow: trackerstate.IsWatchPassed}
-		pass := func(sha string) bool {
-			if d.guard.brokerPushed[sha] {
-				return true
-			}
-			if ok, _ := trackerstate.VetBindCommit(d.inMain, sha, d.registryAt); ok {
-				return true
-			}
-			if ok, _ := trackerstate.VetWatchNetCommit(d.inMain, sha, d.registryAt); ok {
-				return true
-			}
-			if roots, ok := d.rootsAt(sha + "^"); ok {
-				if id, ok := trackerstate.IsValidDraftToReadyPrep(d.inMain, sha+"^", sha, roots); ok && id != d.guard.target {
-					return true // another item's prep, landed by its own run's broker or its person
-				}
-			}
-			return d.prMerged(sha)
-		}
 		list, ok := d.git(d.main, "rev-list", "--reverse", "--first-parent", mark+".."+fresh)
 		if !ok {
 			return vetResult{
@@ -318,10 +355,11 @@ func (d *dispatcher) vetMainResult() (vetResult, error) {
 		}
 		prev := mark
 		for _, sha := range strings.Fields(list) {
-			if why := trackerstate.CheckEach(d.inMain, prev, sha, d.rootsAt, opts, pass); why != "" {
+			if why := trackerstate.CheckEach(d.inMain, prev, sha, d.rootsAt, opts, d.acceptMainCommit); why != "" {
 				return vetResult{
-					Kind:   vetPausedMain,
-					Detail: fmt.Sprintf("main has %s, which arrived during this run and is not tracker state, a verified watch-net or bind commit, or a pull request's merge into main", why),
+					Kind:      vetPausedMain,
+					Detail:    fmt.Sprintf("main has %s, which arrived during this run and is not tracker state, a verified watch-net or bind commit, or a pull request's merge into main", why),
+					pausedSHA: sha,
 				}, nil
 			}
 			d.guard.mark = sha
@@ -390,6 +428,9 @@ func (d *dispatcher) tripwire(before snapshot) (vetResult, error) {
 		return vetResult{}, err
 	}
 	if after.head != before.head && (d.guard.mark == "" || !(d.isAncestor(before.head, after.head) && d.isAncestor(after.head, d.guard.mark))) {
+		if d.legitFastForwardPastPause(before.head, after.head, res) {
+			return res, nil
+		}
 		return vetResult{Kind: vetTripwire, Detail: fmt.Sprintf("the main checkout's HEAD moved from %s to %s, off origin's main", before.head, after.head)}, nil
 	}
 	if res.Kind != vetOK {

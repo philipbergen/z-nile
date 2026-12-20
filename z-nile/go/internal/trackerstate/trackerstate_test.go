@@ -3,6 +3,8 @@ package trackerstate
 import (
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -245,5 +247,131 @@ func TestCheckEach(t *testing.T) {
 	}
 	if why := CheckEach(git, "x", "y", rootsAt, Options{}, nil); why != "could not list x..y" {
 		t.Errorf("no history: %q", why)
+	}
+}
+
+func TestIsValidStagedPrepEdgeCases(t *testing.T) {
+	t.Parallel()
+	r := d719UnitRepo(t)
+	baseRoots := []string{".trackers/z-nile"}
+	doc := func(id, design, status, body string) string {
+		return "---\nid: " + id + "\ntype: chore\ntitle: Item " + id + "\nslug: item-" + id +
+			"\nraft: \ndepends_on: []\nemergent: false\ndesign: " + design +
+			"\ncreated: 2026-12-20\nidea: challenged\nrisk: normal\nstatus: " + status +
+			"\n---\n\n# " + id + "\n\n" + body + "\n"
+	}
+	base := r.commit("", "seed", map[string]string{
+		".trackers/z-nile/issues/c0200/c0200.md":        doc("c0200", "ready", "prepared-a-b-c", "v1"),
+		".trackers/z-nile/issues/c0200/check.sh":        "#!/usr/bin/env bash\nfinish\n",
+		".trackers/z-nile/issues/c0200/notes.md":        "notes\n",
+		".trackers/z-nile/issues/c0201/c0201.md":        doc("c0201", "draft", "new-a-b-c", "draft"),
+		".trackers/z-nile/issues/c0201/notes.md":        "notes\n",
+		".trackers/z-nile/issues/c0202/c0202.md":        doc("c0202", "ready", "closed", "closed"),
+		".trackers/z-nile/issues/active/c0203/c0203.md": doc("c0203", "ready", "active-a-b-c", "active"),
+		".trackers/z-nile/issues/c0204/c0204.md":        doc("c0204", "draft", "closed-amber-walrus-copper", "closed draft"),
+	}, map[string]int{".trackers/z-nile/issues/c0200/check.sh": 0o755})
+
+	// Symbolic parent (sha+"^") works.
+	reprep := r.commit(base, "tracker: prep c0200", map[string]string{
+		".trackers/z-nile/issues/c0200/c0200.md":  doc("c0200", "ready", "prepared-a-b-c", "v2"),
+		".trackers/z-nile/issues/c0200/helper.sh": "#!/usr/bin/env bash\necho ok\n",
+	}, map[string]int{".trackers/z-nile/issues/c0200/helper.sh": 0o755})
+	if id, ok := IsValidStagedPrep(r.git, reprep+"^", reprep, baseRoots); !ok || id != "c0200" {
+		t.Fatalf("symbolic parent = (%q, %v), want (c0200, true)", id, ok)
+	}
+
+	// Unrelated parent SHA is rejected.
+	other := r.commit(base, "other branch", map[string]string{
+		".trackers/z-nile/issues/c0201/notes.md": "other\n",
+	}, nil)
+	if id, ok := IsValidStagedPrep(r.git, other, reprep, baseRoots); ok {
+		t.Fatalf("unrelated parent accepted as %q", id)
+	}
+
+	// Case collision on added path is rejected.
+	caseCollide := r.commitCaseCollision(base, "tracker: prep c0200", ".trackers/z-nile/issues/c0200/Notes.md", "collision\n", map[string]string{
+		".trackers/z-nile/issues/c0200/c0200.md": doc("c0200", "ready", "prepared-a-b-c", "v3"),
+	})
+	if id, ok := IsValidStagedPrep(r.git, base, caseCollide, baseRoots); ok {
+		t.Fatalf("case collision accepted as %q", id)
+	}
+
+	// Sequestered name in another case is rejected.
+	seqCase := r.commitCaseCollision(base, "tracker: prep c0200", ".trackers/z-nile/issues/c0200/CHECK.SH", "#!/usr/bin/env bash\nfinish\n", map[string]string{
+		".trackers/z-nile/issues/c0200/c0200.md": doc("c0200", "ready", "prepared-a-b-c", "v4"),
+	})
+	if id, ok := IsValidStagedPrep(r.git, base, seqCase, baseRoots); ok {
+		t.Fatalf("sequestered case trick accepted as %q", id)
+	}
+
+	// Status literally "closed" on parent is rejected.
+	closedParent := r.commit(base, "tracker: prep c0202", map[string]string{
+		".trackers/z-nile/issues/c0202/c0202.md": doc("c0202", "ready", "prepared-a-b-c", "reopen"),
+	}, nil)
+	if id, ok := IsValidStagedPrep(r.git, base, closedParent, baseRoots); ok {
+		t.Fatalf("closed parent accepted as %q", id)
+	}
+
+	// Active (non-backlog) issue is rejected.
+	activeEdit := r.commit(base, "tracker: prep c0203", map[string]string{
+		".trackers/z-nile/issues/active/c0203/c0203.md": doc("c0203", "ready", "prepared-a-b-c", "bad"),
+	}, nil)
+	if id, ok := IsValidStagedPrep(r.git, base, activeEdit, baseRoots); ok {
+		t.Fatalf("active issue accepted as %q", id)
+	}
+
+	// Deleting document is rejected.
+	delDoc := r.commit(base, "tracker: prep c0200", nil, nil, ".trackers/z-nile/issues/c0200/c0200.md")
+	if id, ok := IsValidStagedPrep(r.git, base, delDoc, baseRoots); ok {
+		t.Fatalf("deleted doc accepted as %q", id)
+	}
+
+	// F1 regression: design: draft parents must still pass every structural and non-closed guard.
+	validDraft := r.commit(base, "arbitrary draft subject", map[string]string{
+		".trackers/z-nile/issues/c0201/c0201.md": doc("c0201", "ready", "prepared-a-b-c", "ready"),
+	}, nil)
+	if id, ok := IsValidStagedPrep(r.git, base, validDraft, baseRoots); !ok || id != "c0201" {
+		t.Fatalf("valid draft->ready with arbitrary subject = (%q, %v), want (c0201, true)", id, ok)
+	}
+	closedDraft := r.commit(base, "tracker: prep c0204", map[string]string{
+		".trackers/z-nile/issues/c0204/c0204.md": doc("c0204", "ready", "prepared-a-b-c", "reopen"),
+	}, nil)
+	if id, ok := IsValidStagedPrep(r.git, base, closedDraft, baseRoots); ok {
+		t.Fatalf("draft+closed-* parent accepted as %q", id)
+	}
+	sideDraft := r.commit(base, "side draft", map[string]string{
+		".trackers/z-nile/issues/c0201/notes.md": "side\n",
+	}, nil)
+	r.must("checkout", "-q", "--detach", base)
+	r.must("merge", "-q", "--no-ff", "--no-commit", sideDraft)
+	if err := os.WriteFile(filepath.Join(r.dir, ".trackers/z-nile/issues/c0201/c0201.md"), []byte(doc("c0201", "ready", "prepared-a-b-c", "merge")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.must("add", "-A")
+	r.must("commit", "-q", "-m", "tracker: prep c0201")
+	if id, ok := IsValidStagedPrep(r.git, base, r.must("rev-parse", "HEAD"), baseRoots); ok {
+		t.Fatalf("2-parent merge on draft->ready accepted as %q", id)
+	}
+	if id, ok := IsValidStagedPrep(r.git, other, validDraft, baseRoots); ok {
+		t.Fatalf("unrelated parent on draft->ready accepted as %q", id)
+	}
+	execDraft := r.commit(base, "tracker: prep c0201", map[string]string{
+		".trackers/z-nile/issues/c0201/c0201.md":          doc("c0201", "ready", "prepared-a-b-c", "exec"),
+		".trackers/z-nile/issues/c0201/acceptance/x.luau": "--!strict\n",
+	}, map[string]int{".trackers/z-nile/issues/c0201/acceptance/x.luau": 0o755})
+	if id, ok := IsValidStagedPrep(r.git, base, execDraft, baseRoots); ok {
+		t.Fatalf("100755 non-.sh on draft->ready accepted as %q", id)
+	}
+	caseDraft := r.commitCaseCollision(base, "tracker: prep c0201", ".trackers/z-nile/issues/c0201/Notes.md", "collide\n", map[string]string{
+		".trackers/z-nile/issues/c0201/c0201.md": doc("c0201", "ready", "prepared-a-b-c", "case"),
+	})
+	if id, ok := IsValidStagedPrep(r.git, base, caseDraft, baseRoots); ok {
+		t.Fatalf("case collision on draft->ready accepted as %q", id)
+	}
+	seqDraft := r.commitCaseCollision(base, "tracker: prep c0201", ".trackers/z-nile/issues/c0201/CHECK.SH", "#!/usr/bin/env bash\nfinish\n", map[string]string{
+		".trackers/z-nile/issues/c0201/c0201.md": doc("c0201", "ready", "prepared-a-b-c", "seqcase"),
+	})
+	if id, ok := IsValidStagedPrep(r.git, base, seqDraft, baseRoots); ok {
+		t.Fatalf("sequestered case trick on draft->ready accepted as %q", id)
 	}
 }

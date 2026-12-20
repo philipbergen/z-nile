@@ -621,3 +621,133 @@ func TestVetMainResultAcceptsLiveWatchMapMissChoreAndBrokerRefuses(t *testing.T)
 		t.Fatalf("vetMainResult(live watch-map-miss) = (%+v, %v), want vetOK", res, err)
 	}
 }
+
+func TestStagedRePrepAndRaftAndFastForwardPastPause(t *testing.T) {
+	t.Parallel()
+	prepDoc := func(id, design, status, raft, body string) string {
+		return "---\nid: " + id + "\ntype: chore\ntitle: Item " + id + "\nslug: item-" + id + "\nraft: " + raft +
+			"\ndepends_on: []\nemergent: false\ndesign: " + design + "\ncreated: 2026-12-20\nidea: challenged\nrisk: normal\nstatus: " + status +
+			"\n---\n\n# " + id + "\n\n" + body + "\n"
+	}
+	raftDoc := func(id, design, status, issues string) string {
+		return "---\nid: " + id + "\ntype: chore\ntitle: Raft " + id + "\nslug: raft-" + id + "\nsingle: false\nissues: [" + issues +
+			"]\ntributary: demo\ndesign: " + design + "\ncreated: 2026-12-20\nstatus: " + status +
+			"\n---\n\n# " + id + "\n\n## Theme\nOne.\n\n## Order & dependencies\n1. first\n"
+	}
+	r := newRig(t, map[string]string{
+		"z-nile/templates/raft/check.sh":  raftTmpl,
+		items + "c0010/c0010.md":          prepDoc("c0010", "ready", "prepared-a-b-c", "", "target"),
+		items + "c0010/check.sh":          "#!/usr/bin/env bash\nfinish\n",
+		items + "c0010/acceptance/a.luau": "--!strict\nreturn 1\n",
+		items + "c0011/c0011.md":          prepDoc("c0011", "ready", "prepared-d-e-f", "", "other"),
+		items + "c0011/check.sh":          "#!/usr/bin/env bash\nfinish\n",
+		items + "c0011/acceptance/a.luau": "--!strict\nreturn 1\n",
+		rafts + "R0020/R0020.md":          raftDoc("R0020", "draft", "preparing-g-h-i", ""),
+		rafts + "R0020/check.sh":          raftCheckR20,
+	})
+	pushMsg := func(msg string, files map[string]string, modes map[string]os.FileMode) string {
+		t.Helper()
+		r.git(r.other, "fetch", "-q", "origin", "main")
+		r.git(r.other, "checkout", "-q", "-B", "d0719-unit", "FETCH_HEAD")
+		for rel, content := range files {
+			full := filepath.Join(r.other, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mode := os.FileMode(0o644)
+			if m, ok := modes[rel]; ok {
+				mode = m
+			}
+			if err := os.WriteFile(full, []byte(content), mode); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(full, mode); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.git(r.other, "add", "-A")
+		r.git(r.other, "commit", "-q", "-m", msg)
+		r.git(r.other, "push", "-q", "origin", "HEAD:main")
+		return r.git(r.other, "rev-parse", "HEAD")
+	}
+
+	// Concurrent staged re-prep and staged raft for another item pass vetMainResult.
+	d := r.dispatcher()
+	d.guard.target = "c0010"
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("initial = (%+v, %v)", res, err)
+	}
+	pushMsg("tracker: prep c0011", map[string]string{
+		items + "c0011/c0011.md":          prepDoc("c0011", "ready", "prepared-d-e-f", "", "other v2"),
+		items + "c0011/acceptance/a.luau": "--!strict\nreturn 2\n",
+	}, nil)
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("re-prep c0011 = (%+v, %v), want vetOK", res, err)
+	}
+	pushMsg("tracker: raft R0020", map[string]string{
+		rafts + "R0020/R0020.md":                 raftDoc("R0020", "ready", "prepared-g-h-i", "c0011"),
+		rafts + "R0020/check.sh":                 "#!/usr/bin/env bash\n# R0020 of z-nile\ncheck \"RC0: the layers pass\" true\ncheck \"RC1: ok\" true\nfinish\n",
+		rafts + "R0020/acceptance/rc1.spec.luau": "--!strict\n",
+		items + "c0011/c0011.md":                 prepDoc("c0011", "ready", "prepared-d-e-f", "R0020", "other v2"),
+		items + "c0011/provenance.md":            "# Provenance: c0011\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-12-20 06:00 | rafted | agent:test effort high | raft=R0020 |\n",
+	}, map[string]os.FileMode{rafts + "R0020/check.sh": 0o755})
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("raft R0020 = (%+v, %v), want vetOK", res, err)
+	}
+
+	// Fast-forward past paused commit to a vetted commit returns vetPausedMain with mark unchanged.
+	r.git(r.main, "pull", "-q", "--ff-only")
+	before := d.snapshot()
+	paused := pushMsg("unverified", map[string]string{"demo/src/bad.luau": "return 9\n"}, nil)
+	pushMsg("tracker: note", map[string]string{items + "c0011/notes.md": "ok\n"}, nil)
+	r.git(r.main, "pull", "-q", "--ff-only")
+	res, err := d.tripwire(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Kind != vetPausedMain || res.pausedSHA != paused || d.guard.mark != before.head {
+		t.Fatalf("tripwire = %+v (mark=%s), want vetPausedMain at %s with mark=%s", res, d.guard.mark, paused, before.head)
+	}
+
+	// Side-branch vetted commit merged as second parent past pausedSHA is NOT on --first-parent: must return vetTripwire.
+	r.git(r.main, "pull", "-q", "--ff-only")
+	dSide := r.dispatcher()
+	if res, err := dSide.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("dSide initial = (%+v, %v)", res, err)
+	}
+	beforeSide := dSide.snapshot()
+	pausedSide := pushMsg("unverified side base", map[string]string{"demo/src/bad2.luau": "return 10\n"}, nil)
+	r.git(r.other, "checkout", "-q", "-B", "side-branch", pausedSide)
+	r.write(filepath.Join(r.other, items+"c0011/side.md"), "side tracker\n")
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "tracker: side")
+	sideCommit := r.git(r.other, "rev-parse", "HEAD")
+	r.git(r.other, "checkout", "-q", "-B", "main-next", pausedSide)
+	r.write(filepath.Join(r.other, items+"c0011/main-next.md"), "main tracker\n")
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "tracker: main next")
+	r.git(r.other, "merge", "-q", "--no-ff", "-m", "merge side", sideCommit)
+	r.git(r.other, "push", "-q", "origin", "HEAD:main")
+	r.git(r.main, "fetch", "-q", "origin", sideCommit)
+	r.git(r.main, "checkout", "-q", "--detach", sideCommit)
+	if res, err := dSide.tripwire(beforeSide); err != nil || res.Kind != vetTripwire {
+		t.Fatalf("side-branch second-parent HEAD = (%+v, %v), want vetTripwire", res, err)
+	}
+	r.git(r.main, "checkout", "-q", "main")
+	r.git(r.main, "pull", "-q", "--ff-only")
+
+	// Offline origin with local forward HEAD still returns vetTripwire.
+	offline := r.origin + ".offline"
+	if err := os.Rename(r.origin, offline); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Rename(offline, r.origin) }()
+	dOff := r.dispatcher()
+	beforeOff := dOff.snapshot()
+	r.write(filepath.Join(r.main, "demo/src/local.luau"), "return 1\n")
+	r.git(r.main, "add", "-A")
+	r.git(r.main, "commit", "-qm", "local while offline")
+	if res, err := dOff.tripwire(beforeOff); err != nil || res.Kind != vetTripwire {
+		t.Fatalf("offline local HEAD = (%+v, %v), want vetTripwire", res, err)
+	}
+}
