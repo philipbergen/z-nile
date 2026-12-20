@@ -1,0 +1,42 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 02:17	1 spec	0	0	test			8.075	3.352		8.075	tokens,ai
+2026-12-20 02:18	1 spec	0	0	test			9.193	3.486		9.193	tokens,ai
+2026-12-20 02:18	1 spec	0	0	test			7.472	3.631		7.472	tokens,ai
+2026-12-20 02:18	1 spec	0	0	test			5.616	3.415		5.616	tokens,ai
+2026-12-20 02:18	1 spec	0	0	test			6.285	3.300		6.285	tokens,ai
+2026-12-20 02:19	1 spec	0	0	test			6.996	3.482		6.996	tokens,ai
+2026-12-20 02:19	1 spec	0	0	test			5.970	3.780		5.970	tokens,ai
+2026-12-20 02:19	1 spec	0	0	test			5.322	3.536		5.322	tokens,ai
+2026-12-20 02:19	1 spec	0	0	test			5.360	3.483		5.360	tokens,ai
+2026-12-20 02:19	1 spec	0	0	test			5.590	3.524		5.590	tokens,ai
+2026-12-20 02:19	1 spec	0	0	test			6.052	3.347		6.052	tokens,ai
+2026-12-20 02:19	1 spec	0	0	test			4.547	3.290		4.547	tokens,ai
+2026-12-20 02:19	affected	0	0	test			6.914	4.416		6.914	tokens,ai
+2026-12-20 02:22	affected	0	0	test			147.858	25.292		147.858	tokens,ai
+2026-12-20 02:22	f0214: implement boost, golden apples, and crumbs	456	45	build							tokens,wall,cpu,ai
+2026-12-20 02:22	1 spec	0	0	test			2.905	2.156		2.905	tokens,ai
+2026-12-20 02:23	1 spec	0	0	test			2.265	1.759		2.265	tokens,ai
+2026-12-20 02:23	1 spec	0	0	test			2.507	1.899		2.507	tokens,ai
+2026-12-20 02:23	1 spec	0	0	test			2.346	1.802		2.346	tokens,ai
+2026-12-20 02:23	static	0	0	test			3.725	2.270		3.725	tokens,ai
+2026-12-20 02:23	1 spec	0	0	test			28.069	5.151		28.069	tokens,ai
+2026-12-20 02:24	1 spec	0	0	test			28.949	4.958		28.949	tokens,ai
+2026-12-20 02:24	1 spec	0	0	test			20.904	5.072		20.904	tokens,ai
+2026-12-20 02:25	1 spec	0	0	test			70.125	5.670		70.125	tokens,ai
+2026-12-20 02:26	1 spec	0	0	test			13.143	5.780		13.143	tokens,ai
+2026-12-20 02:26	12 specs	0	0	test			8.973	4.571		8.973	tokens,ai
+2026-12-20 02:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 02:27	affected	0	0	test			36.619	30.061		36.619	tokens,ai
+2026-12-20 02:27	1 spec	0	0	test			4.083	3.202		4.083	tokens,ai
+2026-12-20 02:27	1 spec	0	0	test			5.915	4.280		5.915	tokens,ai
+2026-12-20 02:29	1 spec	0	0	test			5.664	3.275		5.664	tokens,ai
+2026-12-20 02:29	1 spec	0	0	test			3.720	2.769		3.720	tokens,ai
+2026-12-20 02:29	affected	0	0	test			4.750	4.187		4.750	tokens,ai
+2026-12-20 02:29	1 spec	0	0	test			3.296	2.523		3.296	tokens,ai
+2026-12-20 02:29	1 spec	0	0	test			3.385	2.448		3.385	tokens,ai
+2026-12-20 02:29	1 spec	0	0	test			3.250	2.487		3.250	tokens,ai
+2026-12-20 02:29	1 spec	0	0	test			0.847	0.811		0.847	tokens,ai
+2026-12-20 02:30	2 specs	0	0	test			16.279	3.912		16.279	tokens,ai
+2026-12-20 02:32	R0367: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-20 02:57	affected	0	0	test			87.263	20.661		87.263	tokens,ai
+2026-12-20 02:57	R0367: bind f0214	456	45	deliver	6774151	gemini-helium-medium					wall,cpu,ai
