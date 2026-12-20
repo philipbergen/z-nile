@@ -91,6 +91,7 @@ z-nile/go/internal/cmd/audit/audit.go
 z-nile/go/internal/cmd/audit/audit_test.go
 z-nile/go/internal/cmd/audit/provenance.go
 z-nile/go/internal/cmd/audit/rework.go
+z-nile/go/internal/cmd/audit/tree_test.go
 z-nile/go/internal/cmd/board/board.go
 z-nile/go/internal/cmd/board/board_test.go
 z-nile/go/internal/cmd/board/boardprov.go
@@ -348,6 +349,7 @@ z-nile/go/internal/cmd/stack/stack.go
 z-nile/go/internal/cmd/stack/stack_test.go
 z-nile/go/internal/cmd/stage/stage.go
 z-nile/go/internal/cmd/stagegate/stagegate.go
+z-nile/go/internal/cmd/stagegate/stagegate_test.go
 z-nile/go/internal/cmd/start/guards_test.go
 z-nile/go/internal/cmd/start/start.go
 z-nile/go/internal/cmd/start/start_test.go
@@ -442,6 +444,7 @@ z-nile/go/internal/gittest/main_test.go
 z-nile/go/internal/gittest/template.go
 z-nile/go/internal/gittest/template_test.go
 z-nile/go/internal/gitx/batch.go
+z-nile/go/internal/gitx/batch_oids_test.go
 z-nile/go/internal/gitx/darwingit.go
 z-nile/go/internal/gitx/env_test.go
 z-nile/go/internal/gitx/export_test.go
@@ -868,6 +871,7 @@ z-nile/tests/acceptance/c0644/template_behavior_test.go
 z-nile/tests/acceptance/c0648/owner_test.go
 z-nile/tests/acceptance/c0648/places_test.go
 z-nile/tests/acceptance/c0697/sync_test.go
+z-nile/tests/acceptance/c0702/c0702_test.go
 z-nile/tests/acceptance/f0480/znlib.luau
 z-nile/tests/acceptance/f0483/setup-ui.node.js
 z-nile/tests/acceptance/f0486/znlib.luau
