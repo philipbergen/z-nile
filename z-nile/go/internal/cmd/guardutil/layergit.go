@@ -13,6 +13,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/gitx"
+	"znile/internal/stageproof"
 	"znile/internal/store"
 )
 
@@ -399,7 +400,7 @@ func IsPostFinishPath(path, raftID string) bool {
 	if idx := strings.Index(path, raftPrefix); idx >= 0 {
 		name := path[idx+len(raftPrefix):]
 		if !strings.Contains(name, "/") {
-			if name == "trace.md" || name == "spend.md" || name == raftID+".md" || postReviewRe.MatchString(name) {
+			if name == "trace.md" || name == "spend.md" || name == "staged.md" || name == raftID+".md" || postReviewRe.MatchString(name) {
 				return true
 			}
 		}
@@ -411,6 +412,45 @@ func IsPostFinishPath(path, raftID string) bool {
 		return true
 	}
 	return false
+}
+
+// CatBatch reads git blobs for specs in request order via BatchBlobs, returning "" for missing objects and an error if git fails.
+func CatBatch(ctx context.Context, dir string, env []string, specs []string) ([]string, error) {
+	out := make([]string, len(specs))
+	if len(specs) == 0 {
+		return out, nil
+	}
+	got, err := BatchBlobs(ctx, dir, env, specs)
+	if err != nil {
+		return nil, err
+	}
+	for i, spec := range specs {
+		out[i] = got[spec]
+	}
+	return out, nil
+}
+
+// StagedMemberDirs returns sorted active member directories for raftID derived from rev's ls-tree and one CatBatch read.
+func StagedMemberDirs(ctx context.Context, dir string, env []string, rev, lsTreeText, raftRoot, raftID string) ([]string, error) {
+	paths := stageproof.CandidateDocPaths(lsTreeText, raftRoot)
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	specs := make([]string, len(paths))
+	for i, p := range paths {
+		specs[i] = rev + ":" + p
+	}
+	bodies, err := CatBatch(ctx, dir, env, specs)
+	if err != nil {
+		return nil, err
+	}
+	docsByPath := make(map[string]string, len(paths))
+	for i, p := range paths {
+		if bodies[i] != "" {
+			docsByPath[p] = bodies[i]
+		}
+	}
+	return stageproof.MemberDirsFromDocs(docsByPath, raftRoot, raftID), nil
 }
 
 // LayerFinishSHA returns the finish commit SHA for layer on base (allowing post-finish metadata commits above it).

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
@@ -18,10 +19,12 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/trace"
+	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/proofcache"
 	"znile/internal/publish"
+	"znile/internal/stageproof"
 	"znile/internal/store"
 	"znile/internal/watchmap"
 )
@@ -81,10 +84,18 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if err := deliveryutil.RefuseListMode(e.Environ); err != nil {
 		return err
 	}
-	pos, opts := cli.ParseFlags(args, map[string]bool{"--direct": false, "--match-head": true})
-	if len(pos) == 0 || pos[0] == "" {
-		return stateutil.CLIFail("usage: done <R-id> [--direct] [--match-head <sha>]")
+	pos, opts := cli.ParseFlags(args, map[string]bool{"--stage": false, "--direct": false, "--match-head": true, "--actor": true})
+	for _, k := range guardutil.SortedKeys(opts) {
+		switch k {
+		case "--stage", "--direct", "--match-head", "--actor":
+		default:
+			return stateutil.CLIFailf("usage: done <R-id> [--stage] (unknown option %s)", k)
+		}
 	}
+	if len(pos) == 0 || pos[0] == "" {
+		return stateutil.CLIFail("usage: done <R-id> [--stage] [--direct] [--match-head <sha>]")
+	}
+	staging := len(opts["--stage"]) > 0
 	direct := len(opts["--direct"]) > 0
 	matchHead := ""
 	if v := opts["--match-head"]; len(v) > 0 {
@@ -172,7 +183,12 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return err
 	}
 	if hereName == "" {
+		if staging {
+			return stateutil.CLIFailf("%s: --stage requires a checked-out branch, not detached HEAD: git switch %s, then ./zn done %s --stage", raft.ID, topLayer.Name, raft.ID)
+		}
 		hereName = "detached HEAD"
+	} else if staging && hereName != topLayer.Name {
+		return stateutil.CLIFailf("%s: --stage requires branch %s, not %s: git switch %s, then ./zn done %s --stage", raft.ID, topLayer.Name, hereName, topLayer.Name, raft.ID)
 	}
 	if matchHead != "" && (land != matchHead || here != matchHead) {
 		// D2: the dispatcher lands only the head it judged
@@ -209,12 +225,39 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
-	okCheck, checkErr := deliveryutil.RunCheck(ctx, e, *raft, initMembers)
-	if checkErr != nil {
-		return checkErr
+	requiredGate := stageproof.GateMode(deliveryutil.DoneGate(e.Environ))
+	var curTree string
+	var existingProof *stageproof.Proof
+	if lsTreeText, _, lsCode, lsErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-tree", "-r", "-z", "--full-tree", land); lsErr == nil && lsCode == 0 && lsTreeText != "" {
+		if memberDirs, mErr := guardutil.StagedMemberDirs(ctx, e.RepoRoot, e.Environ, land, lsTreeText, raft.Root, raft.ID); mErr == nil {
+			if h, herr := stageproof.NonApprovalTreeHash(lsTreeText, raft.Dir, memberDirs); herr == nil {
+				curTree = h
+			}
+		}
 	}
-	if !okCheck {
-		return stateutil.CLIFailf("%s check.sh failed; not done", raft.ID)
+	if rawStaged, _, sCode, sErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", land+":"+raft.Dir+"/"+stageproof.File); sErr == nil && sCode == 0 {
+		if p, perr := stageproof.Parse(rawStaged); perr == nil {
+			existingProof = p
+		}
+	}
+	preMainSHA := ""
+	if s, ok := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main"); ok {
+		preMainSHA = s
+	} else if s, ok := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "main"); ok {
+		preMainSHA = s
+	} else if s, merr := guardutil.MainTip(ctx, e.RepoRoot, e.Environ); merr == nil {
+		preMainSHA = s
+	}
+	preProofValid := stageproof.Matches(existingProof, raft.ID, curTree, preMainSHA, requiredGate)
+
+	if !preProofValid {
+		okCheck, checkErr := deliveryutil.RunCheck(ctx, e, *raft, initMembers)
+		if checkErr != nil {
+			return checkErr
+		}
+		if !okCheck {
+			return stateutil.CLIFailf("%s check.sh failed; not done", raft.ID)
+		}
 	}
 
 	if unnamedGuess, gerr := deliveryutil.GuessedGap(e.RepoRoot, tracker, *raft); gerr != nil {
@@ -231,7 +274,22 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 
 	readyRec := guardutil.ReadyRecordOf(ctx, e.RepoRoot, e.Environ, raft.ID)
-	if readyRec.Lands {
+	if staging {
+		for _, m := range issues {
+			appPath := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), query.ApprovalFile)
+			appText := ""
+			if raw, rerr := os.ReadFile(appPath); rerr == nil {
+				appText = string(raw)
+			}
+			rw, rwErr := deliveryutil.ReworkStateFor(ctx, e, tracker, m, stateutil.LastApprovalWhen(appText))
+			if rwErr != nil {
+				return rwErr
+			}
+			if rw.Open && rw.OpenEntry != nil {
+				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before ./zn done %s --stage", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
+			}
+		}
+	} else if readyRec.Lands {
 		waiting := make([]string, 0)
 		for _, m := range issues {
 			appPath := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), query.ApprovalFile)
@@ -284,11 +342,11 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
-	useTrain := useTrainPath(e.Environ, hasOrigin, direct)
+	useTrain := !staging && useTrainPath(e.Environ, hasOrigin, direct)
 	if useTrain || matchHead != "" {
 		// D4: a landing nobody types (the train's, or the dispatcher's pinned one) never carries an unapproved guess
 		for _, m := range issues {
-			if gap := guessesWithoutApproval(e.RepoRoot, tracker, m); gap != "" {
+			if gap := deliveryutil.GuessesWithoutApproval(e.RepoRoot, tracker, m); gap != "" {
 				return stateutil.CLIFail(gap)
 			}
 		}
@@ -343,6 +401,11 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		Stderr: &traceErr,
 	}); tCode != 0 {
 		return stateutil.CLIFailf("%s trace --check failed:\n%s", raft.ID, strings.TrimRight(traceErr.String(), "\n"))
+	}
+
+	if staging && preProofValid {
+		fmt.Fprintf(e.Stdout, "already staged %s (%s on %s)\n", raft.ID, curTree[:12], preMainSHA[:12])
+		return nil
 	}
 
 	bindIDs := make([]string, 0, len(issues))
@@ -491,9 +554,12 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	// commit on the train path): skipped when that surface was tested already, the promoted specs inside a spec run, a
 	// proof receipt, else the affected gate. It rolls nothing back: the caller does.
 	gateOn := func(st *bindState, attempt int, mergedOnto string) error {
+		attemptProofValid := !staging && stageproof.Matches(existingProof, landing.ID, curTree, mergedOnto, requiredGate)
 		curSurface, hasCurSurface := surfaceAt(mergedOnto)
 		skipGate := hasTestedSurface && hasCurSurface && curSurface == testedSurface
-		if skipGate {
+		if attemptProofValid {
+			fmt.Fprintf(e.Stdout, "done: staged proof matches (%s on %s); skipping affected gate\n", curTree[:12], mergedOnto[:12])
+		} else if skipGate {
 			fmt.Fprintln(e.Stdout, deliveryutil.DoneSkipGate(landing.ID, attempt))
 		} else if deliveryutil.DoneGate(e.Environ) == "promoted" {
 			fmt.Fprintln(e.Stdout, "done: inside a spec run, so the gate is skipped; checking the promoted specs")
@@ -710,6 +776,10 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			}
 		}
 
+		if staging {
+			return st, nil
+		}
+
 		if err := removeFocus(e); err != nil {
 			return nil, failWith(st, err)
 		}
@@ -729,6 +799,53 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		st.rows = rows
 		st.bound = true
 		return st, nil
+	}
+
+	if staging {
+		st, err := buildBind(1, "", true)
+		if err != nil {
+			return err
+		}
+		if rerr := rollbackOf(st); rerr != nil {
+			return rerr
+		}
+		if curTree == "" || st.mergedOnto == "" {
+			return stateutil.CLIFailf("%s: cannot write %s (missing tree hash or base main commit)", landing.ID, stageproof.File)
+		}
+		stagedRel := landing.Dir + "/" + stageproof.File
+		stagedAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(stagedRel))
+		content := stageproof.Render(stageproof.Proof{
+			Raft: landing.ID,
+			Main: st.mergedOnto,
+			Tree: curTree,
+			Gate: requiredGate,
+			When: time.Now().UTC().Format(time.RFC3339),
+		})
+		if werr := fsx.ReplaceFile(stagedAbs, []byte(content), 0o644); werr != nil {
+			return stateutil.EngineErr(werr)
+		}
+		if gout, aErr, aCode, aExecErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", "--", stagedRel); aExecErr != nil || aCode != 0 {
+			return deliveryutil.GitFailure([]string{"add", "--", stagedRel}, aCode, gout, aErr, aExecErr)
+		}
+		if gout, cErr, cCode, cExecErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "-q", "-m", landing.ID+": stage", "--", stagedRel); cExecErr != nil || cCode != 0 {
+			return deliveryutil.GitFailure([]string{"commit", "-q", "-m", landing.ID + ": stage", "--", stagedRel}, cCode, gout, cErr, cExecErr)
+		}
+		if hasOrigin {
+			pOut, pErr, pCode, pExecErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "push", "-q", "origin", "HEAD:refs/heads/"+topLayer.Name)
+			if pExecErr != nil || pCode != 0 {
+				_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "reset", "--hard", "HEAD~1")
+				detail := strings.TrimSpace(pErr + pOut)
+				if pExecErr != nil && detail == "" {
+					detail = pExecErr.Error()
+				}
+				return stateutil.CLIFailf("%s: git push origin %s failed after staging (reverted local stage commit): %s. Fix the push issue, then run ./zn done %s --stage again.", landing.ID, topLayer.Name, detail, landing.ID)
+			}
+			if headSHA, herr := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD"); herr == nil && headSHA != "" {
+				deliveryutil.NotePushed(ctx, e, topLayer.Name, headSHA)
+			}
+		}
+		fmt.Fprintf(e.Stdout, "staged %s (%s on %s)\n", landing.ID, curTree[:12], st.mergedOnto[:12])
+		return nil
 	}
 
 	onTrain := useTrain

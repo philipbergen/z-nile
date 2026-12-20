@@ -2,14 +2,17 @@ package approve
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"znile/internal/cmd/cli"
+	cmddone "znile/internal/cmd/done"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/stageproof"
 	"znile/internal/store"
 )
 
@@ -63,13 +66,14 @@ type tally struct{ recorded, already, reworked, waiting, refused int }
 // applier applies the rulings of one run.
 type applier struct {
 	*command
-	run      string
-	root     string // the main checkout
-	top      string // the checkout the command runs in
-	done     []Applied
-	queue    []QueueRow
-	reworked map[string]bool // tickets reworked in this pass
-	tally    tally
+	run          string
+	root         string // the main checkout
+	top          string // the checkout the command runs in
+	done         []Applied
+	queue        []QueueRow
+	reworked     map[string]bool // tickets reworked in this pass
+	touchedRafts []string        // active rafts with at least one recorded approval in this pass
+	tally        tally
 }
 
 // apply works out, for each ruling, what is true now, shows it and asks. It records only for a `y`, only for a ticket that waits now, and
@@ -114,6 +118,50 @@ func (c *command) apply(run, root string, shown []QueueRow) (int, error) {
 	}
 	t := a.tally
 	c.say("%s: %d approved, %d already approved, %d reworked, %d left waiting, %d refused", run, t.recorded, t.already, t.reworked, t.waiting, t.refused)
+	if len(a.touchedRafts) > 0 {
+		units := make([]DepUnit, 0, len(a.touchedRafts))
+		for _, rid := range a.touchedRafts {
+			var waits []string
+			if on := guardutil.ReadyRecordOf(c.ctx, c.env.RepoRoot, c.env.Environ, rid).On; on != "" {
+				waits = []string{on}
+			}
+			units = append(units, DepUnit{ID: rid, WaitsOn: waits})
+		}
+		bands, _ := DepGraphBands(units)
+		ordered := slices.Clone(a.touchedRafts)
+		slices.SortFunc(ordered, func(x, y string) int {
+			if bands[x] != bands[y] {
+				if bands[x] < bands[y] {
+					return -1
+				}
+				return 1
+			}
+			return strings.Compare(x, y)
+		})
+		runDone := c.opts.RunDone
+		if runDone == nil {
+			runDone = cmddone.Run
+		}
+		for _, raftID := range ordered {
+			wtDir := filepath.Join(a.root, ".worktree", raftID)
+			if !guardutil.IsDir(wtDir) {
+				continue
+			}
+			if cli.HasOrigin(c.ctx, wtDir, c.env.Environ) {
+				_, _, _ = stateutil.TryGit(c.ctx, c.within(wtDir), "fetch", "-q", "origin")
+			}
+			dec := stageproof.Decide(CollectLandFact(c.ctx, c.env, wtDir, raftID, false))
+			if !dec.Land {
+				continue
+			}
+			c.say("All approvals hold for %s; running ./zn done %s", raftID, raftID)
+			doneEnv := c.within(wtDir, "ZN_APPROVE_NO_DONE", "")
+			if code := runDone(c.ctx, doneEnv, []string{raftID}); code != 0 {
+				c.warn("%s: ./zn done %s failed (%d); approvals remain recorded in applied.tsv. Fix it, then run ./zn done %s", raftID, raftID, code, raftID)
+				return code, nil
+			}
+		}
+	}
 	if t.refused > 0 {
 		return 1, nil
 	}
@@ -332,12 +380,21 @@ func (a *applier) approve(r Ruling, s *subject) error {
 		a.say("%s: nothing recorded; the ruling waits for a later ./zn approve --apply %s", r.Ticket, a.run)
 		return nil
 	}
-	single := &command{ctx: a.ctx, env: a.within(a.top, "ZN_APPROVE_RUN", a.run), opts: a.opts}
+	single := &command{ctx: a.ctx, env: a.within(a.top, "ZN_APPROVE_RUN", a.run, "ZN_APPROVE_NO_DONE", "1"), opts: a.opts}
 	if code := single.exit(single.single([]string{r.Ticket}, nil)); code != 0 {
 		a.refuse("%s: ./zn approve %s failed (%d); nothing is marked applied: fix it, then ./zn approve --apply %s", r.Ticket, r.Ticket, code, a.run)
 		return nil
 	}
 	a.tally.recorded++
+	if s.item.State == store.StateActive || s.now.copy.Active {
+		rid := s.raft
+		if rid == "" {
+			rid = s.now.copy.Raft
+		}
+		if rid != "" && !slices.Contains(a.touchedRafts, rid) {
+			a.touchedRafts = append(a.touchedRafts, rid)
+		}
+	}
 	return a.mark(r, "recorded")
 }
 

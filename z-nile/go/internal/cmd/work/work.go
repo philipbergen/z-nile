@@ -87,6 +87,8 @@ type RaftFact struct {
 
 	PreCodeUnapproved map[string]string     // issue -> short reason when its pre-code approval is missing or stale
 	CodeRework        map[string]CodeRework // issue -> open code rework on its finished layer
+	Staged            *bool                 // published top-layer staged.md matches non-approval tree and origin/main
+	Dispatched        bool                  // running under ZN_DISPATCH
 }
 
 // ReworkOpen is the open idea or design rework of a backlog issue.
@@ -557,6 +559,10 @@ func forBuiltRaft(r RaftFact) Decision {
 	if !r.TraceOK {
 		return of(r, "trace", fmt.Sprintf("./zn trace %s --check does not pass. Fix trace.md, then ask again.", r.ID), "", nil)
 	}
+	onUnlanded := r.On != "" && !r.OnLanded
+	if !onUnlanded && r.Staged != nil && !*r.Staged && (len(r.Unapproved) > 0 || r.Dispatched) {
+		return of(r, "stage", fmt.Sprintf("Run ./zn done %[1]s --stage to rehearse the merge and affected gate before owner approval. If staging fails, fix the failure on the branch (re-finishing, re-reviewing, and re-checking trace if code changes) and re-stage; once staging passes, ask again.", r.ID), "", nil)
+	}
 	if len(r.Unapproved) > 0 {
 		ids := make([]string, 0, len(r.Unapproved))
 		for _, line := range r.Unapproved {
@@ -569,6 +575,9 @@ func forBuiltRaft(r RaftFact) Decision {
 	}
 	if r.On != "" && !r.OnLanded {
 		return of(r, "wait", fmt.Sprintf("%s is built on %s, which has not landed. Tell the person, then ask again with no raft.", r.ID, r.On), "", nil)
+	}
+	if r.Dispatched {
+		return of(r, "wait", fmt.Sprintf("%[1]s is staged and ready to land; the person runs ./zn done %[1]s with their own credentials.", r.ID), "", nil)
 	}
 	note := ""
 	if r.FinalNote != "" {

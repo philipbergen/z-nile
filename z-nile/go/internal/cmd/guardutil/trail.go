@@ -71,6 +71,7 @@ var (
 		"guesses.md":    true,
 		"rework.md":     true,
 		"provenance.md": true,
+		"staged.md":     true,
 	}
 	nonDocPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`^design-review-[0-9]+\.md$`),

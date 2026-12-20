@@ -48,3 +48,23 @@ Something is broken.
 		t.Fatalf("unexpected skeleton:\n%s", skel)
 	}
 }
+
+func TestStagedFileAllowedInTrackerAndAfterTrace(t *testing.T) {
+	t.Parallel()
+	raftDir := ".trackers/z-nile/rafts/active/R0010"
+	stagedPath := raftDir + "/staged.md"
+	if !isTrackerFileOf(stagedPath, "R0010", raftDir, nil) {
+		t.Fatalf("isTrackerFileOf(%q) = false, want true", stagedPath)
+	}
+	if !isAllowedAfterTrace(stagedPath, "R0010", raftDir) {
+		t.Fatalf("isAllowedAfterTrace(%q) = false, want true", stagedPath)
+	}
+	for _, bad := range []string{raftDir + "/notes.md", raftDir + "/sub/staged.md", ".trackers/z-nile/rafts/active/R0020/staged.md"} {
+		if isTrackerFileOf(bad, "R0010", raftDir, nil) {
+			t.Errorf("isTrackerFileOf(%q) = true, want false", bad)
+		}
+		if isAllowedAfterTrace(bad, "R0010", raftDir) {
+			t.Errorf("isAllowedAfterTrace(%q) = true, want false", bad)
+		}
+	}
+}

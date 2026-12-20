@@ -2,14 +2,10 @@ package done
 
 import (
 	"context"
-	"fmt"
-	"os"
-	"path/filepath"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
-	"znile/internal/cmd/query"
 	"znile/internal/store"
 )
 
@@ -32,24 +28,4 @@ func finishBound(ctx context.Context, e guardutil.Env, tracker *store.Tracker, i
 	}
 	raft := store.Item{ID: id, Kind: store.KindRaft, State: store.StateDone, Root: root, Dir: store.DirFor(store.KindRaft, store.StateDone, id, root)}
 	return true, afterLanding(ctx, e, tracker, raft, false, "already bound on main as "+sha)
-}
-
-// guessesWithoutApproval is D4's refusal for a member with any guess whose approval does not hold, "" otherwise.
-func guessesWithoutApproval(dir string, tracker *store.Tracker, m store.Item) string {
-	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(m.Dir), "guesses.md"))
-	if err != nil {
-		return ""
-	}
-	list, perr := query.ParseGuesses(string(raw))
-	if perr == nil && len(list) == 0 {
-		return ""
-	}
-	gap, gerr := deliveryutil.ApprovalGap(dir, tracker.Registry, m)
-	if gerr != nil {
-		return fmt.Sprintf("%s has guesses with no approval (%s): ./zn approve %s", m.ID, gerr.Error(), m.ID)
-	}
-	if gap == "" {
-		return ""
-	}
-	return fmt.Sprintf("%s has guesses with no approval (%s): ./zn approve %s", m.ID, gap, m.ID)
 }

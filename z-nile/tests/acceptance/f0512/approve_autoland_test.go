@@ -223,6 +223,7 @@ func newLandFixtureAC3(t *testing.T, znBin string) *landFixtureAC3 {
 	writeFileAC3(t, filepath.Join(mainDir, "z-nile/templates/issue/check.sh"), "#!/usr/bin/env bash\n", 0o755)
 	writeFileAC3(t, filepath.Join(mainDir, "flag.txt"), "green\n", 0o644)
 	writeFileAC3(t, filepath.Join(mainDir, "z-nile/shared.txt"), "base\n", 0o644)
+	writeFileAC3(t, filepath.Join(mainDir, ".gitignore"), "/.trackers/*/rafts/active/*/prompt.md\n", 0o644)
 
 	mustExecAC3(t, mainDir, env, "git", "add", "-A")
 	mustExecAC3(t, mainDir, env, "git", "commit", "-q", "-m", "seed fixture")
@@ -263,7 +264,7 @@ func (f *landFixtureAC3) humanApprove(t *testing.T, dir string, env []string, ar
 	for _, a := range args {
 		quoted = append(quoted, "'"+strings.ReplaceAll(a, "'", `'\''`)+"'")
 	}
-	cmdStr := fmt.Sprintf(`printf 'y\ny\ny\ny\ny\ny\n' | script -q /dev/null sh -c '%s; echo "zn-exit=$?"'`, strings.Join(quoted, " "))
+	cmdStr := fmt.Sprintf(`(printf 'y\ny\ny\ny\ny\ny\n'; sleep 2) | script -q /dev/null sh -c '%s; echo "zn-exit=$?"'`, strings.Join(quoted, " "))
 	out, errOut, _ := runExecAC3(t, dir, env, "sh", "-c", cmdStr)
 	combined := out + errOut
 	re := regexp.MustCompile(`zn-exit=(\d+)`)
@@ -521,7 +522,7 @@ func TestAC3_ApproveAutoLandAndFallbacks(t *testing.T) {
 	// 5. Batch ./zn approve --apply <run> from main lands a staged active raft in one pass skipping gate (R9)
 	wt6 := fx.seedReviewedRaft(t, "R0060", []string{"c0060"}, "z-nile/a6.txt")
 	mustExecAC3(t, wt6, gateEnv, "./zn", "done", "R0060", "--stage")
-	qOut := mustExecAC3(t, fx.mainDir, baseEnv, "./zn", "approve", "R0060", "--queue")
+	qOut := mustExecAC3(t, wt6, baseEnv, "./zn", "approve", "R0060", "--queue")
 	runRe := regexp.MustCompile(`\.cache/approve/([A-Za-z0-9_-]+)/brief\.md`)
 	rm := runRe.FindStringSubmatch(qOut)
 	if rm == nil {

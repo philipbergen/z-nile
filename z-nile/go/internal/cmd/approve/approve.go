@@ -113,7 +113,7 @@ func (c *command) single(pos []string, opts map[string][]string) (int, error) {
 	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) && cli.EnvLookup(c.env.Environ, "ZN_APPROVE_IN") != top {
 		return c.place(id, top, publishOnly)
 	}
-	return 0, c.here(id, top, publishOnly)
+	return c.here(id, top, publishOnly)
 }
 
 // place finds where the issue's design is and acts there: in this checkout, in another worktree, or in a detached worktree of origin/main
@@ -172,10 +172,10 @@ func (c *command) place(id, top string, publishOnly bool) (int, error) {
 	}
 	c.say("%s: %s %s", id, verb, choice.Name)
 	if target == top {
-		return 0, c.here(id, top, !choice.Record)
+		return c.here(id, top, !choice.Record)
 	}
 	there := &command{ctx: c.ctx, env: c.within(target, "ZN_APPROVE_IN", target), opts: c.opts}
-	code := there.exit(0, there.here(id, target, !choice.Record))
+	code := there.exit(there.here(id, target, !choice.Record))
 	detached := !slices.ContainsFunc(r.trees, func(t Tree) bool { return t.Path == target && t.Branch != "" })
 	if code == 0 && target == r.scratch(id) && detached {
 		if _, words, ok := stateutil.TryGit(c.ctx, c.env, "worktree", "remove", target); !ok {
@@ -273,23 +273,36 @@ func (c *command) open(id, top string) (*work, error) {
 }
 
 // here records an approval in this checkout, unless publishOnly, and makes it count.
-func (c *command) here(id, top string, publishOnly bool) error {
+func (c *command) here(id, top string, publishOnly bool) (int, error) {
 	if err := cli.RefuseInMainCheckout(c.ctx, c.env.RepoRoot, c.env.Environ, "approve", "", ""); err != nil {
-		return stateutil.CLIFail(err.Error())
+		return 0, stateutil.CLIFail(err.Error())
 	}
 	w, err := c.open(id, top)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if !publishOnly {
 		if err := w.record(); err != nil {
-			return err
+			return 0, err
 		}
-		if !cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
-			return nil
+		if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
+			if err := w.count(); err != nil {
+				return 0, err
+			}
+		}
+	} else {
+		if err := w.count(); err != nil {
+			return 0, err
 		}
 	}
-	return w.count()
+	if w.item.State == store.StateActive {
+		if front, ferr := readFront(w.env.RepoRoot, w.item.Doc); ferr == nil && front["raft"] != "" {
+			if _, code := MaybeAutoLand(c.ctx, c.env, c.env.RepoRoot, front["raft"], c.opts.RunDone); code != 0 {
+				return code, nil
+			}
+		}
+	}
+	return 0, nil
 }
 
 // check says whether the latest approval still matches the design of this checkout, and which part changed.
@@ -804,6 +817,9 @@ func (w *work) countActive() error {
 	if onHere { // a layer that is only on origin is already pushed
 		if err := w.push(ref, name); err != nil {
 			return err
+		}
+		if sha, ok := guardutil.SHAOf(w.ctx, w.env.RepoRoot, w.env.Environ, ref); ok {
+			deliveryutil.NotePushed(w.ctx, w.env, name, sha)
 		}
 	}
 	w.say("It lands with %s: pushed to %s, nothing to publish.", raft, name)

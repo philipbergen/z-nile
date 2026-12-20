@@ -687,7 +687,7 @@ func decideNamed(in *Input) Decision {
 }
 
 // resumed are the actions of a held raft that is still being built.
-var resumed = []string{"implement", "rework", "finish", "restack", "review", "trace", "final-review"}
+var resumed = []string{"implement", "rework", "finish", "restack", "review", "trace", "final-review", "stage"}
 
 // decideOnce makes one pass over the facts.
 func decideOnce(in *Input) Decision {

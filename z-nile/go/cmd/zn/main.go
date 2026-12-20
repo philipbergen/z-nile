@@ -131,7 +131,7 @@ const usage = `usage: ./zn <command> ...
                                                 run one step: a model step on the one CLI that runs it (--cli, ZN_CLI or the role's), a script step itself
   dispatch stop|retry|status <id> [--cli <name>]
                                                 stop a running step (its process group), rerun the failed step, show it
-  done <R-id>                                   land the stack: one --no-ff merge onto main, one binding commit (refuses an unfinished layer)
+  done <R-id> [--stage]                         land the stack: one --no-ff merge onto main, one binding commit (--stage: rehearse merge and gate, roll back, record staged.md)
   watch-bootstrap                               write every spec's watch file from the commit that added it (once)
   watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)
   watch-net [--ready FILE] [--start S] [--limit S] run every project's fast suite on current main, then the slow tier,

@@ -982,3 +982,293 @@ func TestOriginLayerMalformedGuessesRefused(t *testing.T) {
 		runCase(t, "# guesses\n- G1 (build, 2026-12-19): format. Chose: row. Why: clear.\n", "")
 	})
 }
+
+func TestMaybeAutoLandDefersAndSkipsMissingRaft(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	var out bytes.Buffer
+	called := false
+	runDone := func(_ context.Context, _ guardutil.Env, _ []string) int {
+		called = true
+		return 0
+	}
+	landed, code := MaybeAutoLand(context.Background(), guardutil.Env{
+		RepoRoot: dir,
+		Environ:  []string{"ZN_APPROVE_NO_DONE=1"},
+		Stdout:   &out,
+		Stderr:   &out,
+	}, dir, "R0001", runDone)
+	if landed || code != 0 || called || out.Len() != 0 {
+		t.Fatalf("expected silent defer, got landed=%v code=%d called=%v out=%q", landed, code, called, out.String())
+	}
+	landed, code = MaybeAutoLand(context.Background(), guardutil.Env{
+		RepoRoot: dir,
+		Environ:  nil,
+		Stdout:   &out,
+		Stderr:   &out,
+	}, dir, "R9999", runDone)
+	if landed || code != 0 || called || out.Len() != 0 {
+		t.Fatalf("expected silent skip on missing raft, got landed=%v code=%d called=%v out=%q", landed, code, called, out.String())
+	}
+}
+
+func seedDispatchedActiveRaft(t *testing.T, s *site, raftID string, issueIDs []string, onRaft string) string {
+	t.Helper()
+	const root = ".trackers/z-nile"
+	raftDir := root + "/rafts/active/" + raftID
+	var docRows []string
+	var fileRows []string
+	for _, id := range issueIDs {
+		issueRel := root + "/issues/active/" + id
+		s.write(issueRel+"/"+id+".md", "---\nid: "+id+"\ntype: chore\ntitle: Demo "+id+"\nslug: demo-"+id+"\nraft: "+raftID+"\ndepends_on: []\nemergent: false\ndesign: ready\nrisk: easy\ncreated: 2026-12-06\nidea: challenged\nstatus: active-a-b-c\n---\n\n# "+id+": Demo "+id+"\n\n## Problem\n- P.\n\n## Solution\n- S.\n\n## Design\n### Short note\n- Problem: P.\n- Change: C.\n- Files: `z-nile/"+id+".txt`\n- Test: `check.sh`\n- Risk: Low.\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- check.sh :: AC1 -> AC1\n\n## Acceptance criteria\n### Checked\n- AC1: ok\n")
+		s.write(issueRel+"/check.sh", "#!/usr/bin/env bash\nexit 0\n")
+		docRows = append(docRows,
+			"| "+id+":P1: P. | "+issueRel+"/"+id+".md:18 | "+issueRel+"/check.sh:2 | z-nile/"+id+".txt:1 |",
+			"| "+id+":S1: S. | "+issueRel+"/"+id+".md:21 | "+issueRel+"/check.sh:2 | z-nile/"+id+".txt:1 |",
+			"| "+id+":AC1: ok | "+issueRel+"/"+id+".md:36 | "+issueRel+"/check.sh:2 | z-nile/"+id+".txt:1 |",
+		)
+		fileRows = append(fileRows, "| z-nile/"+id+".txt | "+id+":P1, "+id+":S1, "+id+":AC1 |")
+	}
+	s.write(raftDir+"/"+raftID+".md", "---\nid: "+raftID+"\ntype: chore\ntitle: Demo "+raftID+"\nslug: demo-"+raftID+"\nissues: ["+strings.Join(issueIDs, ", ")+"]\ndesign: ready\nrisk: easy\nstatus: active-a-b-c\n---\n\n# "+raftID+": Demo "+raftID+"\n")
+	s.write(raftDir+"/check.sh", "#!/usr/bin/env bash\nexit 0\n")
+	s.write("z-nile/settings.toml", "[tracker]\nmode = \"in-repo\"\n\n[gate]\npre_code_approval = \"off\"\n")
+	s.git(s.root, "add", "-A")
+	msg := "tracker: ready " + raftID + " " + strings.Join(issueIDs, " ")
+	if onRaft != "" {
+		msg += "\n\nOn: " + onRaft
+	}
+	s.git(s.root, "commit", "-q", "-m", msg)
+	s.git(s.root, "push", "-q", "origin", "main")
+
+	wt := filepath.Join(s.root, ".worktree", raftID)
+	s.git(s.root, "worktree", "add", "-q", "--detach", wt, "origin/main")
+	var lastSHA string
+	var topLayer string
+	for i, id := range issueIDs {
+		layer := raftID + "/" + string(rune('1'+i)) + "/" + id
+		topLayer = layer
+		s.git(wt, "checkout", "-q", "-b", layer)
+		p := filepath.Join(wt, "z-nile", id+".txt")
+		if err := os.WriteFile(p, []byte("change "+id+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gp := filepath.Join(wt, root, "issues/active", id, "guesses.md")
+		if err := os.WriteFile(gp, []byte("# guesses\n- G1 (build, 2026-12-19): choice. Chose: val. Why: reason.\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s.git(wt, "add", "-A")
+		s.git(wt, "commit", "-q", "-m", id+": Demo "+id)
+		lastSHA = s.git(wt, "rev-parse", "HEAD")
+		s.git(wt, "push", "-q", "-u", "origin", layer)
+	}
+	traceText := "# Trace: " + raftID + "\n\nCommit: " + lastSHA + "\n\n## Claims\n\n| claim | design | test | code |\n|---|---|---|---|\n" + strings.Join(docRows, "\n") + "\n\n## Source files\n\n| file | claims |\n|---|---|\n" + strings.Join(fileRows, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(wt, raftDir, "trace.md"), []byte(traceText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, raftDir, "final-review-001.md"), []byte("# Review 001: "+raftID+" (final mode)\n\nNo findings.\n\nVerdict: approve\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.git(wt, "add", "-A")
+	s.git(wt, "commit", "-q", "-m", raftID+": trace and review")
+	s.git(wt, "push", "-q", "origin", topLayer)
+	return wt
+}
+
+func TestDispatchedMultiMemberUnapprovedGuessesBlockAutoLand(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	wt := seedDispatchedActiveRaft(t, s, "R0010", []string{"c0010", "c0020"}, "")
+
+	var doneCalls []string
+	var said bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &said, Stderr: &said}
+	opts := Options{
+		StdinIsTTY:   func() bool { return true },
+		ReadTerminal: func() string { return "y" },
+		RunDone: func(_ context.Context, _ guardutil.Env, args []string) int {
+			doneCalls = append(doneCalls, strings.Join(args, " "))
+			return 0
+		},
+	}
+
+	// Approving only c0010 must NOT treat c0020's unapproved guesses as approved.
+	code := RunWithOptions(context.Background(), env, []string{"c0010"}, opts)
+	if code != 0 {
+		t.Fatalf("approve c0010 exit %d, want 0:\n%s", code, said.String())
+	}
+	if !strings.Contains(said.String(), "It lands with R0010: pushed to R0010/2/c0020, nothing to publish.") {
+		t.Fatalf("partial approve must preserve count() line:\n%s", said.String())
+	}
+	if len(doneCalls) != 0 {
+		t.Fatalf("partial approve on dispatched raft with unapproved sibling guesses must not invoke done, got %v\n%s", doneCalls, said.String())
+	}
+	if fact := CollectLandFact(context.Background(), env, wt, "R0010", false); fact.AllApproved {
+		t.Fatalf("expected AllApproved=false while c0020 has unapproved guesses, got %+v", fact)
+	}
+
+	// Approving c0020 now satisfies all approvals and triggers done once.
+	said.Reset()
+	code = RunWithOptions(context.Background(), env, []string{"c0020"}, opts)
+	if code != 0 {
+		t.Fatalf("approve c0020 exit %d, want 0:\n%s", code, said.String())
+	}
+	if len(doneCalls) != 1 || doneCalls[0] != "R0010" {
+		t.Fatalf("expected done R0010 after second approval, got %v\n%s", doneCalls, said.String())
+	}
+}
+
+func TestApplyOrdersRaftsByBandAndPreservesAppliedOnDoneFailure(t *testing.T) {
+	t.Parallel()
+	newPair := func(t *testing.T) (*site, string) {
+		t.Helper()
+		s := newSite(t)
+		wt1 := seedDispatchedActiveRaft(t, s, "R0010", []string{"c0010"}, "")
+		wt2 := seedDispatchedActiveRaft(t, s, "R0020", []string{"c0020"}, "R0010")
+		runID := "20261219T180000Z-aaaa"
+		var qRows []QueueRow
+		var rRows []Ruling
+		for _, item := range []struct {
+			id, raft, wt string
+		}{
+			{"c0020", "R0020", wt2},
+			{"c0010", "R0010", wt1},
+		} {
+			issuePath := filepath.Join(item.wt, ".trackers/z-nile/issues/active", item.id)
+			docRaw, err := os.ReadFile(filepath.Join(issuePath, item.id+".md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkRaw, err := os.ReadFile(filepath.Join(issuePath, "check.sh"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			guessRaw, err := os.ReadFile(filepath.Join(issuePath, "guesses.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			parts, err := query.BuildContract(string(docRaw), string(checkRaw), nil, string(guessRaw))
+			if err != nil {
+				t.Fatalf("BuildContract(%s): %v", item.id, err)
+			}
+			h := query.HashContract(parts)
+			enc, _ := query.EncodePartHashes(parts)
+			qRows = append(qRows, QueueRow{
+				ID:    item.id,
+				Place: ".worktree/" + item.raft,
+				Hash:  h,
+				State: "waits",
+				Parts: enc,
+				Why:   "no approval (1 guesses)",
+			})
+			rRows = append(rRows, Ruling{
+				Ticket: item.id,
+				Guess:  "-",
+				Action: "approve",
+				Stage:  "-",
+				Note:   "-",
+				Lesson: "-",
+				Ask:    "-",
+				Into:   "-",
+			})
+		}
+		if err := WriteRun(s.root, runID, qRows, "# brief\n"); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rRows {
+			if msg := AddRuling(s.root, runID, r); msg != "" {
+				t.Fatalf("AddRuling(%s): %s", r.Ticket, msg)
+			}
+		}
+		return s, runID
+	}
+
+	// Verify band ordering (R0010 before R0020) and that RunDone failure keeps applied.tsv intact,
+	// warns naming `./zn done R0010`, and returns the non-zero exit code.
+	s, runID := newPair(t)
+	var doneCalls []string
+	var said bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &said, Stderr: &said}
+	code := RunWithOptions(context.Background(), env, []string{"--apply", runID}, Options{
+		StdinIsTTY:   func() bool { return true },
+		ReadTerminal: func() string { return "y" },
+		RunDone: func(_ context.Context, _ guardutil.Env, args []string) int {
+			doneCalls = append(doneCalls, strings.Join(args, " "))
+			if args[0] == "R0010" {
+				return 7
+			}
+			return 0
+		},
+	})
+	if code != 7 {
+		t.Fatalf("expected apply to return RunDone failure exit code 7, got %d:\n%s", code, said.String())
+	}
+	if len(doneCalls) == 0 || doneCalls[0] != "R0010" {
+		t.Fatalf("expected R0010 (band 0) before R0020 (band 1), got %v\n%s", doneCalls, said.String())
+	}
+	if !strings.Contains(said.String(), "./zn done R0010") {
+		t.Fatalf("expected stderr warning naming './zn done R0010':\n%s", said.String())
+	}
+	appliedBytes, err := os.ReadFile(filepath.Join(s.root, ".cache", "approve", runID, AppliedFile))
+	if err != nil {
+		t.Fatalf("expected applied.tsv preserved on done failure: %v", err)
+	}
+	applied := string(appliedBytes)
+	if !strings.Contains(applied, "c0010") || !strings.Contains(applied, "c0020") || !strings.Contains(applied, "recorded") {
+		t.Fatalf("expected both recorded approvals preserved in applied.tsv, got:\n%s", applied)
+	}
+
+	// Verify deterministic ordering (R0010 before R0020 even when c0020 is ruled first) and both execute when RunDone succeeds.
+	bands, _ := DepGraphBands([]DepUnit{{ID: "R0020", WaitsOn: []string{"R0010"}}, {ID: "R0010"}})
+	if bands["R0010"] >= bands["R0020"] {
+		t.Fatalf("expected band(R0010) < band(R0020), got %v", bands)
+	}
+	s2 := newSite(t)
+	wtA := seedDispatchedActiveRaft(t, s2, "R0010", []string{"c0010"}, "")
+	wtB := seedDispatchedActiveRaft(t, s2, "R0020", []string{"c0020"}, "")
+	runID2 := "20261219T180001Z-bbbb"
+	var qRows2 []QueueRow
+	var rRows2 []Ruling
+	for _, item := range []struct {
+		id, raft, wt string
+	}{
+		{"c0020", "R0020", wtB},
+		{"c0010", "R0010", wtA},
+	} {
+		issuePath := filepath.Join(item.wt, ".trackers/z-nile/issues/active", item.id)
+		docRaw, _ := os.ReadFile(filepath.Join(issuePath, item.id+".md"))
+		checkRaw, _ := os.ReadFile(filepath.Join(issuePath, "check.sh"))
+		guessRaw, _ := os.ReadFile(filepath.Join(issuePath, "guesses.md"))
+		parts, err := query.BuildContract(string(docRaw), string(checkRaw), nil, string(guessRaw))
+		if err != nil {
+			t.Fatalf("BuildContract(%s): %v", item.id, err)
+		}
+		h := query.HashContract(parts)
+		enc, _ := query.EncodePartHashes(parts)
+		qRows2 = append(qRows2, QueueRow{ID: item.id, Place: ".worktree/" + item.raft, Hash: h, State: "waits", Parts: enc, Why: "no approval (1 guesses)"})
+		rRows2 = append(rRows2, Ruling{Ticket: item.id, Guess: "-", Action: "approve", Stage: "-", Note: "-", Lesson: "-", Ask: "-", Into: "-"})
+	}
+	if err := WriteRun(s2.root, runID2, qRows2, "# brief\n"); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rRows2 {
+		if msg := AddRuling(s2.root, runID2, r); msg != "" {
+			t.Fatalf("AddRuling(%s): %s", r.Ticket, msg)
+		}
+	}
+	var order []string
+	var said2 bytes.Buffer
+	code2 := RunWithOptions(context.Background(), guardutil.Env{RepoRoot: s2.root, Environ: s2.env, Stdout: &said2, Stderr: &said2}, []string{"--apply", runID2}, Options{
+		StdinIsTTY:   func() bool { return true },
+		ReadTerminal: func() string { return "y" },
+		RunDone: func(_ context.Context, _ guardutil.Env, args []string) int {
+			order = append(order, args[0])
+			return 0
+		},
+	})
+	if code2 != 0 {
+		t.Fatalf("expected apply exit 0, got %d:\n%s", code2, said2.String())
+	}
+	if !slices.Equal(order, []string{"R0010", "R0020"}) {
+		t.Fatalf("expected RunDone order [R0010 R0020], got %v\n%s", order, said2.String())
+	}
+}

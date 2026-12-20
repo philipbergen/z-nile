@@ -37,6 +37,7 @@ z-nile/go/internal/cmd/affected/affected.go
 z-nile/go/internal/cmd/approve/apply.go
 z-nile/go/internal/cmd/approve/approve.go
 z-nile/go/internal/cmd/approve/gather.go
+z-nile/go/internal/cmd/approve/land.go
 z-nile/go/internal/cmd/approve/place.go
 z-nile/go/internal/cmd/approve/plumbing.go
 z-nile/go/internal/cmd/approve/run.go
@@ -370,6 +371,8 @@ z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/wizard.go
 z-nile/go/internal/sigguard/sigguard.go
 z-nile/go/internal/slowtier/slowtier.go
+z-nile/go/internal/stageproof/approveland.go
+z-nile/go/internal/stageproof/stageproof.go
 z-nile/go/internal/statebus/bus.go
 z-nile/go/internal/statebus/codec.go
 z-nile/go/internal/statebus/sync.go
