@@ -1,6 +1,6 @@
 # Trace: R0312
 
-Commit: e20ebd64c176f4a37187a70f78f5416dfc773df5
+Commit: 331f2869b0c83b7d75b6b9baedee1b52bf430b4f
 
 ## Claims
 
@@ -49,6 +49,7 @@ Commit: e20ebd64c176f4a37187a70f78f5416dfc773df5
 | z-nile/go/cmd/zn/commands_test.go | f0533:AC9 |
 | z-nile/go/cmd/zn/front.go | f0533:S1 |
 | z-nile/go/cmd/zn/wave_d1.go | f0533:S1 |
+| z-nile/go/internal/cmd/dream/audit_test.go | f0533:AC1, f0533:AC2, f0533:AC3, f0533:AC5, f0533:AC6, f0533:AC7, f0533:AC8, f0533:AC9 |
 | z-nile/go/internal/cmd/dream/dream.go | f0533:P1, f0533:S1, f0533:AC1, f0533:AC2, f0533:AC3, f0533:AC4, f0533:AC5, f0533:AC6, f0533:AC13 |
 | z-nile/go/internal/cmd/dream/eval.go | f0533:AC7 |
 | z-nile/go/internal/cmd/dream/schedule.go | f0533:AC8, f0533:AC12 |

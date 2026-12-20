@@ -6,8 +6,8 @@
 | f0628 | feature |  | 10674 | 66 | 0.0 | 0 |
 | f0629 | feature |  | 6172 | 34 | 0.0 | 0 |
 
-**Total:** +26444 / -223 lines, 0.0 agent-minutes, 56138 tokens over 128 records
-<!-- totals: added=26444 removed=223 minutes=0.0 records=128 tokens=56138 -->
+**Total:** +26444 / -223 lines, 0.0 agent-minutes, 56138 tokens over 135 records
+<!-- totals: added=26444 removed=223 minutes=0.0 records=135 tokens=56138 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
