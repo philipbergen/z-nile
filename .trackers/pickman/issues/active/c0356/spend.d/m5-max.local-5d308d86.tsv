@@ -1,0 +1,22 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 01:20	1 spec	0	0	test			27.760	4.202		27.760	tokens,ai
+2026-12-20 01:21	1 spec	0	0	test			16.660	3.608		16.660	tokens,ai
+2026-12-20 01:21	c0356: add failing place-watches meta spec	78	0	build							tokens,wall,cpu,ai
+2026-12-20 01:22	1 spec	0	0	test			28.404	3.749		28.404	tokens,ai
+2026-12-20 01:23	c0356: add missing client scripts to place watch files	13	0	build							tokens,wall,cpu,ai
+2026-12-20 01:24	1 spec	0	0	test			14.751	3.909		14.751	tokens,ai
+2026-12-20 01:24	1 spec	0	0	test			12.195	3.479		12.195	tokens,ai
+2026-12-20 01:25	1 spec	0	0	test			50.312	3.315		50.312	tokens,ai
+2026-12-20 01:25	1 spec	0	0	test			14.516	3.473		14.516	tokens,ai
+2026-12-20 01:26	1 spec	0	0	test			13.605	3.371		13.605	tokens,ai
+2026-12-20 01:26	1 spec	0	0	test			11.739	3.482		11.739	tokens,ai
+2026-12-20 01:27	2 specs	0	0	test			31.522	3.388		31.522	tokens,ai
+2026-12-20 01:54	1 spec	0	0	test			3.478	2.624		3.478	tokens,ai
+2026-12-20 01:54	static	0	0	test			8.216	6.236		8.216	tokens,ai
+2026-12-20 01:55	1 spec	0	0	test			9.883	5.560		9.883	tokens,ai
+2026-12-20 01:55	1 spec	0	0	test			11.888	4.862		11.888	tokens,ai
+2026-12-20 01:55	1 spec	0	0	test			7.324	4.597		7.324	tokens,ai
+2026-12-20 01:55	1 spec	0	0	test			19.424	5.020		19.424	tokens,ai
+2026-12-20 01:56	3 specs	0	0	test			24.994	3.937		24.994	tokens,ai
+2026-12-20 01:56	1 spec	0	0	test			11.549	5.266		11.549	tokens,ai
+2026-12-20 01:56	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
