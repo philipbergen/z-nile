@@ -21,3 +21,7 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-20 01:58	affected	0	0	test			19.407	19.852		19.407	tokens,ai
 2026-12-20 02:00	2 specs	0	0	test			86.664	4.471		86.664	tokens,ai
 2026-12-20 02:00	R0365: verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 02:03	1 spec	0	0	test			14.793	4.929		14.793	tokens,ai
+2026-12-20 02:04	affected	0	0	test			10.768	6.826		10.768	tokens,ai
+2026-12-20 02:05	2 specs	0	0	test			22.156	4.796		22.156	tokens,ai
+2026-12-20 02:07	R0365: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
