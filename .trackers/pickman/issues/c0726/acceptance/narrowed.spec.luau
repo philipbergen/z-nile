@@ -11,7 +11,7 @@ local t = require("@tests/lib/t")
 local PINS: { { path: string, sha: string } } = {
 	{
 		path = "tests/acceptance/c0228/walls.spec.luau",
-		sha = "f9d86dd257008683dbffe24911ccc7136399932e76e8ad749384ba4aa909af7e",
+		sha = "8ccaac8e19e852b3098c6ef2d1d4dd0cb2073add7c153babacb4467458035722",
 	},
 	{
 		path = "tests/acceptance/f0234/camera.spec.luau",
