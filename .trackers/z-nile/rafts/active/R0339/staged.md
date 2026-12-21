@@ -1,0 +1,5 @@
+raft: R0339
+main: 7ed6a65e1479ee74d184b9b5d54f7cb50f6f8ac5
+tree: a1666321170a9db1cb5d86e3cb71fd6eb3d87123d424321cfe215173bca30f0f
+gate: affected
+when: 2026-12-21T23:40:52Z
