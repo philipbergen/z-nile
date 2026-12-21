@@ -37,13 +37,7 @@ suspend.ENV = "ZN_LUAU_SPECS"
 -- They run wherever they are selected. tests/acceptance/c0581/docs.spec.luau reads the three callers and fails when
 -- one names a guard spec this list lacks.
 suspend.GUARDS = {
-	"tests/tooling/repo-fence.spec.luau",
-	"tests/acceptance/c0077/cache-paths.spec.luau",
-	"tests/meta/architecture.spec.luau",
-	"tests/meta/scanning-loops.spec.luau",
 	"tests/acceptance/c0193/tree.spec.luau",
-	"tests/acceptance/c0049/spec-isolation.spec.luau",
-	"tests/acceptance/d0603/signal-jail.spec.luau",
 } :: { string }
 
 -- R2: only `[gate] luau_specs = "suspended"`, exactly, suspends. No text, no [gate] or an empty [gate] is "on" with no

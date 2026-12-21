@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/plumbing"
 	"znile/internal/store"
+	"znile/internal/znguards"
 )
 
 // bootstrap is the line every rendered check.sh starts with: under <main>/.cache/ its git meets the fence's sentinel
@@ -151,16 +152,12 @@ func promoteStaged(ctx context.Context, e guardutil.Env, st stateutil.Staged, it
 	return runPromoteCheck(ctx, clone, []string{item.ID})
 }
 
-// repoFence is the guard spec that scans every spec, check.sh and script for a name that switches a guard off or
-// points git elsewhere.
-const repoFence = "tests/tooling/repo-fence.spec.luau"
-
-// fenceScan runs repo-fence in the clone with the item's acceptance specs at their promoted paths, so a staged spec
+// fenceScan runs CheckRepoFence in-process over the clone with the item's acceptance specs at their promoted paths, so a staged spec
 // naming a banned variable fails promote-check (f0618 AC5, G15). It removes its copies after the scan, so the promoted
 // stages that follow make their own.
-func fenceScan(ctx context.Context, e guardutil.Env, id string) error {
-	zn := filepath.Join(e.RepoRoot, "z-nile")
-	if !guardutil.IsFile(filepath.Join(zn, filepath.FromSlash(repoFence))) {
+func fenceScan(_ context.Context, e guardutil.Env, id string) error {
+	rulesPath := filepath.Join(e.RepoRoot, "z-nile", "tests", "lib", "fencerules.luau")
+	if !guardutil.IsFile(rulesPath) {
 		return nil
 	}
 	tracker, err := store.OpenTracker(e.RepoRoot)
@@ -192,7 +189,10 @@ func fenceScan(ctx context.Context, e guardutil.Env, id string) error {
 		}
 	}
 	fmt.Fprintf(e.Stdout, "=== %s: repo-fence over the promoted specs\n", id)
-	if ok, _ := deliveryutil.StreamCommand(ctx, zn, e.Environ, e.Stdout, e.Stderr, "lune", "run", "tests/run", "--", repoFence); !ok {
+	if probs := znguards.CheckRepoFence(e.RepoRoot); len(probs) > 0 {
+		for _, p := range probs {
+			fmt.Fprintln(e.Stderr, p)
+		}
 		return stateutil.CLIFail("a promoted spec switches a guard off or points git elsewhere (see above)")
 	}
 	return nil

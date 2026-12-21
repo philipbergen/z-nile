@@ -461,6 +461,14 @@ z-nile/go/internal/wire/client.go
 z-nile/go/internal/wire/server.go
 z-nile/go/internal/wrapper/self.go
 z-nile/go/internal/wrapper/wrapper.go
+z-nile/go/internal/znguards/architecture.go
+z-nile/go/internal/znguards/cachepaths.go
+z-nile/go/internal/znguards/fencerules.go
+z-nile/go/internal/znguards/luautables.go
+z-nile/go/internal/znguards/repofence.go
+z-nile/go/internal/znguards/scanningloops.go
+z-nile/go/internal/znguards/signaljail.go
+z-nile/go/internal/znguards/specisolation.go
 z-nile/lib/gobuild.sh
 z-nile/lib/goenv.sh
 z-nile/tests/lib/fixture.luau

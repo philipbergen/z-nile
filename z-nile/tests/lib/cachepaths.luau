@@ -416,6 +416,24 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['b, err2 := RealPath(filepath.Join(root, ".cache", "live"))'] = "the live layer's state folder, resolved to compare; nothing is written",
 		['return filepath.Join(main, ".cache", "live"), nil'] = "the live layer's state folder in the main checkout; the live daemon writes its files there",
 	},
+	["z-nile/go/internal/znguards/architecture.go"] = {
+		['if name == ".tracker" || name == ".trackers" || name == ".cache" {'] = "c0720: skips .cache when walking Luau files for --!strict; writes nothing",
+	},
+	["z-nile/go/internal/znguards/cachepaths.go"] = {
+		['if !strings.Contains(line, ".cache") {'] = "c0720: verifies every ALLOWED entry names .cache; writes nothing",
+		['if skip[rel] || name == ".cache" {'] = "c0720: skips .cache when walking files to scan; writes nothing",
+		['if strings.Contains(line, ".cache") && !isCacheCommentLine(line) {'] = "c0720: matches non-comment lines naming .cache; writes nothing",
+		['problems = append(problems, fmt.Sprintf("%s: ALLOWED entry does not name .cache: %s", path, line))'] = "c0720: refusal message; writes nothing",
+	},
+	["z-nile/go/internal/znguards/repofence.go"] = {
+		['cache="$2/.cache"'] = "c0720: inside a throwaway TMPDIR git fixture script probing fence.sh; never touches a checkout",
+		['echo "git rev-parse succeeded below .cache"; exit 1'] = "c0720: failure message inside live fence.sh probe script; writes nothing",
+		['echo "git rev-parse succeeded inside .cache"; exit 1'] = "c0720: failure message inside live fence.sh probe script; writes nothing",
+		['if (skip != nil && skip[rel]) || name == ".cache" {'] = "c0720: skips .cache when walking files for repo-fence; writes nothing",
+	},
+	["z-nile/go/internal/znguards/scanningloops.go"] = {
+		['if skip[rel] || name == ".cache" {'] = "c0720: skips .cache when walking Luau files for scanning-loops; writes nothing",
+	},
 }
 
 cachepaths.ALLOWED = ALLOWED

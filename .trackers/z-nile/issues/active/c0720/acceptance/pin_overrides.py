@@ -115,6 +115,46 @@ HUNKS = {
     ],
     "tests/acceptance/c0581/runner-suspended.spec.luau": [
         (
+            "use TMPDIR/z-nile/.cache for temp dir after c0194 jail",
+            """local function makeTempDir(prefix: string): string
+\tlocal base = string.gsub(process.env.TMPDIR or "", "/+$", "")
+\tif base == "" then
+\t\tbase = "/tmp"
+\tend
+\tlocal physBase = if fs.isDir(base) then physical(base) else "/tmp"
+\tif physBase == TOP or string.sub(physBase, 1, #TOP + 1) == TOP .. "/" then
+\t\tbase = "/tmp"
+\tend
+\tlocal r = process.exec("mktemp", { "-d", `{base}/{prefix}.XXXXXX` })
+\tt.assert(r.ok, `mktemp failed: {r.stderr}`)
+\tlocal made = physical((string.gsub(r.stdout, "%s+$", "")))
+\tt.assert(made ~= TOP and string.sub(made, 1, #TOP + 1) ~= TOP .. "/", `temp dir inside TOP: {made}`)
+\treturn made
+end""",
+            """local function makeTempDir(prefix: string): string
+\tlocal base = string.gsub(process.env.TMPDIR or "", "/+$", "")
+\tif base == "" then
+\t\tbase = `{TOP}/z-nile/.cache`
+\tend
+\tif not fs.isDir(base) then
+\t\tfs.writeDir(base)
+\tend
+\tlocal r = process.exec("mktemp", { "-d", `{base}/{prefix}.XXXXXX` })
+\tt.assert(r.ok, `mktemp failed: {r.stderr}`)
+\treturn physical((string.gsub(r.stdout, "%s+$", "")))
+end""",
+        ),
+        (
+            "clear PICKMAN_OPEN_GUARD so fixture runner acts as outermost",
+            """\t\tPICKMAN_RESULTS = "",
+\t\tPICKMAN_JOBS = "",
+\t}""",
+            """\t\tPICKMAN_RESULTS = "",
+\t\tPICKMAN_JOBS = "",
+\t\tPICKMAN_OPEN_GUARD = "",
+\t}""",
+        ),
+        (
             "seed c0193/tree.spec.luau instead of repo-fence.spec.luau",
             '\twriteAt(repo, "z-nile/tests/tooling/repo-fence.spec.luau", spec("fence", PASSES))',
             '\t-- c0720 override: repo-fence moved to Go; seed c0193/tree.spec.luau as the remaining suspend.GUARDS spec\n\twriteAt(repo, "z-nile/tests/acceptance/c0193/tree.spec.luau", spec("tree", PASSES))',
@@ -248,8 +288,10 @@ HUNKS = {
 \t\t\t-- c0720 override: planted non-advancing loop fails in-process Go scanning-loops preflight in zn finish
 \t\t\tlocal spinPath = `{wt}/z-nile/tests/lib/c0720-spin.luau`
 \t\t\twriteFile(spinPath, "--!strict\\nlocal i = 1\\nwhile i < 5 do\\n\\tprint(i)\\nend\\n")
+\t\t\tfixture.git(wt, { "add", "z-nile/tests/lib/c0720-spin.luau" })
+\t\t\tfixture.git(wt, { "commit", "-qm", "plant c0720-spin.luau" })
 \t\t\tlocal badFinish = trackerfix.tr(f, wt, { "finish", "c0020" }, env)
-\t\t\tfs.removeFile(spinPath)
+\t\t\tfixture.git(wt, { "reset", "--hard", "HEAD~1" })
 \t\t\tt.expect(badFinish.ok).toBe(false)
 \t\t\tt.expect(has(badFinish.stderr, "preflight scanning-loops: failed")).toBe(true)""",
         ),

@@ -38,17 +38,14 @@ end
 local function makeTempDir(prefix: string): string
 	local base = string.gsub(process.env.TMPDIR or "", "/+$", "")
 	if base == "" then
-		base = "/tmp"
+		base = `{TOP}/z-nile/.cache`
 	end
-	local physBase = if fs.isDir(base) then physical(base) else "/tmp"
-	if physBase == TOP or string.sub(physBase, 1, #TOP + 1) == TOP .. "/" then
-		base = "/tmp"
+	if not fs.isDir(base) then
+		fs.writeDir(base)
 	end
 	local r = process.exec("mktemp", { "-d", `{base}/{prefix}.XXXXXX` })
 	t.assert(r.ok, `mktemp failed: {r.stderr}`)
-	local made = physical((string.gsub(r.stdout, "%s+$", "")))
-	t.assert(made ~= TOP and string.sub(made, 1, #TOP + 1) ~= TOP .. "/", `temp dir inside TOP: {made}`)
-	return made
+	return physical((string.gsub(r.stdout, "%s+$", "")))
 end
 
 local function writeAt(root: string, rel: string, text: string)
@@ -191,7 +188,8 @@ local function build(tag: string): World
 	writeAt(repo, "z-nile/tests/slowone.spec.luau", spec("slowone", fails("slowone")))
 	writeAt(repo, "z-nile/tests/edited.spec.luau", spec("edited", PASSES))
 	-- a repository-guard spec (suspend.GUARDS): unchanged on the branch, and it still runs
-	writeAt(repo, "z-nile/tests/tooling/repo-fence.spec.luau", spec("fence", PASSES))
+	-- c0720 override: repo-fence moved to Go; seed c0193/tree.spec.luau as the remaining suspend.GUARDS spec
+	writeAt(repo, "z-nile/tests/acceptance/c0193/tree.spec.luau", spec("tree", PASSES))
 	-- a ticket's own specs run, and every runner they start is told to run what it is given
 	writeAt(repo, OWN, spec("own", '\t\tt.expect(process.env.ZN_LUAU_SPECS).toBe("run")'))
 	writeAt(repo, PROBE, spec("probe", PASSES))
@@ -243,6 +241,7 @@ local function run(w: World, args: { string }, extra: { [string]: string }?): Ex
 		ZN_SPEC_CACHE = "",
 		PICKMAN_RESULTS = "",
 		PICKMAN_JOBS = "",
+		PICKMAN_OPEN_GUARD = "",
 	}
 	if extra then
 		for k, v in extra do
@@ -300,9 +299,10 @@ return t.spec("c0581: the runner under the suspension", function(it)
 	end)
 
 	it("AC2: a repository-guard spec runs while an unchanged suite spec beside it skips", function()
-		local r = run(w, { "tests/old.spec.luau", "tests/tooling/repo-fence.spec.luau" })
+		-- c0720 override: c0193/tree.spec.luau is the remaining suspend.GUARDS spec
+		local r = run(w, { "tests/old.spec.luau", "tests/acceptance/c0193/tree.spec.luau" })
 		t.assert(r.code == 0 and skipped(r, "old"), show(r))
-		t.assert(not has(r.stdout, "SKIP tests/tooling/repo-fence.spec.luau"), show(r))
+		t.assert(not has(r.stdout, "SKIP tests/acceptance/c0193/tree.spec.luau"), show(r))
 		t.expect(lastLine(r.stdout)).toBe("1 passed, 0 failed, 1 spec files")
 	end)
 

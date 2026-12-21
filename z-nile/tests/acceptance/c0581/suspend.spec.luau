@@ -108,29 +108,35 @@ return t.spec("c0581: the suspension's pure rules", function(it)
 	)
 
 	it("never skips the repository-guard specs the gate, finish and promote-check force", function()
-		for _, g in
+		-- c0720 override: the six ported z-nile guard/meta specs run natively in Go and are omitted from suspend.GUARDS;
+		-- c0193/tree.spec.luau remains in suspend.GUARDS.
+		t.assert(
+			table.find(suspend.GUARDS, "tests/acceptance/c0193/tree.spec.luau") ~= nil,
+			"suspend.GUARDS does not list tests/acceptance/c0193/tree.spec.luau"
+		)
+		for _, ported in
 			{
 				"tests/tooling/repo-fence.spec.luau",
 				"tests/acceptance/c0077/cache-paths.spec.luau",
 				"tests/meta/architecture.spec.luau",
 				"tests/meta/scanning-loops.spec.luau",
-				"tests/acceptance/c0193/tree.spec.luau",
 				"tests/acceptance/c0049/spec-isolation.spec.luau",
+				"tests/acceptance/d0603/signal-jail.spec.luau",
 			}
 		do
-			t.assert(table.find(suspend.GUARDS, g) ~= nil, `suspend.GUARDS does not list {g}`)
+			t.assert(table.find(suspend.GUARDS, ported) == nil, `suspend.GUARDS still lists ported {ported}`)
 		end
 		local p = suspend.partition(input({
 			files = {
 				"tests/a.spec.luau",
-				"tests/tooling/repo-fence.spec.luau",
-				"./tests/meta/architecture.spec.luau",
+				"tests/acceptance/c0193/tree.spec.luau",
+				"./tests/acceptance/c0193/tree.spec.luau",
 			},
 			changed = {},
 		}))
 		t.expect(p.skip).toEqual({ "tests/a.spec.luau" })
 		t.expect(p.run)
-			.toEqual({ "tests/tooling/repo-fence.spec.luau", "./tests/meta/architecture.spec.luau" })
+			.toEqual({ "tests/acceptance/c0193/tree.spec.luau", "./tests/acceptance/c0193/tree.spec.luau" })
 	end)
 
 	it("runs everything when the changed files could not be read", function()

@@ -1,0 +1,74 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 16:53	12 specs	0	0	test			60.181	6.077		60.181	tokens,ai
+2026-12-20 16:54	1 spec	0	0	test			18.566	6.711		18.566	tokens,ai
+2026-12-20 16:51	1 run	0	0	other			0.378	0.189			tokens,ai
+2026-12-20 16:55	c0720: implement Go guards, gate wiring, skills, and overrides (blocked on c0613 pin_overrides)	4205	131	build							tokens,wall,cpu,ai
+2026-12-20 22:04	1 spec	0	0	test			47.897	4.478		47.897	tokens,ai
+2026-12-20 22:48	1 spec	0	0	test			50.910	3.867		50.910	tokens,ai
+2026-12-20 22:49	12 specs	0	0	test			20.442	118.527		20.442	tokens,ai
+2026-12-20 22:52	affected	0	0	test			177.141	32.204		177.141	tokens,ai
+2026-12-20 22:47	1 run	0	0	other			0.371	0.125			tokens,ai
+2026-12-20 22:52	c0720: apply c0613 hunk 4 and record verification log	3	1	build							tokens,wall,cpu,ai
+2026-12-20 22:53	12 specs	0	0	test			34.247	2.714		34.247	tokens,ai
+2026-12-20 22:54	1 spec	0	0	test			2.522	2.036		2.522	tokens,ai
+2026-12-20 22:54	1 spec	0	0	test			2.496	2.070		2.496	tokens,ai
+2026-12-20 22:54	1 spec	0	0	test			2.502	2.008		2.502	tokens,ai
+2026-12-20 22:54	1 spec	0	0	test			7.849	7.250		7.849	tokens,ai
+2026-12-20 22:55	1 spec	0	0	test			2.796	2.186		2.796	tokens,ai
+2026-12-20 22:57	12 specs	0	0	test			0.526	0.575		0.526	tokens,ai
+2026-12-20 23:00	affected	0	0	test			198.741	437.304		198.741	tokens,ai
+2026-12-20 23:04	static	0	0	test			267.426	1249.119		267.426	tokens,ai
+2026-12-20 23:04	1 spec	0	0	test			3.024	2.586		3.024	tokens,ai
+2026-12-20 23:05	6 specs	0	0	test			40.469	91.618		40.469	tokens,ai
+2026-12-20 22:56	11 runs	0	0	other			16.763	14.034			tokens,ai
+2026-12-20 23:05	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 23:10	affected	0	0	test			254.285	1528.775		254.285	tokens,ai
+2026-12-20 23:10	12 specs	0	0	test			11.965	62.270		11.965	tokens,ai
+2026-12-20 23:10	affected	0	0	test			2.800	4.294		2.800	tokens,ai
+2026-12-20 23:11	R0387: record final Verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 23:11	R0387: trace skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-20 23:14	12 specs	0	0	test			27.749	2.108		27.749	tokens,ai
+2026-12-20 23:15	12 specs	0	0	test			13.921	10.380		13.921	tokens,ai
+2026-12-20 23:22	affected	0	0	test			437.753	1936.210		437.753	tokens,ai
+2026-12-20 23:25	R0387: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 23:26	R0387: fix final-review-001 F2-F6	299	112	code-review							tokens,wall,cpu,ai
+2026-12-20 23:27	R0387: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 23:28	12 specs	0	0	test			36.213	160.128		36.213	tokens,ai
+2026-12-20 23:30	affected	0	0	test			100.809	950.652		100.809	tokens,ai
+2026-12-20 23:35	static	0	0	test			296.273	1875.509		296.273	tokens,ai
+2026-12-20 23:35	1 spec	0	0	test			2.875	2.540		2.875	tokens,ai
+2026-12-20 23:35	6 specs	0	0	test			24.647	66.310		24.647	tokens,ai
+2026-12-20 23:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 23:36	R0387: update trace.md for b4f37665a	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 23:38	12 specs	0	0	test			33.712	151.947		33.712	tokens,ai
+2026-12-20 23:45	affected	0	0	test			370.853	1369.975		370.853	tokens,ai
+2026-12-20 23:45	R0387: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 23:46	R0387: final-refute-002 and open F1 to the human	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 23:52	affected	0	0	test			308.805	1328.349		308.805	tokens,ai
+2026-12-20 23:55	affected	0	0	test			2.708	4.178		2.708	tokens,ai
+2026-12-20 23:55	1 run	0	0	other			0.134	0.074			tokens,ai
+2026-12-20 23:56	R0387: final-review-003	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-21 02:40	2 specs	0	0	test			5.432	2.767		5.432	tokens,ai
+2026-12-21 02:41	1 spec	0	0	test			3.668	2.062		3.668	tokens,ai
+2026-12-21 02:41	1 spec	0	0	test			7.154	6.680		7.154	tokens,ai
+2026-12-21 02:45	affected	0	0	test			180.094	15.606		180.094	tokens,ai
+2026-12-21 02:45	12 specs	0	0	test			10.728	59.993		10.728	tokens,ai
+2026-12-21 02:45	affected	0	0	test			1.707	3.704		1.707	tokens,ai
+2026-12-21 02:47	2 specs	0	0	test			0.436	0.505		0.436	tokens,ai
+2026-12-21 02:50	static	0	0	test			154.915	8.109		154.915	tokens,ai
+2026-12-21 02:50	1 spec	0	0	test			2.693	1.934		2.693	tokens,ai
+2026-12-21 02:50	6 specs	0	0	test			23.416	62.278		23.416	tokens,ai
+2026-12-21 02:46	1 run	0	0	other			0.123	0.068			tokens,ai
+2026-12-21 02:50	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-21 02:51	R0387: update trace.md for 28df75ba84	0	0	deliver							tokens,wall,cpu,ai
+2026-12-21 02:56	1 spec	0	0	test			4.640	2.101		4.640	tokens,ai
+2026-12-21 02:56	1 spec	0	0	test			4.441	4.202		4.441	tokens,ai
+2026-12-21 02:57	R0387: handoff for runner-suspended staging block	0	0	deliver							tokens,wall,cpu,ai
+2026-12-21 02:58	1 spec	0	0	test			5.863	1.955		5.863	tokens,ai
+2026-12-21 03:00	12 specs	0	0	test			27.203	123.242		27.203	tokens,ai
+2026-12-21 03:02	affected	0	0	test			157.879	15.143		157.879	tokens,ai
+2026-12-21 03:05	static	0	0	test			156.066	8.201		156.066	tokens,ai
+2026-12-21 03:05	1 spec	0	0	test			2.598	1.905		2.598	tokens,ai
+2026-12-21 03:05	6 specs	0	0	test			22.905	62.546		22.905	tokens,ai
+2026-12-21 02:58	1 run	0	0	other			0.053	0.049			tokens,ai
+2026-12-21 03:05	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

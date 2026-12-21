@@ -178,6 +178,10 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/check.sh"] = {
 		PICKMAN_FENCE_ = "calls pickman_fence_all for the root's and every home's .cache, never switching a guard",
 	},
+	-- c0720 (R0387): its stub z-nile/check.sh satisfies CheckRepoFence's pickman_fence_all check in a .cache fixture
+	["z-nile/tests/acceptance/c0613/check-and-finish-reuse.spec.luau"] = {
+		PICKMAN_FENCE_ = "stub z-nile/check.sh names pickman_fence_all to satisfy CheckRepoFence in a .cache fixture (c0720)",
+	},
 	-- c0076, c0078: the jail's own specs read the run's lock (through the marker, to find the top process outside the
 	-- jail) and test whether they run jailed (PICKMAN_TEST_JAIL == "sandbox-exec"); neither sets either
 	["z-nile/tests/acceptance/c0076/sweeper.spec.luau"] = {
