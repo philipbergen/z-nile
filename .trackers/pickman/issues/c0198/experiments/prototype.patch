@@ -1,5 +1,5 @@
 diff --git a/pickman/architecture.md b/pickman/architecture.md
-index dc6bdac..2f6d645 100644
+index d778a54afc..20878d81f5 100644
 --- a/pickman/architecture.md
 +++ b/pickman/architecture.md
 @@ -22,7 +22,6 @@ This file changes only through a `ticket-prep` design, never during execution un
@@ -20,7 +20,7 @@ index dc6bdac..2f6d645 100644
  ## Allowed dependencies
  
 diff --git a/pickman/src/lobby/server/Boards.luau b/pickman/src/lobby/server/Boards.luau
-index d82c001..f481cf8 100644
+index d82c001bca..f481cf860c 100644
 --- a/pickman/src/lobby/server/Boards.luau
 +++ b/pickman/src/lobby/server/Boards.luau
 @@ -1,194 +1,19 @@
@@ -225,7 +225,7 @@ index d82c001..f481cf8 100644
  return Boards
 diff --git a/pickman/src/server/HiscoreStore.luau b/pickman/src/server/HiscoreStore.luau
 deleted file mode 100644
-index dcde423..0000000
+index dcde423c9d..0000000000
 --- a/pickman/src/server/HiscoreStore.luau
 +++ /dev/null
 @@ -1,165 +0,0 @@
@@ -395,7 +395,7 @@ index dcde423..0000000
 -
 -return HiscoreStore
 diff --git a/pickman/src/server/Ranks.luau b/pickman/src/server/Ranks.luau
-index 879d0d4..6361ebc 100644
+index 879d0d4ae7..6361ebc061 100644
 --- a/pickman/src/server/Ranks.luau
 +++ b/pickman/src/server/Ranks.luau
 @@ -1,10 +1,12 @@
@@ -436,7 +436,7 @@ index 879d0d4..6361ebc 100644
  
  return Ranks
 diff --git a/pickman/src/server/Submits.luau b/pickman/src/server/Submits.luau
-index c851943..cf5c3df 100644
+index c851943a2e..cf5c3dfe4a 100644
 --- a/pickman/src/server/Submits.luau
 +++ b/pickman/src/server/Submits.luau
 @@ -1,9 +1,13 @@
@@ -491,7 +491,7 @@ index c851943..cf5c3df 100644
  end
 diff --git a/pickman/src/shared/Logic/Hiscores/init.luau b/pickman/src/shared/Logic/Hiscores/init.luau
 deleted file mode 100644
-index a667bda..0000000
+index a667bda326..0000000000
 --- a/pickman/src/shared/Logic/Hiscores/init.luau
 +++ /dev/null
 @@ -1,931 +0,0 @@
@@ -1427,7 +1427,7 @@ index a667bda..0000000
 -
 -return Hiscores
 diff --git a/pickman/tests/acceptance/c0128/golden.spec.luau b/pickman/tests/acceptance/c0128/golden.spec.luau
-index 44f8396..0687bf8 100644
+index 44f8396438..0687bf81d1 100644
 --- a/pickman/tests/acceptance/c0128/golden.spec.luau
 +++ b/pickman/tests/acceptance/c0128/golden.spec.luau
 @@ -27,10 +27,10 @@ local ROOT = "tests/" .. "acceptance/"
@@ -1444,7 +1444,7 @@ index 44f8396..0687bf8 100644
  local function exactly24(text: string): boolean
  	return pin.digest(text) == D24
 diff --git a/pickman/tests/acceptance/c0129/onagain.spec.luau b/pickman/tests/acceptance/c0129/onagain.spec.luau
-index 889866e..e7d3f90 100644
+index 889866e26c..e7d3f909b9 100644
 --- a/pickman/tests/acceptance/c0129/onagain.spec.luau
 +++ b/pickman/tests/acceptance/c0129/onagain.spec.luau
 @@ -1,7 +1,7 @@
@@ -1457,7 +1457,7 @@ index 889866e..e7d3f90 100644
  
  return t.spec("c0129 Hiscores.onAgain stays", function(it)
 diff --git a/pickman/tests/acceptance/c0129/submits.spec.luau b/pickman/tests/acceptance/c0129/submits.spec.luau
-index 5e2cfeb..48e7a07 100644
+index 5e2cfeb572..48e7a07c90 100644
 --- a/pickman/tests/acceptance/c0129/submits.spec.luau
 +++ b/pickman/tests/acceptance/c0129/submits.spec.luau
 @@ -4,14 +4,15 @@
@@ -1498,7 +1498,7 @@ index 5e2cfeb..48e7a07 100644
  		game = { BindToClose = function(_: any, _fn: () -> ()) end },
  		task = {
 diff --git a/pickman/tests/acceptance/c0164/walls.spec.luau b/pickman/tests/acceptance/c0164/walls.spec.luau
-index be303f3..9e1bd61 100644
+index be303f39ff..9e1bd6121f 100644
 --- a/pickman/tests/acceptance/c0164/walls.spec.luau
 +++ b/pickman/tests/acceptance/c0164/walls.spec.luau
 @@ -16,7 +16,7 @@ local views: any = require("@tests/acceptance/f0126/views.spec")
@@ -1511,7 +1511,7 @@ index be303f3..9e1bd61 100644
  	"Main turns the walls and the radar green while the ghosts are edible, and blue again after, every frame"
  
 diff --git a/pickman/tests/acceptance/c0200/narrowed.spec.luau b/pickman/tests/acceptance/c0200/narrowed.spec.luau
-index c628a01..226ae98 100644
+index c628a01b27..226ae98d38 100644
 --- a/pickman/tests/acceptance/c0200/narrowed.spec.luau
 +++ b/pickman/tests/acceptance/c0200/narrowed.spec.luau
 @@ -27,23 +27,23 @@ local PINS: { { path: string, sha: string } } = {
@@ -1544,7 +1544,7 @@ index c628a01..226ae98 100644
  	{
  		path = "tests/acceptance/f0148/lobby.spec.luau",
 diff --git a/pickman/tests/acceptance/c0380/narrowed.spec.luau b/pickman/tests/acceptance/c0380/narrowed.spec.luau
-index b70a3ee..bc3acbc 100644
+index b70a3eea2f..bc3acbc49a 100644
 --- a/pickman/tests/acceptance/c0380/narrowed.spec.luau
 +++ b/pickman/tests/acceptance/c0380/narrowed.spec.luau
 @@ -28,17 +28,17 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
@@ -1602,20 +1602,20 @@ index b70a3ee..bc3acbc 100644
  -- the one cut every narrowed file defines, word for word
  local HELPER = [[
 diff --git a/pickman/tests/acceptance/c0649/narrowed.spec.luau b/pickman/tests/acceptance/c0649/narrowed.spec.luau
-index 88cece8..36d41ca 100644
+index 71100ce8c9..bf5858f31f 100644
 --- a/pickman/tests/acceptance/c0649/narrowed.spec.luau
 +++ b/pickman/tests/acceptance/c0649/narrowed.spec.luau
 @@ -167,7 +167,7 @@ local PINS: { { path: string, sha: string } } = {
  	},
  	{
  		path = "tests/acceptance/f0186/submit.spec.luau",
--		sha = "8ea8429078358580273bd6400b53ef9025eee16d86b3dfc3637f2d407eb34b14",
-+		sha = "470e3cc81b3294e4c187dd21a2c7979209d91538105bb23e67f94a9cd9506277",
+-		sha = "eb3c3f65137bb9a953f4154f0e931bd20dc650c87558e19ea893f8c475f63f06",
++		sha = "630b82cff9fdc472a18e6778ec600ec7e8f394f92583080060e129ffaa53c452",
  	},
  	{
  		path = "tests/lib/moved.luau",
 diff --git a/pickman/tests/acceptance/c0650/pinned.spec.luau b/pickman/tests/acceptance/c0650/pinned.spec.luau
-index 8b6546d..9c73ea1 100644
+index 8b6546d1a3..9c73ea1e8b 100644
 --- a/pickman/tests/acceptance/c0650/pinned.spec.luau
 +++ b/pickman/tests/acceptance/c0650/pinned.spec.luau
 @@ -17,17 +17,17 @@ local PINS: { { path: string, base: string, sha: string } } = {
@@ -1700,7 +1700,7 @@ index 8b6546d..9c73ea1 100644
  	{
  		path = "tests/acceptance/f0148/adapters.spec.luau",
 diff --git a/pickman/tests/acceptance/d0124/adapters.spec.luau b/pickman/tests/acceptance/d0124/adapters.spec.luau
-index a2efecd..dec18ba 100644
+index a2efecdd41..dec18ba39e 100644
 --- a/pickman/tests/acceptance/d0124/adapters.spec.luau
 +++ b/pickman/tests/acceptance/d0124/adapters.spec.luau
 @@ -7,7 +7,7 @@
@@ -2070,7 +2070,7 @@ index a2efecd..dec18ba 100644
  	end)
  end)
 diff --git a/pickman/tests/acceptance/d0124/drivetop.spec.luau b/pickman/tests/acceptance/d0124/drivetop.spec.luau
-index a7ddd6a..4f768fe 100644
+index a7ddd6a1da..4f768fe8c5 100644
 --- a/pickman/tests/acceptance/d0124/drivetop.spec.luau
 +++ b/pickman/tests/acceptance/d0124/drivetop.spec.luau
 @@ -5,7 +5,7 @@
@@ -2083,7 +2083,7 @@ index a7ddd6a..4f768fe 100644
  
  local H = Hiscores :: any
 diff --git a/pickman/tests/acceptance/d0124/top.spec.luau b/pickman/tests/acceptance/d0124/top.spec.luau
-index 4187086..a1980de 100644
+index 4187086f7f..a1980de475 100644
 --- a/pickman/tests/acceptance/d0124/top.spec.luau
 +++ b/pickman/tests/acceptance/d0124/top.spec.luau
 @@ -3,7 +3,7 @@
@@ -2181,7 +2181,7 @@ index 4187086..a1980de 100644
  		t.expect(H.best({ score = 50 })).toBe(nil)
  		t.expect(H.best({ score = 1.5, level = 2 })).toBe(nil)
 diff --git a/pickman/tests/acceptance/f0024/adapter.spec.luau b/pickman/tests/acceptance/f0024/adapter.spec.luau
-index ea35164..cd4ff21 100644
+index ea35164d0d..cd4ff211d9 100644
 --- a/pickman/tests/acceptance/f0024/adapter.spec.luau
 +++ b/pickman/tests/acceptance/f0024/adapter.spec.luau
 @@ -5,15 +5,18 @@
@@ -2348,7 +2348,7 @@ index ea35164..cd4ff21 100644
  		t.expect(#w.heard).toBe(0)
  	end)
 diff --git a/pickman/tests/acceptance/f0024/drive.spec.luau b/pickman/tests/acceptance/f0024/drive.spec.luau
-index 8541362..5281461 100644
+index 85413620f8..52814619bd 100644
 --- a/pickman/tests/acceptance/f0024/drive.spec.luau
 +++ b/pickman/tests/acceptance/f0024/drive.spec.luau
 @@ -3,7 +3,7 @@
@@ -2361,7 +2361,7 @@ index 8541362..5281461 100644
  
  local FRI = 1792108800
 diff --git a/pickman/tests/acceptance/f0024/period.spec.luau b/pickman/tests/acceptance/f0024/period.spec.luau
-index 79a9d83..8f3f5ec 100644
+index 79a9d836bc..8f3f5ec106 100644
 --- a/pickman/tests/acceptance/f0024/period.spec.luau
 +++ b/pickman/tests/acceptance/f0024/period.spec.luau
 @@ -2,7 +2,7 @@
@@ -2374,7 +2374,7 @@ index 79a9d83..8f3f5ec 100644
  
  local SUN = 1792281600 -- 2026-10-18 00:00 UTC, Sunday
 diff --git a/pickman/tests/acceptance/f0024/replace.spec.luau b/pickman/tests/acceptance/f0024/replace.spec.luau
-index d710260..ef55ccd 100644
+index d710260436..ef55ccdbb5 100644
 --- a/pickman/tests/acceptance/f0024/replace.spec.luau
 +++ b/pickman/tests/acceptance/f0024/replace.spec.luau
 @@ -1,7 +1,7 @@
@@ -2387,7 +2387,7 @@ index d710260..ef55ccd 100644
  
  local FRI = 1792108800
 diff --git a/pickman/tests/acceptance/f0024/rows.spec.luau b/pickman/tests/acceptance/f0024/rows.spec.luau
-index 433a633..4228dcc 100644
+index 433a633e6a..4228dccb2f 100644
 --- a/pickman/tests/acceptance/f0024/rows.spec.luau
 +++ b/pickman/tests/acceptance/f0024/rows.spec.luau
 @@ -1,7 +1,7 @@
@@ -2409,7 +2409,7 @@ index 433a633..4228dcc 100644
  		t.expect(shown[1].name).toBe("Mid")
  		t.expect(shown[1].score).toBe(50)
 diff --git a/pickman/tests/acceptance/f0024/store.spec.luau b/pickman/tests/acceptance/f0024/store.spec.luau
-index c246732..6524a3d 100644
+index c2467320c4..6524a3da52 100644
 --- a/pickman/tests/acceptance/f0024/store.spec.luau
 +++ b/pickman/tests/acceptance/f0024/store.spec.luau
 @@ -1,7 +1,7 @@
@@ -2449,7 +2449,7 @@ index c246732..6524a3d 100644
  		t.expect(globalScope).toBe("global")
  	end)
 diff --git a/pickman/tests/acceptance/f0025/leave.spec.luau b/pickman/tests/acceptance/f0025/leave.spec.luau
-index cbdea47..d3305ce 100644
+index cbdea47941..d3305ce617 100644
 --- a/pickman/tests/acceptance/f0025/leave.spec.luau
 +++ b/pickman/tests/acceptance/f0025/leave.spec.luau
 @@ -3,29 +3,34 @@
@@ -2525,7 +2525,7 @@ index cbdea47..d3305ce 100644
  		t.expect(quiet.drop).toBe(false)
  		t.expect(quiet.waited).toBe(1)
 diff --git a/pickman/tests/acceptance/f0025/run.spec.luau b/pickman/tests/acceptance/f0025/run.spec.luau
-index ed0c702..712cb03 100644
+index ed0c702aa0..712cb03fac 100644
 --- a/pickman/tests/acceptance/f0025/run.spec.luau
 +++ b/pickman/tests/acceptance/f0025/run.spec.luau
 @@ -1,7 +1,7 @@
@@ -2665,7 +2665,7 @@ index ed0c702..712cb03 100644
  	end)
  end)
 diff --git a/pickman/tests/acceptance/f0025/sessions.spec.luau b/pickman/tests/acceptance/f0025/sessions.spec.luau
-index 6c42161..315698a 100644
+index 6c42161d52..315698aa0b 100644
 --- a/pickman/tests/acceptance/f0025/sessions.spec.luau
 +++ b/pickman/tests/acceptance/f0025/sessions.spec.luau
 @@ -8,7 +8,7 @@
@@ -2744,7 +2744,7 @@ index 6c42161..315698a 100644
  			tick(w, 1)
  			t.expect(closed(co)).toBe(false)
 diff --git a/pickman/tests/acceptance/f0026/adapters.spec.luau b/pickman/tests/acceptance/f0026/adapters.spec.luau
-index 3a8a5d8..9287f1e 100644
+index 3a8a5d8f76..9287f1e19b 100644
 --- a/pickman/tests/acceptance/f0026/adapters.spec.luau
 +++ b/pickman/tests/acceptance/f0026/adapters.spec.luau
 @@ -7,7 +7,7 @@
@@ -2890,7 +2890,7 @@ index 3a8a5d8..9287f1e 100644
  				2,
  				false
 diff --git a/pickman/tests/acceptance/f0026/endtoend.spec.luau b/pickman/tests/acceptance/f0026/endtoend.spec.luau
-index 3526e26..17724fe 100644
+index 3526e26f85..17724febe0 100644
 --- a/pickman/tests/acceptance/f0026/endtoend.spec.luau
 +++ b/pickman/tests/acceptance/f0026/endtoend.spec.luau
 @@ -2,7 +2,7 @@
@@ -2949,7 +2949,7 @@ index 3526e26..17724fe 100644
  				),
  				"> 1 Ada 50 2"
 diff --git a/pickman/tests/acceptance/f0026/read.spec.luau b/pickman/tests/acceptance/f0026/read.spec.luau
-index ebf552d..27c976e 100644
+index ebf552dffd..27c976e615 100644
 --- a/pickman/tests/acceptance/f0026/read.spec.luau
 +++ b/pickman/tests/acceptance/f0026/read.spec.luau
 @@ -1,7 +1,7 @@
@@ -2962,7 +2962,7 @@ index ebf552d..27c976e 100644
  
  local FRI = 1792108800
 diff --git a/pickman/tests/acceptance/f0126/views.spec.luau b/pickman/tests/acceptance/f0126/views.spec.luau
-index 61f6962..7773459 100644
+index 61f6962029..7773459a93 100644
 --- a/pickman/tests/acceptance/f0126/views.spec.luau
 +++ b/pickman/tests/acceptance/f0126/views.spec.luau
 @@ -16,7 +16,6 @@ local Blaster = require("@logic/Blaster")
@@ -2982,7 +2982,7 @@ index 61f6962..7773459 100644
  	Hud = Hud,
  	Levels = Levels,
 diff --git a/pickman/tests/acceptance/f0145/lives.spec.luau b/pickman/tests/acceptance/f0145/lives.spec.luau
-index 180b9db..611218f 100644
+index 180b9db2df..611218f161 100644
 --- a/pickman/tests/acceptance/f0145/lives.spec.luau
 +++ b/pickman/tests/acceptance/f0145/lives.spec.luau
 @@ -1,10 +1,9 @@
@@ -3076,7 +3076,7 @@ index 180b9db..611218f 100644
  
  	it(
 diff --git a/pickman/tests/acceptance/f0145/runs.spec.luau b/pickman/tests/acceptance/f0145/runs.spec.luau
-index 7386008..2c11d8a 100644
+index 738600882b..2c11d8abb4 100644
 --- a/pickman/tests/acceptance/f0145/runs.spec.luau
 +++ b/pickman/tests/acceptance/f0145/runs.spec.luau
 @@ -6,7 +6,7 @@
@@ -3189,7 +3189,7 @@ index 7386008..2c11d8a 100644
  	end)
  end)
 diff --git a/pickman/tests/acceptance/f0145/top.spec.luau b/pickman/tests/acceptance/f0145/top.spec.luau
-index 2c6b60f..197f0c3 100644
+index 2c6b60fd04..197f0c335a 100644
 --- a/pickman/tests/acceptance/f0145/top.spec.luau
 +++ b/pickman/tests/acceptance/f0145/top.spec.luau
 @@ -1,10 +1,8 @@
@@ -3272,7 +3272,7 @@ index 2c6b60f..197f0c3 100644
  	end)
  end)
 diff --git a/pickman/tests/acceptance/f0186/boards.spec.luau b/pickman/tests/acceptance/f0186/boards.spec.luau
-index c286d7d..8386165 100644
+index c286d7d9fe..8386165870 100644
 --- a/pickman/tests/acceptance/f0186/boards.spec.luau
 +++ b/pickman/tests/acceptance/f0186/boards.spec.luau
 @@ -4,7 +4,7 @@
@@ -3304,7 +3304,7 @@ index c286d7d..8386165 100644
  		t.expect(Lobby.bestLine(best, "all")).toBe("YOUR BEST 800 3 REVIVES 2")
  	end)
 diff --git a/pickman/tests/acceptance/f0186/rows.spec.luau b/pickman/tests/acceptance/f0186/rows.spec.luau
-index f2fcfcd..8ce310b 100644
+index f2fcfcd5a6..8ce310b6f3 100644
 --- a/pickman/tests/acceptance/f0186/rows.spec.luau
 +++ b/pickman/tests/acceptance/f0186/rows.spec.luau
 @@ -1,39 +1,35 @@
@@ -3539,7 +3539,7 @@ index f2fcfcd..8ce310b 100644
  	end)
  end)
 diff --git a/pickman/tests/acceptance/f0186/submit.spec.luau b/pickman/tests/acceptance/f0186/submit.spec.luau
-index 9340b6e..9ce9d08 100644
+index f2f98d6fca..98db49deb3 100644
 --- a/pickman/tests/acceptance/f0186/submit.spec.luau
 +++ b/pickman/tests/acceptance/f0186/submit.spec.luau
 @@ -6,7 +6,7 @@
@@ -3673,7 +3673,7 @@ index 9340b6e..9ce9d08 100644
  end)
 diff --git a/pickman/tests/unit/Hiscores/hiscores.spec.luau b/pickman/tests/unit/Hiscores/hiscores.spec.luau
 deleted file mode 100644
-index 07f2add..0000000
+index 07f2add84f..0000000000
 --- a/pickman/tests/unit/Hiscores/hiscores.spec.luau
 +++ /dev/null
 @@ -1,70 +0,0 @@
@@ -3749,7 +3749,7 @@ index 07f2add..0000000
 -end)
 diff --git a/pickman/tests/unit/Hiscores/hiscores.watch.txt b/pickman/tests/unit/Hiscores/hiscores.watch.txt
 deleted file mode 100644
-index ac8d103..0000000
+index ac8d103338..0000000000
 --- a/pickman/tests/unit/Hiscores/hiscores.watch.txt
 +++ /dev/null
 @@ -1,67 +0,0 @@
@@ -3822,7 +3822,7 @@ index ac8d103..0000000
 -pickman/tests/runtime/structure.luau
 diff --git a/pickman/tests/unit/Hiscores/read.spec.luau b/pickman/tests/unit/Hiscores/read.spec.luau
 deleted file mode 100644
-index 60672b4..0000000
+index 60672b40d0..0000000000
 --- a/pickman/tests/unit/Hiscores/read.spec.luau
 +++ /dev/null
 @@ -1,38 +0,0 @@
@@ -3866,7 +3866,7 @@ index 60672b4..0000000
 -end)
 diff --git a/pickman/tests/unit/Hiscores/read.watch.txt b/pickman/tests/unit/Hiscores/read.watch.txt
 deleted file mode 100644
-index c307c10..0000000
+index c307c10fc3..0000000000
 --- a/pickman/tests/unit/Hiscores/read.watch.txt
 +++ /dev/null
 @@ -1,65 +0,0 @@
@@ -3937,7 +3937,7 @@ index c307c10..0000000
 -pickman/tests/runtime/structure.luau
 diff --git a/pickman/tests/unit/Hiscores/run.spec.luau b/pickman/tests/unit/Hiscores/run.spec.luau
 deleted file mode 100644
-index ec556d7..0000000
+index ec556d7fe4..0000000000
 --- a/pickman/tests/unit/Hiscores/run.spec.luau
 +++ /dev/null
 @@ -1,52 +0,0 @@
@@ -3995,7 +3995,7 @@ index ec556d7..0000000
 -end)
 diff --git a/pickman/tests/unit/Hiscores/run.watch.txt b/pickman/tests/unit/Hiscores/run.watch.txt
 deleted file mode 100644
-index c307c10..0000000
+index c307c10fc3..0000000000
 --- a/pickman/tests/unit/Hiscores/run.watch.txt
 +++ /dev/null
 @@ -1,65 +0,0 @@

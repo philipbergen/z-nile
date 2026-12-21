@@ -41,8 +41,8 @@ local PINS: { { path: string, base: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/c0649/narrowed.spec.luau",
-		base = "8a5c83b9acd9b52fe198729776f2539f3373114d467e13c122301e6224f54fe8",
-		sha = "6a5db38c330a2feff4d085b6697efd9fe8e986b65e8312a08c0c258381d870e0",
+		base = "55c473c96d46c60f2e85b417cb4ec6adec6882b72554aaf900cc7e3528e93c32",
+		sha = "0302baf0d1b6ef7229c49dc78e18b65579d01bb7a08e2adaea8d1ed9a6a28c58",
 	},
 	{
 		path = "tests/acceptance/c0650/pinned.spec.luau",
@@ -156,8 +156,8 @@ local PINS: { { path: string, base: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0186/submit.spec.luau",
-		base = "8ea8429078358580273bd6400b53ef9025eee16d86b3dfc3637f2d407eb34b14",
-		sha = "470e3cc81b3294e4c187dd21a2c7979209d91538105bb23e67f94a9cd9506277",
+		base = "eb3c3f65137bb9a953f4154f0e931bd20dc650c87558e19ea893f8c475f63f06",
+		sha = "630b82cff9fdc472a18e6778ec600ec7e8f394f92583080060e129ffaa53c452",
 	},
 }
 
