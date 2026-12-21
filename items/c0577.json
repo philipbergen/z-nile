@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "c0577",
+  "state": "new",
+  "stamp": "new-indigo-silver-lucky",
+  "base_doc_blob": "3ac435045f2415c64e522ab7b46369e97648c7f0",
+  "updated_at": 1797836864.133,
+  "actor": "agent:unknown effort unknown",
+  "via": "",
+  "unblocked": [
+    {
+      "when": "2026-12-21 07:07",
+      "actor": "agent:unknown effort unknown"
+    }
+  ]
+}
