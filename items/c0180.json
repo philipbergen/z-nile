@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "c0180",
+  "state": "new",
+  "stamp": "new-brisk-lynx-otter",
+  "base_doc_blob": "85185b3daa3d5c61ae00c57624d71e493758ed6f",
+  "updated_at": 1797836858.458,
+  "actor": "agent:unknown effort unknown",
+  "via": "",
+  "unblocked": [
+    {
+      "when": "2026-12-21 07:07",
+      "actor": "agent:unknown effort unknown"
+    }
+  ]
+}
