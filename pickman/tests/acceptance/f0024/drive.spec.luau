@@ -3,7 +3,7 @@
 -- row it actually holds: commit for the companion, a max of the packed score for the ordered key. The doubles
 -- here store whatever the transform returns and never do the policy themselves. A zero list budget still
 -- reads the top.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local t = require("@tests/lib/t")
 
 local FRI = 1792108800

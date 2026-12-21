@@ -1,10 +1,8 @@
 --!strict
--- f0145 AC7 (runs once d0124, which f0145 depends on, has landed): d0124's all-time top-10 list of runs shows the lives
--- each run spent too. Hiscores.topRun takes the attempt's lives into the run's entry, Hiscores.bestRun the row's into
--- a merged best, and Hiscores.topRows the entry's into the lobby's rows; a run without them (stored before f0145) has
--- none. Narrowed by c0380: f0186 replaces the lives on the boards with the revives a run used, so the lobby's rows
--- read from the list are pinned only for what both show, each row's rank, name, score and level first, in order.
-local Hiscores = require("@logic/Hiscores")
+-- f0145 AC7: d0124's all-time top-10 list of runs. Narrowed by c0380 (f0186 replaces lives on the boards with
+-- revives) and by c0198 (arcade's Hiscores, f0197, drops the stored lives field in favour of revives, 0 for none).
+-- The lobby's rows read from the list keep each row's rank, name, score and level first, in order.
+local Hiscores = require("@arcade/Logic/Hiscores")
 local Lobby = require("@logic/Lobby")
 local t = require("@tests/lib/t")
 
@@ -29,32 +27,35 @@ end
 
 return t.spec("f0145 lives spent on the top-10 list", function(it)
 	it(
-		"a run's entry on the list carries its lives; the lobby's rows read from the list keep its order",
+		"a run's entry on the list carries its revives; the lobby's rows read from the list keep its order",
 		function()
 			local run = Hiscores.topRun(
-				{ name = "Ada", userId = "7", level = 3, score = 800, lives = 6 },
+				{ name = "Ada", userId = "7", level = 3, score = 800, revives = 2 },
 				NOW,
 				1,
 				"s"
 			)
 			t.expect(run ~= nil).toBe(true)
-			t.expect((run :: Hiscores.TopRun).lives).toBe(6)
+			t.expect((run :: Hiscores.TopRun).revives).toBe(2)
 			local plain = Hiscores.topRun({ name = "Bea", userId = "2", level = 1, score = 600 }, NOW, 1, "s")
-			t.expect((plain :: Hiscores.TopRun).lives).toBe(nil)
+			t.expect((plain :: Hiscores.TopRun).revives).toBe(0)
 			local list = (
 				Hiscores.addRun((Hiscores.addRun({}, run :: Hiscores.TopRun)), plain :: Hiscores.TopRun)
 			)
 			local rows = Hiscores.topRows(list) :: { Hiscores.Row }
-			t.expect(rows[1].lives).toBe(6)
-			t.expect(rows[2].lives).toBe(nil)
+			t.expect(rows[1].revives).toBe(2)
+			t.expect(rows[2].revives).toBe(0)
 			t.expect(
-				upToLevel(Lobby.lines(Lobby.panel(Hiscores.lobbyRows(rows))), "1 Ada 800 3\n2 Bea 600 1")
+				upToLevel(
+					Lobby.lines(Lobby.panel(Hiscores.boardRows(rows) :: any)),
+					"1 Ada 800 3\n2 Bea 600 1"
+				)
 			)
 				.toBe("1 Ada 800 3\n2 Bea 600 1")
 		end
 	)
 
-	it("a per-player best merged into the list keeps its row's lives; a broken value is none", function()
+	it("a per-player best merged into the list keeps its row's revives; a broken value is zero", function()
 		local best = Hiscores.bestRun({
 			rank = 1,
 			name = "Ada",
@@ -62,11 +63,14 @@ return t.spec("f0145 lives spent on the top-10 list", function(it)
 			score = 800,
 			level = 3,
 			runScore = 800,
-			lives = 4,
+			revives = 4,
 		})
-		t.expect((best :: Hiscores.TopRun).lives).toBe(4)
-		local broken =
-			Hiscores.topRun({ name = "Ada", userId = "7", level = 3, score = 800, lives = 0 } :: any, NOW, 1)
-		t.expect((broken :: Hiscores.TopRun).lives).toBe(nil)
+		t.expect((best :: Hiscores.TopRun).revives).toBe(4)
+		local broken = Hiscores.topRun(
+			{ name = "Ada", userId = "7", level = 3, score = 800, revives = -1 } :: any,
+			NOW,
+			1
+		)
+		t.expect(broken).toBe(nil)
 	end)
 end)

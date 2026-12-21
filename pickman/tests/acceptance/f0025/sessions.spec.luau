@@ -8,7 +8,7 @@
 -- c0650: the Logic prefix, the remotes folder and the server entry (Main, or f0568's init module, which starts Sessions
 -- with Submits and the host's admission, f0568 R6) follow Pickman's layout (tests/lib/layout.luau), before and after
 -- f0568.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
 local fs = require("@lune/fs")
@@ -213,7 +213,19 @@ local function world(runs: string): World
 				return w.drives
 			end,
 		}
-		w.mod.start(load(SUBMITS, { [LOGIC .. "Hiscores"] = Hiscores, ["./HiscoreStore"] = store }))
+		local boardsModule = {
+			open = function(prefix: string): any
+				assert(prefix == "", `expected pickman prefix "", got {prefix}`)
+				return store
+			end,
+		}
+		w.mod.start(load(SUBMITS, {
+			["@game/ReplicatedStorage/Arcade/Logic/Hiscores"] = Hiscores,
+			["@game/ReplicatedStorage/Arcade/HiscoreGames"] = {
+				pickman = { prefix = "", progress = "Level" },
+			},
+			["@game/ServerStorage/Arcade/Boards"] = boardsModule,
+		}))
 	else
 		w.mod.start()
 	end
@@ -505,13 +517,13 @@ return t.spec("f0025 Sessions wiring", function(it)
 			w.script[s1] = gameOverAt(3, 70, 2)
 			frames(w, 6)
 			t.expect(#w.submits).toBe(1)
-			t.expect(w.submits[1]).toEqual({ "1", "Ada", 70, 2, 1 } :: { any })
+			t.expect(w.submits[1]).toEqual({ "1", "Ada", 70, 2, 0, 1 } :: { any })
 			t.expect(w.steps[s1]).toBe(6)
 			t.expect(snapshots(w, p1)).toBe(6)
 			local p2 = join(w, 2, "", "Bob")
 			w.script[w.made[2]] = gameOverAt(1, 5, 1)
 			frame(w, ONE)
-			t.expect(w.submits[2]).toEqual({ "2", "Bob", 5, 1, 1 } :: { any })
+			t.expect(w.submits[2]).toEqual({ "2", "Bob", 5, 1, 0, 1 } :: { any })
 			t.expect(snapshots(w, p2)).toBe(1)
 		end
 	)
@@ -542,7 +554,7 @@ return t.spec("f0025 Sessions wiring", function(it)
 		leave(w, p1)
 		frames(w, 20)
 		t.expect(#w.submits).toBe(1)
-		t.expect(w.submits[1]).toEqual({ "1", "Ada", 900, 4, 1 } :: { any })
+		t.expect(w.submits[1]).toEqual({ "1", "Ada", 900, 4, 0, 1 } :: { any })
 		t.expect(w.steps[s1]).toBe(12)
 	end)
 
@@ -559,8 +571,8 @@ return t.spec("f0025 Sessions wiring", function(it)
 		w.script[s2] = gameOverAt(5, 120, 1)
 		frames(w, 6)
 		t.expect(#w.submits).toBe(2)
-		t.expect(w.submits[1]).toEqual({ "1", "Ada", 300, 2, 1 } :: { any })
-		t.expect(w.submits[2]).toEqual({ "1", "Ada", 120, 1, 1 } :: { any })
+		t.expect(w.submits[1]).toEqual({ "1", "Ada", 300, 2, 0, 1 } :: { any })
+		t.expect(w.submits[2]).toEqual({ "1", "Ada", 120, 1, 0, 1 } :: { any })
 		t.expect(snapshots(w, again)).toBe(6)
 	end)
 
@@ -605,7 +617,7 @@ return t.spec("f0025 Sessions wiring", function(it)
 			t.expect(closed(co)).toBe(false)
 			frame(w, ONE)
 			tick(w, 0.25)
-			t.expect(w.submits[1]).toEqual({ "1", "Ada", 640, 3, 1 } :: { any })
+			t.expect(w.submits[1]).toEqual({ "1", "Ada", 640, 3, 0, 1 } :: { any })
 			t.expect(closed(co)).toBe(false)
 			tick(w, 1)
 			t.expect(closed(co)).toBe(false)

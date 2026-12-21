@@ -7,7 +7,7 @@
 -- specs pin them.
 -- c0650: the game's remotes (in its project file and under the stub ReplicatedStorage) and its entries (Main, or
 -- f0568's init modules) are where Pickman's layout keeps them (tests/lib/layout.luau), before and after f0568.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local LobbyModule = require("@logic/Lobby")
 local Travel = require("@arcade/Logic/Travel")
 local fs = require("@lune/fs")
@@ -322,7 +322,7 @@ local function boards(): BoardsWorld
 		ReplicatedStorage = storage,
 		DataStoreService = dataStores,
 		Players = { PlayerRemoving = removing },
-	}, { [LOGIC .. "Hiscores"] = Hiscores })
+	}, { ["@game/ReplicatedStorage/Arcade/Logic/Hiscores"] = Hiscores })
 	env.os = {
 		time = function(): number
 			return w.now
@@ -369,7 +369,12 @@ local function boards(): BoardsWorld
 			end
 		end,
 	}
-	load("src/lobby/server/Boards.luau", env).start()
+	local arcadeBoards = load("../arcade/src/server/Boards.luau", env)
+	local wrapperEnv = plainEnv({ ReplicatedStorage = storage }, {
+		["@game/ServerStorage/Arcade/Boards"] = arcadeBoards,
+		["@game/ReplicatedStorage/Arcade/HiscoreGames"] = { pickman = { prefix = "", progress = "Level" } },
+	})
+	load("src/lobby/server/Boards.luau", wrapperEnv).start()
 	w.remote = storage.Remotes:FindFirstChild("Board")
 	return w
 end
@@ -486,9 +491,15 @@ local function ranks(): Ranks
 		return r.players[id]
 	end
 	local env = plainEnv({ Players = playersService, ReplicatedStorage = storage }, {
-		["./HiscoreStore"] = {
-			listen = function(fn: (string, number, number) -> ())
-				r.heard = fn
+		["@game/ReplicatedStorage/Arcade/HiscoreGames"] = { pickman = { prefix = "", progress = "Level" } },
+		["@game/ServerStorage/Arcade/Boards"] = {
+			open = function(prefix: string): any
+				assert(prefix == "", `expected pickman prefix "", got {prefix}`)
+				return {
+					listen = function(fn: (string, number, number) -> ())
+						r.heard = fn
+					end,
+				}
 			end,
 		},
 	})
@@ -525,7 +536,12 @@ return t.spec("f0026 adapter boundaries", function(it)
 		local boardsAt = string.find(main, "Boards", 1, true)
 		t.expect(startsAt ~= nil and boardsAt ~= nil and startsAt < boardsAt).toBe(true)
 		t.expect(fs.isFile("src/lobby/server/Boards.luau")).toBe(true)
-		local src = stripped("src/lobby/server/Boards.luau")
+		local wrapper = stripped("src/lobby/server/Boards.luau")
+		t.expect(string.find(wrapper, "ArcadeBoards.open", 1, true) ~= nil).toBe(true)
+		for _, banned in { "SetAsync", "UpdateAsync", "HiscoreStore", "AdvanceToNextPage" } do
+			t.expect((string.find(wrapper, banned, 1, true))).toBe(nil)
+		end
+		local src = stripped("../arcade/src/server/Boards.luau")
 		for _, needle in
 			{
 				"Hiscores.boardId",
@@ -537,7 +553,7 @@ return t.spec("f0026 adapter boundaries", function(it)
 		do
 			t.expect(string.find(src, needle, 1, true) ~= nil).toBe(true)
 		end
-		for _, banned in { "SetAsync", "UpdateAsync", "HiscoreStore", "AdvanceToNextPage" } do
+		for _, banned in { "SetAsync", "HiscoreStore", "AdvanceToNextPage" } do
 			t.expect((string.find(src, banned, 1, true))).toBe(nil)
 		end
 	end)
@@ -578,8 +594,8 @@ return t.spec("f0026 adapter boundaries", function(it)
 		local healthy = w.answers(p1)[2]
 		t.expect(healthy[1]).toBe("all")
 		t.expect(healthy[2]).toEqual({
-			{ rank = 1, name = "Bea", score = 80, level = 3 },
-			{ rank = 2, name = "Ada", score = 50, level = 2 },
+			{ rank = 1, name = "Bea", score = 80, level = 3, revives = 0 },
+			{ rank = 2, name = "Ada", score = 50, level = 2, revives = 0 },
 		})
 		t.expect(healthy[3]).toBe(2)
 		t.expect(healthy[4]).toBe(false)
@@ -663,7 +679,7 @@ return t.spec("f0026 adapter boundaries", function(it)
 		function()
 			local w = boards()
 			seed(w)
-			w.openFails = 1
+			w.openFails = 2
 			local p1, p2, p9 = player(1), player(2), player(9)
 			w.ask(p1, "all")
 			t.expect(four(w.answers(p1))).toEqual({ { "all", {}, nil, true } :: { any } })
@@ -703,7 +719,7 @@ return t.spec("f0026 adapter boundaries", function(it)
 			v.companion.all["2"] = nil
 			v.ask(p1, "all")
 			t.expect(four(v.answers(p1))).toEqual({
-				{ "all", { { rank = 1, name = "Ada", score = 50, level = 2 } }, 1, false } :: { any },
+				{ "all", { { rank = 1, name = "Ada", score = 50, level = 2, revives = 0 } }, 1, false } :: { any },
 			})
 		end
 	)
@@ -723,7 +739,7 @@ return t.spec("f0026 adapter boundaries", function(it)
 			t.expect(#w.answers(p1)).toBe(1)
 			t.expect(#w.answers(p2)).toBe(0)
 			-- nothing is keyed by player, so nothing can outlive a visitor
-			local src = stripped("src/lobby/server/Boards.luau")
+			local src = stripped("../arcade/src/server/Boards.luau")
 			t.expect((string.find(src, "lastFetch", 1, true))).toBe(nil)
 			t.expect((string.find(src, "%[%s*player%s*%]%s*="))).toBe(nil)
 		end
@@ -741,7 +757,7 @@ return t.spec("f0026 adapter boundaries", function(it)
 		t.expect(w.answers(p2)[1][4]).toBe(false)
 		t.expect(w.answers(p2)[2]).toEqual({
 			"day",
-			{ { rank = 1, name = "Bea", score = 80, level = 3 } },
+			{ { rank = 1, name = "Bea", score = 80, level = 3, revives = 0 } },
 			1,
 			false,
 		} :: { any })
@@ -771,7 +787,8 @@ return t.spec("f0026 adapter boundaries", function(it)
 			t.expect(ordereds >= 1).toBe(true)
 			-- c0128: the per-player companion store is still read
 			t.expect(table.find(w.opens, "companion|HiscoreEntries|all") ~= nil).toBe(true)
-			local name, scope = Hiscores.storeTarget("companion", Hiscores.board("all", FRI), true)
+			local name, scope =
+				Hiscores.storeTarget(Hiscores.names(""), "companion", Hiscores.board("all", FRI), true)
 			t.expect(`companion|{name}|{scope}`).toBe("companion|HiscoreEntries|all")
 		end
 	)
@@ -823,8 +840,8 @@ return t.spec("f0026 adapter boundaries", function(it)
 			v.remotes.Board.OnClientEvent:fire(
 				"all",
 				rowsOf(
-					{ rank = 1, name = "Bea", score = 80, level = 3 },
-					{ rank = 2, name = "Ada", score = 50, level = 2 }
+					{ rank = 1, name = "Bea", score = 80, level = 3, revives = 0 },
+					{ rank = 2, name = "Ada", score = 50, level = 2, revives = 0 }
 				),
 				2,
 				false

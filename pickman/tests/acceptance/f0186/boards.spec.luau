@@ -4,7 +4,7 @@
 -- "REVIVES 0"; the lives a row carries (f0145's "♥n") are not shown. The viewer's own best line under the all-time
 -- board shows its revives the same way. What the server sends is read defensively: a count that is not a whole
 -- number of at least one shows as none.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local Lobby = require("@logic/Lobby")
 local t = require("@tests/lib/t")
 
@@ -58,14 +58,14 @@ return t.spec("f0186 the boards show revives", function(it)
 		local store = Hiscores.fake()
 		Hiscores.submit(store, { name = "Ada", userId = "7", level = 3, score = 800, revives = 2 }, NOW)
 		Hiscores.submit(store, { name = "Bea", userId = "2", level = 1, score = 600 }, NOW)
-		local sent = Hiscores.lobbyRows(Hiscores.top(store, "day", NOW))
-		t.expect(Lobby.lines(Lobby.boardPanel(sent, "day")))
+		local sent = Hiscores.boardRows(Hiscores.top(store, "day", NOW))
+		t.expect(Lobby.lines(Lobby.boardPanel(sent :: any, "day")))
 			.toBe("1 Ada 800 3 REVIVES 2\n2 Bea 600 1 REVIVES 0")
 		local run =
 			Hiscores.topRun({ name = "Cy", userId = "3", level = 4, score = 900, revives = 1 }, NOW, 1, "s")
 		local list = Hiscores.addRun({}, run :: Hiscores.TopRun)
-		local listed = Hiscores.lobbyRows(Hiscores.topRows(list) :: { Hiscores.Row })
-		t.expect(Lobby.lines(Lobby.boardPanel(listed, "all"))).toBe("1 Cy 900 4 REVIVES 1")
+		local listed = Hiscores.boardRows(Hiscores.topRows(list) :: { Hiscores.Row })
+		t.expect(Lobby.lines(Lobby.boardPanel(listed :: any, "all"))).toBe("1 Cy 900 4 REVIVES 1")
 		local best = Hiscores.best({ name = "Ada", userId = "7", score = 800, level = 3, revives = 2 })
 		t.expect(Lobby.bestLine(best, "all")).toBe("YOUR BEST 800 3 REVIVES 2")
 	end)

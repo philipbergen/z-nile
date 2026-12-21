@@ -1,7 +1,7 @@
 --!strict
 -- f0024 AC3: the board is the real top N. A short page stays short, a duplicate key keeps the first
 -- score, a higher level wins a tie only inside the page, and a hard-coded list cannot pass.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local t = require("@tests/lib/t")
 
 local FRI = 1792108800
@@ -121,7 +121,7 @@ return t.spec("f0024 top N rows", function(it)
 
 	it("lobby rows drop the user id and keep rank, name, score and level", function()
 		local rows: any = Hiscores.rows({ { { key = "3", score = 50 } } }, lookup, 10)
-		local shown = Hiscores.lobbyRows(rows)
+		local shown = Hiscores.boardRows(rows)
 		t.expect(shown[1].rank).toBe(1)
 		t.expect(shown[1].name).toBe("Mid")
 		t.expect(shown[1].score).toBe(50)

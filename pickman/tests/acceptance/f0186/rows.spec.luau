@@ -1,39 +1,35 @@
 --!strict
--- f0186 AC2: a hiscore entry records how many paid revives its run used. Hiscores takes the game over's `revives` into
--- the run's submission, the stored row (the companion), the rows read back, the lobby's rows, the top-10 list's entries
--- (topRun, the list's own copy, bestRun, topRows) and a player's best. A count is kept only as a whole number from 1 to
--- 2^53 - 1 (`Hiscores.revives`); none (0), a row stored before f0186 and any junk value are nil, which every board
--- shows as no revives. Revives never rank a row, never order the list and never make a row replace another; a row
--- that does replace another carries its own run's revives.
-local Hiscores = require("@logic/Hiscores")
+-- f0186 AC2: a hiscore entry records how many paid revives its run used. Narrowed by c0198 onto arcade's Hiscores
+-- (f0197), where a run's revives count is a whole number from 0 to 2^53 - 1 (`Hiscores.revivesOf`); none and any
+-- junk value read as 0, which every board shows as REVIVES 0. Revives never rank a row, never order the list and
+-- never make a row replace another; a row that does replace another carries its own run's revives.
+local Hiscores = require("@arcade/Logic/Hiscores")
 local t = require("@tests/lib/t")
 
 local NOW = 1792108800
 
 return t.spec("f0186 revives in the hiscore entries", function(it)
-	it("Hiscores.revives keeps a whole count from 1 to 2^53 - 1 and nothing else", function()
-		t.expect(Hiscores.revives(1)).toBe(1)
-		t.expect(Hiscores.revives(4)).toBe(4)
-		t.expect(Hiscores.revives(2 ^ 53 - 1)).toBe(2 ^ 53 - 1)
+	it("Hiscores.revivesOf keeps a whole count from 0 to 2^53 - 1 and turns anything else into 0", function()
+		t.expect(Hiscores.revivesOf(1)).toBe(1)
+		t.expect(Hiscores.revivesOf(4)).toBe(4)
+		t.expect(Hiscores.revivesOf(2 ^ 53 - 1)).toBe(2 ^ 53 - 1)
 		for _, bad in { 0, -1, 2.5, 0 / 0, math.huge, -math.huge, 2 ^ 53, "3", true, {} } :: { any } do
-			t.expect(Hiscores.revives(bad)).toBe(nil)
+			t.expect(Hiscores.revivesOf(bad)).toBe(0)
 		end
-		t.expect(Hiscores.revives(nil)).toBe(nil)
+		t.expect(Hiscores.revivesOf(nil)).toBe(0)
 	end)
 
-	it("a game over's revives go into the run's submission; none is nil", function()
+	it("a game over's revives go into the run's submission; none is 0", function()
 		local function sub(event: { [string]: any }): Hiscores.Submission
-			local _, s = Hiscores.onStep(Hiscores.newRun(), { event :: any }, true)
+			local _, s = Hiscores.onStep(Hiscores.newRun(), { event :: any }, true, Hiscores.LEAVE_STEPS)
 			assert(s, "no submission")
 			return s
 		end
 		t.expect(sub({ kind = "GameOver", score = 900, level = 2, revives = 2 }).revives).toBe(2)
-		t.expect(sub({ kind = "GameOver", score = 900, level = 2, revives = 0 }).revives).toBe(nil)
-		t.expect(sub({ kind = "GameOver", score = 900, level = 2 }).revives).toBe(nil)
-		t.expect(sub({ kind = "GameOver", score = 900, level = 2, revives = "2" }).revives).toBe(nil)
-		-- the rest of the submission is as it was
+		t.expect(sub({ kind = "GameOver", score = 900, level = 2, revives = 0 }).revives).toBe(0)
+		t.expect(sub({ kind = "GameOver", score = 900, level = 2 }).revives).toBe(0)
 		t.expect(sub({ kind = "GameOver", score = 900, level = 2 }))
-			.toEqual({ score = 900, level = 2, run = 1 })
+			.toEqual({ score = 900, level = 2, revives = 0, run = 1 })
 	end)
 
 	it("a stored row keeps the attempt's revives, and the rows read back carry them", function()
@@ -45,10 +41,10 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
 			t.expect(#rows).toBe(2)
 			t.expect(rows[1].name).toBe("Ada")
 			t.expect(rows[1].revives).toBe(2)
-			t.expect(rows[2].revives).toBe(nil) -- none
-			local sent = Hiscores.lobbyRows(rows)
+			t.expect(rows[2].revives).toBe(0)
+			local sent = Hiscores.boardRows(rows)
 			t.expect(sent[1].revives).toBe(2)
-			t.expect(sent[2].revives).toBe(nil)
+			t.expect(sent[2].revives).toBe(0)
 		end
 		board("all")
 		board("day")
@@ -59,15 +55,14 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
 		local stored: Hiscores.Companion = { name = "Ada", userId = "7", level = 2, score = 500, revives = 3 }
 		local plain = Hiscores.commit(stored, { name = "Ada", userId = "7", level = 3, score = 800 })
 		t.expect(plain ~= nil).toBe(true)
-		t.expect((plain :: Hiscores.Companion).revives).toBe(nil)
+		t.expect((plain :: Hiscores.Companion).revives).toBe(0)
 		local bought = Hiscores.commit(
 			{ name = "Ada", userId = "7", level = 2, score = 500 },
 			{ name = "Ada", userId = "7", level = 3, score = 800, revives = 1 }
 		)
 		t.expect((bought :: Hiscores.Companion).revives).toBe(1)
-		-- a row of a run without revives is the row it was
 		t.expect(Hiscores.commit(nil, { name = "Ada", userId = "7", level = 3, score = 800 }))
-			.toEqual({ name = "Ada", userId = "7", level = 3, score = 800 })
+			.toEqual({ name = "Ada", userId = "7", level = 3, score = 800, revives = 0 })
 	end)
 
 	it("revives never make a row replace another, and never rank the boards", function()
@@ -80,19 +75,18 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
 		Hiscores.submit(store, { name = "Cy", userId = "3", level = 3, score = 800 }, NOW)
 		Hiscores.submit(store, { name = "Al", userId = "1", level = 3, score = 800, revives = 1 }, NOW)
 		local rows = Hiscores.top(store, "all", NOW)
-		t.expect({ rows[1].name, rows[2].name, rows[3].name }).toEqual({ "Al", "Bea", "Cy" }) -- the user id breaks the tie
+		t.expect({ rows[1].name, rows[2].name, rows[3].name }).toEqual({ "Al", "Bea", "Cy" })
 		Hiscores.submit(store, { name = "Bea", userId = "2", level = 3, score = 800 }, NOW)
-		t.expect(Hiscores.top(store, "all", NOW)[2].revives).toBe(5) -- not replaced
+		t.expect(Hiscores.top(store, "all", NOW)[2].revives).toBe(5)
 	end)
 
-	it("a broken stored or sent count reads as none, and never stops a row being stored or read", function()
+	it("a broken stored count reads as zero, and a bad attempt revives is refused", function()
 		local made = Hiscores.commit(
 			nil,
 			{ name = "Ada", userId = "7", level = 3, score = 800, revives = 0 / 0 } :: any
 		)
-		t.expect(made ~= nil).toBe(true)
-		t.expect((made :: Hiscores.Companion).revives).toBe(nil)
-		for _, junk in { "2", 0, -1, 1.5, true } :: { any } do
+		t.expect(made).toBe(nil)
+		for _, junk in { "2", -1, 1.5, true } :: { any } do
 			local rows = Hiscores.rows(
 				{ { { key = "7", score = 800 } } },
 				function(): (Hiscores.Companion?, string?)
@@ -101,7 +95,7 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
 				Hiscores.N
 			)
 			t.expect(#(rows :: { Hiscores.Row })).toBe(1)
-			t.expect((rows :: { Hiscores.Row })[1].revives).toBe(nil)
+			t.expect((rows :: { Hiscores.Row })[1].revives).toBe(0)
 		end
 		local rows = Hiscores.rows(
 			{ { { key = "7", score = 800 } } },
@@ -118,44 +112,41 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
 			Hiscores.topRun({ name = "Ada", userId = "7", level = 3, score = 800, revives = 2 }, NOW, 1, "s")
 		t.expect((run :: Hiscores.TopRun).revives).toBe(2)
 		local plain = Hiscores.topRun({ name = "Bea", userId = "2", level = 3, score = 800 }, NOW + 5, 1, "s")
-		t.expect((plain :: Hiscores.TopRun).revives).toBe(nil)
-		for _, junk in { "2", 0, -1, 1.5 } :: { any } do
+		t.expect((plain :: Hiscores.TopRun).revives).toBe(0)
+		for _, junk in { "2", -1, 1.5 } :: { any } do
 			local made = Hiscores.topRun(
 				{ name = "Ada", userId = "7", level = 3, score = 800, revives = junk } :: any,
 				NOW,
 				1,
 				"s"
 			)
-			t.expect((made :: Hiscores.TopRun).revives).toBe(nil)
+			t.expect(made).toBe(nil)
 		end
-		-- the list's own copy keeps them; the earlier run keeps the tied place, whatever its revives
 		local list = Hiscores.addRun((Hiscores.addRun({}, plain :: Hiscores.TopRun)), run :: Hiscores.TopRun)
 		t.expect(list[1].revives).toBe(2)
 		t.expect(list[1].name).toBe("Ada")
-		t.expect(list[2].revives).toBe(nil)
+		t.expect(list[2].revives).toBe(0)
 		local rows = Hiscores.topRows(list) :: { Hiscores.Row }
 		t.expect(rows[1].revives).toBe(2)
-		t.expect(rows[2].revives).toBe(nil)
-		t.expect(Hiscores.lobbyRows(rows)[1].revives).toBe(2)
-		-- a stored entry with junk, or with none (stored before f0186), reads as none
+		t.expect(rows[2].revives).toBe(0)
+		t.expect(Hiscores.boardRows(rows)[1].revives).toBe(2)
 		local junk: { any } = {
 			{ id = "a", name = "Ada", userId = "7", score = 800, level = 3, at = 1, revives = "2" } :: any,
 			{ id = "b", name = "Bea", userId = "2", score = 700, level = 3, at = 1 } :: any,
 		}
 		local stored = Hiscores.topRows(junk) :: { Hiscores.Row }
-		t.expect(stored[1].revives).toBe(nil)
-		t.expect(stored[2].revives).toBe(nil)
-		-- a per-player best merged into the list brings its row's revives, whether or not it names its run
+		t.expect(stored[1].revives).toBe(0)
+		t.expect(stored[2].revives).toBe(0)
 		local named = Hiscores.bestRun({
 			rank = 1,
 			name = "Ada",
 			userId = "7",
 			score = 800,
 			level = 3,
+			revives = 3,
 			runScore = 800,
 			run = "7:1:1:s",
 			at = 1,
-			revives = 3,
 		})
 		t.expect((named :: Hiscores.TopRun).revives).toBe(3)
 		local unnamed = Hiscores.bestRun({
@@ -164,33 +155,32 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
 			userId = "7",
 			score = 800,
 			level = 3,
-			runScore = 800,
 			revives = 4,
+			runScore = 800,
 		})
 		t.expect((unnamed :: Hiscores.TopRun).revives).toBe(4)
-		-- a junk count on the row reads as none on both branches
 		local junkNamed = Hiscores.bestRun({
 			rank = 1,
 			name = "Ada",
 			userId = "7",
 			score = 800,
 			level = 3,
+			revives = 1.5,
 			runScore = 800,
 			run = "7:1:1:s",
 			at = 1,
-			revives = 1.5,
 		})
-		t.expect((junkNamed :: Hiscores.TopRun).revives).toBe(nil)
+		t.expect((junkNamed :: Hiscores.TopRun).revives).toBe(0)
 		local junkUnnamed = Hiscores.bestRun({
 			rank = 1,
 			name = "Ada",
 			userId = "7",
 			score = 800,
 			level = 3,
-			runScore = 800,
 			revives = 1.5,
+			runScore = 800,
 		})
-		t.expect((junkUnnamed :: Hiscores.TopRun).revives).toBe(nil)
+		t.expect((junkUnnamed :: Hiscores.TopRun).revives).toBe(0)
 		local merged = Hiscores.mergeRun({}, plain :: Hiscores.TopRun, {
 			{ rank = 1, name = "Cy", userId = "3", score = 900, level = 3, runScore = 900, revives = 1 },
 		})
@@ -198,12 +188,12 @@ return t.spec("f0186 revives in the hiscore entries", function(it)
 		t.expect(merged[1].revives).toBe(1)
 	end)
 
-	it("a player's best carries its row's revives; a best without them is as it was", function()
+	it("a player's best carries its row's revives; a best without them is 0", function()
 		t.expect(Hiscores.best({ name = "Ada", userId = "7", score = 50, level = 2, revives = 2 }))
 			.toEqual({ score = 50, level = 2, revives = 2 })
 		t.expect(Hiscores.best({ name = "Ada", userId = "7", score = 50, level = 2 }))
-			.toEqual({ score = 50, level = 2 })
+			.toEqual({ score = 50, level = 2, revives = 0 })
 		t.expect(Hiscores.best({ name = "Ada", userId = "7", score = 50, level = 2, revives = -1 }))
-			.toEqual({ score = 50, level = 2 })
+			.toEqual({ score = 50, level = 2, revives = 0 })
 	end)
 end)

@@ -1,7 +1,7 @@
 --!strict
 -- f0024 AC4: the fake keeps one row per user per board, N is 10, and store names have no
 -- environment prefix. Page reads unpack the ordered value field, and use at most two page sizes.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local Lobby = require("@logic/Lobby")
 local t = require("@tests/lib/t")
 
@@ -17,8 +17,9 @@ return t.spec("f0024 in-memory store", function(it)
 		t.expect(Lobby.MAX_ROWS).toBe(10)
 		t.expect(Hiscores.N).toBe(10)
 		t.expect(Hiscores.N).toBe(Lobby.MAX_ROWS)
-		t.expect(Hiscores.ORDERED_STORE).toBe("Hiscores")
-		t.expect(Hiscores.COMPANION_STORE).toBe("HiscoreEntries")
+		local names = Hiscores.names("")
+		t.expect(names.ordered).toBe("Hiscores")
+		t.expect(names.companion).toBe("HiscoreEntries")
 	end)
 
 	it("scopes do not share a row, and one user is one row", function()
@@ -91,10 +92,12 @@ return t.spec("f0024 in-memory store", function(it)
 
 	it("a rejected scope falls back to a global name with no beta or prod prefix", function()
 		t.expect(Hiscores.globalName("Hiscores", "day:2026-10-16")).toBe("Hiscores_day_2026_10_16")
-		local ordered, scope = Hiscores.storeTarget("ordered", Hiscores.board("day", FRI), true)
+		local ordered, scope =
+			Hiscores.storeTarget(Hiscores.names(""), "ordered", Hiscores.board("day", FRI), true)
 		t.expect(ordered).toBe("Hiscores")
 		t.expect(scope).toBe("day:2026-10-16")
-		local companion, globalScope = Hiscores.storeTarget("companion", Hiscores.board("week", SUN), false)
+		local companion, globalScope =
+			Hiscores.storeTarget(Hiscores.names(""), "companion", Hiscores.board("week", SUN), false)
 		t.expect(companion).toBe("HiscoreEntries_week_2026_10_12")
 		t.expect(globalScope).toBe("global")
 	end)

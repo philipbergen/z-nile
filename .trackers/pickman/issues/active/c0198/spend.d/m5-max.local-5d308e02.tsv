@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-21 23:27	1 spec	0	0	test			6.741	3.378		6.741	tokens,ai
+2026-12-21 23:27	1 spec	0	0	test			6.001	3.496		6.001	tokens,ai
+2026-12-21 23:27	1 spec	0	0	test			6.976	3.433		6.976	tokens,ai
+2026-12-21 23:27	2 specs	0	0	test			18.247	3.374		18.247	tokens,ai
+2026-12-21 23:27	2 specs	0	0	test			5.915	3.297		5.915	tokens,ai
+2026-12-21 23:28	1 spec	0	0	test			3.108	2.437		3.108	tokens,ai
+2026-12-21 23:28	1 spec	0	0	test			2.402	1.905		2.402	tokens,ai
+2026-12-21 23:28	1 spec	0	0	test			2.674	1.995		2.674	tokens,ai
+2026-12-21 23:28	2 specs	0	0	test			6.351	2.037		6.351	tokens,ai
+2026-12-21 23:28	2 specs	0	0	test			3.419	2.539		3.419	tokens,ai
+2026-12-21 23:28	c0198: switch to arcade hiscores and boards	533	1996	build							tokens,wall,cpu,ai
+2026-12-21 23:29	affected	0	0	test			33.684	49.081		33.684	tokens,ai
+2026-12-21 23:29	suite	0	0	test			7.747	22.289		7.747	tokens,ai
+2026-12-21 23:30	1 spec	0	0	test			2.426	1.956		2.426	tokens,ai
+2026-12-21 23:30	1 spec	0	0	test			2.596	2.019		2.596	tokens,ai
+2026-12-21 23:30	1 spec	0	0	test			2.431	1.815		2.431	tokens,ai
+2026-12-21 23:30	2 specs	0	0	test			3.959	1.660		3.959	tokens,ai
+2026-12-21 23:30	2 specs	0	0	test			2.477	1.839		2.477	tokens,ai
+2026-12-21 23:30	static	0	0	test			9.449	16.746		9.449	tokens,ai
+2026-12-21 23:30	1 spec	0	0	test			3.976	2.866		3.976	tokens,ai
+2026-12-21 23:31	247 specs	0	0	test			28.697	3.793		28.697	tokens,ai
+2026-12-21 23:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

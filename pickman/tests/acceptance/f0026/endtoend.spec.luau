@@ -2,7 +2,7 @@
 -- f0026 AC5: one server submit shows on the all-time panel and the day board, and the rank line
 -- names that run once. A second GameOver in the run does not submit again.
 local Flow = require("@logic/Flow")
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local Lobby = require("@logic/Lobby")
 local t = require("@tests/lib/t")
 
@@ -32,14 +32,14 @@ return t.spec("f0026 score reaches the lobby", function(it)
 		t.expect(wrote.all).toBe(true)
 		t.expect(wrote.day).toBe(true)
 		t.expect(wrote.week).toBe(true)
-		local allRows = Hiscores.lobbyRows(Hiscores.top(store, "all", FRI))
+		local allRows = Hiscores.boardRows(Hiscores.top(store, "all", FRI))
 		local all = (Lobby :: any).boardPanel(allRows, "all")
 		t.expect(all.title).toBe("HISCORES")
 		t.expect(#all.rows).toBe(1)
 		t.expect(all.rows[1].name).toBe("Ada")
 		t.expect(all.rows[1].score).toBe(50)
 		t.expect(all.rows[1].level).toBe(2)
-		local dayRows = Hiscores.lobbyRows(Hiscores.top(store, "day", FRI))
+		local dayRows = Hiscores.boardRows(Hiscores.top(store, "day", FRI))
 		local day = (Lobby :: any).boardPanel(dayRows, "day")
 		t.expect(day.title).toBe("TODAY")
 		t.expect(day.rows[1].score).toBe(50)
@@ -54,11 +54,17 @@ return t.spec("f0026 score reaches the lobby", function(it)
 		local state, sub: any = Hiscores.onStep(
 			Hiscores.newRun(),
 			{ { kind = "GameOver", score = 50, level = 2, run = 99 } },
-			true
+			true,
+			Hiscores.LEAVE_STEPS
 		)
 		t.expect(sub.run).toBe(1)
 		t.expect(sub.score).toBe(50)
-		local _, again = Hiscores.onStep(state, { { kind = "GameOver", score = 80, level = 3 } }, true)
+		local _, again = Hiscores.onStep(
+			state,
+			{ { kind = "GameOver", score = 80, level = 3 } },
+			true,
+			Hiscores.LEAVE_STEPS
+		)
 		t.expect(again).toBe(nil)
 		local store = Hiscores.fake()
 		Hiscores.submit(store, { name = "Ada", userId = "7", score = sub.score, level = sub.level }, FRI)
@@ -74,7 +80,7 @@ return t.spec("f0026 score reaches the lobby", function(it)
 		t.expect(
 			upToLevel(
 				(Lobby :: any).lines(
-					(Lobby :: any).boardPanel(Hiscores.lobbyRows(Hiscores.top(store, "all", FRI)), "all"),
+					(Lobby :: any).boardPanel(Hiscores.boardRows(Hiscores.top(store, "all", FRI)), "all"),
 					rank
 				),
 				"> 1 Ada 50 2"

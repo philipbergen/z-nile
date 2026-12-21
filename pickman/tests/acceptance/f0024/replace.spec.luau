@@ -1,7 +1,7 @@
 --!strict
 -- f0024 AC2: one row per user. It is replaced only by a strictly higher score, or the same score
 -- with a strictly higher level. The stored name changes only when the row does.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local t = require("@tests/lib/t")
 
 local FRI = 1792108800

@@ -4,14 +4,15 @@
 -- public table is exactly ready, step, pending and close. It never references Hiscores.onAgain, and no
 -- server source defines or calls a play-again hook any more. (AC2, onAgain staying, is onagain.spec.)
 -- c0650: Submits requires Hiscores by the prefix of Pickman's layout (tests/lib/layout.luau), before and after f0568.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local fs = require("@lune/fs")
-local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local t = require("@tests/lib/t")
 
 local SUBMITS = "src/server/Submits.luau"
-local LOGIC = layout.get().logic
+local ARCADE_HISCORES = "@game/ReplicatedStorage/Arcade/Logic/Hiscores"
+local ARCADE_GAMES = "@game/ReplicatedStorage/Arcade/HiscoreGames"
+local ARCADE_BOARDS = "@game/ServerStorage/Arcade/Boards"
 
 local function source(path: string): string
 	return string.gsub(fs.readFile(path), "%-%-[^\n]*", "")
@@ -24,7 +25,16 @@ local function loadSubmits(): any
 			return 0
 		end,
 	}
-	local modules: { [string]: any } = { [LOGIC .. "Hiscores"] = Hiscores, ["./HiscoreStore"] = store }
+	local modules: { [string]: any } = {
+		[ARCADE_HISCORES] = Hiscores,
+		[ARCADE_GAMES] = { pickman = { prefix = "", progress = "Level" } },
+		[ARCADE_BOARDS] = {
+			open = function(prefix: string): any
+				assert(prefix == "", `expected pickman prefix "", got {prefix}`)
+				return store
+			end,
+		},
+	}
 	local env = {
 		game = { BindToClose = function(_: any, _fn: () -> ()) end },
 		task = {

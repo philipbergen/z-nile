@@ -5,7 +5,7 @@
 -- retries like the per-player write (same delays, same budgets), writes nothing when the list would not change, and
 -- says nothing (`known = false`) when nothing was written or found. It reads nothing itself. The doubles store
 -- whatever the transform returns and hold no policy.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local t = require("@tests/lib/t")
 
 local H = Hiscores :: any

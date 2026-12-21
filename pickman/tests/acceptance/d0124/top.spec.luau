@@ -3,7 +3,7 @@
 -- hold several places; the per-player boards keep each player's best beside it. These are the pure rules: the
 -- run's entry and id, the order, the cap, one entry per id, the place, the merge of the per-player bests and
 -- the lobby's rows. The new functions are reached through `:: any` so this spec type-checks before they exist.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local t = require("@tests/lib/t")
 
 local H = Hiscores :: any
@@ -30,7 +30,7 @@ end
 
 return t.spec("d0124 top-N list of runs", function(it)
 	it("the list lives in its own store, scope and key", function()
-		t.expect(H.TOP_STORE).toBe("HiscoreTop")
+		t.expect(H.names("").top).toBe("HiscoreTop")
 		t.expect(H.TOP_SCOPE).toBe("all")
 		t.expect(H.TOP_KEY).toBe("runs")
 		t.expect(Hiscores.N).toBe(10)
@@ -44,8 +44,15 @@ return t.spec("d0124 top-N list of runs", function(it)
 
 	it("a run's entry carries the cleaned name, the score, the level and the instant", function()
 		local e = H.topRun({ name = "  Ada\n", userId = "7", score = 50, level = 2 }, FRI, 1, "job-1")
-		t.expect(e)
-			.toEqual({ id = `7:{FRI}:1:job-1`, name = "Ada", userId = "7", score = 50, level = 2, at = FRI })
+		t.expect(e).toEqual({
+			id = `7:{FRI}:1:job-1`,
+			name = "Ada",
+			userId = "7",
+			score = 50,
+			level = 2,
+			revives = 0,
+			at = FRI,
+		})
 	end)
 
 	it("an attempt valid refuses, or a broken instant or run, has no entry", function()
@@ -152,7 +159,7 @@ return t.spec("d0124 top-N list of runs", function(it)
 
 	it("a best that names no run is an older run with the id best:<userId>:<score>:<level>", function()
 		t.expect(H.bestRun(best("2", 80, 3)))
-			.toEqual({ id = "best:2:80:3", name = "P2", userId = "2", score = 80, level = 3, at = 0 })
+			.toEqual({ id = "best:2:80:3", name = "P2", userId = "2", score = 80, level = 3, revives = 0, at = 0 })
 	end)
 
 	it("a best whose row names its run is that run: its id, its instant and its own score", function()
@@ -162,11 +169,12 @@ return t.spec("d0124 top-N list of runs", function(it)
 			userId = "7",
 			score = 500,
 			level = 3,
+			revives = 0,
 			at = FRI,
 		})
 		t.expect(H.bestRun(best("7", 500, 3, "", FRI)).id).toBe("best:7:500:3")
 		t.expect(H.bestRun(best("7", 500, 3, "r", 0.5)))
-			.toEqual({ id = "best:7:500:3", name = "P7", userId = "7", score = 500, level = 3, at = 0 })
+			.toEqual({ id = "best:7:500:3", name = "P7", userId = "7", score = 500, level = 3, revives = 0, at = 0 })
 	end)
 
 	it("a best is its companion row whole: its score, never the page's", function()
@@ -242,9 +250,10 @@ return t.spec("d0124 top-N list of runs", function(it)
 			nil,
 			{ name = "Ada", userId = "7", score = 50, level = 2, run = "7:1:1:j", at = 1 } :: any
 		) :: any
-		t.expect(made).toEqual({ name = "Ada", userId = "7", score = 50, level = 2, run = "7:1:1:j", at = 1 })
+		t.expect(made)
+			.toEqual({ name = "Ada", userId = "7", score = 50, level = 2, revives = 0, run = "7:1:1:j", at = 1 })
 		local plain = Hiscores.commit(nil, { name = "Ada", userId = "7", score = 50, level = 2 }) :: any
-		t.expect(plain).toEqual({ name = "Ada", userId = "7", score = 50, level = 2 })
+		t.expect(plain).toEqual({ name = "Ada", userId = "7", score = 50, level = 2, revives = 0 })
 		local rows = Hiscores.rows({ { { key = "7", score = 50 } } }, function(): (any, string?)
 			return made, nil
 		end, Hiscores.N) :: { any }
@@ -279,9 +288,9 @@ return t.spec("d0124 top-N list of runs", function(it)
 	it("the lobby's rows of a list are ranked 1..N in order, and nothing stored is nil", function()
 		local list = { run("2", 50, 2, FRI, "b"), run("1", 80, 3, FRI, "a"), run("1", 70, 1, FRI, "c") }
 		t.expect(H.topRows(list)).toEqual({
-			{ rank = 1, name = "P1", userId = "1", score = 80, level = 3 },
-			{ rank = 2, name = "P1", userId = "1", score = 70, level = 1 },
-			{ rank = 3, name = "P2", userId = "2", score = 50, level = 2 },
+			{ rank = 1, name = "P1", userId = "1", score = 80, level = 3, revives = 0 },
+			{ rank = 2, name = "P1", userId = "1", score = 70, level = 1, revives = 0 },
+			{ rank = 3, name = "P2", userId = "2", score = 50, level = 2, revives = 0 },
 		})
 		t.expect(H.topRows(nil)).toBe(nil)
 		t.expect(H.topRows("runs")).toBe(nil)
@@ -298,7 +307,7 @@ return t.spec("d0124 top-N list of runs", function(it)
 
 	it("a player's best is the score and level of their all-time row, or nil", function()
 		t.expect(H.best({ name = "Ada", userId = "1", score = 50, level = 2 }))
-			.toEqual({ score = 50, level = 2 })
+			.toEqual({ score = 50, level = 2, revives = 0 })
 		t.expect(H.best(nil)).toBe(nil)
 		t.expect(H.best({ score = 50 })).toBe(nil)
 		t.expect(H.best({ score = 1.5, level = 2 })).toBe(nil)

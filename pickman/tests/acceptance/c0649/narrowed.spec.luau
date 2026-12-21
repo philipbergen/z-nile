@@ -167,7 +167,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0186/submit.spec.luau",
-		sha = "eb3c3f65137bb9a953f4154f0e931bd20dc650c87558e19ea893f8c475f63f06",
+		sha = "630b82cff9fdc472a18e6778ec600ec7e8f394f92583080060e129ffaa53c452",
 	},
 	{
 		path = "tests/lib/moved.luau",

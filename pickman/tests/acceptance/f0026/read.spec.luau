@@ -1,7 +1,7 @@
 --!strict
 -- f0026 AC3: the lobby asks for a board id, never a score. A fresh cache is shared. A stale cache
 -- refetches, a failed fetch does not wipe the rows, and a failing board waits longer each time. Time is a parameter.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local t = require("@tests/lib/t")
 
 local FRI = 1792108800
