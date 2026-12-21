@@ -17,12 +17,12 @@ func knownLevel(level string) string {
 // CapabilityOf returns what cli can deliver by the models files. session is the model the session runs, for a CLI whose table holds
 // several. A file that cannot be asked filters nothing.
 func CapabilityOf(layers []guardutil.ModelsLayer, cli, session string) *Capability {
-	return &Capability{CLI: cli, Lacks: func(activity, level string) string {
+	return &Capability{CLI: cli, Lacks: func(activity, level string, turn int) string {
 		level = knownLevel(level)
-		if spec, _, err := guardutil.ResolveActivityErr(layers, cli, activity, level, "", session); err != nil || spec != nil {
+		if spec, _, err := guardutil.ResolveActivityAt(layers, cli, activity, level, "", session, turn); err != nil || spec != nil {
 			return ""
 		}
-		need, err := guardutil.Waiting(layers, activity, level)
+		need, err := guardutil.WaitingAt(layers, activity, level, turn)
 		if err != nil {
 			return ""
 		}
@@ -32,7 +32,7 @@ func CapabilityOf(layers []guardutil.ModelsLayer, cli, session string) *Capabili
 
 // WaitingFor returns a line per active raft whose next action needs a model that no registered worker delivers. Nothing when no worker
 // is registered. need words the need of an activity at a level.
-func WaitingFor(rafts []RaftFact, workers []board.LiveWorker, need func(activity, level string) string) []string {
+func WaitingFor(rafts []RaftFact, workers []board.LiveWorker, need func(activity, level string, turn int) string) []string {
 	var out []string
 	if len(workers) == 0 {
 		return out
@@ -41,15 +41,38 @@ func WaitingFor(rafts []RaftFact, workers []board.LiveWorker, need func(activity
 		if r.Where != "active" {
 			continue
 		}
-		activity, _, level := ActivityOf(Input{Rafts: []RaftFact{r}}, ForRaft(r, nil))
+		in, d := Input{Rafts: []RaftFact{r}}, ForRaft(r, nil)
+		activity, _, level := ActivityOf(in, d)
 		if activity == "" {
 			continue
 		}
 		pair := activity + "/" + level
 		// a worker with nothing listed has an unknown capability (the models file was unreadable when it joined) and runs unfiltered
 		if !slices.ContainsFunc(workers, func(w board.LiveWorker) bool { return len(w.Can) == 0 || slices.Contains(w.Can, pair) }) {
-			out = append(out, r.ID+": "+WaitingWords+need(activity, knownLevel(level)))
+			out = append(out, r.ID+": "+WaitingWords+need(activity, knownLevel(level), TurnIn(in, d, activity)))
 		}
 	}
 	return out
+}
+
+// TurnIn is the turn (f0661) of decision d's activity, as query.TurnFor reads it: a raft step of a unit in a raft takes
+// the raft's lowest member's number, every other activity its ticket's own (an issue of a raft in idea or design rework
+// takes its own number).
+func TurnIn(in Input, d Decision, activity string) int {
+	raft := d.Raft
+	if raft == "" && d.Ticket != "" {
+		if is := issueOf(in.Issues, d.Ticket); is != nil {
+			raft = is.Raft
+		}
+	}
+	var members []string
+	if raft != "" {
+		if r := find(in.Rafts, raft); r != nil {
+			members = r.Issues
+		}
+	}
+	if d.Ticket == "" {
+		return guardutil.TurnOf(raft, members)
+	}
+	return guardutil.TicketTurn(d.Ticket, raft, members, activity)
 }

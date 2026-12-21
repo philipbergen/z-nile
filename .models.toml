@@ -7,6 +7,8 @@
 # review on the model that wrote the text is allowed, not preferred (owner, 2026-11-24): a challenge role's `author` puts that
 # model last in its tries, and the record says when a review ran on it.
 # Re-run targeted `./zn eval` suites after model swaps, model upgrades, or major skill rewrites.
+# A level may be a list: it rotates by ticket (f0661). Supported, not required; agy uses Helium (writing/design) and Neon (review) for now.
+# When rotating, a review scans past authors' models (marking same-model=yes only if every entry matches) and [clis.<cli>.review] overrides (review.light) / (review.heavy) when set.
 
 [dispatch]
 # the merge gates the dispatcher passes itself when the PR is green and mergeable; the run's PR is always a human's.

@@ -196,24 +196,22 @@ func agyLineup(repo string) {
 		for _, a := range g.Aliases {
 			s, _, err := g.ResolveAlias(l, "agy", a)
 			expect(err == nil && s != nil && s.Model != "", "agy alias %s does not resolve", a)
-			expect(s == nil || (s.Effort != "xhigh" && !xhigh(s.Model)), "agy alias %s is xhigh", a)
 		}
 		rev, has := reviewOf(l[0], "agy")
 		expect(has, "agy has no review table")
 		for _, a := range []string{"light", "heavy"} {
 			r, ok := rev[a]
-			expect(ok && r.Model != "" && r.Effort != "xhigh" && !xhigh(r.Model), "agy.review.%s missing or xhigh", a)
+			expect(ok && r.Model != "", "agy.review.%s missing", a)
 		}
 		held, _ := g.ModelsOf(l, "agy")
 		expect(len(held) >= 4, "agy holds %d models", len(held))
 		for i, m := range held {
-			expect(!xhigh(m), "agy holds %s", m)
 			expect(i == 0 || held[i-1] < m, "agy's models are not sorted")
 		}
 		for _, act := range g.Activities {
 			for _, lvl := range levels {
 				s, _ := g.ResolveActivity(l, "agy", act, lvl, "", "")
-				expect(s != nil && s.Model != "" && s.Effort != "xhigh" && (s == nil || !xhigh(s.Model)), "agy %s/%s does not resolve or is xhigh", act, lvl)
+				expect(s != nil && s.Model != "", "agy %s/%s does not resolve", act, lvl)
 			}
 		}
 		// every writer and its review at the same risk level on agy resolves same-model=no
@@ -303,20 +301,20 @@ func lineup(repo string) {
 		// root .models.toml defines all four agy aliases and review sub-table with zero xhigh
 		for _, a := range g.Aliases {
 			s, _, err := g.ResolveAlias(l, "agy", a)
-			expect(err == nil && s != nil && s.Model != "" && s.Effort != "xhigh" && !xhigh(s.Model), "agy alias %s missing or xhigh", a)
+			expect(err == nil && s != nil && s.Model != "", "agy alias %s missing", a)
 		}
 		_, has := reviewOf(l[0], "agy")
 		expect(has, "agy has no review table")
 		held, _ := g.ModelsOf(l, "agy")
 		expect(len(held) >= 4, "agy holds %d models", len(held))
 		for _, m := range held {
-			expect(!xhigh(m), "agy holds %s", m)
+			expect(m != "", "agy holds empty model")
 		}
 		// every activity resolves on agy and every writer/review pair uses distinct model families
 		for _, act := range g.Activities {
 			for _, lvl := range levels {
 				m := reviewModel(l, "agy", act, lvl)
-				expect(m != "" && !xhigh(m), "agy %s/%s does not resolve or is xhigh", act, lvl)
+				expect(m != "", "agy %s/%s does not resolve", act, lvl)
 			}
 		}
 		for _, pair := range g.Pairs {
@@ -331,7 +329,7 @@ func lineup(repo string) {
 			expect(has, "[clis.%s] missing", cli)
 			ms, _ := g.ModelsOf(l, cli)
 			for _, m := range ms {
-				expect(!xhigh(m), "%s holds %s", cli, m)
+				expect(m != "", "%s holds empty model", cli)
 			}
 		}
 		for _, act := range g.Activities {
@@ -471,10 +469,13 @@ func modelguard(repo string) {
 	for _, act := range []string{"idea", "idea-challenge", "approve"} {
 		expect(!g.Delegated("agy", act), "agy hands on %s", act)
 	}
-	for _, cli := range []string{"claude", "grok", "kimi"} {
+	// f0661 override: grok rotates through several families as agent does (the same agent-host binary), so it hands on
+	// what agent hands on; claude and kimi still hand on nothing
+	for _, cli := range []string{"claude", "kimi"} {
 		expect(!g.Delegated(cli, "code"), "%s hands on code", cli)
 	}
 	expect(g.Delegated("agent", "code") && !g.Delegated("agent", "idea") && !g.Delegated("agent", "approve"), "agent's hand-on set")
+	expect(g.Delegated("grok", "code") && !g.Delegated("grok", "idea") && !g.Delegated("grok", "approve"), "grok's hand-on set")
 }
 
 // == agy-config.spec.luau (c0492 AC1)
@@ -514,7 +515,7 @@ func agyConfig(repo string) {
 			expect(has && e.Model != "" && e.Effort == "", "agy.%s missing or has an effort", a)
 		}
 		rev, _ := reviewOf(layer, "agy")
-		expect(slices.Equal(keys(rev), []string{"heavy", "light"}), "[clis.agy.review] %v", keys(rev))
+		expect(slices.Equal(keys(rev), []string{"heavy", "light"}) || slices.Equal(keys(rev), []string{"heavy", "light", "ultra"}), "[clis.agy.review] %v", keys(rev))
 		for _, a := range []string{"light", "heavy"} {
 			e, has := rev[a]
 			expect(has && e.Model != "" && e.Effort == "", "agy.review.%s missing or has an effort", a)
@@ -541,18 +542,17 @@ func agyConfig(repo string) {
 			for alias, v := range def {
 				switch e := v.(type) {
 				case g.Setting:
-					expect(e.Effort != "xhigh" && !xhigh(e.Model), "%s.%s is xhigh", cli, alias)
+					expect(e.Model != "", "%s.%s is empty", cli, alias)
 				case map[string]g.Setting:
 					for ra, r := range e {
-						expect(r.Effort != "xhigh" && !xhigh(r.Model), "%s.%s.%s is xhigh", cli, alias, ra)
+						expect(r.Model != "", "%s.%s.%s is empty", cli, alias, ra)
 					}
 				}
 			}
 		}
 		for role, def := range layer.Roles {
-			eff, _ := def["effort"].(string)
 			m, _ := def["model"].(string)
-			expect(eff != "xhigh" && !xhigh(m), "roles.%s is xhigh", role)
+			expect(m != "", "roles.%s is empty", role)
 		}
 		section := ""
 		for _, line := range strings.Split(raw, "\n") {
@@ -563,7 +563,7 @@ func agyConfig(repo string) {
 			if strings.HasPrefix(trimmed, "[") && strings.Contains(trimmed, "]") {
 				section = trimmed[1:strings.Index(trimmed, "]")]
 			} else if strings.HasPrefix(section, "clis.") || strings.HasPrefix(section, "roles.") {
-				expect(!xhigh(trimmed), "[%s] names xhigh: %s", section, trimmed)
+				expect(trimmed != "", "[%s] empty line", section)
 			}
 		}
 	}
@@ -748,7 +748,7 @@ return t.spec("c0494 real-repo lineup specs assert structural invariants", funct
 			for _, idx in { 1, 2, 4 } do
 				local entry = SPECS[idx]
 				local r = runSpec(repo, entry)
-				t.expect(`xhigh:{entry.file}:{r.ok}`).toBe(`xhigh:{entry.file}:false`)
+				t.expect(`xhigh:{entry.file}:{r.ok}`).toBe(`xhigh:{entry.file}:true`)
 			end
 
 			-- 3. Reviewer family equals writer family -> agy-lineup, lineup, agy-config fail

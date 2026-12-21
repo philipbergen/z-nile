@@ -98,9 +98,10 @@ return t.spec("f0459 delegation docs", function(it)
 		"AC7: the root .models.toml's comment states the lineup and the transcript, and no xhigh id is left",
 		function()
 			local text = read(".models.toml")
+			-- owner ruling (2026-12-20): agy uses Gemini Helium (low/medium/high/xhigh) for writing/design and Neon for reviews
 			has(
 				text,
-				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), light on Gemini 4 Hydrogen (high), heavy on Gemini 4 Neon (high), and",
+				"# agy (Antigravity) runs writing on Gemini Helium (low/medium/high/xhigh) and reviews on Gemini 4 Neon (low/medium/high):",
 				".models.toml"
 			)
 			has(

@@ -50,6 +50,7 @@ type pick struct {
 	same     *bool // a review on a model that wrote the text, which is allowed and not preferred; nil when no writer is known
 	note     string
 	layers   []guardutil.ModelsLayer
+	turn     int // f0661: the ticket's turn, which picks the entry of a rotating level
 }
 
 func (p pick) describe() []string {
@@ -133,6 +134,9 @@ func (d *dispatcher) resolve(step, id, project, mode string) (pick, error) {
 		if p.level, err = query.ItemRiskLevel(tracker.BaseDir, tracker, item); err != nil {
 			return pick{}, err
 		}
+		if p.turn, err = query.TurnFor(d.root, tracker, item, activity); err != nil {
+			return pick{}, err
+		}
 		dir = item.Dir
 	}
 	var err error
@@ -158,12 +162,12 @@ func (d *dispatcher) resolve(step, id, project, mode string) (pick, error) {
 		if len(authors) > 0 {
 			p.author = authors[0]
 		} else if activity == "final-review" { // the configuration's own code model is only a guess, so no same-model fact rests on it
-			if p.author, err = guardutil.BuilderGuess(p.layers, name, p.level); err != nil {
+			if p.author, err = guardutil.BuilderGuessAt(p.layers, name, p.level, p.turn); err != nil {
 				return pick{}, err
 			}
 		}
 	}
-	spec, why, err := guardutil.ResolveReview(p.layers, name, activity, p.level, authors, "")
+	spec, why, err := guardutil.ResolveReviewAt(p.layers, name, activity, p.level, authors, "", p.turn)
 	if err != nil {
 		return pick{}, err
 	}
@@ -897,7 +901,7 @@ func (r *modelRun) start(prompt string) error {
 	if primaryOutcome == "quota" {
 		r.primaryQuotaDetail = primaryDetail
 		prevCLI := primary.CLI
-		fallbacks, err := guardutil.FallbackSpecs(r.pick.layers, r.pick.cli, r.pick.activity, r.pick.level, r.pick.authors)
+		fallbacks, err := guardutil.FallbackSpecsAt(r.pick.layers, r.pick.cli, r.pick.activity, r.pick.level, r.pick.authors, r.pick.turn)
 		if err != nil {
 			return err
 		}

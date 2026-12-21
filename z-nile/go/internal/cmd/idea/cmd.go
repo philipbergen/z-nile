@@ -230,7 +230,12 @@ func (s *stage) models(flag string) error {
 }
 
 func (s *stage) spec(activity, author string) (guardutil.Spec, error) {
-	spec, why, err := guardutil.ResolveActivityErr(s.layers, s.cli, activity, "normal", author, "")
+	// f0661: idea and idea-challenge take the idea's own number; the challenge steps past the idea's model
+	var authors []string
+	if author != "" {
+		authors = []string{author}
+	}
+	spec, why, err := guardutil.ResolveReviewAt(s.layers, s.cli, activity, "normal", authors, "", guardutil.TurnOf(s.id, nil))
 	if err != nil {
 		return guardutil.Spec{}, err
 	}
@@ -350,7 +355,7 @@ func (s *stage) call(spec guardutil.Spec, activity, author, prompt, phase string
 	if author != "" {
 		authors = []string{author}
 	}
-	fallbacks, err := guardutil.FallbackSpecs(s.layers, s.cli, activity, "normal", authors)
+	fallbacks, err := guardutil.FallbackSpecsAt(s.layers, s.cli, activity, "normal", authors, guardutil.TurnOf(s.id, nil))
 	if err != nil {
 		return "", "", err
 	}

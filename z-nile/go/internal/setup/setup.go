@@ -395,6 +395,9 @@ func nonNilSameFamily(in []SameFamilyWarning) []SameFamilyWarning {
 }
 
 func detectPresetName(text string) string {
+	if len(RotatingLevels(text)) > 0 {
+		return "keep" // f0661: a rotating file is kept unless the person picks a preset
+	}
 	t := strings.TrimSpace(text)
 	if t == strings.TrimSpace(RenderPresetTOML("agy")) {
 		return "agy"
@@ -673,6 +676,14 @@ func PlanApply(cur State, upd Update) (ApplyPlan, error) {
 	}
 
 	bindings := resolveUpdateBindings(cur, upd)
+	// f0661: this page writes one model per level, so a save over a models file whose levels rotate would flatten them
+	if cur.HasModelsTOML && upd.Preset != "keep" {
+		if rot := RotatingLevels(cur.ExistingModels); len(rot) > 0 {
+			if body := renderUpdateModels(cur, upd, bindings); body != "" && normalizeTOML(body) != normalizeTOML(cur.ExistingModels) {
+				return plan, fmt.Errorf("the models file rotates (%s): this page writes one model per level and would flatten them; choose Keep current .models.toml, or edit .models.toml by hand", strings.Join(rot, ", "))
+			}
+		}
+	}
 	if upd.Preset == "custom" && len(bindings) == 0 {
 		return plan, errors.New("custom model configuration requires at least one activity binding")
 	}

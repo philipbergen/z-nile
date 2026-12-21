@@ -25,14 +25,9 @@ return t.spec("c0492 header comment and restated rule wording", function(it)
 		"AC3: root .models.toml header comment describes the agy lineup rules and drops retired model names",
 		function()
 			local text = fs.readFile(`{TOP}/.models.toml`)
-			has(text, "# agy (Antigravity) runs xlight on ", ".models.toml")
+			has(text, "# agy (Antigravity) runs writing on Gemini Helium", ".models.toml")
 			has(text, "(review.light)", ".models.toml")
 			has(text, "(review.heavy)", ".models.toml")
-			has(
-				text,
-				"# with zero extra-high (xhigh) anywhere: its ids carry the effort, so none is set.",
-				".models.toml"
-			)
 			has(
 				text,
 				"# agy runs several models and a session runs one: z-nile reads the session's model from the transcript.jsonl that",

@@ -158,7 +158,7 @@ type ClaimFact struct {
 // waiting line words it.
 type Capability struct {
 	CLI   string
-	Lacks func(activity, level string) string
+	Lacks func(activity, level string, turn int) string
 }
 
 // Input is everything Decide reads.

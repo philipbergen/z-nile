@@ -49,7 +49,7 @@ var (
 	}
 	CallCapped      = map[string]bool{"agent": true}
 	SessionReadCLIs = map[string]bool{"claude": true, "grok": true, "agy": true, "agent": true}
-	DelegatesCLIs   = map[string]bool{"agy": true, "agent": true}
+	DelegatesCLIs   = map[string]bool{"agy": true, "agent": true, "grok": true}
 	DispatchSteps   = map[string]DispatchStep{
 		"design":        {Step: "z-design", Raft: false},
 		"design-review": {Step: "zz-review", Mode: "design", Raft: false},
@@ -145,6 +145,8 @@ type Spec struct {
 	Context      int
 	SameAsAuthor bool
 	Writer       string
+	Entry        int // 1-based: the entry of its level's list the rotation picked (f0661); 0 when unset
+	Entries      int // how many entries the level holds
 }
 
 // Identity holds a model ID split into family, effort suffix, and -fast flag.
@@ -167,7 +169,7 @@ type Resolved struct {
 var (
 	modelOfCLI = map[string][]*regexp.Regexp{
 		"claude": {regexp.MustCompile(`^claude-[A-Za-z0-9._-]+$`)},
-		"grok":   {regexp.MustCompile(`^grok-[A-Za-z0-9._-]+$`)},
+		"grok":   {regexp.MustCompile(`^[A-Za-z0-9._-]+$`)}, // f0661: grok runs several families, as agent
 		"kimi":   {regexp.MustCompile(`^kimi-code-[A-Za-z0-9._-]+$`)},
 		"agy": {
 			regexp.MustCompile(`^gemini-[A-Za-z0-9._-]+$`),
@@ -597,15 +599,11 @@ func parseEntry(path, label string, idx int, v any, cliName string) (Setting, er
 		}
 		s = Setting{Model: val}
 	case map[string]any:
-		_, hasID := val["id"]
-		if hasID || cliName == "" {
+		if cliName == "" { // { id, family?, context? } is [catalog]'s entry; a CLI's list takes { model, effort?, context? }
 			for _, k := range SortedKeys(val) {
 				x := val[k]
 				switch k {
 				case "family":
-					if cliName != "" {
-						return Setting{}, fmt.Errorf("%s: %s.family is stated in [catalog] only: a CLI's list names an entry by its id", path, at)
-					}
 					str, ok := x.(string)
 					if !ok || !IsModelID(str) {
 						return Setting{}, fmt.Errorf("%s: %s.family is a model id (letters, digits, '.', '_', '-')", path, at)
@@ -643,7 +641,7 @@ func parseEntry(path, label string, idx int, v any, cliName string) (Setting, er
 	default:
 		shape := "{ id, family?, context? }"
 		if cliName != "" {
-			shape = "{ id, family?, context? } or { model, effort?, context? }"
+			shape = "{ model, effort?, context? }"
 		}
 		return Setting{}, fmt.Errorf("%s: %s is a model id or %s", path, at, shape)
 	}
@@ -672,6 +670,10 @@ func parseEntry(path, label string, idx int, v any, cliName string) (Setting, er
 }
 
 func parseLevel(path, label, cliName string, v any) (Setting, error) {
+	if str, isStr := v.(string); isStr && cliName != "" {
+		// f0661: a plain id is a list of one
+		return parseEntry(path, label, 1, str, cliName)
+	}
 	arr, isArr := v.([]any)
 	if !isArr {
 		return parseDef(path, label, cliName, v)
@@ -680,17 +682,12 @@ func parseLevel(path, label, cliName string, v any) (Setting, error) {
 		return Setting{}, fmt.Errorf("%s: %s is empty: name at least one model", path, label)
 	}
 	entries := make([]Setting, 0, len(arr))
-	seen := make(map[string]string, len(arr))
 	for i, item := range arr {
 		entry, err := parseEntry(path, label, i+1, item, cliName)
 		if err != nil {
 			return Setting{}, err
 		}
-		key := entryKey(entry)
-		if prev, dup := seen[key]; dup {
-			return Setting{}, fmt.Errorf("%s: %s names %s twice", path, label, prev)
-		}
-		seen[key] = entryID(entry)
+		// f0661: a list may name a model more than once: a repeat weights it in the rotation
 		entries = append(entries, entry)
 	}
 	first := entries[0]
@@ -1196,43 +1193,62 @@ func needOf(s Setting) string {
 	return s.Model
 }
 
-func specFor(cliName string, def *CliDef, setting Setting, maxTokens int, review bool) (*Spec, string) {
-	if setting.Alias != "" {
-		var d *Setting
-		if def != nil {
-			if review {
-				if rs, ok := def.Review[setting.Alias]; ok {
-					d = &rs
-				}
-			}
-			if d == nil {
-				if as, ok := def.Aliases[setting.Alias]; ok {
-					d = &as
-				}
-			}
+// levelOf is the level setting names on cliName (review picks the [clis.<cli>.review] alias first), nil when undefined.
+func levelOf(def *CliDef, setting Setting, review bool) *Setting {
+	if def == nil || setting.Alias == "" {
+		return nil
+	}
+	if review {
+		if rs, ok := def.Review[setting.Alias]; ok {
+			return &rs
 		}
+	}
+	if as, ok := def.Aliases[setting.Alias]; ok {
+		return &as
+	}
+	return nil
+}
+
+// specFor resolves setting on cliName for activity on turn (f0661): an alias's level picks its entry by PickIndex, and a
+// review (review) steps past the entries of authors' models.
+func specFor(cliName string, def *CliDef, setting Setting, maxTokens int, review bool, activity string, turn int, authors []string) (*Spec, string) {
+	if setting.Alias != "" {
+		d := levelOf(def, setting, review)
 		if d == nil || def == nil {
 			return nil, fmt.Sprintf("%s does not define %s", cliName, setting.Alias)
 		}
+		all := EntriesOf(*d)
+		i := pickEntry(all, activity, turn, review, authors)
+		e := all[i]
 		return &Spec{
 			CLI:        cliName,
-			Model:      d.Model,
-			Effort:     d.Effort,
-			Context:    d.Context,
+			Model:      e.Model,
+			Effort:     e.Effort,
+			Context:    e.Context,
 			Alias:      setting.Alias,
 			Rank:       aliasRank[setting.Alias],
 			Runtime:    def.Runtime,
 			MaxTokens:  maxTokens,
 			MaxCalls:   def.MaxCalls,
 			MaxMinutes: def.MaxMinutes,
+			Entry:      i + 1,
+			Entries:    len(all),
 		}, ""
 	}
 	model := setting.Model
 	rank := 0
 	has := false
 	if def != nil {
+		holds := func(d Setting) bool {
+			for _, e := range EntriesOf(d) {
+				if e.Model == model {
+					return true
+				}
+			}
+			return false
+		}
 		for a, d := range def.Aliases {
-			if d.Model == model {
+			if holds(d) {
 				has = true
 				if aliasRank[a] > rank {
 					rank = aliasRank[a]
@@ -1241,7 +1257,7 @@ func specFor(cliName string, def *CliDef, setting Setting, maxTokens int, review
 		}
 		if review {
 			for a, d := range def.Review {
-				if d.Model == model {
+				if holds(d) {
 					has = true
 					if aliasRank[a] > rank {
 						rank = aliasRank[a]
@@ -1266,6 +1282,8 @@ func specFor(cliName string, def *CliDef, setting Setting, maxTokens int, review
 		MaxTokens:  maxTokens,
 		MaxCalls:   def.MaxCalls,
 		MaxMinutes: def.MaxMinutes,
+		Entry:      1,
+		Entries:    1,
 	}, ""
 }
 
@@ -1536,7 +1554,7 @@ func mergeNew(layers []ModelsLayer) (ModelsConfig, error) {
 				if d, ok := cfg.CLIs[cliName]; ok {
 					defPtr = &d
 				}
-				if sp, _ := specFor(cliName, defPtr, setting, 1, reviewAct[act]); sp != nil {
+				if sp, _ := specFor(cliName, defPtr, setting, 1, reviewAct[act], act, 0, nil); sp != nil {
 					delivered = true
 					break
 				}
@@ -1764,10 +1782,11 @@ func modelsIn(cfg ModelsConfig, layers []ModelsLayer, cliName string) []string {
 	seen := make(map[string]bool)
 	for _, act := range Activities {
 		for _, lvl := range riskLevels {
-			sp, _, err := resolveIn(cfg, layers, cliName, act, lvl, "", "")
-			if err == nil && sp != nil && !seen[sp.Model] {
-				seen[sp.Model] = true
-				out = append(out, sp.Model)
+			for _, m := range entriesAt(cfg, layers, cliName, act, lvl) {
+				if !seen[m] {
+					seen[m] = true
+					out = append(out, m)
+				}
 			}
 		}
 	}
@@ -1775,7 +1794,42 @@ func modelsIn(cfg ModelsConfig, layers []ModelsLayer, cliName string) []string {
 	return out
 }
 
+// entriesAt is every model the level that activity resolves at level on cliName holds (f0661: every entry of a list),
+// nil when cliName cannot deliver it.
+func entriesAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string) []string {
+	sp, _, err := resolveAt(cfg, layers, cliName, activity, level, nil, "", 0)
+	if err != nil || sp == nil {
+		return nil
+	}
+	act, _ := settingActivity(activity)
+	setting, _ := settingAt(cfg, act, level)
+	var defPtr *CliDef
+	if d, ok := cfg.CLIs[cliName]; ok {
+		defPtr = &d
+	}
+	d := levelOf(defPtr, setting, reviewAct[act])
+	if d == nil {
+		return []string{sp.Model}
+	}
+	out := make([]string, 0, 1+len(d.Rest))
+	for _, e := range EntriesOf(*d) {
+		out = append(out, e.Model)
+	}
+	return out
+}
+
 func resolveIn(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level, author, session string) (*Spec, string, error) {
+	var authors []string
+	if author != "" {
+		authors = []string{author}
+	}
+	return resolveAt(cfg, layers, cliName, activity, level, authors, session, 0)
+}
+
+// resolveAt resolves activity at level on cliName for turn (f0661). A review with authors steps past their models
+// (R7) and is marked same-model when it cannot; a session of a CLI that holds several models runs a non-delegated
+// activity only on the turn's pick.
+func resolveAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int) (*Spec, string, error) {
 	act, err := settingActivity(activity)
 	if err != nil {
 		return nil, "", err
@@ -1798,22 +1852,30 @@ func resolveIn(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level,
 		if d, ok := cfg.CLIs[cliName]; ok {
 			defPtr = &d
 		}
-		spec, why = specFor(cliName, defPtr, setting, cfg.Activities[act].MaxTokens, reviewAct[act])
+		spec, why = specFor(cliName, defPtr, setting, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors)
 	}
 	if spec == nil {
 		return nil, why, nil
 	}
-	same := false
-	if cfg.Legacy {
-		same = author != "" && SpecID(*spec) == author
-	} else {
-		same = SameModel(spec.Model, author)
-	}
-	if same && !spec.SameAsAuthor {
-		cp := *spec
-		cp.SameAsAuthor = true
-		cp.Writer = author
-		spec = &cp
+	for _, author := range authors {
+		if author == "" {
+			continue
+		}
+		same := false
+		if cfg.Legacy {
+			same = SpecID(*spec) == author
+		} else {
+			same = SameModel(spec.Model, author)
+		}
+		if same && !spec.SameAsAuthor {
+			cp := *spec
+			cp.SameAsAuthor = true
+			cp.Writer = author
+			spec = &cp
+		}
+		if spec.SameAsAuthor {
+			break
+		}
 	}
 	if session != "" && !cfg.Legacy && !HasSubagents(cliName) && !Delegated(cliName, activity) && spec.Model != session && len(modelsIn(cfg, layers, cliName)) > 1 {
 		return nil, fmt.Sprintf("this session runs %s, and %s on %s needs %s", session, activity, cliName, spec.Model), nil
@@ -1830,8 +1892,13 @@ func ResolveActivity(layers []ModelsLayer, cliName, activity, level, author, ses
 	return sp, why
 }
 
-// ResolveActivityErr resolves activity at level on cliName, separating config/activity errors from undeliverable reasons.
+// ResolveActivityErr resolves activity at level on cliName for no ticket (turn 0).
 func ResolveActivityErr(layers []ModelsLayer, cliName, activity, level, author, session string) (*Spec, string, error) {
+	return ResolveActivityAt(layers, cliName, activity, level, author, session, 0)
+}
+
+// ResolveActivityAt resolves activity at level on cliName for the ticket whose turn is turn (f0661).
+func ResolveActivityAt(layers []ModelsLayer, cliName, activity, level, author, session string, turn int) (*Spec, string, error) {
 	cfg, err := Config(layers)
 	if err != nil {
 		return nil, "", err
@@ -1840,10 +1907,14 @@ func ResolveActivityErr(layers []ModelsLayer, cliName, activity, level, author, 
 	if lvl == "" {
 		return nil, prob, nil
 	}
-	return resolveIn(cfg, layers, cliName, activity, lvl, author, session)
+	var authors []string
+	if author != "" {
+		authors = []string{author}
+	}
+	return resolveAt(cfg, layers, cliName, activity, lvl, authors, session, turn)
 }
 
-// ModelsOf returns the sorted distinct model IDs that cliName resolves to across all activities and levels.
+// ModelsOf returns the sorted distinct models cliName resolves across all activities and levels, every entry of a list.
 func ModelsOf(layers []ModelsLayer, cliName string) ([]string, error) {
 	cfg, err := Config(layers)
 	if err != nil {
@@ -1864,25 +1935,9 @@ func NeedsSession(layers []ModelsLayer, cliName string) (bool, error) {
 	return len(ms) > 1, nil
 }
 
-// ResolveReview resolves a review activity and marks SameAsAuthor when its model matches any writer in authors.
+// ResolveReview resolves a review activity for no ticket (turn 0).
 func ResolveReview(layers []ModelsLayer, cliName, activity, level string, authors []string, session string) (*Spec, string, error) {
-	sp, why, err := ResolveActivityErr(layers, cliName, activity, level, "", session)
-	if err != nil || sp == nil {
-		return sp, why, err
-	}
-	for _, author := range authors {
-		again, _, aerr := ResolveActivityErr(layers, cliName, activity, level, author, "")
-		if aerr != nil {
-			return nil, "", aerr
-		}
-		if again != nil && again.SameAsAuthor {
-			marked := *sp
-			marked.SameAsAuthor = true
-			marked.Writer = again.Writer
-			return &marked, "", nil
-		}
-	}
-	return sp, "", nil
+	return ResolveReviewAt(layers, cliName, activity, level, authors, session, 0)
 }
 
 // PickReviewer is the review selection rule over a pool of CLIs (c0251, c0325), built only on ResolveReview.
@@ -1946,17 +2001,35 @@ func ResolveActivityAlias(layers []ModelsLayer, cliName, activity, alias string)
 	if d, ok := cfg.CLIs[cliName]; ok {
 		defPtr = &d
 	}
-	sp, why := specFor(cliName, defPtr, Setting{Alias: alias}, cfg.Activities[act].MaxTokens, reviewAct[act])
+	sp, why := specFor(cliName, defPtr, Setting{Alias: alias}, cfg.Activities[act].MaxTokens, reviewAct[act], "", 0, nil)
 	return sp, why, nil
 }
 
-// BuilderGuess returns the model that code resolves to on cliName at level, or "" when unknown.
+// ResolveReviewAt resolves a review activity for turn (f0661), scanning past authors' models and marking SameAsAuthor when all match.
+func ResolveReviewAt(layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int) (*Spec, string, error) {
+	cfg, err := Config(layers)
+	if err != nil {
+		return nil, "", err
+	}
+	lvl, prob := checkedLevel(level)
+	if lvl == "" {
+		return nil, prob, nil
+	}
+	return resolveAt(cfg, layers, cliName, activity, lvl, authors, session, turn)
+}
+
+// BuilderGuess returns the model that code resolves to on cliName at level for no ticket.
 func BuilderGuess(layers []ModelsLayer, cliName, level string) (string, error) {
+	return BuilderGuessAt(layers, cliName, level, 0)
+}
+
+// BuilderGuessAt returns the model that code resolves to on cliName at level for turn, or "" when unknown.
+func BuilderGuessAt(layers []ModelsLayer, cliName, level string, turn int) (string, error) {
 	cfg, err := Config(layers)
 	if err != nil {
 		return "", err
 	}
-	sp, _, err := ResolveActivityErr(layers, cliName, "code", level, "", "")
+	sp, _, err := ResolveActivityAt(layers, cliName, "code", level, "", "", turn)
 	if err != nil || sp == nil {
 		return "", err
 	}
@@ -1966,20 +2039,26 @@ func BuilderGuess(layers []ModelsLayer, cliName, level string) (string, error) {
 	return sp.Model, nil
 }
 
-// CanList returns every "<activity>/<level>" pair that cliName can deliver in Activities/riskLevels order.
+// CanList returns every "<activity>/<level>" pair that a session of cliName on session could take on some ticket: the
+// CLI delivers it, and any entry of its level is the session's model or the CLI hands the activity on (f0661).
 func CanList(layers []ModelsLayer, cliName, session string) ([]string, error) {
 	cfg, err := Config(layers)
 	if err != nil {
 		return nil, err
 	}
+	several := len(modelsIn(cfg, layers, cliName)) > 1
 	out := make([]string, 0)
 	for _, act := range Activities {
 		for _, lvl := range riskLevels {
-			sp, _, rerr := resolveIn(cfg, layers, cliName, act, lvl, "", session)
+			sp, _, rerr := resolveAt(cfg, layers, cliName, act, lvl, nil, "", 0)
 			if rerr != nil {
 				return nil, rerr
 			}
-			if sp != nil {
+			if sp == nil {
+				continue
+			}
+			if session == "" || cfg.Legacy || HasSubagents(cliName) || Delegated(cliName, act) || !several ||
+				slices.Contains(entriesAt(cfg, layers, cliName, act, lvl), session) {
 				out = append(out, act+"/"+lvl)
 			}
 		}
@@ -2043,6 +2122,12 @@ func Need(layers []ModelsLayer, activity, level string) (string, error) {
 
 // Waiting formats the waiting description "<activity>/<level> (<need>: <deliverers>)".
 func Waiting(layers []ModelsLayer, activity, level string) (string, error) {
+	return WaitingAt(layers, activity, level, 0)
+}
+
+// WaitingAt is Waiting for the ticket whose turn is turn: a CLI that runs one model per session is named with the
+// turn's pick (f0661).
+func WaitingAt(layers []ModelsLayer, activity, level string, turn int) (string, error) {
 	lvl := level
 	if lvl == "" {
 		lvl = "normal"
@@ -2059,7 +2144,7 @@ func Waiting(layers []ModelsLayer, activity, level string) (string, error) {
 	for _, cliName := range deliv {
 		var sp *Spec
 		if !cfg.Legacy {
-			sp, _, _ = resolveIn(cfg, layers, cliName, activity, lvl, "", "")
+			sp, _, _ = resolveAt(cfg, layers, cliName, activity, lvl, nil, "", turn)
 		}
 		if sp != nil && !HasSubagents(cliName) && !Delegated(cliName, activity) && len(modelsIn(cfg, layers, cliName)) > 1 {
 			who = append(who, fmt.Sprintf("%s running %s", cliName, sp.Model))
@@ -2168,12 +2253,17 @@ func ResolveAlias(layers []ModelsLayer, cliName, alias string) (*Spec, string, e
 	if d, ok := cfg.CLIs[cliName]; ok {
 		defPtr = &d
 	}
-	sp, why := specFor(cliName, defPtr, Setting{Alias: alias}, 1, false)
+	sp, why := specFor(cliName, defPtr, Setting{Alias: alias}, 1, false, "", 0, nil)
 	return sp, why, nil
 }
 
 // FallbackSpecs returns ordered sibling CLI candidates for quota fallback without primaryCLI or alias downgrades.
 func FallbackSpecs(layers []ModelsLayer, primaryCLI, activity, level string, authors []string) ([]Spec, error) {
+	return FallbackSpecsAt(layers, primaryCLI, activity, level, authors, 0)
+}
+
+// FallbackSpecsAt is FallbackSpecs for the ticket whose turn is turn (f0661).
+func FallbackSpecsAt(layers []ModelsLayer, primaryCLI, activity, level string, authors []string, turn int) ([]Spec, error) {
 	cfg, err := Config(layers)
 	if err != nil {
 		return nil, err
@@ -2214,7 +2304,7 @@ func FallbackSpecs(layers []ModelsLayer, primaryCLI, activity, level string, aut
 		if cliName == primaryCLI {
 			continue
 		}
-		sp, _, rerr := ResolveReview(layers, cliName, activity, lvl, authors, "")
+		sp, _, rerr := ResolveReviewAt(layers, cliName, activity, lvl, authors, "", turn)
 		if rerr != nil {
 			return nil, rerr
 		}

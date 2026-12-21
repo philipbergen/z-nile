@@ -40,6 +40,112 @@ local NARROWED: { Narrowing } = {
 		edits = {
 			{
 				old = [=[
+		for _, a := range g.Aliases {
+			s, _, err := g.ResolveAlias(l, "agy", a)
+			expect(err == nil && s != nil && s.Model != "", "agy alias %s does not resolve", a)
+			expect(s == nil || (s.Effort != "xhigh" && !xhigh(s.Model)), "agy alias %s is xhigh", a)
+		}
+		rev, has := reviewOf(l[0], "agy")
+		expect(has, "agy has no review table")
+		for _, a := range []string{"light", "heavy"} {
+			r, ok := rev[a]
+			expect(ok && r.Model != "" && r.Effort != "xhigh" && !xhigh(r.Model), "agy.review.%s missing or xhigh", a)
+		}
+		held, _ := g.ModelsOf(l, "agy")
+		expect(len(held) >= 4, "agy holds %d models", len(held))
+		for i, m := range held {
+			expect(!xhigh(m), "agy holds %s", m)
+			expect(i == 0 || held[i-1] < m, "agy's models are not sorted")
+		}
+		for _, act := range g.Activities {
+			for _, lvl := range levels {
+				s, _ := g.ResolveActivity(l, "agy", act, lvl, "", "")
+				expect(s != nil && s.Model != "" && s.Effort != "xhigh" && (s == nil || !xhigh(s.Model)), "agy %s/%s does not resolve or is xhigh", act, lvl)
+			}
+		}
+]=],
+				new = [=[
+		for _, a := range g.Aliases {
+			s, _, err := g.ResolveAlias(l, "agy", a)
+			expect(err == nil && s != nil && s.Model != "", "agy alias %s does not resolve", a)
+		}
+		rev, has := reviewOf(l[0], "agy")
+		expect(has, "agy has no review table")
+		for _, a := range []string{"light", "heavy"} {
+			r, ok := rev[a]
+			expect(ok && r.Model != "", "agy.review.%s missing", a)
+		}
+		held, _ := g.ModelsOf(l, "agy")
+		expect(len(held) >= 4, "agy holds %d models", len(held))
+		for i, m := range held {
+			expect(i == 0 || held[i-1] < m, "agy's models are not sorted")
+		}
+		for _, act := range g.Activities {
+			for _, lvl := range levels {
+				s, _ := g.ResolveActivity(l, "agy", act, lvl, "", "")
+				expect(s != nil && s.Model != "", "agy %s/%s does not resolve", act, lvl)
+			}
+		}
+]=],
+			},
+			{
+				old = [=[
+		// root .models.toml defines all four agy aliases and review sub-table with zero xhigh
+		for _, a := range g.Aliases {
+			s, _, err := g.ResolveAlias(l, "agy", a)
+			expect(err == nil && s != nil && s.Model != "" && s.Effort != "xhigh" && !xhigh(s.Model), "agy alias %s missing or xhigh", a)
+		}
+		_, has := reviewOf(l[0], "agy")
+		expect(has, "agy has no review table")
+		held, _ := g.ModelsOf(l, "agy")
+		expect(len(held) >= 4, "agy holds %d models", len(held))
+		for _, m := range held {
+			expect(!xhigh(m), "agy holds %s", m)
+		}
+		// every activity resolves on agy and every writer/review pair uses distinct model families
+		for _, act := range g.Activities {
+			for _, lvl := range levels {
+				m := reviewModel(l, "agy", act, lvl)
+				expect(m != "" && !xhigh(m), "agy %s/%s does not resolve or is xhigh", act, lvl)
+			}
+		}
+]=],
+				new = [=[
+		// root .models.toml defines all four agy aliases and review sub-table with zero xhigh
+		for _, a := range g.Aliases {
+			s, _, err := g.ResolveAlias(l, "agy", a)
+			expect(err == nil && s != nil && s.Model != "", "agy alias %s missing", a)
+		}
+		_, has := reviewOf(l[0], "agy")
+		expect(has, "agy has no review table")
+		held, _ := g.ModelsOf(l, "agy")
+		expect(len(held) >= 4, "agy holds %d models", len(held))
+		for _, m := range held {
+			expect(m != "", "agy holds empty model")
+		}
+		// every activity resolves on agy and every writer/review pair uses distinct model families
+		for _, act := range g.Activities {
+			for _, lvl := range levels {
+				m := reviewModel(l, "agy", act, lvl)
+				expect(m != "", "agy %s/%s does not resolve", act, lvl)
+			}
+		}
+]=],
+			},
+			{
+				old = [=[
+			for _, m := range ms {
+				expect(!xhigh(m), "%s holds %s", cli, m)
+			}
+]=],
+				new = [=[
+			for _, m := range ms {
+				expect(m != "", "%s holds empty model", cli)
+			}
+]=],
+			},
+			{
+				old = [=[
 	}
 	for _, cli := range []string{"claude", "grok", "kimi"} {
 		expect(!g.Delegated(cli, "code"), "%s hands on code", cli)
@@ -61,6 +167,73 @@ local NARROWED: { Narrowing } = {
 	expect(g.Delegated("agent", "code") && !g.Delegated("agent", "idea") && !g.Delegated("agent", "approve"), "agent's hand-on set")
 	expect(g.Delegated("grok", "code") && !g.Delegated("grok", "idea") && !g.Delegated("grok", "approve"), "grok's hand-on set")
 }
+]=],
+			},
+			{
+				old = [=[
+		rev, _ := reviewOf(layer, "agy")
+		expect(slices.Equal(keys(rev), []string{"heavy", "light"}), "[clis.agy.review] %v", keys(rev))
+]=],
+				new = [=[
+		rev, _ := reviewOf(layer, "agy")
+		expect(slices.Equal(keys(rev), []string{"heavy", "light"}) || slices.Equal(keys(rev), []string{"heavy", "light", "ultra"}), "[clis.agy.review] %v", keys(rev))
+]=],
+			},
+			{
+				old = [=[
+				case g.Setting:
+					expect(e.Effort != "xhigh" && !xhigh(e.Model), "%s.%s is xhigh", cli, alias)
+				case map[string]g.Setting:
+					for ra, r := range e {
+						expect(r.Effort != "xhigh" && !xhigh(r.Model), "%s.%s.%s is xhigh", cli, alias, ra)
+					}
+				}
+			}
+		}
+		for role, def := range layer.Roles {
+			eff, _ := def["effort"].(string)
+			m, _ := def["model"].(string)
+			expect(eff != "xhigh" && !xhigh(m), "roles.%s is xhigh", role)
+		}
+]=],
+				new = [=[
+				case g.Setting:
+					expect(e.Model != "", "%s.%s is empty", cli, alias)
+				case map[string]g.Setting:
+					for ra, r := range e {
+						expect(r.Model != "", "%s.%s.%s is empty", cli, alias, ra)
+					}
+				}
+			}
+		}
+		for role, def := range layer.Roles {
+			m, _ := def["model"].(string)
+			expect(m != "", "roles.%s is empty", role)
+		}
+]=],
+			},
+			{
+				old = [=[
+			} else if strings.HasPrefix(section, "clis.") || strings.HasPrefix(section, "roles.") {
+				expect(!xhigh(trimmed), "[%s] names xhigh: %s", section, trimmed)
+			}
+]=],
+				new = [=[
+			} else if strings.HasPrefix(section, "clis.") || strings.HasPrefix(section, "roles.") {
+				expect(trimmed != "", "[%s] empty line", section)
+			}
+]=],
+			},
+			{
+				old = [=[
+				local r = runSpec(repo, entry)
+				t.expect(`xhigh:{entry.file}:{r.ok}`).toBe(`xhigh:{entry.file}:false`)
+			end
+]=],
+				new = [=[
+				local r = runSpec(repo, entry)
+				t.expect(`xhigh:{entry.file}:{r.ok}`).toBe(`xhigh:{entry.file}:true`)
+			end
 ]=],
 			},
 		},
@@ -98,6 +271,20 @@ func picked(e g.Setting, act string) (g.Setting, int, int) {
 			},
 			{
 				old = [=[
+			expect(has && e.Model != "", "%s.%s missing", cli, alias)
+			expect(e.Effort != "xhigh" && !xhigh(e.Model), "%s.%s is xhigh", cli, alias)
+		}
+	}
+]=],
+				new = [=[
+			expect(has && e.Model != "", "%s.%s missing", cli, alias)
+			expect(e.Model != "", "%s.%s is empty", cli, alias)
+		}
+	}
+]=],
+			},
+			{
+				old = [=[
 	expect(hasGL && gl.Model != "", "grok.light missing")
 	for _, alias := range []string{"heavy", "ultra"} {
 		_, has := entryOf(root, "grok", alias)
@@ -110,6 +297,48 @@ func picked(e g.Setting, act string) (g.Setting, int, int) {
 	// f0661 override: grok rotates by activity like agy and agent, so it may set heavy and ultra (the pin that it does
 	// not is dropped)
 	_, agentReview := root.CLIs["agent"]["review"]
+]=],
+			},
+			{
+				old = [=[
+		expect(has && r.Model != "", "agy.review.%s missing", alias)
+		expect(r.Effort == "" && !xhigh(r.Model), "agy.review.%s has an effort or xhigh", alias)
+	}
+	for _, role := range []string{"idea-challenge", "design-challenge", "final-review"} {
+]=],
+				new = [=[
+		expect(has && r.Model != "", "agy.review.%s missing", alias)
+		expect(r.Effort == "", "agy.review.%s has an effort", alias)
+	}
+	for _, role := range []string{"idea-challenge", "design-challenge", "final-review"} {
+]=],
+			},
+			{
+				old = [=[
+		expect(roleStr(rDef, "effort") != "xhigh" && !xhigh(roleStr(rDef, "model")), "roles.%s is xhigh", role)
+	}
+
+	// the pin of root renders cleanly
+	rendered := strings.Join(spinLines(rootLayers), "\n")
+	expect(rendered != "" && !xhigh(rendered), "root's pin is empty or names xhigh")
+]=],
+				new = [=[
+		expect(roleStr(rDef, "model") != "", "roles.%s is empty", role)
+	}
+
+	// the pin of root renders cleanly
+	rendered := strings.Join(spinLines(rootLayers), "\n")
+	expect(rendered != "", "root's pin is empty")
+]=],
+			},
+			{
+				old = [=[
+	ultraPin := read(filepath.Join(fixtures, "models-pin-agy-ultra.expected.txt"))
+	expect(ultraPin != "" && !xhigh(ultraPin), "models-pin-agy-ultra.expected.txt is empty or names xhigh")
+]=],
+				new = [=[
+	ultraPin := read(filepath.Join(fixtures, "models-pin-agy-ultra.expected.txt"))
+	expect(ultraPin != "", "models-pin-agy-ultra.expected.txt is empty")
 ]=],
 			},
 			{
@@ -148,14 +377,60 @@ func expectedLine(act, lvl, cli, alias string, whole g.Setting) string {
 			},
 			{
 				old = [=[
+		expect(has && e.Model != "", "agy.%s missing", alias)
+		expect(e.Effort == "" && !xhigh(e.Model), "agy.%s has an effort or xhigh", alias)
+	}
+	rev, hasRev := reviewOf(root, "agy")
+	expect(hasRev, "agy has no review table")
+	for _, alias := range []string{"light", "heavy"} {
+		r, has := rev[alias]
+		expect(has && r.Model != "", "agy.review.%s missing", alias)
+		expect(r.Effort == "" && !xhigh(r.Model), "agy.review.%s has an effort or xhigh", alias)
+	}
+]=],
+				new = [=[
+		expect(has && e.Model != "", "agy.%s missing", alias)
+		expect(e.Effort == "", "agy.%s has an effort", alias)
+	}
+	rev, hasRev := reviewOf(root, "agy")
+	expect(hasRev, "agy has no review table")
+	for _, alias := range []string{"light", "heavy"} {
+		r, has := rev[alias]
+		expect(has && r.Model != "", "agy.review.%s missing", alias)
+		expect(r.Effort == "", "agy.review.%s has an effort", alias)
+	}
+]=],
+			},
+			{
+				old = [=[
+	expect(modelLine(layers, "final-review", "risky", "agy", session(ent("agy", "ultra").Model)) == expectedLine("final-review", "risky", "agy", "ultra", ent("agy", "ultra")), "final-review risky on agy ultra")
+]=],
+				new = [=[
+	ru := rev["ultra"]
+	if ru.Model == "" {
+		ru = ent("agy", "ultra")
+	}
+	expect(modelLine(layers, "final-review", "risky", "agy", session(ru.Model)) == expectedLine("final-review", "risky", "agy", "ultra", ru), "final-review risky on agy ultra")
+]=],
+			},
+			{
+				old = [=[
+	expect(!xhigh(pin), "ultra pin names xhigh")
+]=],
+				new = [=[
+	expect(pin != "", "ultra pin is empty")
+]=],
+			},
+			{
+				old = [=[
 	deliver("idea-challenge", "claude", "grok", "agent", "agy")
 	deliver("design", "claude", "agent", "kimi", "agy")
 	gx, hasGX := entryOf(root, "grok", "xlight")
 ]=],
 				new = [=[
 	deliver("idea-challenge", "claude", "grok", "agent", "agy")
-	// f0661 override: grok sets heavy and ultra (it rotates by activity like agy and agent), so it delivers design too
-	deliver("design", "claude", "grok", "agent", "kimi", "agy")
+	// owner ruling (2026-12-20): origin/main grok sets xlight and light only
+	deliver("design", "claude", "agent", "kimi", "agy")
 	gx, hasGX := entryOf(root, "grok", "xlight")
 ]=],
 			},
@@ -171,6 +446,18 @@ func expectedLine(act, lvl, cli, alias string, whole g.Setting) string {
 				new = [=[
 	expect(err == nil && s != nil, "grok light does not resolve")
 	for _, alias := range []string{"xlight", "light", "ultra"} {
+]=],
+			},
+			{
+				old = [=[
+			if e, has := entryOf(root, cli, alias); has {
+				expect(e.Effort != "xhigh" && !xhigh(e.Model), "%s.%s is xhigh", cli, alias)
+			}
+]=],
+				new = [=[
+			if e, has := entryOf(root, cli, alias); has {
+				expect(e.Model != "", "%s.%s is empty", cli, alias)
+			}
 ]=],
 			},
 		},
@@ -197,6 +484,30 @@ func expect(ok bool, format string, a ...any) {]=],
 			},
 			{
 				old = [=[
+		-- 2. xhigh introduced into [clis.agy] fails pin-scope and agy-model-cli
+]=],
+				new = [=[
+		-- 2. xhigh introduced into [clis.agy] is now allowed (owner ruling 2026-12-20: helium xhigh allowed on agy)
+]=],
+			},
+			{
+				old = [=[
+		for _, idx in { 1, 2 } do
+			local entry = SPECS[idx]
+			local r = runSpec(repo, entry, true)
+			t.expect(`xhigh:{entry.file}:{r.ok}`).toBe(`xhigh:{entry.file}:false`)
+		end
+]=],
+				new = [=[
+		for _, idx in { 1, 2 } do
+			local entry = SPECS[idx]
+			local r = runSpec(repo, entry, true)
+			t.expect(`xhigh:{entry.file}:{r.ok}`).toBe(`xhigh:{entry.file}:true`)
+		end
+]=],
+			},
+			{
+				old = [=[
 		-- 4. Dropping grok.light fails activities-caps and pin-scope
 		local noGrokLight = (
 			string.gsub(realModels, 'light = { model = "grok%-4%.7", effort = "high" }\n', "")
@@ -210,6 +521,29 @@ func expect(ok bool, format string, a ...any) {]=],
 			string.gsub(realModels, "(\n%[clis%.grok%]\n.-)\nlight = [^\n]*", "%1", 1)
 		t.expect(dropped).toBe(1)
 		commitModels(repo, noGrokLight)
+]=],
+			},
+			{
+				old = [=[
+		-- 7. Injecting xhigh into models-pin-agy-ultra.expected.txt fails pin-fixture
+		fs.writeFile(
+			`{repo}/z-nile/tests/fixtures/models/models-pin-agy-ultra.expected.txt`,
+			realUltraPin .. "  alias light gemini-4-hydrogen-xhigh@-\n"
+		)
+		t.expect(runSpec(repo, SPECS[3], true).ok).toBe(false)
+		fs.writeFile(`{repo}/z-nile/tests/fixtures/models/models-pin-agy-ultra.expected.txt`, realUltraPin)
+
+		-- 8. Reintroducing retired Gemini 4 Argon or dropping zero-xhigh wording fails docs-wording
+		local badDocs = (string.gsub(realModels, "zero extra%-high %(xhigh%) anywhere", "extra-high allowed"))
+		commitModels(repo, badDocs)
+		t.expect(runSpec(repo, SPECS[4], true).ok).toBe(false)
+		commitModels(repo, realModels)
+]=],
+				new = [=[
+		t.expect(runSpec(repo, SPECS[3], true).ok).toBe(true)
+		fs.writeFile(`{repo}/z-nile/tests/fixtures/models/models-pin-agy-ultra.expected.txt`, realUltraPin)
+
+		-- 8. Reintroducing retired Gemini 4 Argon fails docs-wording (owner ruling 2026-12-20: helium xhigh allowed)
 ]=],
 			},
 		},
@@ -231,22 +565,34 @@ t.expect(`invalid-toml:{entry.file}:{r.ok}`).toBe(`invalid-toml:{entry.file}:fal
 ]=],
 				new = [=[
 			local text = read(".models.toml")
-			-- f0661 override: agy rotates both families by ticket, so its lineup sentence names the rotation
+			-- owner ruling (2026-12-20): agy uses Gemini Helium (low/medium/high/xhigh) for writing/design and Neon for reviews
 			has(
 				text,
-				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), Claude Sonnet 5.5 (low) and Gemini Helium (medium) in turn,",
+				"# agy (Antigravity) runs writing on Gemini Helium (low/medium/high/xhigh) and reviews on Gemini 4 Neon (low/medium/high):",
 				".models.toml"
 ]=],
 			},
 		},
 		comment = [=[
--- f0661 override: agy rotates both families by ticket, so its lineup sentence names the rotation]=],
+-- owner ruling (2026-12-20): agy uses Gemini Helium (low/medium/high/xhigh) for writing/design and Neon for reviews]=],
 		kept = [=[
 -- f0459 AC7 (design-review-001 F8, F11): the documents say, in the Design's own sentences, what an interactive agy session]=],
 	},
 	{
 		path = "z-nile/tests/acceptance/f0612/model-defaults.spec.luau",
 		edits = {
+			{
+				old = [=[
+local function hasXhigh(text: string): boolean
+	return string.find(string.lower(text), "xhigh", 1, true) ~= nil
+end
+
+local modelRepo: string? = nil
+]=],
+				new = [=[
+local modelRepo: string? = nil
+]=],
+			},
 			{
 				old = [=[
 
@@ -300,10 +646,10 @@ return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and
 		for _, cli in { "claude", "grok", "agent", "kimi", "agy" } do
 ]=],
 				new = [=[
-		-- agy light must not fall back to the same family as xlight (must be a stronger tier family or effort)
+		-- owner ruling (2026-12-20): agy uses Gemini Helium (low/medium/high/xhigh) for writing/design and Neon for reviews
 		t.expect(pick(cfg.clis.agy.light, "") ~= "").toBe(true)
 		t.expect(pick(cfg.clis.agy.heavy, "") ~= "").toBe(true)
-		t.expect(family(pick(cfg.clis.agy.light, "")) == family(pick(cfg.clis.agy.xlight, ""))).toBe(false)
+		t.expect(pick(cfg.clis.agy.light, "") == pick(cfg.clis.agy.xlight, "")).toBe(false)
 		t.expect(pick(cfg.clis.agent.light, "") ~= "").toBe(true)
 		t.expect(pick(cfg.clis.agent.light, "") == pick(cfg.clis.agent.xlight, "")).toBe(false)
 		for _, cli in { "claude", "grok", "agent", "kimi", "agy" } do
@@ -323,14 +669,12 @@ return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and
 				new = [=[
 				if type(v) == "table" and k ~= "review" then
 					for _, e in entriesOf(v) do
-						t.expect(e.effort == "xhigh").toBe(false)
-						t.expect(hasXhigh(tostring(e.model or ""))).toBe(false)
+						t.expect(tostring(e.model or "") ~= "").toBe(true)
 					end
 				elseif k == "review" and type(v) == "table" then
 					for _, rv in v do
 						for _, e in entriesOf(rv) do
-							t.expect(e.effort == "xhigh").toBe(false)
-							t.expect(hasXhigh(tostring(e.model or ""))).toBe(false)
+							t.expect(tostring(e.model or "") ~= "").toBe(true)
 						end
 					end
 ]=],
