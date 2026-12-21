@@ -359,10 +359,9 @@ index 3792edc37f..bcc22873d1 100644
  local YELLOW = Color3.fromRGB(255, 255, 0)
 diff --git a/pickman/src/client/Main.client.luau b/pickman/src/client/Main.client.luau
 deleted file mode 100644
-index f86bd0d190..0000000000
 --- a/pickman/src/client/Main.client.luau
 +++ /dev/null
-@@ -1,101 +0,0 @@
+@@ -1,105 +0,0 @@
 ---!strict
 --- Client entry point. Boots client-side adapters; holds no game logic itself.
 -local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -399,13 +398,16 @@ index f86bd0d190..0000000000
 -local lit = false -- the walls are drawn lit
 -local wallsKey: string? = nil -- the holes and marks the walls were built with (f0126)
 -snapshots.OnClientEvent:Connect(function(frame: Session.Frame)
+-	local marked = if frame.walls then frame.walls.marked else {}
 -	if built ~= frame.maze then
 -		built = frame.maze
 -		if model then
 -			model:Destroy() -- its pellets with it
 -		end
 -		local m = Maze.layout(frame.maze)
--		local walls = MazeView.build(m)
+-		-- built with the frame's holes and marks, so the rewall below finds them drawn and the walls are built once (c0228);
+-		-- its floor is the layout's all the same, since picks open interior walls only (View.bounds' margins stay put)
+-		local walls = MazeView.build(View.frameMaze(frame), marked)
 -		model = walls
 -		pellets = PelletView.build(m, walls)
 -		lit = false -- new walls are built unlit
@@ -414,11 +416,12 @@ index f86bd0d190..0000000000
 -	local key = View.wallsKey(frame)
 -	if model and key ~= wallsKey then
 -		wallsKey = key
--		MazeView.rewall(model, View.frameMaze(frame), if frame.walls then frame.walls.marked else {})
+-		MazeView.rewall(model, View.frameMaze(frame), marked)
 -	end
 -	Camera.push(frame)
 -	Camera.hopped(frame.hopped)
 -	Camera.hopTicks(frame.hopTicks)
+-	Camera.ready(frame.play, frame.tick)
 -	Camera.boosted(frame.boosted)
 -	local snap: Session.Snapshot = frame -- a frame carries everything a snapshot does
 -	GhostView.push(snap)
@@ -454,7 +457,7 @@ index f86bd0d190..0000000000
 -DangerHud.start(Camera.pose)
 -Controls.keys({ arrows = Camera.arrows, aim = Camera.aim })
 -Controls.start(Camera.snap, Camera.lookBy, HudView.snapRect, Camera.holdMouse, HudView.buttons)
--PelletView.start()
+-PelletView.start(Camera.eye, Camera.pose)
 -Sticks.start(Pads.stick)
 -HudView.start()
 -FlowView.start()
@@ -530,7 +533,7 @@ index e465ddae7f..0a61757eee 100644
 +local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
  
  local COLOR = Color3.fromRGB(255, 184, 174)
- 
+ local GLOW_COLOR = Color3.fromRGB(View.PILL_GLOW.color.r, View.PILL_GLOW.color.g, View.PILL_GLOW.color.b)
 diff --git a/pickman/src/client/RevivesView.luau b/pickman/src/client/RevivesView.luau
 index 362b057153..c118bef9f6 100644
 --- a/pickman/src/client/RevivesView.luau
