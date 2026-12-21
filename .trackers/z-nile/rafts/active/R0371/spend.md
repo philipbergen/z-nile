@@ -5,8 +5,8 @@
 | f0714 | feature |  | 3910 | 266 | 0.0 | 4015683 |
 | f0715 | feature |  | 2705 | 218 | 0.0 | 4487978 |
 
-**Total:** +6615 / -484 lines, 0.0 agent-minutes, 8503661 tokens over 234 records
-<!-- totals: added=6615 removed=484 minutes=0.0 records=234 tokens=8503661 -->
+**Total:** +6615 / -484 lines, 0.0 agent-minutes, 8503661 tokens over 254 records
+<!-- totals: added=6615 removed=484 minutes=0.0 records=254 tokens=8503661 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
