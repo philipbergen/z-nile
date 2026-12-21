@@ -1,0 +1,27 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 15:21	1 run	0	0	other			3.628	0.089			tokens,ai
+2026-12-20 15:31	d0719: accept legitimate staged re-preps, staged rafts, and fast-forward past pause	1143	22	build							tokens,wall,cpu,ai
+2026-12-20 15:49	static	0	0	test			866.723	27.905		866.723	tokens,ai
+2026-12-20 15:49	1 spec	0	0	test			18.342	7.337		18.342	tokens,ai
+2026-12-20 15:50	1 spec	0	0	test			16.812	5.280		16.812	tokens,ai
+2026-12-20 15:50	1 spec	0	0	test			11.636	4.914		11.636	tokens,ai
+2026-12-20 15:50	1 spec	0	0	test			42.048	5.029		42.048	tokens,ai
+2026-12-20 15:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 16:26	affected	0	0	test			2060.046	37.094		2060.046	tokens,ai
+2026-12-20 16:26	2 specs	0	0	test			8.334	4.814		8.334	tokens,ai
+2026-12-20 16:28	affected	0	0	test			16.085	7.041		16.085	tokens,ai
+2026-12-20 16:35	R0382: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-20 16:38	d0719: fix final-review-001 F1-F3	122	39	code-review							tokens,wall,cpu,ai
+2026-12-20 16:43	static	0	0	test			198.248	15.942		198.248	tokens,ai
+2026-12-20 16:43	1 spec	0	0	test			4.924	3.758		4.924	tokens,ai
+2026-12-20 16:43	1 spec	0	0	test			3.864	2.722		3.864	tokens,ai
+2026-12-20 16:43	1 spec	0	0	test			4.218	3.030		4.218	tokens,ai
+2026-12-20 16:44	1 spec	0	0	test			56.512	5.098		56.512	tokens,ai
+2026-12-20 16:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 16:45	R0382: address final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 16:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-20 16:46	R0382: update trace and refute SHAs after folding harvest.md	0	0	code-review							tokens,wall,cpu,ai
+2026-12-20 16:56	affected	0	0	test			640.708	27.442		640.708	tokens,ai
+2026-12-20 16:59	affected	0	0	test			4.113	5.125		4.113	tokens,ai
+2026-12-20 17:01	R0382: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-21 05:01	R0382: bind d0719	1226	22	deliver	6830181	gemini-helium-medium					wall,cpu,ai

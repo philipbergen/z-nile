@@ -1,12 +1,36 @@
 package trackerstate
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
 	"znile/internal/dispatch"
 	"znile/internal/frontmatter"
 )
+
+var prepSubjectRe = regexp.MustCompile(`^tracker: prep ([fdc][0-9]{4})(?:\s|$)`)
+
+// singleParent resolves parent and sha to commit OIDs and confirms sha has strictly one parent equal to parent.
+func singleParent(git Git, parent, sha string) (resolvedParent, resolvedSHA string, ok bool) {
+	resolvedParent, ok = git("rev-parse", "--verify", "-q", parent+"^{commit}")
+	if !ok || resolvedParent == "" {
+		return "", "", false
+	}
+	resolvedSHA, ok = git("rev-parse", "--verify", "-q", sha+"^{commit}")
+	if !ok || resolvedSHA == "" {
+		return "", "", false
+	}
+	out, ok := git("rev-list", "--parents", "-n", "1", resolvedSHA)
+	if !ok {
+		return "", "", false
+	}
+	fields := strings.Fields(out)
+	if len(fields) != 2 || fields[0] != resolvedSHA || fields[1] != resolvedParent {
+		return "", "", false
+	}
+	return resolvedParent, resolvedSHA, true
+}
 
 // IsValidDraftToReadyPrep says whether sha, against its parent, is one backlog issue's prep landing: the parent had the
 // issue's document in the backlog with design: draft, and sha changes only that issue's folder and lessons, in plain
@@ -60,6 +84,97 @@ func IsValidDraftToReadyPrep(git Git, parent, sha string, roots []string) (strin
 	status, _ := after.Get("status")
 	if design != "ready" || !strings.HasPrefix(status, "prepared-") {
 		return "", false
+	}
+	return id, true
+}
+
+// IsValidStagedPrep says whether sha, against its parent, is either a draft-to-ready prep
+// or a legitimate staged prep/re-prep of a non-closed backlog issue.
+func IsValidStagedPrep(git Git, parent, sha string, roots []string) (string, bool) {
+	resolvedParent, resolvedSHA, ok := singleParent(git, parent, sha)
+	if !ok {
+		return "", false
+	}
+	raw, ok := git("diff-tree", "-r", "--raw", "--no-renames", "--no-abbrev", resolvedParent, resolvedSHA)
+	if !ok {
+		return "", false
+	}
+	entries, err := ParseRaw(raw)
+	if err != nil || len(entries) == 0 {
+		return "", false
+	}
+	treeRaw, ok := git("ls-tree", "-r", "--full-tree", resolvedSHA)
+	if !ok {
+		return "", false
+	}
+	folded := map[string]int{}
+	for path := range ParseTree(treeRaw) {
+		folded[strings.ToLower(path)]++
+	}
+	id, dir := "", ""
+	docChanged := false
+	for _, e := range entries {
+		if notPlain(e.Path) != "" || IsConfig(e.Path) || !plainMode(e.OldMode) || !plainMode(e.NewMode) {
+			return "", false
+		}
+		if e.Status != "D" && e.NewMode != "100644" && !(e.NewMode == "100755" && strings.HasSuffix(e.Path, ".sh")) {
+			return "", false
+		}
+		if e.Status == "A" && folded[strings.ToLower(e.Path)] > 1 {
+			return "", false
+		}
+		if dispatch.IsLesson(e.Path) {
+			continue
+		}
+		item, ok := ItemOf(e.Path, roots)
+		if !ok || !backlog(item, roots) || (id != "" && item.ID != id) {
+			return "", false
+		}
+		if sequestered(strings.ToLower(item.Rel)) && !sequestered(item.Rel) {
+			return "", false
+		}
+		if e.Status == "D" && (item.Rel == item.ID+".md" || item.Rel == "check.sh") {
+			return "", false
+		}
+		if item.Rel == item.ID+".md" && e.Status == "M" {
+			docChanged = true
+		}
+		id, dir = item.ID, item.Dir
+	}
+	if id == "" || !docChanged {
+		return "", false
+	}
+	doc := dir + "/" + id + ".md"
+	was, okWas := git("show", resolvedParent+":"+doc)
+	now, okNow := git("show", resolvedSHA+":"+doc)
+	if !okWas || !okNow {
+		return "", false
+	}
+	before, errBefore := frontmatter.Parse(was)
+	after, errAfter := frontmatter.Parse(now)
+	if errBefore != nil || errAfter != nil {
+		return "", false
+	}
+	beforeDesign, _ := before.Get("design")
+	beforeStatus, _ := before.Get("status")
+	if (beforeDesign != "draft" && beforeDesign != "reviewed" && beforeDesign != "ready") ||
+		beforeStatus == "closed" || strings.HasPrefix(beforeStatus, "closed-") {
+		return "", false
+	}
+	afterDesign, _ := after.Get("design")
+	afterStatus, _ := after.Get("status")
+	if afterDesign != "ready" || !strings.HasPrefix(afterStatus, "prepared-") {
+		return "", false
+	}
+	if beforeDesign != "draft" {
+		subj, ok := git("log", "-1", "--format=%s", resolvedSHA)
+		if !ok {
+			return "", false
+		}
+		m := prepSubjectRe.FindStringSubmatch(subj)
+		if m == nil || m[1] != id {
+			return "", false
+		}
 	}
 	return id, true
 }

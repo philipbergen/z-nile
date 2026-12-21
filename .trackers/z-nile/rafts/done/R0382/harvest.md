@@ -1,0 +1,3 @@
+- final-review-001 F1 (erred z-design, upstream zz-review): one-off: d0719 design line 88 specified an early IsValidDraftToReadyPrep return that bypassed hardened guards on draft parents; fixed by unifying IsValidStagedPrep
+- final-review-001 F2 (erred zz-execute): one-off: added a redundant trimOneNL shortcut in vetRaftCheck before the beforeDesign == ready gate; fixed by comparing blob OIDs only
+- final-review-001 F3 (erred zz-test, upstream z-design): one-off: fixture setup left became retiring/carried tests short-circuiting before vetRaftMemberEntry and omitted a second-parent --first-parent test; fixed in raft_test.go and guard_test.go
