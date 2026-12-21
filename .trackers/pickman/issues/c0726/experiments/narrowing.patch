@@ -1,0 +1,325 @@
+diff --git a/pickman/tests/acceptance/c0228/walls.spec.luau b/pickman/tests/acceptance/c0228/walls.spec.luau
+index 7a9e288d6a..11b2e21f20 100644
+--- a/pickman/tests/acceptance/c0228/walls.spec.luau
++++ b/pickman/tests/acceptance/c0228/walls.spec.luau
+@@ -9,11 +9,16 @@ local Flow = require("@logic/Flow")
+ local Maze = require("@logic/Maze")
+ local Session = require("@logic/Session")
+ local View = require("@logic/View")
++-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved and start/sibling prefix via layout.
++local layout = require("@tests/lib/layout")
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
++local PICKMAN = layout.get()
++local SIBLING = if PICKMAN.namespaced then "@self/" else "./"
+ local classic = Maze.layout("classic")
+ local GOLD = { r = 255, g = 215, b = 0 }
+ -- f0109's colours are read from View (f0109 owns them, and may tune them); only the marks' gold is f0126's
+@@ -27,10 +32,7 @@ local GREEN = copy((View :: any).WALL_EDIBLE_COLOR)
+ local LOGIC: { [string]: any } = { Flow = Flow, Maze = Maze, Session = Session, View = View }
+ 
+ local function script(name: string): any
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+@@ -169,11 +171,14 @@ local function requirer(stubs: { [string]: any }): (string) -> any
+ 		if stub ~= nil then
+ 			return stub
+ 		end
+-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++		local name = moved.logic(spec)
+ 		if name then
+ 			return LOGIC[name] or (require :: any)("@logic/" .. name)
+ 		end
+-		if string.match(spec, "^%./[%w_]+$") then
++		if
++			string.match(spec, "^%./[%w_]+$")
++			or (PICKMAN.namespaced and string.match(spec, "^@self/[%w_]+$"))
++		then
+ 			return anything()
+ 		end
+ 		error(`unexpected require {spec}`)
+@@ -355,9 +360,7 @@ local function mainWorld(): Main
+ 				return anything()
+ 			end
+ 			return {
+-				WaitForChild = function(_: any, _n: string): any
+-					return remotes
+-				end,
++				WaitForChild = moved.waitForRemotes(game, remotes),
+ 			}
+ 		end,
+ 	}
+@@ -365,8 +368,8 @@ local function mainWorld(): Main
+ 	local mv = luau.load(script("MazeView").Source, { environment = env, debugName = "MazeView" })()
+ 	-- the other adapters as stand-ins, but FlowView's trip is nil (Flow.overlay is real) and PelletView builds a handle
+ 	local stubs: { [string]: any } = {
+-		["./MazeView"] = mv,
+-		["./FlowView"] = setmetatable({
++		[SIBLING .. "MazeView"] = mv,
++		[SIBLING .. "FlowView"] = setmetatable({
+ 			trip = function(): any
+ 				return nil
+ 			end,
+@@ -375,7 +378,7 @@ local function mainWorld(): Main
+ 				return function() end
+ 			end,
+ 		}),
+-		["./PelletView"] = setmetatable({
++		[SIBLING .. "PelletView"] = setmetatable({
+ 			build = function(): any
+ 				return { pellets = true }
+ 			end,
+@@ -386,7 +389,7 @@ local function mainWorld(): Main
+ 		}),
+ 	}
+ 	env.require = requirer(stubs)
+-	luau.load(script("Main").Source, { environment = env, debugName = "Main" })()
++	layout.start(PICKMAN, luau.load(script("Main").Source, { environment = env, debugName = "Main" })())
+ 	return {
+ 		push = function(f: Session.Frame)
+ 			(onFrame :: (Session.Frame) -> ())(f)
+diff --git a/pickman/tests/acceptance/f0234/camera.spec.luau b/pickman/tests/acceptance/f0234/camera.spec.luau
+index fd23b48d60..921ea6ea0f 100644
+--- a/pickman/tests/acceptance/f0234/camera.spec.luau
++++ b/pickman/tests/acceptance/f0234/camera.spec.luau
+@@ -9,16 +9,15 @@ local Hop = require("@logic/Hop")
+ local Maze = require("@logic/Maze")
+ local Session = require("@logic/Session")
+ local View = require("@logic/View")
++-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ local SOURCE = (function(): string
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", "Camera" } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "Camera" })
+ 	assert(node, "no Client.Camera in the game place")
+ 	return node.Source
+ end)()
+@@ -114,7 +113,7 @@ local function rig(): Rig
+ 		Enum = enumProxy(),
+ 		CFrame = cframe,
+ 		require = function(spec: string): any
+-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			local name = moved.logic(spec)
+ 			return (require :: any)("@logic/" .. assert(name, spec))
+ 		end,
+ 		os = {
+diff --git a/pickman/tests/acceptance/f0234/place.spec.luau b/pickman/tests/acceptance/f0234/place.spec.luau
+index 772e8f77ca..fecd549f07 100644
+--- a/pickman/tests/acceptance/f0234/place.spec.luau
++++ b/pickman/tests/acceptance/f0234/place.spec.luau
+@@ -3,17 +3,16 @@
+ -- (Camera.ready(frame.play, frame.tick)), as it hands the hop; the camera keeps it through View.readyEnd and sends
+ -- nothing to the server, which decides nothing new. game-design.md records the waiting at the top of a hop beside
+ -- the spy hop, and architecture.md's Hop row names it. The camera's own behaviour is camera.spec's.
++-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
+ local fs = require("@lune/fs")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function source(name: string): string
+-	local node: any = game
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	assert(node, `no Client.{name} in the game place`)
+ 	local src = string.gsub(node.Source, "%-%-[^\n]*", "")
+ 	return src
+diff --git a/pickman/tests/acceptance/f0235/camera.spec.luau b/pickman/tests/acceptance/f0235/camera.spec.luau
+index 0d6548ab38..1855503724 100644
+--- a/pickman/tests/acceptance/f0235/camera.spec.luau
++++ b/pickman/tests/acceptance/f0235/camera.spec.luau
+@@ -10,17 +10,16 @@ local Hop = require("@logic/Hop")
+ local Maze = require("@logic/Maze")
+ local Session = require("@logic/Session")
+ local View = require("@logic/View")
++-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local V = View :: any
+ local game = place.load()
+ local SOURCE = (function(): string
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", "Camera" } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "Camera" })
+ 	assert(node, "no Client.Camera in the game place")
+ 	return node.Source
+ end)()
+@@ -91,7 +90,7 @@ local function rig(push: boolean): Rig
+ 		Enum = enumProxy(),
+ 		CFrame = cframe,
+ 		require = function(spec: string): any
+-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++			local name = moved.logic(spec)
+ 			return (require :: any)("@logic/" .. assert(name, spec))
+ 		end,
+ 		os = {
+diff --git a/pickman/tests/acceptance/f0235/pellets.spec.luau b/pickman/tests/acceptance/f0235/pellets.spec.luau
+index 2ec966b588..61dc5a1804 100644
+--- a/pickman/tests/acceptance/f0235/pellets.spec.luau
++++ b/pickman/tests/acceptance/f0235/pellets.spec.luau
+@@ -14,7 +14,9 @@
+ local Maze = require("@logic/Maze")
+ local Pellets = require("@logic/Pellets")
+ local View = require("@logic/View")
++-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -27,10 +29,7 @@ local TOP = View.SCALE.eyeHeight + 14 -- a jump's top (Hop.RISE), as the camera
+ local LOGIC: { [string]: any } = { Maze = Maze, Pellets = Pellets, View = View }
+ 
+ local function source(name: string): string
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node.Source
+ end
+@@ -163,7 +162,7 @@ local function world(): World
+ 		},
+ 	}
+ 	env.require = function(spec: string): any
+-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++		local name = moved.logic(spec)
+ 		if name then
+ 			return LOGIC[name] or (require :: any)("@logic/" .. name)
+ 		end
+diff --git a/pickman/tests/acceptance/f0235/place.spec.luau b/pickman/tests/acceptance/f0235/place.spec.luau
+index f7f727b809..3604f53eae 100644
+--- a/pickman/tests/acceptance/f0235/place.spec.luau
++++ b/pickman/tests/acceptance/f0235/place.spec.luau
+@@ -2,16 +2,15 @@
+ -- f0235 AC4 (wiring): Main starts PelletView with Camera.eye and Camera.pose, before it signals Ready. PelletView takes
+ -- the eye from those getters only, calling them in its render step: it reads no camera, keeps no hop of its own and
+ -- sends nothing. What Camera.eye returns is camera.spec's (it runs the real Camera).
++-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function client(name: string): any
+-	local node: any = game
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node
+ end
+diff --git a/pickman/tests/acceptance/f0236/glow.spec.luau b/pickman/tests/acceptance/f0236/glow.spec.luau
+index b39bb6c992..4a097effe6 100644
+--- a/pickman/tests/acceptance/f0236/glow.spec.luau
++++ b/pickman/tests/acceptance/f0236/glow.spec.luau
+@@ -8,6 +8,8 @@ local Hop = require("@logic/Hop")
+ local Maze = require("@logic/Maze")
+ local Pellets = require("@logic/Pellets")
+ local View = require("@logic/View")
++-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -17,10 +19,7 @@ local TILE = View.SCALE.tileStuds
+ local SHORT_SCREEN = 320 -- px: shortest screen pickman lays out for (R0012, f0110)
+ 
+ local function pelletColor(): View.Rgb
+-	local node: any = place.load()
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", "PelletView" } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node = moved.find(place.load(), { "StarterPlayer", "StarterPlayerScripts", "Client", "PelletView" })
+ 	t.expect(node ~= nil).toBe(true)
+ 	local src = string.gsub(node.Source, "%-%-[^\n]*", "")
+ 	local r, g, b = string.match(src, "local COLOR = Color3%.fromRGB%((%d+),%s*(%d+),%s*(%d+)%)")
+diff --git a/pickman/tests/acceptance/f0236/pellets.spec.luau b/pickman/tests/acceptance/f0236/pellets.spec.luau
+index 5440757ab9..427ac101da 100644
+--- a/pickman/tests/acceptance/f0236/pellets.spec.luau
++++ b/pickman/tests/acceptance/f0236/pellets.spec.luau
+@@ -9,7 +9,9 @@
+ local Maze = require("@logic/Maze")
+ local Pellets = require("@logic/Pellets")
+ local View = require("@logic/View")
++-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
+ local luau = require("@lune/luau")
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+@@ -23,10 +25,7 @@ local TOP = View.SCALE.eyeHeight + 14
+ local LOGIC: { [string]: any } = { Maze = Maze, Pellets = Pellets, View = View }
+ 
+ local function source(name: string): string
+-	local node = game:FindFirstChild("StarterPlayer")
+-	for _, child in { "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(child)
+-	end
++	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return node.Source
+ end
+@@ -158,7 +157,7 @@ local function world(): World
+ 		},
+ 	}
+ 	env.require = function(spec: string): any
+-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
++		local name = moved.logic(spec)
+ 		if name then
+ 			return LOGIC[name] or (require :: any)("@logic/" .. name)
+ 		end
+diff --git a/pickman/tests/acceptance/f0236/place.spec.luau b/pickman/tests/acceptance/f0236/place.spec.luau
+index 7171ce751c..64c46dad6e 100644
+--- a/pickman/tests/acceptance/f0236/place.spec.luau
++++ b/pickman/tests/acceptance/f0236/place.spec.luau
+@@ -2,16 +2,15 @@
+ -- f0236 AC4: PelletView computes regular-pill glows through View.pillGlowRegions, View.pillGlows and View.PILL_GLOW,
+ -- keeps local COLOR = Color3.fromRGB(255, 184, 174) intact (f0109), keeps start(eye, pose), reads no camera, keeps
+ -- no hop and sends nothing.
++-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
++local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ 
+ local function source(name: string): string
+-	local node: any = game
+-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
+-		node = node and node:FindFirstChild(part)
+-	end
++	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
+ 	t.expect(node ~= nil).toBe(true)
+ 	return string.gsub(node.Source, "%-%-[^\n]*", "")
+ end
