@@ -6,7 +6,7 @@
 -- real source writes a submit's lives into the stored row.
 -- c0650: the adapters are found in the server folder of Pickman's layout (tests/lib/layout.luau), their Logic is
 -- required by the layout's prefix and their remotes found where the layout keeps them, before and after f0568.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local Session = require("@logic/Session")
 local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
@@ -27,7 +27,8 @@ end
 local PICKMAN = layout.get()
 local SESSIONS = sourceAt(layout.under(PICKMAN.server, "Sessions"))
 local SUBMITS = sourceAt(layout.under(PICKMAN.server, "Submits"))
-local HISCORE_STORE = sourceAt(layout.under(PICKMAN.server, "HiscoreStore"))
+local BOARDS = sourceAt({ "ServerStorage", "Arcade", "Boards" })
+local NAMES = Hiscores.names("")
 
 type Signal = { Connect: (any, (...any) -> ()) -> (), fire: (...any) -> () }
 local function signal(): Signal
@@ -93,8 +94,19 @@ local function run(): Run
 			BindToClose = function() end,
 		},
 		require = function(spec: string): any
-			if spec == "./HiscoreStore" then
-				return recorder
+			if spec == "@game/ServerStorage/Arcade/Boards" then
+				return {
+					open = function(prefix: string): any
+						assert(prefix == "", `expected pickman prefix "", got {prefix}`)
+						return recorder
+					end,
+				}
+			end
+			if spec == "@game/ReplicatedStorage/Arcade/HiscoreGames" then
+				return { pickman = { prefix = "", progress = "Level" } }
+			end
+			if spec == "@game/ReplicatedStorage/Arcade/Logic/Hiscores" then
+				return Hiscores
 			end
 			return logic(spec)
 		end,
@@ -149,7 +161,8 @@ return t.spec("f0145 a run's end reaches the hiscore", function(it)
 		r.leave()
 		r.step(Hiscores.LEAVE_STEPS)
 		t.expect(#r.submits).toBe(1)
-		t.expect(r.submits[1][6]).toBe(3)
+		t.expect(r.submits[1][5]).toBe(0)
+		t.expect(r.submits[1][6]).toBe(1)
 	end)
 
 	it("a player who leaves in an open offer is submitted once, with the lives lost", function()
@@ -165,7 +178,8 @@ return t.spec("f0145 a run's end reaches the hiscore", function(it)
 		r.leave()
 		r.step(Hiscores.LEAVE_STEPS)
 		t.expect(#r.submits).toBe(1)
-		t.expect(r.submits[1][6]).toBe(3)
+		t.expect(r.submits[1][5]).toBe(0)
+		t.expect(r.submits[1][6]).toBe(1)
 	end)
 
 	it("a player who leaves in a held offer (a purchase screen open) is submitted once", function()
@@ -181,18 +195,20 @@ return t.spec("f0145 a run's end reaches the hiscore", function(it)
 		r.leave()
 		r.step(Hiscores.LEAVE_STEPS)
 		t.expect(#r.submits).toBe(1)
-		t.expect(r.submits[1][6]).toBe(3)
+		t.expect(r.submits[1][5]).toBe(0)
+		t.expect(r.submits[1][6]).toBe(1)
 	end)
 
 	it("HiscoreStore's real source writes a submit's lives into the stored row", function()
 		local rows: { any } = {}
 		local services: { [string]: any } = {
+			Players = { PlayerRemoving = { Connect = function() end } },
 			DataStoreService = {
 				GetDataStore = function(_: any, name: string, _scope: string?): any
 					return {
 						UpdateAsync = function(_: any, _key: string, fn: (any) -> any): any
 							local made = fn(nil)
-							if name == Hiscores.COMPANION_STORE then
+							if name == NAMES.companion then
 								table.insert(rows, made)
 							end
 							return made
@@ -245,13 +261,20 @@ return t.spec("f0145 a run's end reaches the hiscore", function(it)
 					return 0
 				end,
 			},
-			require = logic,
+			require = function(spec: string): any
+				if spec == "@game/ReplicatedStorage/Arcade/Logic/Hiscores" then
+					return Hiscores
+				end
+				return logic(spec)
+			end,
 		}
-		local store = luau.load(HISCORE_STORE, { environment = env, debugName = "HiscoreStore" })() :: any
-		store.submit("7", "Ada", 800, 3, 1, 6)
+		local boards = luau.load(BOARDS, { environment = env, debugName = "Boards" })() :: any
+		local store = boards.open("")
+		store.submit("7", "Ada", 800, 3, 0, 1)
 		t.expect(#rows >= 1).toBe(true)
 		for _, row in rows do
-			t.expect(row.lives).toBe(6)
+			t.expect(row.revives).toBe(0)
+			t.expect(row.lives).toBe(nil)
 		end
 	end)
 end)

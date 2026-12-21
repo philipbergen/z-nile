@@ -1,9 +1,13 @@
 --!strict
--- Server adapter: turns a session's game over into one hiscore submit. Sessions hands it every step's events;
--- Hiscores.onStep decides what counts, and HiscoreStore.submit (which returns at once) writes it. The only dedupe
--- is each session's own run state. A closing server is held until the runs and writes in flight are done.
-local HiscoreStore = require("./HiscoreStore")
-local Hiscores = require("@game/ReplicatedStorage/Shared/Logic/Hiscores")
+-- Server adapter: turns a session's game over into one hiscore submit on the arcade library's Boards.
+-- Sessions hands it every step's events; Hiscores.onStep decides what counts, and boards.submit (which returns at
+-- once) writes it. The only dedupe is each session's own run state. A closing server is held until the runs and
+-- writes in flight are done.
+local Boards = require("@game/ServerStorage/Arcade/Boards")
+local HiscoreGames = require("@game/ReplicatedStorage/Arcade/HiscoreGames")
+local Hiscores = require("@game/ReplicatedStorage/Arcade/Logic/Hiscores")
+
+local boards = Boards.open(HiscoreGames.pickman.prefix)
 
 type Held = { state: Hiscores.RunState, userId: string, name: string }
 
@@ -29,17 +33,16 @@ function Submits.step(s: any, events: { any }, here: boolean): boolean
 	if h == nil then
 		return false
 	end
-	local nextState, submission = Hiscores.onStep(h.state, events, here)
+	local nextState, submission = Hiscores.onStep(h.state, events, here, Hiscores.LEAVE_STEPS)
 	h.state = nextState
 	if submission then
-		HiscoreStore.submit(
+		boards.submit(
 			h.userId,
 			h.name,
 			submission.score,
 			submission.level,
-			submission.run,
-			submission.lives, -- f0145: the lives the run spent
-			submission.revives -- f0186: the paid revives it used, nil for none
+			submission.revives, -- f0186: the paid revives it used (0 for none)
+			submission.run
 		)
 	end
 	if nextState.drop then
@@ -59,7 +62,7 @@ end
 -- keeps stepping while this waits, so a parked run reaches its game over and submits.
 function Submits.close()
 	local waited = 0
-	while Hiscores.holdClose(Submits.pending(), HiscoreStore.pending(), waited) do
+	while Hiscores.holdClose(Submits.pending(), boards.pending(), waited) do
 		waited += task.wait(0.25)
 	end
 end

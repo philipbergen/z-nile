@@ -26,7 +26,6 @@ pickman/src/lobby/client/PayView.luau
 pickman/src/lobby/server/Boards.luau
 pickman/src/lobby/server/Main.server.luau
 pickman/src/lobby/server/Starts.luau
-pickman/src/server/HiscoreStore.luau
 pickman/src/server/Main.server.luau
 pickman/src/server/Ranks.luau
 pickman/src/server/Returns.luau
@@ -40,7 +39,6 @@ pickman/src/shared/Logic/Game/init.luau
 pickman/src/shared/Logic/Ghosts/Classic.luau
 pickman/src/shared/Logic/Ghosts/Rng.luau
 pickman/src/shared/Logic/Ghosts/init.luau
-pickman/src/shared/Logic/Hiscores/init.luau
 pickman/src/shared/Logic/Hop/init.luau
 pickman/src/shared/Logic/Hud/init.luau
 pickman/src/shared/Logic/Levels/init.luau

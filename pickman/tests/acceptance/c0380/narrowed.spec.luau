@@ -28,17 +28,17 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	},
 	{
 		path = "tests/acceptance/d0124/adapters.spec.luau",
-		sha = "9c4b3dd3e074b85dc00de949f0b4b7bb94a1a5cfd6b20e8887da1109f9a72e6c",
+		sha = "aa45635c3c172ac9648f20114629080e127e0ed3cd841f38f4468db3b96db9cb",
 		cuts = 2,
 	},
 	{
 		path = "tests/acceptance/f0026/adapters.spec.luau",
-		sha = "e647aa7429b05278dd53f29e84d45ae477f5a7e53888fcf0eda8457ead68c41f",
+		sha = "32c7be72b0a92bee54916abad9f79ca348a623c37451e796a87f002b91eb52e3",
 		cuts = 3,
 	},
 	{
 		path = "tests/acceptance/f0026/endtoend.spec.luau",
-		sha = "8a93fc25d3db10e7caae1133e9a2e10371aaa33e9f1d4a67060b95b61515e980",
+		sha = "2170eb65b7504088829f63f37257bd0ec3c485f4e3e110526874f2b1f1db1332",
 		cuts = 1,
 	},
 	{
@@ -48,12 +48,12 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	},
 	{
 		path = "tests/acceptance/f0145/lives.spec.luau",
-		sha = "a163257672bd45b858fc8cffb9c71ad4a5a8e76d3d3b0d0c51b296acfd4b39eb",
+		sha = "c74f76fcefed12664bd104489c90877e6ed02fefcdd2eb89ad9bbfb993d8f2b8",
 		cuts = 1,
 	},
 	{
 		path = "tests/acceptance/f0145/top.spec.luau",
-		sha = "4de3afeb25d91c72640f0eda428b37a42611b6962b9a9b6ee99a4f6836bbdf8d",
+		sha = "7ac496efae5c16cfbbdba2882afd23968ce8be82893b93747f4e02373bbe46f2",
 		cuts = 1,
 	},
 	{
@@ -71,7 +71,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
 	{
 		path = "tests/acceptance/c0128/golden.spec.luau",
-		sha = "8f56ea1dc9cfea95b4553b598df9f389d98636d0922a1f1ec8f5b83e633fcda4",
+		sha = "d3dd1994ce38b855a5538b954952ff17fc08e74d19bef6f4678db6474669fb89",
 		cuts = 0,
 	},
 }
@@ -79,7 +79,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 -- c0128's digest of f0026's adapters.spec before the narrowing, and after it (c0128's own normalisation; c0650: after
 -- c0650's narrowing on top of it)
 local OLD_D26 = "744eeb0f1d525ee47f52c01dd8cab3c4bcd511fd2edf28919f894712f64cbfc6"
-local NEW_D26 = "7393549f63c7da3a885b7edcd1ffb903be8e16d483cbfc2f6cb3c72e85c04bfe"
+local NEW_D26 = "12143e7c4811f67891021645c05fb7bbeb606147da98432c6d2546cf3825dea7"
 
 -- the one cut every narrowed file defines, word for word
 local HELPER = [[

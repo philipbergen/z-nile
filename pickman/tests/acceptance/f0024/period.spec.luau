@@ -2,7 +2,7 @@
 -- f0024 AC1: period keys are UTC calendar dates. The week starts on Monday. A local-time key fails
 -- these instants on a machine whose zone is not UTC, and the module must not call os.date at all
 -- (that half is adapter.spec, so a UTC CI host cannot hide a local os.date).
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local t = require("@tests/lib/t")
 
 local SUN = 1792281600 -- 2026-10-18 00:00 UTC, Sunday

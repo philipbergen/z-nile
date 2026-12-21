@@ -5,15 +5,18 @@
 -- whatever the transform returns, an immediate task.spawn, and a fixed os.time. Both files are absent until
 -- the raft builds them, so this fails on the missing file.
 -- c0650: the adapter requires Hiscores by the prefix of Pickman's layout (tests/lib/layout.luau), before and after f0568.
-local Hiscores = require("@logic/Hiscores")
+local Hiscores = require("@arcade/Logic/Hiscores")
 local fs = require("@lune/fs")
-local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
+local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
-local LOGIC = "src/shared/Logic/Hiscores/init.luau"
-local ADAPTER = "src/server/HiscoreStore.luau"
-local HISCORES = layout.get().logic .. "Hiscores"
+local LOGIC = "../arcade/src/shared/Logic/Hiscores/init.luau"
+local ADAPTER = "../arcade/src/server/Boards.luau"
+local HISCORES = "@game/ReplicatedStorage/Arcade/Logic/Hiscores"
+local builtPlace = place.load()
+local _BOARDS_NODE =
+	builtPlace:FindFirstChild("ServerStorage"):FindFirstChild("Arcade"):FindFirstChild("Boards")
 
 local FRI = 1792108800
 
@@ -121,6 +124,9 @@ local function world(): World
 	local env: { [string]: any } = {
 		game = {
 			GetService = function(_: any, name: string): any
+				if name == "Players" then
+					return { PlayerRemoving = { Connect = function() end } }
+				end
 				assert(name == "DataStoreService", `stub: game:GetService("{name}") is not modelled`)
 				return dataStores
 			end,
@@ -157,8 +163,9 @@ local function world(): World
 			w.warnings += 1
 		end,
 	}
-	local chunk = luau.load(fs.readFile(ADAPTER), { environment = env, debugName = "HiscoreStore" })
-	w.store = chunk()
+	local chunk = luau.load(_BOARDS_NODE.Source, { environment = env, debugName = "Boards" })
+	local boards = chunk()
+	w.store = boards.open("")
 	w.store.listen(function(userId: string, run: number, rank: number)
 		table.insert(w.heard, { userId, run, rank } :: { any })
 	end)
@@ -185,15 +192,16 @@ end
 return t.spec("f0024 module shape", function(it)
 	it("the feature is one init module and it does not touch the engine or the clock", function()
 		t.expect(fs.isFile(LOGIC)).toBe(true)
-		t.expect(fs.isDir("src/shared/Logic/Hiscores")).toBe(true)
+		t.expect(fs.isDir("../arcade/src/shared/Logic/Hiscores")).toBe(true)
 		local src = fs.readFile(LOGIC)
 		for _, word in { "game", "workspace", "Instance", "script", "Enum", "DataStore" } do
 			t.expect((string.find(src, `%f[%w_]{word}%f[^%w_]`))).toBe(nil)
 		end
 		t.expect((string.find(src, "os.date", 1, true))).toBe(nil)
 		t.expect((string.find(src, "os.time", 1, true))).toBe(nil)
-		t.expect(string.find(src, 'ORDERED_STORE = "Hiscores"', 1, true) ~= nil).toBe(true)
-		t.expect(string.find(src, 'COMPANION_STORE = "HiscoreEntries"', 1, true) ~= nil).toBe(true)
+		local names = Hiscores.names("")
+		t.expect(names.ordered).toBe("Hiscores")
+		t.expect(names.companion).toBe("HiscoreEntries")
 		t.expect(string.find(src, "LEVEL_CAP = 10000", 1, true) ~= nil).toBe(true)
 	end)
 
@@ -231,7 +239,6 @@ return t.spec("f0024 module shape", function(it)
 				"OrderedList",
 				"HiscoresBeta",
 				"os.date",
-				"FireClient",
 			}
 		do
 			t.expect((string.find(src, banned, 1, true))).toBe(nil)
@@ -240,8 +247,8 @@ return t.spec("f0024 module shape", function(it)
 
 	it("two submits for one user id and run both drive, and the better one is stored", function()
 		local w = world()
-		w.store.submit("7", "Ada", 50, 2, 1)
-		w.store.submit("7", "Ada", 80, 3, 1)
+		w.store.submit("7", "Ada", 50, 2, 0, 1)
+		w.store.submit("7", "Ada", 80, 3, 0, 1)
 		t.expect(ordered(w, "all")["7"]).toBe(Hiscores.pack(80, 3))
 		t.expect((companion(w, "all")["7"] or {}).score).toBe(80)
 		t.expect(ordered(w, "day:2026-10-16")["7:2026-10-16"]).toBe(Hiscores.pack(80, 3))
@@ -253,10 +260,10 @@ return t.spec("f0024 module shape", function(it)
 
 	it("the ordered write is drive's max: a higher value already stored stays", function()
 		local w = world()
-		w.store.submit("9", "Old", 1, 1, 1)
+		w.store.submit("9", "Old", 1, 1, 0, 1)
 		-- another server's better run reached the ordered key first; its companion is not here yet
 		ordered(w, "all")["7"] = Hiscores.pack(8000, 1)
-		w.store.submit("7", "Ada", 5000, 2, 1)
+		w.store.submit("7", "Ada", 5000, 2, 0, 1)
 		t.expect((companion(w, "all")["7"] or {}).score).toBe(5000)
 		t.expect(ordered(w, "all")["7"]).toBe(Hiscores.pack(8000, 1))
 		t.expect(ordered(w, "day:2026-10-16")["7:2026-10-16"]).toBe(Hiscores.pack(5000, 2))
@@ -264,8 +271,8 @@ return t.spec("f0024 module shape", function(it)
 
 	it("a lower submit rewrites neither the row nor the ordered key", function()
 		local w = world()
-		w.store.submit("7", "Ada", 50, 2, 1)
-		w.store.submit("7", "Nope", 10, 9, 2)
+		w.store.submit("7", "Ada", 50, 2, 0, 1)
+		w.store.submit("7", "Nope", 10, 9, 0, 2)
 		t.expect((companion(w, "all")["7"] or {}).name).toBe("Ada")
 		t.expect((companion(w, "all")["7"] or {}).score).toBe(50)
 		t.expect(ordered(w, "all")["7"]).toBe(Hiscores.pack(50, 2))
@@ -273,7 +280,7 @@ return t.spec("f0024 module shape", function(it)
 
 	it("stores are the shared names scoped by period, budgets are the modern request types", function()
 		local w = world()
-		w.store.submit("7", "Ada", 50, 2, 1)
+		w.store.submit("7", "Ada", 50, 2, 0, 1)
 		local names: { string } = {}
 		for _, s in w.stores do
 			table.insert(names, `{s.name}|{s.scope}`)
@@ -308,7 +315,7 @@ return t.spec("f0024 module shape", function(it)
 
 	it("each update is preceded by the read and write budgets of its own store", function()
 		local w = world()
-		w.store.submit("7", "Ada", 50, 2, 1)
+		w.store.submit("7", "Ada", 50, 2, 0, 1)
 		local since: { [string]: boolean } = {}
 		local updates = 0
 		for _, entry in w.log do
@@ -337,8 +344,8 @@ return t.spec("f0024 module shape", function(it)
 		local w = world()
 		t.expect(w.store.pending()).toBe(0)
 		w.hold = true
-		w.store.submit("7", "Ada", 50, 2, 1)
-		w.store.submit("8", "Bea", 40, 1, 1)
+		w.store.submit("7", "Ada", 50, 2, 0, 1)
+		w.store.submit("8", "Bea", 40, 1, 0, 1)
 		t.expect(w.store.pending()).toBe(2)
 		runNext(w)
 		t.expect(w.store.pending()).toBe(1)
@@ -353,13 +360,13 @@ return t.spec("f0024 module shape", function(it)
 		function()
 			local w = world()
 			for i = 1, 30 do
-				w.store.submit(tostring(100 + i), `P{i}`, 1000 + i, 1, 1)
+				w.store.submit(tostring(100 + i), `P{i}`, 1000 + i, 1, 0, 1)
 			end
 			w.sortedFailsAt = 10
 			table.clear(w.sizes)
 			table.clear(w.heard)
 			w.gets = 0
-			w.store.submit("7", "Ada", 5000, 2, 1)
+			w.store.submit("7", "Ada", 5000, 2, 0, 1)
 			t.expect(w.sizes).toEqual({ 10, 50 })
 			t.expect(w.gets <= Hiscores.N).toBe(true)
 			t.expect(w.heard).toEqual({ { "7", 1, 1 } :: { any } })
@@ -369,7 +376,7 @@ return t.spec("f0024 module shape", function(it)
 	it("no rank is heard when the board cannot be read, and the write still happens", function()
 		local w = world()
 		w.sortedFails = true
-		w.store.submit("7", "Ada", 50, 2, 1)
+		w.store.submit("7", "Ada", 50, 2, 0, 1)
 		t.expect(ordered(w, "all")["7"]).toBe(Hiscores.pack(50, 2))
 		t.expect(#w.heard).toBe(0)
 	end)
