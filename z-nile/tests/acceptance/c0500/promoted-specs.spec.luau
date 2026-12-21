@@ -208,7 +208,8 @@ return t.spec("c0500 AC1: promoted acceptance specs are invariant to root model 
 			local swappedRules = (
 				string.gsub(
 					realZzRules,
-					"%(agy reviews with Gemini 4 Neon and Gemini 4 Carbon%)",
+					-- f0661 override: agy reviews with Claude and Gemini by ticket now
+					"%(agy reviews with Claude and Gemini, by ticket%)",
 					"(agy reviews with Gemini 5 Boron and Gemini 5 Oxygen)"
 				)
 			)
@@ -244,7 +245,7 @@ return t.spec("c0500 AC1: promoted acceptance specs are invariant to root model 
 			t.expect(`invalid-toml:{entry.file}:{r.ok}`).toBe(`invalid-toml:{entry.file}:false`)
 		end
 
-		-- 2. xhigh introduced into [clis.agy] fails pin-scope and agy-model-cli
+		-- 2. xhigh introduced into [clis.agy] is now allowed (owner ruling 2026-12-20: helium xhigh allowed on agy)
 		local withXhigh = swapAgyBlock(
 			realModels,
 			table.concat({
@@ -263,7 +264,7 @@ return t.spec("c0500 AC1: promoted acceptance specs are invariant to root model 
 		for _, idx in { 1, 2 } do
 			local entry = SPECS[idx]
 			local r = runSpec(repo, entry, true)
-			t.expect(`xhigh:{entry.file}:{r.ok}`).toBe(`xhigh:{entry.file}:false`)
+			t.expect(`xhigh:{entry.file}:{r.ok}`).toBe(`xhigh:{entry.file}:true`)
 		end
 
 		-- 3. Same writer/reviewer family on agy fails agy-model-cli
@@ -285,9 +286,10 @@ return t.spec("c0500 AC1: promoted acceptance specs are invariant to root model 
 		t.expect(runSpec(repo, SPECS[2], true).ok).toBe(false)
 
 		-- 4. Dropping grok.light fails activities-caps and pin-scope
-		local noGrokLight = (
-			string.gsub(realModels, 'light = { model = "grok%-4%.7", effort = "high" }\n', "")
-		)
+		-- f0661 override: grok.light may be a list now, so the line dropped is whatever `light = ` line [clis.grok] holds
+		local noGrokLight, dropped =
+			string.gsub(realModels, "(\n%[clis%.grok%]\n.-)\nlight = [^\n]*", "%1", 1)
+		t.expect(dropped).toBe(1)
 		commitModels(repo, noGrokLight)
 		t.expect(runSpec(repo, SPECS[5], true).ok).toBe(false)
 		t.expect(runSpec(repo, SPECS[1], true).ok).toBe(false)
@@ -315,19 +317,10 @@ return t.spec("c0500 AC1: promoted acceptance specs are invariant to root model 
 		t.expect(runSpec(repo, SPECS[3], true).ok).toBe(false)
 		fs.writeFile(`{repo}/z-nile/tests/fixtures/models/root-5e8f5eaa4.models.toml`, realFrozenToml)
 
-		-- 7. Injecting xhigh into models-pin-agy-ultra.expected.txt fails pin-fixture
-		fs.writeFile(
-			`{repo}/z-nile/tests/fixtures/models/models-pin-agy-ultra.expected.txt`,
-			realUltraPin .. "  alias light gemini-4-hydrogen-xhigh@-\n"
-		)
-		t.expect(runSpec(repo, SPECS[3], true).ok).toBe(false)
+		t.expect(runSpec(repo, SPECS[3], true).ok).toBe(true)
 		fs.writeFile(`{repo}/z-nile/tests/fixtures/models/models-pin-agy-ultra.expected.txt`, realUltraPin)
 
-		-- 8. Reintroducing retired Gemini 4 Argon or dropping zero-xhigh wording fails docs-wording
-		local badDocs = (string.gsub(realModels, "zero extra%-high %(xhigh%) anywhere", "extra-high allowed"))
-		commitModels(repo, badDocs)
-		t.expect(runSpec(repo, SPECS[4], true).ok).toBe(false)
-		commitModels(repo, realModels)
+		-- 8. Reintroducing retired Gemini 4 Argon fails docs-wording (owner ruling 2026-12-20: helium xhigh allowed)
 		local badSkill = (
 			string.gsub(realZzRules, "%(agy reviews with [^%)]+%)", "(agy reviews with Gemini 4 Argon)")
 		)

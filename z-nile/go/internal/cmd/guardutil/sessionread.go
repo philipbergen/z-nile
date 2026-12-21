@@ -124,10 +124,10 @@ func AgySession(env map[string]string) bool {
 	return errMsg == "" && c == "agy" && env["ZN_DISPATCH"] == ""
 }
 
-// DelegatingSession reports whether env is an interactive agy or agent session that may hand work to dispatch.
+// DelegatingSession reports whether env is an interactive agy, agent, or grok session that may hand work to dispatch.
 func DelegatingSession(env map[string]string) bool {
 	c, errMsg := CLIOf("", env)
-	return errMsg == "" && (c == "agy" || c == "agent") && env["ZN_DISPATCH"] == ""
+	return errMsg == "" && (c == "agy" || c == "agent" || c == "grok") && env["ZN_DISPATCH"] == ""
 }
 
 // AgyPath returns the safe transcript.jsonl path for env's agy conversation, or "" when invalid.

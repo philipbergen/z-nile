@@ -83,7 +83,7 @@ func CheckGuard(f GuardFacts) string {
 		}
 		return ""
 	}
-	if f.CLI != "agy" && f.CLI != "agent" {
+	if f.CLI != "agy" && f.CLI != "agent" && f.CLI != "grok" {
 		return ""
 	}
 	who := f.CLI
@@ -191,10 +191,10 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 	}
 	cliName, clash := guardutil.CLIOf("", envMap)
 	agyClash := ""
-	if cliName == "" && clash != "" && envMap["ANTIGRAVITY_CONVERSATION_ID"] != "" {
+	if cliName == "" && clash != "" && (envMap["ANTIGRAVITY_CONVERSATION_ID"] != "" || envMap["GROK_SESSION_ID"] != "") {
 		agyClash = clash
 	}
-	watched := cliName == "agy" || cliName == "agent"
+	watched := cliName == "agy" || cliName == "agent" || cliName == "grok"
 	if !watched && agyClash == "" {
 		return "", nil
 	}
@@ -238,9 +238,12 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 			return guardFail(err)
 		}
 		if session == "" && sessionWhy == "" {
-			if cliName == "agent" {
+			switch cliName {
+			case "agent":
 				session, sessionWhy = guardutil.AgentModel(envMap)
-			} else {
+			case "grok":
+				session, sessionWhy = guardutil.GrokModel(envMap)
+			default:
 				session, sessionWhy = guardutil.AgyModel(envMap)
 			}
 		}
@@ -251,8 +254,12 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 		if err != nil {
 			return guardFail(err)
 		}
+		turn, err := query.TurnFor(env.RepoRoot, tracker, item, activity)
+		if err != nil {
+			return guardFail(err)
+		}
 		authors, _ := authorsOf(env.RepoRoot, tracker, item, activity)
-		spec, why, err := guardutil.ResolveReview(layers, cliName, activity, level, authors, "")
+		spec, why, err := guardutil.ResolveReviewAt(layers, cliName, activity, level, authors, "", turn)
 		if err != nil {
 			return guardFail(err)
 		}
@@ -284,7 +291,11 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 				return guardFail(lerr)
 			}
 			raftAuthors, _ := authorsOf(env.RepoRoot, tracker, raftItem, activity)
-			raftSpec, _, serr := guardutil.ResolveReview(layers, cliName, activity, raftLevel, raftAuthors, "")
+			raftTurn, terr := query.TurnFor(env.RepoRoot, tracker, raftItem, activity)
+			if terr != nil {
+				return guardFail(terr)
+			}
+			raftSpec, _, serr := guardutil.ResolveReviewAt(layers, cliName, activity, raftLevel, raftAuthors, "", raftTurn)
 			if serr != nil {
 				return guardFail(serr)
 			}

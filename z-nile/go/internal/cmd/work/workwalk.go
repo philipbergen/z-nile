@@ -956,7 +956,7 @@ func Decide(in Input) Decision {
 		if activity == "" {
 			return unit, ""
 		}
-		need := in.Capable.Lacks(activity, level)
+		need := in.Capable.Lacks(activity, level, TurnIn(in, d, activity))
 		if need == "" {
 			return unit, ""
 		}

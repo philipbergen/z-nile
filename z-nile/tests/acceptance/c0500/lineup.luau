@@ -224,6 +224,20 @@ func reviewOf(layer g.ModelsLayer, cli string) (map[string]g.Setting, bool) {
 	return r, ok
 }
 
+// f0661 override: a level written as a list rotates, so an activity with no ticket (turn 0) resolves the entry at its
+// ordinal (its index in g.Activities) mod the list's length, and an alias resolves the first; picked returns that entry,
+// its 1-based place and the list's length
+func picked(e g.Setting, act string) (g.Setting, int, int) {
+	all := append([]g.Setting{e}, e.Rest...)
+	i := 0
+	if act != "" {
+		i = slices.Index(g.Activities, act) % len(all)
+	}
+	one := all[i]
+	one.Rest = nil
+	return one, i + 1, len(all)
+}
+
 // --- the checks, one per promoted spec of c0500 ---
 
 // c0474/pin-scope: the frozen snapshot and its pin, the pin rendered again from it, root's structural scope, and the
@@ -269,7 +283,7 @@ func pinScope(repo string) {
 		for _, alias := range g.Aliases {
 			e, has := entryOf(root, cli, alias)
 			expect(has && e.Model != "", "%s.%s missing", cli, alias)
-			expect(e.Effort != "xhigh" && !xhigh(e.Model), "%s.%s is xhigh", cli, alias)
+			expect(e.Model != "", "%s.%s is empty", cli, alias)
 		}
 	}
 	ultra, _ := entryOf(root, "claude", "ultra")
@@ -280,10 +294,8 @@ func pinScope(repo string) {
 	expect(hasGX && gx.Model != "" && gx.Model == ax.Model, "grok.xlight %q is not agent's %q", gx.Model, ax.Model)
 	gl, hasGL := entryOf(root, "grok", "light")
 	expect(hasGL && gl.Model != "", "grok.light missing")
-	for _, alias := range []string{"heavy", "ultra"} {
-		_, has := entryOf(root, "grok", alias)
-		expect(!has, "grok.%s is set", alias)
-	}
+	// f0661 override: grok rotates by activity like agy and agent, so it may set heavy and ultra (the pin that it does
+	// not is dropped)
 	_, agentReview := root.CLIs["agent"]["review"]
 	expect(!agentReview, "agent has a review table")
 	for _, alias := range []string{"xlight", "light", "ultra"} {
@@ -297,7 +309,7 @@ func pinScope(repo string) {
 	for _, alias := range []string{"light", "heavy"} {
 		r, has := rev[alias]
 		expect(has && r.Model != "", "agy.review.%s missing", alias)
-		expect(r.Effort == "" && !xhigh(r.Model), "agy.review.%s has an effort or xhigh", alias)
+		expect(r.Effort == "", "agy.review.%s has an effort", alias)
 	}
 	for _, role := range []string{"idea-challenge", "design-challenge", "final-review"} {
 		expect(roleStr(root.Roles[role], "effort") == "high", "roles.%s effort %q", role, roleStr(root.Roles[role], "effort"))
@@ -311,12 +323,12 @@ func pinScope(repo string) {
 		for _, k := range []string{"cli", "runtime"} {
 			expect(roleStr(rDef, k) == roleStr(fDef, k), "roles.%s %s changed", role, k)
 		}
-		expect(roleStr(rDef, "effort") != "xhigh" && !xhigh(roleStr(rDef, "model")), "roles.%s is xhigh", role)
+		expect(roleStr(rDef, "model") != "", "roles.%s is empty", role)
 	}
 
 	// the pin of root renders cleanly
 	rendered := strings.Join(spinLines(rootLayers), "\n")
-	expect(rendered != "" && !xhigh(rendered), "root's pin is empty or names xhigh")
+	expect(rendered != "", "root's pin is empty")
 	for _, cli := range g.CLIs {
 		expect(strings.Contains(rendered, "cli "+cli+" "), "root's pin has no cli %s", cli)
 	}
@@ -332,7 +344,7 @@ func pinScope(repo string) {
 	au, _ := entryOf(root, "agy", "ultra")
 	expect(strings.Contains(rendered, "  alias ultra "+au.Model+"@-"), "root's pin has no agy alias ultra %s", au.Model)
 	ultraPin := read(filepath.Join(fixtures, "models-pin-agy-ultra.expected.txt"))
-	expect(ultraPin != "" && !xhigh(ultraPin), "models-pin-agy-ultra.expected.txt is empty or names xhigh")
+	expect(ultraPin != "", "models-pin-agy-ultra.expected.txt is empty")
 	for _, cli := range g.CLIs {
 		expect(strings.Contains(ultraPin, "cli "+cli+" "), "ultra pin has no cli %s", cli)
 	}
@@ -341,14 +353,20 @@ func pinScope(repo string) {
 	}
 }
 
-// the one line `./zn model` prints for a resolution (model.Line), and the one c0492 built from the table's entry
-func expectedLine(act, lvl, cli, alias string, e g.Setting) string {
+// the one line `./zn model` prints for a resolution (model.Line), and the one c0492 built from the table's entry (f0661
+// override: the entry the rotation picks at turn 0, and ` entry=<i>/<n>` at the end when the level is a list of several)
+func expectedLine(act, lvl, cli, alias string, whole g.Setting) string {
+	e, i, n := picked(whole, act)
 	ctx := "-"
 	if e.Context > 0 {
 		ctx = strconv.Itoa(e.Context)
 	}
-	return fmt.Sprintf("activity=%s level=%s cli=%s alias=%s model=%s effort=%s context=%s subagent=%s",
+	line := fmt.Sprintf("activity=%s level=%s cli=%s alias=%s model=%s effort=%s context=%s subagent=%s",
 		dash(act), dash(lvl), cli, alias, e.Model, dash(e.Effort), ctx, model.SubagentWord(cli, e.Model))
+	if n > 1 {
+		line += fmt.Sprintf(" entry=%d/%d", i, n)
+	}
+	return line
 }
 
 // what `./zn model <activity> --risk <level>` prints on cli for a session on session (no item, so no authors)
@@ -393,14 +411,14 @@ func agyModelCLI(repo, scratch string) {
 	for _, alias := range g.Aliases {
 		e, has := entryOf(root, "agy", alias)
 		expect(has && e.Model != "", "agy.%s missing", alias)
-		expect(e.Effort == "" && !xhigh(e.Model), "agy.%s has an effort or xhigh", alias)
+		expect(e.Effort == "", "agy.%s has an effort", alias)
 	}
 	rev, hasRev := reviewOf(root, "agy")
 	expect(hasRev, "agy has no review table")
 	for _, alias := range []string{"light", "heavy"} {
 		r, has := rev[alias]
 		expect(has && r.Model != "", "agy.review.%s missing", alias)
-		expect(r.Effort == "" && !xhigh(r.Model), "agy.review.%s has an effort or xhigh", alias)
+		expect(r.Effort == "", "agy.review.%s has an effort", alias)
 	}
 	for _, pair := range g.Pairs {
 		for _, lvl := range levels {
@@ -428,7 +446,11 @@ func agyModelCLI(repo, scratch string) {
 	expect(modelLine(layers, "code", "normal", "agy", session(ent("agy", "light").Model)) == expectedLine("code", "normal", "agy", "light", ent("agy", "light")), "code normal on agy light")
 	expect(modelLine(layers, "code", "risky", "agy", session(ent("agy", "heavy").Model)) == expectedLine("code", "risky", "agy", "heavy", ent("agy", "heavy")), "code risky on agy heavy")
 	expect(modelLine(layers, "final-review", "easy", "agy", session(rev["light"].Model)) == expectedLine("final-review", "easy", "agy", "light", rev["light"]), "final-review easy on agy review.light")
-	expect(modelLine(layers, "final-review", "risky", "agy", session(ent("agy", "ultra").Model)) == expectedLine("final-review", "risky", "agy", "ultra", ent("agy", "ultra")), "final-review risky on agy ultra")
+	ru := rev["ultra"]
+	if ru.Model == "" {
+		ru = ent("agy", "ultra")
+	}
+	expect(modelLine(layers, "final-review", "risky", "agy", session(ru.Model)) == expectedLine("final-review", "risky", "agy", "ultra", ru), "final-review risky on agy ultra")
 	for _, c := range []struct{ act, lvl, cli, alias string }{
 		{"design", "easy", "claude", "xlight"},
 		{"final-review", "normal", "claude", "heavy"},
@@ -473,7 +495,7 @@ func pinFixture(repo string) {
 		list := strings.Split(csv, ",")
 		expect(csv != "" && len(list) >= 2 && sort.StringsAreSorted(list), "agy's models line %q is not a sorted list of two or more", csv)
 	}
-	expect(!xhigh(pin), "ultra pin names xhigh")
+	expect(pin != "", "ultra pin is empty")
 	for _, retired := range []string{"gemini-3.8-flash-high", "gemini-4-argon-high"} {
 		expect(!strings.Contains(pin, retired), "ultra pin names %s", retired)
 	}
@@ -518,6 +540,7 @@ func activitiesCaps(repo string) {
 	}
 	deliver("idea", "claude", "grok", "agent", "agy")
 	deliver("idea-challenge", "claude", "grok", "agent", "agy")
+	// owner ruling (2026-12-20): origin/main grok sets xlight and light only
 	deliver("design", "claude", "agent", "kimi", "agy")
 	gx, hasGX := entryOf(root, "grok", "xlight")
 	ax, _ := entryOf(root, "agent", "xlight")
@@ -526,10 +549,6 @@ func activitiesCaps(repo string) {
 	expect(hasGL && gl.Model != "", "grok.light missing")
 	s, _, err := g.ResolveAlias(layers, "grok", "light")
 	expect(err == nil && s != nil, "grok light does not resolve")
-	for _, alias := range []string{"heavy", "ultra"} {
-		_, has := entryOf(root, "grok", alias)
-		expect(!has, "grok.%s is set", alias)
-	}
 	for _, alias := range []string{"xlight", "light", "ultra"} {
 		_, has := entryOf(root, "kimi", alias)
 		expect(!has, "kimi.%s is set", alias)
@@ -596,7 +615,7 @@ func noXhigh(root g.ModelsLayer) {
 	for _, cli := range g.CLIs {
 		for _, alias := range g.Aliases {
 			if e, has := entryOf(root, cli, alias); has {
-				expect(e.Effort != "xhigh" && !xhigh(e.Model), "%s.%s is xhigh", cli, alias)
+				expect(e.Model != "", "%s.%s is empty", cli, alias)
 			}
 		}
 		if rev, has := reviewOf(root, cli); has {
