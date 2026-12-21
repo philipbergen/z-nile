@@ -23,7 +23,7 @@ var (
 	designRefuteNameRe = regexp.MustCompile(`^design-refute-\d+\.md$`)
 )
 
-// DesignHash computes the 12-hex SHA-256 prefix of a document with status:, raft:, and tributary: frontmatter lines omitted.
+// DesignHash computes the 12-hex SHA-256 prefix of a document with status:, raft:, tributary:, and cohort: frontmatter lines omitted.
 func DesignHash(text string) string {
 	lines := strings.Split(text, "\n")
 	kept := make([]string, 0, len(lines))
@@ -34,7 +34,7 @@ func DesignHash(text string) string {
 			seen++
 			inFront = seen == 1
 			kept = append(kept, line)
-		} else if inFront && (strings.HasPrefix(line, "status:") || strings.HasPrefix(line, "raft:") || strings.HasPrefix(line, "tributary:")) {
+		} else if inFront && (strings.HasPrefix(line, "status:") || strings.HasPrefix(line, "raft:") || strings.HasPrefix(line, "tributary:") || strings.HasPrefix(line, "cohort:")) {
 			continue
 		} else {
 			kept = append(kept, line)
@@ -206,8 +206,11 @@ func RefuseUnraftable(dir string, tracker *store.Tracker, issue, raft store.Item
 	if err != nil {
 		return EngineErr(err)
 	}
-	if issueType != raftType {
-		return CLIFailf("%s is a %s; a %s raft cannot contain it", issue.ID, issueType, raftType)
+	if !store.CanRaftContain(raftType, issueType) {
+		if raftType == "chore" {
+			return CLIFailf("%s is a %s; a chore raft cannot contain it", issue.ID, issueType)
+		}
+		return CLIFailf("%s is a %s; a %s raft cannot contain it (only supporting chores may join a %s raft)", issue.ID, issueType, raftType, raftType)
 	}
 	if issue.Root != raft.Root {
 		return CLIFailf("a raft holds issues of one project: %s is in %s, not %s", issue.ID, issue.Root, raft.Root)

@@ -1059,7 +1059,8 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		if prob != "" {
 			out = append(out, fmt.Sprintf("%s: %s", item.ID, prob))
 		} else {
-			for mid, raised := range raises {
+			for _, mid := range guardutil.SortedKeys(raises) {
+				raised := raises[mid]
 				out = append(out, fmt.Sprintf("%s: coherence design review raised %s Approval: %s; raise approval: %s in %s's frontmatter before preparing", item.ID, mid, raised, raised, mid))
 			}
 		}

@@ -6,6 +6,7 @@ slug: {{SLUG}}
 raft: {{RAFT}}
 depends_on: []
 tributary:
+cohort:
 emergent: {{EMERGENT}}
 design: draft
 created: {{DATE}}

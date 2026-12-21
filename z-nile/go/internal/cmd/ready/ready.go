@@ -484,9 +484,11 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 				if mf["approval"] != "" {
 					anyExplicit = true
 				}
-				if mode, merr := trackerfmt.ResolveApprovalMode(mf["approval"], mf["risk"], mf["type"], preCodeOff); merr == nil {
-					memberModes = append(memberModes, mode)
+				mode, merr := trackerfmt.ResolveApprovalMode(mf["approval"], mf["risk"], mf["type"], preCodeOff)
+				if merr != nil {
+					return stateutil.CLIFailf("%s: %s", m.ID, merr)
 				}
+				memberModes = append(memberModes, mode)
 			}
 		}
 		raftMode := trackerfmt.StrictestApproval(memberModes)

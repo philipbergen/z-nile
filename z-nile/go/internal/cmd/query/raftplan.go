@@ -4,22 +4,85 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/frontmatter"
 	"znile/internal/statebus"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
-// RunRaftPlan prints the no-default-raft skip lines for every prepared raftless backlog issue (f0464).
+func resolveApplyBinary(dir string) (string, error) {
+	if exe, err := os.Executable(); err == nil && exe != "" && !strings.HasSuffix(filepath.Base(exe), ".test") {
+		return exe, nil
+	}
+	local := filepath.Join(dir, "zn")
+	if isFile(local) {
+		return local, nil
+	}
+	return exec.LookPath("zn")
+}
+
+func defaultApplyRunner(opts Options) func(ctx context.Context, args []string) error {
+	return func(ctx context.Context, args []string) error {
+		bin, err := resolveApplyBinary(opts.Dir)
+		if err != nil {
+			if opts.Stderr != nil {
+				fmt.Fprintln(opts.Stderr, err)
+			}
+			return err
+		}
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.Dir = opts.Dir
+		if opts.Env != nil {
+			cmd.Env = opts.Env
+		}
+		cmd.Stdout = opts.Stdout
+		cmd.Stderr = opts.Stderr
+		return cmd.Run()
+	}
+}
+
+func hasOpenBacklogRework(dir, itemDir string, designReady bool) bool {
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(itemDir), "rework.md"))
+	if err != nil {
+		return false
+	}
+	entries, err := trackerfmt.ParseRework(string(raw))
+	if err != nil {
+		return true
+	}
+	for _, e := range entries {
+		if trackerfmt.EntryOpen(e, designReady, "", false, "", "") {
+			return true
+		}
+	}
+	return false
+}
+
+func proposalArgs(p RaftProposal) []string {
+	if p.Action == "fold" {
+		return append([]string{"fold", p.RaftID}, p.Members...)
+	}
+	args := []string{"new", "raft", p.Type, p.Slug}
+	args = append(args, p.Members...)
+	if p.Project != "" {
+		args = append(args, "--project", p.Project)
+	}
+	return args
+}
+
+// RunRaftPlan prints concept-coupled raft proposals and skip lines, and executes proposals sequentially with --apply.
 func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string, opts Options) error {
 	opts = opts.normalized()
 	if len(pos) > 0 {
 		return cliFail("usage: raft-plan [--apply]")
 	}
-	if len(flagOpts["--apply"]) > 0 {
+	apply := len(flagOpts["--apply"]) > 0
+	if apply {
 		if err := cli.RefuseInMainCheckout(ctx, opts.Dir, opts.Env, "raft-plan --apply", "", ""); err != nil {
 			return cliFail(err.Error())
 		}
@@ -28,7 +91,11 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 	if err != nil {
 		return engineErr(err)
 	}
-	issues, err := tracker.All(store.KindIssue)
+	rawIssues, err := tracker.All(store.KindIssue)
+	if err != nil {
+		return engineErr(err)
+	}
+	rawRafts, err := tracker.All(store.KindRaft)
 	if err != nil {
 		return engineErr(err)
 	}
@@ -37,33 +104,108 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 		_ = bus.FetchRemoteChannels(ctx, statebus.ChannelStatus)
 	}
 	busRecs, _, _ := bus.ReadStatusAll(ctx)
-	ids := make([]string, 0)
-	for _, it := range issues {
-		raw, err := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(it.Doc)))
-		if err != nil {
-			return engineErr(err)
-		}
-		fm := cli.LenientFront(string(raw))
-		st := cli.EffectiveStatus(fm, string(it.State))
+
+	statusOf := func(id, doc, where string, fm map[string]string) string {
+		st := cli.EffectiveStatus(fm, where)
 		if busRecs != nil {
-			if rec, ok := busRecs[it.ID]; ok {
-				if out, _, code, gerr := cli.GitRun(ctx, opts.Dir, opts.Env, "rev-parse", "--verify", "--quiet", "origin/main:"+it.Doc); gerr == nil && code == 0 {
+			if rec, ok := busRecs[id]; ok {
+				if out, _, code, gerr := cli.GitRun(ctx, opts.Dir, opts.Env, "rev-parse", "--verify", "--quiet", "origin/main:"+doc); gerr == nil && code == 0 {
 					blob := strings.TrimSpace(out)
 					rr := rec
-					st, _, _ = statebus.EffectiveStatusOverlay(&rr, blob, string(it.State), st, st == "closed")
+					st, _, _ = statebus.EffectiveStatusOverlay(&rr, blob, where, st, st == "closed")
 				}
 			}
 		}
-		if it.State == store.StateBacklog && st == "prepared" && fm["design"] == "ready" && fm["raft"] == "" {
-			ids = append(ids, it.ID)
+		return st
+	}
+
+	clusterIssues := make([]ClusterIssue, 0, len(rawIssues))
+	preparedRaftless := 0
+	for _, it := range rawIssues {
+		raw, rerr := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(it.Doc)))
+		if rerr != nil {
+			return engineErr(rerr)
 		}
+		docText := string(raw)
+		fm := cli.LenientFront(docText)
+		st := statusOf(it.ID, it.Doc, string(it.State), fm)
+		iType := fm["type"]
+		if iType == "" {
+			iType, _ = store.TypeForPrefix(it.ID[:1])
+		}
+		projName := ""
+		if p, ok := tracker.Registry.ProjectOf(it.Root); ok {
+			projName = p.Name
+		}
+		designReady := fm["design"] == "ready"
+		if it.State == store.StateBacklog && st == "prepared" && designReady && fm["raft"] == "" {
+			preparedRaftless++
+		}
+		reworkOpen := it.State == store.StateBacklog && hasOpenBacklogRework(opts.Dir, it.Dir, designReady)
+		clusterIssues = append(clusterIssues, ClusterIssue{
+			ID:          it.ID,
+			Root:        it.Root,
+			Project:     projName,
+			Type:        iType,
+			Status:      st,
+			DesignReady: designReady,
+			Raft:        fm["raft"],
+			Solo:        fm["solo"] == "true",
+			Deps:        frontmatter.IDList(fm["depends_on"]),
+			Tributary:   fm["tributary"],
+			Cohort:      fm["cohort"],
+			Touched:     trackerfmt.TouchedModules(docText),
+			ReworkOpen:  reworkOpen,
+		})
 	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		fmt.Fprintf(opts.Stdout, "skip %s: no default raft (f0464): ./zn ready %s readies it alone; a raft of several is made only from members a person names (z-raft <ids>)\n", id, id)
+
+	clusterRafts := make([]ClusterRaft, 0, len(rawRafts))
+	for _, rf := range rawRafts {
+		raw, rerr := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(rf.Doc)))
+		if rerr != nil {
+			return engineErr(rerr)
+		}
+		fm := cli.LenientFront(string(raw))
+		st := statusOf(rf.ID, rf.Doc, string(rf.State), fm)
+		rType := fm["type"]
+		if rType == "" {
+			if t, terr := tracker.TypeOf(rf); terr == nil {
+				rType = t
+			}
+		}
+		clusterRafts = append(clusterRafts, ClusterRaft{
+			ID:      rf.ID,
+			Root:    rf.Root,
+			Type:    rType,
+			Status:  st,
+			Single:  fm["single"] == "true",
+			Members: frontmatter.IDList(fm["issues"]),
+		})
 	}
-	if len(ids) == 0 {
+
+	if preparedRaftless == 0 {
 		fmt.Fprintln(opts.Stdout, "raft-plan: nothing to raft (no prepared issue without a raft)")
+		return nil
+	}
+
+	plan := PlanCoupledRafts(clusterIssues, clusterRafts)
+	for _, p := range plan.Proposals {
+		fmt.Fprintln(opts.Stdout, FormatProposal(p))
+	}
+	for _, s := range plan.Skips {
+		fmt.Fprintln(opts.Stdout, s.Reason)
+	}
+	if !apply || len(plan.Proposals) == 0 {
+		return nil
+	}
+	runner := opts.ApplyRunner
+	if runner == nil {
+		runner = defaultApplyRunner(opts)
+	}
+	for _, p := range plan.Proposals {
+		if err := runner(ctx, proposalArgs(p)); err != nil {
+			return silentFailError{}
+		}
 	}
 	return nil
 }

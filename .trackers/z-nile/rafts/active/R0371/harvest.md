@@ -1,3 +1,14 @@
 # harvest
 - design-review-001 F1 (erred z-raft): z-raft/order-names-members-once
 - design-review-001 F2 (erred z-raft): z-raft/rc-pins-the-claims-it-makes
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: passed EvalApproval "changed" state straight into EvalApprovalWaiting without handling changed or CollectContract errors
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: ac5-approve.spec.luau token PICKMAN_FENCE_SPECS needed a narrow fencerules.ALLOWED entry
+- final-review-001 F3 (erred z-design): zz-review/sequestration-reference-not-a-ref
+- final-review-001 F4 (erred zz-execute, upstream z-design): one-off: trackerindex called scanWorktreeWaiting before refreshing layerBuilt and skipped RefsSig invalidation
+- final-review-001 F5 (erred zz-execute, upstream z-design): one-off: approve collapsedRaftMode read final-review files only from RepoRoot instead of worktree/origin top layer
+- final-review-001 F6 (erred zz-execute, upstream zz-arch): one-off: swallowed ResolveApprovalMode errors in done, workread, approve, and ready
+- final-review-001 F7 (erred zz-execute, upstream z-design): one-off: evalClusterCandidate omitted in.Claims and in.lacking checks before emitting fix/rafting
+- final-review-001 F8 (erred zz-execute, upstream z-design): one-off: PartitionCoupledGroups did not recompute connected components after splitting mixed feature+defect
+- final-review-001 F9 (erred z-design): one-off: added editable Go regression tests for stale-hash raft approve, trackerindex WorktreeApprovals, and work.Collect active modes
+- final-review-001 F10 (erred none): one-off: usage text, map iteration determinism, and raft-plan --apply stderr polish
+- final-review-002 F1 (erred z-design): zz-review/sequestration-reference-not-a-ref

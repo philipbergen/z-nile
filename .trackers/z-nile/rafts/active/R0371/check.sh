@@ -14,6 +14,6 @@ done
 check "RC0: acceptance specs will survive promotion into tests/" "$ZN_ROOT/zn" promote-check R0371
 
 # check "RC1: <end-to-end statement>" <command>
-check "RC1: unapproved coupled [pre-code, post-code] pair emits rafting in work next and refuses ready once rafted" bash -c 'dir=$("$ZN_ROOT/zn" find R0371); A="$ZN_ROOT/$dir/acceptance"; [[ -d $A ]] || A="$PWD/tests/acceptance/R0371"; exec lune run tests/run -- "$A/rc1-cluster-approval.spec.luau"'
+check "RC1: unapproved coupled [pre-code, post-code] pair emits rafting in work next and refuses ready once rafted" bash -c 'dir=$("$ZN_ROOT/zn" find R0371); A="$dir/acceptance"; [[ -d $A ]] || A="$PWD/tests/acceptance/R0371"; exec lune run tests/run -- "$A/rc1-cluster-approval.spec.luau"'
 
 finish

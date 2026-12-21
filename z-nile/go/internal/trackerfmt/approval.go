@@ -257,12 +257,15 @@ func EvalApprovalWaiting(in ApprovalWaitInput) ApprovalWaitVerdict {
 	if in.ReworkSince != nil {
 		return ApprovalWaitVerdict{State: "waits", Why: fmt.Sprintf("reworked since approval (W%d)", *in.ReworkSince)}
 	}
-	if in.Approval == "guesses" || in.Approval == "stale" {
+	if in.Approval == "guesses" || in.Approval == "stale" || in.Approval == "changed" {
 		parts := "design"
 		if len(in.Changed) > 0 {
 			parts = strings.Join(in.Changed, ", ")
 		}
 		return ApprovalWaitVerdict{State: "waits", Why: "changed: " + parts}
+	}
+	if in.Approval != "none" && in.Approval != "holds" {
+		return ApprovalWaitVerdict{State: "waits", Why: fmt.Sprintf("unknown approval state %q", in.Approval)}
 	}
 	switch in.Mode {
 	case "auto":

@@ -832,9 +832,15 @@ func (p picker) pick(tier int) (Decision, bool) {
 			return p.with(readyOnBase(*r, baseOf[r.ID]))
 		}
 	}
-	// a prepared issue to ready, one ready refuses to repair, an open rework (a raft's member first), a design of this checkout to
-	// resume, an issue to design
+	// a prepared issue to ready (or cluster to raft/design first), one ready refuses to repair, an open rework (a raft's member first),
+	// a design of this checkout to resume, an issue to design
 	for _, action := range []string{"ready", "fix", "rework-draft", "resume", "draft"} {
+		if action == "ready" {
+			if d, ok := p.clusterOrReady(tier); ok {
+				return d, true
+			}
+			continue
+		}
 		if action == "rework-draft" {
 			if d, ok := p.raftRework(tier); ok {
 				return d, true
@@ -842,6 +848,31 @@ func (p picker) pick(tier int) (Decision, bool) {
 		}
 		if i := lowestIssue(p.issues, p.in.Issues, tier, action, p.in); i != nil {
 			return p.with(issueDecision(*i, action, p.in.Issues, p.in.Rafts))
+		}
+	}
+	return Decision{}, false
+}
+
+func (p picker) clusterOrReady(tier int) (Decision, bool) {
+	ids := make([]string, 0, len(p.issues))
+	for _, i := range p.issues {
+		ids = append(ids, i.ID)
+	}
+	for _, id := range Order(ids, p.in) {
+		i := issueOf(p.issues, id)
+		if i == nil {
+			continue
+		}
+		if i.Raft == "" && !i.Added && i.BudgetWhy == "" && i.Status == "prepared" && i.DesignReady && i.ReworkOpen == nil {
+			if d, handled, _ := evalClusterCandidate(*i, p.in.Issues, p.in.Rafts, tier, p.in); handled {
+				if d.Action != "" {
+					return p.with(d)
+				}
+				continue
+			}
+		}
+		if got, _ := issuePick(*i, p.in.Issues, tier, Free(i.ID, p.in), p.in.Rafts); got == "ready" {
+			return p.with(issueDecision(*i, "ready", p.in.Issues, p.in.Rafts))
 		}
 	}
 	return Decision{}, false

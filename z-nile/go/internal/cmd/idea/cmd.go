@@ -125,7 +125,49 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 	if err := s.models(flag); err != nil {
 		return err
 	}
-	return s.write(doc, rough)
+	if err := s.write(doc, rough); err != nil {
+		return err
+	}
+	s.printTributaryHint(doc)
+	return nil
+}
+
+func (s *stage) printTributaryHint(doc string) {
+	tributary := cli.LenientFront(doc)["tributary"]
+	if tributary == "" || tributary == "unsorted" || tributary == "earlier-work" {
+		return
+	}
+	tracker, err := store.OpenTracker(s.env.RepoRoot)
+	if err != nil {
+		return
+	}
+	all, err := tracker.All(store.KindIssue)
+	if err != nil {
+		return
+	}
+	cluster := make([]query.ClusterIssue, 0, len(all))
+	for _, it := range all {
+		raw, rerr := os.ReadFile(filepath.Join(s.env.RepoRoot, filepath.FromSlash(it.Doc)))
+		if rerr != nil {
+			continue
+		}
+		fm := cli.LenientFront(string(raw))
+		cluster = append(cluster, query.ClusterIssue{
+			ID:        it.ID,
+			Root:      it.Root,
+			Status:    cli.EffectiveStatus(fm, string(it.State)),
+			Tributary: fm["tributary"],
+		})
+	}
+	sibs := query.OpenTributarySiblings(tributary, s.item.Root, s.id, cluster)
+	if len(sibs) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(sibs))
+	for _, sib := range sibs {
+		ids = append(ids, sib.ID)
+	}
+	fmt.Fprintf(s.env.Stdout, "note: open backlog siblings in tributary %s: %s — join them with --cohort <slug> / cohort: if coupled\n", tributary, strings.Join(ids, ", "))
 }
 
 // load finds the ticket and returns its document.

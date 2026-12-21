@@ -70,3 +70,53 @@
 - `./zn check f0714` after `c774f572ed`: `AC2` failed on missing `## Steelman` `Simpler:` line in `issueDoc`; `AC5` failed on `cannot ask z-nile/lib/fence.sh ... (exit 0)`.
 - Throwaway `ac5` Go run with `pickman_guarded() { echo unguarded; }` alone: `approve c0001` exited 0 and pushed `stage=post-code` to `origin/R0001/1/c0001`, but local `r.Main` `provenance.md` lacked it until `merge --ff-only origin/<layer>`.
 - Throwaway `ac5` Lua run with `yes y | script`: `approve --apply` printed `zn-exit=0` and published both approvals, then `script` failed `write master: Input/output error`; plain `printf 'y\n' | script` closed stdin too early; `(printf "y\n"; sleep 2) | script` passed 1/1.
+
+## 2026-12-20, f0715, step
+### Decided and why
+- After owner commit `b8f772b0f6` fixed the 4 remaining `f0714` acceptance spec fixture bugs, verified `./zn check f0714` (7/7 PASS) and finished layer 1 (`R0371/1/f0714`, PR #1528). Note: `f0714` will need `./zn approve f0714` before `done` because `c774f572ed`/`b8f772b0f6` modified its sequestered acceptance specs.
+- Built and finished all of layer 2 (`R0371/2/f0715`, PR #1530) matching `f0715.md` and preserving all `f0714` edits.
+- Did NOT edit sequestered `R0371/check.sh` or `R0371/acceptance/rc1-cluster-approval.spec.luau` and did NOT weaken `PartitionCoupledGroups` fold-matching; escalated both verified bugs to `questions.md` `## Q1`.
+
+### Done and left
+- Done: `./zn finish f0714` exited 0 (`7/7` ACs, all Go packages green); `./zn finish f0715` exited 0 (`10/10` ACs, `GATE PASSED (static)`, all 90+ Go packages green, `28/28` executed Luau specs passed, `TestPortGolden/idea/draft-and-challenge` green with `note:` hint prefix, `live-cli.watch.txt` sorted).
+- Done: verified `R0371/acceptance/rc1-cluster-approval.spec.luau` passes `1 passed, 0 failed, 1 spec files` in a throwaway copy when `f0020`/`f0021` use `cohort: velocity-rafted` instead of sharing `cohort: velocity-pair` with `f0010`/`f0011`.
+- Left: owner fixes the 2 sequestered `R0371` files (see `questions.md` `## Q1`), then run `bash .trackers/z-nile/rafts/active/R0371/check.sh`, `z-nile/check.sh --affected`, `./zn promote-check R0371`, commit `trace.md`, run final adversarial review, and wait for `./zn approve f0714` + `./zn done R0371`.
+
+### Key files
+- `z-nile/go/internal/store/tracker.go` (`CanRaftContain`), `z-nile/go/internal/trackerfmt/sections.go` (`TouchedModules`)
+- `z-nile/go/internal/cmd/query/{cluster,cluster_test,options,raftplan,workstreams,query_test}.go`
+- `z-nile/go/internal/trackerindex/{types,index,query}.go`
+- `z-nile/go/internal/cmd/work/{work,workread,hot,workpick,workwalk,z-work.md,hot_parity_test.go,testdata/decisions.jsonl}`
+- `z-nile/go/internal/cmd/{newcmd/newcmd.go,recombine/recombine.go,salvage/plan.go,idea/{cmd,idea_test}.go}`
+- `z-nile/go/internal/cmd/stateutil/{raftplan,stophelper,publish,render}.go`, `z-nile/go/cmd/zn/{main,wave_a2_test}.go`
+- `z-nile/templates/issue/doc.md`, `z-nile/tests/tooling/{live-cli.watch.txt,raft-plan-deps.spec.luau}`
+- `z-nile/skills/{z-design,z-raft,z-idea,z-work,z-ready,zz-rules,zz-review}/SKILL.md`, `z-nile/README.md`, `AGENTS.md`
+- Blocked sequestered files (untouched): `.trackers/z-nile/rafts/active/R0371/check.sh` (line 17 `$ZN_ROOT/$dir/acceptance`), `.trackers/z-nile/rafts/active/R0371/acceptance/rc1-cluster-approval.spec.luau` (shared `cohort: velocity-pair`)
+- `/Users/philipbergen/code/pickman/.cache/dispatch/R0371/questions.md`
+
+### Tried and failed
+- Initial `f0715` `go test`: `TestPartitionMixedComponentAndCycles` expected `feature` over `d0011 < f0010` (fixed expectation + added chore-only tie test), `live-cli.watch.txt` missed `cluster.go` (added & sorted), and 6 `decisions.jsonl` rows reflected the new cluster/salvage behavior (updated).
+- Initial `f0715` `docs.spec.luau`: `z-raft/SKILL.md` had `"Supporting chore"` capitalized instead of `"supporting chore"` (fixed).
+- Initial `f0715` `TestPortGolden/idea/draft-and-challenge`: `idea:` prefix rejected by `c0716`'s `portIdeaHint` (changed to `note:`).
+- `./zn promote-check R0371`: failed `zn-find-prefix` on `.trackers/z-nile/rafts/active/R0371/check.sh` line 17 (`$ZN_ROOT/$dir/acceptance`).
+- `rc1-cluster-approval.spec.luau`: failed line 75 because `f0010`/`f0011` and `R0020`'s `f0020`/`f0021` share `cohort: velocity-pair`, emitting `fold R0020 f0010 f0011` instead of `new raft feature coupled-f0010 f0010 f0011`.
+
+## 2026-12-20, f0715, step
+### Decided and why
+- Restacked `R0371` onto `origin/main` (`9acac5349e`) to clear merge conflicts and `c0194` `repo-fence.spec.luau` mismatch; resolved 7 layer-1 conflicts keeping `f0598`, `c0194`, and `f0714` intents (layer 2 restacked with 0 conflicts).
+- Ran final review round 1 (`gemini-4-neon-high`, `Verdict: changes`, 10 findings) and fixed all 9 code/guard/test findings (F1, F2, F4–F10) with new editable Go regression tests, squashing into top-layer finish commit `049a5828b4` and updating `trace.md`.
+- Ran final review round 2 (`gemini-4-neon-high`): verified all 9 Round 1 fixes with zero new defects; only `final-review-002 F1 [high]` (re-raised from round 1 F3) remains because 4 sequestered files are modified vs `origin/main`.
+- Stopped without self-ruling or running a redundant round 3: wrote `final-refute-002.md`, `harvest.md`, and `## Open to the human` in `R0371.md` for explicit owner ruling alongside `./zn approve f0714`.
+
+### Done and left
+- Done: `f0714` 7/7 PASS, `f0715` 10/10 PASS, `R0371/check.sh` 5/5 PASS, `repo-fence.spec.luau` 10/10 PASS, all Go packages green, `trace.md` `ok: R0371`.
+- Left: owner rules on `R0371.md` `## Open to the human` (`final-review-002 F1`), runs `./zn approve f0714` (and re-runs round 3 / `./zn done R0371` once ruled).
+
+### Key files
+- `.trackers/z-nile/rafts/active/R0371/{R0371.md,trace.md,final-review-001.md,final-refute-001.md,final-review-002.md,final-refute-002.md,harvest.md}`
+- `z-nile/tests/lib/fencerules.luau` (narrow `ALLOWED` entry for `f0714/ac5-approve.spec.luau`)
+- `z-nile/go/internal/cmd/{approve,done,work,trackerindex}/` + `z-nile/go/internal/trackerfmt/approval.go` + `z-nile/go/internal/cmd/query/cluster.go`
+
+### Tried and failed
+- Pre-restack `finish f0715` failed `repo-fence.spec.luau:268` against the live `c0194` `znlive` daemon; resolved permanently by restacking onto `origin/main`.
+- Did not revert or self-authorize the 4 owner-authorized sequestered edits (`c774f572ed`, `b8f772b0f6`, `9671be8aa4`).

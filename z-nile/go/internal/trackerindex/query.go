@@ -345,6 +345,8 @@ func QueryWorkSummary(s *Snapshot, q WorkQuery) (WorkSummary, error) {
 				Design:          it.Design,
 				Risk:            it.Risk,
 				Tributary:       it.Tributary,
+				Cohort:          it.Cohort,
+				Touched:         append([]string(nil), it.Touched...),
 				Status:          it.EffectiveStatus,
 				Stamp:           it.StatusStamp,
 				Closed:          it.Closed,

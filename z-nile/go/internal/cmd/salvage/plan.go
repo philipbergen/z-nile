@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 )
 
@@ -131,25 +132,7 @@ func ParseStopCommit(raftID, subject string, beforeRaftDoc string, hasBefore boo
 
 // DependsOnRaised returns the lowest-id raised ticket reachable from id through deps, or "". Cycle-safe.
 func DependsOnRaised(id string, raised map[string]string, deps map[string][]string) string {
-	visited := make(map[string]bool)
-	best := ""
-	var visit func(cur string)
-	visit = func(cur string) {
-		if visited[cur] {
-			return
-		}
-		visited[cur] = true
-		for _, dep := range deps[cur] {
-			if _, isRaised := raised[dep]; isRaised {
-				if best == "" || dep < best {
-					best = dep
-				}
-			}
-			visit(dep)
-		}
-	}
-	visit(id)
-	return best
+	return stateutil.DependsOnRaised(id, raised, deps)
 }
 
 func mergeDeps(base, extra map[string][]string) map[string][]string {

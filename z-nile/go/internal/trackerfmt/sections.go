@@ -523,3 +523,29 @@ func ParseCompactionMap(text string) (map[string]string, bool) {
 	}
 	return out, true
 }
+
+var touchedBulletRe = regexp.MustCompile("(?m)^-[ \\t]+`([^`]+)`")
+
+// TouchedModules extracts backticked bullet paths from an issue's "### Touched modules" section, or nil when absent/empty.
+func TouchedModules(docText string) []string {
+	const header = "\n### Touched modules\n"
+	idx := strings.Index(docText, header)
+	if idx < 0 {
+		return nil
+	}
+	after := docText[idx+len(header):]
+	end := strings.Index(after, "\n##")
+	if end < 0 {
+		return nil
+	}
+	section := after[:end]
+	matches := touchedBulletRe.FindAllStringSubmatch(section, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(matches))
+	for _, m := range matches {
+		out = append(out, strings.TrimRight(m[1], "/"))
+	}
+	return out
+}

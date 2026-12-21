@@ -88,6 +88,7 @@ type RaftFact struct {
 	Stamp           string // the status value as written, which a remembered claim equals
 	Kind            string // feature, defect or chore
 	Tributary       string // "" is unsorted
+	Single          bool
 
 	PreCodeUnapproved map[string]string     // issue -> short reason when its pre-code approval is missing or stale
 	CodeRework        map[string]CodeRework // issue -> open code rework on its finished layer
@@ -127,6 +128,11 @@ type IssueFact struct {
 	DesignReviewed bool
 	GroupedBy      string // the raft not done that lists it while z-raft groups it
 	Tributary      string
+	Type           string
+	Project        string
+	Cohort         string
+	Touched        []string
+	Solo           bool
 	ReworkOpen     *ReworkOpen
 	BudgetWhy      string // non-empty when backlog start is blocked by a budget envelope or config error
 }
@@ -486,7 +492,17 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 		for _, ticket := range sortedKeys(r.Raised) {
 			named = append(named, ticket+" to "+r.Raised[ticket])
 		}
-		return of(r, "release", fmt.Sprintf("A review of %[1]s raised %[2]s. From the main checkout run ./zn stop %[1]s: it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft and are readied again, each alone (./zn ready <id>). Then ask again (a ticket raised to risky needs a design review).", r.ID, strings.Join(named, ", ")), "", nil)
+		survivors := 0
+		for _, id := range r.Issues {
+			if _, isRaised := r.Raised[id]; !isRaised {
+				survivors++
+			}
+		}
+		tail := "the other members stay prepared with no raft and are readied again, each alone (./zn ready <id>)"
+		if survivors >= 2 {
+			tail = fmt.Sprintf("surviving unraised siblings remain grouped (cohort: salvage-%s) for ./zn salvage <new-R> --from %s (a lone survivor is readied alone with ./zn ready <id>)", strings.ToLower(r.ID), r.ID)
+		}
+		return of(r, "release", fmt.Sprintf("A review of %[1]s raised %[2]s. From the main checkout run ./zn stop %[1]s: it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; %[3]s. Then ask again (a ticket raised to risky needs a design review).", r.ID, strings.Join(named, ", "), tail), "", nil)
 	}
 	if s := r.RestackStopped; s != nil {
 		if s.Red {

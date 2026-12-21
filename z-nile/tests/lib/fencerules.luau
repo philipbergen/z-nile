@@ -93,6 +93,10 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		GIT_DIR = "proves the helper refuses it",
 		GIT_WORK_TREE = "proves the helper refuses it",
 	},
+	-- f0714 (R0371 final-review-001 F2): strips PICKMAN_FENCE_SPECS solely from the throwaway deliverytest.Repo.Env slice for one in-process RunWithOptions call against a .cache fixture
+	["z-nile/tests/acceptance/f0714/ac5-approve.spec.luau"] = {
+		PICKMAN_FENCE_ = "strips PICKMAN_FENCE_SPECS solely from the throwaway deliverytest.Repo.Env slice for one in-process RunWithOptions call against a .cache fixture, never mutating os.Environ or outer guards",
+	},
 	-- review 005 F2: clears the marker so a copied runner acts as a top-level run
 	["z-nile/tests/tooling/fence-leftovers.spec.luau"] = {
 		PICKMAN_TEST_FENCE = "runs a copied runner as a top-level run",

@@ -304,8 +304,14 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		if bmf["approval"] != "" || ofm["approval"] != "" {
 			anyExplicit = true
 		}
-		originMode, _ := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], preCodeOff)
-		localMode, _ := trackerfmt.ResolveApprovalMode(bmf["approval"], bmf["risk"], bmf["type"], preCodeOff)
+		originMode, omErr := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], preCodeOff)
+		if omErr != nil {
+			return stateutil.CLIFailf("%s: %s (on origin/main)", m.ID, omErr)
+		}
+		localMode, lmErr := trackerfmt.ResolveApprovalMode(bmf["approval"], bmf["risk"], bmf["type"], preCodeOff)
+		if lmErr != nil {
+			return stateutil.CLIFailf("%s: %s", m.ID, lmErr)
+		}
 		floorModes[m.ID] = trackerfmt.EffectiveApprovalFloor(originMode, localMode)
 		risk := bmf["risk"]
 		if risk == "" {
@@ -428,7 +434,10 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			appState := "none"
 			var changed []string
 			hash := ""
-			if parts, _, perr := query.CollectContract(e.RepoRoot, tracker.Registry, m); perr == nil && parts != nil {
+			if parts, _, perr := query.CollectContract(e.RepoRoot, tracker.Registry, m); perr != nil {
+				waiting = append(waiting, fmt.Sprintf("%s (cannot collect contract: %s)", m.ID, perr))
+				continue
+			} else if parts != nil {
 				hash = query.HashContract(parts)
 				ev := trackerfmt.EvalApproval(appText, hasApp, parts)
 				appState = ev.State

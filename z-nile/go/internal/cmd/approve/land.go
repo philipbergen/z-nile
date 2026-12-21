@@ -46,9 +46,11 @@ func landReviewOK(ctx context.Context, env guardutil.Env, tracker *store.Tracker
 			for _, m := range members {
 				if raw, rerr := os.ReadFile(filepath.Join(env.RepoRoot, filepath.FromSlash(m.Doc))); rerr == nil {
 					mf := cli.LenientFront(string(raw))
-					if mode, perr := trackerfmt.ResolveApprovalMode(mf["approval"], mf["risk"], mf["type"], preOff); perr == nil {
-						modes[m.ID] = mode
+					mode, perr := trackerfmt.ResolveApprovalMode(mf["approval"], mf["risk"], mf["type"], preOff)
+					if perr != nil {
+						return false
 					}
+					modes[m.ID] = mode
 				}
 			}
 			if _, prob := trackerfmt.ApprovalRaisedBy(finals, modes); prob != "" {
@@ -141,6 +143,7 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 		preCodeOff, _ := deliveryutil.PreCodeApprovalOff(ctx, wtDir, e.Environ)
 		floorModes := make(map[string]string, len(issues))
 		anyExplicit := false
+		modeErr := false
 		for _, m := range issues {
 			mRaw, _ := os.ReadFile(filepath.Join(wtDir, filepath.FromSlash(m.Doc)))
 			bmf := cli.LenientFront(string(mRaw))
@@ -151,8 +154,11 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 			if bmf["approval"] != "" || ofm["approval"] != "" {
 				anyExplicit = true
 			}
-			om, _ := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], preCodeOff)
-			lm, _ := trackerfmt.ResolveApprovalMode(bmf["approval"], bmf["risk"], bmf["type"], preCodeOff)
+			om, omErr := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], preCodeOff)
+			lm, lmErr := trackerfmt.ResolveApprovalMode(bmf["approval"], bmf["risk"], bmf["type"], preCodeOff)
+			if omErr != nil || lmErr != nil {
+				modeErr = true
+			}
 			floorModes[m.ID] = trackerfmt.EffectiveApprovalFloor(om, lm)
 		}
 		var finals []string
@@ -177,7 +183,7 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 		raftMode := trackerfmt.StrictestApproval(modeList)
 		legacy := !anyExplicit && !preCodeOff && !readyRec.Lands && len(approvalRaised) == 0
 
-		allApproved := approvalProb == ""
+		allApproved := approvalProb == "" && !modeErr
 		hasOpenRework := false
 		if unnamedGuess, gerr := deliveryutil.GuessedGap(wtDir, tracker, *raft); gerr != nil || unnamedGuess != "" {
 			allApproved = false
@@ -218,7 +224,10 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 			appState := "none"
 			var changed []string
 			hash := ""
-			if parts, _, perr := query.CollectContract(wtDir, tracker.Registry, m); perr == nil && parts != nil {
+			if parts, _, perr := query.CollectContract(wtDir, tracker.Registry, m); perr != nil {
+				allApproved = false
+				continue
+			} else if parts != nil {
 				hash = query.HashContract(parts)
 				ev := trackerfmt.EvalApproval(appText, hasApp, parts)
 				appState = ev.State

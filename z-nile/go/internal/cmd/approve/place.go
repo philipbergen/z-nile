@@ -675,18 +675,42 @@ func (r *reader) isBuiltLayerRef(raftID, issueID string) bool {
 }
 
 // collapsedRaftMode computes the effective collapsed approval mode across all open members of raftID,
-// folding in origin/main floor and final-review Approval: raises.
+// folding in origin/main floor and final-review Approval: raises. Active rafts read member docs and
+// final-review-*.md from .worktree/<raftID> when present, else origin/<topLayer>, falling back to r.env.RepoRoot.
 func (r *reader) collapsedRaftMode(tracker *store.Tracker, raftID, issueID string, fallbackDoc string) string {
 	memberIDs := []string{}
 	memberDocs := map[string]string{}
 	originDocs := map[string]string{}
+	wtDir := ""
+	if raftID != "" && len(r.trees) > 0 && r.hasRaftWorktree(raftID) {
+		wtDir = filepath.Join(r.mainRoot(), ".worktree", raftID)
+	}
+	topName, topRef := "", ""
+	if raftID != "" {
+		topName, topRef = r.originTopLayer(raftID)
+	}
+	readBase := r.env.RepoRoot
+	if wtDir != "" {
+		readBase = wtDir
+	}
 	if raftID != "" {
 		if tracker != nil {
 			if members, err := tracker.Members(raftID); err == nil {
 				for _, m := range members {
 					memberIDs = append(memberIDs, m.ID)
-					if raw, rerr := os.ReadFile(filepath.Join(r.env.RepoRoot, filepath.FromSlash(m.Doc))); rerr == nil {
-						memberDocs[m.ID] = string(raw)
+					if wtDir != "" {
+						if raw, rerr := os.ReadFile(filepath.Join(wtDir, filepath.FromSlash(m.Doc))); rerr == nil {
+							memberDocs[m.ID] = string(raw)
+						}
+					} else if topName != "" {
+						if txt, okT, _ := r.text(topRef, m.Doc); okT {
+							memberDocs[m.ID] = txt
+						}
+					}
+					if _, ok := memberDocs[m.ID]; !ok {
+						if raw, rerr := os.ReadFile(filepath.Join(r.env.RepoRoot, filepath.FromSlash(m.Doc))); rerr == nil {
+							memberDocs[m.ID] = string(raw)
+						}
 					}
 					if orig, ok, _ := r.text(originMain, m.Doc); ok {
 						originDocs[m.ID] = orig
@@ -694,26 +718,24 @@ func (r *reader) collapsedRaftMode(tracker *store.Tracker, raftID, issueID strin
 				}
 			}
 		}
-		if len(memberIDs) == 0 {
-			if name, ref := r.originTopLayer(raftID); name != "" {
-				if root, ok := r.originActiveRafts()[raftID]; ok {
-					prefix := root + "/issues/active/"
-					if t := r.at(ref); t != nil {
-						for _, p := range t.under(root + "/issues/active") {
-							rel, okP := strings.CutPrefix(p, prefix)
-							if !okP {
-								continue
-							}
-							mid, file, okF := strings.Cut(rel, "/")
-							if !okF || !store.IsIssueID(mid) || file != mid+".md" {
-								continue
-							}
-							if txt, okT, _ := r.text(ref, p); okT && cli.LenientFront(txt)["raft"] == raftID {
-								memberIDs = append(memberIDs, mid)
-								memberDocs[mid] = txt
-								if orig, okO, _ := r.text(originMain, p); okO {
-									originDocs[mid] = orig
-								}
+		if len(memberIDs) == 0 && topName != "" {
+			if root, ok := r.originActiveRafts()[raftID]; ok {
+				prefix := root + "/issues/active/"
+				if t := r.at(topRef); t != nil {
+					for _, p := range t.under(root + "/issues/active") {
+						rel, okP := strings.CutPrefix(p, prefix)
+						if !okP {
+							continue
+						}
+						mid, file, okF := strings.Cut(rel, "/")
+						if !okF || !store.IsIssueID(mid) || file != mid+".md" {
+							continue
+						}
+						if txt, okT, _ := r.text(topRef, p); okT && cli.LenientFront(txt)["raft"] == raftID {
+							memberIDs = append(memberIDs, mid)
+							memberDocs[mid] = txt
+							if orig, okO, _ := r.text(originMain, p); okO {
+								originDocs[mid] = orig
 							}
 						}
 					}
@@ -737,18 +759,47 @@ func (r *reader) collapsedRaftMode(tracker *store.Tracker, raftID, issueID strin
 	for _, mid := range memberIDs {
 		bmf := cli.LenientFront(memberDocs[mid])
 		ofm := cli.LenientFront(originDocs[mid])
-		om, _ := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], r.preCodeOff)
-		lm, _ := trackerfmt.ResolveApprovalMode(bmf["approval"], bmf["risk"], bmf["type"], r.preCodeOff)
+		om, omErr := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], r.preCodeOff)
+		if omErr != nil {
+			return ofm["approval"]
+		}
+		lm, lmErr := trackerfmt.ResolveApprovalMode(bmf["approval"], bmf["risk"], bmf["type"], r.preCodeOff)
+		if lmErr != nil {
+			return bmf["approval"]
+		}
 		floorModes[mid] = trackerfmt.EffectiveApprovalFloor(om, lm)
 	}
-	if raftID != "" && tracker != nil {
-		if raft, err := tracker.Find(raftID); err == nil && raft != nil {
-			var finals []string
-			if ents, rerr := os.ReadDir(filepath.Join(r.env.RepoRoot, filepath.FromSlash(raft.Dir))); rerr == nil {
+	if raftID != "" {
+		var finals []string
+		raftDir := ""
+		if tracker != nil {
+			if raft, err := tracker.Find(raftID); err == nil && raft != nil {
+				raftDir = raft.Dir
+			}
+		}
+		if raftDir == "" {
+			if root, ok := r.originActiveRafts()[raftID]; ok {
+				raftDir = root + "/rafts/active/" + raftID
+			}
+		}
+		if raftDir != "" {
+			if ents, rerr := os.ReadDir(filepath.Join(readBase, filepath.FromSlash(raftDir))); rerr == nil {
 				for _, e := range ents {
 					if !e.IsDir() && strings.HasPrefix(e.Name(), "final-review-") && strings.HasSuffix(e.Name(), ".md") {
-						if raw, ferr := os.ReadFile(filepath.Join(r.env.RepoRoot, filepath.FromSlash(raft.Dir), e.Name())); ferr == nil {
+						if raw, ferr := os.ReadFile(filepath.Join(readBase, filepath.FromSlash(raftDir), e.Name())); ferr == nil {
 							finals = append(finals, string(raw))
+						}
+					}
+				}
+			}
+			if len(finals) == 0 && topName != "" {
+				if t := r.at(topRef); t != nil {
+					for _, p := range t.under(raftDir) {
+						base := filepath.Base(p)
+						if strings.HasPrefix(base, "final-review-") && strings.HasSuffix(base, ".md") {
+							if txt, okT, _ := r.text(topRef, p); okT {
+								finals = append(finals, txt)
+							}
 						}
 					}
 				}

@@ -37,7 +37,7 @@ func TestWaveA2QueryCommandsNativeWithoutPayload(t *testing.T) {
 		{[]string{"stamp", "new"}, 0, "new-", ""},
 		{[]string{"guesses", "c0010"}, 0, "c0010: 0 guesses, not approved", ""},
 		{[]string{"prompt", "R0010"}, 1, "", "R0010 is not readied"},
-		{[]string{"raft-plan"}, 0, "skip c0010: no default raft", ""},
+		{[]string{"raft-plan"}, 0, "skip c0010: standalone", ""},
 		{[]string{"rounds", "c0010"}, 0, "c0010 design: no review yet", ""},
 		{[]string{"workstreams", "R0010"}, 0, "raft R0010: 0 issues", ""},
 	}

@@ -96,3 +96,35 @@ func TestHasPostCodeApprovalNewestRowWins(t *testing.T) {
 		t.Fatalf("unparseable provenance must fail closed")
 	}
 }
+
+func TestEvalApprovalWaitingChangedAndUnknownFailClosed(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"auto", "post-code", "pre-code", "both"} {
+		v := EvalApprovalWaiting(ApprovalWaitInput{
+			Stage:            "built",
+			Mode:             mode,
+			Approval:         "changed",
+			Changed:          []string{"guesses"},
+			PostCodeApproved: true,
+		})
+		if v.State != "waits" || v.Why != "changed: guesses" {
+			t.Fatalf("mode %s with changed approval = %+v, want waits (changed: guesses)", mode, v)
+		}
+		vEmpty := EvalApprovalWaiting(ApprovalWaitInput{
+			Stage:    "built",
+			Mode:     mode,
+			Approval: "changed",
+		})
+		if vEmpty.State != "waits" || vEmpty.Why != "changed: design" {
+			t.Fatalf("mode %s with changed (empty parts) = %+v, want waits (changed: design)", mode, vEmpty)
+		}
+	}
+	vUnknown := EvalApprovalWaiting(ApprovalWaitInput{
+		Stage:    "built",
+		Mode:     "auto",
+		Approval: "unexpected",
+	})
+	if vUnknown.State != "waits" || !strings.Contains(vUnknown.Why, "unknown approval state") {
+		t.Fatalf("unknown approval state = %+v, want waits", vUnknown)
+	}
+}

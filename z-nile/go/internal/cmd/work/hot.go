@@ -398,6 +398,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Stamp:         rf.Stamp,
 			Kind:          rf.Type,
 			Tributary:     rf.Tributary,
+			Single:        rf.Single,
 			DesignReady:   rf.DesignReady,
 			DepsMet:       rf.DepsMet,
 			Issues:        rf.Issues,
@@ -440,6 +441,11 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Added:       it.Added,
 			Level:       level,
 			Tributary:   it.Tributary,
+			Type:        it.Type,
+			Project:     it.Project,
+			Cohort:      it.Cohort,
+			Touched:     it.Touched,
+			Solo:        it.Solo,
 			LightWhy:    "it is in a raft",
 		}
 		// Exact ownership check matching workread.go:952: ONLY .worktree/prep-<this-issue's-slug>.

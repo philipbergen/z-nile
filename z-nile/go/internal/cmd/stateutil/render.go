@@ -25,7 +25,7 @@ const TemplatesDir = "z-nile/templates"
 
 // UsageText is the full tracker CLI usage banner matching z-nile/engine/main.luau:USAGE.
 const UsageText = `usage: ./zn <command> ...
-  new issue <f|d|c> <slug> [--raft R0010] [--desc "<line>"] [--fixes <ids>] [--project <name>]
+  new issue <f|d|c> <slug> [--raft R0010] [--desc "<line>"] [--fixes <ids>] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]
                                                 create an issue (emergent if the raft is active) in the project
                                                 whose folder you are in, or --project (refused elsewhere)
   new raft <feature|defect|chore> <slug> <issue>... [--single] [--project <name>]
@@ -36,7 +36,7 @@ const UsageText = `usage: ./zn <command> ...
                                                 keeper; retire the other when it ends up empty (z-raft)
   release <R-id> [--force]                      give back a rafting claim: what carries its stamp goes back to
                                                 prepared (design ready) or new (z-raft)
-  raft-plan [--apply]                           no default raft (f0464): names ./zn ready <id> for each prepared, raftless issue
+  raft-plan [--apply]                           propose concept-coupled new raft / fold commands (--apply executes them)
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, landed by the branch's pull request)

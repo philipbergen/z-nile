@@ -180,6 +180,7 @@ z-nile/go/internal/cmd/preflight/preflight.go
 z-nile/go/internal/cmd/proofcache/cmd.go
 z-nile/go/internal/cmd/provenance/provenance.go
 z-nile/go/internal/cmd/query/approval.go
+z-nile/go/internal/cmd/query/cluster.go
 z-nile/go/internal/cmd/query/find.go
 z-nile/go/internal/cmd/query/frontcache.go
 z-nile/go/internal/cmd/query/guesses.go

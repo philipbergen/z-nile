@@ -1,12 +1,12 @@
 --!strict
--- f0399: `./zn raft-plan` passes each issue's depends_on to the planner, so an issue joins the raft of what it
+-- f0399 / f0715: `./zn raft-plan` passes each issue's depends_on to the planner, so an issue joins the raft of what it
 -- depends on (even past the size cap), and a dependency that is done changes nothing. Read-only: the real
--- `./zn raft-plan` runs in a fixture under .cache/ (modeled on c0116's plan-cli spec).
+-- `./zn raft-plan` runs in a fixture under .cache/.
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local PREPARED = "prepared-quiet-copper-falcon"
-local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
+local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
 local KINDS = { f = "feature", d = "defect", c = "chore" }
 
@@ -31,22 +31,25 @@ local function plan(name: string, issues: { [string]: string }): { string }
 	return string.split(trackerfix.trOk(f, f.main, { "raft-plan" }), "\n")
 end
 
-return t.spec("f0399 / f0464 raft-plan makes no default raft", function(it)
-	it("prints skip lines naming ./zn ready even when one issue depends on another", function()
+return t.spec("f0399 / f0715 raft-plan couples dependencies", function(it)
+	it("proposes a coupled raft when one issue depends on another, and skips standalone issues", function()
 		local apart = plan("f0399-plan-apart", {
 			[".trackers/pickman/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
 			[".trackers/pickman/issues/f0070/f0070.md"] = issue("f0070", "", 100, "pickman/src/Ghost"),
 		})
 		t.expect(#apart).toBe(2)
+		t.expect(string.find(apart[1], "skip f0060: standalone", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(apart[2], "skip f0070: standalone", 1, true) ~= nil).toBe(true)
+
 		local joined = plan("f0399-plan-joined", {
 			[".trackers/pickman/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
 			[".trackers/pickman/issues/f0070/f0070.md"] = issue("f0070", "f0060", 100, "pickman/src/Ghost"),
 		})
-		t.expect(#joined).toBe(2)
-		t.expect(string.find(joined[1], "^skip f0060: ") ~= nil).toBe(true)
-		t.expect(string.find(joined[1], "./zn ready f0060", 1, true) ~= nil).toBe(true)
-		t.expect(string.find(joined[2], "^skip f0070: ") ~= nil).toBe(true)
-		t.expect(string.find(joined[2], "./zn ready f0070", 1, true) ~= nil).toBe(true)
+		t.expect(#joined).toBe(1)
+		t.expect(
+			string.find(joined[1], "new raft feature coupled-f0060 f0060 f0070 --project pickman", 1, true)
+				~= nil
+		).toBe(true)
 	end)
 
 	it("leaves the plan as it was when the dependency is done", function()

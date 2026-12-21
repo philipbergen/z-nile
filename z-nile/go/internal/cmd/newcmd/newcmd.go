@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/model"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
@@ -98,7 +99,7 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	}
 	issueType, okPrefix := store.TypeForPrefix(prefix)
 	if !okPrefix || slug == "" {
-		return stateutil.CLIFail("usage: new issue <f|d|c> <slug> [--raft R0010] [--project <name>] [--approval <auto|post-code|pre-code|both>]")
+		return stateutil.CLIFail("usage: new issue <f|d|c> <slug> [--raft R0010] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]")
 	}
 	if !ValidSlug(slug) {
 		return stateutil.CLIFailf("invalid slug: %s (lowercase words joined by hyphens)", slug)
@@ -113,6 +114,13 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			return stateutil.CLIFail(aerr.Error())
 		}
 		approvalMode = parsed
+	}
+	cohort := ""
+	if vals := opts["--cohort"]; len(vals) > 0 {
+		if vals[0] == "" || !query.ValidCohort(vals[0]) {
+			return stateutil.CLIFailf("invalid cohort: %s (lowercase words joined by hyphens)", vals[0])
+		}
+		cohort = vals[0]
 	}
 	pub := stateutil.Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
@@ -226,6 +234,12 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 					return nil, derr
 				}
 			}
+			if cohort != "" {
+				doc, derr = stateutil.WithFront(doc, "cohort", cohort)
+				if derr != nil {
+					return nil, derr
+				}
+			}
 			checkText, cerr := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/issue/check.sh", vars)
 			if cerr != nil {
 				return nil, cerr
@@ -327,6 +341,12 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	}
 	if approvalMode != "" {
 		doc, err = stateutil.WithFront(doc, "approval", approvalMode)
+		if err != nil {
+			return err
+		}
+	}
+	if cohort != "" {
+		doc, err = stateutil.WithFront(doc, "cohort", cohort)
 		if err != nil {
 			return err
 		}
@@ -502,8 +522,11 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 					solo = id
 				}
 				tName, _ := store.TypeForPrefix(id[:1])
-				if tName != rtype {
-					return nil, fmt.Errorf("%s is a %s; a %s raft cannot contain it", id, tName, rtype)
+				if !store.CanRaftContain(rtype, tName) {
+					if rtype == "chore" {
+						return nil, fmt.Errorf("%s is a %s; a chore raft cannot contain it", id, tName)
+					}
+					return nil, fmt.Errorf("%s is a %s; a %s raft cannot contain it (only supporting chores may join a %s raft)", id, tName, rtype, rtype)
 				}
 				if st == "new" {
 					if newMemberPaths == nil {
@@ -674,8 +697,11 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 		if terr != nil {
 			return stateutil.EngineErr(terr)
 		}
-		if itType != rtype {
-			return stateutil.CLIFailf("%s is a %s; a %s raft cannot contain it", issue.ID, itType, rtype)
+		if !store.CanRaftContain(rtype, itType) {
+			if rtype == "chore" {
+				return stateutil.CLIFailf("%s is a %s; a chore raft cannot contain it", issue.ID, itType)
+			}
+			return stateutil.CLIFailf("%s is a %s; a %s raft cannot contain it (only supporting chores may join a %s raft)", issue.ID, itType, rtype, rtype)
 		}
 		fm, ferr := tracker.ReadFront(issue.Doc)
 		if ferr != nil {

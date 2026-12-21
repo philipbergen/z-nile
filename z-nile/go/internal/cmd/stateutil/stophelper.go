@@ -13,6 +13,7 @@ import (
 	"znile/internal/cmd/checkdesign"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/publish"
@@ -262,6 +263,29 @@ func RaisedBy(reviews []string, levels map[string]string, noted map[string]bool)
 	return out, ""
 }
 
+// DependsOnRaised returns the lowest-id raised ticket reachable from id through deps, or "". Cycle-safe.
+func DependsOnRaised(id string, raised map[string]string, deps map[string][]string) string {
+	visited := make(map[string]bool)
+	best := ""
+	var visit func(cur string)
+	visit = func(cur string) {
+		if visited[cur] {
+			return
+		}
+		visited[cur] = true
+		for _, dep := range deps[cur] {
+			if _, isRaised := raised[dep]; isRaised {
+				if best == "" || dep < best {
+					best = dep
+				}
+			}
+			visit(dep)
+		}
+	}
+	visit(id)
+	return best
+}
+
 // ApprovalRaisedBy delegates to trackerfmt.ApprovalRaisedBy for ratchet-up Approval: review lines.
 func ApprovalRaisedBy(reviews []string, currentModes map[string]string) (map[string]string, string) {
 	return trackerfmt.ApprovalRaisedBy(reviews, currentModes)
@@ -482,18 +506,80 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 		if serr != nil {
 			return EngineErr(serr)
 		}
+		// Order claimed member IDs by pre-stop issues: list, appending any extra claimed IDs sorted.
+		claimedSet := make(map[string]bool, len(ids))
+		for _, id := range ids {
+			claimedSet[id] = true
+		}
+		orderedIDs := make([]string, 0, len(ids))
+		for _, id := range frontmatter.IDList(raftFM["issues"]) {
+			if claimedSet[id] && !slices.Contains(orderedIDs, id) {
+				orderedIDs = append(orderedIDs, id)
+			}
+		}
+		var extras []string
+		for _, id := range ids {
+			if !slices.Contains(orderedIDs, id) {
+				extras = append(extras, id)
+			}
+		}
+		slices.Sort(extras)
+		orderedIDs = append(orderedIDs, extras...)
+
+		deps := make(map[string][]string, len(orderedIDs))
+		memberFront := make(map[string]map[string]string, len(orderedIDs))
+		memberType := make(map[string]string, len(orderedIDs))
+		for _, id := range orderedIDs {
+			doc := ""
+			if found, ferr := tracker.Find(id); ferr == nil && found != nil {
+				if b, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(found.Doc))); rerr == nil {
+					doc = string(b)
+				}
+			}
+			fm := cli.LenientFront(doc)
+			memberFront[id] = fm
+			deps[id] = frontmatter.IDList(fm["depends_on"])
+			mt := fm["type"]
+			if mt == "" && len(id) > 0 {
+				mt, _ = store.TypeForPrefix(id[:1])
+			}
+			memberType[id] = mt
+		}
+
 		edits := map[string]map[string]string{
 			raft.ID: {"issues": "[]"},
 		}
 		released := make([]string, 0)
 		named := make([]string, 0)
-		for _, id := range ids {
+		salvageable := make([]string, 0)
+		blocked := make([]string, 0)
+		blockedBy := make(map[string]string)
+		for _, id := range orderedIDs {
 			if level, ok := raised[id]; ok {
-				edits[id] = map[string]string{"status": ticketStamp, "risk": level, "design": "draft", "raft": ""}
+				ed := map[string]string{"status": ticketStamp, "risk": level, "design": "draft", "raft": ""}
+				if memberFront[id]["cohort"] != "" {
+					ed["cohort"] = ""
+				}
+				edits[id] = ed
 				named = append(named, fmt.Sprintf("%s raised to %s", id, level))
 			} else {
 				edits[id] = map[string]string{"raft": ""}
 				released = append(released, id)
+				if blocker := DependsOnRaised(id, raised, deps); blocker != "" {
+					blocked = append(blocked, id)
+					blockedBy[id] = blocker
+				} else {
+					salvageable = append(salvageable, id)
+				}
+			}
+		}
+		var cohortMap map[string]string
+		cohortVal := "salvage-" + strings.ToLower(raft.ID)
+		if len(salvageable) >= 2 {
+			cohortMap = make(map[string]string, len(salvageable))
+			for _, id := range salvageable {
+				edits[id]["cohort"] = cohortVal
+				cohortMap[id] = cohortVal
 			}
 		}
 		for _, ticket := range guardutil.SortedKeys(raised) {
@@ -505,19 +591,39 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 			ctx, e, all, store.StateBacklog, value,
 			fmt.Sprintf("tracker: stop %s %s (%s)", raft.ID, rtitle, strings.Join(named, ", ")),
 			stillActive, nil, edits,
-			&RaiseSpec{Raft: raft.ID, Raised: raised, Released: released},
+			&RaiseSpec{Raft: raft.ID, Raised: raised, Released: released, Cohort: cohortMap},
 		)
 		if pubErr == nil {
-			for _, id := range ids {
+			for _, id := range orderedIDs {
 				if level, ok := raised[id]; ok {
 					extra := ""
 					if level == "risky" {
 						extra = " (a risky ticket needs a design review)"
 					}
 					fmt.Fprintf(e.Stdout, "%s raised to %s: risk: %s, design: draft, no raft; z-design takes it from the start%s\n", id, level, level, extra)
-				} else {
+				}
+			}
+			if len(salvageable) >= 2 {
+				clusterMembers := make([]query.ClusterIssue, 0, len(salvageable))
+				for _, id := range salvageable {
+					clusterMembers = append(clusterMembers, query.ClusterIssue{ID: id, Type: memberType[id]})
+				}
+				succType := query.DominantRaftType(clusterMembers)
+				projName := strings.TrimPrefix(raft.Root, ".trackers/")
+				if p, ok := tracker.Registry.ProjectOf(raft.Root); ok {
+					projName = p.Name
+				}
+				joinedComma := strings.Join(salvageable, ", ")
+				joinedSpace := strings.Join(salvageable, " ")
+				fmt.Fprintf(e.Stdout, "surviving unraised siblings (%s) remain grouped (cohort: %s): create one successor raft with ./zn new raft %s %s %s --project %s, ready it, and run ./zn salvage <new-R> --from %s\n",
+					joinedComma, cohortVal, succType, cohortVal, joinedSpace, projName, raft.ID)
+			} else {
+				for _, id := range salvageable {
 					fmt.Fprintf(e.Stdout, "%s is prepared with no raft: ./zn ready %s readies it alone\n", id, id)
 				}
+			}
+			for _, id := range blocked {
+				fmt.Fprintf(e.Stdout, "%s depends on raised ticket %s: kept ungrouped until %s lands\n", id, blockedBy[id], blockedBy[id])
 			}
 		}
 	} else if raft.State == store.StateActive {
