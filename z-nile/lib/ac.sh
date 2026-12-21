@@ -23,6 +23,7 @@ if [[ ${_ac_outer##*/} == check.sh && $_ac_outer != "$_ac_script" ]]; then
   exit 1
 fi
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+export ZN_AC_RUNNING=1
 # Guard git for everything this check.sh runs (zz-test skill, "Specs never touch the real repository"). The guards
 # missing fails closed (c0114): a check.sh never runs unfenced.
 if [[ ! -f z-nile/lib/fence.sh ]]; then
@@ -111,6 +112,10 @@ check() {
   _ac_total=$((_ac_total + 1))
   if [[ -n ${AC_LIST:-} ]]; then
     printf 'LIST  %s\n' "$label"
+    return 0
+  fi
+  if [[ ${ZN_BIND_EARLY:-} == 1 && $label =~ ^RC([1-9][0-9]*)(:|[[:space:]]|$) ]]; then
+    printf 'SKIP  %s: an early landing; it runs at the last landing\n' "$label"
     return 0
   fi
   local out rc

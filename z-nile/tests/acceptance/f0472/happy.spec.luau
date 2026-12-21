@@ -272,10 +272,10 @@ return t.spec("f0472 salvage end-to-end", function(it)
 			t.expect(has(out, "R0051/2/c0012")).toBe(true)
 			t.expect(has(out, "salvaged 2 layer(s) into R0051 from R0050")).toBe(true)
 
-			-- stack reports both layers finished
+			-- stack reports both layers complete
 			local stacked = ok51({ "stack", "R0051" })
-			t.expect(has(stacked, "1 R0051/1/c0010 c0010 finished ")).toBe(true)
-			t.expect(has(stacked, "2 R0051/2/c0012 c0012 finished ")).toBe(true)
+			t.expect(has(stacked, "1 R0051/1/c0010 c0010 complete ")).toBe(true)
+			t.expect(has(stacked, "2 R0051/2/c0012 c0012 complete ")).toBe(true)
 
 			-- salvaged code and verification logs are present; c0011's code and R0050's active files are absent
 			t.expect(fs.isFile(`{wt51}/pickman/src/c0010.luau`)).toBe(true)

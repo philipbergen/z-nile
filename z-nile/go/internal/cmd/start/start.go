@@ -121,7 +121,11 @@ func startReadiedRaft(ctx context.Context, e guardutil.Env, tracker *store.Track
 	}
 	ftitle := raftTitleOf(e.RepoRoot, raft)
 	fmt.Fprintf(e.Stdout, "on branch %s; %s and %d issue(s) are active\n", branch, raft.ID, len(members))
-	return deliveryutil.PushAndOpenPR(ctx, e, raft, members, branch, ftitle, true, prBase, fmt.Sprintf("%s: %s", issue.ID, guardutil.IssueTitle(e.RepoRoot, issue)))
+	if err := deliveryutil.PushAndOpenPR(ctx, e, raft, members, branch, ftitle, true, prBase, fmt.Sprintf("%s: %s", issue.ID, guardutil.IssueTitle(e.RepoRoot, issue))); err != nil {
+		return err
+	}
+	deliveryutil.RefreshPRBodies(ctx, e, tracker, raft)
+	return nil
 }
 
 func startBacklogRaft(ctx context.Context, e guardutil.Env, tracker *store.Tracker, raft store.Item) error {

@@ -342,6 +342,8 @@ func ActivityFor(skill, mode string) string {
 			return "raft-review"
 		case "final":
 			return "final-review"
+		case "code":
+			return "final-review"
 		default:
 			return ""
 		}

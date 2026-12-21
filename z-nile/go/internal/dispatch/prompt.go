@@ -19,7 +19,10 @@ type PromptInput struct {
 	PromptPath  string // z-run: the raft's readied prompt.md
 	Description string // z-ticket: the user's words
 	Project     string // z-ticket: the project to capture into
-	Round       int    // zz-review in design or final mode: the round it files
+	Round       int    // zz-review in design, code, or final mode: the round it files
+	MinRound    int    // zz-review in final mode: first round number of this landing (default 1)
+	Through     string // zz-review in final mode: optional --through <issue> landing limit
+	Marked      bool   // zz-review in final mode: true when the raft carries layers: reviewed (trace-NNN.md)
 	Light       bool   // ignored: the final brief is in every final review's prompt
 	Lapsed      string // a final review: why the raft, readied as light, is not light at its tip
 	Staged      bool   // a tracker-only step that works from the main checkout, which Worktree then names (f0618)
@@ -86,8 +89,19 @@ func task(in PromptInput) string {
 		if in.Lapsed != "" {
 			lapsed = LapsedNote(in.Lapsed)
 		}
-		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in final mode. The skeleton is already committed as `trace.md`. Fill it, then verify with `./zn trace %[2]s --check`: a stale line names a commit that came after the table. Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers it and moves it into place as `final-review-NNN.md`.%[4]s%[5]s %[6]s",
-			in.SkillPath, in.ID, in.StateDir, FinalBrief(in.ID), lapsed, check)
+		throughFlag := ""
+		if in.Through != "" {
+			throughFlag = " --through " + in.Through
+		}
+		traceOut := "trace.md"
+		if in.Marked {
+			traceOut = "trace-NNN.md"
+		}
+		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in final mode. The skeleton is from `./zn trace %[2]s%[7]s`. Fill it at `%[3]s/trace.md`, then verify with `./zn trace %[2]s%[7]s --check --file %[3]s/trace.md`: a stale line names a commit that came after the table. Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers both and moves them into place as `final-review-NNN.md` and `%[8]s`.%[4]s%[5]s %[6]s",
+			in.SkillPath, in.ID, in.StateDir, FinalBrief(in.ID), lapsed, check, throughFlag, traceOut)
+	case in.Step == review && in.Mode == "code":
+		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in code mode (per-layer review of a risk: risky layer). Include `Verdict:` and `Inputs: <commit sha>` lines and do NOT write `Commit:` or `Patch:` lines (the dispatcher stamps them). Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers and stamps it into `%[2]s`'s folder as `review-NNN.md`. %[4]s",
+			in.SkillPath, in.ID, in.StateDir, check)
 	case in.Step == review:
 		mode := in.Mode
 		if mode == "" {
@@ -105,13 +119,16 @@ func Prompt(in PromptInput) string {
 	if in.Step == "z-run" { // f0627: the raft's step reads the last worker's handoff and leaves its own
 		what += " " + handoff.ReadFirst + " " + handoff.WriteAtStop
 	}
-	if in.Step == review && in.Round > 1 && in.Mode != "raft" {
-		kind := "design"
-		if in.Mode == "final" {
-			kind = "final"
+	if in.Step == review && in.Mode != "raft" {
+		minR := max(1, in.MinRound)
+		if in.Round > minR {
+			kind := "design"
+			if in.Mode == "final" {
+				kind = "final"
+			}
+			previous := func(file string) string { return fmt.Sprintf("%s-%s-%03d.md", kind, file, in.Round-1) }
+			what += fmt.Sprintf(" This is round %d, not round 1. %s", in.Round-(minR-1), LaterRule(previous("review"), previous("refute")))
 		}
-		previous := func(file string) string { return fmt.Sprintf("%s-%s-%03d.md", kind, file, in.Round-1) }
-		what += fmt.Sprintf(" This is round %d, not round 1. %s", in.Round, LaterRule(previous("review"), previous("refute")))
 	}
 	item := ""
 	if in.ID != "" {

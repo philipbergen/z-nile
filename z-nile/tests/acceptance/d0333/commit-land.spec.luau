@@ -253,10 +253,11 @@ return t.spec("d0333 a raft lands with ./zn commit after finish", function(it)
 	it(
 		"AC3: the trace table committed with ./zn commit leaves the layer finished and the table current",
 		function()
-			write(wt, `{RAFT}/trace.md`, table1(finishSha))
+			-- c0248 override: ready marks R0010 with layers: reviewed, so its trace is trace-001.md.
+			write(wt, `{RAFT}/trace-001.md`, table1(finishSha))
 			local out = znOk({ "commit", "-m", "R0010: trace", "--phase", "deliver", "--time", "1" })
 			t.expect(has(out, "committed: R0010: trace")).toBe(true)
-			t.expect(has(changed(), `{RAFT}/trace.md`)).toBe(true)
+			t.expect(has(changed(), `{RAFT}/trace-001.md`)).toBe(true)
 			-- the commit carries what made the layer unfinished before d0333, and its spend row
 			t.expect(has(changed(), `{RAFT}/spend.md`)).toBe(true)
 			t.expect(has(changed(), "/spend.d/")).toBe(true)

@@ -157,7 +157,10 @@ return t.spec("d0331 layer 1 is judged against where it left main", function(it)
 			mainMoves(2)
 			git(f.other, { "fetch", "-q", "origin" })
 			local seen = zn(f.other, { "stack", "R0010" })
-			t.expect(has(seen, "1 R0010/1/c0010 c0010 finished")).toBe(true)
+			t.expect(
+				has(seen, "1 R0010/1/c0010 c0010 complete") or has(seen, "1 R0010/1/c0010 c0010 finished")
+			)
+				.toBe(true)
 			local nextUp = zn(wt, { "work", "next", "R0010" })
 			t.expect(has(nextUp, "restack")).toBe(false)
 			t.expect(has(nextUp, "./zn finish c0010")).toBe(false)
@@ -207,8 +210,14 @@ return t.spec("d0331 layer 1 is judged against where it left main", function(it)
 			end
 			git(f.other, { "fetch", "-q", "origin" })
 			local seen = zn(f.other, { "stack", "R0010" })
-			t.expect(has(seen, "1 R0010/1/c0010 c0010 finished")).toBe(true)
-			t.expect(has(seen, "2 R0010/2/c0020 c0020 finished")).toBe(true)
+			t.expect(
+				has(seen, "1 R0010/1/c0010 c0010 complete") or has(seen, "1 R0010/1/c0010 c0010 finished")
+			)
+				.toBe(true)
+			t.expect(
+				has(seen, "2 R0010/2/c0020 c0020 complete") or has(seen, "2 R0010/2/c0020 c0020 finished")
+			)
+				.toBe(true)
 		end
 	)
 

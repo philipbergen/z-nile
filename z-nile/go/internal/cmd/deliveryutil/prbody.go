@@ -1,0 +1,120 @@
+package deliveryutil
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/completion"
+	"znile/internal/store"
+)
+
+// RefreshPRBodies updates every open layer PR body for raft with Theme, Order, and Stack table.
+// Failed gh calls only warn to stderr and never fail the caller.
+func RefreshPRBodies(ctx context.Context, env guardutil.Env, tracker *store.Tracker, raft store.Item) {
+	e := env.Normalized()
+	if !cli.HasOrigin(ctx, e.RepoRoot, e.Environ) || !OnGitHub(ctx, e.RepoRoot, e.Environ) {
+		return
+	}
+	issues, err := OrderedMembers(e.RepoRoot, tracker, raft)
+	if err != nil || len(issues) == 0 {
+		return
+	}
+	have := make(map[int]guardutil.Layer)
+	for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID) {
+		have[l.Position] = l
+	}
+	if len(have) == 0 {
+		return
+	}
+	mainSHA, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
+	raftRaw, _ := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(raft.Doc)))
+	raftDoc := string(raftRaw)
+	raftFM := cli.LenientFront(raftDoc)
+	title := raftFM["title"]
+	if title == "" {
+		title = raft.Slug
+	}
+	theme := completion.FirstParagraph(guardutil.ExtractSection(raftDoc, "Theme"))
+	order := strings.TrimSpace(guardutil.ExtractSection(raftDoc, "Order & dependencies"))
+
+	rows := make([]completion.StackRow, 0, len(issues))
+	prNums := make(map[int]string, len(issues))
+	for i, iss := range issues {
+		pos := i + 1
+		branch := guardutil.Branch(raft.ID, pos, iss.ID)
+		state := "missing"
+		prLabel := "-"
+		if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, iss.ID) {
+			state = "landed"
+		} else if layer, ok := have[pos]; ok {
+			out, _, code, gerr := CaptureCommand(ctx, e.RepoRoot, e.Environ,
+				"gh", "pr", "list", "--head", layer.Name, "--state", "open", "--json", "number", "-q", ".[0].number")
+			num := strings.TrimSpace(out)
+			if gerr == nil && code == 0 && num != "" && num != "null" {
+				prNums[pos] = num
+				prLabel = "#" + num
+			}
+			tip, _ := guardutil.LocalOrOriginTip(ctx, e.RepoRoot, e.Environ, layer)
+			base, _, berr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, pos, mainSHA)
+			if berr == nil && base != "" && tip != "" {
+				if guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, raft, iss, layer, base, tip) == "" {
+					state = "complete"
+				} else if guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, base) {
+					state = "finished"
+				} else {
+					state = "claimed"
+				}
+			} else {
+				state = "claimed"
+			}
+		}
+		rows = append(rows, completion.StackRow{
+			Position: pos,
+			Issue:    iss.ID,
+			Branch:   branch,
+			PR:       prLabel,
+			State:    state,
+		})
+	}
+	for i := range issues {
+		pos := i + 1
+		num := prNums[pos]
+		if num == "" {
+			continue
+		}
+		body := completion.PRBody(completion.PRBodyInput{
+			RaftID: raft.ID,
+			Title:  title,
+			Theme:  theme,
+			Order:  order,
+			Rows:   rows,
+			Here:   pos,
+		})
+		cmd, cerr := stateutilCommandWithStdin(ctx, e, "gh", []string{"pr", "edit", num, "--body-file", "-"}, body)
+		if cerr != nil {
+			fmt.Fprintf(e.Stderr, "warning: could not update PR #%s body: %v\n", num, cerr)
+			continue
+		}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			fmt.Fprintf(e.Stderr, "warning: could not update PR #%s body: %s\n", num, strings.TrimSpace(string(out)))
+		}
+	}
+}
+
+func stateutilCommandWithStdin(ctx context.Context, e guardutil.Env, name string, args []string, stdin string) (cmdWithOutput, error) {
+	cmd, err := CommandInEnv(ctx, e.RepoRoot, e.Environ, name, args...)
+	if err != nil {
+		return nil, err
+	}
+	cmd.Stdin = strings.NewReader(stdin)
+	return cmd, nil
+}
+
+type cmdWithOutput interface {
+	CombinedOutput() ([]byte, error)
+}

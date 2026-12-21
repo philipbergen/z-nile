@@ -33,7 +33,7 @@ import (
 )
 
 const (
-	usage    = `usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final] | stop|retry|status <id>`
+	usage    = `usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--through <issue>] | stop|retry|status <id>`
 	usageNew = `usage: ./zn dispatch new "<description>" [--project <name>]`
 	vetGone  = "dispatch vet is gone: a run accepts main as it is when it starts; ./zn dispatch retry <id> continues an item a tripwire stopped"
 )
@@ -82,6 +82,7 @@ type options struct {
 	cliGiven    bool
 	project     string
 	mode        string
+	through     string
 	description string
 	forIssue    string   // a raft step: the issue whose worktree it works in
 	before      []string // a capture: the issues main had before it
@@ -152,7 +153,7 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) (int,
 	}
 	_, dry := given["--dry-run"]
 	_, cliGiven := given["--cli"]
-	return d.command(pos, options{dryRun: dry, cli: first("--cli"), cliGiven: cliGiven, project: first("--project"), mode: first("--mode")})
+	return d.command(pos, options{dryRun: dry, cli: first("--cli"), cliGiven: cliGiven, project: first("--project"), mode: first("--mode"), through: first("--through")})
 }
 
 // end gives back what the run took, whatever happened: its own fetch refs and its locks.

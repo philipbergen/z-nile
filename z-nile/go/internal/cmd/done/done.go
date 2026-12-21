@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/trace"
+	"znile/internal/completion"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/handoff"
@@ -46,10 +47,13 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	return 0
 }
 
-func reviewProblem(repoRoot string, tracker *store.Tracker, raft store.Item) string {
+func reviewProblem(repoRoot string, tracker *store.Tracker, raft store.Item, minRound int) string {
 	reviewPrefix, refutePrefix, latest := deliveryutil.LatestReview(repoRoot, raft)
-	if latest == 0 {
+	if latest == 0 && minRound <= 1 {
 		return "no final-review-NNN.md (no review-NNN.md may stand in for the final review): run the final review first"
+	}
+	if latest < minRound {
+		return fmt.Sprintf("no final-review-%03d.md for this landing (earlier rounds on origin/main cannot stand in for it): run the final review first", minRound)
 	}
 	num := fmt.Sprintf("%03d", latest)
 	reviewName := fmt.Sprintf("%s-%s.md", reviewPrefix, num)
@@ -87,19 +91,26 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if err := deliveryutil.RefuseListMode(e.Environ); err != nil {
 		return err
 	}
-	pos, opts := cli.ParseFlags(args, map[string]bool{"--stage": false, "--direct": false, "--match-head": true, "--actor": true})
+	pos, opts := cli.ParseFlags(args, map[string]bool{"--stage": false, "--direct": false, "--match-head": true, "--actor": true, "--through": true})
 	for _, k := range guardutil.SortedKeys(opts) {
 		switch k {
-		case "--stage", "--direct", "--match-head", "--actor":
+		case "--stage", "--direct", "--match-head", "--actor", "--through":
 		default:
 			return stateutil.CLIFailf("usage: done <R-id> [--stage] (unknown option %s)", k)
 		}
 	}
 	if len(pos) == 0 || pos[0] == "" {
-		return stateutil.CLIFail("usage: done <R-id> [--stage] [--direct] [--match-head <sha>]")
+		return stateutil.CLIFail("usage: done <R-id> [--through <issue>] [--stage] [--direct] [--match-head <sha>]")
 	}
 	staging := len(opts["--stage"]) > 0
 	direct := len(opts["--direct"]) > 0
+	through := ""
+	if v := opts["--through"]; len(v) > 0 {
+		through = strings.TrimSpace(v[len(v)-1])
+		if through == "" {
+			return stateutil.CLIFail("usage: done <R-id> --through <issue>")
+		}
+	}
 	matchHead := ""
 	if v := opts["--match-head"]; len(v) > 0 {
 		matchHead = strings.TrimSpace(v[len(v)-1])
@@ -158,12 +169,55 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
-	if len(layers) == 0 {
+	marked := guardutil.Marked(ctx, e.RepoRoot, e.Environ, *raft)
+	if through != "" && !marked {
+		return stateutil.CLIFailf("%s was readied before layers were reviewed one by one (no layers: reviewed): it lands whole, so done takes no --through", raft.ID)
+	}
+	orderedIDs := make([]string, len(issues))
+	posByID := make(map[string]int, len(issues))
+	issueByID := make(map[string]store.Item, len(issues))
+	landed := make(map[string]bool, len(issues))
+	unlandedCount := 0
+	for i, iss := range issues {
+		orderedIDs[i] = iss.ID
+		posByID[iss.ID] = i + 1
+		issueByID[iss.ID] = iss
+		if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, iss.ID) {
+			landed[iss.ID] = true
+		} else {
+			unlandedCount++
+		}
+	}
+	bindIDs, bErr := completion.BindMembers(orderedIDs, landed, through)
+	if bErr != nil {
+		return stateutil.CLIFail(bErr.Error())
+	}
+	early := len(bindIDs) < unlandedCount
+	bindIDSet := make(map[string]bool, len(bindIDs))
+	bindIssues := make([]store.Item, 0, len(bindIDs))
+	for _, id := range bindIDs {
+		bindIDSet[id] = true
+		bindIssues = append(bindIssues, issueByID[id])
+	}
+	allLayers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
+	if len(allLayers) == 0 {
 		return stateutil.CLIFailf("%s has no layers: ./zn start %s", raft.ID, raft.ID)
 	}
+	have := make(map[int]guardutil.Layer, len(allLayers))
+	for _, l := range allLayers {
+		have[l.Position] = l
+	}
+	layers := make([]guardutil.Layer, 0, len(bindIssues))
+	for _, iss := range bindIssues {
+		if l, ok := have[posByID[iss.ID]]; ok {
+			layers = append(layers, l)
+		}
+	}
+	if len(layers) != len(bindIssues) {
+		return stateutil.CLIFailf("%s has %d layer(s) for %d issue(s)", raft.ID, len(layers), len(bindIssues))
+	}
 	topLayer := layers[len(layers)-1]
-	for _, m := range issues {
+	for _, m := range bindIssues {
 		dropped, gerr := deliveryutil.GuessesKept(ctx, e, m, []string{"origin/main", "origin/" + topLayer.Name})
 		if gerr != nil {
 			return stateutil.EngineErr(gerr)
@@ -201,7 +255,12 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFailf("%s is %s and %s is %s: done checks the commit it lands", hereName, here, topLayer.Name, land)
 	}
 
-	lightVerdict := deliveryutil.LightGitOf(ctx, e.RepoRoot, e.Environ, tracker, *raft)
+	minRound := 1
+	if marked {
+		onMainFinals := guardutil.Rounds(ctx, e.RepoRoot, e.Environ, guardutil.MainRef(ctx, e.RepoRoot, e.Environ), raft.Dir, "final-review-")
+		minRound = completion.NextRound(onMainFinals, nil)
+	}
+	lightVerdict := deliveryutil.LightGitOfSince(ctx, e.RepoRoot, e.Environ, tracker, *raft, minRound)
 	if lightVerdict.LevelProblem != "" {
 		return stateutil.CLIFailf("%s: %s: fix the review's Level line (easy, normal or risky) before anything lands", raft.ID, lightVerdict.LevelProblem)
 	}
@@ -214,16 +273,44 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFailf("%s: a final review raised %s: nothing lands. Run ./zn stop %s (it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft), then z-design in full for each raised ticket (every section, acceptance specs, experiments and size; a design review only for a risky ticket), then ./zn ready <id> (it readies the ticket alone).", raft.ID, strings.Join(named, ", "), raft.ID)
 	}
 
-	if problem := reviewProblem(e.RepoRoot, tracker, *raft); problem != "" {
-		return stateutil.CLIFail(problem)
-	}
-
-	preOnto, preOntoPr, err := guardutil.RaftBase(ctx, e.RepoRoot, e.Environ, tracker, raft.ID)
+	// Verify every layer in the binding range is stacked, finished, and complete (risky layers reviewed & current).
+	mainSHA, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
+	firstPos := posByID[bindIssues[0].ID]
+	preOntoBase, preOntoPr, err := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, firstPos, mainSHA)
 	if err != nil {
 		return stateutil.CLIFail(err.Error())
 	}
+	{
+		checkOnto := preOntoBase
+		for i, layer := range layers {
+			wantPos := posByID[bindIssues[i].ID]
+			if layer.Position != wantPos || layer.Issue != bindIssues[i].ID {
+				return stateutil.CLIFailf("%s layer %d is %s, expected %s", raft.ID, wantPos, layer.Name, bindIssues[i].ID)
+			}
+			tip, okT := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer)
+			if !okT || tip == "" {
+				return stateutil.CLIFailf("%s has no tip", layer.Name)
+			}
+			if !isAncestor(ctx, e, checkOnto, tip) {
+				return stateutil.CLIFailf("%s is not stacked on the layer below: ./zn restack %s", layer.Name, raft.ID)
+			}
+			// Before reviewProblem, report incomplete finished layers (e.g. unreviewed risky layer);
+			// unfinished layers stay reported after reviewProblem/approval checks to preserve existing refusal order.
+			if guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, checkOnto) {
+				if why := guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues[i], layer, checkOnto, tip); why != "" {
+					return stateutil.CLIFail(why)
+				}
+			}
+			checkOnto = tip
+		}
+	}
+
+	if problem := reviewProblem(e.RepoRoot, tracker, *raft, minRound); problem != "" {
+		return stateutil.CLIFail(problem)
+	}
+
 	if preOntoPr == "main" {
-		if clean, detail := deliveryutil.CanMergeCleanly(ctx, e, preOnto, land); !clean {
+		if clean, detail := deliveryutil.CanMergeCleanly(ctx, e, preOntoBase, land); !clean && !deliveryutil.OnlySpendConflict(detail) {
 			return stateutil.CLIFail(deliveryutil.DoneConflict(topLayer.Name, raft.ID, detail))
 		}
 	}
@@ -254,7 +341,12 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	preProofValid := stageproof.Matches(existingProof, raft.ID, curTree, preMainSHA, requiredGate)
 
 	if !preProofValid {
-		okCheck, checkErr := deliveryutil.RunCheck(ctx, e, *raft, initMembers)
+		checkEnv := e
+		checkEnv.Environ = deliveryutil.WithEnvOverride(checkEnv.Environ, "ZN_BIND_MEMBERS", strings.Join(bindIDs, ","))
+		if early {
+			checkEnv.Environ = deliveryutil.WithEnvOverride(checkEnv.Environ, "ZN_BIND_EARLY", "1")
+		}
+		okCheck, checkErr := deliveryutil.RunCheck(ctx, checkEnv, *raft, bindIssues)
 		if checkErr != nil {
 			return checkErr
 		}
@@ -263,12 +355,14 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
-	if unnamedGuess, gerr := deliveryutil.GuessedGap(e.RepoRoot, tracker, *raft); gerr != nil {
-		return stateutil.EngineErr(gerr)
-	} else if unnamedGuess != "" {
-		return stateutil.CLIFail(unnamedGuess)
+	if bindIDSet[issues[0].ID] {
+		if unnamedGuess, gerr := deliveryutil.GuessedGap(e.RepoRoot, tracker, *raft); gerr != nil {
+			return stateutil.EngineErr(gerr)
+		} else if unnamedGuess != "" {
+			return stateutil.CLIFail(unnamedGuess)
+		}
 	}
-	for _, m := range issues {
+	for _, m := range bindIssues {
 		if memberGuess, gerr := deliveryutil.GuessedGap(e.RepoRoot, tracker, m); gerr != nil {
 			return stateutil.EngineErr(gerr)
 		} else if memberGuess != "" {
@@ -362,7 +456,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	raftMode := trackerfmt.StrictestApproval(modeList)
 	legacyDone := !anyExplicit && !preCodeOff && !readyRec.Lands && len(approvalRaised) == 0
 	if staging {
-		for _, m := range issues {
+		for _, m := range bindIssues {
 			appPath := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), query.ApprovalFile)
 			appText := ""
 			if raw, rerr := os.ReadFile(appPath); rerr == nil {
@@ -401,7 +495,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	} else {
 		waiting := make([]string, 0)
-		for _, m := range issues {
+		for _, m := range bindIssues {
 			mDir := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir))
 			appText := ""
 			hasApp := false
@@ -477,59 +571,42 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
-	useTrain := !staging && useTrainPath(e.Environ, hasOrigin, direct)
+	useTrain := !staging && !early && through == "" && useTrainPath(e.Environ, hasOrigin, direct)
 	if useTrain || matchHead != "" {
 		// D4: a landing nobody types (the train's, or the dispatcher's pinned one) never carries an unapproved guess
-		for _, m := range issues {
+		for _, m := range bindIssues {
 			if gap := deliveryutil.GuessesWithoutApproval(e.RepoRoot, tracker, m); gap != "" {
 				return stateutil.CLIFail(gap)
 			}
 		}
 	}
 
-	verdict := deliveryutil.ReviewVerdict(e.RepoRoot, *raft)
+	verdict := deliveryutil.ReviewVerdictSince(e.RepoRoot, *raft, minRound)
 	if verdict == "" {
 		return stateutil.CLIFailf("%s has no Verdict line: a verdict nobody wrote is not recorded", raft.ID)
 	}
-	if len(layers) != len(issues) {
-		return stateutil.CLIFailf("%s has %d layer(s) for %d issue(s)", raft.ID, len(layers), len(issues))
-	}
-	onto, ontoPr, err := guardutil.RaftBase(ctx, e.RepoRoot, e.Environ, tracker, raft.ID)
-	if err != nil {
-		return stateutil.CLIFail(err.Error())
-	}
-	if ontoPr != "main" {
+	if preOntoPr != "main" {
 		on := readyRec.On
 		return stateutil.CLIFailf("%s is built on %s, which has not landed: ./zn done %s first, then ./zn restack %s", raft.ID, on, on, raft.ID)
 	}
-	tip0, ok0 := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layers[0])
-	if !ok0 || tip0 == "" {
-		return stateutil.CLIFailf("%s has no tip", layers[0].Name)
-	}
-	onto, _, err = guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, tip0, "")
-	if err != nil {
-		return stateutil.CLIFail(err.Error())
-	}
-	forkBase := onto
-	for i, layer := range layers {
-		if layer.Position != i+1 || layer.Issue != issues[i].ID {
-			return stateutil.CLIFailf("%s layer %d is %s, expected %s", raft.ID, i+1, layer.Name, issues[i].ID)
+	forkBase := preOntoBase
+	{
+		checkOnto := forkBase
+		for i, layer := range layers {
+			tip, _ := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer)
+			if why := guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues[i], layer, checkOnto, tip); why != "" {
+				return stateutil.CLIFail(why)
+			}
+			checkOnto = tip
 		}
-		tip, okT := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer)
-		if !okT || tip == "" {
-			return stateutil.CLIFailf("%s has no tip", layer.Name)
-		}
-		if !isAncestor(ctx, e, onto, tip) {
-			return stateutil.CLIFailf("%s is not stacked on the layer below: ./zn restack %s", layer.Name, raft.ID)
-		}
-		if !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, onto) {
-			return stateutil.CLIFailf("%s is not finished: ./zn finish %s", layer.Issue, layer.Issue)
-		}
-		onto = tip
 	}
 
+	traceFlags := map[string][]string{"--check": {"true"}}
+	if through != "" {
+		traceFlags["--through"] = []string{through}
+	}
 	var traceOut, traceErr bytes.Buffer
-	if tCode := trace.Run(ctx, []string{raft.ID}, map[string][]string{"--check": {"true"}}, query.Options{
+	if tCode := trace.Run(ctx, []string{raft.ID}, traceFlags, query.Options{
 		Dir:    e.RepoRoot,
 		Env:    e.Environ,
 		Stdout: &traceOut,
@@ -538,15 +615,18 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFailf("%s trace --check failed:\n%s", raft.ID, strings.TrimRight(traceErr.String(), "\n"))
 	}
 
+	traceName := "trace.md"
+	if marked {
+		if rounds := guardutil.Rounds(ctx, e.RepoRoot, e.Environ, "", raft.Dir, "trace-"); len(rounds) > 0 {
+			traceName = fmt.Sprintf("trace-%03d.md", rounds[len(rounds)-1])
+		}
+	}
+
 	if staging && preProofValid {
 		fmt.Fprintf(e.Stdout, "already staged %s (%s on %s)\n", raft.ID, curTree[:12], preMainSHA[:12])
 		return nil
 	}
 
-	bindIDs := make([]string, 0, len(issues))
-	for _, issue := range issues {
-		bindIDs = append(bindIDs, issue.ID)
-	}
 	landing := *raft
 	raftDiff, err := deliveryutil.DiffPaths(ctx, e, forkBase)
 	if err != nil {
@@ -578,7 +658,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	forkSurface, hasForkSurface := surfaceAt(forkBase)
 	pDir := proofcache.ProofDir(e.Environ)
 	hasPDir := pDir != ""
-	canProofCache := hasPDir && deliveryutil.DoneGate(e.Environ) != "promoted"
+	canProofCache := hasPDir && deliveryutil.DoneGate(e.Environ) != "promoted" && !early && len(bindIssues) == len(issues)
 	landReg := tracker.Registry
 	landRaftProjName := ""
 	landRaftHome := "."
@@ -801,13 +881,16 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		top := topLayer.Name
 		mOut, mErr, mCode, merr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge", "--no-ff", "--no-commit", land)
 		if merr != nil || mCode != 0 {
-			_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge", "--abort")
-			if layerBranch != "" {
-				if _, err := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "switch", "--quiet", layerBranch); err != nil {
-					return nil, err
+			settled, _ := deliveryutil.SettleDoneSpendConflicts(ctx, e)
+			if !settled {
+				_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge", "--abort")
+				if layerBranch != "" {
+					if _, err := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "switch", "--quiet", layerBranch); err != nil {
+						return nil, err
+					}
 				}
+				return nil, stateutil.CLIFail(deliveryutil.DoneConflict(top, curRaft.ID, strings.TrimSpace(mErr+mOut)))
 			}
-			return nil, stateutil.CLIFail(deliveryutil.DoneConflict(top, curRaft.ID, strings.TrimSpace(mErr+mOut)))
 		}
 
 		// Refresh tracker on the merged tree.
@@ -816,9 +899,15 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			return nil, failWith(st, stateutil.EngineErr(err))
 		}
 		st.workTracker = workTracker
-		members, err := workTracker.Members(curRaft.ID)
+		allMembers, err := workTracker.Members(curRaft.ID)
 		if err != nil {
 			return nil, failWith(st, stateutil.EngineErr(err))
+		}
+		members := make([]store.Item, 0, len(bindIDs))
+		for _, m := range allMembers {
+			if bindIDSet[m.ID] {
+				members = append(members, m)
+			}
 		}
 		st.members = members
 
@@ -855,10 +944,13 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		for _, m := range members {
 			st.movedDirs = append(st.movedDirs, store.DirFor(m.Kind, store.StateDone, m.ID, m.Root))
 		}
-		st.movedDirs = append(st.movedDirs, store.DirFor(curRaft.Kind, store.StateDone, curRaft.ID, curRaft.Root))
+		if !early {
+			st.movedDirs = append(st.movedDirs, store.DirFor(curRaft.Kind, store.StateDone, curRaft.ID, curRaft.Root))
+		}
 
-		st.doneDirs = map[string]string{
-			curRaft.ID: store.DirFor(store.KindRaft, store.StateDone, curRaft.ID, curRaft.Root),
+		st.doneDirs = make(map[string]string, len(members)+1)
+		if !early {
+			st.doneDirs[curRaft.ID] = store.DirFor(store.KindRaft, store.StateDone, curRaft.ID, curRaft.Root)
 		}
 		for _, m := range members {
 			st.doneDirs[m.ID] = store.DirFor(store.KindIssue, store.StateDone, m.ID, m.Root)
@@ -880,12 +972,14 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			}
 		}
 
-		movedRaft, mvErr := moveItem(ctx, e, workTracker, curRaft, store.StateDone)
-		if mvErr != nil {
-			return nil, failWith(st, mvErr)
+		if !early {
+			movedRaft, mvErr := moveItem(ctx, e, workTracker, curRaft, store.StateDone)
+			if mvErr != nil {
+				return nil, failWith(st, mvErr)
+			}
+			curRaft = movedRaft
+			movedItems = append(movedItems, curRaft)
 		}
-		curRaft = movedRaft
-		movedItems = append(movedItems, curRaft)
 		st.curRaft = curRaft
 
 		for _, item := range movedItems {
@@ -924,15 +1018,20 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			return st, nil
 		}
 
-		if err := removeFocus(e); err != nil {
-			return nil, failWith(st, err)
+		if !early {
+			if err := removeFocus(e); err != nil {
+				return nil, failWith(st, err)
+			}
 		}
-		doneTracePath := store.DirFor(store.KindRaft, store.StateDone, curRaft.ID, curRaft.Root) + "/trace.md"
+		doneTracePath := curRaft.Dir + "/" + traceName
+		if !early {
+			doneTracePath = store.DirFor(store.KindRaft, store.StateDone, curRaft.ID, curRaft.Root) + "/" + traceName
+		}
 		reading := deliveryutil.SessionRunning(e.RepoRoot, envMap, guardutil.AgySession(envMap))
 		rows, commitErr := deliveryutil.RecordAndCommit(ctx, e, workTracker, deliveryutil.RecordCommitInput{
 			Raft:    curRaft,
 			Message: deliveryutil.BindMessage(curRaft.ID, bindIDs, verdict, doneTracePath),
-			IsDone:  true,
+			IsDone:  !early,
 			Phase:   "deliver",
 			Reading: &reading,
 			Carry:   lostRows,
@@ -1132,9 +1231,15 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	reconcile := func() {
 		if hasOrigin && deliveryutil.OnGitHub(ctx, e.RepoRoot, e.Environ) {
 			remoteURL, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "config", "--get", "remote.origin.url")
-			layerNames := make([]string, 0, len(layers))
+			layerNames := make([]string, 0, len(layers)+1)
 			for _, layer := range layers {
 				layerNames = append(layerNames, layer.Name)
+			}
+			if early {
+				lastPos := posByID[bindIssues[len(bindIssues)-1].ID]
+				if nxt, ok := have[lastPos+1]; ok {
+					layerNames = append(layerNames, nxt.Name)
+				}
 			}
 			report := ReconcilePRs(ctx, strings.TrimSpace(remoteURL), layerNames, func(callCtx context.Context, ghArgs ...string) (string, string, int, error) {
 				return deliveryutil.CaptureCommand(callCtx, e.RepoRoot, e.Environ, "gh", ghArgs...)
@@ -1142,6 +1247,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			for _, w := range report.Warnings {
 				fmt.Fprintln(e.Stderr, w)
 			}
+			deliveryutil.RefreshPRBodies(ctx, e, tracker, *raft)
 		}
 	}
 	zeroDigest := ""
@@ -1156,13 +1262,17 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			Members: digestMembers,
 		})
 	}
+	landNote := ""
+	if early {
+		landNote = fmt.Sprintf("through %s", bindIDs[len(bindIDs)-1])
+	}
 	if viaTrain {
 		// the train gave the next slot its push when it accepted this landing: the pull requests are reconciled after it,
 		// off the landing path
 		if zeroDigest != "" {
 			fmt.Fprintln(e.Stdout, zeroDigest)
 		}
-		if err := afterLanding(ctx, e, tracker, *raft, true, ""); err != nil {
+		if err := afterLanding(ctx, e, tracker, *raft, true, early, landNote); err != nil {
 			return err
 		}
 		reconcile()
@@ -1172,7 +1282,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if zeroDigest != "" {
 		fmt.Fprintln(e.Stdout, zeroDigest)
 	}
-	return afterLanding(ctx, e, tracker, *raft, true, "")
+	return afterLanding(ctx, e, tracker, *raft, true, early, landNote)
 }
 
 // bindState is one bind `zn done` built: what its rollback, its gate and its records need.
@@ -1211,7 +1321,7 @@ func headOf(ctx context.Context, e guardutil.Env) string {
 // afterLanding is what follows a landing: main moved to HEAD in this checkout when it can be (moveMain), else the main
 // checkout fast-forwarded and its stale folders swept; the landed event, the unit released and `landed R`, with note
 // after it when not empty.
-func afterLanding(ctx context.Context, e guardutil.Env, tracker *store.Tracker, raft store.Item, moveMain bool, note string) error {
+func afterLanding(ctx context.Context, e guardutil.Env, tracker *store.Tracker, raft store.Item, moveMain, early bool, note string) error {
 	moved := false
 	if moveMain {
 		if _, _, bfCode, bfErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "branch", "-f", "main", "HEAD"); bfErr == nil && bfCode == 0 {
@@ -1249,7 +1359,9 @@ func afterLanding(ctx context.Context, e guardutil.Env, tracker *store.Tracker, 
 		landedFields["project"] = p.Name
 	}
 	emitter.Emit(ctx, e, "landed", landedFields)
-	emitter.ReleaseUnit(ctx, e, raft.ID, "done")
+	if !early {
+		emitter.ReleaseUnit(ctx, e, raft.ID, "done")
+	}
 	if note != "" {
 		fmt.Fprintf(e.Stdout, "landed %s (%s)\n", raft.ID, note)
 	} else {

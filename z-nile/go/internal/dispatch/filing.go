@@ -27,13 +27,16 @@ type RoundStep struct {
 
 // FilingInput is what decides where a review is filed.
 type FilingInput struct {
-	Mode    string            // zz-review's mode
-	Dir     string            // the folder the review lands in, from the repository root
-	Prefix  string            // "design-review-" or "final-review-"
-	RaftID  string            // the item the review is for
-	Reviews map[string]string // name -> text of the folder's files that start with Prefix
-	Grouped string            // raft mode: the raft document's grouped: value
-	Step    *RoundStep        // a design or final review; nil keeps one round
+	Mode       string            // zz-review's mode
+	Dir        string            // the folder the review lands in, from the repository root
+	Prefix     string            // "design-review-", "final-review-", or "review-"
+	RaftID     string            // the item the review is for
+	Reviews    map[string]string // name -> text of the folder's files that start with Prefix
+	Grouped    string            // raft mode: the raft document's grouped: value
+	Step       *RoundStep        // a design or final review; nil keeps one round
+	OnMain     []int             // final mode: round numbers already present on origin/main
+	Current    bool              // code mode: whether the newest review is current for the layer's finish commit/patch
+	Unanswered string            // code mode: non-empty when the newest review is not yet settled
 }
 
 // Filing is the round to file, or why not.
@@ -110,6 +113,36 @@ func lastRound(reviews map[string]string, prefix string) int {
 // grouped: record. Anything else has one round.
 func PlanFiling(in FilingInput) Filing {
 	last := lastRound(in.Reviews, in.Prefix)
+	if in.Mode == "code" {
+		if last >= 1 {
+			if in.Unanswered != "" {
+				return Filing{Refusal: fmt.Sprintf("%s/%s%03d.md is not settled: %s", in.Dir, in.Prefix, last, in.Unanswered)}
+			}
+			if in.Current {
+				return Filing{Refusal: fmt.Sprintf("%s already has %s%03d.md: one round, then the author answers it; there is no second round while it is current", in.Dir, in.Prefix, last)}
+			}
+		}
+		return Filing{Number: last + 1}
+	}
+	if in.Mode == "final" && len(in.OnMain) > 0 {
+		best := last
+		for _, n := range in.OnMain {
+			if n > best {
+				best = n
+			}
+		}
+		if in.Step != nil {
+			f := stepFiling(in.Dir, in.Prefix, *in.Step)
+			if f.Refusal != "" {
+				return f
+			}
+			if f.Number < best+1 {
+				f.Number = best + 1
+			}
+			return f
+		}
+		return Filing{Number: best + 1}
+	}
 	if in.Mode != "raft" && in.Step != nil {
 		return stepFiling(in.Dir, in.Prefix, *in.Step)
 	}

@@ -63,6 +63,7 @@ var (
 		"design": {Lessons: "design", Phase: "design-review"},
 		"raft":   {Lessons: "design", Phase: "design-review"},
 		"final":  {Lessons: "build", Phase: "code-review"},
+		"code":   {Lessons: "build", Phase: "code-review"},
 	}
 	// two steps whose skill was renamed for its stage keep their stored keys, which the dispatcher's state files name
 	movedSkills = map[string]string{"z-ticket": "z-idea", "z-run": "z-code"}
@@ -149,7 +150,7 @@ func reviewMode(mode string) (ReviewMode, error) {
 	}
 	m, ok := ReviewModeDef(mode)
 	if !ok {
-		return m, fmt.Errorf("zz-review has no mode %s (design, raft, final)", mode)
+		return m, fmt.Errorf("zz-review has no mode %s (design, raft, final, code)", mode)
 	}
 	return m, nil
 }

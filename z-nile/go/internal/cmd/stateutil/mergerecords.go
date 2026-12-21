@@ -33,6 +33,11 @@ func itemPathWithRetired(p string) (id, rel string, ok bool) {
 	return "", "", false
 }
 
+// IsRecordPath reports whether p is an item's provenance.md record path.
+func IsRecordPath(p string) bool {
+	return recordIDOf(p) != ""
+}
+
 func recordIDOf(p string) string {
 	id, rel, ok := itemPathWithRetired(p)
 	if ok && rel == "provenance.md" {

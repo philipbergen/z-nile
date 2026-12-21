@@ -477,8 +477,7 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 		}
 		ifm := cli.LenientFront(string(rawBytes))
 		rawStatus := ifm["status"]
-		foreignDone := issue.State == store.StateDone && ifm["raft"] != raft.ID
-		if rawStatus == claim && !foreignDone {
+		if rawStatus == claim && issue.State != store.StateDone {
 			if issue.State != raft.State {
 				return CLIFailf("%s is in %s on origin/main, not beside %s: stop does not move it back", issue.ID, issue.Dir, raft.ID)
 			}

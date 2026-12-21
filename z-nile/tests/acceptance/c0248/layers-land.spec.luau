@@ -131,15 +131,113 @@ local function commitLayerReview(
 	f: trackerfix.Fixture,
 	wt: string,
 	issueId: string,
-	env: { [string]: string }
+	env: { [string]: string },
+	finishSha: string?
 )
-	local sha = (string.gsub(fixture.git(wt, { "rev-parse", "HEAD" }), "%s+$", ""))
+	local sha = finishSha or (string.gsub(fixture.git(wt, { "rev-parse", "HEAD" }), "%s+$", ""))
 	local rel = `.trackers/pickman/issues/active/{issueId}/review-001.md`
 	fs.writeFile(`{wt}/{rel}`, `# Review 001\n\nVerdict: approve\nInputs: {sha}\n`)
 	must(
 		trackerfix.tr(f, wt, { "commit", "-m", `{issueId}: review-001`, "--phase", "code-review" }, env),
 		`commit {issueId} review`
 	)
+end
+
+local function firstCheckLine(wt: string, rel: string): number
+	local text = fs.readFile(`{wt}/{rel}`)
+	local n = 0
+	for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+		n += 1
+		if string.match(line, '^check "') then
+			return n
+		end
+	end
+	return 2
+end
+
+local function docLineFor(wt: string, issueId: string, claimId: string): number
+	local rel = `.trackers/pickman/issues/active/{issueId}/{issueId}.md`
+	local text = fs.readFile(`{wt}/{rel}`)
+	local target = "## Problem"
+	if string.find(claimId, ":S", 1, true) then
+		target = "## Solution"
+	elseif string.find(claimId, ":AC", 1, true) then
+		target = "## Acceptance criteria"
+	end
+	local n = 0
+	for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+		n += 1
+		if string.find(line, target, 1, true) == 1 then
+			return n + 1
+		end
+	end
+	return 1
+end
+
+local function fillTraceSkeleton(wt: string, skel: string): string
+	local claimIds: { string } = {}
+	local sourceFiles: { string } = {}
+	local section = ""
+	local out: { string } = {}
+	for line in string.gmatch(skel .. "\n", "([^\n]*)\n") do
+		if string.sub(line, 1, 9) == "## Claims" then
+			section = "claims"
+		elseif string.sub(line, 1, 15) == "## Source files" then
+			section = "sources"
+		elseif string.sub(line, 1, 2) == "##" then
+			section = ""
+		end
+		if section == "sources" and string.sub(line, 1, 1) == "|" then
+			local file = string.match(line, "^|%s*([^|%s]+)%s*|")
+			if file and file ~= "file" and not string.match(file, "^%-+$") then
+				table.insert(sourceFiles, file)
+			end
+		end
+	end
+	local firstSrc = sourceFiles[1]
+	section = ""
+	for line in string.gmatch(skel .. "\n", "([^\n]*)\n") do
+		if string.sub(line, 1, 9) == "## Claims" then
+			section = "claims"
+			table.insert(out, line)
+		elseif string.sub(line, 1, 15) == "## Source files" then
+			section = "sources"
+			table.insert(out, line)
+		elseif string.sub(line, 1, 2) == "##" then
+			section = ""
+			table.insert(out, line)
+		elseif section == "claims" and string.sub(line, 1, 1) == "|" then
+			local rawClaim = string.match(line, "^|%s*([^|]+)%s*|")
+			local cid = rawClaim and string.match(rawClaim, "^([fdc]%d+:[PSAC]+%d+)")
+			if cid and rawClaim then
+				local issueId = string.match(cid, "^([fdc]%d+):") :: string
+				table.insert(claimIds, cid)
+				local dLine = docLineFor(wt, issueId, cid)
+				local checkRel = `.trackers/pickman/issues/active/{issueId}/check.sh`
+				local tLine = firstCheckLine(wt, checkRel)
+				local codeCell = if firstSrc then `{firstSrc}:1` else "none"
+				table.insert(
+					out,
+					`| {string.gsub(rawClaim, "%s+$", "")} | .trackers/pickman/issues/active/{issueId}/{issueId}.md:{dLine} | {checkRel}:{tLine} | {codeCell} |`
+				)
+			else
+				table.insert(out, line)
+			end
+		elseif section == "sources" and string.sub(line, 1, 1) == "|" then
+			local file = string.match(line, "^|%s*([^|%s]+)%s*|")
+			if file and file ~= "file" and not string.match(file, "^%-+$") then
+				table.insert(out, `| {file} | {table.concat(claimIds, ", ")} |`)
+			else
+				table.insert(out, line)
+			end
+		else
+			table.insert(out, line)
+		end
+	end
+	if #out > 0 and out[#out] == "" then
+		table.remove(out, #out)
+	end
+	return table.concat(out, "\n") .. "\n"
 end
 
 local function commitFinalAndTrace(
@@ -158,7 +256,7 @@ local function commitFinalAndTrace(
 	local skel = must(trackerfix.tr(f, wt, tArgs, env), "trace skeleton")
 	local pad = string.format("%03d", roundNum)
 	local rDir = `.trackers/pickman/rafts/active/{raftId}`
-	fs.writeFile(`{wt}/{rDir}/trace-{pad}.md`, skel)
+	fs.writeFile(`{wt}/{rDir}/trace-{pad}.md`, fillTraceSkeleton(wt, skel))
 	fs.writeFile(`{wt}/{rDir}/final-review-{pad}.md`, `# Final Review {pad}\n\nVerdict: approve\n`)
 	must(
 		trackerfix.tr(
@@ -280,6 +378,7 @@ return t.spec("c0248 stacked delivery lifecycle", function(it)
 			must(trackerfix.tr(f, wt, { "start", "R0020" }, env), "start R0020 l2")
 			writeAndCommit(wt, "pickman/src/c50.txt", "50\n", "c50")
 			must(trackerfix.tr(f, wt, { "finish", "c0050" }, env), "finish c0050")
+			local c50Sha = (string.gsub(fixture.git(wt, { "rev-parse", "HEAD" }), "%s+$", ""))
 
 			-- done refuses incomplete risky top layer
 			commitFinalAndTrace(f, wt, "R0020", nil, 1, env)
@@ -288,10 +387,11 @@ return t.spec("c0248 stacked delivery lifecycle", function(it)
 			t.expect(string.find(badTop.stderr .. badTop.stdout, "c0050 is not complete", 1, true) ~= nil)
 				.toBe(true)
 
-			-- Review top layer, move main, restack (patch unchanged), done lands with no new review
-			commitLayerReview(f, wt, "c0050", env)
+			-- Review top layer, move main, restack (patch unchanged), refresh trace commit, done lands with no new review
+			commitLayerReview(f, wt, "c0050", env, c50Sha)
 			trackerfix.elsewhere(f, { ["pickman/src/moved.txt"] = "m\n" }, "main moves")
 			must(trackerfix.tr(f, wt, { "restack", "R0020" }, env), "restack R0020")
+			commitFinalAndTrace(f, wt, "R0020", nil, 1, env)
 			must(trackerfix.tr(f, wt, { "done", "R0020", "--direct" }, env), "done R0020")
 			t.expect(fs.isFile(`{f.main}/.trackers/pickman/rafts/done/R0020/R0020.md`)).toBe(true)
 		end
@@ -382,9 +482,12 @@ return t.spec("c0248 stacked delivery lifecycle", function(it)
 
 			-- Second landing merges unrebased tip with final-review-002 and trace-002
 			commitFinalAndTrace(f, wt, "R0010", nil, 2, env)
+			local l3FinalTip = (string.gsub(fixture.git(wt, { "rev-parse", "HEAD" }), "%s+$", ""))
 			must(trackerfix.tr(f, wt, { "done", "R0010", "--direct" }, env), "done R0010 final")
 			local parents = fixture.git(f.main, { "show", "-s", "--format=%P", "origin/main" })
-			t.expect(string.find(parents, l3Tip, 1, true) ~= nil).toBe(true)
+			t.expect(string.find(parents, l3FinalTip, 1, true) ~= nil).toBe(true)
+			local anc = fixture.exec(f.main, "git", { "merge-base", "--is-ancestor", l3Tip, l3FinalTip })
+			t.expect(anc.ok).toBe(true)
 			t.expect(fs.isFile(`{f.main}/.trackers/pickman/rafts/done/R0010/R0010.md`)).toBe(true)
 		end
 	)

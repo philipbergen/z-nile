@@ -137,7 +137,9 @@ local function snapshot(): { [string]: string }
 	return out
 end
 local function withoutStatus(text: string): string
-	return (string.gsub(text, "\nstatus: [^\n]*", "\nstatus: X"))
+	local stripped = (string.gsub(text, "\nstatus: [^\n]*", "\nstatus: X"))
+	-- c0248 override: ready adds layers: reviewed and stop keeps it.
+	return (string.gsub(stripped, "\nlayers: reviewed", ""))
 end
 
 return t.spec("tracker stop", function(it)
@@ -337,19 +339,20 @@ return t.spec("tracker stop", function(it)
 		t.expect(tip()).toBe(before)
 	end)
 
-	it("stop refuses a raft with a member already in done/", function()
-		-- a broken state, made by hand: c0020 finished while its raft is still readied
-		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
+	it("stop of a raft with a member already in done/ leaves it landed and gives back the rest", function()
+		-- c0248 override: after an early landing, c0020 stays in done/ and R0010 + c0010 return to backlog.
 		git(main, { "mv", ".trackers/pickman/issues/active/c0020", ".trackers/pickman/issues/done/c0020" })
 		git(main, { "commit", "-q", "-m", "c0020 done by hand" })
 		git(main, { "push", "-q", "origin", "HEAD:main" })
-		local before = tip()
-		local r = tr(main, { "stop", "R0010" })
-		t.expect(r.ok).toBe(false)
-		t.expect(has(r.stderr, "c0020")).toBe(true)
-		t.expect(tip()).toBe(before)
-		git(main, { "revert", "--no-edit", "HEAD" })
-		git(main, { "push", "-q", "origin", "HEAD:main" })
+		local out = trOk(main, { "stop", "R0010" })
+		t.expect(has(out, "c0010")).toBe(true)
+		t.expect(has(out, "c0020")).toBe(false)
+		t.expect(onOrigin(".trackers/pickman/issues/done/c0020/c0020.md") ~= nil).toBe(true)
+		t.expect(onOrigin(".trackers/pickman/issues/c0010/c0010.md") ~= nil).toBe(true)
+		t.expect(onOrigin(".trackers/pickman/rafts/R0010/R0010.md") ~= nil).toBe(true)
+		-- restore active state so the remaining fixture case starts cleanly
+		git(main, { "reset", "-q", "--hard", "HEAD~2" })
+		git(main, { "push", "-q", "--force-with-lease", "origin", "HEAD:main" })
 	end)
 
 	it("stop gives back a raft claimed by the legacy start, without moving it", function()

@@ -174,7 +174,7 @@ Workers run with a bot credential that can push branches and open PRs but cannot
 | remote runtimes (`claude-cloud`, `grok-bot`, `cursor-app`) | c0142 | captured |
 | nightly dream: `./zn dream`, `./zn dream schedule` | f0533 | exists |
 | `agy`, `kimi` and `deepseek` as CLIs | c0175 | captured |
-| a raft delivered as a stacked PR set, one layer per issue, each finished before the next | c0248 | designed |
+| a raft delivered as a stacked PR set, one layer per issue, each finished before the next | c0248 | exists |
 | `rank`, `./zn rank`, `./zn next`, lost first | c0249 | captured |
 | `blocked`, `escalation.md`, `./zn resolve` | c0250 | designed |
 | cross-model review pool, same-family fallback | c0251 | captured |
@@ -199,11 +199,11 @@ Workers run with a bot credential that can push branches and open PRs but cannot
 | commands refuse a review off the review models | c0306 | designed |
 | metrics show cost per model | c0307 | captured |
 
-c0248 to c0254 stay one raft, delivered as one stack in that order, and it starts only when every outside dependency of its members is done: c0256, c0257, c0260, c0263, c0283, c0305, c0306 and the heartbeat tickets c0265, c0274, c0275 and c0277, and c0325. The other worker tickets (c0262, c0280, c0282, c0284, c0307, c0276) are designed one at a time with the user and then rafted; c0264 is this README chore. c0258 (a capture lands with `./zn land`, which should print usage on `--help` and retry cheaply when `main` moves) is separate.
+c0248 lands in its single-ticket chore raft `R0352` on the Go engine (`z-nile/go/`). The other worker tickets (c0262, c0280, c0282, c0284, c0307, c0276) are designed one at a time with the user and then rafted; c0264 is this README chore. c0258 (a capture lands with `./zn land`, which should print usage on `--help` and retry cheaply when `main` moves) is separate.
 
 ### Stacked delivery
-A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branch and a draft PR on the layer below), in the raft's Order, `./zn finish` makes a layer one commit, `./zn restack` brings the stack onto a moved `main`, and `./zn done` lands it with one bind after the final review and the affected gate. A one-issue raft is a stack of one. *exists*
-- Each ticket is worked to completion before the next is picked up, by the same worker, so its context carries over: a layer is complete when it is built, reviewed and green on top of the layer below (its full-force review is c0262's), and the stack lands with one full gate on its top. A blocked layer stops the layers above it, not the ones below. *designed* (c0248)
+A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branch and a draft PR on the layer below), in the raft's Order, `./zn finish` makes a layer one commit, `./zn restack` brings the stack onto a moved `main`, and `./zn done` lands it with one `--no-ff` bind after its final review and affected gate. A one-issue raft is a stack of one. *exists* (c0248)
+- Each ticket is worked to completion before the next is picked up, by one worker in order, so its context carries over: on a raft readied with `layers: reviewed`, a layer is complete when it is finished, green, and—when its ticket is `risk: risky`—its newest `review-NNN.md` in its issue's folder is settled and current for the finish commit or its patch (`easy`/`normal` layers are reviewed by the landing's final review). A blocked layer stops the layers above it, not the ones below: `./zn done <R> --through <issue>` lands the green prefix with one bind (its own `final-review-NNN.md` and `trace-NNN.md`), keeps the raft in `active/`, and judges the lowest remaining layer against its fork with `main`. *exists* (c0248)
 
 ## The five parts
 - **The tracker.** `./zn` at the repository root runs the engine, the `zn` program in `z-nile/go/` (Go; `./zn` builds it into `.cache/bin/zn` when its sources changed). Each project keeps its issues and rafts in its own root, `.trackers/<project>/` (z-nile's in `.trackers/z-nile/`), listed in `z-nile/projects.toml`. A repository may optionally register at most one catch-all root project (`root = ".trackers/__root__"`, derived `home = "."`, never named `z-nile`) to own repository-root files outside other registered homes, with root `skills/` and `tests/`; this repository registers none. One counter, `.trackers/next`, numbers every project. The rules are in the zz-rules skill.

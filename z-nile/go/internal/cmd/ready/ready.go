@@ -308,6 +308,10 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			if rerr != nil {
 				return nil, rerr
 			}
+			rdoc, rerr = stateutil.WithFront(rdoc, "layers", "reviewed")
+			if rerr != nil {
+				return nil, rerr
+			}
 			if isLight {
 				rdoc, rerr = stateutil.WithFront(rdoc, "light", "true")
 				if rerr != nil {
@@ -400,6 +404,9 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 	}
 	ids := make([]string, 0, len(members))
 	for _, m := range members {
+		if m.State == store.StateDone {
+			continue
+		}
 		ids = append(ids, m.ID)
 	}
 
@@ -510,6 +517,9 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		if rTitle == "" {
 			rTitle = raft.Slug
 		}
+		edits := map[string]map[string]string{
+			raft.ID: {"layers": "reviewed"},
+		}
 		_, moveErr := deliveryutil.MoveOnOrigin(
 			ctx, e, all, store.StateActive, claim,
 			fmt.Sprintf("tracker: ready %s %s%s", raft.ID, rTitle, trailers),
@@ -520,7 +530,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 				return ""
 			},
 			recordRefusal,
-			nil,
+			edits,
 			stateutil.GuardOptions(nil),
 		)
 		if moveErr != nil {
@@ -614,6 +624,15 @@ func readyOnMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker
 	baseIssues, err := deliveryutil.OrderedMembers(e.RepoRoot, tracker, *base)
 	if err != nil {
 		return nil, err
+	}
+	landedBase := make([]string, 0)
+	for _, b := range baseIssues {
+		if b.State == store.StateDone {
+			landedBase = append(landedBase, b.ID)
+		}
+	}
+	if len(landedBase) > 0 {
+		return nil, stateutil.CLIFailf("--on %s: %s is partly landed (%s): wait for %s to finish landing before building on it", onID, onID, strings.Join(landedBase, ", "), onID)
 	}
 	inBase := make(map[string]bool, len(baseIssues))
 	for _, b := range baseIssues {

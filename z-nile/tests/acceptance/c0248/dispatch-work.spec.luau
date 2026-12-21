@@ -85,10 +85,58 @@ local function writeAndCommit(dir: string, rel: string, text: string, msg: strin
 	fixture.git(dir, { "commit", "-q", "-m", msg })
 end
 
+local MODELS = [[
+[dispatch]
+stall_seconds = 120
+tool_seconds = 240
+
+[rounds]
+design = { easy = 1, normal = 2, risky = 3 }
+code = { easy = 1, normal = 2, risky = 3 }
+
+[roles.design]
+model = "claude-opus-5-5"
+cli = "claude"
+runtime = "claude-cli"
+rank = 3
+max_tokens = 5000
+effort = "high"
+fallbacks = []
+
+[roles.design-challenge]
+model = "claude-opus-5-5"
+cli = "claude"
+runtime = "claude-cli"
+rank = 4
+max_tokens = 5000
+effort = "xhigh"
+fallbacks = []
+
+[roles.raft]
+model = "claude-opus-5-5"
+cli = "claude"
+runtime = "claude-cli"
+rank = 4
+max_tokens = 5000
+effort = "xhigh"
+fallbacks = []
+
+[roles.final-review]
+model = "claude-opus-5-5"
+cli = "claude"
+runtime = "claude-cli"
+rank = 4
+max_tokens = 5000
+effort = "high"
+fallbacks = []
+]]
+
 local function fakeEnv(h: fakecli.Harness): { [string]: string }
 	return {
 		FAKE_DIR = h.fakes,
 		PATH = `{h.bin}:/usr/bin:/bin`,
+		ZN_AGENT_TOKEN_FILE = h.token,
+		GH_TOKEN = "the-users-token",
 	}
 end
 
@@ -97,6 +145,7 @@ return t.spec("c0248 dispatched reviews and work next", function(it)
 		"AC10: dispatched code review files stamped review in risky issue folder, refuses unfinished or non-risky, and allows next round after settled change",
 		function()
 			local h = fakecli.new("c0248-dispatch-review", {
+				[".models.toml"] = MODELS,
 				[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc(
 					"R0010",
 					"disp-stack",
@@ -188,6 +237,7 @@ return t.spec("c0248 dispatched reviews and work next", function(it)
 		"AC10: dispatched final review with --through files final-review-NNN.md and trace-NNN.md per landing",
 		function()
 			local h = fakecli.new("c0248-dispatch-final", {
+				[".models.toml"] = MODELS,
 				[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc(
 					"R0010",
 					"final-stack",

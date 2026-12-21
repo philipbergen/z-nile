@@ -271,9 +271,9 @@ return t.spec("f0472 salvage guards and rollback", function(it)
 			t.expect(has(r.stderr, "R0051/2/c0012")).toBe(true)
 			t.expect(has(r.stderr, "pickman/src/shared.luau")).toBe(true)
 
-			-- layer 1 stayed finished and pushed; layer 2 branch does not exist; worktree is clean
+			-- layer 1 stayed complete and pushed; layer 2 branch does not exist; worktree is clean
 			local stacked = ok51({ "stack", "R0051" })
-			t.expect(has(stacked, "1 R0051/1/c0010 c0010 finished ")).toBe(true)
+			t.expect(has(stacked, "1 R0051/1/c0010 c0010 complete ")).toBe(true)
 			t.expect(has(stacked, "2 R0051/2/c0012 c0012 missing ")).toBe(true)
 			t.expect(git(wt51, { "branch", "--list", "R0051/2/c0012" })).toBe("")
 			t.expect(git(wt51, { "status", "--porcelain" })).toBe("")
@@ -293,9 +293,9 @@ return t.spec("f0472 salvage guards and rollback", function(it)
 		t.expect(has(r.stderr, "c0012")).toBe(true)
 		t.expect(has(r.stderr, "check.sh failed")).toBe(true)
 
-		-- layer 1 stayed finished and pushed; layer 2 was rolled back cleanly
+		-- layer 1 stayed complete and pushed; layer 2 was rolled back cleanly
 		local stacked = ok51({ "stack", "R0051" })
-		t.expect(has(stacked, "1 R0051/1/c0010 c0010 finished ")).toBe(true)
+		t.expect(has(stacked, "1 R0051/1/c0010 c0010 complete ")).toBe(true)
 		t.expect(has(stacked, "2 R0051/2/c0012 c0012 missing ")).toBe(true)
 		t.expect(git(wt51, { "branch", "--list", "R0051/2/c0012" })).toBe("")
 		t.expect(git(wt51, { "status", "--porcelain" })).toBe("")

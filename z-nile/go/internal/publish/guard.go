@@ -459,7 +459,7 @@ func ValidateExistingEdit(id, existing, content string) error {
 	return nil
 }
 
-// ValidateMovedEdit validates that a moved item document is not closed and changes only its status: line.
+// ValidateMovedEdit validates that a moved item document is not closed and changes only its status: line (or adds layers: reviewed for a raft).
 func ValidateMovedEdit(id, old, content string) error {
 	if isClosedDoc(old) {
 		return fmt.Errorf("%s is closed on origin/main: a closed issue's document is never published again", id)
@@ -469,10 +469,27 @@ func ValidateMovedEdit(id, old, content string) error {
 	}
 	before, okB := withoutStatus(old)
 	after, okA := withoutStatus(content)
-	if !okB || !okA || before != after {
+	if !okB || !okA {
 		return errors.New("a moved document may only change its status: line")
 	}
-	return nil
+	if before == after {
+		return nil
+	}
+	if store.IsRaftID(id) {
+		af, aerr := frontmatter.Parse(after)
+		bf, berr := frontmatter.Parse(before)
+		if aerr == nil && berr == nil {
+			if _, had := bf.Get("layers"); !had {
+				if val, has := af.Get("layers"); has && val == "reviewed" {
+					af.Delete("layers")
+					if af.Format() == before {
+						return nil
+					}
+				}
+			}
+		}
+	}
+	return errors.New("a moved document may only change its status: line")
 }
 
 // ValidateChanges enforces all tracker-only path, move, counter, edit, and fail-closed metadata guards.

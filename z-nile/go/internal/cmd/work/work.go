@@ -18,12 +18,14 @@ import (
 
 // LayerFact is one layer branch of a raft.
 type LayerFact struct {
-	Position  int
-	Issue     string
-	Name      string
-	Commits   int
-	OnlyStart bool // the layer's only commit is `tracker: start`
-	Finished  bool
+	Position     int
+	Issue        string
+	Name         string
+	Commits      int
+	OnlyStart    bool // the layer's only commit is `tracker: start`
+	Finished     bool
+	Landed       bool
+	ReviewReason string // non-empty when a finished risky layer on a marked raft needs review
 }
 
 // RestackStop is a restack stopped in the raft's worktree: on a conflict, or (Red) on a layer whose check is red.
@@ -58,6 +60,8 @@ type RaftFact struct {
 	FinalReview string
 	Trace       bool
 	TraceOK     bool
+	TraceName   string
+	Marked      bool
 	Block       *string // "" when ready would accept, else why it would not
 	Root        string  // the project's tracker root, "" when the reader has not placed it
 
@@ -551,6 +555,9 @@ func forLayer(r RaftFact, issue string, layer *LayerFact) (Decision, bool) {
 		return of(r, "wait", fmt.Sprintf("%[1]s waits for the person before coding %[2]s: ./zn approve %[2]s from anywhere in the checkout (%[3]s); ./zn guesses %[1]s lists what to review. Tell the person, then ask again with no raft.", r.ID, issue, r.PreCodeUnapproved[issue]), issue, layer)
 	}
 	_, unapproved := r.PreCodeUnapproved[issue]
+	if layer != nil && layer.Landed {
+		return Decision{}, false
+	}
 	if layer == nil {
 		if unapproved {
 			return preCode(), true
@@ -566,6 +573,9 @@ func forLayer(r RaftFact, issue string, layer *LayerFact) (Decision, bool) {
 		}
 		return of(r, "finish", fmt.Sprintf("Run ./zn finish %s. If the check is red, fix the code and run finish again. The same check failing after a real second attempt is blocked: write questions.md, commit it, ./zn stop %s, and ask again.", issue, r.ID), issue, layer), true
 	}
+	if r.Marked && layer.ReviewReason != "" {
+		return of(r, "review", fmt.Sprintf("Run the per-layer code review for %s (%s) before starting the next layer: %s", issue, layer.Name, layer.ReviewReason), issue, layer), true
+	}
 	if cr, ok := r.CodeRework[issue]; ok {
 		return of(r, "rework", fmt.Sprintf("%[1]s has open code rework on %[2]s: %[3]s. Change the code, run ./zn finish %[1]s, then ./zn restack %[4]s, and ask again.", issue, layer.Name, cr.Summary, r.ID), issue, layer), true
 	}
@@ -574,11 +584,15 @@ func forLayer(r RaftFact, issue string, layer *LayerFact) (Decision, bool) {
 
 // forBuiltRaft returns the next action of an active raft whose every layer is finished.
 func forBuiltRaft(r RaftFact) Decision {
+	traceFile := r.TraceName
+	if traceFile == "" {
+		traceFile = "trace.md"
+	}
 	if !r.Stacked {
 		return of(r, "restack", fmt.Sprintf("Run ./zn restack %s, then ask again.", r.ID), "", nil)
 	}
 	if !r.Trace {
-		return of(r, "trace", fmt.Sprintf("Append and commit the final Verification log entries (zz-execute Phase 5 step 1), then run ./zn trace %[1]s and commit that skeleton as trace.md in %[1]s's folder, then ask again.", r.ID), "", nil)
+		return of(r, "trace", fmt.Sprintf("Append and commit the final Verification log entries (zz-execute Phase 5 step 1), then run ./zn trace %[1]s and commit that skeleton as %[2]s in %[1]s's folder, then ask again.", r.ID, traceFile), "", nil)
 	}
 	brief := dispatch.FinalBrief(r.ID) + lapsed(r)
 	review, refute := roundFile("final-review", r.FinalRound), roundFile("final-refute", r.FinalRound)
@@ -593,12 +607,12 @@ func forBuiltRaft(r RaftFact) Decision {
 		}
 		return of(r, "final-review", note+" Do not guess a ruling under ./zn dispatch; otherwise answer an open ruling with a recorded guess (./zn guess).", "", nil)
 	case "due":
-		return of(r, "final-review", fmt.Sprintf("Run final review round %d%s (zz-execute Phase 5); it refills trace.md. %s%s", r.FinalRound+1, ofAtMost(r.FinalMax), dispatch.LaterRule(review, refute), brief), "", nil)
+		return of(r, "final-review", fmt.Sprintf("Run final review round %d%s (zz-execute Phase 5); it refills %s. %s%s", r.FinalRound+1, ofAtMost(r.FinalMax), traceFile, dispatch.LaterRule(review, refute), brief), "", nil)
 	default:
-		return of(r, "final-review", "Run the final review (zz-execute Phase 5). It fills trace.md and writes final-review-NNN.md. Then ask again."+brief, "", nil)
+		return of(r, "final-review", fmt.Sprintf("Run the final review (zz-execute Phase 5). It fills %s and writes final-review-NNN.md. Then ask again.%s", traceFile, brief), "", nil)
 	}
 	if !r.TraceOK {
-		return of(r, "trace", fmt.Sprintf("./zn trace %s --check does not pass. Fix trace.md, then ask again.", r.ID), "", nil)
+		return of(r, "trace", fmt.Sprintf("./zn trace %s --check does not pass. Fix %s, then ask again.", r.ID, traceFile), "", nil)
 	}
 	onUnlanded := r.On != "" && !r.OnLanded
 	if !onUnlanded && r.Staged != nil && !*r.Staged && (len(r.Unapproved) > 0 || r.Dispatched) {

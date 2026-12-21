@@ -246,53 +246,64 @@ func StartLayer(ctx context.Context, env guardutil.Env, tracker *store.Tracker, 
 	if berr != nil {
 		return store.Item{}, 0, "", "", "", stateutil.CLIFail(berr.Error())
 	}
+	mainSHA, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
 	curOut, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "branch", "--show-current")
 	if cur, ok := guardutil.ParseLayer(strings.TrimSpace(curOut)); ok && cur.Raft == raft.ID {
-		if _, exists := have[cur.Position]; exists {
-			below := baseTip
-			if cur.Position > 1 {
-				if prev, okPrev := have[cur.Position-1]; okPrev {
-					below, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, prev)
-				} else {
-					below = ""
+		if _, exists := have[cur.Position]; exists && cur.Position >= 1 && cur.Position <= len(issues) {
+			if !guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, cur.Issue) {
+				below, pb, bErr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, cur.Position, mainSHA)
+				if bErr == nil && below != "" && !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, cur, below) {
+					iss, gerr := tracker.Get(cur.Issue)
+					if gerr != nil {
+						return store.Item{}, 0, "", "", "", stateutil.EngineErr(gerr)
+					}
+					return *iss, cur.Position, cur.Name, "", pb, nil
 				}
-			}
-			if below != "" && !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, cur, below) {
-				iss, gerr := tracker.Get(cur.Issue)
-				if gerr != nil {
-					return store.Item{}, 0, "", "", "", stateutil.EngineErr(gerr)
-				}
-				pb := basePR
-				if cur.Position > 1 {
-					pb = guardutil.Branch(raft.ID, cur.Position-1, issues[cur.Position-2].ID)
-				}
-				return *iss, cur.Position, cur.Name, "", pb, nil
 			}
 		}
 	}
 	for idx, iss := range issues {
 		i := idx + 1
+		if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, iss.ID) {
+			continue
+		}
 		if _, exists := have[i]; exists {
 			continue
 		}
 		if i > 1 {
+			prevIss := issues[i-2]
+			if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, prevIss.ID) {
+				baseTip, basePR, bErr := guardutil.RaftBase(ctx, e.RepoRoot, e.Environ, tracker, raft.ID)
+				if bErr != nil {
+					return store.Item{}, 0, "", "", "", stateutil.CLIFail(bErr.Error())
+				}
+				if basePR != "main" {
+					return iss, i, guardutil.Branch(raft.ID, i, iss.ID), baseTip, basePR, nil
+				}
+				st := ""
+				if _, okOM := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main"); okOM {
+					st = "origin/main"
+				} else if _, okM := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "main"); okM {
+					st = "main"
+				} else {
+					st = mainSHA
+				}
+				return iss, i, guardutil.Branch(raft.ID, i, iss.ID), st, "main", nil
+			}
 			below, okBelow := have[i-1]
 			if !okBelow {
 				return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s is missing layer %d", raft.ID, i-1)
 			}
-			if tip, okT := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, below); !okT || tip == "" {
+			belowTip, okT := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, below)
+			if !okT || belowTip == "" {
 				return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s has no tip", below.Name)
 			}
-			belowBase := baseTip
-			if i > 2 {
-				if prev, okPrev := have[i-2]; okPrev {
-					belowBase, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, prev)
-				} else {
-					belowBase = ""
-				}
-			}
-			if belowBase == "" || !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, below, belowBase) {
+			belowBase, _, bbErr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, i-1, mainSHA)
+			if bbErr != nil || belowBase == "" {
 				return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s is not finished: ./zn finish %s", below.Issue, below.Issue)
+			}
+			if why := guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, raft, prevIss, below, belowBase, belowTip); why != "" {
+				return store.Item{}, 0, "", "", "", stateutil.CLIFail(why)
 			}
 			st := below.Name
 			if _, okRem := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/"+below.Name); okRem {
@@ -372,8 +383,13 @@ func LatestReview(dir string, raft store.Item) (reviewPrefix, refutePrefix strin
 
 // ReviewVerdict reads the Verdict word from raft's latest final-review-NNN.md, or "" when missing.
 func ReviewVerdict(dir string, raft store.Item) string {
+	return ReviewVerdictSince(dir, raft, 1)
+}
+
+// ReviewVerdictSince reads the Verdict word from raft's latest final-review-NNN.md with round >= minRound, or "".
+func ReviewVerdictSince(dir string, raft store.Item, minRound int) string {
 	revPrefix, _, latest := LatestReview(dir, raft)
-	if latest == 0 {
+	if latest == 0 || latest < minRound {
 		return ""
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(raft.Dir), fmt.Sprintf("%s-%03d.md", revPrefix, latest)))
@@ -530,9 +546,6 @@ func RestackHint(raftID string) string {
 // RebaseUpstream computes the upstream commit for git rebase --onto <newLower> <upstream> <layer>, or "" for merge-base.
 func RebaseUpstream(issue, raftID, tipSubject, tipParent string, parentInLower bool, rows []CommitRow) string {
 	finishPrefix := issue + ": "
-	if strings.HasPrefix(tipSubject, finishPrefix) && !parentInLower {
-		return tipParent
-	}
 	mark := "tracker: start " + raftID
 	for _, row := range rows {
 		if strings.HasPrefix(row.Subject, finishPrefix) {
@@ -541,6 +554,9 @@ func RebaseUpstream(issue, raftID, tipSubject, tipParent string, parentInLower b
 		if strings.HasPrefix(row.Subject, mark) {
 			return row.Parent
 		}
+	}
+	if strings.HasPrefix(tipSubject, finishPrefix) && !parentInLower {
+		return tipParent
 	}
 	return ""
 }

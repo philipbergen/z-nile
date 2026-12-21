@@ -500,6 +500,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		if headOut, _, hCode, herr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD"); herr == nil && hCode == 0 {
 			deliveryutil.NotePushed(ctx, e, branch, strings.TrimSpace(headOut))
 		}
+		deliveryutil.RefreshPRBodies(ctx, e, tracker, *raft)
 	}
 
 	emitter := deliveryutil.DefaultEmitter()

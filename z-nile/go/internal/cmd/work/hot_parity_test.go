@@ -90,9 +90,11 @@ func TestCollectHotParityWithCollect(t *testing.T) {
 	writeFile("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	writeFile("z-nile/templates/raft/check.sh", "#!/usr/bin/env bash\ncheck \"RC0: light\" true\n")
 
-	// 1. Active raft R0010 with member c0010.
-	writeFile(".trackers/z-nile/rafts/active/R0010/R0010.md", "---\nid: R0010\ntype: chore\ntitle: Active raft\nslug: active-raft\nissues: [c0010]\ndesign: ready\ncreated: 2026-12-18\nstatus: active\n---\n\n# R0010\n\n## Order & dependencies\n1. c0010\n")
+	// 1. Active raft R0010 with landed member c0009 (done/) and active member c0010 (F4).
+	writeFile(".trackers/z-nile/rafts/active/R0010/R0010.md", "---\nid: R0010\ntype: chore\ntitle: Active raft\nslug: active-raft\nlayers: reviewed\nissues: [c0009, c0010]\ndesign: ready\ncreated: 2026-12-18\nstatus: active\n---\n\n# R0010\n\n## Order & dependencies\n1. c0009\n2. c0010\n")
 	writeFile(".trackers/z-nile/rafts/active/R0010/check.sh", "#!/usr/bin/env bash\ncheck \"RC0\" true\n")
+	writeFile(".trackers/z-nile/issues/done/c0009/c0009.md", "---\nid: c0009\ntype: chore\ntitle: Landed member\nslug: landed-member\nraft: R0010\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-12-18\nidea: challenged\nrisk: easy\nsize: 10\nstatus: done\n---\n\n# c0009\n")
+	writeFile(".trackers/z-nile/issues/done/c0009/check.sh", "#!/usr/bin/env bash\ncheck \"AC1\" true\n")
 	writeFile(".trackers/z-nile/issues/active/c0010/c0010.md", "---\nid: c0010\ntype: chore\ntitle: Active member\nslug: active-member\nraft: R0010\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-12-18\nidea: challenged\nrisk: easy\nsize: 20\nstatus: active\n---\n\n# c0010\n")
 	writeFile(".trackers/z-nile/issues/active/c0010/check.sh", "#!/usr/bin/env bash\ncheck \"AC1\" true\n")
 
@@ -243,8 +245,21 @@ func TestCollectHotParityWithCollect(t *testing.T) {
 		return hotIn, coldIn
 	}
 
-	// Case A: default (pre_code_approval ON) — c0015 must have ReadyWhy != "", c0014.Mine == false, c0012.ReworkOpen != nil, c0013.ReworkOpen == nil, R0010 active!
+	// Case A: default (pre_code_approval ON) — c0015 must have ReadyWhy != "", c0014.Mine == false, c0012.ReworkOpen != nil, c0013.ReworkOpen == nil, R0010 active with c0009 Landed!
 	hotA, _ := compareHotVsCold("default", "")
+	foundC0009Landed := false
+	for _, rf := range hotA.Rafts {
+		if rf.ID == "R0010" {
+			for _, lf := range rf.Layers {
+				if lf.Issue == "c0009" && lf.Landed {
+					foundC0009Landed = true
+				}
+			}
+		}
+	}
+	if !foundC0009Landed {
+		t.Errorf("R0010 expected c0009 LayerFact.Landed == true in CollectHot (F4)")
+	}
 	var got12, got13, got14, got15 IssueFact
 	for _, it := range hotA.Issues {
 		switch it.ID {

@@ -397,6 +397,7 @@ func QueryWorkSummary(s *Snapshot, q WorkQuery) (WorkSummary, error) {
 			var levels []string
 			roundsProb := ""
 			for _, mid := range orderedIssues {
+				landed(mid)
 				mi := s.Items[mid]
 				if mi == nil || mi.Design != "ready" {
 					designReady = false

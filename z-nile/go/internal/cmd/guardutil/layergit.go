@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/completion"
 	"znile/internal/gitx"
 	"znile/internal/handoff"
 	"znile/internal/stageproof"
@@ -49,8 +50,11 @@ var (
 	commitLogRowRe   = regexp.MustCompile(`^([0-9a-fA-F]+)\t([^\t]*)\t(.*)$`)
 	firstHexRe       = regexp.MustCompile(`^([0-9a-fA-F]+)`)
 	postReviewRe     = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-[0-9]+\.md$`)
-	postIssueFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(approval|provenance|guesses|rework)\.md$`)
+	postTraceRe      = regexp.MustCompile(`^trace-[0-9]+\.md$`)
+	postIssueFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(?:(?:approval|provenance|guesses|rework|harvest)\.md|(?:review|refute)-[0-9]+\.md)$`)
 	postIssueDocRe   = regexp.MustCompile(`/issues/(?:active/)?([fdc][0-9]{4})/([fdc][0-9]{4})\.md$`)
+	issueRevNameRe   = regexp.MustCompile(`^review-([0-9]+)\.md$`)
+	roundDigitsRe    = regexp.MustCompile(`([0-9]+)\.md$`)
 )
 
 // BaseSubject returns the base commit subject for raftID readied --on on.
@@ -458,7 +462,7 @@ func IsPostFinishPath(path, raftID string) bool {
 	if idx := strings.Index(path, raftPrefix); idx >= 0 {
 		name := path[idx+len(raftPrefix):]
 		if !strings.Contains(name, "/") {
-			if name == "trace.md" || name == "spend.md" || name == "staged.md" || name == raftID+".md" || name == handoff.FileName || postReviewRe.MatchString(name) {
+			if name == "trace.md" || postTraceRe.MatchString(name) || name == "spend.md" || name == "staged.md" || name == raftID+".md" || name == handoff.FileName || postReviewRe.MatchString(name) {
 				return true
 			}
 		}
@@ -731,4 +735,326 @@ func FinishPatchID(ctx context.Context, dir string, env []string, raftID, issueI
 		return "", "", nil
 	}
 	return pid, sha, nil
+}
+
+// MainRef returns "origin/main" when present, else "main", else "".
+func MainRef(ctx context.Context, dir string, env []string) string {
+	if _, ok := SHAOf(ctx, dir, env, "origin/main"); ok {
+		return "origin/main"
+	}
+	if _, ok := SHAOf(ctx, dir, env, "main"); ok {
+		return "main"
+	}
+	return ""
+}
+
+// Landed reports whether issueID is under issues/done/<id>/<id>.md on origin/main (or main when no origin exists).
+func Landed(ctx context.Context, dir string, env []string, tracker *store.Tracker, issueID string) bool {
+	ref := MainRef(ctx, dir, env)
+	if ref == "" || tracker == nil {
+		return false
+	}
+	for _, root := range tracker.Roots() {
+		doc := fmt.Sprintf("%s/%s.md", store.DirFor(store.KindIssue, store.StateDone, issueID, root), issueID)
+		if _, _, code, err := cli.GitRun(ctx, dir, env, "cat-file", "-e", ref+":"+doc); err == nil && code == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// Marked reports whether raft carries `layers: reviewed` in its frontmatter on origin/main (or main when no origin exists).
+func Marked(ctx context.Context, dir string, env []string, raft store.Item) bool {
+	ref := MainRef(ctx, dir, env)
+	if ref == "" {
+		raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(raft.Doc)))
+		return err == nil && cli.LenientFront(string(raw))["layers"] == "reviewed"
+	}
+	for _, st := range []store.State{store.StateActive, store.StateDone, store.StateBacklog} {
+		doc := fmt.Sprintf("%s/%s.md", store.DirFor(store.KindRaft, st, raft.ID, raft.Root), raft.ID)
+		if out, _, code, err := cli.GitRun(ctx, dir, env, "show", ref+":"+doc); err == nil && code == 0 {
+			return cli.LenientFront(out)["layers"] == "reviewed"
+		}
+	}
+	return false
+}
+
+// Rounds returns sorted integer round numbers for files named <prefix>NNN.md in raftDir at ref (or worktree when ref == "").
+func Rounds(ctx context.Context, dir string, env []string, ref, raftDir, prefix string) []int {
+	var names []string
+	if ref != "" {
+		out, _, code, err := cli.GitRun(ctx, dir, env, "ls-tree", "--name-only", ref, raftDir+"/")
+		if err != nil || code != 0 {
+			return nil
+		}
+		for _, p := range strings.Split(out, "\n") {
+			if p != "" {
+				names = append(names, filepath.Base(p))
+			}
+		}
+	} else {
+		entries, err := os.ReadDir(filepath.Join(dir, filepath.FromSlash(raftDir)))
+		if err != nil {
+			return nil
+		}
+		for _, e := range entries {
+			if !e.IsDir() {
+				names = append(names, e.Name())
+			}
+		}
+	}
+	nums := make([]int, 0)
+	for _, name := range names {
+		rest, ok := strings.CutPrefix(name, prefix)
+		if !ok {
+			continue
+		}
+		m := roundDigitsRe.FindStringSubmatch(rest)
+		if m == nil || len(rest) != len(m[0]) {
+			continue
+		}
+		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+			nums = append(nums, n)
+		}
+	}
+	sort.Ints(nums)
+	return nums
+}
+
+// AboveLandingBase returns the fork commit below a layer whose predecessor already landed, or mainSHA if its base is not on main.
+func AboveLandingBase(ctx context.Context, dir string, env []string, tip, mainSHA, issueID, raftID string) (string, error) {
+	onto := mainSHA
+	if onto == "" {
+		var err error
+		onto, err = MainTip(ctx, dir, env)
+		if err != nil {
+			return "", err
+		}
+	}
+	if tip == "" {
+		return onto, nil
+	}
+	fork, err := MainFork(ctx, dir, env, tip, onto)
+	if err != nil {
+		return onto, err
+	}
+	raw, _, code, lerr := cli.GitRun(ctx, dir, env, "log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s", fork+".."+tip)
+	if lerr != nil || code != 0 {
+		return onto, nil
+	}
+	finishPrefix := issueID + ": "
+	startMark := "tracker: start " + raftID
+	ownBase := ""
+	for _, line := range strings.Split(raw, "\n") {
+		m := commitLogRowRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		subj := m[3]
+		if strings.HasPrefix(subj, finishPrefix) || strings.HasPrefix(subj, startMark) {
+			if pm := firstHexRe.FindStringSubmatch(m[2]); pm != nil {
+				ownBase = pm[1]
+			}
+			break
+		}
+	}
+	if ownBase == "" {
+		return onto, nil
+	}
+	if _, _, ac, aerr := cli.GitRun(ctx, dir, env, "merge-base", "--is-ancestor", ownBase, onto); aerr == nil && ac == 0 {
+		return ownBase, nil
+	}
+	return onto, nil
+}
+
+// BaseOf returns the base commit SHA and PR base branch name for the layer at 1-based pos.
+func BaseOf(ctx context.Context, dir string, env []string, tracker *store.Tracker, raftID string, pos int, issueID, tip, prevTip string, prevLanded bool, mainSHA string) (string, string, error) {
+	if pos <= 1 {
+		return LayerOneBase(ctx, dir, env, tracker, raftID, tip, mainSHA)
+	}
+	if prevLanded {
+		baseTip, prBase, err := RaftBase(ctx, dir, env, tracker, raftID)
+		if err != nil {
+			return "", "", err
+		}
+		if prBase != "main" {
+			return baseTip, prBase, nil
+		}
+		onto := mainSHA
+		if onto == "" {
+			onto = baseTip
+		}
+		if tip == "" {
+			return onto, "main", nil
+		}
+		b, berr := AboveLandingBase(ctx, dir, env, tip, onto, issueID, raftID)
+		return b, "main", berr
+	}
+	return prevTip, "", nil
+}
+
+// BaseFor computes the base commit SHA and PR base branch name for pos (1-based) using ordered issues and existing layers.
+func BaseFor(ctx context.Context, dir string, env []string, tracker *store.Tracker, raftID string, issues []store.Item, have map[int]Layer, pos int, mainSHA string) (string, string, error) {
+	if pos < 1 || pos > len(issues) {
+		return "", "", fmt.Errorf("%s has no issue at position %d", raftID, pos)
+	}
+	tip := ""
+	if cur, ok := have[pos]; ok {
+		tip, _ = LocalOrOriginTip(ctx, dir, env, cur)
+	}
+	if pos == 1 {
+		return BaseOf(ctx, dir, env, tracker, raftID, 1, issues[0].ID, tip, "", false, mainSHA)
+	}
+	prevIssue := issues[pos-2]
+	prevLanded := Landed(ctx, dir, env, tracker, prevIssue.ID)
+	prevTip := ""
+	prevName := Branch(raftID, pos-1, prevIssue.ID)
+	if prev, ok := have[pos-1]; ok {
+		prevTip, _ = LocalOrOriginTip(ctx, dir, env, prev)
+		prevName = prev.Name
+	}
+	b, pr, err := BaseOf(ctx, dir, env, tracker, raftID, pos, issues[pos-1].ID, tip, prevTip, prevLanded, mainSHA)
+	if err != nil {
+		return "", "", err
+	}
+	if !prevLanded {
+		pr = prevName
+	}
+	return b, pr, nil
+}
+
+// FinishStamp returns the finish commit SHA and stable patch-id for layer on base.
+func FinishStamp(ctx context.Context, dir string, env []string, tracker *store.Tracker, layer Layer, base, overrideTip string) (finishSHA, patchID string, ok bool) {
+	fsha, fin := LayerFinishSHA(ctx, dir, env, tracker, layer, base, overrideTip)
+	if !fin || fsha == "" {
+		return "", "", false
+	}
+	pid, _ := PatchID(ctx, dir, env, fsha)
+	return fsha, pid, true
+}
+
+// LatestIssueReview reads the highest review-NNN.md and matching refute-NNN.md in issueDir at ref (or worktree when ref == "").
+func LatestIssueReview(ctx context.Context, dir string, env []string, ref, issueDir string) (reviewName, reviewText, refuteName, refuteText string, num int) {
+	var names []string
+	if ref != "" {
+		out, _, code, err := cli.GitRun(ctx, dir, env, "ls-tree", "--name-only", ref, issueDir+"/")
+		if err == nil && code == 0 {
+			for _, p := range strings.Split(out, "\n") {
+				if p != "" {
+					names = append(names, filepath.Base(p))
+				}
+			}
+		}
+	} else {
+		if entries, err := os.ReadDir(filepath.Join(dir, filepath.FromSlash(issueDir))); err == nil {
+			for _, e := range entries {
+				if !e.IsDir() {
+					names = append(names, e.Name())
+				}
+			}
+		}
+	}
+	for _, name := range names {
+		if m := issueRevNameRe.FindStringSubmatch(name); m != nil {
+			if n, err := strconv.Atoi(m[1]); err == nil && n > num {
+				num = n
+				reviewName = name
+			}
+		}
+	}
+	if num == 0 {
+		return "", "", "", "", 0
+	}
+	refuteName = fmt.Sprintf("refute-%03d.md", num)
+	read := func(name string) string {
+		rel := issueDir + "/" + name
+		if ref != "" {
+			out, _, code, err := cli.GitRun(ctx, dir, env, "show", ref+":"+rel)
+			if err == nil && code == 0 {
+				return out
+			}
+			return ""
+		}
+		if raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel))); err == nil {
+			return string(raw)
+		}
+		return ""
+	}
+	return reviewName, read(reviewName), refuteName, read(refuteName), num
+}
+
+// IssueRiskOnMain returns issue's risk: frontmatter from origin/main (or main when no origin exists), or "".
+func IssueRiskOnMain(ctx context.Context, dir string, env []string, issue store.Item) string {
+	ref := MainRef(ctx, dir, env)
+	candidates := []string{
+		issue.Doc,
+		store.DirFor(store.KindIssue, store.StateActive, issue.ID, issue.Root) + "/" + issue.ID + ".md",
+		store.DirFor(store.KindIssue, store.StateDone, issue.ID, issue.Root) + "/" + issue.ID + ".md",
+		store.DirFor(store.KindIssue, store.StateBacklog, issue.ID, issue.Root) + "/" + issue.ID + ".md",
+	}
+	seen := make(map[string]bool, len(candidates))
+	for _, rel := range candidates {
+		if rel == "" || seen[rel] {
+			continue
+		}
+		seen[rel] = true
+		if out, _, code, err := cli.GitRun(ctx, dir, env, "show", ref+":"+rel); err == nil && code == 0 {
+			return cli.LenientFront(out)["risk"]
+		}
+	}
+	return ""
+}
+
+// CompleteReason returns "" when layer is complete (finished, and if risky on a marked raft, reviewed and current), else a refusal.
+func CompleteReason(ctx context.Context, dir string, env []string, tracker *store.Tracker, raft, issue store.Item, layer Layer, base, overrideTip string) string {
+	tip := overrideTip
+	if tip == "" {
+		tip, _ = LocalOrOriginTip(ctx, dir, env, layer)
+	}
+	finishSHA, patchID, ok := FinishStamp(ctx, dir, env, tracker, layer, base, tip)
+	if !ok {
+		return fmt.Sprintf("%s is not finished: ./zn finish %s", issue.ID, issue.ID)
+	}
+	if !Marked(ctx, dir, env, raft) {
+		return ""
+	}
+	issueDoc := ""
+	if tip != "" {
+		if out, _, code, err := cli.GitRun(ctx, dir, env, "show", tip+":"+issue.Doc); err == nil && code == 0 {
+			issueDoc = out
+		}
+	}
+	if issueDoc == "" {
+		if raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(issue.Doc))); err == nil {
+			issueDoc = string(raw)
+		}
+	}
+	// Fail closed: require per-layer review if either origin/main or the branch says risk: risky,
+	// while reading ## Open to the human rulings from the branch tip (F5).
+	risk := cli.LenientFront(issueDoc)["risk"]
+	if completion.RequiresReview(IssueRiskOnMain(ctx, dir, env, issue)) {
+		risk = "risky"
+	}
+	if !completion.RequiresReview(risk) {
+		return ""
+	}
+	revName, revText, refName, refText, _ := LatestIssueReview(ctx, dir, env, tip, issue.Dir)
+	why := completion.Layer(completion.LayerInput{
+		Risk:       risk,
+		FinishSHA:  finishSHA,
+		PatchID:    patchID,
+		Review:     revText,
+		Refute:     refText,
+		Doc:        issueDoc,
+		ReviewName: revName,
+		RefuteName: refName,
+		IsBacklog: func(id string) bool {
+			found, ferr := tracker.Find(id)
+			return ferr == nil && found != nil && found.Kind == store.KindIssue && found.State == store.StateBacklog
+		},
+	})
+	if why != "" {
+		return fmt.Sprintf("%s is not complete: %s", issue.ID, why)
+	}
+	return ""
 }

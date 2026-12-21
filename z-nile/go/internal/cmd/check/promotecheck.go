@@ -55,6 +55,25 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 		if merr != nil {
 			return stateutil.EngineErr(merr)
 		}
+		if raw := strings.TrimSpace(cli.EnvLookup(e.Environ, "ZN_BIND_MEMBERS")); raw != "" {
+			byID := make(map[string]store.Item, len(ms))
+			for _, m := range ms {
+				byID[m.ID] = m
+			}
+			filtered := make([]store.Item, 0)
+			for _, part := range strings.Split(raw, ",") {
+				id := strings.TrimSpace(part)
+				if id == "" {
+					continue
+				}
+				m, ok := byID[id]
+				if !ok {
+					return stateutil.CLIFailf("ZN_BIND_MEMBERS: %s is not a member of %s", id, raft.ID)
+				}
+				filtered = append(filtered, m)
+			}
+			ms = filtered
+		}
 		members = ms
 		lintMembers = make([]deliveryutil.CheckLintTarget, 0, len(ms))
 		for _, m := range ms {
@@ -103,9 +122,12 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 		}
 	}
 	fmt.Fprintf(e.Stdout, "=== %s: dry-run promotion of acceptance specs (type check + meta + spec-isolation)\n", raft.ID)
-	items, err := deliveryutil.PromotedItems(tracker, *raft)
-	if err != nil {
-		return stateutil.EngineErr(err)
+	items := members
+	if raft.Kind != store.KindRaft {
+		items, err = deliveryutil.PromotedItems(tracker, *raft)
+		if err != nil {
+			return stateutil.EngineErr(err)
+		}
 	}
 	copied, ok, checkErr := withPromotedCopies(ctx, e, tracker, *raft, items, func(specs []string) (bool, error) {
 		fmt.Fprintf(e.Stdout, "copied %d acceptance specs\n", len(specs))

@@ -219,7 +219,11 @@ return t.spec("c0248 layer review completion and stamping (CLI)", function(it)
 			t.expect(string.find(unans.stderr .. unans.stdout, "F1", 1, true) ~= nil).toBe(true)
 
 			-- 3. Fixed answer without consequences fails
-			writeFile(w1, `{issueDir1}/refute-001.md`, "- F1: fixed: patched it\n")
+			writeFile(
+				w1,
+				`{issueDir1}/refute-001.md`,
+				`Commit: {finish1}\nPatch: {patch1}\n- F1: fixed: patched it\n`
+			)
 			must(
 				zn(w1, { "commit", "-m", "c0010: refute-001 bad fixed", "--phase", "code-review" }),
 				"commit bad fixed"
@@ -230,7 +234,11 @@ return t.spec("c0248 layer review completion and stamping (CLI)", function(it)
 				.toBe(true)
 
 			-- 4. Deferred high fails
-			writeFile(w1, `{issueDir1}/refute-001.md`, "- F1: deferred c0020: later\n")
+			writeFile(
+				w1,
+				`{issueDir1}/refute-001.md`,
+				`Commit: {finish1}\nPatch: {patch1}\n- F1: deferred c0020: later\n`
+			)
 			must(
 				zn(w1, { "commit", "-m", "c0010: refute-001 bad defer", "--phase", "code-review" }),
 				"commit bad defer"
@@ -240,7 +248,11 @@ return t.spec("c0248 layer review completion and stamping (CLI)", function(it)
 			t.expect(string.find(badDefer.stderr .. badDefer.stdout, "high", 1, true) ~= nil).toBe(true)
 
 			-- 5. Refuted high without ruling fails; ruled only in raft doc still fails; ruled in issue doc passes
-			writeFile(w1, `{issueDir1}/refute-001.md`, "- F1: refuted: false alarm\n")
+			writeFile(
+				w1,
+				`{issueDir1}/refute-001.md`,
+				`Commit: {finish1}\nPatch: {patch1}\n- F1: refuted: false alarm\n`
+			)
 			must(
 				zn(w1, { "commit", "-m", "c0010: refute-001 refuted", "--phase", "code-review" }),
 				"commit refuted"

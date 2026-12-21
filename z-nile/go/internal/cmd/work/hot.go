@@ -221,7 +221,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			addDir(r.byID[rf.ID].dir)
 			for _, mid := range rf.Issues {
 				ma, ok := r.byID[mid]
-				if rf.Where == "done" && (!ok || ma.path == "") && rf.Root != "" {
+				if (rf.Where == "done" || (rf.Where == "active" && ma.state == "done")) && ma.path == "" && rf.Root != "" {
 					mdir := rf.Root + "/issues/done/" + mid
 					ma = at{path: mdir + "/" + mid + ".md", state: "done", dir: mdir}
 					r.byID[mid] = ma

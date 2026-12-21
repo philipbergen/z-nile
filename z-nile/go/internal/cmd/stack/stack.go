@@ -174,19 +174,14 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		have[l.Position] = l
 	}
 
-	below, _ := guardutil.SHAOf(ctx, dir, e.Environ, "origin/main")
-	if below == "" {
-		below, _ = guardutil.SHAOf(ctx, dir, e.Environ, "main")
-	}
-
-	rec := guardutil.ReadyRecordOf(ctx, dir, e.Environ, raftID)
+	mainSHA, _ := guardutil.MainTip(ctx, dir, e.Environ)
 	builtOn := ""
-	baseTip, basePr, rerr := guardutil.RaftBase(ctx, dir, e.Environ, tracker, raftID)
+	_, basePr, rerr := guardutil.RaftBase(ctx, dir, e.Environ, tracker, raftID)
 	if rerr != nil {
 		return fail(rerr.Error())
 	}
 	if basePr != "main" {
-		below = baseTip
+		rec := guardutil.ReadyRecordOf(ctx, dir, e.Environ, raftID)
 		onLayers := guardutil.LayersOf(ctx, dir, e.Environ, rec.On)
 		onName := "no layer"
 		if len(onLayers) > 0 {
@@ -197,13 +192,6 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 			optTag = " (optimistic tributary stack)"
 		}
 		builtOn = fmt.Sprintf("built on %s (%s)%s\n", rec.On, onName, optTag)
-	} else if l1, ok := have[1]; ok && below != "" {
-		tip1, _ := guardutil.LayerTip(ctx, dir, e.Environ, l1)
-		l1Base, _, l1Err := guardutil.LayerOneBase(ctx, dir, e.Environ, tracker, raftID, tip1, below)
-		if l1Err != nil {
-			return fail(l1Err.Error())
-		}
-		below = l1Base
 	}
 
 	rows := make([]guardutil.StackRow, 0, len(issues))
@@ -212,8 +200,9 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		name := guardutil.Branch(raftID, posNum, issue.ID)
 		state := "missing"
 		sha := "-"
+		isLanded := guardutil.Landed(ctx, dir, e.Environ, tracker, issue.ID)
 		if layer, ok := have[posNum]; ok {
-			tip, _ := guardutil.LayerTip(ctx, dir, e.Environ, layer)
+			tip, _ := guardutil.LocalOrOriginTip(ctx, dir, e.Environ, layer)
 			if tip != "" {
 				if len(tip) >= 12 {
 					sha = tip[:12]
@@ -221,14 +210,24 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 					sha = tip
 				}
 			}
-			if tip != "" && below != "" && guardutil.LayerFinished(ctx, dir, e.Environ, tracker, layer, below) {
-				state = "finished"
+			if isLanded {
+				state = "landed"
 			} else {
-				state = "claimed"
+				base, _, bErr := guardutil.BaseFor(ctx, dir, e.Environ, tracker, raftID, issues, have, posNum, mainSHA)
+				if bErr == nil && tip != "" && base != "" {
+					if guardutil.Marked(ctx, dir, e.Environ, *raft) && guardutil.CompleteReason(ctx, dir, e.Environ, tracker, *raft, issue, layer, base, tip) == "" {
+						state = "complete"
+					} else if guardutil.LayerFinished(ctx, dir, e.Environ, tracker, layer, base) {
+						state = "finished"
+					} else {
+						state = "claimed"
+					}
+				} else {
+					state = "claimed"
+				}
 			}
-			if tip != "" {
-				below = tip
-			}
+		} else if isLanded {
+			state = "landed"
 		}
 		rows = append(rows, guardutil.StackRow{
 			Position: posNum,

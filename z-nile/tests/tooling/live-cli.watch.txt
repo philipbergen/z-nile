@@ -84,6 +84,7 @@ z-nile/go/internal/cmd/deliverytest/deliverytest.go
 z-nile/go/internal/cmd/deliveryutil/bound.go
 z-nile/go/internal/cmd/deliveryutil/checkpaths.go
 z-nile/go/internal/cmd/deliveryutil/checks.go
+z-nile/go/internal/cmd/deliveryutil/derivedspend.go
 z-nile/go/internal/cmd/deliveryutil/donetree.go
 z-nile/go/internal/cmd/deliveryutil/exec.go
 z-nile/go/internal/cmd/deliveryutil/guesscheck.go
@@ -91,6 +92,7 @@ z-nile/go/internal/cmd/deliveryutil/layergit_ext.go
 z-nile/go/internal/cmd/deliveryutil/liveemit.go
 z-nile/go/internal/cmd/deliveryutil/mainguards.go
 z-nile/go/internal/cmd/deliveryutil/origin.go
+z-nile/go/internal/cmd/deliveryutil/prbody.go
 z-nile/go/internal/cmd/deliveryutil/promoted.go
 z-nile/go/internal/cmd/deliveryutil/publishguards.go
 z-nile/go/internal/cmd/deliveryutil/readycheck.go
@@ -295,6 +297,7 @@ z-nile/go/internal/cmd/work/workwalk.go
 z-nile/go/internal/cmd/worktree/prune.go
 z-nile/go/internal/cmd/worktree/worktree.go
 z-nile/go/internal/cmd/wrap/wrap.go
+z-nile/go/internal/completion/completion.go
 z-nile/go/internal/dispatch/chain.go
 z-nile/go/internal/dispatch/filing.go
 z-nile/go/internal/dispatch/prompt.go
