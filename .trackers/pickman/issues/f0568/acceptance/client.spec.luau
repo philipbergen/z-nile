@@ -106,6 +106,9 @@ local function makeClientWorld()
 			pose = function()
 				return nil
 			end,
+			eye = function(): number?
+				return nil
+			end,
 			arrows = function() end,
 			aim = function()
 				return "E"
@@ -118,6 +121,7 @@ local function makeClientWorld()
 			end,
 			hopped = function() end,
 			hopTicks = function() end,
+			ready = function() end,
 			boosted = function() end,
 			setCursor = function()
 				record("Camera.setCursor")
