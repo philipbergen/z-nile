@@ -767,24 +767,6 @@ for i in "${!names[@]}"; do
       echo "check.sh: affected printed ALL; a change never falls back to every spec" >&2
       exit 1
     fi
-    if [[ $n == z-nile ]]; then
-      # the whole-repo guard specs scan the Go tooling's files: a change to z-nile/go reruns them (c0524 G7)
-      engine_touched=$(./zn affected --touches z-nile/go ${base_args[@]+"${base_args[@]}"}) || {
-        echo "check.sh: could not read whether z-nile/go changed" >&2
-        exit 1
-      }
-      if [[ $engine_touched == yes ]]; then
-        for guard_spec in \
-          tests/tooling/repo-fence.spec.luau \
-          tests/acceptance/c0077/cache-paths.spec.luau \
-          tests/meta/architecture.spec.luau \
-          tests/meta/scanning-loops.spec.luau; do
-          if [[ -f "z-nile/$guard_spec" ]] && ! printf '%s\n' "$selection" | grep -qxF "$guard_spec"; then
-            selection="${selection:+$selection$'\n'}$guard_spec"
-          fi
-        done
-      fi
-    fi
     if [[ -z $selection ]]; then
       echo "no specs affected"
     else

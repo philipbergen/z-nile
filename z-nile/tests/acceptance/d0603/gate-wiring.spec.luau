@@ -159,7 +159,12 @@ return t.spec("d0603 AC5 gate wiring and fail-before-exec ordering", function(it
 	)
 
 	it("suspend.GUARDS lists d0603 signal-jail.spec.luau", function()
-		local want = "tests/" .. "acceptance/" .. renamed.id("d0603") .. "/signal-jail.spec.luau"
-		t.assert(table.find(suspend.GUARDS, want) ~= nil, `suspend.GUARDS does not list {want}`)
+		-- c0720 override: signal-jail runs natively in Go (internal/znguards/repoguards) instead of suspend.GUARDS
+		local old = "tests/" .. "acceptance/" .. renamed.id("d0603") .. "/signal-jail.spec.luau"
+		t.assert(table.find(suspend.GUARDS, old) == nil, `suspend.GUARDS still lists ported {old}`)
+		t.assert(
+			fs.isFile(`{TOP}/z-nile/go/internal/znguards/repoguards/signaljail_test.go`),
+			"missing z-nile/go/internal/znguards/repoguards/signaljail_test.go"
+		)
 	end)
 end)

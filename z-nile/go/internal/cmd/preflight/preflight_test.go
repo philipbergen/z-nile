@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -51,11 +52,18 @@ func fixture(t *testing.T, environ ...string) (guardutil.Env, *bytes.Buffer, str
 	t.Helper()
 	root := t.TempDir()
 	log := filepath.Join(root, "log")
+	bannedTok := "GIT_" + "DIR"
 	for name, text := range map[string]string{
-		"z-nile/projects.toml": "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
-		"z-nile/check.sh":      "echo static \"$@\" >> \"$LOG\"\nexit ${GATE:-0}\n",
-		"zn":                   "#!/bin/sh\necho zn \"$@\" >> \"$LOG\"\n",
-		"bin/lune":             "#!/bin/sh\necho lune \"$@\" >> \"$LOG\"\nexit ${LUNE:-0}\n",
+		"z-nile/projects.toml":             "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
+		"z-nile/check.sh":                  ": pickman_fence_all\necho static \"$@\" >> \"$LOG\"\nexit ${GATE:-0}\n",
+		"z-nile/lib/ac.sh":                 "#!/bin/sh\n: pickman_fence_all\n",
+		"z-nile/tests/lib/fence.luau":      "--!strict\n-- pickman_fence_all\nreturn {}\n",
+		"zn":                               "#!/bin/sh\necho zn \"$@\" >> \"$LOG\"\n",
+		"bin/lune":                         "#!/bin/sh\necho lune \"$@\" >> \"$LOG\"\nexit ${LUNE:-0}\n",
+		"z-nile/tests/lib/fencerules.luau": "--!strict\nlocal fencerules = {}\nfencerules.NAMES = { \"" + bannedTok + "\" }\nfencerules.ALLOWED = {}\nfencerules.EXEMPT = { [\"z-nile/tests/lib/fencerules.luau\"] = true, [\"z-nile/tests/lib/fence.luau\"] = true }\nreturn fencerules\n",
+		"z-nile/tests/lib/cachepaths.luau": "--!strict\nlocal cachepaths = {}\ncachepaths.ALLOWED = {}\ncachepaths.EXTERNAL_DIRS = {}\nreturn cachepaths\n",
+		"z-nile/tests/lib/loops.luau":      "--!strict\nlocal loops = {}\nloops.ALLOWED = {}\nreturn loops\n",
+		"z-nile/tests/lib/scanners.luau":   "--!strict\nlocal scanners = {}\nscanners.CASES = {}\nreturn scanners\n",
 	} {
 		file := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
@@ -63,6 +71,13 @@ func fixture(t *testing.T, environ ...string) (guardutil.Env, *bytes.Buffer, str
 		}
 		if err := os.WriteFile(file, []byte(text), 0o755); err != nil {
 			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, string(out))
 		}
 	}
 	errOut := &bytes.Buffer{}
@@ -81,7 +96,7 @@ func TestRunStartsEveryStepInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	if len(lines) != 6 || lines[0] != "static --static" || lines[1] != "zn --help" || lines[2] != "lune run tests/run -- tests/meta/scanning-loops.spec.luau" {
+	if len(lines) != 3 || lines[0] != "static --static" || lines[1] != "zn --help" || lines[2] != "lune run tests/run -- tests/acceptance/c0193/tree.spec.luau" {
 		t.Errorf("started %q", lines)
 	}
 }
@@ -94,13 +109,22 @@ func TestRunNamesTheStepThatFailed(t *testing.T) {
 	}{
 		"a red gate":             {"GATE=3", "preflight static: failed\n", 1},
 		"a gate that exits 75":   {"GATE=75", "preflight static: failed\n", 1}, // c0545: no gate queue, 75 is a failure like any other
-		"a red guard spec":       {"LUNE=1", "preflight scanning-loops: failed\n", 1},
-		"a runner that exits 75": {"LUNE=75", "preflight scanning-loops: failed\n", 1},
+		"a red guard spec":       {"LUNE=1", "preflight c0193-tree: failed\n", 1},
+		"a runner that exits 75": {"LUNE=75", "preflight c0193-tree: failed\n", 1},
 	} {
 		env, errOut, _ := fixture(t, c.set)
 		if code := Run(context.Background(), env, nil); code != c.code || errOut.String() != c.why {
 			t.Errorf("%s: exit %d, stderr %q; want %d, %q", name, code, errOut, c.code, c.why)
 		}
+	}
+	// Planted scanning-loops violation must fail preflight scanning-loops in Go.
+	envLoop, errLoop, _ := fixture(t)
+	spin := filepath.Join(envLoop.RepoRoot, "z-nile", "tests", "lib", "spin.luau")
+	if err := os.WriteFile(spin, []byte("--!strict\nlocal i = 1\nwhile i < 5 do\n\tprint(i)\nend\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := Run(context.Background(), envLoop, nil); code != 1 || !strings.Contains(errLoop.String(), "preflight scanning-loops: failed") {
+		t.Errorf("planted spin loop: exit %d, stderr %q", code, errLoop)
 	}
 	env, errOut, _ := fixture(t)
 	if err := os.Remove(filepath.Join(env.RepoRoot, "z-nile/projects.toml")); err != nil {

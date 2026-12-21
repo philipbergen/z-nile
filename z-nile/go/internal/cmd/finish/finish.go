@@ -312,6 +312,8 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 					if !stepOk && hErr != "" {
 						fmt.Fprint(e.Stderr, hErr)
 					}
+				case "go-guard":
+					stepOk = deliveryutil.PreflightRunGoGuard(ctx, e, step) == 0
 				case "spec":
 					if step.Path != "" {
 						rel := strings.TrimPrefix(step.Path, "z-nile/")

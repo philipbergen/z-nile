@@ -612,6 +612,11 @@ func PreflightMergeResults(preText, resText string, satisfied []string) string {
 // PreflightLabel delegates to preflight.Label.
 func PreflightLabel(name, why string) string { return preflight.Label(name, why) }
 
+// PreflightRunGoGuard delegates to preflight.RunGoGuard to execute an in-process Go guard step.
+func PreflightRunGoGuard(ctx context.Context, env guardutil.Env, step PreflightStep) int {
+	return preflight.RunGoGuard(ctx, env, step)
+}
+
 // LifecycleWho delegates to stateutil.Who to resolve the live provenance actor and optional ZN_VIA.
 func LifecycleWho(ctx context.Context, env guardutil.Env, opts map[string][]string) (actor, via string, err error) {
 	e := env.Normalized()

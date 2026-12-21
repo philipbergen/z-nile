@@ -2,12 +2,14 @@ package deliveryutil
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/znguards"
 )
 
 // HomeOf returns the project home for item from reg ("." for the repository root).
@@ -39,7 +41,6 @@ func PromotedItems(tracker *store.Tracker, item store.Item) ([]store.Item, error
 // PromotedChecks runs luau-lsp analyze, architecture.spec.luau, spec-isolation.spec.luau, and optional promoted specs for home.
 func PromotedChecks(ctx context.Context, env guardutil.Env, home string, specs []string, runSpecs bool) (bool, int) {
 	e := env.Normalized()
-	specIsolation := "tests/" + "acceptance/c0049/spec-isolation.spec.luau"
 	testsDir := InHome(home, "tests")
 	prefix := ""
 	if home != "." && home != "" {
@@ -86,14 +87,20 @@ func PromotedChecks(ctx context.Context, env guardutil.Env, home string, specs [
 		}
 	}
 	archSpec := "tests/meta/architecture.spec.luau"
-	if (home != "." && home != "") || guardutil.IsFile(filepath.Join(e.RepoRoot, filepath.FromSlash(InHome(home, archSpec)))) {
+	if home != "z-nile" && ((home != "." && home != "") || guardutil.IsFile(filepath.Join(e.RepoRoot, filepath.FromSlash(InHome(home, archSpec))))) {
 		addRun(archSpec)
-	}
-	if home == "z-nile" {
-		addRun(specIsolation)
 	}
 	for _, s := range homeSpecs {
 		addRun(s)
+	}
+	goArchOK := true
+	if home == "z-nile" {
+		if probs := znguards.CheckArchitecture(e.RepoRoot); len(probs) > 0 {
+			goArchOK = false
+			for _, p := range probs {
+				fmt.Fprintln(e.Stderr, p)
+			}
+		}
 	}
 	ran := true
 	if len(toRun) > 0 {
@@ -111,17 +118,16 @@ func PromotedChecks(ctx context.Context, env guardutil.Env, home string, specs [
 		}
 	}
 	iso := true
-	if home != "z-nile" {
-		znDir := filepath.Join(e.RepoRoot, "z-nile")
-		var isoCode int
-		iso, isoCode = StreamCommand(ctx, znDir, e.Environ, e.Stdout, e.Stderr, "lune", "run", "tests/run", "--", specIsolation)
-		if !iso {
-			if exitCode == 0 {
-				exitCode = isoCode
-			}
+	if probs := znguards.CheckSpecIsolation(e.RepoRoot); len(probs) > 0 {
+		iso = false
+		for _, p := range probs {
+			fmt.Fprintln(e.Stderr, p)
 		}
 	}
-	if ran && iso && ok {
+	if home == "z-nile" && len(toRun) == 0 && ran && iso && goArchOK {
+		fmt.Fprint(e.Stdout, "ok\n")
+	}
+	if ran && iso && goArchOK && ok {
 		return true, 0
 	}
 	if exitCode == 0 {

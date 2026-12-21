@@ -66,6 +66,9 @@ local function tree(name: string): string
 	fs.writeDir(dir)
 	write(`{dir}/z-nile/check.sh`, fs.readFile(`{root}/z-nile/check.sh`))
 	write(`{dir}/z-nile/lib/par.sh`, fs.readFile(`{root}/z-nile/lib/par.sh`))
+	if fs.isFile(`{root}/z-nile/lib/tmp.sh`) then
+		write(`{dir}/z-nile/lib/tmp.sh`, fs.readFile(`{root}/z-nile/lib/tmp.sh`))
+	end
 	write(`{dir}/z-nile/lib/fence.sh`, fs.readFile(`{root}/z-nile/lib/fence.sh`))
 	-- the gate reads a registry through ./zn when there is one: the stand-in ./zn answers for it
 	write(`{dir}/z-nile/projects.toml`, "# stand-in: the stand-in ./zn answers for it\n")
@@ -154,13 +157,7 @@ local function zstage(out: string): string
 	return if to then string.sub(rest, 1, to) else rest
 end
 
-local function sorted(list: { string }): { string }
-	local out = table.clone(list)
-	table.sort(out)
-	return out
-end
-
-return t.spec("c0441 the gate runs no engine-locals stage and adds the whole-repo guards", function(it)
+return t.spec("c0441 the gate runs no engine-locals stage and no ported Lune guards", function(it)
 	it(
 		"runs no engine-locals stage (c0524 G7), whether z-nile is in the run or only another project is",
 		function()
@@ -190,31 +187,30 @@ return t.spec("c0441 the gate runs no engine-locals stage and adds the whole-rep
 		t.expect(string.find(r.out, "GATE PASSED", 1, true) ~= nil).toBe(true)
 	end)
 
-	it("an affected run that touches z-nile/engine adds the four guard specs, each once", function()
-		local dir = tree("touched")
-		local r = gate(dir, { "--affected", "--project", "z-nile" }, {
-			STUB_TOUCHES = "yes",
-			STUB_SELECTION = "tests/tooling/a.spec.luau\ntests/meta/architecture.spec.luau",
-		})
-		t.expect(r.ok).toBe(true)
-		-- c0524: the tooling's code is z-nile/go, which the selector is asked about (the case keeps its c0441 name)
-		t.expect(#called(r, "zn affected --touches z-nile/go")).toBe(1)
-		t.expect(#called(r, "zn affected --touches z-nile/engine")).toBe(0)
-		local want = table.clone(GUARDS)
-		table.insert(want, "tests/tooling/a.spec.luau")
-		t.expect(ran(r)).toEqual(sorted(want))
-	end)
-
 	it(
-		"an affected run that touches z-nile/engine with nothing selected runs the four guard specs",
+		"an affected run that touches z-nile/engine does not force-append the ported Lune guard specs",
 		function()
-			local dir = tree("guards-only")
-			local r = gate(dir, { "--affected", "--project", "z-nile" }, { STUB_TOUCHES = "yes" })
+			local dir = tree("touched")
+			local r = gate(dir, { "--affected", "--project", "z-nile" }, {
+				STUB_TOUCHES = "yes",
+				STUB_SELECTION = "tests/tooling/a.spec.luau",
+			})
 			t.expect(r.ok).toBe(true)
-			t.expect(ran(r)).toEqual(sorted(GUARDS))
-			t.expect((string.find(zstage(r.out), "no specs affected", 1, true))).toBe(nil)
+			-- c0720: the four guard specs now run natively in Go (internal/znguards and internal/modtest),
+			-- so z-nile/check.sh no longer calls --touches z-nile/go or appends them to Lune's selection.
+			t.expect(#called(r, "zn affected --touches z-nile/go")).toBe(0)
+			t.expect(#called(r, "zn affected --touches z-nile/engine")).toBe(0)
+			t.expect(ran(r)).toEqual({ "tests/tooling/a.spec.luau" })
 		end
 	)
+
+	it("an affected run that touches z-nile/engine with nothing selected runs no Lune guard specs", function()
+		local dir = tree("guards-only")
+		local r = gate(dir, { "--affected", "--project", "z-nile" }, { STUB_TOUCHES = "yes" })
+		t.expect(r.ok).toBe(true)
+		t.expect(ran(r)).toBe(nil)
+		t.expect(string.find(zstage(r.out), "no specs affected", 1, true) ~= nil).toBe(true)
+	end)
 
 	it("an affected run that leaves z-nile/engine alone keeps the selection as it is", function()
 		local dir = tree("untouched")

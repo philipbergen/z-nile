@@ -244,8 +244,10 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 				"finish",
 				"",
 			}, "\n")
+			-- c0720 override: satisfy CheckRepoFence's pickman_fence_all check on stub z-nile/check.sh
 			local stubGate = table.concat({
 				"#!/usr/bin/env bash",
+				": pickman_fence_all",
 				'echo "GATE_RAN $*" >> "$FINISH_LOG"',
 				"exit 0",
 				"",
@@ -300,6 +302,7 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 				{
 					".luaurc",
 					"pickman/.luaurc",
+					"pickman/scripts",
 					"pickman/tests/run.luau",
 					"pickman/tests/lib",
 					"z-nile/tests/run.luau",
@@ -308,6 +311,28 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 			do
 				copyFromTop(f.main, rel)
 			end
+			-- c0720 override: drop stub z-nile/check.sh entries from copied cachepaths.luau and filter
+			-- fencerules.ALLOWED to files present in f.main so in-process Go preflight guards match the fixture
+			local cpPath = `{f.main}/z-nile/tests/lib/cachepaths.luau`
+			local cpStripped = string.gsub(fs.readFile(cpPath), '\n\t%["z%-nile/check%.sh"%] = %b{},', "")
+			writeFile(cpPath, cpStripped)
+			local frPath = `{f.main}/z-nile/tests/lib/fencerules.luau`
+			local frText = fs.readFile(frPath)
+			frText = string.gsub(
+				frText,
+				"return fencerules\n$",
+				"for k in table.clone(ALLOWED) do\n"
+					.. "\tif k ~= 'z-nile/check.sh' and k ~= 'z-nile/lib/ac.sh'\n"
+					.. "\t\tand k ~= 'z-nile/tests/lib/fixture.luau'\n"
+					.. "\t\tand k ~= 'z-nile/tests/lib/fakecli.luau'\n"
+					.. "\t\tand k ~= 'z-nile/tests/lib/cachepaths.luau'\n"
+					.. "\t\tand k ~= 'scripts/hooks/post-steps.sh' then\n"
+					.. "\t\tALLOWED[k] = nil\n"
+					.. "\tend\n"
+					.. "end\n"
+					.. "return fencerules\n"
+			)
+			writeFile(frPath, frText)
 			fixture.git(f.main, { "add", "-A" })
 			fixture.git(f.main, { "commit", "-q", "-m", "seed runners" })
 			fixture.git(f.main, { "push", "-q", "origin", "main" })
@@ -360,11 +385,11 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 			t.assert(firstFinish.ok, `first finish failed: {firstFinish.stdout}{firstFinish.stderr}`)
 			t.expect(has(firstFinish.stdout, "proof-cache: hit gate-affected")).toBe(true)
 			t.expect(countLines(finishLog, "GATE_RAN --static")).toBe(0)
-			-- All 4 preflight guard specs MUST still have executed
-			t.expect(countLines(finishLog, "GUARD_LOOPS")).toBe(1)
+			-- c0720 override: c0193/tree runs on Lune; scanning-loops, cache-paths, and repo-fence run in-process in Go
+			t.expect(countLines(finishLog, "GUARD_LOOPS")).toBe(0)
 			t.expect(countLines(finishLog, "GUARD_TREE")).toBe(1)
-			t.expect(countLines(finishLog, "GUARD_CACHEPATHS")).toBe(1)
-			t.expect(countLines(finishLog, "GUARD_FENCE")).toBe(1)
+			t.expect(countLines(finishLog, "GUARD_CACHEPATHS")).toBe(0)
+			t.expect(countLines(finishLog, "GUARD_FENCE")).toBe(0)
 			local resPath = `{wt}/.trackers/pickman/issues/active/c0020/results.txt`
 			t.assert(fs.isFile(resPath), "first finish did not write results.txt")
 			t.expect(has(fs.readFile(resPath), "case1")).toBe(true)
@@ -402,6 +427,15 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 			t.assert(offFinish.ok, `ZN_PROOF_CACHE=off finish failed: {offFinish.stdout}{offFinish.stderr}`)
 			t.expect(countLines(finishLog, "GATE_RAN --static")).toBe(1)
 			t.expect(countLines(finishLog, "ISSUE_CHECK_RAN")).toBe(1)
+			-- c0720 override: planted non-advancing loop fails in-process Go scanning-loops preflight in zn finish
+			local spinPath = `{wt}/z-nile/tests/lib/c0720-spin.luau`
+			writeFile(spinPath, "--!strict\nlocal i = 1\nwhile i < 5 do\n\tprint(i)\nend\n")
+			fixture.git(wt, { "add", "z-nile/tests/lib/c0720-spin.luau" })
+			fixture.git(wt, { "commit", "-qm", "plant c0720-spin.luau" })
+			local badFinish = trackerfix.tr(f, wt, { "finish", "c0020" }, env)
+			fixture.git(wt, { "reset", "--hard", "HEAD~1" })
+			t.expect(badFinish.ok).toBe(false)
+			t.expect(has(badFinish.stderr, "preflight scanning-loops: failed")).toBe(true)
 
 			-- 5. Multi-layer stack (R0025): Layer 1 edits A.luau with NO pre-seeded gate-affected receipt ->
 			-- zn finish c0025 MUST itself write a fresh gate-affected receipt (non-vacuous proof of post-commit

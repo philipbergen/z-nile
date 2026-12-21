@@ -247,3 +247,38 @@ func TestSelectAModuleAtTheRepositoryRoot(t *testing.T) {
 		}
 	}
 }
+
+func TestSelectGuardWatchedPathsAreLeafOnly(t *testing.T) {
+	t.Parallel()
+	g := graph(map[string][]string{
+		"cmd/zn":                       nil,
+		"internal/porttest":            nil,
+		"internal/proofcache":          nil,
+		"internal/proc":                nil,
+		"internal/cmd/sync":            nil,
+		"internal/modtest":             nil,
+		"internal/znguards/repoguards": nil,
+	}, nil, nil)
+	leaf := Result{Packages: []string{"./internal/znguards/repoguards"}}
+	for _, p := range []string{
+		".luaurc",
+		"z-nile/.luaurc",
+		"pickman/scripts/cicd.luau",
+		"pickman/tests/unit/Maze.spec.luau",
+		"arcade/tests/unit/x.spec.luau",
+		"portal/tests/unit/x.spec.luau",
+		"snake/tests/unit/x.spec.luau",
+		"invaders/tests/unit/x.spec.luau",
+		"asteroids/tests/unit/x.spec.luau",
+		"artillery/tests/unit/x.spec.luau",
+	} {
+		if got := Select(g, "z-nile/go", []string{p}); !reflect.DeepEqual(got, leaf) {
+			t.Errorf("Select(%s) = %+v, want %+v", p, got, leaf)
+		}
+	}
+	acGot := Select(g, "z-nile/go", []string{"z-nile/lib/ac.sh"})
+	wantAC := Result{Packages: []string{"./cmd/zn", "./internal/cmd/sync", "./internal/porttest", "./internal/proofcache", "./internal/znguards/repoguards"}}
+	if !reflect.DeepEqual(acGot, wantAC) {
+		t.Errorf("Select(z-nile/lib/ac.sh) = %+v, want %+v", acGot, wantAC)
+	}
+}

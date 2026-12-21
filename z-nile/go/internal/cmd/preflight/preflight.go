@@ -16,9 +16,10 @@ import (
 	"znile/internal/cmd/trace"
 	"znile/internal/cmd/watchcheck"
 	"znile/internal/gitx"
+	"znile/internal/znguards"
 )
 
-// Step is one ordered preflight step. Kind is static, watch-check, zn-help or spec; Path is a spec's, from the top.
+// Step is one ordered preflight step. Kind is static, watch-check, zn-help, go-guard or spec; Path is a spec's, from the top.
 type Step struct {
 	Name, Kind, Path string
 }
@@ -29,10 +30,10 @@ var order = []Step{
 	{Name: "static", Kind: "static"},
 	{Name: "watch-check", Kind: "watch-check"},
 	{Name: "zn-help", Kind: "zn-help"},
-	{Name: "scanning-loops", Kind: "spec", Path: "z-nile/tests/meta/scanning-loops.spec.luau"},
+	{Name: "scanning-loops", Kind: "go-guard"},
 	{Name: "c0193-tree", Kind: "spec", Path: promoted + "c0193/tree.spec.luau"},
-	{Name: "c0077-cache-paths", Kind: "spec", Path: promoted + "c0077/cache-paths.spec.luau"},
-	{Name: "repo-fence", Kind: "spec", Path: "z-nile/tests/tooling/repo-fence.spec.luau"},
+	{Name: "c0077-cache-paths", Kind: "go-guard"},
+	{Name: "repo-fence", Kind: "go-guard"},
 }
 
 // Steps is a copy of the ordered steps.
@@ -131,6 +132,30 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	return code
 }
 
+// RunGoGuard executes an in-process Go guard step and prints each problem line to env.Stderr.
+func RunGoGuard(_ context.Context, env guardutil.Env, step Step) int {
+	e := env.Normalized()
+	var probs []string
+	switch step.Name {
+	case "scanning-loops":
+		probs = znguards.CheckScanningLoops(e.RepoRoot)
+	case "c0077-cache-paths":
+		probs = znguards.CheckCachePaths(e.RepoRoot)
+	case "repo-fence":
+		probs = znguards.CheckRepoFence(e.RepoRoot)
+	default:
+		fmt.Fprintf(e.Stderr, "preflight: unknown go-guard step %q\n", step.Name)
+		return 1
+	}
+	if len(probs) > 0 {
+		for _, p := range probs {
+			fmt.Fprintln(e.Stderr, p)
+		}
+		return 1
+	}
+	return 0
+}
+
 // runStep is one step's exit code.
 func runStep(ctx context.Context, env guardutil.Env, step Step) int {
 	switch step.Kind {
@@ -140,6 +165,8 @@ func runStep(ctx context.Context, env guardutil.Env, step Step) int {
 		return watchcheck.Run(ctx, env, nil)
 	case "zn-help":
 		return start(ctx, env, env.RepoRoot, io.Discard, "./zn", "--help")
+	case "go-guard":
+		return RunGoGuard(ctx, env, step)
 	default:
 		return start(ctx, env, env.RepoRoot+"/z-nile", env.Stdout, "lune", "run", "tests/run", "--", strings.TrimPrefix(step.Path, "z-nile/"))
 	}

@@ -1,0 +1,13 @@
+# Review 003: R0387 (final mode)
+Inputs: 13312a0edbf3266720af148adc2b27918ea855e9 (code commit b4f37665ae422ecc82f052915ffd11e3d248a801), git diff 32ae4944f5..13312a0ed (5 tracker/review files only, zero code/spec/skill changes), git diff origin/main...HEAD (against origin/main f42d20783c, git merge-tree --write-tree exit 0), .trackers/z-nile/rafts/active/R0387/{R0387.md,final-review-002.md,final-refute-002.md,trace.md}, .trackers/z-nile/issues/active/c0720/{c0720.md,acceptance/pin_overrides.py}, z-nile/tests/lib/fencerules.luau, PR #1527 comment #7896963633 (`philipbergen`, `OWNER`), ./zn trace R0387 --check (`ok: R0387`), ./zn approve c0720 --check (approved), `pin_overrides.py` (exit 0), `ZN_TEST_POOL=off ./zn check c0720` (`proof-cache: hit item-check c0720`), `ZN_TEST_POOL=off bash z-nile/check.sh --affected` (`GATE PASSED (affected)`)
+
+No findings.
+
+## Round 2 resolution check
+- **F1 [high]** (closed via owner confirmation): Verified PR #1527 comment `#7896963633` via `gh api repos/philipbergen/z-nile/issues/comments/7896963633` (`user: "philipbergen"`, `author_association: "OWNER"`, `2026-12-20T23:46:48Z`), explicitly authorizing `ebd0fc1a6`'s hunk 4 edit to `.trackers/z-nile/issues/active/c0720/acceptance/pin_overrides.py` (committing `c0720-spin.luau` before `zn finish c0020` and resetting `HEAD~1` afterward) and the `z-nile/tests/lib/fencerules.luau:181-184` `ALLOWED` entry for `z-nile/tests/acceptance/c0613/check-and-finish-reuse.spec.luau`. Verified `.trackers/z-nile/rafts/active/R0387/R0387.md:40-42` records the matching `- final-review-002 F1:` entry and `Ruled (user, 2026-12-20):` ruling under `## Open to the human` (no unruled bullets remain). Verified `git diff origin/main...HEAD` for both `pin_overrides.py` (lines 248–256) and `fencerules.luau` (lines 181–184) matches the owner's confirmation verbatim, with no other sequestered acceptance edits in `origin/main...HEAD` beyond `./zn finish`'s `A .trackers/z-nile/issues/active/c0720/acceptance/watch.txt` and no other `shipped:` / `Ruled (user, ...)` lines in the diff.
+- **Diff since round 2 & checks**: `git diff --name-status 32ae4944f5..13312a0ed` modifies only tracker and review files (`R0387.md`, `final-review-002.md`, `final-refute-002.md`, `spend.md`, `spend.d/m5-max.local-5d308de8.tsv`), leaving round 2's verified fixes for F2–F6 untouched. `./zn trace R0387 --check` passes (`ok: R0387`), `pin_overrides.py` passes, `ZN_TEST_POOL=off ./zn check c0720` and `ZN_TEST_POOL=off bash z-nile/check.sh --affected` pass, `./zn approve c0720 --check` passes, and `git merge-tree --write-tree origin/main HEAD` succeeds cleanly against `origin/main` (`f42d20783c`).
+
+## Judged criteria (final mode)
+- none (`c0720.md` has no Judged criteria)
+
+Verdict: approve

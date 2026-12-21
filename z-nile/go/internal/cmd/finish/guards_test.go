@@ -152,3 +152,30 @@ func TestFinishRefusesAChangedApproval(t *testing.T) {
 	commitFile(t, root, ".trackers/pickman/issues/active/c0001/approval.md", "# approval\nwhen\twho\thash\tparts\n"+row, "c0001: approval")
 	refusedWith(t, root, env, "c0001", func(s string) bool { return strings.Contains(s, "c0001's contract changed since approval") }, "c0001's contract changed since approval")
 }
+
+// TestFinishRunsGoGuardAndFailsOnViolation verifies that `zn finish` executes `go-guard` preflight steps in-process
+// and fails closed on a planted scanning-loops violation.
+func TestFinishRunsGoGuardAndFailsOnViolation(t *testing.T) {
+	t.Parallel()
+	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 0\n")
+	write := func(rel, body string, perm os.FileMode) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), perm); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("z-nile/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+	write("zn", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+	write("z-nile/tests/lib/loops.luau", "--!strict\nlocal loops = {}\nloops.ALLOWED = {}\nreturn loops\n", 0o644)
+	write("z-nile/tests/lib/scanners.luau", "--!strict\nlocal scanners = {}\nscanners.CASES = {}\nreturn scanners\n", 0o644)
+	write("z-nile/tests/lib/spin.luau", "--!strict\nlocal i = 1\nwhile i < 5 do\n\tprint(i)\nend\n", 0o644)
+	gitRun(t, root, "add", "-A")
+	gitRun(t, root, "commit", "-q", "-m", "seed go-guard violation")
+	preflightEnv := append(append([]string(nil), env...), "PICKMAN_PREFLIGHT=1", "PICKMAN_FENCE_SPECS=1")
+	refusedWith(t, root, preflightEnv, "c0001", func(s string) bool {
+		return strings.Contains(s, "preflight scanning-loops: failed")
+	}, "preflight scanning-loops: failed")
+}

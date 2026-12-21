@@ -78,21 +78,18 @@ return t.spec("c0581: the switch, the gate's stages and the texts", function(it)
 		"AC6: every guard spec the gate, finish's preflight and promote-check force is in suspend.GUARDS",
 		function()
 			-- the spec paths each of the three names, read as text, so a guard added to one of them later cannot skip
+			-- c0720 override: the six ported z-nile guards run natively in Go (internal/znguards and go-guard
+			-- preflight steps); only c0193/tree.spec.luau stays in preflight's Lune specs and suspend.GUARDS.
+			local preflightText = goText("z-nile/go/internal/cmd/preflight/preflight.go")
+			t.assert(has(preflightText, 'Kind: "go-guard"'), "preflight.go has no go-guard steps")
 			local named: { string } = {}
-			local loop = string.match(read("z-nile/check.sh"), "for guard_spec in(.-); do") or ""
-			t.assert(loop ~= "", "z-nile/check.sh has no guard_spec loop")
-			for _, text in
-				{
-					loop,
-					goText("z-nile/go/internal/cmd/preflight/preflight.go"),
-					goText("z-nile/go/internal/cmd/deliveryutil/promoted.go"),
-				}
-			do
-				for path in string.gmatch(text, "tests/[%w_/%-%.]-%.spec%.luau") do
-					table.insert(named, path)
-				end
+			for path in string.gmatch(preflightText, "tests/[%w_/%-%.]-%.spec%.luau") do
+				table.insert(named, path)
 			end
-			t.assert(#named >= 7, `found only {#named} guard specs: {table.concat(named, " ")}`)
+			t.assert(
+				#named >= 1,
+				`found only {#named} guard specs in preflight.go: {table.concat(named, " ")}`
+			)
 			for _, path in named do
 				t.assert(table.find(suspend.GUARDS, path) ~= nil, `suspend.GUARDS does not list {path}`)
 			end

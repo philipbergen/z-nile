@@ -145,18 +145,10 @@ var (
 		"ZN_PRE_CODE_APPROVAL",
 	}
 	preflightSpecPaths = []string{
-		"z-nile:tests/meta/scanning-loops.spec.luau",
 		"z-nile:tests/acceptance/c0193/tree.spec.luau",
-		"z-nile:tests/acceptance/c0077/cache-paths.spec.luau",
-		"z-nile:tests/tooling/repo-fence.spec.luau",
 	}
-	engineGuardSpecs = []string{
-		"tests/tooling/repo-fence.spec.luau",
-		"tests/acceptance/c0077/cache-paths.spec.luau",
-		"tests/meta/architecture.spec.luau",
-		"tests/meta/scanning-loops.spec.luau",
-	}
-	appNodeFiles = []string{
+	engineGuardSpecs = []string{}
+	appNodeFiles     = []string{
 		"z-nile/tests/tooling/app-surfaces.node.js",
 		"z-nile/tests/tooling/app-live.node.js",
 		"z-nile/tests/tooling/app-links.node.js",
