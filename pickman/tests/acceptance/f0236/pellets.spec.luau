@@ -9,7 +9,9 @@
 local Maze = require("@logic/Maze")
 local Pellets = require("@logic/Pellets")
 local View = require("@logic/View")
+-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -23,10 +25,7 @@ local TOP = View.SCALE.eyeHeight + 14
 local LOGIC: { [string]: any } = { Maze = Maze, Pellets = Pellets, View = View }
 
 local function source(name: string): string
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node.Source
 end
@@ -158,7 +157,7 @@ local function world(): World
 		},
 	}
 	env.require = function(spec: string): any
-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+		local name = moved.logic(spec)
 		if name then
 			return LOGIC[name] or (require :: any)("@logic/" .. name)
 		end

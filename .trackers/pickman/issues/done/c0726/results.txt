@@ -1,0 +1,68 @@
+pickman/tests/acceptance/c0228/walls.spec.luau
+	Main builds every wall once on a maze's first frame, with the frame's holes and marks
+	Main draws no wall again while the holes and marks stay, and each new wall once when they change
+	MazeView.build draws the walls with the marks it is given: gold where marked, blue elsewhere
+	MazeView.build without marks draws every wall blue and none gold, as before
+	a rewall to other walls draws them in the model's lit and edible colours, a new mark included
+	a rewall to other walls draws them: a moved mark, a new hole, a one-tile run marked or not
+	a rewall to the drawn walls keeps their lit and edible colours
+	a rewall to the walls the model has drawn makes and destroys no part, however the maze and marks were made
+	each maze model keeps its own drawn walls
+pickman/tests/acceptance/f0234/camera.spec.luau
+	a hop in play still lifts the eye by Hop.rise, with nothing held
+	after a death the new life's pause is at the top of a hop too, and lands as play resumes
+	comes down the last half hop of the pause and stands when the first step in play is shown
+	from the run's first frame the eye is at the top of a hop, and stays there through the pause
+	the height follows the clock, not the frame rate
+	the right stick, the arrow keys and the mouse turn the view at the top of the pause
+pickman/tests/acceptance/f0234/place.spec.luau
+	Main hands each frame's run state and tick to Camera.ready
+	game-design.md records the wait at the top of a hop, and architecture.md's Hop row names it
+	the camera folds it through View.readyEnd, holds the eye by Hop.held, and sends nothing
+pickman/tests/acceptance/f0235/camera.spec.luau
+	Camera.pose is the drawn place, in tile coordinates
+	after landing it is the standing height again
+	at a hop's top it is eyeHeight + Hop.RISE, as drawn, and elevated
+	before any snapshot it is nil, and no frame is drawn
+	on the ground it is the standing height the frame was built at
+	through a hop and a long hop, step by step, it is the drawn height on every frame
+pickman/tests/acceptance/f0235/pellets.spec.luau
+	a frame that changes no beacon's state writes no beacon
+	a hop down a power pellet's corridor hides its beacon while the eye is near it, then shows it again
+	a maze built again has its own beacons shown, from its own code
+	a power pellet eaten or brought back while up changes its beacon at the next frame
+	an eye exactly clear tiles away shows the beacon; a hair nearer hides it
+	at a jump's top every power pellet left has its beacon, an eaten one none
+	before the camera has drawn an eye, no beacon shows
+	builds one Beacon per power pellet in the Pellets model, placed and sized by View.beacon, hidden
+	held at a jump's top, the beacons stay shown frame after frame (f0234's wait)
+	landing hides every beacon
+	standing, no beacon shows
+	the beacons keep View.beacon's size and place every frame: they do not pulse
+	the pellets stay as the code says whatever the eye, and the power pellets still pulse
+	the wall tops are the line: at them hidden, a hair over shown, and back under hidden again
+pickman/tests/acceptance/f0235/place.spec.luau
+	Main starts PelletView with Camera.eye and Camera.pose, before it signals Ready
+	PelletView reads no camera, keeps no hop of its own and sends nothing
+	PelletView's start takes the two getters and calls both in the render step
+pickman/tests/acceptance/f0236/glow.spec.luau
+	colour is clearly distinct from the power-pill beacon and every wall, ghost, danger and shot colour
+	floats strictly above the wall tops and strictly below the ghosts' heads and beacon top
+	groups every regular pellet of the classic maze once, and excludes every power pellet
+	hugs each cell's regular pellets in world coordinates, symmetric across the classic maze
+	is a wide flat horizontal slab, the opposite shape of f0235's tall narrow pillar
+	leaves spawn outside every region and is wide enough to see across the classic maze from a jump's top
+	orders regions deterministically in row-major cell order and returns empty for no regular pellets
+pickman/tests/acceptance/f0236/pellets.spec.luau
+	builds a sibling PillGlows model with one hidden neon non-colliding PillGlow per region
+	dims a region as its regular pills are eaten, hides when cleared, and restores on pellets back
+	hides a region while the eye is strictly inside its padded footprint and relights it outside
+	ignores eaten power pills
+	leaves pellets and beacons untouched and lights a rebuilt maze's own glows
+	stays hidden before an eye and while standing, and shows at a jump's top
+	writes no PillGlow on frames where no glow changes, and never pulses glows
+pickman/tests/acceptance/f0236/place.spec.luau
+	PelletView keeps f0109's COLOR declaration and f0235's two-getter start contract
+	PelletView reads no camera, keeps no hop of its own and sends nothing
+	PelletView uses View.pillGlowRegions, View.pillGlows and View.PILL_GLOW
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
