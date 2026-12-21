@@ -82,8 +82,11 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if err != nil {
 		return stateutil.EngineErr(err)
 	}
-	if keeperType != otherType {
-		return stateutil.CLIFailf("%s is a %s raft, %s a %s one", keeperID, keeperType, otherID, otherType)
+	if !store.CanRaftContain(keeperType, otherType) {
+		if keeperType == "chore" {
+			return stateutil.CLIFailf("%s is a %s raft; a chore raft cannot contain it", otherID, otherType)
+		}
+		return stateutil.CLIFailf("%s is a %s raft; a %s raft cannot contain it (only supporting chores may join a %s raft)", otherID, otherType, keeperType, keeperType)
 	}
 
 	otherMembers, err := tracker.Members(otherID)

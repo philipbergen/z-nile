@@ -174,7 +174,7 @@ func TestBasicQueryCommands(t *testing.T) {
 	}
 
 	// raft-plan
-	wantSkip := "skip c0010: no default raft (f0464): ./zn ready c0010 readies it alone; a raft of several is made only from members a person names (z-raft <ids>)"
+	wantSkip := "skip c0010: standalone (no coupled siblings): ./zn ready c0010 readies it alone"
 	c, o, e, _ = execQueryQ(wtDir, nil, "raft-plan")
 	if c != 0 || strings.TrimSpace(o) != wantSkip || e != "" {
 		t.Fatalf("raft-plan = (%d, %q, %q)", c, o, e)

@@ -61,31 +61,34 @@ type RaftFact struct {
 	Block       *string // "" when ready would accept, else why it would not
 	Root        string  // the project's tracker root, "" when the reader has not placed it
 
-	Lands         bool     // done asks every member for an approval that holds
-	On            string   // the raft it is built on
-	OnLanded      bool     // that raft is done
-	Optimistic    bool     // readied with Stack: optimistic
-	StackHold     string   // non-empty formatted hold when held in the inbox
-	Unapproved    []string // "<id> (<why>)" per member whose approval does not hold, read once the final review is approved
-	Outside       []string // depends_on ids of its members that are not members
-	CodeMax       int      // the most rounds its level allows, 0 when not known
-	FinalRound    int      // the latest final review round, 0 for none
-	FinalMax      int
-	FinalNote     string  // why the final review is malformed or needs a ruling, or what settling it at the maximum asks
-	RoundsProblem string  // a bad risk or a bad [rounds]: the review stage stops until it is fixed
-	BlockOn       *string // as Block, with the members of the one raft it could be built on taken as done
-	Level         string  // easy, normal or risky: its members' highest; "" is normal
-	Light         *bool   // the one light rule; nil: not marked
-	LightWhy      string  // why a raft marked light is not light at its tip
-	LevelProblem  string  // a final review's Level line holds no level
-	Raised        map[string]string
-	Mine          bool   // preparing, and a worktree of this checkout remembers that very claim
-	Worktree      string // where, relative to the main checkout
-	PRState       string // open, merged, closed or none: that worktree's branch's pull request
-	PRNumber      int
-	Stamp         string // the status value as written, which a remembered claim equals
-	Kind          string // feature, defect or chore
-	Tributary     string // "" is unsorted
+	Lands           bool     // done asks every member for an approval that holds
+	On              string   // the raft it is built on
+	OnLanded        bool     // that raft is done
+	Optimistic      bool     // readied with Stack: optimistic
+	StackHold       string   // non-empty formatted hold when held in the inbox
+	Unapproved      []string // "<id> (<why>)" per member whose approval does not hold, read once the final review is approved
+	Outside         []string // depends_on ids of its members that are not members
+	CodeMax         int      // the most rounds its level allows, 0 when not known
+	FinalRound      int      // the latest final review round, 0 for none
+	FinalMax        int
+	FinalNote       string  // why the final review is malformed or needs a ruling, or what settling it at the maximum asks
+	RoundsProblem   string  // a bad risk or a bad [rounds]: the review stage stops until it is fixed
+	BlockOn         *string // as Block, with the members of the one raft it could be built on taken as done
+	Level           string  // easy, normal or risky: its members' highest; "" is normal
+	Light           *bool   // the one light rule; nil: not marked
+	LightWhy        string  // why a raft marked light is not light at its tip
+	LevelProblem    string  // a final review's Level line holds no level
+	Raised          map[string]string
+	ApprovalProblem string
+	ApprovalRaised  map[string]string
+	Mine            bool   // preparing, and a worktree of this checkout remembers that very claim
+	Worktree        string // where, relative to the main checkout
+	PRState         string // open, merged, closed or none: that worktree's branch's pull request
+	PRNumber        int
+	Stamp           string // the status value as written, which a remembered claim equals
+	Kind            string // feature, defect or chore
+	Tributary       string // "" is unsorted
+	Single          bool
 
 	PreCodeUnapproved map[string]string     // issue -> short reason when its pre-code approval is missing or stale
 	CodeRework        map[string]CodeRework // issue -> open code rework on its finished layer
@@ -125,6 +128,11 @@ type IssueFact struct {
 	DesignReviewed bool
 	GroupedBy      string // the raft not done that lists it while z-raft groups it
 	Tributary      string
+	Type           string
+	Project        string
+	Cohort         string
+	Touched        []string
+	Solo           bool
 	ReworkOpen     *ReworkOpen
 	BudgetWhy      string // non-empty when backlog start is blocked by a budget envelope or config error
 }
@@ -476,12 +484,25 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 	if r.LevelProblem != "" {
 		return of(r, "none", fmt.Sprintf("%s: %s: fix the review's Level line (easy, normal or risky); nothing runs until then", r.ID, r.LevelProblem), "", nil)
 	}
+	if r.ApprovalProblem != "" {
+		return of(r, "none", fmt.Sprintf("%s: %s: fix the review's Approval line (auto, post-code, pre-code or both); nothing runs until then", r.ID, r.ApprovalProblem), "", nil)
+	}
 	if len(r.Raised) > 0 {
 		var named []string
 		for _, ticket := range sortedKeys(r.Raised) {
 			named = append(named, ticket+" to "+r.Raised[ticket])
 		}
-		return of(r, "release", fmt.Sprintf("A review of %[1]s raised %[2]s. From the main checkout run ./zn stop %[1]s: it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft and are readied again, each alone (./zn ready <id>). Then ask again (a ticket raised to risky needs a design review).", r.ID, strings.Join(named, ", ")), "", nil)
+		survivors := 0
+		for _, id := range r.Issues {
+			if _, isRaised := r.Raised[id]; !isRaised {
+				survivors++
+			}
+		}
+		tail := "the other members stay prepared with no raft and are readied again, each alone (./zn ready <id>)"
+		if survivors >= 2 {
+			tail = fmt.Sprintf("surviving unraised siblings remain grouped (cohort: salvage-%s) for ./zn salvage <new-R> --from %s (a lone survivor is readied alone with ./zn ready <id>)", strings.ToLower(r.ID), r.ID)
+		}
+		return of(r, "release", fmt.Sprintf("A review of %[1]s raised %[2]s. From the main checkout run ./zn stop %[1]s: it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; %[3]s. Then ask again (a ticket raised to risky needs a design review).", r.ID, strings.Join(named, ", "), tail), "", nil)
 	}
 	if s := r.RestackStopped; s != nil {
 		if s.Red {

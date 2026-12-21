@@ -22,6 +22,7 @@ import (
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // LightBound is the maximum non-exempt changed line count allowed on the light path.
@@ -94,6 +95,9 @@ type ReadyMember struct {
 	HasApproval      bool
 	ApprovalFile     string
 	IdeaUnrecaptured string
+	IssueType        string
+	ApprovalMode     string
+	OriginApproval   string
 }
 
 // ReadyRaft holds the texts and metadata of a raft for ReadyCheckReason.
@@ -166,6 +170,7 @@ type ClaimHow struct {
 	On         string
 	Optimistic bool
 	Light      bool
+	OmitLands  bool
 }
 
 // LightGitVerdict is the verdict of LightGitOf for a raft in the checkout.
@@ -699,12 +704,57 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 	if gap := rcDesignAndCheck(r.ID, r.Design, r.Doc, r.Files); gap != "" {
 		return gap, true
 	}
+	memberModes := make(map[string]string, len(r.Members))
+	modeList := make([]string, 0, len(r.Members))
+	anyExplicit := false
+	for _, m := range r.Members {
+		mf := cli.LenientFront(m.Doc)
+		issueType := m.IssueType
+		if issueType == "" {
+			issueType = mf["type"]
+		}
+		explicit := m.ApprovalMode
+		if explicit == "" {
+			explicit = mf["approval"]
+		}
+		if explicit != "" {
+			anyExplicit = true
+		}
+		level, rErr := query.ParseRiskLevel(mf["risk"])
+		if rErr != nil {
+			return fmt.Sprintf("%s: %s", m.ID, rErr.Error()), true
+		}
+		resolved, appErr := trackerfmt.ResolveApprovalMode(explicit, level, issueType, r.PreCodeApprovalOff)
+		if appErr != nil {
+			return fmt.Sprintf("%s: %s", m.ID, appErr.Error()), true
+		}
+		if m.OriginApproval != "" {
+			resolved = trackerfmt.EffectiveApprovalFloor(m.OriginApproval, resolved)
+		}
+		memberModes[m.ID] = resolved
+		modeList = append(modeList, resolved)
+	}
+	raftMode := trackerfmt.StrictestApproval(modeList)
+	if len(memberModes) > 0 {
+		if raises, prob := trackerfmt.ApprovalRaisedBy(EasyReviewTexts(r.Files), memberModes); prob != "" {
+			return fmt.Sprintf("%s: %s: fix the review's Approval line before it is readied", r.ID, prob), true
+		} else {
+			for _, mid := range guardutil.SortedKeys(raises) {
+				return fmt.Sprintf("%s: coherence design review raised %s Approval: %s; raise approval: %s in %s's frontmatter before it is readied", r.ID, mid, raises[mid], raises[mid], mid), true
+			}
+		}
+	}
 	for _, m := range r.Members {
 		if memberGap := rcDesignAndCheck(m.ID, m.Design, m.Doc, m.Files); memberGap != "" {
 			return memberGap, true
 		}
 		if _, levelBad := EasyRaised(EasyReviewTexts(m.Files)); levelBad != "" {
 			return fmt.Sprintf("%s: %s: fix the review's Level line before it is readied", m.ID, levelBad), true
+		}
+		if raises, prob := trackerfmt.ApprovalRaisedBy(EasyReviewTexts(m.Files), map[string]string{m.ID: memberModes[m.ID]}); prob != "" {
+			return fmt.Sprintf("%s: %s: fix the review's Approval line before it is readied", m.ID, prob), true
+		} else if raised, ok := raises[m.ID]; ok {
+			return fmt.Sprintf("%s: design review raised Approval: %s; raise approval: %s in frontmatter before it is readied", m.ID, raised, raised), true
 		}
 		guessText, hasGuesses := m.Files[query.GuessesFile]
 		if hasGuesses {
@@ -715,10 +765,6 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 		parts, cErr := query.BuildContract(m.Doc, m.Files["check.sh"], m.Specs, guessText)
 		if cErr != nil {
 			return fmt.Sprintf("%s: %s", m.ID, cErr.Error()), true
-		}
-		level, rErr := query.ParseRiskLevel(cli.LenientFront(m.Doc)["risk"])
-		if rErr != nil {
-			return fmt.Sprintf("%s: %s", m.ID, rErr.Error()), true
 		}
 		var rw *stateutil.ReworkState
 		if rwText, hasRW := m.Files[guardutil.ReworkFile]; hasRW {
@@ -745,7 +791,7 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 				return fmt.Sprintf("%s: rework %s is open (%s)", m.ID, head, stateutil.FormatReworkOpenList(eval.OpenEntries)), true
 			}
 		}
-		needsApproval := !r.PreCodeApprovalOff && (r.RequireApproval || level != "easy")
+		needsApproval := raftMode == "pre-code" || raftMode == "both" || (!anyExplicit && !r.PreCodeApprovalOff && r.RequireApproval)
 		if needsApproval {
 			if changed := ApprovalReasonOf(m.ID, m.ApprovalFile, parts, m.Approval, m.HasApproval, true); changed != "" {
 				return changed, true
@@ -934,6 +980,17 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 			strings.HasPrefix(rel, "design-refute-") && strings.HasSuffix(rel, ".md")
 	})
 	preCodeOff, _ := PreCodeApprovalOff(ctx, dir, env)
+	for i := range built {
+		mf := cli.LenientFront(built[i].Doc)
+		built[i].IssueType = mf["type"]
+		built[i].ApprovalMode = mf["approval"]
+		if origDoc, ok := gitShow(ctx, dir, env, "origin/main", members[i].Doc); ok {
+			ofm := cli.LenientFront(origDoc)
+			if om, oerr := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], preCodeOff); oerr == nil {
+				built[i].OriginApproval = om
+			}
+		}
+	}
 	busRecs, _ := stateutil.ReadStatusOverlay(ctx, dir, env, true, false)
 	raftBlob := stateutil.OriginBlobSHA(ctx, dir, env, raft.Doc)
 	raftEff, _, _ := stateutil.EffectiveStatusOverlayFor(raftFM, string(raft.State), raftBlob, busRecs, raft.ID)
@@ -1125,7 +1182,7 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 // SingleReadyClaimMessage builds the commit message for `ready <issue>` (matching lightready.claimMessage).
 func SingleReadyClaimMessage(raftID, issueID string, how ClaimHow) string {
 	trailers := make([]string, 0, 3)
-	if !how.Dispatched {
+	if !how.Dispatched && !how.OmitLands {
 		trailers = append(trailers, "Lands: approved")
 	}
 	if how.On != "" {

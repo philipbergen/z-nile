@@ -6,6 +6,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"znile/internal/cmd/query"
+	"znile/internal/store"
 )
 
 // Unmet returns the depends_on ids that have not landed: the ones in the list, which holds no done issue.
@@ -315,12 +318,210 @@ func skippedIssues(issues, all []IssueFact, in *Input) []string {
 		if in != nil {
 			rafts = in.Rafts
 		}
-		if action, why := issuePick(i, all, 1, Free(i.ID, in), rafts); action == "" && why != "" {
+		action, why := issuePick(i, all, 1, Free(i.ID, in), rafts)
+		if action == "" && why != "" {
+			if isApprovalBlock(why) {
+				lines = append(lines, i.ID+": "+why)
+				continue
+			}
+			if _, handled, clusterWhy := evalClusterCandidate(i, all, rafts, 1, in); handled && clusterWhy != "" {
+				lines = append(lines, i.ID+": "+clusterWhy)
+				continue
+			}
 			lines = append(lines, i.ID+": "+why)
+			continue
+		}
+		if _, handled, clusterWhy := evalClusterCandidate(i, all, rafts, 1, in); handled && clusterWhy != "" {
+			lines = append(lines, i.ID+": "+clusterWhy)
 		}
 	}
 	slices.Sort(lines)
 	return lines
+}
+
+func clusterInputs(all []IssueFact, rafts []RaftFact) ([]query.ClusterIssue, []query.ClusterRaft) {
+	ci := make([]query.ClusterIssue, 0, len(all))
+	for _, it := range all {
+		typ := it.Type
+		if typ == "" && len(it.ID) > 0 {
+			typ, _ = store.TypeForPrefix(it.ID[:1])
+		}
+		ci = append(ci, query.ClusterIssue{
+			ID:          it.ID,
+			Root:        it.Root,
+			Project:     it.Project,
+			Type:        typ,
+			Status:      it.Status,
+			DesignReady: it.DesignReady,
+			Raft:        it.Raft,
+			Solo:        it.Solo,
+			Deps:        it.Deps,
+			Tributary:   it.Tributary,
+			Cohort:      it.Cohort,
+			Touched:     it.Touched,
+			ReworkOpen:  it.ReworkOpen != nil,
+			GroupedBy:   it.GroupedBy,
+			ReadyWhy:    it.ReadyWhy,
+			DraftBlock:  it.DraftBlock,
+			BudgetWhy:   it.BudgetWhy,
+			Mine:        it.Mine,
+		})
+	}
+	cr := make([]query.ClusterRaft, 0, len(rafts))
+	for _, r := range rafts {
+		if r.Where != "backlog" {
+			continue
+		}
+		cr = append(cr, query.ClusterRaft{
+			ID:      r.ID,
+			Root:    r.Root,
+			Type:    r.Kind,
+			Status:  r.Status,
+			Single:  r.Single,
+			Members: r.Issues,
+		})
+	}
+	return ci, cr
+}
+
+func evalClusterCandidate(i IssueFact, all []IssueFact, rafts []RaftFact, tier int, in *Input) (d Decision, handled bool, skipWhy string) {
+	if i.Raft != "" || i.Added || i.BudgetWhy != "" || i.Status != "prepared" || !i.DesignReady || i.ReworkOpen != nil || i.Solo {
+		return Decision{}, false, ""
+	}
+	ci, cr := clusterInputs(all, rafts)
+	groups := query.PartitionCoupledGroups(ci, cr)
+	var g *query.CoupledGroup
+	for idx := range groups {
+		if slices.Contains(groups[idx].Members, i.ID) {
+			g = &groups[idx]
+			break
+		}
+	}
+	if g == nil || (len(g.Members) < 2 && g.FoldRaftID == "") {
+		return Decision{}, false, ""
+	}
+	inGroup := make(map[string]bool, len(g.Members))
+	for _, mid := range g.Members {
+		inGroup[mid] = true
+	}
+	var extUnmet []string
+	for _, mid := range g.Members {
+		m := issueOf(all, mid)
+		if m == nil {
+			continue
+		}
+		for _, dep := range Unmet(m.Deps, all) {
+			if !inGroup[dep] && !slices.Contains(extUnmet, dep) {
+				extUnmet = append(extUnmet, dep)
+			}
+		}
+	}
+	if closed := wontDo(extUnmet, all); closed != "" {
+		return Decision{}, true, fmt.Sprintf("depends on %s, which is closed (won't do): its depends_on needs the person", closed)
+	}
+	if raw := undesigned(extUnmet, all); raw != "" {
+		return Decision{}, true, fmt.Sprintf("depends on %s, which is not designed", raw)
+	}
+	if tier > 0 && (len(extUnmet) > 0) != (tier == 2) {
+		return Decision{}, true, ""
+	}
+	if len(g.BlockedBy) > 0 {
+		blockedSet := make(map[string]bool, len(g.BlockedBy))
+		for _, bid := range g.BlockedBy {
+			blockedSet[bid] = true
+		}
+		joined := strings.Join(g.Members, " ")
+		for _, mid := range g.Members {
+			if !blockedSet[mid] {
+				continue
+			}
+			if in != nil && (in.Claims[mid] != "" || in.lacking[mid] != "") {
+				continue
+			}
+			s := issueOf(all, mid)
+			if s == nil {
+				continue
+			}
+			if s.ReworkOpen != nil {
+				if s.Status == "preparing" && !(s.Mine && (in == nil || Free(s.ID, in))) && !needsCapture(s.ReworkOpen) {
+					continue
+				}
+				return reworkDraftDecision(*s, all), true, ""
+			}
+			if s.Status == "new" && s.DraftBlock == "" && s.BudgetWhy == "" {
+				return Decision{
+					Ticket: s.ID,
+					Action: "draft",
+					Why:    fmt.Sprintf("For cluster [%s]: design %s first before rafting. %s", joined, s.ID, issueDecision(*s, "draft", all, rafts).Why),
+				}, true, ""
+			}
+			if s.Status == "preparing" && s.Mine && (in == nil || Free(s.ID, in)) {
+				return Decision{
+					Ticket: s.ID,
+					Action: "draft",
+					Why:    fmt.Sprintf("For cluster [%s]: resume designing %s first before rafting. %s", joined, s.ID, issueDecision(*s, "resume", all, rafts).Why),
+				}, true, ""
+			}
+		}
+		bid := g.BlockedBy[0]
+		reason := "not prepared"
+		if s := issueOf(all, bid); s != nil {
+			switch {
+			case s.BudgetWhy != "":
+				reason = s.BudgetWhy
+			case s.DraftBlock != "":
+				reason = s.DraftBlock
+			case s.Status == "preparing":
+				reason = "preparing"
+			case s.ReworkOpen != nil:
+				reason = "open rework"
+			}
+		}
+		return Decision{}, true, fmt.Sprintf("waits for coupled sibling %s (%s)", bid, reason)
+	}
+	for _, mid := range g.Members {
+		m := issueOf(all, mid)
+		if m != nil && m.GroupedBy != "" {
+			return Decision{}, true, fmt.Sprintf("waits for coupled sibling %s (being grouped by %s)", m.ID, m.GroupedBy)
+		}
+	}
+	for _, mid := range g.Members {
+		m := issueOf(all, mid)
+		if m != nil && m.ReadyWhy != "" && !isApprovalBlock(m.ReadyWhy) {
+			if in != nil && (in.Claims[m.ID] != "" || in.lacking[m.ID] != "") {
+				return Decision{}, true, fmt.Sprintf("waits for coupled sibling %s (claimed)", m.ID)
+			}
+			return issueDecision(*m, "fix", all, rafts), true, ""
+		}
+	}
+	for _, mid := range g.Members {
+		if in != nil && in.Claims[mid] != "" {
+			return Decision{}, true, fmt.Sprintf("waits for coupled sibling %s (claimed)", mid)
+		}
+	}
+	if in != nil && in.lacking[g.Members[0]] != "" {
+		return Decision{}, true, fmt.Sprintf("waits for coupled sibling %s (%s)", g.Members[0], in.lacking[g.Members[0]])
+	}
+	joined := strings.Join(g.Members, " ")
+	if g.FoldRaftID != "" {
+		return Decision{
+			Ticket: g.Members[0],
+			Action: "rafting",
+			Why:    fmt.Sprintf("Cluster [%s] is prepared and coupled with %s: fold it into %s (./zn fold %s %s), then ask again.", joined, g.FoldRaftID, g.FoldRaftID, g.FoldRaftID, joined),
+		}, true, ""
+	}
+	proj := ""
+	if first := issueOf(all, g.Members[0]); first != nil {
+		proj = first.Project
+		if proj == "" && first.Root != "" {
+			proj = strings.TrimPrefix(first.Root, ".trackers/")
+		}
+	}
+	return Decision{
+		Ticket: g.Members[0],
+		Action: "rafting",
+		Why:    fmt.Sprintf("Cluster [%s] is prepared (%s): create one raft with ./zn new raft %s coupled-%s %s --project %s, then ask again.", joined, g.Reason, g.Type, g.Members[0], joined, proj),
+	}, true, ""
 }
 
 func keptIssues(issues []IssueFact, scope string) []IssueFact {
@@ -366,6 +567,15 @@ func ForIssue(i IssueFact, in *Input) Decision {
 	}
 	if i.Status == "preparing" {
 		return Decision{Ticket: i.ID, Action: "draft", Why: i.ID + " is being designed: resume its prep worktree (z-design, guess mode), then ask again."}
+	}
+	if d, handled, skipWhy := evalClusterCandidate(i, in.Issues, in.Rafts, 0, in); handled {
+		if d.Action != "" {
+			return d
+		}
+		if skipWhy == "" {
+			skipWhy = fmt.Sprintf("%s is %s", i.ID, i.Status)
+		}
+		return Decision{Ticket: i.ID, Action: "none", Why: skipWhy}
 	}
 	action, why := issuePick(i, in.Issues, 1, true, in.Rafts)
 	if action == "" && why == "" {

@@ -17,26 +17,29 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 const originMain = "origin/main"
 
 // Copy is one copy of an issue: a worktree's checkout, or a commit (origin/main, a merge base).
 type Copy struct {
-	Ready        bool   // design: ready
-	Slug         string // "" when the document has none
-	State        string // the last approval row against this copy's contract: "none" | "changed" | "holds" | "bad"
-	Hash         string // the contract's hash, when HasHash
-	HasHash      bool   // false when the contract cannot be built
-	Active       bool   // the copy is in its root's issues/active/
-	Raft         string
-	Guesses      int
-	HasGuesses   bool
-	Changed      []string          // the contract parts that differ from the last approval row
-	PartHashes   map[string]string // the hash of each contract part
-	Risk         string
-	ApprovalWhen string // the time of the newest approval row
-	Reworked     bool   // a rework is open or newer than the approval, so that approving again records on the same hash
+	Ready         bool   // design: ready
+	Slug          string // "" when the document has none
+	State         string // the last approval row against this copy's contract: "none" | "changed" | "holds" | "bad"
+	Hash          string // the contract's hash, when HasHash
+	HasHash       bool   // false when the contract cannot be built
+	Active        bool   // the copy is in its root's issues/active/
+	Raft          string
+	Guesses       int
+	HasGuesses    bool
+	Changed       []string          // the contract parts that differ from the last approval row
+	PartHashes    map[string]string // the hash of each contract part
+	Risk          string
+	ApprovalWhen  string // the time of the newest approval row
+	Reworked      bool   // a rework is open or newer than the approval, so that approving again records on the same hash
+	ProvText      string // raw provenance.md text when present
+	NeedsPostCode bool   // true when collapsed mode is both on a built active layer without a newest stage=post-code row
 }
 
 // Seen is a worktree the command may act in: the one on the issue's prep branch, its raft's when the issue is active, the one the
@@ -71,7 +74,7 @@ type Tree struct {
 	Branch string
 }
 
-func (c Copy) holds() bool { return c.State == "holds" && !c.Reworked }
+func (c Copy) holds() bool { return c.State == "holds" && !c.Reworked && !c.NeedsPostCode }
 
 // own reports whether a worktree's design is its own: not origin/main's, nor the one it branched from, nor one origin/main held since.
 // A checkout that is only behind main, or whose prep merged, holds a text main had and is nobody's design to approve.
@@ -485,6 +488,9 @@ func (r *reader) atRev(rev, id string) (*Copy, error) {
 		parts = nil // a spec's name that cannot be hashed: the copy has no contract
 	}
 	c := CopyOf(doc, parts, optional(query.ApprovalFile), optional(query.GuessesFile), strings.Contains(f.dir, "/issues/active/"))
+	if prov, ok := files[provenanceFile]; ok {
+		c.ProvText = prov
+	}
 	return &c, nil
 }
 
@@ -519,6 +525,9 @@ func inTree(root, id string) (c *Copy, why, err error) {
 			}
 			parts, _, why := query.CollectContract(root, reg, item)
 			copied := CopyOf(*doc, parts, approval, guesses, state == store.StateActive)
+			if prov, perr := optionalFile(filepath.Join(root, filepath.FromSlash(dir), provenanceFile)); perr == nil && prov != nil {
+				copied.ProvText = *prov
+			}
 			return &copied, why, nil
 		}
 	}
@@ -619,6 +628,195 @@ func (r *reader) originActiveRafts() map[string]string {
 		}
 	}
 	return out
+}
+
+// isBuiltLayerRef reports whether issueID's layer in raftID has commits beyond tracker: start/approve.
+func (r *reader) isBuiltLayerRef(raftID, issueID string) bool {
+	if raftID == "" || issueID == "" {
+		return false
+	}
+	layers := guardutil.LayersOf(r.ctx, r.env.RepoRoot, r.env.Environ, raftID)
+	idx := slices.IndexFunc(layers, func(l guardutil.Layer) bool { return l.Issue == issueID })
+	if idx < 0 {
+		return false
+	}
+	tip, ok := guardutil.LayerTip(r.ctx, r.env.RepoRoot, r.env.Environ, layers[idx])
+	if !ok || tip == "" {
+		return false
+	}
+	base := ""
+	if idx > 0 {
+		base, _ = guardutil.LayerTip(r.ctx, r.env.RepoRoot, r.env.Environ, layers[idx-1])
+	}
+	if base == "" {
+		if tracker, err := store.OpenTracker(r.env.RepoRoot); err == nil {
+			if b, _, berr := guardutil.RaftBase(r.ctx, r.env.RepoRoot, r.env.Environ, tracker, raftID); berr == nil {
+				base = b
+			}
+		}
+	}
+	if base == "" {
+		base = originMain
+	}
+	logged, okLog := r.git("log", "--format=%s", base+".."+tip)
+	if !okLog {
+		return false
+	}
+	var subjects []string
+	for _, line := range strings.Split(logged, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			subjects = append(subjects, line)
+		}
+	}
+	onlyStart := len(subjects) > 0 && !slices.ContainsFunc(subjects, func(s string) bool {
+		return !strings.HasPrefix(s, "tracker: start") && !strings.HasPrefix(s, "tracker: approve")
+	})
+	return trackerfmt.IsBuiltLayer(onlyStart, len(subjects))
+}
+
+// collapsedRaftMode computes the effective collapsed approval mode across all open members of raftID,
+// folding in origin/main floor and final-review Approval: raises. Active rafts read member docs and
+// final-review-*.md from .worktree/<raftID> when present, else origin/<topLayer>, falling back to r.env.RepoRoot.
+func (r *reader) collapsedRaftMode(tracker *store.Tracker, raftID, issueID string, fallbackDoc string) string {
+	memberIDs := []string{}
+	memberDocs := map[string]string{}
+	originDocs := map[string]string{}
+	wtDir := ""
+	if raftID != "" && len(r.trees) > 0 && r.hasRaftWorktree(raftID) {
+		wtDir = filepath.Join(r.mainRoot(), ".worktree", raftID)
+	}
+	topName, topRef := "", ""
+	if raftID != "" {
+		topName, topRef = r.originTopLayer(raftID)
+	}
+	readBase := r.env.RepoRoot
+	if wtDir != "" {
+		readBase = wtDir
+	}
+	if raftID != "" {
+		if tracker != nil {
+			if members, err := tracker.Members(raftID); err == nil {
+				for _, m := range members {
+					memberIDs = append(memberIDs, m.ID)
+					if wtDir != "" {
+						if raw, rerr := os.ReadFile(filepath.Join(wtDir, filepath.FromSlash(m.Doc))); rerr == nil {
+							memberDocs[m.ID] = string(raw)
+						}
+					} else if topName != "" {
+						if txt, okT, _ := r.text(topRef, m.Doc); okT {
+							memberDocs[m.ID] = txt
+						}
+					}
+					if _, ok := memberDocs[m.ID]; !ok {
+						if raw, rerr := os.ReadFile(filepath.Join(r.env.RepoRoot, filepath.FromSlash(m.Doc))); rerr == nil {
+							memberDocs[m.ID] = string(raw)
+						}
+					}
+					if orig, ok, _ := r.text(originMain, m.Doc); ok {
+						originDocs[m.ID] = orig
+					}
+				}
+			}
+		}
+		if len(memberIDs) == 0 && topName != "" {
+			if root, ok := r.originActiveRafts()[raftID]; ok {
+				prefix := root + "/issues/active/"
+				if t := r.at(topRef); t != nil {
+					for _, p := range t.under(root + "/issues/active") {
+						rel, okP := strings.CutPrefix(p, prefix)
+						if !okP {
+							continue
+						}
+						mid, file, okF := strings.Cut(rel, "/")
+						if !okF || !store.IsIssueID(mid) || file != mid+".md" {
+							continue
+						}
+						if txt, okT, _ := r.text(topRef, p); okT && cli.LenientFront(txt)["raft"] == raftID {
+							memberIDs = append(memberIDs, mid)
+							memberDocs[mid] = txt
+							if orig, okO, _ := r.text(originMain, p); okO {
+								originDocs[mid] = orig
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if len(memberIDs) == 0 {
+		memberIDs = []string{issueID}
+		memberDocs[issueID] = fallbackDoc
+		if tracker != nil {
+			if item, err := tracker.Find(issueID); err == nil && item != nil {
+				if orig, ok, _ := r.text(originMain, item.Doc); ok {
+					originDocs[issueID] = orig
+				}
+			}
+		}
+	}
+	floorModes := make(map[string]string, len(memberIDs))
+	modeList := make([]string, 0, len(memberIDs))
+	for _, mid := range memberIDs {
+		bmf := cli.LenientFront(memberDocs[mid])
+		ofm := cli.LenientFront(originDocs[mid])
+		om, omErr := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], r.preCodeOff)
+		if omErr != nil {
+			return ofm["approval"]
+		}
+		lm, lmErr := trackerfmt.ResolveApprovalMode(bmf["approval"], bmf["risk"], bmf["type"], r.preCodeOff)
+		if lmErr != nil {
+			return bmf["approval"]
+		}
+		floorModes[mid] = trackerfmt.EffectiveApprovalFloor(om, lm)
+	}
+	if raftID != "" {
+		var finals []string
+		raftDir := ""
+		if tracker != nil {
+			if raft, err := tracker.Find(raftID); err == nil && raft != nil {
+				raftDir = raft.Dir
+			}
+		}
+		if raftDir == "" {
+			if root, ok := r.originActiveRafts()[raftID]; ok {
+				raftDir = root + "/rafts/active/" + raftID
+			}
+		}
+		if raftDir != "" {
+			if ents, rerr := os.ReadDir(filepath.Join(readBase, filepath.FromSlash(raftDir))); rerr == nil {
+				for _, e := range ents {
+					if !e.IsDir() && strings.HasPrefix(e.Name(), "final-review-") && strings.HasSuffix(e.Name(), ".md") {
+						if raw, ferr := os.ReadFile(filepath.Join(readBase, filepath.FromSlash(raftDir), e.Name())); ferr == nil {
+							finals = append(finals, string(raw))
+						}
+					}
+				}
+			}
+			if len(finals) == 0 && topName != "" {
+				if t := r.at(topRef); t != nil {
+					for _, p := range t.under(raftDir) {
+						base := filepath.Base(p)
+						if strings.HasPrefix(base, "final-review-") && strings.HasSuffix(base, ".md") {
+							if txt, okT, _ := r.text(topRef, p); okT {
+								finals = append(finals, txt)
+							}
+						}
+					}
+				}
+			}
+			if len(finals) > 0 {
+				if raises, prob := trackerfmt.ApprovalRaisedBy(finals, floorModes); prob == "" {
+					for mid, raised := range raises {
+						floorModes[mid] = trackerfmt.EffectiveApprovalFloor(floorModes[mid], raised)
+					}
+				}
+			}
+		}
+	}
+	for _, mid := range memberIDs {
+		modeList = append(modeList, floorModes[mid])
+	}
+	return trackerfmt.StrictestApproval(modeList)
 }
 
 // hasRaftWorktree reports whether a local .worktree/<raft> directory exists in git's worktree list.
@@ -838,6 +1036,24 @@ func (r *reader) load(id string) (main *Copy, seen []Seen, err error) {
 					seen = append(seen, Seen{Name: "origin/" + name, OriginLayer: true, LayerRef: ref, Copy: *c, Pushed: true})
 				}
 			}
+		}
+	}
+	if tracker, terr := store.OpenTracker(r.env.RepoRoot); terr == nil {
+		markPostCode := func(c *Copy) {
+			if c == nil || !c.Active || !c.HasHash || c.Raft == "" {
+				return
+			}
+			if !r.isBuiltLayerRef(c.Raft, id) {
+				return
+			}
+			mode := r.collapsedRaftMode(tracker, c.Raft, id, "")
+			if mode == "both" && !trackerfmt.HasPostCodeApproval(c.ProvText, c.Hash) {
+				c.NeedsPostCode = true
+			}
+		}
+		markPostCode(main)
+		for i := range seen {
+			markPostCode(&seen[i].Copy)
 		}
 	}
 	return main, seen, nil

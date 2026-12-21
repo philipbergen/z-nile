@@ -294,7 +294,7 @@ A person reads one set of names for where a ticket is: **idea, design, bundle, c
 A ticket or raft that left the flow without landing is closed (`./zn close`, `rafts/retired/`).
 
 ## The flow
-One type per raft: feature (`f`), defect (`d`) or chore (`c`). Every project root holds all three, z-nile's included (c0266): a wrong spec is a chore, and a z-nile command, gate or guard that does the wrong thing is a defect (z-idea). A lone issue still gets a raft.
+Dominant type per raft: feature (`f`), defect (`d`) or chore (`c`); supporting chore layers may join feature or defect rafts, while chore rafts reject features/defects and feature and defect rafts never mix. Concept-coupled backlog issues pack together under the concept-boundary rule (one cohesive concept stays one ticket regardless of line count). Every project root holds all three, z-nile's included (c0266): a wrong spec is a chore, and a z-nile command, gate or guard that does the wrong thing is a defect (z-idea). A lone issue still gets a raft.
 1. **z-idea**, in `capture-<slug>`: the issue lands on `main` with `design: draft` and status `new`. No PR.
 2. **z-design**, in `prep-<slug>`: `status <id> preparing` claims one issue; its design, checks and specs are written and reviewed; then `design: ready`, status `prepared`, and its design PR merges. It has no raft yet.
 3. **z-raft**, in `raft-<slug>` (the bundle stage, optional — only when a person names several prepared issues to bundle together): each raft is claimed (its status only) and its members' `raft:` lines are written; the raft's own design and, for several issues, a coherence review; then the rafting PR merges.

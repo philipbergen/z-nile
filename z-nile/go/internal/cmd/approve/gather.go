@@ -22,6 +22,7 @@ import (
 	"znile/internal/optstack"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 const (
@@ -71,6 +72,10 @@ func (r *reader) originRework(item store.Item) ([]stateutil.ReworkEntry, error) 
 
 // standingOf works out where a ticket's design is and whether it waits; nil when no copy of it was found. built: its own layer exists.
 func (r *reader) standingOf(tracker *store.Tracker, item store.Item, lands, built bool) (*standing, error) {
+	return r.standingOfMode(tracker, item, lands, built, "")
+}
+
+func (r *reader) standingOfMode(tracker *store.Tracker, item store.Item, lands, built bool, unitMode string) (*standing, error) {
 	main, seen, err := r.load(item.ID)
 	if err != nil {
 		return nil, err
@@ -122,7 +127,22 @@ func (r *reader) standingOf(tracker *store.Tracker, item store.Item, lands, buil
 	c := *copied
 	s.copy = c
 	level, _ := query.ParseRiskLevel(c.Risk) // an unknown risk is judged as normal
-	s.fact = Fact{Stage: "designed", Approval: "none", Changed: c.Changed, Guesses: c.Guesses, Lands: lands, PreCode: level != "easy" && !r.preCodeOff}
+	postCodeApproved := c.HasHash && trackerfmt.HasPostCodeApproval(c.ProvText, c.Hash)
+	s.fact = Fact{
+		Stage:            "designed",
+		Approval:         "none",
+		Changed:          c.Changed,
+		Guesses:          c.Guesses,
+		Lands:            lands,
+		PreCode:          level != "easy" && !r.preCodeOff,
+		Mode:             unitMode,
+		PostCodeApproved: postCodeApproved,
+	}
+	if unitMode == "both" && built && !postCodeApproved {
+		c.NeedsPostCode = true
+		s.copy = c
+		approved = false
+	}
 	switch {
 	case !c.Ready:
 		s.fact.Stage = "draft"
@@ -736,15 +756,27 @@ func (g *gatherer) gather(scope, root string) (*gathered, error) {
 		return nil, err
 	}
 	standings := make(map[string]*standing, len(picked))
+	unitModes := make(map[string]string)
+	for _, t := range picked {
+		if _, done := unitModes[t.unit]; done {
+			continue
+		}
+		if t.unit == t.item.ID {
+			docRaw, _ := os.ReadFile(filepath.Join(g.env.RepoRoot, filepath.FromSlash(t.item.Doc)))
+			unitModes[t.unit] = g.collapsedRaftMode(g.tracker, "", t.item.ID, string(docRaw))
+		} else {
+			unitModes[t.unit] = g.collapsedRaftMode(g.tracker, t.unit, t.item.ID, "")
+		}
+	}
 	var placed []Placed
 	var working []string
 	for _, t := range picked {
 		id, layer, lands, built := t.item.ID, 1, false, false
 		if u := g.units[t.unit]; u != nil {
 			layer, lands = cmp.Or(u.at[id], 1), u.lands
-			built = t.item.State == store.StateActive && u.layerOf(id) != ""
+			built = t.item.State == store.StateActive && g.isBuiltLayerRef(t.unit, id)
 		}
-		s, err := g.standingOf(g.tracker, t.item, lands, built)
+		s, err := g.standingOfMode(g.tracker, t.item, lands, built, unitModes[t.unit])
 		if err != nil {
 			return nil, err
 		}
@@ -858,6 +890,7 @@ func (g *gatherer) add(t ticket, s *standing) error {
 		Place: s.place, Rev: g.revision(s), Hash: hash,
 		Problem:  strings.TrimSpace(query.ContractSection(doc, "Problem")),
 		Solution: strings.TrimSpace(query.ContractSection(doc, "Solution")),
+		Mode:     s.fact.Mode,
 	}
 	fact := livefacts.ApprovalEntry{
 		Project: projectName(g.tracker.Registry, t.item.Root), Hash: hash, ID: id, Title: entry.Title, Unit: t.unit, UnitTitle: entry.Title,

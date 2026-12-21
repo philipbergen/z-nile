@@ -516,3 +516,49 @@ printf '{"type":"result","subtype":"success","is_error":false,"usage":{"inputTok
 		}
 	}
 }
+
+func TestIdeaPrintsTributarySiblingHint(t *testing.T) {
+	t.Parallel()
+	// Worktree mode: target c0001 and sibling f0002 share tributary: velocity; done f0003 is excluded.
+	env, out, _ := fixture(t)
+	origin := filepath.Join(t.TempDir(), "origin.git")
+	gittest.Run(t, env.RepoRoot, env.Environ, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, env.RepoRoot, env.Environ, "init", "-q", "-b", "main")
+	gittest.Run(t, env.RepoRoot, env.Environ, "remote", "add", "origin", origin)
+	write := func(rel, body string) {
+		t.Helper()
+		p := filepath.Join(env.RepoRoot, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := "---\nid: c0001\ntype: chore\ntitle: Target\nslug: target\ntributary: velocity\n---\n\n# c0001\n\n## Problem\n- Slow.\n"
+	write(".trackers/tool/issues/c0001/c0001.md", target)
+	write(".trackers/tool/issues/f0002/f0002.md", "---\nid: f0002\ntype: feature\ntitle: Sibling\nslug: sibling\ntributary: velocity\nstatus: new-quiet-copper-falcon\n---\n\n# f0002\n")
+	write(".trackers/tool/issues/done/f0003/f0003.md", "---\nid: f0003\ntype: feature\ntitle: Done\nslug: done\ntributary: velocity\nstatus: done\n---\n\n# f0003\n")
+	gittest.Run(t, env.RepoRoot, env.Environ, "add", "-A")
+	gittest.Run(t, env.RepoRoot, env.Environ, "commit", "-qm", "seed tributary siblings")
+	gittest.Run(t, env.RepoRoot, env.Environ, "push", "-q", "-u", "origin", "main")
+
+	// Worktree run prints sibling f0002 and omits done f0003.
+	if code := Run(context.Background(), env, []string{"c0001"}); code != 0 {
+		t.Fatalf("worktree idea exited %d: %s", code, out.String())
+	}
+	gotWT := out.String()
+	if !strings.Contains(gotWT, "open backlog siblings in tributary velocity: f0002") || strings.Contains(gotWT, "f0003") {
+		t.Fatalf("worktree idea unexpected hint:\n%s", gotWT)
+	}
+
+	// Staged run (--stage) also reads full RepoRoot (not just the single-item stage) and prints f0002.
+	out.Reset()
+	if code := Run(context.Background(), env, []string{"c0001", "--stage"}); code != 0 {
+		t.Fatalf("staged idea exited %d: %s", code, out.String())
+	}
+	gotStaged := out.String()
+	if !strings.Contains(gotStaged, "open backlog siblings in tributary velocity: f0002") || strings.Contains(gotStaged, "f0003") {
+		t.Fatalf("staged idea unexpected hint:\n%s", gotStaged)
+	}
+}

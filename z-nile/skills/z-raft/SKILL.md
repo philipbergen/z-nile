@@ -13,7 +13,7 @@ A raft is what `z-ready` hands out and `z-code` delivers as one PR. `z-design` d
 
 ## 1. Plan
 Work in a rafting worktree: `cd "$(./zn worktree raft-<slug>)"` (any short slug, for example `raft-backlog`), then `./zn sync`.
-- **No argument**: there is no default raft (f0464). `./zn raft-plan` prints one `skip <id>:` line for each prepared issue in no raft, naming `./zn ready <id>`, and runs nothing, even with `--apply`; neither `./zn work` nor `./zn dispatch` starts a rafting step, so by default each ticket is delivered on its own branch and pull request in `depends_on` order.
+- **No argument**: `./zn raft-plan` proposes concept-coupled `new raft` and `fold` commands over dependency chains, shared `cohort:` tags, and shared non-implicit `tributary:` + overlapping `Touched modules` (without arbitrary bin-packing or a line-count cap: one cohesive concept stays one ticket regardless of line count; multiple coupled concepts form a raft). Feature and defect rafts may include supporting chore layers. Standalone, `solo: true`, and undesigned-sibling issues print `skip <id>:` lines. `--apply` executes proposals sequentially in a worktree, stopping at the first refusal.
 - **With arguments, it does what was asked**: which issues and rafts are grouped is the caller's choice. The tracker's rules always hold, because the commands enforce them: one type, backlog only, one project, and solo issues alone. So `z-raft c0001 c0002` is `./zn new raft <type> <slug> c0001 c0002 --project <name>`, `z-raft R0010 c0003` is `./zn fold R0010 c0003`, and `z-raft recombine R0010 R0020 [<issue>…]` is `./zn recombine R0010 R0020 [<issue>…]`. A raft of two or more issues still needs its rafting pull request and its coherence review (§4) before `./zn ready` accepts it.
 
 ## 2. Claim and group
@@ -52,11 +52,14 @@ For each raft, `./zn status <R-id> prepared`: it is carried by the PR (it publis
 ## 6. Report
 The rafts and their members, the plan's skips, the coherence findings and what changed because of them, and the next step: `/z-ready <R-id>`.
 
+## Approval mode (`approval:`) and raft collapse
+Rafts never carry `approval:` in their own frontmatter: a raft's effective mode is the strictest member mode under `auto < post-code < pre-code < both` (`[pre-code, post-code]` collapses to `pre-code`, NOT `both`). Two checkpoints occur only when at least one member explicitly sets `approval: both`. If a coherence `design-review-NNN.md` raises `Approval: <ticket> <mode>`, raise that member's frontmatter before landing or readying. An `auto` raft that lands with 0 approvals and no triggers prints a read-only `approval-digest:` summary.
+
 ## Guess mode
 Guess mode is z-work's (z-work skill, Guess mode): a `rafting` pick, not under `./zn dispatch`.
 - A coherence review's open bullet (step 4) is answered with `./zn guess <member> --step raft` and a `Guessed (agent, YYYY-MM-DD): <member> G<n>` line, not left for the person.
 - Step 5: merge your own green rafting pull request. A `fix` pick repairs the raft it names the same way.
-- A ticket that depends on another is not put in its raft: it is readied alone once that one has landed, or with `./zn ready <id> --on <R-id>` on the finished raft that delivers it.
+- A ticket that depends on another joins the same concept-coupled raft when both are open in the backlog (unless `solo: true` or incompatible `feature`/`defect`); use `./zn ready <id> --on <R-id>` only when its dependency is already in a finished active raft.
 
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: plan, claim and group, design each raft, coherence review, land, report.

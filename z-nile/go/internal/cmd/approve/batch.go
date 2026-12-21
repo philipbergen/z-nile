@@ -19,6 +19,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 const (
@@ -602,7 +603,13 @@ func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who 
 			was = *prov
 		}
 		minute := row.When[:10] + " " + row.When[11:16]
-		record, err := stateutil.RecordProvenance(was, prov != nil, w.id, "approved", stateutil.ProvenanceHuman(who), approvedDetail(row.Hash), minute)
+		detail := approvedDetail(row.Hash)
+		if w.item.State == store.StateActive {
+			if r, rerr := newReader(c.ctx, c.env); rerr == nil && r.isBuiltLayerRef(raft, w.id) {
+				detail = approvedDetailFor(row.Hash, true)
+			}
+		}
+		record, err := stateutil.RecordProvenance(was, prov != nil, w.id, "approved", stateutil.ProvenanceHuman(who), detail, minute)
 		if err != nil {
 			errs[id] = stateutil.CLIFailf("%s: %s", w.id, err)
 			continue
@@ -1173,7 +1180,16 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 				}
 				reworkedSince = st.HasSince
 			}
-			if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince {
+			needsPostCode := false
+			if r.isBuiltLayerRef(raft, id) {
+				if tr, terr := store.OpenTracker(c.env.RepoRoot); terr == nil {
+					if r.collapsedRaftMode(tr, raft, id, doc) == "both" {
+						provTxt, _, _ := r.text(baseSHA, w.rec)
+						needsPostCode = !trackerfmt.HasPostCodeApproval(provTxt, hash)
+					}
+				}
+			}
+			if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince && !needsPostCode {
 				c.say("%s is already approved on origin/%s", id, layerName)
 				continue
 			}
@@ -1237,7 +1253,11 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 				continue
 			}
 			minute := newest.When[:10] + " " + newest.When[11:16]
-			matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: approvedDetail(newest.Hash)}
+			detail := approvedDetail(newest.Hash)
+			if r.isBuiltLayerRef(layer.Raft, id) {
+				detail = approvedDetailFor(newest.Hash, true)
+			}
+			matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: detail}
 			record, err := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
 			if err != nil {
 				errs[id] = stateutil.CLIFailf("%s: %s", id, err)

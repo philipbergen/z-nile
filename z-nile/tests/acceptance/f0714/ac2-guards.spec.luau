@@ -94,8 +94,8 @@ func TestF0714StagegatePrepAndRaftRatchet(t *testing.T) {
 		"idea-review-001.md":  "# Idea review 001\n\n## Findings\nnone\n\n## Verdict\napprove\n",
 	})
 	sgWrite(t, repo, ".trackers/z-nile/issues/f0010/f0010.md", strings.Replace(raiseDoc, "raft:", "raft: R0010", 1))
-	sgWrite(t, repo, ".trackers/z-nile/rafts/R0010/R0010.md", "---\nid: R0010\ntype: feature\ntitle: R\nslug: r\nissues: [f0010]\ngrouped: f0010="+gh+"\ndesign: ready\ncreated: 2026-12-19\nstatus: prepared-a-b-c\n---\n\n# R0010\n\n## Theme\nT.\n\n## Whole-raft design\nW.\n\n## Order & dependencies\nf0010\n")
-	sgWrite(t, repo, ".trackers/z-nile/rafts/R0010/design-review-001.md", "# Design review 001\n\nGrouped: f0010="+gh+"\n\nApproval: f0010 both\n\nVerdict: approve\n")
+	sgWrite(t, repo, ".trackers/z-nile/rafts/R0010/R0010.md", "---\nid: R0010\ntype: feature\ntitle: R\nslug: r\nissues: [f0010]\ngrouped: [f0010@"+gh+"]\ndesign: ready\ncreated: 2026-12-19\nstatus: prepared-a-b-c\n---\n\n# R0010\n\n## Theme\nT.\n\n## Whole-raft design\nW.\n\n## Order & dependencies\nf0010\n")
+	sgWrite(t, repo, ".trackers/z-nile/rafts/R0010/design-review-001.md", "# Design review 001\n\nGrouped: [f0010@"+gh+"]\n\nApproval: f0010 both\n\nVerdict: approve\n")
 	mergedRaft := sgCommit(t, repo, "raft raise")
 	why, err = (Gate{Ctx: context.Background(), Dir: repo, ID: "R0010", Main: raftBase, Merged: mergedRaft}).Raft()
 	if err != nil || !strings.Contains(why, "both") {
@@ -155,6 +155,9 @@ local function issueDoc(id: string, risk: string, approval: string, extra: strin
 		"",
 		"## Design",
 		"Design.",
+		"",
+		"## Steelman",
+		"Simpler: direct check is simpler.",
 		extra or "",
 		"",
 		"## Regression guard",

@@ -52,7 +52,7 @@ In an interactive session, before drafting run `./zn model design --for <id>` an
   - **Observed**: minimal Studio steps.
   Push hard to turn Judged and Observed criteria into measurable proxies (see the zz-test skill).
 - **Implementation steps**: small, ordered, and each one verifiable. Run `./zn check-design <id>` before each design review round starts, and fix every line it prints before the reviewer starts.
-- **Size and solo** (frontmatter): `size: <n>`, your estimate of the changed lines the executor will count (code, skills and docs; the acceptance specs, `check.sh` and experiments you write here are prep's and not counted). `./zn metrics` sets it against the lines the raft changed, and for a raft a person names z-raft sums it against its cap of about 1,500 lines (an issue over it is a raft by itself, never split). `solo: true` only when a recorded user decision says the issue lands as its own raft (a `Decided with the user` line such as "the work lands as sequenced rafts"); z-raft never folds a solo issue with others.
+- **Size and solo** (frontmatter): `size: <n>`, your estimate of the changed lines the executor will count (code, skills and docs; the acceptance specs, `check.sh` and experiments you write here are prep's and not counted). `./zn metrics` sets it against the lines the raft changed. Size follows the concept-boundary rule: one cohesive concept stays one ticket regardless of line count; multiple coupled concepts form a raft (never split solely for a line count). `solo: true` only when a recorded user decision says the issue lands as its own raft (a `Decided with the user` line such as "the work lands as sequenced rafts"); z-raft never folds a solo issue with others.
 
 ## 4. Write the executable acceptance
 - **Issue checks**: `check.sh` for each issue, with one `check "ACn: …"` per Checked criterion.
@@ -118,6 +118,9 @@ A `draft` from `./zn work next`, or the user's say-so, turns guess mode on (z-wo
 - Step 6: merge your own green prep pull request. The user started the worker, as they do the dispatcher.
 - The report lists every guess.
 - A question guess mode may not answer (a scope cut) is written as an open bullet in the document and published by a tracker pull request. Then give the claim back (`./zn status <id> new`): the claim gate keeps the issue from being picked again until the person rules.
+
+## Approval mode (`approval:`)
+Issue frontmatter accepts optional `approval:` under the strict total order `auto < post-code < pre-code < both` (defaults: `easy` -> `auto`, `normal` chore/defect -> `auto`, `normal` feature -> `post-code`, `risky` -> `pre-code`). Escalate only (ratchet-up): never downgrade `approval:` from `origin/main`'s resolved effective mode without an unfenced `Approval decision (user, YYYY-MM-DD): <reason>` line. If a `design-review-NNN.md` raises `Approval: <mode>`, raise `approval:` in frontmatter before `./zn check-design` or `./zn status <id> prepared`.
 
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: claim the issue, decide, design, write acceptance, review (if risky), commit and hand off.

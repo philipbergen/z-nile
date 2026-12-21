@@ -5,15 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/frontmatter"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
-
-var touchedBulletRe = regexp.MustCompile("(?m)^-[ \\t]+`([^`]+)`")
 
 // PathOverlaps reports whether paths a and b are equal or one is a whole-component parent directory of the other.
 func PathOverlaps(a, b string) bool {
@@ -22,26 +20,7 @@ func PathOverlaps(a, b string) bool {
 
 // TouchedModules extracts backticked bullet paths from an issue's "### Touched modules" section, or nil when absent/empty.
 func TouchedModules(docText string) []string {
-	const header = "\n### Touched modules\n"
-	idx := strings.Index(docText, header)
-	if idx < 0 {
-		return nil
-	}
-	after := docText[idx+len(header):]
-	end := strings.Index(after, "\n##")
-	if end < 0 {
-		return nil
-	}
-	section := after[:end]
-	matches := touchedBulletRe.FindAllStringSubmatch(section, -1)
-	if len(matches) == 0 {
-		return nil
-	}
-	out := make([]string, 0, len(matches))
-	for _, m := range matches {
-		out = append(out, strings.TrimRight(m[1], "/"))
-	}
-	return out
+	return trackerfmt.TouchedModules(docText)
 }
 
 // PlanWorkstreams computes deterministic parallel workstream waves for a raft's members.

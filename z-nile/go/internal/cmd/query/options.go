@@ -14,10 +14,11 @@ import (
 
 // Options configures working directory, environment, and output streams for query commands.
 type Options struct {
-	Dir    string
-	Env    []string
-	Stdout io.Writer
-	Stderr io.Writer
+	Dir         string
+	Env         []string
+	Stdout      io.Writer
+	Stderr      io.Writer
+	ApplyRunner func(ctx context.Context, args []string) error
 }
 
 type cliFailError struct {

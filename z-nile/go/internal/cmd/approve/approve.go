@@ -18,6 +18,7 @@ import (
 	"znile/internal/fsx"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 const (
@@ -89,6 +90,13 @@ func sameApproval(a, b query.ApprovalRow) bool {
 }
 
 func approvedDetail(hash string) string { return fmt.Sprintf("design=%.12s", hash) }
+
+func approvedDetailFor(hash string, built bool) string {
+	if built {
+		return trackerfmt.PostCodeApprovedDetail(hash)
+	}
+	return approvedDetail(hash)
+}
 
 // single is the form with one or more issue ids: record their approval where their design is and make it count, or say what is so.
 func (c *command) single(pos []string, opts map[string][]string) (int, error) {
@@ -346,6 +354,24 @@ func (c *command) checkOne(tracker *store.Tracker, id string) (string, error) {
 	if err := w.refuseReworked(verdict.Row.When); err != nil {
 		return "", err
 	}
+	if w.item.State == store.StateActive {
+		if r, rerr := newReader(c.ctx, c.env); rerr == nil {
+			docRaw, _ := os.ReadFile(w.abs(w.item.Doc))
+			raft := cli.LenientFront(string(docRaw))["raft"]
+			mode := r.collapsedRaftMode(w.tracker, raft, id, string(docRaw))
+			built := r.isBuiltLayerRef(raft, id)
+			if mode == "both" && built {
+				provRaw, _ := optionalFile(w.abs(w.rec))
+				provText := ""
+				if provRaw != nil {
+					provText = *provRaw
+				}
+				if !trackerfmt.HasPostCodeApproval(provText, verdict.Row.Hash) {
+					return "", stateutil.CLIFailf("%s: awaiting post-code approval (both)", id)
+				}
+			}
+		}
+	}
 	return fmt.Sprintf("%s approved %s at %s by %s", id, verdict.Row.Hash, verdict.Row.When, verdict.Row.Who), nil
 }
 
@@ -594,7 +620,13 @@ func (w *work) record() error {
 		was = *prov
 	}
 	minute := when[:10] + " " + when[11:16]
-	record, err := stateutil.RecordProvenance(was, prov != nil, w.id, "approved", stateutil.ProvenanceHuman(who), approvedDetail(hash), minute)
+	detail := approvedDetail(hash)
+	if w.item.State == store.StateActive {
+		if r, rerr := newReader(w.ctx, w.env); rerr == nil && r.isBuiltLayerRef(raft, w.id) {
+			detail = approvedDetailFor(hash, true)
+		}
+	}
+	record, err := stateutil.RecordProvenance(was, prov != nil, w.id, "approved", stateutil.ProvenanceHuman(who), detail, minute)
 	if err != nil {
 		return stateutil.CLIFailf("%s: %s", w.id, err)
 	}

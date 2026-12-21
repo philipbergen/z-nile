@@ -124,3 +124,73 @@ func ResealApproval(text string, parts map[string]string, standing string) (stri
 	last.Parts = hashes
 	return RenderApproval(rows)
 }
+
+// ApprovalModeOrder re-exports trackerfmt.ApprovalModeOrder.
+var ApprovalModeOrder = trackerfmt.ApprovalModeOrder
+
+// ApprovalWaitInput re-exports trackerfmt.ApprovalWaitInput.
+type ApprovalWaitInput = trackerfmt.ApprovalWaitInput
+
+// ApprovalWaitVerdict re-exports trackerfmt.ApprovalWaitVerdict.
+type ApprovalWaitVerdict = trackerfmt.ApprovalWaitVerdict
+
+// ZeroApprovalMember re-exports trackerfmt.ZeroApprovalMember.
+type ZeroApprovalMember = trackerfmt.ZeroApprovalMember
+
+// ZeroApprovalDigest re-exports trackerfmt.ZeroApprovalDigest.
+type ZeroApprovalDigest = trackerfmt.ZeroApprovalDigest
+
+// ParseApprovalMode re-exports trackerfmt.ParseApprovalMode.
+func ParseApprovalMode(value string) (string, error) {
+	return trackerfmt.ParseApprovalMode(value)
+}
+
+// ApprovalRank re-exports trackerfmt.ApprovalRank.
+func ApprovalRank(mode string) int {
+	return trackerfmt.ApprovalRank(mode)
+}
+
+// DefaultApprovalMode re-exports trackerfmt.DefaultApprovalMode.
+func DefaultApprovalMode(risk, issueType string) string {
+	return trackerfmt.DefaultApprovalMode(risk, issueType)
+}
+
+// ResolveApprovalMode re-exports trackerfmt.ResolveApprovalMode.
+func ResolveApprovalMode(explicit, risk, issueType string, preCodeOff bool) (string, error) {
+	return trackerfmt.ResolveApprovalMode(explicit, risk, issueType, preCodeOff)
+}
+
+// StrictestApproval re-exports trackerfmt.StrictestApproval.
+func StrictestApproval(modes []string) string {
+	return trackerfmt.StrictestApproval(modes)
+}
+
+// EffectiveApprovalFloor re-exports trackerfmt.EffectiveApprovalFloor.
+func EffectiveApprovalFloor(originMode, localMode string) string {
+	return trackerfmt.EffectiveApprovalFloor(originMode, localMode)
+}
+
+// IsBuiltLayer re-exports trackerfmt.IsBuiltLayer.
+func IsBuiltLayer(onlyStart bool, commits int) bool {
+	return trackerfmt.IsBuiltLayer(onlyStart, commits)
+}
+
+// ApprovalDowngradeProblem re-exports trackerfmt.ApprovalDowngradeProblem.
+func ApprovalDowngradeProblem(id, oldMode, newMode, doc string) string {
+	return trackerfmt.ApprovalDowngradeProblem(id, oldMode, newMode, doc)
+}
+
+// ApprovalRaisedBy re-exports trackerfmt.ApprovalRaisedBy.
+func ApprovalRaisedBy(reviews []string, currentModes map[string]string) (map[string]string, string) {
+	return trackerfmt.ApprovalRaisedBy(reviews, currentModes)
+}
+
+// EvalApprovalWaiting re-exports trackerfmt.EvalApprovalWaiting.
+func EvalApprovalWaiting(in ApprovalWaitInput) ApprovalWaitVerdict {
+	return trackerfmt.EvalApprovalWaiting(in)
+}
+
+// FormatZeroApprovalDigest re-exports trackerfmt.FormatZeroApprovalDigest.
+func FormatZeroApprovalDigest(d ZeroApprovalDigest) string {
+	return trackerfmt.FormatZeroApprovalDigest(d)
+}

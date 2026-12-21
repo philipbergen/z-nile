@@ -122,7 +122,14 @@ type IndexedItem struct {
 	Raft                string
 	Design              string
 	Risk                string
+	ApprovalMode        string
+	UnitMode            string
+	ProvenanceText      string
+	HasPostCodeApproval bool
+	Built               bool
 	Tributary           string
+	Cohort              string
+	Touched             []string
 	Created             string
 	WontDo              string
 	Idea                string
@@ -365,16 +372,18 @@ type WorkItemSummary struct {
 	Slug            string   `json:"slug,omitempty"`
 	Where           string   `json:"where,omitempty"`
 	Root            string   `json:"root,omitempty"`
-	Project         string   `json:"-"`
+	Project         string   `json:"project,omitempty"`
 	Dir             string   `json:"dir,omitempty"`
 	Doc             string   `json:"doc,omitempty"`
 	Kind            string   `json:"-"`
-	Type            string   `json:"-"`
+	Type            string   `json:"type,omitempty"`
 	Raft            string   `json:"raft,omitempty"`
 	GroupedBy       string   `json:"grouped_by,omitempty"`
 	Design          string   `json:"design,omitempty"`
 	Risk            string   `json:"risk,omitempty"`
 	Tributary       string   `json:"tributary,omitempty"`
+	Cohort          string   `json:"cohort,omitempty"`
+	Touched         []string `json:"touched,omitempty"`
 	Status          string   `json:"status,omitempty"`
 	Stamp           string   `json:"stamp,omitempty"`
 	Closed          bool     `json:"closed,omitempty"`
@@ -396,7 +405,7 @@ type WorkItemSummary struct {
 	DraftBlock      string   `json:"draft_block,omitempty"`
 	Size            int      `json:"size,omitempty"`
 	Added           bool     `json:"added,omitempty"`
-	Solo            bool     `json:"-"`
+	Solo            bool     `json:"solo,omitempty"`
 	DocBlobSHA      string   `json:"-"`
 	EffectiveStatus string   `json:"-"`
 }
@@ -493,9 +502,10 @@ type Index struct {
 	busSpendSHA  string
 	busSpend     map[string]map[string]string
 
-	// Cached worktree approvals keyed by WorktreesSig + MainCommitSHA.
+	// Cached worktree approvals keyed by WorktreesSig + MainCommitSHA + RefsSig.
 	wtSig     string
 	wtMainSHA string
+	wtRefsSig string
 	wtWaiting []WorktreeWaiting
 
 	// Cached ready holders, done timestamps, templates, withdrawn stubs, and layer branches.
@@ -510,6 +520,7 @@ type Index struct {
 	withdrawnCut  int
 	layerRefsSig  string
 	layerBranches map[string]string
+	layerBuilt    map[string]bool
 
 	// Cached commit->root tree SHA LRU (bounded to 256).
 	commitTree map[string]string

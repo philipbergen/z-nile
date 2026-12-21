@@ -1,0 +1,51 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 17:09	1 spec	0	0	test			12.769	5.553		12.769	tokens,ai
+2026-12-20 17:09	1 spec	0	0	test			11.493	4.030		11.493	tokens,ai
+2026-12-20 17:09	1 spec	0	0	test			11.939	4.174		11.939	tokens,ai
+2026-12-20 17:10	1 spec	0	0	test			25.120	3.997		25.120	tokens,ai
+2026-12-20 17:10	1 spec	0	0	test			11.426	3.404		11.426	tokens,ai
+2026-12-20 17:10	1 spec	0	0	test			26.554	3.656		26.554	tokens,ai
+2026-12-20 17:10	1 spec	0	0	test			3.512	2.822		3.512	tokens,ai
+2026-12-20 17:15	6 runs	0	0	other			55.966	149.316			tokens,ai
+2026-12-20 17:15	f0714: implement approval modes, raft collapse, and handoff (blocked on 2 sequestered spec bugs)	2176	263	build							tokens,wall,cpu,ai
+2026-12-20 22:03	1 spec	0	0	test			26.851	5.596		26.851	tokens,ai
+2026-12-20 22:03	1 spec	0	0	test			35.239	4.432		35.239	tokens,ai
+2026-12-20 22:04	1 spec	0	0	test			17.877	4.298		17.877	tokens,ai
+2026-12-20 22:04	1 spec	0	0	test			30.293	4.121		30.293	tokens,ai
+2026-12-20 22:04	1 spec	0	0	test			15.878	3.411		15.878	tokens,ai
+2026-12-20 22:05	1 spec	0	0	test			34.656	3.879		34.656	tokens,ai
+2026-12-20 22:05	1 spec	0	0	test			9.256	3.169		9.256	tokens,ai
+2026-12-20 22:06	1 spec	0	0	test			16.340	3.160		16.340	tokens,ai
+2026-12-20 22:06	1 spec	0	0	test			33.787	6.175		33.787	tokens,ai
+2026-12-20 22:07	suite	0	0	test			16.911	6.048		16.911	tokens,ai
+2026-12-20 22:07	1 spec	0	0	test			16.380	5.789		16.380	tokens,ai
+2026-12-20 22:08	1 spec	0	0	test			8.463	1.435		8.463	tokens,ai
+2026-12-20 22:08	1 spec	0	0	test			10.001	3.663		10.001	tokens,ai
+2026-12-20 22:08	1 run	0	0	other			0.002	0.002			tokens,ai
+2026-12-20 22:47	1 spec	0	0	test			11.691	3.797		11.691	tokens,ai
+2026-12-20 22:48	1 spec	0	0	test			39.797	51.590		39.797	tokens,ai
+2026-12-20 22:48	1 spec	0	0	test			10.620	3.856		10.620	tokens,ai
+2026-12-20 22:48	1 spec	0	0	test			16.364	44.664		16.364	tokens,ai
+2026-12-20 22:48	1 spec	0	0	test			10.392	2.829		10.392	tokens,ai
+2026-12-20 22:49	1 spec	0	0	test			30.278	2.799		30.278	tokens,ai
+2026-12-20 22:49	1 spec	0	0	test			23.880	5.132		23.880	tokens,ai
+2026-12-20 22:52	2 specs	0	0	test			27.651	2.715		27.651	tokens,ai
+2026-12-20 22:53	1 spec	0	0	test			15.320	1.884		15.320	tokens,ai
+2026-12-20 22:53	1 spec	0	0	test			15.379	2.702		15.379	tokens,ai
+2026-12-20 22:53	1 spec	0	0	test			12.924	2.762		12.924	tokens,ai
+2026-12-20 22:53	10 runs	0	0	other			140.445	86.986			tokens,ai
+2026-12-20 22:55	1 spec	0	0	test			6.420	30.817		6.420	tokens,ai
+2026-12-20 22:55	1 spec	0	0	test			12.089	2.040		12.089	tokens,ai
+2026-12-20 22:55	1 spec	0	0	test			7.004	35.542		7.004	tokens,ai
+2026-12-20 22:56	1 spec	0	0	test			12.024	2.092		12.024	tokens,ai
+2026-12-20 22:56	1 spec	0	0	test			15.277	41.382		15.277	tokens,ai
+2026-12-20 22:56	1 spec	0	0	test			16.239	2.084		16.239	tokens,ai
+2026-12-20 22:56	1 spec	0	0	test			2.955	2.514		2.955	tokens,ai
+2026-12-20 23:00	static	0	0	test			193.243	21.391		193.243	tokens,ai
+2026-12-20 23:00	1 spec	0	0	test			2.736	2.179		2.736	tokens,ai
+2026-12-20 23:00	1 spec	0	0	test			3.195	2.668		3.195	tokens,ai
+2026-12-20 23:00	1 spec	0	0	test			2.740	2.132		2.740	tokens,ai
+2026-12-20 23:00	1 spec	0	0	test			9.293	4.992		9.293	tokens,ai
+2026-12-20 23:01	7 specs	0	0	test			37.263	2.951		37.263	tokens,ai
+2026-12-20 23:01	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-21 05:02	R0371: bind f0714, f0715	2823	270	deliver	6839055	gemini-helium-medium					wall,cpu,ai

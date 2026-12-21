@@ -23,8 +23,8 @@ local function say(r: { stdout: string, stderr: string }): string
 	return r.stdout .. r.stderr
 end
 
-local function issueDoc(id: string, approval: string, raft: string): string
-	return `---\nid: {id}\ntype: feature\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\ncohort: velocity-pair\nrisk: normal\napproval: {approval}\nidea: challenged\nemergent: false\ndesign: ready\ncreated: 2026-12-19\nstatus: {PREPARED}\n---\n\n# {id}\n\n## Problem\n- {id} needs work.\n\n## Solution\n- Implement {id}.\n\n## Design\n\n### Touched modules\n- \`pickman/src/Maze/{id}.luau\`\n\n### Affected specs\n\n## Unknowns & experiments\n\n## Regression guard\nOverrides: none\n\n## Test plan\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: ok\n`
+local function issueDoc(id: string, approval: string, raft: string, cohort: string): string
+	return `---\nid: {id}\ntype: feature\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\ncohort: {cohort}\nrisk: normal\napproval: {approval}\nidea: challenged\nemergent: false\ndesign: ready\ncreated: 2026-12-19\nstatus: {PREPARED}\n---\n\n# {id}\n\n## Problem\n- {id} needs work.\n\n## Solution\n- Implement {id}.\n\n## Design\n\n### Touched modules\n- \`pickman/src/Maze/{id}.luau\`\n\n### Affected specs\n\n## Unknowns & experiments\n\n## Regression guard\nOverrides: none\n\n## Test plan\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: ok\n`
 end
 
 local function raftDoc(id: string, members: { string }): string
@@ -50,16 +50,16 @@ return t.spec("R0371 RC1: coupled cluster bypasses per-member approval block", f
 			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/.trackers/*/rafts/active/*/prompt.md\n",
 			["pickman/architecture.md"] = "# Architecture\n",
 			["z-nile/settings.toml"] = '[tracker]\nmode = "in-repo"\n\n[gate]\npre_code_approval = "off"\n',
-			[`{ROOT}/issues/f0010/f0010.md`] = issueDoc("f0010", "pre-code", ""),
+			[`{ROOT}/issues/f0010/f0010.md`] = issueDoc("f0010", "pre-code", "", "velocity-pair"),
 			[`{ROOT}/issues/f0010/check.sh`] = CHECK,
 			[`{ROOT}/issues/f0010/idea-review-001.md`] = REVIEW,
-			[`{ROOT}/issues/f0011/f0011.md`] = issueDoc("f0011", "post-code", ""),
+			[`{ROOT}/issues/f0011/f0011.md`] = issueDoc("f0011", "post-code", "", "velocity-pair"),
 			[`{ROOT}/issues/f0011/check.sh`] = CHECK,
 			[`{ROOT}/issues/f0011/idea-review-001.md`] = REVIEW,
-			[`{ROOT}/issues/f0020/f0020.md`] = issueDoc("f0020", "pre-code", "R0020"),
+			[`{ROOT}/issues/f0020/f0020.md`] = issueDoc("f0020", "pre-code", "R0020", "velocity-rafted"),
 			[`{ROOT}/issues/f0020/check.sh`] = CHECK,
 			[`{ROOT}/issues/f0020/idea-review-001.md`] = REVIEW,
-			[`{ROOT}/issues/f0021/f0021.md`] = issueDoc("f0021", "post-code", "R0020"),
+			[`{ROOT}/issues/f0021/f0021.md`] = issueDoc("f0021", "post-code", "R0020", "velocity-rafted"),
 			[`{ROOT}/issues/f0021/check.sh`] = CHECK,
 			[`{ROOT}/issues/f0021/idea-review-001.md`] = REVIEW,
 			[`{ROOT}/rafts/R0020/R0020.md`] = raftDoc("R0020", { "f0020", "f0021" }),

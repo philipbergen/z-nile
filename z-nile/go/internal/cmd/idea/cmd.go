@@ -17,9 +17,11 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
+	"znile/internal/host"
 	"znile/internal/modelstep"
 	"znile/internal/plumbing"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 var (
@@ -87,6 +89,31 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 	if err != nil {
 		return err
 	}
+	fm := cli.LenientFront(doc)
+	localMode, aerr := trackerfmt.ParseApprovalMode(fm["approval"])
+	if aerr != nil {
+		return stateutil.CLIFailf("idea: %s: %s", s.id, aerr.Error())
+	}
+	if orig, _, code, gerr := cli.GitRun(ctx, env.RepoRoot, env.Environ, "show", "origin/main:"+s.item.Doc); gerr == nil && code == 0 {
+		ofm := cli.LenientFront(orig)
+		preOff := false
+		if v := cli.EnvLookup(env.Environ, "ZN_PRE_CODE_APPROVAL"); v != "" {
+			preOff = strings.EqualFold(v, "off") || v == "0" || strings.EqualFold(v, "false")
+		} else {
+			sf, _ := host.ReadOriginSettings(ctx, env.RepoRoot, env.Environ)
+			preOff = sf.PreCodeApproval == host.SwitchOff
+		}
+		oldMode, oerr := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], preOff)
+		newMode := localMode
+		if newMode == "" {
+			newMode, _ = trackerfmt.ResolveApprovalMode("", fm["risk"], fm["type"], preOff)
+		}
+		if oerr == nil && newMode != "" {
+			if prob := trackerfmt.ApprovalDowngradeProblem(s.id, oldMode, newMode, doc); prob != "" {
+				return stateutil.CLIFail("idea: " + prob)
+			}
+		}
+	}
 	rough := doc
 	if text := opts["--text"]; len(text) > 0 {
 		rough = text[0]
@@ -98,7 +125,49 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 	if err := s.models(flag); err != nil {
 		return err
 	}
-	return s.write(doc, rough)
+	if err := s.write(doc, rough); err != nil {
+		return err
+	}
+	s.printTributaryHint(doc)
+	return nil
+}
+
+func (s *stage) printTributaryHint(doc string) {
+	tributary := cli.LenientFront(doc)["tributary"]
+	if tributary == "" || tributary == "unsorted" || tributary == "earlier-work" {
+		return
+	}
+	tracker, err := store.OpenTracker(s.env.RepoRoot)
+	if err != nil {
+		return
+	}
+	all, err := tracker.All(store.KindIssue)
+	if err != nil {
+		return
+	}
+	cluster := make([]query.ClusterIssue, 0, len(all))
+	for _, it := range all {
+		raw, rerr := os.ReadFile(filepath.Join(s.env.RepoRoot, filepath.FromSlash(it.Doc)))
+		if rerr != nil {
+			continue
+		}
+		fm := cli.LenientFront(string(raw))
+		cluster = append(cluster, query.ClusterIssue{
+			ID:        it.ID,
+			Root:      it.Root,
+			Status:    cli.EffectiveStatus(fm, string(it.State)),
+			Tributary: fm["tributary"],
+		})
+	}
+	sibs := query.OpenTributarySiblings(tributary, s.item.Root, s.id, cluster)
+	if len(sibs) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(sibs))
+	for _, sib := range sibs {
+		ids = append(ids, sib.ID)
+	}
+	fmt.Fprintf(s.env.Stdout, "note: open backlog siblings in tributary %s: %s — join them with --cohort <slug> / cohort: if coupled\n", tributary, strings.Join(ids, ", "))
 }
 
 // load finds the ticket and returns its document.

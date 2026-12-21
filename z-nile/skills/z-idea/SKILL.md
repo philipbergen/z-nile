@@ -24,6 +24,12 @@ description: The idea stage - capture a new feature/defect/chore issue in the tr
 
 **From the main checkout (f0618).** `./zn new issue` and `./zn idea <id>` run in the main checkout too: the idea opens the issue's capture stage, `.cache/plumbing/<id>/` (or `./zn stage <id> --kind capture`), you edit the document there, and `./zn land --capture <id>` lands it on `origin/main` with no worktree and no pull request (zz-rules skill, Worktrees).
 
+## Approval mode (`approval:`)
+During capture, optionally pass `--approval <auto|post-code|pre-code|both>` on `./zn new issue` (or set `approval:` in frontmatter) using the strict total order `auto < post-code < pre-code < both`. When omitted, defaults follow `risk:` and `type:` (`easy` -> `auto`, `normal` chore/defect -> `auto`, `normal` feature -> `post-code`, `risky` -> `pre-code`). Recapture preserves `approval:` and never downgrades it without an unfenced `Approval decision (user, YYYY-MM-DD): <reason>` line; `idea-challenge` checks whether `approval:` should be escalated (never downgraded).
+
+## Cohort tagging (`cohort:`) and tributary siblings
+During capture, optionally pass `--cohort <slug>` on `./zn new issue` (or set `cohort:` in frontmatter, lowercase words joined by hyphens) to group multi-concept sibling stubs into one concept-coupled raft. When a captured issue sets a non-implicit `tributary:`, `./zn idea` lists open backlog siblings in that tributary after writing and prompts whether the new capture should join them via `--cohort <slug>` / `cohort:`.
+
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: capture, draft the idea, challenge rounds, land.
 

@@ -202,7 +202,7 @@ func ParseRulings(text string) ([]Ruling, error) {
 	}
 	out := make([]Ruling, 0, len(rows))
 	for _, c := range rows {
-		if !ValidTicket(c[0]) || !ValidGuess(c[1]) {
+		if (!ValidTicket(c[0]) && !store.IsRaftID(c[0])) || !ValidGuess(c[1]) {
 			return nil, fmt.Errorf(`%s: "%s %s" is not a ticket and a guess`, RulingsFile, c[0], c[1])
 		}
 		if c[2] != "approve" && c[2] != "change" {
@@ -230,7 +230,7 @@ func ParseApplied(text string) ([]Applied, error) {
 	}
 	out := make([]Applied, 0, len(rows))
 	for _, c := range rows {
-		if !ValidTicket(c[0]) || !ValidGuess(c[1]) || !slices.Contains([]string{"recorded", "already-approved", "reworked"}, c[2]) {
+		if (!ValidTicket(c[0]) && !store.IsRaftID(c[0])) || !ValidGuess(c[1]) || !slices.Contains([]string{"recorded", "already-approved", "reworked"}, c[2]) {
 			return nil, fmt.Errorf(`%s: "%s %s %s" is not a ticket, a guess and an outcome`, AppliedFile, c[0], c[1], c[2])
 		}
 		out = append(out, Applied{Ticket: c[0], Guess: c[1], Outcome: c[2], When: c[3]})
@@ -240,6 +240,43 @@ func ParseApplied(text string) ([]Applied, error) {
 
 // RulingRefusal is why r may not be added to a run with this queue and these rulings, "" when it may.
 func RulingRefusal(queue []QueueRow, rulings []Ruling, r Ruling) string {
+	return RulingRefusalWithUnits(queue, rulings, r, nil)
+}
+
+// RulingRefusalWithUnits validates r including raft-level approve rulings and cross-level conflicts using unitOf.
+func RulingRefusalWithUnits(queue []QueueRow, rulings []Ruling, r Ruling, unitOf map[string]string) string {
+	if store.IsRaftID(r.Ticket) {
+		if unitOf == nil {
+			return r.Ticket + " is not a ticket id"
+		}
+		if r.Action != "approve" {
+			return fmt.Sprintf("a raft ruling on %s must be approve, not %s (file change rulings on individual members)", r.Ticket, r.Action)
+		}
+		if !ValidGuess(r.Guess) {
+			return r.Guess + " is not a guess id (G<n>) or none"
+		}
+		if r.Guess != "-" || r.Stage != "-" {
+			return fmt.Sprintf("an approval of %s takes no guess and no stage", r.Ticket)
+		}
+		waitingMembers := 0
+		for _, q := range queue {
+			if unitOf[q.ID] == r.Ticket && q.State == "waits" {
+				waitingMembers++
+			}
+		}
+		if waitingMembers == 0 {
+			return fmt.Sprintf("%s has no waiting member in this run's queue", r.Ticket)
+		}
+		for _, old := range rulings {
+			if old.Ticket == r.Ticket {
+				return fmt.Sprintf("%s already has a ruling in this run", r.Ticket)
+			}
+			if unitOf[old.Ticket] == r.Ticket {
+				return fmt.Sprintf("%s already has a member ruling (%s) that conflicts with %s approve", r.Ticket, old.Ticket, r.Ticket)
+			}
+		}
+		return ""
+	}
 	if !ValidTicket(r.Ticket) {
 		return r.Ticket + " is not a ticket id"
 	}
@@ -270,6 +307,13 @@ func RulingRefusal(queue []QueueRow, rulings []Ruling, r Ruling) string {
 			return fmt.Sprintf("the change to %s needs --lesson and --ask together", r.Ticket)
 		case r.Ask != "-" && !strings.Contains(r.Ask, "?"):
 			return fmt.Sprintf(`the ask of the change to %s must be a question (it has no "?")`, r.Ticket)
+		}
+	}
+	if u := unitOf[r.Ticket]; u != "" {
+		for _, old := range rulings {
+			if old.Ticket == u {
+				return fmt.Sprintf("%s already has a raft ruling (%s) that conflicts with %s %s", r.Ticket, u, r.Ticket, r.Action)
+			}
 		}
 	}
 	for _, old := range rulings {
@@ -304,6 +348,7 @@ type BriefEntry struct {
 	Hash     string
 	Problem  string
 	Solution string
+	Mode     string   // resolved/collapsed approval mode for raft checkpoint summaries
 	Guesses  []string // every guess in full
 	Places   []string // lines of the document that mark a guess
 	Layer    string   // the layer branch when built
@@ -349,6 +394,12 @@ func RenderBrief(run, scope string, entries []BriefEntry, notes []string, drafts
 		}
 	}
 	fmt.Fprintf(&b, "## Waiting for the owner (%d)\n", len(waits))
+	if cp := raftCheckpointLines(run, entries); len(cp) > 0 {
+		b.WriteByte('\n')
+		for _, line := range cp {
+			fmt.Fprintf(&b, "%s\n", line)
+		}
+	}
 	for n, e := range waits {
 		fmt.Fprintf(&b, "\n### %d. %s: %s\n", n+1, e.ID, e.Title)
 		fmt.Fprintf(&b, "- stage: %s; waits because: %s\n", e.Stage, e.Why)
@@ -379,6 +430,53 @@ func RenderBrief(run, scope string, entries []BriefEntry, notes []string, drafts
 		b.WriteString("none\n")
 	}
 	return b.String()
+}
+
+// Mode is the collapsed raft approval mode carried in BriefEntry for checkpoint summaries.
+func raftCheckpointLines(run string, entries []BriefEntry) []string {
+	type grp struct {
+		ids   []string
+		mode  string
+		built bool
+	}
+	var order []string
+	groups := make(map[string]*grp)
+	for _, e := range entries {
+		if e.State != "waits" || !store.IsRaftID(e.Unit) {
+			continue
+		}
+		g := groups[e.Unit]
+		if g == nil {
+			g = &grp{built: true, mode: e.Mode}
+			groups[e.Unit] = g
+			order = append(order, e.Unit)
+		}
+		g.ids = append(g.ids, e.ID)
+		if e.Stage != "built" {
+			g.built = false
+		}
+		if g.mode == "" {
+			g.mode = e.Mode
+		}
+	}
+	var lines []string
+	for _, rid := range order {
+		g := groups[rid]
+		if len(g.ids) < 2 {
+			continue
+		}
+		stage := "pre-code"
+		if g.built {
+			stage = "pre-land"
+		}
+		mode := g.mode
+		if mode == "" {
+			mode = "pre-code"
+		}
+		lines = append(lines, fmt.Sprintf("raft checkpoint %s: mode=%s, stage=%s, members=%s (1 ruling: ./zn approve --ruling %s %s approve)",
+			rid, mode, stage, strings.Join(g.ids, ","), run, rid))
+	}
+	return lines
 }
 
 // Stale reports whether run was made more than days before now.
@@ -497,11 +595,16 @@ func ReadRun(root, run string) (*RunRecord, error) {
 
 // AddRuling writes one row in the run's rulings, or returns why it may not. It is the only write `--ruling` makes.
 func AddRuling(root, runID string, r Ruling) string {
+	return AddRulingWithUnits(root, runID, r, nil)
+}
+
+// AddRulingWithUnits validates r against unitOf before appending to rulings.tsv.
+func AddRulingWithUnits(root, runID string, r Ruling, unitOf map[string]string) string {
 	found, err := ReadRun(root, runID)
 	if err != nil {
 		return err.Error()
 	}
-	if refused := RulingRefusal(found.Queue, found.Rulings, r); refused != "" {
+	if refused := RulingRefusalWithUnits(found.Queue, found.Rulings, r, unitOf); refused != "" {
 		return refused
 	}
 	text := RenderRulings(append(found.Rulings, r))

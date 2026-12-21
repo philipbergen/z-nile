@@ -17,20 +17,25 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
+	"znile/internal/host"
 	"znile/internal/plumbing"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // Input supplies the ticket texts and base/pending acceptance paths for pure design linting.
 type Input struct {
-	ID         string
-	Doc        string
-	CheckSh    string
-	Acceptance map[string]string
-	BasePaths  []string
-	Pending    []string
-	Home       string
-	Homes      []string
+	ID             string
+	Doc            string
+	CheckSh        string
+	Acceptance     map[string]string
+	BasePaths      []string
+	Pending        []string
+	Home           string
+	Homes          []string
+	OriginApproval string
+	PreCodeOff     bool
+	DesignReviews  []string
 }
 
 // Overrides holds the parsed Regression guard Overrides: entry matching light.overridesOf.
@@ -722,6 +727,26 @@ func Problems(input Input) []string {
 	for _, p := range av.Problems {
 		out = append(out, "Avoid: "+p)
 	}
+	explicitApp := frontField(input.Doc, "approval")
+	issueType := frontField(input.Doc, "type")
+	newMode, appErr := trackerfmt.ResolveApprovalMode(explicitApp, risk, issueType, input.PreCodeOff)
+	if appErr != nil {
+		out = append(out, "approval: "+appErr.Error())
+	} else {
+		if input.OriginApproval != "" {
+			if p := trackerfmt.ApprovalDowngradeProblem(input.ID, input.OriginApproval, newMode, input.Doc); p != "" {
+				out = append(out, p)
+			}
+		}
+		if len(input.DesignReviews) > 0 {
+			raises, prob := trackerfmt.ApprovalRaisedBy(input.DesignReviews, map[string]string{input.ID: newMode})
+			if prob != "" {
+				out = append(out, prob)
+			} else if raised, ok := raises[input.ID]; ok {
+				out = append(out, fmt.Sprintf("%s: design review raised Approval: %s; raise approval: %s in frontmatter before preparing", input.ID, raised, raised))
+			}
+		}
+	}
 	return out
 }
 
@@ -764,10 +789,14 @@ func listTreePaths(dir string) []string {
 }
 
 type sharedContext struct {
-	tracker   *store.Tracker
-	homes     []string
-	basePaths []string
-	pending   []string
+	ctx        context.Context
+	dir        string
+	env        []string
+	tracker    *store.Tracker
+	homes      []string
+	basePaths  []string
+	pending    []string
+	preCodeOff bool
 }
 
 func loadShared(ctx context.Context, dir string, env []string, tracker *store.Tracker) (*sharedContext, string, error) {
@@ -813,12 +842,40 @@ func loadShared(ctx context.Context, dir string, env []string, tracker *store.Tr
 			}
 		}
 	}
+	preCodeOff := false
+	if v := cli.EnvLookup(env, "ZN_PRE_CODE_APPROVAL"); v != "" {
+		preCodeOff = strings.EqualFold(v, "off") || v == "0" || strings.EqualFold(v, "false")
+	} else {
+		sf, _ := host.ReadOriginSettings(ctx, dir, env)
+		preCodeOff = sf.PreCodeApproval == host.SwitchOff
+	}
 	return &sharedContext{
-		tracker:   tracker,
-		homes:     homes,
-		basePaths: basePaths,
-		pending:   pending,
+		ctx:        ctx,
+		dir:        dir,
+		env:        env,
+		tracker:    tracker,
+		homes:      homes,
+		basePaths:  basePaths,
+		pending:    pending,
+		preCodeOff: preCodeOff,
 	}, "", nil
+}
+
+func readDesignReviews(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasPrefix(e.Name(), "design-review-") || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		if raw, rerr := os.ReadFile(filepath.Join(dir, e.Name())); rerr == nil {
+			out = append(out, string(raw))
+		}
+	}
+	return out
 }
 
 func buildInput(dir string, sc *sharedContext, it *store.Item) Input {
@@ -830,15 +887,27 @@ func buildInput(dir string, sc *sharedContext, it *store.Item) Input {
 	if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(it.Dir), "check.sh")); rerr == nil {
 		checkSh = string(raw)
 	}
+	originApproval := ""
+	if orig, _, code, gerr := cli.GitRun(sc.ctx, sc.dir, sc.env, "show", "origin/main:"+it.Doc); gerr == nil && code == 0 {
+		ofm := cli.LenientFront(orig)
+		if ofm["approval"] != "" || ofm["design"] == "ready" || ofm["risk"] != "" {
+			if m, merr := trackerfmt.ResolveApprovalMode(ofm["approval"], ofm["risk"], ofm["type"], sc.preCodeOff); merr == nil {
+				originApproval = m
+			}
+		}
+	}
 	return Input{
-		ID:         it.ID,
-		Doc:        doc,
-		CheckSh:    checkSh,
-		Acceptance: readTreeFiles(filepath.Join(dir, filepath.FromSlash(it.Dir), "acceptance")),
-		BasePaths:  sc.basePaths,
-		Pending:    sc.pending,
-		Home:       sc.tracker.Registry.HomeOf(it.Doc),
-		Homes:      sc.homes,
+		ID:             it.ID,
+		Doc:            doc,
+		CheckSh:        checkSh,
+		Acceptance:     readTreeFiles(filepath.Join(dir, filepath.FromSlash(it.Dir), "acceptance")),
+		BasePaths:      sc.basePaths,
+		Pending:        sc.pending,
+		Home:           sc.tracker.Registry.HomeOf(it.Doc),
+		Homes:          sc.homes,
+		OriginApproval: originApproval,
+		PreCodeOff:     sc.preCodeOff,
+		DesignReviews:  readDesignReviews(filepath.Join(dir, filepath.FromSlash(it.Dir))),
 	}
 }
 
@@ -974,10 +1043,26 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		}
 	}
 	out := make([]string, 0)
+	currentModes := make(map[string]string, len(members))
 	for i := range members {
 		m := &members[i]
-		for _, p := range Problems(buildInput(dir, sc, m)) {
+		in := buildInput(dir, sc, m)
+		for _, p := range Problems(in) {
 			out = append(out, fmt.Sprintf("%s: %s", m.ID, p))
+		}
+		if mode, merr := trackerfmt.ResolveApprovalMode(frontField(in.Doc, "approval"), frontField(in.Doc, "risk"), frontField(in.Doc, "type"), sc.preCodeOff); merr == nil {
+			currentModes[m.ID] = mode
+		}
+	}
+	if raftReviews := readDesignReviews(filepath.Join(dir, filepath.FromSlash(item.Dir))); len(raftReviews) > 0 && len(currentModes) > 0 {
+		raises, prob := trackerfmt.ApprovalRaisedBy(raftReviews, currentModes)
+		if prob != "" {
+			out = append(out, fmt.Sprintf("%s: %s", item.ID, prob))
+		} else {
+			for _, mid := range guardutil.SortedKeys(raises) {
+				raised := raises[mid]
+				out = append(out, fmt.Sprintf("%s: coherence design review raised %s Approval: %s; raise approval: %s in %s's frontmatter before preparing", item.ID, mid, raised, raised, mid))
+			}
 		}
 	}
 	if len(out) > 0 {

@@ -96,6 +96,7 @@ type RaiseSpec struct {
 	Raft     string
 	Raised   map[string]string
 	Released []string
+	Cohort   map[string]string
 }
 
 var (
@@ -331,12 +332,19 @@ func RaiseEdit(id, old, next string, raise *RaiseSpec) bool {
 	}
 	level, isRaised := raise.Raised[id]
 	isReleased := slices.Contains(raise.Released, id)
+	cohortVal, hasCohort := raise.Cohort[id]
 	var keys map[string]bool
 	switch {
 	case isRaised:
 		keys = map[string]bool{"status": true, "risk": true, "design": true, "raft": true}
+		if before.keys["cohort"] != "" {
+			keys["cohort"] = true
+		}
 	case isReleased:
 		keys = map[string]bool{"status": true, "raft": true}
+		if hasCohort {
+			keys["cohort"] = true
+		}
 	case id == raise.Raft:
 		keys = map[string]bool{"status": true, "issues": true}
 	default:
@@ -365,15 +373,21 @@ func RaiseEdit(id, old, next string, raise *RaiseSpec) bool {
 		}
 		was, okWas := raiseLevelRank[wasKey]
 		now, okNow := raiseLevelRank[after.keys["risk"]]
+		cohortOK := before.keys["cohort"] == "" || after.keys["cohort"] == ""
 		return before.keys["raft"] == raise.Raft &&
 			after.keys["raft"] == "" &&
 			after.keys["design"] == "draft" &&
 			after.keys["risk"] == level &&
 			level != "easy" &&
+			cohortOK &&
 			okWas && okNow && now >= was
 	}
 	if isReleased {
-		return before.keys["raft"] == raise.Raft && after.keys["raft"] == ""
+		cohortOK := true
+		if hasCohort {
+			cohortOK = after.keys["cohort"] == cohortVal && after.keys["cohort"] == "salvage-"+strings.ToLower(raise.Raft)
+		}
+		return before.keys["raft"] == raise.Raft && after.keys["raft"] == "" && cohortOK
 	}
 	want := make([]string, 0, len(raise.Raised)+len(raise.Released))
 	for ticket := range raise.Raised {

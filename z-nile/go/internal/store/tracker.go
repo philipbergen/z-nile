@@ -122,6 +122,16 @@ func PrefixForType(typ string) (string, bool) {
 	return p, ok
 }
 
+// CanRaftContain reports whether a raft of raftType may contain an issue of issueType.
+// Supporting chores may join feature or defect rafts; chore rafts reject features/defects,
+// and feature and defect rafts never mix.
+func CanRaftContain(raftType, issueType string) bool {
+	if raftType == issueType {
+		return true
+	}
+	return (raftType == "feature" || raftType == "defect") && issueType == "chore"
+}
+
 // FormatID formats a prefix and integer number as a 4-digit zero-padded tracker ID.
 func FormatID(prefix string, n int) string {
 	return fmt.Sprintf("%s%04d", prefix, n)

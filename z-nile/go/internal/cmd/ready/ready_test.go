@@ -60,15 +60,17 @@ func TestSingleClaimGuardChecksTheMovedIssue(t *testing.T) {
 func TestClaimTrailersCarryTheApprovalRule(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		dispatched bool
-		on, want   string
+		dispatched, omit bool
+		on, want         string
 	}{
-		{false, "", "\n\nLands: approved"},
-		{false, "R0002", "\n\nLands: approved\nOn: R0002"},
-		{true, "", ""},
+		{false, false, "", "\n\nLands: approved"},
+		{false, false, "R0002", "\n\nLands: approved\nOn: R0002"},
+		{false, true, "", ""},
+		{false, true, "R0002", "\n\nOn: R0002"},
+		{true, false, "", ""},
 	} {
-		if got := claimTrailers(c.dispatched, c.on); got != c.want {
-			t.Errorf("claimTrailers(%v, %q) = %q, want %q", c.dispatched, c.on, got, c.want)
+		if got := claimTrailers(c.dispatched, c.on, c.omit); got != c.want {
+			t.Errorf("claimTrailers(%v, %q, %v) = %q, want %q", c.dispatched, c.on, c.omit, got, c.want)
 		}
 	}
 }

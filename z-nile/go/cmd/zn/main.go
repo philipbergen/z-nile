@@ -43,7 +43,7 @@ const exitRefused = 4
 
 // usage is `./zn --help`: every command zn runs.
 const usage = `usage: ./zn <command> ...
-  new issue <f|d|c> <slug> [--raft R0010] [--desc "<line>"] [--fixes <ids>] [--project <name>]
+  new issue <f|d|c> <slug> [--raft R0010] [--desc "<line>"] [--fixes <ids>] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]
                                                 create an issue (emergent if the raft is active) in the project
                                                 whose folder you are in, or --project (refused elsewhere)
   new raft <feature|defect|chore> <slug> <issue>... [--single] [--project <name>]
@@ -56,7 +56,7 @@ const usage = `usage: ./zn <command> ...
                                                 prepared (design ready) or new (z-raft)
   release [--dry-run] [--tag <name>] [--repo <owner/repo>] [--out-dir <dir>]
                                                 build zn from origin/main and publish it as a GitHub Release
-  raft-plan [--apply]                           no default raft (f0464): names ./zn ready <id> for each prepared, raftless issue
+  raft-plan [--apply]                           propose concept-coupled new raft / fold commands (--apply executes them)
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, landed by the branch's pull request)

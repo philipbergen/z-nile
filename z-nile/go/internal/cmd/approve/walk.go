@@ -475,6 +475,9 @@ func samePairs(a, b []livefacts.ApprovalPair) bool {
 
 func (c *command) printQueue(run, root string, g *gathered) {
 	c.say("approval run %s: %d waiting for the owner, %d still being worked", run, g.waits, g.working+g.drafts)
+	for _, line := range raftCheckpointLines(run, g.entries) {
+		c.say("  %s", line)
+	}
 	n := 0
 	for at, row := range g.rows {
 		if row.State == "waits" {
@@ -532,7 +535,35 @@ func (c *command) ruling(pos []string, opts map[string][]string) error {
 	if r.Action == "approve" && (r.Note != "-" || r.Lesson != "-" || r.Ask != "-" || r.Into != "-") {
 		return stateutil.CLIFailf("%s: an approval takes no --note, --lesson, --ask or --into; the owner approves, nothing else", r.Ticket)
 	}
-	if refused := AddRuling(root, run, r); refused != "" {
+	unitOf := map[string]string{}
+	if tracker, terr := store.OpenTracker(c.env.RepoRoot); terr == nil {
+		if list, uerr := universe(c.env.RepoRoot, tracker); uerr == nil {
+			for _, tk := range list {
+				if tk.unit != "" && tk.unit != tk.item.ID {
+					unitOf[tk.item.ID] = tk.unit
+				}
+			}
+		}
+		if r, rerr := newReader(c.ctx, c.env); rerr == nil {
+			for rid, rRoot := range r.originActiveRafts() {
+				if name, ref := r.originTopLayer(rid); name != "" {
+					if t := r.at(ref); t != nil {
+						prefix := rRoot + "/issues/active/"
+						for _, p := range t.under(rRoot + "/issues/active") {
+							if rel, ok := strings.CutPrefix(p, prefix); ok {
+								if mid, file, okF := strings.Cut(rel, "/"); okF && store.IsIssueID(mid) && file == mid+".md" {
+									if txt, okT, _ := r.text(ref, p); okT && cli.LenientFront(txt)["raft"] == rid {
+										unitOf[mid] = rid
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if refused := AddRulingWithUnits(root, run, r, unitOf); refused != "" {
 		return stateutil.CLIFailf("approve --ruling: %s", refused)
 	}
 	guess := ""

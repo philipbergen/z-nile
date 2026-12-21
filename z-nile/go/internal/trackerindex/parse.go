@@ -1,7 +1,6 @@
 package trackerindex
 
 import (
-	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -187,35 +186,52 @@ func waitingReason(item *IndexedItem, preCodeOff bool, lands bool) (waits bool, 
 	if item.Kind != "issue" {
 		return false, ""
 	}
+	stage := "designed"
 	if item.Design != "ready" {
-		return false, ""
+		stage = "draft"
+	} else if item.Built {
+		stage = "built"
 	}
-	if item.ReworkOpen {
-		return false, ""
+	mode := item.UnitMode
+	if mode == "" {
+		resolved, err := trackerfmt.ResolveApprovalMode(item.ApprovalMode, item.Risk, item.Type, preCodeOff)
+		if err != nil {
+			return true, err.Error()
+		}
+		mode = resolved
 	}
-	if item.ApprovalState == "bad" {
-		return true, "approval.md does not parse"
-	}
-	if item.ApprovalState == "changed" {
+	appState := item.ApprovalState
+	switch appState {
+	case "":
+		appState = "none"
+	case "changed":
 		if len(item.ApprovalChanged) == 1 && item.ApprovalChanged[0] == "guesses" {
-			return true, "new guess since approval"
+			appState = "guesses"
+		} else {
+			appState = "stale"
 		}
-		return true, "design changed since approval (" + strings.Join(item.ApprovalChanged, ", ") + ")"
 	}
-	if item.ApprovalState == "holds" {
-		if item.ReworkSince != nil {
-			return true, fmt.Sprintf("reworked since approval (W%d)", *item.ReworkSince)
-		}
-		return false, ""
+	postOK := item.HasPostCodeApproval
+	if !postOK && item.ProvenanceText != "" && item.ApprovalHash != "" {
+		postOK = trackerfmt.HasPostCodeApproval(item.ProvenanceText, item.ApprovalHash)
 	}
-	// ApprovalState == "none"
-	level, _ := trackerfmt.ParseRiskLevel(item.Risk)
-	preCode := level != "easy" && !preCodeOff
-	if preCode || lands || item.GuessesCount > 0 {
-		if item.GuessesCount > 0 {
-			return true, fmt.Sprintf("%d guess(es) to rule on", item.GuessesCount)
+	v := trackerfmt.EvalApprovalWaiting(trackerfmt.ApprovalWaitInput{
+		Stage:            stage,
+		Mode:             mode,
+		Approval:         appState,
+		Changed:          item.ApprovalChanged,
+		Guesses:          item.GuessesCount,
+		Lands:            lands,
+		ReworkOpen:       item.ReworkOpen,
+		ReworkSince:      item.ReworkSince,
+		PostCodeApproved: postOK,
+	})
+	if v.State == "waits" {
+		why := v.Why
+		if len(item.ApprovalChanged) > 0 && !strings.Contains(why, item.ApprovalChanged[0]) {
+			why += " (changed: " + strings.Join(item.ApprovalChanged, ", ") + ")"
 		}
-		return true, "no approval"
+		return true, why
 	}
 	return false, ""
 }
