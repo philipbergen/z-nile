@@ -159,3 +159,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-21 00:21	R0371: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
 2026-12-21 00:22	R0371: final-refute-002, open to human, and handoff	0	0	code-review							tokens,wall,cpu,ai
 2026-12-21 01:53	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-21 01:54	R0371: update trace.md for round 3	0	0	code-review							tokens,wall,cpu,ai
