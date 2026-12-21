@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "c0179",
+  "state": "new",
+  "stamp": "new-toucan-silver-plucky",
+  "base_doc_blob": "bda8eced47f317e7f2274e48ac4a474775cd3458",
+  "updated_at": 1797836852.728,
+  "actor": "agent:unknown effort unknown",
+  "via": "",
+  "unblocked": [
+    {
+      "when": "2026-12-21 07:07",
+      "actor": "agent:unknown effort unknown"
+    }
+  ]
+}
