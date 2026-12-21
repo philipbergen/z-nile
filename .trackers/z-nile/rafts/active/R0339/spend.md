@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | f0661 | feature |  | 3899 | 883 | 0.0 | 0 |
 
-**Total:** +3899 / -883 lines, 0.0 agent-minutes, 0 tokens over 72 records
-<!-- totals: added=3899 removed=883 minutes=0.0 records=72 tokens=0 -->
+**Total:** +3899 / -883 lines, 0.0 agent-minutes, 0 tokens over 115 records
+<!-- totals: added=3899 removed=883 minutes=0.0 records=115 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
