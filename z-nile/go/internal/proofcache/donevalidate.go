@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -359,7 +360,23 @@ type LuneRunner func(ctx context.Context, dir string, environ []string, args ...
 
 // RunLune is the LuneRunner that runs the real `lune` found on environ's PATH.
 func RunLune(ctx context.Context, dir string, environ []string, args ...string) (string, string, int, error) {
-	cmd := exec.CommandContext(ctx, "lune", args...)
+	luneBin := "lune"
+	for _, kv := range environ {
+		if pathVal, ok := strings.CutPrefix(kv, "PATH="); ok {
+			for _, d := range filepath.SplitList(pathVal) {
+				if d == "" {
+					continue
+				}
+				cand := filepath.Join(d, "lune")
+				if fi, err := os.Stat(cand); err == nil && !fi.IsDir() && fi.Mode()&0o111 != 0 {
+					luneBin = cand
+					break
+				}
+			}
+			break
+		}
+	}
+	cmd := exec.CommandContext(ctx, luneBin, args...)
 	cmd.Dir = dir
 	if environ != nil {
 		cmd.Env = environ
