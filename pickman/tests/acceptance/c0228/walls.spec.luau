@@ -9,11 +9,16 @@ local Flow = require("@logic/Flow")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
 local View = require("@logic/View")
+-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved and start/sibling prefix via layout.
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
+local PICKMAN = layout.get()
+local SIBLING = if PICKMAN.namespaced then "@self/" else "./"
 local classic = Maze.layout("classic")
 local GOLD = { r = 255, g = 215, b = 0 }
 -- f0109's colours are read from View (f0109 owns them, and may tune them); only the marks' gold is f0126's
@@ -27,10 +32,7 @@ local GREEN = copy((View :: any).WALL_EDIBLE_COLOR)
 local LOGIC: { [string]: any } = { Flow = Flow, Maze = Maze, Session = Session, View = View }
 
 local function script(name: string): any
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
@@ -169,11 +171,14 @@ local function requirer(stubs: { [string]: any }): (string) -> any
 		if stub ~= nil then
 			return stub
 		end
-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+		local name = moved.logic(spec)
 		if name then
 			return LOGIC[name] or (require :: any)("@logic/" .. name)
 		end
-		if string.match(spec, "^%./[%w_]+$") then
+		if
+			string.match(spec, "^%./[%w_]+$")
+			or (PICKMAN.namespaced and string.match(spec, "^@self/[%w_]+$"))
+		then
 			return anything()
 		end
 		error(`unexpected require {spec}`)
@@ -355,9 +360,7 @@ local function mainWorld(): Main
 				return anything()
 			end
 			return {
-				WaitForChild = function(_: any, _n: string): any
-					return remotes
-				end,
+				WaitForChild = moved.waitForRemotes(game, remotes),
 			}
 		end,
 	}
@@ -365,8 +368,8 @@ local function mainWorld(): Main
 	local mv = luau.load(script("MazeView").Source, { environment = env, debugName = "MazeView" })()
 	-- the other adapters as stand-ins, but FlowView's trip is nil (Flow.overlay is real) and PelletView builds a handle
 	local stubs: { [string]: any } = {
-		["./MazeView"] = mv,
-		["./FlowView"] = setmetatable({
+		[SIBLING .. "MazeView"] = mv,
+		[SIBLING .. "FlowView"] = setmetatable({
 			trip = function(): any
 				return nil
 			end,
@@ -375,7 +378,7 @@ local function mainWorld(): Main
 				return function() end
 			end,
 		}),
-		["./PelletView"] = setmetatable({
+		[SIBLING .. "PelletView"] = setmetatable({
 			build = function(): any
 				return { pellets = true }
 			end,
@@ -386,7 +389,7 @@ local function mainWorld(): Main
 		}),
 	}
 	env.require = requirer(stubs)
-	luau.load(script("Main").Source, { environment = env, debugName = "Main" })()
+	layout.start(PICKMAN, luau.load(script("Main").Source, { environment = env, debugName = "Main" })())
 	return {
 		push = function(f: Session.Frame)
 			(onFrame :: (Session.Frame) -> ())(f)

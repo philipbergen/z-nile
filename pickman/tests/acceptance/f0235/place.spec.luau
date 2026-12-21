@@ -2,16 +2,15 @@
 -- f0235 AC4 (wiring): Main starts PelletView with Camera.eye and Camera.pose, before it signals Ready. PelletView takes
 -- the eye from those getters only, calling them in its render step: it reads no camera, keeps no hop of its own and
 -- sends nothing. What Camera.eye returns is camera.spec's (it runs the real Camera).
+-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function client(name: string): any
-	local node: any = game
-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(part)
-	end
+	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
