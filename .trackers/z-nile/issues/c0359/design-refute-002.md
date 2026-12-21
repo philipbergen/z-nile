@@ -1,0 +1,4 @@
+# Design refute 002
+
+- F1: fixed: updated `acceptance/ac1_static_workflow_test.go` to fail if any step in `jobs.static` sets a non-empty `if:`, check numeric `fetch-depth: 0` via `depth, ok := step.With["fetch-depth"].(float64); ok && depth == 0`, keep `GIT_CEILING_DIRECTORIES` in `c0359CleanEnv`, and capture the full `checkStep` forwarding `step.Env` with `${{ github.event_name }}`, `${{ github.event.pull_request.base.sha }}`, and `${{ github.event.pull_request.head.sha }}` expanded to `event`, `prBase`, and `prHead`; re-ran E6 stub check using a `step.env:`-style `static.yml` (7/7 passed); consequences: none.
+- F2: fixed: split `} else if fn.Name.Name != "CheckLuau" {` into an independent `if fn.Name.Name != "CheckLuau" {` block in `acceptance/ac2_stagegate_checkluau_test.go` so `(Gate).static` itself is also checked for direct `"stylua"`/`"selene"` string literals; consequences: none.
