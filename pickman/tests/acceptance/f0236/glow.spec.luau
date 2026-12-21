@@ -8,6 +8,8 @@ local Hop = require("@logic/Hop")
 local Maze = require("@logic/Maze")
 local Pellets = require("@logic/Pellets")
 local View = require("@logic/View")
+-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -17,10 +19,7 @@ local TILE = View.SCALE.tileStuds
 local SHORT_SCREEN = 320 -- px: shortest screen pickman lays out for (R0012, f0110)
 
 local function pelletColor(): View.Rgb
-	local node: any = place.load()
-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", "PelletView" } do
-		node = node and node:FindFirstChild(part)
-	end
+	local node = moved.find(place.load(), { "StarterPlayer", "StarterPlayerScripts", "Client", "PelletView" })
 	t.expect(node ~= nil).toBe(true)
 	local src = string.gsub(node.Source, "%-%-[^\n]*", "")
 	local r, g, b = string.match(src, "local COLOR = Color3%.fromRGB%((%d+),%s*(%d+),%s*(%d+)%)")

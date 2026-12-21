@@ -3,17 +3,16 @@
 -- (Camera.ready(frame.play, frame.tick)), as it hands the hop; the camera keeps it through View.readyEnd and sends
 -- nothing to the server, which decides nothing new. game-design.md records the waiting at the top of a hop beside
 -- the spy hop, and architecture.md's Hop row names it. The camera's own behaviour is camera.spec's.
+-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
 local fs = require("@lune/fs")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function source(name: string): string
-	local node: any = game
-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(part)
-	end
+	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	assert(node, `no Client.{name} in the game place`)
 	local src = string.gsub(node.Source, "%-%-[^\n]*", "")
 	return src

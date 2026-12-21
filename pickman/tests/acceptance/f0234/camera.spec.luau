@@ -9,16 +9,15 @@ local Hop = require("@logic/Hop")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
 local View = require("@logic/View")
+-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 local SOURCE = (function(): string
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", "Camera" } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "Camera" })
 	assert(node, "no Client.Camera in the game place")
 	return node.Source
 end)()
@@ -114,7 +113,7 @@ local function rig(): Rig
 		Enum = enumProxy(),
 		CFrame = cframe,
 		require = function(spec: string): any
-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
 		os = {

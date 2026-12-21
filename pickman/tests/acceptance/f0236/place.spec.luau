@@ -2,16 +2,15 @@
 -- f0236 AC4: PelletView computes regular-pill glows through View.pillGlowRegions, View.pillGlows and View.PILL_GLOW,
 -- keeps local COLOR = Color3.fromRGB(255, 184, 174) intact (f0109), keeps start(eye, pose), reads no camera, keeps
 -- no hop and sends nothing.
+-- Narrowed by c0726 (2026-12-21): resolve Pickman paths via moved.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function source(name: string): string
-	local node: any = game
-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(part)
-	end
+	local node = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return string.gsub(node.Source, "%-%-[^\n]*", "")
 end
