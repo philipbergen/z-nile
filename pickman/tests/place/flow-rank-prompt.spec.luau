@@ -3,36 +3,33 @@
 -- screen: R0011's all-time rank line (heard on the Rank remote, which the server makes at run time, so the built
 -- place lacks it and this spec adds it) and f0065's prompt for the way back. Each is drawn in its own label, and
 -- one never overwrites or hides the other.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
 local Session = require("@logic/Session")
 local fake = require("@tests/lib/fakeengine")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 
 local function source(): string
-	local node: any = gamePlace
-	for _, name in { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" } do
-		node = node and node:FindFirstChild(name)
-	end
+	local node: any = moved.find(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" })
 	assert(node, "no Client.FlowView in the game place")
 	return node.Source
 end
 
 -- the built place's remotes plus the Rank remote the server's Ranks makes when it starts
-local withRank = {
-	ReplicatedStorage = {
-		Remotes = {
-			GetChildren = function(_: any): { any }
-				local list: { any } = gamePlace.ReplicatedStorage.Remotes:GetChildren()
-				table.insert(list, { Name = "Rank" })
-				return list
-			end,
-		},
-	},
-}
+local builtRemotes, remotesAt = moved.resolve(gamePlace, { "ReplicatedStorage", "Remotes" })
+local withRank = moved.standIn(assert(remotesAt, "no remotes folder in the game place"), {
+	GetChildren = function(_: any): { any }
+		local list: { any } = assert(builtRemotes, "no built remotes folder"):GetChildren()
+		table.insert(list, { Name = "Rank" })
+		return list
+	end,
+})
 
 local function overlay(phase: string, trip: Flow.Trip?): Flow.Overlay
 	local p: any = { phase = phase, level = 4, score = 2500, lives = 0, timer = 10, frightened = 0 }

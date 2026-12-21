@@ -2,21 +2,21 @@
 -- f0146 AC3: the gamepad's continue on the game-over overlay, FlowView's real source on the fake client. FlowView binds
 -- Pad.CONTINUE: a press asks (one ToLobby request) while the overlay asks, and sends nothing otherwise (in play the
 -- same button jumps, through Controls, which passes it on). Flow.CONTINUE_KEYS stays Return and KeypadEnter.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
 local Pad = require("@logic/Pad")
 local Session = require("@logic/Session")
 local fake = require("@tests/lib/fakeengine")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 
 local function source(): string
-	local node: any = gamePlace
-	for _, name in { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" } do
-		node = node and node:FindFirstChild(name)
-	end
+	local node: any = moved.find(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" })
 	assert(node, "no Client.FlowView in the game place")
 	return node.Source
 end

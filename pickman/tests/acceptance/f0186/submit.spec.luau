@@ -4,19 +4,19 @@
 -- passes the submission's revives as HiscoreStore.submit's seventh argument (after f0145's lives), nil for a run
 -- without one, also for a player who leaves after a continue. HiscoreStore's real source writes a submit's revives
 -- into every stored row and into the run's entry on the top-10 list.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Hiscores = require("@logic/Hiscores")
 local Session = require("@logic/Session")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 
 local function sourceAt(path: { string }): string
-	local node: any = gamePlace
-	for _, part in path do
-		node = node and node:FindFirstChild(part)
-	end
+	local node: any = moved.find(gamePlace, path)
 	assert(node, `no {table.concat(path, ".")}`)
 	return node.Source
 end
@@ -41,7 +41,7 @@ local function signal(): Signal
 end
 
 local function logic(spec: string): any
-	local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+	local name = moved.logic(spec)
 	return (require :: any)("@logic/" .. assert(name, spec))
 end
 
@@ -62,13 +62,11 @@ local function run(): Run
 	local services: { [string]: any } = {
 		Players = { PlayerRemoving = removing },
 		ReplicatedStorage = {
-			WaitForChild = function(_: any, _n: string): any
-				return {
-					WaitForChild = function(_: any, name: string): any
-						return assert(remotes[name], name)
-					end,
-				}
-			end,
+			WaitForChild = moved.waitForRemotes(gamePlace, {
+				WaitForChild = function(_: any, name: string): any
+					return assert(remotes[name], name)
+				end,
+			}),
 		},
 		RunService = { Heartbeat = heartbeat },
 	}

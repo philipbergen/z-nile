@@ -4,19 +4,19 @@
 -- for Vector3, :SetAttribute, :IsA, the client services and fake.module): every wall part follows blue, green, white,
 -- green, blue, and so does every wall dot of the danger radar (DangerHud's real source), whose walls follow the same
 -- rule (the user, 2026-10-25). Main hands the lit and edible state to both. The pellets' and shots' colours are read from their views' sources.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Maze = require("@logic/Maze")
 local View = require("@logic/View")
 local fake = require("@tests/lib/fakeengine")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function client(name: string): any
-	local node = game
-	for _, n in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(n)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	return node
 end
 

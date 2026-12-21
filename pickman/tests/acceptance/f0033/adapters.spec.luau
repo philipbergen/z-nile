@@ -3,6 +3,9 @@
 -- replicated snapshot and the camera's pose, draws what Awareness returns, and decides nothing.
 -- Narrowed by c0159 (2026-10-31): the second case no longer requires Awareness.edgePoint, because f0158's danger
 -- ring replaces the edge glows (decided with the user, 2026-10-26); it still requires the radar and the indicators.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -10,11 +13,7 @@ local game = place.load()
 local CLIENT = { "StarterPlayer", "StarterPlayerScripts", "Client" }
 
 local function find(path: { string }): any
-	local node: any = game
-	for _, name in path do
-		node = node and node:FindFirstChild(name)
-	end
-	return node
+	return moved.find(game, path)
 end
 
 local function source(name: string): string

@@ -8,8 +8,11 @@
 -- included), HudView and the touch GUI use the core-UI safe area. Hud.bandTop(core, device) is how far the
 -- core area's top sits below the device area's; radarBox's fifth argument takes it, so the jump buttons and the
 -- text-band clamp are measured where the HUD draws them.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Hud = require("@logic/Hud")
 local Touch = require("@logic/Touch")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -269,10 +272,8 @@ return t.spec("f0029 jump button corner", function(it)
 		"DangerHud passes UserInputService.TouchEnabled as the touch argument, still once per render step",
 		function()
 			local game = place.load()
-			local node = game:FindFirstChild("StarterPlayer")
-				:FindFirstChild("StarterPlayerScripts")
-				:FindFirstChild("Client")
-				:FindFirstChild("DangerHud")
+			local node: any =
+				moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "DangerHud" })
 			t.expect(node ~= nil and node.ClassName).toBe("ModuleScript")
 			local src = string.gsub(node.Source, "%-%-[^\n]*", "")
 			local call = "local box = Hud.radarBox(view.X, view.Y, radarSize, UserInputService.TouchEnabled, bandTop())\n"

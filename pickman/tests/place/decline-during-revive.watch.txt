@@ -10,3 +10,5 @@ pickman/src/shared/Logic/Flow/init.luau
 pickman/src/shared/Logic/Lobby/init.luau
 pickman/tests/lib/fakeengine.luau
 pickman/tests/lib/layout.luau
+pickman/tests/lib/moved.luau
+pickman/tests/runtime/structure.luau

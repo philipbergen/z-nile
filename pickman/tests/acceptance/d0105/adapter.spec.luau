@@ -3,16 +3,16 @@
 -- before a snapshot is required. It keeps the default anchor and does not turn a CoreGui off.
 -- Narrowed by c0159 (2026-10-31): the last case no longer requires Awareness.edgePoint, because f0158's danger ring
 -- replaces the edge glows (decided with the user, 2026-10-26); it still requires the radar and the indicators.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function source(): string
-	local node = game:FindFirstChild("StarterPlayer")
-		:FindFirstChild("StarterPlayerScripts")
-		:FindFirstChild("Client")
-		:FindFirstChild("DangerHud")
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "DangerHud" })
 	t.expect(node ~= nil and node.ClassName).toBe("ModuleScript")
 	return string.gsub(node.Source, "%-%-[^\n]*", "")
 end

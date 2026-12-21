@@ -1,17 +1,16 @@
 --!strict
 -- f0290 AC4: the client draws pellets with a thin PelletView adapter: Main hands it each frame's pellets,
 -- and it decodes them with Pellets and places and pulses them with View. It decides nothing and sends nothing.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function find(path: { string }): any
-	local node = game
-	for _, name in path do
-		node = node and node:FindFirstChild(name)
-	end
-	return node
+	return moved.find(game, path)
 end
 
 local function client(name: string): any
