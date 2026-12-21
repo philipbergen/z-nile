@@ -6,6 +6,8 @@
 -- on a stub engine as tests/place/hud-shots does: on a touch screen it draws a non-active Fire and Hop frame at
 -- Touch.buttons' rectangles, re-lays them when the screen changes, and HudView.buttons reports them. Main hands
 -- HudView.buttons to Controls.start.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Blaster = require("@logic/Blaster")
 local Hop = require("@logic/Hop")
 local Hud = require("@logic/Hud")
@@ -15,16 +17,14 @@ local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
 local View = require("@logic/View")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function script(name: string): any
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
@@ -78,7 +78,7 @@ local function requirer(modules: { [string]: any }): (string) -> any
 		if given ~= nil then
 			return given
 		end
-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+		local name = moved.logic(spec)
 		if name then
 			return (require :: any)("@logic/" .. name)
 		end
@@ -143,10 +143,7 @@ local function controls(buttons: (() -> Buttons?)?, aim: (() -> Maze.Heading?)?)
 			end,
 		},
 		ReplicatedStorage = {
-			WaitForChild = function(_: any, name: string): any
-				assert(name == "Remotes", name)
-				return remotes
-			end,
+			WaitForChild = moved.waitForRemotes(game, remotes),
 		},
 		UserInputService = {
 			InputBegan = world.began,
@@ -155,14 +152,14 @@ local function controls(buttons: (() -> Buttons?)?, aim: (() -> Maze.Heading?)?)
 			WindowFocusReleased = signal(),
 		},
 	}
-	local modules: { [string]: any } = {
-		["@game/ReplicatedStorage/Shared/Logic/Blaster"] = Blaster,
-		["@game/ReplicatedStorage/Shared/Logic/Hop"] = Hop,
-		["@game/ReplicatedStorage/Shared/Logic/Maze"] = Maze,
-		["@game/ReplicatedStorage/Shared/Logic/Movement"] = Movement,
-		["@game/ReplicatedStorage/Shared/Logic/Touch"] = Touch,
-		["@game/ReplicatedStorage/Shared/Logic/View"] = View,
-	}
+	local modules: { [string]: any } = moved.modules({
+		Blaster = Blaster,
+		Hop = Hop,
+		Maze = Maze,
+		Movement = Movement,
+		Touch = Touch,
+		View = View,
+	})
 	local env = {
 		game = {
 			GetService = function(_: any, name: string): any
@@ -287,11 +284,11 @@ local function hudView(touch: boolean): Screen
 		},
 		UserInputService = { TouchEnabled = touch },
 	}
-	local modules: { [string]: any } = {
-		["@game/ReplicatedStorage/Shared/Logic/Hud"] = Hud,
-		["@game/ReplicatedStorage/Shared/Logic/Session"] = Session,
-		["@game/ReplicatedStorage/Shared/Logic/Touch"] = Touch,
-	}
+	local modules: { [string]: any } = moved.modules({
+		Hud = Hud,
+		Session = Session,
+		Touch = Touch,
+	})
 	local env = {
 		game = {
 			GetService = function(_: any, name: string): any

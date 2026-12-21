@@ -5,5 +5,7 @@ pickman/src/shared/Logic/Maze/init.luau
 pickman/src/shared/Logic/Pad/init.luau
 pickman/src/shared/Logic/Session/init.luau
 pickman/src/shared/Logic/View/init.luau
+pickman/tests/lib/moved.luau
 pickman/tests/lib/place.luau
 pickman/tests/lib/t.luau
+pickman/tests/runtime/structure.luau

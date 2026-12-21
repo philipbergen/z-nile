@@ -3,6 +3,8 @@
 -- fold itself is pinned by the f0027-f0029 acceptance specs. Controls' real source runs here on its own small
 -- stub engine (touch signals, one inset area, a recording Intent remote) with the real Touch and View, so its
 -- wiring is pinned by what it does. Camera and HudView keep source pins for one line each.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Blaster = require("@logic/Blaster")
 local Boost = require("@logic/Boost")
 local Hop = require("@logic/Hop")
@@ -12,16 +14,14 @@ local Pad = require("@logic/Pad")
 local Touch = require("@logic/Touch")
 local View = require("@logic/View")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function script(name: string): any
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
@@ -141,10 +141,7 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
 			end,
 		},
 		ReplicatedStorage = {
-			WaitForChild = function(_: any, name: string): any
-				assert(name == "Remotes", name)
-				return remotes
-			end,
+			WaitForChild = moved.waitForRemotes(game, remotes),
 		},
 		UserInputService = {
 			InputBegan = world.began,
@@ -153,16 +150,16 @@ local function start(rect: Touch.Rect?, keys: Keys?): World
 			WindowFocusReleased = world.unfocused,
 		},
 	}
-	local modules: { [string]: any } = {
-		["@game/ReplicatedStorage/Shared/Logic/Blaster"] = Blaster,
-		["@game/ReplicatedStorage/Shared/Logic/Boost"] = Boost,
-		["@game/ReplicatedStorage/Shared/Logic/Pad"] = Pad,
-		["@game/ReplicatedStorage/Shared/Logic/Hop"] = Hop,
-		["@game/ReplicatedStorage/Shared/Logic/Maze"] = Maze,
-		["@game/ReplicatedStorage/Shared/Logic/Movement"] = Movement,
-		["@game/ReplicatedStorage/Shared/Logic/Touch"] = Touch,
-		["@game/ReplicatedStorage/Shared/Logic/View"] = View,
-	}
+	local modules: { [string]: any } = moved.modules({
+		Blaster = Blaster,
+		Boost = Boost,
+		Pad = Pad,
+		Hop = Hop,
+		Maze = Maze,
+		Movement = Movement,
+		Touch = Touch,
+		View = View,
+	})
 	local env = {
 		game = {
 			GetService = function(_: any, name: string): any

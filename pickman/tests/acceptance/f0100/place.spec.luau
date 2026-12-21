@@ -3,17 +3,16 @@
 -- the existing Intent remote (no new remote, and the server adapter is unchanged: Session.submit takes it; the key
 -- that sends it is f0104's, checked there). The HUD draws the frame's count with Hud.shotIcons, and the beam
 -- is drawn from View.beamEnd, decides nothing and sends nothing.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function find(path: { string }): any
-	local node = game
-	for _, name in path do
-		node = node and node:FindFirstChild(name)
-	end
-	return node
+	return moved.find(game, path)
 end
 
 local function client(name: string): any

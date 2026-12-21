@@ -5,6 +5,8 @@
 -- the counter in the row under the score, left-aligned like it, clear of every other HUD block, both radars, the
 -- touch buttons and f0126's pick bar and boon banner on every sample screen. HudView draws it there and hides it
 -- without a ramp. The tenth pick's banner says "BONANZA!".
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Awareness = require("@logic/Awareness")
 local Hud = require("@logic/Hud")
 local Levels = require("@logic/Levels")
@@ -12,6 +14,7 @@ local Maze = require("@logic/Maze")
 local Movement = require("@logic/Movement")
 local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
+local moved = require("@tests/lib/moved")
 local t = require("@tests/lib/t")
 
 type Rect = { x: number, y: number, w: number, h: number }
@@ -289,7 +292,7 @@ return t.spec("f0147 the HUD's pick counter and power share", function(it)
 			},
 			workspace = { CurrentCamera = { ViewportSize = viewport } },
 			require = function(path: string): any
-				local name = string.match(path, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+				local name = moved.logic(path)
 				assert(name, `HudView requires {path}`)
 				return (require :: any)("@logic/" .. name)
 			end,
@@ -330,10 +333,7 @@ return t.spec("f0147 the HUD's pick counter and power share", function(it)
 				end,
 			},
 		}
-		local node = game:FindFirstChild("StarterPlayer")
-		for _, child in { "StarterPlayerScripts", "Client", "HudView" } do
-			node = node and node:FindFirstChild(child)
-		end
+		local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "HudView" })
 		assert(node, "HudView in the built place")
 		local mod = luau.load(node.Source, { debugName = "HudView", environment = env })()
 		mod.start()

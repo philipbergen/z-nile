@@ -10,6 +10,9 @@
 -- frame, and the Roblox selection behaviour itself (OC1). game-design.md's Platforms row includes gamepad and states
 -- the map; architecture.md declares Pad -> View, Pad -> Movement and the Pad row.
 local fs = require("@lune/fs")
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved
+-- (the lobby keeps today's); every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -17,10 +20,7 @@ local gamePlace = place.load()
 local lobbyPlace = place.load("lobby.project.json")
 
 local function node(root: any, path: { string }): any
-	local n: any = root
-	for _, part in path do
-		n = n and n:FindFirstChild(part)
-	end
+	local n: any = moved.find(root, path)
 	if n == nil then
 		error(`no {table.concat(path, ".")}`)
 	end

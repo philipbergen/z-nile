@@ -2,17 +2,16 @@
 -- f0310: the client adapter that draws the ghosts is a thin ModuleScript in the built place: it blends only
 -- through View.interpolateGhosts with the elapsed real time, reads nothing it should not, and the client
 -- entry point hands it every snapshot.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function find(path: { string }): any
-	local node: any = game
-	for _, name in path do
-		node = node and node:FindFirstChild(name)
-	end
-	return node
+	return moved.find(game, path)
 end
 
 local function source(path: { string }): string
@@ -23,6 +22,8 @@ local function source(path: { string }): string
 end
 
 local CLIENT = { "StarterPlayer", "StarterPlayerScripts", "Client" }
+-- the shared Logic root's alias: today's "@game/ReplicatedStorage/Shared", or f0568's ".../Pickman" (c0649)
+local SHARED = moved.alias(game, { "ReplicatedStorage", "Shared" }) :: string
 
 return t.spec("f0310 ghost adapter", function(it)
 	it("GhostView is a ModuleScript beside the other client modules", function()
@@ -66,7 +67,7 @@ return t.spec("f0310 ghost adapter", function(it)
 		function()
 			local src = source({ CLIENT[1], CLIENT[2], CLIENT[3], "GhostView" })
 			for spec in string.gmatch(src, 'require%(%s*"([^"]+)"%s*%)') do
-				t.expect(string.sub(spec, 1, 30)).toBe("@game/ReplicatedStorage/Shared")
+				t.expect(string.sub(spec, 1, #SHARED)).toBe(SHARED)
 			end
 			t.expect((string.find(src, "ServerScriptService", 1, true))).toBe(nil)
 		end

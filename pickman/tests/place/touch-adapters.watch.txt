@@ -59,6 +59,7 @@ pickman/tests/fixtures/sim/walker.luau
 pickman/tests/integration/.gitkeep
 pickman/tests/lib/fakeengine.luau
 pickman/tests/lib/layout.luau
+pickman/tests/lib/moved.luau
 pickman/tests/lib/place.luau
 pickman/tests/lib/renamed.luau
 pickman/tests/lib/sim.luau

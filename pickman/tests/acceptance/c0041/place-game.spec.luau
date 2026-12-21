@@ -1,6 +1,9 @@
 --!strict
 -- c0390 AC3: place.resolveRequire resolves @game paths from the root of the instance tree, as
 -- Roblox does, and still rejects every other alias.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local roblox = require("@lune/roblox")
 local t = require("@tests/lib/t")
@@ -66,18 +69,18 @@ return t.spec("c0390 place.resolveRequire @game", function(it)
 
 	it("works on the Rojo-built place", function()
 		local game = place.load()
-		local mainScript =
-			game:GetService("ServerScriptService"):FindFirstChild("Server"):FindFirstChild("Main")
+		-- c0649: the server's Main script and Shared.Logic are today's or f0568's (Bootstrap.Main, Pickman.Logic)
+		local mainScript = assert(moved.boot(game, "server"))
+		local logicAlias = moved.alias(game, { "ReplicatedStorage", "Shared", "Logic" }) :: string
+		local mainAlias = "@game/" .. string.gsub(mainScript:GetFullName(), "%.", "/")
 		-- Shared.Logic is a Folder, so it is not requireable; Main is a Script
-		t.expect(place.resolveRequire(mainScript, "@game/ReplicatedStorage/Shared/Logic")).toBe(nil)
-		t.expect(place.resolveRequire(mainScript, "@game/ServerScriptService/Server/Main")).toBe(nil)
+		t.expect(place.resolveRequire(mainScript, logicAlias)).toBe(nil)
+		t.expect(place.resolveRequire(mainScript, mainAlias)).toBe(nil)
 		-- a module added to the built place resolves from a script in another root
-		local builtLogic =
-			game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("Logic")
+		local builtLogic = moved.find(game, { "ReplicatedStorage", "Shared", "Logic" })
 		local probe = make("ModuleScript", "C0390Probe", builtLogic)
 		local ok, err = pcall(function()
-			t.expect(place.resolveRequire(mainScript, "@game/ReplicatedStorage/Shared/Logic/C0390Probe"))
-				.toBe(probe)
+			t.expect(place.resolveRequire(mainScript, logicAlias .. "/C0390Probe")).toBe(probe)
 		end)
 		probe.Parent = nil
 		if not ok then

@@ -1,17 +1,16 @@
 --!strict
 -- f0120 AC7: the built place has no auto-spawned characters, the three remotes, and a server entry
 -- point that boots the Sessions adapter, which uses the Session and Maze features.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function find(path: { string }): any
-	local node = game
-	for _, name in path do
-		node = node and node:FindFirstChild(name)
-	end
-	return node
+	return moved.find(game, path)
 end
 
 local function resolved(from: any): { any }

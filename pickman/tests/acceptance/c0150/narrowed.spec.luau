@@ -25,7 +25,8 @@ local function exact(path: string): string
 end
 
 local KEYS_SHA = "5c0b8c38db40ae532222f545e2a627dee93606596f41a9415c842dab11457d6c"
-local PLACE_SHA = "4c1a590829848fbcefd0955a53f441a96bf96640da4f489a03517b1eae9916a5"
+-- c0649 (2026-12-17) re-pinned PLACE_SHA to f0101's place.spec as it narrowed it (client paths through @tests/lib/moved)
+local PLACE_SHA = "3b79898fd2e1074f94647398a28b2943428ec1fcde6059b6ecf4dfab43763ff7"
 
 return t.spec("c0150 the key-map and hop-camera pins, narrowed", function(it)
 	it("both specs are still there, and their items' check.sh files still run them", function()

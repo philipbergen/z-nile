@@ -1,7 +1,10 @@
 --!strict
 -- c0390 AC1: graph maps Roblox's @game alias to files through the Rojo project's $path nodes.
 -- c0120 override: the spec runs from its project's home after the move
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local graph = require("@znile/tests/lib/graph")
+local moved = require("@tests/lib/moved")
 local t = require("@tests/lib/t")
 
 -- c0120 override: this spec runs from pickman/; the graph fixture is z-nile's, z-nile/tests/fixtures/graph, so ../z-nile/ in front.
@@ -59,9 +62,9 @@ return t.spec("c0390 graph @game", function(it)
 
 	it("reads default.project.json when no project is given", function()
 		local real = rootsMap(graph.gameRoots())
-		t.expect(real["ReplicatedStorage/Shared"]).toBe("src/shared")
-		t.expect(real["ServerScriptService/Server"]).toBe("src/server")
-		t.expect(real["StarterPlayer/StarterPlayerScripts/Client"]).toBe("src/client")
+		t.expect(moved.key(real, "ReplicatedStorage/Shared")).toBe("src/shared")
+		t.expect(moved.key(real, "ServerScriptService/Server")).toBe("src/server")
+		t.expect(moved.key(real, "StarterPlayer/StarterPlayerScripts/Client")).toBe("src/client")
 		-- a cached default never replaces an explicit project
 		-- c0120 override: the tooling's files live in z-nile/ (its home)
 		t.expect(rootsMap(graph.gameRoots(PROJECT))["ReplicatedStorage/Shared"])

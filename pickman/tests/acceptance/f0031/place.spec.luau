@@ -2,17 +2,16 @@
 -- f0300 AC3: the client presents the flow with a thin FlowView adapter: Main computes Flow.overlay of each
 -- frame with the server's rules and hands its parts to FlowView, MazeView (the flash) and Camera (the cursor).
 -- Narrowed by c0063: which remote, keys and field drive the request and the cursor is f0065's.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function find(path: { string }): any
-	local node = game
-	for _, name in path do
-		node = node and node:FindFirstChild(name)
-	end
-	return node
+	return moved.find(game, path)
 end
 
 local function client(name: string): any

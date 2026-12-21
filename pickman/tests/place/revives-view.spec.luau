@@ -3,17 +3,18 @@
 -- line exactly as f0186's Design §4 says: a ScreenGui "Revives" (ResetOnSpawn false, IgnoreGuiInset true,
 -- DisplayOrder 1) in the player's PlayerGui, holding one TextLabel "Revives" in the Arcade font, yellow, TextScaled,
 -- at (0.2, 0.64) and of size (0.6, 0.05), with no background, empty and hidden until a frame shows it.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 
 local function source(): string
-	local node: any = gamePlace
-	for _, name in { "StarterPlayer", "StarterPlayerScripts", "Client", "RevivesView" } do
-		node = node and node:FindFirstChild(name)
-	end
+	local node: any =
+		moved.find(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "RevivesView" })
 	assert(node, "no Client.RevivesView in the game place")
 	return node.Source
 end
@@ -60,7 +61,7 @@ local function started(): any
 			end,
 		},
 		require = function(spec: string): any
-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
 	}

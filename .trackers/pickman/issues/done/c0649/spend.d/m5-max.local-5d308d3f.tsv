@@ -1,0 +1,27 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-20 07:30	1 spec	0	0	test			5.005	3.740		5.005	tokens,ai
+2026-12-20 07:30	1 spec	0	0	test			6.711	3.856		6.711	tokens,ai
+2026-12-20 07:30	51 specs	0	0	test			11.574	3.987		11.574	tokens,ai
+2026-12-20 07:31	c0649: apply narrowing.patch (4/5 ACs pass; AC4 blocked by stale f0568 prototype)	569	314	build							tokens,wall,cpu,ai
+2026-12-20 22:02	1 spec	0	0	test			19.484	3.555		19.484	tokens,ai
+2026-12-20 22:02	1 spec	0	0	test			15.469	3.418		15.469	tokens,ai
+2026-12-20 22:02	51 specs	0	0	test			18.282	3.867		18.282	tokens,ai
+2026-12-21 16:19	1 spec	0	0	test			11.861	3.246		11.861	tokens,ai
+2026-12-21 16:19	1 spec	0	0	test			12.453	3.961		12.453	tokens,ai
+2026-12-21 16:19	51 specs	0	0	test			14.846	3.079		14.846	tokens,ai
+2026-12-21 16:20	1 spec	0	0	test			2.071	1.900		2.071	tokens,ai
+2026-12-21 16:20	1 spec	0	0	test			1.793	1.587		1.793	tokens,ai
+2026-12-21 16:20	51 specs	0	0	test			3.292	1.632		3.292	tokens,ai
+2026-12-21 16:23	static	0	0	test			155.957	27.478		155.957	tokens,ai
+2026-12-21 16:23	1 spec	0	0	test			3.016	2.350		3.016	tokens,ai
+2026-12-21 16:24	230 specs	0	0	test			8.570	1.669		8.570	tokens,ai
+2026-12-21 16:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=8526426 in=8365948 out=160478	0	0	build	8526426	gemini-helium-medium					wall,cpu,ai
+2026-12-21 16:44	affected	0	0	test			122.939	1221.329		122.939	tokens,ai
+2026-12-21 16:44	R0333: bind c0649	359	86	deliver	9177256	gemini-helium-medium					wall,cpu,ai
+2026-12-21 16:35	affected	0	0	test			432.174	21.611		432.174	tokens,ai
+2026-12-21 16:36	affected	0	0	test			7.819	14.650		7.819	tokens,ai
+2026-12-21 16:36	1 spec	0	0	test			1.708	1.598		1.708	tokens,ai
+2026-12-21 16:37	1 spec	0	0	test			1.814	1.700		1.814	tokens,ai
+2026-12-21 16:37	51 specs	0	0	test			0.479	0.574		0.479	tokens,ai
+2026-12-21 16:37	1 spec	0	0	test			1.972	1.829		1.972	tokens,ai
+2026-12-21 16:33	4 runs	0	0	other			1.717	0.909			tokens,ai

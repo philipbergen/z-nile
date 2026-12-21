@@ -2,17 +2,17 @@
 -- The game place's Bests adapter (f0148; R0094 code review 001 F2): `Bests.reached` runs for every step of every
 -- session, so it asks the engine for the DataStore only when a run reached a level. The real source runs on a stub
 -- whose GetDataStore counts its calls and always fails, as in a place that cannot reach DataStores.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 
 local function sourceOf(path: { string }): string
-	local node: any = gamePlace
-	for _, name in path do
-		node = node and node:FindFirstChild(name)
-	end
+	local node: any = moved.find(gamePlace, path)
 	assert(node, `{table.concat(path, ".")} in the built place`)
 	return node.Source
 end
@@ -47,7 +47,7 @@ local function boot(): (any, { n: number })
 			end,
 		},
 		require = function(path: string): any
-			local feature = string.match(path, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			local feature = moved.logic(path)
 			assert(feature, `the adapter requires {path}`)
 			return (require :: any)("@logic/" .. feature)
 		end,
