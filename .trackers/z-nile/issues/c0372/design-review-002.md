@@ -1,0 +1,28 @@
+# Review 002: c0372 (design mode)
+Inputs: stage `.cache/plumbing/c0372` (base `391cdb22fd9e4ddfbd53bcc5f072dc3c5baa098a`), `.cache/plumbing/c0372/.trackers/z-nile/issues/c0372/{c0372.md,check.sh,acceptance/nomenclature_test.go,guesses.md,harvest.md,design-review-001.md,design-refute-001.md}`, `z-nile/lib/ac.sh`, `z-nile/lib/fence.sh`, and promoted specs (`c0117`, `c0119`, `c0239`, `c0594`, `d0696`, `f0618`).
+
+Round 1 disposition: F1, F2, F3, F5, and F6 are verified fixed; F4 is fixed in `acceptance/nomenclature_test.go` with one remaining Design contradiction below (F2); F7's `check.sh` fix is broken by `ac.sh`'s command-substitution subshell and is re-raised below (F1).
+
+### F1 [medium] `check.sh` sets `WORK` inside `check`'s command-substitution subshell, so `go test` still runs 5 times and leaks 5 `.cache/c0372-check.*` directories
+Where: `.trackers/z-nile/issues/c0372/check.sh:11-39` and `.trackers/z-nile/issues/c0372/acceptance/nomenclature_test.go:75,179`
+Evidence:
+1. `z-nile/lib/ac.sh:123` invokes every criterion inside a command substitution subshell (`if out=$("$@" 2>&1); then`). In `c0372/check.sh`, `run_suite_once` is called only inside `check_ac` (line 27), which runs in that subshell. Assigning `WORK=$(mktemp -d "$PWD/.cache/c0372-check.XXXXXX")` (line 21) only sets `WORK` inside the subshell while the parent shell's `WORK` stays `""`.
+2. Consequently, on every one of the five `check "ACn: ..."` lines, `[[ -n $WORK && -f $WORK/test.log ]]` evaluates false: `run_suite_once` runs five separate times, executing `gofmt`, `find`, `pickman_signal_jail`, `go test -run '^TestC0372AC'`, and `go build ./cmd/zn` five times (25 test invocations and 5 `zn` builds instead of 5 test invocations and 1 build—worse than round 1).
+3. In bash, a parent shell's `trap '[[ -n $WORK ]] && rm -rf -- "${WORK:?}"' EXIT` (line 12) does not run when a command-substitution subshell exits, and when the parent shell exits its `WORK` is still `""`. Every run of `check.sh` therefore permanently leaks 5 `z-nile/.cache/c0372-check.XXXXXX` directories on disk (the exact `ac.sh` subshell trap documented in `.trackers/z-nile/issues/done/f0618/check.sh:17-19,272`).
+4. `check.sh:22` also does not set `TMPDIR` under `$WORK`, so `nomenclature_test.go:75` (`os.MkdirTemp("", "c0372-zn-*")`) and `setupCaptureFixture` (`t.TempDir()`, line 179) fall back to the system temp folder when `TMPDIR` is unset outside an agent session.
+Critique: Because `check.sh` is sequestered once `c0372` is `prepared`, the executor cannot fix either the 5x rerun or the 5-directory leak during `z-code`. A tempting fix is adding a local `trap` inside `check_ac`, which would stop the leak but still run `go test` and `go build ./cmd/zn` five separate times.
+Consequences: Running `run_suite_once` once at top level in the parent shell guarded by `[[ -z ${AC_LIST:-} ]]` (before the first `check`) sets `WORK` and `SUITE_ERR` in the parent shell, so: (a) `AC_LIST=1` still executes nothing and creates no directory; (b) `gofmt`, `.luau` check, `go build ./cmd/zn`, and `go test -run '^TestC0372AC'` run once total; (c) passing `TMPDIR="$WORK/tmp"` keeps both `builtBinDir` and `t.TempDir()` inside `z-nile/.cache/` under `GIT_CEILING_DIRECTORIES`; (d) a `gofmt`/`.luau`/setup failure records `SUITE_ERR` rather than exiting before `finish`, so each `check_ac` prints `$SUITE_ERR` and fails cleanly; and (e) the parent shell's `EXIT` trap removes `$WORK` on every exit.
+Recommendation: Move the `run_suite_once` call out of `check_ac` to top level before the first `check`, guarded by `[[ -z ${AC_LIST:-} ]]`. Inside `run_suite_once`, record any `gofmt`/`.luau`/setup error in `SUITE_ERR` (returning 0 so `check_ac` reports it under `check` and `finish` still runs), create `$WORK/tmp`, and pass `TMPDIR="$WORK/tmp"` to `go test` (keeping `source "$FENCE"`, `GOTELEMETRY=off`, `C0372_TOP="$ZN_ROOT"`, and `pickman_signal_jail`). Have `check_ac` fail with `$SUITE_ERR` when non-empty and otherwise inspect `$WORK/test.log` read-only. Verify by running the staged `check.sh` via `./zn run --time 90 --` against a throwaway copy (or observing `$WORK` cleanup) to confirm `go test` executes once and zero `c0372-check.*` directories remain in `z-nile/.cache/`.
+Erred: z-design
+Upstream: zz-review
+
+### F2 [low] Design still permits placing `**Land vs merge**` under `## Lifecycle: the directory and the status`, which fails sequestered AC1
+Where: `.trackers/z-nile/issues/c0372/c0372.md:86` vs `.trackers/z-nile/issues/c0372/acceptance/nomenclature_test.go:279-286`
+Evidence: `c0372.md:86` instructs: "add canonical `**Land vs merge**` definition right under `## Lifecycle: the directory and the status` (or at the top of `## Merging a change`)". However, after round 1 F4 tightened AC1, `TestC0372AC1_ZzRulesDefinitions` (`acceptance/nomenclature_test.go:279-286`) extracts only `## Merging a change` (`extractSection(t, rules, "## Merging a change")`) and fails unless both the `land` (`./zn done`, `final merge`) and `merge` (`every other merge`) definitions appear inside `## Merging a change`.
+Critique: Offering `## Lifecycle: the directory and the status` as the primary location in the Design contradicts the sequestered test and wastes an edit-test cycle during `z-code`.
+Consequences: None—naming `## Merging a change` alone aligns `c0372.md:86` with `TestC0372AC1_ZzRulesDefinitions` and Implementation step 3 (`c0372.md:258`).
+Recommendation: Update `c0372.md:86` to state unconditionally that the canonical `**Land vs merge**` definition goes at the top of `## Merging a change` (removing the `## Lifecycle: the directory and the status` option).
+Erred: z-design
+Upstream: none
+
+Verdict: changes

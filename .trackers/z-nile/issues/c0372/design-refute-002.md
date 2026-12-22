@@ -1,0 +1,4 @@
+# Design refute 002
+
+- F1: fixed: moved `run_suite_once` out of `check_ac` to top level before the first `check`, guarded by `[[ -z ${AC_LIST:-} ]]`, so `WORK` and `SUITE_ERR` live in the parent shell, `go test` and `go build ./cmd/zn` execute once total, the parent `EXIT` trap removes `$WORK`, `gofmt`/`.luau`/setup failures record `SUITE_ERR` so `finish` still runs, and `TMPDIR="$WORK/tmp"` keeps Go temp files inside `$PWD/.cache/`; `check_ac` now reads `$WORK/test.log` read-only; consequences: verified `AC_LIST=1` creates no scratch dir and `./zn check c0372` runs `go test` once with zero new `c0372-check.*` dirs leaked
+- F2: fixed: updated `c0372.md` to state unconditionally that the canonical `**Land vs merge**` definition goes at the top of `## Merging a change` (removing the `## Lifecycle: the directory and the status` alternative) and that `## Merging` stays distinct; consequences: none
