@@ -1334,21 +1334,14 @@ func afterLanding(ctx context.Context, e guardutil.Env, tracker *store.Tracker, 
 	if !moved {
 		root, rerr := cli.MainRoot(ctx, e.RepoRoot, e.Environ)
 		if rerr == nil && root != "" {
-			before, berr := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "-C", root, "rev-parse", "HEAD")
-			if berr != nil {
-				return berr
+			mainEnv := e
+			mainEnv.RepoRoot = root
+			words, perr := deliveryutil.PullMain(ctx, mainEnv)
+			if perr != nil {
+				return perr
 			}
-			_, pullErr, pullCode, perr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "-C", root, "pull", "--ff-only", "--quiet")
-			if perr == nil && pullCode == 0 {
-				after, aerr := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "-C", root, "rev-parse", "HEAD")
-				if aerr != nil {
-					return aerr
-				}
-				if serr := deliveryutil.SweepStale(ctx, e, root, before, after); serr != nil {
-					return serr
-				}
-			} else {
-				fmt.Fprintf(e.Stderr, "landed on origin/main, but pulling the main checkout failed: %s\n", strings.TrimSpace(pullErr))
+			if words != "" {
+				fmt.Fprintf(e.Stderr, "landed on origin/main, but pulling the main checkout failed: %s\n", words)
 			}
 		}
 	}

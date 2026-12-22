@@ -69,8 +69,10 @@ func run(ctx context.Context, env guardutil.Env, fetchOnly, syncBoard, boardOnly
 		opts.ReapAuto = reapAuto
 	}
 	opts.ReapAuto(ctx, env)
-	if _, err := stateutil.MustGit(ctx, env, "fetch", "--quiet", "origin", "main"); err != nil {
+	if words, err := stateutil.FetchMain(ctx, env); err != nil {
 		return err
+	} else if words != "" {
+		return stateutil.EngineErr(errors.New(words))
 	}
 	_ = stateutil.FetchAllBus(ctx, env.RepoRoot, env.Environ, false)
 	if !fetchOnly {
@@ -199,19 +201,10 @@ func bring(ctx context.Context, env guardutil.Env, syncBoard bool, opts Options)
 	if top != mainRoot {
 		return stateutil.MergeOrigin(ctx, env.RepoRoot, env.Environ)
 	}
-	before, err := stateutil.MustGit(ctx, env, "rev-parse", "HEAD")
-	if err != nil {
+	if words, err := stateutil.PullMain(ctx, env); err != nil {
 		return err
-	}
-	if _, err := stateutil.MustGit(ctx, env, "pull", "--quiet", "--ff-only"); err != nil {
-		return err
-	}
-	after, err := stateutil.MustGit(ctx, env, "rev-parse", "HEAD")
-	if err != nil {
-		return err
-	}
-	if err := stateutil.SweepStale(ctx, mainRoot, env.Environ, env.Stderr, before, after); err != nil {
-		return err
+	} else if words != "" {
+		return stateutil.EngineErr(errors.New(words))
 	}
 	if syncBoard {
 		refresh(ctx, env, mainRoot, opts)

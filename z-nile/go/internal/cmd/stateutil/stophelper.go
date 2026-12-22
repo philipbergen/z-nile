@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/frontmatter"
+	"znile/internal/proc"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/statebus"
@@ -162,30 +163,67 @@ func SweepStale(ctx context.Context, root string, env []string, stderrWriter int
 	return nil
 }
 
-// PullMain fast-forwards the main checkout to origin/main and sweeps any moved item folders.
-func PullMain(ctx context.Context, env guardutil.Env) (string, error) {
+func withMainSyncLock(ctx context.Context, env guardutil.Env, fn func(mainRoot string) (string, error)) (string, error) {
 	e := env.Normalized()
-	beforeOut, stderr, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD")
-	if err != nil || code != 0 {
-		return strings.TrimSpace(stderr), nil
-	}
-	before := strings.TrimSpace(beforeOut)
-	if _, ferr, fcode, frun := cli.GitRun(ctx, e.RepoRoot, e.Environ, "fetch", "--quiet", "origin", "main"); frun != nil || fcode != 0 {
-		return strings.TrimSpace(ferr), nil
-	}
-	pOut, pErr, pCode, pRun := cli.GitRun(ctx, e.RepoRoot, e.Environ, "pull", "--ff-only", "--quiet")
-	if pRun != nil || pCode != 0 {
-		return strings.TrimSpace(pErr + pOut), nil
-	}
-	afterOut, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD")
 	mainRoot, mrErr := cli.MainRoot(ctx, e.RepoRoot, e.Environ)
 	if mrErr != nil {
 		return "", EngineErr(mrErr)
 	}
-	if err := SweepStale(ctx, mainRoot, e.Environ, e.Stderr, before, strings.TrimSpace(afterOut)); err != nil {
-		return "", err
+	cacheDir := filepath.Join(mainRoot, ".cache")
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return fmt.Sprintf("main-sync lock (%s): %s", cacheDir, err.Error()), nil
 	}
-	return "", nil
+	lockPath := filepath.Join(cacheDir, "main-sync.lock")
+	lock, lerr := proc.AcquireLock(ctx, lockPath, proc.LockOptions{
+		Wait:         30 * time.Second,
+		PollInterval: 25 * time.Millisecond,
+		Holder:       fmt.Sprintf("pid=%d", os.Getpid()),
+	})
+	if lerr != nil {
+		return fmt.Sprintf("main-sync lock (%s): %s", lockPath, lerr.Error()), nil
+	}
+	defer func() { _ = lock.Release() }()
+	return fn(mainRoot)
+}
+
+// FetchMain fetches origin's main branch into refs/remotes/origin/main under the main-sync lock.
+func FetchMain(ctx context.Context, env guardutil.Env) (string, error) {
+	e := env.Normalized()
+	return withMainSyncLock(ctx, e, func(mainRoot string) (string, error) {
+		fOut, fErr, fCode, fRun := cli.GitRun(ctx, mainRoot, e.Environ, "fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main")
+		if fRun != nil || fCode != 0 {
+			return "git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main: " + strings.TrimSpace(fErr+fOut), nil
+		}
+		return "", nil
+	})
+}
+
+// PullMain fast-forwards the main checkout to origin/main and sweeps any moved item folders.
+func PullMain(ctx context.Context, env guardutil.Env) (string, error) {
+	e := env.Normalized()
+	return withMainSyncLock(ctx, e, func(mainRoot string) (string, error) {
+		beforeOut, stderr, code, err := cli.GitRun(ctx, mainRoot, e.Environ, "rev-parse", "HEAD")
+		if err != nil || code != 0 {
+			return strings.TrimSpace(stderr), nil
+		}
+		before := strings.TrimSpace(beforeOut)
+		fOut, fErr, fCode, fRun := cli.GitRun(ctx, mainRoot, e.Environ, "fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main")
+		if fRun != nil || fCode != 0 {
+			return "git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main: " + strings.TrimSpace(fErr+fOut), nil
+		}
+		mOut, mErr, mCode, mRun := cli.GitRun(ctx, mainRoot, e.Environ, "merge", "--ff-only", "--quiet", "refs/remotes/origin/main")
+		if mRun != nil || mCode != 0 {
+			return "git merge --ff-only --quiet refs/remotes/origin/main: " + strings.TrimSpace(mErr+mOut), nil
+		}
+		afterOut, aErr, aCode, aRun := cli.GitRun(ctx, mainRoot, e.Environ, "rev-parse", "HEAD")
+		if aRun != nil || aCode != 0 {
+			return strings.TrimSpace(aErr), nil
+		}
+		if err := SweepStale(ctx, mainRoot, e.Environ, e.Stderr, before, strings.TrimSpace(afterOut)); err != nil {
+			return "", err
+		}
+		return "", nil
+	})
 }
 
 func levelValueOfLine(line string) (string, bool) {
