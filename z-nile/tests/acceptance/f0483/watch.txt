@@ -100,6 +100,7 @@ z-nile/go/internal/cmd/approve/gather.go
 z-nile/go/internal/cmd/approve/land.go
 z-nile/go/internal/cmd/approve/place.go
 z-nile/go/internal/cmd/approve/plumbing.go
+z-nile/go/internal/cmd/approve/rotation_test.go
 z-nile/go/internal/cmd/approve/run.go
 z-nile/go/internal/cmd/approve/wait.go
 z-nile/go/internal/cmd/approve/wait_test.go
@@ -192,6 +193,7 @@ z-nile/go/internal/cmd/dispatch/gitguard.go
 z-nile/go/internal/cmd/dispatch/guard_test.go
 z-nile/go/internal/cmd/dispatch/land.go
 z-nile/go/internal/cmd/dispatch/main_test.go
+z-nile/go/internal/cmd/dispatch/rotation_test.go
 z-nile/go/internal/cmd/dispatch/run_test.go
 z-nile/go/internal/cmd/dispatch/spend.go
 z-nile/go/internal/cmd/dispatch/spend_stage_test.go
@@ -247,6 +249,8 @@ z-nile/go/internal/cmd/guardutil/modelpreflight.go
 z-nile/go/internal/cmd/guardutil/models.go
 z-nile/go/internal/cmd/guardutil/pickreviewer_test.go
 z-nile/go/internal/cmd/guardutil/provenance.go
+z-nile/go/internal/cmd/guardutil/rotation.go
+z-nile/go/internal/cmd/guardutil/rotation_test.go
 z-nile/go/internal/cmd/guardutil/sendback.go
 z-nile/go/internal/cmd/guardutil/sessionread.go
 z-nile/go/internal/cmd/guardutil/toml.go
@@ -266,6 +270,7 @@ z-nile/go/internal/cmd/hook/sessionend.go
 z-nile/go/internal/cmd/idea/cmd.go
 z-nile/go/internal/cmd/idea/idea.go
 z-nile/go/internal/cmd/idea/idea_test.go
+z-nile/go/internal/cmd/idea/rotation_test.go
 z-nile/go/internal/cmd/idutil/apply.go
 z-nile/go/internal/cmd/idutil/evals_test.go
 z-nile/go/internal/cmd/idutil/ids.go
@@ -305,6 +310,7 @@ z-nile/go/internal/cmd/model/model.go
 z-nile/go/internal/cmd/model/model_test.go
 z-nile/go/internal/cmd/model/modelguard.go
 z-nile/go/internal/cmd/model/modelguard_test.go
+z-nile/go/internal/cmd/model/rotation_test.go
 z-nile/go/internal/cmd/newcmd/newcmd.go
 z-nile/go/internal/cmd/newcmd/newcmd_test.go
 z-nile/go/internal/cmd/preflight/preflight.go
@@ -337,6 +343,8 @@ z-nile/go/internal/cmd/query/stat_linux.go
 z-nile/go/internal/cmd/query/tributaries.go
 z-nile/go/internal/cmd/query/tributaryfacts.go
 z-nile/go/internal/cmd/query/tributaryfacts_test.go
+z-nile/go/internal/cmd/query/turn.go
+z-nile/go/internal/cmd/query/turn_test.go
 z-nile/go/internal/cmd/query/workstreams.go
 z-nile/go/internal/cmd/query/workstreams_test.go
 z-nile/go/internal/cmd/reachcheck/reachcheck.go
@@ -473,6 +481,7 @@ z-nile/go/internal/cmd/work/f0714_f0715_review_test.go
 z-nile/go/internal/cmd/work/hot.go
 z-nile/go/internal/cmd/work/hot_parity_test.go
 z-nile/go/internal/cmd/work/livecall.go
+z-nile/go/internal/cmd/work/rotation_test.go
 z-nile/go/internal/cmd/work/skill_fallback.go
 z-nile/go/internal/cmd/work/testdata/decisions.jsonl
 z-nile/go/internal/cmd/work/work.go
@@ -765,6 +774,7 @@ z-nile/go/internal/scratch/scratch.go
 z-nile/go/internal/scratch/scratch_test.go
 z-nile/go/internal/setup/detect.go
 z-nile/go/internal/setup/models.go
+z-nile/go/internal/setup/rotation_test.go
 z-nile/go/internal/setup/settings.go
 z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/setup_test.go
@@ -820,6 +830,8 @@ z-nile/go/internal/tmp/leftovers.go
 z-nile/go/internal/tmp/rules.go
 z-nile/go/internal/tmp/tmp.go
 z-nile/go/internal/tmp/tmp_test.go
+z-nile/go/internal/tomlx/toml.go
+z-nile/go/internal/tomlx/toml_test.go
 z-nile/go/internal/trackerfmt/approval.go
 z-nile/go/internal/trackerfmt/approval_test.go
 z-nile/go/internal/trackerfmt/contract.go
@@ -1179,6 +1191,10 @@ z-nile/tests/acceptance/f0643/helpers_test.go
 z-nile/tests/acceptance/f0643/inject_gitx_reader.go.txt
 z-nile/tests/acceptance/f0643/inject_watchcmd_budget.go.txt
 z-nile/tests/acceptance/f0643/starts.sh
+z-nile/tests/acceptance/f0661/model_test.go
+z-nile/tests/acceptance/f0661/rotation_test.go
+z-nile/tests/acceptance/f0661/setup_test.go
+z-nile/tests/acceptance/f0661/work_test.go
 z-nile/tests/acceptance/f0663/finish_status_test.go
 z-nile/tests/acceptance/f0690/distributed_test.go
 z-nile/tests/acceptance/f0703/tributary-tiers.test.mjs
