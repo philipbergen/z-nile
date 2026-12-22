@@ -31,7 +31,7 @@ end
 
 -- c0177: the levels a config's speeds change over: its ramp's (f0147), or the classic table's
 local function levelsOf(c: Session.Config): number
-	local ramp = (c :: any).ramp
+	local ramp = c.ramp
 	return if ramp then ramp.top else Levels.COUNT
 end
 
@@ -91,7 +91,7 @@ return t.spec("f0125 player 10% faster than the ghosts", function(it)
 	it(
 		"the player's speed in the shipped config stays within one tile a tick on every level, frightened or not",
 		function()
-			for level = 1, LAST do
+			for level = 1, levelsOf(Session.GAME_CONFIG) + 1 do
 				for _, frightened in { false, true } do
 					t.expect(Session.speeds(Session.GAME_CONFIG, level, frightened).player <= 120).toBe(true)
 				end
@@ -107,15 +107,13 @@ return t.spec("f0125 player 10% faster than the ghosts", function(it)
 		local base = Session.GAME_CONFIG.movement.speed
 		-- c0177: the set's ramp is passed (f0147; before it the set has none and Levels takes no ramp), and with a ramp
 		-- the tunnel and frightened speeds are rates the ghosts carry fractions of (Levels.ghostRate, which f0147 adds)
-		local levels = Levels :: any
-		local ramp = (set :: any).ramp
-		t.expect(ramp).toBe((Session.GAME_CONFIG :: any).ramp)
-		local rate = levels.ghostRate or levels.ghostSpeed
+		local ramp = set.ramp
+		t.expect(ramp).toBe(Session.GAME_CONFIG.ramp)
 		for level = 1, levelsOf(Session.GAME_CONFIG) + 1 do
 			local sp = Session.speeds(Session.GAME_CONFIG, level)
-			t.expect(levels.ghostSpeed(base, level, "normal", set.tuning, ramp)).toBe(sp.ghost)
-			t.expect(rate(base, level, "tunnel", set.tuning, ramp)).toBe(sp.tunnel)
-			t.expect(rate(base, level, "frightened", set.tuning, ramp)).toBe(sp.frightened)
+			t.expect(Levels.ghostSpeed(base, level, "normal", set.tuning, ramp)).toBe(sp.ghost)
+			t.expect(Levels.ghostRate(base, level, "tunnel", set.tuning, ramp)).toBe(sp.tunnel)
+			t.expect(Levels.ghostRate(base, level, "frightened", set.tuning, ramp)).toBe(sp.frightened)
 		end
 	end)
 
@@ -238,18 +236,16 @@ return t.spec("f0125 player 10% faster than the ghosts", function(it)
 			t.expect((pcall(Session.new, classic, 1, double))).toBe(true)
 			-- c0177: with a ramp (f0147) the bound runs to the ramp's top: a tuning whose ghost stays within a tile on
 			-- the classic table's last level and passes it on the ramp's last is refused, and one just under is not
-			if (Session.GAME_CONFIG :: any).ramp then
-				local top = levelsOf(Session.GAME_CONFIG)
-				local high = table.clone(Session.GAME_CONFIG) :: any
-				high.ghostTuning = 1.25
-				t.expect(Session.speeds(high, Levels.COUNT).ghost <= UNITS).toBe(true)
-				t.expect(Session.speeds(high, top).ghost > UNITS).toBe(true)
-				t.expect((pcall(Session.new, classic, 1, high))).toBe(false)
-				local under = table.clone(Session.GAME_CONFIG) :: any
-				under.ghostTuning = 1.2
-				t.expect(Session.speeds(under, top).ghost <= UNITS).toBe(true)
-				t.expect((pcall(Session.new, classic, 1, under))).toBe(true)
-			end
+			local top = levelsOf(Session.GAME_CONFIG)
+			local high = table.clone(Session.GAME_CONFIG) :: any
+			high.ghostTuning = 1.25
+			t.expect(Session.speeds(high, Levels.COUNT).ghost <= UNITS).toBe(true)
+			t.expect(Session.speeds(high, top).ghost > UNITS).toBe(true)
+			t.expect((pcall(Session.new, classic, 1, high))).toBe(false)
+			local under = table.clone(Session.GAME_CONFIG) :: any
+			under.ghostTuning = 1.2
+			t.expect(Session.speeds(under, top).ghost <= UNITS).toBe(true)
+			t.expect((pcall(Session.new, classic, 1, under))).toBe(true)
 		end
 	)
 

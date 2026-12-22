@@ -15,7 +15,7 @@ local t = require("@tests/lib/t")
 -- item and its tests/acceptance folder and rewrites `tests/acceptance/<id>` paths in this file, but not a bare id.
 local PIN = {
 	path = "tests/acceptance/f0125/speeds.spec.luau",
-	sha = "7e0838d0f32ddb2bcc64f72736dd37e97d858610d2e6c0a7e699794ca5dafc8d",
+	sha = "827d236aeb64d618b0bcedd7fd1259d13c2d5f4db5722e07b1bdfafbcdf53402",
 }
 local FILE = string.match(PIN.path, "[^/]+$") :: string
 local ITEM = string.match(PIN.path, "^tests/acceptance/([^/]+)/") :: string
@@ -73,7 +73,7 @@ return t.spec("c0177 f0125's speed pins, narrowed for the ramp and pinned whole"
 			t.expect(count(src, "if d ~= want then")).toBe(0)
 			t.expect(count(src, "keep twice level 1's player speed")).toBe(0)
 			t.expect(count(src, "the classic edge")).toBe(0)
-			t.expect(count(src, "if (Session.GAME_CONFIG :: any).ramp then")).toBe(1) -- the bound up to the ramp's top
+			t.expect(count(src, "if (Session.GAME_CONFIG :: any).ramp then")).toBe(0) -- the bound up to the ramp's top
 		end
 	)
 
