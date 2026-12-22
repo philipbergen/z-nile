@@ -126,11 +126,12 @@ func (idx *Index) BusWorkers(ctx context.Context) []WorkerView {
 }
 
 var (
-	unitIDShape = regexp.MustCompile(`^(?:[cfd]|R)[0-9]{4}$`)
-	unitStates  = map[string]bool{"backlog": true, "active": true, "done": true, "closed": true, "retired": true, "withdrawn": true}
-	unitKinds   = map[string]bool{"ticket": true, "raft": true}
-	unitFates   = map[string]bool{"withdrawn": true, "removed": true, "renumbered": true}
-	unitRisks   = map[string]bool{"easy": true, "normal": true, "risky": true}
+	unitIDShape      = regexp.MustCompile(`^(?:[cfd]|R)[0-9]{4}$`)
+	unitStates       = map[string]bool{"backlog": true, "active": true, "done": true, "closed": true, "retired": true, "withdrawn": true}
+	unitKinds        = map[string]bool{"ticket": true, "raft": true}
+	unitFates        = map[string]bool{"withdrawn": true, "removed": true, "renumbered": true}
+	unitRisks        = map[string]bool{"easy": true, "normal": true, "risky": true}
+	unitDesignStages = map[string]bool{"draft": true, "reviewed": true, "ready": true}
 )
 
 // definedTributaryOf mirrors board/read.go's tributaryOf: empty resolves to
@@ -210,6 +211,10 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 		To           string     `json:"to,omitempty"`
 		Risk         string     `json:"risk,omitempty"`
 		Since        *float64   `json:"since,omitempty"`
+		DesignStage  string     `json:"design_stage,omitempty"`
+		HasQuestions bool       `json:"has_questions,omitempty"`
+		HasOpenHuman bool       `json:"has_open_human,omitempty"`
+		OpenHuman    []string   `json:"open_human,omitempty"`
 	}
 	type wireUnitsFacts struct {
 		Version      int        `json:"version"`
@@ -284,6 +289,27 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 			wu.ProblemSize = it.Preview.ProblemSize
 			wu.SolutionSize = it.Preview.SolutionSize
 			wu.Clipped = it.Preview.Clipped
+			if unitDesignStages[it.Design] {
+				wu.DesignStage = it.Design
+			}
+			wu.HasQuestions = it.HasQuestions
+			if len(it.OpenHuman) > 0 {
+				n := len(it.OpenHuman)
+				if n > 10 {
+					n = 10
+				}
+				oh := make([]string, 0, n)
+				for _, s := range it.OpenHuman[:n] {
+					s = strings.TrimSpace(s)
+					if s != "" {
+						oh = append(oh, trackerfmt.ClipAt(s, trackerfmt.UnitsTitleCap))
+					}
+				}
+				if len(oh) > 0 {
+					wu.HasOpenHuman = true
+					wu.OpenHuman = oh
+				}
+			}
 			if len(it.Preview.Design) > 0 {
 				dparts := make([]wirePart, 0, len(it.Preview.Design))
 				for _, dp := range it.Preview.Design {
@@ -336,6 +362,10 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 		}
 		if u.Risk != "" && !unitRisks[u.Risk] {
 			u.Risk = ""
+			dropped++
+		}
+		if u.DesignStage != "" && !unitDesignStages[u.DesignStage] {
+			u.DesignStage = ""
 			dropped++
 		}
 		if u.Since != nil && *u.Since < 0 {

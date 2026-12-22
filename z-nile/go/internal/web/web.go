@@ -57,6 +57,7 @@ type IndexProvider interface {
 	UnitsJSON(ctx context.Context) (body []byte, etag string, ok bool)
 	ThemesJSON(ctx context.Context) (body []byte, etag string, ok bool)
 	ApprovalsJSON(ctx context.Context) (body []byte, etag string, ok bool)
+	ItemJSON(ctx context.Context, id string) (body []byte, etag string, ok bool)
 	BusClaims(ctx context.Context) []BusClaim
 	BusWorkers(ctx context.Context) []BusWorker
 }
@@ -192,6 +193,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if serve, ok := routes[r.URL.Path]; ok {
 		serve(h, w, r)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/item/") {
+		h.item(w, r)
 		return
 	}
 	http.NotFound(w, r)

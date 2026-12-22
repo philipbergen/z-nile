@@ -463,7 +463,7 @@ func shouldReadItemFile(where, id, rel string) bool {
 	if strings.HasPrefix(rel, "spend.d/") && (strings.HasSuffix(rel, ".tsv") || strings.HasSuffix(rel, ".md")) {
 		return true
 	}
-	if strings.HasPrefix(rel, "acceptance/") && strings.HasSuffix(rel, ".spec.luau") {
+	if name, ok := strings.CutPrefix(rel, "acceptance/"); ok && isDisplaySpec(name) {
 		return true
 	}
 	if reviewFileRe.MatchString(rel) || refuteFileRe.MatchString(rel) {
@@ -914,7 +914,11 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 		item.IdeaApproved = trackerfmt.VerdictPasses(trackerfmt.VerdictOf(irText))
 	}
 	if where != "done" && where != "retired" && docText != "" {
-		item.HasOpenHuman = len(trackerfmt.OpenPending(docText)) > 0
+		openPending := trackerfmt.OpenPending(docText)
+		item.HasOpenHuman = len(openPending) > 0
+		if len(openPending) > 0 {
+			item.OpenHuman = openPending
+		}
 		item.IdeaRefusal = trackerfmt.IdeaDesignRefusal(docText, irText, hasIR, id)
 
 		sec := trackerfmt.Sections(docText, templates)
@@ -942,11 +946,17 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 		item.Clipped = prev.Clipped
 
 		specs := map[string]string{}
+		displaySpecs := map[string]string{}
 		reviews := make([]ReviewFact, 0)
 		reviewFiles := map[string]string{}
 		for rel, body := range files {
-			if name, ok := strings.CutPrefix(rel, "acceptance/"); ok && strings.HasSuffix(name, ".spec.luau") && name != ".spec.luau" {
-				specs[name] = body
+			if name, ok := strings.CutPrefix(rel, "acceptance/"); ok {
+				if strings.HasSuffix(name, ".spec.luau") && name != ".spec.luau" {
+					specs[name] = body
+					displaySpecs[name] = body
+				} else if isDisplaySpec(name) {
+					displaySpecs[name] = body
+				}
 			}
 			if m := reviewFileRe.FindStringSubmatch(rel); m != nil {
 				reviewFiles[rel] = body
@@ -962,8 +972,16 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 				}
 			}
 		}
+		if len(displaySpecs) == 0 && len(promotedSpecs) > 0 {
+			for name, body := range promotedSpecs {
+				if isDisplaySpec(name) {
+					displaySpecs[name] = body
+				}
+			}
+		}
 		sort.Slice(reviews, func(i, j int) bool { return reviews[i].Name < reviews[j].Name })
 		item.AcceptanceSpecs = specs
+		item.DisplaySpecs = displaySpecs
 		item.Reviews = reviews
 		item.ReviewFiles = reviewFiles
 
@@ -1258,7 +1276,7 @@ func extractPromotedSpecs(reg projects.Registry, entries []treeBlobEntry, blobs 
 	}
 	out := make(map[string]map[string]string)
 	for _, e := range entries {
-		if !strings.HasSuffix(e.path, ".spec.luau") {
+		if !isDisplaySpec(e.path) {
 			continue
 		}
 		for _, ar := range accRoots {
@@ -1411,7 +1429,7 @@ func (idx *Index) fullRebuildLocked(ctx context.Context, fast IndexKey) (*Snapsh
 			addOID(e.oid)
 			continue
 		}
-		if strings.HasSuffix(e.path, ".spec.luau") {
+		if isDisplaySpec(e.path) {
 			matchedAcc := false
 			for _, ar := range accRoots {
 				if strings.HasPrefix(e.path, ar+"/") {

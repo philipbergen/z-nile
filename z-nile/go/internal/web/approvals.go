@@ -34,9 +34,9 @@ var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/api/setup":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.setup(w, r) },
 }
 
-// Routes lists the paths of routes.
+// Routes lists the paths of routes (plus prefix routes answered by ServeHTTP).
 var Routes = func() []string {
-	var out []string
+	out := []string{"/api/item/"}
 	for p := range routes {
 		out = append(out, p)
 	}

@@ -40,8 +40,9 @@ func tagOf(b []byte) string {
 
 // etagMatches reports whether an If-None-Match header names tag (any entry of a list, weak or strong).
 func etagMatches(header, tag string) bool {
+	want := strings.TrimPrefix(strings.TrimSpace(tag), "W/")
 	for _, p := range strings.Split(header, ",") {
-		if strings.TrimPrefix(strings.TrimSpace(p), "W/") == tag {
+		if strings.TrimPrefix(strings.TrimSpace(p), "W/") == want {
 			return true
 		}
 	}

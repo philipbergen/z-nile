@@ -19,6 +19,9 @@ func (s stubIndexProvider) ThemesJSON(context.Context) ([]byte, string, bool) { 
 func (s stubIndexProvider) ApprovalsJSON(context.Context) ([]byte, string, bool) {
 	return s.approvalsBody, `W/"idx-stub"`, true
 }
+func (s stubIndexProvider) ItemJSON(context.Context, string) ([]byte, string, bool) {
+	return nil, "", false
+}
 func (s stubIndexProvider) BusClaims(context.Context) []BusClaim   { return nil }
 func (s stubIndexProvider) BusWorkers(context.Context) []BusWorker { return nil }
 

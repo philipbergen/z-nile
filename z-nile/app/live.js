@@ -849,6 +849,7 @@
     /* one unit of the index, whatever the file held: every field has its type, so no view can throw on a hostile or confused index */
     function normUnit(u) {
       return { id: S(u.id), kind: S(u.kind), title: S(u.title), project: S(u.project), state: S(u.state), tributary: S(u.tributary), themes: L(u.themes), raft: S(u.raft), members: L(u.members), depends_on: L(u.depends_on), risk: S(u.risk), since: typeof u.since === "number" && Number.isFinite(u.since) && u.since >= 0 ? u.since : null,
+        design_stage: S(u.design_stage), idea_stage: S(u.idea_stage), has_questions: u.has_questions === true, has_open_human: u.has_open_human === true, open_human: L(u.open_human),
         problem: S(u.problem), solution: S(u.solution), problem_size: Z(u.problem_size), solution_size: Z(u.solution_size), clipped: u.clipped === true, when: S(u.when), subject: S(u.subject), fate: S(u.fate), to: S(u.to),
         design: (Array.isArray(u.design) ? u.design : []).filter(isObj).map(d => ({ heading: S(d.heading), text: S(d.text), size: Z(d.size) })) };
     }
@@ -1319,7 +1320,7 @@
       });
     }
     /* f0481: unique items waiting for the owner across approval facts and theme questions */
-    function waitingItems(apResp, thResp) {
+    function waitingItems(apResp, thResp, unResp) {
       const out = [], seen = new Set();
       if (apResp && apResp.state === "ok" && isObj(apResp.facts) && Array.isArray(apResp.facts.themes)) {
         for (const th of apResp.facts.themes) {
@@ -1333,6 +1334,27 @@
               out.push({ key, kind: "approval", id: tk.id, title: S(tk.title), why: S(tk.why) || "waiting for approval" });
             }
           }
+        }
+      }
+      if (unResp && unResp.state === "ok" && isObj(unResp.facts) && Array.isArray(unResp.facts.units)) {
+        for (const u of unResp.facts.units) {
+          if (!isObj(u) || typeof u.id !== "string" || !u.id) continue;
+          if (u.state !== "backlog" && u.state !== "active") continue;
+          const openSec = Array.isArray(u.design) && u.design.find(d => isObj(d) && /^open to the human$/i.test(S(d.heading).trim()) && S(d.text).trim().length > 0);
+          if (!u.has_questions && !u.has_open_human && !openSec) continue;
+          const key = u.id + ":question";
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const ohList = Array.isArray(u.open_human) ? u.open_human.filter(Boolean) : [];
+          const ohText = ohList.length
+            ? "Open to the human: " + ohList.slice(0, 2).join(", ") + (ohList.length > 2 ? " (+" + (ohList.length - 2) + ")" : "")
+            : "";
+          const why = u.has_questions && ohText
+            ? "questions.md · " + ohText
+            : u.has_questions
+              ? "waiting on you (questions.md)"
+              : (ohText || "open ruling needed (Open to the human)");
+          out.push({ key, kind: "question", id: u.id, title: S(u.title), why });
         }
       }
       if (thResp && thResp.state === "ok" && isObj(thResp.facts) && Array.isArray(thResp.facts.themes)) {
@@ -1652,6 +1674,14 @@
     }
     const GV_TIERS = Object.freeze(["past", "current", "blocking", "blocked", "future"]);
     const GV_TIER_LABEL = Object.freeze({ past: "Past", current: "Current", blocking: "Blocking", blocked: "Blocked", future: "Future" });
+    const GV_RUNGS = Object.freeze(["past", "current", "blocking", "blocked", "future", "backlog"]);
+    const GV_RUNG_LABEL = Object.freeze({ past: "Recently Done", current: "Running", blocking: "Blocking", blocked: "Blocked", future: "Future", backlog: "Backlog" });
+    function isPreparedUnit(u) {
+      if (!u) return false;
+      if (u.kind === "raft") return true;
+      if (u.design_stage) return u.design_stage === "ready" || u.design_stage === "reviewed";
+      return Array.isArray(u.design) && u.design.length > 0;
+    }
     function classifyTier(unit, indexById, activeSet, waitingSet, effectiveDepsOf, unlandedDepCountOf) {
       if (!unit) return null;
       if (unit.state === "closed" || unit.state === "retired" || unit.state === "withdrawn") return null;
@@ -1669,6 +1699,23 @@
       if (isActive) return "current";
       return "future";
     }
+    function classifyRung(unit, indexById, activeSet, waitingSet, effectiveDepsOf, unlandedDepCountOf) {
+      if (!unit) return null;
+      if (unit.state === "closed" || unit.state === "retired" || unit.state === "withdrawn") return null;
+      if (unit.state === "done") return "past";
+      const isActive = unit.state === "active" || !!(activeSet && (activeSet.has(unit.id) || (unit.kind === "raft" && (unit.members || []).some(m => activeSet.has(m)))));
+      const isWaiting = !!(waitingSet && (waitingSet.has(unit.id) || (unit.kind === "raft" && (unit.members || []).some(m => waitingSet.has(m)))));
+      const deps = typeof effectiveDepsOf === "function" ? effectiveDepsOf(unit) : [];
+      let hasUnmetDep = false;
+      for (const d of deps) {
+        const du = indexById && indexById.get(d);
+        if (du && (du.state === "backlog" || du.state === "active")) { hasUnmetDep = true; break; }
+      }
+      if (isActive && !isWaiting) return "current";
+      if (hasUnmetDep || isWaiting) return "blocked";
+      if (typeof unlandedDepCountOf === "function" && unlandedDepCountOf(unit.id) > 0) return "blocking";
+      return isPreparedUnit(unit) ? "future" : "backlog";
+    }
     function buildModel(a) {
       a = a || {};
       const nowMs = a.nowMs == null ? env.now() : a.nowMs;
@@ -1679,6 +1726,11 @@
       const flt = isObj(a.filter) ? a.filter : {};
       const tl = isObj(a.timeline) ? a.timeline : { preset: "month", from: "", to: "" };
       const selectedId = S(a.selectedId);
+      const sixRungs = a.sixRungs === true;
+      const doneScope = a.doneScope === "related" ? "related" : "all";
+      const sortColumns = a.sortColumns === "activity" ? "activity" : "alpha";
+      const tierList = sixRungs ? GV_RUNGS : GV_TIERS;
+      const tierLabels = sixRungs ? GV_RUNG_LABEL : GV_TIER_LABEL;
 
       const unitsOk = !!(unitsResp && unitsResp.state === "ok" && isObj(unitsResp.facts) && Array.isArray(unitsResp.facts.units));
       const unitsStatus = unitsOk ? "ok" : unitsResp && typeof unitsResp.state === "string" ? unitsResp.state : "absent";
@@ -1702,9 +1754,22 @@
         }
       }
       const activeSet = new Set();
+      const holderOf = new Map();
       if (stateResp) {
-        for (const c of Array.isArray(stateResp.claims) ? stateResp.claims : []) if (isObj(c) && typeof c.unit === "string") activeSet.add(c.unit);
-        for (const w of Array.isArray(stateResp.workers) ? stateResp.workers : []) if (isObj(w) && isObj(w.holds) && typeof w.holds.unit === "string") activeSet.add(w.holds.unit);
+        for (const c of Array.isArray(stateResp.claims) ? stateResp.claims : []) {
+          if (isObj(c) && typeof c.unit === "string") {
+            activeSet.add(c.unit);
+            const shortW = S(c.worker).split("@")[0];
+            holderOf.set(c.unit, shortW + (c.activity ? " · " + S(c.activity) : ""));
+          }
+        }
+        for (const w of Array.isArray(stateResp.workers) ? stateResp.workers : []) {
+          if (isObj(w) && isObj(w.holds) && typeof w.holds.unit === "string") {
+            activeSet.add(w.holds.unit);
+            const shortW = S(w.id).split("@")[0];
+            holderOf.set(w.holds.unit, shortW + (w.holds.activity ? " · " + S(w.holds.activity) : ""));
+          }
+        }
       }
       if (thOk) {
         for (const t of themesResp.facts.themes) {
@@ -1751,13 +1816,18 @@
       }
 
       const waitingSet = new Set();
-      const waitList = waitingItems(approvalsResp, themesResp);
-      for (const w of waitList) waitingSet.add(w.id);
+      const waitKindOf = new Map();
+      const waitList = waitingItems(approvalsResp, themesResp, unitsResp);
+      for (const w of waitList) {
+        waitingSet.add(w.id);
+        if (w.kind === "question" || !waitKindOf.has(w.id)) waitKindOf.set(w.id, w.kind);
+      }
 
       const tw = timelineWindow(tl.preset || "month", nowMs, tl.from || "", tl.to || "");
       const selProjects = new Set(Array.isArray(flt.projects) ? flt.projects : []);
       const selTribs = new Set(Array.isArray(flt.tributaries) ? flt.tributaries : []);
       const selStates = new Set(Array.isArray(flt.states) ? flt.states : GV_STATES);
+      const searchQ = S(flt.query || "").trim().toLowerCase();
 
       const allTopUnits = allUnits.filter(u => !raftOfMember.has(u.id));
       const unlandedDepCount = new Map();
@@ -1771,19 +1841,30 @@
       let undatedDone = 0;
       const stateOf = new Map();
       const tierOf = new Map();
+      const tierFn = sixRungs ? classifyRung : classifyTier;
       for (const u of allUnits) {
         stateOf.set(u.id, classifyState(u, indexById, activeSet, effOf));
-        tierOf.set(u.id, classifyTier(u, indexById, activeSet, waitingSet, effOf, unlandedDepCountOf));
+        tierOf.set(u.id, tierFn(u, indexById, activeSet, waitingSet, effOf, unlandedDepCountOf));
       }
       for (const u of allTopUnits) {
         if (stateOf.get(u.id) === "done" && u.since == null) undatedDone++;
       }
 
-      const visibleUnits = allTopUnits.filter(u => {
+      const matchesSearch = u => {
+        if (!searchQ) return true;
+        if (S(u.id).toLowerCase().indexOf(searchQ) >= 0) return true;
+        if (S(u.title).toLowerCase().indexOf(searchQ) >= 0) return true;
+        if (S(u.project).toLowerCase().indexOf(searchQ) >= 0) return true;
+        if (S(u.tributary).toLowerCase().indexOf(searchQ) >= 0) return true;
+        if (Array.isArray(u.members) && u.members.some(m => S(m).toLowerCase().indexOf(searchQ) >= 0)) return true;
+        return false;
+      };
+      const baseVisible = allTopUnits.filter(u => {
         const st = stateOf.get(u.id);
         if (!st || !selStates.has(st)) return false;
         if (selProjects.size > 0 && !selProjects.has(u.project)) return false;
         if (selTribs.size > 0 && !selTribs.has(u.tributary)) return false;
+        if (searchQ && !matchesSearch(u)) return false;
         if (st === "done") {
           if (tw.error) return false;
           if (u.since == null) return false;
@@ -1792,6 +1873,39 @@
         }
         return true;
       });
+      // When doneScope === "related" and non-done units are shown, keep up to 2 most relevant Done units per active
+      // tributary (prioritizing direct dependencies of visible open units first, newest first) so Recently Done stays
+      // crisp at the top while Running & Blocking remain visible above the fold.
+      let visibleUnits = baseVisible;
+      const hiddenDoneCount = { n: 0 };
+      if (doneScope === "related" && selStates.has("done") && selStates.size > 1) {
+        const openVis = baseVisible.filter(u => stateOf.get(u.id) !== "done");
+        if (openVis.length > 0) {
+          const directDeps = new Set();
+          const activeTribs = new Set();
+          for (const u of openVis) {
+            activeTribs.add(u.tributary || "unsorted");
+            for (const d of effOf(u)) directDeps.add(d);
+          }
+          const doneVis = baseVisible
+            .filter(u => stateOf.get(u.id) === "done")
+            .sort((p, q) => ((directDeps.has(q.id) ? 1 : 0) - (directDeps.has(p.id) ? 1 : 0)) || ((q.since || 0) - (p.since || 0)));
+          const keptIds = new Set();
+          const countByTrib = new Map();
+          for (const u of doneVis) {
+            const tr = u.tributary || "unsorted";
+            if (!activeTribs.has(tr) && !directDeps.has(u.id)) continue;
+            const c = countByTrib.get(tr) || 0;
+            if (c < 2) { keptIds.add(u.id); countByTrib.set(tr, c + 1); }
+          }
+          visibleUnits = baseVisible.filter(u => {
+            if (stateOf.get(u.id) !== "done") return true;
+            if (keptIds.has(u.id)) return true;
+            hiddenDoneCount.n++;
+            return false;
+          });
+        }
+      }
 
       const topoMembers = (mids) => {
         const list = Array.isArray(mids) ? mids.slice() : [];
@@ -1831,6 +1945,24 @@
       const nodeMap = new Map();
       for (const u of visibleUnits) {
         visibleById.set(u.id, u);
+        const deps = effOf(u);
+        let unmetCount = 0;
+        for (const d of deps) {
+          const du = indexById.get(d);
+          if (du && (du.state === "backlog" || du.state === "active")) unmetCount++;
+        }
+        const isWaiting = waitingSet.has(u.id) || (u.kind === "raft" && (u.members || []).some(m => waitingSet.has(m)));
+        let wKind = waitKindOf.get(u.id) || "";
+        if (!wKind && u.kind === "raft") {
+          for (const m of u.members || []) {
+            if (waitKindOf.get(m) === "question") { wKind = "question"; break; }
+            if (waitKindOf.has(m)) wKind = waitKindOf.get(m);
+          }
+        }
+        let worker = holderOf.get(u.id) || "";
+        if (!worker && u.kind === "raft") {
+          for (const m of u.members || []) if (holderOf.has(m)) { worker = holderOf.get(m); break; }
+        }
         nodeMap.set(u.id, {
           id: u.id,
           unit: u,
@@ -1840,16 +1972,41 @@
           tributary: u.tributary || "unsorted",
           state: stateOf.get(u.id),
           tier: tierOf.get(u.id),
-          waiting: waitingSet.has(u.id),
+          waiting: isWaiting,
+          waitKind: wKind,
+          worker,
+          unblocks: unlandedDepCountOf(u.id),
+          unmetCount,
+          xUpTribs: [],
+          xDownTribs: [],
+          chain: "",
           members: u.kind === "raft" ? topoMembers(u.members) : [],
-          deps: effOf(u),
+          deps,
           x: 0,
           y: 0,
           depth: 0,
         });
       }
 
-      const colOrder = Array.from(new Set(visibleUnits.map(u => u.tributary || "unsorted"))).sort();
+      const rawTribs = Array.from(new Set(visibleUnits.map(u => u.tributary || "unsorted")));
+      const colStats = new Map();
+      for (const tr of rawTribs) colStats.set(tr, { run: 0, wait: 0, blocking: 0, open: 0, total: 0 });
+      for (const n of nodeMap.values()) {
+        const cs = colStats.get(n.tributary);
+        cs.total++;
+        if (n.tier !== "past") cs.open++;
+        if (n.tier === "current" || n.state === "active") cs.run++;
+        if (n.waiting) cs.wait++;
+        if (n.tier === "blocking") cs.blocking++;
+      }
+      const colOrder = sortColumns === "activity"
+        ? rawTribs.slice().sort((p, q) => {
+            const a = colStats.get(p), b = colStats.get(q);
+            const scoreA = a.run * 1000 + a.wait * 100 + a.blocking * 20 + a.open;
+            const scoreB = b.run * 1000 + b.wait * 100 + b.blocking * 20 + b.open;
+            return (scoreB - scoreA) || (p < q ? -1 : p > q ? 1 : 0);
+          })
+        : rawTribs.sort();
       const colIndex = new Map();
       colOrder.forEach((t, i) => colIndex.set(t, i));
 
@@ -1886,6 +2043,10 @@
           edges.push(e);
           adj.get(fromNode.id).push(e);
           revVis.get(n.id).push(e);
+          if (e.crossTrib) {
+            if (!n.xUpTribs.some(x => x.trib === fromNode.tributary)) n.xUpTribs.push({ trib: fromNode.tributary, id: fromNode.id });
+            if (!fromNode.xDownTribs.some(x => x.trib === n.tributary)) fromNode.xDownTribs.push({ trib: n.tributary, id: n.id });
+          }
         }
       }
       // Deterministic DFS cycle back-edge detection (ascending lexical ID order)
@@ -1942,7 +2103,7 @@
       const bands = [];
       const depthBoxes = [];
       let bandTop = HEAD_H + BAND_HEAD_H;
-      for (const tier of GV_TIERS) {
+      for (const tier of tierList) {
         const tierNodes = sortedIds.map(id => nodeMap.get(id)).filter(n => n.tier === tier);
         if (!tierNodes.length) continue;
         const maxDepth = tierNodes.reduce((m, n) => Math.max(m, n.depth), 0);
@@ -1984,7 +2145,7 @@
           rowY += rowH + (d < maxDepth ? DEPTH_GAP : 0);
         }
         const bandHeight = rowY - bandTop;
-        bands.push({ id: tier, tier, label: GV_TIER_LABEL[tier], y: bandTop - BAND_HEAD_H, h: bandHeight + BAND_HEAD_H });
+        bands.push({ id: tier, tier, label: tierLabels[tier] || tier, count: tierNodes.length, y: bandTop - BAND_HEAD_H, h: bandHeight + BAND_HEAD_H });
         bandTop = rowY + BAND_GAP + BAND_HEAD_H;
       }
 
@@ -1997,7 +2158,12 @@
           const cur = upStack.pop();
           for (const e of revVis.get(cur) || []) {
             e.highlight = "up";
-            if (!upSeen.has(e.from)) { upSeen.add(e.from); upStack.push(e.from); }
+            if (!upSeen.has(e.from)) {
+              upSeen.add(e.from);
+              const fn = nodeMap.get(e.from);
+              if (fn) fn.chain = "up";
+              upStack.push(e.from);
+            }
           }
         }
         const downSeen = new Set([focusNodeId]);
@@ -2006,7 +2172,12 @@
           const cur = downStack.pop();
           for (const e of adj.get(cur) || []) {
             if (!e.highlight) e.highlight = "down";
-            if (!downSeen.has(e.to)) { downSeen.add(e.to); downStack.push(e.to); }
+            if (!downSeen.has(e.to)) {
+              downSeen.add(e.to);
+              const tn = nodeMap.get(e.to);
+              if (tn && !tn.chain) tn.chain = "down";
+              downStack.push(e.to);
+            }
           }
         }
       }
@@ -2050,7 +2221,8 @@
         const cm = colMeta.get(trib);
         const colNodes = nodes.filter(n => n.tributary === trib).sort((p, q) => (p.y - q.y) || (p.x - q.x));
         const colBoxes = depthBoxes.filter(b => b.tributary === trib).sort((p, q) => p.y - q.y);
-        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes, depthBoxes: colBoxes };
+        const cs = colStats.get(trib) || { run: 0, wait: 0, blocking: 0, open: 0, total: colNodes.length };
+        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes, depthBoxes: colBoxes, stats: cs };
       });
 
       // Global unblocks counts over all units for Outbox classification
@@ -2080,13 +2252,25 @@
           }
           unblocksMap.set(u.id, count);
         }
+        // Align visible river node unblocks counts with global transitive unblocksMap so card and Outbox badges always agree.
+        for (const n of nodeMap.values()) {
+          if (unblocksMap.has(n.id)) n.unblocks = unblocksMap.get(n.id);
+        }
       }
 
-      const blocking = [], opportunistic = [];
-      const seenOut = new Set();
+      const blocking = [], opportunistic = [], questions = [];
+      const outById = new Map();
       for (const w of waitList) {
-        if (seenOut.has(w.id)) continue;
-        seenOut.add(w.id);
+        const prev = outById.get(w.id);
+        if (prev) {
+          if (prev.kind !== "question" && w.kind === "question") {
+            prev.kind = "question";
+            prev.why = w.why && prev.why && prev.why !== w.why ? w.why + "; " + prev.why : (w.why || prev.why);
+          } else if (prev.kind === "question" && w.kind !== "question" && w.why && !prev.why.includes(w.why)) {
+            prev.why = prev.why ? prev.why + "; " + w.why : w.why;
+          }
+          continue;
+        }
         const u = indexById.get(w.id) || null;
         const st = u ? stateOf.get(u.id) : null;
         const ub = unitsOk ? (unblocksMap.get(w.id) || 0) : null;
@@ -2094,18 +2278,23 @@
           id: w.id,
           kind: w.kind,
           title: w.title || (u ? u.title : w.id),
-          why: w.why,
+          why: w.why || "",
           project: u ? u.project : "",
           tributary: u ? u.tributary : "",
           unblocks: ub,
           state: st,
           isRaft: w.id[0] === "R" || (u && u.kind === "raft"),
         };
-        const isBlk = ub === null || ub > 0 || st === "active" || w.kind === "question" || /\b(rework|question|active|blocks|unblocks)\b/i.test(w.why);
+        outById.set(w.id, item);
+      }
+      for (const item of outById.values()) {
+        if (item.kind === "question") questions.push(item);
+        const isBlk = item.unblocks === null || item.unblocks > 0 || item.state === "active" || item.kind === "question" || /\b(rework|question|active|blocks|unblocks)\b/i.test(item.why);
         if (isBlk) blocking.push(item);
         else opportunistic.push(item);
       }
       const sortOut = (p, q) => ((q.unblocks == null ? -1 : q.unblocks) - (p.unblocks == null ? -1 : p.unblocks)) || (p.id < q.id ? -1 : p.id > q.id ? 1 : 0);
+      questions.sort(sortOut);
       blocking.sort(sortOut);
       opportunistic.sort(sortOut);
 
@@ -2151,12 +2340,15 @@
         columns,
         bands,
         depthBoxes,
-        tiers: GV_TIERS,
+        tiers: tierList,
+        sixRungs,
+        doneScope,
+        hiddenDoneCount: hiddenDoneCount.n,
         colW: COL_W,
         nodes,
         edges,
         parallelCount,
-        outbox: { blocking, opportunistic, unknownUnblocks: !unitsOk },
+        outbox: { questions, blocking, opportunistic, unknownUnblocks: !unitsOk },
         statsScope,
         undatedDone,
         timelineWindow: tw,
@@ -2165,15 +2357,21 @@
           projects: Array.from(selProjects).sort(),
           tributaries: Array.from(selTribs).sort(),
           states: Array.from(selStates),
+          query: S(flt.query || ""),
         },
         selectedId,
         unitsStatus,
+        unitsCount: allUnits.length,
+        unitsCommit: unitsOk && unitsResp.facts && typeof unitsResp.facts.commit === "string" ? unitsResp.facts.commit : "",
+        unitsAt: unitsOk && unitsResp.facts && typeof unitsResp.facts.at === "number" ? unitsResp.facts.at : null,
         unitsWhy: unitsResp ? S(unitsResp.why) : "",
         approvalsState: approvalsResp ? S(approvalsResp.state) : "absent",
         approvalsWhy: approvalsResp ? S(approvalsResp.why) : "",
         themesState: themesResp ? S(themesResp.state) : "absent",
         indexById,
         approvalTickets,
+        waitKindOf,
+        effOf,
         stateOf,
         topoMembers,
         nodeW: NODE_W,
@@ -2187,7 +2385,7 @@
       const p = S(project);
       if (!p) return "";
       const b = projectBadge(p);
-      return '<a class="gv-proj ' + b.cls + '" href="#/project/' + esc(encodeURIComponent(p)) + '" data-gv-link="project" data-value="' + esc(p) + '"><span class="gv-sym" aria-hidden="true">' + b.sym + "</span>" + esc(p) + "</a>";
+      return '<a class="gv-proj ' + b.cls + '" href="#/project/' + esc(encodeURIComponent(p)) + '" data-gv-link="project" data-value="' + esc(p) + '" title="Project: ' + esc(p) + ' (click to filter)"><span class="gv-sym" aria-hidden="true">' + b.sym + "</span>" + esc(p) + "</a>";
     }
 
     function renderTopFilters(model, opts) {
@@ -2214,97 +2412,237 @@
         const on = tl.preset === p;
         return '<button type="button" class="gv-chip" data-gv-preset="' + p + '" data-k="gvp-' + p + '" aria-pressed="' + (on ? "true" : "false") + '">' + p + "</button>";
       }).join("");
+      const activeMore = f.projects.length + f.tributaries.length;
+      const drawerOpen = !!opts.filtersOpen || onlyDone;
+      const doneScope = model.doneScope || "all";
+      const doneControls = model.sixRungs
+        ? '<div class="gv-ctl-group" role="group" aria-label="Recently Done">' +
+            '<span class="gv-flabel">Done</span>' +
+            '<button type="button" class="gv-ctl-btn" data-gv-act="done-related" data-k="gv-done-rel" aria-pressed="' + (hasDone && doneScope === "related" ? "true" : "false") + '">Related</button>' +
+            '<button type="button" class="gv-ctl-btn" data-gv-act="done-all" data-k="gv-done-all" aria-pressed="' + (hasDone && doneScope === "all" ? "true" : "false") + '">All</button>' +
+            '<button type="button" class="gv-ctl-btn" data-gv-act="done-hide" data-k="gv-done-hide" aria-pressed="' + (!hasDone ? "true" : "false") + '">Hide</button>' +
+          "</div>"
+        : "";
       return '<div id="gv-filters" class="gv-filters">' +
-        (pBtns ? '<div class="gv-fgroup" role="group" aria-label="Projects"><span class="gv-flabel">Project</span>' + pBtns + "</div>" : "") +
-        (tBtns ? '<div class="gv-fgroup" role="group" aria-label="Tributaries"><span class="gv-flabel">Tributary</span>' + tBtns + "</div>" : "") +
-        '<div class="gv-fgroup" role="group" aria-label="States"><span class="gv-flabel">State</span>' + sBtns + "</div>" +
-        '<div id="gv-timeline" class="gv-timeline' + (onlyDone ? " gv-tl-prominent" : "") + '" data-timeline-visible="' + (hasDone ? "true" : "false") + '" data-prominent="' + (onlyDone ? "true" : "false") + '"' + (hasDone ? "" : " hidden") + ">" +
-          '<span class="gv-flabel">Done</span>' + presetBtns +
-          '<input type="date" id="gv-tl-from" data-k="gvt-from" class="gv-tl-input" aria-label="Done from date" value="' + esc(tl.from) + '">' +
-          '<input type="date" id="gv-tl-to" data-k="gvt-to" class="gv-tl-input" aria-label="Done to date" value="' + esc(tl.to) + '">' +
-          (tw && tw.error ? '<span class="gv-tl-err" role="alert">' + esc(tw.error) + "</span>" : "") +
+        '<div class="gv-filters-bar">' +
+          '<div class="gv-search-wrap" role="search">' +
+            '<input type="search" id="gv-search" data-k="gvf-search" class="gv-search" placeholder="Search id, title, tributary…" aria-label="Search units" value="' + esc(f.query || "") + '">' +
+            (f.query ? '<button type="button" class="gv-ctl-btn" data-gv-act="clear-search" data-k="gvf-search-clear" aria-label="Clear search">×</button>' : "") +
+          "</div>" +
+          doneControls +
+          '<div class="gv-fgroup" role="group" aria-label="States"><span class="gv-flabel">State</span>' + sBtns + "</div>" +
+          '<button type="button" class="gv-chip" data-gv-act="toggle-filters" data-k="gvf-toggle" aria-expanded="' + (drawerOpen ? "true" : "false") + '" aria-pressed="' + (drawerOpen ? "true" : "false") + '">' +
+            (drawerOpen ? "Hide filters" : "Filters") + (activeMore ? " (" + activeMore + ")" : "") +
+          "</button>" +
+          f.projects.map(p => '<button type="button" class="gv-chip" aria-pressed="true" data-gv-unfilter="project" data-value="' + esc(p) + '" title="Remove project filter ' + esc(p) + '">Project: ' + esc(p) + " ×</button>").join("") +
+          f.tributaries.map(t => '<button type="button" class="gv-chip" aria-pressed="true" data-gv-unfilter="tributary" data-value="' + esc(t) + '" title="Remove tributary filter ' + esc(t) + '">Trib: ' + esc(t) + " ×</button>").join("") +
+          ((activeMore || f.query) ? '<button type="button" class="gv-ctl-btn" data-gv-act="reset-filters" data-k="gvf-clear-all">Reset</button>' : "") +
+        "</div>" +
+        '<div id="gv-filters-drawer" class="gv-filters-drawer"' + (drawerOpen ? "" : " hidden") + ">" +
+          (pBtns ? '<div class="gv-fgroup" role="group" aria-label="Projects"><span class="gv-flabel">Project</span>' + pBtns + "</div>" : "") +
+          (tBtns ? '<div class="gv-fgroup" role="group" aria-label="Tributaries"><span class="gv-flabel">Tributary</span>' + tBtns + "</div>" : "") +
+          '<div id="gv-timeline" class="gv-timeline' + (onlyDone ? " gv-tl-prominent" : "") + '" data-timeline-visible="' + (hasDone ? "true" : "false") + '" data-prominent="' + (onlyDone ? "true" : "false") + '"' + (hasDone ? "" : " hidden") + ">" +
+            '<span class="gv-flabel">Done window</span>' + presetBtns +
+            '<input type="date" id="gv-tl-from" data-k="gvt-from" class="gv-tl-input" aria-label="Done from date" value="' + esc(tl.from) + '">' +
+            '<input type="date" id="gv-tl-to" data-k="gvt-to" class="gv-tl-input" aria-label="Done to date" value="' + esc(tl.to) + '">' +
+            (tw && tw.error ? '<span class="gv-tl-err" role="alert">' + esc(tw.error) + "</span>" : "") +
+          "</div>" +
         "</div>" +
       "</div>";
     }
 
-    function renderNode(n, selectedId, colX, nodeW, nodeH) {
+    function renderNode(n, selectedId, colX, nodeW, nodeH, sixRungs) {
       const focused = selectedId && n.id === selectedId;
       const kind = n.kind === "raft" ? "raft" : "ticket";
       const linkHref = "#/" + kind + "/" + esc(encodeURIComponent(n.id));
       const membersHtml = n.kind === "raft" && n.members.length
-        ? '<div class="gv-members">' + n.members.map(mid => '<a class="lk mono" href="#/ticket/' + esc(encodeURIComponent(mid)) + '" data-gv-link="ticket">' + esc(mid) + "</a>").join("") + "</div>"
+        ? '<div class="gv-members">' + n.members.slice(0, 4).map(mid => '<a class="lk mono" href="#/ticket/' + esc(encodeURIComponent(mid)) + '" data-gv-link="ticket">' + esc(mid) + "</a>").join("") + (n.members.length > 4 ? '<span class="muted">+' + (n.members.length - 4) + "</span>" : "") + "</div>"
         : "";
+      const allUp = n.xUpTribs || [];
+      const allDown = n.xDownTribs || [];
+      const upCap = allDown.length ? 1 : 2;
+      const downCap = allUp.length ? 1 : 2;
+      const shownUp = allUp.slice(0, upCap);
+      const shownDown = allDown.slice(0, downCap);
+      const hiddenX = (allUp.length - shownUp.length) + (allDown.length - shownDown.length);
+      const xUp = shownUp.map(x =>
+        '<a class="gv-xdep gv-xdep-up" href="#/ticket/' + esc(encodeURIComponent(x.id)) + '" data-gv-jump="' + esc(x.id) + '" data-gv-jump-trib="' + esc(x.trib) + '" data-gv-jump-proj="' + esc(x.proj || "") + '" title="Depends on ' + esc(x.id) + ' in ' + esc(x.trib) + '">← ' + esc(x.trib) + "</a>"
+      ).join("");
+      const xDown = shownDown.map(x =>
+        '<a class="gv-xdep gv-xdep-down" href="#/ticket/' + esc(encodeURIComponent(x.id)) + '" data-gv-jump="' + esc(x.id) + '" data-gv-jump-trib="' + esc(x.trib) + '" data-gv-jump-proj="' + esc(x.proj || "") + '" title="Unblocks ' + esc(x.id) + ' in ' + esc(x.trib) + '">→ ' + esc(x.trib) + "</a>"
+      ).join("");
+      const xMore = hiddenX > 0
+        ? '<span class="chip" title="' + esc(allUp.map(x => "← " + x.trib + " (" + x.id + ")").concat(allDown.map(x => "→ " + x.trib + " (" + x.id + ")")).join(", ")) + '">+' + hiddenX + "</span>"
+        : "";
+      const footBadges = [];
+      if (n.tier === "past") {
+        footBadges.push('<span class="chip c-ok">Done</span>');
+      } else {
+        if (n.worker) footBadges.push('<span class="gv-worker-pill">● ' + esc(n.worker) + "</span>");
+        if (n.unblocks > 0) footBadges.push('<span class="chip c-normal">unblocks ' + n.unblocks + "</span>");
+        if (n.waiting && n.waitKind === "question") footBadges.push('<span class="gv-q-pill">Question</span>');
+        else if (n.waiting) footBadges.push('<span class="chip c-wait">Approval</span>');
+        else if (n.unmetCount > 0 && n.tier === "blocked") footBadges.push('<span class="chip">← ' + n.unmetCount + " dep" + (n.unmetCount === 1 ? "" : "s") + "</span>");
+      }
+      const statusLabel = sixRungs ? (GV_RUNG_LABEL[n.tier] || GV_STATE_LABEL[n.state] || n.state) : (GV_STATE_LABEL[n.state] || n.state);
+      const footRow = (xUp || xDown || membersHtml)
+        ? (xUp || xDown ? '<div class="gv-node-foot">' + xUp + xDown + xMore + "</div>" : "") + membersHtml
+        : "";
+      const chainAttr = n.chain ? ' data-chain="' + esc(n.chain) + '"' : "";
       const posStyle = ' style="left:' + (n.x - (colX || 0)) + "px;top:" + n.y + "px;width:" + (nodeW || 240) + "px;height:" + (nodeH || 104) + 'px"';
-      return '<article class="gv-node" data-node-id="' + esc(n.id) + '" data-node-state="' + esc(n.state) + '" data-tier="' + esc(n.tier) + '" data-depth="' + n.depth + '" data-node-proj="' + esc(n.project) + '" data-node-trib="' + esc(n.tributary) + '" data-x="' + n.x + '" data-y="' + n.y + '" data-focused="' + (focused ? "true" : "false") + '"' + posStyle + ">" +
+      return '<article class="gv-node" data-node-id="' + esc(n.id) + '" data-node-state="' + esc(n.state) + '" data-tier="' + esc(n.tier) + '" data-depth="' + n.depth + '" data-node-proj="' + esc(n.project) + '" data-node-trib="' + esc(n.tributary) + '" data-x="' + n.x + '" data-y="' + n.y + '" data-focused="' + (focused ? "true" : "false") + '"' + chainAttr + posStyle + ">" +
         '<div class="gv-node-title"><a class="lk mono" href="' + linkHref + '" data-gv-link="' + kind + '">' + esc(n.id) + "</a> " + esc(md.visible(n.title)) + "</div>" +
         '<div class="gv-node-top">' + projBadgeLink(n.project) +
-          '<span class="chip">' + esc(GV_STATE_LABEL[n.state] || n.state) + "</span>" +
-          (n.waiting ? '<span class="chip c-wait">Waiting</span>' : "") +
+          (footBadges.length ? footBadges.join("") : '<span class="chip">' + esc(statusLabel) + "</span>") +
         "</div>" +
-        membersHtml +
+        footRow +
       "</article>";
     }
 
     function renderRiver(model, opts) {
       opts = opts || {};
+      const layoutMode = opts.layout === "elk" ? "elk" : "columns";
+      const zoom = typeof opts.zoom === "number" && opts.zoom > 0 ? Math.max(0.35, Math.min(1.6, opts.zoom)) : 1;
+      const zoomPct = Math.round(zoom * 100);
+      const wrapW = Math.ceil(model.svgW * zoom);
+      const wrapH = Math.ceil(model.svgH * zoom);
       const svgPaths = model.edges.map(e => {
         const cls = "gv-edge" + (e.crossTrib ? " gv-edge-cross" : "") + (e.cycleBack ? " gv-edge-cycle" : "") + (e.highlight === "up" ? " gv-edge-up" : e.highlight === "down" ? " gv-edge-down" : "");
         const hl = e.highlight ? ' data-highlight="' + e.highlight + '"' : "";
         return '<path class="' + cls + '" d="' + e.d + '" data-from="' + esc(e.from) + '" data-to="' + esc(e.to) + '" data-from-trib="' + esc(e.fromTrib) + '" data-to-trib="' + esc(e.toTrib) + '" data-from-proj="' + esc(e.fromProj) + '" data-to-proj="' + esc(e.toProj) + '" data-cross-trib="' + (e.crossTrib ? "true" : "false") + '" data-cross-proj="' + (e.crossProj ? "true" : "false") + '" data-from-state="' + esc(e.fromState) + '" data-to-state="' + esc(e.toState) + '" data-from-tier="' + esc(e.fromTier) + '" data-to-tier="' + esc(e.toTier) + '" data-cycle-back="' + (e.cycleBack ? "true" : "false") + '"' + hl + ' marker-end="url(#gv-arrow)"></path>';
       }).join("");
       const hasFocus = model.edges.some(e => e.highlight);
-      const svg = '<svg class="gv-edges" width="' + model.svgW + '" height="' + model.svgH + '" viewBox="0 0 ' + model.svgW + " " + model.svgH + '"' + (hasFocus ? ' data-has-focus="true"' : "") + ' aria-hidden="true">' +
-        '<defs><marker id="gv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge-down)"></path></marker></defs>' +
+      const crossMode = opts.crossLines === "all" ? "all" : (model.sixRungs ? "focus" : "all");
+      const svg = '<svg class="gv-edges" width="' + model.svgW + '" height="' + model.svgH + '" viewBox="0 0 ' + model.svgW + " " + model.svgH + '" data-cross-mode="' + crossMode + '"' + (hasFocus ? ' data-has-focus="true"' : "") + ' aria-hidden="true">' +
+        '<defs>' +
+          '<marker id="gv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge-down)"></path></marker>' +
+          '<marker id="gv-arrow-up" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge-up)"></path></marker>' +
+          '<marker id="gv-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--line-ui)"></path></marker>' +
+        "</defs>" +
         svgPaths + "</svg>";
-      const bandsHtml = (model.bands || []).map(b =>
-        '<div class="gv-band" data-band="' + esc(b.id) + '" data-tier="' + esc(b.tier || b.id) + '" style="top:' + b.y + "px;width:" + model.svgW + "px;height:" + b.h + 'px"><span class="gv-band-h">' + esc(b.label) + "</span></div>"
-      ).join("");
-      const colsHtml = model.columns.length ? '<div class="gv-canvas" style="width:' + model.svgW + "px;height:" + model.svgH + 'px">' + bandsHtml + svg + '<div class="gv-cols">' + model.columns.map(c =>
-        '<section class="gv-col" data-col-trib="' + esc(c.tributary) + '" data-col-x="' + c.x + '" data-col-w="' + c.w + '" style="left:' + c.x + "px;width:" + c.w + "px;height:" + model.svgH + 'px">' +
-          '<header class="gv-col-h"><a class="lk" href="#/tributary/' + esc(encodeURIComponent(c.tributary)) + '" data-gv-link="tributary">' + esc(c.tributary) + '</a><span class="chip">' + c.nodes.length + "</span></header>" +
+      const bandsHtml = (model.bands || []).map((b, idx) => {
+        const extra = model.sixRungs && b.tier === "past"
+          ? '<button type="button" class="gv-band-act" data-gv-act="done-hide" data-k="gv-band-hide-done">Hide</button>' +
+            (model.hiddenDoneCount > 0 ? '<button type="button" class="gv-band-act" data-gv-act="done-all" data-k="gv-band-all-done">+' + model.hiddenDoneCount + " more</button>" : "")
+          : "";
+        return '<div class="gv-band" data-band="' + esc(b.id) + '" data-tier="' + esc(b.tier || b.id) + '"' + (idx === 0 ? ' data-first-band="true"' : "") + ' style="top:' + b.y + "px;width:" + Math.max(240, model.svgW - 32) + "px;height:" + b.h + 'px"><span class="gv-band-h">' + esc(b.label) + (b.count != null ? " (" + b.count + ")" : "") + extra + "</span></div>";
+      }).join("");
+      const colsHtml = model.columns.length ? '<div class="gv-zoom-wrap" style="width:' + wrapW + "px;height:" + wrapH + 'px"><div class="gv-canvas" data-layout-mode="' + layoutMode + '" style="width:' + model.svgW + "px;height:" + model.svgH + "px;transform:scale(" + zoom + ')">' + bandsHtml + svg + '<div class="gv-cols">' + model.columns.map(c => {
+        const cs = c.stats || {};
+        const pills = '<span class="gv-col-pills">' +
+          (cs.run ? '<span class="chip c-ok">' + cs.run + " run</span>" : "") +
+          (cs.wait ? '<span class="chip c-wait">' + cs.wait + " wait</span>" : "") +
+          '<span class="chip">' + c.nodes.length + "</span></span>";
+        return '<section class="gv-col" data-col-trib="' + esc(c.tributary) + '" data-col-x="' + c.x + '" data-col-w="' + c.w + '" style="left:' + c.x + "px;width:" + c.w + "px;height:" + model.svgH + 'px">' +
+          '<header class="gv-col-h"><a class="lk" href="#/tributary/' + esc(encodeURIComponent(c.tributary)) + '" data-gv-link="tributary">' + esc(c.tributary) + "</a>" + pills + "</header>" +
           (c.depthBoxes || []).map(b =>
             '<div class="gv-depth-box" data-depth-box="' + esc(b.tributary + ":" + b.tier + ":" + b.depth) + '" data-box-trib="' + esc(b.tributary) + '" data-box-tier="' + esc(b.tier) + '" data-box-depth="' + b.depth + '" data-box-count="' + b.count + '" style="left:' + (b.x - c.x) + "px;top:" + b.y + "px;width:" + b.w + "px;height:" + b.h + 'px"><span class="gv-depth-h">Depth ' + b.depth + "</span></div>"
           ).join("") +
-          c.nodes.map(n => renderNode(n, model.selectedId, c.x, model.nodeW, model.nodeH)).join("") +
-        "</section>"
-      ).join("") + "</div></div>"
+          c.nodes.map(n => renderNode(n, model.selectedId, c.x, model.nodeW, model.nodeH, model.sixRungs)).join("") +
+        "</section>";
+      }).join("") + "</div></div></div>"
         : '<div class="gv-empty"><p><strong>No units match the current filters.</strong></p><button type="button" class="btn primary sm" data-gv-act="reset-filters" data-k="gv-reset">Reset filters</button></div>';
       const parText = model.parallelCount + " runnable in parallel";
+      const idxTime = model.unitsAt ? new Date(model.unitsAt * 1000).toTimeString().slice(0, 5) : "";
+      const idxWarn = model.unitsStatus === "ok" && model.unitsCount <= 10;
+      const idxText = model.unitsStatus === "ok"
+        ? (model.unitsCount + " units" + (model.unitsCommit ? " · " + model.unitsCommit : "") + (idxTime ? " · " + idxTime : ""))
+        : ("units: " + model.unitsStatus);
+      const tribStrip = model.sixRungs && model.columns.length > 1
+        ? '<nav class="gv-trib-strip" aria-label="Jump to tributary">' +
+            '<span class="gv-flabel">Tribs</span>' +
+            model.columns.map(c => {
+              const cs = c.stats || {};
+              const iso = model.filter && model.filter.tributaries.length === 1 && model.filter.tributaries[0] === c.tributary;
+              return '<button type="button" class="gv-trib-jump" data-gv-scroll-trib="' + esc(c.tributary) + '" data-isolated="' + (iso ? "true" : "false") + '" title="Scroll to ' + esc(c.tributary) + ' (click column header to isolate)">' +
+                (cs.run ? '<span class="gv-trib-dot" aria-hidden="true"></span>' : cs.wait ? '<span class="gv-trib-dot wait" aria-hidden="true"></span>' : "") +
+                esc(c.tributary) + '<span class="gv-trib-cnt">' + (cs.open || c.nodes.length) + "</span></button>";
+            }).join("") +
+          "</nav>"
+        : "";
       return '<div class="gv-toolbar">' +
-          '<div class="gv-slot-row"><span class="gv-par-badge" data-parallel-count="' + model.parallelCount + '">' + esc(parText) + '</span><div data-slot="god.run-controls"></div></div>' +
+          '<div class="gv-slot-row">' +
+            '<span class="gv-par-badge" data-parallel-count="' + model.parallelCount + '">' + esc(parText) + "</span>" +
+            '<span class="gv-idx-badge' + (idxWarn ? " warn" : "") + '" data-idx-count="' + model.unitsCount + '">' + esc(idxText) + "</span>" +
+            '<div class="gv-ctl-group" role="group" aria-label="Layout">' +
+              '<button type="button" class="gv-ctl-btn" data-gv-act="layout-columns" data-k="gv-lay-col" aria-pressed="' + (layoutMode === "columns" ? "true" : "false") + '">Columns</button>' +
+              '<button type="button" class="gv-ctl-btn" data-gv-act="layout-elk" data-k="gv-lay-elk" aria-pressed="' + (layoutMode === "elk" ? "true" : "false") + '">ELK</button>' +
+            "</div>" +
+            (model.sixRungs
+              ? '<div class="gv-ctl-group" role="group" aria-label="Cross-tributary links">' +
+                  '<button type="button" class="gv-ctl-btn" data-gv-act="cross-toggle" data-k="gv-cross-tog" aria-pressed="' + (crossMode === "all" ? "true" : "false") + '">' +
+                    (crossMode === "all" ? "Cross: Lines" : "Cross: Portals") +
+                  "</button>" +
+                "</div>"
+              : "") +
+            '<div class="gv-ctl-group" role="group" aria-label="Zoom">' +
+              '<button type="button" class="gv-ctl-btn" data-gv-act="zoom-out" data-k="gv-z-out" aria-label="Zoom out">−</button>' +
+              '<button type="button" class="gv-ctl-btn gv-zoom-val" data-gv-act="zoom-reset" data-k="gv-z-reset" aria-label="Reset zoom">' + zoomPct + "%</button>" +
+              '<button type="button" class="gv-ctl-btn" data-gv-act="zoom-in" data-k="gv-z-in" aria-label="Zoom in">+</button>' +
+              '<button type="button" class="gv-ctl-btn" data-gv-act="zoom-fit" data-k="gv-z-fit" aria-label="Fit graph to width">Fit</button>' +
+            "</div>" +
+            '<button type="button" class="gv-ctl-btn" data-gv-act="refresh-god" data-k="gv-refresh" aria-label="Refresh data">Refresh</button>' +
+            '<div data-slot="god.run-controls"></div>' +
+          "</div>" +
           '<div data-slot="god.bundling"></div>' +
         "</div>" +
+        tribStrip +
         '<div class="gv-river" data-region="river">' + colsHtml + "</div>";
     }
 
-    function renderOutboxRow(item) {
+    function renderOutboxRow(item, selectedId) {
       const href = item.isRaft ? "#/raft/" + encodeURIComponent(item.id) : "#/approvals/" + encodeURIComponent(item.id);
       const kind = item.isRaft ? "raft" : "ticket";
-      return '<div class="gv-outbox-row" data-outbox-id="' + esc(item.id) + '">' +
+      const cmd = item.kind === "question" ? "./zn find " + item.id : "./zn approve " + item.id;
+      const sel = selectedId && selectedId === item.id;
+      return '<div class="gv-outbox-row" data-outbox-id="' + esc(item.id) + '" data-outbox-kind="' + esc(item.kind) + '" data-selected="' + (sel ? "true" : "false") + '">' +
         '<div class="gv-node-top"><a class="lk mono" href="' + esc(href) + '" data-gv-link="' + kind + '">' + esc(item.id) + "</a>" +
-        (item.unblocks != null ? '<span class="chip">unblocks ' + item.unblocks + "</span>" : '<span class="chip c-wait">unblocks ?</span>') +
+          (item.kind === "question" ? '<span class="gv-q-pill">Question</span>' : "") +
+          (item.unblocks != null && item.unblocks > 0 ? '<span class="chip c-normal">unblocks ' + item.unblocks + "</span>" : item.unblocks == null ? '<span class="chip c-wait">unblocks ?</span>' : "") +
+          '<button type="button" class="gv-copy-btn" data-gv-copy="' + esc(cmd) + '" title="Copy ' + esc(cmd) + '">Copy cmd</button>' +
         "</div>" +
-        "<div>" + esc(md.visible(item.title)) + "</div>" +
+        "<div><strong>" + esc(md.visible(item.title)) + "</strong></div>" +
+        '<div class="gv-outbox-meta">' +
+          (item.project ? projBadgeLink(item.project) : "") +
+          (item.tributary ? '<span class="chip c-trib">' + esc(item.tributary) + "</span>" : "") +
+        "</div>" +
         (item.why ? '<div class="muted">' + esc(md.visible(item.why)) + "</div>" : "") +
       "</div>";
     }
 
     function renderOutbox(model, opts) {
       opts = opts || {};
+      const qs = model.outbox.questions || [];
       const blk = model.outbox.blocking;
       const opp = model.outbox.opportunistic;
+      const tab = opts.outboxTab || "all";
+      const total = blk.length + opp.length;
+      const apCount = blk.filter(x => x.kind !== "question").length + opp.filter(x => x.kind !== "question").length;
+      const showQ = tab === "all" || tab === "questions";
+      const showAp = tab === "all" || tab === "approvals";
+      // Questions already appear in their own Questions & Open Rulings section on the All tab; keep Blocking/Opportunistic deduplicated.
+      const blkRows = blk.filter(x => x.kind !== "question");
+      const oppRows = opp.filter(x => x.kind !== "question");
       const absNote = '<div data-region="outbox-note">' + (model.approvalsState !== "ok"
         ? '<p class="muted">' + esc(model.approvalsWhy || "Run ./zn approve --queue to generate approvals.") + "</p>"
         : "") + "</div>";
       return '<aside class="gv-outbox" data-region="outbox" aria-label="Approval Outbox">' +
-        '<header class="gv-outbox-h"><h2>Approval Outbox</h2><span class="chip">' + (blk.length + opp.length) + "</span></header>" +
+        '<header class="gv-outbox-h"><h2>Waiting for You</h2><span class="chip">' + total + "</span></header>" +
+        '<div class="gv-outbox-tabs" role="tablist" aria-label="Outbox filter">' +
+          '<button type="button" class="gv-ctl-btn" data-gv-act="outbox-all" data-k="gv-ob-all" aria-pressed="' + (tab === "all" ? "true" : "false") + '">All (' + total + ")</button>" +
+          '<button type="button" class="gv-ctl-btn" data-gv-act="outbox-questions" data-k="gv-ob-q" aria-pressed="' + (tab === "questions" ? "true" : "false") + '">Questions (' + qs.length + ")</button>" +
+          '<button type="button" class="gv-ctl-btn" data-gv-act="outbox-approvals" data-k="gv-ob-ap" aria-pressed="' + (tab === "approvals" ? "true" : "false") + '">Approvals (' + apCount + ")</button>" +
+        "</div>" +
         absNote +
         '<div data-slot="god.outbox-staged"></div>' +
-        '<section class="gv-outbox-block" data-outbox-group="blocking"><h3>Blocking (' + blk.length + ")</h3>" +
-          (blk.length ? blk.map(renderOutboxRow).join("") : '<p class="muted">No blocking items waiting.</p>') +
+        '<section class="gv-outbox-q" data-outbox-group="questions"' + (showQ ? "" : " hidden") + "><h3>Questions &amp; Open Rulings <span>(" + qs.length + ")</span></h3>" +
+          (qs.length ? qs.map(it => renderOutboxRow(it, model.selectedId)).join("") : '<p class="muted">No open questions waiting.</p>') +
         "</section>" +
-        '<section class="gv-outbox-opp" data-outbox-group="opportunistic"><h3>Opportunistic (' + opp.length + ")</h3>" +
-          (opp.length ? opp.map(renderOutboxRow).join("") : '<p class="muted">No opportunistic items waiting.</p>') +
+        '<section class="gv-outbox-block" data-outbox-group="blocking"' + (showAp ? "" : " hidden") + "><h3>Blocking <span>(" + blkRows.length + ")</span></h3>" +
+          (blkRows.length ? blkRows.map(it => renderOutboxRow(it, model.selectedId)).join("") : '<p class="muted">No blocking items waiting.</p>') +
+        "</section>" +
+        '<section class="gv-outbox-opp" data-outbox-group="opportunistic"' + (showAp ? "" : " hidden") + "><h3>Opportunistic <span>(" + oppRows.length + ")</span></h3>" +
+          (oppRows.length ? oppRows.map(it => renderOutboxRow(it, model.selectedId)).join("") : '<p class="muted">No opportunistic items waiting.</p>') +
         "</section>" +
         '<div data-slot="god.outbox-approve"></div>' +
         '<div data-slot="god.outbox-rulings"></div>' +
@@ -2316,6 +2654,9 @@
       opts = opts || {};
       const open = !!opts.open && !!model.selectedId;
       const id = open ? model.selectedId : "";
+      const activeTab = ["summary", "design", "tests", "reviews", "diff"].indexOf(opts.sidepaneTab) >= 0 ? opts.sidepaneTab : "summary";
+      const detailRec = opts.itemDetail || null;
+      const full = detailRec && (detailRec.status === "ok" || detailRec.status === "stale" || detailRec.status === "loading") && isObj(detailRec.data) ? detailRec.data : null;
       let bodyHtml = '<p class="muted">Select a raft or ticket in the river or outbox to inspect its details.</p>';
       if (id) {
         const u = model.indexById.get(id) || null;
@@ -2328,52 +2669,290 @@
           linkProjects: true,
         });
         const mdOpt = lctx.opt;
-        const parts = [];
-        if (!u && !apEntry) {
-          parts.push('<div class="gv-sp-sec"><p><strong>No unit ' + esc(id) + " in the tracker.</strong></p></div>");
+        if (!u && !apEntry && !full) {
+          bodyHtml = '<div class="gv-sp-sec"><p><strong>No unit ' + esc(id) + " in the tracker.</strong></p></div>";
         } else {
-          const title = (u && u.title) || (apEntry && apEntry.ticket.title) || id;
-          const proj = (u && u.project) || (apEntry && apEntry.theme.project) || "";
-          const trib = (u && u.tributary) || (apEntry && apEntry.theme.id) || "";
-          parts.push('<div class="gv-sp-sec"><div class="gv-node-top">' + projBadgeLink(proj) +
+          const title = (full && full.title) || (u && u.title) || (apEntry && apEntry.ticket.title) || id;
+          const proj = (full && full.project) || (u && u.project) || (apEntry && apEntry.theme.project) || "";
+          const trib = (full && full.tributary) || (u && u.tributary) || (apEntry && apEntry.theme.id) || "";
+          const stateStr = (full && full.state) || (u && u.state) || "";
+          const designStage = (full && full.design_stage) || (u && u.design_stage) || "";
+          const riskStr = (full && full.risk) || (u && u.risk) || (apEntry && apEntry.ticket.risk) || "";
+          const quickCmds = [];
+          if (apEntry || (full && full.approval && full.approval.state && full.approval.state !== "holds")) {
+            quickCmds.push('<button type="button" class="gv-ctl-btn" data-gv-copy="' + esc("./zn approve " + id) + '">Copy approve</button>');
+          }
+          if ((u && u.kind === "raft" && u.state === "active") || (full && full.kind === "raft" && full.state === "active")) {
+            quickCmds.push('<button type="button" class="gv-ctl-btn" data-gv-copy="' + esc("./zn work " + id) + '">Copy zn work</button>');
+          }
+          quickCmds.push('<button type="button" class="gv-ctl-btn" data-gv-copy="' + esc("./zn find " + id) + '">Copy path cmd</button>');
+          if (trib) quickCmds.push('<button type="button" class="gv-ctl-btn" data-gv-isolate-trib="' + esc(trib) + '">Isolate ' + esc(trib) + "</button>");
+
+          const summaryParts = [];
+          summaryParts.push('<div class="gv-sp-sec"><div class="gv-node-top">' + projBadgeLink(proj) +
             (trib ? '<a class="chip lk" href="#/tributary/' + esc(encodeURIComponent(trib)) + '" data-gv-link="tributary">' + esc(trib) + "</a>" : "") +
-            (u ? '<span class="chip">' + esc(u.state) + "</span>" : "") +
-            "</div><h3>" + mono(id) + " " + esc(md.visible(title)) + "</h3></div>");
+            (stateStr ? '<span class="chip">' + esc(stateStr) + "</span>" : "") +
+            (designStage ? '<span class="chip c-trib">design: ' + esc(designStage) + "</span>" : "") +
+            (riskStr ? '<span class="chip ' + (riskStr === "risky" ? "c-risky" : riskStr === "easy" ? "c-easy" : "c-normal") + '">' + esc(riskStr) + "</span>" : "") +
+            "</div><h3>" + mono(id) + " " + esc(md.visible(title)) + "</h3>" +
+            '<div class="gv-sp-actions">' + quickCmds.join("") + "</div></div>");
           if (u && u.state === "withdrawn") {
-            parts.push('<div class="gv-sp-sec"><h4>Withdrawn</h4><p>' + esc(u.when + " — " + u.subject + " (" + u.fate + (u.to ? " -> " + u.to : "") + ")") + "</p></div>");
+            summaryParts.push('<div class="gv-sp-sec"><h4>Withdrawn</h4><p>' + esc(u.when + " — " + u.subject + " (" + u.fate + (u.to ? " -> " + u.to : "") + ")") + "</p></div>");
           }
-          if (u && u.kind === "raft" && u.members.length) {
-            const orderedMembers = typeof model.topoMembers === "function" ? model.topoMembers(u.members) : u.members;
-            parts.push('<div class="gv-sp-sec"><h4>Members</h4><div class="gv-slot-row">' + orderedMembers.map(m => '<a class="lk mono" href="#/ticket/' + esc(encodeURIComponent(m)) + '" data-gv-link="ticket">' + esc(m) + "</a>").join("") + "</div></div>");
+          const isRaft = (full && full.kind === "raft") || (u && u.kind === "raft");
+          const memberIds = (u && u.kind === "raft" && u.members.length)
+            ? (typeof model.topoMembers === "function" ? model.topoMembers(u.members) : u.members)
+            : (full && Array.isArray(full.members) ? full.members : []);
+          const fullMemberById = new Map();
+          if (full && Array.isArray(full.member_items)) {
+            for (const mi of full.member_items) if (isObj(mi) && mi.id) fullMemberById.set(mi.id, mi);
           }
-          const prob = (apEntry && apEntry.ticket.idea && apEntry.ticket.idea.problem) || (u && u.problem) || "";
-          const sol = (apEntry && apEntry.ticket.idea && apEntry.ticket.idea.solution) || (u && u.solution) || "";
-          if (prob) parts.push('<div class="gv-sp-sec"><h4>Problem</h4>' + md.safe(prob, mdOpt) + "</div>");
-          if (sol) parts.push('<div class="gv-sp-sec"><h4>Solution</h4>' + md.safe(sol, mdOpt) + "</div>");
-          const designParts = (apEntry && Array.isArray(apEntry.ticket.design) && apEntry.ticket.design.length)
-            ? apEntry.ticket.design
-            : (u && Array.isArray(u.design) ? u.design : []);
-          for (const dp of designParts) {
-            if (!isObj(dp)) continue;
-            parts.push('<div class="gv-sp-sec"><h4>' + esc(dp.heading || "Design") + "</h4>" + md.safe(S(dp.text), mdOpt) + "</div>");
+          if (isRaft && memberIds.length) {
+            const mCards = memberIds.map(m => {
+              const mu = model.indexById.get(m);
+              const mf = fullMemberById.get(m);
+              const mTitle = (mf && mf.title) || (mu && mu.title) ? " " + esc(md.visible((mf && mf.title) || mu.title)) : "";
+              const mState = (mf && mf.state) || (mu && mu.state) || "";
+              const mProbSrc = (mf && mf.problem) || (mu && mu.problem) || "";
+              const mSolSrc = (mf && mf.solution) || (mu && mu.solution) || "";
+              const mProb = mProbSrc ? '<div><strong>Problem</strong>' + md.safe(mProbSrc, mdOpt) + "</div>" : "";
+              const mSol = mSolSrc ? '<div><strong>Solution</strong>' + md.safe(mSolSrc, mdOpt) + "</div>" : "";
+              return '<div class="gv-sp-member"><div class="gv-node-top"><a class="lk mono" href="#/ticket/' + esc(encodeURIComponent(m)) + '" data-gv-link="ticket">' + esc(m) + "</a>" +
+                (mState ? '<span class="chip">' + esc(mState) + "</span>" : "") +
+                (mf && mf.has_check_sh ? '<span class="chip c-ok">check.sh</span>' : "") + "</div>" +
+                (mTitle ? "<div><strong>" + mTitle + "</strong></div>" : "") + mProb + mSol + "</div>";
+            }).join("");
+            summaryParts.push('<div class="gv-sp-sec"><h4>Members (' + memberIds.length + ")</h4>" + mCards + "</div>");
           }
-          if (apEntry && Array.isArray(apEntry.ticket.extra)) {
-            for (const ex of apEntry.ticket.extra) {
-              if (!isObj(ex)) continue;
-              parts.push('<div class="gv-sp-sec"><h4>' + esc(ex.heading || "Section") + "</h4>" + md.safe(S(ex.text), mdOpt) + "</div>");
+          const openHumanList = (full && Array.isArray(full.open_human) && full.open_human.length)
+            ? full.open_human
+            : (u && Array.isArray(u.open_human) ? u.open_human : []);
+          const guessesList = (full && Array.isArray(full.guesses) && full.guesses.length)
+            ? full.guesses
+            : (apEntry && Array.isArray(apEntry.ticket.guesses) ? apEntry.ticket.guesses : []);
+          if (apEntry) {
+            const apCmd = "./zn approve " + id;
+            const gRows = guessesList.length
+              ? "<ul>" + guessesList.map(gx => "<li><strong>" + esc(S(gx.id || "G")) + ":</strong> " + esc(S(gx.chose || gx.open || "")) + "</li>").join("") + "</ul>"
+              : "";
+            summaryParts.push('<div class="gv-sp-wait"><div class="gv-node-top"><strong>Waiting for approval</strong><button type="button" class="gv-copy-btn" data-gv-copy="' + esc(apCmd) + '">Copy ' + esc(apCmd) + "</button></div>" +
+              (apEntry.ticket.why ? "<div>" + esc(md.visible(apEntry.ticket.why)) + "</div>" : "") + gRows + "</div>");
+          } else if ((model.waitKindOf && model.waitKindOf.get(id) === "question") || (u && (u.has_questions || u.has_open_human)) || openHumanList.length) {
+            const ohItems = openHumanList.length
+              ? "<ul>" + openHumanList.map(item => "<li>" + esc(item) + "</li>").join("") + "</ul>"
+              : "<div>Open questions or unresolved <code>Open to the human</code> bullets need your ruling.</div>";
+            summaryParts.push('<div class="gv-sp-wait"><strong>Waiting on your answer</strong>' + ohItems + "</div>");
+          }
+          if (u && typeof model.effOf === "function") {
+            const upDeps = model.effOf(u);
+            const downDeps = [];
+            for (const other of model.indexById.values()) {
+              if (other.id === u.id || other.state === "closed" || other.state === "retired" || other.state === "withdrawn") continue;
+              if (model.effOf(other).indexOf(u.id) >= 0) downDeps.push(other);
+            }
+            if (upDeps.length || downDeps.length) {
+              const upHtml = upDeps.length ? '<div><span class="gv-flabel">Depends on</span><div class="gv-sp-deps">' + upDeps.map(did => {
+                const du = model.indexById.get(did);
+                const xTrib = du && du.tributary && du.tributary !== trib;
+                return '<a class="' + (xTrib ? "gv-xdep gv-xdep-up" : "chip lk") + '" href="#/' + (did[0] === "R" ? "raft" : "ticket") + "/" + esc(encodeURIComponent(did)) + '" data-gv-jump="' + esc(did) + '" data-gv-jump-trib="' + esc((du && du.tributary) || "") + '" data-gv-jump-proj="' + esc((du && du.project) || "") + '">' + esc(did) + (du && du.tributary ? " · " + esc(du.tributary) : "") + "</a>";
+              }).join("") + "</div></div>" : "";
+              const downHtml = downDeps.length ? '<div><span class="gv-flabel">Unblocks</span><div class="gv-sp-deps">' + downDeps.slice(0, 12).map(du => {
+                const xTrib = du.tributary && du.tributary !== trib;
+                return '<a class="' + (xTrib ? "gv-xdep gv-xdep-down" : "chip lk") + '" href="#/' + (du.kind === "raft" ? "raft" : "ticket") + "/" + esc(encodeURIComponent(du.id)) + '" data-gv-jump="' + esc(du.id) + '" data-gv-jump-trib="' + esc(du.tributary || "") + '" data-gv-jump-proj="' + esc(du.project || "") + '">' + esc(du.id) + (du.tributary ? " · " + esc(du.tributary) : "") + "</a>";
+              }).join("") + "</div></div>" : "";
+              summaryParts.push('<div class="gv-sp-sec"><h4>Dependencies</h4>' + upHtml + downHtml + "</div>");
             }
           }
-          if (u && (u.state === "done" || u.state === "closed" || u.state === "retired") && !prob && !sol && !designParts.length) {
-            parts.push('<div class="gv-sp-sec"><p class="muted">' + esc(u.state) + " unit metadata only; full files load in tabs below.</p>" + (u.since != null ? '<p class="muted">Since: ' + esc(new Date(u.since * 1000).toISOString()) + "</p>" : "") + "</div>");
+          const prob = (full && full.problem) || (apEntry && apEntry.ticket.idea && apEntry.ticket.idea.problem) || (u && u.problem) || "";
+          const nonGoals = (full && full.non_goals) || "";
+          const sol = (full && full.solution) || (apEntry && apEntry.ticket.idea && apEntry.ticket.idea.solution) || (u && u.solution) || "";
+          if (prob) summaryParts.push('<div class="gv-sp-sec"><h4>Problem</h4>' + md.safe(prob, mdOpt) + "</div>");
+          if (nonGoals) summaryParts.push('<div class="gv-sp-sec"><h4>Non-goals</h4>' + md.safe(nonGoals, mdOpt) + "</div>");
+          if (sol) summaryParts.push('<div class="gv-sp-sec"><h4>Solution</h4>' + md.safe(sol, mdOpt) + "</div>");
+          if (!full && u && (u.state === "done" || u.state === "closed" || u.state === "retired") && !prob && !sol) {
+            summaryParts.push('<div class="gv-sp-sec"><p class="muted">' + esc(u.state) + " unit metadata only" + (detailRec && detailRec.status === "loading" ? " — loading full markdown…" : ".") + "</p>" + (u.since != null ? '<p class="muted">Since: ' + esc(new Date(u.since * 1000).toISOString()) + "</p>" : "") + "</div>");
           }
+
+          // Design tab: unclipped design sections from /api/item/<id>, else /api/approvals or /api/units, plus raft member designs.
+          const designParts = [];
+          const rawDesign = (full && Array.isArray(full.design) && full.design.length)
+            ? full.design
+            : (apEntry && Array.isArray(apEntry.ticket.design) && apEntry.ticket.design.length)
+              ? apEntry.ticket.design
+              : (u && Array.isArray(u.design) ? u.design : []);
+          const testSectionsFromDesign = [];
+          for (const dp of rawDesign) {
+            if (!isObj(dp)) continue;
+            const h = S(dp.heading || "Design");
+            const txt = S(dp.text);
+            const sz = typeof dp.size === "number" ? dp.size : txt.length;
+            if (/^(acceptance criteria|test plan|verification)$/i.test(h.trim())) {
+              testSectionsFromDesign.push(dp);
+              continue;
+            }
+            if (txt) {
+              designParts.push('<div class="gv-sp-sec"><div class="gv-node-top"><h4>' + esc(h) + "</h4>" + (sz > txt.length + 20 ? '<span class="chip">preview · ' + Math.round(sz / 1024 * 10) / 10 + " KB</span>" : "") + "</div>" + md.safe(txt, mdOpt) + "</div>");
+            } else if (sz > 0) {
+              designParts.push('<div class="gv-sp-sec"><div class="gv-node-top"><h4>' + esc(h) + '</h4><span class="chip">' + Math.round(sz / 1024 * 10) / 10 + ' KB</span></div><p class="muted">Clipped in summary index — full text loads when the daemon serves <code>/api/item/' + esc(id) + "</code>, or inspect via <code>./zn find " + esc(id) + "</code>.</p></div>");
+            }
+          }
+          if (isRaft && memberIds.length) {
+            for (const m of memberIds) {
+              const mf = fullMemberById.get(m);
+              const mu = model.indexById.get(m);
+              const mDes = (mf && Array.isArray(mf.design) && mf.design.length) ? mf.design : (mu && Array.isArray(mu.design) ? mu.design : []);
+              if (!mDes.length) continue;
+              const inner = mDes.map(dp => "<h5>" + esc(S(dp.heading || "Design")) + "</h5>" + (S(dp.text) ? md.safe(S(dp.text), mdOpt) : '<p class="muted">(' + Math.round((dp.size || 0) / 1024 * 10) / 10 + " KB)</p>")).join("");
+              designParts.push('<details class="gv-sp-file" open><summary>' + mono(m) + " " + esc(md.visible((mf && mf.title) || (mu && mu.title) || "")) + '<span class="chip">' + mDes.length + " section" + (mDes.length === 1 ? "" : "s") + "</span></summary>" + inner + "</details>");
+            }
+          }
+          if (!designParts.length) {
+            designParts.push('<div class="gv-sp-sec"><p class="muted">' + (designStage === "draft" ? "Design is still a draft — no detailed Design sections written yet." : "No Design sections found for " + esc(id) + ".") + "</p></div>");
+          }
+
+          // Tests tab: Acceptance criteria, Test plan, check.sh, and acceptance/* specs.
+          const testParts = [];
+          const extraSecs = (full && Array.isArray(full.extra) && full.extra.length)
+            ? full.extra
+            : (apEntry && Array.isArray(apEntry.ticket.extra) && apEntry.ticket.extra.length)
+              ? apEntry.ticket.extra
+              : testSectionsFromDesign;
+          for (const ex of extraSecs) {
+            if (!isObj(ex) || !S(ex.text)) continue;
+            testParts.push('<div class="gv-sp-sec"><h4>' + esc(S(ex.heading || "Tests")) + "</h4>" + md.safe(S(ex.text), mdOpt) + "</div>");
+          }
+          const checkSh = full && S(full.check_sh);
+          if (checkSh) {
+            testParts.push('<details class="gv-sp-file" open><summary><span class="mono">check.sh</span><span class="chip c-ok">' + checkSh.split("\n").length + " lines</span></summary><pre class=\"gv-code\"><code>" + esc(checkSh) + "</code></pre></details>");
+          }
+          const specsList = full && Array.isArray(full.specs) ? full.specs : [];
+          for (const spf of specsList) {
+            if (!isObj(spf)) continue;
+            testParts.push('<details class="gv-sp-file"><summary><span class="mono">acceptance/' + esc(S(spf.name)) + '</span><span class="chip">' + Math.max(1, Math.round((spf.size || S(spf.text).length) / 1024 * 10) / 10) + ' KB</span></summary><pre class="gv-code"><code>' + esc(S(spf.text)) + "</code></pre></details>");
+          }
+          if (isRaft && memberIds.length) {
+            for (const m of memberIds) {
+              const mf = fullMemberById.get(m);
+              if (!mf) continue;
+              const mExt = Array.isArray(mf.extra) ? mf.extra : [];
+              if (!mExt.length && !mf.has_check_sh) continue;
+              const inner = mExt.map(ex => "<h5>" + esc(S(ex.heading || "Tests")) + "</h5>" + md.safe(S(ex.text), mdOpt)).join("") +
+                (mf.check_sh ? '<h5>check.sh</h5><pre class="gv-code"><code>' + esc(mf.check_sh) + "</code></pre>" : "");
+              testParts.push('<details class="gv-sp-file"><summary>' + mono(m) + " " + esc(md.visible(mf.title || "")) + (mf.has_check_sh ? '<span class="chip c-ok">check.sh</span>' : "") + (mf.spec_count ? '<span class="chip">' + mf.spec_count + " spec" + (mf.spec_count === 1 ? "" : "s") + "</span>" : "") + "</summary>" + inner + "</details>");
+            }
+          }
+          const testCount = extraSecs.length + (checkSh ? 1 : 0) + specsList.length;
+          if (!testParts.length) {
+            testParts.push('<div class="gv-sp-sec"><p class="muted">' +
+              (detailRec && detailRec.status === "absent"
+                ? "Acceptance criteria, check.sh, and specs load live once the daemon serves <code>/api/item/" + esc(id) + "</code>."
+                : "No acceptance criteria, check.sh, or acceptance specs recorded for " + esc(id) + " yet.") +
+              '</p><div class="gv-sp-actions"><button type="button" class="gv-ctl-btn" data-gv-copy="' + esc("./zn find " + id) + '">Copy ./zn find ' + esc(id) + "</button></div></div>");
+          }
+
+          // Reviews & Guesses tab
+          const reviewParts = [];
+          const reviewsList = (full && Array.isArray(full.reviews) && full.reviews.length)
+            ? full.reviews
+            : (apEntry && Array.isArray(apEntry.ticket.reviews) ? apEntry.ticket.reviews : []);
+          const refutesList = full && Array.isArray(full.refutes) ? full.refutes : [];
+          if (openHumanList.length) {
+            reviewParts.push('<div class="gv-sp-wait"><strong>Open to the human (' + openHumanList.length + ")</strong><ul>" + openHumanList.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul></div>");
+          }
+          if (guessesList.length) {
+            reviewParts.push('<div class="gv-sp-sec"><h4>Recorded guesses (' + guessesList.length + ")</h4>" + guessesList.map(gx =>
+              '<div class="gv-sp-member"><div class="gv-node-top"><strong>' + esc(S(gx.id || "G")) + "</strong>" +
+              (gx.step ? '<span class="chip">' + esc(S(gx.step)) + "</span>" : "") +
+              (gx.when ? '<span class="muted">' + esc(S(gx.when)) + "</span>" : "") + "</div>" +
+              (gx.open ? "<div><strong>Open:</strong> " + esc(S(gx.open)) + "</div>" : "") +
+              (gx.chose ? "<div><strong>Chose:</strong> " + esc(S(gx.chose)) + "</div>" : "") +
+              (gx.why ? '<div class="muted">' + esc(S(gx.why)) + "</div>" : "") + "</div>"
+            ).join("") + "</div>");
+          }
+          for (const rv of reviewsList) {
+            if (!isObj(rv)) continue;
+            const v = S(rv.verdict);
+            const vCls = /pass|approve/i.test(v) ? "c-ok" : /fail|reject/i.test(v) ? "c-risky" : "c-normal";
+            if (S(rv.text)) {
+              reviewParts.push('<details class="gv-sp-file"><summary><span class="mono">' + esc(S(rv.name)) + "</span>" + (v ? '<span class="chip ' + vCls + '">' + esc(v) + "</span>" : "") + "</summary>" + md.safe(S(rv.text), mdOpt) + "</details>");
+            } else {
+              reviewParts.push('<div class="gv-sp-sec"><div class="gv-node-top"><span class="mono">' + esc(S(rv.name)) + "</span>" + (v ? '<span class="chip ' + vCls + '">' + esc(v) + "</span>" : "") + "</div></div>");
+            }
+          }
+          for (const rf of refutesList) {
+            if (!isObj(rf)) continue;
+            reviewParts.push('<details class="gv-sp-file"><summary><span class="mono">' + esc(S(rf.name)) + '</span><span class="chip">answer</span></summary>' + md.safe(S(rf.text), mdOpt) + "</details>");
+          }
+          const reviewCount = reviewsList.length + refutesList.length + guessesList.length + openHumanList.length;
+          if (!reviewParts.length) {
+            reviewParts.push('<div class="gv-sp-sec"><p class="muted">No reviews, guesses, or open rulings recorded for ' + esc(id) + ".</p></div>");
+          }
+
+          // Diff / Approval status tab
+          const diffParts = [];
+          const appr = full && isObj(full.approval) ? full.approval : null;
+          const apState = (appr && appr.state) || (apEntry ? "changed" : "");
+          const apWhy = (appr && appr.why) || (apEntry && apEntry.ticket.why) || "";
+          const apHash = (appr && appr.hash) || (apEntry && apEntry.ticket.hash) || "";
+          const apChanged = (appr && Array.isArray(appr.changed)) ? appr.changed : [];
+          const reworkList = (full && Array.isArray(full.rework)) ? full.rework : [];
+          if (apState || apWhy || apHash) {
+            const stCls = apState === "holds" ? "c-ok" : apState === "bad" ? "c-risky" : "c-wait";
+            diffParts.push('<div class="gv-sp-sec"><div class="gv-node-top"><h4>Contract &amp; approval status</h4>' + (apState ? '<span class="chip ' + stCls + '">' + esc(apState) + "</span>" : "") + "</div>" +
+              (apWhy ? "<p><strong>" + esc(md.visible(apWhy)) + "</strong></p>" : "") +
+              (apChanged.length ? '<div><span class="gv-flabel">Changed parts</span><div class="gv-sp-deps">' + apChanged.map(c => '<span class="chip c-normal mono">' + esc(c) + "</span>").join("") + "</div></div>" : "") +
+              (appr && appr.last_when ? '<div class="muted">Last approved: ' + esc(appr.last_when) + "</div>" : "") +
+              (apHash ? '<div class="muted">Contract hash: <span class="mono">' + esc(apHash.slice(0, 16)) + "</span></div>" : "") +
+              '<div class="gv-sp-actions"><button type="button" class="gv-ctl-btn" data-gv-copy="' + esc("./zn approve " + id) + '">Copy ./zn approve ' + esc(id) + "</button></div></div>");
+          } else if (isRaft && full && Array.isArray(full.member_items) && full.member_items.length) {
+            diffParts.push('<div class="gv-sp-sec"><h4>Member contract states</h4>' + full.member_items.map(mf => {
+              const cls = mf.approval_state === "holds" ? "c-ok" : mf.approval_state === "bad" ? "c-risky" : "c-wait";
+              return '<div class="gv-sp-member"><div class="gv-node-top"><a class="lk mono" href="#/ticket/' + esc(encodeURIComponent(mf.id)) + '" data-gv-link="ticket">' + esc(mf.id) + "</a>" +
+                (mf.approval_state ? '<span class="chip ' + cls + '">' + esc(mf.approval_state) + "</span>" : "") + "</div>" +
+                (mf.approval_why ? '<div class="muted">' + esc(mf.approval_why) + "</div>" : "") + "</div>";
+            }).join("") + "</div>");
+          } else {
+            diffParts.push('<div class="gv-sp-sec"><p class="muted">' + (stateStr === "done" ? "Landed — no pending contract diff." : "No recorded approval baseline yet for " + esc(id) + ".") + "</p></div>");
+          }
+          if (reworkList.length) {
+            diffParts.push('<div class="gv-sp-sec"><h4>Rework history (' + reworkList.length + ")</h4>" + reworkList.map(rw =>
+              '<div class="gv-sp-member"><div class="gv-node-top"><strong>W' + esc(rw.n) + "</strong>" +
+              (rw.stage ? '<span class="chip">' + esc(rw.stage) + "</span>" : "") +
+              (rw.when ? '<span class="muted">' + esc(rw.when) + "</span>" : "") + "</div>" +
+              (rw.owner ? "<div>" + esc(rw.owner) + "</div>" : "") + "</div>"
+            ).join("") + "</div>");
+          }
+          if (appr && S(appr.raw)) {
+            diffParts.push('<details class="gv-sp-file"><summary><span class="mono">approval.md</span></summary><pre class="gv-code"><code>' + esc(S(appr.raw)) + "</code></pre></details>");
+          }
+          const diffBadge = apChanged.length ? String(apChanged.length) : (apState && apState !== "none" ? apState : "");
+
+          const tabDefs = [
+            ["summary", "Summary", ""],
+            ["design", "Design", rawDesign.length ? String(rawDesign.length) : ""],
+            ["tests", "Tests", testCount ? String(testCount) : ""],
+            ["reviews", "Reviews", reviewCount ? String(reviewCount) : ""],
+            ["diff", "Diff", diffBadge],
+          ];
+          const tabBar = '<div class="gv-sp-tabs" role="tablist" aria-label="Item sections">' + tabDefs.map(([tid, lbl, cnt]) =>
+            '<button type="button" class="gv-sp-tab" role="tab" data-gv-sp-tab="' + tid + '" aria-selected="' + (activeTab === tid ? "true" : "false") + '">' +
+              esc(lbl) + (cnt ? '<span class="gv-sp-tcnt">' + esc(cnt) + "</span>" : "") +
+            "</button>"
+          ).join("") + "</div>";
+
+          bodyHtml = tabBar +
+            '<div class="gv-sp-panel" data-sp-panel="summary"' + (activeTab === "summary" ? "" : " hidden") + ">" + summaryParts.join("") + "</div>" +
+            '<div class="gv-sp-panel" data-sp-panel="design"' + (activeTab === "design" ? "" : " hidden") + ">" + designParts.join("") + "</div>" +
+            '<div class="gv-sp-panel" data-sp-panel="tests"' + (activeTab === "tests" ? "" : " hidden") + ">" + testParts.join("") + "</div>" +
+            '<div class="gv-sp-panel" data-sp-panel="reviews"' + (activeTab === "reviews" ? "" : " hidden") + ">" + reviewParts.join("") + "</div>" +
+            '<div class="gv-sp-panel" data-sp-panel="diff"' + (activeTab === "diff" ? "" : " hidden") + ">" + diffParts.join("") + "</div>";
         }
-        bodyHtml = parts.join("");
       }
       return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-selected="' + esc(id) + '" aria-label="Item Sidepane">' +
         '<header class="gv-pane-h"><h2>' + (id ? esc(id) : "Item Sidepane") + '</h2><button type="button" class="btn ghost sm" data-gv-act="close-sidepane" data-k="gv-sp-close">Close</button></header>' +
-        '<div data-slot="god.sidepane-tabs"></div>' +
         '<div class="gv-sp-body">' + bodyHtml + "</div>" +
         '<div class="gv-sp-slots">' +
+          '<div data-slot="god.sidepane-tabs"></div>' +
           '<div data-slot="god.sidepane-openers"></div>' +
           '<div data-slot="god.sidepane-explainer"></div>' +
           '<div data-slot="god.sidepane-triage"></div>' +
@@ -2414,7 +2993,7 @@
       "</div>";
     }
 
-    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, buildModel, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
+    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
 
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };
@@ -2631,6 +3210,15 @@
       v.scrollTop = sc;
     }
     g.renderWorkers = function () { if (LIVE.on) renderLiveWorkers(); else origRenderWorkers(); updateBadge(); };
+    if (typeof g.renderTop === "function") {
+      const origRenderTop = g.renderTop;
+      g.renderTop = function () {
+        origRenderTop();
+        if (LIVE.on && isGodPage() && (st.view === "god" || st.view === "setup" || st.view === "coverage")) {
+          paintGodTop(godModel());
+        }
+      };
+    }
     /* a slot of a live view holds a part: its live renderer when it has one, else the page's mock of it (marked), else nothing */
     const pageFill = typeof g.fillSlots === "function" ? g.fillSlots : null;
     const fill = (html, route) => String(html).replace(/<div data-slot="([a-z0-9.-]+)"><\/div>/g, (all, id) => (LIVE.on && SURF[id] && SURF[id].part ? '<div data-slot="' + id + '">' + SURF[id].part(route || st.route) + "</div>" : pageFill ? pageFill(all, route || st.route) : all));
@@ -2748,14 +3336,83 @@
       projects: [],
       tributaries: [],
       states: ["done", "active", "blocked", "future"],
+      query: "",
+      doneScope: "related",
+      crossLines: "focus",
+      outboxTab: "all",
+      filtersOpen: false,
+      layout: "elk",
+      zoom: 1,
       timeline: { preset: "month", from: "", to: "" },
       selectedId: "",
       sidepaneOpen: false,
+      sidepaneTab: "summary",
       statsOpen: false,
       setupOpen: false,
       coverageOpen: false,
       appliedRouteKey: "",
     };
+    const ITEM_CACHE = new Map(); // id -> { status: "loading"|"ok"|"absent"|"error", etag, data }
+    let _itemRouteUnsupported = false;
+    function paintSidepaneOnly() {
+      const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
+      if (!spEl) return;
+      const model = godModel();
+      const tmp = doc.createElement("div");
+      tmp.innerHTML = R.god.renderSidepane(model, {
+        open: GV.sidepaneOpen,
+        sidepaneTab: GV.sidepaneTab,
+        itemDetail: GV.selectedId ? ITEM_CACHE.get(GV.selectedId) : null,
+        units: UN, approvals: AP.resp, themes: TH.resp, nowMs: Date.now(),
+      });
+      const freshSp = tmp.querySelector(".gv-sidepane");
+      if (!freshSp) return;
+      spEl.setAttribute("data-open", freshSp.getAttribute("data-open"));
+      spEl.setAttribute("data-selected", freshSp.getAttribute("data-selected"));
+      const oldH = spEl.querySelector(".gv-pane-h"), newH = freshSp.querySelector(".gv-pane-h");
+      if (oldH && newH) oldH.innerHTML = newH.innerHTML;
+      const oldB = spEl.querySelector(".gv-sp-body"), newB = freshSp.querySelector(".gv-sp-body");
+      if (oldB && newB) oldB.innerHTML = newB.innerHTML;
+    }
+    function markItemsStale() {
+      for (const rec of ITEM_CACHE.values()) {
+        if (rec && rec.status === "ok") rec.status = "stale";
+      }
+    }
+    function ensureItemDetail(id) {
+      if (!LIVE.on || !id || !/^(?:[cfd]|R)[0-9]{4}$/.test(id) || typeof g.fetch !== "function") return;
+      if (_itemRouteUnsupported) {
+        if (!ITEM_CACHE.has(id)) ITEM_CACHE.set(id, { status: "absent", etag: "", data: null });
+        return;
+      }
+      const prev = ITEM_CACHE.get(id);
+      if (prev && (prev.status === "loading" || prev.status === "ok")) return;
+      const rec = { status: "loading", etag: prev ? prev.etag : "", data: prev ? prev.data : null };
+      ITEM_CACHE.set(id, rec);
+      const hdrs = rec.etag ? { "If-None-Match": rec.etag } : {};
+      g.fetch("/api/item/" + encodeURIComponent(id), { cache: "no-store", headers: hdrs }).then(r => {
+        if (r.status === 304) { rec.status = "ok"; return null; }
+        if (r.status === 404) {
+          const ct = (r.headers && r.headers.get && r.headers.get("Content-Type")) || "";
+          if (!ct.includes("application/json")) _itemRouteUnsupported = true;
+          rec.status = "absent";
+          return null;
+        }
+        if (!r.ok) { rec.status = "error"; return null; }
+        rec.etag = (r.headers && r.headers.get && r.headers.get("ETag")) || "";
+        return r.json();
+      }).then(d => {
+        if (d && d.state === "ok" && d.item && typeof d.item === "object") {
+          rec.status = "ok";
+          rec.data = d.item;
+        } else if (d && d.state !== "ok") {
+          rec.status = "absent";
+        }
+        if (GV.sidepaneOpen && GV.selectedId === id) paintSidepaneOnly();
+      }).catch(() => {
+        rec.status = "absent";
+      });
+    }
     function clearDrawerRoute() {
       const r = st.route || {};
       if (st.view !== "god" || r.kind) {
@@ -2768,83 +3425,491 @@
       }
     }
     function godModel() {
+      const hasElk = typeof g.ELK === "function";
       return R.god.buildModel({
         unitsResp: UN.resp,
         themesResp: TH.resp,
         approvalsResp: AP.resp,
         stateResp: LIVE.state,
-        filter: { projects: GV.projects, tributaries: GV.tributaries, states: GV.states },
+        filter: { projects: GV.projects, tributaries: GV.tributaries, states: GV.states, query: GV.query },
         timeline: GV.timeline,
         selectedId: GV.sidepaneOpen ? GV.selectedId : "",
+        sixRungs: hasElk,
+        doneScope: hasElk ? GV.doneScope : "all",
+        sortColumns: hasElk ? "activity" : "alpha",
         nowMs: Date.now(),
       });
     }
-    let _elkInst = null, _elkSeq = 0, _elkLastKey = "";
+    function scrollToNode(id) {
+      if (!id || typeof doc.querySelector !== "function") return;
+      const art = doc.querySelector('.gv-river [data-node-id="' + id + '"]');
+      if (art && typeof art.scrollIntoView === "function") {
+        art.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+      }
+    }
+    let _elkInst = null, _elkSeq = 0, _elkLastKey = "", _pendingScrollId = "";
     function scheduleElkRoute(model) {
-      if (typeof g.ELK !== "function" || !model || !model.columns || !model.columns.length || !model.edges || !model.edges.length) return;
-      const nodes = [];
-      for (const c of model.columns) for (const n of c.nodes) nodes.push(n);
-      if (!nodes.length) return;
-      const key = nodes.map(n => n.id + "@" + n.x + "," + n.y).join("|") + "::" + model.edges.length;
-      if (key === _elkLastKey) return;
+      if (GV.layout !== "elk") { _elkLastKey = ""; return; }
+      if (typeof g.ELK !== "function" || !model || !model.columns || !model.columns.length) return;
+      const usePortals = GV.crossLines !== "all";
+      const key = model.columns.map(c => c.tributary + ":" + c.nodes.map(n => n.id + "@" + n.tier).join(",")).join("|") + "::" + model.edges.length + "::" + (usePortals ? "P" : "L") + "::" + (model.selectedId || "");
+      const curCanvas = typeof doc.querySelector === "function" ? doc.querySelector(".gv-river .gv-canvas") : null;
+      if (key === _elkLastKey && curCanvas && curCanvas.getAttribute("data-elk-applied") === key) {
+        if (_pendingScrollId) { const pid = _pendingScrollId; _pendingScrollId = ""; scrollToNode(pid); }
+        return;
+      }
       _elkLastKey = key;
       const seq = ++_elkSeq;
       try {
         if (!_elkInst) _elkInst = new g.ELK();
-        const nw = model.nodeW || 240, nh = model.nodeH || 104;
-        const graph = {
-          id: "root",
-          layoutOptions: {
-            "elk.algorithm": "layered",
-            "elk.direction": "DOWN",
-            "elk.edgeRouting": "ORTHOGONAL",
-            "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
-            "elk.spacing.nodeNode": "14",
-            "elk.spacing.edgeNode": "10",
-            "elk.spacing.edgeEdge": "6",
-            "elk.layered.spacing.nodeNodeBetweenLayers": "22",
-            "elk.layered.spacing.edgeNodeBetweenLayers": "12",
-          },
-          children: nodes.map(n => ({ id: n.id, width: nw, height: nh, x: n.x, y: n.y })),
-          edges: model.edges.map((e, i) => ({ id: "e" + i, sources: [e.from], targets: [e.to], _from: e.from, _to: e.to })),
-        };
-        _elkInst.layout(graph).then(res => {
-          if (seq !== _elkSeq || !res || !res.edges) return;
+        const nw = model.nodeW || 240, nh = 112, pw = Math.min(nw, 224);
+        const HEAD_H = 38, BAND_HEAD_H = 22, CELL_PAD = 10, COL_PAD = 10, COL_GAP = 14, STACK_GAP = 7, MIN_COL_W = nw + COL_PAD * 2 + 8;
+        const activeTiers = (model.bands || []).map(b => b.tier);
+        const tierIdx = new Map();
+        activeTiers.forEach((t, i) => tierIdx.set(t, i));
+        const unitById = model.indexById || new Map();
+
+        // Run ONE unified partitioned ELK layered orthogonal graph per tributary column across ALL 6 rungs.
+        // Setting separateConnectedComponents=false guarantees partition Y monotonicity across disconnected subtrees
+        // (zero overlapping rung spans and zero dangling arrows).
+        // Cross-tributary edges become compact first-class teleport placeholders (outbound + inbound linkback) inside each tributary.
+        const tribJobs = model.columns.map(c => {
+          const ids = new Set(c.nodes.map(n => n.id));
+          const tierOfId = new Map(c.nodes.map(n => [n.id, n.tier]));
+          const intraEdges = model.edges
+            .filter(e => ids.has(e.from) && ids.has(e.to) && !e.cycleBack)
+            .map((e, i) => ({ id: "e" + i, sources: [e.from], targets: [e.to], _from: e.from, _to: e.to }));
+
+          const portalMeta = new Map(); // portalId -> { id, dir: "out"|"in", owner, tier, w, h, items: [{id, trib, proj, kind, title}] }
+          const portalEdges = [];
+          if (usePortals) {
+            const outByOwner = new Map(), inByOwner = new Map();
+            const addPortalRef = (map, ownerId, refUnit, fallbackId, fallbackTrib) => {
+              const rid = refUnit ? refUnit.id : fallbackId;
+              const rtrib = (refUnit && refUnit.tributary) || fallbackTrib || "unsorted";
+              if (!rid || rtrib === c.tributary) return;
+              if (!map.has(ownerId)) map.set(ownerId, []);
+              const arr = map.get(ownerId);
+              if (arr.some(x => x.id === rid)) return;
+              arr.push({
+                id: rid,
+                trib: rtrib,
+                proj: (refUnit && refUnit.project) || "",
+                kind: (refUnit && refUnit.kind === "raft") || rid[0] === "R" ? "raft" : "ticket",
+                title: refUnit ? refUnit.title : "",
+              });
+            };
+            for (const e of model.edges) {
+              if (!e.crossTrib) continue;
+              if (ids.has(e.from) && !ids.has(e.to)) {
+                addPortalRef(outByOwner, e.from, unitById.get(e.to), e.to, e.toTrib);
+              } else if (ids.has(e.to) && !ids.has(e.from)) {
+                addPortalRef(inByOwner, e.to, unitById.get(e.from), e.from, e.fromTrib);
+              }
+            }
+            // When filtered to a project or tributary, preserve cross-tributary teleport links to hidden tributaries/projects too.
+            if (typeof model.effOf === "function" && (GV.projects.length || GV.tributaries.length)) {
+              for (const n of c.nodes) {
+                for (const did of n.deps || []) {
+                  if (ids.has(did)) continue;
+                  const du = unitById.get(did);
+                  if (!du || du.state === "closed" || du.state === "retired" || du.state === "withdrawn") continue;
+                  addPortalRef(inByOwner, n.id, du, did, du.tributary);
+                }
+              }
+              for (const u of unitById.values()) {
+                if (!u || (u.state !== "backlog" && u.state !== "active")) continue;
+                if (u.kind === "ticket" && u.raft && unitById.has(u.raft)) continue;
+                if ((u.tributary || "unsorted") === c.tributary) continue;
+                for (const did of model.effOf(u)) {
+                  if (ids.has(did)) addPortalRef(outByOwner, did, u, u.id, u.tributary);
+                }
+              }
+            }
+            const sortRefs = (a, b) => (a.trib < b.trib ? -1 : a.trib > b.trib ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+            for (const [owner, items] of outByOwner.entries()) {
+              items.sort(sortRefs);
+              const pid = "__pout:" + owner;
+              const rows = Math.min(3, items.length) + (items.length > 3 ? 1 : 0);
+              const ph = 12 + rows * 18;
+              portalMeta.set(pid, { id: pid, dir: "out", owner, tier: tierOfId.get(owner), w: pw, h: ph, items });
+              portalEdges.push({ id: "pe_out_" + owner, sources: [owner], targets: [pid], _from: owner, _to: pid, _portalDir: "out", _owner: owner });
+            }
+            for (const [owner, items] of inByOwner.entries()) {
+              items.sort(sortRefs);
+              const pid = "__pin:" + owner;
+              const rows = Math.min(3, items.length) + (items.length > 3 ? 1 : 0);
+              const ph = 12 + rows * 18;
+              portalMeta.set(pid, { id: pid, dir: "in", owner, tier: tierOfId.get(owner), w: pw, h: ph, items });
+              portalEdges.push({ id: "pe_in_" + owner, sources: [pid], targets: [owner], _from: pid, _to: owner, _portalDir: "in", _owner: owner });
+            }
+          }
+
+          const allElkEdges = intraEdges.concat(portalEdges);
+          const connSet = new Set();
+          for (const e of allElkEdges) { connSet.add(e._from); connSet.add(e._to); }
+          const connNodes = c.nodes.filter(n => connSet.has(n.id));
+          const isoNodes = c.nodes.filter(n => !connSet.has(n.id));
+          if (!connNodes.length) {
+            return Promise.resolve({ col: c, tierOfId, portalMeta, connRes: null, isoNodes, intraEdges: [], portalEdges: [] });
+          }
+          const elkChildren = connNodes.map(n => ({
+            id: n.id,
+            width: nw,
+            height: nh,
+            layoutOptions: { "elk.partitioning.partition": String(tierIdx.get(n.tier) || 0) },
+          }));
+          for (const pm of portalMeta.values()) {
+            elkChildren.push({
+              id: pm.id,
+              width: pm.w,
+              height: pm.h,
+              layoutOptions: { "elk.partitioning.partition": String(tierIdx.get(pm.tier) || 0) },
+            });
+          }
+          const gTrib = {
+            id: "trib:" + c.tributary,
+            layoutOptions: {
+              "elk.algorithm": "layered",
+              "elk.direction": "DOWN",
+              "elk.edgeRouting": "ORTHOGONAL",
+              "elk.partitioning.activate": "true",
+              "elk.separateConnectedComponents": "false",
+              "elk.aspectRatio": "0.65",
+              "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
+              "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+              "elk.spacing.nodeNode": "10",
+              "elk.spacing.edgeNode": "8",
+              "elk.spacing.edgeEdge": "6",
+              "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+              "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+            },
+            children: elkChildren,
+            edges: allElkEdges,
+          };
+          return _elkInst.layout(gTrib).then(connRes => ({ col: c, tierOfId, portalMeta, connRes, isoNodes, intraEdges, portalEdges }));
+        });
+
+        Promise.all(tribJobs).then(results => {
+          if (seq !== _elkSeq) return;
           const svg = typeof doc.querySelector === "function" ? doc.querySelector("svg.gv-edges") : null;
           if (!svg || typeof svg.querySelectorAll !== "function") return;
+          // Remove any prior dynamic portal nodes and portal SVG edges before painting fresh layout.
+          for (const oldP of doc.querySelectorAll(".gv-river .gv-portal")) oldP.remove();
+          for (const oldPE of svg.querySelectorAll("path.gv-edge-portal")) oldPE.remove();
           const pathByKey = new Map();
           for (const p of svg.querySelectorAll("path.gv-edge")) {
             pathByKey.set(p.getAttribute("data-from") + "->" + p.getAttribute("data-to"), p);
           }
-          // Reposition nodes to ELK's computed non-overlapping coordinates so edges align cleanly.
-          const colByNode = new Map();
-          for (const c of model.columns) for (const n of c.nodes) colByNode.set(n.id, c.x);
-          for (const cn of res.children || []) {
-            const art = typeof doc.querySelector === "function" ? doc.querySelector('.gv-river [data-node-id="' + cn.id + '"]') : null;
-            if (!art) continue;
-            const cx = colByNode.get(cn.id) || 0;
-            art.style.left = Math.round(cn.x - cx) + "px";
-            art.style.top = Math.round(cn.y) + "px";
-            art.setAttribute("data-x", String(Math.round(cn.x)));
-            art.setAttribute("data-y", String(Math.round(cn.y)));
+
+          // Pass 1: measure each tributary's connected ELK rung spans (cards + portals + edge bends) and isolated card counts per rung.
+          const tierMaxH = new Map();
+          for (const t of activeTiers) tierMaxH.set(t, nh);
+          const colMetrics = [];
+          for (const item of results) {
+            const { col, tierOfId, portalMeta, connRes, isoNodes, intraEdges, portalEdges } = item;
+            const rungSpans = new Map(); // tier -> { minY, maxY, minX, maxX }
+            let minX = Infinity, maxX = 0;
+            if (connRes && Array.isArray(connRes.children)) {
+              for (const cn of connRes.children) {
+                const pm = portalMeta.get(cn.id);
+                const t = pm ? pm.tier : tierOfId.get(cn.id);
+                const cw = pm ? pm.w : nw;
+                const ch = pm ? pm.h : nh;
+                if (!t) continue;
+                let sp = rungSpans.get(t);
+                if (!sp) { sp = { minY: cn.y, maxY: cn.y + ch, minX: cn.x, maxX: cn.x + cw }; rungSpans.set(t, sp); }
+                else {
+                  if (cn.y < sp.minY) sp.minY = cn.y;
+                  if (cn.y + ch > sp.maxY) sp.maxY = cn.y + ch;
+                  if (cn.x < sp.minX) sp.minX = cn.x;
+                  if (cn.x + cw > sp.maxX) sp.maxX = cn.x + cw;
+                }
+                if (cn.x < minX) minX = cn.x;
+                if (cn.x + cw > maxX) maxX = cn.x + cw;
+              }
+              for (const ee of connRes.edges || []) {
+                const sec = ee.sections && ee.sections[0];
+                if (!sec) continue;
+                const pts = [sec.startPoint].concat(sec.bendPoints || [], [sec.endPoint]).filter(Boolean);
+                for (const pt of pts) {
+                  if (pt.x - 6 < minX) minX = pt.x - 6;
+                  if (pt.x + 6 > maxX) maxX = pt.x + 6;
+                }
+              }
+            }
+            if (!isFinite(minX)) minX = 0;
+            const connW = maxX > minX ? Math.ceil(maxX - minX) : 0;
+            const isoByTier = new Map();
+            for (const n of isoNodes) {
+              if (!isoByTier.has(n.tier)) isoByTier.set(n.tier, []);
+              isoByTier.get(n.tier).push(n);
+            }
+            let maxW = Math.max(nw, connW);
+            for (const t of activeTiers) {
+              const sp = rungSpans.get(t);
+              const iso = isoByTier.get(t) || [];
+              const connH = sp ? Math.ceil(sp.maxY - sp.minY) : 0;
+              if (iso.length && sp) {
+                const sideW = connW + 12 + nw;
+                const isoH = iso.length * nh + (iso.length - 1) * STACK_GAP;
+                if (connW <= nw + 36) {
+                  if (sideW > maxW) maxW = sideW;
+                  const needH = Math.max(connH, isoH);
+                  if (needH > tierMaxH.get(t)) tierMaxH.set(t, needH);
+                } else {
+                  const cols = Math.max(1, Math.min(3, Math.floor((maxW + 10) / (nw + 10))));
+                  const rows = Math.ceil(iso.length / cols);
+                  const needH = connH + 12 + rows * nh + (rows - 1) * STACK_GAP;
+                  if (needH > tierMaxH.get(t)) tierMaxH.set(t, needH);
+                }
+              } else if (iso.length) {
+                const cols = iso.length >= 6 && maxW >= nw * 2 + 10 ? 2 : 1;
+                const rows = Math.ceil(iso.length / cols);
+                const isoW = cols * nw + (cols - 1) * 10;
+                if (isoW > maxW) maxW = isoW;
+                const needH = rows * nh + (rows - 1) * STACK_GAP;
+                if (needH > tierMaxH.get(t)) tierMaxH.set(t, needH);
+              } else if (connH > 0) {
+                if (connH > tierMaxH.get(t)) tierMaxH.set(t, connH);
+              }
+            }
+            const colW = Math.max(MIN_COL_W, maxW + COL_PAD * 2);
+            colMetrics.push({ col, tierOfId, portalMeta, connRes, minX, connW, rungSpans, isoByTier, intraEdges, portalEdges, colW });
           }
-          for (const ee of res.edges) {
-            const sec = ee.sections && ee.sections[0];
-            if (!sec || !sec.startPoint || !sec.endPoint) continue;
-            const pts = [sec.startPoint].concat(sec.bendPoints || [], [sec.endPoint]);
-            const d = pts.map((pt, i) => (i === 0 ? "M " : " L ") + Math.round(pt.x) + " " + Math.round(pt.y)).join("");
-            const orig = graph.edges.find(x => x.id === ee.id);
-            if (!orig) continue;
-            const pEl = pathByKey.get(orig._from + "->" + orig._to);
-            if (pEl) pEl.setAttribute("d", d);
+
+          // Pass 2: assign global tributary column X and shared horizontal rung Y bands.
+          const colGeom = new Map();
+          let curX = 16;
+          for (const cm of colMetrics) {
+            colGeom.set(cm.col.tributary, { x: curX, w: cm.colW });
+            const colEl = typeof doc.querySelector === "function" ? doc.querySelector('.gv-col[data-col-trib="' + cm.col.tributary + '"]') : null;
+            if (colEl) {
+              colEl.style.left = curX + "px";
+              colEl.style.width = cm.colW + "px";
+              colEl.setAttribute("data-col-x", String(curX));
+              colEl.setAttribute("data-col-w", String(cm.colW));
+            }
+            curX += cm.colW + COL_GAP;
           }
-          if (res.width && res.height) {
-            const w = Math.ceil(res.width) + 20, h = Math.ceil(res.height) + 20;
-            svg.setAttribute("width", String(w));
-            svg.setAttribute("height", String(h));
-            svg.setAttribute("viewBox", "0 0 " + w + " " + h);
-            const canvas = svg.closest ? svg.closest(".gv-canvas") : null;
-            if (canvas) { canvas.style.width = w + "px"; canvas.style.height = h + "px"; }
+          const totalW = Math.max(300, curX - COL_GAP + 16);
+          const bandW = Math.max(240, curX - COL_GAP - 16);
+          const bandGeom = new Map();
+          let curY = HEAD_H;
+          for (const tier of activeTiers) {
+            const contentH = tierMaxH.get(tier) || nh;
+            const bandH = BAND_HEAD_H + 14 + contentH + CELL_PAD;
+            bandGeom.set(tier, { y: curY, h: bandH, contentY: curY + BAND_HEAD_H + 14 });
+            const bandEl = typeof doc.querySelector === "function" ? doc.querySelector('.gv-band[data-tier="' + tier + '"]') : null;
+            if (bandEl) {
+              bandEl.style.top = curY + "px";
+              bandEl.style.width = bandW + "px";
+              bandEl.style.height = bandH + "px";
+            }
+            curY += bandH + 12;
+          }
+          const totalH = Math.max(380, curY + 24);
+
+          // Pass 3: position cards, mount teleport placeholders, and map ELK orthogonal polylines across rungs.
+          const absPos = new Map();
+          const svgNS = "http://www.w3.org/2000/svg";
+          for (const cm of colMetrics) {
+            const cg = colGeom.get(cm.col.tributary);
+            const colEl = typeof doc.querySelector === "function" ? doc.querySelector('.gv-col[data-col-trib="' + cm.col.tributary + '"]') : null;
+            const orderedSpans = [];
+            for (const tier of activeTiers) {
+              const sp = cm.rungSpans.get(tier);
+              const bg = bandGeom.get(tier);
+              if (sp && bg) orderedSpans.push({ tier, minY: sp.minY, maxY: sp.maxY, shift: bg.contentY - sp.minY });
+            }
+            // Piecewise-linear monotonic Y mapping: rigid shift inside each rung, linear stretch in gaps between rungs.
+            const mapY = y => {
+              if (!orderedSpans.length) return y + HEAD_H + BAND_HEAD_H + 10;
+              if (y <= orderedSpans[0].minY) return y + orderedSpans[0].shift;
+              for (let i = 0; i < orderedSpans.length; i++) {
+                const s = orderedSpans[i];
+                if (y <= s.maxY) return y + s.shift;
+                if (i + 1 < orderedSpans.length) {
+                  const nx = orderedSpans[i + 1];
+                  if (y < nx.minY) {
+                    const span = nx.minY - s.maxY;
+                    const t = span > 0 ? (y - s.maxY) / span : 0;
+                    const dstA = s.maxY + s.shift, dstB = nx.minY + nx.shift;
+                    return dstA + t * (dstB - dstA);
+                  }
+                }
+              }
+              const last = orderedSpans[orderedSpans.length - 1];
+              return y + last.shift;
+            };
+
+            const xPad = COL_PAD;
+            const xShift = COL_PAD - (cm.minX || 0);
+            if (cm.connRes && Array.isArray(cm.connRes.children)) {
+              for (const cn of cm.connRes.children) {
+                const pm = cm.portalMeta.get(cn.id);
+                const t = pm ? pm.tier : cm.tierOfId.get(cn.id);
+                const sp = cm.rungSpans.get(t);
+                const bg = bandGeom.get(t);
+                if (!sp || !bg) continue;
+                const localX = Math.round(xShift + cn.x);
+                const localY = Math.round(bg.contentY + (cn.y - sp.minY));
+                if (pm) {
+                  if (colEl && typeof doc.createElement === "function") {
+                    const div = doc.createElement("div");
+                    const isOut = pm.dir === "out";
+                    const isActive = !!(model.selectedId && (pm.owner === model.selectedId || pm.items.some(x => x.id === model.selectedId)));
+                    div.className = "gv-portal " + (isOut ? "gv-portal-out" : "gv-portal-in");
+                    div.setAttribute("data-portal-id", pm.id);
+                    div.setAttribute("data-portal-owner", pm.owner);
+                    div.setAttribute("data-portal-dir", pm.dir);
+                    if (isActive) div.setAttribute("data-portal-active", "true");
+                    div.style.left = localX + "px";
+                    div.style.top = localY + "px";
+                    div.style.width = pm.w + "px";
+                    div.style.height = pm.h + "px";
+                    const arrowGlyph = isOut ? "⇢" : "⇠";
+                    const rowsHtml = pm.items.slice(0, 3).map(ref => {
+                      const href = "#/" + ref.kind + "/" + esc(encodeURIComponent(ref.id));
+                      const tip = (isOut ? "Unblocks " : "Depends on ") + ref.id + (ref.title ? " — " + ref.title : "") + " in " + ref.trib;
+                      return '<div class="gv-portal-row" title="' + esc(tip) + '">' +
+                        '<span aria-hidden="true">' + arrowGlyph + "</span>" +
+                        '<span class="gv-portal-trib">' + esc(ref.trib) + "/</span>" +
+                        '<a class="lk mono" href="' + href + '" data-gv-jump="' + esc(ref.id) + '" data-gv-jump-trib="' + esc(ref.trib) + '" data-gv-jump-proj="' + esc(ref.proj || "") + '">' + esc(ref.id) + "</a>" +
+                      "</div>";
+                    }).join("") + (pm.items.length > 3
+                      ? '<div class="gv-portal-row"><a class="lk" href="#/ticket/' + esc(encodeURIComponent(pm.owner)) + '" data-gv-jump="' + esc(pm.owner) + '">+' + (pm.items.length - 3) + " more in sidepane</a></div>"
+                      : "");
+                    div.innerHTML = rowsHtml;
+                    colEl.appendChild(div);
+                  }
+                  absPos.set(cn.id, { x: cg.x + localX, y: localY });
+                  continue;
+                }
+                const art = typeof doc.querySelector === "function" ? doc.querySelector('.gv-river [data-node-id="' + cn.id + '"]') : null;
+                if (art) {
+                  art.style.left = localX + "px";
+                  art.style.top = localY + "px";
+                  art.style.height = nh + "px";
+                  art.setAttribute("data-x", String(cg.x + localX));
+                  art.setAttribute("data-y", String(localY));
+                }
+                absPos.set(cn.id, { x: cg.x + localX, y: localY });
+              }
+              const edgeById = new Map();
+              for (const x of cm.intraEdges) edgeById.set(x.id, x);
+              for (const x of cm.portalEdges) edgeById.set(x.id, x);
+              for (const ee of cm.connRes.edges || []) {
+                const sec = ee.sections && ee.sections[0];
+                if (!sec || !sec.startPoint || !sec.endPoint) continue;
+                const pts = [sec.startPoint].concat(sec.bendPoints || [], [sec.endPoint]);
+                const d = pts.map((pt, i) => (i === 0 ? "M " : " L ") + Math.round(cg.x + xShift + pt.x) + " " + Math.round(mapY(pt.y))).join("");
+                const orig = edgeById.get(ee.id);
+                if (!orig) continue;
+                if (orig._portalDir) {
+                  if (typeof doc.createElementNS === "function") {
+                    const pEl = doc.createElementNS(svgNS, "path");
+                    pEl.setAttribute("class", "gv-edge gv-edge-portal " + (orig._portalDir === "out" ? "gv-edge-portal-out" : "gv-edge-portal-in"));
+                    pEl.setAttribute("d", d);
+                    pEl.setAttribute("data-from", orig._from);
+                    pEl.setAttribute("data-to", orig._to);
+                    pEl.setAttribute("data-portal-edge", orig._portalDir);
+                    if (model.selectedId && orig._owner === model.selectedId) {
+                      pEl.setAttribute("data-highlight", orig._portalDir === "out" ? "down" : "up");
+                    }
+                    pEl.setAttribute("marker-end", "url(#gv-arrow)");
+                    svg.appendChild(pEl);
+                  }
+                  continue;
+                }
+                const pEl = pathByKey.get(orig._from + "->" + orig._to);
+                if (pEl) pEl.setAttribute("d", d);
+              }
+            }
+            // Place isolated (0-edge) cards neatly per rung beside or below the ELK tree.
+            for (const tier of activeTiers) {
+              const iso = cm.isoByTier.get(tier) || [];
+              if (!iso.length) continue;
+              const sp = cm.rungSpans.get(tier);
+              const bg = bandGeom.get(tier);
+              if (!bg) continue;
+              const sideFits = sp && cm.connW <= nw + 36 && (cm.connW + 12 + nw <= cm.colW - COL_PAD * 2 + 2);
+              if (sideFits) {
+                const sx = xPad + cm.connW + 12;
+                for (let i = 0; i < iso.length; i++) {
+                  const localY = Math.round(bg.contentY + i * (nh + STACK_GAP));
+                  const art = typeof doc.querySelector === "function" ? doc.querySelector('.gv-river [data-node-id="' + iso[i].id + '"]') : null;
+                  if (art) {
+                    art.style.left = sx + "px";
+                    art.style.top = localY + "px";
+                    art.style.height = nh + "px";
+                    art.setAttribute("data-x", String(cg.x + sx));
+                    art.setAttribute("data-y", String(localY));
+                  }
+                  absPos.set(iso[i].id, { x: cg.x + sx, y: localY });
+                }
+              } else {
+                const y0 = sp ? bg.contentY + Math.ceil(sp.maxY - sp.minY) + 12 : bg.contentY;
+                const availW = cm.colW - COL_PAD * 2;
+                const cols = Math.max(1, Math.min(sp ? 3 : (iso.length >= 6 ? 2 : 1), Math.floor((availW + 10) / (nw + 10))));
+                for (let i = 0; i < iso.length; i++) {
+                  const localX = Math.round(xPad + (i % cols) * (nw + 10));
+                  const localY = Math.round(y0 + Math.floor(i / cols) * (nh + STACK_GAP));
+                  const art = typeof doc.querySelector === "function" ? doc.querySelector('.gv-river [data-node-id="' + iso[i].id + '"]') : null;
+                  if (art) {
+                    art.style.left = localX + "px";
+                    art.style.top = localY + "px";
+                    art.style.height = nh + "px";
+                    art.setAttribute("data-x", String(cg.x + localX));
+                    art.setAttribute("data-y", String(localY));
+                  }
+                  absPos.set(iso[i].id, { x: cg.x + localX, y: localY });
+                }
+              }
+            }
+          }
+
+          // Cross-tributary edges: smooth clean cubic arcs (shown when Cross: Lines is toggled).
+          for (const e of model.edges) {
+            if (!e.crossTrib && !e.cycleBack) continue;
+            const fp = absPos.get(e.from), tp = absPos.get(e.to);
+            const pEl = pathByKey.get(e.from + "->" + e.to);
+            if (!fp || !tp || !pEl) continue;
+            const goingRight = tp.x >= fp.x;
+            const x1 = goingRight ? fp.x + nw : fp.x;
+            const y1 = Math.round(fp.y + nh * 0.55);
+            const x2 = goingRight ? tp.x : tp.x + nw;
+            const y2 = Math.round(tp.y + nh * 0.45);
+            const dx = Math.max(40, Math.round(Math.abs(x2 - x1) * 0.35));
+            const cx1 = goingRight ? x1 + dx : x1 - dx;
+            const cx2 = goingRight ? x2 - dx : x2 + dx;
+            pEl.setAttribute("d", "M " + x1 + " " + y1 + " C " + cx1 + " " + y1 + ", " + cx2 + " " + y2 + ", " + x2 + " " + y2);
+          }
+
+          for (const colEl of svg.parentNode ? svg.parentNode.querySelectorAll(".gv-col") : []) {
+            colEl.style.height = totalH + "px";
+          }
+          svg.setAttribute("width", String(totalW));
+          svg.setAttribute("height", String(totalH));
+          svg.setAttribute("viewBox", "0 0 " + totalW + " " + totalH);
+          svg.setAttribute("data-portals", usePortals ? "true" : "false");
+          const canvas = svg.closest ? svg.closest(".gv-canvas") : null;
+          if (canvas) {
+            canvas.style.width = totalW + "px";
+            canvas.style.height = totalH + "px";
+            canvas.setAttribute("data-layout-mode", "elk");
+            canvas.setAttribute("data-portals", usePortals ? "true" : "false");
+            canvas.setAttribute("data-elk-applied", key);
+            const wrap = canvas.closest ? canvas.closest(".gv-zoom-wrap") : null;
+            if (wrap) {
+              wrap.style.width = Math.ceil(totalW * GV.zoom) + "px";
+              wrap.style.height = Math.ceil(totalH * GV.zoom) + "px";
+            }
+          }
+          if (_pendingScrollId) {
+            const pid = _pendingScrollId;
+            _pendingScrollId = "";
+            scrollToNode(pid);
           }
         }).catch(() => {});
       } catch (_e) {}
@@ -2863,7 +3928,7 @@
     function paintGodTop(model) {
       const top = $("#top");
       if (!top) return;
-      const html = R.god.renderTopFilters(model);
+      const html = R.god.renderTopFilters(model, { filtersOpen: GV.filtersOpen });
       const existing = typeof doc.getElementById === "function" ? doc.getElementById("gv-filters") : null;
       if (existing) {
         if (existing.outerHTML !== html) withFocus(() => { existing.outerHTML = html; });
@@ -2913,16 +3978,43 @@
           if (model.unitsStatus !== "ok") banners.push('<p class="lv-err" role="status">Units index is ' + esc(model.unitsStatus) + (model.unitsWhy ? ": " + esc(model.unitsWhy) : ". Run ./zn board or ./zn app.") + "</p>");
           if (model.themesState !== "ok") banners.push('<p class="lv-err" role="status">Themes facts unavailable; showing units and approvals directly.</p>');
           const riverEl = mainEl.querySelector(".gv-river");
-          const freshRiverHtml = R.god.renderRiver(model);
+          const freshRiverHtml = R.god.renderRiver(model, { layout: GV.layout, zoom: GV.zoom, crossLines: GV.crossLines });
           const freshBanners = banners.length ? '<div class="gv-banners">' + banners.join("") + "</div>" : "";
           const tmp = doc.createElement("div");
           tmp.innerHTML = freshRiverHtml;
-          const parEl = mainEl.querySelector("[data-parallel-count]");
-          const freshPar = tmp.querySelector("[data-parallel-count]");
-          if (parEl && freshPar) {
-            parEl.setAttribute("data-parallel-count", freshPar.getAttribute("data-parallel-count"));
-            parEl.textContent = freshPar.textContent;
+          const oldTb = mainEl.querySelector(".gv-toolbar");
+          const newTb = tmp.querySelector(".gv-toolbar");
+          if (oldTb && newTb) {
+            const parEl = oldTb.querySelector("[data-parallel-count]");
+            const freshPar = newTb.querySelector("[data-parallel-count]");
+            if (parEl && freshPar) {
+              parEl.setAttribute("data-parallel-count", freshPar.getAttribute("data-parallel-count"));
+              parEl.textContent = freshPar.textContent;
+            }
+            const idxEl = oldTb.querySelector("[data-idx-count]");
+            const freshIdx = newTb.querySelector("[data-idx-count]");
+            if (idxEl && freshIdx) {
+              idxEl.className = freshIdx.className;
+              idxEl.setAttribute("data-idx-count", freshIdx.getAttribute("data-idx-count"));
+              idxEl.textContent = freshIdx.textContent;
+            }
+            const zBtn = oldTb.querySelector(".gv-zoom-val");
+            const freshZ = newTb.querySelector(".gv-zoom-val");
+            if (zBtn && freshZ) zBtn.textContent = freshZ.textContent;
+            for (const actName of ["layout-columns", "layout-elk", "cross-toggle"]) {
+              const bOld = oldTb.querySelector('[data-gv-act="' + actName + '"]');
+              const bNew = newTb.querySelector('[data-gv-act="' + actName + '"]');
+              if (bOld && bNew) {
+                bOld.setAttribute("aria-pressed", bNew.getAttribute("aria-pressed"));
+                bOld.textContent = bNew.textContent;
+              }
+            }
           }
+          const oldStrip = mainEl.querySelector(".gv-trib-strip");
+          const newStrip = tmp.querySelector(".gv-trib-strip");
+          if (oldStrip && newStrip) oldStrip.outerHTML = newStrip.outerHTML;
+          else if (oldStrip && !newStrip) oldStrip.remove();
+          else if (!oldStrip && newStrip && riverEl && typeof riverEl.insertAdjacentHTML === "function") riverEl.insertAdjacentHTML("beforebegin", newStrip.outerHTML);
           const newRiver = tmp.querySelector(".gv-river");
           if (riverEl && newRiver) riverEl.innerHTML = newRiver.innerHTML;
           const oldBan = mainEl.querySelector(".gv-banners");
@@ -2931,26 +4023,38 @@
         }
         if (outEl) {
           const tmp = doc.createElement("div");
-          tmp.innerHTML = R.god.renderOutbox(model);
+          tmp.innerHTML = R.god.renderOutbox(model, { outboxTab: GV.outboxTab });
           const freshOut = tmp.querySelector(".gv-outbox");
           if (freshOut) {
             const oldHdr = outEl.querySelector(".gv-outbox-h");
             const newHdr = freshOut.querySelector(".gv-outbox-h");
             if (oldHdr && newHdr) oldHdr.innerHTML = newHdr.innerHTML;
+            const oldTabs = outEl.querySelector(".gv-outbox-tabs");
+            const newTabs = freshOut.querySelector(".gv-outbox-tabs");
+            if (oldTabs && newTabs) oldTabs.innerHTML = newTabs.innerHTML;
             const oldNote = outEl.querySelector('[data-region="outbox-note"]');
             const newNote = freshOut.querySelector('[data-region="outbox-note"]');
             if (oldNote && newNote) oldNote.innerHTML = newNote.innerHTML;
-            const oldBlk = outEl.querySelector('[data-outbox-group="blocking"]');
-            const newBlk = freshOut.querySelector('[data-outbox-group="blocking"]');
-            if (oldBlk && newBlk) oldBlk.innerHTML = newBlk.innerHTML;
-            const oldOpp = outEl.querySelector('[data-outbox-group="opportunistic"]');
-            const newOpp = freshOut.querySelector('[data-outbox-group="opportunistic"]');
-            if (oldOpp && newOpp) oldOpp.innerHTML = newOpp.innerHTML;
+            for (const grp of ["questions", "blocking", "opportunistic"]) {
+              const oldG = outEl.querySelector('[data-outbox-group="' + grp + '"]');
+              const newG = freshOut.querySelector('[data-outbox-group="' + grp + '"]');
+              if (oldG && newG) {
+                oldG.innerHTML = newG.innerHTML;
+                if (newG.hasAttribute("hidden")) oldG.setAttribute("hidden", "");
+                else oldG.removeAttribute("hidden");
+              }
+            }
           }
         }
         if (spEl) {
+          if (GV.sidepaneOpen && GV.selectedId) ensureItemDetail(GV.selectedId);
           const tmp = doc.createElement("div");
-          tmp.innerHTML = R.god.renderSidepane(model, { open: GV.sidepaneOpen, units: UN, approvals: AP.resp, themes: TH.resp, nowMs: Date.now() });
+          tmp.innerHTML = R.god.renderSidepane(model, {
+            open: GV.sidepaneOpen,
+            sidepaneTab: GV.sidepaneTab,
+            itemDetail: GV.selectedId ? ITEM_CACHE.get(GV.selectedId) : null,
+            units: UN, approvals: AP.resp, themes: TH.resp, nowMs: Date.now(),
+          });
           const freshSp = tmp.querySelector(".gv-sidepane");
           if (freshSp) {
             spEl.setAttribute("data-open", freshSp.getAttribute("data-open"));
@@ -2969,8 +4073,15 @@
       }
       withFocus(() => {
         $("#pg-h").innerHTML = "";
+        if (GV.sidepaneOpen && GV.selectedId) ensureItemDetail(GV.selectedId);
         const shellHtml = R.god.renderShell(model, {
+          layout: GV.layout,
+          zoom: GV.zoom,
+          crossLines: GV.crossLines,
+          outboxTab: GV.outboxTab,
           sidepaneOpen: GV.sidepaneOpen,
+          sidepaneTab: GV.sidepaneTab,
+          itemDetail: GV.selectedId ? ITEM_CACHE.get(GV.selectedId) : null,
           statsOpen: GV.statsOpen,
           setupOpen: GV.setupOpen,
           coverageOpen: GV.coverageOpen,
@@ -3142,6 +4253,7 @@
             return !same || was !== null;
           }
           UN.bad = false; UN.resp = parsed; UN.raw = text; UN.etag = tag;
+          markItemsStale();
           return true;
         });
       }).catch(e => { const msg = e && e.message ? e.message : String(e); const changed = UN.err !== msg; UN.err = msg; return changed; }).then(changed => {
@@ -3272,14 +4384,104 @@
         const actBtn = e.target.closest("[data-gv-act]");
         if (actBtn) {
           const act = actBtn.getAttribute("data-gv-act");
-          if (act === "reset-filters") {
-            GV.projects = []; GV.tributaries = []; GV.states = ["done", "active", "blocked", "future"];
-            GV.timeline = { preset: "month", from: "", to: "" };
+          if (act === "toggle-filters") {
+            GV.filtersOpen = !GV.filtersOpen;
+            paintGodTop(godModel());
+            return;
+          }
+          if (act === "done-related") {
+            if (GV.states.indexOf("done") < 0) GV.states.push("done");
+            GV.doneScope = "related";
+            _elkLastKey = "";
             paintGod(true);
             return;
           }
+          if (act === "done-all") {
+            if (GV.states.indexOf("done") < 0) GV.states.push("done");
+            GV.doneScope = "all";
+            _elkLastKey = "";
+            paintGod(true);
+            return;
+          }
+          if (act === "done-hide") {
+            GV.states = GV.states.filter(s => s !== "done");
+            if (!GV.states.length) GV.states = ["active", "blocked", "future"];
+            _elkLastKey = "";
+            paintGod(true);
+            return;
+          }
+          if (act === "outbox-all" || act === "outbox-questions" || act === "outbox-approvals") {
+            GV.outboxTab = act.replace("outbox-", "");
+            paintGod(true);
+            return;
+          }
+          if (act === "reset-filters") {
+            GV.projects = []; GV.tributaries = []; GV.states = ["done", "active", "blocked", "future"];
+            GV.query = "";
+            GV.doneScope = "related";
+            GV.timeline = { preset: "month", from: "", to: "" };
+            _elkLastKey = "";
+            paintGod(true);
+            return;
+          }
+          if (act === "clear-search") {
+            GV.query = "";
+            paintGod(true);
+            return;
+          }
+          if (act === "layout-columns") {
+            if (GV.layout !== "columns") { GV.layout = "columns"; _elkLastKey = ""; paintGod(true); }
+            return;
+          }
+          if (act === "layout-elk") {
+            if (GV.layout !== "elk") { GV.layout = "elk"; _elkLastKey = ""; paintGod(true); }
+            return;
+          }
+          if (act === "cross-toggle") {
+            GV.crossLines = GV.crossLines === "all" ? "focus" : "all";
+            _elkLastKey = "";
+            paintGod(true);
+            return;
+          }
+          if (act === "zoom-in") {
+            GV.zoom = Math.min(1.6, Math.round((GV.zoom + 0.15) * 100) / 100);
+            paintGod(true);
+            return;
+          }
+          if (act === "zoom-out") {
+            GV.zoom = Math.max(0.35, Math.round((GV.zoom - 0.15) * 100) / 100);
+            paintGod(true);
+            return;
+          }
+          if (act === "zoom-reset") {
+            GV.zoom = 1;
+            paintGod(true);
+            return;
+          }
+          if (act === "zoom-fit") {
+            const river = typeof doc.querySelector === "function" ? doc.querySelector(".gv-river") : null;
+            const m = godModel();
+            if (river && river.clientWidth > 40 && m.svgW > 0) {
+              GV.zoom = Math.max(0.35, Math.min(1.2, Math.round(((river.clientWidth - 32) / m.svgW) * 100) / 100));
+            } else {
+              GV.zoom = 1;
+            }
+            paintGod(true);
+            return;
+          }
+          if (act === "refresh-god") {
+            UN.etag = null;
+            markItemsStale();
+            if (GV.sidepaneOpen && GV.selectedId) ensureItemDetail(GV.selectedId);
+            _itemRouteUnsupported = false;
+            refreshThemes();
+            refreshUnits();
+            refreshApprovalsFacts();
+            if (GV.sidepaneOpen && GV.selectedId) ensureItemDetail(GV.selectedId);
+            return;
+          }
           if (act === "close-sidepane") {
-            GV.sidepaneOpen = false; GV.selectedId = "";
+            GV.sidepaneOpen = false; GV.selectedId = ""; GV.sidepaneTab = "summary";
             clearDrawerRoute();
             paintGod(true);
             return;
@@ -3312,6 +4514,113 @@
             return;
           }
         }
+        const scrollTrib = e.target.closest("[data-gv-scroll-trib]");
+        if (scrollTrib) {
+          const tr = scrollTrib.getAttribute("data-gv-scroll-trib") || "";
+          const colEl = tr && typeof doc.querySelector === "function" ? doc.querySelector('.gv-col[data-col-trib="' + tr + '"]') : null;
+          if (colEl && typeof colEl.scrollIntoView === "function") {
+            colEl.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+          }
+          return;
+        }
+        const isoTrib = e.target.closest("[data-gv-isolate-trib]");
+        if (isoTrib) {
+          const tr = isoTrib.getAttribute("data-gv-isolate-trib") || "";
+          if (tr) {
+            GV.tributaries = GV.tributaries.length === 1 && GV.tributaries[0] === tr ? [] : [tr];
+            _elkLastKey = "";
+            paintGod(true);
+          }
+          return;
+        }
+        const cpBtn = e.target.closest("[data-gv-copy]");
+        if (cpBtn) {
+          const cmd = cpBtn.getAttribute("data-gv-copy") || "";
+          const prev = cpBtn.textContent;
+          const finish = ok => { cpBtn.textContent = ok ? "Copied" : "Copy failed"; g.setTimeout(() => { cpBtn.textContent = prev; }, 1400); };
+          try { g.navigator.clipboard.writeText(cmd).then(() => finish(true), () => finish(false)); } catch (err) { finish(false); }
+          return;
+        }
+        const spTabBtn = e.target.closest("[data-gv-sp-tab]");
+        if (spTabBtn) {
+          const tab = spTabBtn.getAttribute("data-gv-sp-tab") || "summary";
+          GV.sidepaneTab = tab;
+          const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
+          if (spEl) {
+            for (const b of spEl.querySelectorAll("[data-gv-sp-tab]")) {
+              b.setAttribute("aria-selected", b.getAttribute("data-gv-sp-tab") === tab ? "true" : "false");
+            }
+            for (const p of spEl.querySelectorAll("[data-sp-panel]")) {
+              if (p.getAttribute("data-sp-panel") === tab) p.removeAttribute("hidden");
+              else p.setAttribute("hidden", "");
+            }
+          }
+          return;
+        }
+        const mockTabBtn = e.target.closest('[data-slot="god.sidepane-tabs"] [data-tab]');
+        if (mockTabBtn) {
+          const tab = mockTabBtn.getAttribute("data-tab") || "summary";
+          GV.sidepaneTab = tab;
+          const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
+          if (spEl) {
+            for (const b of spEl.querySelectorAll("[data-gv-sp-tab]")) {
+              b.setAttribute("aria-selected", b.getAttribute("data-gv-sp-tab") === tab ? "true" : "false");
+            }
+            for (const p of spEl.querySelectorAll("[data-sp-panel]")) {
+              if (p.getAttribute("data-sp-panel") === tab) p.removeAttribute("hidden");
+              else p.setAttribute("hidden", "");
+            }
+          }
+        }
+        const unfBtn = e.target.closest("[data-gv-unfilter]");
+        if (unfBtn) {
+          const kind = unfBtn.getAttribute("data-gv-unfilter") || "";
+          const val = unfBtn.getAttribute("data-value") || "";
+          if (kind === "project") GV.projects = GV.projects.filter(x => x !== val);
+          else if (kind === "tributary") GV.tributaries = GV.tributaries.filter(x => x !== val);
+          _elkLastKey = "";
+          paintGod(true);
+          return;
+        }
+        const jumpEl = e.target.closest("[data-gv-jump]");
+        if (jumpEl) {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          const jid = jumpEl.getAttribute("data-gv-jump") || "";
+          if (jid) {
+            const gm = godModel();
+            const targetUnit = gm && gm.indexById ? gm.indexById.get(jid) : null;
+            const targetState = targetUnit && gm.stateOf ? (gm.stateOf.get(jid) || targetUnit.state || "") : "";
+            const jtrib = (targetUnit && targetUnit.tributary) || jumpEl.getAttribute("data-gv-jump-trib") || "";
+            const jproj = (targetUnit && targetUnit.project) || jumpEl.getAttribute("data-gv-jump-proj") || "";
+            let changed = false;
+            if (jproj && GV.projects.length && GV.projects.indexOf(jproj) < 0) {
+              GV.projects = [];
+              changed = true;
+            }
+            if (jtrib && GV.tributaries.length && GV.tributaries.indexOf(jtrib) < 0) {
+              GV.tributaries = [jtrib];
+              changed = true;
+            }
+            if (targetState && GV.states.length && GV.states.indexOf(targetState) < 0) {
+              GV.states = GV.states.concat([targetState]);
+              changed = true;
+            }
+            if (targetState === "done" && GV.doneScope !== "all") {
+              GV.doneScope = "all";
+              changed = true;
+            }
+            if (GV.query && !jid.toLowerCase().includes(GV.query.trim().toLowerCase())) {
+              GV.query = "";
+              changed = true;
+            }
+            if (changed) _elkLastKey = "";
+            GV.selectedId = jid; GV.sidepaneOpen = true;
+            _pendingScrollId = jid;
+            paintGod(true);
+            if (GV.layout !== "elk") g.setTimeout(() => scrollToNode(jid), 60);
+          }
+          return;
+        }
         const lnk = e.target.closest('a[href^="#/"]');
         if (lnk) {
           const href = lnk.getAttribute("href") || "";
@@ -3320,10 +4629,30 @@
             let id = m[2];
             try { id = decodeURIComponent(m[2]); } catch (err) {}
             if (typeof e.preventDefault === "function") e.preventDefault();
-            if (m[1] === "project") { toggleInList(GV.projects, id); paintGod(true); return; }
-            if (m[1] === "tributary") { toggleInList(GV.tributaries, id); paintGod(true); return; }
+            if (m[1] === "project") { toggleInList(GV.projects, id); _elkLastKey = ""; paintGod(true); return; }
+            if (m[1] === "tributary") { toggleInList(GV.tributaries, id); _elkLastKey = ""; paintGod(true); return; }
             GV.selectedId = id; GV.sidepaneOpen = true;
             paintGod(true);
+            g.setTimeout(() => scrollToNode(id), 60);
+            return;
+          }
+        }
+        const nodeEl = e.target.closest(".gv-node[data-node-id]");
+        if (nodeEl) {
+          const nid = nodeEl.getAttribute("data-node-id") || "";
+          if (nid) {
+            GV.selectedId = nid; GV.sidepaneOpen = true;
+            paintGod(true);
+            return;
+          }
+        }
+        const outRow = e.target.closest(".gv-outbox-row[data-outbox-id]");
+        if (outRow) {
+          const oid = outRow.getAttribute("data-outbox-id") || "";
+          if (oid) {
+            GV.selectedId = oid; GV.sidepaneOpen = true;
+            paintGod(true);
+            g.setTimeout(() => scrollToNode(oid), 60);
             return;
           }
         }
@@ -3344,7 +4673,77 @@
         try { g.navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch (err) { done(false); }
       }
     });
+    let _hoverId = "";
+    function applyHoverChain(nid) {
+      if (GV.sidepaneOpen && GV.selectedId) return;
+      if (nid === _hoverId) return;
+      _hoverId = nid;
+      const svg = typeof doc.querySelector === "function" ? doc.querySelector("svg.gv-edges") : null;
+      if (!svg || typeof svg.querySelectorAll !== "function") return;
+      const paths = Array.from(svg.querySelectorAll("path.gv-edge"));
+      const nodes = Array.from(doc.querySelectorAll(".gv-river .gv-node[data-node-id]"));
+      if (!nid) {
+        svg.removeAttribute("data-has-focus");
+        for (const p of paths) p.removeAttribute("data-highlight");
+        for (const a of nodes) a.removeAttribute("data-chain");
+        return;
+      }
+      const fwd = new Map(), rev = new Map();
+      for (const p of paths) {
+        const f = p.getAttribute("data-from"), t = p.getAttribute("data-to");
+        if (!fwd.has(f)) fwd.set(f, []);
+        if (!rev.has(t)) rev.set(t, []);
+        fwd.get(f).push(p); rev.get(t).push(p);
+      }
+      const upNodes = new Set(), downNodes = new Set(), upEdges = new Set(), downEdges = new Set();
+      const upStack = [nid], upSeen = new Set([nid]);
+      while (upStack.length) {
+        const cur = upStack.pop();
+        for (const p of rev.get(cur) || []) {
+          upEdges.add(p);
+          const f = p.getAttribute("data-from");
+          if (f && !upSeen.has(f)) { upSeen.add(f); upNodes.add(f); upStack.push(f); }
+        }
+      }
+      const downStack = [nid], downSeen = new Set([nid]);
+      while (downStack.length) {
+        const cur = downStack.pop();
+        for (const p of fwd.get(cur) || []) {
+          if (!upEdges.has(p)) downEdges.add(p);
+          const t = p.getAttribute("data-to");
+          if (t && !downSeen.has(t)) { downSeen.add(t); downNodes.add(t); downStack.push(t); }
+        }
+      }
+      if (!upEdges.size && !downEdges.size) {
+        svg.removeAttribute("data-has-focus");
+        for (const p of paths) p.removeAttribute("data-highlight");
+        for (const a of nodes) a.removeAttribute("data-chain");
+        return;
+      }
+      svg.setAttribute("data-has-focus", "true");
+      for (const p of paths) {
+        if (upEdges.has(p)) p.setAttribute("data-highlight", "up");
+        else if (downEdges.has(p)) p.setAttribute("data-highlight", "down");
+        else p.removeAttribute("data-highlight");
+      }
+      for (const a of nodes) {
+        const id = a.getAttribute("data-node-id");
+        if (upNodes.has(id)) a.setAttribute("data-chain", "up");
+        else if (downNodes.has(id)) a.setAttribute("data-chain", "down");
+        else a.removeAttribute("data-chain");
+      }
+    }
+    doc.addEventListener("mouseover", e => {
+      if (!LIVE.on || !isGodPage() || !e.target || !e.target.closest) return;
+      const nodeEl = e.target.closest(".gv-node[data-node-id]");
+      applyHoverChain(nodeEl ? (nodeEl.getAttribute("data-node-id") || "") : "");
+    });
     doc.addEventListener("input", e => {
+      if (isGodPage() && e.target && e.target.id === "gv-search") {
+        GV.query = e.target.value || "";
+        paintGod(true);
+        return;
+      }
       if (isGodPage() && e.target && (e.target.id === "gv-tl-from" || e.target.id === "gv-tl-to")) {
         const fEl = doc.getElementById("gv-tl-from");
         const tEl = doc.getElementById("gv-tl-to");

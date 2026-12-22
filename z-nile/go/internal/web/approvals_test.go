@@ -156,9 +156,11 @@ func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
 // the set of routes is the reviewed one: adding a route fails this test until its author has argued it here.
 // /api/setup is gated by a memory-only owner token minted on a clean human TTY + same-origin + Host + Sec-Fetch-Site
 // + Cache-Control: no-store, and configures setup/settings/models/webhook only (never approvals or rulings).
+// /api/item/ is strictly read-only GET (validated item ID shape only) serving full tracker markdown/check/spec/review data
+// from the hot in-memory index; it never accepts input or records approvals/rulings.
 func TestRoutesAreTheReviewedSet(t *testing.T) {
 	t.Parallel()
-	want := []string{"/", "/api/approvals", "/api/events", "/api/setup", "/api/state", "/api/themes", "/api/units", "/elk.bundled.js", "/live.js"}
+	want := []string{"/", "/api/approvals", "/api/events", "/api/item/", "/api/setup", "/api/state", "/api/themes", "/api/units", "/elk.bundled.js", "/live.js"}
 	got := append([]string(nil), web.Routes...)
 	sort.Strings(got)
 	if strings.Join(got, ",") != strings.Join(want, ",") {

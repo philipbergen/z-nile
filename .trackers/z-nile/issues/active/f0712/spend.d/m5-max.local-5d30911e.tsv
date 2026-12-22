@@ -1,0 +1,12 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-22 16:29	1 run	0	0	other			6.525	0.386			tokens,ai
+2026-12-22 16:31	f0712: God View 6-rung ELK river, teleport portals, outbox, and live 5-tab sidepane	2520	238	build							tokens,wall,cpu,ai
+2026-12-22 16:36	static	0	0	test			236.967	33.768		236.967	tokens,ai
+2026-12-22 16:36	1 spec	0	0	test			4.428	3.128		4.428	tokens,ai
+2026-12-22 16:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=3689444 in=3230986 out=458458	0	0	build	3689444	gemini-helium-medium					wall,cpu,ai
+2026-12-22 16:48	R0404: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-22 16:49	3 runs	0	0	other			0.516	0.652			tokens,ai
+2026-12-22 16:50	f0712: fix final-review-001 F1-F4 (question precedence, jump filter sync, ETag revalidation, Go/Node specs)	151	23	build							tokens,wall,cpu,ai
+2026-12-22 16:53	static	0	0	test			94.668	17.012		94.668	tokens,ai
+2026-12-22 16:53	1 spec	0	0	test			2.590	1.948		2.590	tokens,ai
+2026-12-22 16:53	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=4293238 in=3808314 out=484924	0	0	build	4293238	gemini-helium-medium					wall,cpu,ai

@@ -168,6 +168,7 @@ type IndexedItem struct {
 	ReworkOpen          bool
 	ReworkSince         *int
 	HasOpenHuman        bool
+	OpenHuman           []string
 	HasQuestions        bool
 	HasTrace            bool
 	HasWaits            bool
@@ -201,6 +202,7 @@ type IndexedItem struct {
 	ReworkText      string
 	IdeaReviewText  string
 	AcceptanceSpecs map[string]string
+	DisplaySpecs    map[string]string
 	ReviewFiles     map[string]string
 }
 
