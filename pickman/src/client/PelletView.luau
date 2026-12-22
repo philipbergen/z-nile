@@ -3,9 +3,9 @@
 -- power pellets pulsing. Where and how big is View's; what is eaten is the server's.
 local RunService = game:GetService("RunService")
 
-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
-local Pellets = require("@game/ReplicatedStorage/Shared/Logic/Pellets")
-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
+local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
+local Pellets = require("@game/ReplicatedStorage/Pickman/Logic/Pellets")
+local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
 local COLOR = Color3.fromRGB(255, 184, 174)
 local GLOW_COLOR = Color3.fromRGB(View.PILL_GLOW.color.r, View.PILL_GLOW.color.g, View.PILL_GLOW.color.b)

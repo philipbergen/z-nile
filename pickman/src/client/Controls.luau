@@ -8,14 +8,14 @@ local GuiService = game:GetService("GuiService") :: any -- the type library lack
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local Blaster = require("@game/ReplicatedStorage/Shared/Logic/Blaster")
-local Boost = require("@game/ReplicatedStorage/Shared/Logic/Boost")
-local Hop = require("@game/ReplicatedStorage/Shared/Logic/Hop")
-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
-local Movement = require("@game/ReplicatedStorage/Shared/Logic/Movement")
-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
-local Touch = require("@game/ReplicatedStorage/Shared/Logic/Touch")
-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
+local Blaster = require("@game/ReplicatedStorage/Pickman/Logic/Blaster")
+local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
+local Hop = require("@game/ReplicatedStorage/Pickman/Logic/Hop")
+local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
+local Movement = require("@game/ReplicatedStorage/Pickman/Logic/Movement")
+local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
+local Touch = require("@game/ReplicatedStorage/Pickman/Logic/Touch")
+local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
 -- What the keys drive besides the intents: the camera's arrow look, and the way a shot would go now (nil before the
 -- first snapshot).
@@ -40,7 +40,8 @@ function Controls.start(
 	onTouch: ((held: boolean) -> ())?,
 	buttons: (() -> Touch.Buttons?)?
 )
-	local intent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
+	local intent =
+		ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
 
 	-- the shot goes the way Camera.aim says now; nothing before the first snapshot or without Controls.keys
 	local function fire()

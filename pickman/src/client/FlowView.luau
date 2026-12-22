@@ -6,8 +6,8 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Flow = require("@game/ReplicatedStorage/Shared/Logic/Flow")
-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
+local Flow = require("@game/ReplicatedStorage/Pickman/Logic/Flow")
+local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
 
 local YELLOW = Color3.fromRGB(255, 255, 0)
 local BLACK = Color3.fromRGB(0, 0, 0)
@@ -48,7 +48,7 @@ local function drawRank()
 end
 
 function FlowView.start()
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
 	local toLobby = remotes:WaitForChild("ToLobby") :: RemoteEvent
 	local status = remotes:WaitForChild("LobbyStatus") :: RemoteEvent
 	local gui = Instance.new("ScreenGui")

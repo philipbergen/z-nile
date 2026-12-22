@@ -6,7 +6,6 @@ pickman/src/lobby/server/Bests.luau
 pickman/src/lobby/server/Main.server.luau
 pickman/src/lobby/server/Starts.luau
 pickman/src/server/Bests.luau
-pickman/src/server/Main.server.luau
 pickman/src/server/Sessions.luau
 pickman/src/shared/Logic/Best/init.luau
 pickman/src/shared/Logic/Game/init.luau

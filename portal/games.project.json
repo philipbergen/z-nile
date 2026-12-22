@@ -7,11 +7,28 @@
     },
     "ReplicatedStorage": {
       "Arcade": { "$path": "../arcade/src/shared" },
-      "Games": { "$className": "Folder" }
+      "Pickman": {
+        "$path": "../pickman/src/shared",
+        "Remotes": {
+          "$className": "Folder",
+          "Ready": { "$className": "RemoteEvent" },
+          "Intent": { "$className": "RemoteEvent" },
+          "Snapshot": { "$className": "RemoteEvent" },
+          "ToLobby": { "$className": "RemoteEvent" },
+          "LobbyStatus": { "$className": "RemoteEvent" }
+        }
+      },
+      "Games": {
+        "$className": "Folder",
+        "pickman": { "$path": "../pickman/src/client" }
+      }
     },
     "ServerStorage": {
       "Arcade": { "$path": "../arcade/src/server" },
-      "Games": { "$className": "Folder" }
+      "Games": {
+        "$className": "Folder",
+        "pickman": { "$path": "../pickman/src/server" }
+      }
     },
     "ServerScriptService": {
       "$attributes": {

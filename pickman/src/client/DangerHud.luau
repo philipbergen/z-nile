@@ -10,11 +10,11 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local Awareness = require("@game/ReplicatedStorage/Shared/Logic/Awareness")
-local Hud = require("@game/ReplicatedStorage/Shared/Logic/Hud")
-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
+local Awareness = require("@game/ReplicatedStorage/Pickman/Logic/Awareness")
+local Hud = require("@game/ReplicatedStorage/Pickman/Logic/Hud")
+local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
+local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
+local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
 local CELL = 8 -- pixels per tile on the radar
 local LOOK_COLORS: { [string]: Color3 } = {

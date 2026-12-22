@@ -2,7 +2,6 @@ pickman/src/client/BlastView.luau
 pickman/src/client/Camera.luau
 pickman/src/client/Controls.luau
 pickman/src/client/HudView.luau
-pickman/src/client/Main.client.luau
 pickman/src/client/MazeView.luau
 pickman/src/shared/Logic/Blaster/init.luau
 pickman/src/shared/Logic/Game/init.luau

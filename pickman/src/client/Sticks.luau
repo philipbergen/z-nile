@@ -6,14 +6,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Boost = require("@game/ReplicatedStorage/Shared/Logic/Boost")
-local Movement = require("@game/ReplicatedStorage/Shared/Logic/Movement")
-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
+local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
+local Movement = require("@game/ReplicatedStorage/Pickman/Logic/Movement")
+local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
 
 local Sticks = {}
 
 function Sticks.start(stick: (name: string) -> (number?, number?, string?))
-	local intent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
+	local intent =
+		ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
 	local steer = Pad.steerStart()
 	local taps = Boost.taps() -- the stick's own double-push fold; it shares nothing with Controls' keys
 	local source: string? = nil -- the controller the fold's state came from

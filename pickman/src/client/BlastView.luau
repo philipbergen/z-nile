@@ -5,9 +5,9 @@
 -- nothing. A ghost the shot hit turns into eyes in the same frames.
 local Debris = game:GetService("Debris")
 
-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
+local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
+local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
+local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
 local BEAM_SECONDS = 0.15 -- real time
 local BEAM_STUDS = 0.4 -- thickness

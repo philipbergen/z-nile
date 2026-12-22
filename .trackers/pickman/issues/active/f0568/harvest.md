@@ -11,3 +11,5 @@
 - design-review-002 F3 (erred zz-test, upstream z-design): zz-test/sentences-in-checks-are-grep-patterns
 - design-review-002 F4 (erred z-design, upstream zz-test): zz-test/no-vacuous-pass
 - design-review-003 F1 (erred z-design, upstream zz-review): one-off: docs.spec.luau carried a literal require string that only failed promote-check on the prototype tree, where the Shared root is gone
+- review-001 F1 (erred zz-execute, upstream z-design): one-off: watchmap.Upkeep dropped Main.{server,client}.luau when replaced with init.luau + bootstrap; restored all 16 watch files
+- note review-001 F1 watch-map coverage (erred zz-test): zz-test/specs-read-sources-through-the-selector

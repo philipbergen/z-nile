@@ -6,27 +6,37 @@
       "$properties": { "CharacterAutoLoads": false }
     },
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" },
+      "Pickman": {
+        "$path": "src/shared",
+        "Remotes": {
+          "$className": "Folder",
+          "Ready": { "$className": "RemoteEvent" },
+          "Intent": { "$className": "RemoteEvent" },
+          "Snapshot": { "$className": "RemoteEvent" },
+          "ToLobby": { "$className": "RemoteEvent" },
+          "LobbyStatus": { "$className": "RemoteEvent" }
+        }
+      },
       "Arcade": { "$path": "../arcade/src/shared" },
-      "Remotes": {
+      "Games": {
         "$className": "Folder",
-        "Ready": { "$className": "RemoteEvent" },
-        "Intent": { "$className": "RemoteEvent" },
-        "Snapshot": { "$className": "RemoteEvent" },
-        "ToLobby": { "$className": "RemoteEvent" },
-        "LobbyStatus": { "$className": "RemoteEvent" }
+        "pickman": { "$path": "src/client" }
       }
     },
     "ServerStorage": {
-      "Arcade": { "$path": "../arcade/src/server" }
+      "Arcade": { "$path": "../arcade/src/server" },
+      "Games": {
+        "$className": "Folder",
+        "pickman": { "$path": "src/server" }
+      }
     },
     "ServerScriptService": {
       "$attributes": { "LobbyPlaceId": 0 },
-      "Server": { "$path": "src/server" }
+      "Bootstrap": { "$path": "src/bootstrap/server" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
+        "Bootstrap": { "$path": "src/bootstrap/client" }
       }
     }
   }

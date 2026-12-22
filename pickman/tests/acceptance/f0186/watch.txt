@@ -1,5 +1,5 @@
-pickman/src/client/Main.client.luau
 pickman/src/client/RevivesView.luau
+pickman/src/client/init.luau
 pickman/src/lobby/client/PayView.luau
 pickman/src/server/Submits.luau
 pickman/src/shared/Logic/Flow/init.luau

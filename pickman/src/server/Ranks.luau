@@ -11,7 +11,7 @@ local HiscoreGames = require("@game/ReplicatedStorage/Arcade/HiscoreGames")
 local Ranks = {}
 
 function Ranks.start()
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = "Rank"
 	remote.Parent = remotes

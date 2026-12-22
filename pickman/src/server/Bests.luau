@@ -5,7 +5,7 @@
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 
-local Best = require("@game/ReplicatedStorage/Shared/Logic/Best")
+local Best = require("@game/ReplicatedStorage/Pickman/Logic/Best")
 
 local Bests = {}
 Bests.WAIT = 10 -- seconds a Ready waits for the claim before the run starts on level 1
@@ -24,7 +24,7 @@ local function open(): DataStore?
 	return store
 end
 
-function Bests.start()
+function Bests.start(onAdmit: ((fn: (Player) -> ()) -> ())?)
 	local function claim(player: Player)
 		local s = open()
 		local start = 1
@@ -40,9 +40,15 @@ function Bests.start()
 			starts[player] = if ok then start else 1
 		end
 	end
-	Players.PlayerAdded:Connect(claim)
-	for _, player in Players:GetPlayers() do
-		task.spawn(claim, player)
+	if onAdmit ~= nil then
+		onAdmit(function(player: Player)
+			task.spawn(claim, player)
+		end)
+	else
+		Players.PlayerAdded:Connect(claim)
+		for _, player in Players:GetPlayers() do
+			task.spawn(claim, player)
+		end
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		starts[player] = nil

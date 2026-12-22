@@ -22,7 +22,7 @@ local TeleportService = game:GetService("TeleportService")
 
 local PaidPlay = require("@game/ReplicatedStorage/Arcade/Logic/PaidPlay")
 local Receipts = require("@game/ServerStorage/Arcade/Receipts")
-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
 local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
 local Wallet = require("@game/ServerStorage/Arcade/Wallet")
 
@@ -35,7 +35,7 @@ type Flight = { held: boolean, declined: boolean }
 
 -- the remote of that name under ReplicatedStorage.Remotes, made at run time (the place file's list stays)
 local function remote(name: string): RemoteEvent
-	local folder = ReplicatedStorage:WaitForChild("Remotes")
+	local folder = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
 	local found = folder:FindFirstChild(name)
 	if found then
 		return found :: RemoteEvent
@@ -57,7 +57,10 @@ local function inStudio(): boolean
 	return ok and studio == true
 end
 
-function Continues.start(session: (Player) -> Session.Session?): (Player, Session.Session) -> ()
+function Continues.start(
+	session: (Player) -> Session.Session?,
+	admitted: ((Player) -> boolean)?
+): (Player, Session.Session) -> ()
 	local continueRemote = remote("Continue")
 	local status = remote("PayStatus")
 
@@ -196,6 +199,9 @@ function Continues.start(session: (Player) -> Session.Session?): (Player, Sessio
 	end
 
 	continueRemote.OnServerEvent:Connect(function(player: Player, answer: any)
+		if admitted ~= nil and not admitted(player) then
+			return
+		end
 		local s = session(player)
 		local id = tostring(player.UserId)
 		if s == nil or not Session.offering(s, id) then
@@ -243,6 +249,9 @@ function Continues.start(session: (Player) -> Session.Session?): (Player, Sessio
 	Receipts.start({
 		granted = function(player: Player, name: string, kind: PaidPlay.Kind)
 			if name == Continues.TITLE and kind == "revive" then
+				if admitted ~= nil and not admitted(player) then
+					return
+				end
 				heard(player)
 			end
 		end,
@@ -251,6 +260,9 @@ function Continues.start(session: (Player) -> Session.Session?): (Player, Sessio
 		-- receipt (Roblox does not order the close and the receipt; a test confirm's grant follows at once)
 		closed = function(player: Player, name: string, kind: PaidPlay.Kind, bought: boolean)
 			if name ~= Continues.TITLE or kind ~= "revive" then
+				return
+			end
+			if admitted ~= nil and not admitted(player) then
 				return
 			end
 			local s = session(player)
@@ -274,6 +286,9 @@ function Continues.start(session: (Player) -> Session.Session?): (Player, Sessio
 	end)
 
 	return function(player: Player, s: Session.Session)
+		if admitted ~= nil and not admitted(player) then
+			return
+		end
 		if charged[player] then
 			return
 		end

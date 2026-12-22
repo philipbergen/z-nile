@@ -16,7 +16,6 @@ pickman/src/client/DangerHud.luau
 pickman/src/client/FlowView.luau
 pickman/src/client/GhostView.luau
 pickman/src/client/HudView.luau
-pickman/src/client/Main.client.luau
 pickman/src/client/MazeView.luau
 pickman/src/client/PelletView.luau
 pickman/src/client/Sticks.luau
@@ -25,7 +24,6 @@ pickman/src/lobby/client/Main.client.luau
 pickman/src/lobby/server/Boards.luau
 pickman/src/lobby/server/Main.server.luau
 pickman/src/lobby/server/Starts.luau
-pickman/src/server/Main.server.luau
 pickman/src/server/Ranks.luau
 pickman/src/server/Returns.luau
 pickman/src/server/Sessions.luau
