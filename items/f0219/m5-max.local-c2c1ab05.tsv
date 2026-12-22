@@ -4,3 +4,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-19 21:15	design-review-003	0	0	design-review	213745	gemini-4-neon-high	394.871	21.895	394.871		
 2026-12-19 21:17	prep lines; measure in dispatch row	2543	2	prep							tokens,wall,cpu,ai
 2026-12-19 21:18	dispatch z-design	0	0	prep	1975025	gemini-helium-high	2645.640	427.529	2645.640		
+2026-12-22 05:35	dispatch z-raft	0	0	prep		gemini-helium-high					tokens,wall,cpu,ai
