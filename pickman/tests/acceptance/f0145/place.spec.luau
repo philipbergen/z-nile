@@ -12,6 +12,7 @@
 -- c0650: the game place's entries (Main, or f0568's init modules), its client folder and its remotes are found where
 -- Pickman's layout keeps them (tests/lib/layout.luau); f0568's server entry hands Continues the host's admission too
 -- (f0568 R6), its client entry is checked with the client's adapters, and its Logic root is named among the needles.
+-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remotes (not both).
 local fs = require("@lune/fs")
 local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
@@ -100,8 +101,11 @@ return t.spec("f0145 the places and the documents", function(it)
 				t.expect(has(script.Source, `{PICKMAN.root}/Purchases`)).toBe(false)
 			end
 		end
-		t.expect(remoteNames(gamePlace, PICKMAN.remotes))
-			.toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
+		local names = table.concat(remoteNames(gamePlace, PICKMAN.remotes), ",")
+		t.expect(
+			names == "Intent,LobbyStatus,Ready,Snapshot,ToLobby"
+				or names == "Intent,PortalStatus,Ready,Snapshot,ToPortal"
+		).toBe(true)
 		t.expect(remoteNames(lobbyPlace, { "ReplicatedStorage", "Remotes" }))
 			.toEqual({ "StartGame", "Status" })
 	end)

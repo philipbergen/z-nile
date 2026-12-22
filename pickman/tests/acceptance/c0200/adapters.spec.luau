@@ -4,6 +4,7 @@
 -- and Returns sources from the built places on arcade's Travel.
 -- c0650: the game place's Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before
 -- and after f0568.
+-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute and remote matching the built game place.
 local Travel = require("@arcade/Logic/Travel")
 local fake = require("@tests/lib/fakeengine")
 local layout = require("@tests/lib/layout")
@@ -62,13 +63,28 @@ return t.spec("c0200 adapters on arcade Travel", function(it)
 		c.status("idle", true)
 		t.expect(c.find("Start").Text).toBe("START GAME")
 
-		local g = fake.server(gamePlace, { LobbyPlaceId = 4242 })
+		local sss = gamePlace:GetService("ServerScriptService")
+		local hasPortalAttr = sss:GetAttribute("PortalPlaceId") ~= nil
+		local hasLobbyAttr = sss:GetAttribute("LobbyPlaceId") ~= nil
+		assert(hasPortalAttr ~= hasLobbyAttr, "expected exactly one of LobbyPlaceId or PortalPlaceId")
+		local backAttr = if hasPortalAttr then "PortalPlaceId" else "LobbyPlaceId"
+		local gRemotes = gamePlace
+		for _, part in layout.get().remotes do
+			gRemotes = gRemotes and gRemotes:FindFirstChild(part)
+		end
+		assert(gRemotes, "no remotes folder in game place")
+		local hasPortalRem = gRemotes:FindFirstChild("ToPortal") ~= nil
+		local hasLobbyRem = gRemotes:FindFirstChild("ToLobby") ~= nil
+		assert(hasPortalRem ~= hasLobbyRem, "expected exactly one of ToLobby or ToPortal")
+		local toRemote = if hasPortalRem then "ToPortal" else "ToLobby"
+
+		local g = fake.server(gamePlace, { [backAttr] = 4242 })
 		local p2 = fake.player(43)
 		g.here(p2)
 		g.boot(sourceOf(gamePlace, layout.under(layout.get().server, "Returns")), function(): boolean
 			return true
 		end)
-		g.fire("ToLobby", p2)
+		g.fire(toRemote, p2)
 		t.expect(#g.engine.calls).toBe(1)
 		t.expect(g.engine.calls[1].destination).toBe(4242)
 	end)

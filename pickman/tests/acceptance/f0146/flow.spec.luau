@@ -4,6 +4,7 @@
 -- same button jumps, through Controls, which passes it on). Flow.CONTINUE_KEYS stays Return and KeypadEnter.
 -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
 -- every check is unchanged.
+-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remote matching the built game place.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
 local Pad = require("@logic/Pad")
@@ -14,6 +15,12 @@ local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
+local REMOTES: any = moved.find(gamePlace, { "ReplicatedStorage", "Remotes" })
+assert(REMOTES, "no remotes folder in the game place")
+local HAS_PORTAL = REMOTES:FindFirstChild("ToPortal") ~= nil
+local HAS_LOBBY = REMOTES:FindFirstChild("ToLobby") ~= nil
+assert(HAS_PORTAL ~= HAS_LOBBY, "expected exactly one of ToLobby or ToPortal")
+local TO_REMOTE = if HAS_PORTAL then "ToPortal" else "ToLobby"
 
 local function source(): string
 	local node: any = moved.find(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" })
@@ -30,7 +37,7 @@ end
 local function asked(c: fake.Client): number
 	local n = 0
 	for _, f in c.firedOn do
-		if f.remote == "ToLobby" then
+		if f.remote == TO_REMOTE then
 			n += 1
 		end
 	end

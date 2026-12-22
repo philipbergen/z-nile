@@ -66,6 +66,21 @@ end
 
 local function makeServerWorld()
 	local gamePlace = place.load()
+	local sss = gamePlace:GetService("ServerScriptService")
+	local hasPortalAttr = sss:GetAttribute("PortalPlaceId") ~= nil
+	local hasLobbyAttr = sss:GetAttribute("LobbyPlaceId") ~= nil
+	assert(hasPortalAttr ~= hasLobbyAttr, "expected exactly one of LobbyPlaceId or PortalPlaceId")
+	local backAttr = if hasPortalAttr then "PortalPlaceId" else "LobbyPlaceId"
+	local builtPickman = gamePlace:GetService("ReplicatedStorage"):FindFirstChild("Pickman")
+	local builtRemotes = builtPickman and builtPickman:FindFirstChild("Remotes")
+	assert(builtRemotes, "no Pickman.Remotes in built game place")
+	local hasPortalRem = builtRemotes:FindFirstChild("ToPortal") ~= nil
+		or builtRemotes:FindFirstChild("PortalStatus") ~= nil
+	local hasLobbyRem = builtRemotes:FindFirstChild("ToLobby") ~= nil
+		or builtRemotes:FindFirstChild("LobbyStatus") ~= nil
+	assert(hasPortalRem ~= hasLobbyRem, "expected exactly one return-remote pair")
+	local toRemote = if hasPortalRem then "ToPortal" else "ToLobby"
+	local statusRemote = if hasPortalRem then "PortalStatus" else "LobbyStatus"
 	local entryNode = gamePlace:GetService("ServerStorage"):FindFirstChild("Games")
 	entryNode = entryNode and entryNode:FindFirstChild("pickman")
 	t.expect(entryNode ~= nil and entryNode.ClassName).toBe("ModuleScript")
@@ -75,7 +90,7 @@ local function makeServerWorld()
 	pickmanFolder.Parent = rs
 	local remotes = node("Folder", "Remotes")
 	remotes.Parent = pickmanFolder
-	for _, rname in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
+	for _, rname in { "Ready", "Intent", "Snapshot", toRemote, statusRemote } do
 		local r = node("RemoteEvent", rname)
 		r.Parent = remotes
 	end
@@ -129,7 +144,7 @@ local function makeServerWorld()
 		},
 		ServerScriptService = {
 			GetAttribute = function(_: any, name: string): any
-				if name == "LobbyPlaceId" then
+				if name == backAttr then
 					return 555
 				end
 				return nil
@@ -387,6 +402,8 @@ local function makeServerWorld()
 		context = context,
 		admittedSet = admittedSet,
 		remotes = remotes,
+		toRemote = toRemote,
+		statusRemote = statusRemote,
 		rs = rs,
 		heartbeat = heartbeat,
 		initFailed = initFailed,
@@ -504,7 +521,7 @@ return t.spec("f0568 server entry module and admission", function(it)
 			w.remotes.Ready.OnServerEvent:fire(p2)
 			w.remotes.Intent.OnServerEvent:fire(p2, "Left")
 			w.remotes.Continue.OnServerEvent:fire(p2, "ask")
-			w.remotes.ToLobby.OnServerEvent:fire(p2)
+			w.remotes[w.toRemote].OnServerEvent:fire(p2)
 			w.initFailed:fire(p2, "Failure", "host send-back")
 			local hooks = w.receiptsHooks()
 			t.expect(hooks ~= nil and type(hooks.granted) == "function" and type(hooks.closed) == "function")
@@ -524,7 +541,7 @@ return t.spec("f0568 server entry module and admission", function(it)
 					p2Snaps += 1
 				end
 			end
-			for _, f in w.remotes.LobbyStatus.sent do
+			for _, f in w.remotes[w.statusRemote].sent do
 				if f.player == p2 then
 					p2Lobby += 1
 				end
@@ -600,7 +617,7 @@ return t.spec("f0568 server entry module and admission", function(it)
 			t.expect(#p1Snaps >= 1).toBe(true)
 			t.expect(p1Snaps[1].play.level).toBe(3)
 			local p1Lobby = 0
-			for _, f in w.remotes.LobbyStatus.sent do
+			for _, f in w.remotes[w.statusRemote].sent do
 				if f.player == p1 then
 					p1Lobby += 1
 				end

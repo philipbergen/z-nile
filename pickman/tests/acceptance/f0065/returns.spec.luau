@@ -3,6 +3,7 @@
 -- f0061's Travel rules. Its real source runs against the fake engine (@tests/lib/fakeengine) over the BUILT game
 -- place, with the real Travel; whether a run is over comes from the `isOver` it is started with.
 -- c0650: Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute and remotes matching the built game place.
 local fake = require("@tests/lib/fakeengine")
 local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
@@ -19,7 +20,24 @@ local function sourceOf(path: { string }): string
 	return node.Source
 end
 
-local SERVER = layout.under(layout.get().server, "Returns")
+local PICKMAN = layout.get()
+local SERVER = layout.under(PICKMAN.server, "Returns")
+local SSS = gamePlace:GetService("ServerScriptService")
+local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
+local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
+assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
+local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
+local REMOTES: any = gamePlace
+for _, name in PICKMAN.remotes do
+	REMOTES = REMOTES and REMOTES:FindFirstChild(name)
+end
+assert(REMOTES, "no remotes folder in the game place")
+local HAS_PORTAL_REM = REMOTES:FindFirstChild("ToPortal") ~= nil
+	or REMOTES:FindFirstChild("PortalStatus") ~= nil
+local HAS_LOBBY_REM = REMOTES:FindFirstChild("ToLobby") ~= nil or REMOTES:FindFirstChild("LobbyStatus") ~= nil
+assert(HAS_PORTAL_REM ~= HAS_LOBBY_REM, "expected exactly one return-remote pair")
+local TO_REMOTE = if HAS_PORTAL_REM then "ToPortal" else "ToLobby"
+local STATUS_REMOTE = if HAS_PORTAL_REM then "PortalStatus" else "LobbyStatus"
 
 local P1 = fake.player(1)
 local P2 = fake.player(2)
@@ -31,7 +49,7 @@ type World = { s: fake.Server, over: { [any]: boolean } }
 local function world(lobby: any): World
 	local attributes: { [string]: any } = {}
 	if lobby ~= nil then
-		attributes.LobbyPlaceId = lobby
+		attributes[BACK_ATTR] = lobby
 	end
 	local s = fake.server(gamePlace, attributes)
 	P1.Parent, P2.Parent = nil, nil
@@ -45,7 +63,7 @@ local function world(lobby: any): World
 end
 
 local function ask(w: World, player: any, ...: any)
-	w.s.fire("ToLobby", player, ...)
+	w.s.fire(TO_REMOTE, player, ...)
 end
 
 local function pairsOf(list: { { any } }): string
@@ -63,7 +81,7 @@ return t.spec("f0065 the way back to the lobby", function(it)
 			ask(w, P1)
 		end
 		t.expect(#w.s.engine.calls).toBe(0)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("")
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("")
 	end)
 
 	it(
@@ -78,7 +96,7 @@ return t.spec("f0065 the way back to the lobby", function(it)
 			t.expect(w.s.engine.calls[1].destination).toBe(4242)
 			t.expect(w.s.engine.calls[1].players).toEqual({ P1 })
 			t.expect(w.s.engine.calls[1].players[1]).toBe(P1)
-			t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true")
+			t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true")
 		end
 	)
 
@@ -118,13 +136,13 @@ return t.spec("f0065 the way back to the lobby", function(it)
 			ask(w, P1)
 			ask(w, P1)
 			t.expect(#w.s.engine.calls).toBe(0)
-			t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("idle/false")
+			t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("idle/false")
 		end
 		local w = world(nil)
 		w.over[P1] = true
 		ask(w, P1)
 		t.expect(#w.s.engine.calls).toBe(0)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("idle/false")
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("idle/false")
 	end)
 
 	it("every report goes on LobbyStatus and nothing on any other remote, through a whole trip", function()
@@ -137,9 +155,9 @@ return t.spec("f0065 the way back to the lobby", function(it)
 		ask(w, P1)
 		w.s.initFailed(P1)
 		w.s.tick(16)
-		t.expect(#w.s.reports("LobbyStatus", P1) >= 4).toBe(true)
+		t.expect(#w.s.reports(STATUS_REMOTE, P1) >= 4).toBe(true)
 		for _, f in w.s.sent do
-			t.expect(f.remote).toBe("LobbyStatus")
+			t.expect(f.remote).toBe(STATUS_REMOTE)
 		end
 	end)
 
@@ -157,14 +175,14 @@ return t.spec("f0065 the way back to the lobby", function(it)
 		w.s.engine.mode = "error"
 		ask(w, P1)
 		t.expect(#w.s.engine.calls).toBe(1)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true cooling/true")
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true cooling/true")
 		ask(w, P1)
 		t.expect(#w.s.engine.calls).toBe(1)
 		w.s.tick(2)
 		ask(w, P1)
 		t.expect(#w.s.engine.calls).toBe(1)
 		w.s.tick(1.5)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true cooling/true idle/true")
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true cooling/true idle/true")
 		w.s.engine.mode = "ok"
 		ask(w, P1)
 		t.expect(#w.s.engine.calls).toBe(2)
@@ -175,7 +193,7 @@ return t.spec("f0065 the way back to the lobby", function(it)
 		w.over[P1] = true
 		ask(w, P1)
 		w.s.initFailed(P1)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true cooling/true")
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true cooling/true")
 	end)
 
 	it("a trip nobody answers frees the player after 15 s", function()
@@ -183,19 +201,19 @@ return t.spec("f0065 the way back to the lobby", function(it)
 		w.over[P1] = true
 		ask(w, P1)
 		w.s.tick(14)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true")
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true")
 		w.s.tick(1.5)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true cooling/true")
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true cooling/true")
 	end)
 
 	it("a joining player is told the trip's state once", function()
 		local w = world(4242)
 		local p3 = fake.player(3)
 		w.s.join(p3)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", p3))).toBe("idle/true")
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, p3))).toBe("idle/true")
 		w.s.tick(1)
 		w.s.tick(1)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", p3))).toBe("idle/true")
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, p3))).toBe("idle/true")
 	end)
 
 	it("a player who leaves is forgotten and told nothing more; players are separate", function()
@@ -206,11 +224,11 @@ return t.spec("f0065 the way back to the lobby", function(it)
 		ask(w, P2)
 		t.expect(#w.s.engine.calls).toBe(2)
 		w.s.leave(P1)
-		local heard = #w.s.reports("LobbyStatus", P1)
+		local heard = #w.s.reports(STATUS_REMOTE, P1)
 		w.s.release(1, true)
 		w.s.tick(20)
-		t.expect(#w.s.reports("LobbyStatus", P1)).toBe(heard)
-		t.expect(pairsOf(w.s.reports("LobbyStatus", P2))).toBe("going/true")
+		t.expect(#w.s.reports(STATUS_REMOTE, P1)).toBe(heard)
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P2))).toBe("going/true")
 	end)
 
 	it("a player who leaves while a trip is under way and comes back may ask again at once", function()
@@ -257,7 +275,7 @@ return t.spec("f0065 the way back to the lobby", function(it)
 		ask(w, P1) -- t = 89: B is still in the engine
 		t.expect(#w.s.engine.calls).toBe(2)
 		w.s.tick(40) -- t = 129: B's own cap has passed
-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1)))
+		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1)))
 			.toBe("going/true cooling/true idle/true going/true cooling/true")
 	end)
 
@@ -269,12 +287,12 @@ return t.spec("f0065 the way back to the lobby", function(it)
 			w.s.join(p3)
 			w.s.leave(p3)
 			w.s.join(p3)
-			t.expect(pairsOf(w.s.reports("LobbyStatus", p3))).toBe("idle/true idle/true")
+			t.expect(pairsOf(w.s.reports(STATUS_REMOTE, p3))).toBe("idle/true idle/true")
 		end
 	)
 
 	it("the lobby's id is read from the attribute the built game place carries, 0 as checked in", function()
-		local attribute = gamePlace:GetService("ServerScriptService"):GetAttribute("LobbyPlaceId")
+		local attribute = SSS:GetAttribute(BACK_ATTR)
 		t.expect(attribute).toBe(0)
 		local w = world(nil)
 		w.over[P1] = true
@@ -285,6 +303,6 @@ return t.spec("f0065 the way back to the lobby", function(it)
 	it("no place id is written into the server's code", function()
 		local code = string.gsub(sourceOf(SERVER), "%-%-[^\n]*", "")
 		t.expect((string.find(code, "%d%d%d%d"))).toBe(nil)
-		t.expect(string.find(code, '"LobbyPlaceId"', 1, true) ~= nil).toBe(true)
+		t.expect(string.find(code, `"{BACK_ATTR}"`, 1, true) ~= nil).toBe(true)
 	end)
 end)

@@ -5,6 +5,7 @@
 -- nothing; at game over the results and the prompt show, a tap goes, a failure says try again, and after the
 -- cool-down a second tap goes.
 -- c0650: Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute and remotes matching the built game place.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
 local Maze = require("@logic/Maze")
@@ -15,6 +16,23 @@ local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
+local PICKMAN = layout.get()
+local SSS = gamePlace:GetService("ServerScriptService")
+local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
+local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
+assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
+local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
+local REMOTES: any = gamePlace
+for _, name in PICKMAN.remotes do
+	REMOTES = REMOTES and REMOTES:FindFirstChild(name)
+end
+assert(REMOTES, "no remotes folder in the game place")
+local HAS_PORTAL_REM = REMOTES:FindFirstChild("ToPortal") ~= nil
+	or REMOTES:FindFirstChild("PortalStatus") ~= nil
+local HAS_LOBBY_REM = REMOTES:FindFirstChild("ToLobby") ~= nil or REMOTES:FindFirstChild("LobbyStatus") ~= nil
+assert(HAS_PORTAL_REM ~= HAS_LOBBY_REM, "expected exactly one return-remote pair")
+local TO_REMOTE = if HAS_PORTAL_REM then "ToPortal" else "ToLobby"
+local STATUS_REMOTE = if HAS_PORTAL_REM then "PortalStatus" else "LobbyStatus"
 local SMALL = Maze.parse({ "######", "#o..P#", "######" }, "small")
 local PAUSES: Game.Config =
 	{ lives = 3, extraLifeScore = 10000, readyTicks = 3, dyingTicks = 4, levelClearTicks = 12, tickRate = 30 }
@@ -38,7 +56,7 @@ type Client = { session: Session.Session, server: fake.Server, player: any }
 
 -- the overlay the client draws now: this frame, and the server's latest LobbyStatus to this player
 local function overlay(c: Client): Flow.Overlay
-	local reports = c.server.reports("LobbyStatus", c.player)
+	local reports = c.server.reports(STATUS_REMOTE, c.player)
 	local last = reports[#reports]
 	local trip: Flow.Trip? = if last then { phase = last[1], configured = last[2] } else nil
 	return Flow.overlay(Session.frame(c.session, tostring(c.player.UserId)).play, PAUSES, trip)
@@ -47,7 +65,7 @@ end
 -- the client taps: it asks only when the overlay says a tap asks (FlowView's rule)
 local function tap(c: Client)
 	if overlay(c).tap then
-		c.server.fire("ToLobby", c.player)
+		c.server.fire(TO_REMOTE, c.player)
 	end
 end
 
@@ -56,7 +74,7 @@ local function boot(lobby: any): Client
 	local id = tostring(player.UserId)
 	local s = Session.new(SMALL, 3, RULES)
 	Session.join(s, id)
-	local server = fake.server(gamePlace, { LobbyPlaceId = lobby })
+	local server = fake.server(gamePlace, { [BACK_ATTR] = lobby })
 	server.join(player)
 	server.boot(returnsSource(), function(p: any): boolean
 		return Session.isOver(s, tostring(p.UserId))
@@ -88,7 +106,7 @@ return t.spec("f0065 from game over back to the lobby", function(it)
 		local c = boot(5555)
 		untilPhase(c, "playing")
 		-- a request in play does nothing, even sent by hand
-		c.server.fire("ToLobby", c.player)
+		c.server.fire(TO_REMOTE, c.player)
 		t.expect(#c.server.engine.calls).toBe(0)
 		t.expect(overlay(c).prompt).toBe(nil)
 
@@ -118,7 +136,7 @@ return t.spec("f0065 from game over back to the lobby", function(it)
 		t.expect(failed.prompt).toBe(Flow.PROMPT.cooling)
 		t.expect(failed.tap).toBe(false)
 		tap(c)
-		c.server.fire("ToLobby", c.player)
+		c.server.fire(TO_REMOTE, c.player)
 		t.expect(#c.server.engine.calls).toBe(1)
 
 		-- after the cool-down the prompt is back and a second tap goes
@@ -138,7 +156,7 @@ return t.spec("f0065 from game over back to the lobby", function(it)
 		local c = boot(0)
 		gameOver(c)
 		-- before any report the client offers the way back; the server's answer corrects it
-		c.server.fire("ToLobby", c.player)
+		c.server.fire(TO_REMOTE, c.player)
 		t.expect(#c.server.engine.calls).toBe(0)
 		local o = overlay(c)
 		t.expect(o.prompt).toBe(Flow.PROMPT.unset)

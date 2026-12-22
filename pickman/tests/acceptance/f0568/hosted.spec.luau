@@ -101,7 +101,9 @@ return t.spec("f0568 hosted E2E and standalone bootstrap", function(it)
 			pickmanFolder.Parent = rs
 			local remotes = node("Folder", "Remotes")
 			remotes.Parent = pickmanFolder
-			for _, rname in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
+			for _, rname in
+				{ "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus", "ToPortal", "PortalStatus" }
+			do
 				local r = node("RemoteEvent", rname)
 				r.Parent = remotes
 			end

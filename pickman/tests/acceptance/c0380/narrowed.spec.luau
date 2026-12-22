@@ -28,7 +28,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	},
 	{
 		path = "tests/acceptance/d0124/adapters.spec.luau",
-		sha = "aa45635c3c172ac9648f20114629080e127e0ed3cd841f38f4468db3b96db9cb",
+		sha = "259060afd11e48603f000ac2d2d3475df42b009cbad6ba79fd29e14a8658633b",
 		cuts = 2,
 	},
 	{
@@ -65,7 +65,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	{
 		path = "tests/acceptance/f0145/place.spec.luau",
 		-- c0202: architecture.md's Pay row and Lobby -> Pay are no longer pinned (paid play is the library's)
-		sha = "39b8b747a48d859585a2eb00f624eaa4583ddd459dbc4a04fa4eb8d02a73a877",
+		sha = "0cc8d04ca81b498fbe8a370ef7c54ede43c5d0eae51818285ba81dd4f7af6964",
 		cuts = 0,
 	},
 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
