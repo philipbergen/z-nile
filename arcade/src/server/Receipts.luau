@@ -24,11 +24,28 @@ Receipts.FOLDER = "ArcadePaidPlay" -- ReplicatedStorage folder made at start
 Receipts.REMOTE = "TestPurchase" -- its RemoteEvent: "open" to a client, "confirm" or "cancel" back
 
 type Pending = { name: string, kind: PaidPlay.Kind }
+type GrantedHandler = (player: any, name: string, kind: PaidPlay.Kind) -> ()
+type ClosedHandler = (player: any, name: string, kind: PaidPlay.Kind, bought: boolean) -> ()
 
 local started = false
-local on: Handlers = {}
+local onGranted: { GrantedHandler } = {}
+local onClosed: { ClosedHandler } = {}
 local remote: any = nil
 local pending: { [any]: Pending } = {}
+
+local function register(handlers: Handlers?)
+	if handlers == nil then
+		return
+	end
+	local g = handlers.granted
+	if g ~= nil and table.find(onGranted, g) == nil then
+		table.insert(onGranted, g)
+	end
+	local c = handlers.closed
+	if c ~= nil and table.find(onClosed, c) == nil then
+		table.insert(onClosed, c)
+	end
+end
 
 local function present(userId: any): any
 	if type(userId) ~= "number" then
@@ -38,16 +55,20 @@ local function present(userId: any): any
 end
 
 local function granted(player: any, name: string, kind: PaidPlay.Kind)
-	local fn = on.granted
-	if fn ~= nil and player.Parent ~= nil then
-		task.spawn(fn, player, name, kind)
+	for i = 1, #onGranted do
+		if player.Parent == nil then
+			return
+		end
+		task.spawn(onGranted[i], player, name, kind)
 	end
 end
 
 local function closed(player: any, name: string, kind: PaidPlay.Kind, bought: boolean)
-	local fn = on.closed
-	if fn ~= nil and player.Parent ~= nil then
-		task.spawn(fn, player, name, kind, bought)
+	for i = 1, #onClosed do
+		if player.Parent == nil then
+			return
+		end
+		task.spawn(onClosed[i], player, name, kind, bought)
 	end
 end
 
@@ -92,13 +113,15 @@ local function answer(player: any, what: any)
 	end
 end
 
--- Installs the purchases on this server, once: a second call does nothing and answers false.
+-- Installs the purchases on this server, once (returning true the first time, false after), and adds any
+-- granted/closed handlers passed on this or any later call (ignoring duplicates of the same function).
 function Receipts.start(handlers: Handlers?): boolean
 	if started then
+		register(handlers)
 		return false
 	end
 	started = true
-	on = handlers or {}
+	register(handlers)
 	local config = Wallet.config()
 	local folder = ReplicatedStorage:FindFirstChild(Receipts.FOLDER)
 	if folder == nil then
