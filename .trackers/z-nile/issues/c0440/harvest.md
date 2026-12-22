@@ -1,0 +1,4 @@
+- design-review-001 F1 (erred z-design): one-off: missed that split.go appends unquoted backslash-newline into the command word instead of eliding POSIX line continuations
+- design-review-001 F2 (erred z-design): one-off: extended split.go operator carry-over only across closing ')' and missed zsh closing '}' brace groups, plus wrote an unbalanced nested-subshell test string
+- design-review-001 F3 (erred zz-test, upstream z-design): one-off: c0440 check.sh used ${TMPDIR:-/tmp} and omitted lib/goenv.sh and GOFLAGS=-buildvcs=false
+- design-review-001 F4 (erred z-design): one-off: verdicts.json line citations were 0-based (42/99/100) instead of 1-based file line numbers (43/100/101)
