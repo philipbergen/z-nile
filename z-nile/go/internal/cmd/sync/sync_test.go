@@ -134,7 +134,7 @@ func TestMainCheckoutThatCannotFastForward(t *testing.T) {
 	s := newSite(t)
 	s.git(s.main, "commit", "-q", "--allow-empty", "-m", "of its own")
 	code, out, errOut, steps := s.run(s.main, nil)
-	if code != 1 || out != "" || !strings.HasPrefix(errOut, "tracker sync: git pull --quiet --ff-only: ") || len(steps) != 1 {
+	if code != 1 || out != "" || !strings.HasPrefix(errOut, "tracker sync: git merge --ff-only --quiet refs/remotes/origin/main: ") || len(steps) != 1 {
 		t.Errorf("exit %d %q %q, steps %q", code, out, errOut, steps)
 	}
 }
@@ -164,7 +164,7 @@ func TestNoOrigin(t *testing.T) {
 	s := newSite(t)
 	s.git(s.main, "remote", "remove", "origin")
 	code, _, errOut, _ := s.run(s.main, nil)
-	if code != 1 || !strings.HasPrefix(errOut, "tracker sync: git fetch --quiet origin main: ") {
+	if code != 1 || !strings.HasPrefix(errOut, "tracker sync: git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main: ") {
 		t.Errorf("exit %d %q", code, errOut)
 	}
 }

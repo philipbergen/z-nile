@@ -20,7 +20,7 @@ func waveB3Remote(t *testing.T) string {
 func TestWaveB3(t *testing.T) {
 	t.Parallel()
 	checkNative(t, setupWaveCRepo(t), []portedCall{
-		{[]string{"sync", "--fetch"}, 1, "tracker sync: git fetch --quiet origin main: "},
+		{[]string{"sync", "--fetch"}, 1, "tracker sync: git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main: "},
 		{[]string{"land"}, 1, "land is for capture worktrees"},
 		{[]string{"approve", "--help"}, 0, ""},
 		{[]string{"go-status", "extra"}, 1, "usage: ./zn go-status"},

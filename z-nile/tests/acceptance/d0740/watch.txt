@@ -1,0 +1,6 @@
+z-nile/go/cmd/zn/wave_b3_test.go
+z-nile/go/internal/cmd/done/done.go
+z-nile/go/internal/cmd/stateutil/stophelper.go
+z-nile/go/internal/cmd/sync/sync.go
+z-nile/go/internal/cmd/sync/sync_test.go
+z-nile/tests/lib/cachepaths.luau

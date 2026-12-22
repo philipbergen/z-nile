@@ -1,0 +1,5 @@
+raft: R0403
+main: cb66fbe14ddcebf425947d2d7daa2f0af53c42e0
+tree: 67f8e408e605d7ad50fda2fa74077ae6907b6dc33d210d4b262622a82809b8d7
+gate: affected
+when: 2026-12-22T16:48:37Z

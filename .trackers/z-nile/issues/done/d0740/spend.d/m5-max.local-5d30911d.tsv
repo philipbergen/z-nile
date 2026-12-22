@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-22 16:10	d0740: serialize main checkout fetch and ff-only merge	74	47	build							tokens,wall,cpu,ai
+2026-12-22 16:13	static	0	0	test			140.759	24.427		140.759	tokens,ai
+2026-12-22 16:13	d0740: update TestWaveB3 sync fetch prefix	1	1	build							tokens,wall,cpu,ai
+2026-12-22 16:18	static	0	0	test			203.749	12.370		203.749	tokens,ai
+2026-12-22 16:18	1 spec	0	0	test			13.651	4.377		13.651	tokens,ai
+2026-12-22 16:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-22 16:28	affected	0	0	test			527.878	21.966		527.878	tokens,ai
+2026-12-22 16:30	R0403: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-22 16:30	R0403: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-22 16:34	affected	0	0	test			15.335	6.657		15.335	tokens,ai
+2026-12-22 16:38	R0403: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-22 16:48	affected	0	0	test			505.401	20.704		505.401	tokens,ai
+2026-12-22 16:50	R0403: bind d0740	75	48	deliver	1519442	gemini-4-neon-xhigh					wall,cpu,ai

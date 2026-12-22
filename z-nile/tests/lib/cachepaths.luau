@@ -333,6 +333,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		["land an item's stage (.cache/plumbing/<id>/) on origin/main: merge-tree"] = "f0618: usage text naming the stage folder",
 		["stage <id> [--kind capture|prep|raft]         open (or reuse) an item's worktree-free stage, .cache/plumbing/<id>/"] = "f0618: usage text naming the stage folder",
 	},
+	["z-nile/go/internal/cmd/stateutil/stophelper.go"] = {
+		['cacheDir := filepath.Join(mainRoot, ".cache")'] = "d0740: the main checkout's folder itself before main-sync.lock is opened via proc.AcquireLock (checkLockParentDir refuses symlinks, O_NOFOLLOW exclusive flock)",
+	},
 	["z-nile/go/internal/cmd/staticcache/staticcache.go"] = {
 		['resolved = ".cache/globalTypes.d.luau"'] = "c0614: read-only SHA-256 hash of the downloaded globalTypes definitions; writes nothing",
 	},
