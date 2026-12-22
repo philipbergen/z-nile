@@ -510,3 +510,34 @@ func TestUnitsRiskAndSinceAreShapeChecked(t *testing.T) {
 		t.Errorf("dropped %v, want 2", got["dropped"])
 	}
 }
+
+// f0712: design_stage, has_questions, has_open_human and open_human are shape-checked, capped at 10, and omitted when absent.
+func TestUnitsDesignStageAndOpenHumanAreShapeChecked(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, "", 0)
+	twelve := `["q1","q2","q3","q4","q5","q6","q7","q8","q9","q10","q11","q12"]`
+	r.h.UnitsPath = writeUnits(t, `{"version":1,"at":1,"sig":"s","units":[
+ {"id":"c0001","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[],"design_stage":"ready","has_questions":true,"has_open_human":true,"open_human":`+twelve+`},
+ {"id":"c0002","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[],"design_stage":"bogus","open_human":{}},
+ {"id":"c0003","kind":"ticket","title":"t","project":"p","state":"done","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[]}]}`)
+	got := unitsOf(t, r)["facts"].(map[string]any)
+	us := got["units"].([]any)
+	a, b, c := us[0].(map[string]any), us[1].(map[string]any), us[2].(map[string]any)
+	if a["design_stage"] != "ready" || a["has_questions"] != true || a["has_open_human"] != true {
+		t.Fatalf("valid enriched unit: %+v", a)
+	}
+	oh, ok := a["open_human"].([]any)
+	if !ok || len(oh) != 10 || oh[0] != "q1" || oh[9] != "q10" {
+		t.Fatalf("open_human not capped to 10: %+v", a["open_human"])
+	}
+	for _, m := range []map[string]any{b, c} {
+		for _, k := range []string{"design_stage", "has_questions", "has_open_human", "open_human"} {
+			if _, has := m[k]; has {
+				t.Errorf("%s served for %v: %v", k, m["id"], m[k])
+			}
+		}
+	}
+	if got["dropped"] != float64(1) {
+		t.Errorf("dropped %v, want 1 (bogus design_stage)", got["dropped"])
+	}
+}

@@ -469,3 +469,50 @@ func TestFactsRefuseInvalidUTF8(t *testing.T) {
 		t.Errorf("a UTF-8 title: %s, %v", text, err)
 	}
 }
+
+func TestBuildUnitsDesignStageAndOpenHuman(t *testing.T) {
+	t.Parallel()
+	many := make([]string, 12)
+	for i := range many {
+		many[i] = "Open item " + string(rune('A'+i))
+	}
+	m := TrackerModel{
+		Issues: []IssueFact{
+			{ItemFact: ItemFact{ID: "c0001", State: "backlog", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}, DesignStage: "ready", Asks: true, OpenHuman: many}},
+			{ItemFact: ItemFact{ID: "c0002", State: "backlog", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}, DesignStage: "invalid", OpenHuman: []string{"  "}}},
+			{ItemFact: ItemFact{ID: "c0003", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}, DesignStage: "ready", Asks: true, OpenHuman: []string{"ignored on done"}}},
+		},
+	}
+	facts, err := BuildUnits(UnitsInput{At: 1, Model: m})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]UnitFact{}
+	for _, u := range facts.Units {
+		byID[u.ID] = u
+	}
+	u1 := byID["c0001"]
+	if u1.DesignStage != "ready" || !u1.HasQuestions || !u1.HasOpenHuman || len(u1.OpenHuman) != OpenHumanMax {
+		t.Fatalf("c0001 = %+v", u1)
+	}
+	u2 := byID["c0002"]
+	if u2.DesignStage != "" || u2.HasQuestions || u2.HasOpenHuman || len(u2.OpenHuman) != 0 {
+		t.Fatalf("c0002 should drop invalid design_stage and blank open_human: %+v", u2)
+	}
+	u3 := byID["c0003"]
+	if u3.DesignStage != "" || u3.HasQuestions || u3.HasOpenHuman || len(u3.OpenHuman) != 0 {
+		t.Fatalf("done unit c0003 should omit open-only fields: %+v", u3)
+	}
+
+	// InputsSig changes when DesignStage, Asks, or OpenHuman changes.
+	sig0 := InputsSig(m, "head", "", "")
+	m.Issues[0].DesignStage = "reviewed"
+	sig1 := InputsSig(m, "head", "", "")
+	m.Issues[0].Asks = false
+	sig2 := InputsSig(m, "head", "", "")
+	m.Issues[0].OpenHuman = []string{"Different ruling"}
+	sig3 := InputsSig(m, "head", "", "")
+	if sig0 == sig1 || sig1 == sig2 || sig2 == sig3 {
+		t.Errorf("InputsSig missed design_stage/asks/open_human change: %q %q %q %q", sig0, sig1, sig2, sig3)
+	}
+}

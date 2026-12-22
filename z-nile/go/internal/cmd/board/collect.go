@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/livefacts"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
+	"znile/internal/trackerfmt"
 )
 
 // collector turns what the reader read into the model, one part at a time.
@@ -711,11 +712,16 @@ func (m *Model) trackerModel(dropped []livefacts.Dropped) livefacts.TrackerModel
 		}
 	}
 	for _, i := range m.Issues {
+		var openHuman []string
+		if i.State != "done" {
+			openHuman = trackerfmt.OpenPending(i.Body)
+		}
 		out.Issues = append(out.Issues, livefacts.IssueFact{
 			ItemFact: livefacts.ItemFact{
 				ID: i.ID, Title: i.Title, Body: i.Body, Project: i.Project, State: i.State, Stage: i.Stage,
 				Tributary: i.Tributary, Themes: i.Themes, DependsOn: i.DependsOn, Holders: i.Holders,
-				Claimed: i.Claimed, ClaimedAt: i.ClaimedAt, Asks: i.Asks, InFlight: i.InFlight, Work: i.Work,
+				Claimed: i.Claimed, ClaimedAt: i.ClaimedAt, Asks: i.Asks, DesignStage: i.Design,
+				OpenHuman: openHuman, InFlight: i.InFlight, Work: i.Work,
 			},
 			Raft:   i.Raft,
 			Risk:   i.Risk,
@@ -724,11 +730,16 @@ func (m *Model) trackerModel(dropped []livefacts.Dropped) livefacts.TrackerModel
 		})
 	}
 	for _, r := range m.Rafts {
+		var openHuman []string
+		if r.State != "done" {
+			openHuman = trackerfmt.OpenPending(r.Body)
+		}
 		out.Rafts = append(out.Rafts, livefacts.RaftItemFact{
 			ItemFact: livefacts.ItemFact{
 				ID: r.ID, Title: r.Title, Body: r.Body, Project: r.Project, State: r.State, Stage: r.Stage,
 				Tributary: r.Tributary, Themes: r.Themes, DependsOn: r.DependsOn, Holders: r.Holders,
-				Claimed: r.Claimed, ClaimedAt: r.ClaimedAt, Asks: r.Asks, InFlight: r.InFlight, Work: r.Work,
+				Claimed: r.Claimed, ClaimedAt: r.ClaimedAt, Asks: r.Asks, DesignStage: r.Design,
+				OpenHuman: openHuman, InFlight: r.InFlight, Work: r.Work,
 			},
 			Issues:   r.Issues,
 			ActiveAt: r.ActiveAt,

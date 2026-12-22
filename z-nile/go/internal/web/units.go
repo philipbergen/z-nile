@@ -45,8 +45,12 @@ type unit struct {
 	To           string         `json:"to,omitempty"`
 	// f0588: the ticket's risk (a raft's: its riskiest member's) and when it entered its current state (UTC epoch seconds); each
 	// is left out when the engine does not know it
-	Risk  string   `json:"risk,omitempty"`
-	Since *float64 `json:"since,omitempty"`
+	Risk         string       `json:"risk,omitempty"`
+	Since        *float64     `json:"since,omitempty"`
+	DesignStage  string       `json:"design_stage,omitempty"`
+	HasQuestions bool         `json:"has_questions,omitempty"`
+	HasOpenHuman bool         `json:"has_open_human,omitempty"`
+	OpenHuman    list[string] `json:"open_human,omitempty"`
 }
 type unitFacts struct {
 	Version      int        `json:"version"`
@@ -69,11 +73,12 @@ const unitsAbsentWhy = "No units index has been written yet. It is written when 
 const unitsRefresh = "run ./zn board to write it again"
 
 var (
-	unitIDShape = regexp.MustCompile(`^(?:[cfd]|R)[0-9]{4}$`)
-	unitStates  = map[string]bool{"backlog": true, "active": true, "done": true, "closed": true, "retired": true, "withdrawn": true}
-	unitKinds   = map[string]bool{"ticket": true, "raft": true}
-	unitFates   = map[string]bool{"withdrawn": true, "removed": true, "renumbered": true}
-	unitRisks   = map[string]bool{"easy": true, "normal": true, "risky": true}
+	unitIDShape      = regexp.MustCompile(`^(?:[cfd]|R)[0-9]{4}$`)
+	unitStates       = map[string]bool{"backlog": true, "active": true, "done": true, "closed": true, "retired": true, "withdrawn": true}
+	unitKinds        = map[string]bool{"ticket": true, "raft": true}
+	unitFates        = map[string]bool{"withdrawn": true, "removed": true, "renumbered": true}
+	unitRisks        = map[string]bool{"easy": true, "normal": true, "risky": true}
+	unitDesignStages = map[string]bool{"draft": true, "reviewed": true, "ready": true}
 	// a tributary name as the engine writes it (tributaries.nameOk): lowercase words joined by hyphens
 	nameShape = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 )
@@ -175,6 +180,13 @@ func (h *Handler) readUnits() (unitsView, string) {
 		if u.Risk != "" && !unitRisks[u.Risk] {
 			u.Risk = ""
 			fs.Dropped++
+		}
+		if u.DesignStage != "" && !unitDesignStages[u.DesignStage] {
+			u.DesignStage = ""
+			fs.Dropped++
+		}
+		if len(u.OpenHuman) > 10 {
+			u.OpenHuman = u.OpenHuman[:10]
 		}
 		if u.Since != nil && *u.Since < 0 {
 			u.Since = nil

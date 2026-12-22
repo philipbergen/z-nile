@@ -42,6 +42,11 @@ func (a webIndexAdapter) ApprovalsJSON(ctx context.Context) ([]byte, string, boo
 	return a.idx.ApprovalsJSON(ctx)
 }
 
+// ItemJSON returns the pre-encoded /api/item/<id> payload and weak ETag from the hot tracker index.
+func (a webIndexAdapter) ItemJSON(ctx context.Context, id string) ([]byte, string, bool) {
+	return a.idx.ItemJSON(ctx, id)
+}
+
 // BusClaims returns active cross-host claims projected from the hot tracker index.
 func (a webIndexAdapter) BusClaims(ctx context.Context) []web.BusClaim {
 	src := a.idx.BusClaims(ctx)

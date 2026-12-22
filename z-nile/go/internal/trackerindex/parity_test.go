@@ -520,3 +520,224 @@ func TestDoneSinceParityAndWarmCache(t *testing.T) {
 		t.Fatalf("undated done issue c0003 got non-nil Since: %v", *snap.Items["c0003"].Since)
 	}
 }
+
+func TestUnitsDesignStageAndOpenHumanParity(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	env := gittest.Env(t)
+	tmp := t.TempDir()
+	origin := filepath.Join(tmp, "origin.git")
+	repo := filepath.Join(tmp, "repo")
+	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, tmp, env, "clone", "-q", origin, repo)
+
+	write := func(rel, body string) {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/tributaries.toml", "[[tributary]]\nname = \"ui\"\ntitle = \"UI\"\n")
+	write(".trackers/z-nile/issues/c0050/c0050.md", "---\nid: c0050\ntype: chore\ntitle: Open rulings and questions\nslug: open-rulings\ntributary: ui\ndesign: reviewed\ncreated: 2026-12-20\nstatus: new\n---\n\n# c0050\n\n## Problem\nNeeds ruling.\n\n## Open to the human\n- F1: Should retries back off exponentially?\n- JC1: What timeout should apply?\n- F2: Already ruled.\n  Ruled (user, 2026-12-20): keep default\n")
+	write(".trackers/z-nile/issues/c0050/questions.md", "# Questions\n\n1. Which default?\n")
+	write(".trackers/z-nile/issues/c0051/c0051.md", "---\nid: c0051\ntype: chore\ntitle: Ready design\nslug: ready-design\ntributary: ui\ndesign: ready\ncreated: 2026-12-20\nstatus: prepared\n---\n\n# c0051\n\n## Problem\nReady.\n")
+	write(".trackers/z-nile/issues/done/c0052/c0052.md", "---\nid: c0052\ntype: chore\ntitle: Done item\nslug: done-item\ntributary: ui\ndesign: ready\ncreated: 2026-12-20\nstatus: done\n---\n\n# c0052\n\n## Open to the human\n- Legacy unruled note\n")
+
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "seed design_stage and open_human items")
+	gittest.Run(t, repo, env, "push", "-q", "-u", "origin", "main")
+
+	idx := New(Config{RepoRoot: repo, Bus: &statebus.Bus{RepoRoot: repo, Remote: "origin", Env: env}, Env: env})
+	body, _, ok := idx.UnitsJSON(ctx)
+	if !ok {
+		t.Fatal("UnitsJSON returned ok=false")
+	}
+	var envJSON struct {
+		Facts struct {
+			Units []struct {
+				ID           string   `json:"id"`
+				DesignStage  string   `json:"design_stage"`
+				HasQuestions bool     `json:"has_questions"`
+				HasOpenHuman bool     `json:"has_open_human"`
+				OpenHuman    []string `json:"open_human"`
+			} `json:"units"`
+		} `json:"facts"`
+	}
+	if err := json.Unmarshal(body, &envJSON); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]struct {
+		DesignStage  string
+		HasQuestions bool
+		HasOpenHuman bool
+		OpenHuman    []string
+	}{}
+	for _, u := range envJSON.Facts.Units {
+		got[u.ID] = struct {
+			DesignStage  string
+			HasQuestions bool
+			HasOpenHuman bool
+			OpenHuman    []string
+		}{u.DesignStage, u.HasQuestions, u.HasOpenHuman, u.OpenHuman}
+	}
+	u50 := got["c0050"]
+	if u50.DesignStage != "reviewed" || !u50.HasQuestions || !u50.HasOpenHuman || len(u50.OpenHuman) != 2 {
+		t.Fatalf("c0050 = %+v", u50)
+	}
+	u51 := got["c0051"]
+	if u51.DesignStage != "ready" || u51.HasQuestions || u51.HasOpenHuman || len(u51.OpenHuman) != 0 {
+		t.Fatalf("c0051 = %+v", u51)
+	}
+	u52 := got["c0052"]
+	if u52.DesignStage != "" || u52.HasQuestions || u52.HasOpenHuman || len(u52.OpenHuman) != 0 {
+		t.Fatalf("done c0052 should omit open-only fields: %+v", u52)
+	}
+}
+
+func TestItemJSONReturnsUnclippedTabsData(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	env := gittest.Env(t)
+	tmp := t.TempDir()
+	origin := filepath.Join(tmp, "origin.git")
+	repo := filepath.Join(tmp, "repo")
+	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, tmp, env, "clone", "-q", origin, repo)
+
+	write := func(rel, body string) {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/tributaries.toml", "[[tributary]]\nname = \"ui\"\ntitle = \"UI\"\n")
+	write(".trackers/z-nile/issues/c0060/c0060.md", "---\nid: c0060\ntype: chore\ntitle: Full reader check\nslug: full-reader-check\ntributary: ui\ndesign: ready\ncreated: 2026-12-20\nstatus: prepared\n---\n\n# c0060\n\n## Problem\nFull unclipped problem.\n\n## Solution\nFull unclipped solution.\n\n## Design\n### Architecture\nDetailed architecture prose.\n\n## Acceptance criteria\n- AC1 passes.\n\n## Test plan\nRun check.sh.\n")
+	write(".trackers/z-nile/issues/c0060/check.sh", "#!/usr/bin/env bash\ncheck \"ac1\" true\n")
+	write(".trackers/z-nile/issues/c0060/acceptance/ac1.spec.luau", "describe('ac1', function() end)\n")
+	write(".trackers/z-nile/issues/c0060/idea-review-001.md", "# Idea review\n\nVerdict: pass\n")
+	write(".trackers/z-nile/issues/done/c0061/c0061.md", "---\nid: c0061\ntype: chore\ntitle: Done reader check\nslug: done-reader-check\ntributary: ui\ndesign: ready\ncreated: 2026-12-19\nstatus: done\n---\n\n# c0061\n\n## Problem\nDone problem text.\n\n## Solution\nDone solution text.\n")
+
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "seed item reader fixtures")
+	gittest.Run(t, repo, env, "push", "-q", "-u", "origin", "main")
+
+	idx := New(Config{RepoRoot: repo, Bus: &statebus.Bus{RepoRoot: repo, Remote: "origin", Env: env}, Env: env})
+	body, etag, ok := idx.ItemJSON(ctx, "c0060")
+	if !ok || etag == "" {
+		t.Fatalf("ItemJSON(c0060) failed: ok=%v etag=%q", ok, etag)
+	}
+	var env60 struct {
+		State string `json:"state"`
+		Item  struct {
+			ID       string `json:"id"`
+			Problem  string `json:"problem"`
+			Solution string `json:"solution"`
+			CheckSh  string `json:"check_sh"`
+			Design   []struct {
+				Heading string `json:"heading"`
+				Text    string `json:"text"`
+			} `json:"design"`
+			Extra []struct {
+				Heading string `json:"heading"`
+				Text    string `json:"text"`
+			} `json:"extra"`
+			Specs []struct {
+				Name string `json:"name"`
+				Text string `json:"text"`
+			} `json:"specs"`
+			Reviews []struct {
+				Name    string `json:"name"`
+				Verdict string `json:"verdict"`
+			} `json:"reviews"`
+		} `json:"item"`
+	}
+	if err := json.Unmarshal(body, &env60); err != nil {
+		t.Fatal(err)
+	}
+	if env60.State != "ok" || env60.Item.ID != "c0060" || !strings.Contains(env60.Item.CheckSh, `check "ac1" true`) {
+		t.Fatalf("unexpected c0060 item: %+v", env60)
+	}
+	if len(env60.Item.Design) == 0 || len(env60.Item.Extra) < 2 || len(env60.Item.Specs) != 1 || len(env60.Item.Reviews) != 1 {
+		t.Fatalf("missing sections/specs/reviews: design=%d extra=%d specs=%d reviews=%d", len(env60.Item.Design), len(env60.Item.Extra), len(env60.Item.Specs), len(env60.Item.Reviews))
+	}
+
+	// Done item parses DocText on demand too.
+	body61, _, ok61 := idx.ItemJSON(ctx, "c0061")
+	if !ok61 || !strings.Contains(string(body61), "Done problem text.") {
+		t.Fatalf("done item c0061 failed: ok=%v body=%s", ok61, string(body61))
+	}
+	// Invalid ID fails closed.
+	if _, _, okBad := idx.ItemJSON(ctx, "../bad"); okBad {
+		t.Fatal("invalid ID returned ok=true")
+	}
+}
+
+func TestItemJSONIncludesGoAndNodeSpecsExcludesWatch(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	env := gittest.Env(t)
+	tmp := t.TempDir()
+	origin := filepath.Join(tmp, "origin.git")
+	repo := filepath.Join(tmp, "repo")
+	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, tmp, env, "clone", "-q", origin, repo)
+
+	writeFile := func(rel, body string) {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeFile(".trackers/z-nile/tributaries.toml", "[[tributary]]\nname = \"ui\"\ntitle = \"UI\"\n")
+	writeFile(".trackers/z-nile/issues/f0070/f0070.md", "---\nid: f0070\ntype: feature\ntitle: Multi-lang specs\nslug: multi-lang-specs\ntributary: ui\ndesign: ready\ncreated: 2026-12-21\nstatus: prepared\n---\n\n# f0070\n\n## Problem\n- Test specs.\n")
+	writeFile(".trackers/z-nile/issues/f0070/acceptance/api_test.go", "package web_test\nfunc TestAPI() {}\n")
+	writeFile(".trackers/z-nile/issues/f0070/acceptance/ui.test.mjs", "import test from 'node:test';\n")
+	writeFile(".trackers/z-nile/issues/f0070/acceptance/watch.txt", "z-nile/app/live.js\n")
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-q", "-m", "seed f0070")
+	gittest.Run(t, repo, env, "push", "-q", "origin", "main")
+
+	idx := New(Config{RepoRoot: repo})
+	body, _, ok := idx.ItemJSON(ctx, "f0070")
+	if !ok {
+		t.Fatal("ItemJSON(f0070) returned ok=false")
+	}
+	var out struct {
+		Item struct {
+			Specs []struct {
+				Name string `json:"name"`
+			} `json:"specs"`
+		} `json:"item"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(out.Item.Specs))
+	for _, s := range out.Item.Specs {
+		got = append(got, s.Name)
+	}
+	if len(got) != 2 || got[0] != "api_test.go" || got[1] != "ui.test.mjs" {
+		t.Fatalf("ItemJSON(f0070) specs = %v, want [api_test.go ui.test.mjs] (excluding watch.txt)", got)
+	}
+	snap, _, err := idx.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Items["f0070"].AcceptanceSpecs) != 0 {
+		t.Fatalf("AcceptanceSpecs (approval-hash parity) unexpectedly includes non-.spec.luau files: %v", snap.Items["f0070"].AcceptanceSpecs)
+	}
+}

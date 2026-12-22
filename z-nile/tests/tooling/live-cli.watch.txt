@@ -865,6 +865,7 @@ z-nile/go/internal/trackerfmt/sections.go
 z-nile/go/internal/trackerfmt/spend.go
 z-nile/go/internal/trackerindex/f0714_review_test.go
 z-nile/go/internal/trackerindex/index.go
+z-nile/go/internal/trackerindex/itemview.go
 z-nile/go/internal/trackerindex/parity_test.go
 z-nile/go/internal/trackerindex/parse.go
 z-nile/go/internal/trackerindex/query.go
@@ -904,6 +905,7 @@ z-nile/go/internal/web/approvals.go
 z-nile/go/internal/web/approvals_scoped_test.go
 z-nile/go/internal/web/approvals_test.go
 z-nile/go/internal/web/etag.go
+z-nile/go/internal/web/item.go
 z-nile/go/internal/web/limit.go
 z-nile/go/internal/web/limits_test.go
 z-nile/go/internal/web/page.go

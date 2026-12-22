@@ -27,6 +27,8 @@ const (
 	SubjectCap = 300
 	// WithdrawnMax is the most withdrawn stubs carried; the file says how many more there were.
 	WithdrawnMax = 5000
+	// OpenHumanMax is the most unresolved Open-to-the-human items carried per unit.
+	OpenHumanMax = 10
 )
 
 // SizedPart is a clipped Design part with its full size in bytes.
@@ -40,18 +42,22 @@ type Withdrawn = trackerfmt.Withdrawn
 
 // UnitFact is one document of the tracker: an open unit also carries a preview, a withdrawn stub how it went.
 type UnitFact struct {
-	ID        string   `json:"id"`
-	Kind      string   `json:"kind"` // "ticket" or "raft"
-	Title     string   `json:"title"`
-	Project   string   `json:"project"`
-	State     string   `json:"state"` // backlog, active, done, closed, retired or withdrawn
-	Tributary string   `json:"tributary"`
-	Themes    []string `json:"themes"`
-	Raft      string   `json:"raft"`
-	Members   []string `json:"members"`
-	DependsOn []string `json:"depends_on"`
-	Risk      string   `json:"risk,omitempty"`
-	Since     *float64 `json:"since,omitempty"`
+	ID           string   `json:"id"`
+	Kind         string   `json:"kind"` // "ticket" or "raft"
+	Title        string   `json:"title"`
+	Project      string   `json:"project"`
+	State        string   `json:"state"` // backlog, active, done, closed, retired or withdrawn
+	Tributary    string   `json:"tributary"`
+	Themes       []string `json:"themes"`
+	Raft         string   `json:"raft"`
+	Members      []string `json:"members"`
+	DependsOn    []string `json:"depends_on"`
+	Risk         string   `json:"risk,omitempty"`
+	Since        *float64 `json:"since,omitempty"`
+	DesignStage  string   `json:"design_stage,omitempty"`
+	HasQuestions bool     `json:"has_questions,omitempty"`
+	HasOpenHuman bool     `json:"has_open_human,omitempty"`
+	OpenHuman    []string `json:"open_human,omitempty"`
 	*UnitPreview
 	*Withdrawn
 }
@@ -108,6 +114,34 @@ func previewOf(body string, templates map[string]bool) *UnitPreview {
 	return &p
 }
 
+func validDesignStage(s string) string {
+	switch s {
+	case "draft", "reviewed", "ready":
+		return s
+	default:
+		return ""
+	}
+}
+
+func clipOpenHuman(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	n := min(len(in), OpenHumanMax)
+	out := make([]string, 0, n)
+	for _, s := range in[:n] {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		out = append(out, ClipAt(s, UnitsTitleCap))
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 func unitOf(i ItemFact, kind string, templates map[string]bool) UnitFact {
 	u := UnitFact{
 		ID:        i.ID,
@@ -122,6 +156,12 @@ func unitOf(i ItemFact, kind string, templates map[string]bool) UnitFact {
 	}
 	if i.State == "backlog" || i.State == "active" {
 		u.UnitPreview = previewOf(i.Body, templates)
+		u.DesignStage = validDesignStage(i.DesignStage)
+		u.HasQuestions = i.Asks
+		if oh := clipOpenHuman(i.OpenHuman); len(oh) > 0 {
+			u.HasOpenHuman = true
+			u.OpenHuman = oh
+		}
 	}
 	return u
 }
@@ -235,7 +275,7 @@ func InputsSig(m TrackerModel, deletionHead, templatesText, mapText string) stri
 	hash := func(s string) string { return fsx.SHA256Bytes([]byte(s)) }
 	item := func(i ItemFact, between []string, extra ...string) string {
 		fields := append([]string{i.ID, i.State, i.Title, i.Project, i.Tributary, strings.Join(i.Themes, ",")}, between...)
-		fields = append(fields, strings.Join(i.DependsOn, ","))
+		fields = append(fields, strings.Join(i.DependsOn, ","), i.DesignStage, strconv.FormatBool(i.Asks), strings.Join(i.OpenHuman, ","))
 		fields = append(fields, extra...)
 		return strings.Join(append(fields, hash(i.Body)), "\x02")
 	}
