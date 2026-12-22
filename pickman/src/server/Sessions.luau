@@ -7,8 +7,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
+local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
 
 export type Runs = {
 	ready: (s: Session.Session, player: Player) -> (), -- a session was made on Ready
@@ -50,8 +50,8 @@ function Sessions.isOver(player: Player): boolean
 	return s ~= nil and Session.isOver(s, tostring(player.UserId))
 end
 
-function Sessions.start(runs: Runs?)
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+function Sessions.start(runs: Runs?, admitted: ((Player) -> boolean)?)
+	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
 	local ready = remotes:WaitForChild("Ready") :: RemoteEvent
 	local intent = remotes:WaitForChild("Intent") :: RemoteEvent
 	local snapshot = remotes:WaitForChild("Snapshot") :: RemoteEvent
@@ -61,10 +61,17 @@ function Sessions.start(runs: Runs?)
 
 	-- the client is listening for snapshots once it signals Ready; a repeat signal is ignored
 	ready.OnServerEvent:Connect(function(player: Player)
+		if admitted ~= nil and not admitted(player) then
+			return
+		end
 		if sessions[player] == nil then
 			local start = if startOf then startOf(player) else nil
-			if sessions[player] ~= nil or player.Parent == nil then
-				return -- a repeat Ready made it while this one waited, or the player left
+			if
+				sessions[player] ~= nil
+				or player.Parent == nil
+				or (admitted ~= nil and not admitted(player))
+			then
+				return -- a repeat Ready made it while this one waited, the player left, or admission was lost
 			end
 			local s = Session.new(Maze.layout(Maze.DEFAULT), player.UserId, Session.GAME_CONFIG)
 			Session.join(s, tostring(player.UserId), start)
@@ -79,6 +86,9 @@ function Sessions.start(runs: Runs?)
 	end)
 
 	intent.OnServerEvent:Connect(function(player: Player, raw: any)
+		if admitted ~= nil and not admitted(player) then
+			return
+		end
 		local s = sessions[player]
 		if s then
 			Session.submit(s, tostring(player.UserId), raw)

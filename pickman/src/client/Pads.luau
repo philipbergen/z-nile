@@ -5,7 +5,7 @@
 -- (design review 002 F3: LastInputType is not relied on). Buttons need no tracking: any controller's act.
 local UserInputService = game:GetService("UserInputService")
 
-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
+local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
 
 local Pads = {}
 

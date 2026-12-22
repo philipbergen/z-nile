@@ -34,6 +34,8 @@ Travel is the arcade library's (`arcade/architecture.md`, Travel and Places, f01
 
 Hiscores is the arcade library's (`arcade/architecture.md`, f0197), since c0198: Pickman's server adapters (`Submits`, `Ranks`, `lobby/server/Boards`) require `@game/ReplicatedStorage/Arcade/Logic/Hiscores`, `@game/ReplicatedStorage/Arcade/HiscoreGames` and `@game/ServerStorage/Arcade/Boards` (`Boards.open(HiscoreGames.pickman.prefix)`, prefix `""`, keeping `Hiscores`, `HiscoreEntries` and `HiscoreTop`); no feature here requires it.
 
+Shared game place mounting (`f0568`): Pickman mounts under `ReplicatedStorage.Pickman` (with `ReplicatedStorage.Pickman.Remotes`), `ServerStorage.Games.pickman` (`src/server/init.luau`), and `ReplicatedStorage.Games.pickman` (`src/client/init.luau`) in both `pickman/default.project.json` (with standalone `src/bootstrap/{server,client}/Main.*.luau`) and `portal/games.project.json`. Cross-project exception (`Decided with the user, 2026-12-17`): `f0568` wires the 3 `portal/` files (`portal/games.project.json`, `portal/src/games/server/Main.server.luau`, `portal/src/games/client/Main.client.luau`) alongside its `pickman/` changes.
+
 ## Allowed dependencies
 
 One `Consumer -> Provider` per line.

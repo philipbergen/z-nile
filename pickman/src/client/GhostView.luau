@@ -3,8 +3,8 @@
 -- It draws what the snapshots say; every decision about a ghost was made on the server.
 local RunService = game:GetService("RunService")
 
-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
+local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
+local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
 local EYE = Color3.fromRGB(255, 255, 255)
 local PUPIL = Color3.fromRGB(33, 33, 255)

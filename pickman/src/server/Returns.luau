@@ -13,8 +13,12 @@ local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
 
 local Returns = {}
 
-function Returns.start(isOver: (Player) -> boolean)
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+function Returns.start(
+	isOver: (Player) -> boolean,
+	admitted: ((Player) -> boolean)?,
+	onAdmit: ((fn: (Player) -> ()) -> ())?
+)
+	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
 	local toLobby = remotes:WaitForChild("ToLobby") :: RemoteEvent
 	local status = remotes:WaitForChild("LobbyStatus") :: RemoteEvent
 
@@ -40,6 +44,9 @@ function Returns.start(isOver: (Player) -> boolean)
 
 	-- only the sender, only once its run is over; anything the client sends is ignored
 	toLobby.OnServerEvent:Connect(function(player: Player)
+		if admitted ~= nil and not admitted(player) then
+			return
+		end
 		if not isOver(player) then
 			return
 		end
@@ -62,13 +69,22 @@ function Returns.start(isOver: (Player) -> boolean)
 	end)
 
 	TeleportService.TeleportInitFailed:Connect(function(player: Player)
+		if admitted ~= nil and not admitted(player) then
+			return
+		end
 		Travel.failed(travel, tostring(player.UserId), os.clock())
 		sync(player)
 	end)
 
-	Players.PlayerAdded:Connect(function(player: Player)
-		push(player, "idle")
-	end)
+	if onAdmit ~= nil then
+		onAdmit(function(player: Player)
+			push(player, "idle")
+		end)
+	else
+		Players.PlayerAdded:Connect(function(player: Player)
+			push(player, "idle")
+		end)
+	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		Travel.left(travel, tostring(player.UserId))
 		shown[player] = nil
@@ -81,7 +97,9 @@ function Returns.start(isOver: (Player) -> boolean)
 		if now - last >= 1 then
 			last = now
 			for _, player in Players:GetPlayers() do
-				push(player, Travel.status(travel, tostring(player.UserId), now))
+				if admitted == nil or admitted(player) then
+					push(player, Travel.status(travel, tostring(player.UserId), now))
+				end
 			end
 		end
 	end)

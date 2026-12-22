@@ -3,13 +3,13 @@
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local Awareness = require("@game/ReplicatedStorage/Shared/Logic/Awareness")
-local Boost = require("@game/ReplicatedStorage/Shared/Logic/Boost")
-local Hop = require("@game/ReplicatedStorage/Shared/Logic/Hop")
-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
+local Awareness = require("@game/ReplicatedStorage/Pickman/Logic/Awareness")
+local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
+local Hop = require("@game/ReplicatedStorage/Pickman/Logic/Hop")
+local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
+local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
+local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
+local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
 local Camera = {}
 

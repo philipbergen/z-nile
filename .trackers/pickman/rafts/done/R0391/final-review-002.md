@@ -1,0 +1,19 @@
+# Review 002: R0391 (final mode)
+Inputs: 25cb7076bf1122d1bd43a75aaec3f40e2c4f85c3 (HEAD 8ba9a4eec4861b2d7c84c8b1fb7ee36431524d57; base origin/main f3180aaa0a4e4e2a26845dec415d2dd27eb2df36; diff since round 1 commit cbdea7a5ab2c612f2b19c1b0c8f9fc1d8660d5ad); .trackers/pickman/rafts/active/R0391/{R0391.md,final-review-001.md,final-refute-001.md,harvest.md,trace-001.md}; .trackers/pickman/issues/active/f0568/{f0568.md,refute-001.md,review-002.md}; `git diff cbdea7a5ab2c612f2b19c1b0c8f9fc1d8660d5ad..HEAD`; all 93 `*watch.txt` files modified in `git diff origin/main...HEAD`.
+
+Round 2 checks the resolution of `final-review-001.md` F1 and verifies nothing new was introduced in the touched lines:
+- `final-review-001.md` F1 (`final-refute-001.md`): **closed**. Verified in `git diff cbdea7a5ab2c612f2b19c1b0c8f9fc1d8660d5ad..HEAD` that `pickman/src/server/init.luau` was added to `pickman/tests/acceptance/f0013/watch.txt` and `pickman/src/client/init.luau` was added to all 12 of `pickman/tests/acceptance/{f0014,f0019,f0028,f0029,f0030,f0031,f0032,f0033,f0100,f0101,f0104,f0109}/watch.txt`, all in strictly ASCII-sorted, unique, blank-free order, with no source code, spec, or sequestered file edits introduced. The Verification log in `.trackers/pickman/issues/active/f0568/f0568.md:297` records the fix and observed verification outputs, and `.trackers/pickman/rafts/active/R0391/harvest.md` records the finding and lesson cleanly.
+- Full watch-file & selector verification: audited all 93 modified `*watch.txt` files across `git diff origin/main...HEAD` for strict ASCII sorting, uniqueness, non-blank lines, and any remaining dropped `Main.{server,client}.luau` watch entries whose specs inspect `pickman/src/{server,client}/init.luau` — zero remaining regressed specs found. Verified `./zn watch-check` exits 0, `./zn affected pickman/src/server/init.luau` selects `pickman/tests/acceptance/f0013/place.spec.luau`, and `./zn affected pickman/src/client/init.luau` selects all 12 listed client acceptance specs (`f0014/place.spec.luau`, `f0019/place.spec.luau`, `f0028/place.spec.luau`, `f0029/place.spec.luau`, `f0030/place.spec.luau`, `f0031/place.spec.luau`, `f0032/adapters.spec.luau`, `f0033/adapters.spec.luau`, `f0100/place.spec.luau`, `f0101/place.spec.luau`, `f0104/place.spec.luau`, `f0109/place.spec.luau`).
+- Trace: filled `/Users/philipbergen/code/pickman/.cache/dispatch/R0391/zz-review-final-R0391-2/trace.md` from `./zn trace R0391` (`Commit: 25cb7076bf1122d1bd43a75aaec3f40e2c4f85c3`), checked every cited file and line number against `HEAD` (updating `f0568:AC5` to cite `pickman/tests/inputs.tsv:102`), and verified `./zn trace R0391 --check --file /Users/philipbergen/code/pickman/.cache/dispatch/R0391/zz-review-final-R0391-2/trace.md` (`ok: R0391`).
+- Sequestration & uncached gates on `HEAD`:
+  - `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**' '.trackers/**/check.sh' '.trackers/**/acceptance/**'` lists only `A .trackers/pickman/issues/active/f0568/acceptance/watch.txt`; `git diff --name-status origin/main...HEAD -- '*/tests/acceptance/**/*.spec.luau'` is empty.
+  - `ZN_PROOF_CACHE=off ZN_SPEC_CACHE=off ./zn check f0568`: `6/6 criteria passed` (AC1–AC6).
+  - `./zn promote-check R0391`: `12 passed, 0 failed, 1 spec files`, `promote-check OK`.
+  - `ZN_PROOF_CACHE=off z-nile/check.sh --affected`: `GATE PASSED (affected)` in `60.1s` (`stylua`, `selene` 0 errors/0 warnings, `skills --check`, `doctor --parity`, `gofmt`, `go vet`, `go test`, `go build`, `pickman` 2059/2059 in 305 files, `arcade` 20/20, `portal` 152/152, `snake` 14/14, `invaders` 14/14, `asteroids` 14/14).
+
+No findings remain.
+
+## Judged criteria (final mode)
+none
+
+Verdict: approve

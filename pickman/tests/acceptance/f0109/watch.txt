@@ -1,3 +1,4 @@
+pickman/src/client/init.luau
 pickman/src/shared/Logic/Maze/init.luau
 pickman/src/shared/Logic/Session/init.luau
 pickman/src/shared/Logic/View/init.luau

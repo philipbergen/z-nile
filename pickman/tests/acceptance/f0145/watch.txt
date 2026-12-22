@@ -1,14 +1,14 @@
-pickman/src/client/Main.client.luau
 pickman/src/client/OfferView.luau
+pickman/src/client/init.luau
 pickman/src/lobby/client/Main.client.luau
 pickman/src/lobby/client/PayView.luau
 pickman/src/lobby/server/Main.server.luau
 pickman/src/lobby/server/Paid.luau
 pickman/src/lobby/server/Starts.luau
 pickman/src/server/Continues.luau
-pickman/src/server/Main.server.luau
 pickman/src/server/Sessions.luau
 pickman/src/server/Submits.luau
+pickman/src/server/init.luau
 pickman/src/shared/Logic/Flow/init.luau
 pickman/src/shared/Logic/Game/init.luau
 pickman/src/shared/Logic/Lobby/init.luau

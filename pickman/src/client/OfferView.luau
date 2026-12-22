@@ -10,7 +10,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Flow = require("@game/ReplicatedStorage/Shared/Logic/Flow")
+local Flow = require("@game/ReplicatedStorage/Pickman/Logic/Flow")
 local TestPurchase = require("@game/ReplicatedStorage/Arcade/TestPurchase")
 
 local OfferView = {}
@@ -97,7 +97,7 @@ function OfferView.start()
 
 	-- the remotes are made by the server at run time: wait for them without holding the client's boot
 	task.spawn(function()
-		local remotes = ReplicatedStorage:WaitForChild("Remotes")
+		local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
 		ask = remotes:WaitForChild("Continue") :: RemoteEvent
 		local status = remotes:WaitForChild("PayStatus") :: RemoteEvent
 		status.OnClientEvent:Connect(function(mode: any, said: any)

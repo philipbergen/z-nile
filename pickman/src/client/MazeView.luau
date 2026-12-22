@@ -1,8 +1,8 @@
 --!strict
 -- Client adapter: builds the maze as anchored, non-colliding parts from View's geometry. Every wall colour is View's
 -- (View.wallColor, f0109): the level-clear flash, the edible green, and the gold of a wall that can be picked (f0126).
-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
+local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
+local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
 
 local DOOR = Color3.fromRGB(255, 184, 255)
 local FLOOR = Color3.fromRGB(0, 0, 0)

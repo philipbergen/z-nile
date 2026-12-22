@@ -1,4 +1,3 @@
-pickman/src/client/Main.client.luau
 pickman/src/client/RevivesView.luau
 pickman/src/lobby/client/PayView.luau
 pickman/src/server/Submits.luau

@@ -3,7 +3,7 @@ pickman/scripts/cicd.luau
 pickman/scripts/deploy-beta.luau
 pickman/scripts/lib/beta.luau
 pickman/scripts/runtime-test.luau
-pickman/src/client/Main.client.luau
+pickman/src/client/init.luau
 pickman/tests/lib/fakeengine.luau
 pickman/tests/lib/layout.luau
 pickman/tests/lib/place.luau

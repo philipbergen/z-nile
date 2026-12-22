@@ -1,8 +1,8 @@
 pickman/src/client/Camera.luau
 pickman/src/client/Controls.luau
 pickman/src/client/HudView.luau
-pickman/src/client/Main.client.luau
 pickman/src/client/Sticks.luau
+pickman/src/client/init.luau
 pickman/src/shared/Logic/Boost/init.luau
 pickman/src/shared/Logic/Hud/init.luau
 pickman/src/shared/Logic/Pad/init.luau

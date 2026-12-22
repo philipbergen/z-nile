@@ -3,8 +3,8 @@
 -- decides the text (`Flow.revivesLine`, nil outside the game over); this only draws it.
 local Players = game:GetService("Players")
 
-local Flow = require("@game/ReplicatedStorage/Shared/Logic/Flow")
-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+local Flow = require("@game/ReplicatedStorage/Pickman/Logic/Flow")
+local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
 
 local YELLOW = Color3.fromRGB(255, 255, 0)
 
