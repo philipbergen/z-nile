@@ -877,79 +877,6 @@ index 386d26b3e..8ec2febd8 100644
  		t.expect(has(text, 'local dir = string.match(source, "^(.*)/[^/]+$") or root')).toBe(true)
  		t.expect(has(text, "pcall(Beta.project, fs.readFile(source), dir, target.attributes)")).toBe(true)
  	end)
-diff --git a/z-nile/tests/acceptance/c0120/docs.spec.luau b/z-nile/tests/acceptance/c0120/docs.spec.luau
-index 459da8c21..760196b06 100644
---- a/z-nile/tests/acceptance/c0120/docs.spec.luau
-+++ b/z-nile/tests/acceptance/c0120/docs.spec.luau
-@@ -161,7 +161,8 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
- 			"In `pickman/` (the game's home: its Rojo projects are there), `rojo serve`",
- 			"SETUP.md"
- 		)
--		at(read("SETUP.md"), "run `lune run scripts/deploy-beta` in `pickman/`", "SETUP.md")
-+		-- c0210 override: the deploy scripts moved to portal/scripts, so SETUP.md runs deploy-beta in portal/ (was pickman/)
-+		at(read("SETUP.md"), "run `lune run scripts/deploy-beta` in `portal/`", "SETUP.md")
- 	end)
- 
- 	it("the templates run from any home and name the project's architecture map", function()
-diff --git a/z-nile/tests/acceptance/c0120/layout.spec.luau b/z-nile/tests/acceptance/c0120/layout.spec.luau
-index 5dbf8e8aa..75dae822b 100644
---- a/z-nile/tests/acceptance/c0120/layout.spec.luau
-+++ b/z-nile/tests/acceptance/c0120/layout.spec.luau
-@@ -31,10 +31,21 @@ local PICKMAN = {
- 	"tests/lib/sim.luau",
- 	"tests/lib/fakeengine.luau",
- 	"tests/meta/architecture.spec.luau",
--	"scripts/deploy-beta.luau",
--	"scripts/runtime-test.luau",
--	"scripts/lib/beta.luau",
--	"scripts/lib/opencloud.luau",
-+	-- c0210 override: the four deploy scripts (deploy-beta, runtime-test, lib/beta, lib/opencloud) were pinned here; c0210
-+	-- moved them on to portal/scripts (see PORTAL_SCRIPTS)
-+}
-+-- c0210 override: scripts that left pickman's home for portal/scripts (the experience's deploy home); each is also gone
-+-- from the root and from pickman/scripts
-+local PORTAL_SCRIPTS = {
-+	"deploy-beta.luau",
-+	"runtime-test.luau",
-+	"cicd.luau",
-+	"lib/beta.luau",
-+	"lib/opencloud.luau",
-+	"lib/cicdconfig.luau",
-+	"lib/lease.luau",
-+	"lib/leasefile.luau",
-+	"lib/experience.luau",
- }
- -- old place -> z-nile/<old place>: the tooling's specs, runner, harness and fixtures
- local ZNILE = {
-@@ -109,6 +120,18 @@ return t.spec("c0120 every project's files live in its home", function(it)
- 				end
- 			end
- 		end
-+		-- c0210 override: the deploy scripts are tracked in portal/scripts, and gone from the root and pickman/scripts
-+		for _, p in PORTAL_SCRIPTS do
-+			if #tracked(`portal/scripts/{p}`) == 0 then
-+				table.insert(bad, `portal/scripts/{p} is not tracked`)
-+			end
-+			if exists(`scripts/{p}`) or #tracked(`scripts/{p}`) > 0 then
-+				table.insert(bad, `scripts/{p} is still at the root`)
-+			end
-+			if exists(`pickman/scripts/{p}`) or #tracked(`pickman/scripts/{p}`) > 0 then
-+				table.insert(bad, `pickman/scripts/{p} is still in pickman/scripts`)
-+			end
-+		end
- 		t.expect(table.concat(bad, "\n")).toBe("")
- 	end)
- 
-@@ -167,6 +190,9 @@ return t.spec("c0120 every project's files live in its home", function(it)
- 			t.expect(cfg.aliases.logic).toBe("./src/shared/Logic")
- 			t.expect(cfg.aliases.shared).toBe("./src/shared")
- 			t.expect(cfg.aliases.scripts).toBe("./scripts")
-+			-- c0210 override: the deploy scripts live in portal/, reached from pickman by @pickman_scripts
-+			t.expect(cfg.aliases.pickman_scripts).toBe("../portal/scripts")
-+			t.expect(json("portal/.luaurc").aliases.portal_scripts).toBe("./scripts")
- 			t.expect(cfg.languageMode).toBe("strict")
- 			local z = json("z-nile/.luaurc")
- 			t.expect(z.aliases.tests).toBe("./tests")
 diff --git a/z-nile/tests/acceptance/c0172/cicd.spec.luau b/z-nile/tests/acceptance/c0172/cicd.spec.luau
 index 0de8fb546..8e88b4d14 100644
 --- a/z-nile/tests/acceptance/c0172/cicd.spec.luau
@@ -1058,35 +985,29 @@ index 84359c23b..1f70eddd7 100644
  		).toBe(true)
  		local rerun = ""
 diff --git a/z-nile/tests/acceptance/c0172/narrowed.spec.luau b/z-nile/tests/acceptance/c0172/narrowed.spec.luau
-index 4b9eda994..f42d7622c 100644
+index 04e28dd..e4fa93d 100644
 --- a/z-nile/tests/acceptance/c0172/narrowed.spec.luau
 +++ b/z-nile/tests/acceptance/c0172/narrowed.spec.luau
-@@ -16,7 +16,8 @@ local function exact(rel: string): string
- 	return text
- end
+@@ -18,7 +18,8 @@ end
  
---- project, the item id the file was filed under, the file name, the digest of the narrowed text
-+-- project, the item id the file was filed under, the file name, the digest of the narrowed text (c0210 override: the
-+-- rows of c0120 ci and docs, c0015 workflow and c0064 workflow follow c0210's narrowed texts)
+ -- project, the item id the file was filed under, the file name, the digest of the narrowed text. c0524 (the Go cutover)
+ -- retired three of them as white-box tests of the deleted Luau engine (c0073/board-stats, c0107/keep, c0120/docs: their
+--- rows are gone) and narrowed two again onto Go (c0114/gate-cover, c0114/layout: re-pinned to that text)
++-- rows are gone) and narrowed two again onto Go (c0114/gate-cover, c0114/layout: re-pinned to that text). c0210 override:
++-- the rows of c0120 ci, c0015 workflow and c0064 workflow follow c0210's narrowed texts.
  local PINNED = {
  	{
  		"z-nile",
-@@ -72,12 +73,12 @@ local PINNED = {
+@@ -62,7 +63,7 @@ local PINNED = {
  		"layout.spec.luau",
- 		"f5546c3b184c38a7cd19a6dff104f6d6f6fdd67e913f9b50de0d5d00e739cfd3",
+ 		"2aa90a366f303f5b0c9bdfb868559906e2864562fb0614fb108f7898914a4921",
  	},
 -	{ "z-nile", "c0120", "ci.spec.luau", "1711d589ef60d2776edacb0a097a5acc02e7baa192a2afc9f7ae2361b5fb0015" },
 +	{ "z-nile", "c0120", "ci.spec.luau", "f4df95f1fe03ec59a2aac7c29831eac213ea056c577f589b419954ac0b0ab387" },
  	{
- 		"z-nile",
- 		"c0120",
- 		"docs.spec.luau",
--		"fad0a0cef5ecbf2cc39ee563482554637fd3bedce239af4009167f02ee7104c3",
-+		"5aea7d47fa4f870bd714c064722eb15e5962cef5657b8f312a49fba7090734f4",
- 	},
- 	{
  		"pickman",
-@@ -95,13 +96,13 @@ local PINNED = {
+ 		"c0003",
+@@ -79,13 +80,13 @@ local PINNED = {
  		"pickman",
  		"c0015",
  		"workflow.spec.luau",
@@ -1175,19 +1096,19 @@ index 16d6d4764..d98f72303 100644
  tests/acceptance/c0172/merge.spec.luau	SETUP.md
  tests/acceptance/c0172/merge.spec.luau	pickman/skills/pickman-test/SKILL.md
 diff --git a/z-nile/tests/lib/loops.luau b/z-nile/tests/lib/loops.luau
-index 4bc9dd639..3be412b86 100644
+index 3d98664..b027484 100644
 --- a/z-nile/tests/lib/loops.luau
 +++ b/z-nile/tests/lib/loops.luau
-@@ -292,7 +292,7 @@ end
- loops.TOP = string.match(debug.info(1, "s"), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") or "."
+@@ -293,7 +293,7 @@ loops.TOP = string.match(debug.info(1, "s"), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") o
  -- the folders whose .luau files the lint covers, and the ones inside them it skips: tracker documents (every project
  -- root of the registry), promoted specs (never edited) and fixtures, vendored code, and every .cache
--loops.ROOTS = { "z-nile", "scripts", "pickman/scripts" }
-+loops.ROOTS = { "z-nile", "scripts", "portal/scripts" }
+ -- c0524: the root scripts/ holds no Luau after the cutover (./zn reach-check rule 3), so it is no root of the lint
+-loops.ROOTS = { "z-nile", "pickman/scripts" }
++loops.ROOTS = { "z-nile", "portal/scripts" }
  loops.SKIP =
  	{ ["z-nile/tests/acceptance"] = true, ["z-nile/tests/fixtures"] = true, ["z-nile/vendor"] = true } :: {
  		[string]: boolean,
-@@ -329,13 +329,13 @@ end
+@@ -330,13 +330,13 @@ end
  -- header as written, why the loop ends or advances, and for a loop that reads text the scanners case that sweeps it
  -- (tests/lib/scanners.luau) or false with the reason none is needed. A reviewer reads every new entry.
  loops.ALLOWED = {
@@ -1203,7 +1124,7 @@ index 4bc9dd639..3be412b86 100644
  		{
  			loop = "while true do",
  			why = "redact returns early on an empty key, so each pass cuts rest past a non-empty match",
-@@ -351,7 +351,7 @@ loops.ALLOWED = {
+@@ -352,7 +352,7 @@ loops.ALLOWED = {
  			why = "the request loop returns unless the answer is transient, and attempt reaches 5",
  		},
  	},
@@ -1212,86 +1133,11 @@ index 4bc9dd639..3be412b86 100644
  		{
  			loop = "while true do",
  			why = "returns unless transient, and attempt and the spent seconds grow each retry",
-diff --git a/pickman/tests/acceptance/f0169/live.spec.luau b/pickman/tests/acceptance/f0169/live.spec.luau
-index 1d0ebfd47..39acf1c04 100644
---- a/pickman/tests/acceptance/f0169/live.spec.luau
-+++ b/pickman/tests/acceptance/f0169/live.spec.luau
-@@ -298,18 +298,25 @@ return t.spec("f0169 live paid play publish plan and drivers", function(it)
- 		end
- 	)
- 
--	it("leaves Beta.plan in test mode with no PaidPlay attribute", function()
-+	-- c0210 override: Beta.plan reads the experience's manifest, and Beta's test mode is written out as PaidPlay "test" with
-+	-- every product id 0 (the owner's two-place plan, 2026-12-08), so the case checks test mode, never live
-+	it("leaves Beta.plan in test mode, never live", function()
-+		local fs = require("@lune/fs")
-+		local Experience = require("@pickman_scripts/lib/experience")
-+		local manifest = Experience.parse(fs.readFile("../portal/experience.json"))
-+		t.expect(manifest ~= nil).toBe(true)
- 		local betaPlan = Beta.plan({
- 			ROBLOX_API_KEY = "beta-key",
- 			ROBLOX_BETA_UNIVERSE_ID = "8001",
- 			ROBLOX_BETA_PLACE_ID = "8002",
- 			ROBLOX_BETA_GAME_PLACE_ID = "8003",
--		})
-+		}, manifest :: any, {})
- 		t.expect(betaPlan ~= nil).toBe(true)
-+		t.expect(#(betaPlan :: Beta.Plan).targets).toBe(2)
- 		for _, target in (betaPlan :: Beta.Plan).targets do
--			t.expect((target.attributes :: any).PaidPlay).toBe(nil)
--			t.expect((target.attributes :: any).PlayProductId).toBe(nil)
--			t.expect((target.attributes :: any).ContinueProductId).toBe(nil)
-+			t.expect((target.attributes :: any).PaidPlay).toBe("test")
-+			t.expect((target.attributes :: any).PlayProductId).toBe(0)
-+			t.expect((target.attributes :: any).ContinueProductId).toBe(0)
- 		end
- 	end)
- end)
-diff --git a/pickman/tests/acceptance/f0169/workflow.spec.luau b/pickman/tests/acceptance/f0169/workflow.spec.luau
-index 683b7b200..320683492 100644
---- a/pickman/tests/acceptance/f0169/workflow.spec.luau
-+++ b/pickman/tests/acceptance/f0169/workflow.spec.luau
-@@ -1,6 +1,7 @@
- --!strict
- -- f0169 AC4: .github/workflows/deploy-live.yml is manual-only (workflow_dispatch), uses ROBLOX_LIVE_* variables,
- -- runs scripts/deploy-live and scripts/runtime-test-live, and .github/workflows/deploy.yml stays Beta-only.
-+-- c0210 override: the live scripts moved to portal/scripts and still run from pickman/ (their reads are pickman's).
- local fs = require("@lune/fs")
- local t = require("@tests/lib/t")
- 
-@@ -14,8 +15,9 @@ return t.spec("f0169 live deploy workflow", function(it)
- 			t.expect(string.find(yml, "workflow_dispatch:", 1, true) ~= nil).toBe(true)
- 			t.expect((string.find(yml, "pull_request:", 1, true))).toBe(nil)
- 			t.expect((string.find(yml, "\n  push:", 1, true))).toBe(nil)
--			t.expect(string.find(yml, "lune run scripts/deploy-live", 1, true) ~= nil).toBe(true)
--			t.expect(string.find(yml, "lune run scripts/runtime-test-live", 1, true) ~= nil).toBe(true)
-+			t.expect(string.find(yml, "lune run ../portal/scripts/deploy-live", 1, true) ~= nil).toBe(true)
-+			t.expect(string.find(yml, "lune run ../portal/scripts/runtime-test-live", 1, true) ~= nil)
-+				.toBe(true)
- 			for _, var in
- 				{
- 					"ROBLOX_LIVE_API_KEY",
 diff --git a/z-nile/tests/acceptance/c0194/callers.spec.luau b/z-nile/tests/acceptance/c0194/callers.spec.luau
-index bed25b25f..490a54b56 100644
+index 3296ced..0ff961f 100644
 --- a/z-nile/tests/acceptance/c0194/callers.spec.luau
 +++ b/z-nile/tests/acceptance/c0194/callers.spec.luau
-@@ -83,6 +83,15 @@ local ALLOWED: { [string]: { [string]: string } } = {
- 	["z-nile/lib/tmp.sh"] = {
- 		['mktemp -d "$root/$kind.XXXXXX"'] = "the gate's maker: a fresh name inside the checked folder",
- 	},
-+	-- c0210 override: f0169's live publish, moved to portal/scripts, names its injected scratch-folder maker `mktemp`
-+	-- (f0169's live.spec passes it by that key); the maker itself is c0194's `./zn tmp new`, called by deploy-live
-+	["portal/scripts/lib/live.luau"] = {
-+		["mktemp: () -> string"] = "the field's type in f0169's DeployDeps: no tree is made here",
-+		["deps.mktemp()"] = "the call of the injected maker, which deploy-live wires to ./zn tmp new",
-+	},
-+	["portal/scripts/deploy-live.luau"] = {
-+		["mktemp = function"] = "the injected maker's key, whose body calls ./zn tmp new (c0210)",
-+	},
- }
- 
- local function allowedLine(path: string, code: string): boolean
-@@ -133,7 +142,8 @@ local function scan(): { string }
+@@ -143,7 +143,8 @@ local function scan(): { string }
  			end
  		end
  	end
@@ -1300,4 +1146,4 @@ index bed25b25f..490a54b56 100644
 +	for _, d in { "z-nile", "scripts", "pickman/scripts", "portal/scripts" } do
  		walk(d)
  	end
- 	table.sort(out)
+ 	-- remap.go must route through internal/tmp, never fall back to /tmp directly

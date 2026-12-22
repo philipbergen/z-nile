@@ -25,8 +25,9 @@ fi
 BASE="$(git -C "$TOP" merge-base HEAD "$TIP")" || { echo "AC12: HEAD and main $TIP share no history" >&2; exit 1; }
 PATCH="$HERE/overrides.patch"
 [[ -s $PATCH ]] || { echo "AC12: overrides.patch is missing or empty" >&2; exit 1; }
-# the files the patch changes, in its order; each must exist at the merge base (f0169's and c0194's promoted copies exist
-# once those items are done, which c0210's depends_on asks before it is readied)
+# the files the patch changes, in its order; each must exist at the merge base (c0194's promoted copy exists once it is
+# done, which c0210's depends_on asks before it is readied; f0169 was dropped from c0210 on 2026-12-18 to re-prep after
+# c0210 lands, and c0120/{docs,layout}.spec.luau were deleted by c0524)
 FILES=(
 	pickman/tests/acceptance/c0003/runner-e2e.spec.luau
 	pickman/tests/acceptance/c0003/runner.spec.luau
@@ -39,21 +40,14 @@ FILES=(
 	pickman/tests/acceptance/c0064/runtime.spec.luau
 	pickman/tests/acceptance/c0064/workflow.spec.luau
 	z-nile/tests/acceptance/c0120/ci.spec.luau
-	z-nile/tests/acceptance/c0120/docs.spec.luau
-	z-nile/tests/acceptance/c0120/layout.spec.luau
 	z-nile/tests/acceptance/c0172/cicd.spec.luau
 	z-nile/tests/acceptance/c0172/merge.spec.luau
 	z-nile/tests/acceptance/c0172/narrowed.spec.luau
 	z-nile/tests/acceptance/c0557/game-decouple.spec.luau
 	z-nile/tests/inputs.tsv
 	z-nile/tests/lib/loops.luau
-	pickman/tests/acceptance/f0169/live.spec.luau
-	pickman/tests/acceptance/f0169/workflow.spec.luau
 	z-nile/tests/acceptance/c0194/callers.spec.luau
 )
-# f0169's sequestered live.spec requires `@scripts/lib/...`; its promoted copy may name `@pickman_scripts/lib/...` (c0557's
-# alias for pickman's deploy scripts): the patch is written against the second, so the first is normalised before it applies
-ALIASED=pickman/tests/acceptance/f0169/live.spec.luau
 mkdir -p "$TOP/portal/.cache"
 TMP="$(mktemp -d "$TOP/portal/.cache/c0210-ac12.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
@@ -66,7 +60,6 @@ for f in "${FILES[@]}"; do
 		exit 1
 	}
 done
-sed -i.orig 's#require("@scripts/lib/#require("@pickman_scripts/lib/#g' "$TMP/$ALIASED" && rm -f "$TMP/$ALIASED.orig"
 git -C "$TMP" apply "$PATCH" || { echo "AC12: the reviewed hunks no longer apply to the merge base $BASE with main $TIP" >&2; exit 1; }
 bad=0
 for f in "${FILES[@]}"; do

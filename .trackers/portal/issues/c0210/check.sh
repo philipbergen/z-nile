@@ -19,7 +19,7 @@ check "AC4: with the checked-in manifest and the real projects, the shared game 
 	lune run tests/run -- "$A/games.spec.luau"
 check "AC5: runtime-test --place <name>: usage and unknown names (the old Pickman and --lobby included) exit 2; not configured, an unpublished place and a place with no runtime folder skip green; given files run at that place's id; with none, its build's runtime folder in order; the game place without --place; a failing script, a bad id or a missing manifest fail" \
 	lune run tests/run -- "$A/runtime.spec.luau"
-check "AC6: deploy.yml runs lune run scripts/deploy-beta from portal/ with exactly the key, the universe and every variable of the manifest, and still comments the game place's version; deploy-live.yml runs the moved live scripts from pickman/" \
+check "AC6: deploy.yml runs lune run scripts/deploy-beta from portal/ with exactly the key, the universe and every variable of the manifest, and still comments the game place's version" \
 	lune run tests/run -- "$A/workflow.spec.luau"
 check "AC7: the deploy is in portal/scripts and pickman/scripts keeps no Luau; every require there resolves; @portal_scripts and @pickman_scripts reach it from portal and pickman; zz-rules, SETUP.md, pickman-test, portal-test and the architecture say portal/, the two places and --place" \
 	lune run tests/run -- "$A/layout.spec.luau"
@@ -30,12 +30,12 @@ check "AC8: every build of the checked-in manifest builds with the real Rojo fro
 overrides() {
 	local p="$ZN_ROOT/pickman/tests/acceptance" z="$ZN_ROOT/z-nile/tests/acceptance"
 	(cd "$ZN_ROOT/pickman" && lune run tests/run -- "$p"/c0003/*.spec.luau "$p"/c0015/*.spec.luau "$p"/c0051/*.spec.luau \
-		"$p"/c0064/*.spec.luau "$p"/f0169/*.spec.luau) || return 1
-	(cd "$ZN_ROOT/z-nile" && ZN_LUAU_SPECS=run lune run tests/run -- "$z"/c0120/ci.spec.luau "$z"/c0120/layout.spec.luau \
-		"$z"/c0120/docs.spec.luau "$z"/c0120/graph-homes.spec.luau "$z"/c0172/*.spec.luau "$z"/c0193/tree.spec.luau \
+		"$p"/c0064/*.spec.luau) || return 1
+	(cd "$ZN_ROOT/z-nile" && ZN_LUAU_SPECS=run lune run tests/run -- "$z"/c0120/ci.spec.luau \
+		"$z"/c0172/*.spec.luau "$z"/c0193/tree.spec.luau \
 		"$z"/c0194/callers.spec.luau "$z"/c0557/game-decouple.spec.luau "$z"/c0557/overrides-pinned.spec.luau) || return 1
 }
-check "AC9: the deploy area's promoted specs, as this issue changes them (its Overrides), f0169's and c0194's included, c0193's loops lint and c0557's decoupling pass from their homes" overrides
+check "AC9: the deploy area's promoted specs, as this issue changes them (its Overrides), c0194's included, c0193's loops lint and c0557's decoupling pass from their homes" overrides
 check "AC10: until f0187, the shared game place is told LobbyPlaceId, the start place's id (f0187's chore removes this check)" \
 	lune run tests/run -- "$A/way-back.spec.luau"
 check "AC11: until f0209, the start place publishes pickman's lobby after the game place, told GamePlaceId, the output exactly version and lobby_version, and --place Portal runs the lobby's runtime scripts there (f0209's chore removes this check)" \
