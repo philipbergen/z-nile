@@ -1,0 +1,1190 @@
+diff --git a/pickman/tests/acceptance/c0198/narrowed.spec.luau b/pickman/tests/acceptance/c0198/narrowed.spec.luau
+index 9b3a122724..4ccd19716d 100644
+--- a/pickman/tests/acceptance/c0198/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0198/narrowed.spec.luau
+@@ -32,27 +32,27 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/c0200/narrowed.spec.luau",
+ 		base = "6ff442679379bc9cbb23dd0bbd8371db3480593f5304e620c3c4f3f5a6b53a3a",
+-		sha = "a659b3a931f853359debcddeb2ffd3b91b2c46d3d1b74d625f2985c7b92f4f6e",
++		sha = "9e69179d5f8c0806c821ae93c5c079490d0b3fb000b7d7838eb8c36cb4f0007c",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0380/narrowed.spec.luau",
+ 		base = "fb9cebb502a535bf85b7c675ea1cbdaa6abe433149841a6e105bb6bfd3db1399",
+-		sha = "180485e049d133218e93172dbafcc3058962fbb73aa6036689c806415da9ee13",
++		sha = "d64717538f52d6a2212c4b29cbc16dba86b3c0dfc32b0347b00e836d54ca33cb",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0649/narrowed.spec.luau",
+ 		base = "55c473c96d46c60f2e85b417cb4ec6adec6882b72554aaf900cc7e3528e93c32",
+-		sha = "0302baf0d1b6ef7229c49dc78e18b65579d01bb7a08e2adaea8d1ed9a6a28c58",
++		sha = "a2b95c2ffd2436ee2295b829e3f23ada5167ae256d7f77b6a3b4f827128488f9",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0650/pinned.spec.luau",
+ 		base = "09ab09f04edf73ee6144e27cede88376c195f817b606c7ab5fef1463467da9e9",
+-		sha = "39f63682e67d323aaf3170b120c6f1e0b29554a38b829e123fc9455e630714f8",
++		sha = "d7153e60cf1ee2fca18953eb39e41f70b121cb128bce23885157cb7238fabae0",
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+ 		base = "9c4b3dd3e074b85dc00de949f0b4b7bb94a1a5cfd6b20e8887da1109f9a72e6c",
+-		sha = "aa45635c3c172ac9648f20114629080e127e0ed3cd841f38f4468db3b96db9cb",
++		sha = "259060afd11e48603f000ac2d2d3475df42b009cbad6ba79fd29e14a8658633b",
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/drivetop.spec.luau",
+diff --git a/pickman/tests/acceptance/c0200/adapters.spec.luau b/pickman/tests/acceptance/c0200/adapters.spec.luau
+index af289ad470..af353f5009 100644
+--- a/pickman/tests/acceptance/c0200/adapters.spec.luau
++++ b/pickman/tests/acceptance/c0200/adapters.spec.luau
+@@ -4,6 +4,7 @@
+ -- and Returns sources from the built places on arcade's Travel.
+ -- c0650: the game place's Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before
+ -- and after f0568.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute and remote matching the built game place.
+ local Travel = require("@arcade/Logic/Travel")
+ local fake = require("@tests/lib/fakeengine")
+ local layout = require("@tests/lib/layout")
+@@ -62,13 +63,28 @@ return t.spec("c0200 adapters on arcade Travel", function(it)
+ 		c.status("idle", true)
+ 		t.expect(c.find("Start").Text).toBe("START GAME")
+ 
+-		local g = fake.server(gamePlace, { LobbyPlaceId = 4242 })
++		local sss = gamePlace:GetService("ServerScriptService")
++		local hasPortalAttr = sss:GetAttribute("PortalPlaceId") ~= nil
++		local hasLobbyAttr = sss:GetAttribute("LobbyPlaceId") ~= nil
++		assert(hasPortalAttr ~= hasLobbyAttr, "expected exactly one of LobbyPlaceId or PortalPlaceId")
++		local backAttr = if hasPortalAttr then "PortalPlaceId" else "LobbyPlaceId"
++		local gRemotes = gamePlace
++		for _, part in layout.get().remotes do
++			gRemotes = gRemotes and gRemotes:FindFirstChild(part)
++		end
++		assert(gRemotes, "no remotes folder in game place")
++		local hasPortalRem = gRemotes:FindFirstChild("ToPortal") ~= nil
++		local hasLobbyRem = gRemotes:FindFirstChild("ToLobby") ~= nil
++		assert(hasPortalRem ~= hasLobbyRem, "expected exactly one of ToLobby or ToPortal")
++		local toRemote = if hasPortalRem then "ToPortal" else "ToLobby"
++
++		local g = fake.server(gamePlace, { [backAttr] = 4242 })
+ 		local p2 = fake.player(43)
+ 		g.here(p2)
+ 		g.boot(sourceOf(gamePlace, layout.under(layout.get().server, "Returns")), function(): boolean
+ 			return true
+ 		end)
+-		g.fire("ToLobby", p2)
++		g.fire(toRemote, p2)
+ 		t.expect(#g.engine.calls).toBe(1)
+ 		t.expect(g.engine.calls[1].destination).toBe(4242)
+ 	end)
+diff --git a/pickman/tests/acceptance/c0200/narrowed.spec.luau b/pickman/tests/acceptance/c0200/narrowed.spec.luau
+index 226ae98d38..a60c4f6c3d 100644
+--- a/pickman/tests/acceptance/c0200/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0200/narrowed.spec.luau
+@@ -23,7 +23,7 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0065/place.spec.luau",
+-		sha = "aacafd3470738415702424a37eb4f945b89924e4db61db7abf0bdc9a2120433b",
++		sha = "7a8da1ed5453082a1f5c0d0cd208667351b45fe2e4fcbb5351e0c7e4a1120172",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0026/adapters.spec.luau",
+@@ -31,7 +31,7 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+-		sha = "aa45635c3c172ac9648f20114629080e127e0ed3cd841f38f4468db3b96db9cb",
++		sha = "259060afd11e48603f000ac2d2d3475df42b009cbad6ba79fd29e14a8658633b",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0128/golden.spec.luau",
+@@ -39,7 +39,7 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0380/narrowed.spec.luau",
+-		sha = "180485e049d133218e93172dbafcc3058962fbb73aa6036689c806415da9ee13",
++		sha = "d64717538f52d6a2212c4b29cbc16dba86b3c0dfc32b0347b00e836d54ca33cb",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0126/views.spec.luau",
+@@ -51,7 +51,7 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0202/arrival.spec.luau",
+-		sha = "c97feee97b019b43d2a598837436a4f766e4b6dae4de7ea456fe63e010b25838",
++		sha = "d9a012de497d2d526e729f45e73e3119f516040567c724851219a2eb48962058",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0202/offer.spec.luau",
+@@ -67,7 +67,7 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0202/status.spec.luau",
+-		sha = "8119799e1b35c6285985ce07001b9133985f72bbab4f409a73f86c4b29088a9d",
++		sha = "ad29754aeb07ae04785102f1ef1c54b9207fff520cf07afc33e45003fb91d59a",
+ 	},
+ }
+ 
+diff --git a/pickman/tests/acceptance/c0202/arrival.spec.luau b/pickman/tests/acceptance/c0202/arrival.spec.luau
+index b798db1e90..4dd3bef71c 100644
+--- a/pickman/tests/acceptance/c0202/arrival.spec.luau
++++ b/pickman/tests/acceptance/c0202/arrival.spec.luau
+@@ -7,6 +7,7 @@
+ -- c0650: Continues is found in the server folder of Pickman's layout (tests/lib/layout.luau), its Logic requires
+ -- are served under the layout's root, and f0568's namespaced game place has its own remotes in
+ -- ReplicatedStorage.Pickman.Remotes (the lobby's stay in ReplicatedStorage.Remotes), before and after f0568.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute/remotes and back message.
+ local Game = require("@logic/Game")
+ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+@@ -35,6 +36,23 @@ local WALLET = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Wallet" })
+ local RECEIPTS = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Receipts" })
+ local PICKMAN = layout.get()
+ local CONTINUES = sourceAt(gamePlace, layout.under(PICKMAN.server, "Continues"))
++local SSS = gamePlace:GetService("ServerScriptService")
++local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
++local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
++assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
++local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
++local GAME_REMOTES: any = gamePlace
++for _, part in PICKMAN.remotes do
++	GAME_REMOTES = GAME_REMOTES and GAME_REMOTES:FindFirstChild(part)
++end
++assert(GAME_REMOTES, "no remotes folder in game place")
++local HAS_PORTAL_REM = GAME_REMOTES:FindFirstChild("ToPortal") ~= nil
++	or GAME_REMOTES:FindFirstChild("PortalStatus") ~= nil
++local HAS_LOBBY_REM = GAME_REMOTES:FindFirstChild("ToLobby") ~= nil
++	or GAME_REMOTES:FindFirstChild("LobbyStatus") ~= nil
++assert(HAS_PORTAL_REM ~= HAS_LOBBY_REM, "expected exactly one return-remote pair")
++local TO_REMOTE = if HAS_PORTAL_REM then "ToPortal" else "ToLobby"
++local STATUS_REMOTE = if HAS_PORTAL_REM then "PortalStatus" else "LobbyStatus"
+ 
+ local NOW = 1792108800
+ local STORE, TEST_STORE = "PaidPlay", "PaidPlayTest" -- Pickman's records (f0145's names, f0201's catalog)
+@@ -117,7 +135,7 @@ local function world(mode: any?, shared: any?): any
+ 	w.kicks = {} :: { { player: any, message: string } }
+ 	w.delayed = {} :: { { due: number, fn: (...any) -> (), args: { any } } }
+ 	w.receiptSetters = 0 -- how many times ProcessReceipt was assigned
+-	w.attributes = { PaidPlay = mode, GamePlaceId = GAME_PLACE, LobbyPlaceId = LOBBY_PLACE }
++	w.attributes = { PaidPlay = mode, GamePlaceId = GAME_PLACE, [BACK_ATTR] = LOBBY_PLACE }
+ 	for k, v in IDS do
+ 		w.attributes[k] = v
+ 	end
+@@ -169,7 +187,7 @@ local function world(mode: any?, shared: any?): any
+ 	local remotes = node("Folder")
+ 	remotes.Name = "Remotes"
+ 	remotes.Parent = replicated
+-	for _, name in { "StartGame", "Status", "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++	for _, name in { "StartGame", "Status", "Ready", "Intent", "Snapshot", TO_REMOTE, STATUS_REMOTE } do
+ 		local r = node("RemoteEvent")
+ 		r.Name = name
+ 		r.Parent = remotes
+@@ -182,7 +200,7 @@ local function world(mode: any?, shared: any?): any
+ 		own = node("Folder")
+ 		own.Name = "Remotes"
+ 		own.Parent = folder
+-		for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++		for _, name in { "Ready", "Intent", "Snapshot", TO_REMOTE, STATUS_REMOTE } do
+ 			local r = node("RemoteEvent")
+ 			r.Name = name
+ 			r.Parent = own
+@@ -570,7 +588,10 @@ return t.spec("c0202 Pickman's game place takes the arcade's entitlement on arri
+ 			t.expect(#a.w.kicks).toBe(0)
+ 			a.w.advance(10)
+ 			t.expect(#a.w.kicks).toBe(1) -- still here after BACK_SECONDS
+-			t.expect(a.w.kicks[1].message).toBe("Start a game from the lobby.")
++			t.expect(
++				a.w.kicks[1].message == "Start a game from the lobby."
++					or a.w.kicks[1].message == "Start a game from the portal."
++			).toBe(true)
+ 		end
+ 	)
+ 
+@@ -585,7 +606,7 @@ return t.spec("c0202 Pickman's game place takes the arcade's entitlement on arri
+ 		t.expect(#errs.w.kicks).toBe(1)
+ 		local unset = arrive("live", function(w: any)
+ 			nothing(w)
+-			w.attributes.LobbyPlaceId = 0
++			w.attributes[BACK_ATTR] = 0
+ 		end)
+ 		t.expect(#unset.w.teleports).toBe(0)
+ 		t.expect(#unset.w.kicks).toBe(1)
+diff --git a/pickman/tests/acceptance/c0202/status.spec.luau b/pickman/tests/acceptance/c0202/status.spec.luau
+index 47ce4d4c6c..9b380e8db8 100644
+--- a/pickman/tests/acceptance/c0202/status.spec.luau
++++ b/pickman/tests/acceptance/c0202/status.spec.luau
+@@ -8,6 +8,7 @@
+ -- c0650: Continues is found in the server folder of Pickman's layout (tests/lib/layout.luau), its Logic requires
+ -- are served under the layout's root, and f0568's namespaced game place has its own remotes in
+ -- ReplicatedStorage.Pickman.Remotes (the lobby's stay in ReplicatedStorage.Remotes), before and after f0568.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute and remotes matching the built game place.
+ local Game = require("@logic/Game")
+ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+@@ -36,6 +37,23 @@ local WALLET = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Wallet" })
+ local RECEIPTS = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Receipts" })
+ local PICKMAN = layout.get()
+ local CONTINUES = sourceAt(gamePlace, layout.under(PICKMAN.server, "Continues"))
++local SSS = gamePlace:GetService("ServerScriptService")
++local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
++local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
++assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
++local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
++local GAME_REMOTES: any = gamePlace
++for _, part in PICKMAN.remotes do
++	GAME_REMOTES = GAME_REMOTES and GAME_REMOTES:FindFirstChild(part)
++end
++assert(GAME_REMOTES, "no remotes folder in game place")
++local HAS_PORTAL_REM = GAME_REMOTES:FindFirstChild("ToPortal") ~= nil
++	or GAME_REMOTES:FindFirstChild("PortalStatus") ~= nil
++local HAS_LOBBY_REM = GAME_REMOTES:FindFirstChild("ToLobby") ~= nil
++	or GAME_REMOTES:FindFirstChild("LobbyStatus") ~= nil
++assert(HAS_PORTAL_REM ~= HAS_LOBBY_REM, "expected exactly one return-remote pair")
++local TO_REMOTE = if HAS_PORTAL_REM then "ToPortal" else "ToLobby"
++local STATUS_REMOTE = if HAS_PORTAL_REM then "PortalStatus" else "LobbyStatus"
+ 
+ local NOW = 1792108800
+ local STORE, TEST_STORE = "PaidPlay", "PaidPlayTest" -- Pickman's records (f0145's names, f0201's catalog)
+@@ -118,7 +136,7 @@ local function world(mode: any?, shared: any?): any
+ 	w.kicks = {} :: { { player: any, message: string } }
+ 	w.delayed = {} :: { { due: number, fn: (...any) -> (), args: { any } } }
+ 	w.receiptSetters = 0 -- how many times ProcessReceipt was assigned
+-	w.attributes = { PaidPlay = mode, GamePlaceId = GAME_PLACE, LobbyPlaceId = LOBBY_PLACE }
++	w.attributes = { PaidPlay = mode, GamePlaceId = GAME_PLACE, [BACK_ATTR] = LOBBY_PLACE }
+ 	for k, v in IDS do
+ 		w.attributes[k] = v
+ 	end
+@@ -170,7 +188,7 @@ local function world(mode: any?, shared: any?): any
+ 	local remotes = node("Folder")
+ 	remotes.Name = "Remotes"
+ 	remotes.Parent = replicated
+-	for _, name in { "StartGame", "Status", "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++	for _, name in { "StartGame", "Status", "Ready", "Intent", "Snapshot", TO_REMOTE, STATUS_REMOTE } do
+ 		local r = node("RemoteEvent")
+ 		r.Name = name
+ 		r.Parent = remotes
+@@ -183,7 +201,7 @@ local function world(mode: any?, shared: any?): any
+ 		own = node("Folder")
+ 		own.Name = "Remotes"
+ 		own.Parent = folder
+-		for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++		for _, name in { "Ready", "Intent", "Snapshot", TO_REMOTE, STATUS_REMOTE } do
+ 			local r = node("RemoteEvent")
+ 			r.Name = name
+ 			r.Parent = own
+diff --git a/pickman/tests/acceptance/c0380/narrowed.spec.luau b/pickman/tests/acceptance/c0380/narrowed.spec.luau
+index bc3acbc49a..a994cf6e72 100644
+--- a/pickman/tests/acceptance/c0380/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0380/narrowed.spec.luau
+@@ -28,7 +28,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+-		sha = "aa45635c3c172ac9648f20114629080e127e0ed3cd841f38f4468db3b96db9cb",
++		sha = "259060afd11e48603f000ac2d2d3475df42b009cbad6ba79fd29e14a8658633b",
+ 		cuts = 2,
+ 	},
+ 	{
+@@ -65,7 +65,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ 	{
+ 		path = "tests/acceptance/f0145/place.spec.luau",
+ 		-- c0202: architecture.md's Pay row and Lobby -> Pay are no longer pinned (paid play is the library's)
+-		sha = "39b8b747a48d859585a2eb00f624eaa4583ddd459dbc4a04fa4eb8d02a73a877",
++		sha = "0cc8d04ca81b498fbe8a370ef7c54ede43c5d0eae51818285ba81dd4f7af6964",
+ 		cuts = 0,
+ 	},
+ 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
+diff --git a/pickman/tests/acceptance/c0649/narrowed.spec.luau b/pickman/tests/acceptance/c0649/narrowed.spec.luau
+index bf5858f31f..b1b0d78e4c 100644
+--- a/pickman/tests/acceptance/c0649/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0649/narrowed.spec.luau
+@@ -99,7 +99,7 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0100/place.spec.luau",
+-		sha = "91c4ca17bed2864911bc7745c07a15e57268da5ccc747b9d5c64a27124adcca1",
++		sha = "e8d904d4eb4c6cd46adada70c5f30dcee766f1bd24eeffb6539193e39cfdc59d",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0101/place.spec.luau",
+@@ -147,7 +147,7 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0146/flow.spec.luau",
+-		sha = "ddb29c7ccb2a667abc33fc6c7426f5fe70e62263dd487f31dbd7223df0f79073",
++		sha = "3c1ea080e1d83eb216ee70990d8e99e50db7d659459f3ae344eb4dde0db41e2e",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0146/place.spec.luau",
+@@ -211,7 +211,7 @@ local PINS: { { path: string, sha: string } } = {
+ 	},
+ 	{
+ 		path = "tests/runtime/structure.luau",
+-		sha = "77dc88ce265de6ebe57271f0867a3eb1e3da7e0335cdf4fa0b5592ca45046a90",
++		sha = "2580a62577a6c6671a676fa68a843cf11bef884cce953c6c958761631c3cc9aa",
+ 	},
+ }
+ 
+diff --git a/pickman/tests/acceptance/c0650/pinned.spec.luau b/pickman/tests/acceptance/c0650/pinned.spec.luau
+index 9c73ea1e8b..44222dbd47 100644
+--- a/pickman/tests/acceptance/c0650/pinned.spec.luau
++++ b/pickman/tests/acceptance/c0650/pinned.spec.luau
+@@ -32,12 +32,12 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/c0200/adapters.spec.luau",
+ 		base = "261da7d494c7b0dd2a4218d0be7a2f1d7b6c7d8365f129e2a036972078cf3da1",
+-		sha = "b37cfaec81f45529a229803d4543592b79ed03aff7e8d4343947b1df8a06e304",
++		sha = "0f2ae3433c9dfc291cf21bec34e21194a9d2270b6edc4177877b6b35fbc97498",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0200/narrowed.spec.luau",
+ 		base = "595ad14567cdca8da3ac19f529d7d55c88bfbc98b8c9f036f12c73df134af90c",
+-		sha = "a659b3a931f853359debcddeb2ffd3b91b2c46d3d1b74d625f2985c7b92f4f6e",
++		sha = "9e69179d5f8c0806c821ae93c5c079490d0b3fb000b7d7838eb8c36cb4f0007c",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0200/place.spec.luau",
+@@ -47,7 +47,7 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/c0202/arrival.spec.luau",
+ 		base = "eeed4bbcca103ac832cd15563d9648b33b2fa1df101d004b69462ddc891216e1",
+-		sha = "c97feee97b019b43d2a598837436a4f766e4b6dae4de7ea456fe63e010b25838",
++		sha = "d9a012de497d2d526e729f45e73e3119f516040567c724851219a2eb48962058",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0202/clients.spec.luau",
+@@ -77,17 +77,17 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/c0202/status.spec.luau",
+ 		base = "12eef9a5fd276f21b96d455a51adc018715e1f58b378a2ebb6f22e7bd903b628",
+-		sha = "8119799e1b35c6285985ce07001b9133985f72bbab4f409a73f86c4b29088a9d",
++		sha = "ad29754aeb07ae04785102f1ef1c54b9207fff520cf07afc33e45003fb91d59a",
+ 	},
+ 	{
+ 		path = "tests/acceptance/c0380/narrowed.spec.luau",
+ 		base = "30e02fa90e095a6a21a3755b0deb891524d33928868316fe5c14116d219e00e1",
+-		sha = "180485e049d133218e93172dbafcc3058962fbb73aa6036689c806415da9ee13",
++		sha = "d64717538f52d6a2212c4b29cbc16dba86b3c0dfc32b0347b00e836d54ca33cb",
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+ 		base = "c179533050f5a50ed1e288b752c390ab8967d44d87f0fc04a2969bd2f3defc39",
+-		sha = "aa45635c3c172ac9648f20114629080e127e0ed3cd841f38f4468db3b96db9cb",
++		sha = "259060afd11e48603f000ac2d2d3475df42b009cbad6ba79fd29e14a8658633b",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0024/adapter.spec.luau",
+@@ -112,27 +112,27 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/f0065/client.spec.luau",
+ 		base = "13b288d22d1637d3ef08992fd61046bd82a84de210c69e378ef6ade7589bc071",
+-		sha = "bcff65fa570f19873a91de0876f386a3a260d5be34d6d50034eff31e58aa8cef",
++		sha = "a1ac072c57b3c2f657bc5d15f99fbe193f12c7c0b9eca044f503503555c1d081",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0065/place.spec.luau",
+ 		base = "fce0de6e5f2f750618d851ca694390d1b2e8cf46e0c416eb5d54ae3b578edb04",
+-		sha = "aacafd3470738415702424a37eb4f945b89924e4db61db7abf0bdc9a2120433b",
++		sha = "7a8da1ed5453082a1f5c0d0cd208667351b45fe2e4fcbb5351e0c7e4a1120172",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0065/returns.spec.luau",
+ 		base = "64614c90c4b09c834631af68bf351fded732ba7a9ae46ae90c5226dcf13d6dc9",
+-		sha = "c530640c0df0dc0dca1afdbafb1831637d94357bf1b51b438bbcb6d4b92eb496",
++		sha = "e56072f2eae26428ebbc748ab063e6c73f3b2b88e3d9c0cc7b17c3f05f4a122e",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0065/run.spec.luau",
+ 		base = "73d96ebf372e13ba03b69d267594840bdd5bc0d1525aff2e7f937596d098a0cc",
+-		sha = "001f726b9205a60b5b0c83ea78929c69162317c09688dd77c72f826f72373781",
++		sha = "656bab65ac1fd906d1befd0240987398c5324bbe5a37eea5a0d5850d2568c495",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0065/sessions.spec.luau",
+ 		base = "c67958d2987573fa9ac7e18486c8480255160ed0af4eb4ec85339502d9e9cd86",
+-		sha = "3aea5ae32dc1f12d4bd633b093a527210dfd3a672a54a8c88bad7b9f7a91f061",
++		sha = "d699c5ffc8b67336ebc02bfa2e09f438a7c336e4bc862bfba5001463e40bf638",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0126/views.spec.luau",
+@@ -147,7 +147,7 @@ local PINS: { { path: string, base: string, sha: string } } = {
+ 	{
+ 		path = "tests/acceptance/f0145/place.spec.luau",
+ 		base = "97e7ab1d01e36769c8b8fec8ea5de70b43ab401a37610589001011daf68bc5eb",
+-		sha = "39b8b747a48d859585a2eb00f624eaa4583ddd459dbc4a04fa4eb8d02a73a877",
++		sha = "0cc8d04ca81b498fbe8a370ef7c54ede43c5d0eae51818285ba81dd4f7af6964",
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0145/runs.spec.luau",
+diff --git a/pickman/tests/acceptance/d0124/adapters.spec.luau b/pickman/tests/acceptance/d0124/adapters.spec.luau
+index dec18ba39e..82e3e19211 100644
+--- a/pickman/tests/acceptance/d0124/adapters.spec.luau
++++ b/pickman/tests/acceptance/d0124/adapters.spec.luau
+@@ -861,6 +861,8 @@ return t.spec("d0124 adapters", function(it)
+ 		local remotes = gameRemotes(storage)
+ 		child(remotes, "RemoteEvent", "ToLobby")
+ 		child(remotes, "RemoteEvent", "LobbyStatus")
++		child(remotes, "RemoteEvent", "ToPortal")
++		child(remotes, "RemoteEvent", "PortalStatus")
+ 		local rank = child(remotes, "RemoteEvent", "Rank")
+ 		local localPlayer = node("Player", "LocalPlayer")
+ 		local gui = child(localPlayer, "PlayerGui", "PlayerGui")
+diff --git a/pickman/tests/acceptance/f0065/client.spec.luau b/pickman/tests/acceptance/f0065/client.spec.luau
+index ea32ec7991..9092d7422d 100644
+--- a/pickman/tests/acceptance/f0065/client.spec.luau
++++ b/pickman/tests/acceptance/f0065/client.spec.luau
+@@ -3,6 +3,7 @@
+ -- keeps the server's latest LobbyStatus for Flow.overlay, shows the full-screen tap target only while a tap asks,
+ -- and sends ToLobby with no arguments, once per tap, click or continue key, only then.
+ -- c0650: FlowView is found in the client folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remotes matching the built game place.
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Session = require("@logic/Session")
+@@ -12,6 +13,16 @@ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
++local REMOTES: any = gamePlace
++for _, name in layout.get().remotes do
++	REMOTES = REMOTES and REMOTES:FindFirstChild(name)
++end
++assert(REMOTES, "no remotes folder in the game place")
++local HAS_PORTAL = REMOTES:FindFirstChild("ToPortal") ~= nil or REMOTES:FindFirstChild("PortalStatus") ~= nil
++local HAS_LOBBY = REMOTES:FindFirstChild("ToLobby") ~= nil or REMOTES:FindFirstChild("LobbyStatus") ~= nil
++assert(HAS_PORTAL ~= HAS_LOBBY, "expected exactly one return-remote pair")
++local TO_REMOTE = if HAS_PORTAL then "ToPortal" else "ToLobby"
++local STATUS_REMOTE = if HAS_PORTAL then "PortalStatus" else "LobbyStatus"
+ 
+ local function source(): string
+ 	local node: any = gamePlace
+@@ -41,7 +52,7 @@ end
+ local function asked(c: fake.Client): number
+ 	local n = 0
+ 	for _, f in c.firedOn do
+-		t.expect(f.remote).toBe("ToLobby")
++		t.expect(f.remote).toBe(TO_REMOTE)
+ 		t.expect(#f.args).toBe(0)
+ 		n += 1
+ 	end
+@@ -52,17 +63,17 @@ return t.spec("f0065 FlowView on the fake client", function(it)
+ 	it("has no report before the server sends one, then keeps the latest LobbyStatus", function()
+ 		local c, view = boot()
+ 		t.expect(view.trip()).toBe(nil)
+-		c.receive("LobbyStatus", "cooling", true)
++		c.receive(STATUS_REMOTE, "cooling", true)
+ 		t.expect(view.trip()).toEqual({ phase = "cooling", configured = true })
+-		c.receive("LobbyStatus", "idle", false)
++		c.receive(STATUS_REMOTE, "idle", false)
+ 		t.expect(view.trip()).toEqual({ phase = "idle", configured = false })
+-		c.receive("LobbyStatus", "going", true)
++		c.receive(STATUS_REMOTE, "going", true)
+ 		t.expect(view.trip()).toEqual({ phase = "going", configured = true })
+ 	end)
+ 
+ 	it("hears reports only on LobbyStatus", function()
+ 		local c, view = boot()
+-		c.receive("ToLobby", "cooling", true)
++		c.receive(TO_REMOTE, "cooling", true)
+ 		c.receive("Snapshot", "cooling", true)
+ 		t.expect(view.trip()).toBe(nil)
+ 	end)
+diff --git a/pickman/tests/acceptance/f0065/place.spec.luau b/pickman/tests/acceptance/f0065/place.spec.luau
+index c3f02a451a..fd09026576 100644
+--- a/pickman/tests/acceptance/f0065/place.spec.luau
++++ b/pickman/tests/acceptance/f0065/place.spec.luau
+@@ -6,6 +6,7 @@
+ -- c0650: the remotes, the adapters and each side's entry (Main, or f0568's init module, whose start runs what Main
+ -- ran) are found where Pickman's layout keeps them (tests/lib/layout.luau); f0568's server entry starts Returns with
+ -- Sessions.isOver and the host's admission (f0568 R6), before and after f0568.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remotes and place-id attribute (not both).
+ local fs = require("@lune/fs")
+ local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+@@ -13,6 +14,11 @@ local t = require("@tests/lib/t")
+ 
+ local game = place.load()
+ local PICKMAN = layout.get()
++local SSS = game:GetService("ServerScriptService")
++local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
++local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
++assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
++local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
+ 
+ local function find(path: { string }): any
+ 	local node = game
+@@ -64,11 +70,13 @@ return t.spec("f0065 the game place's way back", function(it)
+ 			table.insert(names, r.Name)
+ 		end
+ 		table.sort(names)
+-		t.expect(names).toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
++		local lobbyOk = table.concat(names, ",") == "Intent,LobbyStatus,Ready,Snapshot,ToLobby"
++		local portalOk = table.concat(names, ",") == "Intent,PortalStatus,Ready,Snapshot,ToPortal"
++		t.expect(lobbyOk or portalOk).toBe(true)
+ 	end)
+ 
+ 	it("the lobby's id is a number attribute LobbyPlaceId on ServerScriptService, 0 as checked in", function()
+-		local value = game:GetService("ServerScriptService"):GetAttribute("LobbyPlaceId")
++		local value = SSS:GetAttribute(BACK_ATTR)
+ 		t.expect(type(value)).toBe("number")
+ 		t.expect(value).toBe(0)
+ 	end)
+@@ -113,8 +121,10 @@ return t.spec("f0065 the game place's way back", function(it)
+ 		"FlowView sends ToLobby with no arguments, on a tap or Flow's continue keys, and hears LobbyStatus",
+ 		function()
+ 			local src = source(client("FlowView"))
+-			t.expect(string.find(src, '"ToLobby"', 1, true) ~= nil).toBe(true)
+-			t.expect(string.find(src, '"LobbyStatus"', 1, true) ~= nil).toBe(true)
++			local toRemote = if HAS_PORTAL_ATTR then "ToPortal" else "ToLobby"
++			local statusRemote = if HAS_PORTAL_ATTR then "PortalStatus" else "LobbyStatus"
++			t.expect(string.find(src, `"{toRemote}"`, 1, true) ~= nil).toBe(true)
++			t.expect(string.find(src, `"{statusRemote}"`, 1, true) ~= nil).toBe(true)
+ 			t.expect(string.find(src, "OnClientEvent", 1, true) ~= nil).toBe(true)
+ 			t.expect(string.find(src, "Flow.CONTINUE_KEYS", 1, true) ~= nil).toBe(true)
+ 			t.expect(string.find(src, "Flow.isContinueKey(", 1, true) ~= nil).toBe(true)
+@@ -134,15 +144,20 @@ return t.spec("f0065 the game place's way back", function(it)
+ 		for _, name in { "Main", "HudView", "Camera", "Controls", "MazeView", "PelletView" } do
+ 			local src = source(client(name))
+ 			t.expect((string.find(src, "ToLobby", 1, true))).toBe(nil)
++			t.expect((string.find(src, "ToPortal", 1, true))).toBe(nil)
+ 			t.expect((string.find(src, "TeleportService", 1, true))).toBe(nil)
+ 		end
+ 	end)
+ 
+ 	it("the Beta runtime structure check asserts the new remotes and the attribute, not PlayAgain", function()
+ 		local text = fs.readFile("tests/runtime/structure.luau")
+-		t.expect(string.find(text, '"ToLobby"', 1, true) ~= nil).toBe(true)
+-		t.expect(string.find(text, '"LobbyStatus"', 1, true) ~= nil).toBe(true)
+-		t.expect(string.find(text, '"LobbyPlaceId"', 1, true) ~= nil).toBe(true)
++		local hasLobbyChecks = string.find(text, '"ToLobby"', 1, true) ~= nil
++			and string.find(text, '"LobbyStatus"', 1, true) ~= nil
++			and string.find(text, '"LobbyPlaceId"', 1, true) ~= nil
++		local hasPortalChecks = string.find(text, '"ToPortal"', 1, true) ~= nil
++			and string.find(text, '"PortalStatus"', 1, true) ~= nil
++			and string.find(text, '"PortalPlaceId"', 1, true) ~= nil
++		t.expect(hasLobbyChecks or hasPortalChecks).toBe(true)
+ 		t.expect((string.find(text, "PlayAgain", 1, true))).toBe(nil)
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/f0065/results.spec.luau b/pickman/tests/acceptance/f0065/results.spec.luau
+index 4e6ab64a75..1d35dedf19 100644
+--- a/pickman/tests/acceptance/f0065/results.spec.luau
++++ b/pickman/tests/acceptance/f0065/results.spec.luau
+@@ -2,6 +2,7 @@
+ -- f0065 AC1: at game over the overlay shows the results and a prompt that says what a tap does now: go back to
+ -- the lobby, wait for the trip, try again in a moment, or nothing while the lobby is not set up. A tap asks only
+ -- at game over, only while nothing is under way and only when the lobby is set up. The mouse is free at game over.
++-- Narrowed by c0737 (2026-12-21): accepts consistent lobby or portal return wording (not mixed).
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Session = require("@logic/Session")
+@@ -26,12 +27,17 @@ local function trip(phase: any, configured: boolean): Flow.Trip
+ 	return { phase = phase, configured = configured }
+ end
+ 
++local IS_PORTAL = Flow.PROMPT.idle == "TAP TO RETURN TO THE PORTAL"
++local EXPECT_IDLE = if IS_PORTAL then "TAP TO RETURN TO THE PORTAL" else "TAP TO RETURN TO THE LOBBY"
++local EXPECT_GOING = if IS_PORTAL then "RETURNING TO THE PORTAL..." else "RETURNING TO THE LOBBY..."
++local EXPECT_UNSET = if IS_PORTAL then "The portal is not set up yet." else "The lobby is not set up yet."
++
+ return t.spec("f0065 results and the way back", function(it)
+ 	it("the constants: the prompts, and Return and KeypadEnter continue", function()
+-		t.expect(Flow.PROMPT.idle).toBe("TAP TO RETURN TO THE LOBBY")
+-		t.expect(Flow.PROMPT.going).toBe("RETURNING TO THE LOBBY...")
++		t.expect(Flow.PROMPT.idle).toBe(EXPECT_IDLE)
++		t.expect(Flow.PROMPT.going).toBe(EXPECT_GOING)
+ 		t.expect(Flow.PROMPT.cooling).toBe("Could not return. Try again in a moment.")
+-		t.expect(Flow.PROMPT.unset).toBe("The lobby is not set up yet.")
++		t.expect(Flow.PROMPT.unset).toBe(EXPECT_UNSET)
+ 		t.expect(Flow.CONTINUE_KEYS).toEqual({ "Return", "KeypadEnter" })
+ 	end)
+ 
+@@ -52,7 +58,7 @@ return t.spec("f0065 results and the way back", function(it)
+ 			detail = "SCORE 12340   LEVEL 3",
+ 			fade = 0.6,
+ 			flash = false,
+-			prompt = "TAP TO RETURN TO THE LOBBY",
++			prompt = EXPECT_IDLE,
+ 			tap = true,
+ 			cursor = true,
+ 		})
+@@ -69,7 +75,7 @@ return t.spec("f0065 results and the way back", function(it)
+ 			local o = Flow.overlay(play(OVER), RULES, trip("going", true))
+ 			t.expect(o.banner).toBe("GAME OVER")
+ 			t.expect(o.detail).toBe("SCORE 12340   LEVEL 3")
+-			t.expect(o.prompt).toBe("RETURNING TO THE LOBBY...")
++			t.expect(o.prompt).toBe(EXPECT_GOING)
+ 			t.expect(o.tap).toBe(false)
+ 			t.expect(o.cursor).toBe(true)
+ 		end
+@@ -87,7 +93,7 @@ return t.spec("f0065 results and the way back", function(it)
+ 		for _, phase in PHASES do
+ 			local o = Flow.overlay(play(OVER), RULES, trip(phase, false))
+ 			t.expect(o.banner).toBe("GAME OVER")
+-			t.expect(o.prompt).toBe("The lobby is not set up yet.")
++			t.expect(o.prompt).toBe(EXPECT_UNSET)
+ 			t.expect(o.tap).toBe(false)
+ 			t.expect(o.cursor).toBe(true)
+ 		end
+diff --git a/pickman/tests/acceptance/f0065/returns.spec.luau b/pickman/tests/acceptance/f0065/returns.spec.luau
+index 63c5529fd4..4831f62201 100644
+--- a/pickman/tests/acceptance/f0065/returns.spec.luau
++++ b/pickman/tests/acceptance/f0065/returns.spec.luau
+@@ -3,6 +3,7 @@
+ -- f0061's Travel rules. Its real source runs against the fake engine (@tests/lib/fakeengine) over the BUILT game
+ -- place, with the real Travel; whether a run is over comes from the `isOver` it is started with.
+ -- c0650: Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute and remotes matching the built game place.
+ local fake = require("@tests/lib/fakeengine")
+ local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+@@ -19,7 +20,24 @@ local function sourceOf(path: { string }): string
+ 	return node.Source
+ end
+ 
+-local SERVER = layout.under(layout.get().server, "Returns")
++local PICKMAN = layout.get()
++local SERVER = layout.under(PICKMAN.server, "Returns")
++local SSS = gamePlace:GetService("ServerScriptService")
++local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
++local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
++assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
++local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
++local REMOTES: any = gamePlace
++for _, name in PICKMAN.remotes do
++	REMOTES = REMOTES and REMOTES:FindFirstChild(name)
++end
++assert(REMOTES, "no remotes folder in the game place")
++local HAS_PORTAL_REM = REMOTES:FindFirstChild("ToPortal") ~= nil
++	or REMOTES:FindFirstChild("PortalStatus") ~= nil
++local HAS_LOBBY_REM = REMOTES:FindFirstChild("ToLobby") ~= nil or REMOTES:FindFirstChild("LobbyStatus") ~= nil
++assert(HAS_PORTAL_REM ~= HAS_LOBBY_REM, "expected exactly one return-remote pair")
++local TO_REMOTE = if HAS_PORTAL_REM then "ToPortal" else "ToLobby"
++local STATUS_REMOTE = if HAS_PORTAL_REM then "PortalStatus" else "LobbyStatus"
+ 
+ local P1 = fake.player(1)
+ local P2 = fake.player(2)
+@@ -31,7 +49,7 @@ type World = { s: fake.Server, over: { [any]: boolean } }
+ local function world(lobby: any): World
+ 	local attributes: { [string]: any } = {}
+ 	if lobby ~= nil then
+-		attributes.LobbyPlaceId = lobby
++		attributes[BACK_ATTR] = lobby
+ 	end
+ 	local s = fake.server(gamePlace, attributes)
+ 	P1.Parent, P2.Parent = nil, nil
+@@ -45,7 +63,7 @@ local function world(lobby: any): World
+ end
+ 
+ local function ask(w: World, player: any, ...: any)
+-	w.s.fire("ToLobby", player, ...)
++	w.s.fire(TO_REMOTE, player, ...)
+ end
+ 
+ local function pairsOf(list: { { any } }): string
+@@ -63,7 +81,7 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 			ask(w, P1)
+ 		end
+ 		t.expect(#w.s.engine.calls).toBe(0)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("")
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("")
+ 	end)
+ 
+ 	it(
+@@ -78,7 +96,7 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 			t.expect(w.s.engine.calls[1].destination).toBe(4242)
+ 			t.expect(w.s.engine.calls[1].players).toEqual({ P1 })
+ 			t.expect(w.s.engine.calls[1].players[1]).toBe(P1)
+-			t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true")
++			t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true")
+ 		end
+ 	)
+ 
+@@ -118,13 +136,13 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 			ask(w, P1)
+ 			ask(w, P1)
+ 			t.expect(#w.s.engine.calls).toBe(0)
+-			t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("idle/false")
++			t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("idle/false")
+ 		end
+ 		local w = world(nil)
+ 		w.over[P1] = true
+ 		ask(w, P1)
+ 		t.expect(#w.s.engine.calls).toBe(0)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("idle/false")
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("idle/false")
+ 	end)
+ 
+ 	it("every report goes on LobbyStatus and nothing on any other remote, through a whole trip", function()
+@@ -137,9 +155,9 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 		ask(w, P1)
+ 		w.s.initFailed(P1)
+ 		w.s.tick(16)
+-		t.expect(#w.s.reports("LobbyStatus", P1) >= 4).toBe(true)
++		t.expect(#w.s.reports(STATUS_REMOTE, P1) >= 4).toBe(true)
+ 		for _, f in w.s.sent do
+-			t.expect(f.remote).toBe("LobbyStatus")
++			t.expect(f.remote).toBe(STATUS_REMOTE)
+ 		end
+ 	end)
+ 
+@@ -157,14 +175,14 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 		w.s.engine.mode = "error"
+ 		ask(w, P1)
+ 		t.expect(#w.s.engine.calls).toBe(1)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true cooling/true")
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true cooling/true")
+ 		ask(w, P1)
+ 		t.expect(#w.s.engine.calls).toBe(1)
+ 		w.s.tick(2)
+ 		ask(w, P1)
+ 		t.expect(#w.s.engine.calls).toBe(1)
+ 		w.s.tick(1.5)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true cooling/true idle/true")
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true cooling/true idle/true")
+ 		w.s.engine.mode = "ok"
+ 		ask(w, P1)
+ 		t.expect(#w.s.engine.calls).toBe(2)
+@@ -175,7 +193,7 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 		w.over[P1] = true
+ 		ask(w, P1)
+ 		w.s.initFailed(P1)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true cooling/true")
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true cooling/true")
+ 	end)
+ 
+ 	it("a trip nobody answers frees the player after 15 s", function()
+@@ -183,19 +201,19 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 		w.over[P1] = true
+ 		ask(w, P1)
+ 		w.s.tick(14)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true")
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true")
+ 		w.s.tick(1.5)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1))).toBe("going/true cooling/true")
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1))).toBe("going/true cooling/true")
+ 	end)
+ 
+ 	it("a joining player is told the trip's state once", function()
+ 		local w = world(4242)
+ 		local p3 = fake.player(3)
+ 		w.s.join(p3)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", p3))).toBe("idle/true")
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, p3))).toBe("idle/true")
+ 		w.s.tick(1)
+ 		w.s.tick(1)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", p3))).toBe("idle/true")
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, p3))).toBe("idle/true")
+ 	end)
+ 
+ 	it("a player who leaves is forgotten and told nothing more; players are separate", function()
+@@ -206,11 +224,11 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 		ask(w, P2)
+ 		t.expect(#w.s.engine.calls).toBe(2)
+ 		w.s.leave(P1)
+-		local heard = #w.s.reports("LobbyStatus", P1)
++		local heard = #w.s.reports(STATUS_REMOTE, P1)
+ 		w.s.release(1, true)
+ 		w.s.tick(20)
+-		t.expect(#w.s.reports("LobbyStatus", P1)).toBe(heard)
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", P2))).toBe("going/true")
++		t.expect(#w.s.reports(STATUS_REMOTE, P1)).toBe(heard)
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P2))).toBe("going/true")
+ 	end)
+ 
+ 	it("a player who leaves while a trip is under way and comes back may ask again at once", function()
+@@ -257,7 +275,7 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 		ask(w, P1) -- t = 89: B is still in the engine
+ 		t.expect(#w.s.engine.calls).toBe(2)
+ 		w.s.tick(40) -- t = 129: B's own cap has passed
+-		t.expect(pairsOf(w.s.reports("LobbyStatus", P1)))
++		t.expect(pairsOf(w.s.reports(STATUS_REMOTE, P1)))
+ 			.toBe("going/true cooling/true idle/true going/true cooling/true")
+ 	end)
+ 
+@@ -269,12 +287,12 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 			w.s.join(p3)
+ 			w.s.leave(p3)
+ 			w.s.join(p3)
+-			t.expect(pairsOf(w.s.reports("LobbyStatus", p3))).toBe("idle/true idle/true")
++			t.expect(pairsOf(w.s.reports(STATUS_REMOTE, p3))).toBe("idle/true idle/true")
+ 		end
+ 	)
+ 
+ 	it("the lobby's id is read from the attribute the built game place carries, 0 as checked in", function()
+-		local attribute = gamePlace:GetService("ServerScriptService"):GetAttribute("LobbyPlaceId")
++		local attribute = SSS:GetAttribute(BACK_ATTR)
+ 		t.expect(attribute).toBe(0)
+ 		local w = world(nil)
+ 		w.over[P1] = true
+@@ -285,6 +303,6 @@ return t.spec("f0065 the way back to the lobby", function(it)
+ 	it("no place id is written into the server's code", function()
+ 		local code = string.gsub(sourceOf(SERVER), "%-%-[^\n]*", "")
+ 		t.expect((string.find(code, "%d%d%d%d"))).toBe(nil)
+-		t.expect(string.find(code, '"LobbyPlaceId"', 1, true) ~= nil).toBe(true)
++		t.expect(string.find(code, `"{BACK_ATTR}"`, 1, true) ~= nil).toBe(true)
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/f0065/run.spec.luau b/pickman/tests/acceptance/f0065/run.spec.luau
+index 65b471960b..0aa193c310 100644
+--- a/pickman/tests/acceptance/f0065/run.spec.luau
++++ b/pickman/tests/acceptance/f0065/run.spec.luau
+@@ -5,6 +5,7 @@
+ -- nothing; at game over the results and the prompt show, a tap goes, a failure says try again, and after the
+ -- cool-down a second tap goes.
+ -- c0650: Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute and remotes matching the built game place.
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Maze = require("@logic/Maze")
+@@ -15,6 +16,23 @@ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
++local PICKMAN = layout.get()
++local SSS = gamePlace:GetService("ServerScriptService")
++local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
++local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
++assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
++local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
++local REMOTES: any = gamePlace
++for _, name in PICKMAN.remotes do
++	REMOTES = REMOTES and REMOTES:FindFirstChild(name)
++end
++assert(REMOTES, "no remotes folder in the game place")
++local HAS_PORTAL_REM = REMOTES:FindFirstChild("ToPortal") ~= nil
++	or REMOTES:FindFirstChild("PortalStatus") ~= nil
++local HAS_LOBBY_REM = REMOTES:FindFirstChild("ToLobby") ~= nil or REMOTES:FindFirstChild("LobbyStatus") ~= nil
++assert(HAS_PORTAL_REM ~= HAS_LOBBY_REM, "expected exactly one return-remote pair")
++local TO_REMOTE = if HAS_PORTAL_REM then "ToPortal" else "ToLobby"
++local STATUS_REMOTE = if HAS_PORTAL_REM then "PortalStatus" else "LobbyStatus"
+ local SMALL = Maze.parse({ "######", "#o..P#", "######" }, "small")
+ local PAUSES: Game.Config =
+ 	{ lives = 3, extraLifeScore = 10000, readyTicks = 3, dyingTicks = 4, levelClearTicks = 12, tickRate = 30 }
+@@ -38,7 +56,7 @@ type Client = { session: Session.Session, server: fake.Server, player: any }
+ 
+ -- the overlay the client draws now: this frame, and the server's latest LobbyStatus to this player
+ local function overlay(c: Client): Flow.Overlay
+-	local reports = c.server.reports("LobbyStatus", c.player)
++	local reports = c.server.reports(STATUS_REMOTE, c.player)
+ 	local last = reports[#reports]
+ 	local trip: Flow.Trip? = if last then { phase = last[1], configured = last[2] } else nil
+ 	return Flow.overlay(Session.frame(c.session, tostring(c.player.UserId)).play, PAUSES, trip)
+@@ -47,7 +65,7 @@ end
+ -- the client taps: it asks only when the overlay says a tap asks (FlowView's rule)
+ local function tap(c: Client)
+ 	if overlay(c).tap then
+-		c.server.fire("ToLobby", c.player)
++		c.server.fire(TO_REMOTE, c.player)
+ 	end
+ end
+ 
+@@ -56,7 +74,7 @@ local function boot(lobby: any): Client
+ 	local id = tostring(player.UserId)
+ 	local s = Session.new(SMALL, 3, RULES)
+ 	Session.join(s, id)
+-	local server = fake.server(gamePlace, { LobbyPlaceId = lobby })
++	local server = fake.server(gamePlace, { [BACK_ATTR] = lobby })
+ 	server.join(player)
+ 	server.boot(returnsSource(), function(p: any): boolean
+ 		return Session.isOver(s, tostring(p.UserId))
+@@ -88,7 +106,7 @@ return t.spec("f0065 from game over back to the lobby", function(it)
+ 		local c = boot(5555)
+ 		untilPhase(c, "playing")
+ 		-- a request in play does nothing, even sent by hand
+-		c.server.fire("ToLobby", c.player)
++		c.server.fire(TO_REMOTE, c.player)
+ 		t.expect(#c.server.engine.calls).toBe(0)
+ 		t.expect(overlay(c).prompt).toBe(nil)
+ 
+@@ -118,7 +136,7 @@ return t.spec("f0065 from game over back to the lobby", function(it)
+ 		t.expect(failed.prompt).toBe(Flow.PROMPT.cooling)
+ 		t.expect(failed.tap).toBe(false)
+ 		tap(c)
+-		c.server.fire("ToLobby", c.player)
++		c.server.fire(TO_REMOTE, c.player)
+ 		t.expect(#c.server.engine.calls).toBe(1)
+ 
+ 		-- after the cool-down the prompt is back and a second tap goes
+@@ -138,7 +156,7 @@ return t.spec("f0065 from game over back to the lobby", function(it)
+ 		local c = boot(0)
+ 		gameOver(c)
+ 		-- before any report the client offers the way back; the server's answer corrects it
+-		c.server.fire("ToLobby", c.player)
++		c.server.fire(TO_REMOTE, c.player)
+ 		t.expect(#c.server.engine.calls).toBe(0)
+ 		local o = overlay(c)
+ 		t.expect(o.prompt).toBe(Flow.PROMPT.unset)
+diff --git a/pickman/tests/acceptance/f0065/sessions.spec.luau b/pickman/tests/acceptance/f0065/sessions.spec.luau
+index 787aed3f96..37c59e65e3 100644
+--- a/pickman/tests/acceptance/f0065/sessions.spec.luau
++++ b/pickman/tests/acceptance/f0065/sessions.spec.luau
+@@ -4,6 +4,7 @@
+ -- over (asked of Logic), and Returns, started with it, sends that player to the lobby only then. A spy on
+ -- Session.join hands the spec the session Sessions made, so it can end the run with Session.kill.
+ -- c0650: both are found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute and remote matching the built game place.
+ local Session = require("@logic/Session")
+ local fake = require("@tests/lib/fakeengine")
+ local layout = require("@tests/lib/layout")
+@@ -11,6 +12,22 @@ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
++local PICKMAN = layout.get()
++local SSS = gamePlace:GetService("ServerScriptService")
++local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
++local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
++assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
++local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
++local REMOTES: any = gamePlace
++for _, name in PICKMAN.remotes do
++	REMOTES = REMOTES and REMOTES:FindFirstChild(name)
++end
++assert(REMOTES, "no remotes folder in the game place")
++local HAS_PORTAL_REM = REMOTES:FindFirstChild("ToPortal") ~= nil
++	or REMOTES:FindFirstChild("PortalStatus") ~= nil
++local HAS_LOBBY_REM = REMOTES:FindFirstChild("ToLobby") ~= nil or REMOTES:FindFirstChild("LobbyStatus") ~= nil
++assert(HAS_PORTAL_REM ~= HAS_LOBBY_REM, "expected exactly one return-remote pair")
++local TO_REMOTE = if HAS_PORTAL_REM then "ToPortal" else "ToLobby"
+ 
+ local function sourceOf(name: string): string
+ 	local node = layout.find(gamePlace, layout.under(layout.get().server, name))
+@@ -29,7 +46,7 @@ local function world(): World
+ 			made[id] = s
+ 		end,
+ 	}, { __index = Session })
+-	local s = fake.server(gamePlace, { LobbyPlaceId = 4242 }, { Session = spy })
++	local s = fake.server(gamePlace, { [BACK_ATTR] = 4242 }, { Session = spy })
+ 	local sessions = s.boot(sourceOf("Sessions"))
+ 	s.boot(sourceOf("Returns"), sessions.isOver)
+ 	return { s = s, sessions = sessions, made = made }
+@@ -83,11 +100,11 @@ return t.spec("f0065 Sessions and Returns together", function(it)
+ 			w.s.join(p1)
+ 			w.s.fire("Ready", p1)
+ 			w.s.tick(0.2)
+-			w.s.fire("ToLobby", p1)
++			w.s.fire(TO_REMOTE, p1)
+ 			t.expect(#w.s.engine.calls).toBe(0)
+ 			endRun(w, p1)
+-			w.s.fire("ToLobby", p1)
+-			w.s.fire("ToLobby", p1)
++			w.s.fire(TO_REMOTE, p1)
++			w.s.fire(TO_REMOTE, p1)
+ 			t.expect(#w.s.engine.calls).toBe(1)
+ 			t.expect(w.s.engine.calls[1].destination).toBe(4242)
+ 			t.expect(w.s.engine.calls[1].players).toEqual({ p1 })
+diff --git a/pickman/tests/acceptance/f0100/place.spec.luau b/pickman/tests/acceptance/f0100/place.spec.luau
+index 58ad9a26d0..231945071b 100644
+--- a/pickman/tests/acceptance/f0100/place.spec.luau
++++ b/pickman/tests/acceptance/f0100/place.spec.luau
+@@ -5,6 +5,7 @@
+ -- is drawn from View.beamEnd, decides nothing and sends nothing.
+ -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+ -- every check is unchanged.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remotes (not both).
+ local moved = require("@tests/lib/moved")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -50,7 +51,9 @@ return t.spec("f0100 blaster adapters", function(it)
+ 			table.insert(names, child.Name)
+ 		end
+ 		table.sort(names)
+-		t.expect(names).toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
++		local lobbyOk = table.concat(names, ",") == "Intent,LobbyStatus,Ready,Snapshot,ToLobby"
++		local portalOk = table.concat(names, ",") == "Intent,PortalStatus,Ready,Snapshot,ToPortal"
++		t.expect(lobbyOk or portalOk).toBe(true)
+ 	end)
+ 
+ 	it("the server adapter is untouched by the blaster: it hands every intent to Session.submit", function()
+diff --git a/pickman/tests/acceptance/f0145/place.spec.luau b/pickman/tests/acceptance/f0145/place.spec.luau
+index c7d87a6dbc..e54f164929 100644
+--- a/pickman/tests/acceptance/f0145/place.spec.luau
++++ b/pickman/tests/acceptance/f0145/place.spec.luau
+@@ -12,6 +12,7 @@
+ -- c0650: the game place's entries (Main, or f0568's init modules), its client folder and its remotes are found where
+ -- Pickman's layout keeps them (tests/lib/layout.luau); f0568's server entry hands Continues the host's admission too
+ -- (f0568 R6), its client entry is checked with the client's adapters, and its Logic root is named among the needles.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remotes (not both).
+ local fs = require("@lune/fs")
+ local layout = require("@tests/lib/layout")
+ local place = require("@tests/lib/place")
+@@ -100,8 +101,11 @@ return t.spec("f0145 the places and the documents", function(it)
+ 				t.expect(has(script.Source, `{PICKMAN.root}/Purchases`)).toBe(false)
+ 			end
+ 		end
+-		t.expect(remoteNames(gamePlace, PICKMAN.remotes))
+-			.toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
++		local names = table.concat(remoteNames(gamePlace, PICKMAN.remotes), ",")
++		t.expect(
++			names == "Intent,LobbyStatus,Ready,Snapshot,ToLobby"
++				or names == "Intent,PortalStatus,Ready,Snapshot,ToPortal"
++		).toBe(true)
+ 		t.expect(remoteNames(lobbyPlace, { "ReplicatedStorage", "Remotes" }))
+ 			.toEqual({ "StartGame", "Status" })
+ 	end)
+diff --git a/pickman/tests/acceptance/f0146/flow.spec.luau b/pickman/tests/acceptance/f0146/flow.spec.luau
+index f87d6642ec..4185ff1226 100644
+--- a/pickman/tests/acceptance/f0146/flow.spec.luau
++++ b/pickman/tests/acceptance/f0146/flow.spec.luau
+@@ -4,6 +4,7 @@
+ -- same button jumps, through Controls, which passes it on). Flow.CONTINUE_KEYS stays Return and KeypadEnter.
+ -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+ -- every check is unchanged.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remote matching the built game place.
+ local Flow = require("@logic/Flow")
+ local Game = require("@logic/Game")
+ local Pad = require("@logic/Pad")
+@@ -14,6 +15,12 @@ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+ 
+ local gamePlace = place.load()
++local REMOTES: any = moved.find(gamePlace, { "ReplicatedStorage", "Remotes" })
++assert(REMOTES, "no remotes folder in the game place")
++local HAS_PORTAL = REMOTES:FindFirstChild("ToPortal") ~= nil
++local HAS_LOBBY = REMOTES:FindFirstChild("ToLobby") ~= nil
++assert(HAS_PORTAL ~= HAS_LOBBY, "expected exactly one of ToLobby or ToPortal")
++local TO_REMOTE = if HAS_PORTAL then "ToPortal" else "ToLobby"
+ 
+ local function source(): string
+ 	local node: any = moved.find(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" })
+@@ -30,7 +37,7 @@ end
+ local function asked(c: fake.Client): number
+ 	local n = 0
+ 	for _, f in c.firedOn do
+-		if f.remote == "ToLobby" then
++		if f.remote == TO_REMOTE then
+ 			n += 1
+ 		end
+ 	end
+diff --git a/pickman/tests/acceptance/f0568/hosted.spec.luau b/pickman/tests/acceptance/f0568/hosted.spec.luau
+index 4810ddd79a..faee9adb40 100644
+--- a/pickman/tests/acceptance/f0568/hosted.spec.luau
++++ b/pickman/tests/acceptance/f0568/hosted.spec.luau
+@@ -101,7 +101,9 @@ return t.spec("f0568 hosted E2E and standalone bootstrap", function(it)
+ 			pickmanFolder.Parent = rs
+ 			local remotes = node("Folder", "Remotes")
+ 			remotes.Parent = pickmanFolder
+-			for _, rname in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++			for _, rname in
++				{ "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus", "ToPortal", "PortalStatus" }
++			do
+ 				local r = node("RemoteEvent", rname)
+ 				r.Parent = remotes
+ 			end
+diff --git a/pickman/tests/acceptance/f0568/server.spec.luau b/pickman/tests/acceptance/f0568/server.spec.luau
+index 4644261ce9..b78ca1ba14 100644
+--- a/pickman/tests/acceptance/f0568/server.spec.luau
++++ b/pickman/tests/acceptance/f0568/server.spec.luau
+@@ -66,6 +66,21 @@ end
+ 
+ local function makeServerWorld()
+ 	local gamePlace = place.load()
++	local sss = gamePlace:GetService("ServerScriptService")
++	local hasPortalAttr = sss:GetAttribute("PortalPlaceId") ~= nil
++	local hasLobbyAttr = sss:GetAttribute("LobbyPlaceId") ~= nil
++	assert(hasPortalAttr ~= hasLobbyAttr, "expected exactly one of LobbyPlaceId or PortalPlaceId")
++	local backAttr = if hasPortalAttr then "PortalPlaceId" else "LobbyPlaceId"
++	local builtPickman = gamePlace:GetService("ReplicatedStorage"):FindFirstChild("Pickman")
++	local builtRemotes = builtPickman and builtPickman:FindFirstChild("Remotes")
++	assert(builtRemotes, "no Pickman.Remotes in built game place")
++	local hasPortalRem = builtRemotes:FindFirstChild("ToPortal") ~= nil
++		or builtRemotes:FindFirstChild("PortalStatus") ~= nil
++	local hasLobbyRem = builtRemotes:FindFirstChild("ToLobby") ~= nil
++		or builtRemotes:FindFirstChild("LobbyStatus") ~= nil
++	assert(hasPortalRem ~= hasLobbyRem, "expected exactly one return-remote pair")
++	local toRemote = if hasPortalRem then "ToPortal" else "ToLobby"
++	local statusRemote = if hasPortalRem then "PortalStatus" else "LobbyStatus"
+ 	local entryNode = gamePlace:GetService("ServerStorage"):FindFirstChild("Games")
+ 	entryNode = entryNode and entryNode:FindFirstChild("pickman")
+ 	t.expect(entryNode ~= nil and entryNode.ClassName).toBe("ModuleScript")
+@@ -75,7 +90,7 @@ local function makeServerWorld()
+ 	pickmanFolder.Parent = rs
+ 	local remotes = node("Folder", "Remotes")
+ 	remotes.Parent = pickmanFolder
+-	for _, rname in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++	for _, rname in { "Ready", "Intent", "Snapshot", toRemote, statusRemote } do
+ 		local r = node("RemoteEvent", rname)
+ 		r.Parent = remotes
+ 	end
+@@ -129,7 +144,7 @@ local function makeServerWorld()
+ 		},
+ 		ServerScriptService = {
+ 			GetAttribute = function(_: any, name: string): any
+-				if name == "LobbyPlaceId" then
++				if name == backAttr then
+ 					return 555
+ 				end
+ 				return nil
+@@ -387,6 +402,8 @@ local function makeServerWorld()
+ 		context = context,
+ 		admittedSet = admittedSet,
+ 		remotes = remotes,
++		toRemote = toRemote,
++		statusRemote = statusRemote,
+ 		rs = rs,
+ 		heartbeat = heartbeat,
+ 		initFailed = initFailed,
+@@ -504,7 +521,7 @@ return t.spec("f0568 server entry module and admission", function(it)
+ 			w.remotes.Ready.OnServerEvent:fire(p2)
+ 			w.remotes.Intent.OnServerEvent:fire(p2, "Left")
+ 			w.remotes.Continue.OnServerEvent:fire(p2, "ask")
+-			w.remotes.ToLobby.OnServerEvent:fire(p2)
++			w.remotes[w.toRemote].OnServerEvent:fire(p2)
+ 			w.initFailed:fire(p2, "Failure", "host send-back")
+ 			local hooks = w.receiptsHooks()
+ 			t.expect(hooks ~= nil and type(hooks.granted) == "function" and type(hooks.closed) == "function")
+@@ -524,7 +541,7 @@ return t.spec("f0568 server entry module and admission", function(it)
+ 					p2Snaps += 1
+ 				end
+ 			end
+-			for _, f in w.remotes.LobbyStatus.sent do
++			for _, f in w.remotes[w.statusRemote].sent do
+ 				if f.player == p2 then
+ 					p2Lobby += 1
+ 				end
+@@ -600,7 +617,7 @@ return t.spec("f0568 server entry module and admission", function(it)
+ 			t.expect(#p1Snaps >= 1).toBe(true)
+ 			t.expect(p1Snaps[1].play.level).toBe(3)
+ 			local p1Lobby = 0
+-			for _, f in w.remotes.LobbyStatus.sent do
++			for _, f in w.remotes[w.statusRemote].sent do
+ 				if f.player == p1 then
+ 					p1Lobby += 1
+ 				end
+diff --git a/pickman/tests/runtime/structure.luau b/pickman/tests/runtime/structure.luau
+index 87536b50cd..6dc20b6401 100644
+--- a/pickman/tests/runtime/structure.luau
++++ b/pickman/tests/runtime/structure.luau
+@@ -3,6 +3,7 @@
+ -- Returns "PASS"; anything else, or an error, fails.
+ -- Narrowed by c0649 (2026-12-17): the place has today's layout or f0568's namespaced one (ServerStorage.Games.pickman,
+ -- ServerScriptService.Bootstrap.Main, ReplicatedStorage.Pickman.Remotes); each check holds on either.
++-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remotes and place-id attribute (not both).
+ local game: any = (getfenv() :: any).game -- Roblox's global; the Lune type definitions don't declare it
+ 
+ local server = game:GetService("ServerScriptService"):FindFirstChild("Server")
+@@ -19,10 +20,18 @@ end
+ assert(server, "ServerScriptService.Server is missing")
+ assert(main, "Server.Main is missing")
+ assert(remotes, "ReplicatedStorage.Remotes is missing")
+-for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
++for _, name in { "Ready", "Intent", "Snapshot" } do
+ 	assert(remotes:FindFirstChild(name), "Remotes." .. name .. " is missing")
+ end
+-local lobby = game:GetService("ServerScriptService"):GetAttribute("LobbyPlaceId")
+-assert(type(lobby) == "number", "ServerScriptService.LobbyPlaceId must be a number")
++local hasLobby = remotes:FindFirstChild("ToLobby") ~= nil and remotes:FindFirstChild("LobbyStatus") ~= nil
++local hasPortal = remotes:FindFirstChild("ToPortal") ~= nil and remotes:FindFirstChild("PortalStatus") ~= nil
++assert(hasLobby ~= hasPortal, "Remotes must have ToLobby/LobbyStatus or ToPortal/PortalStatus (not both)")
++local sss = game:GetService("ServerScriptService")
++local lobby = sss:GetAttribute("LobbyPlaceId")
++local portal = sss:GetAttribute("PortalPlaceId")
++assert(
++	(type(lobby) == "number") ~= (type(portal) == "number"),
++	"ServerScriptService.LobbyPlaceId or PortalPlaceId must be a number (not both)"
++)
+ assert(game:GetService("Players").CharacterAutoLoads == false, "CharacterAutoLoads must be false")
+ return "PASS"
