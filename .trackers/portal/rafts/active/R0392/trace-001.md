@@ -1,6 +1,6 @@
 # Trace: R0392
 
-Commit: 3a843c90bbab24e6b3b6d7a0d82401bd75eb461c
+Commit: 1a86313c996b9a84408e92d635e0072c24724f53
 
 ## Claims
 
@@ -48,5 +48,8 @@ Commit: 3a843c90bbab24e6b3b6d7a0d82401bd75eb461c
 | portal/scripts/lib/opencloud.luau | c0210:AC7, c0210:AC9, c0210:P7 |
 | portal/scripts/runtime-test.luau | c0210:AC4, c0210:AC5, c0210:AC7, c0210:AC11, c0210:P7 |
 | portal/tests/runtime/games/structure.luau | c0210:AC4, c0210:AC14 |
+| z-nile/go/internal/goaffected/goaffected.go | c0210:AC7, c0210:AC9 |
+| z-nile/go/internal/goaffected/goaffected_test.go | c0210:AC7, c0210:AC9 |
+| z-nile/go/internal/znguards/repoguards/repo_test.go | c0210:AC7, c0210:AC9 |
 | z-nile/tests/inputs.tsv | c0210:AC9, c0210:AC12 |
 | z-nile/tests/lib/loops.luau | c0210:AC9, c0210:AC12 |
