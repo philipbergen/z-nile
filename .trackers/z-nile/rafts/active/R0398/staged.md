@@ -1,0 +1,5 @@
+raft: R0398
+main: fc08d9cee44ce9f818b544bb308ec570eeb88f5b
+tree: d71ce04290191c4adb125da3f0866696c78c1f7b418b09a7e35ea808a670c0b1
+gate: affected
+when: 2026-12-22T08:11:22Z
