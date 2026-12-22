@@ -1,0 +1,11 @@
+# Review 003: f0597 (design mode)
+Inputs: base 24eec30637772a6a9946b4d8e34134b608ebea19 (main 0af92014c68ee4d1022713c935805c4d8423f71d); staged `.trackers/z-nile/issues/f0597/{f0597.md,guesses.md,check.sh,acceptance/plan_acceptance_test.go,design-review-002.md,design-refute-002.md,harvest.md}`
+
+Round 2 fixes verified:
+- F1 (fixed): All five `ValidateChanges` calls in `TestF0597PublishPlanFailClosedProbe` (`acceptance/plan_acceptance_test.go:711-727`) now pass `(changes, empty, noRead, roots, CounterFile, opts)` matching `z-nile/go/internal/publish/guard.go:496-503`. Line 744 passes `-v` and line 747 asserts `strings.Contains(string(b), "--- PASS: TestF0597PublishPlanFailClosedProbe")`. `gofmt -l` on `plan_acceptance_test.go` is empty, and E5 records the bounded overlay compile check confirming zero parameter/type errors beyond the not-yet-added `ValidatePlan` field.
+- F2 (fixed): `f0597.md:127` (`### Board reader`) scopes `board`'s unchallenged-idea check strictly to `i.Stage == "new"` via `stateutil.IdeaDesignRefusal`, matching `workread.go:1278-1281` and keeping `prepared` `f0010` eligible in `TestAC3_WorkAndBoardParity`. `f0597.md:140` (`### Work reader`) preserves `picker.clusterOrReady`'s `handled` guard (`workwalk.go:866-876`) without falling through to `issuePick` when `handled && d.Action == ""`, with the blocked-sibling coupled-cluster case added to `work/plan_test.go` in `## Test plan`.
+- F3 (fixed): `z-nile/go/internal/cmd/work/cmd.go` is added to `### Work reader` (`f0597.md:134`), `### Touched modules` (`f0597.md:202`), and Implementation step 6 (`f0597.md:289`) so `c.next` checks `lookupPlan(in, theme)` after `in.Scope` is resolved and returns any error directly (exit 1 on stderr via `stateutil.WriteErr` for both normal and `--optimistic` `work next <tributary>`), while `decideOnce`/`decideOptimistic` return `blank("wait", err.Error(), "")` for direct Go callers. `f0597.md:133` adds the `gitx.SessionReader == nil` fallback to `gitx.RunEnv` / `guardutil.BatchBlobs` (matching `z-nile/go/internal/budget/origin.go:21-39`), with both `work.Run` exit-1/isolation and no-`StartSession` `Collect`/`CollectHot` parity tests added to `work/plan_test.go`.
+
+No new defects introduced in the touched lines; all Round 2 findings are closed and harvested cleanly in `harvest.md`.
+
+Verdict: approve
