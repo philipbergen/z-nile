@@ -1,10 +1,10 @@
 {
   "version": 1,
   "id": "R0395",
-  "state": "preparing",
-  "stamp": "preparing-mongoose-amber-falcon",
+  "state": "new",
+  "stamp": "new-heron-silver-falcon",
   "base_doc_blob": "0987eb1bcf09750ec1668cb9ba8c84e9ea61e4df",
-  "updated_at": 1797917622.412,
+  "updated_at": 1797917718.597,
   "actor": "agent:gemini-helium-high effort unknown",
   "via": ""
 }
