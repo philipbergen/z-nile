@@ -74,7 +74,7 @@ check "AC4: no report without a sweeper or without a signal death" report \
   "a sweeper that exits, even with a failing status, gets no report"
 check "AC5: the runner gives its launcher its own pid as PICKMAN_REAP_TOP, and no spec inherits it" report \
   "the runner gives its launcher its own pid as PICKMAN_REAP_TOP, and no spec inherits it"
-check "AC6: the testing skill says how to read the report, and that the next one goes to c0167" report \
+check "AC6: the testing skill says how to read the report and to file a follow-up referencing c0132" report \
   "the testing skill says how to read a killed sweeper's report"
 
 # AC7: real jailed runs, which no spec can make (a jail can't be nested, and a real run's watchdog is outside it). A
@@ -89,9 +89,9 @@ real_readings() {
   top=$(git rev-parse --show-toplevel) || return 1
   fx="$(pwd -P)/.cache/c0132-real"
   rm -rf "$fx" && mkdir -p "$fx/repo/z-nile/tests/probe" "$fx/repo/z-nile/lib" || return 1
-  # the runner and its guards: what fence-leftovers' fixture copies, plus bounded.pl, cpu.sh and measure.pl, which the runner starts through since R0079/c0191 (re-prep), every path built from $top
+  # the runner and its guards: what fence-leftovers' fixture copies, plus cpu.sh (bounded.pl and measure.pl were retired in c0524), every path built from $top
   cp -R "$top/z-nile/tests/run.luau" "$top/z-nile/tests/lib" "$fx/repo/z-nile/tests/" || return 1
-  cp -R "$top/z-nile/lib/ac.sh" "$top/z-nile/lib/fence.sh" "$top/z-nile/lib/bounded.pl" "$top/z-nile/lib/cpu.sh" "$top/z-nile/lib/measure.pl" "$top/z-nile/lib/git-hooks" "$fx/repo/z-nile/lib/" || return 1
+  cp -R "$top/z-nile/lib/ac.sh" "$top/z-nile/lib/fence.sh" "$top/z-nile/lib/cpu.sh" "$top/z-nile/lib/git-hooks" "$fx/repo/z-nile/lib/" || return 1
   cp "$top/z-nile/.luaurc" "$fx/repo/z-nile/" && cp "$top/.luaurc" "$top/rokit.toml" "$top/.gitignore" "$fx/repo/" || return 1
   probe() { # $1: name, $2: the perl the probe spec runs (from the fixture's home, so .cache/group is the fixture's)
     printf '%s\n' '--!strict' 'local process = require("@lune/process")' 'local t = require("@tests/lib/t")' \
@@ -106,8 +106,9 @@ real_readings() {
   [[ $(git -C "$fx/repo" rev-parse --show-toplevel) == "$(cd "$fx/repo" && pwd -P)" ]] || { echo "not a fixture repository"; return 1; }
   git -C "$fx/repo" add -A && git -C "$fx/repo" -c user.name=dev -c user.email=dev@example.invalid commit -qm runner || return 1
   # a top-level run of the fixture's runner, which jails itself (this check.sh runs outside the jail, and no runner's
-  # marker reaches it; if one did, the fixture's run would go unjailed and the readings below fail, never pass)
-  run() { (cd "$fx/repo/z-nile" && exec lune run tests/run -- "$fx/repo/z-nile/tests/probe/$1.spec.luau" 2>&1); }
+  # marker reaches it; if one did, the fixture's run would go unjailed and the readings below fail, never pass).
+  # ZN_MEASURED=1 skips the outer Go zn wrapper (the fixture has no ./zn); ZN_TEST_POOL=off exercises REAPER/SWEEPER directly.
+  run() { (cd "$fx/repo/z-nile" && exec env ZN_MEASURED=1 ZN_TEST_POOL=off lune run tests/run -- "$fx/repo/z-nile/tests/probe/$1.spec.luau" 2>&1); }
   reads() { # $1: the run, $2: its output, $3: an extended regex its who line must match
     grep -q "the jail's sweeper was killed (signal 9)" <<<"$2" || { echo "$1: no killed sweeper's report (not jailed?):"; tail -5 <<<"$2"; return 1; }
     grep -Eq "^tests/run: who: .*$3" <<<"$2" || { echo "$1: the report does not read it:"; grep "who:" <<<"$2"; return 1; }
