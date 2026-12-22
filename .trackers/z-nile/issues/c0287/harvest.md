@@ -6,3 +6,4 @@
 - design-review-001 F6: z-design/spec-design-correspondence
 - design-review-001 F7: z-design/reproduce-each-captured-report
 - note a case that kills a process and starts the next run on the same folder waited only by luck for the dead process's helpers to let their locks go (the supervisor holds run.lock 2.06 s after its lifeline ends, E5): zz-test/hold-on-markers-not-sleeps
+- design-review-002 F1 (erred z-design): one-off: leftover author draft note under Affected specs; list was already complete and the note was deleted

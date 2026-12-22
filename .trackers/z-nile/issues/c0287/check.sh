@@ -2,22 +2,45 @@
 # Acceptance checks for c0287. SEQUESTERED: never edit during execution.
 # One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
-source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
-# sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/c0287 after it
+source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home (z-nile/)
+# sequestered acceptance suite (Go): here before `./zn done`, promoted to z-nile/tests/acceptance/c0287 after it
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0287"
+FENCE="$PWD/lib/fence.sh"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-check "AC1: the orphan, late and review-waiting fakes hold the reviewed shape, every fake marks its start, c0279's pins hold, and c0117's specs outside dispatch-cli wait only through their wall-clock helpers" bash "$A/pins.sh"
-# a slow machine, simulated: every CLI fake waits 3 s before its first output and an author 12 s more before its
-# nested review starts; control-cli and trackerstate still pass (run without a dispatched step's variables: slow.sh)
-check "AC2: with the fakes delayed (FAKE_DELAY=3, FAKE_START_DELAY=12) control-cli and trackerstate pass" bash "$A/slow.sh"
-# the promoted specs and the shared fake are exactly the reviewed text (zz-test, narrowing-pins-the-whole-file): each
-# file's diff from the branch's merge base with origin/main, less git's index line and the hunks' line numbers (so an
-# unrelated change that landed above a hunk first does not move it), is its golden diff. Any other edit, a deleted or
-# an added line included, or a fake mode's timing cut (the review fakes' 16, 18 and 20 s), fails it. In a raft, c0287
-# sits below every member that changes these files (Implementation step 0).
-check "AC3: control-cli, trackerstate and the fake differ from main by exactly the reviewed diffs" bash -c 'b=$(git merge-base HEAD origin/main) || exit 1; for f in acceptance/c0117/control-cli.spec acceptance/c0117/trackerstate.spec lib/fakecli; do diff <(git diff "$b" -- "tests/$f.luau" | grep -v "^index \|^@@") "$1/${f##*/}.luau.expected.diff" || exit 1; done' _ "$A"
+accept() {
+  local n=$1 log rc=0
+  shift
+  mkdir -p "$PWD/.cache" || return 1
+  log=$(mktemp "$PWD/.cache/c0287-ac$n.XXXXXX") || return 1
+  (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off C0287_TOP="$ZN_ROOT" pickman_signal_jail -- go test -count=1 -timeout 120s -v -run "^TestC0287AC${n}_" "$A/fakecli_dead_modes_test.go") >"$log" 2>&1 || rc=$?
+  if [[ $rc -ne 0 ]] || ! grep -q -- "--- PASS: TestC0287AC${n}_" "$log" || grep -qE -- "--- (FAIL|SKIP): " "$log"; then
+    cat "$log"
+    rm -f "$log"
+    return 1
+  fi
+  rm -f "$log"
+}
+
+hygiene() {
+  ! find "$A" \( -name "*.luau" -o -name "*.spec.luau" \) | grep -q . || {
+    echo "c0287's acceptance folder holds a .luau file: z-nile work is Go only" >&2
+    return 1
+  }
+  [[ -z $(gofmt -l "$A") ]] || {
+    echo "gofmt -l $A is not empty" >&2
+    gofmt -l "$A" >&2
+    return 1
+  }
+  stylua --check tests/lib/fakecli.luau || return 1
+  selene tests/lib/fakecli.luau || return 1
+}
+
+check "AC1: the 7 dead modes (late, orphan, waitreview, slowreview, waitplain, silenttool, quietreview) are removed from fakecli.luau and have zero callers in z-nile/tests and z-nile/go" \
+  accept 1
+check "AC2: all 22 remaining modes in fakecli.luau are unique with zero duplicates, and the models preflight handler, FAKE_DELAY guard, ghdir log line, and stop/cap/push/tool mode bodies stay intact" \
+  accept 2
+check "AC3: acceptance folder is Go-only and gofmt-clean, and fakecli.luau passes stylua --check and selene" \
+  hygiene
 
 finish
