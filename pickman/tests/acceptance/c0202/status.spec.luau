@@ -8,6 +8,7 @@
 -- c0650: Continues is found in the server folder of Pickman's layout (tests/lib/layout.luau), its Logic requires
 -- are served under the layout's root, and f0568's namespaced game place has its own remotes in
 -- ReplicatedStorage.Pickman.Remotes (the lobby's stay in ReplicatedStorage.Remotes), before and after f0568.
+-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return attribute and remotes matching the built game place.
 local Game = require("@logic/Game")
 local Maze = require("@logic/Maze")
 local PaidPlay = require("@arcade/Logic/PaidPlay")
@@ -36,6 +37,23 @@ local WALLET = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Wallet" })
 local RECEIPTS = sourceAt(gamePlace, { "ServerStorage", "Arcade", "Receipts" })
 local PICKMAN = layout.get()
 local CONTINUES = sourceAt(gamePlace, layout.under(PICKMAN.server, "Continues"))
+local SSS = gamePlace:GetService("ServerScriptService")
+local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
+local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
+assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
+local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
+local GAME_REMOTES: any = gamePlace
+for _, part in PICKMAN.remotes do
+	GAME_REMOTES = GAME_REMOTES and GAME_REMOTES:FindFirstChild(part)
+end
+assert(GAME_REMOTES, "no remotes folder in game place")
+local HAS_PORTAL_REM = GAME_REMOTES:FindFirstChild("ToPortal") ~= nil
+	or GAME_REMOTES:FindFirstChild("PortalStatus") ~= nil
+local HAS_LOBBY_REM = GAME_REMOTES:FindFirstChild("ToLobby") ~= nil
+	or GAME_REMOTES:FindFirstChild("LobbyStatus") ~= nil
+assert(HAS_PORTAL_REM ~= HAS_LOBBY_REM, "expected exactly one return-remote pair")
+local TO_REMOTE = if HAS_PORTAL_REM then "ToPortal" else "ToLobby"
+local STATUS_REMOTE = if HAS_PORTAL_REM then "PortalStatus" else "LobbyStatus"
 
 local NOW = 1792108800
 local STORE, TEST_STORE = "PaidPlay", "PaidPlayTest" -- Pickman's records (f0145's names, f0201's catalog)
@@ -118,7 +136,7 @@ local function world(mode: any?, shared: any?): any
 	w.kicks = {} :: { { player: any, message: string } }
 	w.delayed = {} :: { { due: number, fn: (...any) -> (), args: { any } } }
 	w.receiptSetters = 0 -- how many times ProcessReceipt was assigned
-	w.attributes = { PaidPlay = mode, GamePlaceId = GAME_PLACE, LobbyPlaceId = LOBBY_PLACE }
+	w.attributes = { PaidPlay = mode, GamePlaceId = GAME_PLACE, [BACK_ATTR] = LOBBY_PLACE }
 	for k, v in IDS do
 		w.attributes[k] = v
 	end
@@ -170,7 +188,7 @@ local function world(mode: any?, shared: any?): any
 	local remotes = node("Folder")
 	remotes.Name = "Remotes"
 	remotes.Parent = replicated
-	for _, name in { "StartGame", "Status", "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
+	for _, name in { "StartGame", "Status", "Ready", "Intent", "Snapshot", TO_REMOTE, STATUS_REMOTE } do
 		local r = node("RemoteEvent")
 		r.Name = name
 		r.Parent = remotes
@@ -183,7 +201,7 @@ local function world(mode: any?, shared: any?): any
 		own = node("Folder")
 		own.Name = "Remotes"
 		own.Parent = folder
-		for _, name in { "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
+		for _, name in { "Ready", "Intent", "Snapshot", TO_REMOTE, STATUS_REMOTE } do
 			local r = node("RemoteEvent")
 			r.Name = name
 			r.Parent = own

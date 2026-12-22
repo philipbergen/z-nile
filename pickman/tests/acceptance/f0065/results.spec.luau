@@ -2,6 +2,7 @@
 -- f0065 AC1: at game over the overlay shows the results and a prompt that says what a tap does now: go back to
 -- the lobby, wait for the trip, try again in a moment, or nothing while the lobby is not set up. A tap asks only
 -- at game over, only while nothing is under way and only when the lobby is set up. The mouse is free at game over.
+-- Narrowed by c0737 (2026-12-21): accepts consistent lobby or portal return wording (not mixed).
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
 local Session = require("@logic/Session")
@@ -26,12 +27,17 @@ local function trip(phase: any, configured: boolean): Flow.Trip
 	return { phase = phase, configured = configured }
 end
 
+local IS_PORTAL = Flow.PROMPT.idle == "TAP TO RETURN TO THE PORTAL"
+local EXPECT_IDLE = if IS_PORTAL then "TAP TO RETURN TO THE PORTAL" else "TAP TO RETURN TO THE LOBBY"
+local EXPECT_GOING = if IS_PORTAL then "RETURNING TO THE PORTAL..." else "RETURNING TO THE LOBBY..."
+local EXPECT_UNSET = if IS_PORTAL then "The portal is not set up yet." else "The lobby is not set up yet."
+
 return t.spec("f0065 results and the way back", function(it)
 	it("the constants: the prompts, and Return and KeypadEnter continue", function()
-		t.expect(Flow.PROMPT.idle).toBe("TAP TO RETURN TO THE LOBBY")
-		t.expect(Flow.PROMPT.going).toBe("RETURNING TO THE LOBBY...")
+		t.expect(Flow.PROMPT.idle).toBe(EXPECT_IDLE)
+		t.expect(Flow.PROMPT.going).toBe(EXPECT_GOING)
 		t.expect(Flow.PROMPT.cooling).toBe("Could not return. Try again in a moment.")
-		t.expect(Flow.PROMPT.unset).toBe("The lobby is not set up yet.")
+		t.expect(Flow.PROMPT.unset).toBe(EXPECT_UNSET)
 		t.expect(Flow.CONTINUE_KEYS).toEqual({ "Return", "KeypadEnter" })
 	end)
 
@@ -52,7 +58,7 @@ return t.spec("f0065 results and the way back", function(it)
 			detail = "SCORE 12340   LEVEL 3",
 			fade = 0.6,
 			flash = false,
-			prompt = "TAP TO RETURN TO THE LOBBY",
+			prompt = EXPECT_IDLE,
 			tap = true,
 			cursor = true,
 		})
@@ -69,7 +75,7 @@ return t.spec("f0065 results and the way back", function(it)
 			local o = Flow.overlay(play(OVER), RULES, trip("going", true))
 			t.expect(o.banner).toBe("GAME OVER")
 			t.expect(o.detail).toBe("SCORE 12340   LEVEL 3")
-			t.expect(o.prompt).toBe("RETURNING TO THE LOBBY...")
+			t.expect(o.prompt).toBe(EXPECT_GOING)
 			t.expect(o.tap).toBe(false)
 			t.expect(o.cursor).toBe(true)
 		end
@@ -87,7 +93,7 @@ return t.spec("f0065 results and the way back", function(it)
 		for _, phase in PHASES do
 			local o = Flow.overlay(play(OVER), RULES, trip(phase, false))
 			t.expect(o.banner).toBe("GAME OVER")
-			t.expect(o.prompt).toBe("The lobby is not set up yet.")
+			t.expect(o.prompt).toBe(EXPECT_UNSET)
 			t.expect(o.tap).toBe(false)
 			t.expect(o.cursor).toBe(true)
 		end

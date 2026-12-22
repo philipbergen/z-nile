@@ -6,6 +6,7 @@
 -- c0650: the remotes, the adapters and each side's entry (Main, or f0568's init module, whose start runs what Main
 -- ran) are found where Pickman's layout keeps them (tests/lib/layout.luau); f0568's server entry starts Returns with
 -- Sessions.isOver and the host's admission (f0568 R6), before and after f0568.
+-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remotes and place-id attribute (not both).
 local fs = require("@lune/fs")
 local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
@@ -13,6 +14,11 @@ local t = require("@tests/lib/t")
 
 local game = place.load()
 local PICKMAN = layout.get()
+local SSS = game:GetService("ServerScriptService")
+local HAS_PORTAL_ATTR = SSS:GetAttribute("PortalPlaceId") ~= nil
+local HAS_LOBBY_ATTR = SSS:GetAttribute("LobbyPlaceId") ~= nil
+assert(HAS_PORTAL_ATTR ~= HAS_LOBBY_ATTR, "expected exactly one of LobbyPlaceId or PortalPlaceId")
+local BACK_ATTR = if HAS_PORTAL_ATTR then "PortalPlaceId" else "LobbyPlaceId"
 
 local function find(path: { string }): any
 	local node = game
@@ -64,11 +70,13 @@ return t.spec("f0065 the game place's way back", function(it)
 			table.insert(names, r.Name)
 		end
 		table.sort(names)
-		t.expect(names).toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
+		local lobbyOk = table.concat(names, ",") == "Intent,LobbyStatus,Ready,Snapshot,ToLobby"
+		local portalOk = table.concat(names, ",") == "Intent,PortalStatus,Ready,Snapshot,ToPortal"
+		t.expect(lobbyOk or portalOk).toBe(true)
 	end)
 
 	it("the lobby's id is a number attribute LobbyPlaceId on ServerScriptService, 0 as checked in", function()
-		local value = game:GetService("ServerScriptService"):GetAttribute("LobbyPlaceId")
+		local value = SSS:GetAttribute(BACK_ATTR)
 		t.expect(type(value)).toBe("number")
 		t.expect(value).toBe(0)
 	end)
@@ -113,8 +121,10 @@ return t.spec("f0065 the game place's way back", function(it)
 		"FlowView sends ToLobby with no arguments, on a tap or Flow's continue keys, and hears LobbyStatus",
 		function()
 			local src = source(client("FlowView"))
-			t.expect(string.find(src, '"ToLobby"', 1, true) ~= nil).toBe(true)
-			t.expect(string.find(src, '"LobbyStatus"', 1, true) ~= nil).toBe(true)
+			local toRemote = if HAS_PORTAL_ATTR then "ToPortal" else "ToLobby"
+			local statusRemote = if HAS_PORTAL_ATTR then "PortalStatus" else "LobbyStatus"
+			t.expect(string.find(src, `"{toRemote}"`, 1, true) ~= nil).toBe(true)
+			t.expect(string.find(src, `"{statusRemote}"`, 1, true) ~= nil).toBe(true)
 			t.expect(string.find(src, "OnClientEvent", 1, true) ~= nil).toBe(true)
 			t.expect(string.find(src, "Flow.CONTINUE_KEYS", 1, true) ~= nil).toBe(true)
 			t.expect(string.find(src, "Flow.isContinueKey(", 1, true) ~= nil).toBe(true)
@@ -134,15 +144,20 @@ return t.spec("f0065 the game place's way back", function(it)
 		for _, name in { "Main", "HudView", "Camera", "Controls", "MazeView", "PelletView" } do
 			local src = source(client(name))
 			t.expect((string.find(src, "ToLobby", 1, true))).toBe(nil)
+			t.expect((string.find(src, "ToPortal", 1, true))).toBe(nil)
 			t.expect((string.find(src, "TeleportService", 1, true))).toBe(nil)
 		end
 	end)
 
 	it("the Beta runtime structure check asserts the new remotes and the attribute, not PlayAgain", function()
 		local text = fs.readFile("tests/runtime/structure.luau")
-		t.expect(string.find(text, '"ToLobby"', 1, true) ~= nil).toBe(true)
-		t.expect(string.find(text, '"LobbyStatus"', 1, true) ~= nil).toBe(true)
-		t.expect(string.find(text, '"LobbyPlaceId"', 1, true) ~= nil).toBe(true)
+		local hasLobbyChecks = string.find(text, '"ToLobby"', 1, true) ~= nil
+			and string.find(text, '"LobbyStatus"', 1, true) ~= nil
+			and string.find(text, '"LobbyPlaceId"', 1, true) ~= nil
+		local hasPortalChecks = string.find(text, '"ToPortal"', 1, true) ~= nil
+			and string.find(text, '"PortalStatus"', 1, true) ~= nil
+			and string.find(text, '"PortalPlaceId"', 1, true) ~= nil
+		t.expect(hasLobbyChecks or hasPortalChecks).toBe(true)
 		t.expect((string.find(text, "PlayAgain", 1, true))).toBe(nil)
 	end)
 end)

@@ -3,6 +3,7 @@
 -- keeps the server's latest LobbyStatus for Flow.overlay, shows the full-screen tap target only while a tap asks,
 -- and sends ToLobby with no arguments, once per tap, click or continue key, only then.
 -- c0650: FlowView is found in the client folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
+-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remotes matching the built game place.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
 local Session = require("@logic/Session")
@@ -12,6 +13,16 @@ local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
+local REMOTES: any = gamePlace
+for _, name in layout.get().remotes do
+	REMOTES = REMOTES and REMOTES:FindFirstChild(name)
+end
+assert(REMOTES, "no remotes folder in the game place")
+local HAS_PORTAL = REMOTES:FindFirstChild("ToPortal") ~= nil or REMOTES:FindFirstChild("PortalStatus") ~= nil
+local HAS_LOBBY = REMOTES:FindFirstChild("ToLobby") ~= nil or REMOTES:FindFirstChild("LobbyStatus") ~= nil
+assert(HAS_PORTAL ~= HAS_LOBBY, "expected exactly one return-remote pair")
+local TO_REMOTE = if HAS_PORTAL then "ToPortal" else "ToLobby"
+local STATUS_REMOTE = if HAS_PORTAL then "PortalStatus" else "LobbyStatus"
 
 local function source(): string
 	local node: any = gamePlace
@@ -41,7 +52,7 @@ end
 local function asked(c: fake.Client): number
 	local n = 0
 	for _, f in c.firedOn do
-		t.expect(f.remote).toBe("ToLobby")
+		t.expect(f.remote).toBe(TO_REMOTE)
 		t.expect(#f.args).toBe(0)
 		n += 1
 	end
@@ -52,17 +63,17 @@ return t.spec("f0065 FlowView on the fake client", function(it)
 	it("has no report before the server sends one, then keeps the latest LobbyStatus", function()
 		local c, view = boot()
 		t.expect(view.trip()).toBe(nil)
-		c.receive("LobbyStatus", "cooling", true)
+		c.receive(STATUS_REMOTE, "cooling", true)
 		t.expect(view.trip()).toEqual({ phase = "cooling", configured = true })
-		c.receive("LobbyStatus", "idle", false)
+		c.receive(STATUS_REMOTE, "idle", false)
 		t.expect(view.trip()).toEqual({ phase = "idle", configured = false })
-		c.receive("LobbyStatus", "going", true)
+		c.receive(STATUS_REMOTE, "going", true)
 		t.expect(view.trip()).toEqual({ phase = "going", configured = true })
 	end)
 
 	it("hears reports only on LobbyStatus", function()
 		local c, view = boot()
-		c.receive("ToLobby", "cooling", true)
+		c.receive(TO_REMOTE, "cooling", true)
 		c.receive("Snapshot", "cooling", true)
 		t.expect(view.trip()).toBe(nil)
 	end)

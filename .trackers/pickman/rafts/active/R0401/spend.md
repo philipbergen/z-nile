@@ -1,0 +1,14 @@
+# Spend: R0401 Narrow Pickman lobby-return pins for f0187
+
+| issue | type | emergent | +lines | -lines | minutes | tokens |
+|---|---|---|---|---|---|---|
+| c0737 | chore |  | 285 | 101 | 0.0 | 828389 |
+
+**Total:** +285 / -101 lines, 0.0 agent-minutes, 828389 tokens over 11 records
+<!-- totals: added=285 removed=101 minutes=0.0 records=11 tokens=828389 -->
+
+| phase | +lines | -lines | minutes | tokens |
+|---|---|---|---|---|
+| capture | 0 | 0 | 0.0 | 35666 |
+| prep | 0 | 0 | 0.0 | 737606 |
+| build | 285 | 101 | 0.0 | 0 |

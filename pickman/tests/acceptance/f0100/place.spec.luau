@@ -5,6 +5,7 @@
 -- is drawn from View.beamEnd, decides nothing and sends nothing.
 -- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
 -- every check is unchanged.
+-- Narrowed by c0737 (2026-12-21): accepts Lobby* or Portal* return remotes (not both).
 local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
@@ -50,7 +51,9 @@ return t.spec("f0100 blaster adapters", function(it)
 			table.insert(names, child.Name)
 		end
 		table.sort(names)
-		t.expect(names).toEqual({ "Intent", "LobbyStatus", "Ready", "Snapshot", "ToLobby" })
+		local lobbyOk = table.concat(names, ",") == "Intent,LobbyStatus,Ready,Snapshot,ToLobby"
+		local portalOk = table.concat(names, ",") == "Intent,PortalStatus,Ready,Snapshot,ToPortal"
+		t.expect(lobbyOk or portalOk).toBe(true)
 	end)
 
 	it("the server adapter is untouched by the blaster: it hands every intent to Session.submit", function()

@@ -1,0 +1,10 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-22 15:50	1 spec	0	0	test			1.565	1.374		1.565	tokens,ai
+2026-12-22 15:50	21 specs	0	0	test			2.176	1.406		2.176	tokens,ai
+2026-12-22 15:50	c0737: apply narrowing.patch for Pickman lobby-return pins	285	101	build							tokens,wall,cpu,ai
+2026-12-22 15:50	1 spec	0	0	test			1.485	1.351		1.485	tokens,ai
+2026-12-22 15:50	21 specs	0	0	test			1.934	1.558		1.934	tokens,ai
+2026-12-22 15:51	static	0	0	test			5.209	26.032		5.209	tokens,ai
+2026-12-22 15:51	1 spec	0	0	test			3.712	2.581		3.712	tokens,ai
+2026-12-22 15:51	224 specs	0	0	test			7.927	1.841		7.927	tokens,ai
+2026-12-22 15:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=2797354 in=2720061 out=77293	0	0	build	2797354	gemini-helium-medium					wall,cpu,ai
