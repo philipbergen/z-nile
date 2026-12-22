@@ -13,6 +13,8 @@ local KEY = "${{ secrets.ROBLOX_API_KEY }}"
 local UNIVERSE = "${{ vars.ROBLOX_BETA_UNIVERSE_ID }}"
 local PLACE = "${{ vars.ROBLOX_BETA_PLACE_ID }}"
 local GAME = "${{ vars.ROBLOX_BETA_GAME_PLACE_ID }}"
+-- c0210 override: the manifest's other variable (portal/experience.json), from `vars`
+local GAMES = "${{ vars.ROBLOX_BETA_GAMES_PLACE_ID }}"
 
 local function has(s: any, needle: string): boolean
 	return type(s) == "string" and string.find(s, needle, 1, true) ~= nil
@@ -40,17 +42,24 @@ local function stepWith(needle: string): any
 end
 
 return t.spec("c0064 deploy job with two places", function(it)
-	it("the deploy gets the game place's variable beside the three it had, and nothing else", function()
-		local publish = stepWith("lune run scripts/deploy-beta")
-		t.expect(publish ~= nil).toBe(true)
-		t.expect(publish.run).toBe("lune run scripts/deploy-beta")
-		t.expect(publish.env).toEqual({
-			ROBLOX_API_KEY = KEY,
-			ROBLOX_BETA_UNIVERSE_ID = UNIVERSE,
-			ROBLOX_BETA_PLACE_ID = PLACE,
-			ROBLOX_BETA_GAME_PLACE_ID = GAME,
-		})
-	end)
+	-- c0210 override: the deploy runs from portal/ (the manifest's folder) and gets the key, the universe and every
+	-- variable of the manifest, and nothing else
+	it(
+		"the deploy runs from portal/ and gets the key, the universe and every variable of the manifest, and nothing else",
+		function()
+			local publish = stepWith("lune run scripts/deploy-beta")
+			t.expect(publish ~= nil).toBe(true)
+			t.expect(publish.run).toBe("lune run scripts/deploy-beta")
+			t.expect(publish["working-directory"]).toBe("portal")
+			t.expect(publish.env).toEqual({
+				ROBLOX_API_KEY = KEY,
+				ROBLOX_BETA_UNIVERSE_ID = UNIVERSE,
+				ROBLOX_BETA_PLACE_ID = PLACE,
+				ROBLOX_BETA_GAME_PLACE_ID = GAME,
+				ROBLOX_BETA_GAMES_PLACE_ID = GAMES,
+			})
+		end
+	)
 
 	it("the comment step is present and gets no Roblox setting", function()
 		local step = stepWith("gh pr comment")

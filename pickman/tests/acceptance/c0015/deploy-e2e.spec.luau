@@ -5,13 +5,53 @@
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
 -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
 local root = (string.gsub(process.cwd, "/+$", ""))
-local script = `{root}/scripts/deploy-beta`
+-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
+local script = `{root}/../portal/scripts/deploy-beta`
+
+-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
+-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
+local PLACE_VARS = {
+	"ROBLOX_BETA_GAMES_PLACE_ID",
+	"ROBLOX_BETA_GAME_PLACE_ID",
+}
+local function hermetic(env: { [string]: string }): { [string]: string }
+	local out: { [string]: string } = {}
+	for _, var in PLACE_VARS do
+		out[var] = ""
+	end
+	for k, v in env do
+		out[k] = v
+	end
+	return out
+end
 local work = `{root}/.cache/deploy-e2e`
 local KEY = "KEY-NOT-IN-OUTPUT"
+
+-- c0210 override: the deploy scripts read experience.json from the current folder (CI runs them from portal/): a fixture
+-- manifest of the two places, whose start place (Portal, ROBLOX_BETA_PLACE_ID) builds the fixture's default.project.json
+-- and reports it as `version` (so the one publish below is the old one); the game place's variable is unset
+local function manifest(): string
+	return serde.encode("json" :: "json", {
+		places = {
+			{
+				name = "Games",
+				env = { "ROBLOX_BETA_GAMES_PLACE_ID" },
+				build = "games",
+				output = "games_version",
+			},
+			{ name = "Portal", env = { "ROBLOX_BETA_PLACE_ID" }, build = "portal", output = "version" },
+		},
+		builds = {
+			games = { project = "games.project.json" },
+			portal = { project = "default.project.json" },
+		},
+	})
+end
 
 type Seen = {
 	method: string,
@@ -64,7 +104,7 @@ local function run(port: number, extra: { [string]: string }?)
 			env[k] = v
 		end
 	end
-	return process.exec("lune", { "run", script }, { env = env, cwd = work })
+	return process.exec("lune", { "run", script }, { env = hermetic(env), cwd = work })
 end
 
 return t.spec("c0140 scripts/deploy-beta end to end", function(it)
@@ -73,6 +113,7 @@ return t.spec("c0140 scripts/deploy-beta end to end", function(it)
 		`{work}/default.project.json`,
 		'{"name":"fixture","tree":{"$className":"DataModel","ReplicatedStorage":{"$className":"ReplicatedStorage"}}}'
 	)
+	fs.writeFile(`{work}/experience.json`, manifest()) -- c0210 override
 	local out = `{work}/github-output`
 
 	it("builds the place and publishes it with the right request, then reports the version", function()

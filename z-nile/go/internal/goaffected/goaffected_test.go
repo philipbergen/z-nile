@@ -264,6 +264,7 @@ func TestSelectGuardWatchedPathsAreLeafOnly(t *testing.T) {
 		".luaurc",
 		"z-nile/.luaurc",
 		"pickman/scripts/cicd.luau",
+		"portal/scripts/cicd.luau",
 		"pickman/tests/unit/Maze.spec.luau",
 		"arcade/tests/unit/x.spec.luau",
 		"portal/tests/unit/x.spec.luau",

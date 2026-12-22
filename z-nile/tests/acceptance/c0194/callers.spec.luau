@@ -143,7 +143,8 @@ local function scan(): { string }
 			end
 		end
 	end
-	for _, d in { "z-nile", "scripts", "pickman/scripts" } do
+	-- c0210 override: the deploy scripts moved to portal/scripts
+	for _, d in { "z-nile", "scripts", "pickman/scripts", "portal/scripts" } do
 		walk(d)
 	end
 	-- remap.go must route through internal/tmp, never fall back to /tmp directly

@@ -74,6 +74,7 @@ func WatchedScripts() []WatchedScript {
 		{".luaurc", []string{"internal/znguards/repoguards"}},
 		{"z-nile/.luaurc", []string{"internal/znguards/repoguards"}},
 		{"pickman/scripts", []string{"internal/znguards/repoguards"}},
+		{"portal/scripts", []string{"internal/znguards/repoguards"}},
 		{"pickman/tests", []string{"internal/znguards/repoguards"}},
 		{"arcade/tests", []string{"internal/znguards/repoguards"}},
 		{"portal/tests", []string{"internal/znguards/repoguards"}},

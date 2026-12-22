@@ -28,12 +28,12 @@ return t.spec("c0064 docs for two places", function(it)
 			for _, needle in
 				{
 					"ROBLOX_BETA_GAME_PLACE_ID",
-					"default.project.json",
+					"games.project.json", -- c0210 override: was `default.project.json` (the game place publishes the shared place)
 					"lobby.project.json",
 					"GamePlaceId",
 					"start place",
 					"tests/runtime/lobby",
-					"runtime-test -- --lobby",
+					"runtime-test -- --place Portal", -- c0210 override: was `runtime-test -- --lobby` (--lobby is gone)
 				}
 			do
 				t.expect(has(s, needle)).toBe(true)
@@ -54,17 +54,23 @@ return t.spec("c0064 docs for two places", function(it)
 		end
 	)
 
+	-- c0210 override: was "without the variable the game still publishes to the start place and the lobby is not
+	-- live"; the single-place mode is gone: a place whose variable is unset is not published, and the deploy says so
 	it(
-		"says that without the variable the game still publishes to the start place and the lobby is not live",
+		"says that a place whose variable is unset or empty is not published, and the deploy says so",
 		function()
 			local s = beta()
-			t.expect(has(s, "Without it")).toBe(true)
-			t.expect(has(s, "the lobby is not live")).toBe(true)
+			t.expect(
+				has(s, "A place whose variable is unset or empty is not published, and the deploy says so")
+			)
+				.toBe(true)
+			t.expect(has(s, "Without it")).toBe(false)
+			t.expect(has(s, "the lobby is not live")).toBe(false)
 		end
 	)
 
 	it("the testing skill's runtime tier names the lobby's scripts", function()
 		t.expect(has(testing, "tests/runtime/lobby/")).toBe(true)
-		t.expect(has(testing, "--lobby")).toBe(true)
+		t.expect(has(testing, "--place Portal")).toBe(true) -- c0210 override: was "--lobby" (gone)
 	end)
 end)

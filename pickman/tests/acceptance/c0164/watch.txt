@@ -12,10 +12,6 @@ artillery/tests/lib/renamed.luau
 artillery/tests/lib/t.luau
 artillery/tests/run.luau
 pickman/.luaurc
-pickman/scripts/cicd.luau
-pickman/scripts/deploy-beta.luau
-pickman/scripts/lib/beta.luau
-pickman/scripts/runtime-test.luau
 pickman/src/lobby/client/LobbyView.luau
 pickman/src/lobby/server/Starts.luau
 pickman/src/server/Continues.luau
@@ -26,6 +22,10 @@ pickman/tests/lib/fakeengine.luau
 pickman/tests/lib/layout.luau
 pickman/tests/lib/t.luau
 pickman/tests/meta/tiers.luau
+portal/scripts/cicd.luau
+portal/scripts/deploy-beta.luau
+portal/scripts/lib/beta.luau
+portal/scripts/runtime-test.luau
 portal/src/client/CarouselView.luau
 portal/src/client/LevelPicker.luau
 portal/src/client/Main.client.luau

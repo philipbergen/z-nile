@@ -293,7 +293,7 @@ loops.TOP = string.match(debug.info(1, "s"), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") o
 -- the folders whose .luau files the lint covers, and the ones inside them it skips: tracker documents (every project
 -- root of the registry), promoted specs (never edited) and fixtures, vendored code, and every .cache
 -- c0524: the root scripts/ holds no Luau after the cutover (./zn reach-check rule 3), so it is no root of the lint
-loops.ROOTS = { "z-nile", "pickman/scripts" }
+loops.ROOTS = { "z-nile", "portal/scripts" }
 loops.SKIP =
 	{ ["z-nile/tests/acceptance"] = true, ["z-nile/tests/fixtures"] = true, ["z-nile/vendor"] = true } :: {
 		[string]: boolean,
@@ -330,13 +330,13 @@ end
 -- header as written, why the loop ends or advances, and for a loop that reads text the scanners case that sweeps it
 -- (tests/lib/scanners.luau) or false with the reason none is needed. A reviewer reads every new entry.
 loops.ALLOWED = {
-	["pickman/scripts/cicd.luau"] = {
+	["portal/scripts/cicd.luau"] = {
 		{
 			loop = "while index <= #args do",
 			why = "every branch steps index by 1 or 2, or exits the process",
 		},
 	},
-	["pickman/scripts/lib/lease.luau"] = {
+	["portal/scripts/lib/lease.luau"] = {
 		{
 			loop = "while true do",
 			why = "redact returns early on an empty key, so each pass cuts rest past a non-empty match",
@@ -352,7 +352,7 @@ loops.ALLOWED = {
 			why = "the request loop returns unless the answer is transient, and attempt reaches 5",
 		},
 	},
-	["pickman/scripts/lib/opencloud.luau"] = {
+	["portal/scripts/lib/opencloud.luau"] = {
 		{
 			loop = "while true do",
 			why = "returns unless transient, and attempt and the spent seconds grow each retry",

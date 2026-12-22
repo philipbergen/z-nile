@@ -1,8 +1,8 @@
 --!strict
 -- c0064 AC4: the runtime tests per place. The lobby's runtime scripts (tests/runtime/lobby) pass in the lobby
 -- the deploy builds and fail in any other place, run here headlessly against the built places; and
--- scripts/runtime-test runs the game's scripts in the game place and, with --lobby, the lobby's in the start
--- place, against a local fake of Roblox's Luau Execution API.
+-- portal/scripts/runtime-test (c0210: moved from pickman/scripts) runs the game's scripts in the game place and, with
+-- --place Portal, the lobby's in the start place, against a local fake of Roblox's Luau Execution API.
 local Beta = require("@pickman_scripts/lib/beta")
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -14,9 +14,25 @@ local t = require("@tests/lib/t")
 
 -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
 local root = (string.gsub(process.cwd, "/+$", ""))
-local script = `{root}/scripts/runtime-test`
+-- c0210 override: the script moved to portal/scripts; it reads experience.json from its current directory
+local script = `{root}/../portal/scripts/runtime-test`
 local work = `{root}/.cache/c0064-runtime`
 local KEY = "KEY-NOT-IN-OUTPUT"
+
+-- c0210 override: the fixture manifest sits in `work` (the script's cwd) and points back at pickman's real project
+-- files and runtime folders (`work` is {root}/.cache/c0064-runtime, so root is ../../)
+local MANIFEST = [[
+{
+  "places": [
+    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "game", "output": "version" },
+    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
+  ],
+  "builds": {
+    "game": { "project": "../../default.project.json", "runtime": "../../tests/runtime", "attributes": { "LobbyPlaceId": "Portal" } },
+    "lobby": { "project": "../../lobby.project.json", "runtime": "../../tests/runtime/lobby", "attributes": { "GamePlaceId": "Games" } }
+  }
+}
+]]
 
 local function has(s: string, needle: string): boolean
 	return string.find(s, needle, 1, true) ~= nil
@@ -115,12 +131,14 @@ local function run(port: number, args: { string }, game: string?)
 		table.insert(argv, a)
 	end
 	return process.exec("lune", argv, {
-		cwd = root,
+		cwd = work, -- c0210 override: was root; the manifest is read from the current folder
 		env = {
 			ROBLOX_API_KEY = KEY,
 			ROBLOX_BETA_UNIVERSE_ID = "111",
 			ROBLOX_BETA_PLACE_ID = "222",
 			ROBLOX_BETA_GAME_PLACE_ID = game or "",
+			-- c0210 override (design review 001 F2): every other place variable blank, so the caller's shell never reaches it
+			ROBLOX_BETA_GAMES_PLACE_ID = "",
 			OPENCLOUD_BASE = `http://127.0.0.1:{port}`,
 		},
 	})
@@ -128,6 +146,7 @@ end
 
 return t.spec("c0064 runtime tests per place", function(it)
 	fs.writeDir(work)
+	fs.writeFile(`{work}/experience.json`, MANIFEST) -- c0210 override
 	fs.writeFile(`{work}/good.luau`, 'return "PASS-ME"')
 	fs.writeFile(
 		`{work}/lobby.project.json`,
@@ -229,10 +248,10 @@ return t.spec("c0064 runtime tests per place", function(it)
 	)
 
 	it(
-		"with --lobby: the lobby's scripts run in the start place, by default all of tests/runtime/lobby",
+		"with --place Portal: the lobby's scripts run in the start place, by default all of tests/runtime/lobby", -- c0210 override: was --lobby
 		function()
 			local port, calls, stop = serve()
-			local r = run(port, { "--lobby", "7" }, "333")
+			local r = run(port, { "--place", "Portal", "7" }, "333")
 			stop()
 			local sent = posts(calls)
 			t.expect(#sent).toBe(#lobbyScripts())
@@ -250,37 +269,54 @@ return t.spec("c0064 runtime tests per place", function(it)
 		end
 	)
 
-	it("with --lobby and given files: those run in the start place, and pass", function()
+	it("with --place Portal and given files: those run in the start place, and pass", function()
+		-- c0210 override: was --lobby
 		local port, calls, stop = serve()
-		local r = run(port, { "--lobby", "7", `{work}/good.luau` }, "333")
+		local r = run(port, { "--place", "Portal", "7", `{work}/good.luau` }, "333")
 		stop()
 		t.expect(r.ok).toBe(true)
 		t.expect(posts(calls)[1].place).toBe("222")
 		t.expect(has(r.stdout, "1 passed, 0 failed")).toBe(true)
 	end)
 
-	it("without the game place's id: the game's scripts run in the start place, as before", function()
+	-- c0210 override: was "without the game place's id: the game's scripts run in the start place, as before"; the
+	-- single-place mode is gone: the game place is not published, so its scripts are skipped
+	it("without the game place's id: the game's scripts are skipped with a warning, nothing sent", function()
 		local port, calls, stop = serve()
 		local r = run(port, { "5", `{work}/good.luau` })
 		stop()
 		t.expect(r.ok).toBe(true)
-		t.expect(posts(calls)[1].place).toBe("222")
+		t.expect(has(r.stdout, "::warning::")).toBe(true)
+		t.expect(#calls).toBe(0)
 	end)
 
+	-- c0210 override: was "without the game place's id, --lobby has no lobby to test: a warning, success, nothing
+	-- sent"; the start place now publishes the lobby alone, so its scripts run
 	it(
-		"without the game place's id, --lobby has no lobby to test: a warning, success, nothing sent",
+		"without the game place's id, --place Portal still runs the lobby's scripts in the start place",
 		function()
 			local port, calls, stop = serve()
-			local r = run(port, { "--lobby", "7" })
+			local r = run(port, { "--place", "Portal", "7", `{work}/good.luau` })
 			stop()
 			t.expect(r.ok).toBe(true)
-			t.expect(has(r.stdout, "::warning::")).toBe(true)
-			t.expect(#calls).toBe(0)
+			t.expect(#posts(calls)).toBe(1)
+			t.expect(posts(calls)[1].place).toBe("222")
+			t.expect(has(r.stdout, "1 passed, 0 failed")).toBe(true)
 		end
 	)
 
-	it("--lobby needs a version: usage and exit 2", function()
-		for _, args in { { "--lobby" }, { "--lobby", "abc" }, { "--lobby", "0" }, { "--lobby", "1.5" } } do
+	-- c0210 override: was "--lobby needs a version"; also a name the manifest does not list is usage, exit 2
+	it("--place needs a place of the manifest and a version: usage and exit 2", function()
+		for _, args in
+			{
+				{ "--place" },
+				{ "--place", "Portal" },
+				{ "--place", "Portal", "abc" },
+				{ "--place", "Portal", "0" },
+				{ "--place", "Portal", "1.5" },
+				{ "--place", "Nowhere", "7" },
+			}
+		do
 			local r = run(1, args, "333")
 			t.expect(r.code).toBe(2)
 			t.expect(has(r.stdout, "usage")).toBe(true)

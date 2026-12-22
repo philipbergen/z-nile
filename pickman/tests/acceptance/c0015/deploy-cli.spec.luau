@@ -7,11 +7,29 @@ local t = require("@tests/lib/t")
 
 -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
 local root = (string.gsub(process.cwd, "/+$", ""))
-local script = `{root}/scripts/deploy-beta`
+-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
+local script = `{root}/../portal/scripts/deploy-beta`
+
+-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
+-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
+local PLACE_VARS = {
+	"ROBLOX_BETA_GAMES_PLACE_ID",
+	"ROBLOX_BETA_GAME_PLACE_ID",
+}
+local function hermetic(env: { [string]: string }): { [string]: string }
+	local out: { [string]: string } = {}
+	for _, var in PLACE_VARS do
+		out[var] = ""
+	end
+	for k, v in env do
+		out[k] = v
+	end
+	return out
+end
 local work = `{root}/.cache/deploy-cli`
 
 local function run(env: { [string]: string }, cwd: string?)
-	return process.exec("lune", { "run", script }, { env = env, cwd = cwd or root })
+	return process.exec("lune", { "run", script }, { env = hermetic(env), cwd = cwd or root })
 end
 
 return t.spec("c0140 scripts/deploy-beta", function(it)
@@ -44,6 +62,14 @@ return t.spec("c0140 scripts/deploy-beta", function(it)
 
 	it("when the build fails it fails, reports it, and never reaches the API", function()
 		-- configured, but there is no Rojo project in `work`; a valid key would otherwise be sent
+		-- c0210 override: the manifest is read first, so `work` gets one whose start place (Portal) builds a project file that
+		-- is not there; the failure is still the build's, reported before any request
+		fs.writeFile(
+			`{work}/experience.json`,
+			'{"places":[{"name":"Games","env":["ROBLOX_BETA_GAMES_PLACE_ID"],"build":"games","output":"version"},'
+				.. '{"name":"Portal","env":["ROBLOX_BETA_PLACE_ID"],"build":"portal","output":"lobby_version"}],'
+				.. '"builds":{"games":{"project":"games.project.json"},"portal":{"project":"default.project.json"}}}'
+		)
 		local r = run({
 			ROBLOX_API_KEY = "KEY-NOT-IN-OUTPUT",
 			ROBLOX_BETA_UNIVERSE_ID = "1",

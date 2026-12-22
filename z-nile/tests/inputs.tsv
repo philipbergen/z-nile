@@ -166,7 +166,7 @@ tests/acceptance/c0119/scope-lessons.spec.luau	.trackers/z-nile/issues/
 tests/acceptance/c0119/scope-lessons.spec.luau	.trackers/z-nile/rafts/
 tests/acceptance/c0120/check-paths.spec.luau	*
 tests/acceptance/c0120/ci.spec.luau	.github/workflows/check.yml
-tests/acceptance/c0120/ci.spec.luau	pickman/scripts/deploy-beta.luau
+tests/acceptance/c0120/ci.spec.luau	portal/scripts/deploy-beta.luau
 tests/acceptance/c0120/docs.spec.luau	*
 tests/acceptance/c0120/finished.spec.luau	*
 tests/acceptance/c0120/gate-homes.spec.luau	pickman/check.sh
@@ -199,6 +199,11 @@ tests/acceptance/c0172/cicd.spec.luau	pickman/lobby.project.json
 tests/acceptance/c0172/cicd.spec.luau	pickman/scripts/
 tests/acceptance/c0172/cicd.spec.luau	pickman/src/
 tests/acceptance/c0172/cicd.spec.luau	pickman/tests/runtime/
+tests/acceptance/c0172/cicd.spec.luau	portal/.luaurc
+tests/acceptance/c0172/cicd.spec.luau	portal/experience.json
+tests/acceptance/c0172/cicd.spec.luau	portal/games.project.json
+tests/acceptance/c0172/cicd.spec.luau	portal/scripts/
+tests/acceptance/c0172/cicd.spec.luau	portal/tests/runtime/
 tests/acceptance/c0172/deploy.spec.luau	.github/workflows/
 tests/acceptance/c0172/merge.spec.luau	SETUP.md
 tests/acceptance/c0172/merge.spec.luau	pickman/skills/pickman-test/SKILL.md

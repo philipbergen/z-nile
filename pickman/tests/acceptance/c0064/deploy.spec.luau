@@ -1,5 +1,6 @@
 --!strict
--- c0064 AC3 (end to end): scripts/deploy-beta with two places, against a local fake of Roblox, with the real
+-- c0064 AC3 (end to end): scripts/deploy-beta with two places (c0210: now portal/scripts/deploy-beta, run from a
+-- fixture checkout whose experience.json lists the two places, the game and the lobby), against a local fake of Roblox, with the real
 -- Rojo on a fixture with a game and a lobby project. What reaches the fake (which place, in which order, and the
 -- built place itself), what the command prints and what it appends to $GITHUB_OUTPUT is checked.
 local fs = require("@lune/fs")
@@ -10,7 +11,8 @@ local t = require("@tests/lib/t")
 
 -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
 local root = (string.gsub(process.cwd, "/+$", ""))
-local script = `{root}/scripts/deploy-beta`
+-- c0210 override: the script moved to portal/scripts (it reads experience.json from its current directory)
+local script = `{root}/../portal/scripts/deploy-beta`
 local work = `{root}/.cache/c0064-deploy`
 local KEY = "KEY-NOT-IN-OUTPUT"
 local GAME_PATH = "/universes/v1/111/places/333/versions"
@@ -57,6 +59,8 @@ local function run(dir: string, port: number, game: string?, output: string?)
 			ROBLOX_BETA_UNIVERSE_ID = "111",
 			ROBLOX_BETA_PLACE_ID = "222",
 			ROBLOX_BETA_GAME_PLACE_ID = game or "",
+			-- c0210 override (design review 001 F2): every other place variable blank, so the caller's shell never reaches it
+			ROBLOX_BETA_GAMES_PLACE_ID = "",
 			OPENCLOUD_BASE = `http://127.0.0.1:{port}`,
 			GITHUB_OUTPUT = output or "",
 		},
@@ -67,11 +71,27 @@ local function has(s: string, needle: string): boolean
 	return string.find(s, needle, 1, true) ~= nil
 end
 
+-- c0210 override: the fixture's manifest, laid out like portal/experience.json: the two places as c0064 made them (the
+-- game, at the game place, told LobbyPlaceId: Portal; the start place's lobby, told GamePlaceId: Games)
+local MANIFEST = [[
+{
+  "places": [
+    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "game", "output": "version" },
+    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
+  ],
+  "builds": {
+    "game": { "project": "default.project.json", "runtime": "tests/runtime", "attributes": { "LobbyPlaceId": "Portal" } },
+    "lobby": { "project": "lobby.project.json", "runtime": "tests/runtime/lobby", "attributes": { "GamePlaceId": "Games" } }
+  }
+}
+]]
+
 -- a fixture checkout: a game project and a lobby project, each with a script folder (relative $paths)
 local function fixture(name: string, lobby: string?): string
 	local dir = `{work}/{name}`
 	fs.writeDir(`{dir}/game`)
 	fs.writeDir(`{dir}/lobby`)
+	fs.writeFile(`{dir}/experience.json`, MANIFEST) -- c0210 override
 	fs.writeFile(`{dir}/game/Main.server.luau`, 'print("game")')
 	fs.writeFile(`{dir}/lobby/Main.server.luau`, 'print("lobby")')
 	fs.writeFile(
@@ -118,10 +138,17 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
 		t.expect(game:FindFirstChild("Server") ~= nil).toBe(true)
 		t.expect(game:GetAttribute("GamePlaceId")).toBe(nil)
 		t.expect(game:GetAttribute("LobbyPlaceId")).toBe(222) -- the way back (f0065)
+		-- c0210 override: every published place is told every place's id (0: not published) and paid play's test mode
+		for _, place in { game, lobby } do
+			t.expect(place:GetAttribute("GamesPlaceId")).toBe(333)
+			t.expect(place:GetAttribute("PortalPlaceId")).toBe(222)
+			t.expect(place:GetAttribute("PaidPlay")).toBe("test")
+		end
 		t.expect(lobby:FindFirstChild("Lobby") ~= nil).toBe(true)
 		t.expect(lobby:FindFirstChild("Server")).toBe(nil)
 		t.expect(lobby:GetAttribute("GamePlaceId")).toBe(333)
 		t.expect(has(r.stdout, "version=41")).toBe(true)
+		t.expect(has(r.stdout, "published the Games place (333): version 41")).toBe(true) -- c0210 override: the printed line names the place
 		t.expect(has(r.stdout, "lobby_version=42")).toBe(true)
 		t.expect(fs.readFile(out)).toBe("existing=1\nversion=41\nlobby_version=42\n")
 		t.expect(has(r.stdout .. r.stderr, KEY)).toBe(false)
@@ -132,8 +159,10 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
 	end)
 
 	it(
-		"without the game place's id: the game to the start place as before, a warning, and no lobby",
+		"without the game place's id: the lobby alone to the start place, told GamePlaceId 0, and a line naming ROBLOX_BETA_GAME_PLACE_ID",
 		function()
+			-- c0210 override: was "the game to the start place as before, a warning, and no lobby"; the single-place
+			-- mode is gone: the start place publishes its own build and the game place is skipped
 			fs.writeFile(out, "")
 			local port, seen, stop = serve({ [LOBBY_PATH] = { status = 200, body = '{"versionNumber":7}' } })
 			local r = run(good, port, nil, out)
@@ -141,12 +170,15 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
 			t.expect(r.ok).toBe(true)
 			t.expect(#seen).toBe(1)
 			t.expect(seen[1].path).toBe(LOBBY_PATH) -- the start place
-			local legacy = sss(seen[1].body)
-			t.expect(legacy:FindFirstChild("Server") ~= nil).toBe(true) -- carrying the game
-			t.expect(legacy:GetAttribute("LobbyPlaceId")).toBe(nil) -- no lobby to go back to
-			t.expect(has(r.stdout, "::warning::")).toBe(true)
-			t.expect(has(r.stdout, "ROBLOX_BETA_GAME_PLACE_ID")).toBe(true)
-			t.expect(fs.readFile(out)).toBe("version=7\n")
+			local only = sss(seen[1].body)
+			t.expect(only:FindFirstChild("Lobby") ~= nil).toBe(true) -- its own build, the lobby
+			t.expect(only:FindFirstChild("Server")).toBe(nil) -- not the game
+			t.expect(only:GetAttribute("GamePlaceId")).toBe(0) -- no game place to go to
+			t.expect(only:GetAttribute("GamesPlaceId")).toBe(0)
+			t.expect(has(r.stdout, "the Games place is not published: set ROBLOX_BETA_GAME_PLACE_ID"))
+				.toBe(true)
+			t.expect(has(r.stdout, "::warning::")).toBe(false)
+			t.expect(fs.readFile(out)).toBe("lobby_version=7\n")
 		end
 	)
 

@@ -1,7 +1,7 @@
 --!strict
 -- c0120 AC12: CI follows the homes. A push touching only a project root (pickman/.tracker, z-nile/.tracker) or the
 -- counter skips the deploy (c0172: deploy.yml carries the ignore list). deploy-beta builds a project's "$path"s
--- relative to the project file's own folder, and its step runs from pickman/. These specs run from z-nile/: the
+-- relative to the project file's own folder, and its step runs from portal/ (c0210). These specs run from z-nile/: the
 -- repository is read from its top. Fixtures under .cache/c0120-ci.
 local deploylist = require("@tests/lib/deploylist")
 local fs = require("@lune/fs")
@@ -29,13 +29,14 @@ return t.spec("c0120 CI follows the homes", function(it)
 		t.expect(wf["on"].push["paths-ignore"]).toEqual(deploylist.ignored(TOP)) -- c0183 override: every registered root, then the counter
 	end)
 
-	it("the deploy job publishes from pickman/, and sets up from the root", function()
-		t.expect(step("deploy", "lune run scripts/deploy-beta")["working-directory"]).toBe("pickman")
+	-- c0210 override: the deploy scripts moved to portal/scripts, so the deploy job publishes from portal/ (was pickman/)
+	it("the deploy job publishes from portal/, and sets up from the root", function()
+		t.expect(step("deploy", "lune run scripts/deploy-beta")["working-directory"]).toBe("portal")
 		t.expect(step("deploy", "z-nile/setup.sh --tools")["working-directory"]).toBe(nil)
 	end)
 
 	it("deploy-beta builds a project's paths relative to the project file's folder", function()
-		local text = fs.readFile(`{TOP}/pickman/scripts/deploy-beta.luau`)
+		local text = fs.readFile(`{TOP}/portal/scripts/deploy-beta.luau`) -- c0210 override: moved from pickman/scripts
 		t.expect(has(text, 'local dir = string.match(source, "^(.*)/[^/]+$") or root')).toBe(true)
 		t.expect(has(text, "pcall(Beta.project, fs.readFile(source), dir, target.attributes)")).toBe(true)
 	end)
