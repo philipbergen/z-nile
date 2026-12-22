@@ -1,0 +1,11 @@
+# Review 003: d0738 (design mode)
+Inputs: HEAD 26ae4a61ab7daa76cabb00c47987a7cb6c756090; stage base f5e47e69d75c40c175c181c4fa07c91e8f4cbe3c (`.cache/plumbing/d0738/.trackers/z-nile/issues/d0738/{design-review-002.md,design-refute-002.md,d0738.md,check.sh,acceptance/main_fence_test.go,harvest.md}`); capture `a305dff7049a35e8e52dbb3878e2b334eccfed03`
+
+Round 2 fixes verified and accepted:
+- **F1 (accepted):** `d0738.md` (`### Architecture and concrete changes`, items 2 and 4; `## Test plan`) now specifies `cleanGitPlacesEnv(environ []string) []string` in `z-nile/go/internal/cmd/guardutil/mainfence.go` stripping all 8 git-override keys (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_DISCOVERY_ACROSS_FILESYSTEM`, `GIT_CONFIG_PARAMETERS`) while preserving `GIT_CEILING_DIRECTORIES`, passes that cleaned env to both `host.LocalGitPlaces` and `gitFn` (`func(dir string, env []string, args ...string) (string, error)`), and keeps `wrap.go`'s `t.run(with("rev-parse", "--show-toplevel")...)` on the original uncleaned `t.env.Environ`. `acceptance/main_fence_test.go` adds exported `GIT_WORK_TREE=<mainDir>` regression cases in AC2 (`claude worktree exported GIT_WORK_TREE->main`) and AC3 (`exported GIT_WORK_TREE restore`, `exported GIT_WORK_TREE redirect main`), and `guardutil/mainfence_test.go` covers both `cleanGitPlacesEnv` and exported `GIT_WORK_TREE`.
+- **F2 (accepted):** `check.sh` moves the single `go build -o "$D0738_ZN_BIN" ./cmd/zn` into the parent shell guarded by `if [[ -z ${AC_LIST:-} ]]; then ... fi`, captures `_D0738_BUILD_RC` and `_D0738_BUILD_LOG` inside `$_D0738_BUILD_DIR` so compile failures still produce `FAIL AC1..AC4` and `finish` cleanly, exports `D0738_ZN_BIN` to the `gotest` subshells, and removes `$_D0738_BUILD_DIR` via the parent shell's `EXIT` trap. Verified directly by running `./zn check d0738`: AC1–AC4 reused the single prebuilt binary and failed for the expected missing-fence reasons on `main`, AC5 passed, and zero `d0738-zn.*` directories remained in `$TMPDIR` or `.cache/.tmp` after exit.
+- **Harvest:** `harvest.md` records both round 2 findings with matching attributions (`design-review-002 F1 (erred z-design)` and `design-review-002 F2 (erred zz-test, upstream z-design)`).
+
+No defects found in the round 2 changes.
+
+Verdict: approve
