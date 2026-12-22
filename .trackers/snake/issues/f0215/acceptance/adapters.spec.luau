@@ -13,11 +13,12 @@ local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 
-local function sourceOf(root: string, folder: string, name: string): string
+local function sourceOf(root: string, parent: string, gameName: string, name: string): string
 	local r: any = gamePlace:FindFirstChild(root)
-	local f: any = r and r:FindFirstChild(folder)
-	local n: any = f and f:FindFirstChild(name)
-	assert(n ~= nil and type(n.Source) == "string", `missing {root}.{folder}.{name}`)
+	local p: any = r and r:FindFirstChild(parent)
+	local g: any = p and p:FindFirstChild(gameName)
+	local n: any = g and g:FindFirstChild(name)
+	assert(n ~= nil and type(n.Source) == "string", `missing {root}.{parent}.{gameName}.{name}`)
 	return n.Source
 end
 
@@ -136,6 +137,22 @@ local function makeRemotes(): (any, { [string]: any }, { { remote: string, playe
 	return folder, map, sent
 end
 
+local function makeReplicatedStorage(remotesFolder: any): any
+	local snakeFolder: any = {
+		Name = "Snake",
+		WaitForChild = function(_: any, name: string): any
+			assert(name == "Remotes", "expected Remotes")
+			return remotesFolder
+		end,
+	}
+	return {
+		WaitForChild = function(_: any, name: string): any
+			assert(name == "Snake", "expected Snake")
+			return snakeFolder
+		end,
+	}
+end
+
 local function loadChunk(source: string, name: string, env: { [string]: any }): any
 	local full: { [string]: any } = {
 		assert = assert,
@@ -199,17 +216,12 @@ return t.spec("f0215 adapters", function(it)
 		}
 		local services: { [string]: any } = {
 			Players = players,
-			ReplicatedStorage = {
-				WaitForChild = function(_: any, name: string): any
-					assert(name == "Remotes", "expected Remotes")
-					return remotesFolder
-				end,
-			},
+			ReplicatedStorage = makeReplicatedStorage(remotesFolder),
 		}
 		local reqMap: { [string]: any } = {
 			["@game/ReplicatedStorage/Arcade/HiscoreGames"] = HiscoreGames,
 			["@game/ReplicatedStorage/Arcade/Logic/Hiscores"] = Hiscores,
-			["@game/ReplicatedStorage/Shared/Logic/World"] = World,
+			["@game/ReplicatedStorage/Snake/Logic/World"] = World,
 			["@game/ServerStorage/Arcade/Boards"] = fakeBoards,
 		}
 		local env: { [string]: any } = {
@@ -232,7 +244,7 @@ return t.spec("f0215 adapters", function(it)
 				return mod
 			end,
 		}
-		local Submits = loadChunk(sourceOf("ServerScriptService", "Server", "Submits"), "Submits", env)
+		local Submits = loadChunk(sourceOf("ServerStorage", "Games", "snake", "Submits"), "Submits", env)
 		Submits.start()
 		t.expect(openedPrefix).toBe("Snake")
 		t.assert(closeFn ~= nil, "BindToClose must be registered")
@@ -320,16 +332,11 @@ return t.spec("f0215 adapters", function(it)
 		local forwarded: { any } = {}
 		local services: { [string]: any } = {
 			Players = { PlayerRemoving = signal() },
-			ReplicatedStorage = {
-				WaitForChild = function(_: any, name: string): any
-					assert(name == "Remotes", "expected Remotes")
-					return remotesFolder
-				end,
-			},
+			ReplicatedStorage = makeReplicatedStorage(remotesFolder),
 		}
 		local reqMap: { [string]: any } = {
 			["@game/ReplicatedStorage/Arcade/Logic/PaidPlay"] = PaidPlay,
-			["@game/ReplicatedStorage/Shared/Logic/World"] = World,
+			["@game/ReplicatedStorage/Snake/Logic/World"] = World,
 			["@game/ServerStorage/Arcade/Wallet"] = fakeWallet,
 			["@game/ServerStorage/Arcade/Receipts"] = fakeReceipts,
 		}
@@ -358,7 +365,7 @@ return t.spec("f0215 adapters", function(it)
 				return mod
 			end,
 		}
-		local Revives = loadChunk(sourceOf("ServerScriptService", "Server", "Revives"), "Revives", env)
+		local Revives = loadChunk(sourceOf("ServerStorage", "Games", "snake", "Revives"), "Revives", env)
 		Revives.start(function(p: any): any
 			return if p == player then entry else nil
 		end, function(_: any, evs: { any })
@@ -432,12 +439,7 @@ return t.spec("f0215 adapters", function(it)
 					return { player }
 				end,
 			},
-			ReplicatedStorage = {
-				WaitForChild = function(_: any, name: string): any
-					assert(name == "Remotes", "expected Remotes")
-					return remotesFolder
-				end,
-			},
+			ReplicatedStorage = makeReplicatedStorage(remotesFolder),
 			RunService = {
 				Heartbeat = {
 					Connect = function(_: any, fn: any)
@@ -481,7 +483,7 @@ return t.spec("f0215 adapters", function(it)
 				return mod
 			end,
 		}
-		local Returns = loadChunk(sourceOf("ServerScriptService", "Server", "Returns"), "Returns", env)
+		local Returns = loadChunk(sourceOf("ServerStorage", "Games", "snake", "Returns"), "Returns", env)
 		Returns.start(function(p: any): boolean
 			return p == player and isOverFlag
 		end)
@@ -539,12 +541,7 @@ return t.spec("f0215 adapters", function(it)
 						end,
 					},
 				},
-				ReplicatedStorage = {
-					WaitForChild = function(_: any, name: string): any
-						assert(name == "Remotes", "expected Remotes")
-						return remotesFolder
-					end,
-				},
+				ReplicatedStorage = makeReplicatedStorage(remotesFolder),
 				UserInputService = {
 					GetFocusedTextBox = function(): any
 						return focusedBox
@@ -554,7 +551,7 @@ return t.spec("f0215 adapters", function(it)
 			local reqMap: { [string]: any } = {
 				["@game/ReplicatedStorage/Arcade/Prices"] = Prices,
 				["@game/ReplicatedStorage/Arcade/TestPurchase"] = fakeTestPurchase,
-				["@game/ReplicatedStorage/Shared/Logic/World"] = World,
+				["@game/ReplicatedStorage/Snake/Logic/World"] = World,
 			}
 			local env: { [string]: any } = {
 				game = {
@@ -585,12 +582,12 @@ return t.spec("f0215 adapters", function(it)
 					return mod
 				end,
 			}
-			local sp: any = gamePlace:FindFirstChild("StarterPlayer")
-			local sps: any = sp and sp:FindFirstChild("StarterPlayerScripts")
-			local cl: any = sps and sps:FindFirstChild("Client")
-			local ovNode: any = cl and cl:FindFirstChild("OfferView")
-			local rvNode: any = cl and cl:FindFirstChild("ReturnView")
-			assert(ovNode and rvNode, "missing Client.OfferView or Client.ReturnView")
+			local rs: any = gamePlace:FindFirstChild("ReplicatedStorage")
+			local games: any = rs and rs:FindFirstChild("Games")
+			local snakeClient: any = games and games:FindFirstChild("snake")
+			local ovNode: any = snakeClient and snakeClient:FindFirstChild("OfferView")
+			local rvNode: any = snakeClient and snakeClient:FindFirstChild("ReturnView")
+			assert(ovNode and rvNode, "missing ReplicatedStorage.Games.snake.OfferView or ReturnView")
 
 			local OfferView = loadChunk(ovNode.Source, "OfferView", env)
 			reqMap["./OfferView"] = OfferView
