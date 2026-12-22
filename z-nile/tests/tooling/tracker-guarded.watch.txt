@@ -839,6 +839,7 @@ z-nile/go/internal/trackerfmt/sections.go
 z-nile/go/internal/trackerfmt/spend.go
 z-nile/go/internal/trackerindex/f0714_review_test.go
 z-nile/go/internal/trackerindex/index.go
+z-nile/go/internal/trackerindex/itemview.go
 z-nile/go/internal/trackerindex/parity_test.go
 z-nile/go/internal/trackerindex/parse.go
 z-nile/go/internal/trackerindex/query.go
@@ -878,6 +879,8 @@ z-nile/go/internal/web/approvals.go
 z-nile/go/internal/web/approvals_scoped_test.go
 z-nile/go/internal/web/approvals_test.go
 z-nile/go/internal/web/etag.go
+z-nile/go/internal/web/item.go
+z-nile/go/internal/web/item_test.go
 z-nile/go/internal/web/limits_test.go
 z-nile/go/internal/web/page.go
 z-nile/go/internal/web/page_test.go
@@ -1070,6 +1073,7 @@ z-nile/tests/acceptance/d0719/ac1_reprep_test.go
 z-nile/tests/acceptance/d0719/ac2_raft_test.go
 z-nile/tests/acceptance/d0719/ac3_dispatch_test.go
 z-nile/tests/acceptance/d0722/ac1_jailed_socket_test.go
+z-nile/tests/acceptance/d0740/fetch_head_race_test.go
 z-nile/tests/acceptance/f0480/znlib.luau
 z-nile/tests/acceptance/f0483/setup-ui.node.js
 z-nile/tests/acceptance/f0486/znlib.luau
@@ -1203,6 +1207,8 @@ z-nile/tests/acceptance/f0663/finish_status_test.go
 z-nile/tests/acceptance/f0690/distributed_test.go
 z-nile/tests/acceptance/f0703/tributary-tiers.test.mjs
 z-nile/tests/acceptance/f0709/batch_test.go
+z-nile/tests/acceptance/f0712/api_test.go
+z-nile/tests/acceptance/f0712/godview-elk.test.mjs
 z-nile/tests/fixtures/graph/A/Impl.luau
 z-nile/tests/fixtures/graph/A/init.luau
 z-nile/tests/fixtures/graph/B/init.luau
