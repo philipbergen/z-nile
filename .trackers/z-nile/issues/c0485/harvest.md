@@ -1,0 +1,8 @@
+- design-review-001 F1 (erred z-design): one-off: prototype run missed 5 wrapper/narrowing specs that unconditionally assert digests or literals in already-overridden specs; added all 5 to Overrides and specified how each stays intact.
+- design-review-001 F2 (erred zz-test, upstream z-design): one-off: AC2 used whole-line continue on allowProseRe instead of per-occurrence masking; fixed and verified with negative stub mutants.
+- design-review-001 F3 (erred z-design): one-off: handoff.ReadFirst/WriteAtStop spans both c0734 and c0485's exact-match test; moved handoff.go ownership into c0485 and noted c0734 excludes it.
+- design-review-001 F4 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-001 F5 (erred zz-test, upstream z-design): one-off: path_zn_test.go hard-coded 7 project dirs, 4 of 6 template files, and dotCount == 0 instead of reading projects.toml, walking templates/, and checking the 8 core allow entries.
+- design-review-002 F1 (erred zz-test, upstream z-design): one-off: allowProseRe still allowed from/says/said/names with unanchored optional backticks, masking 6 real ./zn command invocations; tightened to bare ./zn comparison prose only and verified with negative stub mutants.
+- design-review-002 F2 (erred z-design): one-off: moving handoff.go into c0485 broke promoted f0627/handoff_test.go lines 196/201/202, absent from Overrides; added to Overrides with exact needle scope.
+- design-review-002 F3 (erred z-design): z-design/run-the-other-rafts-specs
