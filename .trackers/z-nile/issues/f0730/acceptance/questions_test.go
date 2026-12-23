@@ -55,6 +55,16 @@ func cleanEnv() []string {
 			out = append(out, kv)
 		case strings.HasPrefix(k, "ZN_"):
 		case strings.HasPrefix(k, "PICKMAN_"):
+		case k == "PATH":
+			_, v, _ := strings.Cut(kv, "=")
+			var kept []string
+			for _, p := range filepath.SplitList(v) {
+				if strings.HasSuffix(filepath.ToSlash(p), "/z-nile/bin") || filepath.ToSlash(p) == "z-nile/bin" {
+					continue
+				}
+				kept = append(kept, p)
+			}
+			out = append(out, "PATH="+strings.Join(kept, string(os.PathListSeparator)))
 		default:
 			out = append(out, kv)
 		}
@@ -124,6 +134,8 @@ func initFixtureRepo(t *testing.T, projects []string) string {
 		writeFile(t, filepath.Join(dir, ".trackers", p, "rafts", ".gitkeep"), "")
 	}
 	writeFile(t, filepath.Join(dir, "z-nile", "projects.toml"), toml.String())
+	writeFile(t, filepath.Join(dir, ".trackers", "next"), "issue 100 alpha-bravo-charlie\nraft 20 delta-echo-foxtrot\n")
+	writeFile(t, filepath.Join(dir, ".gitignore"), ".cache/\n.worktree/\n")
 	gitExec(t, dir, "add", "-A")
 	gitExec(t, dir, "commit", "-q", "-m", "fixture init")
 	return dir
