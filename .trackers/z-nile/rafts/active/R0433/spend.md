@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | f0505 | feature |  | 316 | 24 | 0.0 | 635847 |
 
-**Total:** +316 / -24 lines, 0.0 agent-minutes, 635847 tokens over 19 records
-<!-- totals: added=316 removed=24 minutes=0.0 records=19 tokens=635847 -->
+**Total:** +316 / -24 lines, 0.0 agent-minutes, 635847 tokens over 24 records
+<!-- totals: added=316 removed=24 minutes=0.0 records=24 tokens=635847 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
