@@ -1,7 +1,7 @@
 {
   "places": [
     { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "games", "output": "version" },
-    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
+    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "portal", "output": "lobby_version" }
   ],
   "builds": {
     "games": {
@@ -14,6 +14,6 @@
       "runtime": "../pickman/tests/runtime/lobby",
       "attributes": { "GamePlaceId": "Games" }
     },
-    "portal": { "project": "default.project.json" }
+    "portal": { "project": "default.project.json", "runtime": "tests/runtime/portal" }
   }
 }
