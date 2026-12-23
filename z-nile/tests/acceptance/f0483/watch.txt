@@ -945,6 +945,7 @@ z-nile/tests/acceptance/c0152/docs_test.go
 z-nile/tests/acceptance/c0152/fixture_test.go
 z-nile/tests/acceptance/c0152/merge_ready_test.go
 z-nile/tests/acceptance/c0165/gatefix.luau
+z-nile/tests/acceptance/c0287/fakecli_dead_modes_test.go
 z-nile/tests/acceptance/c0441/narrow.py
 z-nile/tests/acceptance/c0462/rewrite-list.txt
 z-nile/tests/acceptance/c0476/narrow.py
