@@ -2,14 +2,15 @@
 
 | issue | type | emergent | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|---|---|
-| c0392 | chore |  | 769 | 164 | 0.0 | 494933 |
+| c0392 | chore |  | 769 | 164 | 0.0 | 6911674 |
 
-**Total:** +769 / -164 lines, 0.0 agent-minutes, 494933 tokens over 55 records
-<!-- totals: added=769 removed=164 minutes=0.0 records=55 tokens=494933 -->
+**Total:** +769 / -164 lines, 0.0 agent-minutes, 6911674 tokens over 94 records
+<!-- totals: added=769 removed=164 minutes=0.0 records=94 tokens=6911674 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
 | capture | 0 | 0 | 0.0 | 0 |
 | prep | 769 | 1 | 0.0 | 323799 |
 | design-review | 0 | 0 | 0.0 | 0 |
-| build | 0 | 163 | 0.0 | 0 |
+| build | 0 | 163 | 0.0 | 6416741 |
+| code-review | 0 | 0 | 0.0 | 0 |
