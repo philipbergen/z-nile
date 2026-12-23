@@ -544,19 +544,14 @@ func RestackHint(raftID string) string {
 }
 
 // RebaseUpstream computes the upstream commit for git rebase --onto <newLower> <upstream> <layer>, or "" for merge-base.
-func RebaseUpstream(issue, raftID, tipSubject, tipParent string, parentInLower bool, rows []CommitRow) string {
-	finishPrefix := issue + ": "
+// It matches the layer's start commit ("tracker: start <raftID>") in rows first, and otherwise returns finishParent
+// (the verified parent SHA of the layer's squashed finish commit, or "" when unfinished).
+func RebaseUpstream(raftID, finishParent string, rows []CommitRow) string {
 	mark := "tracker: start " + raftID
 	for _, row := range rows {
-		if strings.HasPrefix(row.Subject, finishPrefix) {
-			return row.Parent
-		}
 		if strings.HasPrefix(row.Subject, mark) {
 			return row.Parent
 		}
 	}
-	if strings.HasPrefix(tipSubject, finishPrefix) && !parentInLower {
-		return tipParent
-	}
-	return ""
+	return finishParent
 }

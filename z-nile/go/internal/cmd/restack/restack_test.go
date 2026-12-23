@@ -12,6 +12,7 @@ import (
 	"znile/internal/cmd/deliverytest"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gittest"
+	"znile/internal/store"
 )
 
 func TestRestackPlanPure(t *testing.T) {
@@ -354,5 +355,85 @@ func TestRestackCascadeFetchesOriginBeforeCheckingBaseHealth(t *testing.T) {
 	}
 	if afterOrigin := r.Git(r.Origin, "rev-parse", deliverytest.Layer); afterOrigin != origTip {
 		t.Fatalf("refused --cascade pushed base tip: before=%s after=%s", origTip, afterOrigin)
+	}
+}
+
+func TestFinishParentOfRejectsExactTitleFollowedByCode(t *testing.T) {
+	t.Parallel()
+	r := deliverytest.New(t, deliverytest.Options{})
+	baseMain := r.Git(r.Main, "rev-parse", "origin/main")
+	ctx := context.Background()
+	tr, err := store.OpenTracker(r.Main)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rn := &runner{
+		ctx:     ctx,
+		e:       guardutil.Env{RepoRoot: r.Main, Environ: r.Env, Stdin: bytes.NewReader(nil), Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}},
+		tracker: tr,
+	}
+	layer, ok := guardutil.ParseLayer(deliverytest.Layer)
+	if !ok {
+		t.Fatalf("failed to parse layer %q", deliverytest.Layer)
+	}
+
+	// Build an unfinished branch without "tracker: start R0001":
+	// wip 1 -> exact finish title -> follow-up code commit.
+	r.Git(r.Main, "reset", "-q", "--hard", baseMain)
+	if err := os.WriteFile(filepath.Join(r.Main, "wip1.txt"), []byte("1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.Git(r.Main, "add", "wip1.txt")
+	r.Git(r.Main, "commit", "-q", "-m", "wip 1")
+
+	if err := os.WriteFile(filepath.Join(r.Main, "exact.txt"), []byte("2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.Git(r.Main, "add", "exact.txt")
+	r.Git(r.Main, "commit", "-q", "-m", "c0001: "+deliverytest.Title)
+
+	if err := os.WriteFile(filepath.Join(r.Main, "followup.txt"), []byte("3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.Git(r.Main, "add", "followup.txt")
+	r.Git(r.Main, "commit", "-q", "-m", "c0001: follow-up code")
+
+	tip := r.Git(r.Main, "rev-parse", "HEAD")
+	up, err := rn.upstreamOf(layer, "R0001", tip, baseMain)
+	if err != nil {
+		t.Fatalf("upstreamOf unfinished failed: %v", err)
+	}
+	if up != baseMain {
+		t.Fatalf("unfinished branch with exact title followed by code: upstreamOf = %s, want forkSHA %s", up, baseMain)
+	}
+
+	// Now test finished branch sitting on an extra base commit, evaluated via origin/<layer> overrideTip.
+	r.Git(r.Main, "reset", "-q", "--hard", baseMain)
+	if err := os.WriteFile(filepath.Join(r.Main, "lower.txt"), []byte("lower\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.Git(r.Main, "add", "lower.txt")
+	r.Git(r.Main, "commit", "-q", "-m", "old lower commit")
+	finishParent := r.Git(r.Main, "rev-parse", "HEAD")
+
+	if err := os.WriteFile(filepath.Join(r.Main, "work.txt"), []byte("work\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.Git(r.Main, "add", "work.txt")
+	r.Git(r.Main, "commit", "-q", "-m", "c0001: "+deliverytest.Title)
+	remoteTip := r.Git(r.Main, "rev-parse", "HEAD")
+	r.Git(r.Main, "push", "-q", "-f", "origin", "HEAD:refs/heads/"+deliverytest.Layer)
+
+	// Move local branch back to baseMain so only overrideTip (origin/<layer>) holds the finish commit.
+	r.Git(r.Main, "reset", "-q", "--hard", baseMain)
+
+	originRef := "refs/remotes/origin/" + deliverytest.Layer
+	r.Git(r.Main, "fetch", "-q", "origin")
+	upRemote, err := rn.upstreamOf(layer, "R0001", originRef, baseMain)
+	if err != nil {
+		t.Fatalf("upstreamOf finished remote tip failed: %v", err)
+	}
+	if upRemote != finishParent {
+		t.Fatalf("finished origin/%s (tip %s): upstreamOf = %s, want finishParent %s", deliverytest.Layer, remoteTip, upRemote, finishParent)
 	}
 }

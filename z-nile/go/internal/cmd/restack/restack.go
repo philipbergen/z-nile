@@ -275,15 +275,6 @@ func (r *runner) upstreamOf(layer guardutil.Layer, raftID, tip, onto string) (st
 		return "", nil
 	}
 	forkSHA := strings.TrimSpace(forkOut)
-	tipSubject, err := r.git("log", "-1", "--format=%s", tip)
-	if err != nil {
-		return "", err
-	}
-	tipParent, err := r.git("rev-parse", tip+"^")
-	if err != nil {
-		return "", err
-	}
-	parentInLower := r.isAncestor(tipParent, onto)
 	raw, err := r.git("log", "--reverse", "--format=%s%x00%P", forkSHA+".."+tip)
 	if err != nil {
 		return "", err
@@ -303,10 +294,31 @@ func (r *runner) upstreamOf(layer guardutil.Layer, raftID, tip, onto string) (st
 		}
 		rows = append(rows, deliveryutil.CommitRow{Subject: subj, Parent: parent})
 	}
-	if up := deliveryutil.RebaseUpstream(layer.Issue, raftID, tipSubject, tipParent, parentInLower, rows); up != "" {
+	if up := deliveryutil.RebaseUpstream(raftID, "", rows); up != "" {
+		return up, nil
+	}
+	finishParent := r.finishParentOf(layer, tip, rows)
+	if up := deliveryutil.RebaseUpstream(raftID, finishParent, rows); up != "" {
 		return up, nil
 	}
 	return forkSHA, nil
+}
+
+func (r *runner) finishParentOf(layer guardutil.Layer, tip string, rows []deliveryutil.CommitRow) string {
+	title := layer.Issue
+	if issue, err := r.tracker.Find(layer.Issue); err == nil && issue != nil {
+		title = guardutil.IssueTitle(r.e.RepoRoot, *issue)
+	}
+	want := guardutil.FinishSubject(layer.Issue, title)
+	for _, row := range rows {
+		if row.Subject != want || row.Parent == "" {
+			continue
+		}
+		if _, ok := guardutil.LayerFinishSHA(r.ctx, r.e.RepoRoot, r.e.Environ, r.tracker, layer, row.Parent, tip); ok {
+			return row.Parent
+		}
+	}
+	return ""
 }
 
 func (r *runner) stopOnConflict(raftID, layer string, own int, state *State, note string) error {
