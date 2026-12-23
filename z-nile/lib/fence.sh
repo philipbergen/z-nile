@@ -465,7 +465,7 @@ _pickman_signal_jail_find_znlive() {
 
 # Runs a command inside a signal-confining sandbox (d0603):
 #   pickman_signal_jail [--require] [--] <command> [args...]
-# On macOS, enters a pre-jailed znlive test worker pool (f0616) for go test / *.test and lune run tests/run preflight
+# On macOS, enters a pre-jailed znlive test worker pool (f0616) for go test / go vet / go run / *.test and lune run tests/run preflight
 # when available, or falls back to a fresh /usr/bin/sandbox-exec signal jail (allowing file-write-setugid for
 # setuid/setgid bit tests, denying signals outside same-sandbox). If already sandboxed, confirms outer signal
 # confinement empirically via KERN_PROC_UID; otherwise refuses (exit 1). Verified `lune run tests/run` invocations
@@ -635,7 +635,7 @@ pickman_signal_jail() {
       else
         local is_signal_test=0
         local base0="${args[0]##*/}"
-        if [[ $base0 == go && $n -ge 2 && ${args[1]} == test ]]; then
+        if [[ $base0 == go && $n -ge 2 && ( ${args[1]} == test || ${args[1]} == vet || ${args[1]} == run ) ]]; then
           is_signal_test=1
         elif [[ $base0 == *.test && $base0 != .test ]]; then
           is_signal_test=1

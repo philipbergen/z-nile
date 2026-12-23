@@ -222,13 +222,13 @@ func ValidateCommand(kind string, cmd []string) error {
 		}
 		return fmt.Errorf("%w: spec kind allows only lune run tests/run or z-nile/tests/run (got %q)", ErrDisallowedCommand, strings.Join(cmd, " "))
 	case KindSignal:
-		if len(cmd) >= 2 && base == "go" && cmd[1] == "test" {
+		if len(cmd) >= 2 && base == "go" && (cmd[1] == "test" || cmd[1] == "vet" || cmd[1] == "run") {
 			return nil
 		}
 		if strings.HasSuffix(base, ".test") && len(strings.TrimSuffix(base, ".test")) >= 1 {
 			return nil
 		}
-		return fmt.Errorf("%w: signal kind allows only go test or *.test (got %q)", ErrDisallowedCommand, strings.Join(cmd, " "))
+		return fmt.Errorf("%w: signal kind allows only go test, go vet, go run, or *.test (got %q)", ErrDisallowedCommand, strings.Join(cmd, " "))
 	default:
 		return fmt.Errorf("%w: unknown pool kind %q", ErrDisallowedCommand, kind)
 	}
