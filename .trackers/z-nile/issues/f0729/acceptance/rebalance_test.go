@@ -136,6 +136,7 @@ func initRepoWithOrigin(t *testing.T) (repo, wt string, env []string) {
 	writeFile(t, repo, "z-nile/projects.toml",
 		"[[project]]\nname = \"demo\"\nroot = \".trackers/demo\"\n"+
 			"[[project]]\nname = \"other\"\nroot = \".trackers/other\"\n")
+	writeFile(t, repo, ".trackers/next", "issue 100 alpha-bravo-charlie\nraft 20 delta-echo-foxtrot\n")
 	writeFile(t, repo, ".trackers/demo/tributaries.toml",
 		"[[tributary]]\nname = \"alpha\"\npurpose = \"Routing, queue, and dispatch workers.\"\n\n"+
 			"[[tributary]]\nname = \"beta\"\npurpose = \"Board views, charts, and visual layouts.\"\n")
