@@ -206,3 +206,78 @@ func TestDoneGateArgs(t *testing.T) {
 		}
 	}
 }
+
+func TestRebaseUpstream(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name         string
+		raftID       string
+		finishParent string
+		rows         []CommitRow
+		want         string
+	}{
+		{
+			name:         "start marker wins over issue prefix commits",
+			raftID:       "R0010",
+			finishParent: "fp0",
+			rows: []CommitRow{
+				{Subject: "c0010: wip 1", Parent: "p1"},
+				{Subject: "tracker: start R0010 demo", Parent: "pStart"},
+				{Subject: "c0010: wip 2", Parent: "p2"},
+			},
+			want: "pStart",
+		},
+		{
+			name:         "start marker returns parent of first matching row",
+			raftID:       "R0010",
+			finishParent: "",
+			rows: []CommitRow{
+				{Subject: "tracker: start R0010 first", Parent: "pFirst"},
+				{Subject: "tracker: start R0010 second", Parent: "pSecond"},
+			},
+			want: "pFirst",
+		},
+		{
+			name:         "no start and empty finishParent ignores issue prefix",
+			raftID:       "R0010",
+			finishParent: "",
+			rows: []CommitRow{
+				{Subject: "wip 1", Parent: "p1"},
+				{Subject: "c0010: wip 2", Parent: "p2"},
+			},
+			want: "",
+		},
+		{
+			name:         "no start returns verified finishParent unchanged",
+			raftID:       "R0010",
+			finishParent: "pFinish",
+			rows: []CommitRow{
+				{Subject: "wip 1", Parent: "p1"},
+				{Subject: "c0010: Demo title", Parent: "pFinish"},
+			},
+			want: "pFinish",
+		},
+		{
+			name:         "empty rows with empty finishParent returns empty",
+			raftID:       "R0010",
+			finishParent: "",
+			rows:         nil,
+			want:         "",
+		},
+		{
+			name:         "different raft start marker is ignored",
+			raftID:       "R0010",
+			finishParent: "",
+			rows: []CommitRow{
+				{Subject: "tracker: start R0099 other", Parent: "pOther"},
+				{Subject: "c0010: wip", Parent: "pWip"},
+			},
+			want: "",
+		},
+	}
+	for _, tc := range cases {
+		if got := RebaseUpstream(tc.raftID, tc.finishParent, tc.rows); got != tc.want {
+			t.Errorf("%s: RebaseUpstream(%q, %q, %v) = %q, want %q", tc.name, tc.raftID, tc.finishParent, tc.rows, got, tc.want)
+		}
+	}
+}
