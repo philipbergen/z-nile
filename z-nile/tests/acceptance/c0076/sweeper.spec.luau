@@ -167,22 +167,44 @@ return t.spec("c0820 the jail sweeps every process a run leaves behind", functio
 
 	it("the launcher form refuses, and stops nothing, when its parent is already gone", function()
 		local out = `{base}/orphan.out`
+		local ppidFile = `{base}/orphan.ppid`
 		local only = `{base}/only-orphan`
-		fs.writeFile(only, "")
-		-- the sweeper starts as an orphan: its parent exits first, so getppid() is 1
+		local bg = trim(
+			process.exec(
+				"sh",
+				{ "-c", 'perl -e "select(undef, undef, undef, 30)" >/dev/null 2>&1 & echo $!' }
+			).stdout
+		)
+		fs.writeFile(only, bg .. "\n")
+		-- the sweeper starts as an orphan: its parent exits first, so getppid() is 1 (or a subreaper on Linux)
 		process.exec("perl", {
 			"-e",
-			'exit if fork; select(undef, undef, undef, 0.3); open STDERR, ">", $ARGV[1] or die; '
+			"exit if fork; select(undef, undef, undef, 0.3); "
+				.. 'open my $pf, ">", $ARGV[3] or die; print $pf getppid(), "\\n"; close $pf; '
+				.. 'open STDERR, ">", $ARGV[1] or die; '
 				.. '$ENV{PICKMAN_SWEEP_ONLY} = $ARGV[2]; exec "perl", "-e", $ARGV[0], "-", "sh", "-c", "exit 0" or die',
 			fence.SWEEPER,
 			out,
 			only,
+			ppidFile,
 		})
 		local waited = 0
 		while not (fs.isFile(out) and has(fs.readFile(out), "nothing swept")) and waited < 5 do
 			waited += task.wait(0.05)
 		end
-		t.expect(has(fs.readFile(out), "no launcher above me")).toBe(true)
+		local survived = alive(bg)
+		process.exec("kill", { "-KILL", bg })
+		local stderr = if fs.isFile(out) then fs.readFile(out) else ""
+		local ppid = if fs.isFile(ppidFile) then trim(fs.readFile(ppidFile)) else ""
+		t.expect(has(stderr, "nothing swept")).toBe(true)
+		t.expect(survived).toBe(true)
+		-- c0243 override: on Linux an orphan may reparent to a subreaper (ppid != 1) instead of PID 1,
+		-- hitting the non-macOS interlock ("no jail on ...") instead of "no launcher above me"
+		if ppid == "1" or process.os == "macos" then
+			t.expect(has(stderr, "no launcher above me")).toBe(true)
+		else
+			t.expect(has(stderr, "no jail on")).toBe(true)
+		end
 	end)
 
 	it("the launcher fails a run whose sweeper died of a signal", function()

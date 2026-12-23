@@ -1,0 +1,23 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0172/cicd.spec.luau
+	content-md5 is the base64 of the md5
+	the lease store is not a hiscore store
+	a live lease held by someone else is busy, and an expired one can be taken
+	the reservation round-trips and does not use a hiscore name
+	the config accepts the two place keys and refuses a mix-up
+	the child environment drops inherited Roblox settings
+	the root place id is the last segment of rootPlace
+	the token file is mode 600
+	a missing config exits non-zero and does not skip
+	a place that is the experience start place is refused before any publish
+	places.cicd_game as the experience start place is refused before any publish
+	a lease the key cannot read stops the command before it publishes
+	a live lease held by someone else stops the command before it publishes
+	release refuses a live lease whose token is not ours
+	release clears an expired lease without the token
+	status names the holder and not the token or the key
+	publishes the file's places, not the inherited universe, and runs both suites
+	a versioned tombstone is replaced and the command still publishes
+	a versionless tombstone is re-read once and then replaced
+	a failed publish releases the lease and exits non-zero
+	a failed runtime suite releases the lease and exits non-zero
