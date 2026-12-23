@@ -1,0 +1,5 @@
+raft: R0426
+main: dbc40aa2fafead64b032a4d1dd0e862d4e00c062
+tree: 7f22b2029be4d4245958dcc18ade71758b9cad658a831138d37933d69fa9d1c4
+gate: affected
+when: 2026-12-23T06:47:53Z
