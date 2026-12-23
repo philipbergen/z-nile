@@ -166,3 +166,35 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-22 17:14	affected	0	0	test			177.898	26.752		177.898	tokens,ai
 2026-12-22 17:15	R0392: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
 2026-12-22 17:15	R0392: final-refute-002 and Open to the human	0	0	code-review							tokens,wall,cpu,ai
+2026-12-22 17:17	1 spec	0	0	test			2.005	1.699		2.005	tokens,ai
+2026-12-22 17:17	1 spec	0	0	test			1.682	1.325		1.682	tokens,ai
+2026-12-22 17:17	1 spec	0	0	test			2.381	1.334		2.381	tokens,ai
+2026-12-22 17:17	1 spec	0	0	test			1.867	1.321		1.867	tokens,ai
+2026-12-22 17:17	1 spec	0	0	test			1.978	1.331		1.978	tokens,ai
+2026-12-22 17:18	1 spec	0	0	test			1.677	1.335		1.677	tokens,ai
+2026-12-22 17:18	1 spec	0	0	test			1.674	1.325		1.674	tokens,ai
+2026-12-22 17:18	1 spec	0	0	test			1.732	1.346		1.732	tokens,ai
+2026-12-22 17:18	26 specs	0	0	test			2.354	2.194		2.354	tokens,ai
+2026-12-22 17:18	9 specs	0	0	test			3.667	2.038		3.667	tokens,ai
+2026-12-22 17:18	1 spec	0	0	test			2.183	1.550		2.183	tokens,ai
+2026-12-22 17:18	1 spec	0	0	test			1.881	1.360		1.881	tokens,ai
+2026-12-22 17:18	affected	0	0	test			3.060	4.474		3.060	tokens,ai
+2026-12-22 17:19	6 specs	0	0	test			3.191	2.006		3.191	tokens,ai
+2026-12-22 17:19	3 specs	0	0	test			3.204	1.331		3.204	tokens,ai
+2026-12-22 17:20	review-001	0	0	code-review	238778	gemini-4-neon-high	247.086	31.033	247.086		
+2026-12-23 01:06	1 spec	0	0	test			2.963	2.093		2.963	tokens,ai
+2026-12-23 01:06	1 spec	0	0	test			3.072	2.300		3.072	tokens,ai
+2026-12-23 01:06	1 spec	0	0	test			4.368	2.338		4.368	tokens,ai
+2026-12-23 01:06	1 spec	0	0	test			3.459	2.398		3.459	tokens,ai
+2026-12-23 01:06	1 spec	0	0	test			3.373	2.215		3.373	tokens,ai
+2026-12-23 01:06	1 spec	0	0	test			2.854	2.161		2.854	tokens,ai
+2026-12-23 01:06	1 spec	0	0	test			4.590	2.654		4.590	tokens,ai
+2026-12-23 01:06	1 spec	0	0	test			3.205	2.422		3.205	tokens,ai
+2026-12-23 01:06	26 specs	0	0	test			5.705	3.197		5.705	tokens,ai
+2026-12-23 01:07	9 specs	0	0	test			10.383	4.695		10.383	tokens,ai
+2026-12-23 01:07	1 spec	0	0	test			5.720	2.912		5.720	tokens,ai
+2026-12-23 01:07	1 spec	0	0	test			7.812	2.847		7.812	tokens,ai
+2026-12-23 01:07	affected	0	0	test			11.912	7.589		11.912	tokens,ai
+2026-12-23 01:11	review-001	0	0	code-review	276059	gemini-4-neon-high	388.416	30.552	388.416		
+2026-12-23 01:04	4 runs	0	0	other			27758.574	2520.322			tokens,ai
+2026-12-23 01:14	c0210: review-001	0	0	code-review							tokens,wall,cpu,ai
