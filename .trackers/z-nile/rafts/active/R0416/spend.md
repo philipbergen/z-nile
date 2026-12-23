@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0632 | defect |  | 29 | 1 | 0.0 | 153943 |
 
-**Total:** +29 / -1 lines, 0.0 agent-minutes, 153943 tokens over 12 records
-<!-- totals: added=29 removed=1 minutes=0.0 records=12 tokens=153943 -->
+**Total:** +29 / -1 lines, 0.0 agent-minutes, 153943 tokens over 18 records
+<!-- totals: added=29 removed=1 minutes=0.0 records=18 tokens=153943 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
