@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/restack"
+	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/live"
 	"znile/internal/projects"
@@ -405,7 +406,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Outside:       rf.DependsOn,
 			Level:         cmp.Or(rf.Level, "normal"),
 			RoundsProblem: rf.RoundsProblem,
-			Questions:     rf.HasQuestions,
+			Questions:     rf.HasQuestions || (mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(mainRoot), rf.ID, "questions.md"))),
 			Trace:         rf.HasTrace,
 			Holder:        rh.Who,
 			Since:         rh.When,
@@ -446,6 +447,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Cohort:      it.Cohort,
 			Touched:     it.Touched,
 			Solo:        it.Solo,
+			Questions:   it.HasQuestions || (mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(mainRoot), it.ID, "questions.md"))),
 			LightWhy:    "it is in a raft",
 		}
 		// Exact ownership check matching workread.go:952: ONLY .worktree/prep-<this-issue's-slug>.

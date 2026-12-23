@@ -1,0 +1,5 @@
+raft: R0435
+main: d79fb2e267447a0f177d01119d86efbb821beaab
+tree: e01c7e51640fb325aea68f43588895533ebb87e460eb74293b29b1e0a3ba28a5
+gate: affected
+when: 2026-12-23T10:09:41Z

@@ -493,6 +493,8 @@ z-nile/go/internal/cmd/work/carriers.go
 z-nile/go/internal/cmd/work/cmd.go
 z-nile/go/internal/cmd/work/edge_test.go
 z-nile/go/internal/cmd/work/f0714_f0715_review_test.go
+z-nile/go/internal/cmd/work/fanout.go
+z-nile/go/internal/cmd/work/fanout_run.go
 z-nile/go/internal/cmd/work/hot.go
 z-nile/go/internal/cmd/work/hot_parity_test.go
 z-nile/go/internal/cmd/work/livecall.go

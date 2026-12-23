@@ -139,6 +139,7 @@ type IssueFact struct {
 	Solo           bool
 	ReworkOpen     *ReworkOpen
 	BudgetWhy      string // non-empty when backlog start is blocked by a budget envelope or config error
+	Questions      bool   `json:"questions,omitempty"`
 }
 
 // Carrier is the session that last asked for an item, and how many seconds ago.

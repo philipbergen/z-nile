@@ -1,0 +1,11 @@
+z-nile/go/cmd/zn/main.go
+z-nile/go/internal/cmd/stateutil/render.go
+z-nile/go/internal/cmd/work/cmd.go
+z-nile/go/internal/cmd/work/fanout.go
+z-nile/go/internal/cmd/work/fanout_run.go
+z-nile/go/internal/cmd/work/fanout_test.go
+z-nile/go/internal/cmd/work/hot.go
+z-nile/go/internal/cmd/work/hot_parity_test.go
+z-nile/go/internal/cmd/work/work.go
+z-nile/go/internal/cmd/work/workread.go
+z-nile/go/internal/porttest/testdata/port/golden-work__nothing-ready.txt

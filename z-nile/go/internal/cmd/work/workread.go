@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/restack"
+	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/completion"
 	"znile/internal/frontmatter"
@@ -719,7 +720,7 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	fact.Level = query.HighestLevel(levels)
 	fact.CodeMax = guardutil.RoundsOf(layers).Code[fact.Level]
 	fact.FinalMax = fact.CodeMax
-	fact.Questions = sides["questions.md"] != ""
+	fact.Questions = sides["questions.md"] != "" || (a.state != "done" && r.mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(r.mainRoot), id, "questions.md")))
 	fact.Marked = front["layers"] == "reviewed" || cli.LenientFront(sides[id+".md"])["layers"] == "reviewed"
 	minRound := 1
 	var onMain []int
@@ -1274,6 +1275,7 @@ func (r *reader) issueFact(id string) IssueFact {
 		ID: id, Root: a.root(), Status: effStatus, Raft: front["raft"], DesignReady: front["design"] == "ready",
 		Sized: sized, Deps: frontmatter.IDList(front["depends_on"]), Added: added, Level: level, Tributary: front["tributary"],
 		Type: iType, Project: projName, Cohort: front["cohort"], Touched: trackerfmt.TouchedModules(body), Solo: front["solo"] == "true",
+		Questions: r.inTree[a.dir+"/questions.md"] || (r.mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(r.mainRoot), id, "questions.md"))),
 	}
 	fact.Mine = fact.Status == "preparing" && r.mainRoot != "" && guardutil.IsDir(filepath.Join(r.mainRoot, ".worktree", "prep-"+front["slug"]))
 	fact.LightWhy = "it is in a raft"

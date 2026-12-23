@@ -33,6 +33,9 @@ A **guess** is any choice the approved contract of an issue does not already mak
 - Nothing unapproved lands. The person reads `./zn guesses <R-id>` and runs `./zn approve`; `./zn done` checks the approval, so a raft with a member that is not approved ends at `wait`.
 - **Taste** (f0531): before you choose, read `taste.md` at the checkout's top and take the option its lines favour; when no option fits a line that bears on the choice, quote that line in the guess's Why. A guess never edits `taste.md`.
 
+## Fan-out (`./zn work fanout`)
+The `zn work` pull-loop (`c0253`) is the single orchestration contract. `./zn work fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>]` plans (`--dry-run`, offline unless `--fresh` is passed) or runs bounded parallel `idea` and `design` dispatches and disjoint ready rafts (reserving paths of all open active rafts, excluding overlapping or unknown-path rafts and unapproved upstream work), isolating any per-item stop (`questions.md`, pending approval/land, failing `check.sh`) and its transitive dependents while unrelated items continue.
+
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: one `update_steps` step per `./zn work next` action of the raft, the landing last.
 

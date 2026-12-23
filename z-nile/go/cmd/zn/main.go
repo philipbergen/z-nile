@@ -158,6 +158,8 @@ const usage = `usage: ./zn <command> ...
   work [<R-id>|<issue-id>|<tributary>] [--ui]   print the z-work skill (the worker a person starts; --ui opens the web app). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
   work next [--fresh] [--released <n>] [--gave <unit>] [--one] [--optimistic] [<R-id>|<issue-id>|<tributary>]
                                                 the one next action. Nothing named: the next step of any ticket in this folder's project, or any project from the checkout root (most unblocking first). A tributary named: the same, limited to its units and the units they depend on. A raft named: the next step of the raft or of a raft it waits on (--one: the raft's own)
+  work fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>]
+                                                plan or run bounded parallel idea/design dispatches and disjoint ready rafts, isolating stopped items and dependents
   work graph <R-id>                             the raft and every unit it waits on, by band, with what each needs and what is owed
   work queue                                    one line per raft in that same set that work next will not take, the first reason
   work status                                   who holds which raft in that same set, which layer, since when

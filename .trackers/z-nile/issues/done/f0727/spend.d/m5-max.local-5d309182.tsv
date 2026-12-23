@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 08:22	affected	0	0	test			108.397	22.829		108.397	tokens,ai
+2026-12-23 08:22	1 run	0	0	other			108.731	23.101			tokens,ai
+2026-12-23 08:26	f0727: implement zn work fanout	1732	13	build							tokens,wall,cpu,ai
+2026-12-23 08:30	static	0	0	test			207.571	9.003		207.571	tokens,ai
+2026-12-23 08:30	1 spec	0	0	test			2.897	2.114		2.897	tokens,ai
+2026-12-23 08:15	1 run	0	0	other			0.005	0.004			tokens,ai
+2026-12-23 08:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 08:43	affected	0	0	test			482.588	20.351		482.588	tokens,ai
+2026-12-23 09:13	affected	0	0	test			3.949	5.055		3.949	tokens,ai
+2026-12-23 09:26	review-001	0	0	code-review	338943	gemini-4-neon-high	1512.782	23.607	1512.782		
+2026-12-23 09:01	5 runs	0	0	other			806.282	28.178			tokens,ai
+2026-12-23 09:26	f0727: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-23 09:33	f0727: address review-001 findings F1-F6	469	15	code-review							tokens,wall,cpu,ai
+2026-12-23 09:38	static	0	0	test			308.379	9.456		308.379	tokens,ai
+2026-12-23 09:38	1 spec	0	0	test			4.135	3.027		4.135	tokens,ai
+2026-12-23 09:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 09:39	f0727: refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 09:45	R0435: final verification logs	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 09:45	R0435: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 09:50	affected	0	0	test			195.281	15.897		195.281	tokens,ai
+2026-12-23 10:03	R0435: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-23 10:21	R0435: bind f0727	2187	14	deliver	7461618	gemini-4-neon-xhigh					wall,cpu,ai
