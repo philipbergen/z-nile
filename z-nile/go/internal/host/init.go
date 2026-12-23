@@ -21,6 +21,7 @@ type InitOptions struct {
 	Overrides Overrides // --fork and --upstream: overrides only, init asks nothing about remotes
 	Project   string    // --project: the project's name in the tracker, when it cannot be taken from the upstream's name
 	Lookup    Lookup    // what GitHub says about the host's remotes; injected, this package never reaches the network
+	Env       []string  // optional base environment; nil uses os.Environ()
 }
 
 // InitLocalOptions configures `zn init` local-only mode with a bare repository under XDG_DATA_HOME.
@@ -57,7 +58,7 @@ func Init(o InitOptions) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("host: the tracker address is not a repository on a host (owner and name): %w", err)
 	}
-	hostRepo, err := Open(root, root, filepath.Join(root, ".cache", "nohooks"))
+	hostRepo, err := openWithEnv(root, root, "", o.Env)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +101,7 @@ func Init(o InitOptions) ([]string, error) {
 
 	trackerDir := filepath.Join(root, ".trackers")
 	var tr *Repo
-	exists, err := checkTrackerFolder(trackerDir, trackerID, &tr)
+	exists, err := checkTrackerFolderWithEnv(trackerDir, trackerID, &tr, o.Env)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +137,7 @@ func Init(o InitOptions) ([]string, error) {
 			return fail(err)
 		}
 		steps = append(steps, "cloned the tracker to .trackers")
-		if tr, err = openTracker(trackerDir); err != nil {
+		if tr, err = openTrackerWithEnv(trackerDir, o.Env); err != nil {
 			return fail(err)
 		}
 		if err := verifyOrigin(tr, trackerID); err != nil {
@@ -549,6 +550,10 @@ func verifyOrigin(tr *Repo, want RemoteID) error {
 // is the top of its own repository, a clone of the tracker address (for fetching and pushing, after rewrites), whose
 // config a write would accept.
 func checkTrackerFolder(dir string, want RemoteID, tr **Repo) (bool, error) {
+	return checkTrackerFolderWithEnv(dir, want, tr, nil)
+}
+
+func checkTrackerFolderWithEnv(dir string, want RemoteID, tr **Repo, env []string) (bool, error) {
 	st, err := os.Lstat(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
@@ -568,7 +573,7 @@ func checkTrackerFolder(dir string, want RemoteID, tr **Repo) (bool, error) {
 	if g, err := os.Lstat(filepath.Join(dir, ".git")); err != nil || !g.IsDir() {
 		return false, notClone("it is not the top of its own git repository")
 	}
-	r, err := openTracker(dir)
+	r, err := openTrackerWithEnv(dir, env)
 	if err != nil {
 		return false, notClone("its repository cannot be read")
 	}
@@ -598,6 +603,13 @@ func checkTrackerFolder(dir string, want RemoteID, tr **Repo) (bool, error) {
 // openTracker opens the tracker clone with the tracker itself as the confined root.
 func openTracker(dir string) (*Repo, error) {
 	return Open(dir, dir, filepath.Join(dir, ".cache", "nohooks"))
+}
+
+func openTrackerWithEnv(dir string, env []string) (*Repo, error) {
+	if len(env) == 0 {
+		return openTracker(dir)
+	}
+	return openWithEnv(dir, dir, "", env)
 }
 
 // cloneTracker clones the tracker address to dest without checking anything out (the caller looks at the tracker's

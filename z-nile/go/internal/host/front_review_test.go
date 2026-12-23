@@ -60,15 +60,15 @@ func (f *frontFixture) located(t *testing.T) *Tracker {
 // gives (remove the path from the tracker's main) works.
 func TestTheTrackerHoldsNoCode(t *testing.T) {
 	t.Parallel()
-	f := newFrontFixture(t) // one fixture: each path is pushed, refused, and taken out again
-	tr := f.located(t)
-	if _, err := tr.Prepare(); err != nil {
-		t.Fatal(err)
-	}
 	// every path of the first round's list is in TestEachTreeEntryIsDataOrRefused; these prove Prepare applies the rule
 	for _, p := range []string{"z-nile/engine/x.luau", "z-nile/check.sh", "zn", ".claude/settings.json"} {
-		// serial: the cases share the parent's f
 		t.Run(p, func(t *testing.T) {
+			t.Parallel()
+			f := newFrontFixture(t)
+			tr := f.located(t)
+			if _, err := tr.Prepare(); err != nil {
+				t.Fatal(err)
+			}
 			f.refusedThenCleared(t, tr, map[string]*string{p: str("x")}, nil, p)
 		})
 	}
@@ -203,6 +203,8 @@ func TestARewrittenPushAddressIsRefused(t *testing.T) {
 				run(t, f.tracker_(), "config", "remote.origin.pushurl", other)
 			} else {
 				f.ownHome(t)
+				t.Setenv("HOME", f.home)
+				t.Setenv("XDG_CONFIG_HOME", filepath.Join(f.home, ".config"))
 				cfg := readText(t, filepath.Join(f.home, ".gitconfig"))
 				os.WriteFile(filepath.Join(f.home, ".gitconfig"), []byte(cfg+"[url \""+other+"\"]\n\tpushInsteadOf = "+f.tracker+"\n"), 0o644)
 			}

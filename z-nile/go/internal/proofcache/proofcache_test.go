@@ -199,3 +199,55 @@ func TestProofCacheReceiptIOAndSymlinks(t *testing.T) {
 		t.Fatalf("WriteReceipt must refuse symlinked ancestor")
 	}
 }
+
+func TestLookPathInEnv(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	bin1 := filepath.Join(dir, "bin1")
+	bin2 := filepath.Join(dir, "bin2")
+	for _, d := range []string{bin1, bin2} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nonExec := filepath.Join(bin1, "tool-noexec")
+	if err := os.WriteFile(nonExec, []byte("#!/bin/sh\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(bin1, "tool-dir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	first := filepath.Join(bin1, "tool-ok")
+	second := filepath.Join(bin2, "tool-ok")
+	for _, p := range []string{first, second} {
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pathList := bin1 + string(os.PathListSeparator) + bin2
+
+	// Explicit empty or missing PATH never falls back to parent process PATH.
+	if got, ok := lookPathInEnv([]string{"PATH="}, "git"); ok || got != "" {
+		t.Errorf("empty PATH found git: %q %v", got, ok)
+	}
+	if got, ok := lookPathInEnv([]string{"OTHER=1"}, "git"); ok || got != "" {
+		t.Errorf("missing PATH found git: %q %v", got, ok)
+	}
+	// Missing, non-executable, directory, and relative PATH entry all fail closed.
+	if got, ok := lookPathInEnv([]string{"PATH=" + pathList}, "tool-missing"); ok || got != "" {
+		t.Errorf("missing binary returned: %q %v", got, ok)
+	}
+	if got, ok := lookPathInEnv([]string{"PATH=" + pathList}, "tool-noexec"); ok || got != "" {
+		t.Errorf("non-executable binary returned: %q %v", got, ok)
+	}
+	if got, ok := lookPathInEnv([]string{"PATH=" + pathList}, "tool-dir"); ok || got != "" {
+		t.Errorf("directory returned: %q %v", got, ok)
+	}
+	if got, ok := lookPathInEnv([]string{"PATH=."}, "tool-ok"); ok || got != "" {
+		t.Errorf("relative PATH entry returned: %q %v", got, ok)
+	}
+	// First matching executable wins.
+	if got, ok := lookPathInEnv([]string{"PATH=" + pathList}, "tool-ok"); !ok || got != first {
+		t.Errorf("got (%q, %v), want (%q, true)", got, ok, first)
+	}
+}

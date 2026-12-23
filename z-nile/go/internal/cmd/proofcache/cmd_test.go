@@ -207,10 +207,11 @@ func TestProofCacheCheckItemSkipsAndLint(t *testing.T) {
 }
 
 // A key round trip on a throwaway repository: check-gate and check-item miss, the records store their receipts, and
-// the same checks then hit with the same key, head and blast digest. The tool pins come from stand-ins on PATH (the
-// library probes them on the process's PATH, so this test sets it and is not parallel).
-// serial: changes the process's environment (t.Setenv)
-func TestProofCacheKeyRoundTrip(t *testing.T) { keyRoundTrip(t) }
+// the same checks then hit with the same key, head and blast digest. The tool pins come from stand-ins on env's PATH.
+func TestProofCacheKeyRoundTrip(t *testing.T) {
+	t.Parallel()
+	keyRoundTrip(t)
+}
 
 // The session's gate switches never reach a fixture (gittest.Env drops them): the round trip is the same with the cache
 // switched off and pointed elsewhere in this process's own environment (R0319 final-review-001 F3).
@@ -232,7 +233,6 @@ func keyRoundTrip(t *testing.T) {
 		}
 	}
 	path := bin + string(os.PathListSeparator) + gittest.CleanPath()
-	t.Setenv("PATH", path)
 	active := ".trackers/z-nile/issues/active/c0001"
 	c := gittest.NewCheckouts(t, map[string]string{
 		".gitignore":                       ".cache/\n",

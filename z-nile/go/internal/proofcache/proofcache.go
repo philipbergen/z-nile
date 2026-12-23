@@ -909,8 +909,46 @@ func computeItemBlobsSHA(ctx context.Context, root string, environ []string, rev
 	return sha256Hex("zn-item-blobs-v1\n" + strings.Join(lines, "\n")), true
 }
 
+// lookPathInEnv resolves name from environ's PATH entry without falling back to the parent process's PATH.
+// It falls back to exec.LookPath only when len(environ) == 0 or name contains a path separator.
+func lookPathInEnv(environ []string, name string) (string, bool) {
+	if name == "" {
+		return "", false
+	}
+	if len(environ) == 0 || strings.ContainsRune(name, filepath.Separator) {
+		p, err := exec.LookPath(name)
+		if err != nil {
+			return "", false
+		}
+		return p, true
+	}
+	pathVal, hasPath := "", false
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			pathVal, hasPath = v, true
+		}
+	}
+	if !hasPath || pathVal == "" {
+		return "", false
+	}
+	for _, d := range filepath.SplitList(pathVal) {
+		if d == "" || !filepath.IsAbs(d) {
+			continue
+		}
+		cand := filepath.Join(d, name)
+		if fi, err := os.Stat(cand); err == nil && !fi.IsDir() && fi.Mode()&0o111 != 0 {
+			return cand, true
+		}
+	}
+	return "", false
+}
+
 func probeToolVersion(ctx context.Context, root string, environ []string, cmdName string, args ...string) (string, bool) {
-	cmd := exec.CommandContext(ctx, cmdName, args...)
+	resolved, ok := lookPathInEnv(environ, cmdName)
+	if !ok {
+		return "", false
+	}
+	cmd := exec.CommandContext(ctx, resolved, args...)
 	cmd.Dir = root
 	if len(environ) > 0 {
 		cmd.Env = environ

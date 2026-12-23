@@ -37,9 +37,13 @@ func (f *initFixture) noMarker(t *testing.T, marker string) {
 
 // A: the checkout is of the commit that was scanned. A tag named main must not win, and no program defined in the
 // user's config runs, whatever the tracker's attributes say.
-// serial: changes the process's environment (t.Setenv)
 func TestInitCheckoutIsOfTheScannedCommit(t *testing.T) {
-	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
+	t.Parallel()
+	runInitCheckoutIsOfTheScannedCommit(t)
+}
+
+func runInitCheckoutIsOfTheScannedCommit(t *testing.T) {
+	// serial: called sequentially from TestInitControlsUnderInheritedGitConfig under t.Setenv
 	t.Run("a tag named main", func(t *testing.T) {
 		f := newInitFixture(t)
 		marker := f.evilFilter(t)
@@ -69,7 +73,7 @@ func TestInitCheckoutIsOfTheScannedCommit(t *testing.T) {
 			t.Fatal("control: the unprotected checkout does not run the program, so the test proves nothing")
 		}
 	})
-	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
+	// serial: called sequentially from TestInitControlsUnderInheritedGitConfig under t.Setenv
 	t.Run("an attributes macro in the user's own file", func(t *testing.T) {
 		f := newInitFixture(t)
 		marker := f.evilFilter(t)
@@ -183,8 +187,8 @@ func TestInitFailedCloneLeavesNoFolder(t *testing.T) {
 }
 
 // F: every push address counts, not only the first.
-// serial: changes the process's environment (t.Setenv)
 func TestInitChecksEveryPushAddress(t *testing.T) {
+	t.Parallel()
 	f := newInitFixture(t)
 	other := filepath.Join(f.base, "elsewhere.git")
 	os.MkdirAll(other, 0o755)

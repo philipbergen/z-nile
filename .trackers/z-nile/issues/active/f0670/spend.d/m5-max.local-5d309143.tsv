@@ -1,0 +1,2 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:23	f0670: parallelize test chains and add optional env seams	532	316	build							tokens,wall,cpu,ai

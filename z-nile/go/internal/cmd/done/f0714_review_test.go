@@ -114,18 +114,24 @@ func TestDoneRefusesChangedApprovalAndInvalidMode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	for _, mode := range []string{"auto", "post-code", "pre-code"} {
-		wt, env := seedApprovalDoneFixture(t, mode, "", true)
-		var out, errBuf bytes.Buffer
-		code := Run(ctx, guardutil.Env{RepoRoot: wt, Environ: env, Stdout: &out, Stderr: &errBuf}, []string{"R0010"})
-		if code == 0 || !strings.Contains(errBuf.String(), "changed: guesses") {
-			t.Fatalf("mode %s with post-approval guess: expected refusal mentioning 'changed: guesses', got code=%d out=%q err=%q", mode, code, out.String(), errBuf.String())
-		}
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			wt, env := seedApprovalDoneFixture(t, mode, "", true)
+			var out, errBuf bytes.Buffer
+			code := Run(ctx, guardutil.Env{RepoRoot: wt, Environ: env, Stdout: &out, Stderr: &errBuf}, []string{"R0010"})
+			if code == 0 || !strings.Contains(errBuf.String(), "changed: guesses") {
+				t.Fatalf("mode %s with post-approval guess: expected refusal mentioning 'changed: guesses', got code=%d out=%q err=%q", mode, code, out.String(), errBuf.String())
+			}
+		})
 	}
 
-	wtBad, envBad := seedApprovalDoneFixture(t, "auto", "bogus", false)
-	var out, errBuf bytes.Buffer
-	code := Run(ctx, guardutil.Env{RepoRoot: wtBad, Environ: envBad, Stdout: &out, Stderr: &errBuf}, []string{"R0010"})
-	if code == 0 || !strings.Contains(errBuf.String(), "approval is bogus") {
-		t.Fatalf("invalid branch approval mode: expected refusal mentioning 'approval is bogus', got code=%d out=%q err=%q", code, out.String(), errBuf.String())
-	}
+	t.Run("bogus", func(t *testing.T) {
+		t.Parallel()
+		wtBad, envBad := seedApprovalDoneFixture(t, "auto", "bogus", false)
+		var out, errBuf bytes.Buffer
+		code := Run(ctx, guardutil.Env{RepoRoot: wtBad, Environ: envBad, Stdout: &out, Stderr: &errBuf}, []string{"R0010"})
+		if code == 0 || !strings.Contains(errBuf.String(), "approval is bogus") {
+			t.Fatalf("invalid branch approval mode: expected refusal mentioning 'approval is bogus', got code=%d out=%q err=%q", code, out.String(), errBuf.String())
+		}
+	})
 }

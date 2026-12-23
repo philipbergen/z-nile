@@ -48,6 +48,10 @@ type Repo struct {
 // Open returns the repository at dir, which must be the repository whose main checkout is root. hooksDir is an empty
 // folder inside root (created when missing) that stops every hook from running during zn's own git writes.
 func Open(root, dir, hooksDir string) (*Repo, error) {
+	return openWithEnv(root, dir, hooksDir, nil)
+}
+
+func openWithEnv(root, dir, hooksDir string, env []string) (*Repo, error) {
 	r := &Repo{}
 	var err error
 	if r.root, err = resolve(root); err != nil {
@@ -62,10 +66,14 @@ func Open(root, dir, hooksDir string) (*Repo, error) {
 	if !within(r.root, r.dir) {
 		return nil, fmt.Errorf("host: %q is not inside the allowed root %q", dir, root)
 	}
-	if r.hooksDir, err = resolve(hooksDir); err != nil {
-		return nil, fmt.Errorf("host: hooks folder %q: %w", hooksDir, err)
-	}
 	cache, err := resolve(filepath.Join(r.root, ".cache"))
+	if hooksDir == "" && err == nil {
+		hooksDir = filepath.Join(cache, "nohooks")
+	}
+	var hooksErr error
+	if r.hooksDir, hooksErr = resolve(hooksDir); hooksErr != nil {
+		return nil, fmt.Errorf("host: hooks folder %q: %w", hooksDir, hooksErr)
+	}
 	if err != nil || !within(r.root, r.hooksDir) || !within(cache, r.hooksDir) || r.hooksDir == cache {
 		return nil, fmt.Errorf("host: hooks folder %q is not inside %q (the host's ignored .cache folder)", hooksDir, filepath.Join(r.root, ".cache"))
 	}
@@ -75,8 +83,11 @@ func Open(root, dir, hooksDir string) (*Repo, error) {
 	if filepath.Base(r.root) == ".trackers" {
 		roots = append(roots, filepath.Dir(r.root))
 	}
-	r.reads = withoutRootPath(readEnv(os.Environ(), ceiling), roots...)
-	r.writes = withoutRootPath(writeEnv(os.Environ(), ceiling), roots...)
+	if len(env) == 0 {
+		env = os.Environ()
+	}
+	r.reads = withoutRootPath(readEnv(env, ceiling), roots...)
+	r.writes = withoutRootPath(writeEnv(env, ceiling), roots...)
 	out, err := r.git("rev-parse", "--path-format=absolute", "--show-toplevel", "--absolute-git-dir", "--git-common-dir")
 	if err != nil {
 		return nil, fmt.Errorf("host: %q is not a repository inside the allowed root %q: %w", dir, root, err)

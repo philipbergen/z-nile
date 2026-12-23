@@ -35,8 +35,33 @@ func newInitFixture(t *testing.T) *initFixture {
 	return &initFixture{fixture: f, tracker: tr, home: os.Getenv("HOME")}
 }
 
-// ownHome gives the fixture a home of its own, a copy of the shared one, as this test's HOME and XDG_CONFIG_HOME, for a
-// test that writes the user's global git config. It sets the environment, so such a test stays sequential.
+// mergeEnv returns a copy of base with each KEY=VALUE in overrides replacing any existing entry for KEY in place
+// (or appended when absent).
+func mergeEnv(base []string, overrides ...string) []string {
+	out := make([]string, len(base))
+	copy(out, base)
+	for _, kv := range overrides {
+		k, _, ok := strings.Cut(kv, "=")
+		if !ok {
+			continue
+		}
+		prefix := k + "="
+		replaced := false
+		for i, existing := range out {
+			if strings.HasPrefix(existing, prefix) {
+				out[i] = kv
+				replaced = true
+			}
+		}
+		if !replaced {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+// ownHome gives the fixture a home of its own, a copy of the shared one, passed through InitOptions.Env without
+// mutating the process environment.
 func (f *initFixture) ownHome(t *testing.T) {
 	t.Helper()
 	if f.ownedHome {
@@ -47,8 +72,6 @@ func (f *initFixture) ownHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.home, f.ownedHome = home, true
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 }
 
 func (f *initFixture) lookup() Lookup {
@@ -66,7 +89,11 @@ func (f *initFixture) lookup() Lookup {
 }
 
 func (f *initFixture) opts() InitOptions {
-	return InitOptions{Root: f.host, Tracker: f.tracker, Lookup: f.lookup()}
+	o := InitOptions{Root: f.host, Tracker: f.tracker, Lookup: f.lookup()}
+	if f.ownedHome {
+		o.Env = mergeEnv(os.Environ(), "HOME="+f.home, "XDG_CONFIG_HOME="+filepath.Join(f.home, ".config"))
+	}
+	return o
 }
 
 // tree is every file under dir (the git directory included) with its content hash, so "unchanged" means every byte.

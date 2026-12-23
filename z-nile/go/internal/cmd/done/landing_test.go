@@ -121,83 +121,92 @@ exit 0
 // batches open PR lookups via GraphQL post-push without calling pr view, and warns without rollback on gh failures.
 func TestDonePostPushPRSyncOrderAndNonBlocking(t *testing.T) {
 	t.Parallel()
-	r := landable(t)
-	base := filepath.Dir(r.Origin)
-	ghOrigin := filepath.Join(base, "github.com", "acme", "demo.git")
-	if err := os.MkdirAll(filepath.Dir(ghOrigin), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	r.Git(base, "clone", "-q", "--bare", r.Origin, ghOrigin)
-	r.Git(r.Main, "remote", "set-url", "origin", ghOrigin)
-	r.Git(r.Main, "fetch", "-q", "origin")
-
-	binDir := filepath.Join(base, "bin")
-	ghLog := filepath.Join(base, "gh.log")
-	if err := os.MkdirAll(binDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	ghScript := "#!/usr/bin/env bash\n" +
-		"subj=$(git --git-dir=\"" + ghOrigin + "\" log -1 --format=%s refs/heads/main 2>/dev/null || echo none)\n" +
-		"printf \"%s||%s\\n\" \"$subj\" \"$*\" >> \"" + ghLog + "\"\n" +
-		"if [ -n \"${GH_FAIL_ALL:-}\" ]; then echo \"gh: down\" >&2; exit 1; fi\n" +
-		"case \"$1 $2\" in\n" +
-		"  \"api graphql\") printf '%s\\n' '{\"data\":{\"repository\":{\"l1\":{\"nodes\":[{\"number\":101,\"baseRefName\":\"R0000/1/c0000\"}]}}}}'; exit 0 ;;\n" +
-		"  \"pr edit\") exit 0 ;;\n" +
-		"esac\n" +
-		"exit 0\n"
-	if err := os.WriteFile(filepath.Join(binDir, "gh"), []byte(ghScript), 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	envWithGh := func(extra ...string) []string {
-		out := make([]string, 0, len(r.Env)+len(extra))
-		for _, kv := range r.Env {
-			if strings.HasPrefix(kv, "PATH=") {
-				out = append(out, "PATH="+binDir+":"+strings.TrimPrefix(kv, "PATH="))
-			} else {
-				out = append(out, kv)
-			}
+	setup := func(t *testing.T) (*deliverytest.Repo, string, string, func(extra ...string) []string) {
+		t.Helper()
+		r := landable(t)
+		base := filepath.Dir(r.Origin)
+		ghOrigin := filepath.Join(base, "github.com", "acme", "demo.git")
+		if err := os.MkdirAll(filepath.Dir(ghOrigin), 0o755); err != nil {
+			t.Fatal(err)
 		}
-		return append(out, extra...)
+		r.Git(base, "clone", "-q", "--bare", r.Origin, ghOrigin)
+		r.Git(r.Main, "remote", "set-url", "origin", ghOrigin)
+		r.Git(r.Main, "fetch", "-q", "origin")
+
+		binDir := filepath.Join(base, "bin")
+		ghLog := filepath.Join(base, "gh.log")
+		if err := os.MkdirAll(binDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		ghScript := "#!/usr/bin/env bash\n" +
+			"subj=$(git --git-dir=\"" + ghOrigin + "\" log -1 --format=%s refs/heads/main 2>/dev/null || echo none)\n" +
+			"printf \"%s||%s\\n\" \"$subj\" \"$*\" >> \"" + ghLog + "\"\n" +
+			"if [ -n \"${GH_FAIL_ALL:-}\" ]; then echo \"gh: down\" >&2; exit 1; fi\n" +
+			"case \"$1 $2\" in\n" +
+			"  \"api graphql\") printf '%s\\n' '{\"data\":{\"repository\":{\"l1\":{\"nodes\":[{\"number\":101,\"baseRefName\":\"R0000/1/c0000\"}]}}}}'; exit 0 ;;\n" +
+			"  \"pr edit\") exit 0 ;;\n" +
+			"esac\n" +
+			"exit 0\n"
+		if err := os.WriteFile(filepath.Join(binDir, "gh"), []byte(ghScript), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		envWithGh := func(extra ...string) []string {
+			out := make([]string, 0, len(r.Env)+len(extra))
+			for _, kv := range r.Env {
+				if strings.HasPrefix(kv, "PATH=") {
+					out = append(out, "PATH="+binDir+":"+strings.TrimPrefix(kv, "PATH="))
+				} else {
+					out = append(out, kv)
+				}
+			}
+			return append(out, extra...)
+		}
+		return r, ghOrigin, ghLog, envWithGh
 	}
 
-	// 1. Rejected push makes zero gh calls
-	ghHook := filepath.Join(ghOrigin, "hooks", "pre-receive")
-	if err := os.MkdirAll(filepath.Dir(ghHook), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(ghHook, []byte("#!/usr/bin/env bash\nwhile read -r old new ref; do [ \"$ref\" = refs/heads/main ] && exit 1; done\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(ghLog, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	code, _, errOut := doneOn(t, r, envWithGh(), deliverytest.Raft)
-	if code != 1 || !strings.Contains(errOut, "could not push") {
-		t.Fatalf("expected push refusal, code=%d err=%s", code, errOut)
-	}
-	if raw, _ := os.ReadFile(ghLog); strings.TrimSpace(string(raw)) != "" {
-		t.Fatalf("expected zero gh calls on rejected push, got %s", string(raw))
-	}
-	_ = os.Remove(ghHook)
+	t.Run("rejected push makes zero gh calls", func(t *testing.T) {
+		t.Parallel()
+		r, ghOrigin, ghLog, envWithGh := setup(t)
+		ghHook := filepath.Join(ghOrigin, "hooks", "pre-receive")
+		if err := os.MkdirAll(filepath.Dir(ghHook), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(ghHook, []byte("#!/usr/bin/env bash\nwhile read -r old new ref; do [ \"$ref\" = refs/heads/main ] && exit 1; done\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(ghLog, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, _, errOut := doneOn(t, r, envWithGh(), deliverytest.Raft)
+		if code != 1 || !strings.Contains(errOut, "could not push") {
+			t.Fatalf("expected push refusal, code=%d err=%s", code, errOut)
+		}
+		if raw, _ := os.ReadFile(ghLog); strings.TrimSpace(string(raw)) != "" {
+			t.Fatalf("expected zero gh calls on rejected push, got %s", string(raw))
+		}
+	})
 
-	// 2. Post-push gh failure warns on stderr without rolling back valid push to main
-	if err := os.WriteFile(ghLog, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	code, out, errOut := doneOn(t, r, envWithGh("GH_FAIL_ALL=1"), deliverytest.Raft)
-	if code != 0 || !strings.Contains(out, "landed R0001") || !strings.Contains(errOut, "warning:") {
-		t.Fatalf("expected landing with warning on gh failure, code=%d out=%s err=%s", code, out, errOut)
-	}
-	if got := r.Git(ghOrigin, "log", "-1", "--format=%s", "refs/heads/main"); got != "R0001: bind c0001" {
-		t.Fatalf("expected binding commit on origin/main, got %q", got)
-	}
-	logRaw, _ := os.ReadFile(ghLog)
-	logText := string(logRaw)
-	if !strings.Contains(logText, "R0001: bind c0001||api graphql") {
-		t.Fatalf("expected post-push api graphql call, got %s", logText)
-	}
-	if strings.Contains(logText, "||pr view") {
-		t.Fatalf("unexpected gh pr view call: %s", logText)
-	}
+	t.Run("post-push gh failure warns without rollback", func(t *testing.T) {
+		t.Parallel()
+		r, ghOrigin, ghLog, envWithGh := setup(t)
+		if err := os.WriteFile(ghLog, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errOut := doneOn(t, r, envWithGh("GH_FAIL_ALL=1"), deliverytest.Raft)
+		if code != 0 || !strings.Contains(out, "landed R0001") || !strings.Contains(errOut, "warning:") {
+			t.Fatalf("expected landing with warning on gh failure, code=%d out=%s err=%s", code, out, errOut)
+		}
+		if got := r.Git(ghOrigin, "log", "-1", "--format=%s", "refs/heads/main"); got != "R0001: bind c0001" {
+			t.Fatalf("expected binding commit on origin/main, got %q", got)
+		}
+		logRaw, _ := os.ReadFile(ghLog)
+		logText := string(logRaw)
+		if !strings.Contains(logText, "R0001: bind c0001||api graphql") {
+			t.Fatalf("expected post-push api graphql call, got %s", logText)
+		}
+		if strings.Contains(logText, "||pr view") {
+			t.Fatalf("unexpected gh pr view call: %s", logText)
+		}
+	})
 }
