@@ -417,19 +417,134 @@ func IsMutatingGitInvocation(command string, rest []string) bool {
 		}
 		return false
 	case "config":
-		readOnly := false
-		for _, a := range rest {
-			if a == "--" {
-				break
-			}
-			switch a {
-			case "--unset", "--unset-all", "--add", "--replace-all", "--rename-section", "--remove-section":
-				return true
-			case "--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l":
-				readOnly = true
-			}
-		}
-		return !readOnly
+		return isMutatingGitConfig(rest)
 	}
 	return false
+}
+
+type cfgMode int
+
+const (
+	cfgModeImplicit cfgMode = iota
+	cfgModeSubList
+	cfgModeSubGet
+	cfgModeList
+	cfgModeGet
+	cfgModeHelp
+)
+
+func isGitConfigMutatingSubcmd(s string) bool {
+	switch s {
+	case "set", "unset", "rename-section", "remove-section", "edit":
+		return true
+	}
+	return false
+}
+
+func isMutatingGitConfig(rest []string) bool {
+	if len(rest) == 0 {
+		return true
+	}
+	mode := cfgModeImplicit
+	i := 0
+	switch rest[0] {
+	case "set", "unset", "rename-section", "remove-section", "edit":
+		return true
+	case "list":
+		mode = cfgModeSubList
+		i = 1
+	case "get":
+		mode = cfgModeSubGet
+		i = 1
+	}
+
+	positionals := 0
+	firstPositional := ""
+	endOfOpts := false
+	for ; i < len(rest); i++ {
+		a := rest[i]
+		if endOfOpts {
+			if positionals == 0 {
+				firstPositional = a
+			}
+			positionals++
+			continue
+		}
+		if a == "--" {
+			endOfOpts = true
+			continue
+		}
+		if strings.HasPrefix(a, "--comment=") {
+			return true
+		}
+		switch a {
+		case "--unset", "--unset-all", "--add", "--replace-all", "--append", "--comment",
+			"--rename-section", "--remove-section", "-e", "--edit":
+			return true
+		case "--list", "-l":
+			if mode != cfgModeImplicit {
+				return true
+			}
+			mode = cfgModeList
+		case "--get", "--get-all", "--get-regexp", "--get-urlmatch", "--get-color", "--get-colorbool":
+			if mode != cfgModeImplicit {
+				return true
+			}
+			mode = cfgModeGet
+		case "-h", "--help":
+			if mode != cfgModeImplicit {
+				return true
+			}
+			mode = cfgModeHelp
+		case "--local", "--global", "--system", "--worktree",
+			"--bool", "--int", "--bool-or-int", "--path", "--expiry-date", "--no-type",
+			"-z", "--null", "--name-only", "--show-names", "--no-show-names",
+			"--show-origin", "--show-scope", "--includes", "--no-includes",
+			"--all", "--regexp", "--fixed-value":
+			// Non-mutating boolean flag.
+		case "--file", "-f", "--blob", "--type", "--url":
+			if i+1 >= len(rest) || rest[i+1] == "" {
+				return true
+			}
+			i++
+		case "--default", "--value":
+			if i+1 >= len(rest) {
+				return true
+			}
+			i++
+		default:
+			if strings.HasPrefix(a, "--file=") || strings.HasPrefix(a, "--blob=") ||
+				strings.HasPrefix(a, "--type=") || strings.HasPrefix(a, "--url=") {
+				_, val, _ := strings.Cut(a, "=")
+				if val == "" {
+					return true
+				}
+				continue
+			}
+			if strings.HasPrefix(a, "-f") && len(a) > 2 {
+				continue
+			}
+			if strings.HasPrefix(a, "--default=") || strings.HasPrefix(a, "--value=") {
+				continue
+			}
+			if strings.HasPrefix(a, "-") && a != "-" {
+				return true
+			}
+			if positionals == 0 {
+				firstPositional = a
+			}
+			positionals++
+		}
+	}
+
+	switch mode {
+	case cfgModeSubList, cfgModeList, cfgModeHelp:
+		return positionals != 0
+	case cfgModeSubGet:
+		return positionals != 1
+	case cfgModeGet:
+		return positionals != 1 && positionals != 2
+	default:
+		return positionals != 1 || isGitConfigMutatingSubcmd(firstPositional)
+	}
 }
