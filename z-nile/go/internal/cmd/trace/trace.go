@@ -315,6 +315,64 @@ func readSection(body string, hasBody bool) []string {
 	return items
 }
 
+func hasNonEmptyProblem(md string) bool {
+	probBody, hasProb := sectionBody(md, "Problem")
+	return len(readSection(probBody, hasProb)) > 0
+}
+
+// ResolveCapturedText selects the captured issue text whose ## Problem section is non-empty, falling back chronologically past empty stubs.
+func ResolveCapturedText(commits []guardutil.Commit, capture *guardutil.Commit, read func(sha, path string) (string, bool), fallback string) string {
+	seen := make(map[string]bool)
+	var capText string
+	var capOK bool
+	capIdx := -1
+	if capture != nil {
+		capKey := capture.SHA + ":" + capture.Path
+		seen[capKey] = true
+		capText, capOK = read(capture.SHA, capture.Path)
+		if capOK && hasNonEmptyProblem(capText) {
+			return capText
+		}
+		for i, c := range commits {
+			if c.Status != "D" && c.SHA == capture.SHA && c.Path == capture.Path {
+				capIdx = i
+				break
+			}
+		}
+	}
+	check := func(c guardutil.Commit) (string, bool) {
+		if c.Status == "D" {
+			return "", false
+		}
+		key := c.SHA + ":" + c.Path
+		if seen[key] {
+			return "", false
+		}
+		seen[key] = true
+		txt, ok := read(c.SHA, c.Path)
+		if ok && hasNonEmptyProblem(txt) {
+			return txt, true
+		}
+		return "", false
+	}
+	if capIdx >= 0 {
+		for i := capIdx - 1; i >= 0; i-- {
+			if txt, ok := check(commits[i]); ok {
+				return txt
+			}
+		}
+	}
+	for i := len(commits) - 1; i >= 0; i-- {
+		if txt, ok := check(commits[i]); ok {
+			return txt
+		}
+	}
+	if capOK {
+		return capText
+	}
+	return fallback
+}
+
 // DeriveClaims derives stable P/S/AC claims for each ticket in issues.
 func DeriveClaims(issues []IssueDoc) ([]Claim, []string) {
 	out := make([]Claim, 0)
@@ -1205,10 +1263,9 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		}
 		commits, _, ok := guardutil.ReadTrail(ctx, dir, opts.Env, "issues", issue.ID, guardutil.IsDoc, head, nil, false)
 		if ok {
-			if found, _ := guardutil.Capture(commits); found != nil {
-				if txt, tok := gitFileTextAt(found.SHA, found.Path); tok {
-					return txt
-				}
+			found, _ := guardutil.Capture(commits)
+			if txt := ResolveCapturedText(commits, found, gitFileTextAt, ""); txt != "" {
+				return txt
 			}
 		}
 		txt, _ := fileTextAt(atCommit, issue.Doc, headSHA() == atCommit)

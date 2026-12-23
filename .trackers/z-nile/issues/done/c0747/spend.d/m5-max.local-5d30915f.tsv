@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 02:00	affected	0	0	test			663.268	44.460		663.268	tokens,ai
+2026-12-23 02:00	c0747: resolve captured problem past empty stubs	261	4	build							tokens,wall,cpu,ai
+2026-12-23 02:04	static	0	0	test			196.607	10.644		196.607	tokens,ai
+2026-12-23 02:04	1 spec	0	0	test			9.190	4.077		9.190	tokens,ai
+2026-12-23 02:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 02:05	R0423: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 02:05	R0423: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 02:13	affected	0	0	test			321.632	16.047		321.632	tokens,ai
+2026-12-23 02:13	R0423: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 02:14	affected	0	0	test			3.215	4.262		3.215	tokens,ai
+2026-12-23 02:24	affected	0	0	test			544.618	35.597		544.618	tokens,ai
+2026-12-23 02:25	R0423: bind c0747	261	4	deliver	7501955	gemini-helium-medium					wall,cpu,ai
