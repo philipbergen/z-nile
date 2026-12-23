@@ -1,0 +1,19 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 07:36	c0144: colorful cli output via internal/termstyle	2117	99	build							tokens,wall,cpu,ai
+2026-12-23 07:54	static	0	0	test			197.494	30.257		197.494	tokens,ai
+2026-12-23 07:54	1 spec	0	0	test			2.881	2.194		2.881	tokens,ai
+2026-12-23 07:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 08:08	R0430: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 08:18	affected	0	0	test			189.216	15.266		189.216	tokens,ai
+2026-12-23 08:34	R0430: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 08:46	c0144: address final-review-001 F1-F4	234	18	code-review							tokens,wall,cpu,ai
+2026-12-23 08:46	R0430: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 08:50	static	0	0	test			238.096	16.193		238.096	tokens,ai
+2026-12-23 08:51	1 spec	0	0	test			6.035	4.189		6.035	tokens,ai
+2026-12-23 08:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 08:51	R0430: refresh trace-001 after F1-F4 fixes	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 09:09	affected	0	0	test			949.373	22.474		949.373	tokens,ai
+2026-12-23 09:10	R0430: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 09:16	affected	0	0	test			7.587	7.667		7.587	tokens,ai
+2026-12-23 09:23	affected	0	0	test			406.297	33.744		406.297	tokens,ai
+2026-12-23 09:25	R0430: bind c0144	2337	103	deliver	7390481	gemini-4-neon-xhigh					wall,cpu,ai

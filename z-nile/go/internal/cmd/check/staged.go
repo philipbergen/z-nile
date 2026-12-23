@@ -3,6 +3,7 @@ package check
 import (
 	"context"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/plumbing"
 	"znile/internal/store"
+	"znile/internal/termstyle"
 	"znile/internal/znguards"
 )
 
@@ -100,8 +102,21 @@ func runStaged(ctx context.Context, e guardutil.Env, st stateutil.Staged, item *
 	}
 	defer func() { _ = os.Remove(copyPath) }()
 	env := append(append([]string(nil), e.Environ...), plumbing.StageRootEnv+"="+main)
-	fmt.Fprintf(e.Stdout, "\n=== %s check.sh (staged: %s)\n", item.ID, folder)
-	ok, _ := deliveryutil.StreamCommand(ctx, main, env, e.Stdout, e.Stderr, "bash", copyPath)
+	tp := e.TermProfile()
+	var outW io.Writer = e.Stdout
+	var closer io.Closer
+	if tp.Layout {
+		fmt.Fprintf(e.Stdout, "\n%s\n%s\n", tp.Accent(fmt.Sprintf("=== %s check.sh (staged: %s)", item.ID, folder)), tp.Rule(tp.Width))
+		lw := termstyle.NewLineWriter(e.Stdout, func(line string) string { return deliveryutil.StyleCheckLine(tp, line) })
+		outW = lw
+		closer = lw
+	} else {
+		fmt.Fprintf(e.Stdout, "\n=== %s check.sh (staged: %s)\n", item.ID, folder)
+	}
+	ok, _ := deliveryutil.StreamCommand(ctx, main, env, outW, e.Stderr, "bash", copyPath)
+	if closer != nil {
+		_ = closer.Close()
+	}
 	return ok, nil
 }
 

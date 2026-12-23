@@ -3,6 +3,9 @@ package deliveryutil
 import (
 	"context"
 	"fmt"
+	"io"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"znile/internal/cmd/cli"
@@ -10,7 +13,36 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/proofcache"
 	"znile/internal/store"
+	"znile/internal/termstyle"
 )
+
+var checkSummaryRe = regexp.MustCompile(`^---- (\d+)/(\d+) criteria passed$`)
+
+// StyleCheckLine applies semantic ANSI colors to one line emitted by a check.sh run.
+func StyleCheckLine(p termstyle.Profile, line string) string {
+	switch {
+	case strings.HasPrefix(line, "PASS  "):
+		return p.Green("PASS") + "  " + strings.TrimPrefix(line, "PASS  ")
+	case strings.HasPrefix(line, "FAIL  "):
+		return p.BrightRed("FAIL") + "  " + strings.TrimPrefix(line, "FAIL  ")
+	case strings.HasPrefix(line, "LIST  "):
+		return p.Teal("LIST") + "  " + strings.TrimPrefix(line, "LIST  ")
+	case strings.HasPrefix(line, "proof-cache: hit"):
+		return p.Dim(p.Teal(line))
+	case strings.HasPrefix(line, "=== "):
+		return p.Accent(line)
+	}
+	if m := checkSummaryRe.FindStringSubmatch(line); m != nil {
+		passed, _ := strconv.Atoi(m[1])
+		total, _ := strconv.Atoi(m[2])
+		colored := p.Green(line)
+		if passed < total {
+			colored = p.BrightRed(line)
+		}
+		return colored + "  " + p.Bar(passed, total, 10)
+	}
+	return line
+}
 
 // RefuseListMode returns a CLI refusal when AC_LIST is set and non-empty.
 func RefuseListMode(env []string) error {
@@ -63,7 +95,12 @@ func RunCheck(ctx context.Context, env guardutil.Env, item store.Item, members [
 		if inp, okIn := proofcache.ComputeItemInput(ctx, e.RepoRoot, e.Environ, item.ID, string(item.Kind), item.Dir, mDirs, mIDs); okIn {
 			if key, okK := proofcache.ItemCheckKey(inp); okK {
 				if _, hit := proofcache.ReadReceipt(pDir, key, proofcache.KindItemCheck); hit {
-					fmt.Fprintf(e.Stdout, "proof-cache: hit item-check %s (%s)\n", item.ID, key[:12])
+					msg := fmt.Sprintf("proof-cache: hit item-check %s (%s)", item.ID, key[:12])
+					if tp := e.TermProfile(); tp.Layout {
+						fmt.Fprintln(e.Stdout, tp.Dim(tp.Teal(msg)))
+					} else {
+						fmt.Fprintln(e.Stdout, msg)
+					}
 					return true, nil
 				}
 				if hOut, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "-q", "HEAD"); hErr == nil && hCode == 0 {
@@ -75,8 +112,22 @@ func RunCheck(ctx context.Context, env guardutil.Env, item store.Item, members [
 		}
 	}
 
-	fmt.Fprintf(e.Stdout, "\n=== %s check.sh\n", item.ID)
-	if ok, _ := StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", item.Dir+"/check.sh"); ok {
+	tp := e.TermProfile()
+	var outW io.Writer = e.Stdout
+	var closer io.Closer
+	if tp.Layout {
+		fmt.Fprintf(e.Stdout, "\n%s\n%s\n", tp.Accent("=== "+item.ID+" check.sh"), tp.Rule(tp.Width))
+		lw := termstyle.NewLineWriter(e.Stdout, func(line string) string { return StyleCheckLine(tp, line) })
+		outW = lw
+		closer = lw
+	} else {
+		fmt.Fprintf(e.Stdout, "\n=== %s check.sh\n", item.ID)
+	}
+	ok, _ := StreamCommand(ctx, e.RepoRoot, e.Environ, outW, e.Stderr, "bash", item.Dir+"/check.sh")
+	if closer != nil {
+		_ = closer.Close()
+	}
+	if ok {
 		if recKey != "" && recHead != "" && recBlast != "" && hasPDir && proofcache.IsCleanTree(ctx, e.RepoRoot, e.Environ) {
 			if hOut, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "-q", "HEAD"); hErr == nil && hCode == 0 && strings.TrimSpace(hOut) == recHead {
 				proofcache.WriteReceipt(pDir, proofcache.Receipt{

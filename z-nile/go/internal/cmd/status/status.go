@@ -25,6 +25,7 @@ import (
 	"znile/internal/publish"
 	"znile/internal/statebus"
 	"znile/internal/store"
+	"znile/internal/termstyle"
 	"znile/internal/trackerfmt"
 )
 
@@ -115,7 +116,8 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 }
 
 func listStatuses(ctx context.Context, e guardutil.Env, fresh bool) error {
-	if !fresh {
+	p := e.TermProfile()
+	if !fresh && !p.Layout {
 		if rep, ok := stateutil.CallLiveIndex(ctx, e.RepoRoot, e.Environ, live.Request{Op: "index-status"}); ok && rep.OK() {
 			if rawLines, ok := rep["lines"].([]any); ok {
 				for _, l := range rawLines {
@@ -145,35 +147,183 @@ func listStatuses(ctx context.Context, e guardutil.Env, fresh bool) error {
 	}
 	docs := make([]docEntry, 0, len(listed))
 	specs := make([]string, 0, len(listed))
-	for _, p := range listed {
-		m := statusDocPathRe.FindStringSubmatch(p)
+	for _, dp := range listed {
+		m := statusDocPathRe.FindStringSubmatch(dp)
 		if m == nil {
 			continue
 		}
 		fid, file := m[1], m[2]
-		if file != fid+".md" || !publish.Allowed(p, roots, "") || stateutil.StateOfPath(p) == store.StateDone {
+		if file != fid+".md" || !publish.Allowed(dp, roots, "") || stateutil.StateOfPath(dp) == store.StateDone {
 			continue
 		}
-		docs = append(docs, docEntry{id: fid, path: p})
-		specs = append(specs, "origin/main:"+p)
+		docs = append(docs, docEntry{id: fid, path: dp})
+		specs = append(specs, "origin/main:"+dp)
 	}
 	texts, bterr := guardutil.BatchBlobs(ctx, e.RepoRoot, e.Environ, specs)
 	if bterr != nil {
 		return stateutil.EngineErr(bterr)
 	}
+	if !p.Layout {
+		for _, d := range docs {
+			shown := texts["origin/main:"+d.path]
+			fm := cli.LenientFront(shown)
+			st, _, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(d.path)), blobs[d.path], busRecs, d.id)
+			if st != "closed" {
+				fmt.Fprintf(e.Stdout, "%s %s %s\n", d.id, st, fm["title"])
+			}
+		}
+		return nil
+	}
+	type statusRow struct {
+		project  string
+		id       string
+		itemType string
+		state    string
+		raft     string
+		owner    string
+		title    string
+		docPath  string
+	}
+	byProj := make(map[string][]statusRow)
+	projOrder := make([]string, 0)
+	stateCounts := make(map[string]int)
+	total := 0
 	for _, d := range docs {
 		shown := texts["origin/main:"+d.path]
 		fm := cli.LenientFront(shown)
-		st, _, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(d.path)), blobs[d.path], busRecs, d.id)
-		if st != "closed" {
-			fmt.Fprintf(e.Stdout, "%s %s %s\n", d.id, st, fm["title"])
+		st, stamp, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(d.path)), blobs[d.path], busRecs, d.id)
+		if st == "closed" {
+			continue
+		}
+		proj := stateutil.ProjectOfPath(e.RepoRoot, d.path)
+		if proj == "" {
+			proj = "default"
+		}
+		if _, ok := byProj[proj]; !ok {
+			projOrder = append(projOrder, proj)
+		}
+		itemType := fm["type"]
+		if itemType == "" {
+			if store.IsRaftID(d.id) {
+				itemType = "raft"
+			} else if t, ok := store.TypeForPrefix(d.id[:1]); ok {
+				itemType = t
+			}
+		}
+		raftVal := fm["raft"]
+		if raftVal == "" {
+			raftVal = p.Dash()
+		}
+		owner := statusOwner(p, st, stamp, busRecs[d.id])
+		byProj[proj] = append(byProj[proj], statusRow{
+			project:  proj,
+			id:       d.id,
+			itemType: itemType,
+			state:    st,
+			raft:     raftVal,
+			owner:    owner,
+			title:    fm["title"],
+			docPath:  d.path,
+		})
+		stateCounts[st]++
+		total++
+	}
+	sort.Strings(projOrder)
+	stateRank := func(s string) int {
+		switch s {
+		case "active":
+			return 0
+		case "preparing":
+			return 1
+		case "prepared":
+			return 2
+		case "new":
+			return 3
+		default:
+			return 4
 		}
 	}
+	cols := []termstyle.Column{
+		{Header: "ID", MinWidth: 5},
+		{Header: "TYPE", MinWidth: 7},
+		{Header: "STATE", MinWidth: 9},
+		{Header: "RAFT", MinWidth: 5},
+		{Header: "OWNER", MinWidth: 5},
+		{Header: "TITLE", MinWidth: 8, Flex: true},
+	}
+	for pi, proj := range projOrder {
+		if pi > 0 {
+			fmt.Fprintln(e.Stdout)
+		}
+		list := byProj[proj]
+		sort.Slice(list, func(i, j int) bool {
+			ri, rj := stateRank(list[i].state), stateRank(list[j].state)
+			if ri != rj {
+				return ri < rj
+			}
+			return list[i].id < list[j].id
+		})
+		plural := "items"
+		if len(list) == 1 {
+			plural = "item"
+		}
+		fmt.Fprintf(e.Stdout, "%s  %s\n", p.Accent(proj), p.Dim(fmt.Sprintf("%d %s", len(list), plural)))
+		fmt.Fprintln(e.Stdout, p.Rule(p.Width))
+		rows := make([][]string, 0, len(list))
+		for _, r := range list {
+			absDoc := filepath.Join(e.RepoRoot, filepath.FromSlash(r.docPath))
+			idCell := p.Hyperlink(termstyle.FileURL(absDoc), r.id)
+			rows = append(rows, []string{
+				idCell,
+				p.TypeStyle(r.itemType),
+				p.StateStyle(r.state),
+				r.raft,
+				r.owner,
+				r.title,
+			})
+		}
+		fmt.Fprint(e.Stdout, p.RenderTable(cols, rows))
+	}
+	if total == 0 {
+		fmt.Fprintln(e.Stdout, p.Dim("no open items"))
+		return nil
+	}
+	parts := make([]string, 0, 4)
+	for _, st := range []string{"active", "preparing", "prepared", "new"} {
+		if n := stateCounts[st]; n > 0 {
+			parts = append(parts, p.StateStyleText(st, fmt.Sprintf("%s %d", st, n)))
+		}
+	}
+	sep := " " + p.Bullet() + " "
+	summary := fmt.Sprintf("total %d items  %s", total, strings.Join(parts, sep))
+	rem := p.Width - termstyle.VisibleWidth(summary) - 2
+	if rem >= 4 {
+		barW := rem
+		if barW > 12 {
+			barW = 12
+		}
+		active := stateCounts["active"] + stateCounts["preparing"] + stateCounts["prepared"]
+		summary += "  " + p.Bar(active, total, barW)
+	}
+	fmt.Fprintln(e.Stdout, summary)
 	return nil
 }
 
+func statusOwner(p termstyle.Profile, state, stamp string, rec statebus.StatusRecord) string {
+	if rec.Actor != "" {
+		return rec.Actor
+	}
+	if (state == "preparing" || state == "active") && strings.HasPrefix(stamp, state+"-") {
+		if suffix := strings.TrimPrefix(stamp, state+"-"); suffix != "" {
+			return suffix
+		}
+	}
+	return p.Dash()
+}
+
 func showStatus(ctx context.Context, e guardutil.Env, id string, fresh bool) error {
-	if !fresh {
+	p := e.TermProfile()
+	if !fresh && !p.Layout {
 		if rep, ok := stateutil.CallLiveIndex(ctx, e.RepoRoot, e.Environ, live.Request{Op: "index-status", Unit: id}); ok {
 			if rep.OK() {
 				if st, _ := rep["status"].(string); st != "" {
@@ -193,17 +343,42 @@ func showStatus(ctx context.Context, e guardutil.Env, id string, fresh bool) err
 	if berr != nil && fresh {
 		return stateutil.EngineErr(berr)
 	}
-	p := stateutil.DocPath(listed, id)
-	if p == "" {
+	dp := stateutil.DocPath(listed, id)
+	if dp == "" {
 		return stateutil.CLIFailf("%s is not on origin/main", id)
 	}
-	shown, stderr, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+p)
+	shown, stderr, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+dp)
 	if gerr != nil || code != 0 {
-		return stateutil.EngineErr(fmt.Errorf("git show origin/main:%s: %s", p, strings.TrimSpace(stderr)))
+		return stateutil.EngineErr(fmt.Errorf("git show origin/main:%s: %s", dp, strings.TrimSpace(stderr)))
 	}
-	blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, p)
-	st, _, _ := stateutil.EffectiveStatusOverlayFor(cli.LenientFront(shown), string(stateutil.StateOfPath(p)), blob, busRecs, id)
-	fmt.Fprintln(e.Stdout, st)
+	blob := stateutil.OriginBlobSHA(ctx, e.RepoRoot, e.Environ, dp)
+	fm := cli.LenientFront(shown)
+	st, stamp, _ := stateutil.EffectiveStatusOverlayFor(fm, string(stateutil.StateOfPath(dp)), blob, busRecs, id)
+	if !p.Layout {
+		fmt.Fprintln(e.Stdout, st)
+		return nil
+	}
+	absDoc := filepath.Join(e.RepoRoot, filepath.FromSlash(dp))
+	parts := []string{p.Hyperlink(termstyle.FileURL(absDoc), p.Bold(id))}
+	if t := fm["type"]; t != "" {
+		parts = append(parts, p.TypeStyle(t))
+	}
+	parts = append(parts, p.StateStyle(st))
+	if r := fm["raft"]; r != "" {
+		parts = append(parts, p.Dim("raft:")+r)
+	}
+	if owner := statusOwner(p, st, stamp, busRecs[id]); owner != p.Dash() {
+		parts = append(parts, p.Dim(owner))
+	}
+	prefix := strings.Join(parts, "  ")
+	if title := fm["title"]; title != "" {
+		avail := p.Width - termstyle.VisibleWidth(prefix) - 2
+		if avail >= 4 {
+			fmt.Fprintf(e.Stdout, "%s  %s\n", prefix, termstyle.Truncate(title, avail, p.Unicode))
+			return nil
+		}
+	}
+	fmt.Fprintln(e.Stdout, prefix)
 	return nil
 }
 

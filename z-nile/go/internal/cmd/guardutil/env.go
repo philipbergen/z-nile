@@ -7,19 +7,32 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"znile/internal/termstyle"
 )
 
 // Env carries the execution context, environment, streams, and flags for a native Go command.
 type Env struct {
-	RepoRoot   string
-	RelCwd     string
-	Environ    []string
-	Stdin      io.Reader
-	Stdout     io.Writer
-	Stderr     io.Writer
-	AbsPaths   bool
-	SkipBeat   bool
-	StdinIsTTY func() bool
+	RepoRoot    string
+	RelCwd      string
+	Environ     []string
+	Stdin       io.Reader
+	Stdout      io.Writer
+	Stderr      io.Writer
+	AbsPaths    bool
+	SkipBeat    bool
+	StdinIsTTY  func() bool
+	StdoutIsTTY func() bool
+	ColorMode   string
+}
+
+// TermProfile returns the detected terminal styling profile for e's stdout and environment.
+func (e Env) TermProfile() termstyle.Profile {
+	mode, err := termstyle.ParseColorMode(e.ColorMode)
+	if err != nil {
+		mode = termstyle.ColorNever
+	}
+	return termstyle.Detect(e.Stdout, e.Environ, mode, e.StdoutIsTTY)
 }
 
 // IsTTY reports whether e's Stdin is attached to a terminal (using StdinIsTTY when set, else termios ioctl).

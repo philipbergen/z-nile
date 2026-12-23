@@ -108,14 +108,16 @@ func dispatchWaveC(args []string, d deps) (int, bool) {
 	}
 	env = appendRokitBin(env, d.env)
 	gEnv := guardutil.Env{
-		RepoRoot:   dir,
-		RelCwd:     rel,
-		Environ:    env,
-		Stdin:      stdin,
-		Stdout:     stdout,
-		Stderr:     stderr,
-		AbsPaths:   cli.EnvLookup(env, "ZN_ABSOLUTE_PATHS") == "1",
-		StdinIsTTY: d.stdinIsTTY,
+		RepoRoot:    dir,
+		RelCwd:      rel,
+		Environ:     env,
+		Stdin:       stdin,
+		Stdout:      stdout,
+		Stderr:      stderr,
+		AbsPaths:    cli.EnvLookup(env, "ZN_ABSOLUTE_PATHS") == "1",
+		StdinIsTTY:  d.stdinIsTTY,
+		StdoutIsTTY: d.stdoutIsTTY,
+		ColorMode:   d.colorMode,
 	}
 	guardutil.BeatWorkerLive(ctx, gEnv)
 	code := runWaveCCmd(ctx, name, rest, gEnv)

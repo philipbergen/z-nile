@@ -203,6 +203,7 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 	branch, head := spendutil.BranchOf(ctx, top, e.Environ)
+	tp := e.TermProfile()
 	if len(opts["--begin"]) > 0 {
 		if err := spendutil.AppendBufferLine(top, spendutil.BufferLine{
 			MS:      0,
@@ -216,7 +217,11 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 			return stateutil.CLIFail("spend: could not record the stage start")
 		}
 		for _, share := range kept {
-			fmt.Fprintf(e.Stdout, "%s %s +%d/-%d began\n", share.ID, phase, share.Added, share.Removed)
+			if tp.Layout {
+				fmt.Fprintf(e.Stdout, "%s %s %s/%s %s\n", tp.Bold(share.ID), tp.Teal(phase), tp.Green(fmt.Sprintf("+%d", share.Added)), tp.Red(fmt.Sprintf("-%d", share.Removed)), tp.Dim("began"))
+			} else {
+				fmt.Fprintf(e.Stdout, "%s %s +%d/-%d began\n", share.ID, phase, share.Added, share.Removed)
+			}
 		}
 		return nil
 	}
@@ -369,8 +374,16 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 			emitAI = ai
 		}
 		stateutil.LiveSpent(ctx, e, share.ID, phase, modelID, emitTok, emitAI, nil)
-		fmt.Fprintf(e.Stdout, "%s %s +%d/-%d measured\n", share.ID, phase, share.Added, share.Removed)
+		if tp.Layout {
+			fmt.Fprintf(e.Stdout, "%s %s %s/%s %s\n", tp.Bold(share.ID), tp.Teal(phase), tp.Green(fmt.Sprintf("+%d", share.Added)), tp.Red(fmt.Sprintf("-%d", share.Removed)), tp.Green("measured"))
+		} else {
+			fmt.Fprintf(e.Stdout, "%s %s +%d/-%d measured\n", share.ID, phase, share.Added, share.Removed)
+		}
 	}
-	fmt.Fprintln(e.Stdout, sha)
+	if tp.Layout {
+		fmt.Fprintln(e.Stdout, tp.Dim(sha))
+	} else {
+		fmt.Fprintln(e.Stdout, sha)
+	}
 	return nil
 }

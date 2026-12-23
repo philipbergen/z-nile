@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/frontmatter"
 	"znile/internal/store"
+	"znile/internal/termstyle"
 	"znile/internal/trackerfmt"
 )
 
@@ -191,6 +194,54 @@ func RunWorkstreams(_ context.Context, pos []string, opts Options) error {
 	for _, w := range warnings {
 		fmt.Fprintln(opts.Stderr, w)
 	}
-	fmt.Fprintln(opts.Stdout, text)
+	p := opts.TermProfile()
+	if !p.Layout {
+		fmt.Fprintln(opts.Stdout, text)
+		return nil
+	}
+	fmt.Fprintln(opts.Stdout, styleWorkstreams(p, text))
 	return nil
+}
+
+var (
+	wsWaveLineRe = regexp.MustCompile(`^([fdc]\d{4}) wave (\d+)(.*)$`)
+	wsReasonRe   = regexp.MustCompile(`\((depends_on|overlap|no touched modules)\)`)
+)
+
+func styleWorkstreams(p termstyle.Profile, text string) string {
+	lines := strings.Split(text, "\n")
+	var out strings.Builder
+	for i, line := range lines {
+		switch {
+		case i == 0 && strings.HasPrefix(line, "raft "):
+			out.WriteString(p.Accent(line))
+			out.WriteByte('\n')
+			w := termstyle.VisibleWidth(line)
+			if w < 24 {
+				w = 24
+			}
+			if w > p.Width {
+				w = p.Width
+			}
+			out.WriteString(p.Rule(w))
+		case strings.HasPrefix(line, "parallel: yes"):
+			out.WriteString(p.Bold(p.Green(line)))
+		case line == "parallel: no":
+			out.WriteString(p.Dim(line))
+		default:
+			if m := wsWaveLineRe.FindStringSubmatch(line); m != nil {
+				n, _ := strconv.Atoi(m[2])
+				rest := wsReasonRe.ReplaceAllStringFunc(m[3], func(s string) string {
+					return p.Dim(s)
+				})
+				out.WriteString(p.Bold(m[1]) + " " + p.WaveStyle(n) + rest)
+			} else {
+				out.WriteString(line)
+			}
+		}
+		if i < len(lines)-1 {
+			out.WriteByte('\n')
+		}
+	}
+	return out.String()
 }

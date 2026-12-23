@@ -30,6 +30,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/livecmd"
+	"znile/internal/termstyle"
 )
 
 // build is stamped by the build with -ldflags -X main.build=<id>.
@@ -43,6 +44,7 @@ const exitRefused = 4
 
 // usage is `./zn --help`: every command zn runs.
 const usage = `usage: ./zn <command> ...
+  [--no-color | --color=auto|always|never]      control ANSI color and terminal layout (auto|always|never)
   new issue <f|d|c> <slug> [--raft R0010] [--desc "<line>"] [--fixes <ids>] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]
                                                 create an issue (emergent if the raft is active) in the project
                                                 whose folder you are in, or --project (refused elsewhere)
@@ -218,6 +220,7 @@ type deps struct {
 	sysBinPath        string
 	stdinIsTTY        func() bool
 	stdoutIsTTY       func() bool
+	colorMode         string
 	runApp            func(args []string, opts livecmd.Options) int
 	lowerCPU          func(uint64)
 	originZnileCommit func(top string) string
@@ -300,6 +303,35 @@ func run(args []string, d deps) int {
 		d.extractApp = assets.ExtractApp
 	}
 	d = withLauncher(args, d)
+	if len(args) == 0 {
+		return printUsage(d)
+	}
+	for len(args) > 0 && (args[0] == "--no-color" || args[0] == "--color" || strings.HasPrefix(args[0], "--color=")) {
+		if args[0] == "--no-color" {
+			d.colorMode = string(termstyle.ColorNever)
+			args = args[1:]
+		} else if val, ok := strings.CutPrefix(args[0], "--color="); ok {
+			m, perr := termstyle.ParseColorMode(val)
+			if perr != nil {
+				fmt.Fprintln(d.stderr, perr.Error())
+				return 2
+			}
+			d.colorMode = string(m)
+			args = args[1:]
+		} else {
+			if len(args) < 2 {
+				fmt.Fprintln(d.stderr, "--color requires a value (auto, always, or never)")
+				return 2
+			}
+			m, perr := termstyle.ParseColorMode(args[1])
+			if perr != nil {
+				fmt.Fprintln(d.stderr, perr.Error())
+				return 2
+			}
+			d.colorMode = string(m)
+			args = args[2:]
+		}
+	}
 	if len(args) == 0 {
 		return printUsage(d)
 	}
@@ -419,6 +451,15 @@ func printUsage(d deps) int {
 // runLocal runs a command in the checkout it was asked of (no host's tracker applies).
 func runLocal(args []string, d deps) int {
 	name := args[0]
+	rest, mode, err := termstyle.ExtractColorFlag(args[1:])
+	if err != nil {
+		fmt.Fprintln(d.stderr, err.Error())
+		return 2
+	}
+	if mode != termstyle.ColorAuto || d.colorMode == "" {
+		d.colorMode = string(mode)
+	}
+	args = append([]string{name}, rest...)
 	switch {
 	case name == "reap":
 		return cmdreap.Run(d.context(), args[1:], cmdreap.Runner{
@@ -434,20 +475,24 @@ func runLocal(args []string, d deps) int {
 		lowerEngineCPU(d)
 		dir, env := topEnv(d, d.env)
 		code, _ := cmdquery.Run(d.context(), name, args[1:], cmdquery.Options{
-			Dir:    dir,
-			Env:    env,
-			Stdout: d.stdout,
-			Stderr: d.stderr,
+			Dir:         dir,
+			Env:         env,
+			Stdout:      d.stdout,
+			Stderr:      d.stderr,
+			StdoutIsTTY: d.stdoutIsTTY,
+			ColorMode:   d.colorMode,
 		})
 		return code
 	case isWaveA3Cmd(name):
 		lowerEngineCPU(d)
 		dir, env := topEnv(d, appendRokitBin(d.env, d.env))
 		return dispatchWaveA3(d.context(), name, args[1:], cmdquery.Options{
-			Dir:    dir,
-			Env:    env,
-			Stdout: d.stdout,
-			Stderr: d.stderr,
+			Dir:         dir,
+			Env:         env,
+			Stdout:      d.stdout,
+			Stderr:      d.stderr,
+			StdoutIsTTY: d.stdoutIsTTY,
+			ColorMode:   d.colorMode,
 		})
 	}
 	for _, dispatch := range []func([]string, deps) (int, bool){dispatchWaveB, dispatchWaveB2, dispatchWaveC, dispatchPorted} {
@@ -969,10 +1014,11 @@ func runNativeInTracker(args []string, d deps, tracker *host.Tracker) int {
 	}
 	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
 	code, _ := cmdquery.Run(d.context(), args[0], args[1:], cmdquery.Options{
-		Dir:    tracker.Work,
-		Env:    env,
-		Stdout: out,
-		Stderr: errOut,
+		Dir:       tracker.Work,
+		Env:       env,
+		Stdout:    out,
+		Stderr:    errOut,
+		ColorMode: string(termstyle.ColorNever),
 	})
 	out.Flush()
 	errOut.Flush()

@@ -20,6 +20,7 @@ import (
 	"znile/internal/host"
 	"znile/internal/plumbing"
 	"znile/internal/projects"
+	"znile/internal/termstyle"
 )
 
 // Constants defining lesson ledger paths, legacy cap, and graduation threshold.
@@ -1705,9 +1706,16 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	sources := Sources(tree.Items)
 
 	if len(flagOpts["--check"]) > 0 {
+		tp := opts.TermProfile()
 		probs := Check(tree)
 		if len(probs) > 0 {
-			fmt.Fprintln(stdout, strings.Join(probs, "\n"))
+			if tp.Layout {
+				for _, pr := range probs {
+					fmt.Fprintln(stdout, tp.BrightRed(pr))
+				}
+			} else {
+				fmt.Fprintln(stdout, strings.Join(probs, "\n"))
+			}
 			return 1
 		}
 		entryCount := 0
@@ -1717,11 +1725,17 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 				entryCount += len(e)
 			}
 		}
-		fmt.Fprintf(stdout, "lessons: %d lessons, %d harvest entries, ok\n", len(tree.Lessons), entryCount)
+		line := fmt.Sprintf("lessons: %d lessons, %d harvest entries, ok", len(tree.Lessons), entryCount)
+		if tp.Layout {
+			fmt.Fprintf(stdout, "%s %s\n", tp.Bold("lessons:"), tp.Green(fmt.Sprintf("%d lessons, %d harvest entries, ok", len(tree.Lessons), entryCount)))
+		} else {
+			fmt.Fprintln(stdout, line)
+		}
 		return 0
 	}
 
 	if vals := flagOpts["--check-review"]; len(vals) > 0 {
+		tp := opts.TermProfile()
 		p := vals[0]
 		abs := p
 		if !filepath.IsAbs(p) {
@@ -1745,14 +1759,25 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			out = append(out, p+" "+prob)
 		}
 		if len(out) > 0 {
-			fmt.Fprintln(stdout, strings.Join(out, "\n"))
+			if tp.Layout {
+				for _, pr := range out {
+					fmt.Fprintln(stdout, tp.BrightRed(pr))
+				}
+			} else {
+				fmt.Fprintln(stdout, strings.Join(out, "\n"))
+			}
 			return 1
 		}
-		fmt.Fprintf(stdout, "%s: step lines ok\n", p)
+		if tp.Layout {
+			fmt.Fprintf(stdout, "%s %s\n", p, tp.Green("step lines ok"))
+		} else {
+			fmt.Fprintf(stdout, "%s: step lines ok\n", p)
+		}
 		return 0
 	}
 
 	if len(flagOpts["--uncovered"]) > 0 || len(flagOpts["--unattributed"]) > 0 {
+		tp := opts.TermProfile()
 		items := tree.Items
 		if len(pos) > 0 {
 			items = make([]Item, 0)
@@ -1771,7 +1796,11 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 					}
 				}
 				if !found && tree.Found[id] {
-					fmt.Fprintf(stdout, "%s: no reviews\n", id)
+					if tp.Layout {
+						fmt.Fprintln(stdout, tp.Dim(id+": no reviews"))
+					} else {
+						fmt.Fprintf(stdout, "%s: no reviews\n", id)
+					}
 				} else if !found {
 					return usage(id + ": no such item")
 				}
@@ -1784,13 +1813,27 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			gaps = Unattributed(items)
 		}
 		if len(gaps) > 0 {
-			fmt.Fprintln(stdout, strings.Join(gaps, "\n"))
+			if tp.Layout {
+				for _, g := range gaps {
+					fmt.Fprintln(stdout, tp.BrightRed(g))
+				}
+			} else {
+				fmt.Fprintln(stdout, strings.Join(gaps, "\n"))
+			}
 			return 1
 		}
 		if len(flagOpts["--uncovered"]) > 0 {
-			fmt.Fprintln(stdout, "harvest: every finding is covered")
+			if tp.Layout {
+				fmt.Fprintln(stdout, tp.Green("harvest: every finding is covered"))
+			} else {
+				fmt.Fprintln(stdout, "harvest: every finding is covered")
+			}
 		} else {
-			fmt.Fprintln(stdout, "harvest: every entry names its step")
+			if tp.Layout {
+				fmt.Fprintln(stdout, tp.Green("harvest: every entry names its step"))
+			} else {
+				fmt.Fprintln(stdout, "harvest: every entry names its step")
+			}
 		}
 		return 0
 	}
@@ -1805,10 +1848,21 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		}
 	}
 
+	tp := opts.TermProfile()
 	if len(flagOpts["--graduate"]) > 0 {
 		rows := GraduateList(all, sources, GraduateItems)
 		if len(rows) == 0 {
 			fmt.Fprintln(stdout, "(none)")
+			return 0
+		}
+		if tp.Layout {
+			fmt.Fprintln(stdout, tp.Accent("graduation candidates"))
+			fmt.Fprintln(stdout, tp.Rule(tp.Width))
+			for _, row := range rows {
+				abs := filepath.Join(dir, filepath.FromSlash(FolderOf(tree, row.Lesson.Skill)+"/lessons/"+row.Lesson.Slug+".md"))
+				idLink := tp.Hyperlink(termstyle.FileURL(abs), tp.Bold(row.Lesson.ID))
+				fmt.Fprintf(stdout, "- %s (%s, %s): %s\n", idLink, tp.StateStyle(row.Lesson.When), tp.Dim(fmt.Sprintf("%d items", row.Items)), row.Lesson.Check)
+			}
 			return 0
 		}
 		for _, row := range rows {
@@ -1831,6 +1885,19 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			}
 			return tags[i] < tags[j]
 		})
+		if tp.Layout && len(tags) > 0 {
+			maxCount := counts[tags[0]]
+			maxTag := 3
+			for _, tag := range tags {
+				if len(tag) > maxTag {
+					maxTag = len(tag)
+				}
+			}
+			for _, tag := range tags {
+				fmt.Fprintf(stdout, "%s  %s  %s\n", termstyle.PadRight(tp.Bold(tag), maxTag), termstyle.PadLeft(fmt.Sprintf("%d", counts[tag]), 3), tp.Bar(counts[tag], maxCount, 12))
+			}
+			return 0
+		}
 		for _, tag := range tags {
 			fmt.Fprintf(stdout, "%s %d\n", tag, counts[tag])
 		}
@@ -1844,7 +1911,36 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		Words:  pos,
 	})
 	if len(flagOpts["--full"]) == 0 {
-		fmt.Fprint(stdout, Index(chosen, sources))
+		if !tp.Layout {
+			fmt.Fprint(stdout, Index(chosen, sources))
+			return 0
+		}
+		if len(chosen) == 0 {
+			fmt.Fprintln(stdout, tp.Dim("(none)"))
+			return 0
+		}
+		cols := []termstyle.Column{
+			{Header: "LESSON", MinWidth: 8},
+			{Header: "WHEN", MinWidth: 6},
+			{Header: "SRC", AlignRight: true, MinWidth: 3},
+			{Header: "CHECK", MinWidth: 8, Flex: true},
+		}
+		rows := make([][]string, 0, len(chosen))
+		for _, l := range chosen {
+			abs := filepath.Join(dir, filepath.FromSlash(FolderOf(tree, l.Skill)+"/lessons/"+l.Slug+".md"))
+			srcCount := len(sources[l.ID])
+			if l.From != "" {
+				srcCount++
+			}
+			rows = append(rows, []string{
+				tp.Hyperlink(termstyle.FileURL(abs), l.ID),
+				tp.StateStyle(l.When),
+				tp.Dim(fmt.Sprintf("%d", srcCount)),
+				l.Check,
+			})
+		}
+		fmt.Fprint(stdout, tp.RenderTable(cols, rows))
+		fmt.Fprintln(stdout, tp.Dim(fmt.Sprintf("total %d lessons", len(chosen))))
 		return 0
 	}
 	for i, l := range chosen {
@@ -1859,8 +1955,16 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		if len(src) > 0 {
 			srcText = strings.Join(src, ", ")
 		}
-		fmt.Fprintf(stdout, "== %s/lessons/%s.md\n", FolderOf(tree, l.Skill), l.Slug)
-		fmt.Fprintf(stdout, "sources: %s\n", srcText)
+		relPath := FolderOf(tree, l.Skill) + "/lessons/" + l.Slug + ".md"
+		if tp.Layout {
+			abs := filepath.Join(dir, filepath.FromSlash(relPath))
+			fmt.Fprintf(stdout, "%s\n", tp.Accent("== "+tp.Hyperlink(termstyle.FileURL(abs), relPath)))
+			fmt.Fprintln(stdout, tp.Rule(tp.Width))
+			fmt.Fprintf(stdout, "%s %s\n", tp.Dim("sources:"), srcText)
+		} else {
+			fmt.Fprintf(stdout, "== %s\n", relPath)
+			fmt.Fprintf(stdout, "sources: %s\n", srcText)
+		}
 		fmt.Fprint(stdout, tree.Lessons[l.ID])
 	}
 	if len(chosen) == 0 {

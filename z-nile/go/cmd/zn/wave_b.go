@@ -20,6 +20,7 @@ import (
 	cmdstatus "znile/internal/cmd/status"
 	cmdunfold "znile/internal/cmd/unfold"
 	"znile/internal/host"
+	"znile/internal/termstyle"
 )
 
 func isWaveBCmd(args []string) bool {
@@ -105,14 +106,16 @@ func dispatchWaveB(args []string, d deps) (int, bool) {
 		return 1, true
 	}
 	gEnv := guardutil.Env{
-		RepoRoot:   dir,
-		RelCwd:     rel,
-		Environ:    env,
-		Stdin:      stdin,
-		Stdout:     stdout,
-		Stderr:     stderr,
-		AbsPaths:   cli.EnvLookup(env, "ZN_ABSOLUTE_PATHS") == "1",
-		StdinIsTTY: d.stdinIsTTY,
+		RepoRoot:    dir,
+		RelCwd:      rel,
+		Environ:     env,
+		Stdin:       stdin,
+		Stdout:      stdout,
+		Stderr:      stderr,
+		AbsPaths:    cli.EnvLookup(env, "ZN_ABSOLUTE_PATHS") == "1",
+		StdinIsTTY:  d.stdinIsTTY,
+		StdoutIsTTY: d.stdoutIsTTY,
+		ColorMode:   d.colorMode,
 	}
 	guardutil.BeatWorkerLive(ctx, gEnv)
 	return runWaveBCmd(ctx, name, rest, gEnv), true
@@ -160,6 +163,7 @@ func runNativeWaveBInTracker(args []string, d deps, tracker *host.Tracker) int {
 			AbsPaths:   true,
 			SkipBeat:   true,
 			StdinIsTTY: d.stdinIsTTY,
+			ColorMode:  string(termstyle.ColorNever),
 		}
 		code = runWaveBCmd(ctx, name, args[1:], gEnv)
 	}

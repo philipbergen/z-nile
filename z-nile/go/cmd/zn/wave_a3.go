@@ -19,6 +19,7 @@ import (
 	cmdskills "znile/internal/cmd/skills"
 	cmdtrace "znile/internal/cmd/trace"
 	"znile/internal/host"
+	"znile/internal/termstyle"
 )
 
 func isWaveA3Cmd(name string) bool {
@@ -113,10 +114,11 @@ func runNativeAuditInTracker(args []string, d deps, tracker *host.Tracker) int {
 	}
 	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
 	code := dispatchWaveA3(d.context(), args[0], args[1:], cmdquery.Options{
-		Dir:    tracker.Work,
-		Env:    env,
-		Stdout: out,
-		Stderr: errOut,
+		Dir:       tracker.Work,
+		Env:       env,
+		Stdout:    out,
+		Stderr:    errOut,
+		ColorMode: string(termstyle.ColorNever),
 	})
 	out.Flush()
 	errOut.Flush()
