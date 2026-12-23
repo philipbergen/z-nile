@@ -157,7 +157,7 @@ Every ticket says who did what to it.
 - The record holds who confirmed the idea and who set the rank as well: c0260 writes the first row and c0249 the second, through the record's small API. *exists* (c0263)
 - `./zn who <id>` prints a ticket's history, oldest first: whose idea it was (the author of the ticket's capture commit), each status change, the merge, and the worker of each delivered layer, read from the ticket's spend rows; what git already knows is read from git and never stored. *exists* (c0280)
 - The record gets a row, with its actor, when a ticket is unblocked, rafted or delivered. *exists* (c0282)
-- A person approves a design with `./zn approve <id>`, which records the person and a hash of the design sections, the acceptance specs and `check.sh` in the issue's `approval.md`; `ready` and `done` refuse a design that changed since. *exists*
+- A person approves a design with `./zn approve <id>`, which verifies and opens `<issue-dir>/explainer.html`, asks for `y/n` confirmation, and records the person and a hash of the design sections, the acceptance specs and `check.sh` in the issue's `approval.md`; `ready` and `done` refuse a design that changed since. *exists*
 - `./zn approve` appends an `approved` row to the issue's `provenance.md` (the person and the first 12 hex of the design hash, no words; agent-session refusal is already live). *exists* (c0283)
 - The board shows each ticket's provenance, the same entries `./zn who` prints. *exists* (c0284)
 

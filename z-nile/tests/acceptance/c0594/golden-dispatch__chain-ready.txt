@@ -1,7 +1,8 @@
 $ zn approve c0013
 exit 0
 --- stdout
-c0013: approving in origin/main
+c0013: opened its explainer page, <FX>/main/.cache/.tmp/explainer-c0013.html
+Approve c0013, contract b2fdd12dfadc? [y/N] c0013: approving in origin/main
 approved c0013 <SHA> on origin/main's design
 published c0013 to origin/main: it counts now
 --- stderr
@@ -72,6 +73,7 @@ stop: z-run ended but R0013's PR is still a draft: ./zn done did not run
 port: tracker: ready R0013 Ready raft
 port: tracker: approve c0013
 port: seed more
+port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep
 .trackers/demo/rafts/.gitkeep
@@ -80,6 +82,7 @@ port: seed
 .trackers/z-nile/issues/active/c0013/approval.md
 .trackers/z-nile/issues/active/c0013/c0013.md
 .trackers/z-nile/issues/active/c0013/check.sh
+.trackers/z-nile/issues/active/c0013/explainer.html
 .trackers/z-nile/issues/active/c0013/provenance.md
 .trackers/z-nile/issues/c0010/c0010.md
 .trackers/z-nile/issues/c0010/check.sh

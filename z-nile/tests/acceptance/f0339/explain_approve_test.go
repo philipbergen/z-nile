@@ -348,7 +348,8 @@ func newFixtureRepoAC2(t *testing.T, znBin string) *fixtureRepoAC2 {
 			t.Fatal(err)
 		}
 	}
-	mustWrite("z-nile/projects.toml", "[projects.z-nile]\nroot = \".trackers/z-nile\"\n", 0o644)
+	mustWrite("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n", 0o644)
+	mustWrite("z-nile/lib/fence.sh", "pickman_guarded() { echo unguarded; }\n", 0o755)
 	mustWrite(".trackers/next", "issue 10 amber-brisk-otter\nraft 10 amber-brisk-otter\n", 0o644)
 	mustWrite(".trackers/z-nile/issues/c0001/c0001.md", sampleDocAC2("c0001", "sample-one", "prepared-amber-brisk-otter", ""), 0o644)
 	mustWrite(".trackers/z-nile/issues/c0001/check.sh", "#!/usr/bin/env bash\ncheck \"AC1: sample holds\" true\nfinish\n", 0o755)
@@ -584,6 +585,7 @@ func TestAC2_ExplainValidationAndApproveFlow(t *testing.T) {
 	}
 
 	// 2. Publish to origin/main: warns when page differs ("the old page"), silent when identical
+	mustGitAC2(t, fx.main, env, "worktree", "remove", "--force", prepDir)
 	mustGitAC2(t, fx.main, env, "checkout", "-q", "main")
 	if err := os.WriteFile(pageAbs, []byte(validPageAC2(hash, touched)), 0o644); err != nil {
 		t.Fatal(err)

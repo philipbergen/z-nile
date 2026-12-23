@@ -1,7 +1,8 @@
 $ zn approve c0013
 exit 0
 --- stdout
-c0013: approving in origin/main
+c0013: opened its explainer page, <FX>/main/.cache/.tmp/explainer-c0013.html
+Approve c0013, contract b2fdd12dfadc? [y/N] c0013: approving in origin/main
 approved c0013 <SHA> on origin/main's design
 published c0013 to origin/main: it counts now
 --- stderr
@@ -50,6 +51,7 @@ d0012: ready refuses it: d0012 has no approval: run ./zn approve d0012 in a term
 --- origin main
 port: tracker: approve c0013
 port: seed more
+port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep
 .trackers/demo/rafts/.gitkeep
@@ -63,6 +65,7 @@ port: seed
 .trackers/z-nile/issues/c0013/approval.md
 .trackers/z-nile/issues/c0013/c0013.md
 .trackers/z-nile/issues/c0013/check.sh
+.trackers/z-nile/issues/c0013/explainer.html
 .trackers/z-nile/issues/c0013/provenance.md
 .trackers/z-nile/issues/d0012/check.sh
 .trackers/z-nile/issues/d0012/d0012.md

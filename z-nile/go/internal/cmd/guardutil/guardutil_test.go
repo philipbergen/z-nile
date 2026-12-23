@@ -484,3 +484,13 @@ func TestAutoMergeGates(t *testing.T) {
 		t.Fatalf("an unknown gate: %v", err)
 	}
 }
+
+func TestPostIssueFileAllowsExplainer(t *testing.T) {
+	t.Parallel()
+	if !guardutil.IsPostFinishPath(".trackers/z-nile/issues/active/f0339/explainer.html", "R0407") {
+		t.Errorf("expected explainer.html to be allowed as a post-finish issue file")
+	}
+	if guardutil.IsPostFinishPath(".trackers/z-nile/issues/active/f0339/notes.md", "R0407") {
+		t.Errorf("expected notes.md to be rejected as a post-finish issue file")
+	}
+}

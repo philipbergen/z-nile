@@ -26,8 +26,8 @@ func dispatches(name string) bool {
 // and no Perl started; replace-file --help writes nothing and wrap with no tool exits 2.
 func TestNativeGoCommands(t *testing.T) {
 	t.Parallel()
-	if len(nativeGoCommands) != 92 { // f0618: stage, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval, c0194: tmp, f0533: dream
-		t.Errorf("nativeGoCommands has %d commands, want 92", len(nativeGoCommands))
+	if len(nativeGoCommands) != 93 { // f0339: explain, f0618: stage, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval, c0194: tmp, f0533: dream
+		t.Errorf("nativeGoCommands has %d commands, want 93", len(nativeGoCommands))
 	}
 	for i, name := range nativeGoCommands {
 		if name == "" {

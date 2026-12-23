@@ -1,7 +1,8 @@
 $ zn approve c0011
 exit 0
 --- stdout
-c0011: approving in origin/main
+c0011: opened its explainer page, <FX>/main/.cache/.tmp/explainer-c0011.html
+Approve c0011, contract 13d8eaa5f135? [y/N] c0011: approving in origin/main
 approved c0011 <SHA> on origin/main's design
 published c0011 to origin/main: it counts now
 --- stderr
@@ -26,6 +27,7 @@ port: tracker: ready R0020 Second raft
 port: tracker: squashed 7
 port: tracker: approve c0011
 port: seed more
+port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep
 .trackers/demo/rafts/.gitkeep
@@ -34,6 +36,7 @@ port: seed
 .trackers/z-nile/issues/active/c0011/approval.md
 .trackers/z-nile/issues/active/c0011/c0011.md
 .trackers/z-nile/issues/active/c0011/check.sh
+.trackers/z-nile/issues/active/c0011/explainer.html
 .trackers/z-nile/issues/active/c0011/provenance.md
 .trackers/z-nile/issues/c0010/c0010.md
 .trackers/z-nile/issues/c0010/check.sh

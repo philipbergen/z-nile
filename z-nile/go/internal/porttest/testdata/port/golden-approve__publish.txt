@@ -1,7 +1,8 @@
 $ zn approve c0011
 exit 1
 --- stdout
-c0011: approving in origin/main
+c0011: opened its explainer page, <FX>/main/.cache/.tmp/explainer-c0011.html
+Approve c0011, contract 13d8eaa5f135? [y/N] c0011: approving in origin/main
 approved c0011 <SHA> on origin/main's design
 c0011: approved in origin/main (pending ref), but it does not count yet: push rejected after 5 tries: To <FX>/origin.git
  ! [rejected]        <SHA> -> main (stale info)
@@ -29,7 +30,7 @@ $ zn approve c0011 --check
 exit 1
 --- stdout
 --- stderr
-c0011 has no approval
+c0011 has no approval; approving first needs the issue's explainer page (./zn explain c0011).
 $ zn approve c0011 --publish
 exit 0
 --- stdout

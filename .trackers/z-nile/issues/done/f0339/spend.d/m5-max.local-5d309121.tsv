@@ -1,0 +1,40 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:42	f0339: ticket explainer page and approve flow	985	16	build							tokens,wall,cpu,ai
+2026-12-23 01:55	static	0	0	test			695.304	28.353		695.304	tokens,ai
+2026-12-23 01:56	f0339: update gostatus count and approve goldens	10	10	build							tokens,wall,cpu,ai
+2026-12-23 02:03	static	0	0	test			333.074	12.201		333.074	tokens,ai
+2026-12-23 02:04	f0339: mark explain and explainer unit tests parallel	5	0	build							tokens,wall,cpu,ai
+2026-12-23 02:06	static	0	0	test			95.041	9.345		95.041	tokens,ai
+2026-12-23 02:06	1 spec	0	0	test			3.154	2.360		3.154	tokens,ai
+2026-12-23 02:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=7335968 in=6721333 out=614635	0	0	build	7335968	gemini-helium-medium					wall,cpu,ai
+2026-12-23 02:12	R0407: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 02:15	f0339: address final-review-001 findings F3-F8	324	68	build							tokens,wall,cpu,ai
+2026-12-23 02:22	static	0	0	test			365.396	10.837		365.396	tokens,ai
+2026-12-23 02:23	f0339: use internal/tmp and update approve goldens	30	21	build							tokens,wall,cpu,ai
+2026-12-23 02:25	static	0	0	test			63.213	9.861		63.213	tokens,ai
+2026-12-23 02:28	1 run	0	0	other			0.046	0.032			tokens,ai
+2026-12-23 02:28	f0339: seed explainer in fx.approve and update porttest goldens	78	24	build							tokens,wall,cpu,ai
+2026-12-23 02:32	static	0	0	test			179.852	10.845		179.852	tokens,ai
+2026-12-23 02:32	f0339: avoid duplicate seedExplainer in fx.approve	6	2	build							tokens,wall,cpu,ai
+2026-12-23 02:36	static	0	0	test			207.342	8.855		207.342	tokens,ai
+2026-12-23 02:36	1 spec	0	0	test			2.514	1.900		2.514	tokens,ai
+2026-12-23 02:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=7593700 in=6934431 out=659269	0	0	build	7593700	gemini-helium-medium					wall,cpu,ai
+2026-12-23 02:41	R0407: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 06:06	f0339: add approve explainer unit tests and owner rulings	65	0	build							tokens,wall,cpu,ai
+2026-12-23 06:11	static	0	0	test			261.416	9.821		261.416	tokens,ai
+2026-12-23 06:11	1 spec	0	0	test			6.513	5.454		6.513	tokens,ai
+2026-12-23 06:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=8034182 in=7360219 out=673963	0	0	build	8034182	gemini-helium-medium					wall,cpu,ai
+2026-12-23 06:40	affected	0	0	test			1564.966	12.493		1564.966	tokens,ai
+2026-12-23 06:48	affected	0	0	test			435.191	12.676		435.191	tokens,ai
+2026-12-23 06:54	affected	0	0	test			64.118	14.322		64.118	tokens,ai
+2026-12-23 07:03	affected	0	0	test			516.456	1990.199		516.456	tokens,ai
+2026-12-23 07:04	affected	0	0	test			22.604	9.790		22.604	tokens,ai
+2026-12-23 07:06	affected	0	0	test			11.309	30.156		11.309	tokens,ai
+2026-12-23 07:12	affected	0	0	test			272.286	16.586		272.286	tokens,ai
+2026-12-23 07:25	affected	0	0	test			754.614	2002.621		754.614	tokens,ai
+2026-12-23 07:26	affected	0	0	test			4.578	6.120		4.578	tokens,ai
+2026-12-23 07:27	static	0	0	test			65.491	11.706		65.491	tokens,ai
+2026-12-23 07:27	1 spec	0	0	test			2.591	1.991		2.591	tokens,ai
+2026-12-23 07:05	2 runs	0	0	other			0.151	0.049			tokens,ai
+2026-12-23 07:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=8285583 in=7563852 out=721731	0	0	build	8285583	gemini-helium-medium					wall,cpu,ai
+2026-12-23 07:27	R0407: bind f0339	1374	48	deliver	8290121	gemini-helium-medium					wall,cpu,ai

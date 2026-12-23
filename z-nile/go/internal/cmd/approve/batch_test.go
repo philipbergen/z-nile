@@ -241,6 +241,7 @@ func TestHereBatchPartialFailureOffline(t *testing.T) {
 	env.Stderr = &stderr
 	code := RunWithOptions(context.Background(), env, []string{"f0001", "f0002"}, Options{
 		StdinIsTTY: func() bool { return true },
+		OpenPage:   func(string) error { return nil },
 	})
 	if code != 1 {
 		t.Fatalf("expected exit 1 on partial failure, got %d (stdout=%q stderr=%q)", code, stdout.String(), stderr.String())

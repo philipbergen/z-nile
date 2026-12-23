@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gittest"
+	"znile/internal/store"
 )
 
 func TestWaitingOf(t *testing.T) {
@@ -480,7 +481,9 @@ func (s *site) run(dir, answer string, reworks *[]string, args ...string) (code 
 	var said bytes.Buffer
 	env := guardutil.Env{RepoRoot: dir, Environ: s.env, Stdout: &said, Stderr: &said}
 	code = RunWithOptions(context.Background(), env, args, Options{
-		StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return answer },
+		StdinIsTTY:   func() bool { return true },
+		ReadTerminal: func() string { return answer },
+		OpenPage:     func(string) error { return nil },
 		RunRework: func(_ context.Context, _ guardutil.Env, args []string) int {
 			*reworks = append(*reworks, strings.Join(args, " "))
 			return 0
@@ -515,8 +518,9 @@ func TestApproveOnMain(t *testing.T) {
 	code, out := s.run(s.root, "", nil, "c0001")
 	s.want(code, 1, out, "c0001 has an unruled open-list bullet (F1)")
 	s.write(doc, string(raw))
+	writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir("c0001")), "c0001")
 	s.push()
-	code, out = s.run(s.root, "", nil, "c0001")
+	code, out = s.run(s.root, "y", nil, "c0001")
 	s.want(code, 0, out, "c0001: approving in origin/main", "on origin/main's design", "published c0001 to origin/main: it counts now")
 	if _, err := os.Stat(filepath.Join(s.root, ".worktree")); !os.IsNotExist(err) {
 		t.Errorf("the approval made a worktree (f0618: it records from origin/main's own files): %v", err)
@@ -528,16 +532,17 @@ func TestApproveOnMain(t *testing.T) {
 	if head, main := s.git(s.root, "rev-parse", "HEAD"), s.git(s.root, "rev-parse", "origin/main"); head != main {
 		t.Error("the main checkout was not brought up to the one commit published")
 	}
-	code, out = s.run(s.root, "", nil, "c0001")
+	code, out = s.run(s.root, "y", nil, "c0001")
 	s.want(code, 0, out, "c0001 is already approved on origin/main")
 
 	// the design changes on main: the approval is asked for again, and the first one is kept
 	s.git(s.root, "pull", "-q", "--ff-only")
 	s.issueSolution("c0001", "B.")
+	writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir("c0001")), "c0001")
 	s.push()
-	code, out = s.run(s.root, "", nil, "c0001", "--check")
+	code, out = s.run(s.root, "y", nil, "c0001", "--check")
 	s.want(code, 1, out, "c0001's contract changed since approval: design")
-	code, out = s.run(s.root, "", nil, "c0001")
+	code, out = s.run(s.root, "y", nil, "c0001")
 	s.want(code, 0, out, "published c0001")
 	rows, err := query.ParseApproval(s.git(s.root, "show", "origin/main:"+issueDir("c0001")+"/approval.md") + "\n")
 	if err != nil || len(rows) != 2 {
@@ -556,10 +561,45 @@ func (s *site) issueSolution(id, text string) {
 	s.write(issueDir(id)+"/"+id+".md", regexp.MustCompile(`## Solution\n.*`).ReplaceAllString(string(raw), "## Solution\n"+text))
 }
 
+func testExplainerHTML(id, hash string, touched []string) string {
+	var items strings.Builder
+	for _, p := range touched {
+		items.WriteString("<li><code>" + p + "</code></li>\n")
+	}
+	return `<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="` + hash + `"><title>` + id + `</title></head><body>` +
+		`<section id="idea"><p>Plain words.</p></section>` +
+		`<section id="before"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="20" height="20"/></svg></section>` +
+		`<section id="changes"><ul>` + items.String() + `</ul></section>` +
+		`<section id="after"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="60" height="20"/></svg></section>` +
+		`<section id="choices"><div class="choice"><h3>One</h3><ul class="pros"><li>Good.</li></ul><ul class="cons"><li>Cost.</li></ul></div></section>` +
+		`</body></html>` + "\n"
+}
+
+func writeTestExplainer(t *testing.T, repoRoot, issueDirAbs, id string) {
+	t.Helper()
+	tr, err := store.OpenTracker(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := tr.Get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts, _, err := query.CollectContract(repoRoot, tr.Registry, *item)
+	if err != nil {
+		t.Fatalf("CollectContract(%s): %v", id, err)
+	}
+	html := testExplainerHTML(id, query.HashContract(parts), query.TouchedModules(parts["doc"]))
+	if err := os.WriteFile(filepath.Join(issueDirAbs, "explainer.html"), []byte(html), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestApproveOnPrepBranch(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	s.issue("c0001", "one", "A.")
+	writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir("c0001")), "c0001")
 	s.push()
 	tree := filepath.Join(s.root, ".worktree", "one")
 	s.git(s.root, "worktree", "add", "-q", "-b", "prep-one", tree)
@@ -567,15 +607,17 @@ func TestApproveOnPrepBranch(t *testing.T) {
 	s.root = tree
 	s.issueSolution("c0001", "Its own.")
 	s.root = main
-	code, out := s.run(main, "", nil, "c0001")
+	code, out := s.run(main, "y", nil, "c0001")
 	s.want(code, 1, out, "c0001: commit the contract first")
+	writeTestExplainer(t, tree, filepath.Join(tree, issueDir("c0001")), "c0001")
+	s.git(tree, "add", "-A")
 	s.git(tree, "commit", "-qam", "design")
-	code, out = s.run(main, "", nil, "c0001")
+	code, out = s.run(main, "y", nil, "c0001")
 	s.want(code, 0, out, "c0001: approving in .worktree/one", "pushed prep-one: the approval counts when its pull request merges")
 	if s.git(tree, "rev-parse", "HEAD") != s.git(tree, "rev-parse", "origin/prep-one") {
 		t.Error("the approval was not pushed")
 	}
-	code, out = s.run(main, "", nil, "c0001")
+	code, out = s.run(main, "y", nil, "c0001")
 	s.want(code, 0, out, "c0001 is approved in .worktree/one: it counts when its pull request merges; origin/main's older design stays unapproved")
 }
 
@@ -583,7 +625,9 @@ func TestWalkAndApply(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	s.issue("c0001", "one", "A.")
+	writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir("c0001")), "c0001")
 	s.issue("c0002", "two", "A.")
+	writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir("c0002")), "c0002")
 	s.push()
 	queue := func() string {
 		t.Helper()
@@ -641,6 +685,7 @@ func TestRefreshAll(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)
 	s.issue("c0001", "one", "A.")
+	writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir("c0001")), "c0001")
 	s.push()
 	env := guardutil.Env{Environ: s.env, Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}}
 	refresh := func(want bool) {
@@ -718,6 +763,7 @@ func TestWalkForms(t *testing.T) {
 	})
 	s := newSite(t)
 	s.issue("c0001", "one", "A.")
+	writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir("c0001")), "c0001")
 	s.push()
 	mine := s.env
 	s.env = stateutil.WithEnvOverride(mine, "ZN_DISPATCH", "1")
@@ -732,7 +778,9 @@ func TestWalkForms(t *testing.T) {
 		s.write(".models.toml", models)
 		var said bytes.Buffer
 		code := RunWithOptions(context.Background(), guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &said, Stderr: &said}, []string{"--walk", "c0001"}, Options{
-			StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return answer },
+			StdinIsTTY:   func() bool { return true },
+			ReadTerminal: func() string { return answer },
+			OpenPage:     func(string) error { return nil },
 			LaunchCLI: func(_ context.Context, root, model, opening, run string) int {
 				if root != s.root || model != "claude-x" || !strings.Contains(opening, "Use the z-approve skill for approval run "+run) {
 					t.Errorf("launched %q %q %q", root, model, opening)
@@ -937,6 +985,10 @@ func TestOriginLayerMalformedGuessesRefused(t *testing.T) {
 		// Create layer branch on origin with guesses.md present only on the layer (not origin/main).
 		s.git(s.root, "checkout", "-q", "-b", "R0001/1/c0001")
 		s.write(issueRel+"/guesses.md", guesses)
+		if wantErr == "" {
+			writeTestExplainer(t, s.root, filepath.Join(s.root, issueRel), "c0001")
+			s.git(s.root, "add", issueRel+"/explainer.html")
+		}
 		s.git(s.root, "add", issueRel+"/guesses.md")
 		s.git(s.root, "commit", "-q", "-m", "layer guesses")
 		s.git(s.root, "push", "-q", "origin", "R0001/1/c0001")
@@ -951,6 +1003,7 @@ func TestOriginLayerMalformedGuessesRefused(t *testing.T) {
 		code := RunWithOptions(context.Background(), guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &said, Stderr: &said}, []string{"c0001"}, Options{
 			StdinIsTTY:   func() bool { return true },
 			ReadTerminal: func() string { return "y" },
+			OpenPage:     func(string) error { return nil },
 		})
 		afterTip := s.git(originDir, "rev-parse", "refs/heads/R0001/1/c0001")
 		if wantErr != "" {
@@ -1057,6 +1110,7 @@ func seedDispatchedActiveRaft(t *testing.T, s *site, raftID string, issueIDs []s
 		if err := os.WriteFile(gp, []byte("# guesses\n- G1 (build, 2026-12-19): choice. Chose: val. Why: reason.\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		writeTestExplainer(t, wt, filepath.Join(wt, root, "issues/active", id), id)
 		s.git(wt, "add", "-A")
 		s.git(wt, "commit", "-q", "-m", id+": Demo "+id)
 		lastSHA = s.git(wt, "rev-parse", "HEAD")
@@ -1086,6 +1140,7 @@ func TestDispatchedMultiMemberUnapprovedGuessesBlockAutoLand(t *testing.T) {
 	opts := Options{
 		StdinIsTTY:   func() bool { return true },
 		ReadTerminal: func() string { return "y" },
+		OpenPage:     func(string) error { return nil },
 		RunDone: func(_ context.Context, _ guardutil.Env, args []string) int {
 			doneCalls = append(doneCalls, strings.Join(args, " "))
 			return 0
@@ -1192,6 +1247,7 @@ func TestApplyOrdersRaftsByBandAndPreservesAppliedOnDoneFailure(t *testing.T) {
 	code := RunWithOptions(context.Background(), env, []string{"--apply", runID}, Options{
 		StdinIsTTY:   func() bool { return true },
 		ReadTerminal: func() string { return "y" },
+		OpenPage:     func(string) error { return nil },
 		RunDone: func(_ context.Context, _ guardutil.Env, args []string) int {
 			doneCalls = append(doneCalls, strings.Join(args, " "))
 			if args[0] == "R0010" {
@@ -1261,6 +1317,7 @@ func TestApplyOrdersRaftsByBandAndPreservesAppliedOnDoneFailure(t *testing.T) {
 	code2 := RunWithOptions(context.Background(), guardutil.Env{RepoRoot: s2.root, Environ: s2.env, Stdout: &said2, Stderr: &said2}, []string{"--apply", runID2}, Options{
 		StdinIsTTY:   func() bool { return true },
 		ReadTerminal: func() string { return "y" },
+		OpenPage:     func(string) error { return nil },
 		RunDone: func(_ context.Context, _ guardutil.Env, args []string) int {
 			order = append(order, args[0])
 			return 0
@@ -1353,5 +1410,70 @@ func TestRefreshAllDoesNotFetchAndFailsOnCorruptStackHold(t *testing.T) {
 	s.git(s.root, "update-ref", "refs/zn/state/stack-hold", commitSHA)
 	if _, err := RefreshAll(context.Background(), guardutil.Env{RepoRoot: s.root, Environ: env}, s.root); err == nil {
 		t.Fatalf("expected RefreshAll to fail closed on corrupt refs/zn/state/stack-hold")
+	}
+}
+
+func TestWarnPageNotOnMain(t *testing.T) {
+	t.Parallel()
+	var lines []string
+	warn := func(format string, args ...any) {
+		lines = append(lines, strings.TrimSpace(string(bytes.TrimSpace([]byte(format)))))
+	}
+	WarnPageNotOnMain(warn, "p/explainer.html", "same", "same", true)
+	if len(lines) != 0 {
+		t.Fatalf("identical page should be silent, got %v", lines)
+	}
+	lines = nil
+	WarnPageNotOnMain(warn, "p/explainer.html", "new", "old", true)
+	if len(lines) != 1 || !strings.Contains(lines[0], "the old page") {
+		t.Fatalf("modified page should warn old page, got %v", lines)
+	}
+	lines = nil
+	WarnPageNotOnMain(warn, "p/explainer.html", "local", "", false)
+	if len(lines) != 1 || !strings.Contains(lines[0], "no page") {
+		t.Fatalf("missing main page should warn no page, got %v", lines)
+	}
+}
+
+func TestApproveExplainerGates(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.issue("c0001", "one", "A.")
+	s.push()
+
+	// Missing explainer page refuses before opening or prompting on origin/main plumbing path.
+	opened := false
+	var said bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &said, Stderr: &said}
+	code := RunWithOptions(context.Background(), env, []string{"c0001"}, Options{
+		StdinIsTTY:   func() bool { return true },
+		ReadTerminal: func() string { return "y" },
+		OpenPage:     func(string) error { opened = true; return nil },
+	})
+	if code == 0 || opened || !strings.Contains(said.String(), "the explainer page does not hold") {
+		t.Fatalf("missing page on main: code=%d opened=%v out=%q", code, opened, said.String())
+	}
+
+	// Valid explainer page opens, refuses "n" and EOF, and approves on "yes".
+	writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir("c0001")), "c0001")
+	s.push()
+	for _, tc := range []struct {
+		name, ans, want string
+		wantCode        int
+	}{
+		{"n refused", "n", "not approved (n)", 1},
+		{"eof refused", "", "not approved (no answer)", 1},
+		{"yes approved", "yes", "published c0001", 0},
+	} {
+		said.Reset()
+		opened = false
+		code = RunWithOptions(context.Background(), env, []string{"c0001"}, Options{
+			StdinIsTTY:   func() bool { return true },
+			ReadTerminal: func() string { return tc.ans },
+			OpenPage:     func(string) error { opened = true; return nil },
+		})
+		if code != tc.wantCode || !opened || !strings.Contains(said.String(), tc.want) {
+			t.Errorf("%s: code=%d opened=%v want=%q out=%q", tc.name, code, opened, tc.want, said.String())
+		}
 	}
 }

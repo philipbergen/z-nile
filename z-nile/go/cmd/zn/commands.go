@@ -20,6 +20,7 @@ var nativeGoCommands = []string{
 	"done",
 	"dream",
 	"eval",
+	"explain",
 	"find",
 	"finish",
 	"focus",

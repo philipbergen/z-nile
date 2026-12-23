@@ -99,6 +99,7 @@ z-nile/go/internal/cmd/approve/batch_test.go
 z-nile/go/internal/cmd/approve/f0714_review_test.go
 z-nile/go/internal/cmd/approve/gather.go
 z-nile/go/internal/cmd/approve/land.go
+z-nile/go/internal/cmd/approve/page.go
 z-nile/go/internal/cmd/approve/place.go
 z-nile/go/internal/cmd/approve/plumbing.go
 z-nile/go/internal/cmd/approve/rotation_test.go

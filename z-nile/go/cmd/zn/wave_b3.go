@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"znile/internal/cmd/approve"
+	"znile/internal/cmd/explain"
 	"znile/internal/cmd/gostatus"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/land"
@@ -24,6 +25,7 @@ func runApprove(ctx context.Context, env guardutil.Env, args []string) int {
 // waveB3 is the publishing commands and the port's own report (c0553).
 var waveB3 = map[string]waveCommand{
 	"approve":     {run: runApprove, beat: true},
+	"explain":     {run: explain.Run, readOnly: true},
 	"go-status":   {run: gostatus.Run, readOnly: true},
 	"land":        {run: land.Run, beat: true},
 	"merge-ready": {run: mergeready.Run, readOnly: true},
