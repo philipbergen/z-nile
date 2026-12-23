@@ -96,6 +96,10 @@ func TestValidateCommand(t *testing.T) {
 		{testpool.KindSpec, []string{"lune", "run", "z-nile/tests/run"}},
 		{testpool.KindSignal, []string{"go", "test", "./..."}},
 		{testpool.KindSignal, []string{"/usr/local/go/bin/go", "test", "-count=1", "./pkg"}},
+		{testpool.KindSignal, []string{"go", "vet", "./..."}},
+		{testpool.KindSignal, []string{"/usr/local/go/bin/go", "vet", "./pkg"}},
+		{testpool.KindSignal, []string{"go", "run", "./cmd/sigguard", "."}},
+		{testpool.KindSignal, []string{"/usr/local/go/bin/go", "run", "./cmd/gobudget"}},
 		{testpool.KindSignal, []string{"./pkg.test", "-test.v"}},
 	}
 	for _, tc := range good {
@@ -111,10 +115,17 @@ func TestValidateCommand(t *testing.T) {
 		{testpool.KindSpec, []string{"/bin/sh", "-c", "echo hi"}},
 		{testpool.KindSpec, []string{"lune", "run", "other.luau"}},
 		{testpool.KindSpec, []string{"go", "test", "./..."}},
+		{testpool.KindSpec, []string{"go", "vet", "./..."}},
+		{testpool.KindSpec, []string{"go", "run", "./cmd/sigguard", "."}},
 		{testpool.KindSignal, []string{"bash", "-c", "true"}},
 		{testpool.KindSignal, []string{"curl", "https://example.invalid"}},
+		{testpool.KindSignal, []string{"python3", "-c", "print(1)"}},
 		{testpool.KindSignal, []string{".test"}},
+		{testpool.KindSignal, []string{"go"}},
 		{testpool.KindSignal, []string{"go", "build", "./..."}},
+		{testpool.KindSignal, []string{"go", "install", "./..."}},
+		{testpool.KindSignal, []string{"go", "generate", "./..."}},
+		{testpool.KindSignal, []string{"go", "mod", "tidy"}},
 		{"unknown", []string{"go", "test", "./..."}},
 	}
 	for _, tc := range bad {
