@@ -397,11 +397,38 @@ func sha256Hex(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func (f *fx) writeExplainer(t *testing.T, dir, id string) string {
+	t.Helper()
+	out, errOut, _ := runCmd(t, dir, f.env(nil), "./zn", "explain", id)
+	var rel, hash string
+	for _, line := range strings.Split(out+"\n"+errOut, "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "explainer "); ok {
+			rel = strings.TrimSpace(v)
+		}
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "contract "); ok {
+			hash = strings.TrimSpace(v)
+		}
+	}
+	if rel == "" || hash == "" {
+		t.Fatalf("explain %s did not report explainer path and contract hash:\nstdout=%s\nstderr=%s", id, out, errOut)
+	}
+	html := `<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="` + hash + `"><title>` + id + `</title></head><body>` +
+		`<section id="idea"><p>Plain words.</p></section>` +
+		`<section id="before"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="20" height="20"/></svg></section>` +
+		`<section id="changes"><ul><li><code>z-nile/` + id + `.txt</code></li></ul></section>` +
+		`<section id="after"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="60" height="20"/></svg></section>` +
+		`<section id="choices"><div class="choice"><h3>One</h3><ul class="pros"><li>Good.</li></ul><ul class="cons"><li>Cost.</li></ul></div></section>` +
+		`</body></html>` + "\n"
+	writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), html, 0o644)
+	return rel
+}
+
 func (f *fx) addBuildGuess(t *testing.T, wt, id string) {
 	t.Helper()
 	env := f.env(nil)
 	mustCmd(t, wt, env, "./zn", "guess", id, "--step", "build", "--open", "which format", "--chose", "value-"+id, "--why", "test guess "+sha256Hex(id)[:6])
-	mustCmd(t, wt, env, "git", "add", ".trackers/z-nile/issues/active/"+id+"/guesses.md")
+	explRel := f.writeExplainer(t, wt, id)
+	mustCmd(t, wt, env, "git", "add", ".trackers/z-nile/issues/active/"+id+"/guesses.md", explRel)
 	mustCmd(t, wt, env, "git", "commit", "-q", "-m", "guess "+id)
 	mustCmd(t, wt, env, "git", "push", "-q", "origin", mustCmd(t, wt, env, "git", "branch", "--show-current"))
 }
@@ -465,6 +492,7 @@ func TestD0454AC2_ApproveRecordsPushedTip(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, doc11Path, strings.Replace(string(doc11), "design: draft", "design: ready", 1), 0o644)
+	f.writeExplainer(t, wt2, "c0011")
 	mustCmd(t, wt2, env, "git", "add", "-A")
 	mustCmd(t, wt2, env, "git", "commit", "-q", "-m", "c0011 ready on layer")
 	mustCmd(t, wt2, env, "git", "push", "-q", "-u", "origin", layer2)
@@ -481,6 +509,7 @@ func TestD0454AC2_ApproveRecordsPushedTip(t *testing.T) {
 	// Push failure on worktree layer branch leaves refs/zn/pushed unchanged
 	beforeFail2 := f.pushedRef(t, wt2, layer2)
 	mustCmd(t, wt2, env, "./zn", "guess", "c0011", "--step", "design", "--open", "q", "--chose", "a", "--why", "b")
+	f.writeExplainer(t, wt2, "c0011")
 	f.setReject(t, true)
 	_, codeFail := f.approveTTY(t, wt2, "c0011")
 	f.setReject(t, false)
@@ -523,6 +552,7 @@ func TestD0454AC2_ApproveRecordsPushedTip(t *testing.T) {
 			t.Fatal(rerr)
 		}
 		writeFile(t, p, strings.Replace(string(raw), "design: draft", "design: ready", 1), 0o644)
+		f.writeExplainer(t, wt4, id)
 	}
 	mustCmd(t, wt4, env, "git", "add", "-A")
 	mustCmd(t, wt4, env, "git", "commit", "-q", "-m", "c0014 c0015 ready on layer")
