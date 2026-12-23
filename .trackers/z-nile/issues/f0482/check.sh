@@ -7,15 +7,35 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0482"
 
-check "AC1: Go hygiene, single internal/agentenv + internal/tty + internal/questions, zero lunepin/.luau" \
-  bash -c 'cd go && go test -v -count=1 "$1"' _ "$A/agentenv_tty_test.go"
-check "AC2: ./zn app --owner TTY/agentenv guards, canonical page, token lifecycle, HTTP POST guards, and PreToolUse hook" \
-  bash -c 'cd go && go test -v -count=1 "$1"' _ "$A/owner_token_test.go"
-check "AC3: End-to-end POST /api/approve, /api/rework, /api/answer, and /api/ideas via native Go engine" \
-  bash -c 'cd go && go test -v -count=1 "$1"' _ "$A/post_actions_test.go"
-check "AC4: Browser SPA token hygiene, WCAG 2.1 AA contrast, zero purple, 4 POST flows, 409/401, read-only, keys, and UI regressions" \
+run_ac1() {
+  local unfmt
+  unfmt=$(gofmt -l "$A"/*.go) || return 1
+  [[ -z $unfmt ]] || { echo "gofmt: $unfmt"; return 1; }
+  (cd go && pickman_signal_jail -- go test -v -count=1 "$A/agentenv_tty_test.go")
+}
+
+run_ac2() {
+  (cd go && pickman_signal_jail -- go test -v -count=1 "$A/owner_token_test.go")
+}
+
+run_ac3() {
+  (cd go && pickman_signal_jail -- go test -v -count=1 "$A/post_actions_test.go")
+}
+
+run_ac4() {
   env ZN_APP_DIR="$PWD/app" node --test "$A/app-owner-ui.test.mjs"
-check "AC5: zz-rules app --owner documentation, Go watch-file coverage, and zero .spec.luau files" \
-  bash -c 'grep -q "| app | \`./zn app \[--owner\]" skills/zz-rules/SKILL.md && ! find "$1" -name "*.spec.luau" -o -name "*.luau" | grep -q . && (cd go && go test -count=1 -run ^TestLiveSpecsWatchEveryGoSource$ ./cmd/znlive)' _ "$A"
+}
+
+run_ac5() {
+  grep -q "| app | \`./zn app \[--owner\]" skills/zz-rules/SKILL.md &&
+    ! find "$A" \( -name "*.spec.luau" -o -name "*.luau" \) | grep -q . &&
+    (cd go && pickman_signal_jail -- go test -count=1 -run ^TestLiveSpecsWatchEveryGoSource$ ./cmd/znlive)
+}
+
+check "AC1: Go hygiene, single internal/agentenv + internal/tty + internal/questions, zero lunepin/.luau" run_ac1
+check "AC2: ./zn app --owner TTY/agentenv guards, canonical page, token lifecycle, HTTP POST guards, and PreToolUse hook" run_ac2
+check "AC3: End-to-end POST /api/approve, /api/rework, /api/answer, and /api/ideas via native Go engine" run_ac3
+check "AC4: God View owner UI (god.outbox-approve live, token hygiene, WCAG AA, zero purple, 4 POST flows, 409/401, keys, XSS) and UI regressions" run_ac4
+check "AC5: zz-rules app --owner documentation, Go watch-file coverage, and zero .spec.luau files" run_ac5
 
 finish

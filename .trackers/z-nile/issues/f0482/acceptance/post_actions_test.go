@@ -313,6 +313,9 @@ func TestAC3_PostActions(t *testing.T) {
 
 	// 2. Build fresh zn and znlive binaries
 	tmp := t.TempDir()
+	if realTmp, err := filepath.EvalSymlinks(tmp); err == nil {
+		tmp = realTmp
+	}
 	binDir := filepath.Join(tmp, "b")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -484,7 +487,7 @@ Fixture active raft.
 
 	// Start znlive serve daemon and mint owner token
 	ctx, cancel := context.WithCancel(context.Background())
-	daemon := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo", mainDir)
+	daemon := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo-root", mainDir)
 	daemon.Env = env
 	var dErr bytes.Buffer
 	daemon.Stderr = &dErr

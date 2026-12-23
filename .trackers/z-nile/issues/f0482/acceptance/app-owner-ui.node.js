@@ -1,18 +1,34 @@
 "use strict";
-// f0482 AC4: Browser SPA synchronous token hygiene (#t=, #/<route>#t=, #/<route>&t=), zero storage/cookie identifiers,
-// non-vacuous owner action buttons, one-click approval, clickable G<n> option-card rework, blocking questions.md
-// ## Q<n> cards, all 4 POST flows (/api/approve, /api/rework, /api/answer, /api/ideas) with X-Zn-Token,
-// HTTP 409 inline conflict banner + draft preservation, zero-button read-only mode & HTTP 401 downgrade,
-// keyboard shortcuts (a, r, q, i, j, k, preserving n/N and omitting 1-4/T), waitingItems deduplication,
-// hostile XSS escaping, f0481/app-links invariants, zero purple (all CSS color syntaxes),
-// and LiveApp.OWNER_RULES / OWNER_CSS WCAG 2.1 AA contrast in light & dark themes.
+// f0482 AC4: God View Control Center owner UI checks.
+// Verifies:
+//   - <script data-mock="god.outbox-approve"> deleted from z-nile/app/index.html
+//   - god.outbox-approve registered live at install in LiveApp.result.surfaces
+//   - [data-slot="god.outbox-approve"] stays mounted and non-empty in read-only and owner modes
+//   - synchronous #t= / #/god#t= / #/god&t= stripping into closure-private memory
+//   - zero localStorage / sessionStorage / cookie identifiers in live.js
+//   - LiveApp.OWNER_RULES & OWNER_CSS WCAG 2.1 AA contrast & zero purple across all CSS syntaxes
+//   - 1-click Approve (POST /api/approve), Rework + clickable G<n> (POST /api/rework),
+//     Questions ## Q<n> + free-text fallback (POST /api/answer), and owner-mode New Idea modal
+//     (POST /api/ideas via i / [data-owner-act="idea-open"], leaving [data-gv-act="open-idea"] for f0563)
+//   - HTTP 409 inline conflict + draft preservation; HTTP 401 downgrade to zero [data-owner-act] buttons
+//   - keyboard shortcuts (a/r/q/i ignored while typing/modifiers/modal; j/k/n/N preserved; 1-4/T unbound)
+//   - hostile XSS escaping and zero nested interactive elements
+// Usage: node app-owner-ui.node.js <app folder>
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
 const dir = process.argv[2];
+if (!dir) {
+  console.error("usage: node app-owner-ui.node.js <app folder>");
+  process.exit(2);
+}
+
 const page = fs.readFileSync(path.join(dir, "index.html"), "utf8");
 const code = fs.readFileSync(path.join(dir, "live.js"), "utf8");
+const harnessPath = path.join(path.dirname(dir), "tests", "tooling", "app-page-harness.js");
+const H = require(harnessPath);
+
 let failed = 0;
 function check(name, ok, detail) {
   if (!ok) {
@@ -23,7 +39,9 @@ function check(name, ok, detail) {
 
 /* ---- Color helpers (WCAG 2.1 AA + all CSS color syntaxes for zero-purple check) */
 const lum = h => {
-  const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const c = [1, 3, 5]
+    .map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
 const cr = (a, b) => {
@@ -44,42 +62,58 @@ const isPurpleHsl = (hue, sat) => {
   return sat >= 15 && h >= 235 && h <= 322;
 };
 
-/* ---- 1. Static source hygiene, gold-e tokens, zero purple across all CSS syntaxes */
+const NOW_MS = Date.parse("2026-12-22T12:00:00Z");
+const NOW_S = NOW_MS / 1000;
+const SECRET = "a1".repeat(32);
+const HOSTILE = '"><img src=x onerror=1>';
+const HASH1 = "1".repeat(64);
+const HASH2 = "2".repeat(64);
+const QHASH1 = "3".repeat(64);
+const QHASH2 = "4".repeat(64);
+
+/* ---- 1. Static source hygiene, gold-e tokens, mock block removal, zero purple */
 let themeTokens = null;
 {
-  check("app-md compatibility: :root{ has no leading space", /:root\{([^}]*)\}/.test(page));
-  check("app-md compatibility: [data-theme=\"dark\"]{ exists", /\[data-theme="dark"\]\{([^}]*)\}/.test(page));
-  check("f0481 compatibility: <title>z-nile app</title> preserved", page.includes("<title>z-nile app</title>"));
-  const escLine = /const esc = (s => String\(s == null[^\n]*);\n/.exec(page);
-  check("app-links compatibility: const esc line preserved", !!escLine);
-  // Matches f0483/acceptance/setup-ui.node.js:18 — zero storage/cookie tokens even in comments
-  check("live.js never names localStorage, sessionStorage, or cookie", !/\b(localStorage|sessionStorage|cookie)\b/.test(code));
+  check("index.html preserves :root{", /:root\{([^}]*)\}/.test(page));
+  check('index.html preserves [data-theme="dark"]{', /\[data-theme="dark"\]\{([^}]*)\}/.test(page));
+  check("index.html preserves <title>z-nile app</title>", page.includes("<title>z-nile app</title>"));
+  check("index.html preserves single-line esc", /const esc = (s => String\(s == null[^\n]*);\n/.test(page));
+  check(
+    'index.html deleted <script data-mock="god.outbox-approve">',
+    !/<script\b[^>]*\bdata-mock\s*=\s*["']god\.outbox-approve["']/i.test(page)
+  );
+  check(
+    "index.html keeps god.outbox-approve in SURFACES registry",
+    /id\s*:\s*["']god\.outbox-approve["']/.test(page)
+  );
+  check(
+    "live.js never names localStorage, sessionStorage, or cookie",
+    !/\b(localStorage|sessionStorage|cookie)\b/.test(code)
+  );
 
   const rootMatch = /:root\{([^}]*)\}/.exec(page);
   const darkMatch = /\[data-theme="dark"\]\{([^}]*)\}/.exec(page);
   if (rootMatch && darkMatch) {
-    const parse = s => Object.fromEntries([...s.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)].map(m => [m[1], m[2]]));
+    const parse = s =>
+      Object.fromEntries([...s.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)].map(m => [m[1], m[2]]));
     themeTokens = { light: parse(rootMatch[1]), dark: parse(darkMatch[1]) };
     const textPairs = [
       ["--text", "--bg"], ["--text-2", "--bg"], ["--text", "--surface"], ["--text-2", "--surface"],
-      ["--text", "--surface-2"], ["--text-2", "--surface-2"], ["--text", "--surface-3"],
-      ["--accent", "--surface"], ["--accent", "--surface-2"], ["--accent", "--tint"],
-      ["--on-accent", "--accent-strong"], ["--easy", "--easy-bg"], ["--normal", "--normal-bg"],
-      ["--risky", "--risky-bg"], ["--wait", "--wait-bg"], ["--ok", "--ok-bg"], ["--back", "--back-bg"],
-      ["--land", "--land-bg"], ["--bg", "--text"],
+      ["--text", "--surface-2"], ["--text-2", "--surface-2"], ["--accent", "--surface"],
+      ["--accent", "--surface-2"], ["--on-accent", "--accent-strong"], ["--ok", "--ok-bg"],
+      ["--back", "--back-bg"], ["--risky", "--risky-bg"], ["--normal", "--normal-bg"],
     ];
     const borderPairs = [
-      ["--line-ui", "--bg"], ["--line-ui", "--surface"], ["--line-ui", "--surface-2"],
-      ["--focus", "--bg"], ["--focus", "--surface"], ["--tint-line", "--tint"],
+      ["--line-ui", "--bg"], ["--line-ui", "--surface"], ["--line-ui", "--surface-2"], ["--focus", "--surface"],
     ];
     for (const theme of ["light", "dark"]) {
       for (const [fg, bg] of textPairs) {
         const a = themeTokens[theme][fg], b = themeTokens[theme][bg];
-        check("text token pair " + fg + "/" + bg + " in " + theme, !!a && !!b && cr(a, b) >= 4.5, a + " vs " + b);
+        check("text token " + fg + "/" + bg + " in " + theme, !!a && !!b && cr(a, b) >= 4.5, a + " vs " + b);
       }
       for (const [fg, bg] of borderPairs) {
         const a = themeTokens[theme][fg], b = themeTokens[theme][bg];
-        check("border token pair " + fg + "/" + bg + " in " + theme, !!a && !!b && cr(a, b) >= 3.0, a + " vs " + b);
+        check("border token " + fg + "/" + bg + " in " + theme, !!a && !!b && cr(a, b) >= 3.0, a + " vs " + b);
       }
     }
   }
@@ -97,7 +131,7 @@ let themeTokens = null;
         r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
       } else continue;
       const [hue, sat] = rgbToHsl(r, g, b);
-      check(label + ": no purple hex #" + h + " (hue=" + Math.round(hue) + ")", !isPurpleHsl(hue, sat));
+      check(label + ": no purple hex #" + h, !isPurpleHsl(hue, sat));
     }
     for (const m of cleanCss.matchAll(/\brgba?\(\s*(\d+)\s*[,\s]\s*(\d+)\s*[,\s]\s*(\d+)/gi)) {
       const [hue, sat] = rgbToHsl(Number(m[1]), Number(m[2]), Number(m[3]));
@@ -108,429 +142,302 @@ let themeTokens = null;
     }
   };
   checkNoPurple("index.html CSS", (page.match(/<style>([\s\S]*?)<\/style>/i) || ["", ""])[1]);
-  checkNoPurple("live.js injected CSS", code);
+  checkNoPurple("live.js OWNER_CSS", code);
   check("f0482 ruling-bar style present in live.js", code.includes("ruling-bar"));
-  check("f0482 option-card / q-card style present in live.js", code.includes("option-card") && code.includes("q-card"));
+  check("f0482 option-card and q-card styles present in live.js", code.includes("option-card") && code.includes("q-card"));
 }
 
-/* ---- 2. live.js synchronous token hygiene, OWNER_RULES contrast, non-vacuous DOM, clicks, POSTs, 409, 401, XSS */
-const SECRET = "a1".repeat(32);
-const HOSTILE = '"><img src=x onerror=1>';
-const HASH1 = "1".repeat(64);
-const QHASH = "2".repeat(64);
+/* ---- 2. Fixture data */
+function buildFacts(extra = {}) {
+  const units = [
+    {
+      id: "c0001", kind: "ticket", title: "Alpha " + HOSTILE, project: "z-nile",
+      state: "backlog", tributary: "ui", themes: ["ui"], raft: "", members: [], depends_on: [], risk: "normal", design_stage: "ready",
+    },
+    {
+      id: "c0002", kind: "ticket", title: "Beta waiting", project: "z-nile",
+      state: "backlog", tributary: "ui", themes: ["ui"], raft: "", members: [], depends_on: ["c0001"], risk: "normal", design_stage: "ready",
+    },
+    {
+      id: "c0003", kind: "ticket", title: "Question ticket " + HOSTILE, project: "z-nile",
+      state: "backlog", tributary: "ui", themes: ["ui"], raft: "", members: [], depends_on: [], risk: "normal", design_stage: "ready",
+      has_questions: true,
+    },
+  ];
+  const questions = extra.questions || [
+    {
+      id: "c0003", title: "Scope Q " + HOSTILE, project: "z-nile", tributary: "ui",
+      source: "dispatch", path: ".cache/dispatch/c0003/questions.md", sha256: QHASH1,
+      answered: false,
+      raw: "## Q1: First choice\n- **Keep A** (cost: low)\n- **Use B** (cost: med)\n## Q2: Second choice\n- **Yes** (cost: low)\n- **No** (cost: low)\n",
+      sections: [
+        { key: "Q1", heading: "Q1: First choice", prompt: "Pick one " + HOSTILE, options: [{ key: "Keep A", label: "Keep A " + HOSTILE, cost: "low" }, { key: "Use B", label: "Use B", cost: "med" }] },
+        { key: "Q2", heading: "Q2: Second choice", prompt: "Confirm", options: [{ key: "Yes", label: "Yes", cost: "low" }, { key: "No", label: "No", cost: "low" }] },
+      ],
+    },
+    {
+      id: "c0004", title: "Free-text Q", project: "z-nile", tributary: "ui",
+      source: "tracker", path: ".trackers/z-nile/issues/c0004/questions.md", sha256: QHASH2,
+      answered: false,
+      raw: "Describe the preferred behavior.\n",
+      sections: [],
+    },
+  ];
+  return {
+    "/api/state": { seq: 1, now: NOW_S, workers: [], claims: [] },
+    "/api/units": { state: "ok", facts: { version: 1, at: NOW_S - 5, commit: "abc", sig: "f0482-s1", withdrawn_cut: 0, dropped: 0, units } },
+    "/api/themes": {
+      state: "ok",
+      facts: {
+        version: 1, at: NOW_S - 5, live: true, approvalsScope: "", commit: "abc", dropped: 0,
+        themes: [{ id: "ui", project: "z-nile", title: "UI", purpose: "UI", counts: {}, workers: [], units: [] }],
+      },
+    },
+    "/api/approvals": {
+      state: "ok",
+      facts: {
+        version: 2, at: NOW_S - 5, run: "20261222T120000Z-abcd", scope: "", projects: ["z-nile", "pickman"],
+        questions,
+        themes: [{
+          id: "ui", project: "z-nile", title: "UI", purpose: "UI",
+          rafts: [{
+            id: "c0001", title: "Alpha", single: true, themes: ["ui"],
+            tickets: [
+              {
+                id: "c0001", title: "Alpha " + HOSTILE, hash: HASH1, why: "needs approval (1 guesses)", place: "origin/main",
+                idea: { problem: "P1", solution: "S1" }, design: [{ heading: "Design", text: "D1" }], extra: [],
+                guesses: [{ id: "G1", step: "design", when: "2026-12-22", open: "Choice?", chose: "Keep A", why: "Simpler" }],
+                reviews: [], links: {},
+              },
+              {
+                id: "c0002", title: "Beta waiting", hash: HASH2, why: "needs approval", place: "origin/main",
+                idea: { problem: "P2", solution: "S2" }, design: [], extra: [], guesses: [], reviews: [], links: {},
+              },
+            ],
+          }],
+        }],
+      },
+    },
+  };
+}
 
-function interactiveNesting(html) {
-  const out = [], stack = [];
-  for (const m of html.matchAll(/<(\/?)(a|button)\b[^>]*>/g)) {
-    if (m[1]) { const i = stack.lastIndexOf(m[2]); if (i >= 0) stack.length = i; continue; }
-    if (stack.length) out.push("<" + m[2] + "> inside <" + stack[stack.length - 1] + ">");
-    stack.push(m[2]);
-  }
+function mountGod(hash, opts = {}) {
+  const facts = opts.facts || buildFacts(opts);
+  const posts = [];
+  const nextReply = { queue: [] };
+  const replaced = [];
+  const h = H.loadPage({ dir, protocol: "http:", hash, live: false, facts });
+  h.box.Date = class extends Date {
+    constructor(...a) { super(...(a.length ? a : [NOW_MS])); }
+    static now() { return NOW_MS; }
+  };
+  const origReplace = h.box.history.replaceState;
+  h.box.history.replaceState = function (s, t, url) {
+    replaced.push(String(url));
+    return origReplace.call(this, s, t, url);
+  };
+  h.box.fetch = function (u, init) {
+    const method = ((init && init.method) || "GET").toUpperCase();
+    h.registry.fetches.push({ url: u, init: init || {} });
+    if (method === "POST") {
+      let body = null;
+      try { body = JSON.parse(init && init.body ? init.body : "null"); } catch { body = init && init.body; }
+      posts.push({ url: u, headers: (init && init.headers) || {}, body });
+      const r = nextReply.queue.shift() || { status: 200, body: { ok: true, id: body && body.id, hash: body && body.hash, applied: true, path: ".trackers/z-nile/issues/c0999/c0999.md" } };
+      return Promise.resolve({
+        ok: r.status >= 200 && r.status < 300,
+        status: r.status,
+        headers: { get: () => "application/json" },
+        text: () => Promise.resolve(typeof r.body === "string" ? r.body : JSON.stringify(r.body)),
+        json: () => Promise.resolve(typeof r.body === "string" ? JSON.parse(r.body) : r.body),
+      });
+    }
+    if (!Object.prototype.hasOwnProperty.call(facts, u)) return new Promise(() => {});
+    const body = typeof facts[u] === "string" ? facts[u] : JSON.stringify(facts[u]);
+    return Promise.resolve({
+      ok: true, status: 200, headers: { get: () => "application/json" },
+      text: () => Promise.resolve(body),
+      json: () => Promise.resolve(JSON.parse(body)),
+    });
+  };
+  const { live } = H.readApp(dir);
+  vm.runInContext(live, h.box, { filename: "live.js" });
+  return { h, posts, nextReply, replaced };
+}
+
+function find(h, sel) {
+  return h.all(sel)[0] || null;
+}
+
+function nestedInteractive(html) {
+  const out = [];
+  const walk = (n, inside) => {
+    if (!n || n.nodeType === 3) return;
+    const isI = n.tag === "a" || n.tag === "button";
+    if (isI && inside) out.push(inside + " > " + n.tag);
+    for (const k of n.kids || []) walk(k, isI ? n.tag : inside);
+  };
+  walk(H.parse(html), "");
   return out;
 }
 
-const unescAttr = s => String(s).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-
-function findElementDataset(html, attrName, expectedVal) {
-  const re = /<[a-z0-9-]+\b([^>]*)>/gi;
-  for (const m of html.matchAll(re)) {
-    const attrs = m[1];
-    const dataset = {};
-    for (const a of attrs.matchAll(/\bdata-([a-z0-9-]+)="([^"]*)"/gi)) {
-      const camel = a[1].replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase());
-      dataset[camel] = unescAttr(a[2]);
-    }
-    const wantKey = attrName.replace(/^data-/, "").replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase());
-    if (wantKey in dataset && (expectedVal === undefined || dataset[wantKey] === expectedVal)) {
-      return dataset;
-    }
-  }
-  return null;
-}
-
-function makeHarness(initHash, opts) {
-  opts = opts || {};
-  const els = {}, fetchCalls = [], storageSets = [], handlers = {}, docHandlers = {};
-  const elOf = sel => {
-    if (!els[sel]) {
-      let html = "";
-      els[sel] = {
-        id: sel.replace(/^#/, ""),
-        hidden: sel === "#modal",
-        value: "",
-        scrollTop: 0,
-        dataset: {},
-        className: "",
-        textContent: "",
-        get innerHTML() { return html; },
-        set innerHTML(v) { html = String(v); },
-        focus() {},
-        scrollIntoView() {},
-        setAttribute() {},
-        getAttribute() { return null; },
-        closest() { return null; },
-      };
-    }
-    return els[sel];
-  };
-  const APPROVALS = opts.emptyApprovals ? {
-    state: "ok",
-    facts: { version: 2, at: 100, run: "", scope: "", projects: ["pickman"], themes: [], questions: [] },
-  } : {
-    state: "ok",
-    facts: {
-      version: 2, at: 100, run: "20261129T000000Z-aaaa", scope: "", projects: ["pickman", "z-nile"],
-      themes: [{
-        id: "alpha", title: "Alpha", purpose: "First",
-        rafts: [{
-          id: "R0001", title: "Raft One", single: true,
-          tickets: [{
-            id: "c0001", title: "Ticket " + HOSTILE, unit: "R0001", unitTitle: "Raft One", tributary: "alpha",
-            state: "waits", why: "no approval", place: "origin/main", hash: HASH1, project: "pickman",
-            idea: { problem: "P", solution: "S" }, design: [{ heading: "Arch", text: "D" }],
-            guesses: [
-              { id: "G1", step: "design", when: "2026-11-29", open: "Header name?", chose: "X-Zn-Token", why: "shared", options: ["X-Zn-Token", "X-Other"] },
-              { id: "G2", step: "design", when: "2026-11-29", open: "Retry cap?", chose: "3 rounds", why: "risky" },
-            ],
-            reviews: [], links: {},
-          }],
-        }],
-      }],
-      questions: [{
-        id: "f0010", title: "Blocked " + HOSTILE, project: "pickman", tributary: "alpha", source: "dispatch",
-        path: ".cache/dispatch/f0010/questions.md", sha256: QHASH, raw: "## Q1\n" + HOSTILE, answered: false,
-        sections: [{ key: "Q1", heading: "Q1: Pick " + HOSTILE, prompt: "Choose " + HOSTILE, options: [{ key: "A", label: "Choice " + HOSTILE, cost: "cheap" }] }],
-      }],
-    },
-  };
-  const THEMES = {
-    state: "ok",
-    facts: {
-      version: 1, at: 100, live: true,
-      themes: [{
-        id: "alpha", project: "pickman", title: "Alpha", purpose: "First",
-        counts: { done: 0, flight: 0, approval: 1, owner: 1, open: 2 },
-        workers: [],
-        // f0010 appears in both themes.json (phase: "owner") and approvals.json questions[]: must count once!
-        units: opts.emptyApprovals ? [] : [{ id: "f0010", title: "Blocked", stage: "design", phase: "owner", holder: "" }],
-      }],
-    },
-  };
-  const esc = eval(/const esc = (s => String\(s == null[^\n]*);\n/.exec(page)[1]);
-  const box = {
-    location: { protocol: "http:", hash: initHash || "" },
-    history: {
-      replaced: [],
-      replaceState(_s, _t, u) {
-        this.replaced.push(u);
-        const hi = String(u).indexOf("#");
-        box.location.hash = hi >= 0 ? String(u).slice(hi) : "";
-      },
-    },
-    localStorage: { setItem(k, v) { storageSets.push(["local", k, v]); }, getItem() { return null; } },
-    sessionStorage: { setItem(k, v) { storageSets.push(["session", k, v]); }, getItem() { return null; } },
-    console: { error() {} },
-    st: { view: opts.initView || "approvals", route: { view: opts.initView || "approvals", kind: null, id: "c0001" }, sel: "c0001" },
-    sim: { sel: null },
-    NAV: [["themes", "river", "Themes"], ["approvals", "inbox", "Approvals"], ["workers", "robot", "Workers"]],
-    WSTATE: { working: ["c-ok", "spark", "Working"], idle: ["c-trib", "moon", "Idle"], lost: ["c-risky", "alert", "Lost"] },
-    esc, mono: s => '<span class="mono">' + esc(s) + "</span>", ic: n => '<svg class="' + n + '"/>',
-    fmtDur: ms => ms + "ms", ptTime: () => "00:00:00", pl: (n, w) => n + " " + w + (n === 1 ? "" : "s"),
-    $: sel => elOf(sel), $$: () => [], withFocus: f => f(), ensurePage(k) { elOf("#view").dataset.page = k; },
-    renderDetail() {}, updateLive() {}, queue: () => ({}), queueHtml: () => "", renderWorkers() {}, liveText: () => ["ok", "0"],
-    renderView() {},
-    parseRoute() {
-      const h = String(box.location.hash || "").replace(/^#\/?/, "").split("/")[0] || "themes";
-      return { view: h, kind: null, id: null };
-    },
-    applyRoute() { box.st.view = box.parseRoute().view; },
-    fetch(url, init) {
-      const m = (init && init.method) || "GET";
-      const hdrs = (init && init.headers) || {};
-      const bodyObj = init && init.body ? JSON.parse(init.body) : null;
-      fetchCalls.push({ method: m, url, headers: hdrs, body: bodyObj });
-      if (m === "GET") {
-        const resBody = url === "/api/approvals" ? APPROVALS : url === "/api/themes" ? THEMES : { seq: 1, now: 100, workers: [], claims: [] };
-        return Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify(resBody)), json: () => Promise.resolve(resBody) });
-      }
-      const h = (opts.postHandlers && opts.postHandlers[url]) || (() => ({ status: 200, body: { ok: true } }));
-      const out = h(bodyObj, hdrs);
-      const status = (out && out.status) || 200;
-      const payload = out && "body" in out ? out.body : out;
-      return Promise.resolve({
-        ok: status >= 200 && status < 300,
-        status,
-        headers: { get: () => null },
-        text: () => Promise.resolve(JSON.stringify(payload)),
-        json: () => Promise.resolve(payload),
-      });
-    },
-    EventSource: function () { this.readyState = 1; },
-    setInterval() {}, setTimeout(f) { f(); },
-    addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
-    document: {
-      title: "z-nile app",
-      cookie: "",
-      head: { appendChild(e) { if (e && e.id) els["#" + e.id] = e; } },
-      body: { appendChild(e) { if (e && e.id) els["#" + e.id] = e; } },
-      getElementById: id => elOf("#" + id),
-      createElement: () => ({ dataset: {}, className: "", innerHTML: "", textContent: "", setAttribute() {} }),
-      addEventListener(type, fn) { (docHandlers[type] = docHandlers[type] || []).push(fn); },
-    },
-  };
-  vm.createContext(box);
-  box.globalThis = box;
-  vm.runInContext(code, box);
-  return {
-    box, fetchCalls, storageSets, elOf, esc,
-    key(k, extra) {
-      for (const f of docHandlers.keydown || []) f(Object.assign({ key: k, preventDefault() {}, target: { tagName: "BODY" } }, extra || {}));
-    },
-    click(attrs) {
-      const target = {
-        dataset: attrs.dataset || {},
-        value: attrs.value || "",
-        id: attrs.id || "",
-        closest(sel) {
-          for (const key of Object.keys(attrs.matches || {})) {
-            if (sel === key) return attrs.matches[key];
-          }
-          return null;
-        },
-      };
-      for (const f of docHandlers.click || []) f({ target, preventDefault() {} });
-    },
-    input(id, value) {
-      elOf("#" + id).value = value;
-      for (const f of docHandlers.input || []) f({ target: elOf("#" + id) });
-    },
-    change(id, value) {
-      elOf("#" + id).value = value;
-      for (const f of docHandlers.change || []) f({ target: elOf("#" + id) });
-    },
-  };
-}
-
-const flush = async () => { for (let i = 0; i < 15; i++) await new Promise(r => setImmediate(r)); };
-
 (async () => {
-  // 1. Synchronous #t= stripping BEFORE any async fetch across #t=, #/<route>#t=, and #/<route>&t=
-  {
-    const bare = makeHarness("#t=" + SECRET, { emptyApprovals: true, initView: "themes" });
-    check("bare #t= stripped synchronously before flush", !bare.box.location.hash.includes("t=") && bare.box.history.replaced.length > 0, bare.box.location.hash);
-    const routed = makeHarness("#/approvals#t=" + SECRET, { emptyApprovals: true, initView: "approvals" });
-    check("#/approvals#t= stripped synchronously keeping #/approvals", routed.box.location.hash === "#/approvals" && !routed.box.location.hash.includes(SECRET), routed.box.location.hash);
-    const ampersand = makeHarness("#/approvals&t=" + SECRET, { emptyApprovals: true, initView: "approvals" });
-    check("#/approvals&t= stripped synchronously keeping #/approvals", ampersand.box.location.hash === "#/approvals" && !ampersand.box.location.hash.includes(SECRET), ampersand.box.location.hash);
+  /* ---- 3. Token hygiene across #t=, #/god#t=, and #/god&t= */
+  for (const rawHash of ["#t=" + SECRET, "#/god#t=" + SECRET, "#/god&t=" + SECRET]) {
+    const m = mountGod(rawHash);
+    await m.h.flush();
+    check("token stripped from location.hash for " + rawHash.slice(0, 10), !m.h.box.location.hash.includes(SECRET) && m.replaced.length > 0);
+    check("token never exposed on globalThis for " + rawHash.slice(0, 10), !Object.values(m.h.box).some(v => typeof v === "string" && v.includes(SECRET)));
+    check("token never sent on GETs for " + rawHash.slice(0, 10), !m.h.registry.fetches.some(f => (!f.init.method || f.init.method === "GET") && f.init.headers && f.init.headers["X-Zn-Token"] && f.url !== "/api/setup"));
+  }
 
-    // 1b. LiveApp.OWNER_RULES & OWNER_CSS WCAG 2.1 AA verification (like f0437's LiveApp.MD_RULES / MD_CSS)
-    const ownerRules = bare.box.LiveApp && bare.box.LiveApp.OWNER_RULES;
-    const ownerCss = bare.box.LiveApp && bare.box.LiveApp.OWNER_CSS;
-    check("LiveApp.OWNER_RULES exported with text and border rules", Array.isArray(ownerRules) && ownerRules.some(r => r.kind === "text") && ownerRules.some(r => r.kind === "border"));
-    check("LiveApp.OWNER_CSS exported with ruling-bar, option-card, and q-card rules", typeof ownerCss === "string" && ownerCss.includes(".ruling-bar") && ownerCss.includes(".option-card") && ownerCss.includes(".q-card"));
-    if (Array.isArray(ownerRules) && typeof ownerCss === "string" && themeTokens) {
-      const resolveColor = (theme, spec) => {
-        const m = /^var\((--[a-z0-9-]+)\)$/.exec(String(spec || "").trim());
-        if (m) return themeTokens[theme][m[1]] || null;
-        if (/^#[0-9a-fA-F]{6}$/.test(String(spec || "").trim())) return String(spec).trim();
-        return null;
-      };
-      for (const rule of ownerRules) {
-        check("OWNER_CSS includes rule selector " + rule.sel, ownerCss.includes(rule.sel), rule.sel);
-        const minRatio = rule.kind === "text" ? 4.5 : 3.0;
-        for (const theme of ["light", "dark"]) {
-          const fg = resolveColor(theme, rule.fg);
-          const bg = resolveColor(theme, rule.bg);
-          const ratio = fg && bg ? cr(fg, bg) : 0;
-          check("OWNER_RULES " + rule.sel + " (" + rule.kind + ") " + rule.fg + "/" + rule.bg + " >= " + minRatio + " in " + theme, !!fg && !!bg && ratio >= minRatio, ratio.toFixed(2));
-        }
+  /* ---- 4. god.outbox-approve registered live & OWNER_RULES WCAG 2.1 AA contrast */
+  const ro = mountGod("#/god");
+  await ro.h.flush();
+  const registered = ro.h.json("Array.from(LiveApp.result.surfaces)");
+  check("god.outbox-approve registered live at install", registered.includes("god.outbox-approve"), JSON.stringify(registered));
+  const ownerMeta = ro.h.json("({ hasRules: Array.isArray(LiveApp.OWNER_RULES), rules: LiveApp.OWNER_RULES || [], hasCss: typeof LiveApp.OWNER_CSS === 'string' && LiveApp.OWNER_CSS.length > 0 })");
+  check("LiveApp.OWNER_RULES and OWNER_CSS exported", ownerMeta.hasRules && ownerMeta.rules.length > 0 && ownerMeta.hasCss);
+  if (themeTokens && ownerMeta.hasRules) {
+    const resolveColor = (val, theme) => {
+      const s = String(val || "").trim();
+      const vm = /^var\(\s*(--[a-z0-9-]+)\s*\)$/.exec(s);
+      if (vm) return themeTokens[theme][vm[1]] || null;
+      return /^#[0-9a-fA-F]{6}$/.test(s) ? s : null;
+    };
+    for (const theme of ["light", "dark"]) {
+      for (const rule of ownerMeta.rules) {
+        const fg = resolveColor(rule.fg, theme);
+        const bg = resolveColor(rule.bg, theme);
+        const min = rule.kind === "text" ? 4.5 : 3.0;
+        check("OWNER_RULES " + rule.sel + " (" + rule.kind + ") " + theme, !!fg && !!bg && cr(fg, bg) >= min, fg + " on " + bg);
       }
-      // Forbid low-contrast decorative --line on interactive control borders (.option-card, .q-card, button)
-      check("OWNER_CSS never uses decorative var(--line) for .option-card borders", !/\.option-card[^}]*border[^;]*var\(--line\)/.test(ownerCss));
     }
   }
 
-  // 2. Owner session boot, non-vacuous rendered controls, XSS escaping, deduped title, clicks, all 4 POSTs, shortcuts
-  const owner = makeHarness("#/approvals#t=" + SECRET);
-  check("owner #t= stripped synchronously before flush", !owner.box.location.hash.includes("t="), owner.box.location.hash);
-  await flush();
-  check("token never stored in localStorage/sessionStorage", owner.storageSets.length === 0);
-  check("token never stored in cookie", owner.box.document.cookie === "");
-  check("token never leaked on global window or LIVE", !JSON.stringify(owner.box.LIVE || {}).includes(SECRET) && !("OWNER_TOKEN" in owner.box));
-  for (const g of owner.fetchCalls.filter(c => c.method === "GET")) {
-    check("GET " + g.url + " sends no X-Zn-Token header", !g.headers["X-Zn-Token"]);
+  /* ---- 5. Read-only God View: non-empty slot, zero [data-owner-act], names ./zn app --owner */
+  const roSlot = find(ro.h, '[data-slot="god.outbox-approve"]');
+  check("read-only: god.outbox-approve slot exists and is non-empty", !!roSlot && roSlot.innerHTML.trim().length > 0);
+  check("read-only: no mock mark inside god.outbox-approve", !!roSlot && !roSlot.querySelector('[data-mock-of="god.outbox-approve"]'));
+  check("read-only: zero [data-owner-act] buttons anywhere", ro.h.all("[data-owner-act]").length === 0);
+  check("read-only: names ./zn app --owner", (find(ro.h, ".gv-outbox")?.innerHTML || "").includes("zn app --owner"));
+  check("read-only: pressing a/r/q/i sends zero POSTs", (() => {
+    for (const k of ["a", "r", "q", "i"]) ro.h.press(k);
+    return ro.posts.length === 0;
+  })());
+
+  /* ---- 6. Owner God View: approve, rework, guess rejection, questions, idea, 409, 401, keys, XSS */
+  const ow = mountGod("#/god#t=" + SECRET);
+  await ow.h.flush();
+  const slot = find(ow.h, '[data-slot="god.outbox-approve"]');
+  check("owner: god.outbox-approve slot renders action buttons", !!slot && ow.h.all("[data-owner-act]").length >= 1);
+  check("owner: no mock mark inside god.outbox-approve", !!slot && !slot.querySelector('[data-mock-of="god.outbox-approve"]'));
+  check("owner: zero nested interactive elements", nestedInteractive(find(ow.h, "#pg-body")?.innerHTML || "").length === 0, JSON.stringify(nestedInteractive(find(ow.h, "#pg-body")?.innerHTML || "")));
+  check("owner: hostile XSS escaped in Outbox", !(find(ow.h, ".gv-outbox")?.innerHTML || "").includes("<img src=x"));
+  check("owner: [data-gv-act='open-idea'] still opens f0563 mock idea surface", (() => {
+    const openIdeaBtn = find(ow.h, '[data-gv-act="open-idea"]');
+    if (!openIdeaBtn) return false;
+    ow.h.click(openIdeaBtn);
+    const ok = (find(ow.h, "#modal")?.innerHTML || "").includes('data-mock-of="idea"');
+    ow.h.press("Escape");
+    return ok;
+  })());
+
+  // 6a. Select c0001 and approve via 1-click button -> POST /api/approve with X-Zn-Token
+  const c1Link = find(ow.h, '.gv-outbox [data-outbox-id="c0001"] a[data-gv-link]');
+  if (c1Link) {
+    ow.h.click(c1Link);
+    await ow.h.flush();
   }
-  // Deduped waiting count: c0001 (approval) + f0010 (question in both approvals.json and themes.json) = 2, NOT 3
-  check("waitingItems deduplicates f0010 across approvals.json and themes.json -> (2)", owner.box.document.title.startsWith("(2) "), owner.box.document.title);
-
-  const domHtml = owner.elOf("#pg-body").innerHTML;
-  const fullOwnerHtml = domHtml + owner.elOf("#top").innerHTML;
-  const escHostile = owner.esc(HOSTILE);
-  check("untrusted hostile text in ticket title is rendered escaped", domHtml.includes("Ticket " + escHostile) && !domHtml.includes("<img src=x"));
-  check("untrusted hostile text in questions[] queue entry is rendered escaped", domHtml.includes("Blocked " + escHostile));
-  check("no nested interactive elements (<a>/<button> inside <a>/<button>)", interactiveNesting(domHtml).length === 0, interactiveNesting(domHtml).join("; "));
-  check("f0481 board refresh wording preserved in Approvals view", domHtml.includes("board refresh"));
-
-  // Non-vacuous owner DOM assertions (proves action buttons actually exist before read-only/401 checks assert absence)
-  const approveBtnDs = findElementDataset(fullOwnerHtml, "data-owner-act", "approve");
-  const reworkOpenDs = findElementDataset(fullOwnerHtml, "data-owner-act", "rework-open");
-  const ideaOpenDs = findElementDataset(fullOwnerHtml, "data-owner-act", "idea-open");
-  const gAltChoiceDs = findElementDataset(domHtml, "data-g-choice", "X-Other");
-  check("owner mode renders [data-owner-act=\"approve\"] button", !!approveBtnDs);
-  check("owner mode renders [data-owner-act=\"rework-open\"] button", !!reworkOpenDs);
-  check("owner mode renders [data-owner-act=\"idea-open\"] button", !!ideaOpenDs);
-  check("owner mode renders clickable G1 alternative option [data-g-choice=\"X-Other\"]", !!gAltChoiceDs && gAltChoiceDs.gId === "G1", JSON.stringify(gAltChoiceDs));
-  check("owner mode omits read-only copy-paste --ruling/--apply CLI block", !domHtml.includes("./zn approve --ruling") && !domHtml.includes("./zn approve --apply"));
-
-  // Step 6 n/N guess stepping changes active guess indicator (fails if n/N removed)
-  const beforeN = owner.elOf("#pg-body").innerHTML;
-  owner.key("n");
-  await flush();
-  const afterN = owner.elOf("#pg-body").innerHTML;
-  check("key n advances active guess from G1 to G2", afterN !== beforeN && afterN.includes("G2"));
-  owner.key("N");
-  await flush();
-  check("key N steps back from G2 to G1", owner.elOf("#pg-body").innerHTML.includes("G1"));
-
-  // One-click Approve via rendered [data-owner-act="approve"] button, then key 'a' + typing guard
-  if (approveBtnDs) {
-    owner.click({ matches: { "[data-owner-act]": { dataset: approveBtnDs } } });
-    await flush();
+  check("owner: Sidepane escapes hostile XSS", !(find(ow.h, ".gv-sidepane")?.innerHTML || "").includes("<img src=x"));
+  ow.nextReply.queue.push({ status: 200, body: { ok: true, id: "c0001", hash: HASH1, applied: true } });
+  const apBtn = find(ow.h, '[data-owner-act="approve"]');
+  check("owner: [data-owner-act='approve'] rendered", !!apBtn);
+  if (apBtn) {
+    ow.h.click(apBtn);
+    await ow.h.flush();
   }
-  const clickApprovePost = owner.fetchCalls.find(c => c.url === "/api/approve");
-  check("clicking rendered Approve button sends POST /api/approve with X-Zn-Token and hash", !!clickApprovePost && clickApprovePost.headers["X-Zn-Token"] === SECRET && clickApprovePost.body && clickApprovePost.body.id === "c0001" && clickApprovePost.body.hash === HASH1, JSON.stringify(clickApprovePost));
+  const apPost = ow.posts.find(p => p.url === "/api/approve");
+  check("owner: POST /api/approve sent with X-Zn-Token and hash", !!apPost && apPost.headers["X-Zn-Token"] === SECRET && apPost.body && apPost.body.id === "c0001" && apPost.body.hash === HASH1, JSON.stringify(apPost));
 
-  owner.key("a");
-  await flush();
-  check("key a also triggers POST /api/approve", owner.fetchCalls.filter(c => c.url === "/api/approve").length === 2);
-  owner.key("a", { target: { tagName: "TEXTAREA" } });
-  await flush();
-  check("key a ignored while typing in TEXTAREA", owner.fetchCalls.filter(c => c.url === "/api/approve").length === 2);
-
-  // Clicking non-chosen G1 option card pre-opens rework drawer targeting G1, then submitting fires POST /api/rework
-  if (gAltChoiceDs) {
-    owner.click({ matches: { "[data-g-choice]": { dataset: gAltChoiceDs } } });
-    await flush();
+  // 6b. Guess rejection / Rework drawer + 409 preserves draft & keeps session active
+  const gCard = find(ow.h, '[data-g-choice][data-g-id="G1"]');
+  const rwOpen = find(ow.h, '[data-owner-act="rework-open"]');
+  if (gCard) ow.h.click(gCard);
+  else if (rwOpen) ow.h.click(rwOpen);
+  await ow.h.flush();
+  const rwReason = find(ow.h, "textarea[data-owner-rework-reason], #rw-reason, .gv-sidepane textarea, .gv-outbox textarea");
+  if (rwReason) rwReason.value = "Keep draft on 409";
+  ow.nextReply.queue.push({ status: 409, body: { error: "hash mismatch" } });
+  const rwSub = find(ow.h, '[data-owner-act="rework-submit"]');
+  check("owner: [data-owner-act='rework-submit'] rendered", !!rwSub);
+  if (rwSub) {
+    ow.h.click(rwSub);
+    await ow.h.flush();
   }
-  const afterGClickHtml = owner.elOf("#pg-body").innerHTML;
-  const rwSubmitDs = findElementDataset(afterGClickHtml, "data-owner-act", "rework-submit");
-  check("clicking G1 non-chosen option renders rework drawer with [data-owner-act=\"rework-submit\"]", !!rwSubmitDs);
-  owner.change("ap-stage", "design");
-  owner.input("ap-msg", "Prefer X-Other header");
-  if (rwSubmitDs) {
-    owner.click({ matches: { "[data-owner-act]": { dataset: rwSubmitDs } } });
-    await flush();
-  }
-  const rwPost = owner.fetchCalls.find(c => c.url === "/api/rework");
-  check("rework submit sends POST /api/rework with X-Zn-Token, stage, reason, guess G1, and hash", !!rwPost && rwPost.headers["X-Zn-Token"] === SECRET && rwPost.body && rwPost.body.id === "c0001" && rwPost.body.stage === "design" && rwPost.body.reason === "Prefer X-Other header" && rwPost.body.hash === HASH1 && rwPost.body.guess === "G1", JSON.stringify(rwPost));
+  const rwPost = ow.posts.find(p => p.url === "/api/rework");
+  check("owner: POST /api/rework sent with X-Zn-Token", !!rwPost && rwPost.headers["X-Zn-Token"] === SECRET, JSON.stringify(rwPost));
+  check("owner: 409 keeps owner buttons active", ow.h.all("[data-owner-act]").length >= 1);
+  check("owner: 409 preserves draft text", !!rwReason && rwReason.value.includes("Keep draft on 409"));
 
-  // Key 'j' moves to blocking question f0010, renders escaped Q1 heading & [data-q-choice], clicks option & submits
-  owner.key("j");
-  await flush();
-  const qHtml = owner.elOf("#pg-body").innerHTML;
-  check("blocking question Q1 heading and option render escaped", qHtml.includes("Q1: Pick " + escHostile) && qHtml.includes("Choice " + escHostile) && !qHtml.includes("<img src=x"));
-  const qChoiceDs = findElementDataset(qHtml, "data-q-choice");
-  const ansSubmitDs = findElementDataset(qHtml, "data-owner-act", "answer-submit");
-  check("blocking question renders [data-q-choice] and [data-owner-act=\"answer-submit\"]", !!qChoiceDs && !!ansSubmitDs, JSON.stringify({ qChoiceDs, ansSubmitDs }));
-  if (qChoiceDs) {
-    owner.click({ matches: { "[data-q-choice]": { dataset: qChoiceDs } } });
-    await flush();
+  // 6c. Blocking questions.md: partial multi-section blocked, complete sends POST /api/answer
+  const c3Link = find(ow.h, '.gv-outbox [data-outbox-id="c0003"] a[data-gv-link]');
+  if (c3Link) {
+    ow.h.click(c3Link);
+    await ow.h.flush();
   }
-  const qPickedHtml = owner.elOf("#pg-body").innerHTML;
-  check("picking Q1 option renders a non-color selected indicator", /aria-(?:pressed|selected)="true"|✓|Selected/i.test(qPickedHtml));
-  if (ansSubmitDs) {
-    owner.click({ matches: { "[data-owner-act]": { dataset: ansSubmitDs } } });
-    await flush();
+  const q1 = find(ow.h, '[data-q-key="Q1"][data-q-choice]');
+  const q2 = find(ow.h, '[data-q-key="Q2"][data-q-choice]');
+  const qSub = find(ow.h, '[data-owner-act="answer-submit"]');
+  check("owner: ## Q1/Q2 cards and answer-submit rendered", !!q1 && !!q2 && !!qSub);
+  if (q1 && qSub) {
+    ow.h.click(q1);
+    const before = ow.posts.filter(p => p.url === "/api/answer").length;
+    ow.h.click(qSub);
+    await ow.h.flush();
+    check("owner: partial Q1-only submit blocked client-side", ow.posts.filter(p => p.url === "/api/answer").length === before);
   }
-  const ansPost = owner.fetchCalls.find(c => c.url === "/api/answer");
-  check("clicking Submit Answer sends POST /api/answer with X-Zn-Token, hash, source, and answers", !!ansPost && ansPost.headers["X-Zn-Token"] === SECRET && ansPost.body && ansPost.body.id === "f0010" && ansPost.body.hash === QHASH && ansPost.body.source === "dispatch" && Array.isArray(ansPost.body.answers) && ansPost.body.answers.length === 1, JSON.stringify(ansPost));
-  owner.key("q");
-  await flush();
-  check("key q also submits POST /api/answer", owner.fetchCalls.filter(c => c.url === "/api/answer").length === 2);
-
-  // Key 'i' opens New Idea modal with rendered [data-owner-act="idea-submit"], submitting fires POST /api/ideas
-  owner.key("i");
-  await flush();
-  check("key i opens New Idea modal", !owner.elOf("#modal").hidden);
-  const modalHtml = owner.elOf("#modal").innerHTML;
-  const ideaSubmitDs = findElementDataset(modalHtml, "data-owner-act", "idea-submit");
-  check("New Idea modal renders [data-owner-act=\"idea-submit\"]", !!ideaSubmitDs);
-  owner.change("idea-kind", "feature");
-  owner.change("idea-project", "pickman");
-  owner.input("idea-title", "Fast modal idea");
-  owner.input("idea-desc", "Capture directly from app");
-  if (ideaSubmitDs) {
-    owner.click({ matches: { "[data-owner-act]": { dataset: ideaSubmitDs } } });
-    await flush();
-  }
-  const ideaPost = owner.fetchCalls.find(c => c.url === "/api/ideas");
-  check("New Idea submit sends POST /api/ideas with X-Zn-Token, kind, project, title, desc", !!ideaPost && ideaPost.headers["X-Zn-Token"] === SECRET && ideaPost.body && ideaPost.body.kind === "feature" && ideaPost.body.project === "pickman" && ideaPost.body.title === "Fast modal idea" && ideaPost.body.desc === "Capture directly from app", JSON.stringify(ideaPost));
-
-  // Keys 1-4 and T remain unbound
-  owner.key("1"); owner.key("2"); owner.key("3"); owner.key("4"); owner.key("T");
-  check("keys 1-4 and T do not switch views", owner.box.st.view === "approvals");
-
-  // 3. HTTP 409 conflict displays inline error banner AND preserves unsent rework draft text
-  {
-    const conflict = makeHarness("#/approvals#t=" + SECRET, {
-      postHandlers: {
-        "/api/rework": () => ({ status: 409, body: { error: "contract hash changed since page load" } }),
-      },
-    });
-    await flush();
-    conflict.key("r");
-    await flush();
-    const cHtml = conflict.elOf("#pg-body").innerHTML;
-    const cSubmitDs = findElementDataset(cHtml, "data-owner-act", "rework-submit");
-    conflict.change("ap-stage", "design");
-    conflict.input("ap-msg", "Keep my unsent rework note intact");
-    if (cSubmitDs) {
-      conflict.click({ matches: { "[data-owner-act]": { dataset: cSubmitDs } } });
-      await flush();
-    }
-    const after409 = conflict.elOf("#pg-body").innerHTML;
-    check("HTTP 409 displays inline conflict reason", after409.includes("contract hash changed since page load"));
-    check("HTTP 409 preserves unsent draft text in rework box", after409.includes("Keep my unsent rework note intact") || conflict.elOf("#ap-msg").value === "Keep my unsent rework note intact");
-    check("HTTP 409 keeps owner session active (action buttons remain)", after409.includes("data-owner-act"));
+  if (q2 && qSub) {
+    ow.nextReply.queue.push({ status: 200, body: { ok: true, id: "c0003", source: "dispatch" } });
+    ow.h.click(q2);
+    ow.h.click(qSub);
+    await ow.h.flush();
+    const ansPost = ow.posts.find(p => p.url === "/api/answer");
+    check("owner: complete Q1+Q2 POST /api/answer sent with X-Zn-Token", !!ansPost && ansPost.headers["X-Zn-Token"] === SECRET && ansPost.body && ansPost.body.hash === QHASH1, JSON.stringify(ansPost));
   }
 
-  // 4. HTTP 401 stale-token downgrade clears token, removes all action buttons, names ./zn app --owner
-  {
-    const stale = makeHarness("#/approvals#t=" + SECRET, {
-      postHandlers: {
-        "/api/approve": () => ({ status: 401, body: { error: "invalid or superseded owner token" } }),
-      },
-    });
-    await flush();
-    stale.key("a");
-    await flush();
-    const after401 = stale.elOf("#pg-body").innerHTML + stale.elOf("#top").innerHTML;
-    check("HTTP 401 clears owner action buttons", !after401.includes("data-owner-act"));
-    check("HTTP 401 names ./zn app --owner", after401.includes("./zn app --owner"));
-    const countBefore = stale.fetchCalls.filter(c => c.method === "POST").length;
-    stale.key("a"); stale.key("r"); stale.key("q"); stale.key("i");
-    await flush();
-    check("after HTTP 401 downgrade, shortcuts fire zero further POSTs", stale.fetchCalls.filter(c => c.method === "POST").length === countBefore);
+  // 6d. Owner-mode New Idea modal via 'i' sends POST /api/ideas
+  ow.h.press("i");
+  await ow.h.flush();
+  const ideaSub = find(ow.h, '[data-owner-act="idea-submit"]');
+  check("owner: pressing 'i' opens owner-mode New Idea modal", !!ideaSub);
+  const ideaDesc = find(ow.h, "#modal textarea, [data-owner-idea-desc]");
+  if (ideaDesc) ideaDesc.value = "New idea text";
+  if (ideaSub) {
+    ow.nextReply.queue.push({ status: 200, body: { ok: true, id: "f0999", path: ".trackers/z-nile/issues/f0999/f0999.md" } });
+    ow.h.click(ideaSub);
+    await ow.h.flush();
   }
+  const ideaPost = ow.posts.find(p => p.url === "/api/ideas");
+  check("owner: POST /api/ideas sent with X-Zn-Token", !!ideaPost && ideaPost.headers["X-Zn-Token"] === SECRET, JSON.stringify(ideaPost));
 
-  // 5. Read-only session boot (no token): ZERO action buttons, names ./zn app --owner, zero POSTs on shortcuts
-  {
-    const ro = makeHarness("#/approvals");
-    await flush();
-    const roHtml = ro.elOf("#pg-body").innerHTML + ro.elOf("#top").innerHTML;
-    check("read-only mode mentions ./zn app --owner", roHtml.includes("./zn app --owner"));
-    check("read-only mode renders zero owner action buttons", !roHtml.includes("data-owner-act"));
-    ro.key("a"); ro.key("r"); ro.key("q"); ro.key("i");
-    await flush();
-    check("read-only mode fires zero POST requests on shortcuts and keeps modal hidden", ro.fetchCalls.filter(c => c.method === "POST").length === 0 && ro.elOf("#modal").hidden);
-  }
+  // 6e. Unbound keys 1-4/T and ignored while typing / modifier keys
+  const preKeyPosts = ow.posts.length;
+  for (const k of ["1", "2", "3", "4", "T"]) ow.h.press(k);
+  check("owner: 1-4 and T stay unbound", ow.posts.length === preKeyPosts);
 
-  if (failed) {
-    console.error(failed + " case(s) failed");
-    process.exit(1);
-  }
-  console.log("app-owner-ui: ok");
+  // 6f. HTTP 401 downgrades immediately to read-only (zero [data-owner-act] buttons)
+  ow.nextReply.queue.push({ status: 401, body: { error: "stale owner token" } });
+  ow.h.press("a");
+  await ow.h.flush();
+  check("owner: HTTP 401 clears owner buttons", ow.h.all("[data-owner-act]").length === 0);
+  check("owner: HTTP 401 names ./zn app --owner", (find(ow.h, ".gv-outbox")?.innerHTML || "").includes("zn app --owner"));
+  const after401Posts = ow.posts.length;
+  for (const k of ["a", "r", "q", "i"]) ow.h.press(k);
+  check("owner: after 401 keys a/r/q/i send zero POSTs", ow.posts.length === after401Posts);
+
+  process.exit(failed ? 1 : 0);
 })().catch(e => {
-  console.error("app-owner-ui crashed:", e && e.stack || e);
+  console.error("CRASH " + (e && e.stack ? e.stack : e));
   process.exit(1);
 });

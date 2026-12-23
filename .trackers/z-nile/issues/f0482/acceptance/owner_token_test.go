@@ -113,7 +113,7 @@ func sendSocketReq(t *testing.T, sockPath string, req map[string]any) map[string
 func startDaemonAC2(t *testing.T, znliveBin, stateDir, sockDir, repoDir string) (string, func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	cmd := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo", repoDir)
+	cmd := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo-root", repoDir)
 	cmd.Env = cleanEnvAC2("ZN_LIVE=", "ZN_LIVE_ROOT="+repoDir)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -171,6 +171,9 @@ func TestAC2_OwnerToken(t *testing.T) {
 
 	// 2. Build fresh zn and znlive binaries into t.TempDir()
 	tmp := t.TempDir()
+	if realTmp, err := filepath.EvalSymlinks(tmp); err == nil {
+		tmp = realTmp
+	}
 	binDir := filepath.Join(tmp, "b")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -212,7 +215,7 @@ func TestAC2_OwnerToken(t *testing.T) {
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	nonTTY := exec.Command(znliveBin, "app", "--owner", "--dir", stateDir, "--sock-dir", sockDir, "--repo", repoDir)
+	nonTTY := exec.Command(znliveBin, "app", "--owner", "--dir", stateDir, "--sock-dir", sockDir, "--repo-root", repoDir)
 	nonTTY.Env = cleanEnvAC2("ZN_LIVE=", "ZN_LIVE_ROOT="+repoDir)
 	var ntOut, ntErr bytes.Buffer
 	nonTTY.Stdout = &ntOut
