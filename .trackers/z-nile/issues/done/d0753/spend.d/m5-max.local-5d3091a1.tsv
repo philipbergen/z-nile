@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 12:41	d0753: guard default-dir autostart in livecmd client	349	30	build							tokens,wall,cpu,ai
+2026-12-23 12:42	static	0	0	test			44.768	25.749		44.768	tokens,ai
+2026-12-23 12:53	d0753: update review3_test for sandboxed/CPU-limited default-dir refusal	20	8	build							tokens,wall,cpu,ai
+2026-12-23 12:54	static	0	0	test			67.628	9.538		67.628	tokens,ai
+2026-12-23 12:54	1 spec	0	0	test			2.960	2.180		2.960	tokens,ai
+2026-12-23 12:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 13:00	R0443: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 13:08	affected	0	0	test			57.322	15.289		57.322	tokens,ai
+2026-12-23 13:20	R0443: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 13:38	affected	0	0	test			152.296	22.733		152.296	tokens,ai
+2026-12-23 13:38	R0443: bind d0753	369	38	deliver	8872107	gemini-4-neon-xhigh					wall,cpu,ai
+2026-12-23 13:21	affected	0	0	test			6.893	7.002		6.893	tokens,ai
+2026-12-23 13:23	affected	0	0	test			92.498	23.040		92.498	tokens,ai
