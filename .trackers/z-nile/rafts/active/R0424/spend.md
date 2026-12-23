@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0739 | defect |  | 2333 | 109 | 0.0 | 2442721 |
 
-**Total:** +2333 / -109 lines, 0.0 agent-minutes, 2442721 tokens over 49 records
-<!-- totals: added=2333 removed=109 minutes=0.0 records=49 tokens=2442721 -->
+**Total:** +2333 / -109 lines, 0.0 agent-minutes, 2442721 tokens over 52 records
+<!-- totals: added=2333 removed=109 minutes=0.0 records=52 tokens=2442721 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
