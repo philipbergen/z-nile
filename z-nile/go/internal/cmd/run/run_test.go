@@ -448,3 +448,221 @@ func TestRunDirectExecPathResolution(t *testing.T) {
 		t.Fatalf("relative slash command = (%d, out=%q, err=%q)", codeRel, relOut.String(), relErr.String())
 	}
 }
+
+func TestClassifyExitProvenanceAndBoundaries(t *testing.T) {
+	t.Parallel()
+
+	// singleProcessCPULimit exact boundaries via CommandKindRokitShim:
+	// upperCPU = max(1.5*eff, eff+1.0); wall bound = wall*1.15 + 0.05 (skipped when wall <= 0).
+	cases := []struct {
+		name     string
+		kind     cmdrun.CommandKind
+		eff      int
+		cpu      float64
+		wall     float64
+		wantCode int
+	}{
+		// eff=1 -> upperCPU = max(1.5, 2.0) = 2.0
+		{name: "eff+1.0 inclusive", kind: cmdrun.CommandKindRokitShim, eff: 1, cpu: 2.0, wall: 2.0, wantCode: cmdrun.ExitCPULimit},
+		{name: "eff+1.0 exceeded", kind: cmdrun.CommandKindRokitShim, eff: 1, cpu: 2.01, wall: 2.0, wantCode: 1},
+		// eff=10 -> upperCPU = max(15.0, 11.0) = 15.0
+		{name: "1.5*eff inclusive", kind: cmdrun.CommandKindRokitShim, eff: 10, cpu: 15.0, wall: 15.0, wantCode: cmdrun.ExitCPULimit},
+		{name: "1.5*eff exceeded", kind: cmdrun.CommandKindRokitShim, eff: 10, cpu: 15.01, wall: 15.0, wantCode: 1},
+		// wall=10.0, eff=12 -> 0.9*12=10.8, upperCPU=18.0, wall bound ~11.55
+		{name: "wall*1.15+0.05 inclusive", kind: cmdrun.CommandKindRokitShim, eff: 12, cpu: 11.54, wall: 10.0, wantCode: cmdrun.ExitCPULimit},
+		{name: "wall*1.15+0.05 exceeded", kind: cmdrun.CommandKindRokitShim, eff: 12, cpu: 11.56, wall: 10.0, wantCode: 1},
+		// Legacy CommandKindUnknown with WallSeconds > 0 still checks singleProcessCPULimit.
+		{name: "unknown within bounds", kind: cmdrun.CommandKindUnknown, eff: 10, cpu: 10.0, wall: 10.0, wantCode: cmdrun.ExitCPULimit},
+		{name: "unknown over upperCPU", kind: cmdrun.CommandKindUnknown, eff: 10, cpu: 15.01, wall: 20.0, wantCode: 1},
+		{name: "unknown over wall bound", kind: cmdrun.CommandKindUnknown, eff: 12, cpu: 11.56, wall: 10.0, wantCode: 1},
+		// Negative wall skips wall comparison like wall == 0.
+		{name: "negative wall skipped", kind: cmdrun.CommandKindRokitShim, eff: 10, cpu: 10.0, wall: -1.0, wantCode: cmdrun.ExitCPULimit},
+		// CommandKindDirect with exit 1 never returns 125 even inside bounds.
+		{name: "direct exit 1 inside bounds", kind: cmdrun.CommandKindDirect, eff: 10, cpu: 9.5, wall: 10.0, wantCode: 1},
+		// Direct SIGXCPU always returns 125 even outside single-process bounds.
+		{name: "direct sigxcpu over bounds", kind: cmdrun.CommandKindDirect, eff: 10, cpu: 50.0, wall: 10.0, wantCode: cmdrun.ExitCPULimit},
+		// Other non-zero exit code on Rokit shim keeps its code with a note.
+		{name: "rokit exit 2 keeps 2", kind: cmdrun.CommandKindRokitShim, eff: 10, cpu: 9.5, wall: 10.0, wantCode: 2},
+	}
+
+	for _, tc := range cases {
+		exitCode := 1
+		if tc.name == "direct sigxcpu over bounds" {
+			exitCode = 128 + int(syscall.SIGXCPU)
+		} else if tc.name == "rokit exit 2 keeps 2" {
+			exitCode = 2
+		}
+		cl := cmdrun.ClassifyExit(cmdrun.ClassifyInput{
+			Command:      "cmd",
+			ExitCode:     exitCode,
+			TimeSec:      60,
+			EffectiveCPU: tc.eff,
+			CPUSeconds:   tc.cpu,
+			WallSeconds:  tc.wall,
+			CommandKind:  tc.kind,
+		})
+		if cl.ExitCode != tc.wantCode {
+			t.Errorf("%s: got (%d, %q), want code %d", tc.name, cl.ExitCode, cl.Stderr, tc.wantCode)
+		}
+		if tc.wantCode == cmdrun.ExitCPULimit {
+			if !strings.Contains(cl.Stderr, "bounded: stopped at the CPU limit") {
+				t.Errorf("%s: expected CPU limit stderr, got %q", tc.name, cl.Stderr)
+			}
+		} else if !strings.Contains(cl.Stderr, "bounded: note: the command and its children used") {
+			t.Errorf("%s: expected note stderr, got %q", tc.name, cl.Stderr)
+		}
+	}
+}
+
+func TestRunDetectCommandKindEdgeCases(t *testing.T) {
+	t.Parallel()
+
+	base := t.TempDir()
+	home := filepath.Join(base, "home")
+	rokitBin := filepath.Join(home, ".rokit", "bin")
+	outsideDir := filepath.Join(base, "outside")
+	if err := os.MkdirAll(rokitBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(outsideDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Real rokit tool + rokit manager binary
+	for _, name := range []string{"lune", "rokit"} {
+		if err := os.WriteFile(filepath.Join(rokitBin, name), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// External tool
+	outsideTool := filepath.Join(outsideDir, "ext-tool")
+	if err := os.WriteFile(outsideTool, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Symlink inside .rokit/bin pointing outside -> CommandKindDirect
+	if err := os.Symlink(outsideTool, filepath.Join(rokitBin, "link-out")); err != nil {
+		t.Fatal(err)
+	}
+	// Symlink outside .rokit/bin pointing into .rokit/bin -> CommandKindRokitShim
+	if err := os.Symlink(filepath.Join(rokitBin, "lune"), filepath.Join(outsideDir, "link-in")); err != nil {
+		t.Fatal(err)
+	}
+	// Symlink pointing to rokit manager itself -> CommandKindDirect
+	if err := os.Symlink(filepath.Join(rokitBin, "rokit"), filepath.Join(outsideDir, "link-rokit")); err != nil {
+		t.Fatal(err)
+	}
+	// Symlinked HOME pointing to home -> CommandKindRokitShim via os.SameFile
+	symHome := filepath.Join(base, "sym-home")
+	if err := os.Symlink(home, symHome); err != nil {
+		t.Fatal(err)
+	}
+	emptyHome := filepath.Join(base, "empty-home")
+	if err := os.MkdirAll(emptyHome, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	fakeRunner := func(context.Context, string, []string, proc.RunOptions) (proc.RunResult, error) {
+		return proc.RunResult{
+			ExitCode: 1,
+			Timing:   proc.Timing{Wall: 3 * time.Second, CPU: 2 * time.Second},
+		}, nil
+	}
+
+	cases := []struct {
+		name     string
+		env      []string
+		cmd      string
+		direct   bool
+		wantCode int
+		wantSub  string
+	}{
+		{
+			name:     "symlink pointing outside .rokit/bin",
+			env:      []string{"HOME=" + home, "PATH=" + outsideDir + ":/usr/bin", "ZN_MEASURED=1"},
+			cmd:      filepath.Join(rokitBin, "link-out"),
+			wantCode: 1,
+			wantSub:  "bounded: note:",
+		},
+		{
+			name:     "symlink pointing into .rokit/bin",
+			env:      []string{"HOME=" + home, "PATH=" + outsideDir + ":/usr/bin", "ZN_MEASURED=1"},
+			cmd:      "link-in",
+			wantCode: cmdrun.ExitCPULimit,
+			wantSub:  "bounded: stopped at the CPU limit",
+		},
+		{
+			name:     "symlink pointing to rokit manager",
+			env:      []string{"HOME=" + home, "PATH=" + outsideDir + ":/usr/bin", "ZN_MEASURED=1"},
+			cmd:      "link-rokit",
+			wantCode: 1,
+			wantSub:  "bounded: note:",
+		},
+		{
+			name:     "symlinked HOME matches via SameFile",
+			env:      []string{"HOME=" + symHome, "PATH=/usr/bin", "ZN_MEASURED=1"},
+			cmd:      "lune",
+			wantCode: cmdrun.ExitCPULimit,
+			wantSub:  "bounded: stopped at the CPU limit",
+		},
+		{
+			name:     "relative HOME stays direct",
+			env:      []string{"HOME=relative/home", "PATH=" + rokitBin + ":/usr/bin", "ZN_MEASURED=1"},
+			cmd:      "lune",
+			wantCode: 1,
+			wantSub:  "bounded: note:",
+		},
+		{
+			name:     "empty HOME stays direct",
+			env:      []string{"HOME=", "PATH=" + rokitBin + ":/usr/bin", "ZN_MEASURED=1"},
+			cmd:      "lune",
+			wantCode: 1,
+			wantSub:  "bounded: note:",
+		},
+		{
+			name:     "missing .rokit/bin stays direct",
+			env:      []string{"HOME=" + emptyHome, "PATH=" + rokitBin + ":/usr/bin", "ZN_MEASURED=1"},
+			cmd:      "lune",
+			wantCode: 1,
+			wantSub:  "bounded: note:",
+		},
+		{
+			name:     "directExec with runner != nil resolves rokit shim",
+			env:      []string{"HOME=" + home, "PATH=/usr/bin", "ZN_MEASURED=1"},
+			cmd:      "lune",
+			direct:   true,
+			wantCode: cmdrun.ExitCPULimit,
+			wantSub:  "bounded: stopped at the CPU limit",
+		},
+	}
+
+	for _, tc := range cases {
+		var errBuf bytes.Buffer
+		opts := cmdrun.Options{
+			Dir:    base,
+			Env:    tc.env,
+			Stderr: &errBuf,
+			Runner: fakeRunner,
+		}
+		if tc.direct {
+			opts.GetCPULimit = func() (uint64, bool) { return 2, true }
+		}
+		code := cmdrun.Run(context.Background(), []string{"--time", "10", "--cpu", "2", "--", tc.cmd}, opts)
+		if code != tc.wantCode || !strings.Contains(errBuf.String(), tc.wantSub) {
+			t.Errorf("%s: got (%d, %q), want (%d, %q)", tc.name, code, errBuf.String(), tc.wantCode, tc.wantSub)
+		}
+	}
+
+	// directExec with runner != nil and missing command still invokes runner (early return only for runner == nil).
+	called := false
+	codeMissing := cmdrun.Run(context.Background(), []string{"--time", "10", "--cpu", "2", "--", "does-not-exist-f0647"}, cmdrun.Options{
+		Dir:         base,
+		Env:         []string{"HOME=" + home, "PATH=/usr/bin", "ZN_MEASURED=1"},
+		GetCPULimit: func() (uint64, bool) { return 2, true },
+		Runner: func(context.Context, string, []string, proc.RunOptions) (proc.RunResult, error) {
+			called = true
+			return proc.RunResult{ExitCode: 0}, nil
+		},
+	})
+	if !called || codeMissing != 0 {
+		t.Fatalf("directExec missing cmd with runner: called=%v code=%d, want (true, 0)", called, codeMissing)
+	}
+}
