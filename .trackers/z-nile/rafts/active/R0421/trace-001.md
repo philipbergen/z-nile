@@ -1,6 +1,6 @@
 # Trace: R0421
 
-Commit: 15ffdf955c1e87e4d8c849143299039a43eb39f4
+Commit: dc93ef9960ce28f2920dfc586acf724209573ea5
 
 ## Claims
 
@@ -21,5 +21,6 @@ Commit: 15ffdf955c1e87e4d8c849143299039a43eb39f4
 |---|---|
 | z-nile/go/internal/cmd/deliveryutil/obsolescence.go | f0731:P1, f0731:AC3, f0731:AC5 |
 | z-nile/go/internal/cmd/done/done.go | f0731:P1, f0731:AC4, f0731:AC5 |
+| z-nile/go/internal/cmd/done/obsolescence_base_test.go | f0731:AC4, f0731:AC5 |
 | z-nile/go/internal/obsolescence/obsolescence.go | f0731:P1, f0731:AC1, f0731:AC2, f0731:AC5 |
 | z-nile/go/internal/obsolescence/obsolescence_test.go | f0731:AC1, f0731:AC2, f0731:AC5 |
