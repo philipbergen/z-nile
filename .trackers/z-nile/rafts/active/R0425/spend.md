@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0748 | defect |  | 610 | 13 | 0.0 | 409175 |
 
-**Total:** +610 / -13 lines, 0.0 agent-minutes, 409175 tokens over 11 records
-<!-- totals: added=610 removed=13 minutes=0.0 records=11 tokens=409175 -->
+**Total:** +610 / -13 lines, 0.0 agent-minutes, 409175 tokens over 12 records
+<!-- totals: added=610 removed=13 minutes=0.0 records=12 tokens=409175 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
