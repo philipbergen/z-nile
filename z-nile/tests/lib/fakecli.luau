@@ -353,10 +353,6 @@ function fakecli.script(cli: string): string
 		"stall) echo 'thinking'; sleep 20 ;;",
 		-- a cursor stream with no model_call_id at all: four turns, then quiet (the call cap can't be trusted)
 		[[noids) for c in 1 2 3 4; do echo '{"type":"thinking","subtype":"delta"}'; echo '{"type":"tool_call","subtype":"started","call_id":"x'$c'"}'; echo '{"type":"tool_call","subtype":"completed","call_id":"x'$c'"}'; done; sleep 20 ;;]],
-		-- a detached process pushes code to main after the step has ended (a later run accepts main as it is)
-		[[late) git fetch -q origin main; git checkout -q -B late FETCH_HEAD; echo late > late.lua; git add late.lua; git -c user.name=c0117-fake -c user.email=c0117-fake@example.invalid commit -q -m late; perl -e 'setpgrp(0,0); exec @ARGV' sh -c "sleep 1; \"$ZN_REAL_GIT\" push -q origin HEAD:main" > /dev/null 2>&1 < /dev/null & ]]
-			.. OK.claude
-			.. " ;;",
 		-- three model calls (distinct model_call_id), then quiet: a cursor step's max_calls is what stops it
 		[[calls) for c in 1 1 2 3; do echo "{\"type\":\"tool_call\",\"subtype\":\"started\",\"call_id\":\"t$c\",\"model_call_id\":\"m-$c\"}"; done; sleep 20 ;;]],
 		-- the model's own words about waiting and trying again: a stall after them is a stall, not quota
@@ -369,8 +365,6 @@ function fakecli.script(cli: string): string
 		-- check.sh run simulates a loaded machine with it); then the step goes silent, so a stop that kills nothing ends
 		-- in a stall, never in the exit it would otherwise reach
 		[[stop) echo '{"type":"system"}'; sh -c 'echo $$ > "$FAKE_DIR/grandchild-stop.pid"; exec sleep 3600' & n=0; while [ ! -s "$FAKE_DIR/grandchild-stop.pid" ] && [ $n -lt 600 ]; do sleep 0.1; n=$((n+1)); done; sleep ${FAKE_DELAY:-0}; ./zn dispatch stop "$FAKE_STOP" >> "$FAKE_DIR/log" 2>&1; sleep 3600 ;;]],
-		-- the dispatcher dies mid-step: the supervisor's lifeline kills the group
-		'orphan) ( sleep 3; touch "$FAKE_DIR/grandchild-orphan" ) & echo \'{"type":"system"}\'; kill -9 "$ZN_DISPATCHER_PID"; sleep 20 ;;',
 		'ticket) ( while :; do echo \'{"type":"system"}\'; sleep 0.5; done ) & hb=$!; ./zn new issue c dispatched-thing --project pickman --desc \'from the fake\' >> "$FAKE_DIR/log" 2>&1; kill $hb; '
 			.. ok
 			.. " ;;",
@@ -400,24 +394,6 @@ function fakecli.script(cli: string): string
 		'script) ( while :; do echo \'{"type":"system"}\'; sleep 0.5; done ) & hb=$!; id="$id" step="$step" sh "$FAKE_DIR/script.sh" >> "$FAKE_DIR/log" 2>&1; echo "script=$?" >> "$FAKE_DIR/log"; kill $hb; '
 			.. ok
 			.. " ;;",
-		-- an author that runs a tool (its review, one shell command) and waits on it in silence, as a real CLI does
-		[[waitreview) echo '{"type":"assistant","message":{"id":"m9","content":[{"type":"tool_use","id":"t1","name":"Bash"}]}}'; ./zn dispatch zz-review "$id" --mode design >> "$FAKE_DIR/log" 2>&1; echo "review=$?" >> "$FAKE_DIR/log"; echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1"}]}}'; ]]
-			.. ok
-			.. " ;;",
-		-- a reviewer that works for 16 s, printing every second, then writes its review
-		'slowreview) for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do echo \'{"type":"system"}\'; sleep 1; done; printf "# Review 001\\n\\nVerdict: approve\\n" > "$ZN_DISPATCH_DIR/review.md"; '
-			.. ok
-			.. " ;;",
-		-- an author that waits on its review outside any tool call (its own limit is stall_seconds)
-		[[waitplain) echo '{"type":"system"}'; ./zn dispatch zz-review "$id" --mode design >> "$FAKE_DIR/log" 2>&1; echo "review=$?" >> "$FAKE_DIR/log"; ]]
-			.. ok
-			.. " ;;",
-		-- a reviewer silent for 18 s inside one tool call (within its tool_seconds), then its review
-		[[silenttool) echo '{"type":"assistant","message":{"id":"m9","content":[{"type":"tool_use","id":"t1","name":"Bash"}]}}'; sleep 18; echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1"}]}}'; printf "# Review 001\n\nVerdict: approve\n" > "$ZN_DISPATCH_DIR/review.md"; ]]
-			.. ok
-			.. " ;;",
-		-- a reviewer that goes quiet past its own stall limit
-		"quietreview) sleep 20; " .. ok .. " ;;",
 		"esac",
 		"",
 	}, "\n")
