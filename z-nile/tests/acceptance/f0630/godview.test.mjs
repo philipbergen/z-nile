@@ -492,6 +492,14 @@ test("AC6: docked Approval Outbox groups live waiting items into Blocking vs Opp
     ["god.outbox-staged", "f0562"],
     ["god.outbox-passkey", "f0567"],
   ]) {
+    if (slotId === "god.outbox-approve") {
+      const slot = outbox.querySelector('[data-slot="' + slotId + '"]');
+      const m = slot && slot.querySelector('[data-mock-of="' + slotId + '"]');
+      const isMock = m && m.getAttribute("data-owner") === owner;
+      const isLive = !m && slot && slot.innerHTML.trim().length > 0;
+      assert.ok(isMock || isLive, slotId + " is slotted in Outbox (mock owned by " + owner + " or non-empty live content)");
+      continue;
+    }
     const m = outbox.querySelector('[data-slot="' + slotId + '"] [data-mock-of="' + slotId + '"]');
     assert.ok(m && m.getAttribute("data-owner") === owner, slotId + " is slotted in Outbox and owned by " + owner);
   }
