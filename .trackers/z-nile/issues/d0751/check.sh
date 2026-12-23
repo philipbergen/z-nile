@@ -37,7 +37,9 @@ run_ac_test() {
   log=$(mktemp "${TMPDIR:-/tmp}/d0751-ac.XXXXXX") || return 1
   (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off D0751_ZN_BIN="$D0751_ZN_BIN" pickman_signal_jail -- go test -count=1 -v -timeout 120s -run "$want" "$A/start_no_track_test.go") >"$log" 2>&1
   rc=$?
-  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${want#^}" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
+  local name="${want#^}"
+  name="${name%\$}"
+  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${name} \(" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
     tail -n 80 "$log"
     rm -f "$log"
     return 1
