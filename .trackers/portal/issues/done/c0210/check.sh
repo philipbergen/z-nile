@@ -38,8 +38,6 @@ overrides() {
 check "AC9: the deploy area's promoted specs, as this issue changes them (its Overrides), c0194's included, c0193's loops lint and c0557's decoupling pass from their homes" overrides
 check "AC10: until f0187, the shared game place is told LobbyPlaceId, the start place's id (f0187's chore removes this check)" \
 	lune run tests/run -- "$A/way-back.spec.luau"
-check "AC11: until f0209, the start place publishes pickman's lobby after the game place, told GamePlaceId, the output exactly version and lobby_version, and --place Portal runs the lobby's runtime scripts there (f0209's chore removes this check)" \
-	lune run tests/run -- "$A/lobby-start.spec.luau"
 echo "AC12 reads origin's main from: $(git ls-remote --get-url origin)" # the URL it will resolve (a redirect is detected here, not prevented)
 check "AC12: each test file this issue overrides is the merge base's file plus the reviewed hunks (overrides.patch) and nothing else, and no other test file changes but watch files and the game place's runtime scripts (fails closed)" \
 	bash "$A/overrides.sh"
