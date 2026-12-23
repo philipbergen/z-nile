@@ -1,13 +1,13 @@
-diff --git a/portal/.tracker/issues/done/c0210/check.sh b/portal/.tracker/issues/done/c0210/check.sh
-index 0fefecb37..259b51593 100755
---- a/portal/.tracker/issues/done/c0210/check.sh
-+++ b/portal/.tracker/issues/done/c0210/check.sh
-@@ -35,8 +35,6 @@ overrides() {
- check "AC9: the deploy area's promoted specs, as this issue changes them (its Overrides), c0193's loops lint and c0194's callers and docs pass from their homes" overrides
- check "AC10: until f0187, Pickman's game place is told LobbyPlaceId, the start place's id (f0187's chore removes this check)" \
+diff --git a/.trackers/portal/issues/done/c0210/check.sh b/.trackers/portal/issues/done/c0210/check.sh
+index 0111de4a2..64800845a 100755
+--- a/.trackers/portal/issues/done/c0210/check.sh
++++ b/.trackers/portal/issues/done/c0210/check.sh
+@@ -38,8 +38,6 @@ overrides() {
+ check "AC9: the deploy area's promoted specs, as this issue changes them (its Overrides), c0194's included, c0193's loops lint and c0557's decoupling pass from their homes" overrides
+ check "AC10: until f0187, the shared game place is told LobbyPlaceId, the start place's id (f0187's chore removes this check)" \
  	lune run tests/run -- "$A/way-back.spec.luau"
--check "AC11: until f0209, the start place publishes pickman's lobby after the game, told GamePlaceId, the output exactly version and lobby_version, and --place Portal runs the lobby's runtime scripts there (f0209's chore removes this check)" \
+-check "AC11: until f0209, the start place publishes pickman's lobby after the game place, told GamePlaceId, the output exactly version and lobby_version, and --place Portal runs the lobby's runtime scripts there (f0209's chore removes this check)" \
 -	lune run tests/run -- "$A/lobby-start.spec.luau"
- check "AC12: every promoted spec this issue rewrites is exactly its reviewed golden, every other file of those promoted folders exactly as reviewed, and none added or removed (watch files aside)" \
- 	lune run tests/run -- "$A/overrides.spec.luau"
- 
+ echo "AC12 reads origin's main from: $(git ls-remote --get-url origin)" # the URL it will resolve (a redirect is detected here, not prevented)
+ check "AC12: each test file this issue overrides is the merge base's file plus the reviewed hunks (overrides.patch) and nothing else, and no other test file changes but watch files and the game place's runtime scripts (fails closed)" \
+ 	bash "$A/overrides.sh"
