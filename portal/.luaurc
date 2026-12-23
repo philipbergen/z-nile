@@ -5,6 +5,7 @@
     "shared": "./src/shared",
     "arcade": "../arcade/src/shared",
     "tests": "./tests",
+    "portal_scripts": "./scripts",
     "znile": "../z-nile"
   }
 }

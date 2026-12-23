@@ -1,0 +1,13 @@
+pickman/.luaurc
+portal/.luaurc
+portal/experience.json
+portal/scripts/cicd.luau
+portal/scripts/deploy-beta.luau
+portal/scripts/lib/beta.luau
+portal/scripts/lib/cicdconfig.luau
+portal/scripts/lib/experience.luau
+portal/scripts/lib/lease.luau
+portal/scripts/lib/leasefile.luau
+portal/scripts/lib/opencloud.luau
+portal/scripts/runtime-test.luau
+portal/tests/runtime/games/structure.luau

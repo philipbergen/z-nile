@@ -8,7 +8,7 @@ import (
 
 func repoRoot(t *testing.T) string {
 	t.Helper()
-	// affected: z-nile/lib/fence.sh, z-nile/lib/git-hooks, z-nile/lib, z-nile/tests/lib, z-nile/tests, scripts, zn, z-nile/projects.toml, z-nile/check.sh, .luaurc, z-nile/.luaurc, pickman/scripts, pickman/tests, arcade/tests, portal/tests, snake/tests, invaders/tests, asteroids/tests, artillery/tests
+	// affected: z-nile/lib/fence.sh, z-nile/lib/git-hooks, z-nile/lib, z-nile/tests/lib, z-nile/tests, scripts, zn, z-nile/projects.toml, z-nile/check.sh, .luaurc, z-nile/.luaurc, pickman/scripts, portal/scripts, pickman/tests, arcade/tests, portal/tests, snake/tests, invaders/tests, asteroids/tests, artillery/tests
 	dir, err := os.Getwd()
 	if err != nil {
 		t.Fatalf("getwd: %v", err)

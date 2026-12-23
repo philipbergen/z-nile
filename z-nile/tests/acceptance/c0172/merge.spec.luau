@@ -162,10 +162,11 @@ return t.spec("c0172 local merge", function(it)
 
 	it("a merge runs the local cicd command and the runtime tier is not run by CI", function()
 		local rules = read("z-nile/skills/zz-rules/SKILL.md")
+		-- c0210 override: cicd runs from portal/ (was pickman/) in both needles below
 		t.expect(
 			has(
 				rules,
-				"In `$dir/pickman`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes."
+				"In `$dir/portal`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes."
 			)
 		).toBe(true)
 		local mergingAt = string.find(rules, "## Merging\n", 1, true) :: number
@@ -176,7 +177,7 @@ return t.spec("c0172 local merge", function(it)
 		t.expect(
 			has(
 				step3,
-				"In `$dir/pickman`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes."
+				"In `$dir/portal`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes."
 			)
 		).toBe(true)
 		local rerun = ""

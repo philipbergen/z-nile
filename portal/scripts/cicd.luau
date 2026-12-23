@@ -1,13 +1,14 @@
 --!strict
--- Reserves the CICD places, publishes them, and runs both runtime suites (c0172).
+-- Reserves the CICD places, publishes them, and runs both runtime suites (c0172). Run from portal/ (c0210): the places
+-- are the shared game place (places.cicd_game) and the start place (places.cicd).
 -- Usage: lune run scripts/cicd -- [--config path] [--lease-file path] [status|release]
 -- The default config is ~/.config/pickman/cicd.toml and the default token file is beside it.
 -- deploy-beta and runtime-test are unchanged: this command runs them with the file's settings,
 -- and drops any ROBLOX_* values it inherited. A missing file, a lost lease, a publish failure
 -- or a runtime failure exits non-zero. The key is never printed.
-local CicdConfig = require("@pickman_scripts/lib/cicdconfig")
-local Lease = require("@pickman_scripts/lib/lease")
-local LeaseFile = require("@pickman_scripts/lib/leasefile")
+local CicdConfig = require("@portal_scripts/lib/cicdconfig")
+local Lease = require("@portal_scripts/lib/lease")
+local LeaseFile = require("@portal_scripts/lib/leasefile")
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
@@ -222,7 +223,7 @@ local function renewOrStop()
 end
 
 renewOrStop()
-local game = runChild("scripts/runtime-test", { gameVersion :: string })
+local game = runChild("scripts/runtime-test", { "--place", "Games", gameVersion :: string })
 print(game.stdout)
 if game.stderr ~= "" then
 	print(game.stderr)
@@ -232,7 +233,7 @@ if not game.ok then
 end
 
 renewOrStop()
-local lobby = runChild("scripts/runtime-test", { "--lobby", lobbyVersion :: string })
+local lobby = runChild("scripts/runtime-test", { "--place", "Portal", lobbyVersion :: string })
 print(lobby.stdout)
 if lobby.stderr ~= "" then
 	print(lobby.stderr)

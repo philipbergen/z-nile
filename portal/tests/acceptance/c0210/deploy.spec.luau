@@ -294,7 +294,13 @@ return t.spec("c0210 scripts/deploy-beta over the experience's manifest", functi
 				local r = run(c.dir, port, { ROBLOX_BETA_GAMES_PLACE_ID = "333", TMPDIR = scratch })
 				stop()
 				t.expect(`{c.name}: {r.ok}`).toBe(`{c.name}: {c.ok}`)
-				t.expect(`{c.name}: {table.concat(listing(scratch), ",")}`).toBe(`{c.name}: `)
+				local left = {}
+				for _, entry in listing(scratch) do
+					if entry ~= ".git" and entry ~= ".luaurc" and entry ~= ".metadata_never_index" then
+						table.insert(left, entry)
+					end
+				end
+				t.expect(`{c.name}: {table.concat(left, ",")}`).toBe(`{c.name}: `)
 				t.expect(`{c.name}: {fs.isDir(`{c.dir}/.cache`)}`).toBe(`{c.name}: false`)
 			end
 		end

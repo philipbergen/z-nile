@@ -32,13 +32,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - id: deploy
-        working-directory: pickman
+        working-directory: portal
         run: lune run scripts/deploy-beta
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
           ROBLOX_BETA_PLACE_ID: ${{ vars.ROBLOX_BETA_PLACE_ID }}
           ROBLOX_BETA_GAME_PLACE_ID: ${{ vars.ROBLOX_BETA_GAME_PLACE_ID }}
+          ROBLOX_BETA_GAMES_PLACE_ID: ${{ vars.ROBLOX_BETA_GAMES_PLACE_ID }}
       - if: steps.deploy.outputs.version != '' && github.event_name == 'pull_request'
         run: |
           gh pr comment "$PR" --edit-last --create-if-none \

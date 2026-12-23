@@ -6,11 +6,6 @@ pickman/check.sh
 pickman/default.project.json
 pickman/lobby.project.json
 pickman/scripts/check.sh
-pickman/scripts/cicd.luau
-pickman/scripts/deploy-beta.luau
-pickman/scripts/lib/beta.luau
-pickman/scripts/lib/opencloud.luau
-pickman/scripts/runtime-test.luau
 pickman/scripts/tracker.sh
 pickman/selene.toml
 pickman/src/bootstrap/client/Main.client.luau
@@ -69,5 +64,10 @@ pickman/tests/meta/tiers.luau
 pickman/tests/run.luau
 pickman/tests/runtime/lobby/structure.luau
 pickman/tests/runtime/structure.luau
+portal/scripts/cicd.luau
+portal/scripts/deploy-beta.luau
+portal/scripts/lib/beta.luau
+portal/scripts/lib/opencloud.luau
+portal/scripts/runtime-test.luau
 portal/tests/inputs.tsv
 snake/tests/inputs.tsv

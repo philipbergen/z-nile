@@ -57,7 +57,8 @@ local function has(s: any, needle: string): boolean
 end
 
 return t.spec("c0140 deploy job", function(it)
-	it("the first four steps have exactly the keys designed, and the deploy runs from pickman/", function()
+	-- c0210 override: the deploy runs from portal/ (the experience's manifest is there), not pickman/
+	it("the first four steps have exactly the keys designed, and the deploy runs from portal/", function()
 		local steps: any = deploy.steps
 		t.expect(#steps >= 4).toBe(true)
 		t.expect(keysOf(steps[1])).toEqual({ "uses" })
@@ -66,7 +67,7 @@ return t.spec("c0140 deploy job", function(it)
 		t.expect(steps[2].run).toBe("z-nile/setup.sh --tools")
 		t.expect(steps[2].env).toEqual({ GH_TOKEN = "${{ github.token }}" })
 		t.expect(keysOf(steps[3])).toEqual({ "env", "id", "run", "working-directory" })
-		t.expect(steps[3]["working-directory"]).toBe("pickman")
+		t.expect(steps[3]["working-directory"]).toBe("portal")
 		t.expect(keysOf(steps[4])).toEqual({ "env", "if", "run" })
 		t.expect(steps[4].env).toEqual({
 			GH_TOKEN = "${{ github.token }}",

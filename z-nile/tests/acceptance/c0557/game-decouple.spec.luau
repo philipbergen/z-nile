@@ -143,16 +143,18 @@ return t.spec("c0557 AC1 game and pickman_scripts decoupling", function(it)
 			local pickCfg = serde.decode("json" :: "json", fs.readFile(`{TOP}/pickman/.luaurc`)) :: any
 			local trCfg =
 				serde.decode("json" :: "json", fs.readFile(`{TOP}/.trackers/pickman/.luaurc`)) :: any
-			t.expect(pickCfg.aliases.pickman_scripts).toBe("./scripts")
-			t.expect(trCfg.aliases.pickman_scripts).toBe("../../pickman/scripts")
+			-- c0210 override: the deploy scripts moved to portal/scripts, and pickman_scripts follows them
+			t.expect(pickCfg.aliases.pickman_scripts).toBe("../portal/scripts")
+			t.expect(trCfg.aliases.pickman_scripts).toBe("../../portal/scripts")
 			t.expect(pickCfg.aliases.scripts).toBe("./scripts")
 			t.expect(trCfg.aliases.scripts).toBe("../../pickman/scripts")
 
-			-- 3. pickman/scripts/*.luau has zero legacy @scripts/ or @znile/{engine,lib}/ imports in code
+			-- 3. portal/scripts/*.luau (c0210 override: was pickman/scripts) has zero legacy @scripts/ or @znile/{engine,lib}/
+			-- imports in code
 			local scriptFiles: { string } = {}
-			listLuau(`{TOP}/pickman/scripts`, scriptFiles)
+			listLuau(`{TOP}/portal/scripts`, scriptFiles)
 			table.sort(scriptFiles)
-			t.assert(#scriptFiles >= 4, "expected pickman/scripts/*.luau files")
+			t.assert(#scriptFiles >= 4, "expected portal/scripts/*.luau files")
 			local badScripts: { string } = {}
 			for _, full in scriptFiles do
 				local body = stripLuauComments(fs.readFile(full))
@@ -164,14 +166,16 @@ return t.spec("c0557 AC1 game and pickman_scripts decoupling", function(it)
 			end
 			t.expect(table.concat(badScripts, "\n")).toBe("")
 
-			-- 4. pickman/scripts/deploy-beta.luau runs cleanly when unconfigured (no @znile/lib/sh error)
+			-- 4. portal/scripts/deploy-beta.luau (c0210 override: was pickman/scripts) runs cleanly when unconfigured (no
+			-- @znile/lib/sh error)
 			local deploy = process.exec("lune", { "run", "scripts/deploy-beta" }, {
-				cwd = `{TOP}/pickman`,
+				cwd = `{TOP}/portal`,
 				env = {
 					ROBLOX_API_KEY = "",
 					ROBLOX_BETA_UNIVERSE_ID = "",
 					ROBLOX_BETA_PLACE_ID = "",
 					ROBLOX_BETA_GAME_PLACE_ID = "",
+					ROBLOX_BETA_GAMES_PLACE_ID = "",
 				},
 			})
 			t.assert(

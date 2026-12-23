@@ -1,6 +1,7 @@
 --!strict
 -- c0172: the local CICD command reserves the places, publishes them, and runs both runtime suites.
 -- The Open Cloud here is a loopback fake. Nothing in this file reads ~/.config or the real key.
+-- c0210 override: the scripts live in portal/scripts and run from portal/ (they were pickman/scripts).
 -- The modules are loaded from the checkout root so the same requires work in the issue folder and,
 -- after promotion, in tests/acceptance/c0172.
 local fs = require("@lune/fs")
@@ -19,13 +20,13 @@ local function loadModule(rel: string): any
 	return chunk()
 end
 
-local CicdConfig = loadModule("pickman/scripts/lib/cicdconfig.luau")
-local Lease = loadModule("pickman/scripts/lib/lease.luau")
-local LeaseFile = loadModule("pickman/scripts/lib/leasefile.luau")
+local CicdConfig = loadModule("portal/scripts/lib/cicdconfig.luau")
+local Lease = loadModule("portal/scripts/lib/lease.luau")
+local LeaseFile = loadModule("portal/scripts/lib/leasefile.luau")
 
-local PICKMAN = `{TOP}/pickman`
+local PORTAL = `{TOP}/portal` -- c0210 override: was PICKMAN = {TOP}/pickman
 local root = (string.gsub(process.cwd, "/+$", ""))
-local script = `{PICKMAN}/scripts/cicd`
+local script = `{PORTAL}/scripts/cicd`
 local work = `{root}/.cache/cicd-spec`
 local KEY = "KEY-NOT-IN-OUTPUT"
 local INHERITED = "INHERITED-KEY-NOT-IN-OUTPUT"
@@ -250,7 +251,7 @@ local function run(port: number?, commandArgs: { string }, env: { [string]: stri
 			childEnv[key] = value
 		end
 	end
-	return process.exec("lune", argv, { cwd = PICKMAN, env = childEnv })
+	return process.exec("lune", argv, { cwd = PORTAL, env = childEnv })
 end
 
 local function output(result: any): string
@@ -261,14 +262,27 @@ local function joined(calls: { string }): string
 	return table.concat(calls, "\n")
 end
 
-local function countLuau(rel: string): number
+-- c0210 override: each place's runtime scripts are its build's `runtime` folder in portal/experience.json (relative
+-- to portal/), so the count follows the manifest, not today's folders; a build with no runtime folder runs none
+local function countLuau(dir: string): number
 	local n = 0
-	for _, name in fs.readDir(`{PICKMAN}/{rel}`) do
+	for _, name in fs.readDir(dir) do
 		if string.sub(name, -5) == ".luau" then
 			n += 1
 		end
 	end
 	return n
+end
+
+local function placeScripts(place: string): number
+	local manifest = serde.decode("json", fs.readFile(`{PORTAL}/experience.json`))
+	for _, entry in manifest.places do
+		if entry.name == place then
+			local runtime = manifest.builds[entry.build].runtime
+			return if runtime == nil then 0 else countLuau(`{PORTAL}/{runtime}`)
+		end
+	end
+	error(`experience.json has no place {place}`)
 end
 
 local function taskCount(calls: { string }, place: string, version: number): number
@@ -520,7 +534,7 @@ return t.spec("c0172 scripts/cicd", function(it)
 		stop()
 		local text = output(result)
 		local log = joined(first)
-		local files = countLuau("tests/runtime") + countLuau("tests/runtime/lobby")
+		local files = placeScripts("Games") + placeScripts("Portal")
 		t.expect(result.ok).toBe(true)
 		t.expect(again.ok).toBe(true)
 		t.expect(has(output(again), "HTTP 204")).toBe(false)

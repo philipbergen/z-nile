@@ -48,12 +48,13 @@ This repo only takes work through its tracker (AGENTS.md: no code without an iss
   - `.github/workflows/deploy.yml` paths-ignore (otherwise every new tracker push triggers a deploy)
 
 **Places and publishing.**
-- `pickman/scripts/lib/beta.luau` and `deploy-beta.luau` handle exactly two places today. They become a manifest, `portal/experience.json`: one entry per place, with its project file and its env var.
-  - `ROBLOX_BETA_PLACE_ID` is the portal (start place).
-  - The games use `ROBLOX_BETA_PICKMAN_PLACE_ID` (the old `…_GAME_PLACE_ID` is still accepted), `…_SNAKE_…`, `…_INVADERS_…` and `…_ASTEROIDS_…`.
+- One manifest, `portal/experience.json` (c0210), lists the experience's two places: its env vars, the build it publishes (a project file, its runtime scripts' folder, any extra id attributes) and its version's name; `portal/scripts/lib/experience.luau` is its one reader and `portal/scripts/lib/beta.luau` the plan. A place whose env var is unset is not published.
+  - `ROBLOX_BETA_PLACE_ID` is the portal (start place); until f0209 it publishes pickman's lobby.
+  - The shared game place uses `ROBLOX_BETA_GAME_PLACE_ID` (its name kept; `…_GAMES_…` is accepted too) and publishes `portal/games.project.json`. The per-game variables (`…_PICKMAN_…`, `…_SNAKE_…`, `…_INVADERS_…`, `…_ASTEROIDS_…`) are superseded (f0550): no place reads them.
+  - The publisher writes `GamesHosted` (arcade's `Hosted`) beside the place ids: each game of the game table whose place is published and whose two entries that place's project mounts.
 - Every place gets the experience's place ids as `ServerScriptService` attributes: `PortalPlaceId` and `GamesPlaceId` (0 means not published; superseded per-game attributes `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId`, `AsteroidsPlaceId` are no longer read). `src/shared/GameTable.luau` is the one table that maps every game to its place and mode caps. `LobbyPlaceId` becomes `PortalPlaceId`.
   - The attributes are on `ServerScriptService` (where `Beta.project` writes them today), so they stay on the server. A place reads them with arcade's `Places.read(read)` (`src/shared/Places.luau`, a config module outside Logic, so the Travel feature names no game), its adapter passing `ServerScriptService:GetAttribute`; the names are `Places.attribute(name)` for each of `Places.NAMES` (f0199).
-- The deploy scripts and the runtime-test runner (`--place <name>`) move to `portal/scripts/`. f0169 (live publish) builds on that.
+- The deploy scripts and the runtime-test runner (`--place <name>`) live in `portal/scripts/` (c0210). f0169 (live publish) builds on that.
 
 **Unknowns that prep must settle with experiments:**
 - **E1:** whether `rojo build`, `rojo serve`, `rojo sourcemap` and `luau-lsp` accept a `$path` outside the home.

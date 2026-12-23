@@ -18,7 +18,8 @@ end
 
 -- project, the item id the file was filed under, the file name, the digest of the narrowed text. c0524 (the Go cutover)
 -- retired three of them as white-box tests of the deleted Luau engine (c0073/board-stats, c0107/keep, c0120/docs: their
--- rows are gone) and narrowed two again onto Go (c0114/gate-cover, c0114/layout: re-pinned to that text)
+-- rows are gone) and narrowed two again onto Go (c0114/gate-cover, c0114/layout: re-pinned to that text). c0210 override:
+-- the rows of c0120 ci, c0015 workflow and c0064 workflow follow c0210's narrowed texts.
 local PINNED = {
 	{
 		"z-nile",
@@ -62,7 +63,7 @@ local PINNED = {
 		"layout.spec.luau",
 		"2aa90a366f303f5b0c9bdfb868559906e2864562fb0614fb108f7898914a4921",
 	},
-	{ "z-nile", "c0120", "ci.spec.luau", "1711d589ef60d2776edacb0a097a5acc02e7baa192a2afc9f7ae2361b5fb0015" },
+	{ "z-nile", "c0120", "ci.spec.luau", "f4df95f1fe03ec59a2aac7c29831eac213ea056c577f589b419954ac0b0ab387" },
 	{
 		"pickman",
 		"c0003",
@@ -79,13 +80,13 @@ local PINNED = {
 		"pickman",
 		"c0015",
 		"workflow.spec.luau",
-		"6af316f71036b851b527265b8327d23fe9111bd0c3e7eae773f5fd75c63fc370",
+		"19669446bbf7a8b0a704b599b3e5fb4370ef729c7abc2045b38606062fc49381",
 	},
 	{
 		"pickman",
 		"c0064",
 		"workflow.spec.luau",
-		"866a9a28c2a6e8d44a9761551a5925ef6c8f1505433444ed9203b74e58133144",
+		"0a24557b1a1e0c9d35c11f26ff96dffcee53d845efe93b031ac05356b90078d7",
 	},
 }
 
