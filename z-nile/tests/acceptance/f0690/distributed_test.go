@@ -94,6 +94,75 @@ func sha256Hex(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func canonCheckShContract(s string) string {
+	n := normContract(s)
+	n = strings.ReplaceAll(n, "/issues/active/", "/issues/")
+	n = strings.ReplaceAll(n, "/issues/done/", "/issues/")
+	n = strings.ReplaceAll(n, "/rafts/active/", "/rafts/")
+	n = strings.ReplaceAll(n, "/rafts/done/", "/rafts/")
+	return n
+}
+
+func explainerHTML(id, doc, checkText, specName, specText, guessesText string) string {
+	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	var chunks []string
+	for _, h := range heads {
+		chunks = append(chunks, "## "+h+"\n"+contractBody(doc, h))
+	}
+	parts := map[string]string{
+		"design":   normContract(strings.Join(chunks, "\n")),
+		"check.sh": canonCheckShContract(checkText),
+	}
+	if strings.TrimSpace(guessesText) != "" {
+		parts["guesses"] = normContract(guessesText)
+	}
+	if specName != "" {
+		parts[specName] = normContract(specText)
+	}
+	rank := func(name string) int {
+		switch name {
+		case "design":
+			return 0
+		case "check.sh":
+			return 1
+		case "guesses":
+			return 2
+		case "risk":
+			return 3
+		default:
+			return 4
+		}
+	}
+	names := make([]string, 0, len(parts))
+	for k := range parts {
+		names = append(names, k)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if ri, rj := rank(names[i]), rank(names[j]); ri != rj {
+			return ri < rj
+		}
+		return names[i] < names[j]
+	})
+	var hashChunks []string
+	for _, k := range names {
+		v := parts[k]
+		hashChunks = append(hashChunks, fmt.Sprintf("%s\n%d\n%s", k, len(v), v))
+	}
+	hash := sha256Hex(strings.Join(hashChunks, "\n"))
+	return fmt.Sprintf(`<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="%s"><title>%s</title></head><body>
+<section id="idea"><p>Test fixture approval page.</p></section>
+<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>
+<section id="changes"><p>No touched modules listed in fixture doc.</p></section>
+<section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>
+<section id="choices"><div class="choice"><ul class="pros"><li>simple</li></ul><ul class="cons"><li>fixture only</li></ul></div></section>
+</body></html>
+`, hash, id)
+}
+
+func hasExplainer() bool {
+	return exec.Command(znBinary, "explain", "--help").Run() == nil
+}
+
 func preApproval(when, who, doc, checkText, specName, specText string) string {
 	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
 	var chunks []string
@@ -102,7 +171,7 @@ func preApproval(when, who, doc, checkText, specName, specText string) string {
 	}
 	parts := map[string]string{
 		"design":   normContract(strings.Join(chunks, "\n")),
-		"check.sh": normContract(checkText),
+		"check.sh": canonCheckShContract(checkText),
 	}
 	if specName != "" {
 		parts[specName] = normContract(specText)
@@ -267,6 +336,11 @@ func newFixture(t *testing.T) *fixture {
 		realGit: realGit,
 	}
 	f.writeShim("")
+	for _, name := range []string{"open", "xdg-open"} {
+		if err := os.WriteFile(filepath.Join(shimDir, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	f.gitRaw(base, "init", "--bare", "-q", "-b", "main", origin)
 	f.gitRaw(base, "clone", "-q", origin, hostA)
 	f.gitRaw(hostA, "config", "user.name", hostAName)
@@ -281,6 +355,7 @@ func newFixture(t *testing.T) *fixture {
 	f.write(hostA, rootRel+"/issues/active/c0001/c0001.md", c1Doc)
 	f.write(hostA, rootRel+"/issues/active/c0001/check.sh", checkSh)
 	f.write(hostA, rootRel+"/issues/active/c0001/acceptance/hold.spec.luau", specFile)
+	f.write(hostA, rootRel+"/issues/active/c0001/explainer.html", explainerHTML("c0001", c1Doc, checkSh, "hold.spec.luau", specFile, ""))
 	// Seed a valid pre-code approval and provenance row on origin/main so chooseActive cannot short-circuit on main.holds().
 	f.write(hostA, rootRel+"/issues/active/c0001/approval.md", preApproval("2026-12-19T00:00:00Z", ownerName, c1Doc, checkSh, "hold.spec.luau", specFile))
 	f.write(hostA, rootRel+"/issues/active/c0001/provenance.md", seedProvenance("c0001"))
@@ -298,9 +373,12 @@ func newFixture(t *testing.T) *fixture {
 	f.write(hostA, "z-nile/hold.txt", "done\n")
 	f.gitRaw(hostA, "add", "z-nile/hold.txt")
 	f.gitRaw(hostA, "commit", "-q", "-m", "c0001: Hold c0001")
-	f.write(hostA, rootRel+"/issues/active/c0001/guesses.md",
-		"# guesses\n- G1 (build, 2026-12-19): format. Chose: table row. Why: matches provenance.\n")
-	f.gitRaw(hostA, "add", rootRel+"/issues/active/c0001/guesses.md")
+	g1Text := "# guesses\n- G1 (build, 2026-12-19): format. Chose: table row. Why: matches provenance.\n"
+	f.write(hostA, rootRel+"/issues/active/c0001/guesses.md", g1Text)
+	if hasExplainer() {
+		f.write(hostA, rootRel+"/issues/active/c0001/explainer.html", explainerHTML("c0001", c1Doc, checkSh, "hold.spec.luau", specFile, g1Text))
+	}
+	f.gitRaw(hostA, "add", "-A")
 	f.gitRaw(hostA, "commit", "-q", "-m", "record build guess")
 	f.gitRaw(hostA, "push", "-q", "-u", "origin", "R0001/1/c0001")
 
@@ -568,6 +646,7 @@ func TestF0690AC1_ModifiedContractOnOriginLayer(t *testing.T) {
 		c3Doc := issueDoc("c0003", "R0001", "ready", "active-amber-finch", "Unmodified.", "")
 		f.write(f.hostA, rootRel+"/issues/active/c0003/c0003.md", c3Doc)
 		f.write(f.hostA, rootRel+"/issues/active/c0003/check.sh", checkSh)
+		f.write(f.hostA, rootRel+"/issues/active/c0003/explainer.html", explainerHTML("c0003", c3Doc, checkSh, "", "", ""))
 		f.write(f.hostA, rootRel+"/issues/active/c0003/approval.md", preApproval("2026-12-19T00:00:00Z", ownerName, c3Doc, checkSh, "", ""))
 		f.write(f.hostA, rootRel+"/issues/active/c0003/provenance.md", seedProvenance("c0003"))
 		f.gitRaw(f.hostA, "add", "-A")
@@ -653,7 +732,9 @@ func TestF0690AC2_EmergentItemAndSharedGuards(t *testing.T) {
 		t.Fatalf("expected missing check.sh refusal, got %d:\n%s", code, out)
 	}
 	// Valid emergent c0002 approved on origin/R0001/1/c0001 (approval.md + provenance.md + second-run sayPushed).
+	c2Doc := emergentDoc("c0002", "R0001", "ready", "active-amber-finch", "Emergent.", "")
 	f.write(f.hostA, rootRel+"/issues/active/c0002/check.sh", checkSh)
+	f.write(f.hostA, rootRel+"/issues/active/c0002/explainer.html", explainerHTML("c0002", c2Doc, checkSh, "", "", ""))
 	f.gitRaw(f.hostA, "add", "-A")
 	f.gitRaw(f.hostA, "commit", "-q", "-m", "c0002 restore check.sh")
 	f.gitRaw(f.hostA, "push", "-q", "origin", "R0001/1/c0001")
@@ -682,8 +763,13 @@ func TestF0690AC2_EmergentItemAndSharedGuards(t *testing.T) {
 	}
 	f.gitRaw(f.hostA, "checkout", "-q", "R0001/1/c0001")
 	f.gitRaw(f.hostA, "pull", "-q", "--ff-only", "origin", "R0001/1/c0001")
-	f.write(f.hostA, rootRel+"/issues/active/c0001/guesses.md",
-		"# guesses\n- G1 (design, 2026-12-19): format. Chose: table row. Why: matches provenance.\n- G2 (build, 2026-12-19): retry. Chose: three tries. Why: bounded.\n")
+	g12Text := "# guesses\n- G1 (design, 2026-12-19): format. Chose: table row. Why: matches provenance.\n- G2 (build, 2026-12-19): retry. Chose: three tries. Why: bounded.\n"
+	f.write(f.hostA, rootRel+"/issues/active/c0001/guesses.md", g12Text)
+	if hasExplainer() {
+		c1Doc := issueDoc("c0001", "R0001", "ready", "active-amber-finch", "Record hash.", "")
+		f.write(f.hostA, rootRel+"/issues/active/c0001/explainer.html", explainerHTML("c0001", c1Doc, checkSh, "hold.spec.luau", specFile, g12Text))
+		f.gitRaw(f.hostA, "add", rootRel+"/issues/active/c0001/explainer.html")
+	}
 	f.gitRaw(f.hostA, "add", rootRel+"/issues/active/c0001/guesses.md")
 	f.gitRaw(f.hostA, "commit", "-q", "-m", "extend guesses G1+G2")
 	f.gitRaw(f.hostA, "push", "-q", "origin", "R0001/1/c0001")

@@ -3,6 +3,8 @@ package f0512_acceptance_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +14,78 @@ import (
 	"testing"
 	"time"
 )
+
+func normalizeContractAC3(s string) string {
+	n := strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	if n != "" && !strings.HasSuffix(n, "\n") {
+		n += "\n"
+	}
+	return n
+}
+
+func canonCheckShAC3(s string) string {
+	n := normalizeContractAC3(s)
+	n = strings.ReplaceAll(n, "/issues/active/", "/issues/")
+	n = strings.ReplaceAll(n, "/issues/done/", "/issues/")
+	n = strings.ReplaceAll(n, "/rafts/active/", "/rafts/")
+	n = strings.ReplaceAll(n, "/rafts/done/", "/rafts/")
+	return n
+}
+
+func sectionBodyAC3(text, heading string) string {
+	lines := strings.Split(text, "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	target := "## " + heading
+	start := -1
+	for i, line := range lines {
+		if line == target {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return ""
+	}
+	acc := make([]string, 0)
+	for i := start + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "## ") {
+			break
+		}
+		acc = append(acc, lines[i])
+	}
+	return strings.Join(acc, "\n")
+}
+
+func explainerHTMLAC3(id, doc, checkSh, guessesText string) string {
+	normDoc := normalizeContractAC3(doc)
+	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	secParts := make([]string, 0, len(heads))
+	for _, h := range heads {
+		secParts = append(secParts, "## "+h+"\n"+sectionBodyAC3(normDoc, h))
+	}
+	design := normalizeContractAC3(strings.Join(secParts, "\n"))
+	ck := canonCheckShAC3(checkSh)
+	chunks := []string{
+		fmt.Sprintf("design\n%d\n%s", len(design), design),
+		fmt.Sprintf("check.sh\n%d\n%s", len(ck), ck),
+	}
+	if g := normalizeContractAC3(guessesText); g != "" {
+		chunks = append(chunks, fmt.Sprintf("guesses\n%d\n%s", len(g), g))
+	}
+	chunks = append(chunks, "risk\n4\neasy")
+	sum := sha256.Sum256([]byte(strings.Join(chunks, "\n")))
+	hash := hex.EncodeToString(sum[:])
+	return fmt.Sprintf(`<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="%s"><title>%s</title></head><body>
+<section id="idea"><p>Test fixture approval page.</p></section>
+<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>
+<section id="changes"><p>No touched modules listed in fixture doc.</p></section>
+<section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>
+<section id="choices"><div class="choice"><ul class="pros"><li>simple</li></ul><ul class="cons"><li>fixture only</li></ul></div></section>
+</body></html>
+`, hash, id)
+}
 
 func goModuleRootAC3(t *testing.T) string {
 	t.Helper()
@@ -373,6 +447,11 @@ Demo theme.
 		mustExecAC3(t, wt, env, "./zn", "start", raftID)
 		writeFileAC3(t, filepath.Join(wt, srcFile), fmt.Sprintf("line %d by %s\n", i+1, id), 0o644)
 		mustExecAC3(t, wt, env, "./zn", "guess", id, "--step", "build", "--open", "value", "--chose", id, "--why", "test")
+		activeIssueDir := filepath.Join(wt, root, "issues/active", id)
+		iDoc, _ := os.ReadFile(filepath.Join(activeIssueDir, id+".md"))
+		iCk, _ := os.ReadFile(filepath.Join(activeIssueDir, "check.sh"))
+		iGuesses, _ := os.ReadFile(filepath.Join(activeIssueDir, "guesses.md"))
+		writeFileAC3(t, filepath.Join(activeIssueDir, "explainer.html"), explainerHTMLAC3(id, string(iDoc), string(iCk), string(iGuesses)), 0o644)
 		mustExecAC3(t, wt, env, "git", "add", "-A")
 		mustExecAC3(t, wt, env, "git", "commit", "-q", "-m", "work on "+id)
 		mustExecAC3(t, wt, env, "./zn", "finish", id)
@@ -548,6 +627,7 @@ func TestAC3_ApproveAutoLandAndFallbacks(t *testing.T) {
 	checkOK := "#!/usr/bin/env bash\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd -P)\"\nsource \"$(git -C \"$HERE\" rev-parse --show-toplevel)/z-nile/lib/ac.sh\"\ncheck \"AC1: ok\" true\nfinish\n"
 	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/c0070/c0070.md"), backlogDoc, 0o644)
 	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/c0070/check.sh"), checkOK, 0o755)
+	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/c0070/explainer.html"), explainerHTMLAC3("c0070", backlogDoc, checkOK, ""), 0o644)
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "add", "-A")
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "commit", "-q", "-m", "tracker: new c0070")
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "push", "-q", "origin", "main")
@@ -567,6 +647,7 @@ func TestAC3_ApproveAutoLandAndFallbacks(t *testing.T) {
 	synthDoc := "---\nid: c0080\ntype: chore\ntitle: Synthetic active\nslug: synthetic-active\nraft: R0080\ndepends_on: []\nemergent: false\ndesign: ready\nrisk: easy\ncreated: 2026-12-06\nidea: challenged\nstatus: active-quiet-copper-falcon\n---\n\n# c0080\n\n## Problem\n- Synth.\n\n## Solution\n- Synth.\n\n## Design\n- Synth.\n\n## Acceptance criteria\n- AC1: ok\n\n## Test plan\n- ok\n"
 	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/active/c0080/c0080.md"), synthDoc, 0o644)
 	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/active/c0080/check.sh"), checkOK, 0o755)
+	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/active/c0080/explainer.html"), explainerHTMLAC3("c0080", synthDoc, checkOK, ""), 0o644)
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "add", "-A")
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "commit", "-q", "-m", "seed synthetic active c0080 without raft doc")
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "push", "-q", "origin", "main")

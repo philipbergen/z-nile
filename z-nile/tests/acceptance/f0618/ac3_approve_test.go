@@ -6,15 +6,106 @@
 package porttest
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"sort"
 	"strings"
 	"testing"
 )
+
+func f18NormalizeContract(s string) string {
+	n := strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	if n != "" && !strings.HasSuffix(n, "\n") {
+		n += "\n"
+	}
+	return n
+}
+
+func f18CanonCheckSh(s string) string {
+	n := f18NormalizeContract(s)
+	n = strings.ReplaceAll(n, "/issues/active/", "/issues/")
+	n = strings.ReplaceAll(n, "/issues/done/", "/issues/")
+	n = strings.ReplaceAll(n, "/rafts/active/", "/rafts/")
+	n = strings.ReplaceAll(n, "/rafts/done/", "/rafts/")
+	return n
+}
+
+func f18SectionBody(text, heading string) string {
+	lines := strings.Split(text, "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	target := "## " + heading
+	start := -1
+	for i, line := range lines {
+		if line == target {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return ""
+	}
+	acc := make([]string, 0)
+	for i := start + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "## ") {
+			break
+		}
+		acc = append(acc, lines[i])
+	}
+	return strings.Join(acc, "\n")
+}
+
+func f18ExplainerHTML(id, doc, checkSh string, specs map[string]string) string {
+	normDoc := f18NormalizeContract(doc)
+	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	secParts := make([]string, 0, len(heads))
+	for _, h := range heads {
+		secParts = append(secParts, "## "+h+"\n"+f18SectionBody(normDoc, h))
+	}
+	design := f18NormalizeContract(strings.Join(secParts, "\n"))
+	ck := f18CanonCheckSh(checkSh)
+	chunks := []string{
+		fmt.Sprintf("design\n%d\n%s", len(design), design),
+		fmt.Sprintf("check.sh\n%d\n%s", len(ck), ck),
+	}
+	specNames := make([]string, 0, len(specs))
+	for k := range specs {
+		specNames = append(specNames, k)
+	}
+	sort.Strings(specNames)
+	for _, k := range specNames {
+		v := f18NormalizeContract(specs[k])
+		chunks = append(chunks, fmt.Sprintf("%s\n%d\n%s", k, len(v), v))
+	}
+	sum := sha256.Sum256([]byte(strings.Join(chunks, "\n")))
+	hash := hex.EncodeToString(sum[:])
+	return fmt.Sprintf(`<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="%s"><title>%s</title></head><body>
+<section id="idea"><p>Test fixture approval page.</p></section>
+<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>
+<section id="changes"><p>No touched modules listed in fixture doc.</p></section>
+<section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>
+<section id="choices"><div class="choice"><ul class="pros"><li>simple</li></ul><ul class="cons"><li>fixture only</li></ul></div></section>
+</body></html>
+`, hash, id)
+}
+
+func f18ApprovePrep(f *fx) {
+	f.t.Helper()
+	f.openers()
+	doc := f.read(f.main + "/" + portItems + "c0011/c0011.md")
+	ck := f.read(f.main + "/" + portItems + "c0011/check.sh")
+	specs := map[string]string{"ok.spec.luau": f.read(f.main + "/" + portItems + "c0011/acceptance/ok.spec.luau")}
+	f.seed(map[string]string{portItems + "c0011/explainer.html": f18ExplainerHTML("c0011", doc, ck, specs)})
+}
 
 const f18Pending = "refs/zn/pending-approve/c0011"
 
 func TestF0618AC3_ApproveOnMain(t *testing.T) {
 	f := f18Fx(t, "approve-main")
 	f.engine()
+	f18ApprovePrep(f)
 	code, _ := f18Zn(f, step{tty: true, args: []string{"approve", "c0011"}})
 	f18Expect(f, code == 0, "zn approve c0011: exit %d", code)
 	_, ok := f18Show(f, "main", portItems+"c0011/approval.md")
@@ -28,6 +119,7 @@ func TestF0618AC3_ApproveOnMain(t *testing.T) {
 func TestF0618AC3_ApprovePendingRef(t *testing.T) {
 	f := f18Fx(t, "approve-pending")
 	f.engine()
+	f18ApprovePrep(f)
 	f.git(f.origin, "config", "receive.hideRefs", "refs/heads/main") // origin takes no push to main
 	_, said := f18Zn(f, step{tty: true, args: []string{"approve", "c0011"}})
 	f18Expect(f, f18Ref(f, f.main, f18Pending) != "", "no %s after an approval that could not publish", f18Pending)
@@ -58,11 +150,18 @@ func TestF0618AC3_ApprovePendingRef(t *testing.T) {
 func TestF0618AC3_ApproveStalePendingRef(t *testing.T) {
 	f := f18Fx(t, "approve-stale")
 	f.engine()
+	f18ApprovePrep(f)
 	f18Zn(f, step{tty: true, env: []string{"PICKMAN_PUBLISH=0"}, args: []string{"approve", "c0011"}})
 	stale := f18Ref(f, f.main, f18Pending)
 	f18Expect(f, stale != "", "PICKMAN_PUBLISH=0 left no %s", f18Pending)
 	doc := f.read(f.main + "/" + portItems + "c0011/c0011.md")
-	f.elsewhere(map[string]string{portItems + "c0011/c0011.md": strings.Replace(doc, "One small change in", "One smaller change in", 1)})
+	ck := f.read(f.main + "/" + portItems + "c0011/check.sh")
+	specs := map[string]string{"ok.spec.luau": f.read(f.main + "/" + portItems + "c0011/acceptance/ok.spec.luau")}
+	newDoc := strings.Replace(doc, "One small change in", "One smaller change in", 1)
+	f.elsewhere(map[string]string{
+		portItems + "c0011/c0011.md":       newDoc,
+		portItems + "c0011/explainer.html": f18ExplainerHTML("c0011", newDoc, ck, specs),
+	})
 	f.git(f.main, "pull", "-q", "--ff-only")
 
 	code, said := f18Zn(f, step{tty: true, args: []string{"approve", "c0011", "--publish"}})
@@ -83,6 +182,7 @@ func TestF0618AC3_ApproveStalePendingRef(t *testing.T) {
 func TestF0618AC3_ApproveApply(t *testing.T) {
 	f := f18Fx(t, "approve-apply")
 	f.engine()
+	f18ApprovePrep(f)
 	f18Zn(f, one("approve", "--queue"))
 	run := f.approvalRun()
 	f18Zn(f, one("approve", "--ruling", run, "c0011", "approve"))

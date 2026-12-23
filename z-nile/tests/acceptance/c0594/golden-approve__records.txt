@@ -11,6 +11,7 @@ when	who	hash	parts
 <TIME>	port	<SHA>	design=<SHA>;check.sh=<SHA>;ok.spec.luau=<SHA>
 --- origin main
 port: tracker: approve c0011
+port: seed more
 port: seed
 .trackers/demo/issues/.gitkeep
 .trackers/demo/rafts/.gitkeep
@@ -21,6 +22,7 @@ port: seed
 .trackers/z-nile/issues/c0011/approval.md
 .trackers/z-nile/issues/c0011/c0011.md
 .trackers/z-nile/issues/c0011/check.sh
+.trackers/z-nile/issues/c0011/explainer.html
 .trackers/z-nile/issues/c0011/provenance.md
 .trackers/z-nile/issues/d0012/check.sh
 .trackers/z-nile/issues/d0012/d0012.md

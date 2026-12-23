@@ -1,0 +1,12 @@
+z-nile/go/internal/porttest/port_cases_test.go
+z-nile/go/internal/porttest/testdata/port/golden-approve__apply.txt
+z-nile/go/internal/porttest/testdata/port/golden-approve__publish.txt
+z-nile/go/internal/porttest/testdata/port/golden-approve__records.txt
+z-nile/tests/acceptance/c0594/golden-approve__apply.txt
+z-nile/tests/acceptance/c0594/golden-approve__publish.txt
+z-nile/tests/acceptance/c0594/golden-approve__records.txt
+z-nile/tests/acceptance/c0594/port_cases_test.go
+z-nile/tests/acceptance/f0512/approve_autoland_test.go
+z-nile/tests/acceptance/f0618/ac3_approve_test.go
+z-nile/tests/acceptance/f0690/distributed_test.go
+z-nile/tests/acceptance/f0709/batch_test.go
