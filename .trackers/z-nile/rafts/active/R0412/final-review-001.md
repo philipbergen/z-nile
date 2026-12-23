@@ -11,7 +11,7 @@ No findings.
 - **Unknowns & experiments**: E1 (bounded stub-fixture sanity check under `pickman_signal_jail`), E2 (red reproduction on `main`), and E3 (`sigguard` allowance for `cmd.Process.Signal`) are recorded.
 - **Producer / Consumer / Lifecycle Matrix**: All four lines answered concretely and accurately.
 - **Over-pinning & stub-fixture check**: `acceptance/promote_cleanup_test.go` has one black-box test per checked criterion (AC1–AC3) pinning structural outcomes, with edge-case unit tests in `promotecheck_test.go` and `commit_test.go`.
-- **Level**: `risk: normal` is appropriate; no escalation needed.
+- **Risk level**: `risk: normal` is appropriate; no escalation needed.
 
 ### Code mode checks
 - **Correctness**: Verified by reading `z-nile/go/internal/cmd/check/promotecheck.go`, `z-nile/go/internal/cmd/commit/commit.go`, and their tests, and by running `ZN_PROOF_CACHE=off ./zn check d0538` (`4/4 criteria passed`) and `z-nile/check.sh --affected` (`GATE PASSED (affected)` including `cmd/zn`, `internal/cmd/check`, `internal/cmd/commit`, `internal/cmd/sync`, `internal/modtest`, `internal/porttest`).
