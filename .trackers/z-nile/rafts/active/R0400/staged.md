@@ -1,0 +1,5 @@
+raft: R0400
+main: 4e85a6da5d2e1a6daba562f390eafd78b2a41b25
+tree: 4e5a7047d0a43f25f0c8870a206a450201b183ba14f9ceb8d0d8c22cab50ba76
+gate: affected
+when: 2026-12-23T04:52:15Z
