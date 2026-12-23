@@ -1,0 +1,4 @@
+# Design refute 002
+
+- F1: fixed: replaced `strings.Join`/`strings.Contains` in `acceptance/harness_test.go` Host A2 with exact slice membership and count (`len(gotPaths) != 2 || !slices.Contains(gotPaths, "custom/skills") || !slices.Contains(gotPaths, "skills")`); consequences: none (both omission and duplicate entries now fail AC4).
+- F2: fixed: Design item 6 and Implementation step 6 now (1) place the `--track-harness` prompt strictly as Step 8 (after Step 7: Optional webhook URL) so `TestWizardModes` and `TestInitRerun` hit EOF cleanly, (2) initialize the prompt default from `*cfg.TrackHarness` when non-nil else `cur.TrackHarness` with dynamic `[y]`/`[n]` and assign `upd.TrackHarness = &ans`, (3) guard `harness.PlanRepoWiringFromDisk` in `PlanApply` with `if !upd.ModelsOnly && cur.Root != ""`, and (4) add unit tests in `setup_test.go` for interactive `WizardConfig.TrackHarness = true` with Enter and `PlanApply` with `cur.Root == ""`; consequences: none.
