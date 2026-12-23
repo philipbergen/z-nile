@@ -494,3 +494,129 @@ func TestPostIssueFileAllowsExplainer(t *testing.T) {
 		t.Errorf("expected notes.md to be rejected as a post-finish issue file")
 	}
 }
+
+func TestDispatchFallthroughAndFallbacks(t *testing.T) {
+	t.Parallel()
+
+	// Unset settings default Fallthrough=true and FallbacksSet=false.
+	def := guardutil.SettingsOf(nil)
+	if !def.Fallthrough || def.FallbacksSet || len(def.Fallbacks) != 0 {
+		t.Fatalf("SettingsOf(nil) = %+v, want Fallthrough=true FallbacksSet=false", def)
+	}
+
+	// Explicit empty list sets FallbacksSet=true with len 0 (distinct from unset).
+	emptyLayer, err := guardutil.Parse("[dispatch]\nfallbacks = []\n", ".models.toml")
+	if err != nil {
+		t.Fatalf("Parse empty fallbacks: %v", err)
+	}
+	es := guardutil.SettingsOf([]guardutil.ModelsLayer{emptyLayer})
+	if !es.FallbacksSet || es.Fallbacks == nil || len(es.Fallbacks) != 0 {
+		t.Fatalf("SettingsOf(empty) = %+v, want FallbacksSet=true len=0 non-nil", es)
+	}
+
+	// Unknown-key errors advertise fallthrough and fallbacks.
+	if _, err := guardutil.Parse("[dispatch]\nunknown = 1\n", "a.toml"); err == nil ||
+		!strings.Contains(err.Error(), "fallthrough, fallbacks") {
+		t.Fatalf("dispatch unknown key err = %v", err)
+	}
+	if _, err := guardutil.Parse("[activities.design]\nunknown = 1\n", "a.toml"); err == nil ||
+		!strings.Contains(err.Error(), "max_tokens, fallbacks or a level") {
+		t.Fatalf("activity unknown key err = %v", err)
+	}
+
+	// Exact validation errors for dispatch.fallthrough and parseFallbackCLIs.
+	for _, tc := range []struct {
+		text, want string
+	}{
+		{"[dispatch]\nfallthrough = \"yes\"\n", "dispatch.fallthrough is a boolean (true or false)"},
+		{"[dispatch]\nfallbacks = \"claude\"\n", "dispatch.fallbacks is a list of CLIs"},
+		{"[dispatch]\nfallbacks = [42]\n", "dispatch.fallbacks names 42, which is not a supported CLI"},
+		{"[dispatch]\nfallbacks = [\"claude\", \"claude\"]\n", "dispatch.fallbacks names claude twice"},
+		{"[activities.code]\nfallbacks = \"agy\"\n", "activities.code.fallbacks is a list of CLIs"},
+		{"[activities.code]\nfallbacks = [\"agy\", \"agy\"]\n", "activities.code.fallbacks names agy twice"},
+		{"[activities.code]\nfallthrough = false\n", "activities.code.fallthrough is not max_tokens, fallbacks or a level"},
+	} {
+		_, err := guardutil.Parse(tc.text, "bad.toml")
+		if err == nil || !strings.Contains(err.Error(), "bad.toml: "+tc.want) {
+			t.Errorf("Parse(%q) err = %v, want substring %q", tc.text, err, "bad.toml: "+tc.want)
+		}
+	}
+
+	// Closer layer setting only activities.code.fallbacks preserves max_tokens and levels,
+	// and writer-backed activities (final-answer, trace, fix) inherit code's fallbacks.
+	const base = `
+[dispatch]
+fallbacks = ["kimi"]
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "high" }
+[clis.kimi]
+light = { model = "kimi-code-k3.1-pro" }
+heavy = { model = "kimi-code-k3.1-pro" }
+[clis.agy]
+xlight = { model = "gemini-4-hydrogen-medium" }
+light = { model = "gemini-4-neon-medium" }
+heavy = { model = "gemini-4-neon-high" }
+ultra = { model = "gemini-4-carbon-high" }
+[activities.idea]
+max_tokens = 5000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 5000
+all = "light"
+[activities.design]
+max_tokens = 5000
+all = "heavy"
+[activities.design-review]
+max_tokens = 5000
+all = "heavy"
+[activities.raft]
+max_tokens = 5000
+all = "heavy"
+[activities.raft-review]
+max_tokens = 5000
+all = "heavy"
+[activities.code]
+max_tokens = 5000
+all = "light"
+[activities.final-review]
+max_tokens = 5000
+all = "heavy"
+[activities.approve]
+max_tokens = 5000
+all = "heavy"
+`
+	rootLayer, err := guardutil.Parse(base, ".models.toml")
+	if err != nil {
+		t.Fatalf("Parse base: %v", err)
+	}
+	closerLayer, err := guardutil.Parse("[activities.code]\nfallbacks = [\"claude\", \"kimi\"]\n", "sub/.models.toml")
+	if err != nil {
+		t.Fatalf("Parse closer: %v", err)
+	}
+	layers := []guardutil.ModelsLayer{rootLayer, closerLayer}
+	cfg, err := guardutil.Config(layers)
+	if err != nil {
+		t.Fatalf("Config: %v", err)
+	}
+	if cfg.Activities["code"].MaxTokens != 5000 || !cfg.Activities["code"].FallbacksSet {
+		t.Fatalf("merged code activity = %+v", cfg.Activities["code"])
+	}
+	for _, act := range []string{"code", "final-answer", "trace", "fix"} {
+		got, err := guardutil.FallbackSpecsAt(layers, "agy", act, "normal", nil, 0)
+		if err != nil {
+			t.Fatalf("FallbackSpecsAt(%s): %v", act, err)
+		}
+		if len(got) != 2 || got[0].CLI != "claude" || got[1].CLI != "kimi" {
+			t.Fatalf("FallbackSpecsAt(%s) = %+v, want [claude kimi]", act, got)
+		}
+	}
+	// Mutating SettingsOf.Fallbacks does not mutate the parsed layer slice.
+	orig := guardutil.SettingsOf(layers)
+	orig.Fallbacks[0] = "mutated"
+	if again := guardutil.SettingsOf(layers); again.Fallbacks[0] != "kimi" {
+		t.Fatalf("SettingsOf returned aliased slice: %v", again.Fallbacks)
+	}
+}

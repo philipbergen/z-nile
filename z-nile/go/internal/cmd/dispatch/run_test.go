@@ -1201,3 +1201,66 @@ all = "heavy"
 		})
 	}
 }
+
+func TestDispatchFallthroughGlobalEmpty(t *testing.T) {
+	t.Parallel()
+	const cfg = `
+[dispatch]
+auto_merge = []
+stall_seconds = 60
+tool_seconds = 60
+fallbacks = []
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "high" }
+[clis.agy]
+xlight = { model = "gemini-4-hydrogen-medium" }
+light = { model = "gemini-4-neon-medium" }
+heavy = { model = "gemini-4-neon-high" }
+ultra = { model = "gemini-4-carbon-high" }
+[activities.idea]
+max_tokens = 5000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 5000
+all = "light"
+[activities.design]
+max_tokens = 5000
+all = "heavy"
+[activities.design-review]
+max_tokens = 5000
+all = "heavy"
+[activities.raft]
+max_tokens = 5000
+all = "heavy"
+[activities.raft-review]
+max_tokens = 5000
+all = "heavy"
+[activities.code]
+max_tokens = 5000
+all = "light"
+[activities.final-review]
+max_tokens = 5000
+all = "heavy"
+[activities.approve]
+max_tokens = 5000
+all = "heavy"
+`
+	r := newRig(t, map[string]string{".models.toml": cfg})
+	agyBin := filepath.Join(r.main, ".cache", "bin", "agy")
+	r.write(agyBin, "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-4-hydrogen-medium\\tH\\ngemini-4-neon-medium\\tN\\ngemini-4-neon-high\\tNH\\ngemini-4-carbon-high\\tCH\\n'; exit 0; fi\nexit 0\n")
+	if err := os.Chmod(agyBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var tried []string
+	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+		tried = append(tried, req.Argv[0])
+		return ended("quota", "rate limit", 5)
+	}
+	r.expect(r.run("z-design", "c0010", "--cli", "agy"), 1, "agy is out of quota")
+	if len(tried) != 1 || tried[0] != "agy" {
+		t.Fatalf("global empty fallbacks tried %v, want [agy]", tried)
+	}
+}

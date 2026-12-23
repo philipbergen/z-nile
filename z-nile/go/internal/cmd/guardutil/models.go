@@ -90,6 +90,9 @@ type Settings struct {
 	AutoMerge    []string
 	StallSeconds int
 	ToolSeconds  int
+	Fallthrough  bool
+	Fallbacks    []string
+	FallbacksSet bool
 }
 
 // ModelsLayer holds one parsed .models.toml file's tables.
@@ -118,8 +121,10 @@ type CliDef struct {
 
 // ActivityDef holds one merged [activities.<act>] configuration.
 type ActivityDef struct {
-	MaxTokens int
-	Settings  map[string]Setting
+	MaxTokens    int
+	Settings     map[string]Setting
+	Fallbacks    []string
+	FallbacksSet bool
 }
 
 // ModelsConfig holds a merged and validated .models.toml walk together with its source layers.
@@ -791,6 +796,27 @@ func parseCLITable(path, name string, raw any) (map[string]any, error) {
 	return out, nil
 }
 
+func parseFallbackCLIs(path, label string, v any) ([]string, error) {
+	arr, ok := v.([]any)
+	if !ok {
+		return nil, fmt.Errorf("%s: %s is a list of CLIs", path, label)
+	}
+	seen := make(map[string]bool)
+	fbs := make([]string, 0, len(arr))
+	for _, c := range arr {
+		cs, ok := c.(string)
+		if !ok || !isCLI(cs) {
+			return nil, fmt.Errorf("%s: %s names %v, which is not a supported CLI (%s)", path, label, c, strings.Join(CLIs, ", "))
+		}
+		if seen[cs] {
+			return nil, fmt.Errorf("%s: %s names %s twice", path, label, cs)
+		}
+		seen[cs] = true
+		fbs = append(fbs, cs)
+	}
+	return fbs, nil
+}
+
 func parseActivityTable(path, name string, raw any) (map[string]any, error) {
 	if !slices.Contains(Activities, name) {
 		return nil, fmt.Errorf("%s: activities.%s is not an activity (%s)", path, name, strings.Join(Activities, ", "))
@@ -809,6 +835,12 @@ func parseActivityTable(path, name string, raw any) (map[string]any, error) {
 				return nil, fmt.Errorf("%s: activities.%s.max_tokens is %v: a whole number, 1 to %d", path, name, v, saneBound)
 			}
 			out["max_tokens"] = n
+		case "fallbacks":
+			fbs, err := parseFallbackCLIs(path, fmt.Sprintf("activities.%s.fallbacks", name), v)
+			if err != nil {
+				return nil, err
+			}
+			out["fallbacks"] = fbs
 		case "easy", "normal", "risky", "all":
 			if oneSettingAct[name] && k != "all" {
 				return nil, fmt.Errorf("%s: activities.%s.%s: %s has one setting for every level: write all", path, name, k, name)
@@ -826,7 +858,7 @@ func parseActivityTable(path, name string, raw any) (map[string]any, error) {
 				out[k] = def
 			}
 		default:
-			return nil, fmt.Errorf("%s: activities.%s.%s is not max_tokens or a level (easy, normal, risky, all)", path, name, k)
+			return nil, fmt.Errorf("%s: activities.%s.%s is not max_tokens, fallbacks or a level (easy, normal, risky, all)", path, name, k)
 		}
 	}
 	return out, nil
@@ -883,8 +915,20 @@ func Parse(text, path string) (ModelsLayer, error) {
 					} else {
 						layer.Settings["toolSeconds"] = n
 					}
+				case "fallthrough":
+					b, ok := v.(bool)
+					if !ok {
+						return ModelsLayer{}, fmt.Errorf("%s: dispatch.fallthrough is a boolean (true or false)", path)
+					}
+					layer.Settings["fallthrough"] = b
+				case "fallbacks":
+					fbs, err := parseFallbackCLIs(path, "dispatch.fallbacks", v)
+					if err != nil {
+						return ModelsLayer{}, err
+					}
+					layer.Settings["fallbacks"] = fbs
 				default:
-					return ModelsLayer{}, fmt.Errorf("%s: dispatch.%s is not a setting (auto_merge, stall_seconds, tool_seconds)", path, k)
+					return ModelsLayer{}, fmt.Errorf("%s: dispatch.%s is not a setting (auto_merge, stall_seconds, tool_seconds, fallthrough, fallbacks)", path, k)
 				}
 			}
 		case "rounds":
@@ -981,22 +1025,9 @@ func Parse(text, path string) (ModelsLayer, error) {
 					v := fields[field]
 					switch {
 					case key == "roles" && field == "fallbacks":
-						arr, ok := v.([]any)
-						if !ok {
-							return ModelsLayer{}, fmt.Errorf("%s: roles.%s.fallbacks is a list of CLIs", path, name)
-						}
-						seen := make(map[string]bool)
-						fbs := make([]string, 0, len(arr))
-						for _, c := range arr {
-							cs, ok := c.(string)
-							if !ok || !isCLI(cs) {
-								return ModelsLayer{}, fmt.Errorf("%s: roles.%s.fallbacks names %v, which is not a supported CLI (%s)", path, name, c, strings.Join(CLIs, ", "))
-							}
-							if seen[cs] {
-								return ModelsLayer{}, fmt.Errorf("%s: roles.%s.fallbacks names %s twice", path, name, cs)
-							}
-							seen[cs] = true
-							fbs = append(fbs, cs)
+						fbs, err := parseFallbackCLIs(path, fmt.Sprintf("roles.%s.fallbacks", name), v)
+						if err != nil {
+							return ModelsLayer{}, err
 						}
 						out["fallbacks"] = fbs
 					case key == "roles" && field == "author":
@@ -1137,7 +1168,7 @@ func WalkAt(dir string, read func(rel string) (string, bool), present func(rel s
 
 // SettingsOf returns the merged [dispatch] settings across layers.
 func SettingsOf(layers []ModelsLayer) Settings {
-	s := Settings{AutoMerge: []string{}, StallSeconds: DefaultStallSeconds, ToolSeconds: DefaultToolSeconds}
+	s := Settings{AutoMerge: []string{}, StallSeconds: DefaultStallSeconds, ToolSeconds: DefaultToolSeconds, Fallthrough: true}
 	for _, l := range layers {
 		if v, ok := l.Settings["autoMerge"].([]string); ok {
 			s.AutoMerge = append([]string(nil), v...)
@@ -1147,6 +1178,14 @@ func SettingsOf(layers []ModelsLayer) Settings {
 		}
 		if v, ok := l.Settings["toolSeconds"].(int); ok {
 			s.ToolSeconds = v
+		}
+		if v, ok := l.Settings["fallthrough"].(bool); ok {
+			s.Fallthrough = v
+		}
+		if v, ok := l.Settings["fallbacks"].([]string); ok {
+			s.Fallbacks = make([]string, len(v))
+			copy(s.Fallbacks, v)
+			s.FallbacksSet = true
 		}
 	}
 	return s
@@ -1508,10 +1547,17 @@ func mergeNew(layers []ModelsLayer) (ModelsConfig, error) {
 			}
 		}
 		mt := 0
+		var fbs []string
+		fbsSet := false
 		if raw != nil {
 			mt, _ = raw["max_tokens"].(int)
+			if v, ok := raw["fallbacks"].([]string); ok {
+				fbs = make([]string, len(v))
+				copy(fbs, v)
+				fbsSet = true
+			}
 		}
-		cfg.Activities[act] = ActivityDef{MaxTokens: mt, Settings: settings}
+		cfg.Activities[act] = ActivityDef{MaxTokens: mt, Settings: settings, Fallbacks: fbs, FallbacksSet: fbsSet}
 		idx, okIdx := actAt[act]
 		for _, lvl := range LevelsOf(act) {
 			_, hasLvl := settings[lvl]
@@ -2268,6 +2314,10 @@ func FallbackSpecsAt(layers []ModelsLayer, primaryCLI, activity, level string, a
 	if err != nil {
 		return nil, err
 	}
+	settings := SettingsOf(layers)
+	if !settings.Fallthrough {
+		return []Spec{}, nil
+	}
 	lvl, prob := checkedLevel(level)
 	if lvl == "" {
 		return nil, fmt.Errorf("%s", prob)
@@ -2295,7 +2345,13 @@ func FallbackSpecsAt(layers []ModelsLayer, primaryCLI, activity, level string, a
 		}
 		cliOrder = r.Order
 	} else {
-		cliOrder = CLIs
+		if a, ok := cfg.Activities[act]; ok && a.FallbacksSet {
+			cliOrder = a.Fallbacks
+		} else if settings.FallbacksSet {
+			cliOrder = settings.Fallbacks
+		} else {
+			cliOrder = CLIs
+		}
 	}
 	diff := make([]Spec, 0, len(cliOrder))
 	same := make([]Spec, 0, len(cliOrder))
