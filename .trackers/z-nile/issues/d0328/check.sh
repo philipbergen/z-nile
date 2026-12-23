@@ -32,7 +32,9 @@ accept() {
   log="$WORK/${want//[^A-Za-z0-9]/_}.log"
   (source "$FENCE" && cd "$WORK/go" && D0328_ZN="$WORK/zn" pickman_signal_jail -- go test -count=1 -v -timeout 300s -run "$want" ./internal/d0328accept) >"$log" 2>&1
   rc=$?
-  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${want#^}" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
+  local name="${want#^}"
+  name="${name%\$}"
+  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${name} \(" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
     tail -n 80 "$log"
     return 1
   fi
