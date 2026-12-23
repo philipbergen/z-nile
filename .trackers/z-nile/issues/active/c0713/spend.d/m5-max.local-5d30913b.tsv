@@ -1,0 +1,5 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:18	c0713: add negation assertions to c0692 docs_test.go	84	1	build							tokens,wall,cpu,ai
+2026-12-23 01:21	static	0	0	test			41.514	32.152		41.514	tokens,ai
+2026-12-23 01:21	1 spec	0	0	test			51.260	5.056		51.260	tokens,ai
+2026-12-23 01:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
