@@ -955,6 +955,7 @@ z-nile/tests/acceptance/c0476/narrow.py
 z-nile/tests/acceptance/c0500/lineup.luau
 z-nile/tests/acceptance/c0521/reap-parity.luau
 z-nile/tests/acceptance/c0545/narrow.py
+z-nile/tests/acceptance/c0575/fixtures_test.go
 z-nile/tests/acceptance/c0594/folded-specs.txt
 z-nile/tests/acceptance/c0594/golden-affected__own-acceptance.txt
 z-nile/tests/acceptance/c0594/golden-affected__paths.txt
