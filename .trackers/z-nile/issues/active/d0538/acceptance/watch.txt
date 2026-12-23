@@ -1,0 +1,4 @@
+z-nile/go/internal/cmd/check/promotecheck.go
+z-nile/go/internal/cmd/check/promotecheck_test.go
+z-nile/go/internal/cmd/commit/commit.go
+z-nile/go/internal/cmd/commit/commit_test.go
