@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,9 +13,16 @@ import (
 	"time"
 
 	"znile/internal/live"
+	"znile/internal/testpool"
 	"znile/internal/where"
 	"znile/internal/wire"
 )
+
+// autostartGuard is the cold default-dir autostart check client uses; tests swap it to cover both
+// sandboxed and unsandboxed branches deterministically (matching pool.go's defaultAutostartRefusal).
+var autostartGuard = func() error {
+	return defaultAutostartRefusal(testpool.ClientOuterConfined, testpool.ProbeSandboxExec, testpool.OwnHardCPULimit)
+}
 
 // resolveDir finds the state directory, and says whether it is a named one (a test's) or the default: the main checkout's
 // <root>/.cache/live, whichever way it was spelled (found from the folder, ZN_LIVE_DIR, --dir or through a symlink: where.IsDefaultDir
@@ -137,44 +145,79 @@ func client(op, kind string, o *optsState, opts Options) int {
 		return ExitUsage
 	}
 	var real string
+	var r live.Request
+	var reqReady bool
+	var conn net.Conn
 	// ZN_LIVE_NO_START=1 (set by the Luau caller inside an agent's sandbox): a write op is told to a daemon that runs and
 	// never starts one, so it makes no state directory either
-	mayStart := writeOp(op) && os.Getenv("ZN_LIVE_NO_START") != "1"
-	if mayStart {
-		real, err = where.Prepare(dir) // a write op may start the daemon, so the state directory is made
-	} else {
-		real, err = filepath.EvalSymlinks(dir)
-	}
-	if err != nil {
-		fmt.Fprintf(stderr, "znlive %s: live daemon not running (no %s). The first write (register, claim, emit, ...) starts it\n", op, dir)
-		return ExitUnavailable
-	}
-	r := o.request(op, kind, real)
-	if msg := checkUsage(r); msg != "" {
-		fmt.Fprintf(stderr, "znlive %s: %s\n", op, msg)
-		return ExitUsage
-	}
-	if op == "app" {
-		page, err := appPage(o.page, opts.AppRoot)
-		if err != nil {
-			fmt.Fprintf(stderr, "znlive app: %v\n", err)
-			return ExitUnavailable
+	mayStart := writeOp(op) && envLookup(opts.envList(), "ZN_LIVE_NO_START") != "1"
+	// Warm read-only dial first: zero filesystem writes and zero sandbox-exec probes on warm calls.
+	real, err = filepath.EvalSymlinks(dir)
+	if err == nil {
+		r = o.request(op, kind, real)
+		if msg := checkUsage(r); msg != "" {
+			fmt.Fprintf(stderr, "znlive %s: %s\n", op, msg)
+			return ExitUsage
 		}
-		r.Page = page
+		if op == "app" {
+			page, err := appPage(o.page, opts.AppRoot)
+			if err != nil {
+				fmt.Fprintf(stderr, "znlive app: %v\n", err)
+				return ExitUnavailable
+			}
+			r.Page = page
+		}
+		reqReady = true
+		conn, err = wire.Dial(where.ClientSocket(real), filepath.Join(real, "lock"))
 	}
-	conn, err := wire.Dial(where.ClientSocket(real), filepath.Join(real, "lock"))
-	if err != nil && mayStart && !errors.Is(err, wire.ErrForeign) {
-		conn, err = autostart(real, o, named, opts)
-	}
-	if err != nil {
+	if conn == nil {
 		if errors.Is(err, wire.ErrForeign) {
 			fmt.Fprintf(stderr, "znlive %s: %v. Refusing to talk to it\n", op, err)
-		} else if writeOp(op) {
-			fmt.Fprintf(stderr, "znlive %s: cannot start the live daemon for %s: %v. Try znlive serve by hand\n", op, real, err)
-		} else {
-			fmt.Fprintf(stderr, "znlive %s: live daemon not running for %s. The first write (register, claim, emit, ...) starts it\n", op, real)
+			return ExitUnavailable
 		}
-		return ExitUnavailable
+		if !mayStart {
+			fmt.Fprintf(stderr, "znlive %s: live daemon not running (no %s). The first write (register, claim, emit, ...) starts it\n", op, dir)
+			return ExitUnavailable
+		}
+		if !reqReady {
+			r = o.request(op, kind, dir)
+			if msg := checkUsage(r); msg != "" {
+				fmt.Fprintf(stderr, "znlive %s: %s\n", op, msg)
+				return ExitUsage
+			}
+			if op == "app" {
+				page, err := appPage(o.page, opts.AppRoot)
+				if err != nil {
+					fmt.Fprintf(stderr, "znlive app: %v\n", err)
+					return ExitUnavailable
+				}
+				r.Page = page
+			}
+		}
+		// Cold default-dir autostart guard: refuse before creating <main>/.cache/live if inside an outer sandbox.
+		if !named {
+			if refErr := autostartGuard(); refErr != nil {
+				fmt.Fprintf(stderr, "znlive %s: cannot start the live daemon for %s: %v. Try znlive serve by hand\n", op, dir, refErr)
+				return ExitUnavailable
+			}
+		}
+		real, err = where.Prepare(dir)
+		if err != nil {
+			fmt.Fprintf(stderr, "znlive %s: cannot start the live daemon for %s: %v. Try znlive serve by hand\n", op, dir, err)
+			return ExitUnavailable
+		}
+		if !reqReady {
+			r.Dir = real
+		}
+		conn, err = autostart(real, o, named, opts)
+		if err != nil {
+			if errors.Is(err, wire.ErrForeign) {
+				fmt.Fprintf(stderr, "znlive %s: %v. Refusing to talk to it\n", op, err)
+			} else {
+				fmt.Fprintf(stderr, "znlive %s: cannot start the live daemon for %s: %v. Try znlive serve by hand\n", op, real, err)
+			}
+			return ExitUnavailable
+		}
 	}
 	// event lines are written as they arrive, so a follow prints while it runs
 	res, err := wire.Call(conn, r, wire.Patience(r), func(line []byte) error {

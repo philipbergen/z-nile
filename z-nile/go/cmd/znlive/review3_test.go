@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"znile/internal/proc"
+	"znile/internal/testpool"
 	"znile/internal/where"
 )
 
@@ -225,20 +226,31 @@ func TestDefaultDirectoryIsDecidedByItsRealPath(t *testing.T) {
 	// without the flag, ZN_LIVE_DIR set to the default path is the default: the stable socket folder, not the starter's TMPDIR
 	env := append([]string{"ZN_LIVE_DIR=" + filepath.Join(link, ".cache", "live")}, root...)
 	t.Cleanup(func() { stopDefault(t, r, env, def) })
-	if code, out, errb := starter(t, r.tmp, r.tmp, env, reg...); code != 0 {
-		t.Fatalf("default directory, no flag: %d %s %s", code, out, errb)
-	}
-	ptr, _ := os.ReadFile(filepath.Join(def, "socket"))
-	if filepath.Dir(strings.TrimSpace(string(ptr))) != stable {
-		t.Fatalf("the default directory's socket %s is not in %s", ptr, stable)
+	canStartDefault := testpool.CanAutostartDefault(testpool.ClientOuterConfined, testpool.ProbeSandboxExec) && testpool.OwnHardCPULimit() == 0
+	code, out, errb := starter(t, r.tmp, r.tmp, env, reg...)
+	if !canStartDefault {
+		if code != 3 || (!strings.Contains(errb, "outer sandbox prevents autostarting the default daemon") && !strings.Contains(errb, "under a CPU-time limit of")) {
+			t.Fatalf("default directory, no flag (sandboxed/CPU-limited): want exit 3 refusal, got %d %q %q", code, out, errb)
+		}
+		if _, err := os.Stat(filepath.Join(def, "socket")); err == nil {
+			t.Fatal("a refused default-dir op started a daemon")
+		}
+	} else {
+		if code != 0 {
+			t.Fatalf("default directory, no flag: %d %s %s", code, out, errb)
+		}
+		ptr, _ := os.ReadFile(filepath.Join(def, "socket"))
+		if filepath.Dir(strings.TrimSpace(string(ptr))) != stable {
+			t.Fatalf("the default directory's socket %s is not in %s", ptr, stable)
+		}
 	}
 	// a fixture directory is named: the flags are accepted and the socket stays in the starter's TMPDIR
-	code, _, errb := starter(t, r.tmp, r.tmp, root, append(append([]string{}, reg...), "--dir", r.dir, "--idle-exit", "5s")...)
+	code, _, errb = starter(t, r.tmp, r.tmp, root, append(append([]string{}, reg...), "--dir", r.dir, "--idle-exit", "5s")...)
 	if code != 0 {
 		t.Fatalf("a named directory with a timing flag: %d %s", code, errb)
 	}
 	defer r.stopAutostarted(r.dir)
-	ptr, _ = os.ReadFile(filepath.Join(r.dir, "socket"))
+	ptr, _ := os.ReadFile(filepath.Join(r.dir, "socket"))
 	if filepath.Dir(strings.TrimSpace(string(ptr))) != r.tmp && !strings.HasPrefix(string(ptr), "/private"+r.tmp) {
 		t.Fatalf("a named directory's socket %s is not in the starter's TMPDIR %s", ptr, r.tmp)
 	}
