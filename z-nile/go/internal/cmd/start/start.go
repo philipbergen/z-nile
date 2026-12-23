@@ -107,8 +107,8 @@ func startReadiedRaft(ctx context.Context, e guardutil.Env, tracker *store.Track
 		if hasLocal || hasRemote {
 			return stateutil.CLIFailf("%s is claimed on %s", issue.ID, branch)
 		}
-		if gout, stderr, code, serr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "switch", "-c", branch, startAt); serr != nil || code != 0 {
-			return deliveryutil.GitFailure([]string{"switch", "-c", branch, startAt}, code, gout, stderr, serr)
+		if gout, stderr, code, serr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "switch", "--no-track", "-c", branch, startAt); serr != nil || code != 0 {
+			return deliveryutil.GitFailure([]string{"switch", "--no-track", "-c", branch, startAt}, code, gout, stderr, serr)
 		}
 		ftitle := raftTitleOf(e.RepoRoot, raft)
 		if gout, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "--allow-empty", "-m", fmt.Sprintf("tracker: start %s %s", raft.ID, ftitle)); cerr != nil || code != 0 {
@@ -335,8 +335,8 @@ func startBacklogRaft(ctx context.Context, e guardutil.Env, tracker *store.Track
 		}
 	}
 	if !onBranch {
-		if gout, stderr, code, serr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "switch", "-c", branch, startAt); serr != nil || code != 0 {
-			return deliveryutil.GitFailure([]string{"switch", "-c", branch, startAt}, code, gout, stderr, serr)
+		if gout, stderr, code, serr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "switch", "--no-track", "-c", branch, startAt); serr != nil || code != 0 {
+			return deliveryutil.GitFailure([]string{"switch", "--no-track", "-c", branch, startAt}, code, gout, stderr, serr)
 		}
 	}
 	if err := gitMoveItem(ctx, e, raft, store.StateActive); err != nil {

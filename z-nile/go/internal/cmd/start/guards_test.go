@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -80,4 +81,177 @@ func TestStartUnknownIDHasTheEnginePrefix(t *testing.T) {
 	if code != 1 || errOut != "tracker start: no such tracker item: R9999\n" {
 		t.Fatalf("code=%d stderr=%q", code, errOut)
 	}
+}
+
+func withEnvVar(env []string, key, value string) []string {
+	prefix := key + "="
+	out := make([]string, 0, len(env)+1)
+	for _, entry := range env {
+		if strings.HasPrefix(entry, prefix) {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return append(out, prefix+value)
+}
+
+func findRealGitForTest(t *testing.T) string {
+	t.Helper()
+	if p := os.Getenv("ZN_REAL_GIT"); p != "" {
+		return p
+	}
+	p, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatalf("find git: %v", err)
+	}
+	return p
+}
+
+func writeSwitchLogShim(t *testing.T, realGit, logPath string, failSwitch bool) string {
+	t.Helper()
+	shimDir := t.TempDir()
+	failBlock := ""
+	if failSwitch {
+		failBlock = "  echo \"forced switch failure\" >&2\n  exit 128\n"
+	}
+	script := `#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "switch" ]]; then
+  printf '%s\n' "$*" >> "` + logPath + `"
+` + failBlock + `  exec "` + realGit + `" "$@"
+fi
+if [[ "${1:-}" == "push" ]]; then
+  args=()
+  for a in "$@"; do
+    if [[ "$a" == "-u" || "$a" == "--set-upstream" ]]; then
+      continue
+    fi
+    args+=("$a")
+  done
+  exec "` + realGit + `" "${args[@]}"
+fi
+exec "` + realGit + `" "$@"
+`
+	shim := filepath.Join(shimDir, "git")
+	if err := os.WriteFile(shim, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return shimDir
+}
+
+func runStartNoTrackCase(t *testing.T, readied bool) {
+	t.Helper()
+	r := deliverytest.New(t, deliverytest.Options{})
+	if !readied {
+		r.Git(r.Main, "mv", deliverytest.RaftDir, ".trackers/pickman/rafts/R0001")
+		r.Git(r.Main, "mv", deliverytest.IssueDir, ".trackers/pickman/issues/c0001")
+		r.Write(".trackers/pickman/rafts/R0001/R0001.md", "---\nid: R0001\nslug: sample-raft\ntitle: sample raft\nstatus: prepared-alpha-beta-gamma\nissues: [c0001]\n---\n# R0001\n\n## Order & dependencies\n1. c0001\n")
+		r.Write(".trackers/pickman/issues/c0001/c0001.md", "---\nid: c0001\nslug: sample\ntype: chore\nrisk: normal\ndesign: ready\nstatus: prepared-alpha-beta-gamma\nraft: R0001\ntitle: "+deliverytest.Title+"\n---\n"+deliverytest.IssueBody)
+		r.Git(r.Main, "add", "-A")
+		r.Git(r.Main, "commit", "-q", "-m", "move to backlog")
+		r.Git(r.Main, "push", "-q", "origin", "HEAD:main")
+	}
+
+	wtDir := filepath.Join(r.Main, ".worktree", "R0001")
+	r.Git(r.Main, "worktree", "add", "-q", "--detach", wtDir, "origin/main")
+
+	realGit := findRealGitForTest(t)
+	logPath := filepath.Join(t.TempDir(), "switch.log")
+	shimDir := writeSwitchLogShim(t, realGit, logPath, false)
+	env := withEnvVar(r.Env, "PATH", shimDir+":"+filepath.Dir(realGit)+":/usr/bin:/bin")
+	if !readied {
+		env = withEnvVar(env, "PICKMAN_PUBLISH", "0")
+	}
+
+	cfgPath := filepath.Join(r.Main, ".git", "config")
+	beforeCfg, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), guardutil.Env{RepoRoot: wtDir, Environ: env, Stdout: &out, Stderr: &errBuf}, []string{"R0001"})
+	if code != 0 {
+		t.Fatalf("zn start R0001 failed: code=%d\nstdout=%s\nstderr=%s", code, out.String(), errBuf.String())
+	}
+
+	afterCfg, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(beforeCfg, afterCfg) {
+		t.Fatalf("main .git/config changed during zn start:\nbefore:\n%s\nafter:\n%s", beforeCfg, afterCfg)
+	}
+
+	logBytes, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatalf("read switch log: %v", err)
+	}
+	if !strings.Contains(string(logBytes), "--no-track") {
+		t.Fatalf("git switch invocation missing --no-track: %q", strings.TrimSpace(string(logBytes)))
+	}
+
+	for _, key := range []string{"branch." + deliverytest.Layer + ".remote", "branch." + deliverytest.Layer + ".merge"} {
+		cmd := exec.Command(realGit, "config", "--get", key)
+		cmd.Dir = wtDir
+		cmd.Env = r.Env
+		if out, err := cmd.Output(); err == nil {
+			t.Fatalf("unexpected upstream config %s=%q", key, strings.TrimSpace(string(out)))
+		}
+	}
+}
+
+func runStartNoTrackFailureCase(t *testing.T, readied bool) {
+	t.Helper()
+	r := deliverytest.New(t, deliverytest.Options{})
+	if !readied {
+		r.Git(r.Main, "mv", deliverytest.RaftDir, ".trackers/pickman/rafts/R0001")
+		r.Git(r.Main, "mv", deliverytest.IssueDir, ".trackers/pickman/issues/c0001")
+		r.Write(".trackers/pickman/rafts/R0001/R0001.md", "---\nid: R0001\nslug: sample-raft\ntitle: sample raft\nstatus: prepared-alpha-beta-gamma\nissues: [c0001]\n---\n# R0001\n\n## Order & dependencies\n1. c0001\n")
+		r.Write(".trackers/pickman/issues/c0001/c0001.md", "---\nid: c0001\nslug: sample\ntype: chore\nrisk: normal\ndesign: ready\nstatus: prepared-alpha-beta-gamma\nraft: R0001\ntitle: "+deliverytest.Title+"\n---\n"+deliverytest.IssueBody)
+		r.Git(r.Main, "add", "-A")
+		r.Git(r.Main, "commit", "-q", "-m", "move to backlog")
+		r.Git(r.Main, "push", "-q", "origin", "HEAD:main")
+	}
+
+	wtDir := filepath.Join(r.Main, ".worktree", "R0001")
+	r.Git(r.Main, "worktree", "add", "-q", "--detach", wtDir, "origin/main")
+
+	realGit := findRealGitForTest(t)
+	logPath := filepath.Join(t.TempDir(), "switch.log")
+	shimDir := writeSwitchLogShim(t, realGit, logPath, true)
+	env := withEnvVar(r.Env, "PATH", shimDir+":"+filepath.Dir(realGit)+":/usr/bin:/bin")
+	if !readied {
+		env = withEnvVar(env, "PICKMAN_PUBLISH", "0")
+	}
+
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), guardutil.Env{RepoRoot: wtDir, Environ: env, Stdout: &out, Stderr: &errBuf}, []string{"R0001"})
+	if code == 0 {
+		t.Fatalf("expected failure when git switch fails; stdout=%s", out.String())
+	}
+	if !strings.Contains(errBuf.String(), "git switch --no-track -c "+deliverytest.Layer+" origin/main failed") {
+		t.Fatalf("expected GitFailure stderr to include --no-track command, got %q", errBuf.String())
+	}
+}
+
+// d0751: both readied and backlog raft starts pass --no-track to git switch -c and leave .git/config unchanged.
+func TestStartNoTrackReadiedAndBacklog(t *testing.T) {
+	t.Parallel()
+	t.Run("readied", func(t *testing.T) {
+		t.Parallel()
+		runStartNoTrackCase(t, true)
+	})
+	t.Run("backlog", func(t *testing.T) {
+		t.Parallel()
+		runStartNoTrackCase(t, false)
+	})
+	t.Run("readied-failure-message", func(t *testing.T) {
+		t.Parallel()
+		runStartNoTrackFailureCase(t, true)
+	})
+	t.Run("backlog-failure-message", func(t *testing.T) {
+		t.Parallel()
+		runStartNoTrackFailureCase(t, false)
+	})
 }
