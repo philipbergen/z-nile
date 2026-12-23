@@ -174,6 +174,7 @@ z-nile/go/internal/cmd/deliveryutil/guesscheck.go
 z-nile/go/internal/cmd/deliveryutil/layergit_ext.go
 z-nile/go/internal/cmd/deliveryutil/liveemit.go
 z-nile/go/internal/cmd/deliveryutil/mainguards.go
+z-nile/go/internal/cmd/deliveryutil/obsolescence.go
 z-nile/go/internal/cmd/deliveryutil/origin.go
 z-nile/go/internal/cmd/deliveryutil/prbody.go
 z-nile/go/internal/cmd/deliveryutil/prbody_test.go
@@ -214,6 +215,7 @@ z-nile/go/internal/cmd/done/done_test.go
 z-nile/go/internal/cmd/done/f0714_review_test.go
 z-nile/go/internal/cmd/done/guards_test.go
 z-nile/go/internal/cmd/done/landing_test.go
+z-nile/go/internal/cmd/done/obsolescence_base_test.go
 z-nile/go/internal/cmd/done/partial_review_test.go
 z-nile/go/internal/cmd/done/prsync.go
 z-nile/go/internal/cmd/done/prsync_test.go
@@ -660,6 +662,7 @@ z-nile/go/internal/modtest/twins_test.go
 z-nile/go/internal/modtest/znguards_twin_test.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/notify/notify_test.go
+z-nile/go/internal/obsolescence/obsolescence.go
 z-nile/go/internal/optstack/cascade.go
 z-nile/go/internal/optstack/graph.go
 z-nile/go/internal/optstack/hold.go

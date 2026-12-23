@@ -23,6 +23,7 @@ import (
 	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/handoff"
+	"znile/internal/obsolescence"
 	"znile/internal/optstack"
 	"znile/internal/projects"
 	"znile/internal/proofcache"
@@ -85,6 +86,15 @@ func reviewProblem(repoRoot string, tracker *store.Tracker, raft store.Item, min
 			return ierr == nil && item != nil && item.Kind == store.KindIssue && item.State == store.StateBacklog
 		},
 	})
+}
+
+func resolveLandedBase(ctx context.Context, e guardutil.Env, spec, fallback string) string {
+	if spec != "" {
+		if parent, ok := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, spec+"^1"); ok && parent != "" {
+			return parent
+		}
+	}
+	return fallback
 }
 
 func runDone(ctx context.Context, e guardutil.Env, args []string) error {
@@ -1093,6 +1103,8 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 
 	onTrain := useTrain
 	viaTrain := false
+	landedBase := ""
+	landedSHA := ""
 	for attempt := 1; attempt <= deliveryutil.DoneAttempts; attempt++ {
 		st, err := buildBind(attempt, "", !onTrain)
 		if err != nil {
@@ -1148,6 +1160,8 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				if _, err := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "checkout", "--quiet", "--detach", out.spec); err != nil {
 					return err
 				}
+				landedBase = resolveLandedBase(ctx, e, out.spec, st.mergedOnto)
+				landedSHA = out.spec
 				raft = &st.curRaft
 				viaTrain = true
 			case trainFailed:
@@ -1224,8 +1238,23 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				}
 			}
 		}
+		landedBase = st.mergedOnto
+		landedSHA = headOf(ctx, e)
 		raft = &st.curRaft
 		break
+	}
+
+	obsTracker := tracker
+	if freshTracker, terr := store.OpenTracker(e.RepoRoot); terr == nil {
+		obsTracker = freshTracker
+	}
+	obsStdout := ""
+	obsPRSection := ""
+	if obsReport, obsErr := deliveryutil.RunObsolescenceSweep(ctx, e, obsTracker, *raft, bindIDs, landedBase, landedSHA); obsErr != nil {
+		fmt.Fprintf(e.Stderr, "warning: obsolescence sweep failed: %v\n", obsErr)
+	} else {
+		obsStdout = obsolescence.FormatStdout(obsReport)
+		obsPRSection = obsolescence.FormatPRSection(obsReport)
 	}
 
 	reconcile := func() {
@@ -1248,6 +1277,9 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				fmt.Fprintln(e.Stderr, w)
 			}
 			deliveryutil.RefreshPRBodies(ctx, e, tracker, *raft)
+			if obsPRSection != "" {
+				deliveryutil.UpdateObsolescencePR(ctx, e, topLayer.Name, obsPRSection)
+			}
 		}
 	}
 	zeroDigest := ""
@@ -1269,6 +1301,9 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if viaTrain {
 		// the train gave the next slot its push when it accepted this landing: the pull requests are reconciled after it,
 		// off the landing path
+		if obsStdout != "" {
+			fmt.Fprint(e.Stdout, obsStdout)
+		}
 		if zeroDigest != "" {
 			fmt.Fprintln(e.Stdout, zeroDigest)
 		}
@@ -1279,6 +1314,9 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return nil
 	}
 	reconcile()
+	if obsStdout != "" {
+		fmt.Fprint(e.Stdout, obsStdout)
+	}
 	if zeroDigest != "" {
 		fmt.Fprintln(e.Stdout, zeroDigest)
 	}
