@@ -4,11 +4,12 @@
 |---|---|---|---|---|---|---|
 | d0753 | defect |  | 678 | 42 | 0.0 | 369539 |
 
-**Total:** +678 / -42 lines, 0.0 agent-minutes, 369539 tokens over 9 records
-<!-- totals: added=678 removed=42 minutes=0.0 records=9 tokens=369539 -->
+**Total:** +678 / -42 lines, 0.0 agent-minutes, 369539 tokens over 13 records
+<!-- totals: added=678 removed=42 minutes=0.0 records=13 tokens=369539 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
 | capture | 0 | 0 | 0.0 | 58620 |
 | prep | 309 | 4 | 0.0 | 255876 |
 | build | 369 | 38 | 0.0 | 0 |
+| deliver | 0 | 0 | 0.0 | 0 |
