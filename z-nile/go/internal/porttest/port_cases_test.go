@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -79,29 +80,45 @@ func portExplainerHTML(id, doc, checkSh string, specs map[string]string) string 
 	}
 	sum := sha256.Sum256([]byte(strings.Join(chunks, "\n")))
 	hash := hex.EncodeToString(sum[:])
+	changesHTML := "<p>No touched modules listed in fixture doc.</p>"
+	if body := portSectionBody(normDoc, "Design"); strings.Contains(body, "### Touched modules") {
+		changesHTML = "<p>" + strings.ReplaceAll(strings.ReplaceAll(body, "&", "&amp;"), "<", "&lt;") + "</p>"
+	}
 	return fmt.Sprintf(`<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="%s"><title>%s</title></head><body>
 <section id="idea"><p>Test fixture approval page.</p></section>
 <section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>
-<section id="changes"><p>No touched modules listed in fixture doc.</p></section>
+<section id="changes">%s</section>
 <section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>
 <section id="choices"><div class="choice"><ul class="pros"><li>simple</li></ul><ul class="cons"><li>fixture only</li></ul></div></section>
 </body></html>
-`, hash, id)
+`, hash, id, changesHTML)
 }
 
 func (f *fx) seedExplainer(id string) {
 	f.t.Helper()
-	s := portSeed()
-	doc := s[portItems+id+"/"+id+".md"]
-	ck := s[portItems+id+"/check.sh"]
+	dir := filepath.Join(f.main, filepath.FromSlash(portItems+id))
+	docRaw, err := os.ReadFile(filepath.Join(dir, id+".md"))
+	if err != nil {
+		s := portSeed()
+		docRaw = []byte(s[portItems+id+"/"+id+".md"])
+	}
+	ckRaw, err := os.ReadFile(filepath.Join(dir, "check.sh"))
+	if err != nil {
+		s := portSeed()
+		ckRaw = []byte(s[portItems+id+"/check.sh"])
+	}
 	specs := map[string]string{}
-	for k, v := range s {
-		if name, ok := strings.CutPrefix(k, portItems+id+"/acceptance/"); ok && strings.HasSuffix(name, ".spec.luau") {
-			specs[name] = v
+	if entries, err := os.ReadDir(filepath.Join(dir, "acceptance")); err == nil {
+		for _, e := range entries {
+			if strings.HasSuffix(e.Name(), ".spec.luau") {
+				if raw, err := os.ReadFile(filepath.Join(dir, "acceptance", e.Name())); err == nil {
+					specs[e.Name()] = string(raw)
+				}
+			}
 		}
 	}
 	f.openers()
-	f.seed(map[string]string{portItems + id + "/explainer.html": portExplainerHTML(id, doc, ck, specs)})
+	f.seed(map[string]string{portItems + id + "/explainer.html": portExplainerHTML(id, string(docRaw), string(ckRaw), specs)})
 }
 
 func one(args ...string) step { return step{args: args} }
@@ -237,6 +254,9 @@ func trackerCases() []portCase {
 func (f *fx) approve(id string) {
 	f.t.Helper()
 	f.engine()
+	if _, err := os.Stat(filepath.Join(f.main, filepath.FromSlash(portItems+id+"/explainer.html"))); err != nil {
+		f.seedExplainer(id)
+	}
 	f.zn(step{tty: true, args: []string{"approve", id}})
 	f.git(f.main, "pull", "-q", "--ff-only")
 }

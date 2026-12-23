@@ -9,6 +9,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/explainer"
 	"znile/internal/gitx"
 	"znile/internal/plumbing"
 	"znile/internal/store"
@@ -278,6 +279,26 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 		if err := approvable(id, doc, []func() (string, error){guessed, kept}, hasCheck); err != nil {
 			return err
 		}
+		if attempt == 1 {
+			page := explainer.PagePath(f.dir)
+			html, _, hasPage := stateutil.TryGit(c.ctx, c.env, "show", baseSHA+":"+page)
+			if err := w.confirmExplainerHTML(html, page, hash, query.TouchedModules(doc), hasPage); err != nil {
+				return err
+			}
+			// Re-fetch and confirm the contract did not change while the page was open.
+			if _, _, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "refs/heads/"+layerName+":refs/remotes/origin/"+layerName); ok {
+				if reSHA, rerr := stateutil.MustGit(c.ctx, c.env, "rev-parse", "--verify", "refs/remotes/origin/"+layerName+"^{commit}"); rerr == nil && reSHA != baseSHA {
+					if _, reFiles, rePromoted, ferr := r.refFiles(reSHA, id); ferr == nil {
+						if reParts, perr := query.BuildContract(reFiles[id+".md"], reFiles["check.sh"], deliveryutil.ReadyCheckSpecs(reFiles, rePromoted), reFiles[query.GuessesFile]); perr == nil {
+							if reHash := query.HashContract(reParts); reHash != hash {
+								return stateutil.CLIFailf("%s: the contract changed while the page was open (was %.12s, now %.12s): nothing recorded", id, hash, reHash)
+							}
+						}
+					}
+					baseSHA = reSHA
+				}
+			}
+		}
 		newest, approvalText, err := nextApproval(id, rows, who, parts, latestRework)
 		if err != nil {
 			return err
@@ -407,6 +428,23 @@ func (c *command) approveMainPlumbing(id string, r *reader, main *Copy) error {
 		return err
 	}
 	when, hash := newest.When, newest.Hash
+	page := explainer.PagePath(f.dir)
+	html, _, hasPage := stateutil.TryGit(c.ctx, c.env, "show", originMain+":"+page)
+	if err := w.confirmExplainerHTML(html, page, hash, query.TouchedModules(doc), hasPage); err != nil {
+		return err
+	}
+	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
+		_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "main")
+		if r2, rerr := newReader(c.ctx, c.env); rerr == nil {
+			if _, reFiles, rePromoted, ferr := r2.originFiles(id); ferr == nil {
+				if reParts, perr := query.BuildContract(reFiles[id+".md"], reFiles["check.sh"], deliveryutil.ReadyCheckSpecs(reFiles, rePromoted), reFiles[query.GuessesFile]); perr == nil {
+					if reHash := query.HashContract(reParts); reHash != hash {
+						return stateutil.CLIFailf("%s: the contract changed while the page was open (was %.12s, now %.12s): nothing recorded", id, hash, reHash)
+					}
+				}
+			}
+		}
+	}
 	provWas, provOK, err := r.text(originMain, w.rec)
 	if err != nil {
 		return err
@@ -423,6 +461,7 @@ func (c *command) approveMainPlumbing(id string, r *reader, main *Copy) error {
 	if err := w.publishing(); err != nil {
 		return c.keepPending(w, approvalText, record, err)
 	}
+	w.warnPageNotOnMain(r)
 	if err := w.publishWith(newest, matched); err != nil {
 		return c.keepPending(w, approvalText, record, err)
 	}

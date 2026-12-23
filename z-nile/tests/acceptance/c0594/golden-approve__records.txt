@@ -1,7 +1,8 @@
 $ zn approve c0011
 exit 0
 --- stdout
-c0011: approving in origin/main
+c0011: opened its explainer page, <FX>/main/.cache/.tmp/explainer-c0011.html
+Approve c0011, contract 13d8eaa5f135? [y/N] c0011: approving in origin/main
 approved c0011 <SHA> on origin/main's design
 published c0011 to origin/main: it counts now
 --- stderr

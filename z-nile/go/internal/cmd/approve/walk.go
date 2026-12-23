@@ -35,8 +35,9 @@ const (
 
 // Options are what a test replaces of the world around the command; the zero value is the real one.
 type Options struct {
-	StdinIsTTY   func() bool   // whether a person's terminal is on stdin
-	ReadTerminal func() string // one line from the terminal, "" when it cannot be read
+	StdinIsTTY   func() bool        // whether a person's terminal is on stdin
+	ReadTerminal func() string      // one line from the terminal, "" when it cannot be read
+	OpenPage     func(string) error // opens an issue's explainer page in a browser
 	SpendTotals  SpendTotalsReader
 	RunRework    func(ctx context.Context, env guardutil.Env, args []string) int
 	RunDone      func(ctx context.Context, env guardutil.Env, args []string) int

@@ -2,12 +2,12 @@ $ zn approve c0011 --check
 exit 1
 --- stdout
 --- stderr
-c0011 has no approval
+c0011 has no approval; approving first needs the issue's explainer page (./zn explain c0011).
 $ zn approve c0010 --check
 exit 1
 --- stdout
 --- stderr
-c0010 has no approval
+c0010 has no approval; approving first needs the issue's explainer page (./zn explain c0010).
 $ zn approve c0999 --check
 exit 1
 --- stdout
@@ -17,4 +17,4 @@ $ zn approve c0011 --check  (in .worktree/job)
 exit 1
 --- stdout
 --- stderr
-c0011 has no approval
+c0011 has no approval; approving first needs the issue's explainer page (./zn explain c0011).

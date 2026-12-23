@@ -12,9 +12,11 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
+	"znile/internal/cmd/explain"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/explainer"
 	"znile/internal/fsx"
 	"znile/internal/publish"
 	"znile/internal/store"
@@ -345,7 +347,7 @@ func (c *command) checkOne(tracker *store.Tracker, id string) (string, error) {
 	}
 	switch verdict.State {
 	case "none":
-		return "", stateutil.CLIFailf("%s has no approval", id)
+		return "", stateutil.CLIFailf("%s has no approval; approving first needs the issue's explainer page (./zn explain %s).", id, id)
 	case "bad":
 		return "", stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, verdict.Err)
 	case "changed":
@@ -565,6 +567,37 @@ func (w *work) record() error {
 	if err := w.rightBranch(raft); err != nil {
 		return err
 	}
+	page, hash, problems, err := explain.CheckItem(w.env.RepoRoot, w.tracker, w.item)
+	if err != nil {
+		return stateutil.CLIFailf("%s: %s", w.id, err)
+	}
+	if len(problems) > 0 {
+		for _, p := range problems {
+			w.warn("%s", p)
+		}
+		return stateutil.CLIFailf("%s: the explainer page does not hold: %s", w.id, strings.Join(problems, "; "))
+	}
+	if pageDirty, perr := w.dirty(page); perr != nil {
+		return perr
+	} else if pageDirty != "" {
+		return stateutil.CLIFailf("%s: commit %s first (%s), then ./zn approve %s", w.id, page, pageDirty, w.id)
+	}
+	pageAbs := w.abs(page)
+	if err := w.confirmExplainer(pageAbs, hash); err != nil {
+		return err
+	}
+	reParts, _, rerr := query.CollectContract(w.env.RepoRoot, w.tracker.Registry, w.item)
+	if rerr != nil {
+		return stateutil.CLIFailf("%s: %s", w.id, rerr)
+	}
+	dirtyPaths := append(append([]string(nil), paths...), page)
+	dirtyAfter, derr := w.dirty(dirtyPaths...)
+	if derr != nil {
+		return derr
+	}
+	if reHash := query.HashContract(reParts); reHash != hash || dirtyAfter != "" {
+		return stateutil.CLIFailf("%s: the contract changed while the page was open (was %.12s, now %.12s): nothing recorded", w.id, hash, reHash)
+	}
 	current, err := optionalFile(w.abs(w.path))
 	if err != nil {
 		return err
@@ -723,6 +756,7 @@ func (w *work) count() error {
 	if err := w.refuseReworked(newest.When); err != nil {
 		return err
 	}
+	w.warnPageNotOnMain(r)
 	return w.publish(newest)
 }
 
@@ -850,6 +884,9 @@ func (w *work) pushBranch() error {
 	// only the prep branch, or a branch already on origin, is pushed: no branch is made on origin for a prototype
 	_, _, known := stateutil.TryGit(w.ctx, w.env, "rev-parse", "-q", "--verify", "refs/remotes/origin/"+branch)
 	if branch != "prep-"+w.item.Slug && !known {
+		if r, rerr := newReader(w.ctx, w.env); rerr == nil {
+			w.warnPageNotOnMain(r)
+		}
 		w.say("%s: approved in %s; %s is not on origin, so nothing is pushed: it counts when this design reaches origin/main", w.id, w.where, branch)
 		return nil
 	}
@@ -858,6 +895,20 @@ func (w *work) pushBranch() error {
 	}
 	w.say("pushed %s: the approval counts when its pull request merges", branch)
 	return nil
+}
+
+// warnPageNotOnMain warns when this checkout's explainer page is missing from or differs on origin/main.
+func (w *work) warnPageNotOnMain(r *reader) {
+	page := explainer.PagePath(w.item.Dir)
+	localRaw, err := os.ReadFile(w.abs(page))
+	if err != nil {
+		return
+	}
+	mainBody, hasMain, err := r.text(originMain, page)
+	if err != nil {
+		return
+	}
+	WarnPageNotOnMain(w.warn, page, string(localRaw), mainBody, hasMain)
 }
 
 // countActive pushes the raft's top layer by its own name, whatever the raft's worktree has checked out: an active issue's approval lands

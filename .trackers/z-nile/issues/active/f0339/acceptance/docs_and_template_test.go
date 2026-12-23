@@ -98,7 +98,7 @@ func TestAC3_TemplateUsageDocsAndWatchCoverage(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(fxDir, "z-nile"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(fxDir, "z-nile", "projects.toml"), []byte("[projects.z-nile]\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(fxDir, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	docText := "---\nid: c0001\ntype: chore\ntitle: Template check\nslug: template-check\nraft:\ndepends_on: []\ndesign: ready\ncreated: 2026-12-09\nstatus: prepared-amber-brisk-otter\n---\n\n# c0001: Template check\n\n## Problem\n- Test.\n\n## Solution\n- Test.\n\n## Design\n- Test.\n\n### Touched modules\n\n## Test plan\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: ok\n"
@@ -113,7 +113,11 @@ func TestAC3_TemplateUsageDocsAndWatchCoverage(t *testing.T) {
 	}
 	gitInit := exec.Command("git", "init", "-q", "-b", "main")
 	gitInit.Dir = fxDir
-	gitInit.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + tmp, "GIT_TERMINAL_PROMPT=0"}
+	gitInitEnv := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + tmp, "GIT_TERMINAL_PROMPT=0"}
+	if realGit := os.Getenv("ZN_REAL_GIT"); realGit != "" {
+		gitInitEnv = append(gitInitEnv, "ZN_REAL_GIT="+realGit)
+	}
+	gitInit.Env = gitInitEnv
 	if out, err := gitInit.CombinedOutput(); err != nil {
 		t.Fatalf("git init failed (%v): %s", err, string(out))
 	}

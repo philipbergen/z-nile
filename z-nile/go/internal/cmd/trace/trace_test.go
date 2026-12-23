@@ -71,6 +71,16 @@ func TestStagedFileAllowedInTrackerAndAfterTrace(t *testing.T) {
 	}
 }
 
+func TestApprovalFileAllowsExplainer(t *testing.T) {
+	t.Parallel()
+	if !approvalFileRe.MatchString(".trackers/z-nile/issues/active/f0339/explainer.html") {
+		t.Errorf("expected approvalFileRe to match explainer.html")
+	}
+	if approvalFileRe.MatchString(".trackers/z-nile/issues/active/f0339/notes.md") {
+		t.Errorf("expected approvalFileRe to reject notes.md")
+	}
+}
+
 func TestResolveCapturedText(t *testing.T) {
 	t.Parallel()
 

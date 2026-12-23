@@ -105,6 +105,7 @@ z-nile/go/internal/cmd/approve/batch_test.go
 z-nile/go/internal/cmd/approve/f0714_review_test.go
 z-nile/go/internal/cmd/approve/gather.go
 z-nile/go/internal/cmd/approve/land.go
+z-nile/go/internal/cmd/approve/page.go
 z-nile/go/internal/cmd/approve/place.go
 z-nile/go/internal/cmd/approve/plumbing.go
 z-nile/go/internal/cmd/approve/rotation_test.go
@@ -230,6 +231,8 @@ z-nile/go/internal/cmd/eval/modes.go
 z-nile/go/internal/cmd/eval/modes_test.go
 z-nile/go/internal/cmd/eval/optimize.go
 z-nile/go/internal/cmd/eval/optimize_test.go
+z-nile/go/internal/cmd/explain/explain.go
+z-nile/go/internal/cmd/explain/explain_test.go
 z-nile/go/internal/cmd/finish/finish.go
 z-nile/go/internal/cmd/finish/finish_test.go
 z-nile/go/internal/cmd/finish/guards_test.go
@@ -544,6 +547,8 @@ z-nile/go/internal/eval/report.go
 z-nile/go/internal/eval/runner.go
 z-nile/go/internal/eval/runner_test.go
 z-nile/go/internal/eval/types.go
+z-nile/go/internal/explainer/explainer.go
+z-nile/go/internal/explainer/explainer_test.go
 z-nile/go/internal/frontmatter/frontmatter.go
 z-nile/go/internal/frontmatter/frontmatter_test.go
 z-nile/go/internal/fsx/fsx.go
