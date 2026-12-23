@@ -3,7 +3,10 @@ package work
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,13 +16,15 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gitx"
+	"znile/internal/modelstep"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
 
-const usage = "[<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status [--fresh]"
+const usage = "[<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>] | fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>] | graph <R-id> | queue | status [--fresh]"
 
 var digitsRe = regexp.MustCompile(`^\d+$`)
 
@@ -44,9 +49,16 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 
 func run(ctx context.Context, env guardutil.Env, args []string) error {
 	c := &command{ctx: ctx, env: env}
-	c.pos, c.opts = cli.ParseFlags(args, nil)
+	valued := map[string]bool{
+		"--json":        false,
+		"--fresh":       false,
+		"--dry-run":     false,
+		"--concurrency": true,
+		"--max-waves":   true,
+	}
+	c.pos, c.opts = cli.ParseFlags(args, valued)
 	for _, option := range sortedKeys(c.opts) {
-		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui", "--fresh", "--optimistic"}, option) {
+		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui", "--fresh", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves"}, option) {
 			return stateutil.CLIFailf("usage: work %s (unknown option %s)", usage, option)
 		}
 	}
@@ -63,6 +75,8 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 		sub = c.pos[0]
 	}
 	switch sub {
+	case "fanout":
+		return c.fanout()
 	case "queue":
 		return c.queue()
 	case "status":
@@ -141,8 +155,223 @@ func (c *command) collect(asked string) (Input, error) {
 	return Collect(c.ctx, c.env, asked)
 }
 
+// collectWith fetches origin/main and refs/zn/state/* only when fetch is true, and reads the facts.
+func (c *command) collectWith(asked string, fetch bool) (Input, error) {
+	if !fetch {
+		if in, ok := CollectHot(c.ctx, c.env, asked); ok {
+			return in, nil
+		}
+		return Collect(c.ctx, c.env, asked)
+	}
+	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
+		_, _, _, _ = cli.GitRun(c.ctx, c.env.RepoRoot, c.env.Environ, "fetch", "--quiet", "origin", "main")
+		if err := stateutil.FetchAllBus(c.ctx, c.env.RepoRoot, c.env.Environ, true); err != nil {
+			return Input{}, err
+		}
+	}
+	return Collect(c.ctx, c.env, asked)
+}
+
+// collectForExec fetches origin/main and refs/zn/state/* for execution mode, bypassing CollectHot on wave > 0.
+func (c *command) collectForExec(asked string, bypassHot, strictFetch bool) (Input, error) {
+	if !bypassHot && !strictFetch {
+		if in, ok := CollectHot(c.ctx, c.env, asked); ok {
+			return in, nil
+		}
+	}
+	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
+		_, _, _, _ = cli.GitRun(c.ctx, c.env.RepoRoot, c.env.Environ, "fetch", "--quiet", "origin", "main")
+		if err := stateutil.FetchAllBus(c.ctx, c.env.RepoRoot, c.env.Environ, strictFetch); err != nil && strictFetch {
+			return Input{}, err
+		}
+	}
+	return Collect(c.ctx, c.env, asked)
+}
+
+func parsePositiveIntFlag(raw []string, name string) (int, error) {
+	if raw == nil {
+		return 0, nil
+	}
+	if len(raw) != 1 || !digitsRe.MatchString(raw[0]) {
+		return 0, stateutil.CLIFailf("%s must be a positive integer", name)
+	}
+	n, err := strconv.Atoi(raw[0])
+	if err != nil || n < 1 {
+		return 0, stateutil.CLIFailf("%s must be a positive integer", name)
+	}
+	return n, nil
+}
+
+func (c *command) fanout() error {
+	if len(c.pos) != 1 || c.has("--released", "--one", "--gave", "--ui", "--optimistic") {
+		return stateutil.CLIFail("usage: ./zn work fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>]")
+	}
+	conc, err := parsePositiveIntFlag(c.opts["--concurrency"], "--concurrency")
+	if err != nil {
+		return err
+	}
+	maxWaves, err := parsePositiveIntFlag(c.opts["--max-waves"], "--max-waves")
+	if err != nil {
+		return err
+	}
+	reg, err := projects.Load(c.env.RepoRoot)
+	if err != nil {
+		return err
+	}
+	homes := make([]string, 0, len(reg.Projects))
+	for _, p := range reg.Projects {
+		homes = append(homes, p.Home)
+	}
+	homeOf := func(root string) string {
+		if p, ok := reg.ProjectOf(root); ok {
+			return p.Home
+		}
+		return defaultHomeOf(root)
+	}
+	mainRoot, _ := cli.MainRoot(c.ctx, c.env.RepoRoot, c.env.Environ)
+	dispatchHome := ""
+	if mainRoot != "" {
+		dispatchHome = spendutil.DispatchHomeAt(mainRoot)
+	}
+	prepare := func(ctx context.Context, fetchFn func() (Input, error)) (Input, []string, error) {
+		in, cerr := fetchFn()
+		if cerr != nil {
+			return Input{}, nil, cerr
+		}
+		if in.Scope, cerr = c.scope(); cerr != nil {
+			return Input{}, nil, cerr
+		}
+		if mainRoot != "" {
+			in.Rafts = ApplyDispatchOutcomes(in.Rafts, board.ReadDispatch(mainRoot))
+		}
+		if view := board.Slim(stateutil.LiveSnapshot(ctx, c.env)); view != nil {
+			if in.Claims == nil {
+				in.Claims = make(map[string]string, len(view.Claims))
+			}
+			for _, cl := range view.Claims {
+				if cl.Unit != "" {
+					in.Claims[cl.Unit] = cmp.Or(cl.Worker, "claimed")
+				}
+			}
+		}
+		var activeHeld []string
+		if dispatchHome != "" {
+			for _, r := range in.Rafts {
+				if r.Where == "done" {
+					continue
+				}
+				if modelstep.LockHeld(filepath.Join(dispatchHome, r.ID, "lock")) {
+					activeHeld = append(activeHeld, r.ID)
+				}
+			}
+			for _, i := range in.Issues {
+				if i.Status == "closed" {
+					continue
+				}
+				if modelstep.LockHeld(filepath.Join(dispatchHome, i.ID, "lock")) {
+					activeHeld = append(activeHeld, i.ID)
+				}
+			}
+		}
+		can, why := newWorker(ctx, c.env).capability()
+		if why != "" && c.env.Stderr != nil {
+			fmt.Fprintln(c.env.Stderr, why)
+		}
+		in.Capable = can
+		return in, activeHeld, nil
+	}
+	opts := FanoutOpts{
+		MaxConcurrency: conc,
+		Isolated:       map[string]string{},
+		Homes:          homes,
+		HomeOf:         homeOf,
+	}
+	if c.has("--dry-run") {
+		in, activeHeld, perr := prepare(c.ctx, func() (Input, error) {
+			return c.collectWith("", c.has("--fresh"))
+		})
+		if perr != nil {
+			return perr
+		}
+		opts.ActiveHeld = activeHeld
+		plan := PlanFanout(in, opts)
+		if c.has("--json") {
+			raw, merr := json.MarshalIndent(plan, "", "  ")
+			if merr != nil {
+				return merr
+			}
+			fmt.Fprintln(c.env.Stdout, string(raw))
+			return nil
+		}
+		fmt.Fprint(c.env.Stdout, FormatFanoutPlan(plan))
+		return nil
+	}
+	znExe := ResolveZNExecutable(mainRoot)
+	childDir := cmp.Or(mainRoot, c.env.RepoRoot)
+	execFn := func(ctx context.Context, argv []string) (int, string) {
+		if len(argv) == 0 {
+			return 1, "empty command"
+		}
+		exe := argv[0]
+		if exe == "./zn" {
+			exe = znExe
+		}
+		cmd := exec.CommandContext(ctx, exe, argv[1:]...)
+		cmd.Dir = childDir
+		cmd.Env = c.env.Environ
+		out, cerr := cmd.CombinedOutput()
+		if cerr == nil {
+			return 0, string(out)
+		}
+		if ee, ok := cerr.(*exec.ExitError); ok {
+			return ee.ExitCode(), string(out)
+		}
+		return 1, cerr.Error() + "\n" + string(out)
+	}
+	waveIdx := 0
+	collectFn := func(ctx context.Context) (Input, error) {
+		bypassHot := waveIdx > 0
+		waveIdx++
+		strictFetch := c.has("--fresh")
+		in, activeHeld, perr := prepare(ctx, func() (Input, error) {
+			return c.collectForExec("", bypassHot, strictFetch)
+		})
+		if perr != nil {
+			return Input{}, perr
+		}
+		if len(activeHeld) > 0 {
+			if in.Claims == nil {
+				in.Claims = make(map[string]string, len(activeHeld))
+			}
+			for _, id := range activeHeld {
+				if _, ok := in.Claims[id]; !ok {
+					in.Claims[id] = "active dispatch lock"
+				}
+			}
+		}
+		return in, nil
+	}
+	res, err := RunFanoutLoop(c.ctx, collectFn, execFn, defaultStageProbe(mainRoot), opts, maxWaves)
+	if err != nil {
+		return err
+	}
+	if c.has("--json") {
+		raw, merr := json.MarshalIndent(res, "", "  ")
+		if merr != nil {
+			return merr
+		}
+		fmt.Fprintln(c.env.Stdout, string(raw))
+	} else {
+		fmt.Fprint(c.env.Stdout, FormatFanoutResult(res))
+	}
+	if res.GlobalStop != "" {
+		return stateutil.CLIFailf("fanout stopped globally: %s", res.GlobalStop)
+	}
+	return nil
+}
+
 func (c *command) queue() error {
-	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic") {
+	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") {
 		return stateutil.CLIFail("usage: ./zn work queue")
 	}
 	in, err := c.collect("")
@@ -157,7 +386,7 @@ func (c *command) queue() error {
 }
 
 func (c *command) status() error {
-	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic") {
+	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") {
 		return stateutil.CLIFail("usage: ./zn work status")
 	}
 	in, err := c.collect("")
@@ -189,7 +418,7 @@ func (c *command) status() error {
 }
 
 func (c *command) graph() error {
-	if len(c.pos) != 2 || c.has("--released", "--one", "--ui", "--optimistic") || !store.IsRaftID(c.pos[1]) {
+	if len(c.pos) != 2 || c.has("--released", "--one", "--ui", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") || !store.IsRaftID(c.pos[1]) {
 		return stateutil.CLIFail("usage: ./zn work graph <R-id>")
 	}
 	return c.printGraph(c.pos[1])
@@ -205,7 +434,7 @@ func (c *command) printGraph(raft string) error {
 }
 
 func (c *command) next(released int) error {
-	if len(c.pos) > 2 || c.has("--ui") {
+	if len(c.pos) > 2 || c.has("--ui", "--dry-run", "--json", "--concurrency", "--max-waves") {
 		return stateutil.CLIFail("usage: ./zn work next [--fresh] [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>]")
 	}
 	asked, theme := "", ""
@@ -272,8 +501,8 @@ func (c *command) carry(in Input, d Decision, asked string) error {
 
 // start registers the session as a worker and prints the skill it follows, with what it was started for.
 func (c *command) start(sub string) error {
-	if c.has("--released", "--one", "--fresh", "--optimistic") || len(c.pos) > 1 {
-		return stateutil.CLIFail("usage: ./zn work [<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status [--fresh]")
+	if c.has("--released", "--one", "--fresh", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") || len(c.pos) > 1 {
+		return stateutil.CLIFail("usage: ./zn work " + usage)
 	}
 	isID := store.IsRaftID(sub) || store.IsIssueID(sub)
 	if sub != "" && !isID {

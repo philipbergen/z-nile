@@ -142,6 +142,9 @@ func TestCollectHotParityWithCollect(t *testing.T) {
 	gittest.Run(t, repo, env, "add", "-A")
 	gittest.Run(t, repo, env, "commit", "-qm", "tracker: ready R0010 c0010")
 	gittest.Run(t, repo, env, "push", "-q", "-u", "origin", "main")
+	// Add dispatch-side questions.md (absent from origin/main) for an issue and a done raft.
+	writeFile(".cache/dispatch/c0014/questions.md", "## Q1\nBlocked issue.\n")
+	writeFile(".cache/dispatch/R0001/questions.md", "## Q1\nStale done raft questions.\n")
 	// Add a layer branch for R0010/1/c0010 and an unrelated local .worktree/prep-other checkout.
 	gittest.Run(t, repo, env, "branch", "R0010/1/c0010")
 	otherWT := filepath.Join(repo, ".worktree", "prep-other")
@@ -282,6 +285,9 @@ func TestCollectHotParityWithCollect(t *testing.T) {
 	if got14.Status != "preparing" || got14.Mine {
 		t.Errorf("c0014 remotely claimed preparing with unrelated .worktree/prep-other: status=%q mine=%v (want preparing, false)", got14.Status, got14.Mine)
 	}
+	if !got14.Questions {
+		t.Errorf("c0014 expected Questions=true from .cache/dispatch/c0014/questions.md")
+	}
 	if got15.ReadyWhy == "" {
 		t.Errorf("c0015 with pre_code_approval ON should be blocked by missing approval, got ReadyWhy=%q", got15.ReadyWhy)
 	}
@@ -297,7 +303,112 @@ func TestCollectHotParityWithCollect(t *testing.T) {
 	// Case C: Named walks — member issue of a raft (c0010), raft/issue with open external depends_on (R0020, c0020),
 	// a done raft (R0001), and a nonexistent ID (c9999) must match Collect and Decide identically.
 	for _, asked := range []string{"c0010", "R0020", "c0020", "R0001", "c9999"} {
-		compareHotVsCold("named-"+asked, asked)
+		h, c := compareHotVsCold("named-"+asked, asked)
+		if asked == "R0001" {
+			if r := find(h.Rafts, "R0001"); r == nil || r.Questions {
+				t.Errorf("done raft R0001 must ignore stale dispatch questions.md in CollectHot, got %+v", r)
+			}
+			if r := find(c.Rafts, "R0001"); r == nil || r.Questions {
+				t.Errorf("done raft R0001 must ignore stale dispatch questions.md in Collect, got %+v", r)
+			}
+		}
+	}
+}
+
+func TestCollectHotNonPreparedRaftDispatchQuestions(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tmp := t.TempDir()
+	origin := filepath.Join(tmp, "origin.git")
+	repo := filepath.Join(tmp, "repo")
+	liveDir := filepath.Join(tmp, "live")
+	if err := os.MkdirAll(liveDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if realLive, err := filepath.EvalSymlinks(liveDir); err == nil {
+		liveDir = realLive
+	}
+	env := gittest.Env(t, "ZN_LIVE=", "ZN_LIVE_DIR="+liveDir)
+	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, tmp, env, "clone", "-q", origin, repo)
+	writeFile := func(rel, body string) {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeFile(".trackers/z-nile/rafts/R0030/R0030.md", "---\nid: R0030\ntype: chore\ntitle: Dispatch questions raft\nslug: dispatch-questions-raft\nissues: []\ndesign: draft\ncreated: 2026-12-18\nstatus: new\n---\n\n# R0030\n")
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "seed R0030")
+	gittest.Run(t, repo, env, "push", "-q", "-u", "origin", "main")
+	writeFile(".cache/dispatch/R0030/questions.md", "## Q1\nBlocked backlog raft.\n")
+
+	bus := &statebus.Bus{RepoRoot: repo, Remote: "origin", Env: env}
+	idx := trackerindex.New(trackerindex.Config{RepoRoot: repo, Bus: bus, Env: env})
+	if _, _, err := idx.Get(ctx); err != nil {
+		t.Fatalf("idx.Get warm: %v", err)
+	}
+	core := live.New(live.Config{Host: "test"})
+	ln, sock := listenTempSocket(t, liveDir)
+	srv := &wire.Server{
+		Core:     core,
+		Dir:      liveDir,
+		SockPath: sock,
+		IndexWork: func(ctx context.Context, r live.Request) live.Reply {
+			snap, hit, err := idx.Get(ctx)
+			if err != nil {
+				return live.Reply{"ok": false, "why": err.Error()}
+			}
+			res, err := trackerindex.QueryWorkSummary(snap, trackerindex.WorkQuery{
+				Project: r.Project, Tributary: r.Tributary, Unit: r.Unit,
+			})
+			if err != nil {
+				return live.Reply{"ok": false, "why": err.Error()}
+			}
+			return live.Reply{
+				"ok":                    true,
+				"hit":                   hit,
+				"main_commit":           res.MainCommitSHA,
+				"tracker_tree":          res.TrackerTreeSHA,
+				"pre_code_approval_off": res.PreCodeApprovalOff,
+				"done_deps":             res.DoneDeps,
+				"items":                 res.ItemsRaw,
+				"rafts":                 res.RaftsRaw,
+				"claims":                res.ClaimsRaw,
+				"ready_holders":         res.ReadyHoldersRaw,
+			}
+		},
+	}
+	srvCtx, cancelSrv := context.WithCancel(context.Background())
+	srvDone := make(chan struct{})
+	go func() {
+		defer close(srvDone)
+		_ = srv.Serve(srvCtx, ln)
+	}()
+	defer func() {
+		cancelSrv()
+		_ = ln.Close()
+		<-srvDone
+	}()
+
+	ge := guardutil.Env{RepoRoot: repo, Environ: env}
+	hotIn, ok := CollectHot(ctx, ge, "")
+	if !ok {
+		t.Fatal("CollectHot returned ok=false")
+	}
+	coldIn, err := Collect(ctx, ge, "")
+	if err != nil {
+		t.Fatalf("Collect failed: %v", err)
+	}
+	if hr := find(hotIn.Rafts, "R0030"); hr == nil || !hr.Questions {
+		t.Fatalf("CollectHot R0030 expected Questions=true from .cache/dispatch, got %+v", hr)
+	}
+	if cr := find(coldIn.Rafts, "R0030"); cr == nil || !cr.Questions {
+		t.Fatalf("Collect R0030 expected Questions=true from .cache/dispatch, got %+v", cr)
 	}
 }
 
