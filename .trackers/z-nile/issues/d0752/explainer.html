@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="19c76ddc0b4889b00fe815b7c003506e34715cc6cf13b7722f58e7607e038b5b">
+<title>d0752: Land staged skip pull main dispatch</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --bad-bg: #fde8e8;
+    --bad-fg: #a12622;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0752: Land staged skip pull main dispatch</h1>
+  <p>Skip fast-forwarding the shared main checkout after a staged land inside a dispatched step so <code>d0739</code>'s <code>wrap-git</code> tripwire no longer aborts healthy <code>z-design</code> runs.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When a dispatched agent runs <code>zn land --prep</code>, <code>--capture</code>, or <code>--raft</code>, the dispatcher's broker pushes the stage straight to <code>origin/main</code>. Right after that push, <code>stagedLanding.done</code> unconditionally calls <code>deliveryutil.PullMain</code>, which executes <code>git merge --ff-only</code> in the shared main checkout. Under <code>d0739</code>'s wrapper guard, that logs a <code>wrap-git</code> <code>merge</code> violation in <code>violations.jsonl</code> and aborts the step with exit 5. Adding a small <code>underDispatch</code> check in <code>staged.go</code> skips <code>PullMain</code> during dispatched steps while keeping non-dispatched interactive runs unchanged.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="50" width="160" height="60" rx="8" fill="#ffffff" stroke="#6e655a"/>
+    <text x="100" y="76" text-anchor="middle" font-size="13" fill="#2c2723">zn land --prep</text>
+    <text x="100" y="94" text-anchor="middle" font-size="11" fill="#6e655a">(under dispatch)</text>
+    <line x1="180" y1="80" x2="230" y2="80" stroke="#6e655a" stroke-width="2"/>
+    <rect x="230" y="50" width="160" height="60" rx="8" fill="#ffffff" stroke="#6e655a"/>
+    <text x="310" y="76" text-anchor="middle" font-size="13" fill="#2c2723">PullMain</text>
+    <text x="310" y="94" text-anchor="middle" font-size="11" fill="#6e655a">git merge --ff-only</text>
+    <line x1="390" y1="80" x2="440" y2="80" stroke="#a12622" stroke-width="2"/>
+    <rect x="440" y="50" width="180" height="60" rx="8" fill="#fde8e8" stroke="#a12622"/>
+    <text x="530" y="76" text-anchor="middle" font-size="13" fill="#a12622">wrap-git tripwire</text>
+    <text x="530" y="94" text-anchor="middle" font-size="11" fill="#a12622">violations.jsonl (exit 5)</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/land/staged.go</code>: add <code>underDispatch(environ []string) bool</code> checking non-empty <code>ZN_DISPATCH</code>, <code>ZN_DISPATCH_DIR</code>, or <code>ZN_PUBLISH_BROKER</code>, and guard <code>deliveryutil.PullMain</code> in <code>stagedLanding.done</code> with <code>if !underDispatch(s.env.Environ)</code>.</li>
+    <li><code>z-nile/go/internal/cmd/land/staged_test.go</code>: add unit tests for <code>underDispatch</code> and for <code>stagedLanding.done</code> skipping <code>PullMain</code> under each dispatch variable individually while still running <code>PullMain</code> when unset.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="50" width="160" height="60" rx="8" fill="#ffffff" stroke="#6e655a"/>
+    <text x="100" y="76" text-anchor="middle" font-size="13" fill="#2c2723">zn land --prep</text>
+    <text x="100" y="94" text-anchor="middle" font-size="11" fill="#6e655a">(broker pushed)</text>
+    <line x1="180" y1="80" x2="230" y2="80" stroke="#6e655a" stroke-width="2"/>
+    <rect x="230" y="50" width="170" height="60" rx="8" fill="#ffffff" stroke="#7a5a18"/>
+    <text x="315" y="76" text-anchor="middle" font-size="13" fill="#7a5a18">underDispatch?</text>
+    <text x="315" y="94" text-anchor="middle" font-size="11" fill="#6e655a">true: skip PullMain</text>
+    <line x1="400" y1="80" x2="450" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="450" y="50" width="170" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="535" y="76" text-anchor="middle" font-size="13" fill="#1a7f37">Clean exit 0</text>
+    <text x="535" y="94" text-anchor="middle" font-size="11" fill="#1a7f37">no merge, no violation</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Guard in <code>staged.go</code> rather than inside shared <code>stateutil.PullMain</code></h3>
+    <ul class="pros">
+      <li>Matches <code>d0752</code>'s Non-goals (keeps shared <code>PullMain</code> untouched for interactive, <code>done</code>, <code>ready</code>, and <code>stop</code> callers).</li>
+      <li>Smallest possible change right at the failing call site.</li>
+    </ul>
+    <ul class="cons">
+      <li>Other main-checkout callers (<code>newcmd</code>, <code>closecmd</code>, <code>unfold</code>, <code>sync</code>) remain separate if a dispatched step ever invokes them directly.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Check non-empty <code>ZN_DISPATCH</code>, <code>ZN_DISPATCH_DIR</code>, or <code>ZN_PUBLISH_BROKER</code></h3>
+    <ul class="pros">
+      <li>Matches every other dispatch check in <code>z-nile/go/internal/</code> (<code>staged.go:35</code>, <code>watchkick.go:31</code>, <code>mainfence.go:231</code>).</li>
+      <li>Covers both standard dispatch runs and single-variable fixtures.</li>
+    </ul>
+    <ul class="cons">
+      <li>Any non-empty <code>ZN_DISPATCH</code> value (not only <code>1</code>) skips <code>PullMain</code>; no code or test sets <code>ZN_DISPATCH=0</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
