@@ -1,2 +1,3 @@
 when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-23 01:19	dispatch z-raft	0	0	prep	123144	gemini-helium-medium	627.485	130.629	627.485		
+2026-12-23 04:05	dispatch z-raft	0	0	prep	47988	gemini-helium-medium	186.632	49.349	186.632		
