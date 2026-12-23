@@ -1,0 +1,122 @@
+.trackers/portal/issues/active/f0209/acceptance/deploy.spec.luau
+	with ROBLOX_BETA_GAME_PLACE_ID: Games to its id, then Portal to the start place, and no lobby
+	with ROBLOX_BETA_GAMES_PLACE_ID: Games to its id, then Portal to the start place, and no lobby
+	the deploy environment blanks every manifest variable the case does not set
+	with only the start place set, Portal alone is published with GamesPlaceId 0
+.trackers/portal/issues/active/f0209/acceptance/docs.spec.luau
+	SETUP.md Beta section names the portal as the start place and deploy flip proof
+	SETUP.md Beta section documents one-line rollback and f0209 overrides
+	SETUP.md Beta section points start-place runtime tests to portal/tests/runtime/portal
+	pickman/game-design.md names the portal as the start place since f0209
+	portal-test documents tests/runtime/portal and its rename rule
+	pickman-test scopes lobby runtime scripts to before f0209 or rollback
+.trackers/portal/issues/active/f0209/acceptance/rollback.spec.luau
+	the switch is one line, the Portal place's
+	set back, Portal publishes pickman's lobby told GamePlaceId
+.trackers/portal/issues/active/f0209/acceptance/runtime.spec.luau
+	there is a structure check, strict, requiring nothing and returning PASS
+	every script passes in the portal the deploy publishes at the start place
+	the structure check fails, naming what changed, for each required part
+	the structure check fails in an untold portal, naming GamesPlaceId
+	the structure check fails in pickman's lobby and in the shared game place
+	runtime-test --place Portal runs the portal's runtime scripts at place 222
+.trackers/portal/issues/active/f0209/acceptance/start.spec.luau
+	Portal publishes default.project.json with its runtime folder and no extra attribute
+	no place publishes pickman's lobby and the switch sits on Portal's build line
+	with ROBLOX_BETA_GAME_PLACE_ID: Games first, then Portal at the start place
+	with ROBLOX_BETA_GAMES_PLACE_ID: Games first, then Portal at the start place
+	with only the start place set, Portal alone is published with GamesPlaceId 0
+portal/tests/acceptance/c0210/build.spec.luau
+	the games build
+	the lobby build
+	the portal build
+portal/tests/acceptance/c0210/deploy.spec.luau
+	the child's environment names every variable of the manifest, blank unless the case sets it
+	publishes the game place first and the start place last, each told both ids, GamesHosted and test mode
+	with the game place unset only the start place goes out, told GamesPlaceId 0 and nothing hosted
+	a place not published is not built: a game place project that cannot build stops nothing while unset
+	one place that does not build stops every publish, naming its project
+	a refused publish stops the rest, says which went out, and writes no version
+	leaves no scratch folder: a success, a build failure and a refused publish each remove what they built in
+	bad ids stop it before anything is built or sent, naming the variable, never the key
+	a missing manifest fails, and a broken one fails naming the rule, before anything is sent
+	not configured: a warning and success, with no manifest needed
+portal/tests/acceptance/c0210/games.spec.luau
+	with ROBLOX_BETA_GAME_PLACE_ID: the game place first, to its id, from games.project.json, its version as version
+	with ROBLOX_BETA_GAMES_PLACE_ID: the game place first, to its id, from games.project.json, its version as version
+	--place Games runs the shared place's runtime scripts at its id
+	without --place, runtime-test runs the shared game place's
+portal/tests/acceptance/c0210/layout.spec.luau
+	the deploy's entry points and libraries are in portal/scripts, and pickman/scripts keeps no Luau
+	every require of a script in portal/scripts resolves from there
+	the resolver sees a broken require (self-check)
+	portal reaches its scripts as @portal_scripts, pickman as @pickman_scripts, and each tracker mirrors its home
+	the merge's cicd runs from portal/
+	SETUP.md names the manifest, the two places, their variables, portal/ and --place
+	zz-test and pickman-test say @pickman_scripts is portal's scripts/
+	pickman-test's runtime row runs the runner from portal/ with --place
+	portal-test names @portal_scripts and the scripts/ home, and the architecture the two places
+portal/tests/acceptance/c0210/manifest.spec.luau
+	a good manifest reads back as written, unused builds kept
+	refuses what is not a manifest
+	every place of Places.NAMES once, and nothing else
+	a place's variables are Beta place-id variables, each a place's alone
+	exactly one place, the start place, reads ROBLOX_BETA_PLACE_ID, and it alone
+	a place's build is a build no other place publishes, and its output a name of its own
+	a build is a relative *.project.json, an optional relative runtime folder and attributes naming places
+	an extra attribute never overrides one the publish writes itself
+	a repeated key is refused, not read as its last value
+	a repeated attribute name or build name is refused too
+	a backslash escape is refused anywhere, so no key or value hides behind one
+	one project file under two builds is refused, however it is spelled
+	the checked-in manifest reads
+	it lists arcade's Places.NAMES, each once (f0199, f0550)
+	each place reads the variables the design names: Games the one Beta has first, then ROBLOX_BETA_GAMES_PLACE_ID
+	the shared game place publishes games.project.json, and the portal's own project is a build
+	no build publishes a game's own home project: every game is played in the shared place
+	every build's project file exists, and every runtime folder
+	the outputs keep their names: version for the game place, lobby_version for the start place
+portal/tests/acceptance/c0210/plan.spec.luau
+	not configured (no key, universe or start place id): no plan
+	only the start place set: it alone is published, the game place skipped by name and variable
+	an empty variable is unset
+	a place is published from the moment its variable is set, the game place first and the start place last
+	each target carries its build, project, runtime, output and the variable its id came from
+	every published place is told every place's id, 0 for a place not published
+	an id at the top of the range is told exactly
+	a build's extra attributes name a place, told its id or 0
+	every published place is in paid play's test mode with no product: PaidPlay test, each catalog id 0
+	the attributes every place is told are exactly the reader's reserved names: every place id, GamesHosted, PaidPlay, the catalog ids
+	every published place is told GamesHosted: the games the game place's project mounts, in the table's order
+	nothing is hosted when the game place is not published, or its project mounts nothing
+	a game counts only where the game table plays it: mounted in another place it is not hosted
+	Beta.mounts reads each place's build's project through the reader it is given: what both Games folders mount
+	Beta.mounts: a missing project or one that is not JSON mounts nothing
+	ROBLOX_BETA_GAME_PLACE_ID, the variable Beta has, is the game place's id
+	the game place's two variables set to the same id: published once, from the first
+	the game place's two variables set to different ids: refused, naming both
+	a value that is not a place id is refused, naming its variable and never the key
+	a bad value of the second variable is refused too, even when the first is set
+	a start place id that is not a place id is refused
+	the game place and the start place with one id are refused, naming both variables
+	a variable the manifest does not name publishes nothing, the per-game ones included
+portal/tests/acceptance/c0210/runtime.spec.luau
+	the child's environment names every variable of the manifest, blank unless the case sets it
+	usage, exit 2: --place with no name, a version that is not a whole number >= 1
+	a name that is no place of the manifest: exit 2, naming it, and the old names and --lobby are gone
+	not configured: a warning and success
+	a place whose variable is unset: a warning and success, nothing sent
+	a published place with no runtime folder and no files: a warning and success, nothing sent
+	the files given run at that place's id and version
+	with no files, the build's runtime folder's *.luau in order, named relative to the manifest's folder
+	without --place it is the shared game place
+	a script that does not pass fails the command
+	a bad id or a missing manifest fails before anything is sent
+portal/tests/acceptance/c0210/way-back.spec.luau
+	with ROBLOX_BETA_GAME_PLACE_ID: the game place is told LobbyPlaceId, the start place's id
+	with ROBLOX_BETA_GAMES_PLACE_ID: the game place is told LobbyPlaceId, the start place's id
+portal/tests/acceptance/c0210/workflow.spec.luau
+	the publish runs lune run scripts/deploy-beta from portal/
+	every variable of the manifest is passed from the repository's variables, and the key from its secret
+	the pull request's comment still names the version output (the shared game place's)
+z-nile/tests/tooling/live-gate.spec.luau
