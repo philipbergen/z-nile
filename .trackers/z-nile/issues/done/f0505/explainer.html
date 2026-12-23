@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="6cd8c59d45e1ff53bb923a58e15bbd02815b42d1af4e32b5407b4dbbf945ea0c">
+<title>f0505: Configurable dispatch fallthrough</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff3cd;
+    --warn-fg: #7a5a18;
+    --muted-bg: #f1efe9;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  p.lead { color: var(--text-2); margin-top: 0; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: var(--muted-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .choice h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  li { margin: 0.25rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0505: Configurable dispatch fallthrough</h1>
+  <p class="lead">Adds opt-out switch <code>dispatch.fallthrough</code> and ordered CLI fallback lists (<code>dispatch.fallbacks</code> and <code>activities.&lt;act&gt;.fallbacks</code>) to <code>.models.toml</code>, shared by <code>./zn dispatch</code> and <code>./zn idea</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Before this change, <code>guardutil.FallbackSpecsAt</code> always ran cross-CLI quota fallback in the hardcoded <code>guardutil.CLIs</code> order (<code>f0612</code>) with no way to turn it off or reorder sibling CLIs in <code>.models.toml</code>. This ticket adds one global boolean switch (<code>[dispatch].fallthrough</code>, default <code>true</code> when unset so existing configs keep <code>f0612</code> behavior) and optional ordered CLI name lists (<code>[dispatch].fallbacks</code> and <code>[activities.&lt;act&gt;].fallbacks</code>) validated by one shared helper.</p>
+  <p>Non-quota failures (stalls, caps, stops, step errors) never fall through. Explicit empty lists (<code>fallbacks = []</code>) are tracked separately from unset keys so operators can disable fallback globally or for a single activity. Each attempt continues to record its own <code>ZN_ACTOR</code> and spend/history entry.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 185">
+    <defs>
+      <marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#6e655a"/>
+      </marker>
+    </defs>
+    <rect x="24" y="60" width="145" height="62" rx="8" fill="#ffffff" stroke="#6e655a"/>
+    <text x="96" y="86" text-anchor="middle" font-size="13" fill="#2c2723" font-weight="600">Primary CLI</text>
+    <text x="96" y="106" text-anchor="middle" font-size="11" fill="#6e655a">hits verified quota</text>
+
+    <line x1="169" y1="91" x2="225" y2="91" stroke="#6e655a" stroke-width="1.5" marker-end="url(#arr-b)"/>
+
+    <rect x="229" y="50" width="210" height="82" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="334" y="78" text-anchor="middle" font-size="13" fill="#2c2723" font-weight="600">FallbackSpecsAt</text>
+    <text x="334" y="98" text-anchor="middle" font-size="11" fill="#6e655a">always ON (no opt-out)</text>
+    <text x="334" y="116" text-anchor="middle" font-size="11" fill="#6e655a">hardcoded guardutil.CLIs order</text>
+
+    <line x1="439" y1="91" x2="495" y2="91" stroke="#6e655a" stroke-width="1.5" marker-end="url(#arr-b)"/>
+
+    <rect x="499" y="60" width="155" height="62" rx="8" fill="#fff3cd" stroke="#7a5a18"/>
+    <text x="576" y="86" text-anchor="middle" font-size="13" fill="#2c2723" font-weight="600">Sibling CLIs</text>
+    <text x="576" y="106" text-anchor="middle" font-size="11" fill="#7a5a18">claude, grok, agent, kimi, agy</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/guardutil/models.go</code>: adds <code>Fallthrough</code>, <code>Fallbacks</code>, and <code>FallbacksSet</code> to <code>Settings</code> and <code>Fallbacks</code>/<code>FallbacksSet</code> to <code>ActivityDef</code>; extracts shared <code>parseFallbackCLIs</code> helper reused by <code>roles.&lt;name&gt;.fallbacks</code>, <code>dispatch.fallbacks</code>, and <code>activities.&lt;act&gt;.fallbacks</code>; parses strict bool <code>dispatch.fallthrough</code> (rejecting per-activity overrides); updates <code>SettingsOf</code> (default <code>Fallthrough: true</code>, defensive slice copy), <code>mergeNew</code>, unknown-key error messages, and <code>FallbackSpecsAt</code> (checks <code>Fallthrough</code> first, then picks activity list, global list, or <code>guardutil.CLIs</code> on new-shape walks).</li>
+    <li><code>z-nile/go/internal/cmd/guardutil/guardutil_test.go</code>: adds <code>TestDispatchFallthroughAndFallbacks</code> covering default-on, explicit empty <code>[]</code> vs unset, unknown-key hints, exact validation errors, closer-layer activity merge preserving <code>max_tokens</code>, writer-backed inheritance (<code>final-answer</code>, <code>trace</code>, <code>fix</code>), and slice-copy isolation.</li>
+    <li><code>z-nile/go/internal/cmd/dispatch/run_test.go</code>: adds <code>TestDispatchFallthroughGlobalEmpty</code> verifying <code>[dispatch].fallbacks = []</code> stops <code>./zn dispatch</code> on quota with only the primary CLI attempted.</li>
+    <li><code>z-nile/go/internal/cmd/idea/idea_test.go</code>: adds <code>TestIdeaFallthroughEmptyGlobal</code> verifying <code>[dispatch].fallbacks = []</code> stops <code>./zn idea</code> on quota with only the primary CLI attempted.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>: documents <code>dispatch.fallthrough</code>, <code>dispatch.fallbacks</code>, and <code>activities.&lt;act&gt;.fallbacks</code> in <code>## Dispatch</code> without altering existing pinned wording.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 245">
+    <defs>
+      <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#1a7f37"/>
+      </marker>
+    </defs>
+    <rect x="20" y="75" width="128" height="62" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+    <text x="84" y="101" text-anchor="middle" font-size="12" fill="#2c2723" font-weight="600">dispatch / idea</text>
+    <text x="84" y="120" text-anchor="middle" font-size="11" fill="#6e655a">verified quota only</text>
+
+    <line x1="148" y1="106" x2="188" y2="106" stroke="#1a7f37" stroke-width="1.5" marker-end="url(#arr-a)"/>
+
+    <rect x="192" y="66" width="150" height="80" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="267" y="92" text-anchor="middle" font-size="12" fill="#2c2723" font-weight="600">dispatch.fallthrough</text>
+    <text x="267" y="110" text-anchor="middle" font-size="11" fill="#1a7f37">default: true</text>
+    <text x="267" y="128" text-anchor="middle" font-size="10" fill="#6e655a">false =&gt; stop (empty)</text>
+
+    <line x1="342" y1="106" x2="382" y2="106" stroke="#1a7f37" stroke-width="1.5" marker-end="url(#arr-a)"/>
+
+    <rect x="386" y="34" width="270" height="145" rx="8" fill="#ffffff" stroke="#7a5a18"/>
+    <text x="521" y="57" text-anchor="middle" font-size="12" fill="#7a5a18" font-weight="600">Order resolution (new-shape)</text>
+    <rect x="404" y="69" width="234" height="28" rx="5" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="521" y="88" text-anchor="middle" font-size="11" fill="#2c2723">1. activities.&lt;act&gt;.fallbacks (if set, incl. [])</text>
+    <rect x="404" y="105" width="234" height="28" rx="5" fill="#fff3cd" stroke="#7a5a18"/>
+    <text x="521" y="124" text-anchor="middle" font-size="11" fill="#2c2723">2. dispatch.fallbacks (if set, incl. [])</text>
+    <rect x="404" y="141" width="234" height="28" rx="5" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="521" y="160" text-anchor="middle" font-size="11" fill="#2c2723">3. guardutil.CLIs default order</text>
+
+    <text x="521" y="210" text-anchor="middle" font-size="11" fill="#6e655a">Legacy [roles.*] keeps roles.&lt;role&gt;.fallbacks; honors fallthrough = false.</text>
+    <text x="521" y="228" text-anchor="middle" font-size="11" fill="#6e655a">Preserves exact alias (no downgrade), f0661 rotation, and review non-same-model preference.</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Default <code>[dispatch].fallthrough</code> to <code>true</code> when unset</h3>
+    <ul class="pros">
+      <li>Preserves existing <code>f0612</code> quota fallback behavior and promoted specs with no <code>.models.toml</code> migration.</li>
+      <li>Operators still get a clean global opt-out (<code>fallthrough = false</code>) and per-activity opt-out (<code>fallbacks = []</code>).</li>
+    </ul>
+    <ul class="cons">
+      <li>Differs from an opt-in default; teams wanting no fallback must explicitly set <code>fallthrough = false</code> or <code>fallbacks = []</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Share <code>guardutil.FallbackSpecsAt</code> with <code>./zn idea</code></h3>
+    <ul class="pros">
+      <li>One pure resolver and zero duplicated fallback logic across <code>dispatch/step.go</code> and <code>idea/cmd.go</code>.</li>
+      <li>Neither adapter needed any code change.</li>
+    </ul>
+    <ul class="cons">
+      <li>Cannot configure <code>./zn idea</code> independently from <code>./zn dispatch</code> except via <code>[activities.idea].fallbacks</code> and <code>[activities.idea-challenge].fallbacks</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: CLI-name lists only (no inline model overrides)</h3>
+    <ul class="pros">
+      <li>Preserves exact required alias resolution (no downgrades), <code>f0661</code> model rotation, and review non-same-model preference automatically.</li>
+      <li>Reuses one <code>parseFallbackCLIs</code> validator across global, activity, and legacy role fallback lists.</li>
+    </ul>
+    <ul class="cons">
+      <li>A fallback cannot request a lower alias or a different model than the CLI's configured alias for that activity.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>

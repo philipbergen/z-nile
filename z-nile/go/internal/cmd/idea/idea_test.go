@@ -925,3 +925,50 @@ esac
 		})
 	}
 }
+
+func TestIdeaFallthroughEmptyGlobal(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	env := gittest.Env(t)
+	origin := filepath.Join(base, "origin.git")
+	main := filepath.Join(base, "main")
+	wt := filepath.Join(base, "wt")
+	gittest.Run(t, base, env, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, base, env, "init", "-q", "-b", "main", main)
+	gittest.Run(t, main, env, "remote", "add", "origin", origin)
+	writeFile := func(rel, body string) {
+		p := filepath.Join(main, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile("z-nile/projects.toml", "[[project]]\nname = \"demo\"\nroot = \".trackers/demo\"\n")
+	writeFile(".models.toml", strings.Replace(models, "[dispatch]\n", "[dispatch]\nfallbacks = []\n", 1)+"[clis.agy]\nlight = { model = \"gemini-4-neon-medium\" }\n")
+	writeFile(".trackers/demo/issues/c0010/c0010.md", "---\nid: c0010\ntype: chore\ntitle: Idea empty\nslug: idea-empty\nidea: unchallenged\nstatus: new-a-b-c\n---\n\n# c0010\n\n## Problem\n- Old.\n\n## Solution\n- Old.\n\n## Non-goals\nnone\n\n## Open to the human\nnone\n")
+	gittest.Run(t, main, env, "add", "-A")
+	gittest.Run(t, main, env, "commit", "-q", "-m", "seed")
+	gittest.Run(t, main, env, "push", "-q", "-u", "origin", "main")
+	gittest.Run(t, main, env, "worktree", "add", "-q", "-b", "capture-idea", wt, "origin/main")
+
+	bin := filepath.Join(wt, ".cache", "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	callsFile := filepath.Join(wt, ".cache", "calls.log")
+	if err := os.WriteFile(filepath.Join(bin, "agy"), []byte("#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-4-neon-medium\\tN\\n'; exit 0; fi\necho agy >> \"$CALLS\"\necho 'Error: rate limit exceeded' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\necho claude >> \"$CALLS\"\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out, errBuf bytes.Buffer
+	runEnv := modelstep.WithEnv(env, map[string]string{"PATH": bin + ":/usr/bin:/bin", "CALLS": callsFile})
+	code := Run(context.Background(), guardutil.Env{RepoRoot: wt, Environ: runEnv, Stdout: &out, Stderr: &errBuf}, []string{"c0010", "--text", "speed up", "--cli", "agy"})
+	rawCalls, _ := os.ReadFile(callsFile)
+	if code == 0 || strings.TrimSpace(string(rawCalls)) != "agy" {
+		t.Fatalf("empty global fallbacks: code=%d calls=%q stderr=%s", code, string(rawCalls), errBuf.String())
+	}
+}
