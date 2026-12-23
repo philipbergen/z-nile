@@ -208,17 +208,29 @@ return t.spec("c0246 the home rule reports a $path it cannot read", function(it)
 			put("pong/src/five/Sub/N.project.jsonc", '{ "name": "e", "tree": { "$path": "../../../../x" } }')
 			put("pong/src/clean/k.luau", "return 1")
 			put("pong/src/clean/data.json", "{}")
+			-- c0409 override: Rojo looks up default.project.json by fixed path; only a case-insensitive filesystem
+			-- resolves DEFAULT.PROJECT.JSON as default.project.json (on Linux it is never loaded)
+			local caseInsensitive = fs.isFile(`{BASE}/pong/src/four/Sub/default.project.json`)
 			local found = problemsOf()
 			for _, file in
 				{
 					"src/one/Evil.project.json",
 					"src/two/Deep/Deeper/Other.project.json",
 					"src/three/default.project.json",
-					"src/four/Sub/default.project.json", -- Rojo reports the name it looked up
 					"src/five/Sub/N.project.jsonc",
 				}
 			do
 				t.expect(#lines(found, `default.project.json loads {file} as a nested project`)).toBe(1)
+			end
+			local wantFour = if caseInsensitive then 1 else 0
+			t.expect(
+				#lines(
+					found,
+					"default.project.json loads src/four/Sub/default.project.json as a nested project"
+				)
+			).toBe(wantFour)
+			if not caseInsensitive then
+				t.expect(#lines(found, "src/four/Sub/")).toBe(0)
 			end
 			t.expect(#lines(found, "src/clean")).toBe(0)
 			-- the nested projects map a folder outside the home: one line for the project file, however many files

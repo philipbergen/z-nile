@@ -1,0 +1,18 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0246/paths.spec.luau
+	AC1: graph.unreadable names every $path that is not a string or an optional string
+	AC1: the tree node (instance "") and nested nodes are read, sorted by instance
+	AC1: the order is by instance path, not the walk's (a parent-first walk cannot give it)
+	AC1: a node named with a $ that Rojo does not reserve is reported, the six it reserves are not
+	AC2: graph.mappings and graph.gameRoots still skip them, and keep the readable ones
+	AC3: the rule reports each, with the file, the node and what the value is
+	AC3: a file whose only $path is unreadable is not also reported as mapping no $path
+	AC5: a project file Rojo loads from a mapped folder is a nested project, at any depth and in any casing
+	AC5: a project file reached through a link that stays in the home is a nested project; one outside is not read
+	AC5: a link loop is a build Rojo refuses, so it reads no file and the rule neither crashes nor reports it
+	AC3: a project file that decodes to a number, a boolean or null is still reported, not a crash
+	AC6: a project Rojo loads through syncRules is judged by what it reads, a file without the rule is not
+	AC5: a library folder sits at its node wherever a link or a syncRules project puts it
+	AC5: the inside test is exact: a sibling of the home and the library's other folders are outside
+	AC6: a rojo that cannot be run is reported, not read as a refusal
+	AC4: the README states the rule
