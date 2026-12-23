@@ -1,11 +1,11 @@
 --!strict
 -- Flow: what the screen shows over the maze in each phase of a run, engine-free. The client draws it;
--- only the server moves a run from phase to phase, and only the server sends a player back to the lobby.
+-- only the server moves a run from phase to phase, and only the server sends a player back to the portal.
 local Game = require("./Game")
 local Lobby = require("./Lobby")
 local Session = require("./Session")
 
--- How the way back to the lobby stands, as the server last reported it.
+-- How the way back to the portal stands, as the server last reported it.
 export type Trip = { phase: Lobby.TravelPhase, configured: boolean }
 
 export type Overlay = {
@@ -14,7 +14,7 @@ export type Overlay = {
 	fade: number, -- 0..FADE_MAX: how dark the screen is
 	flash: boolean, -- the walls are lit in this frame
 	prompt: string?, -- under the results: what a tap does now, or why it does nothing
-	tap: boolean, -- a tap, a click or a continue key asks the server for the lobby now
+	tap: boolean, -- a tap, a click or a continue key asks the server for the portal now
 	cursor: boolean, -- the mouse is free and shown
 	offer: boolean?, -- f0145: the continue offer is up (CONTINUE and END GAME show)
 }
@@ -36,10 +36,10 @@ Flow.FADE_MAX = 0.6
 Flow.FLASH_TICKS = 6
 Flow.CONTINUE_KEYS = table.freeze({ "Return", "KeypadEnter" })
 Flow.PROMPT = table.freeze({
-	idle = "TAP TO RETURN TO THE LOBBY",
-	going = "RETURNING TO THE LOBBY...",
+	idle = "TAP TO RETURN TO THE PORTAL",
+	going = "RETURNING TO THE PORTAL...",
 	cooling = "Could not return. Try again in a moment.",
-	unset = "The lobby is not set up yet.",
+	unset = "The portal is not set up yet.",
 })
 -- f0145: the continue offer's words, and its keys and controller buttons (keyboard, console and touch: G12)
 Flow.OFFER = table.freeze({

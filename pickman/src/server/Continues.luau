@@ -7,7 +7,7 @@
 -- the lobby or the portal) and takes the pass (the lobby's or the portal's, `pickman/<user id>`): a charge, a claim
 -- that failed, or a pass plays with the continue offer on, and so does a Studio play (the user's ruling of
 -- 2026-11-16, "Play in Studio only", kept in pickman: 2026-11-17); anything else has its run refused and the player
--- sent back to LobbyPlaceId (kicked when that fails).
+-- sent back to PortalPlaceId (kicked when that fails).
 -- During the offer, "ask" uses a held revive at once (Wallet.useRevive), else holds the countdown and opens the revive
 -- product (Receipts.ask); "decline" ends it. One continue in flight per player; its write holds the countdown, so an
 -- ask in time is judged at the ask; a revive that cannot be used after its write (the player left, declined, or the
@@ -29,7 +29,7 @@ local Wallet = require("@game/ServerStorage/Arcade/Wallet")
 local Continues = {}
 Continues.TITLE = "pickman" -- the library's catalog name for Pickman
 Continues.BACK_SECONDS = 10 -- a player sent back who is still here after this is kicked
-Continues.BACK_MESSAGE = "Start a game from the lobby."
+Continues.BACK_MESSAGE = "Start a game from the portal."
 
 type Flight = { held: boolean, declined: boolean }
 
@@ -48,7 +48,7 @@ end
 
 -- Whether this server is a Studio play. Ruled by the user (2026-11-16) on R0118 code review 001 F2, (b) "Play in Studio
 -- only", and kept in pickman when it moved onto the library (2026-11-17, "Keep it in pickman"): a Studio play, which
--- cannot teleport to the lobby, plays, so a developer's play of the game place is never sent back. The read is
+-- cannot teleport to the portal, plays, so a developer's play of the game place is never sent back. The read is
 -- guarded: an error, or no IsStudio at all, is not Studio, and G10 holds everywhere else.
 local function inStudio(): boolean
 	local ok, studio = pcall(function(): any
@@ -97,12 +97,12 @@ function Continues.start(
 	local function back(player: Player, s: Session.Session)
 		sentBack[player] = true
 		Session.refuse(s, tostring(player.UserId))
-		local lobby = Travel.destination(ServerScriptService:GetAttribute("LobbyPlaceId"))
-		if lobby == nil then
+		local portal = Travel.destination(ServerScriptService:GetAttribute("PortalPlaceId"))
+		if portal == nil then
 			kick(player)
 			return
 		end
-		local ok = pcall(TeleportService.TeleportAsync, TeleportService, lobby, { player })
+		local ok = pcall(TeleportService.TeleportAsync, TeleportService, portal, { player })
 		if not ok then
 			kick(player)
 			return

@@ -1,7 +1,7 @@
 --!strict
 -- Client adapter: the run's overlay (READY!, the dying fade, GAME OVER with the results, the all-time rank and
--- the prompt) and the request to go back to the lobby. Flow decides what shows and whether a tap asks; the server
--- decides whether the player leaves and what rank a run has, and reports how the trip stands on LobbyStatus.
+-- the prompt) and the request to go back to the portal. Flow decides what shows and whether a tap asks; the server
+-- decides whether the player leaves and what rank a run has, and reports how the trip stands on PortalStatus.
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,8 +49,8 @@ end
 
 function FlowView.start()
 	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
-	local toLobby = remotes:WaitForChild("ToLobby") :: RemoteEvent
-	local status = remotes:WaitForChild("LobbyStatus") :: RemoteEvent
+	local toPortal = remotes:WaitForChild("ToPortal") :: RemoteEvent
+	local status = remotes:WaitForChild("PortalStatus") :: RemoteEvent
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Flow"
 	gui.ResetOnSpawn = false
@@ -96,7 +96,7 @@ function FlowView.start()
 
 	local function ask()
 		if live then
-			toLobby:FireServer()
+			toPortal:FireServer()
 		end
 	end
 	b.Activated:Connect(ask)
@@ -122,7 +122,7 @@ function FlowView.start()
 	)
 end
 
--- The server's latest report on the way back to the lobby, for Flow.overlay (nil until the first).
+-- The server's latest report on the way back to the portal, for Flow.overlay (nil until the first).
 function FlowView.trip(): Flow.Trip?
 	return trip
 end
