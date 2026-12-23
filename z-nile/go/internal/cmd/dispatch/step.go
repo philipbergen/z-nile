@@ -1,11 +1,14 @@
 package dispatch
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -835,6 +838,7 @@ func (r *modelRun) start(prompt string) error {
 			request.MaxCalls, request.MaxSeconds = spec.MaxCalls, spec.MaxMinutes*60
 		}
 		var before snapshot
+		var attemptStart time.Time
 		serve := func() {
 			serveBroker(brokerDir, brokerToken, func(req publish.BrokerRequest) publish.BrokerResult {
 				res := r.answerStep(r.id, req)
@@ -845,6 +849,12 @@ func (r *modelRun) start(prompt string) error {
 			})
 		}
 		if serving {
+			request.SandboxProfile = r.writeJailProfile()
+			if r.shouldPrewarmTestPool(request.SandboxProfile) {
+				r.prewarmTestPool()
+			}
+			clearViolations(r.stateDir)
+			attemptStart = time.Now().UTC()
 			before = r.snapshot()
 			request.OnTick = serve
 		} else {
@@ -858,7 +868,7 @@ func (r *modelRun) start(prompt string) error {
 		}
 		if serving {
 			serve()
-			vres, err := r.tripwire(before)
+			vres, err := r.tripwireState(before, r.stateDir, attemptStart, res.WriteJailed)
 			if err != nil {
 				return "", "", err
 			}
@@ -943,6 +953,86 @@ func (r *modelRun) start(prompt string) error {
 		r.warn("dispatch: %s is out of quota; rerun with --cli <name> to run it on another CLI", r.pick.cli)
 	}
 	return nil
+}
+
+// writeJailProfile builds the SBPL write-jail profile for this serving step.
+func (r *modelRun) writeJailProfile() string {
+	wt := ""
+	ownGitDir := ""
+	if r.cwd != "" && r.cwd != r.main {
+		wt = r.cwd
+		ownGitDir = readOwnGitDir(r.cwd)
+	}
+	var homeCaches []string
+	if reg, ok := r.registryAt(r.mainRef()); ok {
+		for _, p := range reg.Projects {
+			if hc := dispatch.HomeCacheDir(r.main, p.Home); hc != "" {
+				homeCaches = append(homeCaches, hc)
+			}
+		}
+	}
+	expand := func(p string) []string {
+		clean := filepath.Clean(p)
+		resolved := guardutil.ResolveExistingPrefix(clean)
+		if resolved != "" && resolved != clean {
+			return []string{clean, resolved}
+		}
+		return []string{clean}
+	}
+	return dispatch.BuildWriteJailProfile(dispatch.WriteJailPaths{
+		Main:       r.main,
+		Worktree:   wt,
+		OwnGitDir:  ownGitDir,
+		StageDir:   r.stageDir,
+		HomeCaches: homeCaches,
+	}, expand)
+}
+
+func readOwnGitDir(worktree string) string {
+	dotGit := filepath.Join(worktree, ".git")
+	st, err := os.Lstat(dotGit)
+	if err != nil || !st.Mode().IsRegular() {
+		return ""
+	}
+	raw, err := os.ReadFile(dotGit)
+	if err != nil {
+		return ""
+	}
+	line := strings.TrimSpace(string(raw))
+	if nl := strings.IndexByte(line, '\n'); nl >= 0 {
+		line = strings.TrimSpace(line[:nl])
+	}
+	target, ok := strings.CutPrefix(line, "gitdir:")
+	if !ok {
+		return ""
+	}
+	target = strings.TrimSpace(target)
+	if target == "" {
+		return ""
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(worktree, target)
+	}
+	return filepath.Clean(target)
+}
+
+func (r *modelRun) shouldPrewarmTestPool(profile string) bool {
+	return profile != "" && runtime.GOOS == "darwin" &&
+		r.getenv("ZN_LIVE") != "off" && r.getenv("ZN_TEST_POOL") != "off" &&
+		!doctor.Checking(r.ctx, r.root, r.env.Environ)
+}
+
+func (r *modelRun) prewarmTestPool() {
+	znliveBin := filepath.Join(r.main, ".cache", "bin", "znlive")
+	if !guardutil.IsFile(znliveBin) {
+		return
+	}
+	pctx, cancel := context.WithTimeout(r.ctx, 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(pctx, znliveBin, "pool-status", "--autostart")
+	cmd.Dir = r.main
+	cmd.Env = r.env.Environ
+	_ = cmd.Run()
 }
 
 // realPath is PATH without any z-nile/bin, so that the real git and gh are found there and never the wrappers.

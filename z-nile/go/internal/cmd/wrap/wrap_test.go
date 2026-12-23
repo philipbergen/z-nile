@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"znile/internal/cmd/guardutil"
+	"znile/internal/dispatch"
 	"znile/internal/gittest"
 )
 
@@ -674,5 +675,190 @@ func TestWrapSkipsGitProbesForCleanBuiltinMutations(t *testing.T) {
 	logged := string(logRaw)
 	if strings.Contains(logged, "config --get alias.") || strings.Contains(logged, "rev-parse --show-toplevel") {
 		t.Fatalf("expected clean built-in mutation to skip config/rev-parse spawns, got log:\n%s", logged)
+	}
+}
+
+func TestWrapRecordsDispatchViolations(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	wtDir := filepath.Join(f.repo, ".worktree", "R0010")
+	f.git(f.repo, "worktree", "add", "-q", "-b", "R0010/1/c0010", wtDir, "HEAD")
+	f.git(f.repo, "config", "alias.co", "checkout")
+
+	dispatchDir := filepath.Join(f.repo, ".cache", "dispatch", "c0010")
+	env := append(append([]string{}, f.env...),
+		"ZN_DISPATCH=1",
+		"ZN_DISPATCH_HOME="+filepath.Join(f.repo, ".cache", "dispatch"),
+		"ZN_DISPATCH_DIR="+dispatchDir,
+	)
+
+	// Read-only stash list/show, remote -v, and config --get succeed with no violations.
+	for _, args := range [][]string{
+		{"git", "-C", f.repo, "stash", "list"},
+		{"git", "-C", f.repo, "stash", "list", "--oneline"},
+		{"git", "-C", f.repo, "remote", "-v"},
+		{"git", "-C", f.repo, "config", "--get", "core.bare"},
+	} {
+		if r := wrap(t, wtDir, env, args...); r.code != 0 {
+			t.Fatalf("read-only %v failed: %+v", args, r)
+		}
+	}
+	// Allowed mutating git inside own worktree and inside a .cache/ fixture repo succeeds with no violations.
+	wtItem := filepath.Join(wtDir, filepath.FromSlash(item))
+	write(t, wtItem, "wt-dirty\n")
+	if r := wrap(t, wtDir, env, "git", "-C", wtDir, "restore", item); r.code != 0 {
+		t.Fatalf("own worktree restore failed: %+v", r)
+	}
+	fxCache := filepath.Join(f.repo, ".cache", "fx-wrap")
+	if err := os.MkdirAll(fxCache, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.git(fxCache, "init", "-q", "-b", "main", fxCache)
+	write(t, filepath.Join(fxCache, "f.txt"), "seed\n")
+	f.git(fxCache, "add", "-A")
+	f.git(fxCache, "commit", "-q", "-m", "fx seed")
+	if r := wrap(t, fxCache, env, "git", "checkout", "-q", "-b", "side"); r.code != 0 {
+		t.Fatalf(".cache fixture checkout failed: %+v", r)
+	}
+	if _, err := os.Stat(filepath.Join(dispatchDir, dispatch.ViolationsFile)); !os.IsNotExist(err) {
+		t.Fatalf("read-only or allowed git recorded violation: %v", err)
+	}
+
+	// Mutating git invocations (including stash -m list, pull, alias, --git-dir=<main>/.git, --work-tree=<main>, GIT_WORK_TREE=<main>, remote add, config write, linked-worktree shared config/remote, and forbidden --file/-f targets) refuse and record violations.
+	outsideDir := tempDir(t)
+	for _, tc := range []struct {
+		cwd   string
+		extra []string
+		args  []string
+	}{
+		{wtDir, nil, []string{"git", "-C", f.repo, "co", "--", item}},
+		{wtDir, nil, []string{"git", "-C", f.repo, "stash", "-m", "list"}},
+		{wtDir, nil, []string{"git", "-C", f.repo, "pull", "origin", "main"}},
+		{wtDir, nil, []string{"git", "--git-dir=" + filepath.Join(f.repo, ".git"), "remote", "add", "evil", "https://example.invalid"}},
+		{wtDir, nil, []string{"git", "--git-dir=" + filepath.Join(f.repo, ".git"), "--work-tree=" + f.repo, "restore", item}},
+		{wtDir, []string{"GIT_WORK_TREE=" + f.repo}, []string{"git", "restore", item}},
+		{wtDir, nil, []string{"git", "-C", f.repo, "config", "user.name", "evil"}},
+		{wtDir, nil, []string{"git", "-C", wtDir, "config", "user.name", "evil"}},
+		{wtDir, nil, []string{"git", "-C", wtDir, "remote", "add", "evil", "https://example.invalid"}},
+		{wtDir, nil, []string{"git", "-C", wtDir, "config", "--file", filepath.Join(f.repo, ".git", "config"), "user.name", "evil"}},
+		{wtDir, nil, []string{"git", "-C", wtDir, "config", "-f", "../../.git/config", "user.email", "evil@rel.invalid"}},
+		{wtDir, nil, []string{"git", "-C", wtDir, "config", "-f" + filepath.Join(f.repo, "demo", "src", "victim.txt"), "evil.key", "owned"}},
+		{outsideDir, nil, []string{"git", "config", "--file", filepath.Join(f.repo, ".git", "config"), "user.name", "evil"}},
+	} {
+		r := wrap(t, tc.cwd, append(append([]string{}, env...), tc.extra...), tc.args...)
+		if r.code != 1 {
+			t.Fatalf("mutating %v (cwd=%s extra=%v) = %+v, want exit 1", tc.args, tc.cwd, tc.extra, r)
+		}
+	}
+	// Allowed shared-config exemptions: fixture repo config, explicit --file outside main, and read-only --file --get.
+	if r := wrap(t, fxCache, env, "git", "-C", fxCache, "config", "user.name", "Test"); r.code != 0 {
+		t.Fatalf("fixture repo config failed: %+v", r)
+	}
+	localIni := filepath.Join(wtDir, "local.ini")
+	if r := wrap(t, wtDir, env, "git", "-C", wtDir, "config", "--file", localIni, "a.b", "c"); r.code != 0 {
+		t.Fatalf("worktree config --file failed: %+v", r)
+	}
+	if r := wrap(t, wtDir, env, "git", "-C", wtDir, "config", "--file", filepath.Join(f.repo, ".git", "config"), "--get", "core.bare"); r.code != 0 {
+		t.Fatalf("read-only config --file --get failed: %+v", r)
+	}
+	raw, err := os.ReadFile(filepath.Join(dispatchDir, dispatch.ViolationsFile))
+	if err != nil {
+		t.Fatalf("read violations.jsonl: %v", err)
+	}
+	vs, err := dispatch.ParseViolations(string(raw))
+	if err != nil {
+		t.Fatalf("ParseViolations: %v", err)
+	}
+	if len(vs) != 13 {
+		t.Fatalf("got %d violations, want 13:\n%s", len(vs), string(raw))
+	}
+	for i, v := range vs {
+		if v.Source != "wrap-git" {
+			t.Errorf("vs[%d].Source = %q, want wrap-git", i, v.Source)
+		}
+	}
+}
+
+// TestBinGitRoutesMutatingSubcommandsAndRecordsViolations exercises the real z-nile/bin/git wrapper under ZN_DISPATCH_DIR.
+func TestBinGitRoutesMutatingSubcommandsAndRecordsViolations(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	wtDir := filepath.Join(f.repo, ".worktree", "R0010")
+	f.git(f.repo, "worktree", "add", "-q", "-b", "R0010/1/c0010", wtDir, "HEAD")
+	write(t, filepath.Join(f.repo, "untracked.txt"), "main\n")
+	write(t, filepath.Join(wtDir, "wt-new.txt"), "wt\n")
+
+	// affected: z-nile/bin/git
+	rawBinGit, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "bin", "git"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fxRoot := tempDir(t)
+	binGit := filepath.Join(fxRoot, "z-nile", "bin", "git")
+	write(t, binGit, string(rawBinGit))
+	if err := os.Chmod(binGit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(fxRoot, "zn"), "#!/bin/sh\nWRAP_TEST_HELPER=1 exec \""+self+"\" -test.run=^TestWrapHelper$ -- \"$@\"\n")
+	if err := os.Chmod(filepath.Join(fxRoot, "zn"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	dispatchDir := filepath.Join(f.repo, ".cache", "dispatch", "c0010")
+	env := append(append([]string{}, f.env...),
+		"ZN_DISPATCH=1",
+		"ZN_DISPATCH_HOME="+filepath.Join(f.repo, ".cache", "dispatch"),
+		"ZN_DISPATCH_DIR="+dispatchDir,
+	)
+	runBin := func(cwd string, args ...string) (string, error) {
+		cmd := exec.Command(binGit, args...)
+		cmd.Dir = cwd
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+
+	// Allowed calls through real z-nile/bin/git record zero violations.
+	if out, err := runBin(wtDir, "-C", f.repo, "stash", "list"); err != nil {
+		t.Fatalf("real bin/git stash list failed: %v\n%s", err, out)
+	}
+	if out, err := runBin(wtDir, "-C", wtDir, "add", "wt-new.txt"); err != nil {
+		t.Fatalf("real bin/git worktree add failed: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(dispatchDir, dispatch.ViolationsFile)); !os.IsNotExist(err) {
+		t.Fatalf("allowed calls through real bin/git recorded violation: %v", err)
+	}
+
+	// Mutating calls routed by real z-nile/bin/git refuse (exit 1) and record wrap-git violations.
+	for _, args := range [][]string{
+		{"-C", f.repo, "stash", "-m", "list"},
+		{"-C", f.repo, "config", "user.name", "evil"},
+		{"--git-dir=" + filepath.Join(f.repo, ".git"), "remote", "add", "evil", "https://example.invalid"},
+		{"-C", f.repo, "add", "untracked.txt"},
+	} {
+		out, err := runBin(wtDir, args...)
+		if err == nil {
+			t.Fatalf("real bin/git %v succeeded, want refused:\n%s", args, out)
+		}
+	}
+	raw, err := os.ReadFile(filepath.Join(dispatchDir, dispatch.ViolationsFile))
+	if err != nil {
+		t.Fatalf("read violations.jsonl: %v", err)
+	}
+	vs, err := dispatch.ParseViolations(string(raw))
+	if err != nil {
+		t.Fatalf("ParseViolations: %v", err)
+	}
+	if len(vs) != 4 {
+		t.Fatalf("got %d violations from real bin/git, want 4:\n%s", len(vs), string(raw))
+	}
+	for i, v := range vs {
+		if v.Source != "wrap-git" {
+			t.Errorf("vs[%d].Source = %q, want wrap-git", i, v.Source)
+		}
 	}
 }

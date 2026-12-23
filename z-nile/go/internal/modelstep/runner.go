@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -58,6 +59,7 @@ type RunRequest struct {
 	QuotaWaitSeconds int // 0 is QuotaWaitSeconds
 	StateDir         string
 	BeatFile         string // a nested step's heartbeat in its parent's state folder
+	SandboxProfile   string // optional macOS SBPL profile denying writes outside allowed paths
 	OnStart          func(Identity)
 	OnTick           func()
 	OnLine           func(line string, tokens int) // each action the adapter named
@@ -65,14 +67,15 @@ type RunRequest struct {
 
 // RunResult is what a supervised start gave.
 type RunResult struct {
-	Outcome RunOutcome
-	Detail  string
-	Tokens  int
-	CostUSD float64
-	Final   *int
-	Session string
-	Wall    *float64
-	CPU     *float64
+	Outcome     RunOutcome
+	Detail      string
+	Tokens      int
+	CostUSD     float64
+	Final       *int
+	Session     string
+	Wall        *float64
+	CPU         *float64
+	WriteJailed bool
 }
 
 // HoldLock takes an exclusive lock on path and keeps it until Release or the end of this process; false when another holds
@@ -419,12 +422,21 @@ func Run(ctx context.Context, req RunRequest) RunResult {
 		return failed(err.Error())
 	}
 	defer stdin.Close()
-	cmd := &exec.Cmd{Path: req.Program, Args: req.Argv, Dir: req.Cwd, Env: append([]string{}, req.Env...), Stdin: stdin}
-	if cmd.Path == "" {
-		if cmd.Path = ResolveBin(req.Argv[0], lookup(req.Env, "PATH")); cmd.Path == "" {
+	programPath := req.Program
+	if programPath == "" {
+		if programPath = ResolveBin(req.Argv[0], lookup(req.Env, "PATH")); programPath == "" {
 			return failed(req.Argv[0] + " is not installed")
 		}
 	}
+	cmdPath, cmdArgs := programPath, req.Argv
+	writeJailed := false
+	const sandboxExec = "/usr/bin/sandbox-exec"
+	if req.SandboxProfile != "" && runtime.GOOS == "darwin" && canApplySandbox(ctx, sandboxExec, req.SandboxProfile) {
+		cmdPath = sandboxExec
+		cmdArgs = append([]string{sandboxExec, "-p", req.SandboxProfile, "--", programPath}, req.Argv[1:]...)
+		writeJailed = true
+	}
+	cmd := &exec.Cmd{Path: cmdPath, Args: cmdArgs, Dir: req.Cwd, Env: append([]string{}, req.Env...), Stdin: stdin}
 	chunks, stop := make(chan chunk), make(chan struct{})
 	defer close(stop)
 	closeOut, err := connect(cmd, chunks, stop)
@@ -450,7 +462,7 @@ func Run(ctx context.Context, req RunRequest) RunResult {
 	wall := time.Since(g.started).Seconds()
 	cpu := (cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()).Seconds()
 	readKimi(&req, r.acc)
-	res := RunResult{Tokens: Tokens(r.acc), CostUSD: CostUSD(r.acc), Final: r.acc.Final, Session: r.acc.Session, Wall: &wall, CPU: &cpu}
+	res := RunResult{Tokens: Tokens(r.acc), CostUSD: CostUSD(r.acc), Final: r.acc.Final, Session: r.acc.Session, Wall: &wall, CPU: &cpu, WriteJailed: writeJailed}
 	if early != "" {
 		res.Outcome, res.Detail = early, detail
 		return res
@@ -461,6 +473,17 @@ func Run(ctx context.Context, req RunRequest) RunResult {
 		res.Outcome, res.Detail = "stopped", "stopped by ./zn dispatch stop"
 	}
 	return res
+}
+
+// canApplySandbox reports whether macOS sandbox-exec can apply profile on this host.
+func canApplySandbox(ctx context.Context, bin, profile string) bool {
+	st, err := os.Stat(bin)
+	if err != nil || st.IsDir() {
+		return false
+	}
+	pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return exec.CommandContext(pctx, bin, "-p", profile, "/usr/bin/true").Run() == nil
 }
 
 // stdinFile writes the prompt beside the run's state and opens it, so that the CLI reads a file and never a terminal.

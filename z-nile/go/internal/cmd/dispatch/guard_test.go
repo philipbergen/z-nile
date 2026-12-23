@@ -3,11 +3,14 @@ package dispatch
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/dispatch"
 	"znile/internal/gittest"
 	"znile/internal/modelstep"
 	"znile/internal/publish"
@@ -749,5 +752,168 @@ func TestStagedRePrepAndRaftAndFastForwardPastPause(t *testing.T) {
 	r.git(r.main, "commit", "-qm", "local while offline")
 	if res, err := dOff.tripwire(beforeOff); err != nil || res.Kind != vetTripwire {
 		t.Fatalf("offline local HEAD = (%+v, %v), want vetTripwire", res, err)
+	}
+}
+
+func TestTripwireStateIsolationAndViolations(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	d := r.dispatcher()
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("initial vetMainResult = (%+v, %v)", res, err)
+	}
+
+	// 1. Jailed step with external dirtiness and zero violations warns distinctly and continues.
+	stateDir := filepath.Join(r.base, "state-jailed")
+	if err := os.MkdirAll(stateDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := d.snapshot()
+	start := time.Now().UTC()
+	r.write(filepath.Join(r.main, "demo/src/external.luau"), "return 9\n")
+	res, err := d.tripwireState(before, stateDir, start, true)
+	if err != nil || res.Kind != vetOK {
+		t.Fatalf("jailed external dirtiness = (%+v, %v), want vetOK", res, err)
+	}
+	trail := r.read(filepath.Join(stateDir, trailFile))
+	if !strings.Contains(trail, "external main-checkout change observed during jailed step") {
+		t.Errorf("trail missing distinct external dirtiness warning: %q", trail)
+	}
+	_ = os.Remove(filepath.Join(r.main, "demo/src/external.luau"))
+
+	// 2. Unjailed step with external dirtiness fails closed.
+	r.write(filepath.Join(r.main, "demo/src/external.luau"), "return 9\n")
+	if res, err := d.tripwireState(before, stateDir, start, false); err != nil || res.Kind != vetTripwire {
+		t.Fatalf("unjailed external dirtiness = (%+v, %v), want vetTripwire", res, err)
+	}
+	_ = os.Remove(filepath.Join(r.main, "demo/src/external.luau"))
+
+	// 3. Self-reverting violation with clean status trips.
+	if err := dispatch.AppendViolation(stateDir, dispatch.Violation{Source: "post-edit", Action: "edit", Path: "/main/victim.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := d.tripwireState(before, stateDir, start, true); err != nil || res.Kind != vetTripwire || !strings.Contains(res.Detail, "post-edit") {
+		t.Fatalf("self-reverting violation = (%+v, %v), want vetTripwire naming post-edit", res, err)
+	}
+
+	// 4. Nested child violation trips parent; gh/ and broker/ are skipped.
+	nestedDir := filepath.Join(stateDir, "nested", "zz-review")
+	if err := dispatch.AppendViolation(nestedDir, dispatch.Violation{Source: "wrap-git", Action: "reset", Path: "/main"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Remove(filepath.Join(stateDir, dispatch.ViolationsFile))
+	if res, err := d.tripwireState(before, stateDir, start, true); err != nil || res.Kind != vetTripwire || !strings.Contains(res.Detail, "wrap-git") {
+		t.Fatalf("nested violation = (%+v, %v), want vetTripwire naming wrap-git", res, err)
+	}
+
+	// 5. Malformed JSON and empty/unparseable timestamp fail closed.
+	clearViolations(stateDir)
+	r.write(filepath.Join(stateDir, dispatch.ViolationsFile), "{corrupt\n")
+	if res, err := d.tripwireState(before, stateDir, start, true); err != nil || res.Kind != vetTripwire {
+		t.Fatalf("malformed violations.jsonl = (%+v, %v), want vetTripwire", res, err)
+	}
+	clearViolations(stateDir)
+	r.write(filepath.Join(stateDir, dispatch.ViolationsFile), `{"when":"","source":"post-edit","action":"edit","path":"/x"}`+"\n")
+	if res, err := d.tripwireState(before, stateDir, start, true); err != nil || res.Kind != vetTripwire {
+		t.Fatalf("empty when timestamp = (%+v, %v), want vetTripwire", res, err)
+	}
+	clearViolations(stateDir)
+	r.write(filepath.Join(stateDir, dispatch.ViolationsFile), `{"when":"not-a-time","source":"post-edit","action":"edit","path":"/x"}`+"\n")
+	if res, err := d.tripwireState(before, stateDir, start, true); err != nil || res.Kind != vetTripwire {
+		t.Fatalf("bad when timestamp = (%+v, %v), want vetTripwire", res, err)
+	}
+
+	// 6. Old record strictly before attemptStart is ignored.
+	clearViolations(stateDir)
+	old := start.Add(-10 * time.Second).UTC().Format(time.RFC3339Nano)
+	if err := dispatch.AppendViolation(stateDir, dispatch.Violation{When: old, Source: "post-edit", Action: "edit", Path: "/old"}); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := d.tripwireState(before, stateDir, start, true); err != nil || res.Kind != vetOK {
+		t.Fatalf("stale violation before attemptStart = (%+v, %v), want vetOK", res, err)
+	}
+
+	// 7. clearViolations removes nested corrupt files but skips gh/ and broker/.
+	r.write(filepath.Join(nestedDir, dispatch.ViolationsFile), "{stale\n")
+	r.write(filepath.Join(stateDir, "gh", dispatch.ViolationsFile), "keep\n")
+	r.write(filepath.Join(stateDir, "broker", dispatch.ViolationsFile), "keep\n")
+	clearViolations(stateDir)
+	if _, err := os.Stat(filepath.Join(nestedDir, dispatch.ViolationsFile)); !os.IsNotExist(err) {
+		t.Error("nested stale violations.jsonl was not cleared")
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, "gh", dispatch.ViolationsFile)); err != nil {
+		t.Error("gh/violations.jsonl should have been preserved")
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, "broker", dispatch.ViolationsFile)); err != nil {
+		t.Error("broker/violations.jsonl should have been preserved")
+	}
+
+	// 8. Jailed step with external dirtiness still checks originConfig and HEAD.
+	r.write(filepath.Join(r.main, "demo/src/external.luau"), "return 9\n")
+	r.git(r.main, "remote", "set-url", "origin", r.other)
+	if res, err := d.tripwireState(before, stateDir, start, true); err != nil || res.Kind != vetTripwire || !strings.Contains(res.Detail, "origin's configuration") {
+		t.Fatalf("jailed step skipped originConfig check: (%+v, %v)", res, err)
+	}
+}
+
+func TestPrewarmTestPoolGuards(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	marker := filepath.Join(r.base, "znlive.called")
+	fakeZnlive := filepath.Join(r.main, ".cache", "bin", "znlive")
+	r.write(fakeZnlive, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '"+marker+"'\nexit 0\n")
+	if err := os.Chmod(fakeZnlive, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.write(filepath.Join(r.main, "z-nile", "lib", "fence.sh"), "pickman_checking() { if [ -n \"${PICKMAN_TEST_JAIL:-}\" ]; then echo jailed; else echo free; fi; }\n")
+
+	makeRun := func(extra ...string) *modelRun {
+		d := r.dispatcher()
+		d.env.Environ = append(append([]string{}, r.environ...), extra...)
+		return &modelRun{dispatcher: d}
+	}
+
+	if got := makeRun().shouldPrewarmTestPool(""); got {
+		t.Error("empty profile should skip pre-warm")
+	}
+	if got := makeRun("ZN_LIVE=off").shouldPrewarmTestPool("(version 1)(allow default)"); got {
+		t.Error("ZN_LIVE=off should skip pre-warm")
+	}
+	if got := makeRun("ZN_TEST_POOL=off").shouldPrewarmTestPool("(version 1)(allow default)"); got {
+		t.Error("ZN_TEST_POOL=off should skip pre-warm")
+	}
+	if got := makeRun("PICKMAN_TEST_JAIL=1").shouldPrewarmTestPool("(version 1)(allow default)"); got {
+		t.Error("doctor.Checking (PICKMAN_TEST_JAIL=1) should skip pre-warm")
+	}
+
+	if runtime.GOOS != "darwin" {
+		if got := makeRun("ZN_LIVE=on", "ZN_TEST_POOL=on").shouldPrewarmTestPool("(version 1)(allow default)"); got {
+			t.Error("non-darwin should skip pre-warm")
+		}
+		return
+	}
+
+	// Build a clean env without ZN_LIVE/ZN_TEST_POOL=off or PICKMAN_TEST_JAIL/check-run markers.
+	var cleanEnv []string
+	for _, kv := range r.environ {
+		if strings.HasPrefix(kv, "ZN_LIVE=") || strings.HasPrefix(kv, "ZN_TEST_POOL=") ||
+			strings.HasPrefix(kv, "PICKMAN_TEST_JAIL=") || strings.HasPrefix(kv, "PICKMAN_TEST_FENCE=") {
+			continue
+		}
+		cleanEnv = append(cleanEnv, kv)
+	}
+	d := r.dispatcher()
+	d.env.Environ = cleanEnv
+	mr := &modelRun{dispatcher: d}
+	if !mr.shouldPrewarmTestPool("(version 1)(allow default)") {
+		t.Fatalf("expected macOS eligible run to pre-warm test pool")
+	}
+	mr.prewarmTestPool()
+	got, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatalf("fake znlive was not invoked: %v", err)
+	}
+	if strings.TrimSpace(string(got)) != "pool-status --autostart" {
+		t.Fatalf("fake znlive args = %q, want %q", strings.TrimSpace(string(got)), "pool-status --autostart")
 	}
 }

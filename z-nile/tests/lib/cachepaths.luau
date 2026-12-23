@@ -366,6 +366,12 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/dispatch/prompt.go"] = {
 		[ [=[stage := "the stage its command opens under `.cache/plumbing/<id>/` (`./zn idea <id>` or `./zn stage <id>` for an issue, `./zn new raft` prints a raft's)"]=] ] = "f0618: prompt text naming where a staged step works; writes nothing",
 	},
+	["z-nile/go/internal/dispatch/writejail.go"] = {
+		['cacheDirName = ".cache"'] = "d0739: directory-name constant used to build SBPL rules and check forbidden main paths; writes nothing",
+	},
+	["z-nile/go/internal/cmd/dispatch/step.go"] = {
+		['znliveBin := filepath.Join(r.main, ".cache", "bin", "znlive")'] = "d0739: read-only path to the live layer binary in the main checkout for pool pre-warming; gobuild.sh builds it atomically",
+	},
 	["z-nile/go/internal/eval/report.go"] = {
 		['cacheDir := filepath.Join(repoRoot, ".cache")'] = `f0529: report folder checked with checkNoSymlink on .cache, .cache/evals, .cache/evals/<target> and .cache/evals/<target>/runs; run folder created with os.Mkdir and report files {RENAMED}`,
 	},

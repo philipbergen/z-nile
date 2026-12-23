@@ -22,6 +22,7 @@ import (
 	"znile/internal/boundcmd"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/dispatch"
 	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/trackerstate"
@@ -163,7 +164,7 @@ func (t *tool) decideGit(args []string) wrapper.Decision {
 		return append(append([]string{}, globals...), more...)
 	}
 	// Built-in commands are never shadowed by git aliases, so skip config probes for them (F3).
-	isBuiltin := command == "push" || wrapper.Plumbing[command] || boundcmd.MainMutatingGitCommands[command]
+	isBuiltin := command == "push" || wrapper.Plumbing[command] || boundcmd.MainMutatingGitCommands[command] || dispatch.DispatchGitBuiltins[command]
 	if !isBuiltin {
 		// an alias resolves under the same options (`-c alias.p=push` included), up to a few levels
 		for range aliasDepth {
@@ -184,8 +185,74 @@ func (t *tool) decideGit(args []string) wrapper.Decision {
 	if wrapper.Plumbing[command] {
 		return refuse(fmt.Sprintf("git %s is refused under the dispatcher: push with git push", command))
 	}
+	dispatchDir := cli.EnvLookup(t.env.Environ, "ZN_DISPATCH_DIR")
+	if dispatchDir != "" && dispatch.IsMutatingGitInvocation(command, rest) {
+		dispatchMain := dispatch.DispatchMainFromEnv(func(k string) string { return cli.EnvLookup(t.env.Environ, k) })
+		if dispatchMain != "" {
+			lookup := func(k string) string { return cli.EnvLookup(t.env.Environ, k) }
+			mainCanon := guardutil.ResolveExistingPrefix(dispatchMain)
+			mainGitDir := filepath.Join(mainCanon, ".git")
+			baseDir := t.dir
+			if baseDir == "" {
+				if wd, err := os.Getwd(); err == nil {
+					baseDir = wd
+				}
+			}
+			stageDir := ""
+			if sd := lookup("ZN_STAGE_DIR"); sd != "" {
+				stageDir = guardutil.ResolveExistingPrefix(sd)
+			}
+			ownWorktree := dispatch.WorktreeRootFor(mainCanon, guardutil.ResolveExistingPrefix, lookup("ZN_LAUNCHER_TOP"), t.env.RepoRoot, baseDir)
+			forbiddenFile, nonCommon := false, false
+			if command == "config" {
+				forbiddenFile, nonCommon = classifyConfigTargets(baseDir, globals, rest, mainCanon, ownWorktree, stageDir)
+			}
+			checkCommon := command == "remote" || (command == "config" && !nonCommon)
+			targetsMain := forbiddenFile
+			if !targetsMain {
+				if ok, out, _ := t.run(with("rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir")...); ok && out != "" {
+					lines := strings.Split(strings.TrimSpace(out), "\n")
+					if len(lines) >= 1 && lines[0] != "" {
+						targetsMain = guardutil.ResolveExistingPrefix(lines[0]) == mainCanon
+					}
+					if !targetsMain && len(lines) >= 2 && lines[1] != "" {
+						targetsMain = guardutil.ResolveExistingPrefix(lines[1]) == mainGitDir
+					}
+					if !targetsMain && checkCommon && len(lines) >= 3 && lines[2] != "" {
+						targetsMain = guardutil.ResolveExistingPrefix(lines[2]) == mainGitDir
+					}
+				} else if ok2, out2, _ := t.run(with("rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")...); ok2 && out2 != "" {
+					lines := strings.Split(strings.TrimSpace(out2), "\n")
+					if len(lines) >= 1 && lines[0] != "" {
+						targetsMain = guardutil.ResolveExistingPrefix(lines[0]) == mainGitDir
+					}
+					if !targetsMain && checkCommon && len(lines) >= 2 && lines[1] != "" {
+						targetsMain = guardutil.ResolveExistingPrefix(lines[1]) == mainGitDir
+					}
+				}
+			}
+			if targetsMain {
+				_ = dispatch.AppendViolation(dispatchDir, dispatch.Violation{
+					Source: "wrap-git",
+					Action: command,
+					Path:   mainCanon,
+					Detail: "git " + command + " in the main checkout",
+				})
+				return refuse(fmt.Sprintf("git %s in the main checkout (%s) is refused under ./zn dispatch", command, dispatchMain))
+			}
+		}
+	}
 	if boundcmd.MainMutatingGitCommands[command] {
 		if why := t.checkMainCheckoutMutation(globals, command); why != "" {
+			if dispatchDir != "" {
+				mainPath := dispatch.DispatchMainFromEnv(func(k string) string { return cli.EnvLookup(t.env.Environ, k) })
+				_ = dispatch.AppendViolation(dispatchDir, dispatch.Violation{
+					Source: "wrap-git",
+					Action: command,
+					Path:   guardutil.ResolveExistingPrefix(mainPath),
+					Detail: why,
+				})
+			}
 			return refuse(why)
 		}
 	}
@@ -193,6 +260,75 @@ func (t *tool) decideGit(args []string) wrapper.Decision {
 		return wrapper.Decision{OK: true}
 	}
 	return t.decidePush(with, rest)
+}
+
+func effectiveGitDir(baseDir string, globals []string) string {
+	dir := baseDir
+	for i := 0; i < len(globals); i++ {
+		a := globals[i]
+		var next string
+		switch {
+		case a == "-C":
+			if i+1 < len(globals) {
+				next = globals[i+1]
+				i++
+			}
+		case strings.HasPrefix(a, "-C") && len(a) > 2:
+			next = a[2:]
+		}
+		if next == "" {
+			continue
+		}
+		if filepath.IsAbs(next) || dir == "" {
+			dir = next
+		} else {
+			dir = dir + string(filepath.Separator) + next
+		}
+	}
+	return dir
+}
+
+func classifyConfigTargets(baseDir string, globals, rest []string, mainCanon, ownWorktree, stageDir string) (forbidden, nonCommon bool) {
+	effDir := effectiveGitDir(baseDir, globals)
+	checkFile := func(val string) {
+		if val == "" {
+			forbidden = true
+			return
+		}
+		target := val
+		if !filepath.IsAbs(target) && effDir != "" {
+			target = effDir + string(filepath.Separator) + target
+		}
+		targetCanon := guardutil.ResolveExistingPrefix(target)
+		if dispatch.IsForbiddenMainPath(mainCanon, ownWorktree, stageDir, nil, targetCanon) {
+			forbidden = true
+			return
+		}
+		nonCommon = true
+	}
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		if a == "--" {
+			break
+		}
+		switch {
+		case a == "--global", a == "--system", a == "--worktree",
+			a == "--blob", strings.HasPrefix(a, "--blob="):
+			nonCommon = true
+		case a == "--file", a == "-f":
+			if i+1 >= len(rest) {
+				forbidden = true
+				continue
+			}
+			checkFile(rest[i+1])
+			i++
+		case strings.HasPrefix(a, "--file="):
+			checkFile(strings.TrimPrefix(a, "--file="))
+		case strings.HasPrefix(a, "-f") && len(a) > 2:
+			checkFile(a[2:])
+		}
+	}
+	return forbidden, nonCommon
 }
 
 func hasGitRepoOverride(globals []string, environ []string) bool {

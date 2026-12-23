@@ -1,0 +1,13 @@
+z-nile/bin/git
+z-nile/go/internal/cmd/dispatch/gitguard.go
+z-nile/go/internal/cmd/dispatch/guard_test.go
+z-nile/go/internal/cmd/dispatch/step.go
+z-nile/go/internal/cmd/hook/hook_test.go
+z-nile/go/internal/cmd/hook/postedit.go
+z-nile/go/internal/cmd/wrap/wrap.go
+z-nile/go/internal/cmd/wrap/wrap_test.go
+z-nile/go/internal/dispatch/writejail.go
+z-nile/go/internal/dispatch/writejail_test.go
+z-nile/go/internal/modelstep/runner.go
+z-nile/go/internal/modelstep/writejail_test.go
+z-nile/tests/lib/cachepaths.luau

@@ -14,8 +14,11 @@ import (
 	"syscall"
 	"time"
 
+	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/dispatch"
 	"znile/internal/host"
+	"znile/internal/projects"
 )
 
 // PostEditInput holds the parsed fields of a Claude Code or Antigravity post-edit or pre-invocation hook payload.
@@ -145,6 +148,10 @@ func runPostEdit(ctx context.Context, env guardutil.Env, _ []string, d Deps) int
 		return 0
 	}
 
+	if dispatchDir := cli.EnvLookup(env.Environ, "ZN_DISPATCH_DIR"); dispatchDir != "" && in.File != "" {
+		recordPostEditViolation(ctx, env, dispatchDir, in.File)
+	}
+
 	if !strings.HasSuffix(in.File, ".luau") || !isRegularFile(in.File) {
 		if in.IsAgy {
 			writeString(env.Stdout, "{}\n")
@@ -198,6 +205,46 @@ func runPostEdit(ctx context.Context, env guardutil.Env, _ []string, d Deps) int
 
 	writeString(env.Stderr, errMsg+"\n")
 	return 2
+}
+
+func recordPostEditViolation(ctx context.Context, env guardutil.Env, dispatchDir, file string) {
+	lookup := func(k string) string { return cli.EnvLookup(env.Environ, k) }
+	dispatchMain := dispatch.DispatchMainFromEnv(lookup)
+	if dispatchMain == "" {
+		return
+	}
+	canon := guardutil.ResolveExistingPrefix
+	mainCanon := canon(dispatchMain)
+	stageDir := ""
+	if sd := lookup("ZN_STAGE_DIR"); sd != "" {
+		stageDir = canon(sd)
+	}
+	callerBase := filepath.Join(env.RepoRoot, env.RelCwd)
+	worktree := dispatch.WorktreeRootFor(mainCanon, canon, lookup("ZN_LAUNCHER_TOP"), env.RepoRoot, callerBase)
+	target := file
+	if !filepath.IsAbs(target) && callerBase != "" {
+		target = filepath.Join(callerBase, target)
+	}
+	targetCanon := canon(target)
+	if !dispatch.IsForbiddenMainPath(mainCanon, worktree, stageDir, nil, targetCanon) {
+		return
+	}
+	var homeCaches []string
+	if reg, err := projects.AtEnv(ctx, mainCanon, env.Environ, "origin/main"); err == nil {
+		for _, p := range reg.Projects {
+			if hc := dispatch.HomeCacheDir(mainCanon, p.Home); hc != "" {
+				homeCaches = append(homeCaches, canon(hc))
+			}
+		}
+	}
+	if dispatch.IsForbiddenMainPath(mainCanon, worktree, stageDir, homeCaches, targetCanon) {
+		_ = dispatch.AppendViolation(dispatchDir, dispatch.Violation{
+			Source: "post-edit",
+			Action: "edit",
+			Path:   targetCanon,
+			Detail: "forbidden main-checkout edit",
+		})
+	}
 }
 
 func lintLuauFile(ctx context.Context, top, file string, environ []string, d Deps) string {
