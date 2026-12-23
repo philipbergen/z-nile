@@ -1,0 +1,2 @@
+z-nile/go/internal/cmd/trace/trace.go
+z-nile/go/internal/cmd/trace/trace_test.go

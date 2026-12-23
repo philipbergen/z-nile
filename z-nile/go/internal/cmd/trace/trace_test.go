@@ -3,6 +3,8 @@ package trace
 import (
 	"strings"
 	"testing"
+
+	"znile/internal/cmd/guardutil"
 )
 
 func TestTraceDeriveSkeletonAndCheck(t *testing.T) {
@@ -67,4 +69,202 @@ func TestStagedFileAllowedInTrackerAndAfterTrace(t *testing.T) {
 			t.Errorf("isAllowedAfterTrace(%q) = true, want false", bad)
 		}
 	}
+}
+
+func TestResolveCapturedText(t *testing.T) {
+	t.Parallel()
+
+	doc := func(problem string) string {
+		if problem == "" {
+			return "---\nid: c0010\n---\n# c0010\n"
+		}
+		return "---\nid: c0010\n---\n## Problem\n" + problem + "\n"
+	}
+
+	makeCommit := func(sha, status, path string) guardutil.Commit {
+		return guardutil.Commit{SHA: sha, Status: status, Path: path}
+	}
+
+	t.Run("non-empty capture returns immediately without extra reads", func(t *testing.T) {
+		t.Parallel()
+		commits := []guardutil.Commit{
+			makeCommit("c3", "M", "p"),
+			makeCommit("c2", "M", "p"),
+			makeCommit("c1", "A", "p"),
+		}
+		texts := map[string]string{
+			"c3:p": doc("Prep problem."),
+			"c2:p": doc("Recaptured problem."),
+			"c1:p": doc("Old problem."),
+		}
+		var reads []string
+		read := func(sha, path string) (string, bool) {
+			key := sha + ":" + path
+			reads = append(reads, key)
+			txt, ok := texts[key]
+			return txt, ok
+		}
+		got := ResolveCapturedText(commits, &commits[1], read, "FALLBACK")
+		if got != texts["c2:p"] {
+			t.Fatalf("got %q, want %q", got, texts["c2:p"])
+		}
+		if len(reads) != 1 || reads[0] != "c2:p" {
+			t.Fatalf("reads = %v, want [c2:p]", reads)
+		}
+	})
+
+	t.Run("empty stub variants scan post-capture oldest-first", func(t *testing.T) {
+		t.Parallel()
+		variants := []struct {
+			name string
+			body string
+		}{
+			{"missing heading", ""},
+			{"comment only", "<!-- template -->"},
+			{"whitespace only", "   \n\t  "},
+			{"bare dash", "-"},
+			{"fenced only", "```\nfenced\n```"},
+		}
+		for _, v := range variants {
+			t.Run(v.name, func(t *testing.T) {
+				t.Parallel()
+				commits := []guardutil.Commit{
+					makeCommit("c4", "M", "p"),
+					makeCommit("c3", "M", "p"),
+					makeCommit("c2", "M", "p"),
+					makeCommit("c1", "A", "p"),
+				}
+				texts := map[string]string{
+					"c4:p": doc("Later prep problem."),
+					"c3:p": doc("Post-stub capture problem."),
+					"c2:p": doc(v.body),
+					"c1:p": doc("Older pre-stub problem."),
+				}
+				read := func(sha, path string) (string, bool) {
+					txt, ok := texts[sha+":"+path]
+					return txt, ok
+				}
+				got := ResolveCapturedText(commits, &commits[2], read, "FALLBACK")
+				if got != texts["c3:p"] {
+					t.Fatalf("variant %s: got %q, want %q", v.name, got, texts["c3:p"])
+				}
+			})
+		}
+	})
+
+	t.Run("pass 2 falls back to older non-empty commit when no post-stub fill exists", func(t *testing.T) {
+		t.Parallel()
+		commits := []guardutil.Commit{
+			makeCommit("c3", "M", "p"),
+			makeCommit("c2", "M", "p"),
+			makeCommit("c1", "A", "p"),
+		}
+		texts := map[string]string{
+			"c3:p": doc("<!-- still empty -->"),
+			"c2:p": doc("Second older problem."),
+			"c1:p": doc("Earliest older problem."),
+		}
+		read := func(sha, path string) (string, bool) {
+			txt, ok := texts[sha+":"+path]
+			return txt, ok
+		}
+		got := ResolveCapturedText(commits, &commits[0], read, "FALLBACK")
+		if got != texts["c1:p"] {
+			t.Fatalf("got %q, want %q", got, texts["c1:p"])
+		}
+	})
+
+	t.Run("nil capture scans all commits oldest-first", func(t *testing.T) {
+		t.Parallel()
+		commits := []guardutil.Commit{
+			makeCommit("c3", "M", "p"),
+			makeCommit("c2", "M", "p"),
+			makeCommit("c1", "A", "p"),
+		}
+		texts := map[string]string{
+			"c3:p": doc("Prep problem."),
+			"c2:p": doc("First non-empty problem."),
+			"c1:p": doc("<!-- empty -->"),
+		}
+		read := func(sha, path string) (string, bool) {
+			txt, ok := texts[sha+":"+path]
+			return txt, ok
+		}
+		got := ResolveCapturedText(commits, nil, read, "FALLBACK")
+		if got != texts["c2:p"] {
+			t.Fatalf("got %q, want %q", got, texts["c2:p"])
+		}
+	})
+
+	t.Run("skips deletions and deduplicates reads by sha and path", func(t *testing.T) {
+		t.Parallel()
+		commits := []guardutil.Commit{
+			makeCommit("c4", "A", "active/p"),
+			makeCommit("c3", "D", "p"),
+			makeCommit("c2", "M", "p"),
+			makeCommit("c2", "M", "p"),
+			makeCommit("c1", "A", "p"),
+		}
+		texts := map[string]string{
+			"c4:active/p": doc("Active problem."),
+			"c3:p":        doc("Should never be read."),
+			"c2:p":        doc("-"),
+			"c1:p":        doc("<!-- empty -->"),
+		}
+		counts := map[string]int{}
+		read := func(sha, path string) (string, bool) {
+			key := sha + ":" + path
+			counts[key]++
+			txt, ok := texts[key]
+			return txt, ok
+		}
+		got := ResolveCapturedText(commits, &commits[4], read, "FALLBACK")
+		if got != texts["c4:active/p"] {
+			t.Fatalf("got %q, want %q", got, texts["c4:active/p"])
+		}
+		if counts["c3:p"] != 0 {
+			t.Fatalf("deletion commit c3:p was read %d times, want 0", counts["c3:p"])
+		}
+		for key, n := range counts {
+			if n > 1 {
+				t.Fatalf("key %s read %d times, want at most 1", key, n)
+			}
+		}
+	})
+
+	t.Run("all empty with readable capture returns capture text not fallback", func(t *testing.T) {
+		t.Parallel()
+		commits := []guardutil.Commit{
+			makeCommit("c2", "M", "p"),
+			makeCommit("c1", "A", "p"),
+		}
+		capText := doc("<!-- empty stub -->")
+		texts := map[string]string{
+			"c2:p": doc("<!-- still empty -->"),
+			"c1:p": capText,
+		}
+		read := func(sha, path string) (string, bool) {
+			txt, ok := texts[sha+":"+path]
+			return txt, ok
+		}
+		got := ResolveCapturedText(commits, &commits[1], read, "FALLBACK")
+		if got != capText {
+			t.Fatalf("got %q, want capText %q (must fail closed)", got, capText)
+		}
+	})
+
+	t.Run("unreadable capture with no non-empty commits returns fallback", func(t *testing.T) {
+		t.Parallel()
+		commits := []guardutil.Commit{
+			makeCommit("c2", "M", "p"),
+			makeCommit("c1", "A", "p"),
+		}
+		read := func(sha, path string) (string, bool) {
+			return "", false
+		}
+		got := ResolveCapturedText(commits, &commits[1], read, "FALLBACK")
+		if got != "FALLBACK" {
+			t.Fatalf("got %q, want FALLBACK", got)
+		}
+	})
 }
