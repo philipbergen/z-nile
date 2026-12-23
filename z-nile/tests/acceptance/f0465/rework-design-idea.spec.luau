@@ -6,6 +6,7 @@
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
@@ -88,6 +89,10 @@ local function issueDoc(id: string, raft: string, status: string, design: string
 		"## Solution",
 		"Add behavior.",
 		"",
+		"## Steelman",
+		"Premise: none found (test fixture).",
+		"Simpler: minimal test fixture.",
+		"",
 		"## Design",
 		"Original design.",
 		"",
@@ -102,6 +107,90 @@ local function issueDoc(id: string, raft: string, status: string, design: string
 		"- AC1: behavior holds",
 		"",
 	}, "\n")
+end
+
+local function normalizeContract(s: string): string
+	local n = (string.gsub(s, "\r\n", "\n"))
+	n = (string.gsub(n, "\r", "\n"))
+	if n ~= "" and string.sub(n, -1) ~= "\n" then
+		n ..= "\n"
+	end
+	return n
+end
+
+local function canonCheckSh(s: string): string
+	local n = normalizeContract(s)
+	n = (string.gsub(n, "/issues/active/", "/issues/"))
+	n = (string.gsub(n, "/issues/done/", "/issues/"))
+	n = (string.gsub(n, "/rafts/active/", "/rafts/"))
+	n = (string.gsub(n, "/rafts/done/", "/rafts/"))
+	return n
+end
+
+local function sectionBody(text: string, heading: string): string
+	local lines: { string } = {}
+	for line in string.gmatch(text .. "\n", "(.-)\n") do
+		table.insert(lines, line)
+	end
+	if #lines > 0 and lines[#lines] == "" then
+		table.remove(lines)
+	end
+	local start: number? = nil
+	for i, line in lines do
+		if line == "## " .. heading then
+			start = i
+			break
+		end
+	end
+	if not start then
+		return ""
+	end
+	local acc: { string } = {}
+	for i = start + 1, #lines do
+		if string.sub(lines[i], 1, 3) == "## " then
+			break
+		end
+		table.insert(acc, lines[i])
+	end
+	return table.concat(acc, "\n")
+end
+
+local function contractHash(doc: string, checkSh: string, guesses: string?): string
+	local normDoc = normalizeContract(doc)
+	local parts: { string } = {}
+	for _, h in { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" } do
+		table.insert(parts, `## {h}\n{sectionBody(normDoc, h)}`)
+	end
+	local design = normalizeContract(table.concat(parts, "\n"))
+	local ck = canonCheckSh(checkSh)
+	local chunks: { string } = {
+		`design\n{#design}\n{design}`,
+		`check.sh\n{#ck}\n{ck}`,
+	}
+	if guesses and guesses ~= "" then
+		local g = normalizeContract(guesses)
+		if g ~= "" then
+			table.insert(chunks, `guesses\n{#g}\n{g}`)
+		end
+	end
+	return serde.hash("sha256", table.concat(chunks, "\n"))
+end
+
+local function explainerHTML(id: string, doc: string, checkSh: string, guesses: string?): string
+	local hash = contractHash(doc, checkSh, guesses)
+	return table.concat({
+		`<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="{hash}"><title>{id}</title></head><body>`,
+		'<section id="idea"><p>Test fixture approval page.</p></section>',
+		'<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>',
+		'<section id="changes"><p>No touched modules listed in fixture doc.</p></section>',
+		'<section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>',
+		'<section id="choices"><div class="choice"><ul class="pros"><li>simple</li></ul><ul class="cons"><li>fixture only</li></ul></div></section>',
+		"</body></html>\n",
+	}, "\n")
+end
+
+local function shQuote(s: string): string
+	return "'" .. (string.gsub(s, "'", "'\\''")) .. "'"
 end
 
 local function raftDoc(id: string, issues: string): string
@@ -141,12 +230,14 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 		}
 		local function add(id: string, raft: string, status: string, design: string?)
-			seed[`{ROOT}/issues/{id}/{id}.md`] = issueDoc(id, raft, status, design)
+			local doc = issueDoc(id, raft, status, design)
+			local gText = `# guesses\n- G1 (design, {TODAY}): Open. Chose: First. Why: Simple.\n`
+			seed[`{ROOT}/issues/{id}/{id}.md`] = doc
 			seed[`{ROOT}/issues/{id}/check.sh`] = CHECK
 			seed[`{ROOT}/issues/{id}/design-review-001.md`] = REVIEW
 			seed[`{ROOT}/issues/{id}/idea-review-001.md`] = IDEA_REVIEW
-			seed[`{ROOT}/issues/{id}/guesses.md`] =
-				`# guesses\n- G1 (design, {TODAY}): Open. Chose: First. Why: Simple.\n`
+			seed[`{ROOT}/issues/{id}/guesses.md`] = gText
+			seed[`{ROOT}/issues/{id}/explainer.html`] = explainerHTML(id, doc, CHECK, gText)
 		end
 		add("c0010", "R0010", PREPARED)
 		seed[`{ROOT}/rafts/R0010/R0010.md`] = raftDoc("R0010", "c0010")
@@ -164,7 +255,9 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 		local bin = `{fx.base}/bin`
 		fs.writeDir(bin)
 		fs.writeFile(`{bin}/gh`, GH)
-		process.exec("chmod", { "+x", `{bin}/gh` })
+		fs.writeFile(`{bin}/open`, "#!/bin/sh\nexit 0\n")
+		fs.writeFile(`{bin}/xdg-open`, "#!/bin/sh\nexit 0\n")
+		process.exec("chmod", { "+x", `{bin}/gh`, `{bin}/open`, `{bin}/xdg-open` })
 	end
 
 	local function envWith(extra: { [string]: string }?): { [string]: string }
@@ -184,11 +277,20 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 	end
 
 	local function human(dir: string, args: { string }, extra: { [string]: string }?): fixture.Result
-		local argv = { "-q", "/dev/null", "./zn" }
+		local cmd = "./zn"
 		for _, a in args do
-			table.insert(argv, a)
+			cmd ..= " " .. shQuote(a)
 		end
-		return fixture.exec(dir, "script", argv, { env = envWith(extra) })
+		local r = fixture.exec(
+			dir,
+			"sh",
+			{ "-c", `yes y | script -q /dev/null sh -c {shQuote(cmd .. '; echo "zn-exit=$?"')}` },
+			{ env = envWith(extra) }
+		)
+		local codeStr = string.match(r.stdout, "zn%-exit=(%d+)")
+		local code = if codeStr then tonumber(codeStr) or r.code else r.code
+		local cleanOut = (string.gsub(r.stdout, "zn%-exit=%d+\r?\n?", ""))
+		return { ok = code == 0, code = code, stdout = cleanOut, stderr = r.stderr }
 	end
 
 	local function onOrigin(path: string): string?
@@ -436,10 +538,8 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 				""
 			)
 			local capDoc = `{wtCap12}/{ROOT}/issues/c0012/c0012.md`
-			fs.writeFile(
-				capDoc,
-				(string.gsub(fs.readFile(capDoc), "Missing behavior.", "Reworked user goal."))
-			)
+			local capDocText = (string.gsub(fs.readFile(capDoc), "Missing behavior.", "Reworked user goal."))
+			fs.writeFile(capDoc, capDocText)
 			fs.writeFile(
 				`{wtCap12}/{ROOT}/issues/c0012/idea-review-001.md`,
 				"# Idea Review 001\n\nReworked idea review.\n\nVerdict: approve\n\n## Findings\nnone\n"
@@ -483,6 +583,15 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 				"Redesigned for reworked user goal."
 			) .. `\n## Open to the human\n- F1: Design choice settled in guess mode. Guessed (agent, {TODAY}): G1\n`
 			fs.writeFile(pDoc12, updated12)
+			fs.writeFile(
+				`{wtPrep12}/{ROOT}/issues/c0012/explainer.html`,
+				explainerHTML(
+					"c0012",
+					updated12,
+					CHECK,
+					fs.readFile(`{wtPrep12}/{ROOT}/issues/c0012/guesses.md`)
+				)
+			)
 			expectOk(tr(wtPrep12, { "status", "c0012", "prepared" }), "status c0012 prepared")
 			fixture.git(wtPrep12, { "add", "-A" })
 			fixture.git(wtPrep12, { "commit", "-qm", "tracker: prep c0012 reworked" })

@@ -1,13 +1,108 @@
 package porttest
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 )
+
+func portNormalizeContract(s string) string {
+	n := strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	if n != "" && !strings.HasSuffix(n, "\n") {
+		n += "\n"
+	}
+	return n
+}
+
+func portCanonCheckSh(s string) string {
+	n := portNormalizeContract(s)
+	n = strings.ReplaceAll(n, "/issues/active/", "/issues/")
+	n = strings.ReplaceAll(n, "/issues/done/", "/issues/")
+	n = strings.ReplaceAll(n, "/rafts/active/", "/rafts/")
+	n = strings.ReplaceAll(n, "/rafts/done/", "/rafts/")
+	return n
+}
+
+func portSectionBody(text, heading string) string {
+	lines := strings.Split(text, "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	target := "## " + heading
+	start := -1
+	for i, line := range lines {
+		if line == target {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return ""
+	}
+	acc := make([]string, 0)
+	for i := start + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "## ") {
+			break
+		}
+		acc = append(acc, lines[i])
+	}
+	return strings.Join(acc, "\n")
+}
+
+func portExplainerHTML(id, doc, checkSh string, specs map[string]string) string {
+	normDoc := portNormalizeContract(doc)
+	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	secParts := make([]string, 0, len(heads))
+	for _, h := range heads {
+		secParts = append(secParts, "## "+h+"\n"+portSectionBody(normDoc, h))
+	}
+	design := portNormalizeContract(strings.Join(secParts, "\n"))
+	ck := portCanonCheckSh(checkSh)
+	chunks := []string{
+		fmt.Sprintf("design\n%d\n%s", len(design), design),
+		fmt.Sprintf("check.sh\n%d\n%s", len(ck), ck),
+	}
+	specNames := make([]string, 0, len(specs))
+	for k := range specs {
+		specNames = append(specNames, k)
+	}
+	sort.Strings(specNames)
+	for _, k := range specNames {
+		v := portNormalizeContract(specs[k])
+		chunks = append(chunks, fmt.Sprintf("%s\n%d\n%s", k, len(v), v))
+	}
+	sum := sha256.Sum256([]byte(strings.Join(chunks, "\n")))
+	hash := hex.EncodeToString(sum[:])
+	return fmt.Sprintf(`<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="%s"><title>%s</title></head><body>
+<section id="idea"><p>Test fixture approval page.</p></section>
+<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>
+<section id="changes"><p>No touched modules listed in fixture doc.</p></section>
+<section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>
+<section id="choices"><div class="choice"><ul class="pros"><li>simple</li></ul><ul class="cons"><li>fixture only</li></ul></div></section>
+</body></html>
+`, hash, id)
+}
+
+func (f *fx) seedExplainer(id string) {
+	f.t.Helper()
+	s := portSeed()
+	doc := s[portItems+id+"/"+id+".md"]
+	ck := s[portItems+id+"/check.sh"]
+	specs := map[string]string{}
+	for k, v := range s {
+		if name, ok := strings.CutPrefix(k, portItems+id+"/acceptance/"); ok && strings.HasSuffix(name, ".spec.luau") {
+			specs[name] = v
+		}
+	}
+	f.openers()
+	f.seed(map[string]string{portItems + id + "/explainer.html": portExplainerHTML(id, doc, ck, specs)})
+}
 
 func one(args ...string) step { return step{args: args} }
 
@@ -232,6 +327,7 @@ func landCases() []portCase {
 			f.zn(within(tree, "approve", "c0011", "--check"))
 		}},
 		{name: "approve/records", run: func(f *fx) {
+			f.seedExplainer("c0011")
 			f.approve("c0011")
 			f.show(portItems + "c0011/approval.md")
 			f.remote()
@@ -242,6 +338,7 @@ func landCases() []portCase {
 		}},
 		{name: "approve/publish", run: func(f *fx) {
 			f.engine()
+			f.seedExplainer("c0011")
 			f.git(f.origin, "config", "receive.hideRefs", "refs/heads/main") // origin takes no push to main
 			f.zn(step{tty: true, args: []string{"approve", "c0011"}})
 			f.remote()
@@ -271,6 +368,7 @@ func landCases() []portCase {
 		}},
 		{name: "approve/apply", run: func(f *fx) {
 			f.engine()
+			f.seedExplainer("c0011")
 			f.zn(one("approve", "--queue"))
 			run := f.approvalRun()
 			f.zn(one("approve", "--ruling", run, "c0011", "approve"))
@@ -304,7 +402,7 @@ func said(text string) string {
 	return string(b) + "\n"
 }
 
-var boardData = regexp.MustCompile(`(?s)<script[^>]*id="board-data"[^>]*>(.*?)</script>`)
+var boardData = regexp.MustCompile(`(?s)\x3cscript[^>]*id="board-data"[^>]*>(.*?)\x3c/script>`)
 
 // portBoard is the data block of a board page as indented JSON; dated says whether the facts that depend on today
 // (charts, stats, the clock) are kept: a golden cannot hold them, TestPortBothForms compares them live.

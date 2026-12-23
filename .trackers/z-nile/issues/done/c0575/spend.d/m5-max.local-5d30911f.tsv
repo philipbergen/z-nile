@@ -1,0 +1,26 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 00:30	5 specs	0	0	test			29.089	2.786		29.089	tokens,ai
+2026-12-23 00:30	1 spec	0	0	test			12.169	2.065		12.169	tokens,ai
+2026-12-23 00:31	5 specs	0	0	test			30.588	2.196		30.588	tokens,ai
+2026-12-23 00:32	c0575: add explainer.html fixtures, open/xdg-open stubs, and y input to all 10 approve specs	849	56	build							tokens,wall,cpu,ai
+2026-12-23 00:33	5 specs	0	0	test			42.570	2.673		42.570	tokens,ai
+2026-12-23 00:36	static	0	0	test			24.452	27.013		24.452	tokens,ai
+2026-12-23 00:36	c0575: add port: seed more line to c0594 approve goldens	8	0	build							tokens,wall,cpu,ai
+2026-12-23 00:37	5 specs	0	0	test			34.077	2.322		34.077	tokens,ai
+2026-12-23 00:39	static	0	0	test			24.044	10.965		24.044	tokens,ai
+2026-12-23 00:39	1 spec	0	0	test			5.883	3.827		5.883	tokens,ai
+2026-12-23 00:40	5 specs	0	0	test			41.602	2.692		41.602	tokens,ai
+2026-12-23 00:40	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=6264728 in=5739076 out=525652	0	0	build	6264728	gemini-helium-medium					wall,cpu,ai
+2026-12-23 00:42	affected	0	0	test			51.917	17.883		51.917	tokens,ai
+2026-12-23 00:45	R0405: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 00:47	5 specs	0	0	test			45.580	194.720		45.580	tokens,ai
+2026-12-23 00:47	4 runs	0	0	other			2.589	2.995			tokens,ai
+2026-12-23 00:49	c0575: fix final-review-001 F1-F2 (exact trackerfmt.HashContract parity and f0690 G1+G2 explainer refresh)	489	157	build							tokens,wall,cpu,ai
+2026-12-23 00:50	5 specs	0	0	test			27.522	2.024		27.522	tokens,ai
+2026-12-23 00:51	static	0	0	test			14.318	9.057		14.318	tokens,ai
+2026-12-23 00:51	1 spec	0	0	test			2.313	1.856		2.313	tokens,ai
+2026-12-23 00:52	5 specs	0	0	test			27.829	2.037		27.829	tokens,ai
+2026-12-23 00:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=6363666 in=5813643 out=550023	0	0	build	6363666	gemini-helium-medium					wall,cpu,ai
+2026-12-23 00:54	affected	0	0	test			65.985	23.607		65.985	tokens,ai
+2026-12-23 00:55	R0405: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 01:05	R0405: bind c0575	107	1	deliver	6851961	gemini-helium-medium					wall,cpu,ai

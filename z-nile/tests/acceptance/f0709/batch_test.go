@@ -58,6 +58,84 @@ func sha256Hex(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func normalizeContractF0709(s string) string {
+	n := strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	if n != "" && !strings.HasSuffix(n, "\n") {
+		n += "\n"
+	}
+	return n
+}
+
+func canonCheckShF0709(s string) string {
+	n := normalizeContractF0709(s)
+	n = strings.ReplaceAll(n, "/issues/active/", "/issues/")
+	n = strings.ReplaceAll(n, "/issues/done/", "/issues/")
+	n = strings.ReplaceAll(n, "/rafts/active/", "/rafts/")
+	n = strings.ReplaceAll(n, "/rafts/done/", "/rafts/")
+	return n
+}
+
+func sectionBodyF0709(text, heading string) string {
+	lines := strings.Split(text, "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	target := "## " + heading
+	start := -1
+	for i, line := range lines {
+		if line == target {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return ""
+	}
+	acc := make([]string, 0)
+	for i := start + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "## ") {
+			break
+		}
+		acc = append(acc, lines[i])
+	}
+	return strings.Join(acc, "\n")
+}
+
+func explainerHTML(id, doc, checkText, specName, specText, guessesText string) string {
+	normDoc := normalizeContractF0709(doc)
+	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	secParts := make([]string, 0, len(heads))
+	for _, h := range heads {
+		secParts = append(secParts, "## "+h+"\n"+sectionBodyF0709(normDoc, h))
+	}
+	design := normalizeContractF0709(strings.Join(secParts, "\n"))
+	ck := canonCheckShF0709(checkText)
+	chunks := []string{
+		fmt.Sprintf("design\n%d\n%s", len(design), design),
+		fmt.Sprintf("check.sh\n%d\n%s", len(ck), ck),
+	}
+	if g := normalizeContractF0709(guessesText); g != "" {
+		chunks = append(chunks, fmt.Sprintf("guesses\n%d\n%s", len(g), g))
+	}
+	if specName != "" {
+		v := normalizeContractF0709(specText)
+		chunks = append(chunks, fmt.Sprintf("%s\n%d\n%s", specName, len(v), v))
+	}
+	hash := sha256Hex(strings.Join(chunks, "\n"))
+	return fmt.Sprintf(`<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="%s"><title>%s</title></head><body>
+<section id="idea"><p>Test fixture approval page.</p></section>
+<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>
+<section id="changes"><p>No touched modules listed in fixture doc.</p></section>
+<section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>
+<section id="choices"><div class="choice"><ul class="pros"><li>simple</li></ul><ul class="cons"><li>fixture only</li></ul></div></section>
+</body></html>
+`, hash, id)
+}
+
+func hasExplainer() bool {
+	return exec.Command(znBinary, "explain", "--help").Run() == nil
+}
+
 func issueDoc(id, raft, design, status, solution, extraOpen string) string {
 	open := "none"
 	if extraOpen != "" {
@@ -245,6 +323,11 @@ func newFixture(t *testing.T) *fixture {
 		realGit: realGit,
 	}
 	f.writeShim()
+	for _, name := range []string{"open", "xdg-open"} {
+		if err := os.WriteFile(filepath.Join(shimDir, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	f.gitRaw(base, "init", "--bare", "-q", "-b", "main", origin)
 	f.gitRaw(base, "clone", "-q", origin, hostA)
 	f.gitRaw(hostA, "config", "user.name", hostAName)
@@ -327,10 +410,14 @@ func (f *fixture) write(dir, rel, content string) {
 func (f *fixture) seedBacklogIssue(dir, id, design, solution, extraOpen string) {
 	f.t.Helper()
 	d := rootRel + "/issues/" + id
-	f.write(dir, d+"/"+id+".md", issueDoc(id, "", design, "prepared-a-b-c", solution, extraOpen))
+	doc := issueDoc(id, "", design, "prepared-a-b-c", solution, extraOpen)
+	f.write(dir, d+"/"+id+".md", doc)
 	f.write(dir, d+"/check.sh", checkSh)
 	f.write(dir, d+"/acceptance/item.spec.luau", specFile)
 	f.write(dir, d+"/provenance.md", seedProvenance(id))
+	if design == "ready" {
+		f.write(dir, d+"/explainer.html", explainerHTML(id, doc, checkSh, "item.spec.luau", specFile, ""))
+	}
 }
 
 func (f *fixture) commitAndPush(dir, msg string) {
@@ -408,6 +495,7 @@ def setup_ctty():
     os.setsid()
     fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
 chunks = []
+tail = b""
 try:
     with open(err_path, "wb") as err_f:
         proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=err_f, preexec_fn=setup_ctty, close_fds=True)
@@ -425,6 +513,11 @@ try:
                 if not data:
                     break
                 chunks.append(data)
+                tail = (tail + data)[-128:]
+                while b"? [y/N]" in tail:
+                    os.write(master, b"y\n")
+                    idx = tail.find(b"? [y/N]")
+                    tail = tail[idx + len(b"? [y/N]"):]
             elif proc.poll() is not None:
                 while True:
                     try:
@@ -473,6 +566,7 @@ func (f *fixture) seedActiveOriginLayer(raft, id, emergentID string) {
 	f.write(f.hostA, rootRel+"/issues/active/"+id+"/"+id+".md", doc1)
 	f.write(f.hostA, rootRel+"/issues/active/"+id+"/check.sh", checkSh)
 	f.write(f.hostA, rootRel+"/issues/active/"+id+"/acceptance/item.spec.luau", specFile)
+	f.write(f.hostA, rootRel+"/issues/active/"+id+"/explainer.html", explainerHTML(id, doc1, checkSh, "item.spec.luau", specFile, ""))
 	f.write(f.hostA, rootRel+"/issues/active/"+id+"/approval.md", preApproval("2026-12-19T00:00:00Z", ownerName, doc1, checkSh, "item.spec.luau", specFile))
 	f.write(f.hostA, rootRel+"/issues/active/"+id+"/provenance.md", seedProvenance(id))
 	f.commitAndPush(f.hostA, "tracker: ready "+raft+" "+id)
@@ -481,12 +575,18 @@ func (f *fixture) seedActiveOriginLayer(raft, id, emergentID string) {
 	f.write(f.hostA, "z-nile/"+raft+".txt", "done\n")
 	f.gitRaw(f.hostA, "add", "z-nile/"+raft+".txt")
 	f.gitRaw(f.hostA, "commit", "-q", "-m", id+": build "+id)
-	f.write(f.hostA, rootRel+"/issues/active/"+id+"/guesses.md", "# guesses\n- G1 (build, 2026-12-19): opt. Chose: a. Why: clear.\n")
+	gText := "# guesses\n- G1 (build, 2026-12-19): opt. Chose: a. Why: clear.\n"
+	f.write(f.hostA, rootRel+"/issues/active/"+id+"/guesses.md", gText)
+	if hasExplainer() {
+		f.write(f.hostA, rootRel+"/issues/active/"+id+"/explainer.html", explainerHTML(id, doc1, checkSh, "item.spec.luau", specFile, gText))
+	}
 	if emergentID != "" {
 		ed := rootRel + "/issues/active/" + emergentID
-		f.write(f.hostA, ed+"/"+emergentID+".md", emergentDoc(emergentID, raft, "ready", "active-a-b-c", "Fix "+emergentID+"."))
+		eDoc := emergentDoc(emergentID, raft, "ready", "active-a-b-c", "Fix "+emergentID+".")
+		f.write(f.hostA, ed+"/"+emergentID+".md", eDoc)
 		f.write(f.hostA, ed+"/check.sh", checkSh)
 		f.write(f.hostA, ed+"/acceptance/item.spec.luau", specFile)
+		f.write(f.hostA, ed+"/explainer.html", explainerHTML(emergentID, eDoc, checkSh, "item.spec.luau", specFile, ""))
 		f.write(f.hostA, ed+"/provenance.md", seedProvenance(emergentID))
 	}
 	f.gitRaw(f.hostA, "add", "-A")
@@ -690,8 +790,12 @@ func TestF0709AC4_DestinationBatchingOriginLayerAndWorktree(t *testing.T) {
 	f.gitRaw(f.hostB, "merge", "-q", "--ff-only", "origin/main")
 	prepTree := filepath.Join(f.hostB, ".worktree", "prep-shared")
 	f.gitRaw(f.hostB, "worktree", "add", "-q", "-b", "prep-shared", prepTree)
-	f.write(prepTree, rootRel+"/issues/c0005/c0005.md", issueDoc("c0005", "", "ready", "prepared-a-b-c", "Prep A v2.", ""))
-	f.write(prepTree, rootRel+"/issues/c0006/c0006.md", issueDoc("c0006", "", "ready", "prepared-a-b-c", "Prep B v2.", ""))
+	d5 := issueDoc("c0005", "", "ready", "prepared-a-b-c", "Prep A v2.", "")
+	d6 := issueDoc("c0006", "", "ready", "prepared-a-b-c", "Prep B v2.", "")
+	f.write(prepTree, rootRel+"/issues/c0005/c0005.md", d5)
+	f.write(prepTree, rootRel+"/issues/c0005/explainer.html", explainerHTML("c0005", d5, checkSh, "item.spec.luau", specFile, ""))
+	f.write(prepTree, rootRel+"/issues/c0006/c0006.md", d6)
+	f.write(prepTree, rootRel+"/issues/c0006/explainer.html", explainerHTML("c0006", d6, checkSh, "item.spec.luau", specFile, ""))
 	f.gitRaw(prepTree, "add", "-A")
 	f.gitRaw(prepTree, "commit", "-q", "-m", "update prep pair")
 	f.gitRaw(prepTree, "push", "-q", "-u", "origin", "prep-shared")
