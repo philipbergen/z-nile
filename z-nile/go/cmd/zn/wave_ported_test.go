@@ -140,7 +140,7 @@ func TestPortedWorkerLiveBeat(t *testing.T) {
 	wantBeat := map[string]bool{
 		"approve": true, "land": true, "sync": true,
 		"renumber": true, "compact": true, "remap": true, "migrate": true, "board": true,
-		"idea": true, "watch-bootstrap": true, "watch-kick": true, "watch-net": true,
+		"idea": true, "pdi": true, "watch-bootstrap": true, "watch-kick": true, "watch-net": true,
 		"dispatch": true, "eval": true,
 	}
 	for _, wave := range []map[string]waveCommand{waveB3, waveB4, waveD1, waveD2, waveD4} {

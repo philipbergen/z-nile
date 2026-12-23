@@ -1,0 +1,10 @@
+z-nile/go/cmd/zn/commands.go
+z-nile/go/cmd/zn/commands_test.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/wave_d1.go
+z-nile/go/cmd/zn/wave_ported_test.go
+z-nile/go/internal/cmd/gostatus/gostatus_test.go
+z-nile/go/internal/cmd/pdi/pdi.go
+z-nile/go/internal/cmd/pdi/pdi_test.go
+z-nile/go/internal/pdi/pdi.go
+z-nile/go/internal/pdi/pdi_test.go

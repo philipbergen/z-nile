@@ -185,6 +185,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
 - `./zn list [backlog|active|done|closed]`
 - `./zn list <tributary> [state]`: a state and a tributary (a name `<root>/tributaries.toml` defines, or `unsorted` or `earlier-work`) may be given in either order and combine; it prints only that tributary's units (a raft, or an issue in no raft). A word that is neither is refused with the states and the tributaries; a tributaries.toml that does not read fails, naming the file (f0422)
 - `./zn close <issue> --reason "<why>" [--carry]`
+- `./zn pdi <new|list|show|report|check|promote|close> ...` (Pre-Design Investigation under `<root>/pdis/PNNNN/`, outside the backlog; `list`, `show`, `check`, and `--help` are read-only)
 - `./zn members R0010`
 - `./zn check <id>`
 - `./zn ready <id>`

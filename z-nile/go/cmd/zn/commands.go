@@ -44,6 +44,7 @@ var nativeGoCommands = []string{
 	"migrate",
 	"model",
 	"new",
+	"pdi",
 	"preflight",
 	"promote-check",
 	"prompt",

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="eaf2e420ea2be4b2279adbca0460922bcacd4d194105e07e3fcf17e1d0003ec3">
+<title>f0601: Z pdi command</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fdece8;
+    --warn-fg: #9a2b1c;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.9rem; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0601: Z pdi command</h1>
+  <p class="meta">Adds a read-only Pre-Design Investigation stage (<code>./zn pdi</code> and <code>/z-pdi</code>) outside the issue backlog.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Raw hunches, questions, and concerns often get lost or turn into premature issues before anyone checks the evidence. <code>f0601</code> adds a lightweight <code>z-pdi</code> stage backed by <code>./zn pdi</code> that stores each investigation as its own markdown folder under <code>&lt;root&gt;/pdis/PNNNN/</code>. An agent gathers read-only evidence (measurements, code inspection, logs, and web/prior-art research) into <code>report.md</code>, checks write isolation with <code>./zn pdi check</code>, and then either promotes the PDI into a <code>z-idea</code> issue that links the report or closes it outside the backlog.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 150">
+    <rect x="30" y="45" width="160" height="60" rx="8" fill="#fdece8" stroke="#9a2b1c"/>
+    <text x="110" y="72" text-anchor="middle" font-size="13" fill="#2c2723">Raw hunch or concern</text>
+    <text x="110" y="90" text-anchor="middle" font-size="11" fill="#6e655a">no dedicated folder</text>
+    <line x1="190" y1="75" x2="255" y2="75" stroke="#6e655a" stroke-width="2"/>
+    <polygon points="255,70 265,75 255,80" fill="#6e655a"/>
+    <rect x="265" y="45" width="180" height="60" rx="8" fill="#f1efe9" stroke="#6e655a" stroke-dasharray="4 3"/>
+    <text x="355" y="72" text-anchor="middle" font-size="13" fill="#2c2723">Ad-hoc digging or lost</text>
+    <text x="355" y="90" text-anchor="middle" font-size="11" fill="#6e655a">no schema or write guard</text>
+    <line x1="445" y1="75" x2="500" y2="75" stroke="#6e655a" stroke-width="2"/>
+    <polygon points="500,70 510,75 500,80" fill="#6e655a"/>
+    <rect x="510" y="45" width="140" height="60" rx="8" fill="#fdece8" stroke="#9a2b1c"/>
+    <text x="580" y="72" text-anchor="middle" font-size="13" fill="#2c2723">Premature issue</text>
+    <text x="580" y="90" text-anchor="middle" font-size="11" fill="#6e655a">clutters backlog</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/pdi/pdi.go</code> and <code>z-nile/go/internal/pdi/pdi_test.go</code> — pure Go stdlib-only domain logic (ID allocation, slug/status validation, strict frontmatter parser, report template and schema validation, state transitions, diff write-isolation checks, list/promote formatting) and unit tests.</li>
+    <li><code>z-nile/go/internal/cmd/pdi/pdi.go</code> and <code>z-nile/go/internal/cmd/pdi/pdi_test.go</code> — CLI adapter for <code>new</code>, <code>list</code>, <code>show</code>, <code>report</code>, <code>check</code>, <code>promote</code>, and <code>close</code>; main-checkout guards on mutating subcommands; identity match check; fail-closed <code>origin/main</code> check and <code>-z -uall</code> status parsing; integration tests.</li>
+    <li><code>z-nile/go/cmd/zn/commands.go</code>, <code>z-nile/go/cmd/zn/wave_d1.go</code>, <code>z-nile/go/cmd/zn/main.go</code> — register <code>pdi</code> sorted in <code>nativeGoCommands</code>, wire <code>cmdpdi.Run</code> in <code>waveD1</code>, and add usage text.</li>
+    <li><code>z-nile/go/cmd/zn/commands_test.go</code>, <code>z-nile/go/cmd/zn/wave_ported_test.go</code>, <code>z-nile/go/internal/cmd/gostatus/gostatus_test.go</code> — update native command count (93 &rarr; 94) and <code>wantBeat</code> expectation for <code>pdi</code>.</li>
+    <li><code>z-nile/tests/tooling/live-cli.watch.txt</code> — register <code>pdi.go</code> source files so <code>TestLiveSpecsWatchEveryGoSource</code> stays green.</li>
+    <li><code>z-nile/skills/z-pdi/SKILL.md</code> — new skill documenting the <code>z-pdi</code> workflow with canonical <code>## Lessons</code> pointer and no <code>## Headless</code> heading.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>, <code>z-nile/skills/zz-arch/SKILL.md</code>, <code>z-nile/README.md</code> — concise documentation entries for <code>./zn pdi</code> and <code>z-pdi</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="20" y="60" width="125" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="82" y="86" text-anchor="middle" font-size="13" fill="#2c2723">zn pdi new</text>
+    <text x="82" y="104" text-anchor="middle" font-size="10" fill="#6e655a">pdis/PNNNN/ (open)</text>
+    <line x1="145" y1="90" x2="180" y2="90" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="180,85 190,90 180,95" fill="#1a7f37"/>
+    <rect x="190" y="60" width="145" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="262" y="86" text-anchor="middle" font-size="13" fill="#2c2723">report.md + check</text>
+    <text x="262" y="104" text-anchor="middle" font-size="10" fill="#6e655a">read-only (reported)</text>
+    <line x1="335" y1="80" x2="395" y2="48" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="392,43 403,44 397,53" fill="#1a7f37"/>
+    <line x1="335" y1="100" x2="395" y2="132" stroke="#6e655a" stroke-width="2"/>
+    <polygon points="397,127 403,136 392,137" fill="#6e655a"/>
+    <rect x="405" y="18" width="250" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="530" y="42" text-anchor="middle" font-size="13" fill="#2c2723">zn pdi promote &rarr; z-idea issue</text>
+    <text x="530" y="59" text-anchor="middle" font-size="10" fill="#6e655a">links P-id &amp; report.md (promoted)</text>
+    <rect x="405" y="108" width="250" height="54" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="530" y="132" text-anchor="middle" font-size="13" fill="#2c2723">zn pdi close --reason "..."</text>
+    <text x="530" y="149" text-anchor="middle" font-size="10" fill="#6e655a">stays outside backlog (closed)</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Plain markdown folders under <code>&lt;root&gt;/pdis/PNNNN/</code></h3>
+    <ul class="pros">
+      <li>Leaves <code>.trackers/next</code>, <code>issues/</code>, <code>rafts/</code>, <code>list</code>, <code>audit</code>, <code>metrics</code>, and <code>board</code> untouched.</li>
+      <li>Dropped hunches never pollute backlog or rework metrics.</li>
+    </ul>
+    <ul class="cons">
+      <li>ID allocation scans working tree and local <code>origin/main</code>, so concurrent PRs can collide on the same <code>PNNNN</code> and resolve on rebase.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Fail-closed write isolation with <code>git status --porcelain -z -uall</code></h3>
+    <ul class="pros">
+      <li>Checks every individual untracked file (including newly created PDIs before <code>git add</code>) and rejects missing <code>origin/main</code> unless <code>--base</code> is given.</li>
+      <li>Avoids C-escaped quote parsing bugs and catches hidden config files inside new directories.</li>
+    </ul>
+    <ul class="cons">
+      <li>Callers in local-only repositories without <code>origin/main</code> must pass <code>--base &lt;ref&gt;</code> explicitly.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Pure Go core separated from CLI adapter</h3>
+    <ul class="pros">
+      <li>Follows <code>taste.md</code> and <code>zz-arch</code> rules; <code>internal/pdi</code> has zero filesystem, process, or network imports.</li>
+      <li>All subcommands share one strict parser and identity validator.</li>
+    </ul>
+    <ul class="cons">
+      <li>Slightly more boilerplate between <code>internal/pdi</code> and <code>internal/cmd/pdi</code> than a single monolithic package.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>

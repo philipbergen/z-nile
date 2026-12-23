@@ -48,6 +48,8 @@ const usage = `usage: ./zn <command> ...
                                                 whose folder you are in, or --project (refused elsewhere)
   new raft <feature|defect|chore> <slug> <issue>... [--single] [--project <name>]
                                                 make a raft of new issues (claimed with it) or prepared ones (z-raft)
+  pdi <new|list|show|report|check|promote|close> ...
+                                                record a read-only hunch investigation under <root>/pdis/, verify write isolation, promote to z-idea, or close
   fold <R-id> <issue>...                        put prepared, raftless issues into a prepared backlog raft (z-raft)
   unfold <R-id> <issue>...                      take members out of a backlog raft, back to no raft (z-raft)
   recombine <keeper> <other> [<issue>...]       move the other backlog raft's members (all, or those named) into the
