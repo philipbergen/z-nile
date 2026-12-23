@@ -156,6 +156,18 @@ func EffectiveCPU(requested int, inherited uint64, hasLimit bool) (int, string) 
 	return requested, ""
 }
 
+// CommandKind identifies whether a command is a direct executable or a Rokit tool shim.
+type CommandKind string
+
+const (
+	// CommandKindUnknown preserves legacy classification when the caller omits execution provenance.
+	CommandKindUnknown CommandKind = ""
+	// CommandKindDirect marks an executable expected to terminate directly with SIGXCPU (128+SIGXCPU).
+	CommandKindDirect CommandKind = "direct"
+	// CommandKindRokitShim marks a Rokit tool shim that turns child SIGXCPU into exit status 1.
+	CommandKindRokitShim CommandKind = "rokit-shim"
+)
+
 // ClassifyInput holds the execution outcome inputs for ClassifyExit.
 type ClassifyInput struct {
 	Command      string
@@ -166,6 +178,13 @@ type ClassifyInput struct {
 	TimeSec      int
 	EffectiveCPU int
 	CPUSeconds   float64
+	WallSeconds  float64
+	CommandKind  CommandKind
+}
+
+func singleProcessCPULimit(in ClassifyInput) bool {
+	upperCPU := math.Max(1.5*float64(in.EffectiveCPU), float64(in.EffectiveCPU)+1.0)
+	return in.CPUSeconds <= upperCPU && (in.WallSeconds <= 0 || in.CPUSeconds <= in.WallSeconds*1.15+0.05)
 }
 
 // Classification holds the final exit code and optional stderr diagnostic for a bounded command.
@@ -192,8 +211,9 @@ func ClassifyExit(in ClassifyInput) Classification {
 		}
 	}
 	xcpu := 128 + int(syscall.SIGXCPU)
-	if in.ExitCode != 0 && in.CPUSeconds >= 0.9*float64(in.EffectiveCPU) {
-		if in.ExitCode == 1 || in.ExitCode == xcpu {
+	if in.ExitCode != 0 && in.EffectiveCPU > 0 && in.CPUSeconds >= 0.9*float64(in.EffectiveCPU) {
+		isCPULimit := in.ExitCode == xcpu || (in.ExitCode == 1 && (in.CommandKind == CommandKindRokitShim || in.CommandKind == CommandKindUnknown) && singleProcessCPULimit(in))
+		if isCPULimit {
 			return Classification{
 				ExitCode: ExitCPULimit,
 				Stderr:   fmt.Sprintf("bounded: stopped at the CPU limit (--cpu %d s, used %.1f s): %s\n", in.EffectiveCPU, in.CPUSeconds, in.Command),
@@ -304,6 +324,36 @@ func prependRokitBin(env []string) []string {
 		newPath = rokit + ":" + oldPath
 	}
 	return setEnv(env, map[string]string{"PATH": newPath})
+}
+
+func detectCommandKind(resolvedPath string, env []string) CommandKind {
+	if resolvedPath == "" {
+		return CommandKindDirect
+	}
+	home := envLookup(env, "HOME")
+	if home == "" || !filepath.IsAbs(home) {
+		return CommandKindDirect
+	}
+	rokitDir := filepath.Join(home, ".rokit", "bin")
+	rokitInfo, err := os.Stat(rokitDir)
+	if err != nil || !rokitInfo.IsDir() {
+		return CommandKindDirect
+	}
+	candidate := resolvedPath
+	if resolved, err := filepath.EvalSymlinks(resolvedPath); err == nil {
+		candidate = resolved
+	}
+	if filepath.Base(candidate) == "rokit" {
+		return CommandKindDirect
+	}
+	candDirInfo, err := os.Stat(filepath.Dir(candidate))
+	if err != nil {
+		return CommandKindDirect
+	}
+	if os.SameFile(candDirInfo, rokitInfo) {
+		return CommandKindRokitShim
+	}
+	return CommandKindDirect
 }
 
 func defaultGetCPULimit() (uint64, bool) {
@@ -537,14 +587,18 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 	runner := opts.Runner
 	directExec := hasLimit && uint64(effective) >= inherited
+	resolvedForKind, rerr := resolveCommand(parsed.Command[0], dir, envLookup(childEnv, "PATH"))
+	cmdKind := CommandKindDirect
+	if rerr == nil {
+		cmdKind = detectCommandKind(resolvedForKind, env)
+	}
 	var res proc.RunResult
 	var runErr error
 	if runner == nil && directExec {
-		resolved, rerr := resolveCommand(parsed.Command[0], dir, envLookup(childEnv, "PATH"))
 		if rerr != nil {
 			runErr = rerr
 		} else {
-			execName = resolved
+			execName = resolvedForKind
 		}
 	}
 	if runErr == nil {
@@ -604,6 +658,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		TimeSec:      parsed.TimeSec,
 		EffectiveCPU: effective,
 		CPUSeconds:   res.Timing.CPU.Seconds(),
+		WallSeconds:  res.Timing.Wall.Seconds(),
+		CommandKind:  cmdKind,
 	})
 	if cl.Stderr != "" {
 		_, _ = io.WriteString(stderr, cl.Stderr)
