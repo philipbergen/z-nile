@@ -2,10 +2,10 @@
 
 | issue | type | emergent | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|---|---|
-| f0742 | feature |  | 1798 | 91 | 0.0 | 1769469 |
+| f0742 | feature |  | 1798 | 91 | 0.0 | 1932986 |
 
-**Total:** +1798 / -91 lines, 0.0 agent-minutes, 1769469 tokens over 31 records
-<!-- totals: added=1798 removed=91 minutes=0.0 records=31 tokens=1769469 -->
+**Total:** +1798 / -91 lines, 0.0 agent-minutes, 1932986 tokens over 38 records
+<!-- totals: added=1798 removed=91 minutes=0.0 records=38 tokens=1932986 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
@@ -13,4 +13,4 @@
 | prep | 719 | 4 | 0.0 | 528106 |
 | design-review | 0 | 0 | 0.0 | 685888 |
 | build | 772 | 53 | 0.0 | 0 |
-| code-review | 307 | 34 | 0.0 | 376094 |
+| code-review | 307 | 34 | 0.0 | 539611 |
