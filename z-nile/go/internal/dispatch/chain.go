@@ -297,8 +297,6 @@ func movedNothing(f Facts, done string) string {
 		return fmt.Sprintf("z-design ended but %s is still new on origin/main: it claimed nothing", f.ID)
 	case done == "z-design" && issue && f.Status == "preparing" && f.PR == nil:
 		return fmt.Sprintf("z-design ended without opening %s's prep PR", f.ID)
-	case done == "raft-plan" && f.LocalRaft == "":
-		return fmt.Sprintf("raft-plan put %s in no raft (see its skip line)", f.ID)
 	case done == "z-ready" && raft && f.Where == "backlog":
 		return fmt.Sprintf("z-ready ended but %s is not active on origin/main", f.ID)
 	case done == "z-ready" && issue && f.Raft == "":
@@ -332,6 +330,8 @@ func nextIssue(f Facts) Action {
 		return stop(ExitFailure, "%s is %s with design: %s: nothing to run", f.ID, f.Status, f.Design)
 	case f.PR != nil:
 		return gate(f, GateRaft, *f.PR)
+	case f.LocalRaft == "" && (f.Last == nil || f.Last.Step != "raft-plan"):
+		return run("raft-plan", f.ID)
 	case f.LocalRaft == "":
 		return run("z-ready", f.ID)
 	case f.Last == nil || f.Last.Step != "z-raft":

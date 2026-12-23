@@ -5,11 +5,12 @@ next: z-design c0010
 dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
 dispatch: z-design on claude: ok (done), 123 tokens
 spend: c0010 prep 123 tokens claude-heavy-high
-next: z-ready c0010
-dispatch: z-ready c0010: ./zn ready c0010 (in <FX>/main)
-stop: z-ready ended failed: ./zn dispatch retry c0010
+next: raft-plan c0010
+dispatch: raft-plan c0010: ./zn raft-plan --apply (in <FX>/main/.worktree/raft-c0010)
+new raft defect coupled-c0010 c0010 c0011 d0012 --project z-nile
+stop: raft-plan ended failed: ./zn dispatch retry c0010
 --- stderr
-ready: c0010 has no raft, and ready does not ready it alone: c0010 has no approval: run ./zn approve c0010 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+tracker new: .trackers/z-nile/rafts/R0020/R0020.md has no slug: in its frontmatter; add slug: <kebab-case-words>
 --- file ../fakes/log
 cli=claude mode=script cwd=<FX>/main
 dir=<FX>/main/.cache/dispatch/c0010 zncli=claude dispatch=1 headless=1
@@ -74,7 +75,7 @@ gh pr view raft-c0010 --json number,state,isDraft,mergeable,statusCheckRollup,he
       "model": "",
       "outcome": "failed",
       "runtime": "script",
-      "step": "z-ready",
+      "step": "raft-plan",
       "tokens": 0
     }
   ],
@@ -87,12 +88,13 @@ gh pr view raft-c0010 --json number,state,isDraft,mergeable,statusCheckRollup,he
     "<SHA>"
   ],
   "startedAt": "<TIME>",
-  "step": "z-ready",
+  "step": "raft-plan",
   "tokens": 123,
-  "worktree": "<FX>/main"
+  "worktree": "<FX>/main/.worktree/raft-c0010"
 }
 --- file .cache/dispatch/c0010/questions.md: absent
 --- origin main
+port: tracker: new raft R0020 coupled-c0010
 port: tracker: prep c0010 First chore
 port: seed more
 port: seed
@@ -111,4 +113,6 @@ port: seed
 .trackers/z-nile/issues/done/f0005/check.sh
 .trackers/z-nile/issues/done/f0005/f0005.md
 .trackers/z-nile/issues/done/f0005/spend.md
+.trackers/z-nile/rafts/R0020/R0020.md
+.trackers/z-nile/rafts/R0020/check.sh
 .trackers/z-nile/tributaries.toml

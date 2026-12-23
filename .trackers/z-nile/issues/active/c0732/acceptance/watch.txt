@@ -1,0 +1,4 @@
+z-nile/go/internal/dispatch/chain.go
+z-nile/go/internal/dispatch/dispatch_test.go
+z-nile/go/internal/porttest/testdata/port/golden-dispatch__chain-design.txt
+z-nile/go/internal/porttest/testdata/port/golden-dispatch__dry-run.txt
