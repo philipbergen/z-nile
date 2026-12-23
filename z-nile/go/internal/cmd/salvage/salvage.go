@@ -628,7 +628,17 @@ func buildTargets(ctx context.Context, e guardutil.Env, tracker *store.Tracker, 
 	for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, toRaft.ID) {
 		existing[l.Position] = l
 	}
-	baseTip, _, err := guardutil.RaftBase(ctx, e.RepoRoot, e.Environ, tracker, toRaft.ID)
+	firstTip := ""
+	if len(ordered) > 0 {
+		b1 := guardutil.Branch(toRaft.ID, 1, ordered[0].ID)
+		firstTip, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, guardutil.Layer{
+			Raft:     toRaft.ID,
+			Position: 1,
+			Issue:    ordered[0].ID,
+			Name:     b1,
+		})
+	}
+	baseTip, _, err := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, toRaft.ID, firstTip, "")
 	if err != nil {
 		return nil, stateutil.CLIFail(err.Error())
 	}
