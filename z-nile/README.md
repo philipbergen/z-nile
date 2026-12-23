@@ -218,6 +218,7 @@ A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branc
 | skill | step | what it does |
 |---|---|---|
 | `z-idea` | 1 | captures a feature, defect or chore as a backlog issue, in a `capture-<slug>` worktree, landed with `./zn land` |
+| `z-pdi` | pre-idea | records a hunch as a read-only investigation under `<root>/pdis/PNNNN/`, verifies write isolation, and promotes to `z-idea` or closes outside the backlog |
 | `z-design` | 2 | designs one issue to `design: ready` and `prepared`: Design, `size:`, `check.sh`, acceptance specs, experiments, the adversarial design review. It makes no raft |
 | `z-raft` | 3 | groups prepared issues into rafts only from the members a person names (by default `./zn ready <issue>` readies each ticket alone), writes each raft's Theme, Order and interfaces, and runs a short coherence review for a raft of several issues |
 | `z-ready` | 4 | from the main checkout: claims a prepared raft, moves it to `active/`, writes its `prompt.md` |

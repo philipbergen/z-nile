@@ -335,6 +335,7 @@ z-nile/go/internal/cmd/model/modelguard_test.go
 z-nile/go/internal/cmd/model/rotation_test.go
 z-nile/go/internal/cmd/newcmd/newcmd.go
 z-nile/go/internal/cmd/newcmd/newcmd_test.go
+z-nile/go/internal/cmd/pdi/pdi.go
 z-nile/go/internal/cmd/preflight/preflight.go
 z-nile/go/internal/cmd/preflight/preflight_test.go
 z-nile/go/internal/cmd/proofcache/cmd.go
@@ -691,6 +692,7 @@ z-nile/go/internal/optstack/cascade.go
 z-nile/go/internal/optstack/graph.go
 z-nile/go/internal/optstack/hold.go
 z-nile/go/internal/optstack/optstack_test.go
+z-nile/go/internal/pdi/pdi.go
 z-nile/go/internal/plumbing/meta.go
 z-nile/go/internal/plumbing/pack.go
 z-nile/go/internal/plumbing/stage.go

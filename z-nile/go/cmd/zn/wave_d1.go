@@ -13,6 +13,7 @@ import (
 	"znile/internal/cmd/guardbash"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/idea"
+	cmdpdi "znile/internal/cmd/pdi"
 	"znile/internal/cmd/preflight"
 	"znile/internal/cmd/reachcheck"
 	cmdroots "znile/internal/cmd/roots"
@@ -47,6 +48,7 @@ var waveD1 = map[string]waveCommand{
 	}, readOnly: true},
 	"eval": {run: cmdeval.Run, beat: true},
 	"idea": {run: idea.Run, beat: true},
+	"pdi":  {run: cmdpdi.Run, beat: true},
 	"work": {run: work.Run}, // it registers the worker itself, so it needs no beat
 
 	"watch-bootstrap": {run: watchcmd.RunBootstrap, beat: true},
