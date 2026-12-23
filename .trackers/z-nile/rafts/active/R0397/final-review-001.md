@@ -27,7 +27,7 @@ No findings.
 - **Scope fidelity**: `c0243.md` Problem, Non-goals, and Solution match `./zn capture c0243` word-for-word; every captured outcome has a Design and acceptance criterion (with the real GNU/Linux full-gate run recorded under Observed).
 - **Guesses**: `guesses.md` G1 (POSIX `perl` `stat()` instead of a GNU/BSD `stat` branch, after E1 confirmed Lune 0.11.2 exposes only `readOnly: boolean`) is well-evidenced and preserves the full captured outcome.
 - **Rules & mutants / Producer-Consumer-Lifecycle matrix / Over-pinning**: Behavioural rules 1–5 are stated clearly, all four c0664 matrix lines are concrete and accurate, `portability_test.go` pins structural invariants without over-pinning adjacent lines, and E5 records the stub-fixture sanity check (3/3 passed).
-- **Level**: `risk: normal` is appropriate (overrides two promoted specs, touches no production tooling, guards, or gate logic). No `Level:` raise needed.
+- **Risk level**: `risk: normal` is appropriate (overrides two promoted specs, touches no production tooling, guards, or gate logic). No raise needed.
 
 ## Judged criteria (final mode)
 None (`c0243` defines no Judged criteria).
