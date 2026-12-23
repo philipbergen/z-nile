@@ -1,0 +1,5 @@
+raft: R0425
+main: 98e82e92e32e8b42ddb62a8c19c863efc3053ff4
+tree: ad91214c5b83964d471cdab00a299573b9d7c1bbeb98b4e4aaf27a5894000495
+gate: affected
+when: 2026-12-23T05:14:40Z
