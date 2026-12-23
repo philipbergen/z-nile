@@ -2,10 +2,14 @@ package check
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
+	"syscall"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
@@ -14,6 +18,21 @@ import (
 	"znile/internal/proofcache"
 	"znile/internal/store"
 )
+
+type signalInterruptedError struct {
+	sig syscall.Signal
+}
+
+func (e *signalInterruptedError) Error() string {
+	return fmt.Sprintf("interrupted by signal %s", e.sig)
+}
+
+func interruptedErr(sig int32, ctxErr error) error {
+	if s := syscall.Signal(sig); s != 0 {
+		return &signalInterruptedError{sig: s}
+	}
+	return ctxErr
+}
 
 // RunPromoteCheck executes `./zn promote-check <R-id|issue-id>` and returns its exit code. A staged item's runs in a
 // throwaway clone with its stage laid over it (f0618).
@@ -25,12 +44,22 @@ func RunPromoteCheck(ctx context.Context, env guardutil.Env, args []string) int 
 			return stateutil.WriteErr(e.Stderr, "promote-check", err)
 		} else if found {
 			if err := promoteStaged(ctx, e, st, item); err != nil {
+				var sigErr *signalInterruptedError
+				if errors.As(err, &sigErr) {
+					fmt.Fprintf(e.Stderr, "promote-check: %s\n", sigErr)
+					return 128 + int(sigErr.sig)
+				}
 				return stateutil.WriteErr(e.Stderr, "promote-check", err)
 			}
 			return 0
 		}
 	}
 	if err := runPromoteCheck(ctx, e, pos); err != nil {
+		var sigErr *signalInterruptedError
+		if errors.As(err, &sigErr) {
+			fmt.Fprintf(e.Stderr, "promote-check: %s\n", sigErr)
+			return 128 + int(sigErr.sig)
+		}
 		return stateutil.WriteErr(e.Stderr, "promote-check", err)
 	}
 	return 0
@@ -129,9 +158,9 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 			return stateutil.EngineErr(err)
 		}
 	}
-	copied, ok, checkErr := withPromotedCopies(ctx, e, tracker, *raft, items, func(specs []string) (bool, error) {
+	copied, ok, checkErr := withPromotedCopies(ctx, e, tracker, *raft, items, func(runCtx context.Context, specs []string) (bool, error) {
 		fmt.Fprintf(e.Stdout, "copied %d acceptance specs\n", len(specs))
-		resOK, _, cerr := deliveryutil.PromotedChecksAll(ctx, e, tracker, *raft, specs, false)
+		resOK, _, cerr := deliveryutil.PromotedChecksAll(runCtx, e, tracker, *raft, specs, false)
 		return resOK, cerr
 	})
 	_ = copied
@@ -157,13 +186,61 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 	return nil
 }
 
-func withPromotedCopies(ctx context.Context, e guardutil.Env, tracker *store.Tracker, _ store.Item, items []store.Item, fn func([]string) (bool, error)) ([]string, bool, error) {
+func withPromotedCopies(ctx context.Context, e guardutil.Env, tracker *store.Tracker, item store.Item, items []store.Item, fn func(context.Context, []string) (bool, error)) ([]string, bool, error) {
+	ch := make(chan os.Signal, 4)
+	signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	defer signal.Stop(ch)
+	return withPromotedCopiesSig(ctx, e, tracker, item, items, ch, fn)
+}
+
+func withPromotedCopiesSig(ctx context.Context, e guardutil.Env, tracker *store.Tracker, _ store.Item, items []store.Item, sigCh <-chan os.Signal, fn func(context.Context, []string) (bool, error)) ([]string, bool, error) {
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var signalled atomic.Int32
+	if sigCh != nil {
+		stopSig := make(chan struct{})
+		sigDone := make(chan struct{})
+		go func() {
+			defer close(sigDone)
+			select {
+			case s, ok := <-sigCh:
+				if ok {
+					if sig, isSig := s.(syscall.Signal); isSig {
+						signalled.Store(int32(sig))
+					}
+					cancel()
+				}
+			case <-stopSig:
+			}
+		}()
+		defer func() {
+			close(stopSig)
+			<-sigDone
+		}()
+	}
+
+	var created []string
+	// Registered after watcher shutdown so LIFO runs cleanup while signal.Notify is still active.
+	defer func() {
+		for _, d := range created {
+			_ = os.RemoveAll(d)
+		}
+	}()
+
 	copied := make([]string, 0)
 	for _, m := range items {
+		if runCtx.Err() != nil {
+			return copied, false, interruptedErr(signalled.Load(), runCtx.Err())
+		}
 		acc := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), "acceptance")
 		destRel := deliveryutil.PromotedDir(tracker.Registry, m)
 		dest := filepath.Join(e.RepoRoot, filepath.FromSlash(destRel))
 		if guardutil.IsDir(acc) && !guardutil.IsDir(dest) {
+			if _, statErr := os.Lstat(dest); !os.IsNotExist(statErr) {
+				continue
+			}
+			created = append(created, dest)
 			if err := os.MkdirAll(dest, 0o755); err != nil {
 				return nil, false, err
 			}
@@ -175,9 +252,15 @@ func withPromotedCopies(ctx context.Context, e guardutil.Env, tracker *store.Tra
 				if ent.IsDir() {
 					continue
 				}
+				if runCtx.Err() != nil {
+					return copied, false, interruptedErr(signalled.Load(), runCtx.Err())
+				}
 				raw, ferr := os.ReadFile(filepath.Join(acc, ent.Name()))
 				if ferr != nil {
 					return nil, false, ferr
+				}
+				if runCtx.Err() != nil {
+					return copied, false, interruptedErr(signalled.Load(), runCtx.Err())
 				}
 				if werr := os.WriteFile(filepath.Join(dest, ent.Name()), raw, 0o644); werr != nil {
 					return nil, false, werr
@@ -188,17 +271,12 @@ func withPromotedCopies(ctx context.Context, e guardutil.Env, tracker *store.Tra
 			}
 		}
 	}
-	defer func() {
-		for _, m := range items {
-			destRel := deliveryutil.PromotedDir(tracker.Registry, m)
-			dest := filepath.Join(e.RepoRoot, filepath.FromSlash(destRel))
-			if guardutil.IsDir(dest) {
-				if _, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-files", "--error-unmatch", destRel); err != nil || code != 0 {
-					_ = os.RemoveAll(dest)
-				}
-			}
-		}
-	}()
-	ok, err := fn(copied)
+	ok, err := fn(runCtx, copied)
+	if sig := syscall.Signal(signalled.Load()); sig != 0 {
+		return copied, false, &signalInterruptedError{sig: sig}
+	}
+	if err == nil && runCtx.Err() != nil {
+		return copied, false, runCtx.Err()
+	}
 	return copied, ok, err
 }

@@ -11,6 +11,7 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gittest"
+	"znile/internal/store"
 )
 
 func gitMust(t *testing.T, dir string, args ...string) string {
@@ -126,5 +127,72 @@ func TestCommitStopsWhenGitStatusFails(t *testing.T) {
 	code := Run(context.Background(), guardutil.Env{RepoRoot: root, Environ: env, Stdout: &out, Stderr: &errBuf}, []string{"-m", "x"})
 	if code != 1 || !strings.HasPrefix(errBuf.String(), "tracker commit: git status --porcelain --untracked-files=all failed (128):\n") {
 		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+}
+
+func TestRejectLeftoverPromotedCopiesEdgeCases(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n\n[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeIssue := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeIssue(".trackers/z-nile/issues/active/c0001/c0001.md", "---\nid: c0001\ntype: chore\nslug: a\nstatus: active\n---\n")
+	writeIssue(".trackers/z-nile/issues/c0002/c0002.md", "---\nid: c0002\ntype: chore\nslug: b\nstatus: prepared-a-b-c\n---\n")
+	writeIssue(".trackers/z-nile/issues/done/c0003/c0003.md", "---\nid: c0003\ntype: chore\nslug: c\nstatus: done\n---\n")
+	writeIssue(".trackers/z-nile/issues/active/c0004/c0004.md", "---\n: [unclosed yaml\n---\n")
+
+	tracker, err := store.OpenTracker(root)
+	if err != nil {
+		t.Fatalf("open tracker: %v", err)
+	}
+
+	// Rename/copy into unfinished issue's PromotedDir, quoted path with spaces, and dedup/sort.
+	porcelain := strings.Join([]string{
+		"R  other.spec.luau -> z-nile/tests/acceptance/c0002/moved.spec.luau",
+		"C  src.spec.luau -> \"z-nile/tests/acceptance/c0001/a b.spec.luau\"",
+		"?? z-nile/tests/acceptance/c0001/dup.spec.luau",
+		"A  z-nile/tests/acceptance/c0003/done.spec.luau",
+		"A  pickman/tests/acceptance/c0001/wrong-home.spec.luau",
+		"D  z-nile/tests/acceptance/c0001/old.spec.luau",
+		"M  z-nile/tests/acceptance/c0001/mod.spec.luau",
+	}, "\n")
+	err = rejectLeftoverPromotedCopies(tracker, porcelain)
+	if err == nil {
+		t.Fatal("expected refusal for R/C/untracked leftover promoted copies")
+	}
+	want := "z-nile/tests/acceptance/c0001, z-nile/tests/acceptance/c0002"
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("expected sorted deduplicated offending dirs %q, got %q", want, err.Error())
+	}
+
+	// Allowed-only porcelain passes.
+	allowed := strings.Join([]string{
+		"A  z-nile/tests/acceptance/c0003/done.spec.luau",
+		"A  pickman/tests/acceptance/c0001/wrong-home.spec.luau",
+		"D  z-nile/tests/acceptance/c0001/old.spec.luau",
+		" D z-nile/tests/acceptance/c0002/old.spec.luau",
+		"M  z-nile/tests/acceptance/c0001/mod.spec.luau",
+	}, "\n")
+	if err := rejectLeftoverPromotedCopies(tracker, allowed); err != nil {
+		t.Fatalf("expected allowed paths to pass, got %v", err)
+	}
+
+	// Unreadable/corrupt issue file fails closed.
+	bad := "?? z-nile/tests/acceptance/c0004/x.spec.luau"
+	if err := rejectLeftoverPromotedCopies(tracker, bad); err == nil {
+		t.Fatal("expected fail-closed error when tracker.Find fails")
 	}
 }

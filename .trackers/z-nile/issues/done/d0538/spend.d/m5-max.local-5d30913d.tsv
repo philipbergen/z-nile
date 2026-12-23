@@ -1,0 +1,10 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:20	d0538: clean up promoted copies on interruption and refuse leftovers in commit	417	15	build							tokens,wall,cpu,ai
+2026-12-23 04:12	static	0	0	test			451.011	12.815		451.011	tokens,ai
+2026-12-23 04:12	1 spec	0	0	test			6.651	4.497		6.651	tokens,ai
+2026-12-23 04:13	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 04:15	R0412: record final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 04:37	affected	0	0	test			1050.337	55.571		1050.337	tokens,ai
+2026-12-23 04:39	R0412: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 05:44	R0412: fix accidental Level prefix in final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 06:51	R0412: bind d0538	417	15	deliver	6257056	gemini-4-neon-xhigh					wall,cpu,ai

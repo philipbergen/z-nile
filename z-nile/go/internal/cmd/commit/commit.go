@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 
 	"znile/internal/cmd/cli"
@@ -23,6 +25,7 @@ import (
 const usageCommit = "usage: commit -m <msg> [--issue <id>]... [--phase build|code-review|deliver] [--model <id>]"
 
 var layerRevFileRe = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(review|refute)-([0-9]+)\.md$`)
+var promotedCopyRe = regexp.MustCompile(`^(?:.+/)?tests/acceptance/([fdc][0-9]{4})(?:/|$)`)
 
 // Run executes `./zn commit` and returns its exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
@@ -114,6 +117,10 @@ func runCommit(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFail(refusal)
 	}
 
+	if err := rejectLeftoverPromotedCopies(tracker, porcelain); err != nil {
+		return err
+	}
+
 	if err := checkAndStampLayerReviews(ctx, e, tracker, *raft, parsedLayer, onLayer, porcelain); err != nil {
 		return err
 	}
@@ -140,6 +147,70 @@ func runCommit(ctx context.Context, e guardutil.Env, args []string) error {
 		Model:    modelName,
 	})
 	return err
+}
+
+func porcelainEntryPath(rest string) string {
+	if _, newP, isRen := strings.Cut(rest, " -> "); isRen {
+		rest = newP
+	}
+	rest = strings.TrimSpace(rest)
+	if len(rest) >= 2 && rest[0] == '"' && rest[len(rest)-1] == '"' {
+		if unq, err := strconv.Unquote(rest); err == nil {
+			rest = unq
+		}
+	}
+	return filepath.ToSlash(rest)
+}
+
+func isAddedOrUntracked(st string) bool {
+	return st == "??" || st[0] == 'A' || st[1] == 'A' || st[0] == 'R' || st[0] == 'C'
+}
+
+func rejectLeftoverPromotedCopies(tracker *store.Tracker, porcelain string) error {
+	if porcelain == "" {
+		return nil
+	}
+	found := make(map[string]*store.Item)
+	offendingSet := make(map[string]struct{})
+	for _, line := range strings.Split(porcelain, "\n") {
+		if len(line) < 4 || line[2] != ' ' {
+			continue
+		}
+		if !isAddedOrUntracked(line[:2]) {
+			continue
+		}
+		p := porcelainEntryPath(line[3:])
+		m := promotedCopyRe.FindStringSubmatch(p)
+		if m == nil {
+			continue
+		}
+		id := m[1]
+		item, cached := found[id]
+		if !cached {
+			var err error
+			item, err = tracker.Find(id)
+			if err != nil {
+				return stateutil.EngineErr(err)
+			}
+			found[id] = item
+		}
+		if item == nil || item.State == store.StateDone {
+			continue
+		}
+		expected := deliveryutil.PromotedDir(tracker.Registry, *item)
+		if expected != "" && (p == expected || strings.HasPrefix(p, expected+"/")) {
+			offendingSet[expected] = struct{}{}
+		}
+	}
+	if len(offendingSet) == 0 {
+		return nil
+	}
+	offending := make([]string, 0, len(offendingSet))
+	for d := range offendingSet {
+		offending = append(offending, d)
+	}
+	sort.Strings(offending)
+	return stateutil.CLIFailf("leftover promoted acceptance copies for unfinished issue(s) (likely left by an interrupted promote-check): %s; remove them before committing (e.g. rm -rf <dir> or git rm -rf <dir>)", strings.Join(offending, ", "))
 }
 
 // checkAndStampLayerReviews enforces rules 9-13 on issue-folder review-NNN.md / refute-NNN.md files.
