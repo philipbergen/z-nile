@@ -49,14 +49,15 @@ func TestNextAction(t *testing.T) {
 		{"prep left to a person", issue(func(f *Facts) { f.PR, f.AutoMerge = pr(7, nil), nil }), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GatePrep, PR: 7, Why: "auto_merge"}},
 		{"prep closed", issue(func(f *Facts) { f.PR = pr(7, func(p *PR) { p.State = "CLOSED" }) }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "closed without merging"}},
 		{"prep merged unseen", issue(func(f *Facts) { f.PR = pr(7, func(p *PR) { p.State = "MERGED" }) }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "./zn sync"}},
-		{"prepared alone", issue(prepared), Action{Kind: ActionKindStep, Step: "z-ready", Target: "c0010"}},
+		{"prepared alone", issue(prepared), Action{Kind: ActionKindStep, Step: "raft-plan", Target: "c0010"}},
 		{"prepared without a design", issue(func(f *Facts) { f.Status = "prepared" }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "nothing to run"}},
 		{"rafted here", issue(func(f *Facts) { prepared(f); f.LocalRaft = "R0010" }), Action{Kind: ActionKindStep, Step: "z-raft", Target: "R0010"}},
 		{"rafted, no PR", issue(func(f *Facts) { prepared(f); f.LocalRaft, f.Last = "R0010", &LastStep{"z-raft", OutcomeOK} }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "rafting PR is not open"}},
 		{"rafting merges", issue(func(f *Facts) { prepared(f); f.PR = pr(8, nil) }), Action{Kind: ActionKindMerge, Gate: GateRaft, PR: 8, Target: "c0010", Head: "abc"}},
 		{"follows its raft", issue(func(f *Facts) { prepared(f); f.Raft = "R0010" }), Action{Kind: ActionKindStep, Step: StepFollow, Target: "R0010"}},
 		{"follows its active raft", issue(func(f *Facts) { f.Where, f.Status, f.Raft = "active", "active", "R0010" }), Action{Kind: ActionKindStep, Step: StepFollow, Target: "R0010"}},
-		{"its own old claim on a prepared issue", issue(func(f *Facts) { prepared(f); f.OwnClaim = true }), Action{Kind: ActionKindStep, Step: "z-ready", Target: "c0010"}},
+		{"its own old claim on a prepared issue", issue(func(f *Facts) { prepared(f); f.OwnClaim = true }), Action{Kind: ActionKindStep, Step: "raft-plan", Target: "c0010"}},
+		{"standalone after raft-plan falls through to z-ready", issue(func(f *Facts) { prepared(f); f.Last = &LastStep{"raft-plan", OutcomeOK} }), Action{Kind: ActionKindStep, Step: "z-ready", Target: "c0010"}},
 		{"designed, not prepared", issue(func(f *Facts) { f.Status, f.Design = "blocked", "ready" }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "c0010 is blocked with design: ready"}},
 		{"planned, then rafted", issue(func(f *Facts) { prepared(f); f.LocalRaft, f.Last = "R0010", &LastStep{"raft-plan", OutcomeOK} }), Action{Kind: ActionKindStep, Step: "z-raft", Target: "R0010"}},
 		{"an active raft is not readied again", raft(func(f *Facts) { f.Status = "prepared" }), Action{Kind: ActionKindStep, Step: "z-run", Target: "R0010"}},
@@ -200,7 +201,6 @@ func TestMovedNothing(t *testing.T) {
 			"a raft": func(f *Facts) { f.Kind = "raft" }, "claimed": func(f *Facts) { f.Status = "prepared" }}},
 		{"z-design", "without opening", Facts{Kind: "issue", Status: "preparing"}, map[string]func(*Facts){
 			"a raft": func(f *Facts) { f.Kind = "raft" }, "prepared": func(f *Facts) { f.Status = "prepared" }, "a PR": func(f *Facts) { f.PR = pr(7, nil) }}},
-		{"raft-plan", "in no raft", Facts{Kind: "issue"}, map[string]func(*Facts){"planned": func(f *Facts) { f.LocalRaft = "R0010" }}},
 		{"z-ready", "is not active", Facts{Kind: "raft", Where: "backlog"}, map[string]func(*Facts){"active": func(f *Facts) { f.Where = "active" }}},
 		{"z-ready", "has no raft", Facts{Kind: "issue"}, map[string]func(*Facts){"a raft": func(f *Facts) { f.Kind = "raft" }, "in one": func(f *Facts) { f.Raft = "R0010" }}},
 		{"z-run", "has no open pull request", Facts{Kind: "raft", Where: "active"}, map[string]func(*Facts){
@@ -222,6 +222,9 @@ func TestMovedNothing(t *testing.T) {
 				t.Errorf("%s, %s: %q", row.done, name, got)
 			}
 		}
+	}
+	if got := movedNothing(Facts{Kind: "issue", Status: "prepared", Design: "ready"}, "raft-plan"); got != "" {
+		t.Errorf("raft-plan with empty LocalRaft should fall through to z-ready, got %q", got)
 	}
 }
 

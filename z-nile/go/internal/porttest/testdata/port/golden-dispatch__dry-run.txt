@@ -13,7 +13,7 @@ cli=claude runtime=claude-cli model=claude-heavy-high max_tokens=5000
 $ zn dispatch c0011 --dry-run
 exit 0
 --- stdout
-next: z-ready c0011
+next: raft-plan c0011
 --- stderr
 $ zn dispatch R0013 --dry-run
 exit 0

@@ -1,0 +1,18 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:13	2 specs	0	0	test			9.164	6.028		9.164	tokens,ai
+2026-12-23 01:13	c0732: raft-plan docs and dispatch chain	10	7	build							tokens,wall,cpu,ai
+2026-12-23 01:15	2 specs	0	0	test			15.182	4.560		15.182	tokens,ai
+2026-12-23 04:37	static	0	0	test			1186.459	13.888		1186.459	tokens,ai
+2026-12-23 04:17	4 runs	0	0	other			176.563	18.282			tokens,ai
+2026-12-23 04:39	c0732: update dispatch porttest goldens for raft-plan	12	8	build							tokens,wall,cpu,ai
+2026-12-23 04:40	2 specs	0	0	test			8.041	5.039		8.041	tokens,ai
+2026-12-23 04:55	static	0	0	test			918.690	13.085		918.690	tokens,ai
+2026-12-23 04:55	1 spec	0	0	test			3.890	2.939		3.890	tokens,ai
+2026-12-23 04:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 04:57	R0399: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 05:16	2 specs	0	0	test			11.438	5.814		11.438	tokens,ai
+2026-12-23 05:26	affected	0	0	test			698.740	18.524		698.740	tokens,ai
+2026-12-23 05:38	R0399: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 05:40	affected	0	0	test			5.248	5.646		5.248	tokens,ai
+2026-12-23 05:49	affected	0	0	test			539.379	74.144		539.379	tokens,ai
+2026-12-23 06:02	R0399: bind c0732	22	15	deliver	6120035	gemini-4-neon-xhigh					wall,cpu,ai
