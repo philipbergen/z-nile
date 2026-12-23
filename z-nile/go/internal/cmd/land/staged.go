@@ -244,6 +244,13 @@ func (s *stagedLanding) pushStaged(mainSHA, merged string) (landed string, pushe
 	return merged, ok, stateutil.RemoteWords(s.ctx, s.st.Main, s.env.Environ, said+out)
 }
 
+// underDispatch reports whether environ belongs to a dispatched step that must not merge into the shared main checkout.
+func underDispatch(environ []string) bool {
+	return cli.EnvLookup(environ, "ZN_DISPATCH") != "" ||
+		cli.EnvLookup(environ, "ZN_DISPATCH_DIR") != "" ||
+		cli.EnvLookup(environ, "ZN_PUBLISH_BROKER") != ""
+}
+
 // done finishes a staged landing: the spend, the stage dropped, the main checkout brought up to it, the watch net.
 func (s *stagedLanding) done(sha string) error {
 	if s.planned != nil {
@@ -256,8 +263,10 @@ func (s *stagedLanding) done(sha string) error {
 		s.warn("%s landed, but its stage could not be dropped: %s (./zn stage drop %s)", s.id, err, s.id)
 	}
 	_, _, _ = stateutil.TryGit(s.ctx, s.env, "fetch", "--quiet", "origin", "main")
-	if words, _ := deliveryutil.PullMain(s.ctx, s.env); words != "" {
-		s.warn("the main checkout was not brought up to %s: %s", sha, words)
+	if !underDispatch(s.env.Environ) {
+		if words, _ := deliveryutil.PullMain(s.ctx, s.env); words != "" {
+			s.warn("the main checkout was not brought up to %s: %s", sha, words)
+		}
 	}
 	stateutil.DefaultEmitter().Emit(s.ctx, s.env, "merged", map[string]any{"ref": sha})
 	stateutil.LivePoke(s.ctx, s.env, fmt.Sprintf("tracker: land %s %s", s.kind, s.id), "")
