@@ -1,0 +1,11 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 13:08	1 run	0	0	other			2.028	0.046			tokens,ai
+2026-12-23 13:09	d0751: pass --no-track on git switch -c and add handoff	178	4	build							tokens,wall,cpu,ai
+2026-12-23 13:33	affected	0	0	test			165.878	39.870		165.878	tokens,ai
+2026-12-23 13:36	static	0	0	test			113.355	15.965		113.355	tokens,ai
+2026-12-23 13:36	1 spec	0	0	test			4.971	3.729		4.971	tokens,ai
+2026-12-23 13:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 13:41	affected	0	0	test			12.691	6.066		12.691	tokens,ai
+2026-12-23 13:53	affected	0	0	test			3.033	4.371		3.033	tokens,ai
+2026-12-23 13:55	R0444: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 13:56	R0444: bind d0751	178	4	deliver	8883425	gemini-4-neon-xhigh					wall,cpu,ai
