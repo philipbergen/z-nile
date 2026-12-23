@@ -34,7 +34,27 @@ func Run(_ context.Context, env guardutil.Env, _ []string) int {
 	if !call.HasCommand {
 		return 0
 	}
-	ctx := boundcmd.Context{Monitor: call.Monitor, Background: call.Background, Cwd: call.Cwd}
+	cwd := call.Cwd
+	if cwd == "" {
+		cwd = env.RelCwd
+	}
+	fence := guardutil.ResolveSessionFence(env.Environ, cwd, nil)
+	ctx := boundcmd.Context{
+		Monitor:        call.Monitor,
+		Background:     call.Background,
+		Cwd:            cwd,
+		Dispatched:     fence.Dispatched,
+		MainRoot:       fence.MainRoot,
+		Worktree:       fence.Worktree,
+		StageDir:       fence.StageDir,
+		GitWorkTree:    cli.EnvLookup(env.Environ, "GIT_WORK_TREE"),
+		ResolvePath:    guardutil.ResolveExistingPrefix,
+		ResolvePathErr: guardutil.ResolveExistingPrefixStrict,
+		ResolveGitTop: func(dir string) string {
+			top, _ := guardutil.ResolveGitTop(dir, env.Environ, nil)
+			return top
+		},
+	}
 	if checkout := cli.EnvLookup(env.Environ, "ZN_CHECKOUT"); checkout != "" {
 		ctx.ZN, ctx.Checkout = checkout+"/zn", checkout
 		// any problem reading the registry leaves Homes empty, and the tooling's own entries decide

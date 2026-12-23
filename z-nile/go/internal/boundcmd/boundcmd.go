@@ -19,6 +19,14 @@ type Context struct {
 	ZN                  string   // the zn the reason names; default ./zn
 	Checkout, Cwd       string   // the checkout whose hook this is and the folder the call starts in; empty when unknown
 	Homes               []string // the registered projects' homes
+	Dispatched          bool     // true when running under ZN_DISPATCH or ZN_DISPATCH_DIR
+	MainRoot            string   // canonical main checkout root; empty disables main-checkout fencing
+	Worktree            string   // canonical linked worktree owned by this session; empty when not in one
+	StageDir            string   // canonical $ZN_STAGE_DIR writable by a dispatched staged step
+	GitWorkTree         string   // inherited GIT_WORK_TREE from the caller environment
+	ResolvePath         func(string) string
+	ResolvePathErr      func(string) (string, error)
+	ResolveGitTop       func(dir string) string
 }
 
 // Verdict is what Check found: the rule that refused, the program, the offending command and the words for the agent.
@@ -401,6 +409,11 @@ func (j *judge) command(words []string, depth int, raw string, hasRaw bool) Verd
 		}
 		// `caffeinate -t N <command>` runs the command: judge it
 		if at+2 < len(args) {
+			if j.mainFenced() {
+				return j.runInEnvScope(words, func() Verdict {
+					return j.command(args[at+2:], depth, "", false)
+				})
+			}
 			return j.command(args[at+2:], depth, "", false)
 		}
 		return verdictOK
@@ -419,10 +432,20 @@ func (j *judge) command(words []string, depth int, raw string, hasRaw bool) Verd
 				if args[at] == "--" && at+1 < len(args) {
 					at++
 				}
+				if j.mainFenced() {
+					return j.runInEnvScope(words, func() Verdict {
+						return j.text(args[at], depth+1)
+					})
+				}
 				return j.text(args[at], depth+1)
 			}
 		}
 	case name == "eval":
+		if j.mainFenced() {
+			return j.runInEnvScope(words, func() Verdict {
+				return j.text(strings.Join(args, " "), depth+1)
+			})
+		}
 		return j.text(strings.Join(args, " "), depth+1)
 	case name == "perl":
 		return j.perl(name, line, args)
@@ -430,6 +453,16 @@ func (j *judge) command(words []string, depth int, raw string, hasRaw bool) Verd
 		return j.lune(name, line, args)
 	case interpreters[name]:
 		return j.interpreter(name, line, args)
+	case name == "git":
+		return j.checkGitMainMutation(words, args, line)
+	case name == "zn":
+		if j.mainFenced() && len(args) > 0 && args[0] == "run" {
+			if dash := slices.Index(args, "--"); dash >= 0 {
+				return j.runInEnvScope(words, func() Verdict {
+					return j.checkMainOnly(args[dash+1:], depth+1)
+				})
+			}
+		}
 	case name == "rojo":
 		if len(args) > 0 && args[0] == "serve" || slices.Contains(args, "--watch") {
 			return refuse("unbounded", name, line,
@@ -531,6 +564,18 @@ func (j *judge) text(text string, depth int) Verdict {
 	p := split(text)
 	start := j.dir
 	for k, words := range p.commands {
+		if !p.inArith[k] {
+			if v := j.checkRedirects(p.texts[k]); !v.OK {
+				j.dir = start
+				return v
+			}
+		}
+		for _, inner := range p.cmdInner[k] {
+			if v := j.text(inner, depth+1); !v.OK {
+				j.dir = start
+				return v
+			}
+		}
 		if v := j.command(words, depth, p.texts[k], true); !v.OK {
 			j.dir = start
 			return v
@@ -541,7 +586,7 @@ func (j *judge) text(text string, depth int) Verdict {
 			if len(args) == 0 || args[0] == "-" || cdUnknown.MatchString(args[0]) {
 				j.dir = ""
 			} else {
-				j.dir = moved(j.dir, args[0])
+				j.dir = j.moveDir(args[0])
 			}
 		}
 	}

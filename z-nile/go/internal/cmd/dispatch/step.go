@@ -21,6 +21,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/completion"
 	"znile/internal/dispatch"
+	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/modelstep"
 	"znile/internal/plumbing"
@@ -542,7 +543,18 @@ func (r *modelRun) prompt() (string, error) {
 		if !ok {
 			return "", fmt.Errorf("%[1]s has no readied prompt: ./zn ready %[1]s first", r.id)
 		}
-		in.PromptPath = path
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return "", fmt.Errorf("read %s prompt %s: %w", r.id, path, err)
+		}
+		if err := os.MkdirAll(r.stateDir, 0o755); err != nil {
+			return "", fmt.Errorf("mkdir %s: %w", r.stateDir, err)
+		}
+		dst := filepath.Join(r.stateDir, "prompt.md")
+		if err := fsx.ReplaceFile(dst, data, 0o644); err != nil {
+			return "", fmt.Errorf("copy %s prompt to %s: %w", r.id, dst, err)
+		}
+		in.PromptPath = dst
 	}
 	if r.round != nil && r.round.Kind == "file" {
 		in.Round = r.round.Number

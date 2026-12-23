@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -480,5 +481,198 @@ func TestRefusesWrapperRealTool(t *testing.T) {
 		if r.code != 2 || !strings.Contains(r.stderr, "ZN_REAL_GH") || !strings.Contains(r.stderr, "refusing to recurse") {
 			t.Fatalf("wrap gh with ZN_REAL_GH=%q = %+v", bad, r)
 		}
+	}
+}
+
+func TestGitRefusesMainCheckoutMutations(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	wtDir := filepath.Join(f.repo, ".worktree", "R0010")
+	outsideDir := tempDir(t)
+	f.git(f.repo, "worktree", "add", "-q", "-b", "R0010/1/c0010", wtDir, "HEAD")
+	mainItem := filepath.Join(f.repo, filepath.FromSlash(item))
+	write(t, mainItem, "dirty\n")
+
+	f.git(f.repo, "config", "alias.rs", "restore")
+	f.git(f.repo, "config", "alias.co", "checkout")
+	f.git(f.repo, "config", "alias.sw", "switch")
+
+	env := append(append([]string{}, f.env...),
+		"ZN_DISPATCH=1",
+		"ZN_DISPATCH_HOME="+filepath.Join(f.repo, ".cache", "dispatch"),
+	)
+	for _, tc := range []struct {
+		name  string
+		cwd   string
+		extra []string
+		args  []string
+	}{
+		{"alias restore", wtDir, nil, []string{"-C", f.repo, "rs", item}},
+		{"alias checkout", wtDir, nil, []string{"-C", f.repo, "co", "--", item}},
+		{"alias switch", wtDir, nil, []string{"-C", f.repo, "sw", "--detach", "HEAD"}},
+		{"-c alias restore", wtDir, nil, []string{"-C", f.repo, "-c", "alias.r=restore", "r", item}},
+		{"GIT_WORK_TREE restore", wtDir, []string{"GIT_WORK_TREE=" + f.repo}, []string{"restore", item}},
+		{"-c core.worktree restore", wtDir, nil, []string{"-c", "core.worktree=" + f.repo, "restore", item}},
+		{"outside cwd dispatch home", outsideDir, nil, []string{"-C", f.repo, "restore", item}},
+		{"worktree container reset", wtDir, nil, []string{"-C", filepath.Join(f.repo, ".worktree"), "reset", "--hard", "HEAD"}},
+	} {
+		// serial: subtests share the fixture repo and verify mainItem stays dirty across sequential calls
+		t.Run(tc.name, func(t *testing.T) {
+			r := wrap(t, tc.cwd, append(append([]string{}, env...), tc.extra...), append([]string{"git"}, tc.args...)...)
+			if r.code != 1 || !strings.Contains(strings.ToLower(r.stderr), "refused") {
+				t.Fatalf("%s = %+v, want refused", tc.name, r)
+			}
+			got, _ := os.ReadFile(mainItem)
+			if string(got) != "dirty\n" {
+				t.Fatalf("main item mutated by %s: %q", tc.name, string(got))
+			}
+		})
+	}
+
+	if r := wrap(t, wtDir, env, "git", "-C", f.repo, "status", "--short"); r.code != 0 {
+		t.Fatalf("read-only git -C main status = %+v", r)
+	}
+	wtItem := filepath.Join(wtDir, filepath.FromSlash(item))
+	write(t, wtItem, "wt-dirty\n")
+	if r := wrap(t, wtDir, env, "git", "-C", wtDir, "restore", item); r.code != 0 {
+		t.Fatalf("worktree restore = %+v", r)
+	}
+	if got, _ := os.ReadFile(wtItem); string(got) != "one\n" {
+		t.Fatalf("worktree restore did not revert: %q", string(got))
+	}
+
+	// F1: fixture repo under cwd (both temp dir and .cache/fx) stays writable under ZN_DISPATCH_HOME.
+	fxTemp := tempDir(t)
+	f.git(fxTemp, "init", "-q", "-b", "main", fxTemp)
+	write(t, filepath.Join(fxTemp, "f.txt"), "seed\n")
+	f.git(fxTemp, "add", "-A")
+	f.git(fxTemp, "commit", "-q", "-m", "fx seed")
+	if r := wrap(t, fxTemp, env, "git", "checkout", "-q", "-b", "side"); r.code != 0 {
+		t.Fatalf("fixture repo checkout from temp dir refused: %+v", r)
+	}
+	if r := wrap(t, fxTemp, env, "git", "-C", f.repo, "restore", item); r.code != 1 {
+		t.Fatalf("main restore from fixture temp dir allowed: %+v", r)
+	}
+
+	fxCache := filepath.Join(f.repo, ".cache", "fx")
+	if err := os.MkdirAll(fxCache, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.git(fxCache, "init", "-q", "-b", "main", fxCache)
+	write(t, filepath.Join(fxCache, "f.txt"), "seed\n")
+	f.git(fxCache, "add", "-A")
+	f.git(fxCache, "commit", "-q", "-m", "fx cache seed")
+	if r := wrap(t, fxCache, env, "git", "checkout", "-q", "-b", "side"); r.code != 0 {
+		t.Fatalf("fixture repo checkout inside .cache/fx refused: %+v", r)
+	}
+	if r := wrap(t, fxCache, env, "git", "-C", f.repo, "restore", item); r.code != 1 {
+		t.Fatalf("main restore from .cache/fx allowed: %+v", r)
+	}
+	if got, _ := os.ReadFile(mainItem); string(got) != "dirty\n" {
+		t.Fatalf("main item mutated: %q", string(got))
+	}
+}
+
+// TestWrapHelper is invoked by TestBinGitPropagatesRepoFlagsForAliasProbe as a stand-in zn binary running wrap.Run.
+// serial: exits process with wrap.Run status when WRAP_TEST_HELPER=1
+func TestWrapHelper(t *testing.T) {
+	if os.Getenv("WRAP_TEST_HELPER") != "1" {
+		t.Skip("helper process only")
+	}
+	var args []string
+	for i, a := range os.Args {
+		if a == "--" && i+1 < len(os.Args) {
+			args = os.Args[i+1:]
+			break
+		}
+	}
+	if len(args) > 0 && args[0] == "wrap" {
+		args = args[1:]
+	}
+	os.Exit(Run(context.Background(), guardutil.Env{
+		Environ: os.Environ(),
+		Stdin:   os.Stdin,
+		Stdout:  os.Stdout,
+		Stderr:  os.Stderr,
+	}, args))
+}
+
+// TestBinGitPropagatesRepoFlagsForAliasProbe verifies z-nile/bin/git catches repo-local aliases invoked via -C from outside the repo (F6).
+func TestBinGitPropagatesRepoFlagsForAliasProbe(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	outsideDir := tempDir(t)
+	mainItem := filepath.Join(f.repo, filepath.FromSlash(item))
+	write(t, mainItem, "dirty\n")
+	f.git(f.repo, "config", "alias.rs", "restore")
+
+	// affected: z-nile/bin/git
+	rawBinGit, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "bin", "git"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fxRoot := tempDir(t)
+	binGit := filepath.Join(fxRoot, "z-nile", "bin", "git")
+	write(t, binGit, string(rawBinGit))
+	if err := os.Chmod(binGit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(fxRoot, "zn"), "#!/bin/sh\nWRAP_TEST_HELPER=1 exec \""+self+"\" -test.run=^TestWrapHelper$ -- \"$@\"\n")
+	if err := os.Chmod(filepath.Join(fxRoot, "zn"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	env := append(append([]string{}, f.env...),
+		"ZN_DISPATCH=1",
+		"ZN_DISPATCH_HOME="+filepath.Join(f.repo, ".cache", "dispatch"),
+	)
+	cmd := exec.Command(binGit, "-C", f.repo, "rs", item)
+	cmd.Dir = outsideDir
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(strings.ToLower(string(out)), "refused") {
+		t.Fatalf("expected repo-local alias via -C to be refused, got err=%v out=%q", err, string(out))
+	}
+	if got, _ := os.ReadFile(mainItem); string(got) != "dirty\n" {
+		t.Fatalf("main item was mutated by repo-local alias: %q", string(got))
+	}
+}
+
+// TestWrapSkipsGitProbesForCleanBuiltinMutations verifies F3 fast path: built-in mutating git calls without repo-override flags skip config and rev-parse subprocess spawns.
+func TestWrapSkipsGitProbesForCleanBuiltinMutations(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	fx := tempDir(t)
+	f.git(fx, "init", "-q", "-b", "main", fx)
+	write(t, filepath.Join(fx, "f.txt"), "seed\n")
+	f.git(fx, "add", "-A")
+	f.git(fx, "commit", "-q", "-m", "seed")
+
+	logFile := filepath.Join(tempDir(t), "git.log")
+	spy := filepath.Join(tempDir(t), "git-spy")
+	realGit := gittest.RealGit(t)
+	write(t, spy, "#!/bin/sh\necho \"$*\" >> \""+logFile+"\"\nexec \""+realGit+"\" \"$@\"\n")
+	if err := os.Chmod(spy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := gittest.Env(t,
+		"ZN_REAL_GIT="+spy,
+		"ZN_DISPATCH=1",
+		"ZN_DISPATCH_HOME="+filepath.Join(f.repo, ".cache", "dispatch"),
+	)
+	if r := wrap(t, fx, env, "git", "checkout", "-q", "-b", "side"); r.code != 0 {
+		t.Fatalf("fixture checkout failed: %+v", r)
+	}
+	logRaw, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logged := string(logRaw)
+	if strings.Contains(logged, "config --get alias.") || strings.Contains(logged, "rev-parse --show-toplevel") {
+		t.Fatalf("expected clean built-in mutation to skip config/rev-parse spawns, got log:\n%s", logged)
 	}
 }

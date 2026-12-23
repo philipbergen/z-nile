@@ -227,10 +227,15 @@ func readGit(dir string, env []string, vars map[string]string, args []string) (s
 	if !gitWrapper(gitPath) {
 		return "", false
 	}
+	if vars["GIT_WORK_TREE"] != "" {
+		return "", false
+	}
 	for _, a := range args {
 		switch {
-		case a == "push", a == "send-pack", a == "http-push", a == "receive-pack", strings.HasPrefix(a, "-c"),
-			strings.HasPrefix(a, "--config-env"):
+		case a == "push", a == "send-pack", a == "http-push", a == "receive-pack",
+			a == "restore", a == "checkout", a == "reset", a == "clean", a == "apply", a == "switch", a == "checkout-index",
+			a == "--work-tree", strings.HasPrefix(a, "--work-tree="),
+			strings.HasPrefix(a, "-c"), strings.HasPrefix(a, "--config-env"):
 			return "", false
 		}
 	}

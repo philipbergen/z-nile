@@ -74,21 +74,42 @@ if [[ -f $cur && -r $cur ]]; then
     done <"$cur"
   fi
 fi
-wrap() { exec "$(cd "$self_dir/../.." && pwd -P)/zn" wrap -- git "$@"; }
+wrap() {
+  local top zn
+  top="$(cd "$self_dir/../.." && pwd -P)"
+  zn="$top/.cache/bin/zn"
+  [[ ! -L $zn && -f $zn && -x $zn ]] || zn="$top/zn"
+  ZN_LAUNCHER_TOP="$top" exec "$zn" wrap -- git "$@"
+}
 skip=0
+skip_kind=
+cfg_args=()
 first=
 for a in "$@"; do
   case "$a" in
-  push | send-pack | http-push | receive-pack | -c | -c* | --config-env | --config-env=*) wrap "$@" ;;
+  push | send-pack | http-push | receive-pack | restore | checkout | reset | clean | apply | switch | checkout-index | --work-tree | --work-tree=* | -c | -c* | --config-env | --config-env=*) wrap "$@" ;;
   esac
 done
 for a in "$@"; do
-  if [[ $skip == 1 ]]; then skip=0; continue; fi
+  if [[ $skip == 1 ]]; then
+    if [[ -n $skip_kind ]]; then cfg_args+=("$skip_kind" "$a"); fi
+    skip=0
+    skip_kind=
+    continue
+  fi
   case "$a" in
-  -C | --git-dir | --work-tree | --namespace | --super-prefix) skip=1 ;;
+  -C | --git-dir) skip=1; skip_kind=$a ;;
+  -C* | --git-dir=*) cfg_args+=("$a") ;;
+  --work-tree | --namespace | --super-prefix) skip=1; skip_kind= ;;
   -*) ;;
   *) first=$a; break ;;
   esac
 done
-if [[ -n $first ]] && "$real" config --get "alias.$first" >/dev/null 2>&1; then wrap "$@"; fi
+if [[ -n $first ]]; then
+  if ((${#cfg_args[@]} > 0)); then
+    if "$real" "${cfg_args[@]}" config --get "alias.$first" >/dev/null 2>&1; then wrap "$@"; fi
+  else
+    if "$real" config --get "alias.$first" >/dev/null 2>&1; then wrap "$@"; fi
+  fi
+fi
 exec "$real" "$@"
