@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="aee77da29a91b9f5d4a9f195ba0c36df797221cf8dc865f27af21daa5f02f7ea">
+<title>d0751: Start switch no track</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --bad-bg: #fee2e2;
+    --bad-fg: #991b1b;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0751: Start switch no track</h1>
+  <p>Pass <code>--no-track</code> on both <code>git switch -c</code> calls in <code>zn start</code> so branch creation stops locking and writing the main repository's <code>.git/config</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When <code>zn start</code> opens a new layer branch from a remote ref like <code>origin/main</code>, Git's default tracking behavior tries to lock and write <code>&lt;main&gt;/.git/config</code> to configure upstream tracking to <code>origin/main</code>. Inside <code>d0739</code>'s macOS write-jail, that write is denied and aborts branch creation. Adding <code>--no-track</code> to both <code>git switch -c</code> calls in <code>start.go</code> matches how <code>zn worktree</code> already creates branches.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="45" width="165" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="106" y="74" text-anchor="middle" font-size="13" fill="#1f2328">zn start R0001</text>
+    <text x="106" y="94" text-anchor="middle" font-size="11" fill="#57606a">start.go:110, 338</text>
+    <line x1="189" y1="77" x2="232" y2="77" stroke="#57606a" stroke-width="2"/>
+    <rect x="232" y="45" width="185" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="324" y="74" text-anchor="middle" font-size="12" fill="#1f2328">git switch -c branch</text>
+    <text x="324" y="94" text-anchor="middle" font-size="11" fill="#57606a">origin/main (no --no-track)</text>
+    <line x1="417" y1="77" x2="455" y2="77" stroke="#991b1b" stroke-width="2"/>
+    <rect x="455" y="45" width="160" height="65" rx="8" fill="#fee2e2" stroke="#991b1b"/>
+    <text x="535" y="74" text-anchor="middle" font-size="12" fill="#991b1b">writes .git/config</text>
+    <text x="535" y="94" text-anchor="middle" font-size="11" fill="#991b1b">denied in write-jail</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/start/start.go</code> — add <code>--no-track</code> to both <code>cli.GitRun(..., "switch", "-c", branch, startAt)</code> calls (lines 110 and 338) and their paired <code>deliveryutil.GitFailure</code> command slices (lines 111 and 339).</li>
+    <li><code>z-nile/go/internal/cmd/start/guards_test.go</code> — add unit tests for both <code>startReadiedRaft</code> and <code>startBacklogRaft</code> verifying <code>switch</code> passes <code>--no-track</code>, leaves <code>.git/config</code> unchanged, and creates no upstream tracking config.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="45" width="165" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="106" y="74" text-anchor="middle" font-size="13" fill="#1f2328">zn start R0001</text>
+    <text x="106" y="94" text-anchor="middle" font-size="11" fill="#57606a">start.go:110, 338</text>
+    <line x1="189" y1="77" x2="227" y2="77" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="227" y="45" width="200" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="327" y="74" text-anchor="middle" font-size="12" fill="#1a7f37">git switch --no-track -c</text>
+    <text x="327" y="94" text-anchor="middle" font-size="11" fill="#1a7f37">branch origin/main</text>
+    <line x1="427" y1="77" x2="460" y2="77" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="460" y="45" width="155" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="537" y="74" text-anchor="middle" font-size="12" fill="#1a7f37">.git/config untouched</text>
+    <text x="537" y="94" text-anchor="middle" font-size="11" fill="#1a7f37">no origin/main tracking</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Fix only <code>start.go</code> lines 110 and 338 (chosen)</h3>
+    <ul class="pros">
+      <li>Matches the captured scope and non-goals of <code>d0751</code> and mirrors <code>worktree.go:171</code>.</li>
+      <li>Keeps <code>deliveryutil.GitPush</code> (used by <code>zn commit</code>) intact without changing push/upstream semantics.</li>
+    </ul>
+    <ul class="cons">
+      <li>The separate <code>git push -u</code> calls in <code>deliveryutil/recording.go:170</code>, <code>finish/finish.go:495</code>, and <code>salvage/salvage.go:365</code> still write <code>.git/config</code> when <code>origin</code> is configured and need their own follow-up defect.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Also drop <code>-u</code> from <code>deliveryutil/recording.go:170</code></h3>
+    <ul class="pros">
+      <li>Would eliminate the second <code>.git/config</code> write during <code>zn start</code> when an <code>origin</code> remote exists.</li>
+    </ul>
+    <ul class="cons">
+      <li><code>deliveryutil.GitPush</code> silently skips pushing when <code>@{u}</code> is unset, so dropping <code>-u</code> alone would break <code>zn commit</code> pushes across all branches.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Allow <code>.git/config</code> writes in <code>d0739</code>'s write-jail</h3>
+    <ul class="pros">
+      <li>Avoids changing git flags in individual commands.</li>
+    </ul>
+    <ul class="cons">
+      <li>Explicitly forbidden by <code>d0751</code>'s non-goals and weakens protection of <code>remote.origin.*</code>, <code>url.*</code>, and hooks configuration.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
