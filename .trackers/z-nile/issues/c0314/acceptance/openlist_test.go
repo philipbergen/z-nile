@@ -300,7 +300,7 @@ func (f fixture) runApproveTTY(t *testing.T, cwd string, args ...string) (int, s
 		quoted = append(quoted, shellQuote(a))
 	}
 	script := strings.Join(quoted, " ") + `; printf '\nzn-exit=%d\n' $?`
-	cmd := exec.Command("sh", "-c", "printf 'y\\n' | script -q /dev/null sh -c "+shellQuote(script))
+	cmd := exec.Command("sh", "-c", "yes y | script -q /dev/null sh -c "+shellQuote(script))
 	cmd.Dir = cwd
 	env := fixtureEnv()
 	for i, kv := range env {
