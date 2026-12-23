@@ -1,14 +1,16 @@
 --!strict
--- f0209 AC2: the Beta deploy, with the checked-in manifest and the real projects, publishes the portal to the start
--- place: two publishes for the variables GitHub has, Pickman's game to its id and then the portal to
--- ROBLOX_BETA_PLACE_ID, never pickman's lobby. The place published at the start place holds the portal's own server
--- (every script of portal/src/server) and no lobby, told Pickman's and its own id and paid play's test mode; Pickman's
--- game is told the start place's id as its way back. Against a local fake of Open Cloud. Runs from portal/.
-local Experience = require("@scripts/lib/experience")
+-- f0209 AC2: the Beta deploy, with the checked-in two-place manifest and the real projects, publishes the shared game
+-- place first and then the portal to ROBLOX_BETA_PLACE_ID, never pickman's lobby. The start place holds the portal's
+-- own server (every entry of portal/src/server) and no lobby, told GamesPlaceId, PortalPlaceId, GamesHosted and paid
+-- play's test mode; Games is told the start place's id as its way back. Against a local fake of Open Cloud.
+-- Runs from portal/.
+local Experience = require("@portal_scripts/lib/experience")
+local Hosted = require("@arcade/Hosted")
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
 local root = (string.gsub(process.cwd, "/+$", ""))
@@ -89,8 +91,11 @@ local function place(body: string): any
 	return roblox.deserializePlace(body)
 end
 
--- the names Rojo gives portal/src/server's entries: a folder by its name, a .luau file by its stem (Main.server.luau
--- is the Script "Main"); any other file kind is not read
+local function expectedHosted(): string
+	return Hosted.encode(Hosted.mounted(serde.decode("json" :: "json", fs.readFile("games.project.json"))))
+end
+
+-- the names Rojo gives portal/src/server's entries: a folder by its name, a .luau file by its stem
 local function portalServer(): { string }
 	local out: { string } = {}
 	for _, entry in fs.readDir("src/server") do
@@ -105,8 +110,7 @@ local function portalServer(): { string }
 	return out
 end
 
--- every name of portal/src/server is a child of the published place's ServerScriptService.Server (the rule, not the
--- set: a child Rojo adds from another file kind does not fail it)
+-- every name of portal/src/server is a child of ServerScriptService.Server (membership, not exact set)
 local function holdsPortalServer(server: any): string
 	if server == nil then
 		return "no ServerScriptService.Server"
@@ -127,61 +131,66 @@ end
 return t.spec("f0209 the deploy publishes the portal at the start place", function(it)
 	fs.writeDir(work)
 
-	for _, var in { "ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_PICKMAN_PLACE_ID" } do
-		it(
-			`with {var}: Pickman's game to its id, then the portal to the start place, and no lobby`,
-			function()
-				local projects = {
-					fs.readFile("default.project.json"),
-					fs.readFile("../pickman/default.project.json"),
-				}
-				local r, seen = deploy({ [var] = "333" })
-				t.expect(r.ok).toBe(true)
-				t.expect(#seen).toBe(2)
-				t.expect(seen[1].path).toBe("/universes/v1/111/places/333/versions")
-				t.expect(seen[2].path).toBe("/universes/v1/111/places/222/versions")
-				local start = place(seen[2].body)
-				local sss = start:GetService("ServerScriptService")
-				-- the portal's own server, and nothing of pickman's lobby
-				t.expect(sss:FindFirstChild("Lobby")).toBe(nil)
-				t.expect(sss:FindFirstChild("Server") ~= nil).toBe(true)
-				t.expect(holdsPortalServer(sss:FindFirstChild("Server"))).toBe("the portal's server")
-				t.expect(start:GetService("ReplicatedStorage"):FindFirstChild("Arcade") ~= nil).toBe(true)
-				-- told where Pickman is and that it is the start place; paid play's test mode
-				t.expect(sss:GetAttribute("PickmanPlaceId")).toBe(333)
-				t.expect(sss:GetAttribute("PortalPlaceId")).toBe(222)
-				t.expect(sss:GetAttribute("PaidPlay")).toBe("test")
-				t.expect(sss:GetAttribute("GamePlaceId")).toBe(nil)
-				-- Pickman's game: its way back is the start place's id, the portal's
-				local game = place(seen[1].body):GetService("ServerScriptService")
-				t.expect(game:GetAttribute("PortalPlaceId")).toBe(222)
-				local back = game:GetAttribute("LobbyPlaceId")
-				t.expect(back == nil or back == 222).toBe(true)
-				t.expect(fs.readFile(`{work}/github-output`)).toBe("version=1333\nlobby_version=1222\n")
-				t.expect(has(r.stdout .. r.stderr, KEY)).toBe(false)
-				t.expect(fs.readFile("default.project.json")).toBe(projects[1])
-				t.expect(fs.readFile("../pickman/default.project.json")).toBe(projects[2])
-			end
-		)
+	local function checkVar(var: string)
+		local projects = {
+			fs.readFile("default.project.json"),
+			fs.readFile("games.project.json"),
+		}
+		local hosted = expectedHosted()
+		local r, seen = deploy({ [var] = "333" })
+		t.expect(r.ok).toBe(true)
+		t.expect(#seen).toBe(2)
+		t.expect(seen[1].path).toBe("/universes/v1/111/places/333/versions")
+		t.expect(seen[2].path).toBe("/universes/v1/111/places/222/versions")
+		local start = place(seen[2].body)
+		local sss = start:GetService("ServerScriptService")
+		t.expect(sss:FindFirstChild("Lobby")).toBe(nil)
+		t.expect(sss:FindFirstChild("Server") ~= nil).toBe(true)
+		t.expect(holdsPortalServer(sss:FindFirstChild("Server"))).toBe("the portal's server")
+		t.expect(start:GetService("ReplicatedStorage"):FindFirstChild("Arcade") ~= nil).toBe(true)
+		t.expect(sss:GetAttribute("GamesPlaceId")).toBe(333)
+		t.expect(sss:GetAttribute("PortalPlaceId")).toBe(222)
+		t.expect(sss:GetAttribute("GamesHosted")).toBe(hosted)
+		t.expect(sss:GetAttribute("PaidPlay")).toBe("test")
+		t.expect(sss:GetAttribute("GamePlaceId")).toBe(nil)
+		local games = place(seen[1].body):GetService("ServerScriptService")
+		t.expect(games:GetAttribute("PortalPlaceId")).toBe(222)
+		local back = games:GetAttribute("LobbyPlaceId")
+		t.expect(back == nil or back == 222).toBe(true)
+		t.expect(fs.readFile(`{work}/github-output`)).toBe("version=1333\nlobby_version=1222\n")
+		t.expect(has(r.stdout .. r.stderr, KEY)).toBe(false)
+		t.expect(fs.readFile("default.project.json")).toBe(projects[1])
+		t.expect(fs.readFile("games.project.json")).toBe(projects[2])
 	end
 
 	it(
-		"the deploy's environment names every variable of the manifest, empty unless the case sets it",
+		"with ROBLOX_BETA_GAME_PLACE_ID: Games to its id, then Portal to the start place, and no lobby",
 		function()
-			local e = childEnv(1, { ROBLOX_BETA_GAME_PLACE_ID = "333" })
-			local vars = variables()
-			t.expect(#vars >= 5).toBe(true)
-			for _, var in vars do
-				local want = if var == "ROBLOX_BETA_GAME_PLACE_ID"
-					then "333"
-					elseif var == "ROBLOX_BETA_PLACE_ID" then "222"
-					else ""
-				t.expect(`{var}={e[var]}`).toBe(`{var}={want}`)
-			end
+			checkVar("ROBLOX_BETA_GAME_PLACE_ID")
 		end
 	)
 
-	it("with only the start place set, the portal alone is published there, every game's id 0", function()
+	it(
+		"with ROBLOX_BETA_GAMES_PLACE_ID: Games to its id, then Portal to the start place, and no lobby",
+		function()
+			checkVar("ROBLOX_BETA_GAMES_PLACE_ID")
+		end
+	)
+
+	it("the deploy environment blanks every manifest variable the case does not set", function()
+		local e = childEnv(1, { ROBLOX_BETA_GAME_PLACE_ID = "333" })
+		local vars = variables()
+		t.expect(#vars >= 3).toBe(true)
+		for _, var in vars do
+			local want = if var == "ROBLOX_BETA_GAME_PLACE_ID"
+				then "333"
+				elseif var == "ROBLOX_BETA_PLACE_ID" then "222"
+				else ""
+			t.expect(`{var}={e[var]}`).toBe(`{var}={want}`)
+		end
+	end)
+
+	it("with only the start place set, Portal alone is published with GamesPlaceId 0", function()
 		local r, seen = deploy({})
 		t.expect(r.ok).toBe(true)
 		t.expect(#seen).toBe(1)
@@ -189,7 +198,8 @@ return t.spec("f0209 the deploy publishes the portal at the start place", functi
 		local sss = place(seen[1].body):GetService("ServerScriptService")
 		t.expect(holdsPortalServer(sss:FindFirstChild("Server"))).toBe("the portal's server")
 		t.expect(sss:FindFirstChild("Lobby")).toBe(nil)
-		t.expect(sss:GetAttribute("PickmanPlaceId")).toBe(0)
+		t.expect(sss:GetAttribute("GamesPlaceId")).toBe(0)
+		t.expect(sss:GetAttribute("GamesHosted")).toBe("")
 		t.expect(fs.readFile(`{work}/github-output`)).toBe("lobby_version=1222\n")
 	end)
 end)

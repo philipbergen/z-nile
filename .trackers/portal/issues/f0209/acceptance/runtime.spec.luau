@@ -1,11 +1,11 @@
 --!strict
--- f0209 AC3: the start place's runtime tests are the portal's. portal/tests/runtime holds a structure check that, run
--- as Roblox runs it (headlessly here, against the places the deploy builds), passes in the portal published at the start
--- place and fails in a portal the publish told nothing, in pickman's lobby and in pickman's game; and
--- `runtime-test --place Portal` (what the merge's cicd runs for the start place) runs exactly those scripts at the
--- start place's id. Runs from portal/.
-local Beta = require("@scripts/lib/beta")
-local Experience = require("@scripts/lib/experience")
+-- f0209 AC3: the start place's runtime tests are the portal's (portal/tests/runtime/portal/). The folder holds a
+-- structure check that, run as Roblox runs it (headlessly here, against the places the deploy builds), passes in the
+-- portal published at the start place and fails in an untold portal, in pickman's lobby and in the shared game place;
+-- and fails, naming what is missing, for each thing the publish or the project gives the start place, changed one at a
+-- time. `runtime-test --place Portal` runs exactly those scripts at the start place's id. Runs from portal/.
+local Beta = require("@portal_scripts/lib/beta")
+local Experience = require("@portal_scripts/lib/experience")
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local net = require("@lune/net")
@@ -16,20 +16,27 @@ local t = require("@tests/lib/t")
 
 local root = (string.gsub(process.cwd, "/+$", ""))
 local work = `{root}/.cache/f0209-runtime`
-local STRUCTURE = "tests/runtime/structure.luau"
+local RUNTIME = "tests/runtime/portal"
+local STRUCTURE = `{RUNTIME}/structure.luau`
 
 local ENV: { [string]: string? } = {
 	ROBLOX_API_KEY = "KEY",
 	ROBLOX_BETA_UNIVERSE_ID = "111",
 	ROBLOX_BETA_PLACE_ID = "222",
 	ROBLOX_BETA_GAME_PLACE_ID = "333",
+	ROBLOX_BETA_GAMES_PLACE_ID = "",
 }
+
+local function readProject(project: string): string?
+	local path = `{root}/{project}`
+	return if fs.isFile(path) then fs.readFile(path) else nil
+end
 
 local function scripts(): { string }
 	local out: { string } = {}
-	for _, name in fs.readDir("tests/runtime") do
-		if string.match(name, "%.luau$") and fs.isFile(`tests/runtime/{name}`) then
-			table.insert(out, `tests/runtime/{name}`)
+	for _, name in fs.readDir(RUNTIME) do
+		if string.match(name, "%.luau$") and fs.isFile(`{RUNTIME}/{name}`) then
+			table.insert(out, `{RUNTIME}/{name}`)
 		end
 	end
 	table.sort(out)
@@ -110,17 +117,17 @@ end
 return t.spec("f0209 the start place's runtime tests are the portal's", function(it)
 	fs.writeDir(work)
 	local manifest = Experience.parse(fs.readFile("experience.json"), root) :: Experience.Manifest
-	local plan = Beta.plan(ENV, manifest) :: Beta.Plan
+	local mounts = Beta.mounts(manifest, readProject)
+	local plan = Beta.plan(ENV, manifest, mounts) :: Beta.Plan
 	local start = Beta.target(plan, "Portal") :: Beta.Target
-	local game = Beta.target(plan, "Pickman") :: Beta.Target
+	local games = Beta.target(plan, "Games") :: Beta.Target
 	local published = build("portal", start.project, start.attributes)
 	local untold = build("portal-untold", "default.project.json", nil)
-	-- pickman's lobby, while it exists (c0188 deletes it)
 	local LOBBY = "../pickman/lobby.project.json"
 	local lobby = if fs.isFile(LOBBY) then build("lobby", LOBBY, start.attributes) else nil
-	local pickman = build("pickman", game.project, game.attributes)
+	local gamesPlace = build("games", games.project, games.attributes)
 
-	it("there is a structure check, and every script is strict, requires nothing and returns PASS", function()
+	it("there is a structure check, strict, requiring nothing and returning PASS", function()
 		local files = scripts()
 		t.expect(table.find(files, STRUCTURE) ~= nil).toBe(true)
 		for _, file in files do
@@ -138,176 +145,163 @@ return t.spec("f0209 the start place's runtime tests are the portal's", function
 		end
 	end)
 
-	it(
-		"the structure check fails, naming what is missing, for each thing the publish or the project gives the start place",
-		function()
-			local sss = published:GetService("ServerScriptService")
-			local rs = published:GetService("ReplicatedStorage")
-			local players = published:GetService("Players")
-			-- each change returns the undo that puts the published place back as it was
-			local function attribute(name: string, value: any): () -> () -> ()
+	it("the structure check fails, naming what changed, for each required part", function()
+		local sss = published:GetService("ServerScriptService")
+		local rs = published:GetService("ReplicatedStorage")
+		local players = published:GetService("Players")
+		local function attribute(name: string, value: any): () -> () -> ()
+			return function()
+				local was = sss:GetAttribute(name)
+				sss:SetAttribute(name, value)
 				return function()
-					local was = sss:GetAttribute(name)
-					sss:SetAttribute(name, value)
-					return function()
-						sss:SetAttribute(name, was)
-					end
+					sss:SetAttribute(name, was)
 				end
 			end
-			local function unparent(parent: any, name: string): () -> () -> ()
-				return function()
-					local child = parent:FindFirstChild(name)
-					assert(child, `the published place has no {name} to take away`)
-					child.Parent = nil
-					return function()
-						child.Parent = parent
-					end
-				end
-			end
-			local function add(parent: any, class: string, name: string): () -> () -> ()
-				return function()
-					local extra = roblox.Instance.new(class)
-					extra.Name = name
-					extra.Parent = parent
-					return function()
-						extra.Parent = nil
-					end
-				end
-			end
-			local CHANGES: { { label: string, needle: string, change: () -> () -> () } } = {
-				{
-					label = "PortalPlaceId unset",
-					needle = "PortalPlaceId",
-					change = attribute("PortalPlaceId", nil),
-				},
-				{
-					label = "PortalPlaceId 0",
-					needle = "PortalPlaceId",
-					change = attribute("PortalPlaceId", 0),
-				},
-				{
-					label = "PortalPlaceId 1.5",
-					needle = "PortalPlaceId",
-					change = attribute("PortalPlaceId", 1.5),
-				},
-				{
-					label = "PickmanPlaceId 0",
-					needle = "PickmanPlaceId",
-					change = attribute("PickmanPlaceId", 0),
-				},
-				{ label = "PaidPlay unset", needle = "PaidPlay", change = attribute("PaidPlay", nil) },
-				{
-					label = "CharacterAutoLoads true",
-					needle = "CharacterAutoLoads",
-					change = function()
-						players.CharacterAutoLoads = true
-						return function()
-							players.CharacterAutoLoads = false
-						end
-					end,
-				},
-				{
-					label = "no ReplicatedStorage.Arcade",
-					needle = "ReplicatedStorage.Arcade",
-					change = unparent(rs, "Arcade"),
-				},
-				{
-					label = "no ServerStorage.Arcade",
-					needle = "ServerStorage.Arcade",
-					change = unparent(published:GetService("ServerStorage"), "Arcade"),
-				},
-				{
-					label = "no ServerScriptService.Server",
-					needle = "ServerScriptService.Server",
-					change = unparent(sss, "Server"),
-				},
-				{
-					label = "no ReplicatedStorage.Remotes",
-					needle = "ReplicatedStorage.Remotes",
-					change = unparent(rs, "Remotes"),
-				},
-				{
-					label = "a Lobby beside the portal's server",
-					needle = "ServerScriptService.Lobby",
-					change = add(sss, "Folder", "Lobby"),
-				},
-				{
-					label = "pickman's Snapshot among the remotes",
-					needle = "Remotes.Snapshot",
-					change = add(rs:FindFirstChild("Remotes"), "RemoteEvent", "Snapshot"),
-				},
-			}
-			for _, row in CHANGES do
-				local undo = row.change()
-				local ok, err = runIn(STRUCTURE, published)
-				undo()
-				local named = string.find(tostring(err), row.needle, 1, true) ~= nil
-				t.expect(`{row.label}: {ok} {named}`).toBe(`{row.label}: false true`)
-			end
-			-- every change was undone: the published place passes again
-			local ok, result = runIn(STRUCTURE, published)
-			t.expect(`{ok} {tostring(result)}`).toBe("true PASS")
 		end
-	)
-
-	it("the structure check fails in a portal the publish told nothing, naming Pickman's id", function()
-		local ok, err = runIn(STRUCTURE, untold)
-		t.expect(ok).toBe(false)
-		t.expect(string.find(tostring(err), "PickmanPlaceId", 1, true) ~= nil).toBe(true)
+		local function unparent(parent: any, name: string): () -> () -> ()
+			return function()
+				local child = parent:FindFirstChild(name)
+				assert(child, `the published place has no {name} to take away`)
+				child.Parent = nil
+				return function()
+					child.Parent = parent
+				end
+			end
+		end
+		local function add(parent: any, class: string, name: string): () -> () -> ()
+			return function()
+				local extra = roblox.Instance.new(class)
+				extra.Name = name
+				extra.Parent = parent
+				return function()
+					extra.Parent = nil
+				end
+			end
+		end
+		local CHANGES: { { label: string, needle: string, change: () -> () -> () } } = {
+			{
+				label = "PortalPlaceId unset",
+				needle = "PortalPlaceId",
+				change = attribute("PortalPlaceId", nil),
+			},
+			{
+				label = "PortalPlaceId 0",
+				needle = "PortalPlaceId",
+				change = attribute("PortalPlaceId", 0),
+			},
+			{
+				label = "PortalPlaceId 1.5",
+				needle = "PortalPlaceId",
+				change = attribute("PortalPlaceId", 1.5),
+			},
+			{
+				label = "GamesPlaceId 0",
+				needle = "GamesPlaceId",
+				change = attribute("GamesPlaceId", 0),
+			},
+			{
+				label = "GamesHosted unset",
+				needle = "GamesHosted",
+				change = attribute("GamesHosted", nil),
+			},
+			{ label = "PaidPlay unset", needle = "PaidPlay", change = attribute("PaidPlay", nil) },
+			{
+				label = "CharacterAutoLoads true",
+				needle = "CharacterAutoLoads",
+				change = function()
+					players.CharacterAutoLoads = true
+					return function()
+						players.CharacterAutoLoads = false
+					end
+				end,
+			},
+			{
+				label = "no ReplicatedStorage.Arcade",
+				needle = "ReplicatedStorage.Arcade",
+				change = unparent(rs, "Arcade"),
+			},
+			{
+				label = "no ServerStorage.Arcade",
+				needle = "ServerStorage.Arcade",
+				change = unparent(published:GetService("ServerStorage"), "Arcade"),
+			},
+			{
+				label = "no ServerScriptService.Server",
+				needle = "ServerScriptService.Server",
+				change = unparent(sss, "Server"),
+			},
+			{
+				label = "no ReplicatedStorage.Remotes",
+				needle = "ReplicatedStorage.Remotes",
+				change = unparent(rs, "Remotes"),
+			},
+			{
+				label = "a Lobby beside the portal's server",
+				needle = "ServerScriptService.Lobby",
+				change = add(sss, "Folder", "Lobby"),
+			},
+			{
+				label = "pickman's Snapshot among the remotes",
+				needle = "Remotes.Snapshot",
+				change = add(rs:FindFirstChild("Remotes"), "RemoteEvent", "Snapshot"),
+			},
+		}
+		for _, row in CHANGES do
+			local undo = row.change()
+			local ok, err = runIn(STRUCTURE, published)
+			undo()
+			local named = string.find(tostring(err), row.needle, 1, true) ~= nil
+			t.expect(`{row.label}: {ok} {named}`).toBe(`{row.label}: false true`)
+		end
+		local ok, result = runIn(STRUCTURE, published)
+		t.expect(`{ok} {tostring(result)}`).toBe("true PASS")
 	end)
 
-	it(
-		"the structure check fails in pickman's lobby and in pickman's game, as the deploy builds them",
-		function()
-			if lobby ~= nil then
-				t.expect((runIn(STRUCTURE, lobby))).toBe(false)
-			end
-			t.expect((runIn(STRUCTURE, pickman))).toBe(false)
-		end
-	)
+	it("the structure check fails in an untold portal, naming GamesPlaceId", function()
+		local ok, err = runIn(STRUCTURE, untold)
+		t.expect(ok).toBe(false)
+		t.expect(string.find(tostring(err), "GamesPlaceId", 1, true) ~= nil).toBe(true)
+	end)
 
-	it(
-		"runtime-test --place Portal runs exactly the portal's runtime scripts at the start place's id",
-		function()
-			local port, calls, stop = serve()
-			-- every variable of the manifest given, "" unless ENV sets it, so the caller's shell never reaches the run
-			local env: { [string]: string } = { OPENCLOUD_BASE = `http://127.0.0.1:{port}` }
-			for _, p in manifest.places do
-				for _, var in p.env do
-					env[var] = ""
-				end
-			end
-			for k, v in ENV do
-				env[k] = v :: string
-			end
-			local r = process.exec(
-				"lune",
-				{ "run", "scripts/runtime-test", "--", "--place", "Portal", "7" },
-				{
-					cwd = root,
-					env = env,
-				}
-			)
-			stop()
-			t.expect(r.ok).toBe(true)
-			local files = scripts()
-			t.expect(#calls).toBe(#files)
-			local sent: { string } = {}
-			for _, call in calls do
-				t.expect(`{call.place} {call.version}`).toBe("222 7")
-				table.insert(sent, call.script)
-			end
-			local expected: { string } = {}
-			for _, file in files do
-				table.insert(expected, fs.readFile(file))
-			end
-			table.sort(sent)
-			table.sort(expected)
-			t.expect(sent).toEqual(expected)
-			t.expect(
-				string.find(r.stdout, `{#files} passed, 0 failed, {#files} runtime scripts`, 1, true) ~= nil
-			)
-				.toBe(true)
+	it("the structure check fails in pickman's lobby and in the shared game place", function()
+		if lobby ~= nil then
+			t.expect((runIn(STRUCTURE, lobby))).toBe(false)
 		end
-	)
+		t.expect((runIn(STRUCTURE, gamesPlace))).toBe(false)
+	end)
+
+	it("runtime-test --place Portal runs the portal's runtime scripts at place 222", function()
+		local port, calls, stop = serve()
+		local env: { [string]: string } = { OPENCLOUD_BASE = `http://127.0.0.1:{port}` }
+		for _, p in manifest.places do
+			for _, var in p.env do
+				env[var] = ""
+			end
+		end
+		for k, v in ENV do
+			env[k] = v :: string
+		end
+		local r = process.exec("lune", { "run", "scripts/runtime-test", "--", "--place", "Portal", "7" }, {
+			cwd = root,
+			env = env,
+		})
+		stop()
+		t.expect(r.ok).toBe(true)
+		local files = scripts()
+		t.expect(#calls).toBe(#files)
+		local sent: { string } = {}
+		for _, call in calls do
+			t.expect(`{call.place} {call.version}`).toBe("222 7")
+			table.insert(sent, call.script)
+		end
+		local expected: { string } = {}
+		for _, file in files do
+			table.insert(expected, fs.readFile(file))
+		end
+		table.sort(sent)
+		table.sort(expected)
+		t.expect(sent).toEqual(expected)
+		t.expect(string.find(r.stdout, `{#files} passed, 0 failed, {#files} runtime scripts`, 1, true) ~= nil)
+			.toBe(true)
+	end)
 end)
