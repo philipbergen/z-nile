@@ -62,7 +62,7 @@ func newD587Repo(t *testing.T) *d587Repo {
 		"z-nile/lib/ac.sh":                 "#!/usr/bin/env bash\ncheck() { :; }\nfinish() { exit 0; }\n",
 		"z-nile/" + d587GoodSpec:           "-- existing spec fixture\n",
 		".trackers/next":                   "issue 200 alpha-bravo-charlie\nraft 20 delta-echo-foxtrot\n",
-		".gitignore":                       ".cache/\n.worktree/\n",
+		".gitignore":                       ".cache/\n.worktree/\n/.trackers/*/rafts/active/*/prompt.md\n",
 		".trackers/z-nile/issues/.gitkeep": "",
 		".trackers/z-nile/rafts/.gitkeep":  "",
 	}
