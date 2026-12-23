@@ -1,0 +1,5 @@
+raft: R0430
+main: 94fa6ea3ee7f64fcc15eed88ca0a642debc53149
+tree: 6674e012ee8ad781dd6b09ef416b3572cbf0047883fba1be2706317e2c42e22b
+gate: affected
+when: 2026-12-23T09:23:18Z
