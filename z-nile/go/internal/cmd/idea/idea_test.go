@@ -562,3 +562,240 @@ func TestIdeaPrintsTributarySiblingHint(t *testing.T) {
 		t.Fatalf("staged idea unexpected hint:\n%s", gotStaged)
 	}
 }
+
+func TestPreservedProblemLines(t *testing.T) {
+	t.Parallel()
+	doc := strings.Join([]string{
+		"---",
+		"id: c0001",
+		"---",
+		"",
+		"## Problem",
+		"- Normal bullet.",
+		`Decided with the user (2026-11-08): "Commands refuse".`,
+		`- **Decided:** Keep it plain`,
+		`Scope decision (user, 2026-11-10): "Keep the CLI name"`,
+		`* Carried from c0261 (Model tiers), retired on 2026-11-12.`,
+		`carried-from c0100`,
+		`Decided with the user (2026-11-08): "Commands refuse".`,
+		"```md",
+		`Decided with the user (2020-01-01): "Ignore fenced backticks".`,
+		"```",
+		"~~~",
+		`Scope decision (user, 2020-01-02): "Ignore fenced tildes"`,
+		"~~~",
+		"## Solution",
+		`Decided with the user (2026-11-09): "Outside Problem".`,
+		"",
+	}, "\n")
+	got := PreservedProblemLines(doc)
+	want := []string{
+		`Decided with the user (2026-11-08): "Commands refuse".`,
+		`- **Decided:** Keep it plain`,
+		`Scope decision (user, 2026-11-10): "Keep the CLI name"`,
+		`* Carried from c0261 (Model tiers), retired on 2026-11-12.`,
+		`carried-from c0100`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("PreservedProblemLines:\ngot:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestMissingPreservedLines(t *testing.T) {
+	t.Parallel()
+	req := []string{
+		`Decided with the user (2026-11-08): "Commands refuse".`,
+		`Scope decision (user, 2026-11-10): "Keep the CLI name"`,
+		`Carried from c0261.`,
+	}
+	problemBody := strings.Join([]string{
+		"- Rewritten.",
+		`Decided with the user (2026-11-08): "Commands refuse".`,
+		"```md",
+		`Carried from c0261.`,
+		"```",
+	}, "\n")
+	got := MissingPreservedLines(req, problemBody)
+	want := []string{
+		`Scope decision (user, 2026-11-10): "Keep the CLI name"`,
+		`Carried from c0261.`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("MissingPreservedLines:\ngot:  %v\nwant: %v", got, want)
+	}
+}
+
+func TestParseDraftPreservingAndPrompts(t *testing.T) {
+	t.Parallel()
+	if got := AuthorPromptWithPreserved("rough", nil); got != AuthorPrompt("rough") {
+		t.Errorf("AuthorPromptWithPreserved(empty) changed prompt")
+	}
+	findings := []Finding{{"F1", "Clarify."}}
+	if got := AnswerPromptWithPreserved("rough", findings, nil); got != AnswerPrompt("rough", findings) {
+		t.Errorf("AnswerPromptWithPreserved(empty) changed prompt")
+	}
+	scope := `Scope decision (user, 2026-11-10): "Keep the CLI name"`
+	decided := `Decided with the user (2026-11-08): "Commands refuse".`
+	preserved := []string{decided, scope}
+
+	for name, got := range map[string]string{
+		"author": AuthorPromptWithPreserved("rough", preserved),
+		"answer": AnswerPromptWithPreserved("rough", findings, preserved),
+	} {
+		for _, want := range preserved {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s prompt missing %q:\n%s", name, want, got)
+			}
+		}
+	}
+
+	okText := strings.Join([]string{
+		"## Problem",
+		"- The gate is slow.",
+		decided,
+		scope,
+		"",
+		"## Solution",
+		"- Make the gate fast.",
+		"",
+		"## Non-goals",
+		"- A new gate.",
+	}, "\n")
+	d, why := ParseDraftPreserving(okText, preserved)
+	if d == nil || why != "" {
+		t.Fatalf("ParseDraftPreserving failed: %q", why)
+	}
+	applied := Apply("---\nidea: unchallenged\n---\n\n## Problem\nold\n\n## Solution\nold\n", *d, nil)
+	for _, want := range []string{"\n- The gate is slow.\n", "\n" + decided + "\n", "\n" + scope + "\n"} {
+		if !strings.Contains(applied, want) {
+			t.Errorf("Apply missing %q:\n%s", want, applied)
+		}
+	}
+
+	movedText := strings.Join([]string{
+		"## Problem",
+		"- The gate is slow.",
+		scope,
+		"",
+		"## Solution",
+		"- Make the gate fast.",
+		decided,
+		"",
+		"## Non-goals",
+		"none",
+	}, "\n")
+	if d2, why2 := ParseDraftPreserving(movedText, preserved); d2 != nil || !strings.Contains(why2, decided) || !strings.Contains(why2, "## Problem") {
+		t.Fatalf("expected dropped-line refusal naming %q and ## Problem, got d=%v why=%q", decided, d2, why2)
+	}
+}
+
+func TestIdeaPreservesProblemLinesEndToEnd(t *testing.T) {
+	t.Parallel()
+	const (
+		decided = `Decided with the user (2026-11-08): "Commands refuse".`
+		scope   = `Scope decision (user, 2026-11-10): "Keep the CLI name"`
+		carried = `Carried from c0261 (Model tiers), retired on 2026-11-12.`
+	)
+	setup := func(t *testing.T, script string) (guardutil.Env, *bytes.Buffer, func(...string) int) {
+		t.Helper()
+		env, out, run := fixture(t)
+		doc := strings.Join([]string{
+			"---",
+			"id: c0001",
+			"type: chore",
+			"slug: t",
+			"idea: unchallenged",
+			"status: new-a-b-c",
+			"---",
+			"",
+			"# c0001: T",
+			"",
+			"## Problem",
+			"- Rough bullet.",
+			decided,
+			scope,
+			carried,
+			"```md",
+			`Decided with the user (2020-01-01): "Ignore fenced".`,
+			"```",
+			"",
+			"## Solution",
+			"- Old.",
+			"",
+			"## Non-goals",
+			"none",
+			"",
+		}, "\n")
+		if err := os.WriteFile(filepath.Join(env.RepoRoot, ".trackers/tool/issues/c0001/c0001.md"), []byte(doc), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(env.RepoRoot, ".cache/bin/claude"), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return env, out, run
+	}
+
+	t.Run("with_text_keeps_lines", func(t *testing.T) {
+		t.Parallel()
+		script := `#!/bin/sh
+[ "$1" = models ] && { echo "claude-light"; exit 0; }
+say() { printf '{"type":"result","subtype":"success","result":"%s","usage":{"input_tokens":5,"output_tokens":2}}\n' "$1"; }
+echo "$*" >> "$CALLS.said"
+case "$*" in
+*"Challenge this idea"*) say '## Findings\nnone\n\n## Verdict\napprove' ;;
+*) say '## Problem\n- The gate is slow.\nDecided with the user (2026-11-08): \"Commands refuse\".\nScope decision (user, 2026-11-10): \"Keep the CLI name\"\nCarried from c0261 (Model tiers), retired on 2026-11-12.\n\n## Solution\n- Make it fast.\n\n## Non-goals\nnone' ;;
+esac
+`
+		env, out, _ := setup(t, script)
+		if code := Run(context.Background(), env, []string{"c0001", "--text", "short rough text"}); code != 0 {
+			t.Fatalf("exit %d: %s", code, out.String())
+		}
+		doc := read(t, env, "c0001.md")
+		prob, _ := section(led(doc), "Problem")
+		for _, want := range []string{decided, scope, carried} {
+			if !strings.Contains("\n"+prob, "\n"+want+"\n") {
+				t.Errorf("## Problem missing %q:\n%s", want, prob)
+			}
+		}
+		if strings.Contains(prob, "Ignore fenced") {
+			t.Errorf("## Problem kept fenced line:\n%s", prob)
+		}
+	})
+
+	t.Run("dropped_in_solution_fails_without_writing", func(t *testing.T) {
+		t.Parallel()
+		script := `#!/bin/sh
+[ "$1" = models ] && { echo "claude-light"; exit 0; }
+printf '{"type":"result","subtype":"success","result":"%s","usage":{"input_tokens":5,"output_tokens":2}}\n' '## Problem\n- The gate is slow.\nScope decision (user, 2026-11-10): \"Keep the CLI name\"\nCarried from c0261 (Model tiers), retired on 2026-11-12.\n\n## Solution\n- Make it fast.\nDecided with the user (2026-11-08): \"Commands refuse\".\n\n## Non-goals\nnone'
+`
+		env, out, run := setup(t, script)
+		before := read(t, env, "c0001.md")
+		if code := run(); code != 1 || !strings.Contains(out.String(), decided) || !strings.Contains(out.String(), "Problem") {
+			t.Fatalf("exit %d: %s", code, out.String())
+		}
+		if read(t, env, "c0001.md") != before {
+			t.Fatal("document changed on failure")
+		}
+	})
+
+	t.Run("dropped_in_revision_fails_without_writing", func(t *testing.T) {
+		t.Parallel()
+		script := `#!/bin/sh
+[ "$1" = models ] && { echo "claude-light"; exit 0; }
+say() { printf '{"type":"result","subtype":"success","result":"%s","usage":{"input_tokens":5,"output_tokens":2}}\n' "$1"; }
+case "$*" in
+*"Challenge this idea"*) say '## Findings\n- F1: Clarify.\n\n## Verdict\nrevise' ;;
+*"Revise the idea"*) say '## Problem\n- Revised problem sentence.\nDecided with the user (2026-11-08): \"Commands refuse\".\nScope decision (user, 2026-11-10): \"Keep the CLI name\"\n\n## Solution\n- Make it fast.\n\n## Non-goals\nnone\n\n## Answers\n- F1: revised' ;;
+*) say '## Problem\n- The gate is slow.\nDecided with the user (2026-11-08): \"Commands refuse\".\nScope decision (user, 2026-11-10): \"Keep the CLI name\"\nCarried from c0261 (Model tiers), retired on 2026-11-12.\n\n## Solution\n- Make it fast.\n\n## Non-goals\nnone' ;;
+esac
+`
+		env, out, run := setup(t, script)
+		before := read(t, env, "c0001.md")
+		if code := run(); code != 1 || !strings.Contains(out.String(), carried) || !strings.Contains(out.String(), "Problem") {
+			t.Fatalf("exit %d: %s", code, out.String())
+		}
+		if read(t, env, "c0001.md") != before {
+			t.Fatal("document changed on failed revision")
+		}
+	})
+}

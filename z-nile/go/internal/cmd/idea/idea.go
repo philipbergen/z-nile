@@ -14,7 +14,10 @@ import (
 )
 
 // Draft is a model's draft: each line of Problem and Solution is one sentence a later claim can check.
-type Draft struct{ Problem, Solution, NonGoals []string }
+type Draft struct {
+	Problem, Solution, NonGoals []string
+	ProblemLines                []string // optional verbatim lines for ## Problem
+}
 
 // Finding is one point a challenger disputes.
 type Finding struct{ ID, Text string }
@@ -24,11 +27,73 @@ const space = " \t\n\v\f\r"
 func trim(s string) string { return strings.Trim(s, space) }
 
 var (
-	bulletRe  = regexp.MustCompile(`^[-*][ \t\n\v\f\r]+`)
-	fenceRe   = regexp.MustCompile("(?s)```[^\n]*\n(.*?)\n```")
-	findingRe = regexp.MustCompile(`(?s)^(F[0-9]+):[ \t\n\v\f\r]*(.+)$`)
-	keyRe     = regexp.MustCompile(`\nidea:[ \t\n\v\f\r]*([A-Za-z0-9-]+)`)
+	bulletRe        = regexp.MustCompile(`^[-*][ \t\n\v\f\r]+`)
+	fenceRe         = regexp.MustCompile("(?s)```[^\n]*\n(.*?)\n```")
+	findingRe       = regexp.MustCompile(`(?s)^(F[0-9]+):[ \t\n\v\f\r]*(.+)$`)
+	keyRe           = regexp.MustCompile(`\nidea:[ \t\n\v\f\r]*([A-Za-z0-9-]+)`)
+	preservedLineRe = regexp.MustCompile(`^(?:[-*+][ \t]+)?(?:\*\*)?(?:Decided(?:\s+with\s+the\s+user\b|\s*\(|\s*:)|Scope\s+decision\b|(?i:carried[\s-]+from\b))`)
 )
+
+func walkUnfencedLines(body string, fn func(line string)) {
+	fence := ""
+	for _, line := range strings.Split(body, "\n") {
+		trimmed := strings.TrimLeft(line, " \t")
+		if fence != "" {
+			if strings.HasPrefix(trimmed, fence) {
+				fence = ""
+			}
+			continue
+		}
+		if strings.HasPrefix(trimmed, "```") {
+			fence = "```"
+			continue
+		}
+		if strings.HasPrefix(trimmed, "~~~") {
+			fence = "~~~"
+			continue
+		}
+		fn(line)
+	}
+}
+
+// PreservedProblemLines extracts unique Decided, Scope decision, and carried-from lines from ## Problem outside fenced code blocks.
+func PreservedProblemLines(doc string) []string {
+	body, ok := section(led(doc), "Problem")
+	if !ok {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	walkUnfencedLines(body, func(line string) {
+		raw := trim(line)
+		if raw == "" || seen[raw] || !preservedLineRe.MatchString(raw) {
+			return
+		}
+		seen[raw] = true
+		out = append(out, raw)
+	})
+	return out
+}
+
+// MissingPreservedLines returns each required line (in order) that does not appear verbatim in problemBody outside fenced code blocks.
+func MissingPreservedLines(required []string, problemBody string) []string {
+	if len(required) == 0 {
+		return nil
+	}
+	present := map[string]bool{}
+	walkUnfencedLines(problemBody, func(line string) {
+		if raw := trim(line); raw != "" {
+			present[raw] = true
+		}
+	})
+	var missing []string
+	for _, want := range required {
+		if !present[want] {
+			missing = append(missing, want)
+		}
+	}
+	return missing
+}
 
 func unbullet(line string) string { return trim(bulletRe.ReplaceAllString(trim(line), "")) }
 
@@ -78,12 +143,39 @@ func bullets(md, heading string) (items []string, bad string) {
 
 // ParseDraft reads a model's draft, or says why it is not one.
 func ParseDraft(text string) (*Draft, string) {
+	return ParseDraftPreserving(text, nil)
+}
+
+// ParseDraftPreserving reads a model's draft while accepting verbatim preserved lines in ## Problem and rejecting any draft that drops one.
+func ParseDraftPreserving(text string, preserved []string) (*Draft, string) {
 	body := text
 	if fenced := fenceRe.FindStringSubmatch(text); fenced != nil {
 		body = fenced[1]
 	}
 	body = led(body)
-	problem, badP := bullets(body, "Problem")
+	required := map[string]bool{}
+	for _, line := range preserved {
+		required[line] = true
+	}
+	problemBody, _ := section(body, "Problem")
+	var problem, problemLines []string
+	var badP string
+	walkUnfencedLines(problemBody, func(line string) {
+		raw := trim(line)
+		if isNone(raw) {
+			return
+		}
+		if required[raw] {
+			problemLines = append(problemLines, raw)
+			return
+		}
+		if s := sentence(raw); s != "" {
+			problem = append(problem, s)
+			problemLines = append(problemLines, "- "+s)
+		} else if badP == "" {
+			badP = raw
+		}
+	})
 	solution, badS := bullets(body, "Solution")
 	nonGoals, badN := bullets(body, "Non-goals")
 	if len(problem) == 0 {
@@ -97,7 +189,10 @@ func ParseDraft(text string) (*Draft, string) {
 			return nil, "a line is not one checkable sentence: " + bad
 		}
 	}
-	return &Draft{Problem: problem, Solution: solution, NonGoals: nonGoals}, ""
+	if missing := MissingPreservedLines(preserved, problemBody); len(missing) > 0 {
+		return nil, "the draft's ## Problem dropped preserved line(s): " + strings.Join(missing, " | ")
+	}
+	return &Draft{Problem: problem, Solution: solution, NonGoals: nonGoals, ProblemLines: problemLines}, ""
 }
 
 // ParseReview reads a challenge: its findings and its verdict, "" when the verdict is neither approve nor revise or a
@@ -187,7 +282,11 @@ func Apply(doc string, draft Draft, openLines []string) string {
 	if len(openLines) > 0 {
 		open = strings.Join(openLines, "\n") + "\n"
 	}
-	doc = replaceSection(doc, "Problem", bulletLines(draft.Problem))
+	problemSection := bulletLines(draft.Problem)
+	if len(draft.ProblemLines) > 0 {
+		problemSection = strings.Join(draft.ProblemLines, "\n") + "\n"
+	}
+	doc = replaceSection(doc, "Problem", problemSection)
 	doc = replaceSection(doc, "Solution", bulletLines(draft.Solution))
 	doc = replaceSection(doc, "Non-goals", bulletLines(draft.NonGoals))
 	return replaceSection(doc, "Open to the human", open)
@@ -232,6 +331,23 @@ Reply in exactly this shape:
 
 Rough idea:
 ` + rough
+}
+
+func preservedPromptSuffix(preserved []string) string {
+	if len(preserved) == 0 {
+		return ""
+	}
+	return "\n\nKeep every line below word for word inside ## Problem, on its own line (do not reword, drop, add/remove bullet markers, or move them to ## Solution or ## Non-goals):\n" + strings.Join(preserved, "\n")
+}
+
+// AuthorPromptWithPreserved asks the author for the first draft while keeping required ## Problem lines verbatim.
+func AuthorPromptWithPreserved(rough string, preserved []string) string {
+	return AuthorPrompt(rough) + preservedPromptSuffix(preserved)
+}
+
+// AnswerPromptWithPreserved asks the author to revise the idea and answer each finding while keeping required ## Problem lines verbatim.
+func AnswerPromptWithPreserved(rough string, findings []Finding, preserved []string) string {
+	return AnswerPrompt(rough, findings) + preservedPromptSuffix(preserved)
 }
 
 // AnswerPrompt asks the author to revise the idea and answer each finding.

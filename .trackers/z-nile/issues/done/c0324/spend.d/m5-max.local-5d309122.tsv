@@ -1,0 +1,17 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:22	c0324: preserve decided lines in zn idea and verify completing capture land	426	14	build							tokens,wall,cpu,ai
+2026-12-23 04:22	static	0	0	test			1076.850	13.267		1076.850	tokens,ai
+2026-12-23 04:23	c0324: mark preserved-line end-to-end subtests parallel	3	0	build							tokens,wall,cpu,ai
+2026-12-23 07:36	static	0	0	test			5.036	20.667		5.036	tokens,ai
+2026-12-23 07:54	static	0	0	test			400.629	8.529		400.629	tokens,ai
+2026-12-23 07:54	1 spec	0	0	test			3.322	2.346		3.322	tokens,ai
+2026-12-23 07:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 08:02	affected	0	0	test			150.450	13.272		150.450	tokens,ai
+2026-12-23 08:13	R0408: final Verification log for c0324	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 08:27	R0408: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 08:43	affected	0	0	test			550.574	13.267		550.574	tokens,ai
+2026-12-23 09:06	affected	0	0	test			1065.730	19.783		1065.730	tokens,ai
+2026-12-23 09:06	affected	0	0	test			5.777	5.977		5.777	tokens,ai
+2026-12-23 09:09	affected	0	0	test			165.457	24.193		165.457	tokens,ai
+2026-12-23 09:13	affected	0	0	test			98.152	19.119		98.152	tokens,ai
+2026-12-23 09:16	R0408: bind c0324	429	14	deliver	7378133	gemini-4-neon-xhigh					wall,cpu,ai

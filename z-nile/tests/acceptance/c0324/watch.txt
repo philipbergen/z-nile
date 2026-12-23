@@ -1,0 +1,4 @@
+z-nile/go/internal/cmd/idea/cmd.go
+z-nile/go/internal/cmd/idea/idea.go
+z-nile/go/internal/cmd/idea/idea_test.go
+z-nile/go/internal/cmd/land/land_test.go
