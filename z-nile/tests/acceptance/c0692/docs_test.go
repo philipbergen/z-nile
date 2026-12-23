@@ -3,6 +3,7 @@ package c0692_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -74,6 +75,81 @@ func requireAll(t *testing.T, text, where string, phrases []string) {
 	}
 }
 
+var (
+	whitespaceRe        = regexp.MustCompile(`\s+`)
+	negatedPermissionRe = regexp.MustCompile(`\b(?:not|never|no longer)\s+(?:allowed|permitted|authorized|authorised|encouraged|recommended)\b`)
+	permissionWordRe    = regexp.MustCompile(`\b(?:allowed|permitted|authorized|authorised|encouraged|recommended|except|unless|however)\b`)
+	modalRe             = regexp.MustCompile(`\b(?:may|can|must|shall|should)\s+([a-z]+)\b`)
+	negatedForbiddenRe  = regexp.MustCompile(`\b(?:not|never|no longer)\s+forbidden\b`)
+	explicitNegationRe  = regexp.MustCompile(`\b(?:no|never|forbidden|prohibited|do not|must not|may not|cannot|not allowed|not permitted)\b`)
+
+	prohibitedTopicPatterns = []*regexp.Regexp{
+		regexp.MustCompile(`\b(?:optimistic branching|branch(?:ing)? off unapproved|stack(?:ing)? onto unapproved|build(?:ing)? on unapproved)\b`),
+		regexp.MustCompile(`\b(?:self-approval|self-approve|edit(?:ing)? approval\.md)\b`),
+		regexp.MustCompile(`approve without --check|without --check.{0,20}approve|approve.{0,30}zn_dispatch=1|zn_dispatch=1.{0,60}run \./zn approve`),
+		regexp.MustCompile(`\b(?:bypass(?:ing)? tier 3|skip(?:ping)? approval)\b|tier 3.{0,25}bypass|(?:changes to|modify(?:ing)?) \./zn tooling`),
+	}
+)
+
+func normalizeClause(s string) string {
+	s = strings.NewReplacer("`", "", "*", "").Replace(s)
+	s = strings.ToLower(s)
+	s = whitespaceRe.ReplaceAllString(s, " ")
+	return strings.TrimSpace(s)
+}
+
+func splitClauses(text string) []string {
+	var clauses []string
+	for _, line := range strings.Split(text, "\n") {
+		for _, semi := range strings.Split(line, ";") {
+			for _, part := range strings.Split(semi, ". ") {
+				if norm := normalizeClause(part); norm != "" {
+					clauses = append(clauses, norm)
+				}
+			}
+		}
+	}
+	return clauses
+}
+
+func hasUnnegatedPermission(clause string) bool {
+	stripped := negatedPermissionRe.ReplaceAllString(clause, "")
+	if permissionWordRe.MatchString(stripped) {
+		return true
+	}
+	for _, m := range modalRe.FindAllStringSubmatch(stripped, -1) {
+		if m[1] != "not" && m[1] != "never" {
+			return true
+		}
+	}
+	return false
+}
+
+func assertNoUnnegatedProhibited(t *testing.T, text, where string) {
+	t.Helper()
+	for _, clause := range splitClauses(text) {
+		matched := false
+		for _, re := range prohibitedTopicPatterns {
+			if re.MatchString(clause) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		if negatedForbiddenRe.MatchString(clause) {
+			t.Errorf("%s contains negated prohibition (double-negation evasion): %q", where, clause)
+		}
+		if !explicitNegationRe.MatchString(clause) {
+			t.Errorf("%s mentions a prohibited topic without explicit negation: %q", where, clause)
+		}
+		if hasUnnegatedPermission(clause) {
+			t.Errorf("%s mentions a prohibited topic with affirmative or exception wording: %q", where, clause)
+		}
+	}
+}
+
 // TestC0692AC1_AgentsMdParagraph verifies AGENTS.md defines the Eager parallel execution paragraph in the right place
 // with direct post-approval advancement, concurrent independent work, pause boundaries, and non-goal fences.
 func TestC0692AC1_AgentsMdParagraph(t *testing.T) {
@@ -113,8 +189,10 @@ func TestC0692AC1_AgentsMdParagraph(t *testing.T) {
 		"--check",
 		"ZN_DISPATCH=1",
 		"changes to `./zn` tooling",
+		"remain forbidden",
 		"## Headless (under `./zn dispatch`)",
 	})
+	assertNoUnnegatedProhibited(t, para, "AGENTS.md **Eager parallel execution:**")
 }
 
 // TestC0692AC1_ZzRulesSection verifies z-nile/skills/zz-rules/SKILL.md defines ## Eager parallel execution between
@@ -162,9 +240,14 @@ func TestC0692AC1_ZzRulesSection(t *testing.T) {
 		"ZN_DISPATCH=1",
 		"## Headless (under `./zn dispatch`)",
 		"never run `./zn approve`",
+		"never branch off",
+		"never run `./zn approve` without `--check`",
+		"never edit `approval.md`",
+		"never bypass Tier 3",
 		"never merge pull requests",
 		"never push to `main`",
 	})
+	assertNoUnnegatedProhibited(t, sec, "zz-rules ## Eager parallel execution")
 }
 
 // TestC0692AC1_ExistingParagraphAndSectionAnchors verifies existing AGENTS.md and zz-rules anchors stay intact.
@@ -186,7 +269,7 @@ func TestC0692AC1_ExistingParagraphAndSectionAnchors(t *testing.T) {
 		}
 	}
 
-	// Ensure no unapproved branching instruction slipped in without explicit negation.
+	// Ensure each eager parallel execution anchor appears exactly once.
 	if strings.Count(agents, "**Eager parallel execution:**") != 1 {
 		t.Errorf("AGENTS.md must contain **Eager parallel execution:** exactly once")
 	}
