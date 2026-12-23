@@ -409,7 +409,13 @@ return t.spec("c0172 scripts/cicd", function(it)
 	it("the token file is mode 600", function()
 		local path = `{work}/lease-mode`
 		LeaseFile.write(path, "abc")
-		local st = process.exec("stat", { "-f", "%Lp", path })
+		-- c0243 override: POSIX perl stat works identically on macOS and GNU/Linux (BSD -f flag fails on GNU coreutils)
+		local st = process.exec("perl", {
+			"-e",
+			'my @s = stat($ARGV[0]) or die "stat: $!"; printf "%o\\n", $s[2] & 07777',
+			path,
+		})
+		t.expect(st.ok).toBe(true)
 		t.expect((string.gsub(st.stdout, "%s+$", ""))).toBe("600")
 		t.expect(LeaseFile.read(path)).toBe("abc")
 		LeaseFile.remove(path)
