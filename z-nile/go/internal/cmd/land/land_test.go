@@ -185,6 +185,46 @@ func TestCaptureScope(t *testing.T) {
 	}
 }
 
+func TestCaptureScopeCompletingChallengedIdea(t *testing.T) {
+	t.Parallel()
+	const item = root + "/issues/c0001"
+	was := doc("idea: new", "idea: unchallenged")
+	now := doc("idea: new", "idea: challenged", "raft:", "risk: normal\nraft:")
+	diff := strings.Join([]string{
+		"M\t" + item + "/c0001.md",
+		"A\t" + item + "/idea-review-001.md",
+		"A\t" + item + "/idea-refute-001.md",
+		"A\t" + item + "/guesses.md",
+		"A\t" + item + "/spend.d/host.tsv",
+		"",
+	}, "\n")
+	guesses := "# guesses\n- G1 (design, 2026-12-21): risk of c0001 Chose: normal Why: small chore\n"
+	got := CaptureScope(diff, "BASE", ScopeReader{
+		RegistryAt: func(string) (projects.Registry, error) {
+			return projects.Registry{Projects: []projects.Project{{Name: "z-nile", Root: root}}}, nil
+		},
+		ModeAtHead: func(string) (string, bool) { return "100644", true },
+		Show: func(rev, p string) (string, bool) {
+			if p == item+"/guesses.md" && rev == "HEAD" {
+				return guesses, true
+			}
+			if p == item+"/c0001.md" {
+				if rev == "HEAD" {
+					return now, true
+				}
+				return was, rev == "BASE"
+			}
+			return "", false
+		},
+		ListAtBase:        func(string, string) (string, int, bool) { return "", 0, true },
+		HasOpenIdeaRework: func(string, string, string) bool { return false },
+		IdeaRounds:        func(string) int { return 2 },
+	})
+	if got != "" {
+		t.Fatalf("completing capture with challenged idea rejected: %q", got)
+	}
+}
+
 func TestIdeaReworkSubjectRefusal(t *testing.T) {
 	t.Parallel()
 	diff := "A\t" + root + "/issues/c0001/idea-review-001.md\nM\t" + root + "/issues/c0001/c0001.md\nM\t" + root + "/issues/c0002/c0002.md\nM\tz-nile/x.luau\nM\t" + root + "/issues/R0009/x.md\n"

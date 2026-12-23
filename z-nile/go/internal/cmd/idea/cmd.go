@@ -408,11 +408,19 @@ type result struct {
 // write runs the draft and its rounds, then writes everything: a challenger that fails in a later round leaves the folder
 // as it was.
 func (s *stage) write(doc, rough string) error {
-	out, err := s.rounds(rough)
+	preserved := PreservedProblemLines(doc)
+	out, err := s.rounds(rough, preserved)
 	if err != nil {
 		return err
 	}
-	text, err := stateutil.WithFront(Apply(doc, out.draft, out.open), "idea", "challenged")
+	applied := Apply(doc, out.draft, out.open)
+	if len(preserved) > 0 {
+		probBody, _ := section(led(applied), "Problem")
+		if missing := MissingPreservedLines(preserved, probBody); len(missing) > 0 {
+			return stateutil.CLIFailf("idea: ## Problem dropped preserved line(s): %s", strings.Join(missing, " | "))
+		}
+	}
+	text, err := stateutil.WithFront(applied, "idea", "challenged")
 	if err != nil {
 		return err
 	}
@@ -465,7 +473,7 @@ func (s *stage) removeStale(written map[string]bool, last int) error {
 
 // rounds drafts the idea and has it challenged: it stops at the first approval with no findings, and a round whose
 // findings were answered files the next one, up to [rounds] idea.
-func (s *stage) rounds(rough string) (result, error) {
+func (s *stage) rounds(rough string, preserved []string) (result, error) {
 	var out result
 	author, err := s.spec("idea", "")
 	if err != nil {
@@ -487,9 +495,17 @@ func (s *stage) rounds(rough string) (result, error) {
 		return out, err
 	}
 	var draft *Draft
-	drafted := func(text string) bool { draft, _ = ParseDraft(text); return draft != nil }
-	current, wrote, err := s.call(author, "idea", "", AuthorPrompt(rough), "idea", drafted)
+	var draftWhy string
+	drafted := func(text string) bool {
+		draft, draftWhy = ParseDraftPreserving(text, preserved)
+		return draft != nil
+	}
+	draftWhy = ""
+	current, wrote, err := s.call(author, "idea", "", AuthorPromptWithPreserved(rough, preserved), "idea", drafted)
 	if err != nil {
+		if draftWhy != "" && strings.Contains(err.Error(), "the answer was not in the required shape") {
+			return out, stateutil.CLIFailf("idea: idea: %s", draftWhy)
+		}
 		return out, err
 	}
 	out.draft = *draft
@@ -514,11 +530,15 @@ func (s *stage) rounds(rough string) (result, error) {
 		}
 		answers := map[string]string{}
 		if !query.VerdictApproves(out.verdict) || len(findings) > 0 {
-			current, wrote, err = s.call(author, "idea", "", AnswerPrompt(basis, findings), "idea", func(text string) bool {
+			draftWhy = ""
+			current, wrote, err = s.call(author, "idea", "", AnswerPromptWithPreserved(basis, findings, preserved), "idea", func(text string) bool {
 				answers = ParseAnswers(text)
 				return drafted(text)
 			})
 			if err != nil {
+				if draftWhy != "" && strings.Contains(err.Error(), "the answer was not in the required shape") {
+					return out, stateutil.CLIFailf("idea: idea: %s", draftWhy)
+				}
 				return out, err
 			}
 			out.draft, basis = *draft, current
