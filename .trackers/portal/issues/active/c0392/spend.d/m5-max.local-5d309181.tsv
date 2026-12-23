@@ -1,0 +1,27 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 08:10	1 spec	0	0	test			2.352	1.925		2.352	tokens,ai
+2026-12-23 08:10	1 spec	0	0	test			2.414	2.009		2.414	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			3.152	1.835		3.152	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			2.559	1.862		2.559	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			2.588	1.843		2.588	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			2.221	1.849		2.221	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			2.115	1.782		2.115	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			2.341	1.908		2.341	tokens,ai
+2026-12-23 08:11	26 specs	0	0	test			3.704	1.888		3.704	tokens,ai
+2026-12-23 08:11	9 specs	0	0	test			4.922	3.433		4.922	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			2.362	1.784		2.362	tokens,ai
+2026-12-23 08:11	c0392: remove portal/tests/acceptance/c0210/lobby-start.spec.luau	0	163	build							tokens,wall,cpu,ai
+2026-12-23 08:11	1 spec	0	0	test			0.553	0.638		0.553	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			0.528	0.613		0.528	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			0.532	0.605		0.532	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			0.531	0.595		0.531	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			0.535	0.623		0.535	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			0.525	0.607		0.525	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			2.107	1.760		2.107	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			0.547	0.628		0.547	tokens,ai
+2026-12-23 08:11	26 specs	0	0	test			2.468	2.049		2.468	tokens,ai
+2026-12-23 08:11	9 specs	0	0	test			4.901	2.846		4.901	tokens,ai
+2026-12-23 08:11	1 spec	0	0	test			0.543	0.628		0.543	tokens,ai
+2026-12-23 08:12	static	0	0	test			5.829	27.799		5.829	tokens,ai
+2026-12-23 08:12	1 spec	0	0	test			2.982	2.276		2.982	tokens,ai
+2026-12-23 08:12	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=6416741 in=6314815 out=101926	0	0	build	6416741	gemini-helium-medium					wall,cpu,ai
