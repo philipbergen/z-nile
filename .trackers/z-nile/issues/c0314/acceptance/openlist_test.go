@@ -259,8 +259,41 @@ func (f fixture) runZn(t *testing.T, cwd string, args ...string) (int, string, s
 	return code, stdout.String(), stderr.String()
 }
 
+func (f fixture) writeExplainer(t *testing.T, cwd, id string) {
+	t.Helper()
+	_, out, errOut := f.runZn(t, cwd, "explain", id)
+	var rel, hash string
+	for _, line := range strings.Split(out+errOut, "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "explainer "); ok {
+			rel = strings.TrimSpace(v)
+		}
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "contract "); ok {
+			hash = strings.TrimSpace(v)
+		}
+	}
+	if rel == "" || hash == "" {
+		t.Fatalf("explain %s did not report explainer path and contract hash:\nstdout=%s\nstderr=%s", id, out, errOut)
+	}
+	html := `<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="` + hash + `"><title>` + id + `</title></head><body>` +
+		`<section id="idea"><p>Plain words.</p></section>` +
+		`<section id="before"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="20" height="20"/></svg></section>` +
+		`<section id="changes"><ul><li><code>z-nile/go/internal/trackerfmt/rounds.go</code></li></ul></section>` +
+		`<section id="after"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="60" height="20"/></svg></section>` +
+		`<section id="choices"><div class="choice"><h3>One</h3><ul class="pros"><li>Good.</li></ul><ul class="cons"><li>Cost.</li></ul></div></section>` +
+		`</body></html>` + "\n"
+	writeFile(t, cwd, rel, html)
+}
+
 func (f fixture) runApproveTTY(t *testing.T, cwd string, args ...string) (int, string) {
 	t.Helper()
+	stubs := filepath.Join(f.base, "stubs")
+	for _, name := range []string{"open", "xdg-open"} {
+		p := filepath.Join(stubs, name)
+		if _, err := os.Stat(p); err != nil {
+			writeFile(t, stubs, name, "#!/bin/sh\nexit 0\n")
+			_ = os.Chmod(p, 0o755)
+		}
+	}
 	quoted := make([]string, 0, len(args)+2)
 	quoted = append(quoted, shellQuote(f.zn), "approve")
 	for _, a := range args {
@@ -269,7 +302,14 @@ func (f fixture) runApproveTTY(t *testing.T, cwd string, args ...string) (int, s
 	script := strings.Join(quoted, " ") + `; printf '\nzn-exit=%d\n' $?`
 	cmd := exec.Command("sh", "-c", "printf 'y\\n' | script -q /dev/null sh -c "+shellQuote(script))
 	cmd.Dir = cwd
-	cmd.Env = fixtureEnv()
+	env := fixtureEnv()
+	for i, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			env[i] = "PATH=" + stubs + string(os.PathListSeparator) + v
+			break
+		}
+	}
+	cmd.Env = env
 	out, _ := cmd.CombinedOutput()
 	text := string(out)
 	idx := strings.LastIndex(text, "zn-exit=")
@@ -400,6 +440,7 @@ func TestC0314AC1_ApproveAppliesOpenProblem(t *testing.T) {
 		// Positive control: ruling F2 lets approve succeed.
 		writeFile(t, wt, ".trackers/z-nile/issues/c0010/c0010.md",
 			issueDoc("c0010", "alpha", "", "ready", "", "- F2: Med. Ruled (user, 2026-12-01): accepted"))
+		f.writeExplainer(t, wt, "c0010")
 		runGit(t, wt, "add", "-A")
 		runGit(t, wt, "commit", "-qm", "rule F2")
 		code, out = f.runApproveTTY(t, f.main, "c0010")
@@ -430,6 +471,7 @@ func TestC0314AC1_ApproveAppliesOpenProblem(t *testing.T) {
 		// Positive control: ruling F1 on origin/main lets approve succeed.
 		writeFile(t, f.main, ".trackers/z-nile/issues/c0011/c0011.md",
 			issueDoc("c0011", "beta", "", "ready", "", "- F1: Bad. Ruled (user, 2026-12-01): accepted"))
+		f.writeExplainer(t, f.main, "c0011")
 		runGit(t, f.main, "add", "-A")
 		runGit(t, f.main, "commit", "-qm", "rule F1 on main")
 		runGit(t, f.main, "push", "-q", "origin", "main")
@@ -514,6 +556,7 @@ func TestC0314AC2_TaggedRefuteLinesParsed(t *testing.T) {
 		if code, out, errOut = f.runZn(t, wt, "status", "c0020", "prepared"); code != 0 || strings.Contains(out+errOut, "open to the human") {
 			t.Fatalf("status prepared should accept tagged fixed answers, got exit=%d out=%q err=%q", code, out, errOut)
 		}
+		f.writeExplainer(t, wt, "c0020")
 		runGit(t, wt, "add", "-A")
 		runGit(t, wt, "commit", "-qm", "prepared")
 		acode, aout := f.runApproveTTY(t, f.main, "c0020")
