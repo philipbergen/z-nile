@@ -19,6 +19,7 @@ import (
 	"strings"
 	"syscall"
 
+	"znile/internal/boundcmd"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gitx"
@@ -161,28 +162,113 @@ func (t *tool) decideGit(args []string) wrapper.Decision {
 	with := func(more ...string) []string {
 		return append(append([]string{}, globals...), more...)
 	}
-	// an alias resolves under the same options (`-c alias.p=push` included), up to a few levels
-	for range aliasDepth {
-		if command == "" {
-			break
+	// Built-in commands are never shadowed by git aliases, so skip config probes for them (F3).
+	isBuiltin := command == "push" || wrapper.Plumbing[command] || boundcmd.MainMutatingGitCommands[command]
+	if !isBuiltin {
+		// an alias resolves under the same options (`-c alias.p=push` included), up to a few levels
+		for range aliasDepth {
+			if command == "" {
+				break
+			}
+			ok, expansion, _ := t.run(with("config", "--get", "alias."+command)...)
+			if !ok || expansion == "" {
+				break
+			}
+			if strings.HasPrefix(expansion, "!") {
+				return refuse(fmt.Sprintf("a shell alias (%s) is refused under the dispatcher", command))
+			}
+			words := strings.Split(expansion, " ")
+			command, rest = words[0], append(words[1:], rest...)
 		}
-		ok, expansion, _ := t.run(with("config", "--get", "alias."+command)...)
-		if !ok || expansion == "" {
-			break
-		}
-		if strings.HasPrefix(expansion, "!") {
-			return refuse(fmt.Sprintf("a shell alias (%s) is refused under the dispatcher", command))
-		}
-		words := strings.Split(expansion, " ")
-		command, rest = words[0], append(words[1:], rest...)
 	}
 	if wrapper.Plumbing[command] {
 		return refuse(fmt.Sprintf("git %s is refused under the dispatcher: push with git push", command))
+	}
+	if boundcmd.MainMutatingGitCommands[command] {
+		if why := t.checkMainCheckoutMutation(globals, command); why != "" {
+			return refuse(why)
+		}
 	}
 	if command != "push" {
 		return wrapper.Decision{OK: true}
 	}
 	return t.decidePush(with, rest)
+}
+
+func hasGitRepoOverride(globals []string, environ []string) bool {
+	for _, a := range globals {
+		switch {
+		case a == "-C", strings.HasPrefix(a, "-C"),
+			a == "-c", strings.HasPrefix(a, "-c"),
+			a == "--work-tree", strings.HasPrefix(a, "--work-tree="),
+			a == "--git-dir", strings.HasPrefix(a, "--git-dir="),
+			a == "--config-env", strings.HasPrefix(a, "--config-env="):
+			return true
+		}
+	}
+	return cli.EnvLookup(environ, "GIT_WORK_TREE") != "" || cli.EnvLookup(environ, "GIT_DIR") != ""
+}
+
+func (t *tool) checkMainCheckoutMutation(globals []string, command string) string {
+	gitFn := func(dir string, env []string, args ...string) (string, error) {
+		cmd := exec.CommandContext(t.ctx, t.real, args...)
+		cmd.Dir = dir
+		cmd.Env = env
+		var out bytes.Buffer
+		cmd.Stdout = &out
+		if err := cmd.Run(); err != nil {
+			return "", err
+		}
+		return strings.TrimSpace(out.String()), nil
+	}
+	startDir := t.dir
+	if startDir == "" {
+		if wd, err := os.Getwd(); err == nil {
+			startDir = wd
+		}
+	}
+	fence := guardutil.ResolveSessionFence(t.env.Environ, startDir, gitFn)
+	if fence.MainRoot == "" {
+		return ""
+	}
+	// Fast path (F3): when no repo-targeting flag or env override is present, reuse in-process LocalGitPlaces with zero git spawns.
+	if !hasGitRepoOverride(globals, t.env.Environ) {
+		if resolvedStart, err := guardutil.ResolveExistingPrefixStrict(startDir); err == nil {
+			if startTop, _ := guardutil.ResolveGitTop(resolvedStart, t.env.Environ, nil); startTop != "" {
+				if boundcmd.MainCheckoutGitMutation(fence.MainRoot, resolvedStart, startTop, fence.Worktree) {
+					return fmt.Sprintf("git %s targeting the main checkout (%s) at %s is refused under the dispatcher", command, fence.MainRoot, resolvedStart)
+				}
+				return ""
+			}
+		}
+	}
+	with := func(more ...string) []string {
+		return append(append([]string{}, globals...), more...)
+	}
+	if ok, revTop, _ := t.run(with("rev-parse", "--show-toplevel")...); ok && revTop != "" {
+		resolvedRevTop, err := guardutil.ResolveExistingPrefixStrict(revTop)
+		if err != nil {
+			return fmt.Sprintf("git %s refused: could not safely resolve repository root %s: %v", command, revTop, err)
+		}
+		if resolvedRevTop == fence.MainRoot {
+			return fmt.Sprintf("git %s targeting the main checkout (%s) is refused under the dispatcher", command, fence.MainRoot)
+		}
+	}
+	envWT := cli.EnvLookup(t.env.Environ, "GIT_WORK_TREE")
+	for _, cand := range boundcmd.GitTargetDirsRaw(startDir, globals, envWT) {
+		if !strings.HasPrefix(cand, "/") {
+			continue
+		}
+		resolved, err := guardutil.ResolveExistingPrefixStrict(cand)
+		if err != nil {
+			return fmt.Sprintf("git %s refused: could not safely resolve target %s: %v", command, cand, err)
+		}
+		candTop, _ := guardutil.ResolveGitTop(resolved, t.env.Environ, gitFn)
+		if boundcmd.MainCheckoutGitMutation(fence.MainRoot, resolved, candTop, fence.Worktree) {
+			return fmt.Sprintf("git %s targeting the main checkout (%s) at %s is refused under the dispatcher", command, fence.MainRoot, resolved)
+		}
+	}
+	return ""
 }
 
 // fetchState is where the private copy of main stands.

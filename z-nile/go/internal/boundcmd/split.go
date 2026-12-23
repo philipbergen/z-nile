@@ -34,9 +34,64 @@ func indexFrom(s, needle string, i, otherwise int) int {
 // ended each command and each command's own text, quotes and all.
 type parts struct {
 	commands [][]string
+	cmdInner [][]string
+	inArith  []bool
 	inner    []string
 	ends     []string
 	texts    []string
+}
+
+// scanArith scans a balanced `(( ... ))` (openLen=2) or `$(( ... ))` (openLen=3) span starting at start.
+// It returns (end, true) only when depth drops from 2 to 1 with an immediately following `)` (never swallowing
+// nested subshells like `((cmd1); cmd2)` or `$((cmd1); cmd2)`), buffering inner `$(...)` and backtick substitutions
+// and committing them via addInner only when ok is true.
+func scanArith(text string, start, openLen int, addInner func(string)) (int, bool) {
+	n := len(text)
+	var pending []string
+	bufInner := func(s string) {
+		pending = append(pending, s)
+	}
+	depth, j := 2, start+openLen
+	for j <= n && depth > 0 {
+		if sub(text, j, j+2) == "$((" {
+			if end, ok := scanArith(text, j, 3, bufInner); ok {
+				j = end
+				continue
+			}
+			k := closing(text, j)
+			bufInner(sub(text, j+2, k-2))
+			j = k
+			continue
+		}
+		if sub(text, j, j+1) == "$(" {
+			k := closing(text, j)
+			bufInner(sub(text, j+2, k-2))
+			j = k
+			continue
+		}
+		switch text[j-1] {
+		case '`':
+			end := indexFrom(text, "`", j+1, n+1)
+			bufInner(sub(text, j+1, end-1))
+			j = end + 1
+			continue
+		case '(':
+			depth++
+		case ')':
+			if depth == 2 {
+				if j+1 <= n && text[j] == ')' {
+					for _, s := range pending {
+						addInner(s)
+					}
+					return j + 2, true
+				}
+				return start, false
+			}
+			depth--
+		}
+		j++
+	}
+	return start, false
 }
 
 // closing is the position after the `)` that closes the `$(` at i, or past the end.
@@ -59,8 +114,13 @@ func split(text string) parts {
 	var p parts
 	segStart := 1
 	var words []string
+	var curInner []string
 	var word strings.Builder
 	started := false
+	forArithDepth := 0
+	addInner := func(s string) {
+		curInner = append(curInner, s)
+	}
 	endWord := func() {
 		if started {
 			words = append(words, word.String())
@@ -72,10 +132,15 @@ func split(text string) parts {
 		endWord()
 		if len(words) > 0 {
 			p.commands = append(p.commands, words)
+			p.cmdInner = append(p.cmdInner, curInner)
+			p.inArith = append(p.inArith, forArithDepth > 0)
 			p.ends = append(p.ends, sep)
 			p.texts = append(p.texts, strings.TrimLeft(sub(text, segStart, at-1), " \t\n\r\v\f"))
+		} else if len(curInner) > 0 {
+			p.inner = append(p.inner, curInner...)
 		}
 		words = nil
+		curInner = nil
 		segStart = at + len(sep)
 	}
 	i, n := 1, len(text)
@@ -102,9 +167,19 @@ func split(text string) parts {
 				if d == `\` && i < n {
 					word.WriteString(sub(text, i+1, i+1))
 					i += 2
+				} else if sub(text, i, i+2) == "$((" {
+					if j, ok := scanArith(text, i, 3, addInner); ok {
+						word.WriteString(sub(text, i, j-1))
+						i = j
+					} else {
+						j := closing(text, i)
+						addInner(sub(text, i+2, j-2))
+						word.WriteString(sub(text, i, j-1))
+						i = j
+					}
 				} else if sub(text, i, i+1) == "$(" {
 					j := closing(text, i)
-					p.inner = append(p.inner, sub(text, i+2, j-2))
+					addInner(sub(text, i+2, j-2))
 					word.WriteString(sub(text, i, j-1))
 					i = j
 				} else {
@@ -117,15 +192,40 @@ func split(text string) parts {
 			word.WriteString(sub(text, i+1, i+1))
 			started = true
 			i += 2
+		case sub(text, i, i+2) == "$((":
+			if j, ok := scanArith(text, i, 3, addInner); ok {
+				word.WriteString(sub(text, i, j-1))
+				started = true
+				i = j
+			} else {
+				j := closing(text, i)
+				addInner(sub(text, i+2, j-2))
+				word.WriteString(sub(text, i, j-1))
+				started = true
+				i = j
+			}
+		case two == "((" && !started && (len(words) == 0 || isArithPrefix(words)):
+			if j, ok := scanArith(text, i, 2, addInner); ok {
+				word.WriteString(sub(text, i, j-1))
+				started = true
+				i = j
+			} else {
+				endCommand("(", i)
+				i++
+			}
+		case two == "((" && !started && len(words) > 0 && words[len(words)-1] == "for":
+			endCommand("((", i)
+			forArithDepth = 2
+			i += 2
 		case two == "$(":
 			j := closing(text, i)
-			p.inner = append(p.inner, sub(text, i+2, j-2))
+			addInner(sub(text, i+2, j-2))
 			word.WriteString(sub(text, i, j-1))
 			started = true
 			i = j
 		case c == "`":
 			end := indexFrom(text, "`", i+1, n+1)
-			p.inner = append(p.inner, sub(text, i+1, end-1))
+			addInner(sub(text, i+1, end-1))
 			word.WriteString(sub(text, i, end))
 			started = true
 			i = end + 1
@@ -141,6 +241,13 @@ func split(text string) parts {
 				segStart = i + 1
 			} else {
 				endCommand(sep, i)
+			}
+			if forArithDepth > 0 {
+				if c == "(" {
+					forArithDepth++
+				} else if c == ")" {
+					forArithDepth--
+				}
 			}
 			i += len(sep)
 		case c == " " || c == "\t":
@@ -181,12 +288,22 @@ var valueOpts = map[string]map[string]bool{
 	"timeout": setOf("-s", "-k", "--signal", "--kill-after"),
 	"sudo":    setOf("-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U"),
 	"nice":    setOf("-n"),
-	"env":     setOf("-u", "-C"),
+	"env":     setOf("-u", "-C", "--chdir"),
 	"xargs":   setOf("-n", "-I", "-P", "-L", "-d", "-s", "-E"),
 	"stdbuf":  setOf("-i", "-o", "-e"),
 }
 
 var keywords = setOf("do", "then", "else", "elif", "if", "while", "until", "!")
+
+// isArithPrefix reports whether every word preceding `((` is a shell keyword (excluding `for`, whose header `split` keeps split for `testdata/verdicts.json` and marks via `inArith`).
+func isArithPrefix(words []string) bool {
+	for _, w := range words {
+		if !keywords[w] {
+			return false
+		}
+	}
+	return true
+}
 
 var (
 	durationRe       = regexp.MustCompile(`^[0-9.]+[smhd]?$`)

@@ -61,6 +61,8 @@ func RunWith(ctx context.Context, env guardutil.Env, args []string, d Deps) int 
 		return 0
 	case "pre-bash":
 		return guardbash.Run(ctx, ensureCheckoutEnv(env), args[1:])
+	case "pre-edit":
+		return runPreEdit(ctx, ensureCheckoutEnv(env), args[1:], d)
 	case "post-edit":
 		return runPostEdit(ctx, env, args[1:], d)
 	case "post-steps":

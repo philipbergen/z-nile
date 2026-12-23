@@ -140,7 +140,7 @@ func TestPrompt(t *testing.T) {
 				"Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately.", "enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation",
 				"(including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks)"}, []string{"for R0010"}},
 		{"a run", with(func(in *PromptInput) { in.Step, in.PromptPath = "z-run", "/r/prompt.md" }), []string{"for R0010, headless", "`/r/prompt.md`"}, []string{"--path"}},
-		{"a run with no prompt path", with(func(in *PromptInput) { in.Step = "z-run" }), []string{"`./zn prompt R0010 --path`"}, nil},
+		{"a run with no prompt path", with(func(in *PromptInput) { in.Step = "z-run" }), []string{"`/s/prompt.md`"}, []string{"--path"}},
 		{"a design", with(func(in *PromptInput) { in.Step = "z-design" }), []string{"Read `s.md` and follow it for R0010."}, nil},
 		{"a first review", with(func(in *PromptInput) { in.Step, in.Round = review, 1 }), []string{"in design mode", "lessons --check-review /s/review.md"}, []string{"This is round"}},
 		{"a later review", with(func(in *PromptInput) { in.Step, in.Mode, in.Round = review, "final", 2 }),

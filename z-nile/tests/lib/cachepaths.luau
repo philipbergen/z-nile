@@ -134,6 +134,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["scripts/hooks/pre-bash.sh"] = {
 		['zn="$top/.cache/bin/zn"'] = "the checkout's compiled Go zn (c0611), checked with ! -L / -f / -x and only run; gobuild.sh builds it",
 	},
+	["scripts/hooks/pre-edit.sh"] = {
+		['zn="$top/.cache/bin/zn"'] = "the checkout's compiled Go zn (d0738), checked with ! -L / -f / -x and only run; gobuild.sh builds it",
+	},
 	["scripts/hooks/post-edit.sh"] = {
 		['zn="$top/.cache/bin/zn"'] = "the checkout's compiled Go zn (c0611), checked with ! -L / -f / -x and only run; gobuild.sh builds it",
 	},
@@ -214,6 +217,10 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/assets/extract.go"] = {
 		['return filepath.Join(h, ".cache"), nil'] = "the user's cache root ($HOME/.cache) a standalone zn extracts its app into, under private 0700 folders it checks for links and owners (G1)",
 	},
+	["z-nile/go/internal/boundcmd/mainfence.go"] = {
+		['cacheDir := strings.TrimRight(m, "/") + "/.cache"'] = "d0738: path comparison allowing writes under mainRoot/.cache; pure helper, writes nothing",
+		['return false, fmt.Sprintf("write to %s is inside the main checkout (%s) outside .cache/. Write inside your worktree%s, %s/.cache/, or $ZN_STAGE_DIR.", t, m, wtNote, m)'] = "d0738: refusal message naming allowed .cache/ root; writes nothing",
+	},
 	["z-nile/go/internal/cmd/approve/run.go"] = {
 		['func BaseDir(root string) string { return filepath.Join(root, ".cache", "approve") }'] = `f0423: the folder of the approval runs in the main checkout (ignored): a run folder under it is named only for a run id of the one shape, its files are {RENAMED}`,
 	},
@@ -264,6 +271,11 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/cmd/focus/focus.go"] = {
 		['cacheDir := filepath.Join(e.RepoRoot, ".cache")'] = `the folder itself (os.MkdirAll of an existing folder writes nothing); the focus file in it is {RENAMED}`,
+	},
+	["z-nile/go/internal/cmd/guardutil/mainfence.go"] = {
+		['if strings.HasSuffix(clean, "/.cache/dispatch") {'] = "d0738: suffix match deriving main checkout root from ZN_DISPATCH_HOME; writes nothing",
+		['return ResolveExistingPrefix(strings.TrimSuffix(clean, "/.cache/dispatch"))'] = "d0738: strips /.cache/dispatch suffix to resolve main checkout root; writes nothing",
+		['if idx := strings.Index(dd, "/.cache/dispatch/"); idx >= 0 {'] = "d0738: prefix match deriving main checkout root from ZN_DISPATCH_DIR; writes nothing",
 	},
 	["z-nile/go/internal/cmd/gostatus/load.go"] = {
 		['if name == ".cache" || name == ".git" || name == ".worktree" {'] = "skips .cache when walking the tree; writes nothing",

@@ -84,6 +84,7 @@ z-nile/go/internal/assets/extract.go
 z-nile/go/internal/boundcmd/boundcmd.go
 z-nile/go/internal/boundcmd/boundcmd_test.go
 z-nile/go/internal/boundcmd/hook.go
+z-nile/go/internal/boundcmd/mainfence.go
 z-nile/go/internal/boundcmd/markers.go
 z-nile/go/internal/boundcmd/split.go
 z-nile/go/internal/boundcmd/testdata/verdicts.json
@@ -250,6 +251,7 @@ z-nile/go/internal/cmd/guardutil/ids.go
 z-nile/go/internal/cmd/guardutil/layergit.go
 z-nile/go/internal/cmd/guardutil/layergit_risk_test.go
 z-nile/go/internal/cmd/guardutil/livebeat.go
+z-nile/go/internal/cmd/guardutil/mainfence.go
 z-nile/go/internal/cmd/guardutil/modelconsent.go
 z-nile/go/internal/cmd/guardutil/modelpreflight.go
 z-nile/go/internal/cmd/guardutil/models.go
@@ -272,6 +274,7 @@ z-nile/go/internal/cmd/hook/hook.go
 z-nile/go/internal/cmd/hook/hook_test.go
 z-nile/go/internal/cmd/hook/postedit.go
 z-nile/go/internal/cmd/hook/poststeps.go
+z-nile/go/internal/cmd/hook/preedit.go
 z-nile/go/internal/cmd/hook/sessionend.go
 z-nile/go/internal/cmd/idea/cmd.go
 z-nile/go/internal/cmd/idea/idea.go

@@ -1,0 +1,21 @@
+# Harvest: d0738
+
+- design-review-001 F1 (erred z-design): one-off: missed that `dispatch/step.go:environ()` omits `ZN_CHECKOUT` and `cmd/zn/main.go:runWrap` strips `ZN_LAUNCHER_TOP` when designing `wrap`'s outside-repo `mainRoot` fallback.
+- design-review-001 F2 (erred z-design): one-off: used a blanket `.cache`/`.worktree` prefix exemption and omitted `GIT_WORK_TREE`, `-c core.worktree`, `switch`, and `checkout-index` in the first draft (existing lesson `zz-arch/guards-decide-from-the-tools-resolution` is already filed under `zz-arch`).
+- design-review-001 F3 (erred z-design): one-off: placed redirect scanning outside `j.text`'s per-command loop and derived `inLinkedWorktree` from `cwd` alone instead of checking `ZN_CHECKOUT`/`ZN_LAUNCHER_TOP` too.
+- design-review-001 F4 (erred zz-test, upstream z-design): one-off: initial `acceptance/main_fence_test.go` dropped `ZN_LIVE=off`, kept host `HOME`/gitconfig, leaked built `zn` binaries, and used `ZN_CHECKOUT=mainDir` instead of `wtDir` (existing lesson `zz-execute/go-test-fixtures-isolate-git-and-the-session` is `when: build`).
+- design-review-001 F5 (erred z-design): one-off: omitted `cachepaths.luau` entries for new non-test Go `.cache` lines and syncing `gitx/native.go:readGit` with `z-nile/bin/git`'s `--work-tree` forwarding.
+- design-review-002 F1 (erred z-design): one-off: did not strip git-override env vars (`GIT_WORK_TREE`, `GIT_DIR`, etc.) inside `guardutil.ResolveGitTop` before calling `host.LocalGitPlaces` and `gitFn`.
+- design-review-002 F2 (erred zz-test, upstream z-design): one-off: placed the single-build helper inside `gotest`, which `ac.sh` executes in a command-substitution subshell where traps and parent variables do not persist (existing lesson `zz-test/check-scripts-copy-trees-outside-the-repo`).
+- review-001 F1 (erred z-design, upstream zz-review): one-off: placed `dirMain` ahead of session anchors (`ZN_STAGE_ROOT`, `ZN_DISPATCH_HOME`, `ZN_CHECKOUT`, `ZN_LAUNCHER_TOP`) in `ResolveSessionFence`.
+- review-001 F2 (erred zz-execute, upstream z-design): one-off: `ResolveExistingPrefix` returned the cleaned symlink path when `EvalSymlinks` failed on dangling symlinks instead of expanding via `os.Readlink` with a hop limit and failing closed.
+- review-001 F3 (erred zz-execute, upstream z-design): one-off: `(*judge).command` did not unwrap `./zn run [opts] -- <cmd>` for main-checkout-only fencing.
+- review-001 F4 (erred zz-execute, upstream z-design): one-off: `split` broke `(( ... ))` into fake commands and `ExtractOutputRedirects` scanned `>` inside `[[ ... ]]`, `(( ... ))`, and `$(( ... ))`.
+- review-001 F5 (erred zz-execute, upstream z-design): one-off: `(*judge).text` restored `j.dir` before evaluating `$(...)` and backtick substitutions.
+- review-001 F6 (erred zz-execute, upstream z-design): one-off: `z-nile/bin/git` probed `alias.$first` without propagating `-C` or `--git-dir` globals, missing repo-local aliases invoked from outside the repo.
+- final-review-001 F1 (erred zz-arch, upstream z-design): one-off: pre-cleaned `..` lexically before symlink expansion in `ResolveExistingPrefixStrict` and its callers, letting `<allowed>/sublink/../README.md` bypass the fence.
+- final-review-001 F2 (erred zz-execute): one-off: `split` only kept bare `(( ... ))` intact, still splitting `if (( ... ))` and `for (( ... ))` headers into fake redirect commands.
+- final-review-001 F3 (erred z-design, upstream zz-review): one-off: `z-nile/bin/git` invoked the `./zn` bash shim and `wrap.go` probed aliases/rev-parse on clean built-in fixture mutations, causing >5× dispatch slowdown and `trackerstate` 120s timeout.
+- final-review-001 F4 (erred zz-execute, upstream z-design): one-off: `extractEnvGitWorkTree` skipped `env -C` / `--chdir` without applying the directory override to `git` or `sh -c`.
+- review-002 F1 (erred zz-execute, upstream zz-review): one-off: `scanArith` and `skipArithSpan` consumed until `depth == 0` instead of requiring immediate `))` at `depth == 2`, swallowing nested subshells `((cmd1); cmd2)` and skipping backticks inside arithmetic.
+- review-002 F2 (erred zz-execute): one-off: `runInEnvScope` was applied only to `shells[name]` (not `zn run`, `caffeinate -t`, or `eval`) and fell back to `moved` on symlink resolution errors.

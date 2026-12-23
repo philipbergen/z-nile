@@ -2,6 +2,7 @@ package dispatch
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -81,7 +82,11 @@ func task(in PromptInput) string {
 	case in.Step == "z-run":
 		path := in.PromptPath
 		if path == "" {
-			path = fmt.Sprintf("./zn prompt %s --path", in.ID)
+			if in.StateDir != "" {
+				path = filepath.Join(in.StateDir, "prompt.md")
+			} else {
+				path = fmt.Sprintf("./zn prompt %s", in.ID)
+			}
 		}
 		return fmt.Sprintf("Read `%s` and follow it for %s: its input is the raft's prompt, `%s`; read the whole file first.", in.SkillPath, in.ID, path)
 	case in.Step == review && in.Mode == "final":

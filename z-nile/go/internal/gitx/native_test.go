@@ -473,7 +473,11 @@ func TestNativeSeesThroughTheGitWrapper(t *testing.T) {
 		env  []string
 		args []string
 	}{
-		"a -c pair, which the wrapper sends to zn wrap": {wrapped, append([]string{"-c", "user.name=x"}, q...)},
+		"a -c pair, which the wrapper sends to zn wrap":         {wrapped, append([]string{"-c", "user.name=x"}, q...)},
+		"switch, which the wrapper sends to zn wrap":            {wrapped, []string{"switch", "main"}},
+		"checkout-index, which the wrapper sends to zn wrap":    {wrapped, []string{"checkout-index", "-f", "a"}},
+		"--work-tree, which the wrapper sends to zn wrap":       {wrapped, append([]string{"--work-tree", dirs["main"]}, q...)},
+		"GIT_WORK_TREE set, which the wrapper sends to zn wrap": {append(append([]string{}, wrapped...), "GIT_WORK_TREE="+dirs["main"]), q},
 		"no ZN_REAL_GIT":                 {append(append([]string{}, env...), "PATH="+bin+":/usr/bin:/bin"), q},
 		"a ZN_REAL_GIT that is a script": {append(append([]string{}, env...), "PATH="+bin+":/usr/bin:/bin", "ZN_REAL_GIT="+filepath.Join(bin, "git")), q},
 	} {

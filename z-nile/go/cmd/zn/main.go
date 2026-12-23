@@ -620,9 +620,13 @@ func runBounded(args []string, d deps) int {
 // runWrap is `zn wrap -- git|gh`, the dispatch wrappers: it runs the real tool in the caller's folder, with no
 // repository of its own, so z-nile/bin/git never fails outside a repository.
 func runWrap(args []string, d deps) int {
+	env := d.env
+	if d.shimTop != "" {
+		env = withEnv(env, map[string]string{"ZN_LAUNCHER_TOP": d.shimTop})
+	}
 	return cmdwrap.Run(context.Background(), guardutil.Env{
 		RelCwd:     callerCwd(d),
-		Environ:    d.env,
+		Environ:    env,
 		Stdin:      d.stdin,
 		Stdout:     d.stdout,
 		Stderr:     d.stderr,
@@ -630,8 +634,8 @@ func runWrap(args []string, d deps) int {
 	}, args)
 }
 
-// runHook is `zn hook <pre-bash|post-edit|post-steps|session-end>`: runs in the caller's folder before the front door,
-// restoring ZN_LAUNCHER_TOP from d.shimTop so pre-bash and session-end see the checkout that launched the hook.
+// runHook is `zn hook <pre-bash|post-edit|post-steps|session-end>` (also routing pre-edit, keeping hookUsage pinned for c0611):
+// runs in the caller's folder before the front door, restoring ZN_LAUNCHER_TOP from d.shimTop so pre-bash, pre-edit and session-end see the checkout that launched the hook.
 func runHook(args []string, d deps) int {
 	env := d.env
 	if d.shimTop != "" {

@@ -9,6 +9,16 @@
       }
     ]
   },
+  "guard-edit": {
+    "PreToolUse": [
+      {
+        "matcher": "write_to_file|replace_file_content|multi_replace_file_content|edit_file|write_file",
+        "hooks": [
+          { "type": "command", "command": "../scripts/hooks/pre-edit.sh", "timeout": 10 }
+        ]
+      }
+    ]
+  },
   "post-edit-lint": {
     "PostToolUse": [
       {

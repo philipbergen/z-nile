@@ -1,0 +1,47 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 00:37	affected	0	0	test			172.831	33.071		172.831	tokens,ai
+2026-12-23 00:37	d0738: main checkout write fence	1628	11	build							tokens,wall,cpu,ai
+2026-12-23 00:40	static	0	0	test			104.229	11.530		104.229	tokens,ai
+2026-12-23 00:40	1 spec	0	0	test			2.925	2.117		2.925	tokens,ai
+2026-12-23 00:40	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 00:48	affected	0	0	test			247.212	11.302		247.212	tokens,ai
+2026-12-23 00:50	review-001	0	0	code-review	319928	gemini-4-neon-high	559.979	23.577	559.979		
+2026-12-23 00:50	d0738: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-23 00:54	d0738: fix review-001 F1-F6	638	55	code-review							tokens,wall,cpu,ai
+2026-12-23 00:54	d0738: harvest review-001 and update verification log	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 00:58	static	0	0	test			177.552	19.575		177.552	tokens,ai
+2026-12-23 00:58	1 spec	0	0	test			2.799	2.038		2.799	tokens,ai
+2026-12-23 00:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 00:58	d0738: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 01:03	affected	0	0	test			232.646	14.662		232.646	tokens,ai
+2026-12-23 01:03	R0406: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 01:03	R0406: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 01:07	1 run	0	0	other			0.997	0.331			tokens,ai
+2026-12-23 01:22	R0406: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-23 01:27	d0738: fix final-review-001 F1-F4	352	101	code-review							tokens,wall,cpu,ai
+2026-12-23 01:28	R0406: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 01:41	static	0	0	test			732.813	27.430		732.813	tokens,ai
+2026-12-23 01:41	1 spec	0	0	test			11.689	4.171		11.689	tokens,ai
+2026-12-23 01:41	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 01:42	R0406: trace-001 updated for final-review-001 fixes	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 02:04	affected	0	0	test			1100.855	28.329		1100.855	tokens,ai
+2026-12-23 01:46	5 runs	0	0	other			52.327	1.725			tokens,ai
+2026-12-23 02:05	R0406: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-23 02:09	affected	0	0	test			8.685	9.015		8.685	tokens,ai
+2026-12-23 02:13	review-002	0	0	code-review	288548	gemini-4-neon-high	365.417	26.258	365.417		
+2026-12-23 02:11	7 runs	0	0	other			2.588	1.447			tokens,ai
+2026-12-23 02:13	d0738: review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-23 02:14	d0738: fix review-002 F1-F2	132	27	code-review							tokens,wall,cpu,ai
+2026-12-23 02:15	d0738: harvest review-002 and update verification log	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 02:24	static	0	0	test			452.155	22.123		452.155	tokens,ai
+2026-12-23 02:24	1 spec	0	0	test			6.044	3.843		6.044	tokens,ai
+2026-12-23 02:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 02:24	d0738: refute-002	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 02:25	R0406: update trace-002 commit for b3ded721742a	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 02:33	affected	0	0	test			420.034	11.378		420.034	tokens,ai
+2026-12-23 02:37	affected	0	0	test			61.739	9.041		61.739	tokens,ai
+2026-12-23 02:42	affected	0	0	test			246.189	14.755		246.189	tokens,ai
+2026-12-23 02:42	affected	0	0	test			3.112	4.064		3.112	tokens,ai
+2026-12-23 02:42	affected	0	0	test			2.606	3.926		2.606	tokens,ai
+2026-12-23 02:44	affected	0	0	test			115.140	32.996		115.140	tokens,ai
+2026-12-23 02:45	R0406: bind d0738	2590	34	deliver	4542592	gemini-4-neon-xhigh					wall,cpu,ai
