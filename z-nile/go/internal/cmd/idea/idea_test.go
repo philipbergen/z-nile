@@ -799,3 +799,129 @@ esac
 		}
 	})
 }
+
+func TestIdeaRefusalAndSchemaFailureNoFallback(t *testing.T) {
+	t.Parallel()
+	const multi = `[dispatch]
+stall_seconds = 60
+tool_seconds = 60
+[rounds]
+idea = 1
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-6", effort = "medium" }
+[clis.agy]
+xlight = { model = "gemini-4-hydrogen-medium" }
+light = { model = "gemini-4-neon-medium" }
+[activities.idea]
+max_tokens = 1000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 1000
+all = "light"
+[activities.design]
+max_tokens = 1000
+all = "light"
+[activities.design-review]
+max_tokens = 1000
+all = "light"
+[activities.raft]
+max_tokens = 1000
+all = "light"
+[activities.raft-review]
+max_tokens = 1000
+all = "light"
+[activities.code]
+max_tokens = 1000
+all = "light"
+[activities.final-review]
+max_tokens = 1000
+all = "light"
+[activities.approve]
+max_tokens = 1000
+all = "light"
+`
+	for _, tc := range []struct {
+		name       string
+		script     string
+		wantCode   int
+		wantClaude int
+		wantOut    string
+	}{
+		{
+			name:       "refusal",
+			script:     "#!/bin/sh\n[ \"$1\" = models ] && { echo \"claude-haiku-5-5\"; exit 0; }\necho claude >> \"$CALLS\"\nprintf '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"stop_reason\":\"refusal\",\"result\":\"stopped\"}\\n'\n",
+			wantCode:   1,
+			wantClaude: 1,
+			wantOut:    "refusal",
+		},
+		{
+			name:       "persistent schema_enforcement_failed",
+			script:     "#!/bin/sh\n[ \"$1\" = models ] && { echo \"claude-haiku-5-5\"; exit 0; }\necho claude >> \"$CALLS\"\nprintf '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"stop_reason\":\"schema_enforcement_failed\",\"result\":\"bad\"}\\n'\n",
+			wantCode:   1,
+			wantClaude: 2,
+			wantOut:    "schema_enforcement_failed",
+		},
+		{
+			name: "schema_enforcement_failed then ok",
+			script: `#!/bin/sh
+[ "$1" = models ] && { echo "claude-haiku-5-5"; exit 0; }
+echo claude >> "$CALLS"
+n=$(grep -c '^claude$' "$CALLS")
+case "$*" in
+*"Challenge this idea"*)
+  printf '{"type":"result","subtype":"success","result":"## Findings\\nnone\\n\\n## Verdict\\napprove","usage":{"input_tokens":5,"output_tokens":2}}\n' ;;
+*)
+  if [ "$n" = "1" ]; then
+    printf '{"type":"result","subtype":"success","is_error":false,"stop_reason":"schema_enforcement_failed","result":"bad"}\n'
+  else
+    printf '{"type":"result","subtype":"success","result":"## Problem\\n- The gate is slow.\\n\\n## Solution\\n- Make the gate fast.\\n\\n## Non-goals\\nnone","usage":{"input_tokens":5,"output_tokens":2}}\n'
+  fi ;;
+esac
+`,
+			wantCode:   0,
+			wantClaude: 3, // 1 failed author + 1 ok author + 1 approve challenge
+			wantOut:    "verdict approve",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env, out, run := fixture(t)
+			if err := os.WriteFile(filepath.Join(env.RepoRoot, ".models.toml"), []byte(multi), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(env.RepoRoot, ".cache/bin/claude"), []byte(tc.script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			agyStub := "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-4-hydrogen-medium\\tH\\ngemini-4-neon-medium\\tN\\n'; exit 0; fi\necho agy >> \"$CALLS\"\nprintf '{\"type\":\"event\"}\\n'\n"
+			if err := os.WriteFile(filepath.Join(env.RepoRoot, ".cache/bin/agy"), []byte(agyStub), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if code := run("APPROVES=1"); code != tc.wantCode {
+				t.Fatalf("idea(%s) exit %d, want %d:\n%s", tc.name, code, tc.wantCode, out.String())
+			}
+			raw, err := os.ReadFile(filepath.Join(env.RepoRoot, "calls"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var claudeCalls, agyCalls int
+			for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+				switch line {
+				case "claude":
+					claudeCalls++
+				case "agy":
+					agyCalls++
+				}
+			}
+			if agyCalls != 0 {
+				t.Fatalf("idea(%s) fell back to agy (%d calls); calls:\n%s", tc.name, agyCalls, string(raw))
+			}
+			if claudeCalls != tc.wantClaude {
+				t.Fatalf("idea(%s) claude calls = %d, want %d", tc.name, claudeCalls, tc.wantClaude)
+			}
+			if !strings.Contains(out.String(), tc.wantOut) {
+				t.Fatalf("idea(%s) output missing %q:\n%s", tc.name, tc.wantOut, out.String())
+			}
+		})
+	}
+}

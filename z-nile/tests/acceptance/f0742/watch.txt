@@ -1,0 +1,11 @@
+.models.toml
+z-nile/go/internal/cmd/dispatch/run_test.go
+z-nile/go/internal/cmd/dispatch/step.go
+z-nile/go/internal/cmd/idea/idea_test.go
+z-nile/go/internal/modelstep/adapters.go
+z-nile/go/internal/modelstep/claude56.go
+z-nile/go/internal/modelstep/claude56_test.go
+z-nile/go/internal/modelstep/final.go
+z-nile/go/internal/modelstep/modelstep.go
+z-nile/go/internal/modelstep/runner.go
+z-nile/go/internal/setup/models.go

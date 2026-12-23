@@ -82,7 +82,7 @@ effort = "high"
 fallbacks = ["kimi", "grok", "agent"]
 
 [roles.implementation]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 cli = "claude"
 runtime = "claude-cli"
 rank = 3
@@ -115,7 +115,7 @@ effort = "high"
 # needs. This is an editable list, not a rule: change the aliases, or add a CLI, here or in a closer file.
 [clis.claude]
 xlight = { model = "claude-haiku-5-5", effort = "low" }
-light = { model = "claude-sonnet-5-5", effort = "medium" }
+light = { model = "claude-sonnet-5-6", effort = "medium" }
 heavy = { model = "claude-opus-5-5", effort = "high" }
 ultra = { model = "claude-fable-5-2", effort = "high", context = 1000000 }
 [clis.grok]
