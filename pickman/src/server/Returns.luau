@@ -1,7 +1,7 @@
 --!strict
--- Server adapter: at the end of a run, a player's request to leave becomes a teleport back to the lobby. It only
+-- Server adapter: at the end of a run, a player's request to leave becomes a teleport back to the portal. It only
 -- relays the request, the clock and the engine's answer to Travel; whether the run is over is Logic (through
--- `isOver`), and whether a request may go is Travel. The lobby's place id is configuration (an attribute the
+-- `isOver`), and whether a request may go is Travel. The portal's place id is configuration (an attribute the
 -- publisher sets), never something the client sends.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,10 +19,10 @@ function Returns.start(
 	onAdmit: ((fn: (Player) -> ()) -> ())?
 )
 	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
-	local toLobby = remotes:WaitForChild("ToLobby") :: RemoteEvent
-	local status = remotes:WaitForChild("LobbyStatus") :: RemoteEvent
+	local toPortal = remotes:WaitForChild("ToPortal") :: RemoteEvent
+	local status = remotes:WaitForChild("PortalStatus") :: RemoteEvent
 
-	local destination = Travel.destination(ServerScriptService:GetAttribute("LobbyPlaceId"))
+	local destination = Travel.destination(ServerScriptService:GetAttribute("PortalPlaceId"))
 	local travel = Travel.new()
 	local shown: { [Player]: string } = {}
 
@@ -43,7 +43,7 @@ function Returns.start(
 	end
 
 	-- only the sender, only once its run is over; anything the client sends is ignored
-	toLobby.OnServerEvent:Connect(function(player: Player)
+	toPortal.OnServerEvent:Connect(function(player: Player)
 		if admitted ~= nil and not admitted(player) then
 			return
 		end

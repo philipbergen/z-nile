@@ -1,0 +1,29 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 09:50	1 spec	0	0	test			1.658	1.462		1.658	tokens,ai
+2026-12-23 09:50	1 spec	0	0	test			1.934	1.703		1.934	tokens,ai
+2026-12-23 09:50	1 spec	0	0	test			4.699	3.188		4.699	tokens,ai
+2026-12-23 09:50	13 specs	0	0	test			4.665	2.791		4.665	tokens,ai
+2026-12-23 09:50	3 specs	0	0	test			1.980	1.550		1.980	tokens,ai
+2026-12-23 09:50	f0187: switch game-over and arrival return to PortalPlaceId/ToPortal/PortalStatus	29	29	build							tokens,wall,cpu,ai
+2026-12-23 09:50	1 spec	0	0	test			1.647	1.467		1.647	tokens,ai
+2026-12-23 09:50	1 spec	0	0	test			1.690	1.504		1.690	tokens,ai
+2026-12-23 09:50	1 spec	0	0	test			1.747	1.543		1.747	tokens,ai
+2026-12-23 09:50	13 specs	0	0	test			2.267	1.729		2.267	tokens,ai
+2026-12-23 09:50	3 specs	0	0	test			2.189	1.726		2.189	tokens,ai
+2026-12-23 09:50	static	0	0	test			3.529	5.635		3.529	tokens,ai
+2026-12-23 09:50	1 spec	0	0	test			3.009	2.971		3.009	tokens,ai
+2026-12-23 09:50	265 specs	0	0	test			9.547	1.965		9.547	tokens,ai
+2026-12-23 09:50	2 specs	0	0	test			1.686	1.425		1.686	tokens,ai
+2026-12-23 09:51	13 specs	0	0	test			2.121	1.609		2.121	tokens,ai
+2026-12-23 09:51	1 spec	0	0	test			1.560	1.392		1.560	tokens,ai
+2026-12-23 09:51	1 spec	0	0	test			1.565	1.413		1.565	tokens,ai
+2026-12-23 09:51	1 spec	0	0	test			1.584	1.413		1.584	tokens,ai
+2026-12-23 09:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=11184305 in=11067600 out=116705	0	0	build	11184305	gemini-helium-medium					wall,cpu,ai
+2026-12-23 09:57	affected	0	0	test			14.073	14.280		14.073	tokens,ai
+2026-12-23 10:03	1 spec	0	0	test			24.433	4.019		24.433	tokens,ai
+2026-12-23 10:03	1 spec	0	0	test			11.853	3.479		11.853	tokens,ai
+2026-12-23 10:03	1 spec	0	0	test			10.143	3.220		10.143	tokens,ai
+2026-12-23 10:03	13 specs	0	0	test			10.697	3.767		10.697	tokens,ai
+2026-12-23 10:03	3 specs	0	0	test			9.294	4.109		9.294	tokens,ai
+2026-12-23 10:05	R0441: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 10:07	R0441: bind f0187	29	29	deliver	11656191	gemini-helium-medium					wall,cpu,ai

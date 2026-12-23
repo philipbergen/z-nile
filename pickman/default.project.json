@@ -13,8 +13,8 @@
           "Ready": { "$className": "RemoteEvent" },
           "Intent": { "$className": "RemoteEvent" },
           "Snapshot": { "$className": "RemoteEvent" },
-          "ToLobby": { "$className": "RemoteEvent" },
-          "LobbyStatus": { "$className": "RemoteEvent" }
+          "ToPortal": { "$className": "RemoteEvent" },
+          "PortalStatus": { "$className": "RemoteEvent" }
         }
       },
       "Arcade": { "$path": "../arcade/src/shared" },
@@ -31,7 +31,7 @@
       }
     },
     "ServerScriptService": {
-      "$attributes": { "LobbyPlaceId": 0 },
+      "$attributes": { "PortalPlaceId": 0 },
       "Bootstrap": { "$path": "src/bootstrap/server" }
     },
     "StarterPlayer": {

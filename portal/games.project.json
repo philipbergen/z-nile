@@ -14,8 +14,8 @@
           "Ready": { "$className": "RemoteEvent" },
           "Intent": { "$className": "RemoteEvent" },
           "Snapshot": { "$className": "RemoteEvent" },
-          "ToLobby": { "$className": "RemoteEvent" },
-          "LobbyStatus": { "$className": "RemoteEvent" }
+          "ToPortal": { "$className": "RemoteEvent" },
+          "PortalStatus": { "$className": "RemoteEvent" }
         }
       },
       "Games": {
