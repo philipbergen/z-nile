@@ -56,3 +56,32 @@
 - `./zn run --time 30 -- time agy models`: hung printing `Fetching available models...` and hit the 30s wall-clock limit (exceeds `modelpreflight.go`'s 15s timeout).
 - `./zn dispatch zz-review R0439 --mode final --cli claude`: exited 1 — `claude` (`claude-opus-5-5-high`) hit `five_hour` quota (resets `2026-12-23 05:40:00 PST`), fallback `agent` (`gemini-4-neon`) failed preflight (`agent models could not be parsed (returned no models)`), fallback `kimi` (`kimi-code-k3.1-pro`) exited `failed` with 0 tokens (`See log: /Users/philipbergen/.kimi-code/logs/kimi-code.log`).
 - `./zn dispatch zz-review R0439 --mode final --cli grok --dry-run`: refused because `grok` does not define the `heavy` alias required for `final-review` on a `normal`-risk ticket.
+
+## 2026-12-23, f0601, step
+### Decided and why
+- Committed `final-review-001.md` and `trace-001.md` (`61aa4fb966`) as review round 1 (`Verdict: changes`, F1 high, F2–F4 medium).
+- Fixed F1–F3 test-first (watched all 3 new tests fail for the expected reasons before editing `pdi.go`), added `explainer.html` for F4 matching contract `eaf2e420ea2be4b2279adbca0460922bcacd4d194105e07e3fcf17e1d0003ec3`, wrote `final-refute-001.md` and `harvest.md`, re-finished `R0439/1/f0601` at `87d2d40c599752c8baf5792bd52ee76b9fd3109c`, and updated `trace-001.md` to match.
+- Did not self-review round 2 in this session; leaving round 2 of 2 for the clean reviewer.
+
+### Done and left
+- Done:
+  - F1 fixed: `runCheck` uses `git status --porcelain -z -uall` with `parsePorcelainZPaths`; tested by `TestCheckUncommittedNewPDIAndNestedUntracked`.
+  - F2 fixed: `runCheck` fails closed when `origin/main` is absent and `--base` is omitted; tested by `TestCheckFailsClosedWithoutOriginMain`.
+  - F3 fixed: shared `validateEntryIdentity` called by `locateEntry` and `runList`; tested by `TestCheckAndListRejectIdentityMismatch`.
+  - F4 fixed: `.trackers/z-nile/issues/active/f0601/explainer.html` passes `./zn explain f0601` (exit 0).
+  - `./zn check f0601` (`6/6 criteria passed`), `z-nile/check.sh --affected` (`GATE PASSED (affected)`, 311.6s), `./zn finish f0601` (1m6s, finish commit `87d2d40c5`), `./zn trace R0439 --check` (`ok: R0439`), `./zn promote-check R0439` (`promote-check OK`).
+- Left:
+  - Run final review round 2 of at most 2 (`final-review-002.md`) verifying F1–F4 answers in `final-refute-001.md`.
+  - Once approved, `./zn approve f0601` and `./zn done R0439`.
+
+### Key files
+- `z-nile/go/internal/cmd/pdi/pdi.go`, `z-nile/go/internal/cmd/pdi/pdi_test.go`
+- `.trackers/z-nile/issues/active/f0601/explainer.html`
+- `.trackers/z-nile/issues/active/f0601/f0601.md`
+- `.trackers/z-nile/rafts/active/R0439/final-review-001.md`
+- `.trackers/z-nile/rafts/active/R0439/final-refute-001.md`
+- `.trackers/z-nile/rafts/active/R0439/harvest.md`
+- `.trackers/z-nile/rafts/active/R0439/trace-001.md`
+
+### Tried and failed
+- none
