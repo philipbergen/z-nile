@@ -1,0 +1,16 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:17	1 spec	0	0	test			51.518	6.221		51.518	tokens,ai
+2026-12-23 01:18	1 spec	0	0	test			36.089	7.312		36.089	tokens,ai
+2026-12-23 01:19	d0632: strip HOME before SessionModel in canFor	27	1	build							tokens,wall,cpu,ai
+2026-12-23 01:20	1 spec	0	0	test			5.669	1.155		5.669	tokens,ai
+2026-12-23 04:02	1 spec	0	0	test			6.615	5.291		6.615	tokens,ai
+2026-12-23 04:02	d0632: watch file and verification log	1	0	build							tokens,wall,cpu,ai
+2026-12-23 04:02	1 spec	0	0	test			1.036	0.993		1.036	tokens,ai
+2026-12-23 04:11	static	0	0	test			532.181	12.950		532.181	tokens,ai
+2026-12-23 04:12	1 spec	0	0	test			12.000	5.567		12.000	tokens,ai
+2026-12-23 04:12	1 spec	0	0	test			2.350	1.255		2.350	tokens,ai
+2026-12-23 04:12	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 04:32	affected	0	0	test			1170.653	32.614		1170.653	tokens,ai
+2026-12-23 04:34	affected	0	0	test			14.994	10.402		14.994	tokens,ai
+2026-12-23 04:35	R0416: final-review-001	0	0	code-review		gemini-4-neon-low					tokens,wall,cpu,ai
+2026-12-23 04:36	d0632: open final-review-001 findings to the human	0	0	code-review							tokens,wall,cpu,ai

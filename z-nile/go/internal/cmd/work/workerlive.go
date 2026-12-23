@@ -91,7 +91,9 @@ func (w *worker) canFor(cliName string) (can []string, session, problem string) 
 	if layers == nil {
 		return nil, "", ""
 	}
-	session, problem, err := model.SessionModel(guardutil.EnvMap(w.env.Environ), layers, cliName)
+	env := guardutil.EnvMap(w.env.Environ)
+	delete(env, "HOME")
+	session, problem, err := model.SessionModel(env, layers, cliName)
 	if err != nil || problem != "" {
 		return nil, "", problem
 	}
