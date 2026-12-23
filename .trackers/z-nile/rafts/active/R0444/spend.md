@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0751 | defect |  | 504 | 7 | 0.0 | 1012422 |
 
-**Total:** +504 / -7 lines, 0.0 agent-minutes, 1012422 tokens over 11 records
-<!-- totals: added=504 removed=7 minutes=0.0 records=11 tokens=1012422 -->
+**Total:** +504 / -7 lines, 0.0 agent-minutes, 1012422 tokens over 15 records
+<!-- totals: added=504 removed=7 minutes=0.0 records=15 tokens=1012422 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
