@@ -105,6 +105,9 @@ for a in "$@"; do
   *) first=$a; break ;;
   esac
 done
+case "$first" in
+rm | mv | merge | rebase | cherry-pick | revert | commit | add | stage | am | update-index | read-tree | pull | stash | remote | config) wrap "$@" ;;
+esac
 if [[ -n $first ]]; then
   if ((${#cfg_args[@]} > 0)); then
     if "$real" "${cfg_args[@]}" config --get "alias.$first" >/dev/null 2>&1; then wrap "$@"; fi

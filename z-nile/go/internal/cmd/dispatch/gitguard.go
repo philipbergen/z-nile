@@ -413,12 +413,103 @@ func (d *dispatcher) snapshot() snapshot {
 	return snapshot{head: head, status: status, diff: diff}
 }
 
+// violationFiles returns violations.jsonl paths under stateDir up to depth 4, skipping gh/ and broker/.
+func violationFiles(stateDir string) []string {
+	if stateDir == "" {
+		return nil
+	}
+	var out []string
+	var walk func(dir string, depth int)
+	walk = func(dir string, depth int) {
+		p := filepath.Join(dir, dispatch.ViolationsFile)
+		if _, err := os.Lstat(p); err == nil {
+			out = append(out, p)
+		}
+		if depth >= 4 {
+			return
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return
+		}
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			name := e.Name()
+			if name == "gh" || name == "broker" {
+				continue
+			}
+			walk(filepath.Join(dir, name), depth+1)
+		}
+	}
+	walk(stateDir, 0)
+	return out
+}
+
+func clearViolations(stateDir string) {
+	for _, p := range violationFiles(stateDir) {
+		_ = os.Remove(p)
+	}
+}
+
+func collectViolations(stateDir string, since time.Time) ([]dispatch.Violation, error) {
+	var all []dispatch.Violation
+	for _, p := range violationFiles(stateDir) {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return nil, fmt.Errorf("read %s: %w", p, err)
+		}
+		vs, err := dispatch.ParseViolations(string(raw))
+		if err != nil {
+			return nil, fmt.Errorf("malformed %s: %w", p, err)
+		}
+		for _, v := range vs {
+			if v.When == "" {
+				return nil, fmt.Errorf("%s: missing violation timestamp", p)
+			}
+			ts, err := time.Parse(time.RFC3339Nano, v.When)
+			if err != nil {
+				return nil, fmt.Errorf("%s: invalid violation timestamp %q: %w", p, v.When, err)
+			}
+			if !since.IsZero() && ts.Before(since) {
+				continue
+			}
+			all = append(all, v)
+		}
+	}
+	return all, nil
+}
+
 // tripwire says what moved during a step that only the dispatcher may move: the main checkout's files, origin's
 // configuration, main itself, and the checkout's HEAD, which may only go forward along vetted main.
 func (d *dispatcher) tripwire(before snapshot) (vetResult, error) {
+	return d.tripwireState(before, "", time.Time{}, false)
+}
+
+func (d *dispatcher) tripwireState(before snapshot, stateDir string, since time.Time, writeJailed bool) (vetResult, error) {
+	if stateDir != "" {
+		vs, err := collectViolations(stateDir, since)
+		if err != nil {
+			return vetResult{Kind: vetTripwire, Detail: "could not read violation log: " + err.Error()}, nil
+		}
+		if len(vs) > 0 {
+			return vetResult{Kind: vetTripwire, Detail: "forbidden main-checkout write during the step: " + dispatch.FormatViolations(vs)}, nil
+		}
+	}
 	after := d.snapshot()
 	if after.status != before.status || after.diff != before.diff {
-		return vetResult{Kind: vetTripwire, Detail: "the main checkout changed during the step: " + after.status}, nil
+		if !writeJailed {
+			return vetResult{Kind: vetTripwire, Detail: "the main checkout changed during the step: " + after.status}, nil
+		}
+		msg := "dispatch: external main-checkout change observed during jailed step (not attributed to this step): " + after.status
+		d.warn("%s", msg)
+		if stateDir != "" {
+			appendLine(filepath.Join(stateDir, trailFile), msg)
+		}
 	}
 	if now := d.originConfig(); now != d.guard.config {
 		return vetResult{Kind: vetTripwire, Detail: "origin's configuration changed during the step (remote.origin.* or url.*): " + now}, nil

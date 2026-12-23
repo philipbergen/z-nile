@@ -518,6 +518,7 @@ z-nile/go/internal/dispatch/filing.go
 z-nile/go/internal/dispatch/prompt.go
 z-nile/go/internal/dispatch/report.go
 z-nile/go/internal/dispatch/steps.go
+z-nile/go/internal/dispatch/writejail.go
 z-nile/go/internal/dream/audit.go
 z-nile/go/internal/dream/dream.go
 z-nile/go/internal/dream/dream_test.go

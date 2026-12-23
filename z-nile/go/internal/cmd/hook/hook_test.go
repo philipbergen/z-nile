@@ -13,6 +13,7 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	cmdreap "znile/internal/cmd/reap"
+	"znile/internal/dispatch"
 	"znile/internal/gitx"
 )
 
@@ -830,5 +831,129 @@ func TestDefaultDepsResolvesToolsFromEnvPath(t *testing.T) {
 	}
 	if rb, err := os.ReadFile(relLog); err != nil || !strings.Contains(string(rb), "REL:c.luau") {
 		t.Fatalf("relative duplicate PATH stylua did not run: %v %q", err, string(rb))
+	}
+}
+
+func TestPostEditRecordsDispatchViolations(t *testing.T) {
+	t.Parallel()
+	root := realDir(t)
+	mainDir := filepath.Join(root, "main")
+	wtDir := filepath.Join(mainDir, ".worktree", "R0010")
+	stageDir := filepath.Join(mainDir, ".cache", "plumbing", "c0010")
+	dispatchDir := filepath.Join(mainDir, ".cache", "dispatch", "c0010")
+	homeCache := filepath.Join(mainDir, "z-nile", ".cache")
+	for _, d := range []string{filepath.Join(mainDir, "demo", "src"), wtDir, stageDir, dispatchDir, homeCache} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(mainDir, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, mainDir, "init", "-q", "-b", "main")
+	runGit(t, mainDir, "add", "-A")
+	runGit(t, mainDir, "commit", "-q", "-m", "seed")
+	runGit(t, mainDir, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+	symLink := filepath.Join(homeCache, "escape")
+	if err := os.Symlink(filepath.Join(mainDir, "demo", "src", "victim.txt"), symLink); err != nil {
+		t.Fatal(err)
+	}
+	symMain := filepath.Join(root, "sym-main")
+	if err := os.Symlink(mainDir, symMain); err != nil {
+		t.Fatal(err)
+	}
+	mainLuau := filepath.Join(mainDir, "demo", "src", "bad.luau")
+	if err := os.WriteFile(mainLuau, []byte("--!strict\nreturn 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	env := []string{
+		"PATH=" + cleanTestPath(),
+		"ZN_DISPATCH_HOME=" + filepath.Join(mainDir, ".cache", "dispatch"),
+		"ZN_DISPATCH_DIR=" + dispatchDir,
+		"ZN_STAGE_DIR=" + stageDir,
+	}
+	symEnv := []string{
+		"PATH=" + cleanTestPath(),
+		"ZN_DISPATCH_HOME=" + filepath.Join(symMain, ".cache", "dispatch"),
+		"ZN_DISPATCH_DIR=" + dispatchDir,
+		"ZN_STAGE_DIR=" + stageDir,
+	}
+	var lintCalled bool
+	deps := Deps{
+		Lint: func(_ context.Context, _ string, _ []string, _ string, _ ...string) (string, int, error) {
+			lintCalled = true
+			return "", 0, nil
+		},
+	}
+	callWith := func(callEnv []string, relCwd, payload string) int {
+		t.Helper()
+		return RunWith(context.Background(), guardutil.Env{
+			RelCwd:  relCwd,
+			Environ: callEnv,
+			Stdin:   strings.NewReader(payload),
+		}, []string{"post-edit"}, deps)
+	}
+	call := func(relCwd, payload string) int {
+		t.Helper()
+		return callWith(env, relCwd, payload)
+	}
+
+	// Allowed: .cache, registered home .cache, own worktree (with RepoRoot="" and RelCwd in subdir), own stage, and symlinked main alias for own worktree.
+	for _, payload := range []string{
+		`{"tool_input":{"file_path":"` + filepath.Join(mainDir, ".cache", "ok.txt") + `"}}`,
+		`{"tool_input":{"file_path":"` + filepath.Join(homeCache, "ok.txt") + `"}}`,
+		`{"tool_input":{"file_path":"` + filepath.Join(wtDir, "ok.txt") + `"}}`,
+		`{"tool_input":{"file_path":"` + filepath.Join(stageDir, "ok.txt") + `"}}`,
+		`{"hookEventName":"PostToolUse","cwd":"` + wtDir + `","toolCall":{"args":{"TargetFile":"ok.luau"}}}`,
+	} {
+		if code := call(filepath.Join(wtDir, "sub"), payload); code != 0 {
+			t.Fatalf("allowed payload exited %d: %s", code, payload)
+		}
+	}
+	if code := callWith(symEnv, filepath.Join(symMain, ".worktree", "R0010", "sub"), `{"tool_input":{"file_path":"`+filepath.Join(symMain, ".worktree", "R0010", "ok.txt")+`"}}`); code != 0 {
+		t.Fatalf("symlinked main own-worktree payload exited %d", code)
+	}
+	if _, err := os.Stat(filepath.Join(dispatchDir, dispatch.ViolationsFile)); !os.IsNotExist(err) {
+		t.Fatalf("allowed edit recorded violation: %v", err)
+	}
+
+	// Forbidden: non-.luau edit in main, relative edit in main, symlink escape via home .cache,
+	// sibling worktree edit, symlinked main alias targeting main, and .luau edit in main (lint still runs).
+	for _, tc := range []struct {
+		callEnv []string
+		relCwd  string
+		payload string
+	}{
+		{env, mainDir, `{"tool_input":{"file_path":"` + filepath.Join(mainDir, "demo", "src", "victim.txt") + `"}}`},
+		{env, filepath.Join(mainDir, "demo"), `{"tool_input":{"file_path":"src/rel.txt"}}`},
+		{env, wtDir, `{"tool_input":{"file_path":"` + symLink + `"}}`},
+		{env, wtDir, `{"tool_input":{"file_path":"` + filepath.Join(mainDir, ".worktree", "OTHER", "x.txt") + `"}}`},
+		{symEnv, wtDir, `{"tool_input":{"file_path":"` + filepath.Join(symMain, "demo", "src", "victim.txt") + `"}}`},
+		{env, wtDir, `{"tool_input":{"file_path":"` + mainLuau + `"}}`},
+	} {
+		if code := callWith(tc.callEnv, tc.relCwd, tc.payload); code != 0 {
+			t.Fatalf("forbidden payload exited %d (post-edit must not alter exit code): %s", code, tc.payload)
+		}
+	}
+	if !lintCalled {
+		t.Errorf("expected .luau lint to still run for forbidden main-checkout .luau edit")
+	}
+	raw, err := os.ReadFile(filepath.Join(dispatchDir, dispatch.ViolationsFile))
+	if err != nil {
+		t.Fatalf("read violations.jsonl: %v", err)
+	}
+	vs, err := dispatch.ParseViolations(string(raw))
+	if err != nil {
+		t.Fatalf("ParseViolations: %v", err)
+	}
+	if len(vs) != 6 {
+		t.Fatalf("got %d violations, want 6:\n%s", len(vs), string(raw))
+	}
+	for i, v := range vs {
+		if v.Source != "post-edit" {
+			t.Errorf("vs[%d].Source = %q, want post-edit", i, v.Source)
+		}
 	}
 }

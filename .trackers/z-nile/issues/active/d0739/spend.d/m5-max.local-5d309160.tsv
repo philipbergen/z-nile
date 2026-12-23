@@ -1,0 +1,41 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 02:54	affected	0	0	test			108.826	28.361		108.826	tokens,ai
+2026-12-23 02:54	2 runs	0	0	other			111.606	30.024			tokens,ai
+2026-12-23 02:54	d0739: Dispatch tripwire parallel isolation	1315	14	build							tokens,wall,cpu,ai
+2026-12-23 02:58	static	0	0	test			177.634	8.500		177.634	tokens,ai
+2026-12-23 02:58	1 spec	0	0	test			2.716	1.964		2.716	tokens,ai
+2026-12-23 02:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 03:05	affected	0	0	test			182.206	15.322		182.206	tokens,ai
+2026-12-23 03:07	review-001	0	0	code-review	284336	gemini-4-neon-high	455.801	34.339	455.801		
+2026-12-23 03:02	2 runs	0	0	other			0.442	0.269			tokens,ai
+2026-12-23 03:07	d0739: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-23 03:09	d0739: fix review-001 F1-F3	165	30	code-review							tokens,wall,cpu,ai
+2026-12-23 03:11	static	0	0	test			105.599	11.551		105.599	tokens,ai
+2026-12-23 03:11	1 spec	0	0	test			2.838	2.052		2.838	tokens,ai
+2026-12-23 03:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 03:12	d0739: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 03:16	affected	0	0	test			181.032	14.777		181.032	tokens,ai
+2026-12-23 03:16	R0424: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 03:16	R0424: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-23 03:23	affected	0	0	test			174.690	13.649		174.690	tokens,ai
+2026-12-23 03:23	2 runs	0	0	other			1.020	0.780			tokens,ai
+2026-12-23 03:26	R0424: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-23 03:26	1 run	0	0	other			3.430	0.044			tokens,ai
+2026-12-23 03:27	d0739: fix final-review-001 F1-F2	160	7	code-review							tokens,wall,cpu,ai
+2026-12-23 03:29	static	0	0	test			131.447	16.395		131.447	tokens,ai
+2026-12-23 03:29	1 spec	0	0	test			2.830	2.047		2.830	tokens,ai
+2026-12-23 03:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 03:30	R0424: final-refute-001, harvest, trace-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 03:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 03:37	affected	0	0	test			229.648	13.855		229.648	tokens,ai
+2026-12-23 03:37	review-002	0	0	code-review	403431	gemini-4-neon-high	354.089	22.401	354.089		
+2026-12-23 03:34	2 runs	0	0	other			1.059	0.668			tokens,ai
+2026-12-23 03:38	d0739: review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-23 03:38	1 run	0	0	other			2.370	0.044			tokens,ai
+2026-12-23 03:38	d0739: fix review-002 F1 (classify config --file/-f targets)	145	55	code-review							tokens,wall,cpu,ai
+2026-12-23 03:42	static	0	0	test			174.797	16.016		174.797	tokens,ai
+2026-12-23 03:42	1 run	0	0	other			3.943	0.052			tokens,ai
+2026-12-23 03:42	d0739: results.txt	0	0	code-review							tokens,wall,cpu,ai
+2026-12-23 03:43	static	0	0	test			64.821	8.560		64.821	tokens,ai
+2026-12-23 03:43	1 spec	0	0	test			2.768	2.003		2.768	tokens,ai
+2026-12-23 03:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
