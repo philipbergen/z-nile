@@ -1,0 +1,7 @@
+- design-review-001 F1 (erred zz-test, upstream z-design): one-off: forgot ac.sh exports PICKMAN_FENCE_REAL_GIT so eval --dry-run needs a stub claude binary under $ZN_ROOT/.cache/ and an explicit claude-sonnet-5-6-medium assertion.
+- design-review-001 F2 (erred z-design): one-off: FinalAnswer and claudeResult missed assistant-latched stop_reason, error events, and non-success result subtypes when trailing results were benign.
+- design-review-001 F3 (erred zz-test, upstream z-design): zz-test/pin-fail-safes-where-they-act
+- design-review-001 F4 (erred z-design): one-off: omitted OC3 for the captured live post-swap eval re-run and prematurely narrowed E6/step 7 to --trials 1.
+- design-review-001 F5 (erred zz-test, upstream z-design): one-off: put one-time exact f0742 delivery pins inside promoted acceptance specs instead of check.sh.
+- design-review-001 F6 (erred z-design): one-off: scoped dispatch schema_enforcement_failed retry to primary only instead of wrapping runOne for both primary and quota-fallback candidates.
+- design-review-002 F1 (erred zz-test, upstream zz-review): one-off: passed multi-line JSONL streams as a single argument to feedAll (which does not split on newlines) in ac4 and ac5; compile-only E5 missed the runtime parse failure.
