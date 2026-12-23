@@ -1,0 +1,36 @@
+# Review 001: R0421 (final mode)
+Inputs: `15ffdf955c1e87e4d8c849143299039a43eb39f4` (tip `2fe506fa94` with trace-001 skeleton), `git diff origin/main...HEAD`, `.trackers/z-nile/rafts/active/R0421/R0421.md`, `.trackers/z-nile/issues/active/f0731/f0731.md`, `.trackers/z-nile/issues/active/f0731/check.sh`, `.trackers/z-nile/issues/active/f0731/acceptance/*.go`, `.trackers/z-nile/issues/active/f0731/idea-review-001.md`, `.trackers/z-nile/issues/active/f0731/idea-refute-001.md`, `taste.md`, `z-nile/README.md` (`## Avoid / Tried & rejected`).
+
+### F1 [high] `viaTrain` passes stale `st.mergedOnto` as `landedBase`, attributing earlier train landings' changes to this raft
+Where: `z-nile/go/internal/cmd/done/done.go:1154`
+Evidence: On the `trainLanded` branch (`done.go:1150-1157`), `runDone` sets `landedBase = st.mergedOnto` and `landedSHA = out.spec`. When a raft is queued behind another raft on the merge train and `mergetrain.Replay` (`z-nile/go/internal/mergetrain/replay.go:39-50`) replays its bind cleanly onto the newer `origin/main` commit `base`, `Replay` constructs `spec` with parents `[base, meta.Parents[1]]` and sends `ActionVerify` without `ActionRebuild`. In that case `st.mergedOnto` still holds the older `origin/main` SHA from the initial `buildBind`, while `out.spec` is a merge commit whose first parent is the newer `base`. `RunObsolescenceSweep` then runs `git diff-tree -r --name-status -M --no-commit-id <st.mergedOnto> <out.spec>`, which includes every file deleted, renamed, added, or modified by every raft that landed between `st.mergedOnto` and `base`, and falsely flags backlog tickets with `deleted by <thisRaft> (<thisMember>)` in both stdout and this raft's PR description. `acceptance/done_test.go` sets `ZN_TRAIN=off`, so no test exercises the `viaTrain` base resolution.
+Critique: The merge train is the normal landing path, so any queued raft that replays cleanly onto an advanced `main` will emit false-positive obsolescence candidates belonging to an earlier raft. A tempting shortcut is to capture `base` in `trainHooks.verify` or pass `out.spec + "^1"` verbatim to `diff-tree`, which either depends on hook call ordering or passes a revspec instead of a resolved commit SHA.
+Consequences: Resolving `out.spec + "^1"` via `guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, out.spec+"^1")` (falling back to `st.mergedOnto` only if `SHAOf` returns `false`) always yields the exact `main` parent commit that `out.spec` merged onto—whether the train landed at position 0, replayed without rebuild, or rebuilt—and keeps `landedBase` a resolved commit SHA. Because `acceptance/done_test.go` is sequestered and runs with `ZN_TRAIN=off`, the regression test must live in editable `z-nile/go/internal/cmd/done/*_test.go` (e.g. a small helper or test exercising a replayed merge commit whose first parent `M1` advanced past an earlier `M0` with an unrelated deletion in `M0..M1`, verifying the sweep excludes `M0..M1`).
+Recommendation: In `z-nile/go/internal/cmd/done/done.go:1154` (on `case trainLanded:`), resolve `landedBase` from `out.spec + "^1"` using `guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, out.spec+"^1")` (falling back to `st.mergedOnto` only when `SHAOf` returns false), and add a parallel Go test in `z-nile/go/internal/cmd/done/` that builds a merge commit `spec` replayed onto `M1` (where `M0..M1` deleted an unrelated file) and proves `landedBase..out.spec` excludes `M0..M1`'s deletion.
+Erred: zz-execute
+Upstream: z-design
+
+### F2 [low] `UpdateObsolescencePR` drops the Go error when `gh pr edit` fails with empty output
+Where: `z-nile/go/internal/cmd/deliveryutil/obsolescence.go:199-201`
+Evidence: On `gh pr edit` failure, `UpdateObsolescencePR` prints `strings.TrimSpace(string(editOut))`, whereas the two earlier `gh` failure warnings (`lines 176, 186`) use `ghErrText(stderr, out, err)` to fall back to `err.Error()` when the command produced no stdout/stderr (for example, signal kill or context cancellation).
+Critique: If `gh pr edit` fails without writing to stdout/stderr, the warning ends with a trailing `: ` and hides the underlying error.
+Consequences: None; reusing `ghErrText(string(editOut), "", editErr)` keeps all three `gh` failure warnings consistent without changing behavior when output is present.
+Recommendation: Replace `strings.TrimSpace(string(editOut))` at `z-nile/go/internal/cmd/deliveryutil/obsolescence.go:200` with `ghErrText(string(editOut), "", editErr)`.
+Erred: zz-execute
+Upstream: none
+
+## Code and design checks summary
+- **Correctness**: `./zn check f0731` (5/5 PASS), `z-nile/check.sh --affected` (GATE PASSED), `go run ./cmd/sigguard`, `go vet`, and uncached `go test -count=1 ./internal/obsolescence ./internal/cmd/deliveryutil ./internal/cmd/done ./internal/modtest` all pass. `viaTrain` base bug caught in F1.
+- **Sequestration**: `git diff --find-renames=100% --name-status origin/main...HEAD -- ...` lists only `A .trackers/z-nile/issues/active/f0731/acceptance/watch.txt` (generated by `./zn finish`, per `zz-test`); `check.sh` and all 4 sequestered `acceptance/*.go` files are untouched.
+- **Weak tests**: Pure unit tests in `obsolescence_test.go` and acceptance tests in `acceptance/*.go` are parallel, deterministic, and include negative/boundary cases; missing `viaTrain` replay coverage is addressed in F1.
+- **Design adherence**: Implementation matches `f0731.md` Design; the one minor deviation (`treeFailed bool` fail-safe) is documented in `Verification log`.
+- **Architecture rules (`zz-arch`)**: `internal/obsolescence` is stdlib-only and pure; `deliveryutil/obsolescence.go` is a thin adapter reusing `trackerfmt.TouchedModules`, `deliveryutil.Owned`, `frontmatter.IDList`, and `cli.LenientFront`; exported symbols documented; `live-cli.watch.txt` updated.
+- **Performance**: 1 `git diff-tree`, at most 1 lazy `git ls-tree`, backlog-only folder scan, 0 `gh` calls when 0 candidates.
+- **Repository safety**: Read-only sweep; no guards touched; no signal/kill calls; `check.sh` runs Go tests in `.cache/` under `pickman_signal_jail`.
+- **Lessons / Ruling line / Bounded commands / Overrides / Mutants / Avoid list / Taste**: No matching lessons (`./zn lessons`); no ruling line added; no unbounded commands; `Overrides: none` verified (`c0614/done-pr-batch-go.spec.luau` satisfied, no `"pr", "view"` in `done.go`); `[gate] mutants = "suspended"` on `origin/main`; compliant with `z-nile/README.md` Avoid list and `taste.md`.
+- **Unreviewed design (`f0731`, `risk: normal`)**: Scope narrowing to landing-only occurred in `z-idea` (`idea-review-001.md` / `idea-refute-001.md` / commit `4b7db44b`) before `z-design`; Producer/Consumer/Lifecycle Matrix and stub-fixture sanity check (E3) are complete; `risk: normal` is appropriate (no `Level:` raise).
+
+## Judged criteria (final mode)
+none
+
+Verdict: changes

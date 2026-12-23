@@ -1,0 +1,5 @@
+z-nile/go/internal/cmd/deliveryutil/obsolescence.go
+z-nile/go/internal/cmd/done/done.go
+z-nile/go/internal/cmd/done/obsolescence_base_test.go
+z-nile/go/internal/obsolescence/obsolescence.go
+z-nile/go/internal/obsolescence/obsolescence_test.go
