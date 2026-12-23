@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:20	1 spec	0	0	test			31.153	6.088		31.153	tokens,ai
+2026-12-23 01:22	1 spec	0	0	test			105.734	5.434		105.734	tokens,ai
+2026-12-23 01:23	affected	0	0	test			80.584	45.493		80.584	tokens,ai
+2026-12-23 01:24	c0409: probe filesystem case sensitivity in c0246 paths AC5	13	1	build							tokens,wall,cpu,ai
+2026-12-23 04:02	1 spec	0	0	test			8.967	4.242		8.967	tokens,ai
+2026-12-23 04:02	1 spec	0	0	test			16.544	3.757		16.544	tokens,ai
+2026-12-23 04:03	1 spec	0	0	test			1.789	1.203		1.789	tokens,ai
+2026-12-23 04:06	affected	0	0	test			172.452	34.466		172.452	tokens,ai
+2026-12-23 04:07	static	0	0	test			23.518	15.320		23.518	tokens,ai
+2026-12-23 04:07	1 spec	0	0	test			12.140	5.739		12.140	tokens,ai
+2026-12-23 04:08	1 spec	0	0	test			11.450	5.620		11.450	tokens,ai
+2026-12-23 04:08	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
