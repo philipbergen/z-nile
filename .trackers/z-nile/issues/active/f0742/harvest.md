@@ -5,3 +5,6 @@
 - design-review-001 F5 (erred zz-test, upstream z-design): one-off: put one-time exact f0742 delivery pins inside promoted acceptance specs instead of check.sh.
 - design-review-001 F6 (erred z-design): one-off: scoped dispatch schema_enforcement_failed retry to primary only instead of wrapping runOne for both primary and quota-fallback candidates.
 - design-review-002 F1 (erred zz-test, upstream zz-review): one-off: passed multi-line JSONL streams as a single argument to feedAll (which does not split on newlines) in ac4 and ac5; compile-only E5 missed the runtime parse failure.
+- review-001 F1 (erred zz-execute): one-off: omitted permanent dispatch refusal and fallback schema-retry tests in run_test.go while relying on overlaid acceptance/ac6_dispatch_no_refusal_fallback_test.go.
+- review-001 F2 (erred zz-test): one-off: TestIdeaRefusalAndSchemaFailureNoFallback used single-CLI fixture so FallbackSpecsAt was always empty.
+- review-001 F3 (erred zz-test): one-off: modelstep/claude56_test.go omitted Drive retry/refusal, Finish stderr, and non-claude-cli env preservation cases, and had a misleading grok comment.

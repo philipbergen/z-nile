@@ -59,6 +59,7 @@ type Acc struct {
 	StreamTotalCostUSD float64            // largest explicit total_cost_usd/cost_usd seen in stream
 	UsageEvents        int                // monotonic counter for unnamed usage events
 	Quota              string             // why the CLI is out of quota, when it said so
+	StopReason         string             // latched Anthropic stop_reason ("refusal" or "schema_enforcement_failed")
 	ErrorText          string             // the CLI's own error report
 	HasError           bool               // an error was reported, with or without words
 	CLIText            string             // the last text the CLI itself printed, never the model's words
@@ -483,6 +484,22 @@ func claudeFeed(acc *Acc, line string) {
 		recordMessageCost(acc, id, snakeUsage(message["usage"]), message)
 		recordStreamTotal(acc, j)
 		acc.Note = noteFromMessage(message)
+		switch str(message["stop_reason"]) {
+		case OutcomeRefusal:
+			acc.StopReason = OutcomeRefusal
+			acc.HasError = true
+			if acc.ErrorText == "" || acc.ErrorText == "stop_reason: "+OutcomeSchemaEnforcementFailed {
+				acc.ErrorText = "stop_reason: " + OutcomeRefusal
+			}
+		case OutcomeSchemaEnforcementFailed:
+			if acc.StopReason != OutcomeRefusal {
+				acc.StopReason = OutcomeSchemaEnforcementFailed
+				acc.HasError = true
+				if acc.ErrorText == "" {
+					acc.ErrorText = "stop_reason: " + OutcomeSchemaEnforcementFailed
+				}
+			}
+		}
 		for _, raw := range list(message["content"]) {
 			block := obj(raw)
 			if call, ok := block["id"].(string); ok && block["type"] == "tool_use" {
@@ -509,6 +526,15 @@ func claudeFeed(acc *Acc, line string) {
 	case isNotice(j):
 		noteCLINotice(acc, j)
 	case isFailure(j):
+		if acc.StopReason == "" {
+			errText := firstWord("", j["error"], j["message"])
+			if IsSchemaEnforcementFailure(str(j["stop_reason"]), errText) {
+				acc.StopReason = OutcomeSchemaEnforcementFailed
+				acc.HasError = true
+				acc.ErrorText = errText
+				noteCLIText(acc, errText)
+			}
+		}
 	default:
 		markProgress(acc)
 	}
@@ -552,12 +578,43 @@ func claudeResult(acc *Acc, j object) {
 		setFinalCost(acc, acc.StreamTotalCostUSD)
 	}
 	subtype, hasSubtype := j["subtype"].(string)
-	if !isTrue(j["is_error"]) && (!hasSubtype || subtype == "success") {
+	sr := str(j["stop_reason"])
+	isErr := isTrue(j["is_error"]) || (hasSubtype && subtype != "success")
+	text := str(j["result"])
+	if sr == OutcomeRefusal || acc.StopReason == OutcomeRefusal {
+		acc.StopReason = OutcomeRefusal
+		acc.HasError = true
+		if (sr == OutcomeRefusal || isErr) && text != "" {
+			acc.ErrorText = text
+		} else if acc.ErrorText == "" || acc.ErrorText == "stop_reason: "+OutcomeSchemaEnforcementFailed {
+			acc.ErrorText = "stop_reason: " + OutcomeRefusal
+		}
+		noteCLIText(acc, acc.ErrorText)
+		return
+	}
+	if sr == OutcomeSchemaEnforcementFailed || acc.StopReason == OutcomeSchemaEnforcementFailed || (isErr && IsSchemaEnforcementFailure(sr, text)) {
+		acc.StopReason = OutcomeSchemaEnforcementFailed
+		acc.HasError = true
+		if (sr == OutcomeSchemaEnforcementFailed || isErr) && text != "" {
+			acc.ErrorText = text
+		} else if acc.ErrorText == "" {
+			switch {
+			case sr != "":
+				acc.ErrorText = "stop_reason: " + sr
+			case subtype != "":
+				acc.ErrorText = subtype
+			default:
+				acc.ErrorText = OutcomeSchemaEnforcementFailed
+			}
+		}
+		noteCLIText(acc, acc.ErrorText)
+		return
+	}
+	if !isErr {
 		markProgress(acc)
 		return
 	}
 	// an error result is the CLI's report, not the model's prose
-	text := str(j["result"])
 	if text == "" {
 		text = subtype
 	}
@@ -894,6 +951,23 @@ func lastLine(text string) string { return text[strings.LastIndexByte(text, '\n'
 // Finish is the outcome of a step that ended by itself: quota when the CLI said so, ok when it exited 0 with no error.
 // An exit 0 with no count is ok and unmeasured: a missing measurement is not a failed stage.
 func Finish(acc *Acc, exitOK bool, stderr, runtime string) (Outcome, string) {
+	if acc.StopReason == OutcomeRefusal {
+		detail := acc.ErrorText
+		if detail == "" {
+			detail = "stop_reason: " + OutcomeRefusal
+		}
+		return OutcomeRefusal, detail
+	}
+	if acc.StopReason == OutcomeSchemaEnforcementFailed {
+		detail := acc.ErrorText
+		if detail == "" {
+			detail = "stop_reason: " + OutcomeSchemaEnforcementFailed
+		}
+		return OutcomeSchemaEnforcementFailed, detail
+	}
+	if runtime == "claude-cli" && !exitOK && IsSchemaEnforcementFailure("", stderr) {
+		return OutcomeSchemaEnforcementFailed, lastLine(strings.TrimRight(stderr, " \t\n\v\f\r"))
+	}
 	if acc.Quota != "" {
 		return "quota", acc.Quota
 	}

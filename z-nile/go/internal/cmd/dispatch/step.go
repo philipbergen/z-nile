@@ -915,8 +915,24 @@ func (r *modelRun) start(prompt string) error {
 		}
 		return outcome, detail, nil
 	}
+	runWithSchemaRetry := func(spec guardutil.Spec, isFallback bool) (string, string, error) {
+		retries := 0
+		for {
+			outcome, detail, err := runOne(spec, isFallback)
+			if err != nil {
+				return "", "", err
+			}
+			if spec.Runtime != "claude-cli" || outcome != modelstep.OutcomeSchemaEnforcementFailed || retries >= modelstep.ClaudeSchemaRetryLimit {
+				return outcome, detail, nil
+			}
+			retries++
+			msg := fmt.Sprintf("dispatch: %s hit %s; retrying %s (%d/%d)", spec.CLI, modelstep.OutcomeSchemaEnforcementFailed, guardutil.SpecID(spec), retries, modelstep.ClaudeSchemaRetryLimit)
+			r.say("%s", msg)
+			appendLine(filepath.Join(r.stateDir, trailFile), msg)
+		}
+	}
 	primary := *r.pick.spec
-	primaryOutcome, primaryDetail, err := runOne(primary, false)
+	primaryOutcome, primaryDetail, err := runWithSchemaRetry(primary, false)
 	if err != nil {
 		return err
 	}
@@ -931,7 +947,7 @@ func (r *modelRun) start(prompt string) error {
 			msg := fmt.Sprintf("dispatch: %s hit quota; falling back to %s (%s, %s)", prevCLI, fb.CLI, fb.Runtime, guardutil.SpecID(fb))
 			r.say("%s", msg)
 			appendLine(filepath.Join(r.stateDir, trailFile), msg)
-			fbOutcome, _, err := runOne(fb, true)
+			fbOutcome, _, err := runWithSchemaRetry(fb, true)
 			if err != nil {
 				return err
 			}

@@ -351,11 +351,11 @@ func (r *reader) limit(elapsed time.Duration, stopFile string) (RunOutcome, stri
 		return "cap", fmt.Sprintf("passed max_minutes %s of wall time", word(float64(req.MaxSeconds)/60))
 	case acc.Live > req.Cap:
 		return "cap", fmt.Sprintf("passed max_tokens %d at %d tokens", req.Cap, acc.Live)
-	case acc.Quota != "":
+	case acc.StopReason == "" && acc.Quota != "":
 		return "quota", acc.Quota
-	case r.waiting != "" && r.waited >= seconds(quotaLimit):
+	case acc.StopReason == "" && r.waiting != "" && r.waited >= seconds(quotaLimit):
 		return "quota", fmt.Sprintf(`waited for quota ("%s") for %d s`, r.waiting, quotaLimit)
-	case r.quiet >= seconds(quietLimit) && r.waiting != "":
+	case acc.StopReason == "" && r.quiet >= seconds(quietLimit) && r.waiting != "":
 		// only what the CLI itself printed counts as a wait for quota, never the model's words
 		return "quota", fmt.Sprintf(`waited for quota ("%s") with no output for %d s`, r.waiting, quietLimit)
 	case r.quiet >= seconds(quietLimit):
@@ -436,7 +436,13 @@ func Run(ctx context.Context, req RunRequest) RunResult {
 		cmdArgs = append([]string{sandboxExec, "-p", req.SandboxProfile, "--", programPath}, req.Argv[1:]...)
 		writeJailed = true
 	}
-	cmd := &exec.Cmd{Path: cmdPath, Args: cmdArgs, Dir: req.Cwd, Env: append([]string{}, req.Env...), Stdin: stdin}
+	var env []string
+	if req.Adapter.Runtime == "claude-cli" {
+		env, _ = SanitizeClaudeEnv(req.Env)
+	} else {
+		env = append([]string{}, req.Env...)
+	}
+	cmd := &exec.Cmd{Path: cmdPath, Args: cmdArgs, Dir: req.Cwd, Env: env, Stdin: stdin}
 	chunks, stop := make(chan chunk), make(chan struct{})
 	defer close(stop)
 	closeOut, err := connect(cmd, chunks, stop)

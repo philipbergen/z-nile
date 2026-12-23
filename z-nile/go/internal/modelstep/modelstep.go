@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -150,10 +151,10 @@ func Drive(ctx context.Context, d DriveRequest) Driven {
 	if d.FilesOnly && !adapter.FilesOnly {
 		return one(Attempt{Outcome: "failed", Detail: fmt.Sprintf("the %s CLI cannot confine its tools to its folder", spec.CLI)}, "")
 	}
-	argv := adapter.Argv(Request{Prompt: d.Prompt, Model: spec.Model, Effort: spec.Effort, Cwd: d.Cwd, Session: NewSession(), FilesOnly: d.FilesOnly})
-	bin := ResolveBin(argv[0], d.Path)
+	probeArgv := adapter.Argv(Request{Prompt: d.Prompt, Model: spec.Model, Effort: spec.Effort, Cwd: d.Cwd, Session: NewSession(), FilesOnly: d.FilesOnly})
+	bin := ResolveBin(probeArgv[0], d.Path)
 	if bin == "" {
-		return one(Attempt{Outcome: "missing", Detail: fmt.Sprintf("%s is not installed (the %s CLI)", argv[0], spec.CLI)}, "")
+		return one(Attempt{Outcome: "missing", Detail: fmt.Sprintf("%s is not installed (the %s CLI)", probeArgv[0], spec.CLI)}, "")
 	}
 	if d.Guard != nil {
 		if why := d.Guard(bin); why != "" {
@@ -164,22 +165,38 @@ func Drive(ctx context.Context, d DriveRequest) Driven {
 	for name, value := range StepEnv[spec.Runtime] {
 		set[name] = value
 	}
-	// the resolved file runs under the CLI's own name: the session-end reaper knows a session's process by it
-	req := RunRequest{
-		Argv: argv, Program: bin, Cwd: d.Cwd, Env: WithEnv(d.Env, set), Adapter: adapter, Cap: spec.MaxTokens,
-		HardCapUSD: d.HardCapUSD, Pricing: d.Pricing,
-		StallSeconds: d.Settings.StallSeconds, ToolSeconds: d.Settings.ToolSeconds, StateDir: filepath.Join(d.StateDir, "1"),
+	env := WithEnv(d.Env, set)
+	maxAttempts := 1
+	if spec.Runtime == "claude-cli" {
+		maxAttempts += ClaudeSchemaRetryLimit
 	}
-	if adapter.CallCapped {
-		req.MaxCalls, req.MaxSeconds = spec.MaxCalls, spec.MaxMinutes*60
+	attempts := make([]Attempt, 0, maxAttempts)
+	var last Attempt
+	var lastText string
+	for attemptIdx := 1; attemptIdx <= maxAttempts; attemptIdx++ {
+		argv := adapter.Argv(Request{Prompt: d.Prompt, Model: spec.Model, Effort: spec.Effort, Cwd: d.Cwd, Session: NewSession(), FilesOnly: d.FilesOnly})
+		// the resolved file runs under the CLI's own name: the session-end reaper knows a session's process by it
+		req := RunRequest{
+			Argv: argv, Program: bin, Cwd: d.Cwd, Env: env, Adapter: adapter, Cap: spec.MaxTokens,
+			HardCapUSD: d.HardCapUSD, Pricing: d.Pricing,
+			StallSeconds: d.Settings.StallSeconds, ToolSeconds: d.Settings.ToolSeconds, StateDir: filepath.Join(d.StateDir, strconv.Itoa(attemptIdx)),
+		}
+		if adapter.CallCapped {
+			req.MaxCalls, req.MaxSeconds = spec.MaxCalls, spec.MaxMinutes*60
+		}
+		res, text := Launch(ctx, req)
+		a := Attempt{Spec: spec, Outcome: string(res.Outcome), Detail: res.Detail, Tokens: res.Tokens, CostUSD: res.CostUSD, Wall: res.Wall, CPU: res.CPU, Prose: text}
+		if a.Outcome == "ok" && d.Accept != nil && !d.Accept(text) {
+			a.Outcome, a.Detail = "failed", "the answer was not in the required shape"
+		}
+		if a.Outcome == "quota" {
+			a.Detail = fmt.Sprintf("%s is out of quota (%s)", spec.CLI, a.Detail)
+		}
+		attempts = append(attempts, a)
+		last, lastText = a, text
+		if spec.Runtime != "claude-cli" || a.Outcome != OutcomeSchemaEnforcementFailed || attemptIdx > ClaudeSchemaRetryLimit {
+			break
+		}
 	}
-	res, text := Launch(ctx, req)
-	a := Attempt{Outcome: string(res.Outcome), Detail: res.Detail, Tokens: res.Tokens, CostUSD: res.CostUSD, Wall: res.Wall, CPU: res.CPU}
-	if a.Outcome == "ok" && d.Accept != nil && !d.Accept(text) {
-		a.Outcome, a.Detail = "failed", "the answer was not in the required shape"
-	}
-	if a.Outcome == "quota" {
-		a.Detail = fmt.Sprintf("%s is out of quota (%s)", spec.CLI, a.Detail)
-	}
-	return one(a, text)
+	return Driven{Outcome: last.Outcome, Detail: last.Detail, Model: SpecID(spec), Prose: lastText, Attempts: attempts}
 }

@@ -656,6 +656,7 @@ z-nile/go/internal/mergetrain/train.go
 z-nile/go/internal/mergetrain/train_test.go
 z-nile/go/internal/mergetrain/types.go
 z-nile/go/internal/modelstep/adapters.go
+z-nile/go/internal/modelstep/claude56.go
 z-nile/go/internal/modelstep/filesonly_test.go
 z-nile/go/internal/modelstep/final.go
 z-nile/go/internal/modelstep/final_test.go

@@ -148,7 +148,7 @@ func scanOneCLI(ctx context.Context, name string, lookPath func(string) (string,
 func claudeCatalog() []ModelInfo {
 	bases := []struct{ id, label string }{
 		{"claude-haiku-5-5", "Claude Haiku 5.5"},
-		{"claude-sonnet-5-5", "Claude Sonnet 5.5"},
+		{"claude-sonnet-5-6", "Claude Sonnet 5.6"},
 		{"claude-opus-5-5", "Claude Opus 5.5"},
 		{"claude-fable-5-2", "Claude Fable 5.2"},
 	}
@@ -510,19 +510,19 @@ func PresetBindings(preset string) []ActivityBinding {
 		{Activity: "idea-challenge", Level: "all", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
 		{Activity: "design", Level: "easy", CLI: "claude", Model: "claude-haiku-5-5", Effort: "low"},
 		{Activity: "design-review", Level: "easy", CLI: "claude", Model: "claude-opus-5-5", Effort: "high"},
-		{Activity: "design", Level: "normal", CLI: "claude", Model: "claude-sonnet-5-5", Effort: "medium"},
+		{Activity: "design", Level: "normal", CLI: "claude", Model: "claude-sonnet-5-6", Effort: "medium"},
 		{Activity: "design-review", Level: "normal", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
 		{Activity: "design", Level: "risky", CLI: "claude", Model: "claude-opus-5-5", Effort: "high"},
 		{Activity: "design-review", Level: "risky", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
 		{Activity: "raft", Level: "easy", CLI: "claude", Model: "claude-haiku-5-5", Effort: "low"},
 		{Activity: "raft-review", Level: "easy", CLI: "claude", Model: "claude-opus-5-5", Effort: "high"},
-		{Activity: "raft", Level: "normal", CLI: "claude", Model: "claude-sonnet-5-5", Effort: "medium"},
+		{Activity: "raft", Level: "normal", CLI: "claude", Model: "claude-sonnet-5-6", Effort: "medium"},
 		{Activity: "raft-review", Level: "normal", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
 		{Activity: "raft", Level: "risky", CLI: "claude", Model: "claude-opus-5-5", Effort: "high"},
 		{Activity: "raft-review", Level: "risky", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
 		{Activity: "code", Level: "easy", CLI: "claude", Model: "claude-haiku-5-5", Effort: "low"},
 		{Activity: "final-review", Level: "easy", CLI: "claude", Model: "claude-opus-5-5", Effort: "high"},
-		{Activity: "code", Level: "normal", CLI: "claude", Model: "claude-sonnet-5-5", Effort: "medium"},
+		{Activity: "code", Level: "normal", CLI: "claude", Model: "claude-sonnet-5-6", Effort: "medium"},
 		{Activity: "final-review", Level: "normal", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
 		{Activity: "code", Level: "risky", CLI: "claude", Model: "claude-opus-5-5", Effort: "high"},
 		{Activity: "final-review", Level: "risky", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
@@ -545,7 +545,7 @@ heavy = { model = "gemini-4-argon-high" }
 	}
 	return `[clis.claude]
 xlight = { model = "claude-haiku-5-5", effort = "low" }
-light = { model = "claude-sonnet-5-5", effort = "medium" }
+light = { model = "claude-sonnet-5-6", effort = "medium" }
 heavy = { model = "claude-opus-5-5", effort = "high" }
 ultra = { model = "claude-fable-5-2", effort = "high", context = 1000000 }
 [clis.claude.review]

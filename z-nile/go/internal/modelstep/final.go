@@ -19,11 +19,12 @@ var ToolInputRuntimes = []string{"claude-cli", "cursor-cli", "agy", "grok-cli"}
 // FinalAnswer extracts the single final answer text from a CLI output stream without joining turns.
 func FinalAnswer(raw string) string {
 	var (
-		sawJSON    bool
-		lastResult string
-		lastTurn   string
-		grokText   strings.Builder
-		plain      []string
+		sawJSON      bool
+		failedResult bool
+		lastResult   string
+		lastTurn     string
+		grokText     strings.Builder
+		plain        []string
 	)
 	for _, line := range strings.Split(raw, "\n") {
 		trimmed := strings.TrimSpace(line)
@@ -35,6 +36,12 @@ func FinalAnswer(raw string) string {
 			continue
 		}
 		sawJSON = true
+		if isClaudeStopFailureLine(j) {
+			lastResult = ""
+			lastTurn = ""
+			failedResult = true
+			continue
+		}
 		if res := terminalResult(j); strings.TrimSpace(res) != "" {
 			lastResult = res
 			continue
@@ -57,6 +64,9 @@ func FinalAnswer(raw string) string {
 			lastTurn = turn
 		}
 	}
+	if failedResult {
+		return ""
+	}
 	if lastResult != "" {
 		return lastResult
 	}
@@ -69,11 +79,31 @@ func FinalAnswer(raw string) string {
 	return ""
 }
 
+func isClaudeStopFailureLine(j object) bool {
+	switch {
+	case j["type"] == "assistant":
+		sr := str(obj(j["message"])["stop_reason"])
+		return sr == OutcomeRefusal || sr == OutcomeSchemaEnforcementFailed
+	case j["type"] == "result":
+		sr := str(j["stop_reason"])
+		subtype, hasSubtype := j["subtype"].(string)
+		isErr := isTrue(j["is_error"]) || (hasSubtype && subtype != "success")
+		return sr == OutcomeRefusal || sr == OutcomeSchemaEnforcementFailed || (isErr && IsSchemaEnforcementFailure(sr, str(j["result"])))
+	case isFailure(j):
+		return IsSchemaEnforcementFailure(str(j["stop_reason"]), firstWord("", j["error"], j["message"]))
+	}
+	return false
+}
+
 func terminalResult(j object) string {
 	switch {
-	case j["type"] == "result" && !isTrue(j["is_error"]):
-		if s, ok := j["result"].(string); ok {
-			return s
+	case j["type"] == "result":
+		subtype, hasSubtype := j["subtype"].(string)
+		sr := str(j["stop_reason"])
+		if !isTrue(j["is_error"]) && (!hasSubtype || subtype == "success") && sr != OutcomeRefusal && sr != OutcomeSchemaEnforcementFailed {
+			if s, ok := j["result"].(string); ok {
+				return s
+			}
 		}
 	case j["event"] == "result":
 		r := obj(j["result"])

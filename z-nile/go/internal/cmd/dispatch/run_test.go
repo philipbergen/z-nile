@@ -1022,3 +1022,182 @@ func TestAwaitingStatusOutput(t *testing.T) {
 		t.Fatalf("ok status should not print extra status line, got %q", res.out)
 	}
 }
+
+func TestDispatchSchemaRetryThenQuotaHandsOff(t *testing.T) {
+	t.Parallel()
+	multi := `[dispatch]
+auto_merge = []
+stall_seconds = 120
+tool_seconds = 240
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-6", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "high" }
+[clis.agy]
+xlight = { model = "gemini-helium-low" }
+light = { model = "gemini-helium-medium" }
+heavy = { model = "gemini-helium-high" }
+ultra = { model = "gemini-helium-xhigh" }
+[activities.idea]
+max_tokens = 5000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 5000
+all = "light"
+[activities.design]
+max_tokens = 5000
+all = "heavy"
+[activities.design-review]
+max_tokens = 5000
+all = "heavy"
+[activities.raft]
+max_tokens = 5000
+all = "heavy"
+[activities.raft-review]
+max_tokens = 5000
+all = "heavy"
+[activities.code]
+max_tokens = 5000
+all = "light"
+[activities.final-review]
+max_tokens = 5000
+all = "heavy"
+[activities.approve]
+max_tokens = 5000
+all = "heavy"
+`
+	r := newRig(t, map[string]string{".models.toml": multi})
+	agyBin := filepath.Join(r.main, ".cache", "bin", "agy")
+	r.write(agyBin, "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-helium-low\\tL\\ngemini-helium-medium\\tM\\ngemini-helium-high\\tH\\ngemini-helium-xhigh\\tX\\n'; exit 0; fi\nexit 0\n")
+	if err := os.Chmod(agyBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var tried []string
+	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+		tried = append(tried, req.Argv[0])
+		switch len(tried) {
+		case 1:
+			return ended(modelstep.OutcomeSchemaEnforcementFailed, "bad schema", 10)
+		case 2:
+			return ended("quota", "rate limit", 12)
+		default:
+			return ended("ok", "done", 20)
+		}
+	}
+	r.expect(r.run("z-design", "c0010", "--cli", "claude"), 0, "ok")
+	if strings.Join(tried, ",") != "claude,claude,agy" {
+		t.Fatalf("schema->quota tried %v, want [claude claude agy]", tried)
+	}
+	if st := r.state("c0010"); st.Outcome != "ok" || st.CLI != "agy" || len(st.History) != 3 {
+		t.Fatalf("schema->quota state = %+v", st)
+	}
+}
+
+func TestDispatchRefusalAndSchemaRetryMatrix(t *testing.T) {
+	t.Parallel()
+	multi := `[dispatch]
+auto_merge = []
+stall_seconds = 120
+tool_seconds = 240
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-6", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "high" }
+[clis.agy]
+xlight = { model = "gemini-helium-low" }
+light = { model = "gemini-helium-medium" }
+heavy = { model = "gemini-helium-high" }
+ultra = { model = "gemini-helium-xhigh" }
+[clis.agent]
+xlight = { model = "grok-4.7" }
+light = { model = "gemini-helium" }
+heavy = { model = "gemini-4-neon" }
+ultra = { model = "gemini-4-carbon" }
+max_calls = 200
+max_minutes = 240
+[activities.idea]
+max_tokens = 5000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 5000
+all = "light"
+[activities.design]
+max_tokens = 5000
+all = "heavy"
+[activities.design-review]
+max_tokens = 5000
+all = "heavy"
+[activities.raft]
+max_tokens = 5000
+all = "heavy"
+[activities.raft-review]
+max_tokens = 5000
+all = "heavy"
+[activities.code]
+max_tokens = 5000
+all = "light"
+[activities.final-review]
+max_tokens = 5000
+all = "heavy"
+[activities.approve]
+max_tokens = 5000
+all = "heavy"
+`
+	installStubs := func(t *testing.T, r *rig) {
+		t.Helper()
+		agyBin := filepath.Join(r.main, ".cache", "bin", "agy")
+		r.write(agyBin, "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-helium-low\\tL\\ngemini-helium-medium\\tM\\ngemini-helium-high\\tH\\ngemini-helium-xhigh\\tX\\n'; exit 0; fi\nexit 0\n")
+		if err := os.Chmod(agyBin, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		agentBin := filepath.Join(r.main, ".cache", "bin", "agent")
+		r.write(agentBin, "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'grok-4.7 - G\\ngemini-helium - H\\ngemini-4-neon - N\\ngemini-4-carbon - C\\n'; exit 0; fi\nexit 0\n")
+		if err := os.Chmod(agentBin, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cases := []struct {
+		name        string
+		primaryCLI  string
+		outcomes    []modelstep.RunOutcome
+		wantCode    int
+		wantOutcome string
+		wantTried   string
+		wantFinal   string
+	}{
+		{"primary claude refusal stops immediately", "claude", []modelstep.RunOutcome{modelstep.OutcomeRefusal}, 1, modelstep.OutcomeRefusal, "claude", "claude"},
+		{"primary claude persistent schema caps at 2", "claude", []modelstep.RunOutcome{modelstep.OutcomeSchemaEnforcementFailed, modelstep.OutcomeSchemaEnforcementFailed, "ok"}, 1, modelstep.OutcomeSchemaEnforcementFailed, "claude,claude", "claude"},
+		{"primary claude schema retries to ok", "claude", []modelstep.RunOutcome{modelstep.OutcomeSchemaEnforcementFailed, "ok"}, 0, "ok", "claude,claude", "claude"},
+		{"fallback claude schema retries to ok", "agy", []modelstep.RunOutcome{"quota", modelstep.OutcomeSchemaEnforcementFailed, "ok"}, 0, "ok", "agy,claude,claude", "claude"},
+		{"fallback claude refusal stops before agent", "agy", []modelstep.RunOutcome{"quota", modelstep.OutcomeRefusal, "ok"}, 1, modelstep.OutcomeRefusal, "agy,claude", "claude"},
+		{"primary agy schema does not retry", "agy", []modelstep.RunOutcome{modelstep.OutcomeSchemaEnforcementFailed, "ok"}, 1, modelstep.OutcomeSchemaEnforcementFailed, "agy", "agy"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t, map[string]string{".models.toml": multi})
+			installStubs(t, r)
+			var tried []string
+			r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+				tried = append(tried, req.Argv[0])
+				idx := len(tried) - 1
+				if idx >= len(tc.outcomes) {
+					idx = len(tc.outcomes) - 1
+				}
+				return ended(tc.outcomes[idx], "detail", 10)
+			}
+			r.expect(r.run("z-design", "c0010", "--cli", tc.primaryCLI), tc.wantCode, tc.wantOutcome)
+			if got := strings.Join(tried, ","); got != tc.wantTried {
+				t.Fatalf("tried = %q, want %q", got, tc.wantTried)
+			}
+			st := r.state("c0010")
+			if st.Outcome != tc.wantOutcome || st.CLI != tc.wantFinal {
+				t.Fatalf("state = %+v, want outcome=%q cli=%q", st, tc.wantOutcome, tc.wantFinal)
+			}
+		})
+	}
+}
