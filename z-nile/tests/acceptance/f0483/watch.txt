@@ -292,6 +292,7 @@ z-nile/go/internal/cmd/land/land.go
 z-nile/go/internal/cmd/land/land_test.go
 z-nile/go/internal/cmd/land/scope.go
 z-nile/go/internal/cmd/land/staged.go
+z-nile/go/internal/cmd/land/staged_test.go
 z-nile/go/internal/cmd/land/watchkick.go
 z-nile/go/internal/cmd/leadfacts/leadfacts.go
 z-nile/go/internal/cmd/leadfacts/leadfacts_test.go
@@ -1119,6 +1120,7 @@ z-nile/tests/acceptance/d0739/parallel_isolation_test.go
 z-nile/tests/acceptance/d0740/fetch_head_race_test.go
 z-nile/tests/acceptance/d0748/readonly_config_test.go
 z-nile/tests/acceptance/d0749/signal_pool_test.go
+z-nile/tests/acceptance/d0752/staged_land_dispatch_test.go
 z-nile/tests/acceptance/f0339/docs_and_template_test.go
 z-nile/tests/acceptance/f0339/explain_approve_test.go
 z-nile/tests/acceptance/f0339/explainer_hygiene_test.go
