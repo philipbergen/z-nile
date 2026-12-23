@@ -10,6 +10,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/gitx"
+	"znile/internal/termstyle"
 )
 
 // Options configures working directory, environment, and output streams for query commands.
@@ -18,7 +19,18 @@ type Options struct {
 	Env         []string
 	Stdout      io.Writer
 	Stderr      io.Writer
+	StdoutIsTTY func() bool
+	ColorMode   string
 	ApplyRunner func(ctx context.Context, args []string) error
+}
+
+// TermProfile returns the detected terminal styling profile for o's stdout and environment.
+func (o Options) TermProfile() termstyle.Profile {
+	mode, err := termstyle.ParseColorMode(o.ColorMode)
+	if err != nil {
+		mode = termstyle.ColorNever
+	}
+	return termstyle.Detect(o.Stdout, o.Env, mode, o.StdoutIsTTY)
 }
 
 type cliFailError struct {

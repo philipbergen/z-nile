@@ -84,14 +84,16 @@ func dispatchWaveB2(args []string, d deps) (int, bool) {
 		}
 	}
 	gEnv := guardutil.Env{
-		RepoRoot:   dir,
-		RelCwd:     rel,
-		Environ:    env,
-		Stdin:      stdin,
-		Stdout:     stdout,
-		Stderr:     stderr,
-		AbsPaths:   cli.EnvLookup(env, "ZN_ABSOLUTE_PATHS") == "1",
-		StdinIsTTY: d.stdinIsTTY,
+		RepoRoot:    dir,
+		RelCwd:      rel,
+		Environ:     env,
+		Stdin:       stdin,
+		Stdout:      stdout,
+		Stderr:      stderr,
+		AbsPaths:    cli.EnvLookup(env, "ZN_ABSOLUTE_PATHS") == "1",
+		StdinIsTTY:  d.stdinIsTTY,
+		StdoutIsTTY: d.stdoutIsTTY,
+		ColorMode:   d.colorMode,
 	}
 	guardutil.BeatWorkerLive(ctx, gEnv)
 	return runWaveB2Cmd(ctx, name, rest, gEnv), true

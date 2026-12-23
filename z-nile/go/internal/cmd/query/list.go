@@ -21,6 +21,7 @@ import (
 	"znile/internal/live"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/termstyle"
 	"znile/internal/trackerindex"
 	"znile/internal/where"
 	"znile/internal/wire"
@@ -537,8 +538,11 @@ func runListWith(ctx context.Context, pos []string, flagOpts map[string][]string
 		}
 	}
 
-	if handled, herr := tryHotList(ctx, opts, reg, only, stateWord, tributary); handled {
-		return herr
+	p := opts.TermProfile()
+	if !p.Layout {
+		if handled, herr := tryHotList(ctx, opts, reg, only, stateWord, tributary); handled {
+			return herr
+		}
 	}
 
 	fullFound := ScanItems(opts.Dir, reg)
@@ -592,6 +596,17 @@ func runListWith(ctx context.Context, pos []string, flagOpts map[string][]string
 		}
 	}
 
+	type listRow struct {
+		project string
+		id      string
+		state   string
+		ftype   string
+		raft    string
+		title   string
+		suffix  string
+		docPath string
+	}
+	var styledRows []listRow
 	bw := bufio.NewWriter(opts.Stdout)
 	for _, kind := range []string{"raft", "issue"} {
 		for _, idx := range order {
@@ -663,6 +678,25 @@ func runListWith(ctx context.Context, pos []string, flagOpts map[string][]string
 				if state == "closed" {
 					suffix = fmt.Sprintf("  (won't do: %s)", strings.TrimSpace(wontDoVal))
 				}
+				if p.Layout {
+					proj := "default"
+					if top, _, ok := projects.RootOf(f.Path, reg.Roots()); ok {
+						if pr, ok := reg.ProjectOf(top); ok && pr.Name != "" {
+							proj = pr.Name
+						}
+					}
+					styledRows = append(styledRows, listRow{
+						project: proj,
+						id:      f.ID,
+						state:   state,
+						ftype:   ftype,
+						raft:    raftVal,
+						title:   label,
+						suffix:  suffix,
+						docPath: d.relDoc,
+					})
+					continue
+				}
 				writePadded(bw, f.ID, 6)
 				_ = bw.WriteByte(' ')
 				writePadded(bw, state, 8)
@@ -677,6 +711,64 @@ func runListWith(ctx context.Context, pos []string, flagOpts map[string][]string
 				}
 				_ = bw.WriteByte('\n')
 			}
+		}
+	}
+	if p.Layout {
+		cols := []termstyle.Column{
+			{Header: "ID", MinWidth: 5},
+			{Header: "STATE", MinWidth: 7},
+			{Header: "TYPE", MinWidth: 7},
+			{Header: "RAFT", MinWidth: 5},
+			{Header: "TITLE", MinWidth: 8, Flex: true},
+		}
+		byProj := make(map[string][]listRow)
+		projOrder := make([]string, 0)
+		for _, r := range styledRows {
+			if _, ok := byProj[r.project]; !ok {
+				projOrder = append(projOrder, r.project)
+			}
+			byProj[r.project] = append(byProj[r.project], r)
+		}
+		sort.Strings(projOrder)
+		for pi, proj := range projOrder {
+			if pi > 0 {
+				_ = bw.WriteByte('\n')
+			}
+			group := byProj[proj]
+			if len(projOrder) > 1 || !hasOnly {
+				plural := "items"
+				if len(group) == 1 {
+					plural = "item"
+				}
+				fmt.Fprintf(bw, "%s  %s\n", p.Accent(proj), p.Dim(fmt.Sprintf("%d %s", len(group), plural)))
+				fmt.Fprintln(bw, p.Rule(p.Width))
+			}
+			trows := make([][]string, 0, len(group))
+			for _, r := range group {
+				absDoc := filepath.Join(opts.Dir, filepath.FromSlash(r.docPath))
+				idCell := p.Hyperlink(termstyle.FileURL(absDoc), r.id)
+				raftCell := r.raft
+				if raftCell == "" {
+					raftCell = p.Dash()
+				}
+				titleCell := r.title
+				if r.suffix != "" {
+					titleCell += p.Dim(r.suffix)
+				}
+				trows = append(trows, []string{
+					idCell,
+					p.StateStyle(r.state),
+					p.TypeStyle(r.ftype),
+					raftCell,
+					titleCell,
+				})
+			}
+			_, _ = bw.WriteString(p.RenderTable(cols, trows))
+		}
+		if len(styledRows) > 0 {
+			fmt.Fprintln(bw, p.Dim(fmt.Sprintf("total %d items", len(styledRows))))
+		} else {
+			fmt.Fprintln(bw, p.Dim("no matching items"))
 		}
 	}
 	if err := bw.Flush(); err != nil {

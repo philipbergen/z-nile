@@ -835,6 +835,15 @@ z-nile/go/internal/store/tracker.go
 z-nile/go/internal/store/tracker_test.go
 z-nile/go/internal/taste/taste.go
 z-nile/go/internal/taste/taste_test.go
+z-nile/go/internal/termstyle/layout.go
+z-nile/go/internal/termstyle/linefilter.go
+z-nile/go/internal/termstyle/metrics.go
+z-nile/go/internal/termstyle/mode.go
+z-nile/go/internal/termstyle/palette.go
+z-nile/go/internal/termstyle/termstyle_test.go
+z-nile/go/internal/termstyle/tty_bsd.go
+z-nile/go/internal/termstyle/tty_linux.go
+z-nile/go/internal/termstyle/tty_other.go
 z-nile/go/internal/testpool/clone_darwin.go
 z-nile/go/internal/testpool/clone_other.go
 z-nile/go/internal/testpool/cpu_unix.go

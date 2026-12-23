@@ -138,8 +138,14 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 		if inp, okIn := proofcache.ComputePromoteInput(ctx, e.RepoRoot, e.Environ, raft.ID, string(raft.Kind), raft.Dir, mDirs, mIDs); okIn {
 			if key, okK := proofcache.PromoteCheckKey(inp); okK {
 				if _, hit := proofcache.ReadReceipt(pDir, key, proofcache.KindPromoteCheck); hit {
-					fmt.Fprintf(e.Stdout, "proof-cache: hit promote-check %s (%s)\n", raft.ID, key[:12])
-					fmt.Fprintln(e.Stdout, "promote-check OK")
+					tp := e.TermProfile()
+					if tp.Layout {
+						fmt.Fprintln(e.Stdout, tp.Dim(tp.Teal(fmt.Sprintf("proof-cache: hit promote-check %s (%s)", raft.ID, key[:12]))))
+						fmt.Fprintln(e.Stdout, tp.Bold(tp.Green("promote-check OK")))
+					} else {
+						fmt.Fprintf(e.Stdout, "proof-cache: hit promote-check %s (%s)\n", raft.ID, key[:12])
+						fmt.Fprintln(e.Stdout, "promote-check OK")
+					}
 					return nil
 				}
 				if hOut, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "-q", "HEAD"); hErr == nil && hCode == 0 {
@@ -150,7 +156,13 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 			}
 		}
 	}
-	fmt.Fprintf(e.Stdout, "=== %s: dry-run promotion of acceptance specs (type check + meta + spec-isolation)\n", raft.ID)
+	tp := e.TermProfile()
+	head := fmt.Sprintf("=== %s: dry-run promotion of acceptance specs (type check + meta + spec-isolation)", raft.ID)
+	if tp.Layout {
+		fmt.Fprintln(e.Stdout, tp.Accent(head))
+	} else {
+		fmt.Fprintln(e.Stdout, head)
+	}
 	items := members
 	if raft.Kind != store.KindRaft {
 		items, err = deliveryutil.PromotedItems(tracker, *raft)
@@ -159,7 +171,12 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 		}
 	}
 	copied, ok, checkErr := withPromotedCopies(ctx, e, tracker, *raft, items, func(runCtx context.Context, specs []string) (bool, error) {
-		fmt.Fprintf(e.Stdout, "copied %d acceptance specs\n", len(specs))
+		msg := fmt.Sprintf("copied %d acceptance specs", len(specs))
+		if tp.Layout {
+			fmt.Fprintln(e.Stdout, tp.Dim(tp.Teal(msg)))
+		} else {
+			fmt.Fprintln(e.Stdout, msg)
+		}
 		resOK, _, cerr := deliveryutil.PromotedChecksAll(runCtx, e, tracker, *raft, specs, false)
 		return resOK, cerr
 	})
@@ -182,7 +199,11 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 			})
 		}
 	}
-	fmt.Fprintln(e.Stdout, "promote-check OK")
+	if tp := e.TermProfile(); tp.Layout {
+		fmt.Fprintln(e.Stdout, tp.Bold(tp.Green("promote-check OK")))
+	} else {
+		fmt.Fprintln(e.Stdout, "promote-check OK")
+	}
 	return nil
 }
 

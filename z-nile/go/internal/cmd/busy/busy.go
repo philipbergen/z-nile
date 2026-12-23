@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/skills"
 	"znile/internal/gitx"
 	"znile/internal/projects"
+	"znile/internal/termstyle"
 )
 
 type freezeSpec struct {
@@ -405,11 +406,16 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		return fail("busy: cannot read origin/main (git fetch origin main)")
 	}
 
+	p := opts.TermProfile()
+	if p.Layout {
+		fmt.Fprintf(stdout, "%s %s\n", p.Accent("busy"), p.Dim("checking "+strings.Join(paths, ", ")))
+		fmt.Fprintln(stdout, p.Rule(p.Width))
+	}
 	freezes := freezesOn(ctx, dir, opts.Env, pos)
 	found := 0
 	seen := make(map[string]bool)
-	for _, p := range tree {
-		m := activeRaftRe.FindStringSubmatch(p)
+	for _, ep := range tree {
+		m := activeRaftRe.FindStringSubmatch(ep)
 		if m == nil {
 			continue
 		}
@@ -419,7 +425,7 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		}
 		seen[r] = true
 		docPrefix := ""
-		if dm := activeRaftDocRe.FindStringSubmatch(p); dm != nil {
+		if dm := activeRaftDocRe.FindStringSubmatch(ep); dm != nil {
 			docPrefix = dm[1]
 		}
 		txt, _, _, _ := cli.GitRun(ctx, dir, opts.Env, "show", fmt.Sprintf("refs/remotes/origin/main:%s/%s.md", docPrefix, r))
@@ -438,7 +444,11 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		if ownOf != "" {
 			fmt.Fprintf(stderr, "ignored for %s's freeze: raft %s (%s's own)\n", ownOf, r, ownOf)
 		} else {
-			fmt.Fprintf(stdout, "raft %s is active\n", r)
+			if p.Layout {
+				fmt.Fprintf(stdout, "%s  raft %s is active\n", p.StateStyle("ACTIVE"), p.Bold(r))
+			} else {
+				fmt.Fprintf(stdout, "raft %s is active\n", r)
+			}
 			found++
 		}
 	}
@@ -453,7 +463,11 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		if item != "" {
 			fmt.Fprintf(stderr, "ignored for %s's freeze: %s (%s)\n", item, short, why)
 		} else {
-			fmt.Fprintf(stdout, "branch %s changes %s\n", short, strings.Join(paths, ", "))
+			if p.Layout {
+				fmt.Fprintf(stdout, "%s  branch %s %s\n", p.Amber("BRANCH"), p.Bold(short), p.Dim("changes "+strings.Join(paths, ", ")))
+			} else {
+				fmt.Fprintf(stdout, "branch %s changes %s\n", short, strings.Join(paths, ", "))
+			}
 			found++
 		}
 	}
@@ -476,11 +490,26 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		if item != "" {
 			fmt.Fprintf(stderr, "ignored for %s's freeze: worktree %s on %s (%s)\n", item, wt, on, why)
 		} else {
-			fmt.Fprintf(stdout, "worktree %s has uncommitted changes under %s\n", wt, strings.Join(paths, ", "))
+			if p.Layout {
+				fmt.Fprintf(stdout, "%s  worktree %s %s\n", p.Teal("WORKTREE"), p.Hyperlink(termstyle.FileURL(wt), wt), p.Dim("uncommitted changes under "+strings.Join(paths, ", ")))
+			} else {
+				fmt.Fprintf(stdout, "worktree %s has uncommitted changes under %s\n", wt, strings.Join(paths, ", "))
+			}
 			found++
 		}
 	}
 
+	if p.Layout {
+		if found > 0 {
+			plural := "blockers"
+			if found == 1 {
+				plural = "blocker"
+			}
+			fmt.Fprintf(stdout, "%s %s\n", p.Bold("busy:"), p.Amber(fmt.Sprintf("%d %s", found, plural)))
+		} else {
+			fmt.Fprintln(stdout, p.Green("clean"))
+		}
+	}
 	if found > 0 {
 		return 1
 	}

@@ -2,6 +2,7 @@
 package metrics
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"math"
@@ -33,8 +34,20 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
 	defer endSession()
 	e := env.Normalized()
+	tp := e.TermProfile()
+	dst := e.Stdout
+	var buf bytes.Buffer
+	if tp.Layout {
+		e.Stdout = &buf
+	}
 	if err := run(ctx, e, args); err != nil {
+		if tp.Layout && buf.Len() > 0 {
+			fmt.Fprint(dst, tp.StyleMetrics(buf.String()))
+		}
 		return stateutil.WriteErr(e.Stderr, "metrics", err)
+	}
+	if tp.Layout && buf.Len() > 0 {
+		fmt.Fprint(dst, tp.StyleMetrics(buf.String()))
 	}
 	return 0
 }

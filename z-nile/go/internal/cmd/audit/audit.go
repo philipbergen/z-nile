@@ -17,6 +17,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/termstyle"
 	"znile/internal/trackerfmt"
 )
 
@@ -927,15 +928,49 @@ func Run(ctx context.Context, _ []string, _ map[string][]string, opts query.Opti
 	problems := RunAudit(ctx, dir, opts.Env)
 	problems = append(problems, RunTributaries(dir)...)
 	absPaths := cli.EnvLookup(opts.Env, "ZN_ABSOLUTE_PATHS") == "1"
+	tp := opts.TermProfile()
 	for i := range problems {
 		p := problems[i]
 		if absPaths {
 			p.Path = cli.CallerPath(dir, opts.Env, p.Path)
 		}
+		if tp.Layout {
+			badge := tp.Amber("WARN")
+			if p.Level == "error" {
+				badge = tp.BrightRed("ERROR")
+			}
+			absPath := p.Path
+			if !filepath.IsAbs(absPath) {
+				absPath = filepath.Join(dir, filepath.FromSlash(p.Path))
+			}
+			fmt.Fprintf(stdout, "%s  %s  %s: %s\n", badge, tp.Dim(p.Code), tp.Hyperlink(termstyle.FileURL(absPath), p.Path), p.Message)
+			continue
+		}
 		fmt.Fprintln(stdout, Format(p))
 	}
 	errs := CountErrors(problems)
-	fmt.Fprintf(stdout, "audit: %d errors, %d warnings\n", errs, len(problems)-errs)
+	warns := len(problems) - errs
+	if tp.Layout {
+		errTxt := fmt.Sprintf("%d errors", errs)
+		if errs > 0 {
+			errTxt = tp.BrightRed(errTxt)
+		} else {
+			errTxt = tp.Green(errTxt)
+		}
+		warnTxt := fmt.Sprintf("%d warnings", warns)
+		if warns > 0 {
+			warnTxt = tp.Amber(warnTxt)
+		} else {
+			warnTxt = tp.Dim(warnTxt)
+		}
+		okBar := tp.Bar(1, 1, 8)
+		if errs > 0 {
+			okBar = tp.Bar(0, 1, 8)
+		}
+		fmt.Fprintf(stdout, "%s %s, %s  %s\n", tp.Bold("audit:"), errTxt, warnTxt, okBar)
+	} else {
+		fmt.Fprintf(stdout, "audit: %d errors, %d warnings\n", errs, warns)
+	}
 	if errs > 0 {
 		return 1
 	}

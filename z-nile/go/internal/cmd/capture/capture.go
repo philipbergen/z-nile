@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -12,6 +13,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/gitx"
+	"znile/internal/termstyle"
 )
 
 var captureIDRe = regexp.MustCompile(`^[fdcR]\d{4}$`)
@@ -76,7 +78,56 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 	for _, note := range notes {
 		fmt.Fprintf(&marks, " (history before %s not followed: it changed %s)", note.SHA, note.File)
 	}
-	fmt.Fprintf(stdout, "capture %s %s %s%s\n", found.SHA, found.Path, found.Subject, marks.String())
-	fmt.Fprint(stdout, shown)
+	p := opts.TermProfile()
+	if !p.Layout {
+		fmt.Fprintf(stdout, "capture %s %s %s%s\n", found.SHA, found.Path, found.Subject, marks.String())
+		fmt.Fprint(stdout, shown)
+		return 0
+	}
+	absDoc := filepath.Join(dir, filepath.FromSlash(found.Path))
+	linkedPath := p.Hyperlink(termstyle.FileURL(absDoc), found.Path)
+	markStr := marks.String()
+	if markStr != "" {
+		markStr = p.Amber(markStr)
+	}
+	subject := found.Subject
+	if p.Hyperlinks {
+		if remoteOut, _, rcode, rerr := cli.GitRun(ctx, dir, opts.Env, "remote", "get-url", "origin"); rerr == nil && rcode == 0 {
+			subject = p.LinkPRs(subject, strings.TrimSpace(remoteOut))
+		}
+	}
+	fmt.Fprintf(stdout, "%s %s %s %s%s\n", p.Accent("capture "+id), p.Dim(found.SHA), linkedPath, p.Dim(subject), markStr)
+	fmt.Fprintln(stdout, p.Rule(p.Width))
+	fmt.Fprint(stdout, styleCaptureDoc(p, shown))
 	return 0
+}
+
+func styleCaptureDoc(p termstyle.Profile, doc string) string {
+	lines := strings.Split(doc, "\n")
+	inFM := false
+	var out strings.Builder
+	for i, line := range lines {
+		switch {
+		case i == 0 && line == "---":
+			inFM = true
+			out.WriteString(p.Dim(line))
+		case inFM && line == "---":
+			inFM = false
+			out.WriteString(p.Dim(line))
+		case inFM:
+			if k, v, ok := strings.Cut(line, ":"); ok {
+				out.WriteString(p.Teal(k+":") + v)
+			} else {
+				out.WriteString(line)
+			}
+		case strings.HasPrefix(line, "#"):
+			out.WriteString(p.Accent(line))
+		default:
+			out.WriteString(line)
+		}
+		if i < len(lines)-1 {
+			out.WriteByte('\n')
+		}
+	}
+	return out.String()
 }
