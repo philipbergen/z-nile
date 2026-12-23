@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0498 | defect |  | 631 | 4 | 0.0 | 578980 |
 
-**Total:** +631 / -4 lines, 0.0 agent-minutes, 578980 tokens over 7 records
-<!-- totals: added=631 removed=4 minutes=0.0 records=7 tokens=578980 -->
+**Total:** +631 / -4 lines, 0.0 agent-minutes, 578980 tokens over 10 records
+<!-- totals: added=631 removed=4 minutes=0.0 records=10 tokens=578980 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
