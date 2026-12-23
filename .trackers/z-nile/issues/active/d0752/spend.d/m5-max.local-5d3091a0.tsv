@@ -1,0 +1,6 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 12:12	affected	0	0	test			116.386	37.536		116.386	tokens,ai
+2026-12-23 12:12	d0752: skip PullMain in staged land under dispatch	158	2	build							tokens,wall,cpu,ai
+2026-12-23 12:13	static	0	0	test			23.290	9.857		23.290	tokens,ai
+2026-12-23 12:13	1 spec	0	0	test			3.361	2.501		3.361	tokens,ai
+2026-12-23 12:13	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
