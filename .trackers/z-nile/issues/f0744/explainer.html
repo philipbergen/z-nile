@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="a6723b0ce091da301856c4f2954ea78a161d8a4b5d55392bd49571643d8c8650">
+<title>f0744: Didactic decision walkthroughs</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0744: Didactic decision walkthroughs on idea, design, and implementation</h1>
+  <p>Adds a structured, append-only <code>decisions.md</code> sibling artifact and <code>./zn decision</code> CLI so reviewers see every non-boilerplate choice, guess, and assumption with pros, cons, and alternatives across all three stages.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Previously, <code>guesses.md</code> captured only design/raft/build guesses without structured pros/cons or idea/implementation walkthroughs. <code>f0744</code> adds an append-only <code>decisions.md</code> file beside each issue document, managed by <code>./zn decision add|none|show|check</code> (with Markdown and typed JSON output), while leaving <code>guesses.md</code>, <code>approval.md</code> contract hashing, Choice prompts, and <code>explainer.html</code> completely intact.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="40" y="50" width="220" height="60" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="150" y="85" text-anchor="middle" font-size="14" fill="#1f2328">Prose scattered / guesses.md only</text>
+    <rect x="340" y="50" width="260" height="60" rx="8" fill="#fbe9e7" stroke="#b54708"/>
+    <text x="470" y="85" text-anchor="middle" font-size="14" fill="#2c2723">No structured idea/impl walkthrough</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/decisions/decisions.go</code> &amp; <code>z-nile/go/internal/decisions/decisions_test.go</code>: pure Go parser, renderer, sentinel validator, and append-only verifier for <code>decisions.md</code>.</li>
+    <li><code>z-nile/go/internal/cmd/decision/decision.go</code> &amp; <code>z-nile/go/internal/cmd/decision/decision_test.go</code>: native CLI adapter for <code>add</code>, <code>none</code>, <code>show</code> (including <code>--json</code>), and <code>check</code>.</li>
+    <li><code>z-nile/go/cmd/zn/commands.go</code>, <code>z-nile/go/cmd/zn/commands_test.go</code>, <code>z-nile/go/cmd/zn/wave_b.go</code>, <code>z-nile/go/cmd/zn/main.go</code>: wire <code>decision</code> into native command dispatch and usage.</li>
+    <li><code>z-nile/go/internal/cmd/land/scope.go</code> &amp; <code>z-nile/go/internal/cmd/land/land_test.go</code>: allow append-only <code>decisions.md</code> in capture scope while refusing rewrites or malformed files.</li>
+    <li><code>z-nile/go/internal/cmd/guardutil/layergit.go</code>, <code>z-nile/go/internal/cmd/guardutil/trail.go</code>, <code>z-nile/go/internal/cmd/guardutil/guardutil_test.go</code>, <code>z-nile/go/internal/cmd/trace/trace.go</code>, <code>z-nile/go/internal/cmd/trace/trace_test.go</code>, <code>z-nile/go/internal/trackerstate/bindvet.go</code>: allow <code>decisions.md</code> in post-finish / non-doc / bind-vet allowlists without invalidating approval hashes.</li>
+    <li><code>z-nile/tests/tooling/live-cli.watch.txt</code> &amp; <code>z-nile/tests/tooling/live-events.watch.txt</code>: watch new Go files.</li>
+    <li><code>z-nile/skills/z-idea/SKILL.md</code>, <code>z-nile/skills/z-design/SKILL.md</code>, <code>z-nile/skills/zz-execute/SKILL.md</code>, <code>z-nile/skills/zz-review/SKILL.md</code>, <code>z-nile/skills/zz-rules/SKILL.md</code>: document <code>decisions.md</code> duties across all stages.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="40" y="50" width="230" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="155" y="85" text-anchor="middle" font-size="14" fill="#1a7f37">./zn decision add|none|show|check</text>
+    <rect x="330" y="50" width="270" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="465" y="85" text-anchor="middle" font-size="14" fill="#1a7f37">Append-only decisions.md + typed JSON</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Dedicated sibling decisions.md excluded from approval contract hashing</h3>
+    <ul class="pros">
+      <li>Preserves guesses.md compatibility, f0626 trust streaks, and post-approval implementation walkthrough entries without churning approvals.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds a second sibling Markdown file beside guesses.md when a ticket records both.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
