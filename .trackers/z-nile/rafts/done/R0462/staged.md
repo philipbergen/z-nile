@@ -1,0 +1,5 @@
+raft: R0462
+main: c9f9172159b09753af90e98087ee359f4ffade89
+tree: c6c5e7e888ec81d78f7bfe0e9a295584a8cb9905f0dde1fcb0ae134892e90457
+gate: affected
+when: 2026-12-24T21:55:39Z
