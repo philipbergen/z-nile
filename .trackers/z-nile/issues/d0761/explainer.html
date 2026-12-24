@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="d6a1ab525f2db93a6892f2efbc6f43e06ebc1e5f44701cdb2fe8cfc234d1f983">
+<title>d0761: Done leaks bind members into tests</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --err-bg: #fde8e8;
+    --err-fg: #9b1c1c;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0761: Done leaks bind members into tests</h1>
+  <p>Scrub ambient <code>ZN_BIND_MEMBERS</code> and <code>ZN_BIND_EARLY</code> at the test-execution boundaries while preserving outer raft landing checks and explicit per-test overrides.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When finishing a raft, <code>zn done</code> exports <code>ZN_BIND_MEMBERS</code> (and <code>ZN_BIND_EARLY=1</code> for partial early landings) into the raft's <code>check.sh</code> so outer calls to <code>./zn members &lt;R&gt;</code>, <code>./zn promote-check &lt;R&gt;</code>, and <code>ac.sh</code> know which layers are landing. Today, those environment variables leak straight down into nested Go tests, causing <code>TestBasicQueryCommands</code> to fail on any raft that touches package <code>query</code> (blocking <code>R0411</code> and <code>R0428 --stage</code>). This defect fix scrubs both ambient variables across <code>pickman_signal_jail</code>, <code>znlive</code>'s signal pool, <code>z-nile/check.sh</code>'s <code>go_test_guarded</code>, and <code>query_test.go</code>'s <code>execQueryQ</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="140" height="60" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="90" y="72" text-anchor="middle" font-size="13" fill="#2c2723">zn done</text>
+    <text x="90" y="90" text-anchor="middle" font-size="11" fill="#6e655a">exports ZN_BIND_*</text>
+    <line x1="160" y1="75" x2="210" y2="75" stroke="#9b1c1c" stroke-width="2"/>
+    <polygon points="210,75 202,70 202,80" fill="#9b1c1c"/>
+    <rect x="210" y="45" width="180" height="60" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="300" y="72" text-anchor="middle" font-size="13" fill="#2c2723">check.sh / signal jail</text>
+    <text x="300" y="90" text-anchor="middle" font-size="11" fill="#9b1c1c">leaks ZN_BIND_* to tests</text>
+    <line x1="390" y1="75" x2="440" y2="75" stroke="#9b1c1c" stroke-width="2"/>
+    <polygon points="440,75 432,70 432,80" fill="#9b1c1c"/>
+    <rect x="440" y="45" width="180" height="60" rx="8" fill="#fde8e8" stroke="#9b1c1c"/>
+    <text x="530" y="72" text-anchor="middle" font-size="12" fill="#9b1c1c">TestBasicQueryCommands</text>
+    <text x="530" y="90" text-anchor="middle" font-size="11" fill="#9b1c1c">FAIL: not a member</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/lib/fence.sh</code>: scrub ambient <code>ZN_BIND_MEMBERS</code> and <code>ZN_BIND_EARLY</code> in every execution path of <code>pickman_signal_jail</code> via subshell <code>unset</code> (and <code>env -u</code> on the <code>lune run tests/run</code> path) without changing logged <code>pool-exec</code> or <code>sandbox-exec</code> arguments.</li>
+    <li><code>z-nile/go/internal/testpool/types.go</code>: strip <code>ZN_BIND_MEMBERS</code> and <code>ZN_BIND_EARLY</code> inside <code>sanitizeSignalEnv</code> for <code>KindSignal</code> workers while preserving <code>TMPDIR</code>, <code>GOTMPDIR</code>, and unrelated caller vars.</li>
+    <li><code>z-nile/check.sh</code>: wrap <code>go_in pickman_signal_jail -- go test "${flags[@]}"</code> inside <code>(unset ZN_BIND_MEMBERS ZN_BIND_EARLY; ...)</code> inside <code>go_test_guarded</code>, preserving the literal <code>pickman_signal_jail -- go test</code> contract.</li>
+    <li><code>z-nile/go/internal/cmd/query/query_test.go</code>: add <code>scrubbedQueryEnv</code> so <code>execQueryQ</code> strips ambient <code>ZN_BIND_MEMBERS</code> and <code>ZN_BIND_EARLY</code> when <code>env == nil</code> while passing explicit non-nil <code>env</code> overrides straight through, plus a serial regression test.</li>
+    <li><code>z-nile/go/internal/testpool/pool_review_test.go</code>: add regression assertions verifying <code>sanitizeSignalEnv</code> strips <code>ZN_BIND_MEMBERS</code> and <code>ZN_BIND_EARLY</code> while preserving <code>TMPDIR</code>, <code>GOTMPDIR</code>, and unrelated variables.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="140" height="60" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="90" y="72" text-anchor="middle" font-size="13" fill="#2c2723">zn done</text>
+    <text x="90" y="90" text-anchor="middle" font-size="11" fill="#6e655a">outer check.sh keeps ZN_BIND_*</text>
+    <line x1="160" y1="75" x2="210" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="210,75 202,70 202,80" fill="#1a7f37"/>
+    <rect x="210" y="45" width="180" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="300" y="72" text-anchor="middle" font-size="12" fill="#1a7f37">jail / pool / gate / execQueryQ</text>
+    <text x="300" y="90" text-anchor="middle" font-size="11" fill="#1a7f37">scrubs ambient ZN_BIND_*</text>
+    <line x1="390" y1="75" x2="440" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="440,75 432,70 432,80" fill="#1a7f37"/>
+    <rect x="440" y="45" width="180" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="530" y="72" text-anchor="middle" font-size="12" fill="#1a7f37">TestBasicQueryCommands</text>
+    <text x="530" y="90" text-anchor="middle" font-size="11" fill="#1a7f37">PASS (overrides still work)</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Scrub at all four Go test boundaries instead of changing <code>zn done</code> or <code>query/find.go</code></h3>
+    <ul class="pros">
+      <li>Preserves <code>ZN_BIND_MEMBERS</code> and <code>ZN_BIND_EARLY</code> for outer <code>check.sh</code> calls to <code>./zn members</code>, <code>./zn promote-check</code>, and <code>ac.sh</code>.</li>
+      <li>Protects both pooled and direct Go tests, plus direct <code>go test ./internal/cmd/query</code> runs outside <code>check.sh</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Touches four files instead of one, though each change is only a few lines.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Scrub via subshell <code>(unset ZN_BIND_MEMBERS ZN_BIND_EARLY; ...)</code> instead of <code>env -u</code> before wrappers</h3>
+    <ul class="pros">
+      <li>Works for bash functions like <code>_pickman_signal_jail_sandbox_exec</code> and <code>go_in</code>, and is safe on macOS bash 3.2.</li>
+      <li>Leaves <code>pool-exec</code> and <code>DIRECT:</code> argv logs unchanged and keeps the literal <code>pickman_signal_jail -- go test</code> string in <code>z-nile/check.sh</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one lightweight subshell fork per jailed command invocation.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
