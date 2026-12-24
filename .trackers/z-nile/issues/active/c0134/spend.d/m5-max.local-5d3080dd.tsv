@@ -12,3 +12,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-24 23:32	full	0	0	test			210.954	77.399		210.954	tokens,ai
 2026-12-24 23:32	R0061: final verification log	0	0	deliver							tokens,wall,cpu,ai
 2026-12-24 23:32	R0061: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 23:36	affected	0	0	test			16.588	20.161		16.588	tokens,ai
+2026-12-24 23:38	R0061: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
