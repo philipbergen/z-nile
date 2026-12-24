@@ -1,0 +1,12 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0194/callers.spec.luau
+	par.sh keeps its buffers in the tree under TMPDIR's .cache/.tmp, and removes them
+	no tooling line makes a temporary tree outside internal/tmp but the reviewed ones
+	the gate sweeps stale trees at its start and builds in trees from the one maker
+	the SessionStart hook is registered, and gives a session TMPDIR and the shim on PATH
+	the folder the hook adds to PATH holds exactly the mktemp wrapper, so git, gh and ./zn still run (R0070 code review 001 F1)
+	the hook is quiet and leaves TMPDIR alone when it cannot make the folder, and does nothing outside a session
+	the hook exports one clean line even when zn warns on stderr, and refuses a stranger's answer
+	the shell maker needs no Lune or Go: it uses TMPDIR's tree or the checkout's, writes the marker, and refuses a link
+	the hook sweeps the stale trees of the project's folder as it starts
+	./zn tmp reaches the command line from anywhere in a checkout
