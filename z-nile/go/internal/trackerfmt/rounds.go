@@ -191,7 +191,7 @@ func ParseJudgedFails(review string) []string {
 
 func matchRefuteLine(refute, id string) (string, bool) {
 	hay := "\n" + refute
-	re := regexp.MustCompile(`\n-[ \t]+` + regexp.QuoteMeta(id) + `:[ \t]*([^\n]*)`)
+	re := regexp.MustCompile(`\n-[ \t]+` + regexp.QuoteMeta(id) + `(?:[ \t]*\[[A-Za-z]+\])?:[ \t]*([^\n]*)`)
 	m := re.FindStringSubmatch(hay)
 	if m == nil {
 		return "", false

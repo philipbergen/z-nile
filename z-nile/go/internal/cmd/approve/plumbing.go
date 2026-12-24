@@ -275,8 +275,9 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 			}
 			return "", nil
 		}
+		openGap := func() (string, error) { return deliveryutil.DesignOpenFiles(files, doc), nil }
 		hasCheck := func() bool { _, ok := files["check.sh"]; return ok }
-		if err := approvable(id, doc, []func() (string, error){guessed, kept}, hasCheck); err != nil {
+		if err := approvable(id, doc, openGap, []func() (string, error){guessed, kept}, hasCheck); err != nil {
 			return err
 		}
 		if attempt == 1 {
@@ -388,8 +389,9 @@ func (c *command) approveMainPlumbing(id string, r *reader, main *Copy) error {
 			return text, ok && err == nil
 		}), nil
 	}
+	openGap := func() (string, error) { return deliveryutil.DesignOpenFiles(files, doc), nil }
 	hasCheck := func() bool { _, ok := files["check.sh"]; return ok }
-	if err := approvable(id, doc, []func() (string, error){guessed}, hasCheck); err != nil {
+	if err := approvable(id, doc, openGap, []func() (string, error){guessed}, hasCheck); err != nil {
 		return err
 	}
 	who, err := w.who()

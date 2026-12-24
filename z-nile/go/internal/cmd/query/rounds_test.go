@@ -169,3 +169,72 @@ func TestUnansweredZeroFindingsApprove(t *testing.T) {
 		t.Fatalf("zero-findings changes review should fail Unanswered, got %q", got)
 	}
 }
+
+func TestTaggedRefuteLines(t *testing.T) {
+	t.Parallel()
+	rev := "# Design review 001\n\n### F1 [high] Bad\n### F2 [medium] Med\n### F3 [low] Low\n\nVerdict: revise\n"
+	backlog := func(id string) bool { return id == "c0099" }
+
+	t.Run("tagged fixed refuted deferred parsed", func(t *testing.T) {
+		t.Parallel()
+		ref := "- F1 [high]: fixed abc; consequences: none\n- F2 [medium]: refuted: reason\n- F3 [low]: deferred c0099: later\n"
+		if got := query.AnswerKind(ref, "F1"); got != "fixed" {
+			t.Errorf("AnswerKind(F1) = %q, want fixed", got)
+		}
+		if got := query.AnswerKind(ref, "F2"); got != "refuted" {
+			t.Errorf("AnswerKind(F2) = %q, want refuted", got)
+		}
+		if got := query.AnswerKind(ref, "F3"); got != "deferred" {
+			t.Errorf("AnswerKind(F3) = %q, want deferred", got)
+		}
+		if msg := query.Unresponded(query.JudgedReview{
+			Review: rev, Refute: ref, ReviewName: "design-review-001.md", RefuteName: "design-refute-001.md", IsBacklog: backlog,
+		}); msg != "" {
+			t.Errorf("Unresponded valid tagged = %q, want empty", msg)
+		}
+		if msg := query.OpenProblem(rev, ref, "", "design-review-001.md"); !strings.Contains(msg, "(F2)") {
+			t.Errorf("OpenProblem tagged refuted F2 = %q, want (F2)", msg)
+		}
+	})
+
+	t.Run("low tag on high review still refused as high", func(t *testing.T) {
+		t.Parallel()
+		ref := "- F1 [low]: deferred c0099: later\n- F2 [medium]: fixed b; consequences: none\n- F3 [low]: fixed c; consequences: none\n"
+		if msg := query.Unresponded(query.JudgedReview{
+			Review: rev, Refute: ref, ReviewName: "design-review-001.md", RefuteName: "design-refute-001.md", IsBacklog: backlog,
+		}); !strings.Contains(msg, "only a medium or low finding can be deferred") {
+			t.Errorf("Unresponded downgrade tag = %q, want high-defer refusal", msg)
+		}
+		if msg := query.OpenProblem(rev, ref, "", "design-review-001.md"); !strings.Contains(msg, "(F1)") {
+			t.Errorf("OpenProblem downgrade tag = %q, want (F1)", msg)
+		}
+	})
+
+	t.Run("tagged fixed requires consequences", func(t *testing.T) {
+		t.Parallel()
+		ref := "- F1 [high]: fixed abc\n- F2 [medium]: fixed b; consequences: none\n- F3 [low]: fixed c; consequences: none\n"
+		if msg := query.Unresponded(query.JudgedReview{
+			Review: rev, Refute: ref, ReviewName: "design-review-001.md", RefuteName: "design-refute-001.md", IsBacklog: backlog,
+		}); !strings.Contains(msg, "consequences:") {
+			t.Errorf("Unresponded tagged fixed missing consequences = %q", msg)
+		}
+	})
+
+	t.Run("malformed tags and prefix collisions stay unmatched", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name string
+			line string
+		}{
+			{"extra word after tag", "- F1 [high] extra: fixed abc; consequences: none\n"},
+			{"empty tag", "- F1 []: fixed abc; consequences: none\n"},
+			{"numeric tag", "- F1 [123]: fixed abc; consequences: none\n"},
+			{"newline before colon", "- F1 [high]\n: fixed abc; consequences: none\n"},
+			{"prefix collision F10", "- F10 [high]: fixed abc; consequences: none\n"},
+		} {
+			if got := query.AnswerKind(tc.line, "F1"); got != "" {
+				t.Errorf("%s: AnswerKind(%q, F1) = %q, want empty", tc.name, tc.line, got)
+			}
+		}
+	})
+}

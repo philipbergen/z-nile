@@ -811,8 +811,9 @@ func (c *command) prepareMainItem(id string, r *reader, main *Copy, who string) 
 			return text, ok && err == nil
 		}), nil
 	}
+	openGap := func() (string, error) { return deliveryutil.DesignOpenFiles(files, doc), nil }
 	hasCheck := func() bool { _, ok := files["check.sh"]; return ok }
-	if err := approvable(id, doc, []func() (string, error){guessed}, hasCheck); err != nil {
+	if err := approvable(id, doc, openGap, []func() (string, error){guessed}, hasCheck); err != nil {
 		return nil, err
 	}
 	parts, err := query.BuildContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile])
@@ -1237,8 +1238,9 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 				}
 				return "", nil
 			}
+			openGap := func() (string, error) { return deliveryutil.DesignOpenFiles(files, doc), nil }
 			hasCheck := func() bool { _, ok := files["check.sh"]; return ok }
-			if err := approvable(id, doc, []func() (string, error){guessed, kept}, hasCheck); err != nil {
+			if err := approvable(id, doc, openGap, []func() (string, error){guessed, kept}, hasCheck); err != nil {
 				errs[id] = err
 				continue
 			}

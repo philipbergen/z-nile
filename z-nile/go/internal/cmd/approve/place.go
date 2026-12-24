@@ -350,7 +350,7 @@ func (t *revTree) folderOf(id string) *folder {
 			for _, p := range t.under(dir) {
 				rel := p[len(dir)+1:]
 				spec := strings.HasPrefix(rel, "acceptance/")
-				if spec || slices.Contains([]string{id + ".md", "check.sh", query.ApprovalFile, query.GuessesFile}, rel) {
+				if spec || deliveryutil.IsDesignRoundFile(rel) || slices.Contains([]string{id + ".md", "check.sh", query.ApprovalFile, query.GuessesFile}, rel) {
 					files = append(files, p)
 				}
 				hasDoc = hasDoc || rel == id+".md"
