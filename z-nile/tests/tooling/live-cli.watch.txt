@@ -1022,6 +1022,7 @@ z-nile/tests/acceptance/c0152/merge_ready_test.go
 z-nile/tests/acceptance/c0165/gatefix.luau
 z-nile/tests/acceptance/c0243/portability_test.go
 z-nile/tests/acceptance/c0287/fakecli_dead_modes_test.go
+z-nile/tests/acceptance/c0314/openlist_test.go
 z-nile/tests/acceptance/c0324/ac1_preserve_test.go
 z-nile/tests/acceptance/c0324/ac2_land_test.go
 z-nile/tests/acceptance/c0409/paths_case_test.go
@@ -1142,9 +1143,14 @@ z-nile/tests/acceptance/c0733/install_doctor_parsers_test.go
 z-nile/tests/acceptance/c0747/captured_problem_test.go
 z-nile/tests/acceptance/c0754/preflight_cache_test.go
 z-nile/tests/acceptance/d0328/d0328_test.go
+z-nile/tests/acceptance/d0454/layer_push_test.go
 z-nile/tests/acceptance/d0487/restack_test.go
 z-nile/tests/acceptance/d0498/ac1_salvage_layer_one_test.go
 z-nile/tests/acceptance/d0538/promote_cleanup_test.go
+z-nile/tests/acceptance/d0587/ac1_check_design_test.go
+z-nile/tests/acceptance/d0587/ac2_ready_test.go
+z-nile/tests/acceptance/d0587/ac3_status_prepared_test.go
+z-nile/tests/acceptance/d0587/fixture_test.go
 z-nile/tests/acceptance/d0591/ac1_watchvet_test.go
 z-nile/tests/acceptance/d0591/ac2_dispatch_vet_test.go
 z-nile/tests/acceptance/d0591/ac3_network_retry_test.go
@@ -1315,6 +1321,7 @@ z-nile/tests/acceptance/f0709/batch_test.go
 z-nile/tests/acceptance/f0712/api_test.go
 z-nile/tests/acceptance/f0712/godview-elk.test.mjs
 z-nile/tests/acceptance/f0727/fanout_test.go
+z-nile/tests/acceptance/f0730/questions_test.go
 z-nile/tests/acceptance/f0731/adapter_test.go
 z-nile/tests/acceptance/f0731/done_test.go
 z-nile/tests/acceptance/f0731/format_test.go
