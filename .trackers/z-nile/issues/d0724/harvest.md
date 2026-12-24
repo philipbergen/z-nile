@@ -1,0 +1,11 @@
+- design-review-001 F1 (erred z-design): one-off: missed exact outerBlock, cachepaths allowlist, and c0194 mktemp allowlist when drafting check.sh --plan fix
+- design-review-001 F2 (erred z-design): one-off: AC1 fixture omitted stale bin/zn.id, --plan --full order, ZN_MEASURED=1 entry, and cmd/goaffected GOCACHE fallback
+- design-review-001 F3 (erred z-design): one-off: delegated AC2 assertions to editable unit test names instead of sequestered acceptance/ code in a temp module copy
+- design-review-001 F4 (erred z-design): one-off: omitted stub-fixture sanity check for AC1/AC2, repo-fence dry-run, Go safety attestation, and bounded E2 invocation
+- design-review-001 F5 (erred z-design): one-off: omitted check.sh --static ZN_SCRATCH_DIR routing, /api/state schema fields, and static diagnosis of #42-#44
+- design-review-001 F6 (erred zz-test, upstream z-design): one-off: fixture env inherited real HOME and dispatch vars, check.sh grep was unanchored, and znlive build ran outside signal jail
+- design-review-001 F7 (erred z-design): one-off: AC4 omitted proofcache and non-SignalJail repoguards, and new Go unit test specs omitted t.Parallel() and gittest.Env(t)
+- design-review-002 F1 (erred z-design): one-off: coupled GOCACHE/GOTMPDIR isolation to zn staleness and did not force go_shared_cache fallback with symlinked XDG_CACHE_HOME
+- design-review-002 F2 (erred zz-test, upstream z-design): one-off: --static scratch-routing subtest left go_checks empty (testing gobuild.sh instead of check.sh:461-468) and omitted lune stub/typedefs
+- design-review-003 F1 (erred z-design): one-off: omitted mkdir -p for plan_tmp/gotmp and did not assert cmd/goaffected success in TestD0724AC1
+- design-review-003 F2 (erred z-design): one-off: referenced _zn_here (only set when ZN_SCRATCH_DIR is set) in inner zn_plan_isolate call and omitted ZN_SCRATCH_DIR="" subtest

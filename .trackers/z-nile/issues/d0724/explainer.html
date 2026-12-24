@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="c0a2a11aa2cc3743b350ef1ca89781e8bff50b4153bb235d247fd122389d9cb3">
+<title>d0724: Suite failed after landing</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff4d6;
+    --warn-fg: #8a4b08;
+    --cobalt: #1d4ed8;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  .subtitle { color: var(--text-2); margin: 0 0 1.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .choice h3 { margin: 0 0 0.4rem; font-size: 1rem; color: var(--text); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .tag { display: inline-block; font-size: 0.8rem; padding: 0.15em 0.55em; border-radius: 999px; background: var(--warn-bg); color: var(--warn-fg); border: 1px solid #e6cfa0; margin-right: 0.35rem; }
+  .tag-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: #a7dfc0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0724: Suite failed after landing</h1>
+  <p class="subtitle"><span class="tag">defect</span><span class="tag">risk: risky</span><span class="tag tag-ok">depends_on: c0764</span></p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>The post-landing watch net ran 44 suspended legacy z-nile Luau specs and opened <code>d0724</code>. Following your scope decisions (2026-12-22 and 2026-12-24), this design deduplicates all 44 specs against the live Go suite instead of maintaining legacy Luau tooling tests:</p>
+  <ul>
+    <li><strong>17 specs</strong> are already covered by passing Go packages (retire in Follow-up Chore 1).</li>
+    <li><strong>24 specs</strong> are superseded or stale legacy pins (retire in Follow-up Chore 1).</li>
+    <li><strong>2 Roblox-runner specs</strong> (<code>c0120/runner-home.spec.luau</code>, <code>tooling/run-guard-relaunch.spec.luau</code>) are deferred to Follow-up Chore 3 for unsandboxed macOS verification.</li>
+    <li><strong>1 real gate defect</strong> is fixed and pinned in Go: <code>z-nile/check.sh --plan</code> still writes <code>.cache/bin/zn</code> or <code>.cache/go-build</code> when <code>zn</code> is missing/stale, when <code>--plan --full</code> is passed, when <code>ZN_MEASURED=1</code> skips the outer wrapper, or when <code>GOCACHE</code> is unset and <code>go_shared_cache</code> falls back.</li>
+    <li><strong>Uncovered Go contracts</strong> are permanently tested in Go: <code>publish.BrokerPushRef</code>, <code>statebus.ValidateCommit</code>, <code>check.sh --static</code> scratch routing, and <code>znlive</code> hot-index/API/bus-sync wire schemas.</li>
+  </ul>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 190">
+    <rect x="20" y="25" width="210" height="62" rx="8" fill="#fff4d6" stroke="#8a4b08"/>
+    <text x="125" y="51" text-anchor="middle" font-size="13" fill="#2c2723">check.sh --plan</text>
+    <text x="125" y="70" text-anchor="middle" font-size="11" fill="#6e655a">missing/stale zn or unset GOCACHE</text>
+    <line x1="230" y1="56" x2="275" y2="56" stroke="#8a4b08" stroke-width="2"/>
+    <polygon points="275,51 285,56 275,61" fill="#8a4b08"/>
+    <rect x="285" y="25" width="200" height="62" rx="8" fill="#fde8e8" stroke="#9b1c1c"/>
+    <text x="385" y="51" text-anchor="middle" font-size="13" fill="#2c2723">writes .cache/bin/zn</text>
+    <text x="385" y="70" text-anchor="middle" font-size="11" fill="#6e655a">or .cache/go-build</text>
+    <rect x="505" y="25" width="195" height="62" rx="8" fill="#fde8e8" stroke="#9b1c1c"/>
+    <text x="602" y="51" text-anchor="middle" font-size="13" fill="#2c2723">runs pickman_tmp_sweep</text>
+    <text x="602" y="70" text-anchor="middle" font-size="11" fill="#6e655a">mutates during --plan</text>
+    <rect x="20" y="112" width="680" height="54" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="360" y="136" text-anchor="middle" font-size="13" fill="#2c2723">44 suspended Luau specs hold the only checks for</text>
+    <text x="360" y="154" text-anchor="middle" font-size="11" fill="#6e655a">BrokerPushRef, ValidateCommit, znlive API schemas, and check.sh --static scratch routing</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/check.sh</code>: track <code>outer_plan=1</code> independently of <code>mode</code> (branching line 57 on <code>outer_plan</code>), add shared helper <code>zn_plan_isolate</code> decoupling binary freshness (<code>need_zn</code>) from cache isolation (<code>need_cache</code>), allocate one temp dir with <code>mktemp -d "${TMPDIR:-/tmp}/zn-plan.XXXXXX"</code> (allowlisted by prerequisite chore <code>c0764</code>), create <code>go-build</code> and <code>gotmp</code> inside it before exporting <code>GOCACHE</code>/<code>GOTMPDIR</code>, invoke <code>zn_plan_isolate "$(pwd -P)"</code> on inner <code>[[ -n $plan ]]</code>, keep <code>c0545</code>'s <code>outerBlock</code> verbatim, and guard <code>pickman_tmp_sweep</code> behind <code>[[ -n $plan ]] ||</code>.</li>
+    <li><code>z-nile/tests/lib/cachepaths.luau</code>: update the exact trimmed-line allowlist only if a new <code>.cache/bin/zn.id</code> read line is added in <code>z-nile/check.sh</code> so <code>TestCachePaths</code> stays green.</li>
+    <li><code>z-nile/go/internal/publish/broker_test.go</code>: add parallel unit test <code>TestBrokerPushRefFailClosed</code> rejecting <code>refs/heads/main</code>, unknown state refs, malformed SHAs, and unreachable broker dirs.</li>
+    <li><code>z-nile/go/internal/statebus/validate_test.go</code>: add parallel unit test <code>TestValidateCommitStateRefFailClosed</code> (using <code>gittest.Env(t)</code>) accepting valid spend commits and rejecting <code>refs/heads/main</code>, non-fast-forwards, and malformed TSV payloads.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 190">
+    <rect x="20" y="25" width="190" height="62" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="115" y="51" text-anchor="middle" font-size="13" fill="#2c2723">check.sh --plan</text>
+    <text x="115" y="70" text-anchor="middle" font-size="11" fill="#1a7f37">outer_plan + inner $(pwd -P)</text>
+    <line x1="210" y1="56" x2="255" y2="56" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="255,51 265,56 255,61" fill="#1a7f37"/>
+    <rect x="265" y="25" width="215" height="62" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="372" y="51" text-anchor="middle" font-size="13" fill="#2c2723">zn_plan_isolate</text>
+    <text x="372" y="70" text-anchor="middle" font-size="11" fill="#1a7f37">need_zn / need_cache in $TMPDIR</text>
+    <line x1="480" y1="56" x2="520" y2="56" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="520,51 530,56 520,61" fill="#1a7f37"/>
+    <rect x="530" y="25" width="170" height="62" rx="8" fill="#dbeafe" stroke="#1d4ed8"/>
+    <text x="615" y="51" text-anchor="middle" font-size="13" fill="#2c2723">writes nothing</text>
+    <text x="615" y="70" text-anchor="middle" font-size="11" fill="#1d4ed8">EXIT trap cleans up</text>
+    <rect x="20" y="112" width="680" height="54" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="360" y="136" text-anchor="middle" font-size="13" fill="#2c2723">Permanent Go acceptance tests (AC1-AC4) pin every uncovered contract</text>
+    <text x="360" y="154" text-anchor="middle" font-size="11" fill="#1a7f37">check.sh --plan &amp; --static, BrokerPushRef, ValidateCommit, znlive API/bus sync, repoguards</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Prerequisite override chore <code>c0764</code> for <code>c0194/callers.spec.luau</code> (approved Q1-1)</h3>
+    <ul class="pros">
+      <li>Keeps <code>z-nile/check.sh</code> plain and consistent with its 3 existing <code>ALLOWED["z-nile/check.sh"]</code> entries.</li>
+      <li>Avoids hidden helper indirection and keeps <code>c0194/callers.spec.luau</code> green.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires landing the 1-line chore <code>c0764</code> before <code>d0724</code> can be readied.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Defer 2 unsandboxed Roblox-runner Luau specs to Follow-up Chore 3 (approved Q2-1)</h3>
+    <ul class="pros">
+      <li>Unblocks <code>d0724</code>'s verified <code>check.sh --plan</code> fix and Go ports without stalling on nested macOS <code>sandbox-exec</code> limits.</li>
+      <li>Preserves coverage tracking for Roblox game test runs rather than silently retiring them.</li>
+    </ul>
+    <ul class="cons">
+      <li><code>c0120/runner-home.spec.luau</code> and <code>tooling/run-guard-relaunch.spec.luau</code> remain unverified until Follow-up Chore 3 runs on an unsandboxed macOS host.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Settle at design review round 3 (guess G1)</h3>
+    <ul class="pros">
+      <li>Fixes both Round 3 findings directly (<code>mkdir -p "$plan_tmp/go-build" "$plan_tmp/gotmp"</code> + <code>assertGoAffectedOK</code>, and inner <code>zn_plan_isolate "$(pwd -P)"</code> + <code>ZN_SCRATCH_DIR=""</code> subtest) and verifies them in E7 (134.07s).</li>
+      <li>Respects the 3-round maximum for <code>risk: risky</code> without running an unauthorized round 4.</li>
+    </ul>
+    <ul class="cons">
+      <li>Round 3's two mechanical fixes were not re-inspected by a 4th reviewer; recorded as guess <code>G1</code> so the owner sees it at approval.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
