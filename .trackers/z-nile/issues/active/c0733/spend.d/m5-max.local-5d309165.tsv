@@ -28,3 +28,7 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-24 04:38	R0429: dispatch zz-review	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
 2026-12-24 05:06	affected	0	0	test			1572.028	45.311		1572.028	tokens,ai
 2026-12-24 05:07	R0429: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 05:10	affected	0	0	test			11.582	7.597		11.582	tokens,ai
+2026-12-24 05:17	affected	0	0	test			404.251	31.618		404.251	tokens,ai
+2026-12-24 05:18	affected	0	0	test			6.444	17.187		6.444	tokens,ai
+2026-12-24 05:18	R0429: handoff note after znlive can_sandbox=false during stage	0	0	deliver							tokens,wall,cpu,ai

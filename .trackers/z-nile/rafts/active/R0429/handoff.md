@@ -37,3 +37,33 @@
 - `proc.RunBounded` for `zn version` and `git log` in `doctor.go` failed when `/bin` was not on `PATH` because `RunBounded` starts its lifeline via `exec.Command("sh", ...)`; switched to `exec.CommandContext` with a 10s timeout.
 - Hardcoded `echo "zn 0123456789ab"` stub in `f0475/doctor-cli.spec.luau`, `f0475/setup-doctor.spec.luau`, and `c0494/doctor-models.spec.luau` failed because `trackerfix.new(...)` sets `origin/main`; updated stub to read `git log -1 --format=%H origin/main -- z-nile`.
 - `./zn finish c0733` passed `c0733 check.sh` (4/4), `preflight static`, and 3 of 4 edited Luau specs, but failed on `tests/acceptance/f0475/doctor-cli.spec.luau:260` (`underListener({ "rework", "--help" })` -> `t.expect(has(beats(), '"beat"')).toBe(true)` returned `false`). Re-running `f0475/doctor-cli.spec.luau` alone reproduced the same line 260 failure (44.6s–48s), while running `nc -lU` + `./zn rework --help` outside `tests/run` succeeded immediately (`{"op":"beat",...}`).
+
+## 2026-12-24, c0733, step
+
+### Decided and why
+- Diagnosed `f0475/doctor-cli.spec.luau:260` heartbeat failure inside `testpool`: `TMPDIR` under `.cache/.tmp/zp-daf0d7f3f752/w-83/pickman-run.r187` is 105 bytes, so `nc -lU "$sock"` failed with `nc: File name too long` (macOS `sun_path` limit is 103 usable bytes). Added a fallback to `{f.base}/s` when `#sock > 100` (with cleanup `rm -f "$sock"` after `wait`), keeping the original `TMPDIR` path when it fits and preserving all heartbeat assertions.
+- Committed and ran `./zn finish c0733`, which passed cleanly (4/4 ACs, all static checks, Go tests, and all 4 overridden Luau specs).
+- First dispatched `zz-review R0429 --mode final` stalled at 2400s (153,749 tokens); recorded its spend row and retried. Retry succeeded (313,007 tokens) with `Verdict: approve` and zero findings.
+- Stopped at `./zn done R0429 --stage` because the shared `znlive` daemon restarted mid-run (first returning `znlive pool-exec: refused error: context canceled`, then reporting `"can_sandbox": false`), so `signal-jail` refuses to run inside this outer sandbox.
+
+### Done and left
+- Done and pushed on `R0429/1/c0733`:
+  - `./zn finish c0733`: PASS (4/4 ACs, `stylua --check`, `selene`, `luau-lsp`, `skills --check`, `doctor --parity`, `gofmt`, `go vet`, all Go tests, `znlive` build, all 4 edited Luau specs).
+  - `./zn promote-check R0429`: PASS.
+  - `trace-001.md`: filled and verified (`./zn trace R0429 --check` -> `ok: R0429`).
+  - `final-review-001.md`: committed (`Verdict: approve`, 0 findings).
+  - Harvest checks: `SKIP harvest` (suspended in `origin/main:z-nile/settings.toml`).
+- Left:
+  - Restart the shared `znlive` daemon outside the outer sandbox so `can_sandbox` is `true`, then run `./zn done R0429 --stage` and `./zn done R0429`.
+
+### Key files
+- `.trackers/z-nile/issues/active/c0733/c0733.md`
+- `.trackers/z-nile/rafts/active/R0429/R0429.md`
+- `.trackers/z-nile/rafts/active/R0429/trace-001.md`
+- `.trackers/z-nile/rafts/active/R0429/final-review-001.md`
+- `z-nile/tests/acceptance/f0475/doctor-cli.spec.luau`
+
+### Tried and failed
+- `./zn done R0429 --stage` initially refused because `origin/R0429/1/c0733` was behind local `HEAD`; pushed `R0429/1/c0733` (`4fe074d3c..2910fe5ea`).
+- First `./zn done R0429 --stage` run passed every spec it executed (`c0002`, `c0003`, `c0010`, `c0015`, `c0041`, etc.) before aborting with `znlive pool-exec: refused error: context canceled`.
+- Second `./zn done R0429 --stage` run passed static checks (`format`, `lint`, `types`, `skills`, `parity`, `gofmt`, `go vet`), rebuilt `znlive`, and failed `go test (z-nile/go)` with `signal-jail: signal confinement could not be enforced on macOS`. `znlive pool-status` reported `"can_sandbox": false`.
