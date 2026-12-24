@@ -34,8 +34,8 @@ ac_probe() {
   local n=$1 log rc=0
   prep || return 1
   log="$WORK/ac$n.log"
-  # ZN_TEST_POOL=off keeps pickman_signal_jail in its direct macOS sandbox (avoids pool cleanup dropping $WORK/zn and ac1.log).
-  (source "$FENCE" && cd "$WORK/acc" && ZN_TEST_POOL=off TMPDIR="$WORK/tmp" C0570_ZN_BIN="$WORK/zn" C0570_REPO_ROOT="$ZN_ROOT" GOTELEMETRY=off pickman_signal_jail -- go test -count=1 -v -timeout 300s -run "^TestC0570AC${n}_" .) >"$log" 2>&1 || rc=$?
+  # Uses znlive pre-jailed test worker pool (d0762 passes --dir <main>/.cache/live so pooled checks work inside .cache/).
+  (source "$FENCE" && cd "$WORK/acc" && TMPDIR="$WORK/tmp" C0570_ZN_BIN="$WORK/zn" C0570_REPO_ROOT="$ZN_ROOT" GOTELEMETRY=off pickman_signal_jail -- go test -count=1 -v -timeout 300s -run "^TestC0570AC${n}_" .) >"$log" 2>&1 || rc=$?
   if [[ $rc -ne 0 ]] || ! grep -q -- "--- PASS: TestC0570AC${n}_" "$log" || grep -qE -- "--- (FAIL|SKIP): " "$log"; then
     tail -n 80 "$log"
     rm -rf -- "${WORK:?}"
