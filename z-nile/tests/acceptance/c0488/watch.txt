@@ -258,6 +258,7 @@ z-nile/go/internal/cmd/guardutil/mainfence.go
 z-nile/go/internal/cmd/guardutil/mainfence_test.go
 z-nile/go/internal/cmd/guardutil/modelconsent.go
 z-nile/go/internal/cmd/guardutil/modelpreflight.go
+z-nile/go/internal/cmd/guardutil/modelpreflight_cache.go
 z-nile/go/internal/cmd/guardutil/models.go
 z-nile/go/internal/cmd/guardutil/pickreviewer_test.go
 z-nile/go/internal/cmd/guardutil/provenance.go
@@ -799,6 +800,7 @@ z-nile/go/internal/raftcheck/raftcheck_test.go
 z-nile/go/internal/release/publish.go
 z-nile/go/internal/release/publish_test.go
 z-nile/go/internal/release/sums_test.go
+z-nile/go/internal/release/version.go
 z-nile/go/internal/scratch/scratch.go
 z-nile/go/internal/scratch/scratch_test.go
 z-nile/go/internal/setup/models.go
@@ -1098,7 +1100,9 @@ z-nile/tests/acceptance/c0720/hygiene_test.go
 z-nile/tests/acceptance/c0720/pin_overrides.py
 z-nile/tests/acceptance/c0732/dispatch_chain_test.go
 z-nile/tests/acceptance/c0732/raft_plan_docs_test.go
+z-nile/tests/acceptance/c0733/install_doctor_parsers_test.go
 z-nile/tests/acceptance/c0747/captured_problem_test.go
+z-nile/tests/acceptance/c0754/preflight_cache_test.go
 z-nile/tests/acceptance/d0328/d0328_test.go
 z-nile/tests/acceptance/d0487/restack_test.go
 z-nile/tests/acceptance/d0498/ac1_salvage_layer_one_test.go
@@ -1126,6 +1130,8 @@ z-nile/tests/acceptance/d0749/signal_pool_test.go
 z-nile/tests/acceptance/d0751/start_no_track_test.go
 z-nile/tests/acceptance/d0752/staged_land_dispatch_test.go
 z-nile/tests/acceptance/d0753/no_jailed_autostart_test.go
+z-nile/tests/acceptance/d0759/restack_test.go
+z-nile/tests/acceptance/d0761/bind_env_test.go
 z-nile/tests/acceptance/f0339/docs_and_template_test.go
 z-nile/tests/acceptance/f0339/explain_approve_test.go
 z-nile/tests/acceptance/f0339/explainer_hygiene_test.go
