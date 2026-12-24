@@ -240,7 +240,7 @@ return t.spec("c0494 ./zn idea live CLI model preflight", function(it)
 			t.expect(has(fs.readFile(`{wt}/.trackers/pickman/issues/{id1}/{id1}.md`), "idea: challenged"))
 				.toBe(true)
 
-			-- Live catalog drops gemini-4-neon-medium (review.light) -> second run fails fast without caching
+			-- Live catalog drops gemini-4-neon-medium (review.light) -> second run fails fast (c0754 5-minute TTL cache bypassed)
 			fs.removeFile(promptLog)
 			local noReviewLight = (string.gsub(AGY_FULL, "gemini%-4%-neon%-medium\t[^\n]+\n", "", 1))
 			fs.writeFile(catFile, noReviewLight)
@@ -248,7 +248,7 @@ return t.spec("c0494 ./zn idea live CLI model preflight", function(it)
 				f,
 				wt,
 				{ "idea", id2, "--cli", "agy", "--text", "Retired models fail mid-flight." },
-				{ PATH = basePath, ZN_CLI = "" }
+				{ PATH = basePath, ZN_CLI = "", ZN_MODEL_PREFLIGHT_CACHE = "off" }
 			)
 			t.expect(rStale.ok).toBe(false)
 			t.expect(has(rStale.stderr, "[clis.agy.review].light")).toBe(true)

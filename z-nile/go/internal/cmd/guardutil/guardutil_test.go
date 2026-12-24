@@ -2,10 +2,13 @@ package guardutil_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"znile/internal/cmd/guardutil"
 )
@@ -618,5 +621,283 @@ all = "heavy"
 	orig.Fallbacks[0] = "mutated"
 	if again := guardutil.SettingsOf(layers); again.Fallbacks[0] != "kimi" {
 		t.Fatalf("SettingsOf returned aliased slice: %v", again.Fallbacks)
+	}
+}
+
+func writeTestCatalogBin(t *testing.T, dir, name, countFile, stdout string, exitCode int) string {
+	t.Helper()
+	bin := filepath.Join(dir, name)
+	qCount := "'" + strings.ReplaceAll(countFile, "'", "'\\''") + "'"
+	qOut := "'" + strings.ReplaceAll(stdout, "'", "'\\''") + "'"
+	rc := "0"
+	if exitCode != 0 {
+		rc = "1"
+	}
+	script := "#!/bin/sh\nprintf x >> " + qCount + "\nprintf '%s' " + qOut + "\nexit " + rc + "\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return bin
+}
+
+func testCatalogCount(t *testing.T, countFile string) int {
+	t.Helper()
+	data, err := os.ReadFile(countFile)
+	if os.IsNotExist(err) {
+		return 0
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(data)
+}
+
+func testCatalogCacheFiles(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".json") {
+			out = append(out, filepath.Join(dir, e.Name()))
+		}
+	}
+	return out
+}
+
+func rewriteCacheJSON(t *testing.T, path string, mutate func(map[string]any)) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	mutate(m)
+	out, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, out, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPreflightCacheDirAndEnvRules(t *testing.T) {
+	t.Parallel()
+	const agyOut = "gemini-4-neon-high\tGemini 4 Neon (High)\n"
+	tmp := t.TempDir()
+	binDir := filepath.Join(tmp, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	countFile := filepath.Join(tmp, "count")
+	bin := writeTestCatalogBin(t, binDir, "agy", countFile, agyOut, 0)
+
+	// XDG_CACHE_HOME takes precedence over HOME when ZN_MODEL_PREFLIGHT_CACHE_DIR is unset.
+	xdg := filepath.Join(tmp, "xdg")
+	home := filepath.Join(tmp, "home")
+	xdgEnv := []string{"PATH=/usr/bin:/bin", "XDG_CACHE_HOME=" + xdg, "HOME=" + home}
+	r := guardutil.ProbeCLI(context.Background(), "agy", bin, xdgEnv, nil)
+	if !r.OK || r.Stdout != agyOut {
+		t.Fatalf("XDG ProbeCLI = %+v", r)
+	}
+	if got := testCatalogCacheFiles(t, filepath.Join(xdg, "zn", "model-preflight")); len(got) != 1 {
+		t.Fatalf("XDG cache files = %v, want 1", got)
+	}
+	if got := testCatalogCacheFiles(t, filepath.Join(home, ".cache", "zn", "model-preflight")); len(got) != 0 {
+		t.Fatalf("HOME cache unexpectedly written when XDG_CACHE_HOME set: %v", got)
+	}
+
+	// HOME fallback when XDG_CACHE_HOME is empty or relative.
+	homeEnv := []string{"PATH=/usr/bin:/bin", "XDG_CACHE_HOME=relative/xdg", "HOME=" + home}
+	r = guardutil.ProbeCLI(context.Background(), "agy", bin, homeEnv, nil)
+	if !r.OK {
+		t.Fatalf("HOME fallback ProbeCLI = %+v", r)
+	}
+	if got := testCatalogCacheFiles(t, filepath.Join(home, ".cache", "zn", "model-preflight")); len(got) != 1 {
+		t.Fatalf("HOME cache files = %v, want 1", got)
+	}
+
+	// Slash-only XDG_CACHE_HOME falls through to valid HOME instead of using relative "zn/model-preflight".
+	slashXdgHome := filepath.Join(tmp, "slash-xdg-home")
+	slashXdgEnv := []string{"PATH=/usr/bin:/bin", "XDG_CACHE_HOME=/", "HOME=" + slashXdgHome}
+	r = guardutil.ProbeCLI(context.Background(), "agy", bin, slashXdgEnv, nil)
+	if !r.OK {
+		t.Fatalf("slash XDG fallback ProbeCLI = %+v", r)
+	}
+	if got := testCatalogCacheFiles(t, filepath.Join(slashXdgHome, ".cache", "zn", "model-preflight")); len(got) != 1 {
+		t.Fatalf("slash XDG fallback HOME cache files = %v, want 1", got)
+	}
+
+	// Slash-only HOME disables caching and writes nothing relative to cwd.
+	slashHomeCount := filepath.Join(tmp, "slash-home-count")
+	slashHomeBin := writeTestCatalogBin(t, binDir, "agy-slash-home", slashHomeCount, agyOut, 0)
+	slashHomeEnv := []string{"PATH=/usr/bin:/bin", "HOME=/"}
+	if r := guardutil.ProbeCLI(context.Background(), "agy", slashHomeBin, slashHomeEnv, nil); !r.OK {
+		t.Fatalf("slash HOME first call = %+v", r)
+	}
+	if r := guardutil.ProbeCLI(context.Background(), "agy", slashHomeBin, slashHomeEnv, nil); !r.OK {
+		t.Fatalf("slash HOME second call = %+v", r)
+	}
+	if got := testCatalogCount(t, slashHomeCount); got != 2 {
+		t.Fatalf("slash HOME invocations = %d, want 2 (slash-only HOME must disable caching)", got)
+	}
+
+	// Relative and slash-only ZN_MODEL_PREFLIGHT_CACHE_DIR fail closed to disabled caching.
+	for _, tc := range []struct {
+		name string
+		val  string
+	}{
+		{"relative dir", "relative/cache"},
+		{"slash only", "///"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := filepath.Join(tmp, strings.ReplaceAll(tc.name, " ", "_"))
+			b := writeTestCatalogBin(t, binDir, "agy-"+strings.ReplaceAll(tc.name, " ", "_"), c, agyOut, 0)
+			h := filepath.Join(tmp, "h-"+strings.ReplaceAll(tc.name, " ", "_"))
+			env := []string{"PATH=/usr/bin:/bin", "HOME=" + h, "ZN_MODEL_PREFLIGHT_CACHE_DIR=" + tc.val}
+			if r := guardutil.ProbeCLI(context.Background(), "agy", b, env, nil); !r.OK {
+				t.Fatalf("first call = %+v", r)
+			}
+			if r := guardutil.ProbeCLI(context.Background(), "agy", b, env, nil); !r.OK {
+				t.Fatalf("second call = %+v", r)
+			}
+			if got := testCatalogCount(t, c); got != 2 {
+				t.Fatalf("invocations = %d, want 2 (invalid cache dir must disable caching)", got)
+			}
+			if got := testCatalogCacheFiles(t, filepath.Join(h, ".cache", "zn", "model-preflight")); len(got) != 0 {
+				t.Fatalf("invalid override fell back to HOME cache: %v", got)
+			}
+		})
+	}
+}
+
+func TestPreflightCacheSchemaAndSymlinkDir(t *testing.T) {
+	t.Parallel()
+	const agyOut = "gemini-4-neon-high\tGemini 4 Neon (High)\n"
+	tmp := t.TempDir()
+	binDir := filepath.Join(tmp, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	countFile := filepath.Join(tmp, "count")
+	bin := writeTestCatalogBin(t, binDir, "agy", countFile, agyOut, 0)
+	cacheDir := filepath.Join(tmp, "cache")
+	env := []string{"PATH=/usr/bin:/bin", "ZN_MODEL_PREFLIGHT_CACHE_DIR=" + cacheDir}
+
+	if r := guardutil.ProbeCLI(context.Background(), "agy", bin, env, nil); !r.OK {
+		t.Fatalf("seed ProbeCLI = %+v", r)
+	}
+	files := testCatalogCacheFiles(t, cacheDir)
+	if len(files) != 1 {
+		t.Fatalf("seed cache files = %v, want 1", files)
+	}
+	cf := files[0]
+	validRaw, err := os.ReadFile(cf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCount := 1
+
+	for _, tc := range []struct {
+		name   string
+		mutate func(map[string]any)
+	}{
+		{"wrong version", func(m map[string]any) { m["version"] = 2 }},
+		{"zero created_at", func(m map[string]any) { m["created_at"] = 0 }},
+		{"negative created_at", func(m map[string]any) { m["created_at"] = -1 }},
+		{"empty stdout", func(m map[string]any) { m["stdout"] = "" }},
+		{"unparseable stdout", func(m map[string]any) { m["stdout"] = "not a model catalog\n" }},
+	} {
+		if err := os.WriteFile(cf, validRaw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		rewriteCacheJSON(t, cf, tc.mutate)
+		r := guardutil.ProbeCLI(context.Background(), "agy", bin, env, nil)
+		if !r.OK || r.Stdout != agyOut {
+			t.Fatalf("%s: ProbeCLI = %+v", tc.name, r)
+		}
+		wantCount++
+		if got := testCatalogCount(t, countFile); got != wantCount {
+			t.Fatalf("%s: invocations = %d, want %d", tc.name, got, wantCount)
+		}
+	}
+
+	// Symlinked cache directory refuses cache write and read without failing a valid live probe.
+	realDir := filepath.Join(tmp, "real-cache")
+	if err := os.MkdirAll(realDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	linkDir := filepath.Join(tmp, "link-cache")
+	if err := os.Symlink(realDir, linkDir); err != nil {
+		t.Fatal(err)
+	}
+	linkEnv := []string{"PATH=/usr/bin:/bin", "ZN_MODEL_PREFLIGHT_CACHE_DIR=" + linkDir}
+	if r := guardutil.ProbeCLI(context.Background(), "agy", bin, linkEnv, nil); !r.OK {
+		t.Fatalf("symlink cache dir ProbeCLI = %+v", r)
+	}
+	if got := testCatalogCacheFiles(t, realDir); len(got) != 0 {
+		t.Fatalf("symlink cache dir unexpectedly wrote %v", got)
+	}
+	if got := testCatalogCount(t, countFile); got != wantCount+1 {
+		t.Fatalf("symlink cache dir invocations = %d, want %d", got, wantCount+1)
+	}
+	wantCount++
+
+	// Symlinked parent directory (<link>/model-preflight) refuses cache write and read without failing a valid live probe.
+	realParent := filepath.Join(tmp, "real-parent")
+	if err := os.MkdirAll(realParent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	linkParent := filepath.Join(tmp, "link-parent")
+	if err := os.Symlink(realParent, linkParent); err != nil {
+		t.Fatal(err)
+	}
+	linkParentCache := filepath.Join(linkParent, "model-preflight")
+	linkParentEnv := []string{"PATH=/usr/bin:/bin", "ZN_MODEL_PREFLIGHT_CACHE_DIR=" + linkParentCache}
+	if r := guardutil.ProbeCLI(context.Background(), "agy", bin, linkParentEnv, nil); !r.OK {
+		t.Fatalf("symlink parent ProbeCLI = %+v", r)
+	}
+	if got := testCatalogCacheFiles(t, filepath.Join(realParent, "model-preflight")); len(got) != 0 {
+		t.Fatalf("symlink parent unexpectedly wrote %v", got)
+	}
+	if _, err := os.Lstat(filepath.Join(realParent, "model-preflight")); err == nil {
+		t.Fatalf("symlink parent unexpectedly created leaf dir inside symlink target")
+	}
+	wantCount++
+	if got := testCatalogCount(t, countFile); got != wantCount {
+		t.Fatalf("symlink parent invocations = %d, want %d", got, wantCount)
+	}
+
+	// FIFO at the cache file path misses cache and completes promptly without hanging.
+	if err := os.Remove(cf); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(cf, 0o600); err != nil {
+		t.Fatalf("mkfifo failed: %v", err)
+	}
+	if r := guardutil.ProbeCLI(context.Background(), "agy", bin, env, nil); !r.OK || r.Stdout != agyOut {
+		t.Fatalf("FIFO ProbeCLI = %+v", r)
+	}
+	wantCount++
+	if got := testCatalogCount(t, countFile); got != wantCount {
+		t.Fatalf("FIFO invocations = %d, want %d", got, wantCount)
+	}
+
+	// Timeout and TTL constants contract.
+	if guardutil.PreflightTimeout != 60*time.Second {
+		t.Fatalf("PreflightTimeout = %v, want 60s", guardutil.PreflightTimeout)
+	}
+	if guardutil.PreflightCacheTTL != 5*time.Minute {
+		t.Fatalf("PreflightCacheTTL = %v, want 5m", guardutil.PreflightCacheTTL)
 	}
 }

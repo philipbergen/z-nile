@@ -1,0 +1,4 @@
+z-nile/go/internal/cmd/guardutil/guardutil_test.go
+z-nile/go/internal/cmd/guardutil/modelpreflight.go
+z-nile/go/internal/cmd/guardutil/modelpreflight_cache.go
+z-nile/tests/lib/cachepaths.luau

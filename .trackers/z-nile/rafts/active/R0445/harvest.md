@@ -1,0 +1,2 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: slash-only root path passed filepath.IsAbs before TrimRight stripped it
+- final-review-001 F2 (erred z-design): zz-arch/read-cache-as-untrusted-input

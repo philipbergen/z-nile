@@ -408,6 +408,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/livecmd/serve.go"] = {
 		["root = filepath.Dir(filepath.Dir(real)) // the default state folder is <root>/.cache/live"] = "a comment after code; the line computes a root from a real path and writes nothing",
 	},
+	["z-nile/go/internal/cmd/guardutil/modelpreflight_cache.go"] = {
+		['return filepath.Join(strings.TrimRight(home, "/"), ".cache", "zn", "model-preflight")'] = "c0754: user model-preflight cache dir under HOME/.cache/zn/model-preflight; verified symlink-safe and written atomically via fsx.ReplaceFile",
+	},
 	["z-nile/go/internal/plumbing/meta.go"] = {
 		['StageDirRel = ".cache/plumbing"'] = "f0618: the stages' folder under the main checkout's .cache, kept by the sweep (plumbing is a preserved name); EnsureStage writes an item's own files there, never a fixture",
 	},
