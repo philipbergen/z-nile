@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="e789baad74bb3471a137243b8ae3ae3e3ea9a9e614e4defab158d292fe2e9545">
+<title>c0188: Retire lobby place</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --cobalt: #1d4ed8;
+    --cobalt-bg: #e8effc;
+    --warn-bg: #fff6dc;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 960px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  p.lead { color: var(--text-2); margin-top: 0; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.88em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  h3 { margin: 0.2rem 0 0.4rem; font-size: 1rem; color: var(--cobalt); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  ul.paths { columns: 2; column-gap: 1.5rem; padding-left: 1.2rem; }
+  ul.paths li { break-inside: avoid; margin-bottom: 0.25rem; font-size: 0.93em; }
+  @media (max-width: 700px) { ul.paths { columns: 1; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0188: Retire lobby place</h1>
+  <p class="lead">Removes Pickman's dead lobby place across <code>pickman/</code>, <code>portal/</code>, and <code>z-nile/</code> with zero change in what players see.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Every prerequisite for retiring Pickman's old lobby is now <strong>done</strong>: the portal is the experience's start place (<code>f0209</code>), hosts Pickman's start-level picker (<code>f0396</code>), sells Pickman plays on arcade's paid play (<code>c0202</code>), deploys through the N-place manifest (<code>c0210</code>), and game over sends players straight back to the portal (<code>f0187</code>). Players no longer enter the lobby place.</p>
+  <p>This chore deletes the dead lobby place files, moves the two tiny symbols that <code>Flow</code> still reads (<code>TravelPhase</code> and <code>revivesText</code>) directly into <code>Flow</code>, drops the unused <code>builds.lobby</code> entry from <code>portal/experience.json</code>, removes the obsolete <code>lobby.project.json</code> fallback in <code>z-nile/tests/lib/graph.luau</code>, and retires or narrows every affected promoted spec and chained SHA-256 hash pin in a single atomic sweep.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220">
+    <rect x="24" y="24" width="210" height="72" rx="8" fill="#e8effc" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="129" y="54" text-anchor="middle" font-size="14" font-weight="600" fill="#1d4ed8">Portal (start place)</text>
+    <text x="129" y="75" text-anchor="middle" font-size="11.5" fill="#2c2723">builds.lobby still in experience.json</text>
+
+    <rect x="275" y="24" width="210" height="72" rx="8" fill="#fff6dc" stroke="#7a5a18" stroke-width="1.5"/>
+    <text x="380" y="54" text-anchor="middle" font-size="14" font-weight="600" fill="#7a5a18">Dead lobby place</text>
+    <text x="380" y="75" text-anchor="middle" font-size="11.5" fill="#2c2723">lobby.project.json, src/lobby, runtime/lobby</text>
+
+    <rect x="526" y="24" width="210" height="72" rx="8" fill="#eaeef2" stroke="#57606a" stroke-width="1.5"/>
+    <text x="631" y="54" text-anchor="middle" font-size="14" font-weight="600" fill="#2c2723">Pickman game place</text>
+    <text x="631" y="75" text-anchor="middle" font-size="11.5" fill="#2c2723">Flow requires Logic/Lobby (2 symbols)</text>
+
+    <rect x="160" y="132" width="440" height="62" rx="8" fill="#f1efe9" stroke="#6e655a" stroke-width="1.2"/>
+    <text x="380" y="159" text-anchor="middle" font-size="13" fill="#2c2723">Tests &amp; tooling coupled to lobby</text>
+    <text x="380" y="179" text-anchor="middle" font-size="11.5" fill="#6e655a">c0128 → c0164 → c0380 → c0200 → c0649 → c0650 → c0198 → c0737, c0557, graph.luau</text>
+
+    <line x1="234" y1="60" x2="275" y2="60" stroke="#7a5a18" stroke-dasharray="4 3" stroke-width="1.5"/>
+    <line x1="526" y1="60" x2="485" y2="60" stroke="#57606a" stroke-width="1.5"/>
+    <line x1="380" y1="96" x2="380" y2="132" stroke="#6e655a" stroke-width="1.3"/>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <p>Every path from <code>### Touched modules</code>:</p>
+  <ul class="paths">
+    <li><code>pickman/lobby.project.json</code> — deleted.</li>
+    <li><code>pickman/src/lobby</code> — all 10 lobby client/server files deleted.</li>
+    <li><code>pickman/src/shared/Logic/Lobby</code> — deleted after moving 2 symbols to <code>Flow</code>.</li>
+    <li><code>pickman/src/shared/Logic/Flow/init.luau</code> — owns <code>TravelPhase</code>, <code>REVIVES</code>, and <code>revivesText</code>; drops <code>require("./Lobby")</code>.</li>
+    <li><code>pickman/tests/runtime/lobby</code> — deleted.</li>
+    <li><code>pickman/tests/unit/Lobby</code> — deleted (3 specs + 3 watches).</li>
+    <li><code>pickman/tests/place/lobby-pad.spec.luau</code> — deleted.</li>
+    <li><code>pickman/tests/place/lobby-pad.watch.txt</code> — deleted.</li>
+    <li><code>pickman/tests/place/fakeengine-paths.spec.luau</code> — switches from lobby place to game place.</li>
+    <li><code>pickman/tests/lib/fakeengine.luau</code> — drops unused <code>@logic/Lobby</code> import.</li>
+    <li><code>pickman/tests/meta/place-watches.spec.luau</code> — drops <code>lobby-pad</code> entry.</li>
+    <li><code>pickman/tests/inputs.tsv</code> — drops deleted lobby paths and retired specs (including <code>f0061/lobby-tooling.spec.luau</code>).</li>
+    <li><code>pickman/architecture.md</code> — drops <code>Lobby</code> row and <code>Flow -&gt; Lobby</code> edge.</li>
+    <li><code>pickman/skills/pickman-arch/SKILL.md</code> — drops lobby place rows from Layout.</li>
+    <li><code>pickman/skills/pickman-test/SKILL.md</code> — drops <code>tests/runtime/lobby/</code> and <code>place.load("lobby.project.json")</code> while keeping <code>run with `--place Portal &lt;version&gt;`</code>.</li>
+    <li><code>SETUP.md</code> — removes lobby serve step, <code>GamePlaceId on the lobby</code>, and broken rollback advice.</li>
+    <li><code>portal/experience.json</code> — removes <code>builds.lobby</code>; keeps <code>output: "lobby_version"</code>.</li>
+    <li><code>portal/tests/acceptance/f0209/rollback.spec.luau</code> — retired as documented.</li>
+    <li><code>portal/tests/acceptance/f0209/docs.spec.luau</code> — narrowed out rollback and pre-<code>f0209</code> wording checks.</li>
+    <li><code>z-nile/tests/lib/graph.luau</code> — removes <code>lobby.project.json</code> fallback from <code>placeInputs</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0185/graph.spec.luau</code> — expects 2-entry fallback.</li>
+    <li><code>z-nile/tests/acceptance/c0557/overrides-pinned.spec.luau</code> — drops 2 retired spec entries.</li>
+    <li><code>z-nile/tests/inputs.tsv</code> — drops <code>pickman/lobby.project.json</code> lines.</li>
+    <li><code>pickman/tests/acceptance/c0064</code> — <code>runtime</code> retired; <code>docs</code> and <code>project</code> narrowed.</li>
+    <li><code>pickman/tests/acceptance/c0128</code> — <code>golden</code> (<code>D26</code> + anchors), <code>guards</code> (drop 3 Boards cases), <code>titles</code> updated.</li>
+    <li><code>pickman/tests/acceptance/c0164</code> — <code>walls</code> SHA updated for <code>f0126/views</code>.</li>
+    <li><code>pickman/tests/acceptance/c0198</code> — <code>adapters</code> narrowed; <code>place</code> narrowed; <code>narrowed</code> drops <code>f0186/boards</code> (30→29).</li>
+    <li><code>pickman/tests/acceptance/c0200</code> — <code>adapters</code>, <code>logic</code>, <code>place</code>, and <code>narrowed</code> updated.</li>
+    <li><code>pickman/tests/acceptance/c0202</code> — <code>lobby</code> retired; <code>clients</code>, <code>place</code>, <code>records</code> narrowed.</li>
+    <li><code>pickman/tests/acceptance/c0380</code> — <code>narrowed</code> drops 2 retired specs, sets <code>cuts = 0</code> on 5, updates <code>NEW_D26</code> and lookups.</li>
+    <li><code>pickman/tests/acceptance/c0649</code> — <code>narrowed</code> digests updated for <code>f0146/place</code> and <code>f0186/gameover</code>.</li>
+    <li><code>pickman/tests/acceptance/c0650</code> — <code>helpers</code> narrowed; <code>namespaced</code> drops 2 retired specs; <code>pinned</code> updated (incl. <code>fakeengine.luau</code>).</li>
+    <li><code>pickman/tests/acceptance/c0737</code> — <code>narrowed</code> updates 8 digests (21 entries kept).</li>
+    <li><code>pickman/tests/acceptance/d0124</code> — <code>lobby</code> retired; <code>adapters</code> narrowed.</li>
+    <li><code>pickman/tests/acceptance/f0024</code> — <code>store</code> drops <code>Lobby.MAX_ROWS</code> comparison.</li>
+    <li><code>pickman/tests/acceptance/f0026</code> — <code>lobby</code> retired; <code>adapters</code> and <code>endtoend</code> narrowed.</li>
+    <li><code>pickman/tests/acceptance/f0061</code> — all 5 <code>lobby*.spec.luau</code> files retired (<code>travel.spec.luau</code> kept).</li>
+    <li><code>pickman/tests/acceptance/f0126</code> — <code>views</code> drops unused <code>Lobby</code> import.</li>
+    <li><code>pickman/tests/acceptance/f0145</code> — <code>lives</code>, <code>place</code>, <code>top</code>, <code>views</code> narrowed.</li>
+    <li><code>pickman/tests/acceptance/f0146</code> — <code>place</code> drops <code>LobbyPad</code> case.</li>
+    <li><code>pickman/tests/acceptance/f0148</code> — <code>lobby</code> retired; <code>adapters</code> narrowed.</li>
+    <li><code>pickman/tests/acceptance/f0186</code> — <code>boards</code> and <code>price</code> retired; <code>docs</code> and <code>gameover</code> narrowed.</li>
+  </ul>
+  <p><em>Out-of-raft lead follow-up (not in this raft's branch, keeping sequestration strictly <code>R100</code>):</em> after <code>c0188</code> binds, one tracker PR cleans the 13 owning <code>done/*/check.sh</code> files (12 <code>pickman</code> + 1 <code>portal</code>, including a single retired check in <code>c0237/check.sh</code>, removing <code>tests/unit/Lobby/*.spec.luau</code> from <code>d0124/check.sh:19</code>, and narrowing <code>f0061/check.sh:19</code>).</p>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 210">
+    <rect x="40" y="28" width="240" height="72" rx="8" fill="#d9f6e2" stroke="#1a7f37" stroke-width="1.5"/>
+    <text x="160" y="58" text-anchor="middle" font-size="14" font-weight="600" fill="#1a7f37">Portal (start place)</text>
+    <text x="160" y="79" text-anchor="middle" font-size="11.5" fill="#2c2723">games + portal only (output: lobby_version kept)</text>
+
+    <rect x="480" y="28" width="240" height="72" rx="8" fill="#d9f6e2" stroke="#1a7f37" stroke-width="1.5"/>
+    <text x="600" y="58" text-anchor="middle" font-size="14" font-weight="600" fill="#1a7f37">Pickman game place</text>
+    <text x="600" y="79" text-anchor="middle" font-size="11.5" fill="#2c2723">Flow owns TravelPhase &amp; revivesText; Best kept</text>
+
+    <rect x="140" y="132" width="480" height="54" rx="8" fill="#e8effc" stroke="#1d4ed8" stroke-width="1.3"/>
+    <text x="380" y="156" text-anchor="middle" font-size="13" font-weight="600" fill="#1d4ed8">Green gates, clean hashes, fail-closed Go root guards</text>
+    <text x="380" y="175" text-anchor="middle" font-size="11.5" fill="#2c2723">watch-check clean; digest chain updated bottom-up; root lobby.project.json still refused</text>
+
+    <line x1="280" y1="64" x2="480" y2="64" stroke="#1a7f37" stroke-width="1.8" marker-end="url(#arr)"/>
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1a7f37"/></marker></defs>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Move <code>TravelPhase</code>, <code>REVIVES</code>, and <code>revivesText</code> into <code>Flow</code></h3>
+    <ul class="pros">
+      <li>Deletes <code>pickman/src/shared/Logic/Lobby/</code> completely as captured and removes the <code>Flow -&gt; Lobby</code> architecture edge.</li>
+      <li>Zero change in player-visible text or types (<code>Flow.revivesText(nil)</code> explicitly returns <code>"REVIVES 0"</code>).</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires narrowing <code>f0186/gameover.spec.luau</code> (one line) and updating its digest in <code>c0649/narrowed.spec.luau</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Atomic cross-project chore across <code>pickman/</code>, <code>portal/</code>, and <code>z-nile/</code></h3>
+    <ul class="pros">
+      <li>Keeps <code>main</code> green at every commit: <code>portal</code>'s <code>c0210/manifest</code> and <code>f0209/rollback</code> and <code>z-nile</code>'s <code>c0557/overrides-pinned</code> fail the instant the lobby files disappear otherwise.</li>
+      <li>Follows <code>f0568</code>'s precedent with explicit <code>approval: pre-code</code> owner sign-off.</li>
+    </ul>
+    <ul class="cons">
+      <li>Larger single review diff (estimated 540 non-spec lines plus hash-pin updates), followed by one separate post-<code>c0188</code> lead tracker PR cleaning the 13 owning <code>done/*/check.sh</code> files so execution keeps sequestration strictly <code>R100</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Keep <code>output: "lobby_version"</code> and Go root-path guards</h3>
+    <ul class="pros">
+      <li>Preserves Portal's live CI/CD output key and keeps <code>z-nile</code> fail-closed against anyone re-adding a root-level <code>lobby.project.json</code>.</li>
+      <li>Avoids breaking <code>c0210/manifest</code>, <code>f0209/start</code>, and <code>f0209/deploy</code> contracts that still govern the Portal start place.</li>
+    </ul>
+    <ul class="cons">
+      <li>The historical string <code>lobby_version</code> stays in CI/CD output and <code>lobby.project.json</code> stays in the two Go root-guard allow/reject lists.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
