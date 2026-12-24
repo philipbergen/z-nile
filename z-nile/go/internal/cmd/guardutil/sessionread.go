@@ -679,6 +679,18 @@ func KimiTotals(cwd string, env map[string]string) map[string]int64 {
 	return out
 }
 
+var claudeFolderReplacer = strings.NewReplacer("/", "-", ".", "-")
+
+// claudeProjectDir returns the ~/.claude/projects/<encoded> folder for cwd:
+// trailing '/' is stripped, and only '/' and '.' are replaced with '-'.
+func claudeProjectDir(home, cwd string) string {
+	norm := strings.TrimRight(cwd, "/")
+	if norm == "" {
+		return ""
+	}
+	return home + "/.claude/projects/" + claudeFolderReplacer.Replace(norm)
+}
+
 // SessionRunning reads the currently running CLI session transcript for cwd (matching sessionread.running): one reader,
 // shared by Wave C finish and done.
 func SessionRunning(cwd string, env map[string]string, agy bool) SessionRead {
@@ -692,13 +704,14 @@ func SessionRunning(cwd string, env map[string]string, agy bool) SessionRead {
 
 	var claudePart *SessionPart
 	if sid := env["CLAUDE_CODE_SESSION_ID"]; sid != "" {
-		dir := h + "/.claude/projects/" + strings.ReplaceAll(normCwd, "/", "-")
-		p := dir + "/" + sid + ".jsonl"
-		if !IsFile(p) {
-			p = dir + "/" + sid
-		}
-		if raw, err := os.ReadFile(p); err == nil {
-			claudePart = ParseClaude(string(raw), wideSince, wideUntil)
+		if dir := claudeProjectDir(h, normCwd); dir != "" {
+			p := dir + "/" + sid + ".jsonl"
+			if !IsFile(p) {
+				p = dir + "/" + sid
+			}
+			if raw, err := os.ReadFile(p); err == nil {
+				claudePart = ParseClaude(string(raw), wideSince, wideUntil)
+			}
 		}
 	}
 	found = append(found, SessionFound{CLI: "claude", Part: claudePart})
@@ -757,7 +770,7 @@ func SessionSpan(cwd, sinceIso string, sinceUnix int64, untilIso string, untilUn
 	normCwd := strings.TrimRight(cwd, "/")
 	found := make([]SessionFound, 0, 5)
 
-	claudeDir := h + "/.claude/projects/" + strings.ReplaceAll(cwd, "/", "-")
+	claudeDir := claudeProjectDir(h, normCwd)
 	claude := &SessionPart{}
 	claudeSaw := false
 	for _, p := range filesUnder(claudeDir, ".jsonl", sinceUnix) {
