@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="cc95d6620047e09003408f166882c94c3e5a4db34e41ffed7509deaaaceeb587">
+<title>d0760: Go test cache testlog bloat</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0760: Go test cache testlog bloat</h1>
+  <p>Eliminates multi-megabyte Go <code># test log</code> files and 30–52+ minute <code>computeTestInputsID</code> stalls while preserving compiled <code>.a</code> build-cache reuse.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Go 1.27.4 unconditionally records every <code>stat</code> and <code>open</code> call (including temp fixtures) into <code># test log</code> files inside <code>~/.cache/zn/go-build</code> whenever Go's built-in test-result cache is active, and runs <code>filepath.EvalSymlinks</code> on every logged line with no deduplication on both cold and warm runs. Resolving <code>TMPDIR</code> does not stop this. Following the owner's Tier 3 Option 1 approval (2026-12-24), <code>d0760</code> removes <code>go_test_cache = "on"</code> from <code>z-nile/settings.toml</code> so gate tests run with <code>-count=1</code> (zero testlogs, compiled <code>.a</code> reuse intact, zero <code>c0609</code> overrides), adds a safe offline <code>./zn gocache prune</code> command to reclaim existing <code># test log</code> bloat, and adds permanent Go regression tests.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="20" y="40" width="165" height="90" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="102" y="72" text-anchor="middle" font-size="13" fill="#2c2723">z-nile/settings.toml</text>
+    <text x="102" y="95" text-anchor="middle" font-size="12" fill="#7a5a18">go_test_cache = "on"</text>
+    <text x="102" y="114" text-anchor="middle" font-size="11" fill="#6e655a">(no -count=1 flag)</text>
+
+    <line x1="185" y1="85" x2="235" y2="85" stroke="#57606a" stroke-width="2"/>
+    <polygon points="235,85 227,80 227,90" fill="#57606a"/>
+
+    <rect x="235" y="40" width="205" height="90" rx="8" fill="#fde8e8" stroke="#a61b1b"/>
+    <text x="337" y="70" text-anchor="middle" font-size="13" fill="#2c2723">Go testlog (~138 GB)</text>
+    <text x="337" y="92" text-anchor="middle" font-size="11" fill="#6e655a">12–116 MB # test log files</text>
+    <text x="337" y="112" text-anchor="middle" font-size="11" fill="#a61b1b">millions of temp stat/open</text>
+
+    <line x1="440" y1="85" x2="490" y2="85" stroke="#57606a" stroke-width="2"/>
+    <polygon points="490,85 482,80 482,90" fill="#57606a"/>
+
+    <rect x="490" y="40" width="170" height="90" rx="8" fill="#fde8e8" stroke="#a61b1b"/>
+    <text x="575" y="72" text-anchor="middle" font-size="13" fill="#2c2723">computeTestInputsID</text>
+    <text x="575" y="94" text-anchor="middle" font-size="12" fill="#a61b1b">30–52+ min lstat stall</text>
+    <text x="575" y="114" text-anchor="middle" font-size="11" fill="#6e655a">cold and warm runs</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/settings.toml</code>: remove <code>go_test_cache = "on"</code> so <code>zn settings --gate go_test_cache</code> defaults to <code>"off"</code> and <code>z-nile/check.sh</code> emits <code>-count=1</code>.</li>
+    <li><code>z-nile/go/internal/gocache/gocache.go</code>: pure shard/data-entry/header helpers (<code># test log\n</code>), <code>ResolveCacheDir</code>, and safe <code>O_NOFOLLOW</code> <code>Prune</code> keeping compiled <code>.a</code> and non-testlog entries untouched.</li>
+    <li><code>z-nile/go/internal/gocache/gocache_test.go</code>: unit tests for all classification, resolution, and safety rules.</li>
+    <li><code>z-nile/go/internal/cmd/gocache/gocache.go</code>: thin CLI adapter for <code>zn gocache prune [--dir] [--min-bytes] [--dry-run] [--json]</code>.</li>
+    <li><code>z-nile/go/internal/cmd/gocache/gocache_test.go</code>: CLI unit tests for flags, JSON/text output, and exit codes.</li>
+    <li><code>z-nile/go/cmd/zn/commands.go</code>: register <code>"gocache"</code> in sorted <code>nativeGoCommands</code>.</li>
+    <li><code>z-nile/go/cmd/zn/commands_test.go</code>: add <code>"gocache"</code> to <code>utilities</code> and update <code>nativeGoCommands</code> count 95 to 96.</li>
+    <li><code>z-nile/go/cmd/zn/front.go</code>: exempt <code>"gocache"</code> from tracker front door (works outside any git repo).</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code>: dispatch <code>case "gocache":</code> and add usage line.</li>
+    <li><code>z-nile/tests/tooling/live-cli.watch.txt</code>: list the two new non-test Go source files for <code>TestLiveSpecsWatchEveryGoSource</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="20" y="40" width="170" height="90" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="105" y="72" text-anchor="middle" font-size="13" fill="#2c2723">z-nile/settings.toml</text>
+    <text x="105" y="94" text-anchor="middle" font-size="12" fill="#1a7f37">go_test_cache omitted</text>
+    <text x="105" y="114" text-anchor="middle" font-size="11" fill="#6e655a">defaults to "off" (-count=1)</text>
+
+    <line x1="190" y1="85" x2="240" y2="85" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="240,85 232,80 232,90" fill="#1a7f37"/>
+
+    <rect x="240" y="40" width="205" height="90" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="342" y="70" text-anchor="middle" font-size="13" fill="#2c2723">GOCACHE (.a reused)</text>
+    <text x="342" y="92" text-anchor="middle" font-size="12" fill="#1a7f37">0 new # test log files</text>
+    <text x="342" y="112" text-anchor="middle" font-size="11" fill="#6e655a">no computeTestInputsID stall</text>
+
+    <line x1="445" y1="85" x2="495" y2="85" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="495,85 487,80 487,90" fill="#1a7f37"/>
+
+    <rect x="495" y="40" width="165" height="90" rx="8" fill="#e6f0ff" stroke="#1d4ed8"/>
+    <text x="577" y="70" text-anchor="middle" font-size="13" fill="#2c2723">zn gocache prune</text>
+    <text x="577" y="92" text-anchor="middle" font-size="11" fill="#1d4ed8">safe O_NOFOLLOW sweep</text>
+    <text x="577" y="112" text-anchor="middle" font-size="11" fill="#6e655a">deletes only # test log -d</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Disable Go test-result cache via settings.toml (Option 1 — approved 2026-12-24)</h3>
+    <ul class="pros">
+      <li>Removes the root cause for both cold and warm runs with zero overrides to <code>c0609</code>.</li>
+      <li>Preserves fast compiled <code>.a</code> build-cache reuse and runs faster than Go's own cache on fixture-heavy packages (E2b).</li>
+    </ul>
+    <ul class="cons">
+      <li>If someone re-adds <code>go_test_cache = "on"</code> later, Go's built-in testlog bloat would return unless guarded.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Dedicated standalone <code>zn gocache prune</code> command</h3>
+    <ul class="pros">
+      <li>Reclaims existing <code># test log</code> bloat safely with symlink, shard-name, and 11-byte header guards while keeping <code>doctor</code> read-only and <code>tmp</code> scoped to scratch trees.</li>
+      <li>Never mutates the real developer cache automatically during tests or gates.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one small utility command to <code>nativeGoCommands</code> (95 to 96) and requires the operator to run it once after landing.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
