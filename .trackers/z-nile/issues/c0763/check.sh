@@ -20,7 +20,9 @@ gotest() {
     tail -n 80 "$log"
     return 1
   }
-  grep -qE -- "^--- PASS: ${run_re#^}" "$log" && ! grep -qE -- "^--- (FAIL|SKIP): " "$log" || {
+  local name="${run_re#^}"
+  name="${name%\$}"
+  grep -qE -- "^--- PASS: ${name} \(" "$log" && ! grep -qE -- "^--- (FAIL|SKIP): " "$log" || {
     tail -n 80 "$log"
     return 1
   }
