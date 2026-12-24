@@ -437,3 +437,146 @@ func TestFinishParentOfRejectsExactTitleFollowedByCode(t *testing.T) {
 		t.Fatalf("finished origin/%s (tip %s): upstreamOf = %s, want finishParent %s", deliverytest.Layer, remoteTip, upRemote, finishParent)
 	}
 }
+
+func TestLowerTipInMultiLayerAfterAmend(t *testing.T) {
+	t.Parallel()
+	mainRepo := t.TempDir()
+	gitRun(t, mainRepo, "init", "-q", "-b", "main")
+	gitRun(t, mainRepo, "config", "user.name", "test")
+	gitRun(t, mainRepo, "config", "user.email", gittest.Email)
+	if err := os.MkdirAll(filepath.Join(mainRepo, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mainRepo, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	raftDir := filepath.Join(mainRepo, ".trackers", "z-nile", "rafts", "active", "R0001")
+	if err := os.MkdirAll(raftDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(raftDir, "R0001.md"), []byte("---\nid: R0001\nslug: multi-layer\nstatus: active\nissues: [c0001, c0002, c0003]\n---\n# R0001\n\n## Order & dependencies\n1. c0001\n2. c0002\n3. c0003\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, spec := range []struct{ id, title string }{
+		{"c0001", "first"},
+		{"c0002", "second"},
+		{"c0003", "third"},
+	} {
+		dir := filepath.Join(mainRepo, ".trackers", "z-nile", "issues", "active", spec.id)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		doc := "---\nid: " + spec.id + "\nslug: " + spec.title + "\nstatus: active\nraft: R0001\ntitle: " + spec.title + "\n---\n# " + spec.id + "\n"
+		if err := os.WriteFile(filepath.Join(dir, spec.id+".md"), []byte(doc), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitRun(t, mainRepo, "add", "-A")
+	gitRun(t, mainRepo, "commit", "-q", "-m", "seed")
+	forkSHA := gitRun(t, mainRepo, "rev-parse", "HEAD")
+
+	tr, err := store.OpenTracker(mainRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l1, _ := guardutil.ParseLayer("R0001/1/c0001")
+	l2, _ := guardutil.ParseLayer("R0001/2/c0002")
+	l3, _ := guardutil.ParseLayer("R0001/3/c0003")
+	allLayers := []guardutil.Layer{l1, l2, l3}
+
+	newRunner := func(orig map[string]string) *runner {
+		return &runner{
+			ctx:         context.Background(),
+			e:           guardutil.Env{RepoRoot: mainRepo, Environ: gittest.Env(t, "ZN_LIVE=off"), Stdin: bytes.NewReader(nil), Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}},
+			tracker:     tr,
+			layers:      allLayers,
+			origByLayer: orig,
+		}
+	}
+	newRunnerBoth := func(orig, judged map[string]string) *runner {
+		rn := newRunner(orig)
+		rn.judgedByLayer = judged
+		return rn
+	}
+
+	commitFile := func(rel, body, msg string) string {
+		full := filepath.Join(mainRepo, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gitRun(t, mainRepo, "add", rel)
+		gitRun(t, mainRepo, "commit", "-q", "-m", msg)
+		return gitRun(t, mainRepo, "rev-parse", "HEAD")
+	}
+
+	// (a) & (b): layer 2 with hand-amended post-finish commit above F1.
+	f1 := commitFile("z-nile/f1.txt", "1\n", "c0001: first")
+	commitFile("z-nile/f2.txt", "2\n", "c0002: second")
+	a2Tip := commitFile("z-nile/f2.txt", "2 amended\n", "R0001: review")
+
+	if got, err := newRunner(map[string]string{l1.Name: f1}).upstreamOf(l2, "R0001", a2Tip, forkSHA); err != nil || got != f1 {
+		t.Fatalf("(a) same-run origByLayer: got=%q err=%v want=%q", got, err, f1)
+	}
+	if got, err := newRunner(map[string]string{l1.Name: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"}).upstreamOf(l2, "R0001", a2Tip, forkSHA); err != nil || got != f1 {
+		t.Fatalf("(b) spine fallback with rebased F1': got=%q err=%v want=%q", got, err, f1)
+	}
+	// (f): layer 1 always returns "" from lowerTipIn.
+	if got := newRunner(map[string]string{l1.Name: f1}).lowerTipIn(l1, forkSHA, []commitMeta{{sha: f1, subject: "c0001: first", parent: forkSHA}}); got != "" {
+		t.Fatalf("(f) layer 1 lowerTipIn: got=%q want empty", got)
+	}
+
+	// (c): layer 2 with metadata-only post-finish commit on layer 1 returns meta1 via both paths.
+	gitRun(t, mainRepo, "reset", "-q", "--hard", f1)
+	meta1 := commitFile(".trackers/z-nile/rafts/active/R0001/final-review-001.md", "# review\n", "R0001: review")
+	commitFile("z-nile/f2.txt", "2\n", "c0002: second")
+	cTip := commitFile("z-nile/f2.txt", "2 amended\n", "R0001: review")
+	if got, err := newRunner(map[string]string{l1.Name: meta1}).upstreamOf(l2, "R0001", cTip, forkSHA); err != nil || got != meta1 {
+		t.Fatalf("(c) origByLayer meta1: got=%q err=%v want=%q", got, err, meta1)
+	}
+	if got, err := newRunner(map[string]string{}).upstreamOf(l2, "R0001", cTip, forkSHA); err != nil || got != meta1 {
+		t.Fatalf("(c) spine fallback meta1: got=%q err=%v want=%q", got, err, meta1)
+	}
+	// F1: consider both Orig and Judged and choose the deeper tip in forkSHA..tip.
+	if got, err := newRunnerBoth(map[string]string{l1.Name: f1}, map[string]string{l1.Name: meta1}).upstreamOf(l2, "R0001", cTip, forkSHA); err != nil || got != meta1 {
+		t.Fatalf("(c) stale orig=F1 with newer judged=meta1: got=%q err=%v want=%q", got, err, meta1)
+	}
+	if got, err := newRunnerBoth(map[string]string{l1.Name: meta1}, map[string]string{l1.Name: f1}).upstreamOf(l2, "R0001", cTip, forkSHA); err != nil || got != meta1 {
+		t.Fatalf("(c) ahead orig=meta1 with older judged=F1: got=%q err=%v want=%q", got, err, meta1)
+	}
+	if got, err := newRunnerBoth(map[string]string{}, map[string]string{l1.Name: meta1}).upstreamOf(l2, "R0001", cTip, forkSHA); err != nil || got != meta1 {
+		t.Fatalf("(c) missing orig with remote-only judged=meta1: got=%q err=%v want=%q", got, err, meta1)
+	}
+
+	// (d): layer 2 with F1 -> wip1 -> F2 -> A2' returns F1, never wip1.
+	gitRun(t, mainRepo, "reset", "-q", "--hard", f1)
+	commitFile("z-nile/wip1.txt", "wip\n", "wip 1")
+	commitFile("z-nile/f2.txt", "2\n", "c0002: second")
+	dTip := commitFile("z-nile/f2.txt", "2 amended\n", "R0001: review")
+	if got, err := newRunner(map[string]string{}).upstreamOf(l2, "R0001", dTip, forkSHA); err != nil || got != f1 {
+		t.Fatalf("(d) F1 -> wip1 -> F2 -> A2': got=%q err=%v want=%q", got, err, f1)
+	}
+
+	// (e): 3-layer stack F1 -> F2 -> F3 -> A3' returns F2 for both same-run and fresh origByLayer.
+	gitRun(t, mainRepo, "reset", "-q", "--hard", f1)
+	f2 := commitFile("z-nile/f2.txt", "2\n", "c0002: second")
+	commitFile("z-nile/f3.txt", "3\n", "c0003: third")
+	eTip := commitFile("z-nile/f3.txt", "3 amended\n", "R0001: review")
+	if got, err := newRunner(map[string]string{l1.Name: f1, l2.Name: f2}).upstreamOf(l3, "R0001", eTip, forkSHA); err != nil || got != f2 {
+		t.Fatalf("(e) 3-layer same-run origByLayer: got=%q err=%v want=%q", got, err, f2)
+	}
+	if got, err := newRunner(map[string]string{l1.Name: "1111111111111111111111111111111111111111", l2.Name: "2222222222222222222222222222222222222222"}).upstreamOf(l3, "R0001", eTip, forkSHA); err != nil || got != f2 {
+		t.Fatalf("(e) 3-layer spine fallback: got=%q err=%v want=%q", got, err, f2)
+	}
+
+	// (g): unrecognized lower commits with no FinishSubject match fall back to forkSHA.
+	gitRun(t, mainRepo, "reset", "-q", "--hard", forkSHA)
+	commitFile("z-nile/stray.txt", "s\n", "stray commit")
+	commitFile("z-nile/f2.txt", "2\n", "c0002: second")
+	gTip := commitFile("z-nile/f2.txt", "2 amended\n", "R0001: review")
+	if got, err := newRunner(map[string]string{}).upstreamOf(l2, "R0001", gTip, forkSHA); err != nil || got != forkSHA {
+		t.Fatalf("(g) unrecognized lower commits: got=%q err=%v want=%q", got, err, forkSHA)
+	}
+}
