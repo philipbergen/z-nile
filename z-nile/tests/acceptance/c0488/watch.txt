@@ -1099,6 +1099,7 @@ z-nile/tests/acceptance/c0720/pin_overrides.py
 z-nile/tests/acceptance/c0732/dispatch_chain_test.go
 z-nile/tests/acceptance/c0732/raft_plan_docs_test.go
 z-nile/tests/acceptance/c0747/captured_problem_test.go
+z-nile/tests/acceptance/d0328/d0328_test.go
 z-nile/tests/acceptance/d0487/restack_test.go
 z-nile/tests/acceptance/d0498/ac1_salvage_layer_one_test.go
 z-nile/tests/acceptance/d0538/promote_cleanup_test.go
