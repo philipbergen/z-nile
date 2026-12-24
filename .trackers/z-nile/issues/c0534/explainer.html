@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="6f1c802c6ad131c65a710ebf8bf2adfa09e53c9e36022a087f9168ce39cdc8ad">
+<title>c0534: Skill examples eval experiment</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0534: Skill examples eval experiment</h1>
+  <p>Controlled A/B eval experiment measuring whether concrete accepted/rejected examples improve pass rate or token cost across <code>zz-review</code>, <code>z-approve</code>, and <code>z-design</code>, keeping edits only when measured better and reverting otherwise.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Tests whether replacing abstract prose with concrete accepted/rejected examples in three skills improves <code>./zn eval</code> metrics. All three arms showed no measurable gain and were reverted to pre-experiment bytes; <code>experiment.md</code> and Go regression tests record the outcome, and per owner ruling (2026-12-24) AC2 checks zero diff on the three skill files rather than forcing 35 suspended legacy Luau specs.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="40" y="50" width="240" height="60" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="160" y="85" text-anchor="middle" font-size="14" fill="#1f2328">Unmeasured prose-only skill rules</text>
+    <rect x="340" y="50" width="260" height="60" rx="8" fill="#fbe9e7" stroke="#b54708"/>
+    <text x="470" y="85" text-anchor="middle" font-size="14" fill="#2c2723">AC2 blocked by 35 suspended Luau specs</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/skills/zz-review/SKILL.md</code>, <code>z-nile/skills/z-approve/SKILL.md</code>, <code>z-nile/skills/z-design/SKILL.md</code>: verified unchanged (reverted to pre-experiment bytes after A/B eval showed no measurable improvement).</li>
+    <li><code>z-nile/evals/z-approve/</code> &amp; <code>z-nile/evals/z-design/</code>: evaluation fixtures/records evaluated during the A/B experiment.</li>
+    <li><code>z-nile/go/internal/skillexamples/</code>: Go tests (<code>examples_test.go</code>) verifying <code>experiment.md</code> records each skill's kept/reverted status and enforces example block rules.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="40" y="50" width="250" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="165" y="85" text-anchor="middle" font-size="14" fill="#1a7f37">experiment.md + Go regression tests</text>
+    <rect x="340" y="50" width="260" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="470" y="85" text-anchor="middle" font-size="14" fill="#1a7f37">AC2 verifies zero diff on all 3 skills</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Zero-diff AC2 check after reverting all 3 skills (owner ruling 2026-12-24)</h3>
+    <ul class="pros">
+      <li>Proves none of the 3 skills changed without re-running 35 retired/suspended legacy Luau specs, immediately unblocking c0666.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires one re-approval of c0534's updated check.sh contract.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
