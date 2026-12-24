@@ -363,6 +363,7 @@ func TestAC3_PostActions(t *testing.T) {
 		"z-nile/templates/raft/doc.md",
 		"z-nile/templates/raft/check.sh",
 		"z-nile/vendor/marked.umd.js",
+		"z-nile/lib/fence.sh",
 	} {
 		if raw, err := os.ReadFile(filepath.Join(repoTop, filepath.FromSlash(rel))); err == nil {
 			writeFileAC3(t, filepath.Join(mainDir, filepath.FromSlash(rel)), string(raw), 0o644)
