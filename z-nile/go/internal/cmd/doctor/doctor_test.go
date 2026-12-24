@@ -170,3 +170,33 @@ max_tokens = 100000
 		t.Fatalf("doctor --models with relative PATH under opts.Dir failed: code=%d stdout=%q stderr=%q", code, out.String(), errBuf.String())
 	}
 }
+
+func TestZnCheck(t *testing.T) {
+	t.Parallel()
+	sha1 := "1111111111111111111111111111111111111111"
+	sha2 := "2222222222222222222222222222222222222222"
+	cases := []struct {
+		name       string
+		bin        string
+		version    string
+		originSHA  string
+		wantStatus string
+		wantSub    string
+	}{
+		{"missing zn", "", "", sha1, "fail", "zn not found on PATH: run ./zn install (see SETUP.md)"},
+		{"no origin/main skips freshness", "/usr/local/bin/zn", "", "", "ok", "origin/main unavailable; freshness not checked"},
+		{"unstamped zn fails closed", "/usr/local/bin/zn", "zn dev darwin/arm64\n", sha1, "fail", "has no z-nile commit stamp"},
+		{"stale zn fails", "/usr/local/bin/zn", "zn " + sha1[:12] + " darwin/arm64 z-nile " + sha1 + "\n", sha2, "fail", "is out of date"},
+		{"current full sha passes", "/usr/local/bin/zn", "zn " + sha2[:12] + " darwin/arm64 z-nile " + sha2 + "\n", sha2, "ok", sha2[:12]},
+		{"current short sha passes", "/usr/local/bin/zn", "zn " + sha2[:12] + " darwin/arm64\n", sha2, "ok", sha2[:12]},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			got := znCheck(c.bin, c.version, c.originSHA)
+			if got.Name != "prereq:zn" || got.Status != c.wantStatus || !strings.Contains(got.Detail, c.wantSub) {
+				t.Fatalf("znCheck(%q, %q, %q) = %+v, want status=%s detail containing %q", c.bin, c.version, c.originSHA, got, c.wantStatus, c.wantSub)
+			}
+		})
+	}
+}

@@ -122,6 +122,14 @@ local function buildCleanBin(base: string, trapLog: string, clis: { string }, in
 	for _, tool in { "rokit", "rojo", "selene", "stylua", "luau-lsp" } do
 		link(trap, `{bin}/{tool}`)
 	end
+	-- c0733: stub zn on PATH so prereq:zn passes in offline synthetic PATH fixtures
+	local fakeZn = `{base}/fake-zn`
+	fs.writeFile(
+		fakeZn,
+		'#!/bin/sh\nif [ "$1" = version ]; then sha=$(git log -1 --format=%H origin/main -- z-nile 2>/dev/null); echo "zn ${sha:-0123456789ab}"; exit 0; fi\nexit 1\n'
+	)
+	process.exec("chmod", { "+x", fakeZn })
+	link(fakeZn, `{bin}/zn`)
 	if includeGo then
 		local fakeGo = `{base}/fake-go`
 		fs.writeFile(
@@ -210,6 +218,10 @@ return t.spec("f0475 zn doctor CLI", function(it)
 			local sockDir = (string.gsub(process.exec("mktemp", { "-d" }).stdout, "%s+$", ""))
 			t.assert(sockDir ~= "", "mktemp -d")
 			local sock = `{sockDir}/live.sock`
+			if #sock > 100 then
+				-- macOS sockaddr_un.sun_path holds at most 103 usable bytes; fall back inside f.base when TMPDIR is too deep
+				sock = `{f.base}/s`
+			end
 			fs.writeFile(`{liveDir}/socket`, sock)
 			local beatLog = `{f.base}/beats.log`
 			local liveEnv = {
@@ -226,7 +238,7 @@ return t.spec("f0475 zn doctor CLI", function(it)
 				'"$ZNW" run --time 10 -- nc -lU "$sock" > "$log" 2>/dev/null &',
 				'i=0; while [ ! -S "$sock" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done',
 				'"$@"; code=$?',
-				"kill $! 2>/dev/null; wait",
+				'kill $! 2>/dev/null; wait; rm -f "$sock"',
 				"exit $code",
 			}, "\n")
 			local function underListener(args: { string }): process.ExecResult

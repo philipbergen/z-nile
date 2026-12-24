@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"znile/internal/release"
 )
 
 func TestPathWarning(t *testing.T) {
@@ -396,8 +398,8 @@ func TestParseVersionCommit(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if got := parseVersionCommit(c.out); got != c.want {
-				t.Fatalf("parseVersionCommit(%q) = %q, want %q", c.out, got, c.want)
+			if got := release.ParseVersionCommit(c.out); got != c.want {
+				t.Fatalf("release.ParseVersionCommit(%q) = %q, want %q", c.out, got, c.want)
 			}
 		})
 	}

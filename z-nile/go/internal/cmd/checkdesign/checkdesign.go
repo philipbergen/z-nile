@@ -60,8 +60,8 @@ var (
 	itCallRe          = regexp.MustCompile(`(?:^|[^A-Za-z0-9_])it\s*\(\s*"`)
 	choreIDWordRe     = regexp.MustCompile(`(?:^|[^A-Za-z0-9])c\d{4}(?:$|[^A-Za-z0-9])`)
 	thisChoreWordRe   = regexp.MustCompile(`(?:^|[^A-Za-z0-9])this\s+chore(?:$|[^A-Za-z0-9])`)
-	znRunBoundedRe    = regexp.MustCompile(`^\./zn\s+run\s+--time\s+\d+\s+--`)
-	znRunPrefixRe     = regexp.MustCompile(`^\./zn\s+run(?:$|[^A-Za-z0-9-])`)
+	znRunBoundedRe    = regexp.MustCompile(`^(?:\./)?zn\s+run\s+--time\s+\d+\s+--`)
+	znRunPrefixRe     = regexp.MustCompile(`^(?:\./)?zn\s+run(?:$|[^A-Za-z0-9-])`)
 	luneRunTargetRe   = regexp.MustCompile(`^lune\s+run\s+(\S+)`)
 	expBoldRe         = regexp.MustCompile(`^\s*[-*+]\s+\*\*(E\d+)(?:$|[^A-Za-z0-9])`)
 	expPlainRe        = regexp.MustCompile(`^\s*[-*+]\s+(E\d+)(?:$|[^A-Za-z0-9])`)
@@ -610,7 +610,7 @@ func CommandPasses(span string, homes []string) bool {
 	if znRunBoundedRe.MatchString(s) {
 		return true
 	}
-	if strings.HasPrefix(s, "./zn ") && !znRunPrefixRe.MatchString(s) {
+	if (strings.HasPrefix(s, "./zn ") || strings.HasPrefix(s, "zn ")) && !znRunPrefixRe.MatchString(s) {
 		return true
 	}
 	if strings.HasSuffix(s, "check.sh") {

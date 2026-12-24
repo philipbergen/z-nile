@@ -230,6 +230,13 @@ local function buildBaseBin(binDir: string, trapPath: string)
 	for _, tool in { "rokit", "rojo", "selene", "stylua", "luau-lsp" } do
 		link(trapPath, `{binDir}/{tool}`)
 	end
+	-- c0733: stub zn on PATH so prereq:zn passes in offline synthetic PATH fixtures
+	local fakeZn = `{binDir}/.fake-zn`
+	writeExec(
+		fakeZn,
+		'#!/bin/sh\nif [ "$1" = version ]; then sha=$(git log -1 --format=%H origin/main -- z-nile 2>/dev/null); echo "zn ${sha:-0123456789ab}"; exit 0; fi\nexit 1\n'
+	)
+	link(fakeZn, `{binDir}/zn`)
 end
 
 local function installCatalogCli(

@@ -44,3 +44,22 @@ func TestRunReadsTheCheckoutItIsTold(t *testing.T) {
 		}
 	}
 }
+
+func TestBareZnApproveRefusedAndWaitAllowed(t *testing.T) {
+	t.Parallel()
+	checkout := t.TempDir()
+	call := func(command string) string {
+		return `{"tool_name":"Bash","cwd":"` + checkout + `","tool_input":{"command":"` + command + `"}}`
+	}
+	var out, errOut bytes.Buffer
+	env := guardutil.Env{Stdin: strings.NewReader(call("zn approve c0010")), Stdout: &out, Stderr: &errOut, Environ: []string{"ZN_CHECKOUT=" + checkout}}
+	if code := Run(context.Background(), env, nil); code != 2 {
+		t.Fatalf("expected bare zn approve refused (exit 2), got %d stderr=%q", code, errOut.String())
+	}
+	out.Reset()
+	errOut.Reset()
+	env = guardutil.Env{Stdin: strings.NewReader(call("zn approve --wait --until 9999999999 c0010")), Stdout: &out, Stderr: &errOut, Environ: []string{"ZN_CHECKOUT=" + checkout}}
+	if code := Run(context.Background(), env, nil); code != 0 {
+		t.Fatalf("expected bare zn approve --wait allowed (exit 0), got %d stderr=%q", code, errOut.String())
+	}
+}

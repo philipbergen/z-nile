@@ -288,7 +288,7 @@ local LUAU_RUNS: { { args: string, code: number, stdout: string, stderr: string 
 		args = "doctor",
 		code = 1,
 		stderr = "",
-		stdout = "<host> prereq:git\n<host> prereq:gh\nFAIL rokit:tools: rokit.toml: missing\n<host> optional:go\nOK   parity:skills: 1 skills, .claude/skills/* and .agents/skills.json ok\nOK   parity:hooks: .claude/settings.json, .agents/hooks.json, and hook scripts in parity\nOK   parity:verifier: .agents/agents/verifier.md read-only and sandboxed\n<host> models:aliases\ndoctor: failed (1 failures, 0 warnings)\n",
+		stdout = "<host> prereq:git\n<host> prereq:gh\n<host> prereq:zn\nFAIL rokit:tools: rokit.toml: missing\n<host> optional:go\nOK   parity:skills: 1 skills, .claude/skills/* and .agents/skills.json ok\nOK   parity:hooks: .claude/settings.json, .agents/hooks.json, and hook scripts in parity\nOK   parity:verifier: .agents/agents/verifier.md read-only and sandboxed\n<host> models:aliases\ndoctor: failed (1 failures, 0 warnings)\n",
 	},
 	{
 		args = "doctor --parity",
@@ -519,8 +519,11 @@ return t.spec("c0547 AC1 Go audit, skills, and doctor unit tests and native pari
 				) ~= nil
 			).toBe(true)
 			process.exec("rm", { "-f", `{fakeBin}/agy` })
-			-- doctor default mode parity
-			compareBoth(repo, goBin, { "doctor" })
+			-- doctor default mode parity (c0733: stub zn on PATH so prereq:zn passes and failure count stays 1)
+			fs.writeFile(`{fakeBin}/zn`, "#!/usr/bin/env bash\necho 'zn 0123456789ab'\n")
+			process.exec("chmod", { "+x", `{fakeBin}/zn` })
+			compareBoth(repo, goBin, { "doctor" }, { PATH = `{fakeBin}:{origPath}` })
+			process.exec("rm", { "-f", `{fakeBin}/zn` })
 
 			fs.writeFile(`{repo}/.agents/agents/verifier.md`, "---\nname: wrong\n---\n")
 			local docFail = compareBoth(repo, goBin, { "doctor", "--parity" })
