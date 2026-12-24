@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 20:58	1 spec	0	0	test			8.213	3.740		8.213	tokens,ai
+2026-12-24 21:00	1 spec	0	0	test			17.194	5.016		17.194	tokens,ai
+2026-12-24 21:01	1 spec	0	0	test			3.401	2.912		3.401	tokens,ai
+2026-12-24 21:01	6 specs	0	0	test			7.526	3.640		7.526	tokens,ai
+2026-12-24 21:01	c0132: report who was in the specs' group when the sweeper is killed	36	7	build							tokens,wall,cpu,ai
+2026-12-24 21:03	affected	0	0	test			112.418	29.331		112.418	tokens,ai
+2026-12-24 21:06	1 spec	0	0	test			11.281	3.939		11.281	tokens,ai
+2026-12-24 21:07	1 spec	0	0	test			12.662	4.545		12.662	tokens,ai
+2026-12-24 22:51	static	0	0	test			76.532	9.372		76.532	tokens,ai
+2026-12-24 22:51	1 spec	0	0	test			2.918	2.259		2.918	tokens,ai
+2026-12-24 22:52	1 spec	0	0	test			7.244	2.239		7.244	tokens,ai
+2026-12-24 22:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
