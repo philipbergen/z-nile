@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="91f3e4ad80bfcb8dd31ead0dc3e173b4ac39b84edd9cf2a56b2deb8d11e1d58a">
+<title>f0597: Cross-harness tributary plan</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0597: Cross-harness tributary plan</h1>
+  <p class="meta">Adds a committed per-tributary delivery order file (<code>.trackers/&lt;project&gt;/plans/&lt;tributary&gt;.toml</code>, managed via <code>./zn plan</code>) and unifies tributary ranking across <code>./zn work next</code>, <code>./zn dispatch</code>, and the board Flow view using one shared Go function.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Today <code>./zn work next &lt;tributary&gt;</code>, <code>./zn dispatch &lt;tributary&gt;</code>, and the board Flow view rank work within a tributary using diverging rules, and no committed file lets you record an intentional delivery sequence across harnesses. <code>f0597</code> introduces a pure shared ranking package (<code>internal/tributaryplan</code>) and one committed TOML order list per tributary edited only through <code>./zn plan</code>: eligible listed units run in exact plan order first, and unlisted units fall back to the existing bands-then-unblocks order consistently everywhere.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="28" width="180" height="44" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="114" y="55" text-anchor="middle" font-size="13" fill="#1f2328">./zn work next &amp; dispatch</text>
+    <rect x="24" y="88" width="180" height="44" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="114" y="115" text-anchor="middle" font-size="13" fill="#1f2328">Board Flow tributary view</text>
+    <line x1="204" y1="50" x2="280" y2="50" stroke="#57606a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <line x1="204" y1="110" x2="280" y2="110" stroke="#57606a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <rect x="280" y="30" width="330" height="100" rx="8" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="445" y="68" text-anchor="middle" font-size="13" fill="#1f2328">Diverging rankers &amp; no committed plan</text>
+    <text x="445" y="92" text-anchor="middle" font-size="12" fill="#6e655a">Different next-unit order across CLIs and board</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/tributaryplan</code> (new pure package): TOML plan parser/writer, eligibility &amp; dependency-closure ranking function shared by work, dispatch, and board.</li>
+    <li><code>z-nile/go/internal/cmd/plan</code> (new command package): implements <code>./zn plan</code> (show, set/order, check) as the sole writer of <code>.trackers/&lt;project&gt;/plans/&lt;tributary&gt;.toml</code>.</li>
+    <li><code>z-nile/go/internal/publish/guard.go</code>, <code>z-nile/go/internal/cmd/deliveryutil/treehash.go</code>, <code>z-nile/go/internal/proofcache/donevalidate.go</code>: recognizes <code>plans/*.toml</code> as valid tracker state without loosening sequestration or cache invariants.</li>
+    <li><code>z-nile/go/internal/cmd/audit/audit.go</code>: validates plan files (missing/stale/closed IDs) during <code>./zn audit</code>.</li>
+    <li><code>z-nile/go/internal/cmd/work/cmd.go</code>, <code>z-nile/go/internal/cmd/work/work.go</code>, <code>z-nile/go/internal/cmd/work/workwalk.go</code>, <code>z-nile/go/internal/cmd/work/workread.go</code>, <code>z-nile/go/internal/cmd/work/hot.go</code>: uses shared <code>tributaryplan</code> ranking for tributary queries.</li>
+    <li><code>z-nile/go/internal/cmd/dispatch/cmd.go</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-dispatch__refused.txt</code>: applies tributary plan ordering when dispatching within a theme.</li>
+    <li><code>z-nile/go/internal/cmd/board/board.go</code>, <code>z-nile/go/internal/cmd/board/collect.go</code>, <code>z-nile/go/internal/cmd/board/model.go</code>, <code>z-nile/go/internal/cmd/board/read.go</code>, <code>z-nile/templates/board.html</code>: uses the same shared ranking and non-author eligibility checks in Flow view.</li>
+    <li><code>z-nile/go/cmd/zn/commands.go</code>, <code>z-nile/go/cmd/zn/commands_test.go</code>, <code>z-nile/go/cmd/zn/main.go</code>, <code>z-nile/go/cmd/zn/wave_d1.go</code>: registers and wires <code>./zn plan</code>.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>, <code>z-nile/skills/zz-arch/SKILL.md</code>: documents <code>./zn plan</code> and <code>internal/tributaryplan</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="185" height="68" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="112" y="72" text-anchor="middle" font-size="12" fill="#1f2328">plans/&lt;tributary&gt;.toml</text>
+    <text x="112" y="92" text-anchor="middle" font-size="11" fill="#1a7f37">written only via ./zn plan</text>
+    <line x1="205" y1="79" x2="248" y2="79" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="248" y="45" width="155" height="68" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+    <text x="325" y="72" text-anchor="middle" font-size="12" fill="#1f2328">internal/tributaryplan</text>
+    <text x="325" y="92" text-anchor="middle" font-size="11" fill="#6e655a">one shared ranker</text>
+    <line x1="403" y1="62" x2="450" y2="42" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="403" y1="79" x2="450" y2="79" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="403" y1="96" x2="450" y2="116" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="450" y="22" width="170" height="34" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="535" y="44" text-anchor="middle" font-size="12" fill="#1f2328">./zn work next &lt;trib&gt;</text>
+    <rect x="450" y="62" width="170" height="34" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="535" y="84" text-anchor="middle" font-size="12" fill="#1f2328">./zn dispatch &lt;trib&gt;</text>
+    <rect x="450" y="102" width="170" height="34" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="535" y="124" text-anchor="middle" font-size="12" fill="#1f2328">Board Flow view</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Match structural eligibility on board Flow while keeping author-specific/approval checks in work/dispatch</h3>
+    <ul class="pros">
+      <li>Keeps shared <code>board.html</code> deterministic, fast, and free of per-user author identity while eliminating every structural rank mismatch (deps, claims, unchallenged ideas, budgets).</li>
+    </ul>
+    <ul class="cons">
+      <li>Author-owned active resumes and pre-code <code>approval.md</code> filters remain evaluated in <code>work next</code>/<code>dispatch</code> rather than embedded in static <code>board.html</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Dedicated <code>plans/&lt;tributary&gt;.toml</code> edited only via <code>./zn plan</code> (not inside <code>tributaries.toml</code>)</h3>
+    <ul class="pros">
+      <li>Separates mutable delivery ordering from tributary definitions and prevents merge conflicts across tributaries.</li>
+      <li>Listed units run in order while unlisted units automatically retain existing bands-then-unblocks ranking.</li>
+    </ul>
+    <ul class="cons">
+      <li><code>compact</code>/<code>renumber</code> ID rewriting is deferred out of scope; <code>./zn plan check</code> and <code>./zn audit</code> flag stale IDs instead.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
