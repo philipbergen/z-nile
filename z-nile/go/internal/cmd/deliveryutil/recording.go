@@ -130,14 +130,27 @@ func HasUpstream(ctx context.Context, dir string, env []string) bool {
 	return err == nil && code == 0
 }
 
-// GitPush pushes the current branch quietly when an upstream is configured.
+// GitPush pushes the current branch quietly when an upstream is configured,
+// and records refs/zn/pushed/<layer> when a layer branch pushes to origin/<layer>.
 func GitPush(ctx context.Context, dir string, env []string) error {
-	if !HasUpstream(ctx, dir, env) {
+	upstream, _, code, err := cli.GitRun(ctx, dir, env, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+	if err != nil || code != 0 {
 		return nil
 	}
 	gout, stderr, code, err := cli.GitRun(ctx, dir, env, "push", "--quiet")
 	if err != nil || code != 0 {
 		return GitFailure([]string{"push", "--quiet"}, code, gout, stderr, err)
+	}
+	branchOut, _, bCode, bErr := cli.GitRun(ctx, dir, env, "branch", "--show-current")
+	if bErr != nil || bCode != 0 {
+		return nil
+	}
+	branch := strings.TrimSpace(branchOut)
+	if _, ok := guardutil.ParseLayer(branch); !ok || strings.TrimSpace(upstream) != "origin/"+branch {
+		return nil
+	}
+	if shaOut, _, sCode, sErr := cli.GitRun(ctx, dir, env, "rev-parse", "refs/heads/"+branch); sErr == nil && sCode == 0 {
+		NotePushed(ctx, guardutil.Env{RepoRoot: dir, Environ: env}, branch, strings.TrimSpace(shaOut))
 	}
 	return nil
 }

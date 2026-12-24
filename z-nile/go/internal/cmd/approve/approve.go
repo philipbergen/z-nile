@@ -1,6 +1,7 @@
 package approve
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -704,11 +705,22 @@ func (w *work) publishing() error {
 	return nil
 }
 
+// noteLayerPush records refs/zn/pushed/<branch> when branch is a layer branch and from resolves to a SHA.
+func noteLayerPush(ctx context.Context, env guardutil.Env, from, branch string) {
+	if _, ok := guardutil.ParseLayer(branch); !ok {
+		return
+	}
+	if sha, ok := guardutil.SHAOf(ctx, env.RepoRoot, env.Environ, from); ok {
+		deliveryutil.NotePushed(ctx, env, branch, sha)
+	}
+}
+
 // push pushes a branch by its own name, never forced: one that moved on origin refuses, and the record stays for the retry.
 func (w *work) push(from, branch string) error {
 	if _, words, ok := stateutil.TryGit(w.ctx, w.env, "push", "-q", "origin", from+":refs/heads/"+branch); !ok {
 		return w.notYet("git push origin %s failed: %s", branch, words)
 	}
+	noteLayerPush(w.ctx, w.env, from, branch)
 	return nil
 }
 
@@ -954,9 +966,6 @@ func (w *work) countActive() error {
 	if onHere { // a layer that is only on origin is already pushed
 		if err := w.push(ref, name); err != nil {
 			return err
-		}
-		if sha, ok := guardutil.SHAOf(w.ctx, w.env.RepoRoot, w.env.Environ, ref); ok {
-			deliveryutil.NotePushed(w.ctx, w.env, name, sha)
 		}
 	}
 	w.say("It lands with %s: pushed to %s, nothing to publish.", raft, name)

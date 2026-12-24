@@ -679,6 +679,7 @@ func (c *command) pushWorktreeBranchesBatch(items []*work, errs map[string]error
 			}
 			return
 		}
+		noteLayerPush(c.ctx, c.env, "HEAD", branch)
 		for _, w := range items {
 			c.say("It lands with %s: pushed to %s, nothing to publish.", layer.Raft, branch)
 			_ = w
@@ -779,6 +780,7 @@ func (c *command) pushActiveLayersBatch(items []*work, errs map[string]error) {
 				}
 				continue
 			}
+			noteLayerPush(c.ctx, c.env, pushRef, name)
 		}
 		for _, e := range entries {
 			c.say("It lands with %s: pushed to %s, nothing to publish.", e.raft, name)
@@ -1310,6 +1312,7 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 				c.say("approved %s %s on origin/%s", wr.plan.id, wr.hash, layerName)
 				c.say("It lands with %s: pushed to origin/%s, nothing to publish.", wr.raft, layerName)
 			}
+			deliveryutil.NotePushed(c.ctx, c.env, layerName, candidate)
 			return
 		} else if !isNonFastForward(words) {
 			rem := stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words)

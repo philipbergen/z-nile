@@ -10,9 +10,11 @@ import (
 	"sync"
 	"testing"
 
+	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/gittest"
 )
 
 func TestDedupeIDs(t *testing.T) {
@@ -255,5 +257,74 @@ func TestHereBatchPartialFailureOffline(t *testing.T) {
 	subj := strings.TrimSpace(run("log", "-1", "--format=%s"))
 	if subj != "tracker: approve f0001" {
 		t.Fatalf("unexpected commit subject: %q", subj)
+	}
+}
+
+func TestWorkPushRecordsLayerTipAndKeepsOnFailure(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tmp := t.TempDir()
+	origin := filepath.Join(tmp, "origin.git")
+	repo := filepath.Join(tmp, "repo")
+	peer := filepath.Join(tmp, "peer")
+	env := gittest.Env(t, "ZN_LIVE=off")
+	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, tmp, env, "clone", "-q", origin, repo)
+	gittest.Run(t, repo, env, "config", "user.name", gittest.Name)
+	gittest.Run(t, repo, env, "config", "user.email", gittest.Email)
+	if err := os.WriteFile(filepath.Join(repo, "f.txt"), []byte("seed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "seed")
+	gittest.Run(t, repo, env, "push", "-q", "-u", "origin", "main")
+
+	const layer = "R0010/1/c0010"
+	gittest.Run(t, repo, env, "checkout", "-q", "-b", layer)
+	if err := os.WriteFile(filepath.Join(repo, "f.txt"), []byte("one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "one")
+	firstSHA := strings.TrimSpace(gittest.Run(t, repo, env, "rev-parse", "HEAD"))
+
+	genv := guardutil.Env{RepoRoot: repo, Environ: env, Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}}
+	w := &work{command: &command{ctx: ctx, env: genv}, id: "c0010"}
+	if err := w.push("HEAD", layer); err != nil {
+		t.Fatalf("w.push success: %v", err)
+	}
+	if got := deliveryutil.PushedTip(ctx, genv, layer); got != firstSHA {
+		t.Errorf("after w.push success: refs/zn/pushed/%s = %q, want %q", layer, got, firstSHA)
+	}
+
+	// Non-layer branch push does not write refs/zn/pushed.
+	if err := w.push("HEAD", "prep-demo"); err != nil {
+		t.Fatalf("w.push prep-demo: %v", err)
+	}
+	if got := deliveryutil.PushedTip(ctx, genv, "prep-demo"); got != "" {
+		t.Errorf("prep-demo should not write refs/zn/pushed/prep-demo, got %q", got)
+	}
+
+	// Rejected push leaves refs/zn/pushed/<layer> unchanged.
+	gittest.Run(t, tmp, env, "clone", "-q", "-b", layer, origin, peer)
+	gittest.Run(t, peer, env, "config", "user.name", gittest.Name)
+	gittest.Run(t, peer, env, "config", "user.email", gittest.Email)
+	if err := os.WriteFile(filepath.Join(peer, "peer.txt"), []byte("peer\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, peer, env, "add", "-A")
+	gittest.Run(t, peer, env, "commit", "-qm", "peer")
+	gittest.Run(t, peer, env, "push", "-q", "origin", layer)
+
+	if err := os.WriteFile(filepath.Join(repo, "f.txt"), []byte("two\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "two")
+	if err := w.push("HEAD", layer); err == nil {
+		t.Fatal("expected rejected w.push to fail")
+	}
+	if got := deliveryutil.PushedTip(ctx, genv, layer); got != firstSHA {
+		t.Errorf("after rejected w.push: refs/zn/pushed/%s = %q, want %q", layer, got, firstSHA)
 	}
 }

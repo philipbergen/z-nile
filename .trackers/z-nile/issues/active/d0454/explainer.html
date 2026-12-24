@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="d0746e25c8b266ba580da87b48f01c7c227bda237111d308a804706451a0d000">
+<title>d0454: Every layer push records the tip this clone pushed</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --fill-bg: #fff6dc;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0454: Every layer push records the tip this clone pushed</h1>
+  <p>Contract <code>d0746e25c8b266ba580da87b48f01c7c227bda237111d308a804706451a0d000</code></p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When <code>./zn commit</code> or <code>./zn approve</code> pushes a layer branch, it did not update <code>refs/zn/pushed/&lt;layer&gt;</code>. When that ref fell behind origin's tip, <code>./zn restack</code> later refused a local rewrite or rebase as &ldquo;someone else's work&rdquo; even though this clone pushed the tip itself. This fix records <code>refs/zn/pushed/&lt;layer&gt;</code> at every remaining layer-push site only after the push exits 0.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="30" y="45" width="180" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="120" y="72" text-anchor="middle" font-size="13" fill="#1f2328">zn commit / zn approve</text>
+    <text x="120" y="92" text-anchor="middle" font-size="12" fill="#57606a">pushes layer branch</text>
+    <line x1="210" y1="77" x2="255" y2="77" stroke="#57606a" stroke-width="2"/>
+    <rect x="255" y="45" width="160" height="65" rx="8" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="335" y="72" text-anchor="middle" font-size="13" fill="#cf222e">refs/zn/pushed</text>
+    <text x="335" y="92" text-anchor="middle" font-size="12" fill="#cf222e">stays stale</text>
+    <line x1="415" y1="77" x2="460" y2="77" stroke="#cf222e" stroke-width="2"/>
+    <rect x="460" y="45" width="150" height="65" rx="8" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="535" y="72" text-anchor="middle" font-size="13" fill="#cf222e">zn restack</text>
+    <text x="535" y="92" text-anchor="middle" font-size="12" fill="#cf222e">refuses as foreign</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/recording.go</code>: <code>GitPush</code> checks <code>@{u}</code>, pushes, and on exit 0 calls <code>NotePushed</code> when on a valid layer branch whose upstream is <code>origin/&lt;branch&gt;</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/approve.go</code>: adds package-private <code>noteLayerPush</code>, calls it in <code>(*work).push</code> after exit 0, and removes the duplicate <code>NotePushed</code> block in <code>countActive</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/batch.go</code>: calls <code>noteLayerPush</code> / <code>deliveryutil.NotePushed</code> after exit 0 in <code>pushWorktreeBranchesBatch</code>, <code>pushActiveLayersBatch</code>, and <code>approveOriginLayerBatch</code>.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/deliveryutil_test.go</code>: adds <code>TestGitPushRecordsLayerTipAndGuards</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/batch_test.go</code>: adds <code>TestWorkPushRecordsLayerTipAndKeepsOnFailure</code>.</li>
+    <li><code>z-nile/go/internal/cmd/restack/restack_test.go</code>: unchanged.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="30" y="45" width="180" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="120" y="72" text-anchor="middle" font-size="13" fill="#1f2328">zn commit / zn approve</text>
+    <text x="120" y="92" text-anchor="middle" font-size="12" fill="#1a7f37">push exits 0</text>
+    <line x1="210" y1="77" x2="255" y2="77" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="255" y="45" width="160" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="335" y="72" text-anchor="middle" font-size="13" fill="#1a7f37">refs/zn/pushed</text>
+    <text x="335" y="92" text-anchor="middle" font-size="12" fill="#1a7f37">matches pushed SHA</text>
+    <line x1="415" y1="77" x2="460" y2="77" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="460" y="45" width="150" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="535" y="72" text-anchor="middle" font-size="13" fill="#1a7f37">zn restack</text>
+    <text x="535" y="92" text-anchor="middle" font-size="12" fill="#1a7f37">trusts local rewrite</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Update the five missing layer-push sites instead of wrapping all git pushes</h3>
+    <ul class="pros">
+      <li>Small, local change using the existing <code>deliveryutil.NotePushed</code> helper with no risk to non-layer pushes.</li>
+      <li>Keeps <code>restack.Source</code>, <code>restack.Decide</code>, and <code>restack.Trusted</code> unchanged.</li>
+    </ul>
+    <ul class="cons">
+      <li>Does not catch a hand-run plain <code>git push</code>, which remains an explicit non-goal.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
