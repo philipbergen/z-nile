@@ -56,13 +56,13 @@
   <h2>What changes where</h2>
   <ul>
     <li><code>z-nile/lib/znbuild.sh</code>: stages <code>z-nile/skills/&lt;name&gt;/</code> folders (excluding <code>lessons/</code>, <code>graduated.tsv</code>, <code>legacy-lessons.txt</code>) into standalone builds.</li>
-    <li><code>z-nile/go/internal/assets/assets.go</code>, <code>assets_embed.go</code>, <code>assets_test.go</code>: adds embedded skill discovery, content hashing (<code>SkillsID</code>), and read helpers.</li>
-    <li><code>z-nile/go/internal/boundcmd/hook.go</code>, <code>boundcmd_test.go</code>: adds <code>HarnessCursor</code>, explicit <code>ParseHookCall</code> precedence (Antigravity, Claude, Cursor), and <code>permission: "allow"|"deny"</code> output.</li>
+    <li><code>z-nile/go/internal/assets/assets.go</code>, <code>z-nile/go/internal/assets/assets_embed.go</code>, <code>z-nile/go/internal/assets/assets_test.go</code>: adds embedded skill discovery, content hashing (<code>SkillsID</code>), and read helpers.</li>
+    <li><code>z-nile/go/internal/boundcmd/hook.go</code>, <code>z-nile/go/internal/boundcmd/boundcmd_test.go</code>: adds <code>HarnessCursor</code>, explicit <code>ParseHookCall</code> precedence (Antigravity, Claude, Cursor), and <code>permission: "allow"|"deny"</code> output.</li>
     <li><code>z-nile/go/internal/harness</code> (new package): pure skill-sync planning (<code>skills_sync.go</code>), symlink-safe all-or-nothing atomic skill installer (<code>skills_fs.go</code>), pure harness detection and non-destructive JSON merge (<code>repo_merge.go</code>), and atomic repo wiring with <code>.git/info/exclude</code> management (<code>repo_fs.go</code>).</li>
-    <li><code>z-nile/go/cmd/zn/main.go</code>, <code>install.go</code>, <code>install_test.go</code>: adds <code>--skills-only</code>, rebuild/post-<code>done</code>/post-<code>sync</code> skill refresh planning, and mockable seams.</li>
-    <li><code>z-nile/go/cmd/zn/init.go</code>, <code>init_test.go</code>, <code>z-nile/go/internal/host/settings.go</code>, <code>z-nile/go/internal/setup/setup.go</code>, <code>wizard.go</code>, <code>setup_test.go</code>: adds optional <code>track_harness = true</code>, <code>--track-harness</code> flag and Step 8 wizard prompt, separate <code>HarnessExcludeLines</code>, and active-harness detection.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code>, <code>z-nile/go/cmd/zn/install.go</code>, <code>z-nile/go/cmd/zn/install_test.go</code>: adds <code>--skills-only</code>, rebuild/post-<code>done</code>/post-<code>sync</code> skill refresh planning, and mockable seams.</li>
+    <li><code>z-nile/go/cmd/zn/init.go</code>, <code>z-nile/go/cmd/zn/init_test.go</code>, <code>z-nile/go/internal/host/settings.go</code>, <code>z-nile/go/internal/setup/setup.go</code>, <code>z-nile/go/internal/setup/wizard.go</code>, <code>z-nile/go/internal/setup/setup_test.go</code>: adds optional <code>track_harness = true</code>, <code>--track-harness</code> flag and Step 8 wizard prompt, separate <code>HarnessExcludeLines</code>, and active-harness detection.</li>
     <li><code>z-nile/skills/zz-arch/SKILL.md</code>, <code>z-nile/tests/tooling/live-cli.watch.txt</code>: registers <code>internal/harness</code> in architecture docs and watch map.</li>
-    <li><code>.trackers/z-nile/issues/f0743/acceptance/harness_test.go</code>, <code>check.sh</code>: Go acceptance suite covering install, refresh, init merge, exclude/track modes, and symlink safety.</li>
+    <li><code>.trackers/z-nile/issues/f0743/acceptance/harness_test.go</code>, <code>.trackers/z-nile/issues/f0743/check.sh</code>: Go acceptance suite covering install, refresh, init merge, exclude/track modes, and symlink safety.</li>
   </ul>
 </section>
 
