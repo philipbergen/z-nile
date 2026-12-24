@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0761 | defect |  | 611 | 12 | 0.0 | 443921 |
 
-**Total:** +611 / -12 lines, 0.0 agent-minutes, 443921 tokens over 17 records
-<!-- totals: added=611 removed=12 minutes=0.0 records=17 tokens=443921 -->
+**Total:** +611 / -12 lines, 0.0 agent-minutes, 443921 tokens over 18 records
+<!-- totals: added=611 removed=12 minutes=0.0 records=18 tokens=443921 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
