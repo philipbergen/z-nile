@@ -125,11 +125,12 @@ func TestC0547DispatchAcceptance(t *testing.T) {
 			{"busy"},
 			{"check-design", "c0010"},
 			{"lessons", "--check"},
+			{"stack", "R0001"},
 		}
 		for _, args := range guardedCmds {
 			f := newFake(t, false)
 			f.d.cwd = func() (string, error) { return bareRepo, nil }
-			f.d.env = append(f.d.env, "ZN_LIVE=off")
+			f.d.env = append(f.d.env, "ZN_LIVE=off", "ZN_LAUNCHER_TOP="+bareRepo)
 			starts := childStarts(t, f)
 			code := run(args, f.d)
 			if n := starts(); code != 1 || !strings.Contains(f.errOut.String(), "refusing to run:") || n != 0 {
@@ -140,13 +141,12 @@ func TestC0547DispatchAcceptance(t *testing.T) {
 		readOnlyCmds := [][]string{
 			{"audit"},
 			{"doctor", "--parity"},
-			{"stack", "R0001"},
 			{"trace", "R0001"},
 		}
 		for _, args := range readOnlyCmds {
 			f := newFake(t, false)
 			f.d.cwd = func() (string, error) { return bareRepo, nil }
-			f.d.env = append(f.d.env, "ZN_LIVE=off")
+			f.d.env = append(f.d.env, "ZN_LIVE=off", "ZN_LAUNCHER_TOP="+bareRepo)
 			starts := childStarts(t, f)
 			_ = run(args, f.d)
 			if n := starts(); strings.Contains(f.errOut.String(), "refusing to run:") || n != 0 {
@@ -313,7 +313,7 @@ local function seedLocalFixture(base: string): string
 	fs.writeDir(`{repo}/.trackers/z-nile/issues/active/c0010/acceptance`)
 	fs.writeFile(
 		`{repo}/.trackers/z-nile/issues/active/c0010/c0010.md`,
-		"---\nid: c0010\ntype: chore\ntitle: Demo layer\nslug: demo-layer\nraft: R0001\ndepends_on: []\nemergent: false\nrisk: normal\ndesign: ready\ncreated: 2026-12-01\nstatus: active-a-b-c\n---\n\n# c0010: Demo layer\n\n## Problem\n- Must pass.\n\n## Solution\n- Pass it.\n\n## Design\nDetails.\n\n## Unknowns & experiments\n- E1 (read): read repo.\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- acceptance/demo.spec.luau :: works -> AC1\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: works\n"
+		"---\nid: c0010\ntype: chore\ntitle: Demo layer\nslug: demo-layer\nraft: R0001\ndepends_on: []\nemergent: false\nrisk: normal\ndesign: ready\ncreated: 2026-12-01\nstatus: active-a-b-c\n---\n\n# c0010: Demo layer\n\n## Problem\n- Must pass.\n\n## Solution\n- Pass it.\n\n## Design\nDetails.\n\n## Unknowns & experiments\n- E1 (read): read repo.\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- acceptance/demo.spec.luau :: works -> AC1\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: works\n\n## Steelman\nSimpler: none simpler.\n"
 	)
 	fs.writeFile(
 		`{repo}/.trackers/z-nile/issues/active/c0010/check.sh`,

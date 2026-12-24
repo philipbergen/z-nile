@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 21:41	2 specs	0	0	test			41.121	5.842		41.121	tokens,ai
+2026-12-24 21:42	2 specs	0	0	test			39.265	4.573		39.265	tokens,ai
+2026-12-24 21:43	affected	0	0	test			8.876	30.910		8.876	tokens,ai
+2026-12-24 21:43	affected	0	0	test			21.318	18.153		21.318	tokens,ai
+2026-12-24 21:43	2 specs	0	0	test			0.606	0.643		0.606	tokens,ai
+2026-12-24 21:43	2 runs	0	0	other			36.039	50.529			tokens,ai
+2026-12-24 21:44	c0763: fix c0547 promoted specs (blocked on sequestered check.sh)	5	5	build							tokens,wall,cpu,ai
+2026-12-24 21:47	2 specs	0	0	test			16.158	64.361		16.158	tokens,ai
+2026-12-24 21:48	2 specs	0	0	test			0.618	0.616		0.618	tokens,ai
+2026-12-24 21:49	static	0	0	test			4.428	9.416		4.428	tokens,ai
+2026-12-24 21:49	1 spec	0	0	test			2.881	2.206		2.881	tokens,ai
+2026-12-24 21:49	2 specs	0	0	test			13.467	2.207		13.467	tokens,ai
+2026-12-24 21:49	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

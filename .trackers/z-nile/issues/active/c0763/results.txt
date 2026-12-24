@@ -1,0 +1,7 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0547/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 10 Wave A3 commands natively without Lune or Perl, preserves host allowlist and native host audit, and keeps legacy Luau and commands.go clean
+z-nile/tests/acceptance/c0547/parity-cmds.spec.luau
+	audit, skills (check and write modes), and doctor match expected outputs and exit codes under both forms
+	model, capture, and busy match expected outputs and exit codes under both forms
+	stack, check-design, lessons, and trace match expected outputs and exit codes under both forms
