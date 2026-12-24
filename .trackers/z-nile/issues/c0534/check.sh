@@ -25,15 +25,13 @@ examples() {
   return "$rc"
 }
 
-# The promoted specs that quote the three skills keep passing (their pinned phrases survive the edit).
+# Owner ruling (2026-12-24): c0534 reverted all three skills to pre-experiment bytes; verify zero diff on the three
+# skill files instead of forcing ZN_LUAU_SPECS=run across 35 legacy suspended Luau specs.
 pinned() {
-  local specs
-  specs=$(grep -rl -e 'zz-review/SKILL.md' -e 'z-approve/SKILL.md' -e 'z-design/SKILL.md' tests/acceptance) || return 1
-  [[ -n $specs ]] || {
-    echo "no promoted spec quotes the three skills" >&2
-    return 1
-  }
-  ZN_LUAU_SPECS=run lune run tests/run -- $specs
+  git diff --quiet origin/main -- \
+    skills/zz-review/SKILL.md \
+    skills/z-approve/SKILL.md \
+    skills/z-design/SKILL.md
 }
 
 check "AC1: z-nile/go/internal/skillexamples/examples_test.go: the experiment record keeps or reverts each skill, and each kept skill has one accepted and one rejected example within 60 lines" \
