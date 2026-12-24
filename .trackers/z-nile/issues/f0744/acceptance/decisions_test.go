@@ -123,6 +123,7 @@ func initFixtureRepo(t *testing.T) (mainDir, wtDir string, env []string) {
 	if r := runCmd(t, mainDir, env, git, "remote", "add", "origin", origin); r.code != 0 {
 		t.Fatalf("git remote add failed: %s", r.stderr)
 	}
+	writeFile(t, filepath.Join(mainDir, ".gitignore"), ".cache/\n.worktree/\n")
 	writeFile(t, filepath.Join(mainDir, "z-nile", "projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	if rawFence, ferr := os.ReadFile(filepath.Join(topDir(t), "z-nile", "lib", "fence.sh")); ferr == nil {
 		fencePath := filepath.Join(mainDir, "z-nile", "lib", "fence.sh")

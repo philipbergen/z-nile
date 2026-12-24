@@ -17,7 +17,9 @@ gotest() {
   log=$(mktemp "${TMPDIR:-/tmp}/f0744-ac${ac}.XXXXXX") || return 1
   (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off F0744_TOP="$ZN_ROOT" pickman_signal_jail -- go test -count=1 -v -timeout 300s -run "$want" "$A/decisions_test.go") >"$log" 2>&1
   rc=$?
-  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${want#^}" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
+  local name="${want#^}"
+  name="${name%\$}"
+  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${name} \(" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
     tail -n 80 "$log"
     rm -f "$log"
     return 1
