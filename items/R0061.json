@@ -1,10 +1,10 @@
 {
   "version": 1,
   "id": "R0061",
-  "state": "preparing",
-  "stamp": "preparing-walrus-copper-jolly",
+  "state": "prepared",
+  "stamp": "prepared-marble-pink-plucky",
   "base_doc_blob": "361e68a7c50e6f2c84abda62904c5c6709644c4c",
-  "updated_at": 1798153072.928,
-  "actor": "unfold",
-  "via": "unfold"
+  "updated_at": 1798153768.357,
+  "actor": "release",
+  "via": "release"
 }
