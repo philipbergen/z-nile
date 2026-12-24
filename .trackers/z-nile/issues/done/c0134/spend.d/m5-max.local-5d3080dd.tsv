@@ -1,0 +1,18 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 23:22	1 spec	0	0	test			9.148	6.024		9.148	tokens,ai
+2026-12-24 23:23	1 spec	0	0	test			11.477	4.776		11.477	tokens,ai
+2026-12-24 23:23	1 spec	0	0	test			21.952	5.111		21.952	tokens,ai
+2026-12-24 23:23	c0134: fix accept.spec.luau header comment	4	4	build							tokens,wall,cpu,ai
+2026-12-24 23:25	1 spec	0	0	test			23.550	5.041		23.550	tokens,ai
+2026-12-24 23:25	1 spec	0	0	test			21.329	5.169		21.329	tokens,ai
+2026-12-24 23:26	static	0	0	test			16.335	31.245		16.335	tokens,ai
+2026-12-24 23:26	1 spec	0	0	test			15.222	5.009		15.222	tokens,ai
+2026-12-24 23:26	1 spec	0	0	test			11.748	5.059		11.748	tokens,ai
+2026-12-24 23:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 23:32	full	0	0	test			210.954	77.399		210.954	tokens,ai
+2026-12-24 23:32	R0061: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 23:32	R0061: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 23:36	affected	0	0	test			16.588	20.161		16.588	tokens,ai
+2026-12-24 23:38	R0061: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 23:41	affected	0	0	test			46.691	34.809		46.691	tokens,ai
+2026-12-24 23:44	R0061: bind c0134	0	0	deliver	16559282	gemini-4-neon-xhigh					wall,cpu,ai

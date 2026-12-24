@@ -1,0 +1,5 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0131/accept.spec.luau
+	AC1: an empty transaction from a check.sh flow is accepted in every phase
+	AC1: a fetch that creates or moves a remote-tracking ref is still accepted
+	cleans up
