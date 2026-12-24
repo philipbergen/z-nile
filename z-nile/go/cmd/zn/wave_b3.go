@@ -10,6 +10,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/land"
 	"znile/internal/cmd/mergeready"
+	cmdquestions "znile/internal/cmd/questions"
 	"znile/internal/cmd/sync"
 	cmdtaste "znile/internal/cmd/taste"
 )
@@ -29,6 +30,7 @@ var waveB3 = map[string]waveCommand{
 	"go-status":   {run: gostatus.Run, readOnly: true},
 	"land":        {run: land.Run, beat: true},
 	"merge-ready": {run: mergeready.Run, readOnly: true},
+	"questions":   {run: cmdquestions.Run, readOnly: true},
 	"sync":        {run: sync.Run, beat: true},
 	"taste":       {run: cmdtaste.Run, readOnly: true},
 }

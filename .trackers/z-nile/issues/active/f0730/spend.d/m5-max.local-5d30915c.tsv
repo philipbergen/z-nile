@@ -1,0 +1,16 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 04:05	f0730: implement questions command and record handoff (blocked on sequestered acceptance fixture)	1297	4	build							tokens,wall,cpu,ai
+2026-12-24 03:36	static	0	0	test			1358.148	30.067		1358.148	tokens,ai
+2026-12-24 03:37	f0730: satisfy cache-paths and live-cli watch guards	11	2	build							tokens,wall,cpu,ai
+2026-12-24 04:05	static	0	0	test			1631.619	15.863		1631.619	tokens,ai
+2026-12-24 04:05	1 spec	0	0	test			18.461	6.737		18.461	tokens,ai
+2026-12-24 04:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 04:09	R0420: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 04:19	R0420: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 04:22	f0730: fix final-review-001 F1 F2 F3	177	36	code-review							tokens,wall,cpu,ai
+2026-12-24 04:22	R0420: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 04:26	R0420: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 04:27	f0730: keep standalone bold question lines in body mode	45	1	code-review							tokens,wall,cpu,ai
+2026-12-24 04:51	static	0	0	test			1386.988	17.206		1386.988	tokens,ai
+2026-12-24 04:51	1 spec	0	0	test			6.384	4.610		6.384	tokens,ai
+2026-12-24 04:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

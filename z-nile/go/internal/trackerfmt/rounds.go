@@ -151,6 +151,11 @@ func openLabelFor(reviewName, id string) string {
 	return id
 }
 
+// OpenSection returns the raw body of the "## Open to the human" section and whether it exists.
+func OpenSection(doc string) (string, bool) {
+	return openSectionOf(doc, "Open to the human")
+}
+
 func openSectionOf(doc, heading string) (string, bool) {
 	hay := "\n" + doc
 	mark := "\n## " + heading

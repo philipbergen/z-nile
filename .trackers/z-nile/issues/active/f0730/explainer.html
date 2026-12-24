@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="8cf614cc94c5434e7562d9c4c89e874e323a3e47f160d63ffd0554ad60dd388c">
+<title>f0730: Question map</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0730: Question map</h1>
+  <p class="meta">Read-only <code>./zn questions [--all] [--project &lt;name&gt;]</code> command that gathers open dispatch questions, review <code>## Open to the human</code> bullets, and recommended closes into one markdown view.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Open decisions for the owner are currently scattered across <code>.cache/dispatch/&lt;id&gt;/questions.md</code> files and <code>## Open to the human</code> sections inside issue and raft documents, each formatted slightly differently. <code>./zn questions</code> aggregates them offline, without modifying any file or adding a new skill, into a single deterministically numbered markdown list (<code>Q1</code>, <code>Q2</code>, ...) with indented options, a one-line recommendation tag, a consistent reply format, and a top-level <code>## Recommended closes</code> summary.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="30" y="30" width="220" height="44" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="140" y="57" text-anchor="middle" font-size="13" fill="#1f2328">.cache/dispatch/*/questions.md</text>
+    <rect x="30" y="88" width="220" height="44" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="140" y="115" text-anchor="middle" font-size="13" fill="#1f2328">## Open to the human sections</text>
+    <line x1="250" y1="52" x2="360" y2="80" stroke="#57606a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <line x1="250" y1="110" x2="360" y2="80" stroke="#57606a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <rect x="360" y="50" width="250" height="60" rx="8" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="485" y="76" text-anchor="middle" font-size="13" fill="#1f2328">Manual hunt across files</text>
+    <text x="485" y="95" text-anchor="middle" font-size="12" fill="#6e655a">Inconsistent formats, stale items mixed in</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/trackerfmt/rounds.go</code>: exports <code>OpenSection(doc string) (string, bool)</code> as a thin wrapper around the existing <code>openSectionOf(doc, "Open to the human")</code> reader.</li>
+    <li><code>z-nile/go/internal/questions/questions.go</code>: new pure package (zero I/O) implementing <code>ParseDispatchQuestions</code> (including headingless prose fallback), <code>ParseOpenHuman</code> (skipping ruled and guessed bullets), <code>IsRecommendedClose</code> (excluding unrelated phrases like <code>close the gap</code>), deterministic <code>Build</code> numbering, and unclipped <code>RenderMarkdown</code>.</li>
+    <li><code>z-nile/go/internal/questions/questions_test.go</code>: unit tests covering parsing, fallback, close classification, deterministic ordering, and empty/edge cases.</li>
+    <li><code>z-nile/go/internal/cmd/questions/questions.go</code>: read-only CLI adapter parsing <code>--help</code>/<code>--all</code>/<code>--project</code>, resolving <code>.cache/dispatch/</code> via <code>cli.MainRoot</code>, walking registered tracker roots via <code>projects.Load</code>, filtering stale <code>done/</code>/<code>retired/</code>/<code>closed</code> dispatch files unless <code>--all</code> is passed, and exiting <code>2</code> on invalid arguments.</li>
+    <li><code>z-nile/go/internal/cmd/questions/questions_test.go</code>: fixture tests for flags, stale filtering, <code>--all</code>, <code>--project</code>, missing <code>.cache/dispatch/</code>, and linked-worktree <code>MainRoot</code> resolution.</li>
+    <li><code>z-nile/go/cmd/zn/commands.go</code>: registers <code>"questions"</code> in sorted <code>nativeGoCommands</code>.</li>
+    <li><code>z-nile/go/cmd/zn/wave_b3.go</code>: wires <code>"questions": {run: cmdquestions.Run, readOnly: true}</code>.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code>: adds one-line <code>questions [--all] [--project &lt;name&gt;]</code> usage entry.</li>
+    <li><code>z-nile/go/cmd/zn/commands_test.go</code>: updates expected <code>nativeGoCommands</code> count to <code>95</code> (including <code>questions</code>, <code>explain</code>, and <code>pdi</code>).</li>
+    <li><code>z-nile/go/cmd/zn/wave_b3_test.go</code>: adds <code>questions --help</code> probe to <code>TestWaveB3</code>.</li>
+    <li><code>z-nile/go/internal/cmd/gostatus/gostatus_test.go</code>: updates expected <code>commands.go</code> count to <code>95</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="30" width="180" height="44" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="114" y="57" text-anchor="middle" font-size="12" fill="#1f2328">MainRoot .cache/dispatch</text>
+    <rect x="24" y="88" width="180" height="44" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="114" y="115" text-anchor="middle" font-size="12" fill="#1f2328">Tracker Open to the human</text>
+    <line x1="204" y1="52" x2="250" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="204" y1="110" x2="250" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="250" y="50" width="150" height="60" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="325" y="76" text-anchor="middle" font-size="13" fill="#1f2328">./zn questions</text>
+    <text x="325" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">pure, read-only, offline</text>
+    <line x1="400" y1="80" x2="438" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="438" y="36" width="178" height="88" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="527" y="62" text-anchor="middle" font-size="13" fill="#1f2328"># Question map</text>
+    <text x="527" y="82" text-anchor="middle" font-size="11" fill="#1f2328">## Recommended closes</text>
+    <text x="527" y="100" text-anchor="middle" font-size="11" fill="#1f2328">### Q1..QN + Reply hints</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Pure Go package reusing existing format readers</h3>
+    <ul class="pros">
+      <li>Follows <code>zz-arch</code>: zero I/O in <code>internal/questions</code>, offline, fast, and reuses <code>trackerfmt.OpenSection</code>, <code>projects.Load</code>, <code>publish.ItemPath</code>, <code>cli.LenientFront</code>/<code>MainRoot</code>, and <code>stateutil.ClosedDoc</code>.</li>
+      <li>No new skill and no mutation of tracker or dispatch files.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one new command to <code>nativeGoCommands</code>, bumping the count assertion in <code>commands_test.go</code> and <code>gostatus_test.go</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Filter stale dispatch files by tracker state, not <code>state.json.outcome</code></h3>
+    <ul class="pros">
+      <li>Live repo inspection showed 20 of 22 non-done dispatch <code>questions.md</code> files have <code>outcome: "ok"</code>, so filtering by outcome would hide real open questions.</li>
+      <li>Items in <code>done/</code>, <code>retired/</code>, or closed status are excluded by default and remain visible via <code>--all</code> with <code>[stale: &lt;reason&gt;]</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>A non-done item whose <code>questions.md</code> was already answered outside tracker state remains listed until its file is removed or the item closes.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
