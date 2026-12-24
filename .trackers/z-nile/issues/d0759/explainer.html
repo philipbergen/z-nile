@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="c6d01ad8b01a2a3e4c496c2a347c77fba20303512dd4ad517f6fb2d2c9139f05">
+<title>d0759: Restack finish parent after amend</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fde8e8;
+    --warn-fg: #9b1c1c;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0759: Restack finish parent after amend</h1>
+  <p>Stop <code>./zn restack</code> from replaying lower-layer commits when a finished layer above layer 1 has a hand-amended post-finish commit (or lacks <code>tracker: start</code>).</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>After <code>d0487</code> required <code>finishParentOf</code> to pass strict <code>guardutil.LayerFinishSHA</code>, any commit above a layer's finish commit that touched a non-metadata file caused <code>upstreamOf</code> to fall back to old <code>main</code> (<code>forkSHA</code>). On layer 2 and above, rebasing from old <code>main</code> replays layer 1's old commit onto the newly rebased layer 1, triggering spurious conflicts during <code>restack --continue</code> (or <code>Emptied</code> errors on unfinished layers without <code>tracker: start</code>).</p>
+  <p>This fix leaves <code>guardutil.LayerFinishSHA</code> and <code>deliveryutil.RebaseUpstream</code> strict and untouched, and adds one small <code>lowerTipIn</code> fallback in <code>restack.go</code> for layers above layer 1: check lower layers' pre-restack tips from <code>state.Orig</code> first, and otherwise walk the lower layers' verified <code>FinishSubject</code> + <code>LayerFinishSHA</code> spine forward from <code>forkSHA</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 180">
+    <rect x="20" y="60" width="120" height="54" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="80" y="84" text-anchor="middle" font-size="13" fill="#2c2723">forkSHA</text>
+    <text x="80" y="102" text-anchor="middle" font-size="11" fill="#6e655a">(old main)</text>
+
+    <line x1="140" y1="87" x2="178" y2="87" stroke="#57606a" stroke-width="2"/>
+    <rect x="178" y="60" width="125" height="54" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="240" y="84" text-anchor="middle" font-size="13" fill="#2c2723">F1 (layer 1)</text>
+    <text x="240" y="102" text-anchor="middle" font-size="11" fill="#9b1c1c">replayed!</text>
+
+    <line x1="303" y1="87" x2="341" y2="87" stroke="#57606a" stroke-width="2"/>
+    <rect x="341" y="60" width="125" height="54" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="403" y="84" text-anchor="middle" font-size="13" fill="#2c2723">F2 (layer 2)</text>
+    <text x="403" y="102" text-anchor="middle" font-size="11" fill="#6e655a">c0020: beta</text>
+
+    <line x1="466" y1="87" x2="504" y2="87" stroke="#57606a" stroke-width="2"/>
+    <rect x="504" y="60" width="175" height="54" rx="8" fill="#fde8e8" stroke="#9b1c1c"/>
+    <text x="591" y="84" text-anchor="middle" font-size="13" fill="#9b1c1c">A' (amended)</text>
+    <text x="591" y="102" text-anchor="middle" font-size="11" fill="#9b1c1c">LayerFinishSHA = false</text>
+
+    <text x="350" y="148" text-anchor="middle" font-size="12" fill="#9b1c1c">upstreamOf falls back to forkSHA -&gt; rebase replays F1 -&gt; spurious conflict / Emptied</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/restack/restack.go</code>: Store <code>layers</code> and <code>origByLayer</code> on <code>runner</code> in <code>walkBody</code>; add <code>commitMeta</code> and read <code>%H%x00%s%x00%P</code> in <code>upstreamOf</code>; add <code>lowerTipIn</code> as step 3 after <code>RebaseUpstream</code> and <code>finishParentOf</code> (for <code>layer.Position &gt; 1</code> only).</li>
+    <li><code>z-nile/go/internal/cmd/restack/restack_test.go</code>: Add <code>TestLowerTipInMultiLayerAfterAmend</code> covering same-run <code>origByLayer</code>, fresh-run spine fallback, lower-layer post-finish metadata, stray WIP preservation, 3-layer stacks, layer 1 no-op, and unrecognized lower commits.</li>
+    <li><code>z-nile/tests/acceptance/d0759/restack_test.go</code>: Sequestered Go acceptance tests pinning <code>AC1</code> (hand-amended post-finish commit during multi-layer conflict + <code>--continue</code>) and <code>AC2</code> (unfinished layer 2 without <code>tracker: start</code> preserving WIP commits).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 180">
+    <rect x="20" y="60" width="120" height="54" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="80" y="84" text-anchor="middle" font-size="13" fill="#2c2723">forkSHA</text>
+    <text x="80" y="102" text-anchor="middle" font-size="11" fill="#6e655a">(old main)</text>
+
+    <line x1="140" y1="87" x2="178" y2="87" stroke="#57606a" stroke-width="2"/>
+    <rect x="178" y="60" width="125" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="240" y="84" text-anchor="middle" font-size="13" fill="#1a7f37">F1 (lowerTipIn)</text>
+    <text x="240" y="102" text-anchor="middle" font-size="11" fill="#1a7f37">upstream chosen</text>
+
+    <line x1="303" y1="87" x2="341" y2="87" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="341" y="60" width="125" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="403" y="84" text-anchor="middle" font-size="13" fill="#2c2723">F2 (rebased)</text>
+    <text x="403" y="102" text-anchor="middle" font-size="11" fill="#1a7f37">kept intact</text>
+
+    <line x1="466" y1="87" x2="504" y2="87" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="504" y="60" width="175" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="591" y="84" text-anchor="middle" font-size="13" fill="#2c2723">A' (rebased)</text>
+    <text x="591" y="102" text-anchor="middle" font-size="11" fill="#1a7f37">kept intact</text>
+
+    <text x="350" y="148" text-anchor="middle" font-size="12" fill="#1a7f37">Only layer 2 commits [F2, A'] replay onto new F1'; layer 1 is skipped and no WIP commit is dropped</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Add <code>lowerTipIn</code> fallback in <code>restack.go</code> instead of weakening <code>LayerFinishSHA</code></h3>
+    <ul class="pros">
+      <li>Keeps <code>guardutil.LayerFinishSHA</code> strict for <code>done</code>, <code>finish</code>, <code>salvage</code>, <code>trace</code>, and <code>workread</code>.</li>
+      <li>Preserves every <code>d0487</code> unfinished-prefix and stray-commit invariant on layer 1 and above (never drops a WIP commit).</li>
+      <li>Fixes both hand-amended post-finish commits (<code>AC1</code>) and unfinished layers above layer 1 without <code>tracker: start</code> (<code>AC2</code>).</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds a small fallback helper (~35 lines) in <code>restack.go</code> that runs only when <code>layer.Position &gt; 1</code> and steps 1–2 returned empty.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Check <code>origByLayer</code> descending first, then fall back to the verified lower finish spine</h3>
+    <ul class="pros">
+      <li>Zero extra git calls during same-run <code>restack</code> and <code>restack --continue</code> (including when the lower layer itself was hand-amended).</li>
+      <li>Still finds the exact lower-layer tip in a fresh <code>restack</code> run after the lower layer was already rebased and pushed (and handles 3+ layer stacks and already-landed lower layers).</li>
+    </ul>
+    <ul class="cons">
+      <li>If both a lower layer and an upper layer were hand-amended AND the lower layer was already rebased and pushed from another clone before the upper layer runs, the fallback conservatively returns <code>""</code> (fails closed).</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
