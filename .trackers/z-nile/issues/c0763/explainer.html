@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="7914203f8a597f35aa46a6ba4b094e706e94ab6412e7385aec9cef3b57ab7508">
+<title>c0763: Fix c0547 promoted specs</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --bad-bg: #fdecec;
+    --bad-fg: #a12622;
+    --note-bg: #e8f1fb;
+    --note-fg: #1d4ed8;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .subtitle { color: var(--text-2); margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0763: Fix c0547 promoted specs</h1>
+  <p class="subtitle">Chore · Normal risk · Gate tributary · Unblocks <code>R0377</code> (<code>c0534</code>) and <code>c0666</code> without touching production guards.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Two promoted acceptance specs from <code>c0547</code> drifted behind later rules on <code>main</code> and now fail before they can validate <code>c0534</code> (<code>R0377</code>) and downstream <code>c0666</code>. This chore updates only those two test fixtures so they match current contracts: adding the required <code>## Steelman</code> <code>Simpler:</code> line to both <code>c0010.md</code> fixtures, isolating the bare-repo guard test from the checkout's ancestor <code>.trackers/</code> folder using <code>ZN_LAUNCHER_TOP</code> and <code>GIT_CEILING_DIRECTORIES</code>, and moving <code>stack</code> from read-only to guarded to match <code>f0602</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 190">
+    <rect x="24" y="24" width="276" height="64" rx="8" fill="#fdecec" stroke="#a12622"/>
+    <text x="162" y="50" text-anchor="middle" font-size="13" font-weight="600" fill="#a12622">parity-cmds.spec.luau</text>
+    <text x="162" y="70" text-anchor="middle" font-size="11" fill="#2c2723">c0010.md lacks Simpler: (exit 1)</text>
+
+    <rect x="340" y="24" width="276" height="64" rx="8" fill="#fdecec" stroke="#a12622"/>
+    <text x="478" y="50" text-anchor="middle" font-size="13" font-weight="600" fill="#a12622">cmd-dispatch.spec.luau</text>
+    <text x="478" y="70" text-anchor="middle" font-size="11" fill="#2c2723">bareRepo hits locateWithoutGit (exit 4)</text>
+
+    <rect x="150" y="114" width="340" height="54" rx="8" fill="#f1efe9" stroke="#7a5a18"/>
+    <text x="320" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="#7a5a18">Also drifted inside cmd-dispatch.spec.luau</text>
+    <text x="320" y="155" text-anchor="middle" font-size="11" fill="#2c2723">stack expects exempt (f0602 guards it) + c0010 lacks Simpler:</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/tests/acceptance/c0547/parity-cmds.spec.luau</code>: appends <code>\n## Steelman\nSimpler: none simpler.\n</code> to the end of the <code>c0010.md</code> fixture literal so <code>check-design c0010</code> exits <code>0</code> while line 24 (<code>Details.</code>) stays aligned with <code>traceDoc</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0547/cmd-dispatch.spec.luau</code>: passes <code>ZN_LAUNCHER_TOP=+bareRepo</code> and <code>GIT_CEILING_DIRECTORIES=+filepath.Dir(bareRepo)</code> in <code>R1_GuardRepoRoot_non_readonly_refused_readonly_exempt</code> so <code>GuardRepoRoot</code> runs directly on the bare repo; moves <code>{"stack", "R0001"}</code> from <code>readOnlyCmds</code> to <code>guardedCmds</code> to match <code>f0602</code>; and appends <code>\n## Steelman\nSimpler: none simpler.\n</code> to <code>seedLocalFixture</code>'s <code>c0010.md</code> fixture so <code>zeroChecks</code>'s <code>check-design c0010</code> exits <code>0</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 190">
+    <rect x="24" y="24" width="276" height="64" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="162" y="50" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">parity-cmds.spec.luau</text>
+    <text x="162" y="70" text-anchor="middle" font-size="11" fill="#2c2723">Simpler: present; trace line 24 intact</text>
+
+    <rect x="340" y="24" width="276" height="64" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="478" y="50" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">cmd-dispatch.spec.luau</text>
+    <text x="478" y="70" text-anchor="middle" font-size="11" fill="#2c2723">ZN_LAUNCHER_TOP isolates bareRepo</text>
+
+    <rect x="150" y="114" width="340" height="54" rx="8" fill="#e8f1fb" stroke="#1d4ed8"/>
+    <text x="320" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="#1d4ed8">Production guards unchanged</text>
+    <text x="320" y="155" text-anchor="middle" font-size="11" fill="#2c2723">GuardRepoRoot, host.Locate, and check-design stay strict</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Isolate <code>bareRepo</code> with <code>ZN_LAUNCHER_TOP</code> instead of <code>GIT_CEILING_DIRECTORIES</code> alone</h3>
+    <ul class="pros">
+      <li>Skips <code>locate()</code>'s fallback walk (<code>locateWithoutGit</code>), which ignores <code>GIT_CEILING_DIRECTORIES</code> and otherwise exits <code>4</code> before <code>GuardRepoRoot</code> runs.</li>
+      <li>Keeps <code>bareRepo</code> genuinely bare, testing the real <code>own == ""</code> branch of <code>GuardRepoRoot</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Does not exercise the host front-door resolver inside this guard test (already tested by <code>Host_front_door_*</code> subtests).</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Move <code>stack</code> from <code>readOnlyCmds</code> to <code>guardedCmds</code></h3>
+    <ul class="pros">
+      <li>Matches <code>f0602</code> (<code>wave_b.go</code> guards <code>stack</code> unconditionally) and <code>TestWaveA3GuardRepoRoot</code>, and keeps stronger coverage than dropping <code>stack</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Changes one line in the promoted <code>cmd-dispatch.spec.luau</code> expectation list (declared in <code>Overrides:</code>).</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Append <code>## Steelman</code> at the end of both <code>c0010.md</code> fixtures</h3>
+    <ul class="pros">
+      <li>Minimal diff that satisfies <code>briefs.ReadSteelman</code> without shifting line 24 (<code>Details.</code>) in <code>parity-cmds.spec.luau</code>'s <code>traceDoc</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Places <code>## Steelman</code> after <code>## Acceptance criteria</code> in the synthetic fixture (valid markdown and accepted by <code>check-design</code>).</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
