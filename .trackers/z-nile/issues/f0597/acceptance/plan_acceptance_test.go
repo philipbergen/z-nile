@@ -431,7 +431,7 @@ func TestAC3_WorkAndBoardParity(t *testing.T) {
 	// f0060 is listed THIRD in plan and unblocked/unclaimed (band 0, unblocks = 0) -> must come FIRST.
 	work, _ := initFixtureRepo(t, map[string]string{
 		"z-nile/settings.toml":                             "[tracker]\nmode = \"in-repo\"\n\n[gate]\npre_code_approval = \"off\"\n",
-		".trackers/z-nile/issues/f0010/f0010.md":           issueDoc("f0010", "prepared-a-b-c", "ready", "", "alpha", "normal", nil),
+		".trackers/z-nile/issues/f0010/f0010.md":           strings.Replace(issueDoc("f0010", "prepared-a-b-c", "ready", "", "alpha", "normal", nil), "emergent: false\n", "emergent: false\nsolo: true\n", 1),
 		".trackers/z-nile/issues/f0010/check.sh":           "#!/usr/bin/env bash\nsource z-nile/lib/ac.sh\ncheck \"AC1: ok\" true\nfinish\n",
 		".trackers/z-nile/issues/f0021/f0021.md":           issueDoc("f0021", "prepared-a-b-c", "ready", "R0020", "alpha", "normal", nil),
 		".trackers/z-nile/issues/f0021/check.sh":           "#!/usr/bin/env bash\nsource z-nile/lib/ac.sh\ncheck \"AC1: ok\" true\nfinish\n",
