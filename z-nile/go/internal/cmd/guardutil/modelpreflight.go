@@ -17,7 +17,10 @@ import (
 )
 
 // PreflightTimeout is the wall-clock limit for each live CLI model catalog probe.
-const PreflightTimeout = 15 * time.Second
+const PreflightTimeout = 60 * time.Second
+
+// PreflightCacheTTL is how long a successful live CLI catalog probe result is reused.
+const PreflightCacheTTL = 5 * time.Minute
 
 // ConfiguredEntry describes one model configured in .models.toml for a specific CLI.
 type ConfiguredEntry struct {
@@ -550,7 +553,7 @@ func ResolveBinInDir(baseDir, name, pathEnv string) string {
 	return ""
 }
 
-// ProbeCLI runs cliName's live catalog command via proc.RunBounded (15s limit, zero perl, zero caching) after guard.
+// ProbeCLI runs cliName's live catalog command via proc.RunBounded (60s limit, 5-minute TTL cache of successful parseable results) after guard.
 func ProbeCLI(ctx context.Context, cliName, bin string, env []string, guard func(string) string) ProbeResult {
 	if guard != nil {
 		if why := guard(bin); why != "" {
@@ -560,6 +563,12 @@ func ProbeCLI(ctx context.Context, cliName, bin string, env []string, guard func
 	cmd, ok := CatalogCommands[cliName]
 	if !ok {
 		return ProbeResult{OK: false, Stderr: fmt.Sprintf("no catalog command for %s", cliName), Code: 1}
+	}
+	cacheDir := preflightCacheDir(env)
+	if cacheDir != "" {
+		if cached, hit := readPreflightCache(cacheDir, cliName, bin, cmd.Args, time.Now()); hit {
+			return ProbeResult{OK: true, Stdout: cached, Code: 0}
+		}
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -588,9 +597,16 @@ func ProbeCLI(ctx context.Context, cliName, bin string, env []string, guard func
 			TimedOut: res.TimedOut || code == proc.ExitTimeout,
 		}
 	}
+	stdout := outBuf.String()
+	okProbe := res.ExitCode == 0 && !res.TimedOut
+	if okProbe && cacheDir != "" {
+		if _, parseErr := ParseCatalog(cliName, stdout); parseErr == nil {
+			_ = writePreflightCache(cacheDir, cliName, bin, cmd.Args, stdout, time.Now())
+		}
+	}
 	return ProbeResult{
-		OK:       res.ExitCode == 0 && !res.TimedOut,
-		Stdout:   outBuf.String(),
+		OK:       okProbe,
+		Stdout:   stdout,
 		Stderr:   errBuf.String(),
 		Code:     res.ExitCode,
 		TimedOut: res.TimedOut || res.ExitCode == proc.ExitTimeout,

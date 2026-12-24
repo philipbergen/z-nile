@@ -176,11 +176,13 @@ return t.spec("c0494 ./zn dispatch live CLI model preflight", function(it)
 			t.expect(has(fakecli.log(h), "agy step=z-design")).toBe(true)
 			t.expect(has(rOk.stdout, "411 tokens")).toBe(true)
 
-			-- Live catalog immediately retires gemini-4-neon-high -> second dispatch fails fast without caching
+			-- Live catalog immediately retires gemini-4-neon-high -> second dispatch fails fast (c0754 5-minute TTL cache bypassed)
 			fakecli.clear(h)
 			local noNeon = (string.gsub(AGY_LIVE_WITH_ARGON, "gemini%-4%-neon%-high\t[^\n]+\n", "", 1))
 			fs.writeFile(`{h.fakes}/agy.models`, noNeon)
-			local rStale = fakecli.zn(h, { "dispatch", "z-design", "c0020", "--cli", "agy" })
+			local rStale = fakecli.zn(h, { "dispatch", "z-design", "c0020", "--cli", "agy" }, {
+				ZN_MODEL_PREFLIGHT_CACHE = "off",
+			})
 			t.expect(rStale.ok).toBe(false)
 			t.expect(has(rStale.stderr .. rStale.stdout, "[clis.agy].heavy")).toBe(true)
 			t.expect(has(rStale.stderr .. rStale.stdout, "gemini-4-neon-high")).toBe(true)

@@ -401,13 +401,13 @@ return t.spec("c0494 ./zn doctor --models live CLI catalog preflight", function(
 			-- Non-goal 2: .models.toml is never rewritten
 			t.expect(fs.readFile(`{wt}/.models.toml`)).toBe(beforeRaw)
 
-			-- Non-goal 1: zero caching across repeated checks
+			-- Non-goal 1 (narrowed by c0754 5-minute TTL cache): immediate-retirement re-check bypasses cache
 			fs.writeFile(`{wt}/.models.toml`, VALID_MODELS)
 			t.expect(runDoc(wt, fullBin, { "doctor", "--models" }).code).toBe(0)
 			-- Live catalog retires gemini-4-hydrogen-medium immediately
 			local retiredAgy = (string.gsub(AGY_CATALOG_ALL, "gemini%-4%-hydrogen%-medium\t[^\n]+\n", "", 1))
 			fs.writeFile(`{cats}/agy.txt`, retiredAgy)
-			local rRet = runDoc(wt, fullBin, { "doctor", "--models" })
+			local rRet = runDoc(wt, fullBin, { "doctor", "--models" }, { ZN_MODEL_PREFLIGHT_CACHE = "off" })
 			t.expect(rRet.code).toBe(1)
 			t.expect(has(rRet.stdout, "[clis.agy].xlight")).toBe(true)
 			t.expect(has(rRet.stdout, "gemini-4-hydrogen-medium")).toBe(true)
