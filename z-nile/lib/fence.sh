@@ -497,7 +497,7 @@ pickman_signal_jail() {
       return 1
     fi
     echo "signal-jail: not macOS ($os_name); running without signal jail (backed by static AST check)" >&2
-    PICKMAN_SIGNAL_JAIL=none "$@"
+    (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; PICKMAN_SIGNAL_JAIL=none "$@")
     return $?
   fi
 
@@ -607,7 +607,7 @@ pickman_signal_jail() {
   fi
 
   if _pickman_signal_jail_outer_confined; then
-    PICKMAN_SIGNAL_JAIL=outer-sandbox "$@"
+    (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; PICKMAN_SIGNAL_JAIL=outer-sandbox "$@")
     return $?
   fi
 
@@ -629,7 +629,7 @@ pickman_signal_jail() {
         local ps_out=""
         if ps_out=$("$pool_bin" pool-status --autostart 2>/dev/null) &&
           [[ $ps_out == *'"can_sandbox":true'* || $ps_out == *'"can_sandbox": true'* ]]; then
-          env -u PICKMAN_TEST_FENCE -u PICKMAN_TEST_JAIL -u PICKMAN_FENCE_SPECS PICKMAN_SIGNAL_JAIL=tests-run-sandbox "$@"
+          env -u PICKMAN_TEST_FENCE -u PICKMAN_TEST_JAIL -u PICKMAN_FENCE_SPECS -u ZN_BIND_MEMBERS -u ZN_BIND_EARLY PICKMAN_SIGNAL_JAIL=tests-run-sandbox "$@"
           return $?
         fi
       else
@@ -645,7 +645,7 @@ pickman_signal_jail() {
           if sf=$(mktemp "${TMPDIR:-/tmp}/pickman-pool-sf.XXXXXX" 2>/dev/null); then
             rm -f "$sf"
             local prc=0
-            "$pool_bin" pool-exec --kind signal --checkout "$checkout_root" --cwd "$(pwd -P)" --status-file "$sf" -- "$@" || prc=$?
+            (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; "$pool_bin" pool-exec --kind signal --checkout "$checkout_root" --cwd "$(pwd -P)" --status-file "$sf" -- "$@") || prc=$?
             if [[ -f $sf ]] && grep -q '"ran"[[:space:]]*:[[:space:]]*true' "$sf" 2>/dev/null; then
               rm -f "$sf"
               return "$prc"
@@ -663,10 +663,10 @@ pickman_signal_jail() {
   local profile='(version 1)(allow default)(allow file-write-setugid)(deny signal (with no-log))(allow signal (target same-sandbox))'
   if _pickman_signal_jail_sandbox_exec -p "$profile" /usr/bin/true >/dev/null 2>&1; then
     if (( is_tests_run )); then
-      env -u PICKMAN_TEST_FENCE -u PICKMAN_TEST_JAIL -u PICKMAN_FENCE_SPECS PICKMAN_SIGNAL_JAIL=tests-run-sandbox "$@"
+      env -u PICKMAN_TEST_FENCE -u PICKMAN_TEST_JAIL -u PICKMAN_FENCE_SPECS -u ZN_BIND_MEMBERS -u ZN_BIND_EARLY PICKMAN_SIGNAL_JAIL=tests-run-sandbox "$@"
       return $?
     fi
-    PICKMAN_SIGNAL_JAIL=sandbox-exec _pickman_signal_jail_sandbox_exec -p "$profile" -- "$@"
+    (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; PICKMAN_SIGNAL_JAIL=sandbox-exec _pickman_signal_jail_sandbox_exec -p "$profile" -- "$@")
     return $?
   fi
 

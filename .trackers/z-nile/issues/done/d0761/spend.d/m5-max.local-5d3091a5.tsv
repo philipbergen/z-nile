@@ -1,0 +1,19 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 05:29	6 runs	0	0	other			11.102	74.883			tokens,ai
+2026-12-24 05:29	d0761: scrub ZN_BIND_MEMBERS and ZN_BIND_EARLY from test boundaries (handoff)	67	9	build							tokens,wall,cpu,ai
+2026-12-24 05:31	3 runs	0	0	other			2.514	1.592			tokens,ai
+2026-12-24 05:36	static	0	0	test			206.420	30.701		206.420	tokens,ai
+2026-12-24 05:36	1 spec	0	0	test			15.891	2.694		15.891	tokens,ai
+2026-12-24 05:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 05:41	affected	0	0	test			238.334	14.411		238.334	tokens,ai
+2026-12-24 05:45	affected	0	0	test			203.301	10.722		203.301	tokens,ai
+2026-12-24 05:50	affected	0	0	test			241.554	10.493		241.554	tokens,ai
+2026-12-24 05:50	6 runs	0	0	other			707.460	47.143			tokens,ai
+2026-12-24 05:50	R0447: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 05:51	R0447: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 05:55	affected	0	0	test			186.673	26.223		186.673	tokens,ai
+2026-12-24 05:56	R0447: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 05:58	affected	0	0	test			8.208	6.881		8.208	tokens,ai
+2026-12-24 06:00	affected	0	0	test			104.916	29.535		104.916	tokens,ai
+2026-12-24 06:00	2 runs	0	0	other			152.503	61.233			tokens,ai
+2026-12-24 06:02	R0447: bind d0761	67	9	deliver	14824762	gemini-4-neon-xhigh					wall,cpu,ai
