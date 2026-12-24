@@ -156,7 +156,7 @@ func TestC0734AC2_BoundcmdDefaultsAndRefusals(t *testing.T) {
 		want string
 	}{
 		{"loop", "until false; do echo x; done", false, "zn run --time <seconds>"},
-		{"background", "echo x", true, "zn run --time <seconds>"},
+		{"background", "my-custom-cmd", true, "zn run --time <seconds>"},
 		{"follow", "tail -F x", false, "zn run --time <seconds>"},
 		{"detach", "nohup sleep 10 &", false, "zn run --time <seconds>"},
 		{"unbounded", "python3 -c 'while True: pass'", false, "zn run --time 60"},
@@ -254,6 +254,12 @@ func isAllowedSlashZnLiteral(rel string, stack []ast.Node, lit *ast.BasicLit) bo
 	case "cmd/zn/install.go":
 		// Checkout-only ./zn install instructions for standalone binaries without app.
 		return strings.HasPrefix(unq, "zn install: ")
+	case "internal/cmd/doctor/doctor.go":
+		// c0733: checkout-only ./zn install hint when zn is missing or stale on PATH.
+		return hasDecl("znCheck")
+	case "internal/cmd/reap/reap.go":
+		// Internal checkout exec of ./zn inside NetScript when zn may not be on PATH.
+		return hasDecl("NetScript")
 	default:
 		return false
 	}
