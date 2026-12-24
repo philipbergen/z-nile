@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="b6081e9fe8a7235b0a988b9c878e854ec482433ec2d01c22dc24bcf8af26ea78">
+<title>d0762: Fence pool dir in cache</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.92rem; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0762: Fence pool dir in cache</h1>
+  <p class="meta">Defect fix for <code>f0616</code> (<code>R0313</code>) &middot; Risk: normal &middot; Size: ~20 lines &middot; No guesses, no scope change</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When a check script copies Go sources into a throwaway folder under <code>.cache/</code> and runs <code>pickman_signal_jail</code> without <code>ZN_LIVE_DIR</code> set, <code>z-nile/lib/fence.sh</code> calls <code>znlive pool-status</code> and <code>znlive pool-exec</code> without telling them where the repository's live state folder is. <code>znlive</code> walks upward from the current working directory, hits the <code>.cache/.git</code> fence sentinel (<code>gitdir: /nonexistent/pickman-fence</code>), exits 3 silently, and falls back to a nested <code>/usr/bin/sandbox-exec</code> call that fails inside dispatched macOS sandboxes.</p>
+  <p>This fix reuses the existing <code>_pickman_signal_jail_resolve_main "$checkout_root"</code> helper in <code>z-nile/lib/fence.sh</code> to pass <code>--dir &lt;main&gt;/.cache/live</code> and subshell-only <code>ZN_LIVE_ROOT=&lt;main&gt;</code> when <code>ZN_LIVE_DIR</code> is unset, while leaving explicit <code>ZN_LIVE_DIR</code> and every existing <code>pool_eligible</code> refusal guard untouched.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 180">
+    <rect x="20" y="45" width="160" height="80" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="100" y="75" text-anchor="middle" font-size="13" fill="#2c2723">cwd inside .cache/</text>
+    <text x="100" y="97" text-anchor="middle" font-size="11" fill="#6e655a">ZN_LIVE_DIR unset</text>
+
+    <line x1="180" y1="85" x2="215" y2="85" stroke="#6e655a" stroke-width="2"/>
+    <polygon points="215,80 225,85 215,90" fill="#6e655a"/>
+
+    <rect x="225" y="45" width="170" height="80" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="310" y="73" text-anchor="middle" font-size="13" fill="#2c2723">znlive (no --dir)</text>
+    <text x="310" y="93" text-anchor="middle" font-size="11" fill="#7a5a18">hits .cache/.git sentinel</text>
+    <text x="310" y="110" text-anchor="middle" font-size="11" fill="#7a5a18">exits 3 silently</text>
+
+    <line x1="395" y1="85" x2="430" y2="85" stroke="#7a5a18" stroke-width="2"/>
+    <polygon points="430,80 440,85 430,90" fill="#7a5a18"/>
+
+    <rect x="440" y="45" width="290" height="80" rx="8" fill="#fae5e2" stroke="#9e2a2b"/>
+    <text x="585" y="75" text-anchor="middle" font-size="13" fill="#9e2a2b">nested /usr/bin/sandbox-exec</text>
+    <text x="585" y="97" text-anchor="middle" font-size="11" fill="#6e655a">fails in dispatched macOS sandboxes</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/lib/fence.sh</code>: inside <code>pickman_signal_jail</code> after resolving <code>pool_bin</code>, when <code>ZN_LIVE_DIR</code> is unset/empty, resolve <code>pool_main</code> from <code>$checkout_root</code> via <code>_pickman_signal_jail_resolve_main</code> and pass <code>--dir "$pool_main/.cache/live"</code> plus subshell-only <code>ZN_LIVE_ROOT="$pool_main"</code> to <code>znlive pool-status --autostart</code> and <code>znlive pool-exec --kind signal</code> (safe under macOS bash 3.2 <code>set -u</code>).</li>
+    <li><code>z-nile/tests/lib/cachepaths.luau</code>: register the single new line <code>pool_dir_args=(--dir "$pool_main/.cache/live")</code> under <code>cachepaths.ALLOWED["z-nile/lib/fence.sh"]</code> with its review reason.</li>
+    <li>Permanent Go acceptance regression spec promoted on landing to <code>z-nile/tests/acceptance/d0762/pool_dir_test.go</code> covering main-checkout and linked-worktree <code>.cache/.git</code> sentinels, explicit <code>ZN_LIVE_DIR</code> preservation, empty resolved main (<code>ZN_LIVE_ROOT=/</code>), all five <code>pool_eligible</code> refusal guards, and real <code>znlive</code> default-dir resolution.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 180">
+    <rect x="20" y="45" width="160" height="80" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="100" y="75" text-anchor="middle" font-size="13" fill="#2c2723">cwd inside .cache/</text>
+    <text x="100" y="97" text-anchor="middle" font-size="11" fill="#6e655a">ZN_LIVE_DIR unset</text>
+
+    <line x1="180" y1="85" x2="215" y2="85" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="215,80 225,85 215,90" fill="#1a7f37"/>
+
+    <rect x="225" y="45" width="230" height="80" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="340" y="70" text-anchor="middle" font-size="13" fill="#1a7f37">znlive --dir &lt;main&gt;/.cache/live</text>
+    <text x="340" y="90" text-anchor="middle" font-size="11" fill="#2c2723">ZN_LIVE_ROOT=&lt;main&gt; (subshell)</text>
+    <text x="340" y="108" text-anchor="middle" font-size="11" fill="#2c2723">skips .cache/.git; named = false</text>
+
+    <line x1="455" y1="85" x2="490" y2="85" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="490,80 500,85 490,90" fill="#1a7f37"/>
+
+    <rect x="500" y="45" width="230" height="80" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="615" y="75" text-anchor="middle" font-size="13" fill="#1a7f37">warm pool runs child</text>
+    <text x="615" y="97" text-anchor="middle" font-size="11" fill="#2c2723">ZN_LIVE_* stripped before exec</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Fix in <code>z-nile/lib/fence.sh</code> with <code>--dir</code> and subshell <code>ZN_LIVE_ROOT</code></h3>
+    <ul class="pros">
+      <li>Covers both <code>pool-status --autostart</code> (which has no <code>--checkout</code> flag) and <code>pool-exec --kind signal</code> with zero changes to <code>znlive</code> or <code>where.go</code>.</li>
+      <li>Setting <code>ZN_LIVE_ROOT=&lt;main&gt;</code> alongside <code>--dir</code> matches <code>zn live</code>, keeping <code>where.IsDefaultDir</code> true so cold autostart safety and default-dir fence refusals stay active.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one line naming <code>.cache/live</code> to <code>z-nile/lib/fence.sh</code> that must be listed in <code>z-nile/tests/lib/cachepaths.luau</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
