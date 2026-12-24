@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="085e4a337ff45989f80dda8988a82d881ba0f3709bb59fcf762f307faed512ec">
+<title>c0570: Acceptance fixture adaptation</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0570: Acceptance fixture adaptation</h1>
+  <p class="meta">Replaces the binary <code>acceptance/</code> sequestration block during <code>z-code</code> with audited fixture/environment adaptations: existing files under <code>acceptance/</code> may be minimally adapted with a build guess, a mandatory reviewer <code>Acceptance audit:</code> confirmation, and explicit owner sign-off in <code>./zn approve</code>, while <code>check.sh</code> remains strictly immutable.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Today any edit under <code>acceptance/</code> during <code>z-code</code> is unconditionally refused, forcing a full <code>stop</code> &rarr; prep stage &rarr; re-ready round-trip whenever landed <code>main</code> changes or sandbox quirks require a small test-fixture adjustment (such as adding <code>.gitignore</code> or seeding a new <code>explainer.html</code>). <code>c0570</code> lets <code>z-code</code> adapt an existing regular file under <code>acceptance/</code> when no AC invariant or strictness changes, requires a <code>guesses.md</code> build entry (forcing human approval even in <code>auto</code> mode), requires the final reviewer to audit the exact git diff against <code>origin/main</code> and emit an unfenced <code>Acceptance audit:</code> line, and surfaces both the adaptation summary and audit ruling in <code>./zn guesses</code> and <code>./zn approve</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="45" width="180" height="68" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="114" y="72" text-anchor="middle" font-size="12" fill="#1f2328">Fixture drift on main</text>
+    <text x="114" y="92" text-anchor="middle" font-size="11" fill="#6e655a">(e.g. new explainer/ignore)</text>
+    <line x1="204" y1="79" x2="256" y2="79" stroke="#57606a" stroke-width="1.5"/>
+    <rect x="256" y="45" width="160" height="68" rx="8" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="336" y="72" text-anchor="middle" font-size="12" fill="#1f2328">Binary block</text>
+    <text x="336" y="92" text-anchor="middle" font-size="11" fill="#9a6700">z-code stops cold</text>
+    <line x1="416" y1="79" x2="456" y2="79" stroke="#57606a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <rect x="456" y="45" width="164" height="68" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="538" y="72" text-anchor="middle" font-size="12" fill="#1f2328">Manual churn</text>
+    <text x="538" y="92" text-anchor="middle" font-size="11" fill="#6e655a">stop &rarr; prep &rarr; ready</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/trackerfmt/overrides.go</code>, <code>z-nile/go/internal/trackerfmt/acceptance_audit.go</code>, <code>z-nile/go/internal/trackerfmt/acceptance_audit_test.go</code>: parses and validates <code>Acceptance audit:</code> lines and case-/mode-safe <code>acceptance/</code> diff entries.</li>
+    <li><code>z-nile/go/internal/cmd/checkdesign/checkdesign.go</code>: aligns design checks with the new adaptation contract while keeping <code>check.sh</code> strictly immutable.</li>
+    <li><code>z-nile/go/internal/cmd/query/acceptance.go</code>, <code>z-nile/go/internal/cmd/query/acceptance_test.go</code>, <code>z-nile/go/internal/cmd/query/guesses.go</code>: detects <code>acceptance/</code> diffs from git and surfaces adaptation summaries alongside reviewer audit confirmation in <code>./zn guesses</code>.</li>
+    <li><code>z-nile/go/internal/cmd/finish/finish.go</code>, <code>z-nile/go/internal/cmd/finish/guards_test.go</code>: permits recorded adaptations to existing regular files under <code>acceptance/</code> while still refusing <code>check.sh</code> edits, new/deleted/symlinked files, and case-spoofed paths.</li>
+    <li><code>z-nile/go/internal/cmd/done/done.go</code>, <code>z-nile/go/internal/cmd/done/acceptance_audit_test.go</code>: blocks landing whenever any <code>acceptance/</code> file changed without both a recorded build guess, a passing reviewer <code>Acceptance audit:</code> line, and human approval.</li>
+    <li><code>z-nile/go/internal/cmd/approve/gather.go</code>, <code>z-nile/go/internal/cmd/approve/run.go</code>, <code>z-nile/go/internal/cmd/approve/apply.go</code>, <code>z-nile/go/internal/cmd/approve/approve.go</code>, <code>z-nile/go/internal/cmd/approve/place.go</code>, <code>z-nile/go/internal/cmd/approve/plumbing.go</code>, <code>z-nile/go/internal/cmd/approve/batch.go</code>, <code>z-nile/go/internal/cmd/approve/land.go</code>, <code>z-nile/go/internal/cmd/approve/acceptance_audit_test.go</code>: displays <code>acceptance/</code> adaptations and reviewer audit confirmation during <code>./zn approve</code> and binds commit-order integrity.</li>
+    <li><code>z-nile/go/internal/cmd/work/work.go</code>, <code>z-nile/go/internal/cmd/work/workread.go</code>, <code>z-nile/go/internal/cmd/work/acceptance_audit_test.go</code>, <code>z-nile/go/internal/dispatch/prompt.go</code>: routes adapted rafts through approval and instructs execution/review prompts cleanly.</li>
+    <li><code>z-nile/skills/zz-execute/SKILL.md</code>, <code>z-nile/skills/zz-review/SKILL.md</code>, <code>z-nile/skills/zz-test/SKILL.md</code>, <code>z-nile/skills/z-approve/SKILL.md</code>: documents fixture-adaptation limits, reviewer audit rules, and owner sign-off.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="18" y="38" width="150" height="74" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="93" y="64" text-anchor="middle" font-size="12" fill="#1f2328">z-code adapts fixture</text>
+    <text x="93" y="84" text-anchor="middle" font-size="11" fill="#1a7f37">existing acceptance/*</text>
+    <text x="93" y="100" text-anchor="middle" font-size="11" fill="#6e655a">+ build guess recorded</text>
+    <line x1="168" y1="75" x2="206" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="206" y="38" width="192" height="74" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+    <text x="302" y="64" text-anchor="middle" font-size="12" fill="#1f2328">zz-review final audit</text>
+    <text x="302" y="84" text-anchor="middle" font-size="11" fill="#1f2328">checks git diff vs main</text>
+    <text x="302" y="100" text-anchor="middle" font-size="11" fill="#6e655a">writes Acceptance audit:</text>
+    <line x1="398" y1="75" x2="436" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="436" y="38" width="186" height="74" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="529" y="64" text-anchor="middle" font-size="12" fill="#1f2328">./zn approve &amp; done</text>
+    <text x="529" y="84" text-anchor="middle" font-size="11" fill="#1a7f37">shows diff + audit ruling</text>
+    <text x="529" y="100" text-anchor="middle" font-size="11" fill="#6e655a">check.sh stays immutable</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Reuse git diff, <code>guesses.md</code>, and one <code>Acceptance audit:</code> line instead of a new sidecar file</h3>
+    <ul class="pros">
+      <li>Git diff between fork base and tip is an unforgeable source of truth; <code>guesses.md</code> is already hashed into <code>approval.md</code> so any adaptation forces human approval even in <code>auto</code> mode.</li>
+      <li>Avoids breaking 20+ existing <code>approval.md</code> hashes or widening <code>trackerstate.Options</code> on <code>main</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires final reviewers to emit the exact unfenced <code>Acceptance audit:</code> format whenever any <code>acceptance/</code> file changes.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Allow adapting only existing regular files under <code>acceptance/</code>; keep <code>check.sh</code> strictly immutable</h3>
+    <ul class="pros">
+      <li>Closes APFS case tricks, symlink swaps, mode changes, and silent AC removal while unblocking real fixture/environment drift during execution.</li>
+    </ul>
+    <ul class="cons">
+      <li>Genuine bugs inside <code>check.sh</code> itself still require stopping and fixing in prep stage rather than in-place execution edits.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
