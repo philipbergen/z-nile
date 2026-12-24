@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="8cf614cc94c5434e7562d9c4c89e874e323a3e47f160d63ffd0554ad60dd388c">
+<meta name="zn-contract" content="57ece6afab73dc4cd13bf1e9615193dac9b525b06a8cfcc6860dbb2ac31901d2">
 <title>f0730: Question map</title>
 <style>
   :root {
@@ -109,6 +109,16 @@
     </ul>
     <ul class="cons">
       <li>A non-done item whose <code>questions.md</code> was already answered outside tracker state remains listed until its file is removed or the item closes.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3 (G1): Settle final review round 2 with F1 and F2 fixed</h3>
+    <ul class="pros">
+      <li><code>R0420</code> is <code>risk: normal</code> (max 2 final review rounds). Both high findings in <code>final-review-002.md</code> (unfinished layer/stale trace and <code>boldOnlyLineRe</code> dropping standalone bold question lines in body mode) are fixed in <code>946aba2d5</code>, unit-tested, and pass 5/5 ACs and <code>./zn trace R0420 --check</code>.</li>
+      <li>Recorded as guess <code>G1</code> so the owner explicitly reviews the settled round-2 fixes at approval time.</li>
+    </ul>
+    <ul class="cons">
+      <li>No round 3 review runs on these fixes unless the owner asks for changes at approval.</li>
     </ul>
   </div>
 </section>
