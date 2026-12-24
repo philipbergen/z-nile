@@ -59,6 +59,7 @@ func TestF0706AC3_OutcomeCommand(t *testing.T) {
 	gitOut(t, main, "remote", "add", "origin", origin)
 
 	f0706CmdPut(t, main, "z-nile/projects.toml", "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	f0706CmdPut(t, main, ".trackers/next", "issue 300 a-b-c\nraft 200 d-e-f\n")
 	gitOut(t, main, "add", "-A")
 	gitOut(t, main, "commit", "-qm", "init")
 	f0706CmdPut(t, main, ".trackers/z-nile/issues/done/f0101/f0101.md", "---\nid: f0101\ntype: feature\ntitle: F\nslug: f\nraft: R0101\nrisk: normal\nstatus: done-a-b-c\n---\n")
