@@ -121,6 +121,20 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		if v.SettingsWarn != "" {
 			fmt.Fprintln(e.Stderr, v.SettingsWarn)
 		}
+		if v.Why == "" {
+			dir := item.Dir
+			if dp := stateutil.DocPath(paths, item.ID); dp != "" {
+				dir = dp[:len(dp)-len(item.ID)-4]
+			}
+			if lerr := lintReadySnapshot(e.RepoRoot, paths, read, deliveryutil.CheckLintTarget{
+				Dir:   dir,
+				ID:    item.ID,
+				Kind:  item.Kind,
+				State: item.State,
+			}, nil); lerr != nil {
+				v.Why = lerr.Error()
+			}
+		}
 		return v
 	}
 
@@ -228,6 +242,9 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			}
 			if verdict.Why != "" {
 				return nil, fmt.Errorf("%s has no raft, and ready does not ready it alone on origin/main: %s", issue.ID, verdict.Why)
+			}
+			if lerr := singleSnapshotRefusal(ctx, e, snap, *issue, doc); lerr != nil {
+				return nil, lerr
 			}
 			isLight = verdict.Light
 			_, _, root, _ := publish.ItemPath(doc)
@@ -430,12 +447,18 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 					})
 				}
 			}
-			return deliveryutil.ReadyCheckRecord(
+			if why := deliveryutil.ReadyCheckRecord(
 				raft.ID,
 				cli.LenientFront(rt)["grouped"],
 				built,
 				deliveryutil.TreeFolderFiles(snap, rp[:len(rp)-len(raft.ID)-4]),
-			)
+			); why != "" {
+				return why
+			}
+			if lerr := raftSnapshotRefusal(ctx, e, snap, *raft, members, rp); lerr != nil {
+				return lerr.Error()
+			}
+			return ""
 		}
 		if raft.State == store.StateBacklog && st == "prepared" {
 			listed, _, lCode, lErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-tree", "-r", "--name-only", "origin/main")
@@ -588,6 +611,68 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 	fmt.Fprintf(e.Stdout, "%s %s\n", verb, raft.ID)
 	fmt.Fprintf(e.Stdout, "prompt for %s (%s): %d chars -> %s\n", raft.ID, strings.Join(ids, ", "), len(text), promptPath)
 	fmt.Fprintln(e.Stdout, parallel)
+	return nil
+}
+
+func singleSnapshotRefusal(ctx context.Context, e guardutil.Env, snap publish.Snapshot, issue store.Item, doc string) error {
+	return lintReadySnapshotAt(ctx, e, snap, deliveryutil.CheckLintTarget{
+		Dir:   doc[:len(doc)-len(issue.ID)-4],
+		ID:    issue.ID,
+		Kind:  issue.Kind,
+		State: issue.State,
+	}, nil)
+}
+
+func raftSnapshotRefusal(ctx context.Context, e guardutil.Env, snap publish.Snapshot, raft store.Item, members []store.Item, rp string) error {
+	memberTargets := make([]deliveryutil.CheckLintTarget, 0, len(members))
+	for _, m := range members {
+		if m.State == store.StateDone {
+			continue
+		}
+		mDir := m.Dir
+		if mp := stateutil.DocPath(snap.Paths, m.ID); mp != "" {
+			mDir = mp[:len(mp)-len(m.ID)-4]
+		}
+		memberTargets = append(memberTargets, deliveryutil.CheckLintTarget{
+			Dir:   mDir,
+			ID:    m.ID,
+			Kind:  m.Kind,
+			State: m.State,
+		})
+	}
+	return lintReadySnapshotAt(ctx, e, snap, deliveryutil.CheckLintTarget{
+		Dir:   rp[:len(rp)-len(raft.ID)-4],
+		ID:    raft.ID,
+		Kind:  raft.Kind,
+		State: raft.State,
+	}, memberTargets)
+}
+
+func lintReadySnapshotAt(ctx context.Context, e guardutil.Env, snap publish.Snapshot, target deliveryutil.CheckLintTarget, members []deliveryutil.CheckLintTarget) error {
+	paths := snap.Paths
+	if snap.Base != "" {
+		listed, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-tree", "-r", "--name-only", snap.Base)
+		if err != nil || code != 0 {
+			return fmt.Errorf("cannot list %s for check.sh lint", snap.Base)
+		}
+		paths = make([]string, 0)
+		for _, p := range strings.Split(listed, "\n") {
+			if p != "" {
+				paths = append(paths, p)
+			}
+		}
+	}
+	return lintReadySnapshot(e.RepoRoot, paths, snap.Read, target, members)
+}
+
+func lintReadySnapshot(base string, snapPaths []string, read func(string) (string, bool, error), target deliveryutil.CheckLintTarget, members []deliveryutil.CheckLintTarget) error {
+	probs, err := deliveryutil.LintCheckSnapshot(base, snapPaths, read, target, members)
+	if err != nil {
+		return err
+	}
+	if len(probs) > 0 {
+		return fmt.Errorf("%s: %s", target.ID, strings.Join(probs, "; "))
+	}
 	return nil
 }
 

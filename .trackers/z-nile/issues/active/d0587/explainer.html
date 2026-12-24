@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="22ef705cf2f2f590952ff514234866ea990069811737da384d43d466fbbf7df3">
+<title>d0587: Prep lands bad check paths</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --bad-bg: #ffebe9;
+    --bad-fg: #cf222e;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0587: Prep lands bad check paths</h1>
+  <p>Enforce the existing <code>checkpaths</code> lint inside <code>./zn check-design</code>, <code>./zn status &lt;id&gt; prepared</code>, and <code>./zn ready</code> so broken <code>check.sh</code> paths cannot slip into <code>active/</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Previously, <code>./zn land --prep</code> and <code>./zn check</code> ran the <code>checkpaths</code> linter, but <code>./zn check-design</code>, <code>./zn status &lt;id&gt; prepared</code>, and <code>./zn ready</code> did not. As a result, a prepared design with a missing or non-home-relative path in its <code>check.sh</code> (like <code>c0571</code> once had) could pass design checks and be claimed into <code>active/</code> on <code>origin/main</code>.</p>
+  <p>This fix reuses the existing strict <code>deliveryutil.LintCheckItem</code> / <code>LintStagedCheck</code> linter (plus a snapshot wrapper <code>LintCheckSnapshot</code>) in all three commands without relaxing the check-paths rule. <code>c0571</code> itself is already in <code>done/</code> on <code>main</code> with its spec path present.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="135" height="60" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="87" y="72" text-anchor="middle" font-size="13" fill="#1f2328">check-design</text>
+    <text x="87" y="90" text-anchor="middle" font-size="11" fill="#cf222e">no path lint</text>
+    <line x1="155" y1="75" x2="185" y2="75" stroke="#57606a" stroke-width="2"/>
+    <rect x="185" y="45" width="145" height="60" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="257" y="72" text-anchor="middle" font-size="13" fill="#1f2328">status prepared</text>
+    <text x="257" y="90" text-anchor="middle" font-size="11" fill="#cf222e">no path lint</text>
+    <line x1="330" y1="75" x2="360" y2="75" stroke="#57606a" stroke-width="2"/>
+    <rect x="360" y="45" width="110" height="60" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="415" y="72" text-anchor="middle" font-size="13" fill="#1f2328">ready</text>
+    <text x="415" y="90" text-anchor="middle" font-size="11" fill="#cf222e">no path lint</text>
+    <line x1="470" y1="75" x2="500" y2="75" stroke="#cf222e" stroke-width="2"/>
+    <rect x="500" y="45" width="120" height="60" rx="8" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="560" y="72" text-anchor="middle" font-size="13" fill="#cf222e">active/ on main</text>
+    <text x="560" y="90" text-anchor="middle" font-size="11" fill="#cf222e">bad check.sh</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/checkpaths.go</code>: extract shared <code>cpTouchedText</code>, add <code>cpPresentInPaths</code> (file, dir prefix, single-segment glob), and export <code>LintCheckSnapshot</code> to lint against a git snapshot.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/deliveryutil_test.go</code>: add <code>TestLintCheckSnapshot</code> covering valid paths, missing/non-home-relative paths, <code>### Touched modules</code> exemptions, <code>StateDone</code> exemption, and raft member filtering.</li>
+    <li><code>z-nile/go/internal/cmd/checkdesign/checkdesign.go</code>: export <code>StagedItem</code> wrapping the existing <code>stagedItem</code> helper.</li>
+    <li><code>z-nile/go/cmd/zn/wave_a3.go</code>: run <code>checkDesignCheckPaths</code> in <code>check-design</code> using <code>checkdesign.StagedItem</code>, <code>deliveryutil.LintStagedCheck</code>, and <code>deliveryutil.LintCheckItem</code> (including raft members), printing problems to stdout and exiting 1.</li>
+    <li><code>z-nile/go/internal/cmd/ready/ready.go</code>: call <code>deliveryutil.LintCheckSnapshot</code> in <code>singleOf</code>, single-issue <code>build(snap)</code>, and raft <code>recordRefusal(snap)</code>, and call <code>deliveryutil.LintCheckItem</code> after <code>ReadyFactsReason</code> when <code>!reissue</code>.</li>
+    <li><code>z-nile/go/internal/cmd/ready/ready_test.go</code>: add unit tests confirming <code>lintReadySnapshot</code> catches bad paths and skips already-active reissue.</li>
+    <li><code>z-nile/go/internal/cmd/status/status.go</code>: call <code>deliveryutil.LintStagedCheck</code> / <code>LintCheckItem</code> right after <code>checkdesign.RefusalAt</code> before stamping <code>prepared-…</code>.</li>
+    <li><code>z-nile/go/internal/cmd/status/status_test.go</code>: add unit tests confirming <code>status prepared</code> refuses bad paths in worktree and stage without stamping.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="135" height="60" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="87" y="72" text-anchor="middle" font-size="13" fill="#1f2328">check-design</text>
+    <text x="87" y="90" text-anchor="middle" font-size="11" fill="#1a7f37">lints check.sh</text>
+    <line x1="155" y1="75" x2="185" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="185" y="45" width="145" height="60" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="257" y="72" text-anchor="middle" font-size="13" fill="#1f2328">status prepared</text>
+    <text x="257" y="90" text-anchor="middle" font-size="11" fill="#1a7f37">lints check.sh</text>
+    <line x1="330" y1="75" x2="360" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="360" y="45" width="110" height="60" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="415" y="72" text-anchor="middle" font-size="13" fill="#1f2328">ready</text>
+    <text x="415" y="90" text-anchor="middle" font-size="11" fill="#1a7f37">lints snapshot</text>
+    <line x1="470" y1="75" x2="500" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="500" y="45" width="120" height="60" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="560" y="72" text-anchor="middle" font-size="13" fill="#1a7f37">refuses bad path</text>
+    <text x="560" y="90" text-anchor="middle" font-size="11" fill="#1a7f37">names offending file</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>G1: Risk level set to <code>normal</code></h3>
+    <ul class="pros">
+      <li>Matches the blast radius: touches three design/claim gates (<code>check-design</code>, <code>status prepared</code>, <code>ready</code>) plus the shared snapshot helper.</li>
+    </ul>
+    <ul class="cons">
+      <li>More ceremony than <code>easy</code>, though no extra risk beyond enforcing an existing rule earlier.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>G2: Keep checkpaths strict; document 9 suspended legacy Luau specs</h3>
+    <ul class="pros">
+      <li>Respects the non-goal ("the check-paths rule itself stays as strict as it is") and keeps active Go suites green.</li>
+    </ul>
+    <ul class="cons">
+      <li>Nine legacy Luau specs under <code>z-nile/tests/acceptance/</code> (currently skipped while <code>luau_specs = "suspended"</code>) will need fixture updates before Luau specs are re-enabled.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>G3: Also enforce checkpaths lint in <code>./zn status &lt;id&gt; prepared</code></h3>
+    <ul class="pros">
+      <li>Prevents stamping a design as <code>prepared</code> in worktree or stage when <code>check-design</code> and <code>land --prep</code> would immediately reject it.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one more call site to keep in sync (reusing the same <code>deliveryutil</code> helper, so no duplicated rule logic).</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>

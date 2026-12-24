@@ -3,11 +3,17 @@ package ready
 import (
 	"bytes"
 	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/gitx"
 	"znile/internal/publish"
+	"znile/internal/store"
 )
 
 func TestReadyUsageAndFlags(t *testing.T) {
@@ -72,5 +78,218 @@ func TestClaimTrailersCarryTheApprovalRule(t *testing.T) {
 		if got := claimTrailers(c.dispatched, c.on, c.omit); got != c.want {
 			t.Errorf("claimTrailers(%v, %q, %v) = %q, want %q", c.dispatched, c.on, c.omit, got, c.want)
 		}
+	}
+}
+
+func TestLintReadySnapshot(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(base, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		".trackers/z-nile/issues/c0010/c0010.md": "",
+		".trackers/z-nile/issues/c0010/check.sh": "test -f tests/missing-ready.spec.luau\n",
+	}
+	read := func(p string) (string, bool, error) {
+		v, ok := files[p]
+		return v, ok, nil
+	}
+	err := lintReadySnapshot(base, []string{"z-nile/tests/ok.spec.luau"}, read, deliveryutil.CheckLintTarget{
+		Dir:   ".trackers/z-nile/issues/c0010",
+		ID:    "c0010",
+		Kind:  store.KindIssue,
+		State: store.StateBacklog,
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "tests/missing-ready.spec.luau") {
+		t.Fatalf("expected refusal naming missing path, got %v", err)
+	}
+	files[".trackers/z-nile/issues/c0010/check.sh"] = "test -f tests/ok.spec.luau\n"
+	if err := lintReadySnapshot(base, []string{"z-nile/tests/ok.spec.luau"}, read, deliveryutil.CheckLintTarget{
+		Dir:   ".trackers/z-nile/issues/c0010",
+		ID:    "c0010",
+		Kind:  store.KindIssue,
+		State: store.StateBacklog,
+	}, nil); err != nil {
+		t.Fatalf("expected valid check.sh to pass, got %v", err)
+	}
+}
+
+func readyTestCleanPath() string {
+	parts := filepath.SplitList(os.Getenv("PATH"))
+	kept := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if strings.HasSuffix(filepath.ToSlash(p), "z-nile/bin") {
+			continue
+		}
+		kept = append(kept, p)
+	}
+	if len(kept) == 0 {
+		return gitx.PreferRealGitPath("/usr/bin:/bin")
+	}
+	return gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator)))
+}
+
+func readyTestRealGit(t *testing.T) string {
+	t.Helper()
+	if rg := os.Getenv("ZN_REAL_GIT"); rg != "" {
+		return gitx.PreferRealGit(rg)
+	}
+	for _, seg := range filepath.SplitList(readyTestCleanPath()) {
+		cand := filepath.Join(seg, "git")
+		if st, err := os.Stat(cand); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+			return gitx.PreferRealGit(cand)
+		}
+	}
+	t.Fatal("git not found")
+	return ""
+}
+
+func setupReadyLintGitFixture(t *testing.T) (repo string, env []string) {
+	t.Helper()
+	repo = t.TempDir()
+	env = []string{
+		"PATH=" + readyTestCleanPath(),
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_SYSTEM=/dev/null",
+		"GIT_AUTHOR_NAME=ready-test",
+		"GIT_AUTHOR_EMAIL=ready-test@example.invalid",
+		"GIT_COMMITTER_NAME=ready-test",
+		"GIT_COMMITTER_EMAIL=ready-test@example.invalid",
+		"ZN_LIVE=off",
+	}
+	git := readyTestRealGit(t)
+	run := func(args ...string) {
+		cmd := exec.Command(git, args...)
+		cmd.Dir = repo
+		cmd.Env = env
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, string(out))
+		}
+	}
+	write := func(rel, body string) {
+		full := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("init", "-q", "-b", "main")
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write("z-nile/tests/ok.spec.luau", "-- ok\n")
+	run("add", "-A")
+	run("commit", "-q", "-m", "seed")
+	return repo, env
+}
+
+func TestSingleAndRaftSnapshotRefusalRelistSnapBase(t *testing.T) {
+	t.Parallel()
+	repo, env := setupReadyLintGitFixture(t)
+	e := guardutil.Env{RepoRoot: repo, Environ: env}
+
+	// snap.Paths intentionally holds ONLY tracker paths (matching publish.Run), so passing
+	// requires relisting snap.Base ("HEAD").
+	files := map[string]string{
+		".trackers/z-nile/issues/c0010/c0010.md": "",
+		".trackers/z-nile/issues/c0010/check.sh": "test -f tests/missing-cas.spec.luau\n",
+		".trackers/z-nile/issues/c0011/c0011.md": "",
+		".trackers/z-nile/issues/c0011/check.sh": "test -f tests/missing-done.spec.luau\n",
+		".trackers/z-nile/rafts/R0010/R0010.md":  "",
+		".trackers/z-nile/rafts/R0010/check.sh":  "true\n",
+	}
+	snap := publish.Snapshot{
+		Base: "HEAD",
+		Paths: []string{
+			".trackers/z-nile/issues/c0010/c0010.md",
+			".trackers/z-nile/issues/done/c0011/c0011.md",
+			".trackers/z-nile/rafts/R0010/R0010.md",
+		},
+		Read: func(p string) (string, bool, error) {
+			v, ok := files[p]
+			return v, ok, nil
+		},
+	}
+	issue := store.Item{ID: "c0010", Kind: store.KindIssue, State: store.StateBacklog, Dir: ".trackers/z-nile/issues/c0010"}
+	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md"); err == nil || !strings.Contains(err.Error(), "tests/missing-cas.spec.luau") {
+		t.Fatalf("expected singleSnapshotRefusal to refuse missing path, got %v", err)
+	}
+	files[".trackers/z-nile/issues/c0010/check.sh"] = "test -f tests/ok.spec.luau\n"
+	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md"); err != nil {
+		t.Fatalf("expected singleSnapshotRefusal to pass by relisting snap.Base, got %v", err)
+	}
+
+	raft := store.Item{ID: "R0010", Kind: store.KindRaft, State: store.StateBacklog, Dir: ".trackers/z-nile/rafts/R0010"}
+	doneMember := store.Item{ID: "c0011", Kind: store.KindIssue, State: store.StateDone, Dir: ".trackers/z-nile/issues/done/c0011"}
+	files[".trackers/z-nile/issues/c0010/check.sh"] = "test -f tests/missing-raft-member.spec.luau\n"
+	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue, doneMember}, ".trackers/z-nile/rafts/R0010/R0010.md"); err == nil || !strings.Contains(err.Error(), "tests/missing-raft-member.spec.luau") || strings.Contains(err.Error(), "missing-done") {
+		t.Fatalf("expected raftSnapshotRefusal to refuse non-done member and skip done member, got %v", err)
+	}
+	files[".trackers/z-nile/issues/c0010/check.sh"] = "test -f tests/ok.spec.luau\n"
+	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue, doneMember}, ".trackers/z-nile/rafts/R0010/R0010.md"); err != nil {
+		t.Fatalf("expected raftSnapshotRefusal to pass with done member skipped, got %v", err)
+	}
+}
+
+func TestReadyReissueSkipsCheckPathsLint(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	bare := filepath.Join(base, "origin.git")
+	mainDir := filepath.Join(base, "main")
+	env := []string{
+		"PATH=" + readyTestCleanPath(),
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_SYSTEM=/dev/null",
+		"GIT_AUTHOR_NAME=ready-test",
+		"GIT_AUTHOR_EMAIL=ready-test@example.invalid",
+		"GIT_COMMITTER_NAME=ready-test",
+		"GIT_COMMITTER_EMAIL=ready-test@example.invalid",
+		"ZN_LIVE=off",
+	}
+	git := readyTestRealGit(t)
+	run := func(dir string, args ...string) {
+		cmd := exec.Command(git, args...)
+		cmd.Dir = dir
+		cmd.Env = env
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v in %s: %v\n%s", args, dir, err, string(out))
+		}
+	}
+	write := func(rel, body string) {
+		full := filepath.Join(mainDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(base, "init", "-q", "--bare", "-b", "main", bare)
+	run(base, "init", "-q", "-b", "main", mainDir)
+	run(mainDir, "remote", "add", "origin", bare)
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write("z-nile/lib/fence.sh", "pickman_guarded() { echo unguarded; }\n")
+	write("z-nile/templates/prompt.md", "# Prompt {{RAFT_ID}}\n\n{{RAFT_TITLE}}\n{{ISSUES}}\n")
+	write(".trackers/z-nile/rafts/active/R0010/R0010.md", "---\nid: R0010\ntype: chore\ntitle: Active Raft\nslug: active-raft\nsingle: false\nissues: [c0010]\ndesign: ready\ncreated: 2026-12-20\nstatus: active-amber-otter-lynx\n---\n\n# R0010: Active Raft\n\n## Theme\nDemo.\n\n## Order & dependencies\nc0010\n")
+	write(".trackers/z-nile/rafts/active/R0010/check.sh", "test -f tests/missing-reissue-raft.spec.luau\n")
+	write(".trackers/z-nile/issues/active/c0010/c0010.md", "---\nid: c0010\ntype: chore\ntitle: Member\nslug: member\nraft: R0010\ndepends_on: []\nrisk: normal\ndesign: ready\ncreated: 2026-12-20\nstatus: active-amber-otter-lynx\n---\n\n# c0010: Member\n")
+	write(".trackers/z-nile/issues/active/c0010/check.sh", "test -f tests/missing-reissue-member.spec.luau\n")
+	run(mainDir, "add", "-A")
+	run(mainDir, "commit", "-q", "-m", "seed active raft")
+	run(mainDir, "push", "-q", "-u", "origin", "main")
+
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), guardutil.Env{RepoRoot: mainDir, Environ: env, Stdout: &out, Stderr: &errBuf, SkipBeat: true}, []string{"R0010"})
+	if code != 0 {
+		t.Fatalf("expected active raft reissue to skip checkpaths lint and succeed, got code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+	if _, err := os.Stat(filepath.Join(mainDir, ".trackers/z-nile/rafts/active/R0010/prompt.md")); err != nil {
+		t.Fatalf("expected prompt.md regenerated on reissue: %v", err)
 	}
 }

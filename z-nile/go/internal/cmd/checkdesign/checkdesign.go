@@ -1077,6 +1077,15 @@ type stagedHit struct {
 	item *store.Item
 }
 
+// StagedItem returns issue id's open stage directory and item metadata, or ("", nil, nil) when id has no stage.
+func StagedItem(ctx context.Context, dir string, env []string, id string, tracker *store.Tracker) (string, *store.Item, error) {
+	hit, err := stagedItem(ctx, dir, env, id, tracker)
+	if err != nil || hit == nil {
+		return "", nil, err
+	}
+	return hit.dir, hit.item, nil
+}
+
 // stagedItem is issue id as its open stage holds it (f0618): the stage ZN_STAGE_DIR names (refused when it is another
 // item's), else <main>/.cache/plumbing/<id>/; nil when id has none.
 func stagedItem(ctx context.Context, dir string, env []string, id string, tracker *store.Tracker) (*stagedHit, error) {
