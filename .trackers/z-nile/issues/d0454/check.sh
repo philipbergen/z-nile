@@ -27,7 +27,7 @@ ac7() {
   local pkgs=(./internal/cmd/deliveryutil ./internal/cmd/approve ./internal/cmd/restack ./internal/cmd/commit ./internal/modtest)
   local unfmt
   (
-    source "$FENCE" && cd "$PWD/go" && export GOTELEMETRY=off ZN_TEST_POOL=off &&
+    source "$FENCE" && cd "$PWD/go" && export GOTELEMETRY=off &&
       unfmt="$(gofmt -l "${pkgs[@]}" "$A/layer_push_test.go")" &&
       { [[ -z $unfmt ]] || { echo "gofmt: $unfmt"; return 1; }; } &&
       go vet "${pkgs[@]}" &&
