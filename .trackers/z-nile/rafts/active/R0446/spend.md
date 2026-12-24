@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0759 | defect |  | 801 | 11 | 0.0 | 824664 |
 
-**Total:** +801 / -11 lines, 0.0 agent-minutes, 824664 tokens over 15 records
-<!-- totals: added=801 removed=11 minutes=0.0 records=15 tokens=824664 -->
+**Total:** +801 / -11 lines, 0.0 agent-minutes, 824664 tokens over 20 records
+<!-- totals: added=801 removed=11 minutes=0.0 records=20 tokens=824664 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
