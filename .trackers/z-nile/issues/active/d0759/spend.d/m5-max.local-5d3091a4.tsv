@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 03:43	d0759: preserve finish parent after amended post-finish commit	227	2	build							tokens,wall,cpu,ai
+2026-12-24 03:57	static	0	0	test			689.793	28.140		689.793	tokens,ai
+2026-12-24 03:57	1 spec	0	0	test			16.759	6.195		16.759	tokens,ai
+2026-12-24 03:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 04:01	R0446: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 04:39	affected	0	0	test			2067.071	64.870		2067.071	tokens,ai
+2026-12-24 04:41	R0446: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 04:42	R0446: fix F1 by selecting deepest tip across Orig and Judged in lowerTipIn	39	5	code-review							tokens,wall,cpu,ai
+2026-12-24 04:42	R0446: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 04:50	static	0	0	test			280.613	17.427		280.613	tokens,ai
+2026-12-24 04:51	1 spec	0	0	test			11.312	5.449		11.312	tokens,ai
+2026-12-24 04:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

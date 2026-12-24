@@ -133,6 +133,9 @@ type runner struct {
 	ctx             context.Context
 	e               guardutil.Env
 	tracker         *store.Tracker
+	layers          []guardutil.Layer
+	origByLayer     map[string]string
+	judgedByLayer   map[string]string
 	deferPush       bool
 	oldBaseOverride string
 	pendingPushes   []pendingPush
@@ -269,22 +272,33 @@ func (r *runner) count(rng string) int {
 	return n
 }
 
+type commitMeta struct {
+	sha     string
+	subject string
+	parent  string
+}
+
 func (r *runner) upstreamOf(layer guardutil.Layer, raftID, tip, onto string) (string, error) {
 	forkOut, _, forkCode, forkErr := cli.GitRun(r.ctx, r.e.RepoRoot, r.e.Environ, "merge-base", tip, onto)
 	if forkErr != nil || forkCode != 0 {
 		return "", nil
 	}
 	forkSHA := strings.TrimSpace(forkOut)
-	raw, err := r.git("log", "--reverse", "--format=%s%x00%P", forkSHA+".."+tip)
+	raw, err := r.git("log", "--reverse", "--format=%H%x00%s%x00%P", forkSHA+".."+tip)
 	if err != nil {
 		return "", err
 	}
+	metas := make([]commitMeta, 0)
 	rows := make([]deliveryutil.CommitRow, 0)
 	for _, line := range strings.Split(raw, "\n") {
 		if line == "" {
 			continue
 		}
-		subj, pars, ok := strings.Cut(line, "\x00")
+		sha, rest, ok := strings.Cut(line, "\x00")
+		if !ok {
+			continue
+		}
+		subj, pars, ok := strings.Cut(rest, "\x00")
 		if !ok {
 			continue
 		}
@@ -292,6 +306,7 @@ func (r *runner) upstreamOf(layer guardutil.Layer, raftID, tip, onto string) (st
 		if fields := strings.Fields(pars); len(fields) > 0 {
 			parent = fields[0]
 		}
+		metas = append(metas, commitMeta{sha: sha, subject: subj, parent: parent})
 		rows = append(rows, deliveryutil.CommitRow{Subject: subj, Parent: parent})
 	}
 	if up := deliveryutil.RebaseUpstream(raftID, "", rows); up != "" {
@@ -301,7 +316,95 @@ func (r *runner) upstreamOf(layer guardutil.Layer, raftID, tip, onto string) (st
 	if up := deliveryutil.RebaseUpstream(raftID, finishParent, rows); up != "" {
 		return up, nil
 	}
+	if lowerTip := r.lowerTipIn(layer, forkSHA, metas); lowerTip != "" {
+		return lowerTip, nil
+	}
 	return forkSHA, nil
+}
+
+func (r *runner) lowerTipIn(layer guardutil.Layer, forkSHA string, metas []commitMeta) string {
+	if layer.Position <= 1 || len(metas) == 0 {
+		return ""
+	}
+	lower := make([]guardutil.Layer, 0, len(r.layers))
+	for _, l := range r.layers {
+		if l.Position < layer.Position {
+			lower = append(lower, l)
+		}
+	}
+	if len(lower) == 0 {
+		return ""
+	}
+	bySHA := make(map[string]commitMeta, len(metas))
+	indexBySHA := make(map[string]int, len(metas))
+	for i, m := range metas {
+		bySHA[m.sha] = m
+		indexBySHA[m.sha] = i
+	}
+	// Same-run restack / --continue / hand-amended lower layer: prefer highest lower layer's deepest pre-restack tip across local (Orig) and origin (Judged).
+	for i := len(lower) - 1; i >= 0; i-- {
+		name := lower[i].Name
+		bestSHA := ""
+		bestIdx := -1
+		for _, cand := range []string{r.origByLayer[name], r.judgedByLayer[name]} {
+			if cand == "" || cand == forkSHA {
+				continue
+			}
+			if idx, ok := indexBySHA[cand]; ok && idx > bestIdx {
+				bestIdx = idx
+				bestSHA = cand
+			}
+		}
+		if bestSHA != "" {
+			return bestSHA
+		}
+	}
+	// Fallback when origByLayer holds already-rebased lower tips: walk the first-parent spine from forkSHA forward.
+	rev := make([]commitMeta, 0, len(metas))
+	seen := make(map[string]bool, len(metas))
+	cur := metas[len(metas)-1].sha
+	for cur != "" {
+		if seen[cur] {
+			break
+		}
+		m, ok := bySHA[cur]
+		if !ok {
+			break
+		}
+		seen[cur] = true
+		rev = append(rev, m)
+		cur = m.parent
+	}
+	spine := make([]commitMeta, len(rev))
+	for i := range rev {
+		spine[i] = rev[len(rev)-1-i]
+	}
+	curBase := forkSHA
+	pos := 0
+	for _, l := range lower {
+		title := l.Issue
+		if issue, err := r.tracker.Find(l.Issue); err == nil && issue != nil {
+			title = guardutil.IssueTitle(r.e.RepoRoot, *issue)
+		}
+		want := guardutil.FinishSubject(l.Issue, title)
+		if pos >= len(spine) || spine[pos].subject != want {
+			continue
+		}
+		layerBase := curBase
+		curBase = spine[pos].sha
+		pos++
+		for pos < len(spine) {
+			if _, ok := guardutil.LayerFinishSHA(r.ctx, r.e.RepoRoot, r.e.Environ, r.tracker, l, layerBase, spine[pos].sha); !ok {
+				break
+			}
+			curBase = spine[pos].sha
+			pos++
+		}
+	}
+	if curBase != forkSHA {
+		return curBase
+	}
+	return ""
 }
 
 func (r *runner) finishParentOf(layer guardutil.Layer, tip string, rows []deliveryutil.CommitRow) string {
@@ -452,6 +555,19 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 	layers := guardutil.LayersOf(r.ctx, r.e.RepoRoot, r.e.Environ, raft.ID)
 	if len(layers) == 0 {
 		return stateutil.CLIFailf("%s has no layers", raft.ID)
+	}
+	r.layers = layers
+	r.origByLayer = make(map[string]string, len(state.Orig))
+	for _, o := range state.Orig {
+		if o.SHA != "" {
+			r.origByLayer[o.Name] = o.SHA
+		}
+	}
+	r.judgedByLayer = make(map[string]string, len(state.Judged))
+	for name, sha := range state.Judged {
+		if sha != "" {
+			r.judgedByLayer[name] = sha
+		}
 	}
 	if _, err := deliveryutil.BuildBase(r.ctx, r.e, r.tracker, raft); err != nil {
 		return err
