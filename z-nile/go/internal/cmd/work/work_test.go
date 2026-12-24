@@ -451,3 +451,19 @@ func TestForRaftLanding2RebasedFinalMax(t *testing.T) {
 		t.Errorf("due landing 2 round 2 must say 'round 3 of at most 3': %q", dDue.Why)
 	}
 }
+
+func TestApprovalOwedBareAndDotSlashZn(t *testing.T) {
+	t.Parallel()
+	gotDot := approvalOwed("c0010 has no approval. Run ./zn approve c0010 first.", "fallback")
+	if gotDot.Command != "./zn approve c0010" || gotDot.Note != "c0010 has no approval." {
+		t.Fatalf("dot-slash approvalOwed = %+v", gotDot)
+	}
+	gotBare := approvalOwed("c0010 has no approval. Run zn approve c0010 first.", "fallback")
+	if gotBare.Command != "zn approve c0010" || gotBare.Note != "c0010 has no approval." {
+		t.Fatalf("bare approvalOwed = %+v", gotBare)
+	}
+	gotPrefix := approvalOwed("needs approval. Run xzn approve c0010 first.", "fallback")
+	if gotPrefix.Command != "fallback" || !strings.Contains(gotPrefix.Note, "xzn approve c0010") {
+		t.Fatalf("non-zn prefix approvalOwed = %+v", gotPrefix)
+	}
+}

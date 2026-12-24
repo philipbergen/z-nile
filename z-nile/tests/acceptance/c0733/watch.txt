@@ -1,0 +1,13 @@
+z-nile/go/cmd/zn/install.go
+z-nile/go/cmd/zn/install_test.go
+z-nile/go/internal/boundcmd/boundcmd_test.go
+z-nile/go/internal/cmd/checkdesign/checkdesign.go
+z-nile/go/internal/cmd/checkdesign/checkdesign_test.go
+z-nile/go/internal/cmd/doctor/doctor.go
+z-nile/go/internal/cmd/doctor/doctor_test.go
+z-nile/go/internal/cmd/guardbash/guardbash_test.go
+z-nile/go/internal/cmd/work/work_test.go
+z-nile/go/internal/cmd/work/workpick.go
+z-nile/go/internal/proofcache/stages_test.go
+z-nile/go/internal/release/version.go
+z-nile/setup.sh

@@ -1,0 +1,36 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 07:43	5 specs	0	0	test			162.062	6.069		162.062	tokens,ai
+2026-12-23 07:46	3 specs	0	0	test			186.662	5.663		186.662	tokens,ai
+2026-12-23 07:47	1 spec	0	0	test			47.774	2.936		47.774	tokens,ai
+2026-12-23 07:40	2 runs	0	0	other			16.046	3.583			tokens,ai
+2026-12-23 07:48	c0733: zn install doctor and bare zn parsers	287	72	build							tokens,wall,cpu,ai
+2026-12-23 07:54	static	0	0	test			318.849	28.986		318.849	tokens,ai
+2026-12-23 07:54	c0733: watch internal/release/version.go in live-cli.watch.txt	1	0	build							tokens,wall,cpu,ai
+2026-12-23 07:55	static	0	0	test			54.626	9.327		54.626	tokens,ai
+2026-12-23 07:55	1 spec	0	0	test			3.285	2.590		3.285	tokens,ai
+2026-12-23 07:56	4 specs	0	0	test			47.121	2.101		47.121	tokens,ai
+2026-12-23 07:57	5 runs	0	0	other			0.449	0.159			tokens,ai
+2026-12-23 12:08	1 spec	0	0	test			67.957	4.032		67.957	tokens,ai
+2026-12-24 03:06	1 spec	0	0	test			107.983	4.799		107.983	tokens,ai
+2026-12-24 03:15	1 spec	0	0	test			13.982	4.524		13.982	tokens,ai
+2026-12-24 03:18	1 spec	0	0	test			162.357	5.196		162.357	tokens,ai
+2026-12-24 03:22	1 spec	0	0	test			195.090	5.133		195.090	tokens,ai
+2026-12-24 03:26	1 spec	0	0	test			197.155	5.866		197.155	tokens,ai
+2026-12-24 03:28	1 spec	0	0	test			79.974	6.029		79.974	tokens,ai
+2026-12-24 03:28	15 runs	0	0	other			844.629	28.304			tokens,ai
+2026-12-24 03:28	c0733: fall back to fixture socket path in doctor-cli.spec.luau when TMPDIR exceeds sun_path	5	1	build							tokens,wall,cpu,ai
+2026-12-24 03:45	static	0	0	test			879.294	15.224		879.294	tokens,ai
+2026-12-24 03:45	1 spec	0	0	test			24.829	5.395		24.829	tokens,ai
+2026-12-24 03:49	4 specs	0	0	test			233.255	5.519		233.255	tokens,ai
+2026-12-24 03:50	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 03:53	R0429: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 03:53	R0429: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 04:38	R0429: dispatch zz-review	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 05:06	affected	0	0	test			1572.028	45.311		1572.028	tokens,ai
+2026-12-24 05:07	R0429: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 05:10	affected	0	0	test			11.582	7.597		11.582	tokens,ai
+2026-12-24 05:17	affected	0	0	test			404.251	31.618		404.251	tokens,ai
+2026-12-24 05:18	affected	0	0	test			6.444	17.187		6.444	tokens,ai
+2026-12-24 05:18	R0429: handoff note after znlive can_sandbox=false during stage	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 05:23	affected	0	0	test			193.150	22.733		193.150	tokens,ai
+2026-12-24 05:23	R0429: bind c0733	259	69	deliver	14646539	gemini-4-neon-xhigh					wall,cpu,ai

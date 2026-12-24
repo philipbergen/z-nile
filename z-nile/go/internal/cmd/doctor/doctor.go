@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	"znile/internal/cmd/skills"
 	"znile/internal/gitx"
 	"znile/internal/proc"
+	"znile/internal/release"
 )
 
 // GoMinMinor is the minimum Go 1.x minor version required for the optional live layer.
@@ -65,6 +67,32 @@ func gitCheck(gitBin, version string) CheckResult {
 		return CheckResult{Name: "prereq:git", Status: "fail", Detail: fmt.Sprintf("%s is older than %d.%d, which worktree-free tracker transitions need (git merge-tree --merge-base): see SETUP.md", text, GitMinMajor, GitMinMinor)}
 	}
 	return CheckResult{Name: "prereq:git", Status: "ok", Detail: gitBin}
+}
+
+// shortSHA returns up to the first 12 characters of sha.
+func shortSHA(sha string) string {
+	if len(sha) > 12 {
+		return sha[:12]
+	}
+	return sha
+}
+
+// znCheck is doctor's prereq:zn: zn on PATH and, when origin/main is available, matching its z-nile/ commit.
+func znCheck(znBin, znVersion, originZnileCommit string) CheckResult {
+	if znBin == "" {
+		return CheckResult{Name: "prereq:zn", Status: "fail", Detail: "zn not found on PATH: run ./zn install (see SETUP.md)"}
+	}
+	if originZnileCommit == "" {
+		return CheckResult{Name: "prereq:zn", Status: "ok", Detail: znBin + " (origin/main unavailable; freshness not checked)"}
+	}
+	have := release.ParseVersionCommit(znVersion)
+	if have == "" {
+		return CheckResult{Name: "prereq:zn", Status: "fail", Detail: fmt.Sprintf("%s has no z-nile commit stamp (origin/main is %s): run ./zn install (see SETUP.md)", znBin, shortSHA(originZnileCommit))}
+	}
+	if !release.CommitMatches(have, originZnileCommit) {
+		return CheckResult{Name: "prereq:zn", Status: "fail", Detail: fmt.Sprintf("%s is out of date (%s < origin/main %s): run ./zn install (see SETUP.md)", znBin, shortSHA(have), shortSHA(originZnileCommit))}
+	}
+	return CheckResult{Name: "prereq:zn", Status: "ok", Detail: fmt.Sprintf("%s (%s)", znBin, shortSHA(have))}
 }
 
 // AllowedVerifierTools lists the read-only and command tools permitted in .agents/agents/verifier.md.
@@ -126,16 +154,18 @@ type ParityInput struct {
 	VerifierLinkProblems []string
 }
 
-// Input holds all collected facts for the 8 default doctor checks.
+// Input holds all collected facts for the 9 default doctor checks.
 type Input struct {
 	ParityInput
-	Bins         map[string]string
-	GoVersion    string
-	GitVersion   string
-	RokitToml    string
-	HasRokitToml bool
-	ModelsLayers []guardutil.ModelsLayer
-	ModelsErr    string
+	Bins              map[string]string
+	GoVersion         string
+	GitVersion        string
+	ZnVersion         string
+	OriginZnileCommit string
+	RokitToml         string
+	HasRokitToml      bool
+	ModelsLayers      []guardutil.ModelsLayer
+	ModelsErr         string
 }
 
 var (
@@ -547,9 +577,9 @@ func EvaluateParity(input ParityInput) Report {
 	return makeReport(parityChecksOf(input))
 }
 
-// Evaluate evaluates all 8 default host and repository doctor checks.
+// Evaluate evaluates all 9 default host and repository doctor checks.
 func Evaluate(input Input) Report {
-	checks := make([]CheckResult, 0, 8)
+	checks := make([]CheckResult, 0, 9)
 
 	checks = append(checks, gitCheck(input.Bins["git"], input.GitVersion))
 
@@ -558,6 +588,8 @@ func Evaluate(input Input) Report {
 	} else {
 		checks = append(checks, CheckResult{Name: "prereq:gh", Status: "fail", Detail: "gh not found on PATH"})
 	}
+
+	checks = append(checks, znCheck(input.Bins["zn"], input.ZnVersion, input.OriginZnileCommit))
 
 	if !input.HasRokitToml {
 		checks = append(checks, CheckResult{Name: "rokit:tools", Status: "fail", Detail: "rokit.toml: missing"})
@@ -914,7 +946,7 @@ func collect(ctx context.Context, root string, env []string) Input {
 			binList = append(binList, name)
 		}
 	}
-	for _, name := range []string{"git", "gh", "rokit", "go"} {
+	for _, name := range []string{"git", "gh", "zn", "rokit", "go"} {
 		addBin(name)
 	}
 	if hasRokit {
@@ -970,6 +1002,32 @@ func collect(ctx context.Context, root string, env []string) Input {
 		}
 	}
 
+	znVersion := ""
+	if znBin := bins["zn"]; znBin != "" {
+		znCtx, znCancel := context.WithTimeout(ctx, 10*time.Second)
+		cmd := exec.CommandContext(znCtx, znBin, "version")
+		cmd.Dir = root
+		cmd.Env = env
+		if out, err := cmd.Output(); err == nil {
+			znVersion = strings.TrimSpace(string(out))
+		}
+		znCancel()
+	}
+
+	originZnileCommit := ""
+	if gitBin := bins["git"]; gitBin != "" {
+		if _, statErr := os.Stat(filepath.Join(root, ".git")); statErr == nil {
+			gitCtx, gitCancel := context.WithTimeout(ctx, 10*time.Second)
+			cmd := exec.CommandContext(gitCtx, gitBin, "log", "-1", "--format=%H", "origin/main", "--", "z-nile")
+			cmd.Dir = root
+			cmd.Env = env
+			if out, err := cmd.Output(); err == nil {
+				originZnileCommit = strings.TrimSpace(string(out))
+			}
+			gitCancel()
+		}
+	}
+
 	parity := collectParityWithScripts(ctx, root, env, hookScriptsPresent)
 	layers, modelsErrObj := guardutil.WalkLayers(root, ".")
 	modelsErr := ""
@@ -979,14 +1037,16 @@ func collect(ctx context.Context, root string, env []string) Input {
 	}
 
 	return Input{
-		ParityInput:  parity,
-		Bins:         bins,
-		GoVersion:    goVersion,
-		GitVersion:   gitVersion,
-		RokitToml:    rokitToml,
-		HasRokitToml: hasRokit,
-		ModelsLayers: layers,
-		ModelsErr:    modelsErr,
+		ParityInput:       parity,
+		Bins:              bins,
+		GoVersion:         goVersion,
+		GitVersion:        gitVersion,
+		ZnVersion:         znVersion,
+		OriginZnileCommit: originZnileCommit,
+		RokitToml:         rokitToml,
+		HasRokitToml:      hasRokit,
+		ModelsLayers:      layers,
+		ModelsErr:         modelsErr,
 	}
 }
 

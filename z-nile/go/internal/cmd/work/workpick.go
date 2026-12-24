@@ -118,8 +118,8 @@ func isReworkOpenBlock(reason string) bool {
 }
 
 var (
-	approveCommand = regexp.MustCompile(`Run (\./zn approve \S+)`)
-	approveTail    = regexp.MustCompile(`(?s) Run \./zn approve .*$`)
+	approveCommand = regexp.MustCompile(`Run ((?:\./)?zn approve \S+)`)
+	approveTail    = regexp.MustCompile(`(?s) Run (?:\./)?zn approve .*$`)
 	leadingTicket  = regexp.MustCompile(`^[fdc]\d{4}`)
 )
 

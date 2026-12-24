@@ -825,6 +825,7 @@ z-nile/go/internal/release/publish_test.go
 z-nile/go/internal/release/sums.go
 z-nile/go/internal/release/sums_test.go
 z-nile/go/internal/release/upgrade.go
+z-nile/go/internal/release/version.go
 z-nile/go/internal/scratch/scratch.go
 z-nile/go/internal/scratch/scratch_test.go
 z-nile/go/internal/setup/detect.go

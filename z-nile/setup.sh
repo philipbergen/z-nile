@@ -97,8 +97,11 @@ if [[ ${1:-} == --tools ]]; then
   exit 0
 fi
 
+install_rc=0
 doctor_rc=0
 if [[ -x ./zn ]]; then
+  say "install zn"
+  ./zn install || install_rc=$?
   say "doctor"
   ./zn doctor || doctor_rc=$?
 fi
@@ -106,6 +109,9 @@ fi
 say "gate"
 z-nile/check.sh --full
 
+if (( install_rc != 0 )); then
+  die "zn install failed (see output above)"
+fi
 if (( doctor_rc != 0 )); then
   die "doctor failed (see checks above)"
 fi

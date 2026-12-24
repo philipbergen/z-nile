@@ -28,8 +28,9 @@ Git must be 2.38 or newer (f0618). The tracker-only transitions (capture, prep, 
    - To upgrade a tool: `rokit add --force <owner/tool>`, then commit `rokit.toml` as a chore issue.
 3. **Lune type definitions**: `lune setup` writes them to `~/.lune/.typedefs/<version>/`.
    - `.luaurc` refers to them through the `lune` alias (`~/.lune/.typedefs/<version>/`). The version in that alias must match `rokit.toml`.
-4. **Diagnostics**: runs `./zn doctor` (fast, read-only, offline check of `git`, `gh`, Rokit tools, optional `go`, `.claude/`/`.agents/` parity, and `.models.toml` CLI coverage). Run `z-nile/setup.sh --doctor` or `./zn doctor` anytime to verify a host without installing tools or running the gate. Run `./zn doctor --models` to query installed CLIs' live model catalogs (`agy models`, `grok models`, `agent models`, `kimi provider list --json`) and verify every configured `.models.toml` model ID exists upstream.
-5. **Gate**: runs `z-nile/check.sh --full`.
+4. **Install `zn` on `PATH`**: runs `./zn install` to build `origin/main`'s `zn` and install it to `~/.local/bin/zn` (or `/usr/local/bin/zn` as root). Add `~/.local/bin` before `/usr/local/bin` on `PATH` (for example `export PATH="$HOME/.local/bin:$PATH"` in your shell profile).
+5. **Diagnostics**: runs `./zn doctor` (fast, read-only, offline check of `git`, `gh`, `zn`, Rokit tools, optional `go`, `.claude/`/`.agents/` parity, and `.models.toml` CLI coverage). Run `z-nile/setup.sh --doctor`, `zn doctor`, or `./zn doctor` anytime to verify a host without installing tools or running the gate. Run `./zn doctor --models` to query installed CLIs' live model catalogs (`agy models`, `grok models`, `agent models`, `kimi provider list --json`) and verify every configured `.models.toml` model ID exists upstream.
+6. **Gate**: runs `z-nile/check.sh --full`.
    - The first run downloads the Roblox type definitions for luau-lsp to `.cache/globalTypes.d.luau`. This is gitignored and fetched again if missing.
 
 ## Optional: Roblox Studio (needed for Observed criteria and playtesting)

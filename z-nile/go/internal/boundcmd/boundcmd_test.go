@@ -194,3 +194,28 @@ func TestApproveWaitAllowedAndRecordingRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestBareZnGuardsMatchDotSlash(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	for _, cmd := range []string{
+		`zn status c0010`,
+		`zn run --time 60 -- echo ok`,
+		`zn approve --wait --until 9999999999 c0010`,
+	} {
+		if got := Check(cmd, ctx); !got.OK {
+			t.Errorf("expected bare %q allowed, got %+v", cmd, got)
+		}
+	}
+	for _, cmd := range []string{
+		`zn approve c0010`,
+		`zn rework c0010`,
+		`zn stack resolve R0020 --action continue`,
+		`env -u CLAUDECODE zn approve c0010`,
+		`script -q /dev/null zn approve c0010`,
+	} {
+		if got := Check(cmd, ctx); got.OK {
+			t.Errorf("expected bare %q refused, got OK", cmd)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"znile/internal/gitx"
+	"znile/internal/release"
 )
 
 const defaultSystemBinPath = "/usr/local/bin/zn"
@@ -35,16 +36,6 @@ type refreshInput struct {
 	SystemBinCommit   string
 }
 
-func commitMatches(have, want string) bool {
-	if have == "" || want == "" {
-		return false
-	}
-	if len(have) >= 12 && len(want) >= len(have) {
-		return strings.HasPrefix(want, have)
-	}
-	return have == want
-}
-
 func planRefresh(in refreshInput) RefreshPlan {
 	var plan RefreshPlan
 	if in.OriginZnileCommit == "" {
@@ -53,11 +44,11 @@ func planRefresh(in refreshInput) RefreshPlan {
 	if in.UserBinExists {
 		if in.UserBinOwner != in.CurrentUID {
 			plan.WarnUserForeign = true
-		} else if !commitMatches(in.UserBinCommit, in.OriginZnileCommit) {
+		} else if !release.CommitMatches(in.UserBinCommit, in.OriginZnileCommit) {
 			plan.RebuildUser = true
 		}
 	}
-	if in.SystemBinExists && !commitMatches(in.SystemBinCommit, in.OriginZnileCommit) {
+	if in.SystemBinExists && !release.CommitMatches(in.SystemBinCommit, in.OriginZnileCommit) {
 		plan.PrintSudoInstall = true
 	}
 	return plan
@@ -96,33 +87,6 @@ func parsePathOrder(pathEnv, userBinDir, sysBinDir string) (present bool, before
 	present = userIdx >= 0
 	beforeSystem = present && (sysIdx < 0 || userIdx < sysIdx)
 	return present, beforeSystem
-}
-
-// parseVersionCommit extracts the recorded z-nile/ commit SHA from `zn version` stdout.
-func parseVersionCommit(stdout string) string {
-	fields := strings.Fields(stdout)
-	for i := 0; i+1 < len(fields); i++ {
-		if fields[i] == "z-nile" && isHexCommit(fields[i+1]) {
-			return fields[i+1]
-		}
-	}
-	if len(fields) >= 2 && fields[0] == "zn" && isHexCommit(fields[1]) {
-		return fields[1]
-	}
-	return ""
-}
-
-func isHexCommit(s string) bool {
-	if len(s) < 12 {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
-			return false
-		}
-	}
-	return true
 }
 
 func envLookup(env []string, key string) string {
@@ -377,7 +341,7 @@ func osBinVersionCommit(path string, env []string) string {
 	if err != nil {
 		return ""
 	}
-	return parseVersionCommit(string(out))
+	return release.ParseVersionCommit(string(out))
 }
 
 func osRebuildZn(top, commit, out string, env []string) error {

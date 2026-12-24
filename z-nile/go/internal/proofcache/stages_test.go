@@ -21,7 +21,7 @@ func TestProofCacheTrackerStages(t *testing.T) {
 		t.Fatal("z-nile/check.sh defines no gate_tracker_stages function")
 	}
 	var inGate []string
-	for _, m := range regexp.MustCompile(`\./zn ([\w-]+)`).FindAllSubmatch(body[1], -1) {
+	for _, m := range regexp.MustCompile(`(?:\./)?zn ([\w-]+)`).FindAllSubmatch(body[1], -1) {
 		inGate = append(inGate, string(m[1]))
 	}
 	if got, want := strings.Join(TrackerStages, ","), strings.Join(inGate, ","); got != want {

@@ -60,3 +60,28 @@ Simpler: direct check is simpler.
 		t.Fatalf("expected 0 problems, got %v", probs)
 	}
 }
+
+func TestCommandPassesBareAndDotSlashZn(t *testing.T) {
+	t.Parallel()
+	homes := []string{"z-nile"}
+	cases := []struct {
+		cmd  string
+		want bool
+	}{
+		{"./zn run --time 10 -- echo ok", true},
+		{"zn run --time 10 -- echo ok", true},
+		{"./zn status c0010", true},
+		{"zn status c0010", true},
+		{"./zn run echo ok", false},
+		{"zn run echo ok", false},
+		{"zn run --time abc -- echo ok", false},
+		{"zn run --time 10 echo ok", false},
+		{"zn run", false},
+		{"zn_fake status c0010", false},
+	}
+	for _, c := range cases {
+		if got := CommandPasses(c.cmd, homes); got != c.want {
+			t.Errorf("CommandPasses(%q) = %v, want %v", c.cmd, got, c.want)
+		}
+	}
+}

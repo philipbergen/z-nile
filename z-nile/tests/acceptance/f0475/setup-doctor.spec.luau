@@ -131,6 +131,14 @@ local function buildBin(base: string, trapLog: string, clis: { string }, include
 	)
 	process.exec("chmod", { "+x", fakeGo })
 	link(fakeGo, `{bin}/go`)
+	-- c0733: stub zn on PATH so prereq:zn passes in offline synthetic PATH fixtures
+	local fakeZn = `{base}/fake-zn`
+	fs.writeFile(
+		fakeZn,
+		'#!/bin/sh\nif [ "$1" = version ]; then sha=$(git log -1 --format=%H origin/main -- z-nile 2>/dev/null); echo "zn ${sha:-0123456789ab}"; exit 0; fi\nexit 1\n'
+	)
+	process.exec("chmod", { "+x", fakeZn })
+	link(fakeZn, `{bin}/zn`)
 	return bin
 end
 
