@@ -1,0 +1,19 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:21	1 run	0	0	other			10.682	0.106			tokens,ai
+2026-12-23 01:23	d0328: add claudeProjectDir helper, unit tests, and handoff (blocked on check.sh regex)	88	2	build							tokens,wall,cpu,ai
+2026-12-23 20:47	static	0	0	test			251.709	32.373		251.709	tokens,ai
+2026-12-23 20:48	1 spec	0	0	test			39.471	6.602		39.471	tokens,ai
+2026-12-23 20:48	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-23 23:51	R0411: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-23 23:56	d0328: address final-review-001 F1 and F2	41	8	code-review							tokens,wall,cpu,ai
+2026-12-23 23:57	R0411: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 01:53	static	0	0	test			634.465	26.258		634.465	tokens,ai
+2026-12-24 03:00	static	0	0	test			640.305	15.983		640.305	tokens,ai
+2026-12-24 03:29	static	0	0	test			1770.788	11.920		1770.788	tokens,ai
+2026-12-24 03:30	1 spec	0	0	test			14.825	5.310		14.825	tokens,ai
+2026-12-24 03:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 03:36	R0411: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 05:08	R0411: bind d0328	127	8	deliver	14552568	gemini-4-neon-xhigh					wall,cpu,ai
+2026-12-24 04:59	affected	0	0	test			183.032	14.635		183.032	tokens,ai
+2026-12-24 05:03	affected	0	0	test			236.308	1039.391		236.308	tokens,ai
+2026-12-24 05:05	affected	0	0	test			13.983	7.862		13.983	tokens,ai

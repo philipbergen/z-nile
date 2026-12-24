@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="0ea18c2e058e8fb4625f7a949d16f7d61df75c9dcf4de8285c88e4ffe6da72ca">
+<title>d0328: Spend finds no Claude session</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --fill-bg: #fff6dc;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .zn-fill { background: var(--fill-bg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0328: Spend finds no Claude session</h1>
+  <p>Fixes Claude project folder encoding in <code>guardutil</code> so spend measurement finds real Claude session transcripts under worktree directories like <code>.worktree/&lt;name&gt;/</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When <code>./zn spend</code> ran from a worktree directory ending in <code>/</code> or containing a dot (such as <code>.worktree/item</code>), it looked in the wrong folder under <code>~/.claude/projects/</code> and recorded <code>unmeasured tokens,ai</code> even when a Claude session existed. Claude Code strips trailing slashes and replaces both <code>/</code> and <code>.</code> with <code>-</code> (leaving other characters like <code>_</code> and spaces unchanged). This ticket moves both <code>SessionSpan</code> and <code>SessionRunning</code> onto one shared helper, <code>claudeProjectDir</code>, that matches Claude Code's real folder naming and returns empty for <code>""</code> or <code>"/"</code> so it never scans every project.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="185" height="68" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="112" y="72" text-anchor="middle" font-size="13" fill="#1f2328">cwd = .../pickman/</text>
+    <text x="112" y="92" text-anchor="middle" font-size="12" fill="#57606a">.worktree/item/</text>
+    <line x1="205" y1="79" x2="238" y2="79" stroke="#cf222e" stroke-width="2"/>
+    <polygon points="238,74 248,79 238,84" fill="#cf222e"/>
+    <rect x="250" y="45" width="195" height="68" rx="8" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="347" y="72" text-anchor="middle" font-size="12" fill="#82071e">ReplaceAll(cwd, "/", "-")</text>
+    <text x="347" y="92" text-anchor="middle" font-size="11" fill="#82071e">...-.worktree-item-</text>
+    <line x1="445" y1="79" x2="478" y2="79" stroke="#cf222e" stroke-width="2"/>
+    <polygon points="478,74 488,79 478,84" fill="#cf222e"/>
+    <rect x="490" y="45" width="130" height="68" rx="8" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="555" y="74" text-anchor="middle" font-size="12" fill="#82071e">No folder found</text>
+    <text x="555" y="94" text-anchor="middle" font-size="11" fill="#82071e">unmeasured</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/guardutil/sessionread.go</code>: Adds package-level <code>claudeFolderReplacer</code> (mapping only <code>/</code> and <code>.</code> to <code>-</code>) and unexported helper <code>claudeProjectDir(home, cwd string) string</code> (trimming trailing <code>/</code> and returning <code>""</code> when empty). Updates both <code>SessionSpan</code> and <code>SessionRunning</code> to call <code>claudeProjectDir(h, normCwd)</code> (with <code>SessionRunning</code> skipping empty dir).</li>
+    <li><code>z-nile/go/internal/cmd/guardutil/guardutil_test.go</code>: Adds <code>TestClaudeProjectDir</code> covering single trailing <code>/</code>, multiple trailing <code>/</code>, preserved <code>_</code> and spaces, no trailing <code>/</code>, decoy folders (trailing <code>-</code>, unmapped <code>.</code>, mapped <code>_</code> and space), and empty/root <code>cwd</code> returning no tokens.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="185" height="68" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="112" y="72" text-anchor="middle" font-size="13" fill="#1f2328">cwd = .../pickman/</text>
+    <text x="112" y="92" text-anchor="middle" font-size="12" fill="#57606a">.worktree/item/</text>
+    <line x1="205" y1="79" x2="238" y2="79" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="238,74 248,79 238,84" fill="#1a7f37"/>
+    <rect x="250" y="45" width="195" height="68" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="347" y="72" text-anchor="middle" font-size="12" fill="#116329">claudeProjectDir(h, cwd)</text>
+    <text x="347" y="92" text-anchor="middle" font-size="11" fill="#116329">...--worktree-item</text>
+    <line x1="445" y1="79" x2="478" y2="79" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="478,74 488,79 478,84" fill="#1a7f37"/>
+    <rect x="490" y="45" width="130" height="68" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="555" y="74" text-anchor="middle" font-size="12" fill="#116329">Session found</text>
+    <text x="555" y="94" text-anchor="middle" font-size="11" fill="#116329">model, tokens, ai</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Share <code>claudeProjectDir</code> between <code>SessionSpan</code> and <code>SessionRunning</code></h3>
+    <ul class="pros">
+      <li>Prevents spend measurement (<code>SessionSpan</code>) and finish/done measurement (<code>SessionRunning</code>) from drifting apart on Claude's folder naming rule.</li>
+      <li>Single 4-line helper using a package-level <code>strings.NewReplacer</code> with zero extra allocations or syscalls.</li>
+    </ul>
+    <ul class="cons">
+      <li>Touches <code>SessionRunning</code> as well as <code>SessionSpan</code>, slightly broader than the single reported call site.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Map only <code>/</code> and <code>.</code> to <code>-</code> (leave <code>_</code> and spaces unchanged)</h3>
+    <ul class="pros">
+      <li>Matches Claude Code's observed project folder names on this machine without matching unrelated decoy directories.</li>
+      <li>Explicitly respects the ticket's non-goal of mapping no character other than <code>/</code> and <code>.</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>If a future Claude Code version encodes additional characters, this helper will need another targeted update.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Return <code>""</code> for empty or root <code>cwd</code></h3>
+    <ul class="pros">
+      <li>Prevents <code>SessionSpan</code> from walking all directories under <code>~/.claude/projects/</code> when given <code>""</code> or <code>"/"</code>.</li>
+      <li>Prevents <code>SessionRunning</code> from probing <code>/&lt;sid&gt;.jsonl</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one guard line in <code>claudeProjectDir</code> and one <code>dir != ""</code> check in <code>SessionRunning</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>

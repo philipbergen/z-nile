@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"znile/internal/cmd/guardutil"
 )
@@ -483,6 +484,111 @@ func TestAutoMergeGates(t *testing.T) {
 	if _, err := guardutil.Parse("[dispatch]\nauto_merge = [\"deploy\"]\n", "t.models.toml"); err == nil || !strings.Contains(err.Error(), "may merge only prep, raft, run") {
 		t.Fatalf("an unknown gate: %v", err)
 	}
+}
+
+func TestClaudeProjectDir(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	home := filepath.Join(base, "home")
+
+	now := time.Now().UTC().Truncate(time.Second)
+	t1 := now.Add(-10 * time.Second).Format("2006-01-02T15:04:05.000Z")
+	t2 := now.Format("2006-01-02T15:04:05.000Z")
+	sinceISO := now.Add(-60 * time.Second).Format("2006-01-02T15:04:05.000Z")
+	untilISO := now.Add(60 * time.Second).Format("2006-01-02T15:04:05.999Z")
+	sinceUnix := now.Add(-60 * time.Second).Unix()
+	untilUnix := now.Add(60 * time.Second).Unix()
+
+	jsonl := `{"type":"assistant","timestamp":"` + t1 + `","message":{"id":"msg_1","model":"claude-test-dir","usage":{"input_tokens":40,"cache_creation_input_tokens":10,"output_tokens":50}}}` + "\n" +
+		`{"type":"assistant","timestamp":"` + t2 + `","message":{"id":"msg_2","model":"claude-test-dir","usage":{"input_tokens":0,"cache_creation_input_tokens":0,"output_tokens":0}}}` + "\n"
+
+	cases := []struct {
+		name string
+		cwd  string
+	}{
+		{name: "single trailing slash", cwd: filepath.Join(base, "repo_a", ".worktree", "item_one") + "/"},
+		{name: "multiple trailing slashes", cwd: filepath.Join(base, "repo_b", ".worktree", "item_two") + "///"},
+		{name: "underscore and space preserved", cwd: filepath.Join(base, "my repo_c", ".worktree", "task_three") + "/"},
+		{name: "no trailing slash", cwd: filepath.Join(base, "repo_d", ".worktree", "item_four")},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			enc := strings.NewReplacer("/", "-", ".", "-").Replace(strings.TrimRight(tc.cwd, "/"))
+			projDir := filepath.Join(home, ".claude", "projects", enc)
+			if err := os.MkdirAll(projDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(projDir, "s1.jsonl"), []byte(jsonl), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			// Seed decoys for trailing '-', unmapped '.', and mapped '_' / ' '.
+			decoyEncs := []string{
+				enc + "-",
+				strings.ReplaceAll(strings.TrimRight(tc.cwd, "/"), "/", "-"),
+				strings.NewReplacer("/", "-", ".", "-", "_", "-").Replace(strings.TrimRight(tc.cwd, "/")),
+			}
+			if strings.Contains(tc.cwd, " ") {
+				decoyEncs = append(decoyEncs, strings.NewReplacer("/", "-", ".", "-", " ", "-").Replace(strings.TrimRight(tc.cwd, "/")))
+			}
+			for _, decoy := range decoyEncs {
+				if decoy == enc {
+					continue
+				}
+				d := filepath.Join(home, ".claude", "projects", decoy)
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				bad := `{"type":"assistant","timestamp":"` + t2 + `","message":{"id":"msg_bad","model":"claude-wrong","usage":{"input_tokens":9000,"cache_creation_input_tokens":0,"output_tokens":0}}}` + "\n"
+				if err := os.WriteFile(filepath.Join(d, "s1.jsonl"), []byte(bad), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			env := map[string]string{
+				"HOME":                   home,
+				"CLAUDE_CODE_SESSION_ID": "s1",
+			}
+			span := guardutil.SessionSpan(tc.cwd, sinceISO, sinceUnix, untilISO, untilUnix, env, false, false, nil)
+			if !span.HasTokens || span.Tokens != 100 || !span.HasAI || span.AI <= 0 || span.Model != "claude-test-dir" {
+				t.Fatalf("SessionSpan(%q) = %+v, want tokens=100 ai>0 model=claude-test-dir", tc.cwd, span)
+			}
+			running := guardutil.SessionRunning(tc.cwd, env, false)
+			if !running.HasTokens || running.Tokens != 100 || !running.HasAI || running.AI <= 0 || running.Model != "claude-test-dir" {
+				t.Fatalf("SessionRunning(%q) = %+v, want tokens=100 ai>0 model=claude-test-dir", tc.cwd, running)
+			}
+		})
+	}
+
+	t.Run("empty and root cwd match nothing", func(t *testing.T) {
+		t.Parallel()
+		otherDir := filepath.Join(home, ".claude", "projects", "-some-other-project")
+		if err := os.MkdirAll(otherDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(otherDir, "s1.jsonl"), []byte(jsonl), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, ".claude", "projects", "s1.jsonl"), []byte(jsonl), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		env := map[string]string{
+			"HOME":                   home,
+			"CLAUDE_CODE_SESSION_ID": "s1",
+		}
+		for _, emptyCwd := range []string{"", "/"} {
+			span := guardutil.SessionSpan(emptyCwd, sinceISO, sinceUnix, untilISO, untilUnix, env, false, false, nil)
+			if span.HasTokens || span.Tokens != 0 || span.HasAI || span.Model != "" {
+				t.Fatalf("SessionSpan(%q) = %+v, want no tokens/ai/model", emptyCwd, span)
+			}
+			running := guardutil.SessionRunning(emptyCwd, env, false)
+			if running.HasTokens || running.Tokens != 0 || running.HasAI || running.Model != "" {
+				t.Fatalf("SessionRunning(%q) = %+v, want no tokens/ai/model", emptyCwd, running)
+			}
+		}
+	})
 }
 
 func TestPostIssueFileAllowsExplainer(t *testing.T) {
