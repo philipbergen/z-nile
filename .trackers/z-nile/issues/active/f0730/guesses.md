@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-24): final-review-002.md settled at round 2 of 2 with 2 high findings (F1 unfinished layer/stale trace, F2 boldOnlyLineRe dropping bold question lines in body mode) answered fixed. Chose: Fixed both findings in 946aba2d5 (re-ran ./zn finish f0730, updated trace-002.md with ok: R0420, restricted boldOnlyLineRe to mode != body excluding questions) and surfaced for owner review at approval. Why: R0420 is risk: normal (max 2 final review rounds), so no round 3 runs; both fixes are unit-tested and pass 5/5 ACs and full preflight.

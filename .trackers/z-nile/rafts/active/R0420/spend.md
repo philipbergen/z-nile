@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | f0730 | feature |  | 2017 | 47 | 0.0 | 371921 |
 
-**Total:** +2017 / -47 lines, 0.0 agent-minutes, 371921 tokens over 24 records
-<!-- totals: added=2017 removed=47 minutes=0.0 records=24 tokens=371921 -->
+**Total:** +2017 / -47 lines, 0.0 agent-minutes, 371921 tokens over 25 records
+<!-- totals: added=2017 removed=47 minutes=0.0 records=25 tokens=371921 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
