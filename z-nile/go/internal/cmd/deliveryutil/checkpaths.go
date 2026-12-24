@@ -1,17 +1,22 @@
 package deliveryutil
 
 import (
+	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 
+	"znile/internal/cmd/checkdesign"
+	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -1106,12 +1111,7 @@ func cpPresent(base, home, path string) bool {
 	return false
 }
 
-func cpTouched(docPath string) []string {
-	raw, err := os.ReadFile(docPath)
-	if err != nil {
-		return nil
-	}
-	text := string(raw)
+func cpTouchedText(text string) []string {
 	idx := strings.Index(text, "\n### Touched modules\n")
 	if idx < 0 {
 		return nil
@@ -1125,6 +1125,48 @@ func cpTouched(docPath string) []string {
 		out = append(out, strings.TrimRight(m[1], "/"))
 	}
 	return out
+}
+
+func cpTouched(docPath string) []string {
+	raw, err := os.ReadFile(docPath)
+	if err != nil {
+		return nil
+	}
+	return cpTouchedText(string(raw))
+}
+
+func cpPresentInPaths(pathSet, dirs map[string]bool, allPaths []string, home, path string) bool {
+	rel, ok := RepoPath(home, path)
+	if !ok {
+		return false
+	}
+	if rel == "" {
+		return dirs["."]
+	}
+	if !strings.Contains(rel, "*") {
+		return pathSet[rel] || dirs[rel]
+	}
+	dir := pathpkg.Dir(rel)
+	pat := pathpkg.Base(rel)
+	if strings.Contains(dir, "*") || !dirs[dir] {
+		return false
+	}
+	reStr := "^" + strings.ReplaceAll(regexp.QuoteMeta(pat), `\*`, ".*") + "$"
+	re, err := regexp.Compile(reStr)
+	if err != nil {
+		return false
+	}
+	for _, p := range allPaths {
+		if pathpkg.Dir(p) == dir && re.MatchString(pathpkg.Base(p)) {
+			return true
+		}
+	}
+	for d := range dirs {
+		if d != "." && pathpkg.Dir(d) == dir && re.MatchString(pathpkg.Base(d)) {
+			return true
+		}
+	}
+	return false
 }
 
 func cpUnder(path string, own []string) bool {
@@ -2120,6 +2162,99 @@ func lintCheckItemAt(base, textBase string, item CheckLintTarget, members []Chec
 	return out, nil
 }
 
+// LintCheckSnapshot lints an item's check.sh (and unfinished raft members' check.sh files) against
+// a git snapshot's path list and reader, using the same LintCheckText rules as LintCheckItem.
+func LintCheckSnapshot(base string, paths []string, read func(string) (string, bool, error), item CheckLintTarget, members []CheckLintTarget) ([]string, error) {
+	if item.State == store.StateDone {
+		return nil, nil
+	}
+	rootDir := base
+	if rootDir == "" {
+		rootDir = "."
+	}
+	reg, err := projects.Load(rootDir)
+	if err != nil {
+		return nil, err
+	}
+	homes := make([]string, 0, len(reg.Projects))
+	for _, r := range reg.Roots() {
+		if folder, ok := projects.FolderOf(r); ok {
+			homes = append(homes, folder)
+		}
+	}
+	pathSet := make(map[string]bool, len(paths))
+	dirs := make(map[string]bool)
+	if len(paths) > 0 {
+		dirs["."] = true
+	}
+	for _, p := range paths {
+		clean := strings.TrimPrefix(p, "./")
+		pathSet[clean] = true
+		for d := pathpkg.Dir(clean); d != "." && d != "/" && d != ""; d = pathpkg.Dir(d) {
+			if dirs[d] {
+				break
+			}
+			dirs[d] = true
+		}
+	}
+	out := make([]string, 0)
+	var firstErr error
+	lintOne := func(dir, id string, extraMembers []CheckLintTarget) {
+		if firstErr != nil {
+			return
+		}
+		file := dir + "/check.sh"
+		text, ok, rerr := read(file)
+		if rerr != nil {
+			firstErr = rerr
+			return
+		}
+		if !ok {
+			return
+		}
+		home := reg.HomeOf(file)
+		var own []string
+		if doc, dok, derr := read(dir + "/" + id + ".md"); derr != nil {
+			firstErr = derr
+			return
+		} else if dok {
+			own = Owned(home, cpTouchedText(doc), homes)
+		}
+		for _, m := range extraMembers {
+			if mdoc, mdok, mderr := read(m.Dir + "/" + m.ID + ".md"); mderr != nil {
+				firstErr = mderr
+				return
+			} else if mdok {
+				own = append(own, Owned(home, cpTouchedText(mdoc), homes)...)
+			}
+		}
+		blob := gitBlobSHA1(text)
+		probs := LintCheckText(text, CheckLintOpts{
+			Home:         home,
+			Own:          own,
+			Present:      func(from, path string) bool { return cpPresentInPaths(pathSet, dirs, paths, from, path) },
+			FileLabel:    file,
+			SkipLiterals: blob == c0394CheckBlob,
+		})
+		out = append(out, probs...)
+	}
+	if item.Kind == store.KindRaft {
+		lintOne(item.Dir, item.ID, members)
+		for _, m := range members {
+			if m.State != store.StateDone {
+				lintOne(m.Dir, m.ID, nil)
+			}
+		}
+	} else {
+		lintOne(item.Dir, item.ID, nil)
+	}
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
 // OwnFolderRefusal is why a staged check.sh that names its own item folder by a literal path is refused, "" when it
 // does not: under the stage that path is the main checkout's copy, not the staged one, and a check could pass on it
 // vacuously (f0618). zn check, zn promote-check and a staged prep's landing ask it.
@@ -2129,4 +2264,56 @@ func OwnFolderRefusal(text, itemDir string) string {
 		return itemDir + ": a staged check.sh reaches its own folder through $HERE"
 	}
 	return ""
+}
+
+// CheckDesignLint runs the checkpaths lint for `zn check-design <id>`, using the staged copy when an issue is staged
+// and deduplicating raft members from both the raft document's `issues:` list and tracker.Members.
+func CheckDesignLint(ctx context.Context, dir string, env []string, id string) ([]string, error) {
+	if id == "" {
+		return nil, nil
+	}
+	tracker, err := store.OpenTracker(dir)
+	if err != nil {
+		return nil, nil
+	}
+	item, err := tracker.Get(id)
+	if err != nil {
+		return nil, nil
+	}
+	if item.Kind == store.KindIssue {
+		stageDir, staged, serr := checkdesign.StagedItem(ctx, dir, env, id, tracker)
+		if serr != nil {
+			return nil, serr
+		}
+		if staged != nil {
+			target := CheckLintTarget{Dir: staged.Dir, ID: staged.ID, Kind: staged.Kind, State: staged.State}
+			return LintStagedCheck(dir, stageDir, target)
+		}
+		target := CheckLintTarget{Dir: item.Dir, ID: item.ID, Kind: item.Kind, State: item.State}
+		return LintCheckItem(dir, target, nil)
+	}
+	seen := make(map[string]bool)
+	members := make([]CheckLintTarget, 0)
+	addMember := func(m *store.Item) {
+		if m == nil || seen[m.ID] {
+			return
+		}
+		seen[m.ID] = true
+		members = append(members, CheckLintTarget{Dir: m.Dir, ID: m.ID, Kind: m.Kind, State: m.State})
+	}
+	if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(item.Doc))); rerr == nil {
+		fm := cli.LenientFront(string(raw))
+		for _, mid := range frontmatter.IDList(fm["issues"]) {
+			if m, merr := tracker.Get(mid); merr == nil {
+				addMember(m)
+			}
+		}
+	}
+	if mList, merr := tracker.Members(item.ID); merr == nil {
+		for i := range mList {
+			addMember(&mList[i])
+		}
+	}
+	raftTarget := CheckLintTarget{Dir: item.Dir, ID: item.ID, Kind: item.Kind, State: item.State}
+	return LintCheckItem(dir, raftTarget, members)
 }

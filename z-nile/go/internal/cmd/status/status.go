@@ -13,6 +13,7 @@ import (
 
 	"znile/internal/cmd/checkdesign"
 	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/query"
@@ -622,6 +623,20 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				}
 				if bad != "" {
 					return nil, fmt.Errorf("%s: %s", t, bad)
+				}
+				target := deliveryutil.CheckLintTarget{Dir: localItem.Dir, ID: localItem.ID, Kind: localItem.Kind, State: localItem.State}
+				var probs []string
+				var lerr error
+				if local != e.RepoRoot && guardutil.IsFile(filepath.Join(local, filepath.FromSlash(localItem.Dir), "check.sh")) {
+					probs, lerr = deliveryutil.LintStagedCheck(e.RepoRoot, local, target)
+				} else {
+					probs, lerr = deliveryutil.LintCheckItem(e.RepoRoot, target, nil)
+				}
+				if lerr != nil {
+					return nil, lerr
+				}
+				if len(probs) > 0 {
+					return nil, fmt.Errorf("%s: check.sh lint: %s", t, strings.Join(probs, "; "))
 				}
 				unnamed, gperr := stateutil.GuessedGap(local, tracker, *localItem)
 				if gperr != nil {

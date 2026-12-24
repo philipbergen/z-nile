@@ -200,10 +200,123 @@ func TestDoneGateArgs(t *testing.T) {
 		{"a train slot behind another, radius moved", spec, main, "s1", "s2", "--affected --base f0rk"},
 		{"origin's main unread", spec, "", "s1", "s1", "--affected"},
 	} {
-		got := strings.Join(DoneGateArgs(fork, c.mergedOnto, c.origin, c.fs, c.cs)[1:], " ")
-		if got != c.want {
+		if got := strings.Join(DoneGateArgs(fork, c.mergedOnto, c.origin, c.fs, c.cs)[1:], " "); got != c.want {
 			t.Errorf("%s: gate args %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+func TestLintCheckSnapshot(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(base, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	paths := []string{
+		"z-nile/tests/tooling/existing.spec.luau",
+		"z-nile/tests/sub/one.spec.luau",
+	}
+	files := map[string]string{
+		".trackers/z-nile/issues/c0010/c0010.md": "\n### Touched modules\n- `z-nile/tests/planned.spec.luau`\n",
+		".trackers/z-nile/issues/c0010/check.sh": strings.Join([]string{
+			"test -f tests/tooling/existing.spec.luau",
+			"test -f tests/sub",
+			"test -f tests/sub/*.spec.luau",
+			"test -f tests/planned.spec.luau",
+			"test -f tests/missing.spec.luau",
+			"test -f z-nile/tests/tooling/existing.spec.luau",
+		}, "\n"),
+	}
+	read := func(p string) (string, bool, error) {
+		v, ok := files[p]
+		return v, ok, nil
+	}
+	probs, err := LintCheckSnapshot(base, paths, read, CheckLintTarget{
+		Dir:   ".trackers/z-nile/issues/c0010",
+		ID:    "c0010",
+		Kind:  store.KindIssue,
+		State: store.StateBacklog,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(probs) != 2 {
+		t.Fatalf("got %d problems %v, want 2 (missing + non-home-relative)", len(probs), probs)
+	}
+	if !strings.Contains(probs[0], "tests/missing.spec.luau") || !strings.Contains(probs[1], "z-nile/tests/tooling/existing.spec.luau") {
+		t.Fatalf("unexpected problems: %v", probs)
+	}
+
+	// Done items are exempt.
+	doneProbs, err := LintCheckSnapshot(base, paths, read, CheckLintTarget{
+		Dir:   ".trackers/z-nile/issues/c0010",
+		ID:    "c0010",
+		Kind:  store.KindIssue,
+		State: store.StateDone,
+	}, nil)
+	if err != nil || len(doneProbs) != 0 {
+		t.Fatalf("expected done item exempt, got probs=%v err=%v", doneProbs, err)
+	}
+
+	// Raft skips done members and lints unfinished members.
+	files[".trackers/z-nile/rafts/R0010/R0010.md"] = ""
+	files[".trackers/z-nile/rafts/R0010/check.sh"] = "true\n"
+	files[".trackers/z-nile/issues/c0011/c0011.md"] = ""
+	files[".trackers/z-nile/issues/c0011/check.sh"] = "test -f tests/done-member-missing.spec.luau\n"
+	raftProbs, err := LintCheckSnapshot(base, paths, read, CheckLintTarget{
+		Dir:   ".trackers/z-nile/rafts/R0010",
+		ID:    "R0010",
+		Kind:  store.KindRaft,
+		State: store.StateBacklog,
+	}, []CheckLintTarget{
+		{Dir: ".trackers/z-nile/issues/c0010", ID: "c0010", Kind: store.KindIssue, State: store.StateBacklog},
+		{Dir: ".trackers/z-nile/issues/c0011", ID: "c0011", Kind: store.KindIssue, State: store.StateDone},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raftProbs) != 2 || strings.Contains(strings.Join(raftProbs, "\n"), "done-member-missing") {
+		t.Fatalf("unexpected raft problems: %v", raftProbs)
+	}
+}
+
+func TestCheckDesignLintRaftMemberUnion(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	write := func(rel, body string) {
+		full := filepath.Join(base, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/rafts/R0010/R0010.md", "---\nid: R0010\ntype: chore\ntitle: Demo\nslug: demo\nissues: [c0010]\nstatus: prepared-a-b-c\n---\n\n# R0010\n")
+	write(".trackers/z-nile/rafts/R0010/check.sh", "#!/usr/bin/env bash\ntrue\n")
+	// c0010 listed only in raft's issues: frontmatter
+	write(".trackers/z-nile/issues/c0010/c0010.md", "---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nraft:\nstatus: prepared-a-b-c\n---\n\n# c0010\n")
+	write(".trackers/z-nile/issues/c0010/check.sh", "test -f tests/missing-frontmatter-member.spec.luau\n")
+	// c0011 linked only via tracker.Members (member's raft: R0010)
+	write(".trackers/z-nile/issues/c0011/c0011.md", "---\nid: c0011\ntype: chore\ntitle: Two\nslug: two\nraft: R0010\nstatus: prepared-a-b-c\n---\n\n# c0011\n")
+	write(".trackers/z-nile/issues/c0011/check.sh", "test -f tests/missing-backlink-member.spec.luau\n")
+	// c0012 done member must be skipped
+	write(".trackers/z-nile/issues/done/c0012/c0012.md", "---\nid: c0012\ntype: chore\ntitle: Three\nslug: three\nraft: R0010\nstatus: done-a-b-c\n---\n\n# c0012\n")
+	write(".trackers/z-nile/issues/done/c0012/check.sh", "test -f tests/missing-done-member.spec.luau\n")
+
+	probs, err := CheckDesignLint(context.Background(), base, nil, "R0010")
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(probs, "\n")
+	if !strings.Contains(joined, "missing-frontmatter-member.spec.luau") ||
+		!strings.Contains(joined, "missing-backlink-member.spec.luau") ||
+		strings.Contains(joined, "missing-done-member.spec.luau") {
+		t.Fatalf("unexpected CheckDesignLint problems: %v", probs)
 	}
 }
 

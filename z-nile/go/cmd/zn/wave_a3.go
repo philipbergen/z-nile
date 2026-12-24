@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	cmdaudit "znile/internal/cmd/audit"
@@ -11,6 +12,7 @@ import (
 	cmdcapture "znile/internal/cmd/capture"
 	cmdcheckdesign "znile/internal/cmd/checkdesign"
 	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
 	cmddoctor "znile/internal/cmd/doctor"
 	"znile/internal/cmd/guardutil"
 	cmdlessons "znile/internal/cmd/lessons"
@@ -86,13 +88,35 @@ func dispatchWaveA3(ctx context.Context, name string, args []string, opts cmdque
 	case "busy":
 		return cmdbusy.Run(ctx, pos, flagOpts, opts)
 	case "check-design":
-		return cmdcheckdesign.Run(ctx, pos, flagOpts, opts)
+		rc := cmdcheckdesign.Run(ctx, pos, flagOpts, opts)
+		cpRC := checkDesignCheckPaths(ctx, pos, opts)
+		if rc != 0 {
+			return rc
+		}
+		return cpRC
 	case "lessons":
 		return cmdlessons.Run(ctx, pos, flagOpts, opts)
 	case "trace":
 		return cmdtrace.Run(ctx, pos, flagOpts, opts)
 	}
 	return 1
+}
+
+func checkDesignCheckPaths(ctx context.Context, pos []string, opts cmdquery.Options) int {
+	id := ""
+	if len(pos) > 0 {
+		id = pos[0]
+	}
+	probs, err := deliveryutil.CheckDesignLint(ctx, opts.Dir, opts.Env, id)
+	if err != nil {
+		fmt.Fprintf(opts.Stderr, "tracker check-design: %s\n", err.Error())
+		return 1
+	}
+	if len(probs) > 0 {
+		fmt.Fprintln(opts.Stdout, strings.Join(probs, "\n"))
+		return 1
+	}
+	return 0
 }
 
 // runNativeAuditInTracker runs host-allowed `audit` natively in Go under the tracker lock,

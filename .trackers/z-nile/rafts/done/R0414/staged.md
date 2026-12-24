@@ -1,0 +1,5 @@
+raft: R0414
+main: c14d2781e2c12d81bd174296b68679c5a11a47af
+tree: 5356fdbcae4c73cb3eaaad32342b76a171dc793808b3a3a5ae1acc53188fd786
+gate: affected
+when: 2026-12-24T06:30:51Z

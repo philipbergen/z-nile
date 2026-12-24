@@ -1,0 +1,8 @@
+z-nile/go/cmd/zn/wave_a3.go
+z-nile/go/internal/cmd/checkdesign/checkdesign.go
+z-nile/go/internal/cmd/deliveryutil/checkpaths.go
+z-nile/go/internal/cmd/deliveryutil/deliveryutil_test.go
+z-nile/go/internal/cmd/ready/ready.go
+z-nile/go/internal/cmd/ready/ready_test.go
+z-nile/go/internal/cmd/status/status.go
+z-nile/go/internal/cmd/status/status_test.go

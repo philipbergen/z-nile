@@ -262,3 +262,77 @@ func TestStatusPreparedCountsUncommittedAndUntrackedPrepLines(t *testing.T) {
 		t.Fatalf("expected prep spend row with added=9 removed=0, got:\n%s", raw)
 	}
 }
+
+func TestStatusPreparedRefusesBadCheckPath(t *testing.T) {
+	t.Parallel()
+	wtDir, env := setupStatusFixture(t)
+
+	var out, errBuf bytes.Buffer
+	if code := Run(context.Background(), guardutil.Env{RepoRoot: wtDir, Environ: env, Stdout: &out, Stderr: &errBuf, SkipBeat: true}, []string{"c0010", "preparing"}); code != 0 {
+		t.Fatalf("claim c0010 preparing failed: code=%d stderr=%q", code, errBuf.String())
+	}
+	readyDoc := strings.Join([]string{
+		"---",
+		"id: c0010",
+		"type: chore",
+		"title: Demo chore",
+		"slug: demo-chore",
+		"raft:",
+		"depends_on: []",
+		"risk: easy",
+		"design: ready",
+		"idea: challenged",
+		"status: preparing-amber-otter-lynx",
+		"---",
+		"",
+		"# c0010: Demo chore",
+		"",
+		"## Problem",
+		"- Need checkpaths lint on status prepared.",
+		"",
+		"## Solution",
+		"- Refuse missing check.sh paths before stamping prepared.",
+		"",
+		"## Design",
+		"### Short note",
+		"Problem: bad check.sh paths slip through status prepared.",
+		"Change: lint check.sh in status prepared.",
+		"Files: demo/a.luau",
+		"Test: demo/a.spec.luau",
+		"Risk: low",
+		"",
+		"## Regression guard",
+		"Overrides: none",
+		"",
+		"## Test plan",
+		"- demo/a.spec.luau :: works -> AC1",
+		"",
+		"## Acceptance criteria",
+		"### Checked",
+		"- AC1: works",
+		"",
+		"### Judged",
+		"none",
+		"",
+		"### Observed",
+		"none",
+		"",
+	}, "\n")
+	docPath := filepath.Join(wtDir, ".trackers/demo/issues/c0010/c0010.md")
+	writeFile(t, docPath, readyDoc)
+	writeFile(t, filepath.Join(wtDir, ".trackers/demo/issues/c0010/check.sh"), "#!/usr/bin/env bash\ntest -f tests/missing-status.spec.luau\ncheck \"AC1: works\" true\nfinish\n")
+
+	out.Reset()
+	errBuf.Reset()
+	code := Run(context.Background(), guardutil.Env{RepoRoot: wtDir, Environ: env, Stdout: &out, Stderr: &errBuf, SkipBeat: true}, []string{"c0010", "prepared"})
+	if code == 0 || !strings.Contains(errBuf.String(), "tests/missing-status.spec.luau") {
+		t.Fatalf("expected refusal naming missing path, got code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+	gotDoc, err := os.ReadFile(docPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(gotDoc), "status: prepared-") {
+		t.Fatalf("document was stamped prepared despite bad check.sh path")
+	}
+}
