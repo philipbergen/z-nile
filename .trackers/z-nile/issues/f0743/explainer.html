@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="07d4d67a2fba42baa505983a265ffbbdaeb43c42e5399e249dbb666d330970ec">
+<title>f0743: Zn install and init harness wiring</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0743: Zn install and init harness wiring</h1>
+  <p class="meta">Embeds z-nile pipeline skills into standalone <code>zn</code>, syncs them into user-level harness directories on <code>zn install</code> (and post-<code>done</code>/<code>sync</code> refresh), and wires non-destructive repo-local hooks/allowlists/configs during <code>zn init</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Today <code>zn install</code> only installs the <code>zn</code> binary on <code>PATH</code> and <code>zn init</code> only attaches <code>.trackers</code> and configures models, leaving fresh machines and host repositories without pipeline skills or harness hooks/allowlists. With <code>f0743</code>, <code>zn install</code> also installs and atomically refreshes embedded z-nile skills into each supported harness's user-level skill folder (Claude Code, Cursor, Kimi, Grok, Codex, Antigravity) without touching user-owned folders, and <code>zn init</code> non-destructively merges repo-local hooks, bare-<code>zn</code> allowlists, and harness configs (listed in <code>.git/info/exclude</code> by default, or tracked via <code>--track-harness</code>).</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="28" width="175" height="44" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="111" y="55" text-anchor="middle" font-size="13" fill="#1f2328">zn install (binary only)</text>
+    <rect x="24" y="88" width="175" height="44" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="111" y="115" text-anchor="middle" font-size="13" fill="#1f2328">zn init (.trackers + models)</text>
+    <line x1="199" y1="50" x2="270" y2="80" stroke="#57606a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <line x1="199" y1="110" x2="270" y2="80" stroke="#57606a" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <rect x="270" y="42" width="340" height="76" rx="8" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="440" y="72" text-anchor="middle" font-size="13" fill="#1f2328">Manual copy for every machine &amp; repo</text>
+    <text x="440" y="95" text-anchor="middle" font-size="12" fill="#6e655a">No user-level skills, no hooks or bare-zn allowlists</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/lib/znbuild.sh</code>: stages <code>z-nile/skills/&lt;name&gt;/</code> folders (excluding <code>lessons/</code>, <code>graduated.tsv</code>, <code>legacy-lessons.txt</code>) into standalone builds.</li>
+    <li><code>z-nile/go/internal/assets/assets.go</code>, <code>assets_embed.go</code>, <code>assets_test.go</code>: adds embedded skill discovery, content hashing (<code>SkillsID</code>), and read helpers.</li>
+    <li><code>z-nile/go/internal/boundcmd/hook.go</code>, <code>boundcmd_test.go</code>: adds <code>HarnessCursor</code>, explicit <code>ParseHookCall</code> precedence (Antigravity, Claude, Cursor), and <code>permission: "allow"|"deny"</code> output.</li>
+    <li><code>z-nile/go/internal/harness</code> (new package): pure skill-sync planning (<code>skills_sync.go</code>), symlink-safe all-or-nothing atomic skill installer (<code>skills_fs.go</code>), pure harness detection and non-destructive JSON merge (<code>repo_merge.go</code>), and atomic repo wiring with <code>.git/info/exclude</code> management (<code>repo_fs.go</code>).</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code>, <code>install.go</code>, <code>install_test.go</code>: adds <code>--skills-only</code>, rebuild/post-<code>done</code>/post-<code>sync</code> skill refresh planning, and mockable seams.</li>
+    <li><code>z-nile/go/cmd/zn/init.go</code>, <code>init_test.go</code>, <code>z-nile/go/internal/host/settings.go</code>, <code>z-nile/go/internal/setup/setup.go</code>, <code>wizard.go</code>, <code>setup_test.go</code>: adds optional <code>track_harness = true</code>, <code>--track-harness</code> flag and Step 8 wizard prompt, separate <code>HarnessExcludeLines</code>, and active-harness detection.</li>
+    <li><code>z-nile/skills/zz-arch/SKILL.md</code>, <code>z-nile/tests/tooling/live-cli.watch.txt</code>: registers <code>internal/harness</code> in architecture docs and watch map.</li>
+    <li><code>.trackers/z-nile/issues/f0743/acceptance/harness_test.go</code>, <code>check.sh</code>: Go acceptance suite covering install, refresh, init merge, exclude/track modes, and symlink safety.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="24" width="165" height="48" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="102" y="45" text-anchor="middle" font-size="13" fill="#1f2328">zn install / done / sync</text>
+    <text x="102" y="62" text-anchor="middle" font-size="11" fill="#1a7f37">embedded skills sync</text>
+    <line x1="185" y1="48" x2="235" y2="48" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="235" y="24" width="385" height="48" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+    <text x="427" y="45" text-anchor="middle" font-size="12" fill="#1f2328">~/.claude/skills, ~/.cursor/skills, kimi/grok/codex/agy</text>
+    <text x="427" y="62" text-anchor="middle" font-size="11" fill="#6e655a">atomic, symlink-safe, idempotent; user folders untouched</text>
+    <rect x="20" y="90" width="165" height="48" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="102" y="111" text-anchor="middle" font-size="13" fill="#1f2328">zn init [--track-harness]</text>
+    <text x="102" y="128" text-anchor="middle" font-size="11" fill="#1a7f37">non-destructive merge</text>
+    <line x1="185" y1="114" x2="235" y2="114" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="235" y="90" width="385" height="48" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+    <text x="427" y="111" text-anchor="middle" font-size="12" fill="#1f2328">.claude/settings.json + .agents/hooks.json + Cursor hooks</text>
+    <text x="427" y="128" text-anchor="middle" font-size="11" fill="#6e655a">excluded in .git/info/exclude by default (opt-in tracking)</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: All-or-nothing atomic skill refresh with symlink safety in <code>internal/harness</code></h3>
+    <ul class="pros">
+      <li>Prevents partial skill installs or symlink traversal attacks outside user skill directories, while leaving non-z-nile skills completely untouched.</li>
+      <li>Keeps user-level skills automatically in sync whenever <code>zn</code> self-refreshes after <code>done</code> or <code>sync</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Refuses the entire skill sync batch if any target parent directory is a symlink or unwritable, requiring the user to fix the bad target path.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Default generated repo harness files to <code>.git/info/exclude</code>, opt-in via <code>--track-harness</code></h3>
+    <ul class="pros">
+      <li>Keeps host repositories clean in <code>git status</code> without forcing z-nile harness files into shared team commits.</li>
+      <li>Owners of personal repos can persist <code>track_harness = true</code> (flag or wizard Step 8) to version-control the generated files cleanly.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one optional boolean setting (<code>track_harness</code>) and one extra wizard step to <code>zn init</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
