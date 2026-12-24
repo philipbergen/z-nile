@@ -372,6 +372,8 @@ z-nile/go/internal/cmd/query/turn.go
 z-nile/go/internal/cmd/query/turn_test.go
 z-nile/go/internal/cmd/query/workstreams.go
 z-nile/go/internal/cmd/query/workstreams_test.go
+z-nile/go/internal/cmd/questions/questions.go
+z-nile/go/internal/cmd/questions/questions_test.go
 z-nile/go/internal/cmd/reachcheck/reachcheck.go
 z-nile/go/internal/cmd/reachcheck/reachcheck_test.go
 z-nile/go/internal/cmd/ready/ready.go
@@ -819,6 +821,8 @@ z-nile/go/internal/publish/publish_batch_test.go
 z-nile/go/internal/publish/publish_test.go
 z-nile/go/internal/publish/redact.go
 z-nile/go/internal/publish/redact_test.go
+z-nile/go/internal/questions/questions.go
+z-nile/go/internal/questions/questions_test.go
 z-nile/go/internal/raftcheck/raftcheck.go
 z-nile/go/internal/raftcheck/raftcheck_test.go
 z-nile/go/internal/release/publish.go

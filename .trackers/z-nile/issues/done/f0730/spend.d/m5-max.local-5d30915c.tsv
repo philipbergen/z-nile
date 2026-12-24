@@ -1,0 +1,25 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 04:05	f0730: implement questions command and record handoff (blocked on sequestered acceptance fixture)	1297	4	build							tokens,wall,cpu,ai
+2026-12-24 03:36	static	0	0	test			1358.148	30.067		1358.148	tokens,ai
+2026-12-24 03:37	f0730: satisfy cache-paths and live-cli watch guards	11	2	build							tokens,wall,cpu,ai
+2026-12-24 04:05	static	0	0	test			1631.619	15.863		1631.619	tokens,ai
+2026-12-24 04:05	1 spec	0	0	test			18.461	6.737		18.461	tokens,ai
+2026-12-24 04:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 04:09	R0420: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 04:19	R0420: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 04:22	f0730: fix final-review-001 F1 F2 F3	177	36	code-review							tokens,wall,cpu,ai
+2026-12-24 04:22	R0420: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 04:26	R0420: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 04:27	f0730: keep standalone bold question lines in body mode	45	1	code-review							tokens,wall,cpu,ai
+2026-12-24 04:51	static	0	0	test			1386.988	17.206		1386.988	tokens,ai
+2026-12-24 04:51	1 spec	0	0	test			6.384	4.610		6.384	tokens,ai
+2026-12-24 04:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 04:52	R0420: final-refute-002 and updated trace-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 04:53	R0420: update trace-002 to finish commit 946aba2d5	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 04:53	R0420: restore filled trace-002 cells at commit 946aba2d5	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 04:54	R0420: record G1 for settled final-review-002	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 04:58	R0420: update explainer.html for G1 contract	0	0	deliver							tokens,wall,cpu,ai
+2026-12-24 06:32	affected	0	0	test			89.897	14.986		89.897	tokens,ai
+2026-12-24 06:34	affected	0	0	test			105.406	24.817		105.406	tokens,ai
+2026-12-24 20:27	9 runs	0	0	other			55869.879	5139.250			tokens,ai
+2026-12-24 20:33	R0420: bind f0730	1491	4	deliver	15833489	gemini-4-neon-xhigh					wall,cpu,ai

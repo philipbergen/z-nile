@@ -91,6 +91,7 @@ const usage = `usage: ./zn <command> ...
   check <id>                                    run an item's check.sh (a raft runs its own)
   check-design <id|R-id>                        lint an issue's or raft's design (checks (a)-(d))
   go-status                                     print the command inventory, engine Luau line counts, per-tree spec reach counts, and naming helpers
+  questions [--all] [--project <name>]          aggregate open dispatch questions.md files and Open to the human sections into one markdown view (read-only)
   taste mine [--last N]                         print the latest N owner rulings on origin/main as taste candidates (read-only)
   reach-check [--root <dir>] [--base <ref>]     the cutover's invariant: no engine Luau, lib Luau or Perl, retired script or
                                                 Lune packaging, and no live spec naming them (problems on stderr, exit 1)

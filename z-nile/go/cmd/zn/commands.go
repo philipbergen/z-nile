@@ -50,6 +50,7 @@ var nativeGoCommands = []string{
 	"prompt",
 	"proof-cache",
 	"provenance",
+	"questions",
 	"raft-plan",
 	"reach-check",
 	"ready",
