@@ -570,9 +570,9 @@ exit 0`)
 	runGit(t, gitBin, base, env, "clone", "-q", origin, mainRepo)
 	runGit(t, gitBin, mainRepo, env, "checkout", "-B", "main")
 
-	// Seed slim fixture repo with zn, z-nile/, pickman/.
+	// Seed slim fixture repo with zn, z-nile/, pickman/ (keep z-nile/tests/lib rule files needed by Go preflight after c0720).
 	copyDirFiltered(t, filepath.Join(top, "z-nile"), filepath.Join(mainRepo, "z-nile"), func(rel string, d fs.DirEntry) bool {
-		return rel == "tests" || rel == ".cache" || rel == "evals" || rel == "settings.toml" || rel == "go/internal/assets/embedded"
+		return (strings.HasPrefix(rel, "tests/") && rel != "tests/lib" && !strings.HasPrefix(rel, "tests/lib/")) || rel == ".cache" || rel == "evals" || rel == "settings.toml" || rel == "go/internal/assets/embedded"
 	})
 	copyDirFiltered(t, filepath.Join(top, "zn"), filepath.Join(mainRepo, "zn"), nil)
 	writeFile(t, filepath.Join(mainRepo, ".gitignore"), ".cache/\n.worktree/\n", 0o644)
@@ -784,7 +784,7 @@ func TestF0743AC4_InitWiresHarnessesNonDestructively(t *testing.T) {
 	buildEnv := cleanEnv(t, home, "PATH="+stripWrapperBins(os.Getenv("PATH")))
 	bin := buildStandaloneZn(t, top, top, filepath.Join(base, "zn-standalone"), buildEnv)
 	allEnv := cleanEnv(t, home, "PATH="+allCLIs+":"+stripWrapperBins(os.Getenv("PATH")))
-	claudeEnv := cleanEnv(t, home, "PATH="+claudeOnly+":"+stripWrapperBins(os.Getenv("PATH")))
+	claudeEnv := cleanEnv(t, home, "PATH="+claudeOnly+":"+filepath.Dir(gitBin)+":/usr/bin:/bin")
 
 	// Host A: all 3 harnesses active with pre-existing custom configs.
 	hostA, trackerA := makeHostRepo(t, gitBin, base, "hosta", allEnv)
