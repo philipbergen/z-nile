@@ -14,3 +14,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-24 03:30	static	0	0	test			1556.650	16.904		1556.650	tokens,ai
 2026-12-24 03:30	1 spec	0	0	test			22.539	8.152		22.539	tokens,ai
 2026-12-24 03:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 04:04	5 runs	0	0	other			2952.483	18.930			tokens,ai
+2026-12-24 04:05	R0414: final-review-002	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
