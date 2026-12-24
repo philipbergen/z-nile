@@ -190,6 +190,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['export GH_CONFIG_DIR="$here/.cache/gh-none" GIT_TERMINAL_PROMPT=0'] = "a path in an environment variable; gh reads no configuration there in a spec run",
 		['local bin="$main/.cache/bin/znlive"'] = "f0616: read-only path to the live layer binary in the main checkout for pickman_signal_jail; gobuild.sh builds it atomically",
 		["elif [[ -z ${ZN_LIVE_DIR:-} ]] && [[ ${PICKMAN_FENCE_SPECS:-} == 1 || -n ${PICKMAN_TEST_FENCE:-} || $checkout_root == */.cache/* || $checkout_root == */.cache ]]; then"] = "f0616: skips the shared pool under spec fence or .cache unless ZN_LIVE_DIR is explicitly set; writes nothing",
+		['pool_dir_args=(--dir "$pool_main/.cache/live")'] = "d0762: explicit --dir pointing at the resolved main checkout's live state dir when ZN_LIVE_DIR is unset; writes nothing",
 	},
 	-- c0524: the Go zn (non-test z-nile/go/**/*.go) and the root's ./zn launcher, reviewed line by line
 	["zn"] = {

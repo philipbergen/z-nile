@@ -625,9 +625,18 @@ pickman_signal_jail() {
   if (( pool_eligible )) && [[ -n $checkout_root ]]; then
     local pool_bin=""
     if pool_bin=$(_pickman_signal_jail_find_znlive "$checkout_root"); then
+      local -a pool_dir_args=()
+      local pool_live_root=""
+      if [[ -z ${ZN_LIVE_DIR:-} ]]; then
+        local pool_main=""
+        if pool_main=$(_pickman_signal_jail_resolve_main "$checkout_root") && [[ -n $pool_main ]]; then
+          pool_dir_args=(--dir "$pool_main/.cache/live")
+          pool_live_root="$pool_main"
+        fi
+      fi
       if (( is_tests_run )); then
         local ps_out=""
-        if ps_out=$("$pool_bin" pool-status --autostart 2>/dev/null) &&
+        if ps_out=$(if [[ -n $pool_live_root ]]; then export ZN_LIVE_ROOT="$pool_live_root"; fi; "$pool_bin" pool-status --autostart ${pool_dir_args[@]+"${pool_dir_args[@]}"} 2>/dev/null) &&
           [[ $ps_out == *'"can_sandbox":true'* || $ps_out == *'"can_sandbox": true'* ]]; then
           env -u PICKMAN_TEST_FENCE -u PICKMAN_TEST_JAIL -u PICKMAN_FENCE_SPECS -u ZN_BIND_MEMBERS -u ZN_BIND_EARLY PICKMAN_SIGNAL_JAIL=tests-run-sandbox "$@"
           return $?
@@ -645,7 +654,7 @@ pickman_signal_jail() {
           if sf=$(mktemp "${TMPDIR:-/tmp}/pickman-pool-sf.XXXXXX" 2>/dev/null); then
             rm -f "$sf"
             local prc=0
-            (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; "$pool_bin" pool-exec --kind signal --checkout "$checkout_root" --cwd "$(pwd -P)" --status-file "$sf" -- "$@") || prc=$?
+            (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; if [[ -n $pool_live_root ]]; then export ZN_LIVE_ROOT="$pool_live_root"; fi; "$pool_bin" pool-exec --kind signal ${pool_dir_args[@]+"${pool_dir_args[@]}"} --checkout "$checkout_root" --cwd "$(pwd -P)" --status-file "$sf" -- "$@") || prc=$?
             if [[ -f $sf ]] && grep -q '"ran"[[:space:]]*:[[:space:]]*true' "$sf" 2>/dev/null; then
               rm -f "$sf"
               return "$prc"
