@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="5b18157fb4446743349cde0da1680001ae2980c3a441d99e85fb3542fe9fb93c">
+<title>c0736: Narrow rework lessons stubs</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+    --bad-bg: #fce8e6;
+    --bad-fg: #a52714;
+    --cobalt: #1d4ed8;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .subtitle { color: var(--text-2); margin-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0736: Narrow rework lessons stubs</h1>
+  <p class="subtitle">Override chore unblocking <code>f0423</code> (Approval session) with 5 minimal edits across 3 promoted spec files and zero runtime changes.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Three promoted acceptance specs still assert that <code>rework --lessons</code> is unbuilt (referencing <code>f0423</code>). While verifying those specs on <code>origin/main</code>, two pre-existing drifts in the two <code>c0522</code> files also surfaced (hidden while <code>luau_specs = "suspended"</code>): <code>guess</code> usage text gained <code>[--stage]</code> in <code>f0618</code>, and <code>status c0011 prepared</code> now requires a <code>## Steelman</code> <code>Simpler:</code> line from <code>f0530</code>.</p>
+  <p>Per the owner's 2026-12-24 Scope decision (Option A), <code>c0736</code> narrows all three <code>rework --lessons</code> assertions and repairs those two <code>c0522</code> drifts in one small chore so all three specs pass both today and after <code>f0423</code> lands.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 180">
+    <rect x="24" y="28" width="210" height="54" rx="8" fill="#fce8e6" stroke="#a52714"/>
+    <text x="129" y="51" text-anchor="middle" font-size="13" fill="#2c2723">f0465 / c0522 (3 specs)</text>
+    <text x="129" y="69" text-anchor="middle" font-size="11" fill="#a52714">Pin rework --lessons as unbuilt</text>
+
+    <rect x="24" y="98" width="210" height="54" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="129" y="121" text-anchor="middle" font-size="13" fill="#2c2723">c0522 (2 drifted fixtures)</text>
+    <text x="129" y="139" text-anchor="middle" font-size="11" fill="#7a5a18">Missing [--stage] &amp; Simpler:</text>
+
+    <line x1="234" y1="55" x2="310" y2="85" stroke="#6e655a" stroke-width="2"/>
+    <line x1="234" y1="125" x2="310" y2="95" stroke="#6e655a" stroke-width="2"/>
+
+    <rect x="310" y="60" width="160" height="60" rx="8" fill="#fce8e6" stroke="#a52714"/>
+    <text x="390" y="86" text-anchor="middle" font-size="13" fill="#2c2723">Gate / f0423</text>
+    <text x="390" y="104" text-anchor="middle" font-size="11" fill="#a52714">Blocked on stale specs</text>
+
+    <rect x="506" y="60" width="170" height="60" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="591" y="86" text-anchor="middle" font-size="13" fill="#2c2723">Runtime Go code</text>
+    <text x="591" y="104" text-anchor="middle" font-size="11" fill="#6e655a">Unchanged</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/tests/acceptance/f0465/rework-guards.spec.luau</code>: narrow the <code>rework c0010 --lessons</code> assertion so it accepts either the legacy <code>f0423</code> stub or a non-terminal <code>worktree</code>/<code>main checkout</code> refusal, while rejecting <code>without a terminal</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0522/guess-and-rework.spec.luau</code>: keep legacy parity for <code>reworkNoPty[2]</code> while allowing <code>f0423</code>'s non-terminal exit-1 refusal (<code>usage: rework</code> / <code>issue-id</code> / <code>worktree</code> / <code>main checkout</code>), and update <code>LUAU_GUESS[3]</code> with <code>[--stage]</code> (<code>f0618</code> drift).</li>
+    <li><code>z-nile/tests/acceptance/c0522/parity-cmds.spec.luau</code>: narrow <code>rLessons</code> to accept either the legacy stub or <code>f0423</code>'s non-terminal refusal, and add <code>## Steelman</code> + <code>Simpler: Fixture design.</code> to <code>issueDoc</code> (<code>f0530</code> drift on <code>status c0011 prepared</code>).</li>
+    <li><code>z-nile/tests/acceptance/c0736/c0736_test.go</code>: new stdlib Go acceptance test (promoted from <code>acceptance/c0736_test.go</code>) verifying all 5 exact hunks per file and zero undeclared changes to runtime code or other promoted specs.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 180">
+    <rect x="24" y="28" width="210" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="129" y="51" text-anchor="middle" font-size="13" fill="#2c2723">f0465 / c0522 (3 specs)</text>
+    <text x="129" y="69" text-anchor="middle" font-size="11" fill="#1a7f37">Accept stub or f0423 refusal</text>
+
+    <rect x="24" y="98" width="210" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="129" y="121" text-anchor="middle" font-size="13" fill="#2c2723">c0522 (2 repaired fixtures)</text>
+    <text x="129" y="139" text-anchor="middle" font-size="11" fill="#1a7f37">[--stage] &amp; Simpler: present</text>
+
+    <line x1="234" y1="55" x2="310" y2="85" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="234" y1="125" x2="310" y2="95" stroke="#1a7f37" stroke-width="2"/>
+
+    <rect x="310" y="60" width="160" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="390" y="86" text-anchor="middle" font-size="13" fill="#2c2723">c0736 green</text>
+    <text x="390" y="104" text-anchor="middle" font-size="11" fill="#1a7f37">Unblocks f0423</text>
+
+    <rect x="506" y="60" width="170" height="60" rx="8" fill="#eef4ff" stroke="#1d4ed8"/>
+    <text x="591" y="86" text-anchor="middle" font-size="13" fill="#2c2723">c0736_test.go</text>
+    <text x="591" y="104" text-anchor="middle" font-size="11" fill="#1d4ed8">Pins exact 5 hunks</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Fix the two pre-existing c0522 drifts inside c0736 (Owner Option A, 2026-12-24)</h3>
+    <ul class="pros">
+      <li>Turns all three edited promoted specs green in one small chore and unblocks <code>f0423</code> immediately.</li>
+      <li>Avoids adding a separate prerequisite chore touching the exact same two <code>c0522</code> files.</li>
+    </ul>
+    <ul class="cons">
+      <li>Widens <code>c0736</code> by two small fixture/usage lines beyond its original <code>rework --lessons</code> ask (recorded in <code>## Problem</code>).</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
