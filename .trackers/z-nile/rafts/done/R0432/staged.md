@@ -1,0 +1,5 @@
+raft: R0432
+main: d85904d08f6e351b76092de7332ac704ba9e8572
+tree: 9e4d96aa7888cde52a6365c0cfb601ef1bc6ebf0461f58fe6c0559dcad3c1969
+gate: affected
+when: 2026-12-24T20:45:52Z

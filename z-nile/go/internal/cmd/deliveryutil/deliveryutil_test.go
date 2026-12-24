@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/gittest"
 	"znile/internal/store"
 )
 
@@ -317,6 +319,111 @@ func TestCheckDesignLintRaftMemberUnion(t *testing.T) {
 		!strings.Contains(joined, "missing-backlink-member.spec.luau") ||
 		strings.Contains(joined, "missing-done-member.spec.luau") {
 		t.Fatalf("unexpected CheckDesignLint problems: %v", probs)
+	}
+}
+
+func TestGitPushRecordsLayerTipAndGuards(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tmp := t.TempDir()
+	origin := filepath.Join(tmp, "origin.git")
+	repo := filepath.Join(tmp, "repo")
+	peer := filepath.Join(tmp, "peer")
+	env := gittest.Env(t, "ZN_LIVE=off")
+	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, tmp, env, "clone", "-q", origin, repo)
+	gittest.Run(t, repo, env, "config", "user.name", gittest.Name)
+	gittest.Run(t, repo, env, "config", "user.email", gittest.Email)
+	if err := os.WriteFile(filepath.Join(repo, "f.txt"), []byte("seed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "seed")
+	gittest.Run(t, repo, env, "push", "-q", "-u", "origin", "main")
+
+	// Layer branch tracking origin/<branch>: success records refs/zn/pushed/<branch>.
+	const layer = "R0010/1/c0010"
+	gittest.Run(t, repo, env, "checkout", "-q", "-b", layer)
+	if err := os.WriteFile(filepath.Join(repo, "f.txt"), []byte("one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "one")
+	gittest.Run(t, repo, env, "push", "-q", "-u", "origin", layer)
+	firstSHA := strings.TrimSpace(gittest.Run(t, repo, env, "rev-parse", "HEAD"))
+	genv := guardutil.Env{RepoRoot: repo, Environ: env}
+	NotePushed(ctx, genv, layer, firstSHA)
+
+	if err := os.WriteFile(filepath.Join(repo, "f.txt"), []byte("two\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "two")
+	secondSHA := strings.TrimSpace(gittest.Run(t, repo, env, "rev-parse", "HEAD"))
+	if err := GitPush(ctx, repo, env); err != nil {
+		t.Fatalf("GitPush(layer): %v", err)
+	}
+	if got := PushedTip(ctx, genv, layer); got != secondSHA {
+		t.Errorf("after GitPush success: refs/zn/pushed/%s = %q, want %q", layer, got, secondSHA)
+	}
+
+	// Rejected push leaves refs/zn/pushed/<layer> unchanged.
+	gittest.Run(t, tmp, env, "clone", "-q", "-b", layer, origin, peer)
+	gittest.Run(t, peer, env, "config", "user.name", gittest.Name)
+	gittest.Run(t, peer, env, "config", "user.email", gittest.Email)
+	if err := os.WriteFile(filepath.Join(peer, "peer.txt"), []byte("peer\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, peer, env, "add", "-A")
+	gittest.Run(t, peer, env, "commit", "-qm", "peer")
+	gittest.Run(t, peer, env, "push", "-q", "origin", layer)
+
+	if err := os.WriteFile(filepath.Join(repo, "f.txt"), []byte("three\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "three")
+	if err := GitPush(ctx, repo, env); err == nil {
+		t.Fatal("expected rejected GitPush to return error")
+	}
+	if got := PushedTip(ctx, genv, layer); got != secondSHA {
+		t.Errorf("after rejected GitPush: refs/zn/pushed/%s = %q, want %q", layer, got, secondSHA)
+	}
+
+	// Non-layer branch does not write refs/zn/pushed.
+	gittest.Run(t, repo, env, "checkout", "-q", "main")
+	if err := os.WriteFile(filepath.Join(repo, "m.txt"), []byte("m\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "main commit")
+	if err := GitPush(ctx, repo, env); err != nil {
+		t.Fatalf("GitPush(main): %v", err)
+	}
+	if got := PushedTip(ctx, genv, "main"); got != "" {
+		t.Errorf("main should not write refs/zn/pushed/main, got %q", got)
+	}
+
+	// Layer branch whose upstream is not origin/<branch> does not write refs/zn/pushed/<branch>.
+	const otherLayer = "R0020/1/c0020"
+	gittest.Run(t, repo, env, "remote", "add", "other", origin)
+	gittest.Run(t, repo, env, "checkout", "-q", "-b", otherLayer, "origin/main")
+	if err := os.WriteFile(filepath.Join(repo, "o.txt"), []byte("o\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "other")
+	gittest.Run(t, repo, env, "push", "-q", "-u", "other", otherLayer)
+	if err := os.WriteFile(filepath.Join(repo, "o.txt"), []byte("o2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "other2")
+	if err := GitPush(ctx, repo, env); err != nil {
+		t.Fatalf("GitPush(other remote): %v", err)
+	}
+	if got := PushedTip(ctx, genv, otherLayer); got != "" {
+		t.Errorf("upstream other/%s should not write refs/zn/pushed/%s, got %q", otherLayer, otherLayer, got)
 	}
 }
 
