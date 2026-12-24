@@ -24,19 +24,23 @@ import (
 	"znile/internal/projects"
 	"znile/internal/statebus"
 	"znile/internal/store"
+	"znile/internal/tributaryplan"
 )
 
 // rawItem is one item folder as it was read.
 type rawItem struct {
-	id      string
-	state   string // backlog, active or done, from the directory
-	project string
-	front   map[string]string
-	body    string
-	dir     string          // relative to the checkout
-	asks    bool            // it holds questions.md
-	spend   []spendutil.Row // of its spend.md alone
-	noSpend bool            // its spend.md does not parse
+	id            string
+	state         string // backlog, active or done, from the directory
+	project       string
+	front         map[string]string
+	rawDoc        string
+	body          string
+	dir           string          // relative to the checkout
+	asks          bool            // it holds questions.md
+	ideaReview    string          // text of idea-review-001.md when read
+	hasIdeaReview bool            // true when idea-review-001.md exists
+	spend         []spendutil.Row // of its spend.md alone
+	noSpend       bool            // its spend.md does not parse
 }
 
 // retiredRaft is a raft folded into another, its keeper.
@@ -59,6 +63,7 @@ type reader struct {
 	dropped  []livefacts.Dropped
 	defined  map[string][]query.Tributary // by project name
 	broken   map[string]bool              // projects whose tributaries.toml does not read
+	plans    map[string]map[string][]string
 	busRecs  map[string]statebus.StatusRecord
 	busSpend map[string][]spendutil.Row
 }
@@ -121,12 +126,14 @@ func (r *reader) item(dir, id string) (rawItem, bool, error) {
 	if err != nil {
 		return rawItem{}, false, err
 	}
+	rawText := string(raw)
 	return rawItem{
-		id:    id,
-		front: cli.LenientFront(string(raw)),
-		body:  bodyOf(string(raw)),
-		dir:   dir,
-		asks:  guardutil.IsFile(r.abs(dir + "/questions.md")),
+		id:     id,
+		front:  cli.LenientFront(rawText),
+		rawDoc: rawText,
+		body:   bodyOf(rawText),
+		dir:    dir,
+		asks:   guardutil.IsFile(r.abs(dir + "/questions.md")),
 	}, true, nil
 }
 
@@ -228,6 +235,42 @@ func (r *reader) readTributaries(p Project) error {
 	return nil
 }
 
+// readPlans reads a project's <root>/plans/*.toml files; malformed files record a board problem and leave an empty order.
+func (r *reader) readPlans(p Project) error {
+	dir := p.Root + "/" + tributaryplan.PlansDir
+	names, err := r.names(dir)
+	if err != nil {
+		return err
+	}
+	roots := []string{p.Root}
+	for _, name := range names {
+		if !strings.HasSuffix(name, ".toml") {
+			continue
+		}
+		rel := dir + "/" + name
+		_, trib, ok := tributaryplan.ParsePlanPath(rel, roots)
+		if !ok {
+			r.problem("%s: invalid plan filename (expected <tributary>.toml with lowercase hyphenated non-reserved name)", rel)
+			continue
+		}
+		raw, rerr := os.ReadFile(r.abs(rel))
+		if rerr != nil {
+			r.problem("%s: %s", rel, rerr)
+			continue
+		}
+		parsed, perr := tributaryplan.Parse(string(raw))
+		if perr != nil {
+			r.problem("%s: %s", rel, perr)
+			continue
+		}
+		if r.plans[p.Name] == nil {
+			r.plans[p.Name] = make(map[string][]string)
+		}
+		r.plans[p.Name][trib] = parsed.Order
+	}
+	return nil
+}
+
 // readSpend reads an issue's spend.md plus refs/zn/state/spend rows filtered by its current life.
 func (r *reader) readSpend(i *rawItem) error {
 	path := i.dir + "/spend.md"
@@ -284,12 +327,22 @@ func (r *reader) read() error {
 			if err := r.readSpend(&i); err != nil {
 				return err
 			}
+			if i.state == "backlog" && i.front["raft"] == "" {
+				revPath := r.abs(i.dir + "/idea-review-001.md")
+				if revRaw, rerr := os.ReadFile(revPath); rerr == nil {
+					i.ideaReview = string(revRaw)
+					i.hasIdeaReview = true
+				}
+			}
 			r.issues = append(r.issues, i)
 		}
 		if err := r.readRetired(project); err != nil {
 			return err
 		}
 		if err := r.readTributaries(project); err != nil {
+			return err
+		}
+		if err := r.readPlans(project); err != nil {
 			return err
 		}
 	}

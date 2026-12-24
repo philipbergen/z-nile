@@ -503,5 +503,6 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		}
 	}
 	applyBudgetBlocks(ctx, env, &in)
+	loadPlans(ctx, env, r.reg, &in)
 	return in, true
 }

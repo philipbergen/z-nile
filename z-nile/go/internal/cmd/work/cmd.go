@@ -461,6 +461,11 @@ func (c *command) next(released int) error {
 	if in.Scope, err = c.scope(); err != nil {
 		return err
 	}
+	if theme != "" {
+		if _, err := lookupPlan(in, theme); err != nil {
+			return err
+		}
+	}
 	in.Tributary, in.Released, in.Optimistic = theme, released, c.has("--optimistic")
 	if gave := c.opts["--gave"]; gave != nil {
 		in.GivenBack = gave[0]

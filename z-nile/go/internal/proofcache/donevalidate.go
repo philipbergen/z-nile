@@ -45,7 +45,7 @@ type DoneValidateInput struct {
 
 var (
 	treeHashSharedPins = []string{".luaurc", "rokit.toml", "scripts", "selene.toml", "stylua.toml", "zn"}
-	trackerSubtrees    = map[string]bool{"issues": true, "rafts": true}
+	trackerSubtrees    = map[string]bool{"issues": true, "rafts": true, "plans": true}
 	trackerFiles       = map[string]bool{"tributaries.toml": true, "model-consent.md": true}
 	znileTrackerFiles  = map[string]bool{
 		".trackers/next":         true,
@@ -232,7 +232,7 @@ func isTrackerFilePath(path string, roots []string) bool {
 		pfx := r + "/"
 		if strings.HasPrefix(path, pfx) {
 			rel := path[len(pfx):]
-			if strings.HasPrefix(rel, "issues/") || strings.HasPrefix(rel, "rafts/") ||
+			if strings.HasPrefix(rel, "issues/") || strings.HasPrefix(rel, "rafts/") || strings.HasPrefix(rel, "plans/") ||
 				rel == "tributaries.toml" || rel == "model-consent.md" {
 				return true
 			}

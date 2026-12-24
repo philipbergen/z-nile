@@ -2,6 +2,7 @@ package audit
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"znile/internal/store"
 	"znile/internal/termstyle"
 	"znile/internal/trackerfmt"
+	"znile/internal/tributaryplan"
 )
 
 // DirEntry is one direct child of a directory in a Tree.
@@ -843,6 +845,82 @@ func RunTributaries(root string) []Problem {
 	return problems
 }
 
+// RunPlans validates every project root's plans/*.toml against tributaries.toml, the plan TOML schema, and tracker IDs.
+func RunPlans(root string) []Problem {
+	problems := make([]Problem, 0)
+	add := func(path, msg string) {
+		problems = append(problems, Problem{Level: "error", Code: "plan", Path: path, Message: msg})
+	}
+	reg, err := projects.Load(root)
+	if err != nil {
+		return problems
+	}
+	roots := reg.Roots()
+	trackerIDs := make(map[string]bool)
+	for _, f := range query.ScanItems(root, reg) {
+		if strings.Contains(f.Path, "/retired/") {
+			continue
+		}
+		trackerIDs[f.ID] = true
+	}
+	for _, base := range roots {
+		plansDir := filepath.Join(root, filepath.FromSlash(base), tributaryplan.PlansDir)
+		entries, err := os.ReadDir(plansDir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			add(base+"/"+tributaryplan.PlansDir, err.Error())
+			continue
+		}
+		defined := make(map[string]bool)
+		tFile := base + "/" + query.TributariesFile
+		if raw, rerr := os.ReadFile(filepath.Join(root, filepath.FromSlash(tFile))); rerr == nil {
+			if list, perr := query.ParseTributaries(string(raw)); perr == nil {
+				for _, tr := range list {
+					defined[tr.Name] = true
+				}
+			}
+		}
+		for _, ent := range entries {
+			if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".toml") {
+				continue
+			}
+			relPath := base + "/" + tributaryplan.PlansDir + "/" + ent.Name()
+			_, trib, ok := tributaryplan.ParsePlanPath(relPath, roots)
+			if !ok {
+				add(relPath, "invalid plan filename (expected <tributary>.toml with lowercase hyphenated non-reserved name)")
+				continue
+			}
+			if !defined[trib] {
+				add(relPath, fmt.Sprintf("tributary %s is not defined in %s", trib, query.TributariesFile))
+			}
+			raw, rerr := os.ReadFile(filepath.Join(root, filepath.FromSlash(relPath)))
+			if rerr != nil {
+				add(relPath, rerr.Error())
+				continue
+			}
+			parsed, perr := tributaryplan.Parse(string(raw))
+			if perr != nil {
+				add(relPath, perr.Error())
+				continue
+			}
+			for _, id := range parsed.Order {
+				if !trackerIDs[id] {
+					add(relPath, fmt.Sprintf("id %s does not exist in the tracker", id))
+				}
+			}
+		}
+	}
+	sort.Slice(problems, func(i, j int) bool {
+		if problems[i].Path != problems[j].Path {
+			return problems[i].Path < problems[j].Path
+		}
+		return problems[i].Message < problems[j].Message
+	})
+	return problems
+}
+
 // Membership says where each raft of ids and the issues whose raft: line names it disagree, in order: the rule ./zn ready holds a raft to.
 func Membership(root string, ids []string) ([]string, error) {
 	return MembershipTree(diskTree(context.Background(), root, nil), ids)
@@ -927,6 +1005,7 @@ func Run(ctx context.Context, _ []string, _ map[string][]string, opts query.Opti
 	}
 	problems := RunAudit(ctx, dir, opts.Env)
 	problems = append(problems, RunTributaries(dir)...)
+	problems = append(problems, RunPlans(dir)...)
 	absPaths := cli.EnvLookup(opts.Env, "ZN_ABSOLUTE_PATHS") == "1"
 	tp := opts.TermProfile()
 	for i := range problems {

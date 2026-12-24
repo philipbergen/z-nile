@@ -57,7 +57,38 @@ exit 0
     ],
     "n": 1
    }
-  ]
+  ],
+  "tributaryBands": {
+   "z-nile": {
+    "stream": [
+     {
+      "ids": [
+       "c0011",
+       "c0010"
+      ],
+      "n": 0
+     }
+    ],
+    "unsorted": [
+     {
+      "ids": [
+       "d0012"
+      ],
+      "n": 1
+     }
+    ]
+   }
+  },
+  "tributaryEligible": {
+   "z-nile": {
+    "stream": [
+     "c0011"
+    ],
+    "unsorted": [
+     "c0011"
+    ]
+   }
+  }
  },
  "history": true,
  "home": {

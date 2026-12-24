@@ -36,6 +36,7 @@ var (
 	treeHashTrackerSubtrees = map[string]bool{
 		"issues": true,
 		"rafts":  true,
+		"plans":  true,
 	}
 	treeHashTrackerFiles = map[string]bool{
 		"tributaries.toml": true,

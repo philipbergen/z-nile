@@ -13,6 +13,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/tributaryplan"
 )
 
 // CounterFile and publisher default constants.
@@ -60,6 +61,8 @@ type GuardOptions struct {
 	// one more edit than a status: line (unfold from a dead raft clears raft:); handled false leaves it to the rule
 	// for every other edit (R0340 final-review-001 F2).
 	ValidateDocEdit func(path, id, existing, content string) (handled bool, err error)
+	// ValidatePlan validates a write to <root>/plans/<tributary>.toml (fails closed when nil).
+	ValidatePlan func(path, root, tributary, existing string, hasExisting bool, content string) error
 }
 
 var (
@@ -159,6 +162,9 @@ func Allowed(p string, roots []string, counter string) bool {
 	}
 	if strings.Contains(p, "..") || strings.HasPrefix(p, "/") {
 		return false
+	}
+	if _, _, ok := tributaryplan.ParsePlanPath(p, roots); ok {
+		return true
 	}
 	id, rel, root, ok := ItemPath(p)
 	if !ok || !containsStr(roots, root) {
@@ -719,6 +725,18 @@ func ValidateChanges(
 		}
 		if c.Path == counter {
 			if err := ValidateCounterRaise(existing, hasExisting, c.Content); err != nil {
+				return fmt.Errorf("%s: %w", c.Path, err)
+			}
+			continue
+		}
+		if planRoot, planTrib, isPlan := tributaryplan.ParsePlanPath(c.Path, roots); isPlan {
+			if c.Mode != "" && c.Mode != "100644" {
+				return fmt.Errorf("%s: plan files must have mode 100644, got %q", c.Path, c.Mode)
+			}
+			if opts.ValidatePlan == nil {
+				return fmt.Errorf("%s: plan write refused without a configured ValidatePlan guard", c.Path)
+			}
+			if err := opts.ValidatePlan(c.Path, planRoot, planTrib, existing, hasExisting, c.Content); err != nil {
 				return fmt.Errorf("%s: %w", c.Path, err)
 			}
 			continue
