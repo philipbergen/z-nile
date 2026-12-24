@@ -1,0 +1,5 @@
+z-nile/check.sh
+z-nile/go/internal/cmd/query/query_test.go
+z-nile/go/internal/testpool/pool_review_test.go
+z-nile/go/internal/testpool/types.go
+z-nile/lib/fence.sh

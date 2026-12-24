@@ -700,7 +700,7 @@ go_test_guarded() {
     [[ -n $flag ]] && flags+=("$flag")
   done < <(go_test_flags "${go_test_pkgs[@]}")
   go_in go run ./cmd/sigguard . || return 1
-  go_in pickman_signal_jail -- go test "${flags[@]}"
+  (unset ZN_BIND_MEMBERS ZN_BIND_EARLY; go_in pickman_signal_jail -- go test "${flags[@]}")
 }
 if [[ -n $go_checks ]]; then
   par_start "go format (gofmt -l z-nile/go)" go_format

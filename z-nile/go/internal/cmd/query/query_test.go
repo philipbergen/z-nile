@@ -39,7 +39,21 @@ func writeFileQ(t *testing.T, path, content string) {
 	}
 }
 
+func scrubbedQueryEnv(base []string) []string {
+	out := make([]string, 0, len(base))
+	for _, kv := range base {
+		if strings.HasPrefix(kv, "ZN_BIND_MEMBERS=") || strings.HasPrefix(kv, "ZN_BIND_EARLY=") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
 func execQueryQ(dir string, env []string, name string, args ...string) (int, string, string, bool) {
+	if env == nil {
+		env = scrubbedQueryEnv(os.Environ())
+	}
 	var out, errOut bytes.Buffer
 	code, handled := query.Run(context.Background(), name, args, query.Options{
 		Dir:    dir,
@@ -214,5 +228,37 @@ func TestBasicQueryCommands(t *testing.T) {
 	c, o, e, _ = execQueryQ(wtDir, nil, "prompt", "R0010", "--path")
 	if c != 0 || strings.TrimSpace(o) != promptFile || e != "" {
 		t.Fatalf("prompt --path = (%d, %q, %q)", c, o, e)
+	}
+}
+
+// serial: uses t.Setenv
+func TestExecQueryQScrubsAmbientBindEnvAndKeepsExplicitOverride(t *testing.T) {
+	base := t.TempDir()
+	physBase, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mainDir := filepath.Join(physBase, "main")
+	runGitQ(t, physBase, "init", "-q", "-b", "main", mainDir)
+	writeFileQ(t, filepath.Join(mainDir, "z-nile", "projects.toml"),
+		"retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeFileQ(t, filepath.Join(mainDir, ".trackers", "z-nile", "issues", "active", "c0020", "c0020.md"),
+		"---\nid: c0020\ntype: chore\ntitle: Active item\nslug: active-item\nraft: R0010\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-12-07\nstatus: active-jolly-falcon-lynx\n---\n\n# c0020\n")
+	writeFileQ(t, filepath.Join(mainDir, ".trackers", "z-nile", "rafts", "active", "R0010", "R0010.md"),
+		"---\nid: R0010\ntype: chore\ntitle: Active raft\nslug: active-raft\nsingle: true\nissues: [c0020]\ndesign: ready\ncreated: 2026-12-07\nstatus: active-jolly-falcon-lynx\n---\n\n# R0010\n")
+	runGitQ(t, mainDir, "add", "-A")
+	runGitQ(t, mainDir, "commit", "-qm", "seed")
+
+	t.Setenv("ZN_BIND_MEMBERS", "c0999")
+	t.Setenv("ZN_BIND_EARLY", "1")
+
+	c, o, e, _ := execQueryQ(mainDir, nil, "members", "R0010")
+	if c != 0 || strings.TrimSpace(o) != ".trackers/z-nile/issues/active/c0020" || e != "" {
+		t.Fatalf("execQueryQ(nil) leaked ambient bind env: (%d, %q, %q)", c, o, e)
+	}
+
+	c, o, e, _ = execQueryQ(mainDir, []string{"ZN_BIND_MEMBERS=c0999"}, "members", "R0010")
+	if c != 1 || !strings.Contains(e, "ZN_BIND_MEMBERS: c0999 is not a member of R0010") {
+		t.Fatalf("execQueryQ(explicit override) = (%d, %q, %q), want refusal naming c0999", c, o, e)
 	}
 }
