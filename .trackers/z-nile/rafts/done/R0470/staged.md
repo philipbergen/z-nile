@@ -1,0 +1,5 @@
+raft: R0470
+main: 94cc022e747ccaa8cfba27cc4dd1d9fb4327e9d8
+tree: e77d327635d9aca6ed966983283cf6d9cdd5419f0dd4fff64d4e362b291680c8
+gate: affected
+when: 2026-12-24T23:56:30Z

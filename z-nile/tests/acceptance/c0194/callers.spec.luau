@@ -90,6 +90,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['mktemp "${TMPDIR:-/tmp}/gate-report.XXXXXX"'] = "single report file removed in EXIT trap",
 		['mktemp "${TMPDIR:-/tmp}/zn-goaffected.XXXXXX"'] = "single stderr temp file removed immediately",
 		['mktemp -d "${TMPDIR:-/tmp}/zn-sourcemap.XXXXXX"'] = "temporary sourcemap dir removed immediately",
+		['mktemp -d "${TMPDIR:-/tmp}/zn-plan.XXXXXX"'] = "c0764: temporary plan build/cache dir for d0724 check.sh --plan, removed in EXIT trap",
 	},
 }
 

@@ -1,0 +1,20 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 23:39	1 spec	0	0	test			9.881	5.784		9.881	tokens,ai
+2026-12-24 23:39	1 spec	0	0	test			10.252	4.727		10.252	tokens,ai
+2026-12-24 23:40	affected	0	0	test			28.501	42.385		28.501	tokens,ai
+2026-12-24 23:40	c0764: allow zn plan mktemp	1	0	build							tokens,wall,cpu,ai
+2026-12-24 23:40	1 spec	0	0	test			9.139	4.829		9.139	tokens,ai
+2026-12-24 23:41	1 spec	0	0	test			10.747	4.822		10.747	tokens,ai
+2026-12-24 23:41	1 spec	0	0	test			1.363	1.100		1.363	tokens,ai
+2026-12-24 23:42	static	0	0	test			10.790	13.339		10.790	tokens,ai
+2026-12-24 23:42	1 spec	0	0	test			8.256	4.858		8.256	tokens,ai
+2026-12-24 23:42	1 spec	0	0	test			16.401	4.914		16.401	tokens,ai
+2026-12-24 23:42	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 23:47	affected	0	0	test			137.854	30.084		137.854	tokens,ai
+2026-12-24 23:47	1 spec	0	0	test			4.694	1.284		4.694	tokens,ai
+2026-12-24 23:50	affected	0	0	test			33.961	23.559		33.961	tokens,ai
+2026-12-24 23:51	R0470: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 23:55	affected	0	0	test			16.153	22.352		16.153	tokens,ai
+2026-12-24 23:55	affected	0	0	test			17.489	16.311		17.489	tokens,ai
+2026-12-24 23:56	affected	0	0	test			19.485	21.540		19.485	tokens,ai
+2026-12-24 23:57	R0470: bind c0764	0	0	deliver	16571491	gemini-4-neon-xhigh					wall,cpu,ai
