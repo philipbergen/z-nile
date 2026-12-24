@@ -31,6 +31,7 @@ const LightBound = 150
 var (
 	rcCheckLineRe         = regexp.MustCompile(`(?m)^\s*check "`)
 	rcDesignReviewNameRe  = regexp.MustCompile(`^design-review-(\d+)\.md$`)
+	rcDesignRefuteNameRe  = regexp.MustCompile(`^design-refute-(\d+)\.md$`)
 	rcFinalReviewNameRe   = regexp.MustCompile(`^final-review-(\d+)\.md$`)
 	rcEasyPartLineRe      = regexp.MustCompile(`^([A-Za-z]+)\s*:\s*(.*?)\s*$`)
 	rcEasyListLeadRe      = regexp.MustCompile(`^[-*+]\s+`)
@@ -606,6 +607,16 @@ func ReadyCheckRecord(id, grouped string, members []ReadyMember, reviewFiles map
 		return fmt.Sprintf("%s's coherence review predates its record: run a new raft-mode round (z-raft, zz-review); never edit a review that is already written", id)
 	}
 	return ""
+}
+
+// IsDesignRoundFile reports whether rel is a design-review-NNN.md or design-refute-NNN.md file.
+func IsDesignRoundFile(rel string) bool {
+	return rcDesignReviewNameRe.MatchString(rel) || rcDesignRefuteNameRe.MatchString(rel)
+}
+
+// DesignOpenFiles returns the open-list problem for the latest design review in files, or "".
+func DesignOpenFiles(files map[string]string, doc string) string {
+	return rcOpenProblem(files, doc)
 }
 
 func rcOpenProblem(files map[string]string, doc string) string {

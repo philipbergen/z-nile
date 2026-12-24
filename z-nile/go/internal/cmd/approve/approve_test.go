@@ -1413,6 +1413,51 @@ func TestRefreshAllDoesNotFetchAndFailsOnCorruptStackHold(t *testing.T) {
 	}
 }
 
+func TestApprovableOpenGap(t *testing.T) {
+	t.Parallel()
+	readyDoc := "---\nid: c0010\ndesign: ready\n---\n"
+	okCheck := func() bool { return true }
+	noGap := func() (string, error) { return "", nil }
+
+	t.Run("nil openGap fails closed", func(t *testing.T) {
+		t.Parallel()
+		err := approvable("c0010", readyDoc, nil, nil, okCheck)
+		if err == nil || !strings.Contains(err.Error(), "open-list check missing") {
+			t.Fatalf("got %v, want open-list check missing", err)
+		}
+	})
+
+	t.Run("openGap error propagates", func(t *testing.T) {
+		t.Parallel()
+		err := approvable("c0010", readyDoc, func() (string, error) {
+			return "", stateutil.CLIFail("boom")
+		}, nil, okCheck)
+		if err == nil || !strings.Contains(err.Error(), "boom") {
+			t.Fatalf("got %v, want boom", err)
+		}
+	})
+
+	t.Run("openGap gap returned before OpenWaiting", func(t *testing.T) {
+		t.Parallel()
+		docWithBullet := readyDoc + "\n## Open to the human\n- F9: extra bullet\n"
+		err := approvable("c0010", docWithBullet, func() (string, error) {
+			return "open to the human (F1): record each under ## Open to the human with Ruled (user, YYYY-MM-DD):", nil
+		}, nil, okCheck)
+		if err == nil || !strings.Contains(err.Error(), "c0010: open to the human (F1)") {
+			t.Fatalf("got %v, want openGap refusal before OpenWaiting", err)
+		}
+	})
+
+	t.Run("extra unruled bullet outside latest design review still caught by OpenWaiting", func(t *testing.T) {
+		t.Parallel()
+		docWithBullet := readyDoc + "\n## Open to the human\n- F9: extra bullet\n"
+		err := approvable("c0010", docWithBullet, noGap, nil, okCheck)
+		if err == nil || !strings.Contains(err.Error(), "unruled open-list bullet (F9)") {
+			t.Fatalf("got %v, want OpenWaiting refusal for F9", err)
+		}
+	})
+}
+
 func TestWarnPageNotOnMain(t *testing.T) {
 	t.Parallel()
 	var lines []string

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="f35ec630e07426320efebad4ab43490b26f21c52f8179b97929eccd42825bc80">
+<title>c0314: Every command applies the same open-list check</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --bad-bg: #fce8e6;
+    --bad-fg: #a50e0e;
+    --info-bg: #e6f0fb;
+    --info-fg: #1a4b8c;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  .subtitle { color: var(--text-2); margin: 0 0 1.25rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  ul.modules li { margin: 0.45rem 0; }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .choice h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .pros li::marker { color: var(--ok-fg); }
+  .cons li::marker { color: var(--bad-fg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0314: Every command applies the same open-list check</h1>
+  <p class="subtitle">Align <code>./zn approve</code> with <code>./zn ready</code> on open review findings, and parse optional heading severity tags in refute answer lines.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Before this change, <code>./zn approve</code> only checked whether bullets already written under <code>## Open to the human</code> carried a ruling. It did not run the full <code>openlist.problem</code> check that <code>./zn status &lt;id&gt; prepared</code> and <code>./zn ready</code> run. At the same time, the shared refute parser only matched lines like <code>- F1: fixed: ...</code>, so copying a severity tag from a review heading (<code>- F1 [high]: fixed: ...</code>) silently read as unanswered. Together, those two gaps let a design pass approval and rafting, only to fail later at <code>./zn ready</code>.</p>
+  <p>This ticket closes both gaps in place: <code>trackerfmt.matchRefuteLine</code> accepts an optional alphabetic severity tag before the colon (keeping the review heading as the sole source of finding severity), and every <code>approve</code> path calls a required <code>openGap</code> check backed by the exact same open-list logic as <code>./zn ready</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 190">
+    <rect x="20" y="25" width="185" height="60" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="112" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">design-refute-NNN.md</text>
+    <text x="112" y="70" text-anchor="middle" font-size="11" fill="#6e655a">- F1 [high]: fixed: ...</text>
+
+    <line x1="205" y1="55" x2="255" y2="55" stroke="#a50e0e" stroke-width="2"/>
+    <polygon points="255,55 247,50 247,60" fill="#a50e0e"/>
+
+    <rect x="255" y="25" width="185" height="60" rx="8" fill="#fce8e6" stroke="#a50e0e"/>
+    <text x="347" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#a50e0e">matchRefuteLine</text>
+    <text x="347" y="70" text-anchor="middle" font-size="11" fill="#2c2723">Unmatched (unanswered)</text>
+
+    <rect x="490" y="25" width="210" height="60" rx="8" fill="#fce8e6" stroke="#a50e0e"/>
+    <text x="595" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#a50e0e">./zn ready</text>
+    <text x="595" y="70" text-anchor="middle" font-size="11" fill="#2c2723">Refuses: open to the human</text>
+
+    <line x1="440" y1="55" x2="490" y2="55" stroke="#a50e0e" stroke-width="2"/>
+    <polygon points="490,55 482,50 482,60" fill="#a50e0e"/>
+
+    <rect x="255" y="112" width="185" height="58" rx="8" fill="#e6f0fb" stroke="#1a4b8c"/>
+    <text x="347" y="137" text-anchor="middle" font-size="13" font-weight="600" fill="#1a4b8c">./zn approve</text>
+    <text x="347" y="156" text-anchor="middle" font-size="11" fill="#2c2723">Checks OpenWaiting only</text>
+
+    <rect x="490" y="112" width="210" height="58" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="595" y="137" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">approval.md written</text>
+    <text x="595" y="156" text-anchor="middle" font-size="11" fill="#6e655a">Drift discovered after raft</text>
+
+    <line x1="440" y1="141" x2="490" y2="141" stroke="#1a4b8c" stroke-width="2"/>
+    <polygon points="490,141 482,136 482,146" fill="#1a4b8c"/>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul class="modules">
+    <li><code>z-nile/go/internal/trackerfmt/rounds.go</code>: update <code>matchRefuteLine</code> to accept optional <code>[ \t]*\[[A-Za-z]+\]</code> before <code>:</code>, keeping malformed tags, extra words, and prefix collisions unmatched while review headings stay the sole severity source.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/readycheck.go</code>: add <code>IsDesignRoundFile</code> and <code>DesignOpenFiles</code> delegating to <code>rcOpenProblem</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/place.go</code>: fetch <code>design-review-NNN.md</code> and <code>design-refute-NNN.md</code> files in <code>revTree.folderOf</code> using <code>deliveryutil.IsDesignRoundFile</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/approve.go</code>: require <code>openGap func() (string, error)</code> on <code>approvable</code> (fail closed if <code>nil</code>, run before <code>stateutil.OpenWaiting</code>) and wire <code>readyToApproveWith</code> to <code>stateutil.DesignOpen</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/plumbing.go</code>: wire <code>openGap</code> via <code>deliveryutil.DesignOpenFiles</code> in <code>approveOriginLayer</code> and <code>approveMainPlumbing</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/batch.go</code>: wire <code>openGap</code> via <code>deliveryutil.DesignOpenFiles</code> in <code>prepareMainItem</code> and the origin-layer batch loop.</li>
+    <li><code>z-nile/go/internal/cmd/query/rounds_test.go</code>: add unit tests for tagged <code>fixed</code>/<code>refuted</code>/<code>deferred</code> lines, severity-downgrade refusal, consequences enforcement, and malformed/prefix-collision rejections.</li>
+    <li><code>z-nile/go/internal/cmd/approve/approve_test.go</code>: add unit tests verifying <code>approvable</code> fails closed on <code>nil</code> <code>openGap</code>, propagates errors and gaps before <code>OpenWaiting</code>, and still catches extra unruled bullets via <code>OpenWaiting</code>.</li>
+    <li><code>z-nile/go/internal/completion/completion_test.go</code>: verify <code>Current</code> accepts a stamped refute carrying <code>- F1 [high]: fixed abc; consequences: none</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 190">
+    <rect x="20" y="25" width="185" height="60" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="112" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">design-refute-NNN.md</text>
+    <text x="112" y="70" text-anchor="middle" font-size="11" fill="#6e655a">- F1 [high]: fixed: ...</text>
+
+    <line x1="205" y1="55" x2="255" y2="55" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="255,55 247,50 247,60" fill="#1a7f37"/>
+
+    <rect x="255" y="25" width="185" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="347" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">matchRefuteLine</text>
+    <text x="347" y="70" text-anchor="middle" font-size="11" fill="#2c2723">Parses tag; heading sets sev</text>
+
+    <rect x="490" y="25" width="210" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="595" y="51" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">status / ready / done</text>
+    <text x="595" y="70" text-anchor="middle" font-size="11" fill="#2c2723">Same openlist.problem rule</text>
+
+    <line x1="440" y1="55" x2="490" y2="55" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="490,55 482,50 482,60" fill="#1a7f37"/>
+
+    <rect x="255" y="112" width="185" height="58" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="347" y="137" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">./zn approve (all 5 paths)</text>
+    <text x="347" y="156" text-anchor="middle" font-size="11" fill="#2c2723">openGap + OpenWaiting</text>
+
+    <rect x="490" y="112" width="210" height="58" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="595" y="137" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">Consistent gate</text>
+    <text x="595" y="156" text-anchor="middle" font-size="11" fill="#2c2723">Same refusal wording as ready</text>
+
+    <line x1="440" y1="141" x2="490" y2="141" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="490,141 482,136 482,146" fill="#1a7f37"/>
+    <line x1="347" y1="85" x2="347" y2="112" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="347,112 342,104 352,104" fill="#1a7f37"/>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Accept optional severity tag in <code>matchRefuteLine</code></h3>
+    <ul class="pros">
+      <li>Fixes every Go caller in one place with zero signature change.</li>
+      <li>Matches historical refute files in the repository that already copy <code>[high]</code>/<code>[medium]</code>/<code>[low]</code> from review headings.</li>
+      <li>Review heading stays the sole severity source, so a downgraded tag cannot bypass a <code>high</code> finding check.</li>
+    </ul>
+    <ul class="cons">
+      <li>Slightly widens the accepted refute line syntax (strictly limited to alphabetic tags with no extra words before <code>:</code>).</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Required <code>openGap</code> parameter on <code>approve.approvable</code></h3>
+    <ul class="pros">
+      <li>Compile-time enforcement guarantees every approval path (worktree, <code>origin/main</code>, <code>origin/&lt;layer&gt;</code>, and batch) runs the open-list check.</li>
+      <li>Fails closed if <code>openGap</code> is <code>nil</code> and reuses <code>rcOpenProblem</code> wording verbatim.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one required argument to an internal helper across 5 call sites.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>

@@ -444,7 +444,8 @@ func (w *work) readyToApprove(doc string) error {
 
 // readyToApproveWith refuses a design with something left to rule on; fetch controls whether origin is fetched for guessesKept.
 func (w *work) readyToApproveWith(doc string, fetch bool) error {
-	return approvable(w.id, doc, []func() (string, error){
+	openGap := func() (string, error) { return stateutil.DesignOpen(w.env.RepoRoot, w.item) }
+	return approvable(w.id, doc, openGap, []func() (string, error){
 		func() (string, error) { return deliveryutil.GuessedGap(w.env.RepoRoot, w.tracker, w.item) },
 		func() (string, error) { return w.guessesKeptWith(fetch) },
 	}, func() bool { return guardutil.IsFile(w.abs(w.item.Dir + "/check.sh")) })
@@ -475,9 +476,19 @@ func (w *work) guessesKeptWith(fetch bool) (string, error) {
 // (readyToApprove) and the origin/main one (approveMainPlumbing) so the two cannot drift (R0340 final-review-001 F9):
 // the design is ready, no open-list bullet waits, each of gaps names nothing (in order; a gap is a refusal), and the
 // issue has a check.sh.
-func approvable(id, doc string, gaps []func() (string, error), hasCheck func() bool) error {
+func approvable(id, doc string, openGap func() (string, error), gaps []func() (string, error), hasCheck func() bool) error {
 	if cli.LenientFront(doc)["design"] != "ready" {
 		return stateutil.CLIFailf("%s is not design: ready", id)
+	}
+	if openGap == nil {
+		return stateutil.CLIFailf("%s: open-list check missing", id)
+	}
+	gap, err := openGap()
+	if err != nil {
+		return err
+	}
+	if gap != "" {
+		return stateutil.CLIFailf("%s: %s", id, gap)
 	}
 	// a guessed bullet does not wait: approving is the person's ruling on every guess the contract covers
 	if pending := stateutil.OpenWaiting(doc); len(pending) > 0 {

@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-24): final-review-002.md settled at round 2 of 2 with F1 [high] (harvest.md added after finish/trace making c0314 unfinished and trace stale). Chose: Removed unneeded harvest.md (lessons_harvest is suspended), re-finished c0314 into 238351d77, updated trace.md and trace-002.md Commit to 238351d77, and verified ./zn trace R0428 --check reports ok: R0428. Why: Addresses F1 directly without changing production code, tests, or sequestered files.

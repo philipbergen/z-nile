@@ -151,6 +151,12 @@ func TestStampsAndCurrent(t *testing.T) {
 	if Current(defRev, defRef, sha2, patch2) {
 		t.Fatalf("deferred-only refute must not carry to changed patch")
 	}
+	// Stamped refute carrying a tagged fixed answer is accepted.
+	tagRev := "Commit: " + sha1 + "\nPatch: " + patch1 + "\n### F1 [high] bug\n"
+	tagRef := "Commit: " + sha2 + "\nPatch: " + patch2 + "\n- F1 [high]: fixed abc; consequences: none\n"
+	if !Current(tagRev, tagRef, sha2, patch2) {
+		t.Fatalf("expected Current to accept stamped refute with tagged fixed answer")
+	}
 }
 
 func TestReviewedShas(t *testing.T) {
