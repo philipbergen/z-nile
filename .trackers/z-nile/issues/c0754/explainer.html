@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="497c7c6df11f0fa1f7466ce439c652da5f209b8f13225f47c0e057fd220a43c7">
+<title>c0754 — Bump preflight timeout</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #8a5a00;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .muted { color: var(--text-2); }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0754: Bump preflight timeout</h1>
+  <p class="muted">Chore · <code>z-nile</code> · Normal risk · Estimate: 240 changed lines</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Before starting a model step, <code>./zn dispatch</code>, <code>./zn idea</code>, <code>./zn doctor --models</code>, <code>./zn dream</code>, and <code>./zn eval</code> run a live CLI model catalog check (such as <code>agy models</code>). Today that probe times out after 15 seconds and never caches its result, so when <code>agy models</code> takes 11–18 seconds, runs flap and fail. This chore raises the timeout to 60 seconds and caches successful, parseable catalog responses for 5 minutes under <code>~/.cache/zn/model-preflight/</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="48" width="170" height="64" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="109" y="76" text-anchor="middle" font-size="13" fill="#1f2328">dispatch / idea / doctor</text>
+    <text x="109" y="96" text-anchor="middle" font-size="12" fill="#57606a">every call</text>
+    <line x1="194" y1="80" x2="246" y2="80" stroke="#57606a" stroke-width="2"/>
+    <polygon points="246,75 256,80 246,85" fill="#57606a"/>
+    <rect x="256" y="48" width="170" height="64" rx="8" fill="#fff6dc" stroke="#8a5a00"/>
+    <text x="341" y="76" text-anchor="middle" font-size="13" fill="#2c2723">agy models</text>
+    <text x="341" y="96" text-anchor="middle" font-size="12" fill="#8a5a00">15s timeout, no cache</text>
+    <line x1="426" y1="80" x2="478" y2="80" stroke="#8a5a00" stroke-width="2"/>
+    <polygon points="478,75 488,80 478,85" fill="#8a5a00"/>
+    <rect x="488" y="48" width="128" height="64" rx="8" fill="#f8e8e6" stroke="#a63a2b"/>
+    <text x="552" y="76" text-anchor="middle" font-size="13" fill="#7a1c12">Flaps at 11–18s</text>
+    <text x="552" y="96" text-anchor="middle" font-size="11" fill="#7a1c12">re-probed every time</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/guardutil/modelpreflight.go</code>: raise <code>PreflightTimeout</code> to <code>60 * time.Second</code>, add <code>PreflightCacheTTL = 5 * time.Minute</code>, update <code>ProbeCLI</code> doc comment, and consult the cache after <code>guard(bin)</code>.</li>
+    <li><code>z-nile/go/internal/cmd/guardutil/modelpreflight_cache.go</code>: add cache directory resolution, SHA-256 keying (CLI, args, binary path, size, mtime), fail-closed bounded JSON reads (<code>O_NOFOLLOW</code>, TTL and future-skew checks, <code>ParseCatalog</code>), and atomic <code>0600</code> writes via <code>fsx.ReplaceFile</code>.</li>
+    <li><code>z-nile/go/internal/cmd/guardutil/guardutil_test.go</code>: unit tests for pure cache helpers and <code>ProbeCLI</code> cache behavior.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>: replace "with zero caching" with the 60s timeout, 5-minute cache path, and override env vars.</li>
+    <li><code>z-nile/tests/acceptance/c0494/doctor-models.spec.luau</code>: pass <code>ZN_MODEL_PREFLIGHT_CACHE=off</code> on the immediate-retirement re-check (override).</li>
+    <li><code>z-nile/tests/acceptance/c0494/dispatch-preflight.spec.luau</code>: pass <code>ZN_MODEL_PREFLIGHT_CACHE=off</code> on the immediate-retirement re-check (override).</li>
+    <li><code>z-nile/tests/acceptance/c0494/idea-preflight.spec.luau</code>: pass <code>ZN_MODEL_PREFLIGHT_CACHE=off</code> on the immediate-retirement re-check (override).</li>
+    <li><code>.trackers/z-nile/issues/c0754/acceptance/preflight_cache_test.go</code>: sequestered Go acceptance tests for AC1–AC3 (run via <code>go test -overlay</code>).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="48" width="160" height="64" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="104" y="76" text-anchor="middle" font-size="13" fill="#1f2328">guard(bin) first</text>
+    <text x="104" y="96" text-anchor="middle" font-size="12" fill="#57606a">never bypassed</text>
+    <line x1="184" y1="80" x2="226" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="226,75 236,80 226,85" fill="#1a7f37"/>
+    <rect x="236" y="48" width="180" height="64" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="326" y="76" text-anchor="middle" font-size="13" fill="#1f2328">5m TTL cache</text>
+    <text x="326" y="96" text-anchor="middle" font-size="11" fill="#1a7f37">~/.cache/zn/model-preflight</text>
+    <line x1="416" y1="80" x2="458" y2="80" stroke="#57606a" stroke-width="2"/>
+    <polygon points="458,75 468,80 458,85" fill="#57606a"/>
+    <rect x="468" y="48" width="148" height="64" rx="8" fill="#eef4fa" stroke="#1d4ed8"/>
+    <text x="542" y="76" text-anchor="middle" font-size="13" fill="#1f2328">Miss: 60s probe</text>
+    <text x="542" y="96" text-anchor="middle" font-size="11" fill="#1d4ed8">valid output only</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Store cache under <code>~/.cache/zn/model-preflight/</code> (mirroring <code>staticcache</code> and <code>proofcache</code>)</h3>
+    <ul class="pros">
+      <li>Shared across all worktrees on the same host and works in <code>.git</code>-less directories such as <code>doctor --models</code>.</li>
+      <li>No signature changes in <code>dispatch</code>, <code>doctor</code>, <code>dream</code>, <code>eval</code>, or <code>idea</code>.</li>
+      <li>Disabled automatically under <code>PICKMAN_TEST_JAIL</code> unless <code>ZN_MODEL_PREFLIGHT_CACHE_DIR</code> is set.</li>
+    </ul>
+    <ul class="cons">
+      <li>A stale retired model can stay cached for up to 5 minutes until TTL expiry, binary update, or <code>ZN_MODEL_PREFLIGHT_CACHE=off</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Narrow the three <code>c0494</code> promoted specs with <code>ZN_MODEL_PREFLIGHT_CACHE=off</code></h3>
+    <ul class="pros">
+      <li>Keeps the uncached stale-model fail-fast contract tested honestly both inside and outside the macOS spec jail.</li>
+      <li>Permitted in this chore's own raft without adding a separate override chore.</li>
+    </ul>
+    <ul class="cons">
+      <li>Touches three promoted acceptance specs alongside the cache change.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
