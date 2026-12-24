@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="e6d8bc78c5749845c0d14b0bef4c7415d5d0f1b842a90b8c9d924f390043bc28">
+<title>c0764: Allow zn plan mktemp</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff1e5;
+    --warn-fg: #9a3412;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0764: Allow zn plan mktemp</h1>
+  <p>One-line override chore adding <code>mktemp -d "${TMPDIR:-/tmp}/zn-plan.XXXXXX"</code> to the reviewed allowlist for <code>z-nile/check.sh</code> so <code>d0724</code> can fix <code>check.sh --plan</code> without failing the temporary-tree scan.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Go 1.24 refuses <code>GOCACHE=off</code>, so <code>d0724</code> needs <code>z-nile/check.sh --plan</code> to allocate a throwaway temp build/cache directory with <code>mktemp -d "${TMPDIR:-/tmp}/zn-plan.XXXXXX"</code> and remove it on exit. The promoted temporary-tree guard spec (<code>z-nile/tests/acceptance/c0194/callers.spec.luau</code>) rejects any unreviewed <code>mktemp</code> call in <code>z-nile/check.sh</code>. Per owner ruling Q1-1 on <code>d0724</code> (2026-12-24), this chore adds that single reviewed fragment to <code>ALLOWED["z-nile/check.sh"]</code> and changes nothing else.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="45" width="220" height="70" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="134" y="75" text-anchor="middle" font-size="13" fill="#1f2328">d0724 check.sh --plan</text>
+    <text x="134" y="96" text-anchor="middle" font-size="11" fill="#57606a">needs mktemp -d zn-plan.XXXXXX</text>
+    <line x1="244" y1="80" x2="314" y2="80" stroke="#9a3412" stroke-width="2"/>
+    <polygon points="314,75 324,80 314,85" fill="#9a3412"/>
+    <rect x="328" y="45" width="286" height="70" rx="8" fill="#fff1e5" stroke="#9a3412"/>
+    <text x="471" y="75" text-anchor="middle" font-size="13" fill="#9a3412">c0194 scan() rejects line</text>
+    <text x="471" y="96" text-anchor="middle" font-size="11" fill="#6e655a">4 entries in ALLOWED["z-nile/check.sh"]</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/tests/acceptance/c0194/callers.spec.luau</code>: add <code>['mktemp -d "${TMPDIR:-/tmp}/zn-plan.XXXXXX"'] = "c0764: temporary plan build/cache dir for d0724 check.sh --plan, removed in EXIT trap",</code> inside <code>ALLOWED["z-nile/check.sh"]</code> right after <code>zn-sourcemap.XXXXXX</code>. Keep all four existing entries and every other <code>ALLOWED</code> entry untouched.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="45" width="220" height="70" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="134" y="75" text-anchor="middle" font-size="13" fill="#1f2328">d0724 check.sh --plan</text>
+    <text x="134" y="96" text-anchor="middle" font-size="11" fill="#57606a">uses mktemp -d zn-plan.XXXXXX</text>
+    <line x1="244" y1="80" x2="314" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="314,75 324,80 314,85" fill="#1a7f37"/>
+    <rect x="328" y="45" width="286" height="70" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="471" y="75" text-anchor="middle" font-size="13" fill="#1a7f37">c0194 scan() allows exact line</text>
+    <text x="471" y="96" text-anchor="middle" font-size="11" fill="#2c2723">5 reviewed entries in ALLOWED["z-nile/check.sh"]</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Add the exact fragment only to <code>ALLOWED["z-nile/check.sh"]</code></h3>
+    <ul class="pros">
+      <li>Keeps the <code>c0194</code> temporary-tree guard fail-closed for every other line and every other tooling file.</li>
+      <li>Matches the existing <code>zn-sourcemap.XXXXXX</code> entry style and satisfies owner ruling Q1-1 on <code>d0724</code> directly.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires this standalone 1-line prerequisite override chore to land before <code>d0724</code> runs.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
