@@ -16,3 +16,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-24 04:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-24 04:52	R0420: final-refute-002 and updated trace-001	0	0	code-review							tokens,wall,cpu,ai
 2026-12-24 04:53	R0420: update trace-002 to finish commit 946aba2d5	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 04:53	R0420: restore filled trace-002 cells at commit 946aba2d5	0	0	code-review							tokens,wall,cpu,ai
