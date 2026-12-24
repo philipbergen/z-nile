@@ -1,0 +1,5 @@
+raft: R0446
+main: d6fbd80f11dea6cd629b814939aa1cc6d3fde4bb
+tree: 491f609830857aecacf1d66d28e41bd533c61397f1b269c640cdc32e03714833
+gate: affected
+when: 2026-12-24T05:07:59Z
