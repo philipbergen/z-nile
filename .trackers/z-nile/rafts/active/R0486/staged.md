@@ -1,0 +1,5 @@
+raft: R0486
+main: a88947e48fe1a808512540bd4c12484c68fec6e8
+tree: 5966f56bbbb6ff76e8889bb1b0bc97290ad983ae6b059e26ea65da59186aee82
+gate: affected
+when: 2026-12-25T08:25:06Z
