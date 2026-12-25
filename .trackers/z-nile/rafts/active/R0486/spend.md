@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0291 | chore |  | 1698 | 8 | 4.0 | 934381 |
 
-**Total:** +1698 / -8 lines, 4.0 agent-minutes, 934381 tokens over 34 records
-<!-- totals: added=1698 removed=8 minutes=4.0 records=34 tokens=934381 -->
+**Total:** +1698 / -8 lines, 4.0 agent-minutes, 934381 tokens over 36 records
+<!-- totals: added=1698 removed=8 minutes=4.0 records=36 tokens=934381 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
@@ -13,3 +13,4 @@
 | prep | 1384 | 1 | 0.0 | 680674 |
 | design-review | 0 | 0 | 0.0 | 253707 |
 | build | 314 | 7 | 0.0 | 0 |
+| code-review | 0 | 0 | 0.0 | 0 |
