@@ -59,6 +59,7 @@ var nativeGoCommands = []string{
 	"reach-check",
 	"ready",
 	"reap",
+	"rebalance-tributaries",
 	"recombine",
 	"record",
 	"release",

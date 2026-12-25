@@ -398,6 +398,9 @@ z-nile/go/internal/cmd/ready/ready_test.go
 z-nile/go/internal/cmd/reap/cmd.go
 z-nile/go/internal/cmd/reap/reap.go
 z-nile/go/internal/cmd/reap/reap_test.go
+z-nile/go/internal/cmd/rebalance/plan.go
+z-nile/go/internal/cmd/rebalance/rebalance.go
+z-nile/go/internal/cmd/rebalance/rebalance_test.go
 z-nile/go/internal/cmd/recombine/recombine.go
 z-nile/go/internal/cmd/recombine/recombine_test.go
 z-nile/go/internal/cmd/record/record.go
