@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="1aac253c0805a1b466353da7eeeb3f8fb63bbafc142b510e03e5a8e0c043092a">
+<title>c0485: Switch skills, prompts and hooks to shared PATH zn</title>
+<style>
+  :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0485: Switch skills, prompts and hooks to shared PATH zn</h1>
+  <p>Step 3 of 3 (after <code>c0733</code> and <code>c0734</code>): switch live guidance, templates, <code>handoff.go</code>, and <code>.claude/settings.json</code> permissions from checkout-local <code>./zn</code> to shared PATH <code>zn</code> while keeping root <code>./zn</code> for testing unmerged worktree edits.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>With <code>c0733</code> (setup/doctor checks and dual parsers) and <code>c0734</code> (Go engine output sweep) landed, every live skill, <code>AGENTS.md</code>, prompt template, embedded <code>z-work.md</code> mirror, and <code>handoff.go</code> sentence switches to bare <code>zn</code> on <code>PATH</code> so sessions run the latest merged binary instead of stale checkout shims. <code>.claude/settings.json</code> gains matching <code>Bash(zn &lt;sub&gt;:*)</code> twins beside the existing <code>Bash(./zn &lt;sub&gt;:*)</code> entries, while historical <code>lessons/</code> and internal hook <code>$top/zn</code> fallbacks stay untouched.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150">
+    <rect x="30" y="40" width="230" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="145" y="70" text-anchor="middle" font-size="13" fill="#1f2328">Skills, AGENTS.md, Templates</text>
+    <text x="145" y="90" text-anchor="middle" font-size="11" fill="#57606a">instruct ./zn in every checkout</text>
+    <line x1="260" y1="72" x2="340" y2="72" stroke="#57606a" stroke-width="2"/>
+    <rect x="340" y="40" width="270" height="65" rx="8" fill="#fbe9e7" stroke="#cf222e"/>
+    <text x="475" y="70" text-anchor="middle" font-size="13" fill="#cf222e">Runs local worktree ./zn copy</text>
+    <text x="475" y="90" text-anchor="middle" font-size="11" fill="#cf222e">misses merged fixes &amp; external repos</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li>Core config &amp; root docs: <code>AGENTS.md</code>, <code>.claude/settings.json</code>, and <code>pickman/skills/pickman-test/SKILL.md</code>.</li>
+    <li>Live z-nile skills: <code>z-nile/skills/z-approve/SKILL.md</code>, <code>z-nile/skills/z-code/SKILL.md</code>, <code>z-nile/skills/z-design/SKILL.md</code>, <code>z-nile/skills/z-design/checklists/feature.md</code>, <code>z-nile/skills/z-idea/SKILL.md</code>, <code>z-nile/skills/z-raft/SKILL.md</code>, <code>z-nile/skills/z-ready/SKILL.md</code>, <code>z-nile/skills/z-stop/SKILL.md</code>, <code>z-nile/skills/z-work/SKILL.md</code>, <code>z-nile/skills/zz-arch/SKILL.md</code>, <code>z-nile/skills/zz-execute/SKILL.md</code>, <code>z-nile/skills/zz-review/SKILL.md</code>, <code>z-nile/skills/zz-rules/SKILL.md</code>, <code>z-nile/skills/zz-stats/SKILL.md</code>, and <code>z-nile/skills/zz-test/SKILL.md</code>.</li>
+    <li>Go mirrors &amp; templates: <code>z-nile/go/internal/handoff/handoff.go</code>, <code>z-nile/go/internal/cmd/work/z-work.md</code>, <code>z-nile/templates/board.html</code>, <code>z-nile/templates/issue/check.sh</code>, <code>z-nile/templates/prompt.md</code>, and <code>z-nile/templates/raft/doc.md</code>.</li>
+    <li>Editable tests &amp; tooling specs: <code>z-nile/go/internal/cmd/checkdesign/overpin_docs_test.go</code>, <code>z-nile/tests/tooling/autonomy-matrix.spec.luau</code>, <code>z-nile/tests/tooling/headless-autonomy.spec.luau</code>, <code>z-nile/tests/tooling/models-skills.spec.luau</code>, <code>z-nile/tests/tooling/ready-members.spec.luau</code>, and <code>z-nile/tests/tooling/rounds-skills.spec.luau</code> (plus the 77 declared promoted doc-pin overrides).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150">
+    <rect x="30" y="40" width="230" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="145" y="70" text-anchor="middle" font-size="13" fill="#1f2328">Skills, AGENTS.md, Templates</text>
+    <text x="145" y="90" text-anchor="middle" font-size="11" fill="#1a7f37">use bare zn (+ feature-worktree note)</text>
+    <line x1="260" y1="72" x2="340" y2="72" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="340" y="40" width="270" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="475" y="70" text-anchor="middle" font-size="13" fill="#1a7f37">Shared PATH zn + paired allowlist</text>
+    <text x="475" y="90" text-anchor="middle" font-size="11" fill="#1f2328">root ./zn stays for unmerged worktrees</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1 (G1 &amp; Owner Q2): 3-step split keeping historical lessons and hook fallbacks untouched</h3>
+    <ul class="pros">
+      <li>Parsers accept both forms before any text flips; historical lessons and <code>$top/zn</code> fallbacks stay intact.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires <code>c0734</code> to land first and 77 doc-pin spec overrides in this final sweep.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2 (G2): Sequence after <code>c0732</code> in <code>depends_on</code></h3>
+    <ul class="pros">
+      <li>Eliminates conflict on <code>zz-rules/SKILL.md</code> and <code>c0732/raft_plan_docs_test.go</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Already satisfied (<code>c0732</code> landed); only <code>c0734</code> remains upstream.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
