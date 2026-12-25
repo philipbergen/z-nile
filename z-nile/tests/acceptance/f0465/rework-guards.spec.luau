@@ -322,10 +322,15 @@ return t.spec("f0465 rework refusals and terminal/agent guards", function(it)
 			t.expect(has(say(agent), "rework is refused inside an agent session (CLAUDECODE is set)"))
 				.toBe(true)
 
-			-- --lessons deferred to f0423 (NG3)
+			-- c0736 override: --lessons is either deferred (f0423) or implemented with its terminal exemption (refused in main checkout / requires a worktree)
 			local lessons = bare(fx.main, { "rework", "c0010", "--lessons" })
+			local lessonsOut = say(lessons)
 			t.expect(lessons.ok).toBe(false)
-			t.expect(has(say(lessons), "f0423")).toBe(true)
+			t.expect(
+				has(lessonsOut, "f0423") or has(lessonsOut, "worktree") or has(lessonsOut, "main checkout")
+			)
+				.toBe(true)
+			t.expect(has(lessonsOut, "without a terminal")).toBe(false)
 
 			-- Invalid or missing --stage refused
 			local badStage = human(fx.main, { "rework", "c0010", "--stage", "bogus", "--note", "fix" })

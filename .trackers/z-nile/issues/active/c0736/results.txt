@@ -1,0 +1,10 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0522/guess-and-rework.spec.luau
+	Go guess and rework pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0522/parity-cmds.spec.luau
+	new, status, and close match expected outputs, exit codes, and tracker state under both forms
+	fold, unfold, recombine, and release match expected outputs, exit codes, and tracker state under both forms
+	guess and rework match expected outputs, exit codes, and tracker state under both forms
+z-nile/tests/acceptance/f0465/rework-guards.spec.luau
+	AC7: refuses invalid stages, missing finished layer, active outside main checkout, unknown guess, empty note, lesson/ask mismatch, --lessons, flag-value spoofing, and agent/non-terminal calls
+	AC7: Go zn wrapper tests cover rework terminal/env guards and flag-value skipping
