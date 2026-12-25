@@ -554,6 +554,9 @@ func TestF0743AC3_SyncAndDoneRefreshUserSkills(t *testing.T) {
 	userBinDir := filepath.Join(home, ".local", "bin")
 	env := cleanEnv(t, home,
 		"ZN_CACHE="+filepath.Join(base, "cache"),
+		"PICKMAN_FENCE_SPECS=1",
+		"ZN_LIVE=off",
+		"PICKMAN_WATCH_NET=off",
 		"PATH="+userBinDir+":"+stubs+":"+stripWrapperBins(os.Getenv("PATH")),
 	)
 	writeFakeGH(t, stubs, `case "${1:-}" in
