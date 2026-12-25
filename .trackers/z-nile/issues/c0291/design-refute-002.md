@@ -1,0 +1,3 @@
+# Design refute 002: c0291
+
+- F1: fixed: created `.trackers/z-nile/issues/c0291/explainer.html` in the stage explaining the modernized Go contract (`377c4fb17c98a6526004bc73f21b8cded80e5925572c7915de2b1a251f5da9ac`, verified by running `./zn explain c0291` on a staged scratch copy; note that running `./zn explain c0291` directly in the main checkout prints `origin/main`'s pre-modernization hash `4f3dd9cdd284097da631de80e5928d7c04e686c4990f6a19137d025720041331` because `explain.go` reads `env.RepoRoot`), with distinct Before/After inline SVG diagrams, zero purple, all 5 `### Touched modules`, D1 and D2 pros/cons, and zero `class="zn-fill"` markers; consequences: none (`c0291.md`, `check.sh`, and `acceptance/notes_test.go` contract content is unchanged).

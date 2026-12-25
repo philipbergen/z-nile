@@ -6,13 +6,34 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 # sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/c0291 after it
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0291"
+FENCE="$PWD/lib/fence.sh"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-check "AC1: a lesson's text is its file then its notes in name order, a note is named <date>-<label>.md, and check judges the file and refuses an orphan, misnamed or empty note" lune run tests/run -- "$A/notes.spec.luau"
-check "AC2: notes added on two branches merge cleanly with both kept and read in name order, two edits of a check and two texts of one note name still conflict, and lessons --check names orphan, nested, misnamed and empty notes" lune run tests/run -- "$A/notes-merge.spec.luau"
-check "AC3: a prep PR may carry a lesson or a note in their own shapes, and nothing else under lessons/" lune run tests/run -- "$A/notes-paths.spec.luau"
-check "AC4: zz-rules Items states the note file, its merge, its reading and checks and the conflict that stays, and every skill's Lessons bullet says a note is a file" lune run tests/run -- "$A/notes-docs.spec.luau"
-check "AC5: lessons --check passes on the tree" ../zn lessons --check
+gotest() {
+  local run_re=$1 log
+  log=$(mktemp) || return 1
+  trap 'rm -f "$log"' RETURN
+  local unfmt
+  unfmt=$(gofmt -l "$A/notes_test.go") || return 1
+  if [[ -n $unfmt ]]; then
+    echo "gofmt needed: $unfmt"
+    return 1
+  fi
+  (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off C0291_TOP="$ZN_ROOT" pickman_signal_jail -- go test -count=1 -v -run "$run_re" "$A/notes_test.go") >"$log" 2>&1 || {
+    tail -n 80 "$log"
+    return 1
+  }
+  local pass_re="${run_re#^}"
+  pass_re="${pass_re%\$}"
+  grep -qE -- "^--- PASS: ${pass_re}( |$)" "$log" && ! grep -qE -- "^--- (FAIL|SKIP): " "$log" || {
+    tail -n 80 "$log"
+    return 1
+  }
+}
+
+check "AC1: distinct notes merge cleanly and preserve name order, --full composes them, note-only words match, and check edits or colliding note names still conflict" gotest '^TestC0291AC1_NotesMergeAndRead$'
+check "AC2: lessons --check passes valid notes and refuses orphan, empty-orphan, nested, misnamed, empty notes, and empty lesson bodies with notes" gotest '^TestC0291AC2_NotesCheckValidation$'
+check "AC3: the prep gate accepts valid lesson note paths and refuses deeper, non-.md, instruction, misnamed, and non-slug paths" gotest '^TestC0291AC3_PrepGateLessonPaths$'
+check "AC4: zz-rules Items and ## Lessons state the note-file format and no SKILL.md keeps the old sentence" gotest '^TestC0291AC4_DocsStateNoteFormat$'
+check "AC5: lessons --check exits 0 on the repository tree" ../zn lessons --check
 
 finish

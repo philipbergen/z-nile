@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="377c4fb17c98a6526004bc73f21b8cded80e5925572c7915de2b1a251f5da9ac">
+<title>c0291: Lesson notes merge without conflict</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff4e5;
+    --warn-fg: #9a3412;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .choice h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.92rem; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0291: Lesson notes merge without conflict</h1>
+  <p class="meta">Chore · Risk: normal · Modernized Go design</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Today, when two branches each add a note to the same lesson, both append a paragraph to the end of the lesson file (<code>&lt;slug&gt;.md</code>). Git always stops with a content conflict on that last line, even though the resolution is always to keep both paragraphs.</p>
+  <p>This ticket changes new notes into separate files beside the lesson inside a notes folder: <code>&lt;skills folder&gt;/&lt;skill&gt;/lessons/&lt;slug&gt;/&lt;YYYY-MM-DD&gt;-&lt;label&gt;.md</code>. Because two notes have different file paths, git merges them cleanly in the CLI, in <code>git merge-tree</code>, and on GitHub with no extra configuration. The Go lessons reader loads the notes folder and composes notes after the file in ascending name order (oldest first). Real edits to a lesson's rule or <code>check:</code> line still edit <code>&lt;slug&gt;.md</code> and still conflict.</p>
+  <p>The 94 existing lessons that already hold appended paragraphs stay untouched, so this change creates zero new conflicts with open branches.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 190">
+    <rect x="20" y="25" width="180" height="58" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="110" y="49" text-anchor="middle" font-size="12" fill="#2c2723">Branch A appends note</text>
+    <text x="110" y="68" text-anchor="middle" font-size="11" fill="#6e655a">lessons/rule.md (tail)</text>
+    <rect x="20" y="107" width="180" height="58" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="110" y="131" text-anchor="middle" font-size="12" fill="#2c2723">Branch B appends note</text>
+    <text x="110" y="150" text-anchor="middle" font-size="11" fill="#6e655a">lessons/rule.md (tail)</text>
+    <line x1="200" y1="54" x2="275" y2="95" stroke="#9a3412" stroke-width="2"/>
+    <line x1="200" y1="136" x2="275" y2="95" stroke="#9a3412" stroke-width="2"/>
+    <rect x="275" y="60" width="170" height="70" rx="8" fill="#fff4e5" stroke="#9a3412" stroke-width="2"/>
+    <text x="360" y="88" text-anchor="middle" font-size="13" font-weight="600" fill="#9a3412">CONFLICT</text>
+    <text x="360" y="109" text-anchor="middle" font-size="11" fill="#2c2723">same tail lines edited</text>
+    <line x1="445" y1="95" x2="485" y2="95" stroke="#6e655a" stroke-width="2"/>
+    <rect x="485" y="66" width="135" height="58" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="552" y="90" text-anchor="middle" font-size="12" fill="#2c2723">Hand resolution</text>
+    <text x="552" y="109" text-anchor="middle" font-size="11" fill="#6e655a">+ full gate rerun</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/lessons/lessons.go</code>: adds <code>Note</code>, optional <code>Tree.Notes</code>, <code>NoteName</code>, <code>Compose</code>, and <code>Text</code>; updates <code>Load</code> to read notes folders (skipping hidden files and keeping misnamed/empty files for <code>Check</code>), updates <code>Check</code> to refuse orphan/empty-orphan folders, misnamed notes, and empty notes while keeping lesson body validation on <code>tree.Lessons[id]</code>, and updates <code>Run</code> so search and <code>--full</code> compose notes in name order.</li>
+    <li><code>z-nile/go/internal/cmd/lessons/lessons_test.go</code>: adds unit tests for <code>NoteName</code>, <code>Compose</code>, <code>Text</code>, <code>Load</code>, and <code>Check</code> edge cases.</li>
+    <li><code>z-nile/go/internal/dispatch/chain.go</code>: narrows <code>IsLesson</code> lesson filenames to lowercase kebab slugs (blocking <code>CLAUDE.md</code> and <code>AGENTS.md</code>) and allows <code>YYYY-MM-DD-kebab.md</code> note files one folder below <code>lessons/</code>. All callers (<code>dispatch/gate.go</code>, <code>stagegate</code>, <code>plumbing</code>, <code>trackerstate</code>) inherit this automatically.</li>
+    <li><code>z-nile/go/internal/dispatch/dispatch_test.go</code>: adds table-driven unit tests for valid and rejected lesson and note paths in <code>IsLesson</code>.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>: adds the <code>- **Lesson notes**:</code> bullet under <code>Items</code> and updates the closing sentence of <code>- **The lead of a prep or raft**</code> under <code>## Lessons</code> (the only <code>SKILL.md</code> holding the old wording).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 190">
+    <rect x="20" y="25" width="215" height="58" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="127" y="49" text-anchor="middle" font-size="12" fill="#2c2723">Branch A adds note file</text>
+    <text x="127" y="68" text-anchor="middle" font-size="10.5" fill="#6e655a">rule/2026-11-10-c0030-f1.md</text>
+    <rect x="20" y="107" width="215" height="58" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="127" y="131" text-anchor="middle" font-size="12" fill="#2c2723">Branch B adds note file</text>
+    <text x="127" y="150" text-anchor="middle" font-size="10.5" fill="#6e655a">rule/2026-11-09-c0040-f2.md</text>
+    <line x1="235" y1="54" x2="290" y2="95" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="235" y1="136" x2="290" y2="95" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="290" y="60" width="160" height="70" rx="8" fill="#d9f6e2" stroke="#1a7f37" stroke-width="2"/>
+    <text x="370" y="88" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">Clean merge</text>
+    <text x="370" y="109" text-anchor="middle" font-size="11" fill="#2c2723">both note files kept</text>
+    <line x1="450" y1="95" x2="485" y2="95" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="485" y="52" width="135" height="86" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="552" y="77" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1a7f37">lessons.Compose</text>
+    <text x="552" y="96" text-anchor="middle" font-size="10.5" fill="#2c2723">rule.md</text>
+    <text x="552" y="112" text-anchor="middle" font-size="10.5" fill="#2c2723">+ 2026-11-09 note</text>
+    <text x="552" y="128" text-anchor="middle" font-size="10.5" fill="#2c2723">+ 2026-11-10 note</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1 (D1): Separate note files instead of union merge</h3>
+    <ul class="pros">
+      <li>Works cleanly across <code>git merge</code>, <code>git merge-tree</code>, and GitHub with zero git configuration.</li>
+      <li>Real edits to a lesson's rule or <code>check:</code> line still conflict on <code>&lt;slug&gt;.md</code>, and colliding note names conflict as add/add.</li>
+      <li>Matches the exact note path shape <code>z-nile/go/internal/dream/lessons.go</code> already emits.</li>
+    </ul>
+    <ul class="cons">
+      <li>Leaves 94 older appended paragraphs inside their existing lesson files.</li>
+      <li>Adds notes-folder loading, composing, and validation logic to <code>internal/cmd/lessons</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2 (D2): Narrow <code>dispatch.IsLesson</code> to kebab slugs and note shapes</h3>
+    <ul class="pros">
+      <li>Fails closed at every prep/raft gate before misnamed notes or instruction files (<code>CLAUDE.md</code>, <code>AGENTS.md</code>) reach <code>main</code>.</li>
+      <li>Keeps <code>internal/dispatch</code> free of new imports; all 409 existing lessons on <code>main</code> already match.</li>
+    </ul>
+    <ul class="cons">
+      <li>Misnamed notes hit the generic outside-skill-lessons refusal at the gate until <code>lessons --check</code> reports the exact rule.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
