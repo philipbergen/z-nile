@@ -23,3 +23,7 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-25 02:54	d0724: refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
 2026-12-25 02:56	2 runs	0	0	other			90.042	27.548			tokens,ai
 2026-12-25 02:57	R0472: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 03:03	affected	0	0	test			94.642	20.425		94.642	tokens,ai
+2026-12-25 03:03	2 specs	0	0	test			4.554	2.234		4.554	tokens,ai
+2026-12-25 03:13	2 specs	0	0	test			32.237	5.677		32.237	tokens,ai
+2026-12-25 03:14	R0472: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
