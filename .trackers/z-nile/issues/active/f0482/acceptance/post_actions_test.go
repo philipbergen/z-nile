@@ -566,6 +566,29 @@ Fixture active raft.
 		t.Fatalf("expected 64-hex hashes for c0001/c0002/c0007/c0008, got h1=%q h2=%q h7=%q h8=%q", h1, h2, h7, h8)
 	}
 
+	// Seed valid hash-matching explainer.html pages required by f0339 (not part of the contract hash).
+	explainerHTMLAC3 := func(id, hash string) string {
+		return `<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="` + hash + `"><title>` + id + `</title></head><body>` +
+			`<section id="idea"><p>Plain words.</p></section>` +
+			`<section id="before"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="20" height="20"/></svg></section>` +
+			`<section id="changes"><ul><li><code>z-nile/go/cmd/zn/main.go</code></li></ul></section>` +
+			`<section id="after"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="60" height="20"/></svg></section>` +
+			`<section id="choices"><div class="choice"><h3>One</h3><ul class="pros"><li>Good.</li></ul><ul class="cons"><li>Cost.</li></ul></div></section>` +
+			`</body></html>` + "\n"
+	}
+	writeFileAC3(t, filepath.Join(mainDir, ".trackers/z-nile/issues/c0001/explainer.html"), explainerHTMLAC3("c0001", h1), 0o644)
+	mustGitAC3(t, mainDir, env, "add", ".trackers/z-nile/issues/c0001/explainer.html")
+	mustGitAC3(t, mainDir, env, "commit", "-qm", "tracker: explainer for c0001")
+	mustGitAC3(t, mainDir, env, "push", "-q", "origin", "main")
+	writeFileAC3(t, filepath.Join(prepWt, ".trackers/z-nile/issues/c0007/explainer.html"), explainerHTMLAC3("c0007", h7), 0o644)
+	mustGitAC3(t, prepWt, env, "add", ".trackers/z-nile/issues/c0007/explainer.html")
+	mustGitAC3(t, prepWt, env, "commit", "-qm", "tracker: explainer for c0007")
+	mustGitAC3(t, prepWt, env, "push", "-q", "origin", "prep-prep-approve")
+	writeFileAC3(t, filepath.Join(raftWt, ".trackers/z-nile/issues/active/c0008/explainer.html"), explainerHTMLAC3("c0008", h8), 0o644)
+	mustGitAC3(t, raftWt, env, "add", ".trackers/z-nile/issues/active/c0008/explainer.html")
+	mustGitAC3(t, raftWt, env, "commit", "-qm", "tracker: explainer for c0008")
+	mustGitAC3(t, raftWt, env, "push", "-q", "origin", "R0001/1/c0008")
+
 	// Verify questions[] surfaced top-level dispatch, nested dispatch, and tracker questions.md
 	facts, _ := ap["facts"].(map[string]any)
 	qs, _ := facts["questions"].([]any)
