@@ -237,3 +237,57 @@ func TestMetricsSkipsADivergedLedger(t *testing.T) {
 		t.Fatalf("an extending ledger must be counted: err=%q\n%s", errS, out)
 	}
 }
+
+func TestMetricsOutcomesEmptyAndNotCounted(t *testing.T) {
+	t.Parallel()
+	env := cleanTestEnv(t)
+	repo := t.TempDir()
+	runGit(t, repo, env, "init", "-q", "-b", "main")
+	if err := os.MkdirAll(filepath.Join(repo, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "z-nile", "projects.toml"), []byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, ".trackers/z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	orphan := "# Outcomes\n\n| merged | merged_at | filed_at | kind | ref | risk | approval | findings | flagged | summary |\n|---|---|---|---|---|---|---|---|---|---|\n| " + strings.Repeat("f", 40) + " | 2026-12-01T00:00:00Z | 2026-12-02T00:00:00Z | revert | d0099 | normal | auto:unapproved | - | no | orphan |\n"
+	if err := os.WriteFile(filepath.Join(repo, ".trackers/z-nile/outcomes.md"), []byte(orphan), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repo, env, "add", "-A")
+	runGit(t, repo, env, "commit", "-qm", "init")
+	var out, errOut bytes.Buffer
+	if code := Run(context.Background(), guardutil.Env{RepoRoot: repo, Environ: env, Stdout: &out, Stderr: &errOut, SkipBeat: true}, nil); code != 0 {
+		t.Fatalf("metrics: code=%d err=%q", code, errOut.String())
+	}
+	got := out.String()
+	for _, want := range []string{
+		"Reviewer miss share: n/a (0 outcomes recorded)",
+		"Not counted: 1 unmatched merged SHA.",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+
+	// Duplicate across two project ledgers is deduplicated and reported in Not counted.
+	if err := os.WriteFile(filepath.Join(repo, "z-nile", "projects.toml"), []byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n\n[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, ".trackers/pickman"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".trackers/pickman/outcomes.md"), []byte(orphan), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := Run(context.Background(), guardutil.Env{RepoRoot: repo, Environ: env, Stdout: &out, Stderr: &errOut, SkipBeat: true}, nil); code != 0 {
+		t.Fatalf("metrics dup: code=%d err=%q", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "1 duplicate outcome row") {
+		t.Errorf("missing duplicate outcome row count in:\n%s", out.String())
+	}
+}

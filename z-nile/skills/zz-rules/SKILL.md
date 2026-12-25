@@ -194,6 +194,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
 - `./zn check <id>`
 - `./zn ready <id>`
 - `./zn metrics [--include-active]`
+- `./zn outcome record --merged <sha> --kind <revert|fix-forward|incident|post-merge-check> --ref <id> --summary "<text>" [--filed-at <RFC3339>] [--project <name>] [--match-finding <token>]... [--flagged yes|no]` and `./zn outcome list [--project <name>]` (f0706: append/list rows in `<root>/outcomes.md`; `record` refuses in the main checkout with an origin)
 - `./zn spend <id> --phase <phase> [--begin]`
 - `./zn audit`
 - `./zn skills [--check]`

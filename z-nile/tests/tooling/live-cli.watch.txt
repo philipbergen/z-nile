@@ -329,6 +329,7 @@ z-nile/go/internal/cmd/mergeready/judge_test.go
 z-nile/go/internal/cmd/mergeready/mergeready.go
 z-nile/go/internal/cmd/metrics/metrics.go
 z-nile/go/internal/cmd/metrics/metrics_test.go
+z-nile/go/internal/cmd/metrics/outcomes.go
 z-nile/go/internal/cmd/metrics/sections.go
 z-nile/go/internal/cmd/metrics/trust.go
 z-nile/go/internal/cmd/migrate/migrate.go
@@ -342,6 +343,8 @@ z-nile/go/internal/cmd/model/modelguard_test.go
 z-nile/go/internal/cmd/model/rotation_test.go
 z-nile/go/internal/cmd/newcmd/newcmd.go
 z-nile/go/internal/cmd/newcmd/newcmd_test.go
+z-nile/go/internal/cmd/outcome/outcome.go
+z-nile/go/internal/cmd/outcomefacts/outcomefacts.go
 z-nile/go/internal/cmd/pdi/pdi.go
 z-nile/go/internal/cmd/pdi/pdi_test.go
 z-nile/go/internal/cmd/plan/plan.go
@@ -714,6 +717,7 @@ z-nile/go/internal/optstack/cascade.go
 z-nile/go/internal/optstack/graph.go
 z-nile/go/internal/optstack/hold.go
 z-nile/go/internal/optstack/optstack_test.go
+z-nile/go/internal/outcomes/outcomes.go
 z-nile/go/internal/pdi/pdi.go
 z-nile/go/internal/pdi/pdi_test.go
 z-nile/go/internal/plumbing/meta.go

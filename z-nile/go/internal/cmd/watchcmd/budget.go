@@ -144,7 +144,7 @@ func (n *net) overBudget(ctx context.Context, report, head string) {
 		fmt.Fprintf(n.out, "watch-net: the Go suite is over its 90 s budget; defect %s is already open\n", budgetRed)
 		return
 	}
-	if err := n.write(ctx, budgetDefect(report, head)); err != nil {
+	if _, err := n.write(ctx, budgetDefect(report, head)); err != nil {
 		fmt.Fprintf(n.out, "%s: %s\n", could, oneLine(err.Error()))
 		return
 	}

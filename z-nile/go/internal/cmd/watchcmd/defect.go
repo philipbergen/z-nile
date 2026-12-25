@@ -201,7 +201,7 @@ func openChore(ctx context.Context, r repo, slug string) bool {
 }
 
 // write adds the defect to z-nile's tracker in the worktree, under the next free number, and raises the counter.
-func (n *net) write(ctx context.Context, d defect) error {
+func (n *net) write(ctx context.Context, d defect) (string, error) {
 	dir := n.wt.dir
 	text, from := defaultCounter, guardutil.CounterFile
 	for _, rel := range []string{guardutil.CounterFile, guardutil.OldCounterFile} {
@@ -211,12 +211,12 @@ func (n *net) write(ctx context.Context, d defect) error {
 			break
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return err
+			return "", err
 		}
 	}
 	counter, ok := guardutil.ParseCounter(text)
 	if !ok {
-		return stateutil.CLIFailf("watch-net: %s does not parse", from)
+		return "", stateutil.CLIFailf("watch-net: %s does not parse", from)
 	}
 	phrase := "watch-net"
 	if m := counterPhrase.FindStringSubmatch(text); m != nil {
@@ -224,7 +224,7 @@ func (n *net) write(ctx context.Context, d defect) error {
 	}
 	reg, err := projects.Load(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	var used []string
 	if tracked, _, ok := n.wt.try(ctx, append([]string{"ls-files", "--"}, reg.Roots()...)...); ok {
@@ -247,27 +247,27 @@ func (n *net) write(ctx context.Context, d defect) error {
 	folder := root + "/issues/" + id
 	abs := filepath.Join(dir, filepath.FromSlash(folder))
 	if err := os.MkdirAll(abs, 0o755); err != nil {
-		return err
+		return "", err
 	}
 	if err := fsx.ReplaceFile(filepath.Join(abs, id+".md"), []byte(d.doc(id, stateutil.TodayLocal())), 0o644); err != nil {
-		return err
+		return "", err
 	}
 	if err := fsx.ReplaceFile(filepath.Join(abs, "check.sh"), []byte(d.check()), 0o755); err != nil {
-		return err
+		return "", err
 	}
 	counter.Issue = number + 1
 	next := filepath.Join(dir, filepath.FromSlash(guardutil.CounterFile))
 	if err := os.MkdirAll(filepath.Dir(next), 0o755); err != nil {
-		return err
+		return "", err
 	}
 	if err := fsx.ReplaceFile(next, []byte(stateutil.FormatCounter(counter, phrase)), 0o644); err != nil {
-		return err
+		return "", err
 	}
 	if from == guardutil.OldCounterFile {
 		if err := fsx.ReplaceFile(filepath.Join(dir, filepath.FromSlash(from)), []byte(guardutil.Tombstone), 0o644); err != nil {
-			return err
+			return "", err
 		}
 	}
 	fmt.Fprintf(n.out, "watch-net: captured %s/%s.md (%s)\n", folder, id, d.slug)
-	return nil
+	return id, nil
 }

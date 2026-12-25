@@ -46,6 +46,7 @@ var nativeGoCommands = []string{
 	"migrate",
 	"model",
 	"new",
+	"outcome",
 	"pdi",
 	"plan",
 	"preflight",

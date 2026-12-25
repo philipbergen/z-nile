@@ -8,6 +8,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	cmdmetrics "znile/internal/cmd/metrics"
+	cmdoutcome "znile/internal/cmd/outcome"
 	cmdprovenance "znile/internal/cmd/provenance"
 	cmdrecord "znile/internal/cmd/record"
 	cmdspend "znile/internal/cmd/spend"
@@ -19,7 +20,7 @@ func isWaveB2Cmd(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "provenance", "who", "record", "spend", "metrics":
+	case "provenance", "who", "record", "spend", "metrics", "outcome":
 		return true
 	}
 	return false
@@ -37,6 +38,8 @@ func runWaveB2Cmd(ctx context.Context, name string, args []string, env guardutil
 		return cmdspend.Run(ctx, env, args)
 	case "metrics":
 		return cmdmetrics.Run(ctx, env, args)
+	case "outcome":
+		return cmdoutcome.Run(ctx, env, args)
 	}
 	return 1
 }

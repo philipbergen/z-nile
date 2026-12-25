@@ -9,6 +9,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gitx"
+	"znile/internal/outcomes"
 	"znile/internal/projects"
 )
 
@@ -322,9 +323,12 @@ func OpenTree(ctx context.Context, dir string, env []string, rev string, cache *
 	src.sortDirs()
 	found := scanItemsTree(src.tree(), reg)
 
-	candidates := make([]string, 0, 1+len(guardutil.LegacyCounters)+2*len(found))
+	candidates := make([]string, 0, 1+len(guardutil.LegacyCounters)+len(reg.Roots())+2*len(found))
 	candidates = append(candidates, guardutil.CounterFile)
 	candidates = append(candidates, guardutil.LegacyCounters...)
+	for _, r := range reg.Roots() {
+		candidates = append(candidates, r+"/"+outcomes.FileName)
+	}
 	for _, item := range found {
 		candidates = append(candidates, item.Path+"/"+item.ID+".md")
 		candidates = append(candidates, item.Path+"/provenance.md")

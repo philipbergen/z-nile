@@ -375,3 +375,24 @@ func TestOpenTreeSymlinkAndSubdirAndCache(t *testing.T) {
 		t.Fatalf("expected zero cat-file --batch requests on warm cache, got %q", string(raw))
 	}
 }
+
+func TestAuditValidAndBadOutcomes(t *testing.T) {
+	t.Parallel()
+	dir := makeMinimalTree(t)
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/outcomes.md"), "# Outcomes\n\n| merged | merged_at | filed_at | kind | ref | risk | approval | findings | flagged | summary |\n|---|---|---|---|---|---|---|---|---|---|\n")
+	for _, p := range RunAudit(context.Background(), dir, nil) {
+		if p.Code == "bad-outcomes" {
+			t.Fatalf("empty valid outcomes.md raised %+v", p)
+		}
+	}
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/outcomes.md"), "# Outcomes\nbad\n")
+	var found bool
+	for _, p := range RunAudit(context.Background(), dir, nil) {
+		if p.Level == "error" && p.Code == "bad-outcomes" && p.Path == ".trackers/z-nile/outcomes.md" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected bad-outcomes error for malformed outcomes.md")
+	}
+}
