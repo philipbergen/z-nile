@@ -86,16 +86,11 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 
 	raft := target
 	singleID := ""
-	singleOf := func(item store.Item, onMembers []string) deliveryutil.SingleReadyCheck {
+	singleOf := func(item store.Item, onMembers []string, onBaseTip string) deliveryutil.SingleReadyCheck {
 		_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "fetch", "-q", "origin", "main")
-		listed, _, code, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-tree", "-r", "--name-only", "origin/main")
-		paths := make([]string, 0)
-		if code == 0 {
-			for _, p := range strings.Split(listed, "\n") {
-				if p != "" {
-					paths = append(paths, p)
-				}
-			}
+		paths, lErr := listTreePaths(ctx, e, "origin/main")
+		if lErr != nil {
+			paths = make([]string, 0)
 		}
 		cache := make(map[string]struct {
 			body string
@@ -126,7 +121,10 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			if dp := stateutil.DocPath(paths, item.ID); dp != "" {
 				dir = dp[:len(dp)-len(item.ID)-4]
 			}
-			if lerr := lintReadySnapshot(e.RepoRoot, paths, read, deliveryutil.CheckLintTarget{
+			lintPaths, mErr := mergeBasePaths(ctx, e, paths, onBaseTip)
+			if mErr != nil {
+				v.Why = mErr.Error()
+			} else if lerr := lintReadySnapshot(e.RepoRoot, lintPaths, read, deliveryutil.CheckLintTarget{
 				Dir:   dir,
 				ID:    item.ID,
 				Kind:  item.Kind,
@@ -146,7 +144,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		raftID := cli.LenientFront(string(raw))["raft"]
 		if raftID == "" {
 			if onID == "" {
-				chk := singleOf(*target, nil)
+				chk := singleOf(*target, nil, "")
 				if chk.Why != "" {
 					return stateutil.CLIFailf("ready: %s has no raft, and ready does not ready it alone: %s", target.ID, chk.Why)
 				}
@@ -186,20 +184,21 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			return stateutil.EngineErr(gerr)
 		}
 		var onMembers []string
+		onBaseTip := ""
 		if onID != "" {
 			var omErr error
 			if optimistic {
 				rawIssue, _ := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(issue.Doc)))
 				trib := cli.LenientFront(string(rawIssue))["tributary"]
-				onMembers, omErr = readyOptimisticMembers(ctx, e, tracker, *issue, []store.Item{*issue}, trib, onID)
+				onMembers, onBaseTip, omErr = readyOptimisticMembers(ctx, e, tracker, *issue, []store.Item{*issue}, trib, onID)
 			} else {
-				onMembers, omErr = readyOnMembers(ctx, e, tracker, *issue, []store.Item{*issue}, onID)
+				onMembers, onBaseTip, omErr = readyOnMembers(ctx, e, tracker, *issue, []store.Item{*issue}, onID)
 			}
 			if omErr != nil {
 				return omErr
 			}
 		}
-		chk := singleOf(*issue, onMembers)
+		chk := singleOf(*issue, onMembers, onBaseTip)
 		if chk.Why != "" {
 			return stateutil.CLIFailf("ready: %s has no raft, and ready does not ready it alone: %s", issue.ID, chk.Why)
 		}
@@ -243,7 +242,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			if verdict.Why != "" {
 				return nil, fmt.Errorf("%s has no raft, and ready does not ready it alone on origin/main: %s", issue.ID, verdict.Why)
 			}
-			if lerr := singleSnapshotRefusal(ctx, e, snap, *issue, doc); lerr != nil {
+			if lerr := singleSnapshotRefusal(ctx, e, snap, *issue, doc, onBaseTip); lerr != nil {
 				return nil, lerr
 			}
 			isLight = verdict.Light
@@ -428,6 +427,8 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 	}
 
 	if !reissue {
+		var onMembers []string
+		onBaseTip := ""
 		recordRefusal := func(snap publish.Snapshot) string {
 			rp := stateutil.DocPath(snap.Paths, raft.ID)
 			if rp == "" {
@@ -455,21 +456,26 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			); why != "" {
 				return why
 			}
-			if lerr := raftSnapshotRefusal(ctx, e, snap, *raft, members, rp); lerr != nil {
+			if lerr := raftSnapshotRefusal(ctx, e, snap, *raft, members, rp, onBaseTip); lerr != nil {
 				return lerr.Error()
 			}
 			return ""
 		}
-		if raft.State == store.StateBacklog && st == "prepared" {
-			listed, _, lCode, lErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-tree", "-r", "--name-only", "origin/main")
-			if lErr != nil || lCode != 0 {
-				return stateutil.CLIFail("ready: cannot list origin/main")
+		if onID != "" {
+			var omErr error
+			if optimistic {
+				onMembers, onBaseTip, omErr = readyOptimisticMembers(ctx, e, tracker, *raft, members, raftFM["tributary"], onID)
+			} else {
+				onMembers, onBaseTip, omErr = readyOnMembers(ctx, e, tracker, *raft, members, onID)
 			}
-			onOrigin := make([]string, 0)
-			for _, p := range strings.Split(listed, "\n") {
-				if p != "" {
-					onOrigin = append(onOrigin, p)
-				}
+			if omErr != nil {
+				return omErr
+			}
+		}
+		if raft.State == store.StateBacklog && st == "prepared" {
+			onOrigin, lErr := listTreePaths(ctx, e, "origin/main")
+			if lErr != nil {
+				return stateutil.CLIFail("ready: cannot list origin/main")
 			}
 			snap := publish.Snapshot{
 				Paths: onOrigin,
@@ -483,18 +489,6 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			}
 			if early := recordRefusal(snap); early != "" {
 				return stateutil.CLIFailf("ready: %s", early)
-			}
-		}
-		var onMembers []string
-		if onID != "" {
-			var omErr error
-			if optimistic {
-				onMembers, omErr = readyOptimisticMembers(ctx, e, tracker, *raft, members, raftFM["tributary"], onID)
-			} else {
-				onMembers, omErr = readyOnMembers(ctx, e, tracker, *raft, members, onID)
-			}
-			if omErr != nil {
-				return omErr
 			}
 		}
 		preCodeOff, warn := deliveryutil.PreCodeApprovalOff(ctx, e.RepoRoot, e.Environ)
@@ -614,16 +608,16 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 	return nil
 }
 
-func singleSnapshotRefusal(ctx context.Context, e guardutil.Env, snap publish.Snapshot, issue store.Item, doc string) error {
+func singleSnapshotRefusal(ctx context.Context, e guardutil.Env, snap publish.Snapshot, issue store.Item, doc string, onBaseTip string) error {
 	return lintReadySnapshotAt(ctx, e, snap, deliveryutil.CheckLintTarget{
 		Dir:   doc[:len(doc)-len(issue.ID)-4],
 		ID:    issue.ID,
 		Kind:  issue.Kind,
 		State: issue.State,
-	}, nil)
+	}, nil, onBaseTip)
 }
 
-func raftSnapshotRefusal(ctx context.Context, e guardutil.Env, snap publish.Snapshot, raft store.Item, members []store.Item, rp string) error {
+func raftSnapshotRefusal(ctx context.Context, e guardutil.Env, snap publish.Snapshot, raft store.Item, members []store.Item, rp string, onBaseTip string) error {
 	memberTargets := make([]deliveryutil.CheckLintTarget, 0, len(members))
 	for _, m := range members {
 		if m.State == store.StateDone {
@@ -645,22 +639,61 @@ func raftSnapshotRefusal(ctx context.Context, e guardutil.Env, snap publish.Snap
 		ID:    raft.ID,
 		Kind:  raft.Kind,
 		State: raft.State,
-	}, memberTargets)
+	}, memberTargets, onBaseTip)
 }
 
-func lintReadySnapshotAt(ctx context.Context, e guardutil.Env, snap publish.Snapshot, target deliveryutil.CheckLintTarget, members []deliveryutil.CheckLintTarget) error {
+func listTreePaths(ctx context.Context, e guardutil.Env, ref string) ([]string, error) {
+	listed, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-tree", "-r", "--name-only", ref)
+	if err != nil || code != 0 {
+		return nil, fmt.Errorf("cannot list %s for check.sh lint", ref)
+	}
+	paths := make([]string, 0)
+	for _, p := range strings.Split(listed, "\n") {
+		if p != "" {
+			paths = append(paths, p)
+		}
+	}
+	return paths, nil
+}
+
+func mergeBasePaths(ctx context.Context, e guardutil.Env, paths []string, baseTip string) ([]string, error) {
+	if baseTip == "" {
+		return paths, nil
+	}
+	basePaths, err := listTreePaths(ctx, e, baseTip)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool, len(paths)+len(basePaths))
+	merged := make([]string, 0, len(paths)+len(basePaths))
+	for _, p := range paths {
+		if !seen[p] {
+			seen[p] = true
+			merged = append(merged, p)
+		}
+	}
+	for _, p := range basePaths {
+		if !seen[p] {
+			seen[p] = true
+			merged = append(merged, p)
+		}
+	}
+	return merged, nil
+}
+
+func lintReadySnapshotAt(ctx context.Context, e guardutil.Env, snap publish.Snapshot, target deliveryutil.CheckLintTarget, members []deliveryutil.CheckLintTarget, onBaseTip string) error {
 	paths := snap.Paths
 	if snap.Base != "" {
-		listed, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-tree", "-r", "--name-only", snap.Base)
-		if err != nil || code != 0 {
-			return fmt.Errorf("cannot list %s for check.sh lint", snap.Base)
+		var err error
+		paths, err = listTreePaths(ctx, e, snap.Base)
+		if err != nil {
+			return err
 		}
-		paths = make([]string, 0)
-		for _, p := range strings.Split(listed, "\n") {
-			if p != "" {
-				paths = append(paths, p)
-			}
-		}
+	}
+	var err error
+	paths, err = mergeBasePaths(ctx, e, paths, onBaseTip)
+	if err != nil {
+		return err
 	}
 	return lintReadySnapshot(e.RepoRoot, paths, snap.Read, target, members)
 }
@@ -694,21 +727,21 @@ func checkBudgetStart(ctx context.Context, e guardutil.Env, themes []string) err
 	return nil
 }
 
-func readyOnMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker, raft store.Item, members []store.Item, onID string) ([]string, error) {
+func readyOnMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker, raft store.Item, members []store.Item, onID string) ([]string, string, error) {
 	base, err := tracker.Find(onID)
 	if err != nil {
-		return nil, stateutil.EngineErr(err)
+		return nil, "", stateutil.EngineErr(err)
 	}
 	if base == nil || base.State != store.StateActive {
-		return nil, stateutil.CLIFailf("--on %s: %s is not an active raft", onID, onID)
+		return nil, "", stateutil.CLIFailf("--on %s: %s is not an active raft", onID, onID)
 	}
 	baseRaw, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(base.Doc)))
 	if rerr != nil || cli.EffectiveStatus(cli.LenientFront(string(baseRaw)), string(base.State)) != "active" {
-		return nil, stateutil.CLIFailf("--on %s: %s is not an active raft", onID, onID)
+		return nil, "", stateutil.CLIFailf("--on %s: %s is not an active raft", onID, onID)
 	}
 	baseIssues, err := deliveryutil.OrderedMembers(e.RepoRoot, tracker, *base)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	landedBase := make([]string, 0)
 	for _, b := range baseIssues {
@@ -717,7 +750,7 @@ func readyOnMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker
 		}
 	}
 	if len(landedBase) > 0 {
-		return nil, stateutil.CLIFailf("--on %s: %s is partly landed (%s): wait for %s to finish landing before building on it", onID, onID, strings.Join(landedBase, ", "), onID)
+		return nil, "", stateutil.CLIFailf("--on %s: %s is partly landed (%s): wait for %s to finish landing before building on it", onID, onID, strings.Join(landedBase, ", "), onID)
 	}
 	inBase := make(map[string]bool, len(baseIssues))
 	for _, b := range baseIssues {
@@ -746,10 +779,10 @@ func readyOnMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker
 		}
 	}
 	if !anyDep {
-		return nil, stateutil.CLIFailf("--on %s: nothing in %s depends on %s", onID, raft.ID, onID)
+		return nil, "", stateutil.CLIFailf("--on %s: nothing in %s depends on %s", onID, raft.ID, onID)
 	}
 	if stray != "" {
-		return nil, stateutil.CLIFail(stray)
+		return nil, "", stateutil.CLIFail(stray)
 	}
 	if cli.HasOrigin(ctx, e.RepoRoot, e.Environ) {
 		_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "fetch", "--quiet", "origin")
@@ -764,30 +797,30 @@ func readyOnMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker
 	}
 	below, _, berr := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, onID, firstTip, "")
 	if berr != nil {
-		return nil, stateutil.EngineErr(berr)
+		return nil, "", stateutil.EngineErr(berr)
 	}
 	ids := make([]string, 0, len(baseIssues))
 	for i, b := range baseIssues {
 		layer, ok := have[i+1]
 		if !ok || layer.Issue != b.ID || !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, below) {
-			return nil, stateutil.CLIFailf("--on %s: %s's layer for %s is not finished: %s can be built on %s once every layer of %s is finished", onID, onID, b.ID, raft.ID, onID, onID)
+			return nil, "", stateutil.CLIFailf("--on %s: %s's layer for %s is not finished: %s can be built on %s once every layer of %s is finished", onID, onID, b.ID, raft.ID, onID, onID)
 		}
 		if tip, tok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer); tok && tip != "" {
 			below = tip
 		}
 		ids = append(ids, b.ID)
 	}
-	return ids, nil
+	return ids, below, nil
 }
 
-func readyOptimisticMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker, target store.Item, members []store.Item, candidateTrib, onID string) ([]string, error) {
+func readyOptimisticMembers(ctx context.Context, e guardutil.Env, tracker *store.Tracker, target store.Item, members []store.Item, candidateTrib, onID string) ([]string, string, error) {
 	hasOrigin := cli.HasOrigin(ctx, e.RepoRoot, e.Environ)
 	if hasOrigin {
 		_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "fetch", "--quiet", "origin")
 	}
 	nodes, holds, err := stateutil.ReadEffectiveHoldsWithOpts(ctx, e, tracker, false, hasOrigin, true)
 	if err != nil {
-		return nil, stateutil.CLIFailf("--on %s --optimistic: %s", onID, err.Error())
+		return nil, "", stateutil.CLIFailf("--on %s --optimistic: %s", onID, err.Error())
 	}
 	isMember := make(map[string]bool, len(members))
 	for _, m := range members {
@@ -811,18 +844,18 @@ func readyOptimisticMembers(ctx context.Context, e guardutil.Env, tracker *store
 		}
 	}
 	if err := optstack.CanStackOptimistic(nodes, target.ID, candidateTrib, candidateDeps, doneIssues, onID, holds); err != nil {
-		return nil, stateutil.CLIFail(err.Error())
+		return nil, "", stateutil.CLIFail(err.Error())
 	}
 	base, err := tracker.Find(onID)
 	if err != nil {
-		return nil, stateutil.EngineErr(err)
+		return nil, "", stateutil.EngineErr(err)
 	}
 	if base == nil || base.State != store.StateActive {
-		return nil, stateutil.CLIFailf("--on %s: %s is not an active raft", onID, onID)
+		return nil, "", stateutil.CLIFailf("--on %s: %s is not an active raft", onID, onID)
 	}
 	baseIssues, err := deliveryutil.OrderedMembers(e.RepoRoot, tracker, *base)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	have := make(map[int]guardutil.Layer)
 	for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, onID) {
@@ -834,12 +867,12 @@ func readyOptimisticMembers(ctx context.Context, e guardutil.Env, tracker *store
 	}
 	below, _, berr := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, onID, firstTip, "")
 	if berr != nil {
-		return nil, stateutil.EngineErr(berr)
+		return nil, "", stateutil.EngineErr(berr)
 	}
 	for i, b := range baseIssues {
 		layer, ok := have[i+1]
 		if !ok || layer.Issue != b.ID || !guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, below) {
-			return nil, stateutil.CLIFailf("--on %s: %s's layer for %s is not finished: %s can be built on %s once every layer of %s is finished", onID, onID, b.ID, target.ID, onID, onID)
+			return nil, "", stateutil.CLIFailf("--on %s: %s's layer for %s is not finished: %s can be built on %s once every layer of %s is finished", onID, onID, b.ID, target.ID, onID, onID)
 		}
 		if tip, tok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer); tok && tip != "" {
 			below = tip
@@ -849,7 +882,7 @@ func readyOptimisticMembers(ctx context.Context, e guardutil.Env, tracker *store
 	for _, b := range baseIssues {
 		ancSet[b.ID] = true
 	}
-	return guardutil.SortedKeys(ancSet), nil
+	return guardutil.SortedKeys(ancSet), below, nil
 }
 
 func projectOfRoot(dir, root string) string {
