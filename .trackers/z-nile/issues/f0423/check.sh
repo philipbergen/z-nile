@@ -9,7 +9,9 @@ A="$HERE/acceptance"
 FENCE="$PWD/lib/fence.sh"
 
 run_go_ac() {
-  local pat=$1 unformatted log rc
+  local pat=$1 p unformatted log rc
+  p="${pat#^}"
+  p="${p%\$}"
   unformatted=$(gofmt -l "$A") && [[ -z $unformatted ]] || {
     echo "gofmt: $unformatted"
     return 1
@@ -21,7 +23,7 @@ run_go_ac() {
   log=$(mktemp "${TMPDIR:-/tmp}/f0423-go.XXXXXX") || return 1
   (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off ZN_ROOT="$ZN_ROOT" pickman_signal_jail -- go test -count=1 -v -timeout 240s -run "$pat" "$A/f0423_test.go") >"$log" 2>&1
   rc=$?
-  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${pat#^}" "$log" || grep -qE -- "--- (FAIL|SKIP): " "$log"; then
+  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${p}( |\$)" "$log" || grep -qE -- "--- (FAIL|SKIP): " "$log"; then
     tail -n 80 "$log"
     rm -f "$log"
     return 1

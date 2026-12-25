@@ -244,7 +244,7 @@ func TestF0423AC2_ReworkLessons(t *testing.T) {
 	bin := znBin(t)
 	fx := newFixture(t)
 	g := "# guesses\n- G1 (build, 2026-12-20): Buffer size. Chose: 4KB. Why: default.\n"
-	rw := "# rework\n\n## W1 — code — 2026-12-20T12:00:00Z\n- guess: G1\n- rejected: patch 0123456789012345678901234567890123456789\n- owner: Use a larger buffer for streaming output\n- lesson: Match buffer size to stream chunks.\n- ask: Did you check the stream chunk size?\n"
+	rw := "# rework\n\n## W1 (code, 2026-12-20T12:00:00Z, guess G1)\n- rejected: patch 0123456789012345678901234567890123456789\n- owner: Use a larger buffer for streaming output\n- lesson: Match buffer size to stream chunks.\n- ask: Did you check the stream chunk size?\n"
 	seedIssue(t, fx.wt, "", "f0010", "Buffer fix", "pipeline", "normal", "post-code", "", g, rw, "", "")
 	mustGit(t, fx.wt, "add", ".")
 	mustGit(t, fx.wt, "commit", "-q", "-m", "seed")
@@ -286,7 +286,7 @@ func TestF0423AC2_ReworkLessons(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("expected rework --lessons to refuse in main checkout, got exit 0: %s", out)
 	}
-	rwIdea := "# rework\n\n## W1 — idea — 2026-12-20T12:00:00Z\n- guess: none\n- rejected: 0123456789012345678901234567890123456789012345678901234567890123\n- owner: Wrong problem statement\n- lesson: Confirm the user problem first.\n- ask: Did you confirm the user problem?\n"
+	rwIdea := "# rework\n\n## W1 (idea, 2026-12-20T12:00:00Z, guess none)\n- rejected: 0123456789012345678901234567890123456789012345678901234567890123\n- owner: Wrong problem statement\n- lesson: Confirm the user problem first.\n- ask: Did you confirm the user problem?\n"
 	seedIssue(t, fx.wt, "", "f0011", "Idea fix", "pipeline", "normal", "post-code", "", "", rwIdea, "", "")
 	code, out, errOut = runCmd(t, fx.wt, wtEnv, bin, "rework", "f0011", "--lessons")
 	if code != 0 {
@@ -296,7 +296,7 @@ func TestF0423AC2_ReworkLessons(t *testing.T) {
 	if err != nil || len(ideaEntries) != 1 {
 		t.Fatalf("expected 1 lesson in z-idea/lessons (not z-ticket), got entries=%v err=%v", ideaEntries, err)
 	}
-	rwBadInto := "# rework\n\n## W1 — design — 2026-12-20T12:00:00Z\n- guess: none\n- rejected: 0123456789012345678901234567890123456789012345678901234567890123\n- owner: Bad into\n- lesson: Extend existing lesson.\n- ask: Did you check?\n- into: z-design/does-not-exist\n"
+	rwBadInto := "# rework\n\n## W1 (design, 2026-12-20T12:00:00Z, guess none)\n- rejected: 0123456789012345678901234567890123456789012345678901234567890123\n- owner: Bad into\n- lesson: Extend existing lesson.\n- ask: Did you check?\n- into: z-design/does-not-exist\n"
 	seedIssue(t, fx.wt, "", "f0012", "Bad into", "pipeline", "normal", "post-code", "", "", rwBadInto, "", "")
 	code, out, errOut = runCmd(t, fx.wt, wtEnv, bin, "rework", "f0012", "--lessons")
 	if code == 0 || !strings.Contains(out+errOut, "does-not-exist") {
@@ -307,6 +307,7 @@ func TestF0423AC2_ReworkLessons(t *testing.T) {
 func TestF0423AC3_RuledStagingAndDone(t *testing.T) {
 	bin := znBin(t)
 	fx := newFixture(t)
+	seedIssue(t, fx.wt, "", "f0010", "Ruled lesson holder", "pipeline", "normal", "auto", "", "", "", "", "")
 	mustWrite(t, filepath.Join(fx.wt, "z-nile", "skills", "z-design", "lessons", "single-ruled.md"),
 		"---\ntitle: Always validate ruled tags\nwhen: design\ntags: [guess, ruled, design]\ncheck: Did you check ruled tags?\n---\n\nAlways validate ruled tags.\n")
 	mustWrite(t, filepath.Join(fx.wt, ".trackers", "z-nile", "issues", "f0010", "harvest.md"),
@@ -330,11 +331,17 @@ func TestF0423AC3_RuledStagingAndDone(t *testing.T) {
 	// done refuses an active member whose rework.md has a Lesson entry missing its harvest.md note.
 	mustWrite(t, filepath.Join(fx.wt, ".trackers", "z-nile", "rafts", "active", "R0010", "R0010.md"),
 		"---\nid: R0010\ntype: feature\ntitle: Missing note raft\nslug: missing-note-raft\nissues: [f0020]\ndesign: ready\nstatus: active-calm-cedar-river\n---\n\n# R0010: Missing note raft\n\n## Order\n1. f0020\n")
-	rw := "# rework\n\n## W1 — design — 2026-12-20T12:00:00Z\n- guess: none\n- rejected: 0123456789012345678901234567890123456789012345678901234567890123\n- owner: Wrong design\n- lesson: Verify before coding.\n- ask: Did you verify?\n"
+	mustWrite(t, filepath.Join(fx.wt, ".trackers", "z-nile", "rafts", "active", "R0010", "check.sh"), "#!/usr/bin/env bash\necho ok\n")
+	rw := "# rework\n\n## W1 (design, 2026-12-20T12:00:00Z, guess none)\n- rejected: 0123456789012345678901234567890123456789012345678901234567890123\n- owner: Wrong design\n- lesson: Verify before coding.\n- ask: Did you verify?\n"
 	seedIssue(t, fx.wt, "active", "f0020", "Missing note", "pipeline", "normal", "auto", "raft: R0010\n", "", rw, "", "")
 	mustGit(t, fx.wt, "add", ".")
 	mustGit(t, fx.wt, "commit", "-q", "-m", "active missing note")
 	mustGit(t, fx.wt, "push", "-q", "origin", "HEAD:main")
+	mustGit(t, fx.wt, "checkout", "-q", "-b", "R0010/1/f0020")
+	mustWrite(t, filepath.Join(fx.wt, ".trackers", "z-nile", "rafts", "active", "R0010", "final-review-001.md"), "# Final review 001\n\nVerdict: approve\n")
+	mustGit(t, fx.wt, "add", ".")
+	mustGit(t, fx.wt, "commit", "-q", "-m", "R0010: final-review-001")
+	mustGit(t, fx.wt, "push", "-q", "origin", "R0010/1/f0020")
 	code, out, errOut = runCmd(t, fx.wt, append(fx.env, "ZN_TOP="+fx.wt), bin, "done", "R0010", "--stage")
 	if code == 0 || !strings.Contains(out+errOut, "rework") || !strings.Contains(out+errOut, "--lessons") {
 		t.Fatalf("expected done --stage to refuse missing rework lesson harvest note, got (%d): %s%s", code, out, errOut)
