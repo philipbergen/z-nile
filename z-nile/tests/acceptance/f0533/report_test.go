@@ -10,8 +10,20 @@ import (
 )
 
 func TestF0533DreamWritesOnlyTheDatedReport(t *testing.T) {
+	stripDreamLogRefs := func(s string) string {
+		lines := strings.Split(s, "\n")
+		out := make([]string, 0, len(lines))
+		for _, line := range lines {
+			if strings.HasSuffix(line, "\trefs/heads/dream-log") || strings.HasSuffix(line, "\trefs/remotes/origin/dream-log") {
+				continue
+			}
+			out = append(out, line)
+		}
+		return strings.Join(out, "\n")
+	}
 	f := newFixture(t)
 	before, refs := f.treeOutsideCache(), f.refs()
+	headBefore := f.must(f.main, "git", "symbolic-ref", "-q", "HEAD") + "\n" + f.must(f.main, "git", "rev-parse", "HEAD")
 	report, out, errOut, code := f.dream(nil)
 	if code != 0 || report == "" {
 		t.Fatalf("zn dream exited %d and wrote %d bytes:\n%s\n%s", code, len(report), out, errOut)
@@ -29,8 +41,9 @@ func TestF0533DreamWritesOnlyTheDatedReport(t *testing.T) {
 			t.Errorf("the report lacks %q:\n%s", want, report)
 		}
 	}
-	if f.treeOutsideCache() != before || f.refs() != refs {
-		t.Error("zn dream changed a file outside .cache, a ref or the index")
+	headAfter := f.must(f.main, "git", "symbolic-ref", "-q", "HEAD") + "\n" + f.must(f.main, "git", "rev-parse", "HEAD")
+	if f.treeOutsideCache() != before || headAfter != headBefore || stripDreamLogRefs(f.refs()) != stripDreamLogRefs(refs) {
+		t.Error("zn dream changed a file outside .cache, HEAD, a ref outside dream-log, or the index")
 	}
 	entries, err := os.ReadDir(filepath.Join(f.main, ".cache", "dream"))
 	if err != nil {

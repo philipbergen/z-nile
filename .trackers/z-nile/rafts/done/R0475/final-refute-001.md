@@ -1,0 +1,3 @@
+# Refute 001: R0475 (final mode)
+
+- F1: fixed d637239b0: scoped `stripDreamLogRefs` as a function-local closure inside `TestF0533DreamWritesOnlyTheDatedReport` (`report_test.go`) and `TestF0533EvalCaseHeadFromTheRound` (`evalcases_test.go`) instead of duplicate package-level `func` declarations; consequences: `fixture_test.go`, `check.sh`, `acceptance/narrow_test.go`, and `Overrides:` stay untouched, per-file `go test` invocations still compile, and whole-package compilation `(cd z-nile/go && go test -c -o /dev/null ../tests/acceptance/f0533/*.go)` plus `gofmt -l` and `./zn check c0735` (4/4 PASS) all exit 0. Local deviation noted in `c0735.md` Verification log.

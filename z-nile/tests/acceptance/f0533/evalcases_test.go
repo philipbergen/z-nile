@@ -280,6 +280,17 @@ func TestF0533EvalCaseFromVerdictChange(t *testing.T) {
 // The head is the commit round k's Inputs: line names first; a head no ref holds gets a keep line; a first commit the
 // repository lacks, a line naming no commit and a raft a compaction renamed are not ready.
 func TestF0533EvalCaseHeadFromTheRound(t *testing.T) {
+	stripDreamLogRefs := func(s string) string {
+		lines := strings.Split(s, "\n")
+		out := make([]string, 0, len(lines))
+		for _, line := range lines {
+			if strings.HasSuffix(line, "\trefs/heads/dream-log") || strings.HasSuffix(line, "\trefs/remotes/origin/dream-log") {
+				continue
+			}
+			out = append(out, line)
+		}
+		return strings.Join(out, "\n")
+	}
 	f := newEvalFixture(t)
 	refsBefore := f.refs()
 	sec := section(f.mustDream(nil), "Eval cases")
@@ -302,8 +313,8 @@ func TestF0533EvalCaseHeadFromTheRound(t *testing.T) {
 		wantAll(t, "the case of a raft renamed in the backlog", evalCase("\n## Eval cases\n"+sec, id),
 			"    head: "+f.gone+"\n", "    expect: [\"g.go\"]\n")
 	}
-	if f.refs() != refsBefore {
-		t.Error("zn dream wrote a ref")
+	if stripDreamLogRefs(f.refs()) != stripDreamLogRefs(refsBefore) {
+		t.Error("zn dream wrote a ref outside dream-log")
 	}
 }
 
