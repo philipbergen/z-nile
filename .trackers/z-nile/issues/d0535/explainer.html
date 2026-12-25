@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="782825c9a72a1196c3a24611be9ef4d82dceb6af829a76c80249404a795c81c9">
+<title>d0535: Done gate runs whole suite</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --cobalt: #1d4ed8;
+    --cobalt-bg: #dbeafe;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+    --bad-bg: #fde2e1;
+    --bad-fg: #9f1239;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  p.lead { color: var(--text-2); margin: 0 0 1.25rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .choice h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .badge { display: inline-block; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--cobalt-bg); color: var(--cobalt); vertical-align: middle; margin-left: 0.4rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0535: Done gate runs whole suite <span class="badge">normal defect</span></h1>
+  <p class="lead">Make <code>./zn done</code> gate only the done tree's own changes (not everything <code>main</code> gained since the fork), preserve <code>f0619</code> merge-train isolation, rely on <code>f0647</code> for multi-process CPU-limit status reporting, and print <code>failed: &lt;spec&gt;</code> lines just before a failing spec run's summary.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When a raft adds only a root <code>README.md</code> while <code>main</code> moved ahead, <code>./zn done</code> passes <code>--base forkBase</code> to <code>z-nile/check.sh --affected</code>. Because the done tree sits on the new <code>main</code>, diffing from <code>forkBase</code> treats every commit <code>main</code> gained as part of the raft and runs hundreds of unrelated specs. Meanwhile, when a spec run fails, <code>tests/run.luau</code> hides the failing spec names above the end of stdout. This fix stops passing <code>--base forkBase</code> in <code>deliveryutil.DoneGateArgs</code>, keeps <code>f0619</code>'s <code>--base mergedOnto</code> for merge-train slots, relies on <code>f0647</code>'s already-landed <code>CommandKindDirect</code> handling instead of inventing a redundant <code>--own-status</code> flag, and prints <code>failed: &lt;file&gt;</code> lines right before each failing spec summary.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 190">
+    <rect x="20" y="30" width="190" height="62" rx="8" fill="#fde2e1" stroke="#9f1239"/>
+    <text x="115" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">DoneNeedsBase == true</text>
+    <text x="115" y="76" text-anchor="middle" font-size="11" fill="#6e655a">blast radius moved since fork</text>
+
+    <line x1="210" y1="61" x2="255" y2="61" stroke="#9f1239" stroke-width="2"/>
+    <polygon points="255,56 266,61 255,66" fill="#9f1239"/>
+
+    <rect x="266" y="30" width="210" height="62" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="371" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">check.sh --affected --base fork</text>
+    <text x="371" y="76" text-anchor="middle" font-size="11" fill="#6e655a">selects raft + all main churn</text>
+
+    <line x1="476" y1="61" x2="520" y2="61" stroke="#7a5a18" stroke-width="2"/>
+    <polygon points="520,56 531,61 520,66" fill="#7a5a18"/>
+
+    <rect x="531" y="30" width="168" height="62" rx="8" fill="#fde2e1" stroke="#9f1239"/>
+    <text x="615" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">388–491 specs run</text>
+    <text x="615" y="76" text-anchor="middle" font-size="11" fill="#6e655a">failing file buried in log</text>
+
+    <rect x="20" y="120" width="679" height="44" rx="8" fill="#f1efe9" stroke="#e3e0d6"/>
+    <text x="360" y="147" text-anchor="middle" font-size="12" fill="#2c2723">Note: f0647 already fixed direct-executable exit-1 CPU mislabelling inside zn run (env, ./zn).</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/layergit_ext.go</code> — delete <code>DoneNeedsBase</code> and simplify <code>DoneGateArgs(mergedOnto, originMain string) []string</code> so it passes <code>--base mergedOnto</code> only when <code>mergedOnto != originMain</code> (merge-train slot, <code>f0619</code>).</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/deliveryutil_test.go</code> — update <code>TestDoneGateArgs</code> so all on-main cases expect plain <code>--affected</code> and merge-train cases keep <code>--base spec</code>.</li>
+    <li><code>z-nile/go/internal/cmd/done/done.go</code> — call <code>deliveryutil.DoneGateArgs(mergedOnto, originMain)</code> while keeping <code>skipGate</code>, <code>canProofCache</code>, <code>forkBase</code>, and <code>landOnTrain</code> unchanged.</li>
+    <li><code>z-nile/tests/run.luau</code> — add one shared <code>printFailed(inputFiles, failedSet)</code> helper and call it right before the summary line at all three failure-capable summary sites (cache orchestrator mixed/cold path, <code>runConcurrently</code>, and serial loop).</li>
+    <li><code>z-nile/skills/zz-execute/SKILL.md</code> — append at the end of Phase 5 step 2 (preserving <code>d0331/docs.spec.luau</code>) that the done gate selects specs from the done tree's own changes.</li>
+    <li><code>z-nile/skills/zz-test/SKILL.md</code> — document <code>f0647</code>'s direct-executable status-1 rule under <code>## Bounded commands</code>.</li>
+    <li><code>.trackers/z-nile/issues/d0535/acceptance/d0535_test.go</code> — new stdlib-Go black-box acceptance suite (replacing the five stale Luau specs referencing deleted <code>bounded.pl</code> and <code>reap.luau</code>), one test per checked AC.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 190">
+    <rect x="20" y="30" width="190" height="62" rx="8" fill="#dbeafe" stroke="#1d4ed8"/>
+    <text x="115" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">DoneGateArgs(merged, main)</text>
+    <text x="115" y="76" text-anchor="middle" font-size="11" fill="#1d4ed8">no --base forkBase</text>
+
+    <line x1="210" y1="61" x2="255" y2="61" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="255,56 266,61 255,66" fill="#1a7f37"/>
+
+    <rect x="266" y="30" width="210" height="62" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="371" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">check.sh --affected</text>
+    <text x="371" y="76" text-anchor="middle" font-size="11" fill="#1a7f37">only raft's own diff (e.g. 2 specs)</text>
+
+    <line x1="476" y1="61" x2="520" y2="61" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="520,56 531,61 520,66" fill="#1a7f37"/>
+
+    <rect x="531" y="30" width="168" height="62" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="615" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">failed: &lt;file&gt; recap</text>
+    <text x="615" y="76" text-anchor="middle" font-size="11" fill="#1a7f37">exit 1 + CPU note on failure</text>
+
+    <rect x="20" y="120" width="679" height="44" rx="8" fill="#f1efe9" stroke="#e3e0d6"/>
+    <text x="360" y="147" text-anchor="middle" font-size="12" fill="#2c2723">Merge-train slots (mergedOnto != originMain) still pass --base mergedOnto to isolate predecessor commits (f0619).</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Remove DoneNeedsBase while keeping f0619 merge-train --base mergedOnto (G2, D1)</h3>
+    <ul class="pros">
+      <li>Eliminates main's churn from every direct done gate without breaking merge-train slots.</li>
+      <li>Removes dead parameters and one unused helper; c0539 already narrowed c0488's promoted spec.</li>
+    </ul>
+    <ul class="cons">
+      <li>Updates the signature of DoneGateArgs in done.go and deliveryutil_test.go.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Rely on f0647 instead of adding --own-status (G9, D2)</h3>
+    <ul class="pros">
+      <li>Avoids duplicating f0647's CommandKindDirect rule and preserves FormatUsage and reap.NetScript pins.</li>
+      <li>Still pins the multi-process exit-1 + CPU note contract in AC2.</li>
+    </ul>
+    <ul class="cons">
+      <li>Supersedes historical 2026-12-06 guesses G4 and G6 (preserved untouched in guesses.md).</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Replace stale Luau acceptance specs with Go d0535_test.go (G10, D3)</h3>
+    <ul class="pros">
+      <li>Follows z-design step 4 and c0665 (one black-box Go test per checked AC).</li>
+      <li>Runs and blocks in the gate even while luau_specs is suspended in settings.toml.</li>
+    </ul>
+    <ul class="cons">
+      <li>AC3's Lune runner invocation runs outside pickman_signal_jail so macOS sandboxes do not nest.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 4: Append zz-execute note at end of Phase 5 step 2 (D4)</h3>
+    <ul class="pros">
+      <li>Preserves promoted d0331/docs.spec.luau's exact substring assertion on the earlier sentences.</li>
+    </ul>
+    <ul class="cons">
+      <li>The new sentence appears after the c0488 retry sentence instead of immediately after the merge sentence.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
