@@ -224,6 +224,29 @@ local function partHashes(parts: Parts): Parts
 	return out
 end
 
+-- Computes the SHA-256 contract digest using sealcore's canonical CONTRACT_HEADS list.
+-- When riskOverride is given, it replaces the frontmatter risk field for tests that pass risk explicitly.
+function sealcore.contractHash(
+	doc: string,
+	check: string,
+	specs: { [string]: string }?,
+	guessesText: string?,
+	riskOverride: string?
+): (string?, string?)
+	local parts, err = buildContract(doc, check, specs or {}, guessesText)
+	if not parts then
+		return nil, err
+	end
+	if riskOverride ~= nil then
+		if riskOverride ~= "" and riskOverride ~= "normal" then
+			parts.risk = riskOverride
+		else
+			parts.risk = nil :: any
+		end
+	end
+	return hashParts(parts), nil
+end
+
 local function encodeParts(hashes: Parts): (string?, string?)
 	local bits: { string } = {}
 	for _, name in orderParts(hashes) do
@@ -264,6 +287,38 @@ local function renderApproval(rows: { ApprovalRow }): string
 		table.insert(lines, `{row.when}\t{row.who}\t{row.hash}\t{cell :: string}`)
 	end
 	return table.concat(lines, "\n") .. "\n"
+end
+
+-- Renders a single-row approval.md document using sealcore's canonical CONTRACT_HEADS list.
+function sealcore.approvalRecord(
+	doc: string,
+	check: string,
+	specs: { [string]: string }?,
+	guessesText: string?,
+	when: string,
+	who: string,
+	riskOverride: string?
+): (string?, string?)
+	local parts, err = buildContract(doc, check, specs or {}, guessesText)
+	if not parts then
+		return nil, err
+	end
+	if riskOverride ~= nil then
+		if riskOverride ~= "" and riskOverride ~= "normal" then
+			parts.risk = riskOverride
+		else
+			parts.risk = nil :: any
+		end
+	end
+	return renderApproval({
+		{
+			when = when,
+			who = who,
+			hash = hashParts(parts),
+			parts = partHashes(parts),
+		},
+	}),
+		nil
 end
 
 local function parseApproval(text: string): ({ ApprovalRow }?, string?)

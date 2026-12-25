@@ -7,7 +7,7 @@
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
-local serde = require("@lune/serde")
+local sealcore = require("@tests/lib/sealcore")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
@@ -103,71 +103,12 @@ local function issueDoc(id: string, raft: string): string
 	}, "\n")
 end
 
-local function normalizeContract(s: string): string
-	local n = (string.gsub(s, "\r\n", "\n"))
-	n = (string.gsub(n, "\r", "\n"))
-	if n ~= "" and string.sub(n, -1) ~= "\n" then
-		n ..= "\n"
-	end
-	return n
-end
-
-local function canonCheckSh(s: string): string
-	local n = normalizeContract(s)
-	n = (string.gsub(n, "/issues/active/", "/issues/"))
-	n = (string.gsub(n, "/issues/done/", "/issues/"))
-	n = (string.gsub(n, "/rafts/active/", "/rafts/"))
-	n = (string.gsub(n, "/rafts/done/", "/rafts/"))
-	return n
-end
-
-local function sectionBody(text: string, heading: string): string
-	local lines: { string } = {}
-	for line in string.gmatch(text .. "\n", "(.-)\n") do
-		table.insert(lines, line)
-	end
-	if #lines > 0 and lines[#lines] == "" then
-		table.remove(lines)
-	end
-	local start: number? = nil
-	for i, line in lines do
-		if line == "## " .. heading then
-			start = i
-			break
-		end
-	end
-	if not start then
-		return ""
-	end
-	local acc: { string } = {}
-	for i = start + 1, #lines do
-		if string.sub(lines[i], 1, 3) == "## " then
-			break
-		end
-		table.insert(acc, lines[i])
-	end
-	return table.concat(acc, "\n")
-end
-
 local function contractHash(doc: string, checkSh: string, guesses: string?): string
-	local normDoc = normalizeContract(doc)
-	local parts: { string } = {}
-	for _, h in { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" } do
-		table.insert(parts, `## {h}\n{sectionBody(normDoc, h)}`)
+	local hash, err = sealcore.contractHash(doc, checkSh, nil, guesses)
+	if not hash then
+		error(err or "contractHash failed")
 	end
-	local design = normalizeContract(table.concat(parts, "\n"))
-	local ck = canonCheckSh(checkSh)
-	local chunks: { string } = {
-		`design\n{#design}\n{design}`,
-		`check.sh\n{#ck}\n{ck}`,
-	}
-	if guesses and guesses ~= "" then
-		local g = normalizeContract(guesses)
-		if g ~= "" then
-			table.insert(chunks, `guesses\n{#g}\n{g}`)
-		end
-	end
-	return serde.hash("sha256", table.concat(chunks, "\n"))
+	return hash
 end
 
 local function explainerHTML(id: string, doc: string, checkSh: string, guesses: string?): string

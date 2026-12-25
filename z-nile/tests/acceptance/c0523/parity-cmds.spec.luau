@@ -11,7 +11,7 @@
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
-local serde = require("@lune/serde")
+local sealcore = require("@tests/lib/sealcore")
 local t = require("@tests/lib/t")
 
 local function trim(s: string): string
@@ -26,106 +26,19 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 
--- Pure SHA-256 contract approval builder matching z-nile/engine/contract.luau (zero engine-Luau imports).
+-- Pure SHA-256 contract approval builder via @tests/lib/sealcore (zero engine-Luau imports).
 local function buildApprovalMd(
 	doc: string,
 	checkSh: string,
 	specs: { [string]: string },
 	risk: string?
 ): string
-	local function norm(s: string): string
-		local n = (string.gsub(s, "\r\n", "\n"))
-		n = (string.gsub(n, "\r", "\n"))
-		if n ~= "" and string.sub(n, -1) ~= "\n" then
-			n ..= "\n"
-		end
-		return n
+	local text, err =
+		sealcore.approvalRecord(doc, checkSh, specs, nil, "2026-12-06T12:00:00Z", "c0523-parity", risk)
+	if not text then
+		error(err or "approvalRecord failed")
 	end
-	local function linesOf(s: string): { string }
-		local out = {}
-		for l in string.gmatch(s .. "\n", "(.-)\n") do
-			table.insert(out, l)
-		end
-		if #out > 0 and out[#out] == "" then
-			table.remove(out)
-		end
-		return out
-	end
-	local function bodyOf(s: string, h: string): string
-		local lines = linesOf(s)
-		local start: number? = nil
-		for i, l in lines do
-			if l == "## " .. h then
-				start = i
-				break
-			end
-		end
-		if not start then
-			return ""
-		end
-		local acc = {}
-		for i = start + 1, #lines do
-			if string.sub(lines[i], 1, 3) == "## " then
-				break
-			end
-			table.insert(acc, lines[i])
-		end
-		return table.concat(acc, "\n")
-	end
-	local ndoc = norm(doc)
-	local chunks = {}
-	for _, h in { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" } do
-		table.insert(chunks, `## {h}\n{bodyOf(ndoc, h)}`)
-	end
-	local canonCheck = norm(checkSh)
-	canonCheck = (string.gsub(canonCheck, "/issues/active/", "/issues/"))
-	canonCheck = (string.gsub(canonCheck, "/issues/done/", "/issues/"))
-	canonCheck = (string.gsub(canonCheck, "/rafts/active/", "/rafts/"))
-	canonCheck = (string.gsub(canonCheck, "/rafts/done/", "/rafts/"))
-	local parts: { [string]: string } = {
-		design = norm(table.concat(chunks, "\n")),
-		["check.sh"] = canonCheck,
-	}
-	if risk and risk ~= "" and risk ~= "normal" then
-		parts.risk = risk
-	end
-	for k, v in specs do
-		parts[k] = norm(v)
-	end
-	local function rank(k: string): number
-		if k == "design" then
-			return 0
-		elseif k == "check.sh" then
-			return 1
-		elseif k == "guesses" then
-			return 2
-		elseif k == "risk" then
-			return 2.5
-		end
-		return 3
-	end
-	local names = {}
-	for k in parts do
-		table.insert(names, k)
-	end
-	table.sort(names, function(a, b)
-		local ra, rb = rank(a), rank(b)
-		if ra ~= rb then
-			return ra < rb
-		end
-		return a < b
-	end)
-	local blobs, pcells = {}, {}
-	for _, k in names do
-		local v = parts[k]
-		table.insert(blobs, `{k}\n{#v}\n{v}`)
-		table.insert(pcells, `{k}={serde.hash("sha256", v)}`)
-	end
-	local fullHash = serde.hash("sha256", table.concat(blobs, "\n"))
-	return `# approval\nwhen\twho\thash\tparts\n2026-12-06T12:00:00Z\tc0523-parity\t{fullHash}\t{table.concat(
-		pcells,
-		";"
-	)}\n`
+	return text
 end
 
 local function copyTooling(top: string, dst: string)

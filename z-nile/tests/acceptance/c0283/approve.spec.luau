@@ -7,6 +7,7 @@
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local sealcore = require("@tests/lib/sealcore")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
@@ -43,66 +44,20 @@ local TERMINAL: { [string]: string } = {
 	ANTIGRAVITY_AGENT = "",
 }
 
-local function normalize(text: string): string
-	local n = (string.gsub(text, "\r\n", "\n"))
-	n = (string.gsub(n, "\r", "\n"))
-	if n ~= "" and string.sub(n, -1) ~= "\n" then
-		n ..= "\n"
-	end
-	return n
-end
-
-local function bodyOf(text: string, heading: string): string
-	local lines: { string } = {}
-	for line in string.gmatch(text .. "\n", "(.-)\n") do
-		table.insert(lines, line)
-	end
-	if #lines > 0 and lines[#lines] == "" then
-		table.remove(lines)
-	end
-	local start: number? = nil
-	for i, line in lines do
-		if line == "## " .. heading then
-			start = i
-			break
-		end
-	end
-	if not start then
-		return ""
-	end
-	local acc: { string } = {}
-	for i = start + 1, #lines do
-		if string.sub(lines[i], 1, 3) == "## " then
-			break
-		end
-		table.insert(acc, lines[i])
-	end
-	return table.concat(acc, "\n")
-end
-
 -- Mirrors contract.hash(contract.build(docText, CHECK, { ["hold.spec.luau"] = SPEC })) without requiring @znile.
 local function contractHash(docText: string): string
-	local normDoc = normalize(docText)
-	local chunks: { string } = {}
-	for _, h in { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" } do
-		table.insert(chunks, `## {h}\n{bodyOf(normDoc, h)}`)
+	local hash, err = sealcore.contractHash(docText, CHECK, { ["hold.spec.luau"] = SPEC })
+	if not hash then
+		error(err or "contractHash failed")
 	end
-	local design = normalize(table.concat(chunks, "\n"))
-	local check = normalize(CHECK)
-	local spec = normalize(SPEC)
-	local blob = table.concat({
-		`design\n{#design}\n{design}`,
-		`check.sh\n{#check}\n{check}`,
-		`hold.spec.luau\n{#spec}\n{spec}`,
-	}, "\n")
-	return serde.hash("sha256", blob)
+	return hash
 end
 
-local function doc(design: string, ready: boolean?): string
+local function doc(solution: string, ready: boolean?): string
 	return `---\nid: {ID}\ntype: chore\ntitle: Hold\nslug: {SLUG}\nraft: \ndepends_on: []\nemergent: false\ndesign: {if ready
 			== false
 		then "draft"
-		else "ready"}\ncreated: 2026-11-10\nstatus: preparing-quiet-copper-falcon\n---\n\n# {ID}\n\n## Problem\nThe gate cannot see an approval.\n\n## Solution\nRecord a hash.\n\n## Design\n{design}\n\n## Acceptance criteria\n- AC1: The hash is checked.\n\n## Test plan\nSpecs cover the gates.\n`
+		else "ready"}\ncreated: 2026-11-10\nstatus: preparing-quiet-copper-falcon\n---\n\n# {ID}\n\n## Problem\nThe gate cannot see an approval.\n\n## Solution\n{solution}\n\n## Design\nHash the contract.\n\n## Acceptance criteria\n- AC1: The hash is checked.\n\n## Test plan\nSpecs cover the gates.\n`
 end
 
 local function page(text: string): string

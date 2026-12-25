@@ -1,0 +1,1 @@
+- questions.md Q1 (erred host): one-off: znlive daemon was running inside a nested macOS sandbox after a sibling landing rebuilt it, blocking tests/run's macOS jail; restarted outside the sandbox with can_sandbox=true

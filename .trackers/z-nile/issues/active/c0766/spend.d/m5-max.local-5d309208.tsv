@@ -1,0 +1,48 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 04:54	14 specs	0	0	test			79.200	4.547		79.200	tokens,ai
+2026-12-25 04:56	1 spec	0	0	test			17.323	4.262		17.323	tokens,ai
+2026-12-25 04:57	14 specs	0	0	test			60.915	3.255		60.915	tokens,ai
+2026-12-25 04:58	c0766: narrow approval contract tests	686	834	build							tokens,wall,cpu,ai
+2026-12-25 04:59	14 specs	0	0	test			61.220	2.750		61.220	tokens,ai
+2026-12-25 05:00	static	0	0	test			61.612	26.744		61.612	tokens,ai
+2026-12-25 05:00	c0766: fix strict Luau nil assignment in sealcore	10	2	build							tokens,wall,cpu,ai
+2026-12-25 05:02	14 specs	0	0	test			55.436	2.542		55.436	tokens,ai
+2026-12-25 05:05	static	0	0	test			85.038	17.195		85.038	tokens,ai
+2026-12-25 05:05	1 spec	0	0	test			8.734	4.786		8.734	tokens,ai
+2026-12-25 05:07	12 specs	0	0	test			131.300	4.414		131.300	tokens,ai
+2026-12-25 05:10	static	0	0	test			129.549	14.760		129.549	tokens,ai
+2026-12-25 05:11	1 spec	0	0	test			9.834	6.213		9.834	tokens,ai
+2026-12-25 05:11	12 specs	0	0	test			4.856	2.471		4.856	tokens,ai
+2026-12-25 05:11	1 spec	0	0	test			5.225	2.641		5.225	tokens,ai
+2026-12-25 05:19	static	0	0	test			156.762	15.742		156.762	tokens,ai
+2026-12-25 05:24	static	0	0	test			232.941	16.909		232.941	tokens,ai
+2026-12-25 05:31	static	0	0	test			345.476	15.815		345.476	tokens,ai
+2026-12-25 05:35	static	0	0	test			164.799	13.629		164.799	tokens,ai
+2026-12-25 05:35	1 spec	0	0	test			3.840	2.881		3.840	tokens,ai
+2026-12-25 05:36	12 specs	0	0	test			58.490	2.703		58.490	tokens,ai
+2026-12-25 05:31	1 run	0	0	other			7.705	6.796			tokens,ai
+2026-12-25 05:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 05:40	affected	0	0	test			202.565	23.075		202.565	tokens,ai
+2026-12-25 05:43	14 specs	0	0	test			19.571	4.881		19.571	tokens,ai
+2026-12-25 05:51	14 specs	0	0	test			63.619	2.799		63.619	tokens,ai
+2026-12-25 05:53	static	0	0	test			68.003	20.255		68.003	tokens,ai
+2026-12-25 05:53	1 spec	0	0	test			3.274	2.471		3.274	tokens,ai
+2026-12-25 05:55	12 specs	0	0	test			164.337	3.542		164.337	tokens,ai
+2026-12-25 05:57	static	0	0	test			65.309	11.994		65.309	tokens,ai
+2026-12-25 05:57	1 spec	0	0	test			0.736	0.960		0.736	tokens,ai
+2026-12-25 05:58	12 specs	0	0	test			51.921	3.787		51.921	tokens,ai
+2026-12-25 05:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 06:01	R0477: final verification log and Q1 harvest	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 06:02	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 06:03	R0477: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 06:08	affected	0	0	test			82.973	16.325		82.973	tokens,ai
+2026-12-25 06:11	R0477: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 06:13	R0477: reword Level prose in final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 06:20	affected	0	0	test			241.118	19.464		241.118	tokens,ai
+2026-12-25 06:23	affected	0	0	test			125.775	24.001		125.775	tokens,ai
+2026-12-25 06:24	c0766: clear ambient ZN_BIND_* in cli-parity runZn	3	2	build							tokens,wall,cpu,ai
+2026-12-25 06:27	14 specs	0	0	test			142.911	6.038		142.911	tokens,ai
+2026-12-25 06:29	static	0	0	test			101.264	15.449		101.264	tokens,ai
+2026-12-25 06:30	1 spec	0	0	test			7.728	5.053		7.728	tokens,ai
+2026-12-25 06:32	12 specs	0	0	test			163.216	6.190		163.216	tokens,ai
+2026-12-25 06:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

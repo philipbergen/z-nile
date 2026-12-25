@@ -1389,6 +1389,39 @@ func portKzoneStderr(name, got string) (string, error) {
 	return out.String(), nil
 }
 
+var (
+	portContractCases = map[string]bool{
+		"approve/apply":               true,
+		"approve/publish":             true,
+		"approve/records":             true,
+		"dispatch/chain-ready":        true,
+		"dispatch/flushes-a-run-row":  true,
+		"dispatch/other-review-modes": true,
+		"dispatch/rafting-gate":       true,
+		"work/takes-a-ready-raft":     true,
+	}
+	portContractDigestRe = regexp.MustCompile(`contract ([0-9a-f]{12})`)
+)
+
+// portContractDigest masks the 12-hex contract digest token in the 8 approval-bearing golden cases
+// so they stay stable across contract heading layout changes (c0766 / f0704).
+func portContractDigest(name, got string) (string, error) {
+	if !portContractCases[name] {
+		return got, nil
+	}
+	matches := portContractDigestRe.FindAllStringSubmatch(got, -1)
+	if len(matches) == 0 {
+		return "", fmt.Errorf("%s: expected at least one 'contract <12-hex>' digest in record", name)
+	}
+	first := matches[0][1]
+	for _, m := range matches[1:] {
+		if m[1] != first {
+			return "", fmt.Errorf("%s: mismatched contract digests in record: %s vs %s", name, first, m[1])
+		}
+	}
+	return portContractDigestRe.ReplaceAllString(got, "contract <CONTRACT12>"), nil
+}
+
 // goldenName is the file of a case's golden.
 func goldenName(name string) string { return "golden-" + strings.ReplaceAll(name, "/", "__") + ".txt" }
 
@@ -1429,6 +1462,9 @@ func TestPortGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got, err = portKzoneStderr(c.name, got); err != nil {
+				t.Fatal(err)
+			}
+			if got, err = portContractDigest(c.name, got); err != nil {
 				t.Fatal(err)
 			}
 			if log, err := os.ReadFile(f.base + "/fallback.log"); err == nil {
