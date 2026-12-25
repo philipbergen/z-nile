@@ -9,14 +9,16 @@ A="$HERE/acceptance"
 FENCE="$PWD/lib/fence.sh"
 
 gotest() {
-  local ac=$1 file=$2 want=$3 log rc unformatted
+  local ac=$1 file=$2 want=$3 name log rc unformatted
+  name="${want#^}"
+  name="${name%\$}"
   unformatted=$(gofmt -l "$A") || return 1
   [[ -z $unformatted ]] || { echo "gofmt: $unformatted"; return 1; }
   [[ -z $(find "$A" -name '*.luau') ]] || { echo "d0768 acceptance must hold no .luau files"; return 1; }
   log=$(mktemp "${TMPDIR:-/tmp}/d0768-ac${ac}.XXXXXX") || return 1
   (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off D0768_TOP="$ZN_ROOT" pickman_signal_jail -- go test -count=1 -v -timeout 300s -run "$want" "$A/$file") >"$log" 2>&1
   rc=$?
-  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${want#^}" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
+  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${name}( |\$)" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
     tail -n 80 "$log"
     rm -f "$log"
     return 1
