@@ -235,6 +235,7 @@ z-nile/go/internal/cmd/done/partial_review_test.go
 z-nile/go/internal/cmd/done/prsync.go
 z-nile/go/internal/cmd/done/prsync_test.go
 z-nile/go/internal/cmd/done/train.go
+z-nile/go/internal/cmd/dream/artifact.go
 z-nile/go/internal/cmd/dream/audit_test.go
 z-nile/go/internal/cmd/dream/dream.go
 z-nile/go/internal/cmd/dream/eval.go
@@ -561,6 +562,7 @@ z-nile/go/internal/dispatch/report.go
 z-nile/go/internal/dispatch/steps.go
 z-nile/go/internal/dispatch/writejail.go
 z-nile/go/internal/dispatch/writejail_test.go
+z-nile/go/internal/dream/artifact.go
 z-nile/go/internal/dream/audit.go
 z-nile/go/internal/dream/dream.go
 z-nile/go/internal/dream/dream_test.go

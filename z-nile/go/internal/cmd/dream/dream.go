@@ -4,6 +4,8 @@ package dream
 import (
 	"context"
 	"fmt"
+	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -32,6 +34,7 @@ type run struct {
 	ctx            context.Context
 	root           string
 	environ        []string
+	stderr         io.Writer
 	rev, revName   string
 	tree, dirs     map[string]bool
 	homes          []string
@@ -52,6 +55,12 @@ type run struct {
 	nPairs         int
 	nEval          int
 	seedMissed     bool
+	auditRan       bool
+	auditModel     string
+	auditTokens    int64
+	auditWall      *float64
+	auditCPU       *float64
+	auditCostUSD   float64
 	renames        []rename
 	roundAdds      map[string][]roundAdd
 	treeAt         map[string]map[string]bool
@@ -108,6 +117,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string, knownCommands []
 	r := &run{
 		ctx:     ctx,
 		environ: e.Environ,
+		stderr:  e.Stderr,
 		days:    days,
 		known:   kn,
 		driveFn: modelstep.Drive,
@@ -136,7 +146,8 @@ func Run(ctx context.Context, env guardutil.Env, args []string, knownCommands []
 		return 1
 	}
 	r.rev = strings.TrimSpace(sha)
-	report := r.report(cliName)
+	wallStart := time.Now()
+	report, gitReport := r.report(cliName)
 	date := r.now.Format("2006-01-02")
 	p := filepath.Join(r.root, ".cache", "dream", date+".md")
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -147,6 +158,35 @@ func Run(ctx context.Context, env guardutil.Env, args []string, knownCommands []
 		fmt.Fprintln(e.Stderr, "dream: "+err.Error())
 		return 1
 	}
+	wallSec := time.Since(wallStart).Seconds()
+	if wallSec < 0 {
+		wallSec = 0
+	}
+	metrics := rules.RunMetrics{
+		When:    r.now.UTC().Format(time.RFC3339),
+		Subject: fmt.Sprintf("dream %s (%s)", date, since),
+		Minutes: math.Round((wallSec/60.0)*10) / 10,
+		Records: 1,
+		Wall:    &wallSec,
+	}
+	if r.auditRan {
+		metrics.Model = r.auditModel
+		if r.auditTokens > 0 {
+			tok := r.auditTokens
+			metrics.Tokens = &tok
+		}
+		metrics.AI = r.auditWall
+		metrics.CPU = r.auditCPU
+		if r.auditCostUSD > 0 {
+			cost := r.auditCostUSD
+			metrics.CostUSD = &cost
+		}
+	}
+	shortSHA, err := r.commitArtifact(date, since, gitReport, metrics)
+	if err != nil {
+		fmt.Fprintln(e.Stderr, "dream: "+err.Error())
+		return 1
+	}
 	for _, l := range r.notRead {
 		fmt.Fprintln(e.Stderr, "dream: "+l)
 	}
@@ -154,8 +194,8 @@ func Run(ctx context.Context, env guardutil.Env, args []string, knownCommands []
 	if r.seedMissed {
 		seedSuffix = ", Seed: missed"
 	}
-	fmt.Fprintf(e.Stdout, "dream: wrote .cache/dream/%s.md (%d lesson, %d taste, %d dead, %d pairs, %d eval%s)\n",
-		date, r.nLesson, r.nTaste, r.nDead, r.nPairs, r.nEval, seedSuffix)
+	fmt.Fprintf(e.Stdout, "dream: wrote .cache/dream/%s.md and committed dream-log:%s (%d lesson, %d taste, %d dead, %d pairs, %d eval%s)\n",
+		date, shortSHA, r.nLesson, r.nTaste, r.nDead, r.nPairs, r.nEval, seedSuffix)
 	return 0
 }
 
@@ -278,7 +318,7 @@ func (r *run) landings() map[string]landing {
 
 type item struct{ id, dir string }
 
-func (r *run) report(cliName string) string {
+func (r *run) report(cliName string) (localReport, gitReport string) {
 	r.loadTree()
 	reg, err := projects.AtEnv(r.ctx, r.root, r.environ, r.rev)
 	if err != nil {
@@ -409,38 +449,47 @@ func (r *run) report(cliName string) string {
 			}
 		}
 	}
-	b.WriteString("\n## Taste candidates\n")
+	var localTaste, gitTaste strings.Builder
+	localTaste.WriteString("\n## Taste candidates\n")
+	gitTaste.WriteString("\n## Taste candidates\n")
 	for _, msg := range r.tasteNotRead {
-		b.WriteString("Taste candidates not read: " + msg + "\n")
+		localTaste.WriteString("Taste candidates not read: " + msg + "\n")
+		gitTaste.WriteString("Taste candidates not read: " + msg + "\n")
 	}
 	if len(taste) == 0 {
 		if len(r.tasteNotRead) == 0 {
-			b.WriteString("none\n")
+			localTaste.WriteString("none\n")
+			gitTaste.WriteString("none\n")
 		}
 	}
-	for _, t := range taste {
-		b.WriteString(t.Line() + "\n")
+	redactedTaste := rules.RedactTasteCandidates(taste)
+	for i, t := range taste {
+		localTaste.WriteString(t.Line() + "\n")
+		gitTaste.WriteString(redactedTaste[i] + "\n")
 	}
-	b.WriteString("\n## Doc audit\n### Dead references\n")
+	var tail strings.Builder
+	tail.WriteString("\n## Doc audit\n### Dead references\n")
 	if len(dead) == 0 {
-		b.WriteString("none\n")
+		tail.WriteString("none\n")
 	}
 	for _, d := range dead {
 		switch d.Kind {
 		case "command":
 			w := strings.Fields(strings.TrimPrefix(d.Span, "./"))[1]
-			fmt.Fprintf(&b, "- `%s:%d` command `%s`: zn has no `%s`\n", d.Doc, d.Line, d.Span, w)
+			fmt.Fprintf(&tail, "- `%s:%d` command `%s`: zn has no `%s`\n", d.Doc, d.Line, d.Span, w)
 		case "may":
-			fmt.Fprintf(&b, "- `%s:%d` path `%s` may not exist yet (z-nile's Go source names it)\n", d.Doc, d.Line, d.Span)
+			fmt.Fprintf(&tail, "- `%s:%d` path `%s` may not exist yet (z-nile's Go source names it)\n", d.Doc, d.Line, d.Span)
 		default:
-			fmt.Fprintf(&b, "- `%s:%d` path `%s` does not exist\n", d.Doc, d.Line, d.Span)
+			fmt.Fprintf(&tail, "- `%s:%d` path `%s` does not exist\n", d.Doc, d.Line, d.Span)
 		}
 	}
-	b.WriteString("### Contradictions\n")
-	b.WriteString(r.audit(cliName, docs))
-	b.WriteString("\n## Eval cases\n")
-	b.WriteString(r.evalCases(done, lands, blobs))
-	return b.String()
+	tail.WriteString("### Contradictions\n")
+	tail.WriteString(r.audit(cliName, docs))
+	tail.WriteString("\n## Eval cases\n")
+	tail.WriteString(r.evalCases(done, lands, blobs))
+	prefix := b.String()
+	suffix := tail.String()
+	return prefix + localTaste.String() + suffix, prefix + gitTaste.String() + suffix
 }
 
 var issuesRe = regexp.MustCompile(`(?m)^issues:\s*\[([^\]]*)\]`)
@@ -911,6 +960,33 @@ func (r *run) audit(cliName string, docs []string) string {
 		Env:      childEnv,
 		Guard:    guardFn,
 	})
+	r.auditRan = true
+	r.auditModel = modelstep.SpecID(modelstep.ModelSpec{
+		CLI:     spec.CLI,
+		Runtime: spec.Runtime,
+		Model:   spec.Model,
+		Effort:  spec.Effort,
+	})
+	var totalWall, totalCPU float64
+	hasWall, hasCPU := false, false
+	for _, a := range driven.Attempts {
+		r.auditTokens += int64(a.Tokens)
+		r.auditCostUSD += a.CostUSD
+		if a.Wall != nil {
+			totalWall += *a.Wall
+			hasWall = true
+		}
+		if a.CPU != nil {
+			totalCPU += *a.CPU
+			hasCPU = true
+		}
+	}
+	if hasWall {
+		r.auditWall = &totalWall
+	}
+	if hasCPU {
+		r.auditCPU = &totalCPU
+	}
 	if auditCtx.Err() != nil {
 		return skip("the model step timed out")
 	}
