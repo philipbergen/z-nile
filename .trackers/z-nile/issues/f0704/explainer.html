@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="944632f95f525c18a616028867fa279486c09568aa8eb45bc285dfb3bfb494f2">
+<title>f0704: Re-approval only when a PR's intent or shape changes</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+    --info-bg: #e7f0fb;
+    --info-fg: #1d4ed8;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  p.lead { color: var(--text-2); margin-top: 0; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.88em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  ul.mods { columns: 1; padding-left: 1.2rem; }
+  ul.mods li { margin: 0.28rem 0; }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .choice h3 { margin: 0 0 0.35rem; font-size: 1rem; color: var(--text); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .pros li::marker { color: var(--ok-fg); }
+  .cons li::marker { color: var(--warn-fg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0704: Re-approval only when a PR's intent or shape changes</h1>
+  <p class="lead">Remove <code>Design</code> and <code>Test plan</code> prose from the approval hash so rewording them keeps an approval valid, while preserving display parsing, fenced-heading checks, and <code>rework --stage design</code> resolution.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Today, approval hashes five document sections (<code>Problem</code>, <code>Solution</code>, <code>Design</code>, <code>Acceptance criteria</code>, and <code>Test plan</code>) alongside <code>check.sh</code>, acceptance specs, risk, and <code>guesses.md</code>. Any wording tweak in <code>Design</code> or <code>Test plan</code> breaks approval and forces the owner to re-approve unchanged intent.</p>
+  <p>This change shrinks the approval hash to the three intent-and-contract sections: <code>Problem</code>, <code>Solution</code>, and <code>Acceptance criteria</code> (plus <code>check.sh</code>, acceptance specs, risk, and <code>guesses.md</code>). There is no legacy 5-section approval fallback (owner ruling Q2-2). Meanwhile, <code>DisplayHeads()</code> keeps all five displayed sections for UI rendering, fenced-heading detection, and <code>rework --stage design</code> so editing only <code>## Design</code> still closes a design rework instead of deadlocking it.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 190">
+    <rect x="24" y="28" width="210" height="134" rx="8" fill="#fff6dc" stroke="#7a5a18" stroke-width="1.5"/>
+    <text x="129" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="#7a5a18">5 Hashed Sections</text>
+    <text x="129" y="76" text-anchor="middle" font-size="12" fill="#2c2723">Problem, Solution,</text>
+    <text x="129" y="96" text-anchor="middle" font-size="12" fill="#2c2723">Acceptance criteria,</text>
+    <text x="129" y="118" text-anchor="middle" font-size="12" font-weight="600" fill="#7a5a18">Design, Test plan</text>
+    <text x="129" y="142" text-anchor="middle" font-size="11" fill="#6e655a">(ContractHeads)</text>
+
+    <line x1="234" y1="95" x2="300" y2="95" stroke="#6e655a" stroke-width="2"/>
+    <polygon points="300,90 310,95 300,100" fill="#6e655a"/>
+
+    <rect x="312" y="42" width="160" height="106" rx="8" fill="#f1efe9" stroke="#6e655a" stroke-width="1.5"/>
+    <text x="392" y="74" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">One Hash For All</text>
+    <text x="392" y="98" text-anchor="middle" font-size="11" fill="#6e655a">approval.md</text>
+    <text x="392" y="115" text-anchor="middle" font-size="11" fill="#6e655a">FencedEnds</text>
+    <text x="392" y="132" text-anchor="middle" font-size="11" fill="#6e655a">rework --stage design</text>
+
+    <line x1="472" y1="95" x2="520" y2="95" stroke="#7a5a18" stroke-width="2"/>
+    <polygon points="520,90 530,95 520,100" fill="#7a5a18"/>
+
+    <rect x="532" y="54" width="164" height="82" rx="8" fill="#fff6dc" stroke="#7a5a18" stroke-width="1.5"/>
+    <text x="614" y="84" text-anchor="middle" font-size="12" font-weight="600" fill="#7a5a18">Design prose edit</text>
+    <text x="614" y="106" text-anchor="middle" font-size="12" fill="#2c2723">breaks approval;</text>
+    <text x="614" y="123" text-anchor="middle" font-size="11" fill="#6e655a">must re-approve</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul class="mods">
+    <li><code>z-nile/go/internal/trackerfmt/contract.go</code>: shrink <code>contractHeads</code> to 3 sections, add <code>displayHeads</code> / <code>DisplayHeads()</code>, extract <code>buildContract</code>, add <code>BuildDesignReworkContract</code> (5 sections), update doc comment.</li>
+    <li><code>z-nile/go/internal/trackerfmt/sections.go</code>: switch <code>FencedEnds</code> to <code>DisplayHeads()</code> and update section doc comments.</li>
+    <li><code>z-nile/go/internal/trackerfmt/rework.go</code>: accept <code>designHash</code> for <code>stage == "design"</code> in <code>EntryOpen</code> and <code>EvalReworkState</code>.</li>
+    <li><code>z-nile/go/internal/cmd/query/guesses.go</code>: update <code>ContractHeads()</code> comment and re-export <code>DisplayHeads()</code> and <code>BuildDesignReworkContract(...)</code>.</li>
+    <li><code>z-nile/go/internal/cmd/query/guesses_test.go</code>: test that <code>Design</code>/<code>Test plan</code> edits preserve <code>BuildContract</code> while changing <code>BuildDesignReworkContract</code>.</li>
+    <li><code>z-nile/go/internal/cmd/query/raftplan.go</code>: pass <code>designHash</code>/<code>hasDesignHash</code> (<code>"", false</code>) to <code>trackerfmt.EntryOpen</code>.</li>
+    <li><code>z-nile/go/internal/cmd/livefacts/sections.go</code>: update doc comments to "five displayed sections".</li>
+    <li><code>z-nile/go/internal/cmd/rework/rework.go</code>: record 5-section hash in <code>rework.md</code> for <code>stage == "design"</code> while keeping <code>ownerApply</code> (lines 396, 511-517) validating against the 3-section <code>TreeParts</code> hash.</li>
+    <li><code>z-nile/go/internal/cmd/stateutil/sendback.go</code>: add <code>TreeDesignReworkParts</code>, update <code>ResealRework</code> to separate old/new contract and design hash pairs with independent per-stage checks, pass <code>"", false</code> in <code>IdeaRecaptured</code>, and thread <code>designHash</code> through rework wrappers.</li>
+    <li><code>z-nile/go/internal/cmd/stateutil/stackhold.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code>.</li>
+    <li><code>z-nile/go/internal/cmd/stateutil/stateutil_test.go</code>: add unit coverage for <code>designHash</code> vs <code>contractHash</code> rework evaluation.</li>
+    <li><code>z-nile/go/internal/cmd/idutil/ids.go</code>: forward the 5-arg <code>ResealRework</code> signature.</li>
+    <li><code>z-nile/go/internal/cmd/idutil/idutil_test.go</code>: update <code>ResealRework</code> tests for mixed-stage and Design-only ID rewrites.</li>
+    <li><code>z-nile/go/internal/cmd/idutil/keeprecords.go</code>: capture both pre-rewrite hashes before <code>rewrite()</code> and reseal <code>idea</code> entries with the 3-section hash and <code>design</code> entries with the 5-section hash.</li>
+    <li><code>z-nile/go/internal/cmd/approve/apply.go</code>: compare <code>e.Rejected == s.now.copy.DesignHash</code> for <code>stage == "design"</code> in <code>continuing()</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/batch.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code>, retaining <code>files, promoted</code> in <code>preparePendingItem</code> to compute it on <code>origin/main</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/gather.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/place.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code> (and document <code>own(main, w)</code> behavior).</li>
+    <li><code>z-nile/go/internal/cmd/approve/plumbing.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code>, retaining <code>files, promoted</code> in <code>publishPending</code> to compute it on <code>origin/main</code>.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/guesscheck.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code>.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/readycheck.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code>.</li>
+    <li><code>z-nile/go/internal/cmd/dispatch/finish.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code>.</li>
+    <li><code>z-nile/go/internal/cmd/status/status.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code>.</li>
+    <li><code>z-nile/go/internal/cmd/work/workread.go</code>: pass <code>designHash</code> to <code>EvalReworkState</code> (and <code>"", true</code> at line 1116 for code-only rework detection).</li>
+    <li><code>z-nile/go/internal/trackerindex/types.go</code>: add <code>DesignReworkHash</code> alongside <code>ApprovalHash</code>.</li>
+    <li><code>z-nile/go/internal/trackerindex/index.go</code>: compute <code>DesignReworkHash</code> and pass it to <code>EvalReworkState</code>.</li>
+    <li><code>z-nile/tests/tooling/stack-land.spec.luau</code>: change line 89 from <code>## Design</code> to <code>## Solution</code> so the drift check stays valid.</li>
+    <li><code>z-nile/tests/lib/sealcore.luau</code>: update <code>CONTRACT_HEADS</code> to the 3 hashed sections (preserving <code>c0766</code>'s exported <code>contractHash</code> and <code>approvalRecord</code>).</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>: update the <code>| approve |</code> row to list the 3 hashed sections.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210">
+    <rect x="24" y="24" width="218" height="72" rx="8" fill="#d9f6e2" stroke="#1a7f37" stroke-width="1.5"/>
+    <text x="133" y="48" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">3 Contract Sections</text>
+    <text x="133" y="69" text-anchor="middle" font-size="11.5" fill="#2c2723">Problem, Solution, Acceptance criteria</text>
+    <text x="133" y="86" text-anchor="middle" font-size="10.5" fill="#6e655a">(ContractHeads — no legacy fallback)</text>
+
+    <rect x="24" y="114" width="218" height="72" rx="8" fill="#e7f0fb" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="133" y="138" text-anchor="middle" font-size="13" font-weight="600" fill="#1d4ed8">5 Displayed Sections</text>
+    <text x="133" y="159" text-anchor="middle" font-size="11.5" fill="#2c2723">+ Design, Test plan</text>
+    <text x="133" y="176" text-anchor="middle" font-size="10.5" fill="#6e655a">(DisplayHeads)</text>
+
+    <line x1="242" y1="60" x2="318" y2="60" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="318,55 328,60 318,65" fill="#1a7f37"/>
+    <line x1="242" y1="150" x2="318" y2="150" stroke="#1d4ed8" stroke-width="2"/>
+    <polygon points="318,145 328,150 318,155" fill="#1d4ed8"/>
+
+    <rect x="330" y="24" width="180" height="72" rx="8" fill="#ffffff" stroke="#1a7f37" stroke-width="1.5"/>
+    <text x="420" y="48" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">Approvals &amp; Explainer</text>
+    <text x="420" y="68" text-anchor="middle" font-size="11" fill="#6e655a">approval.md, explainer.html,</text>
+    <text x="420" y="84" text-anchor="middle" font-size="11" fill="#6e655a">rework --stage idea</text>
+
+    <rect x="330" y="114" width="180" height="72" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="420" y="138" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">Display &amp; Design Rework</text>
+    <text x="420" y="158" text-anchor="middle" font-size="11" fill="#6e655a">FencedEnds (Design &amp; Test plan),</text>
+    <text x="420" y="174" text-anchor="middle" font-size="11" fill="#6e655a">rework --stage design</text>
+
+    <rect x="536" y="46" width="160" height="118" rx="8" fill="#d9f6e2" stroke="#1a7f37" stroke-width="1.5"/>
+    <text x="616" y="76" text-anchor="middle" font-size="12" font-weight="600" fill="#1a7f37">Result</text>
+    <text x="616" y="99" text-anchor="middle" font-size="11" fill="#2c2723">Design/Test plan prose</text>
+    <text x="616" y="116" text-anchor="middle" font-size="11" fill="#2c2723">edits keep approval;</text>
+    <text x="616" y="136" text-anchor="middle" font-size="11" fill="#2c2723">editing ## Design still</text>
+    <text x="616" y="152" text-anchor="middle" font-size="11" fill="#2c2723">closes design rework.</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Pure 3-section approval cutover with zero legacy fallback (Q2-2)</h3>
+    <ul class="pros">
+      <li>One clear approval rule everywhere with minimal branching and no hidden compatibility trap.</li>
+      <li>Matches the owner's ruling ("always pure, don't leave traps behind").</li>
+    </ul>
+    <ul class="cons">
+      <li>All 53 non-done <code>approval.md</code> files (3 active: <code>c0188</code>, <code>c0570</code>, <code>f0482</code>) require one re-approval after landing.</li>
+      <li>All 20 promoted acceptance specs and 8 <code>c0594</code> goldens must be updated by the prerequisite chore.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Prerequisite chore <code>c0766</code> (<code>R0477</code>) for the 20 promoted acceptance specs, 8 goldens, and <code>porttest</code> twins (Q1 Option 1)</h3>
+    <ul class="pros">
+      <li>Keeps <code>f0704</code> as a feature and obeys the promoted-spec override rule with no exceptions.</li>
+      <li>Keeps <code>main</code>, <code>watch-net</code>, and byte-identical <code>c0594</code>/<code>porttest</code> twins green before and after <code>f0704</code> lands (dynamic <code>contractHeads</code> reader and <code>&lt;CONTRACT12&gt;</code> masking).</li>
+    </ul>
+    <ul class="cons">
+      <li><code>f0704</code> depends on <code>c0766</code> (<code>R0477</code>, already <code>design: ready</code> and active on <code>origin/main</code>) landing first, and must not edit <code>porttest</code> directly.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Keep <code>DisplayHeads()</code> separate from <code>ContractHeads()</code> for <code>FencedEnds</code> and <code>rework --stage design</code></h3>
+    <ul class="pros">
+      <li>Prevents deadlocking <code>./zn rework --stage design</code> when a rework edits only <code>## Design</code> or <code>## Test plan</code>, while keeping no-op restores refused.</li>
+      <li>Preserves fenced-heading detection inside both <code>## Design</code> and <code>## Test plan</code> in <code>approvals.json</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Threads <code>designHash</code> through <code>EntryOpen</code>, <code>EvalReworkState</code>, and all rework callers across the Go packages listed above.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
