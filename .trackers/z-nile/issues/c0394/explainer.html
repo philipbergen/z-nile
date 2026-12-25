@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="397182022aa6f1bb18f7e4b4f39d9b84283dedea55ef1dbc4d55bcfcfafbe2c7">
+<title>c0394: Findings stay in their raft</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .sub { color: var(--text-2); margin-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0394: Findings stay in their raft</h1>
+  <p class="sub">Modernized onto the post-<code>c0524</code> Go codebase with <code>c0248</code> and <code>c0369</code> landed, <code>c0455</code> lesson staging reconciled, and <code>c0720</code> Go acceptance tests.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Review findings and incidental problems discovered while designing or delivering a raft stop spilling into the backlog as standalone tickets. Each finding takes one of four ends: fix it now if it blocks the raft; record a <code>not-worth-doing</code> lesson if it is not worth fixing; fix it in place if it takes at most 50 changed lines; or attach it as a waiting added issue inside the same raft (or bound to its preparing issue via <code>--with</code>) so the owner can approve or reject it without losing context or holding back unrelated layers below it.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="46" width="160" height="68" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="104" y="76" text-anchor="middle" font-size="13" fill="#1f2328">Raft / Prep finding</text>
+    <text x="104" y="96" text-anchor="middle" font-size="11" fill="#57606a">deferred / Follow-ups</text>
+    <line x1="184" y1="80" x2="236" y2="80" stroke="#57606a" stroke-width="2"/>
+    <polygon points="236,75 246,80 236,85" fill="#57606a"/>
+    <rect x="248" y="46" width="170" height="68" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="333" y="76" text-anchor="middle" font-size="13" fill="#2c2723">New backlog ticket</text>
+    <text x="333" y="96" text-anchor="middle" font-size="11" fill="#6e655a">or lesson-&lt;slug&gt; chore</text>
+    <line x1="418" y1="80" x2="466" y2="80" stroke="#57606a" stroke-width="2"/>
+    <polygon points="466,75 476,80 466,85" fill="#57606a"/>
+    <rect x="478" y="46" width="140" height="68" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="548" y="76" text-anchor="middle" font-size="13" fill="#2c2723">Grows backlog</text>
+    <text x="548" y="96" text-anchor="middle" font-size="11" fill="#6e655a">~2.5 opened per closed</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/added</code>: new pure package defining <code>Fact</code>, <code>Problem</code>, <code>IsWaiting</code>, <code>Place</code>, and <code>Blocker</code>.</li>
+    <li><code>z-nile/go/internal/cmd/reject</code>: new human-terminal-only command removing a waiting issue with a <code>not-worth-doing</code> lesson in one published commit.</li>
+    <li><code>z-nile/go/internal/cmd/newcmd</code>: adds <code>--wait</code>, <code>--found</code>, <code>--before</code>, and <code>--with</code> flags.</li>
+    <li><code>z-nile/go/internal/cmd/done</code>: defaults <code>--through</code> to the member below the first waiting one, refuses waiting fronts and explicit <code>--through</code> past blockers, and warns once on legacy <code>deferred</code> answers.</li>
+    <li><code>z-nile/go/internal/cmd/start</code>, <code>z-nile/go/internal/cmd/finish</code>, <code>z-nile/go/internal/cmd/restack</code>, <code>z-nile/go/internal/cmd/stop</code>, <code>z-nile/go/internal/cmd/worktree</code>, <code>z-nile/go/internal/cmd/stack</code>, <code>z-nile/go/internal/cmd/commit</code>, <code>z-nile/go/internal/cmd/trace</code>, <code>z-nile/go/internal/cmd/dispatch</code>, <code>z-nile/go/internal/cmd/approve</code>: decouple layer branch numbers from execution order through <code>guardutil.LayerBelow</code> and <code>guardutil.TopLayer</code>.</li>
+    <li><code>z-nile/go/internal/cmd/work</code>, <code>z-nile/go/internal/cmd/query</code>, <code>z-nile/go/internal/cmd/board</code>: emit <code>wait</code> action, display <code>waits (&lt;found&gt;)</code>, expose <code>Waiting</code> and <code>Found</code> JSON fields, and group <code>with:</code> issues together in <code>raft-plan</code>.</li>
+    <li><code>z-nile/go/internal/cmd/status</code>, <code>z-nile/go/internal/cmd/audit</code>, <code>z-nile/go/internal/cmd/fold</code>, <code>z-nile/go/internal/cmd/unfold</code>, <code>z-nile/go/internal/cmd/recombine</code>, <code>z-nile/go/internal/cmd/ready</code>: support active <code>waits:</code> issues, <code>idea: finding</code>, bound-issue moves, and approval skipping for waiting members.</li>
+    <li><code>z-nile/go/internal/cmd/idea</code>: add <code>project</code> argument to <code>ChallengePrompt</code> for the z-nile first-incident rule.</li>
+    <li><code>z-nile/go/internal/cmd/lessons</code>: accept <code>tags: [not-worth-doing]</code> lessons under <code>c0455</code> staging.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil</code>, <code>z-nile/go/internal/cmd/guardutil</code>, <code>z-nile/go/internal/completion</code>, <code>z-nile/go/internal/trackerfmt</code>: order/below/top helpers and <code>dropped</code> / <code>added</code> / legacy <code>deferred</code> review answer checks.</li>
+    <li><code>z-nile/go/cmd/zn</code>: register <code>reject</code> and update usage text.</li>
+    <li><code>z-nile/skills</code>, <code>AGENTS.md</code>, <code>z-nile/README.md</code>: replace <code>## Emergent issues</code> with <code>## Findings</code>, update <code>## Lessons</code> to <code>**Every lead**</code>, update <code>zz-execute</code> report/PR lines, and state the z-nile ticket rule in <code>z-idea</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0038/deferred.spec.luau</code>: keep legacy <code>deferred</code> checks aligned with the legacy notice.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="42" width="130" height="76" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="85" y="72" text-anchor="middle" font-size="13" fill="#1f2328">Finding</text>
+    <text x="85" y="92" text-anchor="middle" font-size="11" fill="#57606a">raft or prep</text>
+    <line x1="150" y1="60" x2="195" y2="35" stroke="#1a7f37" stroke-width="1.5"/>
+    <line x1="150" y1="80" x2="195" y2="80" stroke="#1a7f37" stroke-width="1.5"/>
+    <line x1="150" y1="100" x2="195" y2="125" stroke="#7a5a18" stroke-width="1.5"/>
+    <rect x="198" y="14" width="190" height="36" rx="6" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="293" y="37" text-anchor="middle" font-size="12" fill="#1a7f37">Block / &lt;=50 lines: fix in raft</text>
+    <rect x="198" y="62" width="190" height="36" rx="6" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="293" y="85" text-anchor="middle" font-size="12" fill="#1a7f37">Not worth doing: lesson tag</text>
+    <rect x="198" y="110" width="190" height="36" rx="6" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="293" y="133" text-anchor="middle" font-size="12" fill="#7a5a18">Larger: --wait / --with member</text>
+    <line x1="388" y1="128" x2="430" y2="128" stroke="#7a5a18" stroke-width="2"/>
+    <polygon points="430,123 440,128 430,133" fill="#7a5a18"/>
+    <rect x="442" y="96" width="176" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="530" y="120" text-anchor="middle" font-size="12" fill="#1a7f37">Approve or Reject</text>
+    <text x="530" y="138" text-anchor="middle" font-size="11" fill="#2c2723">layers below land via --through</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1 (G1): Reconcile <code>c0455</code> lesson staging with <code>not-worth-doing</code> lessons</h3>
+    <ul class="pros">
+      <li>Honors both <code>c0394</code>'s captured requirement to record don't-worry lessons immediately and <code>c0455</code>'s staging cap for ordinary mistakes.</li>
+      <li>Avoids reopening <code>legacy-lessons.txt</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one explicit tag check in <code>z-nile/go/internal/cmd/lessons/lessons.go</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2 (G2): Raise <code>risk: risky</code> and <code>approval: pre-code</code></h3>
+    <ul class="pros">
+      <li>Ensures a clean adversarial design review covers the cross-cutting Go lifecycle changes before implementation begins.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires pre-code approval and design review round 3 before ready.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3 (G3): Add <code>Waiting</code> and <code>Found</code> JSON fields to <code>board.Issue</code> only</h3>
+    <ul class="pros">
+      <li>Delivers AC3's board visibility contract cleanly without expanding scope into <code>z-nile/app/</code> UI redesign.</li>
+    </ul>
+    <ul class="cons">
+      <li>Live SPA rendering of the badge can follow separately when needed.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>

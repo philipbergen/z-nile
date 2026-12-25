@@ -15,3 +15,8 @@
 - design-review-001 F15 (erred z-design): z-design/restated-rules-move-together
 - design-review-002 F1 (erred z-design): z-design/new-calls-follow-the-stated-fixture
 - design-review-002 F2 (erred z-design): one-off: a decision line was glued to the bullet above it
+- design-review-003 F1 (erred zz-test, upstream z-design): zz-test/terminal-fixtures-clear-the-agent-session
+- design-review-003 F2 (erred zz-test, upstream z-design): zz-test/no-vacuous-pass
+- design-review-003 F3 (erred z-design): z-design/override-search-every-require-spelling
+- design-review-003 F4 (erred z-design): one-off: missed duplicate stack.OrderedMembers and four Go position-as-order sites during Luau-to-Go modernization
+- design-review-003 F5 (erred z-design): one-off: did not list all JudgedReview callers or define the design-review high added rule
