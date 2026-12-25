@@ -1350,6 +1350,45 @@ func portIdeaHint(name, got string) (string, error) {
 	return got[:from] + got[to:], nil
 }
 
+// portKzoneLine matches the optional macOS kernel-zone warning emitted on stderr by zn work next (d0426).
+var portKzoneLine = regexp.MustCompile(`^data\.kalloc\.1024: [0-9]+ \(warn [0-9]+, refuse [0-9]+\)$`)
+
+// portKzoneStderr strips optional well-formed data.kalloc.1024 warning lines inside stderr blocks of work/
+// golden cases (c0769). Records without such lines, stdout blocks, other stderr lines, and non-work cases
+// pass through unchanged. Any malformed data.kalloc.1024: line in a work/ stderr block returns an error.
+func portKzoneStderr(name, got string) (string, error) {
+	if !strings.HasPrefix(name, "work/") {
+		return got, nil
+	}
+	var out strings.Builder
+	out.Grow(len(got))
+	inStderr := false
+	for _, part := range strings.SplitAfter(got, "\n") {
+		if part == "" {
+			continue
+		}
+		line := strings.TrimSuffix(part, "\n")
+		switch {
+		case line == "--- stderr":
+			inStderr = true
+			out.WriteString(part)
+		case strings.HasPrefix(line, "$ zn ") || strings.HasPrefix(line, "--- "):
+			inStderr = false
+			out.WriteString(part)
+		case inStderr && strings.HasPrefix(line, "data.kalloc.1024:"):
+			if !strings.HasSuffix(part, "\n") {
+				return "", fmt.Errorf("%s: data.kalloc.1024 stderr line lacks a trailing newline: %q", name, line)
+			}
+			if !portKzoneLine.MatchString(line) {
+				return "", fmt.Errorf("%s: malformed data.kalloc.1024 stderr line: %q", name, line)
+			}
+		default:
+			out.WriteString(part)
+		}
+	}
+	return out.String(), nil
+}
+
 // goldenName is the file of a case's golden.
 func goldenName(name string) string { return "golden-" + strings.ReplaceAll(name, "/", "__") + ".txt" }
 
@@ -1387,6 +1426,9 @@ func TestPortGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got, err = portIdeaHint(c.name, got); err != nil {
+				t.Fatal(err)
+			}
+			if got, err = portKzoneStderr(c.name, got); err != nil {
 				t.Fatal(err)
 			}
 			if log, err := os.ReadFile(f.base + "/fallback.log"); err == nil {
