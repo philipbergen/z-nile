@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="5236654e551b5ed3bfb5131b0efbf8ec5a46a5ae34ac6e1dfb6605b93ac651a5">
+<title>c0772: Checkdesign pass line anchor guard</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .note { color: var(--text-2); font-size: 0.92rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0772: Checkdesign pass line anchor guard</h1>
+  <p class="note">Stops broken <code>^--- PASS: ${want#^}</code> checks before a ticket can be marked prepared, while keeping valid prefix patterns and properly stripped scripts green.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Go prints verbose test passes with a duration suffix such as <code>--- PASS: TestDemo (0.12s)</code>. When a generated <code>check.sh</code> passes a trailing-<code>$</code>-anchored pattern (<code>^TestDemo$</code>) and verifies output with <code>grep -qE -- "^--- PASS: ${want#^}" "$log"</code> without stripping <code>$</code>, the trailing anchor never matches the duration suffix. Adding a pure static check inside <code>checkdesign.Problems</code> catches that mistake during <code>zn check-design</code>, <code>zn status prepared</code>, and prep landing.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="45" width="176" height="68" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="112" y="73" text-anchor="middle" font-size="13" fill="#2c2723">check.sh runs ^TestFoo$</text>
+    <text x="112" y="94" text-anchor="middle" font-size="11" fill="#6e655a">grep "^--- PASS: ${want#^}"</text>
+    <line x1="200" y1="79" x2="236" y2="79" stroke="#7a5a18" stroke-width="2"/>
+    <polygon points="236,74 246,79 236,84" fill="#7a5a18"/>
+    <rect x="246" y="45" width="160" height="68" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="326" y="73" text-anchor="middle" font-size="13" fill="#2c2723">zn check-design</text>
+    <text x="326" y="94" text-anchor="middle" font-size="11" fill="#6e655a">exit 0 (slips past)</text>
+    <line x1="406" y1="79" x2="442" y2="79" stroke="#57606a" stroke-width="2"/>
+    <polygon points="442,74 452,79 442,84" fill="#57606a"/>
+    <rect x="452" y="45" width="164" height="68" rx="8" fill="#ffe4e1" stroke="#a6322d"/>
+    <text x="534" y="73" text-anchor="middle" font-size="13" fill="#2c2723">active/ execution</text>
+    <text x="534" y="94" text-anchor="middle" font-size="11" fill="#6e655a">fails on " (0.12s)"</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/checkdesign/checkdesign.go</code> — add pure <code>stripShellComment</code> and <code>checkPassLineAnchor</code> helpers with package-level RE2 regexes, invoked unconditionally from <code>Problems</code> after <code>checkD</code>.</li>
+    <li><code>z-nile/go/internal/cmd/checkdesign/checkdesign_test.go</code> — add parallel unit tests covering CRLF, quote-aware comment stripping, <code>${var}</code> inside <code>^Test...$</code>, all <code>%$</code>/<code>%\$</code>/<code>%%$</code>/<code>%%\$</code> strip forms, single-quoted non-strips, grep flag variants, and per-function scope resets.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="45" width="176" height="68" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="112" y="73" text-anchor="middle" font-size="13" fill="#2c2723">check.sh runs ^TestFoo$</text>
+    <text x="112" y="94" text-anchor="middle" font-size="11" fill="#6e655a">unstripped ${want#^}</text>
+    <line x1="200" y1="79" x2="236" y2="79" stroke="#7a5a18" stroke-width="2"/>
+    <polygon points="236,74 246,79 236,84" fill="#7a5a18"/>
+    <rect x="246" y="45" width="166" height="68" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="329" y="73" text-anchor="middle" font-size="13" fill="#2c2723">checkPassLineAnchor</text>
+    <text x="329" y="94" text-anchor="middle" font-size="11" fill="#1a7f37">rejects + explains fix</text>
+    <line x1="412" y1="79" x2="444" y2="79" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="444,74 454,79 444,84" fill="#1a7f37"/>
+    <rect x="454" y="45" width="162" height="68" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="535" y="73" text-anchor="middle" font-size="13" fill="#2c2723">Fixed or prefix-only</text>
+    <text x="535" y="94" text-anchor="middle" font-size="11" fill="#1a7f37">exit 0 (allowed)</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Pure line-scanning check with quote-aware comment stripping</h3>
+    <ul class="pros">
+      <li>Zero new packages or dependencies; matches the existing <code>checkA</code>–<code>checkD</code> helpers in <code>checkdesign.go</code>.</li>
+      <li>Linear-time RE2 scanning ignores comments without misreading <code>#</code> inside quotes or <code>${var#^}</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Targets single-line <code>grep</code> idioms rather than parsing arbitrary multi-line bash ASTs.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Reset stripped-variable tracking at shell function boundaries</h3>
+    <ul class="pros">
+      <li>Prevents an earlier helper function that strips <code>want</code> from masking a later helper function that forgets to strip <code>want</code>.</li>
+      <li>Works cleanly for single-helper and top-level scripts alike.</li>
+    </ul>
+    <ul class="cons">
+      <li>Does not track a helper receiving a pre-stripped value from a caller function (uncommon in <code>check.sh</code>).</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
