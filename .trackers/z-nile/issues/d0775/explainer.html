@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="fb657a896d2867ed6e558bd546c94db904286ff9d292506b77b2a250a0a86f9c">
+<title>d0775: Done promotes raft acceptance</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff1e5;
+    --warn-fg: #9a3412;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  p.lead { color: var(--text-2); margin-top: 0; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  ul.modules li { margin: 0.25rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0775: Done promotes raft acceptance</h1>
+  <p class="lead">Fix non-early raft landings so raft-level <code>acceptance/</code> specs are promoted alongside member specs, verified by bind vetting and proof-cache checks, and promote <code>R0371</code>'s stranded acceptance folder.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Today, when a raft finishes its last layer and lands with <code>zn done</code>, only member issue <code>acceptance/</code> folders are promoted into <code>&lt;home&gt;/tests/acceptance/&lt;id&gt;/</code>. A raft's own <code>acceptance/</code> folder is moved verbatim into <code>rafts/done/&lt;R-id&gt;/acceptance/</code>, which makes <code>zn audit</code> fail with <code>spec-not-promoted</code> (as seen on <code>R0371</code>). This fix extends the existing promotion, dry-run check, rollback, bind-commit vetting, and proof-cache validation paths symmetrically to cover raft-level <code>acceptance/</code> on non-early landings while leaving early (<code>--through</code>) landings untouched.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="28" width="180" height="52" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="114" y="50" text-anchor="middle" font-size="12" fill="#1f2328">issues/active/cXXXX/</text>
+    <text x="114" y="68" text-anchor="middle" font-size="12" fill="#1f2328">acceptance/</text>
+    <line x1="204" y1="54" x2="270" y2="54" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="270,54 260,49 260,59" fill="#1a7f37"/>
+    <rect x="274" y="28" width="190" height="52" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="369" y="50" text-anchor="middle" font-size="12" fill="#1f2328">tests/acceptance/cXXXX/</text>
+    <text x="369" y="68" text-anchor="middle" font-size="11" fill="#1a7f37">promoted</text>
+
+    <rect x="24" y="104" width="180" height="52" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="114" y="126" text-anchor="middle" font-size="12" fill="#1f2328">rafts/active/RXXXX/</text>
+    <text x="114" y="144" text-anchor="middle" font-size="12" fill="#1f2328">acceptance/</text>
+    <line x1="204" y1="130" x2="270" y2="130" stroke="#9a3412" stroke-width="2"/>
+    <polygon points="270,130 260,125 260,135" fill="#9a3412"/>
+    <rect x="274" y="104" width="190" height="52" rx="8" fill="#fff1e5" stroke="#9a3412"/>
+    <text x="369" y="126" text-anchor="middle" font-size="12" fill="#1f2328">rafts/done/RXXXX/</text>
+    <text x="369" y="144" text-anchor="middle" font-size="11" fill="#9a3412">unpromoted</text>
+
+    <line x1="464" y1="130" x2="508" y2="130" stroke="#9a3412" stroke-width="2"/>
+    <polygon points="508,130 498,125 498,135" fill="#9a3412"/>
+    <rect x="512" y="104" width="144" height="52" rx="8" fill="#fff1e5" stroke="#9a3412"/>
+    <text x="584" y="126" text-anchor="middle" font-size="12" fill="#9a3412">zn audit</text>
+    <text x="584" y="144" text-anchor="middle" font-size="11" fill="#9a3412">spec-not-promoted</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul class="modules">
+    <li><code>z-nile/go/internal/cmd/deliveryutil/promoted.go</code> — <code>PromotedItems</code> appends the raft itself after its members for rafts so <code>PromotedChecksAll</code> and <code>fenceScan</code> include raft-level <code>acceptance/</code>.</li>
+    <li><code>z-nile/go/internal/cmd/check/promotecheck.go</code> — dry-run promotes raft <code>acceptance/</code> unless <code>ZN_BIND_EARLY</code> is set or <code>ZN_BIND_MEMBERS</code> omits a non-done member, and disables proof-cache read/write whenever the raft is omitted.</li>
+    <li><code>z-nile/go/internal/watchmap/capture.go</code> and <code>z-nile/go/internal/cmd/deliveryutil/recording.go</code> — export folder-only <code>CaptureFolder</code> / <code>WatchCaptureFolder</code> so <code>done.go</code> writes and stages only <code>&lt;raftHome&gt;/tests/acceptance/&lt;R-id&gt;/watch.txt</code> without rewriting unrelated <code>tests/**/*.watch.txt</code> files.</li>
+    <li><code>z-nile/go/internal/cmd/done/done.go</code> — non-early landings scan raft <code>acceptance/</code> for <code>hasPromotedSpecs</code>, track newly created destination/parent dirs before <code>os.MkdirAll</code>/<code>git mv</code> for both member and raft promotion via <code>mkdirTracked</code>, synthesize <code>watch.txt</code> when promoting raft <code>*.spec.luau</code> without one, append promoted specs to <code>st.promoted</code>, and pass <code>DoneRaftInfo</code> with <code>PromotedDir</code> into proof-cache checks.</li>
+    <li><code>z-nile/go/internal/trackerstate/bindvet.go</code> — <code>JudgeBindDelta</code> accepts <code>raftHome</code> (passed by <code>VetBindCommit</code>), requires identical promotion of raft <code>acceptance/</code> to <code>&lt;raftHome&gt;/tests/acceptance/&lt;R-id&gt;/</code>, forbids moving <code>acceptance/</code> into <code>rafts/done/</code>, allows a valid synthesized <code>watch.txt</code> only when promoting raft <code>*.spec.luau</code> with no existing <code>acceptance/watch.txt</code>, and rejects tampered, dropped, extra, or wrong-home files.</li>
+    <li><code>z-nile/go/internal/proofcache/donevalidate.go</code> — adds <code>PromotedDir</code> to <code>DoneRaftInfo</code> and checks 1-to-1 blob parity for raft promotion in <code>VerifyStagedDoneTree</code> via a shared helper (allowing a synthesized regular <code>watch.txt</code> when <code>srcMap</code> has <code>*.spec.luau</code> and lacks <code>watch.txt</code>).</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/donetree.go</code> — validates <code>input.Raft.PromotedDir</code> with the same file/fence/strict/requires/collision/watch checks as members, without requiring <code>results.txt</code> on the raft.</li>
+    <li><code>z-nile/go/internal/trackerstate/bindvet_test.go</code>, <code>z-nile/go/internal/proofcache/tree_test.go</code>, and <code>z-nile/go/internal/cmd/deliveryutil/donetree_test.go</code> — unit coverage for the updated raft promotion and validation helpers.</li>
+    <li><code>.trackers/z-nile/rafts/done/R0371/acceptance/rc1-cluster-approval.spec.luau</code> → <code>z-nile/tests/acceptance/R0371/rc1-cluster-approval.spec.luau</code> — exact rename promoting <code>R0371</code>'s stranded acceptance spec.</li>
+    <li><code>z-nile/tests/acceptance/R0371/watch.txt</code> — watch file for the promoted <code>R0371</code> spec so <code>zn watch-check</code> exits 0.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="28" width="180" height="52" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="114" y="50" text-anchor="middle" font-size="12" fill="#1f2328">issues/active/cXXXX/</text>
+    <text x="114" y="68" text-anchor="middle" font-size="12" fill="#1f2328">acceptance/</text>
+    <line x1="204" y1="54" x2="270" y2="54" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="270,54 260,49 260,59" fill="#1a7f37"/>
+    <rect x="274" y="28" width="190" height="52" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="369" y="50" text-anchor="middle" font-size="12" fill="#1f2328">tests/acceptance/cXXXX/</text>
+    <text x="369" y="68" text-anchor="middle" font-size="11" fill="#1a7f37">promoted</text>
+
+    <rect x="24" y="104" width="180" height="52" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="114" y="126" text-anchor="middle" font-size="12" fill="#1f2328">rafts/active/RXXXX/</text>
+    <text x="114" y="144" text-anchor="middle" font-size="12" fill="#1f2328">acceptance/</text>
+    <line x1="204" y1="130" x2="270" y2="130" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="270,130 260,125 260,135" fill="#1a7f37"/>
+    <rect x="274" y="104" width="190" height="52" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="369" y="126" text-anchor="middle" font-size="12" fill="#1f2328">tests/acceptance/RXXXX/</text>
+    <text x="369" y="144" text-anchor="middle" font-size="11" fill="#1a7f37">promoted (non-early)</text>
+
+    <line x1="464" y1="130" x2="508" y2="130" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="508,130 498,125 498,135" fill="#1a7f37"/>
+    <rect x="512" y="104" width="144" height="52" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="584" y="126" text-anchor="middle" font-size="12" fill="#1a7f37">audit + bindvet</text>
+    <text x="584" y="144" text-anchor="middle" font-size="11" fill="#1a7f37">clean</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Pass <code>raftHome</code> explicitly to <code>JudgeBindDelta</code></h3>
+    <ul class="pros">
+      <li>Keeps <code>JudgeBindDelta</code> pure, fails closed when <code>raftHome</code> is empty, and avoids assuming <code>memberHomes</code> is non-empty.</li>
+    </ul>
+    <ul class="cons">
+      <li>Updates the two internal call sites (<code>bindvet.go</code> and <code>bindvet_test.go</code>); <code>VetBindCommit</code> keeps its existing signature.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Check <code>ZN_BIND_MEMBERS</code> against unlanded members and disable cache when omitting raft</h3>
+    <ul class="pros">
+      <li>Preserves the <code>PromoteCheckKeyInput</code> schema (<code>c0613</code>), prevents early-run cache poisoning, and includes raft acceptance on the final landing after <code>--through</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Early/partial runs bypass <code>promote-check</code> receipt caching.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Synthesize raft <code>watch.txt</code> via folder-only <code>WatchCaptureFolder</code> (and add <code>R0371/watch.txt</code>)</h3>
+    <ul class="pros">
+      <li>Keeps <code>zn watch-check</code> strict, never rewrites unrelated <code>tests/**/*.watch.txt</code> files during <code>done</code>, and lets future rafts carrying <code>*.spec.luau</code> acceptance specs land cleanly.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds a small folder-only helper in <code>watchmap/capture.go</code> and a narrow synthesized <code>watch.txt</code> check in <code>bindvet.go</code> and <code>donevalidate.go</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
