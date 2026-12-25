@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="a0298aa547fe5e9e9d8d52088b027311b6a738509a407f8c9fdd2bb519a6ee3c">
+<title>c0316: Goals and escapes</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.88em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0316: Goals and escapes</h1>
+  <p>Ordered goals for z-nile, escape tracking across redesigns, stops, reworks, and earlier-stage findings, shared gate enforcement, and escapes reporting in <code>./zn metrics</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>z-nile currently has no single ordered statement of its goals, and only review findings are forced to produce lessons. Redesigns after approval, stops of started rafts, and issues that rework merged work can slip past without a harvest entry or a lesson.</p>
+  <p>This chore places the user-approved goals and rules verbatim from <code>statement.md</code> into <code>z-nile/README.md</code> directly above <code>## Intent</code>, adds pointers across <code>AGENTS.md</code> and the skills, extends <code>lessons</code> to parse and check <code>- escape redesign|stop|rework &lt;n&gt;</code> entries on top of <code>c0136</code>'s <code>Erred:</code>/<code>Upstream:</code> lines, gates <code>status prepared</code>/<code>stagegate</code>, <code>ready</code>/<code>work next</code>, and <code>done</code> when <code>lessons_harvest</code> is on, tracks started-raft stops by changed top layer tip, keeps late final-review harvests from staling sealed traces, adds the <code>Escapes:</code> table to <code>./zn metrics</code>, and records the first lesson about waiting for a human before shortening a required check.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="36" width="160" height="58" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="104" y="61" text-anchor="middle" font-size="13" fill="#1f2328">Review findings</text>
+    <text x="104" y="80" text-anchor="middle" font-size="11" fill="#57606a">forced into harvest.md</text>
+
+    <rect x="24" y="108" width="160" height="52" rx="8" fill="#fff6dc" stroke="#9a6700"/>
+    <text x="104" y="130" text-anchor="middle" font-size="13" fill="#1f2328">Redesign / Stop / Rework</text>
+    <text x="104" y="147" text-anchor="middle" font-size="11" fill="#9a6700">no record, no gate</text>
+
+    <line x1="184" y1="65" x2="255" y2="65" stroke="#57606a" stroke-width="1.5"/>
+    <polygon points="255,61 264,65 255,69" fill="#57606a"/>
+
+    <rect x="266" y="36" width="180" height="58" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="356" y="61" text-anchor="middle" font-size="13" fill="#1f2328">lessons --uncovered</text>
+    <text x="356" y="80" text-anchor="middle" font-size="11" fill="#57606a">findings only</text>
+
+    <line x1="446" y1="65" x2="500" y2="65" stroke="#57606a" stroke-width="1.5"/>
+    <polygon points="500,61 509,65 500,69" fill="#57606a"/>
+
+    <rect x="511" y="36" width="145" height="124" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="583" y="82" text-anchor="middle" font-size="13" fill="#1f2328">metrics</text>
+    <text x="583" y="102" text-anchor="middle" font-size="11" fill="#57606a">Rework % only</text>
+    <text x="583" y="120" text-anchor="middle" font-size="11" fill="#57606a">no Goals section</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/lessons/lessons.go</code>: wire <code>ItemAt</code>, <code>Load</code>, <code>LoadTree</code>, <code>ParseHarvest</code>, <code>Check</code>, <code>Sources</code>, <code>Unattributed</code>, <code>TagCounts</code>, <code>--uncovered</code>, and <code>--escapes</code> while keeping <code>Uncovered</code> findings-only.</li>
+    <li><code>z-nile/go/internal/cmd/lessons/escapes.go</code>: new pure escape parser, <code>StageOfStep</code>/<code>ReviewStage</code> mappers, <code>UncoveredEscapes</code>, <code>Escapes</code>, and <code>EscapeCounts</code>.</li>
+    <li><code>z-nile/go/internal/cmd/lessons/lessons_test.go</code>: unit and mutant tests for escape entries, <code>upkeep:</code>, changed approval rows, backlog-only <code>PendingRedesign</code>, invalid <code>stops:</code>, and unparseable <code>approval.md</code>.</li>
+    <li><code>z-nile/go/internal/cmd/cli/flags.go</code>: register <code>--escapes</code> as a boolean flag in <code>defaultBoolFlags</code>.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code>: update <code>lessons</code> CLI usage text with <code>--escapes</code>.</li>
+    <li><code>z-nile/go/internal/cmd/stateutil/render.go</code>: update rendered <code>lessons</code> help line with <code>--escapes</code>.</li>
+    <li><code>z-nile/go/internal/cmd/stateutil/publish.go</code>: narrowly allow <code>stops:</code> increment and 40-hex <code>stopped_tip:</code> in <code>RaiseEdit</code> for <code>active -&gt; backlog</code> raft moves only.</li>
+    <li><code>z-nile/go/internal/cmd/stateutil/stophelper.go</code>: fetch origin before <code>LayersOf</code>, fail closed on non-numeric <code>stops:</code>, increment <code>stops:</code> and set <code>stopped_tip:</code> only when the top layer tip changed.</li>
+    <li><code>z-nile/go/internal/publish/guard.go</code>: narrowly allow <code>stops:</code> and <code>stopped_tip:</code> edits in <code>ValidateMovedEdit</code> solely for <code>active -&gt; backlog</code> raft moves.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/harvest.go</code>: new shared <code>HarvestOn</code> and fail-closed <code>HarvestProblem</code> helpers.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/readycheck.go</code>: add <code>HarvestOn</code> to <code>ReadyRaft</code>, load raft <code>harvest.md</code>, and refuse unharvested stops or invalid <code>stops:</code>.</li>
+    <li><code>z-nile/go/internal/cmd/status/status.go</code>: enforce defect <code>reworks:</code>, <code>HarvestProblem</code>, and pending backlog <code>redesign</code> at <code>status &lt;id&gt; prepared</code>.</li>
+    <li><code>z-nile/go/internal/cmd/stagegate/stagegate.go</code>: enforce the same precedence for staged prep landings.</li>
+    <li><code>z-nile/go/internal/cmd/done/done.go</code>: run <code>HarvestProblem</code> across raft and members when <code>harvestOn()</code> is true.</li>
+    <li><code>z-nile/go/internal/cmd/work/workread.go</code>: populate <code>HarvestOn</code> and load raft <code>harvest.md</code> in cold <code>work next</code>.</li>
+    <li><code>z-nile/go/internal/cmd/work/hot.go</code>: populate <code>HarvestOn</code> in hot <code>work next</code> for parity.</li>
+    <li><code>z-nile/go/internal/cmd/work/z-work.md</code>: document <code>stops:</code>, <code>stopped_tip:</code>, and <code>harvest-&lt;R&gt;</code> PRs (kept byte-identical to <code>z-work/SKILL.md</code>).</li>
+    <li><code>z-nile/go/internal/cmd/trace/trace.go</code>: add <code>isLedgerFile</code> in <code>isTrackerFileOf</code> and <code>isAllowedAfterTrace</code> so late final-review harvests never stale <code>trace.md</code>.</li>
+    <li><code>z-nile/go/internal/cmd/land/scope.go</code>: add <code>reworks</code> to <code>CaptureKeys</code>.</li>
+    <li><code>z-nile/go/internal/cmd/metrics/metrics.go</code>: print the escapes grid immediately before the <code>Rework =</code> lines.</li>
+    <li><code>z-nile/go/internal/cmd/metrics/escapes.go</code>: new escapes table formatter (rows <code>idea</code>/<code>design</code>/<code>implementation</code>/<code>not harvested</code>, done-only by default, <code>--include-active</code> for all).</li>
+    <li><code>z-nile/go/internal/cmd/spendutil/rework.go</code>: mark the 20% target as history while keeping <code>OVER 20% TARGET</code> on share lines.</li>
+    <li><code>z-nile/templates/issue/doc.md</code>: add <code>reworks: </code> frontmatter key after <code>depends_on: []</code>.</li>
+    <li><code>z-nile/README.md</code>: add <code>## Goals</code> directly above <code>## Intent</code> with <code>statement.md</code> verbatim plus the order and mapping sentences.</li>
+    <li><code>AGENTS.md</code>: point <code>Non-negotiable</code> to <code>z-nile/README.md, Goals</code> and state that only the human shortens a required check.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>: add escape wording in <code>## Lessons</code> and entry grammar/stage rules in <code>## Items</code>.</li>
+    <li><code>z-nile/skills/zz-review/SKILL.md</code>: challenge weak <code>one-off</code>/<code>upkeep</code>, unapproved shortened checks, and merged-work fixes lacking <code>reworks:</code>.</li>
+    <li><code>z-nile/skills/zz-stats/SKILL.md</code>: document the escapes table and note the 20% rework target is history.</li>
+    <li><code>z-nile/skills/z-idea/SKILL.md</code>: note <code>reworks:</code> is required on defects (or <code>untracked</code>) and optional on other types correcting merged work.</li>
+    <li><code>z-nile/skills/z-stop/SKILL.md</code>: document <code>stops:</code>, <code>stopped_tip:</code>, and the <code>harvest-&lt;R&gt;</code> PR step.</li>
+    <li><code>z-nile/skills/z-ready/SKILL.md</code>: note that stopped started rafts require harvested stops before re-readying.</li>
+    <li><code>z-nile/skills/z-work/SKILL.md</code>: match <code>z-nile/go/internal/cmd/work/z-work.md</code> byte-for-byte.</li>
+    <li><code>z-nile/skills/zz-rules/lessons/wait-before-shortening-check.md</code>: record the first lesson using a non-retired slug with <code>recurs:</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 190">
+    <rect x="20" y="24" width="150" height="44" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="95" y="51" text-anchor="middle" font-size="12" fill="#1f2328">README ## Goals</text>
+
+    <rect x="20" y="80" width="150" height="44" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="95" y="101" text-anchor="middle" font-size="12" fill="#1f2328">Findings + Redesign</text>
+    <text x="95" y="116" text-anchor="middle" font-size="10" fill="#1a7f37">Stop (tip) + Rework</text>
+
+    <rect x="20" y="136" width="150" height="36" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="95" y="159" text-anchor="middle" font-size="11" fill="#1f2328">trace ledger exempt</text>
+
+    <line x1="170" y1="102" x2="225" y2="102" stroke="#1a7f37" stroke-width="1.5"/>
+    <polygon points="225,98 234,102 225,106" fill="#1a7f37"/>
+
+    <rect x="236" y="56" width="190" height="92" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="331" y="82" text-anchor="middle" font-size="12" fill="#1f2328">lessons/escapes.go</text>
+    <text x="331" y="102" text-anchor="middle" font-size="11" fill="#1a7f37">deliveryutil.HarvestProblem</text>
+    <text x="331" y="122" text-anchor="middle" font-size="10" fill="#1f2328">gates: prepared, ready, done</text>
+    <text x="331" y="137" text-anchor="middle" font-size="10" fill="#57606a">(respects lessons_harvest)</text>
+
+    <line x1="426" y1="102" x2="480" y2="102" stroke="#1a7f37" stroke-width="1.5"/>
+    <polygon points="480,98 489,102 480,106" fill="#1a7f37"/>
+
+    <rect x="491" y="56" width="168" height="92" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="575" y="86" text-anchor="middle" font-size="12" fill="#1f2328">metrics Escapes grid</text>
+    <text x="575" y="106" text-anchor="middle" font-size="10" fill="#1a7f37">After the merge: target 0</text>
+    <text x="575" y="126" text-anchor="middle" font-size="10" fill="#57606a">20% rework kept as history</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Reuse <code>lessons</code> and <code>c0136</code> step lines instead of a new package</h3>
+    <ul class="pros">
+      <li>Keeps all escape parsing, stage mapping, and counting in <code>lessons/escapes.go</code> and reuses <code>parseStepsGroup</code> and <code>query.ParseApproval</code>.</li>
+      <li>Honours the user decision to build on <code>c0136</code> without adding a duplicate <code>Stage:</code> line.</li>
+    </ul>
+    <ul class="cons">
+      <li>Collapses every valid skill name into three stages (<code>idea</code>, <code>design</code>, <code>implementation</code>).</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Scope <code>PendingRedesign</code> strictly to backlog items and order gate checks</h3>
+    <ul class="pros">
+      <li>Prevents done or active items from accepting spurious <code>redesign</code> entries.</li>
+      <li>Enforces a deterministic gate order: defect missing <code>reworks:</code>, then fail-closed parse errors, then uncovered findings/escapes, then pending changed-contract redesign.</li>
+    </ul>
+    <ul class="cons">
+      <li>Loads item <code>State</code> and contract files via <code>query.PartsOf</code> during <code>Load</code>/<code>LoadTree</code> and <code>status prepared</code>/<code>stagegate</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Non-retired first-lesson slug and <code>trace</code> ledger exemption</h3>
+    <ul class="pros">
+      <li>Uses <code>wait-before-shortening-check.md</code> with <code>recurs:</code> because <code>zz-rules/asked-means-wait</code> is retired in <code>graduated.tsv</code>.</li>
+      <li>Allows late final-review harvests in <code>&lt;raftDir&gt;/harvest.md</code> and lesson files without staling a sealed <code>trace.md</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>The first lesson filename differs from the retired historical lesson, and <code>trace</code> skips ledger files for staleness.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>

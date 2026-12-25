@@ -2,24 +2,68 @@
 # Acceptance checks for c0316. SEQUESTERED: never edit during execution.
 # One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
-source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
+source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home (z-nile/)
 # sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/c0316 after it
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0316"
+FENCE="$PWD/lib/fence.sh"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-check "AC1: the documents carry the statement, its pointers and the first lesson" lune run tests/run -- "$A/docs.spec.luau"
-check "AC2: harvest.md takes an escape entry, a finding names its stage, and --check refuses an entry with nothing behind it" lune run tests/run -- "$A/escapes.spec.luau"
-check "AC3: --uncovered lists every redesign, stop and rework with no entry, and prints what it printed before without them" lune run tests/run -- "$A/escapes.spec.luau"
-check "AC4: a finding with no valid Stage line is named, except in a review from before the rule" lune run tests/run -- "$A/escapes.spec.luau"
-check "AC5: status prepared and done refuse work with an unharvested finding, an escape with no entry or an unmarked finding" lune run tests/run -- "$A/gates.spec.luau"
-check "AC6: stop counts a started raft's stop, ready and work next refuse it until its entry exists, and a capture can name what it reworks" lune run tests/run -- "$A/gates.spec.luau"
-check "AC7: metrics prints escapes by the stage that made and the stage that found them, before the Rework lines" lune run tests/run -- "$A/escapes.spec.luau" "$A/report.spec.luau"
-ac8() {
-  lune run tests/run -- tests/acceptance/c0111/harvest.spec.luau tests/acceptance/c0111/lesson-format.spec.luau tests/acceptance/c0111/lessons-cli.spec.luau tests/acceptance/c0111/metrics-lessons.spec.luau tests/acceptance/c0111/skill-docs.spec.luau tests/acceptance/c0115/readme.spec.luau tests/acceptance/c0115/docs.spec.luau tests/acceptance/c0259/readme.spec.luau tests/acceptance/c0119/scope-docs.spec.luau tests/acceptance/c0191/docs.spec.luau tests/acceptance/c0043/rounds.spec.luau tests/acceptance/c0084/metrics-phases.spec.luau || return 1
-  (cd "$(git rev-parse --show-toplevel)" && ./zn lessons --check)
+_c0316_go() {
+  local test_name="$1"
+  local need_bin="${2:-0}"
+  local tmpdir="" bin="" log="" rc=0 unformatted=""
+  unformatted=$(gofmt -l "$A/c0316_test.go") || return 1
+  [[ -z $unformatted ]] || { echo "gofmt: $unformatted"; return 1; }
+  [[ -z $(find "$A" -name '*.luau') ]] || { echo "c0316 acceptance must hold no .luau files"; return 1; }
+  tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/c0316-run.XXXXXX") || return 1
+  log="$tmpdir/test.log"
+  if ((need_bin == 1)); then
+    bin="$tmpdir/zn"
+    (cd "$PWD/go" && GOTELEMETRY=off go build -o "$bin" ./cmd/zn) >"$log" 2>&1 || {
+      cat "$log"
+      rm -rf "$tmpdir"
+      return 1
+    }
+  fi
+  (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off C0316_TOP="$ZN_ROOT" C0316_ITEM_DIR="$HERE" C0316_ZN_BIN="$bin" \
+    pickman_signal_jail -- go test -count=1 -v -timeout 120s -run "^${test_name}\$" "$A/c0316_test.go") >"$log" 2>&1
+  rc=$?
+  if ((rc != 0)) || [[ $(grep -c -- "^--- PASS: ${test_name}" "$log") -ne 1 ]] || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
+    cat "$log"
+    rm -rf "$tmpdir"
+    return 1
+  fi
+  rm -rf "$tmpdir"
 }
-check "AC8: the promoted lessons, docs and metrics specs pass, and lessons --check passes on the real tree" ac8
+
+ac1() { _c0316_go TestC0316AC1_DocsAndFirstLesson 0; }
+ac2() { _c0316_go TestC0316AC2_EscapeEntriesAndCheck 1; }
+ac3() { _c0316_go TestC0316AC3_UncoveredAndEscapesCLI 1; }
+ac4() { _c0316_go TestC0316AC4_GatesAndTrace 1; }
+ac5() { _c0316_go TestC0316AC5_StopReadyWorkNextAndLand 1; }
+ac6() { _c0316_go TestC0316AC6_MetricsEscapesReport 1; }
+ac7() {
+  (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off pickman_signal_jail -- go test -count=1 -timeout 180s \
+    ./internal/publish ./internal/cmd/stateutil ./internal/cmd/work \
+    ./internal/cmd/lessons ./internal/cmd/trace ./internal/cmd/stop ./internal/cmd/metrics \
+    ./internal/cmd/spendutil ./internal/cmd/deliveryutil ./internal/cmd/land \
+    ./internal/cmd/status ./internal/cmd/done ./internal/cmd/stagegate) || return 1
+  ZN_LUAU_SPECS=run lune run tests/run -- \
+    tests/acceptance/c0111/lessons-cli.spec.luau \
+    tests/acceptance/c0136/cli.spec.luau \
+    tests/acceptance/c0264/intent.spec.luau \
+    tests/acceptance/c0457/boilerplate.spec.luau \
+    tests/acceptance/c0552/parity-cmds.spec.luau \
+    tests/acceptance/c0259/readme.spec.luau \
+    tests/acceptance/c0467/slim-skills.spec.luau
+}
+
+check "AC1: README, AGENTS.md, skills, template, and the first lesson carry the statement, pointers, and rules" ac1
+check "AC2: harvest.md accepts escape entries, derives finding stage from c0136 lines, counts only changed approval hashes, and lessons --check enforces validity" ac2
+check "AC3: lessons --uncovered prints findings then escapes (unchanged when no escapes exist) and --escapes prints escapes only" ac3
+check "AC4: status prepared, stagegate, and done refuse unharvested findings/escapes, defects missing reworks, and unparseable harvest/approval files, and allow late harvest without staling trace" ac4
+check "AC5: stop counts started rafts by changed top layer tip, ready and work next refuse unharvested stops, and land accepts reworks on captures" ac5
+check "AC6: metrics prints the escapes grid (including diagonal and not harvested) before Rework and marks the 20% target as history" ac6
+check "AC7: existing Go package tests and promoted docs/lessons/metrics specs stay green" ac7
 
 finish
