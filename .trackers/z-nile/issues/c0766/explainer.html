@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="cd5b2ed0f157677b4d3898604f6c108f89351598f6ca247c1b77719d0027d91b">
+<title>c0766: Narrow approval contract tests</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.88em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  ul.mods { columns: 1; font-size: 0.92em; }
+  .note { color: var(--text-2); font-size: 0.92em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0766: Narrow approval contract tests</h1>
+  <p class="note">Prerequisite chore for <code>f0704</code> (pure 3-section approval-hash cutover). Restores the original 19 promoted acceptance test files and 8 <code>c0594</code> golden files per owner ruling in <code>answered-1.md</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Nineteen promoted acceptance test files and eight <code>c0594</code> golden files (plus their <code>go/internal/porttest</code> twins) either mutate <code>## Design</code>/<code>## Test plan</code> expecting approval invalidation or hardcode the 5-section approval hash list and SHA-256 digests. Narrowing them to compute headings dynamically from <code>trackerfmt/contract.go</code> or <code>sealcore</code>, mutate <code>## Solution</code> instead, and mask the 12-hex contract digest token in the goldens keeps the entire suite green both before and after <code>f0704</code> removes <code>Design</code> and <code>Test plan</code> from the approval hash — with zero production code changes.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="30" width="200" height="120" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="124" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">19 promoted specs</text>
+    <text x="124" y="82" text-anchor="middle" font-size="11" fill="#6e655a">hardcode 5-section list</text>
+    <text x="124" y="102" text-anchor="middle" font-size="11" fill="#6e655a">3 hardcoded c0546 digests</text>
+    <text x="124" y="122" text-anchor="middle" font-size="11" fill="#6e655a">5 mutate Design / Test plan</text>
+
+    <rect x="248" y="30" width="190" height="120" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="343" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">8+8 c0594 goldens</text>
+    <text x="343" y="88" text-anchor="middle" font-size="11" fill="#6e655a">pin 13d8eaa5f135</text>
+    <text x="343" y="108" text-anchor="middle" font-size="11" fill="#6e655a">and b2fdd12dfadc</text>
+
+    <rect x="462" y="30" width="194" height="120" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="559" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">f0704 cutover</text>
+    <text x="559" y="88" text-anchor="middle" font-size="11" fill="#6e655a">switches to 3 sections</text>
+    <text x="559" y="112" text-anchor="middle" font-size="12" font-weight="600" fill="#7a5a18">BREAKS all 27 files</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul class="mods">
+    <li><code>z-nile/tests/lib/sealcore.luau</code>: export <code>sealcore.contractHash</code> and <code>sealcore.approvalRecord</code> (keep <code>CONTRACT_HEADS</code> at 5 sections).</li>
+    <li><code>z-nile/tests/acceptance/c0283/approve.spec.luau</code>: vary <code>## Solution</code> instead of <code>## Design</code>; call <code>sealcore.contractHash</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0283/active-layer.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0523/commit-finish-restack-salvage-done.spec.luau</code>: call <code>sealcore.approvalRecord</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0523/parity-cmds.spec.luau</code>: call <code>sealcore.approvalRecord</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0546/cli-parity.spec.luau</code>: compute approvals via <code>sealcore.approvalRecord</code>; drift <code>c0051</code> via <code>## Solution</code>; preserve <code>c0716</code> anchors.</li>
+    <li><code>z-nile/tests/acceptance/c0546/guesses-and-rounds.spec.luau</code>: compute approvals via <code>query.BuildContract</code>/<code>query.HashContract</code>; drift <code>c0051</code> via <code>## Solution</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0594/port_cases_test.go</code> and <code>z-nile/go/internal/porttest/port_cases_test.go</code>: read <code>contractHeads</code> dynamically from <code>trackerfmt/contract.go</code> (twins kept byte-identical).</li>
+    <li><code>z-nile/tests/acceptance/c0594/port_golden_test.go</code> and <code>z-nile/go/internal/porttest/port_golden_test.go</code>: add fail-closed <code>portContractDigest</code> masker; preserve <code>c0716</code> anchors and byte identity.</li>
+    <li><code>z-nile/tests/acceptance/c0594/golden-approve__apply.txt</code> and <code>z-nile/go/internal/porttest/testdata/port/golden-approve__apply.txt</code>: mask <code>13d8eaa5f135</code> as <code>&lt;CONTRACT12&gt;</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0594/golden-approve__publish.txt</code> and <code>z-nile/go/internal/porttest/testdata/port/golden-approve__publish.txt</code>: mask <code>13d8eaa5f135</code> as <code>&lt;CONTRACT12&gt;</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0594/golden-approve__records.txt</code> and <code>z-nile/go/internal/porttest/testdata/port/golden-approve__records.txt</code>: mask <code>13d8eaa5f135</code> as <code>&lt;CONTRACT12&gt;</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0594/golden-dispatch__chain-ready.txt</code> and <code>z-nile/go/internal/porttest/testdata/port/golden-dispatch__chain-ready.txt</code>: mask <code>b2fdd12dfadc</code> as <code>&lt;CONTRACT12&gt;</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0594/golden-dispatch__flushes-a-run-row.txt</code> and <code>z-nile/go/internal/porttest/testdata/port/golden-dispatch__flushes-a-run-row.txt</code>: mask <code>b2fdd12dfadc</code> as <code>&lt;CONTRACT12&gt;</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0594/golden-dispatch__other-review-modes.txt</code> and <code>z-nile/go/internal/porttest/testdata/port/golden-dispatch__other-review-modes.txt</code>: mask <code>b2fdd12dfadc</code> as <code>&lt;CONTRACT12&gt;</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0594/golden-dispatch__rafting-gate.txt</code> and <code>z-nile/go/internal/porttest/testdata/port/golden-dispatch__rafting-gate.txt</code>: mask <code>13d8eaa5f135</code> as <code>&lt;CONTRACT12&gt;</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0594/golden-work__takes-a-ready-raft.txt</code> and <code>z-nile/go/internal/porttest/testdata/port/golden-work__takes-a-ready-raft.txt</code>: mask <code>b2fdd12dfadc</code> as <code>&lt;CONTRACT12&gt;</code>.</li>
+    <li><code>z-nile/tests/acceptance/d0487/restack_test.go</code>: read <code>contractHeads</code> dynamically.</li>
+    <li><code>z-nile/tests/acceptance/d0759/restack_test.go</code>: read <code>contractHeads</code> dynamically.</li>
+    <li><code>z-nile/tests/acceptance/f0465/pre-code-ready.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
+    <li><code>z-nile/tests/acceptance/f0465/pre-code-work.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
+    <li><code>z-nile/tests/acceptance/f0465/rework-code.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
+    <li><code>z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
+    <li><code>z-nile/tests/acceptance/f0465/rework-guards.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
+    <li><code>z-nile/tests/acceptance/f0512/approve_autoland_test.go</code>: read <code>contractHeads</code> dynamically.</li>
+    <li><code>z-nile/tests/acceptance/f0598/wait_test.go</code>: read <code>contractHeads</code> dynamically.</li>
+    <li><code>z-nile/tests/acceptance/f0618/ac3_approve_test.go</code>: mutate <code>## Solution</code>, read <code>contractHeads</code> dynamically, and populate <code>&lt;section id="changes"&gt;</code> from touched modules.</li>
+    <li><code>z-nile/tests/acceptance/f0690/distributed_test.go</code>: mutate <code>## Solution</code> instead of appending inside <code>## Test plan</code>; read <code>contractHeads</code> dynamically in all 3 places.</li>
+    <li><code>z-nile/tests/acceptance/f0709/batch_test.go</code>: read <code>contractHeads</code> dynamically.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="30" width="200" height="120" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="124" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">19 promoted specs</text>
+    <text x="124" y="82" text-anchor="middle" font-size="11" fill="#1a7f37">read contractHeads / sealcore</text>
+    <text x="124" y="102" text-anchor="middle" font-size="11" fill="#1a7f37">zero hardcoded digests</text>
+    <text x="124" y="122" text-anchor="middle" font-size="11" fill="#1a7f37">5 mutate ## Solution</text>
+
+    <rect x="248" y="30" width="190" height="120" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="343" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">8+8 c0594 goldens</text>
+    <text x="343" y="88" text-anchor="middle" font-size="11" fill="#1a7f37">contract &lt;CONTRACT12&gt;</text>
+    <text x="343" y="108" text-anchor="middle" font-size="11" fill="#1a7f37">fail-closed masker</text>
+
+    <rect x="462" y="30" width="194" height="120" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="559" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">5-sec &amp; 3-sec main</text>
+    <text x="559" y="88" text-anchor="middle" font-size="11" fill="#1a7f37">GREEN before f0704</text>
+    <text x="559" y="108" text-anchor="middle" font-size="11" fill="#1a7f37">GREEN after f0704</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Dynamic contractHeads lookup without production changes</h3>
+    <ul class="pros">
+      <li>Zero changes to production code, CLI flags, or <code>trackerfmt</code>/<code>sealcore</code> hashing (strictly honors non-goals).</li>
+      <li>Works identically on 5-section <code>main</code> and 3-section <code>f0704</code> with fast in-process reads.</li>
+    </ul>
+    <ul class="cons">
+      <li>Standalone Go tests outside <code>z-nile/go</code> cannot import <code>internal/trackerfmt</code>, so they share a small fail-closed regex reader over <code>contract.go</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Fail-closed <code>portContractDigest</code> masker on the 8+8 goldens</h3>
+    <ul class="pros">
+      <li>Follows the existing <code>portQuestions</code> and <code>portIdeaHint</code> pattern in <code>port_golden_test.go</code>.</li>
+      <li>Verifies digest presence and intra-record consistency (<code>approve/apply</code>) while keeping both <code>c0594</code> and <code>porttest</code> twins byte-identical for <code>c0716</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Edits 16 golden files (8 <code>c0594</code> + 8 <code>porttest</code>) while leaving 4 pre-existing unrelated <code>dispatch</code> diffs untouched.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
