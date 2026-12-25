@@ -21,7 +21,9 @@ run_go_ac() {
   log=$(mktemp "${TMPDIR:-/tmp}/c0736-go.XXXXXX") || return 1
   (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off ZN_ROOT="$ZN_ROOT" pickman_signal_jail -- go test -count=1 -v -timeout 240s -run "$pat" "$A/c0736_test.go") >"$log" 2>&1
   rc=$?
-  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${pat#^}" "$log" || grep -qE -- "--- (FAIL|SKIP): " "$log"; then
+  local name="${pat#^}"
+  name="${name%\$}"
+  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${name} \(" "$log" || grep -qE -- "--- (FAIL|SKIP): " "$log"; then
     tail -n 80 "$log"
     rm -f "$log"
     return 1
