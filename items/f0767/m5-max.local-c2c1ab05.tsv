@@ -1,0 +1,4 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 03:45	f0767 ok	0	0	idea	18976	gemini-helium-low	5.245	0.958			
+2026-12-25 03:46	f0767 ok	0	0	idea-challenge	18687	gemini-4-neon-low	12.311	0.932			
+2026-12-25 03:46	f0767 ok	0	0	idea	19241	gemini-helium-low	6.373	0.913			
