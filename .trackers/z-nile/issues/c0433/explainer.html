@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="3faebdb57d28b2b607f7fa63e738602971aa97588630acea11cf28b4308ca6ae">
+<title>c0433: Work profile from env</title>
+<style>
+  :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0433: Work profile from env</h1>
+  <p>Select a named speed-vs-rigor checking profile via <code>ZN_WORK_PROFILE</code> from tracked <code>z-nile/work-profiles.toml</code> (<code>full</code>, <code>standard</code>, <code>fast</code>), recording the active profile across spend, provenance, reviews, PRs, and metrics while keeping unset behavior identical.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Trading checking rigor for speed today requires restating ad-hoc overrides in every chat. This chore introduces one tracked config file <code>z-nile/work-profiles.toml</code> parsed by a leaf pure/edge package <code>internal/workprofile</code>, validates <code>ZN_WORK_PROFILE</code> at CLI entry, strips it inside spec/check isolation fences, and threads the resolved profile through rounds, gating, staging, spend, provenance, PR bodies, and metrics — with zero behavior change when unset and <code>unapproved_guesses = false</code> on all shipped profiles.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150">
+    <rect x="40" y="40" width="230" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="155" y="70" text-anchor="middle" font-size="13" fill="#1f2328">Ad-hoc chat relaxations</text>
+    <text x="155" y="90" text-anchor="middle" font-size="11" fill="#57606a">rounds / gate / merge restated</text>
+    <line x1="270" y1="72" x2="345" y2="72" stroke="#57606a" stroke-width="2"/>
+    <rect x="345" y="40" width="255" height="65" rx="8" fill="#fbe9e7" stroke="#cf222e"/>
+    <text x="472" y="70" text-anchor="middle" font-size="13" fill="#cf222e">Unrecorded &amp; inconsistent</text>
+    <text x="472" y="90" text-anchor="middle" font-size="11" fill="#cf222e">no metrics breakdown by rigor</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li>Profile config &amp; leaf package: <code>z-nile/work-profiles.toml</code>, <code>z-nile/go/internal/workprofile/workprofile.go</code>, <code>z-nile/go/internal/workprofile/workprofile_test.go</code>, and CLI entry <code>z-nile/go/cmd/zn/main.go</code>.</li>
+    <li>Core formats, proofs &amp; provenance: <code>z-nile/go/internal/trackerfmt/provenance.go</code>, <code>z-nile/go/internal/trackerfmt/spend.go</code>, <code>z-nile/go/internal/trackerfmt/rounds.go</code>, <code>z-nile/go/internal/statebus/codec.go</code>, <code>z-nile/go/internal/stageproof/stageproof.go</code>, <code>z-nile/go/internal/cmd/proofcache/cmd.go</code>, <code>z-nile/go/internal/cmd/stateutil/provenance.go</code>, <code>z-nile/go/internal/cmd/stateutil/stage.go</code>, <code>z-nile/go/internal/cmd/provenance/provenance.go</code>, <code>z-nile/go/internal/cmd/approve/approve.go</code>, <code>z-nile/go/internal/cmd/approve/batch.go</code>, and <code>z-nile/go/internal/cmd/approve/plumbing.go</code>.</li>
+    <li>Spend, delivery &amp; dispatch propagation: <code>z-nile/go/internal/cmd/spendutil/ledger.go</code>, <code>z-nile/go/internal/cmd/spendutil/buffer.go</code>, <code>z-nile/go/internal/cmd/spendutil/costrow.go</code>, <code>z-nile/go/internal/cmd/spendutil/bus.go</code>, <code>z-nile/go/internal/cmd/spend/spend.go</code>, <code>z-nile/go/internal/cmd/record/record.go</code>, <code>z-nile/go/internal/cmd/model/autospend.go</code>, <code>z-nile/go/internal/cmd/deliveryutil/recording.go</code>, <code>z-nile/go/internal/cmd/deliveryutil/prbody.go</code>, <code>z-nile/go/internal/cmd/deliveryutil/derivedspend.go</code>, <code>z-nile/go/internal/cmd/deliveryutil/guesscheck.go</code>, <code>z-nile/go/internal/cmd/deliveryutil/readycheck.go</code>, <code>z-nile/go/internal/cmd/guardutil/models.go</code>, <code>z-nile/go/internal/cmd/query/rounds.go</code>, <code>z-nile/go/internal/cmd/dispatch/step.go</code>, <code>z-nile/go/internal/cmd/dispatch/spend.go</code>, <code>z-nile/go/internal/cmd/dispatch/chain.go</code>, <code>z-nile/go/internal/cmd/dispatch/brokerland.go</code>, <code>z-nile/go/internal/cmd/dispatch/finish.go</code>, and <code>z-nile/go/internal/cmd/idea/cmd.go</code>.</li>
+    <li>Work, landing, metrics &amp; board: <code>z-nile/go/internal/cmd/work/cmd.go</code>, <code>z-nile/go/internal/cmd/work/work.go</code>, <code>z-nile/go/internal/cmd/work/workread.go</code>, <code>z-nile/go/internal/cmd/work/workpick.go</code>, <code>z-nile/go/internal/cmd/work/hot.go</code>, <code>z-nile/go/internal/cmd/work/z-work.md</code>, <code>z-nile/go/internal/cmd/status/status.go</code>, <code>z-nile/go/internal/cmd/stagegate/stagegate.go</code>, <code>z-nile/go/internal/cmd/done/done.go</code>, <code>z-nile/go/internal/cmd/finish/finish.go</code>, <code>z-nile/go/internal/cmd/land/land.go</code>, <code>z-nile/go/internal/cmd/land/staged.go</code>, <code>z-nile/go/internal/cmd/metrics/metrics.go</code>, and <code>z-nile/go/internal/cmd/board/boardprov.go</code>.</li>
+    <li>Isolation fences, skills &amp; watch list: <code>z-nile/lib/ac.sh</code>, <code>z-nile/lib/fence.sh</code>, <code>z-nile/tests/lib/fence.luau</code>, <code>z-nile/go/internal/testpool/types.go</code>, <code>z-nile/go/internal/gittest/gittest.go</code>, <code>z-nile/go/internal/gittest/gittest_test.go</code>, <code>z-nile/skills/zz-review/SKILL.md</code>, <code>z-nile/skills/zz-rules/SKILL.md</code>, <code>z-nile/skills/z-work/SKILL.md</code>, and <code>z-nile/tests/tooling/live-cli.watch.txt</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 155">
+    <rect x="25" y="40" width="185" height="70" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="117" y="68" text-anchor="middle" font-size="12" fill="#1f2328">ZN_WORK_PROFILE=fast</text>
+    <text x="117" y="90" text-anchor="middle" font-size="11" fill="#1a7f37">reads work-profiles.toml</text>
+    <line x1="210" y1="75" x2="265" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="265" y="30" width="350" height="90" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="440" y="58" text-anchor="middle" font-size="13" fill="#1a7f37">Applied once &amp; stamped everywhere</text>
+    <text x="440" y="80" text-anchor="middle" font-size="11" fill="#1f2328">rounds, gate, staging, spend TSV, PR, metrics</text>
+    <text x="440" y="100" text-anchor="middle" font-size="10" fill="#57606a">stripped in spec fences; unset = unchanged default</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1 (G1): Ship <code>unapproved_guesses = false</code> on all default profiles</h3>
+    <ul class="pros">
+      <li>Preserves <code>taste.md</code>'s bar ("nothing unapproved lands") unless the owner explicitly edits <code>origin/main:z-nile/work-profiles.toml</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires an explicit owner edit on <code>main</code> to opt a profile into unapproved guesses.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
