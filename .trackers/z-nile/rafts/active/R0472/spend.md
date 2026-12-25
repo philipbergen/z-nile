@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0724 | defect |  | 290 | 10 | 0.0 | 2708892 |
 
-**Total:** +290 / -10 lines, 0.0 agent-minutes, 2708892 tokens over 25 records
-<!-- totals: added=290 removed=10 minutes=0.0 records=25 tokens=2708892 -->
+**Total:** +290 / -10 lines, 0.0 agent-minutes, 2708892 tokens over 29 records
+<!-- totals: added=290 removed=10 minutes=0.0 records=29 tokens=2708892 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
