@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="40cfcb3d2e69c73bf935511c66b0cc5a932834a7e8eaa491fd8861a0fdf0ee7d">
+<title>d0773 — Ready on base paths</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff1e5;
+    --warn-fg: #9a3412;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.92rem; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0773: Ready on base paths and query test helpers</h1>
+  <p class="meta">Defect fix in <code>z-nile/go/internal/cmd/ready/ready.go</code> (the unrelated <code>query/acceptance_test.go</code> symbol collision is fenced out in Non-goals).</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When a stacked raft or single issue is readied with <code>--on &lt;base-raft&gt;</code>, its <code>check.sh</code> may verify a file introduced by the unlanded base raft. Today <code>./zn ready</code> checks those paths against only <code>origin/main</code>, so it falsely rejects valid stacked rafts (breaking <code>d0331/on-landed.spec.luau</code>). This fix unions the base raft's verified top finished layer paths into the path list passed to <code>deliveryutil.LintCheckSnapshot</code> while still reading <code>check.sh</code> and issue documents strictly from <code>origin/main</code> and still refusing paths missing from both trees.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="28" width="170" height="54" rx="8" fill="#ffffff" stroke="#57606a"/>
+    <text x="109" y="52" text-anchor="middle" font-size="13" fill="#2c2723">origin/main tree</text>
+    <text x="109" y="70" text-anchor="middle" font-size="11" fill="#6e655a">(no src/base.luau)</text>
+    <rect x="24" y="102" width="170" height="54" rx="8" fill="#fff1e5" stroke="#9a3412" stroke-dasharray="4 3"/>
+    <text x="109" y="126" text-anchor="middle" font-size="13" fill="#9a3412">R0010 tip (ignored)</text>
+    <text x="109" y="144" text-anchor="middle" font-size="11" fill="#6e655a">(has src/base.luau)</text>
+    <line x1="194" y1="55" x2="255" y2="55" stroke="#57606a" stroke-width="2"/>
+    <polygon points="255,55 247,50 247,60" fill="#57606a"/>
+    <rect x="255" y="28" width="180" height="54" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="345" y="52" text-anchor="middle" font-size="13" fill="#2c2723">LintCheckSnapshot</text>
+    <text x="345" y="70" text-anchor="middle" font-size="11" fill="#6e655a">checks src/base.luau</text>
+    <line x1="435" y1="55" x2="495" y2="55" stroke="#b91c1c" stroke-width="2"/>
+    <polygon points="495,55 487,50 487,60" fill="#b91c1c"/>
+    <rect x="495" y="28" width="160" height="54" rx="8" fill="#fee2e2" stroke="#b91c1c"/>
+    <text x="575" y="52" text-anchor="middle" font-size="13" fill="#991b1b">REFUSED</text>
+    <text x="575" y="70" text-anchor="middle" font-size="11" fill="#991b1b">missing path error</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/ready/ready.go</code> — return the verified top finished layer commit SHA (<code>below</code>) from <code>readyOnMembers</code> and <code>readyOptimisticMembers</code>; add <code>listTreePaths</code> and <code>mergeBasePaths</code>; resolve <code>--on</code> before the early raft check; pass the unioned path list only to <code>lintReadySnapshot</code> across all four snapshot-lint sites (<code>singleOf</code>, <code>singleSnapshotRefusal</code>, early <code>recordRefusal</code>, CAS-retry <code>recordRefusal</code>) while keeping <code>check.sh</code> and doc reads strictly on <code>origin/main</code>.</li>
+    <li><code>z-nile/go/internal/cmd/ready/ready_test.go</code> — update <code>TestSingleAndRaftSnapshotRefusalRelistSnapBase</code> for the new parameter and add <code>TestListTreeAndMergeBasePaths</code> and <code>TestReadySnapshotRefusalUnionsOnBasePaths</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="24" width="170" height="54" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+    <text x="109" y="48" text-anchor="middle" font-size="13" fill="#2c2723">origin/main tree</text>
+    <text x="109" y="66" text-anchor="middle" font-size="11" fill="#6e655a">paths + check.sh read</text>
+    <rect x="24" y="102" width="170" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="109" y="126" text-anchor="middle" font-size="13" fill="#1a7f37">R0010 tip (paths only)</text>
+    <text x="109" y="144" text-anchor="middle" font-size="11" fill="#6e655a">has src/base.luau</text>
+    <line x1="194" y1="51" x2="255" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="194" y1="129" x2="255" y2="105" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="255" y="60" width="180" height="60" rx="8" fill="#e8f1fb" stroke="#1d4ed8"/>
+    <text x="345" y="86" text-anchor="middle" font-size="13" fill="#1e3a8a">mergeBasePaths</text>
+    <text x="345" y="104" text-anchor="middle" font-size="11" fill="#1e3a8a">union into LintCheckSnapshot</text>
+    <line x1="435" y1="90" x2="495" y2="90" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="495,90 487,85 487,95" fill="#1a7f37"/>
+    <rect x="495" y="60" width="160" height="60" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="575" y="86" text-anchor="middle" font-size="13" fill="#1a7f37">ALLOWED if in either</text>
+    <text x="575" y="104" text-anchor="middle" font-size="11" fill="#1a7f37">REFUSED if in neither</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Union base-raft paths in ready.go instead of changing LintCheckSnapshot</h3>
+    <ul class="pros">
+      <li>Keeps the change inside <code>ready.go</code> and <code>ready_test.go</code> with zero changes to <code>checkpaths.go</code> or <code>LintCheckSnapshot</code>.</li>
+      <li>Preserves strict <code>origin/main</code> reads for <code>check.sh</code>, <code>### Touched modules</code>, <code>CheckSingleReady</code>, and <code>ReadyCheckRecord</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Calls <code>git ls-tree -r --name-only &lt;baseTip&gt;</code> on each snapshot lint when <code>--on</code> is passed (zero extra calls for plain <code>ready</code>).</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Resolve --on before the early raft check</h3>
+    <ul class="pros">
+      <li>Makes the verified base tip commit available to both the early prepared check and the CAS-retry callback inside <code>MoveOnOrigin</code>.</li>
+      <li>Invalid <code>--on</code> arguments keep failing with their existing <code>--on</code> refusal messages before any checkpaths check runs.</li>
+    </ul>
+    <ul class="cons">
+      <li>Slightly changes check order when a prepared raft has both an invalid <code>--on</code> argument and an invalid <code>check.sh</code> path (matching the single-issue path).</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
