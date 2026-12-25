@@ -713,7 +713,7 @@ exit 0`)
 					}
 				}
 			}
-			line = strings.TrimSuffix(line, "|  |  |  |") + "| .trackers/z-nile/issues/active/f0001/f0001.md:1 | .trackers/z-nile/issues/active/f0001/check.sh:3 | z-nile/skills/z-idea/SKILL.md:1 |"
+			line = strings.TrimSuffix(line, "|  |  |  |") + "| .trackers/z-nile/issues/active/f0001/f0001.md:1 | .trackers/z-nile/issues/active/f0001/check.sh:3 | none |"
 		} else if section == "sources" && strings.HasSuffix(line, "|  |") && firstClaim != "" {
 			line = strings.TrimSuffix(line, "|  |") + "| " + firstClaim + " |"
 		}
