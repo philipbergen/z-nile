@@ -1308,7 +1308,7 @@ func portQuestions(name, got string) (string, error) {
 // idea/draft-and-challenge (f0715, narrowed by c0716). Pre-f0715 records have no hint and pass through
 // unchanged; when present, the hint must be 1..3 non-error lines naming c0011, cohort, and stream/tributary.
 const (
-	portIdeaHintFrom = "idea: verdict revise; commit these and push them to origin/main before ./zn status c0010 preparing\n"
+	portIdeaHintFrom = "idea: verdict revise; commit these and push them to origin/main before zn status c0010 preparing\n"
 	portIdeaHintTo   = "--- stderr\n"
 )
 

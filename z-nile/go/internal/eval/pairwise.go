@@ -262,7 +262,7 @@ func (r *Runner) JudgePairs(ctx context.Context, s Suite, pairs []PairInput, jud
 				label = "pairwise judge"
 			}
 			changed := []string{"tripwire snapshot failed: " + snapErr.Error()}
-			msg := fmt.Sprintf("eval: REPOSITORY CHANGED while %s ran: %s; run evals in a worktree nothing else edits (./zn worktree)", label, strings.Join(changed, ", "))
+			msg := fmt.Sprintf("eval: REPOSITORY CHANGED while %s ran: %s; run evals in a worktree nothing else edits (zn worktree)", label, strings.Join(changed, ", "))
 			tripped = &tripError{msg: msg, changed: changed, trials: names}
 			cancel()
 			return
@@ -278,7 +278,7 @@ func (r *Runner) JudgePairs(ctx context.Context, s Suite, pairs []PairInput, jud
 			if label == "" {
 				label = "pairwise judge"
 			}
-			msg := fmt.Sprintf("eval: REPOSITORY CHANGED while %s ran: %s; run evals in a worktree nothing else edits (./zn worktree)", label, strings.Join(changed, ", "))
+			msg := fmt.Sprintf("eval: REPOSITORY CHANGED while %s ran: %s; run evals in a worktree nothing else edits (zn worktree)", label, strings.Join(changed, ", "))
 			tripped = &tripError{msg: msg, changed: changed, trials: names}
 			cancel()
 			return

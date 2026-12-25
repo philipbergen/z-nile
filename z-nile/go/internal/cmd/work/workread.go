@@ -573,7 +573,7 @@ func reviewState(sides map[string]string, doc string, isBacklog func(string) boo
 	switch {
 	case step.Kind == "settled":
 		if step.AtMaximum > 0 && latest != nil {
-			note = fmt.Sprintf("%s settled at the maximum (round %d of %d) with %d serious findings answered: record it as a guess (./zn guess <issue> --step build) so the owner sees it at approval.", latest.File, step.Number, step.Max, step.AtMaximum)
+			note = fmt.Sprintf("%s settled at the maximum (round %d of %d) with %d serious findings answered: record it as a guess (zn guess <issue> --step build) so the owner sees it at approval.", latest.File, step.Number, step.Max, step.AtMaximum)
 		}
 		return "approved", step.Number, note
 	case step.Kind == "answer":

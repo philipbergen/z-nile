@@ -57,7 +57,7 @@ func TestStartRefusesARaftOriginDoesNotHoldReadied(t *testing.T) {
 	r.Git(r.Main, "switch", "-q", "main")
 	r.Git(r.Main, "branch", "-q", "-D", "elsewhere")
 	r.Git(r.Main, "fetch", "-q", "origin")
-	refused(t, r, "R0001 is not readied on origin/main: run ./zn ready R0001 in the main checkout\n")
+	refused(t, r, "R0001 is not readied on origin/main: run zn ready R0001 in the main checkout\n")
 }
 
 // F5: a status git cannot give is never read as a clean tree.

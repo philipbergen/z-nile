@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="7450ddd3349c6a8bc3ffddb767496b8e040f5271b8279898b4691c8f62a52c25">
+<title>c0734: Bare zn go output sweep</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fdece6;
+    --warn-fg: #9a3412;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  p.lead { color: var(--text-2); margin-top: 0; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.88em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  ul.modules { columns: 2; column-gap: 1.5rem; padding-left: 1.25rem; font-size: 0.92rem; }
+  ul.modules li { break-inside: avoid; margin-bottom: 0.25rem; }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .choice h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+  .pros, .cons { margin: 0.25rem 0; padding-left: 1.25rem; }
+  .pros li::marker { color: var(--ok-fg); }
+  .cons li::marker { color: var(--warn-fg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0734: Bare zn go output sweep</h1>
+  <p class="lead">Step 2 of 3 from <code>c0485</code>: switch printed CLI usage, refusals, prompts, and hints across <code>z-nile/go/</code> from <code>./zn</code> to bare <code>zn</code> without loosening guards or breaking checkout-only commands.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>After <code>c0733</code> installed bare <code>zn</code> on <code>PATH</code> and updated parsers to accept both <code>zn</code> and <code>./zn</code>, Go commands still printed <code>./zn</code> in help text, unknown-command hints, refusals, dispatched prompts, and next-step guidance. <code>c0734</code> sweeps those Go string literals (and matching test fixtures, goldens, and promoted acceptance assertions) to bare <code>zn</code>, while keeping explicit exclusions where <code>./zn</code> is required—such as checkout-only install/exec paths, <code>c0733</code> dual-form matchers, and cross-file constants owned by <code>c0485</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180">
+    <rect x="24" y="28" width="210" height="58" rx="8" fill="#fdece6" stroke="#9a3412"/>
+    <text x="129" y="53" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">Go CLI &amp; boundcmd</text>
+    <text x="129" y="72" text-anchor="middle" font-size="11" fill="#6e655a">j.ZN = "./zn" + hard-coded ./zn</text>
+
+    <line x1="234" y1="57" x2="290" y2="57" stroke="#57606a" stroke-width="1.5"/>
+    <polygon points="290,52 300,57 290,62" fill="#57606a"/>
+
+    <rect x="300" y="28" width="190" height="58" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="395" y="53" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">Printed output</text>
+    <text x="395" y="72" text-anchor="middle" font-size="11" fill="#6e655a">usage: ./zn ... / Run ./zn approve</text>
+
+    <line x1="490" y1="57" x2="530" y2="57" stroke="#57606a" stroke-width="1.5"/>
+    <polygon points="530,52 540,57 530,62" fill="#57606a"/>
+
+    <rect x="540" y="28" width="156" height="58" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="618" y="53" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">Goldens &amp; specs</text>
+    <text x="618" y="72" text-anchor="middle" font-size="11" fill="#6e655a">assert "./zn" output</text>
+
+    <rect x="24" y="108" width="672" height="46" rx="8" fill="#f1efe9" stroke="#d0d7de"/>
+    <text x="360" y="136" text-anchor="middle" font-size="12" fill="#57606a">c0733 already allows bare zn in parsers &amp; PATH install, but Go output still tells users to type ./zn</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <p>Every non-test Go string literal that prints a command line, usage banner, refusal, or next-step hint switches from <code>./zn</code> to bare <code>zn</code>. Documented exclusions stay <code>./zn</code> (or <code>&lt;checkout&gt;/zn</code>). Listed below are all touched modules from <code>c0734.md</code>:</p>
+  <ul class="modules">
+    <li><code>z-nile/go/cmd/zn/live_launcher.go</code> — bare <code>zn live</code> usage and rebuild hints</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code> — bare <code>zn</code> usage, version, unknown-command, and rework hints</li>
+    <li><code>z-nile/go/internal/boundcmd/boundcmd.go</code> — default <code>j.ZN = "zn"</code> and bare <code>zn</code> refusals</li>
+    <li><code>z-nile/go/internal/boundcmd/testdata/verdicts.json</code> — updated hard-coded refusal and default-<code>ZN</code> <code>say</code> fields only</li>
+    <li><code>z-nile/go/internal/cmd/approve/</code> — bare <code>zn</code> hints and messages</li>
+    <li><code>z-nile/go/internal/cmd/audit/audit.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/board/liveview.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/budget/budget.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/checkdesign/checkdesign.go</code> — bare <code>zn</code> output (keeps <code>c0733</code> dual-form regexes)</li>
+    <li><code>z-nile/go/internal/cmd/cli/env.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/closecmd/closecmd.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/commit/commit.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/compact/compact.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/dispatch/</code> — bare <code>zn</code> hints and operator text</li>
+    <li><code>z-nile/go/internal/cmd/doctor/doctor.go</code> — bare <code>zn</code> hints (preserves <code>./zn install</code> when <code>zn</code> is missing)</li>
+    <li><code>z-nile/go/internal/cmd/done/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/eval/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/finish/finish.go</code> — bare <code>zn</code> output (keeps internal <code>./zn --help</code> exec arg)</li>
+    <li><code>z-nile/go/internal/cmd/gostatus/gostatus.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/guardbash/guardbash_test.go</code> — unit test expectations (keeps explicit <code>checkout+"/zn"</code>)</li>
+    <li><code>z-nile/go/internal/cmd/guardutil/layergit.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/guess/guess.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/idea/cmd.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/land/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/lessons/lessons.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/mergeready/mergeready.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/metrics/metrics.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/model/model.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/newcmd/newcmd.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/query/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/ready/ready.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/reap/reap.go</code> — bare <code>zn</code> hints (preserves checkout <code>NetScript</code> <code>./zn</code> exec)</li>
+    <li><code>z-nile/go/internal/cmd/renumber/renumber.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/restack/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/rework/rework.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/run/run.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/salvage/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/skills/skills.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/spend/spend.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/stack/ops.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/stagegate/stagegate.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/start/start.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/stateutil/</code> — bare <code>zn</code> <code>UsageText</code> and hints</li>
+    <li><code>z-nile/go/internal/cmd/status/status.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/stop/stop.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/trace/trace.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/unfold/unfold.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/vacuousexempt/vacuousexempt.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/watchcmd/defect.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/cmd/work/</code> — bare <code>zn</code> output (keeps <code>c0733</code> regexes and <code>z-work.md</code>)</li>
+    <li><code>z-nile/go/internal/cmd/work/testdata/decisions.jsonl</code> — output fields and 11 verbatim-echoed inputs updated</li>
+    <li><code>z-nile/go/internal/cmd/wrap/wrap.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/dispatch/chain.go</code> — bare <code>zn</code> operator text</li>
+    <li><code>z-nile/go/internal/dispatch/prompt.go</code> — bare <code>zn</code> dispatched prompts</li>
+    <li><code>z-nile/go/internal/dream/model.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/eval/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/livecmd/client.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/mergetrain/state.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/modelstep/runner.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/optstack/hold.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/plumbing/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/porttest/port_golden_test.go</code> — bare <code>zn</code> hint helper</li>
+    <li><code>z-nile/go/internal/porttest/testdata/port/</code> — updated golden outputs (preserves <code>./zn</code> script exec lines)</li>
+    <li><code>z-nile/go/internal/publish/guard.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/store/tracker.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/trackerfmt/rounds.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/watchmap/cpulimit.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/web/</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/go/internal/wrapper/wrapper.go</code> — bare <code>zn</code> hints</li>
+    <li><code>z-nile/tests/acceptance/c0734/go_output_sweep_test.go</code> — new sequestered acceptance suite for AC1–AC4</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 190">
+    <rect x="24" y="24" width="210" height="66" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="129" y="50" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">Swept Go output</text>
+    <text x="129" y="68" text-anchor="middle" font-size="11" fill="#1a7f37">j.ZN = "zn" (default)</text>
+    <text x="129" y="82" text-anchor="middle" font-size="10" fill="#57606a">usage, refusals, prompts -&gt; bare zn</text>
+
+    <line x1="234" y1="57" x2="278" y2="57" stroke="#1a7f37" stroke-width="1.5"/>
+    <polygon points="278,52 288,57 278,62" fill="#1a7f37"/>
+
+    <rect x="288" y="24" width="196" height="66" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="386" y="50" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">AST Guard (AC3)</text>
+    <text x="386" y="68" text-anchor="middle" font-size="11" fill="#1a7f37">0 unintended ./zn literals</text>
+    <text x="386" y="82" text-anchor="middle" font-size="10" fill="#57606a">z-work.md stays synced</text>
+
+    <line x1="484" y1="57" x2="520" y2="57" stroke="#1a7f37" stroke-width="1.5"/>
+    <polygon points="520,52 530,57 520,62" fill="#1a7f37"/>
+
+    <rect x="530" y="24" width="166" height="66" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="613" y="50" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">Dual-Form Guards</text>
+    <text x="613" y="68" text-anchor="middle" font-size="11" fill="#1a7f37">AC4: zn and ./zn</text>
+    <text x="613" y="82" text-anchor="middle" font-size="10" fill="#57606a">both enforced identically</text>
+
+    <rect x="24" y="112" width="672" height="54" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="360" y="135" text-anchor="middle" font-size="12" font-weight="600" fill="#7a5a18">Documented exclusions preserved</text>
+    <text x="360" y="153" text-anchor="middle" font-size="11" fill="#57606a">handoff.go &amp; z-work.md (c0485) | dual-form regexes (c0733) | checkout exec/install (doctor, reap, dispatch, finish, preflight, guardbash)</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: AST-scoped sweep with explicit exclusions vs blind find-and-replace</h3>
+    <ul class="pros">
+      <li>Preserves <code>c0733</code> dual-form parsers and guard regexes without weakening enforcement.</li>
+      <li>Keeps <code>handoff.go</code> and <code>z-work.md</code> byte-synced with live skills/templates until <code>c0485</code> lands.</li>
+      <li>Protects <code>verdicts.json</code> and <code>decisions.jsonl</code> input fields from accidental corruption.</li>
+      <li>Mechanically enforced by <code>acceptance/go_output_sweep_test.go</code> (AC3).</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires maintaining a documented allowlist in <code>go_output_sweep_test.go</code>.</li>
+      <li>Slightly more complex than a global text substitution.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2 (D1): Preserve checkout <code>./zn</code> for <code>doctor</code> install, <code>reap</code> NetScript, and <code>dispatch</code> exec paths</h3>
+    <ul class="pros">
+      <li><code>zn doctor</code> still prints a runnable <code>./zn install</code> command when bare <code>zn</code> is missing from <code>PATH</code>.</li>
+      <li><code>watch-kick</code> and <code>dispatch</code> continue invoking the checkout's <code>./zn</code> script reliably even without bare <code>zn</code> on <code>PATH</code>.</li>
+      <li>Matches the AC3 allowlist and keeps existing unit and golden tests passing.</li>
+    </ul>
+    <ul class="cons">
+      <li>Leaves a small, documented set of <code>./zn</code> strings in Go source files.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>

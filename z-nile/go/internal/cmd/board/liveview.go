@@ -249,7 +249,7 @@ func (l *Live) HeldLines(me string, onlyQuiet bool) []string {
 		}
 		line := fmt.Sprintf("%s is held by %s", c.Unit, c.Worker)
 		if w := l.worker(c.Worker); w != nil && w.State == "lost" {
-			line += fmt.Sprintf(", quiet%s: if that worker is gone, free it with ./zn live release --worker %s", l.quietSince(w), c.Worker)
+			line += fmt.Sprintf(", quiet%s: if that worker is gone, free it with zn live release --worker %s", l.quietSince(w), c.Worker)
 		} else if onlyQuiet {
 			continue
 		}

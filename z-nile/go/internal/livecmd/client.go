@@ -243,7 +243,7 @@ func client(op, kind string, o *optsState, opts Options) int {
 	if op == "app" {
 		url, _ := res.Reply["url"].(string)
 		if o.owner && !hasOwnerTokenReply(res.Reply, url) {
-			fmt.Fprintln(stderr, "znlive app: the running daemon did not return an owner token (run ./zn live shutdown to restart with this build)")
+			fmt.Fprintln(stderr, "znlive app: the running daemon did not return an owner token (run zn live shutdown to restart with this build)")
 			return ExitUnavailable
 		}
 		dest := stdout
@@ -332,7 +332,7 @@ func refusal(op, dir string, res wire.Result, stdout, stderr io.Writer) int {
 		return ExitTimeout
 	case "usage":
 		if strings.HasPrefix(why, "unknown op ") {
-			fmt.Fprintf(stderr, "znlive %s: the running daemon is an older build that does not know %s. It exits within 10 s of a rebuild: repeat the command (./zn live build rebuilds)\n", op, op)
+			fmt.Fprintf(stderr, "znlive %s: the running daemon is an older build that does not know %s. It exits within 10 s of a rebuild: repeat the command (zn live build rebuilds)\n", op, op)
 			return ExitUnavailable
 		}
 		fmt.Fprintf(stderr, "znlive %s: %s\n", op, why)

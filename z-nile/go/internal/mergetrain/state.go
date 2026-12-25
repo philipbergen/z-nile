@@ -252,7 +252,7 @@ func (q *queue) built(b build, res ReplayResult, err error, now time.Time) {
 				q.end(s, StateFailed, fmt.Sprintf("%s does not merge onto main: %s", s.Raft, paths))
 			} else {
 				ahead := q.slots[i-1].Raft
-				q.end(s, StateFailed, fmt.Sprintf("%s conflicts with %s, queued ahead of it, on %s: ./zn done %s again once %s has landed or left the train", s.Raft, ahead, paths, s.Raft, ahead))
+				q.end(s, StateFailed, fmt.Sprintf("%s conflicts with %s, queued ahead of it, on %s: zn done %s again once %s has landed or left the train", s.Raft, ahead, paths, s.Raft, ahead))
 			}
 		case res.Rebuild != "":
 			s.waitRebuild = true
@@ -441,7 +441,7 @@ func (q *queue) landTimeout(id string, remote remoteFact, now time.Time) {
 		q.end(s, StateFailed, "its owner never pushed")
 	default:
 		s.landTimedOut = true
-		q.end(s, StateTimeout, "origin's main moved to "+short(remote.Main)+"; ./zn done "+s.Raft+" settles it")
+		q.end(s, StateTimeout, "origin's main moved to "+short(remote.Main)+"; zn done "+s.Raft+" settles it")
 		q.originMain, q.originHeld = remote.Main, false
 		q.requeueFrom(0)
 	}

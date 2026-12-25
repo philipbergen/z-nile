@@ -260,7 +260,7 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 		t.assert(ok, err)
 		t.expect(has(out, " model=gemini-4-neon ")).toBe(true)
 		t.expect(ends(out, " session=claude-opus-5-5 run=dispatch")).toBe(true)
-		t.expect(has(err, "./zn dispatch z-design f0021 --cli grok")).toBe(true)
+		t.expect(has(err, "zn dispatch z-design f0021 --cli grok")).toBe(true)
 		ok, out, err = zn({ "model", "design", "--for", "f0021", "--cli", "grok" }, grokOn("gemini-4-neon"))
 		t.assert(ok, err)
 		t.expect(has(out, "run=dispatch")).toBe(false)
@@ -289,7 +289,7 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 		t.expect(ok).toBe(false)
 		t.expect(has(out .. err, "this grok session runs claude-opus-5-5")).toBe(true)
 		t.expect(has(out .. err, "gemini-4-neon")).toBe(true)
-		t.expect(has(out .. err, "./zn dispatch z-design f0021 --cli grok")).toBe(true)
+		t.expect(has(out .. err, "zn dispatch z-design f0021 --cli grok")).toBe(true)
 		-- two CLIs' session variables and no ZN_CLI: refused, never waved through
 		local clash = grokOn("gemini-4-neon")
 		clash.CLAUDE_CODE_SESSION_ID = "f0661-claude"

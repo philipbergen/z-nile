@@ -126,7 +126,7 @@ func TestStepOutcomes(t *testing.T) {
 
 	r.write(r.base+"/zn.log.no-worktree", "")
 	// a design works in its stage (f0618); a code step still makes its worktree
-	if got := r.run("z-run", "R0013", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "./zn worktree R0013: no worktree today") {
+	if got := r.run("z-run", "R0013", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "zn worktree R0013: no worktree today") {
 		t.Errorf("no worktree: %+v", got)
 	}
 }
@@ -270,7 +270,7 @@ func TestQuestionsAndRetry(t *testing.T) {
 		r.write(req.StateDir+"/questions.md", "## Q1\nWhich?\n")
 		return ended("ok", "done", 100)
 	}
-	r.expect(r.run("z-design", "c0010", "--cli", "claude"), 3, "needs the user: answer "+home+"/questions.md, then ./zn dispatch retry c0010")
+	r.expect(r.run("z-design", "c0010", "--cli", "claude"), 3, "needs the user: answer "+home+"/questions.md, then zn dispatch retry c0010")
 	r.expect(r.run("c0010", "--cli", "claude"), 3) // the chain takes no other step either
 	if len(r.drove) != 1 {
 		t.Errorf("%d starts", len(r.drove))
@@ -318,7 +318,7 @@ func TestLostRun(t *testing.T) {
 	if err := save(st); err != nil {
 		t.Fatal(err)
 	}
-	r.expect(r.run("z-design", "c0010", "--cli", "claude"), 1, "c0010's last step was lost (its dispatcher died): ./zn dispatch retry c0010")
+	r.expect(r.run("z-design", "c0010", "--cli", "claude"), 1, "c0010's last step was lost (its dispatcher died): zn dispatch retry c0010")
 	if st := r.state("c0010"); st.Outcome != outcomeLost || st.Run != nil || len(r.drove) != 0 {
 		t.Errorf("the state: %+v, %d starts", st, len(r.drove))
 	}
@@ -343,7 +343,7 @@ func TestStopAndRetry(t *testing.T) {
 		}
 		// while it runs: a second run of the item is refused, and a stop kills the step and what it started
 		again := r.run("z-design", "c0010", "--cli", "claude")
-		r.expect(again, 1, home+" is being dispatched by another live ./zn dispatch")
+		r.expect(again, 1, home+" is being dispatched by another live zn dispatch")
 		nestedDir := home + "/zz-review-design-c0010-1"
 		if err := os.MkdirAll(nestedDir, 0o755); err != nil {
 			t.Error(err)
@@ -417,7 +417,7 @@ func TestStopAndRetry(t *testing.T) {
 	}
 	r.expect(r.run("z-design", "c0010", "--cli", "claude", "--dry-run"), 0, "step=z-design id=c0010 kind=model") // takes no lock
 	for _, usage := range []string{"stop", "retry", "status"} {
-		r.expect(r.run(usage), 1, "usage: ./zn dispatch "+usage+" <id>")
+		r.expect(r.run(usage), 1, "usage: zn dispatch "+usage+" <id>")
 	}
 }
 
@@ -488,7 +488,7 @@ func TestDispatchNewAdopt(t *testing.T) {
 		if got := r.state("c0032"); got.Detail != "sentinel-untouched" {
 			t.Errorf("locked c0032 state was clobbered: %+v", got)
 		}
-		if newSt := loadAt("new", r.home("new")); newSt.Outcome != outcomeFailed || newSt.Run != nil || !strings.Contains(newSt.Detail, "is being dispatched by another live ./zn dispatch") {
+		if newSt := loadAt("new", r.home("new")); newSt.Outcome != outcomeFailed || newSt.Run != nil || !strings.Contains(newSt.Detail, "is being dispatched by another live zn dispatch") {
 			t.Errorf("new/state.json after lock refusal: %+v", newSt)
 		}
 	})
@@ -694,7 +694,7 @@ func TestRunGateEmergentTopLayer(t *testing.T) {
 	r.git(wt, "push", "-q", "origin", "R0013/2/d0020")
 	head := r.git(wt, "rev-parse", "HEAD")
 	r.write(r.gh+"/view", `{"number":8,"state":"OPEN","isDraft":true,"mergeable":"MERGEABLE","statusCheckRollup":[{"conclusion":"SUCCESS"}],"headRefOid":"`+head+`"}`)
-	r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "./zn done R0013 --match-head "+head+" did not land")
+	r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "zn done R0013 --match-head "+head+" did not land")
 	if log := r.read(r.gh + "/log"); !strings.Contains(log, "pr view R0013/2/d0020 ") || strings.Contains(log, "pr view "+runLayer+" ") {
 		t.Errorf("the run PR is the emergent top layer's:\n%s", log)
 	}
@@ -728,7 +728,7 @@ func TestRunGateLandingLimit(t *testing.T) {
 		r, head := runGateRig(t)
 		r.write(r.znLog+".hang", "")
 		before := r.git(r.origin, "rev-parse", "main")
-		r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "./zn done R0013 --match-head "+head+" did not land: ", "; main unchanged",
+		r.expect(r.run("R0013", "--cli", "claude"), dispatch.ExitGate, "zn done R0013 --match-head "+head+" did not land: ", "; main unchanged",
 			"it was stopped after 10s", "git -C "+r.main+"/.worktree/R0013 switch "+layer)
 		if log := r.read(r.znLog); !strings.Contains(log, "done R0013 --match-head "+head+" dispatch=\n") || strings.Contains(log, "done R0013 dispatch=") {
 			t.Errorf("the landing ran once, pinned, with ZN_DISPATCH cleared and no ZN_BOUNDED_DEADLINE (final-review-001 F2), and nothing finished it:\n%s", log)
@@ -744,7 +744,7 @@ func TestRunGateLandingLimit(t *testing.T) {
 			"git mv .trackers/z-nile/rafts/active/R0013 .trackers/z-nile/rafts/done/R0013 && git commit -q -m 'R0013: bind R0013/1/c0012' && git push -q origin HEAD:main\n")
 		got := r.run("R0013", "--cli", "claude")
 		bind := r.git(r.origin, "rev-parse", "main")
-		r.expect(got, dispatch.ExitDone, "R0013 is bound on main as "+bind+" although ./zn done exited 1 (train: pushing): finishing it")
+		r.expect(got, dispatch.ExitDone, "R0013 is bound on main as "+bind+" although zn done exited 1 (train: pushing): finishing it")
 		if log := r.read(r.znLog); !strings.Contains(log, "done R0013 --match-head "+head+" dispatch=\ndone R0013 dispatch=\n") {
 			t.Errorf("a bound raft is finished by one ./zn done R0013 after the pinned one:\n%s", log)
 		}
@@ -802,7 +802,7 @@ func TestSpendRows(t *testing.T) {
 	// a final review's goes in the author's own buffer (one row per token-spending attempt)
 	tree := r.author("job")
 	d.record(st, "c0011", "code-review", append(attempts, Attempt{Tokens: 25, Model: "n", Outcome: "ok"}), "final-review-001", true, tree)
-	if out := d.env.Stdout.(*strings.Builder).String(); !strings.Contains(out, `record: ./zn commit -m "c0011: final-review-001" --phase code-review --model n`) {
+	if out := d.env.Stdout.(*strings.Builder).String(); !strings.Contains(out, `record: zn commit -m "c0011: final-review-001" --phase code-review --model n`) {
 		t.Errorf("it said %q", out)
 	}
 	held := r.read(spendutil.BufferFile(tree))

@@ -36,9 +36,9 @@ import (
 )
 
 const (
-	usage    = `usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--through <issue>] | stop|retry|status <id> | <tributary> [--dry-run] [--project <name>] [--cli <name>]`
-	usageNew = `usage: ./zn dispatch new "<description>" [--project <name>]`
-	vetGone  = "dispatch vet is gone: a run accepts main as it is when it starts; ./zn dispatch retry <id> continues an item a tripwire stopped"
+	usage    = `usage: zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--through <issue>] | stop|retry|status <id> | <tributary> [--dry-run] [--project <name>] [--cli <name>]`
+	usageNew = `usage: zn dispatch new "<description>" [--project <name>]`
+	vetGone  = "dispatch vet is gone: a run accepts main as it is when it starts; zn dispatch retry <id> continues an item a tripwire stopped"
 )
 
 var stepShape = regexp.MustCompile(`^[a-z][a-z0-9]*-`)
@@ -175,7 +175,7 @@ func (d *dispatcher) command(pos []string, opts options) (int, error) {
 	}
 	needID := func() error {
 		if arg == "" {
-			return stateutil.CLIFailf("usage: ./zn dispatch %s <id>", verb)
+			return stateutil.CLIFailf("usage: zn dispatch %s <id>", verb)
 		}
 		return nil
 	}
@@ -355,7 +355,7 @@ func (d *dispatcher) top(id string, opts options, body func(*State) (int, error)
 	st := loadAt(key, dir)
 	if st.Outcome == outcomeRunning { // the lock was free, so the dispatcher that left this is gone: its step is lost, never gone on with
 		st.Outcome, st.Detail, st.Run = outcomeLost, "its dispatcher died mid-step", nil
-		d.say("stop: %[1]s's last step was lost (its dispatcher died): ./zn dispatch retry %[1]s", key)
+		d.say("stop: %[1]s's last step was lost (its dispatcher died): zn dispatch retry %[1]s", key)
 		return dispatch.ExitFailure, save(st)
 	}
 	if st.Outcome == dispatch.OutcomeNetwork {
@@ -442,7 +442,7 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 		case err != nil:
 			return 0, err
 		case guardutil.IsFile(filepath.Join(st.Dir, questionsFile)):
-			d.say("stop: needs the user: answer %s/questions.md, then ./zn dispatch retry %s", st.Dir, id)
+			d.say("stop: needs the user: answer %s/questions.md, then zn dispatch retry %s", st.Dir, id)
 			return dispatch.ExitUser, nil
 		case outcome == dispatch.OutcomeTripwire:
 			return dispatch.ExitTripwire, nil
@@ -452,7 +452,7 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 			return dispatch.ExitFailure, nil
 		}
 		if open := d.stagedOpen(id); len(open) > 0 {
-			d.say("stop: needs the user: %[1]s has %[2]s under ## Open to the human in its stage with no ruling; rule on each in the staged document, then ./zn dispatch retry %[1]s", id, strings.Join(open, ", "))
+			d.say("stop: needs the user: %[1]s has %[2]s under ## Open to the human in its stage with no ruling; rule on each in the staged document, then zn dispatch retry %[1]s", id, strings.Join(open, ", "))
 			return dispatch.ExitUser, nil
 		}
 		if outcome != dispatch.OutcomeOK {
@@ -463,7 +463,7 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 				branch := d.runBranch(id, o.front["issues"])
 				ready, openHuman, unapproved := d.raftFinish(id, o, branch)
 				if len(openHuman) > 0 {
-					d.say("stop: needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then ./zn dispatch retry %[1]s", id, strings.Join(openHuman, ", "))
+					d.say("stop: needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then zn dispatch retry %[1]s", id, strings.Join(openHuman, ", "))
 					return dispatch.ExitUser, nil
 				}
 				if ready && len(unapproved) > 0 {

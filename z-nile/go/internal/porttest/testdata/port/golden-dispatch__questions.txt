@@ -4,7 +4,7 @@ exit 3
 dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
 dispatch: z-design on claude: ok (done), 123 tokens
 spend: c0010 prep 123 tokens claude-heavy-high
-stop: needs the user: answer <FX>/main/.cache/dispatch/c0010/questions.md, then ./zn dispatch retry c0010
+stop: needs the user: answer <FX>/main/.cache/dispatch/c0010/questions.md, then zn dispatch retry c0010
 --- stderr
 --- file .cache/dispatch/c0010/state.json
 {

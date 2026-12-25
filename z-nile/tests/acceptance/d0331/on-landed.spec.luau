@@ -219,7 +219,7 @@ return t.spec("d0331: layer 1 of a raft built on a raft that landed", function(i
 
 			local finished = tr(wtR, { "finish", "f0030" })
 			t.expect(finished.ok).toBe(false)
-			t.expect(has(say(finished), "./zn restack R0020")).toBe(true)
+			t.expect(has(say(finished), "zn restack R0020")).toBe(true)
 			t.expect(git(wtR, { "rev-parse", "HEAD" })).toBe(head)
 
 			-- layer 1 stays on the old base commit through R0010's landing (design review 003 F1): no second restack
@@ -244,18 +244,18 @@ return t.spec("d0331: layer 1 of a raft built on a raft that landed", function(i
 
 			local finished = tr(wtR, { "finish", "f0030" })
 			t.expect(finished.ok).toBe(false)
-			t.expect(has(say(finished), "./zn restack R0020")).toBe(true)
+			t.expect(has(say(finished), "zn restack R0020")).toBe(true)
 			t.expect(git(wtR, { "rev-parse", "HEAD" })).toBe(head)
 
 			local traced = tr(wtR, { "trace", "R0020" })
 			t.expect(traced.ok).toBe(false)
-			t.expect(has(say(traced), "./zn restack R0020")).toBe(true)
+			t.expect(has(say(traced), "zn restack R0020")).toBe(true)
 
 			local mainBefore = git(f.origin, { "rev-parse", "main" })
 			local landed = tr(wtR, { "done", "R0020" })
 			t.expect(landed.ok).toBe(false)
-			t.expect(has(say(landed), "./zn restack R0020")).toBe(true)
-			t.expect(has(say(landed), "./zn finish f0030")).toBe(false)
+			t.expect(has(say(landed), "zn restack R0020")).toBe(true)
+			t.expect(has(say(landed), "zn finish f0030")).toBe(false)
 			t.expect(git(f.origin, { "rev-parse", "main" })).toBe(mainBefore)
 
 			-- another clone, with origin's R0020/base and no local branch of it, judges the layer the same way
@@ -267,8 +267,8 @@ return t.spec("d0331: layer 1 of a raft built on a raft that landed", function(i
 				.toBe(false)
 			local elsewhere = tr(f.other, { "trace", "R0020" })
 			t.expect(elsewhere.ok).toBe(false)
-			t.expect(has(say(elsewhere), "./zn restack R0020")).toBe(true)
-			t.expect(has(say(elsewhere), "./zn finish f0030")).toBe(false)
+			t.expect(has(say(elsewhere), "zn restack R0020")).toBe(true)
+			t.expect(has(say(elsewhere), "zn finish f0030")).toBe(false)
 			refusedOk = true
 		end
 	)

@@ -307,7 +307,7 @@ all = "heavy"
 		t.Fatalf("SessionModel = (%q, %q, %v)", named, why, err)
 	}
 	line, err := dispatchLine("code", "c0557", "R0301", "agent")
-	if err != nil || line != "./zn dispatch z-code R0301 --cli agent" {
+	if err != nil || line != "zn dispatch z-code R0301 --cli agent" {
 		t.Fatalf("dispatchLine = (%q, %v)", line, err)
 	}
 }

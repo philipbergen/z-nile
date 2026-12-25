@@ -77,7 +77,7 @@ func TestCommitUsageAndPhaseValidation(t *testing.T) {
 
 	errBuf.Reset()
 	code = Run(ctx, guardutil.Env{RepoRoot: root, Environ: env, Stdout: &out, Stderr: &errBuf}, []string{"-m", "hi", "--phase", "prep"})
-	if code != 1 || !strings.Contains(errBuf.String(), "prep is recorded with ./zn spend") {
+	if code != 1 || !strings.Contains(errBuf.String(), "prep is recorded with zn spend") {
 		t.Fatalf("expected prep refusal, got code=%d err=%q", code, errBuf.String())
 	}
 

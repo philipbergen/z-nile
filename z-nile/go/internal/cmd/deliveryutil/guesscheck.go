@@ -170,11 +170,11 @@ func ApprovalRefusal(dir string, reg projects.Registry, issue store.Item, requir
 		if !required {
 			return ""
 		}
-		return fmt.Sprintf("%s has no approval: run ./zn approve %s in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.", issue.ID, issue.ID)
+		return fmt.Sprintf("%s has no approval: run zn approve %s in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.", issue.ID, issue.ID)
 	case "bad":
 		return fmt.Sprintf("%s: %s/%s does not parse: %s", issue.ID, issue.Dir, query.ApprovalFile, v.Err)
 	default:
-		return fmt.Sprintf("%s's contract changed since approval: %s. Run ./zn approve %s again.", issue.ID, strings.Join(v.Changed, ", "), issue.ID)
+		return fmt.Sprintf("%s's contract changed since approval: %s. Run zn approve %s again.", issue.ID, strings.Join(v.Changed, ", "), issue.ID)
 	}
 }
 
@@ -185,7 +185,7 @@ func GuessesWithoutApproval(dir string, tracker *store.Tracker, m store.Item) st
 		if os.IsNotExist(err) {
 			return ""
 		}
-		return fmt.Sprintf("%s has unreadable guesses.md (%s): ./zn approve %s", m.ID, err.Error(), m.ID)
+		return fmt.Sprintf("%s has unreadable guesses.md (%s): zn approve %s", m.ID, err.Error(), m.ID)
 	}
 	list, perr := query.ParseGuesses(string(raw))
 	if perr == nil && len(list) == 0 {
@@ -193,12 +193,12 @@ func GuessesWithoutApproval(dir string, tracker *store.Tracker, m store.Item) st
 	}
 	gap, gerr := ApprovalGap(dir, tracker.Registry, m)
 	if gerr != nil {
-		return fmt.Sprintf("%s has guesses with no approval (%s): ./zn approve %s", m.ID, gerr.Error(), m.ID)
+		return fmt.Sprintf("%s has guesses with no approval (%s): zn approve %s", m.ID, gerr.Error(), m.ID)
 	}
 	if gap == "" {
 		return ""
 	}
-	return fmt.Sprintf("%s has guesses with no approval (%s): ./zn approve %s", m.ID, gap, m.ID)
+	return fmt.Sprintf("%s has guesses with no approval (%s): zn approve %s", m.ID, gap, m.ID)
 }
 
 // ApprovalReasonOf formats the approval refusal from already-loaded contract parts and optional approval.md text.
@@ -207,7 +207,7 @@ func ApprovalReasonOf(id, fileRel string, parts map[string]string, approvalText 
 		if !required {
 			return ""
 		}
-		return fmt.Sprintf("%s has no approval: run ./zn approve %s in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.", id, id)
+		return fmt.Sprintf("%s has no approval: run zn approve %s in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.", id, id)
 	}
 	rows, err := query.ParseApproval(approvalText)
 	if err != nil {
@@ -217,7 +217,7 @@ func ApprovalReasonOf(id, fileRel string, parts map[string]string, approvalText 
 	if len(changed) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s's contract changed since approval: %s. Run ./zn approve %s again.", id, strings.Join(changed, ", "), id)
+	return fmt.Sprintf("%s's contract changed since approval: %s. Run zn approve %s again.", id, strings.Join(changed, ", "), id)
 }
 
 // ApprovalStanding classifies approvalText against parts as "holds", "guesses" (only guesses changed), or "stale".

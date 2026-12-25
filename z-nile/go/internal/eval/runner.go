@@ -336,7 +336,7 @@ func LoadSuite(ctx context.Context, repoRoot, target string, env []string) (Suit
 	lockPath := filepath.Join(repoRoot, "z-nile", "evals", target, "lock.sha256")
 	lockBytes, err := os.ReadFile(lockPath)
 	if err != nil {
-		return Suite{}, fmt.Errorf("eval: %s/lock.sha256: missing or unreadable lock file (run ./zn eval %s --relock --reason \"<why>\")", suiteRel, target)
+		return Suite{}, fmt.Errorf("eval: %s/lock.sha256: missing or unreadable lock file (run zn eval %s --relock --reason \"<why>\")", suiteRel, target)
 	}
 	lock, err := ParseLock(string(lockBytes), suiteRel+"/lock.sha256")
 	if err != nil {
@@ -1700,7 +1700,7 @@ func (r *Runner) RunCases(ctx context.Context, s Suite, cases []Case, rev Revisi
 				label = "eval run"
 			}
 			changed := []string{"tripwire snapshot failed: " + snapErr.Error()}
-			msg := fmt.Sprintf("eval: REPOSITORY CHANGED while %s ran: %s; run evals in a worktree nothing else edits (./zn worktree)", label, strings.Join(changed, ", "))
+			msg := fmt.Sprintf("eval: REPOSITORY CHANGED while %s ran: %s; run evals in a worktree nothing else edits (zn worktree)", label, strings.Join(changed, ", "))
 			tripped = &tripError{msg: msg, changed: changed, trials: names}
 			cancel()
 			return
@@ -1716,7 +1716,7 @@ func (r *Runner) RunCases(ctx context.Context, s Suite, cases []Case, rev Revisi
 			if label == "" {
 				label = "eval run"
 			}
-			msg := fmt.Sprintf("eval: REPOSITORY CHANGED while %s ran: %s; run evals in a worktree nothing else edits (./zn worktree)", label, strings.Join(changed, ", "))
+			msg := fmt.Sprintf("eval: REPOSITORY CHANGED while %s ran: %s; run evals in a worktree nothing else edits (zn worktree)", label, strings.Join(changed, ", "))
 			tripped = &tripError{msg: msg, changed: changed, trials: names}
 			cancel()
 			return

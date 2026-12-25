@@ -132,7 +132,7 @@ func (c *command) single(pos []string, opts map[string][]string) (int, error) {
 	if has(opts, "--check") {
 		return 0, c.check(id)
 	}
-	if err := c.refuseAgent(id, "./zn approve "+id); err != nil {
+	if err := c.refuseAgent(id, "zn approve "+id); err != nil {
 		return 0, err
 	}
 	top, err := stateutil.MustGit(c.ctx, c.env, "rev-parse", "--show-toplevel")
@@ -358,11 +358,11 @@ func (c *command) checkOne(tracker *store.Tracker, id string) (string, []string,
 	}
 	switch verdict.State {
 	case "none":
-		return "", extra, stateutil.CLIFailf("%s has no approval; approving first needs the issue's explainer page (./zn explain %s).", id, id)
+		return "", extra, stateutil.CLIFailf("%s has no approval; approving first needs the issue's explainer page (zn explain %s).", id, id)
 	case "bad":
 		return "", extra, stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, verdict.Err)
 	case "changed":
-		return "", extra, stateutil.CLIFailf("%s's contract changed since approval: %s. Run ./zn approve %s again.", id, strings.Join(verdict.Changed, ", "), id)
+		return "", extra, stateutil.CLIFailf("%s's contract changed since approval: %s. Run zn approve %s again.", id, strings.Join(verdict.Changed, ", "), id)
 	}
 	if len(approvalProblems) > 0 {
 		return "", extra, stateutil.CLIFailf("%s: %s", id, strings.Join(approvalProblems, "; "))
@@ -425,7 +425,7 @@ func (w *work) refuseReworked(when string) error {
 		return err
 	}
 	if st.HasSince {
-		return stateutil.CLIFailf("%s: reworked since approval (W%d). Run ./zn approve %s again.", w.id, st.Since, w.id)
+		return stateutil.CLIFailf("%s: reworked since approval (W%d). Run zn approve %s again.", w.id, st.Since, w.id)
 	}
 	return nil
 }
@@ -509,7 +509,7 @@ func approvable(id, doc string, openGap func() (string, error), gaps []func() (s
 	}
 	// a guessed bullet does not wait: approving is the person's ruling on every guess the contract covers
 	if pending := stateutil.OpenWaiting(doc); len(pending) > 0 {
-		return stateutil.CLIFailf("%s has an unruled open-list bullet (%s): rule each under ## Open to the human, then ./zn approve %s", id, strings.Join(pending, ", "), id)
+		return stateutil.CLIFailf("%s has an unruled open-list bullet (%s): rule each under ## Open to the human, then zn approve %s", id, strings.Join(pending, ", "), id)
 	}
 	for _, gap := range gaps {
 		said, err := gap()
@@ -558,10 +558,10 @@ func (w *work) rightBranch(raft string) error {
 		if on == "" {
 			on = "no branch"
 		}
-		return stateutil.CLIFailf("%s is active in %s: run ./zn approve %s on %s, its top layer; the raft's worktree is on %s", w.id, raft, w.id, topName, on)
+		return stateutil.CLIFailf("%s is active in %s: run zn approve %s on %s, its top layer; the raft's worktree is on %s", w.id, raft, w.id, topName, on)
 	}
 	if status, _, ok := stateutil.TryGit(w.ctx, w.env, "status", "--porcelain"); !ok || status != "" {
-		return stateutil.CLIFailf("%s is active in %s: %s has uncommitted changes; commit them, then ./zn approve %s", w.id, raft, w.where, w.id)
+		return stateutil.CLIFailf("%s is active in %s: %s has uncommitted changes; commit them, then zn approve %s", w.id, raft, w.where, w.id)
 	}
 	return nil
 }
@@ -595,7 +595,7 @@ func (w *work) record() error {
 		return err
 	}
 	if line != "" {
-		return stateutil.CLIFailf("%s: commit the contract first (%s), then ./zn approve %s", w.id, line, w.id)
+		return stateutil.CLIFailf("%s: commit the contract first (%s), then zn approve %s", w.id, line, w.id)
 	}
 	if err := w.rightBranch(raft); err != nil {
 		return err
@@ -613,7 +613,7 @@ func (w *work) record() error {
 	if pageDirty, perr := w.dirty(page); perr != nil {
 		return perr
 	} else if pageDirty != "" {
-		return stateutil.CLIFailf("%s: commit %s first (%s), then ./zn approve %s", w.id, page, pageDirty, w.id)
+		return stateutil.CLIFailf("%s: commit %s first (%s), then zn approve %s", w.id, page, pageDirty, w.id)
 	}
 	if w.item.State == store.StateActive {
 		if sum, revName, serr := query.CollectAcceptanceSummary(w.ctx, w.env.RepoRoot, w.env.Environ, w.tracker, w.item, "", "HEAD", 0); serr == nil {
@@ -696,7 +696,7 @@ func (w *work) record() error {
 		return err
 	}
 	if line != "" {
-		return stateutil.CLIFailf("%s: commit %s first, then ./zn approve %s", w.id, w.rec, w.id)
+		return stateutil.CLIFailf("%s: commit %s first, then zn approve %s", w.id, w.rec, w.id)
 	}
 	prov, err := optionalFile(w.abs(w.rec))
 	if err != nil {
@@ -737,7 +737,7 @@ func (w *work) record() error {
 }
 
 func (w *work) notYet(format string, args ...any) error {
-	return stateutil.CLIFailf("%s: approved in %s, but it does not count yet: %s. Retry: ./zn approve %s --publish", w.id, w.where, fmt.Sprintf(format, args...), w.id)
+	return stateutil.CLIFailf("%s: approved in %s, but it does not count yet: %s. Retry: zn approve %s --publish", w.id, w.where, fmt.Sprintf(format, args...), w.id)
 }
 
 func (w *work) publishing() error {
@@ -777,7 +777,7 @@ func (w *work) count() error {
 		return err
 	}
 	if local == nil {
-		return stateutil.CLIFailf("%s has no approval in %s. Run ./zn approve %s first.", w.id, w.where, w.id)
+		return stateutil.CLIFailf("%s has no approval in %s. Run zn approve %s first.", w.id, w.where, w.id)
 	}
 	if err := w.publishing(); err != nil {
 		return err
@@ -996,7 +996,7 @@ func (w *work) countActive() error {
 	}
 	approval, _, ok := stateutil.TryGit(w.ctx, w.env, "show", ref+":"+w.path)
 	if !ok {
-		return stateutil.CLIFailf("%s has no approval on %s. Run ./zn approve %s first.", w.id, name, w.id)
+		return stateutil.CLIFailf("%s has no approval on %s. Run zn approve %s first.", w.id, name, w.id)
 	}
 	// an approval made before a rework is never pushed past it
 	if err := w.refuseReworked(stateutil.LastApprovalWhen(approval + "\n")); err != nil {

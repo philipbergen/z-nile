@@ -359,7 +359,7 @@ func CheckAcceptanceAdaptations(in AcceptanceGateInput) AcceptanceGateResult {
 			key := ch.IssueID + "\x00" + ch.RelPath
 			if !postReported[key] {
 				postReported[key] = true
-				res.ApprovalProblems = append(res.ApprovalProblems, fmt.Sprintf("%s: %s was edited after approval.md; run ./zn approve %s again", ch.IssueID, ch.RelPath, ch.IssueID))
+				res.ApprovalProblems = append(res.ApprovalProblems, fmt.Sprintf("%s: %s was edited after approval.md; run zn approve %s again", ch.IssueID, ch.RelPath, ch.IssueID))
 			}
 		}
 

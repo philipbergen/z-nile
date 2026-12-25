@@ -219,7 +219,7 @@ func TestRestackErrorPrefixes(t *testing.T) {
 	gitRun(t, mainRepo, "init", "-q", "--bare", origin)
 	gitRun(t, mainRepo, "remote", "add", "origin", origin)
 	code, _, errOut = restackOn(t, mainRepo, env, "R0001")
-	if code != 1 || errOut != "restack must run inside a worktree: cd \"$(./zn worktree R0001)\" && ./zn restack R0001\n" {
+	if code != 1 || errOut != "restack must run inside a worktree: cd \"$(zn worktree R0001)\" && zn restack R0001\n" {
 		t.Fatalf("main checkout: code=%d err=%q", code, errOut)
 	}
 }

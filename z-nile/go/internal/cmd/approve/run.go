@@ -282,7 +282,7 @@ func RulingRefusalWithUnits(queue []QueueRow, rulings []Ruling, r Ruling, unitOf
 	}
 	at := slices.IndexFunc(queue, func(q QueueRow) bool { return q.ID == r.Ticket })
 	if at < 0 {
-		return r.Ticket + " is not in this run's queue: ./zn approve --queue lists what was walked"
+		return r.Ticket + " is not in this run's queue: zn approve --queue lists what was walked"
 	}
 	if queue[at].State != "waits" {
 		return fmt.Sprintf("%s does not wait for approval in this run (%s): there is nothing to rule on", r.Ticket, queue[at].State)
@@ -381,7 +381,7 @@ func RenderBrief(run, scope string, entries []BriefEntry, notes []string, drafts
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Approval run %s\n\n", run)
 	fmt.Fprintf(&b, "Scope: %s. Explain from this brief: it holds the text of each ticket as it will be approved, and its revision. Open other files only for extra context, and say so when they differ from the brief. Read it once, then walk the owner through the tickets in this order (work that others build on comes first).\n", scope)
-	fmt.Fprintf(&b, "Write each ruling with `./zn approve --ruling %s <ticket> approve` or `... change --stage idea|design|code ...`; never record anything else.\n\n", run)
+	fmt.Fprintf(&b, "Write each ruling with `zn approve --ruling %s <ticket> approve` or `... change --stage idea|design|code ...`; never record anything else.\n\n", run)
 	for _, note := range notes {
 		fmt.Fprintf(&b, "Note: %s\n\n", note)
 	}
@@ -477,7 +477,7 @@ func raftCheckpointLines(run string, entries []BriefEntry) []string {
 		if mode == "" {
 			mode = "pre-code"
 		}
-		lines = append(lines, fmt.Sprintf("raft checkpoint %s: mode=%s, stage=%s, members=%s (1 ruling: ./zn approve --ruling %s %s approve)",
+		lines = append(lines, fmt.Sprintf("raft checkpoint %s: mode=%s, stage=%s, members=%s (1 ruling: zn approve --ruling %s %s approve)",
 			rid, mode, stage, strings.Join(g.ids, ","), run, rid))
 	}
 	return lines
@@ -562,7 +562,7 @@ func ReadRun(root, run string) (*RunRecord, error) {
 		return nil, fmt.Errorf("%s is not a run id (YYYYMMDDTHHMMSSZ-xxxx)", run)
 	}
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-		return nil, fmt.Errorf("no run %s: ./zn approve <scope> --queue makes one", run)
+		return nil, fmt.Errorf("no run %s: zn approve <scope> --queue makes one", run)
 	}
 	read := func(name, absent string) (string, error) {
 		raw, err := os.ReadFile(filepath.Join(dir, name))
@@ -576,7 +576,7 @@ func ReadRun(root, run string) (*RunRecord, error) {
 		return nil, err
 	}
 	if text == "" {
-		return nil, fmt.Errorf("%s has no %s: a run is made by ./zn approve <scope> --queue, never by hand", run, QueueFile)
+		return nil, fmt.Errorf("%s has no %s: a run is made by zn approve <scope> --queue, never by hand", run, QueueFile)
 	}
 	out := &RunRecord{}
 	if out.Queue, err = ParseQueue(text); err != nil {

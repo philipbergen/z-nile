@@ -279,7 +279,7 @@ func TestPlanFanoutRulesScopeClaimsAndRouting(t *testing.T) {
 	if skips["R0005"] == "" {
 		t.Fatalf("R0005 must be skipped due to live Claims, got %+v", skips)
 	}
-	if !strings.Contains(skips["f0010"], "./zn ready f0010") {
+	if !strings.Contains(skips["f0010"], "zn ready f0010") {
 		t.Fatalf("standalone prepared issue f0010 must emit explicit skip, got %q", skips["f0010"])
 	}
 	if plan.Isolated["R0001"] != "pending land" {
@@ -338,7 +338,7 @@ func TestExecuteFanoutTaskLanding(t *testing.T) {
 		if code != 0 || reason != "" || global {
 			t.Fatalf("unexpected stop: %d %q %v", code, reason, global)
 		}
-		want := []string{"./zn idea f0010", "./zn land --capture f0010"}
+		want := []string{"zn idea f0010", "zn land --capture f0010"}
 		if !slices.Equal(calls, want) {
 			t.Fatalf("calls = %v, want %v", calls, want)
 		}
@@ -355,7 +355,7 @@ func TestExecuteFanoutTaskLanding(t *testing.T) {
 			},
 			func(id, kind string) (bool, bool) { return id == "f0010" && kind == "capture", true },
 		)
-		if code != 0 || !slices.Equal(calls, []string{"./zn land --capture f0010"}) {
+		if code != 0 || !slices.Equal(calls, []string{"zn land --capture f0010"}) {
 			t.Fatalf("expected only land --capture, got code=%d calls=%v", code, calls)
 		}
 	})
@@ -816,10 +816,10 @@ func TestReview001Fixes(t *testing.T) {
 		f0002Designs := 0
 		f0001Designs := 0
 		for _, c := range calls {
-			if c == "./zn dispatch z-design f0002" {
+			if c == "zn dispatch z-design f0002" {
 				f0002Designs++
 			}
-			if c == "./zn dispatch z-design f0001" {
+			if c == "zn dispatch z-design f0001" {
 				f0001Designs++
 			}
 		}

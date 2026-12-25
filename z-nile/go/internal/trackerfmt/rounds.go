@@ -643,7 +643,7 @@ func IdeaDesignRefusal(doc, review string, hasReview bool, id string) string {
 		return ""
 	}
 	if key != "challenged" || !hasReview || strings.TrimSpace(review) == "" {
-		return fmt.Sprintf("no idea-review-001.md (the idea was not challenged): ./zn idea %s", id)
+		return fmt.Sprintf("no idea-review-001.md (the idea was not challenged): zn idea %s", id)
 	}
 	pending := OpenPending(doc)
 	if len(pending) > 0 {

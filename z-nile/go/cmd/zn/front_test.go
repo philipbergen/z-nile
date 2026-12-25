@@ -260,7 +260,7 @@ func TestARefusedTrackerStopsBeforeTheEngine(t *testing.T) {
 		t.Errorf("host changed: %v", d)
 	}
 	f.errOut.Reset()
-	if code := run([]string{"--help"}, f.d); code != 0 || !strings.Contains(f.out.String(), "usage: ./zn <command>") {
+	if code := run([]string{"--help"}, f.d); code != 0 || !strings.Contains(f.out.String(), "usage: zn <command>") {
 		t.Errorf("--help: exit %d: %q", code, f.out.String())
 	}
 }

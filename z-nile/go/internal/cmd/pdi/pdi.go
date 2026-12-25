@@ -22,7 +22,7 @@ import (
 	"znile/internal/store"
 )
 
-const usageText = `usage: ./zn pdi <subcommand> ...
+const usageText = `usage: zn pdi <subcommand> ...
   new <slug> [--project <name>] [--title "<t>"] [--hunch "<text>"]
                                 create a new PDI folder under <root>/pdis/PNNNN/
   list [--project <name>] [--status <open|reported|promoted|closed>]
@@ -94,7 +94,7 @@ func dispatch(ctx context.Context, e guardutil.Env, sub string, pos []string, op
 func refuseMain(ctx context.Context, e guardutil.Env, sub, hint string) error {
 	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "pdi "+sub, "", ""); err != nil {
 		if hint != "" {
-			return stateutil.CLIFailf("%s\nhint: cd \"$(./zn worktree %s)\"", err.Error(), hint)
+			return stateutil.CLIFailf("%s\nhint: cd \"$(zn worktree %s)\"", err.Error(), hint)
 		}
 		return stateutil.CLIFail(err.Error())
 	}

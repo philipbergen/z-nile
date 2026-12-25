@@ -168,7 +168,7 @@ func (d *dispatcher) lock(dir string) string {
 	}
 	held, ok := modelstep.HoldLock(filepath.Join(dir, "lock"))
 	if !ok {
-		return dir + " is being dispatched by another live ./zn dispatch: wait for it, or ./zn dispatch stop"
+		return dir + " is being dispatched by another live zn dispatch: wait for it, or zn dispatch stop"
 	}
 	d.locks[dir] = held
 	return ""
@@ -249,7 +249,7 @@ func (d *dispatcher) stopAt(id, dir string) (string, error) {
 	switch {
 	case st.Run != nil && d.deps.SameRun(modelstep.Identity{PGID: st.Run.PGID, LockFile: st.Run.LockFile}):
 		d.deps.Kill(st.Run.PGID)
-		st.Outcome, st.Detail, said = outcomeStopped, "stopped by ./zn dispatch stop", "stopped"
+		st.Outcome, st.Detail, said = outcomeStopped, "stopped by zn dispatch stop", "stopped"
 	case st.Outcome == outcomeRunning && modelstep.LockHeld(filepath.Join(dir, "lock")):
 		return "stop requested (the step is starting)", nil // its dispatcher lives, and the marker stops the CLI before it starts
 	case st.Outcome == outcomeRunning:

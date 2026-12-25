@@ -185,7 +185,7 @@ func (r *reader) standingOfMode(tracker *store.Tracker, item store.Item, lands, 
 	s.verdict = WaitingOf(s.fact)
 	if pending && s.verdict.State == "waits" {
 		// recorded on origin/main's design, kept in refs/zn/pending-approve/<id>: only the publish is left (f0618)
-		s.verdict.Why = fmt.Sprintf("approved, not published (./zn approve %s --publish)", item.ID)
+		s.verdict.Why = fmt.Sprintf("approved, not published (zn approve %s --publish)", item.ID)
 	}
 	return s, nil
 }
@@ -631,7 +631,7 @@ func (g *gatherer) checkPlace(id string, s *standing) error {
 	if mine.Hash != s.copy.Hash {
 		way := "walk from " + s.place
 		if s.where == "" {
-			way = "run ./zn sync, or " + way
+			way = "run zn sync, or " + way
 		}
 		return stateutil.CLIFailf("%s: this checkout's copy differs from %s: %s", id, s.place, way)
 	}
@@ -885,7 +885,7 @@ func (g *gatherer) add(t ticket, s *standing) error {
 		return err
 	}
 	if !ok {
-		return stateutil.CLIFailf("%s: its document %s is not at %s: run ./zn sync, or walk from %s", id, t.item.Doc, s.place, s.place)
+		return stateutil.CLIFailf("%s: its document %s is not at %s: run zn sync, or walk from %s", id, t.item.Doc, s.place, s.place)
 	}
 	guesses, err := g.guessesAt(s, t.item.Dir)
 	if err != nil {

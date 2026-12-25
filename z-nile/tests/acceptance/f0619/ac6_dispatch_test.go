@@ -102,7 +102,7 @@ func TestAC6MatchHeadPinsTheLanding(t *testing.T) {
 	g := newFixture(t, raftSpec{K: 2, Guesses: "# guesses\n- G1 (design, 2026-12-15): how to do it Chose: this way Why: because\n"})
 	before = g.originMain()
 	r = g.done(2, nil, "--match-head", g.tips[2])
-	if r.Code == 0 || g.originMain() != before || !contains(r.Stdout+r.Stderr, "c0002") || !contains(r.Stdout+r.Stderr, "./zn approve c0002") {
+	if r.Code == 0 || g.originMain() != before || !contains(r.Stdout+r.Stderr, "c0002") || !contains(r.Stdout+r.Stderr, "zn approve c0002") {
 		t.Fatalf("a pinned landing of an unapproved guess must be refused, naming the member and ./zn approve: %+v", r)
 	}
 	g.rolledBack(2)

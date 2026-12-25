@@ -206,7 +206,7 @@ func (w *worker) register(ctx context.Context) (id, refused string) {
 	}
 	code, reply := w.live.run(ctx, "register", labelled...)
 	if code == 2 && account != "" {
-		w.say("the live daemon is older than ZN_ACCOUNT: this terminal is registered without its account. Rebuild it with ./zn live build.")
+		w.say("the live daemon is older than ZN_ACCOUNT: this terminal is registered without its account. Rebuild it with zn live build.")
 		code, reply = w.live.run(ctx, "register", args...)
 	}
 	if code == 1 && reply["refused"] == "model" {

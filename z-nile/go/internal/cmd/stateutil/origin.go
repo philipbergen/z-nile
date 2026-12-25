@@ -129,7 +129,7 @@ func RefuseStale(ctx context.Context, dir string, env []string, publishing bool)
 	localPath := filepath.Join(dir, filepath.FromSlash(guardutil.MapFile))
 	mineBytes, rerr := os.ReadFile(localPath)
 	if rerr != nil || string(mineBytes) != theirs {
-		return CLIFail("this tree predates the compaction on origin/main: a branch that changed tracker/ runs ./zn remap; any other merges origin/main")
+		return CLIFail("this tree predates the compaction on origin/main: a branch that changed tracker/ runs zn remap; any other merges origin/main")
 	}
 	return nil
 }
@@ -146,7 +146,7 @@ func RefuseInWindow(ctx context.Context, dir string, env []string, what string, 
 	_, err := projects.AtEnv(ctx, dir, env, "origin/main")
 	if err != nil && strings.Contains(err.Error(), "has no "+projects.File) {
 		if !publishing {
-			return CLIFailf("%s: origin/main as last fetched has no %s: fetch (./zn sync --fetch) if c0114 has landed; otherwise capture from the main checkout until it does, never offline here", what, projects.File)
+			return CLIFailf("%s: origin/main as last fetched has no %s: fetch (zn sync --fetch) if c0114 has landed; otherwise capture from the main checkout until it does, never offline here", what, projects.File)
 		}
 		return CLIFailf("%s: origin/main has no %s (c0114 has not landed): capture from the main checkout until it does, never offline here", what, projects.File)
 	}

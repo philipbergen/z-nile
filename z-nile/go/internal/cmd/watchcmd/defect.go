@@ -69,7 +69,7 @@ func missChore(entries []missEntry, commit string) defect {
 		solution:    "Each named watch file now lists the source files of the change that broke the test; verify the watch map covers these specs and keep watch-check green.",
 		design:      "No code change beyond the watch files this run already wrote.",
 		touchedList: touched,
-		criterion:   "Every watch file in the repository is sound (./zn watch-check passes).",
+		criterion:   "Every watch file in the repository is sound (zn watch-check passes).",
 		plan:        "`$ZN_ROOT/zn watch-check`.",
 		checkName:   "every watch file is sound",
 		checkCmd:    "\"$ZN_ROOT/zn\" watch-check",

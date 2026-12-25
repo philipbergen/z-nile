@@ -216,7 +216,7 @@ func TestDriveKillsGroup(t *testing.T) {
 		OnStart: func(got Identity) { id = got },
 		OnTick:  func() { _ = os.WriteFile(filepath.Join(state, StopFile), nil, 0o644) },
 	})
-	if res.Outcome != "stopped" || res.Detail != "stopped by ./zn dispatch stop" {
+	if res.Outcome != "stopped" || res.Detail != "stopped by zn dispatch stop" {
 		t.Fatalf("a stop marker gave %+v", res)
 	}
 	if id.PGID <= 1 || !errors.Is(proc.ProbeGroup(id.PGID), syscall.ESRCH) {

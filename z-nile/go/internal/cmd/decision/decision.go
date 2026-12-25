@@ -81,7 +81,7 @@ func resolveIssue(ctx context.Context, e guardutil.Env, id string, mutate bool, 
 		return "", nil, false, serr
 	}
 	if !isStaged && requireStaged {
-		return "", nil, false, stateutil.CLIFailf("%s has no stage: open one with ./zn stage %s", id, id)
+		return "", nil, false, stateutil.CLIFailf("%s has no stage: open one with zn stage %s", id, id)
 	}
 	if mutate && !isStaged {
 		if rerr := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "decision", "", ""); rerr != nil {

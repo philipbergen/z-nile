@@ -242,7 +242,7 @@ func SettleRebaseStop(ctx context.Context, env guardutil.Env) (bool, string) {
 				}
 			}
 			if folder == "" {
-				return false, fmt.Sprintf("%s: the merge has no document for its record (the item was removed or its id changed: ./zn remap after a compaction, a merge by hand after a renumber)", id)
+				return false, fmt.Sprintf("%s: the merge has no document for its record (the item was removed or its id changed: zn remap after a compaction, a merge by hand after a renumber)", id)
 			}
 		}
 		plans = append(plans, planRec{id: id, action: action, text: text, folder: folder})

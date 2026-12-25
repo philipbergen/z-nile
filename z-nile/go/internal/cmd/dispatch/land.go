@@ -93,10 +93,10 @@ func (d *dispatcher) landRun(id string, action dispatch.Action, pr dispatch.PR) 
 	layer := pr.Branch
 	wt := d.worktreeAt(layer, action.Head)
 	if wt == "" {
-		d.say("stop: no worktree holds %s at %s: ./zn done %s in the worktree on that layer lands it", layer, action.Head, id)
+		d.say("stop: no worktree holds %s at %s: zn done %s in the worktree on that layer lands it", layer, action.Head, id)
 		return dispatch.ExitGate, nil
 	}
-	pinned := fmt.Sprintf("./zn done %s --match-head %s", id, action.Head)
+	pinned := fmt.Sprintf("zn done %s --match-head %s", id, action.Head)
 	d.say("landing: %s in %s", pinned, wt)
 	code, timedOut, last := d.done(wt, "done", id, "--match-head", action.Head)
 	if code == 0 && !timedOut {
@@ -112,9 +112,9 @@ func (d *dispatcher) landRun(id string, action dispatch.Action, pr dispatch.PR) 
 		bound, _ = deliveryutil.BoundOnMain(d.ctx, d.main, d.env.Environ, id, fresh)
 	}
 	if bound != "" {
-		d.say("%s is bound on main as %s although ./zn done exited %d (%s): finishing it", id, bound, code, last)
+		d.say("%s is bound on main as %s although zn done exited %d (%s): finishing it", id, bound, code, last)
 		if again, _, said := d.done(wt, "done", id); again != 0 {
-			d.warn("note: ./zn done %s exited %d (%s); %s is on main as %s", id, again, said, id, bound)
+			d.warn("note: zn done %s exited %d (%s); %s is on main as %s", id, again, said, id, bound)
 		}
 		d.landed()
 		return dispatch.ExitDone, nil

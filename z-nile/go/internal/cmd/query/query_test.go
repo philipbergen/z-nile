@@ -188,7 +188,7 @@ func TestBasicQueryCommands(t *testing.T) {
 	}
 
 	// raft-plan
-	wantSkip := "skip c0010: standalone (no coupled siblings): ./zn ready c0010 readies it alone"
+	wantSkip := "skip c0010: standalone (no coupled siblings): zn ready c0010 readies it alone"
 	c, o, e, _ = execQueryQ(wtDir, nil, "raft-plan")
 	if c != 0 || strings.TrimSpace(o) != wantSkip || e != "" {
 		t.Fatalf("raft-plan = (%d, %q, %q)", c, o, e)
@@ -208,15 +208,15 @@ func TestBasicQueryCommands(t *testing.T) {
 
 	// prompt
 	c, _, e, _ = execQueryQ(wtDir, nil, "prompt", "c0010")
-	if c != 1 || strings.TrimSpace(e) != "prompt takes a raft id (an issue's raft: ./zn find <id>)" {
+	if c != 1 || strings.TrimSpace(e) != "prompt takes a raft id (an issue's raft: zn find <id>)" {
 		t.Fatalf("prompt issue id = (%d, %q)", c, e)
 	}
 	c, _, e, _ = execQueryQ(wtDir, nil, "prompt", "R9999")
-	if c != 1 || strings.TrimSpace(e) != "R9999 is not readied: run /z-ready R9999 (./zn ready R9999) in the main checkout" {
+	if c != 1 || strings.TrimSpace(e) != "R9999 is not readied: run /z-ready R9999 (zn ready R9999) in the main checkout" {
 		t.Fatalf("prompt unreadied = (%d, %q)", c, e)
 	}
 	c, _, e, _ = execQueryQ(wtDir, nil, "prompt", "R0010")
-	if c != 1 || strings.TrimSpace(e) != "no prompt for R0010: run ./zn ready R0010 in the main checkout to regenerate it" {
+	if c != 1 || strings.TrimSpace(e) != "no prompt for R0010: run zn ready R0010 in the main checkout to regenerate it" {
 		t.Fatalf("prompt missing file = (%d, %q)", c, e)
 	}
 	promptFile := filepath.Join(mainDir, ".trackers", "z-nile", "rafts", "active", "R0010", "prompt.md")

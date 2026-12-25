@@ -71,7 +71,7 @@ func formatNothingWrittenTrip(err error) string {
 	if strings.Contains(msg, marker) {
 		return strings.Replace(msg, marker, "; nothing written"+marker, 1)
 	}
-	return msg + "; nothing written; run evals in a worktree nothing else edits (./zn worktree)"
+	return msg + "; nothing written; run evals in a worktree nothing else edits (zn worktree)"
 }
 
 func prepareEvalContext(ctx context.Context, env guardutil.Env, p parsedArgs) (evalContext, int) {

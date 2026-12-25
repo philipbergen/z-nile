@@ -26,7 +26,7 @@ import (
 const exitLiveUnavailable = 3
 
 // liveUsage is `./zn live` with no op.
-const liveUsage = "usage: ./zn live <op> [flags]; ops: build register beat claim release gone stop workers claims wait events poke emit app progress session term status shutdown serve pool-exec pool-status pool-drain index-list index-status index-work index-snapshot bus-sync"
+const liveUsage = "usage: zn live <op> [flags]; ops: build register beat claim release gone stop workers claims wait events poke emit app progress session term status shutdown serve pool-exec pool-status pool-drain index-list index-status index-work index-snapshot bus-sync"
 
 // liveBuildTimeout bounds one build of znlive.
 var liveBuildTimeout = 10 * time.Minute
@@ -86,7 +86,7 @@ func runLiveLauncher(args []string, d deps) int {
 	env := withEnv(d.env, set)
 	if bin := envLookup(d.env, "ZN_LIVE_BIN"); bin != "" {
 		if !isExecutableFile(bin) {
-			fmt.Fprintf(d.stderr, "live layer unavailable: ZN_LIVE_BIN %s is not an executable (./zn live build makes it)\n", bin)
+			fmt.Fprintf(d.stderr, "live layer unavailable: ZN_LIVE_BIN %s is not an executable (zn live build makes it)\n", bin)
 			return exitLiveUnavailable
 		}
 		liveBin = bin
@@ -99,10 +99,10 @@ func runLiveLauncher(args []string, d deps) int {
 			}
 		default:
 			if !isExecutableFile(liveBin) {
-				fmt.Fprintln(d.stderr, "live layer unavailable: the build of znlive failed (./zn live build shows why)")
+				fmt.Fprintln(d.stderr, "live layer unavailable: the build of znlive failed (zn live build shows why)")
 				return exitLiveUnavailable
 			}
-			fmt.Fprintln(d.stderr, "rebuild of znlive failed; using the existing build; ./zn live build shows why")
+			fmt.Fprintln(d.stderr, "rebuild of znlive failed; using the existing build; zn live build shows why")
 		}
 	}
 	rest := args[1:]
@@ -130,7 +130,7 @@ func runLiveLauncher(args []string, d deps) int {
 		}
 		// a binary from before the app says so, instead of "unknown command"
 		if !strings.Contains(probeLive(liveBin, env), "|app|") {
-			fmt.Fprintln(d.stderr, "this znlive build does not know app: ./zn live build rebuilds it from the main checkout (the change must be on main), or set ZN_LIVE_ROOT to a checkout that has it")
+			fmt.Fprintln(d.stderr, "this znlive build does not know app: zn live build rebuilds it from the main checkout (the change must be on main), or set ZN_LIVE_ROOT to a checkout that has it")
 			return exitLiveUnavailable
 		}
 	}

@@ -6,7 +6,7 @@ Approve c0011, contract <CONTRACT12>? [y/N] c0011: approving in origin/main
 approved c0011 <SHA> on origin/main's design
 c0011: approved in origin/main (pending ref), but it does not count yet: push rejected after 5 tries: To <FX>/origin.git
  ! [rejected]        <SHA> -> main (stale info)
-error: failed to push some refs to '<FX>/origin.git'. Retry: ./zn approve c0011 --publish
+error: failed to push some refs to '<FX>/origin.git'. Retry: zn approve c0011 --publish
 --- stderr
 --- origin main
 port: seed more
@@ -30,7 +30,7 @@ $ zn approve c0011 --check
 exit 1
 --- stdout
 --- stderr
-c0011 has no approval; approving first needs the issue's explainer page (./zn explain c0011).
+c0011 has no approval; approving first needs the issue's explainer page (zn explain c0011).
 $ zn approve c0011 --publish
 exit 0
 --- stdout

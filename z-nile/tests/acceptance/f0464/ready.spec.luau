@@ -215,11 +215,11 @@ return t.spec("f0464 ready <issue> readies a ticket alone, end to end", function
 			local before = git(f.main, { "rev-parse", "origin/main" })
 			local on = trackerfix.tr(f, f.main, { "ready", "c0020", "--on", "R0001" }, denv)
 			t.expect(on.ok).toBe(false)
-			t.expect(has(on.stderr, "--on is not for ./zn dispatch")).toBe(true)
+			t.expect(has(on.stderr, "--on is not for zn dispatch")).toBe(true)
 			git(f.main, { "fetch", "-q", "origin" })
 			t.expect(git(f.main, { "rev-parse", "origin/main" })).toBe(before)
 			local r = trackerfix.tr(f, f.main, { "ready", "c0020" }, denv)
-			t.expect(has(r.stderr, "not for ./zn dispatch")).toBe(false)
+			t.expect(has(r.stderr, "not for zn dispatch")).toBe(false)
 			t.expect(has(r.stderr, "takes no --on")).toBe(false)
 			t.expect(r.ok).toBe(true)
 			local sha, rid, body = readyCommit(f, "c0020")
@@ -282,7 +282,7 @@ return t.spec("f0464 ready <issue> readies a ticket alone, end to end", function
 			t.expect(git(f.main, { "rev-parse", "origin/main" })).toBe(before)
 			-- work next names the command
 			local asked = ok(f, f.main, env, { "work", "next", "c0031", "--one" })
-			t.expect(has(asked, `./zn ready c0031 --on {base}`)).toBe(true)
+			t.expect(has(asked, `zn ready c0031 --on {base}`)).toBe(true)
 			-- and it readies it, recording On: <base>; the single raft is not light
 			ok(f, f.main, env, { "ready", "c0031", "--on", base })
 			local sha, rid, body = readyCommit(f, "c0031")

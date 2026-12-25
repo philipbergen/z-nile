@@ -108,7 +108,7 @@ func runRestack(ctx context.Context, e guardutil.Env, args []string) error {
 		mode = "cascade"
 		flag = " --cascade"
 	}
-	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "restack", raft.ID, fmt.Sprintf("./zn restack %s%s", raft.ID, flag)); err != nil {
+	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "restack", raft.ID, fmt.Sprintf("zn restack %s%s", raft.ID, flag)); err != nil {
 		return stateutil.CLIFail(err.Error())
 	}
 
@@ -633,12 +633,12 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 		}
 		plan := Decide(facts)
 		if plan.Action == "foreign" {
-			return stateutil.CLIFailf("restack stopped at %s: origin's branch (%s) holds a commit that your local branch (%s) was never based on, so it is someone else's work. Nothing was changed for this layer or any after it. To go on: git fetch, rebuild your commits on origin's tip (%s) (rebase %s onto origin/%s), then run ./zn restack %s again; or ask whoever pushed it.", layer.Name, originSHA, localSHA, originSHA, layer.Name, layer.Name, raft.ID)
+			return stateutil.CLIFailf("restack stopped at %s: origin's branch (%s) holds a commit that your local branch (%s) was never based on, so it is someone else's work. Nothing was changed for this layer or any after it. To go on: git fetch, rebuild your commits on origin's tip (%s) (rebase %s onto origin/%s), then run zn restack %s again; or ask whoever pushed it.", layer.Name, originSHA, localSHA, originSHA, layer.Name, layer.Name, raft.ID)
 		}
 		before := tip
 		if state.Conflict == layer.Name && plan.Action != "rebase" && state.Own > 0 {
 			if Emptied(state.Own, r.count(onto+".."+before)) {
-				return stateutil.CLIFailf("restack stopped at %s: the resolution emptied a commit of %s: its change is already below; stop and ask the owner. Do not git rebase --skip and do not commit it empty. ./zn restack %s --abort puts every branch back.", layer.Name, layer.Issue, raft.ID)
+				return stateutil.CLIFailf("restack stopped at %s: the resolution emptied a commit of %s: its change is already below; stop and ask the owner. Do not git rebase --skip and do not commit it empty. zn restack %s --abort puts every branch back.", layer.Name, layer.Issue, raft.ID)
 			}
 		}
 		if plan.Action == "skip" {
@@ -817,7 +817,7 @@ func (r *runner) start(raft store.Item) error {
 		if st := r.readState(); st != nil && st.Raft == raft.ID {
 			return stateutil.CLIFail(InProgressMessage(st.Raft, r.stoppedAt(st)))
 		}
-		return stateutil.CLIFailf("a git rebase is in progress in this worktree and it is not a restack's: finish it (git rebase --continue) or git rebase --abort, then run ./zn restack %s again", raft.ID)
+		return stateutil.CLIFailf("a git rebase is in progress in this worktree and it is not a restack's: finish it (git rebase --continue) or git rebase --abort, then run zn restack %s again", raft.ID)
 	}
 	if d, err := r.dirty(); err != nil {
 		return err
@@ -916,7 +916,7 @@ func (r *runner) straysOf(state *State) ([]Stray, error) {
 func (r *runner) continueRun(raft store.Item) error {
 	st := r.readState()
 	if st == nil || st.Raft != raft.ID {
-		return stateutil.CLIFailf("no restack of %s is in progress: nothing to continue (./zn restack %s starts one)", raft.ID, raft.ID)
+		return stateutil.CLIFailf("no restack of %s is in progress: nothing to continue (zn restack %s starts one)", raft.ID, raft.ID)
 	}
 	if cli.HasOrigin(r.ctx, r.e.RepoRoot, r.e.Environ) {
 		if err := r.reconcile(st); err != nil {
@@ -997,7 +997,7 @@ func (r *runner) abortRun(raft store.Item) error {
 		}
 	}
 	if len(moved) > 0 {
-		return stateutil.CLIFailf("restack of %s cannot be aborted: %s moved since the restack left it. Nothing was changed. Put the branch back (or decide it is yours) and run ./zn restack %s --abort again.", raft.ID, strings.Join(moved, ", "), raft.ID)
+		return stateutil.CLIFailf("restack of %s cannot be aborted: %s moved since the restack left it. Nothing was changed. Put the branch back (or decide it is yours) and run zn restack %s --abort again.", raft.ID, strings.Join(moved, ", "), raft.ID)
 	}
 	// Every step below raises like legacy sh.git: the first that fails stops the abort with the marker kept, so
 	// --abort can run again; the marker goes only once every branch is back.

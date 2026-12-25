@@ -164,7 +164,7 @@ func TestF0618AC3_ApprovePendingRef(t *testing.T) {
 	f.git(f.origin, "config", "receive.hideRefs", "refs/heads/main") // origin takes no push to main
 	_, said := f18Zn(f, step{tty: true, args: []string{"approve", "c0011"}})
 	f18Expect(f, f18Ref(f, f.main, f18Pending) != "", "no %s after an approval that could not publish", f18Pending)
-	f18Expect(f, strings.Contains(said, "./zn approve c0011 --publish"), "the failed publish does not name the retry")
+	f18Expect(f, strings.Contains(said, "zn approve c0011 --publish"), "the failed publish does not name the retry")
 	f18NoWorktree(f, "an unpublished approval")
 
 	code, queue := f18Zn(f, one("approve", "--queue"))
@@ -246,7 +246,7 @@ func TestF0618AC3_ApproveStagedPrep(t *testing.T) {
 	staged := f.main + "/.cache/plumbing/c0010/" + portItems + "c0010/c0010.md"
 	f.write(staged, strings.Replace(f.read(staged), "design: draft", "design: ready", 1))
 	code, said := f18Zn(f, step{tty: true, args: []string{"approve", "c0010"}})
-	f18Expect(f, code != 0 && strings.Contains(said, "./zn land --prep c0010"), "a design prepared only in its stage was approved, or the refusal does not name ./zn land --prep c0010")
+	f18Expect(f, code != 0 && strings.Contains(said, "zn land --prep c0010"), "a design prepared only in its stage was approved, or the refusal does not name ./zn land --prep c0010")
 	_, ok := f18Show(f, "main", portItems+"c0010/approval.md")
 	f18Expect(f, !ok, "an approval of an unlanded design reached origin")
 	f18NoWorktree(f, "the refused approval")

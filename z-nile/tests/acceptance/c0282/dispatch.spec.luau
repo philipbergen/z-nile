@@ -301,7 +301,7 @@ return t.spec("c0282 provenance through the dispatcher", function(it)
 			}, "a rank on c0096")
 			local stale = zn({ "dispatch", "c0096" })
 			t.expect(stale.code).toBe(4)
-			t.expect(has(stale.stdout, "run ./zn sync")).toBe(true)
+			t.expect(has(stale.stdout, "run zn sync")).toBe(true)
 			t.expect(has(fakecli.log(h), "realgh pr merge 50 ")).toBe(false)
 			-- the synced PR #51 carries what the engine's union yields: main's rows (approved, ranked) first, then ours; the gate merges it
 			fakecli.clear(h)

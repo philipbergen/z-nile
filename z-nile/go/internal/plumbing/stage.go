@@ -193,7 +193,7 @@ func OpenStage(ctx context.Context, mainRoot string, env []string, kind Kind, id
 	if m, dir, found, err := FindStage(mainRoot, id); err != nil {
 		return StageMeta{}, "", err
 	} else if found {
-		return m, dir, fmt.Errorf("%s already has a %s stage at %s: reuse it, or ./zn stage drop %s", id, m.Kind, dir, id)
+		return m, dir, fmt.Errorf("%s already has a %s stage at %s: reuse it, or zn stage drop %s", id, m.Kind, dir, id)
 	}
 	base, err := FreshMain(ctx, mainRoot, env)
 	if err != nil {
@@ -244,7 +244,7 @@ func EnsureStage(ctx context.Context, mainRoot string, env []string, kind Kind, 
 		return OpenStage(ctx, mainRoot, env, kind, id)
 	}
 	if meta.Kind != kind && !(meta.Kind == KindCapture && kind == KindPrep) {
-		return StageMeta{}, "", fmt.Errorf("%s has a %s stage open, not a %s one: land it, or ./zn stage drop %s", id, meta.Kind, kind, id)
+		return StageMeta{}, "", fmt.Errorf("%s has a %s stage open, not a %s one: land it, or zn stage drop %s", id, meta.Kind, kind, id)
 	}
 	if meta.Kind != kind {
 		// a capture's stage goes on as the design's: the same folder, now landed as a prep

@@ -17,8 +17,8 @@ import (
 )
 
 const usage = `usage:
-  ./zn outcome record --merged <sha> --kind <revert|fix-forward|incident|post-merge-check> --ref <id> --summary "<text>" [--filed-at <RFC3339>] [--project <name>] [--match-finding <token>]... [--flagged yes|no]
-  ./zn outcome list [--project <name>]`
+  zn outcome record --merged <sha> --kind <revert|fix-forward|incident|post-merge-check> --ref <id> --summary "<text>" [--filed-at <RFC3339>] [--project <name>] [--match-finding <token>]... [--flagged yes|no]
+  zn outcome list [--project <name>]`
 
 // Run executes the `./zn outcome` command and returns its process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {

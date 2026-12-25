@@ -213,7 +213,7 @@ return t.spec("c0552 AC5: Wave B2 both-form CLI parity", function(it)
 				{ PICKMAN_KIMI_SESSIONS = fakeKimi }
 			)
 			t.expect(badSpend.code).toBe(1)
-			t.expect(has(badSpend.stderr, "recorded with ./zn commit --phase")).toBe(true)
+			t.expect(has(badSpend.stderr, "recorded with zn commit --phase")).toBe(true)
 
 			local originTip = trim(fixture.git(origin, { "rev-parse", "main" }))
 			local beginSpend = runZn(

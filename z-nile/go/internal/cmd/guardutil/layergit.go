@@ -1013,7 +1013,7 @@ func CompleteReason(ctx context.Context, dir string, env []string, tracker *stor
 	}
 	finishSHA, patchID, ok := FinishStamp(ctx, dir, env, tracker, layer, base, tip)
 	if !ok {
-		return fmt.Sprintf("%s is not finished: ./zn finish %s", issue.ID, issue.ID)
+		return fmt.Sprintf("%s is not finished: zn finish %s", issue.ID, issue.ID)
 	}
 	if !Marked(ctx, dir, env, raft) {
 		return ""

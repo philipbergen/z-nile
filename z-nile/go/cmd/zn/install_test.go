@@ -474,7 +474,7 @@ func TestInstallSkillsOnlyRefusesCheckoutBinary(t *testing.T) {
 		stderr:    &errOut,
 		getuid:    func() int { return 501 },
 	}
-	if code := runInstall(d, []string{"--skills-only"}); code != exitRefused || !strings.Contains(errOut.String(), "./zn install") {
+	if code := runInstall(d, []string{"--skills-only"}); code != exitRefused || !strings.Contains(errOut.String(), "zn install") {
 		t.Fatalf("checkout --skills-only: code=%d stderr=%q", code, errOut.String())
 	}
 }

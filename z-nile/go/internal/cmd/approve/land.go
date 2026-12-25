@@ -344,7 +344,7 @@ func MaybeAutoLand(ctx context.Context, env guardutil.Env, wtDir, raftID string,
 	if runDone == nil {
 		runDone = cmddone.Run
 	}
-	fmt.Fprintf(e.Stdout, "All approvals hold for %s; running ./zn done %s\n", raftID, raftID)
+	fmt.Fprintf(e.Stdout, "All approvals hold for %s; running zn done %s\n", raftID, raftID)
 	doneEnv := e
 	doneEnv.RepoRoot = wtDir
 	doneEnv.RelCwd = ""

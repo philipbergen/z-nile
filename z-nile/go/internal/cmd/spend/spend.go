@@ -35,12 +35,12 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 	pos, opts := cli.ParseFlags(args, nil)
 	if cli.HasOrigin(ctx, e.RepoRoot, e.Environ) {
 		if inMain, err := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ); err == nil && inMain {
-			return stateutil.CLIFail("spend writes its row on the work branch: run it in that worktree (./zn worktree <id>), not the main checkout")
+			return stateutil.CLIFail("spend writes its row on the work branch: run it in that worktree (zn worktree <id>), not the main checkout")
 		}
 	}
 	pub := stateutil.Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
 	if !pub {
-		return stateutil.CLIFail("spend needs an origin remote (PICKMAN_PUBLISH=0 disables it); inside a raft, record with ./zn commit --phase")
+		return stateutil.CLIFail("spend needs an origin remote (PICKMAN_PUBLISH=0 disables it); inside a raft, record with zn commit --phase")
 	}
 	if len(pos) == 0 || !(store.IsIssueID(pos[0]) || store.IsRaftID(pos[0])) {
 		return stateutil.CLIFail("usage: spend <id> --phase capture|prep|design-review|deliver [--begin] [--model <id>] [--note <text>]")
@@ -51,7 +51,7 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		phase = vals[0]
 	}
 	if phase == "build" || phase == "code-review" {
-		return stateutil.CLIFailf("%s is recorded with ./zn commit --phase", phase)
+		return stateutil.CLIFailf("%s is recorded with zn commit --phase", phase)
 	}
 	if !slices.Contains(spendPhases, phase) {
 		return stateutil.CLIFail("spend --phase is capture, prep, design-review or deliver")
@@ -91,7 +91,7 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 			targets = m
 		}
 		if raftItem == nil || len(targets) == 0 {
-			return stateutil.CLIFail("run ./zn sync first")
+			return stateutil.CLIFail("run zn sync first")
 		}
 	} else {
 		item, ferr := tr.Find(id)
@@ -140,7 +140,7 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	activeReason := func(target string) string {
 		if phase == "capture" || phase == "deliver" {
-			return fmt.Sprintf("%s is active on origin/main: inside its raft, record with ./zn commit --phase", target)
+			return fmt.Sprintf("%s is active on origin/main: inside its raft, record with zn commit --phase", target)
 		}
 		return fmt.Sprintf("%s was readied before its %s spend was recorded: record nothing and report it", target, phase)
 	}
@@ -187,11 +187,11 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 				return stateutil.EngineErr(ferr)
 			}
 			if localItem == nil {
-				return stateutil.CLIFailf("%s is not in this checkout: run ./zn sync first", share.ID)
+				return stateutil.CLIFailf("%s is not in this checkout: run zn sync first", share.ID)
 			}
 			originState := stateutil.StateOfPath(doc)
 			if originState != localItem.State {
-				return stateutil.CLIFailf("%s is %s on origin/main and %s in this checkout: run ./zn sync first", share.ID, originState, localItem.State)
+				return stateutil.CLIFailf("%s is %s on origin/main and %s in this checkout: run zn sync first", share.ID, originState, localItem.State)
 			}
 		}
 	}
@@ -317,7 +317,7 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 			return stateutil.EngineErr(ferr)
 		}
 		if item == nil {
-			return stateutil.CLIFailf("%s is not in this checkout: run ./zn sync first", share.ID)
+			return stateutil.CLIFailf("%s is not in this checkout: run zn sync first", share.ID)
 		}
 		homes[share.ID] = item.Dir
 		useAI, useTok := ai, tok

@@ -27,4 +27,4 @@ $ zn go-status extra
 exit 1
 --- stdout
 --- stderr
-usage: ./zn go-status
+usage: zn go-status

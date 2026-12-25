@@ -782,7 +782,7 @@ func TestF0709AC3_PartialFailureAndPendingPublishFallback(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("expected non-zero when PICKMAN_PUBLISH=0")
 	}
-	if !strings.Contains(se, "./zn approve c0011 --publish") || !strings.Contains(se, "./zn approve c0012 --publish") {
+	if !strings.Contains(se, "zn approve c0011 --publish") || !strings.Contains(se, "zn approve c0012 --publish") {
 		t.Fatalf("stderr missing per-ticket retry commands:\n%s", se)
 	}
 	if f2.refSHA(f2.hostB, "refs/zn/pending-approve/c0011") == "" || f2.refSHA(f2.hostB, "refs/zn/pending-approve/c0012") == "" {

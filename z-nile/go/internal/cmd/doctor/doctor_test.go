@@ -56,7 +56,7 @@ func TestDoctorUsageAndParity(t *testing.T) {
 		Stdout: &out,
 		Stderr: &errBuf,
 	})
-	if code != 1 || !strings.Contains(errBuf.String(), "usage: ./zn doctor [--parity] [--models]") {
+	if code != 1 || !strings.Contains(errBuf.String(), "usage: zn doctor [--parity] [--models]") {
 		t.Fatalf("expected usage error, got code=%d stderr=%q", code, errBuf.String())
 	}
 

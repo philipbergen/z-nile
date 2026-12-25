@@ -20,7 +20,7 @@ parallel: no
 next: z-run R0020
 dispatch: z-run R0020 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
 dispatch: z-run on claude: ok (done), 123 tokens
-stop: z-run ended but R0020's PR is still a draft: ./zn done did not run
+stop: z-run ended but R0020's PR is still a draft: zn done did not run
 --- stderr
 --- origin main
 port: tracker: ready R0020 Second raft

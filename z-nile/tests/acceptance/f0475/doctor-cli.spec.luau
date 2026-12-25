@@ -278,7 +278,7 @@ return t.spec("f0475 zn doctor CLI", function(it)
 					env = { PATH = bin, HOME = fakeHome },
 				})
 				t.expect(rBad.code).toBe(1)
-				t.expect(has(rBad.stderr, "usage: ./zn doctor [--parity]")).toBe(true)
+				t.expect(has(rBad.stderr, "usage: zn doctor [--parity]")).toBe(true)
 			end
 
 			-- optional go absent warns but exits 0

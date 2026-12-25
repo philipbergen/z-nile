@@ -1,0 +1,41 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 05:28	2 runs	0	0	other			0.520	0.748			tokens,ai
+2026-12-24 05:30	c0734: sweep Go output literals, testdata, goldens, and overridden specs to bare zn	1477	1479	build							tokens,wall,cpu,ai
+2026-12-24 05:42	33 specs	0	0	test			342.768	6.577		342.768	tokens,ai
+2026-12-24 06:03	affected	0	0	test			96.162	29.447		96.162	tokens,ai
+2026-12-24 06:04	c0734: restore doctor/reap/dispatch ./zn exclusions and fix work/golden tests	39	39	build							tokens,wall,cpu,ai
+2026-12-24 06:07	static	0	0	test			162.631	18.646		162.631	tokens,ai
+2026-12-24 06:08	c0734: update cachepaths allowlist for bare zn prompt.go string	1	1	build							tokens,wall,cpu,ai
+2026-12-24 06:13	static	0	0	test			219.820	19.229		219.820	tokens,ai
+2026-12-24 06:16	static	0	0	test			183.475	13.884		183.475	tokens,ai
+2026-12-24 06:21	static	0	0	test			273.901	15.327		273.901	tokens,ai
+2026-12-24 06:21	1 spec	0	0	test			11.867	7.585		11.867	tokens,ai
+2026-12-24 06:22	29 specs	0	0	test			74.873	2.185		74.873	tokens,ai
+2026-12-24 06:22	2 specs	0	0	test			8.339	2.055		8.339	tokens,ai
+2026-12-24 06:23	2 runs	0	0	other			4.356	33.031			tokens,ai
+2026-12-25 06:30	c0734: sweep newly landed ./zn Go output literals	21	21	build							tokens,wall,cpu,ai
+2026-12-25 06:32	c0734: update 3 newly merged unit tests for bare zn output	4	4	build							tokens,wall,cpu,ai
+2026-12-25 06:35	static	0	0	test			147.523	34.566		147.523	tokens,ai
+2026-12-25 06:35	c0734: update done_conflict_test.go for bare zn restack hint	1	1	build							tokens,wall,cpu,ai
+2026-12-25 06:41	static	0	0	test			322.024	18.916		322.024	tokens,ai
+2026-12-25 06:43	static	0	0	test			111.132	14.664		111.132	tokens,ai
+2026-12-25 06:43	1 spec	0	0	test			20.530	9.100		20.530	tokens,ai
+2026-12-25 06:46	29 specs	0	0	test			138.801	3.417		138.801	tokens,ai
+2026-12-25 07:32	static	0	0	test			113.388	18.484		113.388	tokens,ai
+2026-12-25 07:33	1 spec	0	0	test			5.329	4.003		5.329	tokens,ai
+2026-12-25 07:36	29 specs	0	0	test			217.671	3.646		217.671	tokens,ai
+2026-12-25 07:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 07:37	c0734: final verification log and decisions	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 07:37	R0448: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 07:45	affected	0	0	test			329.475	23.215		329.475	tokens,ai
+2026-12-25 07:46	15 runs	0	0	other			127.993	71.889			tokens,ai
+2026-12-25 07:47	R0448: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 07:47	c0734: add explainer.html for approval and design item 13	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 07:48	R0448: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 07:51	R0448: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 08:02	affected	0	0	test			367.467	19.564		367.467	tokens,ai
+2026-12-25 08:05	affected	0	0	test			176.587	18.118		176.587	tokens,ai
+2026-12-25 08:11	affected	0	0	test			286.646	20.542		286.646	tokens,ai
+2026-12-25 08:11	1 spec	0	0	test			9.144	2.828		9.144	tokens,ai
+2026-12-25 08:14	affected	0	0	test			194.019	20.094		194.019	tokens,ai
+2026-12-25 08:17	R0448: bind c0734	1311	1311	deliver	19136832	gemini-4-neon-xhigh					wall,cpu,ai

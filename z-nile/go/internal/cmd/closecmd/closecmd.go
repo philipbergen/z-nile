@@ -50,7 +50,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 
 func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string) error {
 	if len(pos) != 1 || pos[0] == "" {
-		return stateutil.CLIFail(`usage: ./zn close <issue> --reason "<why>" [--carry]`)
+		return stateutil.CLIFail(`usage: zn close <issue> --reason "<why>" [--carry]`)
 	}
 	id := pos[0]
 	reasonArg := ""
@@ -147,7 +147,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	}
 
 	if !stateutil.Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr) {
-		return stateutil.CLIFailf(`close needs an origin remote (PICKMAN_PUBLISH=0 disables it): ./zn close %s --reason "<why>" --carry closes it in this tree`, id)
+		return stateutil.CLIFailf(`close needs an origin remote (PICKMAN_PUBLISH=0 disables it): zn close %s --reason "<why>" --carry closes it in this tree`, id)
 	}
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, true); err != nil {
 		return err

@@ -2,12 +2,12 @@ $ zn approve c0011
 exit 1
 --- stdout
 --- stderr
-c0011: approve is refused without a terminal on stdin. Run ./zn approve c0011 yourself, in a terminal.
+c0011: approve is refused without a terminal on stdin. Run zn approve c0011 yourself, in a terminal.
 $ zn approve c0011
 exit 1
 --- stdout
 --- stderr
-c0011: approve is refused while ZN_DISPATCH is set. Run ./zn approve c0011 yourself, in a terminal.
+c0011: approve is refused while ZN_DISPATCH is set. Run zn approve c0011 yourself, in a terminal.
 $ zn approve c0011
 exit 1
 --- stdout
@@ -17,7 +17,7 @@ $ zn approve c0011
 exit 1
 --- stdout
 --- stderr
-c0011: approve is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply S1 in a terminal.
+c0011: approve is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with zn approve --ruling, then ask the person to run zn approve --apply S1 in a terminal.
 $ zn approve R0020 --check
 exit 1
 --- stdout
@@ -27,7 +27,7 @@ $ zn approve
 exit 1
 --- stdout
 --- stderr
-approve is refused without a terminal on stdin. Run ./zn approve yourself, in a terminal.
+approve is refused without a terminal on stdin. Run zn approve yourself, in a terminal.
 $ zn approve c0011 --check --publish
 exit 1
 --- stdout

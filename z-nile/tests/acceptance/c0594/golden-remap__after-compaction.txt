@@ -2,7 +2,7 @@ $ zn compact --force  (in .worktree/second)
 exit 0
 --- stdout
 compacted 4 issues and 0 rafts; the map is in .trackers/compaction.txt
-in flight: job: on each, run ./zn remap before merging origin/main
+in flight: job: on each, run zn remap before merging origin/main
 --- stderr
 $ zn remap  (in .worktree/job)
 exit 0

@@ -3,4 +3,4 @@ exit 1
 --- stdout
 --- stderr
 compact: these branches change a project root (.trackers/<project>/, ...) or tests/acceptance/: other
-land or delete them first, or pass --force and run ./zn remap on each
+land or delete them first, or pass --force and run zn remap on each

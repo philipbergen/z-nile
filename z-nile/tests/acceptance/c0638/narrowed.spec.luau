@@ -269,7 +269,7 @@ local HUNKS: { [string]: { Hunk } } = {
 				has(say(failed), `{ID}: approved in a worktree of origin/main, but it does not count yet: `)
 			)
 				.toBe(true)
-			t.expect(has(say(failed), `Retry: ./zn approve {ID} --publish`)).toBe(true)
+			t.expect(has(say(failed), `Retry: zn approve {ID} --publish`)).toBe(true)
 			t.expect(count()).toBe(commits)
 			-- the record stays, committed, in the command's worktree
 			t.expect(fs.isDir(scratch)).toBe(true) -- the command's worktree is kept after a failure
@@ -281,7 +281,7 @@ local HUNKS: { [string]: { Hunk } } = {
 			-- c0638 override: where it was approved is not pinned (a worktree of origin/main, or none)
 			t.expect(has(say(failed), `{ID}: approved in `)).toBe(true)
 			t.expect(has(say(failed), `, but it does not count yet: `)).toBe(true)
-			t.expect(has(say(failed), `Retry: ./zn approve {ID} --publish`)).toBe(true)
+			t.expect(has(say(failed), `Retry: zn approve {ID} --publish`)).toBe(true)
 			t.expect(count()).toBe(commits)
 			-- the record stays, committed, in the command's worktree (c0638: or in a ref)
 			local record = kept()

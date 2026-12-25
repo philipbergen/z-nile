@@ -148,7 +148,7 @@ func Parse(text string) (Plan, error) {
 // Format emits canonical LF-only TOML for tributary with order.
 func Format(tributary string, order []string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Tributary plan for %q (managed by ./zn plan).\n", tributary)
+	fmt.Fprintf(&b, "# Tributary plan for %q (managed by zn plan).\n", tributary)
 	if len(order) == 0 {
 		b.WriteString("order = []\n")
 		return b.String()

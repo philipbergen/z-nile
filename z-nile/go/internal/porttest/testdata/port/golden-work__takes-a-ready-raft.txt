@@ -11,7 +11,7 @@ exit 0
 --- stdout
 # Work
 Do the work.
-This session's raft is R0013. Pass it to every ./zn work next.
+This session's raft is R0013. Pass it to every zn work next.
 R0013 needs 1 unit; 1 can be worked now
 band 0  R0013  ready         none                 unblocks 0
 now: R0013 (any CLI can)
@@ -19,9 +19,9 @@ now: R0013 (any CLI can)
 $ zn work queue
 exit 0
 --- stdout
-c0010: its idea needs the person (no idea-review-001.md (the idea was not challenged): ./zn idea c0010)
-c0011: ready refuses it: c0011 has no approval: run ./zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
-d0012: ready refuses it: d0012 has no approval: run ./zn approve d0012 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+c0010: its idea needs the person (no idea-review-001.md (the idea was not challenged): zn idea c0010)
+c0011: ready refuses it: c0011 has no approval: run zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+d0012: ready refuses it: d0012 has no approval: run zn approve d0012 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
 --- stderr
 $ zn work graph R0013
 exit 0
@@ -33,7 +33,7 @@ now: R0013 (any CLI can)
 $ zn work next R0013
 exit 0
 --- stdout
-R0013: ready - R0013 is prepared and ready would accept it. From the main checkout run ./zn ready R0013, then ask again.
+R0013: ready - R0013 is prepared and ready would accept it. From the main checkout run zn ready R0013, then ask again.
 --- stderr
 $ zn work status
 exit 0
@@ -43,10 +43,10 @@ nobody holds a raft
 $ zn work next --gave R0013 --one
 exit 0
 --- stdout
-R0013: ready - R0013 is prepared and ready would accept it. From the main checkout run ./zn ready R0013, then ask again.
-c0010: its idea needs the person (no idea-review-001.md (the idea was not challenged): ./zn idea c0010)
-c0011: ready refuses it: c0011 has no approval: run ./zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
-d0012: ready refuses it: d0012 has no approval: run ./zn approve d0012 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+R0013: ready - R0013 is prepared and ready would accept it. From the main checkout run zn ready R0013, then ask again.
+c0010: its idea needs the person (no idea-review-001.md (the idea was not challenged): zn idea c0010)
+c0011: ready refuses it: c0011 has no approval: run zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+d0012: ready refuses it: d0012 has no approval: run zn approve d0012 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
 --- stderr
 --- origin main
 port: tracker: approve c0013

@@ -55,13 +55,13 @@ func CodeChecks() []string { return slices.Clone(codeChecks) }
 
 // FinalBrief is what a raft's one adversarial review covers; the worker's action says the same.
 func FinalBrief(id string) string {
-	return fmt.Sprintf(" This final review is the raft's one adversarial review: no per-layer code review is run. It covers the code as well as the fit to the idea. Read the diff (git diff origin/main...HEAD) and the tests, not only trace.md, apply every check of zz-review's Code checks to it (%s) and record them in final-review-NNN.md. For each ticket with no passing design-review-NNN.md (an easy ticket's short note, or a normal ticket whose designer skipped the review), judge its design with zz-review design mode's checks; and if the ticket needs more than it has, say so with a line in the review: an easy ticket that is not easy, Level: normal or Level: risky; a ticket that needs a design review, Level: risky (in a raft of several tickets name the ticket: Level: <ticket> <level>). A line below the ticket's own level raises nothing, and one at it raises only a ticket that has just a short note. Run it on a model other than the one that built it (./zn model final-review --for %s names it). Rounds follow the code maximum of the raft's highest level.",
+	return fmt.Sprintf(" This final review is the raft's one adversarial review: no per-layer code review is run. It covers the code as well as the fit to the idea. Read the diff (git diff origin/main...HEAD) and the tests, not only trace.md, apply every check of zz-review's Code checks to it (%s) and record them in final-review-NNN.md. For each ticket with no passing design-review-NNN.md (an easy ticket's short note, or a normal ticket whose designer skipped the review), judge its design with zz-review design mode's checks; and if the ticket needs more than it has, say so with a line in the review: an easy ticket that is not easy, Level: normal or Level: risky; a ticket that needs a design review, Level: risky (in a raft of several tickets name the ticket: Level: <ticket> <level>). A line below the ticket's own level raises nothing, and one at it raises only a ticket that has just a short note. Run it on a model other than the one that built it (zn model final-review --for %s names it). Rounds follow the code maximum of the raft's highest level.",
 		strings.Join(codeChecks, ", "), id)
 }
 
 // LapsedNote tells the final review of a raft readied as light what the light rule measured at its tip.
 func LapsedNote(why string) string {
-	return fmt.Sprintf(" This raft was readied as light (./zn ready <issue> on an easy ticket) and is not light at its tip: %s. Judge whether its ticket is still easy, and raise it with a Level line if it is not.", why)
+	return fmt.Sprintf(" This raft was readied as light (zn ready <issue> on an easy ticket) and is not light at its tip: %s. Judge whether its ticket is still easy, and raise it with a Level line if it is not.", why)
 }
 
 // LaterRule is what a review round after the first reads and may raise.
@@ -71,7 +71,7 @@ func LaterRule(prevReview, prevRefute string) string {
 
 // task is the prompt's sentence for the step itself. It names the skill's file, which every CLI reads itself, and pastes nothing of it.
 func task(in PromptInput) string {
-	check := fmt.Sprintf("Before you end, run `./zn lessons --check-review %s/review.md` and fix every problem it names.", in.StateDir)
+	check := fmt.Sprintf("Before you end, run `zn lessons --check-review %s/review.md` and fix every problem it names.", in.StateDir)
 	switch {
 	case in.Step == "z-ticket":
 		into := ""
@@ -85,7 +85,7 @@ func task(in PromptInput) string {
 			if in.StateDir != "" {
 				path = filepath.Join(in.StateDir, "prompt.md")
 			} else {
-				path = fmt.Sprintf("./zn prompt %s", in.ID)
+				path = fmt.Sprintf("zn prompt %s", in.ID)
 			}
 		}
 		return fmt.Sprintf("Read `%s` and follow it for %s: its input is the raft's prompt, `%s`; read the whole file first.", in.SkillPath, in.ID, path)
@@ -102,7 +102,7 @@ func task(in PromptInput) string {
 		if in.Marked {
 			traceOut = "trace-NNN.md"
 		}
-		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in final mode. The skeleton is from `./zn trace %[2]s%[7]s`. Fill it at `%[3]s/trace.md`, then verify with `./zn trace %[2]s%[7]s --check --file %[3]s/trace.md`: a stale line names a commit that came after the table. Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers both and moves them into place as `final-review-NNN.md` and `%[8]s`.%[4]s%[5]s %[6]s",
+		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in final mode. The skeleton is from `zn trace %[2]s%[7]s`. Fill it at `%[3]s/trace.md`, then verify with `zn trace %[2]s%[7]s --check --file %[3]s/trace.md`: a stale line names a commit that came after the table. Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers both and moves them into place as `final-review-NNN.md` and `%[8]s`.%[4]s%[5]s %[6]s",
 			in.SkillPath, in.ID, in.StateDir, FinalBrief(in.ID), lapsed, check, throughFlag, traceOut)
 	case in.Step == review && in.Mode == "code":
 		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in code mode (per-layer review of a risk: risky layer). Include `Verdict:` and `Inputs: <commit sha>` lines and do NOT write `Commit:` or `Patch:` lines (the dispatcher stamps them). Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers and stamps it into `%[2]s`'s folder as `review-NNN.md`. %[4]s",
@@ -140,11 +140,11 @@ func Prompt(in PromptInput) string {
 		item = " for " + in.ID
 	}
 	return strings.Join([]string{
-		fmt.Sprintf("You are running the z-nile step %s%s, headless and unattended, under ./zn dispatch.", in.Step, item),
+		fmt.Sprintf("You are running the z-nile step %s%s, headless and unattended, under zn dispatch.", in.Step, item),
 		what,
-		"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
+		"Search with `zn lessons <terms>` when you are about to do something a lesson might cover.",
 		where(in),
-		fmt.Sprintf("Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `%s/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. Word each question and option as the `## Choice prompts` section of `z-nile/skills/zz-rules/SKILL.md` says. When a raft is fully built, green, and its final review is approved and only human `./zn approve` or `./zn done` remains, do not write `questions.md`; end the step cleanly with a `Ready to merge` comment so the dispatcher records `outcome: \"awaiting-approval\"` or `outcome: \"awaiting-land\"`. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.", in.StateDir),
+		fmt.Sprintf("Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `%s/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. Word each question and option as the `## Choice prompts` section of `z-nile/skills/zz-rules/SKILL.md` says. When a raft is fully built, green, and its final review is approved and only human `zn approve` or `zn done` remains, do not write `questions.md`; end the step cleanly with a `Ready to merge` comment so the dispatcher records `outcome: \"awaiting-approval\"` or `outcome: \"awaiting-land\"`. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.", in.StateDir),
 		"Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.",
 		"Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.",
 	}, "\n") + "\n"
@@ -157,18 +157,18 @@ func where(in PromptInput) string {
 		return fmt.Sprintf("Work only in `%s`: it is your working directory. Never edit the main checkout.", in.Worktree)
 	}
 	if in.Step == review {
-		return fmt.Sprintf("Run `./zn` in `%s`: it is your working directory, the main checkout, which you read and never edit. The item you review is in its stage, `%s` (`$ZN_STAGE_DIR`); write only your review, where this prompt says.", in.Worktree, in.StageDir)
+		return fmt.Sprintf("Run `zn` in `%s`: it is your working directory, the main checkout, which you read and never edit. The item you review is in its stage, `%s` (`$ZN_STAGE_DIR`); write only your review, where this prompt says.", in.Worktree, in.StageDir)
 	}
-	land := "`./zn land --prep " + in.ID + "`"
+	land := "`zn land --prep " + in.ID + "`"
 	switch {
 	case in.Step == "z-ticket":
-		land = "`./zn land --capture <id>`"
+		land = "`zn land --capture <id>`"
 	case in.Step == "z-raft" || strings.HasPrefix(in.ID, "R"):
-		land = "`./zn land --raft <R-id>`"
+		land = "`zn land --raft <R-id>`"
 	}
-	stage := "the stage its command opens under `.cache/plumbing/<id>/` (`./zn idea <id>` or `./zn stage <id>` for an issue, `./zn new raft` prints a raft's)"
+	stage := "the stage its command opens under `.cache/plumbing/<id>/` (`zn idea <id>` or `zn stage <id>` for an issue, `zn new raft` prints a raft's)"
 	if in.StageDir != "" {
 		stage = fmt.Sprintf("its stage, `%s` (`$ZN_STAGE_DIR`)", in.StageDir)
 	}
-	return fmt.Sprintf("Run `./zn` in `%s`: it is your working directory, the main checkout, which you read and never edit. The item's files are in %s, the only folder you write; land it with %s, which goes through the run's broker.", in.Worktree, stage, land)
+	return fmt.Sprintf("Run `zn` in `%s`: it is your working directory, the main checkout, which you read and never edit. The item's files are in %s, the only folder you write; land it with %s, which goes through the run's broker.", in.Worktree, stage, land)
 }

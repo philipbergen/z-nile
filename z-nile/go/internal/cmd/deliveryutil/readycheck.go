@@ -529,7 +529,7 @@ func LightReason(f LightFacts) string {
 			return bad
 		}
 		if raised != "" {
-			return fmt.Sprintf("a review says this is not easy (Level: %s): it takes the full path: run ./zn stop on its raft (it publishes the raised risk:, sets design: draft and takes the ticket out of the raft), then z-design in full (every section, acceptance specs, experiments and size; a design review only for a risky ticket), then ./zn ready <id> (it readies the ticket alone)", raised)
+			return fmt.Sprintf("a review says this is not easy (Level: %s): it takes the full path: run zn stop on its raft (it publishes the raised risk:, sets design: draft and takes the ticket out of the raft), then z-design in full (every section, acceptance specs, experiments and size; a design review only for a risky ticket), then zn ready <id> (it readies the ticket alone)", raised)
 		}
 	}
 	if f.HasDesignRev && !f.DesignReviewed {
@@ -602,7 +602,7 @@ func ReadyCheckRecord(id, grouped string, members []ReadyMember, reviewFiles map
 	}
 	redesigned := stateutil.Regrouped(m, now)
 	if len(redesigned) > 0 {
-		return fmt.Sprintf("%s: %s changed on origin/main since %s grouped it: z-raft drops it (./zn unfold %s <id>) or folds it again with a new coherence review", id, strings.Join(redesigned, ", "), id, id)
+		return fmt.Sprintf("%s: %s changed on origin/main since %s grouped it: z-raft drops it (zn unfold %s <id>) or folds it again with a new coherence review", id, strings.Join(redesigned, ", "), id, id)
 	}
 	if len(members) > 1 && !stateutil.ReviewCovers(reviewFiles, m) {
 		return fmt.Sprintf("%s's coherence review predates its record: run a new raft-mode round (z-raft, zz-review); never edit a review that is already written", id)
@@ -822,7 +822,7 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 			}
 		}
 		if rw != nil && rw.HasSince {
-			return fmt.Sprintf("%s: reworked since approval (W%d). Run ./zn approve %s again.", m.ID, rw.Since, m.ID), true
+			return fmt.Sprintf("%s: reworked since approval (W%d). Run zn approve %s again.", m.ID, rw.Since, m.ID), true
 		}
 	}
 	first := ""
@@ -871,7 +871,7 @@ func ReadyPostPrepIdeaProblem(id, doc, reviewText string, hasReview bool) string
 	fm := cli.LenientFront(doc)
 	if key, ok := fm["idea"]; ok && key != "" {
 		if key != "challenged" || !hasReview || strings.TrimSpace(reviewText) == "" {
-			return fmt.Sprintf("%s: no idea-review-001.md (the idea was not challenged): ./zn idea %s", id, id)
+			return fmt.Sprintf("%s: no idea-review-001.md (the idea was not challenged): zn idea %s", id, id)
 		}
 	}
 	waiting := query.OpenWaiting(doc)
@@ -914,7 +914,7 @@ func ReadyIdeaUnrecaptured(ctx context.Context, dir string, env []string, id, do
 	}
 	recaptured, _, _ := stateutil.IdeaRecaptured(ctx, dir, env, id, entries, front["design"] == "ready", hash, hasHash, head)
 	if !recaptured {
-		return fmt.Sprintf(`%s: idea rework W%d has not been re-captured on origin/main: run ./zn idea %s --text "<owner note>" and ./zn land -m "tracker: new %s <title>" first`, id, maxIdeaN, id, id)
+		return fmt.Sprintf(`%s: idea rework W%d has not been re-captured on origin/main: run zn idea %s --text "<owner note>" and zn land -m "tracker: new %s <title>" first`, id, maxIdeaN, id, id)
 	}
 	revText, hasRev := files["idea-review-001.md"]
 	return ReadyPostPrepIdeaProblem(id, doc, revText, hasRev)

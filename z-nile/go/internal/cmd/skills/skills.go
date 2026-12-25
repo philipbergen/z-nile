@@ -720,11 +720,11 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 	for _, k := range guardutil.SortedKeys(flagOpts) {
 		if k != "--check" {
-			return fail(fmt.Sprintf("usage: ./zn skills [--check] (unknown option %s)", k))
+			return fail(fmt.Sprintf("usage: zn skills [--check] (unknown option %s)", k))
 		}
 	}
 	if len(pos) > 0 {
-		return fail("usage: ./zn skills [--check]")
+		return fail("usage: zn skills [--check]")
 	}
 	if len(flagOpts["--check"]) > 0 {
 		count, planProblems, parityProblems, err := CheckRoot(ctx, dir, opts.Env)
@@ -736,7 +736,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			return fail(strings.Join(planProblems, "\n"))
 		}
 		if len(parityProblems) > 0 {
-			return fail(strings.Join(parityProblems, "\n") + "\nrun ./zn skills in a worktree to fix the links")
+			return fail(strings.Join(parityProblems, "\n") + "\nrun zn skills in a worktree to fix the links")
 		}
 		fmt.Fprintf(stdout, "skills: %d skills, one link each, .agents/skills.json ok\n", count)
 		return 0

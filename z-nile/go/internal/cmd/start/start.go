@@ -80,7 +80,7 @@ func startReadiedRaft(ctx context.Context, e guardutil.Env, tracker *store.Track
 			}
 		}
 		if !readied {
-			return stateutil.CLIFailf("%s is not readied on origin/main: run ./zn ready %s in the main checkout", raft.ID, raft.ID)
+			return stateutil.CLIFailf("%s is not readied on origin/main: run zn ready %s in the main checkout", raft.ID, raft.ID)
 		}
 	}
 	if guardutil.ReadyRecordOf(ctx, e.RepoRoot, e.Environ, raft.ID).On != "" && len(guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)) == 0 {
@@ -144,7 +144,7 @@ func startBacklogRaft(ctx context.Context, e guardutil.Env, tracker *store.Track
 		_, originFiles := deliveryutil.OriginTree(ctx, e)
 		theirs := stateutil.DocPath(originFiles, raft.ID)
 		if theirs != "" && stateutil.StateOfPath(theirs) == store.StateActive {
-			return stateutil.CLIFailf("%s is readied on origin/main: run ./zn sync first", raft.ID)
+			return stateutil.CLIFailf("%s is readied on origin/main: run zn sync first", raft.ID)
 		}
 	}
 	members, err := tracker.Members(raft.ID)
@@ -194,7 +194,7 @@ func startBacklogRaft(ctx context.Context, e guardutil.Env, tracker *store.Track
 				if found != nil {
 					st = string(found.State)
 				}
-				return stateutil.CLIFailf("%s depends on %s, which is %s as this branch sees it: it must be done first. If it has merged, run ./zn sync (or merge origin/main by hand) and retry; never edit depends_on to get past this", m.ID, dep, st)
+				return stateutil.CLIFailf("%s depends on %s, which is %s as this branch sees it: it must be done first. If it has merged, run zn sync (or merge origin/main by hand) and retry; never edit depends_on to get past this", m.ID, dep, st)
 			}
 		}
 	}

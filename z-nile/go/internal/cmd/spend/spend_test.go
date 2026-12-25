@@ -161,7 +161,7 @@ func TestSpendRefusalsBeginFoldAndRaftSharing(t *testing.T) {
 	if code, _, errS := runSpend(wtDir, append(env, "PICKMAN_PUBLISH=0"), "c0010", "--phase", "prep"); code != 1 || !strings.Contains(errS, "origin remote") {
 		t.Fatalf("offline refusal: code=%d err=%q", code, errS)
 	}
-	if code, _, errS := runSpend(wtDir, env, "c0010", "--phase", "build"); code != 1 || !strings.Contains(errS, "recorded with ./zn commit --phase") {
+	if code, _, errS := runSpend(wtDir, env, "c0010", "--phase", "build"); code != 1 || !strings.Contains(errS, "recorded with zn commit --phase") {
 		t.Fatalf("build refusal: code=%d err=%q", code, errS)
 	}
 	if code, _, errS := runSpend(wtDir, env, "c0020", "--phase", "prep"); code != 1 || !strings.Contains(errS, "was readied before its prep spend") {

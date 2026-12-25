@@ -163,7 +163,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return deliveryutil.GitFailure([]string{"status", "--porcelain"}, stCode, stOut, stErr, err)
 	}
 	if stOut != "" {
-		return stateutil.CLIFail("commit everything first (./zn commit); done needs a clean tree")
+		return stateutil.CLIFail("commit everything first (zn commit); done needs a clean tree")
 	}
 	if whyOld := deliveryutil.OldShapeRefusal(ctx, e, *raft); whyOld != "" {
 		return stateutil.CLIFail(whyOld)
@@ -211,7 +211,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	allLayers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
 	if len(allLayers) == 0 {
-		return stateutil.CLIFailf("%s has no layers: ./zn start %s", raft.ID, raft.ID)
+		return stateutil.CLIFailf("%s has no layers: zn start %s", raft.ID, raft.ID)
 	}
 	have := make(map[int]guardutil.Layer, len(allLayers))
 	for _, l := range allLayers {
@@ -251,11 +251,11 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	if hereName == "" {
 		if staging {
-			return stateutil.CLIFailf("%s: --stage requires a checked-out branch, not detached HEAD: git switch %s, then ./zn done %s --stage", raft.ID, topLayer.Name, raft.ID)
+			return stateutil.CLIFailf("%s: --stage requires a checked-out branch, not detached HEAD: git switch %s, then zn done %s --stage", raft.ID, topLayer.Name, raft.ID)
 		}
 		hereName = "detached HEAD"
 	} else if staging && hereName != topLayer.Name {
-		return stateutil.CLIFailf("%s: --stage requires branch %s, not %s: git switch %s, then ./zn done %s --stage", raft.ID, topLayer.Name, hereName, topLayer.Name, raft.ID)
+		return stateutil.CLIFailf("%s: --stage requires branch %s, not %s: git switch %s, then zn done %s --stage", raft.ID, topLayer.Name, hereName, topLayer.Name, raft.ID)
 	}
 	if matchHead != "" && (land != matchHead || here != matchHead) {
 		// D2: the dispatcher lands only the head it judged
@@ -280,7 +280,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			named = append(named, fmt.Sprintf("%s to %s", ticket, level))
 		}
 		sort.Strings(named)
-		return stateutil.CLIFailf("%s: a final review raised %s: nothing lands. Run ./zn stop %s (it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft), then z-design in full for each raised ticket (every section, acceptance specs, experiments and size; a design review only for a risky ticket), then ./zn ready <id> (it readies the ticket alone).", raft.ID, strings.Join(named, ", "), raft.ID)
+		return stateutil.CLIFailf("%s: a final review raised %s: nothing lands. Run zn stop %s (it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft), then z-design in full for each raised ticket (every section, acceptance specs, experiments and size; a design review only for a risky ticket), then zn ready <id> (it readies the ticket alone).", raft.ID, strings.Join(named, ", "), raft.ID)
 	}
 
 	// Verify every layer in the binding range is stacked, finished, and complete (risky layers reviewed & current).
@@ -302,7 +302,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				return stateutil.CLIFailf("%s has no tip", layer.Name)
 			}
 			if !isAncestor(ctx, e, checkOnto, tip) {
-				return stateutil.CLIFailf("%s is not stacked on the layer below: ./zn restack %s", layer.Name, raft.ID)
+				return stateutil.CLIFailf("%s is not stacked on the layer below: zn restack %s", layer.Name, raft.ID)
 			}
 			// Before reviewProblem, report incomplete finished layers (e.g. unreviewed risky layer);
 			// unfinished layers stay reported after reviewProblem/approval checks to preserve existing refusal order.
@@ -489,7 +489,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				return rwErr
 			}
 			if rw.Open && rw.OpenEntry != nil {
-				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before ./zn done %s --stage", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
+				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before zn done %s --stage", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
 			}
 		}
 	} else if legacyDone {
@@ -509,10 +509,10 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				return rwErr
 			}
 			if rw.Open && rw.OpenEntry != nil {
-				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before ./zn done %s", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
+				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before zn done %s", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
 			}
 			if rw.HasSince {
-				return stateutil.CLIFailf("%s: reworked since approval (W%d). Run ./zn approve %s again.", m.ID, rw.Since, m.ID)
+				return stateutil.CLIFailf("%s: reworked since approval (W%d). Run zn approve %s again.", m.ID, rw.Since, m.ID)
 			}
 		}
 	} else {
@@ -542,7 +542,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				return rwErr
 			}
 			if rw.Open && rw.OpenEntry != nil {
-				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before ./zn done %s", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
+				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before zn done %s", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
 			}
 			if rw.HasSince {
 				totalRework++
@@ -589,7 +589,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			}
 		}
 		if len(waiting) > 0 {
-			return stateutil.CLIFailf("%s waits for approval: %s. The person runs ./zn approve <id> in a terminal, from anywhere in the checkout; ./zn guesses %s lists what to review.", raft.ID, strings.Join(waiting, ", "), raft.ID)
+			return stateutil.CLIFailf("%s waits for approval: %s. The person runs zn approve <id> in a terminal, from anywhere in the checkout; zn guesses %s lists what to review.", raft.ID, strings.Join(waiting, ", "), raft.ID)
 		}
 	}
 	if !staging {
@@ -628,7 +628,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	if preOntoPr != "main" {
 		on := readyRec.On
-		return stateutil.CLIFailf("%s is built on %s, which has not landed: ./zn done %s first, then ./zn restack %s", raft.ID, on, on, raft.ID)
+		return stateutil.CLIFailf("%s is built on %s, which has not landed: zn done %s first, then zn restack %s", raft.ID, on, on, raft.ID)
 	}
 	forkBase := preOntoBase
 	{
@@ -862,7 +862,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 						Members: doneMemberInfos,
 					}, nil)
 					if !valOK {
-						return stateutil.CLIFailf("done fast validation failed (rolled back); ZN_PROOF_CACHE=off ./zn done %s runs the gate instead:\n%s", landing.ID, valSaid)
+						return stateutil.CLIFailf("done fast validation failed (rolled back); ZN_PROOF_CACHE=off zn done %s runs the gate instead:\n%s", landing.ID, valSaid)
 					}
 					// a receipt's key leaves the tracker's non-Luau files out, and the gate's tracker stages read them: they
 					// run on the done tree as the gate would (R0310 final-review-001 F2, F7); this path is taken only when main's
@@ -1122,7 +1122,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				if pExecErr != nil && detail == "" {
 					detail = pExecErr.Error()
 				}
-				return stateutil.CLIFailf("%s: git push origin %s failed after staging (reverted local stage commit): %s. Fix the push issue, then run ./zn done %s --stage again.", landing.ID, topLayer.Name, detail, landing.ID)
+				return stateutil.CLIFailf("%s: git push origin %s failed after staging (reverted local stage commit): %s. Fix the push issue, then run zn done %s --stage again.", landing.ID, topLayer.Name, detail, landing.ID)
 			}
 			if headSHA, herr := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD"); herr == nil && headSHA != "" {
 				deliveryutil.NotePushed(ctx, e, topLayer.Name, headSHA)

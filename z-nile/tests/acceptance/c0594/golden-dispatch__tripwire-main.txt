@@ -9,7 +9,7 @@ dispatch: TRIPWIRE: <TRIPWIRE_MAIN_DETAIL>
 $ zn dispatch c0010 --cli claude
 exit 5
 --- stdout
-stop: z-design tripped the wire: main or the main checkout moved in a way the dispatcher did not make (state.json names it); a human looks first, then runs ./zn dispatch retry c0010: nothing else clears it
+stop: z-design tripped the wire: main or the main checkout moved in a way the dispatcher did not make (state.json names it); a human looks first, then runs zn dispatch retry c0010: nothing else clears it
 --- stderr
 $ zn dispatch retry c0010 --dry-run --cli claude
 exit 0

@@ -454,14 +454,14 @@ func ValidateExistingEdit(id, existing, content string) error {
 	}
 	if isClosedDoc(content) {
 		if err := validateClose(existing, content); err != nil {
-			return fmt.Errorf("a published change to an existing document may only edit its status: line (or be one close: ./zn close): %w", err)
+			return fmt.Errorf("a published change to an existing document may only edit its status: line (or be one close: zn close): %w", err)
 		}
 		return nil
 	}
 	before, okB := withoutStatus(existing)
 	after, okA := withoutStatus(content)
 	if !okB || !okA || before != after {
-		return errors.New("a published change to an existing document may only edit its status: line (or be one close: ./zn close)")
+		return errors.New("a published change to an existing document may only edit its status: line (or be one close: zn close)")
 	}
 	return nil
 }
@@ -472,7 +472,7 @@ func ValidateMovedEdit(id, old, content string) error {
 		return fmt.Errorf("%s is closed on origin/main: a closed issue's document is never published again", id)
 	}
 	if isClosedDoc(content) {
-		return fmt.Errorf("%s: a move never closes an issue (./zn close closes it where it is)", id)
+		return fmt.Errorf("%s: a move never closes an issue (zn close closes it where it is)", id)
 	}
 	before, okB := withoutStatus(old)
 	after, okA := withoutStatus(content)

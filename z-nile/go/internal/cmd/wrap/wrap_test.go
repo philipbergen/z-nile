@@ -112,11 +112,11 @@ func TestUsageAndTheRealToolUnknown(t *testing.T) {
 	// without a leading -- the tool still reads
 	var errb bytes.Buffer
 	code := Run(context.Background(), guardutil.Env{Environ: gittest.Env(t, "ZN_REAL_GH="), Stderr: &errb}, []string{"gh", "pr", "list"})
-	if code != 2 || errb.String() != "gh (z-nile wrapper): the real gh is not known (run under ./zn dispatch)\n" {
+	if code != 2 || errb.String() != "gh (z-nile wrapper): the real gh is not known (run under zn dispatch)\n" {
 		t.Fatalf("gh without ZN_REAL_GH = %d %q", code, errb.String())
 	}
 	r := wrap(t, "", gittest.Env(t, "ZN_REAL_GIT="), "git", "status")
-	if r.code != 2 || r.stderr != "git (z-nile wrapper): the real git is not known (run under ./zn dispatch)\n" {
+	if r.code != 2 || r.stderr != "git (z-nile wrapper): the real git is not known (run under zn dispatch)\n" {
 		t.Fatalf("git without ZN_REAL_GIT = %+v", r)
 	}
 }
@@ -219,7 +219,7 @@ func TestGitRefusesEveryWayOfPuttingCodeOnMain(t *testing.T) {
 		}
 	}
 	direct := wrap(t, f.repo, f.env, "git", "push", "origin", "HEAD:main")
-	want := "git (z-nile wrapper): git push to main refused: code.lua is not tracker state (not under a project root's folder or .trackers/next) (open a pull request; only ./zn publishes to main)\n"
+	want := "git (z-nile wrapper): git push to main refused: code.lua is not tracker state (not under a project root's folder or .trackers/next) (open a pull request; only zn publishes to main)\n"
 	if direct.stderr != want {
 		t.Fatalf("refusal = %q, want %q", direct.stderr, want)
 	}

@@ -83,7 +83,7 @@ func runResolve(ctx context.Context, e guardutil.Env, raftID, action string) int
 		fmt.Fprintln(e.Stderr, "usage: stack resolve <R-id> --action continue|restack|drop")
 		return 1
 	}
-	hint := fmt.Sprintf("run ./zn stack resolve %s --action %s from a human terminal", raftID, action)
+	hint := fmt.Sprintf("run zn stack resolve %s --action %s from a human terminal", raftID, action)
 	if err := rework.RefuseAgentFor(e, "stack resolve", raftID, hint); err != nil {
 		return stateutil.WriteErr(e.Stderr, "stack resolve", err)
 	}
@@ -150,7 +150,7 @@ func runResolve(ctx context.Context, e guardutil.Env, raftID, action string) int
 		if cerr != nil {
 			return stateutil.WriteErr(e.Stderr, "stack resolve", cerr)
 		}
-		fmt.Fprintf(e.Stdout, "marked %s for cascade restack: run ./zn restack %s --cascade from .worktree/%s\n", raftID, root, root)
+		fmt.Fprintf(e.Stdout, "marked %s for cascade restack: run zn restack %s --cascade from .worktree/%s\n", raftID, root, root)
 		return 0
 
 	case "drop":

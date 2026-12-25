@@ -38,7 +38,7 @@ func CheckCloseReason(reason string, hasReason bool) string {
 func CloseRefusal(f CloseFacts, how string) string {
 	id := f.ID
 	if f.Kind == "raft" {
-		return fmt.Sprintf("%s is a raft: close takes an issue (a raft is emptied with ./zn unfold and retired with ./zn recombine, or given back with ./zn release or ./zn stop)", id)
+		return fmt.Sprintf("%s is a raft: close takes an issue (a raft is emptied with zn unfold and retired with zn recombine, or given back with zn release or zn stop)", id)
 	}
 	if f.Where == "none" {
 		return fmt.Sprintf("%s is not on %s", id, how)
@@ -51,16 +51,16 @@ func CloseRefusal(f CloseFacts, how string) string {
 		if raft == "" {
 			raft = "<raft>"
 		}
-		return fmt.Sprintf("%s is readied (in active/): give its raft back with ./zn stop %s, then close it", id, raft)
+		return fmt.Sprintf("%s is readied (in active/): give its raft back with zn stop %s, then close it", id, raft)
 	}
 	if f.Status == "closed" {
 		return fmt.Sprintf("%s is already closed", id)
 	}
 	if f.Status == "preparing" {
-		return fmt.Sprintf("%s is being prepared (preparing on %s): its holder gives it back first (./zn status %s new)", id, how, id)
+		return fmt.Sprintf("%s is being prepared (preparing on %s): its holder gives it back first (zn status %s new)", id, how, id)
 	}
 	if f.Raft != "" {
-		return fmt.Sprintf("%s is in %s: z-raft takes it out first (./zn unfold %s %s), then close it", id, f.Raft, f.Raft, id)
+		return fmt.Sprintf("%s is in %s: z-raft takes it out first (zn unfold %s %s), then close it", id, f.Raft, f.Raft, id)
 	}
 	if len(f.Dependents) > 0 {
 		return fmt.Sprintf("%s is named in the depends_on of %s: drop it there first (by pull request), or close those too", id, strings.Join(f.Dependents, ", "))

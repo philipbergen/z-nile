@@ -7,14 +7,14 @@ $ zn approve c0011 --queue
 exit 1
 --- stdout
 --- stderr
-approve: c0011 is a ticket: use ./zn approve --walk c0011 [--queue]
+approve: c0011 is a ticket: use zn approve --walk c0011 [--queue]
 $ zn approve --walk c0011 --queue
 exit 0
 --- stdout
 approval run <RUN>: 1 waiting for the owner, 0 still being worked
   1. c0011 Second chore: no approval (1 guesses)
 brief: <FX>/main/.cache/approve/<RUN>/brief.md
-In a session, run /z-approve <RUN>; it writes rulings, then the person runs ./zn approve --apply <RUN> in a terminal.
+In a session, run /z-approve <RUN>; it writes rulings, then the person runs zn approve --apply <RUN> in a terminal.
 --- stderr
 --- file .cache/approve/<RUN>/queue.tsv
 id	place	hash	state	parts	why
@@ -23,7 +23,7 @@ c0011	origin/main	<SHA>	waits	design=<SHA>;check.sh=<SHA>;guesses=<SHA>;ok.spec.
 # Approval run <RUN>
 
 Scope: c0011. Explain from this brief: it holds the text of each ticket as it will be approved, and its revision. Open other files only for extra context, and say so when they differ from the brief. Read it once, then walk the owner through the tickets in this order (work that others build on comes first).
-Write each ruling with `./zn approve --ruling <RUN> <ticket> approve` or `... change --stage idea|design|code ...`; never record anything else.
+Write each ruling with `zn approve --ruling <RUN> <ticket> approve` or `... change --stage idea|design|code ...`; never record anything else.
 
 ## Waiting for the owner (1)
 
@@ -43,7 +43,7 @@ none
 $ zn approve --ruling <RUN> c0011 change --stage design --guess G1 --note use another file --lesson name the file --ask does every design name its file? --into z-design/name-the-file
 exit 0
 --- stdout
-ruling written for c0011 in <RUN>: change G1. Nothing is recorded until the person runs ./zn approve --apply <RUN>.
+ruling written for c0011 in <RUN>: change G1. Nothing is recorded until the person runs zn approve --apply <RUN>.
 --- stderr
 $ zn approve --ruling <RUN> c0011 approve --note fine
 exit 1
@@ -64,7 +64,7 @@ $ zn approve --ruling <RUN> c0010 approve
 exit 1
 --- stdout
 --- stderr
-approve --ruling: c0010 is not in this run's queue: ./zn approve --queue lists what was walked
+approve --ruling: c0010 is not in this run's queue: zn approve --queue lists what was walked
 $ zn approve --ruling <RUN> c0011 maybe
 exit 1
 --- stdout

@@ -260,7 +260,7 @@ return t.spec("f0465 work next pre-code approval gate on active rafts", function
 			-- work next on R0010 must return wait (NOT implement) because c0010 is normal, has no implementation commit yet, and approval does not hold
 			local wBlocked = expectOk(tr(wt, { "work", "next", "R0010", "--one" }), "work next blocked")
 			t.expect(has(wBlocked, "wait")).toBe(true)
-			t.expect(has(wBlocked, "./zn approve c0010")).toBe(true)
+			t.expect(has(wBlocked, "zn approve c0010")).toBe(true)
 			t.expect(has(wBlocked, "implement")).toBe(false)
 
 			-- Now approve c0010 on the top layer -> work next offers implement

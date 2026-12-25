@@ -82,7 +82,7 @@ func run(ctx context.Context, env guardutil.Env, force bool) error {
 	}
 	if len(inFlight) > 0 && !force {
 		return stateutil.CLIFailf("compact: these branches change a project root (.trackers/<project>/, ...) or tests/acceptance/: %s\n"+
-			"land or delete them first, or pass --force and run ./zn remap on each", strings.Join(inFlight, ", "))
+			"land or delete them first, or pass --force and run zn remap on each", strings.Join(inFlight, ", "))
 	}
 	if problems := auditErrors(ctx, env); len(problems) > 0 {
 		return stateutil.CLIFail("compact: the tracker tree has problems; fix them first:\n" + strings.Join(problems, "\n"))
@@ -129,7 +129,7 @@ func run(ctx context.Context, env guardutil.Env, force bool) error {
 			}
 		}
 	}
-	header := fmt.Sprintf("./zn compact, %s, from origin/main %s", stateutil.TodayLocal(), base)
+	header := fmt.Sprintf("zn compact, %s, from origin/main %s", stateutil.TodayLocal(), base)
 	if err := write(guardutil.MapFile, idutil.FormatMap(idMap, header)); err != nil {
 		return err
 	}
@@ -144,7 +144,7 @@ func run(ctx context.Context, env guardutil.Env, force bool) error {
 	// by `zn sync` and `znlive` once the compaction PR lands on origin/main.
 	fmt.Fprintf(env.Stdout, "compacted %d issues and %d rafts; the map is in %s\n", next.Issue-1, next.Raft-1, guardutil.MapFile)
 	if len(inFlight) > 0 {
-		fmt.Fprintf(env.Stdout, "in flight: %s: on each, run ./zn remap before merging origin/main\n", strings.Join(inFlight, ", "))
+		fmt.Fprintf(env.Stdout, "in flight: %s: on each, run zn remap before merging origin/main\n", strings.Join(inFlight, ", "))
 	}
 	return nil
 }

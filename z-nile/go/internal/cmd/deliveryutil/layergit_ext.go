@@ -300,7 +300,7 @@ func StartLayer(ctx context.Context, env guardutil.Env, tracker *store.Tracker, 
 			}
 			belowBase, _, bbErr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, i-1, mainSHA)
 			if bbErr != nil || belowBase == "" {
-				return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s is not finished: ./zn finish %s", below.Issue, below.Issue)
+				return store.Item{}, 0, "", "", "", stateutil.CLIFailf("%s is not finished: zn finish %s", below.Issue, below.Issue)
 			}
 			if why := guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, raft, prevIss, below, belowBase, belowTip); why != "" {
 				return store.Item{}, 0, "", "", "", stateutil.CLIFail(why)
@@ -462,7 +462,7 @@ func LayerReworkState(ctx context.Context, env guardutil.Env, tracker *store.Tra
 
 // DoneConflict formats the merge conflict refusal for ./zn done.
 func DoneConflict(layerName, raftID, detail string) string {
-	return fmt.Sprintf("%s does not merge onto main: ./zn restack %s, resolve the conflict, then done again\n%s", layerName, raftID, detail)
+	return fmt.Sprintf("%s does not merge onto main: zn restack %s, resolve the conflict, then done again\n%s", layerName, raftID, detail)
 }
 
 // DoneSkipGate formats the gate-skip status line for ./zn done.
@@ -516,12 +516,12 @@ func DoneAgainSkip(raftID string, attempt int) string {
 
 // DoneLost formats the refusal when a PR base could not be restored after a push rejection.
 func DoneLost(raftID string, fixes []string) string {
-	return fmt.Sprintf("main gained commits during the gate, and a pull request base could not be put back (rolled back). Put it back with: %s. Then run ./zn done %s again", strings.Join(fixes, "; "), raftID)
+	return fmt.Sprintf("main gained commits during the gate, and a pull request base could not be put back (rolled back). Put it back with: %s. Then run zn done %s again", strings.Join(fixes, "; "), raftID)
 }
 
 // DoneMoved formats the refusal after exhausting DoneAttempts due to concurrent main advances.
 func DoneMoved(raftID string) string {
-	return fmt.Sprintf("main gained commits during each of %d attempts (rolled back): run ./zn done %s again", DoneAttempts, raftID)
+	return fmt.Sprintf("main gained commits during each of %d attempts (rolled back): run zn done %s again", DoneAttempts, raftID)
 }
 
 // DonePushLanded formats the notice when a push errored on the wire yet origin/main already holds the binding commit.
@@ -540,7 +540,7 @@ func BindMessage(raftID string, issueIDs []string, verdict, tracePath string) st
 
 // RestackHint formats the optional restack hint appended to ./zn done gate failures.
 func RestackHint(raftID string) string {
-	return fmt.Sprintf(". If main moved under the stack: ./zn restack %s", raftID)
+	return fmt.Sprintf(". If main moved under the stack: zn restack %s", raftID)
 }
 
 // RebaseUpstream computes the upstream commit for git rebase --onto <newLower> <upstream> <layer>, or "" for merge-base.

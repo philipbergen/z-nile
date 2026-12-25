@@ -40,7 +40,7 @@ func (c *command) stagedOnly(id string, r *reader, main *Copy) string {
 	if err != nil || doc == nil || cli.LenientFront(*doc)["design"] != "ready" {
 		return ""
 	}
-	return fmt.Sprintf("%s is prepared in its stage but not landed: run ./zn land --prep %s first", id, id)
+	return fmt.Sprintf("%s is prepared in its stage but not landed: run zn land --prep %s first", id, id)
 }
 
 // refFiles reads issue id's folder, texts, and promoted specs as commit rev holds them.
@@ -152,7 +152,7 @@ func (c *command) originStillTopLayer(id, raft, layerName string) error {
 		return stateutil.CLIFailf("%s: origin/%s is no longer on origin", id, layerName)
 	}
 	if best.Name != layerName {
-		return stateutil.CLIFailf("%s: origin/%s is no longer the top layer of %s (now origin/%s): re-run ./zn approve %s", id, layerName, raft, best.Name, id)
+		return stateutil.CLIFailf("%s: origin/%s is no longer the top layer of %s (now origin/%s): re-run zn approve %s", id, layerName, raft, best.Name, id)
 	}
 	return nil
 }
@@ -226,7 +226,7 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 			initialBaseSHA = baseSHA
 		} else {
 			if hash != initialHash {
-				return stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run ./zn approve %s", id, layerName, initialHash, hash, id)
+				return stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run zn approve %s", id, layerName, initialHash, hash, id)
 			}
 			if baseSHA != initialBaseSHA {
 				if err := checkSequesteredUnchanged(c.ctx, c.env, id, initialBaseSHA, baseSHA, "on retry"); err != nil {
@@ -567,7 +567,7 @@ func (c *command) publishPending(id string, r *reader) error {
 	w := c.mainWork(id, f, mainPlace)
 	text, ok, err := r.text(ref, w.path)
 	if err != nil || !ok {
-		return stateutil.CLIFailf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
+		return stateutil.CLIFailf("%s has no recorded approval to publish. Run zn approve %s.", id, id)
 	}
 	rows, err := query.ParseApproval(text)
 	if err != nil || len(rows) == 0 {
@@ -597,7 +597,7 @@ func (c *command) publishPending(id string, r *reader) error {
 			return stateutil.CLIFailf("%s: rework W%d (%s) is still open", id, st.OpenEntry.N, st.OpenEntry.Stage)
 		}
 		if st.HasSince {
-			return stateutil.CLIFailf("%s: reworked since approval (W%d). Run ./zn approve %s again.", id, st.Since, id)
+			return stateutil.CLIFailf("%s: reworked since approval (W%d). Run zn approve %s again.", id, st.Since, id)
 		}
 	}
 	c.say("%s: publishing from %s", id, ref)

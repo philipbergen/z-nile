@@ -424,7 +424,7 @@ func (r *modelRun) place() (err error) {
 				return fmt.Errorf("--mode code is only for risk: risky issues (%s is %s)", r.id, fm["risk"])
 			}
 			if _, _, ok, _ := r.codeFinishStamp(tracker); !ok {
-				return fmt.Errorf("%s is not finished: ./zn finish %s", r.id, r.id)
+				return fmt.Errorf("%s is not finished: zn finish %s", r.id, r.id)
 			}
 			return nil
 		}
@@ -544,7 +544,7 @@ func (r *modelRun) prompt() (string, error) {
 	if r.step == "z-run" {
 		path, _, ok := r.zn(r.main, "prompt", r.id, "--path")
 		if !ok {
-			return "", fmt.Errorf("%[1]s has no readied prompt: ./zn ready %[1]s first", r.id)
+			return "", fmt.Errorf("%[1]s has no readied prompt: zn ready %[1]s first", r.id)
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
@@ -826,7 +826,7 @@ func (r *modelRun) start(prompt string) error {
 			OnStart: func(id modelstep.Identity) {
 				st.Run = &group{PGID: id.PGID, LockFile: id.LockFile}
 				if err := save(st); err != nil {
-					r.warn("dispatch: the run's state could not be written, so ./zn dispatch stop cannot reach it: %v", err)
+					r.warn("dispatch: the run's state could not be written, so zn dispatch stop cannot reach it: %v", err)
 				}
 			},
 			OnLine: func(line string, tokens int) {
@@ -1147,7 +1147,7 @@ func (r *modelRun) filing() (dispatch.Filing, error) {
 			return dispatch.Filing{}, ferr
 		}
 		if !fin {
-			return dispatch.Filing{Refusal: fmt.Sprintf("%s is not finished: ./zn finish %s", r.id, r.id)}, nil
+			return dispatch.Filing{Refusal: fmt.Sprintf("%s is not finished: zn finish %s", r.id, r.id)}, nil
 		}
 		revName, revText, refName, refText, num := guardutil.LatestIssueReview(r.ctx, r.itemRoot(), r.env.Environ, "", r.item.Dir)
 		if num > 0 {
@@ -1215,7 +1215,7 @@ func (r *modelRun) fileReview() string {
 		} else if tracker, _, terr := r.dispatcher.item(r.id); terr != nil {
 			why = fmt.Sprintf("could not open tracker (%v)", terr)
 		} else if fsha, pid, ok, cerr := r.codeFinishStamp(tracker); cerr != nil || !ok {
-			why = fmt.Sprintf("%s is not finished: ./zn finish %s", r.id, r.id)
+			why = fmt.Sprintf("%s is not finished: zn finish %s", r.id, r.id)
 		} else {
 			stamped := completion.Stamp(string(rawDraft), fsha, pid)
 			if werr := os.WriteFile(r.draft(), []byte(stamped), 0o644); werr != nil {

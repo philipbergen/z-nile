@@ -237,7 +237,7 @@ local HUNKS: { [string]: { Hunk } } = {
 		t := strings.TrimSpace(s)
 		return strings.HasPrefix(t, "skip c0010: ") &&
 			!strings.Contains(t, "\n") &&
-			strings.Contains(t, "./zn ready c0010") &&
+			strings.Contains(t, "zn ready c0010") &&
 			!strings.Contains(t, "new raft") &&
 			!strings.Contains(t, "fold ")
 	}
@@ -272,7 +272,7 @@ local HUNKS: { [string]: { Hunk } } = {
 				local v = trim(s)
 				return string.sub(v, 1, 12) == "skip c0010: "
 					and not has(v, "\n")
-					and has(v, "./zn ready c0010")
+					and has(v, "zn ready c0010")
 					and not has(v, "new raft")
 					and not has(v, "fold ")
 			end
@@ -301,7 +301,7 @@ local HUNKS: { [string]: { Hunk } } = {
 // idea/draft-and-challenge (f0715, narrowed by c0716). Pre-f0715 records have no hint and pass through
 // unchanged; when present, the hint must be 1..3 non-error lines naming c0011, cohort, and stream/tributary.
 const (
-	portIdeaHintFrom = "idea: verdict revise; commit these and push them to origin/main before ./zn status c0010 preparing\n"
+	portIdeaHintFrom = "idea: verdict revise; commit these and push them to origin/main before zn status c0010 preparing\n"
 	portIdeaHintTo   = "--- stderr\n"
 )
 
@@ -371,11 +371,11 @@ local MUTANTS: { [string]: { comment: string, piece: string } } = {
 	},
 	[S_C0546_BASIC] = {
 		comment = "// c0716 override: accept either legacy f0464 skip wording or f0715 standalone skip wording",
-		piece = 'strings.Contains(t, "./zn ready c0010")',
+		piece = 'strings.Contains(t, "zn ready c0010")',
 	},
 	[S_C0546_PARITY] = {
 		comment = "-- c0716 override: accept either legacy f0464 skip wording or f0715 standalone skip wording",
-		piece = 'and has(v, "./zn ready c0010")',
+		piece = 'and has(v, "zn ready c0010")',
 	},
 	[S_C0266_DOCS] = {
 		comment = '-- c0716 override: drop "One type per raft:" sentence replaced by f0715 supporting-chore wording',

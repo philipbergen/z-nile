@@ -459,7 +459,7 @@ func lapsed(r RaftFact) string {
 
 // restackRedNote is the worker's note for a restack stopped at a layer whose check is red.
 func restackRedNote(raft, layer, issue string) string {
-	return fmt.Sprintf("A restack of %[1]s stopped at %[2]s: %[3]s's check.sh is red on the restacked tip. That tip is on the branch %[2]s and not pushed (the layers below it that passed already are). Fix the layer on that tip (run ./zn check %[3]s), run ./zn finish %[3]s, then ./zn restack %[1]s and ask again. If the failure is not yours to fix, or the fix is not clear, stop and ask the owner (write questions.md, as z-work says), naming the layer and the failing check. Never force-push by hand. ./zn restack %[1]s --abort puts the layers not yet pushed back as before the run.", raft, layer, issue)
+	return fmt.Sprintf("A restack of %[1]s stopped at %[2]s: %[3]s's check.sh is red on the restacked tip. That tip is on the branch %[2]s and not pushed (the layers below it that passed already are). Fix the layer on that tip (run zn check %[3]s), run zn finish %[3]s, then zn restack %[1]s and ask again. If the failure is not yours to fix, or the fix is not clear, stop and ask the owner (write questions.md, as z-work says), naming the layer and the failing check. Never force-push by hand. zn restack %[1]s --abort puts the layers not yet pushed back as before the run.", raft, layer, issue)
 }
 
 // restackConflictNote is the worker's note for a restack stopped on a conflict.
@@ -468,7 +468,7 @@ func restackConflictNote(raft, layer string, files []string) string {
 	if len(files) > 0 {
 		named = strings.Join(files, ", ")
 	}
-	return fmt.Sprintf("A restack of %[1]s is stopped on a conflict at %[2]s. Read both sides of %[3]s and resolve them keeping both intents, git add them, run the specs they select by name (lune run z-nile/affected -- <the files> lists them), then run ./zn restack %[1]s --continue and ask again; a later layer may stop again, then repeat. If the check goes red after the continue, that layer and the ones above it are not pushed (the layers below it that passed already are) and your resolution stays on the layer locally: fix the layer, ./zn finish its issue, then run a plain ./zn restack %[1]s. If the resolution empties a commit (its change is already below), stop and ask; never git rebase --skip and never --allow-empty without the owner's answer. If the two sides changed the same behaviour on purpose and you cannot tell which the owner wants, stop and ask (write questions.md, as z-work says), naming the files and both intents. Never drop a commit, never force-push by hand. ./zn restack %[1]s --abort puts the layers not yet pushed and the worktree back and leaves the pushed ones (it never moves origin back); a plain ./zn restack %[1]s then goes on from them.", raft, layer, named)
+	return fmt.Sprintf("A restack of %[1]s is stopped on a conflict at %[2]s. Read both sides of %[3]s and resolve them keeping both intents, git add them, run the specs they select by name (lune run z-nile/affected -- <the files> lists them), then run zn restack %[1]s --continue and ask again; a later layer may stop again, then repeat. If the check goes red after the continue, that layer and the ones above it are not pushed (the layers below it that passed already are) and your resolution stays on the layer locally: fix the layer, zn finish its issue, then run a plain zn restack %[1]s. If the resolution empties a commit (its change is already below), stop and ask; never git rebase --skip and never --allow-empty without the owner's answer. If the two sides changed the same behaviour on purpose and you cannot tell which the owner wants, stop and ask (write questions.md, as z-work says), naming the files and both intents. Never drop a commit, never force-push by hand. zn restack %[1]s --abort puts the layers not yet pushed and the worktree back and leaves the pushed ones (it never moves origin back); a plain zn restack %[1]s then goes on from them.", raft, layer, named)
 }
 
 var firstWord = regexp.MustCompile(`^\S+`)
@@ -483,7 +483,7 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 		return of(r, "end", r.ID+" was released and needs a human (questions.md). "+fresh, "", nil)
 	}
 	if r.Questions && r.Where == "active" {
-		return of(r, "release", fmt.Sprintf("questions.md is in %[1]s. From the main checkout run ./zn stop %[1]s, tell the person, then ask again.", r.ID), "", nil)
+		return of(r, "release", fmt.Sprintf("questions.md is in %[1]s. From the main checkout run zn stop %[1]s, tell the person, then ask again.", r.ID), "", nil)
 	}
 	if r.Where == "backlog" {
 		return forBacklogRaft(r, all)
@@ -514,11 +514,11 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 				survivors++
 			}
 		}
-		tail := "the other members stay prepared with no raft and are readied again, each alone (./zn ready <id>)"
+		tail := "the other members stay prepared with no raft and are readied again, each alone (zn ready <id>)"
 		if survivors >= 2 {
-			tail = fmt.Sprintf("surviving unraised siblings remain grouped (cohort: salvage-%s) for ./zn salvage <new-R> --from %s (a lone survivor is readied alone with ./zn ready <id>)", strings.ToLower(r.ID), r.ID)
+			tail = fmt.Sprintf("surviving unraised siblings remain grouped (cohort: salvage-%s) for zn salvage <new-R> --from %s (a lone survivor is readied alone with zn ready <id>)", strings.ToLower(r.ID), r.ID)
 		}
-		return of(r, "release", fmt.Sprintf("A review of %[1]s raised %[2]s. From the main checkout run ./zn stop %[1]s: it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; %[3]s. Then ask again (a ticket raised to risky needs a design review).", r.ID, strings.Join(named, ", "), tail), "", nil)
+		return of(r, "release", fmt.Sprintf("A review of %[1]s raised %[2]s. From the main checkout run zn stop %[1]s: it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; %[3]s. Then ask again (a ticket raised to risky needs a design review).", r.ID, strings.Join(named, ", "), tail), "", nil)
 	}
 	if s := r.RestackStopped; s != nil {
 		if s.Red {
@@ -527,7 +527,7 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 		return of(r, "restack", restackConflictNote(r.ID, s.Layer, s.Files), "", nil)
 	}
 	if r.StackHold != "" {
-		return of(r, "wait", fmt.Sprintf("%s is held in the inbox (%s): ask the person to run ./zn stack resolve %s --action continue|restack|drop", r.ID, r.StackHold, r.ID), "", nil)
+		return of(r, "wait", fmt.Sprintf("%s is held in the inbox (%s): ask the person to run zn stack resolve %s --action continue|restack|drop", r.ID, r.StackHold, r.ID), "", nil)
 	}
 	for i, issue := range r.Issues {
 		if d, ok := forLayer(r, issue, layerAt(r, i+1, issue)); ok {
@@ -548,7 +548,7 @@ func forBacklogRaft(r RaftFact, all []IssueFact) Decision {
 		return reworkDraftDecision(*m, all)
 	}
 	if Claimable(r) {
-		return of(r, "ready", fmt.Sprintf("%[1]s is prepared and ready would accept it. From the main checkout run ./zn ready %[1]s, then ask again.", r.ID), "", nil)
+		return of(r, "ready", fmt.Sprintf("%[1]s is prepared and ready would accept it. From the main checkout run zn ready %[1]s, then ask again.", r.ID), "", nil)
 	}
 	why := r.ID + " has a dependency that is not done"
 	switch {
@@ -567,7 +567,7 @@ func forBacklogRaft(r RaftFact, all []IssueFact) Decision {
 // forLayer returns what the layer of one member asks for; false when it is finished.
 func forLayer(r RaftFact, issue string, layer *LayerFact) (Decision, bool) {
 	preCode := func() Decision {
-		return of(r, "wait", fmt.Sprintf("%[1]s waits for the person before coding %[2]s: ./zn approve %[2]s from anywhere in the checkout (%[3]s); ./zn guesses %[1]s lists what to review. Tell the person, then ask again with no raft.", r.ID, issue, r.PreCodeUnapproved[issue]), issue, layer)
+		return of(r, "wait", fmt.Sprintf("%[1]s waits for the person before coding %[2]s: zn approve %[2]s from anywhere in the checkout (%[3]s); zn guesses %[1]s lists what to review. Tell the person, then ask again with no raft.", r.ID, issue, r.PreCodeUnapproved[issue]), issue, layer)
 	}
 	_, unapproved := r.PreCodeUnapproved[issue]
 	if layer != nil && layer.Landed {
@@ -577,22 +577,22 @@ func forLayer(r RaftFact, issue string, layer *LayerFact) (Decision, bool) {
 		if unapproved {
 			return preCode(), true
 		}
-		return of(r, "implement", fmt.Sprintf("%s has no layer yet. Run ./zn start %s and ask again.", issue, r.ID), issue, nil), true
+		return of(r, "implement", fmt.Sprintf("%s has no layer yet. Run zn start %s and ask again.", issue, r.ID), issue, nil), true
 	}
 	if !layer.Finished {
 		if layer.OnlyStart || layer.Commits == 0 {
 			if unapproved {
 				return preCode(), true
 			}
-			return of(r, "implement", fmt.Sprintf("Build %[1]s on %[2]s until ./zn check %[1]s is green, then ask again. Do not run ./zn finish yet.", issue, layer.Name), issue, layer), true
+			return of(r, "implement", fmt.Sprintf("Build %[1]s on %[2]s until zn check %[1]s is green, then ask again. Do not run zn finish yet.", issue, layer.Name), issue, layer), true
 		}
-		return of(r, "finish", fmt.Sprintf("Run ./zn finish %s. If the check is red, fix the code and run finish again. The same check failing after a real second attempt is blocked: write questions.md, commit it, ./zn stop %s, and ask again.", issue, r.ID), issue, layer), true
+		return of(r, "finish", fmt.Sprintf("Run zn finish %s. If the check is red, fix the code and run finish again. The same check failing after a real second attempt is blocked: write questions.md, commit it, zn stop %s, and ask again.", issue, r.ID), issue, layer), true
 	}
 	if r.Marked && layer.ReviewReason != "" {
 		return of(r, "review", fmt.Sprintf("Run the per-layer code review for %s (%s) before starting the next layer: %s", issue, layer.Name, layer.ReviewReason), issue, layer), true
 	}
 	if cr, ok := r.CodeRework[issue]; ok {
-		return of(r, "rework", fmt.Sprintf("%[1]s has open code rework on %[2]s: %[3]s. Change the code, run ./zn finish %[1]s, then ./zn restack %[4]s, and ask again.", issue, layer.Name, cr.Summary, r.ID), issue, layer), true
+		return of(r, "rework", fmt.Sprintf("%[1]s has open code rework on %[2]s: %[3]s. Change the code, run zn finish %[1]s, then zn restack %[4]s, and ask again.", issue, layer.Name, cr.Summary, r.ID), issue, layer), true
 	}
 	return Decision{}, false
 }
@@ -604,10 +604,10 @@ func forBuiltRaft(r RaftFact) Decision {
 		traceFile = "trace.md"
 	}
 	if !r.Stacked {
-		return of(r, "restack", fmt.Sprintf("Run ./zn restack %s, then ask again.", r.ID), "", nil)
+		return of(r, "restack", fmt.Sprintf("Run zn restack %s, then ask again.", r.ID), "", nil)
 	}
 	if !r.Trace {
-		return of(r, "trace", fmt.Sprintf("Append and commit the final Verification log entries (zz-execute Phase 5 step 1), then run ./zn trace %[1]s and commit that skeleton as %[2]s in %[1]s's folder, then ask again.", r.ID, traceFile), "", nil)
+		return of(r, "trace", fmt.Sprintf("Append and commit the final Verification log entries (zz-execute Phase 5 step 1), then run zn trace %[1]s and commit that skeleton as %[2]s in %[1]s's folder, then ask again.", r.ID, traceFile), "", nil)
 	}
 	brief := dispatch.FinalBrief(r.ID) + lapsed(r)
 	review, refute := roundFile("final-review", r.FinalRound), roundFile("final-refute", r.FinalRound)
@@ -620,18 +620,18 @@ func forBuiltRaft(r RaftFact) Decision {
 		if note == "" {
 			note = "the final review is not in order"
 		}
-		return of(r, "final-review", note+" Do not guess a ruling under ./zn dispatch; otherwise answer an open ruling with a recorded guess (./zn guess).", "", nil)
+		return of(r, "final-review", note+" Do not guess a ruling under zn dispatch; otherwise answer an open ruling with a recorded guess (zn guess).", "", nil)
 	case "due":
 		return of(r, "final-review", fmt.Sprintf("Run final review round %d%s (zz-execute Phase 5); it refills %s. %s%s", r.FinalRound+1, ofAtMost(r.FinalMax), traceFile, dispatch.LaterRule(review, refute), brief), "", nil)
 	default:
 		return of(r, "final-review", fmt.Sprintf("Run the final review (zz-execute Phase 5). It fills %s and writes final-review-NNN.md. Then ask again.%s", traceFile, brief), "", nil)
 	}
 	if !r.TraceOK {
-		return of(r, "trace", fmt.Sprintf("./zn trace %s --check does not pass. Fix %s, then ask again.", r.ID, traceFile), "", nil)
+		return of(r, "trace", fmt.Sprintf("zn trace %s --check does not pass. Fix %s, then ask again.", r.ID, traceFile), "", nil)
 	}
 	onUnlanded := r.On != "" && !r.OnLanded
 	if !onUnlanded && r.Staged != nil && !*r.Staged && (len(r.Unapproved) > 0 || r.Dispatched) {
-		return of(r, "stage", fmt.Sprintf("Run ./zn done %[1]s --stage to rehearse the merge and affected gate before owner approval. If staging fails, fix the failure on the branch (re-finishing, re-reviewing, and re-checking trace if code changes) and re-stage; once staging passes, ask again.", r.ID), "", nil)
+		return of(r, "stage", fmt.Sprintf("Run zn done %[1]s --stage to rehearse the merge and affected gate before owner approval. If staging fails, fix the failure on the branch (re-finishing, re-reviewing, and re-checking trace if code changes) and re-stage; once staging passes, ask again.", r.ID), "", nil)
 	}
 	if len(r.Unapproved) > 0 {
 		ids := make([]string, 0, len(r.Unapproved))
@@ -641,19 +641,19 @@ func forBuiltRaft(r RaftFact) Decision {
 			}
 			ids = append(ids, line)
 		}
-		return of(r, "wait", fmt.Sprintf("%[1]s waits for the person: ./zn approve %[2]s from anywhere in the checkout (%[3]s); ./zn guesses %[1]s lists what to review. Tell the person, then ask again with no raft.", r.ID, strings.Join(ids, ", "), strings.Join(r.Unapproved, ", ")), "", nil)
+		return of(r, "wait", fmt.Sprintf("%[1]s waits for the person: zn approve %[2]s from anywhere in the checkout (%[3]s); zn guesses %[1]s lists what to review. Tell the person, then ask again with no raft.", r.ID, strings.Join(ids, ", "), strings.Join(r.Unapproved, ", ")), "", nil)
 	}
 	if r.On != "" && !r.OnLanded {
 		return of(r, "wait", fmt.Sprintf("%s is built on %s, which has not landed. Tell the person, then ask again with no raft.", r.ID, r.On), "", nil)
 	}
 	if r.Dispatched {
-		return of(r, "wait", fmt.Sprintf("%[1]s is staged and ready to land; the person runs ./zn done %[1]s with their own credentials.", r.ID), "", nil)
+		return of(r, "wait", fmt.Sprintf("%[1]s is staged and ready to land; the person runs zn done %[1]s with their own credentials.", r.ID), "", nil)
 	}
 	note := ""
 	if r.FinalNote != "" {
 		note = r.FinalNote + " "
 	}
-	return of(r, "done", fmt.Sprintf("%sRun ./zn done %s. It lands the stack. Then ask again.", note, r.ID), "", nil)
+	return of(r, "done", fmt.Sprintf("%sRun zn done %s. It lands the stack. Then ask again.", note, r.ID), "", nil)
 }
 
 func sortedKeys[V any](m map[string]V) []string {

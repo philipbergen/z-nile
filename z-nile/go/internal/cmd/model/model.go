@@ -19,7 +19,7 @@ import (
 	"znile/internal/store"
 )
 
-const usageText = "usage: ./zn model <activity|alias> [--risk easy|normal|risky | --for <id>] [--cli <name>]\n       ./zn model --can [--cli <name>]"
+const usageText = "usage: zn model <activity|alias> [--risk easy|normal|risky | --for <id>] [--cli <name>]\n       zn model --can [--cli <name>]"
 
 var (
 	claudeSubagentRe = regexp.MustCompile(`^claude-(haiku|sonnet|opus|fable)-`)
@@ -154,7 +154,7 @@ func dispatchLine(activity, id, raft, cliName string) (string, error) {
 	if step.Mode != "" {
 		mode = " --mode " + step.Mode
 	}
-	return fmt.Sprintf("./zn dispatch %s %s%s --cli %s", step.Step, Target(activity, id, raft), mode, cliName), nil
+	return fmt.Sprintf("zn dispatch %s %s%s --cli %s", step.Step, Target(activity, id, raft), mode, cliName), nil
 }
 
 // GiveBack returns the command that releases a preparing claim before handing off to dispatch, or "".
@@ -166,9 +166,9 @@ func GiveBack(activity, id, raft string) string {
 	target := Target(activity, id, raft)
 	switch step.Step {
 	case "z-design":
-		return "./zn status " + target + " new"
+		return "zn status " + target + " new"
 	case "z-raft":
-		return "./zn release " + target
+		return "zn release " + target
 	}
 	return ""
 }
@@ -281,7 +281,7 @@ func handOffFirst(ctx context.Context, dir string, env []string, tracker *store.
 	if held != stamp {
 		why := fmt.Sprintf("%s is claimed on origin/main (%s) and %s, where a dispatched %s works, does not hold that claim, so the step could not claim it", targetID, stamp, name, step.Step)
 		if step.Step == "z-raft" {
-			return "", fmt.Sprintf("%s: if this worktree claimed it with ./zn status %s preparing (which no worktree remembers), give it back with ./zn status %s new and ask again; else it waits for the claim's holder", why, targetID, targetID), nil
+			return "", fmt.Sprintf("%s: if this worktree claimed it with zn status %s preparing (which no worktree remembers), give it back with zn status %s new and ask again; else it waits for the claim's holder", why, targetID, targetID), nil
 		}
 		return "", why + ": it waits for the claim's holder", nil
 	}
@@ -298,7 +298,7 @@ func handOffFirst(ctx context.Context, dir string, env []string, tracker *store.
 	}
 	back := giveBack
 	if step.Step == "z-raft" {
-		back = "./zn release " + targetID
+		back = "zn release " + targetID
 	}
 	return fmt.Sprintf("%sgive the claim back with %s, then ", commitPart, back), "", nil
 }
@@ -504,7 +504,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			return die(1, "model: "+blocked)
 		}
 		line = fmt.Sprintf("%s session=%s run=dispatch", line, session)
-		note = fmt.Sprintf("model: this session runs %s: %srun %s in the background and follow it with ./zn dispatch status %s", session, first, command, stepFor)
+		note = fmt.Sprintf("model: this session runs %s: %srun %s in the background and follow it with zn dispatch status %s", session, first, command, stepFor)
 	}
 
 	fmt.Fprintln(stdout, line)

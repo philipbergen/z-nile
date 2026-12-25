@@ -304,7 +304,7 @@ func TestLoadAndRun(t *testing.T) {
 		t.Errorf("no registry: %d %s", code, errOut.String())
 	}
 	errOut.Reset()
-	if code := Run(ctx, env, []string{"--x"}); code != 1 || errOut.String() != "usage: ./zn go-status\n" {
+	if code := Run(ctx, env, []string{"--x"}); code != 1 || errOut.String() != "usage: zn go-status\n" {
 		t.Errorf("a flag: %d %s", code, errOut.String())
 	}
 	req := "req" + "uire"

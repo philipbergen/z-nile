@@ -500,7 +500,7 @@ func RunAuditTree(t Tree) []Problem {
 				closedIDs[id] = true
 			}
 			if (carries && !isClosed) || (isClosed && cli.CloseReason(it.fm) == "") {
-				add("error", "closed-mismatch", it.path, fmt.Sprintf(`%s: wont_do: and a closed status go together, and only ./zn close writes them: restore both lines from origin/main, or close it with ./zn close %s --reason "<why>"`, id, id))
+				add("error", "closed-mismatch", it.path, fmt.Sprintf(`%s: wont_do: and a closed status go together, and only zn close writes them: restore both lines from origin/main, or close it with zn close %s --reason "<why>"`, id, id))
 			}
 		}
 		if (isClosed || carries) && (kind == "raft" || whereState(it.path) != "backlog") {
@@ -645,9 +645,9 @@ func RunAuditTree(t Tree) []Problem {
 		}
 		r, hasRawRaft := fm["raft"]
 		active := strings.Contains(f.Path, "/active/")
-		stopMsg := fmt.Sprintf("give it back with ./zn stop %s", f.ID)
+		stopMsg := fmt.Sprintf("give it back with zn stop %s", f.ID)
 		if !active {
-			fixMsg := fmt.Sprintf("clear it with ./zn unfold %s %s", r, f.ID)
+			fixMsg := fmt.Sprintf("clear it with zn unfold %s %s", r, f.ID)
 			if r != "" && raftAt[r] == "retired" {
 				add("error", "dead-raft", f.Path, fmt.Sprintf("%s's raft %s is retired: %s", f.ID, r, fixMsg))
 			} else if r != "" && raftAt[r] == "" {
@@ -687,7 +687,7 @@ func RunAuditTree(t Tree) []Problem {
 		if f.Kind == "raft" && backlog && !named[f.ID] && hasDoc {
 			st := fm["status"]
 			if st == "new" || strings.HasPrefix(st, "new-") || st == "prepared" || strings.HasPrefix(st, "prepared-") {
-				add("warning", "orphan-raft", f.Path, fmt.Sprintf("%s is a raft with no member (given back, or emptied by unfold): retire it with ./zn recombine <a raft of its project and type> %s", f.ID, f.ID))
+				add("warning", "orphan-raft", f.Path, fmt.Sprintf("%s is a raft with no member (given back, or emptied by unfold): retire it with zn recombine <a raft of its project and type> %s", f.ID, f.ID))
 			}
 		}
 	}

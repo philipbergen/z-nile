@@ -85,7 +85,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 				return stateutil.CLIFailf("%s is done: its raft: is history", issue.ID)
 			}
 			if issue.State == store.StateActive {
-				return stateutil.CLIFailf("%s is in active/: use ./zn stop %s (it gives the issue back to the backlog)", issue.ID, issue.ID)
+				return stateutil.CLIFailf("%s is in active/: use zn stop %s (it gives the issue back to the backlog)", issue.ID, issue.ID)
 			}
 			gone = append(gone, issue.ID)
 		}
@@ -284,7 +284,7 @@ func unfoldDead(ctx context.Context, e guardutil.Env, id, dead string, ids []str
 			case store.StateDone:
 				return nil, fmt.Errorf("%s is done: its raft: is history", issue)
 			case store.StateActive:
-				return nil, fmt.Errorf("%s is in active/: use ./zn stop %s (it gives the issue back to the backlog)", issue, issue)
+				return nil, fmt.Errorf("%s is in active/: use zn stop %s (it gives the issue back to the backlog)", issue, issue)
 			}
 			if err := doc.Set("raft", ""); err != nil {
 				return nil, fmt.Errorf("%s: %w", p, err)

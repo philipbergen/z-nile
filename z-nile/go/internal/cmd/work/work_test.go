@@ -114,7 +114,7 @@ func TestForRaftStageTransitionsAndResumed(t *testing.T) {
 	r := base
 	r.Staged = &stagedFalse
 	r.Unapproved = []string{"c0010 (no approval)"}
-	if d := ForRaft(r, nil); d.Action != "stage" || !strings.Contains(d.Why, "./zn done R0010 --stage") {
+	if d := ForRaft(r, nil); d.Action != "stage" || !strings.Contains(d.Why, "zn done R0010 --stage") {
 		t.Fatalf("expected stage for unstaged unapproved raft, got %+v", d)
 	}
 
@@ -130,7 +130,7 @@ func TestForRaftStageTransitionsAndResumed(t *testing.T) {
 	r = base
 	r.Staged = &stagedTrue
 	r.Unapproved = []string{"c0010 (no approval)"}
-	if d := ForRaft(r, nil); d.Action != "wait" || !strings.Contains(d.Why, "./zn approve c0010") {
+	if d := ForRaft(r, nil); d.Action != "wait" || !strings.Contains(d.Why, "zn approve c0010") {
 		t.Fatalf("expected wait for staged unapproved raft, got %+v", d)
 	}
 
@@ -138,7 +138,7 @@ func TestForRaftStageTransitionsAndResumed(t *testing.T) {
 	r = base
 	r.Staged = &stagedTrue
 	r.Dispatched = true
-	if d := ForRaft(r, nil); d.Action != "wait" || !strings.Contains(d.Why, "./zn done R0010") {
+	if d := ForRaft(r, nil); d.Action != "wait" || !strings.Contains(d.Why, "zn done R0010") {
 		t.Fatalf("expected wait for staged dispatched raft, got %+v", d)
 	}
 

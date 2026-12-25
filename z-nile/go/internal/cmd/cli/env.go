@@ -284,7 +284,7 @@ func RefuseInMainCheckout(ctx context.Context, dir string, env []string, what, t
 	if target == "" {
 		target = "<target>"
 	}
-	there := fmt.Sprintf("cd \"$(./zn worktree %s)\"", target)
+	there := fmt.Sprintf("cd \"$(zn worktree %s)\"", target)
 	if rerun != "" {
 		return fmt.Errorf("%s must run inside a worktree: %s && %s", what, there, rerun)
 	}

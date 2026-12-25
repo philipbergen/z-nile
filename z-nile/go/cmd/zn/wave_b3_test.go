@@ -23,7 +23,7 @@ func TestWaveB3(t *testing.T) {
 		{[]string{"sync", "--fetch"}, 1, "tracker sync: git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main: "},
 		{[]string{"land"}, 1, "land is for capture worktrees"},
 		{[]string{"approve", "--help"}, 0, ""},
-		{[]string{"go-status", "extra"}, 1, "usage: ./zn go-status"},
+		{[]string{"go-status", "extra"}, 1, "usage: zn go-status"},
 		{[]string{"merge-ready", "--help"}, 0, ""},
 		{[]string{"questions", "--help"}, 0, ""},
 		{[]string{"taste"}, 1, "usage: taste mine [--last N]"},

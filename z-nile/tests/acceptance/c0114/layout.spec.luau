@@ -148,11 +148,11 @@ return t.spec("c0114 the engine and the build live in z-nile/", function(it)
 		-- ran from the root, with ZN_TOP and ZN_CWD, is deleted); the Go zn reads the directory it was run from itself
 		t.expect(table.find(zn, 'ZN_LAUNCHER_TOP="$top" exec "$bin" "$@"') ~= nil).toBe(true)
 		local usage = process.exec("bash", { "zn" }, { cwd = TOP }) -- c0120 override: at the root
-		t.expect(has(usage.stdout, "usage: ./zn <command>")).toBe(true)
+		t.expect(has(usage.stdout, "usage: zn <command>")).toBe(true)
 		-- run from a folder below the root, it still runs the engine there
 		-- c0524 override: from z-nile/go, two folders below the root as z-nile/engine (deleted) was
 		local below = process.exec("bash", { "../../zn" }, { cwd = `{TOP}/z-nile/go` }) -- c0120 override: from the top
-		t.expect(has(below.stdout, "usage: ./zn <command>")).toBe(true)
+		t.expect(has(below.stdout, "usage: zn <command>")).toBe(true)
 	end)
 
 	it("each forwarder is one command that runs the moved file", function()

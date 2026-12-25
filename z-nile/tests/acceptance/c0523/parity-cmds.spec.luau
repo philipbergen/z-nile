@@ -659,7 +659,7 @@ return t.spec("c0523 parity-cmds", function(it)
 
 			local rComPrep = runZn(raftWt, { "commit", "-m", "x", "--phase", "prep" })
 			t.expect(rComPrep.code).toBe(1)
-			t.assert(has(rComPrep.stderr, "prep is recorded with ./zn spend"), rComPrep.stderr)
+			t.assert(has(rComPrep.stderr, "prep is recorded with zn spend"), rComPrep.stderr)
 
 			fs.writeFile(`{raftWt}/z-nile/marker.txt`, "seed\nlayer-1-change\n")
 			local rCom = runZn(raftWt, { "commit", "-m", "implement c0001", "--time", "5" })

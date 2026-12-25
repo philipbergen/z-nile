@@ -25,7 +25,7 @@ func TestWaveD1(t *testing.T) {
 		{[]string{"vacuous-exempt", "--nope"}, 2, "usage:"},
 		{[]string{"idea"}, 1, "usage: idea <id>"},
 		{[]string{"work", "--nope", "x"}, 1, "unknown option --nope"},
-		{[]string{"work", "queue", "extra"}, 1, "usage: ./zn work queue"},
+		{[]string{"work", "queue", "extra"}, 1, "usage: zn work queue"},
 		{[]string{"watch-bootstrap"}, 0, ""},
 	})
 }

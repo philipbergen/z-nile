@@ -187,7 +187,7 @@ func TestDoneStageRefusesOpenRework(t *testing.T) {
 		t.Fatalf("expected non-zero exit when staging with open rework, got stdout=%q", stdout.String())
 	}
 	msg := stderr.String()
-	for _, want := range []string{"has open rework W1", "./zn done R0010 --stage"} {
+	for _, want := range []string{"has open rework W1", "zn done R0010 --stage"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("expected %q in stderr, got %q", want, msg)
 		}

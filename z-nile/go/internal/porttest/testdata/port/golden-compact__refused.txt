@@ -2,7 +2,7 @@ $ zn compact
 exit 1
 --- stdout
 --- stderr
-compact must run inside a worktree: cd "$(./zn worktree <target>)"
+compact must run inside a worktree: cd "$(zn worktree <target>)"
 $ zn compact  (in .worktree/job)
 exit 1
 --- stdout

@@ -233,7 +233,7 @@ func TestLiveView(t *testing.T) {
 	if held := live.Holders(); !slices.Equal(held["R0001"], []string{"agy w2"}) || !slices.Equal(held["c0001"], []string{"agy w2"}) {
 		t.Errorf("holders = %v", held)
 	}
-	if got := live.HeldLines("", true); len(got) != 1 || !strings.HasSuffix(got[0], "free it with ./zn live release --worker w2") {
+	if got := live.HeldLines("", true); len(got) != 1 || !strings.HasSuffix(got[0], "free it with zn live release --worker w2") {
 		t.Errorf("held lines = %q", got)
 	}
 	if got := live.HeldLines("w2", false); len(got) != 0 {

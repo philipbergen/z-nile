@@ -55,7 +55,7 @@ func TestAC1ConstantsAndPredicate(t *testing.T) {
 func TestAC1DetailFormatters(t *testing.T) {
 	t.Parallel()
 	gotApp := dispatch.AwaitingApprovalDetail("R0010", []string{"c0011 (no approval)", "c0012"})
-	for _, want := range []string{"c0011", "c0012", "./zn approve", "R0010", "./zn done R0010"} {
+	for _, want := range []string{"c0011", "c0012", "zn approve", "R0010", "zn done R0010"} {
 		if !strings.Contains(gotApp, want) {
 			t.Errorf("AwaitingApprovalDetail = %q, missing %q", gotApp, want)
 		}
@@ -64,13 +64,13 @@ func TestAC1DetailFormatters(t *testing.T) {
 		t.Errorf("AwaitingApprovalDetail should normalize member IDs, got %q", gotApp)
 	}
 	gotLand := dispatch.AwaitingLandDetail("R0010", 42)
-	for _, want := range []string{"PR #42", "./zn done R0010", "./zn dispatch R0010"} {
+	for _, want := range []string{"PR #42", "zn done R0010", "zn dispatch R0010"} {
 		if !strings.Contains(gotLand, want) {
 			t.Errorf("AwaitingLandDetail(42) = %q, missing %q", gotLand, want)
 		}
 	}
 	gotNoPR := dispatch.AwaitingLandDetail("R0010", 0)
-	if strings.Contains(gotNoPR, "PR #") || !strings.Contains(gotNoPR, "./zn done R0010") {
+	if strings.Contains(gotNoPR, "PR #") || !strings.Contains(gotNoPR, "zn done R0010") {
 		t.Errorf("AwaitingLandDetail(0) = %q, want no PR number and ./zn done R0010", gotNoPR)
 	}
 }
@@ -503,7 +503,7 @@ func TestAC2DispatchAwaitingApprovalAndStatus(t *testing.T) {
 		t.Fatalf("history attempt outcome should stay ok, got %+v", hist)
 	}
 	sc, sout, serr := r.zn("dispatch", "status", "R0013")
-	if sc != 0 || !strings.Contains(sout, "status: awaiting-approval") || !strings.Contains(sout, "./zn approve") {
+	if sc != 0 || !strings.Contains(sout, "status: awaiting-approval") || !strings.Contains(sout, "zn approve") {
 		t.Fatalf("dispatch status exit=%d out=%q err=%q", sc, sout, serr)
 	}
 }
@@ -531,7 +531,7 @@ func TestAC2DispatchAwaitingLandAndStatus(t *testing.T) {
 		t.Fatalf("state outcome = %v, want %q\nout=%s", st["outcome"], dispatch.OutcomeAwaitingLand, out)
 	}
 	sc, sout, serr := r.zn("dispatch", "status", "R0013")
-	if sc != 0 || !strings.Contains(sout, "status: awaiting-land") || !strings.Contains(sout, "./zn done R0013") {
+	if sc != 0 || !strings.Contains(sout, "status: awaiting-land") || !strings.Contains(sout, "zn done R0013") {
 		t.Fatalf("dispatch status exit=%d out=%q err=%q", sc, sout, serr)
 	}
 }

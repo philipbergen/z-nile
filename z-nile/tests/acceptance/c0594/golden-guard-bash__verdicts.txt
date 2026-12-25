@@ -8,7 +8,7 @@ $ zn guard-bash
 exit 2
 --- stdout
 --- stderr
-refused by z-nile (unbounded): `lune run probe` has no time limit, and nothing stops it when you end. Run it as `<FX>/main/zn run --time 60 -- lune run probe` (the gate, `./zn …`, check.sh files and `lune run tests/run` need no wrapper).
+refused by z-nile (unbounded): `lune run probe` has no time limit, and nothing stops it when you end. Run it as `<FX>/main/zn run --time 60 -- lune run probe` (the gate, `zn …`, check.sh files and `lune run tests/run` need no wrapper).
 < {"cwd":"/","tool_input":{"command":"while true; do date; done","run_in_background":false},"tool_name":"Bash"}
 $ zn guard-bash
 exit 2

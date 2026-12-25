@@ -300,7 +300,7 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			return cerr
 		}
 		if curRaft == nil || curRaft.ID != raftID {
-			return stateutil.CLIFailf("--raft %s: an emergent issue is made on the raft's own branch, in its worktree (./zn worktree %s)", raftID, raftID)
+			return stateutil.CLIFailf("--raft %s: an emergent issue is made on the raft's own branch, in its worktree (zn worktree %s)", raftID, raftID)
 		}
 	}
 

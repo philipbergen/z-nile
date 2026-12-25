@@ -2,24 +2,24 @@ $ zn dispatch z-design c0010 --cli claude
 exit 1
 --- stdout
 dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
-dispatch: z-design on claude: stopped (stopped by ./zn dispatch stop), 0 tokens
+dispatch: z-design on claude: stopped (stopped by zn dispatch stop), 0 tokens
 --- stderr
 --- from : exit
 z-design c0010 --cli claude: exit 1
-stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live ./zn dispatch: wait for it, or ./zn dispatch stop
+stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live zn dispatch: wait for it, or zn dispatch stop
 c0010 --cli claude: exit 1
-stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live ./zn dispatch: wait for it, or ./zn dispatch stop
+stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live zn dispatch: wait for it, or zn dispatch stop
 retry c0010 --cli claude: exit 1
-stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live ./zn dispatch: wait for it, or ./zn dispatch stop
+stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live zn dispatch: wait for it, or zn dispatch stop
 --- file .cache/dispatch/c0010/state.json
 {
   "cli": "claude",
-  "detail": "stopped by ./zn dispatch stop",
+  "detail": "stopped by zn dispatch stop",
   "dir": "<FX>/main/.cache/dispatch/c0010",
   "history": [
     {
       "cli": "claude",
-      "detail": "stopped by ./zn dispatch stop",
+      "detail": "stopped by zn dispatch stop",
       "model": "claude-heavy-high",
       "outcome": "stopped",
       "runtime": "claude-cli",

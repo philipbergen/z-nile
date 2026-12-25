@@ -41,7 +41,7 @@ func TestDoneRefusesOriginMainConflictBeforeCheck(t *testing.T) {
 
 	before := r.Snapshot()
 	code, out, errOut := doneOn(t, r, nil, "R0001")
-	want := deliverytest.Layer + " does not merge onto main: ./zn restack " + deliverytest.Raft
+	want := deliverytest.Layer + " does not merge onto main: zn restack " + deliverytest.Raft
 	if code != 1 || !strings.Contains(errOut, want) {
 		t.Fatalf("want exit 1 with %q\ncode=%d\nstdout=%s\nstderr=%s", want, code, out, errOut)
 	}

@@ -139,8 +139,8 @@ func StrayedMessage(raft string, strays []Stray) string {
 		}
 		lines = append(lines, "  to put it back on the tip the restack left: "+move)
 	}
-	lines = append(lines, fmt.Sprintf("To go on, keeping what you resolved: run the command above for each layer, then ./zn restack %s --continue.", raft))
-	lines = append(lines, fmt.Sprintf("Or drop this restack: ./zn restack %s --abort, then ./zn restack %s. The abort discards a resolution you have not continued yet (the rebase in progress and what is staged), puts each layer it pushed on the tip it pushed, and leaves the others where it found them.", raft, raft))
+	lines = append(lines, fmt.Sprintf("To go on, keeping what you resolved: run the command above for each layer, then zn restack %s --continue.", raft))
+	lines = append(lines, fmt.Sprintf("Or drop this restack: zn restack %s --abort, then zn restack %s. The abort discards a resolution you have not continued yet (the rebase in progress and what is staged), puts each layer it pushed on the tip it pushed, and leaves the others where it found them.", raft, raft))
 	return strings.Join(lines, "\n")
 }
 
@@ -150,7 +150,7 @@ func RefusedPushMessage(raft, layer string, published []string, why string) stri
 	if len(published) > 0 {
 		below = fmt.Sprintf("Already pushed, and left as pushed: %s.", strings.Join(published, ", "))
 	}
-	return fmt.Sprintf("the push of %s was refused: origin's branch changed since this restack started, or the push failed. %s and the layers above it were not pushed. %s --continue does not fetch, so it cannot build on what origin holds now. To go on: ./zn restack %s --abort (it keeps the layers already pushed and puts the others back), then ./zn restack %s, which fetches and builds on origin's tip.\n%s", layer, layer, below, raft, raft, why)
+	return fmt.Sprintf("the push of %s was refused: origin's branch changed since this restack started, or the push failed. %s and the layers above it were not pushed. %s --continue does not fetch, so it cannot build on what origin holds now. To go on: zn restack %s --abort (it keeps the layers already pushed and puts the others back), then zn restack %s, which fetches and builds on origin's tip.\n%s", layer, layer, below, raft, raft, why)
 }
 
 // Published returns the layer names pushed by this restack run in walk order.
@@ -190,7 +190,7 @@ func RedMessage(raft, layer, issue string, published []string) string {
 	if len(published) > 0 {
 		below = fmt.Sprintf("Already pushed, and left as pushed: %s.", strings.Join(published, ", "))
 	}
-	return fmt.Sprintf("restack stopped at %s: %s check.sh failed on the restacked tip. %s and the layers above it are not pushed. %s The restacked tip stays on the branch %s, not pushed: fix the layer on that tip, ./zn finish %s, then run ./zn restack %s (it trusts that tip as your own work). ./zn restack %s --abort puts the layers not yet pushed back as before the run.", layer, issue, layer, below, layer, issue, raft, raft)
+	return fmt.Sprintf("restack stopped at %s: %s check.sh failed on the restacked tip. %s and the layers above it are not pushed. %s The restacked tip stays on the branch %s, not pushed: fix the layer on that tip, zn finish %s, then run zn restack %s (it trusts that tip as your own work). zn restack %s --abort puts the layers not yet pushed back as before the run.", layer, issue, layer, below, layer, issue, raft, raft)
 }
 
 // AbortMessage formats the summary printed by `--abort`.
@@ -198,7 +198,7 @@ func AbortMessage(raft string, published []string, moves []Move) string {
 	names := strings.Join(published, ", ")
 	head := fmt.Sprintf("restack of %s aborted: every layer branch and the worktree are back as before the run; nothing had been pushed", raft)
 	if len(published) > 0 {
-		head = fmt.Sprintf("restack of %s aborted: every layer that was not yet pushed and the worktree are back as before the run; %s stay as pushed (an abort never moves origin back). A plain ./zn restack %s goes on from them.", raft, names, raft)
+		head = fmt.Sprintf("restack of %s aborted: every layer that was not yet pushed and the worktree are back as before the run; %s stay as pushed (an abort never moves origin back). A plain zn restack %s goes on from them.", raft, names, raft)
 	}
 	lines := []string{head}
 	if len(moves) > 0 {
@@ -399,8 +399,8 @@ func ConflictMessage(raft, layer string, files, published []string) string {
 	for _, f := range files {
 		lines = append(lines, "  "+f)
 	}
-	lines = append(lines, fmt.Sprintf("resolve them, git add them, then run ./zn restack %s --continue", raft))
-	lines = append(lines, fmt.Sprintf("(or ./zn restack %s --abort: it puts the layers not yet pushed and the worktree back as before the run, and leaves the pushed ones)", raft))
+	lines = append(lines, fmt.Sprintf("resolve them, git add them, then run zn restack %s --continue", raft))
+	lines = append(lines, fmt.Sprintf("(or zn restack %s --abort: it puts the layers not yet pushed and the worktree back as before the run, and leaves the pushed ones)", raft))
 	if len(published) > 0 {
 		lines = append(lines, fmt.Sprintf("already pushed: %s (each passed its check.sh); this layer and the ones above are not", strings.Join(published, ", ")))
 	}
@@ -409,7 +409,7 @@ func ConflictMessage(raft, layer string, files, published []string) string {
 
 // InProgressMessage formats the refusal when a restack rebase is already stopped in the worktree.
 func InProgressMessage(raft, layer string) string {
-	return fmt.Sprintf("a restack of %s is in progress, stopped at %s: ./zn restack %s --continue after resolving, or ./zn restack %s --abort", raft, layer, raft, raft)
+	return fmt.Sprintf("a restack of %s is in progress, stopped at %s: zn restack %s --continue after resolving, or zn restack %s --abort", raft, layer, raft, raft)
 }
 
 // UnresolvedMessage formats the refusal when `--continue` finds unmerged files or conflict markers.

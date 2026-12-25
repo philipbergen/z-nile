@@ -61,11 +61,11 @@ return t.spec("c0524 AC2 minimal Go-only root ./zn launcher shim", function(it)
 
 		local usage = process.exec("bash", { znPath }, { cwd = TOP, env = { ZN_GO_BIN = "" } })
 		t.expect(usage.ok).toBe(true)
-		t.expect(has(usage.stdout, "usage: ./zn <command>")).toBe(true)
+		t.expect(has(usage.stdout, "usage: zn <command>")).toBe(true)
 
 		local help = process.exec("bash", { znPath, "--help" }, { cwd = TOP, env = { ZN_GO_BIN = "" } })
 		t.expect(help.ok).toBe(true)
-		t.expect(has(help.stdout, "usage: ./zn <command>")).toBe(true)
+		t.expect(has(help.stdout, "usage: zn <command>")).toBe(true)
 
 		local ver = process.exec("bash", { znPath, "version" }, { cwd = TOP, env = { ZN_GO_BIN = "" } })
 		t.expect(ver.ok).toBe(true)
@@ -256,7 +256,7 @@ return t.spec("c0524 AC2 minimal Go-only root ./zn launcher shim", function(it)
 				},
 			})
 			t.expect(rLiveEmpty.code).toBe(2)
-			t.expect(has(rLiveEmpty.stderr, "usage: ./zn live <op>")).toBe(true)
+			t.expect(has(rLiveEmpty.stderr, "usage: zn live <op>")).toBe(true)
 
 			local probeLive = `{BASE}/fake-znlive`
 			fs.writeFile(

@@ -42,7 +42,7 @@ func TestD0591AC3_TransientFetchNotTripwire(t *testing.T) {
 		return ended("ok", "done", 40)
 	}
 	mid := r.run("c0010", "--cli", "claude")
-	r.expect(mid, dispatch.ExitFailure, "NETWORK:", "transient network error", "rerun ./zn dispatch c0010")
+	r.expect(mid, dispatch.ExitFailure, "NETWORK:", "transient network error", "rerun zn dispatch c0010")
 	if st := r.state("c0010"); st.Mode != modeChain || st.Outcome != dispatch.OutcomeNetwork || st.Step != "z-design" {
 		t.Fatalf("mid-step state = %+v, want mode=%s step=z-design outcome=%s", st, modeChain, dispatch.OutcomeNetwork)
 	}

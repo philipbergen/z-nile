@@ -82,7 +82,7 @@ type applier struct {
 // apply works out, for each ruling, what is true now, shows it and asks. It records only for a `y`, only for a ticket that waits now, and
 // only on the design that was walked. shown is the queue the walk just built; a later --apply reads the folder's.
 func (c *command) apply(run, root string, shown []QueueRow) (int, error) {
-	if err := c.refuseAgent(run, "./zn approve --apply "+run); err != nil {
+	if err := c.refuseAgent(run, "zn approve --apply "+run); err != nil {
 		return 0, err
 	}
 	if root == "" {
@@ -157,10 +157,10 @@ func (c *command) apply(run, root string, shown []QueueRow) (int, error) {
 			if !dec.Land {
 				continue
 			}
-			c.say("All approvals hold for %s; running ./zn done %s", raftID, raftID)
+			c.say("All approvals hold for %s; running zn done %s", raftID, raftID)
 			doneEnv := c.within(wtDir, "ZN_APPROVE_NO_DONE", "")
 			if code := runDone(c.ctx, doneEnv, []string{raftID}); code != 0 {
-				c.warn("%s: ./zn done %s failed (%d); approvals remain recorded in applied.tsv. Fix it, then run ./zn done %s", raftID, raftID, code, raftID)
+				c.warn("%s: zn done %s failed (%d); approvals remain recorded in applied.tsv. Fix it, then run zn done %s", raftID, raftID, code, raftID)
 				return code, nil
 			}
 		}
@@ -375,12 +375,12 @@ func (a *applier) applyRaftApprove(r Ruling) error {
 	}
 	if !a.confirm("Approve raft %s (%s)?", r.Ticket, strings.Join(memberIDs, ", ")) {
 		a.tally.waiting++
-		a.say("%s: nothing recorded; the ruling waits for a later ./zn approve --apply %s", r.Ticket, a.run)
+		a.say("%s: nothing recorded; the ruling waits for a later zn approve --apply %s", r.Ticket, a.run)
 		return nil
 	}
 	batchCmd := &command{ctx: a.ctx, env: a.within(a.top, "ZN_APPROVE_RUN", a.run, "ZN_APPROVE_NO_DONE", "1"), opts: a.opts}
 	if code := batchCmd.exit(batchCmd.batch(memberIDs, false)); code != 0 {
-		a.refuse("%s: batch approve failed (%d); nothing is marked applied: fix it, then ./zn approve --apply %s", r.Ticket, code, a.run)
+		a.refuse("%s: batch approve failed (%d); nothing is marked applied: fix it, then zn approve --apply %s", r.Ticket, code, a.run)
 		return nil
 	}
 	a.tally.recorded++
@@ -415,11 +415,11 @@ func (a *applier) continuing(r Ruling, s *subject) bool {
 func (a *applier) change(r Ruling, s *subject) error {
 	if !a.continuing(r, s) {
 		if s.now.verdict.State != "waits" {
-			a.refuse("%s: not reworked: it does not wait for approval now (%s); ./zn approve --walk %s shows what is open", r.Ticket, s.now.verdict.Why, r.Ticket)
+			a.refuse("%s: not reworked: it does not wait for approval now (%s); zn approve --walk %s shows what is open", r.Ticket, s.now.verdict.Why, r.Ticket)
 			return nil
 		}
 		if same, changed := s.walked(); !same {
-			a.refuse("%s: not reworked: its contract changed since the walkthrough %s (%s). Walk it again: ./zn approve --walk %s", r.Ticket, a.run, changed, r.Ticket)
+			a.refuse("%s: not reworked: its contract changed since the walkthrough %s (%s). Walk it again: zn approve --walk %s", r.Ticket, a.run, changed, r.Ticket)
 			return nil
 		}
 	}
@@ -427,14 +427,14 @@ func (a *applier) change(r Ruling, s *subject) error {
 	if raft == "" {
 		raft = s.now.copy.Raft
 	}
-	stop, its := "./zn stop <R-id>", "its raft"
+	stop, its := "zn stop <R-id>", "its raft"
 	if raft != "" {
-		stop, its = "./zn stop "+raft, raft
+		stop, its = "zn stop "+raft, raft
 	}
 	effect := fmt.Sprintf("%s moves to %s rework", r.Ticket, r.Stage)
 	if (s.item.State == store.StateActive || s.now.copy.Active) && r.Stage != "code" {
 		if a.top != a.root {
-			a.refuse("%s: not reworked: active %s rework must run from the main checkout (run ./zn approve --apply %s from the main checkout, or %s first)", r.Ticket, r.Stage, a.run, stop)
+			a.refuse("%s: not reworked: active %s rework must run from the main checkout (run zn approve --apply %s from the main checkout, or %s first)", r.Ticket, r.Stage, a.run, stop)
 			return nil
 		}
 		effect = fmt.Sprintf("%s goes back to the backlog (%s runs first), then %s", its, stop, effect)
@@ -446,7 +446,7 @@ func (a *applier) change(r Ruling, s *subject) error {
 	a.say(`%s: %s; change ruling (%s, guess %s): "%s"; effect: %s`, r.Ticket, s.title, r.Stage, guess, r.Note, effect)
 	if !a.confirm("Rework %s (%s) at %s stage?", r.Ticket, s.title, r.Stage) {
 		a.tally.waiting++
-		a.say("%s: nothing changed; the ruling waits for a later ./zn approve --apply %s", r.Ticket, a.run)
+		a.say("%s: nothing changed; the ruling waits for a later zn approve --apply %s", r.Ticket, a.run)
 		return nil
 	}
 	args := []string{r.Ticket, "--stage", r.Stage, "--guess", guess, "--note", r.Note}
@@ -457,7 +457,7 @@ func (a *applier) change(r Ruling, s *subject) error {
 		args = append(args, "--into", r.Into)
 	}
 	if code := a.opts.RunRework(a.ctx, a.within(a.top, "ZN_APPROVE_RUN", a.run), args); code != 0 {
-		a.refuse("%s: ./zn rework %s failed (%d); nothing is marked applied: fix it, then ./zn approve --apply %s", r.Ticket, r.Ticket, code, a.run)
+		a.refuse("%s: zn rework %s failed (%d); nothing is marked applied: fix it, then zn approve --apply %s", r.Ticket, r.Ticket, code, a.run)
 		return nil
 	}
 	a.reworked[r.Ticket] = true
@@ -473,7 +473,7 @@ func (a *applier) approve(r Ruling, s *subject) error {
 			a.tally.already++
 			return a.mark(r, "already-approved")
 		}
-		a.refuse("%s: not recorded: it does not wait for approval now (%s); ./zn approve --walk %s shows what is open", r.Ticket, s.now.verdict.Why, r.Ticket)
+		a.refuse("%s: not recorded: it does not wait for approval now (%s); zn approve --walk %s shows what is open", r.Ticket, s.now.verdict.Why, r.Ticket)
 		return nil
 	}
 	if s.now.fact.StackHold != "" && s.now.fact.Approval == "holds" {
@@ -482,7 +482,7 @@ func (a *applier) approve(r Ruling, s *subject) error {
 		return a.mark(r, "already-approved")
 	}
 	if same, changed := s.walked(); !same {
-		a.refuse("%s: not recorded: its contract changed since the walkthrough %s (%s). Walk it again: ./zn approve --walk %s", r.Ticket, a.run, changed, r.Ticket)
+		a.refuse("%s: not recorded: its contract changed since the walkthrough %s (%s). Walk it again: zn approve --walk %s", r.Ticket, a.run, changed, r.Ticket)
 		return nil
 	}
 	guesses, err := s.reader.guessesAt(s.now, s.item.Dir)
@@ -503,12 +503,12 @@ func (a *applier) approve(r Ruling, s *subject) error {
 	}
 	if !a.confirm("Approve %s (%s)?", r.Ticket, s.title) {
 		a.tally.waiting++
-		a.say("%s: nothing recorded; the ruling waits for a later ./zn approve --apply %s", r.Ticket, a.run)
+		a.say("%s: nothing recorded; the ruling waits for a later zn approve --apply %s", r.Ticket, a.run)
 		return nil
 	}
 	single := &command{ctx: a.ctx, env: a.within(a.top, "ZN_APPROVE_RUN", a.run, "ZN_APPROVE_NO_DONE", "1"), opts: a.opts}
 	if code := single.exit(single.single([]string{r.Ticket}, nil)); code != 0 {
-		a.refuse("%s: ./zn approve %s failed (%d); nothing is marked applied: fix it, then ./zn approve --apply %s", r.Ticket, r.Ticket, code, a.run)
+		a.refuse("%s: zn approve %s failed (%d); nothing is marked applied: fix it, then zn approve --apply %s", r.Ticket, r.Ticket, code, a.run)
 		return nil
 	}
 	if s.now.fact.StackHold != "" {

@@ -8,7 +8,7 @@ spend: c0010 prep 123 tokens claude-heavy-high
 next: raft-plan c0010
 dispatch: raft-plan c0010: ./zn raft-plan --apply (in <FX>/main/.worktree/raft-c0010)
 new raft defect coupled-c0010 c0010 c0011 d0012 --project z-nile
-stop: raft-plan ended failed: ./zn dispatch retry c0010
+stop: raft-plan ended failed: zn dispatch retry c0010
 --- stderr
 tracker new: .trackers/z-nile/rafts/R0020/R0020.md has no slug: in its frontmatter; add slug: <kebab-case-words>
 --- file ../fakes/log
@@ -17,10 +17,10 @@ dir=<FX>/main/.cache/dispatch/c0010 zncli=claude dispatch=1 headless=1
 token=fake-agent-token/fake-agent-token ghdir=<FX>/main/.cache/dispatch/c0010/gh ssh= actor=agent:claude-heavy effort high
 session= path0=<FX>/main/z-nile/bin
 arg=-p
-arg=You are running the z-nile step z-design for c0010, headless and unattended, under ./zn dispatch.
+arg=You are running the z-nile step z-design for c0010, headless and unattended, under zn dispatch.
 Read `z-nile/skills/z-design/SKILL.md` and follow it for c0010.
-Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
-Run `./zn` in `<FX>/main`: it is your working directory, the main checkout, which you read and never edit. The item's files are in its stage, `<FX>/main/.cache/plumbing/c0010` (`$ZN_STAGE_DIR`), the only folder you write; land it with `./zn land --prep c0010`, which goes through the run's broker.
+Search with `zn lessons <terms>` when you are about to do something a lesson might cover.
+Run `zn` in `<FX>/main`: it is your working directory, the main checkout, which you read and never edit. The item's files are in its stage, `<FX>/main/.cache/plumbing/c0010` (`$ZN_STAGE_DIR`), the only folder you write; land it with `zn land --prep c0010`, which goes through the run's broker.
 Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. <QUESTIONS> A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
 Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
 Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.

@@ -8,7 +8,7 @@ idea: idea model claude-light-medium tokens 13 wall <N> cpu <N> ok
 .trackers/z-nile/issues/c0010/c0010.md
 .trackers/z-nile/issues/c0010/idea-review-001.md
 idea: calls 3
-idea: verdict revise; commit these and push them to origin/main before ./zn status c0010 preparing
+idea: verdict revise; commit these and push them to origin/main before zn status c0010 preparing
 --- stderr
 idea: idea-challenge runs on the model that wrote the text (same-model=yes): another model is preferred and none is free
 --- git status --short

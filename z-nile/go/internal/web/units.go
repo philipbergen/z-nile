@@ -69,8 +69,8 @@ type unitsView struct {
 	Facts *unitFacts `json:"facts"`
 }
 
-const unitsAbsentWhy = "No units index has been written yet. It is written when the board is rebuilt (./zn sync, or ./zn board); this page updates by itself."
-const unitsRefresh = "run ./zn board to write it again"
+const unitsAbsentWhy = "No units index has been written yet. It is written when the board is rebuilt (zn sync, or zn board); this page updates by itself."
+const unitsRefresh = "run zn board to write it again"
 
 var (
 	unitIDShape      = regexp.MustCompile(`^(?:[cfd]|R)[0-9]{4}$`)
@@ -150,7 +150,7 @@ func (h *Handler) readUnits() (unitsView, string) {
 		return unitsUnreadable("the units index is not valid JSON; " + unitsRefresh), ""
 	}
 	if raw.Version != 1 {
-		return unitsUnreadable(fmt.Sprintf("the units index is version %d and this daemon reads version 1; update ./zn and %s", raw.Version, unitsRefresh)), ""
+		return unitsUnreadable(fmt.Sprintf("the units index is version %d and this daemon reads version 1; update zn and %s", raw.Version, unitsRefresh)), ""
 	}
 	if raw.Units == nil {
 		return unitsUnreadable("the units index has no units list; " + unitsRefresh), ""

@@ -240,7 +240,7 @@ func (t *Tracker) docIn(relDir, id string) (string, error) {
 	for _, e := range entries {
 		name := e.Name()
 		if strings.HasPrefix(name, prefix) && strings.HasSuffix(name, ".md") && len(name) > len(prefix)+len(".md") {
-			return "", fmt.Errorf("%s: %s uses the legacy document name; run ./zn migrate", relDir, name)
+			return "", fmt.Errorf("%s: %s uses the legacy document name; run zn migrate", relDir, name)
 		}
 	}
 	return "", fmt.Errorf("%s has no %s.md", relDir, id)

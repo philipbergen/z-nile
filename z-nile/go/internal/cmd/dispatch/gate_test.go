@@ -212,7 +212,7 @@ func TestJudgeRaftingPr(t *testing.T) {
 	cut := r.git(r.main, "rev-parse", "origin/main")
 	r.push(map[string]string{items + "c0011/notes.md": "someone else's\n"})
 	why, pr := r.judge(dispatch.GateRaft, "c0011", items+"c0011", cut, 90, good)
-	expectWhy(t, "a moved item", why, "since this PR was cut: run ./zn sync in its worktree")
+	expectWhy(t, "a moved item", why, "since this PR was cut: run zn sync in its worktree")
 	if strings.Join(pr.ItemIDs, " ") != "R0020 c0011" && strings.Join(pr.ItemIDs, " ") != "c0011 R0020" {
 		t.Errorf("it carries %v", pr.ItemIDs)
 	}

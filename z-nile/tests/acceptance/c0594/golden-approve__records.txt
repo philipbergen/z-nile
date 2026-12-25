@@ -45,4 +45,4 @@ $ zn approve c0011 --check
 exit 1
 --- stdout
 --- stderr
-c0011's contract changed since approval: check.sh. Run ./zn approve c0011 again.
+c0011's contract changed since approval: check.sh. Run zn approve c0011 again.

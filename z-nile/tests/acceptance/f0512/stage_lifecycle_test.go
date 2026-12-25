@@ -469,7 +469,7 @@ func TestAC2_StageLifecycleAndEdgeGuards(t *testing.T) {
 	headBeforePushFail := strings.TrimSpace(mustExecAC2(t, wt, baseEnv, "git", "rev-parse", "HEAD"))
 	pfOut, pfErr, pfCode := runExecAC2(t, wt, gateEnv, "./zn", "done", "R0010", "--stage")
 	_ = os.Remove(preRecv)
-	if pfCode == 0 || !strings.Contains(pfOut+pfErr, "./zn done R0010 --stage") {
+	if pfCode == 0 || !strings.Contains(pfOut+pfErr, "zn done R0010 --stage") {
 		t.Fatalf("expected push-failure refusal naming retry command, code=%d out=%s err=%s", pfCode, pfOut, pfErr)
 	}
 	if headAfter := strings.TrimSpace(mustExecAC2(t, wt, baseEnv, "git", "rev-parse", "HEAD")); headAfter != headBeforePushFail {
