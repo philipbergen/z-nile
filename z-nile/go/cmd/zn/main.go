@@ -156,6 +156,7 @@ const usage = `usage: ./zn <command> ...
   worktree <R-id|name>                          create or reuse .worktree/<R-id|name>: a raft's is detached until a layer exists, then on that layer
   worktree-prune [--all-merged]                 remove worktrees of rafts that are done on main (--all-merged: also clean merged/closed prep/capture/raft and >7d scratch worktrees)
   workstreams <R-id>                            plan parallel workstreams (waves) for a raft
+  plan <show|set|add|remove|move|check> ...     manage per-tributary delivery order files (<root>/plans/<tributary>.toml)
   promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
   prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)
   work [<R-id>|<issue-id>|<tributary>] [--ui]   print the z-work skill (the worker a person starts; --ui opens the web app). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.

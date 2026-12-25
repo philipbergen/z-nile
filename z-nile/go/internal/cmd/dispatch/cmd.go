@@ -20,20 +20,23 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/model"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/cmd/work"
 	"znile/internal/dispatch"
 	"znile/internal/gitx"
 	"znile/internal/mergetrain"
 	"znile/internal/modelstep"
 	"znile/internal/plumbing"
 	"znile/internal/proc"
+	"znile/internal/projects"
 	"znile/internal/store"
 )
 
 const (
-	usage    = `usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--through <issue>] | stop|retry|status <id>`
+	usage    = `usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--through <issue>] | stop|retry|status <id> | <tributary> [--dry-run] [--project <name>] [--cli <name>]`
 	usageNew = `usage: ./zn dispatch new "<description>" [--project <name>]`
 	vetGone  = "dispatch vet is gone: a run accepts main as it is when it starts; ./zn dispatch retry <id> continues an item a tripwire stopped"
 )
@@ -196,7 +199,7 @@ func (d *dispatcher) command(pos []string, opts options) (int, error) {
 			return dispatch.ExitDone, d.stop(arg)
 		}
 		return d.retry(arg, opts)
-	case dispatch.IsStep(verb) || dispatch.IsReadInside(verb) || stepShape.MatchString(verb):
+	case dispatch.IsStep(verb) || dispatch.IsReadInside(verb):
 		if err := needID(); err != nil {
 			return 0, err
 		}
@@ -206,7 +209,109 @@ func (d *dispatcher) command(pos []string, opts options) (int, error) {
 		}
 		return d.oneStep(verb, arg, opts, nil, extra)
 	}
+	if !store.IsIssueID(verb) && !store.IsRaftID(verb) {
+		if reg, rerr := projects.Load(d.root); rerr == nil {
+			scope := ""
+			if opts.project != "" {
+				p, ok := reg.Named(opts.project)
+				if !ok {
+					return 0, fmt.Errorf("unknown project %q", opts.project)
+				}
+				scope = p.Root
+			} else if here := cli.HereDir(d.root, d.env.Environ); here != "" {
+				if p, ok := reg.InDir(here); ok {
+					scope = p.Root
+				}
+			}
+			if listed, lerr := query.ListTributaries(d.root, reg, scope); lerr == nil {
+				names := slices.DeleteFunc(listed, func(name string) bool { return name == query.TributaryEarlier })
+				if slices.Contains(names, verb) {
+					if len(pos) > 1 {
+						return 0, stateutil.CLIFail(usage)
+					}
+					return d.pickInTributary(verb, scope, opts)
+				}
+			}
+		}
+	}
+	if stepShape.MatchString(verb) {
+		if err := needID(); err != nil {
+			return 0, err
+		}
+		return d.oneStep(verb, arg, opts, nil, nil)
+	}
 	return d.top(verb, opts, func(st *State) (int, error) { return d.chain(st, verb, opts) })
+}
+
+func (d *dispatcher) pickInTributary(trib, scope string, opts options) (int, error) {
+	if err := d.choose(opts); err != nil {
+		return 0, err
+	}
+	if cli.HasOrigin(d.ctx, d.root, d.env.Environ) && !opts.dryRun {
+		_, _, _, _ = cli.GitRun(d.ctx, d.root, d.env.Environ, "fetch", "--quiet", "origin", "main")
+	}
+	in, err := work.Collect(d.ctx, d.env, "")
+	if err != nil {
+		return 0, err
+	}
+	in.Scope, in.Tributary = scope, trib
+	cliName := d.cli
+	if cliName == "" {
+		cliName = cli.EnvLookup(d.env.Environ, "ZN_CLI")
+	}
+	if cliName != "" {
+		var layers []guardutil.ModelsLayer
+		if opts.dryRun {
+			read := func(rel string) (string, bool) {
+				out, _, ok := d.gitRaw(d.root, "show", "origin/main:"+rel)
+				return out, ok
+			}
+			present := func(rel string) bool { return guardutil.IsFile(filepath.Join(d.root, filepath.FromSlash(rel))) }
+			layers, err = guardutil.WalkLayersAt("", read, present)
+		} else {
+			layers, err = d.layers("")
+		}
+		if err != nil {
+			return 0, err
+		}
+		if len(layers) > 0 {
+			if _, cerr := guardutil.Config(layers); cerr != nil {
+				return 0, cerr
+			}
+			session, problem, serr := model.SessionModel(guardutil.EnvMap(d.env.Environ), layers, cliName)
+			if serr != nil {
+				return 0, serr
+			}
+			if problem != "" {
+				in.Capable = &work.Capability{CLI: cliName, Lacks: func(string, string, int) string {
+					return fmt.Sprintf("a session that names its model (%s)", problem)
+				}}
+			} else {
+				in.Capable = work.CapabilityOf(layers, cliName, session)
+			}
+		}
+	}
+	dec, ok, err := work.PickTributaryUnit(in, trib)
+	if err != nil {
+		return 0, err
+	}
+	picked := dec.Raft
+	if picked == "" {
+		picked = dec.Ticket
+	}
+	if opts.dryRun {
+		if !ok || picked == "" {
+			d.say("nothing eligible in tributary %s", trib)
+		} else {
+			d.say("next: %s (tributary %s)", picked, trib)
+		}
+		return dispatch.ExitDone, nil
+	}
+	if !ok || picked == "" {
+		d.say("stop: nothing eligible in tributary %s", trib)
+		return dispatch.ExitGate, nil
+	}
+	return d.top(picked, opts, func(st *State) (int, error) { return d.chain(st, picked, opts) })
 }
 
 // choose takes --cli for this run.

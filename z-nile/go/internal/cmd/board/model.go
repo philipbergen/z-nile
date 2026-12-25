@@ -141,9 +141,11 @@ type FlowBand struct {
 	IDs []string `json:"ids"`
 }
 
-// Flow is the open units by band.
+// Flow is the open units by band, plus per-tributary ranked bands and eligible ID lists.
 type Flow struct {
-	Bands []FlowBand `json:"bands"`
+	Bands             []FlowBand                       `json:"bands"`
+	TributaryBands    map[string]map[string][]FlowBand `json:"tributaryBands,omitempty"`
+	TributaryEligible map[string]map[string][]string   `json:"tributaryEligible,omitempty"`
 }
 
 // ChartCaptions are the captions of a project's charts by range.

@@ -14,17 +14,24 @@ import (
 	"znile/internal/cmd/livefacts"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
 	"znile/internal/trackerfmt"
+	"znile/internal/tributaryplan"
 )
 
 // collector turns what the reader read into the model, one part at a time.
 type collector struct {
 	*reader
-	facts   checkoutFacts
-	history *spendutil.ParsedHistory // nil without git history
-	m       *Model
-	raftAt  map[string]int // index by id, into m.Rafts and the reader's rafts alike
-	issueAt map[string]int // index by id, into m.Issues and the reader's issues alike
+	facts        checkoutFacts
+	history      *spendutil.ParsedHistory // nil without git history
+	m            *Model
+	raftAt       map[string]int // index by id, into m.Rafts and the reader's rafts alike
+	issueAt      map[string]int // index by id, into m.Issues and the reader's issues alike
+	units        []DepUnit
+	bands        map[string]int
+	cyclic       []string
+	unblocks     map[string]int
+	budgetBroken bool
 }
 
 func typeOf(value string) string {
@@ -288,6 +295,7 @@ func (c *collector) addFlow() {
 		c.problem("dependency cycle among: %s", strings.Join(cyclic, ", "))
 	}
 	unblocks := DepUnblocks(units)
+	c.units, c.bands, c.cyclic, c.unblocks = units, bands, cyclic, unblocks
 	byBand := make(map[int][]string)
 	top := -1
 	for _, u := range units {
@@ -304,8 +312,195 @@ func (c *collector) addFlow() {
 	}
 	for n := 0; n <= top; n++ {
 		if len(byBand[n]) > 0 {
-			c.m.Flow.Bands = append(c.m.Flow.Bands, FlowBand{N: n, IDs: DepOrder(byBand[n], unblocks)})
+			cands := make([]tributaryplan.Candidate, 0, len(byBand[n]))
+			for _, id := range byBand[n] {
+				cands = append(cands, tributaryplan.Candidate{ID: id, Band: n, Unblocks: unblocks[id], Eligible: true})
+			}
+			c.m.Flow.Bands = append(c.m.Flow.Bands, FlowBand{N: n, IDs: tributaryplan.Rank(cands, nil)})
 		}
+	}
+}
+
+func (c *collector) budgetBlocked(themes []string) bool {
+	if c.budgetBroken {
+		return true
+	}
+	for _, t := range themes {
+		if t == "" {
+			t = query.TributaryUnsorted
+		}
+		if st, ok := c.m.Budgets[t]; ok && st.Blocked {
+			return true
+		}
+	}
+	return false
+}
+
+// addTributaryFlow computes per-tributary ranked Flow bands and eligible ID lists using tributaryplan.Rank.
+// Must run after place() and addBudgets().
+func (c *collector) addTributaryFlow() {
+	cyclicSet := make(map[string]bool, len(c.cyclic))
+	for _, id := range c.cyclic {
+		cyclicSet[id] = true
+	}
+	unitProject := func(id string) (string, bool) {
+		if _, ok := c.raftAt[id]; ok {
+			return c.raft(id).Project, true
+		}
+		if _, ok := c.issueAt[id]; ok {
+			return c.issue(id).Project, true
+		}
+		return "", false
+	}
+	unitThemes := func(id string) []string {
+		if _, ok := c.raftAt[id]; ok {
+			return c.raft(id).Themes
+		}
+		if _, ok := c.issueAt[id]; ok {
+			return c.issue(id).Themes
+		}
+		return nil
+	}
+	unitEligible := func(id string) bool {
+		if c.bands[id] != 0 || cyclicSet[id] {
+			return false
+		}
+		if _, ok := c.raftAt[id]; ok {
+			r := c.raft(id)
+			if !r.Work || r.Asks || len(r.Holders) > 0 || r.Claimed || r.InFlight || r.Stage == "new" {
+				return false
+			}
+			if r.State == "backlog" && c.budgetBlocked(r.Themes) {
+				return false
+			}
+			return true
+		}
+		if idx, ok := c.issueAt[id]; ok {
+			i := c.issue(id)
+			if !i.Work || i.Asks || len(i.Holders) > 0 || i.Claimed || i.InFlight {
+				return false
+			}
+			if i.Stage == "new" {
+				raw := c.issues[idx]
+				if stateutil.IdeaDesignRefusal(raw.rawDoc, raw.ideaReview, raw.hasIdeaReview, i.ID) != "" {
+					return false
+				}
+			}
+			if i.State == "backlog" && c.budgetBlocked(i.Themes) {
+				return false
+			}
+			return true
+		}
+		return false
+	}
+
+	tribBands := make(map[string]map[string][]FlowBand)
+	tribElig := make(map[string]map[string][]string)
+
+	for _, p := range c.projects {
+		tribSet := make(map[string]bool)
+		for _, tr := range c.defined[p.Name] {
+			if tr.Name != "" && tr.Name != query.TributaryEarlier {
+				tribSet[tr.Name] = true
+			}
+		}
+		for trib := range c.plans[p.Name] {
+			if trib != "" && trib != query.TributaryEarlier {
+				tribSet[trib] = true
+			}
+		}
+		for _, u := range c.units {
+			proj, ok := unitProject(u.ID)
+			if !ok || proj != p.Name {
+				continue
+			}
+			for _, t := range unitThemes(u.ID) {
+				if t != "" && t != query.TributaryEarlier {
+					tribSet[t] = true
+				}
+			}
+		}
+		if len(tribSet) == 0 {
+			continue
+		}
+		tribs := sortedSet(tribSet)
+		pBands := make(map[string][]FlowBand, len(tribs))
+		pElig := make(map[string][]string, len(tribs))
+		for _, trib := range tribs {
+			planIDs := c.plans[p.Name][trib]
+			// Eligible list uses the exact same DepClosure union as work.InTributary.
+			closureSet := make(map[string]bool)
+			ownByBand := make(map[int][]string)
+			topBand := -1
+			for _, u := range c.units {
+				proj, ok := unitProject(u.ID)
+				if !ok || proj != p.Name {
+					continue
+				}
+				if !slices.Contains(unitThemes(u.ID), trib) {
+					continue
+				}
+				for _, cid := range DepClosure(c.units, u.ID) {
+					closureSet[cid] = true
+				}
+				isWork := false
+				if _, ok := c.raftAt[u.ID]; ok {
+					isWork = c.raft(u.ID).Work
+				} else if _, ok := c.issueAt[u.ID]; ok {
+					isWork = c.issue(u.ID).Work
+				}
+				if isWork {
+					b := c.bands[u.ID]
+					ownByBand[b] = append(ownByBand[b], u.ID)
+					topBand = max(topBand, b)
+				}
+			}
+			closureIDs := sortedSet(closureSet)
+			eligCands := make([]tributaryplan.Candidate, 0, len(closureIDs))
+			for _, id := range closureIDs {
+				eligCands = append(eligCands, tributaryplan.Candidate{
+					ID:       id,
+					Band:     c.bands[id],
+					Unblocks: c.unblocks[id],
+					Eligible: unitEligible(id),
+				})
+			}
+			pElig[trib] = tributaryplan.Rank(eligCands, planIDs)
+
+			bands := []FlowBand{}
+			for n := 0; n <= topBand; n++ {
+				ids := ownByBand[n]
+				if len(ids) == 0 {
+					continue
+				}
+				if n == 0 {
+					var elig, inelig []tributaryplan.Candidate
+					for _, id := range ids {
+						cand := tributaryplan.Candidate{ID: id, Band: 0, Unblocks: c.unblocks[id], Eligible: true}
+						if unitEligible(id) {
+							elig = append(elig, cand)
+						} else {
+							inelig = append(inelig, cand)
+						}
+					}
+					ordered := append(tributaryplan.Rank(elig, planIDs), tributaryplan.Rank(inelig, planIDs)...)
+					bands = append(bands, FlowBand{N: 0, IDs: ordered})
+					continue
+				}
+				cands := make([]tributaryplan.Candidate, 0, len(ids))
+				for _, id := range ids {
+					cands = append(cands, tributaryplan.Candidate{ID: id, Band: n, Unblocks: c.unblocks[id], Eligible: true})
+				}
+				bands = append(bands, FlowBand{N: n, IDs: tributaryplan.Rank(cands, planIDs)})
+			}
+			pBands[trib] = bands
+		}
+		tribBands[p.Name] = pBands
+		tribElig[p.Name] = pElig
+	}
+	if len(tribBands) > 0 {
+		c.m.Flow.TributaryBands = tribBands
+		c.m.Flow.TributaryEligible = tribElig
 	}
 }
 
@@ -603,7 +798,14 @@ func (c *collector) addStats() {
 
 // collect reads the tracker of the checkout env.RepoRoot into the model of its board, and the documents the model leaves out.
 func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Dropped, error) {
-	r := &reader{ctx: ctx, dir: env.RepoRoot, env: env.Environ, defined: map[string][]query.Tributary{}, broken: map[string]bool{}}
+	r := &reader{
+		ctx:     ctx,
+		dir:     env.RepoRoot,
+		env:     env.Environ,
+		defined: map[string][]query.Tributary{},
+		broken:  map[string]bool{},
+		plans:   map[string]map[string][]string{},
+	}
 	if err := r.read(); err != nil {
 		return nil, nil, err
 	}
@@ -658,6 +860,7 @@ func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Droppe
 	c.addCharts()
 	c.addStats()
 	c.addBudgets()
+	c.addTributaryFlow()
 	entries, problems := readProvenance(ctx, r.dir, r.env, c.provItems(), c.history != nil || spendutil.AtTop(ctx, r.dir, r.env))
 	for n := range c.m.Issues {
 		c.m.Issues[n].Provenance = entries[c.m.Issues[n].ID]
@@ -675,6 +878,7 @@ func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Droppe
 func (c *collector) addBudgets() {
 	cfg, err := budget.ReadOriginConfig(c.ctx, c.dir, c.env, "origin/main")
 	if err != nil {
+		c.budgetBroken = true
 		c.problem("%s", err.Error())
 		return
 	}
@@ -683,6 +887,7 @@ func (c *collector) addBudgets() {
 	}
 	rows, lerr := budget.ReadLedger(c.ctx, c.dir, c.env, false)
 	if lerr != nil {
+		c.budgetBroken = true
 		c.problem("budget ledger: %v", lerr)
 		return
 	}

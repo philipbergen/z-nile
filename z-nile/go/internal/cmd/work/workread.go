@@ -23,6 +23,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/completion"
 	"znile/internal/frontmatter"
+	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/optstack"
 	"znile/internal/projects"
@@ -30,6 +31,7 @@ import (
 	"znile/internal/statebus"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
+	"znile/internal/tributaryplan"
 )
 
 const (
@@ -1430,7 +1432,106 @@ func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error
 		return in, herr
 	}
 	applyBudgetBlocks(ctx, env, &in)
+	loadPlans(ctx, env, r.reg, &in)
 	return in, err
+}
+
+// loadPlans reads <root>/plans/*.toml from origin/main via gitx.SessionReader when available,
+// falling back to gitx.RunEnv / guardutil.BatchBlobs when no session is active.
+func loadPlans(ctx context.Context, env guardutil.Env, reg projects.Registry, in *Input) {
+	roots := reg.Roots()
+	if len(roots) == 0 {
+		return
+	}
+	sr := gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: env.RepoRoot, Env: env.Environ})
+	if sr != nil {
+		for _, root := range roots {
+			entries, ok, err := sr.Walk(originMain + ":" + root + "/" + tributaryplan.PlansDir)
+			if err != nil || !ok {
+				continue
+			}
+			for _, ent := range entries {
+				if ent.Type != "blob" || !strings.HasSuffix(ent.Path, ".toml") {
+					continue
+				}
+				rel := root + "/" + tributaryplan.PlansDir + "/" + ent.Path
+				pRoot, trib, validPath := tributaryplan.ParsePlanPath(rel, roots)
+				if !validPath {
+					continue
+				}
+				obj, rok, rerr := sr.Read(originMain + ":" + rel)
+				if rerr != nil {
+					recordPlanError(in, pRoot, trib, fmt.Errorf("%s: %w", rel, rerr))
+					continue
+				}
+				if !rok {
+					continue
+				}
+				recordPlanText(in, pRoot, trib, rel, string(obj.Data))
+			}
+		}
+		return
+	}
+	var specs []string
+	type planRef struct{ root, trib, rel string }
+	bySpec := make(map[string]planRef)
+	for _, root := range roots {
+		dirRel := root + "/" + tributaryplan.PlansDir
+		out, _, err := gitx.RunEnv(ctx, env.RepoRoot, env.Environ, nil, "ls-tree", "-r", "--name-only", originMain, "--", dirRel)
+		if err != nil {
+			continue
+		}
+		for _, rel := range restack.Lines(out) {
+			if !strings.HasSuffix(rel, ".toml") {
+				continue
+			}
+			pRoot, trib, validPath := tributaryplan.ParsePlanPath(rel, roots)
+			if !validPath {
+				continue
+			}
+			spec := originMain + ":" + rel
+			specs = append(specs, spec)
+			bySpec[spec] = planRef{root: pRoot, trib: trib, rel: rel}
+		}
+	}
+	if len(specs) == 0 {
+		return
+	}
+	got, err := guardutil.BatchBlobs(ctx, env.RepoRoot, env.Environ, specs)
+	if err != nil {
+		for _, spec := range specs {
+			ref := bySpec[spec]
+			recordPlanError(in, ref.root, ref.trib, fmt.Errorf("%s: %w", ref.rel, err))
+		}
+		return
+	}
+	for _, spec := range specs {
+		ref := bySpec[spec]
+		text, ok := got[spec]
+		if !ok {
+			continue
+		}
+		recordPlanText(in, ref.root, ref.trib, ref.rel, text)
+	}
+}
+
+func recordPlanError(in *Input, root, trib string, err error) {
+	if in.PlanErrors == nil {
+		in.PlanErrors = make(map[string]error)
+	}
+	in.PlanErrors[PlanKey(root, trib)] = err
+}
+
+func recordPlanText(in *Input, root, trib, rel, text string) {
+	parsed, err := tributaryplan.Parse(text)
+	if err != nil {
+		recordPlanError(in, root, trib, fmt.Errorf("%s: %w", rel, err))
+		return
+	}
+	if in.Plans == nil {
+		in.Plans = make(map[string][]string)
+	}
+	in.Plans[PlanKey(root, trib)] = parsed.Order
 }
 
 func applyStackHolds(ctx context.Context, env guardutil.Env, in *Input) error {

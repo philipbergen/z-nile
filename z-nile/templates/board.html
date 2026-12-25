@@ -214,7 +214,11 @@ table.prov td.mut { color: var(--mut); }
   }
   function flowBands() {
     var out = [];
-    ((model.flow && model.flow.bands) || []).forEach(function (b) {
+    var bands = (model.flow && model.flow.bands) || [];
+    if (trFilter !== "" && model.flow && model.flow.tributaryBands && has(model.flow.tributaryBands, project) && has(model.flow.tributaryBands[project], trFilter)) {
+      bands = model.flow.tributaryBands[project][trFilter] || [];
+    }
+    bands.forEach(function (b) {
       var ids = b.ids.filter(flowShown);
       if (b.n !== 0) { if (ids.length) out.push({ n: b.n, kind: "after", ids: ids }); return; }
       var fl = ids.filter(function (id) { return itemOf(id).inFlight; });

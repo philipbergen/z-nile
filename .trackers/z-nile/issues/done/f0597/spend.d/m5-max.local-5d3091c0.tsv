@@ -1,0 +1,28 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 20:52	affected	0	0	test			248.775	24.672		248.775	tokens,ai
+2026-12-24 20:52	6 runs	0	0	other			343.757	49.272			tokens,ai
+2026-12-24 20:53	f0597: implement tributary plan (blocked on AC3 fixture conflict)	2702	63	build							tokens,wall,cpu,ai
+2026-12-24 23:14	3 runs	0	0	other			26.208	3.025			tokens,ai
+2026-12-24 23:18	static	0	0	test			235.159	17.492		235.159	tokens,ai
+2026-12-24 23:22	static	0	0	test			173.525	14.000		173.525	tokens,ai
+2026-12-24 23:22	1 spec	0	0	test			8.303	5.204		8.303	tokens,ai
+2026-12-24 23:18	1 run	0	0	other			13.083	0.148			tokens,ai
+2026-12-24 23:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 23:30	affected	0	0	test			430.264	14.528		430.264	tokens,ai
+2026-12-24 23:31	1 run	0	0	other			43.728	0.128			tokens,ai
+2026-12-24 23:36	affected	0	0	test			149.262	28.353		149.262	tokens,ai
+2026-12-24 23:41	R0451: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-24 23:43	4 runs	0	0	other			15.436	7.106			tokens,ai
+2026-12-24 23:43	R0451: fix final-review-001 F1-F5	392	65	code-review							tokens,wall,cpu,ai
+2026-12-24 23:47	static	0	0	test			173.671	14.608		173.671	tokens,ai
+2026-12-24 23:47	1 spec	0	0	test			11.324	5.141		11.324	tokens,ai
+2026-12-24 23:47	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 23:49	R0451: final-refute-001 and updated trace	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 23:54	affected	0	0	test			197.548	26.496		197.548	tokens,ai
+2026-12-24 23:55	R0451: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-24 23:58	affected	0	0	test			3.958	5.394		3.958	tokens,ai
+2026-12-25 00:00	review-001	0	0	code-review	244829	gemini-4-neon-high	259.706	14.709	259.706		
+2026-12-25 00:00	f0597: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-25 00:00	affected	0	0	test			3.076	4.379		3.076	tokens,ai
+2026-12-25 00:02	affected	0	0	test			106.342	18.283		106.342	tokens,ai
+2026-12-25 00:03	R0451: bind f0597	3030	64	deliver	16586362	gemini-4-neon-xhigh					wall,cpu,ai

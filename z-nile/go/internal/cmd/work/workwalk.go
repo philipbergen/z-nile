@@ -10,6 +10,7 @@ import (
 	"znile/internal/dispatch"
 	"znile/internal/optstack"
 	"znile/internal/projects"
+	"znile/internal/tributaryplan"
 )
 
 // Answer is what one unit of a walk asks for.
@@ -694,6 +695,136 @@ func decideNamed(in *Input) Decision {
 // resumed are the actions of a held raft that is still being built.
 var resumed = []string{"implement", "rework", "finish", "restack", "review", "trace", "final-review", "stage"}
 
+// lookupPlan returns the plan order for tributary under in.Scope (failing closed on malformed or ambiguous plans).
+func lookupPlan(in Input, tributary string) ([]string, error) {
+	if in.Scope != "" {
+		k := PlanKey(in.Scope, tributary)
+		if err := in.PlanErrors[k]; err != nil {
+			return nil, err
+		}
+		return in.Plans[k], nil
+	}
+	suffix := ":" + tributary
+	seen := make(map[string]bool)
+	var keys []string
+	for k := range in.Plans {
+		if (k == tributary || strings.HasSuffix(k, suffix)) && !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	for k := range in.PlanErrors {
+		if (k == tributary || strings.HasSuffix(k, suffix)) && !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	slices.Sort(keys)
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	if len(keys) > 1 {
+		return nil, fmt.Errorf("tributary %q has plans in multiple projects (%s); run from a project directory", tributary, strings.Join(keys, ", "))
+	}
+	k := keys[0]
+	if err := in.PlanErrors[k]; err != nil {
+		return nil, err
+	}
+	return in.Plans[k], nil
+}
+
+// PickTributaryUnit returns the first eligible unit in tributary ranked by tributaryplan.Rank, evaluating in.Capable directly.
+func PickTributaryUnit(in Input, tributary string) (Decision, bool, error) {
+	planIDs, err := lookupPlan(in, tributary)
+	if err != nil {
+		return Decision{}, false, err
+	}
+	theme := InTributary(&in, tributary, in.Scope)
+	if len(theme) == 0 {
+		return Decision{}, false, nil
+	}
+	units := depUnitsOf(&in)
+	bands, cyclic := board.DepBands(units)
+	unblocks := board.DepUnblocks(units)
+	cyclicSet := make(map[string]bool, len(cyclic))
+	for _, id := range cyclic {
+		cyclicSet[id] = true
+	}
+
+	cands := make([]tributaryplan.Candidate, 0, len(theme))
+	decisions := make(map[string]Decision, len(theme))
+
+	capableOK := func(d Decision) bool {
+		if in.Capable == nil {
+			return true
+		}
+		activity, _, level := ActivityOf(in, d)
+		if activity == "" {
+			return true
+		}
+		return in.Capable.Lacks(activity, level, TurnIn(in, d, activity)) == ""
+	}
+
+	for _, id := range theme {
+		if bands[id] != 0 || cyclicSet[id] || in.Claims[id] != "" || in.lacking[id] != "" {
+			continue
+		}
+		var (
+			d    Decision
+			elig bool
+		)
+		if r := find(in.Rafts, id); r != nil {
+			switch r.Where {
+			case "backlog":
+				if Claimable(*r) {
+					d, elig = ForRaft(*r, nil), true
+				} else if in.Issues != nil && Fixable(*r, in.Issues) {
+					d, elig = repairRaft(*r), true
+				} else if m, _ := raftReworkPick(*r, in.Issues, 1, &in); m != nil && in.Claims[m.ID] == "" && in.lacking[m.ID] == "" {
+					d, elig = reworkDraftDecision(*m, in.Issues), true
+				}
+			case "active":
+				if r.Holder != "" && r.Holder == in.Author && Free(r.ID, &in) {
+					act := ForRaft(*r, nil)
+					if act.Action == "done" || slices.Contains(resumed, act.Action) {
+						d, elig = act, true
+					}
+				}
+			}
+		} else if iss := issueOf(in.Issues, id); iss != nil && iss.Raft == "" {
+			handled := false
+			if !iss.Added && iss.BudgetWhy == "" && iss.Status == "prepared" && iss.DesignReady && iss.ReworkOpen == nil {
+				cd, h, _ := evalClusterCandidate(*iss, in.Issues, in.Rafts, 1, &in)
+				handled = h
+				if handled && cd.Action != "" {
+					d, elig = cd, true
+				}
+			}
+			if !handled {
+				if action, _ := issuePick(*iss, in.Issues, 1, Free(iss.ID, &in), in.Rafts); action != "" {
+					d, elig = issueDecision(*iss, action, in.Issues, in.Rafts), true
+				}
+			}
+		}
+		if !elig || !capableOK(d) {
+			continue
+		}
+		cands = append(cands, tributaryplan.Candidate{
+			ID:       id,
+			Band:     bands[id],
+			Unblocks: unblocks[id],
+			Eligible: true,
+		})
+		decisions[id] = d
+	}
+
+	ranked := tributaryplan.Rank(cands, planIDs)
+	if len(ranked) == 0 {
+		return Decision{}, false, nil
+	}
+	return decisions[ranked[0]], true, nil
+}
+
 // decideOnce makes one pass over the facts.
 func decideOnce(in *Input) Decision {
 	if in.Asked != "" {
@@ -709,17 +840,42 @@ func decideOnce(in *Input) Decision {
 	holds := HeldBy(in)
 	visible, issues := Kept(in.Rafts, in.Scope), keptIssues(in.Issues, in.Scope)
 	var theme []string
+	prefix := ""
+	if len(holds) > 0 {
+		prefix = fmt.Sprintf("you hold %s: name one to resume it. ", strings.Join(holds, ", "))
+	}
 	if in.Tributary != "" {
+		if _, err := lookupPlan(*in, in.Tributary); err != nil {
+			return blank("wait", err.Error(), "")
+		}
 		// a theme at a time: the scope names the theme's own units, and what they need is wherever it is
 		if theme = InTributary(in, in.Tributary, in.Scope); len(theme) == 0 {
 			return blank("none", "nothing open in tributary "+in.Tributary, "")
 		}
+		if d, ok, err := PickTributaryUnit(*in, in.Tributary); err != nil {
+			return blank("wait", err.Error(), "")
+		} else if ok {
+			if d.Raft != "" {
+				if r := find(in.Rafts, d.Raft); r != nil && r.Where == "active" && r.Holder == in.Author {
+					others := slices.DeleteFunc(slices.Clone(holds), func(id string) bool { return id == d.Raft })
+					note := ""
+					if len(others) > 0 {
+						note = fmt.Sprintf("you hold %s: name one to resume it. ", strings.Join(others, ", "))
+					}
+					if d.Action != "done" {
+						note += fmt.Sprintf("Resuming %s: you hold it and no live session carries it. ", d.Raft)
+					}
+					d.Why = note + d.Why
+					return d
+				}
+			}
+			if len(holds) > 0 && d.Action != "done" && !strings.Contains(d.Why, "you hold ") {
+				d.Why = prefix + d.Why
+			}
+			return d
+		}
 		visible = slices.DeleteFunc(slices.Clone(in.Rafts), func(r RaftFact) bool { return !slices.Contains(theme, r.ID) })
 		issues = slices.DeleteFunc(keptIssues(in.Issues, ""), func(i IssueFact) bool { return !slices.Contains(theme, i.ID) })
-	}
-	prefix := ""
-	if len(holds) > 0 {
-		prefix = fmt.Sprintf("you hold %s: name one to resume it. ", strings.Join(holds, ", "))
 	}
 	// a unit another worker holds, or this CLI cannot take a step of, is no candidate, but stays in the facts: its dependents still see
 	// it as not landed
@@ -1025,6 +1181,10 @@ func decideOptimistic(in *Input) Decision {
 	if in.Released >= BlockedInARow {
 		return blank("none", blockedWhy(), "")
 	}
+	planIDs, err := lookupPlan(*in, trib)
+	if err != nil {
+		return blank("wait", err.Error(), "")
+	}
 	scopedRafts := Kept(in.Rafts, in.Scope)
 	scopedIssues := keptIssues(in.Issues, in.Scope)
 	present := map[string]bool{}
@@ -1135,7 +1295,11 @@ func decideOptimistic(in *Input) Decision {
 		return true
 	}
 
-	var raftCands []string
+	raftSet := make(map[string]bool)
+	var allCands []tributaryplan.Candidate
+	units := depUnitsOf(in)
+	bands, _ := board.DepBands(units)
+	unblocks := board.DepUnblocks(units)
 	for _, r := range scopedRafts {
 		if r.Where != "backlog" || r.Status != "prepared" || !r.DesignReady || r.BudgetWhy != "" || len(r.Issues) == 0 || r.Questions {
 			continue
@@ -1166,20 +1330,11 @@ func decideOptimistic(in *Input) Decision {
 			}
 		}
 		if depsOK(extDeps, r.Issues) {
-			raftCands = append(raftCands, r.ID)
-		}
-	}
-	if len(raftCands) > 0 {
-		ordered := Order(raftCands, in)
-		nextID := ordered[0]
-		return Decision{
-			Raft:   nextID,
-			Action: "ready",
-			Why:    fmt.Sprintf("%s is prepared; run ./zn ready %s --on %s --optimistic, then ask again.", nextID, nextID, tip.Tip),
+			raftSet[r.ID] = true
+			allCands = append(allCands, tributaryplan.Candidate{ID: r.ID, Band: bands[r.ID], Unblocks: unblocks[r.ID], Eligible: true})
 		}
 	}
 
-	var issueCands []string
 	for _, iss := range scopedIssues {
 		if iss.Raft != "" || iss.Status != "prepared" || !iss.DesignReady || iss.BudgetWhy != "" || iss.GroupedBy != "" || iss.ReadyWhy != "" {
 			continue
@@ -1194,12 +1349,18 @@ func decideOptimistic(in *Input) Decision {
 			continue
 		}
 		if depsOK(iss.Deps, []string{iss.ID}) {
-			issueCands = append(issueCands, iss.ID)
+			allCands = append(allCands, tributaryplan.Candidate{ID: iss.ID, Band: bands[iss.ID], Unblocks: unblocks[iss.ID], Eligible: true})
 		}
 	}
-	if len(issueCands) > 0 {
-		ordered := Order(issueCands, in)
-		nextID := ordered[0]
+	if ranked := tributaryplan.Rank(allCands, planIDs); len(ranked) > 0 {
+		nextID := ranked[0]
+		if raftSet[nextID] {
+			return Decision{
+				Raft:   nextID,
+				Action: "ready",
+				Why:    fmt.Sprintf("%s is prepared; run ./zn ready %s --on %s --optimistic, then ask again.", nextID, nextID, tip.Tip),
+			}
+		}
 		return Decision{
 			Ticket: nextID,
 			Action: "ready",

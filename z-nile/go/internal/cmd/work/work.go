@@ -174,14 +174,24 @@ type Input struct {
 	Scope         string // a project's tracker root; "" is every project
 	Rafts         []RaftFact
 	Issues        []IssueFact
-	Session       string             // "" when it cannot be named: nothing held is resumed
-	Carriers      map[string]Carrier // by raft or issue id
-	One           bool               // a named raft answers only its own next action
-	Tributary     string             // an unnamed pick is limited to this tributary and what it depends on
-	Optimistic    bool               // continuous optimistic tributary flow (--optimistic)
-	Claims        map[string]string  // unit id -> the worker that holds its activity
-	Capable       *Capability        // nil: it can deliver everything
-	lacking       map[string]string  // set by Decide: unit id -> its waiting line
+	Session       string              // "" when it cannot be named: nothing held is resumed
+	Carriers      map[string]Carrier  // by raft or issue id
+	One           bool                // a named raft answers only its own next action
+	Tributary     string              // an unnamed pick is limited to this tributary and what it depends on
+	Optimistic    bool                // continuous optimistic tributary flow (--optimistic)
+	Claims        map[string]string   // unit id -> the worker that holds its activity
+	Capable       *Capability         // nil: it can deliver everything
+	Plans         map[string][]string // PlanKey(root, tributary) -> ordered ID list
+	PlanErrors    map[string]error    // PlanKey(root, tributary) -> parse/validation error
+	lacking       map[string]string   // set by Decide: unit id -> its waiting line
+}
+
+// PlanKey returns the map key for a project root's tributary plan.
+func PlanKey(root, tributary string) string {
+	if root == "" {
+		return tributary
+	}
+	return root + ":" + tributary
 }
 
 // Stale is how long in seconds a carrier may be silent before it is taken as gone.
