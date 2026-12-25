@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="959d5a6406f45dea0b47399cd2f4fbfa0407009dd090f92a5e09899e155f3657">
+<title>f0767: Approval lessons consumer</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+    --info-bg: #e6eefc;
+    --info-fg: #1d4ed8;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .muted { color: var(--text-2); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0767: Approval lessons consumer</h1>
+  <p class="muted">Read-only consumer that surfaces recorded owner approval and rejection patterns from <code>origin/main</code> during <code>z-design</code> and <code>z-approve</code> walkthroughs without altering <code>f0639</code>'s low-risk rule gate.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Today, owner objections recorded in <code>rework.md</code> and clean approvals recorded in <code>approval.md</code> and <code>provenance.md</code> sit quietly inside each past ticket's folder. Designers drafting a similar ticket and walkthroughs reviewing a waiting ticket never see those recurring patterns, so the same objections repeat.</p>
+  <p><code>f0767</code> adds one small pure Go reader/matcher package (<code>z-nile/go/internal/approvallessons/</code>) that reads strictly from <code>origin/main</code> and feeds two read-only surfaces: <code>./zn lessons --approval</code> during <code>z-design</code>, and an optional <code>- approval &amp; rejection lessons:</code> block in <code>approve</code>'s <code>brief.md</code> (omitted when empty). It never proposes low-risk rules, never edits <code>approval-rules.toml</code>, and never changes <code>digest.tsv</code> or <code>queue.tsv</code> verdicts.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="42" width="180" height="76" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="114" y="72" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">origin/main history</text>
+    <text x="114" y="92" text-anchor="middle" font-size="11" fill="#6e655a">approval.md, provenance.md</text>
+    <text x="114" y="106" text-anchor="middle" font-size="11" fill="#6e655a">rework.md</text>
+    <line x1="204" y1="80" x2="290" y2="80" stroke="#6e655a" stroke-dasharray="5,5"/>
+    <text x="247" y="70" text-anchor="middle" font-size="11" fill="#7a5a18">not read</text>
+    <rect x="292" y="24" width="150" height="48" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="367" y="52" text-anchor="middle" font-size="12" fill="#2c2723">z-design (blind)</text>
+    <rect x="292" y="88" width="150" height="48" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="367" y="116" text-anchor="middle" font-size="12" fill="#2c2723">z-approve brief (blind)</text>
+    <rect x="472" y="48" width="144" height="64" rx="8" fill="#e6eefc" stroke="#1d4ed8"/>
+    <text x="544" y="76" text-anchor="middle" font-size="12" fill="#2c2723">f0639 rule gate</text>
+    <text x="544" y="94" text-anchor="middle" font-size="10" fill="#6e655a">approval-rules.toml</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/approvallessons/history.go</code> — pure types, human-approval predicates, <code>RecordFromTexts</code>, and <code>TargetFromDoc</code> reusing <code>trackerfmt</code> readers.</li>
+    <li><code>z-nile/go/internal/approvallessons/match.go</code> — deterministic scoring (<code>type</code> +2, <code>risk</code> +1, <code>tributary</code> +2, segment-boundary path overlap +3, threshold &ge; 4), rejection-first grouping, approval baseline (&ge; 2 clean approvals), UTF-8 clipping, and plain-text / brief formatting.</li>
+    <li><code>z-nile/go/internal/approvallessons/load.go</code> — offline batched <code>origin/main</code> reader via <code>gitx.SessionReader</code> (skips malformed files with warnings, ignores local edits, never runs <code>git fetch</code>).</li>
+    <li><code>z-nile/go/internal/approvallessons/approvallessons_test.go</code> — unit tests for pure parsing, scoring bounds, sorting, clipping, and <code>origin/main</code> isolation.</li>
+    <li><code>z-nile/go/internal/cmd/lessons/approval.go</code> — handler for <code>./zn lessons --approval [&lt;issue-id&gt;|&lt;word&gt;...] [--limit &lt;n&gt;]</code>.</li>
+    <li><code>z-nile/go/internal/cmd/lessons/lessons.go</code> — register <code>--approval</code> and <code>--limit</code> mode exclusivity and extend <code>lessonsUsage</code> (preserving <code>--graduate</code>).</li>
+    <li><code>z-nile/go/internal/cmd/lessons/lessons_test.go</code> — unit tests for <code>--approval</code> flag validation and target resolution.</li>
+    <li><code>z-nile/go/cmd/zn/wave_a3.go</code> — pass command-scoped <code>valued</code> map (<code>--approval: false</code>, <code>--limit: true</code>) for <code>lessons</code>.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code> — document <code>--approval</code> in help text (preserving <code>--graduate</code>).</li>
+    <li><code>z-nile/go/internal/cmd/approve/gather.go</code> — load <code>origin/main</code> history once per <code>gather()</code> and populate <code>BriefEntry.ApprovalLessons</code> without altering verdicts or digests.</li>
+    <li><code>z-nile/go/internal/cmd/approve/run.go</code> — add <code>ApprovalLessons</code> field and emit <code>- approval &amp; rejection lessons:</code> in <code>RenderBrief</code> only when non-empty.</li>
+    <li><code>z-nile/go/internal/cmd/approve/approve_test.go</code> — unit tests for empty-omission parity and non-empty brief rendering.</li>
+    <li><code>z-nile/tests/tooling/live-cli.watch.txt</code> — register the 3 new non-test Go files in <code>internal/approvallessons/</code>.</li>
+    <li><code>z-nile/skills/z-design/SKILL.md</code> — instruct designers to run <code>./zn lessons --approval &lt;id&gt;</code> before drafting.</li>
+    <li><code>z-nile/skills/z-approve/SKILL.md</code> — instruct walkthroughs to review <code>- approval &amp; rejection lessons:</code> in <code>brief.md</code> beside guesses.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="16" y="42" width="150" height="76" rx="8" fill="#f1efe9" stroke="#6e655a"/>
+    <text x="91" y="72" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">origin/main history</text>
+    <text x="91" y="90" text-anchor="middle" font-size="10" fill="#6e655a">approval / provenance</text>
+    <text x="91" y="104" text-anchor="middle" font-size="10" fill="#6e655a">rework.md (read-only)</text>
+    <line x1="166" y1="80" x2="198" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="200" y="42" width="144" height="76" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="272" y="74" text-anchor="middle" font-size="12" font-weight="600" fill="#1a7f37">approvallessons</text>
+    <text x="272" y="92" text-anchor="middle" font-size="10" fill="#2c2723">pure Go matcher</text>
+    <text x="272" y="105" text-anchor="middle" font-size="10" fill="#6e655a">zero rule writes</text>
+    <line x1="344" y1="62" x2="378" y2="46" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="344" y1="98" x2="378" y2="112" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="380" y="22" width="142" height="48" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="451" y="44" text-anchor="middle" font-size="11" font-weight="600" fill="#2c2723">zn lessons --approval</text>
+    <text x="451" y="58" text-anchor="middle" font-size="10" fill="#6e655a">used in z-design</text>
+    <rect x="380" y="88" width="142" height="48" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="451" y="110" text-anchor="middle" font-size="11" font-weight="600" fill="#2c2723">approve brief.md</text>
+    <text x="451" y="124" text-anchor="middle" font-size="10" fill="#6e655a">omitted when empty</text>
+    <rect x="538" y="48" width="88" height="64" rx="8" fill="#e6eefc" stroke="#1d4ed8"/>
+    <text x="582" y="75" text-anchor="middle" font-size="11" font-weight="600" fill="#2c2723">f0639</text>
+    <text x="582" y="92" text-anchor="middle" font-size="10" fill="#6e655a">untouched</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Dedicated pure leaf package <code>internal/approvallessons</code></h3>
+    <ul class="pros">
+      <li>Reads real <code>rework.md</code> owner notes and clean <code>approval.md</code>/<code>provenance.md</code> rows that <code>f0423</code>'s <code>ruled</code> lesson files do not capture.</li>
+      <li>Stays completely decoupled from <code>f0639</code>'s <code>approvalrules</code> package and contains zero literal <code>"approve"</code> strings.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one small pure package that must be listed in <code>live-cli.watch.txt</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Scope <code>--approval</code>/<code>--limit</code> flag parsing to <code>lessons</code> in <code>wave_a3.go</code></h3>
+    <ul class="pros">
+      <li>Prevents <code>--approval</code> from swallowing a positional issue ID or word while avoiding any global change to <code>cli.defaultBoolFlags</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>One extra line in <code>z-nile/go/cmd/zn/wave_a3.go</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Omit <code>- approval &amp; rejection lessons:</code> from <code>brief.md</code> when empty</h3>
+    <ul class="pros">
+      <li>Keeps legacy <code>c0594</code> golden briefs and zero-history <code>f0639</code> briefs byte-for-byte identical.</li>
+    </ul>
+    <ul class="cons">
+      <li>Walkthrough readers infer absence of the section means zero matching historical patterns.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
