@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="d2b8df02a89bdc3e54d855cd7ca2186a0c54f7b8c614e4d7149bfcd469662817">
+<title>c0359: Prep gate merges unlinted folders</title>
+<style>
+  :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0359: Prep gate merges unlinted folders</h1>
+  <p>Enforce <code>stylua --check</code> and <code>selene --quiet</code> on every merge path (dispatcher prep/raft PR gates, a dedicated GitHub Actions <code>static.yml</code> workflow, and the manual-merge rule in <code>zz-rules/SKILL.md</code>).</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Pull requests containing unformatted or lint-failing <code>.luau</code> files could previously merge to <code>main</code> through dispatcher PR gates, <code>gh pr merge</code>, or the GitHub UI because <code>.github/workflows/deploy.yml</code> runs no static checks and <code>dispatcher.judgePR</code> skipped <code>stylua</code>/<code>selene</code>. This chore extracts one shared <code>stagegate.CheckLuau</code> helper, invokes it from both staged landings and dispatcher PR gates, adds a fast changed-file <code>.github/workflows/static.yml</code> status check, and records the 2026-11-15 manual-merge lesson in <code>zz-rules/SKILL.md</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="30" y="45" width="160" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="110" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Prep / Raft PR</text>
+    <text x="110" y="95" text-anchor="middle" font-size="11" fill="#57606a">changed .luau files</text>
+    <line x1="190" y1="77" x2="255" y2="77" stroke="#cf222e" stroke-width="2"/>
+    <rect x="255" y="45" width="180" height="65" rx="8" fill="#fbe9e7" stroke="#cf222e"/>
+    <text x="345" y="75" text-anchor="middle" font-size="12" fill="#cf222e">judgePR &amp; deploy.yml</text>
+    <text x="345" y="95" text-anchor="middle" font-size="11" fill="#cf222e">no stylua / selene check</text>
+    <line x1="435" y1="77" x2="485" y2="77" stroke="#cf222e" stroke-width="2"/>
+    <rect x="485" y="45" width="125" height="65" rx="8" fill="#fbe9e7" stroke="#cf222e"/>
+    <text x="547" y="82" text-anchor="middle" font-size="12" fill="#cf222e">main breaks</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>.github/workflows/static.yml</code>: new read-only CI workflow running <code>stylua --check</code> and <code>selene --quiet</code> over changed <code>.luau</code> files (or all tracked <code>.luau</code> files on config change / <code>workflow_dispatch</code>).</li>
+    <li><code>z-nile/go/internal/cmd/stagegate/stagegate.go</code> and <code>z-nile/go/internal/cmd/stagegate/stagegate_test.go</code>: extract shared fail-closed <code>CheckLuau</code> helper and delegate <code>Gate.static</code> to it.</li>
+    <li><code>z-nile/go/internal/cmd/dispatch/gate.go</code> and <code>z-nile/go/internal/cmd/dispatch/gate_test.go</code>: call <code>stagegate.CheckLuau</code> in <code>(*dispatcher).judgePR</code> for both <code>GatePrep</code> and <code>GateRaft</code> PRs before <code>backstop</code>.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>: add manual-merge static-check rule citing the 2026-11-15 incident and <code>c0292</code> E3 under <code>## Landing a change</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0172/deploy.spec.luau</code>: narrow the single workflow-directory listing case to expect <code>{ "deploy.yml", "static.yml" }</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="25" y="45" width="145" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="97" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Every PR / Stage</text>
+    <text x="97" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">changed .luau</text>
+    <line x1="170" y1="77" x2="225" y2="77" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="225" y="25" width="210" height="105" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="330" y="55" text-anchor="middle" font-size="12" fill="#1a7f37">stagegate.CheckLuau (Go)</text>
+    <text x="330" y="78" text-anchor="middle" font-size="12" fill="#1a7f37">+ static.yml (GitHub Actions)</text>
+    <text x="330" y="102" text-anchor="middle" font-size="11" fill="#1f2328">stylua --check &amp; selene --quiet</text>
+    <line x1="435" y1="77" x2="485" y2="77" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="485" y="45" width="130" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="550" y="82" text-anchor="middle" font-size="12" fill="#1a7f37">Clean main</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1 (G1): Record manual-merge rule directly in <code>zz-rules/SKILL.md</code></h3>
+    <ul class="pros">
+      <li>Every session reads <code>SKILL.md</code> and passes <code>./zn lessons --check</code> without fabricating a fake defect citation.</li>
+    </ul>
+    <ul class="cons">
+      <li>No separate standalone file under <code>z-nile/skills/zz-rules/lessons/</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2 (G2): Separate <code>.github/workflows/static.yml</code> checking changed <code>.luau</code> files</h3>
+    <ul class="pros">
+      <li>Leaves <code>deploy.yml</code> untouched, overrides only one case in <code>c0172/deploy.spec.luau</code>, and finishes in seconds.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires owner one-time ruleset update (<code>OC1</code>) to require <code>static</code> on <code>main</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
