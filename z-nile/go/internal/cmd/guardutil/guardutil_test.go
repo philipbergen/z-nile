@@ -598,6 +598,12 @@ func TestPostIssueFileAllowsExplainer(t *testing.T) {
 	if !guardutil.IsPostFinishPath(".trackers/z-nile/issues/active/f0339/explainer.html", "R0407") {
 		t.Errorf("expected explainer.html to be allowed as a post-finish issue file")
 	}
+	if !guardutil.IsPostFinishPath(".trackers/z-nile/issues/active/f0744/decisions.md", "R0436") {
+		t.Errorf("expected decisions.md to be allowed as a post-finish issue file")
+	}
+	if guardutil.IsDoc("decisions.md") {
+		t.Errorf("expected decisions.md to be excluded from IsDoc")
+	}
 	if guardutil.IsPostFinishPath(".trackers/z-nile/issues/active/f0339/notes.md", "R0407") {
 		t.Errorf("expected notes.md to be rejected as a post-finish issue file")
 	}

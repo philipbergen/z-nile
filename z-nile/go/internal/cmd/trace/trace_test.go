@@ -278,3 +278,10 @@ func TestResolveCapturedText(t *testing.T) {
 		}
 	})
 }
+
+func TestApprovalFileAllowsDecisions(t *testing.T) {
+	t.Parallel()
+	if !approvalFileRe.MatchString(".trackers/z-nile/issues/active/f0744/decisions.md") {
+		t.Errorf("expected decisions.md to match approvalFileRe")
+	}
+}

@@ -118,6 +118,7 @@ const usage = `usage: ./zn <command> ...
   guess <issue-id> --step design|raft|build --open <text> --chose <text> --why <text>
                                                 record one guess in the issue's guesses.md (commits nothing)
   guesses <issue-id|R-id> [--check]             print each issue's guesses and its approval state (--check: do they parse)
+  decision <add|none|show|check> <issue-id>     manage or inspect an issue's didactic decisions.md walkthrough
   ready <R-id|issue-id> [--on <R-id>] [--optimistic]  claim the raft, move it to active/ on origin/main, write <root>/rafts/active/<R>/prompt.md
   stop <R-id>                                   give back a readied or started raft: move it out of active/ on origin/main, remove its prompt
   stop <issue>                                  give back one active issue whose raft is retired, missing or empty

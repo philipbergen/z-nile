@@ -54,6 +54,8 @@ In an interactive session, before drafting run `./zn model design --for <id>` an
 - **Implementation steps**: small, ordered, and each one verifiable. Run `./zn check-design <id>` before each design review round starts, and fix every line it prints before the reviewer starts.
 - **Size and solo** (frontmatter): `size: <n>`, your estimate of the changed lines the executor will count (code, skills and docs; the acceptance specs, `check.sh` and experiments you write here are prep's and not counted). `./zn metrics` sets it against the lines the raft changed. Size follows the concept-boundary rule: one cohesive concept stays one ticket regardless of line count; multiple coupled concepts form a raft (never split solely for a line count). `solo: true` only when a recorded user decision says the issue lands as its own raft (a `Decided with the user` line such as "the work lands as sequenced rafts"); z-raft never folds a solo issue with others.
 
+**Decision walkthrough.** Record an entry in `<issue-dir>/decisions.md` for each choice, guess, or assumption whose alternatives would change behaviour, cost or scope (`./zn decision add <id> --stage design ...`, linking any guess via `--ref G<n>`), or record `No interesting choices.` with `./zn decision none <id>`, and verify with `./zn decision check <id>`. This supplements `guesses.md`, `## Choice prompts`, and `explainer.html`.
+
 ## 4. Write the executable acceptance
 - **Issue checks**: `check.sh` for each issue, with one `check "ACn: …"` per Checked criterion.
 - **Raft checks** are z-raft's (RCn lines in the raft's `check.sh`). `./zn ready` rewrites only the moved items' own literal paths in their `check.sh` files, so an issue check finds another item with `./zn find <id>`, never a hard-coded backlog path.

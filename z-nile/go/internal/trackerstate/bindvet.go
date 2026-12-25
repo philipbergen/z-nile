@@ -134,7 +134,7 @@ func IsPostFinishPath(path, raftID string, memberSet map[string]bool) bool {
 			return false
 		}
 		if issueRel == issueID+".md" || issueRel == "approval.md" || issueRel == "provenance.md" ||
-			issueRel == "guesses.md" || issueRel == "rework.md" || issueRel == "spend.md" ||
+			issueRel == "guesses.md" || issueRel == "decisions.md" || issueRel == "rework.md" || issueRel == "spend.md" ||
 			postSpendDRe.MatchString(issueRel) {
 			return true
 		}

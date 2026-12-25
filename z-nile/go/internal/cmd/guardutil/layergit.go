@@ -51,7 +51,7 @@ var (
 	firstHexRe       = regexp.MustCompile(`^([0-9a-fA-F]+)`)
 	postReviewRe     = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-[0-9]+\.md$`)
 	postTraceRe      = regexp.MustCompile(`^trace-[0-9]+\.md$`)
-	postIssueFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(?:(?:approval|provenance|guesses|rework|harvest)\.md|explainer\.html|(?:review|refute)-[0-9]+\.md)$`)
+	postIssueFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(?:(?:approval|provenance|guesses|decisions|rework|harvest)\.md|explainer\.html|(?:review|refute)-[0-9]+\.md)$`)
 	postIssueDocRe   = regexp.MustCompile(`/issues/(?:active/)?([fdc][0-9]{4})/([fdc][0-9]{4})\.md$`)
 	issueRevNameRe   = regexp.MustCompile(`^review-([0-9]+)\.md$`)
 	roundDigitsRe    = regexp.MustCompile(`([0-9]+)\.md$`)

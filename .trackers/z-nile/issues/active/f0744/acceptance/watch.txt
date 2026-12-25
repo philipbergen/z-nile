@@ -1,0 +1,17 @@
+z-nile/go/cmd/zn/commands.go
+z-nile/go/cmd/zn/commands_test.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/wave_b.go
+z-nile/go/internal/cmd/decision/decision.go
+z-nile/go/internal/cmd/decision/decision_test.go
+z-nile/go/internal/cmd/gostatus/gostatus_test.go
+z-nile/go/internal/cmd/guardutil/guardutil_test.go
+z-nile/go/internal/cmd/guardutil/layergit.go
+z-nile/go/internal/cmd/guardutil/trail.go
+z-nile/go/internal/cmd/land/land_test.go
+z-nile/go/internal/cmd/land/scope.go
+z-nile/go/internal/cmd/trace/trace.go
+z-nile/go/internal/cmd/trace/trace_test.go
+z-nile/go/internal/decisions/decisions.go
+z-nile/go/internal/decisions/decisions_test.go
+z-nile/go/internal/trackerstate/bindvet.go

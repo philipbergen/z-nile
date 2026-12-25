@@ -161,6 +161,8 @@ z-nile/go/internal/cmd/commit/commit_test.go
 z-nile/go/internal/cmd/commit/layer_review_test.go
 z-nile/go/internal/cmd/compact/compact.go
 z-nile/go/internal/cmd/compact/compact_test.go
+z-nile/go/internal/cmd/decision/decision.go
+z-nile/go/internal/cmd/decision/decision_test.go
 z-nile/go/internal/cmd/deliverytest/deliverytest.go
 z-nile/go/internal/cmd/deliveryutil/blast_mounts_test.go
 z-nile/go/internal/cmd/deliveryutil/bound.go
@@ -530,6 +532,8 @@ z-nile/go/internal/cmd/wrap/wrap.go
 z-nile/go/internal/cmd/wrap/wrap_test.go
 z-nile/go/internal/completion/completion.go
 z-nile/go/internal/completion/completion_test.go
+z-nile/go/internal/decisions/decisions.go
+z-nile/go/internal/decisions/decisions_test.go
 z-nile/go/internal/dispatch/chain.go
 z-nile/go/internal/dispatch/choiceprompts_test.go
 z-nile/go/internal/dispatch/dispatch_test.go
