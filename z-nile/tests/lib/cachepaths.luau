@@ -412,6 +412,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/cmd/guardutil/modelpreflight_cache.go"] = {
 		['return filepath.Join(strings.TrimRight(home, "/"), ".cache", "zn", "model-preflight")'] = "c0754: user model-preflight cache dir under HOME/.cache/zn/model-preflight; verified symlink-safe and written atomically via fsx.ReplaceFile",
 	},
+	["z-nile/go/internal/gocache/gocache.go"] = {
+		['return filepath.Join(filepath.Clean(v), ".cache", "zn", "go-build"), nil'] = "d0760: user cache dir under HOME/.cache/zn/go-build matching z-nile/lib/goenv.sh; Prune validates non-symlinked dir and entries with Lstat and O_NOFOLLOW",
+	},
 	["z-nile/go/internal/plumbing/meta.go"] = {
 		['StageDirRel = ".cache/plumbing"'] = "f0618: the stages' folder under the main checkout's .cache, kept by the sweep (plumbing is a preserved name); EnsureStage writes an item's own files there, never a fixture",
 	},

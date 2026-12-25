@@ -246,6 +246,7 @@ z-nile/go/internal/cmd/focus/focus.go
 z-nile/go/internal/cmd/focus/focus_test.go
 z-nile/go/internal/cmd/fold/fold.go
 z-nile/go/internal/cmd/fold/fold_test.go
+z-nile/go/internal/cmd/gocache/gocache.go
 z-nile/go/internal/cmd/gostatus/goreach.go
 z-nile/go/internal/cmd/gostatus/gostatus.go
 z-nile/go/internal/cmd/gostatus/gostatus_test.go
@@ -609,6 +610,7 @@ z-nile/go/internal/goaffected/goaffected_test.go
 z-nile/go/internal/gobudget/gobudget.go
 z-nile/go/internal/gobudget/gobudget_test.go
 z-nile/go/internal/gobudget/wrap.go
+z-nile/go/internal/gocache/gocache.go
 z-nile/go/internal/handoff/handoff.go
 z-nile/go/internal/handoff/handoff_test.go
 z-nile/go/internal/host/control_env_test.go
