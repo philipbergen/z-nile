@@ -1,0 +1,4 @@
+z-nile/check.sh
+z-nile/go/internal/publish/broker_test.go
+z-nile/go/internal/statebus/validate_test.go
+z-nile/tests/lib/cachepaths.luau

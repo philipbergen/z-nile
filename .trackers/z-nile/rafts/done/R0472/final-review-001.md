@@ -1,0 +1,50 @@
+# Review 001: R0472 (final mode)
+Inputs: 7605b9c840e8dd6cf653867466b8972c937c16e8 (stack commit f05bbed3e8da8cd87fe65687cd5d4ff3bd3ca4c2, origin/main 75a2e1a9c13135e8e912758c04ff3cc315eef8a7) / `git diff origin/main...HEAD`, `./zn capture d0724`, `.trackers/z-nile/rafts/active/R0472/{R0472.md,check.sh,handoff.md,spend.md,trace-001.md}`, `.trackers/z-nile/issues/active/d0724/{d0724.md,check.sh,approval.md,guesses.md,harvest.md,review-001.md,refute-001.md,results.txt,design-review-003.md,design-refute-003.md,acceptance/d0724_test.go,acceptance/broker_validate_test.go,acceptance/watch.txt}`, `z-nile/check.sh`, `z-nile/tests/lib/cachepaths.luau`, `z-nile/go/internal/publish/broker_test.go`, `z-nile/go/internal/statebus/validate_test.go`, `taste.md`, `z-nile/README.md`
+
+No findings.
+
+## Trace verification & substance
+- Filled `/Users/philipbergen/code/pickman/.cache/dispatch/R0472/zz-review-final-R0472-1/trace.md` from `./zn trace R0472` (`Commit: f05bbed3e8da8cd87fe65687cd5d4ff3bd3ca4c2`) and verified mechanically with `./zn trace R0472 --check --file ...`: `ok: R0472` (no stale commits, no missing claims, all 4 changed source files accounted for).
+- **Substance**:
+  - `d0724:P1` and `d0724:S1`: `d0724.md` preserves the captured Problem, Non-goals, and Solution verbatim from `./zn capture d0724` and scopes delivery to the two owner-approved `Scope decision (user, 2026-12-22)` and `Scope decision (user, 2026-12-24)` rulings (44-spec deduplication matrix, real `check.sh --plan` fix, Go acceptance/unit ports, and Follow-up Chores 1–3 tracked outside this defect).
+  - `d0724:AC1`: `z-nile/check.sh` (`zn_plan_isolate`, `outer_plan`, inner `zn_plan_isolate "$(pwd -P)"`, `[[ -n $plan ]] || pickman_tmp_sweep`) and `z-nile/tests/lib/cachepaths.luau:165` implement the fix; `.trackers/z-nile/issues/active/d0724/check.sh:73` runs sequestered `TestD0724AC1_CheckPlanWriteNothingAndScratchValidation`.
+  - `d0724:AC2`: `.trackers/z-nile/issues/active/d0724/check.sh:74` runs sequestered `TestD0724AC2_BrokerPushRefAndStateBusValidation` in a temp copy of `z-nile/go`, backed by permanent parallel Go unit tests in `z-nile/go/internal/publish/broker_test.go` and `z-nile/go/internal/statebus/validate_test.go`.
+  - `d0724:AC3`: `.trackers/z-nile/issues/active/d0724/check.sh:75` runs sequestered `TestD0724AC3_HotZnliveWireContractAndBusSync`. Existing `znlive` Go code required no source edit in this stack; the trace row explicitly notes this while satisfying `--check`'s non-empty changed-source requirement (`zz-review/trace-cells-say-when-vacuous`).
+  - `d0724:AC4`: `.trackers/z-nile/issues/active/d0724/check.sh:76` verifies `gofmt -l`, `go vet`, `cmd/sigguard`, and `pickman_signal_jail -- go test -count=1` over `./internal/publish`, `./internal/statebus`, `./internal/proofcache`, `./internal/modtest`, and the five non-SignalJail `./internal/znguards/repoguards` suites.
+
+## Design audit (settled at max design round 3 via G1 + owner approval)
+- `d0724` is `risk: risky` and settled `design-review-003.md` (max round 3 of 3) by fixing F1 (`mkdir -p "$plan_tmp/go-build" "$plan_tmp/gotmp"` + `assertGoAffectedOK`) and F2 (inner `zn_plan_isolate "$(pwd -P)"` + `ZN_SCRATCH_DIR=""` subtest 5b) directly, recording `G1` in `guesses.md` with observed E7 evidence (`134.07s`), and obtaining owner approval in `approval.md` (`Phil Bergen`, `2026-12-25T00:59:18Z`). Both Round 3 fixes are faithfully implemented in `z-nile/check.sh` and verified by AC1. `explainer.html` exists. No `Level:` or `Approval:` raise is warranted.
+
+## Code checks (final mode over `git diff origin/main...HEAD`)
+1. **Correctness**:
+   - Audited `z-nile/check.sh` (`zn_plan_isolate`, `outer_plan`, `ZN_SCRATCH_DIR` validation ordering before `zn_plan_isolate`, `EXIT` trap non-interference since `--plan` exits before line 578's trap, exact `zn:14` freshness match, `GOCACHE`/`GOTMPDIR` preservation when caller-set, `[[ -n $plan ]] || pickman_tmp_sweep`), `z-nile/tests/lib/cachepaths.luau:165` (exact trimmed-line match for line 37), `z-nile/go/internal/publish/broker_test.go`, and `z-nile/go/internal/statebus/validate_test.go`.
+   - Independently ran and observed all checks green:
+     - `GOFLAGS="-p=2" ./z-nile/check.sh --affected`: `GATE PASSED (affected)` in `91.0s` (`stylua`, `selene`, `skills`, `doctor --parity`, `gofmt`, `go vet`, `34/34` Go packages including `cmd/zn`, `cmd/znlive`, `internal/publish`, `internal/statebus`, `internal/modtest`, `internal/proofcache`, `internal/znguards/repoguards`, `go build (znlive)`, `go build (zn)`).
+     - `GOFLAGS="-p=2" ZN_PROOF_CACHE=off ./zn check d0724`: `4/4 criteria passed` (AC1, AC2, AC3, AC4 all `PASS`).
+     - `cd z-nile && ZN_LUAU_SPECS=run lune run tests/run -- tests/acceptance/c0545/concurrency.spec.luau tests/acceptance/c0194/callers.spec.luau`: `12 passed, 0 failed, 2 spec files` (`c0194`: 10/10, `c0545`: 2/2).
+     - `cd z-nile/go && go test -count=1 -v -run '^(TestBrokerPushRefFailClosed|TestValidateCommitStateRefFailClosed)$' ./internal/publish ./internal/statebus`: `TestBrokerPushRefFailClosed` 8/8 `PASS` (`0.160s`), `TestValidateCommitStateRefFailClosed` `PASS` (`0.161s`).
+     - `./zn promote-check R0472`: `promote-check OK`.
+     - `./z-nile/check.sh --project z-nile --plan` and `--plan --full`: exit 0, `git status` clean.
+2. **Sequestration**: `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**' '.trackers/**/check.sh' '.trackers/**/acceptance/**'` lists only `A .trackers/z-nile/issues/active/d0724/acceptance/watch.txt` (generated by `./zn finish`, matching the 4 changed source files; permitted per `zz-review/finish-watch-is-generated`). No sequestered `check.sh` or acceptance test file changed.
+3. **Weak tests**: `review-001` F1 was thoroughly addressed in `f05bbed3e8`. `TestBrokerPushRefFailClosed` covers 5 invalid ref/SHA rejections with error substring checks, an unreachable-broker 150ms deadline asserting both `errors.Is(err, context.DeadlineExceeded)` and `.req` file creation, and bounded-goroutine fake-broker subtests for both `ok: true` acceptance (verifying `Token`, `Ref`, `SHA`) and `ok: false` broker denial (`"denied"`). `TestValidateCommitStateRefFailClosed` covers valid initial spend, invalid refs (`refs/heads/main`, `refs/zn/state/invalid`), valid fast-forward, non-fast-forward rejection, and malformed spend TSV payload rejection.
+4. **Design adherence**: Matches `d0724.md` Design and Round 3 commitments. Both local deviations (`env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"` in `outer_plan=1` to preserve `c0545` `guard < bounded`; omitting `CGO_ENABLED=0` in `zn_plan_isolate` to share the stdlib build cache with `cmd/goaffected`) are documented with reasons in `d0724.md` Verification log and `handoff.md` and preserve full scope.
+5. **Architecture rules (`zz-arch`)**: `cachepaths.luau` keeps `--!strict` and passes `stylua`/`selene`. Go tests are stdlib-only, CGO-free, `gofmt -l` clean, `go vet` clean, `cmd/sigguard` clean, and `internal/modtest` clean (`t.Parallel()` on all tests/subtests, no outside-package reads); the fake-broker goroutine in `broker_test.go` has an explicit owner (`<-done`) and a 5s deadline.
+6. **Performance**: Zero overhead on non-plan gate modes; `--plan` skips builds when `zn` is fresh and `GOCACHE`/`GOTMPDIR` are set; both new Go unit tests run in parallel in ~0.16s each.
+7. **Judged criteria**: See section below (none declared in `d0724.md`).
+8. **Repository safety**: Checked against `zz-test` "Specs never touch the real repository" and "Caught only by review". No guard weakened (`fence.luau`, `fence.sh`, `git-hooks/`, `ac.sh`, `fencerules.luau`, `sigguard`, `proc` untouched). `zn_plan_isolate` writes only inside `$plan_tmp` (allowlisted in `c0194/callers.spec.luau` by `c0764`) and removes it on `EXIT`. `broker_test.go` uses `t.TempDir()` only; `validate_test.go` uses `t.TempDir()` + `gittest.Env(t)` (`@example.invalid`, isolated git config); `cachepaths.luau:165` allowlists a read-only variable assignment.
+9. **Everything in the first round**: Full diff and all tests reviewed end to end.
+10. **Lessons**: `harvest.md` adds `review-001 F1 (erred zz-test, upstream z-design): zz-test/guard-needs-its-own-case` and `review-001 F2 (erred zz-execute): one-off: ...`, matching `review-001.md` attribution verbatim. No new lesson files added.
+11a. **Ruling line in the diff**: No `shipped:` or `Ruled (user, ...)` line added in `git diff origin/main...HEAD`.
+11. **Bounded commands**: No unbounded process (`nohup`, `setsid`, `perl -e alarm`, bare `lune run`) introduced.
+12. **Regressions and Overrides**: `d0724.md` `Overrides:` names `z-nile/tests/acceptance/c0194/callers.spec.luau` via `depends_on: [c0764]`, which already landed (`R0470`); zero promoted specs are modified in this branch's diff; `c0545/concurrency.spec.luau`'s `outerBlock` is preserved verbatim and both specs pass.
+13. **Mutants**: `origin/main:z-nile/settings.toml` sets `[gate] mutants = "suspended"`, so `mutants.md` is legitimately skipped.
+14. **Comprehension goldfish**: Confirmed `f05bbed3e8` (`review-001` F1/F2 follow-up) did not weaken or drop any earlier AC1–AC4 requirement, `c0545`/`c0194` invariant, or design-review Round 3 fix.
+15. **Evidence verification**: Claims in `d0724.md` Verification log, `refute-001.md`, `results.txt`, and `handoff.md` align with commit history (`f05bbed3e8`) and were independently verified by direct command runs above.
+16. **Code simplification (`code-simplify`)**: `zn_plan_isolate` is a single concise helper shared by outer and inner paths; `broker_test.go` and `validate_test.go` have no dead code or unnecessary indirection.
+17. **Avoid list**: Checked `z-nile/README.md` (`f0437 G40`); does not apply.
+18. **Taste**: Checked `taste.md`; aligned with `f0512` ("Build z-nile's tooling in Go; Luau stays only for tests in Roblox games") and "Work is done only when its check.sh passes and the gate is green."
+
+## Judged criteria (final mode)
+- None declared in `d0724.md` (`### Judged` is empty).
+
+Verdict: approve

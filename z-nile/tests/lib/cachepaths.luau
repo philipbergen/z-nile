@@ -162,6 +162,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['par_start "go build (znlive)" bash z-nile/lib/gobuild.sh "$root_dir" "$root_dir/.cache/bin/znlive"'] = `the live layer's binary (f0424), built beside its name and renamed onto it by gobuild.sh (rename(2), never through a link)`,
 		['par_start "go build (zn)" bash z-nile/lib/gobuild.sh "$root_dir" "$root_dir/.cache/bin/zn" --cmd zn'] = "the Go zn (c0524), built beside its name and renamed onto it by gobuild.sh (rename(2), never through a link)",
 		['for f in "$1/.cache/bin/zn" "${ZN_GO_BIN:-}" "${ZN_PREBUILT_ZN:-}"; do'] = "a read: whether a built ./zn binary is there (c0524); writes nothing",
+		['local r=$1 need_zn= need_cache= bin="$1/.cache/bin/zn"'] = "d0724: read-only freshness check for --plan isolation; writes nothing",
 		['echo "check.sh: ./zn needs Go 1.24 or newer to build (SETUP.md), or a built .cache/bin/zn" >&2'] = "a message",
 	},
 	["z-nile/lib/ac.sh"] = {

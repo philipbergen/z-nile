@@ -31,6 +31,39 @@ zn_usable() { # zn_usable <root>
   source "$1/z-nile/lib/goenv.sh"
   [[ -z $(go_status) ]]
 }
+plan_tmp=
+# d0724: --plan must write nothing to <repo>/.cache or <scratch>/{tmp,go-build}.
+zn_plan_isolate() { # zn_plan_isolate <root>
+  local r=$1 need_zn= need_cache= bin="$1/.cache/bin/zn"
+  if [[ -n ${ZN_GO_BIN:-} && -f $ZN_GO_BIN && -x $ZN_GO_BIN ]]; then
+    need_zn=
+  elif [[ -n ${ZN_PREBUILT_ZN:-} && -f $ZN_PREBUILT_ZN && -x $ZN_PREBUILT_ZN && ! -x $bin ]]; then
+    need_zn=
+  elif [[ -x $bin && -f $bin.id && -z $(find "$r/z-nile/go" \( -type d -o -name '*.go' -o -name go.mod \) ! -name '*_test.go' ! -path '*/internal/assets/embedded*' -newer "$bin.id" -print -quit 2>/dev/null) ]]; then
+    need_zn=
+  else
+    need_zn=1
+  fi
+  if [[ -z ${GOCACHE:-} || -z ${GOTMPDIR:-} ]]; then
+    need_cache=1
+  fi
+  if [[ -z $need_zn && -z $need_cache ]]; then
+    return 0
+  fi
+  plan_tmp=$(mktemp -d "${TMPDIR:-/tmp}/zn-plan.XXXXXX") || exit 1
+  trap '[[ -n ${plan_tmp:-} ]] && rm -rf "$plan_tmp"' EXIT
+  mkdir -p "$plan_tmp/go-build" "$plan_tmp/gotmp" || exit 1
+  export GOCACHE="${GOCACHE:-$plan_tmp/go-build}"
+  export GOTMPDIR="${GOTMPDIR:-$plan_tmp/gotmp}"
+  if [[ -n $need_zn ]]; then
+    if [[ -f "$r/z-nile/lib/goenv.sh" ]]; then
+      # shellcheck source=/dev/null
+      source "$r/z-nile/lib/goenv.sh"
+    fi
+    (cd "$r/z-nile/go" && go build -buildvcs=false -o "$plan_tmp/zn" ./cmd/zn) || exit 1
+    export ZN_GO_BIN="$plan_tmp/zn"
+  fi
+}
 # One measurement for the whole gate, appended to the checkout's cache. The inner run sees ZN_MEASURED and does
 # not measure again. A row that cannot be written does not fail the gate, and nothing under a tracked path is written.
 if [[ -z "${ZN_MEASURED:-}" ]]; then
@@ -40,9 +73,11 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
     zn_prefer_real_git_path
   fi
   mode=affected
+  outer_plan=
   for a in "$@"; do
     case "$a" in
-      --full|--slow|--static|--plan) mode="${a#--}" ;;
+      --full|--slow|--static) mode="${a#--}" ;;
+      --plan) mode=plan; outer_plan=1 ;;
     esac
   done
   if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
@@ -58,7 +93,7 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
   fi
   export ZN_TOP="$root"
   # ZN_RUN_ROW is the one row the bounded run below writes for the gate (c0524: ./zn run resets ZN_MEASURE_* itself)
-  if [[ "$mode" == plan ]]; then
+  if [[ -n $outer_plan ]]; then
     unset ZN_MEASURE_BUFFER ZN_RUN_RECORD
     export ZN_RUN_ROW=-
   else
@@ -76,6 +111,14 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
     echo "check.sh: ./zn needs Go 1.24 or newer to build (SETUP.md), or a built .cache/bin/zn" >&2
     exit 1
   }
+  if [[ -n $outer_plan ]]; then
+    zn_plan_isolate "$root"
+    set +e
+    env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"
+    code=$?
+    set -e
+    exit "$code"
+  fi
   # d0426: spec runs leak kernel memory until a reboot; say so, or refuse, before starting (not for --plan, which runs nothing)
   if [[ "$mode" != plan ]]; then
     . "$root/z-nile/lib/kzone.sh"
@@ -130,6 +173,7 @@ if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
   _zn_main=${_zn_common%/.git}
   scratch_phys=$(zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$_zn_here" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"}) || exit 2
 fi
+[[ -z $plan ]] || zn_plan_isolate "$(pwd -P)"
 
 # The projects: name, home and root, one per line, from the registry's reader for the shell (./zn roots, c0114). A
 # tree without the registry predates c0114: its one project lives at the root, with its places there.
@@ -178,7 +222,7 @@ picked() { # picked <name>: is the project in this run?
 [[ -n $plan ]] || ./zn reap --auto || true
 source z-nile/lib/par.sh
 source z-nile/lib/tmp.sh
-pickman_tmp_sweep "$(pwd -P)"
+[[ -n $plan ]] || pickman_tmp_sweep "$(pwd -P)"
 # f0578: the app page's node checks, a stage of their own, so they hold whatever the Luau specs do (c0581 can suspend those).
 # Each reads z-nile/app and writes nothing. The stage is wanted when the home has the app and any of the five files: a fixture
 # copy of the tooling copies none of them, so a fixture gate has no such stage; a home with the app and only some of them fails,

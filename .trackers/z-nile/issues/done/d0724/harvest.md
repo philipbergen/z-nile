@@ -9,3 +9,5 @@
 - design-review-002 F2 (erred zz-test, upstream z-design): one-off: --static scratch-routing subtest left go_checks empty (testing gobuild.sh instead of check.sh:461-468) and omitted lune stub/typedefs
 - design-review-003 F1 (erred z-design): one-off: omitted mkdir -p for plan_tmp/gotmp and did not assert cmd/goaffected success in TestD0724AC1
 - design-review-003 F2 (erred z-design): one-off: referenced _zn_here (only set when ZN_SCRATCH_DIR is set) in inner zn_plan_isolate call and omitted ZN_SCRATCH_DIR="" subtest
+- review-001 F1 (erred zz-test, upstream z-design): zz-test/guard-needs-its-own-case
+- review-001 F2 (erred zz-execute): one-off: omitted the passing affected gate run from Verification log before finishing layer
