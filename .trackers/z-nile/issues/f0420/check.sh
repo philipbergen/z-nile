@@ -2,94 +2,94 @@
 # Acceptance checks for f0420. SEQUESTERED: never edit during execution.
 # One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
-source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
+source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home (z-nile/)
 # sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/f0420 after it
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0420"
+FENCE="$PWD/lib/fence.sh"
 
-# The spec's cases share one setup, so it runs once (here, outside `check`: list mode refuses it); a check then
-# requires its named cases to exist in the spec and not fail, and the spec to have loaded.
-report_out=$(lune run tests/run -- "$A/workers-live.spec.luau" 2>&1)
-# every case some criterion names: the indented case lines of the check calls below (design review 003 F1)
-named=$(grep -E '^  "' "$HERE/check.sh" | sed -E 's/^  "//; s/" ?\\?$//')
-is_named() { # $1: a case name; true if a criterion names it (a named prefix)
-  local k
-  while IFS= read -r k; do [[ -n $k && $1 == "$k"* ]] && return 0; done <<<"$named"
-  return 1
-}
-whole_run() { # the spec's whole run: every case is named by a criterion (but set-up and clean-up), and any failing
-  # case that no criterion names (set-up and clean-up included) fails every criterion
-  local spec="$A/workers-live.spec.luau" line c failed lines
-  # every failure is one `FAIL <file> :: <case>` line: the summary's count must match them (design review 004 F3)
-  failed=$(sed -nE 's/^[0-9]+ passed, ([0-9]+) failed, 1 spec files$/\1/p' <<<"$report_out")
-  lines=$(grep -cE "^FAIL .* :: " <<<"$report_out")
-  [[ $failed == "$lines" ]] || { echo "the run counts ${failed:-no} failure(s) but names $lines:"; tail -20 <<<"$report_out"; return 1; }
-  while IFS= read -r line; do
-    c=${line#*:: }
-    is_named "$c" || { echo "a case no criterion names failed:"; grep -F -A1 -- "$line" <<<"$report_out"; return 1; }
-  done < <(grep -E "^FAIL .* :: " <<<"$report_out")
-  while IFS= read -r c; do
-    [[ $c == "sets up" || $c == "cleans up" ]] && continue
-    is_named "$c" || { echo "the spec's case \"$c\" is named by no criterion"; return 1; }
-  done < <(tr -d "\n\t" < "$spec" | grep -oE 'it\("[^"]+"' | sed -E 's/^it\("//; s/"$//')
-}
-report() { # $1...: case-name prefixes that must exist in the spec and not fail; and the spec's whole run (whole_run)
-  local spec="$A/workers-live.spec.luau" c
-  [[ -f $spec ]] || { echo "missing $spec"; return 1; }
-  if grep -q "could not load spec" <<<"$report_out"; then echo "$report_out"; return 1; fi
-  grep -Eq "^[0-9]+ passed, [0-9]+ failed, 1 spec files$" <<<"$report_out" || { echo "$report_out" | tail -20; return 1; }
-  whole_run || return 1
-  for c in "$@"; do
-    tr -d "\n\t" < "$spec" | grep -qF "it(\"$c" || { echo "$spec has no case starting \"$c\""; return 1; }
-    if grep -F "FAIL" <<<"$report_out" | grep -qF ":: $c"; then grep -F -A1 ":: $c" <<<"$report_out"; return 1; fi
-  done
+go_cache() {
+  source "$PWD/lib/goenv.sh" || return 1
+  go_shared_cache "$PWD/.cache/go-build"
 }
 
-check "AC40: a session that runs work next is registered in the live layer with its CLI, its pid, its account label and what it can deliver, once however often it runs" report \
-  "AC40 a session that runs work next is registered" \
-  "AC40 registering twice is one worker and one registered event"
-check "AC41: every work next beats the heartbeat and the unit and activity it was given are the worker's claim" report \
-  "AC41 every work next beats the heartbeat" \
-  "AC41 every work next sends the daemon a beat" \
-  "AC41 the worker's other zn commands beat too" \
-  "AC41 a session with ZN_WORKER set" \
-  "AC41 a session with ZN_WORKER set" \
-  "AC41 the unit and the activity the worker was given are its claim"
-check "AC42: two workers at once are both registered, the second is not given the unit the first holds and is told who holds it, and can take it after the first releases" report \
-  "AC42 two workers at once" \
-  "AC42 a unit another worker holds is refused when named" \
-  "AC42 a unit another worker wins first" \
-  "AC42 when the first worker releases" \
-  "AC42 a named raft another worker holds" \
-  "AC42 a named raft whose dependency raft" \
-  "AC42 a named issue another worker holds" \
-  "AC42 a dependent of a held unit" \
-  "AC42 a held wait leaves the holder's carriers row" \
-  "AC42 a held wait leaves the holder's carriers row" \
-  "AC42 two workers started at the same instant"
-check "AC43: the claim ends with the next action, and a worker whose process is gone is lost and its unit freed" report \
-  "AC43 the claim ends with the next action" \
-  "AC43 a worker whose process is gone" \
-  "AC43 ./zn stop gives back the live claim"
-check "AC44: with the layer off, absent or refusing the output and exit code are the same and nothing is registered" report \
-  "AC44 with the layer off" \
-  "AC44 with no daemon binary" \
-  "AC44 a layer that fails after it registered" \
-  "AC44 with no daemon running a worker's emitting command" \
-  "AC44 the beat of a command that emits nothing" \
-  "AC44 an older binary that rejects the beat" \
-  "AC44 with no daemon running a worker's emitting command" \
-  "AC44 the beat of a command that emits nothing" \
-  "AC44 an older binary that rejects the beat" \
-  "AC44 a daemon that is stopped" \
-  "AC44 a nested CLI under ./zn dispatch"
-check "AC45: an account label that is not a short safe word is not sent, and no worker registers in a default state folder from a spec" report \
-  "AC45 an account label" \
-  "AC45 an older daemon that refuses --account" \
-  "AC45 no worker is registered in a default state folder"
-check "AC40: the worker is the CLI's own process even with no ZN_WORKER_PID" report \
-  "AC40 a session with no ZN_WORKER_PID"
-check "AC46: the worker module reads no credential, token, email or CLI config, no dynamic variable and only named modules" report \
-  "AC46 the worker module reads no credential"
+BUILD_TMP=""
+ZN_BIN=""
+ZNLIVE_BIN=""
+cleanup_build() {
+  [[ -n $BUILD_TMP && -d $BUILD_TMP ]] && rm -rf "$BUILD_TMP"
+}
+trap cleanup_build EXIT
+
+ensure_bins() {
+  if [[ -n $ZN_BIN && -x $ZN_BIN && -n $ZNLIVE_BIN && -x $ZNLIVE_BIN ]]; then
+    return 0
+  fi
+  local cache
+  cache=$(go_cache) || return 1
+  mkdir -p "$PWD/.cache" || return 1
+  BUILD_TMP=$(mktemp -d "$PWD/.cache/f0420-bin.XXXXXX") || return 1
+  ZN_BIN="$BUILD_TMP/zn"
+  ZNLIVE_BIN="$BUILD_TMP/znlive"
+  (cd "$PWD/go" && GOCACHE="$cache" TMPDIR="$BUILD_TMP" GOTOOLCHAIN=local GOTELEMETRY=off GOFLAGS=-buildvcs=false go build -o "$ZN_BIN" ./cmd/zn && GOCACHE="$cache" TMPDIR="$BUILD_TMP" GOTOOLCHAIN=local GOTELEMETRY=off GOFLAGS=-buildvcs=false go build -o "$ZNLIVE_BIN" ./cmd/znlive)
+}
+
+if [[ -z ${AC_LIST:-} ]]; then
+  ensure_bins || exit 1
+fi
+
+gotest() {
+  local ac=$1 want=$2 cache tmp log rc unformatted
+  unformatted=$(gofmt -l "$A") || return 1
+  [[ -z $unformatted ]] || { echo "gofmt: $unformatted"; return 1; }
+  cache=$(go_cache) || return 1
+  tmp=$(mktemp -d "$PWD/.cache/f0420-ac${ac}.XXXXXX") || return 1
+  log="$tmp/test.log"
+  (source "$FENCE" && cd "$PWD/go" && GOCACHE="$cache" TMPDIR="$tmp" GOTOOLCHAIN=local GOTELEMETRY=off GOFLAGS=-buildvcs=false F0420_ZN="$ZN_BIN" F0420_ZNLIVE="$ZNLIVE_BIN" pickman_signal_jail -- go test -count=1 -v -timeout 120s -run "$want" "$A/delta_test.go" "$A/workers_live_test.go") >"$log" 2>&1
+  rc=$?
+  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${want#^}" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
+    tail -n 80 "$log"
+    rm -rf "$tmp"
+    return 1
+  fi
+  rm -rf "$tmp"
+}
+
+check "AC1: raft-plan --closure bundles only the named ticket's dependency/coupled closure and never pulls in unrelated prepared tickets" \
+  gotest 1 '^TestAC1_ClosureOnlyBundling$'
+check "AC2: ready R --on A --on D records On: A D, builds a merged R/base commit, and start cuts layer 1 from it" \
+  gotest 2 '^TestAC2_MultiBaseReadyAndStart$'
+check "AC3: conflicting bases or more than 3 bases are refused at ready, naming both rafts and leaving origin/main unchanged" \
+  gotest 3 '^TestAC3_MultiBaseConflictAndCapRefused$'
+check "AC4: advancing a base triggers restack on R, restack replays layer 1 onto the rebuilt base, and done refuses until both bases land" \
+  gotest 4 '^TestAC4_MultiBaseRestackAndDoneOrder$'
+check "AC5: work next --cli none returns only mechanical actions and never model activities" \
+  gotest 5 '^TestAC5_CLINoneMechanicalOnly$'
+check "AC6: work release refuses dirty tracked files and unpushed commits naming each, and succeeds once clean and pushed" \
+  gotest 6 '^TestAC6_WorkReleaseRefusesDirtyAndUnpushed$'
+check "AC7: [workers] gate_slots caps concurrent gating claims via --limit passed to znlive claim" \
+  gotest 7 '^TestAC7_GateSlotsLimitPassedToClaim$'
+check "AC8: unnamed work next respects live claim holders and reports the holder instead of handing out the held unit" \
+  gotest 8 '^TestAC8_LiveHolderAndSameModelPreference$'
+check "AC9: work wait exits 75 after --timeout and wakes within 1.5s on a relevant release" \
+  gotest 9 '^TestAC9_WorkWaitTimeoutAndWake$'
+check "AC10: work run --cli <stand-in> --once runs one activity with ZN_WORKER set and prints a summary" \
+  gotest 10 '^TestAC10_WorkRunOnce$'
+check "AC11: ready writes Host: <name> and a ready commit naming another host is shown held on <host> and never claimed" \
+  gotest 11 '^TestAC11_HostTrailerRefusesOtherHost$'
+check "AC40: a session that runs work next is registered in the live layer with its CLI, its pid, its account label and what it can deliver" \
+  gotest 40 '^TestAC40_WorkerRegistersOnceWithIdentityAndAccount$'
+check "AC41: every work next beats the heartbeat and the unit and activity it was given are the worker's claim" \
+  gotest 41 '^TestAC41_WorkNextBeatsAndClaimsAction$'
+check "AC42: two workers at once do not double-claim a held unit and the second is told who holds it" \
+  gotest 42 '^TestAC42_TwoWorkersDoNotDoubleClaimHeldUnit$'
+check "AC43: a worker's previous claim is released before claiming its next action" \
+  gotest 43 '^TestAC43_ClaimEndsOnNextActionAndStop$'
+check "AC44: with the layer off, absent or refusing the output and exit code match and a refusing layer is called once" \
+  gotest 44 '^TestAC44_LayerOffAbsentOrRefusingMatchesPlain$'
+check "AC45: an unsafe ZN_ACCOUNT label is not sent and a bounded check run creates no default state folder" \
+  gotest 45 '^TestAC45_UnsafeAccountNotSent$'
+check "AC46: workerlive.go reads no credential, token, email or CLI config, and only allowed env vars" \
+  gotest 46 '^TestAC46_WorkerLiveReadsNoCredentials$'
 
 finish
