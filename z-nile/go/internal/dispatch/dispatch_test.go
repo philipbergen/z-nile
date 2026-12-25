@@ -48,7 +48,7 @@ func TestNextAction(t *testing.T) {
 		{"prep headless", issue(func(f *Facts) { f.PR = pr(7, func(p *PR) { p.Head = "" }) }), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GatePrep, PR: 7, Why: "head commit is unknown"}},
 		{"prep left to a person", issue(func(f *Facts) { f.PR, f.AutoMerge = pr(7, nil), nil }), Action{Kind: ActionKindStop, Code: ExitGate, Gate: GatePrep, PR: 7, Why: "auto_merge"}},
 		{"prep closed", issue(func(f *Facts) { f.PR = pr(7, func(p *PR) { p.State = "CLOSED" }) }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "closed without merging"}},
-		{"prep merged unseen", issue(func(f *Facts) { f.PR = pr(7, func(p *PR) { p.State = "MERGED" }) }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "./zn sync"}},
+		{"prep merged unseen", issue(func(f *Facts) { f.PR = pr(7, func(p *PR) { p.State = "MERGED" }) }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "zn sync"}},
 		{"prepared alone", issue(prepared), Action{Kind: ActionKindStep, Step: "raft-plan", Target: "c0010"}},
 		{"prepared without a design", issue(func(f *Facts) { f.Status = "prepared" }), Action{Kind: ActionKindStop, Code: ExitFailure, Why: "nothing to run"}},
 		{"rafted here", issue(func(f *Facts) { prepared(f); f.LocalRaft = "R0010" }), Action{Kind: ActionKindStep, Step: "z-raft", Target: "R0010"}},
@@ -327,13 +327,13 @@ func TestAwaitingOutcomesAndMovedNothing(t *testing.T) {
 			t.Errorf("IsAwaitingOutcome(%q) = true, want false", bad)
 		}
 	}
-	if got := AwaitingApprovalDetail("R0010", []string{"c0011 (no approval)", "c0012"}); !strings.Contains(got, "c0011, c0012") || !strings.Contains(got, "./zn approve c0011 c0012") || !strings.Contains(got, "./zn done R0010") {
+	if got := AwaitingApprovalDetail("R0010", []string{"c0011 (no approval)", "c0012"}); !strings.Contains(got, "c0011, c0012") || !strings.Contains(got, "zn approve c0011 c0012") || !strings.Contains(got, "zn done R0010") {
 		t.Errorf("AwaitingApprovalDetail = %q", got)
 	}
-	if got := AwaitingLandDetail("R0010", 42); !strings.Contains(got, "PR #42") || !strings.Contains(got, "./zn done R0010") {
+	if got := AwaitingLandDetail("R0010", 42); !strings.Contains(got, "PR #42") || !strings.Contains(got, "zn done R0010") {
 		t.Errorf("AwaitingLandDetail(42) = %q", got)
 	}
-	if got := AwaitingLandDetail("R0010", 0); strings.Contains(got, "PR #") || !strings.Contains(got, "./zn done R0010") {
+	if got := AwaitingLandDetail("R0010", 0); strings.Contains(got, "PR #") || !strings.Contains(got, "zn done R0010") {
 		t.Errorf("AwaitingLandDetail(0) = %q", got)
 	}
 

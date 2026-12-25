@@ -165,7 +165,7 @@ func (c *command) exit(code int, err error) int {
 // RefuseAgentFor is why an approval of what ("" for none) may not start here, "" when it may: under the dispatcher, in a walkthrough or
 // an agent's session, or without a terminal, nobody can say that the owner approved.
 func RefuseAgentFor(what string, env []string, isTTY func() bool) string {
-	return refuseAgent(what, strings.TrimSpace("./zn approve "+what), env, isTTY)
+	return refuseAgent(what, strings.TrimSpace("zn approve "+what), env, isTTY)
 }
 
 func refuseAgent(what, hint string, env []string, isTTY func() bool) string {
@@ -177,7 +177,7 @@ func refuseAgent(what, hint string, env []string, isTTY func() bool) string {
 		return fmt.Sprintf("%sapprove is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.", lead, hint)
 	}
 	if session := cli.EnvLookup(env, "ZN_APPROVE_SESSION"); session != "" {
-		return fmt.Sprintf("%sapprove is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.", lead, session)
+		return fmt.Sprintf("%sapprove is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with zn approve --ruling, then ask the person to run zn approve --apply %s in a terminal.", lead, session)
 	}
 	if marker := stateutil.FirstSetEnv(env, stateutil.AgentMarkers); marker != "" {
 		return fmt.Sprintf("%sapprove is refused inside an agent session (%s is set): only the person records an approval, in their own terminal. If this is your own terminal, open a new one that no agent CLI started.", lead, marker)
@@ -271,7 +271,7 @@ func (c *command) walk(pos []string, opts map[string][]string) (int, error) {
 	case len(pos) > 0:
 		scope, scopeArgs = pos[0], pos[0]
 		if store.IsIssueID(scope) {
-			return 0, stateutil.CLIFailf("approve: %s is a ticket: use ./zn approve --walk %s [--queue]", scope, scope)
+			return 0, stateutil.CLIFailf("approve: %s is a ticket: use zn approve --walk %s [--queue]", scope, scope)
 		}
 		if len(pos) > 1 || !store.IsRaftID(scope) {
 			return 0, stateutil.CLIFailf("approve: %s is not a raft or a ticket. Scopes are a raft id (R0050), --walk <issue-id> and none (the folder's project); tributaries come with the board's reader.", scope)
@@ -279,7 +279,7 @@ func (c *command) walk(pos []string, opts map[string][]string) (int, error) {
 	}
 	queueOnly := has(opts, "--queue")
 	if !queueOnly {
-		if err := c.refuseAgent(scope, strings.TrimSpace("./zn approve "+scopeArgs)); err != nil {
+		if err := c.refuseAgent(scope, strings.TrimSpace("zn approve "+scopeArgs)); err != nil {
 			return 0, err
 		}
 	}
@@ -297,7 +297,7 @@ func (c *command) walk(pos []string, opts map[string][]string) (int, error) {
 	}
 	c.printQueue(run, mainRoot, g)
 	if queueOnly {
-		c.say("In a session, run /z-approve %s; it writes rulings, then the person runs ./zn approve --apply %s in a terminal.", run, run)
+		c.say("In a session, run /z-approve %s; it writes rulings, then the person runs zn approve --apply %s in a terminal.", run, run)
 		return 0, nil
 	}
 	code, err := c.launch(run, mainRoot, scopeArgs, walkTurn(g.rows))
@@ -311,11 +311,11 @@ func (c *command) walk(pos []string, opts map[string][]string) (int, error) {
 			return 0, stateutil.CLIFailf("approve: %s", err)
 		}
 		if len(found.Rulings) == 0 {
-			c.say("the session wrote no rulings; nothing to apply. ./zn approve --apply %s applies any written later", run)
+			c.say("the session wrote no rulings; nothing to apply. zn approve --apply %s applies any written later", run)
 			return 0, nil
 		}
 		if !c.confirm("the session ended with an error; apply the %d rulings it wrote?", len(found.Rulings)) {
-			c.say("not applied: ./zn approve --apply %s applies them later", run)
+			c.say("not applied: zn approve --apply %s applies them later", run)
 			return 0, nil
 		}
 	}
@@ -415,7 +415,7 @@ func (c *command) writeFacts(mainRoot, run, scope string, g *gathered) {
 	if rerr := os.Remove(filepath.Join(dir, livefacts.FactsFile)); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
 		err = errors.Join(err, rerr)
 	}
-	c.warn("approval facts not written (%s): the app's Approvals view shows none until ./zn approve --queue succeeds", firstLine(err))
+	c.warn("approval facts not written (%s): the app's Approvals view shows none until zn approve --queue succeeds", firstLine(err))
 }
 
 // themesAfter makes the themes facts again in the main checkout: they carry the counts of the queue just written. It fails nothing.
@@ -591,7 +591,7 @@ func (c *command) ruling(pos []string, opts map[string][]string) error {
 	if r.Guess != "-" {
 		guess = " " + r.Guess
 	}
-	c.say("ruling written for %s in %s: %s%s. Nothing is recorded until the person runs ./zn approve --apply %s.", r.Ticket, run, r.Action, guess, run)
+	c.say("ruling written for %s in %s: %s%s. Nothing is recorded until the person runs zn approve --apply %s.", r.Ticket, run, r.Action, guess, run)
 	if hasTaste {
 		date := time.Now().UTC().Format("2006-01-02")
 		line := taste.CandidateLine(date, taste.RulingRef(r.Ticket, r.Guess, run), tasteText)
@@ -650,8 +650,8 @@ func (c *command) walkModel(turn int) (spec *guardutil.Spec, where, reason strin
 
 // launch starts the owner's CLI on the run, at the terminal, and returns its exit code.
 func (c *command) launch(run, root, scopeArgs string, turn int) (int, error) {
-	help := fmt.Sprintf("The run is written: %s --queue prints it, and /z-approve %s in a session walks it; then ./zn approve --apply %s.",
-		strings.TrimSpace("./zn approve "+scopeArgs), run, run)
+	help := fmt.Sprintf("The run is written: %s --queue prints it, and /z-approve %s in a session walks it; then zn approve --apply %s.",
+		strings.TrimSpace("zn approve "+scopeArgs), run, run)
 	spec, where, reason := c.walkModel(turn)
 	if spec == nil {
 		return 0, stateutil.CLIFailf("approve: .models.toml names no usable %s (%s). %s", where, reason, help)

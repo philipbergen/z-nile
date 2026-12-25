@@ -17,7 +17,7 @@ parallel: no
 next: z-run R0013
 dispatch: z-run R0013 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
 dispatch: z-run on claude: ok (done), 123 tokens
-stop: z-run ended but R0013's PR is still a draft: ./zn done did not run
+stop: z-run ended but R0013's PR is still a draft: zn done did not run
 --- stderr
 $ zn dispatch status R0013
 exit 0

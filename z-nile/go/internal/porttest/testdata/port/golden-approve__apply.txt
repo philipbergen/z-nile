@@ -5,12 +5,12 @@ approval run <RUN>: 2 waiting for the owner, 1 still being worked
   1. c0011 Second chore: no approval (0 guesses)
   2. d0012 Third defect: no approval (0 guesses)
 brief: <FX>/main/.cache/approve/<RUN>/brief.md
-In a session, run /z-approve <RUN>; it writes rulings, then the person runs ./zn approve --apply <RUN> in a terminal.
+In a session, run /z-approve <RUN>; it writes rulings, then the person runs zn approve --apply <RUN> in a terminal.
 --- stderr
 $ zn approve --ruling <RUN> c0011 approve
 exit 0
 --- stdout
-ruling written for c0011 in <RUN>: approve. Nothing is recorded until the person runs ./zn approve --apply <RUN>.
+ruling written for c0011 in <RUN>: approve. Nothing is recorded until the person runs zn approve --apply <RUN>.
 --- stderr
 $ zn approve --apply <RUN>
 exit 0

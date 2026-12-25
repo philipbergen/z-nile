@@ -393,17 +393,17 @@ func scrubsMarkers(command string) bool {
 func terminalSay(form string) string {
 	switch form {
 	case "rework":
-		return "`./zn rework` changes a ticket on the owner's ruling and runs only from the person's own terminal. An agent may run `./zn rework <id> --lessons`."
+		return "`zn rework` changes a ticket on the owner's ruling and runs only from the person's own terminal. An agent may run `zn rework <id> --lessons`."
 	case "owner-rework":
-		return "only the person records an approval or rework: `./zn rework --owner-apply` runs only from the person's own terminal. An agent may run `./zn rework <id> --lessons`."
+		return "only the person records an approval or rework: `zn rework --owner-apply` runs only from the person's own terminal. An agent may run `zn rework <id> --lessons`."
 	case "owner-approve":
-		return "only the person records an approval: `./zn approve --owner-apply` and `--owner-answer` run only from the person's own terminal."
+		return "only the person records an approval: `zn approve --owner-apply` and `--owner-answer` run only from the person's own terminal."
 	case "app":
-		return "only the person records an approval: `./zn app --owner` mints an owner token and runs only from the person's own terminal. An agent may run plain `./zn app`."
+		return "only the person records an approval: `zn app --owner` mints an owner token and runs only from the person's own terminal. An agent may run plain `zn app`."
 	case "new":
-		return "only the person records an approval: `./zn new issue --owner-idea` is an owner UI action and runs only from the person's own terminal."
+		return "only the person records an approval: `zn new issue --owner-idea` is an owner UI action and runs only from the person's own terminal."
 	default:
-		return "`./zn approve` in this form records an approval or starts a walkthrough, and only the person does that, in a terminal, even through `script`, `expect`, `unbuffer` or a here-string that feeds `y`. An agent may run `./zn approve <id> --check`, `./zn approve <scope> --queue` and `./zn approve --ruling <run> <id> approve|change ...`, then asks the person to run `./zn approve --apply <run>`."
+		return "`zn approve` in this form records an approval or starts a walkthrough, and only the person does that, in a terminal, even through `script`, `expect`, `unbuffer` or a here-string that feeds `y`. An agent may run `zn approve <id> --check`, `zn approve <scope> --queue` and `zn approve --ruling <run> <id> approve|change ...`, then asks the person to run `zn approve --apply <run>`."
 	}
 }
 
@@ -576,7 +576,7 @@ func (j *judge) lune(name, line string, args []string) Verdict {
 		return verdictOK
 	}
 	return refuse("unbounded", name, line,
-		"`%s` has no time limit, and nothing stops it when you end. Run it as `%s run --time 60 -- %s` (the gate, `./zn …`, check.sh files and `lune run tests/run` need no wrapper).",
+		"`%s` has no time limit, and nothing stops it when you end. Run it as `%s run --time 60 -- %s` (the gate, `zn …`, check.sh files and `lune run tests/run` need no wrapper).",
 		line, j.ZN, line)
 }
 
@@ -768,7 +768,7 @@ func Check(command string, ctx *Context) Verdict {
 		j.Context = *ctx
 	}
 	if j.ZN == "" {
-		j.ZN = "./zn"
+		j.ZN = "zn"
 	}
 	j.dir = j.Cwd
 	text, bodies, pyBodies := WithoutHeredocs(command)
@@ -784,7 +784,7 @@ func Check(command string, ctx *Context) Verdict {
 	}
 	if scrubsMarkers(command) {
 		return refuse("approve", "env", cut100(command),
-			"clearing the variables that mark an agent session (`unset`, `env -u`) in a command that runs `./zn` or the engine is refused: the person's own terminal has none to clear, and only the person records an approval.")
+			"clearing the variables that mark an agent session (`unset`, `env -u`) in a command that runs `zn` or the engine is refused: the person's own terminal has none to clear, and only the person records an approval.")
 	}
 	p := split(text)
 	// a `python3 -` whose script is not a here-document in this line (a pipe, a variable) cannot be read

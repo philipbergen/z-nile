@@ -85,7 +85,7 @@ func RefuseAgentFor(env guardutil.Env, cmdName, what, hint string) error {
 		return stateutil.CLIFailf("%s%s is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.", lead, cmdName, hint)
 	}
 	if session := cli.EnvLookup(env.Environ, "ZN_APPROVE_SESSION"); session != "" {
-		return stateutil.CLIFailf("%s%s is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records a %s. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.", lead, cmdName, cmdName, session)
+		return stateutil.CLIFailf("%s%s is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records a %s. Write rulings with zn approve --ruling, then ask the person to run zn approve --apply %s in a terminal.", lead, cmdName, cmdName, session)
 	}
 	if marker := agentenv.FirstSet(func(k string) string { return cli.EnvLookup(env.Environ, k) }, agentenv.Markers); marker != "" {
 		return stateutil.CLIFailf("%s%s is refused inside an agent session (%s is set): only the person records a %s, in their own terminal. If this is your own terminal, open a new one that no agent CLI started.", lead, cmdName, marker, cmdName)
@@ -182,9 +182,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if len(pos) > 0 {
 		id = pos[0]
 	}
-	hint := `./zn rework <issue-id> --stage idea|design|code --note "..."`
+	hint := `zn rework <issue-id> --stage idea|design|code --note "..."`
 	if id != "" {
-		hint = fmt.Sprintf(`./zn rework %s --stage idea|design|code --note "..."`, id)
+		hint = fmt.Sprintf(`zn rework %s --stage idea|design|code --note "..."`, id)
 	}
 	ownerApply := len(opts["--owner-apply"]) > 0
 	noteStdin := len(opts["--note-stdin"]) > 0
@@ -415,9 +415,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		pid, _, perr := guardutil.FinishPatchID(ctx, e.RepoRoot, e.Environ, raftID, id, nil)
 		if perr != nil || pid == "" {
 			if ownerApply {
-				return ownerErr(3, "%s: has no finished layer in %s (run ./zn finish %s first, or rework at design/idea stage)", id, raftID, id)
+				return ownerErr(3, "%s: has no finished layer in %s (run zn finish %s first, or rework at design/idea stage)", id, raftID, id)
 			}
-			return stateutil.CLIFailf("%s: has no finished layer in %s (run ./zn finish %s first, or rework at design/idea stage)", id, raftID, id)
+			return stateutil.CLIFailf("%s: has no finished layer in %s (run zn finish %s first, or rework at design/idea stage)", id, raftID, id)
 		}
 		codeRejected = "patch " + pid
 	} else if itemState == store.StateActive {
@@ -430,9 +430,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		inMain, merr := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ)
 		if merr != nil || !inMain {
 			if ownerApply {
-				return ownerErr(3, "%s is active in %s: run ./zn rework %s --stage %s from the main checkout, or run ./zn stop %s first", id, raftID, id, stage, raftID)
+				return ownerErr(3, "%s is active in %s: run zn rework %s --stage %s from the main checkout, or run zn stop %s first", id, raftID, id, stage, raftID)
 			}
-			return stateutil.CLIFailf("%s is active in %s: run ./zn rework %s --stage %s from the main checkout, or run ./zn stop %s first", id, raftID, id, stage, raftID)
+			return stateutil.CLIFailf("%s is active in %s: run zn rework %s --stage %s from the main checkout, or run zn stop %s first", id, raftID, id, stage, raftID)
 		}
 		if serr := stateutil.StopActiveRaft(ctx, e, raftID); serr != nil {
 			if ownerApply {

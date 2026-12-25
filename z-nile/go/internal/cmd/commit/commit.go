@@ -53,7 +53,7 @@ func runCommit(ctx context.Context, e guardutil.Env, args []string) error {
 		phase = pList[0]
 		switch phase {
 		case "capture", "prep", "design-review":
-			return stateutil.CLIFailf("%s is recorded with ./zn spend", phase)
+			return stateutil.CLIFailf("%s is recorded with zn spend", phase)
 		case "build", "code-review", "deliver":
 		default:
 			return stateutil.CLIFail("commit --phase is build, code-review or deliver")
@@ -80,7 +80,7 @@ func runCommit(ctx context.Context, e guardutil.Env, args []string) error {
 		if berr != nil {
 			return berr
 		}
-		return stateutil.CLIFailf("not on an active raft's branch (%s): run it in the raft's worktree (./zn worktree <R-id>)", branch)
+		return stateutil.CLIFailf("not on an active raft's branch (%s): run it in the raft's worktree (zn worktree <R-id>)", branch)
 	}
 
 	// Lifecycle model guard before anything is staged.
@@ -325,7 +325,7 @@ func checkAndStampLayerReviews(ctx context.Context, e guardutil.Env, tracker *st
 			if onLayer {
 				who = layer.Issue
 			}
-			return stateutil.CLIFailf("%s is not finished: ./zn finish %s", who, who)
+			return stateutil.CLIFailf("%s is not finished: zn finish %s", who, who)
 		}
 
 		// Rule 10: accept an existing stamp only when it is true.

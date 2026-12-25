@@ -44,10 +44,10 @@ func (l *lander) runStaged(kind plumbing.Kind, id string) error {
 		return err
 	}
 	if !found {
-		return stateutil.CLIFailf("%s has no stage to land: open one with ./zn stage %s", id, id)
+		return stateutil.CLIFailf("%s has no stage to land: open one with zn stage %s", id, id)
 	}
 	if st.Meta.Kind != kind {
-		return stateutil.CLIFailf("%s's stage is a %s stage: land it with ./zn land --%s %s", id, st.Meta.Kind, st.Meta.Kind, id)
+		return stateutil.CLIFailf("%s's stage is a %s stage: land it with zn land --%s %s", id, st.Meta.Kind, st.Meta.Kind, id)
 	}
 	s := &stagedLanding{lander: l, kind: kind, id: id, st: st}
 	// every git command of the landing runs in the main checkout, which holds the stage's ref
@@ -81,7 +81,7 @@ func (s *stagedLanding) land() error {
 			return stateutil.EngineErr(err)
 		}
 		if len(conflicts) > 0 {
-			return stateutil.CLIFailf("%s's stage conflicts with origin/main on %s: nothing was pushed (edit the stage, or ./zn stage drop %s and stage it again)", s.id, strings.Join(conflicts, ", "), s.id)
+			return stateutil.CLIFailf("%s's stage conflicts with origin/main on %s: nothing was pushed (edit the stage, or zn stage drop %s and stage it again)", s.id, strings.Join(conflicts, ", "), s.id)
 		}
 		if why, err := s.judge(mainSHA, merged); err != nil {
 			return err
@@ -260,7 +260,7 @@ func (s *stagedLanding) done(sha string) error {
 	}
 	s.opts.Spend.MarkCapture(s.ctx, s.env, s.ids)
 	if err := plumbing.DropStage(s.ctx, s.st.Main, s.env.Environ, s.id); err != nil {
-		s.warn("%s landed, but its stage could not be dropped: %s (./zn stage drop %s)", s.id, err, s.id)
+		s.warn("%s landed, but its stage could not be dropped: %s (zn stage drop %s)", s.id, err, s.id)
 	}
 	_, _, _ = stateutil.TryGit(s.ctx, s.env, "fetch", "--quiet", "origin", "main")
 	if !underDispatch(s.env.Environ) {

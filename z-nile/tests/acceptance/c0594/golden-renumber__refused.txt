@@ -2,7 +2,7 @@ $ zn renumber c0010
 exit 1
 --- stdout
 --- stderr
-renumber must run inside a worktree: cd "$(./zn worktree <target>)"
+renumber must run inside a worktree: cd "$(zn worktree <target>)"
 $ zn renumber  (in .worktree/job)
 exit 1
 --- stdout

@@ -13,7 +13,7 @@ import (
 	"znile/internal/trackerstate"
 )
 
-const usage = "usage: ./zn merge-ready [<pr>] [--base <sha>] [--head <sha>] [--main <ref>]"
+const usage = "usage: zn merge-ready [<pr>] [--base <sha>] [--head <sha>] [--main <ref>]"
 
 // Run executes `zn merge-ready`.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {

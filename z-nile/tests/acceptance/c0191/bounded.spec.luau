@@ -197,7 +197,7 @@ return t.spec("the bounded runner", function(it)
 				local r = bounded(c.args)
 				t.expect(r.code).toBe(2)
 				t.expect(string.find(r.stderr, c.says, 1, true) ~= nil).toBe(true)
-				t.expect(string.find(r.stderr, "usage: ./zn run", 1, true) ~= nil).toBe(true)
+				t.expect(string.find(r.stderr, "usage: zn run", 1, true) ~= nil).toBe(true)
 			end
 		end)
 	)

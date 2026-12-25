@@ -156,7 +156,7 @@ func SweepStale(ctx context.Context, root string, env []string, stderrWriter int
 				if slash := strings.LastIndexByte(dir, '/'); slash >= 0 {
 					leaf = dir[slash+1:]
 				}
-				fmt.Fprintf(stderrWriter, "warning: %s is no longer tracked but holds untracked files (%s); move them and remove it, or ./zn will see %s twice\n", dir, strings.Join(names, ", "), leaf)
+				fmt.Fprintf(stderrWriter, "warning: %s is no longer tracked but holds untracked files (%s); move them and remove it, or zn will see %s twice\n", dir, strings.Join(names, ", "), leaf)
 			}
 		}
 	}
@@ -652,11 +652,11 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 				}
 				joinedComma := strings.Join(salvageable, ", ")
 				joinedSpace := strings.Join(salvageable, " ")
-				fmt.Fprintf(e.Stdout, "surviving unraised siblings (%s) remain grouped (cohort: %s): create one successor raft with ./zn new raft %s %s %s --project %s, ready it, and run ./zn salvage <new-R> --from %s\n",
+				fmt.Fprintf(e.Stdout, "surviving unraised siblings (%s) remain grouped (cohort: %s): create one successor raft with zn new raft %s %s %s --project %s, ready it, and run zn salvage <new-R> --from %s\n",
 					joinedComma, cohortVal, succType, cohortVal, joinedSpace, projName, raft.ID)
 			} else {
 				for _, id := range salvageable {
-					fmt.Fprintf(e.Stdout, "%s is prepared with no raft: ./zn ready %s readies it alone\n", id, id)
+					fmt.Fprintf(e.Stdout, "%s is prepared with no raft: zn ready %s readies it alone\n", id, id)
 				}
 			}
 			for _, id := range blocked {

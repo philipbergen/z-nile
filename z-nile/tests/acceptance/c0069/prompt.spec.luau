@@ -246,7 +246,7 @@ return t.spec("tracker prompt", function(it)
 		fs.removeFile(promptFile)
 		local r = tr(cap, { "prompt", "R0010" })
 		t.expect(r.ok).toBe(false)
-		t.expect(has(r.stderr, "./zn ready")).toBe(true)
+		t.expect(has(r.stderr, "zn ready")).toBe(true)
 		t.expect(fs.isFile(promptFile)).toBe(false) -- the reader never regenerates
 		trOk(main, { "ready", "R0010" })
 		t.expect(fs.isFile(promptFile)).toBe(true)

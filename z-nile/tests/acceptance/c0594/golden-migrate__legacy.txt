@@ -2,7 +2,7 @@ $ zn migrate
 exit 1
 --- stdout
 --- stderr
-migrate must run inside a worktree: cd "$(./zn worktree <target>)"
+migrate must run inside a worktree: cd "$(zn worktree <target>)"
 $ zn migrate  (in .worktree/job)
 exit 1
 --- stdout

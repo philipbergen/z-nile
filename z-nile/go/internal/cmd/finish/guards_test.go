@@ -55,7 +55,7 @@ func TestFinishRefusesADirtyTree(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "stray.txt"), []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	refusedExactly(t, root, env, "c0001", "commit everything first (./zn commit); finish needs a clean tree\n")
+	refusedExactly(t, root, env, "c0001", "commit everything first (zn commit); finish needs a clean tree\n")
 }
 
 func TestFinishRefusesOffItsLayerBranch(t *testing.T) {
@@ -143,7 +143,7 @@ func TestFinishRefusesALayerNotBasedOnTheLayerBelow(t *testing.T) {
 	commitFile(t, root, "one.txt", "one\n", "c0001 work")
 	gitRun(t, root, "switch", "-q", "-c", "R0001/2/c0002", "main")
 	commitFile(t, root, "two.txt", "two\n", "wip")
-	refusedExactly(t, root, env, "c0002", "R0001/2/c0002 is not based on the layer below: ./zn restack R0001\n")
+	refusedExactly(t, root, env, "c0002", "R0001/2/c0002 is not based on the layer below: zn restack R0001\n")
 }
 
 // ApprovalRefusal: a recorded approval whose contract hash no longer matches stops finish.
@@ -222,7 +222,7 @@ func TestFinishAllowsBuildGuessAdaptationDrift(t *testing.T) {
 
 	// Allowed: only guesses changed (with --step build guess) and Overrides: unchanged.
 	code, out, errOut := finishOn(t, root, env, "c0001")
-	if code != 0 || !strings.Contains(out, "will wait for ./zn approve c0001 before it lands") {
+	if code != 0 || !strings.Contains(out, "will wait for zn approve c0001 before it lands") {
 		t.Fatalf("expected finish to allow build-guess adaptation drift, got code=%d\nstdout=%s\nstderr=%s", code, out, errOut)
 	}
 

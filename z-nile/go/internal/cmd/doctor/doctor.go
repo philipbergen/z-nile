@@ -1139,14 +1139,14 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 	for _, k := range guardutil.SortedKeys(flagOpts) {
 		if k != "--parity" && k != "--models" {
-			fmt.Fprintln(stderr, "usage: ./zn doctor [--parity] [--models]")
+			fmt.Fprintln(stderr, "usage: zn doctor [--parity] [--models]")
 			return 1
 		}
 	}
 	hasParity := len(flagOpts["--parity"]) > 0
 	hasModels := len(flagOpts["--models"]) > 0
 	if len(pos) > 0 || (hasParity && hasModels) {
-		fmt.Fprintln(stderr, "usage: ./zn doctor [--parity] [--models]")
+		fmt.Fprintln(stderr, "usage: zn doctor [--parity] [--models]")
 		return 1
 	}
 

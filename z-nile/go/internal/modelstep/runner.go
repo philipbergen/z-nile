@@ -340,7 +340,7 @@ func (r *reader) limit(elapsed time.Duration, stopFile string) (RunOutcome, stri
 	}
 	switch {
 	case isFile(stopFile):
-		return "stopped", "stopped by ./zn dispatch stop"
+		return "stopped", "stopped by zn dispatch stop"
 	case req.HardCapUSD > 0 && acc.LiveCostUSD >= req.HardCapUSD:
 		return "budget-cap", fmt.Sprintf("reached hard_cap_usd $%.4f at $%.4f", req.HardCapUSD, acc.LiveCostUSD)
 	case req.MaxCalls > 0 && acc.Unknown != "":
@@ -406,7 +406,7 @@ func Run(ctx context.Context, req RunRequest) RunResult {
 		return failed(err.Error())
 	}
 	if isFile(stopFile) {
-		return RunResult{Outcome: "stopped", Detail: "stopped by ./zn dispatch stop before it started"}
+		return RunResult{Outcome: "stopped", Detail: "stopped by zn dispatch stop before it started"}
 	}
 	if len(req.Argv) == 0 {
 		return failed("no command to run")
@@ -476,7 +476,7 @@ func Run(ctx context.Context, req RunRequest) RunResult {
 	outcome, why := Finish(r.acc, exitOK, r.stderrTail, req.Adapter.Runtime)
 	res.Outcome, res.Detail = RunOutcome(outcome), why
 	if outcome == "failed" && isFile(stopFile) {
-		res.Outcome, res.Detail = "stopped", "stopped by ./zn dispatch stop"
+		res.Outcome, res.Detail = "stopped", "stopped by zn dispatch stop"
 	}
 	return res
 }

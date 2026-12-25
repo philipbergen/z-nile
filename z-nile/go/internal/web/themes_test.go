@@ -56,7 +56,7 @@ func TestThemesAbsentNamesTheCommand(t *testing.T) {
 	if got["state"] != "absent" || got["facts"] != nil {
 		t.Fatalf("got %v", got)
 	}
-	if why, _ := got["why"].(string); !strings.Contains(why, "./zn board") || strings.Contains(why, r.h.ThemesPath) {
+	if why, _ := got["why"].(string); !strings.Contains(why, "zn board") || strings.Contains(why, r.h.ThemesPath) {
 		t.Fatalf("the reason must name the command and no path: %q", why)
 	}
 }

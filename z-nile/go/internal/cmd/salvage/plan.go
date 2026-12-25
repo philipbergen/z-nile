@@ -273,7 +273,7 @@ func PlanSalvage(toRaftID string, stop *StopInfo, targets []TargetMember, extraD
 		}
 		return Plan{
 			Steps:   steps,
-			Refusal: fmt.Sprintf("cannot salvage %s (%s) past unfinished non-salvageable layer %s (%s: %s). Finish %s first, then rerun ./zn salvage %s --from %s", salvageAfterStop.Branch, salvageAfterStop.ID, firstStop.Branch, firstStop.ID, reason, firstStop.ID, toRaftID, stop.RaftID),
+			Refusal: fmt.Sprintf("cannot salvage %s (%s) past unfinished non-salvageable layer %s (%s: %s). Finish %s first, then rerun zn salvage %s --from %s", salvageAfterStop.Branch, salvageAfterStop.ID, firstStop.Branch, firstStop.ID, reason, firstStop.ID, toRaftID, stop.RaftID),
 		}
 	}
 	if salvageCount == 0 && allEligibleFinished {

@@ -53,7 +53,7 @@ func (d *dispatcher) brokerLand(target string, req publish.BrokerRequest) publis
 			return refuse("the dispatcher could not fetch origin's main (after retries: the network?)")
 		}
 		if !slices.Contains(d.autoMergeAt(fresh, req.ID), string(kind)) {
-			return refuse("auto_merge leaves %s to a human: run ./zn land --%s %s yourself", kind, kind, req.ID)
+			return refuse("auto_merge leaves %s to a human: run zn land --%s %s yourself", kind, kind, req.ID)
 		}
 		if !d.isAncestor(req.Base, fresh) {
 			return refuse("%s is not in origin's main (%s): rebuild the landing on main and ask again", req.Base, fresh)

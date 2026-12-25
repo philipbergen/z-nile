@@ -469,7 +469,7 @@ return t.spec("c0494 ./zn doctor --models live CLI catalog preflight", function(
 			do
 				local rBad = runDoc(wt, fullBin, badArgs)
 				t.expect(rBad.code).toBe(1)
-				t.expect(has(rBad.stderr, "usage: ./zn doctor [--parity] [--models]")).toBe(true)
+				t.expect(has(rBad.stderr, "usage: zn doctor [--parity] [--models]")).toBe(true)
 			end
 		end
 	)

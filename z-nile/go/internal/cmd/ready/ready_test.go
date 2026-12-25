@@ -33,7 +33,7 @@ func TestReadyUsageAndFlags(t *testing.T) {
 	if code := Run(context.Background(), envDispatch, []string{"R0001", "--on", "R0002"}); code == 0 {
 		t.Fatal("expected refusal for --on under ZN_DISPATCH")
 	}
-	if got := errBuf.String(); got != "--on is not for ./zn dispatch\n" {
+	if got := errBuf.String(); got != "--on is not for zn dispatch\n" {
 		t.Fatalf("unexpected stderr: %q", got)
 	}
 	errBuf.Reset()

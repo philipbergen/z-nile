@@ -168,7 +168,7 @@ type approvePlan struct {
 // batch approves or publishes multiple deduplicated issue IDs with one guard check, single fetches, bounded parallel validation,
 // and one commit/push per destination.
 func (c *command) batch(ids []string, publishOnly bool) (int, error) {
-	hint := "./zn approve " + strings.Join(ids, " ")
+	hint := "zn approve " + strings.Join(ids, " ")
 	if publishOnly {
 		hint += " --publish"
 	}
@@ -537,7 +537,7 @@ func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who 
 			continue
 		}
 		if line != "" {
-			errs[id] = stateutil.CLIFailf("%s: commit the contract first (%s), then ./zn approve %s", w.id, line, w.id)
+			errs[id] = stateutil.CLIFailf("%s: commit the contract first (%s), then zn approve %s", w.id, line, w.id)
 			continue
 		}
 		if err := w.rightBranch(raft); err != nil {
@@ -594,7 +594,7 @@ func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who 
 			continue
 		}
 		if line != "" {
-			errs[id] = stateutil.CLIFailf("%s: commit %s first, then ./zn approve %s", w.id, w.rec, w.id)
+			errs[id] = stateutil.CLIFailf("%s: commit %s first, then zn approve %s", w.id, w.rec, w.id)
 			continue
 		}
 		prov, err := optionalFile(w.abs(w.rec))
@@ -752,7 +752,7 @@ func (c *command) pushActiveLayersBatch(items []*work, errs map[string]error) {
 		}
 		approval, _, ok := stateutil.TryGit(c.ctx, c.env, "show", ref+":"+w.path)
 		if !ok {
-			errs[w.id] = stateutil.CLIFailf("%s has no approval on %s. Run ./zn approve %s first.", w.id, name, w.id)
+			errs[w.id] = stateutil.CLIFailf("%s has no approval on %s. Run zn approve %s first.", w.id, name, w.id)
 			continue
 		}
 		if err := w.refuseReworked(stateutil.LastApprovalWhen(approval + "\n")); err != nil {
@@ -893,7 +893,7 @@ func (c *command) preparePendingItem(id string, r *reader) (*mainBatchItem, erro
 	w := c.mainWork(id, f, mainPlace)
 	text, ok, err := r.text(ref, w.path)
 	if err != nil || !ok {
-		return nil, stateutil.CLIFailf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
+		return nil, stateutil.CLIFailf("%s has no recorded approval to publish. Run zn approve %s.", id, id)
 	}
 	rows, err := query.ParseApproval(text)
 	if err != nil || len(rows) == 0 {
@@ -923,7 +923,7 @@ func (c *command) preparePendingItem(id string, r *reader) (*mainBatchItem, erro
 			return nil, stateutil.CLIFailf("%s: rework W%d (%s) is still open", id, st.OpenEntry.N, st.OpenEntry.Stage)
 		}
 		if st.HasSince {
-			return nil, stateutil.CLIFailf("%s: reworked since approval (W%d). Run ./zn approve %s again.", id, st.Since, id)
+			return nil, stateutil.CLIFailf("%s: reworked since approval (W%d). Run zn approve %s again.", id, st.Since, id)
 		}
 	}
 	return &mainBatchItem{
@@ -1166,7 +1166,7 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 				initialBaseSHA = baseSHA
 			} else {
 				if hash != initialHashes[id] {
-					errs[id] = stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run ./zn approve %s", id, layerName, initialHashes[id], hash, id)
+					errs[id] = stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run zn approve %s", id, layerName, initialHashes[id], hash, id)
 					continue
 				}
 				if baseSHA != initialBaseSHA {
@@ -1397,7 +1397,7 @@ func (c *command) classifyWorktreePublish(ids []string, top string, tr *store.Tr
 			continue
 		}
 		if local == nil {
-			errs[id] = stateutil.CLIFailf("%s has no approval in %s. Run ./zn approve %s first.", w.id, w.where, w.id)
+			errs[id] = stateutil.CLIFailf("%s has no approval in %s. Run zn approve %s first.", w.id, w.where, w.id)
 			continue
 		}
 		doc, ok, derr := r.text(originMain, w.item.Doc)

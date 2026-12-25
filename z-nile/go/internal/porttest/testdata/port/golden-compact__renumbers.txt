@@ -20,7 +20,7 @@ R100	.trackers/z-nile/issues/done/f0005/check.sh	.trackers/z-nile/issues/done/f0
 R095	.trackers/z-nile/issues/done/f0005/f0005.md	.trackers/z-nile/issues/done/f0001/f0001.md
 R100	.trackers/z-nile/issues/done/f0005/spend.md	.trackers/z-nile/issues/done/f0001/spend.md
 --- file .worktree/job/.trackers/compaction.txt
-# ./zn compact, <DAY>, from origin/main <SHA>
+# zn compact, <DAY>, from origin/main <SHA>
 c0010 c0002
 c0011 c0003
 d0012 d0004

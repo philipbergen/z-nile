@@ -65,7 +65,7 @@ func CollectDelta(baseFiles, stageFiles map[string]FileEntry) ([]gitx.TreeChange
 }
 
 // worktreeAdvice is the refusal's way out for anything a stage may not land.
-const worktreeAdvice = "land via worktree and pull request (./zn worktree prep-<slug>), so the doc-pin gates run"
+const worktreeAdvice = "land via worktree and pull request (zn worktree prep-<slug>), so the doc-pin gates run"
 
 // otherItem finds the item a path lies in: .../issues/<id>/... or .../rafts/<R-id>/...
 func otherItem(p string) (string, bool) {

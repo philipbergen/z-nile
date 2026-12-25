@@ -101,7 +101,7 @@ func DecidePush(f PushFacts) Decision {
 			return refuse("git push would rewrite main (a forced update): main only moves forward")
 		}
 		if why := f.Check(u.Src); why != "" {
-			return refuse(fmt.Sprintf("git push to main refused: %s (open a pull request; only ./zn publishes to main)", why))
+			return refuse(fmt.Sprintf("git push to main refused: %s (open a pull request; only zn publishes to main)", why))
 		}
 	}
 	return ok

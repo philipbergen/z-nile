@@ -230,7 +230,7 @@ func (j *raftingJudge) read() string {
 			j.ids = append(j.ids, item.ID)
 		}
 		if there := movedItems[item.ID]; there != "" && clash == "" {
-			clash = fmt.Sprintf("it carries %s, but origin's main changed %s since this PR was cut: run ./zn sync in its worktree (it merges main and unites a provenance.md both sides appended), then push", path, there)
+			clash = fmt.Sprintf("it carries %s, but origin's main changed %s since this PR was cut: run zn sync in its worktree (it merges main and unites a provenance.md both sides appended), then push", path, there)
 		}
 	}
 	return clash
@@ -429,7 +429,7 @@ func (d *dispatcher) afterMerge(pr dispatch.PR, id string) (string, error) {
 	if pr.JudgedMain == "" {
 		return "", nil
 	}
-	retry := fmt.Sprintf(", then run ./zn dispatch retry %s", id)
+	retry := fmt.Sprintf(", then run zn dispatch retry %s", id)
 	commit := ""
 	if out, _, ok := d.gh("pr", "view", strconv.Itoa(pr.Number), "--json", "mergeCommit"); ok {
 		var view struct {
@@ -501,7 +501,7 @@ func (d *dispatcher) runZn(dir string, environ []string, stdout, stderr io.Write
 func (d *dispatcher) worktree(name string) (string, error) {
 	out, said, ok := d.zn(d.main, "worktree", name)
 	if !ok {
-		return "", errors.New("./zn worktree " + name + ": " + said + out)
+		return "", errors.New("zn worktree " + name + ": " + said + out)
 	}
 	return out[strings.LastIndexByte(out, '\n')+1:], nil
 }

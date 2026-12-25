@@ -57,8 +57,8 @@ type themesView struct {
 	Facts *themeFacts `json:"facts"`
 }
 
-const themesAbsentWhy = "No theme facts have been written yet. They are written when the board is rebuilt (./zn sync, or ./zn board); this page updates by itself."
-const themesRefresh = "run ./zn board to write them again"
+const themesAbsentWhy = "No theme facts have been written yet. They are written when the board is rebuilt (zn sync, or zn board); this page updates by itself."
+const themesRefresh = "run zn board to write them again"
 
 func themesUnreadable(why string) themesView { return themesView{State: "unreadable", Why: why} }
 
@@ -94,7 +94,7 @@ func (h *Handler) readThemes() (themesView, string) {
 		return themesUnreadable("the theme facts are not valid JSON; " + themesRefresh), ""
 	}
 	if raw.Version != 1 {
-		return themesUnreadable(fmt.Sprintf("the theme facts are version %d and this daemon reads version 1; update ./zn and %s", raw.Version, themesRefresh)), ""
+		return themesUnreadable(fmt.Sprintf("the theme facts are version %d and this daemon reads version 1; update zn and %s", raw.Version, themesRefresh)), ""
 	}
 	if raw.Themes == nil {
 		return themesUnreadable("the theme facts have no themes list; " + themesRefresh), ""

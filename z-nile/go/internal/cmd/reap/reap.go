@@ -666,7 +666,7 @@ func Decide(procs []Proc, opts Options) []Target {
 			stamp+int64(opts.Grace) < opts.Now &&
 			(Targets[name] || Interpreters[name] || IsGoTestBinary(p.Command)) &&
 			(!strings.Contains(p.Command, ".app/Contents/") || IsFrameworkPython(p.Command)) {
-			why = fmt.Sprintf("past its ./zn run deadline by %ds", opts.Now-stamp)
+			why = fmt.Sprintf("past its zn run deadline by %ds", opts.Now-stamp)
 		} else if sessionShell {
 			why = "started by the session that is ending"
 		} else if scoped &&

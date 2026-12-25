@@ -369,7 +369,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['bin = filepath.Join(root, ".cache", "bin", "znlive")'] = "the live layer's binary (f0424), only run, never written: gobuild.sh builds it",
 	},
 	["z-nile/go/internal/dispatch/prompt.go"] = {
-		[ [=[stage := "the stage its command opens under `.cache/plumbing/<id>/` (`./zn idea <id>` or `./zn stage <id>` for an issue, `./zn new raft` prints a raft's)"]=] ] = "f0618: prompt text naming where a staged step works; writes nothing",
+		[ [=[stage := "the stage its command opens under `.cache/plumbing/<id>/` (`zn idea <id>` or `zn stage <id>` for an issue, `zn new raft` prints a raft's)"]=] ] = "f0618: prompt text naming where a staged step works; writes nothing",
 	},
 	["z-nile/go/internal/dispatch/writejail.go"] = {
 		['cacheDirName = ".cache"'] = "d0739: directory-name constant used to build SBPL rules and check forbidden main paths; writes nothing",

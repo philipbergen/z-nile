@@ -45,7 +45,7 @@ var znileCommit = ""
 const exitRefused = 4
 
 // usage is `./zn --help`: every command zn runs.
-const usage = `usage: ./zn <command> ...
+const usage = `usage: zn <command> ...
   [--no-color | --color=auto|always|never]      control ANSI color and terminal layout (auto|always|never)
   new issue <f|d|c> <slug> [--raft R0010] [--desc "<line>"] [--fixes <ids>] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]
                                                 create an issue (emergent if the raft is active) in the project
@@ -76,7 +76,7 @@ const usage = `usage: ./zn <command> ...
                                                 (the bounded runner; it runs in the caller's folder)
   reap [--dry-run] [--min-age S] [--root DIR]... [--under PID | --session-end] [--conversation ID] [--log FILE] [--quiet] [--auto]
                                                 stop this user's leaked tool processes: orphans, commands past their
-                                                ./zn run deadline, and (at a session end) the session's own
+                                                zn run deadline, and (at a session end) the session's own
   replace-file [--] <dest> [<src>]              replace <dest> atomically with <src> or standard input (a link is
                                                 replaced, never followed; a folder is refused)
   tmp <new|root|verify|sweep|jail|rm|leftovers> manage temporary trees under .cache/.tmp
@@ -84,11 +84,11 @@ const usage = `usage: ./zn <command> ...
                                                 safely remove Go testlog (# test log) data entries from GOCACHE
   wrap -- git|gh <args...>                      the dispatch wrappers' rules (z-nile/bin/git, z-nile/bin/gh): run the
                                                 real git or gh, refusing what a dispatched step may not do
-  find <id>                                     print the item's current directory (from where ./zn was run)
+  find <id>                                     print the item's current directory (from where zn was run)
   list [backlog|active|done|closed] [<tributary>] [--project <name>]
                                                 list items: of --project, of the project whose folder you are
                                                 in, or of every project at the checkout's root
-  members <R-id>                                print directories of every issue in the raft (from where ./zn was run)
+  members <R-id>                                print directories of every issue in the raft (from where zn was run)
   busy [<path>...]                              list what holds <path>s (default: every project root and promoted-spec
                                                 folder): rafts active on origin/main, branches and worktrees that
                                                 change them; exits 1 when anything does (read-only)
@@ -355,7 +355,7 @@ func run(args []string, d deps) int {
 		return printUsage(d)
 	case "version":
 		if len(args) > 1 {
-			fmt.Fprintln(d.stderr, "usage: ./zn version")
+			fmt.Fprintln(d.stderr, "usage: zn version")
 			return 2
 		}
 		fmt.Fprintln(d.stdout, versionLine())
@@ -416,7 +416,7 @@ func run(args []string, d deps) int {
 			fmt.Fprintln(d.stderr, err.Error())
 			return 2
 		}
-		fmt.Fprintf(d.stderr, "unknown command: %s\nrun ./zn --help for the commands\n", args[0])
+		fmt.Fprintf(d.stderr, "unknown command: %s\nrun zn --help for the commands\n", args[0])
 		return 1
 	}
 	if d.launcherTop == "" && wantsFrontDoor(args) {
@@ -856,13 +856,13 @@ func checkReworkEnv(args []string, d deps) int {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		lead = args[0] + ": "
 	}
-	hint := strings.TrimSpace("./zn rework " + strings.Join(args, " "))
+	hint := strings.TrimSpace("zn rework " + strings.Join(args, " "))
 	if envLookup(d.env, "ZN_DISPATCH") != "" {
 		fmt.Fprintf(d.stderr, "%srework is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.\n", lead, hint)
 		return 1
 	}
 	if sess := envLookup(d.env, "ZN_APPROVE_SESSION"); sess != "" {
-		fmt.Fprintf(d.stderr, "%srework is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records a rework. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.\n", lead, sess)
+		fmt.Fprintf(d.stderr, "%srework is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records a rework. Write rulings with zn approve --ruling, then ask the person to run zn approve --apply %s in a terminal.\n", lead, sess)
 		return 1
 	}
 	if d.stdinIsTTY != nil && !d.stdinIsTTY() {

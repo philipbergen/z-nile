@@ -14,7 +14,7 @@ import (
 	"znile/internal/publish"
 )
 
-const handMergeAdvice = "merge by hand: git merge origin/main, resolve every conflict except provenance.md (leave the records to the engine), git add the files, then run ./zn sync again: it finishes that merge, uniting the records"
+const handMergeAdvice = "merge by hand: git merge origin/main, resolve every conflict except provenance.md (leave the records to the engine), git add the files, then run zn sync again: it finishes that merge, uniting the records"
 
 var unmergedLineRe = regexp.MustCompile(`^\d+ [0-9a-fA-F]+ \d\t(.+)$`)
 
@@ -155,7 +155,7 @@ func planRecords(ctx context.Context, dir string, env []string, ids []string, ou
 				}
 			}
 			if folder == "" {
-				return nil, fmt.Sprintf("%s: the merge has no document for its record (the item was removed or its id changed: ./zn remap after a compaction, a merge by hand after a renumber)", id)
+				return nil, fmt.Sprintf("%s: the merge has no document for its record (the item was removed or its id changed: zn remap after a compaction, a merge by hand after a renumber)", id)
 			}
 		}
 		plans = append(plans, plannedRecord{id: id, action: action, text: text, folder: folder})
@@ -175,10 +175,10 @@ func MergeRef(ctx context.Context, dir string, env []string, ref string) (ok boo
 	gitDir := strings.TrimSpace(gitDirOut)
 
 	settleAndCommit := func(detail string, ours bool) (bool, string) {
-		way := "git add the path to keep it as it is, or git checkout -- it to drop the edit (not git stash: it would discard your merge), then run ./zn sync again"
-		outside := "resolve every conflict except provenance.md, git add the files, then run ./zn sync again: it finishes this merge, uniting the records"
+		way := "git add the path to keep it as it is, or git checkout -- it to drop the edit (not git stash: it would discard your merge), then run zn sync again"
+		outside := "resolve every conflict except provenance.md, git add the files, then run zn sync again: it finishes this merge, uniting the records"
 		if ours {
-			way = "commit or stash them first, then run ./zn sync again"
+			way = "commit or stash them first, then run zn sync again"
 			outside = handMergeAdvice
 		}
 		abort := func(reason string) (bool, string) {

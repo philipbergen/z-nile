@@ -73,7 +73,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	}
 	real := cli.EnvLookup(env.Environ, key)
 	if real == "" {
-		_, _ = fmt.Fprintf(stderr, "%s (z-nile wrapper): the real %s is not known (run under ./zn dispatch)\n", name, name)
+		_, _ = fmt.Fprintf(stderr, "%s (z-nile wrapper): the real %s is not known (run under zn dispatch)\n", name, name)
 		return 2
 	}
 	dir := filepath.Join(env.RepoRoot, env.RelCwd)
@@ -238,7 +238,7 @@ func (t *tool) decideGit(args []string) wrapper.Decision {
 					Path:   mainCanon,
 					Detail: "git " + command + " in the main checkout",
 				})
-				return refuse(fmt.Sprintf("git %s in the main checkout (%s) is refused under ./zn dispatch", command, dispatchMain))
+				return refuse(fmt.Sprintf("git %s in the main checkout (%s) is refused under zn dispatch", command, dispatchMain))
 			}
 		}
 	}

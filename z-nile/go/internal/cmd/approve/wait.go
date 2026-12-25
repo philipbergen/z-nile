@@ -245,7 +245,7 @@ func waitFail(w io.Writer, format string, args ...any) (int, error) {
 // wait validates arguments, prints the deadline header, installs signal handlers, and watches for approval.
 func (c *command) wait(pos []string, opts map[string][]string) (int, error) {
 	if cli.EnvLookup(c.env.Environ, "ZN_DISPATCH") != "" {
-		return waitFail(c.env.Stderr, "approve --wait is refused while ZN_DISPATCH is set: headless runs wait through ./zn dispatch, not approve --wait.")
+		return waitFail(c.env.Stderr, "approve --wait is refused while ZN_DISPATCH is set: headless runs wait through zn dispatch, not approve --wait.")
 	}
 	if k := unknown(opts, "--wait", "--until", "--time"); k != "" {
 		return waitFail(c.env.Stderr, "approve --wait: unknown or incompatible option %s", k)

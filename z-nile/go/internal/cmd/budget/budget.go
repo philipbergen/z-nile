@@ -22,17 +22,17 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	var pos []string
 	for _, a := range args {
 		if a == "--help" || a == "-h" {
-			fmt.Fprintln(e.Stdout, "usage: ./zn budget [<tributary>]")
+			fmt.Fprintln(e.Stdout, "usage: zn budget [<tributary>]")
 			return 0
 		}
 		if strings.HasPrefix(a, "-") {
-			fmt.Fprintf(e.Stderr, "budget: unknown flag %q\nusage: ./zn budget [<tributary>]\n", a)
+			fmt.Fprintf(e.Stderr, "budget: unknown flag %q\nusage: zn budget [<tributary>]\n", a)
 			return 2
 		}
 		pos = append(pos, a)
 	}
 	if len(pos) > 1 {
-		fmt.Fprintln(e.Stderr, "usage: ./zn budget [<tributary>]")
+		fmt.Fprintln(e.Stderr, "usage: zn budget [<tributary>]")
 		return 2
 	}
 

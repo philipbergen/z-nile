@@ -78,7 +78,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	defer endSession()
 	e := env.Normalized()
 	if len(args) > 0 {
-		fmt.Fprintln(e.Stderr, "usage: ./zn go-status")
+		fmt.Fprintln(e.Stderr, "usage: zn go-status")
 		return 1
 	}
 	res, err := LoadEnv(ctx, e.Environ, e.RepoRoot, "")

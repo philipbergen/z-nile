@@ -86,15 +86,15 @@ func AwaitingApprovalDetail(raftID string, unapproved []string) string {
 			ids = append(ids, id)
 		}
 	}
-	return fmt.Sprintf("awaiting human approval for %s: run ./zn approve %s, then ./zn done %s", strings.Join(ids, ", "), strings.Join(ids, " "), raftID)
+	return fmt.Sprintf("awaiting human approval for %s: run zn approve %s, then zn done %s", strings.Join(ids, ", "), strings.Join(ids, " "), raftID)
 }
 
 // AwaitingLandDetail formats the operator message for a raft waiting only on human ./zn done.
 func AwaitingLandDetail(raftID string, pr int) string {
 	if pr > 0 {
-		return fmt.Sprintf("ready to land (PR #%d): run ./zn done %s, then ./zn dispatch %s again", pr, raftID, raftID)
+		return fmt.Sprintf("ready to land (PR #%d): run zn done %s, then zn dispatch %s again", pr, raftID, raftID)
 	}
-	return fmt.Sprintf("ready to land: run ./zn done %s, then ./zn dispatch %s again", raftID, raftID)
+	return fmt.Sprintf("ready to land: run zn done %s, then zn dispatch %s again", raftID, raftID)
 }
 
 // PR is the pull request of the step that holds the item now.
@@ -207,13 +207,13 @@ func gate(f Facts, name string, pr PR) Action {
 	case "CLOSED":
 		return stop(ExitFailure, "the %s PR #%d was closed without merging", name, pr.Number)
 	case "MERGED":
-		return stop(ExitFailure, "the %s PR #%d merged but origin/main does not show it: ./zn sync", name, pr.Number)
+		return stop(ExitFailure, "the %s PR #%d merged but origin/main does not show it: zn sync", name, pr.Number)
 	}
 	the := fmt.Sprintf("the %s PR #%d", name, pr.Number)
 	why, outcome := "", ""
 	switch {
 	case name == GateRun && !slices.Contains(f.AutoMerge, name):
-		why = fmt.Sprintf("ready to land: the run PR #%d is a human's to land (auto_merge does not name run): ./zn done %s, then ./zn dispatch %s again", pr.Number, f.ID, f.ID)
+		why = fmt.Sprintf("ready to land: the run PR #%d is a human's to land (auto_merge does not name run): zn done %s, then zn dispatch %s again", pr.Number, f.ID, f.ID)
 		outcome = OutcomeAwaitingLand
 	case !slices.Contains(f.AutoMerge, name):
 		why = the + " waits for a merge (dispatch.auto_merge leaves it to a human)"
@@ -258,31 +258,31 @@ func Next(f Facts) Action {
 
 func stopFirst(f Facts) (a Action, stopped bool) {
 	if f.Questions {
-		return stop(ExitUser, "needs the user: answer questions.md, then ./zn dispatch retry %s", f.ID), true
+		return stop(ExitUser, "needs the user: answer questions.md, then zn dispatch retry %s", f.ID), true
 	}
 	if len(f.OpenHuman) > 0 {
-		return stop(ExitUser, "needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then ./zn dispatch retry %[1]s", f.ID, strings.Join(f.OpenHuman, ", ")), true
+		return stop(ExitUser, "needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then zn dispatch retry %[1]s", f.ID, strings.Join(f.OpenHuman, ", ")), true
 	}
 	if f.StagedGate != "" && (f.Last == nil || (f.Last.Outcome != OutcomeTripwire && f.Last.Outcome != OutcomePausedMain && f.Last.Outcome != OutcomeNetwork)) {
 		if f.StagedGate == GateRaft {
-			return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves raft to a human: run ./zn land --raft %[1]s", f.StagedID), true
+			return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves raft to a human: run zn land --raft %[1]s", f.StagedID), true
 		}
-		return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves prep to a human: run ./zn land --prep %[1]s, then ./zn approve %[1]s", f.StagedID), true
+		return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves prep to a human: run zn land --prep %[1]s, then zn approve %[1]s", f.StagedID), true
 	}
 	if f.Last == nil {
 		return Action{}, false
 	}
 	switch last := *f.Last; {
 	case last.Outcome == OutcomeTripwire && last.Step == StepMergeCheck:
-		return stop(ExitTripwire, "a gate merge did not land on the main it was judged against (state.json names it): look at main, then run ./zn dispatch retry %s: nothing else clears it", f.ID), true
+		return stop(ExitTripwire, "a gate merge did not land on the main it was judged against (state.json names it): look at main, then run zn dispatch retry %s: nothing else clears it", f.ID), true
 	case last.Outcome == OutcomeTripwire:
-		return stop(ExitTripwire, "%s tripped the wire: main or the main checkout moved in a way the dispatcher did not make (state.json names it); a human looks first, then runs ./zn dispatch retry %s: nothing else clears it", last.Step, f.ID), true
+		return stop(ExitTripwire, "%s tripped the wire: main or the main checkout moved in a way the dispatcher did not make (state.json names it); a human looks first, then runs zn dispatch retry %s: nothing else clears it", last.Step, f.ID), true
 	case last.Outcome == OutcomePausedMain:
-		return stop(ExitPaused, "%s paused because origin/main received an unverified external commit (state.json names it); worktree preserved; run ./zn dispatch retry %s once main is checked", last.Step, f.ID), true
+		return stop(ExitPaused, "%s paused because origin/main received an unverified external commit (state.json names it); worktree preserved; run zn dispatch retry %s once main is checked", last.Step, f.ID), true
 	case last.Outcome == OutcomeNetwork:
-		return stop(ExitFailure, "%s stopped on a transient network error (state.json names it); rerun ./zn dispatch %s once the network is back", last.Step, f.ID), true
+		return stop(ExitFailure, "%s stopped on a transient network error (state.json names it); rerun zn dispatch %s once the network is back", last.Step, f.ID), true
 	case last.Outcome != OutcomeOK && !IsAwaitingOutcome(last.Outcome):
-		return stop(ExitFailure, "%s ended %s: ./zn dispatch retry %s", last.Step, last.Outcome, f.ID), true
+		return stop(ExitFailure, "%s ended %s: zn dispatch retry %s", last.Step, last.Outcome, f.ID), true
 	case slices.Contains(reviewSteps, last.Step) && len(f.Uncovered) > 0:
 		return stop(ExitFailure, "%s left unharvested findings (%s): harvest them before the chain goes on", last.Step, strings.Join(f.Uncovered, "; ")), true
 	}
@@ -316,9 +316,9 @@ func nextIssue(f Facts) Action {
 	case f.Raft != "" && (f.Where == "active" || f.Status == "prepared"):
 		return run(StepFollow, f.Raft)
 	case f.Status == "new" && f.Idea == "unchallenged" && f.Last != nil && f.Last.Step == "z-ticket":
-		return stop(ExitDone, "%[1]s is captured; its idea is not challenged yet, so z-design waits: ./zn idea %[1]s, then ./zn dispatch %[1]s", f.ID)
+		return stop(ExitDone, "%[1]s is captured; its idea is not challenged yet, so z-design waits: zn idea %[1]s, then zn dispatch %[1]s", f.ID)
 	case f.Status == "new" && f.Idea == "unchallenged":
-		return stop(ExitFailure, "%[1]s's idea is not challenged yet, so z-design cannot claim it: ./zn idea %[1]s first", f.ID)
+		return stop(ExitFailure, "%[1]s's idea is not challenged yet, so z-design cannot claim it: zn idea %[1]s first", f.ID)
 	case f.Status == "new" || f.Status == "preparing" && f.OwnClaim:
 		if f.PR != nil {
 			return gate(f, GatePrep, *f.PR)

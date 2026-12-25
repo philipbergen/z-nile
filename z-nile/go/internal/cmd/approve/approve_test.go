@@ -342,9 +342,9 @@ func TestRefuseAgentFor(t *testing.T) {
 		want string
 	}{
 		{[]string{}, yes, ""},
-		{[]string{}, no, "c0001: approve is refused without a terminal on stdin. Run ./zn approve c0001 yourself"},
+		{[]string{}, no, "c0001: approve is refused without a terminal on stdin. Run zn approve c0001 yourself"},
 		{[]string{"ZN_DISPATCH=1", "CLAUDECODE=1"}, yes, "while ZN_DISPATCH is set"},
-		{[]string{"ZN_APPROVE_SESSION=RUN", "CLAUDECODE=1"}, yes, "./zn approve --apply RUN in a terminal"},
+		{[]string{"ZN_APPROVE_SESSION=RUN", "CLAUDECODE=1"}, yes, "zn approve --apply RUN in a terminal"},
 		{[]string{"CLAUDECODE=1"}, yes, "(CLAUDECODE is set)"},
 	} {
 		got := RefuseAgentFor("c0001", c.env, c.tty)
@@ -743,7 +743,7 @@ func TestWalkForms(t *testing.T) {
 			"--bogus x":                             usageScope + " (unknown option --bogus)",
 			"R0001 --walk c0001":                    "usage: approve --walk <issue-id> [--queue]",
 			"--walk R0001":                          "usage: approve --walk <issue-id> [--queue]",
-			"c0001 --queue":                         "c0001 is a ticket: use ./zn approve --walk c0001 [--queue]",
+			"c0001 --queue":                         "c0001 is a ticket: use zn approve --walk c0001 [--queue]",
 			"nope --queue":                          "approve: nope is not a raft or a ticket",
 			"R0001 R0002 --queue":                   "approve: R0001 is not a raft or a ticket",
 			"--ruling a-1 c0001 change --x y":       usageRuling + " (unknown option --x)",
@@ -770,7 +770,7 @@ func TestWalkForms(t *testing.T) {
 	code, out := s.run(s.root, "", nil, "--ruling", "a-1", "c0001", "approve")
 	s.want(code, 1, out, "a-1: --ruling is refused while ZN_DISPATCH is set")
 	code, out = s.run(s.root, "", nil)
-	s.want(code, 1, out, "approve is refused while ZN_DISPATCH is set. Run ./zn approve yourself")
+	s.want(code, 1, out, "approve is refused while ZN_DISPATCH is set. Run zn approve yourself")
 	s.env = mine
 
 	launched := func(answer, models string, exit int, rule bool) (int, string) {
@@ -801,7 +801,7 @@ func TestWalkForms(t *testing.T) {
 	}
 	const claude, grok = "[roles.approve]\nmodel = \"claude-x\"\ncli = \"claude\"\nruntime = \"claude-cli\"\nrank = 1\nmax_tokens = 1000\n", "[roles.approve]\nmodel = \"grok-x\"\ncli = \"grok\"\nruntime = \"grok-cli\"\nrank = 1\nmax_tokens = 1000\n"
 	code, out = launched("", "[roles.other]\nmodel = \"claude-x\"\ncli = \"claude\"\nruntime = \"claude-cli\"\nrank = 1\nmax_tokens = 1000\n", 0, false)
-	s.want(code, 1, out, ".models.toml names no usable [roles.approve]", "The run is written: ./zn approve --walk c0001 --queue prints it")
+	s.want(code, 1, out, ".models.toml names no usable [roles.approve]", "The run is written: zn approve --walk c0001 --queue prints it")
 	code, out = launched("", grok, 0, false)
 	s.want(code, 1, out, "started interactively only on claude, and [roles.approve] names grok")
 	byActivity := "[clis.claude]\nlight = { model = \"claude-x\", effort = \"low\" }\n"
@@ -826,7 +826,7 @@ func TestWalkForms(t *testing.T) {
 	code, out = launched("y", claude, 3, false)
 	s.want(code, 0, out, "claude exited with code 3", "the session wrote no rulings; nothing to apply")
 	code, out = launched("n", claude, 3, true)
-	s.want(code, 0, out, "apply the 1 rulings it wrote? [y/N]", "not applied: ./zn approve --apply")
+	s.want(code, 0, out, "apply the 1 rulings it wrote? [y/N]", "not applied: zn approve --apply")
 	code, out = launched("Y", claude, 3, true)
 	s.want(code, 0, out, "published c0001", "1 approved")
 
@@ -1262,7 +1262,7 @@ func TestApplyOrdersRaftsByBandAndPreservesAppliedOnDoneFailure(t *testing.T) {
 	if len(doneCalls) == 0 || doneCalls[0] != "R0010" {
 		t.Fatalf("expected R0010 (band 0) before R0020 (band 1), got %v\n%s", doneCalls, said.String())
 	}
-	if !strings.Contains(said.String(), "./zn done R0010") {
+	if !strings.Contains(said.String(), "zn done R0010") {
 		t.Fatalf("expected stderr warning naming './zn done R0010':\n%s", said.String())
 	}
 	appliedBytes, err := os.ReadFile(filepath.Join(s.root, ".cache", "approve", runID, AppliedFile))

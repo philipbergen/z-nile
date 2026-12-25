@@ -208,12 +208,12 @@ func (d *dispatcher) recordWithNotes(st *State, id, phase string, attempts []Att
 		case phase == "deliver":
 			st.Pending = append(st.Pending, row)
 		case state != "" && state != string(store.StateBacklog): // no run writes it while the item is outside the backlog, so it is said now
-			d.warn("dispatch: UNRECORDED spend: %s (%s); ./zn dispatch status %s lists it", spendutil.PendingLine(row), dispatch.PendingFate(id, phase, state, len(members) > 0), id)
+			d.warn("dispatch: UNRECORDED spend: %s (%s); zn dispatch status %s lists it", spendutil.PendingLine(row), dispatch.PendingFate(id, phase, state, len(members) > 0), id)
 			st.Pending = append(st.Pending, row)
 		default:
 			if err := d.publishMeasured(row); err != nil {
 				d.warn("dispatch: could not record %s's %s row (%v): kept as pending", id, phase, err)
-				d.warn("dispatch: UNRECORDED spend: %s; ./zn dispatch status %s lists it", spendutil.PendingLine(row), id)
+				d.warn("dispatch: UNRECORDED spend: %s; zn dispatch status %s lists it", spendutil.PendingLine(row), id)
 				st.Pending = append(st.Pending, row)
 				continue
 			}
@@ -244,7 +244,7 @@ func (d *dispatcher) recordFinalReview(id string, attempts []Attempt, note strin
 	if winningModel == "" {
 		return
 	}
-	d.say(`record: ./zn commit -m "%s: %s" --phase code-review --model %s`, id, note, winningModel)
+	d.say(`record: zn commit -m "%s: %s" --phase code-review --model %s`, id, note, winningModel)
 	noteAt := func(i int) string {
 		if i < len(attemptNotes) && attemptNotes[i] != "" {
 			return attemptNotes[i]

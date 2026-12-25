@@ -520,7 +520,7 @@ func TestTrainSlowPush(t *testing.T) {
 	r2.ops.parents[far] = []string{vb.Spec}
 	r2.ops.mu.Unlock()
 	r2.ops.advance(time.Second)
-	if e := b.next(t); e.End != "timeout" || !strings.Contains(e.Why, "./zn done R0002") {
+	if e := b.next(t); e.End != "timeout" || !strings.Contains(e.Why, "zn done R0002") {
 		t.Fatalf("an unheld main at the timeout: %+v", e)
 	}
 	r2.ops.mu.Lock()

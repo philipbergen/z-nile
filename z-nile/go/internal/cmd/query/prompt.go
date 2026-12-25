@@ -16,10 +16,10 @@ import (
 func RunPrompt(ctx context.Context, pos []string, flagOpts map[string][]string, opts Options) error {
 	opts = opts.normalized()
 	if len(pos) != 1 || !store.IsRaftID(pos[0]) {
-		return cliFail("prompt takes a raft id (an issue's raft: ./zn find <id>)")
+		return cliFail("prompt takes a raft id (an issue's raft: zn find <id>)")
 	}
 	id := pos[0]
-	notReadied := fmt.Sprintf("%s is not readied: run /z-ready %s (./zn ready %s) in the main checkout", id, id, id)
+	notReadied := fmt.Sprintf("%s is not readied: run /z-ready %s (zn ready %s) in the main checkout", id, id, id)
 	if !cli.HasOrigin(ctx, opts.Dir, opts.Env) {
 		return cliFail(notReadied)
 	}
@@ -79,7 +79,7 @@ func RunPrompt(ctx context.Context, pos []string, flagOpts map[string][]string, 
 		return engineErr(err)
 	}
 	if !isFile(promptPath) {
-		return cliFail(fmt.Sprintf("no prompt for %s: run ./zn ready %s in the main checkout to regenerate it", id, id))
+		return cliFail(fmt.Sprintf("no prompt for %s: run zn ready %s in the main checkout to regenerate it", id, id))
 	}
 	if len(flagOpts["--path"]) > 0 {
 		fmt.Fprintln(opts.Stdout, promptPath)

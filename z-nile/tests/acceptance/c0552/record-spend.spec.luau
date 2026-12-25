@@ -255,7 +255,7 @@ return t.spec("c0552 AC2: Go spendutil, record, and spend commands", function(it
 				env = cleanEnv({ HOME = fakeHome }),
 			})
 			t.expect(buildRef.ok).toBe(false)
-			t.expect(has(buildRef.stderr, "recorded with ./zn commit --phase")).toBe(true)
+			t.expect(has(buildRef.stderr, "recorded with zn commit --phase")).toBe(true)
 
 			local actRef = fixture.exec(wtDir, goBin, { "spend", "c0020", "--phase", "prep" }, {
 				env = cleanEnv({ HOME = fakeHome }),

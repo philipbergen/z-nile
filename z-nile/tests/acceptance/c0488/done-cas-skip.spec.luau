@@ -332,7 +332,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			t.expect(bad.ok).toBe(false)
 			t.expect(has(bad.stdout, "running the gate again (attempt 2 of 9)")).toBe(true)
 			t.expect(has(bad.stderr, "the affected gate fails on the done tree (rolled back)")).toBe(true)
-			t.expect(has(bad.stderr, "./zn restack R0030")).toBe(true)
+			t.expect(has(bad.stderr, "zn restack R0030")).toBe(true)
 			t.expect(gateRuns()).toBe(2)
 			t.expect(has(gateLogText(), "gate: --affected")).toBe(true)
 			local ok = done(wt, "R0030", 0, "downstream", 0)
@@ -385,7 +385,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			end
 			local r = done(wt, "R0050", 0, "tracker", 0)
 			t.expect(r.ok).toBe(false)
-			t.expect(has(r.stderr, "R0050/1/c0050 does not merge onto main: ./zn restack R0050")).toBe(true)
+			t.expect(has(r.stderr, "R0050/1/c0050 does not merge onto main: zn restack R0050")).toBe(true)
 			t.expect(fs.isFile(checkMarker)).toBe(false)
 			t.expect(gateRuns()).toBe(0)
 

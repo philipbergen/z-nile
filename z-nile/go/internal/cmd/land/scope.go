@@ -313,7 +313,7 @@ func (s *scope) document(id, root, path string) string {
 		return refuse("is not design: draft on both sides (design moves only through prep)")
 	}
 	if was["status"] != now["status"] {
-		return refuse("changes its status line (./zn status moves it)")
+		return refuse("changes its status line (zn status moves it)")
 	}
 	if stateutil.ClosedDoc(theirs) {
 		return refuse("is closed (won't do): its document is never published again")
@@ -356,7 +356,7 @@ func IdeaReworkSubjectRefusal(diff, base, plannedSubject string, roots []string,
 		id := in[1]
 		checked[id] = true
 		if hasOpenIdeaRework(id, root, base) && !slices.Contains(named, id) {
-			return fmt.Sprintf(`%s: has an open idea rework: land its re-capture with ./zn land -m "tracker: new %s <title>" (got "%s")`, id, id, plannedSubject)
+			return fmt.Sprintf(`%s: has an open idea rework: land its re-capture with zn land -m "tracker: new %s <title>" (got "%s")`, id, id, plannedSubject)
 		}
 	}
 	return ""

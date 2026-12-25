@@ -79,7 +79,7 @@ func TestFormatUsageAndEffectiveCPU(t *testing.T) {
 	t.Parallel()
 
 	u := cmdrun.FormatUsage("no command given")
-	want := "bounded: no command given\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..129600, default 60)\n"
+	want := "bounded: no command given\nusage: zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..129600, default 60)\n"
 	if u != want {
 		t.Fatalf("FormatUsage = %q, want %q", u, want)
 	}

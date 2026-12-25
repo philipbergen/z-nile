@@ -61,7 +61,7 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 		got, err := tracker.Get(pos[0])
 		if err != nil {
 			if strings.Contains(err.Error(), "duplicate id") {
-				return stateutil.CLIFailf("%s\nrenumber one copy by its directory: ./zn renumber <directory> (not the one in done/)", err)
+				return stateutil.CLIFailf("%s\nrenumber one copy by its directory: zn renumber <directory> (not the one in done/)", err)
 			}
 			return stateutil.CLIFail(err.Error())
 		}

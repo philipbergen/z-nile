@@ -136,7 +136,7 @@ func (h *Handler) checkOwnerPost(w http.ResponseWriter, r *http.Request) bool {
 	tok := h.currentOwnerToken()
 	got := r.Header.Get("X-Zn-Token")
 	if len(tok) != 64 || len(got) != 64 || subtle.ConstantTimeCompare([]byte(got), []byte(tok)) != 1 {
-		writeJSONError(w, http.StatusUnauthorized, "valid owner token required in X-Zn-Token; run ./zn app --owner in a terminal")
+		writeJSONError(w, http.StatusUnauthorized, "valid owner token required in X-Zn-Token; run zn app --owner in a terminal")
 		return false
 	}
 	return true

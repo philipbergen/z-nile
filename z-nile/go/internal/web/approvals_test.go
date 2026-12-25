@@ -64,7 +64,7 @@ func TestApprovalsAbsentSaysSo(t *testing.T) {
 	if got["state"] != "absent" || got["facts"] != nil {
 		t.Fatalf("got %v", got)
 	}
-	if why, _ := got["why"].(string); !strings.Contains(why, "./zn approve --queue") || strings.Contains(why, r.h.FactsPath) {
+	if why, _ := got["why"].(string); !strings.Contains(why, "zn approve --queue") || strings.Contains(why, r.h.FactsPath) {
 		t.Fatalf("the reason must name the command and no path: %q", why)
 	}
 }
@@ -543,7 +543,7 @@ func TestApprovalsAcceptsVersionsOneAndTwoAndPassesTheVersionOn(t *testing.T) {
 	r.h.FactsPath = writeFacts(t, `{"version":3,"themes":[]}`)
 	got := approvalsOf(t, r)
 	why, _ := got["why"].(string)
-	if got["state"] != "unreadable" || !strings.Contains(why, "versions 1 and 2") || !strings.Contains(why, "update ./zn") || !strings.Contains(why, "./zn approve --queue") {
+	if got["state"] != "unreadable" || !strings.Contains(why, "versions 1 and 2") || !strings.Contains(why, "update zn") || !strings.Contains(why, "zn approve --queue") {
 		t.Fatalf("a newer version must say what this daemon reads and what to do: %v", got)
 	}
 }

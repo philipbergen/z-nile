@@ -173,7 +173,7 @@ func TestNewIssueAndNewRaftPublished(t *testing.T) {
 	out.Reset()
 	errBuf.Reset()
 	code = Run(context.Background(), guardutil.Env{RepoRoot: wtDir, Environ: env, Stdout: &out, Stderr: &errBuf, SkipBeat: true}, []string{"bogus"})
-	if code == 0 || !strings.Contains(errBuf.String(), "usage: ./zn <command>") {
+	if code == 0 || !strings.Contains(errBuf.String(), "usage: zn <command>") {
 		t.Fatalf("expected usage on unknown subcommand, code=%d stderr=%q", code, errBuf.String())
 	}
 }

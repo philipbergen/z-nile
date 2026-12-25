@@ -333,10 +333,10 @@ return t.spec("f0465 rework refusals and terminal/agent guards", function(it)
 			local wt = string.gsub(bare(fx.main, { "worktree", "R0010" }).stdout, "%s+$", "")
 			local activeDesign = human(wt, { "rework", "c0020", "--stage", "design", "--note", "redesign" })
 			t.expect(activeDesign.ok).toBe(false)
-			t.expect(has(say(activeDesign), "./zn stop R0010")).toBe(true)
+			t.expect(has(say(activeDesign), "zn stop R0010")).toBe(true)
 			local activeIdea = human(wt, { "rework", "c0020", "--stage", "idea", "--note", "rethink" })
 			t.expect(activeIdea.ok).toBe(false)
-			t.expect(has(say(activeIdea), "./zn stop R0010")).toBe(true)
+			t.expect(has(say(activeIdea), "zn stop R0010")).toBe(true)
 		end
 	)
 

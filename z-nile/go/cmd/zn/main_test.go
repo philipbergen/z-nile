@@ -228,7 +228,7 @@ func TestHelpPrintsTheUsage(t *testing.T) {
 			t.Fatalf("%q: exit %d: %s", args, code, f.errOut.String())
 		}
 		out := f.out.String()
-		if !strings.HasPrefix(out, "usage: ./zn <command>") {
+		if !strings.HasPrefix(out, "usage: zn <command>") {
 			t.Fatalf("%q printed %q", args, out)
 		}
 		for _, name := range []string{"reach-check", "replace-file", "wrap", "settings", "proof-cache", "static-cache", "local-limit", "watch-trace"} {

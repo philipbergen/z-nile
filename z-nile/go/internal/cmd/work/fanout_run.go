@@ -105,13 +105,13 @@ func executeFanoutTask(ctx context.Context, task FanoutTask, execFn ExecFunc, st
 			exists, hasRev = stageProbe(task.ID, "capture")
 		}
 		if !(exists && hasRev) {
-			code, out := execFn(ctx, []string{"./zn", "idea", task.ID})
+			code, out := execFn(ctx, []string{"zn", "idea", task.ID})
 			if code != 0 {
 				r, g := ClassifyStop(code, out)
 				return code, r, g
 			}
 		}
-		code, out := execFn(ctx, []string{"./zn", "land", "--capture", task.ID})
+		code, out := execFn(ctx, []string{"zn", "land", "--capture", task.ID})
 		if code != 0 {
 			r, g := ClassifyStop(code, out)
 			return code, r, g

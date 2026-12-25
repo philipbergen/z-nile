@@ -101,7 +101,7 @@ func installUserSkills(d deps, uid int, requireEmbedded bool) ([]string, []strin
 	files := embeddedSkillsOf(d)
 	if len(files) == 0 {
 		if requireEmbedded {
-			return nil, nil, errors.New("this zn binary carries no embedded skills: run ./zn install from a checkout or use a standalone zn")
+			return nil, nil, errors.New("this zn binary carries no embedded skills: run zn install from a checkout or use a standalone zn")
 		}
 		return nil, nil, nil
 	}
@@ -280,7 +280,7 @@ func runInstall(d deps, args []string) int {
 	uid := uidOf(d)
 	if skillsOnly {
 		if !d.hasAssets() && d.embeddedSkills == nil {
-			fmt.Fprintln(d.stderr, "zn install --skills-only: this zn carries no embedded skills; run ./zn install from a checkout or use a standalone zn")
+			fmt.Fprintln(d.stderr, "zn install --skills-only: this zn carries no embedded skills; run zn install from a checkout or use a standalone zn")
 			return exitRefused
 		}
 		steps, warnings, err := installUserSkills(d, uid, true)

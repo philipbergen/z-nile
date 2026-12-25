@@ -8,9 +8,9 @@ $ zn work next
 exit 0
 --- stdout
 nothing to do - no claimable raft
-c0010: its idea needs the person (no idea-review-001.md (the idea was not challenged): ./zn idea c0010)
-c0011: ready refuses it: c0011 has no approval: run ./zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
-d0012: ready refuses it: d0012 has no approval: run ./zn approve d0012 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+c0010: its idea needs the person (no idea-review-001.md (the idea was not challenged): zn idea c0010)
+c0011: ready refuses it: c0011 has no approval: run zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+d0012: ready refuses it: d0012 has no approval: run zn approve d0012 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
 --- stderr
 zn: no CLI is named (set ZN_CLI to claude, grok, agent, kimi or agy): work next is not filtered by what a CLI can deliver
 $ zn work status
@@ -23,7 +23,7 @@ exit 0
 --- stdout
 # Work
 Do the work.
-This session's raft is R0099. Pass it to every ./zn work next.
+This session's raft is R0099. Pass it to every zn work next.
 R0099 is not in the tracker
 --- stderr
 $ zn work --nope
@@ -43,24 +43,24 @@ exit 0
 --- stdout
 # Work
 Do the work.
-This session's theme is the tributary stream. Pass it to every ./zn work next: ./zn work next stream.
+This session's theme is the tributary stream. Pass it to every zn work next: zn work next stream.
 --- stderr
 $ zn work next stream
 exit 0
 --- stdout
 nothing: wait - stream is not landed yet: 2 units needed, 0 can be worked now, 2 wait for you
-.trackers/z-nile/issues/c0011/c0011.md # ready refuses it: c0011 has no approval: run ./zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
-./zn idea c0010 # no idea-review-001.md (the idea was not challenged): ./zn idea c0010
-Then run ./zn work stream again.
+.trackers/z-nile/issues/c0011/c0011.md # ready refuses it: c0011 has no approval: run zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+zn idea c0010 # no idea-review-001.md (the idea was not challenged): zn idea c0010
+Then run zn work stream again.
 --- stderr
 zn: no CLI is named (set ZN_CLI to claude, grok, agent, kimi or agy): work next is not filtered by what a CLI can deliver
 $ zn work next --released 0
 exit 0
 --- stdout
 nothing to do - no claimable raft
-c0010: its idea needs the person (no idea-review-001.md (the idea was not challenged): ./zn idea c0010)
-c0011: ready refuses it: c0011 has no approval: run ./zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
-d0012: ready refuses it: d0012 has no approval: run ./zn approve d0012 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+c0010: its idea needs the person (no idea-review-001.md (the idea was not challenged): zn idea c0010)
+c0011: ready refuses it: c0011 has no approval: run zn approve c0011 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
+d0012: ready refuses it: d0012 has no approval: run zn approve d0012 in a terminal, from anywhere in the checkout. This is a one-time step for an item prepared before approval.
 --- stderr
 zn: no CLI is named (set ZN_CLI to claude, grok, agent, kimi or agy): work next is not filtered by what a CLI can deliver
 $ zn work next --released x
@@ -72,4 +72,4 @@ $ zn work queue --ui
 exit 1
 --- stdout
 --- stderr
-usage: ./zn work queue
+usage: zn work queue

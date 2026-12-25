@@ -48,7 +48,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		return deliveryutil.GitFailure([]string{"status", "--porcelain"}, stCode, stOut, stErr, err)
 	}
 	if stOut != "" {
-		return stateutil.CLIFail("commit everything first (./zn commit); finish needs a clean tree")
+		return stateutil.CLIFail("commit everything first (zn commit); finish needs a clean tree")
 	}
 	tracker, err := store.OpenTracker(e.RepoRoot)
 	if err != nil {
@@ -129,14 +129,14 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		base = tip
 	}
 	if !isAncestor(ctx, e, base, "HEAD") {
-		return stateutil.CLIFailf("%s is not based on the layer below: ./zn restack %s", branch, raft.ID)
+		return stateutil.CLIFailf("%s is not based on the layer below: zn restack %s", branch, raft.ID)
 	}
 	mainTip, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
 	if mainTip != "" {
 		if mbOut, _, mbCode, mbErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge-base", mainTip, "HEAD"); mbErr == nil && mbCode == 0 {
 			mbHead := strings.TrimSpace(mbOut)
 			if mbHead != "" && !isAncestor(ctx, e, mbHead, base) {
-				return stateutil.CLIFailf("%s merged origin/main ahead of %s: commit your changes, run ./zn restack %s, then ./zn finish %s", branch, belowName, raft.ID, id)
+				return stateutil.CLIFailf("%s merged origin/main ahead of %s: commit your changes, run zn restack %s, then zn finish %s", branch, belowName, raft.ID, id)
 			}
 		}
 	}
@@ -148,7 +148,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 			return gerr
 		}
 		if gap != "" {
-			fmt.Fprintf(e.Stdout, "note: %s is not approved (%s): %s will wait for ./zn approve %s before it lands\n", id, gap, raft.ID, id)
+			fmt.Fprintf(e.Stdout, "note: %s is not approved (%s): %s will wait for zn approve %s before it lands\n", id, gap, raft.ID, id)
 		}
 	} else {
 		_, _, catCode, catErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "cat-file", "-e", "refs/remotes/origin/main:"+issue.Dir+"/"+query.ApprovalFile)
@@ -158,7 +158,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 			if onMain {
 				if v, verr := query.CheckApproval(e.RepoRoot, tracker.Registry, *issue); verr == nil && v != nil && v.State == "changed" {
 					if ok, _ := query.CanFinishAdaptationDrift(ctx, e.RepoRoot, e.Environ, tracker.Registry, *issue, v.Changed, "refs/remotes/origin/main"); ok {
-						fmt.Fprintf(e.Stdout, "note: %s is not approved (changed: %s): %s will wait for ./zn approve %s before it lands\n", id, strings.Join(v.Changed, ", "), raft.ID, id)
+						fmt.Fprintf(e.Stdout, "note: %s is not approved (changed: %s): %s will wait for zn approve %s before it lands\n", id, strings.Join(v.Changed, ", "), raft.ID, id)
 						allowed = true
 					}
 				}

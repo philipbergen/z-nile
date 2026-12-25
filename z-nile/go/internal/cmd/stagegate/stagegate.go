@@ -207,10 +207,10 @@ func (g Gate) Prep() (string, error) {
 		}
 	}
 	if fm["design"] != "ready" {
-		return fmt.Sprintf("%s is not design: ready in its stage: z-design sets it before ./zn land --prep %s", g.ID, g.ID), nil
+		return fmt.Sprintf("%s is not design: ready in its stage: z-design sets it before zn land --prep %s", g.ID, g.ID), nil
 	}
 	if !strings.HasPrefix(fm["status"], "prepared-") {
-		return fmt.Sprintf("%s is not prepared in its stage: run ./zn status %s prepared before ./zn land --prep %s", g.ID, g.ID, g.ID), nil
+		return fmt.Sprintf("%s is not prepared in its stage: run zn status %s prepared before zn land --prep %s", g.ID, g.ID, g.ID), nil
 	}
 	if waiting := stateutil.OpenWaiting(text); len(waiting) > 0 {
 		return fmt.Sprintf("%s has %d unruled bullet(s) under ## Open to the human: the person rules on them before the prep lands (%s)", g.ID, len(waiting), strings.Join(waiting, "; ")), nil
@@ -243,10 +243,10 @@ func (g Gate) Prep() (string, error) {
 	if g.harvestOn() {
 		if it, any := lessons.ItemAt(g.ID, filepath.Join(view, filepath.FromSlash(folder))); any {
 			if gaps := lessons.Uncovered([]lessons.Item{it}); len(gaps) > 0 {
-				return fmt.Sprintf("%s: a review finding is not harvested (./zn lessons --uncovered %s): %s", g.ID, g.ID, strings.Join(gaps, "; ")), nil
+				return fmt.Sprintf("%s: a review finding is not harvested (zn lessons --uncovered %s): %s", g.ID, g.ID, strings.Join(gaps, "; ")), nil
 			}
 			if gaps := lessons.Unattributed([]lessons.Item{it}); len(gaps) > 0 {
-				return fmt.Sprintf("%s: a harvest entry names no step (./zn lessons --unattributed %s): %s", g.ID, g.ID, strings.Join(gaps, "; ")), nil
+				return fmt.Sprintf("%s: a harvest entry names no step (zn lessons --unattributed %s): %s", g.ID, g.ID, strings.Join(gaps, "; ")), nil
 			}
 		}
 	}
@@ -360,7 +360,7 @@ func (g Gate) Raft() (string, error) {
 	root, life, found := g.locate(roots, "rafts", g.ID)
 	switch {
 	case !found:
-		return fmt.Sprintf("%s is not on origin/main (./zn new raft publishes it first)", g.ID), nil
+		return fmt.Sprintf("%s is not on origin/main (zn new raft publishes it first)", g.ID), nil
 	case life != "":
 		return fmt.Sprintf("%s is %s on origin/main, not in the backlog: a raft lands only from the backlog", g.ID, strings.TrimSuffix(life, "/")), nil
 	}
@@ -432,14 +432,14 @@ func (g Gate) Raft() (string, error) {
 		return Audit(g.Ctx, g.Dir, g.Env, g.Home, g.Main, g.Merged, roots, rafts, "")
 	}
 	if !strings.HasPrefix(fm["status"], "prepared-") {
-		return fmt.Sprintf("%s is not prepared in its stage: run ./zn status %s prepared before ./zn land --raft %s", g.ID, g.ID, g.ID), nil
+		return fmt.Sprintf("%s is not prepared in its stage: run zn status %s prepared before zn land --raft %s", g.ID, g.ID, g.ID), nil
 	}
 	if len(members) == 0 {
 		return fmt.Sprintf("%s has no members", g.ID), nil
 	}
 	for _, heading := range []string{"Theme", "Order & dependencies"} {
 		if !stateutil.SectionWritten(text, heading) {
-			return fmt.Sprintf("%s has no %s: z-raft writes it before ./zn land --raft %s", g.ID, heading, g.ID), nil
+			return fmt.Sprintf("%s has no %s: z-raft writes it before zn land --raft %s", g.ID, heading, g.ID), nil
 		}
 	}
 	gmap, problem := stateutil.ParseGrouped(fm["grouped"])
@@ -463,7 +463,7 @@ func (g Gate) Raft() (string, error) {
 		now[m] = stateutil.RecordHash(m, files)
 	}
 	if redesigned := stateutil.Regrouped(gmap, now); len(redesigned) > 0 {
-		return fmt.Sprintf("%s: changed on origin/main since %s grouped it: drop it (./zn unfold %s <id>), then fold it again and rerun the coherence review", strings.Join(redesigned, ", "), g.ID, g.ID), nil
+		return fmt.Sprintf("%s: changed on origin/main since %s grouped it: drop it (zn unfold %s <id>), then fold it again and rerun the coherence review", strings.Join(redesigned, ", "), g.ID, g.ID), nil
 	}
 	if len(members) > 1 {
 		files, ferr := g.folderFiles(g.Merged, folder)

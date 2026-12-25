@@ -129,7 +129,7 @@ func chooseActive(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice
 		case w.Copy.holds():
 			return &Choice{Kind: "pushed", Name: w.Name}, ""
 		case publishOnly:
-			return nil, fmt.Sprintf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
+			return nil, fmt.Sprintf("%s has no recorded approval to publish. Run zn approve %s.", id, id)
 		case !w.Copy.Ready:
 			return nil, fmt.Sprintf("%s: nothing to approve: its copy in %s is not design: ready", id, w.Name)
 		}
@@ -144,7 +144,7 @@ func chooseActive(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice
 			}
 			return &Choice{Kind: "pushed", Name: w.Name}, ""
 		case publishOnly:
-			return nil, fmt.Sprintf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
+			return nil, fmt.Sprintf("%s has no recorded approval to publish. Run zn approve %s.", id, id)
 		case !w.Copy.Ready:
 			return nil, fmt.Sprintf("%s: nothing to approve: its copy in %s is not design: ready", id, w.Name)
 		}
@@ -153,7 +153,7 @@ func chooseActive(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice
 	if main != nil && main.holds() {
 		return &Choice{Kind: "approved", Name: originMain}, ""
 	}
-	return nil, fmt.Sprintf("%s is active in %s, and no worktree of %s is on this machine (and no origin layer branch exists): run ./zn worktree %s, then ./zn approve %s", id, main.Raft, main.Raft, main.Raft, id)
+	return nil, fmt.Sprintf("%s is active in %s, and no worktree of %s is on this machine (and no origin layer branch exists): run zn worktree %s, then zn approve %s", id, main.Raft, main.Raft, main.Raft, id)
 }
 
 // Choose returns the place an approval of id is recorded or published in, or the refusal. main is origin/main's copy, nil when it has
@@ -197,7 +197,7 @@ func Choose(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice, stri
 	case main != nil && main.Ready && main.holds():
 		return &Choice{Kind: "approved", Name: originMain}, ""
 	case publishOnly:
-		return nil, fmt.Sprintf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
+		return nil, fmt.Sprintf("%s has no recorded approval to publish. Run zn approve %s.", id, id)
 	case main != nil && !main.Ready:
 		return nil, fmt.Sprintf("%s: nothing to approve: it is not design: ready on origin/main, and the worktree of its prep branch (prep-%s) holds no design: ready of its own.", id, main.Slug)
 	}

@@ -91,7 +91,7 @@ return t.spec("c0521 AC4 CLI parity for run and reap --auto", function(it)
 			local rBad = fixture.exec(fx, "./zn", { "run", "--time", "0", "--", "true" })
 			t.expect(rBad.code).toBe(2)
 			t.expect(has(rBad.stderr, "--time must be 1..129600")).toBe(true)
-			t.expect(has(rBad.stderr, "usage: ./zn run")).toBe(true)
+			t.expect(has(rBad.stderr, "usage: zn run")).toBe(true)
 
 			-- 5. --report writes wall=... cpu=... and unmeasured run appends 14-column measure.tsv
 			fs.writeDir(SCRATCH)

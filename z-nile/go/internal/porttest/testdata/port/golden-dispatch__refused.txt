@@ -2,7 +2,7 @@ $ zn dispatch
 exit 1
 --- stdout
 --- stderr
-usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--through <issue>] | stop|retry|status <id> | <tributary> [--dry-run] [--project <name>] [--cli <name>]
+usage: zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final|code] [--through <issue>] | stop|retry|status <id> | <tributary> [--dry-run] [--project <name>] [--cli <name>]
 $ zn dispatch c0999
 exit 1
 --- stdout
@@ -22,12 +22,12 @@ $ zn dispatch new
 exit 1
 --- stdout
 --- stderr
-usage: ./zn dispatch new "<description>" [--project <name>]
+usage: zn dispatch new "<description>" [--project <name>]
 $ zn dispatch vet
 exit 1
 --- stdout
 --- stderr
-dispatch vet is gone: a run accepts main as it is when it starts; ./zn dispatch retry <id> continues an item a tripwire stopped
+dispatch vet is gone: a run accepts main as it is when it starts; zn dispatch retry <id> continues an item a tripwire stopped
 $ zn dispatch zz-review c0010
 exit 1
 --- stdout

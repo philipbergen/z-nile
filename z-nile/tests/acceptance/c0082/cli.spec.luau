@@ -177,13 +177,13 @@ return t.spec("c0880 audit, list and renumber by directory", function(it)
 	it("the tracker skill documents audit and renumbering a duplicate's copy", function()
 		local skill = fs.readFile(`{root}/z-nile/skills/zz-rules/SKILL.md`)
 		local other = string.match(skill, "## Other commands\n(.-)\n## ") :: string
-		t.expect(has(other, "./zn audit")).toBe(true)
+		t.expect(has(other, "zn audit")).toBe(true)
 		local readOnly = string.match(skill, "the read%-only tracker commands ([^\n]+)") :: string
 		t.expect(has(readOnly, "`audit`")).toBe(true)
 		local dup = string.match(skill, "\n%- %*%*Duplicate ids%*%*([^\n]+)") :: string
 		t.expect(dup ~= nil).toBe(true)
-		t.expect(has(dup, "./zn audit")).toBe(true)
-		t.expect(has(dup, "./zn renumber <directory>")).toBe(true)
+		t.expect(has(dup, "zn audit")).toBe(true)
+		t.expect(has(dup, "zn renumber <directory>")).toBe(true)
 		t.expect(has(dup, "not in `done/`")).toBe(true)
 	end)
 

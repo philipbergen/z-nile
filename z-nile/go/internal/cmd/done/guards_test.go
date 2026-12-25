@@ -53,7 +53,7 @@ func TestDoneRefusesADirtyTree(t *testing.T) {
 	t.Parallel()
 	r := layered(t, deliverytest.Options{}, "approve")
 	r.Write("stray.txt", "x\n")
-	refused(t, r, nil, "commit everything first (./zn commit); done needs a clean tree")
+	refused(t, r, nil, "commit everything first (zn commit); done needs a clean tree")
 }
 
 func TestDoneRefusesWhenHEADIsNotTheTopLayer(t *testing.T) {
@@ -87,7 +87,7 @@ func TestDoneReadsOnlyLowercaseApproveAsApproval(t *testing.T) {
 func TestDoneWaitsForApprovalWhenTheClaimSaysLandsApproved(t *testing.T) {
 	t.Parallel()
 	r := layered(t, deliverytest.Options{Lands: true}, "approve")
-	refused(t, r, nil, "R0001 waits for approval: c0001 (no approval). The person runs ./zn approve <id> in a terminal")
+	refused(t, r, nil, "R0001 waits for approval: c0001 (no approval). The person runs zn approve <id> in a terminal")
 }
 
 // F10: Luau's %s* crosses a newline, so a verdict word on the next line still approves and done goes past the review.

@@ -68,7 +68,7 @@ func TestDecidePushTrackerStateOnlyReachesMain(t *testing.T) {
 	if d.OK || !strings.Contains(d.Why, "z-nile/engine/x.luau is not tracker state") {
 		t.Fatalf("code to main = %#v", d)
 	}
-	if !strings.HasPrefix(d.Why, "git push to main refused: ") || !strings.HasSuffix(d.Why, " (open a pull request; only ./zn publishes to main)") {
+	if !strings.HasPrefix(d.Why, "git push to main refused: ") || !strings.HasSuffix(d.Why, " (open a pull request; only zn publishes to main)") {
 		t.Fatalf("refusal wording = %q", d.Why)
 	}
 	if push(toMain, []string{"z-nile/.tracker-x/a.md"}).OK {

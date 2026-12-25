@@ -143,7 +143,7 @@ func ParseArgs(args []string) (ParsedArgs, error) {
 // FormatUsage renders the usage error text matching bounded.pl.
 func FormatUsage(reason string) string {
 	return fmt.Sprintf(
-		"bounded: %s\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..%d, default %d)\n",
+		"bounded: %s\nusage: zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..%d, default %d)\n",
 		reason, MaxTime, DefaultTime,
 	)
 }

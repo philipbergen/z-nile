@@ -465,7 +465,7 @@ func PlanCoupledRafts(issues []ClusterIssue, rafts []ClusterRaft) RaftPlan {
 		if it.Raft == "" && it.Status == "prepared" && it.DesignReady && it.Solo {
 			plan.Skips = append(plan.Skips, RaftSkip{
 				ID:     it.ID,
-				Reason: fmt.Sprintf("skip %s: solo: true: ./zn ready %s readies it alone", it.ID, it.ID),
+				Reason: fmt.Sprintf("skip %s: solo: true: zn ready %s readies it alone", it.ID, it.ID),
 			})
 		}
 	}
@@ -509,7 +509,7 @@ func PlanCoupledRafts(issues []ClusterIssue, rafts []ClusterRaft) RaftPlan {
 		id := g.Members[0]
 		plan.Skips = append(plan.Skips, RaftSkip{
 			ID:     id,
-			Reason: fmt.Sprintf("skip %s: standalone (no coupled siblings): ./zn ready %s readies it alone", id, id),
+			Reason: fmt.Sprintf("skip %s: standalone (no coupled siblings): zn ready %s readies it alone", id, id),
 		})
 	}
 	sort.Slice(plan.Proposals, func(i, j int) bool {

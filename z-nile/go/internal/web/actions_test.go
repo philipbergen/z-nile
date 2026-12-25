@@ -112,9 +112,9 @@ func TestOwnerPostGuardsAndClearToken(t *testing.T) {
 		t.Fatalf("missing Sec-Fetch-Site: got %d, want 403", rec2.Code)
 	}
 
-	// Wrong token -> 401 naming ./zn app --owner
+	// Wrong token -> 401 naming zn app --owner
 	recBad := doOwnerPost(h, "/api/approve", strings.Repeat("0", 64), validBody)
-	if recBad.Code != http.StatusUnauthorized || !strings.Contains(recBad.Body.String(), "./zn app --owner") {
+	if recBad.Code != http.StatusUnauthorized || !strings.Contains(recBad.Body.String(), "zn app --owner") {
 		t.Fatalf("bad token: %d %s", recBad.Code, recBad.Body.String())
 	}
 

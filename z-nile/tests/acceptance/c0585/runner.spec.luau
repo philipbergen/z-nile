@@ -52,7 +52,7 @@ return t.spec("c0585 AC1 the bounded runner's 36-hour wall-clock limit", functio
 		local r = run({ "--time", "129601", "--", "true" })
 		t.expect(r.code).toBe(2)
 		t.assert(has(r.stderr, "--time must be 1..129600 seconds (got 129601)"), r.stderr)
-		t.assert(has(r.stderr, "usage: ./zn run"), r.stderr)
+		t.assert(has(r.stderr, "usage: zn run"), r.stderr)
 		t.assert(has(r.stderr, "--time 1..129600, default 60"), r.stderr)
 	end)
 

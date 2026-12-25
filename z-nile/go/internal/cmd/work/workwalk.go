@@ -157,14 +157,14 @@ func memberAnswer(r *RaftFact, i IssueFact, all []IssueFact) Answer {
 		if i.Mine {
 			return act(issueDecision(i, "resume", all, nil))
 		}
-		return owedOne(fmt.Sprintf("./zn status %s new", i.ID),
+		return owedOne(fmt.Sprintf("zn status %s new", i.ID),
 			i.ID+" is being designed and no prep worktree of this checkout remembers it: run from any worktree; safe only when no session is designing it",
 			i.ID+" is being designed (preparing)")
 	}
 	if i.Status == "new" && i.DraftBlock != "" {
 		command := issueDoc(i.Root, i.ID)
 		if strings.Contains(i.DraftBlock, "no idea-review") {
-			command = "./zn idea " + i.ID
+			command = "zn idea " + i.ID
 		}
 		return owedOne(command, i.DraftBlock, i.ID+"'s idea needs the person")
 	}
@@ -172,7 +172,7 @@ func memberAnswer(r *RaftFact, i IssueFact, all []IssueFact) Answer {
 	if r != nil {
 		rid = r.ID
 	}
-	return act(Decision{Raft: rid, Ticket: i.ID, Action: "fix", Why: fmt.Sprintf("%[1]s is %[2]s and not design: ready, and a member of %[3]s: draft is refused for a raft's member. Run ./zn unfold %[3]s %[1]s, design %[1]s in guess mode (z-design), then fold it again (z-raft). Merge the pull requests when they are green, then ask again.", i.ID, i.Status, rid)})
+	return act(Decision{Raft: rid, Ticket: i.ID, Action: "fix", Why: fmt.Sprintf("%[1]s is %[2]s and not design: ready, and a member of %[3]s: draft is refused for a raft's member. Run zn unfold %[3]s %[1]s, design %[1]s in guess mode (z-design), then fold it again (z-raft). Merge the pull requests when they are green, then ask again.", i.ID, i.Status, rid)})
 }
 
 // closedDeps returns an owed item for each closed ticket a ticket still depends on.
@@ -198,7 +198,7 @@ func approveNotes(r RaftFact) []Owed {
 				reason = " " + m[2]
 			}
 		}
-		items = append(items, Owed{"./zn approve " + id, fmt.Sprintf("in %[1]s%[2]s; ./zn guesses %[1]s lists what to review", r.ID, reason)})
+		items = append(items, Owed{"zn approve " + id, fmt.Sprintf("in %[1]s%[2]s; zn guesses %[1]s lists what to review", r.ID, reason)})
 	}
 	return items
 }
@@ -251,7 +251,7 @@ func raftingWhy(r RaftFact, claim ClaimFact) string {
 		n = fmt.Sprintf(" #%d", claim.Number)
 	}
 	if claim.PR == "open" {
-		return fmt.Sprintf("%[1]s is being rafted and this checkout's claim is in %[2]s, where its pull request%[3]s is open. Finish z-raft there: merge origin/main, run the carried ./zn status %[1]s prepared, commit, push, and merge the pull request when it is green, then ask again.", r.ID, where, n)
+		return fmt.Sprintf("%[1]s is being rafted and this checkout's claim is in %[2]s, where its pull request%[3]s is open. Finish z-raft there: merge origin/main, run the carried zn status %[1]s prepared, commit, push, and merge the pull request when it is green, then ask again.", r.ID, where, n)
 	}
 	state := "No pull request was found for its branch."
 	switch claim.PR {
@@ -260,13 +260,13 @@ func raftingWhy(r RaftFact, claim ClaimFact) string {
 	case "closed":
 		state = fmt.Sprintf("Its pull request%s was closed without merging.", n)
 	}
-	return fmt.Sprintf("%[1]s is being rafted and this checkout's claim is in %[2]s. %[3]s From %[2]s run ./zn release %[1]s (it is this checkout's own claim, so no --force): it gives the claim back and the raft returns to prepared (new when its design is not ready); then ask again.", r.ID, where, state)
+	return fmt.Sprintf("%[1]s is being rafted and this checkout's claim is in %[2]s. %[3]s From %[2]s run zn release %[1]s (it is this checkout's own claim, so no --force): it gives the claim back and the raft returns to prepared (new when its design is not ready); then ask again.", r.ID, where, state)
 }
 
 // emptyRaftAnswer answers a raft with no members: a keeper retires it, or a claim on it is given back first.
 func emptyRaftAnswer(r RaftFact, in *Input) Answer {
 	if r.Status == "preparing" {
-		return owedOne(fmt.Sprintf("./zn release %s --force", r.ID),
+		return owedOne(fmt.Sprintf("zn release %s --force", r.ID),
 			"an empty raft: run from any worktree; safe only when no session is rafting it and no open pull request carries its claim; it then shows as an empty raft to retire",
 			r.ID+" is an empty raft that is being rafted")
 	}
@@ -294,7 +294,7 @@ func emptyRaftAnswer(r RaftFact, in *Input) Answer {
 		}
 	}
 	if keeper != nil {
-		return act(Decision{Raft: r.ID, Action: "fix", Why: fmt.Sprintf("%[1]s is an empty raft. From a clean worktree run ./zn recombine %[2]s %[1]s: it claims %[2]s, and retires %[1]s (its folder moves to rafts/retired/ in that branch, carried by the rafting pull request). Then run ./zn status %[2]s prepared and commit what it carries before the next command, and merge the rafting pull request when it is green: %[2]s stays claimed until it merges, so one retirement per pull request (a second into %[2]s is refused until then). Then ask again.", r.ID, keeper.ID)})
+		return act(Decision{Raft: r.ID, Action: "fix", Why: fmt.Sprintf("%[1]s is an empty raft. From a clean worktree run zn recombine %[2]s %[1]s: it claims %[2]s, and retires %[1]s (its folder moves to rafts/retired/ in that branch, carried by the rafting pull request). Then run zn status %[2]s prepared and commit what it carries before the next command, and merge the rafting pull request when it is green: %[2]s stays claimed until it merges, so one retirement per pull request (a second into %[2]s is refused until then). Then ask again.", r.ID, keeper.ID)})
 	}
 	or := ""
 	if nearest != nil {
@@ -316,7 +316,7 @@ func activeRaftAnswer(r RaftFact, in *Input) Answer {
 		return act(d)
 	}
 	if why, ok := r.PreCodeUnapproved[d.Ticket]; ok && d.Ticket != "" {
-		return owedOne("./zn approve "+d.Ticket, fmt.Sprintf("in %[1]s (%[2]s); ./zn guesses %[1]s lists what to review", r.ID, why), d.Why)
+		return owedOne("zn approve "+d.Ticket, fmt.Sprintf("in %[1]s (%[2]s); zn guesses %[1]s lists what to review", r.ID, why), d.Why)
 	}
 	if len(r.Unapproved) > 0 {
 		return owedBy(approveNotes(r), d.Why)
@@ -332,11 +332,11 @@ func activeRaftAnswer(r RaftFact, in *Input) Answer {
 }
 
 func repairRaft(r RaftFact) Decision {
-	return Decision{Raft: r.ID, Action: "fix", Why: fmt.Sprintf("ready refuses %s: %s. Repair it in guess mode (z-raft: a new coherence round, ./zn unfold and fold again, or the member's z-design), merge the pull request when it is green, then ask again.", r.ID, blocked(r))}
+	return Decision{Raft: r.ID, Action: "fix", Why: fmt.Sprintf("ready refuses %s: %s. Repair it in guess mode (z-raft: a new coherence round, zn unfold and fold again, or the member's z-design), merge the pull request when it is green, then ask again.", r.ID, blocked(r))}
 }
 
 func readyOnBase(r RaftFact, base string) Decision {
-	return Decision{Raft: r.ID, Action: "ready", Why: fmt.Sprintf("%[1]s is prepared and depends on %[2]s, whose layers are finished. From the main checkout run ./zn ready %[1]s --on %[2]s, then ask again.", r.ID, base)}
+	return Decision{Raft: r.ID, Action: "ready", Why: fmt.Sprintf("%[1]s is prepared and depends on %[2]s, whose layers are finished. From the main checkout run zn ready %[1]s --on %[2]s, then ask again.", r.ID, base)}
 }
 
 func raftAnswer(r RaftFact, in *Input, waits []string) Answer {
@@ -359,7 +359,7 @@ func raftAnswer(r RaftFact, in *Input, waits []string) Answer {
 	if r.Status == "preparing" {
 		claim := claimFact(r, in)
 		if claim == nil {
-			return owedOne(fmt.Sprintf("./zn release %s --force", r.ID),
+			return owedOne(fmt.Sprintf("zn release %s --force", r.ID),
 				"run from any worktree; safe only when no session is rafting it and no open pull request carries its claim",
 				r.ID+" is being rafted (preparing) and this checkout cannot tell whose claim it is")
 		}
@@ -440,7 +440,7 @@ func issueAnswer(i IssueFact, in *Input, waits []string) Answer {
 		return owedOne(doc, "an added issue (waits:) is never picked by a worker: handle it by hand", i.ID+" is an added issue")
 	}
 	if i.Raft != "" && find(in.Rafts, i.Raft) == nil {
-		return act(Decision{Ticket: i.ID, Action: "fix", Why: fmt.Sprintf("%[1]s says raft: %[2]s, which is retired or not in the tracker. Run ./zn unfold %[2]s %[1]s (it takes the ticket out of %[2]s), then ask again.", i.ID, i.Raft)})
+		return act(Decision{Ticket: i.ID, Action: "fix", Why: fmt.Sprintf("%[1]s says raft: %[2]s, which is retired or not in the tracker. Run zn unfold %[2]s %[1]s (it takes the ticket out of %[2]s), then ask again.", i.ID, i.Raft)})
 	}
 	if closed := closedDeps(i, all); len(closed) > 0 {
 		return owedBy(closed, i.ID+" depends on a closed ticket")
@@ -578,7 +578,7 @@ func stopsWhy(unit string, w Walk, owed []Owed, owing int, in *Input) string {
 	held, lacked := w.held(in)
 	lines = append(lines, held...)
 	lines = append(lines, lacked...)
-	return strings.Join(append(lines, fmt.Sprintf("Then run ./zn work %s again.", unit)), "\n")
+	return strings.Join(append(lines, fmt.Sprintf("Then run zn work %s again.", unit)), "\n")
 }
 
 // decideTarget delivers a named unit, or the theme whose units are within: the first workable unit of its closure, or the Stops message.
@@ -647,7 +647,7 @@ func decideTarget(in *Input, target string, within []string) Decision {
 		}
 		if len(holds) > 0 {
 			lines := []string{fmt.Sprintf("%s %s %s needed, 0 can be worked now, 0 wait for you", target, Stops, plural(len(w.Closure), "unit"))}
-			lines = append(append(lines, holds...), fmt.Sprintf("Then run ./zn work %s again.", target))
+			lines = append(append(lines, holds...), fmt.Sprintf("Then run zn work %s again.", target))
 			d := blankFor("wait", strings.Join(lines, "\n"))
 			d.Owed = []Owed{}
 			return d
@@ -1363,13 +1363,13 @@ func decideOptimistic(in *Input) Decision {
 			return Decision{
 				Raft:   nextID,
 				Action: "ready",
-				Why:    fmt.Sprintf("%s is prepared; run ./zn ready %s --on %s --optimistic, then ask again.", nextID, nextID, tip.Tip),
+				Why:    fmt.Sprintf("%s is prepared; run zn ready %s --on %s --optimistic, then ask again.", nextID, nextID, tip.Tip),
 			}
 		}
 		return Decision{
 			Ticket: nextID,
 			Action: "ready",
-			Why:    fmt.Sprintf("%s is prepared; run ./zn ready %s --on %s --optimistic, then ask again.", nextID, nextID, tip.Tip),
+			Why:    fmt.Sprintf("%s is prepared; run zn ready %s --on %s --optimistic, then ask again.", nextID, nextID, tip.Tip),
 		}
 	}
 	return blank("wait", fmt.Sprintf("waiting for approval/merge of tip %s in tributary %s (no next prepared unit)", tip.Tip, trib), tip.Tip)

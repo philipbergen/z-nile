@@ -48,7 +48,7 @@ func runSalvage(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFail("usage: salvage <R-id> --from <stopped-R-id>")
 	}
 	fromID := fromList[0]
-	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "salvage", toID, fmt.Sprintf("./zn salvage %s --from %s", toID, fromID)); err != nil {
+	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "salvage", toID, fmt.Sprintf("zn salvage %s --from %s", toID, fromID)); err != nil {
 		return stateutil.CLIFail(err.Error())
 	}
 	tracker, err := store.OpenTracker(e.RepoRoot)
@@ -93,7 +93,7 @@ func runSalvage(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 	if toRaft.State != store.StateActive {
-		return stateutil.CLIFailf("%s is %s, not active: run ./zn ready %s first", toRaft.ID, toRaft.State, toRaft.ID)
+		return stateutil.CLIFailf("%s is %s, not active: run zn ready %s first", toRaft.ID, toRaft.State, toRaft.ID)
 	}
 	roots := tracker.Roots()
 	mainRef, err := mainRefOf(ctx, e)
@@ -101,7 +101,7 @@ func runSalvage(ctx context.Context, e guardutil.Env, args []string) error {
 		return err
 	}
 	if hasOrigin && !existsAtAnyRoot(ctx, e, "origin/main", []string{fmt.Sprintf("rafts/active/%s/%s.md", toRaft.ID, toRaft.ID)}, roots) {
-		return stateutil.CLIFailf("%s is not active on origin/main: run ./zn ready %s and ./zn sync", toRaft.ID, toRaft.ID)
+		return stateutil.CLIFailf("%s is not active on origin/main: run zn ready %s and zn sync", toRaft.ID, toRaft.ID)
 	}
 
 	stopInfo, err := readStopInfo(ctx, e, fromID, mainRef, roots)
@@ -234,7 +234,7 @@ func runSalvage(ctx context.Context, e guardutil.Env, args []string) error {
 			if rerr := rollbackLayer(); rerr != nil {
 				return rerr
 			}
-			return stateutil.CLIFailf("salvage stopped on conflict in %s: %s%s; resolve manually with ./zn start %s", step.Branch, strings.Join(unmerged, ", "), keptMsg, toRaft.ID)
+			return stateutil.CLIFailf("salvage stopped on conflict in %s: %s%s; resolve manually with zn start %s", step.Branch, strings.Join(unmerged, ", "), keptMsg, toRaft.ID)
 		}
 
 		_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "cherry-pick", "--quit")
@@ -400,7 +400,7 @@ func checkApproval(ctx context.Context, e guardutil.Env, reg projects.Registry, 
 			return "", err
 		}
 		if gap != "" {
-			fmt.Fprintf(e.Stdout, "note: %s is not approved (%s): %s will wait for ./zn approve %s before it lands\n", issue.ID, gap, raft.ID, issue.ID)
+			fmt.Fprintf(e.Stdout, "note: %s is not approved (%s): %s will wait for zn approve %s before it lands\n", issue.ID, gap, raft.ID, issue.ID)
 		}
 		return "", nil
 	}

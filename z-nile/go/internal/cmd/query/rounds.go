@@ -108,9 +108,9 @@ func FormatRoundLine(id, kind string, step RoundStep, latest *RoundInfo) string 
 
 	if step.Kind == "file" && kind == "code" {
 		if latest == nil {
-			return fmt.Sprintf("%s code: no per-layer code review was filed (none is since c0458: the final review is the one review, ./zn rounds %s --kind final)", id, id)
+			return fmt.Sprintf("%s code: no per-layer code review was filed (none is since c0458: the final review is the one review, zn rounds %s --kind final)", id, id)
 		}
-		return fmt.Sprintf("%s code: round %d answered, history only (no further per-layer round is filed since c0458: ./zn rounds %s --kind final)", id, latest.Number, id)
+		return fmt.Sprintf("%s code: round %d answered, history only (no further per-layer round is filed since c0458: zn rounds %s --kind final)", id, latest.Number, id)
 	}
 	if step.Kind == "file" {
 		if latest == nil {
@@ -129,7 +129,7 @@ func FormatRoundLine(id, kind string, step RoundStep, latest *RoundInfo) string 
 		if kind == "design" {
 			stage = "design"
 		}
-		return fmt.Sprintf("%s %s: %s%s.md settled at the maximum (round %d of %d) with %d serious findings answered: record it as a guess (./zn guess %s --step %s) so the owner sees it at approval", id, kind, reviewPrefix, num, step.Number, step.Max, step.AtMaximum, id, stage)
+		return fmt.Sprintf("%s %s: %s%s.md settled at the maximum (round %d of %d) with %d serious findings answered: record it as a guess (zn guess %s --step %s) so the owner sees it at approval", id, kind, reviewPrefix, num, step.Number, step.Max, step.AtMaximum, id, stage)
 	}
 	return fmt.Sprintf("%s %s: settled at round %d", id, kind, step.Number)
 }

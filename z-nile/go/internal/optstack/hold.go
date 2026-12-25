@@ -139,7 +139,7 @@ func EffectiveHolds(nodes []Node, persisted map[string]statebus.StackHoldRecord)
 
 // FormatHold returns the canonical one-line description and recovery command for a stack hold.
 func FormatHold(h Hold) string {
-	return fmt.Sprintf("%s held on %s (%s: %s) — run ./zn stack resolve %s --action continue|restack|drop",
+	return fmt.Sprintf("%s held on %s (%s: %s) — run zn stack resolve %s --action continue|restack|drop",
 		h.Raft, h.RootRaft, h.Cause, h.Detail, h.Raft)
 }
 

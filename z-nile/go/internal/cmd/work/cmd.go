@@ -204,7 +204,7 @@ func parsePositiveIntFlag(raw []string, name string) (int, error) {
 
 func (c *command) fanout() error {
 	if len(c.pos) != 1 || c.has("--released", "--one", "--gave", "--ui", "--optimistic") {
-		return stateutil.CLIFail("usage: ./zn work fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>]")
+		return stateutil.CLIFail("usage: zn work fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>]")
 	}
 	conc, err := parsePositiveIntFlag(c.opts["--concurrency"], "--concurrency")
 	if err != nil {
@@ -313,7 +313,7 @@ func (c *command) fanout() error {
 			return 1, "empty command"
 		}
 		exe := argv[0]
-		if exe == "./zn" {
+		if exe == "zn" {
 			exe = znExe
 		}
 		cmd := exec.CommandContext(ctx, exe, argv[1:]...)
@@ -372,7 +372,7 @@ func (c *command) fanout() error {
 
 func (c *command) queue() error {
 	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") {
-		return stateutil.CLIFail("usage: ./zn work queue")
+		return stateutil.CLIFail("usage: zn work queue")
 	}
 	in, err := c.collect("")
 	if err != nil {
@@ -387,7 +387,7 @@ func (c *command) queue() error {
 
 func (c *command) status() error {
 	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") {
-		return stateutil.CLIFail("usage: ./zn work status")
+		return stateutil.CLIFail("usage: zn work status")
 	}
 	in, err := c.collect("")
 	if err != nil {
@@ -419,7 +419,7 @@ func (c *command) status() error {
 
 func (c *command) graph() error {
 	if len(c.pos) != 2 || c.has("--released", "--one", "--ui", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") || !store.IsRaftID(c.pos[1]) {
-		return stateutil.CLIFail("usage: ./zn work graph <R-id>")
+		return stateutil.CLIFail("usage: zn work graph <R-id>")
 	}
 	return c.printGraph(c.pos[1])
 }
@@ -435,14 +435,14 @@ func (c *command) printGraph(raft string) error {
 
 func (c *command) next(released int) error {
 	if len(c.pos) > 2 || c.has("--ui", "--dry-run", "--json", "--concurrency", "--max-waves") {
-		return stateutil.CLIFail("usage: ./zn work next [--fresh] [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>]")
+		return stateutil.CLIFail("usage: zn work next [--fresh] [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>]")
 	}
 	asked, theme := "", ""
 	if len(c.pos) == 2 {
 		asked = c.pos[1]
 		if !store.IsRaftID(asked) && !store.IsIssueID(asked) {
 			if c.has("--one") {
-				return stateutil.CLIFail("usage: ./zn work next --one [<R-id>|<issue-id>]")
+				return stateutil.CLIFail("usage: zn work next --one [<R-id>|<issue-id>]")
 			}
 			named, err := c.theme(asked)
 			if err != nil {
@@ -452,7 +452,7 @@ func (c *command) next(released int) error {
 		}
 	}
 	if c.has("--optimistic") && theme == "" {
-		return stateutil.CLIFail("--optimistic requires an explicit tributary name: ./zn work next <tributary> --optimistic")
+		return stateutil.CLIFail("--optimistic requires an explicit tributary name: zn work next <tributary> --optimistic")
 	}
 	in, err := c.collect(asked)
 	if err != nil {
@@ -507,7 +507,7 @@ func (c *command) carry(in Input, d Decision, asked string) error {
 // start registers the session as a worker and prints the skill it follows, with what it was started for.
 func (c *command) start(sub string) error {
 	if c.has("--released", "--one", "--fresh", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") || len(c.pos) > 1 {
-		return stateutil.CLIFail("usage: ./zn work " + usage)
+		return stateutil.CLIFail("usage: zn work " + usage)
 	}
 	isID := store.IsRaftID(sub) || store.IsIssueID(sub)
 	if sub != "" && !isID {
@@ -528,12 +528,12 @@ func (c *command) start(sub string) error {
 	switch {
 	case sub == "":
 	case !isID:
-		c.print(fmt.Sprintf("This session's theme is the tributary %s. Pass it to every ./zn work next: ./zn work next %s.", sub, sub))
+		c.print(fmt.Sprintf("This session's theme is the tributary %s. Pass it to every zn work next: zn work next %s.", sub, sub))
 	case store.IsRaftID(sub):
-		c.print(fmt.Sprintf("This session's raft is %s. Pass it to every ./zn work next.", sub))
+		c.print(fmt.Sprintf("This session's raft is %s. Pass it to every zn work next.", sub))
 		return c.printGraph(sub)
 	default:
-		c.print(fmt.Sprintf("This session's issue is %s. Pass it to every ./zn work next.", sub))
+		c.print(fmt.Sprintf("This session's issue is %s. Pass it to every zn work next.", sub))
 	}
 	return nil
 }

@@ -80,15 +80,15 @@ func TestCheckGuardRules(t *testing.T) {
 		t.Fatalf("matching session model must pass, got %q", msg)
 	}
 	msg := CheckGuard(GuardFacts{Command: "status-preparing", ID: "c0010", CLI: "agy", Expected: "gemini-4-pro", Session: "gemini-4-flash"})
-	if !strings.Contains(msg, "nothing is claimed") || !strings.Contains(msg, "./zn dispatch z-design c0010 --cli agy") {
+	if !strings.Contains(msg, "nothing is claimed") || !strings.Contains(msg, "zn dispatch z-design c0010 --cli agy") {
 		t.Fatalf("unexpected status-preparing refusal: %q", msg)
 	}
 	msg2 := CheckGuard(GuardFacts{Command: "status-prepared", ID: "c0010", CLI: "agy", Expected: "gemini-4-pro", Session: "gemini-4-flash", Worktree: "prep-foo"})
-	if !strings.Contains(msg2, "prep-foo") || !strings.Contains(msg2, "./zn dispatch z-design c0010 --cli agy") {
+	if !strings.Contains(msg2, "prep-foo") || !strings.Contains(msg2, "zn dispatch z-design c0010 --cli agy") {
 		t.Fatalf("unexpected status-prepared refusal: %q", msg2)
 	}
 	agentMsg := CheckGuard(GuardFacts{Command: "finish", ID: "c0010", Raft: "R0001", CLI: "agent", Expected: "gemini-4-neon", Session: "grok-4.7"})
-	if !strings.Contains(agentMsg, "this agent session runs grok-4.7") || !strings.Contains(agentMsg, "./zn dispatch z-code R0001 --cli agent") {
+	if !strings.Contains(agentMsg, "this agent session runs grok-4.7") || !strings.Contains(agentMsg, "zn dispatch z-code R0001 --cli agent") {
 		t.Fatalf("unexpected agent finish refusal: %q", agentMsg)
 	}
 }

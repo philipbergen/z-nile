@@ -68,7 +68,7 @@ func TestF0618AC6_DispatchHumanGate(t *testing.T) {
 	f18Designer(f, f18DesignScript)
 	code, said := f18Zn(f, one("dispatch", "c0010", "--cli", "claude"))
 	f18Expect(f, code == 4, "with auto_merge = [] the chain ended %d, not at the human gate (4)", code)
-	f18Expect(f, strings.Contains(said, "./zn land --prep c0010"), "the gate does not name the human's ./zn land --prep c0010")
+	f18Expect(f, strings.Contains(said, "zn land --prep c0010"), "the gate does not name the human's ./zn land --prep c0010")
 	doc, _ := f18Show(f, "main", portItems+"c0010/c0010.md")
 	f18Expect(f, strings.Contains(doc, "design: draft"), "the prep landed past auto_merge = []")
 	f18Expect(f, f18Ref(f, f.main, "refs/zn/stage/c0010") != "", "the gate dropped the validated stage")

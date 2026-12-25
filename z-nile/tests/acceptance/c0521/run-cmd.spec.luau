@@ -102,7 +102,7 @@ func TestC0521RunParseAndUsage(t *testing.T) {
 		if code != cmdrun.ExitUsage {
 			t.Fatalf("args %v: exit %d, want 2 (stderr=%q)", tc.args, code, errBuf.String())
 		}
-		if !strings.Contains(errBuf.String(), tc.want) || !strings.Contains(errBuf.String(), "usage: ./zn run") {
+		if !strings.Contains(errBuf.String(), tc.want) || !strings.Contains(errBuf.String(), "usage: zn run") {
 			t.Fatalf("args %v: stderr %q missing %q or usage", tc.args, errBuf.String(), tc.want)
 		}
 	}

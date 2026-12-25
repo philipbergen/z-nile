@@ -911,7 +911,7 @@ func refusalOf(in Input) string {
 	if len(probs) == 0 {
 		return ""
 	}
-	return strings.Join(probs, "\n") + fmt.Sprintf("\nfix them, or run ./zn check-design %s to see them again", in.ID)
+	return strings.Join(probs, "\n") + fmt.Sprintf("\nfix them, or run zn check-design %s to see them again", in.ID)
 }
 
 // Run executes `./zn check-design <id|R-id>` and returns its exit code (0 clean, 1 problems/usage, 2 git error).
@@ -932,7 +932,7 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 	}
 
 	if len(pos) == 0 || pos[0] == "" {
-		fmt.Fprintln(stderr, "usage: ./zn check-design <id|R-id>")
+		fmt.Fprintln(stderr, "usage: zn check-design <id|R-id>")
 		return 1
 	}
 	id := pos[0]

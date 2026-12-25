@@ -501,7 +501,7 @@ func StaleReasonFor(raftID, raftDir, traceName string, issues []IssueDoc, layers
 	finishedIssues := make(map[string]bool)
 	topFinishSHA := ""
 	if len(layers) == 0 {
-		return fmt.Sprintf("%s has no layers: ./zn start %s", raftID, raftID), finishedIssues, ""
+		return fmt.Sprintf("%s has no layers: zn start %s", raftID, raftID), finishedIssues, ""
 	}
 	if len(layers) != len(issues) {
 		return fmt.Sprintf("%s has %d layer(s) for %d issue(s)", raftID, len(layers), len(issues)), finishedIssues, ""
@@ -1416,7 +1416,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 
 	if len(flagOpts["--check"]) == 0 {
 		if len(bindLayers) == 0 {
-			return fail(fmt.Sprintf("%s has no layers: ./zn start %s", raft.ID, raft.ID))
+			return fail(fmt.Sprintf("%s has no layers: zn start %s", raft.ID, raft.ID))
 		}
 		if len(bindLayers) != len(bindIssues) {
 			return fail(fmt.Sprintf("%s has %d layer(s) for %d issue(s)", raft.ID, len(bindLayers), len(bindIssues)))
@@ -1439,11 +1439,11 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 				return fail(fmt.Sprintf("%s has no tip", layer.Name))
 			}
 			if _, _, ancCode, ancErr := cli.GitRun(ctx, dir, opts.Env, "merge-base", "--is-ancestor", onto, tip); ancErr != nil || ancCode != 0 {
-				return fail(fmt.Sprintf("%s is not stacked on the layer below: ./zn restack %s", layer.Name, raft.ID))
+				return fail(fmt.Sprintf("%s is not stacked on the layer below: zn restack %s", layer.Name, raft.ID))
 			}
 			finishSHA, finOK := guardutil.LayerFinishSHA(ctx, dir, opts.Env, tracker, layer, onto, tip)
 			if !finOK || finishSHA == "" {
-				return fail(fmt.Sprintf("%s is not finished: ./zn finish %s", layer.Issue, layer.Issue))
+				return fail(fmt.Sprintf("%s is not finished: zn finish %s", layer.Issue, layer.Issue))
 			}
 			if i == len(bindLayers)-1 {
 				topFinishSHA = finishSHA
@@ -1464,7 +1464,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 
 	// --check mode
 	if len(bindLayers) == 0 {
-		return fail(fmt.Sprintf("%s has no layers: ./zn start %s", raft.ID, raft.ID))
+		return fail(fmt.Sprintf("%s has no layers: zn start %s", raft.ID, raft.ID))
 	}
 	topLayer := bindLayers[len(bindLayers)-1]
 	topTip, _ := guardutil.LocalOrOriginTip(ctx, dir, opts.Env, topLayer)
@@ -1497,7 +1497,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		tableText, hasTable = fileTextAt(topTip, tracePath, useWT)
 	}
 	if !hasTable {
-		return fail(fmt.Sprintf("no %s: run ./zn trace %s and fill the table", tracePath, raft.ID))
+		return fail(fmt.Sprintf("no %s: run zn trace %s and fill the table", tracePath, raft.ID))
 	}
 
 	firstPos := posByID[bindIssues[0].ID]

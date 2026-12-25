@@ -57,7 +57,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		return serr
 	}
 	if !staged && len(opts["--stage"]) > 0 {
-		return stateutil.CLIFailf("%s has no stage: open one with ./zn stage %s", id, id)
+		return stateutil.CLIFailf("%s has no stage: open one with zn stage %s", id, id)
 	}
 	if !staged {
 		if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "guess", "", ""); err != nil {

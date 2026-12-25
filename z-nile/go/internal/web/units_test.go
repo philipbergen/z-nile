@@ -67,7 +67,7 @@ func TestUnitsAbsentNamesTheCommand(t *testing.T) {
 	if got["state"] != "absent" || got["facts"] != nil {
 		t.Fatalf("got %v", got)
 	}
-	if why, _ := got["why"].(string); !strings.Contains(why, "./zn board") || strings.Contains(why, r.h.UnitsPath) {
+	if why, _ := got["why"].(string); !strings.Contains(why, "zn board") || strings.Contains(why, r.h.UnitsPath) {
 		t.Fatalf("the reason must name the command and no path: %q", why)
 	}
 	r.h.UnitsPath = ""

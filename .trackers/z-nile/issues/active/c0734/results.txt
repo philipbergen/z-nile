@@ -1,0 +1,460 @@
+z-nile/tests/acceptance/c0001/ci-workflow.spec.luau
+z-nile/tests/acceptance/c0043/format.spec.luau
+z-nile/tests/acceptance/c0043/review-skill.spec.luau
+z-nile/tests/acceptance/c0043/table.spec.luau
+z-nile/tests/acceptance/c0043/ticket-prep.spec.luau
+z-nile/tests/acceptance/c0044/guard.spec.luau
+z-nile/tests/acceptance/c0047/override-check.spec.luau
+z-nile/tests/acceptance/c0048/board-docs.spec.luau
+z-nile/tests/acceptance/c0048/board-workflow.spec.luau
+z-nile/tests/acceptance/c0049/par-stages.spec.luau
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0052/new-spacing.spec.luau
+z-nile/tests/acceptance/c0052/skill-doc.spec.luau
+z-nile/tests/acceptance/c0055/setup-run.spec.luau
+z-nile/tests/acceptance/c0060/fixture.spec.luau
+z-nile/tests/acceptance/c0060/retrofit.spec.luau
+z-nile/tests/acceptance/c0077/cache-paths.spec.luau
+z-nile/tests/acceptance/c0077/replace-file.spec.luau
+z-nile/tests/acceptance/c0078/jail-signals.spec.luau
+z-nile/tests/acceptance/c0081/publish-guard.spec.luau
+z-nile/tests/acceptance/c0081/skill-doc.spec.luau
+z-nile/tests/acceptance/c0084/metrics-phases.spec.luau
+z-nile/tests/acceptance/c0114/layout.spec.luau
+	the engine, the build, the templates, the counter and the map are under z-nile/
+	nothing of the build is left at its old path, and exactly one counter file is live
+	./zn runs the engine from the repository root, passing on the directory it was run from
+	each forwarder is one command that runs the moved file
+	the forwarders give the same output and exit code as the moved files
+	the znile alias names z-nile/
+z-nile/tests/acceptance/c0115/trusted-base.spec.luau
+z-nile/tests/acceptance/c0116/docs.spec.luau
+z-nile/tests/acceptance/c0116/promote.spec.luau
+z-nile/tests/acceptance/c0117/docs.spec.luau
+z-nile/tests/acceptance/c0118/docs.spec.luau
+z-nile/tests/acceptance/c0118/metrics.spec.luau
+z-nile/tests/acceptance/c0119/scope-docs.spec.luau
+z-nile/tests/acceptance/c0120/ci.spec.luau
+z-nile/tests/acceptance/c0120/runner-home.spec.luau
+z-nile/tests/acceptance/c0127/rules.spec.luau
+z-nile/tests/acceptance/c0127/skill.spec.luau
+z-nile/tests/acceptance/c0131/accept.spec.luau
+z-nile/tests/acceptance/c0131/refuse.spec.luau
+z-nile/tests/acceptance/c0165/results.spec.luau
+z-nile/tests/acceptance/c0184/docs.spec.luau
+z-nile/tests/acceptance/c0184/generic.spec.luau
+z-nile/tests/acceptance/c0184/homes.spec.luau
+z-nile/tests/acceptance/c0191/docs.spec.luau
+z-nile/tests/acceptance/c0191/hooks.spec.luau
+z-nile/tests/acceptance/c0194/callers.spec.luau
+z-nile/tests/acceptance/c0194/docs.spec.luau
+z-nile/tests/acceptance/c0194/runner.spec.luau
+z-nile/tests/acceptance/c0194/shim.spec.luau
+z-nile/tests/acceptance/c0194/tmp.spec.luau
+z-nile/tests/acceptance/c0248/completion-cli.spec.luau
+z-nile/tests/acceptance/c0248/dispatch-work.spec.luau
+z-nile/tests/acceptance/c0248/docs.spec.luau
+z-nile/tests/acceptance/c0248/layers-land.spec.luau
+z-nile/tests/acceptance/c0263/remap-shapes.spec.luau
+z-nile/tests/acceptance/c0266/docs.spec.luau
+z-nile/tests/acceptance/c0278/close-cli.spec.luau
+z-nile/tests/acceptance/c0278/docs.spec.luau
+z-nile/tests/acceptance/c0282/dispatch.spec.luau
+	sets up a tracker, a prepared pair for the rafting gate, and the fake CLIs
+	each attempt's ZN_ACTOR is its own spec: model, version and effort, one spelling
+	the rafting gate merges a rafted row in provenance.md beside raft:, and refuses any other row or file
+	a script step records the user who started the pipeline and the step it ran under
+z-nile/tests/acceptance/c0283/active-layer.spec.luau
+z-nile/tests/acceptance/c0283/approve.spec.luau
+z-nile/tests/acceptance/c0283/docs.spec.luau
+z-nile/tests/acceptance/c0283/publish.spec.luau
+z-nile/tests/acceptance/c0302/fixtures.spec.luau
+z-nile/tests/acceptance/c0302/maintip.spec.luau
+z-nile/tests/acceptance/c0322/expectation.spec.luau
+z-nile/tests/acceptance/c0322/wiring.spec.luau
+z-nile/tests/acceptance/c0386/env-fixture.spec.luau
+z-nile/tests/acceptance/c0441/lessons-and-docs.spec.luau
+z-nile/tests/acceptance/c0441/spec-trace.spec.luau
+z-nile/tests/acceptance/c0447/docs-and-gate.spec.luau
+z-nile/tests/acceptance/c0447/go-parity.spec.luau
+z-nile/tests/acceptance/c0447/go-status.spec.luau
+z-nile/tests/acceptance/c0447/overrides.spec.luau
+z-nile/tests/acceptance/c0447/reach-check.spec.luau
+z-nile/tests/acceptance/c0458/docs.spec.luau
+z-nile/tests/acceptance/c0466/docs.spec.luau
+z-nile/tests/acceptance/c0476/agents-md.spec.luau
+z-nile/tests/acceptance/c0476/docs-adoption-3d.spec.luau
+z-nile/tests/acceptance/c0476/prompt-template.spec.luau
+z-nile/tests/acceptance/c0476/skills-guardrails.spec.luau
+z-nile/tests/acceptance/c0488/done-cas-skip.spec.luau
+	sets up pickman and arcade rafts behind a local github-shaped origin
+	AC3: consecutive tracker-only main advances skip re-gating through attempt 3 and carry Attempt 1 spend row
+	AC3: unrelated-project main advance before and during done runs plain --affected and skips second gate
+	AC4: blast-radius advances (same project, arcade downstream, shared pin) re-gate with --base forkBase and catch break
+	AC4: push rejected while main stands still stops on attempt 1 without skipping or retrying
+	AC5: conflicting origin/main refuses before runCheck(raft) while --on keeps base-not-landed refusal
+	AC6: workread.stacked detects conflict only on finished main stacks while trace --check stays green
+	AC7: zz-execute skill documents skip and pre-check conflict while preserving prior Phase 5 text
+z-nile/tests/acceptance/c0488/treehash.spec.luau
+z-nile/tests/acceptance/c0489/host-and-docs.spec.luau
+z-nile/tests/acceptance/c0489/layout-and-treehash.spec.luau
+z-nile/tests/acceptance/c0492/docs-wording.spec.luau
+z-nile/tests/acceptance/c0493/cachepaths-shared.spec.luau
+z-nile/tests/acceptance/c0493/promote-isolation.spec.luau
+z-nile/tests/acceptance/c0493/select-isolation.spec.luau
+z-nile/tests/acceptance/c0494/dispatch-preflight.spec.luau
+z-nile/tests/acceptance/c0494/docs-preflight.spec.luau
+z-nile/tests/acceptance/c0494/doctor-models.spec.luau
+	AC1: ./zn doctor --models queries live CLI catalogs and passes when all configured models exist
+	AC1: ./zn doctor --models fails fast naming stale .models.toml keys and available replacements without caching or rewriting
+	AC1: ./zn doctor --models fails closed on catalog command errors, empty catalogs, invalid config, and bad flags
+z-nile/tests/acceptance/c0494/idea-preflight.spec.luau
+z-nile/tests/acceptance/c0494/lineup-invariants.spec.luau
+z-nile/tests/acceptance/c0500/isolated-pins.spec.luau
+z-nile/tests/acceptance/c0500/promoted-specs.spec.luau
+z-nile/tests/acceptance/c0500/tooling-specs.spec.luau
+z-nile/tests/acceptance/c0520/frontmatter-store.spec.luau
+z-nile/tests/acceptance/c0520/gitx-publish.spec.luau
+z-nile/tests/acceptance/c0520/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0520/proc-fsx.spec.luau
+z-nile/tests/acceptance/c0520/projects.spec.luau
+z-nile/tests/acceptance/c0521/cli-parity.spec.luau
+	./zn run keeps exit codes, streams, deadline, CPU limit, timeout, report, and measure buffer
+	./zn reap --auto skips silently under repository guards
+z-nile/tests/acceptance/c0521/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0521/reap-cmd.spec.luau
+z-nile/tests/acceptance/c0521/run-cmd.spec.luau
+	z-nile/go/internal/cmd/run passes unit tests and black-box bounded runner, CPU limit, timeout, report, and measure buffer parity checks
+z-nile/tests/acceptance/c0522/cmd-dispatch.spec.luau
+z-nile/tests/acceptance/c0522/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0522/guess-and-rework.spec.luau
+z-nile/tests/acceptance/c0522/new-status-close.spec.luau
+z-nile/tests/acceptance/c0522/parity-cmds.spec.luau
+	new, status, and close match expected outputs, exit codes, and tracker state under both forms
+	fold, unfold, recombine, and release match expected outputs, exit codes, and tracker state under both forms
+	guess and rework match expected outputs, exit codes, and tracker state under both forms
+z-nile/tests/acceptance/c0522/raft-lifecycle-cmds.spec.luau
+z-nile/tests/acceptance/c0523/cmd-dispatch.spec.luau
+z-nile/tests/acceptance/c0523/commit-finish-restack-salvage-done.spec.luau
+z-nile/tests/acceptance/c0523/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0523/parity-cmds.spec.luau
+	worktree, worktree-prune, focus, check, and promote-check match expected outputs and exit codes under both forms
+	ready, stop, and start match expected outputs and exit codes under both forms
+	commit, finish, restack, salvage, and done match expected outputs and exit codes under both forms
+z-nile/tests/acceptance/c0523/ready-stop-start.spec.luau
+z-nile/tests/acceptance/c0523/worktree-focus-check.spec.luau
+z-nile/tests/acceptance/c0524/cutover-tree.spec.luau
+z-nile/tests/acceptance/c0524/gate-and-hooks.spec.luau
+z-nile/tests/acceptance/c0524/native-build.spec.luau
+z-nile/tests/acceptance/c0524/overrides-guard.spec.luau
+z-nile/tests/acceptance/c0524/replace-file.spec.luau
+z-nile/tests/acceptance/c0524/zn-shim.spec.luau
+	root ./zn is a minimal Go-only launcher shim with zero Lune, Perl, or command routing
+	./zn fails closed on bad ZN_GO_BIN or ZN_PREBUILT_ZN, execs valid ZN_GO_BIN, anchors ZN_LAUNCHER_TOP across worktrees/out-of-repo, and rebuilds on .go deletion
+z-nile/tests/acceptance/c0545/concurrency.spec.luau
+z-nile/tests/acceptance/c0545/docs.spec.luau
+z-nile/tests/acceptance/c0545/removal.spec.luau
+z-nile/tests/acceptance/c0545/watchnet.spec.luau
+z-nile/tests/acceptance/c0546/cli-and-basic-cmds.spec.luau
+	z-nile/go/internal/cmd/cli and z-nile/go/internal/cmd/query (find, members, stamp, raft-plan, prompt) pass unit tests and black-box parity checks
+z-nile/tests/acceptance/c0546/cli-parity.spec.luau
+	./zn find, members, list, stamp, guesses, prompt, raft-plan, rounds, and workstreams match across flags, subdirectories, valid inputs, and error paths
+z-nile/tests/acceptance/c0546/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0546/guesses-and-rounds.spec.luau
+z-nile/tests/acceptance/c0546/list-and-workstreams.spec.luau
+z-nile/tests/acceptance/c0547/audit-skills-doctor.spec.luau
+z-nile/tests/acceptance/c0547/cmd-dispatch.spec.luau
+z-nile/tests/acceptance/c0547/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0547/model-capture-busy.spec.luau
+z-nile/tests/acceptance/c0547/parity-cmds.spec.luau
+z-nile/tests/acceptance/c0547/stack-checkdesign-lessons-trace.spec.luau
+z-nile/tests/acceptance/c0552/cmd-dispatch.spec.luau
+z-nile/tests/acceptance/c0552/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0552/metrics.spec.luau
+z-nile/tests/acceptance/c0552/parity-cmds.spec.luau
+	./zn provenance, who, record, spend, and metrics match identically across Luau and Go via c0447 go-parity
+z-nile/tests/acceptance/c0552/provenance-who.spec.luau
+z-nile/tests/acceptance/c0552/record-spend.spec.luau
+	z-nile/go/internal/cmd/spendutil, z-nile/go/internal/cmd/record, and z-nile/go/internal/cmd/spend pass Go unit tests and payload-less native Go checks for measure.tsv recording, --begin, session span folding, prepStats, raft sharing, and commit rollback
+z-nile/tests/acceptance/c0557/docs-and-non-goals.spec.luau
+z-nile/tests/acceptance/c0557/game-decouple.spec.luau
+z-nile/tests/acceptance/c0557/helpers-decoupled.spec.luau
+z-nile/tests/acceptance/c0557/meta-decoupled.spec.luau
+z-nile/tests/acceptance/c0557/overrides-pinned.spec.luau
+z-nile/tests/acceptance/c0557/testlib-modules.spec.luau
+z-nile/tests/acceptance/c0585/docs.spec.luau
+z-nile/tests/acceptance/c0585/go-runner.spec.luau
+z-nile/tests/acceptance/c0585/monitor.spec.luau
+z-nile/tests/acceptance/c0585/runner.spec.luau
+	--time 129600 is accepted and hands the command a deadline 36 hours out
+	--time 129601 is refused with exit 2 naming 1..129600
+	--cpu keeps its cap of 3600
+	an omitted --cpu takes --time only up to 3600
+	the PreToolUse hook's refusals name the new limit
+z-nile/tests/acceptance/c0609/ceremony-switches.spec.luau
+z-nile/tests/acceptance/c0609/docs-and-guards.spec.luau
+z-nile/tests/acceptance/c0609/gate-app-gocache.spec.luau
+z-nile/tests/acceptance/c0609/settings-go.spec.luau
+z-nile/tests/acceptance/c0609/settings-luau.spec.luau
+z-nile/tests/acceptance/c0609/sync-async.spec.luau
+z-nile/tests/acceptance/c0610/cleanup-and-scratch.spec.luau
+z-nile/tests/acceptance/c0610/docs-and-guards.spec.luau
+z-nile/tests/acceptance/c0610/stamping.spec.luau
+z-nile/tests/acceptance/c0610/vscode-excludes.spec.luau
+z-nile/tests/acceptance/c0610/worktree-prune-all-merged.spec.luau
+z-nile/tests/acceptance/c0611/fast-list.spec.luau
+z-nile/tests/acceptance/c0611/fast-locate.spec.luau
+z-nile/tests/acceptance/c0611/go-and-docs.spec.luau
+z-nile/tests/acceptance/c0611/hooks-routing.spec.luau
+z-nile/tests/acceptance/c0613/check-and-finish-reuse.spec.luau
+z-nile/tests/acceptance/c0613/done-proof-reuse.spec.luau
+z-nile/tests/acceptance/c0613/gate-proof-cache.spec.luau
+z-nile/tests/acceptance/c0613/go-parity.spec.luau
+z-nile/tests/acceptance/c0613/guards-and-docs.spec.luau
+z-nile/tests/acceptance/c0614/done-pr-batch-go.spec.luau
+z-nile/tests/acceptance/c0614/done-pr-batch-luau.spec.luau
+z-nile/tests/acceptance/c0614/guards-and-docs.spec.luau
+z-nile/tests/acceptance/c0614/home-static-cache.spec.luau
+z-nile/tests/acceptance/c0614/luau-incremental.spec.luau
+z-nile/tests/acceptance/c0635/narrowed.spec.luau
+z-nile/tests/acceptance/c0638/narrowed.spec.luau
+	c0278/close-cli.spec.luau keeps --carry refused in the main checkout, accepts a published close there that refuses or publishes with no worktree, and is otherwise pinned whole
+	c0369/approve-main.spec.luau accepts an approve that makes no worktree and keeps an unpublished record in a ref, and is otherwise pinned whole, unless c0524 retired it
+	c0369/docs.spec.luau no longer pins where a merged design is recorded, how a design off origin/main counts, or what z-design's approve finds, and is otherwise pinned whole
+	c0116/docs.spec.luau no longer pins the rafting's branch, pull request or worktree name, and is otherwise pinned whole
+	c0283/overrides.spec.luau pins the narrowed approve-main.spec.luau's digest, and is otherwise pinned whole
+	every narrowed doc pin starts the text it replaced and names no worktree, branch or pull request, and the old pin is gone
+	no other promoted acceptance spec and no engine, Go, skill or document source is changed
+z-nile/tests/acceptance/c0648/cache.spec.luau
+z-nile/tests/acceptance/c0648/docs.spec.luau
+z-nile/tests/acceptance/c0648/gate.spec.luau
+z-nile/tests/acceptance/c0648/graph.spec.luau
+z-nile/tests/acceptance/c0648/home.spec.luau
+z-nile/tests/acceptance/c0699/past-tributaries.spec.luau
+z-nile/tests/acceptance/c0716/narrowed.spec.luau
+	f0464/docs.spec.luau accepts pre- and post-f0715 wording while keeping absence pins and whole-file pin
+	c0116/docs.spec.luau narrows only the one-type line and preserves all c0636 and c0638 anchors
+	c0546/cli-and-basic-cmds.spec.luau and cli-parity.spec.luau narrow only wantSkip equality while keeping refusal checks
+	c0266/docs.spec.luau narrows only the README One-type-per-raft prefix and keeps watch-miss case 4 intact
+	c0594/port_golden_test.go matches its Go twin, masks only the optional idea sibling hint, and leaves the golden untouched
+	c0116/plan-cli, c0636/narrowed, c0638/narrowed, and golden-idea__draft-and-challenge stay untouched with anchors intact
+	no undeclared promoted spec, skill, doc, or runtime Go file is modified
+z-nile/tests/acceptance/d0331/docs.spec.luau
+z-nile/tests/acceptance/d0331/done-moved.spec.luau
+	sets up four one-ticket rafts behind a local github-shaped origin, with a stub gate
+	AC6: main gains a commit during the gate, and done merges onto the new tip, gates again and lands by itself
+	AC7: main gains a commit during every gate, and done stops after nine attempts, rolled back, asking for done again
+	AC8: a red gate on the merged tree and a merge conflict both refuse naming ./zn restack, and leave the layer as it was
+	AC7: a push origin rejects while main stands still is not tried again: one gate, the push refusal, the base put back
+	AC7: main moves once and origin then rejects the push for another reason: two gates, then the push refusal, not nine
+z-nile/tests/acceptance/d0331/done-push.spec.luau
+z-nile/tests/acceptance/d0331/layer-one.spec.luau
+	sets up a two-ticket raft, started, behind a local github-shaped origin
+	AC1: finish accepts layer 1 after main gained a commit, as one commit on the fork, with only its own files
+	AC2: stack and work next call the layer finished after main moved, and start opens layer 2
+	AC3: a layer above still has to contain the tip of the layer below, and restack still moves the stack onto main's tip
+	AC4: with every layer finished, work next goes on to the review after main moved, never to a restack or a finish
+	AC5: trace and done accept the stack after main moved again, and done lands it on main's tip with no restack
+z-nile/tests/acceptance/d0331/on-landed.spec.luau
+	AC15: ready --on accepts a base raft whose finished layer 1 main moved past
+	AC15: before the raft it is built on lands, a restack stopped at layer 1 after rebuilding the base leaves that layer judged against the new base: finish refuses naming ./zn restack
+	AC15: after the raft it is built on lands, finish, trace and done refuse a layer 1 still on an older base commit, naming ./zn restack, and leave it as it was
+	AC15: restack moves that layer onto main as its own one commit, and then it is judged against its fork: main moves again and done lands it with no second restack
+z-nile/tests/acceptance/d0331/restack-push.spec.luau
+	sets up a three-layer raft, all finished, and an origin that can reject pushes of layer 2
+	AC9: the rejected layer is named as not pushed, the command fails, and --abort restores the unpushed local layer while keeping pushed layers
+	AC9: the next restack puts layer 3 on layer 2 on layer 1 on origin, each still one finish commit
+z-nile/tests/acceptance/d0333/commit-land.spec.luau
+	sets up a one-ticket raft, finished
+	AC3: the Verification log committed with ./zn commit before the table leaves the layer finished
+	AC3: the trace table committed with ./zn commit leaves the layer finished and the table current
+	AC3: the final review and the final refute committed with ./zn commit leave the table current
+	AC5: a ./zn commit of any other file after the finish still unfinishes the layer
+	AC4: ./zn done lands that stack
+z-nile/tests/acceptance/d0383/watch-net-kick.spec.luau
+z-nile/tests/acceptance/d0415/dispatch.spec.luau
+z-nile/tests/acceptance/d0518/watch-passed-tripwire.spec.luau
+z-nile/tests/acceptance/d0519/quota-fail-fast-measure.spec.luau
+z-nile/tests/acceptance/d0537/pr-merged-fallback.spec.luau
+z-nile/tests/acceptance/d0603/docs-and-lesson.spec.luau
+z-nile/tests/acceptance/d0603/gate-wiring.spec.luau
+z-nile/tests/acceptance/d0603/proc-guard.spec.luau
+z-nile/tests/acceptance/d0603/sigguard-ast.spec.luau
+z-nile/tests/acceptance/d0603/signal-jail.spec.luau
+z-nile/tests/acceptance/d0605/repo-fence-hooks.spec.luau
+z-nile/tests/acceptance/d0605/watch-extend.spec.luau
+z-nile/tests/acceptance/d0634/dispatch-gitpath.spec.luau
+z-nile/tests/acceptance/d0634/go-gitpath.spec.luau
+z-nile/tests/acceptance/d0634/livecmd-autostart.spec.luau
+z-nile/tests/acceptance/d0634/reap-gotest.spec.luau
+z-nile/tests/acceptance/d0634/shell-gitpath.spec.luau
+z-nile/tests/acceptance/d0634/stateutil-autostart.spec.luau
+z-nile/tests/acceptance/d0651/go-unit.spec.luau
+z-nile/tests/acceptance/d0651/nested-dispatch.spec.luau
+z-nile/tests/acceptance/d0651/wrapper-refusal.spec.luau
+z-nile/tests/acceptance/d0694/watch-map-miss-dedupe.spec.luau
+z-nile/tests/acceptance/d0694/watch-map-miss-regression.spec.luau
+z-nile/tests/acceptance/d0694/watch-map-miss.spec.luau
+z-nile/tests/acceptance/f0399/docs.spec.luau
+z-nile/tests/acceptance/f0399/on.spec.luau
+z-nile/tests/acceptance/f0459/delegation-docs.spec.luau
+z-nile/tests/acceptance/f0461/docs.spec.luau
+z-nile/tests/acceptance/f0461/status.spec.luau
+z-nile/tests/acceptance/f0464/docs.spec.luau
+z-nile/tests/acceptance/f0464/ready.spec.luau
+	AC2: a normal ticket in no raft is readied in one claim commit with a single raft that is not light
+	AC2: under ./zn dispatch ready <issue> readies a ticket whose approval holds, and --on stays refused
+	AC2: ready <issue> --on <R> builds a ticket on the finished raft that delivers its dependency
+z-nile/tests/acceptance/f0465/approve-apply-rework.spec.luau
+z-nile/tests/acceptance/f0465/docs-and-handoff.spec.luau
+z-nile/tests/acceptance/f0465/pre-code-ready.spec.luau
+z-nile/tests/acceptance/f0465/pre-code-work.spec.luau
+	AC3: normal member waits before coding when unapproved, proceeds after real layer commit despite build-time guess; easy builds unapproved
+z-nile/tests/acceptance/f0465/rework-code.spec.luau
+z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau
+	AC4: design rework writes append-only rework.md, sets new/draft (keeps preparing), offers draft even in backlog raft, and refuses ready until contract hash changes
+	AC4: active design rework naming a layer-only build guess preserves G<n> requirement into prep and keeps raft membership
+	AC5: idea rework drives end-to-end re-capture via ./zn land, updates capture, gates preparing, keeps idea precedence across multiple open entries, and stops active raft from main checkout
+z-nile/tests/acceptance/f0465/rework-guards.spec.luau
+	AC7: refuses invalid stages, missing finished layer, active outside main checkout, unknown guess, empty note, lesson/ask mismatch, --lessons, flag-value spoofing, and agent/non-terminal calls
+	AC7: Go zn wrapper tests cover rework terminal/env guards and flag-value skipping
+z-nile/tests/acceptance/f0472/docs.spec.luau
+z-nile/tests/acceptance/f0472/guards.spec.luau
+z-nile/tests/acceptance/f0472/happy.spec.luau
+z-nile/tests/acceptance/f0472/rules.spec.luau
+z-nile/tests/acceptance/f0475/doctor-cli.spec.luau
+	zn doctor is READ_ONLY, offline, read-only, matches skills --check, and finishes under one second
+z-nile/tests/acceptance/f0475/setup-doctor.spec.luau
+z-nile/tests/acceptance/f0480/go-suite.spec.luau
+z-nile/tests/acceptance/f0480/install.spec.luau
+z-nile/tests/acceptance/f0480/path-dispatch.spec.luau
+z-nile/tests/acceptance/f0480/payload-cmds.spec.luau
+z-nile/tests/acceptance/f0480/refresh-system.spec.luau
+z-nile/tests/acceptance/f0480/refresh-user.spec.luau
+z-nile/tests/acceptance/f0480/shared-cache.spec.luau
+z-nile/tests/acceptance/f0480/version.spec.luau
+z-nile/tests/acceptance/f0481/live-notify.spec.luau
+z-nile/tests/acceptance/f0481/live-page-notify.spec.luau
+z-nile/tests/acceptance/f0481/refresh-approvals.spec.luau
+z-nile/tests/acceptance/f0483/go-suite.spec.luau
+z-nile/tests/acceptance/f0483/init-models.spec.luau
+z-nile/tests/acceptance/f0483/init-modes.spec.luau
+z-nile/tests/acceptance/f0483/init-rerun.spec.luau
+z-nile/tests/acceptance/f0483/init-test-webhook.spec.luau
+z-nile/tests/acceptance/f0483/setup-web.spec.luau
+z-nile/tests/acceptance/f0483/work-ui.spec.luau
+z-nile/tests/acceptance/f0486/first-install.spec.luau
+z-nile/tests/acceptance/f0486/go-suite.spec.luau
+z-nile/tests/acceptance/f0486/release.spec.luau
+z-nile/tests/acceptance/f0486/upgrade-guards.spec.luau
+z-nile/tests/acceptance/f0486/upgrade-refusals.spec.luau
+z-nile/tests/acceptance/f0486/upgrade.spec.luau
+z-nile/tests/acceptance/f0490/root-project.spec.luau
+z-nile/tests/acceptance/f0507/runner.spec.luau
+z-nile/tests/acceptance/f0507/unit.spec.luau
+z-nile/tests/acceptance/f0526/skills-and-hooks.spec.luau
+z-nile/tests/acceptance/f0526/znlive-progress.spec.luau
+z-nile/tests/acceptance/f0612/bind-vet.spec.luau
+z-nile/tests/acceptance/f0612/go-parity.spec.luau
+z-nile/tests/acceptance/f0612/idea-fallback.spec.luau
+z-nile/tests/acceptance/f0612/model-defaults.spec.luau
+z-nile/tests/acceptance/f0612/quota-fallback.spec.luau
+z-nile/tests/acceptance/f0616/cow-scratch-isolation.spec.luau
+z-nile/tests/acceptance/f0616/docs-and-guards.spec.luau
+z-nile/tests/acceptance/f0616/pool-lifecycle.spec.luau
+z-nile/tests/acceptance/f0616/recycling-and-invariants.spec.luau
+z-nile/tests/acceptance/f0616/runner-and-signal-jail.spec.luau
+z-nile/tests/acceptance/f0617/cli-spend-broker.spec.luau
+z-nile/tests/acceptance/f0617/cli-status-claims.spec.luau
+z-nile/tests/acceptance/f0617/go-hygiene-and-docs.spec.luau
+z-nile/tests/acceptance/f0617/hot-znlive.spec.luau
+z-nile/tests/acceptance/f0617/non-goals-and-guards.spec.luau
+z-nile/tests/acceptance/f0617/statebus.spec.luau
+z-nile/tests/acceptance/f0617/trackerindex.spec.luau
+z-nile/tests/acceptance/f0661/cli.spec.luau
+	sets up a fixture with a rotating table, two issues in raft R0020 and one in none
+	./zn model --for an issue picks (ordinal + its number) mod the list's length and prints the entry
+	a raft step of an issue in a raft takes the raft's turn, its lowest member's number
+	no ticket is turn 0, and a bare alias is the first entry
+	./zn dispatch --dry-run runs the step on the ticket's pick
+	an agy session runs idea-challenge only on the entry its ticket picks
+	a grok session on another entry hands the step to ./zn dispatch --cli grok
+	the lifecycle guard holds a grok session to its ticket's pick
+z-nile/tests/acceptance/f0661/narrowed.spec.luau
+z-nile/tests/acceptance/f0714/ac1-pure.spec.luau
+z-nile/tests/acceptance/f0714/ac2-guards.spec.luau
+z-nile/tests/acceptance/f0714/ac3-waiting.spec.luau
+z-nile/tests/acceptance/f0714/ac4-ready-work.spec.luau
+z-nile/tests/acceptance/f0714/ac5-approve.spec.luau
+z-nile/tests/acceptance/f0714/ac6-done.spec.luau
+z-nile/tests/acceptance/f0714/ac7-docs.spec.luau
+z-nile/tests/acceptance/f0715/cohort-idea.spec.luau
+z-nile/tests/acceptance/f0715/docs.spec.luau
+z-nile/tests/acceptance/f0715/mixed-types.spec.luau
+z-nile/tests/acceptance/f0715/raft-plan.spec.luau
+z-nile/tests/acceptance/f0715/raise-stop.spec.luau
+	AC6: stamps cohort: salvage-r0010 on >=2 salvageable unraised siblings, isolates them from raised ticket, and leaves blocked-by-raised ungrouped
+	AC6: keeps solo ./zn ready wording and no cohort stamp when <=1 unraised sibling survives
+z-nile/tests/acceptance/f0715/work-cluster.spec.luau
+	AC1: designs undesigned sibling in a cohort cluster before readying a prepared sibling
+	AC1: blocks eager solo ready when a coupled sibling is preparing in another terminal
+	AC1: emits rafting once a dependency-chain cluster is fully prepared
+	AC2: keeps standalone and solo: true prepared issues on solo ./zn ready
+	AC2: preserves ./zn ready --on when unmet dependency is in a finished active raft
+z-nile/tests/meta/architecture.spec.luau
+z-nile/tests/meta/bound-every-probe.spec.luau
+z-nile/tests/tooling/affected.spec.luau
+z-nile/tests/tooling/agy-progress.spec.luau
+z-nile/tests/tooling/app-cli.spec.luau
+z-nile/tests/tooling/app-copy.spec.luau
+z-nile/tests/tooling/approval-project.spec.luau
+z-nile/tests/tooling/audit-spec-left.spec.luau
+z-nile/tests/tooling/boundcmd-cap.spec.luau
+z-nile/tests/tooling/cachepaths-shared-unit.spec.luau
+z-nile/tests/tooling/fence-inherited-env.spec.luau
+z-nile/tests/tooling/fence-leftovers.spec.luau
+z-nile/tests/tooling/finish-deleted.spec.luau
+z-nile/tests/tooling/fixture-elsewhere.spec.luau
+z-nile/tests/tooling/game-roots.spec.luau
+z-nile/tests/tooling/gate-engine-guards.spec.luau
+z-nile/tests/tooling/gate-home-cache.spec.luau
+z-nile/tests/tooling/gate-proof-tracker.spec.luau
+z-nile/tests/tooling/helium-defaults.spec.luau
+z-nile/tests/tooling/home-rojo-failclosed.spec.luau
+z-nile/tests/tooling/kzone.spec.luau
+z-nile/tests/tooling/live-cli.spec.luau
+z-nile/tests/tooling/live-events.spec.luau
+z-nile/tests/tooling/live-runner-build.spec.luau
+z-nile/tests/tooling/lock-start-ids.spec.luau
+z-nile/tests/tooling/login-within.spec.luau
+z-nile/tests/tooling/luau-suspend-callers.spec.luau
+z-nile/tests/tooling/metrics-rounds.spec.luau
+z-nile/tests/tooling/migrate-odd.spec.luau
+z-nile/tests/tooling/models-skills.spec.luau
+z-nile/tests/tooling/own-acceptance-callers.spec.luau
+z-nile/tests/tooling/raft-plan-deps.spec.luau
+z-nile/tests/tooling/repo-fence.spec.luau
+z-nile/tests/tooling/restack-guard.spec.luau
+z-nile/tests/tooling/rounds-dispatch.spec.luau
+z-nile/tests/tooling/rounds-idea.spec.luau
+z-nile/tests/tooling/rounds-work-next.spec.luau
+z-nile/tests/tooling/ruling-wording.spec.luau
+z-nile/tests/tooling/run-guard-relaunch.spec.luau
+z-nile/tests/tooling/run-lane-error.spec.luau
+z-nile/tests/tooling/run-record-merge.spec.luau
+z-nile/tests/tooling/runner-children-env.spec.luau
+z-nile/tests/tooling/runner-suspended-edges.spec.luau
+z-nile/tests/tooling/salvage.spec.luau
+z-nile/tests/tooling/settings.spec.luau
+z-nile/tests/tooling/shared-place-home.spec.luau
+z-nile/tests/tooling/slow-tier.spec.luau
+z-nile/tests/tooling/speccache-regressions.spec.luau
+z-nile/tests/tooling/sweeper-interlock.spec.luau
+z-nile/tests/tooling/trace-out-cache.spec.luau
+z-nile/tests/tooling/tracker-guarded.spec.luau
+z-nile/tests/tooling/tracker-review-guards.spec.luau
+z-nile/tests/tooling/tributary-source.spec.luau
+z-nile/tests/tooling/watchcmd-multi.spec.luau
+z-nile/tests/tooling/work-theme-cli.spec.luau
+z-nile/tests/tooling/work-ui-flags.spec.luau
+z-nile/tests/tooling/work-walk-cli.spec.luau

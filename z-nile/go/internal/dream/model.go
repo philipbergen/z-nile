@@ -11,7 +11,7 @@ import (
 const AuditMaxTokens = 1_000_000
 
 // SeedLine is the pre-c0458 README line planted to test whether the audit catches a contradiction.
-const SeedLine = "5. **z-work**: `./zn work` (or `./zn work R0010`) in a session a person opened takes the next prepared raft, or that one, and follows zz-execute one layer at a time. `start` opens a draft PR; experiments, tests, the change, a clean code review; `./zn done` promotes the specs, moves the items to `done/` and marks the PR ready; the PR merges when the gate and CI are green. `/z-code R0010` is z-work with that raft named. The session ends when the raft lands or is released."
+const SeedLine = "5. **z-work**: `zn work` (or `zn work R0010`) in a session a person opened takes the next prepared raft, or that one, and follows zz-execute one layer at a time. `start` opens a draft PR; experiments, tests, the change, a clean code review; `zn done` promotes the specs, moves the items to `done/` and marks the PR ready; the PR merges when the gate and CI are green. `/z-code R0010` is z-work with that raft named. The session ends when the raft lands or is released."
 
 // Seed replaces the README's first line beginning "5. **z-work**" with SeedLine, or appends it, returning the text and 1-based line.
 func Seed(readme string) (string, int) {

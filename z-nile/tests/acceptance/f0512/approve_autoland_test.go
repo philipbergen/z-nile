@@ -526,7 +526,7 @@ func TestAC3_ApproveAutoLandAndFallbacks(t *testing.T) {
 	if code1 != 0 {
 		t.Fatalf("approve c0010 exited %d:\n%s", code1, appOut1)
 	}
-	if !strings.Contains(appOut1, "All approvals hold for R0010; running ./zn done R0010") {
+	if !strings.Contains(appOut1, "All approvals hold for R0010; running zn done R0010") {
 		t.Fatalf("expected auto-land banner in stdout:\n%s", appOut1)
 	}
 	if !strings.Contains(appOut1, "staged proof matches") {
@@ -663,7 +663,7 @@ func TestAC3_ApproveAutoLandAndFallbacks(t *testing.T) {
 	if codeBacklog != 0 {
 		t.Fatalf("backlog approve c0070 exited %d:\n%s", codeBacklog, appBacklog)
 	}
-	if strings.Contains(appBacklog, "running ./zn done") {
+	if strings.Contains(appBacklog, "running zn done") {
 		t.Fatalf("backlog approval must never invoke done:\n%s", appBacklog)
 	}
 	if !fx.originHas(t, ".trackers/z-nile/issues/c0070/approval.md") {
@@ -686,7 +686,7 @@ func TestAC3_ApproveAutoLandAndFallbacks(t *testing.T) {
 	if codeSynth != 0 {
 		t.Fatalf("synthetic active issue without raft doc must not crash approve (code=%d):\n%s", codeSynth, appSynth)
 	}
-	if strings.Contains(appSynth, "running ./zn done") {
+	if strings.Contains(appSynth, "running zn done") {
 		t.Fatalf("synthetic active issue without raft doc must not invoke done:\n%s", appSynth)
 	}
 }

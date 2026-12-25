@@ -31,7 +31,7 @@ func TestRunReadsTheCheckoutItIsTold(t *testing.T) {
 	}{
 		"a registered home's runner passes":       {call("lune run snake/tests/run", checkout), checkout, 0, ""},
 		"the same from another folder is refused": {call("lune run snake/tests/run", "/tmp"), checkout, 2, "Run it as `" + checkout + "/zn run"},
-		"without a checkout the home is unknown":  {call("lune run snake/tests/run", checkout), "", 2, "Run it as `./zn run"},
+		"without a checkout the home is unknown":  {call("lune run snake/tests/run", checkout), "", 2, "Run it as `zn run"},
 		"a call with no command passes":           {`{"tool_name":"Bash","tool_input":{}}`, checkout, 0, ""},
 		"an empty stdin passes":                   {"", checkout, 0, ""},
 		"a list passes":                           {"[1]", checkout, 0, ""},

@@ -128,7 +128,7 @@ func approvalOwed(reason, fallbackDoc string) Owed {
 	if m := approveCommand.FindStringSubmatch(reason); m != nil {
 		command = m[1]
 	} else if id := leadingTicket.FindString(reason); id != "" {
-		command = "./zn approve " + id
+		command = "zn approve " + id
 	}
 	return Owed{Command: command, Note: approveTail.ReplaceAllString(reason, "")}
 }
@@ -142,19 +142,19 @@ func reworkDraftDecision(i IssueFact, all []IssueFact) Decision {
 	rw := i.ReworkOpen
 	parts := []string{fmt.Sprintf("%s has open rework (%s).", i.ID, rw.Summary)}
 	if rw.NeedsIdea && !rw.IdeaRecaptured {
-		parts = append(parts, fmt.Sprintf(`Re-capture the idea first in a capture worktree (capture-%[1]s): run ./zn idea %[1]s --text "%[2]s" and land it with ./zn land -m "tracker: new %[1]s <title>".`, i.ID, strings.ReplaceAll(rw.OwnerNotes, `"`, "'")))
+		parts = append(parts, fmt.Sprintf(`Re-capture the idea first in a capture worktree (capture-%[1]s): run zn idea %[1]s --text "%[2]s" and land it with zn land -m "tracker: new %[1]s <title>".`, i.ID, strings.ReplaceAll(rw.OwnerNotes, `"`, "'")))
 	}
 	if i.Raft != "" {
-		parts = append(parts, fmt.Sprintf("Redesign %[1]s in guess mode (z-design) in a prep worktree: ./zn status %[1]s preparing, keep raft: %[2]s intact (do not unfold it), merge the prep pull request when green, then ask again.", i.ID, i.Raft))
+		parts = append(parts, fmt.Sprintf("Redesign %[1]s in guess mode (z-design) in a prep worktree: zn status %[1]s preparing, keep raft: %[2]s intact (do not unfold it), merge the prep pull request when green, then ask again.", i.ID, i.Raft))
 	} else {
-		parts = append(parts, fmt.Sprintf("Redesign %[1]s in guess mode (z-design) in a prep worktree: ./zn status %[1]s preparing, merge the prep pull request when green, then ask again.", i.ID))
+		parts = append(parts, fmt.Sprintf("Redesign %[1]s in guess mode (z-design) in a prep worktree: zn status %[1]s preparing, merge the prep pull request when green, then ask again.", i.ID))
 	}
 	if len(rw.MissingGuesses) > 0 {
 		from := ""
 		if rw.LayerHint != "" {
 			from = " from " + rw.LayerHint
 		}
-		parts = append(parts, fmt.Sprintf("Carry %s%s into guesses.md before ./zn status %s prepared.", strings.Join(rw.MissingGuesses, ", "), from, i.ID))
+		parts = append(parts, fmt.Sprintf("Carry %s%s into guesses.md before zn status %s prepared.", strings.Join(rw.MissingGuesses, ", "), from, i.ID))
 	}
 	if unmet := Unmet(i.Deps, all); len(unmet) > 0 {
 		parts = append(parts, notLanded(unmet))
@@ -292,11 +292,11 @@ func issueDecision(i IssueFact, action string, issues []IssueFact, rafts []RaftF
 		}
 		switch {
 		case base != "":
-			d.Why = fmt.Sprintf("%[1]s is prepared, in no raft, and depends on %[2]s, delivered by %[3]s, whose layers are finished. From the main checkout run ./zn ready %[1]s --on %[3]s: it makes the single raft for it in its claim commit, built on %[3]s. Then ask again.", i.ID, strings.Join(unmet, ", "), base)
+			d.Why = fmt.Sprintf("%[1]s is prepared, in no raft, and depends on %[2]s, delivered by %[3]s, whose layers are finished. From the main checkout run zn ready %[1]s --on %[3]s: it makes the single raft for it in its claim commit, built on %[3]s. Then ask again.", i.ID, strings.Join(unmet, ", "), base)
 		case i.Light:
-			d.Why = fmt.Sprintf("%[1]s is prepared, easy and in no raft, so it takes the light path (one pull request, no rafting step: the final review is its one review, as for every raft). From the main checkout run ./zn ready %[1]s: it makes the single raft for it in its claim commit. Then ask again.", i.ID)
+			d.Why = fmt.Sprintf("%[1]s is prepared, easy and in no raft, so it takes the light path (one pull request, no rafting step: the final review is its one review, as for every raft). From the main checkout run zn ready %[1]s: it makes the single raft for it in its claim commit. Then ask again.", i.ID)
 		default:
-			d.Why = fmt.Sprintf("%[1]s is prepared and in no raft: it is delivered alone, on its own branch and pull request, with no rafting step. From the main checkout run ./zn ready %[1]s: it makes the single raft for it in its claim commit. Then ask again.", i.ID)
+			d.Why = fmt.Sprintf("%[1]s is prepared and in no raft: it is delivered alone, on its own branch and pull request, with no rafting step. From the main checkout run zn ready %[1]s: it makes the single raft for it in its claim commit. Then ask again.", i.ID)
 		}
 	case "fix":
 		why := i.ReadyWhy
@@ -305,7 +305,7 @@ func issueDecision(i IssueFact, action string, issues []IssueFact, rafts []RaftF
 		}
 		d.Why = fmt.Sprintf("ready refuses %s: %s. Repair it in guess mode (z-design), merge the pull request when it is green, then ask again.", i.ID, why)
 	default:
-		d.Why = fmt.Sprintf("Design %[1]s in guess mode (z-design): ./zn status %[1]s preparing in a prep worktree, record every open choice with ./zn guess, merge the prep pull request when it is green, then ask again.%[2]s", i.ID, tail)
+		d.Why = fmt.Sprintf("Design %[1]s in guess mode (z-design): zn status %[1]s preparing in a prep worktree, record every open choice with zn guess, merge the prep pull request when it is green, then ask again.%[2]s", i.ID, tail)
 	}
 	return d
 }
@@ -507,7 +507,7 @@ func evalClusterCandidate(i IssueFact, all []IssueFact, rafts []RaftFact, tier i
 		return Decision{
 			Ticket: g.Members[0],
 			Action: "rafting",
-			Why:    fmt.Sprintf("Cluster [%s] is prepared and coupled with %s: fold it into %s (./zn fold %s %s), then ask again.", joined, g.FoldRaftID, g.FoldRaftID, g.FoldRaftID, joined),
+			Why:    fmt.Sprintf("Cluster [%s] is prepared and coupled with %s: fold it into %s (zn fold %s %s), then ask again.", joined, g.FoldRaftID, g.FoldRaftID, g.FoldRaftID, joined),
 		}, true, ""
 	}
 	proj := ""
@@ -520,7 +520,7 @@ func evalClusterCandidate(i IssueFact, all []IssueFact, rafts []RaftFact, tier i
 	return Decision{
 		Ticket: g.Members[0],
 		Action: "rafting",
-		Why:    fmt.Sprintf("Cluster [%s] is prepared (%s): create one raft with ./zn new raft %s coupled-%s %s --project %s, then ask again.", joined, g.Reason, g.Type, g.Members[0], joined, proj),
+		Why:    fmt.Sprintf("Cluster [%s] is prepared (%s): create one raft with zn new raft %s coupled-%s %s --project %s, then ask again.", joined, g.Reason, g.Type, g.Members[0], joined, proj),
 	}, true, ""
 }
 

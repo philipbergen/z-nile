@@ -432,7 +432,7 @@ func PlanFanout(in Input, opts FanoutOpts) FanoutPlan {
 					Kind:     "raft",
 					Activity: activity,
 					Level:    level,
-					Argv:     []string{"./zn", "dispatch", r.ID},
+					Argv:     []string{"zn", "dispatch", r.ID},
 					Why:      cmp.Or(d.Why, "ready raft") + " (serialized: unknown Touched modules)",
 				},
 			})
@@ -473,7 +473,7 @@ func PlanFanout(in Input, opts FanoutOpts) FanoutPlan {
 			Kind:     "raft",
 			Activity: activity,
 			Level:    level,
-			Argv:     []string{"./zn", "dispatch", r.ID},
+			Argv:     []string{"zn", "dispatch", r.ID},
 			Paths:    paths,
 			Why:      cmp.Or(d.Why, "ready raft"),
 		})
@@ -515,9 +515,9 @@ func PlanFanout(in Input, opts FanoutOpts) FanoutPlan {
 			case i.GroupedBy != "":
 				addSkip(i.ID, fmt.Sprintf("is being grouped by %s (z-raft)", i.GroupedBy))
 			case i.ReadyWhy != "":
-				addSkip(i.ID, fmt.Sprintf("prepared without raft (%s); run ./zn ready %s or group via z-raft", i.ReadyWhy, i.ID))
+				addSkip(i.ID, fmt.Sprintf("prepared without raft (%s); run zn ready %s or group via z-raft", i.ReadyWhy, i.ID))
 			default:
-				addSkip(i.ID, fmt.Sprintf("prepared without raft; run ./zn ready %s or group via z-raft", i.ID))
+				addSkip(i.ID, fmt.Sprintf("prepared without raft; run zn ready %s or group via z-raft", i.ID))
 			}
 			continue
 		}
@@ -547,7 +547,7 @@ func PlanFanout(in Input, opts FanoutOpts) FanoutPlan {
 			continue
 		}
 		if i.ReworkOpen != nil && needsCapture(i.ReworkOpen) {
-			addSkip(i.ID, fmt.Sprintf(`open idea rework requires recapture: run ./zn idea %[1]s --text "..." and ./zn land -m "tracker: new %[1]s <title>"`, i.ID))
+			addSkip(i.ID, fmt.Sprintf(`open idea rework requires recapture: run zn idea %[1]s --text "..." and zn land -m "tracker: new %[1]s <title>"`, i.ID))
 			continue
 		}
 		var kind, activity, why string
@@ -556,12 +556,12 @@ func PlanFanout(in Input, opts FanoutOpts) FanoutPlan {
 		case isUnchallengedIdea(*i):
 			kind = "idea"
 			activity = "idea"
-			argv = []string{"./zn", "idea", i.ID}
-			why = "unchallenged idea ready for ./zn idea"
+			argv = []string{"zn", "idea", i.ID}
+			why = "unchallenged idea ready for zn idea"
 		case (i.Status == "new" && i.DraftBlock == "") || (i.Status == "preparing" && i.Mine && Free(i.ID, &in)):
 			kind = "design"
 			activity = "design"
-			argv = []string{"./zn", "dispatch", "z-design", i.ID}
+			argv = []string{"zn", "dispatch", "z-design", i.ID}
 			if i.Status == "preparing" {
 				why = "resuming design in prep worktree"
 			} else {

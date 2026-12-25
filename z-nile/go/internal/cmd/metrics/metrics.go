@@ -944,7 +944,7 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 	if mainRoot, merr := cli.MainRoot(ctx, e.RepoRoot, e.Environ); merr == nil && mainRoot != "" {
 		unrecorded := spendutil.PendingReport(spendutil.DispatchHomeAt(mainRoot), "")
 		if len(unrecorded) > 0 {
-			fmt.Fprintln(e.Stdout, "\nUnrecorded dispatcher spend (this machine only, not yet on a ledger and in no total above; `./zn dispatch status <id>` says what becomes of each).")
+			fmt.Fprintln(e.Stdout, "\nUnrecorded dispatcher spend (this machine only, not yet on a ledger and in no total above; `zn dispatch status <id>` says what becomes of each).")
 			for _, line := range unrecorded {
 				fmt.Fprintf(e.Stdout, "  %s\n", line)
 			}

@@ -169,7 +169,7 @@ func report(ctx context.Context, e guardutil.Env, bin string, l mergetrain.Line,
 // the train (D5).
 func landOnTrain(ctx context.Context, e guardutil.Env, bin string, ask trainAsk, h trainHooks) trainOutcome {
 	if bin == "" {
-		return trainOutcome{kind: trainUnavailable, why: "no live binary (ZN_LIVE_BIN, or the main checkout's znlive that ./zn live build makes)"}
+		return trainOutcome{kind: trainUnavailable, why: "no live binary (ZN_LIVE_BIN, or the main checkout's znlive that zn live build makes)"}
 	}
 	s, err := startEnqueue(ctx, e, bin, []string{"--repo-root", ask.Root, "--raft", ask.Raft, "--bind", h.bind(),
 		"--tip", ask.Tip, "--fork-base", ask.ForkBase})

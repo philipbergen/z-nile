@@ -24,7 +24,7 @@ import (
 const TemplatesDir = "z-nile/templates"
 
 // UsageText is the full tracker CLI usage banner matching z-nile/engine/main.luau:USAGE.
-const UsageText = `usage: ./zn <command> ...
+const UsageText = `usage: zn <command> ...
   new issue <f|d|c> <slug> [--raft R0010] [--desc "<line>"] [--fixes <ids>] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]
                                                 create an issue (emergent if the raft is active) in the project
                                                 whose folder you are in, or --project (refused elsewhere)
@@ -52,12 +52,12 @@ const UsageText = `usage: ./zn <command> ...
                                                 (the bounded runner, z-nile/lib/bounded.pl; started before this engine)
   reap [--dry-run] [--min-age S] [--root DIR]... [--under PID | --session-end] [--conversation ID] [--log FILE] [--quiet] [--auto]
                                                 stop this user's leaked tool processes: orphans, commands past their
-                                                ./zn run deadline, and (at a session end) the session's own
-  find <id>                                     print the item's current directory (from where ./zn was run)
+                                                zn run deadline, and (at a session end) the session's own
+  find <id>                                     print the item's current directory (from where zn was run)
   list [backlog|active|done|closed] [<tributary>] [--project <name>]
                                                 list items: of --project, of the project whose folder you are
                                                 in, or of every project at the checkout's root
-  members <R-id>                                print directories of every issue in the raft (from where ./zn was run)
+  members <R-id>                                print directories of every issue in the raft (from where zn was run)
   busy [<path>...]                              list what holds <path>s (default: every project root and promoted-spec
                                                 folder): rafts active on origin/main, branches and worktrees that
                                                 change them; exits 1 when anything does (read-only)

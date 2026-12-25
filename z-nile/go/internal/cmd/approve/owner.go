@@ -49,7 +49,7 @@ func refuseAgentNoTTY(what, hint string, env []string) error {
 		return ownerErr(3, "%sapprove is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.", lead, hint)
 	}
 	if session := cli.EnvLookup(env, "ZN_APPROVE_SESSION"); session != "" {
-		return ownerErr(3, "%sapprove is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.", lead, session)
+		return ownerErr(3, "%sapprove is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with zn approve --ruling, then ask the person to run zn approve --apply %s in a terminal.", lead, session)
 	}
 	if marker := agentenv.FirstSet(func(k string) string { return cli.EnvLookup(env, k) }, agentenv.Markers); marker != "" {
 		return ownerErr(3, "%sapprove is refused inside an agent session (%s is set): only the person records an approval, in their own terminal.", lead, marker)
@@ -245,7 +245,7 @@ func (c *command) ownerApply(args []string) (int, error) {
 	if runID != "" && !ValidRun(runID) {
 		return 0, ownerErr(2, "invalid --run %q", runID)
 	}
-	if err := refuseAgentNoTTY(id, "./zn approve "+id, c.env.Environ); err != nil {
+	if err := refuseAgentNoTTY(id, "zn approve "+id, c.env.Environ); err != nil {
 		return 0, err
 	}
 
@@ -432,7 +432,7 @@ func (c *command) ownerAnswer(args []string) (int, error) {
 	if source != "" && source != "dispatch" && source != "tracker" {
 		return 0, ownerErr(2, "invalid --source %q (want empty, dispatch, or tracker)", source)
 	}
-	if err := refuseAgentNoTTY(id, "./zn approve "+id, c.env.Environ); err != nil {
+	if err := refuseAgentNoTTY(id, "zn approve "+id, c.env.Environ); err != nil {
 		return 0, err
 	}
 
@@ -535,7 +535,7 @@ func (c *command) ownerAnswer(args []string) (int, error) {
 			return 0, ownerErr(3, "%s: write %s: %s", id, target.path, err)
 		}
 		if !questions.IsUnanswered(nextText) {
-			nextHint = fmt.Sprintf("run ./zn dispatch retry %s", id)
+			nextHint = fmt.Sprintf("run zn dispatch retry %s", id)
 		}
 	} else {
 		if err := stateutil.RefuseStale(c.ctx, c.env.RepoRoot, c.env.Environ, true); err != nil {

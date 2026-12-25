@@ -199,7 +199,7 @@ type approvalsView struct {
 	Facts *facts `json:"facts"`
 }
 
-const absentWhy = "No approval facts have been written yet. Run ./zn approve --queue in a terminal; this page updates by itself."
+const absentWhy = "No approval facts have been written yet. Run zn approve --queue in a terminal; this page updates by itself."
 
 func unreadable(why string) approvalsView { return approvalsView{State: "unreadable", Why: why} }
 
@@ -213,36 +213,36 @@ func (h *Handler) readFacts() (approvalsView, string) {
 	}
 	f, err := os.OpenFile(h.FactsPath, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return unreadable("the approval facts file cannot be opened (a link or no permission); run ./zn approve --queue again"), ""
+		return unreadable("the approval facts file cannot be opened (a link or no permission); run zn approve --queue again"), ""
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil || !st.Mode().IsRegular() {
-		return unreadable("the approval facts are not a regular file; run ./zn approve --queue again"), ""
+		return unreadable("the approval facts are not a regular file; run zn approve --queue again"), ""
 	}
 	if st.Size() > maxFacts {
-		return unreadable(fmt.Sprintf("the approval facts are over %d MiB; run ./zn approve --queue again", maxFacts>>20)), ""
+		return unreadable(fmt.Sprintf("the approval facts are over %d MiB; run zn approve --queue again", maxFacts>>20)), ""
 	}
 	b, err := io.ReadAll(io.LimitReader(f, maxFacts+1))
 	if err != nil || len(b) > maxFacts {
-		return unreadable("the approval facts cannot be read; run ./zn approve --queue again"), ""
+		return unreadable("the approval facts cannot be read; run zn approve --queue again"), ""
 	}
 	var raw struct {
 		Version int              `json:"version"`
 		Themes  *json.RawMessage `json:"themes"`
 	}
 	if err := json.Unmarshal(b, &raw); err != nil {
-		return unreadable("the approval facts are not valid JSON; run ./zn approve --queue again"), ""
+		return unreadable("the approval facts are not valid JSON; run zn approve --queue again"), ""
 	}
 	if raw.Version != 1 && raw.Version != 2 {
-		return unreadable(fmt.Sprintf("the approval facts are version %d and this daemon reads versions 1 and 2; update ./zn (and restart this daemon) and run ./zn approve --queue again", raw.Version)), ""
+		return unreadable(fmt.Sprintf("the approval facts are version %d and this daemon reads versions 1 and 2; update zn (and restart this daemon) and run zn approve --queue again", raw.Version)), ""
 	}
 	if raw.Themes == nil {
-		return unreadable("the approval facts have no themes list; run ./zn approve --queue again"), ""
+		return unreadable("the approval facts have no themes list; run zn approve --queue again"), ""
 	}
 	var fs facts
 	if err := json.Unmarshal(b, &fs); err != nil {
-		return unreadable("the approval facts have an unexpected shape; run ./zn approve --queue again"), ""
+		return unreadable("the approval facts have an unexpected shape; run zn approve --queue again"), ""
 	}
 	return approvalsView{State: "ok", Facts: &fs}, tagOf(b)
 }

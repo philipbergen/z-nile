@@ -24,7 +24,7 @@ func CPULimitStringOK(raw string, floor uint64) bool {
 
 // CPULimitRefusal is the line the kick prints when it does not start a net.
 func CPULimitRefusal(hardText string, floor uint64) string {
-	return fmt.Sprintf("watch-net: not started: this command runs under a CPU limit of %s s per process, the net needs %d s: run ./zn watch-kick from a shell without a short ./zn run around it", hardText, floor)
+	return fmt.Sprintf("watch-net: not started: this command runs under a CPU limit of %s s per process, the net needs %d s: run zn watch-kick from a shell without a short zn run around it", hardText, floor)
 }
 
 // ReadHardCPULimit is this process's hard CPU limit and its text as `ulimit -Ht` prints it. A limit that cannot be read

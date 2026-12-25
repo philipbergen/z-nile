@@ -471,7 +471,7 @@ func ProvenanceSettle(common string, hasCommon bool, ours string, hasOurs bool, 
 		return "remove", "", ""
 	}
 	if !hasOurs || !hasTheirs {
-		return "", "", "one side changed the record and the other has none under this id (an id changed: after a compaction run ./zn remap, after a renumber merge by hand)"
+		return "", "", "one side changed the record and the other has none under this id (an id changed: after a compaction run zn remap, after a renumber merge by hand)"
 	}
 	shared, hasShared := common, hasCommon
 	if replay {
@@ -489,7 +489,7 @@ func ProvenanceCompactionProblem(baseMap, oursMap, theirsMap string, oursChanged
 	oursCompacted := oursMap != baseMap
 	theirsCompacted := theirsMap != baseMap
 	if (oursCompacted && theirsChanged) || (theirsCompacted && oursChanged) {
-		return "the merge crosses a compaction (a side numbers items differently from the merge base) and a record changed on the other side: run ./zn remap (on the compaction's own branch, compact again on the current origin/main)"
+		return "the merge crosses a compaction (a side numbers items differently from the merge base) and a record changed on the other side: run zn remap (on the compaction's own branch, compact again on the current origin/main)"
 	}
 	return ""
 }

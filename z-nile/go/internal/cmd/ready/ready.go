@@ -67,7 +67,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 		return stateutil.CLIFail("--optimistic requires --on <R-id>")
 	}
 	if onID != "" && dispatched {
-		return stateutil.CLIFail("--on is not for ./zn dispatch")
+		return stateutil.CLIFail("--on is not for zn dispatch")
 	}
 	if onID != "" && !store.IsRaftID(onID) {
 		return stateutil.CLIFail("usage: ready <R-id|issue-id> [--on <R-id>]")
@@ -387,7 +387,7 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			return plErr
 		}
 		if failedLight != "" {
-			return stateutil.CLIFailf("readied on origin/main, but pulling the main checkout failed: %s; run ./zn ready again on the raft it made (it regenerates the prompt)", failedLight)
+			return stateutil.CLIFailf("readied on origin/main, but pulling the main checkout failed: %s; run zn ready again on the raft it made (it regenerates the prompt)", failedLight)
 		}
 		tracker, err = store.OpenTracker(e.RepoRoot)
 		if err != nil {

@@ -204,7 +204,7 @@ return t.spec("d0331 done lands on a main that moves", function(it)
 			t.expect(
 				has(
 					r.stderr,
-					"main gained commits during each of 9 attempts (rolled back): run ./zn done R0020 again"
+					"main gained commits during each of 9 attempts (rolled back): run zn done R0020 again"
 				)
 			).toBe(true)
 			t.expect(has(r.stderr, "restack")).toBe(false)
@@ -246,14 +246,13 @@ return t.spec("d0331 done lands on a main that moves", function(it)
 				has(red.stderr, "the affected gate fails on the done tree (rolled back); fix and retry done")
 			)
 				.toBe(true)
-			t.expect(has(red.stderr, "./zn restack R0030")).toBe(true)
+			t.expect(has(red.stderr, "zn restack R0030")).toBe(true)
 			t.expect(gateRuns()).toBe(1)
 			t.expect(git(wt, { "rev-parse", "HEAD" })).toBe(top)
 			trackerfix.elsewhere(f, { ["pickman/src/clash.luau"] = "main\n" }, "elsewhere: the same file")
 			local clash = done(wt, "R0030", 0, 0)
 			t.expect(clash.ok).toBe(false)
-			t.expect(has(clash.stderr, "R0030/1/c0030 does not merge onto main: ./zn restack R0030"))
-				.toBe(true)
+			t.expect(has(clash.stderr, "R0030/1/c0030 does not merge onto main: zn restack R0030")).toBe(true)
 			t.expect(gateRuns()).toBe(0)
 			t.expect(git(wt, { "branch", "--show-current" })).toBe("R0030/1/c0030")
 			t.expect(git(wt, { "rev-parse", "HEAD" })).toBe(top)

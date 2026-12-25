@@ -84,10 +84,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		return stateutil.CLIFailf("unknown status %s (new, preparing, prepared, active, done)", to)
 	}
 	if to == "closed" {
-		return stateutil.CLIFailf(`only ./zn close closes an issue: ./zn close %s --reason "<why>"`, id)
+		return stateutil.CLIFailf(`only zn close closes an issue: zn close %s --reason "<why>"`, id)
 	}
 	if to == "active" {
-		return stateutil.CLIFail("only ./zn start or ./zn ready claims active: it checks the tree, the designs and the dependencies first")
+		return stateutil.CLIFail("only zn start or zn ready claims active: it checks the tree, the designs and the dependencies first")
 	}
 	if to == "prepared" && cli.EnvLookup(e.Environ, "ZN_FRONT_DOOR") == "1" {
 		return stateutil.CLIFailf("status %s prepared: not yet available in a host repository (it edits tracked files in zn's worktree, and the tracker merge that would carry them is not built yet)", id)
@@ -511,7 +511,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				if raftID == "" {
 					raftID = "<R-id>"
 				}
-				return nil, fmt.Errorf("%s is readied (in active/): use ./zn stop %s", t, raftID)
+				return nil, fmt.Errorf("%s is readied (in active/): use zn stop %s", t, raftID)
 			}
 			tBlob := blobs[tp]
 			cur, tStamp, overlaid := stateutil.EffectiveStatusOverlayFor(tf, string(tWhere), tBlob, curBus, t)
@@ -545,7 +545,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			}
 
 			if t == id && !store.IsRaftID(id) && to == "preparing" && tf["raft"] != "" && !(rwState != nil && rwState.Open) {
-				return nil, fmt.Errorf("%s is in %s on origin/main: z-raft takes it out first (./zn unfold %s %s), then z-design claims it", id, tf["raft"], tf["raft"], id)
+				return nil, fmt.Errorf("%s is in %s on origin/main: z-raft takes it out first (zn unfold %s %s), then z-design claims it", id, tf["raft"], tf["raft"], id)
 			}
 
 			if t != id {
@@ -587,12 +587,12 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 					continue
 				}
 				if carried && cur == "preparing" && tStamp != idStamp && !(tStamp != "" && tStamp == stateutil.RememberedClaim(e.RepoRoot, t)) {
-					return nil, fmt.Errorf("%s is claimed by another terminal (%s): drop it from %s or release (if it is this checkout's own claim and its claim file was cleared: ./zn status %s new, then claim it again)", t, tStamp, id, t)
+					return nil, fmt.Errorf("%s is claimed by another terminal (%s): drop it from %s or release (if it is this checkout's own claim and its claim file was cleared: zn status %s new, then claim it again)", t, tStamp, id, t)
 				}
 			}
 
 			if carried && t != id && cur != "preparing" {
-				return nil, fmt.Errorf("%s is %s on origin/main: claim it first with ./zn status %s preparing", t, cur, t)
+				return nil, fmt.Errorf("%s is %s on origin/main: claim it first with zn status %s preparing", t, cur, t)
 			}
 
 			if carried {
@@ -649,7 +649,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 					if maxIdea, hasIdea := stateutil.MaxIdeaN(rwEntries); hasIdea {
 						recap, _, _ := stateutil.IdeaRecaptured(ctx, e.RepoRoot, e.Environ, t, rwEntries, tf["design"] == "ready", rwOriginHash, rwOriginHash != "", "origin/main")
 						if !recap {
-							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run ./zn idea %s --text "..." and ./zn land -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
+							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run zn idea %s --text "..." and zn land -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
 						}
 						ideaRev, hasIdeaRev, _ := readOrigin(tDir + "/idea-review-001.md")
 						if ideaWhy := stateutil.IdeaDesignRefusal(tt, ideaRev, hasIdeaRev, t); ideaWhy != "" {
@@ -683,7 +683,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 					if maxIdea, hasIdea := stateutil.MaxIdeaN(rwEntries); hasIdea {
 						recap, _, _ := stateutil.IdeaRecaptured(ctx, e.RepoRoot, e.Environ, t, rwEntries, tf["design"] == "ready", rwOriginHash, rwOriginHash != "", "origin/main")
 						if !recap {
-							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run ./zn idea %s --text "..." and ./zn land -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
+							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run zn idea %s --text "..." and zn land -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
 						}
 					}
 				}
@@ -740,7 +740,7 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				return nil, fmt.Errorf("%s: %s", raftItem.Doc, problem)
 			}
 			if redesigned := stateutil.Regrouped(gmap, originHashes); len(redesigned) > 0 {
-				return nil, fmt.Errorf("%s: changed on origin/main since %s grouped it: drop it (./zn unfold %s <id>), then fold it again and rerun the coherence review", strings.Join(redesigned, ", "), id, id)
+				return nil, fmt.Errorf("%s: changed on origin/main since %s grouped it: drop it (zn unfold %s <id>), then fold it again and rerun the coherence review", strings.Join(redesigned, ", "), id, id)
 			}
 			for _, t := range groupedHere {
 				if gmap[t] == "" {

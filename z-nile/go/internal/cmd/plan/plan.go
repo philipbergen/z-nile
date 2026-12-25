@@ -23,12 +23,12 @@ import (
 	"znile/internal/tributaryplan"
 )
 
-const usage = `usage: ./zn plan show <tributary> [--project <name>] [--json]
-       ./zn plan set <tributary> [<id>...] [--project <name>] [--local]
-       ./zn plan add <tributary> <id> [--before <other> | --after <other>] [--project <name>] [--local]
-       ./zn plan remove <tributary> <id> [--project <name>] [--local]
-       ./zn plan move <tributary> <id> --before <other> | --after <other> | --top | --bottom [--project <name>] [--local]
-       ./zn plan check [<tributary>] [--project <name>]`
+const usage = `usage: zn plan show <tributary> [--project <name>] [--json]
+       zn plan set <tributary> [<id>...] [--project <name>] [--local]
+       zn plan add <tributary> <id> [--before <other> | --after <other>] [--project <name>] [--local]
+       zn plan remove <tributary> <id> [--project <name>] [--local]
+       zn plan move <tributary> <id> --before <other> | --after <other> | --top | --bottom [--project <name>] [--local]
+       zn plan check [<tributary>] [--project <name>]`
 
 // Run executes `./zn plan`.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {

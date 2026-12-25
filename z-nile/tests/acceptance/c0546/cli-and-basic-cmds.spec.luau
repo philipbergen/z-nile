@@ -312,7 +312,7 @@ func TestC0546BasicQueryCommands(t *testing.T) {
 		t := strings.TrimSpace(s)
 		return strings.HasPrefix(t, "skip c0010: ") &&
 			!strings.Contains(t, "\n") &&
-			strings.Contains(t, "./zn ready c0010") &&
+			strings.Contains(t, "zn ready c0010") &&
 			!strings.Contains(t, "new raft") &&
 			!strings.Contains(t, "fold ")
 	}

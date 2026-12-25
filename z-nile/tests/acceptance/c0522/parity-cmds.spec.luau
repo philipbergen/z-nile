@@ -302,7 +302,7 @@ return t.spec("c0522 AC5: both-form parity for all 9 Wave B state commands", fun
 
 			local stActive = runZn(wt, { "status", "c0010", "active" })
 			t.expect(stActive.code).toBe(1)
-			t.expect(has(stActive.stderr, "only ./zn start or ./zn ready claims active")).toBe(true)
+			t.expect(has(stActive.stderr, "only zn start or zn ready claims active")).toBe(true)
 
 			-- close published, dependent refusal, carry
 			local clBlocked = runZn(wt, { "close", "c0013", "--reason", "not needed" })

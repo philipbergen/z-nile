@@ -459,7 +459,7 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 			t.expect(has(wn12, "draft")).toBe(true)
 			t.expect(has(wn12, "rethink the user goal")).toBe(true)
 			t.expect(has(wn12, "tighten spec")).toBe(true)
-			t.expect(has(wn12, "./zn idea c0012 --text")).toBe(true)
+			t.expect(has(wn12, "zn idea c0012 --text")).toBe(true)
 
 			-- status preparing is refused while W1 (idea) has not been re-captured on origin/main
 			local wtPrep12 = string.gsub(

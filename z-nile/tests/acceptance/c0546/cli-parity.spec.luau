@@ -563,12 +563,12 @@ return t.spec("c0546 AC4: Wave A2 query commands both-form CLI parity", function
 
 			r = runZn(wtRepo, { "prompt", "c0010" })
 			t.expect(r.code).toBe(1)
-			t.expect(trim(r.stderr)).toBe("prompt takes a raft id (an issue's raft: ./zn find <id>)")
+			t.expect(trim(r.stderr)).toBe("prompt takes a raft id (an issue's raft: zn find <id>)")
 
 			r = runZn(wtRepo, { "prompt", "R0012" })
 			t.expect(r.code).toBe(1)
 			t.expect(trim(r.stderr))
-				.toBe("R0012 is not readied: run /z-ready R0012 (./zn ready R0012) in the main checkout")
+				.toBe("R0012 is not readied: run /z-ready R0012 (zn ready R0012) in the main checkout")
 
 			-- 7. raft-plan (lists c0010, --apply refused in main checkout & allowed in wt, extra arg refused)
 			-- c0716 override: accept either legacy f0464 skip wording or f0715 standalone skip wording
@@ -576,7 +576,7 @@ return t.spec("c0546 AC4: Wave A2 query commands both-form CLI parity", function
 				local v = trim(s)
 				return string.sub(v, 1, 12) == "skip c0010: "
 					and not has(v, "\n")
-					and has(v, "./zn ready c0010")
+					and has(v, "zn ready c0010")
 					and not has(v, "new raft")
 					and not has(v, "fold ")
 			end

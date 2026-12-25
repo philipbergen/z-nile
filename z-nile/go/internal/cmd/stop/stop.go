@@ -85,7 +85,7 @@ func stopIssue(ctx context.Context, e guardutil.Env, id string) error {
 		}
 	}
 	if audit.RaftHolds(fm, raftDir, raftStatus) {
-		return stateutil.CLIFailf("%s is held by its raft %s: use ./zn stop %s", id, raftID, raftID)
+		return stateutil.CLIFailf("%s is held by its raft %s: use zn stop %s", id, raftID, raftID)
 	}
 	stillActive := func(item, now string) string {
 		if now == "active" {

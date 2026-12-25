@@ -6,7 +6,7 @@ $ zn watch-kick
 exit 1
 --- stdout
 --- stderr
-watch-net: not started: this command runs under a CPU limit of <N> s per process, the net needs <N> s: run ./zn watch-kick from a shell without a short ./zn run around it
+watch-net: not started: this command runs under a CPU limit of <N> s per process, the net needs <N> s: run zn watch-kick from a shell without a short zn run around it
 $ zn watch-kick
 exit 1
 --- stdout

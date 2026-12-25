@@ -2,7 +2,7 @@ $ zn remap
 exit 1
 --- stdout
 --- stderr
-remap must run inside a worktree: cd "$(./zn worktree <target>)"
+remap must run inside a worktree: cd "$(zn worktree <target>)"
 $ zn remap  (in .worktree/job)
 exit 1
 --- stdout

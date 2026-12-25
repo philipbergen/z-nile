@@ -47,7 +47,7 @@ Notes:
 Environment:
   ZN_EVAL_WORK_ROOT  override the trial work root (default: $HOME/.cache/zn/eval-work/)
 
-Advice: run evals in a worktree nothing else edits (./zn worktree) so another session's
+Advice: run evals in a worktree nothing else edits (zn worktree) so another session's
 changes cannot trip the repository guard.
 `
 

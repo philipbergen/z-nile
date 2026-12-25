@@ -139,7 +139,7 @@ func (d *dispatcher) brokerPush(sha string) (bool, string) {
 		return false, "the dispatcher pushes only tracker state to main, commit by commit (squash it and ask again): " + why
 	}
 	if why := d.readiedIn(fresh, sha); why != "" {
-		return false, why + ": only a staged landing makes an item ready (./zn land --prep or --raft, which asks the broker with its kind)"
+		return false, why + ": only a staged landing makes an item ready (zn land --prep or --raft, which asks the broker with its kind)"
 	}
 	if _, said, ok := d.gitRaw(d.main, "push", "-q", origin.push, sha+":refs/heads/main"); !ok {
 		return false, strings.TrimRight(said, " \t\r\n")

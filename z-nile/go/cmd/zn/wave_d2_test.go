@@ -10,7 +10,7 @@ var (
 func TestWaveD2(t *testing.T) {
 	t.Parallel()
 	checkNative(t, setupWaveCRepo(t), []portedCall{
-		{[]string{"dispatch"}, 1, "usage: ./zn dispatch <id>"},
+		{[]string{"dispatch"}, 1, "usage: zn dispatch <id>"},
 		{[]string{"dispatch", "vet"}, 1, "dispatch vet is gone"},
 		{[]string{"local-limit", "--nope"}, 2, "unknown argument: --nope"},
 		{[]string{"watch-trace", "--nope"}, 2, "unknown argument: --nope"},
