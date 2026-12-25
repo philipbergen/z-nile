@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
+	"znile/internal/store"
 )
 
 // F3 (final-review-001): each guard finish runs before it squashes has a case only it refuses, with its own message
@@ -178,4 +180,56 @@ func TestFinishRunsGoGuardAndFailsOnViolation(t *testing.T) {
 	refusedWith(t, root, preflightEnv, "c0001", func(s string) bool {
 		return strings.Contains(s, "preflight scanning-loops: failed")
 	}, "preflight scanning-loops: failed")
+}
+
+// TestFinishAllowsBuildGuessAdaptationDrift verifies finish allows a pre-code-approved layer with
+// --step build guess drift and unchanged Overrides:, while still refusing design/check.sh/Overrides: drift.
+func TestFinishAllowsBuildGuessAdaptationDrift(t *testing.T) {
+	t.Parallel()
+	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 0\n")
+	originDir := filepath.Join(t.TempDir(), "origin.git")
+	gitRun(t, filepath.Dir(originDir), "init", "-q", "--bare", "-b", "main", originDir)
+	gitRun(t, root, "remote", "add", "origin", originDir)
+
+	docRel := ".trackers/pickman/issues/active/c0001/c0001.md"
+	baseDoc := "---\nid: c0001\nslug: sample\nstatus: active\nraft: R0001\ntitle: sample layer\n---\n# c0001\n\n## Problem\n- p\n\n## Solution\n- s\n\n## Design\n- d\n\n## Regression guard\nOverrides: none\n\n## Acceptance criteria\n- AC1: ok\n\n## Test plan\n- t\n"
+	gitRun(t, root, "switch", "-q", "main")
+	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(docRel)), []byte(baseDoc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, root, "add", "-A")
+	gitRun(t, root, "commit", "-q", "-m", "update doc")
+	tr, err := store.OpenTracker(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it, err := tr.Get("c0001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts, _, err := query.CollectContract(root, tr.Registry, *it)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ph := query.PartHashes(parts)
+	row := "2026-12-01T00:00:00Z\tPat\t" + query.HashContract(parts) + "\tdesign=" + ph["design"] + ";check.sh=" + ph["check.sh"] + "\n"
+	commitFile(t, root, ".trackers/pickman/issues/active/c0001/approval.md", "# approval\nwhen\twho\thash\tparts\n"+row, "c0001: main approval")
+	gitRun(t, root, "push", "-q", "-u", "origin", "main")
+
+	gitRun(t, root, "switch", "-q", "R0001/1/c0001")
+	gitRun(t, root, "rebase", "-q", "main")
+	commitFile(t, root, ".trackers/pickman/issues/active/c0001/guesses.md", "# guesses\n- G1 (build, 2026-12-24): acceptance/a_test.go quirk Chose: minimal Why: env\n", "c0001: build guess")
+
+	// Allowed: only guesses changed (with --step build guess) and Overrides: unchanged.
+	code, out, errOut := finishOn(t, root, env, "c0001")
+	if code != 0 || !strings.Contains(out, "will wait for ./zn approve c0001 before it lands") {
+		t.Fatalf("expected finish to allow build-guess adaptation drift, got code=%d\nstdout=%s\nstderr=%s", code, out, errOut)
+	}
+
+	// Refused: Overrides: changed alongside build guess.
+	changedDoc := strings.Replace(baseDoc, "Overrides: none", "Overrides: `tests/acceptance/c0001/a.spec.luau`", 1)
+	commitFile(t, root, docRel, changedDoc, "c0001: change Overrides")
+	refusedWith(t, root, env, "c0001", func(s string) bool {
+		return strings.Contains(s, "c0001's contract changed since approval")
+	}, "c0001's contract changed since approval")
 }

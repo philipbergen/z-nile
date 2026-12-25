@@ -24,22 +24,23 @@ const originMain = "origin/main"
 
 // Copy is one copy of an issue: a worktree's checkout, or a commit (origin/main, a merge base).
 type Copy struct {
-	Ready         bool   // design: ready
-	Slug          string // "" when the document has none
-	State         string // the last approval row against this copy's contract: "none" | "changed" | "holds" | "bad"
-	Hash          string // the contract's hash, when HasHash
-	HasHash       bool   // false when the contract cannot be built
-	Active        bool   // the copy is in its root's issues/active/
-	Raft          string
-	Guesses       int
-	HasGuesses    bool
-	Changed       []string          // the contract parts that differ from the last approval row
-	PartHashes    map[string]string // the hash of each contract part
-	Risk          string
-	ApprovalWhen  string // the time of the newest approval row
-	Reworked      bool   // a rework is open or newer than the approval, so that approving again records on the same hash
-	ProvText      string // raw provenance.md text when present
-	NeedsPostCode bool   // true when collapsed mode is both on a built active layer without a newest stage=post-code row
+	Ready             bool   // design: ready
+	Slug              string // "" when the document has none
+	State             string // the last approval row against this copy's contract: "none" | "changed" | "holds" | "bad"
+	Hash              string // the contract's hash, when HasHash
+	HasHash           bool   // false when the contract cannot be built
+	Active            bool   // the copy is in its root's issues/active/
+	Raft              string
+	Guesses           int
+	HasGuesses        bool
+	Changed           []string          // the contract parts that differ from the last approval row
+	PartHashes        map[string]string // the hash of each contract part
+	Risk              string
+	ApprovalWhen      string   // the time of the newest approval row
+	Reworked          bool     // a rework is open or newer than the approval, so that approving again records on the same hash
+	ProvText          string   // raw provenance.md text when present
+	NeedsPostCode     bool     // true when collapsed mode is both on a built active layer without a newest stage=post-code row
+	PostApprovalEdits []string // adapted non-.spec.luau acceptance/ paths edited after approval.md
 }
 
 // Seen is a worktree the command may act in: the one on the issue's prep branch, its raft's when the issue is active, the one the
@@ -74,7 +75,9 @@ type Tree struct {
 	Branch string
 }
 
-func (c Copy) holds() bool { return c.State == "holds" && !c.Reworked && !c.NeedsPostCode }
+func (c Copy) holds() bool {
+	return c.State == "holds" && !c.Reworked && !c.NeedsPostCode && len(c.PostApprovalEdits) == 0
+}
 
 // own reports whether a worktree's design is its own: not origin/main's, nor the one it branched from, nor one origin/main held since.
 // A checkout that is only behind main, or whose prep merged, holds a text main had and is nobody's design to approve.
@@ -1054,6 +1057,74 @@ func (r *reader) load(id string) (main *Copy, seen []Seen, err error) {
 		markPostCode(main)
 		for i := range seen {
 			markPostCode(&seen[i].Copy)
+		}
+		markPostApproval := func(w *Seen) error {
+			if w == nil || !w.Copy.Active || (!w.Raft && !w.OriginLayer) {
+				return nil
+			}
+			repoRoot := r.env.RepoRoot
+			tipRef := w.LayerRef
+			if w.Raft {
+				repoRoot = w.Path
+				_, tipRef = r.topLayer(w.Copy.Raft)
+				if tipRef == "" {
+					tipRef = "HEAD"
+				}
+			}
+			if tipRef == "" {
+				return nil
+			}
+			var item store.Item
+			var foundItem bool
+			if found, ferr := tracker.Find(id); ferr == nil && found != nil && found.State == store.StateActive {
+				item, foundItem = *found, true
+			} else if w.OriginLayer {
+				if origItem, _, _, okOrig, _ := r.findOriginActiveItem(id); okOrig {
+					item, foundItem = origItem, true
+				}
+			}
+			if !foundItem && tipRef != "" && tipRef != "HEAD" {
+				if t := r.at(tipRef); t != nil {
+					if f := t.folderOf(id); f != nil {
+						root := ""
+						for _, rt := range t.reg.Roots() {
+							if strings.HasPrefix(f.dir, rt+"/") {
+								root = rt
+								break
+							}
+						}
+						item = store.Item{ID: id, Kind: store.KindIssue, State: store.StateActive, Dir: f.dir, Doc: f.dir + "/" + id + ".md", Root: root}
+						foundItem = true
+					}
+				}
+			}
+			if !foundItem && w.Raft {
+				if found, ferr := tracker.Find(id); ferr == nil && found != nil && found.Root != "" {
+					dir := store.DirFor(store.KindIssue, store.StateActive, id, found.Root)
+					item = store.Item{ID: id, Kind: store.KindIssue, State: store.StateActive, Dir: dir, Doc: dir + "/" + id + ".md", Root: found.Root}
+					foundItem = true
+				}
+			}
+			if !foundItem {
+				return nil
+			}
+			res, _, aerr := query.CollectAcceptanceSummary(r.ctx, repoRoot, r.env.Environ, tracker, item, "", tipRef, 0)
+			if aerr != nil {
+				return aerr
+			}
+			var edits []string
+			for _, rep := range res.Reports {
+				if rep.NeedsReapproval {
+					edits = append(edits, rep.Change.RelPath)
+				}
+			}
+			w.Copy.PostApprovalEdits = edits
+			return nil
+		}
+		for i := range seen {
+			if perr := markPostApproval(&seen[i]); perr != nil {
+				return nil, nil, perr
+			}
 		}
 	}
 	return main, seen, nil

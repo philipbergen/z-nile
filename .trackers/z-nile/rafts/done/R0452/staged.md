@@ -1,0 +1,5 @@
+raft: R0452
+main: ab57d69dda634bcf3bbcbc73046f65f3442a9590
+tree: 236b4a935e37d88eaebe322fdad612667c3840ef8f95b5add9c59383076e3370
+gate: affected
+when: 2026-12-25T04:57:14Z

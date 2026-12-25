@@ -336,24 +336,25 @@ func RulingRefusalWithUnits(queue []QueueRow, rulings []Ruling, r Ruling, unitOf
 
 // BriefEntry is one ticket as the brief tells it, read from the place its approval records.
 type BriefEntry struct {
-	ID       string
-	Title    string
-	Unit     string
-	State    string
-	Why      string
-	Stage    string
-	Doc      string
-	Place    string
-	Rev      string // the revision of Place
-	Hash     string
-	Problem  string
-	Solution string
-	Mode     string   // resolved/collapsed approval mode for raft checkpoint summaries
-	Guesses  []string // every guess in full
-	Places   []string // lines of the document that mark a guess
-	Layer    string   // the layer branch when built
-	PR       string
-	Rework   []string
+	ID                    string
+	Title                 string
+	Unit                  string
+	State                 string
+	Why                   string
+	Stage                 string
+	Doc                   string
+	Place                 string
+	Rev                   string // the revision of Place
+	Hash                  string
+	Problem               string
+	Solution              string
+	Mode                  string   // resolved/collapsed approval mode for raft checkpoint summaries
+	Guesses               []string // every guess in full
+	Places                []string // lines of the document that mark a guess
+	AcceptanceAdaptations []string // summary lines when acceptance/ adaptations or audit lines exist
+	Layer                 string   // the layer branch when built
+	PR                    string
+	Rework                []string
 }
 
 func briefList(b *strings.Builder, label string, items []string) {
@@ -415,6 +416,9 @@ func RenderBrief(run, scope string, entries []BriefEntry, notes []string, drafts
 		briefText(&b, "Solution", e.Solution)
 		briefList(&b, fmt.Sprintf("guesses (%d), in full", len(e.Guesses)), e.Guesses)
 		briefList(&b, "where the design marks a guess", e.Places)
+		if len(e.AcceptanceAdaptations) > 0 {
+			briefList(&b, "acceptance adaptations and review audit", e.AcceptanceAdaptations)
+		}
 		if len(e.Rework) > 0 {
 			briefList(&b, "rework history", e.Rework)
 		}

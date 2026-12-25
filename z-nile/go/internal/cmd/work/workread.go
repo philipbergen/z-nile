@@ -1123,6 +1123,51 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 	if fact.FinalReview != "approved" || !built {
 		return
 	}
+	var adaptedIDs map[string]bool
+	var postApprovalIDs map[string]bool
+	if tr, terr := store.OpenTracker(r.env.RepoRoot); terr != nil {
+		fact.AcceptanceProblem = fmt.Sprintf("acceptance check failed: %s", terr)
+	} else {
+		if raftEntry, okR := r.byID[fact.ID]; okR {
+			raftItem := store.Item{ID: fact.ID, Kind: store.KindRaft, State: store.StateActive, Root: fact.Root, Dir: raftEntry.dir, Doc: raftEntry.path}
+			bindItems := make([]store.Item, 0, len(fact.Issues))
+			for _, id := range fact.Issues {
+				if e, okE := r.byID[id]; okE {
+					bindItems = append(bindItems, store.Item{ID: id, Kind: store.KindIssue, State: store.StateActive, Root: e.root(), Dir: e.dir, Doc: e.path})
+				}
+			}
+			minRound := 1
+			if fact.Marked {
+				onMain := guardutil.Rounds(r.ctx, r.env.RepoRoot, r.env.Environ, originMain, raftEntry.dir, "final-review-")
+				minRound = completion.NextRound(onMain, nil)
+			}
+			baseRef := ""
+			if fact.On != "" && !fact.OnLanded {
+				baseRef = r.baseOf(fact.ID)
+			}
+			if accRes, _, aerr := query.CheckRaftAcceptance(r.ctx, r.env.RepoRoot, r.env.Environ, tr, raftItem, bindItems, baseRef, top.sha, minRound); aerr != nil {
+				fact.AcceptanceProblem = fmt.Sprintf("acceptance check failed: %s", aerr)
+			} else {
+				if len(accRes.Problems) > 0 {
+					fact.AcceptanceProblem = strings.Join(accRes.Problems, "; ")
+				}
+				if len(accRes.Reports) > 0 {
+					adaptedIDs = make(map[string]bool, len(accRes.Reports))
+					for _, rep := range accRes.Reports {
+						adaptedIDs[rep.Change.IssueID] = true
+					}
+				}
+				if len(accRes.ApprovalProblems) > 0 {
+					postApprovalIDs = make(map[string]bool, len(accRes.ApprovalProblems))
+					for _, prob := range accRes.ApprovalProblems {
+						id, _, _ := strings.Cut(prob, ":")
+						postApprovalIDs[strings.TrimSpace(id)] = true
+						fact.Unapproved = append(fact.Unapproved, prob)
+					}
+				}
+			}
+		}
+	}
 	legacy := !anyExplicit && !r.preCodeOff && !fact.Lands
 	for _, id := range fact.Issues {
 		rework := r.rework(id)
@@ -1130,6 +1175,9 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 		if legacy {
 			if rework == "" {
 				if _, approved := c.files[approvalFile]; !approved {
+					if adaptedIDs[id] && !postApprovalIDs[id] {
+						fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (acceptance adaptation requires approval)", id))
+					}
 					continue
 				}
 			}

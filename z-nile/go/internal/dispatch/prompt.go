@@ -66,7 +66,7 @@ func LapsedNote(why string) string {
 
 // LaterRule is what a review round after the first reads and may raise.
 func LaterRule(prevReview, prevRefute string) string {
-	return fmt.Sprintf("Round 1 reviewed everything: this round only checks the answers. Read %s and %s; check that each fix is real and broke nothing in the lines it touched, accept or re-raise each refutation, and raise a new finding only for a defect in those changes or one round 1 could not have seen.", prevReview, prevRefute)
+	return fmt.Sprintf("Round 1 reviewed everything: this round only checks the answers. Read %s and %s; check that each fix is real and broke nothing in the lines it touched, accept or re-raise each refutation, and raise a new finding only for a defect in those changes or one round 1 could not have seen. Also re-check any acceptance/ diff against origin/main and restate unfenced `Acceptance audit:` lines for every adapted file in this round's review.", prevReview, prevRefute)
 }
 
 // task is the prompt's sentence for the step itself. It names the skill's file, which every CLI reads itself, and pastes nothing of it.

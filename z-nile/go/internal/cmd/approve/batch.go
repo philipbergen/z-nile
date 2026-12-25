@@ -107,8 +107,9 @@ func runBounded(n int, fn func(i int)) {
 }
 
 type checkResult struct {
-	line string
-	err  error
+	line  string
+	extra []string
+	err   error
 }
 
 // checkBatch checks multiple issues' approvals in parallel and emits output in deterministic first-seen input order.
@@ -119,10 +120,13 @@ func (c *command) checkBatch(ids []string) (int, error) {
 	}
 	results := make([]checkResult, len(ids))
 	runBounded(len(ids), func(i int) {
-		results[i].line, results[i].err = c.checkOne(tracker, ids[i])
+		results[i].line, results[i].extra, results[i].err = c.checkOne(tracker, ids[i])
 	})
 	failed := false
 	for _, res := range results {
+		for _, ex := range res.extra {
+			c.say("%s", ex)
+		}
 		if res.err != nil {
 			failed = true
 			c.warn("approve: %s", res.err)
@@ -652,6 +656,13 @@ func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who 
 	}
 	for _, wr := range writes {
 		stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: wr.w.id, Raft: wr.raft})
+		if wr.w.item.State == store.StateActive {
+			if sum, revName, serr := query.CollectAcceptanceSummary(c.ctx, c.env.RepoRoot, c.env.Environ, tracker, wr.w.item, "", "HEAD", 0); serr == nil {
+				for _, line := range trackerfmt.FormatAcceptanceSummary(sum, revName) {
+					c.say("%s", line)
+				}
+			}
+		}
 		c.say("approved %s %s in %s", wr.w.id, wr.hash, wr.w.where)
 	}
 	return writeIDs
@@ -1069,6 +1080,7 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 	}
 	remaining := slices.Clone(plans)
 	initialHashes := make(map[string]string, len(plans))
+	initialBaseSHA := ""
 	for attempt := 1; attempt <= originLayerMaxTries && len(remaining) > 0; attempt++ {
 		if _, words, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "refs/heads/"+layerName+":refs/remotes/origin/"+layerName); !ok {
 			rem := stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words)
@@ -1115,6 +1127,7 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 			approvalText string
 			provPath     string
 			provText     string
+			accSummary   []string
 		}
 		var nextRemaining []approvePlan
 		var writes []layerWrite
@@ -1131,7 +1144,11 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 				errs[id] = stateutil.CLIFailf("%s: %s is not active on origin/main: refusing to approve on origin/%s", id, layer.Raft, layerName)
 				continue
 			}
-			w := c.originLayerWork(id, f, layerName)
+			root := ""
+			if t := r.at(baseSHA); t != nil {
+				root = rootOfDir(f.dir, t.reg.Roots())
+			}
+			w := c.originLayerWork(id, f, layerName, root)
 			if rawGuesses, ok := files[query.GuessesFile]; ok {
 				if _, err := query.ParseGuesses(rawGuesses); err != nil {
 					errs[id] = stateutil.CLIFailf("%s: %s/%s: %s", id, f.dir, query.GuessesFile, err)
@@ -1146,9 +1163,18 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 			hash := query.HashContract(parts)
 			if attempt == 1 {
 				initialHashes[id] = hash
-			} else if hash != initialHashes[id] {
-				errs[id] = stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run ./zn approve %s", id, layerName, initialHashes[id], hash, id)
-				continue
+				initialBaseSHA = baseSHA
+			} else {
+				if hash != initialHashes[id] {
+					errs[id] = stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run ./zn approve %s", id, layerName, initialHashes[id], hash, id)
+					continue
+				}
+				if baseSHA != initialBaseSHA {
+					if err := checkSequesteredUnchanged(c.ctx, c.env, id, initialBaseSHA, baseSHA, "on retry"); err != nil {
+						errs[id] = err
+						continue
+					}
+				}
 			}
 			var rows []query.ApprovalRow
 			if was, ok := files[query.ApprovalFile]; ok {
@@ -1184,15 +1210,32 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 				reworkedSince = st.HasSince
 			}
 			needsPostCode := false
-			if r.isBuiltLayerRef(raft, id) {
-				if tr, terr := store.OpenTracker(c.env.RepoRoot); terr == nil {
-					if r.collapsedRaftMode(tr, raft, id, doc) == "both" {
-						provTxt, _, _ := r.text(baseSHA, w.rec)
-						needsPostCode = !trackerfmt.HasPostCodeApproval(provTxt, hash)
-					}
+			var accSummary []string
+			var postApprovalEdits []string
+			tr, terr := store.OpenTracker(c.env.RepoRoot)
+			if terr != nil {
+				errs[id] = stateutil.CLIFailf("%s: acceptance check failed: %s", id, terr)
+				continue
+			}
+			if r.isBuiltLayerRef(raft, id) && r.collapsedRaftMode(tr, raft, id, doc) == "both" {
+				provTxt, _, _ := r.text(baseSHA, w.rec)
+				needsPostCode = !trackerfmt.HasPostCodeApproval(provTxt, hash)
+			}
+			sum, revName, aerr := query.CollectAcceptanceSummary(c.ctx, c.env.RepoRoot, c.env.Environ, tr, w.item, "", baseSHA, 0)
+			if aerr != nil {
+				errs[id] = stateutil.CLIFailf("%s: acceptance check failed: %s", id, aerr)
+				continue
+			}
+			accSummary = trackerfmt.FormatAcceptanceSummary(sum, revName)
+			for _, rep := range sum.Reports {
+				if rep.NeedsReapproval {
+					postApprovalEdits = append(postApprovalEdits, rep.Change.RelPath)
 				}
 			}
-			if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince && !needsPostCode {
+			if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince && !needsPostCode && len(postApprovalEdits) == 0 {
+				for _, line := range accSummary {
+					c.say("%s", line)
+				}
 				c.say("%s is already approved on origin/%s", id, layerName)
 				continue
 			}
@@ -1276,6 +1319,7 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 				approvalText: approvalText,
 				provPath:     w.rec,
 				provText:     record,
+				accSummary:   accSummary,
 			})
 		}
 		if len(writes) == 0 {
@@ -1309,6 +1353,9 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 			}
 			for _, wr := range writes {
 				stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: wr.plan.id, Raft: wr.raft})
+				for _, line := range wr.accSummary {
+					c.say("%s", line)
+				}
 				c.say("approved %s %s on origin/%s", wr.plan.id, wr.hash, layerName)
 				c.say("It lands with %s: pushed to origin/%s, nothing to publish.", wr.raft, layerName)
 			}

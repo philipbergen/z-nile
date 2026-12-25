@@ -345,7 +345,7 @@ func (c *command) allApproved(ids []string) bool {
 		return false
 	}
 	for _, id := range ids {
-		if _, err := c.checkOne(tracker, id); err != nil {
+		if _, _, err := c.checkOne(tracker, id); err != nil {
 			return false
 		}
 	}

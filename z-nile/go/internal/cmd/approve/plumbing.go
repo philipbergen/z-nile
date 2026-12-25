@@ -1,6 +1,7 @@
 package approve
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -72,14 +73,42 @@ func (r *reader) originFiles(id string) (*folder, map[string]string, map[string]
 	return r.refFiles(originMain, id)
 }
 
+// rootOfDir returns the tracker root prefix containing dir, or "" when none matches.
+func rootOfDir(dir string, roots []string) string {
+	for _, rt := range roots {
+		if strings.HasPrefix(dir, rt+"/") {
+			return rt
+		}
+	}
+	return ""
+}
+
+// checkSequesteredUnchanged fails closed if any non-watch.txt sequestered file for id changed between oldSHA and newSHA.
+func checkSequesteredUnchanged(ctx context.Context, env guardutil.Env, id, oldSHA, newSHA, verb string) error {
+	tr, terr := store.OpenTracker(env.RepoRoot)
+	if terr != nil {
+		return stateutil.CLIFailf("%s: could not verify acceptance files %s: %s", id, verb, terr)
+	}
+	diffChanges, derr := query.AcceptanceDiff(ctx, env.RepoRoot, env.Environ, tr.Registry.Roots(), oldSHA, newSHA)
+	if derr != nil {
+		return stateutil.CLIFailf("%s: could not verify acceptance files %s: %s", id, verb, derr)
+	}
+	for _, ch := range diffChanges {
+		if ch.IssueID == id && ch.RelPath != "acceptance/watch.txt" {
+			return stateutil.CLIFailf("%s: %s changed %s: nothing recorded", id, ch.RelPath, verb)
+		}
+	}
+	return nil
+}
+
 // originLayerWork is the work of an active issue approved directly on origin/<layerName> without a local raft worktree.
-func (c *command) originLayerWork(id string, f *folder, layerName string) *work {
+func (c *command) originLayerWork(id string, f *folder, layerName, root string) *work {
 	return &work{
 		command: c,
 		id:      id,
 		top:     "",
 		where:   "origin/" + layerName,
-		item:    store.Item{ID: id, Kind: store.KindIssue, State: store.StateActive, Dir: f.dir, Doc: f.dir + "/" + id + ".md"},
+		item:    store.Item{ID: id, Kind: store.KindIssue, State: store.StateActive, Root: root, Dir: f.dir, Doc: f.dir + "/" + id + ".md"},
 		path:    f.dir + "/" + query.ApprovalFile,
 		rec:     f.dir + "/" + provenanceFile,
 	}
@@ -144,6 +173,7 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 		return stateutil.CLIFailf("%s: cannot approve on origin/%s: publishing is off (PICKMAN_PUBLISH=0, or inside a check)", id, layerName)
 	}
 	initialHash := ""
+	initialBaseSHA := ""
 	for attempt := 1; attempt <= originLayerMaxTries; attempt++ {
 		if _, words, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "refs/heads/"+layerName+":refs/remotes/origin/"+layerName); !ok {
 			return stateutil.CLIFailf("%s: origin/%s could not be fetched: %s", id, layerName, stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words))
@@ -173,7 +203,11 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 		if !strings.Contains(f.dir, "/issues/active/") || raft != layer.Raft || !r.raftActiveOnMainAt(mainSHA, raft) {
 			return stateutil.CLIFailf("%s: %s is not active on origin/main: refusing to approve on origin/%s", id, layer.Raft, layerName)
 		}
-		w := c.originLayerWork(id, f, layerName)
+		root := ""
+		if t := r.at(baseSHA); t != nil {
+			root = rootOfDir(f.dir, t.reg.Roots())
+		}
+		w := c.originLayerWork(id, f, layerName, root)
 		if rawGuesses, ok := files[query.GuessesFile]; ok {
 			if _, err := query.ParseGuesses(rawGuesses); err != nil {
 				return stateutil.CLIFailf("%s: %s/%s: %s", id, f.dir, query.GuessesFile, err)
@@ -189,8 +223,16 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 		}
 		if attempt == 1 {
 			initialHash = hash
-		} else if hash != initialHash {
-			return stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run ./zn approve %s", id, layerName, initialHash, hash, id)
+			initialBaseSHA = baseSHA
+		} else {
+			if hash != initialHash {
+				return stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run ./zn approve %s", id, layerName, initialHash, hash, id)
+			}
+			if baseSHA != initialBaseSHA {
+				if err := checkSequesteredUnchanged(c.ctx, c.env, id, initialBaseSHA, baseSHA, "on retry"); err != nil {
+					return err
+				}
+			}
 		}
 		var rows []query.ApprovalRow
 		if was, ok := files[query.ApprovalFile]; ok {
@@ -222,15 +264,30 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 			reworkedSince = st.HasSince
 		}
 		needsPostCode := false
-		if r.isBuiltLayerRef(raft, id) {
-			if tr, terr := store.OpenTracker(c.env.RepoRoot); terr == nil {
-				if r.collapsedRaftMode(tr, raft, id, doc) == "both" {
-					provTxt, _, _ := r.text(baseSHA, w.rec)
-					needsPostCode = !trackerfmt.HasPostCodeApproval(provTxt, hash)
-				}
+		var accSummary []string
+		var postApprovalEdits []string
+		tr, terr := store.OpenTracker(c.env.RepoRoot)
+		if terr != nil {
+			return stateutil.CLIFailf("%s: acceptance check failed: %s", id, terr)
+		}
+		if r.isBuiltLayerRef(raft, id) && r.collapsedRaftMode(tr, raft, id, doc) == "both" {
+			provTxt, _, _ := r.text(baseSHA, w.rec)
+			needsPostCode = !trackerfmt.HasPostCodeApproval(provTxt, hash)
+		}
+		sum, revName, aerr := query.CollectAcceptanceSummary(c.ctx, c.env.RepoRoot, c.env.Environ, tr, w.item, "", baseSHA, 0)
+		if aerr != nil {
+			return stateutil.CLIFailf("%s: acceptance check failed: %s", id, aerr)
+		}
+		accSummary = trackerfmt.FormatAcceptanceSummary(sum, revName)
+		for _, rep := range sum.Reports {
+			if rep.NeedsReapproval {
+				postApprovalEdits = append(postApprovalEdits, rep.Change.RelPath)
 			}
 		}
-		if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince && !needsPostCode {
+		if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince && !needsPostCode && len(postApprovalEdits) == 0 {
+			for _, line := range accSummary {
+				c.say("%s", line)
+			}
 			c.say("%s is already approved on origin/%s", id, layerName)
 			return nil
 		}
@@ -284,6 +341,9 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 			return err
 		}
 		if attempt == 1 {
+			for _, line := range accSummary {
+				c.say("%s", line)
+			}
 			page := explainer.PagePath(f.dir)
 			html, _, hasPage := stateutil.TryGit(c.ctx, c.env, "show", baseSHA+":"+page)
 			if err := w.confirmExplainerHTML(html, page, hash, query.TouchedModules(doc), hasPage); err != nil {
@@ -298,6 +358,9 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 								return stateutil.CLIFailf("%s: the contract changed while the page was open (was %.12s, now %.12s): nothing recorded", id, hash, reHash)
 							}
 						}
+					}
+					if err := checkSequesteredUnchanged(c.ctx, c.env, id, initialBaseSHA, reSHA, "while the page was open"); err != nil {
+						return err
 					}
 					baseSHA = reSHA
 				}
