@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0776 | defect |  | 526 | 14 | 0.0 | 361184 |
 
-**Total:** +526 / -14 lines, 0.0 agent-minutes, 361184 tokens over 14 records
-<!-- totals: added=526 removed=14 minutes=0.0 records=14 tokens=361184 -->
+**Total:** +526 / -14 lines, 0.0 agent-minutes, 361184 tokens over 15 records
+<!-- totals: added=526 removed=14 minutes=0.0 records=15 tokens=361184 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
