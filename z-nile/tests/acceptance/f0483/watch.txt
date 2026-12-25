@@ -96,6 +96,7 @@ z-nile/go/internal/budget/ledger.go
 z-nile/go/internal/budget/origin.go
 z-nile/go/internal/cmd/affected/affected.go
 z-nile/go/internal/cmd/affected/affected_test.go
+z-nile/go/internal/cmd/approve/acceptance_audit_test.go
 z-nile/go/internal/cmd/approve/apply.go
 z-nile/go/internal/cmd/approve/approve.go
 z-nile/go/internal/cmd/approve/approve_test.go
@@ -218,8 +219,10 @@ z-nile/go/internal/cmd/dispatch/theme_test.go
 z-nile/go/internal/cmd/dispatch/times.go
 z-nile/go/internal/cmd/doctor/doctor.go
 z-nile/go/internal/cmd/doctor/doctor_test.go
+z-nile/go/internal/cmd/done/acceptance_audit_test.go
 z-nile/go/internal/cmd/done/bound.go
 z-nile/go/internal/cmd/done/done.go
+z-nile/go/internal/cmd/done/done_conflict_test.go
 z-nile/go/internal/cmd/done/done_test.go
 z-nile/go/internal/cmd/done/f0714_review_test.go
 z-nile/go/internal/cmd/done/guards_test.go
@@ -353,6 +356,8 @@ z-nile/go/internal/cmd/proofcache/cmd.go
 z-nile/go/internal/cmd/proofcache/cmd_test.go
 z-nile/go/internal/cmd/provenance/provenance.go
 z-nile/go/internal/cmd/provenance/provenance_test.go
+z-nile/go/internal/cmd/query/acceptance.go
+z-nile/go/internal/cmd/query/acceptance_test.go
 z-nile/go/internal/cmd/query/approval.go
 z-nile/go/internal/cmd/query/cluster.go
 z-nile/go/internal/cmd/query/cluster_test.go
@@ -511,6 +516,7 @@ z-nile/go/internal/cmd/watchtrace/watchtrace.go
 z-nile/go/internal/cmd/watchtrace/watchtrace_test.go
 z-nile/go/internal/cmd/who/who.go
 z-nile/go/internal/cmd/who/who_test.go
+z-nile/go/internal/cmd/work/acceptance_audit_test.go
 z-nile/go/internal/cmd/work/budget_test.go
 z-nile/go/internal/cmd/work/carriers.go
 z-nile/go/internal/cmd/work/cmd.go
@@ -712,6 +718,7 @@ z-nile/go/internal/plumbing/meta.go
 z-nile/go/internal/plumbing/pack.go
 z-nile/go/internal/plumbing/stage.go
 z-nile/go/internal/plumbing/validate.go
+z-nile/go/internal/porttest/kzone_stderr_test.go
 z-nile/go/internal/porttest/port_cases_run_test.go
 z-nile/go/internal/porttest/port_cases_test.go
 z-nile/go/internal/porttest/port_golden_test.go
@@ -917,9 +924,12 @@ z-nile/go/internal/tmp/tmp.go
 z-nile/go/internal/tmp/tmp_test.go
 z-nile/go/internal/tomlx/toml.go
 z-nile/go/internal/tomlx/toml_test.go
+z-nile/go/internal/trackerfmt/acceptance_audit.go
+z-nile/go/internal/trackerfmt/acceptance_audit_test.go
 z-nile/go/internal/trackerfmt/approval.go
 z-nile/go/internal/trackerfmt/approval_test.go
 z-nile/go/internal/trackerfmt/contract.go
+z-nile/go/internal/trackerfmt/overrides.go
 z-nile/go/internal/trackerfmt/provenance.go
 z-nile/go/internal/trackerfmt/rework.go
 z-nile/go/internal/trackerfmt/rounds.go
@@ -1057,6 +1067,10 @@ z-nile/tests/acceptance/c0476/narrow.py
 z-nile/tests/acceptance/c0500/lineup.luau
 z-nile/tests/acceptance/c0521/reap-parity.luau
 z-nile/tests/acceptance/c0545/narrow.py
+z-nile/tests/acceptance/c0570/ac1_audit_rules_test.go
+z-nile/tests/acceptance/c0570/ac2_guesses_approve_surface_test.go
+z-nile/tests/acceptance/c0570/ac3_docs_test.go
+z-nile/tests/acceptance/c0570/fixture_test.go
 z-nile/tests/acceptance/c0575/fixtures_test.go
 z-nile/tests/acceptance/c0594/folded-specs.txt
 z-nile/tests/acceptance/c0594/golden-affected__own-acceptance.txt
@@ -1172,6 +1186,7 @@ z-nile/tests/acceptance/c0747/captured_problem_test.go
 z-nile/tests/acceptance/c0754/preflight_cache_test.go
 z-nile/tests/acceptance/c0763/c0547_specs_test.go
 z-nile/tests/acceptance/c0764/callers_allowlist_test.go
+z-nile/tests/acceptance/c0769/kzone_stderr_test.go
 z-nile/tests/acceptance/d0328/d0328_test.go
 z-nile/tests/acceptance/d0454/layer_push_test.go
 z-nile/tests/acceptance/d0487/restack_test.go
@@ -1210,6 +1225,7 @@ z-nile/tests/acceptance/d0759/restack_test.go
 z-nile/tests/acceptance/d0760/gocache_test.go
 z-nile/tests/acceptance/d0761/bind_env_test.go
 z-nile/tests/acceptance/d0762/pool_dir_test.go
+z-nile/tests/acceptance/d0768/d0768_test.go
 z-nile/tests/acceptance/f0339/docs_and_template_test.go
 z-nile/tests/acceptance/f0339/explain_approve_test.go
 z-nile/tests/acceptance/f0339/explainer_hygiene_test.go
