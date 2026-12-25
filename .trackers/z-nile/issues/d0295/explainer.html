@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="91719f18c6554be3c47e1921fb28c36a6563917c84545fa505102c07b7336c13">
+<title>d0295: Raft order names non members</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  ul.mods li { margin: 0.2rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0295: Raft order names non members</h1>
+  <p>Defect redesign for the Go <code>zn</code> engine: give cross-raft waits their own section and refuse invalid raft orders before <code>./zn start</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When a raft's <code>## Order &amp; dependencies</code> mentions another raft's issue ID (or repeats one of its own members via a layer branch name like <code>R0090/1/c0261</code>), <code>./zn start</code> refuses because <code>OrderMembers</code> treats every <code>[fdc]NNNN</code> ID in that section as a layer. Meanwhile, <code>z-raft</code> and its lessons did not clearly separate cross-raft waits into their own section, and <code>./zn ready</code> / <code>./zn work next</code> let broken orders through.</p>
+  <p>This redesign updates the Go tooling so one pure reader (<code>trackerfmt.OrderSection</code>) extracts the Order section, one pure validator (<code>trackerfmt.OrderProblem</code>) checks Order-text faults for <code>ready</code>, <code>work next</code>, <code>status &lt;R&gt; prepared</code>, and <code>stagegate</code> (while <code>status &lt;R&gt; prepared</code> and <code>stagegate</code> also run the full <code>OrderMembers</code> check to catch unnamed <code>depends_on</code> cycles), and cross-raft waits live in a dedicated <code>## Cross-raft waits</code> section rendered into <code>prompt.md</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 170">
+    <rect x="20" y="30" width="190" height="62" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="115" y="56" text-anchor="middle" font-size="13" fill="#2c2723">## Order &amp; dependencies</text>
+    <text x="115" y="75" text-anchor="middle" font-size="11" fill="#6e655a">mixes members + other IDs</text>
+    <line x1="210" y1="61" x2="255" y2="61" stroke="#6e655a" stroke-width="2"/>
+    <polygon points="255,56 265,61 255,66" fill="#6e655a"/>
+    <rect x="265" y="30" width="175" height="62" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="352" y="56" text-anchor="middle" font-size="13" fill="#2c2723">ready / work next</text>
+    <text x="352" y="75" text-anchor="middle" font-size="11" fill="#1a7f37">accepts raft (no check)</text>
+    <line x1="440" y1="61" x2="485" y2="61" stroke="#6e655a" stroke-width="2"/>
+    <polygon points="485,56 495,61 485,66" fill="#6e655a"/>
+    <rect x="495" y="30" width="165" height="62" rx="8" fill="#fce8e6" stroke="#b3261e"/>
+    <text x="577" y="56" text-anchor="middle" font-size="13" fill="#2c2723">./zn start</text>
+    <text x="577" y="75" text-anchor="middle" font-size="11" fill="#b3261e">REFUSES non-member</text>
+    <text x="340" y="135" text-anchor="middle" font-size="12" fill="#6e655a">status prepared fails only indirectly with a bare error and no ## Cross-raft waits guidance</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul class="mods">
+    <li><code>z-nile/go/internal/trackerfmt/contract.go</code> — add pure <code>OrderSection</code> and <code>OrderProblem</code>; call <code>OrderProblem</code> first inside <code>OrderMembers</code>.</li>
+    <li><code>z-nile/go/internal/trackerindex/index.go</code> — use <code>trackerfmt.OrderSection</code>.</li>
+    <li><code>z-nile/go/internal/cmd/query/guesses.go</code> — re-export <code>OrderSection</code> / <code>OrderProblem</code> and use <code>trackerfmt.OrderSection</code>.</li>
+    <li><code>z-nile/go/internal/cmd/stack/stack.go</code> — re-export helpers, use <code>trackerfmt.OrderSection</code>, remove private <code>raftSection</code>.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/layergit_ext.go</code> — add <code>MemberSpecs</code>, <code>OrderProblem</code>, and <code>Order</code>; delegate <code>OrderedMembers</code> to <code>Order</code>.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/readycheck.go</code> — export <code>OrderFix</code>; run <code>query.OrderProblem</code> in <code>ReadyCheckReason</code> before <code>if !r.Loaded</code>.</li>
+    <li><code>z-nile/go/internal/cmd/status/status.go</code> — run <code>OrderProblem</code> then <code>OrderMembers</code> in carried <code>status &lt;R&gt; prepared</code> with distinct advice.</li>
+    <li><code>z-nile/go/internal/cmd/stagegate/stagegate.go</code> — mirror the same <code>OrderProblem</code> + <code>OrderMembers</code> check in <code>Gate.Raft</code>.</li>
+    <li><code>z-nile/go/internal/cmd/ready/ready.go</code> — pass <code>CROSS_RAFT</code> into <code>prompt.md</code> template rendering.</li>
+    <li><code>z-nile/go/internal/cmd/work/workread.go</code> — use <code>trackerfmt.OrderSection</code>.</li>
+    <li><code>z-nile/go/internal/cmd/stateutil/idea.go</code> — use <code>trackerfmt.OrderSection</code>.</li>
+    <li><code>z-nile/templates/prompt.md</code> — render <code>### Cross-raft waits</code> with <code>{{CROSS_RAFT}}</code>.</li>
+    <li><code>z-nile/templates/raft/doc.md</code> — clarify Order comment and add <code>## Cross-raft waits</code> with placeholder IDs.</li>
+    <li><code>z-nile/skills/z-raft/SKILL.md</code> — document <code>## Cross-raft waits</code> and early Order refusals.</li>
+    <li><code>z-nile/skills/z-raft/lessons/cross-raft-order-written-in-both.md</code> — point to <code>## Cross-raft waits</code>.</li>
+    <li><code>z-nile/skills/z-raft/lessons/order-names-members-once.md</code> — update command status and cite <code>trackerfmt.OrderSection</code>.</li>
+    <li><code>.trackers/z-nile/issues/d0295/acceptance</code> — Go black-box acceptance tests (<code>order_test.go</code>).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 185">
+    <rect x="20" y="25" width="190" height="58" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="115" y="50" text-anchor="middle" font-size="13" fill="#2c2723">## Order &amp; dependencies</text>
+    <text x="115" y="68" text-anchor="middle" font-size="11" fill="#1a7f37">members only, each once</text>
+    <rect x="20" y="100" width="190" height="58" rx="8" fill="#eef4fb" stroke="#1a4f8a"/>
+    <text x="115" y="125" text-anchor="middle" font-size="13" fill="#2c2723">## Cross-raft waits</text>
+    <text x="115" y="143" text-anchor="middle" font-size="11" fill="#1a4f8a">other rafts &amp; their issues</text>
+    <line x1="210" y1="54" x2="255" y2="54" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="255,49 265,54 255,59" fill="#1a7f37"/>
+    <line x1="210" y1="129" x2="255" y2="129" stroke="#1a4f8a" stroke-width="2"/>
+    <polygon points="255,124 265,129 255,134" fill="#1a4f8a"/>
+    <rect x="265" y="25" width="195" height="58" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="362" y="48" text-anchor="middle" font-size="12" fill="#2c2723">status prepared &amp; stagegate</text>
+    <text x="362" y="66" text-anchor="middle" font-size="11" fill="#7a5a18">OrderProblem + OrderMembers</text>
+    <rect x="265" y="100" width="195" height="58" rx="8" fill="#eef4fb" stroke="#1a4f8a"/>
+    <text x="362" y="123" text-anchor="middle" font-size="12" fill="#2c2723">ready &amp; work next</text>
+    <text x="362" y="141" text-anchor="middle" font-size="11" fill="#1a4f8a">OrderProblem + render prompt</text>
+    <line x1="460" y1="54" x2="500" y2="85" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="460" y1="129" x2="500" y2="95" stroke="#1a4f8a" stroke-width="2"/>
+    <rect x="500" y="60" width="160" height="62" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="580" y="86" text-anchor="middle" font-size="13" fill="#2c2723">./zn start &amp; prompt.md</text>
+    <text x="580" y="104" text-anchor="middle" font-size="11" fill="#1a7f37">clean layers + waits</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Split OrderProblem from OrderMembers for ready/work</h3>
+    <ul class="pros">
+      <li><code>status &lt;R&gt; prepared</code> and <code>stagegate</code> refuse every order <code>start</code> refuses, including unnamed <code>depends_on</code> cycles.</li>
+      <li>Gives clear fix advice for cross-raft IDs vs. dependency cycles and keeps promoted <code>c0067/ready.spec.luau</code> green with <code>Overrides: none</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Unnamed <code>depends_on</code> cycles are still left to <code>start</code> by <code>ready</code>/<code>work next</code> unless a separate chore overrides <code>c0067/ready.spec.luau</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Redesign d0295 and its acceptance tests for Go</h3>
+    <ul class="pros">
+      <li>Matches the live <code>z-nile/go/</code> codebase and z-design's Go acceptance rule; drops obsolete Nov 2026 Luau specs that referenced deleted <code>z-nile/engine/</code> modules.</li>
+      <li>Passes <code>check-design</code>, <code>promote-check</code>, and repo-fence scans cleanly.</li>
+    </ul>
+    <ul class="cons">
+      <li>Replaces the old Luau fixture tests with stdlib Go acceptance tests.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
