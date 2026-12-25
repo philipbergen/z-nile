@@ -471,6 +471,7 @@ if [[ -n $plan ]]; then
     fi
   done
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
+  { [[ $mode == full ]] || picked z-nile; } && [[ -f z-nile/lesson-areas.md ]] && printf 'lessons: stale sources (%s)\n' z-nile/lesson-areas.md
   { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
   { [[ $mode == full ]] || picked z-nile; } && app_page_wanted && printf 'app page (node): %s\n' z-nile/app
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
@@ -710,6 +711,9 @@ done
 # an affected or static run checks them when z-nile's files changed (a game-only change does not).
 if [[ -d z-nile/skills ]] && { [[ $mode == full ]] || picked z-nile; }; then
   par_start "skills (./zn skills --check)" ./zn skills --check
+fi
+if [[ -f z-nile/lesson-areas.md ]] && { [[ $mode == full ]] || picked z-nile; }; then
+  par_start "lessons: stale sources" ./zn lessons --stale
 fi
 if [[ -d .agents ]] && { [[ $mode == full ]] || picked z-nile; }; then
   par_start "agents parity (./zn doctor --parity)" ./zn doctor --parity

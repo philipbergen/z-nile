@@ -318,6 +318,7 @@ z-nile/go/internal/cmd/land/watchkick.go
 z-nile/go/internal/cmd/leadfacts/leadfacts.go
 z-nile/go/internal/cmd/leadfacts/leadfacts_test.go
 z-nile/go/internal/cmd/lessons/lessons.go
+z-nile/go/internal/cmd/lessons/relevance.go
 z-nile/go/internal/cmd/livefacts/approvalfacts.go
 z-nile/go/internal/cmd/livefacts/codemap.go
 z-nile/go/internal/cmd/livefacts/jsoncompat.go
@@ -333,6 +334,7 @@ z-nile/go/internal/cmd/mergeready/base_test.go
 z-nile/go/internal/cmd/mergeready/judge.go
 z-nile/go/internal/cmd/mergeready/judge_test.go
 z-nile/go/internal/cmd/mergeready/mergeready.go
+z-nile/go/internal/cmd/metrics/lessons_sections.go
 z-nile/go/internal/cmd/metrics/metrics.go
 z-nile/go/internal/cmd/metrics/metrics_test.go
 z-nile/go/internal/cmd/metrics/outcomes.go
@@ -671,6 +673,7 @@ z-nile/go/internal/host/settings.go
 z-nile/go/internal/host/unusual.go
 z-nile/go/internal/host/unusual_test.go
 z-nile/go/internal/leadtime/leadtime.go
+z-nile/go/internal/lessonareas/lessonareas.go
 z-nile/go/internal/live/core.go
 z-nile/go/internal/live/live_test.go
 z-nile/go/internal/live/liveness.go

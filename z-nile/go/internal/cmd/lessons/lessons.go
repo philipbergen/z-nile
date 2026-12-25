@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/skills"
 	"znile/internal/gitx"
 	"znile/internal/host"
+	"znile/internal/lessonareas"
 	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/termstyle"
@@ -47,6 +48,7 @@ type Lesson struct {
 	From   string
 	Cause  string
 	Recurs string
+	Paths  []string
 	Body   string
 }
 
@@ -134,6 +136,9 @@ type Tree struct {
 	Problems []string
 	Ledger   string
 	Legacy   string
+	Areas    *lessonareas.Table
+	AreasRaw string
+	HasAreas bool
 }
 
 // LedgerRow represents one row of z-nile/skills/graduated.tsv.
@@ -158,10 +163,12 @@ type Graduate struct {
 
 // Query filters lessons in Select.
 type Query struct {
-	Skills []string
-	When   string
-	Tags   []string
-	Words  []string
+	Skills    []string
+	When      string
+	Tags      []string
+	Words     []string
+	Paths     []string
+	Exercised []string
 }
 
 // TagCount records the number of harvested review findings and distinct items referencing a lesson tag.
@@ -185,8 +192,8 @@ type Split struct {
 	Mean   float64
 }
 
-const lessonsUsage = "usage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n" +
-	"       ./zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
+const lessonsUsage = "usage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--for <id> | --diff | --paths <p>...] [--mode design|raft|final] [--full] [<word>...]\n" +
+	"       ./zn lessons --tags | --check | --graduate | --stale | --rounds <id> | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
 
 var (
 	kebabRe         = regexp.MustCompile(`^[a-z0-9]+-?[a-z0-9-]*$`)
@@ -223,7 +230,7 @@ var (
 	findingTryRe    = regexp.MustCompile(`^[Ff]\d+[^A-Za-z0-9\s]*$`)
 	lessonKeys      = map[string]bool{
 		"title": true, "when": true, "tags": true, "check": true,
-		"from": true, "cause": true, "recurs": true,
+		"from": true, "cause": true, "recurs": true, "paths": true,
 	}
 	whenValues = map[string]bool{"design": true, "build": true, "both": true}
 )
@@ -355,6 +362,30 @@ func Parse(id, text string) (*Lesson, string) {
 	if strings.TrimSpace(body) == "" {
 		return nil, fmt.Sprintf("%s: the body is empty", id)
 	}
+	var paths []string
+	if rawPaths, hasPaths := f["paths"]; hasPaths {
+		if !strings.HasPrefix(rawPaths, "[") || !strings.HasSuffix(rawPaths, "]") {
+			return nil, fmt.Sprintf("%s: paths must be a [p, q] list", id)
+		}
+		pInner := rawPaths[1 : len(rawPaths)-1]
+		paths = make([]string, 0)
+		for _, chunk := range strings.Split(pInner, ",") {
+			if pInner == "" {
+				break
+			}
+			p := strings.TrimSpace(chunk)
+			if !lessonareas.ValidPath(p) {
+				return nil, fmt.Sprintf("%s: path %s is not a repository path", id, p)
+			}
+			if slices.Contains(paths, p) {
+				return nil, fmt.Sprintf("%s: path %s is repeated", id, p)
+			}
+			paths = append(paths, p)
+		}
+		if len(paths) == 0 {
+			return nil, fmt.Sprintf("%s: paths needs at least one path", id)
+		}
+	}
 	return &Lesson{
 		ID:     id,
 		Skill:  skill,
@@ -366,6 +397,7 @@ func Parse(id, text string) (*Lesson, string) {
 		From:   f["from"],
 		Cause:  f["cause"],
 		Recurs: f["recurs"],
+		Paths:  paths,
 		Body:   body,
 	}, ""
 }
@@ -1101,6 +1133,48 @@ func Check(tree Tree) []string {
 		if !way {
 			add(fmt.Sprintf("%s: staging: cited by %d item(s); it needs two items, cause: defect d<NNNN>, recurs: or a line in legacy-lessons.txt", id, cnt))
 		}
+		checkClean := strings.TrimSpace(strings.TrimSuffix(l.Check, "?"))
+		titleClean := strings.TrimSpace(strings.TrimSuffix(l.Title, "?"))
+		if strings.EqualFold(checkClean, titleClean) {
+			add(fmt.Sprintf("%s: check repeats the title", id))
+		}
+		if len(tree.Folders) > 0 && len(strings.Fields(checkClean)) < 4 {
+			add(fmt.Sprintf("%s: check is not concrete", id))
+		}
+		if tree.HasAreas && tree.Areas != nil {
+			for _, tg := range l.Tags {
+				if tg == "core" || tg == "mode" {
+					add(fmt.Sprintf("%s: reserved tag %s", id, tg))
+				}
+			}
+			if len(tree.Folders) > 0 {
+				isCore := IsCore(*l, tree.Areas)
+				hasListedArea := false
+				for _, tg := range l.Tags {
+					if len(tree.Areas.Areas[tg]) > 0 {
+						hasListedArea = true
+					} else if len(l.Paths) == 0 && !isCore && tg != "core" && tg != "mode" {
+						add(fmt.Sprintf("%s: unlisted tag %s", id, tg))
+					}
+				}
+				inMode := false
+				for _, list := range tree.Areas.Exercised {
+					if slices.Contains(list, l.Skill) {
+						inMode = true
+						break
+					}
+				}
+				inSkillMap := len(tree.Areas.Skills[l.Skill]) > 0
+				if len(l.Paths) == 0 && !isCore && !hasListedArea && !inMode && !inSkillMap {
+					add(fmt.Sprintf("%s: unreachable by any selector", id))
+				}
+			}
+		}
+	}
+	if tree.HasAreas && tree.Areas != nil {
+		for _, p := range tree.Areas.Problems {
+			add(p)
+		}
 	}
 
 	type lineProb struct{ stem, finding, text string }
@@ -1649,6 +1723,14 @@ func Load(root string) (Tree, error) {
 			tree.Legacy = string(raw)
 		}
 	}
+	if ap := filepath.Join(root, filepath.FromSlash(lessonareas.File)); guardutil.IsFile(ap) {
+		if raw, rerr := os.ReadFile(ap); rerr == nil {
+			tree.HasAreas = true
+			tree.AreasRaw = string(raw)
+			tbl := lessonareas.Parse(tree.AreasRaw)
+			tree.Areas = &tbl
+		}
+	}
 	return tree, nil
 }
 
@@ -1677,6 +1759,8 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		"--skill": true, "--when": true, "--tag": true, "--full": true,
 		"--tags": true, "--check": true, "--graduate": true,
 		"--uncovered": true, "--unattributed": true, "--check-review": true,
+		"--for": true, "--diff": true, "--paths": true, "--mode": true,
+		"--stale": true, "--rounds": true,
 	}
 	optCount := 0
 	for _, k := range guardutil.SortedKeys(flagOpts) {
@@ -1691,19 +1775,26 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		optCount++
 	}
 	modes := 0
-	for _, k := range []string{"--tags", "--check", "--graduate", "--uncovered", "--unattributed", "--check-review"} {
+	for _, k := range []string{"--tags", "--check", "--graduate", "--uncovered", "--unattributed", "--check-review", "--stale", "--rounds"} {
 		if len(flagOpts[k]) > 0 {
 			modes++
 		}
 	}
 	if modes > 0 && (optCount > 1 || (len(flagOpts["--uncovered"]) == 0 && len(flagOpts["--unattributed"]) == 0 && len(pos) > 0)) {
-		return usage("--tags, --check, --graduate, --check-review, --uncovered and --unattributed take no other option")
+		return usage("--tags, --check, --graduate, --stale, --rounds, --check-review, --uncovered and --unattributed take no other option")
 	}
 	when := ""
 	if vals := flagOpts["--when"]; len(vals) > 0 {
 		when = vals[0]
 		if len(vals) > 1 || (when != "design" && when != "build") {
 			return usage("--when is design or build")
+		}
+	}
+	reviewMode := ""
+	if vals := flagOpts["--mode"]; len(vals) > 0 {
+		reviewMode = vals[0]
+		if len(vals) > 1 || (reviewMode != "design" && reviewMode != "raft" && reviewMode != "final") {
+			return usage("--mode is design, raft or final")
 		}
 	}
 
@@ -1715,6 +1806,8 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		harvestFlag = "--uncovered"
 	case len(flagOpts["--unattributed"]) > 0:
 		harvestFlag = "--unattributed"
+	case len(flagOpts["--stale"]) > 0:
+		harvestFlag = "--stale"
 	}
 	if harvestFlag != "" && cli.EnvLookup(opts.Env, "ZN_LESSONS_HARVEST") == "" {
 		origGate, gateWarn := host.ReadOriginSettings(ctx, dir, opts.Env)
@@ -1733,6 +1826,41 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		return 1
 	}
 	sources := Sources(tree.Items)
+
+	if len(flagOpts["--stale"]) > 0 {
+		probs := checkStaleSources(ctx, dir, tree, stderr)
+		if len(probs) > 0 {
+			fmt.Fprintln(stdout, strings.Join(probs, "\n"))
+			return 1
+		}
+		fmt.Fprintln(stdout, "lessons: no stale sources")
+		return 0
+	}
+
+	if vals := flagOpts["--rounds"]; len(vals) > 0 {
+		if len(vals) != 1 {
+			return usage("--rounds takes one item id")
+		}
+		res, rerr := CheckRounds(dir, vals[0], tree)
+		if rerr != nil {
+			fmt.Fprintf(stderr, "rounds: %s\n", rerr.Error())
+			return 1
+		}
+		fmt.Fprintf(stdout, "rounds: %s design %d/%d, final %d/%d\n", res.ID, res.DesignCount, res.DesignMax, res.FinalCount, res.FinalMax)
+		failed := false
+		if res.DesignMissing {
+			fmt.Fprintf(stdout, "rounds: %s design reached max (%d) without a prompt-failure note\n", res.ID, res.DesignMax)
+			failed = true
+		}
+		if res.FinalMissing {
+			fmt.Fprintf(stdout, "rounds: %s final reached max (%d) without a prompt-failure note\n", res.ID, res.FinalMax)
+			failed = true
+		}
+		if failed {
+			return 1
+		}
+		return 0
+	}
 
 	if len(flagOpts["--check"]) > 0 {
 		tp := opts.TermProfile()
@@ -1838,6 +1966,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		var gaps []string
 		if len(flagOpts["--uncovered"]) > 0 {
 			gaps = Uncovered(items)
+			gaps = append(gaps, checkStaleSources(ctx, dir, tree, stderr)...)
 		} else {
 			gaps = Unattributed(items)
 		}
@@ -1933,12 +2062,96 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		return 0
 	}
 
-	chosen := Select(all, sources, Query{
-		Skills: flagOpts["--skill"],
-		When:   when,
-		Tags:   flagOpts["--tag"],
-		Words:  pos,
-	})
+	var effAreas *lessonareas.Table
+	hasFilter := len(flagOpts["--for"]) > 0 || len(flagOpts["--diff"]) > 0 || len(flagOpts["--paths"]) > 0 || reviewMode != ""
+	if hasFilter && !tree.HasAreas {
+		fmt.Fprintf(stderr, "lessons: missing %s\n", lessonareas.File)
+		return 1
+	}
+	if hasFilter && tree.HasAreas {
+		eff, _ := loadEffectiveAreas(ctx, dir, tree, stderr)
+		if len(eff.Problems) > 0 {
+			fmt.Fprintln(stderr, strings.Join(eff.Problems, "\n"))
+			return 1
+		}
+		effAreas = eff
+	}
+
+	var qPaths []string
+	forID := ""
+	forProject := ""
+	if vals := flagOpts["--for"]; len(vals) > 0 {
+		if len(vals) != 1 {
+			return usage("--for takes one item id")
+		}
+		forID = vals[0]
+		reg, _ := projects.Load(dir)
+		paths, proj, ok := resolveForTarget(dir, forID, &reg, effAreas, stderr)
+		if !ok {
+			return 1
+		}
+		forProject = proj
+		for _, p := range paths {
+			if !slices.Contains(qPaths, p) {
+				qPaths = append(qPaths, p)
+			}
+		}
+	}
+	if len(flagOpts["--diff"]) > 0 {
+		diffOut, _, derr := gitx.Run(ctx, dir, nil, "diff", "--name-only", "origin/main...HEAD")
+		if derr != nil {
+			fmt.Fprintf(stderr, "warning: git diff origin/main...HEAD failed: %s\n", derr.Error())
+		} else {
+			for _, line := range strings.Split(diffOut, "\n") {
+				p := strings.TrimSpace(line)
+				if p != "" && !slices.Contains(qPaths, p) {
+					qPaths = append(qPaths, p)
+				}
+			}
+		}
+	}
+	for _, p := range flagOpts["--paths"] {
+		p = strings.TrimSpace(p)
+		if p != "" && !slices.Contains(qPaths, p) {
+			qPaths = append(qPaths, p)
+		}
+	}
+	var exercised []string
+	if reviewMode != "" && effAreas != nil {
+		exercised = effAreas.Exercised[reviewMode]
+	}
+
+	pool := all
+	if forID != "" && forProject != "" && len(qPaths) > 0 {
+		pool = make([]Lesson, 0, len(all))
+		for _, l := range all {
+			owner := tree.Owners[l.Skill]
+			if owner == "" || owner == "z-nile" || owner == forProject {
+				pool = append(pool, l)
+			}
+		}
+	}
+	chosen := SelectWithAreas(pool, sources, Query{
+		Skills:    flagOpts["--skill"],
+		When:      when,
+		Tags:      flagOpts["--tag"],
+		Words:     pos,
+		Paths:     qPaths,
+		Exercised: exercised,
+	}, tree.Folders, effAreas)
+	if len(flagOpts["--for"]) > 0 || len(flagOpts["--diff"]) > 0 || len(flagOpts["--paths"]) > 0 {
+		coreCount := 0
+		for _, l := range chosen {
+			if IsCore(l, effAreas) {
+				coreCount++
+			}
+		}
+		target := "--paths"
+		if forID != "" {
+			target = forID
+		}
+		fmt.Fprintf(stderr, "lessons: %d for %s (%d core)\n", len(chosen), target, coreCount)
+	}
 	if len(flagOpts["--full"]) == 0 {
 		if !tp.Layout {
 			fmt.Fprint(stdout, Index(chosen, sources))

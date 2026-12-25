@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"znile/internal/cmd/query"
+	"znile/internal/lessonareas"
 )
 
 func writeLessonFile(t *testing.T, path, content string) {
@@ -201,5 +202,145 @@ func TestQuestionsEscapeHarvest(t *testing.T) {
 		if strings.Contains(checkProbs, forbid) {
 			t.Fatalf("unexpected Check problem containing %q in:\n%s", forbid, checkProbs)
 		}
+	}
+}
+
+func TestRelevanceHelpersAndPathsParsing(t *testing.T) {
+	t.Parallel()
+
+	// Valid paths: frontmatter.
+	l, errMsg := Parse("z-design/explicit", "---\ntitle: Explicit\nwhen: design\ntags: [gate]\npaths: [z-nile/go/internal/cmd/lessons, scripts]\ncheck: Does explicit path match lessons?\n---\nBody.\n")
+	if errMsg != "" || l == nil {
+		t.Fatalf("expected valid Parse, got %q", errMsg)
+	}
+	if len(l.Paths) != 2 || l.Paths[0] != "z-nile/go/internal/cmd/lessons" {
+		t.Fatalf("unexpected Paths: %v", l.Paths)
+	}
+
+	// Rejected paths: frontmatter.
+	for _, tc := range []struct {
+		name, paths, want string
+	}{
+		{"not list", "paths: z-nile/check.sh", "paths must be a [p, q] list"},
+		{"empty", "paths: []", "paths needs at least one path"},
+		{"invalid", "paths: [../escape]", "not a repository path"},
+		{"sentinel", "paths: [@skill]", "not a repository path"},
+		{"repeat", "paths: [scripts, scripts]", "is repeated"},
+	} {
+		_, em := Parse("z-design/bad", "---\ntitle: Bad\nwhen: design\ntags: [gate]\n"+tc.paths+"\ncheck: Is this check valid enough?\n---\nBody.\n")
+		if !strings.Contains(em, tc.want) {
+			t.Errorf("%s: got %q, want %q", tc.name, em, tc.want)
+		}
+	}
+
+	areas := lessonareas.Parse(strings.Join([]string{
+		"core: process",
+		"mode design: zz-review",
+		"skill pickman-arch: pickman/src",
+		"gate: z-nile/check.sh",
+		"item-area: @item",
+		"skill-area: @skill",
+	}, "\n"))
+	coreLesson := Lesson{ID: "z-design/core", Skill: "z-design", When: "both", Tags: []string{"process"}, Check: "Is core rule satisfied?"}
+	explicitLesson := Lesson{ID: "z-design/explicit", Skill: "z-design", When: "design", Tags: []string{"gate"}, Paths: []string{"z-nile/go/internal/cmd/lessons"}, Check: "Does explicit path match?"}
+	itemLesson := Lesson{ID: "z-design/item", Skill: "z-design", When: "design", Tags: []string{"item-area"}, Check: "Does item sentinel match?"}
+	gameLesson := Lesson{ID: "pickman-arch/logic", Skill: "pickman-arch", When: "build", Tags: []string{"skill-area"}, Check: "Is logic layer pure?"}
+	all := []Lesson{coreLesson, explicitLesson, itemLesson, gameLesson}
+	folders := map[string]string{"z-design": "z-nile/skills/z-design", "pickman-arch": "pickman/skills/pickman-arch"}
+
+	// Empty q.Paths behaves like Select.
+	if got := SelectWithAreas(all, nil, Query{}, folders, &areas); len(got) != len(all) {
+		t.Fatalf("empty q.Paths returned %d, want %d", len(got), len(all))
+	}
+	if !IsCore(coreLesson, &areas) || IsCore(explicitLesson, &areas) {
+		t.Fatal("IsCore mismatch")
+	}
+	// Explicit paths: overrides tags (z-nile/check.sh does NOT match explicitLesson even though tag is gate).
+	if PathMatches(explicitLesson, []string{"z-nile/check.sh"}, folders["z-design"], &areas) {
+		t.Fatal("explicit paths: must not fall back to tag or skill folder")
+	}
+	if !PathMatches(explicitLesson, []string{"z-nile/go/internal/cmd/lessons/lessons.go"}, folders["z-design"], &areas) {
+		t.Fatal("explicit paths: should match overlapping file")
+	}
+	if !PathMatches(itemLesson, []string{".trackers/z-nile/issues/c0166/c0166.md"}, folders["z-design"], &areas) {
+		t.Fatal("@item sentinel should match tracker issue path")
+	}
+	if !Relevant(coreLesson, []string{"pickman/src/Main.luau"}, folders["z-design"], &areas) {
+		t.Fatal("Relevant should match core lesson")
+	}
+	sel := SelectWithAreas(all, nil, Query{Paths: []string{"pickman/src/Main.luau"}, Exercised: []string{"zz-review"}}, folders, &areas)
+	if len(sel) != 2 || sel[0].ID != "pickman-arch/logic" || sel[1].ID != "z-design/core" {
+		t.Fatalf("SelectWithAreas unexpected: %+v", sel)
+	}
+}
+
+func TestRecurrenceAndPromptNotes(t *testing.T) {
+	t.Parallel()
+	if LaterCount(0) != 0 || LaterCount(1) != 0 || LaterCount(3) != 2 {
+		t.Fatal("LaterCount mismatch")
+	}
+	if !Recurred(true, false) || Recurred(true, true) || Recurred(false, false) {
+		t.Fatal("Recurred mismatch")
+	}
+	if !StaleSource(true, true, false) || StaleSource(false, true, false) || StaleSource(true, true, true) {
+		t.Fatal("StaleSource mismatch")
+	}
+	doc := "# c0010\n\n## Prompt failure\n- design rounds reached max (2) at design-review-002.md: the capture prompt was unclear: \"vague goal\".\n\n## Other\n- design rounds reached max (2) at design-review-002.md: the capture prompt was unclear: \"ignored\".\n"
+	bullets := PromptFailure(doc)
+	if len(bullets) != 1 {
+		t.Fatalf("PromptFailure = %v, want 1 bullet", bullets)
+	}
+	notes := PromptNoteEntries("c0010", "- note max design rounds (2), capture prompt unclear (erred z-idea): z-idea/clear-goal\n")
+	if len(notes) != 1 || notes[0].Kind != "design" || notes[0].Count != 2 || notes[0].Step != "capture" {
+		t.Fatalf("PromptNoteEntries = %+v", notes)
+	}
+	known := map[string]bool{"z-idea/clear-goal": true}
+	if NeedsPromptNote("design", 1, 2, 2, bullets, notes, known) {
+		t.Fatal("expected satisfied prompt note")
+	}
+	if !NeedsPromptNote("design", 1, 2, 2, bullets, notes, map[string]bool{}) {
+		t.Fatal("expected unknown lesson ID to still require prompt note")
+	}
+	if NeedsPromptNote("design", 2, 3, 2, nil, nil, known) {
+		t.Fatal("expected already-past-max not to re-trigger")
+	}
+	if !NeedsPromptNote("design", 1, 2, 2, nil, nil, known) {
+		t.Fatal("expected missing bullet to require prompt note")
+	}
+}
+
+func TestFailClosedMissingAreasAndStaleDelta(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeLessonFile(t, filepath.Join(dir, "z-nile/projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/z-design/SKILL.md"), "---\nname: z-design\n---\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/z-design/lessons/rule-one.md"), "---\ntitle: Rule one\nwhen: design\ntags: [process]\ncheck: Did design verify rule one?\nfrom: c0010\n---\nBody.\n")
+	writeLessonFile(t, filepath.Join(dir, ".trackers/z-nile/issues/c0010/c0010.md"), "---\nid: c0010\ntype: chore\ntitle: T\nslug: t\n---\n\n### Touched modules\n- `z-nile/check.sh`\n")
+
+	// Missing z-nile/lesson-areas.md fails closed on --for and --mode.
+	for _, flag := range []struct{ k, v string }{{"--for", "c0010"}, {"--mode", "design"}} {
+		var out, errBuf bytes.Buffer
+		code := Run(context.Background(), nil, map[string][]string{flag.k: {flag.v}}, query.Options{
+			Dir:    dir,
+			Stdout: &out,
+			Stderr: &errBuf,
+			Env:    []string{"ZN_LESSONS_HARVEST=on"},
+		})
+		if code != 1 || !strings.Contains(errBuf.String(), "missing z-nile/lesson-areas.md") {
+			t.Errorf("%s %s without areas table: code=%d stderr=%q", flag.k, flag.v, code, errBuf.String())
+		}
+	}
+
+	// Missing origin remote warns on --stale.
+	writeLessonFile(t, filepath.Join(dir, "z-nile/lesson-areas.md"), "core: process\nprocess: @skill\n")
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), nil, map[string][]string{"--stale": {"true"}}, query.Options{
+		Dir:    dir,
+		Stdout: &out,
+		Stderr: &errBuf,
+		Env:    []string{"ZN_LESSONS_HARVEST=on"},
+	})
+	if code != 0 || !strings.Contains(errBuf.String(), "no origin remote") {
+		t.Errorf("--stale without origin remote: code=%d out=%q stderr=%q", code, out.String(), errBuf.String())
 	}
 }
