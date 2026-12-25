@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="ada5387e236bb18fea96cc6c657bcd79fbca01e53c33fa0facb22639b18f7121">
+<title>c0166: Reviewers read only relevant lessons</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+    --cobalt: #1d5d9b;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  ul.mods { padding-left: 1.25rem; }
+  ul.mods li { margin: 0.25rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0166: Reviewers read only relevant lessons</h1>
+  <p>Pure Go lesson filtering by touched paths and areas, stricter check-question validation, recurrence enforcement when a lesson fails to prevent a repeat, and prompt-failure tracing when reviews hit their configured maximum rounds.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Today every design and code reviewer reads the entire lesson list (~409 lessons across 463 tags), diluting the checks that actually apply to the ticket under review. This chore adds a single area map (<code>z-nile/lesson-areas.md</code>) plus optional per-lesson <code>paths:</code> frontmatter so <code>./zn lessons --for &lt;id&gt;</code>, <code>--diff</code>, <code>--paths</code>, and <code>--mode &lt;design|raft|final&gt;</code> return only core and path/area-relevant lessons for the ticket's project. It also makes <code>./zn lessons --check</code> verify every lesson is reachable and has a concrete check question, enforces rewriting a lesson's <code>check:</code> line when it gains a later source on a branch (<code>--stale</code>), and checks/reports reviews that hit their configured <code>[rounds]</code> maximum (<code>--rounds</code> and <code>./zn metrics</code>).</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="45" width="170" height="90" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="109" y="82" text-anchor="middle" font-size="13" fill="#2c2723">409 active lessons</text>
+    <text x="109" y="102" text-anchor="middle" font-size="12" fill="#6e655a">463 unmapped tags</text>
+    <line x1="194" y1="90" x2="246" y2="90" stroke="#57606a" stroke-width="2"/>
+    <polygon points="246,85 256,90 246,95" fill="#57606a"/>
+    <rect x="256" y="45" width="180" height="90" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="346" y="78" text-anchor="middle" font-size="13" fill="#2c2723">zz-review reads ALL</text>
+    <text x="346" y="98" text-anchor="middle" font-size="12" fill="#6e655a">no path/project filter</text>
+    <text x="346" y="116" text-anchor="middle" font-size="11" fill="#7a5a18">checks diluted</text>
+    <line x1="436" y1="90" x2="488" y2="90" stroke="#57606a" stroke-width="2"/>
+    <polygon points="488,85 498,90 488,95" fill="#57606a"/>
+    <rect x="498" y="45" width="158" height="90" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="577" y="78" text-anchor="middle" font-size="13" fill="#2c2723">No recurrence</text>
+    <text x="577" y="98" text-anchor="middle" font-size="12" fill="#6e655a">or max-round trace</text>
+    <text x="577" y="116" text-anchor="middle" font-size="11" fill="#6e655a">in metrics / gate</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul class="mods">
+    <li><code>z-nile/go/internal/lessonareas/lessonareas.go</code> — pure standard-library parser, validator, path overlap checker, and <code>origin/main</code> union helper for <code>z-nile/lesson-areas.md</code>.</li>
+    <li><code>z-nile/go/internal/lessonareas/lessonareas_test.go</code> — Go unit tests for <code>ValidPath</code>, <code>Overlap</code>, <code>Parse</code>, <code>Union</code>, and <code>IsItemPath</code>.</li>
+    <li><code>z-nile/go/internal/cmd/lessons/lessons.go</code> — load optional <code>lesson-areas.md</code>, parse optional <code>paths:</code> frontmatter, add <code>--for</code>, <code>--diff</code>, <code>--paths</code>, <code>--mode</code>, <code>--stale</code>, and <code>--rounds</code> CLI flags and <code>--check</code> concreteness/reachability rules.</li>
+    <li><code>z-nile/go/internal/cmd/lessons/relevance.go</code> — pure helpers <code>IsCore</code>, <code>PathMatches</code>, <code>Relevant</code>, <code>SelectWithAreas</code>, <code>LaterCount</code>, <code>Recurred</code>, <code>StaleSource</code>, <code>PromptFailure</code>, <code>PromptNoteEntries</code>, and <code>NeedsPromptNote</code>.</li>
+    <li><code>z-nile/go/internal/cmd/lessons/lessons_test.go</code> — Go unit tests for relevance matching, concreteness/reachability checks, recurrence, and prompt-failure note validation.</li>
+    <li><code>z-nile/go/cmd/zn/wave_a3.go</code> — mark <code>--diff</code> and <code>--stale</code> as boolean flags for <code>./zn lessons</code>.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code> — update the CLI help line for <code>lessons</code> with the new flags.</li>
+    <li><code>z-nile/go/internal/cmd/metrics/sections.go</code> — register the two new read-only metrics sections.</li>
+    <li><code>z-nile/go/internal/cmd/metrics/lessons_sections.go</code> — print <code>## Review rounds at max</code> and <code>## Lesson recurrence</code>.</li>
+    <li><code>z-nile/lesson-areas.md</code> — committed table mapping <code>core</code> tags, 3 <code>c0458</code> modes, all project <code>*-arch</code>/<code>*-test</code> skills (including <code>artillery</code>), and all 463 active lesson tags.</li>
+    <li><code>z-nile/check.sh</code> — add parallel static stage <code>lessons: stale sources</code> and its <code>--plan</code> line outside <code>gate_tracker_stages()</code>.</li>
+    <li><code>z-nile/tests/lib/engine.luau</code> — exclude <code>z-nile/lesson-areas.md</code> from fixture copies via <code>LESSON_STATE</code> and <code>PATHSPECS</code> so legacy specs remain green.</li>
+    <li><code>z-nile/skills/zz-review/SKILL.md</code> — update Design/Code/Final mode item 10 to use <code>--for &lt;id&gt; --mode &lt;m&gt; --when &lt;w&gt; --full</code> (and <code>--diff</code> for final mode).</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code> — update the <code>lessons</code> command table row and document <code>paths:</code>, <code>lesson-areas.md</code>, check-line rewrites on recurrence, and max-round prompt-failure notes.</li>
+    <li><code>z-nile/skills/z-design/SKILL.md</code> — document <code>--rounds &lt;id&gt;</code>, prompt-failure notes, and check-line rewrites on recurrence.</li>
+    <li><code>z-nile/skills/z-raft/SKILL.md</code> — document <code>--rounds &lt;id&gt;</code>, prompt-failure notes, and check-line rewrites on recurrence.</li>
+    <li><code>z-nile/skills/zz-execute/SKILL.md</code> — document <code>--rounds &lt;id&gt;</code>, prompt-failure notes, and check-line rewrites on recurrence.</li>
+    <li><code>z-nile/skills/zz-stats/SKILL.md</code> — document the new <code>Review rounds at max</code> and <code>Lesson recurrence</code> metrics sections.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="24" width="168" height="58" rx="8" fill="#e8f1fa" stroke="#1d5d9b"/>
+    <text x="108" y="49" text-anchor="middle" font-size="12" fill="#2c2723">Touched modules / --diff</text>
+    <text x="108" y="67" text-anchor="middle" font-size="11" fill="#1d5d9b">+ project &amp; mode skills</text>
+    <rect x="24" y="98" width="168" height="58" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="108" y="123" text-anchor="middle" font-size="12" fill="#2c2723">z-nile/lesson-areas.md</text>
+    <text x="108" y="141" text-anchor="middle" font-size="11" fill="#7a5a18">+ optional paths: override</text>
+    <line x1="192" y1="53" x2="244" y2="85" stroke="#1d5d9b" stroke-width="2"/>
+    <line x1="192" y1="127" x2="244" y2="95" stroke="#7a5a18" stroke-width="2"/>
+    <rect x="244" y="45" width="184" height="90" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="336" y="76" text-anchor="middle" font-size="13" fill="#2c2723">Core + Relevant Only</text>
+    <text x="336" y="96" text-anchor="middle" font-size="11" fill="#1a7f37">lessons: N for id (K core)</text>
+    <text x="336" y="114" text-anchor="middle" font-size="11" fill="#6e655a">c0516/c0517 build on this</text>
+    <line x1="428" y1="90" x2="478" y2="90" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="478,85 488,90 478,95" fill="#1a7f37"/>
+    <rect x="488" y="24" width="168" height="58" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="572" y="49" text-anchor="middle" font-size="12" fill="#2c2723">--stale &amp; --check</text>
+    <text x="572" y="67" text-anchor="middle" font-size="11" fill="#1a7f37">concrete, reachable, fresh</text>
+    <rect x="488" y="98" width="168" height="58" rx="8" fill="#e8f1fa" stroke="#1d5d9b"/>
+    <text x="572" y="123" text-anchor="middle" font-size="12" fill="#2c2723">--rounds &amp; metrics</text>
+    <text x="572" y="141" text-anchor="middle" font-size="11" fill="#1d5d9b">max-round prompt failure</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Pure Go implementation and Go acceptance tests</h3>
+    <ul class="pros">
+      <li>Matches <code>taste.md</code> (Go for z-nile tooling) and <code>z-design</code> step 4 (Go acceptance tests via <code>pickman_signal_jail</code>).</li>
+      <li>Reuses existing <code>query.TouchedModules</code>, <code>query.WalkModelsRoundsAt</code>, and <code>metrics</code>'s <code>sections</code> registry.</li>
+    </ul>
+    <ul class="cons">
+      <li>Supersedes the earlier pre-Go Luau design wording and old <code>.spec.luau</code> acceptance files.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Central <code>z-nile/lesson-areas.md</code> table plus optional <code>paths:</code></h3>
+    <ul class="pros">
+      <li>Maps all 463 active tags across 409 lessons in one place with zero mass edits to existing lesson files.</li>
+      <li>Keeps legacy fixtures green via <code>engine.LESSON_STATE</code>/<code>PATHSPECS</code> exclusion and gives <code>c0516</code>/<code>c0517</code> clean exported Go hooks.</li>
+    </ul>
+    <ul class="cons">
+      <li>Future tags need one row added to <code>z-nile/lesson-areas.md</code> in the same commit as the lesson.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Configured <code>[rounds]</code> maximum with grouped <code>c0136</code> harvest notes</h3>
+    <ul class="pros">
+      <li>Honors the owner's 2026-11-20 decision to read review round caps from TOML by stage and risk level.</li>
+      <li>Routes unclear-prompt findings straight back into the responsible step via <code>c0136</code>'s <code>(erred &lt;skill&gt;)</code> group while ignoring historical <code>stream-review-*</code> files.</li>
+    </ul>
+    <ul class="cons">
+      <li>Reaching the configured maximum requires both a <code>## Prompt failure</code> bullet and a grouped <code>harvest.md</code> note.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 4: <code>lessons: stale sources</code> static stage outside <code>gate_tracker_stages()</code></h3>
+    <ul class="pros">
+      <li>Leaves <code>proofcache.TrackerStages</code> and <code>TestProofCacheTrackerStages</code> untouched.</li>
+      <li>Respects <code>origin/main:z-nile/settings.toml</code>'s <code>lessons_harvest</code> switch (<code>ZN_LESSONS_HARVEST</code>).</li>
+    </ul>
+    <ul class="cons">
+      <li>Proof-cache hits skip re-running <code>--stale</code> separately from static stages.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
