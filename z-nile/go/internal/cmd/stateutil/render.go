@@ -37,6 +37,9 @@ const UsageText = `usage: ./zn <command> ...
   release <R-id> [--force]                      give back a rafting claim: what carries its stamp goes back to
                                                 prepared (design ready) or new (z-raft)
   raft-plan [--apply]                           propose concept-coupled new raft / fold commands (--apply executes them)
+  rebalance-tributaries [--project <name>] [--apply]
+                                                preview or assign unassigned/absent open idle backlog tickets to
+                                                tributaries.toml (--apply runs in a worktree only)
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, landed by the branch's pull request)

@@ -1,0 +1,24 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 01:22	f0729: implement rebalance-tributaries, CLI wiring, and unit tests	1001	7	build							tokens,wall,cpu,ai
+2026-12-23 20:40	static	0	0	test			307.844	14.117		307.844	tokens,ai
+2026-12-23 20:53	static	0	0	test			153.298	12.939		153.298	tokens,ai
+2026-12-23 20:53	1 spec	0	0	test			6.929	4.873		6.929	tokens,ai
+2026-12-23 20:53	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 01:54	affected	0	0	test			2054.380	16.463		2054.380	tokens,ai
+2026-12-24 03:40	R0419: dispatch zz-review	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 04:22	R0419: dispatch zz-review	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-24 04:59	affected	0	0	test			1682.170	29.312		1682.170	tokens,ai
+2026-12-24 04:59	6 runs	0	0	other			1166.207	22.443			tokens,ai
+2026-12-24 05:01	R0419: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-24 05:04	f0729: fix F2 (origin-anchored overlay), F3 (live raft issues list), and F4 (adapter test coverage)	67	20	code-review							tokens,wall,cpu,ai
+2026-12-24 05:05	R0419: final-refute-001, Open to the human for F1, handoff note	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 05:07	f0729: implement TF-IDF cosine centroid+purpose Pass 2 and verification log	268	33	build							tokens,wall,cpu,ai
+2026-12-25 05:11	static	0	0	test			113.567	15.778		113.567	tokens,ai
+2026-12-25 05:11	static	0	0	test			3.056	9.056		3.056	tokens,ai
+2026-12-25 05:11	static	0	0	test			3.767	9.979		3.767	tokens,ai
+2026-12-25 05:17	static	0	0	test			333.372	10.528		333.372	tokens,ai
+2026-12-25 05:24	static	0	0	test			224.529	16.854		224.529	tokens,ai
+2026-12-25 05:31	static	0	0	test			355.926	15.671		355.926	tokens,ai
+2026-12-25 05:32	static	0	0	test			77.153	12.063		77.153	tokens,ai
+2026-12-25 05:34	1 spec	0	0	test			94.406	10.612		94.406	tokens,ai
+2026-12-25 05:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
