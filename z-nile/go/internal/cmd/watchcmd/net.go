@@ -10,16 +10,20 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/outcomefacts"
 	"znile/internal/cmd/reap"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/outcomes"
 	"znile/internal/proc"
 	"znile/internal/projects"
+	"znile/internal/store"
 	"znile/internal/watchmap"
 )
 
@@ -287,10 +291,11 @@ func (n *net) round(ctx context.Context) error {
 	}
 	switch code {
 	case 0:
+		prevPassed := n.passedAt(ctx)
 		if err := n.recordPass(ctx, head); err != nil {
 			return err
 		}
-		if err := n.slowTier(ctx, head); err != nil {
+		if err := n.slowTier(ctx, prevPassed, head); err != nil {
 			return err
 		}
 		// The Go suite's time does not depend on the slow tier: its budget is judged after it, passed or failed (f0643 G8).
@@ -301,7 +306,8 @@ func (n *net) round(ctx context.Context) error {
 		fmt.Fprint(n.err, output)
 		return stateutil.CLIFail("watch-net: the suite failed and named no spec")
 	}
-	if pushed, err := n.repairAndPush(ctx, output, head); err != nil || pushed {
+	prevPassed := n.passedAt(ctx)
+	if pushed, err := n.repairAndPush(ctx, output, prevPassed, head); err != nil || pushed {
 		return err
 	}
 	// Another machine landed first. This net's commit is still HEAD, so start again from the newest main and mend its tree.
@@ -311,7 +317,7 @@ func (n *net) round(ctx context.Context) error {
 	if _, err := n.wt.must(ctx, "reset", "--quiet", "--hard", rebasedOnMain); err != nil {
 		return err
 	}
-	pushed, err := n.repairAndPush(ctx, output, head)
+	pushed, err := n.repairAndPush(ctx, output, prevPassed, head)
 	if err == nil && !pushed {
 		err = stateutil.CLIFail("watch-net: push rejected twice")
 	}
@@ -351,8 +357,97 @@ func (n *net) recordPass(ctx context.Context, head string) error {
 	return nil
 }
 
+// sanitizeOutcomeSummary normalizes an outcome summary to a single non-empty line free of '|' characters.
+func sanitizeOutcomeSummary(summary string) string {
+	s := strings.ReplaceAll(summary, "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "|", "/")
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "post-merge check failed"
+	}
+	return s
+}
+
+// recordOutcome appends a post-merge-check row against the newest qualifying commit in prevPassed..head (or firstRunDepth when prevPassed is empty).
+func (n *net) recordOutcome(ctx context.Context, prevPassed, head, defectID, summary string) error {
+	if prevPassed != "" {
+		if prevPassed == head {
+			return nil
+		}
+		if !n.wt.ok(ctx, "merge-base", "--is-ancestor", prevPassed, head) {
+			return nil
+		}
+		// Ensure prevPassed lies strictly on head's first-parent line so the loop cannot walk past it.
+		var revArgs []string
+		if pOut, _, hasP := n.wt.try(ctx, "rev-parse", "--verify", "--quiet", prevPassed+"^1"); hasP && pOut != "" {
+			revArgs = []string{"rev-list", "--first-parent", pOut + ".." + head}
+		} else {
+			revArgs = []string{"rev-list", "--first-parent", head}
+		}
+		fpOut, _, okFP := n.wt.try(ctx, revArgs...)
+		if !okFP || !slices.Contains(strings.Fields(fpOut), prevPassed) {
+			return nil
+		}
+	}
+	tr, err := store.OpenTracker(n.wt.dir)
+	if err != nil {
+		return err
+	}
+	filedAt := time.Now().UTC().Truncate(time.Second).Unix()
+	limit := firstRunDepth
+	if prevPassed != "" {
+		limit = 0
+	}
+	at := head
+	for i := 0; ; i++ {
+		if at == "" || (prevPassed != "" && at == prevPassed) {
+			return nil
+		}
+		if limit > 0 && i >= limit {
+			return nil
+		}
+		parent, _, hasParent := n.wt.try(ctx, "rev-parse", "--verify", "--quiet", at+"^1")
+		if !hasParent || parent == "" {
+			return nil
+		}
+		ch, findings, projRoot, rerr := outcomefacts.ResolveChange(ctx, n.wt.dir, n.env.Environ, tr, at)
+		if rerr == nil {
+			if !outcomes.WithinWindow(ch.MergedAt, filedAt) {
+				return nil
+			}
+			rec := outcomes.Record{
+				Merged:   ch.SHA,
+				MergedAt: ch.MergedAt,
+				FiledAt:  filedAt,
+				Kind:     "post-merge-check",
+				Ref:      defectID,
+				Risk:     ch.Risk,
+				Approval: ch.Approval,
+				Findings: findings,
+				Flagged:  false,
+				Summary:  sanitizeOutcomeSummary(summary),
+			}
+			rel, werr := outcomefacts.RecordToFile(n.wt.dir, projRoot, rec)
+			if werr != nil {
+				if strings.Contains(strings.ToLower(werr.Error()), "duplicate") {
+					return nil
+				}
+				return werr
+			}
+			short := ch.SHA
+			if len(short) > 12 {
+				short = short[:12]
+			}
+			fmt.Fprintf(n.out, "watch-net: recorded outcome for %s (%s) in %s\n", short, defectID, rel)
+			return nil
+		}
+		at = parent
+	}
+}
+
 // slowTier runs after a pass, off the landing path. A failure opens one defect and leaves the pass recorded.
-func (n *net) slowTier(ctx context.Context, head string) error {
+func (n *net) slowTier(ctx context.Context, prevPassed, head string) error {
 	fmt.Fprintln(n.out, "watch-net: slow tier")
 	output, code, err := n.suite(ctx, "--slow")
 	if err != nil {
@@ -371,7 +466,15 @@ func (n *net) slowTier(ctx context.Context, head string) error {
 		fmt.Fprintf(n.out, "watch-net: the slow tier failed; defect %s is already open\n", slowRed)
 		return nil
 	}
-	if err := n.write(ctx, slowDefect(names, head)); err != nil {
+	defectID, err := n.write(ctx, slowDefect(names, head))
+	if err != nil {
+		return err
+	}
+	summary := "slow tier failed"
+	if len(names) > 0 {
+		summary += ": " + strings.Join(names, ", ")
+	}
+	if err := n.recordOutcome(ctx, prevPassed, head, defectID, summary); err != nil {
 		return err
 	}
 	if err := n.commit(ctx, "watch-net: the slow tier failed"); err != nil {
@@ -458,7 +561,7 @@ func (n *net) extend(spec string, sources []string) (bool, []string, error) {
 
 // repairAndPush writes what a failed suite shows onto main: for each failing spec whose watch file did not name what landed, the longer
 // file and a defect, and for the others one suite defect. It is true when that is pushed or there was nothing to write.
-func (n *net) repairAndPush(ctx context.Context, output, head string) (bool, error) {
+func (n *net) repairAndPush(ctx context.Context, output, prevPassed, head string) (bool, error) {
 	reg, err := projects.Load(n.wt.dir)
 	if err != nil {
 		return false, err
@@ -504,7 +607,7 @@ func (n *net) repairAndPush(ctx context.Context, output, head string) (bool, err
 	if len(missed) > 0 {
 		if openChore(ctx, n.wt, mapMiss) {
 			fmt.Fprintf(n.out, "watch-net: chore %s is already open\n", mapMiss)
-		} else if err := n.write(ctx, missChore(missed, commit)); err != nil {
+		} else if _, err := n.write(ctx, missChore(missed, commit)); err != nil {
 			return false, err
 		}
 	}
@@ -512,7 +615,15 @@ func (n *net) repairAndPush(ctx context.Context, output, head string) (bool, err
 	if open {
 		fmt.Fprintf(n.out, "watch-net: the suite failed; defect %s is already open\n", suiteRed)
 	} else if covered {
-		if err := n.write(ctx, suiteDefect(names, head)); err != nil {
+		defectID, err := n.write(ctx, suiteDefect(names, head))
+		if err != nil {
+			return false, err
+		}
+		summary := "suite failed"
+		if len(names) > 0 {
+			summary += ": " + strings.Join(names, ", ")
+		}
+		if err := n.recordOutcome(ctx, prevPassed, head, defectID, summary); err != nil {
 			return false, err
 		}
 		red = true

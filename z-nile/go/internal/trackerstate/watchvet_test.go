@@ -430,3 +430,117 @@ func TestVetWatchNetCommit_AllShapesAndMutantKills(t *testing.T) {
 		t.Errorf("unreadable registry = (%v, %q), want (false, non-empty)", ok, why)
 	}
 }
+
+func TestVetWatchNetOutcomes(t *testing.T) {
+	t.Parallel()
+	const (
+		header = "# Outcomes\n\n| merged | merged_at | filed_at | kind | ref | risk | approval | findings | flagged | summary |\n|---|---|---|---|---|---|---|---|---|---|\n"
+		shaA   = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		shaB   = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	)
+	row := func(sha, kind, ref, summary string) string {
+		return fmt.Sprintf("| %s | 2026-12-01T12:00:00Z | 2026-12-02T12:00:00Z | %s | %s | normal | auto:unapproved | - | no | %s |\n", sha, kind, ref, summary)
+	}
+
+	r := newWNRepo(t)
+	base := r.commit("", "seed", map[string]wnFile{
+		"z-nile/projects.toml":   {content: wnProjectsTOML},
+		wnCounter:                {content: "issue 600 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/outcomes.md": {content: header + row(shaA, "post-merge-check", "d0500", "prior")},
+	})
+
+	// Pass commit cannot touch outcomes.md.
+	wnWant(t, r, "pass with outcomes", r.commit(base, wnSubjPass, map[string]wnFile{
+		wnWatchPassed:            {content: shaA + "\n"},
+		wnZRoot + "/outcomes.md": {content: header + row(shaA, "post-merge-check", "d0500", "prior") + row(shaB, "post-merge-check", "d0600", "bad")},
+	}), false, "disallowed path")
+
+	// Extend commit with watch-map-miss only cannot touch outcomes.md.
+	wnWant(t, r, "extend map-miss with outcomes", r.commit(base, wnSubjExtend, map[string]wnFile{
+		"z-nile/tests/a.watch.txt":         {content: "z-nile/go/a.go\n"},
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/c0600/c0600.md": {content: wnChoreDoc("c0600", "watch-map-miss", "Map miss")},
+		wnZRoot + "/issues/c0600/check.sh": {content: wnStubCheckMapMiss, mode: 0o755},
+		wnZRoot + "/outcomes.md":           {content: header + row(shaA, "post-merge-check", "d0500", "prior") + row(shaB, "post-merge-check", "c0600", "bad")},
+	}), false, "suite-red or slow-tier-red")
+
+	// Valid suite-red appending outcomes.md.
+	wnWant(t, r, "suiteRed appends outcome", r.commit(base, wnSubjSuiteRed, map[string]wnFile{
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/d0600/d0600.md": {content: wnDefectDoc("d0600", "suite-red", "Suite red")},
+		wnZRoot + "/issues/d0600/check.sh": {content: wnStubCheckFull, mode: 0o755},
+		wnZRoot + "/outcomes.md":           {content: header + row(shaA, "post-merge-check", "d0500", "prior") + row(shaB, "post-merge-check", "d0600", "suite failed")},
+	}), true, "")
+
+	// Valid extend with suite-red appending outcomes.md.
+	wnWant(t, r, "extend suiteRed appends outcome", r.commit(base, wnSubjExtend, map[string]wnFile{
+		"z-nile/tests/a.watch.txt":         {content: "z-nile/go/a.go\n"},
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/d0600/d0600.md": {content: wnDefectDoc("d0600", "suite-red", "Suite red")},
+		wnZRoot + "/issues/d0600/check.sh": {content: wnStubCheckFull, mode: 0o755},
+		wnZRoot + "/outcomes.md":           {content: header + row(shaA, "post-merge-check", "d0500", "prior") + row(shaB, "post-merge-check", "d0600", "suite failed")},
+	}), true, "")
+
+	// Modified prior row is refused.
+	wnWant(t, r, "suiteRed mutates prior row", r.commit(base, wnSubjSuiteRed, map[string]wnFile{
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/d0600/d0600.md": {content: wnDefectDoc("d0600", "suite-red", "Suite red")},
+		wnZRoot + "/issues/d0600/check.sh": {content: wnStubCheckFull, mode: 0o755},
+		wnZRoot + "/outcomes.md":           {content: header + row(shaA, "post-merge-check", "d0500", "tampered") + row(shaB, "post-merge-check", "d0600", "suite failed")},
+	}), false, "append-only")
+
+	// Wrong kind refused.
+	wnWant(t, r, "suiteRed wrong kind", r.commit(base, wnSubjSuiteRed, map[string]wnFile{
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/d0600/d0600.md": {content: wnDefectDoc("d0600", "suite-red", "Suite red")},
+		wnZRoot + "/issues/d0600/check.sh": {content: wnStubCheckFull, mode: 0o755},
+		wnZRoot + "/outcomes.md":           {content: header + row(shaA, "post-merge-check", "d0500", "prior") + row(shaB, "revert", "d0600", "suite failed")},
+	}), false, "post-merge-check")
+
+	// Wrong ref refused.
+	wnWant(t, r, "slowRed wrong ref", r.commit(base, wnSubjSlowRed, map[string]wnFile{
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/d0600/d0600.md": {content: wnDefectDoc("d0600", "slow-tier-red", "Slow red")},
+		wnZRoot + "/issues/d0600/check.sh": {content: wnStubCheckSlow, mode: 0o755},
+		wnZRoot + "/outcomes.md":           {content: header + row(shaA, "post-merge-check", "d0500", "prior") + row(shaB, "post-merge-check", "d9999", "slow failed")},
+	}), false, "want defect")
+
+	// Unregistered root outcomes.md refused.
+	wnWant(t, r, "unregistered root outcomes", r.commit(base, wnSubjSlowRed, map[string]wnFile{
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/d0600/d0600.md": {content: wnDefectDoc("d0600", "slow-tier-red", "Slow red")},
+		wnZRoot + "/issues/d0600/check.sh": {content: wnStubCheckSlow, mode: 0o755},
+		".trackers/bogus/outcomes.md":      {content: header + row(shaB, "post-merge-check", "d0600", "slow failed")},
+	}), false, "disallowed path")
+
+	// Truncating outcomes.md to header only is refused.
+	wnWant(t, r, "slowRed truncates outcomes", r.commit(base, wnSubjSlowRed, map[string]wnFile{
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/d0600/d0600.md": {content: wnDefectDoc("d0600", "slow-tier-red", "Slow red")},
+		wnZRoot + "/issues/d0600/check.sh": {content: wnStubCheckSlow, mode: 0o755},
+		wnZRoot + "/outcomes.md":           {content: header},
+	}), false, "append at least one")
+
+	// Modifying whitespace on an existing row with no new row is refused.
+	wsRow := fmt.Sprintf("| %s | 2026-12-01T12:00:00Z | 2026-12-02T12:00:00Z | post-merge-check | d0500 | normal | auto:unapproved | - | no |  prior  |\n", shaA)
+	wnWant(t, r, "slowRed whitespace no new row", r.commit(base, wnSubjSlowRed, map[string]wnFile{
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/d0600/d0600.md": {content: wnDefectDoc("d0600", "slow-tier-red", "Slow red")},
+		wnZRoot + "/issues/d0600/check.sh": {content: wnStubCheckSlow, mode: 0o755},
+		wnZRoot + "/outcomes.md":           {content: header + wsRow},
+	}), false, "append at least one")
+
+	// Deleting outcomes.md in a slow-tier-red commit is refused.
+	wnWant(t, r, "slowRed deletes outcomes", r.commit(base, wnSubjSlowRed, map[string]wnFile{
+		wnCounter:                          {content: "issue 601 amber-walrus\nraft 100 amber-walrus\n"},
+		wnZRoot + "/issues/d0600/d0600.md": {content: wnDefectDoc("d0600", "slow-tier-red", "Slow red")},
+		wnZRoot + "/issues/d0600/check.sh": {content: wnStubCheckSlow, mode: 0o755},
+		wnZRoot + "/outcomes.md":           {del: true},
+	}), false, "added or modified")
+
+	// Modifying outcomes.md in a watch-passed commit is refused.
+	wnWant(t, r, "pass modifies outcomes", r.commit(base, wnSubjPass, map[string]wnFile{
+		wnWatchPassed:            {content: shaB + "\n"},
+		wnZRoot + "/outcomes.md": {content: header},
+	}), false, "disallowed path")
+}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"znile/internal/frontmatter"
+	"znile/internal/outcomes"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/watchmap"
@@ -271,6 +272,80 @@ func vetWatchNetItems(zRoot string, itemEntries map[string][]Entry, baseTree, re
 	return out, ""
 }
 
+func isOutcomesFilePath(path string, reg projects.Registry) bool {
+	for _, r := range reg.Roots() {
+		if path == r+"/"+outcomes.FileName {
+			return true
+		}
+	}
+	return false
+}
+
+func vetWatchNetOutcomes(outcomeEntries []Entry, readBlob func(string) (string, bool), defectID string) string {
+	if len(outcomeEntries) == 0 {
+		return ""
+	}
+	if defectID == "" {
+		return fmt.Sprintf("%s may only be written alongside a newly added suite-red or slow-tier-red defect", outcomes.FileName)
+	}
+	for _, e := range outcomeEntries {
+		if e.Status != "A" && e.Status != "M" {
+			return fmt.Sprintf("%s must be added or modified (got status %s)", e.Path, e.Status)
+		}
+		if e.NewMode != "100644" {
+			return fmt.Sprintf("%s must have mode 100644 (got %s->%s)", e.Path, e.OldMode, e.NewMode)
+		}
+		var oldRecs []outcomes.Record
+		if e.Status == "M" {
+			oldText, ok := readBlob(e.OldBlob)
+			if !ok {
+				return fmt.Sprintf("could not read previous blob for %s", e.Path)
+			}
+			// Git helpers commonly trim trailing newlines, which strips the final newline off a header-only ledger.
+			if oldText == strings.TrimSuffix(outcomes.Header, "\n") {
+				oldText = outcomes.Header
+			}
+			var err error
+			oldRecs, err = outcomes.Parse(oldText)
+			if err != nil {
+				return fmt.Sprintf("previous %s does not parse: %v", e.Path, err)
+			}
+		}
+		newText, ok := readBlob(e.NewBlob)
+		if !ok {
+			return fmt.Sprintf("could not read new blob for %s", e.Path)
+		}
+		if newText == strings.TrimSuffix(outcomes.Header, "\n") {
+			newText = outcomes.Header
+		}
+		newRecs, err := outcomes.Parse(newText)
+		if err != nil {
+			return fmt.Sprintf("new %s does not parse: %v", e.Path, err)
+		}
+		if len(newRecs) <= len(oldRecs) {
+			return fmt.Sprintf("%s must append at least one outcome row (was %d, now %d)", e.Path, len(oldRecs), len(newRecs))
+		}
+		for i, prev := range oldRecs {
+			got := newRecs[i]
+			if got.Merged != prev.Merged || got.MergedAt != prev.MergedAt || got.FiledAt != prev.FiledAt ||
+				got.Kind != prev.Kind || got.Ref != prev.Ref || got.Risk != prev.Risk ||
+				got.Approval != prev.Approval || got.Flagged != prev.Flagged || got.Summary != prev.Summary ||
+				!slices.Equal(got.Findings, prev.Findings) {
+				return fmt.Sprintf("%s must be strictly append-only (row %d changed)", e.Path, i+1)
+			}
+		}
+		for _, added := range newRecs[len(oldRecs):] {
+			if added.Kind != "post-merge-check" {
+				return fmt.Sprintf("%s appended row has kind %q, want post-merge-check", e.Path, added.Kind)
+			}
+			if added.Ref != defectID {
+				return fmt.Sprintf("%s appended row has ref %q, want defect %q", e.Path, added.Ref, defectID)
+			}
+		}
+	}
+	return ""
+}
+
 // VetWatchNetCommit verifies whether sha is one of the 4 valid watchcmd/net.go commits against its single parent, failing closed on any error.
 func VetWatchNetCommit(git Git, sha string, regAtParent func(ref string) (projects.Registry, bool)) (bool, string) {
 	parOut, ok := git("rev-list", "--parents", "-n", "1", sha)
@@ -393,8 +468,13 @@ func VetWatchNetCommit(git Git, sha string, regAtParent func(ref string) (projec
 	issuesPrefix := zProj.Root + "/issues/"
 	watchCount := 0
 	defectEntries := map[string][]Entry{}
+	var outcomeEntries []Entry
 	for _, e := range entries {
 		if e.Path == Counter || legacySet[e.Path] {
+			continue
+		}
+		if (subject == watchNetSubjExtend || subject == watchNetSubjSuiteRed || subject == watchNetSubjSlowRed) && isOutcomesFilePath(e.Path, reg) {
+			outcomeEntries = append(outcomeEntries, e)
 			continue
 		}
 		if rest, ok := strings.CutPrefix(e.Path, issuesPrefix); ok {
@@ -435,6 +515,7 @@ func VetWatchNetCommit(git Git, sha string, regAtParent func(ref string) (projec
 		return false, why
 	}
 
+	outcomeDefectID := ""
 	switch subject {
 	case watchNetSubjExtend:
 		if watchCount == 0 {
@@ -448,6 +529,7 @@ func VetWatchNetCommit(git Git, sha string, regAtParent func(ref string) (projec
 				mapMissCount++
 			case it.typ == "defect" && it.slug == "suite-red":
 				suiteRedCount++
+				outcomeDefectID = it.id
 			case it.typ == "defect" && strings.HasPrefix(it.slug, "watch-miss-"):
 			default:
 				return false, fmt.Sprintf("item %s (%s/%s) is not allowed in extend commit", it.id, it.typ, it.slug)
@@ -463,10 +545,16 @@ func VetWatchNetCommit(git Git, sha string, regAtParent func(ref string) (projec
 		if len(items) != 1 || items[0].typ != "defect" || items[0].slug != "suite-red" {
 			return false, fmt.Sprintf("suite-red commit must add exactly 1 suite-red defect (got %d)", len(items))
 		}
+		outcomeDefectID = items[0].id
 	case watchNetSubjSlowRed:
 		if len(items) != 1 || items[0].typ != "defect" || items[0].slug != "slow-tier-red" {
 			return false, fmt.Sprintf("slow-tier-red commit must add exactly 1 slow-tier-red defect (got %d)", len(items))
 		}
+		outcomeDefectID = items[0].id
+	}
+
+	if why := vetWatchNetOutcomes(outcomeEntries, readBlob, outcomeDefectID); why != "" {
+		return false, why
 	}
 
 	if why := vetWatchNetCounters(entries, baseTree, readBlob, len(items)); why != "" {

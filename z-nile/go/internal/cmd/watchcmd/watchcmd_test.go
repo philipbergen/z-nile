@@ -599,3 +599,88 @@ func TestBootstrapFallsBackToGo(t *testing.T) {
 	}
 	f.has(f.out.String(), "z-nile/tests/tooling/z.spec.luau -> z-nile/go/b/b.go", "still empty 0\n")
 }
+
+func TestSanitizeOutcomeSummary(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"a\nb\rc|d", "a b c/d"},
+		{"   \n\r  ", "post-merge check failed"},
+		{"ok summary", "ok summary"},
+	}
+	for _, tc := range cases {
+		if got := sanitizeOutcomeSummary(tc.in); got != tc.want {
+			t.Errorf("sanitizeOutcomeSummary(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestWatchNetRecordOutcomeGuards(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	n := &net{
+		env: f.env,
+		out: f.out,
+		err: f.said,
+		wt:  repo{dir: f.main, env: f.env.Environ},
+	}
+
+	// Qualifying commit on main.
+	f.write("z-nile/go/internal/x/x.go", "package x\n")
+	f.land("qual1")
+	qual1 := f.git(f.main, "rev-parse", "HEAD")
+
+	// Newer commit on main (simulating concurrent watch-passed ahead of qual1).
+	f.write("z-nile/go/internal/y/y.go", "package y\n")
+	f.land("qual2")
+	qual2 := f.git(f.main, "rev-parse", "HEAD")
+
+	// prevPassed newer than head must fail closed without writing outcomes.md.
+	if err := n.recordOutcome(context.Background(), qual2, qual1, "d0900", "suite failed"); err != nil {
+		t.Fatalf("recordOutcome newer prevPassed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(f.main, ".trackers/z-nile/outcomes.md")); !os.IsNotExist(err) {
+		t.Fatalf("outcomes.md must not be written when prevPassed is newer than head")
+	}
+
+	// Old qualifying commit (> 30 days) must be skipped cleanly.
+	oldEnv := append([]string{}, f.env.Environ...)
+	oldEnv = append(oldEnv, "GIT_COMMITTER_DATE=2020-01-01T00:00:00Z", "GIT_AUTHOR_DATE=2020-01-01T00:00:00Z")
+	f.write("z-nile/go/internal/old/old.go", "package old\n")
+	cmdAdd := exec.Command(gittest.RealGit(t), "add", "-A")
+	cmdAdd.Dir, cmdAdd.Env = f.main, oldEnv
+	if out, err := cmdAdd.CombinedOutput(); err != nil {
+		t.Fatalf("git add: %v %s", err, out)
+	}
+	cmdCommit := exec.Command(gittest.RealGit(t), "commit", "-qm", "old qualifying")
+	cmdCommit.Dir, cmdCommit.Env = f.main, oldEnv
+	if out, err := cmdCommit.CombinedOutput(); err != nil {
+		t.Fatalf("git commit: %v %s", err, out)
+	}
+	oldHead := f.git(f.main, "rev-parse", "HEAD")
+	f.git(f.main, "push", "-q", "origin", "HEAD:main")
+	f.git(f.main, "fetch", "-q", "origin")
+	if err := n.recordOutcome(context.Background(), qual2, oldHead, "d0901", "old fail"); err != nil {
+		t.Fatalf("recordOutcome old commit: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(f.main, ".trackers/z-nile/outcomes.md")); !os.IsNotExist(err) {
+		t.Fatalf("outcomes.md must not be written for qualifying commit older than 30 days")
+	}
+
+	// budgetDefect (go-suite-over-budget) writes no outcomes.md.
+	if err := n.writeAndVerifyNoBudgetOutcome(context.Background(), oldHead); err != nil {
+		t.Fatalf("budgetDefect check: %v", err)
+	}
+}
+
+func (n *net) writeAndVerifyNoBudgetOutcome(ctx context.Context, head string) error {
+	if _, err := n.write(ctx, budgetDefect("slow\n", head)); err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(n.wt.dir, ".trackers/z-nile/outcomes.md")); !os.IsNotExist(err) {
+		return os.ErrExist
+	}
+	return nil
+}

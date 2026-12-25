@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/gitx"
+	"znile/internal/outcomes"
 	"znile/internal/projects"
 	"znile/internal/store"
 	"znile/internal/termstyle"
@@ -699,6 +700,17 @@ func RunAuditTree(t Tree) []Problem {
 				recPath := "./" + recRel
 				for _, why := range ProvenanceProblems(recPath, string(raw)) {
 					add("error", "provenance", f.Path, why)
+				}
+			}
+		}
+	}
+
+	for _, r := range roots {
+		outRel := r + "/" + outcomes.FileName
+		if t.IsFile(outRel) {
+			if raw, ok := t.ReadFile(outRel); ok {
+				if _, oerr := outcomes.Parse(string(raw)); oerr != nil {
+					add("error", "bad-outcomes", outRel, oerr.Error())
 				}
 			}
 		}

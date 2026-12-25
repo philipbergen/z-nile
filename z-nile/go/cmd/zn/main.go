@@ -182,6 +182,7 @@ const usage = `usage: ./zn <command> ...
   eval <target> [--trials N] [--model <alias>]... [--holdout] [--cli <name>] [--judge-cli <name>]... [--case <glob>] [--parallel N] [--dry-run]
                                                 run a locked eval suite (also --relock --reason, --set-baseline <report.json>)
   metrics [<id>] [--include-active]            cost per issue and rework %; with an id, its approvals
+  outcome <record|list> ...                     record or list post-merge outcomes in <root>/outcomes.md
   live <op> [flags]                             the live layer (register, beat, claim, status, app, shutdown, ...): its daemon
   app [--open] [--port N] [--page FILE]        make the live daemon serve the app on 127.0.0.1 (opt-in; starts the daemon if none runs) and
                                                 print its URL; --open also opens the browser

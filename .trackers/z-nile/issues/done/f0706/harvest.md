@@ -12,3 +12,10 @@
 - design-review-002 F1 (erred z-design, upstream zz-review): one-off: rewritten `acceptance/outcome_cmd_test.go` omitted an initial `init` commit so `qualSHA` was a root commit
 - design-review-002 F2 (erred z-design, upstream zz-review): one-off: `acceptance/outcome_cmd_test.go` asserted `"main checkout"` instead of `cli.RefuseInMainCheckout`'s `"worktree"` anchor
 - design-review-002 F3 (erred z-design): one-off: E4 stopped at compile+vet instead of running fixture/existing-helper probes at runtime; running them also caught missing `[tracker] mode = "in-repo"` in `outcomefacts_test.go`
+- review-001 F1 (erred z-design, upstream zz-review): one-off: `ResolveChange` checked reachability instead of first-parent membership matching `CollectChanges`
+- review-001 F2 (erred zz-execute, upstream z-design): one-off: `watch-net` read `prevPassed` inside `repairAndPush` after reset and walked without an ancestor/first-parent guard, and omitted `watchcmd_test.go` cases
+- review-001 F3 (erred zz-arch): zz-arch/parsers-refuse-ambiguity
+- review-001 F4 (erred zz-execute): one-off: `StrictestApproval` skips unrecognized modes and returns `"auto"`, so invalid `approval:` must fail closed before calling it
+- review-001 F5 (erred zz-execute, upstream z-design): one-off: duplicate `(Merged, Kind, Ref)` rows were not deduplicated in `Score`/`ByTier`, surfaced in `metrics`, or checked across ledgers on write
+- review-001 F6 (erred zz-test): zz-test/guard-needs-its-own-case
+- review-001 F7 (erred zz-execute): zz-execute/no-line-only-keeps-an-import
