@@ -1,0 +1,11 @@
+z-nile/go/cmd/zn/commands.go
+z-nile/go/cmd/zn/commands_test.go
+z-nile/go/cmd/zn/front.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/internal/cmd/gocache/gocache.go
+z-nile/go/internal/cmd/gocache/gocache_test.go
+z-nile/go/internal/cmd/gostatus/gostatus_test.go
+z-nile/go/internal/gocache/gocache.go
+z-nile/go/internal/gocache/gocache_test.go
+z-nile/settings.toml
+z-nile/tests/lib/cachepaths.luau

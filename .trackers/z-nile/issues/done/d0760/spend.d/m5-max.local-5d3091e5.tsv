@@ -1,0 +1,35 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 23:19	d0760: disable go_test_cache and add zn gocache prune	811	5	build							tokens,wall,cpu,ai
+2026-12-25 00:13	static	0	0	test			133.030	27.308		133.030	tokens,ai
+2026-12-25 00:14	d0760: update gostatus command count to 97	2	2	build							tokens,wall,cpu,ai
+2026-12-25 00:17	static	0	0	test			95.862	15.462		95.862	tokens,ai
+2026-12-25 00:19	static	0	0	test			114.551	15.077		114.551	tokens,ai
+2026-12-25 00:23	static	0	0	test			93.505	14.587		93.505	tokens,ai
+2026-12-25 00:24	d0760: sort gocache entry in live-cli.watch.txt	1	1	build							tokens,wall,cpu,ai
+2026-12-25 00:27	static	0	0	test			115.563	13.454		115.563	tokens,ai
+2026-12-25 00:29	static	0	0	test			113.187	14.001		113.187	tokens,ai
+2026-12-25 00:29	1 spec	0	0	test			9.590	4.469		9.590	tokens,ai
+2026-12-25 00:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 00:31	affected	0	0	test			89.585	14.927		89.585	tokens,ai
+2026-12-25 00:35	affected	0	0	test			228.798	15.749		228.798	tokens,ai
+2026-12-25 00:36	R0465: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 00:36	R0465: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 00:39	affected	0	0	test			102.037	28.732		102.037	tokens,ai
+2026-12-25 00:41	R0465: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 00:41	d0760: fail closed on empty --dir and use last-wins envLookup	42	4	code-review							tokens,wall,cpu,ai
+2026-12-25 00:41	R0465: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 00:45	static	0	0	test			101.329	13.740		101.329	tokens,ai
+2026-12-25 00:48	static	0	0	test			128.378	12.538		128.378	tokens,ai
+2026-12-25 00:50	static	0	0	test			108.402	13.285		108.402	tokens,ai
+2026-12-25 00:52	static	0	0	test			110.625	13.584		110.625	tokens,ai
+2026-12-25 00:53	R0465: handoff after preflight load flakes	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 00:59	static	0	0	test			73.158	9.486		73.158	tokens,ai
+2026-12-25 00:59	1 spec	0	0	test			5.337	3.427		5.337	tokens,ai
+2026-12-25 00:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 01:01	R0465: update trace-001 for 1f04b0be94	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 01:03	1 run	0	0	other			6.307	1.071			tokens,ai
+2026-12-25 01:04	R0465: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 01:11	affected	0	0	test			204.477	30.063		204.477	tokens,ai
+2026-12-25 01:18	affected	0	0	test			390.812	18.700		390.812	tokens,ai
+2026-12-25 01:19	R0465: handoff after stage znlive load flake	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 02:34	R0465: bind d0760	851	7	deliver	17129835	gemini-4-neon-xhigh					wall,cpu,ai

@@ -26,6 +26,7 @@ var nativeGoCommands = []string{
 	"focus",
 	"fold",
 	"go-status",
+	"gocache",
 	"guard-bash",
 	"guess",
 	"guesses",
