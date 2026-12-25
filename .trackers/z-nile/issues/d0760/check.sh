@@ -48,7 +48,7 @@ ac4() {
   fi
   (
     source "$FENCE" && cd "$PWD/go" &&
-      export GOCACHE="$cache" TMPDIR="$tmp" GOTMPDIR="$tmp" GOTOOLCHAIN=local GOTELEMETRY=off &&
+      export GOCACHE="$cache" GOTOOLCHAIN=local GOTELEMETRY=off &&
       pickman_signal_jail -- go vet ./cmd/zn ./internal/gocache ./internal/cmd/gocache ./internal/modtest &&
       pickman_signal_jail -- go run ./cmd/sigguard . &&
       pickman_signal_jail -- go test -count=1 -timeout 300s ./cmd/zn ./internal/gocache ./internal/cmd/gocache ./internal/modtest
