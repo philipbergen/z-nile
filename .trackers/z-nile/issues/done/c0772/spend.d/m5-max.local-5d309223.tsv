@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 06:47	c0772: add pass-line anchor guard and unit tests	375	16	build							tokens,wall,cpu,ai
+2026-12-25 06:48	3 runs	0	0	other			5.436	10.604			tokens,ai
+2026-12-25 06:48	c0772: mutants, verification log, decisions, and CRLF test	1	1	build							tokens,wall,cpu,ai
+2026-12-25 06:51	static	0	0	test			187.383	32.075		187.383	tokens,ai
+2026-12-25 06:52	1 spec	0	0	test			35.645	6.506		35.645	tokens,ai
+2026-12-25 06:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 06:55	R0481: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 07:00	affected	0	0	test			140.894	29.371		140.894	tokens,ai
+2026-12-25 07:01	R0481: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 07:02	affected	0	0	test			4.632	5.341		4.632	tokens,ai
+2026-12-25 07:04	affected	0	0	test			83.788	22.371		83.788	tokens,ai
+2026-12-25 07:06	R0481: bind c0772	375	16	deliver	18679916	gemini-4-neon-xhigh					wall,cpu,ai
