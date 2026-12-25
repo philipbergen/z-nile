@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/query"
+	"znile/internal/cmd/rework"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/trace"
 	"znile/internal/completion"
@@ -477,6 +478,29 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	raftMode := trackerfmt.StrictestApproval(modeList)
 	legacyDone := !anyExplicit && !preCodeOff && !readyRec.Lands && len(approvalRaised) == 0
+	for _, m := range bindIssues {
+		mDir := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir))
+		var rwEntries []trackerfmt.ReworkEntry
+		if raw, rerr := os.ReadFile(filepath.Join(mDir, stateutil.ReworkFile)); rerr == nil {
+			rwEntries, rerr = stateutil.ParseRework(string(raw))
+			if rerr != nil {
+				return stateutil.CLIFailf("%s: %s: %s does not parse: %s", raft.ID, m.ID, stateutil.ReworkFile, rerr)
+			}
+		} else if originEntries, _, oerr := stateutil.ReadOriginRework(ctx, e.RepoRoot, e.Environ, m.ID, "origin/main"); oerr != nil {
+			return stateutil.CLIFailf("%s: %s: %s", raft.ID, m.ID, oerr)
+		} else {
+			rwEntries = originEntries
+		}
+		if len(rwEntries) > 0 {
+			harvestText := ""
+			if raw, rerr := os.ReadFile(filepath.Join(mDir, "harvest.md")); rerr == nil {
+				harvestText = string(raw)
+			}
+			if missing := rework.MissingReworkLessonNotes(rwEntries, harvestText); len(missing) > 0 {
+				return stateutil.CLIFailf("%s: %s has rework lesson W%d missing its harvest.md note: run ./zn rework %s --lessons and commit it before ./zn done %s", raft.ID, m.ID, missing[0].N, m.ID, raft.ID)
+			}
+		}
+	}
 	if staging {
 		for _, m := range bindIssues {
 			appPath := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), query.ApprovalFile)

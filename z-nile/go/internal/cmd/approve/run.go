@@ -350,7 +350,9 @@ type BriefEntry struct {
 	Solution              string
 	Mode                  string   // resolved/collapsed approval mode for raft checkpoint summaries
 	Guesses               []string // every guess in full
+	RuledLessons          []string // matching ruled lessons for the ticket's guesses
 	Places                []string // lines of the document that mark a guess
+	Mockup                string   // path to mockup/index.html when present
 	AcceptanceAdaptations []string // summary lines when acceptance/ adaptations or audit lines exist
 	Layer                 string   // the layer branch when built
 	PR                    string
@@ -412,9 +414,15 @@ func RenderBrief(run, scope string, entries []BriefEntry, notes []string, drafts
 			}
 			fmt.Fprintf(&b, "- built on layer: %s%s\n", e.Layer, pr)
 		}
+		if e.Mockup != "" {
+			fmt.Fprintf(&b, "- mockup: %s\n", e.Mockup)
+		}
 		briefText(&b, "Problem", e.Problem)
 		briefText(&b, "Solution", e.Solution)
 		briefList(&b, fmt.Sprintf("guesses (%d), in full", len(e.Guesses)), e.Guesses)
+		if len(e.RuledLessons) > 0 {
+			briefList(&b, "related ruled lessons", e.RuledLessons)
+		}
 		briefList(&b, "where the design marks a guess", e.Places)
 		if len(e.AcceptanceAdaptations) > 0 {
 			briefList(&b, "acceptance adaptations and review audit", e.AcceptanceAdaptations)

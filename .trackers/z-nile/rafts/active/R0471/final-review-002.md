@@ -1,0 +1,23 @@
+# Review 002: R0471 (final mode)
+Inputs: commit 530632ccac (top layer c01529cc6c), delta `git diff 1899d4439e..HEAD`, `.trackers/z-nile/rafts/active/R0471/{final-review-001.md,final-refute-001.md,harvest.md,trace-001.md}`, `./zn trace R0471 --check --file /Users/philipbergen/code/pickman/.cache/dispatch/R0471/zz-review-final-R0471-2/trace.md` (`ok: R0471`), `./zn check f0423` (PASS), `go test -v -run 'TestPickScopedTributary|TestReworkLessonsHelpersAndValidation|TestMatchRuledAndRuledStaging|TestForBuiltRaftGuessUnapproved' ./internal/cmd/approve ./internal/cmd/rework ./internal/cmd/lessons ./internal/cmd/work` (PASS), `z-nile/check.sh --affected` (all R0471 packages green; unrelated `znile/cmd/znlive` `TestWriteRightAfterShutdown` 2s timeout flake under parallel load)
+
+## Round 1 resolution
+- **F1**: accepted and closed (`lessons.LoadRuled` + lazy cache on `gatherer` in `approve/gather.go`; verified by `TestMatchRuledAndRuledStaging`).
+- **F2**: partially fixed — mid-batch validation and strict `validSegment` checks are in place and tested, but deferring `--into` writes introduced a same-target overwrite regression (raised as F1 below).
+- **F3**: accepted and closed (all four parallel unit tests added in editable `*_test.go` files without touching sequestered `acceptance/f0423_test.go`, and all four pass).
+- **F4**: accepted and closed (`(*reader).evalMemberApproval` extracted in `workread.go` with identical behavior).
+- **F5**: accepted and closed (`a tributary name` added in `z-nile/skills/z-approve/SKILL.md:12`).
+
+### F1 [high] Two rework entries targeting the same `--into` lesson silently drop the earlier note
+Where: `z-nile/go/internal/cmd/rework/lessons.go:241-251`
+Evidence: When refactoring `runLessons` into a planning pass followed by a write pass for Round 1 F2, `--into` entries read `target` from disk with `os.ReadFile(target)` (line 242) and append a `plannedWrite{target: target, body: []byte(updated)}` (line 251) without checking whether an earlier entry in the same `missing` batch already planned an update to `target`. If `rework.md` has both `W1` and `W2` targeting `--into z-design/existing`, `W1` reads the original file and queues `orig + note(W1)`, `W2` re-reads the unmodified original file from disk and queues `orig + note(W2)`, and the write loop (`lines 273-282`) writes `orig + note(W1)` and then overwrites it with `orig + note(W2)`. Meanwhile, `harvest.md` records both `W1` and `W2` as harvested (`lines 270-271`), so re-running `./zn rework <id> --lessons` reports `0 lessons written` and `W1`'s note is permanently lost. Before Round 1's fix (commit `1899d4439e`), `W1` wrote to disk before `W2` read, so both notes were preserved.
+Critique: This is a silent data-loss regression introduced in the lines touched by Round 1 F2. A hasty fix that updates `writes[idx].body` in place without adjusting the final `fmt.Fprintf(e.Stdout, "%d lesson(s) written for %s\n", len(writes), id)` line would also under-report the number of rework entries written when two entries share a `--into` target.
+Consequences: Tracking planned file bodies in a map `plannedIdx := make(map[string]int)` (indexing into `writes`) lets any subsequent `--into` entry for the same `target` append onto `string(writes[idx].body)` instead of calling `os.ReadFile(target)` again, writes each target file once, preserves mid-batch atomicity on validation errors, and — when printing `len(missing)` instead of `len(writes)` — reports the exact count of rework entries processed.
+Recommendation: In `runLessons` (`z-nile/go/internal/cmd/rework/lessons.go`), maintain `plannedIdx := make(map[string]int)` mapping each `--into` `target` path to its index in `writes`. When `idx, ok := plannedIdx[target]; ok`, start `updated` from `string(writes[idx].body)` and overwrite `writes[idx].body` in place; otherwise read `target` from disk, append to `writes`, and record `plannedIdx[target] = len(writes) - 1`. Print `len(missing)` in the final summary line. Add a test case in `z-nile/go/internal/cmd/rework/rework_test.go` with two rework entries (`W1`, `W2`) targeting the same `--into z-design/existing` and assert that both `W1` and `W2` `**Note**` lines are present in `existing.md` and both harvest lines are present in `harvest.md`.
+Erred: zz-execute
+Upstream: none
+
+## Judged criteria (final mode)
+- JC1: pass. Round 1 F5 (`a tributary name` in `z-nile/skills/z-approve/SKILL.md:12`) is now fixed; all updated skill instructions (`z-design`, `zz-review`, `z-approve`, `z-work`, `zz-execute`, `zz-rules`) are explicit, unambiguous, and consistent with `f0465` and `f0714`.
+
+Verdict: changes

@@ -744,7 +744,7 @@ func TestWalkForms(t *testing.T) {
 			"R0001 --walk c0001":                    "usage: approve --walk <issue-id> [--queue]",
 			"--walk R0001":                          "usage: approve --walk <issue-id> [--queue]",
 			"c0001 --queue":                         "c0001 is a ticket: use ./zn approve --walk c0001 [--queue]",
-			"nope --queue":                          "approve: nope is not a raft or a ticket",
+			"nope --queue":                          "approve: unknown tributary \"nope\"",
 			"R0001 R0002 --queue":                   "approve: R0001 is not a raft or a ticket",
 			"--ruling a-1 c0001 change --x y":       usageRuling + " (unknown option --x)",
 			"--ruling a-1 c0001":                    usageRuling,
@@ -1520,5 +1520,60 @@ func TestApproveExplainerGates(t *testing.T) {
 		if code != tc.wantCode || !opened || !strings.Contains(said.String(), tc.want) {
 			t.Errorf("%s: code=%d opened=%v want=%q out=%q", tc.name, code, opened, tc.want, said.String())
 		}
+	}
+}
+
+func TestPickScopedTributary(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	projRoot := filepath.Join(root, ".trackers", "z-nile")
+	if err := os.MkdirAll(projRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projRoot, "tributaries.toml"), []byte(
+		"[[tributary]]\nname = \"pipeline\"\npurpose = \"Pipeline\"\n\n"+
+			"[[tributary]]\nname = \"polish\"\npurpose = \"Polish\"\n",
+	), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list := []ticket{
+		{item: store.Item{ID: "f0001", Root: ".trackers/z-nile"}, front: map[string]string{"tributary": "pipeline"}, unit: "R0001", deps: []string{"f0002"}},
+		{item: store.Item{ID: "f0002", Root: ".trackers/z-nile"}, front: map[string]string{"tributary": "other"}, unit: "f0002"},
+		{item: store.Item{ID: "f0003", Root: ".trackers/z-nile"}, front: map[string]string{}, unit: "R0002"},
+		{item: store.Item{ID: "f0004", Root: ".trackers/z-nile"}, front: map[string]string{}, unit: "f0004"},
+	}
+	raftTrib := map[string]string{"R0002": "pipeline"}
+
+	gotPipe, err := pickScoped("pipeline", "tributary", ".trackers/z-nile", list, raftTrib)
+	if err != nil {
+		t.Fatalf("pipeline: %v", err)
+	}
+	pipeIDs := make(map[string]bool)
+	for _, tk := range gotPipe {
+		pipeIDs[tk.item.ID] = true
+	}
+	for _, want := range []string{"f0001", "f0002", "f0003"} {
+		if !pipeIDs[want] {
+			t.Errorf("pipeline missing %s (got %v)", want, pipeIDs)
+		}
+	}
+	if pipeIDs["f0004"] {
+		t.Errorf("pipeline should not include unsorted f0004")
+	}
+
+	gotUnsorted, err := pickScoped("unsorted", "tributary", ".trackers/z-nile", list, raftTrib)
+	if err != nil {
+		t.Fatalf("unsorted: %v", err)
+	}
+	if len(gotUnsorted) != 1 || gotUnsorted[0].item.ID != "f0004" {
+		t.Errorf("unsorted want [f0004], got %+v", gotUnsorted)
+	}
+
+	gotEmpty, err := pickScoped("polish", "tributary", ".trackers/z-nile", list, raftTrib)
+	if err != nil {
+		t.Fatalf("polish: %v", err)
+	}
+	if len(gotEmpty) != 0 {
+		t.Errorf("polish want empty, got %+v", gotEmpty)
 	}
 }

@@ -11,12 +11,12 @@ $ zn approve --queue --json
 exit 1
 --- stdout
 --- stderr
-usage: approve [<R-id>] [--walk <issue-id>] [--queue] (unknown option --json)
+usage: approve [<R-id>|<tributary>] [--walk <issue-id>] [--queue] (unknown option --json)
 $ zn approve --next
 exit 1
 --- stdout
 --- stderr
-usage: approve [<R-id>] [--walk <issue-id>] [--queue] (unknown option --next)
+usage: approve [<R-id>|<tributary>] [--walk <issue-id>] [--queue] (unknown option --next)
 $ zn approve --ruling c0011 ok
 exit 1
 --- stdout

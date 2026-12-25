@@ -1080,7 +1080,7 @@ func Check(tree Tree) []string {
 			add(fmt.Sprintf("%s: is in graduated.tsv: delete the lesson file", id))
 		}
 		cnt := len(distinctItemsOf(sources[id]))
-		way := cnt >= 2 || legacy[id]
+		way := cnt >= 2 || legacy[id] || (cnt >= 1 && slices.Contains(l.Tags, "ruled"))
 		if l.Cause != "" {
 			m := causeDefectRe.FindStringSubmatch(l.Cause)
 			if m == nil {
@@ -1353,6 +1353,107 @@ func sourceCount(l Lesson, sources map[string][]string) int {
 		n++
 	}
 	return n
+}
+
+var ruledStopWords = map[string]bool{
+	"the": true, "and": true, "for": true, "with": true, "that": true, "this": true,
+	"from": true, "are": true, "was": true, "were": true, "have": true, "has": true,
+	"had": true, "not": true, "but": true, "what": true, "when": true, "where": true,
+	"which": true, "will": true, "would": true, "should": true, "could": true, "into": true,
+	"onto": true, "about": true, "over": true, "under": true, "been": true, "being": true,
+	"did": true, "does": true, "can": true, "may": true, "might": true,
+}
+
+var ruledWordRe = regexp.MustCompile(`[a-z0-9]+`)
+
+func ruledWords(text string) map[string]bool {
+	out := make(map[string]bool)
+	for _, w := range ruledWordRe.FindAllString(strings.ToLower(text), -1) {
+		if len(w) >= 3 && !ruledStopWords[w] {
+			out[w] = true
+		}
+	}
+	return out
+}
+
+// MatchRuled returns up to limit lessons tagged "ruled" sharing at least one meaningful word with queryText.
+func MatchRuled(all []Lesson, sources map[string][]string, queryText string, limit int) []Lesson {
+	qWords := ruledWords(queryText)
+	if len(qWords) == 0 {
+		return nil
+	}
+	type scored struct {
+		lesson  Lesson
+		overlap int
+		srcs    int
+	}
+	var hits []scored
+	for _, l := range all {
+		if !slices.Contains(l.Tags, "ruled") {
+			continue
+		}
+		lWords := ruledWords(l.Title + " " + l.Check + " " + l.Body)
+		overlap := 0
+		for w := range qWords {
+			if lWords[w] {
+				overlap++
+			}
+		}
+		if overlap == 0 {
+			continue
+		}
+		hits = append(hits, scored{
+			lesson:  l,
+			overlap: overlap,
+			srcs:    len(distinctItemsOf(sources[l.ID])),
+		})
+	}
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].overlap != hits[j].overlap {
+			return hits[i].overlap > hits[j].overlap
+		}
+		if hits[i].srcs != hits[j].srcs {
+			return hits[i].srcs > hits[j].srcs
+		}
+		return hits[i].lesson.ID < hits[j].lesson.ID
+	})
+	if limit > 0 && len(hits) > limit {
+		hits = hits[:limit]
+	}
+	out := make([]Lesson, 0, len(hits))
+	for _, h := range hits {
+		out = append(out, h.lesson)
+	}
+	return out
+}
+
+// LoadRuled loads all parsed lessons and their harvest sources under root once.
+func LoadRuled(root string) ([]Lesson, map[string][]string, error) {
+	tree, err := Load(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	all := make([]Lesson, 0, len(tree.Lessons))
+	for id, text := range tree.Lessons {
+		l, prob := Parse(id, text)
+		if prob != "" || l == nil {
+			continue
+		}
+		all = append(all, *l)
+	}
+	return all, Sources(tree.Items), nil
+}
+
+// MatchingRuled loads lessons under root and returns up to limit "ruled" lessons matching queryText.
+func MatchingRuled(root, queryText string, limit int) ([]Lesson, error) {
+	if strings.TrimSpace(queryText) == "" {
+		return nil, nil
+	}
+	all, sources, err := LoadRuled(root)
+	if err != nil {
+		return nil, err
+	}
+	return MatchRuled(all, sources, queryText, limit), nil
 }
 
 // Select filters and sorts lessons matching q by descending source count then ID.
