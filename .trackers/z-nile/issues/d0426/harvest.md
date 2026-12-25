@@ -1,0 +1,12 @@
+- design-review-001 F1 (erred z-design): one-off: missed `internal/porttest` and promoted `c0594/port_golden_test.go` running `zn work next stream` with host `PATH` on macOS
+- design-review-001 F2 (erred z-design): one-off: did not check `app-surfaces.node.js` `chromeFails` or `renderTop()` innerHTML replacement before specifying live `#kzone-badge` placement
+- design-review-001 F3 (erred z-design): one-off: left `z-nile/lib/kzone.sh` hardcoded out of caution for `c0545/concurrency.spec.luau`, which pins only `check.sh`'s outer block
+- design-review-001 F4 (erred z-design): one-off: placed repo-independent `kzone` command in `wave_d4.go` behind `outsideZNile` instead of `cmd/zn/main.go`'s utility switch
+- design-review-001 F5 (erred z-design, upstream zz-test): one-off: reused JSON decode struct, stripped `git` from `PATH` when testing missing `zprint`, and skipped stub-fixture sanity check
+- design-review-001 F6 (erred z-design, upstream zz-test): one-off: left `AC3`/`AC5`/`AC6` missing pass-through, Node/HTTP behavior, hue/sat purple, exact boundary, and failure/unreadable assertions
+- design-review-001 F7 (erred z-design): one-off: wired uncached `kzone.Read` directly into `/api/state` despite SSE `onmessage` triggering `refresh()` bursts
+- design-review-001 F8 (erred z-design, upstream zz-arch): one-off: left `/tmp` fallback in `check.sh` and omitted malformed-TOML stderr, `warn > refuse`, and empty-`PATH`-segment rules in Design §1
+- design-review-002 F1 (erred z-design, upstream zz-test): one-off: missed `os.MkdirAll` and `ZN_SCRATCH_DIR` clearing in `AC3` fixture and ran `E4` stub check on `AC6`–`AC7` only (full `AC1`–`AC7` stub run also caught `ZN_REAL_GIT` and Lune `stdio = "inherit"` stderr merge)
+- design-review-002 F2 (erred z-design, upstream zz-test): one-off: dropped backend `/api/state` check, omitted `live: true` on `file://`, and left Design §5 ambiguous on comma formatting and DOM removal
+- design-review-002 F3 (erred z-design, upstream zz-test): one-off: omitted `ok`-state (`< warn`) assertion in `AC4`, leaving rejected Option 2 able to pass
+- design-review-003 F1 (erred zz-review): one-off: round 2 F2 prescribed `zn live serve` without accounting for `cmd/zn/live_launcher.go` redirecting unembedded `zn` builds to `<mainCheckout>/.cache/bin/znlive`

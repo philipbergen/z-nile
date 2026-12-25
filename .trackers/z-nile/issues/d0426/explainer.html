@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="9e42e3bd26a57fbe97af210bb3b60db86c6e02aba2b75f9cd93afb1b3842fa7d">
+<title>d0426: Spec runs leak kernel memory</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f4f1e8;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #146c34;
+    --warn-bg: #fbefc6;
+    --warn-fg: #7a4a00;
+    --risky-bg: #fde0e6;
+    --risky-fg: #b4123a;
+  }
+  body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.4rem; }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  h3 { margin: 0 0 0.35rem; font-size: 1rem; color: var(--text); }
+  p { margin: 0.5rem 0; }
+  .lead { color: var(--text-2); }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 0.88em; background: var(--surface-2); padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.35rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  ul { margin: 0.4rem 0; padding-left: 1.25rem; }
+  li { margin: 0.2rem 0; }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); display: block; }
+  .choice { margin: 0.75rem 0; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros li::marker { color: var(--ok-fg); }
+  .cons li::marker { color: var(--risky-fg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0426: Spec runs leak kernel memory</h1>
+  <p class="lead">Adds a shared macOS <code>data.kalloc.1024</code> kernel-zone guard and readout across the gate, spec runner, CLI, worker stop messages, static board, live app, manual leak-check script, and worker/reviewer guidance. Bisection and root-cause leak removal move to follow-up tickets per the 2026-12-22 scope decision.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Each full gate run adds roughly 3,400 to 4,900 in-use elements to the macOS kernel zone <code>data.kalloc.1024</code> until a reboot frees them. At 20,764,352 elements this machine kernel-panicked. Today, only the gate shell wrapper checks a hardcoded count; spec runs start unguarded, there is no command to inspect the count and limits, worker stop messages and both boards hide it, and execute/review skills do not warn agents to run one gate at a time.</p>
+  <p>This ticket centralizes zone reading and threshold resolution (defaults 5,000,000 warn and 10,000,000 refuse, overridable via <code>origin/main:z-nile/settings.toml</code> or environment variables) in one Go package, surfaces the same three numbers everywhere a person or worker looks, keeps non-macOS hosts silent when <code>zprint</code> is absent, ships a manual 3-run leak-check script, and records the 2026-12-24 ruling to print the stop-message line on <code>stderr</code> behind prerequisite narrowing chore <code>c0769</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="28" width="190" height="54" rx="8" fill="#fde0e6" stroke="#b4123a"/>
+    <text x="119" y="51" text-anchor="middle" font-size="13" fill="#2c2723">tests/run.luau</text>
+    <text x="119" y="69" text-anchor="middle" font-size="11" fill="#b4123a">No kzone guard</text>
+
+    <rect x="245" y="28" width="190" height="54" rx="8" fill="#fbefc6" stroke="#7a4a00"/>
+    <text x="340" y="51" text-anchor="middle" font-size="13" fill="#2c2723">lib/kzone.sh</text>
+    <text x="340" y="69" text-anchor="middle" font-size="11" fill="#7a4a00">Hardcoded; ignores TOML</text>
+
+    <rect x="466" y="28" width="190" height="54" rx="8" fill="#f4f1e8" stroke="#6e655a"/>
+    <text x="561" y="51" text-anchor="middle" font-size="13" fill="#2c2723">No ./zn kzone</text>
+    <text x="561" y="69" text-anchor="middle" font-size="11" fill="#6e655a">No leak-check script</text>
+
+    <rect x="24" y="106" width="305" height="52" rx="8" fill="#f4f1e8" stroke="#6e655a"/>
+    <text x="176" y="129" text-anchor="middle" font-size="13" fill="#2c2723">zn work next Stops messages</text>
+    <text x="176" y="147" text-anchor="middle" font-size="11" fill="#6e655a">Omits count, warn, and refuse</text>
+
+    <rect x="351" y="106" width="305" height="52" rx="8" fill="#f4f1e8" stroke="#6e655a"/>
+    <text x="503" y="129" text-anchor="middle" font-size="13" fill="#2c2723">Static board &amp; live app</text>
+    <text x="503" y="147" text-anchor="middle" font-size="11" fill="#6e655a">No zone badge or /api/state field</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/kzone</code> — new shared package for <code>data.kalloc.1024</code> parsing, threshold precedence, classification (<code>refuse</code> before <code>warn</code>), message formatting, and safe <code>PATH</code> lookup.</li>
+    <li><code>z-nile/go/internal/cmd/kzone</code> — new CLI command supporting default output, <code>--json</code>, and <code>--guard</code> (warnings and malformed-settings notices on <code>stderr</code>).</li>
+    <li><code>z-nile/go/internal/host/settings.go</code> — parse and format optional <code>[kzone]</code> positive integer keys <code>warn</code> and <code>refuse</code>, rejecting <code>warn &gt; refuse</code>.</li>
+    <li><code>z-nile/go/cmd/zn/commands.go</code> — register <code>kzone</code> in the sorted native command list.</li>
+    <li><code>z-nile/go/cmd/zn/commands_test.go</code> — bump expected native command count from 99 to 100 and add <code>kzone</code> to <code>utilities</code>.</li>
+    <li><code>z-nile/go/cmd/zn/front.go</code> — exclude <code>kzone</code> from <code>wantsFrontDoor</code> so it runs in any repository or outside one.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code> — dispatch <code>kzone</code> in the repo-independent utility switch (recording spec trace) and add usage line.</li>
+    <li><code>z-nile/go/internal/cmd/work/cmd.go</code> — write the formatted <code>data.kalloc.1024</code> line on <code>stderr</code> for every readable Stops message (keeping <code>stdout</code> pure).</li>
+    <li><code>z-nile/go/internal/cmd/board/model.go</code> — add optional <code>Kzone</code> status field to the board model.</li>
+    <li><code>z-nile/go/internal/cmd/board/facts.go</code> — read <code>kzone</code> once per board build and populate only when available.</li>
+    <li><code>z-nile/go/internal/cmd/board/collect.go</code> — pass collected <code>kzone</code> status into <code>Model</code>.</li>
+    <li><code>z-nile/go/internal/web/web.go</code> — add <code>KzoneFunc</code> on <code>Handler</code> and optional <code>kzone</code> field on <code>/api/state</code> with no new HTTP route.</li>
+    <li><code>z-nile/go/internal/livecmd/appd.go</code> — wrap <code>kzone.Read(ctx, os.Environ(), a.canonRepo())</code> in a mutex-guarded 5-second TTL cache.</li>
+    <li><code>z-nile/templates/board.html</code> — add hidden <code>#kzone-badge</code> span, zero-purple CSS, and loader helper while keeping the four template placeholders unchanged.</li>
+    <li><code>z-nile/app/index.html</code> — add zero-purple <code>.kzone-badge</code> CSS rules only, leaving <code>renderTop()</code> untouched.</li>
+    <li><code>z-nile/app/live.js</code> — add <code>updateKzone()</code> (live mode only, comma-formatted numbers, removes element when unavailable, called from both <code>refresh()</code> and the <code>renderTop</code> wrapper).</li>
+    <li><code>z-nile/lib/kzone.sh</code> — delegate to <code>zn kzone --guard</code> when runnable with a repo root, keeping a positive-only shell fallback when stripped.</li>
+    <li><code>z-nile/tests/run.luau</code> — run <code>zn kzone --guard</code> inside the outer unmeasured block before <code>zn run --time 3600</code>, forwarding stdout/stderr with <code>stdio.write</code>/<code>stdio.ewrite</code>.</li>
+    <li><code>z-nile/scripts/kzone-leak-check.sh</code> — new manual executable script running 3 gate passes, waiting 300s by default, and checking <code>diff &lt;= 1000</code>.</li>
+    <li><code>z-nile/skills/zz-execute/SKILL.md</code> — add temporary single-gate guidance citing <code>data.kalloc.1024</code> and <code>d0426</code>.</li>
+    <li><code>z-nile/skills/zz-review/SKILL.md</code> — add temporary reviewer single-gate guidance citing <code>data.kalloc.1024</code> and <code>d0426</code>.</li>
+    <li><code>z-nile/tests/tooling/app-live.node.js</code> — add live badge rendering, unavailable removal, local-file absence, and <code>renderTop()</code> survival checks.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 190">
+    <rect x="215" y="16" width="250" height="52" rx="8" fill="#d9f6e2" stroke="#146c34"/>
+    <text x="340" y="38" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">internal/kzone (single reader)</text>
+    <text x="340" y="55" text-anchor="middle" font-size="11" fill="#146c34">origin/main TOML &gt; env &gt; 5M / 10M</text>
+
+    <line x1="260" y1="68" x2="105" y2="108" stroke="#7a5a18" stroke-width="1.5"/>
+    <line x1="305" y1="68" x2="262" y2="108" stroke="#7a5a18" stroke-width="1.5"/>
+    <line x1="375" y1="68" x2="418" y2="108" stroke="#7a5a18" stroke-width="1.5"/>
+    <line x1="420" y1="68" x2="575" y2="108" stroke="#7a5a18" stroke-width="1.5"/>
+
+    <rect x="20" y="108" width="170" height="60" rx="8" fill="#ffffff" stroke="#a97f26"/>
+    <text x="105" y="131" text-anchor="middle" font-size="12" fill="#2c2723">zn kzone + guards</text>
+    <text x="105" y="148" text-anchor="middle" font-size="10.5" fill="#6e655a">lib/kzone.sh &amp; run.luau</text>
+    <text x="105" y="161" text-anchor="middle" font-size="10" fill="#146c34">warn: exit 0 | refuse: exit 1</text>
+
+    <rect x="200" y="108" width="124" height="60" rx="8" fill="#ffffff" stroke="#a97f26"/>
+    <text x="262" y="131" text-anchor="middle" font-size="12" fill="#2c2723">work next</text>
+    <text x="262" y="148" text-anchor="middle" font-size="10.5" fill="#6e655a">stderr on Stops</text>
+    <text x="262" y="161" text-anchor="middle" font-size="10" fill="#146c34">c0769 narrows gold</text>
+
+    <rect x="334" y="108" width="168" height="60" rx="8" fill="#ffffff" stroke="#a97f26"/>
+    <text x="418" y="131" text-anchor="middle" font-size="12" fill="#2c2723">board &amp; znlive</text>
+    <text x="418" y="148" text-anchor="middle" font-size="10.5" fill="#6e655a">/api/state (5s TTL cache)</text>
+    <text x="418" y="161" text-anchor="middle" font-size="10" fill="#146c34">zero purple; no new route</text>
+
+    <rect x="512" y="108" width="148" height="60" rx="8" fill="#ffffff" stroke="#a97f26"/>
+    <text x="586" y="131" text-anchor="middle" font-size="12" fill="#2c2723">Leak check &amp; docs</text>
+    <text x="586" y="148" text-anchor="middle" font-size="10.5" fill="#6e655a">3 runs + 5m + &lt;=1000</text>
+    <text x="586" y="161" text-anchor="middle" font-size="10" fill="#6e655a">zz-execute &amp; zz-review</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+
+  <div class="choice">
+    <h3>Choice 1: Split un-bisected leak removal out of d0426 (2026-12-22)</h3>
+    <ul class="pros">
+      <li>Delivers immediate crash protection, visibility, manual leak-check script, and worker/reviewer guidance right away.</li>
+      <li>Keeps <code>zz-test</code> and promoted <code>c0545/docs.spec.luau</code> green until the leak is actually fixed.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires follow-up tickets for root-cause bisection/fix and post-fix skill-guidance removal.</li>
+    </ul>
+  </div>
+
+  <div class="choice">
+    <h3>Choice 2: Emit Stops readout on stderr with prerequisite chore c0769 (2026-12-24)</h3>
+    <ul class="pros">
+      <li>Keeps <code>zn work next</code> stdout pure while showing all three numbers on healthy and warning Macs alike.</li>
+      <li>Prevents any latent golden-test failure when a Mac crosses 5,000,000 elements.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds dependency <code>c0769</code> (mirrored <code>port_golden_test.go</code> stderr scrubber) before <code>d0426</code> can be readied.</li>
+    </ul>
+  </div>
+
+  <div class="choice">
+    <h3>Choice 3: Single shared Go package, /api/state field with 5s TTL cache, and untouched renderTop()</h3>
+    <ul class="pros">
+      <li>Enforces one reader per format across CLI, gate, runner, worker Stops, static board, and live app.</li>
+      <li>Bounds <code>zprint</code> and <code>git show</code> calls under SSE bursts while preserving local-file chrome and route guards.</li>
+    </ul>
+    <ul class="cons">
+      <li><code>lib/kzone.sh</code> keeps a minimal shell fallback when no runnable <code>zn</code> binary or repo root exists.</li>
+    </ul>
+  </div>
+
+  <div class="choice">
+    <h3>Choice 4: Build ./cmd/znlive directly in AC5 and settle at design review round 3 (G7)</h3>
+    <ul class="pros">
+      <li>Tests the execution worktree's own <code>web.go</code> and <code>livecmd/appd.go</code> without touching main-checkout caches or invoking <code>live_launcher.go</code>.</li>
+      <li>Avoids dropping backend <code>/api/state</code> verification or running past the 3-round maximum.</li>
+    </ul>
+    <ul class="cons">
+      <li>Builds one extra Go binary (<code>./cmd/znlive</code>) during <code>AC5</code>, and owner reviews <code>G7</code> at approval.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
