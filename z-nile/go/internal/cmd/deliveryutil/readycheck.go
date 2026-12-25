@@ -29,6 +29,9 @@ import (
 // LightBound is the maximum non-exempt changed line count allowed on the light path.
 const LightBound = 150
 
+// OrderFix is the shared refusal advice for invalid Order & dependencies text.
+const OrderFix = "name only members there, each once, and write an order against another raft or its issues under ## Cross-raft waits (z-raft); ./zn stack <R-id> reads it as start does"
+
 var (
 	rcCheckLineRe         = regexp.MustCompile(`(?m)^\s*check "`)
 	rcDesignReviewNameRe  = regexp.MustCompile(`^design-review-(\d+)\.md$`)
@@ -717,6 +720,17 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 				return fmt.Sprintf("%s depends on %s, which is %s on origin/main: it must be done first", m.ID, dep.ID, dep.State), true
 			}
 		}
+	}
+	specs := make([]query.OrderMember, 0, len(r.Members))
+	for _, m := range r.Members {
+		deps := make([]string, 0, len(m.Deps))
+		for _, dep := range m.Deps {
+			deps = append(deps, dep.ID)
+		}
+		specs = append(specs, query.OrderMember{ID: m.ID, DependsOn: deps})
+	}
+	if oerr := query.OrderProblem(r.ID, trackerfmt.OrderSection(r.Doc), specs); oerr != nil {
+		return fmt.Sprintf("%s's Order & dependencies: %s: %s", r.ID, oerr.Error(), OrderFix), true
 	}
 	if !r.Loaded {
 		return "", false

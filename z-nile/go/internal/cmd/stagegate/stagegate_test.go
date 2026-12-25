@@ -165,3 +165,105 @@ func TestAuditEmptyMainAndDeletedProjectsTOML(t *testing.T) {
 		}
 	})
 }
+
+func TestGateRaftOrderValidation(t *testing.T) {
+	t.Parallel()
+	const checkSh = "#!/usr/bin/env bash\nsource \"$(git -C \"$(dirname \"${BASH_SOURCE[0]}\")\" rev-parse --show-toplevel)/z-nile/lib/ac.sh\"\ncheck \"RC1: ok\" true\nfinish\n"
+	cases := []struct {
+		name      string
+		order     string
+		waits     string
+		deps10    string
+		deps20    string
+		wantParts []string
+		wantPass  bool
+	}{
+		{
+			name:      "non_member",
+			order:     "c0010, then c0020. Before c0099.",
+			deps20:    "c0010",
+			wantParts: []string{"R0010's Order & dependencies:", "c0099 is in R0010's Order and is not a member", "## Cross-raft waits", "./zn stack <R-id>"},
+		},
+		{
+			name:      "repeated_layer_branch",
+			order:     "c0010 (`R0010/1/c0010`), then c0020.",
+			deps20:    "c0010",
+			wantParts: []string{"R0010's Order & dependencies:", "c0010 is listed twice in R0010's Order", "## Cross-raft waits"},
+		},
+		{
+			name:      "dep_out_of_order",
+			order:     "c0020, then c0010.",
+			deps20:    "c0010",
+			wantParts: []string{"R0010's Order & dependencies:", "c0020 is listed before c0010, which it depends on", "## Cross-raft waits"},
+		},
+		{
+			name:      "unnamed_cycle",
+			order:     "By id.",
+			deps10:    "c0020",
+			deps20:    "c0010",
+			wantParts: []string{"R0010's Order & dependencies:", "dependency cycle among: c0010, c0020", "depends_on must not form a cycle (z-design)"},
+		},
+		{
+			name:     "valid_with_cross_raft_waits",
+			order:    "c0010, then c0020.",
+			waits:    "Merges before c0099.",
+			deps20:   "c0010",
+			wantPass: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo := t.TempDir()
+			sgGit(t, repo, "init", "-q", "-b", "main")
+			sgWrite(t, repo, "z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+			sgWrite(t, repo, "z-nile/templates/raft/check.sh", checkSh)
+			sgWrite(t, repo, "z-nile/lib/ac.sh", "#!/usr/bin/env bash\n")
+			sgWrite(t, repo, ".trackers/next", "issue 100 clear-sky\nraft 100 clear-sky\n")
+			sgWrite(t, repo, ".trackers/z-nile/rafts/R0010/R0010.md",
+				"---\nid: R0010\ntype: chore\ntitle: Demo\nslug: demo\nsingle: false\nissues: [c0010, c0020]\ndesign: draft\nstatus: preparing-a-b-c\ngrouped: []\n---\n\n# R0010\n\n## Theme\nDemo theme.\n\n## Order & dependencies\nc0010, then c0020.\n")
+			sgWrite(t, repo, ".trackers/z-nile/rafts/R0010/check.sh", checkSh)
+			sgWrite(t, repo, ".trackers/z-nile/issues/c0010/c0010.md",
+				"---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nraft: R0010\ndepends_on: ["+tc.deps10+"]\ndesign: ready\nstatus: prepared-a-b-c\n---\n")
+			sgWrite(t, repo, ".trackers/z-nile/issues/c0010/check.sh", checkSh)
+			sgWrite(t, repo, ".trackers/z-nile/issues/c0020/c0020.md",
+				"---\nid: c0020\ntype: chore\ntitle: Two\nslug: two\nraft: R0010\ndepends_on: ["+tc.deps20+"]\ndesign: ready\nstatus: prepared-a-b-c\n---\n")
+			sgWrite(t, repo, ".trackers/z-nile/issues/c0020/check.sh", checkSh)
+			mainSHA := sgCommit(t, repo, "seed")
+
+			waitsSec := ""
+			if tc.waits != "" {
+				waitsSec = "\n## Cross-raft waits\n" + tc.waits + "\n"
+			}
+			sgWrite(t, repo, ".trackers/z-nile/rafts/R0010/R0010.md",
+				"---\nid: R0010\ntype: chore\ntitle: Demo\nslug: demo\nsingle: false\nissues: [c0010, c0020]\ndesign: ready\nstatus: prepared-a-b-c\ngrouped: []\n---\n\n# R0010\n\n## Theme\nDemo theme.\n\n## Order & dependencies\n"+tc.order+"\n"+waitsSec)
+			mergedSHA := sgCommit(t, repo, "stage R0010")
+
+			g := Gate{
+				Ctx:    context.Background(),
+				Dir:    repo,
+				Env:    os.Environ(),
+				Home:   t.TempDir(),
+				Main:   mainSHA,
+				Merged: mergedSHA,
+				ID:     "R0010",
+			}
+			why, err := g.Raft()
+			if err != nil {
+				t.Fatalf("Gate.Raft err = %v", err)
+			}
+			if tc.wantPass {
+				if strings.Contains(why, "Order & dependencies:") || strings.Contains(why, "beyond its raft: line") || strings.Contains(why, "has no ") {
+					t.Fatalf("expected valid Order to pass Order check, got %q", why)
+				}
+				return
+			}
+			for _, part := range tc.wantParts {
+				if !strings.Contains(why, part) {
+					t.Fatalf("Gate.Raft why = %q, missing %q", why, part)
+				}
+			}
+		})
+	}
+}

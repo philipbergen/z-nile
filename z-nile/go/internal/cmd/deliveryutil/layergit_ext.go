@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // DoneAttempts is the maximum number of CAS landing attempts ./zn done makes when main advances concurrently.
@@ -31,11 +32,11 @@ var (
 	verdictLineRe    = regexp.MustCompile(`\n[Vv]erdict:[ \t]*([A-Za-z]+)`)
 )
 
-// OrderedMembers returns raft's members in its declared Order & dependencies sequence.
-func OrderedMembers(dir string, tracker *store.Tracker, raft store.Item) ([]store.Item, error) {
+// MemberSpecs returns raft's members as query.OrderMember specs and an ID-to-Item map.
+func MemberSpecs(dir string, tracker *store.Tracker, raft store.Item) ([]query.OrderMember, map[string]store.Item, error) {
 	members, err := tracker.Members(raft.ID)
 	if err != nil {
-		return nil, stateutil.EngineErr(err)
+		return nil, nil, stateutil.EngineErr(err)
 	}
 	byID := make(map[string]store.Item, len(members))
 	specs := make([]query.OrderMember, 0, len(members))
@@ -48,15 +49,36 @@ func OrderedMembers(dir string, tracker *store.Tracker, raft store.Item) ([]stor
 			DependsOn: frontmatter.IDList(fm["depends_on"]),
 		})
 	}
+	return specs, byID, nil
+}
+
+// OrderProblem validates raft's Order & dependencies text against its members' specs.
+func OrderProblem(dir string, tracker *store.Tracker, raft store.Item) error {
+	specs, _, err := MemberSpecs(dir, tracker, raft)
+	if err != nil {
+		return err
+	}
+	raftRaw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(raft.Doc)))
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	if oerr := query.OrderProblem(raft.ID, trackerfmt.OrderSection(string(raftRaw)), specs); oerr != nil {
+		return stateutil.CLIFail(oerr.Error())
+	}
+	return nil
+}
+
+// Order returns raft's members in its declared Order & dependencies sequence.
+func Order(dir string, tracker *store.Tracker, raft store.Item) ([]store.Item, error) {
+	specs, byID, err := MemberSpecs(dir, tracker, raft)
+	if err != nil {
+		return nil, err
+	}
 	raftRaw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(raft.Doc)))
 	if err != nil {
 		return nil, stateutil.EngineErr(err)
 	}
-	orderSec := guardutil.ExtractSection(string(raftRaw), "Order & dependencies")
-	if orderSec == "" {
-		orderSec = "(no ## Order & dependencies section)"
-	}
-	ids, err := query.OrderMembers(raft.ID, orderSec, specs)
+	ids, err := query.OrderMembers(raft.ID, trackerfmt.OrderSection(string(raftRaw)), specs)
 	if err != nil {
 		return nil, stateutil.CLIFail(err.Error())
 	}
@@ -67,6 +89,11 @@ func OrderedMembers(dir string, tracker *store.Tracker, raft store.Item) ([]stor
 		}
 	}
 	return out, nil
+}
+
+// OrderedMembers returns raft's members in its declared Order & dependencies sequence.
+func OrderedMembers(dir string, tracker *store.Tracker, raft store.Item) ([]store.Item, error) {
+	return Order(dir, tracker, raft)
 }
 
 // NotePushed updates refs/zn/pushed/<branch> to sha when branch is a valid layer branch.

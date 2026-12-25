@@ -1,0 +1,14 @@
+z-nile/go/internal/cmd/deliveryutil/layergit_ext.go
+z-nile/go/internal/cmd/deliveryutil/readycheck.go
+z-nile/go/internal/cmd/deliveryutil/readycheck_order_test.go
+z-nile/go/internal/cmd/query/guesses.go
+z-nile/go/internal/cmd/ready/ready.go
+z-nile/go/internal/cmd/stack/stack.go
+z-nile/go/internal/cmd/stagegate/stagegate.go
+z-nile/go/internal/cmd/stagegate/stagegate_test.go
+z-nile/go/internal/cmd/stateutil/idea.go
+z-nile/go/internal/cmd/status/status.go
+z-nile/go/internal/cmd/work/workread.go
+z-nile/go/internal/trackerfmt/contract.go
+z-nile/go/internal/trackerfmt/order_test.go
+z-nile/go/internal/trackerindex/index.go

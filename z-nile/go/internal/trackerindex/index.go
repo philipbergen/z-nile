@@ -883,7 +883,7 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 		item.HasTrace = true
 	}
 	if kind == "raft" && docText != "" {
-		item.OrderSection = trackerfmt.ContractSection(docText, "Order & dependencies")
+		item.OrderSection = trackerfmt.OrderSection(docText)
 	}
 	guessesErr := ""
 	if gText, ok := files["guesses.md"]; ok {

@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/lessons"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/skills"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
@@ -441,6 +442,26 @@ func (g Gate) Raft() (string, error) {
 		if !stateutil.SectionWritten(text, heading) {
 			return fmt.Sprintf("%s has no %s: z-raft writes it before zn land --raft %s", g.ID, heading, g.ID), nil
 		}
+	}
+	orderSec := trackerfmt.OrderSection(text)
+	orderSpecs := make([]query.OrderMember, 0, len(members))
+	for _, m := range members {
+		mdoc, ok := g.show(g.Merged, root+"/issues/"+m+"/"+m+".md")
+		if ok {
+			mf := cli.LenientFront(mdoc)
+			orderSpecs = append(orderSpecs, query.OrderMember{
+				ID:        m,
+				DependsOn: frontmatter.IDList(mf["depends_on"]),
+			})
+		} else {
+			orderSpecs = append(orderSpecs, query.OrderMember{ID: m})
+		}
+	}
+	if oerr := query.OrderProblem(g.ID, orderSec, orderSpecs); oerr != nil {
+		return fmt.Sprintf("%s's Order & dependencies: %s: %s", g.ID, oerr.Error(), deliveryutil.OrderFix), nil
+	}
+	if _, cerr := query.OrderMembers(g.ID, orderSec, orderSpecs); cerr != nil {
+		return fmt.Sprintf("%s's Order & dependencies: %s: its members' depends_on must not form a cycle (z-design)", g.ID, cerr.Error()), nil
 	}
 	gmap, problem := stateutil.ParseGrouped(fm["grouped"])
 	if problem != "" {

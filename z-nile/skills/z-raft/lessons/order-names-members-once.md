@@ -2,9 +2,9 @@
 title: The Order section names each member once and no other item id
 when: design
 tags: [raft, order, layers, stack]
-check: Run over the `## Order & dependencies` section as `layergit.raftSection` cuts it (up to the next `## `): is every item id in it a member, and is each named only once?
+check: Run over the `## Order & dependencies` section as `trackerfmt.OrderSection` cuts it (up to the next `## `): is every item id in it a member, and is each named only once?
 ---
-Since layers (#296), `layergit.orderedMembers` passes the whole Order section to `stack.order`. That function reads every `[fdc]NNNN` in it, in order, and fails on a non-member or a repeat. `./zn start`, `finish`, `stack`, `commit` and `done` then refuse the raft. `./zn status <R> prepared` and `ready` do not run it, so a broken Order is found only when the first layer starts.
+Since layers (#296), `deliveryutil.OrderedMembers` passes the whole Order section (`trackerfmt.OrderSection`) to `trackerfmt.OrderMembers`. That function reads every `[fdc]NNNN` in it, in order, and fails on a non-member or a repeat. `./zn start`, `finish`, `stack`, `commit` and `done` then refuse the raft. `./zn status <R> prepared` (and `stagegate.Gate.Raft`) runs `trackerfmt.OrderProblem` and `trackerfmt.OrderMembers` before preparing; `./zn ready` and `./zn work next` run `trackerfmt.OrderProblem` on the Order text (leaving unnamed `depends_on` cycles to `status` and `start`).
 
 **Why:** R0077 design review 001 F1. R0077's Order named c0141, c0194 and c0189 (cross-raft waits) and pasted a `./zn workstreams` block that named its members a second time. R0072's Order named c0191. A scan at d0298's rafting (2026-11-12) found the same defect in most rafts on main, five active ones among them.
 

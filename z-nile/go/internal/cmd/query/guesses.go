@@ -210,27 +210,19 @@ func CheckApproval(dir string, reg projects.Registry, item store.Item) (*Approva
 	return &v, nil
 }
 
+// OrderSection returns the trimmed body of the `## Order & dependencies` section of doc.
+func OrderSection(doc string) string {
+	return trackerfmt.OrderSection(doc)
+}
+
+// OrderProblem validates a raft's Order & dependencies text for non-member IDs, repeated IDs, and bad dep order.
+func OrderProblem(raftID, orderSection string, members []OrderMember) error {
+	return trackerfmt.OrderProblem(raftID, orderSection, members)
+}
+
 // OrderMembers validates a raft's Order section and orders all members matching stack.luau:order.
 func OrderMembers(raftID, orderSection string, members []OrderMember) ([]string, error) {
 	return trackerfmt.OrderMembers(raftID, orderSection, members)
-}
-
-func extractMarkdownSection(text, heading string) string {
-	hay := "\n" + text
-	mark := "\n## " + heading
-	s := strings.Index(hay, mark)
-	if s < 0 {
-		return "(no ## " + heading + " section)"
-	}
-	body := s + len(mark)
-	nxt := strings.Index(hay[body:], "\n## ")
-	var chunk string
-	if nxt >= 0 {
-		chunk = hay[body : body+nxt]
-	} else {
-		chunk = hay[body:]
-	}
-	return strings.TrimSpace(chunk)
 }
 
 // RunGuesses prints each target issue's guesses and approval state, or validates guesses.md syntax with --check.
@@ -277,7 +269,7 @@ func RunGuesses(ctx context.Context, pos []string, flagOpts map[string][]string,
 		if err != nil {
 			return engineErr(err)
 		}
-		orderSec := extractMarkdownSection(string(raftRaw), "Order & dependencies")
+		orderSec := trackerfmt.OrderSection(string(raftRaw))
 		orderedIDs, oerr := OrderMembers(target.ID, orderSec, specs)
 		if oerr != nil {
 			return cliFail(oerr.Error())
