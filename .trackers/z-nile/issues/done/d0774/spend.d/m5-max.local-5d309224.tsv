@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 07:05	d0774: rename acceptance_test.go helpers to accRunGit and accWriteFile	99	99	build							tokens,wall,cpu,ai
+2026-12-25 07:06	static	0	0	test			9.586	76.628		9.586	tokens,ai
+2026-12-25 07:06	1 spec	0	0	test			3.762	2.855		3.762	tokens,ai
+2026-12-25 07:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 07:07	affected	0	0	test			28.936	25.233		28.936	tokens,ai
+2026-12-25 07:08	d0774: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 07:08	R0482: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 07:10	affected	0	0	test			3.099	4.611		3.099	tokens,ai
+2026-12-25 07:10	2 runs	0	0	other			4.392	26.437			tokens,ai
+2026-12-25 07:12	R0482: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 07:13	affected	0	0	test			3.993	15.580		3.993	tokens,ai
+2026-12-25 07:14	R0482: bind d0774	99	99	deliver	18699536	gemini-4-neon-xhigh					wall,cpu,ai
