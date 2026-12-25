@@ -48,3 +48,22 @@
   - run 4: `znile/cmd/znlive` `TestAppKeepsItsPortAcrossRestart` and `TestWriteRightAfterShutdown` (`iter 9: no answer in 2s`)
 - `R0465/check.sh` also hit `znile/internal/livecmd` `exit status 3` (`os.Exit(ExitUnavailable)` at `client.go:128`/`pool.go:237`) twice under load; `internal/livecmd` (3.5s) and `cmd/znlive` (4.3s) pass cleanly standalone inside `pickman_signal_jail`.
 - Setting `ZN_LIVE_CALL_BUDGET` does not help because `znlive_test.go:84` strips it.
+
+## 2026-12-24, d0760, step
+### Decided and why
+- Followed `answered-2.md` Option 1 (`GOFLAGS=-p=4`).
+- Finished `d0760` (`1f04b0be94`, `GATE PASSED (static)` 71.9s, all 35 Go packages green).
+- Updated `trace-001.md` to `1f04b0be94` (`c446bfca6b`), ran `./zn dispatch zz-review R0465 --mode final` (`gemini-4-neon-medium`), received `Verdict: approve` with 0 findings (`final-review-002.md` + `trace-002.md`, committed `64e206601f`).
+- Pushed `R0465/1/d0760` (`64e206601f`) to `origin` after `./zn done R0465 --stage` refused because local and `origin` refs differed.
+- Stopped rather than looping retries while host load average spiked to `84.16 59.03 51.75`.
+
+### Done and left
+- Done: `d0760` finished (`1f04b0be94`), `final-review-002.md` approved (`64e206601f`), `trace-001.md`/`trace-002.md` verified (`./zn trace R0465 --check` ok), `lessons` skipped (suspended), `./zn promote-check R0465` OK, `R0465/check.sh` 3/3 PASS.
+- Left: run `GOFLAGS=-p=4 ./zn done R0465 --stage` (or `./zn done R0465`) once host load drops; no code changes remain.
+
+### Key files
+- `.trackers/z-nile/rafts/active/R0465/final-review-002.md`, `trace-002.md`
+- `.trackers/z-nile/rafts/active/R0465/handoff.md`
+
+### Tried and failed
+- `GOFLAGS=-p=4 ./zn done R0465 --stage` passed `R0465 check.sh` (3/3) and 34/35 Go packages on the done tree, then failed `znile/cmd/znlive` `TestWriteRightAfterShutdown` (`iteration 28: register exited 3: znlive register: no answer in 2s`) under load average `42.61` rising to `84.16 59.03 51.75` (11m31s wall time, rolled back cleanly).
