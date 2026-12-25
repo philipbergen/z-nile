@@ -396,3 +396,43 @@ func TestFinalPromptTraceFileAndMarked(t *testing.T) {
 		t.Errorf("landing 2 round 2 prompt unexpected: %q", l2r2)
 	}
 }
+
+func TestIsLesson(t *testing.T) {
+	t.Parallel()
+	allowed := []string{
+		"z-nile/skills/z-design/lessons/a.md",
+		"z-nile/skills/z-design/lessons/my-lesson-2.md",
+		"pickman/skills/pickman-arch/lessons/a-lesson.md",
+		"z-nile/skills/z-design/lessons/a-lesson/2026-11-09-c0291-note.md",
+		"pickman/skills/pickman-arch/lessons/a-lesson/2026-11-09-c0010-review-001-f1.md",
+	}
+	for _, p := range allowed {
+		if !IsLesson(p) {
+			t.Errorf("IsLesson(%q) = false, want true", p)
+		}
+	}
+
+	refused := []string{
+		"z-nile/skills/z-design/lessons/CLAUDE.md",
+		"z-nile/skills/z-design/lessons/AGENTS.md",
+		"z-nile/skills/z-design/lessons/Upper.md",
+		"z-nile/skills/z-design/lessons/a--b.md",
+		"z-nile/skills/z-design/lessons/a-.md",
+		"z-nile/skills/z-design/lessons/-a.md",
+		"z-nile/skills/z-design/lessons/a-lesson/also.md",
+		"z-nile/skills/z-design/lessons/a-lesson/CLAUDE.md",
+		"z-nile/skills/z-design/lessons/a-lesson/2026-11-09-a.txt",
+		"z-nile/skills/z-design/lessons/a-lesson/2026-11-09-a--b.md",
+		"z-nile/skills/z-design/lessons/a-lesson/2026-11-09-a-.md",
+		"z-nile/skills/z-design/lessons/a-lesson/2026-11-09--a.md",
+		"z-nile/skills/z-design/lessons/a-lesson/2026-11-09-Upper.md",
+		"z-nile/skills/z-design/lessons/a-lesson/26-11-09-a.md",
+		"z-nile/skills/z-design/lessons/Upper/2026-11-09-a.md",
+		"z-nile/skills/z-design/lessons/a-lesson/sub/2026-11-09-a.md",
+	}
+	for _, p := range refused {
+		if IsLesson(p) {
+			t.Errorf("IsLesson(%q) = true, want false", p)
+		}
+	}
+}
