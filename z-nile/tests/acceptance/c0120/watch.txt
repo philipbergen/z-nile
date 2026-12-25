@@ -117,6 +117,7 @@ z-nile/go/internal/cmd/approve/waiting.go
 z-nile/go/internal/cmd/approve/walk.go
 z-nile/go/internal/cmd/audit/audit.go
 z-nile/go/internal/cmd/audit/audit_test.go
+z-nile/go/internal/cmd/audit/plan_test.go
 z-nile/go/internal/cmd/audit/provenance.go
 z-nile/go/internal/cmd/audit/rework.go
 z-nile/go/internal/cmd/audit/source.go
@@ -132,6 +133,7 @@ z-nile/go/internal/cmd/board/encode.go
 z-nile/go/internal/cmd/board/facts.go
 z-nile/go/internal/cmd/board/liveview.go
 z-nile/go/internal/cmd/board/model.go
+z-nile/go/internal/cmd/board/plan_test.go
 z-nile/go/internal/cmd/board/read.go
 z-nile/go/internal/cmd/board/render.go
 z-nile/go/internal/cmd/board/stats.go
@@ -211,6 +213,7 @@ z-nile/go/internal/cmd/dispatch/spend_stage_test.go
 z-nile/go/internal/cmd/dispatch/state.go
 z-nile/go/internal/cmd/dispatch/step.go
 z-nile/go/internal/cmd/dispatch/step_test.go
+z-nile/go/internal/cmd/dispatch/theme_test.go
 z-nile/go/internal/cmd/dispatch/times.go
 z-nile/go/internal/cmd/doctor/doctor.go
 z-nile/go/internal/cmd/doctor/doctor_test.go
@@ -336,6 +339,8 @@ z-nile/go/internal/cmd/newcmd/newcmd.go
 z-nile/go/internal/cmd/newcmd/newcmd_test.go
 z-nile/go/internal/cmd/pdi/pdi.go
 z-nile/go/internal/cmd/pdi/pdi_test.go
+z-nile/go/internal/cmd/plan/plan.go
+z-nile/go/internal/cmd/plan/plan_test.go
 z-nile/go/internal/cmd/preflight/preflight.go
 z-nile/go/internal/cmd/preflight/preflight_test.go
 z-nile/go/internal/cmd/proofcache/cmd.go
@@ -510,6 +515,7 @@ z-nile/go/internal/cmd/work/fanout_test.go
 z-nile/go/internal/cmd/work/hot.go
 z-nile/go/internal/cmd/work/hot_parity_test.go
 z-nile/go/internal/cmd/work/livecall.go
+z-nile/go/internal/cmd/work/plan_test.go
 z-nile/go/internal/cmd/work/rotation_test.go
 z-nile/go/internal/cmd/work/skill_fallback.go
 z-nile/go/internal/cmd/work/testdata/decisions.jsonl
@@ -789,6 +795,7 @@ z-nile/go/internal/proofcache/blast_mounts_test.go
 z-nile/go/internal/proofcache/cli_support.go
 z-nile/go/internal/proofcache/cli_support_test.go
 z-nile/go/internal/proofcache/donevalidate.go
+z-nile/go/internal/proofcache/donevalidate_test.go
 z-nile/go/internal/proofcache/gokey_test.go
 z-nile/go/internal/proofcache/proofcache.go
 z-nile/go/internal/proofcache/proofcache_test.go
@@ -797,6 +804,7 @@ z-nile/go/internal/proofcache/stages_test.go
 z-nile/go/internal/proofcache/tree_test.go
 z-nile/go/internal/publish/counter_test.go
 z-nile/go/internal/publish/guard.go
+z-nile/go/internal/publish/plan_test.go
 z-nile/go/internal/publish/publish.go
 z-nile/go/internal/publish/publish_batch_test.go
 z-nile/go/internal/publish/publish_test.go
@@ -906,6 +914,10 @@ z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/go/internal/trackerstate/trackerstate_test.go
 z-nile/go/internal/trackerstate/watchvet.go
 z-nile/go/internal/trackerstate/watchvet_test.go
+z-nile/go/internal/tributaryplan/mutate.go
+z-nile/go/internal/tributaryplan/plan.go
+z-nile/go/internal/tributaryplan/plan_test.go
+z-nile/go/internal/tributaryplan/rank.go
 z-nile/go/internal/trust/trust.go
 z-nile/go/internal/watchmap/capture.go
 z-nile/go/internal/watchmap/context.go
@@ -995,6 +1007,8 @@ z-nile/tests/acceptance/c0114/finished.luau
 z-nile/tests/acceptance/c0114/rewrites.luau
 z-nile/tests/acceptance/c0120/override-markers.luau
 z-nile/tests/acceptance/c0120/rewrites.luau
+z-nile/tests/acceptance/c0134/body.luau
+z-nile/tests/acceptance/c0134/split.luau
 z-nile/tests/acceptance/c0144/c0144_acceptance_test.go
 z-nile/tests/acceptance/c0152/docs_test.go
 z-nile/tests/acceptance/c0152/fixture_test.go
@@ -1123,6 +1137,7 @@ z-nile/tests/acceptance/c0733/install_doctor_parsers_test.go
 z-nile/tests/acceptance/c0747/captured_problem_test.go
 z-nile/tests/acceptance/c0754/preflight_cache_test.go
 z-nile/tests/acceptance/c0763/c0547_specs_test.go
+z-nile/tests/acceptance/c0764/callers_allowlist_test.go
 z-nile/tests/acceptance/d0328/d0328_test.go
 z-nile/tests/acceptance/d0454/layer_push_test.go
 z-nile/tests/acceptance/d0487/restack_test.go
@@ -1225,6 +1240,7 @@ z-nile/tests/acceptance/f0588/list.test.mjs
 z-nile/tests/acceptance/f0588/page-harness.mjs
 z-nile/tests/acceptance/f0588/units-index.test.mjs
 z-nile/tests/acceptance/f0588/units_risk_test.go
+z-nile/tests/acceptance/f0597/plan_acceptance_test.go
 z-nile/tests/acceptance/f0598/wait_test.go
 z-nile/tests/acceptance/f0600/budget_test.go
 z-nile/tests/acceptance/f0601/pdi_test.go
