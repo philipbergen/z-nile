@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="87f869812cc855617a83f2700e36455945f41fde27a33a798c0194d238750cfd">
+<meta name="zn-contract" content="7aa40d16fc34aa9f1a54901845a6e8a818c2c391321aed0b3b1628dc38a77085">
 <title>c0300: Restack drops unfinished layer commits</title>
 <style>
   :root {
@@ -31,7 +31,7 @@
 <body>
 <header>
   <h1>c0300: Restack drops unfinished layer commits</h1>
-  <p class="meta">Chore · Go tooling (<code>z-nile/go/internal/cmd/restack</code>) · Size ~180 lines · Contract <code>f18bcb176baf</code></p>
+  <p class="meta">Chore · Go tooling (<code>z-nile/go/internal/cmd/restack</code>) · Size ~180 lines · Contract <code>7aa40d16fc34</code></p>
 </header>
 
 <section id="idea">
@@ -106,6 +106,15 @@
     </ul>
     <ul class="cons">
       <li>Imports <code>stateutil.IsRecordPath</code> into <code>layercommits.go</code> and adds one boolean return value to <code>settleRebase</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Build guess G1: Match bare <code>zn restack R0010</code> in AC4 fixture</h3>
+    <ul class="pros">
+      <li>Adapts <code>acceptance/restack_test.go</code> lines 728–729 for landed <code>c0734</code> (bare <code>zn</code> Go output sweep in <code>finish.go:132</code>) without changing any AC4 invariant, <code>check.sh</code>, or Overrides (passed <code>final-review-001</code> acceptance audit).</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds a 1-line fixture adaptation inside sequestered <code>acceptance/restack_test.go</code>.</li>
     </ul>
   </div>
 </section>
