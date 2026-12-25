@@ -5,3 +5,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-25 07:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-25 07:19	affected	0	0	test			29.410	15.626		29.410	tokens,ai
 2026-12-25 07:19	R0483: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 07:19	R0483: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai

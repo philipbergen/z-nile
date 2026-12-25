@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0773 | defect |  | 711 | 77 | 0.0 | 411776 |
 
-**Total:** +711 / -77 lines, 0.0 agent-minutes, 411776 tokens over 13 records
-<!-- totals: added=711 removed=77 minutes=0.0 records=13 tokens=411776 -->
+**Total:** +711 / -77 lines, 0.0 agent-minutes, 411776 tokens over 14 records
+<!-- totals: added=711 removed=77 minutes=0.0 records=14 tokens=411776 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
