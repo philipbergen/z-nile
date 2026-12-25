@@ -126,7 +126,7 @@ const usage = `usage: zn <command> ...
   start <R-id>                                  open the next layer: branch R0010/1/c0010, claim commit, draft PR on the layer below
   finish <issue-id>                             make that layer one commit ("<issue>: <title>") once its checks are green,
                                                 and write that ticket's watch files from the layer's own diff
-  restack <R-id> [--continue | --abort | --cascade]  rebase each layer onto the one below; --cascade restacks and re-checks stacked upper rafts
+  restack <R-id> [--continue | --abort | --cascade]  rebase each layer onto the one below, keeping every commit; stop at the first conflict, lost commit or red check; --cascade restacks and re-checks stacked upper rafts
                                                 for you to resolve, then --continue; --abort puts every branch back; a red check stops
   salvage <R-id> --from <stopped-R-id>          cherry-pick eligible unraised layers from a raise-stopped raft into <R-id>
   stack <R-id> | status [<tributary>] | resolve <R-id> --action continue|restack|drop  print layers, tributary chains, or resolve a held stack

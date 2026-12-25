@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-25): acceptance/restack_test.go AC4 checks './zn restack R0010' in finish refusal, but landed commit 53bbc03a6d (c0734) swept finish.go to bare 'zn restack R0010' Chose: Update acceptance/restack_test.go line 728-729 to match 'zn restack R0010' instead of './zn restack R0010' Why: Minimal adaptation to landed c0734 bare-zn output sweep without altering the AC4 invariant (finish still names zn restack R0010 which unblocks finish); check.sh and Overrides unchanged

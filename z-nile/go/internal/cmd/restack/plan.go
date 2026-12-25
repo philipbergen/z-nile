@@ -1,4 +1,5 @@
 // Package restack implements the native Go `./zn restack` command and its pure planning/state rules.
+// Every commit of a layer is kept, with its subject and change, or the layer is refused unchanged.
 package restack
 
 import (

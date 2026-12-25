@@ -414,6 +414,7 @@ z-nile/go/internal/cmd/renumber/renumber.go
 z-nile/go/internal/cmd/renumber/renumber_test.go
 z-nile/go/internal/cmd/replacefile/replacefile.go
 z-nile/go/internal/cmd/replacefile/replacefile_test.go
+z-nile/go/internal/cmd/restack/layercommits.go
 z-nile/go/internal/cmd/restack/plan.go
 z-nile/go/internal/cmd/restack/restack.go
 z-nile/go/internal/cmd/restack/restack_test.go
