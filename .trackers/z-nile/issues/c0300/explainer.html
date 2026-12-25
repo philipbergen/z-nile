@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="f18bcb176baf93729245a7bb7d59d33fad722feeed8c5456b1264e4538815b4b">
+<title>c0300: Restack drops unfinished layer commits</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff3d6;
+    --warn-fg: #7a4f01;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.92rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0300: Restack drops unfinished layer commits</h1>
+  <p class="meta">Chore · Go tooling (<code>z-nile/go/internal/cmd/restack</code>) · Size ~180 lines · Contract <code>f18bcb176baf</code></p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Earlier fixes (<code>d0487</code>, <code>d0759</code>, <code>c0248</code>, <code>d0434</code>) already stopped <code>./zn restack</code> from picking only the last commit of an unfinished layer, protected origin from unverified pushes, and kept conflict handling intact. Two safety gaps remain in Go <code>restack</code>: it rebases directly on the layer branch without keeping empty cherry-picks (so a duplicate commit can be dropped silently before <code>Emptied</code> resets back), and it checks only the commit count instead of each commit's subject, order, and change. This ticket closes both gaps with a small pure Go helper and a detached-HEAD rebase.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="45" width="165" height="65" rx="8" fill="#fff3d6" stroke="#7a4f01"/>
+    <text x="106" y="72" text-anchor="middle" font-size="13" fill="#2c2723">git rebase --onto</text>
+    <text x="106" y="92" text-anchor="middle" font-size="12" fill="#6e655a">moves branch directly</text>
+    <line x1="189" y1="77" x2="232" y2="77" stroke="#6e655a" stroke-width="2"/>
+    <rect x="232" y="45" width="175" height="65" rx="8" fill="#fff3d6" stroke="#7a4f01"/>
+    <text x="319" y="72" text-anchor="middle" font-size="13" fill="#2c2723">Emptied(before, count)</text>
+    <text x="319" y="92" text-anchor="middle" font-size="12" fill="#6e655a">count only; kill window</text>
+    <line x1="407" y1="77" x2="450" y2="77" stroke="#6e655a" stroke-width="2"/>
+    <rect x="450" y="45" width="165" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="532" y="72" text-anchor="middle" font-size="13" fill="#2c2723">check.sh &amp; push</text>
+    <text x="532" y="92" text-anchor="middle" font-size="12" fill="#6e655a">reset only after rebase</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/restack/layercommits.go</code>: new pure helper with <code>LayerCommit</code>, <code>ChangeKey</code> (rename/line/blob-insensitive <code>-U0</code> key excluding only the raft's own <code>spend.md</code>, and <code>stateutil.IsRecordPath</code> when <code>skipProvenance</code> is true), and <code>KeepsCommits</code>.</li>
+    <li><code>z-nile/go/internal/cmd/restack/layercommits_test.go</code>: unit tests for <code>ChangeKey</code> and <code>KeepsCommits</code>.</li>
+    <li><code>z-nile/go/internal/cmd/restack/restack.go</code>: add <code>commitsOf</code>, return <code>settledProvenance</code> from <code>settleRebase</code> (true only when <code>SettleRebaseStop</code> ran), rebase on detached HEAD with <code>--reapply-cherry-picks --empty=keep</code>, verify <code>KeepsCommits</code> before moving <code>refs/heads/&lt;layer&gt;</code>, and update <code>continueRun</code> to parse <code>layer</code> from <code>st.Conflict</code>, read <code>rebase-merge/onto</code>, and reject emptied commits before moving the branch.</li>
+    <li><code>z-nile/go/internal/cmd/restack/plan.go</code>: state the commit-preservation rule in the package doc comment.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code>: update the <code>restack</code> usage line to name lost commits.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>: add the sentence stating that restack keeps every commit or refuses the layer unchanged.</li>
+    <li><code>.trackers/z-nile/issues/c0300/acceptance/restack_test.go</code>: black-box Go acceptance suite (one test per AC1–AC5).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="150" height="65" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="95" y="72" text-anchor="middle" font-size="13" fill="#2c2723">Detached HEAD</text>
+    <text x="95" y="92" text-anchor="middle" font-size="11" fill="#6e655a">--empty=keep rebase</text>
+    <line x1="170" y1="77" x2="205" y2="77" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="205" y="45" width="175" height="65" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="292" y="72" text-anchor="middle" font-size="13" fill="#2c2723">KeepsCommits</text>
+    <text x="292" y="92" text-anchor="middle" font-size="11" fill="#6e655a">ref untouched on failure</text>
+    <line x1="380" y1="77" x2="415" y2="77" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="415" y="45" width="205" height="65" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="517" y="72" text-anchor="middle" font-size="13" fill="#2c2723">Move branch, check, push</text>
+    <text x="517" y="92" text-anchor="middle" font-size="11" fill="#6e655a">RedMessage &amp; d0434 kept</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Redesign the remaining Go gaps instead of closing or re-porting the old Luau prep</h3>
+    <ul class="pros">
+      <li>Preserves every captured outcome in Go with zero Luau engine references.</li>
+      <li>Leaves shipped <code>d0487</code>, <code>d0759</code>, <code>c0248</code>, and <code>d0434</code> behavior intact.</li>
+    </ul>
+    <ul class="cons">
+      <li>Updates <code>c0300</code> while <code>R0093</code> holds an older <code>grouped:</code> hash, so <code>z-raft</code> must re-group <code>R0093</code> before readying it.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Exclude only <code>provenance.md</code> via <code>skipProvenance</code> after <code>SettleRebaseStop</code></h3>
+    <ul class="pros">
+      <li>Prevents false refusals when <code>d0434</code> merges <code>origin/main</code>'s rows into <code>provenance.md</code>, while keeping <code>spend.md</code> skipped by Rule R2.</li>
+      <li>Still enforces full <code>KeepsCommits</code> across every commit's subject, order, and all non-provenance files.</li>
+    </ul>
+    <ul class="cons">
+      <li>Imports <code>stateutil.IsRecordPath</code> into <code>layercommits.go</code> and adds one boolean return value to <code>settleRebase</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
