@@ -6,7 +6,7 @@
 #   --build-id <hex>              override the stamped build id (default: 12-char prefix of the z-nile commit)
 #   --znile-commit <hex>          override the stamped z-nile/ commit SHA (default: latest commit touching z-nile)
 # The Go module is copied into a temporary folder (removed on exit) with the assets staged under its
-# internal/assets/embedded/ (app/{index.html,live.js}, templates/**, vendor/marked.umd.js), so a build writes nothing into
+# internal/assets/embedded/ (app/{index.html,live.js}, templates/**, vendor/marked.umd.js, skills/**), so a build writes nothing into
 # the checkout, and built with -tags zn_assets. The binary is built beside --out with mode 0755 and renamed onto it.
 # Nothing is downloaded, and nothing executable is embedded.
 # Exit 2: usage, or a checkout with no z-nile/app/{index.html,live.js}; 3: no usable Go; 1: the build failed.
@@ -73,6 +73,14 @@ if [[ -d $src/templates ]]; then
 fi
 if [[ -f $src/vendor/marked.umd.js ]]; then
   cp "$src/vendor/marked.umd.js" "$embedded/vendor/"
+fi
+if [[ -d $src/skills ]]; then
+  mkdir -p "$embedded/skills"
+  for d in "$src"/skills/*/; do
+    [[ -d $d && ! -L ${d%/} && -f ${d}SKILL.md ]] || continue
+    name=$(basename "$d")
+    (cd "$src/skills" && tar --exclude "$name/lessons" --exclude "$name/lessons/*" -c -f - "$name") | tar -x -f - -C "$embedded/skills"
+  done
 fi
 chmod -R u+w,go-w "$embedded"
 [[ -n $goos ]] || goos=$(go env GOHOSTOS)

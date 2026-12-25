@@ -820,3 +820,133 @@ func TestPresetAgyParsesBackToBindings(t *testing.T) {
 		}
 	}
 }
+
+func TestTrackHarnessPersistenceAndRerun(t *testing.T) {
+	t.Parallel()
+	// 1. settings.toml round-trip: false omits track_harness, true writes it.
+	base := setup.SettingsFile{Mode: setup.ModeInRepo, Project: "demo", Gitignore: false}
+	if strings.Contains(setup.FormatSettings(base), "track_harness") {
+		t.Fatal("TrackHarness=false must omit track_harness")
+	}
+	tracked := base
+	tracked.TrackHarness = true
+	txt := setup.FormatSettings(tracked)
+	if !strings.Contains(txt, "track_harness = true") {
+		t.Fatalf("missing track_harness = true:\n%s", txt)
+	}
+	parsed, err := setup.ParseSettings(txt)
+	if err != nil || !parsed.TrackHarness {
+		t.Fatalf("ParseSettings round-trip failed: %+v err=%v", parsed, err)
+	}
+
+	// 2. PlanApply with empty Root skips harness disk wiring cleanly.
+	if _, err := setup.PlanApply(setup.State{Mode: setup.ModeLocal, Project: "demo"}, setup.Update{Mode: setup.ModeLocal, Project: "demo", Preset: "claude"}); err != nil {
+		t.Fatalf("PlanApply empty root: %v", err)
+	}
+
+	// 3. ModeSeparate and ModeLocal preserve .trackers/ alongside harness paths in .git/info/exclude.
+	noBin := func(string) (string, error) { return "", errors.New("not found") }
+	rootSep, bareTracker := initTestRepoWithBareTracker(t)
+	curSep, err := setup.LoadStateWithLookPath(rootSep, filepath.Join(rootSep, ".cache", "live"), nil, noBin, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := setup.Apply(rootSep, filepath.Join(rootSep, ".cache", "live"), curSep, setup.Update{
+		Mode:           setup.ModeSeparate,
+		Project:        "demo-host",
+		TrackerAddress: bareTracker,
+		Preset:         "claude",
+	}, func(host.RemoteID) (host.Facts, error) { return host.Facts{CanPush: true}, nil }); err != nil {
+		t.Fatalf("Apply separate: %v", err)
+	}
+	exclSep, err := os.ReadFile(filepath.Join(rootSep, ".git", "info", "exclude"))
+	if err != nil {
+		t.Fatalf("read separate exclude: %v", err)
+	}
+	for _, want := range []string{".trackers", ".claude/settings.json"} {
+		if !strings.Contains(string(exclSep), want) {
+			t.Fatalf("separate exclude missing %q:\n%s", want, exclSep)
+		}
+	}
+
+	// 4. Local mode preserves .trackers/ and .claude/settings.json; track_harness persists when Update.TrackHarness == nil.
+	localRoot, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outG, err := exec.Command("git", "-C", localRoot, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, outG)
+	}
+	curLoc, err := setup.LoadStateWithLookPath(localRoot, filepath.Join(localRoot, ".cache", "live"), nil, noBin, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trackTrue := true
+	nextLoc, _, err := setup.Apply(localRoot, filepath.Join(localRoot, ".cache", "live"), curLoc, setup.Update{
+		Mode:         setup.ModeLocal,
+		Project:      "demo-local",
+		TrackHarness: &trackTrue,
+		Preset:       "claude",
+		XDGDataHome:  filepath.Join(localRoot, "xdg"),
+	}, nil)
+	if err != nil {
+		t.Fatalf("Apply local track_harness: %v", err)
+	}
+	if !nextLoc.TrackHarness {
+		t.Fatal("expected nextLoc.TrackHarness == true")
+	}
+	exclLoc, _ := os.ReadFile(filepath.Join(localRoot, ".git", "info", "exclude"))
+	if !strings.Contains(string(exclLoc), ".trackers") || strings.Contains(string(exclLoc), ".claude/settings.json") {
+		t.Fatalf("local exclude with track_harness wrong:\n%s", exclLoc)
+	}
+	// Saving with TrackHarness == nil (as /api/setup does) preserves track_harness = true and is a no-op.
+	planRerun, err := setup.PlanApply(nextLoc, setup.Update{
+		Mode:    setup.ModeLocal,
+		Project: "demo-local",
+		Preset:  "keep",
+	})
+	if err != nil {
+		t.Fatalf("PlanApply rerun: %v", err)
+	}
+	if len(planRerun.Writes) != 0 || len(planRerun.HarnessExcludeLines) != 0 {
+		t.Fatalf("expected no-op rerun with nil TrackHarness, got %+v", planRerun)
+	}
+}
+
+func TestWizardTrackHarnessPrompt(t *testing.T) {
+	t.Parallel()
+	noBin := func(string) (string, error) { return "", errors.New("not found") }
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outG, err := exec.Command("git", "-C", dir, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, outG)
+	}
+	trackTrue := true
+	var out, errOut bytes.Buffer
+	// Steps: mode=in-repo, project="", gitignore=n, models=preset, test="", webhook="", track_harness="" (accepts [y]).
+	code := setup.RunWizard(context.Background(), setup.WizardConfig{
+		Root:         dir,
+		LiveDir:      filepath.Join(dir, ".cache", "live"),
+		TrackHarness: &trackTrue,
+		LookPath:     noBin,
+		Stdin:        strings.NewReader("in-repo\n\nn\npreset\n\n\n\n"),
+		Stdout:       &out,
+		Stderr:       &errOut,
+	})
+	if code != 0 {
+		t.Fatalf("RunWizard track-harness: code=%d out=%s err=%s", code, out.String(), errOut.String())
+	}
+	if !strings.Contains(out.String(), "(--track-harness)? [y]:") {
+		t.Fatalf("expected Step 8 prompt defaulting to [y]:\n%s", out.String())
+	}
+	sb, err := os.ReadFile(filepath.Join(dir, "z-nile", "settings.toml"))
+	if err != nil || !strings.Contains(string(sb), "track_harness = true") {
+		t.Fatalf("expected track_harness = true in settings.toml, got %q err=%v", sb, err)
+	}
+	excl, _ := os.ReadFile(filepath.Join(dir, ".git", "info", "exclude"))
+	if strings.Contains(string(excl), ".claude/settings.json") {
+		t.Fatalf("expected .claude/settings.json unexcluded, got:\n%s", excl)
+	}
+}

@@ -22,6 +22,8 @@ These rules are for the tooling: z-nile's files, which belong to no game. A proj
 | `z-nile/evals/<target>/` | locked evaluation suites (`grader.md` with optional `optimize_cost_margin`, `baseline.md`, `lock.sha256`, `cases/`, `holdout/`) exempt from compaction; beside each sits `z-nile/evals/<target>.calibration.md` |
 | `z-nile/go/internal/eval/` | the eval harness core and runner (`internal/cmd/eval` is the `./zn eval` command) |
 | `z-nile/go/internal/pdi/` | pure core for Pre-Design Investigations under `<root>/pdis/PNNNN/` (`internal/cmd/pdi` is the `./zn pdi` command) |
+| `z-nile/go/internal/handoff/` | `handoff.md` parser and writer checks |
+| `z-nile/go/internal/harness/` | embedded user-level skill sync and non-destructive repo-local harness config merging (`zn install`, `zn init`, f0743) |
 | `z-nile/go/internal/znguards/`, `z-nile/go/internal/znguards/repoguards/` | z-nile's six native Go guard and meta checks (`repo-fence`, `spec-isolation`, `architecture`, `cache-paths`, `scanning-loops`, `signal-jail`) plus the leaf real-repo test suite package (`repoguards/`), reading the retained `z-nile/tests/lib/{fencerules,cachepaths,loops,scanners}.luau` files directly as the single source of truth while those Luau files remain for Roblox homes and `validate-done.luau` (c0720) |
 | `z-nile/projects.toml` | the project registry: each project's name and root (its home is the folder holding the root) |
 | `<root>/tributaries.toml`, `z-nile/go/internal/cmd/query/tributaries.go` | a project's tributary definitions (name and purpose, in order) and the one reader of that file; a unit names its own tributary in a `tributary:` line (f0422) |

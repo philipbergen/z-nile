@@ -7,7 +7,7 @@ import (
 	"io/fs"
 )
 
-// embedded is what znbuild.sh staged: embedded/app, embedded/templates and embedded/vendor.
+// embedded is what znbuild.sh staged: embedded/app, embedded/templates, embedded/vendor and embedded/skills.
 //
 //go:embed all:embedded
 var embedded embed.FS

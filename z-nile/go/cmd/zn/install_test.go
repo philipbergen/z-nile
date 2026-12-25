@@ -439,6 +439,9 @@ func TestInstallFromACheckoutBuildsOriginMain(t *testing.T) {
 			rebuilt = append(rebuilt, top, commit, dst)
 			return nil
 		},
+		refreshSkills: func(bin, h string) error {
+			return nil
+		},
 	}
 	if code := runInstall(d, nil); code != exitRefused || !strings.Contains(errOut.String(), "no origin/main") || rebuilt != nil {
 		t.Fatalf("no origin: exit %d, rebuilt %v, stderr %q", code, rebuilt, errOut.String())
@@ -457,5 +460,183 @@ func TestInstallFromACheckoutBuildsOriginMain(t *testing.T) {
 	}
 	if _, err := os.Stat(userBin); err == nil {
 		t.Error("the checkout's own zn was copied")
+	}
+}
+
+func TestInstallSkillsOnlyRefusesCheckoutBinary(t *testing.T) {
+	t.Parallel()
+	dir := resolved(t)
+	var errOut bytes.Buffer
+	d := deps{
+		hasAssets: func() bool { return false },
+		env:       []string{"HOME=" + filepath.Join(dir, "home")},
+		stdout:    &bytes.Buffer{},
+		stderr:    &errOut,
+		getuid:    func() int { return 501 },
+	}
+	if code := runInstall(d, []string{"--skills-only"}); code != exitRefused || !strings.Contains(errOut.String(), "./zn install") {
+		t.Fatalf("checkout --skills-only: code=%d stderr=%q", code, errOut.String())
+	}
+}
+
+func TestInstallRebuiltStandaloneRefreshesFromTarget(t *testing.T) {
+	t.Parallel()
+	dir := resolved(t)
+	repo := filepath.Join(dir, "repo")
+	origin := filepath.Join(dir, "origin.git")
+	gitOut(t, dir, "init", "--bare", "-q", "-b", "main", origin)
+	gitOut(t, dir, "clone", "-q", origin, repo)
+	if err := os.MkdirAll(filepath.Join(repo, "z-nile", "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "z-nile", "lib", "znbuild.sh"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, repo, "add", "-A")
+	gitOut(t, repo, "commit", "-q", "-m", "seed")
+	gitOut(t, repo, "push", "-q", "-u", "origin", "main")
+
+	home := filepath.Join(dir, "home")
+	userBin := filepath.Join(home, ".local", "bin", "zn")
+	if err := os.MkdirAll(filepath.Dir(userBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(userBin, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var refreshedBin, refreshedHome string
+	embeddedCalled := false
+	d := deps{
+		hasAssets:  func() bool { return true },
+		env:        []string{"HOME=" + home, "PATH=" + filepath.Dir(userBin) + ":/usr/local/bin:/usr/bin"},
+		stdout:     &bytes.Buffer{},
+		stderr:     &bytes.Buffer{},
+		getuid:     func() int { return 501 },
+		executable: func() (string, error) { return userBin, nil },
+		sysBinPath: filepath.Join(dir, "usr", "local", "bin", "zn"),
+		cwd:        func() (string, error) { return repo, nil },
+		rebuildZn:  func(top, commit, dst string) error { return nil },
+		embeddedSkills: func() map[string][]byte {
+			embeddedCalled = true
+			return map[string][]byte{"z-idea/SKILL.md": []byte("stale")}
+		},
+		refreshSkills: func(bin, h string) error {
+			refreshedBin, refreshedHome = bin, h
+			return nil
+		},
+	}
+	if code := runInstall(d, nil); code != 0 {
+		t.Fatalf("runInstall rebuilt standalone exit %d", code)
+	}
+	if embeddedCalled {
+		t.Fatal("rebuilt standalone must refresh skills from target, not old embedded skills")
+	}
+	if refreshedBin != userBin || refreshedHome != home {
+		t.Fatalf("refreshSkills(%q, %q), want (%q, %q)", refreshedBin, refreshedHome, userBin, home)
+	}
+}
+
+func TestPlanSkillRefreshAndEdgeCases(t *testing.T) {
+	t.Parallel()
+	c1 := strings.Repeat("a", 40)
+	c2 := strings.Repeat("b", 40)
+	// Foreign-owned binary never refreshes skills.
+	if p := planSkillRefresh(skillRefreshInput{CurrentUID: 501, OriginZnileCommit: c2, UserBinExists: true, UserBinOwner: 502, UserSkillsCurrent: false}); p.RefreshUserSkills {
+		t.Fatal("foreign owner must not refresh skills")
+	}
+	// Root never refreshes user skills.
+	if p := planSkillRefresh(skillRefreshInput{CurrentUID: 0, OriginZnileCommit: c2, UserBinExists: true, UserBinOwner: 0, BinaryRebuilt: true}); p.RefreshUserSkills {
+		t.Fatal("root must not refresh user skills")
+	}
+	// Current skills and not rebuilt -> skip.
+	if p := planSkillRefresh(skillRefreshInput{CurrentUID: 501, OriginZnileCommit: c1, UserBinExists: true, UserBinOwner: 501, UserSkillsCurrent: true}); p.RefreshUserSkills {
+		t.Fatal("current skills must not refresh")
+	}
+	// Failed rebuild skips refreshSkillsFor.
+	dir := resolved(t)
+	home := filepath.Join(dir, "home")
+	os.MkdirAll(home, 0o755)
+	userBin := filepath.Join(home, ".local", "bin", "zn")
+	refreshCalls := 0
+	d := deps{
+		env:               []string{"HOME=" + home, "PATH=/usr/bin:/bin"},
+		stderr:            &bytes.Buffer{},
+		getuid:            func() int { return 501 },
+		sysBinPath:        filepath.Join(dir, "sys-zn"),
+		originZnileCommit: func(string) string { return c2 },
+		statOwner:         func(p string) (bool, int) { return p == userBin, 501 },
+		binVersionCommit:  func(string) string { return c1 },
+		rebuildZn:         func(string, string, string) error { return os.ErrPermission },
+		refreshSkills:     func(string, string) error { refreshCalls++; return nil },
+	}
+	if rc := refreshAfterExit0(d, dir, "sync"); rc != 1 || refreshCalls != 0 {
+		t.Fatalf("failed rebuild: rc=%d refreshCalls=%d (want 1, 0)", rc, refreshCalls)
+	}
+	// Matching commit with missing/stale skills refreshes from userBin without rebuild.
+	rebuildCalls := 0
+	d.originZnileCommit = func(string) string { return c1 }
+	d.rebuildZn = func(string, string, string) error { rebuildCalls++; return nil }
+	d.userSkillsCurrent = func(string, string) bool { return false }
+	if rc := refreshAfterExit0(d, dir, "done"); rc != 0 || rebuildCalls != 0 || refreshCalls != 1 {
+		t.Fatalf("stale skills: rc=%d rebuildCalls=%d refreshCalls=%d (want 0, 0, 1)", rc, rebuildCalls, refreshCalls)
+	}
+}
+
+func TestWithinFenceCachePrefixAndSymlinkEscape(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	realFence := filepath.Join(base, "repo")
+	outside := filepath.Join(base, "outside")
+	if err := os.MkdirAll(filepath.Join(realFence, ".cache", "fx"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Symlinked prefix to fence with fresh non-existent HOME/.claude/skills inside .cache.
+	fenceAlias := filepath.Join(base, "repo-alias")
+	if err := os.Symlink(realFence, fenceAlias); err != nil {
+		t.Fatal(err)
+	}
+	freshTarget := filepath.Join(fenceAlias, ".cache", "fx", "home", ".claude", "skills")
+	if !withinFenceCache(fenceAlias, freshTarget) {
+		t.Fatalf("fresh target %q under symlinked fence prefix %q should be allowed", freshTarget, fenceAlias)
+	}
+	// Symlinked HOME inside .cache pointing outside must be refused.
+	escapeHome := filepath.Join(realFence, ".cache", "link-home")
+	if err := os.Symlink(outside, escapeHome); err != nil {
+		t.Fatal(err)
+	}
+	escapeTarget := filepath.Join(escapeHome, ".claude", "skills")
+	if withinFenceCache(realFence, escapeTarget) {
+		t.Fatalf("symlink escape target %q must be refused under fence %q", escapeTarget, realFence)
+	}
+}
+
+func TestOsRefreshSkillsForwardsWarningsWithoutDuplicatingErrors(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	warnBin := filepath.Join(dir, "warn-zn")
+	if err := os.WriteFile(warnBin, []byte("#!/bin/sh\necho 'zn install: warning: collision' >&2\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var errOut bytes.Buffer
+	if err := osRefreshSkills(warnBin, dir, os.Environ(), &errOut); err != nil {
+		t.Fatalf("warnBin err=%v", err)
+	}
+	if !strings.Contains(errOut.String(), "warning: collision") {
+		t.Fatalf("expected collision warning forwarded, got %q", errOut.String())
+	}
+	failBin := filepath.Join(dir, "fail-zn")
+	if err := os.WriteFile(failBin, []byte("#!/bin/sh\necho 'zn install: boom' >&2\nexit 4\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	errOut.Reset()
+	err := osRefreshSkills(failBin, dir, os.Environ(), &errOut)
+	if err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("expected boom error, got %v", err)
+	}
+	if errOut.Len() != 0 {
+		t.Fatalf("non-zero exit must not also write directly to stderr (got %q)", errOut.String())
 	}
 }

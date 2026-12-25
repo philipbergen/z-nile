@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,7 +13,10 @@ import (
 	"syscall"
 	"time"
 
+	"znile/internal/assets"
+	"znile/internal/cmd/guardutil"
 	"znile/internal/gitx"
+	"znile/internal/harness"
 	"znile/internal/release"
 )
 
@@ -36,6 +40,28 @@ type refreshInput struct {
 	SystemBinCommit   string
 }
 
+// SkillRefreshPlan captures the pure user-level skill refresh decision after `done` or `sync` exits 0.
+type SkillRefreshPlan struct {
+	RefreshUserSkills bool
+}
+
+type skillRefreshInput struct {
+	CurrentUID        int
+	OriginZnileCommit string
+	UserBinExists     bool
+	UserBinOwner      int
+	BinaryRebuilt     bool
+	UserSkillsCurrent bool
+}
+
+func planSkillRefresh(in skillRefreshInput) SkillRefreshPlan {
+	if in.CurrentUID == 0 || in.OriginZnileCommit == "" || !in.UserBinExists || in.UserBinOwner != in.CurrentUID {
+		return SkillRefreshPlan{}
+	}
+	return SkillRefreshPlan{
+		RefreshUserSkills: in.BinaryRebuilt || !in.UserSkillsCurrent,
+	}
+}
 func planRefresh(in refreshInput) RefreshPlan {
 	var plan RefreshPlan
 	if in.OriginZnileCommit == "" {
@@ -52,6 +78,70 @@ func planRefresh(in refreshInput) RefreshPlan {
 		plan.PrintSudoInstall = true
 	}
 	return plan
+}
+
+func embeddedSkillsOf(d deps) map[string][]byte {
+	if d.embeddedSkills != nil {
+		return d.embeddedSkills()
+	}
+	if assets.HasEmbeddedSkills() {
+		return assets.EmbeddedSkillsMap()
+	}
+	return nil
+}
+
+func installUserSkills(d deps, uid int, requireEmbedded bool) ([]string, []string, error) {
+	if uid == 0 {
+		return nil, nil, nil
+	}
+	home := envLookup(d.env, "HOME")
+	if home == "" || !filepath.IsAbs(home) {
+		return nil, nil, errors.New("HOME is unset or not absolute; cannot install user-level skills")
+	}
+	files := embeddedSkillsOf(d)
+	if len(files) == 0 {
+		if requireEmbedded {
+			return nil, nil, errors.New("this zn binary carries no embedded skills: run ./zn install from a checkout or use a standalone zn")
+		}
+		return nil, nil, nil
+	}
+	fence := envLookup(d.env, "PICKMAN_TEST_FENCE")
+	fenceAllow := func(p string) bool { return withinFenceCache(fence, p) }
+	return harness.ApplyUserSkills(home, files, znileCommit, fenceAllow)
+}
+
+func osRefreshSkills(bin, home string, env []string, stderr io.Writer) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "install", "--skills-only")
+	cmd.Env = withEnv(env, map[string]string{"HOME": home})
+	var errOut bytes.Buffer
+	cmd.Stderr = &errOut
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(errOut.String())
+		if msg != "" {
+			return fmt.Errorf("%s", msg)
+		}
+		return fmt.Errorf("refresh user skills failed: %w", err)
+	}
+	if errOut.Len() > 0 && stderr != nil {
+		_, _ = io.WriteString(stderr, errOut.String())
+	}
+	return nil
+}
+
+func refreshSkillsFor(d deps, bin, home string) error {
+	if d.refreshSkills != nil {
+		return d.refreshSkills(bin, home)
+	}
+	return osRefreshSkills(bin, home, d.env, d.stderr)
+}
+
+func userSkillsCurrentFor(d deps, home, commit string) bool {
+	if d.userSkillsCurrent != nil {
+		return d.userSkillsCurrent(home, commit)
+	}
+	return harness.UserSkillsCurrent(home, commit)
 }
 
 // parsePathOrder reports whether userBinDir is on PATH and whether it precedes sysBinDir.
@@ -180,11 +270,32 @@ func copyAtomic(src, dst string, mode os.FileMode) error {
 }
 
 func runInstall(d deps, args []string) int {
-	if len(args) > 0 {
-		fmt.Fprintln(d.stderr, "usage: zn install")
+	skillsOnly := false
+	if len(args) == 1 && args[0] == "--skills-only" {
+		skillsOnly = true
+	} else if len(args) > 0 {
+		fmt.Fprintln(d.stderr, "usage: zn install [--skills-only]")
 		return 2
 	}
 	uid := uidOf(d)
+	if skillsOnly {
+		if !d.hasAssets() && d.embeddedSkills == nil {
+			fmt.Fprintln(d.stderr, "zn install --skills-only: this zn carries no embedded skills; run ./zn install from a checkout or use a standalone zn")
+			return exitRefused
+		}
+		steps, warnings, err := installUserSkills(d, uid, true)
+		for _, w := range warnings {
+			fmt.Fprintf(d.stderr, "zn install: warning: %s\n", w)
+		}
+		if err != nil {
+			fmt.Fprintf(d.stderr, "zn install: %v\n", err)
+			return exitRefused
+		}
+		for _, s := range steps {
+			fmt.Fprintln(d.stdout, s)
+		}
+		return 0
+	}
 	sysBin := systemBinOf(d)
 	userBin, userErr := userBinOf(d)
 	var target string
@@ -201,6 +312,13 @@ func runInstall(d deps, args []string) int {
 		// a checkout's zn carries no assets: what is installed is always origin/main's zn, built by its znbuild.sh
 		if code := installFromOrigin(d, target); code != 0 {
 			return code
+		}
+		if uid != 0 {
+			home := envLookup(d.env, "HOME")
+			if err := refreshSkillsFor(d, target, home); err != nil {
+				fmt.Fprintf(d.stderr, "zn install: %v\n", err)
+				return exitRefused
+			}
 		}
 		return installed(d, uid, target, sysBin)
 	}
@@ -226,6 +344,22 @@ func runInstall(d deps, args []string) int {
 	}
 	if !rebuilt {
 		if err := copyAtomic(self, target, 0o755); err != nil {
+			fmt.Fprintf(d.stderr, "zn install: %v\n", err)
+			return exitRefused
+		}
+		if uid != 0 {
+			_, warnings, serr := installUserSkills(d, uid, false)
+			for _, w := range warnings {
+				fmt.Fprintf(d.stderr, "zn install: warning: %s\n", w)
+			}
+			if serr != nil {
+				fmt.Fprintf(d.stderr, "zn install: %v\n", serr)
+				return exitRefused
+			}
+		}
+	} else if uid != 0 {
+		home := envLookup(d.env, "HOME")
+		if err := refreshSkillsFor(d, target, home); err != nil {
 			fmt.Fprintf(d.stderr, "zn install: %v\n", err)
 			return exitRefused
 		}
@@ -376,13 +510,13 @@ func withinFenceCache(fence, target string) bool {
 	if fence == "" {
 		return true
 	}
-	rFence := fence
-	if rf, err := filepath.EvalSymlinks(fence); err == nil {
-		rFence = rf
+	rFence, err := guardutil.ResolveExistingPrefixStrict(fence)
+	if err != nil || rFence == "" {
+		return false
 	}
-	rTarget := target
-	if rt, err := filepath.EvalSymlinks(filepath.Dir(target)); err == nil {
-		rTarget = filepath.Join(rt, filepath.Base(target))
+	rTarget, err := guardutil.ResolveExistingPrefixStrict(target)
+	if err != nil || rTarget == "" {
+		return false
 	}
 	cachePrefix := filepath.Join(rFence, ".cache") + string(filepath.Separator)
 	return strings.HasPrefix(rTarget, cachePrefix)
@@ -428,6 +562,8 @@ func refreshAfterExit0(d deps, top string, cmd string) int {
 	plan := planRefresh(in)
 	fence := envLookup(d.env, "PICKMAN_TEST_FENCE")
 	exitCode := 0
+	rebuilt := false
+	rebuildFailed := false
 	if plan.WarnUserForeign && userBin != "" {
 		fmt.Fprintf(d.stderr, "zn: refusing to update %s: owned by user %d, not by you (user %d)\n", userBin, in.UserBinOwner, uid)
 	}
@@ -435,6 +571,30 @@ func refreshAfterExit0(d deps, top string, cmd string) int {
 		if err := rebuildFor(d, top, originCommit, userBin); err != nil {
 			fmt.Fprintf(d.stderr, "zn: could not refresh %s: %v\n", userBin, err)
 			exitCode = 1
+			rebuildFailed = true
+		} else {
+			rebuilt = true
+		}
+	}
+	if !rebuildFailed && userErr == nil && in.UserBinExists {
+		home := envLookup(d.env, "HOME")
+		skillsCurrent := false
+		if !rebuilt && in.UserBinOwner == uid && uid != 0 && home != "" && filepath.IsAbs(home) {
+			skillsCurrent = userSkillsCurrentFor(d, home, originCommit)
+		}
+		skillPlan := planSkillRefresh(skillRefreshInput{
+			CurrentUID:        uid,
+			OriginZnileCommit: originCommit,
+			UserBinExists:     in.UserBinExists,
+			UserBinOwner:      in.UserBinOwner,
+			BinaryRebuilt:     rebuilt,
+			UserSkillsCurrent: skillsCurrent,
+		})
+		if skillPlan.RefreshUserSkills && home != "" && filepath.IsAbs(home) && withinFenceCache(fence, home) {
+			if err := refreshSkillsFor(d, userBin, home); err != nil {
+				fmt.Fprintf(d.stderr, "zn: could not refresh user skills from %s: %v\n", userBin, err)
+				exitCode = 1
+			}
 		}
 	}
 	if plan.PrintSudoInstall {

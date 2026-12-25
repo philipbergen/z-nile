@@ -67,6 +67,7 @@ func TestWaveB3SyncRefresh(t *testing.T) {
 			}
 			return nil
 		}
+		f.d.refreshSkills = func(string, string) error { return nil }
 		if code := run(c.args, f.d); code != c.code || rebuilds != c.rebuilds {
 			t.Errorf("%s: exit %d, %d rebuilds (%s)", c.name, code, rebuilds, f.errOut.String())
 		}
