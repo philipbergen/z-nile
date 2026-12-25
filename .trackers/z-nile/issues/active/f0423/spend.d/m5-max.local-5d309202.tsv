@@ -26,3 +26,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-25 04:43	R0471: update trace-001.md and record settled review guess G1	0	0	deliver							tokens,wall,cpu,ai
 2026-12-25 04:44	R0471: update trace-002.md to finish commit 0d1ca58ef	0	0	deliver							tokens,wall,cpu,ai
 2026-12-25 04:46	R0471: update trace commit after restack (a6f2ad194)	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 04:47	affected	0	0	test			6.039	11.739		6.039	tokens,ai
+2026-12-25 04:50	affected	0	0	test			139.360	23.838		139.360	tokens,ai
+2026-12-25 04:52	affected	0	0	test			86.725	18.916		86.725	tokens,ai
