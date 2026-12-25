@@ -162,6 +162,19 @@ func (r *reader) standingOfMode(tracker *store.Tracker, item store.Item, lands, 
 	if approved {
 		s.fact.Changed = nil
 	}
+	if len(c.PostApprovalEdits) > 0 {
+		approved = false
+		if s.fact.Approval != "bad" {
+			s.fact.Approval = "stale"
+		}
+		merged := slices.Clone(s.fact.Changed)
+		for _, p := range c.PostApprovalEdits {
+			if !slices.Contains(merged, p) {
+				merged = append(merged, p)
+			}
+		}
+		s.fact.Changed = merged
+	}
 	if len(entries) > 0 {
 		st := stateutil.EvalReworkState(entries, c.Ready, c.Hash, c.HasHash, layerState, patch, c.ApprovalWhen)
 		s.fact.ReworkOpen = st.Open
@@ -907,6 +920,26 @@ func (g *gatherer) add(t ticket, s *standing) error {
 	}
 	for _, e := range s.rework {
 		entry.Rework = append(entry.Rework, stateutil.FormatReworkSummary(e))
+	}
+	if (t.item.State == store.StateActive || s.copy.Active) && (s.where != "" || s.originRef != "") {
+		accRoot := s.where
+		tipRef := "HEAD"
+		if s.originRef != "" {
+			accRoot = g.env.RepoRoot
+			tipRef = s.originRef
+		} else if s.copy.Active && s.copy.Raft != "" {
+			if _, topRef := g.reader.topLayer(s.copy.Raft); topRef != "" {
+				tipRef = topRef
+			}
+		}
+		accItem := t.item
+		if s.copy.Active && accItem.State != store.StateActive && accItem.Root != "" {
+			dir := store.DirFor(store.KindIssue, store.StateActive, accItem.ID, accItem.Root)
+			accItem = store.Item{ID: accItem.ID, Kind: store.KindIssue, State: store.StateActive, Dir: dir, Doc: dir + "/" + accItem.ID + ".md", Root: accItem.Root}
+		}
+		if sum, revName, serr := query.CollectAcceptanceSummary(g.ctx, accRoot, g.env.Environ, g.tracker, accItem, "", tipRef, 0); serr == nil {
+			entry.AcceptanceAdaptations = trackerfmt.FormatAcceptanceSummary(sum, revName)
+		}
 	}
 	raftTributary := ""
 	if u := g.units[t.unit]; u != nil {

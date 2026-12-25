@@ -1,0 +1,407 @@
+package query_test
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"znile/internal/cmd/query"
+	"znile/internal/gittest"
+	"znile/internal/projects"
+	"znile/internal/store"
+	"znile/internal/trackerfmt"
+)
+
+func runGit(t *testing.T, dir string, env []string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(gittest.RealGit(t), args...)
+	cmd.Dir = dir
+	cmd.Env = env
+	var out, errOut bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errOut
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("git %v failed: %v\nstdout=%s\nstderr=%s", args, err, out.String(), errOut.String())
+	}
+	return strings.TrimSpace(out.String())
+}
+
+func writeFile(t *testing.T, root, rel, body string, mode os.FileMode) {
+	t.Helper()
+	p := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newAccFixture(t *testing.T) (mainDir string, env []string, origin string) {
+	t.Helper()
+	base := t.TempDir()
+	origin = filepath.Join(base, "origin.git")
+	mainDir = filepath.Join(base, "main")
+	env = gittest.Env(t, "ZN_LIVE=off", "GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL="+gittest.Email, "GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL="+gittest.Email)
+	if err := os.MkdirAll(mainDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, mainDir, env, "init", "-q", "-b", "main")
+	writeFile(t, mainDir, "z-nile/projects.toml", "[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n", 0o644)
+	writeFile(t, mainDir, ".trackers/pickman/rafts/active/R0001/R0001.md", "---\nid: R0001\nslug: r\ntitle: r\nstatus: active\nissues: [c0001, c0002]\n---\n# R0001\n\n## Order & dependencies\n1. c0001\n2. c0002\n", 0o644)
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0001/c0001.md", "---\nid: c0001\nslug: a\ntitle: a\nstatus: active\nraft: R0001\n---\n## Problem\n- p\n\n## Regression guard\nOverrides: none\n", 0o644)
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0001/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0001/acceptance/a_test.go", "package a\n// orig\n", 0o644)
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0001/acceptance/a.spec.luau", "--!strict\nreturn true\n", 0o644)
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0002/c0002.md", "---\nid: c0002\nslug: b\ntitle: b\nstatus: active\nraft: R0001\n---\n## Problem\n- p\n\n## Regression guard\nOverrides: none\n", 0o644)
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0002/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0002/acceptance/b_test.go", "package b\n// orig\n", 0o644)
+	runGit(t, mainDir, env, "add", "-A")
+	runGit(t, mainDir, env, "commit", "-q", "-m", "base")
+	runGit(t, base, env, "init", "-q", "--bare", "-b", "main", origin)
+	runGit(t, mainDir, env, "remote", "add", "origin", origin)
+	runGit(t, mainDir, env, "push", "-q", "-u", "origin", "main")
+	return mainDir, env, origin
+}
+
+func TestAcceptanceDiffModesAndCase(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	mainDir, env, _ := newAccFixture(t)
+	base := runGit(t, mainDir, env, "rev-parse", "HEAD")
+
+	t.Run("pure R100 legacy move omitted", func(t *testing.T) {
+		t.Parallel()
+		d, e, _ := newAccFixture(t)
+		writeFile(t, d, ".trackers/pickman/issues/c0003/acceptance/m_test.go", "package m\n", 0o644)
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "add c0003 backlog")
+		b := runGit(t, d, e, "rev-parse", "HEAD")
+		writeFile(t, d, ".trackers/pickman/issues/active/c0003/acceptance/m_test.go", "package m\n", 0o644)
+		if err := os.Remove(filepath.Join(d, ".trackers/pickman/issues/c0003/acceptance/m_test.go")); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "move c0003 to active")
+		tip := runGit(t, d, e, "rev-parse", "HEAD")
+		changes, err := query.AcceptanceDiff(ctx, d, e, []string{".trackers/pickman"}, b, tip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(changes) != 0 {
+			t.Fatalf("expected pure R100 move omitted, got %+v", changes)
+		}
+	})
+
+	t.Run("same-blob D+A symlink swap preserved with OldMode and NewMode", func(t *testing.T) {
+		t.Parallel()
+		d, e, _ := newAccFixture(t)
+		target := "target_file"
+		writeFile(t, d, ".trackers/pickman/issues/c0004/acceptance/s_test.go", target, 0o644)
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "add regular c0004")
+		b := runGit(t, d, e, "rev-parse", "HEAD")
+		if err := os.Remove(filepath.Join(d, ".trackers/pickman/issues/c0004/acceptance/s_test.go")); err != nil {
+			t.Fatal(err)
+		}
+		dst := filepath.Join(d, ".trackers/pickman/issues/active/c0004/acceptance/s_test.go")
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, dst); err != nil {
+			t.Fatal(err)
+		}
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "move and swap to symlink")
+		tip := runGit(t, d, e, "rev-parse", "HEAD")
+		changes, err := query.AcceptanceDiff(ctx, d, e, []string{".trackers/pickman"}, b, tip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(changes) != 1 || changes[0].OldMode != "100644" || changes[0].NewMode != "120000" {
+			t.Fatalf("expected symlink mode swap preserved, got %+v", changes)
+		}
+	})
+
+	t.Run("case variants detected", func(t *testing.T) {
+		t.Parallel()
+		writeFile(t, mainDir, ".trackers/pickman/issues/active/c0001/Acceptance/case_test.go", "package a\n", 0o644)
+		writeFile(t, mainDir, ".trackers/pickman/issues/active/c0001/CHECK.SH", "exit 0\n", 0o755)
+		runGit(t, mainDir, env, "add", "-A")
+		runGit(t, mainDir, env, "commit", "-q", "-m", "case variants")
+		tip := runGit(t, mainDir, env, "rev-parse", "HEAD")
+		changes, err := query.AcceptanceDiff(ctx, mainDir, env, []string{".trackers/pickman"}, base, tip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(changes) != 2 {
+			t.Fatalf("expected 2 case-variant changes, got %+v", changes)
+		}
+		res := trackerfmt.CheckAcceptanceAdaptations(trackerfmt.AcceptanceGateInput{
+			Changes:      changes,
+			AllMemberIDs: []string{"c0001", "c0002"},
+			TargetIDs:    []string{"c0001"},
+		})
+		if len(res.Problems) != 2 {
+			t.Fatalf("expected 2 case-variant refusals, got %v", res.Problems)
+		}
+	})
+}
+
+func TestCollectAcceptanceSummarySiblingSilenceAndTipRef(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	mainDir, env, _ := newAccFixture(t)
+	runGit(t, mainDir, env, "switch", "-q", "-c", "R0001/2/c0002")
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0002/acceptance/b_test.go", "package b\n// adapted\n", 0o644)
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0002/guesses.md", "# guesses\n- G1 (build, 2026-12-24): acceptance/b_test.go quirk Chose: minimal Why: test\n", 0o644)
+	writeFile(t, mainDir, ".trackers/pickman/rafts/active/R0001/final-review-001.md", "# Review 001\n\nAcceptance audit: c0002 pass — acceptance/b_test.go: preserves AC1\n\nVerdict: approve\n", 0o644)
+	runGit(t, mainDir, env, "add", "-A")
+	runGit(t, mainDir, env, "commit", "-q", "-m", "c0002 adapts")
+	layerTip := runGit(t, mainDir, env, "rev-parse", "HEAD")
+	runGit(t, mainDir, env, "push", "-q", "origin", "R0001/2/c0002")
+	runGit(t, mainDir, env, "switch", "-q", "main")
+
+	tracker, err := store.OpenTracker(mainDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1, err := tracker.Get("c0001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, err := tracker.Get("c0002")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Unadapted sibling c0001 emits nothing even when c0002 adapts on the shared top layer.
+	sum1, rev1, err := query.CollectAcceptanceSummary(ctx, mainDir, env, tracker, *c1, "", layerTip, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := trackerfmt.FormatAcceptanceSummary(sum1, rev1); len(lines) != 0 {
+		t.Fatalf("expected unadapted sibling c0001 silent, got %v", lines)
+	}
+
+	// Reading c0002 from main checkout via tipRef reads guesses.md and final-review-001.md from gitx.Reader.
+	sum2, rev2, err := query.CollectAcceptanceSummary(ctx, mainDir, env, tracker, *c2, "", layerTip, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines2 := trackerfmt.FormatAcceptanceSummary(sum2, rev2)
+	if len(lines2) == 0 || !strings.Contains(lines2[0], "G1") || !strings.Contains(lines2[0], "pass") || !strings.Contains(lines2[0], "final-review-001.md") {
+		t.Fatalf("expected tipRef summary for c0002, got rev=%q lines=%v", rev2, lines2)
+	}
+
+	// Non-member target rejected by CheckRaftAcceptance.
+	raft, err := tracker.Get("R0001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resThrough, _, err := query.CheckRaftAcceptance(ctx, mainDir, env, tracker, *raft, []store.Item{*c1}, "", layerTip, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resThrough.Problems) == 0 || !strings.Contains(strings.Join(resThrough.Problems, "\n"), "outside") {
+		t.Fatalf("expected c0002 adaptation outside bindIssues=[c0001] refused, got %v", resThrough.Problems)
+	}
+}
+
+func TestCanFinishAdaptationDrift(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	mainDir, env, _ := newAccFixture(t)
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0001/guesses.md", "# guesses\n- G1 (build, 2026-12-24): acceptance/a.spec.luau quirk Chose: minimal Why: env\n", 0o644)
+	reg := projects.Registry{}
+	tracker, err := store.OpenTracker(mainDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1, err := tracker.Get("c0001")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, why := query.CanFinishAdaptationDrift(ctx, mainDir, env, reg, *c1, []string{"guesses", "a.spec.luau"}, "refs/remotes/origin/main"); !ok {
+		t.Fatalf("expected build-guess + covered .spec.luau drift allowed, got why=%q", why)
+	}
+	if ok, _ := query.CanFinishAdaptationDrift(ctx, mainDir, env, reg, *c1, []string{"design"}, "refs/remotes/origin/main"); ok {
+		t.Fatalf("expected design drift refused")
+	}
+	if ok, _ := query.CanFinishAdaptationDrift(ctx, mainDir, env, reg, *c1, []string{"check.sh"}, "refs/remotes/origin/main"); ok {
+		t.Fatalf("expected check.sh drift refused")
+	}
+	if ok, _ := query.CanFinishAdaptationDrift(ctx, mainDir, env, reg, *c1, []string{"risk"}, "refs/remotes/origin/main"); ok {
+		t.Fatalf("expected risk drift refused")
+	}
+	writeFile(t, mainDir, ".trackers/pickman/issues/active/c0001/c0001.md", "---\nid: c0001\nslug: a\ntitle: a\nstatus: active\nraft: R0001\n---\n## Problem\n- p\n\n## Regression guard\nOverrides: `tests/acceptance/c0001/a.spec.luau`\n", 0o644)
+	if ok, _ := query.CanFinishAdaptationDrift(ctx, mainDir, env, reg, *c1, []string{"guesses"}, "refs/remotes/origin/main"); ok {
+		t.Fatalf("expected Overrides: drift refused")
+	}
+}
+
+func TestAcceptanceReview001Regressions(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("F2 PostApprovalAcceptanceEdits and CheckRaftAcceptance fail closed on bad ref", func(t *testing.T) {
+		t.Parallel()
+		d, e, _ := newAccFixture(t)
+		changes := []trackerfmt.AcceptanceChange{{IssueID: "c0001", RelPath: "acceptance/a_test.go", Status: "M"}}
+		if _, err := query.PostApprovalAcceptanceEdits(ctx, d, e, ".trackers/pickman/issues/active/c0001", "refs/heads/no-such-base", "HEAD", changes); err == nil {
+			t.Fatalf("expected PostApprovalAcceptanceEdits to return error on bad ref")
+		}
+		tr, err := store.OpenTracker(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raft, _ := tr.Get("R0001")
+		c1, _ := tr.Get("c0001")
+		if _, _, err := query.CheckRaftAcceptance(ctx, d, e, tr, *raft, []store.Item{*c1}, "refs/heads/no-such-base", "HEAD", 1); err == nil {
+			t.Fatalf("expected CheckRaftAcceptance to return error on bad ref")
+		}
+	})
+
+	t.Run("F2 legacy-started raft with unchanged Overrides passes", func(t *testing.T) {
+		t.Parallel()
+		d, e, _ := newAccFixture(t)
+		writeFile(t, d, ".trackers/pickman/issues/c0010/c0010.md", "---\nid: c0010\nslug: l\ntitle: l\nstatus: prepared\nraft: R0010\n---\n## Problem\n- p\n\n## Regression guard\nOverrides: none\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/issues/c0010/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		writeFile(t, d, ".trackers/pickman/issues/c0010/acceptance/l_test.go", "package l\n// orig\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/rafts/R0010/R0010.md", "---\nid: R0010\nslug: rl\ntitle: rl\nstatus: prepared\nissues: [c0010]\n---\n# R0010\n", 0o644)
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "legacy backlog")
+		base := runGit(t, d, e, "rev-parse", "HEAD")
+
+		runGit(t, d, e, "switch", "-q", "-c", "R0010/1/c0010")
+		if err := os.RemoveAll(filepath.Join(d, ".trackers/pickman/issues/c0010")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(filepath.Join(d, ".trackers/pickman/rafts/R0010")); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, d, ".trackers/pickman/issues/active/c0010/c0010.md", "---\nid: c0010\nslug: l\ntitle: l\nstatus: active\nraft: R0010\n---\n## Problem\n- p\n\n## Regression guard\nOverrides: none\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/issues/active/c0010/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		writeFile(t, d, ".trackers/pickman/issues/active/c0010/acceptance/l_test.go", "package l\n// adapted\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/issues/active/c0010/guesses.md", "# guesses\n- G1 (build, 2026-12-24): acceptance/l_test.go quirk Chose: minimal Why: env\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/rafts/active/R0010/R0010.md", "---\nid: R0010\nslug: rl\ntitle: rl\nstatus: active\nissues: [c0010]\n---\n# R0010\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/rafts/active/R0010/final-review-001.md", "# Review 001\n\nAcceptance audit: c0010 pass — acceptance/l_test.go: ok\n\nVerdict: approve\n", 0o644)
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "move and adapt")
+		tip := runGit(t, d, e, "rev-parse", "HEAD")
+
+		tr, err := store.OpenTracker(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raft, _ := tr.Get("R0010")
+		c10, _ := tr.Get("c0010")
+		res, _, err := query.CheckRaftAcceptance(ctx, d, e, tr, *raft, []store.Item{*c10}, base, tip, 1)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(res.Problems) != 0 {
+			t.Fatalf("expected legacy-started unchanged Overrides: to pass, got %v", res.Problems)
+		}
+	})
+
+	t.Run("F3 RunGuesses stays silent for backlog prep edits", func(t *testing.T) {
+		t.Parallel()
+		d, e, _ := newAccFixture(t)
+		writeFile(t, d, ".trackers/pickman/issues/c0020/c0020.md", "---\nid: c0020\nslug: p\ntitle: p\nstatus: prepared\ndesign: ready\n---\n## Problem\n- p\n\n## Regression guard\nOverrides: none\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/issues/c0020/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		writeFile(t, d, ".trackers/pickman/issues/c0020/acceptance/p_test.go", "package p\n// orig\n", 0o644)
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "add c0020")
+		runGit(t, d, e, "push", "-q", "origin", "main")
+
+		runGit(t, d, e, "switch", "-q", "-c", "prep-p")
+		writeFile(t, d, ".trackers/pickman/issues/c0020/acceptance/p_test.go", "package p\n// edited in prep\n", 0o644)
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "prep edit")
+
+		var out bytes.Buffer
+		if err := query.RunGuesses(ctx, []string{"c0020"}, nil, query.Options{Dir: d, Env: e, Stdout: &out, Stderr: &out}); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "acceptance adaptation:") {
+			t.Fatalf("expected RunGuesses silent for backlog prep edit, got:\n%s", out.String())
+		}
+	})
+
+	t.Run("F4 unsynced local backlog finds active final-review and respects layers reviewed minRound", func(t *testing.T) {
+		t.Parallel()
+		d, e, _ := newAccFixture(t)
+		writeFile(t, d, ".trackers/pickman/rafts/R0020/R0020.md", "---\nid: R0020\nslug: rr\ntitle: rr\nstatus: prepared\nlayers: reviewed\nissues: [c0021]\n---\n# R0020\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/issues/c0021/c0021.md", "---\nid: c0021\nslug: u\ntitle: u\nstatus: prepared\nraft: R0020\n---\n## Problem\n- p\n\n## Regression guard\nOverrides: none\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/issues/c0021/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		writeFile(t, d, ".trackers/pickman/issues/c0021/acceptance/u_test.go", "package u\n// orig\n", 0o644)
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "seed R0020 backlog")
+		runGit(t, d, e, "push", "-q", "origin", "main")
+
+		// Push an active branch with final-review-001.md while local main stays at backlog.
+		runGit(t, d, e, "switch", "-q", "-c", "R0020/1/c0021")
+		if err := os.RemoveAll(filepath.Join(d, ".trackers/pickman/rafts/R0020")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(filepath.Join(d, ".trackers/pickman/issues/c0021")); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, d, ".trackers/pickman/rafts/active/R0020/R0020.md", "---\nid: R0020\nslug: rr\ntitle: rr\nstatus: active\nlayers: reviewed\nissues: [c0021]\n---\n# R0020\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/rafts/active/R0020/final-review-001.md", "# Review 001\n\nAcceptance audit: c0021 pass — acceptance/u_test.go: ok\n\nVerdict: approve\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/issues/active/c0021/c0021.md", "---\nid: c0021\nslug: u\ntitle: u\nstatus: active\nraft: R0020\n---\n## Problem\n- p\n\n## Regression guard\nOverrides: none\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/issues/active/c0021/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		writeFile(t, d, ".trackers/pickman/issues/active/c0021/acceptance/u_test.go", "package u\n// adapted\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/issues/active/c0021/guesses.md", "# guesses\n- G1 (build, 2026-12-24): acceptance/u_test.go quirk Chose: minimal Why: env\n", 0o644)
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "active R0020")
+		tip := runGit(t, d, e, "rev-parse", "HEAD")
+		runGit(t, d, e, "switch", "-q", "main")
+
+		tr, err := store.OpenTracker(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		activeItem := store.Item{ID: "c0021", Kind: store.KindIssue, State: store.StateActive, Root: ".trackers/pickman", Dir: ".trackers/pickman/issues/active/c0021", Doc: ".trackers/pickman/issues/active/c0021/c0021.md"}
+		sum, rev, err := query.CollectAcceptanceSummary(ctx, d, e, tr, activeItem, "", tip, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rev != "final-review-001.md" || len(sum.Audits) != 1 || sum.Audits[0].Status != "pass" {
+			t.Fatalf("expected active final-review-001.md found despite local backlog raft, got rev=%q audits=%+v", rev, sum.Audits)
+		}
+
+		// Now simulate an earlier --through landing putting R0020 active + final-review-001.md on origin/main and confirm minRound=0 skips round 1.
+		if err := os.RemoveAll(filepath.Join(d, ".trackers/pickman/rafts/R0020")); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, d, ".trackers/pickman/rafts/active/R0020/R0020.md", "---\nid: R0020\nslug: rr\ntitle: rr\nstatus: active\nlayers: reviewed\nissues: [c0021]\n---\n# R0020\n", 0o644)
+		writeFile(t, d, ".trackers/pickman/rafts/active/R0020/final-review-001.md", "# Review 001\n\nAcceptance audit: c0021 pass — acceptance/u_test.go: old\n\nVerdict: approve\n", 0o644)
+		runGit(t, d, e, "add", "-A")
+		runGit(t, d, e, "commit", "-q", "-m", "old final-review-001 on main")
+		runGit(t, d, e, "push", "-q", "origin", "main")
+		sumAfter, revAfter, err := query.CollectAcceptanceSummary(ctx, d, e, tr, activeItem, "", tip, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if revAfter != "" || len(sumAfter.Audits) != 0 {
+			t.Fatalf("expected minRound=0 to ignore origin/main final-review-001.md, got rev=%q audits=%+v", revAfter, sumAfter.Audits)
+		}
+
+		// F1: CollectAcceptanceSummary infers issue.Root from issue.Dir when issue.Root is empty.
+		noRootItem := store.Item{ID: "c0021", Kind: store.KindIssue, State: store.StateActive, Root: "", Dir: ".trackers/pickman/issues/active/c0021", Doc: ".trackers/pickman/issues/active/c0021/c0021.md"}
+		sumNoRoot, revNoRoot, err := query.CollectAcceptanceSummary(ctx, d, e, tr, noRootItem, "", tip, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if revNoRoot != "final-review-001.md" || len(sumNoRoot.Audits) != 1 || sumNoRoot.Audits[0].Status != "pass" {
+			t.Fatalf("expected empty-Root CollectAcceptanceSummary to infer root and find final-review-001.md, got rev=%q audits=%+v", revNoRoot, sumNoRoot.Audits)
+		}
+	})
+}

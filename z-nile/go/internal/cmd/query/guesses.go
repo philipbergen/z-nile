@@ -234,7 +234,7 @@ func extractMarkdownSection(text, heading string) string {
 }
 
 // RunGuesses prints each target issue's guesses and approval state, or validates guesses.md syntax with --check.
-func RunGuesses(_ context.Context, pos []string, flagOpts map[string][]string, opts Options) error {
+func RunGuesses(ctx context.Context, pos []string, flagOpts map[string][]string, opts Options) error {
 	opts = opts.normalized()
 	for _, k := range sortedMapKeys(flagOpts) {
 		if k != "--check" {
@@ -346,6 +346,13 @@ func RunGuesses(_ context.Context, pos []string, flagOpts map[string][]string, o
 		if hasFile && problem == "" {
 			for _, line := range strings.Split(text, "\n") {
 				if strings.HasPrefix(line, "- ") {
+					fmt.Fprintln(opts.Stdout, line)
+				}
+			}
+		}
+		if issue.State == store.StateActive {
+			if sum, revName, serr := CollectAcceptanceSummary(ctx, opts.Dir, opts.Env, tracker, issue, "", "HEAD", 0); serr == nil {
+				for _, line := range trackerfmt.FormatAcceptanceSummary(sum, revName) {
 					fmt.Fprintln(opts.Stdout, line)
 				}
 			}

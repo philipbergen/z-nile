@@ -118,7 +118,7 @@ finish
 - **Sequestered**:
   - `check.sh` files and the acceptance specs they name are written in z-design, *before* execution.
   - During execution they must not change. The one exception is a move of the repository's layout that the user decides on, for **finished** items' `check.sh` files only: the move's raft rewrites the paths it breaks in them, so they still resolve from their home (c0114 for its moves, c0120 for the homes), in an edits commit, never a renames-only one, and its sequestration check compares each finished file with its text before the move, rewritten.
-  - The final reviewer checks them (zz-review Code mode, Sequestration) with `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**' '.trackers/**/check.sh' '.trackers/**/acceptance/**'`, which must list only `R100` renames (zz-review skill, Code mode item 2).
+  - The final reviewer checks them (zz-review Code mode, Sequestration) with `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**' '.trackers/**/check.sh' '.trackers/**/acceptance/**'`, which must list only `R100` renames (zz-review skill, Code mode item 2), or a minimal `M` fixture/environment adaptation to an existing regular file under `acceptance/` (never `check.sh`, unchanged `Overrides:`) recorded via `--step build` in `guesses.md` and confirmed by an unfenced `Acceptance audit:` line in `final-review-NNN.md`.
   - If one is actually wrong, the executor stops and escalates; it doesn't patch it.
 
 ## Criteria tiers (in each issue document)

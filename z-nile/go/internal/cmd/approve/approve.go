@@ -335,27 +335,40 @@ func (c *command) here(id, top string, publishOnly bool) (int, error) {
 	return 0, nil
 }
 
-// checkOne evaluates one issue's approval and rework state, returning its status line on pass.
-func (c *command) checkOne(tracker *store.Tracker, id string) (string, error) {
+// checkOne evaluates one issue's approval and rework state, returning its status line and any adaptation summary lines on pass.
+func (c *command) checkOne(tracker *store.Tracker, id string) (string, []string, error) {
 	item, err := tracker.Get(id)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	w := &work{command: c, id: id, item: *item, tracker: tracker, path: item.Dir + "/" + query.ApprovalFile, rec: item.Dir + "/" + provenanceFile}
+	var extra []string
+	var approvalProblems []string
+	if item.State == store.StateActive {
+		sum, revName, serr := query.CollectAcceptanceSummary(c.ctx, c.env.RepoRoot, c.env.Environ, tracker, *item, "", "HEAD", 0)
+		if serr != nil {
+			return "", extra, stateutil.CLIFailf("%s: acceptance check failed: %s", id, serr)
+		}
+		extra = trackerfmt.FormatAcceptanceSummary(sum, revName)
+		approvalProblems = sum.ApprovalProblems
+	}
 	verdict, err := query.CheckApproval(c.env.RepoRoot, tracker.Registry, *item)
 	if err != nil {
-		return "", stateutil.CLIFailf("%s: %s", id, err)
+		return "", extra, stateutil.CLIFailf("%s: %s", id, err)
 	}
 	switch verdict.State {
 	case "none":
-		return "", stateutil.CLIFailf("%s has no approval; approving first needs the issue's explainer page (./zn explain %s).", id, id)
+		return "", extra, stateutil.CLIFailf("%s has no approval; approving first needs the issue's explainer page (./zn explain %s).", id, id)
 	case "bad":
-		return "", stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, verdict.Err)
+		return "", extra, stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, verdict.Err)
 	case "changed":
-		return "", stateutil.CLIFailf("%s's contract changed since approval: %s. Run ./zn approve %s again.", id, strings.Join(verdict.Changed, ", "), id)
+		return "", extra, stateutil.CLIFailf("%s's contract changed since approval: %s. Run ./zn approve %s again.", id, strings.Join(verdict.Changed, ", "), id)
+	}
+	if len(approvalProblems) > 0 {
+		return "", extra, stateutil.CLIFailf("%s: %s", id, strings.Join(approvalProblems, "; "))
 	}
 	if err := w.refuseReworked(verdict.Row.When); err != nil {
-		return "", err
+		return "", extra, err
 	}
 	if w.item.State == store.StateActive {
 		if r, rerr := newReader(c.ctx, c.env); rerr == nil {
@@ -370,12 +383,12 @@ func (c *command) checkOne(tracker *store.Tracker, id string) (string, error) {
 					provText = *provRaw
 				}
 				if !trackerfmt.HasPostCodeApproval(provText, verdict.Row.Hash) {
-					return "", stateutil.CLIFailf("%s: awaiting post-code approval (both)", id)
+					return "", extra, stateutil.CLIFailf("%s: awaiting post-code approval (both)", id)
 				}
 			}
 		}
 	}
-	return fmt.Sprintf("%s approved %s at %s by %s", id, verdict.Row.Hash, verdict.Row.When, verdict.Row.Who), nil
+	return fmt.Sprintf("%s approved %s at %s by %s", id, verdict.Row.Hash, verdict.Row.When, verdict.Row.Who), extra, nil
 }
 
 // check says whether the latest approval still matches the design of this checkout, and which part changed.
@@ -384,7 +397,10 @@ func (c *command) check(id string) error {
 	if err != nil {
 		return err
 	}
-	line, err := c.checkOne(tracker, id)
+	line, extra, err := c.checkOne(tracker, id)
+	for _, ex := range extra {
+		c.say("%s", ex)
+	}
 	if err != nil {
 		return err
 	}
@@ -594,15 +610,36 @@ func (w *work) record() error {
 	} else if pageDirty != "" {
 		return stateutil.CLIFailf("%s: commit %s first (%s), then ./zn approve %s", w.id, page, pageDirty, w.id)
 	}
+	if w.item.State == store.StateActive {
+		if sum, revName, serr := query.CollectAcceptanceSummary(w.ctx, w.env.RepoRoot, w.env.Environ, w.tracker, w.item, "", "HEAD", 0); serr == nil {
+			for _, ex := range trackerfmt.FormatAcceptanceSummary(sum, revName) {
+				w.say("%s", ex)
+			}
+		}
+	}
+	headBefore, herr := stateutil.MustGit(w.ctx, w.env, "rev-parse", "--verify", "HEAD")
+	if herr != nil {
+		return stateutil.CLIFailf("%s: could not read HEAD before confirmation: %s", w.id, herr)
+	}
 	pageAbs := w.abs(page)
 	if err := w.confirmExplainer(pageAbs, hash); err != nil {
 		return err
+	}
+	headAfter, herr := stateutil.MustGit(w.ctx, w.env, "rev-parse", "--verify", "HEAD")
+	if herr != nil {
+		return stateutil.CLIFailf("%s: could not verify HEAD after confirmation: %s", w.id, herr)
+	}
+	if headAfter != headBefore {
+		return stateutil.CLIFailf("%s: HEAD changed while the page was open (was %.12s, now %.12s): nothing recorded", w.id, headBefore, headAfter)
 	}
 	reParts, _, rerr := query.CollectContract(w.env.RepoRoot, w.tracker.Registry, w.item)
 	if rerr != nil {
 		return stateutil.CLIFailf("%s: %s", w.id, rerr)
 	}
 	dirtyPaths := append(append([]string(nil), paths...), page)
+	if w.item.State == store.StateActive {
+		dirtyPaths = append(dirtyPaths, w.item.Dir+"/acceptance")
+	}
 	dirtyAfter, derr := w.dirty(dirtyPaths...)
 	if derr != nil {
 		return derr

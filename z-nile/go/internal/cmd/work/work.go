@@ -65,34 +65,35 @@ type RaftFact struct {
 	Block       *string // "" when ready would accept, else why it would not
 	Root        string  // the project's tracker root, "" when the reader has not placed it
 
-	Lands           bool     // done asks every member for an approval that holds
-	On              string   // the raft it is built on
-	OnLanded        bool     // that raft is done
-	Optimistic      bool     // readied with Stack: optimistic
-	StackHold       string   // non-empty formatted hold when held in the inbox
-	Unapproved      []string // "<id> (<why>)" per member whose approval does not hold, read once the final review is approved
-	Outside         []string // depends_on ids of its members that are not members
-	CodeMax         int      // the most rounds its level allows, 0 when not known
-	FinalRound      int      // the latest final review round, 0 for none
-	FinalMax        int
-	FinalNote       string  // why the final review is malformed or needs a ruling, or what settling it at the maximum asks
-	RoundsProblem   string  // a bad risk or a bad [rounds]: the review stage stops until it is fixed
-	BlockOn         *string // as Block, with the members of the one raft it could be built on taken as done
-	Level           string  // easy, normal or risky: its members' highest; "" is normal
-	Light           *bool   // the one light rule; nil: not marked
-	LightWhy        string  // why a raft marked light is not light at its tip
-	LevelProblem    string  // a final review's Level line holds no level
-	Raised          map[string]string
-	ApprovalProblem string
-	ApprovalRaised  map[string]string
-	Mine            bool   // preparing, and a worktree of this checkout remembers that very claim
-	Worktree        string // where, relative to the main checkout
-	PRState         string // open, merged, closed or none: that worktree's branch's pull request
-	PRNumber        int
-	Stamp           string // the status value as written, which a remembered claim equals
-	Kind            string // feature, defect or chore
-	Tributary       string // "" is unsorted
-	Single          bool
+	Lands             bool     // done asks every member for an approval that holds
+	On                string   // the raft it is built on
+	OnLanded          bool     // that raft is done
+	Optimistic        bool     // readied with Stack: optimistic
+	StackHold         string   // non-empty formatted hold when held in the inbox
+	Unapproved        []string // "<id> (<why>)" per member whose approval does not hold, read once the final review is approved
+	Outside           []string // depends_on ids of its members that are not members
+	CodeMax           int      // the most rounds its level allows, 0 when not known
+	FinalRound        int      // the latest final review round, 0 for none
+	FinalMax          int
+	FinalNote         string  // why the final review is malformed or needs a ruling, or what settling it at the maximum asks
+	RoundsProblem     string  // a bad risk or a bad [rounds]: the review stage stops until it is fixed
+	BlockOn           *string // as Block, with the members of the one raft it could be built on taken as done
+	Level             string  // easy, normal or risky: its members' highest; "" is normal
+	Light             *bool   // the one light rule; nil: not marked
+	LightWhy          string  // why a raft marked light is not light at its tip
+	LevelProblem      string  // a final review's Level line holds no level
+	Raised            map[string]string
+	ApprovalProblem   string
+	ApprovalRaised    map[string]string
+	AcceptanceProblem string
+	Mine              bool   // preparing, and a worktree of this checkout remembers that very claim
+	Worktree          string // where, relative to the main checkout
+	PRState           string // open, merged, closed or none: that worktree's branch's pull request
+	PRNumber          int
+	Stamp             string // the status value as written, which a remembered claim equals
+	Kind              string // feature, defect or chore
+	Tributary         string // "" is unsorted
+	Single            bool
 
 	PreCodeUnapproved map[string]string     // issue -> short reason when its pre-code approval is missing or stale
 	CodeRework        map[string]CodeRework // issue -> open code rework on its finished layer
@@ -532,6 +533,9 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 		if d, ok := forLayer(r, issue, layerAt(r, i+1, issue)); ok {
 			return d
 		}
+	}
+	if r.AcceptanceProblem != "" {
+		return of(r, "none", fmt.Sprintf("%s: %s", r.ID, r.AcceptanceProblem), "", nil)
 	}
 	return forBuiltRaft(r)
 }

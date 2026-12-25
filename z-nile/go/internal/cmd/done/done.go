@@ -319,6 +319,14 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFail(problem)
 	}
 
+	accRes, _, accErr := query.CheckRaftAcceptance(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues, preOntoBase, land, minRound)
+	if accErr != nil {
+		return stateutil.EngineErr(accErr)
+	}
+	if len(accRes.Problems) > 0 {
+		return stateutil.CLIFailf("%s acceptance adaptation refused:\n  - %s", raft.ID, strings.Join(accRes.Problems, "\n  - "))
+	}
+
 	if preOntoPr == "main" {
 		if clean, detail := deliveryutil.CanMergeCleanly(ctx, e, preOntoBase, land); !clean && !deliveryutil.OnlySpendConflict(detail) {
 			return stateutil.CLIFail(deliveryutil.DoneConflict(topLayer.Name, raft.ID, detail))
@@ -578,6 +586,25 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 		if len(waiting) > 0 {
 			return stateutil.CLIFailf("%s waits for approval: %s. The person runs ./zn approve <id> in a terminal, from anywhere in the checkout; ./zn guesses %s lists what to review.", raft.ID, strings.Join(waiting, ", "), raft.ID)
+		}
+	}
+	if !staging {
+		if len(accRes.ApprovalProblems) > 0 {
+			return stateutil.CLIFailf("%s waits for approval:\n  - %s", raft.ID, strings.Join(accRes.ApprovalProblems, "\n  - "))
+		}
+		if legacyDone {
+			adaptedIDs := make(map[string]bool, len(accRes.Reports))
+			for _, rep := range accRes.Reports {
+				adaptedIDs[rep.Change.IssueID] = true
+			}
+			for _, m := range bindIssues {
+				if !adaptedIDs[m.ID] {
+					continue
+				}
+				if gap := deliveryutil.GuessesWithoutApproval(e.RepoRoot, tracker, m); gap != "" {
+					return stateutil.CLIFail(gap)
+				}
+			}
 		}
 	}
 

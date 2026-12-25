@@ -349,6 +349,7 @@ z-nile/go/internal/cmd/proofcache/cmd.go
 z-nile/go/internal/cmd/proofcache/cmd_test.go
 z-nile/go/internal/cmd/provenance/provenance.go
 z-nile/go/internal/cmd/provenance/provenance_test.go
+z-nile/go/internal/cmd/query/acceptance.go
 z-nile/go/internal/cmd/query/approval.go
 z-nile/go/internal/cmd/query/cluster.go
 z-nile/go/internal/cmd/query/cluster_test.go
@@ -911,9 +912,11 @@ z-nile/go/internal/tmp/tmp.go
 z-nile/go/internal/tmp/tmp_test.go
 z-nile/go/internal/tomlx/toml.go
 z-nile/go/internal/tomlx/toml_test.go
+z-nile/go/internal/trackerfmt/acceptance_audit.go
 z-nile/go/internal/trackerfmt/approval.go
 z-nile/go/internal/trackerfmt/approval_test.go
 z-nile/go/internal/trackerfmt/contract.go
+z-nile/go/internal/trackerfmt/overrides.go
 z-nile/go/internal/trackerfmt/provenance.go
 z-nile/go/internal/trackerfmt/rework.go
 z-nile/go/internal/trackerfmt/rounds.go

@@ -1,6 +1,7 @@
 package approve
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"znile/internal/optstack"
 	"znile/internal/stageproof"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 const choseClip = 80 // bytes of a guess's choice shown before the question
@@ -364,6 +366,13 @@ func (a *applier) applyRaftApprove(r Ruling) error {
 		return nil
 	}
 	a.say("%s: raft checkpoint covering %d member(s): %s", r.Ticket, len(memberIDs), strings.Join(memberIDs, ", "))
+	for _, s := range subjects {
+		if lines := acceptanceLinesForStanding(a.ctx, a.env, s); len(lines) > 0 {
+			for _, line := range lines {
+				a.say("  %s: %s", s.item.ID, line)
+			}
+		}
+	}
 	if !a.confirm("Approve raft %s (%s)?", r.Ticket, strings.Join(memberIDs, ", ")) {
 		a.tally.waiting++
 		a.say("%s: nothing recorded; the ruling waits for a later ./zn approve --apply %s", r.Ticket, a.run)
@@ -489,6 +498,9 @@ func (a *applier) approve(r Ruling, s *subject) error {
 	if more := len(guesses) - markCount; more > 0 {
 		a.say("  and %d more: see %s/%s", more, RunDir(a.root, a.run), BriefFile)
 	}
+	for _, line := range acceptanceLinesForStanding(a.ctx, a.env, s) {
+		a.say("  %s", line)
+	}
 	if !a.confirm("Approve %s (%s)?", r.Ticket, s.title) {
 		a.tally.waiting++
 		a.say("%s: nothing recorded; the ruling waits for a later ./zn approve --apply %s", r.Ticket, a.run)
@@ -525,4 +537,34 @@ func clipWith(text string, limit int, end string) string {
 		cut--
 	}
 	return text[:cut] + end
+}
+
+func acceptanceLinesForStanding(ctx context.Context, env guardutil.Env, s *subject) []string {
+	if s == nil || s.now == nil || (s.item.State != store.StateActive && !s.now.copy.Active) || (s.now.where == "" && s.now.originRef == "") {
+		return nil
+	}
+	accRoot := s.now.where
+	tipRef := "HEAD"
+	if s.now.originRef != "" {
+		accRoot = env.RepoRoot
+		tipRef = s.now.originRef
+	} else if s.now.copy.Active && s.now.copy.Raft != "" && s.reader != nil {
+		if _, topRef := s.reader.topLayer(s.now.copy.Raft); topRef != "" {
+			tipRef = topRef
+		}
+	}
+	tr, err := store.OpenTracker(accRoot)
+	if err != nil {
+		return nil
+	}
+	accItem := s.item
+	if s.now.copy.Active && accItem.State != store.StateActive && accItem.Root != "" {
+		dir := store.DirFor(store.KindIssue, store.StateActive, accItem.ID, accItem.Root)
+		accItem = store.Item{ID: accItem.ID, Kind: store.KindIssue, State: store.StateActive, Dir: dir, Doc: dir + "/" + accItem.ID + ".md", Root: accItem.Root}
+	}
+	sum, revName, serr := query.CollectAcceptanceSummary(ctx, accRoot, env.Environ, tr, accItem, "", tipRef, 0)
+	if serr != nil {
+		return nil
+	}
+	return trackerfmt.FormatAcceptanceSummary(sum, revName)
 }

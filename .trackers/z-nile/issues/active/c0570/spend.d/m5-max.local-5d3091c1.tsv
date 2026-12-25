@@ -1,0 +1,39 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 20:53	4 runs	0	0	other			200.291	18.148			tokens,ai
+2026-12-24 20:53	c0570: implement acceptance fixture adaptation and audit	2397	233	build							tokens,wall,cpu,ai
+2026-12-25 01:27	static	0	0	test			423.707	26.400		423.707	tokens,ai
+2026-12-25 01:33	static	0	0	test			312.506	14.935		312.506	tokens,ai
+2026-12-25 01:37	static	0	0	test			199.760	13.391		199.760	tokens,ai
+2026-12-25 01:44	static	0	0	test			342.618	16.489		342.618	tokens,ai
+2026-12-25 01:50	static	0	0	test			288.147	16.530		288.147	tokens,ai
+2026-12-25 02:06	static	0	0	test			920.006	14.208		920.006	tokens,ai
+2026-12-25 03:13	static	0	0	test			493.131	17.271		493.131	tokens,ai
+2026-12-25 03:22	static	0	0	test			531.536	14.147		531.536	tokens,ai
+2026-12-25 03:23	1 spec	0	0	test			69.849	9.007		69.849	tokens,ai
+2026-12-25 03:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 03:29	affected	0	0	test			104.860	21.618		104.860	tokens,ai
+2026-12-25 03:30	6 specs	0	0	test			18.361	3.377		18.361	tokens,ai
+2026-12-25 03:35	review-001	0	0	code-review	374168	gemini-4-neon-high	528.407	42.952	528.407		
+2026-12-25 03:35	c0570: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-25 03:45	c0570: address review-001 F1-F5	673	49	code-review							tokens,wall,cpu,ai
+2026-12-25 03:46	c0570: harvest review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 03:52	static	0	0	test			265.223	29.760		265.223	tokens,ai
+2026-12-25 03:53	static	0	0	test			6.364	9.850		6.364	tokens,ai
+2026-12-25 03:53	static	0	0	test			3.395	8.193		3.395	tokens,ai
+2026-12-25 04:00	static	0	0	test			17.601	15.344		17.601	tokens,ai
+2026-12-25 04:03	static	0	0	test			129.291	9.171		129.291	tokens,ai
+2026-12-25 04:03	1 spec	0	0	test			3.767	2.760		3.767	tokens,ai
+2026-12-25 04:00	1 run	0	0	other			0.011	0.008			tokens,ai
+2026-12-25 04:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 04:04	c0570: refute review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 04:12	affected	0	0	test			331.555	17.270		331.555	tokens,ai
+2026-12-25 04:12	R0452: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 04:12	R0452: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 04:13	affected	0	0	test			4.554	5.436		4.554	tokens,ai
+2026-12-25 04:21	R0452: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-25 04:25	c0570: address final-review-001 F1-F4	462	63	code-review							tokens,wall,cpu,ai
+2026-12-25 04:35	static	0	0	test			410.469	20.620		410.469	tokens,ai
+2026-12-25 04:35	1 spec	0	0	test			9.890	4.763		9.890	tokens,ai
+2026-12-25 04:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 04:37	R0452: address final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 04:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

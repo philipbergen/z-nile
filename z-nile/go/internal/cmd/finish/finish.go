@@ -154,7 +154,18 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		_, _, catCode, catErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "cat-file", "-e", "refs/remotes/origin/main:"+issue.Dir+"/"+query.ApprovalFile)
 		onMain := catErr == nil && catCode == 0
 		if drift := deliveryutil.ApprovalRefusal(e.RepoRoot, tracker.Registry, *issue, onMain); drift != "" {
-			return stateutil.CLIFail(drift)
+			allowed := false
+			if onMain {
+				if v, verr := query.CheckApproval(e.RepoRoot, tracker.Registry, *issue); verr == nil && v != nil && v.State == "changed" {
+					if ok, _ := query.CanFinishAdaptationDrift(ctx, e.RepoRoot, e.Environ, tracker.Registry, *issue, v.Changed, "refs/remotes/origin/main"); ok {
+						fmt.Fprintf(e.Stdout, "note: %s is not approved (changed: %s): %s will wait for ./zn approve %s before it lands\n", id, strings.Join(v.Changed, ", "), raft.ID, id)
+						allowed = true
+					}
+				}
+			}
+			if !allowed {
+				return stateutil.CLIFail(drift)
+			}
 		}
 	}
 

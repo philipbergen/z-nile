@@ -65,9 +65,6 @@ var (
 	luneRunTargetRe   = regexp.MustCompile(`^lune\s+run\s+(\S+)`)
 	expBoldRe         = regexp.MustCompile(`^\s*[-*+]\s+\*\*(E\d+)(?:$|[^A-Za-z0-9])`)
 	expPlainRe        = regexp.MustCompile(`^\s*[-*+]\s+(E\d+)(?:$|[^A-Za-z0-9])`)
-	overridesLineRe   = regexp.MustCompile(`^Overrides\s*:\s*(.*?)\s*$`)
-	listLineRe        = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.)])\s`)
-	trailingLineNumRe = regexp.MustCompile(`:\d+$`)
 )
 
 func isFence(line string) bool {
@@ -381,137 +378,16 @@ func checkB(lines []string, acceptance map[string]string, out *[]string) {
 	}
 }
 
-func guardLines(doc string) ([]string, string) {
-	out := make([]string, 0)
-	level := 0
-	sections := 0
-	done := false
-	fenced := false
-	for _, line := range strings.Split(doc, "\n") {
-		fence := isFence(line)
-		if fence {
-			fenced = !fenced
-		}
-		m := headingLineRe.FindStringSubmatch(line)
-		if !fenced && m != nil && strings.ToLower(strings.TrimSpace(m[2])) == "regression guard" {
-			sections++
-		}
-		if level == 0 {
-			if !fenced && m != nil && strings.ToLower(strings.TrimSpace(m[2])) == "regression guard" {
-				level = len(m[1])
-			}
-		} else {
-			if !fenced && !fence && m != nil && len(m[1]) <= level {
-				done = true
-			}
-			if !done {
-				out = append(out, line)
-			}
-		}
-	}
-	if level == 0 {
-		return nil, "has no Regression guard section"
-	}
-	if sections > 1 {
-		return nil, fmt.Sprintf("Regression guard appears %d times", sections)
-	}
-	return out, ""
-}
-
-func overridesEntryOf(line string) (string, bool) {
-	plain := strings.TrimSpace(line)
-	if m := listItemRe.FindStringSubmatch(plain); m != nil {
-		plain = m[1]
-	}
-	plain = strings.ReplaceAll(plain, "**", "")
-	plain = strings.ReplaceAll(plain, "__", "")
-	if m := overridesLineRe.FindStringSubmatch(plain); m != nil {
-		return m[1], true
-	}
-	return "", false
-}
-
-func indentOf(line string) int {
-	n := 0
-	for n < len(line) && (line[n] == ' ' || line[n] == '\t') {
-		n++
-	}
-	return n
-}
-
-func entrySubLines(lines []string, at int) []string {
-	out := make([]string, 0)
-	entryLine := lines[at]
-	entryIsList := listItemRe.MatchString(entryLine)
-	for i := at + 1; i < len(lines); i++ {
-		line := lines[i]
-		if strings.TrimSpace(line) == "" {
-			break
-		}
-		if entryIsList {
-			if indentOf(line) > indentOf(entryLine) {
-				out = append(out, line)
-			} else {
-				break
-			}
-		} else if listLineRe.MatchString(line) || indentOf(line) > 0 {
-			out = append(out, line)
-		} else {
-			break
-		}
-	}
-	return out
-}
-
 // OverridesOf reads the Regression guard Overrides: entry from doc matching light.overridesOf.
 func OverridesOf(doc string) Overrides {
-	lines, secProblem := guardLines(doc)
-	if secProblem != "" {
-		return Overrides{OK: false, Problem: secProblem}
-	}
-	entries := 0
-	value := ""
-	at := -1
-	for i, line := range lines {
-		if v, ok := overridesEntryOf(line); ok {
-			entries++
-			value = v
-			at = i
-		}
-	}
-	if entries == 0 {
-		return Overrides{OK: false, Problem: "no Overrides: line"}
-	}
-	if entries > 1 {
-		return Overrides{OK: false, Problem: fmt.Sprintf("Overrides: appears %d times", entries)}
-	}
-	subs := entrySubLines(lines, at)
-	effective := value
-	if value == "" && len(subs) > 0 {
-		effective = strings.Join(subs, "\n")
-	}
-	paths := make([]string, 0)
-	for _, sm := range backtickSpanRe.FindAllStringSubmatch(effective, -1) {
-		span := sm[1]
-		if !strings.ContainsAny(span, " \t\r\n") && strings.Contains(span, "tests/acceptance/") {
-			paths = append(paths, trailingLineNumRe.ReplaceAllString(span, ""))
-		}
-	}
-	rest := backtickAnySpanRe.ReplaceAllStringFunc(effective, func(full string) string {
-		span := full[1 : len(full)-1]
-		if strings.Contains(span, "/") || strings.ContainsAny(span, " \t\r\n") {
-			return ""
-		}
-		return full
-	})
-	bare := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(value), "."))
-	isNone := bare == "none" || strings.HasPrefix(bare, "none (")
+	ov := trackerfmt.OverridesOf(doc)
 	return Overrides{
-		OK:       true,
-		None:     isNone,
-		Template: strings.Contains(effective, "<promoted specs"),
-		Paths:    paths,
-		Rest:     rest,
+		OK:       ov.OK,
+		Problem:  ov.Problem,
+		None:     ov.IsNone,
+		Template: ov.Template,
+		Paths:    ov.Paths,
+		Rest:     ov.Rest,
 	}
 }
 

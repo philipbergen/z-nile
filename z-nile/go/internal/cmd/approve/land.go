@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/trace"
+	"znile/internal/completion"
 	"znile/internal/stageproof"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
@@ -40,7 +41,11 @@ func landReviewOK(ctx context.Context, env guardutil.Env, tracker *store.Tracker
 		}
 	}
 	if len(finals) > 0 {
-		if members, merr := tracker.Members(raft.ID); merr == nil && len(members) > 0 {
+		members, merr := tracker.Members(raft.ID)
+		if merr != nil {
+			return false
+		}
+		if len(members) > 0 {
 			preOff, _ := deliveryutil.PreCodeApprovalOff(ctx, env.RepoRoot, env.Environ)
 			modes := make(map[string]string, len(members))
 			for _, m := range members {
@@ -93,7 +98,24 @@ func landReviewOK(ctx context.Context, env guardutil.Env, tracker *store.Tracker
 			return false
 		}
 	}
-	return deliveryutil.ReviewVerdict(env.RepoRoot, raft) != ""
+	if reviewOK := deliveryutil.ReviewVerdict(env.RepoRoot, raft) != ""; !reviewOK {
+		return false
+	}
+	members, merr := tracker.Members(raft.ID)
+	if merr != nil {
+		return false
+	}
+	if len(members) > 0 {
+		minRound := 1
+		if guardutil.Marked(ctx, env.RepoRoot, env.Environ, raft) {
+			onMain := guardutil.Rounds(ctx, env.RepoRoot, env.Environ, originMain, raft.Dir, "final-review-")
+			minRound = completion.NextRound(onMain, nil)
+		}
+		if accRes, _, aerr := query.CheckRaftAcceptance(ctx, env.RepoRoot, env.Environ, tracker, raft, members, "", "HEAD", minRound); aerr != nil || len(accRes.Problems) > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func isGitAncestor(ctx context.Context, env guardutil.Env, a, b string) bool {
@@ -185,6 +207,14 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 
 		allApproved := approvalProb == "" && !modeErr
 		hasOpenRework := false
+		minRound := 1
+		if guardutil.Marked(ctx, wtDir, e.Environ, *raft) {
+			onMain := guardutil.Rounds(ctx, wtDir, e.Environ, originMain, raft.Dir, "final-review-")
+			minRound = completion.NextRound(onMain, nil)
+		}
+		if accRes, _, aerr := query.CheckRaftAcceptance(ctx, wtDir, e.Environ, tracker, *raft, issues, "", "HEAD", minRound); aerr != nil || len(accRes.ApprovalProblems) > 0 {
+			allApproved = false
+		}
 		if unnamedGuess, gerr := deliveryutil.GuessedGap(wtDir, tracker, *raft); gerr != nil || unnamedGuess != "" {
 			allApproved = false
 		}
