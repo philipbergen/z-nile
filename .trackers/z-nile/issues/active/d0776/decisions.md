@@ -1,3 +1,0 @@
-# decisions
-
-No interesting choices.

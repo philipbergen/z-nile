@@ -49,6 +49,7 @@ func TestAC2AC3EndToEndWithValidRFC3339(t *testing.T) {
 		}
 	}
 	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n", 0o644)
+	write(".trackers/z-nile/tributaries.toml", "[[tributary]]\nname = \"pipeline\"\npurpose = \"Pipeline work.\"\n", 0o644)
 	write("z-nile/settings.toml", "[tracker]\nmode = \"in-repo\"\n\n[gate]\npre_code_approval = \"off\"\n", 0o644)
 	write("z-nile/lib/fence.sh", "pickman_guarded() { echo unguarded; return 0; }\n", 0o644)
 	write("z-nile/budgets.toml", `[pricing."claude-heavy"]

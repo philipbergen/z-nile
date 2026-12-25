@@ -120,17 +120,28 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			dir := item.Dir
 			if dp := stateutil.DocPath(paths, item.ID); dp != "" {
 				dir = dp[:len(dp)-len(item.ID)-4]
+				_, _, root, _ := publish.ItemPath(dp)
+				docText, ok, derr := read(dp)
+				if derr != nil {
+					v.Why = derr.Error()
+				} else if ok {
+					if terr := checkReadyTributary(root, item.ID, cli.LenientFront(docText)["tributary"], read); terr != nil {
+						v.Why = terr.Error()
+					}
+				}
 			}
-			lintPaths, mErr := mergeBasePaths(ctx, e, paths, onBaseTip)
-			if mErr != nil {
-				v.Why = mErr.Error()
-			} else if lerr := lintReadySnapshot(e.RepoRoot, lintPaths, read, deliveryutil.CheckLintTarget{
-				Dir:   dir,
-				ID:    item.ID,
-				Kind:  item.Kind,
-				State: item.State,
-			}, nil); lerr != nil {
-				v.Why = lerr.Error()
+			if v.Why == "" {
+				lintPaths, mErr := mergeBasePaths(ctx, e, paths, onBaseTip)
+				if mErr != nil {
+					v.Why = mErr.Error()
+				} else if lerr := lintReadySnapshot(e.RepoRoot, lintPaths, read, deliveryutil.CheckLintTarget{
+					Dir:   dir,
+					ID:    item.ID,
+					Kind:  item.Kind,
+					State: item.State,
+				}, nil); lerr != nil {
+					v.Why = lerr.Error()
+				}
 			}
 		}
 		return v
@@ -242,11 +253,14 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			if verdict.Why != "" {
 				return nil, fmt.Errorf("%s has no raft, and ready does not ready it alone on origin/main: %s", issue.ID, verdict.Why)
 			}
+			_, _, root, _ := publish.ItemPath(doc)
+			if terr := checkReadyTributary(root, issue.ID, front["tributary"], snap.Read); terr != nil {
+				return nil, terr
+			}
 			if lerr := singleSnapshotRefusal(ctx, e, snap, *issue, doc, onBaseTip); lerr != nil {
 				return nil, lerr
 			}
 			isLight = verdict.Light
-			_, _, root, _ := publish.ItemPath(doc)
 			known := deliveryutil.IDsOf(snap.Paths, store.KindRaft)
 			for _, other := range allLocalRafts {
 				known = append(known, other.ID)
@@ -605,6 +619,28 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 	fmt.Fprintf(e.Stdout, "%s %s\n", verb, raft.ID)
 	fmt.Fprintf(e.Stdout, "prompt for %s (%s): %d chars -> %s\n", raft.ID, strings.Join(ids, ", "), len(text), promptPath)
 	fmt.Fprintln(e.Stdout, parallel)
+	return nil
+}
+
+func checkReadyTributary(root, id, declared string, read func(string) (string, bool, error)) error {
+	var list []query.Tributary
+	if root != "" {
+		tFile := root + "/" + query.TributariesFile
+		raw, ok, err := read(tFile)
+		if err != nil {
+			return fmt.Errorf("%s: %w", tFile, err)
+		}
+		if ok {
+			parsed, perr := query.ParseTributaries(raw)
+			if perr != nil {
+				return fmt.Errorf("%s: %s", tFile, perr.Error())
+			}
+			list = parsed
+		}
+	}
+	if msg := query.CheckTributaryUnit(list, id, declared); msg != "" {
+		return fmt.Errorf("%s", msg)
+	}
 	return nil
 }
 

@@ -3,6 +3,7 @@ package ready
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -465,5 +466,65 @@ func TestReadyReissueSkipsCheckPathsLint(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(mainDir, ".trackers/z-nile/rafts/active/R0010/prompt.md")); err != nil {
 		t.Fatalf("expected prompt.md regenerated on reissue: %v", err)
+	}
+}
+
+func TestCheckReadyTributary(t *testing.T) {
+	t.Parallel()
+	const definedTOML = "[[tributary]]\nname = \"gate\"\npurpose = \"Gate work.\"\n"
+	const root = ".trackers/z-nile"
+	const tFile = root + "/tributaries.toml"
+
+	reader := func(files map[string]string, readErr error) func(string) (string, bool, error) {
+		return func(p string) (string, bool, error) {
+			if readErr != nil {
+				return "", false, readErr
+			}
+			body, ok := files[p]
+			return body, ok, nil
+		}
+	}
+
+	// Valid defined tributary passes.
+	if err := checkReadyTributary(root, "c0010", "gate", reader(map[string]string{tFile: definedTOML}, nil)); err != nil {
+		t.Fatalf("defined tributary should pass, got %v", err)
+	}
+
+	// Empty tributary passes.
+	if err := checkReadyTributary(root, "c0010", "", reader(map[string]string{tFile: definedTOML}, nil)); err != nil {
+		t.Fatalf("empty tributary should pass, got %v", err)
+	}
+
+	// Undefined tributary is refused naming id, tributary, and tributaries.toml.
+	if err := checkReadyTributary(root, "c0010", "fixes-and-wording", reader(map[string]string{tFile: definedTOML}, nil)); err == nil ||
+		!strings.Contains(err.Error(), "c0010") ||
+		!strings.Contains(err.Error(), "fixes-and-wording") ||
+		!strings.Contains(err.Error(), "tributaries.toml") {
+		t.Fatalf("undefined tributary should fail naming id, tributary, and tributaries.toml; got %v", err)
+	}
+
+	// Malformed tributaries.toml fails closed.
+	if err := checkReadyTributary(root, "c0010", "gate", reader(map[string]string{tFile: "not valid = [toml\n"}, nil)); err == nil ||
+		!strings.Contains(err.Error(), "tributaries.toml") {
+		t.Fatalf("malformed tributaries.toml should fail closed naming tributaries.toml, got %v", err)
+	}
+
+	// Read error fails closed.
+	boom := errors.New("boom read error")
+	if err := checkReadyTributary(root, "c0010", "gate", reader(nil, boom)); err == nil ||
+		!strings.Contains(err.Error(), "tributaries.toml") ||
+		!strings.Contains(err.Error(), "boom read error") {
+		t.Fatalf("read error should fail closed naming tributaries.toml and error, got %v", err)
+	}
+
+	// Missing tributaries.toml allows empty and refuses non-empty tributary.
+	if err := checkReadyTributary(root, "c0010", "", reader(map[string]string{}, nil)); err != nil {
+		t.Fatalf("missing tributaries.toml with empty tributary should pass, got %v", err)
+	}
+	if err := checkReadyTributary(root, "c0010", "bogus", reader(map[string]string{}, nil)); err == nil ||
+		!strings.Contains(err.Error(), "c0010") ||
+		!strings.Contains(err.Error(), "bogus") ||
+		!strings.Contains(err.Error(), "tributaries.toml") {
+		t.Fatalf("missing tributaries.toml with non-empty tributary should fail naming id, tributary, and tributaries.toml; got %v", err)
 	}
 }
