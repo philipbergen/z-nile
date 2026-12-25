@@ -1,0 +1,5 @@
+raft: R0480
+main: d8b177b87b5bb5fc6890c2b60c0e5e4dd672e05d
+tree: 807c0ae56789ad282f9b382fe0c5b6a0057a51ff2e43995a3f8ca859586182fa
+gate: affected
+when: 2026-12-25T06:22:39Z
