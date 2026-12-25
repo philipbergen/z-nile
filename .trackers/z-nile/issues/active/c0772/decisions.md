@@ -15,3 +15,11 @@
 - Pros: Prevents an earlier helper stripping want from masking a later helper that forgets to strip want
 - Cons: Does not assume callers pre-strip variables passed into another helper
 - Ref: none
+
+## D3 | implementation | 2026-12-25 | Omit backslash before dollar in refusal guidance
+- Trigger: choice
+- Choice: Emit unescaped dollar in the space-or-end-of-line group of the refusal message
+- Alternatives: Keep backslash-escaped dollar or modify sequestered acceptance test
+- Pros: Matches TestC0772AC1_RejectsUnstrippedPassAnchor substring anchor and works in bash double-quoted grep -E without touching sequestered acceptance/
+- Cons: Minor spelling difference from issue doc snippet
+- Ref: none

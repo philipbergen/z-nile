@@ -1,0 +1,2 @@
+z-nile/go/internal/cmd/checkdesign/checkdesign.go
+z-nile/go/internal/cmd/checkdesign/checkdesign_test.go

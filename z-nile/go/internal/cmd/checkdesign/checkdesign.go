@@ -49,22 +49,26 @@ type Overrides struct {
 }
 
 var (
-	headingLineRe     = regexp.MustCompile(`^(#+)\s+(.*?)\s*$`)
-	listItemRe        = regexp.MustCompile(`^\s*[-*+]\s+(.*)$`)
-	acBold1Re         = regexp.MustCompile(`^\*\*(AC\d+)\*\*\s*:`)
-	acBold2Re         = regexp.MustCompile(`^\*\*(AC\d+):\*\*`)
-	acPlainRe         = regexp.MustCompile(`^(AC\d+)\s*:`)
-	checkShACRe       = regexp.MustCompile(`^\s*check\s+"(AC\d+):`)
-	backtickSpanRe    = regexp.MustCompile("`([^`]+)`")
-	backtickAnySpanRe = regexp.MustCompile("`([^`]*)`")
-	itCallRe          = regexp.MustCompile(`(?:^|[^A-Za-z0-9_])it\s*\(\s*"`)
-	choreIDWordRe     = regexp.MustCompile(`(?:^|[^A-Za-z0-9])c\d{4}(?:$|[^A-Za-z0-9])`)
-	thisChoreWordRe   = regexp.MustCompile(`(?:^|[^A-Za-z0-9])this\s+chore(?:$|[^A-Za-z0-9])`)
-	znRunBoundedRe    = regexp.MustCompile(`^(?:\./)?zn\s+run\s+--time\s+\d+\s+--`)
-	znRunPrefixRe     = regexp.MustCompile(`^(?:\./)?zn\s+run(?:$|[^A-Za-z0-9-])`)
-	luneRunTargetRe   = regexp.MustCompile(`^lune\s+run\s+(\S+)`)
-	expBoldRe         = regexp.MustCompile(`^\s*[-*+]\s+\*\*(E\d+)(?:$|[^A-Za-z0-9])`)
-	expPlainRe        = regexp.MustCompile(`^\s*[-*+]\s+(E\d+)(?:$|[^A-Za-z0-9])`)
+	headingLineRe         = regexp.MustCompile(`^(#+)\s+(.*?)\s*$`)
+	listItemRe            = regexp.MustCompile(`^\s*[-*+]\s+(.*)$`)
+	acBold1Re             = regexp.MustCompile(`^\*\*(AC\d+)\*\*\s*:`)
+	acBold2Re             = regexp.MustCompile(`^\*\*(AC\d+):\*\*`)
+	acPlainRe             = regexp.MustCompile(`^(AC\d+)\s*:`)
+	checkShACRe           = regexp.MustCompile(`^\s*check\s+"(AC\d+):`)
+	backtickSpanRe        = regexp.MustCompile("`([^`]+)`")
+	backtickAnySpanRe     = regexp.MustCompile("`([^`]*)`")
+	itCallRe              = regexp.MustCompile(`(?:^|[^A-Za-z0-9_])it\s*\(\s*"`)
+	choreIDWordRe         = regexp.MustCompile(`(?:^|[^A-Za-z0-9])c\d{4}(?:$|[^A-Za-z0-9])`)
+	thisChoreWordRe       = regexp.MustCompile(`(?:^|[^A-Za-z0-9])this\s+chore(?:$|[^A-Za-z0-9])`)
+	znRunBoundedRe        = regexp.MustCompile(`^(?:\./)?zn\s+run\s+--time\s+\d+\s+--`)
+	znRunPrefixRe         = regexp.MustCompile(`^(?:\./)?zn\s+run(?:$|[^A-Za-z0-9-])`)
+	luneRunTargetRe       = regexp.MustCompile(`^lune\s+run\s+(\S+)`)
+	expBoldRe             = regexp.MustCompile(`^\s*[-*+]\s+\*\*(E\d+)(?:$|[^A-Za-z0-9])`)
+	expPlainRe            = regexp.MustCompile(`^\s*[-*+]\s+(E\d+)(?:$|[^A-Za-z0-9])`)
+	anchoredGoTestRe      = regexp.MustCompile(`(?:^|[\s'"=])\^Test(?:[^\s'"$]+|\$\{[A-Za-z_][A-Za-z0-9_]*\})*\\?\$(?:$|[\s'"])`)
+	grepPassStripCaretRe  = regexp.MustCompile(`(?:^|[;&|()!\s])grep(?:\s+(?:-[A-Za-z0-9]+|--[A-Za-z0-9=-]+))*\s+(?:--\s+)?(?:-e\s+)?"\^--- PASS:\s*\$\{([A-Za-z_][A-Za-z0-9_]*)#\^\}`)
+	stripTrailingDollarRe = regexp.MustCompile(`(?:^|[\s;&|()])([A-Za-z_][A-Za-z0-9_]*)=(?:"\$\{[A-Za-z_][A-Za-z0-9_]*%%?\\?\$\}"|\$\{[A-Za-z_][A-Za-z0-9_]*%%?\\?\$\})(?:$|[\s;&|()])`)
+	shellFuncStartRe      = regexp.MustCompile(`^\s*(?:function\s+)?[A-Za-z_][A-Za-z0-9_]*\s*\(\)\s*\{|^\s*function\s+[A-Za-z_][A-Za-z0-9_]*\s*\{`)
 )
 
 func isFence(line string) bool {
@@ -545,6 +549,85 @@ func checkD(lines []string, homes []string, out *[]string) {
 	}
 }
 
+func stripShellComment(line string) string {
+	inSingle := false
+	inDouble := false
+	escaped := false
+	for i := 0; i < len(line); i++ {
+		ch := line[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if inSingle {
+			if ch == '\'' {
+				inSingle = false
+			}
+			continue
+		}
+		if inDouble {
+			if ch == '\\' {
+				escaped = true
+			} else if ch == '"' {
+				inDouble = false
+			}
+			continue
+		}
+		switch ch {
+		case '\\':
+			escaped = true
+		case '\'':
+			inSingle = true
+		case '"':
+			inDouble = true
+		case '#':
+			if i == 0 {
+				return ""
+			}
+			switch line[i-1] {
+			case ' ', '\t', ';', '&', '|', '(':
+				return line[:i]
+			}
+		}
+	}
+	return line
+}
+
+func checkPassLineAnchor(checkSh string, out *[]string) {
+	if checkSh == "" {
+		return
+	}
+	norm := strings.ReplaceAll(checkSh, "\r\n", "\n")
+	rawLines := strings.Split(norm, "\n")
+	cleanLines := make([]string, len(rawLines))
+	hasAnchored := false
+	for i, raw := range rawLines {
+		clean := stripShellComment(raw)
+		cleanLines[i] = clean
+		if !hasAnchored && anchoredGoTestRe.MatchString(clean) {
+			hasAnchored = true
+		}
+	}
+	if !hasAnchored {
+		return
+	}
+	stripped := make(map[string]bool)
+	for i, clean := range cleanLines {
+		if shellFuncStartRe.MatchString(clean) || strings.HasPrefix(strings.TrimLeft(clean, " \t"), "}") {
+			clear(stripped)
+		}
+		for _, m := range stripTrailingDollarRe.FindAllStringSubmatch(clean, -1) {
+			stripped[m[1]] = true
+		}
+		for _, m := range grepPassStripCaretRe.FindAllStringSubmatch(clean, -1) {
+			v := m[1]
+			if !stripped[v] {
+				*out = append(*out, fmt.Sprintf(`(e) check.sh line %d: grep matches "^--- PASS: ${%s#^}" without stripping trailing "$", which fails against Go's duration suffix (e.g. "--- PASS: TestName (0.12s)") when check.sh passes a "$"-anchored pattern (^Test...$); strip trailing "$" with name="${%s#^}"; name="${name%%\$}" before matching "^--- PASS: ${name}( |$)"`, i+1, v, v))
+			}
+		}
+	}
+}
+
 // HasEasyShortNote reports whether doc contains a "### Short note" subheading under "## Design" outside fenced code blocks.
 func HasEasyShortNote(doc string) bool {
 	inDesign := false
@@ -588,6 +671,7 @@ func Problems(input Input) []string {
 	if !easyNote {
 		checkD(sec.unknowns, input.Homes, &out)
 	}
+	checkPassLineAnchor(input.CheckSh, &out)
 	st := briefs.ReadSteelman(input.Doc)
 	for _, p := range st.Problems {
 		out = append(out, "Steelman: "+p)
