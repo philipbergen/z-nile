@@ -447,8 +447,33 @@ type gitExecResult struct {
 	stderr string
 }
 
-func (r *runner) settleRebase(went gitExecResult, maxStops int) (gitExecResult, string) {
+func (r *runner) commitsOf(rng, raftID string, skipProvenance bool) ([]LayerCommit, error) {
+	out, err := r.git("rev-list", "--reverse", rng)
+	if err != nil {
+		return nil, err
+	}
+	shas := Lines(out)
+	commits := make([]LayerCommit, 0, len(shas))
+	for _, sha := range shas {
+		subj, err := r.git("log", "-1", "--format=%s", sha)
+		if err != nil {
+			return nil, err
+		}
+		patchOut, pErr, pCode, pExecErr := cli.GitRun(r.ctx, r.e.RepoRoot, r.e.Environ, "diff-tree", "-p", "-U0", "--binary", "--full-index", "--no-renames", "--no-commit-id", "-r", sha)
+		if pExecErr != nil || pCode != 0 {
+			return nil, deliveryutil.GitFailure([]string{"diff-tree", "-p", "-U0", "--binary", "--full-index", "--no-renames", "--no-commit-id", "-r", sha}, pCode, patchOut, pErr, pExecErr)
+		}
+		commits = append(commits, LayerCommit{
+			Subject: subj,
+			Change:  ChangeKey(patchOut, raftID, skipProvenance),
+		})
+	}
+	return commits, nil
+}
+
+func (r *runner) settleRebase(went gitExecResult, maxStops int) (gitExecResult, string, bool) {
 	stoppedWhy := ""
+	settledProvenance := false
 	limit := maxStops
 	if limit < 1 {
 		limit = 1
@@ -469,6 +494,7 @@ func (r *runner) settleRebase(went gitExecResult, maxStops int) (gitExecResult, 
 				stoppedWhy = reason
 				break
 			}
+			settledProvenance = true
 		}
 		stdout, stderr, code, err := cli.GitRun(r.ctx, r.e.RepoRoot, contEnv, "-c", "core.editor=true", "-c", "rerere.enabled=false", "rebase", "--continue")
 		went = gitExecResult{ok: err == nil && code == 0, stdout: stdout, stderr: stderr}
@@ -476,7 +502,7 @@ func (r *runner) settleRebase(went gitExecResult, maxStops int) (gitExecResult, 
 	if !went.ok && r.rebaseOn() && stoppedWhy == "" {
 		stoppedWhy = "restack exceeded the maximum number of rebase stops while settling provenance records"
 	}
-	return went, stoppedWhy
+	return went, stoppedWhy, settledProvenance
 }
 
 func (r *runner) retarget(layer guardutil.Layer, wasOn bool, basePr string) {
@@ -678,27 +704,50 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 			if upstream == "" {
 				return stateutil.CLIFailf("restack stopped at %s: no common base", layer.Name)
 			}
-			ownBefore = r.count(upstream + ".." + before)
-			rbOut, rbErr, rbCode, rbExecErr := cli.GitRun(r.ctx, r.e.RepoRoot, r.e.Environ, "-c", "rerere.enabled=false", "rebase", "--onto", onto, upstream, layer.Name)
-			rebasing, stoppedWhy := r.settleRebase(gitExecResult{ok: rbExecErr == nil && rbCode == 0, stdout: rbOut, stderr: rbErr}, ownBefore)
+			held, err := r.commitsOf(upstream+".."+before, raft.ID, false)
+			if err != nil {
+				return err
+			}
+			ownBefore = len(held)
+			if gout, dErr, dCode, derr := cli.GitRun(r.ctx, r.e.RepoRoot, r.e.Environ, "switch", "--quiet", "--detach", before); derr != nil || dCode != 0 {
+				return deliveryutil.GitFailure([]string{"switch", "--quiet", "--detach", before}, dCode, gout, dErr, derr)
+			}
+			rbOut, rbErr, rbCode, rbExecErr := cli.GitRun(r.ctx, r.e.RepoRoot, r.e.Environ, "-c", "rerere.enabled=false", "rebase", "--quiet", "--reapply-cherry-picks", "--empty=keep", "--onto", onto, upstream)
+			rebasing, stoppedWhy, settledProvenance := r.settleRebase(gitExecResult{ok: rbExecErr == nil && rbCode == 0, stdout: rbOut, stderr: rbErr}, ownBefore)
 			if !rebasing.ok {
 				if r.rebaseOn() {
 					return r.stopOnConflict(raft.ID, layer.Name, ownBefore, state, stoppedWhy)
 				}
 				return stateutil.CLIFailf("restack stopped at %s: the rebase failed\n%s", layer.Name, rebasing.stderr)
 			}
-			if Emptied(ownBefore, r.count(onto+"..HEAD")) {
-				if _, err := r.git("reset", "--hard", before); err != nil {
+			if settledProvenance {
+				held, err = r.commitsOf(upstream+".."+before, raft.ID, true)
+				if err != nil {
 					return err
 				}
-				return stateutil.CLIFailf("restack stopped at %s: the rebase emptied a commit of %s: its change is already below; stop and ask the owner. Do not git rebase --skip and do not commit it empty. %s and the layers above it were not pushed.", layer.Name, layer.Issue, layer.Name)
 			}
-			rebased = true
-			headAfter, err := r.git("rev-parse", "HEAD")
+			rebuiltCommits, err := r.commitsOf(onto+"..HEAD", raft.ID, settledProvenance)
 			if err != nil {
 				return err
 			}
-			if err := left(layer.Name, headAfter); err != nil {
+			if diff := KeepsCommits(held, rebuiltCommits); diff != "" {
+				_ = r.switchBack(state)
+				if len(state.Pushed) == 0 {
+					if sf, serr := r.stateFile(); serr == nil && guardutil.IsFile(sf) {
+						_ = os.Remove(sf)
+					}
+				}
+				return stateutil.CLIFailf("restack stopped at %s: %s; nothing was changed for this layer. Rewrite or drop that commit by hand (git rebase --onto %s %s %s), push it with --force-with-lease, and run ./zn restack %s again.", layer.Name, diff, onto, upstream, layer.Name, raft.ID)
+			}
+			rebuilt, err := r.git("rev-parse", "HEAD")
+			if err != nil {
+				return err
+			}
+			if gout, sErr, sCode, serr := cli.GitRun(r.ctx, r.e.RepoRoot, r.e.Environ, "switch", "--quiet", "-C", layer.Name, rebuilt); serr != nil || sCode != 0 {
+				return deliveryutil.GitFailure([]string{"switch", "--quiet", "-C", layer.Name, rebuilt}, sCode, gout, sErr, serr)
+			}
+			rebased = true
+			if err := left(layer.Name, rebuilt); err != nil {
 				return err
 			}
 		}
@@ -946,16 +995,83 @@ func (r *runner) continueRun(raft store.Item) error {
 		if len(unmerged) > 0 || len(marked) > 0 {
 			return stateutil.CLIFail(UnresolvedMessage(raft.ID, unmerged, marked))
 		}
+		onto := ""
+		if gd, gerr := r.gitDir(); gerr == nil {
+			if raw, rerr := os.ReadFile(filepath.Join(gd, "rebase-merge", "onto")); rerr == nil {
+				onto = strings.TrimSpace(string(raw))
+			}
+		}
+		before, _ := guardutil.SHAOf(r.ctx, r.e.RepoRoot, r.e.Environ, "refs/heads/"+st.Conflict)
+		layer, hasLayer := guardutil.ParseLayer(st.Conflict)
+		upstream := ""
+		if onto != "" && before != "" && hasLayer {
+			r.layers = guardutil.LayersOf(r.ctx, r.e.RepoRoot, r.e.Environ, raft.ID)
+			r.origByLayer = make(map[string]string, len(st.Orig))
+			for _, o := range st.Orig {
+				if o.SHA != "" {
+					r.origByLayer[o.Name] = o.SHA
+				}
+			}
+			r.judgedByLayer = make(map[string]string, len(st.Judged))
+			for name, sha := range st.Judged {
+				if sha != "" {
+					r.judgedByLayer[name] = sha
+				}
+			}
+			upstream, _ = r.upstreamOf(layer, raft.ID, before, onto)
+		}
 		contEnv := deliveryutil.WithEnvOverride(r.e.Environ, "GIT_EDITOR", "true")
 		stdout, stderr, code, err := cli.GitRun(r.ctx, r.e.RepoRoot, contEnv, "-c", "core.editor=true", "-c", "rerere.enabled=false", "rebase", "--continue")
-		went, stoppedWhy := r.settleRebase(gitExecResult{ok: err == nil && code == 0, stdout: stdout, stderr: stderr}, st.Own)
+		went, stoppedWhy, settledProvenance := r.settleRebase(gitExecResult{ok: err == nil && code == 0, stdout: stdout, stderr: stderr}, st.Own)
 		if !went.ok {
 			if r.rebaseOn() {
 				return r.stopOnConflict(raft.ID, st.Conflict, st.Own, st, stoppedWhy)
 			}
 			return stateutil.CLIFailf("restack of %s could not continue the rebase:\n%s%s", raft.ID, went.stderr, went.stdout)
 		}
-		if resolvedTip, ok := guardutil.SHAOf(r.ctx, r.e.RepoRoot, r.e.Environ, "refs/heads/"+st.Conflict); ok && resolvedTip != "" {
+		curBranch, _ := r.git("branch", "--show-current")
+		if curBranch == "" {
+			if onto != "" {
+				afterCommits, err := r.commitsOf(onto+"..HEAD", raft.ID, settledProvenance)
+				if err != nil {
+					return err
+				}
+				emptied := Emptied(st.Own, len(afterCommits))
+				if !emptied && before != "" && upstream != "" {
+					heldBefore, err := r.commitsOf(upstream+".."+before, raft.ID, settledProvenance)
+					if err != nil {
+						return err
+					}
+					if len(afterCommits) == len(heldBefore) {
+						for i := range heldBefore {
+							if heldBefore[i].Change != "" && afterCommits[i].Change == "" {
+								emptied = true
+								break
+							}
+						}
+					}
+				}
+				if emptied {
+					_ = r.switchBack(st)
+					issueName := layer.Issue
+					if issueName == "" {
+						issueName = st.Conflict
+					}
+					return stateutil.CLIFailf("restack stopped at %s: the resolution emptied a commit of %s: its change is already below; stop and ask the owner. Do not git rebase --skip and do not commit it empty. zn restack %s --abort puts every branch back.", st.Conflict, issueName, raft.ID)
+				}
+			}
+			resolvedTip, err := r.git("rev-parse", "HEAD")
+			if err != nil {
+				return err
+			}
+			if gout, sErr, sCode, serr := cli.GitRun(r.ctx, r.e.RepoRoot, r.e.Environ, "switch", "--quiet", "-C", st.Conflict, resolvedTip); serr != nil || sCode != 0 {
+				return deliveryutil.GitFailure([]string{"switch", "--quiet", "-C", st.Conflict, resolvedTip}, sCode, gout, sErr, serr)
+			}
+			st.Left[st.Conflict] = resolvedTip
+			if err := r.writeState(st); err != nil {
+				return err
+			}
+		} else if resolvedTip, ok := guardutil.SHAOf(r.ctx, r.e.RepoRoot, r.e.Environ, "refs/heads/"+st.Conflict); ok && resolvedTip != "" {
 			st.Left[st.Conflict] = resolvedTip
 			if err := r.writeState(st); err != nil {
 				return err
