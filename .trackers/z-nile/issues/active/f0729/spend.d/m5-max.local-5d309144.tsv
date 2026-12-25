@@ -22,3 +22,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-25 05:32	static	0	0	test			77.153	12.063		77.153	tokens,ai
 2026-12-25 05:34	1 spec	0	0	test			94.406	10.612		94.406	tokens,ai
 2026-12-25 05:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 05:36	R0419: update final-refute-001 and trace-001 for redesigned Pass 2	0	0	code-review							tokens,wall,cpu,ai
