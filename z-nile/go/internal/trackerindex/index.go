@@ -23,6 +23,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
 	"znile/internal/projects"
+	"znile/internal/questions"
 	"znile/internal/statebus"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
@@ -870,7 +871,12 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 	if _, ok := fm["waits"]; ok {
 		item.HasWaits = true
 	}
-	if _, ok := blobSHAs["questions.md"]; ok {
+	if qText, ok := files["questions.md"]; ok {
+		item.HasQuestionsFile = true
+		item.QuestionsText = qText
+		item.HasQuestions = questions.IsUnanswered(qText)
+	} else if _, ok := blobSHAs["questions.md"]; ok {
+		item.HasQuestionsFile = true
 		item.HasQuestions = true
 	}
 	if _, ok := blobSHAs["trace.md"]; ok {

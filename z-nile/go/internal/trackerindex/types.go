@@ -170,6 +170,8 @@ type IndexedItem struct {
 	HasOpenHuman        bool
 	OpenHuman           []string
 	HasQuestions        bool
+	HasQuestionsFile    bool
+	QuestionsText       string
 	HasTrace            bool
 	HasWaits            bool
 	HasIdeaReview       bool

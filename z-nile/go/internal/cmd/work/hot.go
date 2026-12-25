@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/live"
 	"znile/internal/projects"
+	"znile/internal/questions"
 	"znile/internal/store"
 	"znile/internal/trackerindex"
 )
@@ -244,7 +245,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		where := cmp.Or(it.Where, "backlog")
 		needSingle := it.Raft == "" && it.Status == "prepared" && it.Design == "ready"
 		needRework := where == "backlog" && it.HasRework
-		if needSingle || needRework {
+		if needSingle || needRework || it.HasQuestions {
 			deepIssues[it.ID] = true
 			addDir(r.byID[it.ID].dir)
 		}
@@ -477,6 +478,10 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		a := r.byID[it.ID]
 		if a.state == "backlog" && it.HasRework {
 			fact.ReworkOpen = r.reworkOpen(it.ID, a, r.docs[a.path], fact)
+		}
+		if it.HasQuestions {
+			qText, _, _ := r.read(a.dir + "/questions.md")
+			fact.Questions = questions.IsUnanswered(qText)
 		}
 		in.Issues = append(in.Issues, fact)
 	}

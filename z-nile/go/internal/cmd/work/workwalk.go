@@ -445,6 +445,11 @@ func issueAnswer(i IssueFact, in *Input, waits []string) Answer {
 	if closed := closedDeps(i, all); len(closed) > 0 {
 		return owedBy(closed, i.ID+" depends on a closed ticket")
 	}
+	if i.Questions {
+		a := owedOne(treeRoot(i.Root)+"issues/"+i.ID+"/questions.md", "answer each question in it", i.ID+" needs a human (questions.md)")
+		a.Questions = true
+		return a
+	}
 	if i.Status == "preparing" && i.Mine {
 		if holder := carrier(i.ID, in); holder != "" {
 			return heldNow(holder, "it is designing "+i.ID)

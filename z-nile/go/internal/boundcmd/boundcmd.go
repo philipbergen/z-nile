@@ -50,8 +50,8 @@ var (
 	exemptArgs   = setOf("--version", "-v", "-V", "--help", "-h", "help", "setup", "list")
 	// terminalWrappers hold the command in their arguments or script
 	terminalWrappers = setOf("script", "expect", "unbuffer", "socat")
-	// valuedOpts are the options of `zn approve|rework|stack` that take a value (the value is data: a `--note` may say `--apply`)
-	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste", "--action")
+	// valuedOpts are the options of `zn approve|rework|stack|app|new` that take a value (the value is data: a `--note` may say `--apply`)
+	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste", "--action", "--hash", "--run", "--source", "--page", "--port", "--dir", "--repo", "--repo-root", "--title", "--project", "--desc")
 )
 
 var (
@@ -211,10 +211,44 @@ var verdictOK = Verdict{OK: true}
 
 func cut100(s string) string { return sub(s, 1, 100) }
 
+// hasOwnerFlag reports whether rest enables owner mode via --owner, -owner, or --owner=<truthy> / -owner=<truthy>.
+func hasOwnerFlag(rest []string) bool {
+	skip := false
+	afterDash := false
+	for _, w := range rest {
+		if skip {
+			skip = false
+			continue
+		}
+		if w == "--" && !afterDash {
+			afterDash = true
+			continue
+		}
+		if afterDash {
+			continue
+		}
+		if w == "--owner" || w == "-owner" {
+			return true
+		}
+		if strings.HasPrefix(w, "--owner=") || strings.HasPrefix(w, "-owner=") {
+			_, v, _ := strings.Cut(w, "=")
+			vl := strings.ToLower(strings.TrimSpace(v))
+			if vl != "false" && vl != "0" && vl != "" {
+				return true
+			}
+		}
+		skip = valuedOpts[w]
+	}
+	return false
+}
+
 // terminalForm reports whether `zn <word> <rest>` records or changes something on the owner's say-so, so that only the
-// person's terminal may run it (f0423). An agent may read (`approve --check`, `--queue`), write a ruling
-// (`approve --ruling`) and run `rework --lessons`.
+// person's terminal may run it (f0423, f0482). An agent may read (`approve --check`, `--queue`), write a ruling
+// (`approve --ruling`), run `rework --lessons`, and run plain `app` / `live app`.
 func terminalForm(word string, rest []string) bool {
+	if word == "app" {
+		return hasOwnerFlag(rest)
+	}
 	has := map[string]bool{}
 	skip := false
 	afterDash := false
@@ -235,24 +269,36 @@ func terminalForm(word string, rest []string) bool {
 			skip = valuedOpts[w]
 		}
 	}
+	if word == "new" {
+		return has["--owner-idea"]
+	}
 	if word == "rework" {
-		return !has["--lessons"] && !has["--help"]
+		return has["--owner-apply"] || (!has["--lessons"] && !has["--help"])
 	}
 	if word == "stack" {
 		return has["resolve"] && !has["--help"]
 	}
-	if has["--apply"] || has["--publish"] {
+	if has["--apply"] || has["--publish"] || has["--owner-apply"] || has["--owner-answer"] {
 		return true
 	}
 	return !has["--check"] && !has["--queue"] && !has["--ruling"] && !has["--help"] && !has["--wait"]
 }
 
-// formAfter is `approve`, `rework`, or `stack` when rest starts with one and the words after it make a terminal form.
+// formAfter is the owner-only command word when rest starts with one and the words after it make a terminal form.
 func formAfter(rest []string) string {
 	if len(rest) > 0 && rest[0] == "--" {
 		rest = rest[1:]
 	}
-	if len(rest) > 0 && (rest[0] == "approve" || rest[0] == "rework" || rest[0] == "stack") && terminalForm(rest[0], rest[1:]) {
+	if len(rest) >= 2 && rest[0] == "live" && rest[1] == "app" && terminalForm("app", rest[2:]) {
+		return "app"
+	}
+	if len(rest) > 0 && (rest[0] == "app" || rest[0] == "approve" || rest[0] == "rework" || rest[0] == "stack" || rest[0] == "new") && terminalForm(rest[0], rest[1:]) {
+		if rest[0] == "approve" && (slices.Contains(rest[1:], "--owner-apply") || slices.Contains(rest[1:], "--owner-answer")) {
+			return "owner-approve"
+		}
+		if rest[0] == "rework" && slices.Contains(rest[1:], "--owner-apply") {
+			return "owner-rework"
+		}
 		return rest[0]
 	}
 	return ""
@@ -260,8 +306,8 @@ func formAfter(rest []string) string {
 
 func isSpace(r rune) bool { return strings.ContainsRune(" \t\n\r\v\f", r) }
 
-// scanTerminalForm finds the first `zn|engine/main approve|rework` in text that is a terminal form: a flat scan of each
-// line's words, for `script`, `expect` and `unbuffer`, whose arguments or script hold the command.
+// scanTerminalForm finds the first `zn|znlive|engine/main` owner-only form in text: a flat scan of each
+// line's words, for `script`, `expect`, `unbuffer` and `socat`, whose arguments or script hold the command.
 func scanTerminalForm(text string) string {
 	for _, line := range strings.Split(text, "\n") {
 		tokens := strings.FieldsFunc(line, isSpace)
@@ -269,7 +315,7 @@ func scanTerminalForm(text string) string {
 			tokens[i] = strings.TrimRight(strings.TrimLeft(tokens[i], `'"(`), `'");`)
 		}
 		for i, tok := range tokens {
-			if tok == "zn" || strings.HasSuffix(tok, "/zn") || engineRe.MatchString(tok) {
+			if tok == "zn" || strings.HasSuffix(tok, "/zn") || tok == "znlive" || strings.HasSuffix(tok, "/znlive") || engineRe.MatchString(tok) {
 				if found := formAfter(tokens[i+1:]); found != "" {
 					return found
 				}
@@ -298,6 +344,8 @@ func formOfWords(words []string, depth int) string {
 			}
 			return ""
 		}
+		return formAfter(args)
+	case name == "znlive":
 		return formAfter(args)
 	case name == "lune":
 		if len(args) > 0 && args[0] == "run" {
@@ -333,7 +381,7 @@ func scrubsMarkers(command string) bool {
 			bare := strings.Trim(tok, `'"`)
 			clears = clears || bare == "unset" || bare == "-u"
 			marker = marker || names[markerRe.FindString(bare)]
-			mentions = mentions || bare == "zn" || strings.HasSuffix(bare, "/zn") || strings.Contains(bare, "engine/main")
+			mentions = mentions || bare == "zn" || strings.HasSuffix(bare, "/zn") || bare == "znlive" || strings.HasSuffix(bare, "/znlive") || strings.Contains(bare, "engine/main")
 		}
 		if clears && marker && mentions {
 			return true
@@ -343,10 +391,20 @@ func scrubsMarkers(command string) bool {
 }
 
 func terminalSay(form string) string {
-	if form == "rework" {
+	switch form {
+	case "rework":
 		return "`./zn rework` changes a ticket on the owner's ruling and runs only from the person's own terminal. An agent may run `./zn rework <id> --lessons`."
+	case "owner-rework":
+		return "only the person records an approval or rework: `./zn rework --owner-apply` runs only from the person's own terminal. An agent may run `./zn rework <id> --lessons`."
+	case "owner-approve":
+		return "only the person records an approval: `./zn approve --owner-apply` and `--owner-answer` run only from the person's own terminal."
+	case "app":
+		return "only the person records an approval: `./zn app --owner` mints an owner token and runs only from the person's own terminal. An agent may run plain `./zn app`."
+	case "new":
+		return "only the person records an approval: `./zn new issue --owner-idea` is an owner UI action and runs only from the person's own terminal."
+	default:
+		return "`./zn approve` in this form records an approval or starts a walkthrough, and only the person does that, in a terminal, even through `script`, `expect`, `unbuffer` or a here-string that feeds `y`. An agent may run `./zn approve <id> --check`, `./zn approve <scope> --queue` and `./zn approve --ruling <run> <id> approve|change ...`, then asks the person to run `./zn approve --apply <run>`."
 	}
-	return "`./zn approve` in this form records an approval or starts a walkthrough, and only the person does that, in a terminal, even through `script`, `expect`, `unbuffer` or a here-string that feeds `y`. An agent may run `./zn approve <id> --check`, `./zn approve <scope> --queue` and `./zn approve --ruling <run> <id> approve|change ...`, then asks the person to run `./zn approve --apply <run>`."
 }
 
 // boundedish reports whether a command is the gate, the wrapper or a check: bounded by its own means.

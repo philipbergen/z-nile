@@ -223,6 +223,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['cacheDir := strings.TrimRight(m, "/") + "/.cache"'] = "d0738: path comparison allowing writes under mainRoot/.cache; pure helper, writes nothing",
 		['return false, fmt.Sprintf("write to %s is inside the main checkout (%s) outside .cache/. Write inside your worktree%s, %s/.cache/, or $ZN_STAGE_DIR.", t, m, wtNote, m)'] = "d0738: refusal message naming allowed .cache/ root; writes nothing",
 	},
+	["z-nile/go/internal/cmd/approve/owner.go"] = {
+		['dir := filepath.Join(r.mainRoot(), ".cache", "approve", runID)'] = "f0482: checks whether the named approval run folder exists before calling AddApplied (which writes safely via BaseDir); nothing is written here",
+	},
 	["z-nile/go/internal/cmd/approve/run.go"] = {
 		['func BaseDir(root string) string { return filepath.Join(root, ".cache", "approve") }'] = `f0423: the folder of the approval runs in the main checkout (ignored): a run folder under it is named only for a run id of the one shape, its files are {RENAMED}`,
 	},
@@ -431,6 +434,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['r, err := host.Open(root, root, filepath.Join(root, ".cache", "nohooks"))'] = "f0428: the host's empty hooks folder, passed to Open, which refuses one outside the host's .cache",
 		['r, err := host.Open(trDir, trDir, filepath.Join(trDir, ".cache", "nohooks"))'] = "f0428: the tracker checkout's empty hooks folder, passed to Open, which refuses one outside its .cache",
 		['var inRepoIgnoreLines = []string{".worktree/", ".cache/", "/.trackers/*/rafts/active/*/prompt.md"}'] = "ignore lines setup writes; names, not paths it writes under",
+	},
+	["z-nile/go/internal/questions/files.go"] = {
+		['dispDir := filepath.Join(root, ".cache", "dispatch")'] = "f0482: discovers top-level and one-level-nested dispatch questions.md files under the main checkout's dispatcher state; read-only discovery, writes nothing",
 	},
 	["z-nile/go/internal/staticcache/staticcache.go"] = {
 		['return clean + "/.cache/zn/static-pass"'] = "c0614: user cache dir under HOME/.cache/zn/static-pass; verified symlink-safe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",

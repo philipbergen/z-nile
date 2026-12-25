@@ -467,3 +467,66 @@ func TestApprovalOwedBareAndDotSlashZn(t *testing.T) {
 		t.Fatalf("non-zn prefix approvalOwed = %+v", gotPrefix)
 	}
 }
+
+func TestRaftFactDetectsZeroByteAndNestedDispatchQuestions(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	origin := filepath.Join(base, "origin.git")
+	root := filepath.Join(base, "repo")
+	env := gittest.Env(t)
+	runGit := func(dir string, args ...string) {
+		t.Helper()
+		_, errOut, code, err := cli.GitRun(context.Background(), dir, env, args...)
+		if err != nil || code != 0 {
+			t.Fatalf("git %v failed (%d, %v): %s", args, code, err, errOut)
+		}
+	}
+	write := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	runGit(base, "init", "-q", "--bare", "-b", "main", origin)
+	runGit(base, "init", "-q", "-b", "main", root)
+	runGit(root, "config", "user.name", gittest.Name)
+	runGit(root, "config", "user.email", gittest.Email)
+	runGit(root, "remote", "add", "origin", origin)
+
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/rafts/active/R0020/R0020.md", "---\nid: R0020\ntype: chore\ntitle: Empty Q\nslug: empty-q\nissues: [c0020]\ndesign: ready\nstatus: active-a-b-c\n---\n")
+	write(".trackers/z-nile/rafts/active/R0020/questions.md", "")
+	write(".trackers/z-nile/issues/active/c0020/c0020.md", "---\nid: c0020\ntype: chore\ntitle: M\nslug: m\nraft: R0020\ndesign: ready\nrisk: easy\nstatus: active-a-b-c\n---\n")
+	write(".trackers/z-nile/rafts/active/R0021/R0021.md", "---\nid: R0021\ntype: chore\ntitle: Nested Q\nslug: nested-q\nissues: [c0021]\ndesign: ready\nstatus: active-a-b-c\n---\n")
+	write(".trackers/z-nile/issues/active/c0021/c0021.md", "---\nid: c0021\ntype: chore\ntitle: M2\nslug: m2\nraft: R0021\ndesign: ready\nrisk: easy\nstatus: active-a-b-c\n---\n")
+	runGit(root, "add", "-A")
+	runGit(root, "commit", "-q", "-m", "seed")
+	runGit(root, "push", "-q", "-u", "origin", "main")
+
+	// Nested dispatch questions.md for R0021 (no top-level questions.md).
+	write(".cache/dispatch/R0021/z-code-R0021-1/questions.md", "## Q1: Pick?\n")
+
+	reader, err := newReader(context.Background(), guardutil.Env{RepoRoot: root, Environ: env})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f20, err := reader.raftFact("R0020")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f20.Questions {
+		t.Fatalf("expected 0-byte raft questions.md to set R0020 Questions=true")
+	}
+	f21, err := reader.raftFact("R0021")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f21.Questions {
+		t.Fatalf("expected nested dispatch questions.md to set R0021 Questions=true")
+	}
+}

@@ -3,11 +3,17 @@ package rework
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
+	"znile/internal/agentenv"
+	"znile/internal/cmd/board"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
@@ -21,29 +27,47 @@ import (
 
 const reworkUsage = `usage: rework <issue-id> --stage idea|design|code [--guess G<n>|none] --note "<owner>" [--lesson "<rule>" --ask "<question?>"] [--into <skill>/<slug>] | --lessons`
 
+type ownerExitError struct {
+	code int
+	msg  string
+}
+
+func (e ownerExitError) Error() string { return e.msg }
+
+func ownerErr(code int, format string, args ...any) error {
+	return ownerExitError{code: code, msg: fmt.Sprintf(format, args...)}
+}
+
 var (
 	reworkOptAllowed = map[string]bool{
-		"--stage":   true,
-		"--guess":   true,
-		"--note":    true,
-		"--lesson":  true,
-		"--ask":     true,
-		"--into":    true,
-		"--lessons": true,
-		"--help":    true,
+		"--stage":       true,
+		"--guess":       true,
+		"--note":        true,
+		"--note-stdin":  true,
+		"--hash":        true,
+		"--owner-apply": true,
+		"--lesson":      true,
+		"--ask":         true,
+		"--into":        true,
+		"--lessons":     true,
+		"--help":        true,
 	}
 	reworkValuedFlags = map[string]bool{
-		"--stage":   true,
-		"--guess":   true,
-		"--note":    true,
-		"--lesson":  true,
-		"--ask":     true,
-		"--into":    true,
-		"--lessons": false,
-		"--help":    false,
+		"--stage":       true,
+		"--guess":       true,
+		"--note":        true,
+		"--note-stdin":  false,
+		"--hash":        true,
+		"--owner-apply": false,
+		"--lesson":      true,
+		"--ask":         true,
+		"--into":        true,
+		"--lessons":     false,
+		"--help":        false,
 	}
 	reworkGuessRe = regexp.MustCompile(`^G[1-9]\d*$`)
 	reworkRunRe   = regexp.MustCompile(`^\d{8}T\d{6}Z-[0-9a-fA-F]{4}$`)
+	reworkHex64Re = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 // ValidApproveRun reports whether run matches the YYYYMMDDTHHMMSSZ-xxxx walkthrough run ID grammar.
@@ -63,11 +87,28 @@ func RefuseAgentFor(env guardutil.Env, cmdName, what, hint string) error {
 	if session := cli.EnvLookup(env.Environ, "ZN_APPROVE_SESSION"); session != "" {
 		return stateutil.CLIFailf("%s%s is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records a %s. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.", lead, cmdName, cmdName, session)
 	}
-	if marker := stateutil.FirstSetEnv(env.Environ, stateutil.AgentMarkers); marker != "" {
+	if marker := agentenv.FirstSet(func(k string) string { return cli.EnvLookup(env.Environ, k) }, agentenv.Markers); marker != "" {
 		return stateutil.CLIFailf("%s%s is refused inside an agent session (%s is set): only the person records a %s, in their own terminal. If this is your own terminal, open a new one that no agent CLI started.", lead, cmdName, marker, cmdName)
 	}
 	if !env.IsTTY() {
 		return stateutil.CLIFailf("%s%s is refused without a terminal on stdin. Run %s yourself, in a terminal.", lead, cmdName, hint)
+	}
+	return nil
+}
+
+func refuseOwnerAgent(env guardutil.Env, what, hint string) error {
+	lead := ""
+	if what != "" {
+		lead = what + ": "
+	}
+	if cli.EnvLookup(env.Environ, "ZN_DISPATCH") != "" {
+		return ownerErr(3, "%srework is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.", lead, hint)
+	}
+	if session := cli.EnvLookup(env.Environ, "ZN_APPROVE_SESSION"); session != "" {
+		return ownerErr(3, "%srework is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records a rework.", lead)
+	}
+	if marker := agentenv.FirstSet(func(k string) string { return cli.EnvLookup(env.Environ, k) }, agentenv.Markers); marker != "" {
+		return ownerErr(3, "%srework is refused inside an agent session (%s is set): only the person records a rework.", lead, marker)
 	}
 	return nil
 }
@@ -87,13 +128,30 @@ func originBlobs(listing string) map[string]bool {
 	return out
 }
 
+// Options lets callers wire acyclic post-rework hooks without creating import cycles.
+type Options struct {
+	RefreshApprovals func(context.Context, guardutil.Env, string) (bool, error)
+}
+
 // Run executes `zn rework ...` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	return RunWithOptions(ctx, env, args, Options{})
+}
+
+// RunWithOptions executes `zn rework ...` with optional callbacks.
+func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, rOpts Options) int {
 	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
 	defer endSession()
 	e := env.Normalized()
 	pos, opts := cli.ParseFlags(args, reworkValuedFlags)
-	if err := run(ctx, e, pos, opts); err != nil {
+	if err := run(ctx, e, pos, opts, rOpts); err != nil {
+		var oe ownerExitError
+		if errors.As(err, &oe) {
+			if oe.msg != "" {
+				fmt.Fprintln(e.Stderr, oe.msg)
+			}
+			return oe.code
+		}
 		return stateutil.WriteErr(e.Stderr, "rework", err)
 	}
 	return 0
@@ -107,7 +165,7 @@ func firstTrimmed(opts map[string][]string, key string) string {
 	return strings.TrimSpace(vals[0])
 }
 
-func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string) error {
+func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string, rOpts Options) error {
 	for _, k := range guardutil.SortedKeys(opts) {
 		if !reworkOptAllowed[k] {
 			return stateutil.CLIFailf("%s (unknown option %s)", reworkUsage, k)
@@ -128,19 +186,50 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if id != "" {
 		hint = fmt.Sprintf(`./zn rework %s --stage idea|design|code --note "..."`, id)
 	}
-	if err := RefuseAgentFor(e, "rework", id, hint); err != nil {
-		return err
-	}
-	if len(pos) != 1 || !store.IsIssueID(id) {
-		return stateutil.CLIFail(reworkUsage)
+	ownerApply := len(opts["--owner-apply"]) > 0
+	noteStdin := len(opts["--note-stdin"]) > 0
+	wantHash := firstTrimmed(opts, "--hash")
+	if ownerApply {
+		if err := refuseOwnerAgent(e, id, hint); err != nil {
+			return err
+		}
+		if len(pos) != 1 || !store.IsIssueID(id) {
+			return ownerErr(2, "%s", reworkUsage)
+		}
+		if !reworkHex64Re.MatchString(wantHash) {
+			return ownerErr(2, "%s: --owner-apply requires a 64-hex --hash", id)
+		}
+	} else {
+		if err := RefuseAgentFor(e, "rework", id, hint); err != nil {
+			return err
+		}
+		if len(pos) != 1 || !store.IsIssueID(id) {
+			return stateutil.CLIFail(reworkUsage)
+		}
 	}
 
 	stage := firstTrimmed(opts, "--stage")
 	if stage != "idea" && stage != "design" && stage != "code" {
+		if ownerApply {
+			return ownerErr(2, `%s: --stage must be idea, design, or code (got %q)`, id, stage)
+		}
 		return stateutil.CLIFailf(`%s: --stage must be idea, design, or code (got %q)`, id, stage)
 	}
 	note := firstTrimmed(opts, "--note")
+	if noteStdin {
+		raw, rerr := io.ReadAll(io.LimitReader(e.Stdin, 64<<10))
+		if rerr != nil {
+			if ownerApply {
+				return ownerErr(2, "%s: cannot read --note-stdin: %s", id, rerr)
+			}
+			return stateutil.CLIFailf("%s: cannot read --note-stdin: %s", id, rerr)
+		}
+		note = strings.TrimSpace(string(raw))
+	}
 	if note == "" {
+		if ownerApply {
+			return ownerErr(2, "%s: --note must be non-empty", id)
+		}
 		return stateutil.CLIFailf("%s: --note must be non-empty", id)
 	}
 	guess := firstTrimmed(opts, "--guess")
@@ -148,6 +237,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		guess = "none"
 	}
 	if guess != "none" && !reworkGuessRe.MatchString(guess) {
+		if ownerApply {
+			return ownerErr(2, `%s: --guess must be G<n> or none (got %q)`, id, guess)
+		}
 		return stateutil.CLIFailf(`%s: --guess must be G<n> or none (got %q)`, id, guess)
 	}
 	lesson := firstTrimmed(opts, "--lesson")
@@ -211,9 +303,15 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		}
 	}
 	if itemDir == "" || itemRoot == "" {
+		if ownerApply {
+			return ownerErr(3, "%s is not an issue on origin/main", id)
+		}
 		return stateutil.CLIFailf("%s is not an issue on origin/main", id)
 	}
 	if itemState == store.StateDone {
+		if ownerApply {
+			return ownerErr(3, "%s is done on origin/main: cannot rework a done issue", id)
+		}
 		return stateutil.CLIFailf("%s is done on origin/main: cannot rework a done issue", id)
 	}
 	docPath := fmt.Sprintf("%s/%s.md", itemDir, id)
@@ -232,6 +330,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	}
 	originDoc := string(originDocBytes)
 	if stateutil.ClosedDoc(originDoc) {
+		if ownerApply {
+			return ownerErr(3, "%s is closed (won't do) on origin/main: cannot rework a closed issue", id)
+		}
 		return stateutil.CLIFailf("%s is closed (won't do) on origin/main: cannot rework a closed issue", id)
 	}
 	originFront := cli.LenientFront(originDoc)
@@ -247,6 +348,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	hasLayerGuess := false
 	layerAppWhen := ""
 	topLayerName := ""
+	prepGuessText := ""
+	hasPrepGuess := false
+	slug := originFront["slug"]
 	if itemState == store.StateActive && raftID != "" {
 		layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raftID)
 		if len(layers) > 0 {
@@ -265,33 +369,75 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 				}
 			}
 		}
+	} else if itemState == store.StateBacklog && slug != "" {
+		mainRoot := mainCheckoutRoot(ctx, e)
+		if prepWt, _, it, ok := resolveReadyPrepWorktree(mainRoot, id, slug); ok {
+			if raw, rerr := os.ReadFile(filepath.Join(prepWt, filepath.FromSlash(it.Dir), query.GuessesFile)); rerr == nil {
+				prepGuessText = string(raw)
+				hasPrepGuess = true
+			}
+		}
 	}
 	if guess != "none" {
-		if !(stateutil.GuessesHas(originGuessText, hasOriginGuess, guess) || stateutil.GuessesHas(layerGuessText, hasLayerGuess, guess)) {
+		if !(stateutil.GuessesHas(originGuessText, hasOriginGuess, guess) ||
+			stateutil.GuessesHas(layerGuessText, hasLayerGuess, guess) ||
+			stateutil.GuessesHas(prepGuessText, hasPrepGuess, guess)) {
+			if ownerApply {
+				return ownerErr(3, "%s: guess %s is not in guesses.md", id, guess)
+			}
 			return stateutil.CLIFailf("%s: guess %s is not in guesses.md", id, guess)
 		}
 	}
-	layerOnlyGuess := guess != "none" && !stateutil.GuessesHas(originGuessText, hasOriginGuess, guess)
+	layerOnlyGuess := guess != "none" && !stateutil.GuessesHas(originGuessText, hasOriginGuess, guess) && stateutil.GuessesHas(layerGuessText, hasLayerGuess, guess)
+	prepOnlyGuess := guess != "none" && !stateutil.GuessesHas(originGuessText, hasOriginGuess, guess) && !stateutil.GuessesHas(layerGuessText, hasLayerGuess, guess) && stateutil.GuessesHas(prepGuessText, hasPrepGuess, guess)
+
+	// Verify live contract hash (active layer, prep-<slug>, or origin/main) BEFORE any stop or mutation.
+	matchedOrigin := false
+	if ownerApply && wantHash != "" {
+		liveHash, place := resolveOwnerLiveHash(ctx, e, reg, id, itemDir, itemState, raftID, originFront["slug"])
+		if liveHash == "" {
+			return ownerErr(3, "%s: cannot build contract hash", id)
+		}
+		if liveHash != wantHash {
+			return ownerErr(3, "%s: hash mismatch (expected %s, current %s)", id, wantHash, liveHash)
+		}
+		matchedOrigin = place == "origin"
+	}
 
 	codeRejected := ""
 	if stage == "code" {
 		if itemState != store.StateActive || raftID == "" {
+			if ownerApply {
+				return ownerErr(3, "%s: code rework requires an active issue with a finished layer", id)
+			}
 			return stateutil.CLIFailf("%s: code rework requires an active issue with a finished layer", id)
 		}
 		pid, _, perr := guardutil.FinishPatchID(ctx, e.RepoRoot, e.Environ, raftID, id, nil)
 		if perr != nil || pid == "" {
+			if ownerApply {
+				return ownerErr(3, "%s: has no finished layer in %s (run ./zn finish %s first, or rework at design/idea stage)", id, raftID, id)
+			}
 			return stateutil.CLIFailf("%s: has no finished layer in %s (run ./zn finish %s first, or rework at design/idea stage)", id, raftID, id)
 		}
 		codeRejected = "patch " + pid
 	} else if itemState == store.StateActive {
 		if raftID == "" {
+			if ownerApply {
+				return ownerErr(3, "%s is active on origin/main with no raft: stop it first", id)
+			}
 			return stateutil.CLIFailf("%s is active on origin/main with no raft: stop it first", id)
 		}
 		inMain, merr := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ)
 		if merr != nil || !inMain {
+			if ownerApply {
+				return ownerErr(3, "%s is active in %s: run ./zn rework %s --stage %s from the main checkout, or run ./zn stop %s first", id, raftID, id, stage, raftID)
+			}
 			return stateutil.CLIFailf("%s is active in %s: run ./zn rework %s --stage %s from the main checkout, or run ./zn stop %s first", id, raftID, id, stage, raftID)
 		}
 		if serr := stateutil.StopActiveRaft(ctx, e, raftID); serr != nil {
+			if ownerApply {
+				return ownerErr(3, "%s", serr.Error())
+			}
 			return serr
 		}
 		if layerOnlyGuess && topLayerName != "" {
@@ -362,6 +508,15 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 			}
 			rejected = query.HashContract(parts)
 		}
+		if ownerApply && wantHash != "" && matchedOrigin {
+			liveHash := ""
+			if parts, perr := stateutil.TreeParts(ctx, e.RepoRoot, e.Environ, id, curDir, snap.Paths, snap.Read); perr == nil && parts != nil {
+				liveHash = query.HashContract(parts)
+			}
+			if liveHash == "" || liveHash != wantHash {
+				return nil, fmt.Errorf("%s: hash mismatch (expected %s, current %s)", id, wantHash, liveHash)
+			}
+		}
 		when := stateutil.AfterISO(time.Now().UTC().Format("2006-01-02T15:04:05Z"), afterWhen)
 		newRw, n, aerr := stateutil.AppendRework(existingRw, stateutil.NewReworkEntry{
 			Stage:    stage,
@@ -414,6 +569,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		Env:   e.Environ,
 	})
 	if perr != nil {
+		if ownerApply {
+			return ownerErr(3, "%s", perr.Error())
+		}
 		return stateutil.CLIFail(perr.Error())
 	}
 	if needReanchor && reanchorDoc != "" && res.SHA != "" {
@@ -439,7 +597,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		}
 	}
 	if inMain, merr := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ); merr == nil && inMain {
-		_, _ = stateutil.PullMain(ctx, e)
+		if _, pullErr := stateutil.PullMain(ctx, e); pullErr != nil {
+			fmt.Fprintf(e.Stderr, "warning: main checkout not fast-forwarded (%s)\n", pullErr)
+		}
 	}
 	if itemState == store.StateActive && raftID != "" {
 		tr, _ := store.OpenTracker(e.RepoRoot)
@@ -453,6 +613,116 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 			}
 		}
 	}
+	if ownerApply {
+		if rOpts.RefreshApprovals != nil {
+			if _, err := rOpts.RefreshApprovals(ctx, e, e.RepoRoot); err != nil {
+				fmt.Fprintf(e.Stderr, "warning: approval facts not refreshed (%s)\n", err)
+			}
+		}
+		if err := board.RefreshThemesAndUnits(ctx, e, e.RepoRoot); err != nil {
+			fmt.Fprintf(e.Stderr, "warning: theme facts not refreshed (%s)\n", err)
+		}
+		stateutil.LiveFactsPoke(ctx, e, "approvals")
+	}
+	if prepOnlyGuess && slug != "" {
+		fmt.Fprintf(e.Stdout, "Note: %s was recorded in prep-%s; carry %s into guesses.md during re-prep.\n", guess, slug, guess)
+	}
 	fmt.Fprintf(e.Stdout, "reworked %s at %s stage (W%d)\n", id, stage, chosenN)
 	return nil
+}
+
+func mainCheckoutRoot(ctx context.Context, e guardutil.Env) string {
+	mainRoot := e.RepoRoot
+	if out, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && code == 0 {
+		if cd := strings.TrimSpace(out); cd != "" && filepath.Base(cd) == ".git" {
+			mainRoot = filepath.Dir(cd)
+		}
+	}
+	return mainRoot
+}
+
+func resolveReadyPrepWorktree(mainRoot, id, slug string) (string, *store.Tracker, *store.Item, bool) {
+	if slug == "" {
+		return "", nil, nil, false
+	}
+	prepWt := filepath.Join(mainRoot, ".worktree", "prep-"+slug)
+	st, err := os.Stat(prepWt)
+	if err != nil || !st.IsDir() {
+		return "", nil, nil, false
+	}
+	tr, terr := store.OpenTracker(prepWt)
+	if terr != nil {
+		return "", nil, nil, false
+	}
+	it, gerr := tr.Get(id)
+	if gerr != nil {
+		return "", nil, nil, false
+	}
+	raw, rerr := os.ReadFile(filepath.Join(prepWt, filepath.FromSlash(it.Doc)))
+	if rerr != nil || cli.LenientFront(string(raw))["design"] != "ready" {
+		return "", nil, nil, false
+	}
+	return prepWt, tr, it, true
+}
+
+func resolveOwnerLiveHash(ctx context.Context, e guardutil.Env, reg projects.Registry, id, itemDir string, itemState store.State, raftID, slug string) (string, string) {
+	mainRoot := mainCheckoutRoot(ctx, e)
+	if itemState == store.StateActive && raftID != "" {
+		// Prefer .worktree/<raftID> when present on the raft's top layer; else read the top layer tip ref.
+		raftWt := filepath.Join(mainRoot, ".worktree", raftID)
+		if st, err := os.Stat(raftWt); err == nil && st.IsDir() {
+			if tr, terr := store.OpenTracker(raftWt); terr == nil {
+				if it, gerr := tr.Get(id); gerr == nil {
+					if parts, _, perr := query.CollectContract(raftWt, tr.Registry, *it); perr == nil && len(parts) > 0 {
+						return query.HashContract(parts), "worktree"
+					}
+				}
+			}
+		}
+		layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raftID)
+		if len(layers) > 0 {
+			if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layers[len(layers)-1]); ok && tip != "" {
+				if h := treeHashAtRef(ctx, e, tip, id, itemDir); h != "" {
+					return h, "layer"
+				}
+			}
+		}
+	}
+	if itemState == store.StateBacklog && slug != "" {
+		if prepWt, tr, it, ok := resolveReadyPrepWorktree(mainRoot, id, slug); ok {
+			if parts, _, perr := query.CollectContract(prepWt, tr.Registry, *it); perr == nil && len(parts) > 0 {
+				return query.HashContract(parts), "worktree"
+			}
+		}
+	}
+	_ = reg
+	if h := treeHashAtRef(ctx, e, "origin/main", id, itemDir); h != "" {
+		return h, "origin"
+	}
+	return "", ""
+}
+
+func treeHashAtRef(ctx context.Context, e guardutil.Env, ref, id, itemDir string) string {
+	listOut, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-tree", "-r", "-z", "--full-tree", ref, "--", itemDir+"/")
+	if err != nil || code != 0 {
+		return ""
+	}
+	blobs := originBlobs(listOut)
+	paths := make([]string, 0, len(blobs))
+	for p := range blobs {
+		paths = append(paths, p)
+	}
+	data, rerr := gitx.BatchReadEnv(ctx, e.RepoRoot, e.Environ, ref, paths)
+	if rerr != nil {
+		return ""
+	}
+	read := func(p string) (string, bool, error) {
+		b, ok := data[p]
+		return string(b), ok, nil
+	}
+	parts, perr := stateutil.TreeParts(ctx, e.RepoRoot, e.Environ, id, itemDir, paths, read)
+	if perr != nil || parts == nil {
+		return ""
+	}
+	return query.HashContract(parts)
 }

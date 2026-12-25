@@ -237,6 +237,30 @@ func TestStableSocketDirIgnoresTMPDIR(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
+func TestIsDefaultDirFromSlash(t *testing.T) {
+	t.Setenv("ZN_LIVE_ROOT", "")
+	repo := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	liveDir := filepath.Join(repo, ".cache", "live")
+	if err := os.MkdirAll(liveDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// cwd == "/" is outside any checkout; IsDefaultDir must fall back to MainCheckout(filepath.Dir(dir)).
+	if !where.IsDefaultDir(liveDir, "/") {
+		t.Fatalf("IsDefaultDir(%q, %q) = false, want true", liveDir, "/")
+	}
+	namedDir := filepath.Join(t.TempDir(), "custom-live")
+	if err := os.MkdirAll(namedDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if where.IsDefaultDir(namedDir, "/") {
+		t.Fatalf("IsDefaultDir(%q, %q) = true, want false", namedDir, "/")
+	}
+}
+
 func TestDaemonEnv(t *testing.T) {
 	t.Parallel()
 	in := []string{

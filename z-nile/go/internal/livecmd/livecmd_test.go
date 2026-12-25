@@ -152,8 +152,8 @@ func TestRunLiveUsageAndUnknown(t *testing.T) {
 	}
 }
 
+// serial: changes the process's environment (t.Setenv)
 func TestAppPagePrefersAppRoot(t *testing.T) {
-	t.Parallel()
 	dir := t.TempDir()
 	appDir := filepath.Join(dir, "z-nile", "app")
 	if err := os.MkdirAll(appDir, 0o755); err != nil {
@@ -163,14 +163,35 @@ func TestAppPagePrefersAppRoot(t *testing.T) {
 	if err := os.WriteFile(idx, []byte("<h1>embedded</h1>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// Host repository without in-repo z-nile/app/index.html falls back to appRoot.
+	hostRepo := t.TempDir()
+	t.Setenv("ZN_LIVE_ROOT", hostRepo)
 	got, err := appPage("", dir)
 	if err != nil {
-		t.Fatalf("appPage: %v", err)
+		t.Fatalf("appPage host fallback: %v", err)
 	}
 	// affected: local (the absolute form of the test's own temp file)
 	want, _ := filepath.Abs(idx)
 	if got != want {
-		t.Fatalf("appPage = %q, want %q", got, want)
+		t.Fatalf("appPage host fallback = %q, want %q", got, want)
+	}
+	// In-repo z-nile/app/index.html takes precedence over appRoot.
+	inRepoDir := filepath.Join(hostRepo, "z-nile", "app")
+	if err := os.MkdirAll(inRepoDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	inRepoIdx := filepath.Join(inRepoDir, "index.html")
+	if err := os.WriteFile(inRepoIdx, []byte("<h1>repo</h1>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gotRepo, err := appPage("", dir)
+	if err != nil {
+		t.Fatalf("appPage repo precedence: %v", err)
+	}
+	// affected: local (temp dir path created by this test)
+	wantRepo, _ := filepath.Abs(inRepoIdx)
+	if gotRepo != wantRepo {
+		t.Fatalf("appPage repo precedence = %q, want %q", gotRepo, wantRepo)
 	}
 }
 

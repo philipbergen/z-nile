@@ -287,5 +287,96 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     hSwitch.elOf('[data-drawer="coverage"]').getAttribute("data-open") === "false" &&
     hSwitch.elOf('[data-drawer="setup"]').getAttribute("data-open") === "true");
 
+  // 13. f0482 review-002 F3 & F4 regressions: bare #t= -> #/god, Escape closes owner modal,
+  // multi-question hash/source match, optionless data-q-text DOM read, all-answered hides question-open,
+  // dispatch-only waitingItems, initial-paint Sidepane, OWN.busy suppression, post-POST re-fetch.
+  const tok64 = "a1".repeat(32);
+  const fOwn = sampleFacts();
+  const hBare = pinNow(H.loadPage({
+    dir, protocol: "http:", hash: "#t=" + tok64, live: true, now: NOW_MS, facts: fOwn,
+  }));
+  await hBare.flush();
+  check("f0482 F4: bare #t= redirects to #/god and keeps Setup closed",
+    hBare.box.location.hash === "#/god" &&
+    hBare.elOf('[data-drawer="setup"]').getAttribute("data-open") === "false",
+    "hash=" + hBare.box.location.hash + " setup=" + hBare.elOf('[data-drawer="setup"]').getAttribute("data-open"));
+
+  // Key i opens owner New Idea modal; a/r/q/i stay suppressed while open; Escape closes it.
+  let modalPosts = 0;
+  const origBareFetch = hBare.box.fetch;
+  hBare.box.fetch = (u, o) => {
+    if (o && o.method === "POST") { modalPosts++; return Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify({ ok: true })) }); }
+    return origBareFetch(u, o);
+  };
+  hBare.press("i");
+  await hBare.flush();
+  const ideaModal = hBare.elOf("#modal");
+  check("f0482 F3: key i opens owner New Idea modal", !!ideaModal && ideaModal.hidden === false && ideaModal.innerHTML.includes("owner-idea-form"));
+  hBare.press("a");
+  await hBare.flush();
+  check("f0482 F3: key a is ignored while owner modal is open", modalPosts === 0, "posts=" + modalPosts);
+  hBare.press("Escape");
+  await hBare.flush();
+  check("f0482 F3: Escape closes owner New Idea modal", !!ideaModal && ideaModal.hidden === true);
+
+  // Multi-question item (answered dispatch before unanswered tracker) + optionless data-q-text DOM read.
+  const h1 = "1".repeat(64);
+  const h2 = "2".repeat(64);
+  const fMulti = sampleFacts();
+  fMulti["/api/approvals"].facts.projects = ["z-nile"];
+  fMulti["/api/approvals"].facts.questions = [
+    { id: "c0010", title: "Old Q", source: "dispatch", path: ".cache/dispatch/c0010/old/questions.md", sha256: h1, raw: "## Q1\n**Answer:** Done\n", sections: [{ key: "Q1", heading: "Old", prompt: "", options: [], answer: "Done" }], answered: true },
+    { id: "c0010", title: "New Q", source: "tracker", path: ".trackers/z-nile/issues/c0010/questions.md", sha256: h2, raw: "## Q1\nExplain.\n", sections: [{ key: "Q1", heading: "Explain", prompt: "Why?", options: [] }], answered: false },
+  ];
+  const answerPosts = [];
+  let apFetches = 0, thFetches = 0;
+  const hMulti = pinNow(H.loadPage({
+    dir, protocol: "http:", hash: "#/approvals/c0010#t=" + tok64, live: true, now: NOW_MS, facts: fMulti,
+  }));
+  const origMultiFetch = hMulti.box.fetch;
+  hMulti.box.fetch = (u, o) => {
+    const s = String(u);
+    if (o && o.method === "POST") {
+      answerPosts.push({ url: s, body: JSON.parse(String(o.body || "{}")) });
+      return Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify({ ok: true })) });
+    }
+    if (s.includes("/api/approvals")) apFetches++;
+    if (s.includes("/api/themes")) thFetches++;
+    return origMultiFetch(u, o);
+  };
+  await hMulti.flush();
+  check("f0482 F3: initial-paint #/approvals/c0010 renders owner Sidepane question form",
+    hMulti.elOf('[data-region="owner-sidepane"]').innerHTML.includes('data-q-text="Q1"'));
+  check("f0482 F3: dispatch/unanswered question appears in Outbox",
+    hMulti.elOf('[data-slot="god.outbox-approve"]').innerHTML.includes('data-owner-act="question-open"'));
+  const ta = hMulti.elOf('textarea[data-q-text="Q1"]');
+  ta.value = "My free-text answer";
+  const apBefore = apFetches, thBefore = thFetches;
+  hMulti.click('[data-owner-act="answer-submit"]');
+  hMulti.click('[data-owner-act="answer-submit"]'); // double-submit suppressed by OWN.busy
+  await hMulti.flush();
+  check("f0482 F3: answer-submit sends matching hash/source/DOM textarea and suppresses duplicate click",
+    answerPosts.length === 1 &&
+    answerPosts[0].url === "/api/answer" &&
+    answerPosts[0].body.hash === h2 &&
+    answerPosts[0].body.source === "tracker" &&
+    answerPosts[0].body.answers[0].choice === "My free-text answer",
+    JSON.stringify(answerPosts));
+  check("f0482 F3: post-POST re-fetches /api/approvals and /api/themes",
+    apFetches > apBefore && thFetches > thBefore,
+    `ap ${apBefore}->${apFetches} th ${thBefore}->${thFetches}`);
+
+  // All-answered questions hide question-open button in Outbox.
+  const fDoneQ = sampleFacts();
+  fDoneQ["/api/approvals"].facts.questions = [
+    { id: "c0010", title: "Done Q", source: "dispatch", path: ".cache/dispatch/c0010/questions.md", sha256: h1, raw: "## Q1\n**Answer:** Done\n", sections: [{ key: "Q1", heading: "Done", prompt: "", options: [], answer: "Done" }], answered: true },
+  ];
+  const hDoneQ = pinNow(H.loadPage({
+    dir, protocol: "http:", hash: "#/god#t=" + tok64, live: true, now: NOW_MS, facts: fDoneQ,
+  }));
+  await hDoneQ.flush();
+  check("f0482 F3: all-answered questions hide question-open button in Outbox",
+    !hDoneQ.elOf('[data-slot="god.outbox-approve"]').innerHTML.includes('data-owner-act="question-open"'));
+
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error("app-live crashed: " + (e && e.stack || e)); process.exit(1); });

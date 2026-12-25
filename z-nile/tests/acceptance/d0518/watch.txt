@@ -208,8 +208,6 @@ z-nile/go/internal/cmd/guardutil/sendback.go
 z-nile/go/internal/cmd/guardutil/sessionread.go
 z-nile/go/internal/cmd/guardutil/toml.go
 z-nile/go/internal/cmd/guardutil/trail.go
-z-nile/go/internal/cmd/guardutil/tty_bsd.go
-z-nile/go/internal/cmd/guardutil/tty_linux.go
 z-nile/go/internal/cmd/guardutil/waveb_test.go
 z-nile/go/internal/cmd/guardutil/wrapperbin.go
 z-nile/go/internal/cmd/guardutil/wrapperbin_test.go

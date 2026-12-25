@@ -1,0 +1,69 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 07:11	affected	0	0	test			393.108	32.605		393.108	tokens,ai
+2026-12-23 07:10	7 runs	0	0	other			15.869	16.037			tokens,ai
+2026-12-23 07:18	f0482: native Go owner approvals/choices/rework/ideas and God View live UI (AC1/2/4/5 PASS; blocked on AC3 fixture)	4212	315	build							tokens,wall,cpu,ai
+2026-12-24 03:22	f0482: fix AC3 A5 (409 on dirty prep) and C3 (questions.md block on issue walk/hot)	14	1	build							tokens,wall,cpu,ai
+2026-12-24 03:43	static	0	0	test			1007.743	18.283		1007.743	tokens,ai
+2026-12-24 03:44	1 spec	0	0	test			30.124	5.848		30.124	tokens,ai
+2026-12-24 03:35	6 runs	0	0	other			160.700	243.730			tokens,ai
+2026-12-24 03:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 04:02	review-001	0	0	code-review	451146	gemini-4-neon-high	716.686	245.520	716.686		
+2026-12-24 04:00	1 run	0	0	other			39.868	202.990			tokens,ai
+2026-12-24 04:02	f0482: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-24 04:05	1 run	0	0	other			6.991	6.555			tokens,ai
+2026-12-24 04:07	f0482: address review-001 F2-F6	610	37	code-review							tokens,wall,cpu,ai
+2026-12-24 04:36	static	0	0	test			1605.098	29.209		1605.098	tokens,ai
+2026-12-24 04:37	1 spec	0	0	test			52.562	7.212		52.562	tokens,ai
+2026-12-24 04:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-24 04:40	f0482: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 04:42	f0482: open F1 to the human and update handoff	0	0	code-review							tokens,wall,cpu,ai
+2026-12-24 22:59	f0482: fix merge regressions, keep f0339 explainer check in ownerApply, add handoff	18	11	build							tokens,wall,cpu,ai
+2026-12-25 01:14	static	0	0	test			433.874	36.087		433.874	tokens,ai
+2026-12-25 01:24	static	0	0	test			296.756	18.912		296.756	tokens,ai
+2026-12-25 01:46	static	0	0	test			239.936	21.374		239.936	tokens,ai
+2026-12-25 01:28	5 runs	0	0	other			176.058	0.789			tokens,ai
+2026-12-25 01:47	f0482: update watch files for guardutil/tty -> internal/tty move	22	22	build							tokens,wall,cpu,ai
+2026-12-25 01:55	static	0	0	test			278.263	20.219		278.263	tokens,ai
+2026-12-25 01:56	1 spec	0	0	test			35.339	5.813		35.339	tokens,ai
+2026-12-25 01:56	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 02:16	affected	0	0	test			806.792	23.009		806.792	tokens,ai
+2026-12-25 02:21	review-002	0	0	code-review	384101	gemini-4-neon-high	1161.720	241.706	1161.720		
+2026-12-25 02:19	6 runs	0	0	other			4.058	3.720			tokens,ai
+2026-12-25 02:21	f0482: review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-25 02:26	4 runs	0	0	other			159.137	4.873			tokens,ai
+2026-12-25 02:26	f0482: fix review-002 F1-F4	505	90	code-review							tokens,wall,cpu,ai
+2026-12-25 02:31	static	0	0	test			220.645	21.735		220.645	tokens,ai
+2026-12-25 02:31	1 spec	0	0	test			5.302	3.715		5.302	tokens,ai
+2026-12-25 02:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 02:32	f0482: refute-002	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 02:42	affected	0	0	test			532.703	15.553		532.703	tokens,ai
+2026-12-25 02:43	affected	0	0	test			6.037	13.795		6.037	tokens,ai
+2026-12-25 02:43	R0427: final verification log entries	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 02:43	R0427: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 02:49	affected	0	0	test			191.570	22.251		191.570	tokens,ai
+2026-12-25 02:53	R0427: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-25 02:56	4 runs	0	0	other			5.788	26.946			tokens,ai
+2026-12-25 02:56	R0427: fix final-review-001 F1-F5	218	79	code-review							tokens,wall,cpu,ai
+2026-12-25 02:59	static	0	0	test			115.856	22.268		115.856	tokens,ai
+2026-12-25 03:00	1 spec	0	0	test			13.807	5.423		13.807	tokens,ai
+2026-12-25 03:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 03:00	R0427: final-refute-001 and trace update	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 03:01	R0427: add newcmd_test.go and work_test.go to trace-001.md	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 03:03	affected	0	0	test			7.615	15.038		7.615	tokens,ai
+2026-12-25 03:03	1 run	0	0	other			1.923	2.769			tokens,ai
+2026-12-25 03:06	R0427: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-25 03:13	affected	0	0	test			324.714	24.364		324.714	tokens,ai
+2026-12-25 03:16	affected	0	0	test			161.988	28.566		161.988	tokens,ai
+2026-12-25 03:27	review-003	0	0	code-review	217254	gemini-4-neon-high	894.823	264.631	894.823		
+2026-12-25 03:25	4 runs	0	0	other			356.460	246.053			tokens,ai
+2026-12-25 03:27	f0482: review-003	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-25 03:30	affected	0	0	test			4.098	4.697		4.098	tokens,ai
+2026-12-25 03:33	f0482: update f0472/f0715 watch files for guardutil/tty -> internal/tty move	4	4	deliver							tokens,wall,cpu,ai
+2026-12-25 03:34	R0427: update trace-002.md Commit after f0472/f0715 watch upkeep	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 03:33	affected	0	0	test			157.403	28.607		157.403	tokens,ai
+2026-12-25 03:36	affected	0	0	test			113.309	21.648		113.309	tokens,ai
+2026-12-25 03:42	static	0	0	test			183.198	18.568		183.198	tokens,ai
+2026-12-25 03:44	static	0	0	test			89.409	13.505		89.409	tokens,ai
+2026-12-25 03:44	1 spec	0	0	test			3.932	2.786		3.932	tokens,ai
+2026-12-25 03:43	1 run	0	0	other			6.696	0.101			tokens,ai
+2026-12-25 03:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

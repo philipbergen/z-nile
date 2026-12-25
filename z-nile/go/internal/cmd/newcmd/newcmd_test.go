@@ -177,3 +177,39 @@ func TestNewIssueAndNewRaftPublished(t *testing.T) {
 		t.Fatalf("expected usage on unknown subcommand, code=%d stderr=%q", code, errBuf.String())
 	}
 }
+
+func TestOwnerIdeaRefusesWithoutPublishingAndWithRaft(t *testing.T) {
+	t.Parallel()
+	mainDir, _, env := setupRepoFixture(t)
+	noPubEnv := append(append([]string(nil), env...), "PICKMAN_PUBLISH=0")
+
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), guardutil.Env{
+		RepoRoot: mainDir,
+		Environ:  noPubEnv,
+		Stdin:    strings.NewReader("Idea description"),
+		Stdout:   &out,
+		Stderr:   &errBuf,
+		SkipBeat: true,
+	}, []string{"issue", "f", "sample-idea", "--owner-idea", "--desc-stdin", "--project", "demo"})
+	if code != 3 || !strings.Contains(errBuf.String(), "needs publishing") {
+		t.Fatalf("owner-idea without publish = (%d, %q), want exit 3 naming needs publishing", code, errBuf.String())
+	}
+	if st := runGit(t, mainDir, env, "status", "--porcelain"); st != "" {
+		t.Fatalf("main checkout must remain clean after refused --owner-idea; got:\n%s", st)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), guardutil.Env{
+		RepoRoot: mainDir,
+		Environ:  env,
+		Stdin:    strings.NewReader("Idea description"),
+		Stdout:   &out,
+		Stderr:   &errBuf,
+		SkipBeat: true,
+	}, []string{"issue", "f", "sample-idea", "--owner-idea", "--desc-stdin", "--raft", "R0010", "--project", "demo"})
+	if code != 2 || !strings.Contains(errBuf.String(), "--raft") {
+		t.Fatalf("owner-idea with --raft = (%d, %q), want exit 2 naming --raft", code, errBuf.String())
+	}
+}

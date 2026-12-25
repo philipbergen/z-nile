@@ -204,7 +204,7 @@ func (c *command) place(id, top string, publishOnly bool) (int, error) {
 	if target == top {
 		return c.here(id, top, !choice.Record)
 	}
-	there := &command{ctx: c.ctx, env: c.within(target, "ZN_APPROVE_IN", target), opts: c.opts}
+	there := &command{ctx: c.ctx, env: c.within(target, "ZN_APPROVE_IN", target), opts: c.opts, ownerWantHash: c.ownerWantHash}
 	code := there.exit(there.here(id, target, !choice.Record))
 	detached := !slices.ContainsFunc(r.trees, func(t Tree) bool { return t.Path == target && t.Branch != "" })
 	if code == 0 && target == r.scratch(id) && detached {
@@ -568,6 +568,11 @@ func (w *work) record() error {
 	parts, paths, err := query.CollectContract(w.env.RepoRoot, w.tracker.Registry, w.item)
 	if err != nil {
 		return stateutil.CLIFailf("%s: %s", w.id, err)
+	}
+	if w.ownerWantHash != "" {
+		if live := query.HashContract(parts); live != w.ownerWantHash {
+			return stateutil.CLIFailf("%s: hash mismatch (expected %s, current %s)", w.id, w.ownerWantHash, live)
+		}
 	}
 	line, err := w.dirty(paths...)
 	if err != nil {

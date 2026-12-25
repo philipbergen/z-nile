@@ -27,6 +27,7 @@ import (
 	"znile/internal/host"
 	"znile/internal/optstack"
 	"znile/internal/projects"
+	"znile/internal/questions"
 	"znile/internal/stageproof"
 	"znile/internal/statebus"
 	"znile/internal/store"
@@ -722,7 +723,8 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	fact.Level = query.HighestLevel(levels)
 	fact.CodeMax = guardutil.RoundsOf(layers).Code[fact.Level]
 	fact.FinalMax = fact.CodeMax
-	fact.Questions = sides["questions.md"] != "" || (a.state != "done" && r.mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(r.mainRoot), id, "questions.md")))
+	qText, hasQ := sides["questions.md"]
+	fact.Questions = (hasQ && questions.IsUnanswered(qText)) || (a.state != "done" && r.mainRoot != "" && questions.HasUnansweredDispatch(filepath.Join(spendutil.DispatchHomeAt(r.mainRoot), id)))
 	fact.Marked = front["layers"] == "reviewed" || cli.LenientFront(sides[id+".md"])["layers"] == "reviewed"
 	minRound := 1
 	var onMain []int
@@ -868,8 +870,13 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 	text := r.docs[a.path]
 	front := cli.LenientFront(text)
 	effStatus, _ := r.effectiveStatusFor(front, a.state, a.path, id)
+	raftQ := r.inTree[a.dir+"/questions.md"]
+	if raftQ {
+		qText, _, _ := r.read(a.dir + "/questions.md")
+		raftQ = questions.IsUnanswered(qText)
+	}
 	raft := deliveryutil.ReadyRaft{ID: id, Where: a.state, Status: effStatus, Dir: a.dir, Design: front["design"], Doc: text,
-		Grouped: front["grouped"], Questions: r.inTree[a.dir+"/questions.md"], PreCodeApprovalOff: r.preCodeOff}
+		Grouped: front["grouped"], Questions: raftQ, PreCodeApprovalOff: r.preCodeOff}
 	if raft.Where != "backlog" || raft.Status != "prepared" {
 		why, _ := deliveryutil.ReadyCheckReason(raft)
 		return why
@@ -1303,6 +1310,10 @@ func (r *reader) issueFact(id string) IssueFact {
 	}
 	if a.state == "backlog" {
 		fact.ReworkOpen = r.reworkOpen(id, a, body, fact)
+	}
+	if r.inTree[a.dir+"/questions.md"] {
+		qText, _, _ := r.read(a.dir + "/questions.md")
+		fact.Questions = questions.IsUnanswered(qText)
 	}
 	return fact
 }

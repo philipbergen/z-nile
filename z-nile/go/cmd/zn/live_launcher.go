@@ -107,15 +107,25 @@ func runLiveLauncher(args []string, d deps) int {
 	}
 	rest := args[1:]
 	if rest[0] == "app" {
-		// the page comes from the checkout the command ran in (a worktree's own, before it lands), else the main checkout's
+		// the page comes from the checkout the command ran in (a worktree's own, before it lands), else the main checkout's;
+		// owner mode skips worktree --page injection so livecmd resolves the canonical main checkout page
 		hasPage := false
+		hasOwner := false
 		for _, a := range rest {
 			switch {
 			case a == "--page", a == "-page", strings.HasPrefix(a, "--page="), strings.HasPrefix(a, "-page="):
 				hasPage = true
+			case a == "--owner", a == "-owner":
+				hasOwner = true
+			case strings.HasPrefix(a, "--owner="), strings.HasPrefix(a, "-owner="):
+				_, v, _ := strings.Cut(a, "=")
+				vl := strings.ToLower(strings.TrimSpace(v))
+				if vl != "false" && vl != "0" && vl != "" {
+					hasOwner = true
+				}
 			}
 		}
-		if page := filepath.Join(liveTop, "z-nile", "app", "index.html"); !hasPage && isFile(page) {
+		if page := filepath.Join(liveTop, "z-nile", "app", "index.html"); !hasPage && !hasOwner && isFile(page) {
 			rest = append(rest, "--page", page)
 		}
 		// a binary from before the app says so, instead of "unknown command"

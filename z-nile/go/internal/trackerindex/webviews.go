@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"znile/internal/questions"
 	"znile/internal/trackerfmt"
 )
 
@@ -49,7 +50,8 @@ func (idx *Index) ThemesJSON(ctx context.Context) (body []byte, etag string, ok 
 	return snap.themesBody, snap.themesETag, len(snap.themesBody) > 0
 }
 
-// ApprovalsJSON returns the pre-encoded /api/approvals version 2 wire payload and ETag from RAM, lazily built once per Snapshot.
+// ApprovalsJSON returns the pre-encoded /api/approvals version 2 wire payload and ETag from RAM, lazily built once per Snapshot,
+// merging live dispatch questions.md entries on demand when present under RepoRoot.
 func (idx *Index) ApprovalsJSON(ctx context.Context) (body []byte, etag string, ok bool) {
 	snap, _, err := idx.Get(ctx)
 	if err != nil || snap == nil {
@@ -58,7 +60,102 @@ func (idx *Index) ApprovalsJSON(ctx context.Context) (body []byte, etag string, 
 	snap.approvalsOnce.Do(func() {
 		snap.approvalsBody, snap.approvalsETag = encodeApprovalsView(snap)
 	})
-	return snap.approvalsBody, snap.approvalsETag, len(snap.approvalsBody) > 0
+	if len(snap.approvalsBody) == 0 {
+		return nil, "", false
+	}
+	if idx.cfg.RepoRoot != "" {
+		if dispatchFiles := questions.DispatchQuestionFiles(idx.cfg.RepoRoot); len(dispatchFiles) > 0 {
+			if merged, mtag, mok := mergeDispatchQuestions(snap, snap.approvalsBody, dispatchFiles); mok {
+				return merged, mtag, true
+			}
+		}
+	}
+	return snap.approvalsBody, snap.approvalsETag, true
+}
+
+type approvalsWireQuestion struct {
+	ID        string              `json:"id"`
+	Title     string              `json:"title"`
+	Project   string              `json:"project"`
+	Tributary string              `json:"tributary,omitempty"`
+	Source    string              `json:"source"`
+	Path      string              `json:"path"`
+	SHA256    string              `json:"sha256"`
+	Raw       string              `json:"raw"`
+	Sections  []questions.Section `json:"sections"`
+	Answered  bool                `json:"answered"`
+}
+
+func mergeDispatchQuestions(snap *Snapshot, baseBody []byte, dispatchFiles []questions.FileEntry) ([]byte, string, bool) {
+	var env struct {
+		State string                     `json:"state"`
+		Facts map[string]json.RawMessage `json:"facts"`
+	}
+	if err := json.Unmarshal(baseBody, &env); err != nil || env.Facts == nil {
+		return nil, "", false
+	}
+	qs := make([]approvalsWireQuestion, 0)
+	if rawQ, ok := env.Facts["questions"]; ok && len(rawQ) > 0 {
+		if err := json.Unmarshal(rawQ, &qs); err != nil {
+			return nil, "", false
+		}
+	}
+	seen := make(map[string]bool, len(qs))
+	for _, q := range qs {
+		seen[q.ID+"\x00"+q.Source+"\x00"+q.Path] = true
+	}
+	for _, df := range dispatchFiles {
+		k := df.ID + "\x00" + df.Source + "\x00" + df.Path
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		title := df.ID
+		project := ""
+		tributary := ""
+		if it := snap.Items[df.ID]; it != nil {
+			if it.Title != "" {
+				title = it.Title
+			}
+			project = it.Project
+			tributary = it.Tributary
+		}
+		secs := df.Parsed.Sections
+		if secs == nil {
+			secs = []questions.Section{}
+		}
+		qs = append(qs, approvalsWireQuestion{
+			ID:        df.ID,
+			Title:     title,
+			Project:   project,
+			Tributary: tributary,
+			Source:    df.Source,
+			Path:      df.Path,
+			SHA256:    df.Parsed.SHA256,
+			Raw:       df.Raw,
+			Sections:  secs,
+			Answered:  df.Parsed.Answered,
+		})
+	}
+	sort.Slice(qs, func(i, j int) bool {
+		if qs[i].ID != qs[j].ID {
+			return qs[i].ID < qs[j].ID
+		}
+		if qs[i].Source != qs[j].Source {
+			return qs[i].Source < qs[j].Source
+		}
+		return qs[i].Path < qs[j].Path
+	})
+	rawQ, err := json.Marshal(qs)
+	if err != nil {
+		return nil, "", false
+	}
+	env.Facts["questions"] = rawQ
+	out, err := json.Marshal(env)
+	if err != nil {
+		return nil, "", false
+	}
+	return out, weakETag(out), true
 }
 
 // BusClaims returns aged and evicted remote-host operational claims for /api/state merging.
@@ -628,11 +725,13 @@ func encodeApprovalsView(snap *Snapshot) ([]byte, string) {
 		Rafts   []wireRaft `json:"rafts"`
 	}
 	type wireFacts struct {
-		Version int         `json:"version"`
-		At      float64     `json:"at"`
-		Run     string      `json:"run"`
-		Scope   string      `json:"scope"`
-		Themes  []wireTheme `json:"themes"`
+		Version   int                     `json:"version"`
+		At        float64                 `json:"at"`
+		Run       string                  `json:"run"`
+		Scope     string                  `json:"scope"`
+		Projects  []string                `json:"projects"`
+		Themes    []wireTheme             `json:"themes"`
+		Questions []approvalsWireQuestion `json:"questions"`
 	}
 	type wireEnv struct {
 		State string    `json:"state"`
@@ -860,14 +959,57 @@ func encodeApprovalsView(snap *Snapshot) ([]byte, string) {
 		themesOut = append(themesOut, ta.theme)
 	}
 
+	projsOut := make([]string, 0, len(snap.Projects))
+	for _, p := range snap.Projects {
+		projsOut = append(projsOut, p.Name)
+	}
+	questionsOut := make([]approvalsWireQuestion, 0)
+	for _, it := range snap.Items {
+		if it.Where == "done" || it.Closed || !it.HasQuestionsFile {
+			continue
+		}
+		parsed := questions.Parse(it.QuestionsText)
+		secs := parsed.Sections
+		if secs == nil {
+			secs = []questions.Section{}
+		}
+		title := it.Title
+		if title == "" {
+			title = it.ID
+		}
+		questionsOut = append(questionsOut, approvalsWireQuestion{
+			ID:        it.ID,
+			Title:     title,
+			Project:   it.Project,
+			Tributary: it.Tributary,
+			Source:    "tracker",
+			Path:      it.Dir + "/questions.md",
+			SHA256:    parsed.SHA256,
+			Raw:       it.QuestionsText,
+			Sections:  secs,
+			Answered:  parsed.Answered,
+		})
+	}
+	sort.Slice(questionsOut, func(i, j int) bool {
+		if questionsOut[i].ID != questionsOut[j].ID {
+			return questionsOut[i].ID < questionsOut[j].ID
+		}
+		if questionsOut[i].Source != questionsOut[j].Source {
+			return questionsOut[i].Source < questionsOut[j].Source
+		}
+		return questionsOut[i].Path < questionsOut[j].Path
+	})
+
 	env := wireEnv{
 		State: "ok",
 		Facts: wireFacts{
-			Version: 2,
-			At:      snap.BuiltAt,
-			Run:     "",
-			Scope:   "",
-			Themes:  themesOut,
+			Version:   2,
+			At:        snap.BuiltAt,
+			Run:       "",
+			Scope:     "",
+			Projects:  projsOut,
+			Themes:    themesOut,
+			Questions: questionsOut,
 		},
 	}
 	b, err := json.Marshal(env)

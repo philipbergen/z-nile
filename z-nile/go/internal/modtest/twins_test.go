@@ -76,11 +76,12 @@ func TestLiveSpecsWatchEveryGoSource(t *testing.T) {
 }
 
 // TestNoGoSourceRecordsAnApproval is internal/web's test of that name over the whole module: no daemon package imports a
-// zn command, and internal/web names nothing that records an approval or runs a program.
+// zn command, and internal/web names nothing that records a ruling, touches tracker files, or runs a program.
 func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..") // affected: local (the module this package checks; internal/modtest is always run)
-	banned := []string{`"approve"`, `"/api/approve`, `"ruling"`, `"rework"`, `approve --apply`, `os/exec`}
+	bannedWeb := []string{`"ruling"`, `approve --apply`, `os/exec`, `os.WriteFile`, `os.Create`, `approval.md`, `rework.md`, `.trackers/`}
+	bannedOther := []string{`"approve"`}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return err
@@ -90,9 +91,10 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 			return nil // the zn binary and the host layer are the person's own commands, not the daemon
 		}
 		b, _ := os.ReadFile(p)
-		if !strings.Contains(slash, "/internal/cmd/") && strings.Contains(string(b), `"znile/internal/cmd/`) {
+		src := string(b)
+		if !strings.Contains(slash, "/internal/cmd/") && strings.Contains(src, `"znile/internal/cmd/`) {
 			// internal/eval is the eval harness (never imported by the daemon) and imports only the read-only models reader guardutil (f0529)
-			allowEval := strings.Contains(slash, "/internal/eval/") && onlyGuardutilCmdImport(string(b))
+			allowEval := strings.Contains(slash, "/internal/eval/") && onlyGuardutilCmdImport(src)
 			if !allowEval {
 				t.Errorf("%s imports znile/internal/cmd/ (daemon packages must not import zn CLI commands)", p)
 			}
@@ -108,9 +110,25 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 			// rule that refuses an agent `./zn approve`. The daemon reaches neither: the check above keeps internal/cmd out of its packages
 			return nil
 		}
-		in := strings.Contains(slash, "/internal/web/")
-		for _, w := range banned {
-			if strings.Contains(string(b), w) && (in || w == `"approve"`) {
+		if strings.HasSuffix(slash, "/internal/livecmd/engine.go") {
+			// f0482: the reviewed engine bridge invokes the native Go zn binary; it must never touch tracker files or reference lunepin/.luau directly.
+			for _, w := range []string{`approval.md`, `rework.md`, `questions.md`, `.trackers/`, `os.WriteFile`, `os.Create`, `lunepin`, `.luau`} {
+				if strings.Contains(src, w) {
+					t.Errorf("%s directly references %s", p, w)
+				}
+			}
+			return nil
+		}
+		if strings.Contains(slash, "/internal/web/") {
+			for _, w := range bannedWeb {
+				if strings.Contains(src, w) {
+					t.Errorf("%s names %s", p, w)
+				}
+			}
+			return nil
+		}
+		for _, w := range bannedOther {
+			if strings.Contains(src, w) {
 				t.Errorf("%s names %s", p, w)
 			}
 		}

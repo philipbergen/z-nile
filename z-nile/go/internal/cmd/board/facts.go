@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/watchcmd"
 	"znile/internal/gitx"
+	"znile/internal/questions"
 	"znile/internal/store"
 )
 
@@ -64,7 +65,7 @@ func ReadDispatch(dir string) map[string]*Dispatch {
 			Step:      textOf(st["step"]),
 			Outcome:   textOf(st["outcome"]),
 			Model:     textOf(st["model"]),
-			Questions: guardutil.IsFile(filepath.Join(home, e.Name(), "questions.md")),
+			Questions: questions.HasUnansweredDispatch(filepath.Join(home, e.Name())),
 		}
 	}
 	return out
