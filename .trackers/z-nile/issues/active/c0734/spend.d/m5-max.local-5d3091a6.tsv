@@ -25,3 +25,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-25 07:33	1 spec	0	0	test			5.329	4.003		5.329	tokens,ai
 2026-12-25 07:36	29 specs	0	0	test			217.671	3.646		217.671	tokens,ai
 2026-12-25 07:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 07:37	c0734: final verification log and decisions	0	0	deliver							tokens,wall,cpu,ai
