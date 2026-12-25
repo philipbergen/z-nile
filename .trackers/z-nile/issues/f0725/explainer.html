@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="cecc9271acd42c5c89c1ec234b0829164b39e7bae04fccb5089164afa04abd70">
+<title>f0725: Dream artifacts and costs</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0725: Dream artifacts and costs</h1>
+  <p>Persist each nightly <code>./zn dream</code> report (redacted of transcript text) and append its cost/time metrics to a dedicated orphan-rooted Git branch <code>refs/heads/dream-log</code>, without touching <code>main</code>, <code>HEAD</code>, the working tree, or ticket spend ledgers.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Previously, <code>./zn dream</code> wrote its nightly report only to the ignored file <code>.cache/dream/&lt;YYYY-MM-DD&gt;.md</code> and discarded all run time, token, CPU, and dollar metrics. With <code>f0725</code>, every dream run keeps the unredacted local report in <code>.cache/dream/</code>, commits a transcript-redacted copy to <code>z-nile/dream/&lt;YYYY-MM-DD&gt;.md</code> on <code>refs/heads/dream-log</code>, and appends a 14-column row to <code>z-nile/dream/spend.tsv</code> (recording line diffs, wall/CPU/AI time, tokens, model, and CLI-reported <code>cost_usd</code>, with no <code>energy</code> column and no custom pricing table).</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="30" y="45" width="150" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="105" y="75" text-anchor="middle" font-size="14" fill="#1f2328">./zn dream</text>
+    <text x="105" y="95" text-anchor="middle" font-size="11" fill="#57606a">runs nightly audit</text>
+    <line x1="180" y1="77" x2="250" y2="77" stroke="#57606a" stroke-width="2"/>
+    <rect x="250" y="45" width="175" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="337" y="75" text-anchor="middle" font-size="13" fill="#1f2328">.cache/dream/YYYY-MM-DD.md</text>
+    <text x="337" y="95" text-anchor="middle" font-size="11" fill="#57606a">git-ignored local file only</text>
+    <rect x="455" y="45" width="155" height="65" rx="8" fill="#fbe9e7" stroke="#cf222e"/>
+    <text x="532" y="75" text-anchor="middle" font-size="13" fill="#cf222e">No Git history</text>
+    <text x="532" y="95" text-anchor="middle" font-size="11" fill="#cf222e">No spend/cost ledger</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/dream/artifact.go</code> and <code>z-nile/go/internal/dream/artifact_test.go</code>: pure helpers for <code>claude/</code> taste redaction, bounded LCS line diff counts, 14-column <code>spend.tsv</code> formatting, appending, and strict parsing.</li>
+    <li><code>z-nile/go/internal/cmd/dream/artifact.go</code> and <code>z-nile/go/internal/cmd/dream/artifact_test.go</code>: git-plumbing adapter that refuses if <code>refs/heads/dream-log</code> is checked out, builds/commits trees directly via <code>BuildTreeEnv</code>/<code>CommitTreeParentsEnv</code>, updates the ref via CAS <code>git update-ref</code>, and pushes non-force best-effort (warning on stderr if offline).</li>
+    <li><code>z-nile/go/internal/cmd/dream/dream.go</code>: collects audit attempt tokens, wall, CPU, model, and CLI-reported <code>cost_usd</code> (with <code>Pricing: nil</code>), writes the unredacted local report, and calls <code>commitArtifact</code> with the redacted report.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>: documents <code>refs/heads/dream-log</code> in Worktrees rule 1 and the <code>dream</code> table row.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180">
+    <rect x="20" y="55" width="130" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="85" y="85" text-anchor="middle" font-size="14" fill="#1f2328">./zn dream</text>
+    <text x="85" y="105" text-anchor="middle" font-size="11" fill="#1a7f37">collects metrics</text>
+    <line x1="150" y1="75" x2="220" y2="45" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="150" y1="100" x2="220" y2="125" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="220" y="15" width="190" height="58" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="315" y="42" text-anchor="middle" font-size="12" fill="#1f2328">.cache/dream/YYYY-MM-DD.md</text>
+    <text x="315" y="60" text-anchor="middle" font-size="11" fill="#57606a">unredacted local copy</text>
+    <rect x="220" y="95" width="395" height="68" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="417" y="120" text-anchor="middle" font-size="13" fill="#1a7f37">refs/heads/dream-log (orphan-rooted, CAS update-ref)</text>
+    <text x="417" y="139" text-anchor="middle" font-size="11" fill="#1f2328">z-nile/dream/YYYY-MM-DD.md (claude/ redacted) + z-nile/dream/spend.tsv</text>
+    <text x="417" y="155" text-anchor="middle" font-size="10" fill="#57606a">main, HEAD, index, working tree, and ticket spend ledgers untouched</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Dedicated orphan branch <code>refs/heads/dream-log</code> vs committing to <code>main</code></h3>
+    <ul class="pros">
+      <li>Zero noise on <code>main</code> history and never dirties or races with active worktrees or PRs.</li>
+      <li>Same-day reruns update the date file cleanly while appending every run's cost row to <code>spend.tsv</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires reading via <code>git show dream-log:...</code> instead of direct working-tree paths.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: CLI-reported <code>cost_usd</code> only (no pricing table, no <code>energy</code> column)</h3>
+    <ul class="pros">
+      <li>Matches owner rulings on <code>f0725</code> (2026-12-21) and <code>f0446</code> (2026-11-21); absent metrics stay explicitly marked in <code>unmeasured</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>When a CLI omits dollar cost, <code>cost_usd</code> stays blank rather than estimated.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Redact <code>claude/</code> transcript lines in Git copy, keep <code>rework.md</code> verbatim</h3>
+    <ul class="pros">
+      <li>Prevents private session transcript text from entering Git while keeping full unredacted detail in <code>.cache/dream/</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Committed taste lines sourced from transcripts show only their count and source pointers.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
