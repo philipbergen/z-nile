@@ -30,6 +30,9 @@ During capture, optionally pass `--approval <auto|post-code|pre-code|both>` on `
 ## Cohort tagging (`cohort:`) and tributary siblings
 During capture, optionally pass `--cohort <slug>` on `./zn new issue` (or set `cohort:` in frontmatter, lowercase words joined by hyphens) to group multi-concept sibling stubs into one concept-coupled raft. When a captured issue sets a non-implicit `tributary:`, `./zn idea` lists open backlog siblings in that tributary after writing and prompts whether the new capture should join them via `--cohort <slug>` / `cohort:`.
 
+## Decision walkthrough
+Before landing a capture, record an entry in `<issue-dir>/decisions.md` for each choice, guess, or assumption whose alternatives would change behaviour, cost or scope (`./zn decision add <id> --stage idea --title <text> --trigger choice|guess|assumption --choice <text> --alternatives <text> --pros <text> --cons <text> [--ref none|G1[,G2...]]`), or record `No interesting choices.` with `./zn decision none <id>`. This supplements `guesses.md`, `## Choice prompts`, and `explainer.html`.
+
 ## Progress display
 Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: capture, draft the idea, challenge rounds, land.
 

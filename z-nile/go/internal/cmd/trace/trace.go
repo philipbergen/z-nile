@@ -117,7 +117,7 @@ var (
 	bulletDashRe    = regexp.MustCompile(`^[-*]\s+(.+)$`)
 	bulletNumRe     = regexp.MustCompile(`^\d+\.\s+(.+)$`)
 	acExplicitRe    = regexp.MustCompile(`^\*?\*?AC(\d+)\*?\*?\s*[:\-–—]?\s*(.*)$`)
-	approvalFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc]\d{4}/(?:(?:approval|provenance|guesses|rework|harvest)\.md|explainer\.html|(?:review|refute)-\d+\.md)$`)
+	approvalFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc]\d{4}/(?:(?:approval|provenance|guesses|decisions|rework|harvest)\.md|explainer\.html|(?:review|refute)-\d+\.md)$`)
 	reviewFileRe    = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-\d+\.md$`)
 	traceRevFileRe  = regexp.MustCompile(`^trace-\d+\.md$`)
 	finalRevFileRe  = regexp.MustCompile(`^final-(?:review|refute)-\d+\.md$`)

@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/decisions"
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/store"
@@ -26,14 +27,15 @@ const plainFile = "100644"
 var CaptureKeys = map[string]bool{"title": true, "depends_on": true, "tributary": true, "fixes": true}
 
 var (
-	frontBlockRe = regexp.MustCompile(`^---\n((?s:.*?))\n---(?:\n|$)`)
-	frontKeyRe   = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9_-]*):`)
-	diffLineRe   = regexp.MustCompile(`^([A-Za-z])\t(.+)$`)
-	spendFileRe  = regexp.MustCompile(`^issues/([^/]+)/(?:spend\.md|spend\.d/[A-Za-z0-9._-]+\.tsv)$`)
-	ideaFileRe   = regexp.MustCompile(`^issues/([^/]+)/idea-(?:review|refute)-(\d{3})\.md$`)
-	guessFileRe  = regexp.MustCompile(`^issues/([^/]+)/guesses\.md$`)
-	issueFileRe  = regexp.MustCompile(`^issues/([^/]+)/([^/]+)\.md$`)
-	issuePathRe  = regexp.MustCompile(`^issues/([^/]+)/`)
+	frontBlockRe   = regexp.MustCompile(`^---\n((?s:.*?))\n---(?:\n|$)`)
+	frontKeyRe     = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9_-]*):`)
+	diffLineRe     = regexp.MustCompile(`^([A-Za-z])\t(.+)$`)
+	spendFileRe    = regexp.MustCompile(`^issues/([^/]+)/(?:spend\.md|spend\.d/[A-Za-z0-9._-]+\.tsv)$`)
+	ideaFileRe     = regexp.MustCompile(`^issues/([^/]+)/idea-(?:review|refute)-(\d{3})\.md$`)
+	guessFileRe    = regexp.MustCompile(`^issues/([^/]+)/guesses\.md$`)
+	decisionFileRe = regexp.MustCompile(`^issues/([^/]+)/decisions\.md$`)
+	issueFileRe    = regexp.MustCompile(`^issues/([^/]+)/([^/]+)\.md$`)
+	issuePathRe    = regexp.MustCompile(`^issues/([^/]+)/`)
 )
 
 // ScopeReader is what CaptureScope reads of the repository.
@@ -160,6 +162,16 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's guesses must land alongside %s.md)", path, m[1])})
 			continue
 		}
+		if m := decisionFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && put {
+			if refused := s.notPlain(path); refused != "" {
+				return refused
+			}
+			if refused := s.decisions(m[1], path, kind); refused != "" {
+				return refused
+			}
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's decisions.md must land alongside %s.md)", path, m[1])})
+			continue
+		}
 		if m := ideaFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && (put || kind == "D") && r.HasOpenIdeaRework(m[1], root, base) {
 			if refused := s.notPlain(path); put && refused != "" {
 				return refused
@@ -207,6 +219,28 @@ func (s *scope) guesses(id, path, kind string) string {
 	}
 	if len(after) < len(before) || !slices.EqualFunc(before, after[:len(before)], func(a, b query.Guess) bool { return a == b }) {
 		return fmt.Sprintf("not a capture change: %s changes %s's recorded guesses (a capture only appends)", path, id)
+	}
+	return ""
+}
+
+// decisions is why a capture's decisions.md may not land: it must parse, and an edit may only append.
+func (s *scope) decisions(id, path, kind string) string {
+	now, ok := s.Show("HEAD", path)
+	if !ok {
+		return fmt.Sprintf("cannot read %s", path)
+	}
+	if _, probs := decisions.Parse(now); len(probs) > 0 {
+		return fmt.Sprintf("not a capture change: %s does not parse: %s", path, strings.Join(probs, "; "))
+	}
+	if kind != "M" {
+		return ""
+	}
+	was, ok := s.Show(s.base, path)
+	if !ok {
+		return fmt.Sprintf("cannot read %s on origin/main", path)
+	}
+	if err := decisions.VerifyAppendOnly(was, now); err != nil {
+		return fmt.Sprintf("not a capture change: %s violates append-only for %s: %s", path, id, err.Error())
 	}
 	return ""
 }

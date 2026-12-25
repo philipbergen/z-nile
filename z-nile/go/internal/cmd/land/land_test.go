@@ -548,3 +548,52 @@ func TestRealSpendPlanner(t *testing.T) {
 		t.Errorf("dispatched step unexpectedly wrote spend: before=%s after=%s", beforeSHA, afterSHA)
 	}
 }
+
+func TestCaptureScopeDecisions(t *testing.T) {
+	t.Parallel()
+	const root = ".trackers/z-nile"
+	const docPath = root + "/issues/f0010/f0010.md"
+	const decPath = root + "/issues/f0010/decisions.md"
+	baseDoc := "---\nid: f0010\ntype: feature\ntitle: Demo\nslug: demo\ndesign: draft\nidea: challenged\nstatus: new-a-b-c\n---\n\n# f0010: Demo\n"
+	validD1 := "# decisions\n\n## D1 | idea | 2026-12-22 | Store walkthrough\n- Trigger: choice\n- Choice: Keep decisions.md\n- Alternatives: Extend guesses.md\n- Pros: No breaking change\n- Cons: Extra file\n- Ref: none\n"
+	validD2 := validD1 + "\n## D2 | design | 2026-12-23 | Parser\n- Trigger: assumption\n- Choice: Line parser\n- Alternatives: Monolithic regex\n- Pros: Clear errors\n- Cons: More lines\n- Ref: none\n"
+	rewrittenD1 := strings.Replace(validD1, "Keep decisions.md", "Changed", 1)
+
+	makeReader := func(baseDec, headDec string) ScopeReader {
+		return ScopeReader{
+			RegistryAt: func(string) (projects.Registry, error) {
+				return projects.Parse("[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+			},
+			ModeAtHead: func(string) (string, bool) { return "100644", true },
+			Show: func(rev, path string) (string, bool) {
+				if path == docPath {
+					return baseDoc, true
+				}
+				if path == decPath {
+					if rev == "HEAD" {
+						return headDec, headDec != ""
+					}
+					return baseDec, baseDec != ""
+				}
+				return "", false
+			},
+			ListAtBase:        func(string, string) (string, int, bool) { return "", 0, true },
+			HasOpenIdeaRework: func(string, string, string) bool { return false },
+		}
+	}
+
+	diffAdd := "M\t" + docPath + "\nA\t" + decPath + "\n"
+	if why := CaptureScope(diffAdd, "origin/main", makeReader("", validD1)); why != "" {
+		t.Fatalf("expected valid add decisions.md to pass, got %q", why)
+	}
+	if why := CaptureScope(diffAdd, "origin/main", makeReader("", "# decisions\n\nbad\n")); !strings.Contains(why, "decisions.md") {
+		t.Fatalf("expected malformed decisions.md refusal, got %q", why)
+	}
+	diffMod := "M\t" + docPath + "\nM\t" + decPath + "\n"
+	if why := CaptureScope(diffMod, "origin/main", makeReader(validD1, validD2)); why != "" {
+		t.Fatalf("expected append-only decisions.md edit to pass, got %q", why)
+	}
+	if why := CaptureScope(diffMod, "origin/main", makeReader(validD1, rewrittenD1)); !strings.Contains(why, "append-only") {
+		t.Fatalf("expected rewrite refusal, got %q", why)
+	}
+}

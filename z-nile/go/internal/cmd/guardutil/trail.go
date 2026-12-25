@@ -69,6 +69,7 @@ var (
 		"trace.md":      true,
 		"approval.md":   true,
 		"guesses.md":    true,
+		"decisions.md":  true,
 		"rework.md":     true,
 		"provenance.md": true,
 		"staged.md":     true,

@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-23 08:24	f0744: implement decision walkthrough CLI, scope, and skills	1194	16	build							tokens,wall,cpu,ai
+2026-12-25 01:29	static	0	0	test			502.604	44.734		502.604	tokens,ai
+2026-12-25 01:44	static	0	0	test			418.008	13.092		418.008	tokens,ai
+2026-12-25 01:49	static	0	0	test			247.186	13.599		247.186	tokens,ai
+2026-12-25 01:55	static	0	0	test			343.052	15.291		343.052	tokens,ai
+2026-12-25 01:56	1 spec	0	0	test			28.246	5.922		28.246	tokens,ai
+2026-12-25 01:56	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 02:07	affected	0	0	test			590.342	22.629		590.342	tokens,ai
+2026-12-25 02:09	R0436: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 02:13	affected	0	0	test			55.316	7.541		55.316	tokens,ai
+2026-12-25 02:17	R0436: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 02:17	f0744: fail closed on unreadable decisions.md and cover ref/staged/show paths	132	6	code-review							tokens,wall,cpu,ai
+2026-12-25 02:23	static	0	0	test			258.989	15.706		258.989	tokens,ai
+2026-12-25 02:24	1 spec	0	0	test			57.509	5.787		57.509	tokens,ai
+2026-12-25 02:25	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 02:26	R0436: final-refute-001 and updated trace-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 02:31	affected	0	0	test			158.566	17.160		158.566	tokens,ai
+2026-12-25 02:32	R0436: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 02:48	affected	0	0	test			283.544	894.553		283.544	tokens,ai
+2026-12-25 02:53	R0436: refresh trace commit sha after rebase	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 02:56	affected	0	0	test			92.135	17.089		92.135	tokens,ai
+2026-12-25 02:58	R0436: bind f0744	1322	18	deliver	17245512	gemini-4-neon-xhigh					wall,cpu,ai
