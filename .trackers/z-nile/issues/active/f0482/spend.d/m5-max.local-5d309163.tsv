@@ -68,3 +68,7 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-25 03:43	1 run	0	0	other			6.696	0.101			tokens,ai
 2026-12-25 03:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-25 03:45	R0427: update trace-002.md Commit to 7ad02a53a	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 03:47	affected	0	0	test			16.388	9.639		16.388	tokens,ai
+2026-12-25 03:53	review-004	0	0	code-review	163557	gemini-4-neon-high	411.932	477.965	411.932		
+2026-12-25 03:52	7 runs	0	0	other			667.834	446.625			tokens,ai
+2026-12-25 03:53	f0482: review-004	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
