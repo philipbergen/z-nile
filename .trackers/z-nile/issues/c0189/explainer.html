@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="68e8b8b307960c6820f845b729489a8a925f0db19999fb5f73cacbfcedbe5416">
+<title>c0189: Real repository refuses fixture identity commits</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff1e5;
+    --warn-fg: #9a3412;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.92rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0189: Real repository refuses fixture identity commits</h1>
+  <p class="meta">Go redesign after the Go cutover (c0524) and temporary-tree work (c0194). Keeps every captured outcome; drops retired Luau and Perl helpers.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Spec fixtures commit under <code>@example.invalid</code>. When an agent commits under that same identity in a real worktree, every running gate's tripwire flags <code>REPOSITORY CHANGED</code> and forces a full re-run. This chore installs a shared <code>reference-transaction</code> hook into the repository's common git directory so any ref update pointing to a fixture-identity commit is refused immediately with clear recovery instructions, while spec fixtures and clones stay unaffected.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="46" width="168" height="68" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="108" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Prototype worktree</text>
+    <text x="108" y="95" text-anchor="middle" font-size="11" fill="#57606a">@example.invalid commit</text>
+    <line x1="192" y1="80" x2="244" y2="80" stroke="#9a3412" stroke-width="2"/>
+    <polygon points="244,75 254,80 244,85" fill="#9a3412"/>
+    <rect x="256" y="46" width="144" height="68" rx="8" fill="#fff1e5" stroke="#9a3412"/>
+    <text x="328" y="75" text-anchor="middle" font-size="13" fill="#9a3412">Real repo ref</text>
+    <text x="328" y="95" text-anchor="middle" font-size="11" fill="#9a3412">Accepted silently</text>
+    <line x1="400" y1="80" x2="452" y2="80" stroke="#9a3412" stroke-width="2"/>
+    <polygon points="452,75 462,80 452,85" fill="#9a3412"/>
+    <rect x="464" y="46" width="152" height="68" rx="8" fill="#fff1e5" stroke="#9a3412"/>
+    <text x="540" y="75" text-anchor="middle" font-size="13" fill="#9a3412">Running gates</text>
+    <text x="540" y="95" text-anchor="middle" font-size="11" fill="#9a3412">Tripwire fails all</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/lib/repo-hooks/reference-transaction</code>: new 77-line POSIX shell hook refusing fixture-identity commits on <code>prepared</code> updates of <code>HEAD</code> and <code>refs/</code>.</li>
+    <li><code>z-nile/go/internal/cmd/hooks/plan.go</code>: pure planning, redirect parsing, marker matching, and first-parent blob-id parsing; sole file spelling <code>core.hooksPath</code>.</li>
+    <li><code>z-nile/go/internal/cmd/hooks/hooks.go</code>: thin git/filesystem edge installing <code>origin/main</code>'s raw hook atomically via <code>fsx.ReplaceFile(..., 0o755)</code>.</li>
+    <li><code>z-nile/go/internal/cmd/hooks/hooks_test.go</code>: unit, edge-case, and mutant tests for <code>hooks</code> (written during execution).</li>
+    <li><code>z-nile/go/cmd/zn/commands.go</code>: register <code>"hooks"</code> in <code>nativeGoCommands</code>.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code>: add <code>hooks [--check]</code> usage line and command dispatch without spelling <code>hooksPath</code>.</li>
+    <li><code>z-nile/go/cmd/zn/commands_test.go</code>: update command count expectation from 99 to 100.</li>
+    <li><code>z-nile/check.sh</code>: add unconditional <code>--plan</code> line and <code>hooks (./zn hooks --check)</code> static stage after <code>skills</code>.</li>
+    <li><code>z-nile/setup.sh</code>: run <code>./zn hooks</code> inside the existing <code>if [[ -x ./zn ]]</code> block before the gate.</li>
+    <li><code>z-nile/skills/z-design/SKILL.md</code>: state the prototype rule pointing scratch clones to <code>.cache/.tmp/</code>.</li>
+    <li><code>z-nile/skills/zz-execute/SKILL.md</code>: state the same prototype rule in Phase 1.</li>
+    <li><code>z-nile/skills/zz-test/SKILL.md</code>: add the prototype rule, gate-in-a-clone note, <code>branch -m</code>/<code>-c</code> limit, and retry-once rule.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code>: add <code>hooks --check</code> to read-only list, <code>./zn hooks</code> to main-checkout list and table, and clone install in Merging step 2.</li>
+    <li><code>z-nile/skills/zz-arch/SKILL.md</code>: mention <code>repo-hooks/</code> in the <code>z-nile/lib/</code> layout row.</li>
+    <li><code>z-nile/skills/zz-review/SKILL.md</code>: add <code>z-nile/lib/repo-hooks/</code> to Repository safety guard files.</li>
+    <li><code>AGENTS.md</code>: state the user-approved retry-once exception when the tripwire names only live worktree refs.</li>
+    <li><code>SETUP.md</code>: document <code>./zn hooks</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0189</code>: Go black-box acceptance tests (<code>hooks_test.go</code> and <code>plan_test.go</code>).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="46" width="168" height="68" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="108" y="75" text-anchor="middle" font-size="13" fill="#1f2328">./zn hooks install</text>
+    <text x="108" y="95" text-anchor="middle" font-size="11" fill="#57606a">origin/main via fsx 0755</text>
+    <line x1="192" y1="80" x2="244" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="244,75 254,80 244,85" fill="#1a7f37"/>
+    <rect x="256" y="46" width="160" height="68" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="336" y="75" text-anchor="middle" font-size="13" fill="#1a7f37">reference-transaction</text>
+    <text x="336" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">Refuses @example.invalid</text>
+    <line x1="416" y1="80" x2="460" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="460,75 470,80 460,85" fill="#1a7f37"/>
+    <rect x="472" y="46" width="144" height="68" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="544" y="75" text-anchor="middle" font-size="13" fill="#1a7f37">Running gates</text>
+    <text x="544" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">Stay clean and green</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Go redesign reusing fsx.ReplaceFile</h3>
+    <ul class="pros">
+      <li>Matches the completed Go cutover (c0524) and reuses existing atomic symlink-safe replacement with mode 0755.</li>
+      <li>Removes all need to edit <code>fencerules.luau</code> or override promoted <code>c0055/setup-run.spec.luau</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Replaces the old pre-cutover Luau acceptance specs with Go <code>*_test.go</code> acceptance tests.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Install inside setup.sh's existing executable-zn block</h3>
+    <ul class="pros">
+      <li>Matches how <code>setup.sh</code> already runs <code>./zn install</code> and <code>./zn doctor</code>, keeping <code>c0055/setup-run.spec.luau</code> untouched (<code>Overrides: none</code>).</li>
+    </ul>
+    <ul class="cons">
+      <li>A host missing <code>./zn</code> entirely skips hook installation until the gate stage runs.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
