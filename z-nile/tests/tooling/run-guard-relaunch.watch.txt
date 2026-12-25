@@ -74,6 +74,8 @@ z-nile/go/cmd/znlive/review3_test.go
 z-nile/go/cmd/znlive/review_test.go
 z-nile/go/cmd/znlive/watch_test.go
 z-nile/go/cmd/znlive/znlive_test.go
+z-nile/go/internal/agentenv/agentenv.go
+z-nile/go/internal/agentenv/agentenv_test.go
 z-nile/go/internal/assets/assets.go
 z-nile/go/internal/assets/assets_embed.go
 z-nile/go/internal/assets/assets_none.go
@@ -85,6 +87,7 @@ z-nile/go/internal/boundcmd/hook.go
 z-nile/go/internal/boundcmd/mainfence.go
 z-nile/go/internal/boundcmd/mainfence_test.go
 z-nile/go/internal/boundcmd/markers.go
+z-nile/go/internal/boundcmd/owner_test.go
 z-nile/go/internal/boundcmd/split.go
 z-nile/go/internal/boundcmd/testdata/verdicts.json
 z-nile/go/internal/briefs/briefs.go
@@ -104,6 +107,7 @@ z-nile/go/internal/cmd/approve/batch_test.go
 z-nile/go/internal/cmd/approve/f0714_review_test.go
 z-nile/go/internal/cmd/approve/gather.go
 z-nile/go/internal/cmd/approve/land.go
+z-nile/go/internal/cmd/approve/owner.go
 z-nile/go/internal/cmd/approve/page.go
 z-nile/go/internal/cmd/approve/place.go
 z-nile/go/internal/cmd/approve/plumbing.go
@@ -163,6 +167,8 @@ z-nile/go/internal/cmd/commit/commit_test.go
 z-nile/go/internal/cmd/commit/layer_review_test.go
 z-nile/go/internal/cmd/compact/compact.go
 z-nile/go/internal/cmd/compact/compact_test.go
+z-nile/go/internal/cmd/decision/decision.go
+z-nile/go/internal/cmd/decision/decision_test.go
 z-nile/go/internal/cmd/deliverytest/deliverytest.go
 z-nile/go/internal/cmd/deliveryutil/blast_mounts_test.go
 z-nile/go/internal/cmd/deliveryutil/bound.go
@@ -246,6 +252,8 @@ z-nile/go/internal/cmd/focus/focus.go
 z-nile/go/internal/cmd/focus/focus_test.go
 z-nile/go/internal/cmd/fold/fold.go
 z-nile/go/internal/cmd/fold/fold_test.go
+z-nile/go/internal/cmd/gocache/gocache.go
+z-nile/go/internal/cmd/gocache/gocache_test.go
 z-nile/go/internal/cmd/gostatus/goreach.go
 z-nile/go/internal/cmd/gostatus/gostatus.go
 z-nile/go/internal/cmd/gostatus/gostatus_test.go
@@ -320,6 +328,7 @@ z-nile/go/internal/cmd/mergeready/judge_test.go
 z-nile/go/internal/cmd/mergeready/mergeready.go
 z-nile/go/internal/cmd/metrics/metrics.go
 z-nile/go/internal/cmd/metrics/metrics_test.go
+z-nile/go/internal/cmd/metrics/outcomes.go
 z-nile/go/internal/cmd/metrics/sections.go
 z-nile/go/internal/cmd/metrics/trust.go
 z-nile/go/internal/cmd/migrate/migrate.go
@@ -333,6 +342,10 @@ z-nile/go/internal/cmd/model/modelguard_test.go
 z-nile/go/internal/cmd/model/rotation_test.go
 z-nile/go/internal/cmd/newcmd/newcmd.go
 z-nile/go/internal/cmd/newcmd/newcmd_test.go
+z-nile/go/internal/cmd/outcome/outcome.go
+z-nile/go/internal/cmd/outcome/outcome_test.go
+z-nile/go/internal/cmd/outcomefacts/outcomefacts.go
+z-nile/go/internal/cmd/outcomefacts/outcomefacts_test.go
 z-nile/go/internal/cmd/pdi/pdi.go
 z-nile/go/internal/cmd/pdi/pdi_test.go
 z-nile/go/internal/cmd/plan/plan.go
@@ -395,6 +408,7 @@ z-nile/go/internal/cmd/replacefile/replacefile_test.go
 z-nile/go/internal/cmd/restack/plan.go
 z-nile/go/internal/cmd/restack/restack.go
 z-nile/go/internal/cmd/restack/restack_test.go
+z-nile/go/internal/cmd/rework/owner_test.go
 z-nile/go/internal/cmd/rework/rework.go
 z-nile/go/internal/cmd/rework/rework_count_test.go
 z-nile/go/internal/cmd/rework/rework_test.go
@@ -530,6 +544,8 @@ z-nile/go/internal/cmd/wrap/wrap.go
 z-nile/go/internal/cmd/wrap/wrap_test.go
 z-nile/go/internal/completion/completion.go
 z-nile/go/internal/completion/completion_test.go
+z-nile/go/internal/decisions/decisions.go
+z-nile/go/internal/decisions/decisions_test.go
 z-nile/go/internal/dispatch/chain.go
 z-nile/go/internal/dispatch/choiceprompts_test.go
 z-nile/go/internal/dispatch/dispatch_test.go
@@ -600,8 +616,15 @@ z-nile/go/internal/goaffected/goaffected_test.go
 z-nile/go/internal/gobudget/gobudget.go
 z-nile/go/internal/gobudget/gobudget_test.go
 z-nile/go/internal/gobudget/wrap.go
+z-nile/go/internal/gocache/gocache.go
+z-nile/go/internal/gocache/gocache_test.go
 z-nile/go/internal/handoff/handoff.go
 z-nile/go/internal/handoff/handoff_test.go
+z-nile/go/internal/harness/harness_test.go
+z-nile/go/internal/harness/repo_fs.go
+z-nile/go/internal/harness/repo_merge.go
+z-nile/go/internal/harness/skills_fs.go
+z-nile/go/internal/harness/skills_sync.go
 z-nile/go/internal/host/control_env_test.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_review_test.go
@@ -637,10 +660,12 @@ z-nile/go/internal/livecmd/busindex.go
 z-nile/go/internal/livecmd/busindex_test.go
 z-nile/go/internal/livecmd/client.go
 z-nile/go/internal/livecmd/client_autostart_test.go
+z-nile/go/internal/livecmd/engine.go
 z-nile/go/internal/livecmd/livecmd.go
 z-nile/go/internal/livecmd/livecmd_test.go
 z-nile/go/internal/livecmd/notify_test.go
 z-nile/go/internal/livecmd/opts.go
+z-nile/go/internal/livecmd/owner_test.go
 z-nile/go/internal/livecmd/pool.go
 z-nile/go/internal/livecmd/pool_review_test.go
 z-nile/go/internal/livecmd/pool_test.go
@@ -681,6 +706,8 @@ z-nile/go/internal/optstack/cascade.go
 z-nile/go/internal/optstack/graph.go
 z-nile/go/internal/optstack/hold.go
 z-nile/go/internal/optstack/optstack_test.go
+z-nile/go/internal/outcomes/outcomes.go
+z-nile/go/internal/outcomes/outcomes_test.go
 z-nile/go/internal/pdi/pdi.go
 z-nile/go/internal/pdi/pdi_test.go
 z-nile/go/internal/plumbing/meta.go
@@ -798,6 +825,7 @@ z-nile/go/internal/proofcache/proofcache_test.go
 z-nile/go/internal/proofcache/stages.go
 z-nile/go/internal/proofcache/stages_test.go
 z-nile/go/internal/proofcache/tree_test.go
+z-nile/go/internal/publish/broker_test.go
 z-nile/go/internal/publish/counter_test.go
 z-nile/go/internal/publish/guard.go
 z-nile/go/internal/publish/plan_test.go
@@ -806,6 +834,9 @@ z-nile/go/internal/publish/publish_batch_test.go
 z-nile/go/internal/publish/publish_test.go
 z-nile/go/internal/publish/redact.go
 z-nile/go/internal/publish/redact_test.go
+z-nile/go/internal/questions/files.go
+z-nile/go/internal/questions/map.go
+z-nile/go/internal/questions/map_test.go
 z-nile/go/internal/questions/questions.go
 z-nile/go/internal/questions/questions_test.go
 z-nile/go/internal/raftcheck/raftcheck.go
@@ -814,12 +845,14 @@ z-nile/go/internal/release/publish.go
 z-nile/go/internal/release/publish_test.go
 z-nile/go/internal/release/sums_test.go
 z-nile/go/internal/release/version.go
+z-nile/go/internal/reviewrounds/delta_only_test.go
 z-nile/go/internal/scratch/scratch.go
 z-nile/go/internal/scratch/scratch_test.go
 z-nile/go/internal/setup/models.go
 z-nile/go/internal/setup/rotation_test.go
 z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/setup_test.go
+z-nile/go/internal/setup/wizard.go
 z-nile/go/internal/sigguard/sigguard.go
 z-nile/go/internal/sigguard/sigguard_test.go
 z-nile/go/internal/sigguard/testdata/bad_nil_or_real.txt
@@ -828,6 +861,7 @@ z-nile/go/internal/sigguard/testdata/bad_signal_go.txt
 z-nile/go/internal/sigguard/testdata/bad_syscall_kill.txt
 z-nile/go/internal/sigguard/testdata/bad_unsafe_targets.txt
 z-nile/go/internal/sigguard/testdata/good_patched.txt
+z-nile/go/internal/skillexamples/examples_test.go
 z-nile/go/internal/slowtier/slowtier.go
 z-nile/go/internal/slowtier/slowtier_test.go
 z-nile/go/internal/stageproof/approveland.go
@@ -841,6 +875,7 @@ z-nile/go/internal/statebus/statebus_test.go
 z-nile/go/internal/statebus/sync.go
 z-nile/go/internal/statebus/types.go
 z-nile/go/internal/statebus/validate.go
+z-nile/go/internal/statebus/validate_test.go
 z-nile/go/internal/staticcache/staticcache.go
 z-nile/go/internal/staticcache/staticcache_test.go
 z-nile/go/internal/store/layer.go
@@ -896,6 +931,7 @@ z-nile/go/internal/trackerindex/itemview.go
 z-nile/go/internal/trackerindex/parity_test.go
 z-nile/go/internal/trackerindex/parse.go
 z-nile/go/internal/trackerindex/query.go
+z-nile/go/internal/trackerindex/questions_test.go
 z-nile/go/internal/trackerindex/refs.go
 z-nile/go/internal/trackerindex/refs_test.go
 z-nile/go/internal/trackerindex/trackerindex_test.go
@@ -915,6 +951,10 @@ z-nile/go/internal/tributaryplan/plan.go
 z-nile/go/internal/tributaryplan/plan_test.go
 z-nile/go/internal/tributaryplan/rank.go
 z-nile/go/internal/trust/trust.go
+z-nile/go/internal/tty/tty.go
+z-nile/go/internal/tty/tty_bsd.go
+z-nile/go/internal/tty/tty_linux.go
+z-nile/go/internal/tty/tty_test.go
 z-nile/go/internal/watchmap/capture.go
 z-nile/go/internal/watchmap/context.go
 z-nile/go/internal/watchmap/cpulimit.go
@@ -932,6 +972,8 @@ z-nile/go/internal/watchmap/vacuous.go
 z-nile/go/internal/watchmap/watch.go
 z-nile/go/internal/watchmap/watch_test.go
 z-nile/go/internal/watchmap/watchrewrite.go
+z-nile/go/internal/web/actions.go
+z-nile/go/internal/web/actions_test.go
 z-nile/go/internal/web/approvals.go
 z-nile/go/internal/web/approvals_scoped_test.go
 z-nile/go/internal/web/approvals_test.go
@@ -1117,6 +1159,7 @@ z-nile/tests/acceptance/c0648/owner_test.go
 z-nile/tests/acceptance/c0648/places_test.go
 z-nile/tests/acceptance/c0664/matrix_test.go
 z-nile/tests/acceptance/c0665/overpin_test.go
+z-nile/tests/acceptance/c0667/question_escape_test.go
 z-nile/tests/acceptance/c0692/docs_test.go
 z-nile/tests/acceptance/c0693/overrides_test.go
 z-nile/tests/acceptance/c0697/sync_test.go
@@ -1130,6 +1173,7 @@ z-nile/tests/acceptance/c0720/pin_overrides.py
 z-nile/tests/acceptance/c0732/dispatch_chain_test.go
 z-nile/tests/acceptance/c0732/raft_plan_docs_test.go
 z-nile/tests/acceptance/c0733/install_doctor_parsers_test.go
+z-nile/tests/acceptance/c0735/narrow_test.go
 z-nile/tests/acceptance/c0736/c0736_test.go
 z-nile/tests/acceptance/c0747/captured_problem_test.go
 z-nile/tests/acceptance/c0754/preflight_cache_test.go
@@ -1159,6 +1203,8 @@ z-nile/tests/acceptance/d0719/ac1_reprep_test.go
 z-nile/tests/acceptance/d0719/ac2_raft_test.go
 z-nile/tests/acceptance/d0719/ac3_dispatch_test.go
 z-nile/tests/acceptance/d0722/ac1_jailed_socket_test.go
+z-nile/tests/acceptance/d0724/broker_validate_test.go
+z-nile/tests/acceptance/d0724/d0724_test.go
 z-nile/tests/acceptance/d0738/main_fence_test.go
 z-nile/tests/acceptance/d0739/parallel_isolation_test.go
 z-nile/tests/acceptance/d0740/fetch_head_race_test.go
@@ -1168,12 +1214,18 @@ z-nile/tests/acceptance/d0751/start_no_track_test.go
 z-nile/tests/acceptance/d0752/staged_land_dispatch_test.go
 z-nile/tests/acceptance/d0753/no_jailed_autostart_test.go
 z-nile/tests/acceptance/d0759/restack_test.go
+z-nile/tests/acceptance/d0760/gocache_test.go
 z-nile/tests/acceptance/d0761/bind_env_test.go
 z-nile/tests/acceptance/d0762/pool_dir_test.go
 z-nile/tests/acceptance/f0339/docs_and_template_test.go
 z-nile/tests/acceptance/f0339/explain_approve_test.go
 z-nile/tests/acceptance/f0339/explainer_hygiene_test.go
 z-nile/tests/acceptance/f0480/znlib.luau
+z-nile/tests/acceptance/f0482/agentenv_tty_test.go
+z-nile/tests/acceptance/f0482/app-owner-ui.node.js
+z-nile/tests/acceptance/f0482/app-owner-ui.test.mjs
+z-nile/tests/acceptance/f0482/owner_token_test.go
+z-nile/tests/acceptance/f0482/post_actions_test.go
 z-nile/tests/acceptance/f0483/setup-ui.node.js
 z-nile/tests/acceptance/f0486/znlib.luau
 z-nile/tests/acceptance/f0505/ac1_fallthrough_switch_test.go
@@ -1312,6 +1364,12 @@ z-nile/tests/acceptance/f0661/work_test.go
 z-nile/tests/acceptance/f0663/finish_status_test.go
 z-nile/tests/acceptance/f0690/distributed_test.go
 z-nile/tests/acceptance/f0703/tributary-tiers.test.mjs
+z-nile/tests/acceptance/f0706/audit_outcomes_test.go
+z-nile/tests/acceptance/f0706/metrics_outcomes_test.go
+z-nile/tests/acceptance/f0706/outcome_cmd_test.go
+z-nile/tests/acceptance/f0706/outcomefacts_test.go
+z-nile/tests/acceptance/f0706/outcomes_test.go
+z-nile/tests/acceptance/f0706/watch_outcomes_test.go
 z-nile/tests/acceptance/f0709/batch_test.go
 z-nile/tests/acceptance/f0712/api_test.go
 z-nile/tests/acceptance/f0712/godview-elk.test.mjs
@@ -1327,6 +1385,8 @@ z-nile/tests/acceptance/f0742/ac3_thinking_sanitize_test.go
 z-nile/tests/acceptance/f0742/ac4_refusal_classification_test.go
 z-nile/tests/acceptance/f0742/ac5_schema_failure_retry_test.go
 z-nile/tests/acceptance/f0742/ac6_dispatch_no_refusal_fallback_test.go
+z-nile/tests/acceptance/f0743/harness_test.go
+z-nile/tests/acceptance/f0744/decisions_test.go
 z-nile/tests/fixtures/graph/A/Impl.luau
 z-nile/tests/fixtures/graph/A/init.luau
 z-nile/tests/fixtures/graph/B/init.luau
