@@ -1,0 +1,19 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 04:54	2 runs	0	0	other			4.803	0.227			tokens,ai
+2026-12-25 04:54	f0725: implement dream artifacts and costs (blocked on sequestered AC4 fixture)	949	22	build							tokens,wall,cpu,ai
+2026-12-25 05:05	R0479: merge origin/main (fixed f0725 AC4 fixture)	452	0	build							tokens,wall,cpu,ai
+2026-12-25 05:06	f0725: remove probe files, record decisions and verification log	0	93	build							tokens,wall,cpu,ai
+2026-12-25 05:08	static	0	0	test			105.521	29.835		105.521	tokens,ai
+2026-12-25 05:09	1 spec	0	0	test			35.675	4.908		35.675	tokens,ai
+2026-12-25 05:10	1 spec	0	0	test			39.354	5.784		39.354	tokens,ai
+2026-12-25 05:10	1 spec	0	0	test			8.018	1.658		8.018	tokens,ai
+2026-12-25 05:11	static	0	0	test			3.342	8.602		3.342	tokens,ai
+2026-12-25 05:11	static	0	0	test			3.440	8.994		3.440	tokens,ai
+2026-12-25 05:19	static	0	0	test			417.156	15.152		417.156	tokens,ai
+2026-12-25 05:23	static	0	0	test			244.760	12.546		244.760	tokens,ai
+2026-12-25 05:27	static	0	0	test			203.395	10.365		203.395	tokens,ai
+2026-12-25 05:28	1 spec	0	0	test			43.304	6.180		43.304	tokens,ai
+2026-12-25 05:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 05:31	R0479: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 05:35	affected	0	0	test			153.852	15.856		153.852	tokens,ai
+2026-12-25 05:36	R0479: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
