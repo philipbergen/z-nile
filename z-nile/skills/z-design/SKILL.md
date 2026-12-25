@@ -29,6 +29,8 @@ Any new dependency edge goes in the project's architecture map (`pickman/archite
 
 **Taste** (f0531). Read the repository's `taste.md` (at the checkout's top: the owner's enduring Always and Never rules, loved and hated examples and The bar) before drafting, and name it in the brief of every subagent of this design (the designer of step 3, the reviewer of step 5). Follow every line of it that bears on the issue. A design that must go against a line quotes that line where it decides: in guess mode in a guess (`./zn guess <id> --step design`, its Why quoting the line), otherwise in a question to the owner. A design never edits `taste.md`: only the owner moves a candidate into it, by hand (z-nile/README.md, Owner taste).
 
+**Mockups** (f0423). Any ticket that changes what a person sees gets a self-contained clickable HTML mockup at `<issue-dir>/mockup/index.html` with made-up data before it is built, using the `philip-bergen.com` palette/fonts (`z-nile/app/index.html` tokens) and zero purple. A ticket with nothing visible needs none.
+
 ## 3. Design each issue in detail
 In an interactive session, before drafting run `./zn model design --for <id>` and write the design with a subagent on the model that line names (AGENTS.md, Subagents: on exit 1 print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it, on exit 2 show the error); a dispatched run is already on it. First read the checklist for the issue's type, `checklists/<feature|defect|chore>.md` beside this skill (`z-nile/skills/z-design/checklists/`), and answer every item of it in the Design. Then fill every section of the issue template (an easy ticket fills the Short note and its acceptance line instead: **The easy path**, in Risk below). Requirements:
 - **Design**: concrete paths, public types and function signatures, the pure/adapter split, and server authority. Scalability, Maintainability and Usability are answered specifically (see the design checklist of the project's architecture rules: `pickman-arch` for pickman, `zz-arch` for the tooling), not with platitudes.
@@ -117,7 +119,7 @@ A passing design review is required only for a `risk: risky` ticket (c0458). A `
 
 ## Guess mode
 A `draft` from `./zn work next`, or the user's say-so, turns guess mode on (z-work skill, Guess mode). Not under `./zn dispatch`.
-- Every question this skill tells you to ask the user becomes `./zn guess <id> --step design` plus a **Guess (prep) G<n>** mark in the document, at the sentence it decides.
+- Every question this skill tells you to ask the user becomes `./zn guess <id> --step design` plus a **Guess (prep) G<n>** mark in the document, at the sentence it decides. Search `./zn lessons --tag ruled <words>` before recording a guess, cite any matching lesson in `--why`, and record unproven assumptions as `--open "assumed: ..."`.
 - An open-list bullet (step 5.4) gets a `Guessed (agent, YYYY-MM-DD): G<n>` line. Step 5.4's "do not guess a ruling" keeps its meaning outside guess mode.
 - Step 5.5: do not stop for `./zn approve`. The person reads `./zn guesses <id>` and approves before the work lands.
 - Step 6: merge your own green prep pull request. The user started the worker, as they do the dispatcher.

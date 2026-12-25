@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/lessons"
 	"znile/internal/cmd/livefacts"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
@@ -469,12 +470,15 @@ func (u *unitLayers) layerOf(id string) string {
 // gatherer reads one scope of the checkout.
 type gatherer struct {
 	*reader
-	tracker   *store.Tracker
-	spend     SpendTotalsReader
-	anyPlace  bool // do not refuse a checkout whose copy is not the one an approval records
-	templates map[string]bool
-	units     map[string]*unitLayers
-	out       gathered
+	tracker      *store.Tracker
+	spend        SpendTotalsReader
+	anyPlace     bool // do not refuse a checkout whose copy is not the one an approval records
+	templates    map[string]bool
+	units        map[string]*unitLayers
+	ruledLoaded  bool
+	ruledAll     []lessons.Lesson
+	ruledSources map[string][]string
+	out          gathered
 }
 
 func newGatherer(ctx context.Context, env guardutil.Env, spend SpendTotalsReader) (*gatherer, error) {
@@ -586,20 +590,57 @@ func (g *gatherer) loadUnit(t ticket) error {
 	return nil
 }
 
-// pick returns the open tickets of scope: a raft and what it waits on, one ticket, or the project at root ("" for every project).
+// pick returns the open tickets of scope: a raft and what it waits on, one ticket, a tributary and what it waits on, or the project at root ("" for every project).
 func pick(scope, root string, list []ticket) ([]ticket, error) {
-	var in func(ticket) bool
-	none := ""
+	scopeKind := "project"
 	switch {
 	case store.IsRaftID(scope):
+		scopeKind = "raft"
+	case store.IsIssueID(scope):
+		scopeKind = "issue"
+	case scope != "":
+		scopeKind = "tributary"
+	}
+	return pickScoped(scope, scopeKind, root, list, nil)
+}
+
+func pickScoped(scope, scopeKind, root string, list []ticket, raftTributary map[string]string) ([]ticket, error) {
+	var in func(ticket) bool
+	none := ""
+	switch scopeKind {
+	case "raft":
 		units := closure(scope, list)
 		in = func(t ticket) bool { return units[t.unit] }
 		if !slices.ContainsFunc(list, func(t ticket) bool { return t.unit == scope }) {
 			return nil, stateutil.CLIFailf("approve %s: no open ticket belongs to %s in this checkout", scope, scope)
 		}
-	case scope != "":
+	case "issue":
 		in = func(t ticket) bool { return t.item.ID == scope }
 		none = fmt.Sprintf("approve --walk %s: %s is not an open ticket in this checkout", scope, scope)
+	case "tributary":
+		units := make(map[string]bool)
+		for _, t := range list {
+			if root != "" && t.item.Root != root {
+				continue
+			}
+			var match bool
+			if t.unit == t.item.ID {
+				match = query.TributaryNameOf(t.front["tributary"], false) == scope
+			} else {
+				themes := query.TributaryThemesOf(raftTributary[t.unit], []string{t.front["tributary"]})
+				if len(themes) == 1 && themes[0] == "" {
+					match = query.TributaryNameOf("", false) == scope
+				} else {
+					match = slices.Contains(themes, scope)
+				}
+			}
+			if match {
+				for u := range closure(t.unit, list) {
+					units[u] = true
+				}
+			}
+		}
+		in = func(t ticket) bool { return units[t.unit] }
 	default:
 		in = func(t ticket) bool { return root == "" || t.item.Root == root }
 	}
@@ -726,11 +767,28 @@ func (g *gatherer) addOriginActiveTickets(list []ticket, scope, root string) ([]
 
 // gather reads what waits in scope; root is the project an empty scope means, "" for every project.
 func (g *gatherer) gather(scope, root string) (*gathered, error) {
+	scopeKind := "project"
+	switch {
+	case store.IsRaftID(scope):
+		scopeKind = "raft"
+	case store.IsIssueID(scope):
+		scopeKind = "issue"
+	case scope != "":
+		scopeKind = "tributary"
+	}
+	return g.gatherScoped(scope, scopeKind, root)
+}
+
+func (g *gatherer) gatherScoped(scope, scopeKind, root string) (*gathered, error) {
 	list, err := universe(g.env.RepoRoot, g.tracker)
 	if err != nil {
 		return nil, err
 	}
-	if list, err = g.addOriginActiveTickets(list, scope, root); err != nil {
+	originScope := scope
+	if scopeKind == "tributary" {
+		originScope = ""
+	}
+	if list, err = g.addOriginActiveTickets(list, originScope, root); err != nil {
 		return nil, err
 	}
 	readyRecs := guardutil.ReadyRecordsAll(g.ctx, g.env.RepoRoot, g.env.Environ)
@@ -745,7 +803,25 @@ func (g *gatherer) gather(scope, root string) (*gathered, error) {
 	if herr != nil {
 		return nil, herr
 	}
-	picked, err := pick(scope, root, list)
+	var raftTributary map[string]string
+	if scopeKind == "tributary" {
+		raftTributary = make(map[string]string)
+		for _, t := range list {
+			if t.unit == t.item.ID {
+				continue
+			}
+			if _, seen := raftTributary[t.unit]; seen {
+				continue
+			}
+			if err := g.loadUnit(t); err != nil {
+				return nil, err
+			}
+			if u := g.units[t.unit]; u != nil {
+				raftTributary[t.unit] = u.front["tributary"]
+			}
+		}
+	}
+	picked, err := pickScoped(scope, scopeKind, root, list, raftTributary)
 	if err != nil {
 		return nil, err
 	}
@@ -909,9 +985,30 @@ func (g *gatherer) add(t ticket, s *standing) error {
 		Project: projectName(g.tracker.Registry, t.item.Root), Hash: hash, ID: id, Title: entry.Title, Unit: t.unit, UnitTitle: entry.Title,
 		State: s.verdict.State, Why: s.verdict.Why, Place: s.place, Sections: livefacts.Sections(doc, g.templates),
 	}
+	var openQuery []string
 	for _, w := range guesses {
 		entry.Guesses = append(entry.Guesses, fmt.Sprintf("%s (%s, %s): %s Chose: %s Why: %s", w.ID, w.Step, w.When, w.Open, w.Chose, w.Why))
 		fact.Guesses = append(fact.Guesses, livefacts.GuessFact{ID: w.ID, Step: w.Step, When: w.When, Open: w.Open, Chose: w.Chose, Why: w.Why})
+		openQuery = append(openQuery, w.Open)
+	}
+	if len(openQuery) > 0 {
+		if !g.ruledLoaded {
+			g.ruledLoaded = true
+			if all, sources, merr := lessons.LoadRuled(g.env.RepoRoot); merr == nil {
+				g.ruledAll = all
+				g.ruledSources = sources
+			}
+		}
+		for _, l := range lessons.MatchRuled(g.ruledAll, g.ruledSources, strings.Join(openQuery, " "), 3) {
+			label := l.Check
+			if label == "" {
+				label = l.Title
+			}
+			entry.RuledLessons = append(entry.RuledLessons, fmt.Sprintf("%s: %s", l.ID, label))
+		}
+	}
+	if _, ok, _ := g.read(s, t.item.Dir+"/mockup/index.html"); ok {
+		entry.Mockup = t.item.Dir + "/mockup/index.html"
 	}
 	for _, line := range strings.Split(doc, "\n") {
 		if len(entry.Places) < markCount && strings.Contains(line, "Guess (prep)") {

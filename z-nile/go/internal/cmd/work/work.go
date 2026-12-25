@@ -70,6 +70,7 @@ type RaftFact struct {
 	OnLanded          bool     // that raft is done
 	Optimistic        bool     // readied with Stack: optimistic
 	StackHold         string   // non-empty formatted hold when held in the inbox
+	GuessUnapproved   []string // "<id> (<why>)" per built member with unapproved guesses, read before final review
 	Unapproved        []string // "<id> (<why>)" per member whose approval does not hold, read once the final review is approved
 	Outside           []string // depends_on ids of its members that are not members
 	CodeMax           int      // the most rounds its level allows, 0 when not known
@@ -608,6 +609,9 @@ func forBuiltRaft(r RaftFact) Decision {
 	}
 	if !r.Trace {
 		return of(r, "trace", fmt.Sprintf("Append and commit the final Verification log entries (zz-execute Phase 5 step 1), then run ./zn trace %[1]s and commit that skeleton as %[2]s in %[1]s's folder, then ask again.", r.ID, traceFile), "", nil)
+	}
+	if len(r.GuessUnapproved) > 0 {
+		return of(r, "wait", fmt.Sprintf("%[1]s waits for approval before final review: %[2]s; walk them with ./zn approve %[1]s.", r.ID, strings.Join(r.GuessUnapproved, ", ")), "", nil)
 	}
 	brief := dispatch.FinalBrief(r.ID) + lapsed(r)
 	review, refute := roundFile("final-review", r.FinalRound), roundFile("final-refute", r.FinalRound)

@@ -1,0 +1,31 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 01:01	f0423: implement approval session; handoff blocked on sequestered checks	662	49	build							tokens,wall,cpu,ai
+2026-12-25 04:09	static	0	0	test			130.174	28.780		130.174	tokens,ai
+2026-12-25 04:09	f0423: update live-cli.watch.txt and approve usage goldens	5	4	build							tokens,wall,cpu,ai
+2026-12-25 04:11	static	0	0	test			90.176	11.713		90.176	tokens,ai
+2026-12-25 04:11	1 spec	0	0	test			4.407	3.229		4.407	tokens,ai
+2026-12-25 04:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 04:12	R0471: final verification log and decisions	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 04:12	R0471: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 04:16	affected	0	0	test			114.014	20.501		114.014	tokens,ai
+2026-12-25 04:19	R0471: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 04:21	R0471: address final-review-001 F1-F5	381	144	code-review							tokens,wall,cpu,ai
+2026-12-25 04:22	R0471: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 04:27	static	0	0	test			188.407	15.897		188.407	tokens,ai
+2026-12-25 04:27	1 spec	0	0	test			13.360	5.026		13.360	tokens,ai
+2026-12-25 04:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 04:28	R0471: update trace-001.md for round 2	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 04:32	affected	0	0	test			183.838	16.671		183.838	tokens,ai
+2026-12-25 04:35	R0471: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 04:36	R0471: fix same-target --into overwrite (final-review-002 F1)	35	6	code-review							tokens,wall,cpu,ai
+2026-12-25 04:36	R0471: final-refute-002 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 04:41	static	0	0	test			201.270	14.878		201.270	tokens,ai
+2026-12-25 04:42	static	0	0	test			79.917	10.189		79.917	tokens,ai
+2026-12-25 04:42	1 spec	0	0	test			3.258	2.438		3.258	tokens,ai
+2026-12-25 04:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 04:43	R0471: update trace-001.md and record settled review guess G1	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 04:44	R0471: update trace-002.md to finish commit 0d1ca58ef	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 04:46	R0471: update trace commit after restack (a6f2ad194)	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 04:47	affected	0	0	test			6.039	11.739		6.039	tokens,ai
+2026-12-25 04:50	affected	0	0	test			139.360	23.838		139.360	tokens,ai
+2026-12-25 04:52	affected	0	0	test			86.725	18.916		86.725	tokens,ai

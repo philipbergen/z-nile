@@ -426,7 +426,7 @@ func TestReworkEnvGuards(t *testing.T) {
 	f4 := newFake(t, true)
 	f4.d.cwd = nil
 	f4.d.stdinIsTTY = func() bool { return false }
-	if code := run([]string{"rework", "c0010", "--lessons"}, f4.d); code != 1 || len(f4.execs) != 0 || !strings.Contains(f4.errOut.String(), "--lessons is not built yet") {
+	if code := run([]string{"rework", "c0010", "--lessons"}, f4.d); code != 0 || len(f4.execs) != 0 || strings.Contains(f4.errOut.String(), "without a terminal") {
 		t.Fatalf("--lessons exit %d execs %d err %q", code, len(f4.execs), f4.errOut.String())
 	}
 	f5 := newFake(t, true)

@@ -413,6 +413,7 @@ z-nile/go/internal/cmd/replacefile/replacefile_test.go
 z-nile/go/internal/cmd/restack/plan.go
 z-nile/go/internal/cmd/restack/restack.go
 z-nile/go/internal/cmd/restack/restack_test.go
+z-nile/go/internal/cmd/rework/lessons.go
 z-nile/go/internal/cmd/rework/owner_test.go
 z-nile/go/internal/cmd/rework/rework.go
 z-nile/go/internal/cmd/rework/rework_count_test.go

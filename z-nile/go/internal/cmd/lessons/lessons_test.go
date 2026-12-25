@@ -203,3 +203,58 @@ func TestQuestionsEscapeHarvest(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchRuledAndRuledStaging(t *testing.T) {
+	t.Parallel()
+	all := []Lesson{
+		{ID: "z-design/a-low", Skill: "z-design", When: "design", Tags: []string{"ruled"}, Title: "Retry timing", Check: "Check retry?"},
+		{ID: "z-design/b-high-overlap", Skill: "z-design", When: "design", Tags: []string{"ruled"}, Title: "Retry backoff queue", Check: "Check retry backoff queue?"},
+		{ID: "z-design/c-tie-more-srcs", Skill: "z-design", When: "design", Tags: []string{"ruled"}, Title: "Retry backoff", Check: "Check retry backoff?"},
+		{ID: "z-design/d-tie-fewer-srcs", Skill: "z-design", When: "design", Tags: []string{"ruled"}, Title: "Retry backoff", Check: "Check retry backoff?"},
+		{ID: "z-design/e-not-ruled", Skill: "z-design", When: "design", Tags: []string{"design"}, Title: "Retry backoff queue", Check: "Check?"},
+	}
+	sources := map[string][]string{
+		"z-design/a-low":            {"f0001"},
+		"z-design/b-high-overlap":   {"f0001"},
+		"z-design/c-tie-more-srcs":  {"f0001", "f0002"},
+		"z-design/d-tie-fewer-srcs": {"f0001"},
+		"z-design/e-not-ruled":      {"f0001", "f0002", "f0003"},
+	}
+	// Stop-words ("the", "and", "for") ignored; top 3 returned by overlap desc, then source count desc, then ID.
+	hits := MatchRuled(all, sources, "the retry and backoff for queue", 3)
+	if len(hits) != 3 {
+		t.Fatalf("want 3 hits (capped), got %d: %+v", len(hits), hits)
+	}
+	want := []string{"z-design/b-high-overlap", "z-design/c-tie-more-srcs", "z-design/d-tie-fewer-srcs"}
+	for i, w := range want {
+		if hits[i].ID != w {
+			t.Errorf("hits[%d] = %q, want %q", i, hits[i].ID, w)
+		}
+	}
+
+	// Check exempts 1-source ruled lessons from 2-item staging, but still rejects 1-source untagged lessons.
+	tree := Tree{
+		Skills: map[string]bool{"z-design": true},
+		Found:  map[string]bool{"f0010": true},
+		Lessons: map[string]string{
+			"z-design/ruled-one":    "---\ntitle: Ruled one\nwhen: design\ntags: [guess, ruled]\ncheck: Did you check?\n---\n\nBody.\n",
+			"z-design/untagged-one": "---\ntitle: Untagged one\nwhen: design\ntags: [design]\ncheck: Did you check?\n---\n\nBody.\n",
+		},
+		Items: []Item{
+			{
+				ID:         "f0010",
+				Reviews:    map[string]string{},
+				HasHarvest: true,
+				Harvest: "- note rework W1 none overruled by the owner (erred z-design): z-design/ruled-one\n" +
+					"- note ordinary (erred z-design): z-design/untagged-one\n",
+			},
+		},
+	}
+	probs := strings.Join(Check(tree), "\n")
+	if strings.Contains(probs, "z-design/ruled-one") {
+		t.Fatalf("ruled 1-source lesson should pass Check, got:\n%s", probs)
+	}
+	if !strings.Contains(probs, "z-design/untagged-one: staging:") {
+		t.Fatalf("untagged 1-source lesson should fail staging, got:\n%s", probs)
+	}
+}

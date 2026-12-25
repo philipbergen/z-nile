@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/livefacts"
+	"znile/internal/cmd/query"
 	"znile/internal/cmd/rework"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gitx"
@@ -27,9 +28,9 @@ import (
 )
 
 const (
-	usageHelp   = "usage: approve <issue-id>... [--check|--publish] | --wait --until <epoch> [--time <seconds>] <issue-id>... | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
-	usageForms  = "usage: approve [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
-	usageScope  = "usage: approve [<R-id>] [--walk <issue-id>] [--queue]"
+	usageHelp   = "usage: approve <issue-id>... [--check|--publish] | --wait --until <epoch> [--time <seconds>] <issue-id>... | [<R-id>|<tributary>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
+	usageForms  = "usage: approve [<R-id>|<tributary>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
+	usageScope  = "usage: approve [<R-id>|<tributary>] [--walk <issue-id>] [--queue]"
 	usageRuling = "usage: approve --ruling <run> <issue-id> approve | change --stage idea|design|code [--guess G<n>|none] --note <owner's words> [--lesson <rule> --ask <question?>] [--into <skill>/<slug>]"
 )
 
@@ -260,21 +261,41 @@ func (c *command) run(args []string) (int, error) {
 
 // walk queues what waits in a scope and, unless only the queue was asked for, starts the person's CLI on it and applies the rulings.
 func (c *command) walk(pos []string, opts map[string][]string) (int, error) {
-	scope, scopeArgs := "", ""
+	scope, scopeArgs, scopeKind := "", "", "project"
 	switch {
 	case has(opts, "--walk"):
 		scope = opts["--walk"][0]
 		if len(pos) > 0 || !store.IsIssueID(scope) {
 			return 0, stateutil.CLIFail("usage: approve --walk <issue-id> [--queue]")
 		}
-		scopeArgs = "--walk " + scope
+		scopeArgs, scopeKind = "--walk "+scope, "issue"
 	case len(pos) > 0:
 		scope, scopeArgs = pos[0], pos[0]
 		if store.IsIssueID(scope) {
 			return 0, stateutil.CLIFailf("approve: %s is a ticket: use ./zn approve --walk %s [--queue]", scope, scope)
 		}
-		if len(pos) > 1 || !store.IsRaftID(scope) {
-			return 0, stateutil.CLIFailf("approve: %s is not a raft or a ticket. Scopes are a raft id (R0050), --walk <issue-id> and none (the folder's project); tributaries come with the board's reader.", scope)
+		if len(pos) > 1 {
+			return 0, stateutil.CLIFailf("approve: %s is not a raft or a ticket. Scopes are a raft id (R0050), a tributary name, --walk <issue-id> and none (the folder's project).", scope)
+		}
+		if store.IsRaftID(scope) {
+			scopeKind = "raft"
+		} else {
+			reg, err := projects.Load(c.env.RepoRoot)
+			if err != nil {
+				return 0, err
+			}
+			root, err := c.projectRoot()
+			if err != nil {
+				return 0, err
+			}
+			tribs, err := query.ListTributaries(c.env.RepoRoot, reg, root)
+			if err != nil {
+				return 0, err
+			}
+			if !slices.Contains(tribs, scope) {
+				return 0, stateutil.CLIFailf("approve: unknown tributary %q. Valid tributaries: %s.", scope, strings.Join(tribs, ", "))
+			}
+			scopeKind = "tributary"
 		}
 	}
 	queueOnly := has(opts, "--queue")
@@ -287,7 +308,7 @@ func (c *command) walk(pos []string, opts map[string][]string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	run, g, err := c.writeRun(mainRoot, scope)
+	run, g, err := c.writeRunScoped(mainRoot, scope, scopeKind)
 	if err != nil {
 		return 0, err
 	}
@@ -358,6 +379,19 @@ func newRun(root, scope string, g *gathered) (string, error) {
 // writeRun gathers what waits in scope and writes its run and the facts the app shows; run is "" when nothing waits, and the facts are
 // written all the same, so that the view stops showing what no longer waits.
 func (c *command) writeRun(mainRoot, scope string) (run string, g *gathered, err error) {
+	scopeKind := "project"
+	switch {
+	case store.IsRaftID(scope):
+		scopeKind = "raft"
+	case store.IsIssueID(scope):
+		scopeKind = "issue"
+	case scope != "":
+		scopeKind = "tributary"
+	}
+	return c.writeRunScoped(mainRoot, scope, scopeKind)
+}
+
+func (c *command) writeRunScoped(mainRoot, scope, scopeKind string) (run string, g *gathered, err error) {
 	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
 		c.fetchMain()
 		_ = stateutil.NewBus(c.env).FetchRemoteChannels(c.ctx, statebus.ChannelStackHold)
@@ -366,7 +400,7 @@ func (c *command) writeRun(mainRoot, scope string) (run string, g *gathered, err
 		}
 	}
 	root := ""
-	if scope == "" {
+	if scopeKind == "project" || scopeKind == "tributary" {
 		if root, err = c.projectRoot(); err != nil {
 			return "", nil, err
 		}
@@ -375,7 +409,7 @@ func (c *command) writeRun(mainRoot, scope string) (run string, g *gathered, err
 	if err != nil {
 		return "", nil, err
 	}
-	if g, err = from.gather(scope, root); err != nil {
+	if g, err = from.gatherScoped(scope, scopeKind, root); err != nil {
 		return "", nil, err
 	}
 	if g.waits > 0 {

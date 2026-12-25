@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="3552806af761eca6100d36a0fd9f8dbac12b728c29910af79b0081115388947c">
+<title>f0423: Approval session</title>
+<style>
+  :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0423: Approval session</h1>
+  <p>Complete the approval walkthrough loop in Go: tributary scope for <code>./zn approve &lt;tributary&gt;</code>, <code>./zn rework &lt;id&gt; --lessons</code> + ruled-lesson staging and hints, pre-final-review wait for unapproved guesses, and clickable HTML mockup workflow.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Builds the four remaining pieces of the approval-session workflow on top of <code>f0465</code>, <code>f0512</code>, and <code>f0714</code>: (1) scoping <code>./zn approve</code> to a named tributary (including <code>unsorted</code>), (2) turning rejected-guess rework entries into <code>ruled</code> lessons via <code>./zn rework &lt;id&gt; --lessons</code> and surfacing matching ruled lessons in <code>./zn guess</code> and <code>brief.md</code>, (3) pausing built rafts before <code>final-review</code> when a member carries unapproved guesses, and (4) wiring clickable <code>mockup/index.html</code> pages into <code>brief.md</code> and skill workflows.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 155">
+    <rect x="30" y="40" width="180" height="70" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="120" y="70" text-anchor="middle" font-size="12" fill="#1f2328">approve / rework / work</text>
+    <text x="120" y="90" text-anchor="middle" font-size="11" fill="#57606a">raft/ticket scope only</text>
+    <line x1="210" y1="75" x2="275" y2="75" stroke="#57606a" stroke-width="2"/>
+    <rect x="275" y="40" width="335" height="70" rx="8" fill="#fbe9e7" stroke="#cf222e"/>
+    <text x="442" y="68" text-anchor="middle" font-size="12" fill="#cf222e">No tributary scope, no --lessons, no mockup link</text>
+    <text x="442" y="90" text-anchor="middle" font-size="11" fill="#cf222e">unapproved guesses enter final-review unpaused</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li>Tributary scope, ruled hints &amp; mockup brief: <code>z-nile/go/internal/cmd/approve/walk.go</code>, <code>z-nile/go/internal/cmd/approve/gather.go</code>, <code>z-nile/go/internal/cmd/approve/run.go</code>, and <code>z-nile/go/internal/cmd/approve/approve_test.go</code>.</li>
+    <li>Owner-lesson loop: <code>z-nile/go/internal/cmd/rework/rework.go</code>, <code>z-nile/go/internal/cmd/rework/lessons.go</code>, <code>z-nile/go/internal/cmd/rework/rework_test.go</code>, <code>z-nile/go/cmd/zn/main_test.go</code>, <code>z-nile/go/internal/cmd/lessons/lessons.go</code>, <code>z-nile/go/internal/cmd/lessons/lessons_test.go</code>, <code>z-nile/go/internal/cmd/done/done.go</code>, and <code>z-nile/go/internal/cmd/guess/guess.go</code>.</li>
+    <li>Pre-final-review guess gate: <code>z-nile/go/internal/cmd/work/work.go</code> and <code>z-nile/go/internal/cmd/work/workread.go</code>.</li>
+    <li>Skill &amp; mockup guidance: <code>z-nile/skills/z-design/SKILL.md</code>, <code>z-nile/skills/z-work/SKILL.md</code>, <code>z-nile/skills/zz-execute/SKILL.md</code>, <code>z-nile/skills/zz-review/SKILL.md</code>, <code>z-nile/skills/z-approve/SKILL.md</code>, and <code>z-nile/skills/zz-rules/SKILL.md</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="35" width="175" height="80" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="107" y="65" text-anchor="middle" font-size="12" fill="#1a7f37">./zn approve &lt;trib&gt;</text>
+    <text x="107" y="88" text-anchor="middle" font-size="11" fill="#1f2328">+ mockup &amp; ruled hints</text>
+    <line x1="195" y1="75" x2="245" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="245" y="35" width="180" height="80" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="335" y="65" text-anchor="middle" font-size="12" fill="#1a7f37">./zn rework --lessons</text>
+    <text x="335" y="88" text-anchor="middle" font-size="11" fill="#1f2328">ruled staging + done gate</text>
+    <line x1="425" y1="75" x2="465" y2="75" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="465" y="35" width="155" height="80" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="542" y="65" text-anchor="middle" font-size="12" fill="#1a7f37">work next wait</text>
+    <text x="542" y="88" text-anchor="middle" font-size="11" fill="#1f2328">before final-review</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1 (Owner 2026-12-21 Q2A): Pause before final review only for unapproved guesses</h3>
+    <ul class="pros">
+      <li>Preserves <code>f0714</code>'s single pre-land pause for zero-guess <code>post-code</code> rafts while keeping unapproved guesses out of final review.</li>
+    </ul>
+    <ul class="cons">
+      <li>Rafts that record build guesses pause once before final review and again only if rework occurs.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2 (Build guess G1): Settled <code>final-review-002</code> at round 2/2 cap after fixing F1</h3>
+    <ul class="pros">
+      <li>Fixed <code>plannedIdx</code> chaining in <code>rework/lessons.go</code> when two rework entries target the same <code>--into</code> lesson, covered by new unit test <code>c0024</code> and full Go test suite.</li>
+    </ul>
+    <ul class="cons">
+      <li>Fix landed at the normal-risk 2-round cap without a round 3 review; recorded transparently as build guess <code>G1</code> for owner sign-off.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
