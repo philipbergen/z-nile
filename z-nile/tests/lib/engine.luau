@@ -33,9 +33,15 @@ engine.PATHSPECS = {
 	-- c0455: the real ledger and legacy list name the real lessons; a fixture seeds its own
 	":(exclude)z-nile/skills/graduated.tsv",
 	":(exclude)z-nile/skills/legacy-lessons.txt",
+	-- c0166: the real area table maps the real lessons; a fixture seeds its own
+	":(exclude)z-nile/lesson-areas.md",
 }
 -- c0455: the files of z-nile/skills that name the real lessons, which a fixture never copies unless its seed has them
-engine.LESSON_STATE = { "z-nile/skills/graduated.tsv", "z-nile/skills/legacy-lessons.txt" }
+engine.LESSON_STATE = {
+	"z-nile/skills/graduated.tsv",
+	"z-nile/skills/legacy-lessons.txt",
+	"z-nile/lesson-areas.md",
+}
 -- The layout tracker fixtures run under: the repository's own since c0489: pickman's items in .trackers/pickman (its
 -- home pickman/), z-nile's in .trackers/z-nile (its home z-nile/), and tracker/, pickman/.tracker, z-nile/.tracker retired.
 engine.REGISTRY = table.concat({

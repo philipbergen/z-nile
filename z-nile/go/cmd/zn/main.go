@@ -190,8 +190,8 @@ const usage = `usage: ./zn <command> ...
   board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)
                                                 and open it in the browser; -O only writes it
   budget [<tributary>]                          report per-tributary period, spend, envelope, hard cap, and review state (read-only)
-  lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]
-                                                list skill lessons; also --tags, --check, --graduate, --check-review <path>, --uncovered <id>... and --unattributed <id>...
+  lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--for <id> | --diff | --paths <p>...] [--mode design|raft|final] [--full] [<word>...]
+                                                list skill lessons; also --tags, --check, --graduate, --stale, --rounds <id>, --check-review <path>, --uncovered <id>... and --unattributed <id>...
   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
                                                 <project>/skills) and write .agents/skills.json; --check writes nothing and exits 1 on a problem
   doctor [--parity] [--models]                  fast read-only host and repository parity check (--parity: repo parity only; --models: live CLI model catalog preflight)

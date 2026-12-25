@@ -1,0 +1,9 @@
+z-nile/check.sh
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/wave_a3.go
+z-nile/go/internal/cmd/metrics/lessons_sections.go
+z-nile/go/internal/cmd/metrics/lessons_sections_test.go
+z-nile/go/internal/cmd/metrics/sections.go
+z-nile/go/internal/lessonareas/lessonareas.go
+z-nile/go/internal/lessonareas/lessonareas_test.go
+z-nile/tests/lib/engine.luau

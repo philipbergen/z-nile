@@ -1,0 +1,21 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 07:45	affected	0	0	test			357.860	37.438		357.860	tokens,ai
+2026-12-25 07:35	2 runs	0	0	other			0.231	0.095			tokens,ai
+2026-12-25 07:46	c0166: implement relevant review lessons, area table, stale and rounds checks	1840	25	build							tokens,wall,cpu,ai
+2026-12-25 07:48	static	0	0	test			82.770	10.738		82.770	tokens,ai
+2026-12-25 07:50	static	0	0	test			95.582	11.037		95.582	tokens,ai
+2026-12-25 07:50	1 spec	0	0	test			8.899	4.030		8.899	tokens,ai
+2026-12-25 07:33	3 runs	0	0	other			0.157	0.112			tokens,ai
+2026-12-25 07:50	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 07:55	affected	0	0	test			213.967	27.077		213.967	tokens,ai
+2026-12-25 07:59	R0485: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 08:03	c0166: address final-review-001 F1-F5	427	122	code-review							tokens,wall,cpu,ai
+2026-12-25 08:04	R0485: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 08:10	affected	0	0	test			114.634	24.375		114.634	tokens,ai
+2026-12-25 08:08	2 runs	0	0	other			75.629	3.405			tokens,ai
+2026-12-25 08:11	R0485: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 08:14	4 runs	0	0	other			78.295	9.332			tokens,ai
+2026-12-25 08:14	c0166: batch lesson recurrence git reads across lifecycle moves	201	48	code-review							tokens,wall,cpu,ai
+2026-12-25 08:16	static	0	0	test			87.390	13.053		87.390	tokens,ai
+2026-12-25 08:16	1 spec	0	0	test			5.329	4.001		5.329	tokens,ai
+2026-12-25 08:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
