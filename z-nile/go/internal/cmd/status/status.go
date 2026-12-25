@@ -32,6 +32,26 @@ import (
 
 var statusDocPathRe = regexp.MustCompile(`/([fdcR]\d{4})/([^/]+)$`)
 
+// checkRaftOrder validates a raft's Order & dependencies text and member depends_on graph before status prepared.
+func checkRaftOrder(local string, tracker *store.Tracker, raftItem store.Item) error {
+	rawDoc, rerr := os.ReadFile(filepath.Join(local, filepath.FromSlash(raftItem.Doc)))
+	if rerr != nil {
+		return rerr
+	}
+	orderSec := trackerfmt.OrderSection(string(rawDoc))
+	specs, _, serr := deliveryutil.MemberSpecs(local, tracker, raftItem)
+	if serr != nil {
+		return serr
+	}
+	if oerr := query.OrderProblem(raftItem.ID, orderSec, specs); oerr != nil {
+		return fmt.Errorf("%s's Order & dependencies: %s: %s", raftItem.ID, oerr.Error(), deliveryutil.OrderFix)
+	}
+	if _, cerr := query.OrderMembers(raftItem.ID, orderSec, specs); cerr != nil {
+		return fmt.Errorf("%s's Order & dependencies: %s: its members' depends_on must not form a cycle (z-design)", raftItem.ID, cerr.Error())
+	}
+	return nil
+}
+
 // Run executes `zn status [--fresh] [<id>] [<to>]` in env and returns the process exit code.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
@@ -637,6 +657,11 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				}
 				if len(probs) > 0 {
 					return nil, fmt.Errorf("%s: check.sh lint: %s", t, strings.Join(probs, "; "))
+				}
+				if t == id && store.IsRaftID(id) {
+					if oerr := checkRaftOrder(local, tracker, *localItem); oerr != nil {
+						return nil, oerr
+					}
 				}
 				unnamed, gperr := stateutil.GuessedGap(local, tracker, *localItem)
 				if gperr != nil {

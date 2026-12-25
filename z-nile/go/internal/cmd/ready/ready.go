@@ -1063,6 +1063,7 @@ func renderPrompt(e guardutil.Env, tracker *store.Tracker, raft store.Item) (str
 		"RAFT_CHECK":        raft.Dir + "/check.sh",
 		"THEME":             raftSection(raftDoc, "Theme"),
 		"ORDER":             raftSection(raftDoc, "Order & dependencies"),
+		"CROSS_RAFT":        raftSection(raftDoc, "Cross-raft waits"),
 		"INTERFACES":        raftSection(raftDoc, "Whole-raft design"),
 		"WORKSTREAMS":       planShown,
 		"PROJECT":           projLabel,

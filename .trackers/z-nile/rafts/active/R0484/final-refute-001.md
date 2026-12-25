@@ -1,0 +1,3 @@
+# Refute 001: R0484
+
+- F1: fixed de177bd1d: added parallel `TestGateRaftOrderValidation` in `z-nile/go/internal/cmd/stagegate/stagegate_test.go` driving `Gate.Raft()` across all five cases (non-member ID, repeated member via layer-branch spelling, dependent before in-raft `depends_on` read from `g.Merged`, unnamed `depends_on` cycle, and valid Order with `## Cross-raft waits`); consequences: test-only change in `t.TempDir()` fixtures, verified with `go test -count=1 -v -run TestGateRaftOrderValidation ./internal/cmd/stagegate` (5/5 PASS, 0.630s) and `go test -count=1 ./internal/modtest` (PASS, 0.532s).

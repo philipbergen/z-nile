@@ -15,3 +15,11 @@
 - Pros: Follows z-design's Go acceptance rule for z-nile redesigns, passes promote-check and check-design, and matches the live Go codebase.
 - Cons: Requires replacing the original Luau fixture setup with Go stdlib tests.
 - Ref: none
+
+## D3 | implementation | 2026-12-25 | Run checkRaftOrder before GuessedGap in status.go
+- Trigger: choice
+- Choice: Call checkRaftOrder(local, tracker, *localItem) when t == id && store.IsRaftID(id) right before stateutil.GuessedGap in status.go.
+- Alternatives: Call checkRaftOrder after SectionWritten(Theme, Order) at line 762.
+- Pros: Ensures Order refusals carry the '<R> Order & dependencies:' prefix and fix advice instead of GuessedGap's bare error, including when Theme is not yet filled.
+- Cons: Differs locally in call placement from the Implementation step summary.
+- Ref: none

@@ -58,6 +58,9 @@ This raft is the {{PROJECT}} project's.
 ### Order & dependencies
 {{ORDER}}
 
+### Cross-raft waits
+{{CROSS_RAFT}}
+
 ### Interfaces
 {{INTERFACES}}
 

@@ -110,10 +110,7 @@ func GuessedGap(dir string, tracker *store.Tracker, item store.Item) (string, er
 			deps, _ := fm.Get("depends_on")
 			om = append(om, query.OrderMember{ID: m.ID, DependsOn: frontmatter.IDList(deps)})
 		}
-		orderSec := guardutil.ExtractSection(string(rawDoc), "Order & dependencies")
-		if strings.HasPrefix(orderSec, "(no ## ") {
-			orderSec = ""
-		}
+		orderSec := trackerfmt.OrderSection(string(rawDoc))
 		ordered, oerr := query.OrderMembers(item.ID, orderSec, om)
 		if oerr != nil {
 			return "", EngineErr(oerr)

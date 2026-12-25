@@ -16,6 +16,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/optstack"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // MemberSpec describes one raft member's ID and depends_on list for layer ordering.
@@ -24,18 +25,18 @@ type MemberSpec struct {
 	DependsOn []string
 }
 
-func raftSection(text, heading string) string {
-	hay := "\n" + text
-	mark := "\n## " + heading
-	idx := strings.Index(hay, mark)
-	if idx < 0 {
-		return fmt.Sprintf("(no ## %s section)", heading)
+// OrderSection returns the trimmed body of the `## Order & dependencies` section of doc.
+func OrderSection(doc string) string {
+	return trackerfmt.OrderSection(doc)
+}
+
+// OrderProblem validates raftID's Order & dependencies text via query.OrderProblem.
+func OrderProblem(raftID, section string, members []MemberSpec) error {
+	qMembers := make([]query.OrderMember, len(members))
+	for i, m := range members {
+		qMembers[i] = query.OrderMember{ID: m.ID, DependsOn: m.DependsOn}
 	}
-	body := hay[idx+len(mark):]
-	if nxt := strings.Index(body, "\n## "); nxt >= 0 {
-		body = body[:nxt]
-	}
-	return strings.TrimSpace(body)
+	return query.OrderProblem(raftID, section, qMembers)
 }
 
 // Order computes raftID's layer ordering from its Order & dependencies section and member specs via query.OrderMembers.
@@ -71,7 +72,7 @@ func OrderedMembers(dir string, tracker *store.Tracker, raft *store.Item) ([]sto
 	if err != nil {
 		return nil, err
 	}
-	ids, err := Order(raft.ID, raftSection(string(raftRaw), "Order & dependencies"), specs)
+	ids, err := Order(raft.ID, trackerfmt.OrderSection(string(raftRaw)), specs)
 	if err != nil {
 		return nil, err
 	}

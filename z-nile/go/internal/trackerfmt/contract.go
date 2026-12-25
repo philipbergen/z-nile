@@ -521,35 +521,41 @@ func EvalApproval(approvalText string, hasApproval bool, parts map[string]string
 	return ApprovalVerdict{State: "changed", Changed: changed, Row: &last}
 }
 
-// OrderMembers validates a raft's Order section and orders all members matching stack.luau:order.
-func OrderMembers(raftID, orderSection string, members []OrderMember) ([]string, error) {
+// OrderSection returns the trimmed body of the `## Order & dependencies` section of doc (`""` when absent, preserving `### ` subheadings and stopping at the next `## `).
+func OrderSection(doc string) string {
+	return strings.TrimSpace(ContractSection(doc, "Order & dependencies"))
+}
+
+func orderInRaftDeps(set map[string]OrderMember, id string) []string {
+	m, ok := set[id]
+	if !ok {
+		return nil
+	}
+	out := make([]string, 0, len(m.DependsOn))
+	for _, dep := range m.DependsOn {
+		if _, exists := set[dep]; exists {
+			out = append(out, dep)
+		}
+	}
+	return out
+}
+
+// OrderProblem validates a raft's Order & dependencies text for non-member IDs, repeated IDs, and dependents listed before their in-raft depends_on.
+func OrderProblem(raftID, orderSection string, members []OrderMember) error {
 	set := make(map[string]OrderMember, len(members))
 	for _, m := range members {
 		set[m.ID] = m
-	}
-	inRaftDeps := func(id string) []string {
-		m, ok := set[id]
-		if !ok {
-			return nil
-		}
-		out := make([]string, 0, len(m.DependsOn))
-		for _, dep := range m.DependsOn {
-			if _, exists := set[dep]; exists {
-				out = append(out, dep)
-			}
-		}
-		return out
 	}
 
 	named := orderIssueIDRe.FindAllString(orderSection, -1)
 	seen := make(map[string]bool, len(named))
 	for _, id := range named {
 		if seen[id] {
-			return nil, fmt.Errorf("%s is listed twice in %s's Order", id, raftID)
+			return fmt.Errorf("%s is listed twice in %s's Order", id, raftID)
 		}
 		seen[id] = true
 		if _, ok := set[id]; !ok {
-			return nil, fmt.Errorf("%s is in %s's Order and is not a member", id, raftID)
+			return fmt.Errorf("%s is in %s's Order and is not a member", id, raftID)
 		}
 	}
 	index := make(map[string]int, len(named))
@@ -557,16 +563,30 @@ func OrderMembers(raftID, orderSection string, members []OrderMember) ([]string,
 		index[id] = i + 1
 	}
 	for _, id := range named {
-		for _, dep := range inRaftDeps(id) {
+		for _, dep := range orderInRaftDeps(set, id) {
 			at := index[dep]
 			if at == 0 || at > index[id] {
-				return nil, fmt.Errorf("%s is listed before %s, which it depends on", id, dep)
+				return fmt.Errorf("%s is listed before %s, which it depends on", id, dep)
 			}
 		}
 	}
+	return nil
+}
 
+// OrderMembers validates a raft's Order section and orders all members matching stack.luau:order.
+func OrderMembers(raftID, orderSection string, members []OrderMember) ([]string, error) {
+	if err := OrderProblem(raftID, orderSection, members); err != nil {
+		return nil, err
+	}
+	set := make(map[string]OrderMember, len(members))
+	for _, m := range members {
+		set[m.ID] = m
+	}
+	named := orderIssueIDRe.FindAllString(orderSection, -1)
+	seen := make(map[string]bool, len(named))
 	placed := make(map[string]bool, len(members))
 	for _, id := range named {
+		seen[id] = true
 		placed[id] = true
 	}
 	left := make([]string, 0, len(members))
@@ -581,7 +601,7 @@ func OrderMembers(raftID, orderSection string, members []OrderMember) ([]string,
 		ready := make([]string, 0, len(left))
 		for _, id := range left {
 			ok := true
-			for _, dep := range inRaftDeps(id) {
+			for _, dep := range orderInRaftDeps(set, id) {
 				if !placed[dep] {
 					ok = false
 					break

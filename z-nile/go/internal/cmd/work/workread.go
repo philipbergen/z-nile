@@ -691,7 +691,7 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 		specs = append(specs, query.OrderMember{ID: member, DependsOn: frontmatter.IDList(cli.LenientFront(docs[member])["depends_on"])})
 	}
 	fact.Issues = listed
-	if ordered, err := query.OrderMembers(id, guardutil.ExtractSection(text, "Order & dependencies"), specs); err == nil && len(ordered) > 0 {
+	if ordered, err := query.OrderMembers(id, trackerfmt.OrderSection(text), specs); err == nil && len(ordered) > 0 {
 		fact.Issues = ordered
 	}
 	var layers []guardutil.ModelsLayer
