@@ -1,6 +1,6 @@
 # Trace: R0484
 
-Commit: 9a9885ec8adcdef77343692d416992f7348cd893
+Commit: 7d87c36b4ad828b6699ac00984976b21b54e43d4
 
 ## Claims
 
@@ -27,6 +27,7 @@ Commit: 9a9885ec8adcdef77343692d416992f7348cd893
 | z-nile/go/internal/cmd/ready/ready.go | d0295:P1, d0295:AC2, d0295:AC3, d0295:AC5, d0295:AC6 |
 | z-nile/go/internal/cmd/stack/stack.go | d0295:P1, d0295:AC1, d0295:AC5, d0295:AC6 |
 | z-nile/go/internal/cmd/stagegate/stagegate.go | d0295:P1, d0295:AC1, d0295:AC5 |
+| z-nile/go/internal/cmd/stagegate/stagegate_test.go | d0295:AC1, d0295:AC5 |
 | z-nile/go/internal/cmd/stateutil/idea.go | d0295:P1, d0295:AC1, d0295:AC5 |
 | z-nile/go/internal/cmd/status/status.go | d0295:P1, d0295:AC1, d0295:AC5, d0295:AC6 |
 | z-nile/go/internal/cmd/work/workread.go | d0295:P1, d0295:AC2, d0295:AC5 |
