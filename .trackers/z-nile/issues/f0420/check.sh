@@ -47,7 +47,9 @@ gotest() {
   log="$tmp/test.log"
   (source "$FENCE" && cd "$PWD/go" && GOCACHE="$cache" TMPDIR="$tmp" GOTOOLCHAIN=local GOTELEMETRY=off GOFLAGS=-buildvcs=false F0420_ZN="$ZN_BIN" F0420_ZNLIVE="$ZNLIVE_BIN" pickman_signal_jail -- go test -count=1 -v -timeout 120s -run "$want" "$A/delta_test.go" "$A/workers_live_test.go") >"$log" 2>&1
   rc=$?
-  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${want#^}" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
+  local name=${want#^}
+  name=${name%\$}
+  if ((rc != 0)) || ! grep -qE -- "^--- PASS: ${name}( |\$)" "$log" || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
     tail -n 80 "$log"
     rm -rf "$tmp"
     return 1
