@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="a5c419f97ef002855f65ec8d77fb391c40466253e26f5013a06bd8590c29b04f">
+<title>c0372: Land means implementation merge</title>
+<style>
+  :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0372: Land means implementation merge</h1>
+  <p>Reserve "land" strictly for final raft implementation merges (<code>./zn done</code>) and introduce <code>./zn publish</code> for tracker-only commits (keeping <code>./zn land</code> as a compatibility alias printing a deprecation notice on stderr).</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Using "land" for both tracker-only commits (captures, preps, rafts via <code>./zn land</code>) and final implementation merges (<code>./zn done</code>) blurs two distinct lifecycle boundaries. This chore adds <code>./zn publish</code> as the canonical tracker-publish command, retains <code>./zn land</code> as a delegating alias with a one-line stderr notice, and sweeps docs, prompts, Go CLI output, and golden fixtures so "land" means implementation merge only.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150">
+    <rect x="40" y="40" width="230" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="155" y="70" text-anchor="middle" font-size="13" fill="#1f2328">./zn land &amp; ./zn done</text>
+    <text x="155" y="90" text-anchor="middle" font-size="11" fill="#57606a">both called "landing"</text>
+    <line x1="270" y1="72" x2="345" y2="72" stroke="#57606a" stroke-width="2"/>
+    <rect x="345" y="40" width="255" height="65" rx="8" fill="#fbe9e7" stroke="#cf222e"/>
+    <text x="472" y="70" text-anchor="middle" font-size="13" fill="#cf222e">Ambiguous terminology</text>
+    <text x="472" y="90" text-anchor="middle" font-size="11" fill="#cf222e">tracker publish vs code merge</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li>Docs, skills &amp; UI strings: <code>AGENTS.md</code>, <code>SETUP.md</code>, <code>z-nile/README.md</code>, <code>z-nile/check.sh</code>, <code>z-nile/app/live.js</code>, <code>z-nile/templates/issue/doc.md</code>, <code>z-nile/skills/z-design/SKILL.md</code>, <code>z-nile/skills/z-idea/SKILL.md</code>, <code>z-nile/skills/z-raft/SKILL.md</code>, <code>z-nile/skills/z-ready/SKILL.md</code>, <code>z-nile/skills/zz-arch/SKILL.md</code>, <code>z-nile/skills/zz-execute/SKILL.md</code>, <code>z-nile/skills/zz-review/SKILL.md</code>, <code>z-nile/skills/zz-rules/SKILL.md</code>, and <code>z-nile/skills/zz-test/SKILL.md</code>.</li>
+    <li>Go CLI &amp; command registration: <code>z-nile/go/cmd/zn/commands.go</code>, <code>z-nile/go/cmd/zn/commands_test.go</code>, <code>z-nile/go/cmd/zn/main.go</code>, <code>z-nile/go/cmd/zn/wave_b3.go</code>, <code>z-nile/go/cmd/zn/wave_b3_test.go</code>, <code>z-nile/go/cmd/zn/wave_ported_test.go</code>, <code>z-nile/go/internal/cmd/gostatus/gostatus_test.go</code>, <code>z-nile/go/internal/cmd/land/land.go</code>, <code>z-nile/go/internal/cmd/land/land_test.go</code>, <code>z-nile/go/internal/cmd/land/scope.go</code>, and <code>z-nile/go/internal/cmd/land/staged.go</code>.</li>
+    <li>Go prompts, dispatch &amp; tracker commands: <code>z-nile/go/internal/dispatch/chain.go</code>, <code>z-nile/go/internal/dispatch/prompt.go</code>, <code>z-nile/go/internal/cmd/dispatch/broker.go</code>, <code>z-nile/go/internal/cmd/dispatch/brokerland.go</code>, <code>z-nile/go/internal/cmd/dispatch/gitguard.go</code>, <code>z-nile/go/internal/cmd/approve/plumbing.go</code>, <code>z-nile/go/internal/cmd/closecmd/closecmd.go</code>, <code>z-nile/go/internal/cmd/guess/guess.go</code>, <code>z-nile/go/internal/cmd/idea/cmd.go</code>, <code>z-nile/go/internal/cmd/stage/stage.go</code>, <code>z-nile/go/internal/cmd/stagegate/stagegate.go</code>, <code>z-nile/go/internal/cmd/status/status.go</code>, <code>z-nile/go/internal/cmd/work/workpick.go</code>, <code>z-nile/go/internal/cmd/work/testdata/decisions.jsonl</code>, and <code>z-nile/go/internal/cmd/deliveryutil/readycheck.go</code>.</li>
+    <li>Port goldens &amp; promoted overrides: <code>z-nile/go/internal/porttest/port_cases_run_test.go</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-land__a-design.txt</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-land__behind.txt</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-land__capture.txt</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-land__message.txt</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-land__red-gate.txt</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-land__refused.txt</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-dispatch__chain-design.txt</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-dispatch__design-step.txt</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-dispatch__new.txt</code>, <code>z-nile/go/internal/porttest/testdata/port/golden-dispatch__new-in-a-project.txt</code>, <code>z-nile/tests/acceptance/c0117/docs.spec.luau</code>, <code>z-nile/tests/acceptance/c0119/scope-docs.spec.luau</code>, <code>z-nile/tests/acceptance/c0172/merge.spec.luau</code>, <code>z-nile/tests/acceptance/c0239/docs.spec.luau</code>, <code>z-nile/tests/acceptance/c0522/new-status-close.spec.luau</code>, <code>z-nile/tests/acceptance/c0594/port_cases_run_test.go</code>, <code>z-nile/tests/acceptance/c0594/golden-land__a-design.txt</code>, <code>z-nile/tests/acceptance/c0594/golden-land__behind.txt</code>, <code>z-nile/tests/acceptance/c0594/golden-land__capture.txt</code>, <code>z-nile/tests/acceptance/c0594/golden-land__message.txt</code>, <code>z-nile/tests/acceptance/c0594/golden-land__red-gate.txt</code>, <code>z-nile/tests/acceptance/c0594/golden-land__refused.txt</code>, <code>z-nile/tests/acceptance/c0594/golden-dispatch__chain-design.txt</code>, <code>z-nile/tests/acceptance/c0594/golden-dispatch__design-step.txt</code>, <code>z-nile/tests/acceptance/c0594/golden-dispatch__new.txt</code>, <code>z-nile/tests/acceptance/c0594/golden-dispatch__new-in-a-project.txt</code>, <code>z-nile/tests/acceptance/f0618/ac3_approve_test.go</code>, <code>z-nile/tests/acceptance/f0618/ac6_dispatch_test.go</code>, <code>z-nile/tests/acceptance/f0618/ac7_hygiene_test.go</code>, <code>.trackers/z-nile/issues/c0372/acceptance/nomenclature_test.go</code>, and <code>.trackers/z-nile/issues/c0372/check.sh</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150">
+    <rect x="30" y="35" width="250" height="75" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="155" y="65" text-anchor="middle" font-size="13" fill="#1a7f37">./zn publish (alias: ./zn land)</text>
+    <text x="155" y="88" text-anchor="middle" font-size="11" fill="#1f2328">tracker-only captures, preps, rafts</text>
+    <rect x="330" y="35" width="275" height="75" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="467" y="65" text-anchor="middle" font-size="13" fill="#1a7f37">./zn done ("land")</text>
+    <text x="467" y="88" text-anchor="middle" font-size="11" fill="#1f2328">final implementation raft merge only</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1 (G1): Rename <code>./zn land</code> to <code>./zn publish</code> with compatibility alias</h3>
+    <ul class="pros">
+      <li>Matches existing <code>PICKMAN_PUBLISH</code> / <code>internal/publish</code> terminology and keeps old scripts working via stderr-notice delegation.</li>
+    </ul>
+    <ul class="cons">
+      <li>Updates 10 golden files and promoted doc pins across docs/Go/specs.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
