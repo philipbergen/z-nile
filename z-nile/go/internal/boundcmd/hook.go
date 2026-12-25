@@ -17,6 +17,9 @@ const HarnessClaude Harness = "claude"
 // HarnessAgy is Antigravity, which reads a refusal as JSON on stdout.
 const HarnessAgy Harness = "agy"
 
+// HarnessCursor is Cursor, which reads beforeShellExecution allow/deny JSON on stdout with exit 0.
+const HarnessCursor Harness = "cursor"
+
 // HookCall is one tool call, read from the hook's JSON.
 type HookCall struct {
 	Harness             Harness
@@ -39,7 +42,8 @@ func firstString(m map[string]any, names ...string) (string, bool) {
 	return "", false
 }
 
-// ParseHookCall reads a Claude Code (`tool_input`) or Antigravity (`toolCall`, `hookEventName`) PreToolUse payload.
+// ParseHookCall reads an Antigravity (`toolCall`, `hookEventName`), Claude Code (`tool_name`, `tool_input`),
+// or Cursor (`hook_event_name: "beforeShellExecution"`) hook payload, defaulting to Claude Code.
 func ParseHookCall(payload map[string]any) HookCall {
 	call, isCall := payload["toolCall"].(map[string]any)
 	if _, named := payload["hookEventName"].(string); isCall || named {
@@ -62,6 +66,16 @@ func ParseHookCall(payload map[string]any) HookCall {
 		}
 		return out
 	}
+	_, hasToolName := payload["tool_name"]
+	_, hasToolInput := payload["tool_input"]
+	if !hasToolName && !hasToolInput {
+		if evt, _ := payload["hook_event_name"].(string); evt == "beforeShellExecution" {
+			out := HookCall{Harness: HarnessCursor}
+			out.Command, out.HasCommand = firstString(payload, "command")
+			out.Cwd, _ = payload["cwd"].(string)
+			return out
+		}
+	}
 	input, _ := payload["tool_input"].(map[string]any)
 	out := HookCall{Harness: HarnessClaude, Monitor: payload["tool_name"] == "Monitor", Background: input["run_in_background"] == true}
 	out.Command, out.HasCommand = input["command"].(string)
@@ -69,9 +83,26 @@ func ParseHookCall(payload map[string]any) HookCall {
 	return out
 }
 
-// FormatHookResponse is the exit code, stdout and stderr the harness expects: a silent 0 on a pass for both, a JSON deny
-// for Antigravity, exit 2 and the reason on stderr for Claude Code (c0191).
+// FormatHookResponse is the exit code, stdout and stderr the harness expects: a silent 0 on a pass for Claude/Antigravity,
+// permission JSON on exit 0 for Cursor, a JSON deny for Antigravity, and exit 2 with stderr for Claude Code (c0191).
 func FormatHookResponse(harness Harness, v Verdict) (exitCode int, stdout, stderr string) {
+	if harness == HarnessCursor {
+		if v.OK {
+			return 0, "{\"permission\":\"allow\"}\n", ""
+		}
+		reason := Explain(v)
+		var b bytes.Buffer
+		enc := json.NewEncoder(&b)
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(struct {
+			Permission   string `json:"permission"`
+			UserMessage  string `json:"user_message"`
+			AgentMessage string `json:"agent_message"`
+		}{"deny", reason, reason}); err != nil {
+			return 2, "", reason + "\n" // unreachable for three strings; a refusal is never lost
+		}
+		return 0, b.String(), ""
+	}
 	if v.OK {
 		return 0, "", ""
 	}

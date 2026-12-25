@@ -19,6 +19,7 @@ type WizardConfig struct {
 	Project          string
 	Gitignore        bool
 	HasGitignoreFlag bool
+	TrackHarness     *bool
 	Overrides        host.Overrides
 	Lookup           host.Lookup
 	LookPath         func(string) (string, error)
@@ -148,6 +149,18 @@ func RunWizard(ctx context.Context, cfg WizardConfig) int {
 			upd.WebhookURL = whAns
 			break
 		}
+
+		// Step 8: Track harness integration files
+		trackDef := cur.TrackHarness
+		if cfg.TrackHarness != nil {
+			trackDef = *cfg.TrackHarness
+		}
+		trackFlag := "n"
+		if trackDef {
+			trackFlag = "y"
+		}
+		trackAns := promptYesNo(reader, out, fmt.Sprintf("Leave generated harness integration files unexcluded so you can commit them (--track-harness)? [%s]: ", trackFlag), trackDef)
+		upd.TrackHarness = &trackAns
 	}
 
 	plan, err := PlanApply(cur, upd)
@@ -155,7 +168,7 @@ func RunWizard(ctx context.Context, cfg WizardConfig) int {
 		fmt.Fprintf(errOut, "zn init: %v\n", err)
 		return 4
 	}
-	if len(plan.Writes) == 0 && len(plan.Deletes) == 0 && !plan.NeedHostInit && !plan.NeedLocalInit && !plan.PushSettings {
+	if len(plan.Writes) == 0 && len(plan.Deletes) == 0 && len(plan.HarnessExcludeLines) == 0 && !plan.NeedHostInit && !plan.NeedLocalInit && !plan.PushSettings {
 		_ = SaveSeenModels(cfg.Root, cur.CLIs)
 		fmt.Fprintln(out, "zn is already set up here: nothing changed")
 		return 0

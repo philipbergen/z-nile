@@ -97,6 +97,22 @@ func TestParseHookCall(t *testing.T) {
 		},
 		"agy daemon":             {`{"toolCall":{"args":{"RunPersistent":true}}}`, HookCall{Harness: HarnessAgy, Background: true}},
 		"agy by its event alone": {`{"hookEventName":"x"}`, HookCall{Harness: HarnessAgy}},
+		"claude with hook_event_name stays claude": {
+			`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/r"}`,
+			HookCall{Harness: HarnessClaude, Command: "ls", HasCommand: true, Cwd: "/r"},
+		},
+		"claude with hook_event_name beforeShellExecution stays claude": {
+			`{"hook_event_name":"beforeShellExecution","tool_input":{"command":"ls"},"command":"other","cwd":"/r"}`,
+			HookCall{Harness: HarnessClaude, Command: "ls", HasCommand: true, Cwd: "/r"},
+		},
+		"cursor beforeShellExecution": {
+			`{"hook_event_name":"beforeShellExecution","command":"echo hi","cwd":"/c"}`,
+			HookCall{Harness: HarnessCursor, Command: "echo hi", HasCommand: true, Cwd: "/c"},
+		},
+		"cursor other event defaults to claude": {
+			`{"hook_event_name":"afterFileEdit","command":"echo hi","cwd":"/c"}`,
+			HookCall{Harness: HarnessClaude, Cwd: "/c"},
+		},
 	} {
 		var payload map[string]any
 		if err := json.Unmarshal([]byte(c.json), &payload); err != nil {
@@ -122,6 +138,13 @@ func TestFormatHookResponse(t *testing.T) {
 		if code, out, errText := FormatHookResponse(h, verdictOK); code != 0 || out != "" || errText != "" {
 			t.Errorf("%s pass: %d %q %q", h, code, out, errText)
 		}
+	}
+	if code, out, errText := FormatHookResponse(HarnessCursor, verdictOK); code != 0 || errText != "" || out != "{\"permission\":\"allow\"}\n" {
+		t.Errorf("cursor pass: %d %q %q", code, out, errText)
+	}
+	if code, out, errText := FormatHookResponse(HarnessCursor, v); code != 0 || errText != "" ||
+		out != `{"permission":"deny","user_message":"refused by z-nile (loop): run `+"`zn`"+` <x> & stop","agent_message":"refused by z-nile (loop): run `+"`zn`"+` <x> & stop"}`+"\n" {
+		t.Errorf("cursor deny: %d %q %q", code, out, errText)
 	}
 }
 

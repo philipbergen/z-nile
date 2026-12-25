@@ -1,0 +1,25 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 20:49	f0743: implement harness wiring and skill sync (blocked on sequestered AC3/AC4)	2649	32	build							tokens,wall,cpu,ai
+2026-12-24 23:19	1 run	0	0	other			0.126	0.038			tokens,ai
+2026-12-25 01:05	static	0	0	test			203.603	34.582		203.603	tokens,ai
+2026-12-25 01:06	1 spec	0	0	test			36.674	18.339		36.674	tokens,ai
+2026-12-25 01:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 01:18	affected	0	0	test			405.764	16.211		405.764	tokens,ai
+2026-12-25 01:22	review-001	0	0	code-review	329145	gemini-4-neon-high	687.981	41.964	687.981		
+2026-12-25 01:19	1 run	0	0	other			5.841	7.027			tokens,ai
+2026-12-25 01:23	f0743: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-25 01:33	f0743: fix review-001 F1-F6	408	55	code-review							tokens,wall,cpu,ai
+2026-12-25 02:23	static	0	0	test			219.578	12.795		219.578	tokens,ai
+2026-12-25 02:27	static	0	0	test			151.159	84.237		151.159	tokens,ai
+2026-12-25 02:27	1 spec	0	0	test			6.253	4.251		6.253	tokens,ai
+2026-12-25 01:53	1 run	0	0	other			240.007	81.051			tokens,ai
+2026-12-25 02:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 02:28	f0743: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 02:31	R0449: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 02:35	affected	0	0	test			112.898	20.167		112.898	tokens,ai
+2026-12-25 02:39	affected	0	0	test			215.360	14.685		215.360	tokens,ai
+2026-12-25 02:42	affected	0	0	test			160.203	16.187		160.203	tokens,ai
+2026-12-25 02:43	R0449: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-25 02:49	affected	0	0	test			257.515	86.263		257.515	tokens,ai
+2026-12-25 02:54	affected	0	0	test			99.813	20.319		99.813	tokens,ai
+2026-12-25 02:57	R0449: bind f0743	3008	38	deliver	17227976	gemini-4-neon-xhigh					wall,cpu,ai

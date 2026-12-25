@@ -618,6 +618,10 @@ z-nile/go/internal/gobudget/wrap.go
 z-nile/go/internal/gocache/gocache.go
 z-nile/go/internal/handoff/handoff.go
 z-nile/go/internal/handoff/handoff_test.go
+z-nile/go/internal/harness/repo_fs.go
+z-nile/go/internal/harness/repo_merge.go
+z-nile/go/internal/harness/skills_fs.go
+z-nile/go/internal/harness/skills_sync.go
 z-nile/go/internal/host/control_env_test.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_review_test.go

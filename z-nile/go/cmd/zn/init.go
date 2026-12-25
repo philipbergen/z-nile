@@ -12,13 +12,14 @@ import (
 	"time"
 
 	"znile/internal/gitx"
+	"znile/internal/harness"
 	"znile/internal/host"
 	"znile/internal/setup"
 )
 
 const exitUsage = 2
 
-const initUsage = "usage: zn init [--models] [--gitignore] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]"
+const initUsage = "usage: zn init [--models] [--gitignore] [--track-harness] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]"
 
 // walkthrough is what `zn init` with no address prints. It changes nothing.
 const walkthrough = `zn keeps its tickets, designs and reviews in a repository of its own that you own and name yourself, so the
@@ -41,15 +42,20 @@ gh use the sign-in you already have. Running init again changes nothing.
 
 The project's name in the tracker is taken from the upstream repository's name; if that cannot be a project name, or you
 want another, pass --project <name> (lower-case words joined by hyphens).
+
+By default, generated harness integration files are listed in .git/info/exclude; pass --track-harness to leave them
+unexcluded so you can commit them.
 `
 
 // runInit is `zn init`, answered in Go: no engine is started.
 func runInit(args []string, d deps) int {
 	var (
-		o            host.InitOptions
-		addr         []string
-		modelsOnly   bool
-		hasGitignore bool
+		o               host.InitOptions
+		addr            []string
+		modelsOnly      bool
+		hasGitignore    bool
+		trackHarness    bool
+		hasTrackHarness bool
 	)
 	usage := func(why string) int {
 		fmt.Fprintf(d.stderr, "zn init: %s\n%s\n", why, initUsage)
@@ -63,6 +69,9 @@ func runInit(args []string, d deps) int {
 		case a == "--gitignore":
 			o.Gitignore = true
 			hasGitignore = true
+		case a == "--track-harness":
+			trackHarness = true
+			hasTrackHarness = true
 		case a == "--project":
 			if i+1 >= len(args) {
 				return usage("--project needs a name")
@@ -98,7 +107,12 @@ func runInit(args []string, d deps) int {
 		return usage("one tracker address, not several")
 	}
 	if len(addr) == 0 {
-		return runInitInteractive(d, o, modelsOnly, hasGitignore)
+		var trackPtr *bool
+		if hasTrackHarness {
+			v := trackHarness
+			trackPtr = &v
+		}
+		return runInitInteractive(d, o, modelsOnly, hasGitignore, trackPtr)
 	}
 	cwd, err := d.cwd()
 	if err != nil {
@@ -114,13 +128,28 @@ func runInit(args []string, d deps) int {
 		fmt.Fprintf(d.stderr, "zn init: %v\n", err)
 		return exitRefused
 	}
-	if len(steps) == 0 {
+	hSteps, hWarnings, herr := harness.ApplyRepoWiring(harness.RepoWiringOptions{
+		Root:         cwd,
+		TrackHarness: trackHarness,
+		LookPath:     func(name string) (string, error) { return lookPathInEnv(d.env, name) },
+	})
+	for _, w := range hWarnings {
+		fmt.Fprintf(d.stderr, "zn init: warning: %s\n", w)
+	}
+	for _, s := range hSteps {
+		fmt.Fprintln(d.stdout, s)
+	}
+	if herr != nil {
+		fmt.Fprintf(d.stderr, "zn init: %v\n", herr)
+		return exitRefused
+	}
+	if len(steps) == 0 && len(hSteps) == 0 {
 		fmt.Fprintln(d.stdout, "zn is already set up here: nothing to do")
 	}
 	return 0
 }
 
-func runInitInteractive(d deps, o host.InitOptions, modelsOnly, hasGitignore bool) int {
+func runInitInteractive(d deps, o host.InitOptions, modelsOnly, hasGitignore bool, trackHarness *bool) int {
 	stdinTTY := d.stdinIsTTY != nil && d.stdinIsTTY()
 	stdoutTTY := d.stdoutIsTTY != nil && d.stdoutIsTTY()
 	dispatched := envLookup(d.env, "ZN_DISPATCH") != ""
@@ -153,6 +182,7 @@ func runInitInteractive(d deps, o host.InitOptions, modelsOnly, hasGitignore boo
 		Project:          o.Project,
 		Gitignore:        o.Gitignore,
 		HasGitignoreFlag: hasGitignore,
+		TrackHarness:     trackHarness,
 		Overrides:        o.Overrides,
 		Lookup:           d.lookup,
 		LookPath:         func(name string) (string, error) { return lookPathInEnv(d.env, name) },

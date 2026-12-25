@@ -23,10 +23,11 @@ const (
 
 // SettingsFile represents the parsed contents of z-nile/settings.toml or .trackers/settings.toml.
 type SettingsFile struct {
-	Mode        Mode
-	Project     string
-	Gitignore   bool
-	TestCommand string
+	Mode         Mode
+	Project      string
+	Gitignore    bool
+	TrackHarness bool
+	TestCommand  string
 	// LuauSpecs is "suspended" while [gate] luau_specs = "suspended" is set (c0581: z-nile's Luau suite specs are
 	// skipped by the gate), and "" otherwise. Only the owner adds or removes the line.
 	LuauSpecs string
@@ -119,6 +120,12 @@ func ParseSettings(text string) (SettingsFile, error) {
 				return SettingsFile{}, err
 			}
 			out.Gitignore = b
+		case "tracker.track_harness":
+			b, err := parseTOMLBool(val, lineNo)
+			if err != nil {
+				return SettingsFile{}, err
+			}
+			out.TrackHarness = b
 		case "test.command":
 			s, err := parseTOMLString(val, lineNo)
 			if err != nil {
@@ -159,6 +166,9 @@ func FormatSettings(s SettingsFile) string {
 		b.WriteString("gitignore = true\n")
 	} else {
 		b.WriteString("gitignore = false\n")
+	}
+	if s.TrackHarness {
+		b.WriteString("track_harness = true\n")
 	}
 	b.WriteString("\n[test]\n")
 	b.WriteString("command = ")

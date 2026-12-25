@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"znile/internal/harness"
 	"znile/internal/host"
 )
 
@@ -29,6 +30,7 @@ type State struct {
 	Project         string `json:"project"`
 	DefaultProject  string `json:"default_project,omitempty"`
 	Gitignore       bool   `json:"gitignore"`
+	TrackHarness    bool   `json:"track_harness,omitempty"`
 	HasProjectsTOML bool   `json:"has_projects_toml"`
 	HasSettings     bool   `json:"has_settings"`
 	HasModelsTOML   bool   `json:"has_models_toml"`
@@ -61,6 +63,7 @@ type Update struct {
 	Mode           Mode              `json:"mode"`
 	Project        string            `json:"project"`
 	Gitignore      bool              `json:"gitignore"`
+	TrackHarness   *bool             `json:"track_harness,omitempty"`
 	TrackerAddress string            `json:"tracker_address,omitempty"`
 	TestCommand    string            `json:"test_command"`
 	WebhookURL     string            `json:"webhook_url"`
@@ -80,13 +83,14 @@ type FileWrite struct {
 
 // ApplyPlan lists the minimal file writes and deletes required to transition from State to Update.
 type ApplyPlan struct {
-	Writes        []FileWrite
-	Deletes       []string
-	NeedHostInit  bool
-	NeedLocalInit bool
-	PushSettings  bool
-	SettingsPath  string
-	SettingsBody  string
+	Writes              []FileWrite
+	Deletes             []string
+	HarnessExcludeLines []string
+	NeedHostInit        bool
+	NeedLocalInit       bool
+	PushSettings        bool
+	SettingsPath        string
+	SettingsBody        string
 }
 
 var inRepoIgnoreLines = []string{".worktree/", ".cache/", "/.trackers/*/rafts/active/*/prompt.md"}
@@ -345,6 +349,7 @@ func buildStateWithOrigin(root, liveDir string, scanned []CLIStatus, hasRemote, 
 		st.Mode = loadedSettings.Mode
 		st.Project = loadedSettings.Project
 		st.Gitignore = loadedSettings.Gitignore
+		st.TrackHarness = loadedSettings.TrackHarness
 		st.TestCommand = loadedSettings.TestCommand
 		st.LuauSpecs = loadedSettings.LuauSpecs
 		st.GoTestCache = loadedSettings.GoTestCache
@@ -572,10 +577,15 @@ func PlanApply(cur State, upd Update) (ApplyPlan, error) {
 			return plan, err
 		}
 
+		trackHarness := cur.TrackHarness
+		if upd.TrackHarness != nil {
+			trackHarness = *upd.TrackHarness
+		}
 		sf := SettingsFile{
 			Mode:            mode,
 			Project:         project,
 			Gitignore:       upd.Gitignore,
+			TrackHarness:    trackHarness,
 			TestCommand:     strings.TrimSpace(upd.TestCommand),
 			LuauSpecs:       cur.LuauSpecs,
 			GoTestCache:     cur.GoTestCache,
@@ -699,6 +709,38 @@ func PlanApply(cur State, upd Update) (ApplyPlan, error) {
 		if cur.Root == "" || !cur.HasModelsTOML || normalizeTOML(cur.ExistingModels) != normalizeTOML(modelsBody) {
 			plan.Writes = append(plan.Writes, FileWrite{RelPath: ".models.toml", Content: modelsBody, Mode: 0o644})
 		}
+	}
+
+	if !upd.ModelsOnly && cur.Root != "" {
+		trackHarness := cur.TrackHarness
+		if upd.TrackHarness != nil {
+			trackHarness = *upd.TrackHarness
+		}
+		harnesses := harness.DetectHarnesses(cur.Root, nil, cur.ExistingModels)
+		for _, c := range cur.CLIs {
+			if !c.Installed {
+				continue
+			}
+			switch c.Name {
+			case "agy":
+				harnesses.Agy = true
+			case "agent":
+				harnesses.Cursor = true
+			}
+		}
+		hp, herr := harness.PlanRepoWiringFromDisk(harness.RepoWiringOptions{
+			Root:         cur.Root,
+			TrackHarness: trackHarness,
+			Harnesses:    harnesses,
+			HasHarnesses: true,
+		})
+		if herr != nil {
+			return plan, herr
+		}
+		for _, w := range hp.Writes {
+			plan.Writes = append(plan.Writes, FileWrite{RelPath: w.RelPath, Content: w.Content, Mode: w.Mode})
+		}
+		plan.HarnessExcludeLines = hp.ExcludeLines
 	}
 
 	if !upd.ModelsOnly && cur.LiveDir != "" {
@@ -850,6 +892,16 @@ func ApplyContext(ctx context.Context, root, liveDir string, cur State, upd Upda
 				return cur, steps, err
 			}
 			steps = append(steps, "wrote "+w.RelPath)
+		}
+	}
+
+	if len(plan.HarnessExcludeLines) > 0 {
+		wrote, err := harness.AppendExcludeLines(root, plan.HarnessExcludeLines)
+		if err != nil {
+			return cur, steps, err
+		}
+		if wrote {
+			steps = append(steps, "updated .git/info/exclude")
 		}
 	}
 

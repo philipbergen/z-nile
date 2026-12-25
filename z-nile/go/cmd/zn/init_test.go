@@ -485,3 +485,24 @@ func TestInitRerun(t *testing.T) {
 		t.Fatalf("expected settings.toml untouched, mtime=%v (want %v)", st.ModTime(), past)
 	}
 }
+
+func TestInitTrackHarnessFlagAndUsage(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(initUsage, "--track-harness") || !strings.Contains(walkthrough, "--track-harness") {
+		t.Fatal("usage and walkthrough must mention --track-harness")
+	}
+	f, hostDir, tracker := initHost(t)
+	if code := run([]string{"init", "--track-harness", tracker}, f.d); code != 0 {
+		t.Fatalf("init --track-harness exit %d: %s", code, f.errOut.String())
+	}
+	excl, err := os.ReadFile(filepath.Join(hostDir, ".git", "info", "exclude"))
+	if err != nil {
+		t.Fatalf("read exclude: %v", err)
+	}
+	if strings.Contains(string(excl), ".claude/settings.json") {
+		t.Fatalf("--track-harness must not exclude .claude/settings.json:\n%s", excl)
+	}
+	if _, err := os.Stat(filepath.Join(hostDir, ".claude", "settings.json")); err != nil {
+		t.Fatalf("missing .claude/settings.json: %v", err)
+	}
+}

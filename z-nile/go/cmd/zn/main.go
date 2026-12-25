@@ -206,9 +206,9 @@ const usage = `usage: ./zn <command> ...
   settings --gate <key>                         print one gate switch of origin/main's z-nile/settings.toml
   proof-cache <sub> ...                         the gate's proof receipts: what a passing run proved, and its check
   static-cache luau-targets|check|record ...    the static checks' change-keyed receipts
-  init [--models] [--gitignore] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]
+  init [--models] [--gitignore] [--track-harness] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]
                                                 set a host repository up with a tracker of its own
-  install                                       build zn from origin/main and install it onto PATH (~/.local/bin/zn, or /usr/local/bin/zn as root)
+  install [--skills-only]                       build zn from origin/main and install it onto PATH (~/.local/bin/zn, or /usr/local/bin/zn as root) and refresh user-level skills
   upgrade                                       replace the installed zn with the latest GitHub Release
   version                                       print zn's build, platform and z-nile commit`
 
@@ -236,6 +236,9 @@ type deps struct {
 	statOwner         func(path string) (bool, int)
 	binVersionCommit  func(path string) string
 	rebuildZn         func(top, commit, out string) error
+	embeddedSkills    func() map[string][]byte
+	refreshSkills     func(bin, home string) error
+	userSkillsCurrent func(home, commit string) bool
 	onHostNative      func(dir string, env []string)
 	// reapExec and reapSignal stand in for reap's process listing and signals in tests; nil runs the real ones.
 	reapExec   func(ctx context.Context, dir string, env []string, name string, args ...string) (stdout, stderr string, exitCode int, err error)

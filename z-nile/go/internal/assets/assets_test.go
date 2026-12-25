@@ -280,3 +280,55 @@ func TestCacheFolder(t *testing.T) {
 		}
 	}
 }
+
+// serial: swaps the package-level source
+func TestEmbeddedSkillsReadersAndID(t *testing.T) {
+	withFiles(t, appTree())
+	if HasEmbeddedSkills() || SkillsID() != "" || SkillFiles() != nil || EmbeddedSkillsMap() != nil {
+		t.Fatalf("expected no embedded skills when skills/ is absent")
+	}
+	m := appTree()
+	m["skills/z-design/SKILL.md"] = &fstest.MapFile{Data: []byte("# z-design\n")}
+	m["skills/z-design/checklists/feature.md"] = &fstest.MapFile{Data: []byte("- check\n")}
+	m["skills/z-idea/SKILL.md"] = &fstest.MapFile{Data: []byte("# z-idea\n")}
+	withFiles(t, m)
+
+	if !HasEmbeddedSkills() {
+		t.Fatal("HasEmbeddedSkills() = false, want true")
+	}
+	wantFiles := "z-design/SKILL.md,z-design/checklists/feature.md,z-idea/SKILL.md"
+	if got := strings.Join(SkillFiles(), ","); got != wantFiles {
+		t.Fatalf("SkillFiles() = %q, want %q", got, wantFiles)
+	}
+	if b, ok := SkillFile("z-design/checklists/feature.md"); !ok || string(b) != "- check\n" {
+		t.Fatalf("SkillFile(feature.md) = %q, %v", b, ok)
+	}
+	for _, bad := range []string{"", "../app/index.html", "/z-idea/SKILL.md", "z-design/missing.md"} {
+		if _, ok := SkillFile(bad); ok {
+			t.Errorf("SkillFile(%q) unexpectedly succeeded", bad)
+		}
+	}
+	id1 := SkillsID()
+	if len(id1) != 12 || strings.Trim(id1, "0123456789abcdef") != "" {
+		t.Fatalf("SkillsID() = %q, want 12 lowercase hex", id1)
+	}
+	if SkillsID() != id1 {
+		t.Fatal("SkillsID() is not deterministic")
+	}
+	sm := EmbeddedSkillsMap()
+	if len(sm) != 3 || string(sm["z-idea/SKILL.md"]) != "# z-idea\n" {
+		t.Fatalf("EmbeddedSkillsMap() = %#v", sm)
+	}
+	sm["z-idea/SKILL.md"][0] = 'X'
+	if b, ok := SkillFile("z-idea/SKILL.md"); !ok || string(b) != "# z-idea\n" {
+		t.Fatalf("mutating EmbeddedSkillsMap() mutated embedded bytes: %q", b)
+	}
+	m2 := appTree()
+	m2["skills/z-design/SKILL.md"] = &fstest.MapFile{Data: []byte("# z-design v2\n")}
+	m2["skills/z-design/checklists/feature.md"] = &fstest.MapFile{Data: []byte("- check\n")}
+	m2["skills/z-idea/SKILL.md"] = &fstest.MapFile{Data: []byte("# z-idea\n")}
+	withFiles(t, m2)
+	if SkillsID() == id1 {
+		t.Fatal("SkillsID() did not change when a skill file changed")
+	}
+}
