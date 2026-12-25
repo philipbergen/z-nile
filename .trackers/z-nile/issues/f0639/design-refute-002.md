@@ -1,0 +1,3 @@
+# Design refute 002
+
+- F1: fixed: updated `guesses.md` G2 (noting `VetApprovalRulesCommit`), G3 (matching real `approval.md` `Who` format without `"human:"` prefix, `provenance.md` `approved` with `"human:"` actor, deduplicated per ticket), and G5 (using `spendutil.DispatchHomeAt` and the explicit non-failure dispatch outcome allowlist `{"ok", "awaiting-approval", "awaiting-land", "quota"}`), re-stamped `meta name="zn-contract"` in `explainer.html` to the new contract hash, and verified `./zn explain f0639` exits 0 against the staged copy; consequences: `guesses.md`, `f0639.md`, and `explainer.html` now agree verbatim and hash cleanly.

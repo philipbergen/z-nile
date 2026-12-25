@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="9399cbd45c72c2574d42376854482f52949e4b065806d140a6e5b9da540ec472">
+<title>f0639: Risk-tiered approval digest</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --cobalt: #1d4ed8;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  ul.modules li { margin: 0.25rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0639: Risk-tiered approval digest</h1>
+  <p>Batch clean low-risk tickets matching an owner-approved rule into one explicit digest listing every ticket by ID and title, while keeping unclassified and notable tickets one-at-a-time.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Every low-risk chore currently requires its own confirmation, so approval time grows linearly with ticket count even when tickets follow an identical, unflagged pattern. With <code>f0639</code>, tickets that match an owner-approved rule in <code>&lt;root&gt;/approval-rules.toml</code> (read strictly from <code>origin/main</code>) arrive together in one digest listing every covered ticket by ID and title, with one confirmation recording individual <code>approval.md</code> and <code>provenance.md</code> rows after re-verifying every ticket.</p>
+  <p>Anything unclassified defaults to high-risk (one-at-a-time), and any notable ticket—an open guess, a reject in its <code>rework.md</code> history, a failed check in dispatch <code>attempts.tsv</code> or <code>results.txt</code>, a stack hold, or an unruled open question—leaves the digest automatically with its exact reason shown. New rules are proposed strictly from recorded owner approve/reject history (5+ clean approvals, zero rejections, never <code>risky</code>) and take effect only after a human confirms <code>./zn approve --rule-approve &lt;id&gt;</code> in a terminal. Approval lessons consumption was split out to <code>f0767</code> per the 2026-12-24 owner ruling.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="24" width="170" height="44" rx="8" fill="#eaeef2" stroke="#6e655a"/>
+    <text x="109" y="51" text-anchor="middle" font-size="13" fill="#2c2723">c0011 easy chore</text>
+    <rect x="24" y="76" width="170" height="44" rx="8" fill="#eaeef2" stroke="#6e655a"/>
+    <text x="109" y="103" text-anchor="middle" font-size="13" fill="#2c2723">c0012 easy chore</text>
+    <rect x="24" y="128" width="170" height="40" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="109" y="153" text-anchor="middle" font-size="13" fill="#2c2723">f0013 feature</text>
+    <line x1="194" y1="46" x2="268" y2="46" stroke="#6e655a" stroke-width="2"/>
+    <line x1="194" y1="98" x2="268" y2="98" stroke="#6e655a" stroke-width="2"/>
+    <line x1="194" y1="148" x2="268" y2="148" stroke="#6e655a" stroke-width="2"/>
+    <rect x="268" y="24" width="180" height="44" rx="8" fill="#eaeef2" stroke="#6e655a"/>
+    <text x="358" y="51" text-anchor="middle" font-size="13" fill="#2c2723">Separate prompt #1</text>
+    <rect x="268" y="76" width="180" height="44" rx="8" fill="#eaeef2" stroke="#6e655a"/>
+    <text x="358" y="103" text-anchor="middle" font-size="13" fill="#2c2723">Separate prompt #2</text>
+    <rect x="268" y="128" width="180" height="40" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="358" y="153" text-anchor="middle" font-size="13" fill="#2c2723">Separate prompt #3</text>
+    <rect x="486" y="56" width="170" height="68" rx="8" fill="#eaeef2" stroke="#6e655a"/>
+    <text x="571" y="86" text-anchor="middle" font-size="13" fill="#2c2723">N confirmations</text>
+    <text x="571" y="106" text-anchor="middle" font-size="11" fill="#6e655a">No reusable rules</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul class="modules">
+    <li><code>z-nile/go/internal/approvalrules/rules.go</code> — New pure TOML schema, strict validator, and renderer for <code>approval-rules.toml</code>.</li>
+    <li><code>z-nile/go/internal/approvalrules/classify.go</code> — New pure classifier (segment-bounded all-path matching), notability detector, and digest planner.</li>
+    <li><code>z-nile/go/internal/approvalrules/propose.go</code> — New pure history-only rule proposer (<code>RuleIDForBucket</code>, <code>MinApprovals = 5</code>, zero rejections).</li>
+    <li><code>z-nile/go/internal/approvalrules/approvalrules_test.go</code> — Unit tests for schema, matching, notability, and proposals.</li>
+    <li><code>z-nile/go/internal/trackerstate/trackerstate.go</code> — Adds <code>approval-rules.toml</code> to <code>configNames</code> so agents/brokers/prep/raft/bind cannot edit rules.</li>
+    <li><code>z-nile/go/internal/trackerstate/rulesvet.go</code> — Adds <code>VetApprovalRulesCommit</code> for single-file <code>tracker: approve-rule</code> commits.</li>
+    <li><code>z-nile/go/internal/trackerstate/trackerstate_test.go</code> — Tests config rejection and <code>VetApprovalRulesCommit</code> positive/negative cases.</li>
+    <li><code>z-nile/go/internal/cmd/dispatch/gitguard.go</code> — Accepts valid human rule commits via <code>VetApprovalRulesCommit</code> so concurrent dispatches never pause.</li>
+    <li><code>z-nile/go/internal/cmd/dispatch/guard_test.go</code> — Tests <code>vetMainResult</code> with valid and invalid rule commits.</li>
+    <li><code>z-nile/go/internal/publish/guard.go</code> — Adds <code>ValidateApprovalRules</code> hook and allows <code>&lt;root&gt;/approval-rules.toml</code> strictly when validated.</li>
+    <li><code>z-nile/go/internal/boundcmd/boundcmd.go</code> — Adds <code>--rule-*</code> and <code>--digest</code> to <code>valuedOpts</code> and unconditional refusal branch; allows read-only <code>--rules</code>.</li>
+    <li><code>z-nile/go/internal/boundcmd/boundcmd_test.go</code> — Tests <code>--rules</code> allowed and flag-mixing/value-spoofing bypasses refused.</li>
+    <li><code>z-nile/go/internal/cmd/cli/flags.go</code> — Adds <code>--rules</code> to <code>defaultBoolFlags</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/digest.go</code> — Adds <code>digest.tsv</code> I/O, fail-closed <code>detectFailedCheck</code> (via <code>spendutil.DispatchHomeAt</code>), <code>applyDigestApprove</code>, and <code>--digest</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/rules.go</code> — Loads rules strictly from <code>origin/main</code>, collects history, implements <code>--rules</code> and human-terminal <code>--rule-approve|reject|revoke</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/run.go</code> — Adds optional <code>digest.tsv</code>, accepts <code>"digest"</code> in rulings/applied, keeps 4-arg <code>WriteRun</code>/<code>RulingRefusalWithUnits</code>, adds <code>RulingRefusalWithDigest</code>, renders digest section in <code>brief.md</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/gather.go</code> — Computes <code>BuildDigest</code> over waiting tickets using collapsed raft mode, <code>query.TouchedModules</code>, and <code>stateutil.OpenWaiting</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/walk.go</code> — Parses new flags with strict mutual exclusion, preserves legacy usage and empty-digest <code>--queue</code> output, prints digest block when covered.</li>
+    <li><code>z-nile/go/internal/cmd/approve/apply.go</code> — Routes <code>digest</code> rulings to <code>applyDigestApprove</code>.</li>
+    <li><code>z-nile/go/internal/cmd/approve/approve_test.go</code> — Unit tests for digest TSV, conflict rules, failure allowlist, flag validation, and drop/batch-error handling.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code> — Documents <code>--digest</code>, <code>--rules</code>, and <code>--rule-approve|reject|revoke</code> in <code>const usage</code>.</li>
+    <li><code>z-nile/tests/tooling/live-cli.watch.txt</code> — Watches all new non-test Go source files.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 210">
+    <rect x="20" y="20" width="165" height="42" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="102" y="45" text-anchor="middle" font-size="12" fill="#2c2723">c0021 clean low-risk</text>
+    <rect x="20" y="70" width="165" height="42" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="102" y="95" text-anchor="middle" font-size="12" fill="#2c2723">c0022 clean low-risk</text>
+    <rect x="20" y="120" width="165" height="36" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="102" y="142" text-anchor="middle" font-size="12" fill="#2c2723">c0032 open guess</text>
+    <rect x="20" y="162" width="165" height="36" rx="8" fill="#eaeef2" stroke="#1d4ed8"/>
+    <text x="102" y="184" text-anchor="middle" font-size="12" fill="#2c2723">f0023 unclassified</text>
+    <rect x="235" y="24" width="190" height="84" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="330" y="50" text-anchor="middle" font-size="13" fill="#1a7f37">One digest (digest.tsv)</text>
+    <text x="330" y="70" text-anchor="middle" font-size="11" fill="#2c2723">c0021 + c0022 listed by ID</text>
+    <text x="330" y="88" text-anchor="middle" font-size="11" fill="#2c2723">1 confirmation + re-verify</text>
+    <rect x="235" y="124" width="190" height="70" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="330" y="152" text-anchor="middle" font-size="13" fill="#7a5a18">One-at-a-time</text>
+    <text x="330" y="172" text-anchor="middle" font-size="11" fill="#2c2723">Notable &amp; high-risk stay solo</text>
+    <rect x="470" y="34" width="188" height="64" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="564" y="61" text-anchor="middle" font-size="12" fill="#2c2723">origin/main rules</text>
+    <text x="564" y="80" text-anchor="middle" font-size="11" fill="#6e655a">Human --rule-approve only</text>
+    <rect x="470" y="124" width="188" height="64" rx="8" fill="#eaeef2" stroke="#1d4ed8"/>
+    <text x="564" y="151" text-anchor="middle" font-size="12" fill="#2c2723">History proposer</text>
+    <text x="564" y="170" text-anchor="middle" font-size="11" fill="#6e655a">5+ approvals, 0 rejects</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>G1: Risk level is <code>risky</code></h3>
+    <ul class="pros">
+      <li>Batch approval touches the owner's approval surface, so adversarial design review caught real integration risks before coding (F1–F8).</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires a passing design review round before execution.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>G2: Per-project <code>&lt;root&gt;/approval-rules.toml</code> in <code>trackerstate.configNames</code> with <code>VetApprovalRulesCommit</code></h3>
+    <ul class="pros">
+      <li>Matches <code>tributaries.toml</code> and <code>outcomes.md</code> layout; agents/brokers cannot edit rules; concurrent dispatch runs stay unpaused on valid human rule commits.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds a commit vetter and <code>ValidateApprovalRules</code> publish hook.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>G3: History-only proposal threshold of 5 clean human-approved tickets</h3>
+    <ul class="pros">
+      <li>Matches <code>outcomes.MinSample = 5</code>, excludes <code>outcomes.md</code> and agent guesses strictly per capture, and disqualifies any bucket with a rejection.</li>
+    </ul>
+    <ul class="cons">
+      <li>Smaller projects need 5 clean approvals in one bucket before seeing a proposal.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>G4: CLI-first surface in <code>./zn approve</code> (no <code>z-nile/app/</code> edits)</h3>
+    <ul class="pros">
+      <li>Minimal blast radius right after <code>f0482</code> merged; reuses existing <code>queue/ruling/apply</code> and <code>batch</code> paths verbatim.</li>
+    </ul>
+    <ul class="cons">
+      <li>Web app digest grouping can be added later as a separate UI ticket if desired.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>G5: Offline failed-check detection from <code>attempts.tsv</code> and <code>results.txt</code></h3>
+    <ul class="pros">
+      <li>Keeps <code>./zn approve --queue</code> fast and offline while failing closed on any outcome outside the non-failure allowlist or any parse error.</li>
+    </ul>
+    <ul class="cons">
+      <li>An unrecorded local check failure outside dispatch or <code>results.txt</code> is not visible until recorded.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
