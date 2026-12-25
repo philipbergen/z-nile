@@ -319,7 +319,8 @@ func TestSpendSpanReadsSessionsAndSharesTokensOnce(t *testing.T) {
 			strconv.Itoa(in) + `,"cache_creation_input_tokens":20,"output_tokens":30}}}` + "\n"
 	}
 	// This checkout's Claude and Grok sessions, inside the span.
-	writeFile(t, filepath.Join(f.home, ".claude", "projects", strings.ReplaceAll(f.wtDir, "/", "-"), "s1.jsonl"), claudeLine("msg_1", 100), 0o644)
+	claudeEnc := strings.NewReplacer("/", "-", ".", "-").Replace(strings.TrimRight(f.wtDir, "/"))
+	writeFile(t, filepath.Join(f.home, ".claude", "projects", claudeEnc, "s1.jsonl"), claudeLine("msg_1", 100), 0o644)
 	writeFile(t, filepath.Join(f.home, ".grok", "sessions", guardutil.EncodePath(f.wtDir), "g1", "updates.jsonl"),
 		`{"timestamp":`+strconv.FormatInt(now.Unix(), 10)+`,"totalTokens":1000}`+"\n", 0o644)
 	// Another checkout's session in the same window must not count.
