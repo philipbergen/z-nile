@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="7c453fdb0cdb39880779ca4d3ef253a7bd1f934afbf26ac0dffd02044965ce2a">
+<title>f0450: Close work already on main</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --fill-bg: #fff6dc;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0450: Close work already on main</h1>
+  <p>First-class closing-raft enforcement (<code>Closes:</code>, <code>Read:</code>), symmetric N-way ticket splits (<code>Split:</code>), and moved guesses (<code>G&lt;n&gt; moved to &lt;id&gt;</code>) in pure Go so already-merged work can be audited, reviewed, traced, and closed honestly.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Thirteen tickets had code merged directly onto <code>main</code> outside a readied raft. Today, closing them with an empty stack lets <code>./zn trace --check</code> pass with <code>none</code> in every code cell, omits the merged commits from review briefs, cannot verify a reviewer read those commits, cannot enforce symmetric ticket splits, and cannot move unbuilt guesses off the closing ticket. <code>f0450</code> wires <code>Closes:</code>, <code>Read:</code>, <code>Split:</code>, and <code>G&lt;n&gt; moved to &lt;id&gt;</code> through <code>ready</code>, <code>trace</code>, <code>dispatch</code>, <code>work</code>, <code>done</code>, <code>audit</code>, and <code>approve</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="170" height="70" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="105" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Already-merged commits</text>
+    <text x="105" y="95" text-anchor="middle" font-size="11" fill="#57606a">untracked by closing raft</text>
+    <line x1="190" y1="80" x2="230" y2="80" stroke="#57606a" stroke-width="2"/>
+    <rect x="230" y="45" width="180" height="70" rx="8" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="320" y="75" text-anchor="middle" font-size="13" fill="#1f2328">trace allows "none"</text>
+    <text x="320" y="95" text-anchor="middle" font-size="11" fill="#cf222e">empty review diff; no Read:</text>
+    <line x1="410" y1="80" x2="450" y2="80" stroke="#57606a" stroke-width="2"/>
+    <rect x="450" y="45" width="170" height="70" rx="8" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="535" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Splits &amp; moved guesses</text>
+    <text x="535" y="95" text-anchor="middle" font-size="11" fill="#cf222e">unchecked; guesses stuck</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/trackerfmt/closing.go</code> &amp; <code>z-nile/go/internal/trackerfmt/closing_test.go</code>: pure parsers and checkers for <code>Closes:</code>, <code>Read:</code>, <code>Split:</code>, <code>SubjectMatchesMember</code>, <code>MissingCommitSHAs</code>, <code>SolutionSentences</code>, <code>CheckSplitGroup</code>, <code>HasScopeDecisionForIDs</code>, <code>ActiveGuesses</code>, <code>CountActiveGuesses</code>, and <code>GuessesExtend</code>.</li>
+    <li><code>z-nile/go/internal/trackerfmt/contract.go</code>: extend <code>Guess</code> with <code>MovedTo</code> and parse/render/append <code>G&lt;n&gt; moved to &lt;id&gt;</code> while keeping <code>guesses.md</code> append-only.</li>
+    <li><code>z-nile/go/internal/cmd/deliveryutil/closing.go</code> &amp; <code>z-nile/go/internal/cmd/deliveryutil/guesscheck.go</code>: shared git helpers for resolving commits, ancestry, changed paths, patches, member commits, and closing diffs; wire <code>GuessesExtend</code> and active guess counts.</li>
+    <li><code>z-nile/go/internal/cmd/ready/closing.go</code> &amp; <code>z-nile/go/internal/cmd/ready/ready.go</code>: validate <code>Closes:</code> commits exist on <code>origin/main</code> and cover every source-changing member commit on <code>origin/main</code>.</li>
+    <li><code>z-nile/go/internal/cmd/trace/trace.go</code>: union <code>Closes:</code> changed source files into <code>changedSources</code>, check citations at stack head, and ban <code>none</code> code cells on closing rafts.</li>
+    <li><code>z-nile/go/internal/dispatch/prompt.go</code>, <code>z-nile/go/internal/cmd/dispatch/step.go</code>, <code>z-nile/go/internal/cmd/work/work.go</code>, &amp; <code>z-nile/go/internal/cmd/work/workread.go</code>: include every <code>Closes:</code> commit diff and <code>Read:</code> requirement in code-review and final-review briefs, validate closing rafts in <code>blockFor</code>, and count active guesses.</li>
+    <li><code>z-nile/go/internal/cmd/done/closing.go</code> &amp; <code>z-nile/go/internal/cmd/done/done.go</code>: enforce <code>Read:</code> coverage on the latest <code>final-review-NNN.md</code> and applicable <code>review-NNN.md</code> files, enforce <code>Scope decision</code> peer coverage for <code>Split:</code> tickets, and count active guesses.</li>
+    <li><code>z-nile/go/internal/cmd/audit/split.go</code> &amp; <code>z-nile/go/internal/cmd/audit/audit.go</code>: enforce N-way <code>Split:</code> symmetry, pre-split <code>## Solution</code> sentence coverage via <code>PreSplitDoc</code>, and moved-guess target verification.</li>
+    <li><code>z-nile/go/internal/cmd/approve/gather.go</code>, <code>z-nile/go/internal/cmd/approve/place.go</code>, <code>z-nile/go/internal/cmd/approve/land.go</code>, <code>z-nile/go/internal/cmd/land/scope.go</code>, <code>z-nile/go/internal/cmd/query/guesses.go</code>, <code>z-nile/go/internal/cmd/trustfacts/trustfacts.go</code>, &amp; <code>z-nile/go/internal/trackerindex/index.go</code>: filter moved guesses from the approval walk and active counts while keeping raw-file contract hashing and prefix coverage aligned.</li>
+    <li><code>.trackers/z-nile/issues/f0450/acceptance/</code>: sequestered Go acceptance tests covering AC1 through AC10.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="175" height="70" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="107" y="75" text-anchor="middle" font-size="13" fill="#1f2328">ready checks Closes:</text>
+    <text x="107" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">all origin/main member code</text>
+    <line x1="195" y1="80" x2="230" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="230" y="45" width="185" height="70" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="322" y="75" text-anchor="middle" font-size="13" fill="#1f2328">trace + briefs + done</text>
+    <text x="322" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">no "none"; diffs + Read: required</text>
+    <line x1="415" y1="80" x2="450" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="450" y="45" width="170" height="70" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="535" y="75" text-anchor="middle" font-size="13" fill="#1f2328">audit + approve</text>
+    <text x="535" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">N-way splits &amp; moved guesses</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>G1: Risk classification (risky)</h3>
+    <ul class="pros">
+      <li>Changes <code>ready</code>, <code>trace --check</code>, <code>audit</code>, and <code>done</code> delivery guards, so pre-code owner approval protects the pipeline.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires pre-code approval before implementation starts.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>G2: Code-review Read: enforcement alongside c0458 single-review flow</h3>
+    <ul class="pros">
+      <li>Always checks <code>Read:</code> on the latest <code>final-review-NNN.md</code>, on any existing <code>review-NNN.md</code>, and requires <code>review-NNN.md</code> for <code>risk: risky</code> members under <code>layers: reviewed</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Easy/normal layers without a separate <code>review-NNN.md</code> verify <code>Read:</code> solely via <code>final-review-NNN.md</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>G3: Top-level directive placement and git-history pre-split baseline</h3>
+    <ul class="pros">
+      <li>Accepts <code>Closes:</code> and <code>Split:</code> in frontmatter or body, and derives pre-split <code>## Solution</code> from the parent commit before <code>Split:</code> appeared (zero duplicate snapshot files).</li>
+    </ul>
+    <ul class="cons">
+      <li>Shallow clones without pre-split history emit a <code>split-no-baseline</code> warning instead of verifying sentences.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>G4: Hash full normalized guesses.md including moved lines</h3>
+    <ul class="pros">
+      <li>Moving a guess invalidates stale approvals automatically while <code>ActiveGuesses</code> omits moved guesses from the approval walk and active counts.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires re-approval after moving a guess off an already-approved ticket.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
