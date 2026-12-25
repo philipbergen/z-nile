@@ -3,9 +3,7 @@ package spendutil
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -45,19 +43,10 @@ func TestWriteBusSpendAndRowsForItemOffMain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	tmp := t.TempDir()
-	runGit := func(args ...string) string {
-		t.Helper()
-		cmd := exec.Command("git", args...)
-		cmd.Dir = tmp
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, string(out))
-		}
-		return strings.TrimSpace(string(out))
-	}
-	runGit("init", "-q", "-b", "main")
-	runGit("config", "user.name", "Bus Tester")
-	runGit("config", "user.email", "bus@example.invalid")
+	env := cleanTestEnv(t)
+	runGit(t, tmp, env, "init", "-q", "-b", "main")
+	runGit(t, tmp, env, "config", "user.name", "Bus Tester")
+	runGit(t, tmp, env, "config", "user.email", "bus@example.invalid")
 	itemDir := filepath.Join(tmp, ".trackers", "z-nile", "issues", "c0010")
 	if err := os.MkdirAll(itemDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -65,12 +54,12 @@ func TestWriteBusSpendAndRowsForItemOffMain(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(itemDir, "c0010.md"), []byte("---\nid: c0010\ncreated: 2026-12-15\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runGit("add", "-A")
-	runGit("commit", "-qm", "seed")
-	headBefore := runGit("rev-parse", "HEAD")
+	runGit(t, tmp, env, "add", "-A")
+	runGit(t, tmp, env, "commit", "-qm", "seed")
+	headBefore := runGit(t, tmp, env, "rev-parse", "HEAD")
 
 	tok := int64(321)
-	sha, err := WriteBusSpend(ctx, tmp, nil, map[string][]Row{
+	sha, err := WriteBusSpend(ctx, tmp, env, map[string][]Row{
 		"c0010": {{
 			When:    "2026-12-18 10:00",
 			Subject: "prep-bus",
@@ -85,13 +74,13 @@ func TestWriteBusSpendAndRowsForItemOffMain(t *testing.T) {
 	if err != nil || sha == "" {
 		t.Fatalf("WriteBusSpend: sha=%q err=%v", sha, err)
 	}
-	if headAfter := runGit("rev-parse", "HEAD"); headAfter != headBefore {
+	if headAfter := runGit(t, tmp, env, "rev-parse", "HEAD"); headAfter != headBefore {
 		t.Fatalf("HEAD moved: before=%s after=%s", headBefore, headAfter)
 	}
 	if _, err := os.Stat(filepath.Join(itemDir, "spend.d")); err == nil {
 		t.Fatal("expected zero spend.d directory created on disk")
 	}
-	rows, err := RowsForItem(ctx, tmp, nil, "c0010", itemDir, "2026-12-15", false)
+	rows, err := RowsForItem(ctx, tmp, env, "c0010", itemDir, "2026-12-15", false)
 	if err != nil || len(rows) != 1 || rows[0].Model != "gemini-4-neon-high" || rows[0].Tokens == nil || *rows[0].Tokens != 321 {
 		t.Fatalf("RowsForItem: rows=%+v err=%v", rows, err)
 	}

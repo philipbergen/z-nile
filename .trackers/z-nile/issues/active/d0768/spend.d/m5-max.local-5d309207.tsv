@@ -1,0 +1,17 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 04:12	4 runs	0	0	other			36.502	11.260			tokens,ai
+2026-12-25 04:13	d0768: check origin/main conflict and use clean git env in bus_test	119	22	build							tokens,wall,cpu,ai
+2026-12-25 04:19	static	0	0	test			48.137	27.104		48.137	tokens,ai
+2026-12-25 04:20	1 spec	0	0	test			33.150	11.358		33.150	tokens,ai
+2026-12-25 04:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 04:21	affected	0	0	test			70.788	27.179		70.788	tokens,ai
+2026-12-25 04:23	affected	0	0	test			10.169	7.334		10.169	tokens,ai
+2026-12-25 04:27	R0476: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 04:28	d0768: fix final-review-001 F1 and F2	9	5	code-review							tokens,wall,cpu,ai
+2026-12-25 04:28	R0476: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 04:34	affected	0	0	test			94.802	28.419		94.802	tokens,ai
+2026-12-25 04:36	R0476: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 04:36	R0476: harvest final-review-002	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 04:40	static	0	0	test			188.201	13.886		188.201	tokens,ai
+2026-12-25 04:41	1 spec	0	0	test			14.303	5.449		14.303	tokens,ai
+2026-12-25 04:41	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

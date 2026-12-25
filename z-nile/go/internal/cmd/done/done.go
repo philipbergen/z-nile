@@ -320,7 +320,11 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 
 	if preOntoPr == "main" {
-		if clean, detail := deliveryutil.CanMergeCleanly(ctx, e, preOntoBase, land); !clean && !deliveryutil.OnlySpendConflict(detail) {
+		conflictOnto := mainSHA
+		if conflictOnto == "" {
+			conflictOnto = preOntoBase
+		}
+		if clean, detail := deliveryutil.CanMergeCleanly(ctx, e, conflictOnto, land); !clean && !deliveryutil.OnlySpendConflict(detail) {
 			return stateutil.CLIFail(deliveryutil.DoneConflict(topLayer.Name, raft.ID, detail))
 		}
 	}
