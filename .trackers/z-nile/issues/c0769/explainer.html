@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="5bdabe256e2ba8c12e442c393872b73175ea22097164cb8634b02e70510d7970">
+<title>c0769: Narrow port_golden_test stderr for optional data.kalloc.1024 line</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0769: Narrow port_golden_test stderr for optional data.kalloc.1024 line</h1>
+  <p>Prep design explainer for the chore that keeps both copies of <code>port_golden_test.go</code> green on macOS and Linux when <code>d0426</code> emits an optional kernel-zone warning on <code>stderr</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>The golden tests in <code>z-nile/go/internal/porttest/port_golden_test.go</code> and its byte-identical promoted copy in <code>z-nile/tests/acceptance/c0594/port_golden_test.go</code> compare both <code>stdout</code> and <code>stderr</code> byte-for-byte against saved golden records. Once <code>d0426</code> emits an optional macOS warning line (<code>data.kalloc.1024: &lt;count&gt; (warn &lt;warn&gt;, refuse &lt;refuse&gt;)</code>) on <code>stderr</code> from <code>zn work next</code>, those golden tests would fail on a Mac approaching the warning threshold even though <code>stdout</code> and exit codes are unchanged.</p>
+  <p>This chore adds a narrow pure sanitizer helper, <code>portKzoneStderr</code>, directly after the existing <code>portIdeaHint</code> helper in both byte-identical copies. It strips only well-formed optional <code>data.kalloc.1024</code> lines inside <code>--- stderr</code> blocks of <code>work/</code> golden cases, fails closed on malformed lines, and leaves <code>stdout</code>, all other <code>stderr</code> lines, all <code>golden-*.txt</code> files, and all non-<code>work/</code> cases untouched.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="160" height="70" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="100" y="75" text-anchor="middle" font-size="13" fill="#1f2328">zn work next stderr</text>
+    <text x="100" y="95" text-anchor="middle" font-size="11" fill="#57606a">optional kalloc warning</text>
+    <line x1="180" y1="80" x2="230" y2="80" stroke="#57606a" stroke-width="2"/>
+    <rect x="230" y="45" width="180" height="70" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="320" y="75" text-anchor="middle" font-size="13" fill="#2c2723">portQuestions +</text>
+    <text x="320" y="95" text-anchor="middle" font-size="13" fill="#2c2723">portIdeaHint only</text>
+    <line x1="410" y1="80" x2="460" y2="80" stroke="#57606a" stroke-width="2"/>
+    <rect x="460" y="45" width="160" height="70" rx="8" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="540" y="75" text-anchor="middle" font-size="13" fill="#82071e">golden mismatch</text>
+    <text x="540" y="95" text-anchor="middle" font-size="11" fill="#82071e">fails on macOS</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/porttest/port_golden_test.go</code>: add <code>portKzoneLine</code> regex and pure <code>portKzoneStderr(name, got string) (string, error)</code> after <code>portIdeaHint</code>, and call it in <code>TestPortGolden</code> immediately after <code>portIdeaHint</code> and before comparing with <code>want</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0594/port_golden_test.go</code>: exact byte-identical copy of the updated <code>port_golden_test.go</code> so <code>c0594</code> AC5 symmetry holds.</li>
+    <li><code>z-nile/go/internal/porttest/kzone_stderr_test.go</code>: editable parallel Go unit tests covering edge cases for all 8 behavioural rules.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="150" height="70" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="95" y="75" text-anchor="middle" font-size="13" fill="#1f2328">work/ record</text>
+    <text x="95" y="95" text-anchor="middle" font-size="11" fill="#57606a">stderr optional line</text>
+    <line x1="170" y1="80" x2="215" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="215" y="45" width="210" height="70" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="320" y="73" text-anchor="middle" font-size="13" fill="#1a7f37">portKzoneStderr</text>
+    <text x="320" y="93" text-anchor="middle" font-size="11" fill="#1a7f37">strict regex, stderr only, fail closed</text>
+    <line x1="425" y1="80" x2="470" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="470" y="45" width="150" height="70" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="545" y="75" text-anchor="middle" font-size="13" fill="#1a7f37">exact golden match</text>
+    <text x="545" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">macOS &amp; Linux green</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Scope to all <code>work/</code> golden cases (<code>work/nothing-ready</code> and <code>work/takes-a-ready-raft</code>)</h3>
+    <ul class="pros">
+      <li>Covers both golden cases that invoke <code>zn work next</code> (not only <code>work/nothing-ready</code>).</li>
+      <li>Leaves every non-<code>work/</code> golden record completely untouched.</li>
+    </ul>
+    <ul class="cons">
+      <li>Slightly broader than naming only <code>work/nothing-ready</code>, though bounded to the two <code>work/</code> cases.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Strict regex inside <code>--- stderr</code> blocks, failing closed on malformed lines</h3>
+    <ul class="pros">
+      <li>Prevents hiding accidental <code>stdout</code> emissions, unrelated <code>stderr</code> diagnostics, or error text appended to a <code>data.kalloc.1024:</code> line.</li>
+      <li>Preserves byte-identity between <code>porttest</code> and <code>c0594</code> using standard-library-only Go and leaving all <code>golden-*.txt</code> files unchanged.</li>
+    </ul>
+    <ul class="cons">
+      <li>If <code>d0426</code> changes the exact wording of its warning line, the regex fails loudly and needs a one-line update.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
