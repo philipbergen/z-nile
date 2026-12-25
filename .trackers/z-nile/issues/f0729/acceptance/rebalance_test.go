@@ -154,7 +154,7 @@ func commitAndPush(t *testing.T, repo string, env []string, msg string) {
 
 func issueDoc(id, title, status, extraFront, problem, solution string) string {
 	var b strings.Builder
-	b.WriteString("---\nid: " + id + "\ntype: feature\ntitle: " + title + "\nslug: slug-" + id + "\n")
+	b.WriteString("---\nid: " + id + "\ntype: feature\ntitle: " + title + "\nslug: " + id + "\n")
 	b.WriteString("design: draft\ncreated: 2026-12-21\nstatus: " + status + "\n")
 	b.WriteString(extraFront)
 	b.WriteString("---\n\n# " + id + ": " + title + "\n\n## Problem\n" + problem + "\n\n## Solution\n" + solution + "\n")
@@ -296,15 +296,62 @@ func TestF0729AC3_DeterministicPrecedenceAndFailClosedConfig(t *testing.T) {
 	for _, want := range []string{
 		"demo: f0010 unsorted -> beta (cohort:grp-a)",
 		"demo: f0011 unsorted -> beta (depends_on:f0002)",
-		"demo: f0012 removed-trib -> alpha (keyword:3)",
+		"demo: f0012 removed-trib -> alpha (similarity:",
 		"demo: f0013 unsorted -> alpha (depends_on:f0012)",
 		"demo: f0014 unsorted -> alpha (fallback)",
 		"demo: f0016 unsorted -> beta (depends_on:f0017)",
-		"demo: f0017 unsorted -> beta (keyword:2)",
+		"demo: f0017 unsorted -> beta (similarity:",
 	} {
 		if !strings.Contains(out1, want) {
 			t.Errorf("missing %q in:\n%s", want, out1)
 		}
+	}
+
+	// Distinctive high-IDF terms beat a long generic purpose shared by many corpus docs.
+	repoDist, _, envDist := initRepoWithOrigin(t)
+	writeFile(t, repoDist, ".trackers/demo/tributaries.toml",
+		"[[tributary]]\nname = \"generic\"\npurpose = \"One go tool app in the real repository for tickets and board.\"\n\n"+
+			"[[tributary]]\nname = \"specific\"\npurpose = \"Heartbeat claims.\"\n")
+	for _, id := range []string{"c0001", "c0002", "c0003", "c0004", "c0005"} {
+		writeFile(t, repoDist, ".trackers/demo/issues/done/"+id+"/"+id+".md",
+			issueDoc(id, "General tool app", "done-a-b-c", "tributary: \n",
+				"One go tool app real repository tickets board.", "App."))
+	}
+	writeFile(t, repoDist, ".trackers/demo/issues/c0006/c0006.md",
+		issueDoc("c0006", "Public github bridge", "new-a-b-c", "tributary: generic\n",
+			"One go tool app.", "Bridge."))
+	writeFile(t, repoDist, ".trackers/demo/issues/f0001/f0001.md",
+		issueDoc("f0001", "Heartbeat claims", "new-a-b-c", "tributary: \n",
+			"One go tool app in real repository.", "Track heartbeat claims."))
+	commitAndPush(t, repoDist, envDist, "seed distinctive")
+	outDist, errDist, codeDist := runCmd(t, repoDist, envDist, zn, "rebalance-tributaries", "--project", "demo")
+	if codeDist != 0 {
+		t.Fatalf("distinctive preview exit %d: %s", codeDist, errDist)
+	}
+	if !strings.Contains(outDist, "demo: f0001 unsorted -> specific (similarity:") {
+		t.Errorf("expected distinctive term to beat long generic purpose, got:\n%s", outDist)
+	}
+
+	// Member centroid matches tickets even when ticket tokens do not appear in the tributary purpose.
+	repoMem, _, envMem := initRepoWithOrigin(t)
+	writeFile(t, repoMem, ".trackers/demo/tributaries.toml",
+		"[[tributary]]\nname = \"alpha\"\npurpose = \"Unrelated alpha wording.\"\n\n"+
+			"[[tributary]]\nname = \"beta\"\npurpose = \"Completely separate beta wording.\"\n")
+	for _, id := range []string{"c0001", "c0002", "c0003"} {
+		writeFile(t, repoMem, ".trackers/demo/issues/"+id+"/"+id+".md",
+			issueDoc(id, "Bubblewrap linux sandbox", "new-a-b-c", "tributary: beta\n",
+				"Run bubblewrap jail on linux.", "Isolate sandbox."))
+	}
+	writeFile(t, repoMem, ".trackers/demo/issues/f0001/f0001.md",
+		issueDoc("f0001", "Bubblewrap jail", "new-a-b-c", "tributary: \n",
+			"Sandbox on linux.", "Use bubblewrap."))
+	commitAndPush(t, repoMem, envMem, "seed centroid")
+	outMem, errMem, codeMem := runCmd(t, repoMem, envMem, zn, "rebalance-tributaries", "--project", "demo")
+	if codeMem != 0 {
+		t.Fatalf("centroid preview exit %d: %s", codeMem, errMem)
+	}
+	if !strings.Contains(outMem, "demo: f0001 unsorted -> beta (similarity:") {
+		t.Errorf("expected member centroid match to beta, got:\n%s", outMem)
 	}
 
 	// Malformed tributaries.toml fails closed.

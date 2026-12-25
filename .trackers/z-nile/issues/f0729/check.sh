@@ -66,7 +66,7 @@ ac6() {
 
 check "AC1: preview selects only unassigned or absent open idle backlog tickets, prints assignments, makes no writes, and prints nothing to rebalance when none qualify" gotest ac1 '^TestF0729AC1_'
 check "AC2: selection skips active, done, retired, closed, preparing, live-raft member, already-valid, and tributary_pinned tickets" gotest ac2 '^TestF0729AC2_'
-check "AC3: deterministic matching reads tributaries.toml read-only, fails closed on malformed/empty/missing config, and applies cohort > upstream depends_on > keyword > reverse depends_on > fallback precedence" gotest ac3 '^TestF0729AC3_'
+check "AC3: deterministic matching reads tributaries.toml read-only, fails closed on malformed/empty/missing config, applies cohort > upstream depends_on > TF-IDF cosine similarity > reverse depends_on > fallback precedence, prefers distinctive high-IDF terms over long generic purposes, and matches tributary member centroids" gotest ac3 '^TestF0729AC3_'
 check "AC4: --apply refuses in main checkout, writes in linked worktree after previewing, edits only tributary: losslessly, is idempotent, and fails closed on malformed frontmatter before writing" gotest ac4 '^TestF0729AC4_'
 check "AC5: --project scopes to one project and invalid flags/arguments exit non-zero while --help prints usage and exits 0" gotest ac5 '^TestF0729AC5_'
 check "AC6: nativeGoCommands registers rebalance-tributaries sorted and duplicate-free, wave_d1/main/render wire and document it, and TestNativeGoCommands and TestAfterTheCutoverEveryCommandIsGo pass" ac6

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="40fd71350284b7275e512a4ee7db646fc9fdbf6ce8781604bf66551c30a8bc09">
+<title>f0729: Rebalance tributaries</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fef3c7;
+    --warn-fg: #92400e;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0729: Rebalance tributaries</h1>
+  <p>Adds <code>./zn rebalance-tributaries [--project &lt;name&gt;] [--apply]</code> to preview and atomically assign open idle backlog tickets into meaningful tributaries from <code>tributaries.toml</code> using smooth TF-IDF cosine similarity against existing member centroids and purpose vectors.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Open idle backlog tickets can end up unassigned (<code>unsorted</code>) or referencing a tributary removed from <code>tributaries.toml</code>. An earlier raw keyword-overlap matcher sent all 5 unsorted <code>z-nile</code> tickets to <code>omarchy</code> because of common words like <code>go</code>, <code>one</code>, and <code>zn</code> (22.5% leave-one-out accuracy). This redesigned command uses smooth TF-IDF cosine similarity blending each tributary's existing member centroid with <code>0.25x</code> its weighted name/purpose vector (69.2% LOO accuracy, zero sent to <code>omarchy</code>), anchors status overlays to <code>origin/main</code> blobs, skips tickets listed in live <code>preparing</code> rafts, and writes only <code>tributary:</code> inside a linked worktree when <code>--apply</code> is passed.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="34" width="170" height="52" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="109" y="56" text-anchor="middle" font-size="13" fill="#1f2328">tributaries.toml</text>
+    <text x="109" y="74" text-anchor="middle" font-size="11" fill="#57606a">(read-only list)</text>
+
+    <rect x="245" y="24" width="190" height="52" rx="8" fill="#fff6dc" stroke="#92400e"/>
+    <text x="340" y="46" text-anchor="middle" font-size="13" fill="#92400e">Idle backlog tickets</text>
+    <text x="340" y="64" text-anchor="middle" font-size="11" fill="#6e655a">empty / unsorted / removed</text>
+
+    <rect x="245" y="102" width="190" height="52" rx="8" fill="#f6e6e6" stroke="#8a3d3d"/>
+    <text x="340" y="124" text-anchor="middle" font-size="13" fill="#8a3d3d">Raw keyword overlap</text>
+    <text x="340" y="142" text-anchor="middle" font-size="11" fill="#6e655a">22.5% LOO (omarchy pile-up)</text>
+
+    <rect x="486" y="62" width="170" height="56" rx="8" fill="#f6e6e6" stroke="#8a3d3d"/>
+    <text x="571" y="86" text-anchor="middle" font-size="13" fill="#8a3d3d">Misgrouped boards</text>
+    <text x="571" y="104" text-anchor="middle" font-size="11" fill="#57606a">stale overlays &amp; raft noise</text>
+
+    <line x1="194" y1="60" x2="245" y2="50" stroke="#57606a" stroke-width="1.5"/>
+    <line x1="435" y1="50" x2="486" y2="85" stroke="#8a3d3d" stroke-width="1.5"/>
+    <line x1="435" y1="128" x2="486" y2="95" stroke="#8a3d3d" stroke-width="1.5"/>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/rebalance/plan.go</code>: pure 4-pass deterministic planner (<code>Tokenize</code>, <code>TokenizeCounts</code>, <code>PlanProject</code>, <code>FormatLine</code>, <code>FormatSummary</code>) using smooth TF-IDF cosine similarity (member centroid + <code>0.25x</code> weighted name/purpose vector, sorted-key dot product, <code>1e-12</code> tie tolerance).</li>
+    <li><code>z-nile/go/internal/cmd/rebalance/rebalance.go</code>: edge adapter with strict CLI flag parsing, <code>cli.ListedRoot</code> scoping, <code>query.ParseTributaries</code> / <code>query.CheckTributaries</code> validation, origin-anchored <code>stateutil.EffectiveStatusOverlayFor</code> + <code>OriginTreeWithBlobs</code>, rafting-window <code>liveMembers</code> collection, <code>cli.RefuseInMainCheckout</code>, fail-closed <code>frontmatter.Parse</code> pre-validation, preview output, and atomic <code>fsx.ReplaceFile</code> updates.</li>
+    <li><code>z-nile/go/internal/cmd/rebalance/rebalance_test.go</code>: parallel unit, edge-case, origin-overlay, rafting-window, <code>wont_do:</code>, done/retired/closed-raft, centroid, tie-breaking, and lossless-write tests.</li>
+    <li><code>z-nile/go/cmd/zn/commands.go</code>: registers <code>rebalance-tributaries</code> in sorted order inside <code>nativeGoCommands</code>.</li>
+    <li><code>z-nile/go/cmd/zn/wave_d1.go</code>: wires <code>rebalance-tributaries</code> to <code>rebalance.Run</code> with <code>readOnly: false</code> so <code>GuardRepoRoot</code> runs.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code>: documents <code>rebalance-tributaries</code> in CLI <code>usage</code>.</li>
+    <li><code>z-nile/go/internal/cmd/stateutil/render.go</code>: documents <code>rebalance-tributaries</code> in <code>UsageText</code>.</li>
+    <li><code>z-nile/go/cmd/zn/commands_test.go</code>: bumps the exact <code>nativeGoCommands</code> count assertion (<code>99 -&gt; 100</code> on <code>f0ca78775d</code>).</li>
+    <li><code>z-nile/go/internal/cmd/gostatus/gostatus_test.go</code>: bumps the exact command count assertion in <code>TestAfterTheCutoverEveryCommandIsGo</code> (<code>99 -&gt; 100</code>).</li>
+    <li><code>z-nile/tests/tooling/live-cli.watch.txt</code>: lists <code>plan.go</code>, <code>rebalance.go</code>, and <code>rebalance_test.go</code> for <code>TestLiveSpecsWatchEveryGoSource</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="20" y="28" width="145" height="52" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="92" y="50" text-anchor="middle" font-size="12" fill="#1f2328">tributaries.toml</text>
+    <text x="92" y="68" text-anchor="middle" font-size="10" fill="#57606a">validated read-only</text>
+
+    <rect x="20" y="100" width="145" height="52" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="92" y="122" text-anchor="middle" font-size="12" fill="#1f2328">origin-anchored</text>
+    <text x="92" y="140" text-anchor="middle" font-size="10" fill="#57606a">overlay + live rafts</text>
+
+    <rect x="205" y="56" width="160" height="68" rx="8" fill="#e6f2fa" stroke="#1f5c8a"/>
+    <text x="285" y="84" text-anchor="middle" font-size="12" fill="#1f5c8a">TF-IDF Cosine (4-pass)</text>
+    <text x="285" y="102" text-anchor="middle" font-size="10" fill="#2c2723">centroid + 0.25x purpose</text>
+
+    <rect x="405" y="30" width="120" height="50" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="465" y="52" text-anchor="middle" font-size="12" fill="#1a7f37">Preview stdout</text>
+    <text x="465" y="68" text-anchor="middle" font-size="10" fill="#2c2723">69.2% LOO accuracy</text>
+
+    <rect x="405" y="100" width="120" height="50" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="465" y="122" text-anchor="middle" font-size="12" fill="#1a7f37">--apply write</text>
+    <text x="465" y="138" text-anchor="middle" font-size="10" fill="#2c2723">worktree + atomic</text>
+
+    <rect x="558" y="60" width="102" height="60" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="609" y="86" text-anchor="middle" font-size="12" fill="#1a7f37">Idempotent</text>
+    <text x="609" y="104" text-anchor="middle" font-size="10" fill="#2c2723">tributary: only</text>
+
+    <line x1="165" y1="54" x2="205" y2="80" stroke="#1f5c8a" stroke-width="1.5"/>
+    <line x1="165" y1="126" x2="205" y2="100" stroke="#1f5c8a" stroke-width="1.5"/>
+    <line x1="365" y1="78" x2="405" y2="55" stroke="#1a7f37" stroke-width="1.5"/>
+    <line x1="365" y1="102" x2="405" y2="125" stroke="#1a7f37" stroke-width="1.5"/>
+    <line x1="525" y1="125" x2="558" y2="96" stroke="#1a7f37" stroke-width="1.5"/>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Smooth TF-IDF cosine centroid + 0.25x purpose matching</h3>
+    <ul class="pros">
+      <li>Raises real <code>z-nile</code> leave-one-out accuracy from 22.5% (89/396) to 69.2% (274/396) and eliminates the <code>omarchy</code> pile-up.</li>
+      <li>No magic document-frequency cutoff, zero external dependencies, offline and deterministic across machines, and cold-start tributaries remain unpenalized.</li>
+    </ul>
+    <ul class="cons">
+      <li>Scores depend on the current project corpus and existing assigned members; brand-new empty projects rely solely on purpose wording.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Origin-anchored status overlay and rafting-window exclusion</h3>
+    <ul class="pros">
+      <li>Uses the repository's single overlay rule (<code>stateutil.EffectiveStatusOverlayFor</code>) so stale <code>preparing</code> records never hide tickets or skew fallback counts.</li>
+      <li>Skips issues already listed in live <code>preparing</code> rafts even before <code>z-raft</code> carries <code>raft:</code> onto the issue document.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one local <code>git ls-tree origin/main</code> call when the status overlay is non-empty.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Preview-first with worktree-only atomic <code>--apply</code></h3>
+    <ul class="pros">
+      <li>Safe by default: preview makes zero writes, and <code>--apply</code> refuses in the main checkout and validates every edit before writing any file.</li>
+    </ul>
+    <ul class="cons">
+      <li>Applying changes requires a linked worktree and a pull request rather than editing the main checkout in place.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
