@@ -1,0 +1,12 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 07:17	d0773: union --on base raft paths for check.sh snapshot lint	281	74	build							tokens,wall,cpu,ai
+2026-12-25 07:17	static	0	0	test			23.669	25.315		23.669	tokens,ai
+2026-12-25 07:18	1 spec	0	0	test			2.923	2.258		2.923	tokens,ai
+2026-12-25 07:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 07:19	affected	0	0	test			29.410	15.626		29.410	tokens,ai
+2026-12-25 07:19	R0483: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 07:19	R0483: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 07:21	affected	0	0	test			2.975	4.458		2.975	tokens,ai
+2026-12-25 07:23	R0483: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 07:25	affected	0	0	test			25.661	15.784		25.661	tokens,ai
+2026-12-25 07:27	R0483: bind d0773	281	74	deliver	18737126	gemini-4-neon-xhigh					wall,cpu,ai

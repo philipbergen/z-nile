@@ -1,0 +1,2 @@
+z-nile/go/internal/cmd/ready/ready.go
+z-nile/go/internal/cmd/ready/ready_test.go

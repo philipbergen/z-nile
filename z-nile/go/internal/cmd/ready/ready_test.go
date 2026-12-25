@@ -216,23 +216,197 @@ func TestSingleAndRaftSnapshotRefusalRelistSnapBase(t *testing.T) {
 		},
 	}
 	issue := store.Item{ID: "c0010", Kind: store.KindIssue, State: store.StateBacklog, Dir: ".trackers/z-nile/issues/c0010"}
-	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md"); err == nil || !strings.Contains(err.Error(), "tests/missing-cas.spec.luau") {
+	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md", ""); err == nil || !strings.Contains(err.Error(), "tests/missing-cas.spec.luau") {
 		t.Fatalf("expected singleSnapshotRefusal to refuse missing path, got %v", err)
 	}
 	files[".trackers/z-nile/issues/c0010/check.sh"] = "test -f tests/ok.spec.luau\n"
-	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md"); err != nil {
+	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md", ""); err != nil {
 		t.Fatalf("expected singleSnapshotRefusal to pass by relisting snap.Base, got %v", err)
 	}
 
 	raft := store.Item{ID: "R0010", Kind: store.KindRaft, State: store.StateBacklog, Dir: ".trackers/z-nile/rafts/R0010"}
 	doneMember := store.Item{ID: "c0011", Kind: store.KindIssue, State: store.StateDone, Dir: ".trackers/z-nile/issues/done/c0011"}
 	files[".trackers/z-nile/issues/c0010/check.sh"] = "test -f tests/missing-raft-member.spec.luau\n"
-	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue, doneMember}, ".trackers/z-nile/rafts/R0010/R0010.md"); err == nil || !strings.Contains(err.Error(), "tests/missing-raft-member.spec.luau") || strings.Contains(err.Error(), "missing-done") {
+	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue, doneMember}, ".trackers/z-nile/rafts/R0010/R0010.md", ""); err == nil || !strings.Contains(err.Error(), "tests/missing-raft-member.spec.luau") || strings.Contains(err.Error(), "missing-done") {
 		t.Fatalf("expected raftSnapshotRefusal to refuse non-done member and skip done member, got %v", err)
 	}
 	files[".trackers/z-nile/issues/c0010/check.sh"] = "test -f tests/ok.spec.luau\n"
-	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue, doneMember}, ".trackers/z-nile/rafts/R0010/R0010.md"); err != nil {
+	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue, doneMember}, ".trackers/z-nile/rafts/R0010/R0010.md", ""); err != nil {
 		t.Fatalf("expected raftSnapshotRefusal to pass with done member skipped, got %v", err)
+	}
+}
+
+func TestListTreeAndMergeBasePaths(t *testing.T) {
+	t.Parallel()
+	repo, env := setupReadyLintGitFixture(t)
+	e := guardutil.Env{RepoRoot: repo, Environ: env}
+	git := readyTestRealGit(t)
+	run := func(args ...string) string {
+		cmd := exec.Command(git, args...)
+		cmd.Dir = repo
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+	mainSHA := run("rev-parse", "HEAD")
+
+	// Empty baseTip returns paths unchanged.
+	in := []string{"z-nile/tests/a.spec.luau", "z-nile/tests/b.spec.luau"}
+	got, err := mergeBasePaths(context.Background(), e, in, "")
+	if err != nil {
+		t.Fatalf("mergeBasePaths empty baseTip: %v", err)
+	}
+	if strings.Join(got, ",") != strings.Join(in, ",") {
+		t.Fatalf("got %v, want %v", got, in)
+	}
+
+	// Base commit adds a new path and overlaps z-nile/tests/ok.spec.luau.
+	run("checkout", "-q", "-b", "base-branch")
+	baseFile := filepath.Join(repo, "z-nile", "tests", "base-only.spec.luau")
+	if err := os.WriteFile(baseFile, []byte("-- base\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "-A")
+	run("commit", "-q", "-m", "add base-only")
+	baseSHA := run("rev-parse", "HEAD")
+	run("checkout", "-q", "main")
+
+	listed, err := listTreePaths(context.Background(), e, baseSHA)
+	if err != nil {
+		t.Fatalf("listTreePaths(baseSHA): %v", err)
+	}
+	foundBaseOnly := false
+	for _, p := range listed {
+		if p == "z-nile/tests/base-only.spec.luau" {
+			foundBaseOnly = true
+		}
+	}
+	if !foundBaseOnly {
+		t.Fatalf("expected base-only path in %v", listed)
+	}
+
+	mainPaths, err := listTreePaths(context.Background(), e, mainSHA)
+	if err != nil {
+		t.Fatalf("listTreePaths(mainSHA): %v", err)
+	}
+	merged, err := mergeBasePaths(context.Background(), e, mainPaths, baseSHA)
+	if err != nil {
+		t.Fatalf("mergeBasePaths(mainPaths, baseSHA): %v", err)
+	}
+	counts := make(map[string]int, len(merged))
+	for _, p := range merged {
+		counts[p]++
+	}
+	if counts["z-nile/tests/ok.spec.luau"] != 1 || counts["z-nile/tests/base-only.spec.luau"] != 1 {
+		t.Fatalf("expected deduplicated union, got counts ok=%d base-only=%d merged=%v",
+			counts["z-nile/tests/ok.spec.luau"], counts["z-nile/tests/base-only.spec.luau"], merged)
+	}
+	// Original mainPaths order comes first.
+	for i, p := range mainPaths {
+		if merged[i] != p {
+			t.Fatalf("merged[%d]=%q, want main path %q first", i, merged[i], p)
+		}
+	}
+
+	// Nonexistent ref fails closed.
+	if _, err := listTreePaths(context.Background(), e, "refs/heads/does-not-exist"); err == nil || !strings.Contains(err.Error(), "cannot list refs/heads/does-not-exist for check.sh lint") {
+		t.Fatalf("expected listTreePaths error on missing ref, got %v", err)
+	}
+	if _, err := mergeBasePaths(context.Background(), e, mainPaths, "refs/heads/does-not-exist"); err == nil || !strings.Contains(err.Error(), "cannot list refs/heads/does-not-exist for check.sh lint") {
+		t.Fatalf("expected mergeBasePaths error on missing ref, got %v", err)
+	}
+}
+
+func TestReadySnapshotRefusalUnionsOnBasePaths(t *testing.T) {
+	t.Parallel()
+	repo, env := setupReadyLintGitFixture(t)
+	e := guardutil.Env{RepoRoot: repo, Environ: env}
+	git := readyTestRealGit(t)
+	run := func(args ...string) string {
+		cmd := exec.Command(git, args...)
+		cmd.Dir = repo
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+	mainSHA := run("rev-parse", "HEAD")
+
+	// Base commit adds z-nile/tests/base-only.spec.luau and a modified check.sh that passes on base.
+	run("checkout", "-q", "-b", "base-branch")
+	baseFile := filepath.Join(repo, "z-nile", "tests", "base-only.spec.luau")
+	if err := os.WriteFile(baseFile, []byte("-- base\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	baseCheck := filepath.Join(repo, ".trackers", "z-nile", "issues", "c0010", "check.sh")
+	if err := os.MkdirAll(filepath.Dir(baseCheck), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(baseCheck, []byte("test -f tests/ok.spec.luau\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "-A")
+	run("commit", "-q", "-m", "base adds file and check.sh")
+	baseSHA := run("rev-parse", "HEAD")
+	run("checkout", "-q", "main")
+
+	files := map[string]string{
+		".trackers/z-nile/issues/c0010/c0010.md": "",
+		".trackers/z-nile/issues/c0010/check.sh": "test -f tests/base-only.spec.luau\ntest -f tests/ok.spec.luau\n",
+		".trackers/z-nile/rafts/R0010/R0010.md":  "",
+		".trackers/z-nile/rafts/R0010/check.sh":  "true\n",
+	}
+	snap := publish.Snapshot{
+		Base: mainSHA,
+		Paths: []string{
+			".trackers/z-nile/issues/c0010/c0010.md",
+			".trackers/z-nile/rafts/R0010/R0010.md",
+		},
+		Read: func(p string) (string, bool, error) {
+			v, ok := files[p]
+			return v, ok, nil
+		},
+	}
+	issue := store.Item{ID: "c0010", Kind: store.KindIssue, State: store.StateBacklog, Dir: ".trackers/z-nile/issues/c0010"}
+	raft := store.Item{ID: "R0010", Kind: store.KindRaft, State: store.StateBacklog, Dir: ".trackers/z-nile/rafts/R0010"}
+
+	// Accepts union of main-only and base-only paths.
+	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md", baseSHA); err != nil {
+		t.Fatalf("singleSnapshotRefusal with baseSHA should accept union, got %v", err)
+	}
+	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue}, ".trackers/z-nile/rafts/R0010/R0010.md", baseSHA); err != nil {
+		t.Fatalf("raftSnapshotRefusal with baseSHA should accept union, got %v", err)
+	}
+
+	// Plain ready (empty onBaseTip) still refuses base-only path.
+	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md", ""); err == nil || !strings.Contains(err.Error(), "tests/base-only.spec.luau") {
+		t.Fatalf("singleSnapshotRefusal with empty baseSHA should refuse base-only path, got %v", err)
+	}
+	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue}, ".trackers/z-nile/rafts/R0010/R0010.md", ""); err == nil || !strings.Contains(err.Error(), "tests/base-only.spec.luau") {
+		t.Fatalf("raftSnapshotRefusal with empty baseSHA should refuse base-only path, got %v", err)
+	}
+
+	// Refuses paths missing from both trees and ignores check.sh modified on baseSHA.
+	files[".trackers/z-nile/issues/c0010/check.sh"] = "test -f tests/missing-both.spec.luau\n"
+	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md", baseSHA); err == nil || !strings.Contains(err.Error(), "tests/missing-both.spec.luau") {
+		t.Fatalf("singleSnapshotRefusal should read check.sh from snap.Read and refuse missing-both, got %v", err)
+	}
+	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue}, ".trackers/z-nile/rafts/R0010/R0010.md", baseSHA); err == nil || !strings.Contains(err.Error(), "tests/missing-both.spec.luau") {
+		t.Fatalf("raftSnapshotRefusal should read check.sh from snap.Read and refuse missing-both, got %v", err)
+	}
+
+	// Invalid onBaseTip ref fails closed.
+	files[".trackers/z-nile/issues/c0010/check.sh"] = "test -f tests/ok.spec.luau\n"
+	if err := singleSnapshotRefusal(context.Background(), e, snap, issue, ".trackers/z-nile/issues/c0010/c0010.md", "refs/heads/invalid-base"); err == nil || !strings.Contains(err.Error(), "cannot list refs/heads/invalid-base for check.sh lint") {
+		t.Fatalf("singleSnapshotRefusal should fail closed on invalid baseSHA, got %v", err)
+	}
+	if err := raftSnapshotRefusal(context.Background(), e, snap, raft, []store.Item{issue}, ".trackers/z-nile/rafts/R0010/R0010.md", "refs/heads/invalid-base"); err == nil || !strings.Contains(err.Error(), "cannot list refs/heads/invalid-base for check.sh lint") {
+		t.Fatalf("raftSnapshotRefusal should fail closed on invalid baseSHA, got %v", err)
 	}
 }
 
