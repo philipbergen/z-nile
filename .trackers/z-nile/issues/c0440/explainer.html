@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="b950b6e1d4cab3aacfda3b9844c013c5eb68f9039a60fb69d08f5698710e2f7c">
+<title>c0440: Hook refuses cd then command</title>
+<style>
+  :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0440: Hook refuses cd then command</h1>
+  <p>Extend the shell-aware <code>boundcmd</code> PreToolUse hook to refuse <code>;</code>, newline, <code>||</code>, single <code>&amp;</code>, or a direct pipe after <code>cd</code>, requiring unbroken <code>&amp;&amp;</code> chains or absolute paths.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>When an agent runs <code>cd &lt;dir&gt;; &lt;cmd&gt;</code> and <code>cd</code> fails, the following command silently executes in the original checkout (such as the main checkout). This chore adds a pure <code>checkCdChain</code> pass to <code>z-nile/go/internal/boundcmd</code> reusing the existing shell tokenizer so quotes, redirections, comments, and non-shell heredoc bodies are ignored while unsafe separators after <code>cd</code> are refused cleanly.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150">
+    <rect x="30" y="40" width="210" height="65" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="135" y="70" text-anchor="middle" font-size="13" fill="#1f2328">cd missing; ./zn gate</text>
+    <text x="135" y="90" text-anchor="middle" font-size="11" fill="#57606a">PreToolUse hook allows</text>
+    <line x1="240" y1="72" x2="320" y2="72" stroke="#cf222e" stroke-width="2"/>
+    <rect x="320" y="40" width="290" height="65" rx="8" fill="#fbe9e7" stroke="#cf222e"/>
+    <text x="465" y="70" text-anchor="middle" font-size="13" fill="#cf222e">cd fails; gate runs in main!</text>
+    <text x="465" y="90" text-anchor="middle" font-size="11" fill="#cf222e">mutates wrong checkout / live state</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/boundcmd/split.go</code>: elide unquoted <code>\&lt;newline&gt;</code> line continuations and attach operators following closing <code>)</code> or <code>}</code> groups to the preceding command.</li>
+    <li><code>z-nile/go/internal/boundcmd/boundcmd.go</code>: add pure <code>checkCdChain(p parts) Verdict</code> and invoke it in <code>judge.text</code> right after the per-command guard loop.</li>
+    <li><code>z-nile/go/internal/boundcmd/boundcmd_test.go</code>: document the single expected <code>c0440</code> override in <code>TestVerdictsMatchTheOriginal</code> (line 101 under <code>monitor: true</code>) and add parallel unit tests for all shell forms.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150">
+    <rect x="30" y="40" width="210" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="135" y="70" text-anchor="middle" font-size="13" fill="#1f2328">cd x; make / cd x || make</text>
+    <text x="135" y="90" text-anchor="middle" font-size="11" fill="#1a7f37">parsed by boundcmd.split</text>
+    <line x1="240" y1="72" x2="310" y2="72" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="310" y="40" width="300" height="65" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="460" y="70" text-anchor="middle" font-size="12" fill="#1a7f37">Refused (rule cd): use &amp;&amp; or abs path</text>
+    <text x="460" y="90" text-anchor="middle" font-size="11" fill="#1f2328">cd x &amp;&amp; make | tail -5 stays allowed</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Shell-aware AST check in <code>boundcmd</code> vs raw regex</h3>
+    <ul class="pros">
+      <li>Accurately ignores quotes, comments, redirections, and heredoc bodies while catching subshells, brace groups, <code>sh -c</code>, and line continuations.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires small tokenizer adjustments in <code>split.go</code> for line continuations and <code>)</code>/<code>}</code> operators.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Run <code>checkCdChain</code> after existing per-command rules</h3>
+    <ul class="pros">
+      <li>Preserves higher-priority <code>approve</code>, <code>loop</code>, and <code>unbounded</code> refusals when a command breaks both rules.</li>
+    </ul>
+    <ul class="cons">
+      <li>Commands violating both <code>loop</code> and <code>cd</code> report <code>loop</code> first rather than <code>cd</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
