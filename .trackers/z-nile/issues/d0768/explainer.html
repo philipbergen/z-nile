@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="4ecddf63b6efa86470c2d5e9bbdd05510744b20252d1c296049680c16fe6fe29">
+<title>d0768: Done conflict and bus test git</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff2e8;
+    --warn-fg: #9a3412;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0768: Done conflict and bus test git</h1>
+  <p>Two minimal defect fixes: check merge conflicts against <code>origin/main</code> before running <code>check.sh</code> in <code>./zn done</code>, and isolate <code>TestWriteBusSpendAndRowsForItemOffMain</code> from wrapper/fence git shims.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>First, when finishing a raft built on <code>main</code>, <code>./zn done</code> currently checks merge cleanliness against the raft's fork ancestor instead of the current tip of <code>origin/main</code>. Because a branch always merges cleanly with its own ancestor, conflicts with newer commits on <code>main</code> slip past the pre-check and waste time running <code>check.sh</code> before failing later. Second, a spend bus unit test invokes raw <code>git</code> from <code>PATH</code> with a nil environment, so it breaks whenever a test runner puts a wrapper or fence git shim ahead of the real binary.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 190">
+    <rect x="20" y="25" width="170" height="54" rx="8" fill="#fff2e8" stroke="#9a3412"/>
+    <text x="105" y="48" text-anchor="middle" font-size="13" fill="#2c2723">done.go:323</text>
+    <text x="105" y="66" text-anchor="middle" font-size="11" fill="#6e655a">checks preOntoBase (fork)</text>
+    <line x1="190" y1="52" x2="235" y2="52" stroke="#9a3412" stroke-width="2"/>
+    <rect x="235" y="25" width="165" height="54" rx="8" fill="#fff2e8" stroke="#9a3412"/>
+    <text x="317" y="48" text-anchor="middle" font-size="13" fill="#2c2723">RunCheck(raft)</text>
+    <text x="317" y="66" text-anchor="middle" font-size="11" fill="#6e655a">runs check.sh needlessly</text>
+    <line x1="400" y1="52" x2="445" y2="52" stroke="#9a3412" stroke-width="2"/>
+    <rect x="445" y="25" width="175" height="54" rx="8" fill="#fff2e8" stroke="#9a3412"/>
+    <text x="532" y="48" text-anchor="middle" font-size="13" fill="#2c2723">Late conflict failure</text>
+    <text x="532" y="66" text-anchor="middle" font-size="11" fill="#6e655a">at merge step</text>
+
+    <rect x="20" y="110" width="260" height="54" rx="8" fill="#fff2e8" stroke="#9a3412"/>
+    <text x="150" y="133" text-anchor="middle" font-size="13" fill="#2c2723">bus_test.go:50</text>
+    <text x="150" y="151" text-anchor="middle" font-size="11" fill="#6e655a">exec.Command("git") + env=nil</text>
+    <line x1="280" y1="137" x2="345" y2="137" stroke="#9a3412" stroke-width="2"/>
+    <rect x="345" y="110" width="275" height="54" rx="8" fill="#fff2e8" stroke="#9a3412"/>
+    <text x="482" y="133" text-anchor="middle" font-size="13" fill="#2c2723">Hits z-nile/bin/git shim</text>
+    <text x="482" y="151" text-anchor="middle" font-size="11" fill="#6e655a">fails inside spec runner</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/done/done.go</code>: when <code>preOntoPr == "main"</code>, pass <code>mainSHA</code> (falling back to <code>preOntoBase</code> if empty) to <code>deliveryutil.CanMergeCleanly</code>. Leave <code>preOntoBase</code> unchanged for <code>checkOnto</code> and <code>forkBase</code>, and leave <code>--on &lt;base-raft&gt;</code> stacks unchanged.</li>
+    <li><code>z-nile/go/internal/cmd/done/done_conflict_test.go</code>: add parallel unit tests verifying conflicting <code>origin/main</code> refuses before <code>check.sh</code> runs and <code>--on</code> stacks keep their base-not-landed refusal.</li>
+    <li><code>z-nile/go/internal/cmd/spendutil/bus_test.go</code>: remove the bare local <code>exec.Command("git", ...)</code> closure and unused <code>"os/exec"</code> import, reuse <code>cleanTestEnv(t)</code> and <code>runGit(t, tmp, env, ...)</code> from <code>spendutil_test.go</code>, and pass <code>env</code> to <code>WriteBusSpend</code> and <code>RowsForItem</code>.</li>
+    <li><code>z-nile/tests/acceptance/d0768/d0768_test.go</code>: black-box Go acceptance tests pinning AC1 (conflict refuses before <code>check.sh</code>), AC2 (<code>--on</code> base-not-landed preserved), and AC3 (<code>bus_test.go</code> passes under a <code>z-nile/bin/git</code> wrapper shim with <code>ZN_REAL_GIT</code> set).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 190">
+    <rect x="20" y="25" width="215" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="127" y="48" text-anchor="middle" font-size="13" fill="#2c2723">done.go:323</text>
+    <text x="127" y="66" text-anchor="middle" font-size="11" fill="#1a7f37">checks mainSHA (fallback: preOntoBase)</text>
+    <line x1="235" y1="52" x2="295" y2="52" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="295" y="25" width="325" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="457" y="48" text-anchor="middle" font-size="13" fill="#2c2723">Refuses conflict before check.sh</text>
+    <text x="457" y="66" text-anchor="middle" font-size="11" fill="#1a7f37">--on stacks keep base-not-landed refusal</text>
+
+    <rect x="20" y="110" width="280" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="160" y="133" text-anchor="middle" font-size="13" fill="#2c2723">bus_test.go</text>
+    <text x="160" y="151" text-anchor="middle" font-size="11" fill="#1a7f37">cleanTestEnv(t) + runGit + env passed</text>
+    <line x1="300" y1="137" x2="355" y2="137" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="355" y="110" width="265" height="54" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="487" y="133" text-anchor="middle" font-size="13" fill="#2c2723">Passes everywhere</text>
+    <text x="487" y="151" text-anchor="middle" font-size="11" fill="#1a7f37">standalone and under wrapper git</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Pass cleanTestEnv into WriteBusSpend and RowsForItem as well as runGit</h3>
+    <ul class="pros">
+      <li>Reuses the existing <code>cleanTestEnv(t)</code> and <code>runGit</code> helpers in <code>spendutil_test.go</code> with fewer lines than a local closure.</li>
+      <li>Isolates both test setup git calls and <code>statebus</code> git calls from wrapper/fence <code>PATH</code> shims and global git config.</li>
+    </ul>
+    <ul class="cons">
+      <li>None compared to leaving <code>env=nil</code>, which would keep leaking the outer environment into <code>statebus</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
