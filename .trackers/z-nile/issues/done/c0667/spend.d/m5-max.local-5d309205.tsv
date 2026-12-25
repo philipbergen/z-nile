@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 03:20	affected	0	0	test			313.235	44.052		313.235	tokens,ai
+2026-12-25 03:21	c0667: question escape harvest	177	9	build							tokens,wall,cpu,ai
+2026-12-25 03:24	static	0	0	test			97.717	12.369		97.717	tokens,ai
+2026-12-25 03:24	1 spec	0	0	test			6.039	4.243		6.039	tokens,ai
+2026-12-25 03:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 03:26	affected	0	0	test			96.157	12.576		96.157	tokens,ai
+2026-12-25 03:29	affected	0	0	test			163.999	29.107		163.999	tokens,ai
+2026-12-25 03:30	affected	0	0	test			14.694	8.157		14.694	tokens,ai
+2026-12-25 03:34	R0474: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 03:38	affected	0	0	test			87.899	12.079		87.899	tokens,ai
+2026-12-25 03:42	affected	0	0	test			222.656	24.967		222.656	tokens,ai
+2026-12-25 03:44	R0474: bind c0667	177	9	deliver	17407419	gemini-4-neon-xhigh					wall,cpu,ai

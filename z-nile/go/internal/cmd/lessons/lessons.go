@@ -210,13 +210,13 @@ var (
 	noteOneOffRe    = regexp.MustCompile(`^- note (.*?\(erred [^()]*\)):\s*one-off:\s*(.*)$`)
 	noteTrailingRe  = regexp.MustCompile(`^(.*?)\s*\((erred [^()]*)\)$`)
 	noteLessonRe    = regexp.MustCompile(`^- note (.*): ([^:]*)$`)
-	entryLineRe     = regexp.MustCompile(`^- (\S+) (F\d+)(.*)$`)
+	entryLineRe     = regexp.MustCompile(`^- (\S+) ([FQ]\d+)(.*)$`)
 	entryInnerRe    = regexp.MustCompile(`^\s*\(([^()]*)\)\s*:\s*(.*?)\s*$`)
 	entryPlainRe    = regexp.MustCompile(`^:\s*(.*?)\s*$`)
 	oneOffValRe     = regexp.MustCompile(`^one-off:\s*(.*)$`)
 	gradReasonRe    = regexp.MustCompile(`^graduated: \S`)
 	recursNoteRe    = regexp.MustCompile(`^(\S+) note (.+)$`)
-	recursFindRe    = regexp.MustCompile(`^(\S+) (\S+) (F\d+)$`)
+	recursFindRe    = regexp.MustCompile(`^(\S+) (\S+) ([FQ]\d+)$`)
 	causeDefectRe   = regexp.MustCompile(`^defect (d\d{4})$`)
 	phaseNoteRe     = regexp.MustCompile(`^(\S+) phase ([A-Za-z]+)$`)
 	findingPrefixRe = regexp.MustCompile(`^(F\d+):`)
@@ -240,11 +240,19 @@ func isStem(stem string) bool {
 		stemFocusedRe.MatchString(stem)
 }
 
+func isQuestionEntry(stem, ref string) bool {
+	return stem == "questions.md" && strings.HasPrefix(ref, "Q")
+}
+
+func isReviewEntry(stem, ref string) bool {
+	return isStem(stem) && strings.HasPrefix(ref, "F")
+}
+
 func validSteps(erred, upstream string) string {
 	if erred != "none" && !isKebab(erred) {
 		return "erred is a skill name or none"
 	}
-	if upstream != "" && (upstream == "none" || !isKebab(upstream)) {
+	if upstream != "" && (upstream == "none" || upstream == "host" || !isKebab(upstream)) {
 		return "upstream is a skill name, or left out for none"
 	}
 	if erred == "none" && upstream != "" {
@@ -673,7 +681,7 @@ func ParseHarvest(item, text string) ([]Entry, []string) {
 				hasTarget = true
 			}
 		}
-		if em == nil || !hasTarget || !isStem(stem) {
+		if em == nil || !hasTarget || !(isReviewEntry(stem, finding) || isQuestionEntry(stem, finding)) {
 			problems = append(problems, fmt.Sprintf("%s/harvest.md: not an entry: %s", item, line))
 			continue
 		}
@@ -730,6 +738,10 @@ func ParseHarvest(item, text string) ([]Entry, []string) {
 }
 
 func findingNum(f string) int {
+	if strings.HasPrefix(f, "Q") {
+		n, _ := strconv.Atoi(strings.TrimPrefix(f, "Q"))
+		return n
+	}
 	n, _ := strconv.Atoi(strings.TrimPrefix(f, "F"))
 	return n
 }
@@ -1200,6 +1212,7 @@ func Check(tree Tree) []string {
 			if e.HasNote {
 				who = fmt.Sprintf("%s/harvest.md: note %s", item.ID, e.Note)
 			}
+			isQuestion := e.Review == "questions.md"
 			noteStem, noteFinding, noteRest := NoteHead(e.Note)
 			if e.HasNote && noteStem != "" && noteFinding != "" && !strings.HasPrefix(noteRest, "step lines invalid") {
 				rev, ok := item.Reviews[noteStem]
@@ -1222,6 +1235,9 @@ func Check(tree Tree) []string {
 					add(who + ": a note about a finding starts <stem> F<n>, such as design-review-001 F1")
 				}
 			}
+			if isQuestion && e.Erred == "" {
+				add(who + ": questions.md entry must carry an (erred <phase>[, upstream <skill>]) group")
+			}
 			if e.Erred != "" {
 				steps := stepsText(e.Erred, e.Upstream)
 				both := []string{e.Erred}
@@ -1229,9 +1245,15 @@ func Check(tree Tree) []string {
 					both = append(both, e.Upstream)
 				}
 				for _, step := range both {
+					if isQuestion && step == e.Erred && step == "host" {
+						continue
+					}
 					if step != "none" && !tree.Skills[canonSkill(step, tree.Skills)] {
 						add(fmt.Sprintf("%s: no skill %s (no %s/SKILL.md in any skills folder)", who, step, step))
 					}
+				}
+				if isQuestion && e.Erred == "host" && len(e.Lessons) > 0 && e.Upstream == "" {
+					add(fmt.Sprintf("%s: erred host names no lesson", who))
 				}
 				erredNow := canonSkill(e.Erred, tree.Skills)
 				upNow := ""
@@ -1261,6 +1283,13 @@ func Check(tree Tree) []string {
 					if sl := strings.IndexByte(lid, '/'); sl >= 0 {
 						skill = lid[:sl]
 					}
+					if isQuestion && e.Erred == "host" && skill == "host" {
+						add(fmt.Sprintf("%s: erred host names no lesson", who))
+						continue
+					}
+					if isQuestion && e.Erred == "host" && e.Upstream == "" {
+						continue
+					}
 					if skill != erredNow && skill != upNow {
 						add(fmt.Sprintf("%s: lesson %s is filed under %s, which the line does not name (%s)", who, lid, skill, steps))
 					}
@@ -1273,7 +1302,7 @@ func Check(tree Tree) []string {
 					}
 				}
 			}
-			if e.HasNote {
+			if e.HasNote || isQuestion {
 				for _, lid := range e.Lessons {
 					if _, exists := tree.Lessons[skills.MovedID(lid)]; !exists && !retired(who, item.ID, lid) {
 						add(fmt.Sprintf("%s: no lesson %s", who, lid))
