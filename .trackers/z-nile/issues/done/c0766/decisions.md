@@ -15,3 +15,11 @@
 - Pros: Follows the existing portQuestions and portIdeaHint masking pattern, keeps both 5-section main and 3-section f0704 green, and preserves c0716 twin equality
 - Cons: Updates 16 golden files (8 c0594 + 8 porttest) while leaving 4 pre-existing unrelated dispatch diffs alone
 - Ref: none
+
+## D3 | implementation | 2026-12-25 | Accept complete or finished in c0283/active-layer.spec.luau
+- Trigger: assumption
+- Choice: Accept complete or finished from zn stack
+- Alternatives: Block on a separate chore ticket; revert stack.go
+- Pros: Unblocks AC3 without changing production code; complete strictly implies finished on layers: reviewed rafts
+- Cons: Accepts both the pre-c0248 and post-c0248 stack state labels
+- Ref: none

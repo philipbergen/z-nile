@@ -9,6 +9,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -57,9 +60,43 @@ func f18SectionBody(text, heading string) string {
 	return strings.Join(acc, "\n")
 }
 
-func f18ExplainerHTML(id, doc, checkSh string, specs map[string]string) string {
+var (
+	f18ContractDeclRe = regexp.MustCompile(`(?m)\bcontractHeads\s*=\s*\[\]string\{([^}]*)\}`)
+	f18ContractHeadRe = regexp.MustCompile(`"([^"]+)"`)
+)
+
+func f18ContractHeads(top string) []string {
+	candidates := []string{
+		filepath.Join(top, "internal", "trackerfmt", "contract.go"),
+		filepath.Join(top, "go", "internal", "trackerfmt", "contract.go"),
+		filepath.Join(top, "z-nile", "go", "internal", "trackerfmt", "contract.go"),
+		filepath.Join(portFilesHome(top), "go", "internal", "trackerfmt", "contract.go"),
+	}
+	for _, p := range candidates {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		m := f18ContractDeclRe.FindStringSubmatch(string(raw))
+		if m == nil {
+			panic(fmt.Sprintf("contractHeads declaration missing in %s", p))
+		}
+		matches := f18ContractHeadRe.FindAllStringSubmatch(m[1], -1)
+		heads := make([]string, 0, len(matches))
+		for _, hm := range matches {
+			heads = append(heads, hm[1])
+		}
+		if len(heads) == 0 {
+			panic(fmt.Sprintf("contractHeads declaration empty in %s", p))
+		}
+		return heads
+	}
+	panic(fmt.Sprintf("trackerfmt/contract.go not found from %s", top))
+}
+
+func f18ExplainerHTML(top, id, doc, checkSh string, specs map[string]string) string {
 	normDoc := f18NormalizeContract(doc)
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := f18ContractHeads(top)
 	secParts := make([]string, 0, len(heads))
 	for _, h := range heads {
 		secParts = append(secParts, "## "+h+"\n"+f18SectionBody(normDoc, h))
@@ -81,14 +118,18 @@ func f18ExplainerHTML(id, doc, checkSh string, specs map[string]string) string {
 	}
 	sum := sha256.Sum256([]byte(strings.Join(chunks, "\n")))
 	hash := hex.EncodeToString(sum[:])
+	changesHTML := "<p>No touched modules listed in fixture doc.</p>"
+	if body := f18SectionBody(normDoc, "Design"); strings.Contains(body, "### Touched modules") {
+		changesHTML = "<p>" + strings.ReplaceAll(strings.ReplaceAll(body, "&", "&amp;"), "<", "&lt;") + "</p>"
+	}
 	return fmt.Sprintf(`<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="%s"><title>%s</title></head><body>
 <section id="idea"><p>Test fixture approval page.</p></section>
 <section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>
-<section id="changes"><p>No touched modules listed in fixture doc.</p></section>
+<section id="changes">%s</section>
 <section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>
 <section id="choices"><div class="choice"><ul class="pros"><li>simple</li></ul><ul class="cons"><li>fixture only</li></ul></div></section>
 </body></html>
-`, hash, id)
+`, hash, id, changesHTML)
 }
 
 func f18ApprovePrep(f *fx) {
@@ -97,7 +138,7 @@ func f18ApprovePrep(f *fx) {
 	doc := f.read(f.main + "/" + portItems + "c0011/c0011.md")
 	ck := f.read(f.main + "/" + portItems + "c0011/check.sh")
 	specs := map[string]string{"ok.spec.luau": f.read(f.main + "/" + portItems + "c0011/acceptance/ok.spec.luau")}
-	f.seed(map[string]string{portItems + "c0011/explainer.html": f18ExplainerHTML("c0011", doc, ck, specs)})
+	f.seed(map[string]string{portItems + "c0011/explainer.html": f18ExplainerHTML(f.top, "c0011", doc, ck, specs)})
 }
 
 const f18Pending = "refs/zn/pending-approve/c0011"
@@ -157,10 +198,10 @@ func TestF0618AC3_ApproveStalePendingRef(t *testing.T) {
 	doc := f.read(f.main + "/" + portItems + "c0011/c0011.md")
 	ck := f.read(f.main + "/" + portItems + "c0011/check.sh")
 	specs := map[string]string{"ok.spec.luau": f.read(f.main + "/" + portItems + "c0011/acceptance/ok.spec.luau")}
-	newDoc := strings.Replace(doc, "One small change in", "One smaller change in", 1)
+	newDoc := strings.Replace(doc, "Add the second-chore.", "Add the second-chore (revised).", 1)
 	f.elsewhere(map[string]string{
 		portItems + "c0011/c0011.md":       newDoc,
-		portItems + "c0011/explainer.html": f18ExplainerHTML("c0011", newDoc, ck, specs),
+		portItems + "c0011/explainer.html": f18ExplainerHTML(f.top, "c0011", newDoc, ck, specs),
 	})
 	f.git(f.main, "pull", "-q", "--ff-only")
 

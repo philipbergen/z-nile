@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -103,8 +104,38 @@ func canonCheckShContract(s string) string {
 	return n
 }
 
+var (
+	contractDeclReF0690 = regexp.MustCompile(`(?m)\bcontractHeads\s*=\s*\[\]string\{([^}]*)\}`)
+	contractHeadReF0690 = regexp.MustCompile(`"([^"]+)"`)
+)
+
+func contractHeadsF0690() []string {
+	goDir := os.Getenv("F0690_GO_DIR")
+	if goDir == "" {
+		panic("f0690: F0690_GO_DIR is not set")
+	}
+	p := filepath.Join(goDir, "internal", "trackerfmt", "contract.go")
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		panic(fmt.Sprintf("f0690: read %s: %v", p, err))
+	}
+	m := contractDeclReF0690.FindStringSubmatch(string(raw))
+	if m == nil {
+		panic(fmt.Sprintf("f0690: contractHeads declaration missing in %s", p))
+	}
+	matches := contractHeadReF0690.FindAllStringSubmatch(m[1], -1)
+	heads := make([]string, 0, len(matches))
+	for _, hm := range matches {
+		heads = append(heads, hm[1])
+	}
+	if len(heads) == 0 {
+		panic(fmt.Sprintf("f0690: contractHeads declaration empty in %s", p))
+	}
+	return heads
+}
+
 func explainerHTML(id, doc, checkText, specName, specText, guessesText string) string {
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := contractHeadsF0690()
 	var chunks []string
 	for _, h := range heads {
 		chunks = append(chunks, "## "+h+"\n"+contractBody(doc, h))
@@ -164,7 +195,7 @@ func hasExplainer() bool {
 }
 
 func preApproval(when, who, doc, checkText, specName, specText string) string {
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := contractHeadsF0690()
 	var chunks []string
 	for _, h := range heads {
 		chunks = append(chunks, "## "+h+"\n"+contractBody(doc, h))
@@ -816,8 +847,13 @@ fi`, flag, flag, filepath.Join(f.hostA, "z-nile/note.txt"), f.realGit, f.hostA, 
 		g1 := "# guesses\n- G1 (build, 2026-12-19): format. Chose: table row. Why: matches provenance.\n"
 		sameApp := preApproval("2026-12-19T00:00:00Z", ownerName, c1Doc, checkSh, "hold.spec.luau", specFile)
 		// Compute exact row matching c1Doc + checkSh + hold.spec.luau + guesses.md.
+		heads := contractHeadsF0690()
+		secParts := make([]string, 0, len(heads))
+		for _, h := range heads {
+			secParts = append(secParts, "## "+h+"\n"+contractBody(c1Doc, h))
+		}
 		parts := map[string]string{
-			"design":         normContract(strings.Join([]string{"## Problem\n" + contractBody(c1Doc, "Problem"), "## Solution\n" + contractBody(c1Doc, "Solution"), "## Design\n" + contractBody(c1Doc, "Design"), "## Acceptance criteria\n" + contractBody(c1Doc, "Acceptance criteria"), "## Test plan\n" + contractBody(c1Doc, "Test plan")}, "\n")),
+			"design":         normContract(strings.Join(secParts, "\n")),
 			"check.sh":       normContract(checkSh),
 			"guesses":        normContract(g1),
 			"hold.spec.luau": normContract(specFile),
@@ -858,7 +894,7 @@ fi`, flag, flag, appFile, appContent, f.realGit, f.hostA, rootRel+"/issues/activ
 		docPath := filepath.Join(f.hostA, rootRel, "issues/active/c0001/c0001.md")
 		before := fmt.Sprintf(`if [[ ! -f %q ]]; then
   touch %q
-  printf '\nUpdated solution detail.\n' >> %q
+  python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); s=p.read_text(); assert "Record hash." in s; p.write_text(s.replace("Record hash.","Updated solution detail.",1))' %q
   %q -C %q add %q
   %q -C %q -c user.name=HostA -c user.email=hosta@example.invalid commit -q -m "contract changed"
   %q -C %q push -q origin R0001/1/c0001

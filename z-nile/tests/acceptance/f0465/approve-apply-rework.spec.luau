@@ -257,7 +257,7 @@ return t.spec("f0465 approve --apply executes change rulings via zn rework", fun
 			local doc11 = fs.readFile(`{fx.other}/{ROOT}/issues/c0011/c0011.md`)
 			fs.writeFile(
 				`{fx.other}/{ROOT}/issues/c0011/c0011.md`,
-				(string.gsub(doc11, "Original design.", "Changed design."))
+				(string.gsub(doc11, "Add%.", "Changed solution."))
 			)
 			fixture.git(fx.other, { "add", "-A" })
 			fixture.git(fx.other, { "commit", "-qm", "edit c0011 design" })

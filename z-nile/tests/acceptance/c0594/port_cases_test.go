@@ -56,9 +56,43 @@ func portSectionBody(text, heading string) string {
 	return strings.Join(acc, "\n")
 }
 
-func portExplainerHTML(id, doc, checkSh string, specs map[string]string) string {
+var (
+	portContractDeclRe = regexp.MustCompile(`(?m)\bcontractHeads\s*=\s*\[\]string\{([^}]*)\}`)
+	portContractHeadRe = regexp.MustCompile(`"([^"]+)"`)
+)
+
+func portContractHeads(top string) []string {
+	candidates := []string{
+		filepath.Join(top, "internal", "trackerfmt", "contract.go"),
+		filepath.Join(top, "go", "internal", "trackerfmt", "contract.go"),
+		filepath.Join(top, "z-nile", "go", "internal", "trackerfmt", "contract.go"),
+		filepath.Join(portFilesHome(top), "go", "internal", "trackerfmt", "contract.go"),
+	}
+	for _, p := range candidates {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		m := portContractDeclRe.FindStringSubmatch(string(raw))
+		if m == nil {
+			panic(fmt.Sprintf("contractHeads declaration missing in %s", p))
+		}
+		matches := portContractHeadRe.FindAllStringSubmatch(m[1], -1)
+		heads := make([]string, 0, len(matches))
+		for _, hm := range matches {
+			heads = append(heads, hm[1])
+		}
+		if len(heads) == 0 {
+			panic(fmt.Sprintf("contractHeads declaration empty in %s", p))
+		}
+		return heads
+	}
+	panic(fmt.Sprintf("trackerfmt/contract.go not found from %s", top))
+}
+
+func portExplainerHTML(top, id, doc, checkSh string, specs map[string]string) string {
 	normDoc := portNormalizeContract(doc)
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := portContractHeads(top)
 	secParts := make([]string, 0, len(heads))
 	for _, h := range heads {
 		secParts = append(secParts, "## "+h+"\n"+portSectionBody(normDoc, h))
@@ -118,7 +152,7 @@ func (f *fx) seedExplainer(id string) {
 		}
 	}
 	f.openers()
-	f.seed(map[string]string{portItems + id + "/explainer.html": portExplainerHTML(id, string(docRaw), string(ckRaw), specs)})
+	f.seed(map[string]string{portItems + id + "/explainer.html": portExplainerHTML(f.top, id, string(docRaw), string(ckRaw), specs)})
 }
 
 func one(args ...string) step { return step{args: args} }

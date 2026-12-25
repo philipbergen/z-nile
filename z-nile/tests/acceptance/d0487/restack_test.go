@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -192,7 +193,7 @@ func newFix(t *testing.T, issueIDs ...string) *fix {
 		f.write(".trackers/z-nile/issues/"+id+"/"+id+".md", doc)
 		f.writeExec(".trackers/z-nile/issues/"+id+"/check.sh", checkSh)
 		f.write(".trackers/z-nile/issues/"+id+"/acceptance/.gitkeep", "")
-		f.write(".trackers/z-nile/issues/"+id+"/approval.md", approvalMd(doc, checkSh, "easy"))
+		f.write(".trackers/z-nile/issues/"+id+"/approval.md", approvalMd(f.t, doc, checkSh, "easy"))
 	}
 	f.write("z-nile/seed.txt", "seed\n")
 	f.git(mainDir, "add", "-A")
@@ -246,8 +247,36 @@ func sectionBody(doc, heading string) string {
 	return strings.Join(out, "\n")
 }
 
-func approvalMd(doc, checkSh, risk string) string {
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+var (
+	contractDeclReD0487 = regexp.MustCompile(`(?m)\bcontractHeads\s*=\s*\[\]string\{([^}]*)\}`)
+	contractHeadReD0487 = regexp.MustCompile(`"([^"]+)"`)
+)
+
+func contractHeadsD0487(t *testing.T) []string {
+	t.Helper()
+	p := filepath.Join(znRoot(t), "z-nile", "go", "internal", "trackerfmt", "contract.go")
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatalf("read %s: %v", p, err)
+	}
+	m := contractDeclReD0487.FindStringSubmatch(string(raw))
+	if m == nil {
+		t.Fatalf("contractHeads declaration missing in %s", p)
+	}
+	matches := contractHeadReD0487.FindAllStringSubmatch(m[1], -1)
+	heads := make([]string, 0, len(matches))
+	for _, hm := range matches {
+		heads = append(heads, hm[1])
+	}
+	if len(heads) == 0 {
+		t.Fatalf("contractHeads declaration empty in %s", p)
+	}
+	return heads
+}
+
+func approvalMd(t *testing.T, doc, checkSh, risk string) string {
+	t.Helper()
+	heads := contractHeadsD0487(t)
 	chunks := make([]string, 0, len(heads))
 	for _, h := range heads {
 		chunks = append(chunks, "## "+h+"\n"+sectionBody(doc, h))

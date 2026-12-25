@@ -97,6 +97,19 @@ func runQueryGR(dir string, env []string, name string, args ...string) (int, str
 	return code, out.String(), errOut.String()
 }
 
+func approvalForGR(t *testing.T, doc, checkSh string, specs map[string]string, guessesText string) string {
+	t.Helper()
+	parts, err := query.BuildContract(doc, checkSh, specs, guessesText)
+	if err != nil {
+		t.Fatalf("BuildContract: %v", err)
+	}
+	cell, err := query.EncodePartHashes(query.PartHashes(parts))
+	if err != nil {
+		t.Fatalf("EncodePartHashes: %v", err)
+	}
+	return "# approval\nwhen\twho\thash\tparts\n2026-12-07T00:00:00Z\ttester\t" + query.HashContract(parts) + "\t" + cell + "\n"
+}
+
 func TestC0546GuessesContractAndRounds(t *testing.T) {
 	// Guesses parser rules
 	gText := "# guesses\n- G1 (design, 2026-12-07): Open Q. Chose: Choice A. Why: Evidence.\n"
@@ -176,16 +189,18 @@ func TestC0546GuessesContractAndRounds(t *testing.T) {
 	doc11 := "---\nid: c0011\ntype: chore\ntitle: Approved risky\nslug: approved-risky\nraft:\ndepends_on: []\nrisk: risky\nemergent: false\ndesign: reviewed\ncreated: 2026-12-07\nstatus: preparing-amber-otter-lynx\n---\n\n# c0011: Approved risky\n\n## Problem\nP11\n\n## Solution\nS11\n\n## Design\nD11\n\n## Acceptance criteria\n- AC1: works\n\n## Test plan\n- acceptance/sub/a.spec.luau :: works -> AC1\n"
 	check11 := "#!/usr/bin/env bash\ncheck \"AC1: works\" true\nfinish\n"
 	guess11 := "# guesses\n- G1 (design, 2026-12-07): Choice? Chose: A. Why: B.\n"
-	approval11 := "# approval\nwhen\twho\thash\tparts\n2026-12-07T00:00:00Z\ttester\t272579fe0f23542fb0ae9f0a5fbf2af2fd435d5f09fb3088a13494214d083d02\tdesign=78f79d41a351e9208ec811673ba51e420c86c61818ce6eea209f90ce6e420319;check.sh=a9c5ad77cf6d465e6fb1fad471b50ebc95a3267da2f574dd7a359217ece51fa9;guesses=611499cc85e4d6940d919d429b8475af3d2f7cda7276ac3b67291cf7a1ffb544;risk=4dc53ebcd4e75d41371ac349e56c185371732524411d5bc2d4c8ea5b7af48d49;sub/a.spec.luau=a47f90985980df742cc3c7f21ea9fb5e7fd928aae053b71e0afa2957da32c5a4\n"
+	approval11 := approvalForGR(t, doc11, check11, map[string]string{"sub/a.spec.luau": "--!strict\nreturn true\n"}, guess11)
 
 	doc50 := "---\nid: c0050\ntype: chore\ntitle: Promoted done\nslug: promoted-done\nraft:\ndepends_on: []\nrisk: normal\nemergent: false\ndesign: ready\ncreated: 2026-12-07\nstatus: done-amber-otter-lynx\n---\n\n# c0050: Promoted done\n\n## Problem\nP50\n\n## Solution\nS50\n\n## Design\nD50\n\n## Acceptance criteria\n- AC1: done\n\n## Test plan\n- sub/p.spec.luau :: done -> AC1\n"
 	check50 := "#!/usr/bin/env bash\n# .trackers/z-nile/issues/done/c0050\ncheck \"AC1: done\" true\nfinish\n"
-	approval50 := "# approval\nwhen\twho\thash\tparts\n2026-12-07T00:00:00Z\ttester\t560256e8abf92e5ad506e240285a9a254de1aeef52eea3cfd45f35ca0ea3737f\tdesign=f37d50d80bc8364379a5bd533203732e1c5588ef196ff01b73fd4e45e0eb55fe;check.sh=4d7840b0d8a64c8785079df757a2ff0a420dd611f454044e16932e08bc49bca3;sub/p.spec.luau=f6a8d058806cabb82802be7af43b4513824e4c2ce5c03ca0ecdb5d4ce980bdc1\n"
+	approval50 := approvalForGR(t, doc50, check50, map[string]string{"sub/p.spec.luau": "--!strict\nreturn 50\n"}, "")
 
-	doc51Edited := "---\nid: c0051\ntype: chore\ntitle: Drifted item\nslug: drifted-item\nraft:\ndepends_on: []\nrisk: normal\nemergent: false\ndesign: reviewed\ncreated: 2026-12-07\nstatus: preparing-amber-otter-lynx\n---\n\n# c0051: Drifted item\n\n## Problem\nP51\n\n## Solution\nS51\n\n## Design\nD51 edited\n\n## Acceptance criteria\n- AC1: old\n\n## Test plan\n- a.spec.luau :: old -> AC1\n"
+	doc51Base := "---\nid: c0051\ntype: chore\ntitle: Drifted item\nslug: drifted-item\nraft:\ndepends_on: []\nrisk: normal\nemergent: false\ndesign: reviewed\ncreated: 2026-12-07\nstatus: preparing-amber-otter-lynx\n---\n\n# c0051: Drifted item\n\n## Problem\nP51\n\n## Solution\nS51\n\n## Design\nD51\n\n## Acceptance criteria\n- AC1: old\n\n## Test plan\n- a.spec.luau :: old -> AC1\n"
+	doc51Edited := strings.Replace(doc51Base, "S51", "S51 edited", 1)
 	check51 := "#!/usr/bin/env bash\ncheck \"AC1: old\" true\nfinish\n"
+	guess51Base := "# guesses\n- G1 (design, 2026-12-07): Old? Chose: X1. Why: Y.\n"
 	guess51Edited := "# guesses\n- G1 (design, 2026-12-07): Old? Chose: X2. Why: Y.\n"
-	approval51 := "# approval\nwhen\twho\thash\tparts\n2026-12-07T00:00:00Z\ttester\tc7587202e2f968ea53ea463a84a108d0448d076bd86fe314edc0deed4db8c0b5\tdesign=806d0396c992e481057b5584ac376268ddb831ec17fefb010767e68a9ce6be26;check.sh=f32d99cc97a83fb11205229c6d98531ec5f7e48b32270c71b4055606e0a2b979;guesses=a1bf7cfe34b9d3694d336dab30ee8ea177ab1b24dac9a83dd2a7a4ca54946356\n"
+	approval51 := approvalForGR(t, doc51Base, check51, nil, guess51Base)
 
 	writeFileGR(t, filepath.Join(repo, ".trackers", "z-nile", "issues", "c0010", "c0010.md"), doc10)
 	writeFileGR(t, filepath.Join(repo, ".trackers", "z-nile", "issues", "c0010", "guesses.md"), gText)

@@ -6,6 +6,7 @@ local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local sealcore = require("@tests/lib/sealcore")
 local t = require("@tests/lib/t")
 
 local function trim(s: string): string
@@ -40,10 +41,11 @@ end
 local function runZn(repo: string, args: { string }, subdir: string?): process.ExecResult
 	fixture.check(repo)
 	local znPath = `{repo}/zn`
+	local env = { ZN_BIND_MEMBERS = "", ZN_BIND_EARLY = "" }
 	if subdir then
-		return process.exec(znPath, args, { cwd = `{repo}/{subdir}` })
+		return process.exec(znPath, args, { cwd = `{repo}/{subdir}`, env = env })
 	end
-	return fixture.exec(repo, znPath, args)
+	return fixture.exec(repo, znPath, args, { env = env })
 end
 
 local top = trim(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout)
@@ -239,153 +241,157 @@ return t.spec("c0546 AC4: Wave A2 query commands both-form CLI parity", function
 
 			-- Approved risky issue c0011 (nested acceptance/sub/a.spec.luau), done promoted issue c0050,
 			-- post-approval drifted issue c0051, and invalid-.models.toml issue c0052
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/c0011/c0011.md`,
-				table.concat({
-					"---",
-					"id: c0011",
-					"type: chore",
-					"title: Approved risky",
-					"slug: approved-risky",
-					"raft:",
-					"depends_on: []",
-					"risk: risky",
-					"emergent: false",
-					"design: reviewed",
-					"created: 2026-12-07",
-					"status: preparing-amber-otter-lynx",
-					"---",
-					"",
-					"# c0011: Approved risky",
-					"",
-					"## Problem",
-					"P11",
-					"",
-					"## Solution",
-					"S11",
-					"",
-					"## Design",
-					"D11",
-					"",
-					"## Acceptance criteria",
-					"- AC1: works",
-					"",
-					"## Test plan",
-					"- acceptance/sub/a.spec.luau :: works -> AC1",
-					"",
-				}, "\n")
+			local doc11 = table.concat({
+				"---",
+				"id: c0011",
+				"type: chore",
+				"title: Approved risky",
+				"slug: approved-risky",
+				"raft:",
+				"depends_on: []",
+				"risk: risky",
+				"emergent: false",
+				"design: reviewed",
+				"created: 2026-12-07",
+				"status: preparing-amber-otter-lynx",
+				"---",
+				"",
+				"# c0011: Approved risky",
+				"",
+				"## Problem",
+				"P11",
+				"",
+				"## Solution",
+				"S11",
+				"",
+				"## Design",
+				"D11",
+				"",
+				"## Acceptance criteria",
+				"- AC1: works",
+				"",
+				"## Test plan",
+				"- acceptance/sub/a.spec.luau :: works -> AC1",
+				"",
+			}, "\n")
+			local check11 = '#!/usr/bin/env bash\ncheck "AC1: works" true\nfinish\n'
+			local guess11 = "# guesses\n- G1 (design, 2026-12-07): Choice? Chose: A. Why: B.\n"
+			local spec11 = "--!strict\nreturn true\n"
+			local approval11, err11 = sealcore.approvalRecord(
+				doc11,
+				check11,
+				{ ["sub/a.spec.luau"] = spec11 },
+				guess11,
+				"2026-12-07T00:00:00Z",
+				"tester"
 			)
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/c0011/check.sh`,
-				'#!/usr/bin/env bash\ncheck "AC1: works" true\nfinish\n'
-			)
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/c0011/guesses.md`,
-				"# guesses\n- G1 (design, 2026-12-07): Choice? Chose: A. Why: B.\n"
-			)
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/c0011/acceptance/sub/a.spec.luau`,
-				"--!strict\nreturn true\n"
-			)
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/c0011/approval.md`,
-				"# approval\nwhen\twho\thash\tparts\n2026-12-07T00:00:00Z\ttester\t272579fe0f23542fb0ae9f0a5fbf2af2fd435d5f09fb3088a13494214d083d02\tdesign=78f79d41a351e9208ec811673ba51e420c86c61818ce6eea209f90ce6e420319;check.sh=a9c5ad77cf6d465e6fb1fad471b50ebc95a3267da2f574dd7a359217ece51fa9;guesses=611499cc85e4d6940d919d429b8475af3d2f7cda7276ac3b67291cf7a1ffb544;risk=4dc53ebcd4e75d41371ac349e56c185371732524411d5bc2d4c8ea5b7af48d49;sub/a.spec.luau=a47f90985980df742cc3c7f21ea9fb5e7fd928aae053b71e0afa2957da32c5a4\n"
-			)
+			if not approval11 then
+				error(err11 or "approvalRecord c0011 failed")
+			end
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/c0011/c0011.md`, doc11)
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/c0011/check.sh`, check11)
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/c0011/guesses.md`, guess11)
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/c0011/acceptance/sub/a.spec.luau`, spec11)
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/c0011/approval.md`, approval11)
 
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/done/c0050/c0050.md`,
-				table.concat({
-					"---",
-					"id: c0050",
-					"type: chore",
-					"title: Promoted done",
-					"slug: promoted-done",
-					"raft:",
-					"depends_on: []",
-					"risk: normal",
-					"emergent: false",
-					"design: ready",
-					"created: 2026-12-07",
-					"status: done-amber-otter-lynx",
-					"---",
-					"",
-					"# c0050: Promoted done",
-					"",
-					"## Problem",
-					"P50",
-					"",
-					"## Solution",
-					"S50",
-					"",
-					"## Design",
-					"D50",
-					"",
-					"## Acceptance criteria",
-					"- AC1: done",
-					"",
-					"## Test plan",
-					"- sub/p.spec.luau :: done -> AC1",
-					"",
-				}, "\n")
-			)
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/done/c0050/check.sh`,
+			local doc50 = table.concat({
+				"---",
+				"id: c0050",
+				"type: chore",
+				"title: Promoted done",
+				"slug: promoted-done",
+				"raft:",
+				"depends_on: []",
+				"risk: normal",
+				"emergent: false",
+				"design: ready",
+				"created: 2026-12-07",
+				"status: done-amber-otter-lynx",
+				"---",
+				"",
+				"# c0050: Promoted done",
+				"",
+				"## Problem",
+				"P50",
+				"",
+				"## Solution",
+				"S50",
+				"",
+				"## Design",
+				"D50",
+				"",
+				"## Acceptance criteria",
+				"- AC1: done",
+				"",
+				"## Test plan",
+				"- sub/p.spec.luau :: done -> AC1",
+				"",
+			}, "\n")
+			local check50 =
 				'#!/usr/bin/env bash\n# .trackers/z-nile/issues/done/c0050\ncheck "AC1: done" true\nfinish\n'
+			local spec50 = "--!strict\nreturn 50\n"
+			local approval50, err50 = sealcore.approvalRecord(
+				doc50,
+				check50,
+				{ ["sub/p.spec.luau"] = spec50 },
+				nil,
+				"2026-12-07T00:00:00Z",
+				"tester"
 			)
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/done/c0050/approval.md`,
-				"# approval\nwhen\twho\thash\tparts\n2026-12-07T00:00:00Z\ttester\t560256e8abf92e5ad506e240285a9a254de1aeef52eea3cfd45f35ca0ea3737f\tdesign=f37d50d80bc8364379a5bd533203732e1c5588ef196ff01b73fd4e45e0eb55fe;check.sh=4d7840b0d8a64c8785079df757a2ff0a420dd611f454044e16932e08bc49bca3;sub/p.spec.luau=f6a8d058806cabb82802be7af43b4513824e4c2ce5c03ca0ecdb5d4ce980bdc1\n"
-			)
-			writeFile(`{mainRepo}/z-nile/tests/acceptance/c0050/sub/p.spec.luau`, "--!strict\nreturn 50\n")
+			if not approval50 then
+				error(err50 or "approvalRecord c0050 failed")
+			end
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/done/c0050/c0050.md`, doc50)
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/done/c0050/check.sh`, check50)
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/done/c0050/approval.md`, approval50)
+			writeFile(`{mainRepo}/z-nile/tests/acceptance/c0050/sub/p.spec.luau`, spec50)
 
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/c0051/c0051.md`,
-				table.concat({
-					"---",
-					"id: c0051",
-					"type: chore",
-					"title: Drifted item",
-					"slug: drifted-item",
-					"raft:",
-					"depends_on: []",
-					"risk: normal",
-					"emergent: false",
-					"design: reviewed",
-					"created: 2026-12-07",
-					"status: preparing-amber-otter-lynx",
-					"---",
-					"",
-					"# c0051: Drifted item",
-					"",
-					"## Problem",
-					"P51",
-					"",
-					"## Solution",
-					"S51",
-					"",
-					"## Design",
-					"D51 edited",
-					"",
-					"## Acceptance criteria",
-					"- AC1: old",
-					"",
-					"## Test plan",
-					"- a.spec.luau :: old -> AC1",
-					"",
-				}, "\n")
-			)
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/c0051/check.sh`,
-				'#!/usr/bin/env bash\ncheck "AC1: old" true\nfinish\n'
-			)
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/c0051/guesses.md`,
-				"# guesses\n- G1 (design, 2026-12-07): Old? Chose: X2. Why: Y.\n"
-			)
-			writeFile(
-				`{mainRepo}/.trackers/z-nile/issues/c0051/approval.md`,
-				"# approval\nwhen\twho\thash\tparts\n2026-12-07T00:00:00Z\ttester\tc7587202e2f968ea53ea463a84a108d0448d076bd86fe314edc0deed4db8c0b5\tdesign=806d0396c992e481057b5584ac376268ddb831ec17fefb010767e68a9ce6be26;check.sh=f32d99cc97a83fb11205229c6d98531ec5f7e48b32270c71b4055606e0a2b979;guesses=a1bf7cfe34b9d3694d336dab30ee8ea177ab1b24dac9a83dd2a7a4ca54946356\n"
-			)
+			local doc51Base = table.concat({
+				"---",
+				"id: c0051",
+				"type: chore",
+				"title: Drifted item",
+				"slug: drifted-item",
+				"raft:",
+				"depends_on: []",
+				"risk: normal",
+				"emergent: false",
+				"design: reviewed",
+				"created: 2026-12-07",
+				"status: preparing-amber-otter-lynx",
+				"---",
+				"",
+				"# c0051: Drifted item",
+				"",
+				"## Problem",
+				"P51",
+				"",
+				"## Solution",
+				"S51",
+				"",
+				"## Design",
+				"D51",
+				"",
+				"## Acceptance criteria",
+				"- AC1: old",
+				"",
+				"## Test plan",
+				"- a.spec.luau :: old -> AC1",
+				"",
+			}, "\n")
+			local doc51Edited = (string.gsub(doc51Base, "S51", "S51 edited", 1))
+			local check51 = '#!/usr/bin/env bash\ncheck "AC1: old" true\nfinish\n'
+			local guess51Base = "# guesses\n- G1 (design, 2026-12-07): Old? Chose: X1. Why: Y.\n"
+			local guess51Edited = "# guesses\n- G1 (design, 2026-12-07): Old? Chose: X2. Why: Y.\n"
+			local approval51, err51 =
+				sealcore.approvalRecord(doc51Base, check51, {}, guess51Base, "2026-12-07T00:00:00Z", "tester")
+			if not approval51 then
+				error(err51 or "approvalRecord c0051 failed")
+			end
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/c0051/c0051.md`, doc51Edited)
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/c0051/check.sh`, check51)
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/c0051/guesses.md`, guess51Edited)
+			writeFile(`{mainRepo}/.trackers/z-nile/issues/c0051/approval.md`, approval51)
 
 			writeFile(
 				`{mainRepo}/.trackers/z-nile/issues/c0052/c0052.md`,

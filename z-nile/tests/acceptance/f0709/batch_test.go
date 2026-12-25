@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -101,9 +102,39 @@ func sectionBodyF0709(text, heading string) string {
 	return strings.Join(acc, "\n")
 }
 
+var (
+	contractDeclReF0709 = regexp.MustCompile(`(?m)\bcontractHeads\s*=\s*\[\]string\{([^}]*)\}`)
+	contractHeadReF0709 = regexp.MustCompile(`"([^"]+)"`)
+)
+
+func contractHeadsF0709() []string {
+	goDir := os.Getenv("F0709_GO_DIR")
+	if goDir == "" {
+		panic("f0709: F0709_GO_DIR is not set")
+	}
+	p := filepath.Join(goDir, "internal", "trackerfmt", "contract.go")
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		panic(fmt.Sprintf("f0709: read %s: %v", p, err))
+	}
+	m := contractDeclReF0709.FindStringSubmatch(string(raw))
+	if m == nil {
+		panic(fmt.Sprintf("f0709: contractHeads declaration missing in %s", p))
+	}
+	matches := contractHeadReF0709.FindAllStringSubmatch(m[1], -1)
+	heads := make([]string, 0, len(matches))
+	for _, hm := range matches {
+		heads = append(heads, hm[1])
+	}
+	if len(heads) == 0 {
+		panic(fmt.Sprintf("f0709: contractHeads declaration empty in %s", p))
+	}
+	return heads
+}
+
 func explainerHTML(id, doc, checkText, specName, specText, guessesText string) string {
 	normDoc := normalizeContractF0709(doc)
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := contractHeadsF0709()
 	secParts := make([]string, 0, len(heads))
 	for _, h := range heads {
 		secParts = append(secParts, "## "+h+"\n"+sectionBodyF0709(normDoc, h))

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -316,6 +317,36 @@ func contractBodyOf(lines []string, heading string) string {
 	return strings.Join(acc, "\n")
 }
 
+var (
+	contractDeclReF0598 = regexp.MustCompile(`(?m)\bcontractHeads\s*=\s*\[\]string\{([^}]*)\}`)
+	contractHeadReF0598 = regexp.MustCompile(`"([^"]+)"`)
+)
+
+func contractHeadsF0598() []string {
+	goDir := os.Getenv("F0598_GO_DIR")
+	if goDir == "" {
+		panic("f0598: F0598_GO_DIR is not set")
+	}
+	p := filepath.Join(goDir, "internal", "trackerfmt", "contract.go")
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		panic(fmt.Sprintf("f0598: read %s: %v", p, err))
+	}
+	m := contractDeclReF0598.FindStringSubmatch(string(raw))
+	if m == nil {
+		panic(fmt.Sprintf("f0598: contractHeads declaration missing in %s", p))
+	}
+	matches := contractHeadReF0598.FindAllStringSubmatch(m[1], -1)
+	heads := make([]string, 0, len(matches))
+	for _, hm := range matches {
+		heads = append(heads, hm[1])
+	}
+	if len(heads) == 0 {
+		panic(fmt.Sprintf("f0598: contractHeads declaration empty in %s", p))
+	}
+	return heads
+}
+
 // approvalText matches trackerfmt.BuildContract, HashContract, and query.RenderApproval exactly.
 func approvalText(doc, checkSh, when, who string) string {
 	norm := normalizeContractText(doc)
@@ -323,7 +354,7 @@ func approvalText(doc, checkSh, when, who string) string {
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		lines = lines[:len(lines)-1]
 	}
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := contractHeadsF0598()
 	chunks := make([]string, 0, len(heads))
 	for _, h := range heads {
 		chunks = append(chunks, "## "+h+"\n"+contractBodyOf(lines, h))

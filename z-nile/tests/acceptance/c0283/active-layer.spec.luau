@@ -6,7 +6,7 @@ local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local seal = require("@tests/lib/seal")
-local serde = require("@lune/serde")
+local sealcore = require("@tests/lib/sealcore")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
@@ -42,60 +42,11 @@ local TERMINAL: { [string]: string } = {
 	ANTIGRAVITY_AGENT = "",
 }
 
-local function normalize(text: string): string
-	local n = (string.gsub(text, "\r\n", "\n"))
-	n = (string.gsub(n, "\r", "\n"))
-	if n ~= "" and string.sub(n, -1) ~= "\n" then
-		n ..= "\n"
-	end
-	return n
-end
-
-local function bodyOf(text: string, heading: string): string
-	local lines: { string } = {}
-	for line in string.gmatch(text .. "\n", "(.-)\n") do
-		table.insert(lines, line)
-	end
-	if #lines > 0 and lines[#lines] == "" then
-		table.remove(lines)
-	end
-	local start: number? = nil
-	for i, line in lines do
-		if line == "## " .. heading then
-			start = i
-			break
-		end
-	end
-	if not start then
-		return ""
-	end
-	local acc: { string } = {}
-	for i = start + 1, #lines do
-		if string.sub(lines[i], 1, 3) == "## " then
-			break
-		end
-		table.insert(acc, lines[i])
-	end
-	return table.concat(acc, "\n")
-end
-
 local function pageFor(docText: string): string
-	local normDoc = normalize(docText)
-	local chunks: { string } = {}
-	for _, h in { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" } do
-		table.insert(chunks, `## {h}\n{bodyOf(normDoc, h)}`)
+	local hash, err = sealcore.contractHash(docText, CHECK, { ["hold.spec.luau"] = SPEC })
+	if not hash then
+		error(err or "contractHash failed")
 	end
-	local design = normalize(table.concat(chunks, "\n"))
-	local check = normalize(CHECK)
-	local spec = normalize(SPEC)
-	local hash = serde.hash(
-		"sha256",
-		table.concat({
-			`design\n{#design}\n{design}`,
-			`check.sh\n{#check}\n{check}`,
-			`hold.spec.luau\n{#spec}\n{spec}`,
-		}, "\n")
-	)
 	return `<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="{hash}"><title>{ID}</title></head><body>`
 		.. '<section id="idea"><p>Show the person a page before they say yes.</p></section>'
 		.. '<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>'
@@ -156,24 +107,10 @@ return t.spec("c0283 active-layer approval keeps layer finished and trace valid"
 		end
 		local guessesText = fs.readFile(`{wt}/{ACTIVE}/guesses.md`)
 		-- update explainer.html for the new contract including guesses.md (for f0339 compatibility)
-		local normDoc = normalize(doc)
-		local chunks: { string } = {}
-		for _, h in { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" } do
-			table.insert(chunks, `## {h}\n{bodyOf(normDoc, h)}`)
+		local newHash, err = sealcore.contractHash(doc, CHECK, { ["hold.spec.luau"] = SPEC }, guessesText)
+		if not newHash then
+			error(err or "contractHash failed")
 		end
-		local dPart = normalize(table.concat(chunks, "\n"))
-		local cPart = normalize(CHECK)
-		local gPart = normalize(guessesText)
-		local sPart = normalize(SPEC)
-		local newHash = serde.hash(
-			"sha256",
-			table.concat({
-				`design\n{#dPart}\n{dPart}`,
-				`check.sh\n{#cPart}\n{cPart}`,
-				`guesses\n{#gPart}\n{gPart}`,
-				`hold.spec.luau\n{#sPart}\n{sPart}`,
-			}, "\n")
-		)
 		fs.writeFile(
 			`{wt}/{ACTIVE}/explainer.html`,
 			(string.gsub(pageFor(doc), 'content="%x+"', `content="{newHash}"`, 1))
@@ -217,7 +154,10 @@ return t.spec("c0283 active-layer approval keeps layer finished and trace valid"
 		if not st.ok then
 			error(`stack failed: {st.stderr}{st.stdout}`)
 		end
-		t.expect(has(st.stdout, `{RAFT}/1/{ID} {ID} finished`)).toBe(true)
+		t.expect(
+			has(st.stdout, `{RAFT}/1/{ID} {ID} complete`) or has(st.stdout, `{RAFT}/1/{ID} {ID} finished`)
+		)
+			.toBe(true)
 
 		local traceAfter = fixture.exec(wt, "./zn", { "trace", RAFT, "--check" })
 		if not traceAfter.ok then

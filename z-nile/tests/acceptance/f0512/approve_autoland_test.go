@@ -58,9 +58,37 @@ func sectionBodyAC3(text, heading string) string {
 	return strings.Join(acc, "\n")
 }
 
-func explainerHTMLAC3(id, doc, checkSh, guessesText string) string {
+var (
+	contractDeclReAC3 = regexp.MustCompile(`(?m)\bcontractHeads\s*=\s*\[\]string\{([^}]*)\}`)
+	contractHeadReAC3 = regexp.MustCompile(`"([^"]+)"`)
+)
+
+func contractHeadsAC3(t *testing.T) []string {
+	t.Helper()
+	p := filepath.Join(goModuleRootAC3(t), "internal", "trackerfmt", "contract.go")
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatalf("read %s: %v", p, err)
+	}
+	m := contractDeclReAC3.FindStringSubmatch(string(raw))
+	if m == nil {
+		t.Fatalf("contractHeads declaration missing in %s", p)
+	}
+	matches := contractHeadReAC3.FindAllStringSubmatch(m[1], -1)
+	heads := make([]string, 0, len(matches))
+	for _, hm := range matches {
+		heads = append(heads, hm[1])
+	}
+	if len(heads) == 0 {
+		t.Fatalf("contractHeads declaration empty in %s", p)
+	}
+	return heads
+}
+
+func explainerHTMLAC3(t *testing.T, id, doc, checkSh, guessesText string) string {
+	t.Helper()
 	normDoc := normalizeContractAC3(doc)
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := contractHeadsAC3(t)
 	secParts := make([]string, 0, len(heads))
 	for _, h := range heads {
 		secParts = append(secParts, "## "+h+"\n"+sectionBodyAC3(normDoc, h))
@@ -451,7 +479,7 @@ Demo theme.
 		iDoc, _ := os.ReadFile(filepath.Join(activeIssueDir, id+".md"))
 		iCk, _ := os.ReadFile(filepath.Join(activeIssueDir, "check.sh"))
 		iGuesses, _ := os.ReadFile(filepath.Join(activeIssueDir, "guesses.md"))
-		writeFileAC3(t, filepath.Join(activeIssueDir, "explainer.html"), explainerHTMLAC3(id, string(iDoc), string(iCk), string(iGuesses)), 0o644)
+		writeFileAC3(t, filepath.Join(activeIssueDir, "explainer.html"), explainerHTMLAC3(t, id, string(iDoc), string(iCk), string(iGuesses)), 0o644)
 		mustExecAC3(t, wt, env, "git", "add", "-A")
 		mustExecAC3(t, wt, env, "git", "commit", "-q", "-m", "work on "+id)
 		mustExecAC3(t, wt, env, "./zn", "finish", id)
@@ -627,7 +655,7 @@ func TestAC3_ApproveAutoLandAndFallbacks(t *testing.T) {
 	checkOK := "#!/usr/bin/env bash\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd -P)\"\nsource \"$(git -C \"$HERE\" rev-parse --show-toplevel)/z-nile/lib/ac.sh\"\ncheck \"AC1: ok\" true\nfinish\n"
 	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/c0070/c0070.md"), backlogDoc, 0o644)
 	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/c0070/check.sh"), checkOK, 0o755)
-	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/c0070/explainer.html"), explainerHTMLAC3("c0070", backlogDoc, checkOK, ""), 0o644)
+	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/c0070/explainer.html"), explainerHTMLAC3(t, "c0070", backlogDoc, checkOK, ""), 0o644)
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "add", "-A")
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "commit", "-q", "-m", "tracker: new c0070")
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "push", "-q", "origin", "main")
@@ -647,7 +675,7 @@ func TestAC3_ApproveAutoLandAndFallbacks(t *testing.T) {
 	synthDoc := "---\nid: c0080\ntype: chore\ntitle: Synthetic active\nslug: synthetic-active\nraft: R0080\ndepends_on: []\nemergent: false\ndesign: ready\nrisk: easy\ncreated: 2026-12-06\nidea: challenged\nstatus: active-quiet-copper-falcon\n---\n\n# c0080\n\n## Problem\n- Synth.\n\n## Solution\n- Synth.\n\n## Design\n- Synth.\n\n## Acceptance criteria\n- AC1: ok\n\n## Test plan\n- ok\n"
 	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/active/c0080/c0080.md"), synthDoc, 0o644)
 	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/active/c0080/check.sh"), checkOK, 0o755)
-	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/active/c0080/explainer.html"), explainerHTMLAC3("c0080", synthDoc, checkOK, ""), 0o644)
+	writeFileAC3(t, filepath.Join(fx.mainDir, ".trackers/z-nile/issues/active/c0080/explainer.html"), explainerHTMLAC3(t, "c0080", synthDoc, checkOK, ""), 0o644)
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "add", "-A")
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "commit", "-q", "-m", "seed synthetic active c0080 without raft doc")
 	mustExecAC3(t, fx.mainDir, baseEnv, "git", "push", "-q", "origin", "main")
