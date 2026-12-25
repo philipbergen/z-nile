@@ -470,21 +470,6 @@ const MOCK = (() => {
     },
   };
 });</script>
-<script data-mock="god.outbox-approve">MOCK.block("god.outbox-approve", () => {
-  let last = "";
-  return {
-    render() {
-      return '<div class="gv-slot-row">' +
-        '<button type="button" class="btn sm ok" data-act="approve" data-k="oa-approve">Approve</button>' +
-        '<button type="button" class="btn sm warn" data-act="rework" data-k="oa-rework">Send back</button>' +
-        (last ? '<span class="muted">' + esc(last) + "</span>" : "") + "</div>";
-    },
-    act(name) {
-      last = name === "approve" ? "Mock approval staged" : "Mock rework drafted";
-      return null;
-    },
-  };
-});</script>
 <script data-mock="god.outbox-rulings">MOCK.block("god.outbox-rulings", () => {
   let ruled = 0;
   return {

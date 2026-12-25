@@ -10,7 +10,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"znile/internal/boundcmd"
+
+	"znile/internal/agentenv"
 )
 
 // SessionVars maps session environment variables to their worker CLI names.
@@ -23,18 +24,9 @@ var SessionVars = [][2]string{
 
 // AgentOwners, AgentMarkers, and AgentOwn define the environment markers that indicate an agent session.
 var (
-	AgentOwners = [][2]string{
-		{"CLAUDECODE", "claude"},
-		{"AI_AGENT", "claude"},
-		{"CLAUDE_CODE_SESSION_ID", "claude"},
-		{"CURSOR_AGENT", "agent"},
-		{"GROK_SESSION_ID", "grok"},
-		{"KIMI_SESSION_ID", "kimi"},
-		{"KIMI_CODE_SESSION_ID", "kimi"},
-		{"ANTIGRAVITY_AGENT", "agy"},
-	}
-	AgentMarkers = boundcmd.AgentMarkers
-	AgentOwn     = boundcmd.AgentOwn
+	AgentOwners  = agentenv.Owners
+	AgentMarkers = agentenv.Markers
+	AgentOwn     = agentenv.Own
 )
 
 // SessionPart holds partial token and AI-time metrics parsed from a CLI transcript.

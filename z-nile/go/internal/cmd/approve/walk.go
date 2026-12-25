@@ -77,9 +77,10 @@ func (t *terminal) close() error {
 
 // command is one run of `approve`.
 type command struct {
-	ctx  context.Context
-	env  guardutil.Env
-	opts Options
+	ctx           context.Context
+	env           guardutil.Env
+	opts          Options
+	ownerWantHash string
 }
 
 func (c *command) say(format string, args ...any) { fmt.Fprintf(c.env.Stdout, format+"\n", args...) }
@@ -149,6 +150,13 @@ func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts 
 // exit is the exit code of a step, after saying its error.
 func (c *command) exit(code int, err error) int {
 	if err != nil {
+		var ee exitCodeError
+		if errors.As(err, &ee) {
+			if ee.msg != "" {
+				fmt.Fprintln(c.env.Stderr, ee.msg)
+			}
+			return ee.code
+		}
 		return stateutil.WriteErr(c.env.Stderr, "approve", err)
 	}
 	return code
@@ -208,6 +216,12 @@ func unknown(opts map[string][]string, known ...string) string {
 
 // run hands a bare issue id to the single-ticket form and everything else to the walkthrough's.
 func (c *command) run(args []string) (int, error) {
+	if slices.Contains(args, "--owner-apply") {
+		return c.ownerApply(args)
+	}
+	if slices.Contains(args, "--owner-answer") {
+		return c.ownerAnswer(args)
+	}
 	pos, opts := cli.ParseFlags(args, map[string]bool{"--publish": false, "--wait": false, "--until": true, "--time": true})
 	if has(opts, "--help") {
 		c.say(usageHelp)
@@ -379,8 +393,10 @@ func (c *command) fetchMain() {
 	_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "main")
 }
 
-func factsOf(run, scope string, g *gathered) livefacts.ApprovalFacts {
-	return livefacts.BuildApprovals(livefacts.ApprovalInput{At: time.Now().Unix(), Run: run, Scope: scope, Themes: g.themes, Entries: g.facts})
+func factsOf(run, scope string, g *gathered, qs []livefacts.QuestionEntry, projs []string) livefacts.ApprovalFacts {
+	return livefacts.BuildApprovals(livefacts.ApprovalInput{
+		At: time.Now().Unix(), Run: run, Scope: scope, Themes: g.themes, Entries: g.facts, Questions: qs, Projects: projs,
+	})
 }
 
 // writeFacts writes what the app's Approvals view reads and wakes its listeners. When it cannot, the earlier file is removed, so that the
@@ -390,7 +406,8 @@ func (c *command) writeFacts(mainRoot, run, scope string, g *gathered) {
 	if dir == "" {
 		return
 	}
-	err := livefacts.WriteApprovals(dir, factsOf(run, scope, g))
+	qs, projs := collectQuestions(mainRoot)
+	err := livefacts.WriteApprovals(dir, factsOf(run, scope, g, qs, projs))
 	if err == nil {
 		stateutil.LiveFactsPoke(c.ctx, c.env, "approvals")
 		return
@@ -437,16 +454,19 @@ func RefreshAll(ctx context.Context, env guardutil.Env, root string) (bool, erro
 	if err != nil {
 		return false, err
 	}
-	facts := factsOf("", "", g)
-	if prior, ok := livefacts.PriorApprovalPairs(filepath.Join(dir, livefacts.FactsFile)); ok && samePairs(prior, livefacts.ApprovalPairs(facts)) {
+	qs, projs := collectQuestions(root)
+	facts := factsOf("", "", g, qs, projs)
+	if prior, priorQ, ok := livefacts.PriorApprovalState(filepath.Join(dir, livefacts.FactsFile)); ok && samePairs(prior, livefacts.ApprovalPairs(facts)) && sameQKeys(priorQ, livefacts.QuestionKeys(facts)) {
 		return false, nil
 	}
 	if _, err := livefacts.EncodeApprovals(facts); err != nil {
 		return false, err // before a run folder is made or the facts are touched
 	}
-	if g.waits > 0 {
-		if facts.Run, err = newRun(root, "", g); err != nil {
-			return false, err
+	if g.waits > 0 || hasUnansweredQuestion(qs) {
+		if g.waits > 0 {
+			if facts.Run, err = newRun(root, "", g); err != nil {
+				return false, err
+			}
 		}
 	}
 	if err := livefacts.WriteApprovals(dir, facts); err != nil {

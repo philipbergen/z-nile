@@ -309,3 +309,63 @@ func TestCommitCASRetryMoveNoopAndBroker(t *testing.T) {
 		t.Fatalf("broker Commit = %+v, %v", bres, err)
 	}
 }
+
+func TestQuestionsPublishGuards(t *testing.T) {
+	t.Parallel()
+	roots := []string{".trackers/z-nile"}
+	qPath := ".trackers/z-nile/issues/c0010/questions.md"
+	docPath := ".trackers/z-nile/issues/c0010/c0010.md"
+	doneQ := ".trackers/z-nile/issues/done/c0011/questions.md"
+	doneDoc := ".trackers/z-nile/issues/done/c0011/c0011.md"
+	closedQ := ".trackers/z-nile/issues/c0012/questions.md"
+	closedDoc := ".trackers/z-nile/issues/c0012/c0012.md"
+	existingQ := "## Q1: Port\n- **A**\n- **B**\n"
+	files := map[string]string{
+		docPath:   "---\nid: c0010\nstatus: prepared-red-fox-oak\n---\n",
+		qPath:     existingQ,
+		doneDoc:   "---\nid: c0011\nstatus: done-red-fox-oak\n---\n",
+		doneQ:     existingQ,
+		closedDoc: "---\nid: c0012\nstatus: closed-red-fox-oak\nwont_do: duplicate\n---\n",
+		closedQ:   existingQ,
+	}
+	onOrigin := map[string]string{}
+	for k := range files {
+		onOrigin[k] = "100644"
+	}
+	read := func(p string) (string, bool, error) {
+		v, ok := files[p]
+		return v, ok, nil
+	}
+	if !publish.Allowed(qPath, roots, publish.CounterFile) {
+		t.Fatalf("expected %s to be allowed", qPath)
+	}
+	// Valid answer preserving heading passes.
+	if err := publish.ValidateChanges([]publish.Change{{Path: qPath, Content: existingQ + "\n**Answer:** A\n"}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err != nil {
+		t.Fatalf("valid questions.md publish failed: %v", err)
+	}
+	// Dropping heading refused.
+	if err := publish.ValidateChanges([]publish.Change{{Path: qPath, Content: "**Answer:** A\n"}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+		t.Fatal("expected dropped heading to be refused")
+	}
+	// Done item refused.
+	if err := publish.ValidateChanges([]publish.Change{{Path: doneQ, Content: existingQ + "\n**Answer:** A\n"}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+		t.Fatal("expected done item questions.md edit to be refused")
+	}
+	// Closed item refused.
+	if err := publish.ValidateChanges([]publish.Change{{Path: closedQ, Content: existingQ + "\n**Answer:** A\n"}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+		t.Fatal("expected closed item questions.md edit to be refused")
+	}
+	// Missing sibling doc refused.
+	noDoc := ".trackers/z-nile/issues/c0099/questions.md"
+	if err := publish.ValidateChanges([]publish.Change{{Path: noDoc, Content: existingQ}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+		t.Fatal("expected orphan questions.md without doc to be refused")
+	}
+	// Raft questions.md allowed too.
+	raftQ := ".trackers/z-nile/rafts/R0010/questions.md"
+	raftDoc := ".trackers/z-nile/rafts/R0010/R0010.md"
+	files[raftDoc] = "---\nid: R0010\nstatus: prepared-red-fox-oak\n---\n"
+	onOrigin[raftDoc] = "100644"
+	if err := publish.ValidateChanges([]publish.Change{{Path: raftQ, Content: existingQ}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err != nil {
+		t.Fatalf("valid raft questions.md publish failed: %v", err)
+	}
+}

@@ -96,6 +96,31 @@ func resolveAutostartTarget(self string, inTest bool, env []string, servePrefix 
 	return self, servePrefix, nil
 }
 
+func autostartArgs(real, sockDir string, o *optsState, named bool, env []string, prefix []string) []string {
+	args := append([]string{}, prefix...)
+	args = append(args, "serve", "--dir", real, "--sock-dir", sockDir)
+	if named {
+		repoRoot := o.repoRoot
+		if repoRoot == "" && o.owner {
+			repoRoot = envLookup(env, "ZN_LIVE_ROOT")
+		}
+		for _, f := range [][2]string{{"lost-after", o.lostAfter}, {"idle-exit", o.idleExit}, {"tick-every", o.tickEvery},
+			{"check-every", o.checkEvery}, {"pool-idle", o.poolIdle}, {"pool-scratch", o.poolScratch},
+			{"bus-sync-every", o.busSyncEvery}, {"repo-root", repoRoot}} {
+			if f[1] != "" {
+				args = append(args, "--"+f[0], f[1])
+			}
+		}
+		if o.poolMax > 0 {
+			args = append(args, "--pool-max", strconv.Itoa(o.poolMax))
+		}
+		if o.poolPerKey > 0 {
+			args = append(args, "--pool-per-key", strconv.Itoa(o.poolPerKey))
+		}
+	}
+	return args
+}
+
 // autostart returns a connection to this state directory's daemon, starting one when none answers. There is no start lock:
 // the daemon's own instance lock (<state>/lock) lets exactly one `serve` live, and every loser exits at once. A client runs
 // `serve` in a new session with stdin and stdout closed, stderr in daemon.log and the allowlisted environment, then
@@ -117,23 +142,7 @@ func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, e
 	if err != nil {
 		return nil, fmt.Errorf("no folder for the socket: %w", err)
 	}
-	args := append([]string{}, prefix...)
-	args = append(args, "serve", "--dir", real, "--sock-dir", sockDir)
-	if named {
-		for _, f := range [][2]string{{"lost-after", o.lostAfter}, {"idle-exit", o.idleExit}, {"tick-every", o.tickEvery},
-			{"check-every", o.checkEvery}, {"pool-idle", o.poolIdle}, {"pool-scratch", o.poolScratch},
-			{"bus-sync-every", o.busSyncEvery}, {"repo-root", o.repoRoot}} {
-			if f[1] != "" {
-				args = append(args, "--"+f[0], f[1])
-			}
-		}
-		if o.poolMax > 0 {
-			args = append(args, "--pool-max", strconv.Itoa(o.poolMax))
-		}
-		if o.poolPerKey > 0 {
-			args = append(args, "--pool-per-key", strconv.Itoa(o.poolPerKey))
-		}
-	}
+	args := autostartArgs(real, sockDir, o, named, env, prefix)
 	logPath := filepath.Join(real, "daemon.log")
 	for attempt := 0; attempt < 2; attempt++ {
 		logf, err := openLog(real)

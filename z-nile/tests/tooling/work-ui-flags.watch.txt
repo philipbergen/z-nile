@@ -16,9 +16,6 @@ z-nile/go/internal/livecmd/livecmd_test.go
 z-nile/go/internal/livecmd/opts.go
 z-nile/go/internal/livecmd/serve.go
 z-nile/go/internal/livecmd/term.go
-z-nile/go/internal/livecmd/tty.go
-z-nile/go/internal/livecmd/tty_bsd.go
-z-nile/go/internal/livecmd/tty_linux.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/setup/detect.go
 z-nile/go/internal/setup/models.go
@@ -26,6 +23,7 @@ z-nile/go/internal/setup/settings.go
 z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/setup_test.go
 z-nile/go/internal/setup/wizard.go
+z-nile/go/internal/tty/tty_bsd.go
 z-nile/go/internal/web/approvals.go
 z-nile/go/internal/web/approvals_test.go
 z-nile/go/internal/web/setup.go

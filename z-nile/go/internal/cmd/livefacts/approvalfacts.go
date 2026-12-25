@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"znile/internal/cmd/query"
+	"znile/internal/questions"
 )
 
 const (
@@ -117,22 +118,40 @@ type ApprovalTheme struct {
 	Rafts   []RaftFact `json:"rafts"`
 }
 
+// QuestionEntry is one discovered dispatch or open-tracker questions.md entry inside approvals.json v2.
+type QuestionEntry struct {
+	ID        string              `json:"id"`
+	Title     string              `json:"title"`
+	Project   string              `json:"project"`
+	Tributary string              `json:"tributary"`
+	Source    string              `json:"source"`
+	Path      string              `json:"path"`
+	SHA256    string              `json:"sha256"`
+	Raw       string              `json:"raw"`
+	Sections  []questions.Section `json:"sections"`
+	Answered  bool                `json:"answered"`
+}
+
 // ApprovalFacts is the content of approvals.json: themes, then rafts, then tickets, the owner's one linear pass.
 type ApprovalFacts struct {
-	Version int             `json:"version"`
-	At      int64           `json:"at"`
-	Run     string          `json:"run"`
-	Scope   string          `json:"scope"`
-	Themes  []ApprovalTheme `json:"themes"`
+	Version   int             `json:"version"`
+	At        int64           `json:"at"`
+	Run       string          `json:"run"`
+	Scope     string          `json:"scope"`
+	Themes    []ApprovalTheme `json:"themes"`
+	Questions []QuestionEntry `json:"questions"`
+	Projects  []string        `json:"projects"`
 }
 
 // ApprovalInput is what BuildApprovals reads: the theme definitions in file order and the queue's entries in queue order.
 type ApprovalInput struct {
-	At      int64
-	Run     string
-	Scope   string
-	Themes  []ThemeDef
-	Entries []ApprovalEntry
+	At        int64
+	Run       string
+	Scope     string
+	Themes    []ThemeDef
+	Entries   []ApprovalEntry
+	Questions []QuestionEntry
+	Projects  []string
 }
 
 type themeKey struct{ project, name string }
@@ -230,7 +249,15 @@ func BuildApprovals(in ApprovalInput) ApprovalFacts {
 	for _, p := range projects {
 		order = append(order, themeKey{p, query.TributaryUnsorted})
 	}
-	out := ApprovalFacts{Version: FactsVersion, At: in.At, Run: in.Run, Scope: in.Scope, Themes: []ApprovalTheme{}}
+	qs := in.Questions
+	if qs == nil {
+		qs = []QuestionEntry{}
+	}
+	projs := in.Projects
+	if projs == nil {
+		projs = []string{}
+	}
+	out := ApprovalFacts{Version: FactsVersion, At: in.At, Run: in.Run, Scope: in.Scope, Themes: []ApprovalTheme{}, Questions: qs, Projects: projs}
 	for _, k := range order {
 		theme := themes[k]
 		if theme == nil {
@@ -372,6 +399,55 @@ func PriorApprovalPairs(path string) (pairs []ApprovalPair, ok bool) {
 		return nil, false
 	}
 	return pairsOf(themes)
+}
+
+// QuestionKey identifies one discovered questions.md entry for skip-write comparison.
+type QuestionKey struct {
+	ID       string
+	Source   string
+	Path     string
+	SHA256   string
+	Answered bool
+}
+
+// PriorApprovalState returns the waiting tickets and question keys of the unscoped facts at path.
+func PriorApprovalState(path string) (pairs []ApprovalPair, qkeys []QuestionKey, ok bool) {
+	raw, err := readPrior(path)
+	if err != nil {
+		return nil, nil, false
+	}
+	version, _, scope, themes, err := rawFacts(raw)
+	if err != nil || version != FactsVersion || scope != "" {
+		return nil, nil, false
+	}
+	pairs, ok = pairsOf(themes)
+	if !ok {
+		return nil, nil, false
+	}
+	var doc struct {
+		Questions json.RawMessage `json:"questions"`
+	}
+	if json.Unmarshal(raw, &doc) != nil || len(doc.Questions) == 0 || string(doc.Questions) == "null" {
+		return pairs, []QuestionKey{}, true
+	}
+	var qs []QuestionEntry
+	if err := json.Unmarshal(doc.Questions, &qs); err != nil {
+		return nil, nil, false
+	}
+	qkeys = make([]QuestionKey, 0, len(qs))
+	for _, q := range qs {
+		qkeys = append(qkeys, QuestionKey{ID: q.ID, Source: q.Source, Path: q.Path, SHA256: q.SHA256, Answered: q.Answered})
+	}
+	return pairs, qkeys, true
+}
+
+// QuestionKeys returns the QuestionKey slice of f in order.
+func QuestionKeys(f ApprovalFacts) []QuestionKey {
+	out := make([]QuestionKey, 0, len(f.Questions))
+	for _, q := range f.Questions {
+		out = append(out, QuestionKey{ID: q.ID, Source: q.Source, Path: q.Path, SHA256: q.SHA256, Answered: q.Answered})
+	}
+	return out
 }
 
 // ApprovalPairs returns the (ticket, contract hash, project) tuples of f in their order.

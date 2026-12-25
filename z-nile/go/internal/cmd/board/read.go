@@ -22,6 +22,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/who"
 	"znile/internal/projects"
+	"znile/internal/questions"
 	"znile/internal/statebus"
 	"znile/internal/store"
 	"znile/internal/tributaryplan"
@@ -133,7 +134,7 @@ func (r *reader) item(dir, id string) (rawItem, bool, error) {
 		rawDoc: rawText,
 		body:   bodyOf(rawText),
 		dir:    dir,
-		asks:   guardutil.IsFile(r.abs(dir + "/questions.md")),
+		asks:   questions.HasUnansweredFile(r.abs(dir + "/questions.md")),
 	}, true, nil
 }
 

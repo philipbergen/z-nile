@@ -12,6 +12,7 @@ import (
 
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
+	"znile/internal/questions"
 	"znile/internal/store"
 	"znile/internal/tributaryplan"
 )
@@ -173,7 +174,7 @@ func Allowed(p string, roots []string, counter string) bool {
 	if strings.Contains(rel, "/") {
 		return false
 	}
-	if rel == id+".md" || rel == "check.sh" || rel == "provenance.md" {
+	if rel == id+".md" || rel == "check.sh" || rel == "provenance.md" || rel == "questions.md" {
 		return true
 	}
 	return store.IsIssueID(id) && (rel == "spend.md" || rel == "approval.md" || rel == "rework.md")
@@ -773,6 +774,30 @@ func ValidateChanges(
 			docPath := itemDir(c.Path, arel) + "/" + aid + ".md"
 			if _, hasDoc := onOrigin[docPath]; !hasDoc {
 				return fmt.Errorf("%s: no issue document beside it on origin/main", c.Path)
+			}
+			continue
+		}
+		if strings.HasSuffix(c.Path, "/questions.md") {
+			qid, qrel, _, ok := ItemPath(c.Path)
+			if !ok || qrel != "questions.md" {
+				return fmt.Errorf("%s: not an item's questions.md", c.Path)
+			}
+			if strings.Contains(c.Path, "/done/") {
+				return fmt.Errorf("%s: a done item's questions.md is never edited", c.Path)
+			}
+			docPath := itemDir(c.Path, qrel) + "/" + qid + ".md"
+			docExisting, hasDoc, rerr := read(docPath)
+			if rerr != nil {
+				return fmt.Errorf("%s: read %s: %w", c.Path, docPath, rerr)
+			}
+			if !hasDoc {
+				return fmt.Errorf("%s: no %s.md beside it on origin/main", c.Path, qid)
+			}
+			if isClosedDoc(docExisting) {
+				return fmt.Errorf("%s: %s is closed on origin/main: cannot edit questions.md on a closed item", c.Path, qid)
+			}
+			if err := questions.ValidatePublishEdit(existing, c.Content); err != nil {
+				return fmt.Errorf("%s: %w", c.Path, err)
 			}
 			continue
 		}

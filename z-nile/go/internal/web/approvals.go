@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sort"
 	"sync"
 	"syscall"
 )
@@ -14,8 +15,10 @@ import (
 // maxFacts is the largest facts file the daemon reads.
 const maxFacts = 8 << 20
 
-// routes is every path the handler answers, the one table ServeHTTP looks in: approving is the person's own act (f0437), so
-// no route records an approval, a ruling or a rework, and a new route must be argued in approvals_test.go (Routes lists it).
+// routes is every path the handler answers, the one table ServeHTTP looks in: the four audited owner POST routes
+// (/api/approve, /api/answer, /api/rework, /api/ideas) plus /api/setup require same-origin headers and an in-memory owner
+// token minted by ./zn app --owner (f0482, f0483); every other route stays GET-only. Adding a route fails approvals_test.go
+// until its author has argued it there (Routes lists every path).
 var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/": func(h *Handler, w http.ResponseWriter, _ *http.Request) {
 		h.asset(w, "index.html", "text/html; charset=utf-8")
@@ -32,14 +35,27 @@ var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/api/themes":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.themes(w, r) },
 	"/api/units":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.units(w, r) },
 	"/api/setup":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.setup(w, r) },
+	"/api/approve":   func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleApprove(w, r) },
+	"/api/answer":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleAnswer(w, r) },
+	"/api/rework":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleRework(w, r) },
+	"/api/ideas":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleIdeas(w, r) },
 }
 
-// Routes lists the paths of routes (plus prefix routes answered by ServeHTTP).
+// postOnlyRoutes are the audited owner POST routes (f0482).
+var postOnlyRoutes = map[string]bool{
+	"/api/approve": true,
+	"/api/answer":  true,
+	"/api/rework":  true,
+	"/api/ideas":   true,
+}
+
+// Routes lists the paths of routes (plus prefix routes answered by ServeHTTP) in sorted order.
 var Routes = func() []string {
 	out := []string{"/api/item/"}
 	for p := range routes {
 		out = append(out, p)
 	}
+	sort.Strings(out)
 	return out
 }()
 
@@ -115,6 +131,7 @@ type factTicket struct {
 	ID       string           `json:"id"`
 	Title    string           `json:"title"`
 	Hash     string           `json:"hash"`
+	State    string           `json:"state,omitempty"`
 	Why      string           `json:"why"`
 	Place    string           `json:"place"`
 	Idea     factIdea         `json:"idea"`
@@ -141,12 +158,38 @@ type factTheme struct {
 	Purpose string         `json:"purpose"`
 	Rafts   list[factRaft] `json:"rafts"`
 }
+type factQuestionOption struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Cost  string `json:"cost"`
+}
+type factQuestionSection struct {
+	Key     string                   `json:"key"`
+	Heading string                   `json:"heading"`
+	Prompt  string                   `json:"prompt"`
+	Options list[factQuestionOption] `json:"options"`
+	Answer  string                   `json:"answer,omitempty"`
+}
+type factQuestion struct {
+	ID        string                    `json:"id"`
+	Title     string                    `json:"title"`
+	Project   string                    `json:"project"`
+	Tributary string                    `json:"tributary"`
+	Source    string                    `json:"source"`
+	Path      string                    `json:"path"`
+	SHA256    string                    `json:"sha256"`
+	Raw       string                    `json:"raw"`
+	Sections  list[factQuestionSection] `json:"sections"`
+	Answered  bool                      `json:"answered"`
+}
 type facts struct {
-	Version int             `json:"version"`
-	At      float64         `json:"at"`
-	Run     string          `json:"run"`
-	Scope   string          `json:"scope"`
-	Themes  list[factTheme] `json:"themes"`
+	Version   int                `json:"version"`
+	At        float64            `json:"at"`
+	Run       string             `json:"run"`
+	Scope     string             `json:"scope"`
+	Themes    list[factTheme]    `json:"themes"`
+	Questions list[factQuestion] `json:"questions"`
+	Projects  list[string]       `json:"projects"`
 }
 
 // approvalsView is the whole of /api/approvals: the facts, or why there are none. It never holds a path.
@@ -291,8 +334,25 @@ func CollectWaitingWithIndex(ctx context.Context, idx IndexProvider, approvalsPa
 			_ = json.Unmarshal(body, &apView)
 		}
 	}
+	var diskView approvalsView
+	if approvalsPath != "" {
+		diskView, _ = (&Handler{FactsPath: approvalsPath}).readFacts()
+	}
 	if apView.State != "ok" || apView.Facts == nil {
-		apView, _ = (&Handler{FactsPath: approvalsPath}).readFacts()
+		apView = diskView
+	} else if diskView.State == "ok" && diskView.Facts != nil && len(diskView.Facts.Questions) > 0 {
+		// Merge dispatch/disk questions that git-pure trackerindex cannot see.
+		have := map[string]bool{}
+		for _, q := range apView.Facts.Questions {
+			have[q.ID+":"+q.Source+":"+q.Path] = true
+		}
+		for _, q := range diskView.Facts.Questions {
+			k := q.ID + ":" + q.Source + ":" + q.Path
+			if !have[k] {
+				apView.Facts.Questions = append(apView.Facts.Questions, q)
+				have[k] = true
+			}
+		}
 	}
 	if apView.State == "ok" && apView.Facts != nil {
 		for _, th := range apView.Facts.Themes {
@@ -319,6 +379,21 @@ func CollectWaitingWithIndex(ctx context.Context, idx IndexProvider, approvalsPa
 					out = append(out, WaitingItem{Key: key, ID: tk.ID, Title: tk.Title, What: what})
 				}
 			}
+		}
+		for _, q := range apView.Facts.Questions {
+			if q.Answered || q.ID == "" || hasControlChar(q.ID) {
+				continue
+			}
+			key := q.ID + ":question"
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			title := q.Title
+			if title == "" {
+				title = q.ID
+			}
+			out = append(out, WaitingItem{Key: key, ID: q.ID, Title: title, What: "waiting on you (questions.md)"})
 		}
 	}
 	var thView themesView

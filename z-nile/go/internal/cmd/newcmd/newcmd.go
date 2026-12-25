@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/agentenv"
+	"znile/internal/cmd/board"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/model"
@@ -28,6 +30,61 @@ import (
 )
 
 var slugRe = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+type ownerExitError struct {
+	code int
+	msg  string
+}
+
+func (e ownerExitError) Error() string { return e.msg }
+
+func ownerErr(code int, format string, args ...any) error {
+	return ownerExitError{code: code, msg: fmt.Sprintf(format, args...)}
+}
+
+func hasBadSingleLineControl(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+func hasBadMultilineControl(s string) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == 0 || c == 0x7f || (c < 0x20 && c != '\n' && c != '\r' && c != '\t') {
+			return true
+		}
+	}
+	return false
+}
+
+func demoteMarkdownDesc(desc string) string {
+	norm := strings.ReplaceAll(strings.ReplaceAll(desc, "\r\n", "\n"), "\r", "\n")
+	lines := strings.Split(norm, "\n")
+	for i, line := range lines {
+		trimmed := strings.TrimLeft(line, " \t")
+		if strings.HasPrefix(trimmed, "## ") || trimmed == "---" || strings.HasPrefix(trimmed, "--- ") {
+			lines[i] = "  " + line
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func refuseOwnerAgent(env guardutil.Env) error {
+	if cli.EnvLookup(env.Environ, "ZN_DISPATCH") != "" {
+		return ownerErr(3, "new issue --owner-idea is refused while ZN_DISPATCH is set")
+	}
+	if session := cli.EnvLookup(env.Environ, "ZN_APPROVE_SESSION"); session != "" {
+		return ownerErr(3, "new issue --owner-idea is refused inside a walkthrough session (ZN_APPROVE_SESSION is set)")
+	}
+	if marker := agentenv.FirstSet(func(k string) string { return cli.EnvLookup(env.Environ, k) }, agentenv.Markers); marker != "" {
+		return ownerErr(3, "new issue --owner-idea is refused inside an agent session (%s is set)", marker)
+	}
+	return nil
+}
 
 // ValidSlug reports whether slug matches the lowercase hyphenated tracker slug grammar.
 func ValidSlug(slug string) bool {
@@ -57,8 +114,28 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
 	defer endSession()
 	e := env.Normalized()
-	pos, opts := cli.ParseFlags(args, nil)
+	pos, opts := cli.ParseFlags(args, map[string]bool{
+		"--owner-idea": false,
+		"--desc-stdin": false,
+		"--title":      true,
+		"--project":    true,
+		"--raft":       true,
+		"--desc":       true,
+		"--fixes":      true,
+		"--approval":   true,
+		"--cohort":     true,
+		"--single":     false,
+		"--solo":       false,
+		"--help":       false,
+	})
 	if err := run(ctx, e, pos, opts); err != nil {
+		var oe ownerExitError
+		if errors.As(err, &oe) {
+			if oe.msg != "" {
+				fmt.Fprintln(e.Stderr, oe.msg)
+			}
+			return oe.code
+		}
 		return stateutil.WriteErr(e.Stderr, "new", err)
 	}
 	return 0
@@ -71,9 +148,10 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	}
 	// f0618: a backlog issue and a raft are published to origin/main from the main checkout (a raft's edits then go
 	// to its stage); an emergent issue, or one made with publishing off, is still written in a worktree.
+	ownerIdea := len(opts["--owner-idea"]) > 0
 	fromMain := (what == "raft" || (what == "issue" && len(opts["--raft"]) == 0)) &&
 		stateutil.Publishing(ctx, e.RepoRoot, e.Environ, io.Discard)
-	if !fromMain {
+	if !fromMain && !ownerIdea {
 		if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "new", "", ""); err != nil {
 			return stateutil.CLIFail(err.Error())
 		}
@@ -98,10 +176,47 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 		slug = pos[2]
 	}
 	issueType, okPrefix := store.TypeForPrefix(prefix)
+	ownerIdea := len(opts["--owner-idea"]) > 0
+	descStdin := len(opts["--desc-stdin"]) > 0
+	customTitle := ""
+	if vals := opts["--title"]; len(vals) > 0 {
+		customTitle = strings.TrimSpace(vals[0])
+	}
+	if ownerIdea {
+		if err := refuseOwnerAgent(e); err != nil {
+			return err
+		}
+		if len(customTitle) > 120 || hasBadSingleLineControl(customTitle) {
+			return ownerErr(2, "invalid --title: must be single-line printable text within 120 bytes")
+		}
+	}
+	if descStdin {
+		raw, rerr := io.ReadAll(io.LimitReader(e.Stdin, 64<<10))
+		if rerr != nil {
+			if ownerIdea {
+				return ownerErr(2, "cannot read --desc-stdin: %s", rerr)
+			}
+			return stateutil.CLIFailf("cannot read --desc-stdin: %s", rerr)
+		}
+		desc := strings.TrimSpace(string(raw))
+		if desc == "" || len(desc) > 4000 || hasBadMultilineControl(desc) {
+			if ownerIdea {
+				return ownerErr(2, "invalid description on stdin: must be printable text within 4000 bytes")
+			}
+			return stateutil.CLIFail("invalid description on stdin")
+		}
+		opts["--desc"] = []string{demoteMarkdownDesc(desc)}
+	}
 	if !okPrefix || slug == "" {
+		if ownerIdea {
+			return ownerErr(2, "usage: new issue <f|d|c> <slug> [--owner-idea] [--desc-stdin] [--title <title>] [--project <name>]")
+		}
 		return stateutil.CLIFail("usage: new issue <f|d|c> <slug> [--raft R0010] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]")
 	}
 	if !ValidSlug(slug) {
+		if ownerIdea {
+			return ownerErr(2, "invalid slug: %s (lowercase words joined by hyphens)", slug)
+		}
 		return stateutil.CLIFailf("invalid slug: %s (lowercase words joined by hyphens)", slug)
 	}
 	approvalMode := ""
@@ -124,9 +239,15 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	}
 	pub := stateutil.Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
+		if ownerIdea {
+			return ownerErr(3, "%s", err.Error())
+		}
 		return err
 	}
 	if err := stateutil.RefuseInWindow(ctx, e.RepoRoot, e.Environ, "new issue", pub); err != nil {
+		if ownerIdea {
+			return ownerErr(3, "%s", err.Error())
+		}
 		return err
 	}
 
@@ -134,13 +255,30 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	if vals := opts["--raft"]; len(vals) > 0 {
 		raftID = vals[0]
 	}
+	if ownerIdea && raftID != "" {
+		return ownerErr(2, "new issue --owner-idea cannot be used with --raft")
+	}
+	if ownerIdea && !pub {
+		return ownerErr(3, "new issue --owner-idea needs publishing: an origin, and PICKMAN_PUBLISH not 0")
+	}
 	hasProjectFlag := len(opts["--project"]) > 0
 	root := ""
 	if raftID == "" || hasProjectFlag {
 		var err error
-		root, err = stateutil.ProjectRoot(e.RepoRoot, e.Environ, opts, "new issue")
-		if err != nil {
-			return err
+		if ownerIdea && !hasProjectFlag {
+			if reg, lerr := projects.Load(e.RepoRoot); lerr == nil && len(reg.Projects) == 1 {
+				root = reg.Projects[0].Root
+			} else {
+				return ownerErr(2, "new issue --owner-idea requires --project <name> in a multi-project repository")
+			}
+		} else {
+			root, err = stateutil.ProjectRoot(e.RepoRoot, e.Environ, opts, "new issue")
+			if err != nil {
+				if ownerIdea {
+					return ownerErr(2, "%s", err.Error())
+				}
+				return err
+			}
 		}
 	}
 
@@ -183,6 +321,9 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	if state == store.StateBacklog && pub {
 		chosen := ""
 		if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
+			if ownerIdea {
+				return ownerErr(3, "%s", err.Error())
+			}
 			return err
 		}
 		build := func(snap publish.Snapshot) ([]publish.Change, error) {
@@ -199,10 +340,14 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 				n = stateutil.NextLegacyNumber(ids)
 			}
 			chosen = store.FormatID(prefix, n)
+			title := stateutil.SlugToTitle(slug)
+			if customTitle != "" {
+				title = customTitle
+			}
 			vars := map[string]string{
 				"ID":       chosen,
 				"TYPE":     issueType,
-				"TITLE":    stateutil.SlugToTitle(slug),
+				"TITLE":    title,
 				"SLUG":     slug,
 				"RAFT":     "",
 				"EMERGENT": "false",
@@ -267,6 +412,9 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			Env:   e.Environ,
 		})
 		if perr != nil {
+			if ownerIdea {
+				return ownerErr(3, "new: could not publish to origin/main: %s", perr.Error())
+			}
 			var ce stateutil.CLIFailError
 			if errors.As(perr, &ce) {
 				return perr
@@ -278,7 +426,9 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			return stateutil.CLIFailf("new: could not publish to origin/main: %s\n(PICKMAN_PUBLISH=0 creates it locally instead)", reason)
 		}
 		if stateutil.InMain(ctx, e) {
-			_, _ = stateutil.PullMain(ctx, e)
+			if _, pullErr := stateutil.PullMain(ctx, e); pullErr != nil {
+				fmt.Fprintf(e.Stderr, "warning: main checkout not fast-forwarded (%s)\n", pullErr)
+			}
 		} else if curRaft, _ := stateutil.CurrentRaft(ctx, e.RepoRoot, e.Environ, tracker); curRaft == nil {
 			if merr := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); merr != nil {
 				return merr
@@ -286,6 +436,14 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 		}
 		model.AutospendMark(ctx, e, chosen)
 		rel := fmt.Sprintf("%s/issues/%s/%s.md", root, chosen, chosen)
+		if ownerIdea {
+			if err := board.RefreshThemesAndUnits(ctx, e, e.RepoRoot); err != nil {
+				fmt.Fprintf(e.Stderr, "warning: theme facts not refreshed (%s)\n", err)
+			}
+			stateutil.LiveFactsPoke(ctx, e, "themes")
+			fmt.Fprintf(e.Stdout, "%s\t%s\n", chosen, formatOutputPath(e, rel))
+			return nil
+		}
 		fmt.Fprintln(e.Stdout, formatOutputPath(e, rel))
 		return nil
 	}

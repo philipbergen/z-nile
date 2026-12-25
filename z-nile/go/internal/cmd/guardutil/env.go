@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"znile/internal/termstyle"
+	"znile/internal/tty"
 )
 
 // Env carries the execution context, environment, streams, and flags for a native Go command.
@@ -48,7 +49,7 @@ func (e Env) IsTTY() bool {
 	if !ok {
 		return false
 	}
-	return isTerminalFD(int(f.Fd()))
+	return tty.IsTerminal(f.Fd())
 }
 
 // Normalized returns a copy of e with default RepoRoot, Stdin, Stdout, and Stderr filled in.

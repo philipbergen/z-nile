@@ -565,6 +565,9 @@ func ForIssue(i IssueFact, in *Input) Decision {
 	if i.ReworkOpen != nil {
 		return reworkDraftDecision(i, in.Issues)
 	}
+	if i.Questions {
+		return Decision{Ticket: i.ID, Action: "none", Why: i.ID + ": needs a human (questions.md)"}
+	}
 	if i.Status == "preparing" {
 		return Decision{Ticket: i.ID, Action: "draft", Why: i.ID + " is being designed: resume its prep worktree (z-design, guess mode), then ask again."}
 	}

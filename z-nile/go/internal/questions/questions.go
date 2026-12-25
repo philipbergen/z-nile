@@ -1,581 +1,387 @@
-// Package questions parses, classifies, orders, and renders open dispatch and review questions (f0730).
-// It is pure over text inputs and performs no filesystem, git, or process I/O.
+// Package questions parses, validates, discovers, and answers blocking questions.md files.
 package questions
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
-
-	"znile/internal/trackerfmt"
 )
 
-// SourceKind identifies where an open question originated.
-type SourceKind string
-
-const (
-	// SourceDispatch marks a question read from .cache/dispatch/<id>/questions.md.
-	SourceDispatch SourceKind = "dispatch"
-	// SourceOpenHuman marks a bullet read from "## Open to the human" in a tracker document.
-	SourceOpenHuman SourceKind = "open-human"
-)
-
-// Option represents one enumerated choice for a question.
-type Option struct {
-	Label   string
-	Summary string
-	Details []string
+// SectionOption is one selectable choice inside a questions.md section.
+type SectionOption struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Cost  string `json:"cost"`
 }
 
-// Entry is one numbered question in the rendered question map.
-type Entry struct {
-	Number           int
-	ItemID           string
-	Project          string
-	Title            string
-	Source           SourceKind
-	Ref              string
-	SourcePath       string
-	StaleReason      string
-	RecommendedClose bool
-	Summary          string
-	Options          []Option
-	Recommendation   string
-	ReplyHint        string
+// Section is one ## Q<n> heading (or free-text fallback) inside a questions.md file.
+type Section struct {
+	Key     string          `json:"key"`
+	Heading string          `json:"heading"`
+	Prompt  string          `json:"prompt"`
+	Options []SectionOption `json:"options"`
+	Answer  string          `json:"answer,omitempty"`
 }
 
-// RawDispatchFile carries one dispatch questions.md file and its resolved metadata.
-type RawDispatchFile struct {
-	ItemID      string
-	Project     string
-	Title       string
-	Path        string
-	StaleReason string
-	Text        string
+// ParsedDoc is the parsed view of a questions.md file, including its raw SHA-256 digest.
+type ParsedDoc struct {
+	SHA256   string    `json:"sha256"`
+	Sections []Section `json:"sections"`
+	Answered bool      `json:"answered"`
 }
 
-// RawTrackerDoc carries one tracker markdown document and its resolved metadata.
-type RawTrackerDoc struct {
-	ItemID      string
-	Project     string
-	Title       string
-	Path        string
-	StaleReason string
-	Text        string
-}
-
-// Map holds the ordered, numbered questions and summary counts.
-type Map struct {
-	Entries        []Entry
-	DispatchCount  int
-	OpenHumanCount int
-	CloseCount     int
-	SkippedStale   int
+// AnswerInput is one owner answer targeting a question section key (or positional section when Key is empty).
+type AnswerInput struct {
+	Key    string `json:"key,omitempty"`
+	Choice string `json:"choice,omitempty"`
+	Note   string `json:"note,omitempty"`
 }
 
 var (
-	qHeadingRe      = regexp.MustCompile(`^##[ \t]+(Q[0-9]+)(?:[ \t]*[:.—-][ \t]*|[ \t]+)?(.*)$`)
-	anyHeadingRe    = regexp.MustCompile(`^#+[ \t]+(.*)$`)
-	optSectionRe    = regexp.MustCompile(`(?i)^(?:#+[ \t]+(?:options|alternatives)\b|\*\*(?:options|alternatives)[:.]?\*\*[:.]?|options[:.])`)
-	recSectionRe    = regexp.MustCompile(`(?i)^#+[ \t]+recommendation\b`)
-	recInlineRe     = regexp.MustCompile(`(?i)^\*\*recommendation[:.]?\*\*[:.]?[ \t]*(.*)$`)
-	boldSectionRe   = regexp.MustCompile(`(?i)^\*\*(?:next steps|context|mechanism|notes|background|evidence|problem|summary)[:.]?\*\*[:.]?`)
-	boldOnlyLineRe  = regexp.MustCompile(`^\*\*[^*]+\*\*[:.]?$`)
-	optParenRe      = regexp.MustCompile(`^-[ \t]+\(([A-Za-z0-9]+)\)[ \t]+(.+)$`)
-	optBoldOptionRe = regexp.MustCompile(`(?i)^-[ \t]+\*\*option[ \t]+([A-Za-z0-9]+)[.):]?[ \t]*\*\*[.):]?[ \t]*(.*)$`)
-	optPlainOptRe   = regexp.MustCompile(`(?i)^-[ \t]+option[ \t]+([A-Za-z0-9]+)[.):][ \t]*(.+)$`)
-	optBoldLabelRe  = regexp.MustCompile(`^-[ \t]+\*\*([A-Za-z0-9]+)[.):]?[ \t]*\*\*[.):]?[ \t]*(.*)$`)
-	optBoldWholeRe  = regexp.MustCompile(`(?i)^(?:option[ \t]+)?([A-Za-z0-9]+)[:.)][ \t]+(.+)$`)
-	optLetterRe     = regexp.MustCompile(`^-[ \t]+([A-Za-z])[.)][ \t]+(.+)$`)
-	optNumberedRe   = regexp.MustCompile(`^([0-9]+)[.)][ \t]+(.+)$`)
-	detailBulletRe  = regexp.MustCompile(`^[ \t]{2,}-[ \t]+(.+)$`)
-	tabDetailRe     = regexp.MustCompile(`^\t+-[ \t]+(.+)$`)
-	recommendedRe   = regexp.MustCompile(`(?i)\(recommended\)`)
-	ruledBulletRe   = regexp.MustCompile(`Ruled \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\):`)
-	guessedBulletRe = regexp.MustCompile(`Guessed \(agent, [0-9]{4}-[0-9]{2}-[0-9]{2}\):`)
-	noneSectionRe   = regexp.MustCompile(`(?i)^none\.?$`)
-	decisionSplitRe = regexp.MustCompile(`(?i)\bDecision:[ \t]*`)
-	inlineChoiceRe  = regexp.MustCompile(`\(([A-Za-z0-9]{1,2})\)[ \t]*`)
-	refPrefixRe     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*(?:[ \t]+[A-Za-z0-9_-]+)?[0-9]$`)
-	closeIntentRe   = regexp.MustCompile(`(?i)\b((?:close|drop|retire)\s+(?:(?:this|the)\s+(?:issue|ticket|item|defect|chore|feature|raft)|it|[fdcR][0-9]{4})|won'?t[- ]do)\b`)
+	reH2Heading   = regexp.MustCompile(`^##\s+(.*?)\s*$`)
+	reQKey        = regexp.MustCompile(`^(Q\d+)`)
+	reH1Heading   = regexp.MustCompile(`^#\s+`)
+	reBoldAnswer1 = regexp.MustCompile(`^\*\*Answer:\*\*\s*(.*)$`)
+	reBoldAnswer2 = regexp.MustCompile(`^\*\*Answer\*\*:\s*(.*)$`)
+	rePlainAnswer = regexp.MustCompile(`^Answer:\s*(.*)$`)
+	reOptBoldPar  = regexp.MustCompile(`^\s*[-*]\s+\*\*([^*]+)\*\*\s*\(([^)]*)\)\s*:?\s*(.*)$`)
+	reOptBold     = regexp.MustCompile(`^\s*[-*]\s+\*\*([^*]+)\*\*\s*:?\s*(.*)$`)
+	reOptKeyPar   = regexp.MustCompile(`^\s*[-*]\s+Option\s+([A-Za-z0-9-]+)\s*\(([^)]*)\)`)
+	reOptKey      = regexp.MustCompile(`^\s*[-*]\s+Option\s+([A-Za-z0-9-]+)\s*:`)
+	reCostPrefix  = regexp.MustCompile(`^[Cc]ost:\s*`)
 )
 
-// ParseDispatchQuestions parses one dispatch questions.md file into unnumbered entries.
-func ParseDispatchQuestions(file RawDispatchFile) []Entry {
-	norm := strings.ReplaceAll(file.Text, "\r\n", "\n")
-	if strings.TrimSpace(norm) == "" {
-		return nil
-	}
+func normalizeNewlines(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	return strings.ReplaceAll(s, "\r", "\n")
+}
+
+func splitLines(norm string) []string {
 	lines := strings.Split(norm, "\n")
-	type section struct {
-		ref     string
-		summary string
-		body    []string
+	if len(lines) > 0 && lines[len(lines)-1] == "" && strings.HasSuffix(norm, "\n") {
+		lines = lines[:len(lines)-1]
 	}
-	var sections []section
-	var cur *section
-	for _, line := range lines {
-		if m := qHeadingRe.FindStringSubmatch(line); m != nil {
-			if cur != nil {
-				sections = append(sections, *cur)
-			}
-			cur = &section{
-				ref:     strings.TrimSpace(m[1]),
-				summary: strings.TrimSpace(m[2]),
-			}
-			continue
-		}
-		if cur != nil {
-			cur.body = append(cur.body, line)
-		}
-	}
-	if cur != nil {
-		sections = append(sections, *cur)
-	}
-
-	if len(sections) == 0 {
-		opts, rec, bodyFallback := parseDispatchBody(lines)
-		summary := bodyFallback
-		if summary == "" {
-			summary = fallbackSummary(lines)
-		}
-		if rec == "" {
-			rec = inferRecommendedOption(opts)
-		}
-		return []Entry{{
-			ItemID:         file.ItemID,
-			Project:        file.Project,
-			Title:          file.Title,
-			Source:         SourceDispatch,
-			Ref:            "Q1",
-			SourcePath:     file.Path,
-			StaleReason:    file.StaleReason,
-			Summary:        summary,
-			Options:        opts,
-			Recommendation: rec,
-		}}
-	}
-
-	out := make([]Entry, 0, len(sections))
-	for _, sec := range sections {
-		opts, rec, bodyFallback := parseDispatchBody(sec.body)
-		summary := sec.summary
-		if summary == "" {
-			summary = bodyFallback
-		}
-		if rec == "" {
-			rec = inferRecommendedOption(opts)
-		}
-		out = append(out, Entry{
-			ItemID:         file.ItemID,
-			Project:        file.Project,
-			Title:          file.Title,
-			Source:         SourceDispatch,
-			Ref:            sec.ref,
-			SourcePath:     file.Path,
-			StaleReason:    file.StaleReason,
-			Summary:        summary,
-			Options:        opts,
-			Recommendation: rec,
-		})
-	}
-	return out
+	return lines
 }
 
-func fallbackSummary(lines []string) string {
-	firstHeading := ""
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		if m := anyHeadingRe.FindStringSubmatch(trimmed); m != nil {
-			if firstHeading == "" {
-				firstHeading = strings.TrimSpace(m[1])
-			}
-			continue
-		}
-		return trimmed
+func answerLineStart(line string) (string, bool) {
+	s := strings.TrimSpace(line)
+	if m := reBoldAnswer1.FindStringSubmatch(s); m != nil {
+		return m[1], true
 	}
-	return firstHeading
-}
-
-func parseDispatchBody(lines []string) (opts []Option, rec string, bodyFallback string) {
-	mode := "body" // body | options | rec
-	var recLines []string
-	for _, raw := range lines {
-		trimmed := strings.TrimSpace(raw)
-		if recSectionRe.MatchString(trimmed) {
-			mode = "rec"
-			continue
-		}
-		if m := recInlineRe.FindStringSubmatch(trimmed); m != nil {
-			mode = "rec"
-			if rest := strings.TrimSpace(m[1]); rest != "" {
-				recLines = append(recLines, rest)
-			}
-			continue
-		}
-		if optSectionRe.MatchString(trimmed) {
-			mode = "options"
-			continue
-		}
-		if strings.HasPrefix(trimmed, "### ") || boldSectionRe.MatchString(trimmed) {
-			mode = "body"
-			continue
-		}
-		if mode != "body" && boldOnlyLineRe.MatchString(trimmed) && !strings.HasSuffix(strings.TrimSuffix(trimmed, "**"), "?") {
-			mode = "body"
-			continue
-		}
-		if mode == "rec" {
-			if trimmed != "" {
-				recLines = append(recLines, trimmed)
-			}
-			continue
-		}
-		if trimmed == "" {
-			continue
-		}
-		if detail, ok := matchDetailBullet(raw); ok && len(opts) > 0 {
-			opts[len(opts)-1].Details = append(opts[len(opts)-1].Details, detail)
-			continue
-		}
-		if opt, ok := matchOptionLine(trimmed, mode == "options"); ok {
-			opts = append(opts, opt)
-			continue
-		}
-		if bodyFallback == "" && mode == "body" && !strings.HasPrefix(trimmed, "#") {
-			bodyFallback = trimmed
-		}
+	if m := reBoldAnswer2.FindStringSubmatch(s); m != nil {
+		return m[1], true
 	}
-	return opts, strings.TrimSpace(strings.Join(recLines, " ")), bodyFallback
-}
-
-func matchDetailBullet(raw string) (string, bool) {
-	if m := detailBulletRe.FindStringSubmatch(raw); m != nil {
-		return strings.TrimSpace(m[1]), true
-	}
-	if m := tabDetailRe.FindStringSubmatch(raw); m != nil {
-		return strings.TrimSpace(m[1]), true
+	if m := rePlainAnswer.FindStringSubmatch(s); m != nil {
+		return m[1], true
 	}
 	return "", false
 }
 
-func matchOptionLine(trimmed string, allowNumbered bool) (Option, bool) {
-	if m := optParenRe.FindStringSubmatch(trimmed); m != nil {
-		return Option{Label: strings.TrimSpace(m[1]), Summary: strings.TrimSpace(m[2])}, true
-	}
-	if m := optBoldOptionRe.FindStringSubmatch(trimmed); m != nil {
-		label := strings.TrimSpace(m[1])
-		summary := strings.TrimSpace(strings.TrimSuffix(m[2], "**"))
-		summary = strings.TrimSpace(summary)
-		return Option{Label: label, Summary: summary}, true
-	}
-	if m := optPlainOptRe.FindStringSubmatch(trimmed); m != nil {
-		return Option{Label: strings.TrimSpace(m[1]), Summary: strings.TrimSpace(m[2])}, true
-	}
-	if m := optBoldLabelRe.FindStringSubmatch(trimmed); m != nil {
-		label := strings.TrimSpace(m[1])
-		summary := strings.TrimSpace(m[2])
-		if summary == "" {
-			return Option{}, false
-		}
-		// Handle "- **A. Drop c0100 as moot (recommended).**" where the whole option is bolded.
-		summary = strings.TrimSpace(strings.TrimSuffix(summary, "**"))
-		return Option{Label: label, Summary: summary}, true
-	}
-	if m := optLetterRe.FindStringSubmatch(trimmed); m != nil {
-		return Option{Label: strings.TrimSpace(m[1]), Summary: strings.TrimSpace(m[2])}, true
-	}
-	if allowNumbered {
-		if m := optNumberedRe.FindStringSubmatch(trimmed); m != nil {
-			return Option{Label: strings.TrimSpace(m[1]), Summary: strings.TrimSpace(m[2])}, true
+func parseOption(line string) (SectionOption, bool) {
+	if m := reOptBoldPar.FindStringSubmatch(line); m != nil {
+		lbl := strings.TrimSpace(m[1])
+		cost := strings.TrimSpace(reCostPrefix.ReplaceAllString(strings.TrimSpace(m[2]), ""))
+		if lbl != "" {
+			return SectionOption{Key: lbl, Label: lbl, Cost: cost}, true
 		}
 	}
-	// Special case: "- **A. Drop c0100 as moot (recommended).**" or "- **Option A: Keep plain TSV (recommended)**"
-	if strings.HasPrefix(trimmed, "- **") && strings.HasSuffix(trimmed, "**") {
-		inner := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(trimmed, "- **"), "**"))
-		if m := optBoldWholeRe.FindStringSubmatch(inner); m != nil {
-			return Option{Label: strings.TrimSpace(m[1]), Summary: strings.TrimSpace(m[2])}, true
+	if m := reOptBold.FindStringSubmatch(line); m != nil {
+		lbl := strings.TrimSpace(m[1])
+		if lbl != "" {
+			return SectionOption{Key: lbl, Label: lbl, Cost: ""}, true
 		}
 	}
-	return Option{}, false
+	if m := reOptKeyPar.FindStringSubmatch(line); m != nil {
+		lbl := "Option " + m[1]
+		cost := strings.TrimSpace(reCostPrefix.ReplaceAllString(strings.TrimSpace(m[2]), ""))
+		return SectionOption{Key: lbl, Label: lbl, Cost: cost}, true
+	}
+	if m := reOptKey.FindStringSubmatch(line); m != nil {
+		lbl := "Option " + m[1]
+		return SectionOption{Key: lbl, Label: lbl, Cost: ""}, true
+	}
+	return SectionOption{}, false
 }
 
-func inferRecommendedOption(opts []Option) string {
-	for _, opt := range opts {
-		if recommendedRe.MatchString(opt.Summary) {
-			if opt.Label != "" {
-				return fmt.Sprintf("Option %s: %s", opt.Label, opt.Summary)
-			}
-			return opt.Summary
-		}
-	}
-	return ""
-}
-
-// ParseOpenHuman parses all unruled, unguessed top-level bullets under "## Open to the human".
-func ParseOpenHuman(doc RawTrackerDoc) []Entry {
-	section, ok := trackerfmt.OpenSection(doc.Text)
-	if !ok {
-		return nil
-	}
-	section = strings.TrimSpace(strings.ReplaceAll(section, "\r\n", "\n"))
-	if section == "" || noneSectionRe.MatchString(section) {
-		return nil
-	}
-
-	var bullets [][]string
-	var cur []string
-	for _, line := range strings.Split(section, "\n") {
-		if strings.HasPrefix(line, "- ") {
-			if len(cur) > 0 {
-				bullets = append(bullets, cur)
-			}
-			cur = []string{line}
-			continue
-		}
-		if len(cur) > 0 {
-			cur = append(cur, line)
-		}
-	}
-	if len(cur) > 0 {
-		bullets = append(bullets, cur)
-	}
-
-	var out []Entry
-	for _, b := range bullets {
-		joined := strings.Join(b, "\n")
-		if ruledBulletRe.MatchString(joined) || guessedBulletRe.MatchString(joined) {
-			continue
-		}
-		firstLine := strings.TrimSpace(strings.TrimPrefix(b[0], "- "))
-		ref := "note"
-		summary := firstLine
-		if idx := strings.Index(firstLine, ":"); idx > 0 && idx <= 40 {
-			cand := strings.TrimSpace(firstLine[:idx])
-			if refPrefixRe.MatchString(cand) {
-				ref = cand
-				summary = strings.TrimSpace(firstLine[idx+1:])
-			}
-		}
-
-		var opts []Option
-		rec := ""
-		// Extract nested sub-bullets as options.
-		for _, cont := range b[1:] {
-			trimmed := strings.TrimSpace(cont)
-			if trimmed == "" {
-				continue
-			}
-			if opt, ok := matchOptionLine(trimmed, false); ok {
-				opts = append(opts, opt)
-			} else if detail, ok := matchDetailBullet(cont); ok {
-				if len(opts) > 0 {
-					opts[len(opts)-1].Details = append(opts[len(opts)-1].Details, detail)
-				} else {
-					opts = append(opts, Option{Summary: detail})
+func parseBody(key, heading string, bodyLines []string) Section {
+	var promptLines []string
+	options := []SectionOption{}
+	var answerLines []string
+	inAnswer := false
+	for _, line := range bodyLines {
+		if !inAnswer {
+			if first, ok := answerLineStart(line); ok {
+				inAnswer = true
+				if first != "" {
+					answerLines = append(answerLines, first)
 				}
+			} else if opt, ok := parseOption(line); ok {
+				options = append(options, opt)
 			} else {
-				summary += " " + trimmed
+				promptLines = append(promptLines, line)
 			}
-		}
-
-		if loc := decisionSplitRe.FindStringIndex(summary); loc != nil {
-			decision := strings.TrimSpace(summary[loc[1]:])
-			if len(opts) == 0 {
-				opts = parseInlineChoices(decision)
-			}
-			if rec == "" && recommendedRe.MatchString(decision) && len(opts) == 0 {
-				rec = decision
-			}
-		}
-		if rec == "" {
-			rec = inferRecommendedOption(opts)
-		}
-
-		out = append(out, Entry{
-			ItemID:         doc.ItemID,
-			Project:        doc.Project,
-			Title:          doc.Title,
-			Source:         SourceOpenHuman,
-			Ref:            ref,
-			SourcePath:     doc.Path,
-			StaleReason:    doc.StaleReason,
-			Summary:        summary,
-			Options:        opts,
-			Recommendation: rec,
-		})
-	}
-	return out
-}
-
-func parseInlineChoices(decision string) []Option {
-	locs := inlineChoiceRe.FindAllStringSubmatchIndex(decision, -1)
-	if len(locs) < 2 {
-		return nil
-	}
-	opts := make([]Option, 0, len(locs))
-	for i, loc := range locs {
-		label := decision[loc[2]:loc[3]]
-		start := loc[1]
-		end := len(decision)
-		if i+1 < len(locs) {
-			end = locs[i+1][0]
-		}
-		text := strings.TrimSpace(decision[start:end])
-		text = strings.TrimRight(text, ";,.")
-		text = strings.TrimSpace(text)
-		opts = append(opts, Option{Label: label, Summary: text})
-	}
-	return opts
-}
-
-// IsRecommendedClose reports whether the recommendation, a recommended option, or (when no
-// explicit recommendation overrides it) the summary recommends closing/dropping/retiring the item.
-func IsRecommendedClose(recommendation string, options []Option, summary string) bool {
-	rec := strings.TrimSpace(recommendation)
-	if rec != "" {
-		return closeIntentRe.MatchString(rec)
-	}
-	sawRecOpt := false
-	for _, opt := range options {
-		if recommendedRe.MatchString(opt.Summary) {
-			sawRecOpt = true
-			if closeIntentRe.MatchString(opt.Summary) {
-				return true
-			}
-		}
-	}
-	if sawRecOpt {
-		return false
-	}
-	return closeIntentRe.MatchString(summary)
-}
-
-func sourceRank(s SourceKind) int {
-	if s == SourceDispatch {
-		return 0
-	}
-	return 1
-}
-
-// Build aggregates dispatch and open-human entries, orders them deterministically, numbers them
-// Q1..QN, classifies recommended closes, and builds reply hints.
-func Build(dispatch []RawDispatchFile, docs []RawTrackerDoc, skippedStale int) Map {
-	var all []Entry
-	for _, df := range dispatch {
-		all = append(all, ParseDispatchQuestions(df)...)
-	}
-	for _, doc := range docs {
-		all = append(all, ParseOpenHuman(doc)...)
-	}
-
-	sort.SliceStable(all, func(i, j int) bool {
-		if all[i].ItemID != all[j].ItemID {
-			return all[i].ItemID < all[j].ItemID
-		}
-		if sourceRank(all[i].Source) != sourceRank(all[j].Source) {
-			return sourceRank(all[i].Source) < sourceRank(all[j].Source)
-		}
-		return all[i].Ref < all[j].Ref
-	})
-
-	m := Map{
-		Entries:      all,
-		SkippedStale: skippedStale,
-	}
-	for i := range m.Entries {
-		e := &m.Entries[i]
-		e.Number = i + 1
-		e.RecommendedClose = IsRecommendedClose(e.Recommendation, e.Options, e.Summary)
-		if e.Source == SourceDispatch {
-			m.DispatchCount++
 		} else {
-			m.OpenHumanCount++
+			answerLines = append(answerLines, line)
 		}
-		if e.RecommendedClose {
-			m.CloseCount++
-		}
-		e.ReplyHint = formatReplyHint(e.Number, e.Options)
 	}
-	return m
+	ansText := strings.TrimSpace(strings.Join(answerLines, "\n"))
+	return Section{
+		Key:     key,
+		Heading: heading,
+		Prompt:  strings.TrimSpace(strings.Join(promptLines, "\n")),
+		Options: options,
+		Answer:  ansText,
+	}
 }
 
-func formatReplyHint(num int, opts []Option) string {
-	var parts []string
-	for _, opt := range opts {
-		if opt.Label != "" {
-			parts = append(parts, fmt.Sprintf("`Q%d: %s`", num, opt.Label))
-		}
-	}
-	parts = append(parts, fmt.Sprintf("`Q%d: <decision>`", num))
-	return strings.Join(parts, " | ")
+func sha256Hex(raw string) string {
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
 }
 
-// RenderMarkdown renders the question map as consistent, unclipped markdown for batch rulings.
-func RenderMarkdown(m Map) string {
-	var b strings.Builder
-	b.WriteString("# Question map\n")
-	if m.SkippedStale > 0 {
-		fmt.Fprintf(&b, "Open: %d (dispatch: %d, open-to-human: %d, recommended closes: %d, skipped stale: %d)\n",
-			len(m.Entries), m.DispatchCount, m.OpenHumanCount, m.CloseCount, m.SkippedStale)
-	} else {
-		fmt.Fprintf(&b, "Open: %d (dispatch: %d, open-to-human: %d, recommended closes: %d)\n",
-			len(m.Entries), m.DispatchCount, m.OpenHumanCount, m.CloseCount)
+// Parse parses raw questions.md text into structured sections and fails closed on empty, heading-only, or duplicate-key docs.
+func Parse(raw string) ParsedDoc {
+	hash := sha256Hex(raw)
+	norm := normalizeNewlines(raw)
+	lines := splitLines(norm)
+	type rawSection struct {
+		key     string
+		heading string
+		lines   []string
 	}
-	if len(m.Entries) == 0 {
-		b.WriteString("\nNo open questions.\n")
-		return b.String()
-	}
-	if m.CloseCount > 0 {
-		b.WriteString("\n## Recommended closes\n")
-		for _, e := range m.Entries {
-			if !e.RecommendedClose {
+	var rawSections []rawSection
+	curIdx := -1
+	for _, line := range lines {
+		if strings.HasPrefix(line, "## ") {
+			if m := reH2Heading.FindStringSubmatch(line); m != nil {
+				idx := len(rawSections) + 1
+				qKey := fmt.Sprintf("Q%d", idx)
+				if km := reQKey.FindStringSubmatch(m[1]); km != nil {
+					qKey = km[1]
+				}
+				rawSections = append(rawSections, rawSection{key: qKey, heading: m[1]})
+				curIdx = len(rawSections) - 1
 				continue
 			}
-			rec := e.Recommendation
-			if rec == "" {
-				rec = "none stated"
-			}
-			fmt.Fprintf(&b, "- Q%d — %s: %s (recommended: %s)\n", e.Number, e.ItemID, e.Summary, rec)
+		}
+		if curIdx >= 0 {
+			rawSections[curIdx].lines = append(rawSections[curIdx].lines, line)
 		}
 	}
-	b.WriteString("\n## Questions\n")
-	for _, e := range m.Entries {
-		fmt.Fprintf(&b, "\n### Q%d — %s (%s: %s)", e.Number, e.ItemID, e.Source, e.Ref)
-		if e.StaleReason != "" {
-			fmt.Fprintf(&b, " [stale: %s]", e.StaleReason)
+	sections := []Section{}
+	hasDupKey := false
+	if len(rawSections) > 0 {
+		seen := make(map[string]bool, len(rawSections))
+		for _, rs := range rawSections {
+			low := strings.ToLower(rs.key)
+			if seen[low] {
+				hasDupKey = true
+			}
+			seen[low] = true
+			sections = append(sections, parseBody(rs.key, rs.heading, rs.lines))
 		}
-		if e.RecommendedClose {
-			b.WriteString(" [recommended close]")
+	} else {
+		var bodyLines []string
+		hasNonHeading := false
+		for _, line := range lines {
+			trimmed := strings.TrimSpace(line)
+			if trimmed != "" && !reH1Heading.MatchString(trimmed) && trimmed != "#" {
+				hasNonHeading = true
+				bodyLines = append(bodyLines, line)
+			}
 		}
-		b.WriteString("\n")
-		fmt.Fprintf(&b, "- Source: `%s`\n", e.SourcePath)
-		fmt.Fprintf(&b, "- Question: %s\n", e.Summary)
-		b.WriteString("- Options:\n")
-		if len(e.Options) == 0 {
-			b.WriteString("  - (no enumerated options; see source)\n")
+		if hasNonHeading {
+			sections = append(sections, parseBody("Q1", "Question", bodyLines))
+		}
+	}
+	answered := len(sections) > 0 && !hasDupKey
+	for _, sec := range sections {
+		if sec.Answer == "" {
+			answered = false
+			break
+		}
+	}
+	return ParsedDoc{
+		SHA256:   hash,
+		Sections: sections,
+		Answered: answered,
+	}
+}
+
+// IsUnanswered reports whether raw questions.md content has any unanswered section, duplicate key, or zero sections.
+func IsUnanswered(raw string) bool {
+	return !Parse(raw).Answered
+}
+
+func formatAnswer(inp AnswerInput) (string, error) {
+	choice := strings.TrimSpace(inp.Choice)
+	note := strings.TrimSpace(inp.Note)
+	if choice == "" && note == "" {
+		return "", errors.New("answer is empty")
+	}
+	if strings.ContainsRune(choice, 0) || strings.ContainsRune(note, 0) {
+		return "", errors.New("answer contains NUL byte")
+	}
+	c := normalizeNewlines(choice)
+	n := normalizeNewlines(note)
+	text := c
+	switch {
+	case c != "" && n != "":
+		text = c + " — " + n
+	case c == "":
+		text = n
+	}
+	return "**Answer:** " + text, nil
+}
+
+// ApplyAnswers writes owner answers into raw questions.md while preserving preamble, headings, prompts, and options.
+func ApplyAnswers(raw string, inputs []AnswerInput) (string, error) {
+	if len(inputs) == 0 {
+		return "", errors.New("at least one answer is required")
+	}
+	norm := normalizeNewlines(raw)
+	lines := splitLines(norm)
+	type chunk struct {
+		key     string
+		heading string
+		lines   []string
+	}
+	var preamble []string
+	var chunks []chunk
+	curIdx := -1
+	for _, line := range lines {
+		if strings.HasPrefix(line, "## ") {
+			if m := reH2Heading.FindStringSubmatch(line); m != nil {
+				idx := len(chunks) + 1
+				qKey := fmt.Sprintf("Q%d", idx)
+				if km := reQKey.FindStringSubmatch(m[1]); km != nil {
+					qKey = km[1]
+				}
+				chunks = append(chunks, chunk{key: qKey, heading: m[1], lines: []string{line}})
+				curIdx = len(chunks) - 1
+				continue
+			}
+		}
+		if curIdx >= 0 {
+			chunks[curIdx].lines = append(chunks[curIdx].lines, line)
 		} else {
-			for _, opt := range e.Options {
-				if opt.Label != "" {
-					fmt.Fprintf(&b, "  - %s: %s\n", opt.Label, opt.Summary)
-				} else {
-					fmt.Fprintf(&b, "  - %s\n", opt.Summary)
-				}
-				for _, d := range opt.Details {
-					fmt.Fprintf(&b, "    - %s\n", d)
+			preamble = append(preamble, line)
+		}
+	}
+	if len(chunks) == 0 {
+		formatted, err := formatAnswer(inputs[0])
+		if err != nil {
+			return "", err
+		}
+		var keep []string
+		for _, line := range lines {
+			if _, ok := answerLineStart(line); ok {
+				break
+			}
+			keep = append(keep, line)
+		}
+		base := strings.TrimRight(strings.Join(keep, "\n"), " \t\n")
+		if base == "" {
+			return formatted + "\n", nil
+		}
+		return base + "\n\n" + formatted + "\n", nil
+	}
+	seen := make(map[string]bool, len(chunks))
+	for _, ch := range chunks {
+		low := strings.ToLower(ch.key)
+		if seen[low] {
+			return "", fmt.Errorf("duplicate question section %q", ch.key)
+		}
+		seen[low] = true
+	}
+	applied := 0
+	matched := make(map[int]bool, len(chunks))
+	for _, inp := range inputs {
+		formatted, err := formatAnswer(inp)
+		if err != nil {
+			if err.Error() == "answer contains NUL byte" {
+				return "", err
+			}
+			continue
+		}
+		wanted := strings.TrimSpace(inp.Key)
+		target := -1
+		if wanted != "" {
+			wantLow := strings.ToLower(wanted)
+			for i, ch := range chunks {
+				if strings.ToLower(ch.key) == wantLow || strings.ToLower(ch.heading) == wantLow {
+					target = i
+					break
 				}
 			}
+			if target < 0 {
+				return "", fmt.Errorf("unknown question section %q", wanted)
+			}
+		} else {
+			for i := range chunks {
+				if !matched[i] {
+					target = i
+					break
+				}
+			}
+			if target < 0 {
+				target = len(chunks) - 1
+			}
 		}
-		rec := e.Recommendation
-		if rec == "" {
-			rec = "none stated"
+		matched[target] = true
+		ch := &chunks[target]
+		cutAt := -1
+		for k := 1; k < len(ch.lines); k++ {
+			if _, ok := answerLineStart(ch.lines[k]); ok {
+				cutAt = k
+				break
+			}
 		}
-		fmt.Fprintf(&b, "- Recommendation: %s\n", rec)
-		fmt.Fprintf(&b, "- Reply: %s\n", e.ReplyHint)
+		if cutAt >= 0 {
+			ch.lines = ch.lines[:cutAt]
+		}
+		for len(ch.lines) > 1 && strings.TrimSpace(ch.lines[len(ch.lines)-1]) == "" {
+			ch.lines = ch.lines[:len(ch.lines)-1]
+		}
+		ch.lines = append(ch.lines, "", formatted)
+		applied++
 	}
-	return b.String()
+	if applied == 0 {
+		return "", errors.New("at least one non-empty answer is required")
+	}
+	var outParts []string
+	if len(preamble) > 0 {
+		if pre := strings.TrimRight(strings.Join(preamble, "\n"), " \t\n"); pre != "" {
+			outParts = append(outParts, pre)
+		}
+	}
+	for _, ch := range chunks {
+		outParts = append(outParts, strings.Join(ch.lines, "\n"))
+	}
+	return strings.Join(outParts, "\n\n") + "\n", nil
+}
+
+// ValidatePublishEdit refuses carriage returns and ensures every existing ## heading line remains present in content.
+func ValidatePublishEdit(existing, content string) error {
+	if strings.Contains(content, "\r") {
+		return errors.New("carriage returns are not allowed in questions.md")
+	}
+	present := make(map[string]bool)
+	for _, line := range strings.Split(normalizeNewlines(content), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "## ") {
+			present[trimmed] = true
+		}
+	}
+	for _, line := range strings.Split(normalizeNewlines(existing), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "## ") && !present[trimmed] {
+			return fmt.Errorf("questions.md edit drops existing heading %q", trimmed)
+		}
+	}
+	return nil
 }

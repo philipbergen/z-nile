@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"context"
 	"encoding/json"
 	"io/fs"
 	"net/http"
@@ -152,15 +153,16 @@ func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
 	}
 }
 
-// The hard rule: approving is the person's own act. The daemon has no operation that records an approval or a ruling, and
-// the set of routes is the reviewed one: adding a route fails this test until its author has argued it here.
-// /api/setup is gated by a memory-only owner token minted on a clean human TTY + same-origin + Host + Sec-Fetch-Site
-// + Cache-Control: no-store, and configures setup/settings/models/webhook only (never approvals or rulings).
+// The hard rule: approving is the person's own act. The daemon has no unauthenticated route that records an approval or a ruling,
+// and the set of routes is the reviewed one: adding a route fails this test until its author has argued it here.
+// /api/approve, /api/answer, /api/rework, and /api/ideas (f0482) and /api/setup (f0483) are POST-only (setup also allows GET)
+// routes gated by Host, same-origin Origin, Sec-Fetch-Site: same-origin, and a constant-time in-memory owner token minted on a
+// clean human TTY by ./zn app --owner, with Cache-Control: no-store and strict 64 KiB JSON decoding.
 // /api/item/ is strictly read-only GET (validated item ID shape only) serving full tracker markdown/check/spec/review data
 // from the hot in-memory index; it never accepts input or records approvals/rulings.
 func TestRoutesAreTheReviewedSet(t *testing.T) {
 	t.Parallel()
-	want := []string{"/", "/api/approvals", "/api/events", "/api/item/", "/api/setup", "/api/state", "/api/themes", "/api/units", "/elk.bundled.js", "/live.js"}
+	want := []string{"/", "/api/answer", "/api/approvals", "/api/approve", "/api/events", "/api/ideas", "/api/item/", "/api/rework", "/api/setup", "/api/state", "/api/themes", "/api/units", "/elk.bundled.js", "/live.js"}
 	got := append([]string(nil), web.Routes...)
 	sort.Strings(got)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -172,13 +174,24 @@ func TestNoRouteOrMethodCanApprove(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, goodFacts)
-	for _, path := range []string{"/api/approve", "/api/approvals/approve", "/api/approvals/c0001", "/api/ruling", "/api/rulings", "/api/rework", "/api/send-back", "/api/apply"} {
+	for _, path := range []string{"/api/approvals/approve", "/api/approvals/c0001", "/api/ruling", "/api/rulings", "/api/send-back", "/api/apply"} {
 		if resp := r.get(path, r.host, ""); resp.StatusCode != 404 {
 			t.Errorf("GET %s answered %d, want 404", path, resp.StatusCode)
 		}
 	}
+	for _, path := range []string{"/api/approve", "/api/answer", "/api/rework", "/api/ideas"} {
+		for _, m := range []string{"GET", "PUT", "PATCH", "DELETE"} {
+			req := httptest.NewRequest(m, path, strings.NewReader(`{}`))
+			req.Host = r.host
+			rec := httptest.NewRecorder()
+			r.h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusMethodNotAllowed {
+				t.Errorf("%s %s answered %d, want 405", m, path, rec.Code)
+			}
+		}
+	}
 	for _, m := range []string{"POST", "PUT", "PATCH", "DELETE"} {
-		for _, path := range []string{"/api/approvals", "/api/approve", "/api/ruling", "/"} {
+		for _, path := range []string{"/api/approvals", "/api/ruling", "/"} {
 			req := httptest.NewRequest(m, path, strings.NewReader(`{"ticket":"c0001"}`))
 			req.Host = r.host
 			rec := httptest.NewRecorder()
@@ -201,12 +214,13 @@ func TestTheCoreHasNoApproveOp(t *testing.T) {
 	}
 }
 
-// No Go source of the daemon names an operation that records an approval: a new one must be argued here first.
+// No Go source of the daemon names an unreviewed operation that records an approval: a new one must be argued here first.
 func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 	t.Parallel()
 	// affected: module (internal/modtest TestNoGoSourceRecordsAnApproval)
 	root := filepath.Join("..", "..")
-	banned := []string{`"approve"`, `"/api/approve`, `"ruling"`, `"rework"`, `approve --apply`, `os/exec`}
+	bannedWeb := []string{`"ruling"`, `approve --apply`, `os/exec`, `os.WriteFile`, `os.Create`, `approval.md`, `rework.md`, `.trackers/`}
+	bannedOther := []string{`"approve"`}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return err
@@ -216,9 +230,10 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 			return nil // the zn binary and the host layer are the person's own commands, not the daemon
 		}
 		b, _ := os.ReadFile(p)
-		if !strings.Contains(slash, "/internal/cmd/") && strings.Contains(string(b), `"znile/internal/cmd/`) {
+		src := string(b)
+		if !strings.Contains(slash, "/internal/cmd/") && strings.Contains(src, `"znile/internal/cmd/`) {
 			// internal/eval is the eval harness (never imported by the daemon) and imports only the read-only models reader guardutil (f0529)
-			allowEval := strings.Contains(slash, "/internal/eval/") && onlyGuardutilCmdImport(string(b))
+			allowEval := strings.Contains(slash, "/internal/eval/") && onlyGuardutilCmdImport(src)
 			if !allowEval {
 				t.Errorf("%s imports znile/internal/cmd/ (daemon packages must not import zn CLI commands)", p)
 			}
@@ -234,9 +249,25 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 			// rule that refuses an agent `./zn approve`. The daemon reaches neither: the check above keeps internal/cmd out of its packages
 			return nil
 		}
-		in := strings.Contains(slash, "/internal/web/")
-		for _, w := range banned {
-			if strings.Contains(string(b), w) && (in || w == `"approve"`) {
+		if strings.HasSuffix(slash, "/internal/livecmd/engine.go") {
+			// f0482: the reviewed engine bridge invokes the native Go zn binary; it must never touch tracker files or reference lunepin/.luau directly.
+			for _, w := range []string{`approval.md`, `rework.md`, `questions.md`, `.trackers/`, `os.WriteFile`, `os.Create`, `lunepin`, `.luau`} {
+				if strings.Contains(src, w) {
+					t.Errorf("%s directly references %s", p, w)
+				}
+			}
+			return nil
+		}
+		if strings.Contains(slash, "/internal/web/") {
+			for _, w := range bannedWeb {
+				if strings.Contains(src, w) {
+					t.Errorf("%s names %s", p, w)
+				}
+			}
+			return nil
+		}
+		for _, w := range bannedOther {
+			if strings.Contains(src, w) {
 				t.Errorf("%s names %s", p, w)
 			}
 		}
@@ -610,5 +641,60 @@ func TestCollectWaitingAbsentOrUnreadable(t *testing.T) {
 	got = web.CollectWaiting(badAp, th)
 	if len(got) != 1 || got[0].Key != "R0005:question" {
 		t.Fatalf("expected R0005:question even when approvals.json is unreadable, got %#v", got)
+	}
+}
+
+type stubIndexProvider struct {
+	approvals []byte
+}
+
+func (s stubIndexProvider) UnitsJSON(context.Context) ([]byte, string, bool)  { return nil, "", false }
+func (s stubIndexProvider) ThemesJSON(context.Context) ([]byte, string, bool) { return nil, "", false }
+func (s stubIndexProvider) ApprovalsJSON(context.Context) ([]byte, string, bool) {
+	return s.approvals, `"etag"`, true
+}
+func (s stubIndexProvider) ItemJSON(context.Context, string) ([]byte, string, bool) {
+	return nil, "", false
+}
+func (s stubIndexProvider) BusClaims(context.Context) []web.BusClaim { return nil }
+func (s stubIndexProvider) BusWorkers(context.Context) []web.BusWorker {
+	return nil
+}
+
+func TestCollectWaitingWithIndexMergesDiskQuestions(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ap := filepath.Join(dir, "approvals.json")
+	os.WriteFile(ap, []byte(`{"version":2,"at":10,"run":"","scope":"","themes":[],"questions":[
+		{"id":"c0099","title":"Dispatch Q","source":"dispatch","path":".cache/dispatch/c0099/questions.md","sha256":"abc","answered":false},
+		{"id":"c0098","title":"Already answered","source":"dispatch","path":".cache/dispatch/c0098/questions.md","sha256":"def","answered":true}
+	]}`), 0o600)
+	idx := stubIndexProvider{approvals: []byte(`{"state":"ok","facts":{"version":2,"at":10,"run":"","scope":"","themes":[],"questions":[]}}`)}
+	got := web.CollectWaitingWithIndex(context.Background(), idx, ap, filepath.Join(dir, "missing-th.json"))
+	if len(got) != 1 || got[0].Key != "c0099:question" {
+		t.Fatalf("CollectWaitingWithIndex = %#v, want [c0099:question]", got)
+	}
+}
+
+func TestApprovalsUsesHotIndexEvenWhenDiskFactsHaveAnsweredQuestion(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, "", 0)
+	r.h.FactsPath = writeFacts(t, `{"version":2,"at":10,"run":"","scope":"","themes":[],"questions":[
+		{"id":"c0050","title":"Old answered","source":"tracker","path":".trackers/z-nile/issues/c0050/questions.md","sha256":"old","answered":true}
+	]}`)
+	r.h.Index = stubIndexProvider{
+		approvals: []byte(`{"state":"ok","facts":{"version":2,"at":20,"run":"","scope":"","projects":["z-nile"],"themes":[],"questions":[
+			{"id":"c0077","title":"Live dispatch","source":"dispatch","path":".cache/dispatch/c0077/questions.md","sha256":"new","answered":false}
+		]}}`),
+	}
+	got := approvalsOf(t, r)
+	facts := got["facts"].(map[string]any)
+	qs := facts["questions"].([]any)
+	projs := facts["projects"].([]any)
+	if len(projs) != 1 || projs[0] != "z-nile" {
+		t.Fatalf("projects = %#v, want [z-nile]", projs)
+	}
+	if len(qs) != 1 || qs[0].(map[string]any)["id"] != "c0077" {
+		t.Fatalf("expected hot index payload with c0077 (not stale disk approvals.json), got %#v", qs)
 	}
 }

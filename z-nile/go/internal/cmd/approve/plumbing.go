@@ -184,6 +184,9 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 			return stateutil.CLIFailf("%s: %s", id, err)
 		}
 		hash := query.HashContract(parts)
+		if c.ownerWantHash != "" && hash != c.ownerWantHash {
+			return stateutil.CLIFailf("%s: hash mismatch (expected %s, current %s)", id, c.ownerWantHash, hash)
+		}
 		if attempt == 1 {
 			initialHash = hash
 		} else if hash != initialHash {
@@ -401,6 +404,11 @@ func (c *command) approveMainPlumbing(id string, r *reader, main *Copy) error {
 	parts, err := query.BuildContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile])
 	if err != nil {
 		return stateutil.CLIFailf("%s: %s", id, err)
+	}
+	if c.ownerWantHash != "" {
+		if live := query.HashContract(parts); live != c.ownerWantHash {
+			return stateutil.CLIFailf("%s: hash mismatch (expected %s, current %s)", id, c.ownerWantHash, live)
+		}
 	}
 	var rows []query.ApprovalRow
 	if was, ok := files[query.ApprovalFile]; ok {

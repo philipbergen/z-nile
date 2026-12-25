@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/agentenv"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/fsx"
@@ -33,18 +34,15 @@ var (
 	ProvenancePublishedEvents = guardutil.ProvenancePublishedEvents
 )
 
-// AgentMarkers lists the worker CLI environment variables from z-nile/engine/agentenv.luau in canonical order.
-var AgentMarkers = guardutil.AgentMarkers
+// AgentMarkers lists the worker CLI environment variables in canonical order.
+var AgentMarkers = agentenv.Markers
 
-// AgentOwnVars lists z-nile's own session markers from z-nile/engine/agentenv.luau.
-var AgentOwnVars = guardutil.AgentOwn
+// AgentOwnVars lists z-nile's own session markers.
+var AgentOwnVars = agentenv.Own
 
-// AllAgentMarkers returns AgentMarkers followed by AgentOwnVars (matching agentenv.all()).
+// AllAgentMarkers returns AgentMarkers followed by AgentOwnVars.
 func AllAgentMarkers() []string {
-	out := make([]string, 0, len(AgentMarkers)+len(AgentOwnVars))
-	out = append(out, AgentMarkers...)
-	out = append(out, AgentOwnVars...)
-	return out
+	return agentenv.All()
 }
 
 // FirstSetEnv returns the first non-empty variable name from names in env, or "".

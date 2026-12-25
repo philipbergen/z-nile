@@ -1336,6 +1336,15 @@
           }
         }
       }
+      if (apResp && apResp.state === "ok" && isObj(apResp.facts) && Array.isArray(apResp.facts.questions)) {
+        for (const q of apResp.facts.questions) {
+          if (!isObj(q) || q.answered || typeof q.id !== "string" || !q.id) continue;
+          const key = q.id + ":question";
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ key, kind: "question", id: q.id, title: S(q.title) || q.id, why: "waiting on you (questions.md)" });
+        }
+      }
       if (unResp && unResp.state === "ok" && isObj(unResp.facts) && Array.isArray(unResp.facts.units)) {
         for (const u of unResp.facts.units) {
           if (!isObj(u) || typeof u.id !== "string" || !u.id) continue;
@@ -2950,6 +2959,7 @@
       }
       return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-selected="' + esc(id) + '" aria-label="Item Sidepane">' +
         '<header class="gv-pane-h"><h2>' + (id ? esc(id) : "Item Sidepane") + '</h2><button type="button" class="btn ghost sm" data-gv-act="close-sidepane" data-k="gv-sp-close">Close</button></header>' +
+        '<div data-region="owner-sidepane"></div>' +
         '<div class="gv-sp-body">' + bodyHtml + "</div>" +
         '<div class="gv-sp-slots">' +
           '<div data-slot="god.sidepane-tabs"></div>' +
@@ -3073,6 +3083,28 @@
   ];
   const GV_CSS = GV_RULES.map(r => r.sel + "{" + (r.prop ? r.prop + ":var(" + r.color + ");" : "color:var(" + r.color + ");background:var(" + r.bg + ");") + r.css + "}").join("");
 
+  /* f0482: owner control surface colour pairs (gold-e tokens, WCAG 2.1 AA in light and dark, zero purple). */
+  const OWNER_RULES = [
+    { sel: ".ruling-bar", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
+    { sel: ".ruling-bar", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
+    { sel: ".option-card", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
+    { sel: ".option-card", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
+    { sel: ".q-card", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
+    { sel: ".q-card", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
+    { sel: ".owner-btn", kind: "text", fg: "var(--on-accent)", bg: "var(--accent-strong)" },
+  ];
+  const OWNER_CSS =
+    ".ruling-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}" +
+    ".option-card{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--line-ui);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;font:inherit}" +
+    ".option-card[aria-pressed='true']{border:2px solid var(--accent);background:var(--tint)}" +
+    ".q-card{display:grid;gap:8px;padding:10px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}" +
+    ".owner-btn{background:var(--accent-strong);color:var(--on-accent);border:1px solid var(--accent-strong);border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}" +
+    ".owner-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:600}" +
+    ".owner-ok{border:1px solid var(--ok);background:var(--ok-bg);color:var(--ok);border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:600}" +
+    ".owner-sp{display:grid;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}" +
+    ".owner-idea-form,.owner-rework-form{display:grid;gap:8px}" +
+    ".owner-idea-form textarea,.owner-idea-form input,.owner-idea-form select,.owner-rework-form textarea,.owner-rework-form select,.q-card textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line-ui);border-radius:8px;padding:6px 8px}";
+
   /* ------------------------------------------------------------------ wiring into the page */
   const CSS = "#srcbadge{position:fixed;right:14px;bottom:14px;z-index:60;display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--text-2);box-shadow:var(--shadow);pointer-events:none}" +
     "#srcbadge button{pointer-events:auto}" +
@@ -3096,7 +3128,7 @@
     ".su-inline{display:inline-flex;gap:8px;align-items:center}.su-cli{font-size:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.su-chip{border:1px solid var(--line);border-radius:8px;padding:2px 7px;background:var(--surface-2)}" +
     ".su-new{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:700;background:var(--wait-bg,var(--tint));color:var(--accent);border:1px solid var(--line)}" +
     ".su-warn{border:1px solid var(--wait);border-radius:12px;padding:10px 14px}.su-ok{color:var(--ok);font-weight:600;margin:0}.su-bind{display:grid;grid-template-columns:160px 100px 1fr;gap:8px;margin-top:6px;align-items:center}" +
-    ".lv-claims{margin-top:22px}.lv-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}" + MD_CSS + AP_CSS + GV_CSS;
+    ".lv-claims{margin-top:22px}.lv-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}" + MD_CSS + AP_CSS + GV_CSS + OWNER_CSS;
 
 
   function install(g) {
@@ -3111,11 +3143,12 @@
     function captureTokenFromHash() {
       if (!LIVE.on || !g.location) return false;
       const h = String(g.location.hash || "");
-      const m = /#t=([0-9a-fA-F]+)/.exec(h);
+      const m = /[#&]t=([0-9a-fA-F]+)/.exec(h);
       if (!m) return false;
       ownerToken = m[1];
-      const stripped = h.replace(/#t=[0-9a-fA-F]+/, "");
-      const nextHash = stripped && stripped !== "#" ? stripped : "#/setup";
+      const stripped = h.replace(/[#&]t=[0-9a-fA-F]+/, "");
+      const defaultHash = (typeof SURFACES !== "undefined" && Array.isArray(SURFACES) && SURFACES.some(r => r && r.id === "god")) ? "#/god" : "#/setup";
+      const nextHash = stripped && stripped !== "#" ? stripped : defaultHash;
       if (g.history && typeof g.history.replaceState === "function") {
         const base = String(g.location.href || g.location.pathname || "").split("#")[0];
         g.history.replaceState(null, "", base + nextHash);
@@ -4069,6 +4102,8 @@
         }
         syncStatsSlot(model);
         paintGodDrawers();
+        paintOwnerSlot();
+        paintGodSidepaneOwner();
         return;
       }
       withFocus(() => {
@@ -4096,6 +4131,8 @@
       });
       syncStatsSlot(model);
       if (qs(".gv-sidepane")) paintGodDrawers();
+      paintOwnerSlot();
+      paintGodSidepaneOwner();
     }
     function applyGodRoute() {
       const key = String(g.location.hash || "") || "#/god";
@@ -4296,6 +4333,290 @@
       ensurePage("coverage-live");
       withFocus(() => { $("#pg-h").innerHTML = '<div class="pg-t"><h1>Coverage</h1></div>'; $("#pg-body").innerHTML = R.coverage({ surfaces: REG().length ? REG() : Object.keys(SURF).map(id => ({ id, title: id, where: "", route: null, owner: null })), live: Object.keys(SURF), units: UN, approvals: AP.resp }); });
     }
+    /* f0482: live owner controls inside God View Outbox & Item Sidepane. */
+    const OWN = {
+      busy: false,
+      msg: "",
+      err: "",
+      reworkOpen: false,
+      reworkTarget: "",
+      reworkStage: "design",
+      reworkGuess: "none",
+      reworkDraft: "",
+      qDrafts: {},
+      qFree: {},
+      ideaKind: "feature",
+      ideaProject: "",
+      ideaTitle: "",
+      ideaDesc: "",
+    };
+    function apFacts() {
+      return AP.resp && AP.resp.state === "ok" && AP.resp.facts ? AP.resp.facts : null;
+    }
+    function allFactTickets() {
+      const f = apFacts();
+      const out = [];
+      if (!f || !Array.isArray(f.themes)) return out;
+      for (const th of f.themes) {
+        for (const rf of (th && Array.isArray(th.rafts) ? th.rafts : [])) {
+          for (const tk of (rf && Array.isArray(rf.tickets) ? rf.tickets : [])) {
+            if (tk && tk.id) out.push(tk);
+          }
+        }
+      }
+      return out;
+    }
+    function allFactQuestions() {
+      const f = apFacts();
+      return f && Array.isArray(f.questions) ? f.questions : [];
+    }
+    function factProjects() {
+      const f = apFacts();
+      return f && Array.isArray(f.projects) ? f.projects : [];
+    }
+    function activeApprovalTicket() {
+      const tks = allFactTickets();
+      if (GV.selectedId) {
+        const hit = tks.find(t => t.id === GV.selectedId);
+        if (hit) return hit;
+      }
+      return tks[0] || null;
+    }
+    function selectedApprovalTicket() {
+      if (!GV.selectedId) return null;
+      return allFactTickets().find(t => t.id === GV.selectedId) || null;
+    }
+    function selectedQuestion() {
+      if (!GV.selectedId) return null;
+      return allFactQuestions().find(q => q.id === GV.selectedId && !q.answered) || null;
+    }
+    function activeQuestion() {
+      return selectedQuestion() || allFactQuestions().find(q => !q.answered) || null;
+    }
+    function ownerStatusHtml() {
+      if (OWN.err) return '<div class="owner-err" role="alert" data-owner-status="err">' + esc(OWN.err) + "</div>";
+      if (OWN.msg) return '<div class="owner-ok" role="status" data-owner-status="ok">' + esc(OWN.msg) + "</div>";
+      return '<div data-owner-status=""></div>';
+    }
+    function paintOwnerStatus(text, isErr) {
+      OWN.err = isErr ? text : "";
+      OWN.msg = isErr ? "" : text;
+      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll("[data-owner-status]") : [];
+      for (const el of els) {
+        el.className = isErr ? "owner-err" : (text ? "owner-ok" : "");
+        el.setAttribute("data-owner-status", isErr ? "err" : (text ? "ok" : ""));
+        el.textContent = text;
+      }
+    }
+    function renderOwnerOutboxSlot() {
+      if (!ownerToken) {
+        return '<div class="ruling-bar" data-owner-mode="readonly">' +
+          '<p class="muted">Read-only mode. Run <code>./zn app --owner</code> in a terminal for one-click approve, rework, question answers, and ideas.</p>' +
+        "</div>";
+      }
+      const tk = activeApprovalTicket();
+      const q = activeQuestion();
+      const bits = [];
+      if (tk) {
+        bits.push('<button type="button" class="owner-btn" data-owner-act="approve" data-owner-id="' + esc(tk.id) + '" data-owner-hash="' + esc(tk.hash || "") + '">Approve ' + esc(tk.id) + "</button>");
+        bits.push('<button type="button" class="btn sm warn" data-owner-act="rework-open" data-owner-id="' + esc(tk.id) + '">Send back</button>');
+      }
+      if (q) {
+        bits.push('<button type="button" class="btn sm" data-owner-act="question-open" data-owner-id="' + esc(q.id) + '">Answer ' + esc(q.id) + "</button>");
+      }
+      bits.push('<button type="button" class="btn sm" data-owner-act="idea-open">+ Idea (i)</button>');
+      return '<div class="ruling-bar" data-owner-mode="owner">' + bits.join("") + "</div>" + ownerStatusHtml();
+    }
+    function renderOwnerReworkForm(tk) {
+      const stages = ["idea", "design", "code"];
+      const stageOpts = stages.map(s => '<option value="' + s + '"' + (OWN.reworkStage === s ? " selected" : "") + ">" + s + "</option>").join("");
+      const guessIds = ["none"].concat((Array.isArray(tk.guesses) ? tk.guesses : []).map(g => g.id).filter(Boolean));
+      const guessOpts = guessIds.map(gid => '<option value="' + esc(gid) + '"' + (OWN.reworkGuess === gid ? " selected" : "") + ">" + esc(gid) + "</option>").join("");
+      return '<div class="owner-rework-form q-card">' +
+        '<div class="gv-node-top"><strong>Send back ' + esc(tk.id) + "</strong></div>" +
+        '<label>Stage <select data-owner-rework-stage="1">' + stageOpts + "</select></label>" +
+        '<label>Guess <select data-owner-rework-guess="1">' + guessOpts + "</select></label>" +
+        '<label>Reason <textarea data-owner-rework-reason="1" id="rw-reason" rows="3" placeholder="Explain what should change">' + esc(OWN.reworkDraft) + "</textarea></label>" +
+        '<div class="ruling-bar">' +
+          '<button type="button" class="owner-btn" data-owner-act="rework-submit" data-owner-id="' + esc(tk.id) + '" data-owner-hash="' + esc(tk.hash || "") + '">Submit send back</button>' +
+          '<button type="button" class="btn sm ghost" data-owner-act="rework-cancel">Cancel</button>' +
+        "</div>" +
+        ownerStatusHtml() +
+      "</div>";
+    }
+    function renderOwnerQuestionForm(q) {
+      const secs = Array.isArray(q.sections) ? q.sections : [];
+      const draft = OWN.qDrafts[q.sha256] || {};
+      let inner = "";
+      if (secs.length > 0) {
+        inner = secs.map(sec => {
+          const cur = draft[sec.key] != null ? draft[sec.key] : (sec.answer || "");
+          const opts = Array.isArray(sec.options) ? sec.options : [];
+          let body = "";
+          if (opts.length > 0) {
+            body = opts.map(opt => {
+              const pressed = cur === opt.key;
+              return '<button type="button" class="option-card" data-q-key="' + esc(sec.key) + '" data-q-choice="' + esc(opt.key) + '" aria-pressed="' + (pressed ? "true" : "false") + '">' +
+                "<strong>" + esc(opt.label || opt.key) + "</strong>" +
+                (opt.cost ? '<span class="muted">cost: ' + esc(opt.cost) + "</span>" : "") +
+              "</button>";
+            }).join("");
+          } else {
+            body = '<textarea data-q-text="' + esc(sec.key) + '" rows="3" placeholder="Write your answer">' + esc(cur) + "</textarea>";
+          }
+          return '<div class="q-card">' +
+            "<h4>" + esc(sec.heading || sec.key) + "</h4>" +
+            (sec.prompt ? "<p>" + esc(sec.prompt) + "</p>" : "") +
+            body +
+          "</div>";
+        }).join("");
+      } else {
+        const freeVal = OWN.qFree[q.sha256] != null ? OWN.qFree[q.sha256] : "";
+        inner = '<div class="q-card">' +
+          (q.raw ? "<p>" + esc(q.raw) + "</p>" : "") +
+          '<textarea data-q-free="1" rows="3" placeholder="Write your answer">' + esc(freeVal) + "</textarea>" +
+        "</div>";
+      }
+      return '<div class="owner-sp" data-owner-question="' + esc(q.id) + '">' +
+        "<h3>Answer " + esc(q.id) + (q.title ? " — " + esc(q.title) : "") + "</h3>" +
+        inner +
+        '<div class="ruling-bar">' +
+          '<button type="button" class="owner-btn" data-owner-act="answer-submit" data-owner-id="' + esc(q.id) + '" data-owner-hash="' + esc(q.sha256 || "") + '" data-owner-source="' + esc(q.source || "") + '">Submit answer</button>' +
+        "</div>" +
+        ownerStatusHtml() +
+      "</div>";
+    }
+    function renderOwnerSidepaneSection() {
+      if (!ownerToken) return "";
+      const q = selectedQuestion();
+      if (q) return renderOwnerQuestionForm(q);
+      const tk = selectedApprovalTicket();
+      if (!tk) return "";
+      const guessCards = (Array.isArray(tk.guesses) ? tk.guesses : []).map(gs =>
+        '<button type="button" class="option-card" data-g-choice="reject" data-g-id="' + esc(gs.id) + '" data-owner-id="' + esc(tk.id) + '">' +
+          "<strong>" + esc(gs.id) + (gs.chose ? ": " + esc(gs.chose) : "") + "</strong>" +
+          (gs.why ? '<span class="muted">' + esc(gs.why) + "</span>" : "") +
+        "</button>"
+      ).join("");
+      const showRw = OWN.reworkOpen && OWN.reworkTarget === tk.id;
+      return '<div class="owner-sp" data-owner-ticket="' + esc(tk.id) + '">' +
+        '<div class="ruling-bar">' +
+          '<button type="button" class="owner-btn" data-owner-act="approve" data-owner-id="' + esc(tk.id) + '" data-owner-hash="' + esc(tk.hash || "") + '">Approve ' + esc(tk.id) + "</button>" +
+          '<button type="button" class="btn sm warn" data-owner-act="rework-open" data-owner-id="' + esc(tk.id) + '">Send back</button>' +
+        "</div>" +
+        (guessCards ? '<div class="q-card"><h4>Guesses</h4>' + guessCards + "</div>" : "") +
+        (showRw ? renderOwnerReworkForm(tk) : ownerStatusHtml()) +
+      "</div>";
+    }
+    function paintOwnerSlot() {
+      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.outbox-approve"]') : [];
+      const html = renderOwnerOutboxSlot();
+      for (const el of els) el.innerHTML = html;
+    }
+    function paintGodSidepaneOwner() {
+      const el = typeof doc.querySelector === "function" ? doc.querySelector('[data-region="owner-sidepane"]') : null;
+      if (el) el.innerHTML = renderOwnerSidepaneSection();
+    }
+    function downgradeOwner(msg) {
+      ownerToken = "";
+      OWN.reworkOpen = false;
+      OWN.err = msg || "Owner token expired or invalid. Run ./zn app --owner in a terminal.";
+      OWN.msg = "";
+      const modal = doc.getElementById("modal");
+      if (modal && modal.hidden === false && modal.querySelector && modal.querySelector("[data-owner-act]")) {
+        modal.hidden = true;
+        modal.innerHTML = "";
+      }
+      paintOwnerSlot();
+      paintGodSidepaneOwner();
+    }
+    function postOwnerJSON(url, payload, onOK) {
+      if (!ownerToken) {
+        downgradeOwner("Read-only mode. Run ./zn app --owner in a terminal.");
+        return;
+      }
+      if (OWN.busy) return;
+      OWN.busy = true;
+      g.fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Zn-Token": ownerToken,
+        },
+        body: JSON.stringify(payload),
+      }).then(r => {
+        return r.text().then(txt => {
+          let data = null;
+          try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
+          return { ok: r.ok, status: r.status, data, txt };
+        });
+      }).then(res => {
+        OWN.busy = false;
+        if (res.status === 401) {
+          downgradeOwner((res.data && res.data.error) || "Owner token rejected. Run ./zn app --owner in a terminal.");
+          return;
+        }
+        if (!res.ok) {
+          const msg = (res.data && res.data.error) || res.txt || ("HTTP " + res.status);
+          paintOwnerStatus(msg, true);
+          return;
+        }
+        paintOwnerStatus(onOK ? (onOK(res.data) || "Saved") : "Saved", false);
+        refreshThemes();
+        refreshUnits();
+        refreshApprovalsFacts();
+      }).catch(e => {
+        OWN.busy = false;
+        paintOwnerStatus(e && e.message ? e.message : String(e), true);
+      });
+    }
+    function openOwnerIdeaModal() {
+      if (!ownerToken) return;
+      const modal = doc.getElementById("modal");
+      if (!modal) return;
+      let projs = factProjects();
+      if (!projs.length && typeof godModel === "function") {
+        const gm = godModel();
+        if (gm && Array.isArray(gm.projects)) projs = gm.projects.filter(Boolean);
+      }
+      const projOpts = ['<option value="">(default)</option>'].concat(projs.map(p => '<option value="' + esc(p) + '"' + (OWN.ideaProject === p ? " selected" : "") + ">" + esc(p) + "</option>")).join("");
+      modal.innerHTML = '<div class="modal-card owner-idea-form" role="dialog" aria-label="New Idea">' +
+        '<h2>New Idea</h2>' +
+        '<label>Kind <select data-owner-idea-kind="1">' +
+          '<option value="feature"' + (OWN.ideaKind === "feature" ? " selected" : "") + '>feature</option>' +
+          '<option value="defect"' + (OWN.ideaKind === "defect" ? " selected" : "") + '>defect</option>' +
+          '<option value="chore"' + (OWN.ideaKind === "chore" ? " selected" : "") + '>chore</option>' +
+        "</select></label>" +
+        '<label>Project <select data-owner-idea-project="1">' + projOpts + "</select></label>" +
+        '<label>Title <input type="text" data-owner-idea-title="1" value="' + esc(OWN.ideaTitle) + '" maxlength="120" /></label>' +
+        '<label>Description <textarea data-owner-idea-desc="1" rows="4" placeholder="Describe the idea">' + esc(OWN.ideaDesc) + "</textarea></label>" +
+        ownerStatusHtml() +
+        '<div class="ruling-bar">' +
+          '<button type="button" class="owner-btn" data-owner-act="idea-submit">Create idea</button>' +
+          '<button type="button" class="btn sm ghost" data-owner-act="idea-cancel">Cancel</button>' +
+        "</div>" +
+      "</div>";
+      modal.hidden = false;
+    }
+    function triggerOwnerApprove(tk) {
+      if (!ownerToken || !tk) return;
+      postOwnerJSON("/api/approve", { id: tk.id, hash: tk.hash || "" }, () => "Approved " + tk.id);
+    }
+    function openOwnerRework(tk, guessId) {
+      if (!ownerToken || !tk) return;
+      GV.selectedId = tk.id;
+      GV.sidepaneOpen = true;
+      OWN.reworkOpen = true;
+      OWN.reworkTarget = tk.id;
+      if (guessId) OWN.reworkGuess = guessId;
+      OWN.err = "";
+      OWN.msg = "";
+      paintGod(true);
+    }
+
+    liveSurface("god.outbox-approve", {
+      part: () => renderOwnerOutboxSlot(),
+    });
     liveSurface("god", {
       paint() { applyGodRoute(); paintGod(true); },
       fetch: refreshGodAll,
@@ -4646,6 +4967,143 @@
             return;
           }
         }
+        const gCard = e.target.closest("[data-g-choice][data-g-id]");
+        if (gCard && ownerToken) {
+          const gid = gCard.getAttribute("data-g-id") || "";
+          const tid = gCard.getAttribute("data-owner-id") || GV.selectedId;
+          const tk = allFactTickets().find(t => t.id === tid) || activeApprovalTicket();
+          openOwnerRework(tk, gid);
+          return;
+        }
+        const qCard = e.target.closest("[data-q-key][data-q-choice]");
+        if (qCard && ownerToken) {
+          const q = selectedQuestion() || activeQuestion();
+          if (q) {
+            const key = qCard.getAttribute("data-q-key") || "";
+            const choice = qCard.getAttribute("data-q-choice") || "";
+            if (!OWN.qDrafts[q.sha256]) OWN.qDrafts[q.sha256] = {};
+            OWN.qDrafts[q.sha256][key] = choice;
+            paintGodSidepaneOwner();
+          }
+          return;
+        }
+        const owBtn = e.target.closest("[data-owner-act]");
+        if (owBtn && ownerToken) {
+          const act = owBtn.getAttribute("data-owner-act");
+          if (act === "approve") {
+            const tid = owBtn.getAttribute("data-owner-id") || "";
+            const tk = allFactTickets().find(t => t.id === tid) || activeApprovalTicket();
+            triggerOwnerApprove(tk);
+            return;
+          }
+          if (act === "rework-open") {
+            const tid = owBtn.getAttribute("data-owner-id") || "";
+            const tk = allFactTickets().find(t => t.id === tid) || activeApprovalTicket();
+            openOwnerRework(tk, "");
+            return;
+          }
+          if (act === "rework-cancel") {
+            OWN.reworkOpen = false;
+            paintGodSidepaneOwner();
+            return;
+          }
+          if (act === "rework-submit") {
+            const tid = owBtn.getAttribute("data-owner-id") || OWN.reworkTarget;
+            const hash = owBtn.getAttribute("data-owner-hash") || "";
+            const ta = doc.querySelector("textarea[data-owner-rework-reason]");
+            const reason = String(ta ? ta.value : OWN.reworkDraft).trim();
+            OWN.reworkDraft = ta ? ta.value : OWN.reworkDraft;
+            if (!reason) { paintOwnerStatus("Reason is required before sending back.", true); return; }
+            const stSel = doc.querySelector("select[data-owner-rework-stage]");
+            const gSel = doc.querySelector("select[data-owner-rework-guess]");
+            const stage = stSel ? stSel.value : OWN.reworkStage;
+            const guess = gSel ? gSel.value : OWN.reworkGuess;
+            OWN.reworkStage = stage;
+            OWN.reworkGuess = guess;
+            postOwnerJSON("/api/rework", { id: tid, stage, reason, hash, guess: guess && guess !== "none" ? guess : undefined }, () => {
+              OWN.reworkOpen = false;
+              OWN.reworkDraft = "";
+              return "Sent back " + tid;
+            });
+            return;
+          }
+          if (act === "question-open") {
+            const qid = owBtn.getAttribute("data-owner-id") || "";
+            const q = allFactQuestions().find(x => x.id === qid && !x.answered) || activeQuestion();
+            if (q) { GV.selectedId = q.id; GV.sidepaneOpen = true; paintGod(true); }
+            return;
+          }
+          if (act === "answer-submit") {
+            const qid = owBtn.getAttribute("data-owner-id") || "";
+            const wantHash = owBtn.getAttribute("data-owner-hash") || "";
+            const q = allFactQuestions().find(x => x.id === qid && (wantHash ? x.sha256 === wantHash : !x.answered))
+              || allFactQuestions().find(x => x.id === qid && !x.answered)
+              || selectedQuestion()
+              || activeQuestion();
+            if (!q) return;
+            const secs = Array.isArray(q.sections) ? q.sections : [];
+            const answers = [];
+            if (secs.length > 0) {
+              const draft = OWN.qDrafts[q.sha256] || (OWN.qDrafts[q.sha256] = {});
+              const missing = [];
+              const textEls = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll("textarea[data-q-text]") : [];
+              for (const sec of secs) {
+                let rawVal = draft[sec.key];
+                if (!Array.isArray(sec.options) || sec.options.length === 0) {
+                  for (const el of textEls) {
+                    if (el.getAttribute("data-q-text") === sec.key) { rawVal = el.value; draft[sec.key] = String(el.value || ""); break; }
+                  }
+                }
+                const choice = String(rawVal != null ? rawVal : (sec.answer || "")).trim();
+                if (!choice) missing.push(sec.key);
+                else answers.push({ key: sec.key, choice });
+              }
+              if (missing.length > 0) {
+                paintOwnerStatus("Answer every section first (missing: " + missing.join(", ") + ").", true);
+                return;
+              }
+            } else {
+              const ta = doc.querySelector('textarea[data-q-free="1"]');
+              const val = String(ta ? ta.value : (OWN.qFree[q.sha256] || "")).trim();
+              if (!val) { paintOwnerStatus("Answer text is required.", true); return; }
+              OWN.qFree[q.sha256] = val;
+              answers.push({ choice: val });
+            }
+            postOwnerJSON("/api/answer", { id: q.id, hash: q.sha256, source: q.source || "", answers }, () => "Answered " + q.id);
+            return;
+          }
+          if (act === "idea-open") {
+            openOwnerIdeaModal();
+            return;
+          }
+          if (act === "idea-cancel") {
+            const modal = doc.getElementById("modal");
+            if (modal) { modal.hidden = true; modal.innerHTML = ""; }
+            return;
+          }
+          if (act === "idea-submit") {
+            const modal = doc.getElementById("modal");
+            const kEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-kind]") : null;
+            const pEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-project]") : null;
+            const tEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-title]") : null;
+            const dEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-desc]") : null;
+            const kind = kEl ? kEl.value : OWN.ideaKind;
+            const project = pEl ? pEl.value : OWN.ideaProject;
+            const title = tEl ? tEl.value : OWN.ideaTitle;
+            const desc = String(dEl ? dEl.value : OWN.ideaDesc).trim();
+            OWN.ideaKind = kind; OWN.ideaProject = project; OWN.ideaTitle = title; OWN.ideaDesc = desc;
+            if (!desc) { paintOwnerStatus("Description is required.", true); return; }
+            const body = { kind, desc };
+            if (title.trim()) body.title = title.trim();
+            if (project) body.project = project;
+            postOwnerJSON("/api/ideas", body, data => {
+              OWN.ideaTitle = ""; OWN.ideaDesc = "";
+              if (modal) { modal.hidden = true; modal.innerHTML = ""; }
+              return "Created " + (data && data.id ? data.id : "idea");
+            });
+            return;
+          }
+        }
         const outRow = e.target.closest(".gv-outbox-row[data-outbox-id]");
         if (outRow) {
           const oid = outRow.getAttribute("data-outbox-id") || "";
@@ -4744,6 +5202,28 @@
         paintGod(true);
         return;
       }
+      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-owner-rework-reason")) {
+        OWN.reworkDraft = e.target.value || "";
+        return;
+      }
+      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-q-text")) {
+        const q = selectedQuestion() || activeQuestion();
+        const k = e.target.getAttribute("data-q-text") || "";
+        if (q && k) {
+          if (!OWN.qDrafts[q.sha256]) OWN.qDrafts[q.sha256] = {};
+          OWN.qDrafts[q.sha256][k] = e.target.value || "";
+        }
+        return;
+      }
+      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-q-free")) {
+        const q = selectedQuestion() || activeQuestion();
+        if (q) OWN.qFree[q.sha256] = e.target.value || "";
+        return;
+      }
+      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-owner-idea-desc")) {
+        OWN.ideaDesc = e.target.value || "";
+        return;
+      }
       if (isGodPage() && e.target && (e.target.id === "gv-tl-from" || e.target.id === "gv-tl-to")) {
         const fEl = doc.getElementById("gv-tl-from");
         const tEl = doc.getElementById("gv-tl-to");
@@ -4818,7 +5298,14 @@
     doc.addEventListener("keydown", e => {
       if (!LIVE.on) return;
       const w = doc.getElementById("modal");
-      if (w && w.hidden === false) return;
+      if (w && (w.hidden === false || (typeof w.hasAttribute === "function" && !w.hasAttribute("hidden") && w.hidden !== true))) {
+        if (e.key === "Escape" && typeof w.querySelector === "function" && w.querySelector(".owner-idea-form")) {
+          w.hidden = true;
+          w.innerHTML = "";
+          if (typeof e.preventDefault === "function") e.preventDefault();
+        }
+        return;
+      }
       if (isGodPage() && e.key === "Escape") {
         const menuEl = typeof doc.querySelector === "function" ? doc.querySelector(".ctl-menu") : null;
         if (menuEl) return;
@@ -4827,6 +5314,27 @@
         if (GV.statsOpen) { GV.statsOpen = false; clearDrawerRoute(); paintGodDrawers(); e.preventDefault(); return; }
         if (GV.sidepaneOpen) { GV.sidepaneOpen = false; GV.selectedId = ""; clearDrawerRoute(); paintGod(true); e.preventDefault(); return; }
         return;
+      }
+      if (isGodPage() && ownerToken && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tg = e.target;
+        const tag = tg && tg.tagName ? String(tg.tagName).toUpperCase() : "";
+        const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tg && tg.isContentEditable);
+        if (!typing) {
+          if (e.key === "a") {
+            const tk = activeApprovalTicket();
+            if (tk) { e.preventDefault(); triggerOwnerApprove(tk); return; }
+          } else if (e.key === "r") {
+            const tk = activeApprovalTicket();
+            if (tk) { e.preventDefault(); openOwnerRework(tk, ""); return; }
+          } else if (e.key === "q") {
+            const q = activeQuestion();
+            if (q) { e.preventDefault(); GV.selectedId = q.id; GV.sidepaneOpen = true; paintGod(true); return; }
+          } else if (e.key === "i") {
+            e.preventDefault();
+            openOwnerIdeaModal();
+            return;
+          }
+        }
       }
       if (st.view !== "approvals" || !st.route || !st.route.id) return;
       const act = A.keyAction(e);
@@ -4912,6 +5420,6 @@
     return { missing: [], get surfaces() { return Object.keys(SURF); }, register: liveSurface };
   }
 
-  root.LiveApp = { make, install, MD_RULES, MD_CSS, AP_RULES, AP_CSS, GV_RULES, GV_CSS };
+  root.LiveApp = { make, install, MD_RULES, MD_CSS, AP_RULES, AP_CSS, GV_RULES, GV_CSS, OWNER_RULES, OWNER_CSS };
   root.LiveApp.result = install(root);
 })(globalThis);

@@ -21,6 +21,7 @@ import (
 	"znile/internal/host"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/questions"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
 )
@@ -1018,6 +1019,15 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 	busRecs, _ := stateutil.ReadStatusOverlay(ctx, dir, env, true, false)
 	raftBlob := stateutil.OriginBlobSHA(ctx, dir, env, raft.Doc)
 	raftEff, _, _ := stateutil.EffectiveStatusOverlayFor(raftFM, string(raft.State), raftBlob, busRecs, raft.ID)
+	raftHasQ := questions.HasUnansweredFile(filepath.Join(dir, filepath.FromSlash(raft.Dir), "questions.md"))
+	if !raftHasQ {
+		for _, m := range members {
+			if questions.HasUnansweredFile(filepath.Join(dir, filepath.FromSlash(m.Dir), "questions.md")) {
+				raftHasQ = true
+				break
+			}
+		}
+	}
 	why, _ := ReadyCheckReason(ReadyRaft{
 		ID:                 raft.ID,
 		Where:              string(raft.State),
@@ -1026,7 +1036,7 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 		Design:             raftFM["design"],
 		Doc:                raftDoc,
 		Grouped:            raftFM["grouped"],
-		Questions:          guardutil.IsFile(filepath.Join(dir, filepath.FromSlash(raft.Dir), "questions.md")),
+		Questions:          raftHasQ,
 		Listed:             frontmatter.IDList(raftFM["issues"]),
 		Members:            built,
 		Files:              raftFiles,

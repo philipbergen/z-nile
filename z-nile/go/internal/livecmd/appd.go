@@ -27,14 +27,17 @@ type appd struct {
 	queueExplicit bool
 	dir           string // the state directory's real path
 	root          string // the repository of the default state folder; empty for a named (test) folder, where any z-nile/app page may be named
+	canonicalRepo string // canonical repository root for owner page validation and engine invocation
+	named         bool   // true for a named (test) state folder; false for the default state directory
 	setupRoot     string // resolved repository root for setup (/api/setup), or empty when unnamed/unset
 	appRoot       string // optional extracted app root carrying z-nile/app/{index.html,live.js}
 	stderr        io.Writer
 
-	mu   sync.Mutex
-	h    *web.Handler
-	addr string
-	wg   sync.WaitGroup
+	mu     sync.Mutex
+	h      *web.Handler
+	engine *engineRunner
+	addr   string
+	wg     sync.WaitGroup
 }
 
 type daemonSetupBackend struct {
@@ -90,23 +93,126 @@ func (a *appd) open() int {
 	return h.Open()
 }
 
+func (a *appd) canonRepo() string {
+	if a.canonicalRepo != "" {
+		return a.canonicalRepo
+	}
+	return a.root
+}
+
+func (a *appd) isCanonicalPage(page string) bool {
+	if page == "" {
+		return true
+	}
+	rp, err := filepath.EvalSymlinks(page)
+	if err != nil {
+		return false
+	}
+	if repo := a.canonRepo(); repo != "" {
+		if cr, err := filepath.EvalSymlinks(filepath.Join(repo, "z-nile", "app", "index.html")); err == nil && cr == rp {
+			return true
+		}
+	}
+	if a.appRoot != "" {
+		if ar, err := filepath.EvalSymlinks(filepath.Join(a.appRoot, "z-nile", "app", "index.html")); err == nil && ar == rp {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *appd) clearOwnerLocked() {
+	if a.h != nil {
+		a.h.ClearOwnerToken()
+	}
+	if a.engine != nil {
+		a.engine.clearOwnerEnv()
+	}
+}
+
+func (a *appd) pages() web.Pages {
+	root := a.root
+	if a.named {
+		root = ""
+	}
+	return web.Pages{Root: root, ExtraRoot: a.appRoot}
+}
+
+// handleApp processes a full wire app request, enforcing canonical-page rules for owner mode, clearing the owner token
+// on non-canonical swaps, preserving host-repo fallback across AppRoot refreshes, and minting an in-memory token for --owner.
+func (a *appd) handleApp(r live.Request) (string, string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	page := r.Page
+	if !r.ExplicitPage && a.appRoot != "" {
+		// In a host repository (no in-repo z-nile/app/index.html), preserve this daemon's own extracted Fallback across
+		// newer zn payload refreshes instead of rejecting a refreshed AppRoot path as a custom --page.
+		repo := a.canonRepo()
+		hasRepoPage := false
+		if repo != "" {
+			if st, err := os.Stat(filepath.Join(repo, "z-nile", "app", "index.html")); err == nil && st.Mode().IsRegular() {
+				hasRepoPage = true
+			}
+		}
+		if !hasRepoPage {
+			fb := filepath.Join(a.appRoot, "z-nile", "app", "index.html")
+			if st, err := os.Stat(fb); err == nil && st.Mode().IsRegular() {
+				page = fb
+			}
+		}
+	}
+	pages := a.pages()
+	if page != "" {
+		// the daemon decides what it serves, whoever asks and however the request was made; a refusal changes nothing
+		if _, err := pages.Resolve(page, "index.html"); err != nil {
+			return "", "", err
+		}
+	}
+	canonical := a.isCanonicalPage(page)
+	if r.Owner && !canonical {
+		return "", "", &web.ErrPage{Why: "owner mode requires the canonical checkout app page, not a worktree or custom --page"}
+	}
+	addr, err := a.ensureLocked(r.Port, page, pages, canonical)
+	if err != nil {
+		return "", "", err
+	}
+	if !r.Owner {
+		return addr, "", nil
+	}
+	tok, err := a.h.IssueOwnerToken()
+	if err != nil {
+		return "", "", err
+	}
+	if a.engine != nil {
+		a.engine.setOwnerEnv(r.OwnerHome, r.OwnerPath, r.OwnerEnv)
+	}
+	return addr, tok, nil
+}
+
 // ensure starts serving when it does not yet and returns the address. A running app keeps its port; asking for another
 // one is refused, and a new page path replaces the page it reads.
 func (a *appd) ensure(port int, page string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	pages := web.Pages{Root: a.root, ExtraRoot: a.appRoot}
+	pages := a.pages()
 	if page != "" {
 		// the daemon decides what it serves, whoever asks and however the request was made; a refusal changes nothing
 		if _, err := pages.Resolve(page, "index.html"); err != nil {
 			return "", err
 		}
 	}
+	return a.ensureLocked(port, page, pages, a.isCanonicalPage(page))
+}
+
+func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bool) (string, error) {
 	if a.h != nil {
 		if port != 0 && fmt.Sprint(port) != portOf(a.addr) {
 			return "", fmt.Errorf("the app already serves on %s; stop the daemon to change its port", a.addr)
 		}
 		if page != "" {
+			if !canonical {
+				a.clearOwnerLocked()
+			}
 			a.h.SetPage(page)
 		}
 		return a.addr, nil
@@ -133,7 +239,10 @@ func (a *appd) ensure(port int, page string) (string, error) {
 	writeAtomic(a.dir, "http.last", portOf(addr)) // best effort: only the next request for the app uses it
 	sroot := a.setupRoot
 	if sroot == "" {
-		sroot = a.root
+		sroot = a.canonRepo()
+	}
+	if a.engine == nil {
+		a.engine = newEngineRunner(a.canonRepo(), a.dir, a.named)
 	}
 	h := &web.Handler{
 		Core:          a.core,
@@ -146,6 +255,7 @@ func (a *appd) ensure(port int, page string) (string, error) {
 		ThemesPath:    filepath.Join(a.dir, "themes.json"),
 		UnitsPath:     filepath.Join(a.dir, "units.json"),
 		Setup:         daemonSetupBackend{root: sroot, liveDir: a.dir},
+		Actions:       a.engine,
 	}
 	if a.root != "" {
 		fb := filepath.Join(a.root, "z-nile", "app", "index.html")
@@ -168,9 +278,12 @@ func (a *appd) ensure(port int, page string) (string, error) {
 	return addr, nil
 }
 
-// close waits for the listener to end (the daemon's context has ended) and removes the address file.
+// close waits for the listener to end (the daemon's context has ended), clears owner state, and removes the address file.
 func (a *appd) close() {
 	a.wg.Wait()
+	a.mu.Lock()
+	a.clearOwnerLocked()
+	a.mu.Unlock()
 	os.Remove(filepath.Join(a.dir, "http"))
 }
 

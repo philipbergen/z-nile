@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"znile/internal/cmd/approve"
 	"znile/internal/cmd/cli"
 	cmdclose "znile/internal/cmd/closecmd"
 	cmddecision "znile/internal/cmd/decision"
@@ -56,7 +57,7 @@ func runWaveBCmd(ctx context.Context, name string, args []string, env guardutil.
 	case "guess":
 		return cmdguess.Run(ctx, env, args)
 	case "rework":
-		return cmdrework.Run(ctx, env, args)
+		return cmdrework.RunWithOptions(ctx, env, args, cmdrework.Options{RefreshApprovals: approve.RefreshAll})
 	case "stack":
 		return cmdstack.Run(ctx, env, args)
 	case "stage":

@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"znile/internal/agentenv"
 	"znile/internal/assets"
 	"znile/internal/cmd/cli"
 	cmdgocache "znile/internal/cmd/gocache"
@@ -781,20 +782,7 @@ func liveOpts(d deps, appRoot string) livecmd.Options {
 	return opts
 }
 
-var workOwnerForbiddenEnv = []string{
-	"CLAUDECODE",
-	"AI_AGENT",
-	"CLAUDE_CODE_SESSION_ID",
-	"CURSOR_AGENT",
-	"GROK_SESSION_ID",
-	"KIMI_SESSION_ID",
-	"KIMI_CODE_SESSION_ID",
-	"ANTIGRAVITY_AGENT",
-	"ANTIGRAVITY_CONVERSATION_ID",
-	"ZN_DISPATCH",
-	"ZN_APPROVE_SESSION",
-	"ZN_WORKER",
-}
+var workOwnerForbiddenEnv = append(agentenv.All(), "ZN_WORKER")
 
 func workUIAppArgs(rest []string, d deps) (appArgs []string, wantUI, liveOff bool) {
 	var pos []string
@@ -843,10 +831,12 @@ func reworkNeedsTerminal(args []string) bool {
 	for i := 0; i < len(args); {
 		a := args[i]
 		switch a {
-		case "--lessons", "--help":
+		case "--lessons", "--help", "--owner-apply":
 			exempt = true
 			i++
-		case "--stage", "--guess", "--note", "--lesson", "--ask", "--into":
+		case "--note-stdin":
+			i++
+		case "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--hash":
 			if i+1 >= len(args) {
 				return true
 			}
