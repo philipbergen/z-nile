@@ -1,0 +1,18 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 23:13	3 specs	0	0	test			83.567	7.439		83.567	tokens,ai
+2026-12-24 23:14	3 specs	0	0	test			108.179	5.043		108.179	tokens,ai
+2026-12-24 23:15	c0736: narrow rework --lessons stubs and fix c0522 drifts	40	7	build							tokens,wall,cpu,ai
+2026-12-25 00:11	3 specs	0	0	test			80.562	6.082		80.562	tokens,ai
+2026-12-25 00:11	static	0	0	test			13.792	32.633		13.792	tokens,ai
+2026-12-25 00:12	1 spec	0	0	test			33.605	5.193		33.605	tokens,ai
+2026-12-25 00:14	3 specs	0	0	test			108.605	5.806		108.605	tokens,ai
+2026-12-25 00:14	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 00:19	affected	0	0	test			152.127	24.141		152.127	tokens,ai
+2026-12-25 00:21	1 spec	0	0	test			65.091	4.580		65.091	tokens,ai
+2026-12-25 00:23	affected	0	0	test			129.699	35.355		129.699	tokens,ai
+2026-12-25 00:23	R0464: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 00:27	affected	0	0	test			13.478	7.917		13.478	tokens,ai
+2026-12-25 00:29	3 specs	0	0	test			141.623	5.811		141.623	tokens,ai
+2026-12-25 00:31	R0464: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 00:36	affected	0	0	test			45.375	25.149		45.375	tokens,ai
+2026-12-25 00:39	R0464: bind c0736	0	0	deliver	16664146	gemini-4-neon-xhigh					wall,cpu,ai

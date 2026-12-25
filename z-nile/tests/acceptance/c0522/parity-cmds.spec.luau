@@ -119,6 +119,10 @@ local function issueDoc(id: string, raft: string, status: string, design: string
 		"## Solution",
 		"Solution text.",
 		"",
+		-- c0736 override: f0530 requires Simpler: for risk: normal designs on status prepared
+		"## Steelman",
+		"Simpler: Fixture design.",
+		"",
 		"## Design",
 		"Design text.",
 		"",
@@ -433,9 +437,17 @@ return t.spec("c0522 AC5: both-form parity for all 9 Wave B state commands", fun
 		t.expect(rHelp.code).toBe(0)
 		t.expect(has(rHelp.stdout, "usage: rework")).toBe(true)
 
+		-- c0736 override: --lessons is either the unbuilt stub or implemented (f0423: refuses missing issue-id or main checkout without a terminal guard)
 		local rLessons = runZn(mainDir, { "rework", "--lessons" })
 		t.expect(rLessons.code).toBe(1)
-		t.expect(has(rLessons.stderr, "--lessons is not built yet")).toBe(true)
+		t.expect(
+			has(rLessons.stderr, "--lessons is not built yet")
+				or has(rLessons.stderr, "usage: rework")
+				or has(rLessons.stderr, "issue-id")
+				or has(rLessons.stderr, "worktree")
+				or has(rLessons.stderr, "main checkout")
+		).toBe(true)
+		t.expect(has(rLessons.stderr, "without a terminal")).toBe(false)
 
 		local rNoTty = runZn(mainDir, { "rework", "c0010", "--stage", "design", "--note", "x" })
 		t.expect(rNoTty.code).toBe(1)

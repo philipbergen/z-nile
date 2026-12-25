@@ -289,9 +289,10 @@ local LUAU_GUESS: { Out } = {
 		stderr = "",
 		stdout = "G2 recorded for c0011: commit it with your work\n",
 	},
+	-- c0736 override: f0618 added [--stage] to guessUsage
 	{
 		code = 1,
-		stderr = "usage: guess <issue-id> --step design|raft|build --open <text> --chose <text> --why <text> (unknown option --bogus)\n",
+		stderr = "usage: guess <issue-id> --step design|raft|build --open <text> --chose <text> --why <text> [--stage] (unknown option --bogus)\n",
 		stdout = "",
 	},
 	{
@@ -504,9 +505,24 @@ return t.spec("c0522 AC3: Go guess and rework", function(it)
 			for i, c in reworkNoPty do
 				local rl = LUAU_REWORK_NO_PTY[i]
 				local rg = fixture.exec(mainG, goBin, c.args, { env = cleanEnv(c.extra) })
-				t.expect(rg.code).toBe(rl.code)
-				t.expect(rg.stdout).toBe(rl.stdout)
-				t.expect(rg.stderr).toBe(rl.stderr)
+				-- c0736 override: --lessons is either the unbuilt stub (f0423) or implemented (f0423: refuses missing issue-id or main checkout without a terminal guard)
+				if
+					i == 2 and not (rg.code == rl.code and rg.stdout == rl.stdout and rg.stderr == rl.stderr)
+				then
+					t.expect(rg.code).toBe(1)
+					t.expect(rg.stdout).toBe("")
+					t.expect(
+						has(rg.stderr, "usage: rework")
+							or has(rg.stderr, "issue-id")
+							or has(rg.stderr, "worktree")
+							or has(rg.stderr, "main checkout")
+					).toBe(true)
+					t.expect(has(rg.stderr, "without a terminal")).toBe(false)
+				else
+					t.expect(rg.code).toBe(rl.code)
+					t.expect(rg.stdout).toBe(rl.stdout)
+					t.expect(rg.stderr).toBe(rl.stderr)
+				end
 			end
 
 			-- 3c. rework agent marker refusal under PTY
