@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="991f3bed39d352d4cbd1a0c28c834d2de8fd6148ded5b58c2a8df20844bd8c31">
+<title>d0771: Spend test claude dir dots</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --bad-bg: #fde8e8;
+    --bad-fg: #9b1c1c;
+    --fill-bg: #fff6dc;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.95rem; margin-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0771: Spend test claude dir dots</h1>
+  <p class="meta">Defect fix for <code>c0552</code> (<code>R0272</code>) · <code>risk: normal</code> · test-only change with zero production edits.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Claude stores each workspace's session logs in a folder under <code>~/.claude/projects/</code> where both slashes (<code>/</code>) and dots (<code>.</code>) in the workspace path are replaced with hyphens (<code>-</code>). One spend test (<code>TestSpendSpanReadsSessionsAndSharesTokensOnce</code>) only replaced slashes when seeding its fake Claude session file. Whenever <code>TMPDIR</code> contains a dotted folder like <code>.cache/</code> (which agent sessions use), the test wrote the fake session file into the wrong folder, so <code>./zn spend</code> reported <code>claude unmeasured</code> and the test failed.</p>
+  <p>This fix updates that one line in the test to replace both <code>/</code> and <code>.</code> with <code>-</code> (and trim trailing slashes), matching the production reader and <code>guardutil_test.go</code>, and adds a permanent Go acceptance test that runs it under a dotted <code>TMPDIR</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="28" width="248" height="46" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="148" y="48" text-anchor="middle" font-size="12" fill="#1f2328">spend_test.go writes fixture</text>
+    <text x="148" y="64" text-anchor="middle" font-size="11" fill="#57606a">ReplaceAll(wtDir, "/", "-") -&gt; -.cache-tmp-</text>
+
+    <rect x="24" y="88" width="248" height="46" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="148" y="108" text-anchor="middle" font-size="12" fill="#1f2328">claudeProjectDir reads session</text>
+    <text x="148" y="124" text-anchor="middle" font-size="11" fill="#57606a">replace "/" and "." -&gt; --cache-tmp-</text>
+
+    <line x1="272" y1="51" x2="366" y2="80" stroke="#9b1c1c" stroke-width="2"/>
+    <line x1="272" y1="111" x2="366" y2="80" stroke="#9b1c1c" stroke-width="2"/>
+
+    <rect x="368" y="48" width="248" height="64" rx="8" fill="#fde8e8" stroke="#9b1c1c"/>
+    <text x="492" y="74" text-anchor="middle" font-size="13" font-weight="bold" fill="#9b1c1c">Mismatch -&gt; Test Fails</text>
+    <text x="492" y="96" text-anchor="middle" font-size="11" fill="#9b1c1c">claude unmeasured (1000 != 1150)</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/cmd/spend/spend_test.go</code> — line 322 encodes <code>f.wtDir</code> with <code>strings.NewReplacer("/", "-", ".", "-").Replace(strings.TrimRight(f.wtDir, "/"))</code> so it matches <code>claudeProjectDir</code> and <code>guardutil_test.go:521</code>.</li>
+    <li><code>z-nile/tests/acceptance/d0771/d0771_test.go</code> — new permanent black-box Go acceptance test that runs <code>TestSpendSpanReadsSessionsAndSharesTokensOnce</code> with <code>TMPDIR</code> set to <code>&lt;temp&gt;/.cache/tmp</code> and asserts it passes with no <code>claude unmeasured</code> output.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="28" width="248" height="46" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="148" y="48" text-anchor="middle" font-size="12" fill="#1f2328">spend_test.go writes fixture</text>
+    <text x="148" y="64" text-anchor="middle" font-size="11" fill="#1a7f37">replace "/" and "." -&gt; --cache-tmp-</text>
+
+    <rect x="24" y="88" width="248" height="46" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="148" y="108" text-anchor="middle" font-size="12" fill="#1f2328">claudeProjectDir reads session</text>
+    <text x="148" y="124" text-anchor="middle" font-size="11" fill="#1a7f37">replace "/" and "." -&gt; --cache-tmp-</text>
+
+    <line x1="272" y1="51" x2="366" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <line x1="272" y1="111" x2="366" y2="80" stroke="#1a7f37" stroke-width="2"/>
+
+    <rect x="368" y="48" width="248" height="64" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="492" y="74" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a7f37">Match -&gt; Test Passes</text>
+    <text x="492" y="96" text-anchor="middle" font-size="11" fill="#1a7f37">150 Claude + 1000 Grok = 1150 tokens</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Encode Claude project dir inline in the test and keep <code>risk: normal</code></h3>
+    <ul class="pros">
+      <li>Matches <code>guardutil_test.go:521</code> verbatim without touching production code or exporting an internal helper (honoring Non-goals).</li>
+      <li>Uses a Go acceptance test (<code>d0771_test.go</code>), which matches the current <code>z-nile</code> rule without tripping over <code>deliveryutil.EasyNote</code> still requiring a <code>.spec.luau</code> test path.</li>
+    </ul>
+    <ul class="cons">
+      <li>Duplicates the two-character replacer expression in one extra test line instead of sharing an exported helper.</li>
+      <li>Uses <code>risk: normal</code> (one final review round on the raft, zero pre-code design-review rounds) instead of the easy short-note path.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
