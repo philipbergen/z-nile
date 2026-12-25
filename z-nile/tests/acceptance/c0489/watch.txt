@@ -1126,6 +1126,7 @@ z-nile/tests/acceptance/c0720/pin_overrides.py
 z-nile/tests/acceptance/c0732/dispatch_chain_test.go
 z-nile/tests/acceptance/c0732/raft_plan_docs_test.go
 z-nile/tests/acceptance/c0733/install_doctor_parsers_test.go
+z-nile/tests/acceptance/c0736/c0736_test.go
 z-nile/tests/acceptance/c0747/captured_problem_test.go
 z-nile/tests/acceptance/c0754/preflight_cache_test.go
 z-nile/tests/acceptance/c0763/c0547_specs_test.go
