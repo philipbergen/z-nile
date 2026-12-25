@@ -1,0 +1,3 @@
+z-nile/tests/tooling/models-skills.spec.luau
+z-nile/tests/tooling/rounds-skills.spec.luau
+z-nile/tests/tooling/ruling-wording.spec.luau
