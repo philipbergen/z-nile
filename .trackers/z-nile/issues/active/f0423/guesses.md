@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-25): final-review-002 settled at round 2 of 2 with F1 (high) fixed after review without a round 3 re-check: two rework entries targeting the same --into lesson dropped the earlier note Chose: Fixed in place via plannedIdx chaining in rework/lessons.go, verified by new unit test c0024 and full Go test suite Why: Round 2 reached the normal-risk review cap; fix is small, local, and covered by TestReworkLessonsHelpersAndValidation
