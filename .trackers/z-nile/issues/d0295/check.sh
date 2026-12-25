@@ -41,12 +41,12 @@ run_ac() {
   (
     source "$FENCE" &&
       cd "$PWD/go" &&
-      GOCACHE="$cache" TMPDIR="$t" GOTOOLCHAIN=local GOTELEMETRY=off \
+      unset ZN_PUBLISH_BROKER ZN_PUBLISH_TOKEN ZN_DISPATCH ZN_HEADLESS \
+        ZN_DISPATCHER_PID ZN_DISPATCH_DIR ZN_DISPATCH_HOME ZN_REAL_GIT ZN_REAL_GH \
+        ZN_AGENT_GH_TOKEN &&
+      PATH="$clean_path" GOCACHE="$cache" TMPDIR="$t" GOTOOLCHAIN=local GOTELEMETRY=off \
         ZN_ROOT="$ZN_ROOT" \
-        pickman_signal_jail -- env -u ZN_PUBLISH_BROKER -u ZN_PUBLISH_TOKEN -u ZN_DISPATCH -u ZN_HEADLESS \
-        -u ZN_DISPATCHER_PID -u ZN_DISPATCH_DIR -u ZN_DISPATCH_HOME -u ZN_REAL_GIT -u ZN_REAL_GH \
-        -u ZN_AGENT_GH_TOKEN PATH="$clean_path" \
-        go test -count=1 -timeout 300s -v -run "$run_re" "$A/order_test.go"
+        pickman_signal_jail -- go test -count=1 -timeout 300s -v -run "$run_re" "$A/order_test.go"
   ) >"$log" 2>&1 || rc=$?
   passed="$(grep -c -- '^--- PASS: TestAC' "$log" || true)"
   if ((rc != 0)) || grep -q -- '^--- SKIP: TestAC' "$log" || ((passed < 1)); then
@@ -88,11 +88,11 @@ check_go_hygiene() {
         go vet ./internal/trackerfmt ./internal/trackerindex ./internal/cmd/query ./internal/cmd/stack \
         ./internal/cmd/deliveryutil ./internal/cmd/status ./internal/cmd/stagegate ./internal/cmd/ready \
         ./internal/cmd/work ./internal/cmd/stateutil &&
-      GOCACHE="$cache" TMPDIR="$t" GOTOOLCHAIN=local GOTELEMETRY=off \
-        pickman_signal_jail -- env -u ZN_PUBLISH_BROKER -u ZN_PUBLISH_TOKEN -u ZN_DISPATCH -u ZN_HEADLESS \
-        -u ZN_DISPATCHER_PID -u ZN_DISPATCH_DIR -u ZN_DISPATCH_HOME -u ZN_REAL_GIT -u ZN_REAL_GH \
-        -u ZN_AGENT_GH_TOKEN PATH="$clean_path" \
-        go test -count=1 \
+      unset ZN_PUBLISH_BROKER ZN_PUBLISH_TOKEN ZN_DISPATCH ZN_HEADLESS \
+        ZN_DISPATCHER_PID ZN_DISPATCH_DIR ZN_DISPATCH_HOME ZN_REAL_GIT ZN_REAL_GH \
+        ZN_AGENT_GH_TOKEN &&
+      PATH="$clean_path" GOCACHE="$cache" TMPDIR="$t" GOTOOLCHAIN=local GOTELEMETRY=off \
+        pickman_signal_jail -- go test -count=1 \
         ./internal/trackerfmt ./internal/trackerindex ./internal/cmd/query ./internal/cmd/stack \
         ./internal/cmd/deliveryutil ./internal/cmd/status ./internal/cmd/stagegate ./internal/cmd/ready \
         ./internal/cmd/work ./internal/cmd/stateutil

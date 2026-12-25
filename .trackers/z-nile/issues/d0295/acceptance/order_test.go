@@ -412,6 +412,9 @@ func TestAC1_StatusPreparedRefusesInvalidOrder(t *testing.T) {
 	}
 
 	// 5. Same order with cross-raft ID moved under ## Cross-raft waits (and raft ID in Order) succeeds.
+	if err := os.WriteFile(doc1, []byte(strings.Replace(readFile(t, doc1), "## Theme\n", "## Theme\nChore pair.\n", 1)), 0o644); err != nil {
+		t.Fatalf("write theme in %s: %v", doc1, err)
+	}
 	replaceOrder(t, doc1, "c0010, then c0020. "+r2+" is unrelated.", "This raft merges before c0099's raft.")
 	f.znOk(t, wtA, "status", r1, "prepared")
 	if got := frontField(readFile(t, doc1), "status"); !strings.HasPrefix(got, "prepared-") {
