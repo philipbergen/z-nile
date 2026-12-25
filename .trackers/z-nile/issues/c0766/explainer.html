@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="cd5b2ed0f157677b4d3898604f6c108f89351598f6ca247c1b77719d0027d91b">
+<meta name="zn-contract" content="f58d1241abf175879976f8d4b01b2e00e3ec4bdcd7bd0e4fb27025fb5baad9f1">
 <title>c0766: Narrow approval contract tests</title>
 <style>
   :root {
@@ -32,22 +32,22 @@
 <body>
 <header>
   <h1>c0766: Narrow approval contract tests</h1>
-  <p class="note">Prerequisite chore for <code>f0704</code> (pure 3-section approval-hash cutover). Restores the original 19 promoted acceptance test files and 8 <code>c0594</code> golden files per owner ruling in <code>answered-1.md</code>.</p>
+  <p class="note">Prerequisite chore for <code>f0704</code> (pure 3-section approval-hash cutover). Restores the original 19 promoted acceptance test files and 8 <code>c0594</code> golden files per owner ruling in <code>answered-1.md</code>, plus the 20th spec (<code>f0465/approve-apply-rework.spec.luau</code>) and <code>c0369</code> anchor constraint from <code>f0704</code> design review round 1 F2.</p>
 </header>
 
 <section id="idea">
   <h2>The idea</h2>
-  <p>Nineteen promoted acceptance test files and eight <code>c0594</code> golden files (plus their <code>go/internal/porttest</code> twins) either mutate <code>## Design</code>/<code>## Test plan</code> expecting approval invalidation or hardcode the 5-section approval hash list and SHA-256 digests. Narrowing them to compute headings dynamically from <code>trackerfmt/contract.go</code> or <code>sealcore</code>, mutate <code>## Solution</code> instead, and mask the 12-hex contract digest token in the goldens keeps the entire suite green both before and after <code>f0704</code> removes <code>Design</code> and <code>Test plan</code> from the approval hash — with zero production code changes.</p>
+  <p>Twenty promoted acceptance test files and eight <code>c0594</code> golden files (plus their <code>go/internal/porttest</code> twins) either mutate <code>## Design</code>/<code>## Test plan</code> expecting approval invalidation or hardcode the 5-section approval hash list and SHA-256 digests. Narrowing them to compute headings dynamically from <code>trackerfmt/contract.go</code> or <code>sealcore</code>, mutate <code>## Solution</code> instead (preserving <code>c0283/approve.spec.luau</code>'s <code>"contract.hash("</code> anchor for <code>c0369</code>), and mask the 12-hex contract digest token in the goldens keeps the entire suite green both before and after <code>f0704</code> removes <code>Design</code> and <code>Test plan</code> from the approval hash — with zero production code changes.</p>
 </section>
 
 <section id="before">
   <h2>Before</h2>
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
     <rect x="24" y="30" width="200" height="120" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
-    <text x="124" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">19 promoted specs</text>
-    <text x="124" y="82" text-anchor="middle" font-size="11" fill="#6e655a">hardcode 5-section list</text>
+    <text x="124" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">20 promoted specs</text>
+    <text x="124" y="82" text-anchor="middle" font-size="11" fill="#6e655a">19 hardcode 5-section list</text>
     <text x="124" y="102" text-anchor="middle" font-size="11" fill="#6e655a">3 hardcoded c0546 digests</text>
-    <text x="124" y="122" text-anchor="middle" font-size="11" fill="#6e655a">5 mutate Design / Test plan</text>
+    <text x="124" y="122" text-anchor="middle" font-size="11" fill="#6e655a">6 mutate Design / Test plan</text>
 
     <rect x="248" y="30" width="190" height="120" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
     <text x="343" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">8+8 c0594 goldens</text>
@@ -57,7 +57,7 @@
     <rect x="462" y="30" width="194" height="120" rx="8" fill="#f1efe9" stroke="#6e655a"/>
     <text x="559" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">f0704 cutover</text>
     <text x="559" y="88" text-anchor="middle" font-size="11" fill="#6e655a">switches to 3 sections</text>
-    <text x="559" y="112" text-anchor="middle" font-size="12" font-weight="600" fill="#7a5a18">BREAKS all 27 files</text>
+    <text x="559" y="112" text-anchor="middle" font-size="12" font-weight="600" fill="#7a5a18">BREAKS all 28 files</text>
   </svg>
 </section>
 
@@ -65,7 +65,7 @@
   <h2>What changes where</h2>
   <ul class="mods">
     <li><code>z-nile/tests/lib/sealcore.luau</code>: export <code>sealcore.contractHash</code> and <code>sealcore.approvalRecord</code> (keep <code>CONTRACT_HEADS</code> at 5 sections).</li>
-    <li><code>z-nile/tests/acceptance/c0283/approve.spec.luau</code>: vary <code>## Solution</code> instead of <code>## Design</code>; call <code>sealcore.contractHash</code>.</li>
+    <li><code>z-nile/tests/acceptance/c0283/approve.spec.luau</code>: vary <code>## Solution</code> instead of <code>## Design</code>; call <code>sealcore.contractHash</code>; keep <code>"contract.hash("</code> anchor for <code>c0369/docs.spec.luau:142</code>.</li>
     <li><code>z-nile/tests/acceptance/c0283/active-layer.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
     <li><code>z-nile/tests/acceptance/c0523/commit-finish-restack-salvage-done.spec.luau</code>: call <code>sealcore.approvalRecord</code>.</li>
     <li><code>z-nile/tests/acceptance/c0523/parity-cmds.spec.luau</code>: call <code>sealcore.approvalRecord</code>.</li>
@@ -83,6 +83,7 @@
     <li><code>z-nile/tests/acceptance/c0594/golden-work__takes-a-ready-raft.txt</code> and <code>z-nile/go/internal/porttest/testdata/port/golden-work__takes-a-ready-raft.txt</code>: mask <code>b2fdd12dfadc</code> as <code>&lt;CONTRACT12&gt;</code>.</li>
     <li><code>z-nile/tests/acceptance/d0487/restack_test.go</code>: read <code>contractHeads</code> dynamically.</li>
     <li><code>z-nile/tests/acceptance/d0759/restack_test.go</code>: read <code>contractHeads</code> dynamically.</li>
+    <li><code>z-nile/tests/acceptance/f0465/approve-apply-rework.spec.luau</code>: mutate <code>## Solution</code> instead of <code>## Design</code> for the stale-walkthrough check (no <code>sealcore</code> import needed).</li>
     <li><code>z-nile/tests/acceptance/f0465/pre-code-ready.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
     <li><code>z-nile/tests/acceptance/f0465/pre-code-work.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
     <li><code>z-nile/tests/acceptance/f0465/rework-code.spec.luau</code>: call <code>sealcore.contractHash</code>.</li>
@@ -100,10 +101,10 @@
   <h2>After</h2>
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
     <rect x="24" y="30" width="200" height="120" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
-    <text x="124" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">19 promoted specs</text>
+    <text x="124" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">20 promoted specs</text>
     <text x="124" y="82" text-anchor="middle" font-size="11" fill="#1a7f37">read contractHeads / sealcore</text>
     <text x="124" y="102" text-anchor="middle" font-size="11" fill="#1a7f37">zero hardcoded digests</text>
-    <text x="124" y="122" text-anchor="middle" font-size="11" fill="#1a7f37">5 mutate ## Solution</text>
+    <text x="124" y="122" text-anchor="middle" font-size="11" fill="#1a7f37">6 mutate ## Solution</text>
 
     <rect x="248" y="30" width="190" height="120" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
     <text x="343" y="58" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">8+8 c0594 goldens</text>

@@ -1,8 +1,9 @@
-// c0766 acceptance tests: verify all 19 promoted approval contract test files and 8 c0594 golden files
+// c0766 acceptance tests: verify all 20 promoted approval contract test files and 8 c0594 golden files
 // (plus their porttest twins) derive contract headings dynamically from trackerfmt/sealcore, mutate
-// ## Solution rather than ## Design/## Test plan where invalidation is tested, mask the 12-hex contract
-// digest in the 8 goldens, leave production 5-section hashing untouched, and pass when contractHeads is
-// switched to the 3-section f0704 layout inside a throwaway copy under t.TempDir().
+// ## Solution rather than ## Design/## Test plan where invalidation is tested (keeping c0369's
+// "contract.hash(" anchor in c0283/approve.spec.luau), mask the 12-hex contract digest in the 8 goldens,
+// leave production 5-section hashing untouched, and pass when contractHeads is switched to the 3-section
+// f0704 layout inside a throwaway copy under t.TempDir().
 package c0766_acceptance_test
 
 import (
@@ -161,6 +162,20 @@ func TestC0766AC2_SolutionEditsAndGoldenMasks(t *testing.T) {
 	}
 	if strings.Contains(c0283, "## Design\\n{design}") {
 		t.Errorf("c0283/approve.spec.luau still varies ## Design")
+	}
+	if !strings.Contains(c0283, "contract.hash(") {
+		t.Errorf("c0283/approve.spec.luau lost the \"contract.hash(\" anchor required by c0369/docs.spec.luau:142")
+	}
+
+	approveApply := readRel(t, root, "z-nile/tests/acceptance/f0465/approve-apply-rework.spec.luau")
+	if strings.Contains(approveApply, "Changed design.") || strings.Contains(approveApply, `"Original design.", "Changed design."`) {
+		t.Errorf("f0465/approve-apply-rework.spec.luau still mutates ## Design for stale-walkthrough invalidation")
+	}
+	if !strings.Contains(approveApply, "contract changed since the walkthrough") {
+		t.Errorf("f0465/approve-apply-rework.spec.luau lost its stale-walkthrough contract assertion")
+	}
+	if !regexp.MustCompile(`string\.gsub\(doc11,\s*"[^"]+",\s*"[^"]+"\)`).MatchString(approveApply) {
+		t.Errorf("f0465/approve-apply-rework.spec.luau must still mutate doc11 under ## Solution")
 	}
 
 	for _, rel := range []string{

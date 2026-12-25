@@ -46,19 +46,21 @@ ac3_suites() {
     tests/acceptance/c0523/parity-cmds.spec.luau \
     tests/acceptance/c0546/cli-parity.spec.luau \
     tests/acceptance/c0546/guesses-and-rounds.spec.luau \
+    tests/acceptance/f0465/approve-apply-rework.spec.luau \
     tests/acceptance/f0465/pre-code-ready.spec.luau \
     tests/acceptance/f0465/pre-code-work.spec.luau \
     tests/acceptance/f0465/rework-code.spec.luau \
     tests/acceptance/f0465/rework-design-idea.spec.luau \
     tests/acceptance/f0465/rework-guards.spec.luau \
+    tests/acceptance/c0369/docs.spec.luau \
     tests/acceptance/c0716/narrowed.spec.luau
 }
 
-check "AC1: all 19 promoted test files and port_cases_test twin derive contract headings dynamically via trackerfmt or sealcore with zero hardcoded 5-section lists or c0546 digests" \
+check "AC1: all 19 hash-building promoted test files and port_cases_test twin derive contract headings dynamically via trackerfmt or sealcore with zero hardcoded 5-section lists or c0546 digests" \
   gotest '^TestC0766AC1_DynamicContractHashing$'
-check "AC2: invalidation tests mutate ## Solution instead of ## Design or ## Test plan, and all 8+8 c0594/porttest goldens mask contract digests with byte-identical port_golden_test and port_cases_test twins" \
+check "AC2: all 6 invalidation tests mutate ## Solution instead of ## Design or ## Test plan, c0283/approve keeps contract.hash(, and all 8+8 c0594/porttest goldens mask contract digests with byte-identical port_golden_test and port_cases_test twins" \
   gotest '^TestC0766AC2_SolutionEditsAndGoldenMasks$'
-check "AC3: production 5-section hashing stays untouched and all affected Go/Luau suites plus c0716 twin checks pass on current main" \
+check "AC3: production 5-section hashing stays untouched and all affected Go/Luau suites plus c0369 and c0716 checks pass on current main" \
   ac3_suites
 check "AC4: simulating f0704's 3-section contractHeads cutover in a throwaway copy passes approval goldens and f0618 stale-pending-ref" \
   gotest '^TestC0766AC4_ThreeSectionCutoverSimulation$'
