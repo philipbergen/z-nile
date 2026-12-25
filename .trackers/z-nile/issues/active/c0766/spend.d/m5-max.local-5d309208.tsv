@@ -46,3 +46,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-25 06:30	1 spec	0	0	test			7.728	5.053		7.728	tokens,ai
 2026-12-25 06:32	12 specs	0	0	test			163.216	6.190		163.216	tokens,ai
 2026-12-25 06:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 06:41	affected	0	0	test			219.810	20.865		219.810	tokens,ai
+2026-12-25 06:46	affected	0	0	test			241.063	30.429		241.063	tokens,ai
+2026-12-25 06:46	R0477: update trace-001 commit sha for cli-parity fix	0	0	code-review							tokens,wall,cpu,ai
