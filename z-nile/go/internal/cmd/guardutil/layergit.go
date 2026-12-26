@@ -51,6 +51,7 @@ var (
 	firstHexRe       = regexp.MustCompile(`^([0-9a-fA-F]+)`)
 	postReviewRe     = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-[0-9]+\.md$`)
 	postTraceRe      = regexp.MustCompile(`^trace-[0-9]+\.md$`)
+	postLessonRe     = regexp.MustCompile(`^(?:[A-Za-z0-9_-]+/)?skills/[A-Za-z0-9-]+/lessons/[a-z0-9-]+\.md$`)
 	postIssueFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(?:(?:approval|provenance|guesses|decisions|rework|harvest)\.md|explainer\.html|(?:review|refute)-[0-9]+\.md)$`)
 	postIssueDocRe   = regexp.MustCompile(`/issues/(?:active/)?([fdc][0-9]{4})/([fdc][0-9]{4})\.md$`)
 	issueRevNameRe   = regexp.MustCompile(`^review-([0-9]+)\.md$`)
@@ -455,14 +456,14 @@ func IssueTitle(dir string, item store.Item) string {
 
 // IsPostFinishPath reports whether path is an allowed post-finish tracker file for raftID.
 func IsPostFinishPath(path, raftID string) bool {
-	if strings.Contains(path, "/spend.d/") {
+	if strings.Contains(path, "/spend.d/") || postLessonRe.MatchString(path) {
 		return true
 	}
 	raftPrefix := "/rafts/active/" + raftID + "/"
 	if idx := strings.Index(path, raftPrefix); idx >= 0 {
 		name := path[idx+len(raftPrefix):]
 		if !strings.Contains(name, "/") {
-			if name == "trace.md" || postTraceRe.MatchString(name) || name == "spend.md" || name == "staged.md" || name == raftID+".md" || name == handoff.FileName || postReviewRe.MatchString(name) {
+			if name == "trace.md" || postTraceRe.MatchString(name) || name == "spend.md" || name == "staged.md" || name == "harvest.md" || name == raftID+".md" || name == handoff.FileName || postReviewRe.MatchString(name) {
 				return true
 			}
 		}

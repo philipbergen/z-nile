@@ -1012,3 +1012,33 @@ func TestPreflightCacheSchemaAndSymlinkDir(t *testing.T) {
 		t.Fatalf("PreflightCacheTTL = %v, want 5m", guardutil.PreflightCacheTTL)
 	}
 }
+
+func TestIsPostFinishPathAllowsLateHarvestAndLessons(t *testing.T) {
+	t.Parallel()
+	accept := []string{
+		".trackers/z-nile/rafts/active/R0490/harvest.md",
+		"z-nile/skills/zz-execute/lessons/late-harvest-lesson.md",
+		"skills/zz-rules/lessons/wait-before-shortening-check.md",
+		".trackers/z-nile/rafts/active/R0490/trace-002.md",
+	}
+	for _, p := range accept {
+		if !guardutil.IsPostFinishPath(p, "R0490") {
+			t.Errorf("IsPostFinishPath(%q, R0490) = false, want true", p)
+		}
+	}
+	reject := []string{
+		".trackers/z-nile/rafts/active/R0999/harvest.md",
+		".claude/skills/zz-execute/lessons/late-harvest-lesson.md",
+		"z-nile/skills/zz-execute/SKILL.md",
+		"z-nile/skills/graduated.tsv",
+		"z-nile/skills/zz-execute/lessons/sub/foo.md",
+		"z-nile/skills/zz-execute/lessons/foo.txt",
+		"z-nile/skills/zz-execute/lessons/../foo.md",
+		"z-nile/go/internal/cmd/trace/trace.go",
+	}
+	for _, p := range reject {
+		if guardutil.IsPostFinishPath(p, "R0490") {
+			t.Errorf("IsPostFinishPath(%q, R0490) = true, want false", p)
+		}
+	}
+}

@@ -422,10 +422,10 @@ func metricsTenths(n float64) int64 {
 	return int64(math.Floor(n*10 + 0.5))
 }
 
-func (m *metricsRunner) printLessons() error {
+func (m *metricsRunner) printLessons() (lessons.Tree, error) {
 	tree, err := lessons.LoadTree(m.e.RepoRoot)
 	if err != nil {
-		return stateutil.EngineErr(err)
+		return lessons.Tree{}, stateutil.EngineErr(err)
 	}
 	all := make([]lessons.Lesson, 0, len(tree.Lessons))
 	for _, id := range guardutil.SortedKeys(tree.Lessons) {
@@ -441,12 +441,12 @@ func (m *metricsRunner) printLessons() error {
 	raftRounds := make([]lessons.RaftRounds, 0)
 	allRafts, err := m.tr.All(store.KindRaft)
 	if err != nil {
-		return stateutil.EngineErr(err)
+		return lessons.Tree{}, stateutil.EngineErr(err)
 	}
 	for _, raft := range allRafts {
 		n, rerr := m.raftDesignRounds(raft)
 		if rerr != nil {
-			return rerr
+			return lessons.Tree{}, rerr
 		}
 		if n > 0 {
 			var start *int
@@ -489,7 +489,7 @@ func (m *metricsRunner) printLessons() error {
 	fmt.Fprintln(m.e.Stdout, "| | rafts | design rounds | rounds/raft |\n|---|---|---|---|")
 	fmt.Fprintf(m.e.Stdout, "| before | %d | %d | %.1f |\n", before.Rafts, before.Rounds, before.Mean)
 	fmt.Fprintf(m.e.Stdout, "| after | %d | %d | %.1f |\n", after.Rafts, after.Rounds, after.Mean)
-	return nil
+	return tree, nil
 }
 
 func run(ctx context.Context, e guardutil.Env, args []string) error {
@@ -894,9 +894,12 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
-	if err := m.printLessons(); err != nil {
+	lessonTree, err := m.printLessons()
+	if err != nil {
 		return err
 	}
+
+	m.printEscapes(lessonTree, includeActive)
 
 	fmt.Fprintln(e.Stdout, "")
 	defects := make([]spendutil.Defect, 0)

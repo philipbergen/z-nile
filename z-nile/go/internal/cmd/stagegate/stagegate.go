@@ -242,10 +242,11 @@ func (g Gate) Prep() (string, error) {
 		return unnamed, nil
 	}
 	if g.harvestOn() {
-		if it, any := lessons.ItemAt(g.ID, filepath.Join(view, filepath.FromSlash(folder))); any {
-			if gaps := lessons.Uncovered([]lessons.Item{it}); len(gaps) > 0 {
-				return fmt.Sprintf("%s: a review finding is not harvested (zn lessons --uncovered %s): %s", g.ID, g.ID, strings.Join(gaps, "; ")), nil
-			}
+		itemDir := filepath.Join(view, filepath.FromSlash(folder))
+		if why := deliveryutil.PreparedIssueEscapeProblemAt(itemDir, g.ID); why != "" {
+			return why, nil
+		}
+		if it, any := lessons.ItemAt(g.ID, itemDir); any {
 			if gaps := lessons.Unattributed([]lessons.Item{it}); len(gaps) > 0 {
 				return fmt.Sprintf("%s: a harvest entry names no step (zn lessons --unattributed %s): %s", g.ID, g.ID, strings.Join(gaps, "; ")), nil
 			}

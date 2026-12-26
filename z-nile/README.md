@@ -24,6 +24,32 @@ z-nile takes a one-line idea to a merged, tested pull request. A person decides 
 
 z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. `artillery` is registered too, a game with its own home `artillery/` (c0549). z-nile belongs to no game.
 
+## Goals
+**z-nile's goals, in order. When two conflict, the earlier one wins.**
+
+1. **Every change is the intended change.** Every mistake is caught in review before it merges: in the idea, in the design and in the implementation. Nothing merges that needs rework, causes a regression or has a consequence nobody intended. *Target: no escape after a merge (no defect issue, no revert).*
+2. **Humans review ideas and designs; agents do the rest.** Once a design is approved, agents implement, verify and merge without a human. A human is asked again only for what the approved idea and design did not decide.
+3. **It costs as little as it can,** in tokens and in wall-clock time, without giving up goal 1 or 2.
+
+**Only the human shortens a check.** An agent never skips or shortens a check that a design or a skill requires. If its cost looks too high, the agent stops and asks, and that question is an escape (the check was designed too expensive).
+
+**An escape** is a mistake found at a later stage than the one that made it. The stages are idea, design, implementation, merge, and after the merge. Each of these is an escape:
+- a review finding against an earlier stage's work (a design review that finds a hole in the idea; a code review that finds a hole in the design);
+- a question to a human during implementation, verification or merge;
+- a question to a human during design that the idea could have settled. A question only the design work could surface is not one; the agent records which it is, with its reason;
+- rework: a stopped build, a redesign after approval, a defect issue, a reverted merge;
+- a design or spec made stale by a moved `main`, when work was lost (a build already started). Rebasing a design before its build starts is upkeep, not an escape.
+
+**Every escape leaves a lesson.** An escape means an earlier stage was underspecified or badly designed. Its harvest entry names the stage that should have caught it and a lesson (new, or a new source for an existing one), or `one-off: <reason>`. Lessons live in the lessons folder of that stage's skill, which is the system's memory and is read by every CLI. **Work with an escape that has no harvest entry cannot land**; the tracker refuses it, as it refuses an unharvested review finding today.
+
+**The stage's reviewer checks the judgement.** Every "not avoidable" verdict on a design question and every `one-off` is challenged by the adversarial reviewer of that stage as part of its review.
+
+**Measure.** Escapes after a merge: target zero. Escapes between earlier stages: counted per stage, each with its lesson, no numeric target; the count should fall. The 20% rework figure stays in the report as history.
+
+This is the order in which ## Intent below is read when two objectives conflict.
+
+The tracker sees an escape as a review finding whose Erred: or Upstream: step belongs to an earlier stage, a redesign after approval, a stop of a started raft, or an issue that reworks a merged one (zz-rules, Items); the entry names the stage whose work held the mistake (idea, design or implementation, the stage whose review should have caught it; verification and merge mistakes, final review included, are implementation, while merge and after the merge are where escapes are found); a recorded question is c0321's.
+
 ## Intent
 z-nile exists so that people spend their time on ideas and designs, and agents carry everything after that to merge. This section is the intent, set by the user (2026-11-07, c0264); what of it is built is labelled sub-section by sub-section in How it should work.
 - **People work at the idea and the design.** A person brings an idea. z-idea challenges it, keeps the person's words and every question and answer, writes the idea out clean, has it checked against what they said and confirms it with them. z-design turns the confirmed idea into a design with acceptance tests as code, reviewed back and forth, and a person approves it. Apart from resolving a block, and giving a rank when a person wants one, those are the only two stages that ask a person for anything.

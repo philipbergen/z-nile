@@ -173,6 +173,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		hotBranch:  branch,
 		hotBranchS: true,
 		preCodeOff: preCodeOff,
+		harvestOn:  deliveryutil.HarvestOn(ctx, env.RepoRoot, env.Environ),
 	}
 	for rid, rh := range sum.ReadyHolders {
 		r.holders[rid] = holder{who: rh.Who, when: rh.When, lands: rh.Lands, on: rh.On, optimistic: rh.Optimistic}

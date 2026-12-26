@@ -22,9 +22,9 @@ import (
 
 const plainFile = "100644"
 
-// CaptureKeys is what a capture may change in an issue's frontmatter: its title, what it depends on, its tributary, and what a defect
-// fixes.
-var CaptureKeys = map[string]bool{"title": true, "depends_on": true, "tributary": true, "fixes": true}
+// CaptureKeys is what a capture may change in an issue's frontmatter: its title, what it depends on, its tributary, what a defect
+// fixes, and what merged work it reworks.
+var CaptureKeys = map[string]bool{"title": true, "depends_on": true, "tributary": true, "fixes": true, "reworks": true}
 
 var (
 	frontBlockRe   = regexp.MustCompile(`^---\n((?s:.*?))\n---(?:\n|$)`)

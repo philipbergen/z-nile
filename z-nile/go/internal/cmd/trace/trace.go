@@ -118,6 +118,7 @@ var (
 	bulletNumRe     = regexp.MustCompile(`^\d+\.\s+(.+)$`)
 	acExplicitRe    = regexp.MustCompile(`^\*?\*?AC(\d+)\*?\*?\s*[:\-–—]?\s*(.*)$`)
 	approvalFileRe  = regexp.MustCompile(`/issues/(?:active/)?[fdc]\d{4}/(?:(?:approval|provenance|guesses|decisions|rework|harvest)\.md|explainer\.html|(?:review|refute)-\d+\.md)$`)
+	lessonFileRe    = regexp.MustCompile(`^(?:[A-Za-z0-9_-]+/)?skills/[A-Za-z0-9-]+/lessons/[a-z0-9-]+\.md$`)
 	reviewFileRe    = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-\d+\.md$`)
 	traceRevFileRe  = regexp.MustCompile(`^trace-\d+\.md$`)
 	finalRevFileRe  = regexp.MustCompile(`^final-(?:review|refute)-\d+\.md$`)
@@ -451,8 +452,12 @@ func DeriveClaims(issues []IssueDoc) ([]Claim, []string) {
 	return out, errs
 }
 
+func isLedgerFile(p, raftDir string) bool {
+	return p == raftDir+"/harvest.md" || lessonFileRe.MatchString(p)
+}
+
 func isTrackerFileOf(p, raftID, raftDir string, issues []IssueDoc) bool {
-	if strings.Contains(p, "/spend.d/") || approvalFileRe.MatchString(p) {
+	if strings.Contains(p, "/spend.d/") || approvalFileRe.MatchString(p) || isLedgerFile(p, raftDir) {
 		return true
 	}
 	prefix := raftDir + "/"
@@ -471,7 +476,7 @@ func isTrackerFileOf(p, raftID, raftDir string, issues []IssueDoc) bool {
 }
 
 func isAllowedAfterTrace(p, raftID, raftDir string) bool {
-	if strings.Contains(p, "/spend.d/") || approvalFileRe.MatchString(p) {
+	if strings.Contains(p, "/spend.d/") || approvalFileRe.MatchString(p) || isLedgerFile(p, raftDir) {
 		return true
 	}
 	prefix := raftDir + "/"

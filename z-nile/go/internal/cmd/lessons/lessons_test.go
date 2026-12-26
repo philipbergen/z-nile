@@ -203,3 +203,138 @@ func TestQuestionsEscapeHarvest(t *testing.T) {
 		}
 	}
 }
+
+func TestEscapeRulesAndHelpers(t *testing.T) {
+	t.Parallel()
+
+	// StageOfStep and ReviewStage mapping rules.
+	for _, tc := range []struct {
+		skill string
+		want  Stage
+	}{
+		{"z-idea", StageIdea},
+		{"z-ticket", StageIdea},
+		{"z-design", StageDesign},
+		{"z-raft", StageDesign},
+		{"zz-execute", StageImpl},
+		{"zz-test", StageImpl},
+		{"none", ""},
+		{"", ""},
+	} {
+		if got := StageOfStep(tc.skill); got != tc.want {
+			t.Errorf("StageOfStep(%q) = %q, want %q", tc.skill, got, tc.want)
+		}
+	}
+	if got := ReviewStage("design-review-001"); got != StageDesign {
+		t.Errorf("ReviewStage(design-review-001) = %q, want design", got)
+	}
+	if got := ReviewStage("final-review-001"); got != StageImpl {
+		t.Errorf("ReviewStage(final-review-001) = %q, want implementation", got)
+	}
+
+	// ParseHarvest rejects upkeep on stop/rework/finding/note and duplicate escapes.
+	bad := strings.Join([]string{
+		"- escape redesign 2 (erred z-design): upkeep: pre-build rebase",
+		"- escape redesign 2 (erred z-design): one-off: dup",
+		"- escape redesign 3 (erred z-design): upkeep: ",
+		"- escape stop 1 (erred zz-execute): upkeep: illegal on stop",
+		"- escape rework 1 (erred zz-execute): upkeep: illegal on rework",
+		"- design-review-001 F1 (erred z-design): upkeep: illegal on finding",
+		"- note some note (erred z-design): upkeep: z-design/escape-rule",
+		"- note another note (erred z-design): upkeep: pre-build rebase",
+		"- note fixed upkeep: check (erred zz-execute): zz-execute/some-lesson",
+		"- escape bogus 1 (erred z-design): one-off: bad kind",
+		"- escape stop 0 (erred zz-execute): one-off: zero",
+	}, "\n") + "\n"
+	entries, probs := ParseHarvest("c0010", bad)
+	if len(entries) != 2 || entries[0].Upkeep != "pre-build rebase" || !entries[1].HasNote || entries[1].Note != "fixed upkeep: check" {
+		t.Fatalf("entries = %+v, want 1 upkeep redesign entry and 1 valid note mentioning upkeep:", entries)
+	}
+	joined := strings.Join(probs, "\n")
+	for _, want := range []string{
+		"a second entry for the same escape",
+		"an upkeep entry needs a reason",
+		"escape stop 1: upkeep: is allowed only on escape redesign entries",
+		"escape rework 1: upkeep: is allowed only on escape redesign entries",
+		"design-review-001 F1: upkeep: is allowed only on escape redesign entries",
+		"note some note: upkeep: is allowed only on escape redesign entries",
+		"note another note: upkeep: is allowed only on escape redesign entries",
+		"unknown escape kind bogus",
+		"escape number must be a positive integer",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("expected problem containing %q, got:\n%s", want, joined)
+		}
+	}
+
+	// ItemAt reads unparseable approval.md and invalid stops: as errors even with no harvest/review.
+	dir := t.TempDir()
+	writeLessonFile(t, filepath.Join(dir, "approval.md"), "not-a-valid-tsv\n")
+	writeLessonFile(t, filepath.Join(dir, "R0099.md"), "---\nid: R0099\nstops: abc\n---\n")
+	it, any := ItemAt("R0099", dir)
+	if !any || it.ApprovalErr == "" || it.StopsErr == "" {
+		t.Fatalf("ItemAt expected errors and any=true, got any=%v ApprovalErr=%q StopsErr=%q", any, it.ApprovalErr, it.StopsErr)
+	}
+
+	// EscapeCounts keeps implementation x implementation, excludes upkeep, counts unharvested findings.
+	items := []Item{
+		{
+			ID:               "c0050",
+			State:            "done",
+			ChangedApprovals: []int{2},
+			RedesignFound:    map[int]string{2: "design"},
+			HasHarvest:       true,
+			Harvest:          "- escape redesign 2 (erred z-design): upkeep: rebase\n",
+		},
+		{
+			ID:         "R0050",
+			State:      "done",
+			Stops:      1,
+			HasHarvest: true,
+			Harvest:    "- escape stop 1 (erred zz-execute): one-off: stopped\n",
+		},
+		{
+			ID:      "c0051",
+			State:   "done",
+			Reviews: map[string]string{"design-review-001": "### F1 [low] old unharvested\n"},
+		},
+	}
+	cells := EscapeCounts(items)
+	got := make(map[string]int, len(cells))
+	for _, c := range cells {
+		got[c.Made+"->"+c.Found] = c.Count
+	}
+	if got["implementation->implementation"] != 1 {
+		t.Errorf("implementation->implementation = %d, want 1", got["implementation->implementation"])
+	}
+	if got["design->design"] != 0 {
+		t.Errorf("design->design = %d, want 0 (upkeep excluded)", got["design->design"])
+	}
+	if got["not harvested->design"] != 1 {
+		t.Errorf("not harvested->design = %d, want 1", got["not harvested->design"])
+	}
+
+	// Load includes backlog issues whose only escape fact is a stale 1-row approval.md (PendingRedesign == 2).
+	loadDir := t.TempDir()
+	writeLessonFile(t, filepath.Join(loadDir, "z-nile/projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeLessonFile(t, filepath.Join(loadDir, ".trackers/z-nile/issues/c0060/c0060.md"),
+		"---\nid: c0060\ntype: chore\ntitle: Stale\nslug: stale\ndesign: ready\n---\n# c0060\n\n## Problem\nchanged\n\n## Solution\ns\n\n## Design\nd\n\n## Acceptance criteria\n- AC1: ok\n\n## Test plan\nMutants: mutants.md\n")
+	writeLessonFile(t, filepath.Join(loadDir, ".trackers/z-nile/issues/c0060/approval.md"),
+		"# approval\nwhen\twho\thash\tparts\n2026-12-01T00:00:00Z\tOwner\t"+strings.Repeat("a", 64)+"\tdesign="+strings.Repeat("1", 64)+"\n")
+	loaded, lerr := Load(loadDir)
+	if lerr != nil {
+		t.Fatalf("Load failed: %v", lerr)
+	}
+	foundC60 := false
+	for _, item := range loaded.Items {
+		if item.ID == "c0060" {
+			foundC60 = true
+			if item.PendingRedesign != 2 {
+				t.Errorf("c0060.PendingRedesign = %d, want 2", item.PendingRedesign)
+			}
+		}
+	}
+	if !foundC60 {
+		t.Fatalf("Load omitted backlog item c0060 with stale 1-row approval.md")
+	}
+}
