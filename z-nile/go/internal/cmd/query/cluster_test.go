@@ -186,3 +186,29 @@ func TestOpenTributarySiblings(t *testing.T) {
 		t.Fatalf("expected fold into lowest-ID R0010, got %+v", plan.Proposals)
 	}
 }
+
+func TestClosureOfAndPlanCoupledRaftsScoped(t *testing.T) {
+	t.Parallel()
+	issues := []query.ClusterIssue{
+		{ID: "f0010", Root: ".trackers/z-nile", Project: "z-nile", Type: "feature", Status: "prepared", DesignReady: true, Tributary: "pipeline", Touched: []string{"a.go"}},
+		{ID: "f0020", Root: ".trackers/z-nile", Project: "z-nile", Type: "feature", Status: "prepared", DesignReady: true, Deps: []string{"f0010"}, Tributary: "pipeline", Touched: []string{"a.go"}},
+		{ID: "f0030", Root: ".trackers/z-nile", Project: "z-nile", Type: "feature", Status: "prepared", DesignReady: true, Raft: "R0010", Tributary: "pipeline", Touched: []string{"a.go"}},
+	}
+	rafts := []query.ClusterRaft{
+		{ID: "R0010", Root: ".trackers/z-nile", Type: "feature", Status: "prepared", Members: []string{"f0030"}},
+	}
+	cl := query.ClosureOf(issues, rafts, "f0020")
+	if !cl["f0010"] || !cl["f0020"] || cl["f0030"] {
+		t.Fatalf("ClosureOf(f0020) = %v, want {f0010, f0020}", cl)
+	}
+	plan := query.PlanCoupledRaftsScoped(issues, rafts, cl)
+	if len(plan.Proposals) != 1 || plan.Proposals[0].Action != "new-raft" || !slices.Equal(plan.Proposals[0].Members, []string{"f0010", "f0020"}) {
+		t.Fatalf("PlanCoupledRaftsScoped = %+v, want new-raft [f0010 f0020]", plan.Proposals)
+	}
+	if rcl := query.ClosureOf(issues, rafts, "R0010"); !rcl["f0030"] || len(rcl) != 1 {
+		t.Fatalf("ClosureOf(R0010) = %v, want {f0030}", rcl)
+	}
+	if miss := query.ClosureOf(issues, rafts, "f9999"); miss != nil {
+		t.Fatalf("ClosureOf(f9999) = %v, want nil", miss)
+	}
+}

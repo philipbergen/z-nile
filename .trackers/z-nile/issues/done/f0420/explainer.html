@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="9507062013558b6e26c0249e83c00f4b0e8b0720a2236c69df9e59062a026beb">
+<meta name="zn-contract" content="50b95798f729648c271dbd0c8745d1d9fc78e9426e0f966ea95ee25e2d66dd01">
 <title>f0420: Named raft works until landed</title>
 <style>
   :root {
@@ -135,6 +135,16 @@
     </ul>
     <ul class="cons">
       <li>Supersedes the older Nov 20 hard-refusal wording in step 5.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 4 (Build guess G6): Minimal fixture fix in acceptance/delta_test.go:174</h3>
+    <ul class="pros">
+      <li>Updates the synthetic <code>z-nile/templates/raft/check.sh</code> in <code>newFixture</code> from <code>echo ok</code> to <code>check "RC0: ok" true</code> so it matches the real repo template required by <code>CheckSingleReady</code> without weakening production readiness validation.</li>
+      <li>Audited <code>pass</code> across <code>review-005</code> and <code>final-review-002</code>; all AC1–AC11 assertions, <code>check.sh</code>, and <code>Overrides: none</code> remain intact.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one build guess (<code>G6</code>) requiring post-code re-approval of <code>f0420</code> before landing <code>R0499</code>.</li>
     </ul>
   </div>
 </section>

@@ -12,3 +12,14 @@
 - design-review-002 F2 (erred z-design): one-off: `explainer.html` carried `origin/main`'s contract hash instead of the staged folder's; recomputed and verified exit 0 on an isolated copy of the staged folder
 - design-review-002 F3 (erred z-design): one-off: `workers_live_test.go` port weakened AC42 and omitted AC45's default-folder refusal; restored all three AC42 clauses, added AC45 refusal under `ZN_BOUNDED_DEADLINE`, and updated stale refs in `f0420.md`
 - design-review-002 F4 (erred z-design): one-off: `check.sh` called `ensure_zn` inside `ac.sh`'s command-substitution subshell; moved single `ensure_bins` build to top level guarded by `AC_LIST`
+- review-001 F1 (erred zz-execute, upstream z-design): one-off: `trackerindex.QueryWorkSummary` seeded `DoneDeps` only from `rh.On`, missing landed secondary bases under `CollectHot`
+- review-001 F2 (erred zz-execute, upstream z-design): one-off: `workrun.go` omitted `doctor.Checking`/`doctor.OutsideCache` on named CLIs and kept a looser `os.TempDir()` check for path CLIs
+- review-001 F3 (erred zz-execute): one-off: `workrun.go` set `ZN_WORKER` after `newWorker` copied `env` and omitted `--can`/`--account` on `register --mode run`
+- review-001 F4 (erred zz-execute): one-off: `workrun.go` dropped `--on` flags on mechanical `ready` and used 1s polling instead of shared `waitSlice` / `end` exit
+- review-001 F5 (erred zz-execute): one-off: `workwait.go` passed `--since 0` unconditionally and busy-spun on `refused: "gone"`/`"unknown"` without exiting 1
+- review-001 F6 (erred zz-execute, upstream z-design): one-off: `workrelease.go` could adopt another worker's claim ID when `ZN_WORKER` was unset and swallowed daemon refusals
+- review-001 F7 (erred zz-execute): one-off: `work` subcommands used per-command deny lists instead of an allow-list helper, silently ignoring newly added flags
+- review-001 F8 (erred zz-test, upstream zz-execute): one-off: new files lacked dedicated unit tests covering `[workers]`, `HostName`, `DoneDeps`, and `work release`/`wait`/`run` error paths
+- review-001 F9 (erred none): one-off: duplicated cluster-scope filtering in `workpick.go` and unused `lintReadySnapshotAt` wrapper in `ready.go`
+- review-002 F1 (erred zz-execute): one-off: `workrun.go` left `w.live.gone` false when `register --mode run` failed and lacked an end-to-end fake-`znlive` `runLoop` test
+- review-002 F2 (erred zz-test, upstream zz-execute): one-off: deferred unit tests for 3-base `ready` ephemeral merge check and partial-landing `BuildBase` were not actually covered by AC2–AC4

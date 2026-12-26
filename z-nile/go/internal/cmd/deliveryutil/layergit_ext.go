@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -146,27 +147,23 @@ func OldShapeRefusal(ctx context.Context, env guardutil.Env, raft store.Item) st
 	return ""
 }
 
-// BuildBase builds and pushes <R>/base for a raft readied --on <D>, returning its SHA or "".
+// BuildBase builds and pushes <R>/base for a raft readied --on one or more bases, returning its SHA or "".
 func BuildBase(ctx context.Context, env guardutil.Env, tracker *store.Tracker, raft store.Item) (string, error) {
 	e := env.Normalized()
 	rec := guardutil.ReadyRecordOf(ctx, e.RepoRoot, e.Environ, raft.ID)
-	if rec.On == "" {
+	ons := append([]string(nil), rec.Ons...)
+	if len(ons) == 0 && rec.On != "" {
+		ons = []string{rec.On}
+	}
+	if len(ons) == 0 {
 		return "", nil
 	}
+	sort.Strings(ons)
 	_, prBase, err := guardutil.RaftBase(ctx, e.RepoRoot, e.Environ, tracker, raft.ID)
 	if err != nil {
 		return "", stateutil.CLIFail(err.Error())
 	}
 	name := raft.ID + "/base"
-	layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, rec.On)
-	if len(layers) == 0 {
-		return "", nil
-	}
-	top := layers[len(layers)-1]
-	tip, okTip := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, top)
-	if !okTip || tip == "" {
-		return "", stateutil.CLIFailf("%s has no tip", top.Name)
-	}
 	have, okHave := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/"+name)
 	if !okHave {
 		have, okHave = guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, name)
@@ -174,9 +171,82 @@ func BuildBase(ctx context.Context, env guardutil.Env, tracker *store.Tracker, r
 	if okHave && prBase != name {
 		return "", nil
 	}
+	mainRef := "main"
+	if _, ok := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main"); ok {
+		mainRef = "origin/main"
+	}
+	unlanded := make([]string, 0, len(ons))
+	anyLanded := false
+	for _, onID := range ons {
+		done := false
+		for _, root := range tracker.Roots() {
+			doc := fmt.Sprintf("%s/%s.md", store.DirFor(store.KindRaft, store.StateDone, onID, root), onID)
+			if _, _, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "cat-file", "-e", mainRef+":"+doc); cerr == nil && code == 0 {
+				done = true
+				break
+			}
+		}
+		if done {
+			anyLanded = true
+		} else {
+			unlanded = append(unlanded, onID)
+		}
+	}
+	if len(unlanded) == 0 {
+		return "", nil
+	}
+	tipByID := make(map[string]string, len(unlanded)+1)
+	for _, onID := range unlanded {
+		layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, onID)
+		if len(layers) == 0 {
+			return "", nil
+		}
+		top := layers[len(layers)-1]
+		tip, okTip := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, top)
+		if !okTip || tip == "" {
+			return "", stateutil.CLIFailf("%s has no tip", top.Name)
+		}
+		tipByID[onID] = tip
+	}
+	mainSHA := ""
+	if anyLanded {
+		var merr error
+		mainSHA, merr = guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
+		if merr != nil {
+			return "", stateutil.CLIFail(merr.Error())
+		}
+	}
+	tipKeys := append([]string(nil), unlanded...)
+	if anyLanded {
+		tipKeys = append(tipKeys, "main")
+	}
+	sort.Strings(tipKeys)
+	entries := make([]string, 0, len(tipKeys))
+	for _, k := range tipKeys {
+		if k == "main" {
+			entries = append(entries, "main="+mainSHA)
+		} else {
+			entries = append(entries, k+"="+tipByID[k])
+		}
+	}
+	baseTipsLine := "Base-Tips: " + strings.Join(entries, " ")
 	if okHave {
-		if parent, okP := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, have+"^"); okP && parent == tip {
-			return have, nil
+		bodyOut, _, bCode, bErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "log", "-1", "--format=%B", have)
+		if bErr == nil && bCode == 0 {
+			hasTrailer := false
+			for _, line := range strings.Split(bodyOut, "\n") {
+				if strings.HasPrefix(line, "Base-Tips: ") {
+					hasTrailer = true
+					if strings.TrimSpace(line) == baseTipsLine {
+						return have, nil
+					}
+				}
+			}
+			if !hasTrailer && len(unlanded) == 1 && !anyLanded {
+				if parent, okP := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, have+"^"); okP && parent == tipByID[unlanded[0]] {
+					return have, nil
+				}
+			}
 		}
 	}
 	members, err := OrderedMembers(e.RepoRoot, tracker, raft)
@@ -186,10 +256,6 @@ func BuildBase(ctx context.Context, env guardutil.Env, tracker *store.Tracker, r
 	items := make([]store.Item, 0, 1+len(members))
 	items = append(items, raft)
 	items = append(items, members...)
-	mainRef := "main"
-	if _, ok := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main"); ok {
-		mainRef = "origin/main"
-	}
 	branchOut, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "branch", "--show-current")
 	branch := strings.TrimSpace(branchOut)
 	back := branch
@@ -197,8 +263,16 @@ func BuildBase(ctx context.Context, env guardutil.Env, tracker *store.Tracker, r
 		headOut, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD")
 		back = strings.TrimSpace(headOut)
 	}
-	if _, stderr, code, rerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "switch", "--quiet", "--detach", tip); rerr != nil || code != 0 {
-		return "", stateutil.CLIFailf("git switch --detach %s: %s", tip, strings.TrimSpace(stderr))
+	startID := unlanded[0]
+	startTip := tipByID[unlanded[0]]
+	mergeIDs := unlanded[1:]
+	if anyLanded {
+		startID = "main"
+		startTip = mainSHA
+		mergeIDs = unlanded
+	}
+	if _, stderr, code, rerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "switch", "--quiet", "--detach", startTip); rerr != nil || code != 0 {
+		return "", stateutil.CLIFailf("git switch --detach %s: %s", startTip, strings.TrimSpace(stderr))
 	}
 	restore := func() {
 		if branch != "" {
@@ -206,6 +280,17 @@ func BuildBase(ctx context.Context, env guardutil.Env, tracker *store.Tracker, r
 		} else {
 			_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "switch", "--quiet", "--detach", back)
 		}
+	}
+	mergedDesc := startID
+	for _, mID := range mergeIDs {
+		mTip := tipByID[mID]
+		if stdout, stderr, mc, merr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge", "--no-ff", "--no-edit", mTip); merr != nil || mc != 0 {
+			_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge", "--abort")
+			restore()
+			detail := strings.TrimSpace(stderr + "\n" + stdout)
+			return "", stateutil.CLIFailf("conflicting base rafts %s and %s while building %s: %s", mergedDesc, mID, name, detail)
+		}
+		mergedDesc += " " + mID
 	}
 	for _, item := range items {
 		for _, st := range []store.State{store.StateBacklog, store.StateActive, store.StateDone} {
@@ -222,7 +307,8 @@ func BuildBase(ctx context.Context, env guardutil.Env, tracker *store.Tracker, r
 			return "", stateutil.CLIFailf("git checkout %s -- %s: %s", mainRef, item.Dir, strings.TrimSpace(stderr))
 		}
 	}
-	if _, stderr, cc, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "--allow-empty", "-m", guardutil.BaseSubject(raft.ID, rec.On)); cerr != nil || cc != 0 {
+	msg := guardutil.BaseSubject(raft.ID, strings.Join(unlanded, " ")) + "\n\n" + baseTipsLine
+	if _, stderr, cc, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "--allow-empty", "-m", msg); cerr != nil || cc != 0 {
 		restore()
 		return "", stateutil.CLIFailf("git commit base: %s", strings.TrimSpace(stderr))
 	}

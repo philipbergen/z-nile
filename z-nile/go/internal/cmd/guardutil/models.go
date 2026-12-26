@@ -95,10 +95,17 @@ type Settings struct {
 	FallbacksSet bool
 }
 
+// WorkersConfig holds the merged [workers] settings from .models.toml.
+type WorkersConfig struct {
+	GateSlots     int
+	RemoteSeconds int
+}
+
 // ModelsLayer holds one parsed .models.toml file's tables.
 type ModelsLayer struct {
 	Path          string
 	Settings      map[string]any
+	Workers       map[string]int
 	Roles         map[string]map[string]any
 	Fallbacks     map[string]map[string]any
 	Rounds        map[string]int
@@ -228,6 +235,7 @@ var (
 		"fallback":   true,
 		"dispatch":   true,
 		"rounds":     true,
+		"workers":    true,
 	}
 )
 
@@ -931,6 +939,26 @@ func Parse(text, path string) (ModelsLayer, error) {
 					return ModelsLayer{}, fmt.Errorf("%s: dispatch.%s is not a setting (auto_merge, stall_seconds, tool_seconds, fallthrough, fallbacks)", path, k)
 				}
 			}
+		case "workers":
+			tbl, ok := value.(map[string]any)
+			if !ok {
+				return ModelsLayer{}, fmt.Errorf("%s: [workers] is a table", path)
+			}
+			workers := make(map[string]int, len(tbl))
+			for _, k := range SortedKeys(tbl) {
+				v := tbl[k]
+				switch k {
+				case "gate_slots", "remote_seconds":
+					n, ok := countVal(v)
+					if !ok {
+						return ModelsLayer{}, fmt.Errorf("%s: workers.%s is a whole number, at least 1", path, k)
+					}
+					workers[k] = n
+				default:
+					return ModelsLayer{}, fmt.Errorf("%s: workers.%s is not a setting (gate_slots, remote_seconds)", path, k)
+				}
+			}
+			layer.Workers = workers
 		case "rounds":
 			leaves, err := parseRoundsTable(value, path)
 			if err != nil {
@@ -1611,6 +1639,20 @@ func mergeNew(layers []ModelsLayer) (ModelsConfig, error) {
 		}
 	}
 	return cfg, nil
+}
+
+// WorkersOf returns merged [workers] settings across layers with defaults (GateSlots: 3, RemoteSeconds: 60).
+func WorkersOf(layers []ModelsLayer) WorkersConfig {
+	cfg := WorkersConfig{GateSlots: 3, RemoteSeconds: 60}
+	for _, l := range layers {
+		if n, ok := l.Workers["gate_slots"]; ok && n >= 1 {
+			cfg.GateSlots = n
+		}
+		if n, ok := l.Workers["remote_seconds"]; ok && n >= 1 {
+			cfg.RemoteSeconds = n
+		}
+	}
+	return cfg
 }
 
 // Config merges and validates a .models.toml walk, returning a ModelsConfig (legacy or new-shape).

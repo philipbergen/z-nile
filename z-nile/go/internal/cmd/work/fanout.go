@@ -244,8 +244,8 @@ func HasUnapprovedUpstream(in Input, raftID string) (bool, string) {
 	if r == nil {
 		return true, raftID + " not found"
 	}
-	if r.On != "" && !r.OnLanded {
-		return true, "built on unlanded raft " + r.On
+	if unlanded := unlandedOns(*r); len(unlanded) > 0 {
+		return true, "built on unlanded raft " + strings.Join(unlanded, ", ")
 	}
 	for _, uid := range board.DepClosure(depUnitsOf(&in), raftID) {
 		if uid == raftID {

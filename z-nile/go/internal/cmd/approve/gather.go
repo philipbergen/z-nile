@@ -724,6 +724,22 @@ func (g *gatherer) addOriginActiveTickets(list []ticket, scope, root string) ([]
 	return list, nil
 }
 
+// readyWaits returns every unique non-empty base raft ID recorded on rec, excluding self.
+func readyWaits(rec guardutil.ReadyRecord, self string) []string {
+	src := rec.Ons
+	if len(src) == 0 && rec.On != "" {
+		src = []string{rec.On}
+	}
+	var out []string
+	for _, b := range src {
+		if b == "" || b == self || slices.Contains(out, b) {
+			continue
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
 // gather reads what waits in scope; root is the project an empty scope means, "" for every project.
 func (g *gatherer) gather(scope, root string) (*gathered, error) {
 	list, err := universe(g.env.RepoRoot, g.tracker)
@@ -735,9 +751,11 @@ func (g *gatherer) gather(scope, root string) (*gathered, error) {
 	}
 	readyRecs := guardutil.ReadyRecordsAll(g.ctx, g.env.RepoRoot, g.env.Environ)
 	for i := range list {
-		if rec, ok := readyRecs[list[i].unit]; ok && rec.On != "" && rec.On != list[i].unit {
-			if !slices.Contains(list[i].deps, rec.On) {
-				list[i].deps = append(list[i].deps, rec.On)
+		if rec, ok := readyRecs[list[i].unit]; ok {
+			for _, base := range readyWaits(rec, list[i].unit) {
+				if !slices.Contains(list[i].deps, base) {
+					list[i].deps = append(list[i].deps, base)
+				}
 			}
 		}
 	}

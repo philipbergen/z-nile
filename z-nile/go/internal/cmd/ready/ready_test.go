@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gitx"
@@ -467,6 +468,123 @@ func TestReadyReissueSkipsCheckPathsLint(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(mainDir, ".trackers/z-nile/rafts/active/R0010/prompt.md")); err != nil {
 		t.Fatalf("expected prompt.md regenerated on reissue: %v", err)
 	}
+}
+
+func TestClaimTrailersFullMultiBaseAndHost(t *testing.T) {
+	t.Parallel()
+	got := claimTrailersFull(false, []string{"R0030", "R0010", "R0020", "R0010"}, false, false, "mac-1")
+	want := "\n\nLands: approved\nOn: R0010 R0020 R0030\nHost: mac-1"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	disp := claimTrailersFull(true, []string{"R0010"}, false, false, "mac-1")
+	if disp != "\n\nHost: mac-1" {
+		t.Fatalf("dispatched got %q, want %q", disp, "\n\nHost: mac-1")
+	}
+}
+
+func TestReadyThreeBasesCleanAndConflict(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	makeRepo := func(t *testing.T, conflictC bool) (mainDir string, env []string, tracker *store.Tracker, raft store.Item, members []store.Item) {
+		t.Helper()
+		root := t.TempDir()
+		origin := filepath.Join(root, "origin.git")
+		mainDir = filepath.Join(root, "main")
+		env = []string{
+			"PATH=/usr/bin:/bin",
+			"GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid",
+			"GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.invalid",
+		}
+		mustGit := func(dir string, args ...string) {
+			t.Helper()
+			if _, stderr, code, err := cli.GitRun(ctx, dir, env, args...); err != nil || code != 0 {
+				t.Fatalf("git %v failed (%d %v): %s", args, code, err, stderr)
+			}
+		}
+		write := func(rel, body string) {
+			t.Helper()
+			full := filepath.Join(mainDir, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		mustGit(root, "init", "--bare", "-b", "main", origin)
+		mustGit(root, "clone", origin, mainDir)
+		mustGit(mainDir, "checkout", "-b", "main")
+		write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+		for _, spec := range []struct{ r, i string }{{"R0010", "f0010"}, {"R0020", "f0020"}, {"R0030", "f0030"}} {
+			write(".trackers/z-nile/rafts/active/"+spec.r+"/"+spec.r+".md", "---\nid: "+spec.r+"\ntype: feature\ntitle: "+spec.r+"\nslug: "+spec.r+"\nissues: ["+spec.i+"]\ndesign: ready\ncreated: 2026-12-25\nstatus: active-a-b-c\n---\n# "+spec.r+"\n\n## Order & dependencies\n"+spec.i+"\n")
+			write(".trackers/z-nile/issues/active/"+spec.i+"/"+spec.i+".md", "---\nid: "+spec.i+"\ntype: feature\ntitle: "+spec.i+"\nslug: "+spec.i+"\nraft: "+spec.r+"\ndepends_on: []\ndesign: ready\ncreated: 2026-12-25\nstatus: active-a-b-c\n---\n# "+spec.i+"\n")
+		}
+		write(".trackers/z-nile/rafts/R0040/R0040.md", "---\nid: R0040\ntype: feature\ntitle: Top\nslug: top\nissues: [f0040]\ndesign: ready\ncreated: 2026-12-25\nstatus: prepared-a-b-c\n---\n# R0040\n\n## Order & dependencies\nf0040\n")
+		write(".trackers/z-nile/issues/f0040/f0040.md", "---\nid: f0040\ntype: feature\ntitle: Top\nslug: top\nraft: R0040\ndepends_on: [f0010, f0020, f0030]\ndesign: ready\ncreated: 2026-12-25\nstatus: prepared-a-b-c\n---\n# f0040\n")
+		mustGit(mainDir, "config", "user.name", "T")
+		mustGit(mainDir, "config", "user.email", "t@example.invalid")
+		mustGit(mainDir, "add", "-A")
+		mustGit(mainDir, "commit", "-m", "seed")
+		mustGit(mainDir, "push", "-u", "origin", "main")
+
+		makeBase := func(r, i, file, content string) {
+			wt := filepath.Join(root, "wt-"+r)
+			mustGit(mainDir, "worktree", "add", "-b", r+"/1/"+i, wt, "origin/main")
+			if err := os.WriteFile(filepath.Join(wt, file), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			mustGit(wt, "add", file)
+			mustGit(wt, "commit", "-m", i+": "+i)
+			mustGit(wt, "push", "-u", "origin", r+"/1/"+i)
+		}
+		makeBase("R0010", "f0010", "a.txt", "from A\n")
+		makeBase("R0020", "f0020", "b.txt", "from B\n")
+		if conflictC {
+			makeBase("R0030", "f0030", "a.txt", "conflict from C\n")
+		} else {
+			makeBase("R0030", "f0030", "c.txt", "from C\n")
+		}
+		tracker, err := store.OpenTracker(mainDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rItem, err := tracker.Get("R0040")
+		if err != nil {
+			t.Fatal(err)
+		}
+		mem, err := tracker.Members("R0040")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mainDir, env, tracker, *rItem, mem
+	}
+
+	t.Run("clean_three_bases", func(t *testing.T) {
+		t.Parallel()
+		mainDir, env, tracker, raft, mem := makeRepo(t, false)
+		ids, tips, err := readyOnMembersMulti(ctx, guardutil.Env{RepoRoot: mainDir, Environ: env}, tracker, raft, mem, []string{"R0010", "R0020", "R0030"})
+		if err != nil {
+			t.Fatalf("expected clean 3-base check to pass, got %v", err)
+		}
+		if len(ids) != 3 || len(tips) != 3 {
+			t.Fatalf("expected 3 ids and 3 tips, got %v %v", ids, tips)
+		}
+	})
+
+	t.Run("conflict_with_third_base_names_all_three", func(t *testing.T) {
+		t.Parallel()
+		mainDir, env, tracker, raft, mem := makeRepo(t, true)
+		_, _, err := readyOnMembersMulti(ctx, guardutil.Env{RepoRoot: mainDir, Environ: env}, tracker, raft, mem, []string{"R0010", "R0020", "R0030"})
+		if err == nil {
+			t.Fatalf("expected conflict with third base R0030 to fail")
+		}
+		for _, want := range []string{"R0010", "R0020", "R0030"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("expected error naming %s, got %v", want, err)
+			}
+		}
+	})
 }
 
 func TestCheckReadyTributary(t *testing.T) {

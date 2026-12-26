@@ -81,6 +81,18 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 	if len(pos) > 0 {
 		return cliFail("usage: raft-plan [--apply]")
 	}
+	for k := range flagOpts {
+		if k != "--apply" && k != "--closure" {
+			return cliFail("usage: raft-plan [--apply]")
+		}
+	}
+	closureID := ""
+	if vals, hasClosure := flagOpts["--closure"]; hasClosure {
+		if len(vals) != 1 || strings.TrimSpace(vals[0]) == "" {
+			return cliFail("usage: raft-plan [--apply] (missing id for --closure)")
+		}
+		closureID = strings.TrimSpace(vals[0])
+	}
 	apply := len(flagOpts["--apply"]) > 0
 	if apply {
 		if err := cli.RefuseInMainCheckout(ctx, opts.Dir, opts.Env, "raft-plan --apply", "", ""); err != nil {
@@ -183,12 +195,26 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 		})
 	}
 
+	var closureIDs map[string]bool
+	if closureID != "" {
+		closureIDs = ClosureOf(clusterIssues, clusterRafts, closureID)
+		if len(closureIDs) == 0 {
+			return cliFail(fmt.Sprintf("raft-plan: unknown issue or raft id %s", closureID))
+		}
+		preparedRaftless = 0
+		for _, ci := range clusterIssues {
+			if closureIDs[ci.ID] && ci.Status == "prepared" && ci.DesignReady && ci.Raft == "" {
+				preparedRaftless++
+			}
+		}
+	}
+
 	if preparedRaftless == 0 {
 		fmt.Fprintln(opts.Stdout, "raft-plan: nothing to raft (no prepared issue without a raft)")
 		return nil
 	}
 
-	plan := PlanCoupledRafts(clusterIssues, clusterRafts)
+	plan := PlanCoupledRaftsScoped(clusterIssues, clusterRafts, closureIDs)
 	for _, p := range plan.Proposals {
 		fmt.Fprintln(opts.Stdout, FormatProposal(p))
 	}
