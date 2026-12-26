@@ -39,3 +39,11 @@
 - Pros: Catches emptied and partially emptied code commits even on rebases with auto-settled spend.md or provenance.md conflicts; spend.md needs no relaxation because Rule R2 already excludes it.
 - Cons: Imports stateutil.IsRecordPath into layercommits.go.
 - Ref: none
+
+## D6 | implementation | 2026-12-25 | Adapt AC4 refusal string for c0734
+- Trigger: guess
+- Choice: Update acceptance/restack_test.go line 728-729 to match 'zn restack R0010' instead of './zn restack R0010'
+- Alternatives: Revert c0734 in finish.go; leave AC4 failing and escalate
+- Pros: Minimal 1-line fixture adaptation to landed commit 53bbc03a6d without changing the AC4 invariant or finish.go
+- Cons: Modifies an existing regular file under acceptance/, which the final reviewer must audit with an Acceptance audit line
+- Ref: G1

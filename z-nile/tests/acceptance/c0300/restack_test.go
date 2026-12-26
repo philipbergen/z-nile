@@ -725,8 +725,8 @@ func TestAC4_FinishNamesRestackWhichUnblocksFinish(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("expected finish on behind-layer branch to refuse, got success:\n%s", out)
 	}
-	if !strings.Contains(out, "./zn restack R0010") {
-		t.Fatalf("expected finish refusal to name ./zn restack R0010, got:\n%s", out)
+	if !strings.Contains(out, "zn restack R0010") {
+		t.Fatalf("expected finish refusal to name zn restack R0010, got:\n%s", out)
 	}
 	f.zn(f.wt, "restack", "R0010")
 	if after := f.held(l1Tip, l2); after != before {

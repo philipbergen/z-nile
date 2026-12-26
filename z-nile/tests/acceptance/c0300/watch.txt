@@ -1,0 +1,6 @@
+z-nile/go/cmd/zn/main.go
+z-nile/go/internal/cmd/restack/layercommits.go
+z-nile/go/internal/cmd/restack/layercommits_test.go
+z-nile/go/internal/cmd/restack/plan.go
+z-nile/go/internal/cmd/restack/restack.go
+z-nile/go/internal/cmd/restack/restack_test.go

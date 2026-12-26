@@ -580,3 +580,178 @@ func TestLowerTipInMultiLayerAfterAmend(t *testing.T) {
 		t.Fatalf("(g) unrecognized lower commits: got=%q err=%v want=%q", got, err, forkSHA)
 	}
 }
+
+func TestRestackDetachedConflictContinueUpdatesBranch(t *testing.T) {
+	t.Parallel()
+	mainRepo, wt, env := conflicted(t)
+	if cur := gitRun(t, wt, "branch", "--show-current"); cur != "" {
+		t.Fatalf("expected detached HEAD during conflict, got branch %q", cur)
+	}
+	before := gitRun(t, mainRepo, "rev-parse", "refs/heads/R0001/1/c0001")
+	mainTip := gitRun(t, mainRepo, "rev-parse", "main")
+	if err := os.WriteFile(filepath.Join(wt, "shared.txt"), []byte("resolved both\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, wt, "add", "shared.txt")
+	code, out, errOut := restackOn(t, wt, env, "R0001", "--continue")
+	if code != 0 {
+		t.Fatalf("continue failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	after := gitRun(t, mainRepo, "rev-parse", "refs/heads/R0001/1/c0001")
+	if after == before {
+		t.Fatalf("expected layer branch to advance after --continue, stayed at %s", before)
+	}
+	if got := gitRun(t, mainRepo, "merge-base", mainTip, after); got != mainTip {
+		t.Fatalf("expected main %s to be ancestor of %s", mainTip, after)
+	}
+}
+
+func TestRestackContinueRefusesEmptiedCommitWithoutMovingBranch(t *testing.T) {
+	t.Parallel()
+	mainRepo, wt, env := conflicted(t)
+	before := gitRun(t, mainRepo, "rev-parse", "refs/heads/R0001/1/c0001")
+	// Resolve conflict to exactly match main, emptying the commit.
+	if err := os.WriteFile(filepath.Join(wt, "shared.txt"), []byte("main change\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, wt, "add", "shared.txt")
+	code, out, errOut := restackOn(t, wt, env, "R0001", "--continue")
+	if code == 0 {
+		t.Fatalf("expected --continue to refuse emptied commit, got success: out=%q err=%q", out, errOut)
+	}
+	combined := strings.ToLower(out + errOut)
+	if !strings.Contains(combined, "emptied") || !strings.Contains(combined, "r0001/1/c0001") {
+		t.Fatalf("unexpected refusal output: out=%q err=%q", out, errOut)
+	}
+	if after := gitRun(t, mainRepo, "rev-parse", "refs/heads/R0001/1/c0001"); after != before {
+		t.Fatalf("emptied --continue moved branch: before=%s after=%s", before, after)
+	}
+}
+
+func newSpendProvFixture(t *testing.T) (mainRepo, wt string, env []string) {
+	t.Helper()
+	mainRepo = t.TempDir()
+	gitRun(t, mainRepo, "init", "-b", "main")
+	gitRun(t, mainRepo, "config", "user.name", "test")
+	gitRun(t, mainRepo, "config", "user.email", gittest.Email)
+	if err := os.MkdirAll(filepath.Join(mainRepo, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mainRepo, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	raftDir := filepath.Join(mainRepo, ".trackers", "pickman", "rafts", "active", "R0001")
+	issueDir := filepath.Join(mainRepo, ".trackers", "pickman", "issues", "active", "c0001")
+	if err := os.MkdirAll(raftDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(issueDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(raftDir, "R0001.md"), []byte("---\nid: R0001\nslug: sample-raft\nstatus: active\nissues: [c0001]\n---\n# R0001\n\n## Order & dependencies\n1. c0001\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(raftDir, "spend.md"), []byte("# spend\nbase\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(issueDir, "c0001.md"), []byte("---\nid: c0001\nslug: sample\nstatus: active\nraft: R0001\ntitle: sample\n---\n# c0001\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(issueDir, "check.sh"), []byte("#!/usr/bin/env bash\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(issueDir, "provenance.md"), []byte("# Provenance: c0001\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-01-01 00:00 | confirmed | human:test | - |\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, mainRepo, "add", "-A")
+	gitRun(t, mainRepo, "commit", "-m", "tracker: ready R0001")
+
+	wt = filepath.Join(mainRepo, ".worktree", "R0001")
+	gitRun(t, mainRepo, "worktree", "add", "-b", "R0001/1/c0001", wt)
+	env = gittest.Env(t, "ZN_LIVE=off")
+	return mainRepo, wt, env
+}
+
+func TestRestackCleanAutoSettledProvenancePasses(t *testing.T) {
+	t.Parallel()
+	mainRepo, wt, env := newSpendProvFixture(t)
+	provRel := ".trackers/pickman/issues/active/c0001/provenance.md"
+	spendRel := ".trackers/pickman/rafts/active/R0001/spend.md"
+
+	// Layer edits provenance.md, spend.md, and code.txt.
+	if err := os.WriteFile(filepath.Join(wt, provRel), []byte("# Provenance: c0001\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-01-01 00:00 | confirmed | human:test | - |\n| 2026-01-02 00:00 | rafted | agent:test effort high | raft=R0001 |\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, spendRel), []byte("# spend\nlayer\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, "code.txt"), []byte("layer code\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, wt, "add", "-A")
+	gitRun(t, wt, "commit", "-m", "c0001: layer work")
+
+	// Main edits provenance.md and spend.md differently so rebase hits auto-settled conflicts.
+	if err := os.WriteFile(filepath.Join(mainRepo, provRel), []byte("# Provenance: c0001\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-01-01 00:00 | confirmed | human:test | - |\n| 2026-01-03 00:00 | unblocked | human:test | - |\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mainRepo, spendRel), []byte("# spend\nmain\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, mainRepo, "add", "-A")
+	gitRun(t, mainRepo, "commit", "-m", "main updates records")
+
+	code, out, errOut := restackOn(t, wt, env, "R0001")
+	if code != 0 {
+		t.Fatalf("expected clean auto-settled provenance/spend restack to pass, got %d out=%q err=%q", code, out, errOut)
+	}
+}
+
+func TestRestackAutoSettledProvenanceStillRefusesEmptiedCode(t *testing.T) {
+	t.Parallel()
+	mainRepo, wt, env := newSpendProvFixture(t)
+	provRel := ".trackers/pickman/issues/active/c0001/provenance.md"
+	spendRel := ".trackers/pickman/rafts/active/R0001/spend.md"
+
+	// Layer edits provenance.md, spend.md, partial.txt (already on main), and keep.txt.
+	if err := os.WriteFile(filepath.Join(wt, provRel), []byte("# Provenance: c0001\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-01-01 00:00 | confirmed | human:test | - |\n| 2026-01-02 00:00 | rafted | agent:test effort high | raft=R0001 |\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, spendRel), []byte("# spend\nlayer\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, "partial.txt"), []byte("dup\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, "keep.txt"), []byte("keep\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, wt, "add", "-A")
+	gitRun(t, wt, "commit", "-m", "c0001: partial with records")
+	before := gitRun(t, mainRepo, "rev-parse", "refs/heads/R0001/1/c0001")
+
+	// Main updates provenance.md, spend.md, AND adds partial.txt with identical content.
+	if err := os.WriteFile(filepath.Join(mainRepo, provRel), []byte("# Provenance: c0001\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-01-01 00:00 | confirmed | human:test | - |\n| 2026-01-03 00:00 | unblocked | human:test | - |\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mainRepo, spendRel), []byte("# spend\nmain\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mainRepo, "partial.txt"), []byte("dup\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, mainRepo, "add", "-A")
+	gitRun(t, mainRepo, "commit", "-m", "main updates records and adds partial")
+
+	code, out, errOut := restackOn(t, wt, env, "R0001")
+	if code == 0 {
+		t.Fatalf("expected refusal for partially emptied code commit alongside auto-settled records, got success: out=%q err=%q", out, errOut)
+	}
+	combined := strings.ToLower(out + errOut)
+	if !strings.Contains(combined, "c0001: partial with records") || !strings.Contains(combined, "nothing was changed") {
+		t.Fatalf("unexpected refusal output: out=%q err=%q", out, errOut)
+	}
+	if after := gitRun(t, mainRepo, "rev-parse", "refs/heads/R0001/1/c0001"); after != before {
+		t.Fatalf("refusal moved branch: before=%s after=%s", before, after)
+	}
+}
