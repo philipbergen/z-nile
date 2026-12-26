@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="7cb15b27c3e912abe63a2743159f18f4e8765fc6a7b8a5c1cf13c854b638c1f3">
+<title>f0432: Talk about any item</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff3d6;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .note { padding: 0.75rem 1rem; border: 1px solid var(--accent); border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); margin: 0.75rem 0; }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  ul { margin: 0.4rem 0; padding-left: 1.35rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0432: Talk about any item</h1>
+  <p>Adds <code>zn talk &lt;address&gt;</code>, a rate-limited owner-authenticated <code>POST /api/talk</code> endpoint, <code>GET /board</code>, and one-click Talk/Copy/launch controls in God View and the board template.</p>
+  <div class="note"><strong>Pre-execution note (G8):</strong> Before readying <code>f0432</code>, file and land a small chore narrowing <code>z-nile/tests/acceptance/f0630/godview.test.mjs:601-611</code> so <code>god.sidepane-talk</code> passes either mocked or live (matching <code>c0746</code> for <code>god.outbox-approve</code>), and add it to <code>depends_on</code>.</div>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Every item kind—ticket, raft, guess, theme, worker, queued unit, stat/chart with its active range, and event—gets a shell-safe address and a read-only <code>zn talk &lt;address&gt;</code> command. It gathers real context into a private <code>0600</code> markdown pack wrapped in untrusted-data fences and launches the configured AI CLI (Claude in plan mode by default) with a fixed prompt template and an optional one-line owner note. God View (<code>god.sidepane-talk</code>, river nodes, Outbox, and Stats Pane) and the local board show the command, Copy button, and owner-only launch trigger; the published board shows only the command and Copy button.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 180">
+    <rect x="24" y="45" width="185" height="80" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="116" y="78" text-anchor="middle" font-size="13" fill="#2c2723">God View Sidepane</text>
+    <text x="116" y="100" text-anchor="middle" font-size="11" fill="#6e655a">mock god.sidepane-talk</text>
+    <rect x="248" y="45" width="185" height="80" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="340" y="78" text-anchor="middle" font-size="13" fill="#2c2723">Local / Published Board</text>
+    <text x="340" y="100" text-anchor="middle" font-size="11" fill="#6e655a">no talk command or trigger</text>
+    <rect x="472" y="45" width="185" height="80" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="564" y="78" text-anchor="middle" font-size="13" fill="#2c2723">CLI (zn)</text>
+    <text x="564" y="100" text-anchor="middle" font-size="11" fill="#6e655a">no zn talk command</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/app/index.html</code> — delete only <code>&lt;script data-mock="god.sidepane-talk"&gt;</code>, keeping its <code>SURFACES</code> registry row owned by <code>f0432</code>.</li>
+    <li><code>z-nile/app/live.js</code> — register <code>liveSurface("god.sidepane-talk", ...)</code> at install, export <code>R.talk.bar</code>, mount sibling <code>.talk-bar</code> controls on river nodes, Item Sidepane, Outbox rows, and beside <code>[data-slot="god.stats"]</code>, and reuse <code>postOwnerJSON("/api/talk")</code> with 429/401 handling.</li>
+    <li><code>z-nile/go/cmd/zn/commands.go</code> — register <code>"talk"</code> sorted in <code>nativeGoCommands</code>.</li>
+    <li><code>z-nile/go/cmd/zn/commands_test.go</code> — test <code>"talk"</code> registration.</li>
+    <li><code>z-nile/go/cmd/zn/main.go</code> — wire TTY-preserving <code>zn talk</code> dispatch and usage text.</li>
+    <li><code>z-nile/go/cmd/zn/main_test.go</code> — verify <code>talk</code> dispatch and host-repo refusal.</li>
+    <li><code>z-nile/go/internal/cmd/board</code> — add optional <code>--published</code> flag setting <code>model.published = true</code> and omitting local live daemon snapshot.</li>
+    <li><code>z-nile/go/internal/cmd/guardutil/models.go</code> — accept optional <code>[talk]</code> and <code>[activities.talk]</code> tables without altering mandatory activities.</li>
+    <li><code>z-nile/go/internal/cmd/guardutil/guardutil_test.go</code> — test valid and invalid <code>[talk]</code> / <code>[activities.talk]</code> configs.</li>
+    <li><code>z-nile/go/internal/cmd/talk</code> — new Go package implementing address parsing, context-pack rendering, note validation, fixed CLI argv table, and <code>.command</code>/Linux terminal launching.</li>
+    <li><code>z-nile/go/internal/livecmd/appd.go</code> — configure <code>BoardPath</code> on <code>web.Handler</code>.</li>
+    <li><code>z-nile/go/internal/livecmd/client.go</code> — support <code>--board</code> URL formatting on <code>zn app</code>.</li>
+    <li><code>z-nile/go/internal/livecmd/engine.go</code> — implement <code>TalkRunner</code> writing a <code>0600</code> note file and running <code>zn talk --window</code>.</li>
+    <li><code>z-nile/go/internal/livecmd/livecmd_test.go</code> — test <code>--board</code> and <code>engineRunner.Talk</code>.</li>
+    <li><code>z-nile/go/internal/livecmd/opts.go</code> — add <code>--board</code> flag.</li>
+    <li><code>z-nile/go/internal/livecmd/serve.go</code> — pass canonical repo board path into daemon HTTP handler.</li>
+    <li><code>z-nile/go/internal/web/approvals.go</code> — register <code>/api/talk</code> (POST-only) and <code>/board</code> (GET-only) in the route tables.</li>
+    <li><code>z-nile/go/internal/web/approvals_test.go</code> — update <code>TestRoutesAreTheReviewedSet</code> from 14 to 16 routes while preserving isolation assertions.</li>
+    <li><code>z-nile/go/internal/web/talk.go</code> — add <code>POST /api/talk</code> (<code>checkOwnerPost</code>, validation, 1/5s &amp; 6/10m rate limit, <code>TalkRunner</code>) and <code>GET /board</code>.</li>
+    <li><code>z-nile/go/internal/web/talk_test.go</code> — unit-test rate limits, security guards, and <code>GET /board</code>.</li>
+    <li><code>z-nile/go/internal/web/web.go</code> — add <code>TalkRunner</code> and <code>BoardPath</code> fields to <code>Handler</code>.</li>
+    <li><code>z-nile/skills/zz-rules/SKILL.md</code> — document <code>zn talk</code> and <code>zn app --board</code>.</li>
+    <li><code>z-nile/templates/board.html</code> — add Talk/Copy/launch controls with <code>#t=</code> stripping, <code>file://</code> owner hint, and published-mode omission.</li>
+    <li><code>z-nile/tests/tooling/live-autostart.watch.txt</code> — watch new non-test Go files.</li>
+    <li><code>z-nile/tests/tooling/live-cli.watch.txt</code> — watch new non-test Go files.</li>
+    <li><code>z-nile/tests/tooling/livecall.watch.txt</code> — watch new non-test Go files.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 190">
+    <rect x="20" y="35" width="180" height="110" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="110" y="65" text-anchor="middle" font-size="13" fill="#2c2723">God View &amp; /board</text>
+    <text x="110" y="88" text-anchor="middle" font-size="11" fill="#1a7f37">live god.sidepane-talk</text>
+    <text x="110" y="106" text-anchor="middle" font-size="11" fill="#1a7f37">Copy + owner Talk btn</text>
+    <text x="110" y="124" text-anchor="middle" font-size="11" fill="#6e655a">published: Copy only</text>
+    <line x1="200" y1="90" x2="245" y2="90" stroke="#7a5a18" stroke-width="2"/>
+    <polygon points="245,85 255,90 245,95" fill="#7a5a18"/>
+    <rect x="255" y="35" width="180" height="110" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="345" y="65" text-anchor="middle" font-size="13" fill="#2c2723">POST /api/talk</text>
+    <text x="345" y="88" text-anchor="middle" font-size="11" fill="#1a7f37">X-Zn-Token + same-origin</text>
+    <text x="345" y="106" text-anchor="middle" font-size="11" fill="#1a7f37">1/5s &amp; 6/10m limit (429)</text>
+    <text x="345" y="124" text-anchor="middle" font-size="11" fill="#6e655a">0600 one-shot note file</text>
+    <line x1="435" y1="90" x2="480" y2="90" stroke="#7a5a18" stroke-width="2"/>
+    <polygon points="480,85 490,90 480,95" fill="#7a5a18"/>
+    <rect x="490" y="35" width="170" height="110" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="575" y="65" text-anchor="middle" font-size="13" fill="#2c2723">zn talk --window</text>
+    <text x="575" y="88" text-anchor="middle" font-size="11" fill="#1a7f37">0600 fenced context pack</text>
+    <text x="575" y="106" text-anchor="middle" font-size="11" fill="#1a7f37">0700 .command launcher</text>
+    <text x="575" y="124" text-anchor="middle" font-size="11" fill="#1a7f37">fixed CLI argv (plan mode)</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Serve the local board via <code>GET /board</code> and <code>zn app --owner --board</code> (G5)</h3>
+    <ul class="pros">
+      <li>Preserves <code>f0482</code>'s <code>X-Zn-Token</code> and same-origin invariants with zero tokens written to disk and zero <code>Origin: null</code> bypass.</li>
+      <li>Keeps published boards copy-only and standalone <code>file://</code> board opening intact for <code>c0057</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>One-click launch from the board requires opening it through <code>./zn app --owner --board</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Context-pack file isolation with fixed prompt template and one-shot note file (G1, G6)</h3>
+    <ul class="pros">
+      <li>Zero untrusted repository prose ever enters CLI <code>argv</code> or macOS <code>.command</code> scripts.</li>
+      <li>Delivers complete first-turn context for all 8 item kinds including computed stats and live state.</li>
+    </ul>
+    <ul class="cons">
+      <li>Writes one private <code>0600</code> markdown context file per launch in <code>&lt;state&gt;/talk</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Replace <code>god.sidepane-talk</code> mock and gate ready behind <code>approval: pre-code</code> (G8)</h3>
+    <ul class="pros">
+      <li>Satisfies <code>app-surfaces.node.js</code> and God View scope without editing promoted <code>f0630/godview.test.mjs</code> inside <code>f0432</code>.</li>
+      <li>Prevents automatic <code>zn ready</code> before the <code>c0746</code>-style narrowing chore lands.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one small chore PR to narrow <code>z-nile/tests/acceptance/f0630/godview.test.mjs:601-611</code> before readying <code>f0432</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 4: Reuse <code>postOwnerJSON</code> and sibling <code>.talk-bar</code> triggers across God View (G9)</h3>
+    <ul class="pros">
+      <li>Matches landed God View code, avoids nested interactive elements, keeps <code>f0482</code> read-only/401 invariants and <code>f0446</code>'s <code>god.stats</code> mock intact.</li>
+    </ul>
+    <ul class="cons">
+      <li>The Slide-In Stats Pane trigger renders beside <code>[data-slot="god.stats"]</code> rather than inside it.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>

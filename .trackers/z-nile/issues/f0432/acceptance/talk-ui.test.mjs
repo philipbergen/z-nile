@@ -11,7 +11,9 @@ const appDir = process.env.ZN_APP_DIR
 const znHome = process.env.ZN_HOME
   ? path.resolve(process.env.ZN_HOME)
   : path.resolve(appDir, "..");
+const repoRoot = path.resolve(znHome, "..");
 const testsDir = path.join(znHome, "tests");
+const harnessPath = path.join(testsDir, "tooling", "app-page-harness.js");
 
 function boardTemplatePath() {
   const cutover = path.join(znHome, "templates", "board.html");
@@ -19,212 +21,311 @@ function boardTemplatePath() {
   return path.join(znHome, "engine", "board.html");
 }
 
-function runNodeScript(scriptPath, targetDir) {
-  execFileSync(process.execPath, [scriptPath, targetDir], {
+function runNodeScript(scriptPath, args) {
+  execFileSync(process.execPath, [scriptPath, ...args], {
     stdio: "pipe",
     encoding: "utf8",
   });
 }
 
-const SECRET = "c3".repeat(32);
+function nestedInteractive(H, html) {
+  const out = [];
+  const walk = (n, inside) => {
+    if (!n || n.nodeType === 3) return;
+    const isI = n.tag === "a" || n.tag === "button";
+    if (isI && inside) out.push(inside + " > " + n.tag);
+    for (const k of n.kids || []) walk(k, isI ? n.tag : inside);
+  };
+  walk(H.parse(html), "");
+  return out;
+}
 
-test("live.js: zero web storage, /api/talk in OWNER_POSTS, Talk/Copy on all rendered item kinds, owner-only launch, 429/401", async () => {
+const SECRET = "c3".repeat(32);
+const NOW_MS = Date.parse("2026-12-25T12:00:00Z");
+const NOW_S = NOW_MS / 1000;
+const HOSTILE = '"><img src=x onerror=1>';
+const HASH1 = "1".repeat(64);
+
+function buildGodFacts() {
+  return {
+    "/api/state": {
+      seq: 2,
+      now: NOW_S,
+      workers: [
+        {
+          id: "claude-1",
+          cli: "claude",
+          state: "working",
+          mode: "session",
+          started: NOW_S - 60,
+          heard: NOW_S - 5,
+          can: ["design/normal"],
+          holds: { unit: "R0010", activity: "code", since: NOW_S - 30 },
+        },
+      ],
+      claims: [{ unit: "R0010", activity: "code", worker: "claude-1", since: NOW_S - 30 }],
+    },
+    "/api/units": {
+      state: "ok",
+      facts: {
+        version: 1,
+        at: NOW_S - 5,
+        commit: "abc",
+        sig: "f0432-s1",
+        withdrawn_cut: 0,
+        dropped: 0,
+        units: [
+          {
+            id: "f0010",
+            kind: "ticket",
+            title: "Ticket ten " + HOSTILE,
+            project: "z-nile",
+            state: "backlog",
+            tributary: "ui",
+            themes: ["ui"],
+            raft: "R0010",
+            members: [],
+            depends_on: [],
+            risk: "normal",
+            design_stage: "ready",
+            problem: "P1",
+            solution: "S1",
+            design: [{ heading: "Design", text: "D1" }],
+          },
+          {
+            id: "R0010",
+            kind: "raft",
+            title: "Raft ten",
+            project: "z-nile",
+            state: "active",
+            tributary: "ui",
+            themes: ["ui"],
+            raft: "",
+            members: ["f0010"],
+            depends_on: [],
+            risk: "normal",
+          },
+        ],
+      },
+    },
+    "/api/themes": {
+      state: "ok",
+      facts: {
+        version: 1,
+        at: NOW_S - 5,
+        live: true,
+        approvalsScope: "",
+        commit: "abc",
+        dropped: 0,
+        themes: [
+          {
+            id: "ui",
+            project: "z-nile",
+            title: "UI",
+            purpose: "UI theme",
+            counts: { done: 0, flight: 1, approval: 1, owner: 0, open: 1 },
+            workers: ["claude claude-1"],
+            units: [{ id: "R0010", title: "Raft ten", stage: "code", phase: "flight", holder: "claude claude-1", since: NOW_S - 30 }],
+          },
+        ],
+      },
+    },
+    "/api/approvals": {
+      state: "ok",
+      facts: {
+        version: 2,
+        at: NOW_S - 5,
+        run: "20261225T120000Z-a1b2",
+        scope: "",
+        projects: ["z-nile"],
+        questions: [],
+        themes: [
+          {
+            id: "ui",
+            project: "z-nile",
+            title: "UI",
+            purpose: "UI theme",
+            rafts: [
+              {
+                id: "R0010",
+                title: "Raft ten",
+                single: false,
+                themes: ["ui"],
+                tickets: [
+                  {
+                    id: "f0010",
+                    title: "Ticket ten " + HOSTILE,
+                    why: "no approval (1 guesses)",
+                    place: "origin/main",
+                    hash: HASH1,
+                    idea: { problem: "P1", solution: "S1" },
+                    design: [{ heading: "Design", text: "D1" }],
+                    guesses: [{ id: "G1", step: "design", when: "2026-12-20", open: "O", chose: "C", why: "W" }],
+                    reviews: [],
+                    cost: { tokens: 100, minutes: 2 },
+                    links: {},
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+}
+
+test("God View (index.html + live.js): god.sidepane-talk live, mock removed, Outbox/Stats/River Talk triggers, owner-only launch, 429/401, XSS, zero web storage", async () => {
   const page = fs.readFileSync(path.join(appDir, "index.html"), "utf8");
   const code = fs.readFileSync(path.join(appDir, "live.js"), "utf8");
-  assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(code), "live.js must never use web storage or cookies");
-  assert.ok(code.includes('"/api/talk": true'), "live.js OWNER_POSTS must include /api/talk");
+  assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(code), "live.js must never use localStorage, sessionStorage, or cookie");
+  assert.ok(!/<script\b[^>]*\bdata-mock\s*=\s*["']god\.sidepane-talk["']/i.test(page), 'index.html must delete <script data-mock="god.sidepane-talk">');
+  assert.ok(/id\s*:\s*["']god\.sidepane-talk["']/.test(page), "index.html must keep god.sidepane-talk in SURFACES registry");
 
-  const escLine = /const esc = (s => String\(s == null[^\n]*);\n/.exec(page);
-  assert.ok(escLine, "index.html must define esc");
-  const esc = eval(escLine[1]);
+  const { createRequire } = await import("node:module");
+  const req = createRequire(import.meta.url);
+  const H = req(harnessPath);
 
-  function makeLiveSandbox(url, postResponses = {}) {
-    const u = new URL(url);
-    const els = {};
-    const fetches = [];
+  function mountGod(hash, postResponses = {}) {
+    const facts = buildGodFacts();
+    const posts = [];
     const replaced = [];
-    const docHandlers = {};
-    const elOf = (sel) => {
-      if (!els[sel]) {
-        let html = "";
-        els[sel] = {
-          id: sel.replace(/^#/, ""),
-          hidden: sel === "#modal",
-          value: "",
-          scrollTop: 0,
-          dataset: {},
-          className: "",
-          textContent: "",
-          get innerHTML() { return html; },
-          set innerHTML(v) { html = String(v); },
-          focus() {},
-          scrollIntoView() {},
-          setAttribute() {},
-          getAttribute() { return null; },
-          closest() { return null; },
-        };
+    const h = H.loadPage({ dir: appDir, protocol: "http:", hash, live: false, facts });
+    h.box.Date = class extends Date {
+      constructor(...a) { super(...(a.length ? a : [NOW_MS])); }
+      static now() { return NOW_MS; }
+    };
+    const origReplace = h.box.history.replaceState;
+    h.box.history.replaceState = function (s, t, url) {
+      replaced.push(String(url));
+      return origReplace.call(this, s, t, url);
+    };
+    h.box.fetch = function (u, init) {
+      const method = ((init && init.method) || "GET").toUpperCase();
+      h.registry.fetches.push({ url: u, init: init || {} });
+      if (method === "POST") {
+        let body = null;
+        try { body = JSON.parse(init && init.body ? init.body : "null"); } catch { body = init && init.body; }
+        posts.push({ url: u, headers: (init && init.headers) || {}, body });
+        const fn = postResponses[u];
+        const res = fn
+          ? fn(body, posts.length)
+          : { status: 200, body: { ok: true, address: body && body.address, command: "zn talk " + (body && body.address) } };
+        return Promise.resolve({
+          ok: res.status >= 200 && res.status < 300,
+          status: res.status,
+          headers: { get: (k) => (res.headers && res.headers[k]) || (k.toLowerCase() === "content-type" ? "application/json" : null) },
+          text: () => Promise.resolve(JSON.stringify(res.body)),
+          json: () => Promise.resolve(res.body),
+        });
       }
-      return els[sel];
+      if (!Object.prototype.hasOwnProperty.call(facts, u)) return new Promise(() => {});
+      const body = JSON.stringify(facts[u]);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get: () => "application/json" },
+        text: () => Promise.resolve(body),
+        json: () => Promise.resolve(JSON.parse(body)),
+      });
     };
-    const APPROVALS = {
-      state: "ok",
-      facts: {
-        version: 2, at: 100, run: "20261209T010203Z-a1b2", scope: "", projects: ["z-nile"],
-        questions: [],
-        themes: [{
-          id: "alpha", project: "z-nile", title: "Alpha", purpose: "Alpha theme",
-          rafts: [{
-            id: "R0010", title: "Raft ten", single: false,
-            tickets: [{
-              id: "f0010", title: "Ticket ten", why: "no approval (1 guesses)", place: "origin/main",
-              hash: "1".repeat(64),
-              idea: { problem: "P", solution: "S" },
-              design: [{ heading: "Design", text: "D" }],
-              guesses: [{ id: "G1", step: "design", when: "2026-12-01", open: "O", chose: "C", why: "W" }],
-              reviews: [], cost: { tokens: 100, minutes: 2 }, links: {},
-            }],
-          }],
-        }],
-      },
-    };
-    const THEMES = {
-      state: "ok",
-      facts: {
-        version: 1, at: 100, live: true, approvalsAt: 100, approvalsScope: "",
-        themes: [{
-          id: "alpha", project: "z-nile", title: "Alpha", purpose: "Alpha purpose",
-          counts: { done: 1, flight: 1, approval: 1, owner: 0, open: 1 },
-          workers: ["claude claude-1"],
-          units: [{ id: "R0010", title: "Raft ten", stage: "code", phase: "flight", holder: "claude claude-1", since: 50 }],
-        }],
-      },
-    };
-    const STATE = {
-      seq: 2, now: 200,
-      workers: [{ id: "claude-1", cli: "claude", state: "working", mode: "session", started: 50, heard: 190, can: ["design/normal"], holds: { unit: "R0010", activity: "code", since: 60 } }],
-      claims: [{ unit: "R0010", activity: "code", worker: "claude-1", since: 60 }],
-    };
-    const box = {
-      location: { protocol: u.protocol, href: u.href, pathname: u.pathname, hash: u.hash },
-      history: {
-        replaceState(_s, _t, nextUrl) {
-          replaced.push(nextUrl);
-          const hi = String(nextUrl).indexOf("#");
-          box.location.hash = hi >= 0 ? String(nextUrl).slice(hi) : "";
-          box.location.href = String(nextUrl).startsWith("http") ? String(nextUrl) : u.origin + u.pathname + box.location.hash;
-        },
-      },
-      console: { error() {} },
-      st: { view: "approvals", route: { view: "approvals", kind: null, id: null }, sel: null },
-      sim: { sel: null },
-      NAV: [["workers", "robot", "Workers"], ["approvals", "inbox", "Approvals"]],
-      WSTATE: { working: ["c-ok", "spark", "Working"], idle: ["c-trib", "moon", "Idle"], lost: ["c-risky", "alert", "Lost"] },
-      esc,
-      mono: (s) => '<span class="mono">' + esc(s) + "</span>",
-      ic: (n) => '<svg class="' + n + '"/>',
-      fmtDur: (ms) => Math.floor(ms / 1000) + " s",
-      ptTime: () => "00:00:00",
-      pl: (n, w) => n + " " + w + (n === 1 ? "" : "s"),
-      $: (sel) => elOf(sel),
-      $$: () => [],
-      withFocus: (f) => f(),
-      ensurePage() {},
-      renderDetail() {},
-      updateLive() {},
-      queue: () => ({}),
-      queueHtml: () => "<aside/>",
-      renderWorkers() {},
-      renderView() {},
-      liveText: () => ["live", "0"],
-      parseRoute: () => ({ view: box.st.view, kind: null, id: null }),
-      applyRoute() {},
-      fetch(fUrl, init) {
-        const m = (init && init.method) || "GET";
-        const body = init && init.body ? JSON.parse(init.body) : null;
-        fetches.push({ method: m, url: fUrl, headers: (init && init.headers) || {}, body });
-        if (m === "POST") {
-          const fn = postResponses[fUrl];
-          const res = fn ? fn(body, fetches.length) : { status: 200, body: { ok: true, address: body && body.address, command: "zn talk " + (body && body.address) } };
-          return Promise.resolve({
-            ok: res.status >= 200 && res.status < 300,
-            status: res.status,
-            headers: { get: (k) => (res.headers && res.headers[k]) || null },
-            json: () => Promise.resolve(res.body),
-            text: () => Promise.resolve(JSON.stringify(res.body)),
-          });
-        }
-        const data = fUrl === "/api/approvals" ? APPROVALS : fUrl === "/api/themes" ? THEMES : fUrl === "/api/units" ? { state: "ok", facts: { version: 1, at: 100, units: [] } } : STATE;
-        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data), text: () => Promise.resolve(JSON.stringify(data)) });
-      },
-      EventSource: function () { this.readyState = 1; this.close = () => {}; },
-      setInterval() {},
-      setTimeout() {},
-      addEventListener() {},
-      document: {
-        body: { appendChild(e) { if (e.id) els["#" + e.id] = e; } },
-        head: { appendChild() {} },
-        getElementById: (id) => els["#" + id] || null,
-        querySelector: (sel) => els[sel] || null,
-        querySelectorAll: () => [],
-        createElement: () => ({ dataset: {}, className: "", innerHTML: "", textContent: "", setAttribute() {} }),
-        addEventListener(ev, fn) { (docHandlers[ev] = docHandlers[ev] || []).push(fn); },
-      },
-    };
-    vm.createContext(box);
-    box.globalThis = box;
-    vm.runInContext(code, box);
-    return { box, fetches, replaced, elOf, docHandlers };
+    const { live } = H.readApp(appDir);
+    vm.runInContext(live, h.box, { filename: "live.js" });
+    return { h, posts, replaced };
   }
 
-  // Pure renderers: R.talk.bar + Approvals/Themes/Workers/Detail views include zn talk <address> + Copy
-  const ro = makeLiveSandbox("http://127.0.0.1:45555/");
-  const R = ro.box.LiveApp.make({
-    esc: ro.box.esc, mono: ro.box.mono, ic: ro.box.ic, WSTATE: ro.box.WSTATE,
-    fmtDur: ro.box.fmtDur, ptTime: ro.box.ptTime, pl: ro.box.pl, now: () => 200000,
-  });
+  // 1. Read-only God View: god.sidepane-talk registered live, non-empty, zero mock mark, zero data-owner-act
+  const ro = mountGod("#/god");
+  await ro.h.flush();
+  const registered = ro.h.json("Array.from(LiveApp.result.surfaces)");
+  assert.ok(registered.includes("god.sidepane-talk"), "god.sidepane-talk must be registered live at install");
+
+  const R = ro.h.json("LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => " + NOW_MS + " })");
   assert.ok(R.talk && typeof R.talk.bar === "function", "LiveApp.make must export R.talk.bar");
+  const roBar = R.talk.bar("f0010", { ownerMode: false });
+  assert.ok(roBar.includes("zn talk f0010") && roBar.includes('data-copy="zn talk f0010"') && !roBar.includes("data-owner-act"));
+  assert.ok(!R.talk.bar(HOSTILE, { ownerMode: true }).includes("<img"), "hostile address must never emit raw HTML");
 
-  // Read-only bar shows command + copy, zero data-owner-act
-  const roTicketBar = R.talk.bar("f0010", { ownerMode: false });
-  assert.ok(roTicketBar.includes("zn talk f0010"), "read-only bar must show zn talk f0010");
-  assert.ok(roTicketBar.includes('data-copy="zn talk f0010"'), "read-only bar must have Copy button");
-  assert.ok(!roTicketBar.includes("data-owner-act"), "read-only bar must have zero data-owner-act");
+  // Select ticket f0010 in read-only mode
+  const roLink = ro.h.all('.gv-outbox [data-outbox-id="f0010"] a[data-gv-link], .gv-river [data-node-id="f0010"] a[data-gv-link]')[0];
+  if (roLink) {
+    ro.h.click(roLink);
+    await ro.h.flush();
+  }
+  const roTalkSlot = ro.h.all('[data-slot="god.sidepane-talk"]')[0];
+  assert.ok(roTalkSlot && roTalkSlot.innerHTML.trim().length > 0, "read-only god.sidepane-talk slot must be non-empty");
+  assert.ok(!roTalkSlot.querySelector('[data-mock-of="god.sidepane-talk"]'), "read-only god.sidepane-talk must contain no mock mark");
+  assert.equal(ro.h.all("[data-owner-act]").length, 0, "read-only God View must render zero [data-owner-act] buttons");
+  assert.deepEqual(nestedInteractive(H, ro.h.elOf("#pg-body").innerHTML), [], "read-only God View must have zero nested interactive elements");
 
-  // Owner bar adds data-owner-act="talk-open"
-  const ownerTicketBar = R.talk.bar("f0010", { ownerMode: true });
-  assert.ok(ownerTicketBar.includes('data-owner-act="talk-open"') && ownerTicketBar.includes('data-talk-addr="f0010"'));
-
-  // Hostile address rejected/escaped
-  const badBar = R.talk.bar('"><img src=x onerror=1>', { ownerMode: true });
-  assert.ok(!badBar.includes("<img"), "hostile address must never produce raw HTML");
-
-  // Rendered live views include zn talk commands for ticket, guess, theme, queue, worker
-  const workerHtml = R.card({ id: "claude-1", cli: "claude", state: "working", mode: "session", started: 1, heard: 2, can: [], holds: null });
-  assert.ok(workerHtml.includes("zn talk worker:claude-1"), "worker card must show zn talk worker:claude-1");
-
-  // Owner session POST /api/talk flow (and 401 downgrade)
-  const owner = makeLiveSandbox("http://127.0.0.1:45555/#t=" + SECRET, {
-    "/api/talk": () => ({ status: 200, body: { ok: true, address: "f0010", command: "zn talk f0010" } }),
+  // 2. Owner God View: strips #t=, renders Talk/Copy/launch in Sidepane, Outbox, River, and Stats Pane
+  let postIdx = 0;
+  const ow = mountGod("#/god#t=" + SECRET, {
+    "/api/talk": () => {
+      postIdx++;
+      if (postIdx === 1) return { status: 200, body: { ok: true, address: "f0010", command: "zn talk f0010" } };
+      if (postIdx === 2) return { status: 429, headers: { "Retry-After": "4" }, body: { ok: false, error: "rate limit: wait 4s" } };
+      return { status: 401, body: { ok: false, error: "stale owner token" } };
+    },
   });
-  await new Promise((r) => setImmediate(r));
-  assert.ok(owner.replaced.length > 0 && !owner.box.location.href.includes(SECRET), "owner token must be stripped from URL");
-  const bodyHtml = owner.elOf("#pg-body").innerHTML;
-  assert.ok(bodyHtml.includes("zn talk f0010"), "Approvals view must show zn talk f0010");
-  assert.ok(bodyHtml.includes("zn talk f0010:G1"), "Approvals guess card must show zn talk f0010:G1");
-  assert.ok(bodyHtml.includes("zn talk queue:R0010"), "What-is-coming strip must show zn talk queue:R0010");
-  assert.ok(bodyHtml.includes('data-owner-act="talk-open"'), "owner Approvals view must show Talk launch button");
+  await ow.h.flush();
+  assert.ok(ow.replaced.length > 0 && !ow.h.box.location.hash.includes(SECRET), "owner token must be stripped from hash");
+  assert.ok(!Object.values(ow.h.box).some((v) => typeof v === "string" && v.includes(SECRET)), "owner token must stay closure-private");
 
-  // Clicking talk-open then talk-launch fires POST /api/talk with X-Zn-Token and note
-  const dispatchDoc = (ev, target) => (owner.docHandlers[ev] || []).forEach((fn) => fn({ target, preventDefault() {} }));
-  dispatchDoc("click", { closest: (sel) => (sel === "[data-owner-act]" ? { dataset: { ownerAct: "talk-open", talkAddr: "f0010" } } : null) });
-  dispatchDoc("input", { dataset: { talkNote: "1" }, value: "Check AC2" });
-  dispatchDoc("click", { closest: (sel) => (sel === "[data-owner-act]" ? { dataset: { ownerAct: "talk-launch", talkAddr: "f0010" } } : null) });
-  await new Promise((r) => setImmediate(r));
-  const talkPost = owner.fetches.find((f) => f.url === "/api/talk" && f.method === "POST");
+  // Open ticket f0010 sidepane
+  const f10Link = ow.h.all('.gv-outbox [data-outbox-id="f0010"] a[data-gv-link], .gv-river [data-node-id="f0010"] a[data-gv-link]')[0];
+  assert.ok(f10Link, "God View must render a link to f0010");
+  ow.h.click(f10Link);
+  await ow.h.flush();
+
+  const owTalkSlot = ow.h.all('[data-slot="god.sidepane-talk"]')[0];
+  assert.ok(owTalkSlot && owTalkSlot.innerHTML.includes("zn talk f0010"), "owner god.sidepane-talk slot must show zn talk f0010");
+  assert.ok(owTalkSlot.innerHTML.includes('data-copy="zn talk f0010"'), "owner god.sidepane-talk slot must include Copy");
+  assert.ok(owTalkSlot.innerHTML.includes('data-owner-act="talk-open"'), "owner god.sidepane-talk slot must include Talk launch button");
+  assert.ok(!owTalkSlot.innerHTML.includes("<img src=x"), "hostile ticket prose must stay escaped");
+
+  const outboxHtml = ow.h.elOf(".gv-outbox").innerHTML;
+  assert.ok(outboxHtml.includes("zn talk "), "Outbox must expose zn talk command");
+  assert.ok(ow.h.elOf(".gv-river").innerHTML.includes("zn talk "), "River nodes must expose zn talk command");
+
+  // Slide-in Stats Pane exposes stat: talk trigger
+  const statsBtn = ow.h.all('[data-gv-act="toggle-stats"]')[0];
+  if (statsBtn) {
+    ow.h.click(statsBtn);
+    await ow.h.flush();
+  }
+  const statsPane = ow.h.all(".gv-stats-pane")[0];
+  assert.ok(statsPane && statsPane.innerHTML.includes("zn talk stat:"), "Slide-In Stats Pane must expose zn talk stat: trigger");
+  assert.deepEqual(nestedInteractive(H, ow.h.elOf("#pg-body").innerHTML), [], "owner God View must have zero nested interactive elements");
+
+  // Click talk-open -> type note -> click talk-launch -> POST /api/talk with X-Zn-Token + address + note
+  const talkOpen = owTalkSlot.querySelector('[data-owner-act="talk-open"]');
+  assert.ok(talkOpen, "talk-open button must exist in god.sidepane-talk");
+  ow.h.click(talkOpen);
+  await ow.h.flush();
+  const noteInput = ow.h.all("[data-talk-note]")[0];
+  assert.ok(noteInput, "clicking talk-open must render [data-talk-note] input");
+  noteInput.value = "Check AC2";
+  const talkLaunch = ow.h.all('[data-owner-act="talk-launch"]')[0];
+  assert.ok(talkLaunch, "clicking talk-open must render talk-launch submit button");
+  ow.h.click(talkLaunch);
+  await ow.h.flush();
+  const firstPost = ow.posts.find((p) => p.url === "/api/talk");
   assert.ok(
-    talkPost && talkPost.headers["X-Zn-Token"] === SECRET && talkPost.body && talkPost.body.address === "f0010" && talkPost.body.note === "Check AC2",
-    "clicking talk-launch must POST /api/talk with X-Zn-Token, address, and note",
+    firstPost && firstPost.headers["X-Zn-Token"] === SECRET && firstPost.body && firstPost.body.address === "f0010" && firstPost.body.note === "Check AC2",
+    "talk-launch must POST /api/talk with X-Zn-Token, address, and note",
   );
+
+  // Second launch returns 429: keeps owner mode active and displays rate-limit notice
+  ow.h.click(ow.h.all('[data-owner-act="talk-launch"]')[0] || talkLaunch);
+  await ow.h.flush();
+  assert.ok(ow.h.all("[data-owner-act]").length > 0, "HTTP 429 must keep owner mode active");
+  assert.ok(/429|rate limit|wait 4/i.test(ow.h.elOf("#pg-body").innerHTML), "HTTP 429 must show inline rate-limit message");
+
+  // Third launch returns 401: immediately downgrades to zero [data-owner-act] buttons
+  ow.h.click(ow.h.all('[data-owner-act="talk-launch"]')[0] || talkLaunch);
+  await ow.h.flush();
+  assert.equal(ow.h.all("[data-owner-act]").length, 0, "HTTP 401 on /api/talk must clear all [data-owner-act] buttons");
 });
 
 test("board.html: zero web storage, local owner launch, file:// copy+hint, published mode zero start controls, legacy DOM compat", async () => {
@@ -381,15 +482,17 @@ test("board.html: zero web storage, local owner launch, file:// copy+hint, publi
   }
 });
 
-test("existing app UI regression suites (app-live, app-md, app-links, f0483/setup-ui) pass", () => {
-  const scripts = [
-    path.join(testsDir, "tooling", "app-live.node.js"),
-    path.join(testsDir, "tooling", "app-md.node.js"),
-    path.join(testsDir, "tooling", "app-links.node.js"),
-    path.join(testsDir, "acceptance", "f0483", "setup-ui.node.js"),
+test("existing app UI regression suites (app-live, app-md, app-links, app-surfaces, f0482/app-owner-ui, f0483/setup-ui) pass", () => {
+  const suites = [
+    [path.join(testsDir, "tooling", "app-live.node.js"), [appDir]],
+    [path.join(testsDir, "tooling", "app-md.node.js"), [appDir]],
+    [path.join(testsDir, "tooling", "app-links.node.js"), [appDir]],
+    [path.join(testsDir, "tooling", "app-surfaces.node.js"), [appDir, repoRoot]],
+    [path.join(testsDir, "acceptance", "f0482", "app-owner-ui.node.js"), [appDir]],
+    [path.join(testsDir, "acceptance", "f0483", "setup-ui.node.js"), [appDir]],
   ];
-  for (const s of scripts) {
-    assert.ok(fs.existsSync(s), `expected regression test script ${s}`);
-    runNodeScript(s, appDir);
+  for (const [script, args] of suites) {
+    assert.ok(fs.existsSync(script), `expected regression test script ${script}`);
+    runNodeScript(script, args);
   }
 });

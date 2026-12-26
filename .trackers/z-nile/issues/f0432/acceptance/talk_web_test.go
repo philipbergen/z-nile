@@ -250,7 +250,7 @@ all = "heavy"
 
 	// Start znlive serve daemon
 	ctx, cancel := context.WithCancel(context.Background())
-	srvCmd := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo", repoDir)
+	srvCmd := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo-root", repoDir)
 	srvCmd.Env = cleanEnvWeb("ZN_LIVE=", "ZN_LIVE_ROOT="+repoDir, "ZN_GO_BIN="+znBin)
 	var srvErr bytes.Buffer
 	srvCmd.Stderr = &srvErr
@@ -287,7 +287,7 @@ all = "heavy"
 	}
 
 	// Non-TTY `znlive app --owner --board` refused with exit 2
-	ntCmd := exec.Command(znliveBin, "app", "--owner", "--board", "--dir", stateDir, "--sock-dir", sockDir, "--repo", repoDir)
+	ntCmd := exec.Command(znliveBin, "app", "--owner", "--board", "--dir", stateDir, "--sock-dir", sockDir)
 	ntCmd.Env = cleanEnvWeb("ZN_LIVE=", "ZN_LIVE_ROOT="+repoDir)
 	if out, err := ntCmd.CombinedOutput(); err == nil {
 		t.Fatalf("non-TTY app --owner --board must fail, got 0: %s", string(out))
