@@ -2,10 +2,10 @@
 
 | issue | type | emergent | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|---|---|
-| c0485 | chore |  | 970 | 892 | 0.0 | 2367589 |
+| c0485 | chore |  | 970 | 892 | 0.0 | 2727161 |
 
-**Total:** +970 / -892 lines, 0.0 agent-minutes, 2367589 tokens over 38 records
-<!-- totals: added=970 removed=892 minutes=0.0 records=38 tokens=2367589 -->
+**Total:** +970 / -892 lines, 0.0 agent-minutes, 2727161 tokens over 52 records
+<!-- totals: added=970 removed=892 minutes=0.0 records=52 tokens=2727161 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
@@ -13,3 +13,4 @@
 | prep | 1 | 1 | 0.0 | 2188511 |
 | design-review | 0 | 0 | 0.0 | 95796 |
 | build | 969 | 891 | 0.0 | 0 |
+| code-review | 0 | 0 | 0.0 | 359572 |
