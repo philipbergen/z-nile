@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="ff0f401ed585113bf9298a02c22f11cf7ccbada8214b6262fe800319817a539c">
+<title>d0785: Fix checksh herestring sandbox</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --bad-bg: #ffebe9;
+    --bad-fg: #a40e26;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>d0785: Fix checksh herestring sandbox</h1>
+  <p>Three one-line shell fixes in <code>z-nile/check.sh</code> so macOS Bash 3.2 never tries to write a here-string temp file to <code>/tmp</code> inside a jail, and <code>--plan</code> never crashes on an empty <code>go_test_pkgs</code> array.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>On macOS, Bash 3.2 implements here-strings (<code>&lt;&lt;&lt;</code>) by creating an unlinked temp file under <code>/tmp</code> even when <code>TMPDIR</code> points to a writable directory. Inside a jail that denies writes to <code>/tmp</code>, <code>z-nile/check.sh</code> line 400 fails with <code>cannot create temp file for here document: Operation not permitted</code>, leaves <code>go_test_pkgs</code> empty, and crashes at line 480 with <code>go_test_pkgs[*]: unbound variable</code> before printing <code>go build: znlive</code>. Line 767 has the same here-string pattern when reading <code>pending_cache_records</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="160" height="70" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="100" y="75" text-anchor="middle" font-size="13" fill="#1f2328">goaffected stdout</text>
+    <text x="100" y="95" text-anchor="middle" font-size="11" fill="#57606a">line 400: &lt;&lt;&lt;"$go_sel"</text>
+    <line x1="180" y1="80" x2="230" y2="80" stroke="#a40e26" stroke-width="2"/>
+    <rect x="230" y="45" width="180" height="70" rx="8" fill="#ffebe9" stroke="#a40e26"/>
+    <text x="320" y="75" text-anchor="middle" font-size="13" fill="#a40e26">temp file in /tmp</text>
+    <text x="320" y="95" text-anchor="middle" font-size="11" fill="#a40e26">EPERM in macOS jail</text>
+    <line x1="410" y1="80" x2="460" y2="80" stroke="#a40e26" stroke-width="2"/>
+    <rect x="460" y="45" width="160" height="70" rx="8" fill="#ffebe9" stroke="#a40e26"/>
+    <text x="540" y="75" text-anchor="middle" font-size="13" fill="#a40e26">line 480 crash</text>
+    <text x="540" y="95" text-anchor="middle" font-size="11" fill="#a40e26">unbound variable</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/check.sh</code>: replace line 400 <code>done &lt;&lt;&lt;"$go_sel"</code> with <code>done &lt; &lt;(printf '%s\n' "$go_sel")</code>, guard line 480 <code>"${go_test_pkgs[*]}"</code> as <code>"${go_test_pkgs[*]-}"</code>, and replace line 767 <code>&lt;&lt;&lt; "$rec"</code> with <code>&lt; &lt;(printf '%s\n' "$rec")</code>.</li>
+    <li><code>.trackers/z-nile/issues/d0785/acceptance/d0785_test.go</code>: Go acceptance tests verifying process substitution on <code>go_sel</code> (via <code>test -p /dev/fd/0</code>), empty-array safety on the <code>go test:</code> plan printf line, end-to-end <code>--affected --plan</code> output under <code>/bin/bash</code>, zero remaining <code>&lt;&lt;&lt;</code> in <code>z-nile/check.sh</code>, <code>pending_cache_records</code> parsing parity, and <code>/bin/bash -n</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="20" y="45" width="160" height="70" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="100" y="75" text-anchor="middle" font-size="13" fill="#1f2328">goaffected stdout</text>
+    <text x="100" y="95" text-anchor="middle" font-size="11" fill="#57606a">lines 400 &amp; 767</text>
+    <line x1="180" y1="80" x2="230" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="230" y="45" width="180" height="70" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="320" y="75" text-anchor="middle" font-size="13" fill="#1a7f37">/dev/fd pipe</text>
+    <text x="320" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">&lt; &lt;(printf '%s\n' ...)</text>
+    <line x1="410" y1="80" x2="460" y2="80" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="460" y="45" width="160" height="70" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="540" y="75" text-anchor="middle" font-size="13" fill="#1a7f37">line 480 guarded</text>
+    <text x="540" y="95" text-anchor="middle" font-size="11" fill="#1a7f37">${go_test_pkgs[*]-}</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Fix sibling here-string at line 767 alongside line 400 and line 480</h3>
+    <ul class="pros">
+      <li>Eliminates the only other here-string in <code>z-nile/check.sh</code> in the same 3-line change.</li>
+      <li>Matches the existing process-substitution idiom on line 336 (<code>done &lt; &lt;(printf '%s\n' "$luau_plan_out")</code>).</li>
+    </ul>
+    <ul class="cons">
+      <li>Also updates line 767 (originally from <code>c0614</code>, not <code>f0615</code>), though it stays strictly inside <code>z-nile/check.sh</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Keep risk: normal with Go acceptance tests</h3>
+    <ul class="pros">
+      <li>Complies with <code>taste.md</code> (Go tooling tests) and <code>luau_specs = "suspended"</code> without being blocked by <code>EasyNote</code>'s <code>.spec.luau</code> check.</li>
+    </ul>
+    <ul class="cons">
+      <li>Carries full prep documentation instead of a short note; still defaults to 0 optional design-review rounds (<code>c0666</code>).</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
