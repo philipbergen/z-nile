@@ -190,19 +190,17 @@ func TestDoneGateArgs(t *testing.T) {
 	t.Parallel()
 	const fork, main, spec = "f0rk", "ma1n", "spec"
 	for _, c := range []struct {
-		name                       string
-		mergedOnto, origin, fs, cs string
-		want                       string
+		name               string
+		mergedOnto, origin string
+		want               string
 	}{
-		{"on main, radius unmoved", main, main, "s1", "s1", "--affected"},
-		{"on the fork itself", fork, fork, "s1", "s2", "--affected"},
-		{"on main, radius moved", main, main, "s1", "s2", "--affected --base f0rk"},
-		{"on main, a digest unknown", main, main, "", "s1", "--affected --base f0rk"},
-		{"a train slot behind another, radius unmoved", spec, main, "s1", "s1", "--affected --base spec"},
-		{"a train slot behind another, radius moved", spec, main, "s1", "s2", "--affected --base f0rk"},
-		{"origin's main unread", spec, "", "s1", "s1", "--affected"},
+		{"on main", main, main, "--affected"},
+		{"on the fork itself", fork, fork, "--affected"},
+		{"a train slot behind another", spec, main, "--affected --base spec"},
+		{"origin's main unread", spec, "", "--affected"},
+		{"mergedOnto empty", "", main, "--affected"},
 	} {
-		if got := strings.Join(DoneGateArgs(fork, c.mergedOnto, c.origin, c.fs, c.cs)[1:], " "); got != c.want {
+		if got := strings.Join(DoneGateArgs(c.mergedOnto, c.origin)[1:], " "); got != c.want {
 			t.Errorf("%s: gate args %q, want %q", c.name, got, c.want)
 		}
 	}

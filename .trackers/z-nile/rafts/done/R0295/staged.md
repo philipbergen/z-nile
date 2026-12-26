@@ -1,0 +1,5 @@
+raft: R0295
+main: 80024a384bf077e4c12605da94f9893749381151
+tree: 45fd1f485c20f7cbcbff8c11220d1dfcdabdce4dfbe2854583d55aa09f1a6a57
+gate: affected
+when: 2026-12-26T02:18:54Z

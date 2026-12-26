@@ -497,21 +497,13 @@ func DoneSkipGate(raftID string, attempt int) string {
 	return fmt.Sprintf("done: %s blast-radius tree hash unchanged; skipping gate on attempt %d", raftID, attempt)
 }
 
-// DoneNeedsBase reports whether ./zn done's affected gate must pass --base <forkBase> (failing closed on empty digests).
-func DoneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface string) bool {
-	return forkBase != mergedOnto && !(forkSurface != "" && curSurface != "" && curSurface == forkSurface)
-}
-
-// DoneGateArgs are the arguments of ./zn done's affected gate on a done tree built on mergedOnto: --base forkBase when
-// the blast radius moved since the fork (DoneNeedsBase); else --base mergedOnto when that is not origin's main (a merge
-// train slot verifies on its predecessor's speculative commit, whose changes are not its own: R0338 final-review-001
-// F4); else none, and the gate diffs against origin/main, which is mergedOnto.
-func DoneGateArgs(forkBase, mergedOnto, originMain, forkSurface, curSurface string) []string {
+// DoneGateArgs are the arguments of ./zn done's affected gate on a done tree built on mergedOnto.
+// The gate selects from the done tree's own changes, never from what main gained since the fork (d0535).
+// When mergedOnto differs from originMain (a merge-train slot verifying on its predecessor's speculative commit,
+// f0619 / R0338 final-review-001 F4), --base mergedOnto excludes the predecessor's changes too.
+func DoneGateArgs(mergedOnto, originMain string) []string {
 	args := []string{"z-nile/check.sh", "--affected"}
-	switch {
-	case DoneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface):
-		return append(args, "--base", forkBase)
-	case mergedOnto != "" && originMain != "" && mergedOnto != originMain:
+	if mergedOnto != "" && originMain != "" && mergedOnto != originMain {
 		return append(args, "--base", mergedOnto)
 	}
 	return args

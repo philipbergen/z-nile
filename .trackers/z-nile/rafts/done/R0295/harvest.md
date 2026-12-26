@@ -1,0 +1,1 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: workerArgs passes --report-seconds rather than --cache-child, so serial printFailed needed an `if not reportSeconds then` guard matching copiedLine().

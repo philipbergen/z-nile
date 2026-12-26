@@ -1,0 +1,46 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 00:25	3 specs	0	0	test			47.794	5.475		47.794	tokens,ai
+2026-12-26 00:25	1 spec	0	0	test			21.491	5.394		21.491	tokens,ai
+2026-12-26 00:27	2 specs	0	0	test			12.854	5.493		12.854	tokens,ai
+2026-12-26 01:08	3 specs	0	0	test			4.273	3.714		4.273	tokens,ai
+2026-12-26 01:08	1 spec	0	0	test			3.943	3.101		3.943	tokens,ai
+2026-12-26 01:09	2 specs	0	0	test			4.119	3.215		4.119	tokens,ai
+2026-12-26 01:12	affected	0	0	test			178.683	40.594		178.683	tokens,ai
+2026-12-26 01:12	7 specs	0	0	test			5.692	3.030		5.692	tokens,ai
+2026-12-26 01:12	d0535: Done gate uses own diff and runner prints failed specs	56	28	build							tokens,wall,cpu,ai
+2026-12-26 01:12	3 specs	0	0	test			4.566	3.116		4.566	tokens,ai
+2026-12-26 01:13	1 spec	0	0	test			29.184	4.778		29.184	tokens,ai
+2026-12-26 01:14	2 specs	0	0	test			10.682	5.158		10.682	tokens,ai
+2026-12-26 01:16	static	0	0	test			96.254	11.118		96.254	tokens,ai
+2026-12-26 01:16	1 spec	0	0	test			27.844	6.233		27.844	tokens,ai
+2026-12-26 01:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:28	3 specs	0	0	test			12.338	5.140		12.338	tokens,ai
+2026-12-26 01:28	1 spec	0	0	test			12.418	5.579		12.418	tokens,ai
+2026-12-26 01:29	2 specs	0	0	test			9.981	6.339		9.981	tokens,ai
+2026-12-26 01:35	affected	0	0	test			305.825	32.532		305.825	tokens,ai
+2026-12-26 01:35	2 specs	0	0	test			17.213	5.564		17.213	tokens,ai
+2026-12-26 01:35	1 run	0	0	other			18.066	5.811			tokens,ai
+2026-12-26 01:36	R0295: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-26 01:36	3 specs	0	0	test			17.720	5.369		17.720	tokens,ai
+2026-12-26 01:36	3 specs	0	0	test			8.416	4.502		8.416	tokens,ai
+2026-12-26 01:36	1 run	0	0	other			27.882	10.435			tokens,ai
+2026-12-26 01:37	d0535: guard serial printFailed against --report-seconds workers	3	1	code-review							tokens,wall,cpu,ai
+2026-12-26 01:37	R0295: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 01:40	3 specs	0	0	test			47.955	4.734		47.955	tokens,ai
+2026-12-26 01:40	1 spec	0	0	test			19.694	5.278		19.694	tokens,ai
+2026-12-26 01:41	2 specs	0	0	test			7.586	5.032		7.586	tokens,ai
+2026-12-26 01:46	static	0	0	test			329.129	12.963		329.129	tokens,ai
+2026-12-26 01:49	static	0	0	test			159.464	12.744		159.464	tokens,ai
+2026-12-26 01:53	static	0	0	test			219.546	15.599		219.546	tokens,ai
+2026-12-26 01:57	static	0	0	test			181.978	15.851		181.978	tokens,ai
+2026-12-26 01:58	1 spec	0	0	test			10.750	5.993		10.750	tokens,ai
+2026-12-26 01:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 02:07	3 specs	0	0	test			6.165	3.957		6.165	tokens,ai
+2026-12-26 02:07	3 specs	0	0	test			5.681	4.198		5.681	tokens,ai
+2026-12-26 02:08	1 spec	0	0	test			29.023	5.455		29.023	tokens,ai
+2026-12-26 02:10	3 specs	0	0	test			19.147	5.064		19.147	tokens,ai
+2026-12-26 02:11	1 spec	0	0	test			30.789	5.365		30.789	tokens,ai
+2026-12-26 02:12	2 specs	0	0	test			8.148	5.264		8.148	tokens,ai
+2026-12-26 02:08	1 run	0	0	other			43.672	14.346			tokens,ai
+2026-12-26 02:12	R0295: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-26 02:28	R0295: bind d0535	58	28	deliver	24824117	gemini-4-neon-xhigh					wall,cpu,ai
