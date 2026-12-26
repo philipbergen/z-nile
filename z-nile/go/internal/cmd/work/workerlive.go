@@ -287,7 +287,7 @@ func (w *worker) release(ctx context.Context, m *me) {
 // decide is Decide for a worker of the live layer: the units other workers hold are left to them, the unit the answer names is claimed
 // before it is printed, and the claim of the worker's previous action is given up. Without the layer it is Decide itself.
 func (w *worker) decide(ctx context.Context, in Input) Decision {
-	if in.Capable == nil {
+	if in.Capable == nil && !in.MechanicalOnly {
 		can, why := w.capability()
 		in.Capable = can
 		w.say(why)
@@ -299,13 +299,19 @@ func (w *worker) decide(ctx context.Context, in Input) Decision {
 	if m == nil {
 		return Decide(in)
 	}
+	gateSlots := guardutil.WorkersOf(w.layersOf()).GateSlots
 	unit, holder := "", ""
+	retriedCap := false
 	for range maxClaims {
 		in.Claims = m.others // a unit others hold is no candidate, but still a fact: a missing one reads as landed
 		d := Decide(in)
 		var activity string
 		unit, activity = claimOf(d)
 		if unit == "" {
+			if retriedCap && (d.Action == "none" || d.Action == "wait") {
+				w.release(ctx, m)
+				return Decision{Raft: d.Raft, Ticket: d.Ticket, Action: "wait", Why: "gate_slots cap reached: ask again when a gating slot frees"}
+			}
 			w.release(ctx, m)
 			return w.nameHolders(ctx, m, d)
 		}
@@ -321,7 +327,19 @@ func (w *worker) decide(ctx context.Context, in Input) Decision {
 			if d.Layer != "" {
 				args = append(args, "--step", d.Layer)
 			}
+			if gatingActions[activity] {
+				args = append(args, "--limit", fmt.Sprintf("gate=%d", gateSlots))
+			}
 			code, reply := w.live.call(ctx, "claim", args...)
+			if code == 1 && reply["refused"] == "cap" {
+				if !retriedCap {
+					retriedCap = true
+					in.ExcludeGating = true
+					continue
+				}
+				w.release(ctx, m)
+				return Decision{Raft: d.Raft, Ticket: d.Ticket, Action: "wait", Why: "gate_slots cap reached: ask again when a gating slot frees"}
+			}
 			other, _ := reply["holder"].(string)
 			if code != 1 || reply["refused"] != "held" || other == "" {
 				return d // claimed, or the layer could not say: the answer stands
@@ -342,12 +360,17 @@ func (w *worker) nameHolders(ctx context.Context, m *me, d Decision) Decision {
 	if d.Owed != nil || len(m.others) == 0 || (d.Action != "none" && d.Action != "wait") || strings.Contains(d.Why, " is held by ") || w.live.gone {
 		return d
 	}
-	view := board.Slim(stateutil.LiveSnapshot(ctx, w.env))
-	if view == nil {
-		return d
+	if view := board.Slim(stateutil.LiveSnapshot(ctx, w.env)); view != nil {
+		if lines := view.HeldLines(m.worker, false); len(lines) > 0 {
+			d.Why = fmt.Sprintf("%s Held by other workers: %s.", d.Why, strings.Join(lines, "; "))
+			return d
+		}
 	}
-	if lines := view.HeldLines(m.worker, false); len(lines) > 0 {
-		d.Why = fmt.Sprintf("%s Held by other workers: %s.", d.Why, strings.Join(lines, "; "))
+	var pairs []string
+	for u, h := range m.others {
+		pairs = append(pairs, fmt.Sprintf("%s is held by %s", u, h))
 	}
+	slices.Sort(pairs)
+	d.Why = fmt.Sprintf("%s Held by other workers: %s.", d.Why, strings.Join(pairs, "; "))
 	return d
 }

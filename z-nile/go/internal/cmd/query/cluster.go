@@ -454,8 +454,88 @@ func PartitionCoupledGroups(issues []ClusterIssue, rafts []ClusterRaft) []Couple
 	return groups
 }
 
-// PlanCoupledRafts turns issues and rafts into deterministic raft-plan proposals and skip lines.
-func PlanCoupledRafts(issues []ClusterIssue, rafts []ClusterRaft) RaftPlan {
+// ClosureOf returns the transitive open depends_on closure starting from issue or raft id without crossing tributary+overlap edges.
+func ClosureOf(issues []ClusterIssue, rafts []ClusterRaft, id string) map[string]bool {
+	byID := make(map[string]ClusterIssue, len(issues))
+	for _, it := range issues {
+		byID[it.ID] = it
+	}
+	var start []string
+	if store.IsRaftID(id) {
+		for _, r := range rafts {
+			if r.ID == id {
+				start = append(start, r.Members...)
+				break
+			}
+		}
+	} else if _, ok := byID[id]; ok {
+		start = append(start, id)
+	}
+	if len(start) == 0 {
+		return nil
+	}
+	closure := make(map[string]bool, len(start))
+	queue := make([]string, 0, len(start))
+	for _, sid := range start {
+		if !closure[sid] {
+			closure[sid] = true
+			queue = append(queue, sid)
+		}
+	}
+	for len(queue) > 0 {
+		curID := queue[0]
+		queue = queue[1:]
+		cur, ok := byID[curID]
+		if !ok || cur.Status == "closed" || cur.Status == "done" {
+			continue
+		}
+		for _, dep := range cur.Deps {
+			d, exists := byID[dep]
+			if !exists || d.Status == "closed" || d.Status == "done" {
+				continue
+			}
+			if !closure[dep] {
+				closure[dep] = true
+				queue = append(queue, dep)
+			}
+		}
+	}
+	return closure
+}
+
+// FilterClusterScope filters issues to allowed IDs and drops any raft with a member outside allowed (nil returns inputs unchanged).
+func FilterClusterScope(issues []ClusterIssue, rafts []ClusterRaft, allowed map[string]bool) ([]ClusterIssue, []ClusterRaft) {
+	if allowed == nil {
+		return issues, rafts
+	}
+	filteredIssues := make([]ClusterIssue, 0, len(issues))
+	for _, it := range issues {
+		if allowed[it.ID] {
+			filteredIssues = append(filteredIssues, it)
+		}
+	}
+	filteredRafts := make([]ClusterRaft, 0, len(rafts))
+	for _, r := range rafts {
+		if len(r.Members) == 0 {
+			continue
+		}
+		allIn := true
+		for _, mid := range r.Members {
+			if !allowed[mid] {
+				allIn = false
+				break
+			}
+		}
+		if allIn {
+			filteredRafts = append(filteredRafts, r)
+		}
+	}
+	return filteredIssues, filteredRafts
+}
+
+// PlanCoupledRaftsScoped turns issues and rafts into deterministic raft-plan proposals limited to allowed IDs (nil for all).
+func PlanCoupledRaftsScoped(issues []ClusterIssue, rafts []ClusterRaft, allowed map[string]bool) RaftPlan {
+	issues, rafts = FilterClusterScope(issues, rafts, allowed)
 	byID := make(map[string]ClusterIssue, len(issues))
 	for _, it := range issues {
 		byID[it.ID] = it
@@ -526,6 +606,11 @@ func PlanCoupledRafts(issues []ClusterIssue, rafts []ClusterRaft) RaftPlan {
 		return plan.Skips[i].ID < plan.Skips[j].ID
 	})
 	return plan
+}
+
+// PlanCoupledRafts turns issues and rafts into deterministic raft-plan proposals and skip lines.
+func PlanCoupledRafts(issues []ClusterIssue, rafts []ClusterRaft) RaftPlan {
+	return PlanCoupledRaftsScoped(issues, rafts, nil)
 }
 
 // FormatProposal renders one RaftProposal as a copy-pasteable zn command line.

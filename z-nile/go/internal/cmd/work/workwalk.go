@@ -89,10 +89,10 @@ func nodesOf(in *Input) ([]board.RaftNode, []board.IssueNode) {
 				deps = append(deps, d)
 			}
 		}
-		// a raft built on a raft that has not landed waits on it, whatever its tickets say
+		// a raft built on unlanded raft(s) waits on them, whatever its tickets say
 		var after []string
-		if r.Where == "active" && r.On != "" && !r.OnLanded {
-			after = []string{r.On}
+		if r.Where == "active" {
+			after = slices.Clone(unlandedOns(r))
 		}
 		rafts = append(rafts, board.RaftNode{ID: r.ID, Done: r.Where == "done", Issues: r.Issues, DependsOn: deps, After: after})
 	}
@@ -318,15 +318,26 @@ func activeRaftAnswer(r RaftFact, in *Input) Answer {
 	if why, ok := r.PreCodeUnapproved[d.Ticket]; ok && d.Ticket != "" {
 		return owedOne("zn approve "+d.Ticket, fmt.Sprintf("in %[1]s (%[2]s); zn guesses %[1]s lists what to review", r.ID, why), d.Why)
 	}
+	if isForeignHost(r) {
+		return waitsOn(nil, d.Why)
+	}
 	if len(r.Unapproved) > 0 {
 		return owedBy(approveNotes(r), d.Why)
 	}
-	if r.On != "" {
-		if find(in.Rafts, r.On) != nil {
-			return waitsOn([]string{r.On}, d.Why)
+	if unlanded := unlandedOns(r); len(unlanded) > 0 {
+		var present, missing []string
+		for _, onID := range unlanded {
+			if find(in.Rafts, onID) != nil {
+				present = append(present, onID)
+			} else {
+				missing = append(missing, onID)
+			}
 		}
-		why := fmt.Sprintf("%s is built on %s, which has not landed and is not in the tracker", r.ID, r.On)
-		return owedOne(doc, why, why)
+		if len(missing) > 0 {
+			why := fmt.Sprintf("%s is built on %s, which has not landed and is not in the tracker", r.ID, strings.Join(missing, ", "))
+			return owedOne(doc, why, why)
+		}
+		return waitsOn(present, d.Why)
 	}
 	return owedOne(doc, d.Why, d.Why)
 }
@@ -335,8 +346,9 @@ func repairRaft(r RaftFact) Decision {
 	return Decision{Raft: r.ID, Action: "fix", Why: fmt.Sprintf("ready refuses %s: %s. Repair it in guess mode (z-raft: a new coherence round, zn unfold and fold again, or the member's z-design), merge the pull request when it is green, then ask again.", r.ID, blocked(r))}
 }
 
-func readyOnBase(r RaftFact, base string) Decision {
-	return Decision{Raft: r.ID, Action: "ready", Why: fmt.Sprintf("%[1]s is prepared and depends on %[2]s, whose layers are finished. From the main checkout run zn ready %[1]s --on %[2]s, then ask again.", r.ID, base)}
+func readyOnBase(r RaftFact, bases []string) Decision {
+	onFlags := "--on " + strings.Join(bases, " --on ")
+	return Decision{Raft: r.ID, Action: "ready", OnBases: slices.Clone(bases), Why: fmt.Sprintf("%[1]s is prepared and depends on %[2]s, whose layers are finished. From the main checkout run zn ready %[1]s %[3]s, then ask again.", r.ID, strings.Join(bases, ", "), onFlags)}
 }
 
 func raftAnswer(r RaftFact, in *Input, waits []string) Answer {
@@ -416,16 +428,16 @@ func raftAnswer(r RaftFact, in *Input, waits []string) Answer {
 	}
 	multi := false
 	if readyOn(r) {
-		base, why := baseFor(r, in.Rafts, all)
-		if base != "" {
-			return act(readyOnBase(r, base))
+		bases, why := basesFor(r, in.Rafts, all)
+		if len(bases) > 0 {
+			return act(readyOnBase(r, bases))
 		}
-		multi = strings.Contains(why, "built on one raft")
+		multi = strings.Contains(why, "at most 3")
 	}
 	if len(waits) > 0 {
 		why := fmt.Sprintf("%s waits on %s", r.ID, strings.Join(waits, ", "))
 		if multi {
-			why += ": a raft is built on one raft until several bases are supported"
+			why += ": a raft is built on at most 3 rafts"
 		}
 		return waitsOn(waits, why)
 	}
@@ -433,7 +445,7 @@ func raftAnswer(r RaftFact, in *Input, waits []string) Answer {
 	return owedOne(doc, why, why)
 }
 
-func issueAnswer(i IssueFact, in *Input, waits []string) Answer {
+func issueAnswer(i IssueFact, in *Input, waits []string, closure map[string]bool) Answer {
 	all := in.Issues
 	doc := issueDoc(i.Root, i.ID)
 	if i.Added {
@@ -467,6 +479,11 @@ func issueAnswer(i IssueFact, in *Input, waits []string) Answer {
 	if i.Status == "prepared" && i.DesignReady && i.GroupedBy != "" {
 		// a rafting claim is in flight: nothing to do to the ticket until its rafting pull request merges
 		return waitsOn(nil, fmt.Sprintf("%s is being grouped by %s (z-raft): wait for its rafting pull request", i.ID, i.GroupedBy))
+	}
+	if closure != nil && i.Raft == "" && i.Status == "prepared" && i.DesignReady && i.ReworkOpen == nil && !i.Solo {
+		if d, handled, _ := evalClusterCandidate(i, all, in.Rafts, 0, in, closure); handled && d.Action != "" {
+			return act(d)
+		}
 	}
 	action, why := issuePick(i, all, 1, true, in.Rafts)
 	if action == "" && why == "" {
@@ -502,6 +519,12 @@ func WalkOf(in *Input, target string, within []string) Walk {
 	}
 	_, cyclic := board.DepBands(units)
 	cyclic = slices.DeleteFunc(cyclic, func(id string) bool { return !slices.Contains(ids, id) })
+	var namedClosure map[string]bool
+	if within == nil && issueOf(in.Issues, target) != nil && find(in.Rafts, target) == nil {
+		if targetIss := issueOf(in.Issues, target); targetIss.Raft == "" {
+			namedClosure = closureForIssue(in.Issues, in.Rafts, target)
+		}
+	}
 	for _, u := range w.Units {
 		r, i := find(in.Rafts, u.ID), issueOf(in.Issues, u.ID)
 		switch {
@@ -516,7 +539,7 @@ func WalkOf(in *Input, target string, within []string) Walk {
 		case r != nil:
 			w.Answers[u.ID] = raftAnswer(*r, in, u.WaitsOn)
 		case i != nil:
-			w.Answers[u.ID] = issueAnswer(*i, in, u.WaitsOn)
+			w.Answers[u.ID] = issueAnswer(*i, in, u.WaitsOn, namedClosure)
 		default:
 			w.Answers[u.ID] = owedOne(u.ID, "is not in the tracker", u.ID+" is not in the tracker")
 		}
@@ -799,7 +822,7 @@ func PickTributaryUnit(in Input, tributary string) (Decision, bool, error) {
 		} else if iss := issueOf(in.Issues, id); iss != nil && iss.Raft == "" {
 			handled := false
 			if !iss.Added && iss.BudgetWhy == "" && iss.Status == "prepared" && iss.DesignReady && iss.ReworkOpen == nil {
-				cd, h, _ := evalClusterCandidate(*iss, in.Issues, in.Rafts, 1, &in)
+				cd, h, _ := evalClusterCandidate(*iss, in.Issues, in.Rafts, 1, &in, nil)
 				handled = h
 				if handled && cd.Action != "" {
 					d, elig = cd, true
@@ -934,7 +957,7 @@ func (p picker) resume(tier int) (Decision, bool) {
 	for _, landing := range []bool{true, false} {
 		var fitting []RaftFact
 		for _, r := range p.rafts {
-			if r.Where != "active" || r.Holder == "" || r.Holder != p.in.Author || !Free(r.ID, p.in) || (r.On != "" && !r.OnLanded) != (tier == 2) {
+			if r.Where != "active" || r.Holder == "" || r.Holder != p.in.Author || !Free(r.ID, p.in) || (len(unlandedOns(r)) > 0) != (tier == 2) {
 				continue
 			}
 			action := ForRaft(r, nil).Action
@@ -979,14 +1002,14 @@ func (p picker) pick(tier int) (Decision, bool) {
 		}
 	} else {
 		var on []RaftFact
-		baseOf := make(map[string]string)
+		baseOf := make(map[string][]string)
 		for _, r := range p.rafts {
 			if !readyOn(r) {
 				continue
 			}
-			if base, _ := baseFor(r, p.in.Rafts, p.in.Issues); base != "" {
+			if bases, _ := basesFor(r, p.in.Rafts, p.in.Issues); len(bases) > 0 {
 				on = append(on, r)
-				baseOf[r.ID] = base
+				baseOf[r.ID] = bases
 			}
 		}
 		if r := firstOf(on, p.in); r != nil {
@@ -1025,7 +1048,7 @@ func (p picker) clusterOrReady(tier int) (Decision, bool) {
 			continue
 		}
 		if i.Raft == "" && !i.Added && i.BudgetWhy == "" && i.Status == "prepared" && i.DesignReady && i.ReworkOpen == nil {
-			if d, handled, _ := evalClusterCandidate(*i, p.in.Issues, p.in.Rafts, tier, p.in); handled {
+			if d, handled, _ := evalClusterCandidate(*i, p.in.Issues, p.in.Rafts, tier, p.in, nil); handled {
 				if d.Action != "" {
 					return p.with(d)
 				}
@@ -1077,6 +1100,9 @@ func ActivityOf(in Input, d Decision) (activity, unit, level string) {
 	case d.Action == "fix" && d.Raft != "":
 		activity = "design" // a member that is not design: ready is unfolded, designed and folded again
 		fromMember = true
+	case d.Action == "fix" && d.Ticket != "":
+		activity = "design" // a raftless issue ready refuses is repaired in z-design
+		fromMember = true
 	case d.Action == "draft" && member != nil:
 		fromMember = true
 		if member.ReworkOpen != nil && needsCapture(member.ReworkOpen) {
@@ -1106,7 +1132,7 @@ var raftID = regexp.MustCompile(`^R\d`)
 // out of the facts) and the pass is made again; when nothing is left, the answer is a wait that names what kind of worker the units wait
 // for.
 func Decide(in Input) Decision {
-	if in.Capable == nil {
+	if in.Capable == nil && !in.MechanicalOnly && !in.ExcludeGating {
 		return decideOnce(&in)
 	}
 	lacking := make(map[string]string)
@@ -1114,7 +1140,13 @@ func Decide(in Input) Decision {
 	in.lacking = lacking
 	lackOf := func(d Decision) (unit, line string) {
 		activity, unit, level := ActivityOf(in, d)
-		if activity == "" {
+		if in.MechanicalOnly && !mechanicalActions[d.Action] {
+			return unit, fmt.Sprintf("%s %s needs a model (--cli none runs only mechanical actions)", unit, d.Action)
+		}
+		if in.ExcludeGating && gatingActions[d.Action] {
+			return unit, fmt.Sprintf("%s %s waits for a gating slot (gate_slots cap reached)", unit, d.Action)
+		}
+		if in.MechanicalOnly || in.Capable == nil || activity == "" {
 			return unit, ""
 		}
 		need := in.Capable.Lacks(activity, level, TurnIn(in, d, activity))

@@ -498,17 +498,14 @@ func (idx *Index) loadReadyHoldersLocked(ctx context.Context, mainSHA string) ma
 				continue
 			}
 			h := ReadyHolder{Who: parts[1], When: parts[2]}
-			for _, line := range strings.Split(body, "\n") {
-				if line == "Lands: approved" {
-					h.Lands = true
-				}
-				if line == "Stack: optimistic" {
-					h.Optimistic = true
-				}
-				if on, has := strings.CutPrefix(line, "On: "); has && isRaftID(on) && h.On == "" {
-					h.On = on
-				}
+			tr := trackerfmt.ParseReadyTrailers(body)
+			h.Lands = tr.Lands
+			h.Optimistic = tr.Optimistic
+			h.Ons = tr.Ons
+			if len(tr.Ons) > 0 {
+				h.On = tr.Ons[0]
 			}
+			h.Host = tr.Host
 			out[rid] = h
 		}
 	}

@@ -124,10 +124,7 @@ func (c *command) apply(run, root string, shown []QueueRow) (int, error) {
 	if len(a.touchedRafts) > 0 {
 		units := make([]DepUnit, 0, len(a.touchedRafts))
 		for _, rid := range a.touchedRafts {
-			var waits []string
-			if on := guardutil.ReadyRecordOf(c.ctx, c.env.RepoRoot, c.env.Environ, rid).On; on != "" {
-				waits = []string{on}
-			}
+			waits := readyWaits(guardutil.ReadyRecordOf(c.ctx, c.env.RepoRoot, c.env.Environ, rid), rid)
 			units = append(units, DepUnit{ID: rid, WaitsOn: waits})
 		}
 		bands, _ := DepGraphBands(units)

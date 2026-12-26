@@ -66,9 +66,13 @@ type RaftFact struct {
 	Root        string  // the project's tracker root, "" when the reader has not placed it
 
 	Lands             bool     // done asks every member for an approval that holds
-	On                string   // the raft it is built on
-	OnLanded          bool     // that raft is done
+	On                string   // the first unlanded (or first) raft it is built on
+	Ons               []string // all rafts it is built on (1..3, sorted)
+	UnlandedOn        []string // the rafts in Ons that have not landed yet
+	OnLanded          bool     // every raft it is built on is done
 	Optimistic        bool     // readied with Stack: optimistic
+	Host              string   // durable claim Host: trailer from the ready commit
+	LocalHost         string   // this machine's sanitized host name for foreign-host comparison
 	StackHold         string   // non-empty formatted hold when held in the inbox
 	Unapproved        []string // "<id> (<why>)" per member whose approval does not hold, read once the final review is approved
 	Outside           []string // depends_on ids of its members that are not members
@@ -165,26 +169,28 @@ type Capability struct {
 
 // Input is everything Decide reads.
 type Input struct {
-	KeeperProblem func(r RaftFact) string     // why `status <R> prepared` would refuse this raft; "" for nothing
-	ClaimOf       func(r RaftFact) *ClaimFact // looked up only for a unit of a named walk
-	GivenBack     string                      // the unit this session gave back last
-	Asked         string
-	Held          string
-	Author        string // "Name <email>" of this checkout
-	Released      int    // how many rafts this session released in a row
-	Scope         string // a project's tracker root; "" is every project
-	Rafts         []RaftFact
-	Issues        []IssueFact
-	Session       string              // "" when it cannot be named: nothing held is resumed
-	Carriers      map[string]Carrier  // by raft or issue id
-	One           bool                // a named raft answers only its own next action
-	Tributary     string              // an unnamed pick is limited to this tributary and what it depends on
-	Optimistic    bool                // continuous optimistic tributary flow (--optimistic)
-	Claims        map[string]string   // unit id -> the worker that holds its activity
-	Capable       *Capability         // nil: it can deliver everything
-	Plans         map[string][]string // PlanKey(root, tributary) -> ordered ID list
-	PlanErrors    map[string]error    // PlanKey(root, tributary) -> parse/validation error
-	lacking       map[string]string   // set by Decide: unit id -> its waiting line
+	KeeperProblem  func(r RaftFact) string     // why `status <R> prepared` would refuse this raft; "" for nothing
+	ClaimOf        func(r RaftFact) *ClaimFact // looked up only for a unit of a named walk
+	GivenBack      string                      // the unit this session gave back last
+	Asked          string
+	Held           string
+	Author         string // "Name <email>" of this checkout
+	Released       int    // how many rafts this session released in a row
+	Scope          string // a project's tracker root; "" is every project
+	Rafts          []RaftFact
+	Issues         []IssueFact
+	Session        string              // "" when it cannot be named: nothing held is resumed
+	Carriers       map[string]Carrier  // by raft or issue id
+	One            bool                // a named raft answers only its own next action
+	Tributary      string              // an unnamed pick is limited to this tributary and what it depends on
+	Optimistic     bool                // continuous optimistic tributary flow (--optimistic)
+	Claims         map[string]string   // unit id -> the worker that holds its activity
+	Capable        *Capability         // nil: it can deliver everything
+	MechanicalOnly bool                // --cli none: return only mechanical actions
+	ExcludeGating  bool                // cap refusal retry: skip gating actions
+	Plans          map[string][]string // PlanKey(root, tributary) -> ordered ID list
+	PlanErrors     map[string]error    // PlanKey(root, tributary) -> parse/validation error
+	lacking        map[string]string   // set by Decide: unit id -> its waiting line
 }
 
 // PlanKey returns the map key for a project root's tributary plan.
@@ -211,9 +217,48 @@ var activityOf = map[string]string{
 	"implement":    "code",
 	"rework":       "code",
 	"finish":       "code",
+	"review":       "code",
 	"trace":        "code",
 	"final-review": "final-review",
 	"ready":        "code", // a readied raft is built next: a CLI that cannot code it is not handed it
+}
+
+// mechanicalActions are the actions allowed under --cli none.
+var mechanicalActions = map[string]bool{
+	"ready":   true,
+	"restack": true,
+	"done":    true,
+	"stage":   true,
+	"release": true,
+	"wait":    true,
+	"end":     true,
+	"none":    true,
+}
+
+// gatingActions are the actions capped by [workers] gate_slots.
+var gatingActions = map[string]bool{
+	"draft":     true,
+	"fix":       true,
+	"implement": true,
+	"finish":    true,
+	"rework":    true,
+	"done":      true,
+	"stage":     true,
+	"restack":   true,
+}
+
+func unlandedOns(r RaftFact) []string {
+	if len(r.UnlandedOn) > 0 {
+		return r.UnlandedOn
+	}
+	if r.On != "" && !r.OnLanded {
+		return []string{r.On}
+	}
+	return nil
+}
+
+func isForeignHost(r RaftFact) bool {
+	return r.Where == "active" && r.Host != "" && r.LocalHost != "" && r.Host != r.LocalHost
 }
 
 // Owed is something only the person can do: a command to paste, or the path of a file to edit or answer, and what to do.
@@ -224,12 +269,13 @@ type Owed struct {
 
 // Decision is the one next action.
 type Decision struct {
-	Owed   []Owed // a stop: what the person owes
-	Raft   string
-	Layer  string
-	Ticket string
-	Action string
-	Why    string
+	Owed    []Owed // a stop: what the person owes
+	Raft    string
+	Layer   string
+	Ticket  string
+	Action  string
+	Why     string
+	OnBases []string `json:"onBases,omitempty"` // structured --on base raft IDs for mechanical ready execution
 }
 
 // Free says whether this session may resume a held item nobody named: only a session that can be named, and only when no other live
@@ -529,6 +575,9 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 	if r.StackHold != "" {
 		return of(r, "wait", fmt.Sprintf("%s is held in the inbox (%s): ask the person to run zn stack resolve %s --action continue|restack|drop", r.ID, r.StackHold, r.ID), "", nil)
 	}
+	if isForeignHost(r) {
+		return of(r, "wait", fmt.Sprintf("%s is held on %s: ask again once that host releases or R0100 takes it over", r.ID, r.Host), "", nil)
+	}
 	for i, issue := range r.Issues {
 		if d, ok := forLayer(r, issue, layerAt(r, i+1, issue)); ok {
 			return d
@@ -629,7 +678,8 @@ func forBuiltRaft(r RaftFact) Decision {
 	if !r.TraceOK {
 		return of(r, "trace", fmt.Sprintf("zn trace %s --check does not pass. Fix %s, then ask again.", r.ID, traceFile), "", nil)
 	}
-	onUnlanded := r.On != "" && !r.OnLanded
+	unlanded := unlandedOns(r)
+	onUnlanded := len(unlanded) > 0
 	if !onUnlanded && r.Staged != nil && !*r.Staged && (len(r.Unapproved) > 0 || r.Dispatched) {
 		return of(r, "stage", fmt.Sprintf("Run zn done %[1]s --stage to rehearse the merge and affected gate before owner approval. If staging fails, fix the failure on the branch (re-finishing, re-reviewing, and re-checking trace if code changes) and re-stage; once staging passes, ask again.", r.ID), "", nil)
 	}
@@ -643,8 +693,11 @@ func forBuiltRaft(r RaftFact) Decision {
 		}
 		return of(r, "wait", fmt.Sprintf("%[1]s waits for the person: zn approve %[2]s from anywhere in the checkout (%[3]s); zn guesses %[1]s lists what to review. Tell the person, then ask again with no raft.", r.ID, strings.Join(ids, ", "), strings.Join(r.Unapproved, ", ")), "", nil)
 	}
-	if r.On != "" && !r.OnLanded {
-		return of(r, "wait", fmt.Sprintf("%s is built on %s, which has not landed. Tell the person, then ask again with no raft.", r.ID, r.On), "", nil)
+	if onUnlanded {
+		if len(unlanded) == 1 {
+			return of(r, "wait", fmt.Sprintf("%s is built on %s, which has not landed. Tell the person, then ask again with no raft.", r.ID, unlanded[0]), "", nil)
+		}
+		return of(r, "wait", fmt.Sprintf("%s is built on %s, which have not landed. Tell the person, then ask again with no raft.", r.ID, strings.Join(unlanded, ", ")), "", nil)
 	}
 	if r.Dispatched {
 		return of(r, "wait", fmt.Sprintf("%[1]s is staged and ready to land; the person runs zn done %[1]s with their own credentials.", r.ID), "", nil)

@@ -112,7 +112,9 @@ type holder struct {
 	who, when  string
 	lands      bool
 	on         string
+	ons        []string
 	optimistic bool
+	host       string
 }
 
 // git runs git in the checkout; false when it failed.
@@ -410,17 +412,14 @@ func (r *reader) readHolders() {
 			continue
 		}
 		h := holder{who: parts[1], when: parts[2]}
-		for _, line := range strings.Split(body, "\n") {
-			if line == "Lands: approved" {
-				h.lands = true
-			}
-			if line == "Stack: optimistic" {
-				h.optimistic = true
-			}
-			if on, ok := strings.CutPrefix(line, "On: "); ok && store.IsRaftID(on) && h.on == "" {
-				h.on = on
-			}
+		tr := trackerfmt.ParseReadyTrailers(body)
+		h.lands = tr.Lands
+		h.optimistic = tr.Optimistic
+		h.ons = tr.Ons
+		if len(tr.Ons) > 0 {
+			h.on = tr.Ons[0]
 		}
+		h.host = tr.Host
 		r.holders[id] = h
 	}
 }
@@ -520,6 +519,27 @@ func (r *reader) stacked(issues []string, layers []LayerFact, tips map[int]tip, 
 	}
 	clean, _ := deliveryutil.CanMergeCleanly(r.ctx, r.env, base, onto)
 	return clean
+}
+
+// unlandedBasesStacked reports whether layer 1 descends from the current top layer tip of every unlanded base raft.
+func (r *reader) unlandedBasesStacked(unlanded []string, tips map[int]tip) bool {
+	if len(unlanded) == 0 {
+		return true
+	}
+	l1, ok := tips[1]
+	if !ok || l1.sha == "" {
+		return false
+	}
+	for _, baseID := range unlanded {
+		top, okTop := topOf(r.tipsOf(baseID))
+		if !okTop || top.sha == "" {
+			return false
+		}
+		if _, ok := r.git("merge-base", "--is-ancestor", top.sha, l1.sha); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // restackStopped reads the marker a stopped restack leaves in the raft's worktree; nil when none is open.
@@ -789,18 +809,38 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	fact.TraceOK = fact.Trace && fact.FinalReview == "approved"
 
 	h, readied := r.holders[id]
-	fact.Holder, fact.Since, fact.Lands, fact.On, fact.Optimistic = h.who, h.when, h.lands, h.on, h.optimistic
-	fact.OnLanded = h.on != "" && r.landed(h.on)
+	fact.Holder, fact.Since, fact.Lands, fact.Optimistic = h.who, h.when, h.lands, h.optimistic
+	fact.Host = h.host
+	fact.LocalHost = guardutil.HostName(r.env.Environ)
+	ons := h.ons
+	if len(ons) == 0 && h.on != "" {
+		ons = []string{h.on}
+	}
+	fact.Ons = slices.Clone(ons)
+	var unlanded []string
+	for _, onID := range ons {
+		if !r.landed(onID) {
+			unlanded = append(unlanded, onID)
+		}
+	}
+	fact.UnlandedOn = unlanded
+	if len(unlanded) > 0 {
+		fact.On = unlanded[0]
+		fact.OnLanded = false
+	} else if len(ons) > 0 {
+		fact.On = ons[0]
+		fact.OnLanded = true
+	}
 	finals := deliveryutil.EasyReviewTexts(landingSides)
 	base := r.main
 	tips := r.tips[id]
 	if a.state == "active" {
-		if readied && h.on != "" && !fact.OnLanded { // a raft built on an unlanded raft sits on its base commit, not on main
+		if readied && len(fact.UnlandedOn) > 0 { // a raft built on unlanded raft(s) sits on its base commit, not on main
 			base = r.baseOf(id)
 		}
 		raftStoreItem := store.Item{ID: id, Dir: a.dir, Doc: a.path, Root: a.root()}
 		fact.Layers = r.layerFacts(raftStoreItem, fact.Marked, fact.Issues, tips, base)
-		fact.Stacked = r.stacked(fact.Issues, fact.Layers, tips, base, h.on == "" || fact.OnLanded)
+		fact.Stacked = r.stacked(fact.Issues, fact.Layers, tips, base, len(fact.UnlandedOn) == 0) && r.unlandedBasesStacked(fact.UnlandedOn, tips)
 		fact.RestackStopped = r.restackStopped(id)
 	}
 	// only a raft whose document says `light: true` is ever light, and only an active one is judged
@@ -1142,7 +1182,7 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 				minRound = completion.NextRound(onMain, nil)
 			}
 			baseRef := ""
-			if fact.On != "" && !fact.OnLanded {
+			if len(fact.UnlandedOn) > 0 {
 				baseRef = r.baseOf(fact.ID)
 			}
 			if accRes, _, aerr := query.CheckRaftAcceptance(r.ctx, r.env.RepoRoot, r.env.Environ, tr, raftItem, bindItems, baseRef, top.sha, minRound); aerr != nil {
@@ -1474,8 +1514,14 @@ func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error
 		fact := &in.Rafts[i]
 		if fact.Where == "backlog" && fact.Status == "prepared" && !fact.DepsMet {
 			// what ready --on would say
-			if on, _ := baseFor(*fact, in.Rafts, in.Issues); on != "" {
-				why := r.blockFor(fact.ID, find(in.Rafts, on).Issues)
+			if bases, _ := basesFor(*fact, in.Rafts, in.Issues); len(bases) > 0 {
+				var union []string
+				for _, bID := range bases {
+					if b := find(in.Rafts, bID); b != nil {
+						union = append(union, b.Issues...)
+					}
+				}
+				why := r.blockFor(fact.ID, union)
 				fact.BlockOn = &why
 			}
 		}

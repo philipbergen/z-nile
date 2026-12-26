@@ -108,6 +108,7 @@ z-nile/go/internal/cmd/approve/approve.go
 z-nile/go/internal/cmd/approve/approve_test.go
 z-nile/go/internal/cmd/approve/batch.go
 z-nile/go/internal/cmd/approve/batch_test.go
+z-nile/go/internal/cmd/approve/f0420_test.go
 z-nile/go/internal/cmd/approve/f0714_review_test.go
 z-nile/go/internal/cmd/approve/gather.go
 z-nile/go/internal/cmd/approve/land.go
@@ -184,6 +185,7 @@ z-nile/go/internal/cmd/deliveryutil/derivedspend_test.go
 z-nile/go/internal/cmd/deliveryutil/donetree.go
 z-nile/go/internal/cmd/deliveryutil/donetree_test.go
 z-nile/go/internal/cmd/deliveryutil/exec.go
+z-nile/go/internal/cmd/deliveryutil/f0420_test.go
 z-nile/go/internal/cmd/deliveryutil/guesscheck.go
 z-nile/go/internal/cmd/deliveryutil/layergit_ext.go
 z-nile/go/internal/cmd/deliveryutil/liveemit.go
@@ -269,6 +271,7 @@ z-nile/go/internal/cmd/guardbash/guardbash.go
 z-nile/go/internal/cmd/guardbash/guardbash_test.go
 z-nile/go/internal/cmd/guardutil/batch.go
 z-nile/go/internal/cmd/guardutil/env.go
+z-nile/go/internal/cmd/guardutil/f0420_test.go
 z-nile/go/internal/cmd/guardutil/guardutil_test.go
 z-nile/go/internal/cmd/guardutil/ids.go
 z-nile/go/internal/cmd/guardutil/layergit.go
@@ -530,6 +533,7 @@ z-nile/go/internal/cmd/work/budget_test.go
 z-nile/go/internal/cmd/work/carriers.go
 z-nile/go/internal/cmd/work/cmd.go
 z-nile/go/internal/cmd/work/edge_test.go
+z-nile/go/internal/cmd/work/f0420_test.go
 z-nile/go/internal/cmd/work/f0714_f0715_review_test.go
 z-nile/go/internal/cmd/work/fanout.go
 z-nile/go/internal/cmd/work/fanout_run.go
@@ -548,6 +552,9 @@ z-nile/go/internal/cmd/work/workerlive.go
 z-nile/go/internal/cmd/work/workgraph.go
 z-nile/go/internal/cmd/work/workpick.go
 z-nile/go/internal/cmd/work/workread.go
+z-nile/go/internal/cmd/work/workrelease.go
+z-nile/go/internal/cmd/work/workrun.go
+z-nile/go/internal/cmd/work/workwait.go
 z-nile/go/internal/cmd/work/workwalk.go
 z-nile/go/internal/cmd/worktree/prune.go
 z-nile/go/internal/cmd/worktree/worktree.go
@@ -954,10 +961,13 @@ z-nile/go/internal/trackerfmt/approval_test.go
 z-nile/go/internal/trackerfmt/contract.go
 z-nile/go/internal/trackerfmt/overrides.go
 z-nile/go/internal/trackerfmt/provenance.go
+z-nile/go/internal/trackerfmt/ready.go
+z-nile/go/internal/trackerfmt/ready_test.go
 z-nile/go/internal/trackerfmt/rework.go
 z-nile/go/internal/trackerfmt/rounds.go
 z-nile/go/internal/trackerfmt/sections.go
 z-nile/go/internal/trackerfmt/spend.go
+z-nile/go/internal/trackerindex/f0420_test.go
 z-nile/go/internal/trackerindex/f0714_review_test.go
 z-nile/go/internal/trackerindex/index.go
 z-nile/go/internal/trackerindex/itemview.go

@@ -23,3 +23,11 @@
 - Pros: Minimal diff, reuses shipped Go znlive
 - Cons: Depends on znlive binary being built for live mode
 - Ref: none
+
+## D4 | implementation | 2026-12-26 | Adapt synthetic raft check.sh template in acceptance/delta_test.go
+- Trigger: guess
+- Choice: Adapt acceptance/delta_test.go line 174 to check "RC0: ok" true
+- Alternatives: Adapt fixture template; weaken CheckSingleReady; stop on typo
+- Pros: Keeps CheckSingleReady fail-closed and matches the real repo template
+- Cons: Modifies one line of acceptance/delta_test.go requiring Acceptance audit: in final review
+- Ref: G6
