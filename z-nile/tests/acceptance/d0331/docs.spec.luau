@@ -15,19 +15,19 @@ return t.spec("d0331 the skills on a main that moved", function(it)
 		"AC10: zz-execute Phase 5 no longer orders a restack because main moved, and says when one is needed",
 		function()
 			local text = fs.readFile(`{TOP}/z-nile/skills/zz-execute/SKILL.md`)
-			t.expect(has(text, "If `main` moved, `./zn restack <R-id>`")).toBe(false)
+			t.expect(has(text, "If `main` moved, `zn restack <R-id>`")).toBe(false)
 			t.expect(has(text, "so the stack is on that main before `done`")).toBe(false)
 			-- f0399's restack after the raft it was built on lands is still named (d0331 Design 1a)
 			t.expect(
 				has(
 					text,
-					"after a fix on a lower layer, or when `./zn trace` or `done` asks for it on a raft readied `--on` another raft once that raft has landed."
+					"after a fix on a lower layer, or when `zn trace` or `done` asks for it on a raft readied `--on` another raft once that raft has landed."
 				)
 			).toBe(true)
 			t.expect(
 				has(
 					text,
-					"2. A `main` that moved needs no restack: `./zn finish`, `./zn trace` and `done` judge layer 1 against the commit where it left `main`, and `done` merges the stack onto the newest `main` and runs the gate on that merged tree. If `main` moves again during that gate, `done` merges and gates again by itself, up to nine times. Run `./zn restack <R-id>` only when `done` reports a conflict or a red gate on the merged tree"
+					"2. A `main` that moved needs no restack: `zn finish`, `zn trace` and `done` judge layer 1 against the commit where it left `main`, and `done` merges the stack onto the newest `main` and runs the gate on that merged tree. If `main` moves again during that gate, `done` merges and gates again by itself, up to nine times. Run `zn restack <R-id>` only when `done` reports a conflict or a red gate on the merged tree"
 				)
 			).toBe(true)
 		end
@@ -38,7 +38,7 @@ return t.spec("d0331 the skills on a main that moved", function(it)
 		t.expect(
 			has(
 				text,
-				"`--abort` restores the layers not yet pushed and leaves the pushed ones). Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `./zn done` merges the stack onto the newest `main` itself."
+				"`--abort` restores the layers not yet pushed and leaves the pushed ones). Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `zn done` merges the stack onto the newest `main` itself."
 			)
 		).toBe(true)
 	end)

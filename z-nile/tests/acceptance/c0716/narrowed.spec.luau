@@ -363,7 +363,7 @@ func portIdeaHint(name, got string) (string, error) {
 local MUTANTS: { [string]: { comment: string, piece: string } } = {
 	[S_F0464_DOCS] = {
 		comment = "-- c0716 override: accept either standalone or f0715 concept-coupled Next step wording",
-		piece = 't.expect(has(s, "`./zn ready <issue-id> --on <R-id>`")).toBe(true)',
+		piece = 't.expect(has(s, "`zn ready <issue-id> --on <R-id>`")).toBe(true)',
 	},
 	[S_C0116_DOCS] = {
 		comment = "-- c0716 override: accept either single-type or f0715 supporting-chore wording",
@@ -457,12 +457,12 @@ return t.spec("c0716 narrowed promoted specs for f0715 concept-coupled raft pack
 		"f0464/docs.spec.luau accepts pre- and post-f0715 wording while keeping absence pins and whole-file pin",
 		function()
 			local text = read(S_F0464_DOCS)
-			t.expect(has(text, 't.expect(has(s, "`./zn ready <issue-id>`")).toBe(true)')).toBe(true)
+			t.expect(has(text, 't.expect(has(s, "`zn ready <issue-id>`")).toBe(true)')).toBe(true)
 			t.expect(has(text, 'has(rules, "making its `single: true` raft in its claim commit")')).toBe(true)
 			t.expect(
 				has(
 					text,
-					't.expect(has(s, "neither `./zn work` nor `./zn dispatch` starts a rafting step")).toBe(true)'
+					't.expect(has(s, "neither `zn work` nor `zn dispatch` starts a rafting step")).toBe(true)'
 				)
 			).toBe(false)
 			verifyWholeFilePin(S_F0464_DOCS, text)

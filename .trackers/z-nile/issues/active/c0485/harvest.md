@@ -6,3 +6,5 @@
 - design-review-002 F1 (erred zz-test, upstream z-design): one-off: allowProseRe still allowed from/says/said/names with unanchored optional backticks, masking 6 real ./zn command invocations; tightened to bare ./zn comparison prose only and verified with negative stub mutants.
 - design-review-002 F2 (erred z-design): one-off: moving handoff.go into c0485 broke promoted f0627/handoff_test.go lines 196/201/202, absent from Overrides; added to Overrides with exact needle scope.
 - design-review-002 F3 (erred z-design): z-design/run-the-other-rafts-specs
+- review-001 F1 (erred z-design, upstream zz-review): one-off: design declared overrides for f0529/ac6_wiring_test.go and f0627/{docs,handoff}_test.go without checking hardcoded ID-masked SHA-256 digests in done/f0529/check.sh:66 and done/f0627/check.sh:64,70.
+- review-001 F2 (erred zz-execute): one-off: finished layer 8154ebe1c2 without appending the passing Verification log entry, local Design deviations, and slow-tier edited Luau spec results to c0485.md.

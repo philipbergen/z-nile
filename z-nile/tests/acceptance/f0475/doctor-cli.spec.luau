@@ -163,7 +163,7 @@ return t.spec("f0475 zn doctor CLI", function(it)
 
 			local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
 			t.expect(has(rules, "`doctor`")).toBe(true)
-			t.expect(has(rules, "./zn doctor")).toBe(true)
+			t.expect(has(rules, "zn doctor")).toBe(true)
 			local arch = fs.readFile(`{TOP}/z-nile/skills/zz-arch/SKILL.md`)
 			t.expect(has(arch, "doctor")).toBe(true)
 			local testSkill = fs.readFile(`{TOP}/z-nile/skills/zz-test/SKILL.md`)

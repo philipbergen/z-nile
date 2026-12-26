@@ -55,7 +55,7 @@ return t.spec("c0118 board docs", function(it)
 				"Views Rafts and Issues",
 				"not a third view",
 				"unless `-O`",
-				"`./zn board [--out PATH] [-O]`",
+				"`zn board [--out PATH] [-O]`",
 			}
 		do
 			if not has(row, phrase) then

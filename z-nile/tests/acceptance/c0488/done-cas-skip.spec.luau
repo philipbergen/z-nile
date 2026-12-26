@@ -459,7 +459,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			t.expect(
 				has(
 					text,
-					"after a fix on a lower layer, or when `./zn trace` or `done` asks for it on a raft readied `--on` another raft once that raft has landed."
+					"after a fix on a lower layer, or when `zn trace` or `done` asks for it on a raft readied `--on` another raft once that raft has landed."
 				)
 			).toBe(true)
 			t.expect(

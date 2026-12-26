@@ -34,7 +34,7 @@ func TestAC4_SkillDocsStateTrackerOnlyException(t *testing.T) {
 	}
 	step4 := merging[s4 : s4+1+s5]
 	for _, want := range []string{
-		"./zn merge-ready",
+		"zn merge-ready",
 		"--base",
 		"tracker-only",
 		"disjoint",
@@ -49,8 +49,8 @@ func TestAC4_SkillDocsStateTrackerOnlyException(t *testing.T) {
 	// Other commands lists ./zn merge-ready.
 	oStart := strings.Index(rules, "## Other commands")
 	oEnd := strings.Index(rules, "## Sync and claim")
-	if oStart < 0 || oEnd <= oStart || !strings.Contains(rules[oStart:oEnd], "./zn merge-ready") {
-		t.Fatal("zz-rules/SKILL.md Other commands must list ./zn merge-ready")
+	if oStart < 0 || oEnd <= oStart || !strings.Contains(rules[oStart:oEnd], "zn merge-ready") {
+		t.Fatal("zz-rules/SKILL.md Other commands must list zn merge-ready")
 	}
 
 	// c0172 / c0239 forbidden phrases remain absent in zz-rules/SKILL.md.
@@ -62,7 +62,7 @@ func TestAC4_SkillDocsStateTrackerOnlyException(t *testing.T) {
 
 	// zz-execute Phase 6 step 1 aligns with Merging step 4.
 	execSkill := repoFile(t, "z-nile/skills/zz-execute/SKILL.md")
-	if !strings.Contains(execSkill, "./zn merge-ready") {
-		t.Fatal("zz-execute/SKILL.md Phase 6 step 1 must reference ./zn merge-ready")
+	if !strings.Contains(execSkill, "zn merge-ready") {
+		t.Fatal("zz-execute/SKILL.md Phase 6 step 1 must reference zn merge-ready")
 	}
 }

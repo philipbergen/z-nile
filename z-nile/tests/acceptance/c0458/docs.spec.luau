@@ -87,7 +87,7 @@ return t.spec("c0458: the skills carry the collapsed reviews", function(it)
 						end
 					end
 				end
-				t.expect(has(text, "./zn model code-review")).toBe(false)
+				t.expect(has(text, "zn model code-review")).toBe(false)
 				t.expect(has(text, "2, 5 and 9")).toBe(false)
 			end
 		end

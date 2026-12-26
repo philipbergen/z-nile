@@ -25,9 +25,9 @@ return t.spec("c0283 restated rules in zz-rules and README", function(it)
 			t.expect(lacks("z-nile/skills/zz-rules/SKILL.md", {
 				"appends `approved | human:<who> | design=<first 12 hex of that hash>` to the issue's `provenance.md` in the same `tracker: approve` commit",
 				"`provenance.md` also counts as post-finish on a raft's top layer",
-				"run `./zn sync` in the prep worktree: it unites the records",
+				"run `zn sync` in the prep worktree: it unites the records",
 				"publishing also appends the matching `approved` row to `origin/main`'s `provenance.md` in that same commit when the worktree holds one",
-				"`./zn approve` also publishes a single `approved` row only in the commit that appends the matching `approval.md` row (`./zn provenance record` never publishes one)",
+				"`zn approve` also publishes a single `approved` row only in the commit that appends the matching `approval.md` row (`zn provenance record` never publishes one)",
 			})).toEqual({})
 		end
 	)

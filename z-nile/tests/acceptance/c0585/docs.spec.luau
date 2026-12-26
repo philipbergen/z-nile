@@ -51,12 +51,12 @@ return t.spec("c0585 AC3 the 36-hour monitor and runner limits are documented", 
 		function()
 			local agents = read("AGENTS.md")
 			local processes = paragraph(agents, "**Processes:**")
-			all(processes, "AGENTS.md Processes", { "`./zn run` limit (at most 36 hours)" })
+			all(processes, "AGENTS.md Processes", { "`zn run` limit (at most 36 hours)" })
 			none(processes, "AGENTS.md Processes", { "at most an hour" })
 
 			local monitor = paragraph(agents, "**Approval monitor on wait:**")
 			all(monitor, "AGENTS.md approval monitor", {
-				"./zn run --time 7200",
+				"zn run --time 7200",
 				"run_in_background: true",
 				"timeout: 7200000",
 				"7200 seconds",
@@ -93,9 +93,9 @@ return t.spec("c0585 AC3 the 36-hour monitor and runner limits are documented", 
 				})
 			else
 				t.assert(
-					string.sub(command, 1, #"./zn run --time 7200 -- ./zn approve --wait --until ")
-						== "./zn run --time 7200 -- ./zn approve --wait --until ",
-					`the arm does not start with ./zn run --time 7200 -- ./zn approve --wait --until: {command}`
+					string.sub(command, 1, #"zn run --time 7200 -- zn approve --wait --until ")
+						== "zn run --time 7200 -- zn approve --wait --until ",
+					`the arm does not start with zn run --time 7200 -- zn approve --wait --until: {command}`
 				)
 				t.assert(
 					has(command, `--until "$(( $(date +%s) + 129600 ))" <id1> [<id2> ...]`),
@@ -148,7 +148,7 @@ return t.spec("c0585 AC3 the 36-hour monitor and runner limits are documented", 
 	it("zz-test: Bounded commands give --time at most 129600 and --cpu at most 3600", function()
 		local sec = section(read("z-nile/skills/zz-test/SKILL.md"), "## Bounded commands")
 		all(sec, "zz-test Bounded commands", {
-			"`./zn run` limit (at most 36 hours)",
+			"`zn run` limit (at most 36 hours)",
 			"`--time` wall-clock limit (default 60, at most 129600: 36 hours)",
 			"`--cpu` CPU limit by `ulimit -t` (at most 3600; an omitted `--cpu` is `--time`, at most 3600;",
 		})

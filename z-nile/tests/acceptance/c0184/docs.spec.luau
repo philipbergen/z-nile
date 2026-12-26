@@ -98,10 +98,10 @@ return t.spec("c0184 the restated rules and the new skills", function(it)
 		)
 		at(
 			test,
-			"(the root's `scripts/`, every registered project's home, `z-nile/`'s included, `./zn` and every `check.sh`;",
+			"(the root's `scripts/`, every registered project's home, `z-nile/`'s included, `zn` and every `check.sh`;",
 			"zz-test"
 		)
-		absent(test, "(`tests/`, `scripts/`, `z-nile/`, `./zn` and every `check.sh`;", "zz-test")
+		absent(test, "(`tests/`, `scripts/`, `z-nile/`, `zn` and every `check.sh`;", "zz-test")
 		at(
 			test,
 			"Every project with a home except z-nile has the same `tests/run.luau`, `tests/lib/t.luau` and `renamed.luau`, `tests/meta/architecture.spec.luau`, `fence.spec.luau` and `home.spec.luau`",
