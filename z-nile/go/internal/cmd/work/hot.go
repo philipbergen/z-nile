@@ -175,7 +175,11 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		preCodeOff: preCodeOff,
 	}
 	for rid, rh := range sum.ReadyHolders {
-		r.holders[rid] = holder{who: rh.Who, when: rh.When, lands: rh.Lands, on: rh.On, optimistic: rh.Optimistic}
+		ons := rh.Ons
+		if len(ons) == 0 && rh.On != "" {
+			ons = []string{rh.On}
+		}
+		r.holders[rid] = holder{who: rh.Who, when: rh.When, lands: rh.Lands, on: rh.On, ons: ons, optimistic: rh.Optimistic, host: rh.Host}
 	}
 	for _, depID := range sum.DoneDeps {
 		r.byID[depID] = at{state: "done"}
@@ -391,6 +395,21 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		}
 		block := fmt.Sprintf("%s is %s in %s on origin/main: only a prepared raft is readied", rf.ID, rf.Status, r.byID[rf.ID].dir)
 		rh := sum.ReadyHolders[rf.ID]
+		ons := rh.Ons
+		if len(ons) == 0 && rh.On != "" {
+			ons = []string{rh.On}
+		}
+		var unlanded []string
+		for _, onID := range ons {
+			if !r.landed(onID) {
+				unlanded = append(unlanded, onID)
+			}
+		}
+		onFirst := rh.On
+		onLanded := len(unlanded) == 0 && len(ons) > 0
+		if len(unlanded) > 0 {
+			onFirst = unlanded[0]
+		}
 		fact := RaftFact{
 			ID:            rf.ID,
 			Title:         cmp.Or(rf.Title, rf.ID),
@@ -412,9 +431,13 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Holder:        rh.Who,
 			Since:         rh.When,
 			Lands:         rh.Lands,
-			On:            rh.On,
+			On:            onFirst,
+			Ons:           slices.Clone(ons),
+			UnlandedOn:    unlanded,
 			Optimistic:    rh.Optimistic,
-			OnLanded:      rh.On != "" && r.landed(rh.On),
+			Host:          rh.Host,
+			LocalHost:     guardutil.HostName(env.Environ),
+			OnLanded:      onLanded,
 			Light:         &light,
 			LightWhy:      lightWhy,
 			Block:         &block,
@@ -490,8 +513,14 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 	for i := range in.Rafts {
 		fact := &in.Rafts[i]
 		if fact.Where == "backlog" && fact.Status == "prepared" && !fact.DepsMet && deepRafts[fact.ID] {
-			if on, _ := baseFor(*fact, in.Rafts, in.Issues); on != "" {
-				why := r.blockFor(fact.ID, find(in.Rafts, on).Issues)
+			if bases, _ := basesFor(*fact, in.Rafts, in.Issues); len(bases) > 0 {
+				var union []string
+				for _, bID := range bases {
+					if b := find(in.Rafts, bID); b != nil {
+						union = append(union, b.Issues...)
+					}
+				}
+				why := r.blockFor(fact.ID, union)
 				fact.BlockOn = &why
 			}
 		}

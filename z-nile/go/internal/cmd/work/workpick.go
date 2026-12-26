@@ -54,13 +54,14 @@ func everyLayerFinished(r RaftFact) bool {
 	return true
 }
 
-// baseForDeps returns the one unlanded raft whose active, finished layers deliver every unmet dependency, or "" and the first reason.
-func baseForDeps(deps []string, rafts []RaftFact, issues []IssueFact) (base, why string) {
+// basesForDeps returns the 1 to 3 distinct active, finished rafts delivering every unmet dependency, sorted by ID.
+func basesForDeps(deps []string, rafts []RaftFact, issues []IssueFact) (bases []string, why string) {
 	unmet := Unmet(deps, issues)
 	if len(unmet) == 0 {
-		return "", "has no unmet dependency"
+		return nil, "has no unmet dependency"
 	}
-	var on *RaftFact
+	seen := make(map[string]bool)
+	var out []*RaftFact
 	for _, d := range unmet {
 		var holder *RaftFact
 		for i := range rafts {
@@ -69,17 +70,42 @@ func baseForDeps(deps []string, rafts []RaftFact, issues []IssueFact) (base, why
 			}
 		}
 		if holder == nil {
-			return "", fmt.Sprintf("depends on %s, which is in no active raft with every layer finished", d)
+			return nil, fmt.Sprintf("depends on %s, which is in no active raft with every layer finished", d)
 		}
-		if on != nil && on.ID != holder.ID {
-			return "", fmt.Sprintf("depends on %s and %s: a raft is built on one raft", on.ID, holder.ID)
+		if !seen[holder.ID] {
+			seen[holder.ID] = true
+			out = append(out, holder)
 		}
-		on = holder
 	}
-	if !everyLayerFinished(*on) {
-		return "", fmt.Sprintf("depends on %s, which is in no active raft with every layer finished", unmet[0])
+	if len(out) > 3 {
+		return nil, "a raft is built on at most 3 rafts"
 	}
-	return on.ID, ""
+	slices.SortFunc(out, func(a, b *RaftFact) int { return cmp.Compare(a.ID, b.ID) })
+	ids := make([]string, 0, len(out))
+	for _, r := range out {
+		if !everyLayerFinished(*r) {
+			return nil, fmt.Sprintf("depends on %s, which is in no active raft with every layer finished", unmet[0])
+		}
+		ids = append(ids, r.ID)
+	}
+	return ids, ""
+}
+
+// baseForDeps returns the single base raft when exactly one delivers all unmet deps, or "" and the first reason.
+func baseForDeps(deps []string, rafts []RaftFact, issues []IssueFact) (base, why string) {
+	bases, why := basesForDeps(deps, rafts, issues)
+	if len(bases) == 0 {
+		return "", why
+	}
+	if len(bases) > 1 {
+		return "", fmt.Sprintf("depends on %s: a raft is built on one raft", strings.Join(bases, " and "))
+	}
+	return bases[0], ""
+}
+
+// basesFor returns the 1 to 3 unlanded rafts r could be built on, or nil and the first reason.
+func basesFor(r RaftFact, rafts []RaftFact, issues []IssueFact) (bases []string, why string) {
+	return basesForDeps(r.Outside, rafts, issues)
 }
 
 // baseFor returns the one unlanded raft r could be built on, or "" and the first reason.
@@ -265,7 +291,7 @@ func issuePick(i IssueFact, issues []IssueFact, tier int, free bool, rafts []Raf
 		return "", ""
 	}
 	if tier == 2 && action == "ready" {
-		if base, why := baseForDeps(i.Deps, rafts, issues); base == "" {
+		if bases, why := basesForDeps(i.Deps, rafts, issues); len(bases) == 0 {
 			return "", why
 		}
 	}
@@ -286,13 +312,15 @@ func issueDecision(i IssueFact, action string, issues []IssueFact, rafts []RaftF
 		d.Action = "draft"
 		d.Why = fmt.Sprintf("%s is being designed and its prep worktree is here: resume it (z-design, guess mode), then ask again.%s", i.ID, tail)
 	case "ready":
-		base := ""
+		var bases []string
 		if len(unmet) > 0 {
-			base, _ = baseForDeps(i.Deps, rafts, issues)
+			bases, _ = basesForDeps(i.Deps, rafts, issues)
 		}
 		switch {
-		case base != "":
-			d.Why = fmt.Sprintf("%[1]s is prepared, in no raft, and depends on %[2]s, delivered by %[3]s, whose layers are finished. From the main checkout run zn ready %[1]s --on %[3]s: it makes the single raft for it in its claim commit, built on %[3]s. Then ask again.", i.ID, strings.Join(unmet, ", "), base)
+		case len(bases) > 0:
+			onFlags := "--on " + strings.Join(bases, " --on ")
+			d.OnBases = slices.Clone(bases)
+			d.Why = fmt.Sprintf("%[1]s is prepared, in no raft, and depends on %[2]s, delivered by %[3]s, whose layers are finished. From the main checkout run zn ready %[1]s %[4]s: it makes the single raft for it in its claim commit, built on %[3]s. Then ask again.", i.ID, strings.Join(unmet, ", "), strings.Join(bases, ", "), onFlags)
 		case i.Light:
 			d.Why = fmt.Sprintf("%[1]s is prepared, easy and in no raft, so it takes the light path (one pull request, no rafting step: the final review is its one review, as for every raft). From the main checkout run zn ready %[1]s: it makes the single raft for it in its claim commit. Then ask again.", i.ID)
 		default:
@@ -324,14 +352,14 @@ func skippedIssues(issues, all []IssueFact, in *Input) []string {
 				lines = append(lines, i.ID+": "+why)
 				continue
 			}
-			if _, handled, clusterWhy := evalClusterCandidate(i, all, rafts, 1, in); handled && clusterWhy != "" {
+			if _, handled, clusterWhy := evalClusterCandidate(i, all, rafts, 1, in, nil); handled && clusterWhy != "" {
 				lines = append(lines, i.ID+": "+clusterWhy)
 				continue
 			}
 			lines = append(lines, i.ID+": "+why)
 			continue
 		}
-		if _, handled, clusterWhy := evalClusterCandidate(i, all, rafts, 1, in); handled && clusterWhy != "" {
+		if _, handled, clusterWhy := evalClusterCandidate(i, all, rafts, 1, in, nil); handled && clusterWhy != "" {
 			lines = append(lines, i.ID+": "+clusterWhy)
 		}
 	}
@@ -384,11 +412,17 @@ func clusterInputs(all []IssueFact, rafts []RaftFact) ([]query.ClusterIssue, []q
 	return ci, cr
 }
 
-func evalClusterCandidate(i IssueFact, all []IssueFact, rafts []RaftFact, tier int, in *Input) (d Decision, handled bool, skipWhy string) {
+func closureForIssue(all []IssueFact, rafts []RaftFact, id string) map[string]bool {
+	ci, cr := clusterInputs(all, rafts)
+	return query.ClosureOf(ci, cr, id)
+}
+
+func evalClusterCandidate(i IssueFact, all []IssueFact, rafts []RaftFact, tier int, in *Input, scope map[string]bool) (d Decision, handled bool, skipWhy string) {
 	if i.Raft != "" || i.Added || i.BudgetWhy != "" || i.Status != "prepared" || !i.DesignReady || i.ReworkOpen != nil || i.Solo {
 		return Decision{}, false, ""
 	}
-	ci, cr := clusterInputs(all, rafts)
+	allCI, allCR := clusterInputs(all, rafts)
+	ci, cr := query.FilterClusterScope(allCI, allCR, scope)
 	groups := query.PartitionCoupledGroups(ci, cr)
 	var g *query.CoupledGroup
 	for idx := range groups {
@@ -571,7 +605,7 @@ func ForIssue(i IssueFact, in *Input) Decision {
 	if i.Status == "preparing" {
 		return Decision{Ticket: i.ID, Action: "draft", Why: i.ID + " is being designed: resume its prep worktree (z-design, guess mode), then ask again."}
 	}
-	if d, handled, skipWhy := evalClusterCandidate(i, in.Issues, in.Rafts, 0, in); handled {
+	if d, handled, skipWhy := evalClusterCandidate(i, in.Issues, in.Rafts, 0, in, closureForIssue(in.Issues, in.Rafts, i.ID)); handled {
 		if d.Action != "" {
 			return d
 		}

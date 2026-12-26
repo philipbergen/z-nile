@@ -17,6 +17,7 @@ import (
 	"znile/internal/handoff"
 	"znile/internal/stageproof"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // Layer identifies one raft stack layer branch (<raft>/<position>/<issue>).
@@ -36,17 +37,19 @@ type StackRow struct {
 	SHA      string
 }
 
-// ReadyRecord captures the Lands, On, and Optimistic trailers of a raft's latest ready commit.
+// ReadyRecord captures the Lands, On/Ons, Optimistic, and Host trailers of a raft's latest ready commit.
 type ReadyRecord struct {
 	Lands      bool
 	On         string
+	Ons        []string
 	Optimistic bool
+	Host       string
 }
 
 var (
 	finishCleanRe    = regexp.MustCompile("[\t\n\r]")
-	readyOnRe        = regexp.MustCompile(`^On: (R[0-9]{4})$`)
 	readySubjectIDRe = regexp.MustCompile(`^tracker: (?:ready|stop|start) (R[0-9]{4})(?:\s|$)`)
+	hostBadCharsRe   = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 	commitLogRowRe   = regexp.MustCompile(`^([0-9a-fA-F]+)\t([^\t]*)\t(.*)$`)
 	firstHexRe       = regexp.MustCompile(`^([0-9a-fA-F]+)`)
 	postReviewRe     = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-[0-9]+\.md$`)
@@ -156,6 +159,20 @@ func MainTip(ctx context.Context, dir string, env []string) (string, error) {
 	return "", errors.New("no main branch")
 }
 
+// HostName returns the sanitized durable-claim host name from ZN_HOST or os.Hostname(), or "" if empty.
+func HostName(env []string) string {
+	raw := cli.EnvLookup(env, "ZN_HOST")
+	if raw == "" {
+		h, err := os.Hostname()
+		if err != nil {
+			return ""
+		}
+		raw = h
+	}
+	cleaned := hostBadCharsRe.ReplaceAllString(strings.TrimSpace(raw), "-")
+	return strings.Trim(cleaned, "-")
+}
+
 func parseReadyBody(raftID, body string) ReadyRecord {
 	subject := body
 	if nl := strings.IndexByte(subject, '\n'); nl >= 0 {
@@ -165,18 +182,15 @@ func parseReadyBody(raftID, body string) ReadyRecord {
 	if !strings.HasPrefix(subject, prefix) {
 		return ReadyRecord{}
 	}
-	rec := ReadyRecord{}
-	for _, line := range strings.Split(body, "\n") {
-		switch {
-		case line == "Lands: approved":
-			rec.Lands = true
-		case line == "Stack: optimistic":
-			rec.Optimistic = true
-		default:
-			if m := readyOnRe.FindStringSubmatch(line); m != nil {
-				rec.On = m[1]
-			}
-		}
+	tr := trackerfmt.ParseReadyTrailers(body)
+	rec := ReadyRecord{
+		Lands:      tr.Lands,
+		Ons:        tr.Ons,
+		Optimistic: tr.Optimistic,
+		Host:       tr.Host,
+	}
+	if len(tr.Ons) > 0 {
+		rec.On = tr.Ons[0]
 	}
 	return rec
 }
@@ -244,7 +258,7 @@ func ReadyRecordsAll(ctx context.Context, dir string, env []string) map[string]R
 			continue
 		}
 		seen[rid] = true
-		if rec := parseReadyBody(rid, body); rec.Lands || rec.On != "" || rec.Optimistic {
+		if rec := parseReadyBody(rid, body); rec.Lands || rec.On != "" || len(rec.Ons) > 0 || rec.Optimistic || rec.Host != "" {
 			res[rid] = rec
 		}
 	}
@@ -253,17 +267,37 @@ func ReadyRecordsAll(ctx context.Context, dir string, env []string) map[string]R
 
 // RaftBase returns the base commit SHA and PR base branch name ("main" or "<raftID>/base") for raftID.
 func RaftBase(ctx context.Context, dir string, env []string, tracker *store.Tracker, raftID string) (string, string, error) {
-	on := ReadyRecordOf(ctx, dir, env, raftID).On
-	if on == "" {
+	rec := ReadyRecordOf(ctx, dir, env, raftID)
+	ons := rec.Ons
+	if len(ons) == 0 && rec.On != "" {
+		ons = []string{rec.On}
+	}
+	if len(ons) == 0 {
 		tip, err := MainTip(ctx, dir, env)
 		return tip, "main", err
 	}
-	for _, root := range tracker.Roots() {
-		doc := fmt.Sprintf("%s/%s.md", store.DirFor(store.KindRaft, store.StateDone, on, root), on)
-		if _, _, code, err := cli.GitRun(ctx, dir, env, "cat-file", "-e", "origin/main:"+doc); err == nil && code == 0 {
-			tip, merr := MainTip(ctx, dir, env)
-			return tip, "main", merr
+	allDone := true
+	ref := MainRef(ctx, dir, env)
+	if ref == "" {
+		ref = "origin/main"
+	}
+	for _, on := range ons {
+		foundDone := false
+		for _, root := range tracker.Roots() {
+			doc := fmt.Sprintf("%s/%s.md", store.DirFor(store.KindRaft, store.StateDone, on, root), on)
+			if _, _, code, err := cli.GitRun(ctx, dir, env, "cat-file", "-e", ref+":"+doc); err == nil && code == 0 {
+				foundDone = true
+				break
+			}
 		}
+		if !foundDone {
+			allDone = false
+			break
+		}
+	}
+	if allDone {
+		tip, merr := MainTip(ctx, dir, env)
+		return tip, "main", merr
 	}
 	name := raftID + "/base"
 	if tip, ok := SHAOf(ctx, dir, env, "origin/"+name); ok {

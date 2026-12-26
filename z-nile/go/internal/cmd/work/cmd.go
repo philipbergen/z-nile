@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -36,12 +37,27 @@ type command struct {
 	opts map[string][]string
 }
 
+type exitError struct {
+	code int
+	msg  string
+}
+
+// Error implements the error interface.
+func (e exitError) Error() string { return e.msg }
+
 // Run prints what a worker session is to do: the z-work skill, its next action, the queue, who holds what or a raft's graph.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	ctx, endSession := gitx.StartSession(ctx) // one Reader per repository for the command (f0643)
 	defer endSession()
 	e := env.Normalized()
 	if err := run(ctx, e, args); err != nil {
+		var ee exitError
+		if errors.As(err, &ee) {
+			if ee.msg != "" {
+				fmt.Fprintln(e.Stderr, ee.msg)
+			}
+			return ee.code
+		}
 		return stateutil.WriteErr(e.Stderr, "work", err)
 	}
 	return 0
@@ -53,12 +69,18 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 		"--json":        false,
 		"--fresh":       false,
 		"--dry-run":     false,
+		"--back":        false,
+		"--once":        false,
 		"--concurrency": true,
 		"--max-waves":   true,
+		"--cli":         true,
+		"--timeout":     true,
+		"--max":         true,
+		"--for":         true,
 	}
 	c.pos, c.opts = cli.ParseFlags(args, valued)
 	for _, option := range sortedKeys(c.opts) {
-		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui", "--fresh", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves"}, option) {
+		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui", "--fresh", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves", "--cli", "--back", "--timeout", "--once", "--max", "--for"}, option) {
 			return stateutil.CLIFailf("usage: work %s (unknown option %s)", usage, option)
 		}
 	}
@@ -85,8 +107,24 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 		return c.graph()
 	case "next":
 		return c.next(released)
+	case "release":
+		return c.release()
+	case "wait":
+		return c.waitCmd()
+	case "run":
+		return c.runLoop()
 	}
 	return c.start(sub)
+}
+
+// allowOnly reports whether every flag given on the command line is in allowed.
+func (c *command) allowOnly(allowed ...string) bool {
+	for option := range c.opts {
+		if !slices.Contains(allowed, option) {
+			return false
+		}
+	}
+	return true
 }
 
 // has says whether one of the options was given.
@@ -203,7 +241,7 @@ func parsePositiveIntFlag(raw []string, name string) (int, error) {
 }
 
 func (c *command) fanout() error {
-	if len(c.pos) != 1 || c.has("--released", "--one", "--gave", "--ui", "--optimistic") {
+	if len(c.pos) != 1 || !c.allowOnly("--dry-run", "--json", "--fresh", "--concurrency", "--max-waves") {
 		return stateutil.CLIFail("usage: zn work fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>]")
 	}
 	conc, err := parsePositiveIntFlag(c.opts["--concurrency"], "--concurrency")
@@ -371,7 +409,7 @@ func (c *command) fanout() error {
 }
 
 func (c *command) queue() error {
-	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") {
+	if len(c.pos) != 1 || !c.allowOnly("--fresh") {
 		return stateutil.CLIFail("usage: zn work queue")
 	}
 	in, err := c.collect("")
@@ -386,7 +424,7 @@ func (c *command) queue() error {
 }
 
 func (c *command) status() error {
-	if len(c.pos) != 1 || c.has("--released", "--one", "--ui", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") {
+	if len(c.pos) != 1 || !c.allowOnly("--fresh") {
 		return stateutil.CLIFail("usage: zn work status")
 	}
 	in, err := c.collect("")
@@ -418,7 +456,7 @@ func (c *command) status() error {
 }
 
 func (c *command) graph() error {
-	if len(c.pos) != 2 || c.has("--released", "--one", "--ui", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") || !store.IsRaftID(c.pos[1]) {
+	if len(c.pos) != 2 || !c.allowOnly("--fresh") || !store.IsRaftID(c.pos[1]) {
 		return stateutil.CLIFail("usage: zn work graph <R-id>")
 	}
 	return c.printGraph(c.pos[1])
@@ -434,7 +472,7 @@ func (c *command) printGraph(raft string) error {
 }
 
 func (c *command) next(released int) error {
-	if len(c.pos) > 2 || c.has("--ui", "--dry-run", "--json", "--concurrency", "--max-waves") {
+	if len(c.pos) > 2 || !c.allowOnly("--fresh", "--released", "--gave", "--one", "--optimistic", "--cli") {
 		return stateutil.CLIFail("usage: zn work next [--fresh] [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>]")
 	}
 	asked, theme := "", ""
@@ -470,9 +508,19 @@ func (c *command) next(released int) error {
 	if gave := c.opts["--gave"]; gave != nil {
 		in.GivenBack = gave[0]
 	}
+	workerEnv := c.env
+	cliVal, ok := parseCLIFlag(c.opts["--cli"], false)
+	if !ok {
+		return stateutil.CLIFail("usage: zn work next [--fresh] [--released <n>] [--one] [--cli <name>] [<R-id>|<issue-id>|<tributary>]")
+	}
+	if cliVal == "none" {
+		in.MechanicalOnly = true
+	} else if cliVal != "" {
+		workerEnv.Environ = stateutil.WithEnvOverride(workerEnv.Environ, "ZN_CLI", cliVal)
+	}
 	// a named raft is walked with its dependencies, unless --one asks for its own next action; the dispatcher runs one raft at a time
 	in.One = c.has("--one") || cli.EnvLookup(c.env.Environ, "ZN_DISPATCH") != ""
-	d := newWorker(c.ctx, c.env).decide(c.ctx, in)
+	d := newWorker(c.ctx, workerEnv).decide(c.ctx, in)
 	if err := c.carry(in, d, asked); err != nil {
 		return err
 	}
@@ -506,7 +554,7 @@ func (c *command) carry(in Input, d Decision, asked string) error {
 
 // start registers the session as a worker and prints the skill it follows, with what it was started for.
 func (c *command) start(sub string) error {
-	if c.has("--released", "--one", "--fresh", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves") || len(c.pos) > 1 {
+	if !c.allowOnly("--ui") || len(c.pos) > 1 {
 		return stateutil.CLIFail("usage: zn work " + usage)
 	}
 	isID := store.IsRaftID(sub) || store.IsIssueID(sub)
@@ -536,4 +584,19 @@ func (c *command) start(sub string) error {
 		c.print(fmt.Sprintf("This session's issue is %s. Pass it to every zn work next.", sub))
 	}
 	return nil
+}
+
+// parseCLIFlag validates a single non-empty --cli flag value (rejecting repeated or blank values).
+func parseCLIFlag(raw []string, required bool) (string, bool) {
+	if raw == nil {
+		return "", !required
+	}
+	if len(raw) != 1 {
+		return "", false
+	}
+	val := strings.TrimSpace(raw[0])
+	if val == "" {
+		return "", false
+	}
+	return val, true
 }

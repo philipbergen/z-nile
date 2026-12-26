@@ -174,9 +174,11 @@ type SingleReadyCheck struct {
 type ClaimHow struct {
 	Dispatched bool
 	On         string
+	Ons        []string
 	Optimistic bool
 	Light      bool
 	OmitLands  bool
+	Host       string
 }
 
 // LightGitVerdict is the verdict of LightGitOf for a raft in the checkout.
@@ -1230,18 +1232,27 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 
 // SingleReadyClaimMessage builds the commit message for `ready <issue>` (matching lightready.claimMessage).
 func SingleReadyClaimMessage(raftID, issueID string, how ClaimHow) string {
-	trailers := make([]string, 0, 3)
+	trailers := make([]string, 0, 5)
 	if !how.Dispatched && !how.OmitLands {
 		trailers = append(trailers, "Lands: approved")
 	}
-	if how.On != "" {
-		trailers = append(trailers, "On: "+how.On)
+	ons := slices.Clone(how.Ons)
+	if len(ons) == 0 && how.On != "" {
+		ons = []string{how.On}
+	}
+	if len(ons) > 0 {
+		sort.Strings(ons)
+		ons = slices.Compact(ons)
+		trailers = append(trailers, "On: "+strings.Join(ons, " "))
 		if how.Optimistic {
 			trailers = append(trailers, "Stack: optimistic")
 		}
 	}
 	if how.Light {
 		trailers = append(trailers, "Light: true")
+	}
+	if how.Host != "" {
+		trailers = append(trailers, "Host: "+how.Host)
 	}
 	subject := fmt.Sprintf("tracker: ready %s %s", raftID, issueID)
 	if len(trailers) == 0 {
