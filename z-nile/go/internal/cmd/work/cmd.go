@@ -23,6 +23,7 @@ import (
 	"znile/internal/modelstep"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 const usage = "[<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>] | fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>] | graph <R-id> | queue | status [--fresh]"
@@ -568,6 +569,9 @@ func (c *command) start(sub string) error {
 		fmt.Fprintln(c.env.Stderr, "zn work --ui: live UI disabled (ZN_LIVE=off)")
 	}
 	newWorker(c.ctx, c.env).register(c.ctx) // silent, best effort
+	if profile, _ := workprofile.RawFromEnv(c.env.Environ); profile != "" {
+		c.print("Work profile: " + profile)
+	}
 	text, err := skillText(c.env)
 	if err != nil {
 		return err

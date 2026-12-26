@@ -17,6 +17,7 @@ import (
 	"znile/internal/plumbing"
 	"znile/internal/statebus"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 // itemDir is the folder of id in the checkout wt, "" when it has none.
@@ -105,9 +106,10 @@ func unmeasured(wall, cpu *float64, tokens int64) string {
 // buffer adds a row to the measure buffer of the checkout wt, which its next commit folds into the item's ledger.
 func (d *dispatcher) buffer(wt string, row Row) error {
 	branch, head := spendutil.BranchOf(d.ctx, wt, d.env.Environ)
+	profile, _ := workprofile.RawFromEnv(d.env.Environ)
 	return spendutil.AppendBufferLine(wt, spendutil.BufferLine{
 		Kind: "row", Phase: row.Phase, Subject: row.Note, Wall: row.Wall, CPU: row.CPU, AI: row.Wall, Tokens: &row.Tokens, Model: row.Model,
-		Unmeasured: unmeasured(row.Wall, row.CPU, row.Tokens), ID: row.ID, Branch: branch, Head: head,
+		Unmeasured: unmeasured(row.Wall, row.CPU, row.Tokens), ID: row.ID, Branch: branch, Head: head, WorkProfile: profile,
 	})
 }
 
@@ -136,6 +138,7 @@ func (d *dispatcher) publishMeasured(row Row) error {
 	}
 	rows := memberRows(row)
 	when := stateutil.NowProvenanceUTC()
+	profile, _ := workprofile.RawFromEnv(d.env.Environ)
 	byID := make(map[string][]spendutil.Row, len(rows))
 	for _, r := range rows {
 		var tokPtr *int64
@@ -144,17 +147,18 @@ func (d *dispatcher) publishMeasured(row Row) error {
 			tokPtr = &v
 		}
 		byID[r.ID] = append(byID[r.ID], spendutil.Row{
-			When:       when,
-			Subject:    r.Note,
-			Minutes:    r.Minutes,
-			How:        "measured",
-			Phase:      r.Phase,
-			Tokens:     tokPtr,
-			Model:      r.Model,
-			Wall:       r.Wall,
-			CPU:        r.CPU,
-			AI:         r.Wall,
-			Unmeasured: unmeasured(r.Wall, r.CPU, r.Tokens),
+			When:        when,
+			Subject:     r.Note,
+			Minutes:     r.Minutes,
+			How:         "measured",
+			Phase:       r.Phase,
+			Tokens:      tokPtr,
+			Model:       r.Model,
+			Wall:        r.Wall,
+			CPU:         r.CPU,
+			AI:          r.Wall,
+			Unmeasured:  unmeasured(r.Wall, r.CPU, r.Tokens),
+			WorkProfile: profile,
 		})
 	}
 	msg := fmt.Sprintf("tracker: spend %s %s", row.ID, row.Phase)

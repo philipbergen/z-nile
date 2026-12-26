@@ -2,15 +2,18 @@ package deliveryutil
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/completion"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 // RefreshPRBodies updates every open layer PR body for raft with Theme, Order, and Stack table.
@@ -44,6 +47,8 @@ func RefreshPRBodies(ctx context.Context, env guardutil.Env, tracker *store.Trac
 
 	rows := make([]completion.StackRow, 0, len(issues))
 	prNums := make(map[int]string, len(issues))
+	prBodies := make(map[int]string, len(issues))
+	activeProfile, _ := workprofile.RawFromEnv(e.Environ)
 	for i, iss := range issues {
 		pos := i + 1
 		branch := guardutil.Branch(raft.ID, pos, iss.ID)
@@ -53,11 +58,21 @@ func RefreshPRBodies(ctx context.Context, env guardutil.Env, tracker *store.Trac
 			state = "landed"
 		} else if layer, ok := have[pos]; ok {
 			out, _, code, gerr := CaptureCommand(ctx, e.RepoRoot, e.Environ,
-				"gh", "pr", "list", "--head", layer.Name, "--state", "open", "--json", "number", "-q", ".[0].number")
-			num := strings.TrimSpace(out)
-			if gerr == nil && code == 0 && num != "" && num != "null" {
-				prNums[pos] = num
-				prLabel = "#" + num
+				"gh", "pr", "list", "--head", layer.Name, "--state", "open", "--json", "number,body")
+			if raw := strings.TrimSpace(out); gerr == nil && code == 0 && raw != "" && raw != "null" {
+				var prs []struct {
+					Number int    `json:"number"`
+					Body   string `json:"body"`
+				}
+				if jerr := json.Unmarshal([]byte(raw), &prs); jerr == nil && len(prs) > 0 && prs[0].Number > 0 {
+					num := strconv.Itoa(prs[0].Number)
+					prNums[pos] = num
+					prLabel = "#" + num
+					prBodies[pos] = prs[0].Body
+				} else if n, nerr := strconv.Atoi(raw); nerr == nil && n > 0 {
+					prNums[pos] = raw
+					prLabel = "#" + raw
+				}
 			}
 			tip, _ := guardutil.LocalOrOriginTip(ctx, e.RepoRoot, e.Environ, layer)
 			base, _, berr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, pos, mainSHA)
@@ -95,6 +110,7 @@ func RefreshPRBodies(ctx context.Context, env guardutil.Env, tracker *store.Trac
 			Rows:   rows,
 			Here:   pos,
 		})
+		body = workprofile.PreservePRProfiles(prBodies[pos], body, activeProfile)
 		cmd, cerr := stateutilCommandWithStdin(ctx, e, "gh", []string{"pr", "edit", num, "--body-file", "-"}, body)
 		if cerr != nil {
 			fmt.Fprintf(e.Stderr, "warning: could not update PR #%s body: %v\n", num, cerr)

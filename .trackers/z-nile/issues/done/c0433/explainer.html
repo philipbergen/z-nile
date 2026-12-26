@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="3faebdb57d28b2b607f7fa63e738602971aa97588630acea11cf28b4308ca6ae">
+<meta name="zn-contract" content="eca4d47dde96d59baeb58d2c5dad2ae25272b88dd6b54417a85e32764b822d63">
 <title>c0433: Work profile from env</title>
 <style>
   :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
@@ -74,6 +74,15 @@
     </ul>
     <ul class="cons">
       <li>Requires an explicit owner edit on <code>main</code> to opt a profile into unapproved guesses.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2 (G5, build): Minimal fixture adaptation to <code>acceptance/c0433_test.go</code></h3>
+    <ul class="pros">
+      <li>Fixes three fixture omissions (<code>.gitignore</code> ignoring <code>.cache/</code>, <code>tributaries.toml</code> defining <code>stewardship</code>, and targeting backlog issue <code>c0011</code> for <code>zn spend --phase prep</code>) without weakening any production guard or acceptance assertion.</li>
+    </ul>
+    <ul class="cons">
+      <li>Modifies a sequestered acceptance file (audited by reviewers via <code>Acceptance audit:</code> and requires owner post-code re-approval).</li>
     </ul>
   </div>
 </section>

@@ -613,6 +613,7 @@ func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who 
 				detail = approvedDetailFor(row.Hash, true)
 			}
 		}
+		detail = stampProfile(c.env.Environ, detail)
 		record, err := stateutil.RecordProvenance(was, prov != nil, w.id, "approved", stateutil.ProvenanceHuman(who), detail, minute)
 		if err != nil {
 			errs[id] = stateutil.CLIFailf("%s: %s", w.id, err)
@@ -865,7 +866,8 @@ func (c *command) prepareMainItem(id string, r *reader, main *Copy, who string) 
 		return nil, err
 	}
 	minute := newest.When[:10] + " " + newest.When[11:16]
-	matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: approvedDetail(newest.Hash)}
+	detail := stampProfile(c.env.Environ, approvedDetail(newest.Hash))
+	matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: detail}
 	record, err := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
 	if err != nil {
 		return nil, stateutil.CLIFailf("%s: %s", id, err)
@@ -905,7 +907,7 @@ func (c *command) preparePendingItem(id string, r *reader) (*mainBatchItem, erro
 		if list, err := stateutil.ParseProvenance(prov); err == nil {
 			actor, detail := stateutil.ProvenanceHuman(newest.Who), approvedDetail(newest.Hash)
 			for i := len(list) - 1; i >= 0; i-- {
-				if list[i].Event == "approved" && list[i].Actor == actor && list[i].Detail == detail {
+				if list[i].Event == "approved" && list[i].Actor == actor && approvedDetailMatches(list[i].Detail, detail) {
 					row := list[i]
 					matched = &row
 					break
@@ -1304,6 +1306,7 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 			if r.isBuiltLayerRef(layer.Raft, id) {
 				detail = approvedDetailFor(newest.Hash, true)
 			}
+			detail = stampProfile(c.env.Environ, detail)
 			matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: detail}
 			record, err := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
 			if err != nil {

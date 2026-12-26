@@ -12,22 +12,26 @@ import (
 // SpendTSVHeader is the canonical 12-column header for spend.d/*.tsv and refs/zn/state/spend blobs.
 const SpendTSVHeader = "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured"
 
+// ProfileSpendTSVHeader is the 13-column header used when any row carries work_profile.
+const ProfileSpendTSVHeader = SpendTSVHeader + "\twork_profile"
+
 // SpendRow represents one spend entry parsed from spend.md, spend.d/*.tsv, or refs/zn/state/spend.
 type SpendRow struct {
-	When       string
-	Subject    string
-	Added      int
-	Removed    int
-	Minutes    float64
-	How        string
-	Phase      string
-	Tokens     *int64
-	Model      string
-	Wall       *float64
-	CPU        *float64
-	AI         *float64
-	Test       *float64
-	Unmeasured string
+	When        string
+	Subject     string
+	Added       int
+	Removed     int
+	Minutes     float64
+	How         string
+	Phase       string
+	Tokens      *int64
+	Model       string
+	Wall        *float64
+	CPU         *float64
+	AI          *float64
+	Test        *float64
+	Unmeasured  string
+	WorkProfile string
 }
 
 // SpendTotals holds summed tokens and tenths-rounded minutes across spend rows.
@@ -84,7 +88,7 @@ func normSpendFlags(raw string) string {
 	return strings.Join(out, ",")
 }
 
-// RenderSpendTSVRow serializes one SpendRow into its canonical 12-column TSV line for deduplication.
+// RenderSpendTSVRow serializes one SpendRow into its canonical 12-column (or 13-column with WorkProfile) TSV line for deduplication.
 func RenderSpendTSVRow(r SpendRow) string {
 	flags := normSpendFlags(r.Unmeasured)
 	shownFloat := func(name string, v *float64) string {
@@ -99,7 +103,7 @@ func RenderSpendTSVRow(r SpendRow) string {
 		}
 		return strconv.FormatInt(*v, 10)
 	}
-	return strings.Join([]string{
+	cols := []string{
 		cleanSpendTSVCell(r.When),
 		cleanSpendTSVCell(r.Subject),
 		strconv.Itoa(r.Added),
@@ -112,20 +116,30 @@ func RenderSpendTSVRow(r SpendRow) string {
 		shownFloat("ai", r.AI),
 		shownFloat("test", r.Test),
 		cleanSpendTSVCell(flags),
-	}, "\t")
+	}
+	if r.WorkProfile != "" {
+		cols = append(cols, cleanSpendTSVCell(r.WorkProfile))
+	}
+	return strings.Join(cols, "\t")
 }
 
-// ParseSpendTSV parses a 12-column spend.d/*.tsv or refs/zn/state/spend text into SpendRow values.
+// ParseSpendTSV parses a 12-column or 13-column (with work_profile) spend.d/*.tsv or refs/zn/state/spend text into SpendRow values.
 func ParseSpendTSV(text string) ([]SpendRow, error) {
 	rows := make([]SpendRow, 0)
 	first := true
+	hasProfile := false
 	for _, raw := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		if raw == "" {
 			continue
 		}
 		if first {
 			first = false
-			if raw != SpendTSVHeader {
+			switch raw {
+			case SpendTSVHeader:
+				hasProfile = false
+			case ProfileSpendTSVHeader:
+				hasProfile = true
+			default:
 				return nil, fmt.Errorf("not a measured tsv")
 			}
 			continue
@@ -152,21 +166,26 @@ func ParseSpendTSV(text string) ([]SpendRow, error) {
 		}
 		added, _ := strconv.Atoi(parts[2])
 		removed, _ := strconv.Atoi(parts[3])
+		profile := ""
+		if hasProfile && len(parts) >= 13 {
+			profile = parts[12]
+		}
 		rows = append(rows, SpendRow{
-			When:       parts[0],
-			Subject:    parts[1],
-			Added:      added,
-			Removed:    removed,
-			Minutes:    0,
-			How:        "measured",
-			Phase:      parts[4],
-			Tokens:     tok,
-			Model:      parts[6],
-			Wall:       numFloat("wall", parts[7]),
-			CPU:        numFloat("cpu", parts[8]),
-			AI:         numFloat("ai", parts[9]),
-			Test:       numFloat("test", parts[10]),
-			Unmeasured: flags,
+			When:        parts[0],
+			Subject:     parts[1],
+			Added:       added,
+			Removed:     removed,
+			Minutes:     0,
+			How:         "measured",
+			Phase:       parts[4],
+			Tokens:      tok,
+			Model:       parts[6],
+			Wall:        numFloat("wall", parts[7]),
+			CPU:         numFloat("cpu", parts[8]),
+			AI:          numFloat("ai", parts[9]),
+			Test:        numFloat("test", parts[10]),
+			Unmeasured:  flags,
+			WorkProfile: profile,
 		})
 	}
 	if first {

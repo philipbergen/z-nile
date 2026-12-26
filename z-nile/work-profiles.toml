@@ -1,0 +1,20 @@
+[profiles.full]
+review_rounds = 3
+raft_required = true
+merge = { who = "human", when = "never" }
+gate = { finish = "affected", done = "affected", land = "static" }
+unapproved_guesses = false
+
+[profiles.standard]
+review_rounds = 2
+raft_required = true
+merge = { who = "dispatch", when = "prep-raft" }
+gate = { finish = "affected", done = "affected", land = "static" }
+unapproved_guesses = false
+
+[profiles.fast]
+review_rounds = 1
+raft_required = false
+merge = { who = "agent", when = "green" }
+gate = { finish = "static", done = "affected", land = "static" }
+unapproved_guesses = false

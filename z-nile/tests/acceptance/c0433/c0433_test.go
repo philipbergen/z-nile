@@ -249,9 +249,11 @@ func seedFixtureRepo(t *testing.T, profilesTOML string, githubLike bool, extra m
 	gitMust(t, repo, "config", "user.email", "fixture@example.invalid")
 
 	files := map[string]string{
-		"z-nile/projects.toml": "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
-		"z-nile/settings.toml": "[tracker]\nmode = \"in-repo\"\n",
-		".trackers/next":       "issue 200 alpha\nraft 100 beta\n",
+		".gitignore":                        ".cache/\n",
+		".trackers/z-nile/tributaries.toml": "[[tributary]]\nname = \"stewardship\"\npurpose = \"Fixture stewardship\"\n",
+		"z-nile/projects.toml":              "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
+		"z-nile/settings.toml":              "[tracker]\nmode = \"in-repo\"\n",
+		".trackers/next":                    "issue 200 alpha\nraft 100 beta\n",
 		".trackers/z-nile/issues/c0010/c0010.md": strings.Join([]string{
 			"---",
 			"id: c0010",
@@ -749,6 +751,7 @@ func TestC0433AC5_ProvenanceAndSpendCarryProfile(t *testing.T) {
 		".trackers/z-nile/rafts/active/R0010/R0010.md":  "---\nid: R0010\ntype: chore\ntitle: Fixture raft\nslug: fixture-raft\nissues: [c0010]\ndepends_on: []\ntributary: stewardship\ndesign: ready\ncreated: 2026-11-21\nstatus: active-red-blue-green\n---\n\n# R0010: Fixture raft\n",
 		".trackers/z-nile/issues/active/c0010/c0010.md": "---\nid: c0010\ntype: chore\ntitle: Fixture chore\nslug: fixture-chore\nraft: R0010\ndepends_on: []\ntributary: stewardship\nemergent: false\ndesign: ready\nrisk: normal\ncreated: 2026-11-21\nidea: challenged\nstatus: active-red-blue-green\n---\n\n# c0010: Fixture chore\n\n## Problem\nProblem text.\n\n## Solution\nSolution text.\n",
 		".trackers/z-nile/issues/active/c0010/check.sh": "#!/usr/bin/env bash\nexit 0\n",
+		".trackers/z-nile/issues/c0011/c0011.md":        "---\nid: c0011\ntype: chore\ntitle: Fixture backlog chore\nslug: fixture-backlog-chore\nraft: \ndepends_on: []\ntributary: stewardship\nemergent: false\ndesign: draft\nrisk: normal\ncreated: 2026-11-21\nidea: challenged\nstatus: new-red-blue-green\n---\n\n# c0011: Fixture backlog chore\n\n## Problem\nProblem text.\n\n## Solution\nSolution text.\n",
 	}
 	repo, wt, _ := seedFixtureRepo(t, sampleProfilesTOML, false, extra)
 	gitMust(t, repo, "rm", "-rf", "-q", ".trackers/z-nile/issues/c0010")
@@ -777,17 +780,17 @@ func TestC0433AC5_ProvenanceAndSpendCarryProfile(t *testing.T) {
 	if recCode, recOut, recErr := runCmd(t, wt, env, zn, "record", "--phase", "prep", "--subject", "design", "--wall", "2.0", "--cpu", "0.4"); recCode != 0 {
 		t.Fatalf("zn record failed (%d): %s\n%s", recCode, recOut, recErr)
 	}
-	if spendCode, spendOut, spendErr := runCmd(t, wt, env, zn, "spend", "c0010", "--phase", "prep", "--note", "design"); spendCode != 0 {
+	if spendCode, spendOut, spendErr := runCmd(t, wt, env, zn, "spend", "c0011", "--phase", "prep", "--note", "design"); spendCode != 0 {
 		t.Fatalf("zn spend failed (%d): %s\n%s", spendCode, spendOut, spendErr)
 	}
 
 	// Real `zn spend` writes to refs/zn/state/spend.
-	listed := gitMust(t, wt, "ls-tree", "--name-only", "refs/zn/state/spend:items/c0010")
+	listed := gitMust(t, wt, "ls-tree", "--name-only", "refs/zn/state/spend:items/c0011")
 	files := strings.Fields(listed)
 	if len(files) == 0 {
-		t.Fatalf("expected spend TSV under refs/zn/state/spend:items/c0010")
+		t.Fatalf("expected spend TSV under refs/zn/state/spend:items/c0011")
 	}
-	tsvRaw := gitMust(t, wt, "show", "refs/zn/state/spend:items/c0010/"+files[0])
+	tsvRaw := gitMust(t, wt, "show", "refs/zn/state/spend:items/c0011/"+files[0])
 	lines := strings.Split(strings.TrimSpace(tsvRaw), "\n")
 	if len(lines) < 2 {
 		t.Fatalf("expected header + data row in refs/zn/state/spend TSV:\n%s", tsvRaw)
@@ -906,6 +909,7 @@ func TestC0433AC6_ReviewAndPRBodyCarryProfile(t *testing.T) {
 			"",
 		}, "\n"),
 		".trackers/z-nile/issues/active/c0010/check.sh": "#!/usr/bin/env bash\nexit 0\n",
+		".trackers/z-nile/issues/c0011/c0011.md":        "---\nid: c0011\ntype: chore\ntitle: Fixture backlog chore\nslug: fixture-backlog-chore\nraft: \ndepends_on: []\ntributary: stewardship\nemergent: false\ndesign: draft\nrisk: normal\ncreated: 2026-11-21\nidea: challenged\nstatus: new-red-blue-green\n---\n\n# c0011: Fixture backlog chore\n\n## Problem\nProblem text.\n\n## Solution\nSolution text.\n",
 	}
 
 	runStartWithStub := func(profile string) (createBody, editBody string) {

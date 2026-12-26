@@ -13,6 +13,7 @@ import (
 	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/workprofile"
 )
 
 // stagedFlags are the land flags that name a stage to land (f0618).
@@ -207,8 +208,15 @@ func (s *stagedLanding) ideaRounds(base string) int {
 	return ideaRoundsAt(s.lander, base, s.st.Meta.ItemDir)
 }
 
-// ideaRoundsAt is the [rounds] idea limit of rev's .models.toml along dir, 0 when it cannot be read.
+// ideaRoundsAt is the [rounds] idea limit of rev's .models.toml along dir (or active work profile), 0 when it cannot be read.
 func ideaRoundsAt(l *lander, rev, dir string) int {
+	prof, perr := workprofile.FromEnv(l.ctx, l.env.RepoRoot, l.env.Environ)
+	if perr != nil {
+		return 0
+	}
+	if prof != nil {
+		return prof.ReviewRounds
+	}
 	layers, err := guardutil.WalkLayersAt(dir, func(rel string) (string, bool) {
 		text, _, code, gerr := cli.GitRun(l.ctx, l.env.RepoRoot, l.env.Environ, "show", rev+":"+rel)
 		return text, gerr == nil && code == 0

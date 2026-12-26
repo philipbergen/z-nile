@@ -418,6 +418,9 @@ func closureForIssue(all []IssueFact, rafts []RaftFact, id string) map[string]bo
 }
 
 func evalClusterCandidate(i IssueFact, all []IssueFact, rafts []RaftFact, tier int, in *Input, scope map[string]bool) (d Decision, handled bool, skipWhy string) {
+	if in != nil && in.RaftRequired != nil && !*in.RaftRequired {
+		return Decision{}, false, ""
+	}
 	if i.Raft != "" || i.Added || i.BudgetWhy != "" || i.Status != "prepared" || !i.DesignReady || i.ReworkOpen != nil || i.Solo {
 		return Decision{}, false, ""
 	}

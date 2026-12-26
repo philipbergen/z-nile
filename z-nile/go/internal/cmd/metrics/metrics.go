@@ -76,11 +76,56 @@ type countedIssue struct {
 	id      string
 	kind    string
 	raft    string
+	profile string
 	added   int
 	removed int
 	minutes float64
 	tokens  int64
 	rows    []spendutil.Row
+}
+
+func issueWorkProfile(rows []spendutil.Row) string {
+	seen := ""
+	for _, r := range rows {
+		if r.WorkProfile == "" {
+			continue
+		}
+		if seen == "" {
+			seen = r.WorkProfile
+		} else if seen != r.WorkProfile {
+			return "mixed"
+		}
+	}
+	if seen == "" {
+		return "none"
+	}
+	return seen
+}
+
+func formatPct(num, den float64) string {
+	if den <= 0 {
+		return "n/a"
+	}
+	return fmt.Sprintf("%.1f%%", num*100.0/den)
+}
+
+func orderedProfileKeys(m map[string]bool) []string {
+	var mid []string
+	for k := range m {
+		if k != "none" && k != "mixed" {
+			mid = append(mid, k)
+		}
+	}
+	sort.Strings(mid)
+	out := make([]string, 0, len(m))
+	if m["none"] {
+		out = append(out, "none")
+	}
+	out = append(out, mid...)
+	if m["mixed"] {
+		out = append(out, "mixed")
+	}
+	return out
 }
 
 func (m *metricsRunner) readBatch(paths []string) {
@@ -545,24 +590,28 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		if fm, ferr := tr.ReadFront(issue.Doc); ferr == nil {
 			raftVal, _ = fm.Get("raft")
 		}
+		prof := issueWorkProfile(parsed)
 		rows = append(rows, countedIssue{
 			id:      issue.ID,
 			kind:    ty,
 			raft:    raftVal,
+			profile: prof,
 			added:   t.Added,
 			removed: t.Removed,
 			minutes: cost.Reported,
 			tokens:  cost.Tokens,
 			rows:    parsed,
 		})
-		b := byType[ty]
-		if b == nil {
-			b = &typeBucket{}
-			byType[ty] = b
+		if prof == "none" {
+			b := byType[ty]
+			if b == nil {
+				b = &typeBucket{}
+				byType[ty] = b
+			}
+			b.added += t.Added
+			b.minutes += cost.Reported
+			b.count++
 		}
-		b.added += t.Added
-		b.minutes += cost.Reported
-		b.count++
 	}
 
 	fmt.Fprintln(e.Stdout, "\nCost per issue (done, plus active with --include-active). Reported is typed minutes; wall, cpu, ai and test are measured seconds.")
@@ -589,6 +638,32 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 			per = b.minutes / float64(b.count)
 		}
 		fmt.Fprintf(e.Stdout, "| %s | %d | %d | %.1f | %.1f |\n", ty, b.count, b.added, b.minutes, per)
+	}
+
+	costByProfile := make(map[string][]spendutil.Row)
+	costProfileKeys := make(map[string]bool)
+	for _, r := range rows {
+		for _, sr := range r.rows {
+			p := sr.WorkProfile
+			if p == "" {
+				p = "none"
+			}
+			costByProfile[p] = append(costByProfile[p], sr)
+			costProfileKeys[p] = true
+		}
+	}
+	fmt.Fprintln(e.Stdout, "\nCost by work profile (row-level; unprofiled rows are none).")
+	fmt.Fprintln(e.Stdout, "| work profile | rows | +lines | reported | wall | cpu | tokens | ai | test |\n|---|---|---|---|---|---|---|---|---|")
+	for _, p := range orderedProfileKeys(costProfileKeys) {
+		gRows := costByProfile[p]
+		t := spendutil.SumLedger(gRows)
+		c := spendutil.CostLedger(gRows)
+		fmt.Fprintf(e.Stdout, "| %s | %d | %d | %.1f | %s | %s | %s | %s | %s |\n",
+			p, c.N, t.Added, c.Reported,
+			showSeconds(c.Wall, false), showSeconds(c.CPU, false),
+			showTokens(c.Tokens, c.TokensOpen), showSeconds(c.AI, c.AIOpen),
+			showSeconds(c.Test, false),
+		)
 	}
 
 	phaseMin := make(map[string]map[string]int64)
@@ -902,7 +977,9 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 	defects := make([]spendutil.Defect, 0)
 	reworkRows := make([]spendutil.ReworkRow, 0, len(rows))
 	for _, r := range rows {
-		reworkRows = append(reworkRows, spendutil.ReworkRow{ID: r.id, Type: r.kind, Added: r.added, Minutes: r.minutes})
+		if r.profile == "none" {
+			reworkRows = append(reworkRows, spendutil.ReworkRow{ID: r.id, Type: r.kind, Added: r.added, Minutes: r.minutes})
+		}
 		if r.kind == "defect" {
 			issue, _ := tr.Find(r.id)
 			var front map[string]string
@@ -935,6 +1012,55 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 	})
 	for _, line := range spendutil.ReworkLines(reworkRows, verdicts, doneDay != nil) {
 		fmt.Fprintln(e.Stdout, line)
+	}
+
+	classOf := make(map[string]spendutil.ReworkVerdict, len(verdicts))
+	for _, v := range verdicts {
+		classOf[v.ID] = v
+	}
+	type rwProfBucket struct {
+		featCount int
+		featAdded int
+		featMin   float64
+		shipCount int
+		shipAdded int
+		shipMin   float64
+	}
+	rwByProf := make(map[string]*rwProfBucket)
+	rwProfKeys := make(map[string]bool)
+	for _, r := range rows {
+		b := rwByProf[r.profile]
+		if b == nil {
+			b = &rwProfBucket{}
+			rwByProf[r.profile] = b
+			rwProfKeys[r.profile] = true
+		}
+		if r.kind == "feature" {
+			b.featCount++
+			b.featAdded += r.added
+			b.featMin += r.minutes
+		} else if r.kind == "defect" {
+			class := "unrecorded"
+			if v, ok := classOf[r.id]; ok {
+				class = v.Class
+			}
+			if class != "ruled" && class != "open" {
+				b.shipCount++
+				b.shipAdded += r.added
+				b.shipMin += r.minutes
+			}
+		}
+	}
+	fmt.Fprintln(e.Stdout, "\nRework by work profile (issue-level; issues with multiple profiles are mixed).")
+	fmt.Fprintln(e.Stdout, "| work profile | features | shipped defects | by lines | by issues | by agent time |\n|---|---|---|---|---|---|")
+	for _, p := range orderedProfileKeys(rwProfKeys) {
+		b := rwByProf[p]
+		fmt.Fprintf(e.Stdout, "| %s | %d | %d | %s | %s | %s |\n",
+			p, b.featCount, b.shipCount,
+			formatPct(float64(b.shipAdded), float64(b.shipAdded+b.featAdded)),
+			formatPct(float64(b.shipCount), float64(b.shipCount+b.featCount)),
+			formatPct(b.shipMin, b.shipMin+b.featMin),
+		)
 	}
 
 	if err := m.printSections(allIssues); err != nil {

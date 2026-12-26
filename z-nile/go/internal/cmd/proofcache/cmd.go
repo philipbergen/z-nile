@@ -20,6 +20,7 @@ import (
 	"znile/internal/gitx"
 	pc "znile/internal/proofcache"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 const usage = "usage:\n" +
@@ -251,6 +252,13 @@ func record(ctx context.Context, e cmdEnv, sub string, args []string) error {
 	}
 	kind := pc.KindItemCheck
 	if sub == "record-gate" {
+		prof, perr := workprofile.FromEnv(ctx, e.RepoRoot, e.environ)
+		if perr != nil {
+			return perr
+		}
+		if prof != nil && prof.Gate.Done == "static" {
+			return nil
+		}
 		kind = pc.KindGateAffected
 	}
 	// a receipt that cannot be stored is only a later miss: the Luau form ignored it too

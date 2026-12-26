@@ -296,73 +296,100 @@ func MergeHostMap[T any](local, remote map[string]T, newer func(a, b T) bool) ma
 	return out
 }
 
-func parseSpendTSVLines(text string) ([]string, error) {
+func normSpendTSVRow(raw string) string {
+	parts := strings.Split(raw, "\t")
+	if len(parts) == 13 && parts[12] == "" {
+		return strings.Join(parts[:12], "\t")
+	}
+	return raw
+}
+
+func parseSpendTSVLines(text string) (rows []string, hasProfile bool, err error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return nil, fmt.Errorf("spend TSV is empty")
+		return nil, false, fmt.Errorf("spend TSV is empty")
 	}
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	headerSeen := false
-	rows := make([]string, 0)
+	rows = make([]string, 0)
 	for i, raw := range lines {
 		if raw == "" {
 			continue
 		}
 		if !headerSeen {
 			headerSeen = true
-			if raw != SpendHeader {
-				return nil, fmt.Errorf("spend TSV line %d: invalid header %q", i+1, raw)
+			switch raw {
+			case SpendHeader:
+				hasProfile = false
+			case ProfileSpendHeader:
+				hasProfile = true
+			default:
+				return nil, false, fmt.Errorf("spend TSV line %d: invalid header %q", i+1, raw)
 			}
 			continue
 		}
 		parts := strings.Split(raw, "\t")
 		if len(parts) < 12 {
-			return nil, fmt.Errorf("spend TSV line %d: expected 12 tab-separated fields, got %d", i+1, len(parts))
+			return nil, false, fmt.Errorf("spend TSV line %d: expected 12 or 13 tab-separated fields, got %d", i+1, len(parts))
 		}
 		rows = append(rows, raw)
 	}
 	if !headerSeen {
-		return nil, fmt.Errorf("spend TSV missing header")
+		return nil, false, fmt.Errorf("spend TSV missing header")
 	}
-	return rows, nil
+	return rows, hasProfile, nil
 }
 
-// MergeSpendTSV validates and merges two 12-column spend TSV texts, preserving row order and deduplicating exact rows.
+// MergeSpendTSV validates and merges two 12-column or 13-column spend TSV texts, preserving row order and deduplicating normalized rows.
 func MergeSpendTSV(existing, incoming string) (string, error) {
 	var rows []string
 	seen := make(map[string]bool)
-	if strings.TrimSpace(existing) != "" {
-		parsed, err := parseSpendTSVLines(existing)
+	needProfile := false
+	addText := func(text string) error {
+		if strings.TrimSpace(text) == "" {
+			return nil
+		}
+		parsed, hp, err := parseSpendTSVLines(text)
 		if err != nil {
-			return "", err
+			return err
+		}
+		if hp {
+			needProfile = true
 		}
 		for _, r := range parsed {
-			if !seen[r] {
-				seen[r] = true
-				rows = append(rows, r)
+			parts := strings.Split(r, "\t")
+			if len(parts) >= 13 && parts[12] != "" {
+				needProfile = true
+			}
+			key := normSpendTSVRow(r)
+			if !seen[key] {
+				seen[key] = true
+				rows = append(rows, key)
 			}
 		}
+		return nil
 	}
-	if strings.TrimSpace(incoming) != "" {
-		parsed, err := parseSpendTSVLines(incoming)
-		if err != nil {
-			return "", err
-		}
-		for _, r := range parsed {
-			if !seen[r] {
-				seen[r] = true
-				rows = append(rows, r)
-			}
-		}
+	if err := addText(existing); err != nil {
+		return "", err
+	}
+	if err := addText(incoming); err != nil {
+		return "", err
 	}
 	if strings.TrimSpace(existing) == "" && strings.TrimSpace(incoming) == "" {
 		return "", fmt.Errorf("spend TSV is empty")
 	}
 	var b strings.Builder
-	b.WriteString(SpendHeader)
+	if needProfile {
+		b.WriteString(ProfileSpendHeader)
+	} else {
+		b.WriteString(SpendHeader)
+	}
 	b.WriteByte('\n')
 	for _, r := range rows {
 		b.WriteString(r)
+		if needProfile && len(strings.Split(r, "\t")) == 12 {
+			b.WriteByte('\t')
+		}
 		b.WriteByte('\n')
 	}
 	return b.String(), nil

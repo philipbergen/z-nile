@@ -324,6 +324,7 @@ var strippedSpecVars = map[string]bool{
 	"BASH_MAX_TIMEOUT_MS": true,
 	"ZN_STAGE_DIR":        true, // f0618: the stage a staged step works in
 	"ZN_STAGE_ROOT":       true, // f0618: the main checkout of that stage
+	"ZN_WORK_PROFILE":     true, // c0433: the session's work profile
 	// fence.CLI_VARS
 	"CLAUDE_CODE_SESSION_ID":      true,
 	"KIMI_SESSION_ID":             true,

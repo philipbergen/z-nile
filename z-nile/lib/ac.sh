@@ -78,7 +78,7 @@ export PATH="$HOME/.rokit/bin:$PATH"
 # read that session's model and refused. The agent markers (ANTIGRAVITY_AGENT, CLAUDECODE) stay, so an approval a check
 # reaches still refuses an agent.
 unset CLAUDE_CODE_SESSION_ID KIMI_SESSION_ID GROK_SESSION_ID ANTIGRAVITY_CONVERSATION_ID ANTIGRAVITY_APP_DATA_DIR \
-  ZN_CLI ZN_DISPATCH_CLI ZN_ACCOUNT ZN_STAGE_DIR ZN_STAGE_ROOT
+  ZN_CLI ZN_DISPATCH_CLI ZN_ACCOUNT ZN_STAGE_DIR ZN_STAGE_ROOT ZN_WORK_PROFILE
 _ac_proof_key=
 _ac_proof_head=
 _ac_proof_blast=

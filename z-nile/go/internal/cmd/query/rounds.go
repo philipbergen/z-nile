@@ -14,6 +14,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
+	"znile/internal/workprofile"
 )
 
 // Finding describes one review finding ID and lowercased severity from a review markdown file.
@@ -296,11 +297,26 @@ func RunRounds(ctx context.Context, pos []string, flagOpts map[string][]string, 
 		return engineErr(fmt.Errorf("rounds: --kind is design, code or final, not %s", kind))
 	}
 
+	var prof *workprofile.Profile
+	if p, perr := workprofile.FromEnv(ctx, opts.Dir, opts.Env); perr != nil {
+		return engineErr(perr)
+	} else {
+		prof = p
+	}
 	step, latest, err := StepFor(opts.Dir, tracker, item, kind, func(itemDir string) (RoundLimits, error) {
-		return WalkModelsRoundsAt(itemDir, func(rel string) (string, bool) {
+		limits, lerr := WalkModelsRoundsAt(itemDir, func(rel string) (string, bool) {
 			out, _, code, rerr := cli.GitRun(ctx, opts.Dir, opts.Env, "show", "origin/main:"+rel)
 			return out, rerr == nil && code == 0
 		})
+		if lerr != nil || prof == nil {
+			return limits, lerr
+		}
+		n := prof.ReviewRounds
+		return RoundLimits{
+			Idea:   n,
+			Design: map[string]int{"easy": n, "normal": n, "risky": n},
+			Code:   map[string]int{"easy": n, "normal": n, "risky": n},
+		}, nil
 	})
 	if err != nil {
 		return engineErr(err)
