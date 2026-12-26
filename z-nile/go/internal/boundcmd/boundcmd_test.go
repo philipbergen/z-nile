@@ -50,6 +50,16 @@ func TestVerdictsMatchTheOriginal(t *testing.T) {
 			Monitor: v.Ctx.Monitor, Background: v.Ctx.Background, ZN: v.Ctx.ZN, Checkout: v.Ctx.Checkout, Cwd: v.Ctx.Cwd, Homes: v.Ctx.Homes,
 		})
 		want := Verdict{OK: v.OK, Rule: v.Rule, Program: v.Program, Command: v.Cut, Say: v.Say}
+		if v.Command == "cd x && while true; do date; sleep 1; done" && v.Ctx.Monitor {
+			// c0440: monitor only bounds runtime; a `;` after `cd` still runs in the original folder if `cd` fails.
+			want = Verdict{
+				OK:      false,
+				Rule:    "cd",
+				Program: "cd",
+				Command: "while true",
+				Say:     "a `;` after `cd` still runs the next command in the original folder if `cd` fails. Join every command after `cd` with `&&` throughout, or use an absolute path instead of `cd`.",
+			}
+		}
 		// a cut in the middle of a character came back from the original's JSON as a replacement character
 		got.Command, got.Say = strings.ToValidUTF8(got.Command, "�"), strings.ToValidUTF8(got.Say, "�")
 		if got != want {
@@ -240,5 +250,277 @@ func TestBareZnGuardsMatchDotSlash(t *testing.T) {
 		if got := Check(cmd, ctx); got.OK {
 			t.Errorf("expected bare %q refused, got OK", cmd)
 		}
+	}
+}
+
+func TestCheckCdChain(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	refused := []struct {
+		name    string
+		cmd     string
+		wantOp  string
+		monitor bool
+	}{
+		{"semicolon after cd", "cd x; echo hi", ";", false},
+		{"newline after cd", "cd x\necho hi", "newline", false},
+		{"or after cd", "cd x || echo hi", "||", false},
+		{"single ampersand after cd", "cd x & wait", "&", false},
+		{"pipe directly after cd", "cd x | tail -5", "|", false},
+		{"pipe-and directly after cd", "cd x |& tail -5", "|&", false},
+		{"semicolon after && step", "cd x && make; echo hi", ";", false},
+		{"or after && step", "cd x && make || echo hi", "||", false},
+		{"newline after && step", "cd x && make\necho hi", "newline", false},
+		{"single ampersand after && step", "cd x && make & wait", "&", false},
+		{"second cd direct pipe", "cd x && make && cd y | tail -5", "|", false},
+		{"second cd direct pipe-and", "cd x && make && cd y |& tail -5", "|&", false},
+		{"command prefix cd", "command cd x; echo hi", ";", false},
+		{"env assignment cd", "FOO=1 cd x; echo hi", ";", false},
+		{"full path cd", "/usr/bin/cd x; echo hi", ";", false},
+		{"nested sh -c", `sh -c 'cd x; echo hi'`, ";", false},
+		{"nested bash -c", `bash -c 'cd x || echo hi'`, "||", false},
+		{"eval", `eval 'cd x; echo hi'`, ";", false},
+		{"command substitution", `echo $(cd x; echo hi)`, ";", false},
+		{"backticks", "echo `cd x; echo hi`", ";", false},
+		{"shell heredoc", "cd x && bash <<EOF\ncd y; echo hi\nEOF", ";", false},
+		{"monitor mode", "cd x && while true; do date; sleep 1; done", ";", true},
+		{"post-heredoc command", "cd x && cat > f <<EOF\na; b\nEOF\necho after", "newline", false},
+	}
+	for _, tc := range refused {
+		c := *ctx
+		c.Monitor = tc.monitor
+		got := Check(tc.cmd, &c)
+		if got.OK || got.Rule != "cd" || got.Program != "cd" {
+			t.Errorf("%s (%q): got %+v, want refused rule=cd program=cd", tc.name, tc.cmd, got)
+			continue
+		}
+		if !strings.Contains(got.Say, "`"+tc.wantOp+"`") {
+			t.Errorf("%s (%q): say %q missing operator %q", tc.name, tc.cmd, got.Say, tc.wantOp)
+		}
+		if !strings.Contains(got.Say, "&&") || !strings.Contains(strings.ToLower(got.Say), "absolute path") {
+			t.Errorf("%s (%q): say %q must advise && and absolute path", tc.name, tc.cmd, got.Say)
+		}
+	}
+
+	allowed := []struct {
+		name string
+		cmd  string
+	}{
+		{"unbroken && chain", "cd x && make && echo ok"},
+		{"pipe inside && step", "cd x && make | tail -5"},
+		{"pipe-and inside && step", "cd x && make |& tail -5"},
+		{"multiple cd joined by &&", "cd x && make && cd y && echo ok"},
+		{"operator before first cd", "echo hi; cd x && make"},
+		{"trailing semicolon", "cd x && make;"},
+		{"trailing newline", "cd x\n"},
+		{"trailing newline after heredoc", "cd x && cat > f <<'EOF'\na; b\nEOF\n"},
+		{"quoted semicolon", `cd x && git commit -m "fix; tidy"`},
+		{"single-quoted operators", `cd x && echo 'a; b || c & d'`},
+		{"comment with semicolon", "cd x && echo ok # a; b"},
+		{"redirections", "cd x && make 2>&1 | tail -5 && make &>log"},
+		{"cd-free command substitution", `cd x && echo $(echo a; echo b)`},
+	}
+	for _, tc := range allowed {
+		if got := Check(tc.cmd, ctx); !got.OK {
+			t.Errorf("%s (%q): expected allowed, got %+v", tc.name, tc.cmd, got)
+		}
+	}
+
+	// Higher-priority rules must not be masked by cd.
+	priority := []struct {
+		cmd      string
+		wantRule string
+	}{
+		{"cd x; ./zn approve c0010", "approve"},
+		{"cd x && while true; do date; sleep 1; done", "loop"},
+		{`sh -lc "cd d; lune run x.luau"`, "unbounded"},
+	}
+	for _, tc := range priority {
+		got := Check(tc.cmd, ctx)
+		if got.OK || got.Rule != tc.wantRule {
+			t.Errorf("priority %q: got %+v, want rule=%s", tc.cmd, got, tc.wantRule)
+		}
+	}
+}
+
+func TestSplitLineContinuationElision(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+
+	// Mid-word continuation merges into `cd`.
+	p := split("c\\\nd x; make")
+	if len(p.commands) != 2 || strings.Join(p.commands[0], " ") != "cd x" || p.ends[0] != ";" {
+		t.Fatalf("mid-word continuation split = commands:%v ends:%v", p.commands, p.ends)
+	}
+	if got := Check("c\\\nd x; make", ctx); got.OK || got.Rule != "cd" {
+		t.Errorf("mid-word continuation Check = %+v, want rule=cd", got)
+	}
+
+	// Continuation after `&&` with and without indentation.
+	for _, cmd := range []string{
+		"echo hi && \\\ncd x; echo after",
+		"echo hi && \\\n  cd x; echo after",
+		"cd x && make && \\\ncd y | tail -5",
+	} {
+		if got := Check(cmd, ctx); got.OK || got.Rule != "cd" {
+			t.Errorf("continuation %q: got %+v, want rule=cd", cmd, got)
+		}
+	}
+
+	// Continuation before a comment line still leaves the real newline separator.
+	if got := Check("cd x \\\n# comment\nmake", ctx); got.OK || got.Rule != "cd" || !strings.Contains(got.Say, "`newline`") {
+		t.Errorf("continuation before comment: got %+v, want rule=cd with newline", got)
+	}
+
+	// Escaped backslash before newline keeps the newline separator.
+	p = split("echo hi \\\\\nmake")
+	if len(p.commands) != 2 || p.ends[0] != "\n" {
+		t.Errorf("escaped backslash before newline: commands:%v ends:%v", p.commands, p.ends)
+	}
+
+	// Trailing backslash at EOF does not panic and allows command.
+	if got := Check("cd x && echo ok \\", ctx); !got.OK {
+		t.Errorf("trailing backslash: got %+v, want OK", got)
+	}
+
+	// Continuation joining `cd` with `&&` is allowed.
+	if got := Check("echo hi && \\\ncd x && make", ctx); !got.OK {
+		t.Errorf("continuation && cd && make: got %+v, want OK", got)
+	}
+}
+
+func TestSplitGroupOperatorCarryOver(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+
+	refused := []struct {
+		cmd    string
+		wantOp string
+	}{
+		{"{ cd x && make } || echo after", "||"},
+		{"{ cd x && make }\necho after", "newline"},
+		{"{ cd x } | tail -5", "|"},
+		{"{ cd x } |& tail -5", "|&"},
+		{"{ { cd x && make } }; echo after", ";"},
+		{"( { cd x && make } ); echo after", ";"},
+		{"{ (cd x && make) }; echo after", ";"},
+		{"( (cd x && make) ); echo after", ";"},
+		{"{ cd x && make; }; echo after", ";"},
+		{"{ cd x && make; } || echo after", "||"},
+		{"{ cd x && make; }\necho after", "newline"},
+		{"{ cd x; } | tail -5", "|"},
+		{"{ cd x && make; } > log; echo after", ";"},
+		{"{ { cd x && make; }; }; echo after", ";"},
+		{"{ cd x; make; } && echo ok", ";"},
+		{"cd x && { make; echo bad; } && echo ok", ";"},
+		{"{ cd x & } && echo ok", "&"},
+	}
+	for _, tc := range refused {
+		got := Check(tc.cmd, ctx)
+		if got.OK || got.Rule != "cd" || !strings.Contains(got.Say, "`"+tc.wantOp+"`") {
+			t.Errorf("%q: got %+v, want rule=cd op=%s", tc.cmd, got, tc.wantOp)
+		}
+	}
+
+	allowed := []string{
+		"{ cd x && make } && echo ok",
+		"{ cd x && make } | tail -5",
+		"{ cd x && make; } && echo ok",
+		"{ cd x && make\n} && echo ok",
+		"cd x && { make; } && echo ok",
+		"{ cd x && make; } | tail -5",
+		"{ { cd x && make; }; } && echo ok",
+		"{ cd x && make; } > log",
+		"(cd x && make) && echo ok",
+		"(cd x && make) | tail -5",
+		"cd x && make;\n",
+	}
+	for _, cmd := range allowed {
+		if got := Check(cmd, ctx); !got.OK {
+			t.Errorf("%q: expected allowed, got %+v", cmd, got)
+		}
+	}
+
+	// Existing `{ cmd; }&` behavior stays intact.
+	p := split("{ echo hi; }&")
+	if len(p.ends) == 0 || p.ends[len(p.ends)-1] != "&" {
+		t.Errorf("brace background: ends=%v, want last &", p.ends)
+	}
+}
+
+func TestCheckCdChainZnRun(t *testing.T) {
+	t.Parallel()
+	unfenced := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	fenced := &Context{
+		ZN:       "./zn",
+		Checkout: "/repo/.worktree/R0489",
+		Cwd:      "/repo",
+		MainRoot: "/repo",
+		Worktree: "/repo/.worktree/R0489",
+	}
+	contexts := []struct {
+		name string
+		ctx  *Context
+	}{
+		{"unfenced", unfenced},
+		{"main-fenced", fenced},
+	}
+
+	refused := []struct {
+		name   string
+		cmd    string
+		wantOp string
+	}{
+		{"sh -c semicolon", `./zn run --time 60 -- sh -c 'cd x; ./zn gate'`, ";"},
+		{"bash -c or", `./zn run --time 60 -- bash -c 'cd x || echo bad'`, "||"},
+		{"bash -c -- semicolon", `./zn run --time 60 -- bash -c -- 'cd x; make'`, ";"},
+		{"eval semicolon", `./zn run --time 60 -- eval 'cd x; make'`, ";"},
+		{"sh -c direct pipe", `./zn run --time 60 -- sh -c 'cd x | tail -5'`, "|"},
+		{"sh -c cmd subst", `./zn run --time 60 -- sh -c 'echo $(cd x; make)'`, ";"},
+		{"caffeinate sh -c", `./zn run --time 60 -- caffeinate -t 30 sh -c 'cd x; make'`, ";"},
+		{"nested zn run", `./zn run --time 60 -- ./zn run --time 30 -- sh -c 'cd x; make'`, ";"},
+		{"sh -c while loop after cd", `./zn run --time 60 -- sh -c 'cd x && while true; do sleep 1; done'`, ";"},
+		{"sh -c shell heredoc", "./zn run --time 60 -- sh -c \"cd x && bash <<EOF\ncd y; echo hi\nEOF\"", ";"},
+		{"env prefix sh -c", `./zn run --time 60 -- env FOO=1 sh -c 'cd x; make'`, ";"},
+		{"bare zn run sh -c", `zn run --time 60 -- sh -c 'cd x; make'`, ";"},
+	}
+	for _, c := range contexts {
+		for _, tc := range refused {
+			got := Check(tc.cmd, c.ctx)
+			if got.OK || got.Rule != "cd" || got.Program != "cd" {
+				t.Errorf("%s %s (%q): got %+v, want refused rule=cd program=cd", c.name, tc.name, tc.cmd, got)
+				continue
+			}
+			if !strings.Contains(got.Say, "`"+tc.wantOp+"`") {
+				t.Errorf("%s %s (%q): say %q missing operator %q", c.name, tc.name, tc.cmd, got.Say, tc.wantOp)
+			}
+			if !strings.Contains(got.Say, "&&") || !strings.Contains(strings.ToLower(got.Say), "absolute path") {
+				t.Errorf("%s %s (%q): say %q must advise && and absolute path", c.name, tc.name, tc.cmd, got.Say)
+			}
+		}
+	}
+
+	allowed := []string{
+		`./zn run --time 60 -- sh -c 'cd x && make'`,
+		`./zn run --time 60 -- sh -c 'while true; do sleep 1; done'`,
+		`./zn run --time 60 -- python3 -c 'while True: pass'`,
+		"./zn run --time 60 -- sh -c \"cd x && cat <<EOF\na; b\nEOF\"",
+		`./zn run --time 60 -- sh -c 'cd x && make | tail -5'`,
+		`./zn run --time 60 -- echo ok`,
+	}
+	for _, c := range contexts {
+		for _, cmd := range allowed {
+			if got := Check(cmd, c.ctx); !got.OK {
+				t.Errorf("%s (%q): expected allowed, got %+v", c.name, cmd, got)
+			}
+		}
+	}
+
+	// Priority: main-checkout and approve keep precedence over cd.
+	if got := Check(`./zn run --time 60 -- sh -c 'cd x; git restore README.md'`, fenced); got.OK || got.Rule != "main-checkout" {
+		t.Errorf("main-fenced priority: got %+v, want rule=main-checkout", got)
+	}
+	if got := Check(`./zn run --time 60 -- ./zn approve c0010`, unfenced); got.OK || got.Rule != "approve" {
+		t.Errorf("approve priority: got %+v, want rule=approve", got)
 	}
 }
