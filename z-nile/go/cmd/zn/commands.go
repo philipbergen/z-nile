@@ -54,6 +54,7 @@ var nativeGoCommands = []string{
 	"prompt",
 	"proof-cache",
 	"provenance",
+	"publish",
 	"questions",
 	"raft-plan",
 	"reach-check",

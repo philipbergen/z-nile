@@ -142,7 +142,7 @@ func reworkDraftDecision(i IssueFact, all []IssueFact) Decision {
 	rw := i.ReworkOpen
 	parts := []string{fmt.Sprintf("%s has open rework (%s).", i.ID, rw.Summary)}
 	if rw.NeedsIdea && !rw.IdeaRecaptured {
-		parts = append(parts, fmt.Sprintf(`Re-capture the idea first in a capture worktree (capture-%[1]s): run zn idea %[1]s --text "%[2]s" and land it with zn land -m "tracker: new %[1]s <title>".`, i.ID, strings.ReplaceAll(rw.OwnerNotes, `"`, "'")))
+		parts = append(parts, fmt.Sprintf(`Re-capture the idea first in a capture worktree (capture-%[1]s): run zn idea %[1]s --text "%[2]s" and publish it with ./zn publish -m "tracker: new %[1]s <title>".`, i.ID, strings.ReplaceAll(rw.OwnerNotes, `"`, "'")))
 	}
 	if i.Raft != "" {
 		parts = append(parts, fmt.Sprintf("Redesign %[1]s in guess mode (z-design) in a prep worktree: zn status %[1]s preparing, keep raft: %[2]s intact (do not unfold it), merge the prep pull request when green, then ask again.", i.ID, i.Raft))

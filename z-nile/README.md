@@ -63,7 +63,7 @@ flowchart LR
 ```
 
 ### Two ends, one stack
-- **The engineer end.** You sit in any AI CLI (`claude` and `agent` today; another CLI once its skill support is checked, c0115) in the main checkout and run the front of the pipeline: `z-idea` to capture, `z-design` to sharpen an idea into a prepared issue, the design review. Everything you produce is tracker state landed on `main`: by pull request, or, for a capture or a claim, pushed straight to it (`./zn land`, `./zn status`). *exists*
+- **The engineer end.** You sit in any AI CLI (`claude` and `agent` today; another CLI once its skill support is checked, c0115) in the main checkout and run the front of the pipeline: `z-idea` to capture, `z-design` to sharpen an idea into a prepared issue, the design review. Everything you produce is tracker state merged on `main`: by pull request, or, for a capture or a claim, pushed straight to it (`./zn publish`, `./zn status`). *exists*
 - **The worker end.** Any AI CLI runs the back of the pipeline: you start one by hand and run `z-work` in it, or a wrapper launches one headless (`./zn work`), on the same host or another. *captured* (c0253), on top of c0117's dispatcher (`./zn dispatch`, its chain, `.models.toml`, quota fallback, spend), which *exists* (c0117).
 - **The only shared thing is `origin/main` and GitHub.** No daemon, no queue server. A worker on another machine needs a clone, its CLIs and a bot credential; the engineer sees it work on the board. *captured* (c0254)
 
@@ -97,7 +97,7 @@ Tickets have no order today. They should: every issue and raft gets a `rank:` (i
 - The z-nile app in Omarchy shows the same order, marks lost items, and reorders by drag and drop through `./zn rank`. *captured* (c0257)
 
 ### Claiming across hosts
-A worker claims an item by landing the status change on `origin/main`, as `status <id> preparing` and z-ready already do. The push is the lock: a lost race means taking the next item. Each step runs in its own worktree under `.worktree/` on the worker's host, and a worker pushes its layer branch after every commit, so a taker on any host recovers all committed work. The worker's identity (host, CLI, model) goes on its spend rows. *captured* (c0254) (the claim itself *exists*)
+A worker claims an item by publishing the status change on `origin/main`, as `status <id> preparing` and z-ready already do. The push is the lock: a lost race means taking the next item. Each step runs in its own worktree under `.worktree/` on the worker's host, and a worker pushes its layer branch after every commit, so a taker on any host recovers all committed work. The worker's identity (host, CLI, model) goes on its spend rows. *captured* (c0254) (the claim itself *exists*)
 - A worker that holds an item beats a heartbeat on it every 5 minutes, as a commit on a heartbeat branch, not on `main`; the branch is deleted when the heartbeat drops or the task completes. An item in progress whose heartbeat is stale is lost. *designed* (c0265)
 - Agents keep their claims alive without remembering to beat: the claim paths, every `./zn` command in a worktree, long commands and the dispatcher beat. *designed* (c0275)
 - A lost claim is taken over by the next worker as a normal claim, which resumes it and is recorded, and its old owner is refused and told: the takeover deletes the old heartbeat branch and creates a new one, so a worker that comes back learns it lost the claim. *designed* (c0274)
@@ -138,7 +138,7 @@ A worker never guesses past a wall; it escalates formally. *designed* (c0250)
   | `quota` | every CLI failed on quota |
   | `tripwire` | a guard fired (foreign refs, unvetted push to `main`) |
 
-- **The note.** `escalation.md` in the item's folder, landed with the state: reason, what was tried, the open findings or error verbatim, the options with a recommendation, and the exact resume commands. It is in git, not `.cache`, so it works across hosts and replaces c0117's local `questions.md`.
+- **The note.** `escalation.md` in the item's folder, merged with the state: reason, what was tried, the open findings or error verbatim, the options with a recommendation, and the exact resume commands. It is in git, not `.cache`, so it works across hosts and replaces c0117's local `questions.md`.
 - **The worker moves on.** A block on any ticket of a raft marks the raft blocked. The green layers below the blocked one land now, with one full gate on the top green one. The worker parks the branch and PR, releases its claim, clears its context and takes the next unblocked raft that does not depend on the blocked one.
 - **You resolve.** The board lists blocked items first with the reason and the question. `./zn resolve <id> <decision>`, where the decision is `amend-design` (back to z-design with the note as input), `approve` (for example accept the new dependency, recorded in the design), `split` (carve out an issue), `retry` (more rounds or attempts) or `abort` (z-stop). The decision is committed to the item, with who made it, and the raft resumes at the blocked layer.
 - Nothing else stops a worker.
@@ -182,7 +182,7 @@ Workers run with a bot credential that can push branches and open PRs but cannot
 | `./zn work` pull loop (the interactive session worker exists; the headless loop does not) | c0253 | captured |
 | workers on several hosts, worker identity in spend | c0254 | captured |
 | the z-nile app in Omarchy: order, lost items, drag and drop | c0257 | captured |
-| `./zn land` usage and a cheap retry | c0258 | designed |
+| `./zn publish` usage and a cheap retry | c0258 | designed |
 | the capture interview, idea review and confirmation | c0260 | designed |
 | the full-force review: limited view, verdict, redo | c0262 | designed |
 | provenance: the record and its command | c0263 | exists |
@@ -199,7 +199,7 @@ Workers run with a bot credential that can push branches and open PRs but cannot
 | commands refuse a review off the review models | c0306 | designed |
 | metrics show cost per model | c0307 | captured |
 
-c0248 lands in its single-ticket chore raft `R0352` on the Go engine (`z-nile/go/`). The other worker tickets (c0262, c0280, c0282, c0284, c0307, c0276) are designed one at a time with the user and then rafted; c0264 is this README chore. c0258 (a capture lands with `./zn land`, which should print usage on `--help` and retry cheaply when `main` moves) is separate.
+c0248 lands in its single-ticket chore raft `R0352` on the Go engine (`z-nile/go/`). The other worker tickets (c0262, c0280, c0282, c0284, c0307, c0276) are designed one at a time with the user and then rafted; c0264 is this README chore. c0258 (a capture merges with `./zn publish`, which should print usage on `--help` and retry cheaply when `main` moves) is separate.
 
 ### Stacked delivery
 A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branch and a draft PR on the layer below), in the raft's Order, `./zn finish` makes a layer one commit, `./zn restack` brings the stack onto a moved `main`, and `./zn done` lands it with one `--no-ff` bind after its final review and affected gate. A one-issue raft is a stack of one. *exists* (c0248)
@@ -217,7 +217,7 @@ A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branc
 ## Skills
 | skill | step | what it does |
 |---|---|---|
-| `z-idea` | 1 | captures a feature, defect or chore as a backlog issue, in a `capture-<slug>` worktree, landed with `./zn land` |
+| `z-idea` | 1 | captures a feature, defect or chore as a backlog issue, in a `capture-<slug>` worktree, merged with `./zn publish` |
 | `z-pdi` | pre-idea | records a hunch as a read-only investigation under `<root>/pdis/PNNNN/`, verifies write isolation, and promotes to `z-idea` or closes outside the backlog |
 | `z-design` | 2 | designs one issue to `design: ready` and `prepared`: Design, `size:`, `check.sh`, acceptance specs, experiments, the adversarial design review. It makes no raft |
 | `z-raft` | 3 | groups prepared issues into rafts only from the members a person names (by default `./zn ready <issue>` readies each ticket alone), writes each raft's Theme, Order and interfaces, and runs a short coherence review for a raft of several issues |
@@ -229,7 +229,7 @@ A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branc
 | `z-approve` | any | walks the owner through every ticket that waits for approval (`./zn approve <R-id>` starts it, `/z-approve <run>` joins a session), one guess at a time, and writes only the rulings the owner states; only `./zn approve --apply`, with a `y` at the terminal, records |
 | `zz-execute` | from z-work | the execution protocol: one branch, one PR, experiments, tests first, review, done, merge |
 | `zz-review` | from z-design, z-raft and zz-execute | the clean adversarial reviewer: design, raft and final modes (final applies the Code mode checks) |
-| `zz-rules` | every step | the tracker's rules: ids, roots, lifecycle, worktrees, landing, spend |
+| `zz-rules` | every step | the tracker's rules: ids, roots, lifecycle, worktrees, merging, spend |
 | `zz-arch` | design and build of the tooling | the tooling's code structure |
 | `zz-test` | every step | the gate, the spec runner, `check.sh`, sequestration and the guards |
 | `zz-stats` | on demand | cost per issue and the rework rate |
@@ -256,7 +256,7 @@ z-design reads the checklist for the issue's type before it writes the Design:
 
 ## Steelman and Avoid
 Two short notes keep agents from building on a wrong premise or on an approach the owner already turned down (f0530).
-- **Steelman.** Every issue document has a `## Steelman` section after its Solution. z-idea writes a line that starts `Premise:` before a capture whose `risk:` is not `easy` lands: the premise of the ask that may be missing or wrong, with its evidence (a quoted line, or a file in backticks), or `none found`; `./zn land` refuses a `tracker: new` capture without it. z-design writes a line that starts `Simpler:` before the acceptance checks of a `normal` or `risky` design: the simpler architecture it would choose if the project were its own; `./zn check-design` and `./zn status <id> prepared` refuse a design without it. Both are derived text: they need no anchor in the ask, and nothing blocks on what they suggest.
+- **Steelman.** Every issue document has a `## Steelman` section after its Solution. z-idea writes a line that starts `Premise:` before a capture whose `risk:` is not `easy` merges: the premise of the ask that may be missing or wrong, with its evidence (a quoted line, or a file in backticks), or `none found`; `./zn publish` refuses a `tracker: new` capture without it. z-design writes a line that starts `Simpler:` before the acceptance checks of a `normal` or `risky` design: the simpler architecture it would choose if the project were its own; `./zn check-design` and `./zn status <id> prepared` refuse a design without it. Both are derived text: they need no anchor in the ask, and nothing blocks on what they suggest.
 - **Avoid / Tried & rejected.** An approach the owner rejected is one dated entry in a `## Avoid / Tried & rejected` section, `- YYYY-MM-DD, <where the owner said it>: <the approach>. <why, or what to do instead>` (a continuation line starts with two spaces). The section is added with its first entry and is never empty. An issue keeps the rejections that concern only it in its own document; each project keeps its list in one doc:
 
 | project | its list |
@@ -296,7 +296,7 @@ A ticket or raft that left the flow without landing is closed (`./zn close`, `ra
 
 ## The flow
 Dominant type per raft: feature (`f`), defect (`d`) or chore (`c`); supporting chore layers may join feature or defect rafts, while chore rafts reject features/defects and feature and defect rafts never mix. Concept-coupled backlog issues pack together under the concept-boundary rule (one cohesive concept stays one ticket regardless of line count). Every project root holds all three, z-nile's included (c0266): a wrong spec is a chore, and a z-nile command, gate or guard that does the wrong thing is a defect (z-idea). A lone issue still gets a raft.
-1. **z-idea**, in `capture-<slug>`: the issue lands on `main` with `design: draft` and status `new`. No PR.
+1. **z-idea**, in `capture-<slug>`: the issue merges to `main` with `design: draft` and status `new`. No PR.
 2. **z-design**, in `prep-<slug>`: `status <id> preparing` claims one issue; its design, checks and specs are written and reviewed; then `design: ready`, status `prepared`, and its design PR merges. It has no raft yet.
 3. **z-raft**, in `raft-<slug>` (the bundle stage, optional — only when a person names several prepared issues to bundle together): each raft is claimed (its status only) and its members' `raft:` lines are written; the raft's own design and, for several issues, a coherence review; then the rafting PR merges.
 4. **z-ready**, from the main checkout: the raft and its issues move to `active/`, and the prompt is written (ignored by git). A prepared issue in no raft is readied alone: `./zn ready <id>` makes its single raft in the claim commit.
@@ -350,7 +350,7 @@ ultra = { model = "claude-opus-5-5-high" }
 ```
 
 - **Where the walk reads**: `WalkAt` (in `models.go`) walks folder ancestors of the target directory on `origin/main`. `<game>/.models.toml` applies to home-scoped steps (`z-idea` in `<game>/`, or repositories whose tracker lives under `<game>/`). In a unified-tracker layout (`.trackers/<game>/`, `c0489`), place the same override in `.trackers/<game>/.models.toml` so item and raft steps (`z-design`, `z-raft`, `z-code`, `zz-review`, `./zn model --for <id>`) inherit it as well.
-- **Governance and verification**: `.models.toml` is read from `origin/main` (land changes through a reviewed PR; never edited by automated steps). Use `./zn doctor --models` to check root `.models.toml` CLI catalog availability (and `agy models` for `claude-opus-5-5-high`), and once the override lands on `origin/main`, verify per-project resolution from any terminal with `./zn dispatch z-design <id> --cli agy --dry-run` (or inside an `agy` session with `./zn model design --for <id>` and `./zn model final-review --for <R-id>`).
+- **Governance and verification**: `.models.toml` is read from `origin/main` (merge changes through a reviewed PR; never edited by automated steps). Use `./zn doctor --models` to check root `.models.toml` CLI catalog availability (and `agy models` for `claude-opus-5-5-high`), and once the override lands on `origin/main`, verify per-project resolution from any terminal with `./zn dispatch z-design <id> --cli agy --dry-run` (or inside an `agy` session with `./zn model design --for <id>` and `./zn model final-review --for <R-id>`).
 
 ## Avoid / Tried & rejected
 - 2026-11-23, f0437 G40: clipping a waiting ticket's design text in the approval walk or its expand ("first 1,500 of N characters").

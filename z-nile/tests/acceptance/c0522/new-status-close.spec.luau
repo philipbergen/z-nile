@@ -133,7 +133,8 @@ local function issueDoc(
 		"",
 		"## Solution",
 		"Solution text.",
-		"",
+		-- c0372 build override (G4): f0530 requires Simpler: under ## Steelman for normal design: ready issues
+		if opts.design == "ready" then "\n## Steelman\nSimpler: none needed.\n" else "",
 		"## Design",
 		"Design text.",
 		"",
@@ -233,7 +234,8 @@ end
 local LUAU_CMDS: { [string]: { code: number, stdout: string, stderr: string } } = {
 	["close R0010 --reason no"] = {
 		code = 1,
-		stderr = "close: R0010 is a raft: close takes an issue (a raft is emptied with ./zn unfold and retired with ./zn recombine, or given back with ./zn release or ./zn stop)\n",
+		-- c0372 build override (G4): align pre-existing stale ./zn prefix pin with origin/main stateutil/closing.go:41
+		stderr = "close: R0010 is a raft: close takes an issue (a raft is emptied with zn unfold and retired with zn recombine, or given back with zn release or zn stop)\n",
 		stdout = "",
 	},
 	["close c0010 --reason again"] = {
@@ -246,10 +248,11 @@ local LUAU_CMDS: { [string]: { code: number, stdout: string, stderr: string } } 
 		stderr = "",
 		stdout = "closed c0010 on origin/main (<sha>): duplicate\n",
 	},
+	-- c0372 override: close --carry says "merges" instead of "lands"
 	["close c0012 --reason local close --carry"] = {
 		code = 0,
 		stderr = "",
-		stdout = "closed c0012 in this tree (carried): commit it; it lands with this branch's pull request\n",
+		stdout = "closed c0012 in this tree (carried): commit it; it merges with this branch's pull request\n",
 	},
 	["close c0013 --reason blocked"] = {
 		code = 1,
@@ -288,12 +291,14 @@ local LUAU_CMDS: { [string]: { code: number, stdout: string, stderr: string } } 
 	},
 	["status c0010 active"] = {
 		code = 1,
-		stderr = "only ./zn start or ./zn ready claims active: it checks the tree, the designs and the dependencies first\n",
+		-- c0372 build override (G4): align pre-existing stale ./zn prefix pin with origin/main status/status.go:110
+		stderr = "only zn start or zn ready claims active: it checks the tree, the designs and the dependencies first\n",
 		stdout = "",
 	},
 	["status c0010 closed"] = {
 		code = 1,
-		stderr = 'only ./zn close closes an issue: ./zn close c0010 --reason "<why>"\n',
+		-- c0372 build override (G4): align pre-existing stale ./zn prefix pin with origin/main status/status.go:107
+		stderr = 'only zn close closes an issue: zn close c0010 --reason "<why>"\n',
 		stdout = "",
 	},
 	["status c0010 new"] = {
@@ -318,7 +323,8 @@ local LUAU_CMDS: { [string]: { code: number, stdout: string, stderr: string } } 
 	},
 	["status f0020 preparing"] = {
 		code = 1,
-		stderr = "no idea-review-001.md (the idea was not challenged): ./zn idea f0020\n",
+		-- c0372 build override (G4): align pre-existing stale pin with origin/main trackerfmt/rounds.go:646 wording (unsuspended when c0372 modified this file)
+		stderr = "no idea-review-001.md (the idea was not challenged): zn idea f0020\n",
 		stdout = "",
 	},
 }

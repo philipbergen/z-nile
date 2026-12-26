@@ -30,24 +30,24 @@ type stagedLanding struct {
 
 func (l *lander) runStaged(kind plumbing.Kind, id string) error {
 	if !plumbing.ValidID(id) {
-		return stateutil.CLIFailf("usage: land --%s <id> [-m <message>]", kind)
+		return stateutil.CLIFailf("usage: publish --%s <id> [-m <message>]", kind)
 	}
 	stepped := cli.EnvLookup(l.env.Environ, "ZN_DISPATCH") != "" || cli.EnvLookup(l.env.Environ, "ZN_HEADLESS") != ""
 	if stepped && cli.EnvLookup(l.env.Environ, "ZN_PUBLISH_BROKER") == "" && l.opts.BrokerPush == nil {
-		return stateutil.CLIFail("inside a dispatched step a land goes through the run's broker (ZN_PUBLISH_BROKER is not set): nothing was pushed")
+		return stateutil.CLIFail("inside a dispatched step a publish goes through the run's broker (ZN_PUBLISH_BROKER is not set): nothing was pushed")
 	}
 	if !stateutil.Publishing(l.ctx, l.env.RepoRoot, l.env.Environ, l.env.Stderr) {
-		return stateutil.CLIFail("land needs publishing: an origin, and PICKMAN_PUBLISH not 0")
+		return stateutil.CLIFail("publish needs publishing: an origin, and PICKMAN_PUBLISH not 0")
 	}
 	st, found, err := stateutil.FindStagedAnywhere(l.ctx, l.env, id)
 	if err != nil {
 		return err
 	}
 	if !found {
-		return stateutil.CLIFailf("%s has no stage to land: open one with zn stage %s", id, id)
+		return stateutil.CLIFailf("%s has no stage to publish: open one with zn stage %s", id, id)
 	}
 	if st.Meta.Kind != kind {
-		return stateutil.CLIFailf("%s's stage is a %s stage: land it with zn land --%s %s", id, st.Meta.Kind, st.Meta.Kind, id)
+		return stateutil.CLIFailf("%s's stage is a %s stage: publish it with ./zn publish --%s %s", id, st.Meta.Kind, st.Meta.Kind, id)
 	}
 	s := &stagedLanding{lander: l, kind: kind, id: id, st: st}
 	// every git command of the landing runs in the main checkout, which holds the stage's ref
@@ -106,7 +106,7 @@ func (s *stagedLanding) land() error {
 			return stateutil.CLIFailf("the push failed (origin/main did not move): %s", words)
 		}
 	}
-	return stateutil.CLIFailf("lost the race to main %d times: run land again", pushTries)
+	return stateutil.CLIFailf("lost the race to main %d times: run publish again", pushTries)
 }
 
 // diskScope is why a file on the stage's disk is no landing's of this kind, even one the same as main's (a file written
@@ -133,7 +133,7 @@ func (s *stagedLanding) diskScope() string {
 	}
 	for _, p := range paths {
 		if !strings.HasPrefix(p, s.st.Meta.ItemDir+"/") {
-			return fmt.Sprintf("not a capture of %s: %s is outside %s/ (land that through a pull request)", s.id, p, s.st.Meta.ItemDir)
+			return fmt.Sprintf("not a capture of %s: %s is outside %s/ (merge that through a pull request)", s.id, p, s.st.Meta.ItemDir)
 		}
 	}
 	return ""
@@ -160,7 +160,7 @@ func (s *stagedLanding) captureScope(mainSHA, merged string) (string, error) {
 	}
 	for _, line := range strings.Split(diff, "\n") {
 		if _, p, ok := strings.Cut(line, "\t"); ok && !strings.HasPrefix(p, s.st.Meta.ItemDir+"/") {
-			return fmt.Sprintf("not a capture of %s: %s is outside %s/ (land that through a pull request)", s.id, p, s.st.Meta.ItemDir), nil
+			return fmt.Sprintf("not a capture of %s: %s is outside %s/ (merge that through a pull request)", s.id, p, s.st.Meta.ItemDir), nil
 		}
 	}
 	reg, err := projects.AtEnv(s.ctx, s.st.Main, s.env.Environ, mainSHA)
@@ -269,8 +269,8 @@ func (s *stagedLanding) done(sha string) error {
 		}
 	}
 	stateutil.DefaultEmitter().Emit(s.ctx, s.env, "merged", map[string]any{"ref": sha})
-	stateutil.LivePoke(s.ctx, s.env, fmt.Sprintf("tracker: land %s %s", s.kind, s.id), "")
-	if _, err := fmt.Fprintf(s.env.Stdout, "landed %s on main: %s's %s, from its stage (no pull request)\n", sha, s.id, s.kind); err != nil {
+	stateutil.LivePoke(s.ctx, s.env, fmt.Sprintf("tracker: publish %s %s", s.kind, s.id), "")
+	if _, err := fmt.Fprintf(s.env.Stdout, "merged %s on main: %s's %s, from its stage (no pull request)\n", sha, s.id, s.kind); err != nil {
 		return err
 	}
 	if err := s.opts.WatchKick(s.ctx, s.env); err != nil {

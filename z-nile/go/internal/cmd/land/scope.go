@@ -149,7 +149,7 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 			if refused := s.notPlain(path); refused != "" {
 				return refused
 			}
-			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's idea round must land alongside %s.md)", path, m[1])})
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's idea round must merge alongside %s.md)", path, m[1])})
 			continue
 		}
 		if m := guessFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && put && s.completing(m[1], root) {
@@ -159,7 +159,7 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 			if refused := s.guesses(m[1], path, kind); refused != "" {
 				return refused
 			}
-			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's guesses must land alongside %s.md)", path, m[1])})
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's guesses must merge alongside %s.md)", path, m[1])})
 			continue
 		}
 		if m := decisionFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && put {
@@ -169,19 +169,19 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 			if refused := s.decisions(m[1], path, kind); refused != "" {
 				return refused
 			}
-			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's decisions.md must land alongside %s.md)", path, m[1])})
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's decisions.md must merge alongside %s.md)", path, m[1])})
 			continue
 		}
 		if m := ideaFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && (put || kind == "D") && r.HasOpenIdeaRework(m[1], root, base) {
 			if refused := s.notPlain(path); put && refused != "" {
 				return refused
 			}
-			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (an idea rework's review/refute file must land alongside %s.md)", path, m[1])})
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (an idea rework's review/refute file must merge alongside %s.md)", path, m[1])})
 			continue
 		}
 		m = issueFileRe.FindStringSubmatch(rest)
 		if kind != "M" || m == nil || m[1] != m[2] || !store.IsIssueID(m[1]) {
-			return fmt.Sprintf("not a capture change: %s %s (a capture changes only backlog issue documents; land that through a pull request)", kind, path)
+			return fmt.Sprintf("not a capture change: %s %s (a capture changes only backlog issue documents; merge that through a pull request)", kind, path)
 		}
 		s.captured[m[1]] = true
 		if refused := s.document(m[1], root, path); refused != "" {
@@ -194,7 +194,7 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 		}
 	}
 	if !seen {
-		return "nothing to land: this branch has no change against origin/main"
+		return "nothing to publish: this branch has no change against origin/main"
 	}
 	return ""
 }
@@ -356,7 +356,7 @@ func IdeaReworkSubjectRefusal(diff, base, plannedSubject string, roots []string,
 		id := in[1]
 		checked[id] = true
 		if hasOpenIdeaRework(id, root, base) && !slices.Contains(named, id) {
-			return fmt.Sprintf(`%s: has an open idea rework: land its re-capture with zn land -m "tracker: new %s <title>" (got "%s")`, id, id, plannedSubject)
+			return fmt.Sprintf(`%s: has an open idea rework: publish its re-capture with ./zn publish -m "tracker: new %s <title>" (got "%s")`, id, id, plannedSubject)
 		}
 	}
 	return ""

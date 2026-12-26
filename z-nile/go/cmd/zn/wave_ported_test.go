@@ -138,7 +138,7 @@ func TestPortedWorkerLiveBeat(t *testing.T) {
 	})
 
 	wantBeat := map[string]bool{
-		"approve": true, "land": true, "sync": true,
+		"approve": true, "land": true, "publish": true, "sync": true,
 		"renumber": true, "compact": true, "remap": true, "migrate": true, "board": true,
 		"idea": true, "pdi": true, "watch-bootstrap": true, "watch-kick": true, "watch-net": true,
 		"dispatch": true, "eval": true,

@@ -7,12 +7,12 @@
 # (z-nile alone unless --project names another set). --static runs no specs.
 # A pass is this process's exit. Passing non-fixture specs may be reused from ~/.cache/zn/spec-pass/
 # (set ZN_SPEC_CACHE=off to bypass); each home's .cache/spec-durations.tsv stays a packing hint (schedule.luau).
-# ./zn land runs --static here and does not re-run it if main moves during the push.
+# ./zn publish runs --static here and does not re-run it if main moves during the push.
 # ./zn done runs --affected. The merge trusts GitHub's check. The post-landing net runs
 # --full and records the commit in z-nile/watch-passed, which is in git.
 # With no --project an affected or full run starts from every project of z-nile/projects.toml.
 # An affected run and `--static` then keep only the projects whose files changed.
-# `./zn done` runs the affected gate; `./zn land` runs `--static` (`./zn done`, `./zn land`).
+# `./zn done` runs the affected gate; `./zn publish` runs `--static` (`./zn done`, `./zn publish`).
 # Each --project adds one (pickman/check.sh is `--project pickman`). A project's specs run from its home, which ./zn roots gives
 # (`--projects`): z-nile/ for z-nile, pickman/ for pickman (the root belongs to no project).
 # Static stages run concurrently (z-nile/lib/par.sh); any failure fails the gate before the tests.
@@ -770,7 +770,7 @@ if static_cache_active && [[ ${#pending_cache_records[@]} -gt 0 ]]; then
     "${rc_args[@]}" >/dev/null 2>&1 || true
   done
 fi
-# A capture (`./zn land`) checks the static stages of the projects it touched and stops. It does not run specs.
+# A capture (`./zn publish`) checks the static stages of the projects it touched and stops. It does not run specs.
 if [[ $mode == static ]]; then
   printf '\ngate wall time: %ss\n' "$(par_elapsed "$gate_start" "$(par_now)")"
   printf '\nGATE PASSED (static)\n'

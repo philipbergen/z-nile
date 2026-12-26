@@ -123,7 +123,7 @@ func sub(ctx context.Context, e guardutil.Env, verb, id string) error {
 	sort.Strings(names)
 	fmt.Fprintf(e.Stdout, "%s: %s stage at %s\n  ref %s, cut from origin/main %s at %s\n", id, meta.Kind, dir, meta.StageRef, short(meta.BaseSHA), meta.CreatedAt)
 	if fresh, ferr := plumbing.FreshMain(ctx, main, e.Environ); ferr == nil && fresh != meta.BaseSHA {
-		fmt.Fprintf(e.Stdout, "  origin/main has moved on to %s: the landing merges onto it\n", short(fresh))
+		fmt.Fprintf(e.Stdout, "  origin/main has moved on to %s: the publish merges onto it\n", short(fresh))
 	}
 	fmt.Fprintf(e.Stdout, "  files: %s\n", strings.Join(names, ", "))
 	return nil

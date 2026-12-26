@@ -24,7 +24,7 @@ created: {{DATE}}
 <!-- The approach in one paragraph. -->
 
 ## Steelman
-<!-- Premise: (z-idea, before a capture whose risk is not easy lands) the premise of the ask that may be missing or wrong, with its
+<!-- Premise: (z-idea, before a capture whose risk is not easy merges) the premise of the ask that may be missing or wrong, with its
      evidence (a quoted line, or a file in backticks), or "none found" and what was checked.
      Simpler: (z-design, before the acceptance checks of a normal or risky design) the simpler architecture you would choose if the
      project were your own, and why this design is or is not it.

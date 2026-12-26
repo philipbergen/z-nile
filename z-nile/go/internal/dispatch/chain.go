@@ -265,9 +265,9 @@ func stopFirst(f Facts) (a Action, stopped bool) {
 	}
 	if f.StagedGate != "" && (f.Last == nil || (f.Last.Outcome != OutcomeTripwire && f.Last.Outcome != OutcomePausedMain && f.Last.Outcome != OutcomeNetwork)) {
 		if f.StagedGate == GateRaft {
-			return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves raft to a human: run zn land --raft %[1]s", f.StagedID), true
+			return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves raft to a human: run ./zn publish --raft %[1]s", f.StagedID), true
 		}
-		return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves prep to a human: run zn land --prep %[1]s, then zn approve %[1]s", f.StagedID), true
+		return stop(ExitGate, "%[1]s is prepared in its stage and auto_merge leaves prep to a human: run ./zn publish --prep %[1]s, then zn approve %[1]s", f.StagedID), true
 	}
 	if f.Last == nil {
 		return Action{}, false

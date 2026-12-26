@@ -82,7 +82,7 @@ func (g Gate) entries() ([]trackerstate.Entry, string) {
 		return nil, err.Error()
 	}
 	if len(entries) == 0 {
-		return nil, fmt.Sprintf("nothing to land: %s's stage changes nothing on origin/main", g.ID)
+		return nil, fmt.Sprintf("nothing to publish: %s's stage changes nothing on origin/main", g.ID)
 	}
 	return entries, ""
 }
@@ -162,12 +162,12 @@ func (g Gate) Prep() (string, error) {
 	case !found:
 		return fmt.Sprintf("%s is not on origin/main", g.ID), nil
 	case life != "":
-		return fmt.Sprintf("%s is %s on origin/main, not in the backlog: a prep lands only a backlog issue", g.ID, strings.TrimSuffix(life, "/")), nil
+		return fmt.Sprintf("%s is %s on origin/main, not in the backlog: a prep publishes only a backlog issue", g.ID, strings.TrimSuffix(life, "/")), nil
 	}
 	folder := root + "/issues/" + g.ID
 	docPath := folder + "/" + g.ID + ".md"
 	if was, ok := g.show(g.Main, docPath); ok && cli.IsClosed(cli.LenientFront(was)) {
-		return fmt.Sprintf("%s is closed (won't do) on origin/main: nothing lands for it", g.ID), nil
+		return fmt.Sprintf("%s is closed (won't do) on origin/main: nothing publishes for it", g.ID), nil
 	}
 	entries, why := g.entries()
 	if why != "" {
@@ -191,7 +191,7 @@ func (g Gate) Prep() (string, error) {
 	}
 	text, ok := g.show(g.Merged, docPath)
 	if !ok {
-		return fmt.Sprintf("%s: the landing has no %s", g.ID, docPath), nil
+		return fmt.Sprintf("%s: the publish has no %s", g.ID, docPath), nil
 	}
 	fm := cli.LenientFront(text)
 	preCodeOff, _ := deliveryutil.PreCodeApprovalOff(g.Ctx, g.Dir, g.Env)
@@ -208,13 +208,13 @@ func (g Gate) Prep() (string, error) {
 		}
 	}
 	if fm["design"] != "ready" {
-		return fmt.Sprintf("%s is not design: ready in its stage: z-design sets it before zn land --prep %s", g.ID, g.ID), nil
+		return fmt.Sprintf("%s is not design: ready in its stage: z-design sets it before ./zn publish --prep %s", g.ID, g.ID), nil
 	}
 	if !strings.HasPrefix(fm["status"], "prepared-") {
-		return fmt.Sprintf("%s is not prepared in its stage: run zn status %s prepared before zn land --prep %s", g.ID, g.ID, g.ID), nil
+		return fmt.Sprintf("%s is not prepared in its stage: run zn status %s prepared before ./zn publish --prep %s", g.ID, g.ID, g.ID), nil
 	}
 	if waiting := stateutil.OpenWaiting(text); len(waiting) > 0 {
-		return fmt.Sprintf("%s has %d unruled bullet(s) under ## Open to the human: the person rules on them before the prep lands (%s)", g.ID, len(waiting), strings.Join(waiting, "; ")), nil
+		return fmt.Sprintf("%s has %d unruled bullet(s) under ## Open to the human: the person rules on them before the prep merges (%s)", g.ID, len(waiting), strings.Join(waiting, "; ")), nil
 	}
 	view, done, err := g.view(folder)
 	if err != nil {
@@ -363,13 +363,13 @@ func (g Gate) Raft() (string, error) {
 	case !found:
 		return fmt.Sprintf("%s is not on origin/main (zn new raft publishes it first)", g.ID), nil
 	case life != "":
-		return fmt.Sprintf("%s is %s on origin/main, not in the backlog: a raft lands only from the backlog", g.ID, strings.TrimSuffix(life, "/")), nil
+		return fmt.Sprintf("%s is %s on origin/main, not in the backlog: a raft publishes only from the backlog", g.ID, strings.TrimSuffix(life, "/")), nil
 	}
 	folder := root + "/rafts/" + g.ID
 	docPath := folder + "/" + g.ID + ".md"
 	text, ok := g.show(g.Merged, docPath)
 	if !ok {
-		return fmt.Sprintf("%s: the landing has no %s", g.ID, docPath), nil
+		return fmt.Sprintf("%s: the publish has no %s", g.ID, docPath), nil
 	}
 	before, _ := g.show(g.Main, docPath)
 	fm := cli.LenientFront(text)
@@ -433,14 +433,14 @@ func (g Gate) Raft() (string, error) {
 		return Audit(g.Ctx, g.Dir, g.Env, g.Home, g.Main, g.Merged, roots, rafts, "")
 	}
 	if !strings.HasPrefix(fm["status"], "prepared-") {
-		return fmt.Sprintf("%s is not prepared in its stage: run zn status %s prepared before zn land --raft %s", g.ID, g.ID, g.ID), nil
+		return fmt.Sprintf("%s is not prepared in its stage: run zn status %s prepared before ./zn publish --raft %s", g.ID, g.ID, g.ID), nil
 	}
 	if len(members) == 0 {
 		return fmt.Sprintf("%s has no members", g.ID), nil
 	}
 	for _, heading := range []string{"Theme", "Order & dependencies"} {
 		if !stateutil.SectionWritten(text, heading) {
-			return fmt.Sprintf("%s has no %s: z-raft writes it before zn land --raft %s", g.ID, heading, g.ID), nil
+			return fmt.Sprintf("%s has no %s: z-raft writes it before ./zn publish --raft %s", g.ID, heading, g.ID), nil
 		}
 	}
 	orderSec := trackerfmt.OrderSection(text)
@@ -519,7 +519,7 @@ func (g Gate) Raft() (string, error) {
 					return fmt.Sprintf("%s: %s", g.ID, prob), nil
 				}
 				for _, mid := range guardutil.SortedKeys(raises) {
-					return fmt.Sprintf("%s: coherence design review raised %s Approval: %s; raise approval: %s in %s's frontmatter before landing", g.ID, mid, raises[mid], raises[mid], mid), nil
+					return fmt.Sprintf("%s: coherence design review raised %s Approval: %s; raise approval: %s in %s's frontmatter before publishing", g.ID, mid, raises[mid], raises[mid], mid), nil
 				}
 			}
 		}
@@ -533,7 +533,7 @@ func (g Gate) raftCheck(reg projects.Registry, root, folder string) string {
 	path := folder + "/check.sh"
 	text, ok := g.show(g.Merged, path)
 	if !ok {
-		return fmt.Sprintf("%s: the landing has no %s: a raft keeps its check.sh", g.ID, path)
+		return fmt.Sprintf("%s: the publish has no %s: a raft keeps its check.sh", g.ID, path)
 	}
 	if was, _ := g.show(g.Main, path); was == text {
 		return ""
@@ -624,7 +624,7 @@ func (g Gate) raftPath(root, folder string, e trackerstate.Entry, members []stri
 		return fmt.Sprintf("%s: not a plain path (%s)", p, why)
 	}
 	if plumbing.IsConfig(p) {
-		return fmt.Sprintf("%s: git's configuration or a setting that grants authority is never a raft's to land", p)
+		return fmt.Sprintf("%s: git's configuration or a setting that grants authority is never a raft's to publish", p)
 	}
 	if e.Status != "D" && e.NewMode != "100644" && !(e.NewMode == "100755" && strings.HasSuffix(p, ".sh")) {
 		return fmt.Sprintf("%s: mode %s is not a plain file", p, e.NewMode)
@@ -635,7 +635,7 @@ func (g Gate) raftPath(root, folder string, e trackerstate.Entry, members []stri
 	if strings.HasPrefix(p, folder+"/") {
 		switch {
 		case p == folder+"/provenance.md":
-			return fmt.Sprintf("it changes %s: a raft's landing does not write a raft's record", p)
+			return fmt.Sprintf("it changes %s: a raft's publish does not write a raft's record", p)
 		case p == folder+"/check.sh" && e.Status == "D":
 			return fmt.Sprintf("it removes %s: a raft keeps its check.sh", p)
 		}

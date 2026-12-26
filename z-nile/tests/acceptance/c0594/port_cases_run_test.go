@@ -364,7 +364,7 @@ d="$ZN_STAGE_DIR/` + portItems + `c0010"
 sed -i.bak -e 's/^design: draft/design: ready/' "$d/c0010.md"; rm -f "$d/c0010.md.bak"
 mkdir -p "$d/acceptance"; echo '--!strict' > "$d/acceptance/ok.spec.luau"
 ./zn status c0010 prepared
-./zn land --prep c0010 -m "tracker: prep c0010 First chore"
+./zn publish --prep c0010 -m "tracker: prep c0010 First chore"
 `
 	// a design that opened its prep pull request before f0618, which the chain still gates
 	legacyScript := `set -ex

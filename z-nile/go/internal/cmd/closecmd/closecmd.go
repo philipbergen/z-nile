@@ -142,7 +142,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if err := fsx.ReplaceFile(absDoc, []byte(edited), 0o644); err != nil {
 			return stateutil.EngineErr(err)
 		}
-		fmt.Fprintf(e.Stdout, "closed %s in this tree (carried): commit it; it lands with this branch's pull request\n", id)
+		fmt.Fprintf(e.Stdout, "closed %s in this tree (carried): commit it; it merges with this branch's pull request\n", id)
 		return nil
 	}
 

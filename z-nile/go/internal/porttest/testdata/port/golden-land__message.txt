@@ -3,8 +3,9 @@ exit 0
 --- stdout
 gate: z-nile/check.sh --static
 gate --static
-landed <SHA> on main; remove this worktree: git -C <FX>/main worktree remove <FX>/main/.worktree/capture-x && git -C <FX>/main branch -D capture-x
+merged <SHA> on main; remove this worktree: git -C <FX>/main worktree remove <FX>/main/.worktree/capture-x && git -C <FX>/main branch -D capture-x
 --- stderr
+note: './zn land' is now './zn publish' (alias kept for compatibility)
 --- origin main
 port: tracker: say c0010 plainly
 port: seed
