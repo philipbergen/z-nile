@@ -467,28 +467,6 @@ local function stored(w: any, storeName: string, userId: number): PaidPlay.Recor
 	return PaidPlay.record(w.record(storeName, userId))
 end
 
-local lobbyPlace = place.load("lobby.project.json")
-local LOBBY_PAID = sourceAt(lobbyPlace, { "ServerScriptService", "Lobby", "Paid" })
-local LOBBY_STARTS = sourceAt(lobbyPlace, { "ServerScriptService", "Lobby", "Starts" })
-
--- the lobby: Paid in front of Starts, as the lobby's Main boots them
-local function lobby(mode: any?, shared: any?, setup: ((any) -> ())?): any
-	local w = world(mode, shared)
-	if setup then
-		setup(w)
-	end
-	local paid = w.load("Paid", LOBBY_PAID)
-	local starts = w.load("Starts", LOBBY_STARTS)
-	paid.start(starts.start(paid.allow))
-	return w
-end
-
-local function press(w: any, p: any)
-	resume(coroutine.create(function()
-		w.remote("StartGame").OnServerEvent.fire(p)
-	end))
-end
-
 -- the game place with one player (user 7) whose session exists; `setup` runs before the place boots
 local function arrive(mode: any?, setup: ((any) -> ())?, shared: any?): any
 	local w = world(mode, shared)
@@ -584,13 +562,6 @@ return t.spec("c0202 the stored records across the switch", function(it)
 			sendContinue(a, "ask")
 			t.expect(a.w.receipt(7, REVIVE_ID, "C1")).toBe("ProductPurchaseDecision.PurchaseGranted")
 			t.expect(keys(a.w.record(STORE, 7))).toEqual(SHAPE) -- after a grant and a revive used
-			local l = lobby("test", nil, function(x: any)
-				x.seed(TEST_STORE, 8, { free = NOW - 60, plays = 0, continues = 0, receipts = {} })
-			end)
-			local q = l.player(8)
-			press(l, q)
-			l.answer(q, "confirm")
-			t.expect(keys(l.record(TEST_STORE, 8))).toEqual(SHAPE) -- after a test grant
 			local fresh = arrive("live")
 			t.expect(keys(fresh.w.record(STORE, 7))).toEqual(SHAPE) -- a first free start
 			t.expect(type(fresh.w.record(STORE, 7).receipts)).toBe("table")
@@ -600,23 +571,22 @@ return t.spec("c0202 the stored records across the switch", function(it)
 	it(
 		"a receipt f0145's build granted is not granted again when Roblox retries it on the new build",
 		function()
-			local w = lobby("live", nil, function(x: any)
+			local a = offer("live", function(x: any)
 				x.seed(
 					STORE,
 					7,
 					{ free = NOW - 60, plays = 0, continues = 1, receipts = { "C-old", "P-old" } }
 				)
 			end)
-			w.player(7)
-			t.expect(w.receipt(7, PLAY_ID, "P-old")).toBe("ProductPurchaseDecision.PurchaseGranted")
-			t.expect(w.receipt(7, REVIVE_ID, "C-old")).toBe("ProductPurchaseDecision.PurchaseGranted")
-			t.expect(w.record(STORE, 7)).toEqual({
+			t.expect(a.w.receipt(7, PLAY_ID, "P-old")).toBe("ProductPurchaseDecision.PurchaseGranted")
+			t.expect(a.w.receipt(7, REVIVE_ID, "C-old")).toBe("ProductPurchaseDecision.PurchaseGranted")
+			t.expect(a.w.record(STORE, 7)).toEqual({
 				free = NOW - 60,
 				plays = 0,
 				continues = 1,
 				receipts = { "C-old", "P-old" },
 			})
-			t.expect(#w.teleports).toBe(0)
+			t.expect(#a.w.teleports).toBe(0)
 		end
 	)
 

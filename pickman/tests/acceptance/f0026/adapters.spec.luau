@@ -8,36 +8,14 @@
 -- c0650: the game's remotes (in its project file and under the stub ReplicatedStorage) and its entries (Main, or
 -- f0568's init modules) are where Pickman's layout keeps them (tests/lib/layout.luau), before and after f0568.
 local Hiscores = require("@arcade/Logic/Hiscores")
-local LobbyModule = require("@logic/Lobby")
-local Travel = require("@arcade/Logic/Travel")
 local fs = require("@lune/fs")
 local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
-local Lobby = LobbyModule :: any -- READ_GAP and boardTitle are this raft's additions
-
-local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
 local PICKMAN = layout.get()
 local FRI = 1792108800
-
--- c0380: what follows the level changes (f0145's lives, then f0186's revives), so a board's lines are pinned up to
--- the level: each line of `text` that is the line `want` has there, or starts with it and a space, is cut back to it;
--- every other line, and the number of lines, stay as they are, so a compare with `want` still shows them.
-local function upToLevel(text: any, want: string): any
-	if type(text) ~= "string" then
-		return text
-	end
-	local got, keep = string.split(text, "\n"), string.split(want, "\n")
-	for i, line in got do
-		local w = keep[i]
-		if w ~= nil and (line == w or string.sub(line, 1, #w + 1) == w .. " ") then
-			got[i] = w
-		end
-	end
-	return table.concat(got, "\n")
-end
 
 local function stripped(path: string): string
 	return string.gsub(fs.readFile(path), "%-%-[^\n]*", "")
@@ -163,8 +141,6 @@ local function gameRemotes(storage: any): any
 	return child(storage, "Folder", "Remotes")
 end
 
-local unknown: { string } = {} -- modules a loaded adapter asked for that its stub does not serve
-
 local function plainEnv(services: { [string]: any }, modules: { [string]: any }): { [string]: any }
 	return {
 		game = {
@@ -177,7 +153,6 @@ local function plainEnv(services: { [string]: any }, modules: { [string]: any })
 		require = function(spec: string): any
 			local found = modules[spec]
 			if found == nil then
-				table.insert(unknown, spec)
 				return {}
 			end
 			return found
@@ -370,12 +345,9 @@ local function boards(): BoardsWorld
 		end,
 	}
 	local arcadeBoards = load("../arcade/src/server/Boards.luau", env)
-	local wrapperEnv = plainEnv({ ReplicatedStorage = storage }, {
-		["@game/ServerStorage/Arcade/Boards"] = arcadeBoards,
-		["@game/ReplicatedStorage/Arcade/HiscoreGames"] = { pickman = { prefix = "", progress = "Level" } },
-	})
-	load("src/lobby/server/Boards.luau", wrapperEnv).start()
-	w.remote = storage.Remotes:FindFirstChild("Board")
+	local board = child(storage.Remotes, "RemoteEvent", "Board")
+	arcadeBoards.open("").serve(board)
+	w.remote = board
 	return w
 end
 
@@ -394,84 +366,6 @@ local function seed(w: BoardsWorld)
 		["1"] = { name = "Ada", userId = "1", level = 2, score = 50 },
 		["2"] = { name = "Bea", userId = "2", level = 3, score = 80 },
 	}
-end
-
--- LobbyView on a stub client --------------------------------------------------------------------------------
-
-type View = {
-	remotes: any,
-	gui: any,
-	clock: { now: number },
-	tick: (seconds: number) -> (),
-	find: (name: string) -> any,
-	button: (text: string) -> any,
-	asks: () -> { { any } },
-}
-
-local function lobbyView(withBoard: boolean): View
-	local storage = node("ReplicatedStorage")
-	local remotes = child(storage, "Folder", "Remotes")
-	child(remotes, "RemoteEvent", "StartGame")
-	child(remotes, "RemoteEvent", "Status")
-	if withBoard then
-		child(remotes, "RemoteEvent", "Board")
-	end
-	local localPlayer = node("Player", "LocalPlayer")
-	local gui = child(localPlayer, "PlayerGui", "PlayerGui")
-	local clock = { now = 0 }
-	local timers: { { due: number, fn: (...any) -> (), args: { any } } } = {}
-	local env = plainEnv(
-		{ Players = { LocalPlayer = localPlayer }, ReplicatedStorage = storage },
-		{ [LOGIC .. "Lobby"] = LobbyModule, ["@game/ReplicatedStorage/Arcade/Logic/Travel"] = Travel }
-	)
-	env.task = {
-		delay = function(seconds: number, fn: (...any) -> (), ...: any)
-			table.insert(timers, { due = clock.now + seconds, fn = fn, args = { ... } })
-		end,
-	}
-	local v: View = {
-		remotes = remotes,
-		gui = gui,
-		clock = clock,
-		tick = function(seconds: number)
-			clock.now += seconds
-			local due: { { due: number, fn: (...any) -> (), args: { any } } } = {}
-			local later: { { due: number, fn: (...any) -> (), args: { any } } } = {}
-			for _, timer in timers do
-				table.insert(if timer.due <= clock.now + 1e-9 then due else later, timer)
-			end
-			timers = later
-			for _, timer in due do
-				timer.fn(table.unpack(timer.args))
-			end
-		end,
-		find = function(name: string): any
-			for _, d in gui:GetDescendants() do
-				if d.Name == name then
-					return d
-				end
-			end
-			return nil
-		end,
-		button = function(text: string): any
-			for _, d in gui:GetDescendants() do
-				if d.ClassName == "TextButton" and d.Text == text then
-					return d
-				end
-			end
-			return nil
-		end,
-		asks = function(): { { any } }
-			local board = remotes:FindFirstChild("Board")
-			return if board then board.toServer else {}
-		end,
-	}
-	load("src/lobby/client/LobbyView.luau", env).start()
-	return v
-end
-
-local function rowsOf(...: any): { any }
-	return { ... }
 end
 
 -- Ranks on a stub HiscoreStore ------------------------------------------------------------------------------
@@ -514,12 +408,8 @@ local function ranks(): Ranks
 end
 
 return t.spec("f0026 adapter boundaries", function(it)
-	it("the place files do not gain a Board or Rank remote", function()
-		local lobby = serde.decode("json", fs.readFile("lobby.project.json"))
+	it("the game place file does not gain a Rank remote", function()
 		local game = serde.decode("json", fs.readFile("default.project.json"))
-		t.expect(lobby.tree.ReplicatedStorage.Remotes.Board).toBe(nil)
-		t.expect(lobby.tree.ReplicatedStorage.Remotes.StartGame["$className"]).toBe("RemoteEvent")
-		t.expect(lobby.tree.ReplicatedStorage.Remotes.Status["$className"]).toBe("RemoteEvent")
 		local own = if PICKMAN.namespaced
 			then game.tree.ReplicatedStorage.Pickman.Remotes
 			else game.tree.ReplicatedStorage.Remotes
@@ -527,20 +417,7 @@ return t.spec("f0026 adapter boundaries", function(it)
 		t.expect(own.Ready["$className"]).toBe("RemoteEvent")
 	end)
 
-	it("Starts never opens a store, the lobby Main boots Boards after it, and Boards only reads", function()
-		local starts = stripped("src/lobby/server/Starts.luau")
-		t.expect((string.find(starts, "DataStore", 1, true))).toBe(nil)
-		t.expect((string.find(starts, "Boards", 1, true))).toBe(nil)
-		local main = stripped("src/lobby/server/Main.server.luau")
-		local startsAt = string.find(main, "Starts", 1, true)
-		local boardsAt = string.find(main, "Boards", 1, true)
-		t.expect(startsAt ~= nil and boardsAt ~= nil and startsAt < boardsAt).toBe(true)
-		t.expect(fs.isFile("src/lobby/server/Boards.luau")).toBe(true)
-		local wrapper = stripped("src/lobby/server/Boards.luau")
-		t.expect(string.find(wrapper, "ArcadeBoards.open", 1, true) ~= nil).toBe(true)
-		for _, banned in { "SetAsync", "UpdateAsync", "HiscoreStore", "AdvanceToNextPage" } do
-			t.expect((string.find(wrapper, banned, 1, true))).toBe(nil)
-		end
+	it("arcade Boards only reads", function()
 		local src = stripped("../arcade/src/server/Boards.luau")
 		for _, needle in
 			{
@@ -828,164 +705,6 @@ return t.spec("f0026 adapter boundaries", function(it)
 		w.ask(p1, "day")
 		t.expect(w.answers(p1)).toEqual({ { "day", {}, nil, false } :: { any } })
 		t.expect(w.reads[1].scope).toBe("day:2026-10-16")
-	end)
-
-	it(
-		"the lobby screen asks for all once at start and draws the answer, marking the rank it was sent",
-		function()
-			local v = lobbyView(true)
-			t.expect(v.asks()).toEqual({ { "all" } })
-			t.expect(v.find("Title").Text).toBe("HISCORES")
-			t.expect(v.find("Rows").Text).toBe("No scores yet")
-			v.remotes.Board.OnClientEvent:fire(
-				"all",
-				rowsOf(
-					{ rank = 1, name = "Bea", score = 80, level = 3, revives = 0 },
-					{ rank = 2, name = "Ada", score = 50, level = 2, revives = 0 }
-				),
-				2,
-				false
-			)
-			t.expect(upToLevel(v.find("Rows").Text, "1 Bea 80 3\n> 2 Ada 50 2"))
-				.toBe("1 Bea 80 3\n> 2 Ada 50 2")
-			v.tick(10)
-			t.expect(#v.asks()).toBe(1)
-			t.expect(#v.remotes.StartGame.toServer).toBe(0)
-		end
-	)
-
-	it(
-		"failed answers in a row ask again after 1, 2 and 4 s, then stop, and a healthy answer starts over",
-		function()
-			local v = lobbyView(true)
-			local board = v.remotes.Board
-			for n, wait in { 1, 2, 4 } do
-				board.OnClientEvent:fire("all", {}, nil, true)
-				v.tick(wait - 0.5)
-				t.expect(#v.asks()).toBe(n)
-				v.tick(0.5)
-				t.expect(#v.asks()).toBe(n + 1)
-			end
-			board.OnClientEvent:fire("all", {}, nil, true)
-			v.tick(60)
-			t.expect(#v.asks()).toBe(4)
-			board.OnClientEvent:fire("all", {}, nil, false)
-			board.OnClientEvent:fire("all", {}, nil, true)
-			v.tick(Lobby.READ_GAP)
-			t.expect(#v.asks()).toBe(5)
-		end
-	)
-
-	it(
-		"a tap starts the failure count over, so a failed answer after the retries stopped is retried",
-		function()
-			local v = lobbyView(true)
-			local board = v.remotes.Board
-			for _, wait in { 1, 2, 4 } do
-				board.OnClientEvent:fire("all", {}, nil, true)
-				v.tick(wait)
-			end
-			board.OnClientEvent:fire("all", {}, nil, true)
-			v.tick(60)
-			t.expect(#v.asks()).toBe(4)
-			v.button(Lobby.boardTitle("day")).Activated:fire()
-			board.OnClientEvent:fire("day", {}, nil, true)
-			v.tick(Lobby.READ_GAP)
-			t.expect(#v.asks()).toBe(6)
-			t.expect(v.asks()[6]).toEqual({ "day" })
-		end
-	)
-
-	it("a failed day or week answer asks again for that board", function()
-		local v = lobbyView(true)
-		v.button(Lobby.boardTitle("day")).Activated:fire()
-		v.remotes.Board.OnClientEvent:fire("day", {}, nil, true)
-		v.tick(Lobby.READ_GAP)
-		t.expect(v.asks()).toEqual({ { "all" }, { "day" }, { "day" } })
-		v.button(Lobby.boardTitle("week")).Activated:fire()
-		v.remotes.Board.OnClientEvent:fire("week", {}, nil, true)
-		v.tick(10)
-		t.expect(v.asks()[5]).toEqual({ "week" })
-	end)
-
-	it("a retry or a late answer for a board the player left neither asks nor draws", function()
-		local v = lobbyView(true)
-		local board = v.remotes.Board
-		board.OnClientEvent:fire("all", {}, nil, true)
-		v.button(Lobby.boardTitle("day")).Activated:fire()
-		v.tick(Lobby.READ_GAP)
-		t.expect(v.asks()).toEqual({ { "all" }, { "day" } })
-		board.OnClientEvent:fire("day", rowsOf({ rank = 1, name = "Cy", score = 5, level = 1 }), nil, false)
-		t.expect(v.find("Title").Text).toBe("TODAY")
-		v.button(Lobby.boardTitle("week")).Activated:fire()
-		board.OnClientEvent:fire("week", rowsOf({ rank = 1, name = "Di", score = 9, level = 2 }), nil, false)
-		-- TODAY's answer arrives after THIS WEEK's, and after a failed one for all: neither is drawn
-		board.OnClientEvent:fire("day", rowsOf({ rank = 1, name = "Old", score = 1, level = 1 }), nil, false)
-		board.OnClientEvent:fire("all", {}, nil, true)
-		t.expect(v.find("Title").Text).toBe("THIS WEEK")
-		t.expect(upToLevel(v.find("Rows").Text, "1 Di 9 2")).toBe("1 Di 9 2")
-		v.tick(10)
-		t.expect(#v.asks()).toBe(3)
-	end)
-
-	it("a failed answer asks for all once more after READ_GAP, and a healthy one never does", function()
-		local v = lobbyView(true)
-		v.remotes.Board.OnClientEvent:fire("all", {}, nil, true)
-		t.expect(v.find("Rows").Text).toBe("No scores yet")
-		t.expect(#v.asks()).toBe(1)
-		v.tick(Lobby.READ_GAP / 2)
-		t.expect(#v.asks()).toBe(1)
-		v.tick(Lobby.READ_GAP / 2)
-		t.expect(v.asks()).toEqual({ { "all" }, { "all" } })
-		v.tick(10)
-		t.expect(#v.asks()).toBe(2)
-		v.remotes.Board.OnClientEvent:fire("all", {}, nil, false)
-		v.tick(10)
-		t.expect(#v.asks()).toBe(2)
-	end)
-
-	it("all, day and week are buttons of at least the touch size that ask for only their board", function()
-		local v = lobbyView(true)
-		local all = v.button(Lobby.boardTitle("all"))
-		local today = v.button(Lobby.boardTitle("day"))
-		local week = v.button(Lobby.boardTitle("week"))
-		t.expect(all ~= nil and today ~= nil and week ~= nil).toBe(true)
-		t.expect(all.Size.Y.Offset >= Lobby.BUTTON_MIN_PX).toBe(true)
-		t.expect(today.Size.Y.Offset >= Lobby.BUTTON_MIN_PX).toBe(true)
-		t.expect(week.Size.Y.Offset >= Lobby.BUTTON_MIN_PX).toBe(true)
-		today.Activated:fire()
-		v.remotes.Board.OnClientEvent:fire(
-			"day",
-			rowsOf({ rank = 1, name = "Cy", score = 5, level = 1 }),
-			nil,
-			false
-		)
-		t.expect(v.find("Title").Text).toBe("TODAY")
-		t.expect(upToLevel(v.find("Rows").Text, "1 Cy 5 1")).toBe("1 Cy 5 1")
-		week.Activated:fire()
-		all.Activated:fire()
-		t.expect(v.asks()).toEqual({ { "all" }, { "day" }, { "week" }, { "all" } })
-		v.find("Start").Activated:fire()
-		t.expect(v.remotes.StartGame.toServer).toEqual({ {} })
-	end)
-
-	it(
-		"the lobby screen requires only Lobby and Travel, the modules f0061's fake engine serves it",
-		function()
-			table.clear(unknown)
-			lobbyView(true)
-			lobbyView(false)
-			t.expect(unknown).toEqual({})
-		end
-	)
-
-	it("without a Board remote the lobby asks nothing and keeps the empty panel", function()
-		local v = lobbyView(false)
-		t.expect(#v.asks()).toBe(0)
-		t.expect(v.find("Rows").Text).toBe("No scores yet")
-		local view = stripped("src/lobby/client/LobbyView.luau")
-		t.expect(string.find(view, 'FindFirstChild("Board")', 1, true) ~= nil).toBe(true)
-		t.expect((string.find(view, 'WaitForChild("Board")', 1, true))).toBe(nil)
 	end)
 
 	it("FlowView keeps an empty FireServer and hears Rank without waiting for it", function()

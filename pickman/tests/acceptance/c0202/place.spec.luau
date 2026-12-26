@@ -15,7 +15,6 @@ local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 local PICKMAN = layout.get()
-local lobbyPlace = place.load("lobby.project.json")
 
 local function node(root: any, path: { string }): any
 	local n = root
@@ -56,9 +55,9 @@ end
 
 return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
 	it(
-		"both places map the library: its Logic and test screen shared, its Wallet and Receipts server-only",
+		"the game place maps the library: its Logic and test screen shared, its Wallet and Receipts server-only",
 		function()
-			for _, root in { gamePlace, lobbyPlace } do
+			for _, root in { gamePlace } do
 				t.expect(node(root, { "ReplicatedStorage", "Arcade", "Logic", "PaidPlay" }) ~= nil).toBe(true)
 				t.expect(node(root, { "ReplicatedStorage", "Arcade", "TestPurchase" }) ~= nil).toBe(true)
 				t.expect(node(root, { "ReplicatedStorage", "Arcade", "Prices" }) ~= nil).toBe(true)
@@ -76,7 +75,7 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
 			t.expect(fs.isDir("tests/unit/Pay")).toBe(false)
 			t.expect(fs.isFile("src/shared/Purchases.luau")).toBe(false)
 			t.expect(fs.isFile("src/shared/TestPurchase.luau")).toBe(false)
-			for _, spot in { { gamePlace, PICKMAN.root }, { lobbyPlace, "Shared" } } :: { any } do
+			for _, spot in { { gamePlace, PICKMAN.root } } :: { any } do
 				local root, shared = spot[1], spot[2]
 				t.expect(node(root, { "ReplicatedStorage", shared, "Logic", "Pay" })).toBe(nil)
 				t.expect(node(root, { "ReplicatedStorage", shared, "Purchases" })).toBe(nil)
@@ -107,12 +106,11 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
 	)
 
 	it(
-		"the servers wire the library's Wallet and Receipts and start Receipts; Pickman is the title pickman",
+		"the server wires the library's Wallet and Receipts and starts Receipts; Pickman is the title pickman",
 		function()
 			for _, spot in
 				{
 					{ gamePlace, layout.under(PICKMAN.server, "Continues") },
-					{ lobbyPlace, { "ServerScriptService", "Lobby", "Paid" } },
 				} :: { any }
 			do
 				local text = source(spot[1], spot[2])
@@ -124,11 +122,10 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
 		end
 	)
 
-	it("both clients boot the library's test screen", function()
+	it("the client boots the library's test screen", function()
 		for _, spot in
 			{
 				{ gamePlace, layout.under(PICKMAN.client, "OfferView") },
-				{ lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby", "PayView" } },
 			} :: { any }
 		do
 			local text = source(spot[1], spot[2])

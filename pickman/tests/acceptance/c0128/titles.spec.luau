@@ -34,10 +34,10 @@ return t.spec("c0128 case titles", function(it)
 		})
 	end)
 
-	it("f0026 adapters keeps every case, in order, under its title", function()
+	it("f0026 adapters keeps every retained case, in order, under its title", function()
 		t.expect(titles(F26)).toEqual({
-			"the place files do not gain a Board or Rank remote",
-			"Starts never opens a store, the lobby Main boots Boards after it, and Boards only reads",
+			"the game place file does not gain a Rank remote",
+			"arcade Boards only reads",
 			"Boards creates Board under Remotes and ignores anything but all, day or week",
 			"a failed read still answers once, with failed = true and the rows it had, or none",
 			"a request that arrives while the read is under way does not read again, and each gets one answer",
@@ -49,15 +49,6 @@ return t.spec("c0128 case titles", function(it)
 			"Boards opens the ordered and the companion store under their own names and the board's scope",
 			"a page of 50 after the size-10 fallback is cut to the top N before any companion is read",
 			"a healthy empty board is an answer, not a failure",
-			"the lobby screen asks for all once at start and draws the answer, marking the rank it was sent",
-			"failed answers in a row ask again after 1, 2 and 4 s, then stop, and a healthy answer starts over",
-			"a tap starts the failure count over, so a failed answer after the retries stopped is retried",
-			"a failed day or week answer asks again for that board",
-			"a retry or a late answer for a board the player left neither asks nor draws",
-			"a failed answer asks for all once more after READ_GAP, and a healthy one never does",
-			"all, day and week are buttons of at least the touch size that ask for only their board",
-			"the lobby screen requires only Lobby and Travel, the modules f0061's fake engine serves it",
-			"without a Board remote the lobby asks nothing and keeps the empty panel",
 			"FlowView keeps an empty FireServer and hears Rank without waiting for it",
 			"Ranks creates Rank in code and sends a rank only to a player still in the game",
 			"the game server starts Ranks before Sessions",

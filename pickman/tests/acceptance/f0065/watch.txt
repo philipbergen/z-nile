@@ -1,7 +1,6 @@
 pickman/.luaurc
 pickman/check.sh
 pickman/default.project.json
-pickman/lobby.project.json
 pickman/scripts/check.sh
 pickman/scripts/tracker.sh
 pickman/selene.toml
@@ -15,11 +14,6 @@ pickman/src/client/HudView.luau
 pickman/src/client/MazeView.luau
 pickman/src/client/PelletView.luau
 pickman/src/client/init.luau
-pickman/src/lobby/client/LobbyView.luau
-pickman/src/lobby/client/Main.client.luau
-pickman/src/lobby/server/Boards.luau
-pickman/src/lobby/server/Main.server.luau
-pickman/src/lobby/server/Starts.luau
 pickman/src/server/Ranks.luau
 pickman/src/server/Returns.luau
 pickman/src/server/Sessions.luau
@@ -36,7 +30,6 @@ pickman/src/shared/Logic/Ghosts/init.luau
 pickman/src/shared/Logic/Hop/init.luau
 pickman/src/shared/Logic/Hud/init.luau
 pickman/src/shared/Logic/Levels/init.luau
-pickman/src/shared/Logic/Lobby/init.luau
 pickman/src/shared/Logic/Maze/Layouts.luau
 pickman/src/shared/Logic/Maze/init.luau
 pickman/src/shared/Logic/Movement/init.luau
@@ -55,7 +48,6 @@ pickman/tests/lib/renamed.luau
 pickman/tests/lib/sim.luau
 pickman/tests/lib/t.luau
 pickman/tests/run.luau
-pickman/tests/runtime/lobby/structure.luau
 pickman/tests/runtime/structure.luau
 portal/scripts/deploy-beta.luau
 portal/scripts/lib/beta.luau

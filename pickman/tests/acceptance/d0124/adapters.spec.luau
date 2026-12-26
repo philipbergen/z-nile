@@ -8,9 +8,7 @@
 -- ReplicatedStorage.Remotes, before and after f0568.
 local Flow = require("@logic/Flow")
 local Hiscores = require("@arcade/Logic/Hiscores")
-local Lobby = require("@logic/Lobby")
 local Pad = require("@logic/Pad")
-local Travel = require("@arcade/Logic/Travel")
 local fs = require("@lune/fs")
 local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
@@ -20,23 +18,6 @@ local H = Hiscores :: any
 local LOGIC = "@game/ReplicatedStorage/Shared/Logic/"
 local PICKMAN = layout.get()
 local GAME = PICKMAN.logic -- the game's Logic prefix (c0650)
-
--- c0380: what follows the level changes (f0145's lives, then f0186's revives), so a board's lines are pinned up to
--- the level: each line of `text` that is the line `want` has there, or starts with it and a space, is cut back to it;
--- every other line, and the number of lines, stay as they are, so a compare with `want` still shows them.
-local function upToLevel(text: any, want: string): any
-	if type(text) ~= "string" then
-		return text
-	end
-	local got, keep = string.split(text, "\n"), string.split(want, "\n")
-	for i, line in got do
-		local w = keep[i]
-		if w ~= nil and (line == w or string.sub(line, 1, #w + 1) == w .. " ") then
-			got[i] = w
-		end
-	end
-	return table.concat(got, "\n")
-end
 local FRI = 1792108800
 local JOB = "job-1"
 
@@ -440,12 +421,9 @@ local function world(): World
 	w.store.listen(function(...: any)
 		table.insert(w.heard, table.pack(...))
 	end)
-	local lobbyEnv = env({ ReplicatedStorage = storage }, {
-		["@game/ServerStorage/Arcade/Boards"] = arcadeBoards,
-		["@game/ReplicatedStorage/Arcade/HiscoreGames"] = { pickman = { prefix = "", progress = "Level" } },
-	})
-	load("src/lobby/server/Boards.luau", lobbyEnv).start()
-	w.board = storage.Remotes:FindFirstChild("Board")
+	local board = child(storage.Remotes, "RemoteEvent", "Board")
+	arcadeBoards.open("").serve(board)
+	w.board = board
 	return w
 end
 
@@ -903,45 +881,5 @@ return t.spec("d0124 adapters", function(it)
 		view.show(over)
 		t.expect(label().Text).toBe("ALL-TIME #4")
 		t.expect(label().Visible).toBe(true)
-	end)
-
-	it("LobbyView adds the best line under the all-time panel only", function()
-		local storage = node("ReplicatedStorage")
-		local remotes = child(storage, "Folder", "Remotes")
-		child(remotes, "RemoteEvent", "StartGame")
-		child(remotes, "RemoteEvent", "Status")
-		local board = child(remotes, "RemoteEvent", "Board")
-		local localPlayer = node("Player", "LocalPlayer")
-		local gui = child(localPlayer, "PlayerGui", "PlayerGui")
-		load(
-			"src/lobby/client/LobbyView.luau",
-			env(
-				{ Players = { LocalPlayer = localPlayer }, ReplicatedStorage = storage },
-				{ [LOGIC .. "Lobby"] = Lobby, ["@game/ReplicatedStorage/Arcade/Logic/Travel"] = Travel },
-				{ task = { delay = function() end } }
-			)
-		).start()
-		local function rows(): string
-			for _, d in gui:GetDescendants() do
-				if d.Name == "Rows" then
-					return d.Text
-				end
-			end
-			return "(no Rows)"
-		end
-		local shown = {
-			{ rank = 1, name = "Ada", score = 80, level = 3, revives = 0 },
-			{ rank = 2, name = "Ada", score = 50, level = 2, revives = 0 },
-		}
-		board.OnClientEvent:fire("all", shown, 1, false, { score = 80, level = 3, revives = 0 })
-		t.expect(upToLevel(rows(), "> 1 Ada 80 3\n2 Ada 50 2\nYOUR BEST 80 3"))
-			.toBe("> 1 Ada 80 3\n2 Ada 50 2\nYOUR BEST 80 3")
-		for _, d in gui:GetDescendants() do
-			if d.ClassName == "TextButton" and d.Text == Lobby.boardTitle("day") then
-				d.Activated:fire()
-			end
-		end
-		board.OnClientEvent:fire("day", shown, nil, false, { score = 80, level = 3, revives = 0 })
-		t.expect(upToLevel(rows(), "1 Ada 80 3\n2 Ada 50 2")).toBe("1 Ada 80 3\n2 Ada 50 2")
 	end)
 end)

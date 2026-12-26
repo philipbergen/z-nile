@@ -14,40 +14,28 @@ local PINS: { { path: string, sha: string } } = {
 		sha = "55e31e8b0e7a21491eebc7ac02c2894698414414b685d0faab324e379a33dbbc",
 	},
 	{
-		path = "tests/acceptance/f0061/lobby-run.spec.luau",
-		sha = "001f8c66b69014cb89ab1a352c4c3a664aba57f8503708618eb66f8d20e4d756",
-	},
-	{
-		path = "tests/acceptance/f0061/lobby-place.spec.luau",
-		sha = "ea5b764b8ceb61b92fac7e272d8a349d941e90283e68d4c742d169a85d630d84",
-	},
-	{
 		path = "tests/acceptance/f0065/place.spec.luau",
 		sha = "7a8da1ed5453082a1f5c0d0cd208667351b45fe2e4fcbb5351e0c7e4a1120172",
 	},
 	{
 		path = "tests/acceptance/f0026/adapters.spec.luau",
-		sha = "32c7be72b0a92bee54916abad9f79ca348a623c37451e796a87f002b91eb52e3",
+		sha = "03a40df42a06146e0b06019179a13b9b41d23073a9e38580ff9c4003c54c3f60",
 	},
 	{
 		path = "tests/acceptance/d0124/adapters.spec.luau",
-		sha = "259060afd11e48603f000ac2d2d3475df42b009cbad6ba79fd29e14a8658633b",
+		sha = "86efac8145134242cb4b09658595967ecdb02b5820f778ae103ac7a9541d069f",
 	},
 	{
 		path = "tests/acceptance/c0128/golden.spec.luau",
-		sha = "d3dd1994ce38b855a5538b954952ff17fc08e74d19bef6f4678db6474669fb89",
+		sha = "96a6e82419924ffe89b0251564bf82e3b86f01b99eb6e16a6f2ca001fec9e2a7",
 	},
 	{
 		path = "tests/acceptance/c0380/narrowed.spec.luau",
-		sha = "d64717538f52d6a2212c4b29cbc16dba86b3c0dfc32b0347b00e836d54ca33cb",
+		sha = "31060e2ae52768de20529941aa2bca08a1194e4f6dfed4ca49f3cefe7ae503a5",
 	},
 	{
 		path = "tests/acceptance/f0126/views.spec.luau",
-		sha = "32cf1af18976471f8d668f0997432b0290092eafa3fa455f8b52a42e96bd9588",
-	},
-	{
-		path = "tests/acceptance/f0148/lobby.spec.luau",
-		sha = "31793a2a2f751167216cbdaf9491f00a67e8c4d20d8c4cd0f1d547dc56f588fb",
+		sha = "6973a00a62470c27aca45f96d3f824a94c3552f34d0fd61939923a4a7dbe95b3",
 	},
 	{
 		path = "tests/acceptance/c0202/arrival.spec.luau",
@@ -58,12 +46,8 @@ local PINS: { { path: string, sha: string } } = {
 		sha = "6730b03fdf0ae935d2419688348797dbb82d064d1c25974dd4a3d0393d279d7b",
 	},
 	{
-		path = "tests/acceptance/c0202/lobby.spec.luau",
-		sha = "42baf544c5c7dad92eed52aaecf36b9e93b199167bac51694cab9a59ee7b3399",
-	},
-	{
 		path = "tests/acceptance/c0202/records.spec.luau",
-		sha = "de53af1cfb23a1528e1a3fd031dd133abacb639d830bab8df8393cfb79096fbf",
+		sha = "3ce0b31350fc0f6822987d33b506a53c7f59baa77973021ae551101cdd9011eb",
 	},
 	{
 		path = "tests/acceptance/c0202/status.spec.luau",
