@@ -25,6 +25,7 @@ var (
 	bindVerdictRe  = regexp.MustCompile(`^Verdict: (approve|changes)$`)
 	bindTrailerRe  = regexp.MustCompile(`^(?:Issue|Session|Co-authored-by): .+`)
 	postReviewRe   = regexp.MustCompile(`^(?:final-)?(?:review|refute)-\d+\.md$`)
+	postLessonRe   = regexp.MustCompile(`^(?:[A-Za-z0-9_-]+/)?skills/[A-Za-z0-9-]+/lessons/[a-z0-9-]+\.md$`)
 	finalReviewRe  = regexp.MustCompile(`^final-review-(\d+)\.md$`)
 	postSpendDRe   = regexp.MustCompile(`^spend\.d/[^/]+$`)
 	spendDTSVRe    = regexp.MustCompile(`^spend\.d/[^/]+\.tsv$`)
@@ -109,6 +110,9 @@ func IsPostFinishPath(path, raftID string, memberSet map[string]bool) bool {
 	if bindPlainPath(path) != "" {
 		return false
 	}
+	if postLessonRe.MatchString(path) {
+		return true
+	}
 	raftMarker := "/rafts/active/" + raftID + "/"
 	if idx := strings.Index(path, raftMarker); idx >= 0 {
 		rel := path[idx+len(raftMarker):]
@@ -134,7 +138,7 @@ func IsPostFinishPath(path, raftID string, memberSet map[string]bool) bool {
 			return false
 		}
 		if issueRel == issueID+".md" || issueRel == "approval.md" || issueRel == "provenance.md" ||
-			issueRel == "guesses.md" || issueRel == "decisions.md" || issueRel == "rework.md" || issueRel == "spend.md" ||
+			issueRel == "guesses.md" || issueRel == "decisions.md" || issueRel == "rework.md" || issueRel == "harvest.md" || issueRel == "spend.md" ||
 			postSpendDRe.MatchString(issueRel) {
 			return true
 		}

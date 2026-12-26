@@ -337,6 +337,7 @@ func newFixture(t *testing.T) *fixture {
 	f.git(repo, "checkout", "-B", "main")
 	f.git(repo, "config", "user.name", "Test")
 	f.git(repo, "config", "user.email", "test@example.invalid")
+	writeFile(t, filepath.Join(repo, ".gitignore"), ".worktree/\n.cache/\n**/prompt.md\n")
 	writeFile(t, filepath.Join(repo, "z-nile/projects.toml"), "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	writeFile(t, filepath.Join(repo, "z-nile/settings.toml"), "[tracker]\nmode = \"in-repo\"\n")
 	writeFile(t, filepath.Join(repo, "z-nile/lib/fence.sh"), "pickman_guarded() { echo unguarded; }\n")

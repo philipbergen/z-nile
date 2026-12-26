@@ -18,6 +18,7 @@ var defaultBoolFlags = map[string]bool{
 	"--tags":           true,
 	"--graduate":       true,
 	"--uncovered":      true,
+	"--escapes":        true,
 	"--unattributed":   true,
 	"--apply":          true,
 	"--dry-run":        true,

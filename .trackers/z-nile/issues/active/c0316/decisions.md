@@ -31,3 +31,11 @@
 - Pros: Honours owner settings.toml suspension until enabled and lets final-review harvests land without staling sealed trace.md
 - Cons: Live enforcement activates only when lessons_harvest is turned on; trace exempts ledger files from staleness
 - Ref: none
+
+## D5 | implementation | 2026-12-26 | Add .gitignore to acceptance fixture
+- Trigger: guess
+- Choice: Ignore .worktree/, .cache/, and **/prompt.md inside newFixture in acceptance/c0316_test.go
+- Alternatives: Weaken MainCheckoutGuards to ignore nested gitlinks and runtime files; stop and escalate for a sequestered fixture update
+- Pros: Preserves all acceptance criterion invariants and production guards with a 1-line fixture parity change
+- Cons: Modifies an existing file under acceptance/, requiring an explicit Acceptance audit line in final review
+- Ref: G1

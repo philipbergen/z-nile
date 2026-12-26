@@ -369,3 +369,64 @@ func TestQuestionsPublishGuards(t *testing.T) {
 		t.Fatalf("valid raft questions.md publish failed: %v", err)
 	}
 }
+
+func TestValidateStopRaftMoveEdit(t *testing.T) {
+	t.Parallel()
+	roots := []string{".trackers/z-nile"}
+	tip1 := "1111111111111111111111111111111111111111"
+	tip2 := "2222222222222222222222222222222222222222"
+	from := ".trackers/z-nile/rafts/active/R0010/R0010.md"
+	to := ".trackers/z-nile/rafts/R0010/R0010.md"
+	oldDoc := "---\nid: R0010\nstatus: active-a-b-c\n---\n# R0010\n"
+	files := map[string]string{from: oldDoc}
+	onOrigin := map[string]string{from: "100644"}
+	read := func(p string) (string, bool, error) {
+		v, ok := files[p]
+		return v, ok, nil
+	}
+	good := "---\nid: R0010\nstatus: prepared-d-e-f\nstops: 1\nstopped_tip: " + tip1 + "\n---\n# R0010\n"
+	if err := publish.ValidateChanges([]publish.Change{{From: from, Path: to, Content: good}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err != nil {
+		t.Fatalf("valid active->backlog raft stop edit refused: %v", err)
+	}
+	// Reject skip (+2), missing stopped_tip, non-hex tip, and extra key.
+	for _, tc := range []struct {
+		name, content string
+	}{
+		{"skip increment", "---\nid: R0010\nstatus: prepared-d-e-f\nstops: 2\nstopped_tip: " + tip1 + "\n---\n# R0010\n"},
+		{"missing tip", "---\nid: R0010\nstatus: prepared-d-e-f\nstops: 1\n---\n# R0010\n"},
+		{"bad hex tip", "---\nid: R0010\nstatus: prepared-d-e-f\nstops: 1\nstopped_tip: nothex\n---\n# R0010\n"},
+		{"extra key", "---\nid: R0010\nstatus: prepared-d-e-f\nstops: 1\nstopped_tip: " + tip1 + "\ntitle: hacked\n---\n# R0010\n"},
+	} {
+		if err := publish.ValidateChanges([]publish.Change{{From: from, Path: to, Content: tc.content}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+			t.Errorf("%s: expected refusal, got nil", tc.name)
+		}
+	}
+	// Reject same stopped_tip on second stop.
+	oldStopped := "---\nid: R0010\nstatus: active-a-b-c\nstops: 1\nstopped_tip: " + tip1 + "\n---\n# R0010\n"
+	files[from] = oldStopped
+	sameTip := "---\nid: R0010\nstatus: prepared-d-e-f\nstops: 2\nstopped_tip: " + tip1 + "\n---\n# R0010\n"
+	if err := publish.ValidateChanges([]publish.Change{{From: from, Path: to, Content: sameTip}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+		t.Errorf("unchanged stopped_tip should be refused")
+	}
+	nextTip := "---\nid: R0010\nstatus: prepared-d-e-f\nstops: 2\nstopped_tip: " + tip2 + "\n---\n# R0010\n"
+	if err := publish.ValidateChanges([]publish.Change{{From: from, Path: to, Content: nextTip}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err != nil {
+		t.Fatalf("valid second stop refused: %v", err)
+	}
+	// Reject backlog->active move carrying stops.
+	bFrom := ".trackers/z-nile/rafts/R0020/R0020.md"
+	bTo := ".trackers/z-nile/rafts/active/R0020/R0020.md"
+	files[bFrom] = oldDoc
+	onOrigin[bFrom] = "100644"
+	if err := publish.ValidateChanges([]publish.Change{{From: bFrom, Path: bTo, Content: good}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+		t.Errorf("backlog->active move with stops should be refused")
+	}
+	// Reject issue move carrying stops.
+	iFrom := ".trackers/z-nile/issues/active/c0010/c0010.md"
+	iTo := ".trackers/z-nile/issues/c0010/c0010.md"
+	files[iFrom] = "---\nid: c0010\nstatus: active-a-b-c\n---\n# c0010\n"
+	onOrigin[iFrom] = "100644"
+	iGood := "---\nid: c0010\nstatus: prepared-d-e-f\nstops: 1\nstopped_tip: " + tip1 + "\n---\n# c0010\n"
+	if err := publish.ValidateChanges([]publish.Change{{From: iFrom, Path: iTo, Content: iGood}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+		t.Errorf("issue move with stops should be refused")
+	}
+}

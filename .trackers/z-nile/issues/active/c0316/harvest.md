@@ -29,3 +29,5 @@ Design questions 2 and 3 to the user (2026-11-13: "Yes, any type", "The reviewer
 - design-review-003 F1 (erred z-design): one-off: unexecuted tail of R0022 trace fixture had wrong subject/header/claims/paths/lesson skill (verified against real zn now)
 - design-review-003 F2 (erred z-design): one-off: AC4 checked harvest.md/approval.md/redesign before setting defect reworks:, contradicting stated precedence
 - design-review-003 F3 (erred z-design): one-off: PendingRedesign omitted backlog-only scope and query.PartsOf, and AC2/AC4 lacked unchanged-contract cases
+- review-001 F1 (erred zz-execute, upstream zz-review): one-off: build guess G1 changed c0316's contract hash without updating explainer.html before handing off for re-approval
+- review-001 F2 (erred zz-execute, upstream z-design): one-off: trackerstate.IsPostFinishPath omitted member-issue harvest.md while guardutil.IsPostFinishPath and trace.isAllowedAfterTrace allowed it

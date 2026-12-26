@@ -71,6 +71,8 @@ var (
 	counterNumRe    = regexp.MustCompile(`^[1-9][0-9]*$`)
 	counterPhraseRe = regexp.MustCompile(`^[a-z]+(-[a-z]+)*$`)
 	relSegRe        = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	stopIntRe       = regexp.MustCompile(`^[0-9]+$`)
+	stopSHARe       = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
 func splitNonLegacyRoot(p string) (root, under string, ok bool) {
@@ -499,6 +501,61 @@ func ValidateMovedEdit(id, old, content string) error {
 	return errors.New("a moved document may only change its status: line")
 }
 
+func validStopRaftEdit(id, old, content string) bool {
+	if !store.IsRaftID(id) || isClosedDoc(old) || isClosedDoc(content) {
+		return false
+	}
+	before, okB := withoutStatus(old)
+	after, okA := withoutStatus(content)
+	if !okB || !okA {
+		return false
+	}
+	bf, berr := frontmatter.Parse(before)
+	af, aerr := frontmatter.Parse(after)
+	if berr != nil || aerr != nil {
+		return false
+	}
+	rawPrev, hadPrev := bf.Get("stops")
+	prev := 0
+	if hadPrev && strings.TrimSpace(rawPrev) != "" {
+		rawPrev = strings.TrimSpace(rawPrev)
+		if !stopIntRe.MatchString(rawPrev) {
+			return false
+		}
+		n, err := strconv.Atoi(rawPrev)
+		if err != nil || n < 0 {
+			return false
+		}
+		prev = n
+	}
+	rawNext, hasNext := af.Get("stops")
+	if !hasNext {
+		return false
+	}
+	rawNext = strings.TrimSpace(rawNext)
+	if !stopIntRe.MatchString(rawNext) {
+		return false
+	}
+	next, err := strconv.Atoi(rawNext)
+	if err != nil || next != prev+1 {
+		return false
+	}
+	prevTip, _ := bf.Get("stopped_tip")
+	nextTip, hasTip := af.Get("stopped_tip")
+	if !hasTip {
+		return false
+	}
+	nextTip = strings.TrimSpace(nextTip)
+	if !stopSHARe.MatchString(nextTip) || nextTip == strings.TrimSpace(prevTip) {
+		return false
+	}
+	bf.Delete("stops")
+	bf.Delete("stopped_tip")
+	af.Delete("stops")
+	af.Delete("stopped_tip")
+	return af.Format() == bf.Format()
+}
+
 // ValidateChanges enforces all tracker-only path, move, counter, edit, and fail-closed metadata guards.
 func ValidateChanges(
 	changes []Change,
@@ -590,7 +647,8 @@ func ValidateChanges(
 				if strings.Contains(c.Content, "\r") {
 					return fmt.Errorf("%s: carriage returns are not allowed in a published change", c.Path)
 				}
-				if merr := ValidateMovedEdit(id, old, c.Content); merr != nil {
+				stopOK := strings.Contains(c.From, "/active/") && !strings.Contains(c.Path, "/active/") && !strings.Contains(c.Path, "/done/") && validStopRaftEdit(id, old, c.Content)
+				if merr := ValidateMovedEdit(id, old, c.Content); merr != nil && !stopOK {
 					if opts.ValidateMovedDoc != nil {
 						handled, verr := opts.ValidateMovedDoc(c, old, changes, onOrigin, read)
 						if verr != nil {

@@ -158,3 +158,36 @@ func TestJudgeBindDelta(t *testing.T) {
 		t.Fatal("malformed raft spend.md header was accepted")
 	}
 }
+
+func TestIsPostFinishPathAllowsLateHarvestAndLessons(t *testing.T) {
+	t.Parallel()
+	members := map[string]bool{"c0316": true}
+	accept := []string{
+		".trackers/z-nile/rafts/active/R0490/harvest.md",
+		".trackers/z-nile/issues/active/c0316/harvest.md",
+		"z-nile/skills/zz-execute/lessons/late-harvest-lesson.md",
+		"skills/zz-rules/lessons/wait-before-shortening-check.md",
+	}
+	for _, p := range accept {
+		if !IsPostFinishPath(p, "R0490", members) {
+			t.Errorf("IsPostFinishPath(%q, R0490) = false, want true", p)
+		}
+	}
+	reject := []string{
+		".trackers/z-nile/rafts/active/R0999/harvest.md",
+		".trackers/z-nile/issues/active/c0999/harvest.md",
+		".trackers/z-nile/issues/active/c0316/sub/harvest.md",
+		".claude/skills/zz-execute/lessons/late-harvest-lesson.md",
+		"z-nile/skills/zz-execute/SKILL.md",
+		"z-nile/skills/graduated.tsv",
+		"z-nile/skills/zz-execute/lessons/sub/foo.md",
+		"z-nile/skills/zz-execute/lessons/foo.txt",
+		"z-nile/skills/zz-execute/lessons/../foo.md",
+		"z-nile/go/internal/cmd/trace/trace.go",
+	}
+	for _, p := range reject {
+		if IsPostFinishPath(p, "R0490", members) {
+			t.Errorf("IsPostFinishPath(%q, R0490) = true, want false", p)
+		}
+	}
+}

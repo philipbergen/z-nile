@@ -1,0 +1,52 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 00:23	7 specs	0	0	test			20.125	5.294		20.125	tokens,ai
+2026-12-26 00:36	7 specs	0	0	test			21.695	5.478		21.695	tokens,ai
+2026-12-26 00:43	7 specs	0	0	test			57.937	7.509		57.937	tokens,ai
+2026-12-26 00:51	affected	0	0	test			457.654	33.072		457.654	tokens,ai
+2026-12-26 00:54	8 runs	0	0	other			664.692	529.023			tokens,ai
+2026-12-26 00:54	c0316: goals, escapes, gates, metrics, docs, and first lesson	1424	66	build							tokens,wall,cpu,ai
+2026-12-26 00:55	7 specs	0	0	test			17.965	5.417		17.965	tokens,ai
+2026-12-26 00:57	static	0	0	test			118.775	11.271		118.775	tokens,ai
+2026-12-26 00:57	1 spec	0	0	test			5.535	3.899		5.535	tokens,ai
+2026-12-26 00:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:00	affected	0	0	test			154.469	21.416		154.469	tokens,ai
+2026-12-26 01:03	affected	0	0	test			4.086	5.162		4.086	tokens,ai
+2026-12-26 01:05	7 specs	0	0	test			54.568	6.273		54.568	tokens,ai
+2026-12-26 01:06	3 runs	0	0	other			11.890	11.133			tokens,ai
+2026-12-26 01:12	R0490: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 01:14	1 run	0	0	other			30.369	54.496			tokens,ai
+2026-12-26 01:14	c0316: address final-review-001 F1-F4	186	36	code-review							tokens,wall,cpu,ai
+2026-12-26 01:18	7 specs	0	0	test			91.738	6.169		91.738	tokens,ai
+2026-12-26 01:20	7 specs	0	0	test			15.825	4.377		15.825	tokens,ai
+2026-12-26 01:22	static	0	0	test			110.200	17.103		110.200	tokens,ai
+2026-12-26 01:18	1 run	0	0	other			13.488	2.272			tokens,ai
+2026-12-26 01:24	static	0	0	test			120.884	10.527		120.884	tokens,ai
+2026-12-26 01:24	1 spec	0	0	test			5.291	3.801		5.291	tokens,ai
+2026-12-26 01:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:25	R0490: address final-review-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 01:36	7 specs	0	0	test			90.741	6.057		90.741	tokens,ai
+2026-12-26 01:36	affected	0	0	test			371.576	32.349		371.576	tokens,ai
+2026-12-26 01:37	R0490: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 01:38	1 run	0	0	other			25.386	38.327			tokens,ai
+2026-12-26 01:38	c0316: address final-review-002 F1 (post-finish harvest/lesson allowlists)	68	3	code-review							tokens,wall,cpu,ai
+2026-12-26 01:41	7 specs	0	0	test			112.705	7.102		112.705	tokens,ai
+2026-12-26 01:47	static	0	0	test			343.289	21.772		343.289	tokens,ai
+2026-12-26 01:52	static	0	0	test			248.625	15.184		248.625	tokens,ai
+2026-12-26 01:53	1 spec	0	0	test			47.142	6.358		47.142	tokens,ai
+2026-12-26 01:53	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:55	R0490: address final-review-002 and update trace	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 02:05	affected	0	0	test			375.996	17.736		375.996	tokens,ai
+2026-12-26 02:05	7 specs	0	0	test			67.676	6.009		67.676	tokens,ai
+2026-12-26 02:07	7 specs	0	0	test			0.986	0.922		0.986	tokens,ai
+2026-12-26 02:12	affected	0	0	test			249.802	17.238		249.802	tokens,ai
+2026-12-26 02:14	affected	0	0	test			124.833	22.699		124.833	tokens,ai
+2026-12-26 02:16	R0490: final-review-003	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 02:22	7 specs	0	0	test			18.689	4.614		18.689	tokens,ai
+2026-12-26 02:22	affected	0	0	test			8.013	7.519		8.013	tokens,ai
+2026-12-26 02:27	review-001	0	0	code-review	331867	gemini-4-neon-high	503.102	51.225	503.102		
+2026-12-26 02:30	1 run	0	0	other			24.990	35.205			tokens,ai
+2026-12-26 02:31	c0316: address review-001 F1-F2 (explainer and member harvest.md)	4	1	code-review							tokens,wall,cpu,ai
+2026-12-26 02:32	7 specs	0	0	test			28.558	6.674		28.558	tokens,ai
+2026-12-26 02:35	static	0	0	test			132.503	13.588		132.503	tokens,ai
+2026-12-26 02:35	1 spec	0	0	test			5.967	4.304		5.967	tokens,ai
+2026-12-26 02:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
