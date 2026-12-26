@@ -101,6 +101,8 @@ type RaftFact struct {
 	BudgetWhy         string                // non-empty when backlog start is blocked by a budget envelope or config error
 	Staged            *bool                 // published top-layer staged.md matches non-approval tree and origin/main
 	Dispatched        bool                  // running under ZN_DISPATCH
+	ClosesDiffs       []dispatch.ClosesDiff // merged commit diffs for closing rafts
+	ClosesProblem     string                // non-empty when an active closing raft's Closes: line or diffs fail to load
 }
 
 // ReworkOpen is the open idea or design rework of a backlog issue.
@@ -497,6 +499,9 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 	if r.RoundsProblem != "" {
 		return of(r, "none", r.RoundsProblem, "", nil)
 	}
+	if r.ClosesProblem != "" {
+		return of(r, "none", r.ClosesProblem, "", nil)
+	}
 	if r.LevelProblem != "" {
 		return of(r, "none", fmt.Sprintf("%s: %s: fix the review's Level line (easy, normal or risky); nothing runs until then", r.ID, r.LevelProblem), "", nil)
 	}
@@ -589,7 +594,7 @@ func forLayer(r RaftFact, issue string, layer *LayerFact) (Decision, bool) {
 		return of(r, "finish", fmt.Sprintf("Run zn finish %s. If the check is red, fix the code and run finish again. The same check failing after a real second attempt is blocked: write questions.md, commit it, zn stop %s, and ask again.", issue, r.ID), issue, layer), true
 	}
 	if r.Marked && layer.ReviewReason != "" {
-		return of(r, "review", fmt.Sprintf("Run the per-layer code review for %s (%s) before starting the next layer: %s", issue, layer.Name, layer.ReviewReason), issue, layer), true
+		return of(r, "review", fmt.Sprintf("Run the per-layer code review for %s (%s) before starting the next layer: %s%s", issue, layer.Name, layer.ReviewReason, dispatch.ClosingBrief(r.ClosesDiffs)), issue, layer), true
 	}
 	if cr, ok := r.CodeRework[issue]; ok {
 		return of(r, "rework", fmt.Sprintf("%[1]s has open code rework on %[2]s: %[3]s. Change the code, run zn finish %[1]s, then zn restack %[4]s, and ask again.", issue, layer.Name, cr.Summary, r.ID), issue, layer), true
@@ -609,7 +614,7 @@ func forBuiltRaft(r RaftFact) Decision {
 	if !r.Trace {
 		return of(r, "trace", fmt.Sprintf("Append and commit the final Verification log entries (zz-execute Phase 5 step 1), then run zn trace %[1]s and commit that skeleton as %[2]s in %[1]s's folder, then ask again.", r.ID, traceFile), "", nil)
 	}
-	brief := dispatch.FinalBrief(r.ID) + lapsed(r)
+	brief := dispatch.FinalBrief(r.ID) + lapsed(r) + dispatch.ClosingBrief(r.ClosesDiffs)
 	review, refute := roundFile("final-review", r.FinalRound), roundFile("final-refute", r.FinalRound)
 	switch r.FinalReview {
 	case "approved":

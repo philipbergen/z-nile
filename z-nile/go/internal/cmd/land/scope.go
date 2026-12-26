@@ -18,6 +18,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 const plainFile = "100644"
@@ -217,7 +218,7 @@ func (s *scope) guesses(id, path, kind string) string {
 	if err != nil {
 		return fmt.Sprintf("not a capture change: %s does not parse on origin/main: %s", path, err)
 	}
-	if len(after) < len(before) || !slices.EqualFunc(before, after[:len(before)], func(a, b query.Guess) bool { return a == b }) {
+	if ok, _ := trackerfmt.GuessesExtend(before, after); !ok {
 		return fmt.Sprintf("not a capture change: %s changes %s's recorded guesses (a capture only appends)", path, id)
 	}
 	return ""

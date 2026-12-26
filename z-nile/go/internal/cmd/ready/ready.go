@@ -470,6 +470,9 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			); why != "" {
 				return why
 			}
+			if cerr := checkClosingRaft(ctx, e, raft.ID, rt, ids); cerr != nil {
+				return cerr.Error()
+			}
 			if lerr := raftSnapshotRefusal(ctx, e, snap, *raft, members, rp, onBaseTip); lerr != nil {
 				return lerr.Error()
 			}

@@ -24,12 +24,13 @@ const (
 
 // Guess describes one recorded entry in an issue's guesses.md file.
 type Guess struct {
-	ID    string
-	Step  string
-	When  string
-	Open  string
-	Chose string
-	Why   string
+	ID      string
+	Step    string
+	When    string
+	Open    string
+	Chose   string
+	Why     string
+	MovedTo string
 }
 
 // ApprovalRow describes one recorded approval row in approval.md.
@@ -57,6 +58,7 @@ type OrderMember struct {
 var (
 	guessSteps      = []string{"design", "raft", "build"}
 	guessLineRe     = regexp.MustCompile(`^- G([0-9]+) \(([A-Za-z]+), ([0-9-]+)\): (.*)$`)
+	guessMovedRe    = regexp.MustCompile(`^G([0-9]+) moved to ([fdc][0-9]{4})$`)
 	guessDateRe     = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 	contractHeads   = []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
 	approvalHexRe   = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
@@ -137,9 +139,22 @@ func ParseGuesses(text string) ([]Guess, error) {
 		return nil, fmt.Errorf(`the first line must be %q`, guessHeaderLine)
 	}
 	out := make([]Guess, 0, len(lines)-1)
+	idxByID := make(map[string]int, len(lines)-1)
 	for i := 1; i < len(lines); i++ {
 		lineNo := i + 1
 		line := lines[i]
+		if mm := guessMovedRe.FindStringSubmatch(line); mm != nil {
+			gid := "G" + mm[1]
+			idx, ok := idxByID[gid]
+			if !ok {
+				return nil, fmt.Errorf("line %d moves undeclared guess %s", lineNo, gid)
+			}
+			if out[idx].MovedTo != "" {
+				return nil, fmt.Errorf("line %d moves %s again (already moved to %s)", lineNo, gid, out[idx].MovedTo)
+			}
+			out[idx].MovedTo = mm[2]
+			continue
+		}
 		m := guessLineRe.FindStringSubmatch(line)
 		if m == nil {
 			return nil, fmt.Errorf(`line %d is not a guess: %q`, lineNo, line)
@@ -177,6 +192,7 @@ func ParseGuesses(text string) ([]Guess, error) {
 				return nil, fmt.Errorf("G%s: %s", nStr, prob)
 			}
 		}
+		idxByID["G"+nStr] = len(out)
 		out = append(out, Guess{
 			ID:    "G" + nStr,
 			Step:  step,
@@ -195,6 +211,9 @@ func RenderGuesses(list []Guess) string {
 	lines = append(lines, guessHeaderLine)
 	for _, g := range list {
 		lines = append(lines, fmt.Sprintf("- %s (%s, %s): %s%s%s%s%s", g.ID, g.Step, g.When, g.Open, guessChoseMark, g.Chose, guessWhyMark, g.Why))
+		if g.MovedTo != "" {
+			lines = append(lines, fmt.Sprintf("%s moved to %s", g.ID, g.MovedTo))
+		}
 	}
 	return strings.Join(lines, "\n") + "\n"
 }
@@ -225,15 +244,12 @@ func AppendGuess(existing, step, when, open, chose, why string) (text string, id
 		}
 	}
 	newID := fmt.Sprintf("G%d", len(list)+1)
-	list = append(list, Guess{
-		ID:    newID,
-		Step:  step,
-		When:  when,
-		Open:  open,
-		Chose: chose,
-		Why:   why,
-	})
-	return RenderGuesses(list), newID, nil
+	prefix := guessHeaderLine + "\n"
+	if existing != "" {
+		prefix = strings.TrimRight(NormalizeContractText(existing), "\n") + "\n"
+	}
+	line := fmt.Sprintf("- %s (%s, %s): %s%s%s%s%s\n", newID, step, when, open, guessChoseMark, chose, guessWhyMark, why)
+	return prefix + line, newID, nil
 }
 
 // NormalizeContractText normalizes CR/CRLF line endings to LF and ensures a trailing LF on non-empty text.

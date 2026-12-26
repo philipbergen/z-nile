@@ -30,7 +30,13 @@ func Covered(guessesText, hash string) int {
 	lines := strings.Split(strings.TrimRight(query.NormalizeContractText(guessesText), "\n"), "\n")
 	for k := len(lines) - 1; k >= 0; k-- {
 		if fsx.SHA256Bytes([]byte(query.NormalizeContractText(strings.Join(lines[:k+1], "\n")))) == hash {
-			return k
+			count := 0
+			for _, ln := range lines[:k+1] {
+				if strings.HasPrefix(ln, "- G") {
+					count++
+				}
+			}
+			return count
 		}
 	}
 	return -1

@@ -248,7 +248,7 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 			guessCount := 0
 			if raw, rerr := os.ReadFile(filepath.Join(mDir, query.GuessesFile)); rerr == nil {
 				if gs, gerr := query.ParseGuesses(string(raw)); gerr == nil {
-					guessCount = len(gs)
+					guessCount = query.CountActiveGuesses(gs)
 				}
 			}
 			appState := "none"

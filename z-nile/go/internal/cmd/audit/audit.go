@@ -32,12 +32,13 @@ type DirEntry struct {
 
 // Tree abstracts the read operations RunAuditTree and MembershipTree need.
 type Tree struct {
-	Root       string
-	ReadFile   func(rel string) ([]byte, bool)
-	ReadDir    func(rel string) ([]DirEntry, bool)
-	IsFile     func(rel string) bool
-	IsDir      func(rel string) bool
-	FilesUnder func(dir string) []string
+	Root        string
+	ReadFile    func(rel string) ([]byte, bool)
+	ReadDir     func(rel string) ([]DirEntry, bool)
+	IsFile      func(rel string) bool
+	IsDir       func(rel string) bool
+	FilesUnder  func(dir string) []string
+	PreSplitDoc func(id string) (string, bool)
 }
 
 var (
@@ -88,6 +89,13 @@ func diskTree(ctx context.Context, root string, env []string) Tree {
 		},
 		FilesUnder: func(dir string) []string {
 			return filesUnder(ctx, base, strings.TrimSuffix(dir, "/"), env)
+		},
+		PreSplitDoc: func(id string) (string, bool) {
+			reg, err := projects.Load(base)
+			if err != nil {
+				return "", false
+			}
+			return preSplitDocFromGit(ctx, base, env, reg.Roots(), id)
 		},
 	}
 }
@@ -768,6 +776,9 @@ func RunAuditTree(t Tree) []Problem {
 			}
 		}
 	}
+
+	auditSplits(t, found, readDoc, add)
+	auditMovedGuesses(t, found, add)
 
 	sort.Slice(problems, func(i, j int) bool {
 		if problems[i].Path != problems[j].Path {

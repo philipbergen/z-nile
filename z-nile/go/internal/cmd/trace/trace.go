@@ -20,6 +20,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/handoff"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // Claim describes one derived P/S/AC claim for a raft ticket.
@@ -110,6 +111,7 @@ type CheckInput struct {
 	ChangedSources []string
 	FilesAtCommit  map[string]FileMeta
 	FinishedIssues map[string]bool
+	IsClosing      bool
 }
 
 var (
@@ -1028,6 +1030,8 @@ func Check(input CheckInput) []string {
 		// Code cell
 		if row.Code == "" {
 			findings = append(findings, fmt.Sprintf("row %s, code: empty cell", cid))
+		} else if input.IsClosing && strings.ToLower(strings.TrimSpace(row.Code)) == "none" {
+			findings = append(findings, fmt.Sprintf(`row %s, code: "none" is not allowed in a closing raft`, cid))
 		} else if len(input.ChangedSources) == 0 {
 			if strings.ToLower(strings.TrimSpace(row.Code)) != "none" {
 				findings = append(findings, fmt.Sprintf(`row %s, code: stack changed no source file (expected "none")`, cid))
@@ -1414,6 +1418,104 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		}
 	}
 
+	readRaftDocForClosing := func() (string, bool) {
+		candidates := []string{raft.Doc}
+		for _, st := range []store.State{store.StateActive, store.StateBacklog, store.StateDone} {
+			p := store.DirFor(store.KindRaft, st, raft.ID, raft.Root) + "/" + raft.ID + ".md"
+			if p != raft.Doc {
+				candidates = append(candidates, p)
+			}
+		}
+		for _, ref := range []string{"origin/main", "main"} {
+			for _, p := range candidates {
+				if out, ok := gitFileTextAt(ref, p); ok {
+					return out, true
+				}
+			}
+		}
+		if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(raft.Doc))); rerr == nil {
+			return string(raw), true
+		}
+		return "", false
+	}
+	resolveCommitSHA := func(rev string) (string, error) {
+		out, stderr, code, gerr := cli.GitRun(ctx, dir, opts.Env, "rev-parse", "--verify", "--quiet", strings.TrimSpace(rev)+"^{commit}")
+		if gerr != nil || code != 0 {
+			msg := strings.TrimSpace(stderr)
+			if msg == "" {
+				msg = "commit not found or ambiguous"
+			}
+			return "", fmt.Errorf("cannot resolve commit %q: %s", rev, msg)
+		}
+		sha := strings.ToLower(strings.TrimSpace(out))
+		if len(sha) != 40 {
+			return "", fmt.Errorf("resolved commit %q is not a 40-hex SHA: %q", rev, sha)
+		}
+		return sha, nil
+	}
+	closingSources := func() ([]string, bool, error) {
+		raftDoc, ok := readRaftDocForClosing()
+		if !ok {
+			return nil, false, nil
+		}
+		commits, isClosing, perr := trackerfmt.ParseCloses(raftDoc)
+		if perr != nil {
+			return nil, true, fmt.Errorf("%s: invalid Closes: line: %w", raft.Doc, perr)
+		}
+		if !isClosing {
+			return nil, false, nil
+		}
+		mainRef := guardutil.MainRef(ctx, dir, opts.Env)
+		var paths []string
+		for _, c := range commits {
+			full, rerr := resolveCommitSHA(c)
+			if rerr != nil {
+				return nil, true, fmt.Errorf("%s: Closes: commit %s: %w", raft.ID, c, rerr)
+			}
+			_, stderr, ancCode, aerr := cli.GitRun(ctx, dir, opts.Env, "merge-base", "--is-ancestor", full, mainRef)
+			if aerr != nil && ancCode != 1 {
+				return nil, true, fmt.Errorf("%s: Closes: commit %s: %w", raft.ID, c, aerr)
+			}
+			if ancCode == 1 {
+				return nil, true, fmt.Errorf("%s: Closes: commit %s is not on %s", raft.ID, c, mainRef)
+			}
+			if ancCode != 0 {
+				return nil, true, fmt.Errorf("%s: Closes: commit %s reachability check failed (exit %d): %s", raft.ID, c, ancCode, strings.TrimSpace(stderr))
+			}
+			dtOut, dtErr, dtCode, derr := cli.GitRun(ctx, dir, opts.Env, "diff-tree", "--no-commit-id", "--name-only", "-r", "-m", "--first-parent", "--root", full)
+			if derr != nil || dtCode != 0 {
+				return nil, true, fmt.Errorf("%s: Closes: commit %s diff-tree failed (exit %d): %s", raft.ID, c, dtCode, strings.TrimSpace(dtErr))
+			}
+			for _, line := range strings.Split(dtOut, "\n") {
+				if p := strings.TrimSpace(line); p != "" {
+					paths = append(paths, p)
+				}
+			}
+		}
+		return sourceOf(paths), true, nil
+	}
+	unionSources := func(a, b []string) []string {
+		if len(b) == 0 {
+			return a
+		}
+		seen := make(map[string]bool, len(a)+len(b))
+		out := make([]string, 0, len(a)+len(b))
+		for _, s := range a {
+			if !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+		for _, s := range b {
+			if !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+
 	if len(flagOpts["--check"]) == 0 {
 		if len(bindLayers) == 0 {
 			return fail(fmt.Sprintf("%s has no layers: zn start %s", raft.ID, raft.ID))
@@ -1454,6 +1556,11 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		issueDocs := buildIssueDocs(bindIssues, topTip)
 		diffBase := traceDiffBase(baseTip, basePr, topTip)
 		changedSources := sourceOf(diffNamesBetween(diffBase, topTip))
+		extraSources, _, cErr := closingSources()
+		if cErr != nil {
+			return fail(cErr.Error())
+		}
+		changedSources = unionSources(changedSources, extraSources)
 		claims, claimErrs := DeriveClaims(issueDocs)
 		if len(claimErrs) > 0 {
 			return fail(strings.Join(claimErrs, "\n"))
@@ -1540,6 +1647,11 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	issueDocs := buildIssueDocs(bindIssues, topTip)
 	diffBase := traceDiffBase(baseTip, basePr, topTip)
 	changedSources := sourceOf(diffNamesBetween(diffBase, topTip))
+	extraSources, isClosing, cErr := closingSources()
+	if cErr != nil {
+		return fail(cErr.Error())
+	}
+	changedSources = unionSources(changedSources, extraSources)
 
 	candidatePaths := make(map[string]bool)
 	for _, idoc := range issueDocs {
@@ -1572,6 +1684,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		RaftDocText:    raftDocText,
 		ChangedSources: changedSources,
 		FilesAtCommit:  filesAtCommit,
+		IsClosing:      isClosing,
 	})
 	if len(findings) > 0 {
 		fmt.Fprintln(stderr, strings.Join(findings, "\n"))

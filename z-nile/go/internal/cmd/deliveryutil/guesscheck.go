@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // MutantsLine is the canonical Test plan marker that enables build-time mutant tracking.
@@ -63,15 +64,11 @@ func GuessesExtends(was string, now string, hasNow bool) bool {
 		return len(oldList) == 0
 	}
 	newList, errNew := query.ParseGuesses(now)
-	if errNew != nil || len(newList) < len(oldList) {
+	if errNew != nil {
 		return false
 	}
-	for i, g := range oldList {
-		if newList[i] != g {
-			return false
-		}
-	}
-	return true
+	ok, _ := trackerfmt.GuessesExtend(oldList, newList)
+	return ok
 }
 
 // GuessesDroppedProblem checks whether now extends was and returns the refusal naming the dropped/altered guess, or "" when valid.
@@ -84,14 +81,11 @@ func GuessesDroppedProblem(id, was, now string, hasNow bool) string {
 	if hasNow {
 		newList, _ = query.ParseGuesses(now)
 	}
-	lost := "G1"
-	if len(oldList) > 0 {
-		lost = oldList[0].ID
-	}
-	for i, g := range oldList {
-		if i >= len(newList) || newList[i] != g {
-			lost = g.ID
-			break
+	_, lost := trackerfmt.GuessesExtend(oldList, newList)
+	if lost == "" {
+		lost = "G1"
+		if len(oldList) > 0 {
+			lost = oldList[0].ID
 		}
 	}
 	return fmt.Sprintf("%s: guesses.md no longer holds %s as it was pushed: a guess is never removed or changed (add a new one that names it)", id, lost)
@@ -188,7 +182,7 @@ func GuessesWithoutApproval(dir string, tracker *store.Tracker, m store.Item) st
 		return fmt.Sprintf("%s has unreadable guesses.md (%s): zn approve %s", m.ID, err.Error(), m.ID)
 	}
 	list, perr := query.ParseGuesses(string(raw))
-	if perr == nil && len(list) == 0 {
+	if perr == nil && trackerfmt.CountActiveGuesses(list) == 0 {
 		return ""
 	}
 	gap, gerr := ApprovalGap(dir, tracker.Registry, m)
