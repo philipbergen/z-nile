@@ -351,6 +351,10 @@ func TestC0291AC3_PrepGateLessonPaths(t *testing.T) {
 	writeFile(t, filepath.Join(repo, "z-nile/projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n\n[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n")
 	writeFile(t, filepath.Join(repo, ".trackers/next"), "issue 11 amber-walrus-copper\nraft 1 amber-walrus-copper\n")
 	writeFile(t, filepath.Join(repo, "z-nile/settings.toml"), "[tracker]\nmode = \"in-repo\"\n\n[gate]\nluau_specs = \"suspended\"\nmutants = \"suspended\"\nlessons_harvest = \"suspended\"\npre_code_approval = \"off\"\n")
+	writeFile(t, filepath.Join(repo, "z-nile/check.sh"), "#!/usr/bin/env bash\nexit 0\n")
+	if err := os.Chmod(filepath.Join(repo, "z-nile/check.sh"), 0o755); err != nil {
+		t.Fatalf("chmod check.sh: %v", err)
+	}
 	fenceRaw, err := os.ReadFile(filepath.Join(top, "z-nile/lib/fence.sh"))
 	if err != nil {
 		t.Fatalf("read fence.sh: %v", err)

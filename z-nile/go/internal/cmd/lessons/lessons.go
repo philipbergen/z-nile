@@ -123,9 +123,16 @@ func stagedItem(ctx context.Context, dir string, env []string, id string) (item 
 	return item, true, nil
 }
 
+// Note holds one lesson note file's name and raw Markdown text.
+type Note struct {
+	Name string
+	Text string
+}
+
 // Tree holds every loaded skill, lesson, reviewed item, ledger, and legacy file under a checkout.
 type Tree struct {
 	Lessons  map[string]string
+	Notes    map[string][]Note // "<skill>/<folder name>" -> non-hidden files read from that notes folder
 	Found    map[string]bool
 	Skills   map[string]bool
 	Folders  map[string]string
@@ -190,6 +197,7 @@ const lessonsUsage = "usage: zn lessons [--skill <s>]... [--when design|build] [
 
 var (
 	kebabRe         = regexp.MustCompile(`^[a-z0-9]+-?[a-z0-9-]*$`)
+	noteNameRe      = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})-(.+)\.md$`)
 	itemIDRe        = regexp.MustCompile(`^[fdcR]\d{4}$`)
 	frontKeyValRe   = regexp.MustCompile(`^([A-Za-z0-9_-]+):(.*)$`)
 	findingHeadRe   = regexp.MustCompile(`\n###\s+(F\d+)`)
@@ -230,6 +238,53 @@ var (
 
 func isKebab(s string) bool {
 	return kebabRe.MatchString(s) && !strings.HasSuffix(s, "-") && !strings.Contains(s, "--")
+}
+
+// NoteName validates a note filename (<YYYY-MM-DD>-<label>.md) and returns its date and label.
+func NoteName(name string) (date, label string, ok bool) {
+	m := noteNameRe.FindStringSubmatch(name)
+	if m == nil {
+		return "", "", false
+	}
+	if _, valid := Day(m[1]); !valid {
+		return "", "", false
+	}
+	if !isKebab(m[2]) {
+		return "", "", false
+	}
+	return m[1], m[2], true
+}
+
+// Compose returns text byte-for-byte with no notes, or text followed by notes sorted by Name, each after one blank line.
+func Compose(text string, notes []Note) string {
+	if len(notes) == 0 {
+		return text
+	}
+	sorted := make([]Note, len(notes))
+	copy(sorted, notes)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Name < sorted[j].Name })
+	var b strings.Builder
+	b.WriteString(text)
+	if !strings.HasSuffix(text, "\n") {
+		b.WriteByte('\n')
+	}
+	for _, n := range sorted {
+		b.WriteByte('\n')
+		b.WriteString(n.Text)
+		if !strings.HasSuffix(n.Text, "\n") {
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
+}
+
+// Text returns the composed text for lesson id, or false when tree has no such lesson.
+func Text(tree Tree, id string) (string, bool) {
+	raw, ok := tree.Lessons[id]
+	if !ok {
+		return "", false
+	}
+	return Compose(raw, tree.Notes[id]), true
 }
 
 func isStem(stem string) bool {
@@ -1103,6 +1158,25 @@ func Check(tree Tree) []string {
 		}
 	}
 
+	for _, id := range guardutil.SortedKeys(tree.Notes) {
+		skill, slug, ok := strings.Cut(id, "/")
+		if !ok {
+			continue
+		}
+		folder := FolderOf(tree, skill)
+		if _, hasLesson := tree.Lessons[id]; !hasLesson {
+			add(fmt.Sprintf("%s/lessons/%s/: notes with no lesson %s.md", folder, slug, slug))
+			continue
+		}
+		for _, n := range tree.Notes[id] {
+			if _, _, valid := NoteName(n.Name); !valid {
+				add(fmt.Sprintf("%s/lessons/%s/%s: not a note file (a note is <YYYY-MM-DD>-<label>.md)", folder, slug, n.Name))
+			} else if strings.TrimSpace(n.Text) == "" {
+				add(fmt.Sprintf("%s/lessons/%s/%s: the note is empty", folder, slug, n.Name))
+			}
+		}
+	}
+
 	type lineProb struct{ stem, finding, text string }
 	isDesignStep := func(name string) bool {
 		return name != "" && slices.Contains(DesignSteps, canonSkill(name, tree.Skills))
@@ -1562,6 +1636,7 @@ func Load(root string) (Tree, error) {
 	}
 	tree := Tree{
 		Lessons:  make(map[string]string),
+		Notes:    make(map[string][]Note),
 		Found:    make(map[string]bool),
 		Skills:   make(map[string]bool),
 		Folders:  make(map[string]string),
@@ -1612,6 +1687,31 @@ func Load(root string) (Tree, error) {
 							if raw, ferr := os.ReadFile(full); ferr == nil {
 								tree.Lessons[sk+"/"+slug] = string(raw)
 							}
+						} else if guardutil.IsDir(full) {
+							noteID := sk + "/" + name
+							notes := make([]Note, 0)
+							nEntries, nerr := os.ReadDir(full)
+							if nerr == nil {
+								nNames := make([]string, 0, len(nEntries))
+								for _, ne := range nEntries {
+									nNames = append(nNames, ne.Name())
+								}
+								sort.Strings(nNames)
+								for _, nName := range nNames {
+									if strings.HasPrefix(nName, ".") {
+										continue
+									}
+									nFull := filepath.Join(full, nName)
+									if guardutil.IsFile(nFull) {
+										if raw, ferr := os.ReadFile(nFull); ferr == nil {
+											notes = append(notes, Note{Name: nName, Text: string(raw)})
+										}
+									} else {
+										tree.Problems = append(tree.Problems, fmt.Sprintf("%s/lessons/%s/%s: not a note file", rel, name, nName))
+									}
+								}
+							}
+							tree.Notes[noteID] = notes
 						} else {
 							tree.Problems = append(tree.Problems, fmt.Sprintf("%s/lessons/%s: not a lesson file", rel, name))
 						}
@@ -1869,7 +1969,8 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 
 	all := make([]Lesson, 0, len(tree.Lessons))
 	for _, id := range guardutil.SortedKeys(tree.Lessons) {
-		l, errMsg := Parse(id, tree.Lessons[id])
+		txt, _ := Text(tree, id)
+		l, errMsg := Parse(id, txt)
 		if l != nil {
 			all = append(all, *l)
 		} else {
@@ -1994,7 +2095,8 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			fmt.Fprintf(stdout, "== %s\n", relPath)
 			fmt.Fprintf(stdout, "sources: %s\n", srcText)
 		}
-		fmt.Fprint(stdout, tree.Lessons[l.ID])
+		txt, _ := Text(tree, l.ID)
+		fmt.Fprint(stdout, txt)
 	}
 	if len(chosen) == 0 {
 		fmt.Fprintln(stdout, "(none)")

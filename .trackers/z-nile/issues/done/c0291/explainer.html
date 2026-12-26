@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="377c4fb17c98a6526004bc73f21b8cded80e5925572c7915de2b1a251f5da9ac">
+<meta name="zn-contract" content="987a79c8d73e596538b8ded64f49e09e451eb5a2d69d4b9403355993488cabc3">
 <title>c0291: Lesson notes merge without conflict</title>
 <style>
   :root {
@@ -119,6 +119,15 @@
     </ul>
     <ul class="cons">
       <li>Misnamed notes hit the generic outside-skill-lessons refusal at the gate until <code>lessons --check</code> reports the exact rule.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Build guess G1 (D3): Stub <code>z-nile/check.sh</code> in throwaway AC3 fixture</h3>
+    <ul class="pros">
+      <li>Seeds a 1-line executable <code>z-nile/check.sh</code> inside <code>TestC0291AC3_PrepGateLessonPaths</code>'s throwaway fixture repo so <code>zn land --prep</code> completes after path validation without altering any assertion, check.sh, or Overrides.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds a 4-line fixture adaptation inside sequestered <code>acceptance/notes_test.go</code> (passed final-review acceptance audit).</li>
     </ul>
   </div>
 </section>

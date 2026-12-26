@@ -15,3 +15,11 @@
 - Pros: Fails closed at prep/raft gates before bad names or CLAUDE.md/AGENTS.md reach main; keeps dispatch acyclic; all 409 existing lessons already match.
 - Cons: Misnamed notes fail with the generic outside-skill-lessons message until lessons --check runs.
 - Ref: none
+
+## D3 | implementation | 2026-12-25 | Seed stub z-nile/check.sh in AC3 fixture repo
+- Trigger: guess
+- Choice: Add a one-line executable stub z-nile/check.sh (#!/usr/bin/env bash; exit 0, mode 0o755) to TestC0291AC3_PrepGateLessonPaths's temp fixture repo and record G1.
+- Alternatives: Block raft for a separate prep PR; weaken zn land to skip missing check.sh.
+- Pros: Minimal fixture-only change keeping every AC3 invariant intact and unblocking execution under the zz-execute acceptance-spec exception.
+- Cons: Touches an existing regular file under acceptance/, requiring an unfenced Acceptance audit line in final-review-001.md and owner review of G1.
+- Ref: G1

@@ -203,3 +203,164 @@ func TestQuestionsEscapeHarvest(t *testing.T) {
 		}
 	}
 }
+
+func TestNoteName(t *testing.T) {
+	t.Parallel()
+	good := []struct {
+		name, wantDate, wantLabel string
+	}{
+		{"2026-11-09-c0291-design-review-001-f2.md", "2026-11-09", "c0291-design-review-001-f2"},
+		{"2026-01-01-a.md", "2026-01-01", "a"},
+		{"2026-12-31-note-123.md", "2026-12-31", "note-123"},
+	}
+	for _, tc := range good {
+		date, label, ok := NoteName(tc.name)
+		if !ok || date != tc.wantDate || label != tc.wantLabel {
+			t.Errorf("NoteName(%q) = (%q, %q, %v), want (%q, %q, true)", tc.name, date, label, ok, tc.wantDate, tc.wantLabel)
+		}
+	}
+
+	bad := []string{
+		"",
+		"also.md",
+		"2026-11-09-.md",
+		"2026-11-09-a-.md",
+		"2026-11-09--a.md",
+		"2026-11-09-a--b.md",
+		"2026-11-09-Upper.md",
+		"2026-11-09-a_b.md",
+		"2026-11-09-a.txt",
+		"2026-13-01-a.md",
+		"2026-00-10-a.md",
+		"2026-11-00-a.md",
+		"2026-11-32-a.md",
+		"26-11-09-a.md",
+		"sub/2026-11-09-a.md",
+	}
+	for _, name := range bad {
+		if date, label, ok := NoteName(name); ok {
+			t.Errorf("NoteName(%q) = (%q, %q, true), want false", name, date, label)
+		}
+	}
+}
+
+func TestComposeAndText(t *testing.T) {
+	t.Parallel()
+	raw := "---\ntitle: T\n---\nBody without newline"
+	if got := Compose(raw, nil); got != raw {
+		t.Fatalf("Compose(raw, nil) = %q, want %q", got, raw)
+	}
+	if got := Compose(raw, []Note{}); got != raw {
+		t.Fatalf("Compose(raw, []) = %q, want %q", got, raw)
+	}
+
+	notes := []Note{
+		{Name: "2026-11-10-b.md", Text: "Second note"},
+		{Name: "2026-11-09-a.md", Text: "First note.\n"},
+	}
+	got := Compose(raw, notes)
+	want := "---\ntitle: T\n---\nBody without newline\n\nFirst note.\n\nSecond note\n"
+	if got != want {
+		t.Fatalf("Compose = %q, want %q", got, want)
+	}
+	// Caller slice must not be mutated.
+	if notes[0].Name != "2026-11-10-b.md" || notes[1].Name != "2026-11-09-a.md" {
+		t.Fatalf("Compose mutated caller slice: %+v", notes)
+	}
+
+	rawNL := "Body with newline.\n"
+	if gotNL := Compose(rawNL, []Note{{Name: "2026-11-09-a.md", Text: "Note.\n"}}); gotNL != "Body with newline.\n\nNote.\n" {
+		t.Fatalf("Compose(rawNL) = %q", gotNL)
+	}
+
+	tree := Tree{
+		Lessons: map[string]string{"zz-test/a": raw},
+		Notes:   map[string][]Note{"zz-test/a": notes},
+	}
+	if txt, ok := Text(tree, "zz-test/a"); !ok || txt != want {
+		t.Fatalf("Text(present) = (%q, %v), want (%q, true)", txt, ok, want)
+	}
+	if txt, ok := Text(tree, "zz-test/missing"); ok || txt != "" {
+		t.Fatalf("Text(missing) = (%q, %v), want (\"\", false)", txt, ok)
+	}
+}
+
+func TestLoadAndCheckNotesFolders(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeLessonFile(t, filepath.Join(dir, "z-nile/projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/SKILL.md"), "---\nname: zz-test\n---\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/rule.md"), "---\ntitle: Rule\nwhen: both\ntags: [testing]\ncheck: Checked?\nfrom: c0010\n---\nBody.\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/rule/2026-11-10-b.md"), "UniqueNeedleB.")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/rule/2026-11-09-a.md"), "UniqueNeedleA.\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/rule/.DS_Store"), "junk\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/legacy-lessons.txt"), "zz-test/rule\n")
+
+	tree, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(tree.Problems) != 0 {
+		t.Fatalf("unexpected Load problems: %v", tree.Problems)
+	}
+	if got := tree.Notes["zz-test/rule"]; len(got) != 2 {
+		t.Fatalf("expected 2 non-hidden notes, got %+v", got)
+	}
+	if probs := Check(tree); len(probs) != 0 {
+		t.Fatalf("expected clean Check, got %v", probs)
+	}
+
+	// Search finds note-only words and --full prints composed text under the lesson path.
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), []string{"uniqueneedleb"}, map[string][]string{}, query.Options{
+		Dir:    dir,
+		Stdout: &out,
+		Stderr: &errBuf,
+	})
+	if code != 0 || !strings.Contains(out.String(), "zz-test/rule") {
+		t.Fatalf("search for note word failed: code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), []string{"zz-test/rule"}, map[string][]string{"--full": {"true"}}, query.Options{
+		Dir:    dir,
+		Stdout: &out,
+		Stderr: &errBuf,
+	})
+	wantFull := "== z-nile/skills/zz-test/lessons/rule.md\nsources: c0010\n---\ntitle: Rule\nwhen: both\ntags: [testing]\ncheck: Checked?\nfrom: c0010\n---\nBody.\n\nUniqueNeedleA.\n\nUniqueNeedleB.\n"
+	if code != 0 || out.String() != wantFull {
+		t.Fatalf("--full failed: code=%d\ngot:\n%q\nwant:\n%q\nerr=%q", code, out.String(), wantFull, errBuf.String())
+	}
+
+	// Add invalid cases: empty orphan folder, non-empty orphan folder, nested dir, misnamed, empty note, empty lesson body with valid note.
+	if err := os.MkdirAll(filepath.Join(dir, "z-nile/skills/zz-test/lessons/empty-orphan"), 0o755); err != nil {
+		t.Fatalf("mkdir empty-orphan: %v", err)
+	}
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/orphan/2026-11-09-a.md"), "Orphan.\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/rule/nested/2026-11-09-a.md"), "Nested.\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/rule/also.md"), "Misnamed.\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/rule/2026-11-11-empty.md"), "  \t\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/not-a-lesson.txt"), "junk\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/empty-body.md"), "---\ntitle: Empty\nwhen: both\ntags: [testing]\ncheck: Empty?\nfrom: c0010\n---\n\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/zz-test/lessons/empty-body/2026-11-09-valid.md"), "Note text.\n")
+	writeLessonFile(t, filepath.Join(dir, "z-nile/skills/legacy-lessons.txt"), "zz-test/rule\nzz-test/empty-body\n")
+
+	tree, err = Load(dir)
+	if err != nil {
+		t.Fatalf("Load invalid: %v", err)
+	}
+	probs := strings.Join(Check(tree), "\n")
+	for _, want := range []string{
+		"z-nile/skills/zz-test/lessons/not-a-lesson.txt: not a lesson file",
+		"z-nile/skills/zz-test/lessons/empty-orphan/: notes with no lesson empty-orphan.md",
+		"z-nile/skills/zz-test/lessons/orphan/: notes with no lesson orphan.md",
+		"z-nile/skills/zz-test/lessons/rule/nested: not a note file",
+		"z-nile/skills/zz-test/lessons/rule/also.md: not a note file (a note is <YYYY-MM-DD>-<label>.md)",
+		"z-nile/skills/zz-test/lessons/rule/2026-11-11-empty.md: the note is empty",
+		"zz-test/empty-body: the body is empty",
+	} {
+		if !strings.Contains(probs, want) {
+			t.Errorf("Check missing %q:\n%s", want, probs)
+		}
+	}
+}

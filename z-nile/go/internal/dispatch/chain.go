@@ -157,12 +157,15 @@ type Action struct {
 }
 
 var (
-	lessonPath  = regexp.MustCompile(`^[^/]+/skills/[^/]+/lessons/[^/]+\.md$`)
-	reviewSteps = []string{"z-design", "z-raft", "z-run", review}
+	lessonPath     = regexp.MustCompile(`^[^/]+/skills/[^/]+/lessons/[a-z0-9]+(?:-[a-z0-9]+)*\.md$`)
+	lessonNotePath = regexp.MustCompile(`^[^/]+/skills/[^/]+/lessons/[a-z0-9]+(?:-[a-z0-9]+)*/\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$`)
+	reviewSteps    = []string{"z-design", "z-raft", "z-run", review}
 )
 
-// IsLesson says whether path is a skill's lesson, which a prep pull request may carry.
-func IsLesson(path string) bool { return lessonPath.MatchString(path) }
+// IsLesson says whether path is a skill's lesson or note file, which a prep or raft landing may carry.
+func IsLesson(path string) bool {
+	return lessonPath.MatchString(path) || lessonNotePath.MatchString(path)
+}
 
 // PRMergedFrom says whether GitHub's list of pull requests names one merged into main whose merge commit is sha.
 func PRMergedFrom(text, sha string) bool {
