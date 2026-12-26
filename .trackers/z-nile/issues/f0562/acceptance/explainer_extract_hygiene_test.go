@@ -137,8 +137,8 @@ func TestAC1_ExplainerExtractStageStatusAndGoHygiene(t *testing.T) {
 		}
 	}
 
-	// 3. Daemon packages (internal/web, internal/livecmd) never import znile/internal/cmd/
-	for _, pkgDir := range []string{"internal/web", "internal/livecmd"} {
+	// 3. Daemon and hot-index packages never import znile/internal/cmd/
+	for _, pkgDir := range []string{"internal/web", "internal/livecmd", "internal/trackerindex"} {
 		_ = filepath.WalkDir(filepath.Join(goRoot, filepath.FromSlash(pkgDir)), func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 				return err
@@ -154,7 +154,7 @@ func TestAC1_ExplainerExtractStageStatusAndGoHygiene(t *testing.T) {
 		})
 	}
 
-	// 4. Exhaustive integration hooks across explainer, stageproof, deliveryutil, approve, web, and livecmd
+	// 4. Exhaustive integration hooks across explainer, stageproof, deliveryutil, approve, trackerindex, web, and livecmd
 	pinContains := []struct {
 		rel    string
 		needle string
@@ -165,6 +165,8 @@ func TestAC1_ExplainerExtractStageStatusAndGoHygiene(t *testing.T) {
 		{"internal/stageproof/status.go", "type StagedStatus struct"},
 		{"internal/stageproof/status.go", "func EvaluateStatus("},
 		{"internal/cmd/deliveryutil/staged.go", "func ReadStagedStatus("},
+		{"internal/trackerindex/webviews.go", "Explainer"},
+		{"internal/trackerindex/webviews.go", "Staged"},
 		{"internal/web/approvals.go", "Explainer"},
 		{"internal/web/approvals.go", "Staged"},
 		{"internal/web/approvals.go", "SanitizeSVG"},
@@ -188,6 +190,7 @@ func TestAC1_ExplainerExtractStageStatusAndGoHygiene(t *testing.T) {
 		t.Fatalf("expected passing unit tests in ./internal/explainer and ./internal/stageproof, got:\n%s", expOut)
 	}
 	runGoCmdAC1(t, goRoot, "test", "-count=1",
+		"./internal/trackerindex",
 		"./internal/web",
 		"./internal/livecmd",
 		"./internal/cmd/deliveryutil",

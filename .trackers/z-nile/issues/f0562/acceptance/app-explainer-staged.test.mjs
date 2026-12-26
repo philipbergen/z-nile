@@ -1,16 +1,27 @@
+// f0562 AC3: God View Control Center explainer and staged auto-land UI suite.
+// Verifies:
+//   - <script data-mock="god.outbox-staged"> and <script data-mock="god.sidepane-explainer"> deleted from z-nile/app/index.html
+//   - god.outbox-staged and god.sidepane-explainer registered live at install in LiveApp.result.surfaces
+//   - LiveApp.sanitizeSvg allowlist and hostile-SVG fail-closed checks
+//   - inline explainer sections inside [data-slot="god.sidepane-explainer"] (idea, before/after SVG, changes, choices, invalid, absent)
+//   - inline staged.md banner inside [data-slot="god.outbox-staged"] (staged/stale/unstaged/invalid + "Approve & land")
+//   - POST /api/approve landed:true vs landed:false feedback and facts refresh
+//   - XSS escaping, OWNER_RULES/OWNER_CSS WCAG 2.1 AA contrast & zero purple, zero storage/cookie identifiers
+//   - existing UI regression suites (app-live, app-md, app-links, app-surfaces, f0483/setup-ui, f0482/app-owner-ui)
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
 const appDir = process.env.ZN_APP_DIR
   ? path.resolve(process.env.ZN_APP_DIR)
   : path.resolve(process.cwd(), "app");
 const testsDir = path.resolve(appDir, "..", "tests");
+const repoRoot = process.env.ZN_ROOT || path.resolve(appDir, "..", "..");
+const H = require(path.join(testsDir, "tooling", "app-page-harness.js"));
 
 const page = fs.readFileSync(path.join(appDir, "index.html"), "utf8");
 const code = fs.readFileSync(path.join(appDir, "live.js"), "utf8");
@@ -20,6 +31,7 @@ const esc = eval(escLine[1]);
 
 const SECRET = "c3".repeat(32);
 const HASH1 = "1".repeat(64);
+const NOW_S = Math.floor(Date.parse("2026-12-20T12:00:00Z") / 1000);
 const HOSTILE = '"><img src=x onerror=1><script>alert(1)</script>';
 const SAFE_BEFORE =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect x="2" y="2" width="40" height="20"/><text x="6" y="16">before</text></svg>';
@@ -41,41 +53,7 @@ function interactiveNesting(html) {
   return out;
 }
 
-function makeBox(opts = {}) {
-  const els = {};
-  const fetches = [];
-  const docHandlers = {};
-  const handlers = {};
-  const elOf = (sel) => {
-    if (!els[sel]) {
-      let html = "";
-      els[sel] = {
-        id: sel.replace(/^#/, ""),
-        hidden: sel === "#modal",
-        value: "",
-        scrollTop: 0,
-        dataset: {},
-        className: "",
-        textContent: "",
-        get innerHTML() {
-          return html;
-        },
-        set innerHTML(v) {
-          html = String(v);
-        },
-        focus() {},
-        scrollIntoView() {},
-        setAttribute() {},
-        getAttribute() {
-          return null;
-        },
-        closest() {
-          return null;
-        },
-      };
-    }
-    return els[sel];
-  };
+function makeFacts(opts = {}) {
   const ticket = Object.assign(
     {
       id: "c0022",
@@ -99,148 +77,137 @@ function makeBox(opts = {}) {
       id: "R0020",
       title: "Staged raft",
       single: false,
+      themes: ["ui"],
       tickets: opts.tickets || [ticket],
     },
     opts.raft || {},
   );
-  const APPROVALS = {
-    state: "ok",
-    facts: {
-      version: 2,
-      at: 100,
-      run: "20261208T000000Z-aaaa",
-      scope: "",
-      projects: ["z-nile"],
-      themes: [{ id: "alpha", project: "z-nile", title: "Alpha", purpose: "Test", rafts: [raft] }],
-      questions: [],
-    },
-  };
-  const THEMES = { state: "ok", facts: { version: 1, at: 100, live: true, themes: [] } };
-  const UNITS = { state: "ok", facts: { version: 1, at: 100, commit: "abc", sig: "s1", units: [] } };
-  const hash = opts.readOnly ? "#/approvals" : "#/approvals#t=" + SECRET;
-  const box = {
-    location: { protocol: "http:", href: "http://127.0.0.1:45555/" + hash, pathname: "/", hash },
-    history: {
-      replaceState(_s, _t, nextUrl) {
-        const hi = String(nextUrl).indexOf("#");
-        box.location.hash = hi >= 0 ? String(nextUrl).slice(hi) : "";
-      },
-    },
-    console: { error() {} },
-    st: { view: "approvals", route: { view: "approvals", kind: null, id: ticket.id }, sel: ticket.id },
-    sim: { sel: null },
-    NAV: [
-      ["themes", "river", "Themes"],
-      ["approvals", "inbox", "Approvals"],
-      ["workers", "robot", "Workers"],
-    ],
-    WSTATE: {
-      working: ["c-ok", "spark", "Working"],
-      idle: ["c-trib", "moon", "Idle"],
-      lost: ["c-risky", "alert", "Lost"],
-    },
-    esc,
-    mono: (s) => '<span class="mono">' + esc(s) + "</span>",
-    ic: (n) => '<svg class="' + n + '"/>',
-    fmtDur: (ms) => ms + "ms",
-    ptTime: () => "00:00:00",
-    pl: (n, w) => n + " " + w + (n === 1 ? "" : "s"),
-    $: (sel) => elOf(sel),
-    $$: () => [],
-    withFocus: (f) => f(),
-    ensurePage(k) {
-      elOf("#view").dataset.page = k;
-    },
-    renderDetail() {},
-    updateLive() {},
-    queue: () => ({}),
-    queueHtml: () => "",
-    renderWorkers() {},
-    liveText: () => ["ok", "0"],
-    renderView() {},
-    parseRoute() {
-      const h = String(box.location.hash || "").replace(/^#\/?/, "").split("/")[0] || "approvals";
-      return { view: h, kind: null, id: null };
-    },
-    applyRoute() {
-      box.st.view = box.parseRoute().view;
-      box.renderView();
-    },
-    fetch(fUrl, init) {
-      const m = (init && init.method) || "GET";
-      const body = init && init.body ? JSON.parse(init.body) : null;
-      fetches.push({ method: m, url: fUrl, headers: (init && init.headers) || {}, body });
-      if (m === "GET") {
-        const resBody =
-          fUrl === "/api/approvals"
-            ? APPROVALS
-            : fUrl === "/api/themes"
-              ? THEMES
-              : fUrl === "/api/units"
-                ? UNITS
-                : { seq: 1, now: 100, workers: [], claims: [] };
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          headers: { get: () => null },
-          text: () => Promise.resolve(JSON.stringify(resBody)),
-          json: () => Promise.resolve(resBody),
-        });
-      }
-      const postOut = opts.postApprove ? opts.postApprove(body) : { status: 200, body: { ok: true, id: ticket.id, hash: HASH1, applied: true, landed: false } };
-      return Promise.resolve({
-        ok: postOut.status >= 200 && postOut.status < 300,
-        status: postOut.status,
-        headers: { get: () => null },
-        text: () => Promise.resolve(JSON.stringify(postOut.body)),
-        json: () => Promise.resolve(postOut.body),
-      });
-    },
-    EventSource: function () {
-      this.readyState = 1;
-    },
-    setInterval() {},
-    setTimeout(f) {
-      f();
-    },
-    addEventListener(type, fn) {
-      (handlers[type] = handlers[type] || []).push(fn);
-    },
-    document: {
-      title: "z-nile app",
-      head: { appendChild(e) { if (e && e.id) els["#" + e.id] = e; } },
-      body: { appendChild(e) { if (e && e.id) els["#" + e.id] = e; } },
-      getElementById: (id) => elOf("#" + id),
-      createElement: () => ({ dataset: {}, className: "", innerHTML: "", textContent: "", setAttribute() {} }),
-      addEventListener(type, fn) {
-        (docHandlers[type] = docHandlers[type] || []).push(fn);
-      },
-    },
-  };
-  vm.createContext(box);
-  box.globalThis = box;
-  vm.runInContext(code, box);
   return {
-    box,
-    fetches,
-    elOf,
-    click(matches) {
-      const target = { closest: (sel) => matches[sel] || null };
-      for (const f of docHandlers.click || []) f({ target, preventDefault() {} });
+    "/api/state": { seq: 1, now: NOW_S, workers: [], claims: [] },
+    "/api/units": {
+      state: "ok",
+      facts: {
+        version: 1,
+        at: NOW_S,
+        commit: "abc1234",
+        sig: "s1",
+        dropped: 0,
+        withdrawn_cut: 0,
+        units: [
+          {
+            id: raft.id,
+            kind: "raft",
+            title: raft.title,
+            project: "z-nile",
+            state: "active",
+            tributary: "ui",
+            themes: ["ui"],
+            raft: "",
+            members: raft.tickets.map((t) => t.id),
+            depends_on: [],
+            risk: "normal",
+            since: NOW_S - 600,
+          },
+          ...raft.tickets.map((t) => ({
+            id: t.id,
+            kind: "ticket",
+            title: t.title,
+            project: "z-nile",
+            state: "active",
+            tributary: "ui",
+            themes: ["ui"],
+            raft: raft.id,
+            members: [],
+            depends_on: [],
+            risk: "normal",
+            since: NOW_S - 600,
+            problem: t.idea.problem,
+            solution: t.idea.solution,
+            design: [{ heading: "Arch", text: "D", size: 1 }],
+          })),
+        ],
+      },
+    },
+    "/api/themes": {
+      state: "ok",
+      facts: {
+        version: 1,
+        at: NOW_S,
+        live: true,
+        approvalsScope: "",
+        commit: "abc1234",
+        dropped: 0,
+        themes: [{ id: "ui", project: "z-nile", title: "ui", purpose: "UI", units: [] }],
+      },
+    },
+    "/api/approvals": {
+      state: "ok",
+      facts: {
+        version: 2,
+        at: NOW_S,
+        run: "20261220T000000Z-aaaa",
+        scope: "",
+        projects: ["z-nile"],
+        themes: [{ id: "ui", project: "z-nile", title: "ui", purpose: "UI", rafts: [raft] }],
+        questions: [],
+      },
     },
   };
 }
 
-const flush = async () => {
-  for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
-};
+async function openGod(opts = {}) {
+  const facts = makeFacts(opts);
+  const hash = opts.readOnly ? "#/ticket/c0022" : "#/ticket/c0022#t=" + SECRET;
+  const h = H.loadPage({
+    dir: appDir,
+    protocol: "http:",
+    hash,
+    live: true,
+    now: NOW_S * 1000,
+    facts,
+    after(s, box) {
+      if (s.attrs.id !== "shell") return;
+      const origFetch = box.fetch;
+      box.fetch = function (url, init) {
+        const method = (init && init.method) || "GET";
+        if (method === "POST" && url === "/api/approve") {
+          h.registry.fetches.push({ url, init: init || {} });
+          const body = init && init.body ? JSON.parse(init.body) : {};
+          const postOut = opts.postApprove
+            ? opts.postApprove(body)
+            : { status: 200, body: { ok: true, id: "c0022", hash: HASH1, applied: true, landed: false } };
+          return Promise.resolve({
+            ok: postOut.status >= 200 && postOut.status < 300,
+            status: postOut.status,
+            headers: { get: () => null },
+            text: () => Promise.resolve(JSON.stringify(postOut.body)),
+            json: () => Promise.resolve(postOut.body),
+          });
+        }
+        return origFetch.call(this, url, init);
+      };
+    },
+  });
+  await h.flush();
+  return h;
+}
 
-test("LiveApp.sanitizeSvg allows safe inline SVGs and fails closed on scripts, handlers, links, external fetches, and malformed XML", () => {
-  const { box } = makeBox();
-  assert.equal(typeof box.LiveApp.sanitizeSvg, "function", "LiveApp.sanitizeSvg must be exported");
-  const clean = box.LiveApp.sanitizeSvg(SAFE_BEFORE);
+test("God View deletes both mock blocks, registers both live slots, sanitizes SVGs, renders explainer and staged controls, handles landed POST feedback, meets WCAG AA, and keeps UI regressions green", async () => {
+  // 1. Mock-block deletion in z-nile/app/index.html & live registration in live.js
+  for (const id of ["god.outbox-staged", "god.sidepane-explainer"]) {
+    assert.ok(!new RegExp(`<script\\s+data-mock=["']${id.replace(".", "\\.")}["']`).test(page), `index.html must delete <script data-mock="${id}">`);
+  }
+  assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(code), "live.js must never name storage or cookie");
+
+  // 2. LiveApp.sanitizeSvg allowlist & hostile SVGs
+  const probe = await openGod();
+  const liveIds = probe.json("Array.from(LiveApp.result.surfaces)");
+  for (const id of ["god.outbox-staged", "god.sidepane-explainer"]) {
+    assert.ok(liveIds.includes(id), `${id} must be registered live at install: ${JSON.stringify(liveIds)}`);
+  }
+  assert.equal(probe.run("typeof LiveApp.sanitizeSvg"), "function", "LiveApp.sanitizeSvg must be exported");
+  const clean = probe.run(`LiveApp.sanitizeSvg(${JSON.stringify(SAFE_BEFORE)})`);
   assert.ok(clean.includes("<svg") && clean.includes('viewBox="0 0 120 40"') && clean.includes("before"), `clean SVG wrong: ${clean}`);
-
   const hostileSVGs = [
     '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
     '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><div>xss</div></foreignObject></svg>',
@@ -257,14 +224,12 @@ test("LiveApp.sanitizeSvg allows safe inline SVGs and fails closed on scripts, h
     '<svg xmlns="http://www.w3.org/2000/svg"><rect></svg>',
   ];
   for (const bad of hostileSVGs) {
-    assert.equal(box.LiveApp.sanitizeSvg(bad), "", `hostile SVG must fail closed: ${bad}`);
+    assert.equal(probe.run(`LiveApp.sanitizeSvg(${JSON.stringify(bad)})`), "", `hostile SVG must fail closed: ${bad}`);
   }
-});
 
-test("Approvals walkthrough renders valid explainer sections, invalid explainer notice, staged.md statuses, XSS escaping, and landed feedback", async () => {
-  // 1. Valid explainer + staged ready final ticket -> inline sections, SVGs, staged banner, Approve & land, landed:true message
+  // 3. Valid explainer + staged ready final ticket inside God View slots
   {
-    const h = makeBox({
+    const h = await openGod({
       ticket: {
         explainer: {
           valid: true,
@@ -282,99 +247,84 @@ test("Approvals walkthrough renders valid explainer sections, invalid explainer 
           ready: true,
           gate: "affected",
           main: "abcdef0123456789abcdef0123456789abcdef01",
-          tree: "9999999999999999999999999999999999999999999999999999999999999999",
-          when: "2026-12-08T12:00:00Z",
+          tree: "9".repeat(64),
+          when: "2026-12-20T12:00:00Z",
           why: "merge rehearsal passed",
         },
       },
       postApprove: () => ({ status: 200, body: { ok: true, id: "c0022", hash: HASH1, applied: true, landed: true, raft: "R0020" } }),
     });
-    await flush();
-    const html = h.elOf("#pg-body").innerHTML;
-    assert.ok(html.includes('data-explainer-state="valid"'), "valid explainer section missing");
-    assert.ok(html.includes('data-explainer-part="idea"') && html.includes("Plain words with " + esc(HOSTILE)));
-    assert.ok(html.includes('data-explainer-part="before"') && html.includes("before"));
-    assert.ok(html.includes('data-explainer-part="after"') && html.includes("after"));
-    assert.ok(html.includes('data-explainer-part="changes"') && html.includes("z-nile/app/live.js"));
-    assert.ok(html.includes('data-explainer-part="choices"') && html.includes("Pro " + esc(HOSTILE)) && html.includes("Con " + esc(HOSTILE)));
-    assert.ok(!html.includes("<script>") && !html.includes("<img src=x"), "hostile text must be escaped");
-    assert.equal(interactiveNesting(html).length, 0, "no nested interactive elements");
-    assert.ok(html.includes('data-staged-state="staged"') && html.includes("auto-lands") && html.includes("abcdef012345"));
-    assert.ok(html.includes("Approve &amp; land"), "final staged ticket button should indicate Approve & land");
+    const expSlot = h.elOf('[data-slot="god.sidepane-explainer"]').innerHTML;
+    const stSlot = h.elOf('[data-slot="god.outbox-staged"]').innerHTML;
+    assert.ok(!expSlot.includes('data-mock-of="god.sidepane-explainer"'), "sidepane-explainer slot must have no mock mark");
+    assert.ok(!stSlot.includes('data-mock-of="god.outbox-staged"'), "outbox-staged slot must have no mock mark");
+    assert.ok(expSlot.includes('data-explainer-state="valid"'), "valid explainer section missing");
+    assert.ok(expSlot.includes('data-explainer-part="idea"') && expSlot.includes("Plain words with " + esc(HOSTILE)));
+    assert.ok(expSlot.includes('data-explainer-part="before"') && expSlot.includes("before"));
+    assert.ok(expSlot.includes('data-explainer-part="after"') && expSlot.includes("after"));
+    assert.ok(expSlot.includes('data-explainer-part="changes"') && expSlot.includes("z-nile/app/live.js"));
+    assert.ok(expSlot.includes('data-explainer-part="choices"') && expSlot.includes("Pro " + esc(HOSTILE)) && expSlot.includes("Con " + esc(HOSTILE)));
+    assert.ok(!expSlot.includes("<script>") && !expSlot.includes("<img src=x"), "hostile text must be escaped");
+    assert.equal(interactiveNesting(expSlot).length, 0, "no nested interactive elements in explainer slot");
+    assert.ok(stSlot.includes('data-staged-state="staged"') && stSlot.includes("auto-lands") && stSlot.includes("abcdef012345"));
+    assert.ok(stSlot.includes("Approve &amp; land"), "final staged ticket slot should offer Approve & land");
+    assert.equal(interactiveNesting(stSlot).length, 0, "no nested interactive elements in staged slot");
 
-    // Clicking approve handles landed:true confirmation and triggers refresh
-    const beforeGets = h.fetches.filter((f) => f.method === "GET").length;
-    h.click({ "[data-owner-act]": { dataset: { ownerAct: "approve" } } });
-    await flush();
-    const afterHtml = h.elOf("#pg-body").innerHTML;
-    assert.ok(afterHtml.includes("landed R0020"), `expected landed R0020 message, got:\n${afterHtml.slice(0, 600)}`);
-    assert.ok(h.fetches.filter((f) => f.method === "GET").length > beforeGets, "landed approval must trigger facts refresh");
+    const beforeGets = h.registry.fetches.filter((f) => !f.init.method || f.init.method === "GET").length;
+    h.click('[data-slot="god.outbox-staged"] [data-owner-act="approve"]');
+    await h.flush();
+    const bodyHtml = h.elOf("#pg-body").innerHTML;
+    assert.ok(bodyHtml.includes("landed R0020"), `expected landed R0020 message, got:\n${bodyHtml.slice(0, 800)}`);
+    assert.ok(h.registry.fetches.filter((f) => !f.init.method || f.init.method === "GET").length > beforeGets, "landed approval must trigger facts refresh");
   }
 
-  // 2. Invalid explainer + stale staged banner + hostile SVG omitted safely
+  // 4. Invalid explainer + stale staged banner
   {
-    const h = makeBox({
-      ticket: {
-        explainer: {
-          valid: false,
-          problems: ["missing <svg> " + HOSTILE],
-        },
-      },
-      raft: {
-        staged: {
-          state: "stale",
-          ready: false,
-          why: "origin/main moved since staging " + HOSTILE,
-        },
-      },
-      postApprove: () => ({ status: 200, body: { ok: true, id: "c0022", hash: HASH1, applied: true, landed: false, raft: "R0020" } }),
+    const h = await openGod({
+      ticket: { explainer: { valid: false, problems: ["missing <svg> " + HOSTILE] } },
+      raft: { staged: { state: "stale", ready: false, why: "origin/main moved since staging " + HOSTILE } },
     });
-    await flush();
-    const html = h.elOf("#pg-body").innerHTML;
-    assert.ok(html.includes('data-explainer-state="invalid"') && html.includes("./zn explain c0022"));
-    assert.ok(html.includes('data-staged-state="stale"') && html.includes("origin/main moved since staging"));
-    assert.ok(!html.includes("<script>") && !html.includes("<img src=x"));
+    const expSlot = h.elOf('[data-slot="god.sidepane-explainer"]').innerHTML;
+    const stSlot = h.elOf('[data-slot="god.outbox-staged"]').innerHTML;
+    assert.ok(expSlot.includes('data-explainer-state="invalid"') && expSlot.includes("./zn explain c0022"));
+    assert.ok(stSlot.includes('data-staged-state="stale"') && stSlot.includes("origin/main moved since staging"));
+    assert.ok(!expSlot.includes("<script>") && !stSlot.includes("<img src=x"));
   }
 
-  // 3. Unstaged and invalid staged states + absent explainer backwards compatibility + landed:false message
+  // 5. Unstaged raft + absent explainer compatibility + landed:false feedback
   {
-    const h = makeBox({
+    const h = await openGod({
       raft: { staged: { state: "unstaged", ready: false, why: "not staged yet" } },
       postApprove: () => ({ status: 200, body: { ok: true, id: "c0022", hash: HASH1, applied: true, landed: false, raft: "R0020" } }),
     });
-    await flush();
-    const html = h.elOf("#pg-body").innerHTML;
-    assert.ok(!html.includes("data-explainer-state"), "absent explainer renders nothing extra");
-    assert.ok(html.includes('data-staged-state="unstaged"') && html.includes("Not staged"));
-    assert.ok(!html.includes("Approve &amp; land"), "unstaged raft must not show Approve & land");
-    h.click({ "[data-owner-act]": { dataset: { ownerAct: "approve" } } });
-    await flush();
-    const afterHtml = h.elOf("#pg-body").innerHTML;
-    assert.ok(afterHtml.includes("Approved c0022.") && !afterHtml.includes("landed R0020"));
+    const expSlot = h.elOf('[data-slot="god.sidepane-explainer"]').innerHTML;
+    const stSlot = h.elOf('[data-slot="god.outbox-staged"]').innerHTML;
+    assert.ok(!expSlot.includes('data-explainer-state="valid"') && !expSlot.includes('data-explainer-state="invalid"'));
+    assert.ok(stSlot.includes('data-staged-state="unstaged"') && stSlot.includes("Not staged"));
+    assert.ok(!stSlot.includes("Approve &amp; land"), "unstaged raft must not offer Approve & land");
+    h.click('[data-owner-act="approve"]');
+    await h.flush();
+    const bodyHtml = h.elOf("#pg-body").innerHTML;
+    assert.ok(bodyHtml.includes("Approved c0022") && !bodyHtml.includes("landed R0020"));
   }
-});
 
-test("WCAG 2.1 AA contrast for new explainer/staged OWNER_RULES, zero purple, zero storage/cookie identifiers, and UI regressions", () => {
-  assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(code), "live.js must never name storage or cookie");
-  const { box } = makeBox();
-  const rules = box.LiveApp.OWNER_RULES;
-  const css = box.LiveApp.OWNER_CSS;
+  // 6. OWNER_RULES / OWNER_CSS entries and UI regressions
+  const rules = probe.json("LiveApp.OWNER_RULES");
+  const css = probe.run("LiveApp.OWNER_CSS");
   assert.ok(Array.isArray(rules) && typeof css === "string");
   for (const sel of [".exp-card", ".exp-diagram", ".exp-choice", ".staged-banner"]) {
     assert.ok(css.includes(sel), `OWNER_CSS missing ${sel}`);
     assert.ok(rules.some((r) => r.sel === sel), `OWNER_RULES missing ${sel}`);
   }
-
-  const scripts = [
-    path.join(testsDir, "tooling", "app-live.node.js"),
-    path.join(testsDir, "tooling", "app-md.node.js"),
-    path.join(testsDir, "tooling", "app-links.node.js"),
-    path.join(testsDir, "acceptance", "f0483", "setup-ui.node.js"),
-  ];
-  const f0482Ui = path.join(testsDir, "acceptance", "f0482", "app-owner-ui.node.js");
-  if (fs.existsSync(f0482Ui)) scripts.push(f0482Ui);
-  for (const s of scripts) {
-    assert.ok(fs.existsSync(s), `expected regression script ${s}`);
-    execFileSync(process.execPath, [s, appDir], { stdio: "pipe", encoding: "utf8" });
+  for (const [script, extra] of [
+    [path.join(testsDir, "tooling", "app-live.node.js"), [appDir]],
+    [path.join(testsDir, "tooling", "app-md.node.js"), [appDir]],
+    [path.join(testsDir, "tooling", "app-links.node.js"), [appDir]],
+    [path.join(testsDir, "tooling", "app-surfaces.node.js"), [appDir, repoRoot]],
+    [path.join(testsDir, "acceptance", "f0483", "setup-ui.node.js"), [appDir]],
+    [path.join(testsDir, "acceptance", "f0482", "app-owner-ui.node.js"), [appDir]],
+  ]) {
+    assert.ok(fs.existsSync(script), `expected regression script ${script}`);
+    execFileSync(process.execPath, [script, ...extra], { stdio: "pipe", encoding: "utf8" });
   }
 });

@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="3cc311904da494442fc9281dce6ed162b8f1e7d7c32feb15c54276d82ee7402b">
+<title>f0562 — Web approve integrates explainer pages and staged auto-landing</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.15rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead { margin: 0; font-size: 1.02rem; color: var(--text-2); max-width: 72ch; }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
+  h2 { margin: 0; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .sec-note { font-size: 0.82rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.86em; background: var(--surface-2); padding: 0.08em 0.35em; border-radius: 4px; }
+  .idea-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem; margin-top: 1rem; }
+  .callout { border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem 1rem; background: var(--surface-2); }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); flex: 1; }
+  svg.diagram { display: block; width: 100%; min-width: 380px; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.9rem; }
+  .choice { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.05rem; background: var(--bg); display: flex; flex-direction: column; gap: 0.55rem; }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0562</span>
+      <span class="pill ok">feature · normal</span>
+      <span class="pill teal">tributary: ui</span>
+      <span class="pill">contract 3cc311904da4</span>
+    </div>
+    <h1>f0562: Web approve integrates explainer pages and staged auto-landing</h1>
+    <p class="lead">Surface validated <code>explainer.html</code> sections and <code>staged.md</code> merge-rehearsal controls inside God View's Item Sidepane and Approval Outbox, and make <code>POST /api/approve</code> validate explainers headless and auto-land staged active rafts on final approval.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, approving a ticket in God View gives you no inline view of its <code>explainer.html</code> diagrams or whether its active raft passed <code>./zn done --stage</code>, and <code>POST /api/approve</code> does not distinguish staged auto-landing from un-staged approval. This ticket turns both God View slots live — deleting their mock blocks from <code>z-nile/app/index.html</code> — feeds validated explainer summaries and staged status through both <code>approvals.json</code> and the warm <code>trackerindex</code> hot path, and returns <code>landed</code> / <code>raft</code> from <code>POST /api/approve</code> so the final approval of a staged active raft lands in one click.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Inline idea, sanitized before/after SVGs, touched-module changes, and choice pros/cons in <code>god.sidepane-explainer</code>, plus staged status and <em>Approve &amp; land</em> in <code>god.outbox-staged</code>.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>CLI <code>./zn approve</code> keeps its browser opener, <code>/dev/tty</code> prompt, and agent guards unchanged; backlog, prep, and un-staged/stale active rafts never auto-merge.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">current state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="30" width="170" height="58" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="105" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">God View Outbox</text>
+          <text x="105" y="74" text-anchor="middle" font-size="10" fill="var(--text-2)">god.outbox-staged (mock)</text>
+          <rect x="20" y="106" width="170" height="58" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="105" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Item Sidepane</text>
+          <text x="105" y="150" text-anchor="middle" font-size="10" fill="var(--text-2)">god.sidepane-explainer (mock)</text>
+          <line x1="190" y1="59" x2="255" y2="85" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="190" y1="135" x2="255" y2="108" stroke="var(--accent)" stroke-width="2"/>
+          <rect x="260" y="52" width="180" height="86" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="350" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">c.here auto-land</text>
+          <text x="350" y="98" text-anchor="middle" font-size="10" fill="var(--text-2)">No staged-only gate</text>
+          <text x="350" y="114" text-anchor="middle" font-size="10" fill="var(--text-2)">No landed/raft JSON</text>
+          <text x="350" y="130" text-anchor="middle" font-size="10" fill="var(--text-2)">No explainer in API</text>
+        </svg>
+      </div>
+      <p class="caption">Both God View slots render mocks; <code>/api/approvals</code> omits explainer and staged state; <code>c.here</code> invokes <code>MaybeAutoLand</code> unconditionally.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">25 paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Pure Go Core &amp; Edge Reader</span><span class="cnt">5</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/explainer/extract.go</code><span class="desc">Gate-first <code>Extract</code> and strict 64 KiB XML allowlist <code>SanitizeSVG</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/explainer/extract_test.go</code><span class="desc">Unit tests covering safe SVGs, hostile tags/attrs, and invalid pages.</span></li>
+            <li><code class="path">z-nile/go/internal/stageproof/status.go</code><span class="desc">Pure <code>StagedStatus</code> and <code>EvaluateStatus</code> classifier.</span></li>
+            <li><code class="path">z-nile/go/internal/stageproof/stageproof_test.go</code><span class="desc">Unit tests for unstaged, invalid, stale, and ready-staged states.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/deliveryutil/staged.go</code><span class="desc">Shared <code>ReadStagedStatus</code> edge reader over top-layer git refs.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Approve, Facts &amp; Hot Index</span><span class="cnt">8</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/approve/approve.go</code><span class="desc">Staged-only <code>MaybeAutoLand</code> under <code>ownerMode</code>; CLI unchanged.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/owner.go</code><span class="desc">Trailing stdout JSON line and post-push <code>done</code> error refresh.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/plumbing.go</code><span class="desc">Keep <code>approveOriginLayer</code> non-auto-landing (<code>landed: false</code>).</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/gather.go</code><span class="desc">Populate <code>Explainer</code> and active-raft <code>Staged</code> per waiting ticket.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/walk.go</code><span class="desc">Include explainer and staged digests in skip-write checks.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/approve_test.go</code><span class="desc">Tests for staged-only owner auto-land and trailing JSON.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/livefacts</code><span class="desc">Add <code>Explainer</code>, <code>Staged</code>, and <code>PriorApprovalState</code> digests.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex</code><span class="desc">Mirror <code>explainer</code> and <code>staged</code> in warm <code>encodeApprovalsView</code>.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Web Daemon &amp; Live Engine</span><span class="cnt">6</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/web/approvals.go</code><span class="desc">Decode <code>Explainer</code>/<code>Staged</code> and re-sanitize SVGs on read.</span></li>
+            <li><code class="path">z-nile/go/internal/web/approvals_test.go</code><span class="desc">Tests for additive fields and tampered unsafe SVG rejection.</span></li>
+            <li><code class="path">z-nile/go/internal/web/actions.go</code><span class="desc">Extend <code>ApproveResp</code> with <code>Landed</code> and optional <code>Raft</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/web/actions_test.go</code><span class="desc">Tests for <code>ApproveResp</code> JSON shape and guards.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/engine.go</code><span class="desc">Parse trailing JSON from <code>zn approve --owner-apply</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/owner_test.go</code><span class="desc">Tests for <code>landed</code>/<code>raft</code> parsing and HTTP 409/422 mapping.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>God View UI, Docs &amp; Watch Lists</span><span class="cnt">6</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/app/index.html</code><span class="desc">Delete mock blocks for <code>god.outbox-staged</code> and <code>god.sidepane-explainer</code>.</span></li>
+            <li><code class="path">z-nile/app/live.js</code><span class="desc">Register both live slots, add <code>LiveApp.sanitizeSvg</code>, render sections and landed feedback.</span></li>
+            <li><code class="path">z-nile/skills/zz-rules/SKILL.md</code><span class="desc">Document web approve explainer validation and staged auto-landing.</span></li>
+            <li><code class="path">z-nile/tests/tooling/live-cli.watch.txt</code><span class="desc">Watch new non-test Go files.</span></li>
+            <li><code class="path">z-nile/tests/tooling/live-autostart.watch.txt</code><span class="desc">Watch new non-test Go files.</span></li>
+            <li><code class="path">z-nile/tests/tooling/livecall.watch.txt</code><span class="desc">Watch new non-test Go files.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">proposed state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="24" width="166" height="62" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="99" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">god.outbox-staged</text>
+          <text x="99" y="68" text-anchor="middle" font-size="10" fill="var(--text-2)">live · Approve &amp; land</text>
+          <rect x="16" y="104" width="166" height="62" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="99" y="130" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">god.sidepane-explainer</text>
+          <text x="99" y="148" text-anchor="middle" font-size="10" fill="var(--text-2)">live · sanitized SVG + pros/cons</text>
+          <line x1="182" y1="55" x2="246" y2="85" stroke="var(--ok-fg)" stroke-width="2"/>
+          <line x1="182" y1="135" x2="246" y2="105" stroke="var(--ok-fg)" stroke-width="2"/>
+          <rect x="250" y="34" width="194" height="122" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="347" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">Headless staged gate</text>
+          <text x="347" y="81" text-anchor="middle" font-size="10" fill="var(--text-2)">1. explainer.Extract + SanitizeSVG</text>
+          <text x="347" y="99" text-anchor="middle" font-size="10" fill="var(--text-2)">2. trackerindex + livefacts parity</text>
+          <text x="347" y="117" text-anchor="middle" font-size="10" fill="var(--text-2)">3. Auto-land only staged &amp; ready</text>
+          <text x="347" y="135" text-anchor="middle" font-size="10" fill="var(--text-2)">4. JSON {applied, landed, raft}</text>
+        </svg>
+      </div>
+      <p class="caption">Both God View slots are live with dual-layer SVG sanitization; <code>POST /api/approve</code> auto-lands only staged ready final approvals and returns explicit <code>landed</code> / <code>raft</code> status.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Depend on active chore c0780 (G5)</h3>
+        <div class="tag-row">Override sequencing</div>
+        <ul class="pros">
+          <li>Reuses active chore <code>c0780</code> (<code>R0495</code>) that already narrows <code>f0630/godview.test.mjs</code> for both slots.</li>
+          <li>Drops closed <code>c0576</code> (<code>f0482</code> already committed its explainer fixtures).</li>
+        </ul>
+        <ul class="cons">
+          <li><code>./zn ready f0562</code> waits until <code>R0495</code> moves <code>c0780</code> into <code>done/</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Live God View slots + dual SVG allowlist (G6)</h3>
+        <div class="tag-row">UI &amp; security</div>
+        <ul class="pros">
+          <li>Satisfies the 2026-12-15 Scope decision and <code>f0578</code>'s <code>app-surfaces.node.js</code> gate.</li>
+          <li>Go, daemon read-time, and JS allowlists block scripts, handlers, links, and external fetches.</li>
+        </ul>
+        <ul class="cons">
+          <li>Maintains one matching allowlist rule set in Go and Browser JS.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 3: Mirror fields in trackerindex hot path</h3>
+        <div class="tag-row">API consistency</div>
+        <ul class="pros">
+          <li>Warm unscoped <code>GET /api/approvals</code> from RAM matches <code>approvals.json</code> on disk.</li>
+          <li>Keeps <code>trackerindex</code> free of <code>internal/cmd</code> imports.</li>
+        </ul>
+        <ul class="cons">
+          <li>Updates <code>trackerindex</code> alongside <code>livefacts</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0562 · zn-contract 3cc311904da4 · self-contained explainer · run ./zn explain f0562</footer>
+
+</div>
+</body>
+</html>
