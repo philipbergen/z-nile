@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="863f9bb3d64a77b8f0cf8228e2d3e16d4452fa8b9edba79b166352b0e08902b8">
+<title>c0786: Narrow f0630 sidepane talk</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .note { background: var(--warn-bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem; margin-top: 0.75rem; font-size: 0.92rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0786: Narrow f0630 sidepane talk</h1>
+  <p>Chore · Risk: <code>normal</code> · Approval: <code>auto</code> · Size: ~12 lines · Unblocks <code>R0508</code> / <code>f0432</code></p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>In God View's promoted acceptance test <code>z-nile/tests/acceptance/f0630/godview.test.mjs</code> (lines 601–611), test <code>AC8</code> requires the <code>god.sidepane-talk</code> slot to contain a mock marker owned by <code>f0432</code>. Once <code>f0432</code> replaces that mock block with its live Talk surface, <code>AC8</code> fails.</p>
+  <p>This chore narrows only the <code>god.sidepane-talk</code> branch in <code>AC8</code> so it passes either while mocked (with <code>data-owner="f0432"</code>) or once registered live with non-empty content, zero <code>data-mock-of="god.sidepane-talk"</code> markers, and zero <code>data-not-live</code> placeholders. The other five sidepane slots remain strict mocks.</p>
+  <div class="note"><strong>Sequestration note:</strong> <code>done/f0630/check.sh</code> is intentionally untouched. Its <code>G=</code> digest is already stale on <code>origin/main</code> (from <code>c0746</code>), and <code>CheckAcceptanceAdaptations</code> unconditionally refuses edits to any item's <code>check.sh</code> during <code>zn done</code> (the blocker hit by <code>R0495</code>).</div>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="28" y="42" width="190" height="72" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="123" y="72" text-anchor="middle" font-size="13" fill="#1f2328">godview.test.mjs AC8</text>
+    <text x="123" y="94" text-anchor="middle" font-size="11" fill="#6e655a">6 sidepane slots (all mock)</text>
+    <line x1="218" y1="78" x2="274" y2="78" stroke="#57606a" stroke-width="2"/>
+    <polygon points="274,73 284,78 274,83" fill="#57606a"/>
+    <rect x="284" y="42" width="180" height="72" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="374" y="72" text-anchor="middle" font-size="13" fill="#1f2328">god.sidepane-talk</text>
+    <text x="374" y="94" text-anchor="middle" font-size="11" fill="#6e655a">requires [data-mock-of]</text>
+    <line x1="464" y1="78" x2="508" y2="78" stroke="#a40e26" stroke-width="2"/>
+    <polygon points="508,73 518,78 508,83" fill="#a40e26"/>
+    <rect x="518" y="48" width="96" height="60" rx="8" fill="#ffebe9" stroke="#a40e26"/>
+    <text x="566" y="74" text-anchor="middle" font-size="12" fill="#a40e26">FAIL</text>
+    <text x="566" y="92" text-anchor="middle" font-size="10" fill="#6e655a">when f0432 live</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/tests/acceptance/f0630/godview.test.mjs</code> — inside <code>AC8</code>'s sidepane slot loop (lines 601–611), add a branch for <code>slotId === "god.sidepane-talk"</code> accepting either <code>[data-mock-of="god.sidepane-talk"][data-owner="f0432"]</code> or non-empty trimmed slot content with zero <code>[data-mock-of="god.sidepane-talk"]</code> and zero <code>[data-not-live]</code> elements. Leave all other five sidepane slots and all other ACs untouched.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+    <rect x="24" y="42" width="176" height="72" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="112" y="72" text-anchor="middle" font-size="13" fill="#1f2328">5 sibling slots</text>
+    <text x="112" y="94" text-anchor="middle" font-size="11" fill="#6e655a">still strict mock + owner</text>
+    <rect x="224" y="20" width="210" height="52" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="329" y="42" text-anchor="middle" font-size="12" fill="#1f2328">talk mocked (owner f0432)</text>
+    <text x="329" y="60" text-anchor="middle" font-size="11" fill="#1a7f37">PASS</text>
+    <rect x="224" y="88" width="210" height="52" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="329" y="110" text-anchor="middle" font-size="12" fill="#1f2328">talk live (non-empty, no mock)</text>
+    <text x="329" y="128" text-anchor="middle" font-size="11" fill="#1a7f37">PASS</text>
+    <rect x="458" y="42" width="158" height="72" rx="8" fill="#ffebe9" stroke="#a40e26"/>
+    <text x="537" y="68" text-anchor="middle" font-size="12" fill="#a40e26">FAIL closed</text>
+    <text x="537" y="86" text-anchor="middle" font-size="10" fill="#6e655a">empty, wrong owner,</text>
+    <text x="537" y="100" text-anchor="middle" font-size="10" fill="#6e655a">data-not-live, stray mock</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Fail-closed live check for <code>god.sidepane-talk</code> (D1)</h3>
+    <ul class="pros">
+      <li>Matches <code>c0746</code>'s <code>isMock || isLive</code> pattern while refusing unregistered <code>data-not-live</code> placeholders and stray <code>data-mock-of</code> markers.</li>
+      <li>Preserves strict mock checks on the other five sidepane slots.</li>
+    </ul>
+    <ul class="cons">
+      <li>One extra <code>querySelector("[data-not-live]")</code> check compared with <code>c0746</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Leave <code>done/f0630/check.sh</code> untouched and keep <code>depends_on</code> empty (D2)</h3>
+    <ul class="pros">
+      <li>Avoids the <code>CheckAcceptanceAdaptations</code> hard failure that blocked <code>R0495</code> and unblocks <code>R0508</code> / <code>f0432</code> without waiting on <code>R0495</code>.</li>
+      <li>Matches the captured scope of <code>c0786</code> (one file: <code>z-nile/tests/acceptance/f0630/godview.test.mjs</code>).</li>
+    </ul>
+    <ul class="cons">
+      <li><code>done/f0630/check.sh</code>'s <code>G=</code> digest remains stale on <code>origin/main</code> (already stale since <code>c0746</code>) until addressed separately.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
