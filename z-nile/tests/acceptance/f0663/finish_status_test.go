@@ -741,8 +741,11 @@ func TestAC4ZzExecuteSkillGuidance(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(raw)
+	if !strings.Contains(text, "Under `./zn dispatch` (headless) the run ends at Phase 5's `Ready to merge` comment") &&
+		!strings.Contains(text, "Under `zn dispatch` (headless) the run ends at Phase 5's `Ready to merge` comment") {
+		t.Errorf("zz-execute/SKILL.md missing dispatch Phase 5 Ready to merge guidance")
+	}
 	for _, want := range []string{
-		"Under `./zn dispatch` (headless) the run ends at Phase 5's `Ready to merge` comment",
 		"done R0010` lands the stack once the harvest is confirmed.",
 		"awaiting-approval",
 		"awaiting-land",

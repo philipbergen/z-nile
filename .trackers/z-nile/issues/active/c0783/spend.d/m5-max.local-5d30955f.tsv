@@ -1,0 +1,5 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 04:30	c0783: accept bare zn in five promoted skill-doc tests	60	10	build							tokens,wall,cpu,ai
+2026-12-26 04:31	static	0	0	test			6.990	32.392		6.990	tokens,ai
+2026-12-26 04:31	1 spec	0	0	test			4.534	3.474		4.534	tokens,ai
+2026-12-26 04:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
