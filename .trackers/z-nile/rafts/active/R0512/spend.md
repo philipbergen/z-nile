@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0775 | defect |  | 3338 | 96 | 0.0 | 1925707 |
 
-**Total:** +3338 / -96 lines, 0.0 agent-minutes, 1925707 tokens over 32 records
-<!-- totals: added=3338 removed=96 minutes=0.0 records=32 tokens=1925707 -->
+**Total:** +3338 / -96 lines, 0.0 agent-minutes, 1925707 tokens over 33 records
+<!-- totals: added=3338 removed=96 minutes=0.0 records=33 tokens=1925707 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
