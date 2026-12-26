@@ -1,0 +1,10 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 18:28	c0787: update explainer template format	504	59	build							tokens,wall,cpu,ai
+2026-12-26 18:32	static	0	0	test			179.423	35.669		179.423	tokens,ai
+2026-12-26 18:32	1 spec	0	0	test			17.784	5.654		17.784	tokens,ai
+2026-12-26 18:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 18:33	R0510: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 18:36	affected	0	0	test			98.141	12.590		98.141	tokens,ai
+2026-12-26 18:38	R0510: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-26 18:43	affected	0	0	test			230.675	27.678		230.675	tokens,ai
+2026-12-26 18:44	R0510: bind c0787	504	59	deliver	15289653	gemini-helium-medium					wall,cpu,ai
