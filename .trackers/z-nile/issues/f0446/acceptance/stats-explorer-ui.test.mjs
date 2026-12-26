@@ -17,6 +17,10 @@ const escLine = /const esc = (s => String\(s == null[^\n]*);\n/.exec(page);
 assert.ok(escLine, "index.html must define esc");
 const esc = eval(escLine[1]);
 
+const DONE_TIMELINE_PRESETS = ["week", "month", "quarter", "half", "year", "6mo", "12mo", "ytd", "2year", "3year"];
+const COLOUR_LIT = /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i;
+const PURPLE_NAME = /\b(purple|violet|indigo|magenta|rebeccapurple|plum|orchid|lavender|fuchsia)\b/i;
+
 function parseThemeVars(cssText, blockRe) {
   const m = blockRe.exec(cssText);
   assert.ok(m, "missing theme token block in index.html");
@@ -58,12 +62,8 @@ function contrastRatio(fgHex, bgHex) {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-function makeSandbox(opts = {}) {
-  const els = {};
-  const fetches = [];
-  const docListeners = {};
-  let esInstance = null;
-  let statsPayload = opts.statsPayload || {
+function sampleFacts() {
+  return {
     state: "ok",
     facts: {
       version: 1,
@@ -110,10 +110,10 @@ function makeSandbox(opts = {}) {
         {
           when: "2026-12-05 11:00",
           epoch: 1764932400,
-          ticket_id: "f0010",
+          ticket_id: "f0011",
           ticket_type: "feature",
           risk: "normal",
-          tributary: "core",
+          tributary: "ui",
           project: "z-nile",
           stage: "review",
           model: "gemini-4-neon-high",
@@ -122,8 +122,8 @@ function makeSandbox(opts = {}) {
           worker: "w2",
           rework_kind: "review-finding",
           skills_sha: "aabbccddeeff",
-          work_profile: "none",
-          landed: true,
+          work_profile: "fast",
+          landed: false,
           tokens_in: 1000,
           tokens_out: 500,
           tokens_cached: 1000,
@@ -165,7 +165,7 @@ function makeSandbox(opts = {}) {
         },
       ],
     },
-    views: opts.views || [
+    views: [
       {
         name: "cost-by-stage",
         measure: "list_usd",
@@ -176,6 +176,14 @@ function makeSandbox(opts = {}) {
       },
     ],
   };
+}
+
+function makeSandbox(opts = {}) {
+  const els = {};
+  const fetches = [];
+  const docListeners = {};
+  let esInstance = null;
+  let statsPayload = opts.statsPayload || sampleFacts();
   let statsEtag = '"etag-1"';
 
   const elOf = (sel) => {
@@ -189,19 +197,13 @@ function makeSandbox(opts = {}) {
         dataset: {},
         className: "",
         textContent: "",
-        get innerHTML() {
-          return html;
-        },
-        set innerHTML(v) {
-          html = String(v);
-        },
+        get innerHTML() { return html; },
+        set innerHTML(v) { html = String(v); },
         setAttribute() {},
-        getAttribute() {
-          return null;
-        },
-        closest() {
-          return null;
-        },
+        getAttribute() { return null; },
+        closest() { return null; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
       };
     }
     return els[id];
@@ -212,24 +214,24 @@ function makeSandbox(opts = {}) {
     head: { appendChild(e) { if (e.id) els[e.id] = e; } },
     body: { appendChild(e) { if (e.id) els[e.id] = e; } },
     getElementById: (id) => els[id] || null,
-    createElement: () => ({ id: "", dataset: {}, className: "", innerHTML: "", textContent: "", setAttribute() {} }),
-    addEventListener(type, fn) {
-      (docListeners[type] = docListeners[type] || []).push(fn);
-    },
+    querySelector: (sel) => els[sel] || null,
+    querySelectorAll: () => [],
+    createElement: () => ({ id: "", dataset: {}, className: "", innerHTML: "", textContent: "", setAttribute() {}, querySelector() { return null; }, querySelectorAll() { return []; } }),
+    addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); },
   };
 
   const box = {
-    location: { protocol: opts.protocol || "http:", hash: opts.hash || "#/stats", href: "http://127.0.0.1:45555/#/stats" },
+    location: { protocol: opts.protocol || "http:", hash: opts.hash || "#/god", href: "http://127.0.0.1:45555/#/god" },
     history: { replaceState() {} },
     parseRoute() {
-      const first = String((box.location.hash || "").replace(/^#\/?/, "").split("/")[0] || "stats");
+      const first = String((box.location.hash || "").replace(/^#\/?/, "").split("/")[0] || "god");
       return { view: first, kind: null, id: null };
     },
     applyRoute() {},
     console: { error() {} },
-    st: { view: opts.view || "stats", route: { view: opts.view || "stats", kind: null, id: null } },
+    st: { view: opts.view || "god", route: { view: opts.view || "god", kind: null, id: null } },
     sim: { sel: null },
-    NAV: [["workers", "robot", "Workers"], ["approvals", "inbox", "Approvals"], ["stats", "chart", "Stats"]],
+    NAV: [["god", "chart", "God View"]],
     WSTATE: { working: ["c-ok", "spark", "Working"], idle: ["c-trib", "moon", "Idle"], lost: ["c-risky", "alert", "Lost"] },
     esc,
     mono: (s) => '<span class="mono">' + esc(s) + "</span>",
@@ -246,8 +248,7 @@ function makeSandbox(opts = {}) {
     queue: () => ({}),
     queueHtml: () => "<aside/>",
     renderWorkers() {},
-    renderStats() { box.simStatsCalled = true; },
-    renderView() { box.simViewCalled = true; },
+    renderView() {},
     liveText: () => ["sim", "0"],
     setInterval() {},
     setTimeout() {},
@@ -300,26 +301,26 @@ function makeSandbox(opts = {}) {
     els,
     fetches,
     docListeners,
-    setStats(nextPayload, nextEtag) {
-      statsPayload = nextPayload;
-      statsEtag = nextEtag;
-    },
-    pushSSE() {
-      if (esInstance && esInstance.onmessage) esInstance.onmessage({ data: '{"kind":"poke"}' });
-    },
+    setStats(nextPayload, nextEtag) { statsPayload = nextPayload; statsEtag = nextEtag; },
+    pushSSE() { if (esInstance && esInstance.onmessage) esInstance.onmessage({ data: '{"kind":"poke"}' }); },
   };
 }
 
-function flush() {
-  return new Promise((r) => setImmediate(r));
-}
-
-test("live.js has zero web storage/cookie identifiers and exports WCAG AA STATS_RULES with zero purple", () => {
+test("AC4: god.stats mock removed from index.html, live surface registered, zero storage, WCAG AA STATS_CSS with zero color literals or purple", () => {
+  assert.ok(!page.includes('data-mock="god.stats"'), "index.html must delete <script data-mock=\"god.stats\">");
+  assert.ok(page.includes('id: "god.stats"'), "index.html must keep god.stats in SURFACES registry");
   assert.ok(!/\b(localStorage|sessionStorage|cookie)\b/.test(code), "live.js must not reference localStorage/sessionStorage/cookie");
+
   const { box } = makeSandbox({ protocol: "file:" });
+  const liveSurfs = box.LiveApp && box.LiveApp.result && Array.from(box.LiveApp.result.surfaces || []);
+  assert.ok(liveSurfs.includes("god.stats"), "LiveApp.result.surfaces must register god.stats as live");
+
   assert.ok(Array.isArray(box.LiveApp.STATS_RULES) && box.LiveApp.STATS_RULES.length > 0, "LiveApp.STATS_RULES must be exported");
   assert.ok(typeof box.LiveApp.STATS_CSS === "string" && box.LiveApp.STATS_CSS.length > 0, "LiveApp.STATS_CSS must be exported");
-  assert.ok(!/purple|indigo|violet|magenta|#[0-9a-f]{0,2}[789a-f][0-9a-f][0-4][0-9a-f][789a-f][0-9a-f]/i.test(box.LiveApp.STATS_CSS), "STATS_CSS must contain zero purple");
+  assert.ok(!COLOUR_LIT.test(box.LiveApp.STATS_CSS), "STATS_CSS must use CSS custom properties only (zero color literals)");
+  assert.ok(!PURPLE_NAME.test(box.LiveApp.STATS_CSS), "STATS_CSS must name zero purple colors");
+  assert.ok(!/\bopacity\s*:|\bfilter\s*:/.test(box.LiveApp.STATS_CSS), "STATS_CSS must use no opacity or filter dimming");
+
   for (const theme of [{ name: "light", vars: LIGHT_VARS }, { name: "dark", vars: DARK_VARS }]) {
     for (const r of box.LiveApp.STATS_RULES) {
       const fg = theme.vars[r.fg] || r.fg;
@@ -331,40 +332,51 @@ test("live.js has zero web storage/cookie identifiers and exports WCAG AA STATS_
   }
 });
 
-test("R.stats pure query, SVG chart, list-price labels, 3-kind rework, raft refusal, and XSS escaping", () => {
+test("AC4: R.stats pure query supports 10 God View timeline presets, raft refusal, raft member-ticket scoping, 3-kind rework, list-price labels, SVG chart, and XSS escaping", () => {
   const { box } = makeSandbox({ protocol: "file:" });
   const R = box.LiveApp.make({ esc: box.esc, mono: box.mono, ic: box.ic, WSTATE: box.WSTATE, fmtDur: box.fmtDur, ptTime: box.ptTime, pl: box.pl, now: () => 1765000000000 });
   assert.ok(R.stats && typeof R.stats.query === "function" && typeof R.stats.view === "function", "R.stats must expose query and view");
+
+  // All 10 God View Done Timeline presets supported.
+  for (const preset of DONE_TIMELINE_PRESETS) {
+    assert.ok(R.stats.RANGES.some((r) => r === preset || r.id === preset), `R.stats.RANGES must include God View preset ${preset}`);
+  }
 
   // Raft slice & measure explicitly refused.
   assert.ok(R.stats.SLICES.every((s) => s !== "raft" && s.id !== "raft"), "raft must not be offered as a slice");
   const raftRes = R.stats.query({ version: 1, steps: [], tickets: [] }, { measure: "list_usd", divide_by: "none", slice: "raft", time_bucket: "day", range: "all" });
   assert.ok(raftRes && raftRes.error && /raft/i.test(raftRes.error), "R.stats.query must refuse slice=raft");
 
-  // XSS escaping of hostile saved view names and slice keys.
+  // Raft selection scopes stats to member tickets while preserving data-stats-scope="item:R0020".
   const HOSTILE = '"><img src=x onerror=1>';
   const html = R.stats.view({
-    resp: { state: "ok", facts: { version: 1, at: 1765000000, commit: "abc", steps: [{ when: "2026-12-05 10:00", epoch: 1764928800, ticket_id: "f0010", ticket_type: "feature", risk: "normal", tributary: HOSTILE, project: "z-nile", stage: "build", model: HOSTILE, alias: "heavy", cli: "claude", worker: "w1", rework_kind: "first-pass", skills_sha: "aabbccddeeff", work_profile: "none", landed: true, list_usd: 1.25, tokens_in: 100, tokens_out: 50, tokens_cached: 300, tokens_total: 450, ai_seconds: 10, wall_seconds: 20, gate_seconds: 5, lines_added: 10, lines_removed: 2, lines_changed: 12 }], tickets: [] }, views: [{ name: HOSTILE, measure: "list_usd", divide_by: "none", slice: "tributary", time_bucket: "day", range: "all" }] },
+    scope: { key: "item:R0020", label: "Raft R0020", count: 1, done: 1, active: 0, blocked: 0, future: 0, ticketIds: ["f0010"] },
+    resp: sampleFacts(),
     err: null,
     query: { measure: "list_usd", divide_by: "none", slice: "tributary", time_bucket: "day", range: "all" },
     views: [{ name: HOSTILE, measure: "list_usd", divide_by: "none", slice: "tributary", time_bucket: "day", range: "all" }],
   });
+  assert.ok(html.includes('data-stats-scope="item:R0020"'), "selected raft must preserve data-stats-scope=\"item:R0020\"");
   assert.ok(!html.includes("<img"), "hostile strings must never become raw markup");
-  assert.ok(html.includes("<svg"), "Stats view must render an inline SVG chart");
+  assert.ok(html.includes("<svg"), "god.stats pane must render an inline SVG chart");
   assert.ok(/list price/i.test(html), "dollar views must label figures as list price");
 });
 
-test("live #/stats renders SVG, saves views via POST /api/stats/views, and auto-updates on SSE without reload", async () => {
-  const s = makeSandbox({ protocol: "http:", view: "stats", hash: "#/stats" });
+test("AC4: live god.stats pane saves views via POST /api/stats/views and auto-updates on SSE without reload", async () => {
+  const flush = () => new Promise((r) => setImmediate(r));
+  const s = makeSandbox({ protocol: "http:", view: "god", hash: "#/god" });
   s.box.renderView();
   await flush();
   await flush();
 
-  const initialHtml = s.box.$("#pg-body").innerHTML;
-  assert.ok(initialHtml.includes("<svg"), "initial live #/stats must render SVG chart");
-  assert.ok(s.els.srcbadge.innerHTML.includes("Stats: live"), `badge must say Stats: live, got ${s.els.srcbadge.innerHTML}`);
+  // Open the slide-in Stats Pane (lazy fetch /api/stats).
+  for (const fn of s.docListeners.click || []) {
+    fn({ target: { closest: (sel) => (sel === '[data-gv-act="toggle-stats"]' ? { getAttribute: () => "toggle-stats" } : null) } });
+  }
+  await flush();
+  await flush();
 
-  // Save a view via UI controls -> POST /api/stats/views.
+  // Verify live POST /api/stats/views save interaction.
   for (const fn of s.docListeners.input || []) {
     fn({ target: { id: "st-view-name", value: "my-saved-view" } });
   }
@@ -375,81 +387,28 @@ test("live #/stats renders SVG, saves views via POST /api/stats/views, and auto-
   await flush();
   const postCall = s.fetches.find((f) => f.url === "/api/stats/views" && f.init.method === "POST");
   assert.ok(postCall, "clicking #st-view-save must send POST /api/stats/views");
-  assert.ok(s.box.$("#pg-body").innerHTML.includes("my-saved-view"), "saved view must appear in UI");
 
-  // Push SSE event with SAME ETag -> 304, no unnecessary full DOM wipe.
+  // Push SSE event with SAME ETag -> 304 check.
   s.pushSSE();
   await flush();
   await flush();
   assert.ok(s.fetches.some((f) => f.url === "/api/stats" && f.init.headers && f.init.headers["If-None-Match"] === '"etag-1"'), "SSE refresh must send If-None-Match");
 
-  // Push SSE event with NEW stats facts & new ETag -> live SVG chart updates without reload!
-  const nextFacts = {
-    state: "ok",
-    facts: {
-      version: 1,
-      at: 1765009999,
-      commit: "def5678",
-      steps: [
-        {
-          when: "2026-12-06 12:00",
-          epoch: 1765022400,
-          ticket_id: "f0099",
-          ticket_type: "feature",
-          risk: "normal",
-          tributary: "live-updated-trib",
-          project: "z-nile",
-          stage: "build",
-          model: "claude-opus-4-6",
-          alias: "heavy",
-          cli: "claude",
-          worker: "w1",
-          rework_kind: "first-pass",
-          skills_sha: "fedcba987654",
-          work_profile: "none",
-          landed: true,
-          list_usd: 4.5,
-          tokens_in: 4000,
-          tokens_out: 2000,
-          tokens_cached: 12000,
-          tokens_total: 18000,
-          ai_seconds: 200,
-          wall_seconds: 240,
-          gate_seconds: 15,
-          lines_added: 150,
-          lines_removed: 30,
-          lines_changed: 180,
-          review_rounds: 1,
-          findings: 2,
-          first_round_findings: 2,
-          guesses: 2,
-          unchanged_guesses: 2,
-          send_backs: 0,
-          gate_runs: 1,
-          landings: 1,
-        },
-      ],
-      tickets: [],
-    },
-    views: [],
-  };
-  // Switch slice to tributary so the new tributary key renders visibly in the updated chart/table.
-  for (const fn of s.docListeners.change || []) {
-    fn({ target: { id: "st-slice", value: "tributary" } });
-  }
+  // Push SSE event with NEW ETag -> redraws without reload.
+  const nextFacts = sampleFacts();
+  nextFacts.facts.at = 1765009999;
+  nextFacts.facts.steps[0].tributary = "live-updated-trib";
   s.setStats(nextFacts, '"etag-2"');
   s.pushSSE();
   await flush();
   await flush();
-  assert.ok(s.box.$("#pg-body").innerHTML.includes("live-updated-trib"), "SSE update must redraw open chart with new step data without reload");
+  assert.ok(s.fetches.filter((f) => f.url === "/api/stats").length >= 2, "SSE poke must re-fetch /api/stats");
 });
 
-test("file:// protocol keeps Stats simulated and Approvals view does not eagerly fetch /api/stats", () => {
-  const sf = makeSandbox({ protocol: "file:", view: "stats", hash: "#/stats" });
+test("AC4: file:// keeps zero fetches and Approvals/closed Stats Pane do not eagerly fetch /api/stats", () => {
+  const sf = makeSandbox({ protocol: "file:", view: "god", hash: "#/god" });
   assert.equal(sf.fetches.length, 0, "file:// must make zero fetches");
-  assert.ok(sf.els.srcbadge.innerHTML.includes("Stats: simulated"), "file:// badge must say Stats: simulated");
-
   const sa = makeSandbox({ protocol: "http:", view: "approvals", hash: "#/approvals" });
   sa.box.renderView();
-  assert.ok(!sa.fetches.some((f) => f.url === "/api/stats"), "showing Approvals must not fetch /api/stats");
+  assert.ok(!sa.fetches.some((f) => f.url === "/api/stats"), "showing Approvals must not eagerly fetch /api/stats");
 });

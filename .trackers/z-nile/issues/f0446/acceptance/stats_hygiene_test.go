@@ -122,6 +122,11 @@ func TestAC1_StatsHygieneAndUnitSuites(t *testing.T) {
 				}
 			}
 		}
+		if strings.HasPrefix(rel, "internal/web/") {
+			if strings.Contains(src, "os.WriteFile") || strings.Contains(src, "os.Create") {
+				t.Errorf("%s must not call os.WriteFile or os.Create (use fsx.ReplaceFile; approvals_test boundary)", rel)
+			}
+		}
 		for _, decl := range fileAST.Decls {
 			switch d := decl.(type) {
 			case *ast.FuncDecl:
@@ -169,10 +174,22 @@ func TestAC1_StatsHygieneAndUnitSuites(t *testing.T) {
 	if !strings.Contains(string(apprSrc), `"/api/stats"`) || !strings.Contains(string(apprSrc), `"/api/stats/views"`) {
 		t.Errorf("internal/web/approvals.go must register /api/stats and /api/stats/views in routes")
 	}
+	indexHTML, err := os.ReadFile(filepath.Join(filepath.Dir(goRoot), "app", "index.html"))
+	if err != nil {
+		t.Fatalf("read app/index.html: %v", err)
+	}
+	if strings.Contains(string(indexHTML), `data-mock="god.stats"`) {
+		t.Errorf("app/index.html must delete <script data-mock=\"god.stats\"> once god.stats is live")
+	}
+	if !strings.Contains(string(indexHTML), `id: "god.stats"`) {
+		t.Errorf("app/index.html must keep god.stats in SURFACES registry")
+	}
 
 	// 4. Unit suites pass across all touched Go packages.
 	pkgs := []string{
 		"./internal/stats",
+		"./internal/trackerfmt",
+		"./internal/cmd/guardutil",
 		"./internal/cmd/spendutil",
 		"./internal/cmd/record",
 		"./internal/cmd/spend",

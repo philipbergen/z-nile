@@ -206,7 +206,7 @@ func TestAC2_StatsMeasuresSlicesReworkLifecycleAndRaftRefusal(t *testing.T) {
 	writeFileAC2(t, filepath.Join(repo, "z-nile", "skills", "z-design", "SKILL.md"), "# z-design\n")
 	writeFileAC2(t, filepath.Join(repo, "z-nile", "templates", "prompt.md"), "# prompt\n")
 
-	extHdr := "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\ttokens_in\ttokens_out\ttokens_cached\tlist_usd\trework_kind\tskills_sha\twork_profile\tcli\tworker\talias\n"
+	extHdr := "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\twork_profile\ttokens_in\ttokens_out\ttokens_cached\tlist_usd\trework_kind\tskills_sha\tcli\tworker\talias\n"
 	legHdr := "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n"
 
 	// f0010 (feature, done, risk: normal, tributary: core):
@@ -219,11 +219,11 @@ func TestAC2_StatsMeasuresSlicesReworkLifecycleAndRaftRefusal(t *testing.T) {
 		"---\nid: f0010\ntype: feature\ntitle: Core feature\nslug: core-feature\ntributary: core\nrisk: normal\ncreated: 2026-12-01\nstatus: done\n---\n# f0010\n")
 	writeFileAC2(t, filepath.Join(repo, ".trackers", "z-nile", "issues", "done", "f0010", "spend.d", "w1.tsv"),
 		extHdr+
-			"2026-12-05 10:00\tbuild f0010\t80\t20\tbuild\t3000\tclaude-opus-4-6\t150.000\t5.000\t100.000\t\t\t2000\t1000\t6000\t2.000000\tfirst-pass\taabbccddeeff\tfast\tclaude\tw-claude\theavy\n"+
-			"2026-12-05 11:00\tfix review f0010\t10\t5\tbuild\t1500\tgemini-4-neon-high\t60.000\t2.000\t40.000\t\t\t1000\t500\t1000\t\treview-finding\taabbccddeeff\t\tagy\tw-agy\tmedium\n"+
-			"2026-12-05 11:30\tgate f0010\t0\t0\ttest\t\t\t30.000\t10.000\t\t25.000\ttokens,ai\t\t\t\t\tfirst-pass\taabbccddeeff\t\t\tw-gate\t\n"+
-			"2026-12-05 12:00\tsend-back prep f0010\t5\t5\tprep\t750\tclaude-opus-4-6\t30.000\t1.000\t20.000\t\t\t500\t250\t500\t0.500000\tsend-back\taabbccddeeff\t\tclaude\tw-claude\theavy\n"+
-			"2026-12-05 13:00\tdeliver f0010\t0\t0\tdeliver\t0\t\t5.000\t1.000\t\t\ttokens,ai\t\t\t\t\tfirst-pass\taabbccddeeff\t\t\tw-claude\t\n")
+			"2026-12-05 10:00\tbuild f0010\t80\t20\tbuild\t3000\tclaude-opus-4-6\t150.000\t5.000\t100.000\t\t\tfast\t2000\t1000\t6000\t2.000000\tfirst-pass\taabbccddeeff\tclaude\tw-claude\theavy\n"+
+			"2026-12-05 11:00\tfix review f0010\t10\t5\tbuild\t1500\tgemini-4-neon-high\t60.000\t2.000\t40.000\t\t\t\t1000\t500\t1000\t\treview-finding\taabbccddeeff\tagy\tw-agy\tmedium\n"+
+			"2026-12-05 11:30\tgate f0010\t0\t0\ttest\t\t\t30.000\t10.000\t\t25.000\ttokens,ai\t\t\t\t\t\tfirst-pass\taabbccddeeff\t\tw-gate\t\n"+
+			"2026-12-05 12:00\tsend-back prep f0010\t5\t5\tprep\t750\tclaude-opus-4-6\t30.000\t1.000\t20.000\t\t\t\t500\t250\t500\t0.500000\tsend-back\taabbccddeeff\tclaude\tw-claude\theavy\n"+
+			"2026-12-05 13:00\tdeliver f0010\t0\t0\tdeliver\t0\t\t5.000\t1.000\t\t\ttokens,ai\t\t\t\t\t\tfirst-pass\taabbccddeeff\t\tw-claude\t\n")
 	writeFileAC2(t, filepath.Join(repo, ".trackers", "z-nile", "issues", "done", "f0010", "design-review-001.md"),
 		"# Design review 001\nVerdict: revise\n### F1: Missing edge case\n### F2: Bad label\n### F3: Missing test\n")
 	writeFileAC2(t, filepath.Join(repo, ".trackers", "z-nile", "issues", "done", "f0010", "design-review-002.md"),
@@ -243,7 +243,7 @@ func TestAC2_StatsMeasuresSlicesReworkLifecycleAndRaftRefusal(t *testing.T) {
 		"---\nid: d0020\ntype: defect\ntitle: Fix core bug\nslug: fix-core-bug\nfixes: [f0010]\ntributary: ui\nrisk: easy\ncreated: 2026-12-06\nstatus: done\n---\n# d0020\n")
 	writeFileAC2(t, filepath.Join(repo, ".trackers", "z-nile", "issues", "done", "d0020", "spend.d", "w2.tsv"),
 		extHdr+
-			"2026-12-06 14:00\tbuild d0020\t15\t10\tbuild\t1000\tclaude-sonnet-4-6\t50.000\t2.000\t30.000\t\t\t500\t500\t500\t1.000000\tdefect\t112233445566\t\tclaude\tw-claude\tlight\n")
+			"2026-12-06 14:00\tbuild d0020\t15\t10\tbuild\t1000\tclaude-sonnet-4-6\t50.000\t2.000\t30.000\t\t\t\t500\t500\t500\t1.000000\tdefect\t112233445566\tclaude\tw-claude\tlight\n")
 
 	// c0030 (chore, backlog, legacy 12-column spend.d/*.tsv!): proves 12-column backwards compatibility & no custom price table estimation.
 	writeFileAC2(t, filepath.Join(repo, ".trackers", "z-nile", "issues", "c0030", "c0030.md"),

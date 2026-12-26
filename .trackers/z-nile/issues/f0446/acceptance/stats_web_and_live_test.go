@@ -155,8 +155,8 @@ func TestAC3_StatsWebRoutesSavedViewsAndLiveUpdates(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(repo, ".trackers", "z-nile", "issues", "done", "f0010", "f0010.md"),
 		[]byte("---\nid: f0010\ntype: feature\ntitle: One\nslug: one\ntributary: core\nrisk: normal\ncreated: 2026-12-01\nstatus: done\n---\n# f0010\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(repo, ".trackers", "z-nile", "issues", "done", "f0010", "spend.d", "w1.tsv"),
-		[]byte("when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\ttokens_in\ttokens_out\ttokens_cached\tlist_usd\trework_kind\tskills_sha\twork_profile\tcli\tworker\talias\n"+
-			"2026-12-06 10:00\tbuild f0010\t50\t10\tbuild\t1500\tclaude-opus-4-6\t20.000\t1.000\t10.000\t\t\t1000\t500\t3000\t0.600000\tfirst-pass\taabbccddeeff\t\tclaude\tw1\theavy\n"), 0o644)
+		[]byte("when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\twork_profile\ttokens_in\ttokens_out\ttokens_cached\tlist_usd\trework_kind\tskills_sha\tcli\tworker\talias\n"+
+			"2026-12-06 10:00\tbuild f0010\t50\t10\tbuild\t1500\tclaude-opus-4-6\t20.000\t1.000\t10.000\t\t\t\t1000\t500\t3000\t0.600000\tfirst-pass\taabbccddeeff\tclaude\tw1\theavy\n"), 0o644)
 	runBinAC3(t, repo, env, "git", "add", "-A")
 	runBinAC3(t, repo, env, "git", "commit", "-m", "seed")
 
