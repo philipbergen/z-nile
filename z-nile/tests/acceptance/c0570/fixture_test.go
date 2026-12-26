@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -207,6 +208,29 @@ func (r *fxRepo) writeTrace(finishSHA string) {
 			"\n## Source files\n\n| file | claims |\n|---|---|\n| work.txt | "+fxIssue+":P1, "+fxIssue+":S1, "+fxIssue+":AC1 |\n")
 }
 
+func readContractHeads(t *testing.T) []string {
+	t.Helper()
+	p := filepath.Join(repoRoot(t), "z-nile", "go", "internal", "trackerfmt", "contract.go")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatalf("read contract.go: %v", err)
+	}
+	re := regexp.MustCompile(`contractHeads\s*=\s*\[\]string\{([^}]+)\}`)
+	m := re.FindStringSubmatch(string(data))
+	if len(m) < 2 {
+		t.Fatalf("contractHeads declaration not found in %s", p)
+	}
+	quoted := regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(m[1], -1)
+	heads := make([]string, 0, len(quoted))
+	for _, q := range quoted {
+		heads = append(heads, q[1])
+	}
+	if len(heads) == 0 {
+		t.Fatalf("contractHeads list is empty in %s", p)
+	}
+	return heads
+}
+
 func (r *fxRepo) writeApproval() {
 	r.t.Helper()
 	docBytes, err := os.ReadFile(filepath.Join(r.main, filepath.FromSlash(fxIssueDir+"/"+fxIssue+".md")))
@@ -258,7 +282,7 @@ func (r *fxRepo) writeApproval() {
 		}
 		return strings.Join(out, "\n")
 	}
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := readContractHeads(r.t)
 	var chunks []string
 	for _, h := range heads {
 		chunks = append(chunks, "## "+h+"\n"+bodyOf(h))

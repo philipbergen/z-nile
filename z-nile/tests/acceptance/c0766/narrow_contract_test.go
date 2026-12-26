@@ -224,15 +224,37 @@ func TestC0766AC2_SolutionEditsAndGoldenMasks(t *testing.T) {
 	}
 }
 
+func parseQuotedList(t *testing.T, src, pattern, label string) []string {
+	t.Helper()
+	re := regexp.MustCompile(pattern)
+	m := re.FindStringSubmatch(src)
+	if len(m) < 2 {
+		t.Fatalf("%s declaration not found", label)
+	}
+	quoted := regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(m[1], -1)
+	out := make([]string, 0, len(quoted))
+	for _, q := range quoted {
+		out = append(out, q[1])
+	}
+	if len(out) == 0 {
+		t.Fatalf("%s list is empty", label)
+	}
+	return out
+}
+
 func TestC0766AC3_ProductionFiveSectionUntouched(t *testing.T) {
 	root := repoRoot(t)
 	contract := readRel(t, root, "z-nile/go/internal/trackerfmt/contract.go")
-	if !strings.Contains(contract, fiveHeadListGo) {
-		t.Errorf("trackerfmt/contract.go must keep the 5-section contractHeads until f0704 lands")
-	}
+	goHeads := parseQuotedList(t, contract, `contractHeads\s*=\s*\[\]string\{([^}]+)\}`, "trackerfmt/contract.go contractHeads")
 	seal := readRel(t, root, "z-nile/tests/lib/sealcore.luau")
-	if !strings.Contains(seal, fiveHeadListGo) {
-		t.Errorf("sealcore.luau must keep the 5-section CONTRACT_HEADS until f0704 lands")
+	luauHeads := parseQuotedList(t, seal, `local CONTRACT_HEADS\s*=\s*\{([^}]+)\}`, "sealcore.luau CONTRACT_HEADS")
+	if len(goHeads) != len(luauHeads) {
+		t.Fatalf("contractHeads mismatch: Go=%q Luau=%q", goHeads, luauHeads)
+	}
+	for i := range goHeads {
+		if goHeads[i] != luauHeads[i] {
+			t.Fatalf("contractHeads[%d] mismatch: Go=%q Luau=%q", i, goHeads, luauHeads)
+		}
 	}
 }
 
