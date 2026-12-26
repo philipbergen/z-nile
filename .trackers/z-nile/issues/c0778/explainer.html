@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="9fc85130a92aaa81a3addac25e12358e0570b7c57a31959e45b2184f6f26316c">
+<title>c0778: Narrow idea mock pins</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff3cd;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0778: Narrow idea mock pins</h1>
+  <p>Test-only override chore that unblocks live idea capture (<code>f0563</code>) while keeping <code>main</code> green and restoring the <code>f0630</code> acceptance digest.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Two promoted God View tests currently demand the mocked <code>+ Idea</code> dialog (<code>data-mock-of="idea"</code>). When <code>f0563</code> replaces that mock with the live idea form, both tests would fail on <code>main</code>. This chore narrows just those two assertions to accept either the old mock or the live form, keeps the attachment slot mock pin for <code>f0438</code> intact, and recomputes the ID-masked SHA-256 digest <code>G=</code> in <code>done/f0630/check.sh</code> (also fixing the stale digest left behind by <code>c0746</code>).</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 170">
+    <rect x="24" y="45" width="180" height="72" rx="8" fill="#fff3cd" stroke="#7a5a18"/>
+    <text x="114" y="75" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">open-idea click</text>
+    <text x="114" y="96" text-anchor="middle" font-size="11" fill="#6e655a">f0482 + f0630 AC9</text>
+    <line x1="204" y1="81" x2="250" y2="81" stroke="#7a5a18" stroke-width="2"/>
+    <polygon points="250,76 260,81 250,86" fill="#7a5a18"/>
+    <rect x="260" y="35" width="195" height="92" rx="8" fill="#fff3cd" stroke="#7a5a18"/>
+    <text x="357" y="65" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">Only accepts mock</text>
+    <text x="357" y="85" text-anchor="middle" font-size="11" fill="#6e655a">data-mock-of="idea"</text>
+    <text x="357" y="104" text-anchor="middle" font-size="11" fill="#6e655a">blocks f0563 on main</text>
+    <rect x="480" y="45" width="176" height="72" rx="8" fill="#f8d7da" stroke="#842029"/>
+    <text x="568" y="75" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">f0630 check.sh G=</text>
+    <text x="568" y="96" text-anchor="middle" font-size="11" fill="#842029">stale after c0746</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/tests/acceptance/f0482/app-owner-ui.node.js</code>: lines 337-344 accept <code>data-mock-of="idea"</code>, <code>owner-idea-form</code>, or <code>data-owner-act="idea-submit"</code> when <code>[data-gv-act="open-idea"]</code> is clicked.</li>
+    <li><code>z-nile/tests/acceptance/f0630/godview.test.mjs</code>: line 676 accepts <code>(data-mock-of="idea" &amp;&amp; data-owner="f0563")</code>, <code>owner-idea-form</code>, or <code>data-owner-act="idea-submit"</code>; line 677 keeps <code>data-mock-of="idea.attach"</code> (<code>f0438</code>) verbatim.</li>
+    <li><code>.trackers/z-nile/issues/done/f0630/check.sh</code>: line 22 recomputes <code>G=</code> to match the ID-masked SHA-256 of <code>godview.test.mjs</code> + <code>page-harness.mjs</code> + <code>facts.mjs</code> (<code>03f84bf39aaa90199d04f6c67b5bc325545492ab84b7c7d027fb5eb1f40468ef</code> for the exact edit).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 170">
+    <rect x="24" y="45" width="180" height="72" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="114" y="75" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">open-idea click</text>
+    <text x="114" y="96" text-anchor="middle" font-size="11" fill="#1a7f37">mock or live modal</text>
+    <line x1="204" y1="81" x2="250" y2="81" stroke="#1a7f37" stroke-width="2"/>
+    <polygon points="250,76 260,81 250,86" fill="#1a7f37"/>
+    <rect x="260" y="35" width="195" height="92" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="357" y="65" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">Still enforces</text>
+    <text x="357" y="85" text-anchor="middle" font-size="11" fill="#1a7f37">f0563 on mock branch</text>
+    <text x="357" y="104" text-anchor="middle" font-size="11" fill="#1a7f37">idea.attach (f0438)</text>
+    <rect x="480" y="45" width="176" height="72" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="568" y="75" text-anchor="middle" font-size="12" font-weight="600" fill="#2c2723">f0630 check.sh G=</text>
+    <text x="568" y="96" text-anchor="middle" font-size="11" fill="#1a7f37">matches live files</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Accept <code>owner-idea-form</code> OR <code>data-owner-act="idea-submit"</code> on the live branch</h3>
+    <ul class="pros">
+      <li><code>f0630</code> AC9 mounts read-only <code>#/god</code> with no owner token, where <code>f0563</code> renders zero <code>data-owner-act</code> buttons; using <code>||</code> lets both live owner and live read-only modals pass while still rejecting empty modals.</li>
+      <li>Mock branch still requires <code>data-owner="f0563"</code>, and <code>idea.attach</code> (<code>f0438</code>) stays verbatim.</li>
+    </ul>
+    <ul class="cons">
+      <li>Does not independently pin <code>idea-submit</code> presence in owner mode (already pinned by <code>f0563</code>'s own AC3).</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: <code>risk: normal</code> with Go acceptance tests</h3>
+    <ul class="pros">
+      <li>Follows <code>z-design</code>'s Go acceptance rule for <code>z-nile</code> and avoids the <code>deliveryutil.EasyNote</code> <code>.spec.luau</code> restriction.</li>
+      <li>Zero extra design-review rounds per <code>c0666</code>; <code>approval: auto</code> default for normal chores.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds ~220 lines of stdlib-only Go acceptance test code to exercise real and synthetic modals.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Recompute <code>G=</code> in <code>done/f0630/check.sh</code></h3>
+    <ul class="pros">
+      <li>Clears the pre-existing stale digest left by <code>c0746</code> and restores <code>./zn check f0630</code> digest parity.</li>
+    </ul>
+    <ul class="cons">
+      <li>Touches a third file in the chore, already explicitly requested in <code>c0778</code>'s capture.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
