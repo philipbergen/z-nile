@@ -21,6 +21,7 @@ import (
 	"znile/internal/fsx"
 	"znile/internal/store"
 	"znile/internal/watchmap"
+	"znile/internal/workprofile"
 )
 
 // FocusFile is the repo-relative path of the local focus state file.
@@ -194,7 +195,8 @@ func PushAndOpenPR(ctx context.Context, env guardutil.Env, raft store.Item, memb
 	for _, m := range members {
 		ids = append(ids, m.ID)
 	}
-	body := fmt.Sprintf("Raft **%s**: %s\n\nIssues: %s\n\nDocuments: `%s/`. Draft until all code is written, every check.sh passes, and the adversarial review is resolved.\n", raft.ID, ftitle, strings.Join(ids, ", "), raft.Dir)
+	profile, _ := workprofile.RawFromEnv(e.Environ)
+	body := workprofile.StampPRBody(fmt.Sprintf("Raft **%s**: %s\n\nIssues: %s\n\nDocuments: `%s/`. Draft until all code is written, every check.sh passes, and the adversarial review is resolved.\n", raft.ID, ftitle, strings.Join(ids, ", "), raft.Dir), profile)
 	if reuse {
 		out, _, code, err := CaptureCommand(ctx, e.RepoRoot, e.Environ, "gh", "pr", "list", "--head", branch, "--state", "open", "--json", "url", "-q", ".[0].url")
 		existing := strings.TrimSpace(out)
@@ -639,21 +641,26 @@ func parseMeasureLines(text string) []model.BufferLine {
 			}
 			return nil
 		}
+		profile := ""
+		if len(p) >= 15 {
+			profile = p[14]
+		}
 		out = append(out, model.BufferLine{
-			MS:         int64(msVal),
-			Kind:       p[1],
-			Phase:      p[2],
-			Subject:    p[3],
-			Wall:       optFloat(p[4]),
-			CPU:        optFloat(p[5]),
-			AI:         optFloat(p[6]),
-			Test:       optFloat(p[7]),
-			Tokens:     optInt(p[8]),
-			Model:      p[9],
-			Unmeasured: canonicalSpendFlags(p[10]),
-			ID:         p[11],
-			Branch:     p[12],
-			Head:       p[13],
+			MS:          int64(msVal),
+			Kind:        p[1],
+			Phase:       p[2],
+			Subject:     p[3],
+			Wall:        optFloat(p[4]),
+			CPU:         optFloat(p[5]),
+			AI:          optFloat(p[6]),
+			Test:        optFloat(p[7]),
+			Tokens:      optInt(p[8]),
+			Model:       p[9],
+			Unmeasured:  canonicalSpendFlags(p[10]),
+			ID:          p[11],
+			Branch:      p[12],
+			Head:        p[13],
+			WorkProfile: profile,
 		})
 	}
 	return out
@@ -677,7 +684,7 @@ func renderMeasureLines(lines []model.BufferLine) string {
 	}
 	out := make([]string, 0, len(lines))
 	for _, l := range lines {
-		out = append(out, strings.Join([]string{
+		cols := []string{
 			strconv.FormatInt(l.MS, 10),
 			cleanTSVCell(l.Kind),
 			cleanTSVCell(l.Phase),
@@ -692,53 +699,20 @@ func renderMeasureLines(lines []model.BufferLine) string {
 			cleanTSVCell(l.ID),
 			cleanTSVCell(l.Branch),
 			cleanTSVCell(l.Head),
-		}, "\t"))
+		}
+		if l.WorkProfile != "" {
+			cols = append(cols, cleanTSVCell(l.WorkProfile))
+		}
+		out = append(out, strings.Join(cols, "\t"))
 	}
 	return strings.Join(out, "\n") + "\n"
 }
 
 func appendCostTSV(existing string, hasExisting bool, rows []model.SpendRow) string {
-	lines := make([]string, 0, len(rows))
-	for _, r := range rows {
-		flags := canonicalSpendFlags(r.Unmeasured)
-		shownF := func(name string, v *float64) string {
-			if hasSpendFlag(flags, name) || v == nil {
-				return ""
-			}
-			return fmt.Sprintf("%.3f", *v)
-		}
-		shownI := func(name string, v *int64) string {
-			if hasSpendFlag(flags, name) || v == nil {
-				return ""
-			}
-			return strconv.FormatInt(*v, 10)
-		}
-		lines = append(lines, strings.Join([]string{
-			cleanTSVCell(r.When),
-			cleanTSVCell(r.Subject),
-			strconv.Itoa(r.Added),
-			strconv.Itoa(r.Removed),
-			cleanTSVCell(r.Phase),
-			shownI("tokens", r.Tokens),
-			cleanTSVCell(r.Model),
-			shownF("wall", r.Wall),
-			shownF("cpu", r.CPU),
-			shownF("ai", r.AI),
-			shownF("test", r.Test),
-			cleanTSVCell(flags),
-		}, "\t"))
+	if !hasExisting {
+		existing = ""
 	}
-	chunk := strings.Join(lines, "\n")
-	if chunk != "" {
-		chunk += "\n"
-	}
-	if !hasExisting || existing == "" {
-		return measureBufferHeader + "\n" + chunk
-	}
-	if !strings.HasSuffix(existing, "\n") {
-		existing += "\n"
-	}
-	return existing + chunk
+	return spendutil.AppendTSV(existing, rows)
 }
 
 func costWriterName(top string) string {
@@ -834,12 +808,13 @@ func foldMeasureBuffer(lines []model.BufferLine, ids []string, branch, head stri
 		rows[id] = append(rows[id], r)
 	}
 	type grp struct {
-		n     int
-		wall  float64
-		cpu   float64
-		ms    int64
-		id    string
-		stage string
+		n       int
+		wall    float64
+		cpu     float64
+		ms      int64
+		id      string
+		stage   string
+		profile string
 	}
 	groups := make(map[string]*grp)
 	order := make([]string, 0)
@@ -850,10 +825,10 @@ func foldMeasureBuffer(lines []model.BufferLine, ids []string, branch, head stri
 		if l.Kind == "run" {
 			stage := stageOf(l)
 			id := dest(l)
-			key := id + "\t" + stage
+			key := id + "\t" + stage + "\t" + l.WorkProfile
 			g, ok := groups[key]
 			if !ok {
-				g = &grp{ms: l.MS, id: id, stage: stage}
+				g = &grp{ms: l.MS, id: id, stage: stage, profile: l.WorkProfile}
 				groups[key] = g
 				order = append(order, key)
 			}
@@ -873,17 +848,18 @@ func foldMeasureBuffer(lines []model.BufferLine, ids []string, branch, head stri
 				phase = "test"
 			}
 			addRow(dest(l), model.SpendRow{
-				When:       whenOf(l.MS),
-				Subject:    l.Subject,
-				How:        "measured",
-				Phase:      phase,
-				Tokens:     l.Tokens,
-				Model:      l.Model,
-				Wall:       l.Wall,
-				CPU:        l.CPU,
-				AI:         l.AI,
-				Test:       l.Test,
-				Unmeasured: canonicalSpendFlags(l.Unmeasured),
+				When:        whenOf(l.MS),
+				Subject:     l.Subject,
+				How:         "measured",
+				Phase:       phase,
+				Tokens:      l.Tokens,
+				Model:       l.Model,
+				Wall:        l.Wall,
+				CPU:         l.CPU,
+				AI:          l.AI,
+				Test:        l.Test,
+				Unmeasured:  canonicalSpendFlags(l.Unmeasured),
+				WorkProfile: l.WorkProfile,
 			})
 		}
 	}
@@ -898,13 +874,14 @@ func foldMeasureBuffer(lines []model.BufferLine, ids []string, branch, head stri
 		}
 		w, c := g.wall, g.cpu
 		addRow(g.id, model.SpendRow{
-			When:       whenOf(g.ms),
-			Subject:    subj,
-			How:        "measured",
-			Phase:      "other",
-			Wall:       &w,
-			CPU:        &c,
-			Unmeasured: "tokens,ai",
+			When:        whenOf(g.ms),
+			Subject:     subj,
+			How:         "measured",
+			Phase:       "other",
+			Wall:        &w,
+			CPU:         &c,
+			Unmeasured:  "tokens,ai",
+			WorkProfile: g.profile,
 		})
 	}
 	return rows, kept
@@ -1118,7 +1095,9 @@ func RecordAndCommit(ctx context.Context, env guardutil.Env, tracker *store.Trac
 	}
 	when := time.Now().UTC().Format("2006-01-02 15:04")
 	rows := CommitSpendRows(in.Message, when, phase, kept, in.Model, in.Reading, flags)
+	profile, _ := workprofile.RawFromEnv(e.Environ)
 	for i, share := range kept {
+		rows[i].WorkProfile = profile
 		extraRows[share.ID] = append(extraRows[share.ID], rows[i])
 	}
 	for id, carriedRows := range in.Carry {

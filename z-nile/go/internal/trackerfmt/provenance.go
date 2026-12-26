@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"znile/internal/workprofile"
 )
 
 // ProvenanceEvents lists every allowed event name in a provenance.md table.
@@ -121,7 +123,17 @@ func HasPostCodeApproval(provText, hash string) bool {
 		}
 		return IsLiveProvenanceActor(rows[i].Actor) &&
 			strings.HasPrefix(rows[i].Actor, "human:") &&
-			rows[i].Detail == want
+			hasPostCodeDetail(rows[i].Detail, want)
+	}
+	return false
+}
+
+func hasPostCodeDetail(detail, want string) bool {
+	if detail == want {
+		return true
+	}
+	if prof, ok := strings.CutPrefix(detail, want+"; profile="); ok {
+		return workprofile.ValidName(prof)
 	}
 	return false
 }

@@ -37,6 +37,7 @@ approve
 - Under `./zn dispatch`, in every mode, write your review to `$ZN_DISPATCH_DIR/review.md` (your own state folder) and nothing else: the dispatcher numbers it with the mode's file name and moves it into the mode's folder, and a step that wrote no review fails. The names above and in Visible record are the interactive path's, where you write the file yourself.
 - Focused mode: the reviewer returns the markdown and the lead writes `focused-review-NNN.md` (folder: zz-rules skill, Items).
 - History (c0458): a per-layer `review-NNN.md` and a `stream-review-<issue>-NNN.md` in an older raft's folder are read (the board, `./zn metrics`, `./zn lessons`) and never written; no walk, `done` or round reads them.
+- When `ZN_WORK_PROFILE` is set, write `Profile: <name>` on line 3 after the heading and blank line (omit it when unset).
 
 ```markdown
 # Review NNN: <R0010 | f0010> (<design | final> mode)

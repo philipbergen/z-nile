@@ -20,6 +20,7 @@ import (
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 const (
@@ -352,10 +353,15 @@ func (l *lander) approvedDrift(base string, reworks *reworkReader) error {
 	return nil
 }
 
-// gate runs the static stages, or what PICKMAN_LAND_GATE names in their place.
+// gate runs the static stages, active work profile's gate.land, or what PICKMAN_LAND_GATE names when ZN_WORK_PROFILE is unset.
 func (l *lander) gate() (overridden bool, err error) {
 	gate, note := staticGate, ""
-	if own := cli.EnvLookup(l.env.Environ, "PICKMAN_LAND_GATE"); strings.TrimSpace(own) != "" {
+	inFenceSpec := cli.EnvLookup(l.env.Environ, "PICKMAN_FENCE_SPECS") == "1" && cli.EnvLookup(l.env.Environ, "PICKMAN_DONE_GATE") != "1"
+	if prof, perr := workprofile.FromEnv(l.ctx, l.env.RepoRoot, l.env.Environ); perr != nil {
+		return overridden, stateutil.CLIFail(perr.Error())
+	} else if !inFenceSpec && prof != nil {
+		gate = "z-nile/check.sh --" + prof.Gate.Land
+	} else if own := cli.EnvLookup(l.env.Environ, "PICKMAN_LAND_GATE"); strings.TrimSpace(own) != "" {
 		gate, note, overridden = own, " (gate overridden: PICKMAN_LAND_GATE)", true
 	}
 	if _, err := fmt.Fprintf(l.env.Stdout, "gate: %s%s\n", gate, note); err != nil {

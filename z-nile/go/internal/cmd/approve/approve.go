@@ -22,6 +22,7 @@ import (
 	"znile/internal/publish"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
+	"znile/internal/workprofile"
 )
 
 const (
@@ -82,10 +83,25 @@ func ApprovedPublishProblem(oldProv string, hasOldProv bool, newProv, id, oldApp
 	if actor := stateutil.ProvenanceHuman(newest.Who); row.Actor != actor || !stateutil.IsLiveActor(row.Actor) {
 		return fmt.Errorf("the approved row's actor (%s) does not match %s in approval.md", row.Actor, actor)
 	}
-	if detail := approvedDetail(newest.Hash); row.Detail != detail {
+	if detail := approvedDetail(newest.Hash); !approvedDetailMatches(row.Detail, detail) {
 		return fmt.Errorf("the approved row's detail (%s) does not match %s in approval.md", row.Detail, detail)
 	}
 	return nil
+}
+
+func approvedDetailMatches(got, want string) bool {
+	if got == want {
+		return true
+	}
+	if prof, ok := strings.CutPrefix(got, want+"; profile="); ok {
+		return workprofile.ValidName(prof)
+	}
+	return false
+}
+
+func stampProfile(env []string, detail string) string {
+	profile, _ := workprofile.RawFromEnv(env)
+	return workprofile.StampProvenanceDetail(detail, profile)
 }
 
 func sameApproval(a, b query.ApprovalRow) bool {
@@ -713,6 +729,7 @@ func (w *work) record() error {
 			detail = approvedDetailFor(hash, true)
 		}
 	}
+	detail = stampProfile(w.env.Environ, detail)
 	record, err := stateutil.RecordProvenance(was, prov != nil, w.id, "approved", stateutil.ProvenanceHuman(who), detail, minute)
 	if err != nil {
 		return stateutil.CLIFailf("%s: %s", w.id, err)
@@ -860,7 +877,7 @@ func (w *work) approvedRow(newest query.ApprovalRow) (*stateutil.ProvenanceRow, 
 	}
 	actor, detail := stateutil.ProvenanceHuman(newest.Who), approvedDetail(newest.Hash)
 	for _, r := range slices.Backward(rows) {
-		if r.Event == "approved" && r.Actor == actor && r.Detail == detail {
+		if r.Event == "approved" && r.Actor == actor && approvedDetailMatches(r.Detail, detail) {
 			return &r, nil
 		}
 	}

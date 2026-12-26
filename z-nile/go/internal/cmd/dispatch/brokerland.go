@@ -10,6 +10,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/plumbing"
 	"znile/internal/publish"
+	"znile/internal/workprofile"
 )
 
 // landTries is how often brokerLand re-merges a staged landing onto a main that moved under its push.
@@ -150,6 +151,13 @@ func (d *dispatcher) autoMergeAt(sha, id string) []string {
 				}
 			}
 		}
+	}
+	prof, perr := workprofile.FromEnv(d.ctx, d.main, d.env.Environ)
+	if perr != nil {
+		return nil
+	}
+	if prof != nil {
+		return prof.AutoMergeGates()
 	}
 	layers, err := guardutil.WalkLayersAt(dir, read, nil)
 	if err != nil {

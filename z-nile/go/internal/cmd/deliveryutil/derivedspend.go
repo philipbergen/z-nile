@@ -185,6 +185,7 @@ func UnionSpendTSV(ours, theirs string) (string, bool) {
 	if ours == "" && theirs == "" {
 		return "", false
 	}
+	needProfile := false
 	seen := make(map[string]bool)
 	rows := make([]string, 0)
 	addRows := func(text string) {
@@ -195,21 +196,38 @@ func UnionSpendTSV(ours, theirs string) (string, bool) {
 			}
 			if first {
 				first = false
+				if line == spendutil.ProfileBufferHeader {
+					needProfile = true
+				}
 				continue
 			}
-			if !seen[line] {
-				seen[line] = true
-				rows = append(rows, line)
+			parts := strings.Split(line, "\t")
+			key := line
+			if len(parts) == 13 && parts[12] == "" {
+				key = strings.Join(parts[:12], "\t")
+			} else if len(parts) >= 13 && parts[12] != "" {
+				needProfile = true
+			}
+			if !seen[key] {
+				seen[key] = true
+				rows = append(rows, key)
 			}
 		}
 	}
 	addRows(ours)
 	addRows(theirs)
 	var b strings.Builder
-	b.WriteString(spendutil.BufferHeader)
+	if needProfile {
+		b.WriteString(spendutil.ProfileBufferHeader)
+	} else {
+		b.WriteString(spendutil.BufferHeader)
+	}
 	b.WriteByte('\n')
 	for _, row := range rows {
 		b.WriteString(row)
+		if needProfile && len(strings.Split(row, "\t")) == 12 {
+			b.WriteByte('\t')
+		}
 		b.WriteByte('\n')
 	}
 	return b.String(), true

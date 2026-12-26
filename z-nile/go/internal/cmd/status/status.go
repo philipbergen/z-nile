@@ -28,6 +28,7 @@ import (
 	"znile/internal/store"
 	"znile/internal/termstyle"
 	"znile/internal/trackerfmt"
+	"znile/internal/workprofile"
 )
 
 var statusDocPathRe = regexp.MustCompile(`/([fdcR]\d{4})/([^/]+)$`)
@@ -677,8 +678,14 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 							return nil, fmt.Errorf(`%s: idea rework W%d has not been re-captured yet. Run zn idea %s --text "..." and zn land -m "tracker: new %s <title>" first.`, t, maxIdea, t, t)
 						}
 						ideaRev, hasIdeaRev, _ := readOrigin(tDir + "/idea-review-001.md")
-						if ideaWhy := stateutil.IdeaDesignRefusal(tt, ideaRev, hasIdeaRev, t); ideaWhy != "" {
-							return nil, fmt.Errorf("%s", ideaWhy)
+						prof, perr := workprofile.FromEnv(ctx, e.RepoRoot, e.Environ)
+						if perr != nil {
+							return nil, perr
+						}
+						if prof == nil || prof.ReviewRounds != 0 {
+							if ideaWhy := stateutil.IdeaDesignRefusal(tt, ideaRev, hasIdeaRev, t); ideaWhy != "" {
+								return nil, fmt.Errorf("%s", ideaWhy)
+							}
 						}
 					}
 					localGuessPath := localItem.Dir + "/" + query.GuessesFile
@@ -719,8 +726,14 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 					revPath := tp[:len(tp)-len(suffix)] + "/idea-review-001.md"
 					ideaRev, hasIdeaRev, _ = readOrigin(revPath)
 				}
-				if why := stateutil.IdeaDesignRefusal(tt, ideaRev, hasIdeaRev, t); why != "" {
-					return nil, fmt.Errorf("%s", why)
+				prof, perr := workprofile.FromEnv(ctx, e.RepoRoot, e.Environ)
+				if perr != nil {
+					return nil, perr
+				}
+				if prof == nil || prof.ReviewRounds != 0 {
+					if why := stateutil.IdeaDesignRefusal(tt, ideaRev, hasIdeaRev, t); why != "" {
+						return nil, fmt.Errorf("%s", why)
+					}
 				}
 			}
 
@@ -812,13 +825,19 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 			if ferr != nil {
 				return nil, ferr
 			}
-			if !stateutil.ReviewCovers(folderFiles, gmap) {
-				ids := make([]string, 0, len(gmap))
-				for mid := range gmap {
-					ids = append(ids, mid)
+			prof, perr := workprofile.FromEnv(ctx, e.RepoRoot, e.Environ)
+			if perr != nil {
+				return nil, perr
+			}
+			if prof == nil || prof.ReviewRounds != 0 {
+				if !stateutil.ReviewCovers(folderFiles, gmap) {
+					ids := make([]string, 0, len(gmap))
+					for mid := range gmap {
+						ids = append(ids, mid)
+					}
+					sort.Strings(ids)
+					return nil, fmt.Errorf("%s's coherence review predates its record (%s): run a new raft-mode round (zz-review); never edit a review that is already written", id, strings.Join(ids, ", "))
 				}
-				sort.Strings(ids)
-				return nil, fmt.Errorf("%s's coherence review predates its record (%s): run a new raft-mode round (zz-review); never edit a review that is already written", id, strings.Join(ids, ", "))
 			}
 			var reviews []string
 			for name, content := range folderFiles {

@@ -15,6 +15,9 @@ const RemoteRefPrefix = "refs/zn/remote/"
 // SpendHeader is the canonical 12-column header line for spend channel TSV blobs.
 const SpendHeader = "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured"
 
+// ProfileSpendHeader is the 13-column header line used when any row carries work_profile.
+const ProfileSpendHeader = SpendHeader + "\twork_profile"
+
 // BudgetHeader is the canonical 10-column header line for budget channel TSV blobs.
 const BudgetHeader = "when\ttributary\tperiod\trun_id\titem_id\tphase\tmodel\tcost_usd\ttokens\toutcome"
 

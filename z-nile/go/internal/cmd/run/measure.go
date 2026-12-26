@@ -11,17 +11,18 @@ import (
 	"syscall"
 )
 
-// BufferRow holds the fields of one 14-column record appended to .cache/measure.tsv.
+// BufferRow holds the fields of one record appended to .cache/measure.tsv (14 cols unset, 15 cols with work_profile).
 type BufferRow struct {
-	MS      int64
-	Kind    string
-	Phase   string
-	Subject string
-	WallSec float64
-	CPUSec  float64
-	ID      string
-	Branch  string
-	Head    string
+	MS          int64
+	Kind        string
+	Phase       string
+	Subject     string
+	WallSec     float64
+	CPUSec      float64
+	ID          string
+	Branch      string
+	Head        string
+	WorkProfile string
 }
 
 func sanitizeField(s string) string {
@@ -35,7 +36,7 @@ func sanitizeField(s string) string {
 	}, s)
 }
 
-// FormatBufferRow formats a BufferRow as a 14-column tab-separated line matching measure.pl.
+// FormatBufferRow formats a BufferRow as a 14-column TSV line (15 columns when WorkProfile is non-empty).
 func FormatBufferRow(r BufferRow) string {
 	wall := r.WallSec
 	if wall < 0 {
@@ -68,6 +69,9 @@ func FormatBufferRow(r BufferRow) string {
 		sanitizeField(r.ID),
 		sanitizeField(branch),
 		sanitizeField(r.Head),
+	}
+	if r.WorkProfile != "" {
+		cols = append(cols, sanitizeField(r.WorkProfile))
 	}
 	return strings.Join(cols, "\t")
 }

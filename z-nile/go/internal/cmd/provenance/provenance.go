@@ -13,6 +13,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 const usageLine = "usage: provenance record <id> unblocked|confirmed|ranked [--actor <actor>] [--detail <k=v>]"
@@ -65,6 +66,9 @@ func recordRow(ctx context.Context, e guardutil.Env, pos []string, opts map[stri
 	detail := ""
 	if vals := opts["--detail"]; len(vals) > 0 {
 		detail = vals[0]
+	}
+	if prof, _ := workprofile.RawFromEnv(e.Environ); prof != "" {
+		detail = workprofile.StampProvenanceDetail(detail, prof)
 	}
 	when := stateutil.NowProvenanceUTC()
 	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {

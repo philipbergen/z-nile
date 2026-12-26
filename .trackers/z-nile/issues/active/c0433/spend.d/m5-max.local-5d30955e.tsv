@@ -1,0 +1,33 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 04:15	5 runs	0	0	other			11.723	12.724			tokens,ai
+2026-12-26 04:16	c0433: implement work profile from env (WIP: AC4/AC5 fixture bugs)	2147	456	build							tokens,wall,cpu,ai
+2026-12-26 04:30	static	0	0	test			124.884	32.054		124.884	tokens,ai
+2026-12-26 04:33	static	0	0	test			140.455	11.722		140.455	tokens,ai
+2026-12-26 04:37	static	0	0	test			155.879	13.712		155.879	tokens,ai
+2026-12-26 04:38	1 spec	0	0	test			5.132	3.724		5.132	tokens,ai
+2026-12-26 04:33	1 run	0	0	other			141.014	12.130			tokens,ai
+2026-12-26 04:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 04:42	affected	0	0	test			191.286	23.222		191.286	tokens,ai
+2026-12-26 04:43	affected	0	0	test			3.769	5.156		3.769	tokens,ai
+2026-12-26 04:50	review-001	0	0	code-review	474961	gemini-4-neon-high	496.647	492.693	496.647		
+2026-12-26 04:50	c0433: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 05:05	c0433: fix review-001 F1-F8 and add unit tests	634	118	code-review							tokens,wall,cpu,ai
+2026-12-26 05:06	c0433: harvest review-001 and update verification log	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 05:09	static	0	0	test			131.614	21.779		131.614	tokens,ai
+2026-12-26 05:09	c0433: annotate serial TestRawFromEnv for modtest	1	0	code-review							tokens,wall,cpu,ai
+2026-12-26 05:14	static	0	0	test			153.749	10.756		153.749	tokens,ai
+2026-12-26 05:20	static	0	0	test			290.103	14.016		290.103	tokens,ai
+2026-12-26 05:23	static	0	0	test			171.448	15.785		171.448	tokens,ai
+2026-12-26 05:32	static	0	0	test			520.560	10.938		520.560	tokens,ai
+2026-12-26 05:42	static	0	0	test			464.033	11.347		464.033	tokens,ai
+2026-12-26 05:42	1 spec	0	0	test			3.672	2.652		3.672	tokens,ai
+2026-12-26 05:42	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 05:42	c0433: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 05:43	R0503: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 05:47	affected	0	0	test			180.666	11.180		180.666	tokens,ai
+2026-12-26 05:51	affected	0	0	test			192.872	10.669		192.872	tokens,ai
+2026-12-26 05:53	R0503: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 05:55	c0433: fix final-review-001 F1-F5, add unit tests, and harvest	186	44	code-review							tokens,wall,cpu,ai
+2026-12-26 05:58	static	0	0	test			143.592	17.518		143.592	tokens,ai
+2026-12-26 05:58	1 spec	0	0	test			3.374	2.423		3.374	tokens,ai
+2026-12-26 05:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

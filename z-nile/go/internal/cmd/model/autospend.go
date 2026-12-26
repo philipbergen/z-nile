@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 // SpendRow aliases spendutil.Row as the single canonical spend row type.
@@ -285,14 +286,16 @@ func (a *autoSpendRunner) writeBuffer(top string, lines []BufferLine) error {
 func (a *autoSpendRunner) makeMark(top, id string) BufferLine {
 	branch, head := spendutil.BranchOf(a.ctx, top, a.env)
 	totals := spendutil.KimiTotals(a.dir, a.env)
+	profile, _ := workprofile.RawFromEnv(a.env)
 	return BufferLine{
-		MS:      time.Now().UnixMilli(),
-		Kind:    "mark",
-		Phase:   "mark",
-		Subject: renderTotalsSubject(totals),
-		ID:      id,
-		Branch:  branch,
-		Head:    head,
+		MS:          time.Now().UnixMilli(),
+		Kind:        "mark",
+		Phase:       "mark",
+		Subject:     renderTotalsSubject(totals),
+		ID:          id,
+		Branch:      branch,
+		Head:        head,
+		WorkProfile: profile,
 	}
 }
 
@@ -474,18 +477,20 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 		if tok != nil {
 			subj = strconv.FormatInt(*tok, 10)
 		}
+		profile, _ := workprofile.RawFromEnv(a.env)
 		piece := BufferLine{
-			MS:         time.Now().UnixMilli(),
-			Kind:       "piece",
-			Phase:      "prep",
-			Subject:    subj,
-			AI:         ai,
-			Tokens:     tok,
-			Model:      modelName,
-			Unmeasured: unmeasured,
-			ID:         id,
-			Branch:     branch,
-			Head:       head,
+			MS:          time.Now().UnixMilli(),
+			Kind:        "piece",
+			Phase:       "prep",
+			Subject:     subj,
+			AI:          ai,
+			Tokens:      tok,
+			Model:       modelName,
+			Unmeasured:  unmeasured,
+			ID:          id,
+			Branch:      branch,
+			Head:        head,
+			WorkProfile: profile,
 		}
 		updated := autospendReplaceMark(lines, id, a.makeMark(top, id))
 		updated = append(updated, piece)
@@ -544,14 +549,16 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 				when := time.Now().UTC().Format("2006-01-02 15:04")
 				if a.envMap["ZN_DISPATCH"] != "" {
 					homes := map[string]string{id: item.Dir}
+					profile, _ := workprofile.RawFromEnv(a.env)
 					extra := map[string][]SpendRow{id: {{
-						When:       when,
-						Subject:    "prep lines; measure in dispatch row",
-						Added:      added,
-						Removed:    removed,
-						How:        "measured",
-						Phase:      "prep",
-						Unmeasured: "tokens,wall,cpu,ai",
+						When:        when,
+						Subject:     "prep lines; measure in dispatch row",
+						Added:       added,
+						Removed:     removed,
+						How:         "measured",
+						Phase:       "prep",
+						Unmeasured:  "tokens,wall,cpu,ai",
+						WorkProfile: profile,
 					}}}
 					if werr := a.writeRows(top, homes, extra); werr != nil {
 						a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", werr.Error()))
@@ -612,17 +619,19 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 						mName = pieceModel
 					}
 					homes := map[string]string{id: item.Dir}
+					profile, _ := workprofile.RawFromEnv(a.env)
 					extra := map[string][]SpendRow{id: {{
-						When:       when,
-						Subject:    subj,
-						Added:      added,
-						Removed:    removed,
-						How:        "measured",
-						Phase:      "prep",
-						Tokens:     totalTok,
-						Model:      mName,
-						AI:         totalAI,
-						Unmeasured: spendutil.BufferFlags(strings.Join(flags, ",")),
+						When:        when,
+						Subject:     subj,
+						Added:       added,
+						Removed:     removed,
+						How:         "measured",
+						Phase:       "prep",
+						Tokens:      totalTok,
+						Model:       mName,
+						AI:          totalAI,
+						Unmeasured:  spendutil.BufferFlags(strings.Join(flags, ",")),
+						WorkProfile: profile,
 					}}}
 					if werr := a.writeRows(top, homes, extra); werr != nil {
 						a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", werr.Error()))
@@ -728,15 +737,17 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 					flags = "tokens,ai"
 				}
 			}
+			profile, _ := workprofile.RawFromEnv(a.env)
 			extra[mid] = []SpendRow{{
-				When:       when,
-				Subject:    rSubj,
-				How:        "measured",
-				Phase:      "design-review",
-				Tokens:     rTok,
-				Model:      modelName,
-				AI:         rAI,
-				Unmeasured: flags,
+				When:        when,
+				Subject:     rSubj,
+				How:         "measured",
+				Phase:       "design-review",
+				Tokens:      rTok,
+				Model:       modelName,
+				AI:          rAI,
+				Unmeasured:  flags,
+				WorkProfile: profile,
 			}}
 		}
 		if len(homes) > 0 {
@@ -747,15 +758,17 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 		}
 	} else {
 		homes := map[string]string{id: item.Dir}
+		profile, _ := workprofile.RawFromEnv(a.env)
 		extra := map[string][]SpendRow{id: {{
-			When:       when,
-			Subject:    subj,
-			How:        "measured",
-			Phase:      "design-review",
-			Tokens:     tok,
-			Model:      modelName,
-			AI:         ai,
-			Unmeasured: unmeasured,
+			When:        when,
+			Subject:     subj,
+			How:         "measured",
+			Phase:       "design-review",
+			Tokens:      tok,
+			Model:       modelName,
+			AI:          ai,
+			Unmeasured:  unmeasured,
+			WorkProfile: profile,
 		}}}
 		if err := a.writeRows(top, homes, extra); err != nil {
 			a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", err.Error()))
@@ -799,7 +812,8 @@ func CaptureRow(ctx context.Context, env guardutil.Env, id string) (*SpendRow, e
 		return nil, err
 	}
 	lines, _ := a.readBuffer(a.topDir())
-	row := SpendRow{When: time.Now().UTC().Format("2006-01-02 15:04"), Subject: "capture", How: "measured", Phase: "capture"}
+	profile, _ := workprofile.RawFromEnv(a.env)
+	row := SpendRow{When: time.Now().UTC().Format("2006-01-02 15:04"), Subject: "capture", How: "measured", Phase: "capture", WorkProfile: profile}
 	note := ""
 	row.Tokens, row.AI, row.Model, note, row.Unmeasured = a.readSpanFromMark(lines, id)
 	if note != "" {

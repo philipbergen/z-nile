@@ -15,6 +15,7 @@ import (
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gitx"
+	"znile/internal/workprofile"
 )
 
 func optStr(opts map[string][]string, name string) string {
@@ -119,21 +120,23 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 	if subject == "" {
 		subject = "measured"
 	}
+	profile, _ := workprofile.RawFromEnv(e.Environ)
 	line := spendutil.BufferLine{
-		MS:         0,
-		Kind:       kind,
-		Phase:      phase,
-		Subject:    subject,
-		Wall:       wall,
-		CPU:        cpu,
-		AI:         optFloat(opts, "--ai"),
-		Test:       testSec,
-		Tokens:     optInt64(opts, "--tokens"),
-		Model:      optStr(opts, "--model"),
-		Unmeasured: strings.Join(missing, ","),
-		ID:         optStr(opts, "--id"),
-		Branch:     branch,
-		Head:       head,
+		MS:          0,
+		Kind:        kind,
+		Phase:       phase,
+		Subject:     subject,
+		Wall:        wall,
+		CPU:         cpu,
+		AI:          optFloat(opts, "--ai"),
+		Test:        testSec,
+		Tokens:      optInt64(opts, "--tokens"),
+		Model:       optStr(opts, "--model"),
+		Unmeasured:  strings.Join(missing, ","),
+		ID:          optStr(opts, "--id"),
+		Branch:      branch,
+		Head:        head,
+		WorkProfile: profile,
 	}
 	if err := spendutil.AppendBufferLine(root, line); err != nil {
 		return stateutil.CLIFail("record: could not append the measurement")
