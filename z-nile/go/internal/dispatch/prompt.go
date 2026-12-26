@@ -159,16 +159,16 @@ func where(in PromptInput) string {
 	if in.Step == review {
 		return fmt.Sprintf("Run `zn` in `%s`: it is your working directory, the main checkout, which you read and never edit. The item you review is in its stage, `%s` (`$ZN_STAGE_DIR`); write only your review, where this prompt says.", in.Worktree, in.StageDir)
 	}
-	land := "`zn land --prep " + in.ID + "`"
+	land := "`zn publish --prep " + in.ID + "`"
 	switch {
 	case in.Step == "z-ticket":
-		land = "`zn land --capture <id>`"
+		land = "`zn publish --capture <id>`"
 	case in.Step == "z-raft" || strings.HasPrefix(in.ID, "R"):
-		land = "`zn land --raft <R-id>`"
+		land = "`zn publish --raft <R-id>`"
 	}
 	stage := "the stage its command opens under `.cache/plumbing/<id>/` (`zn idea <id>` or `zn stage <id>` for an issue, `zn new raft` prints a raft's)"
 	if in.StageDir != "" {
 		stage = fmt.Sprintf("its stage, `%s` (`$ZN_STAGE_DIR`)", in.StageDir)
 	}
-	return fmt.Sprintf("Run `zn` in `%s`: it is your working directory, the main checkout, which you read and never edit. The item's files are in %s, the only folder you write; land it with %s, which goes through the run's broker.", in.Worktree, stage, land)
+	return fmt.Sprintf("Run `zn` in `%s`: it is your working directory, the main checkout, which you read and never edit. The item's files are in %s, the only folder you write; publish it with %s, which goes through the run's broker.", in.Worktree, stage, land)
 }

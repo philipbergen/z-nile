@@ -732,7 +732,7 @@
     const workCmd = name => (typeof name === "string" && NAME_RE.test(name) && name.indexOf("--") < 0 ? "./zn work " + name : null);
     const reviewCmd = () => "./zn approve --queue";
     const COUNTS = [["done", "done", "bar-done"], ["flight", "in flight", "bar-flight"], ["approval", "waiting for your approval", "bar-approval"], ["owner", "waiting on you for something else", "bar-owner"], ["open", "not started", "bar-open"]];
-    const WHEN = "The facts are made again whenever the board is rebuilt (./zn sync, which every landing runs, or ./zn board).";
+    const WHEN = "The facts are made again whenever the board is rebuilt (./zn sync, which every merge or landing runs, or ./zn board).";
     function themeAge(f, a) {
       return '<p class="muted th-age">facts made ' + pt(num(f.at)) + " (" + fmtDur((a.now == null ? env.now() : a.now) - num(f.at) * 1000) + " ago)" + (f.commit ? ", read at commit " + monoV(f.commit) : ", commit unknown") + ". " + tx(WHEN) + "</p>";
     }
@@ -782,7 +782,7 @@
       const f = r.facts, themes = f.themes || [];
       if (!themes.length) return head + err + '<div class="lv-empty"><h2>No themes are defined.</h2><p class="muted">A project lists its themes in tributaries.toml. ' + tx(WHEN) + "</p></div>";
       const approvals = f.approvalsAt != null
-        ? "Approval counts come from the approval facts, read " + pt(num(f.approvalsAt)) + (f.approvalsScope ? " for " + f.approvalsScope + " only, so the counts of every other unit include units whose approval state is unknown" : "") + ". Every board refresh (./zn sync, every landing, ./zn board) or ./zn approve --queue remakes them."
+        ? "Approval counts come from the approval facts, read " + pt(num(f.approvalsAt)) + (f.approvalsScope ? " for " + f.approvalsScope + " only, so the counts of every other unit include units whose approval state is unknown" : "") + ". Every board refresh (./zn sync, every merge or landing, ./zn board) or ./zn approve --queue remakes them."
         : "Approval counts are not known: no approval queue has been read yet. Run ./zn approve --queue. Until then, units that wait for your approval are counted as in flight or not started.";
       return head + err + droppedLine(Z(f.dropped)) + themeAge(f, a) + '<p class="muted th-age">' + tx(approvals) + '</p><ul class="th-list">' + themes.map(th => themeRow(th, f, themes.some(o => o.project !== themes[0].project), a)).join("") + "</ul>";
     }
@@ -1180,14 +1180,14 @@
       const themeLine = a.theme ? '<p class="lv-err" role="status"><strong>showing theme: ' + tx(a.theme) + '</strong>. <button class="btn sm" data-theme-go="" data-k="th-all">Show every theme</button></p>' : "";
       const ok = r && r.state === "ok";
       const scope = ok && r.facts.scope ? String(r.facts.scope) : "";
-      const sub = ok ? "approval facts read " + pt(num(r.facts.at)) + (r.facts.run ? ", run " + r.facts.run : "") + ". Every board refresh (./zn sync, every landing, ./zn board) or ./zn approve --queue remakes them." : "";
+      const sub = ok ? "approval facts read " + pt(num(r.facts.at)) + (r.facts.run ? ", run " + r.facts.run : "") + ". Every board refresh (./zn sync, every merge or landing, ./zn board) or ./zn approve --queue remakes them." : "";
       const thf = a.themes && a.themes.state === "ok" && isObj(a.themes.facts) ? a.themes.facts : null;
       const ages = (sub ? '<p class="muted ap-read">' + tx(sub) + "</p>" : "") + (thf ? themeAge(thf, { now: m.now }) : "");
       const apNote = !r ? "" : r.state !== "ok" ? '<div class="lv-empty"><h2>' + (r.state === "absent" ? "No approval facts yet." : "The approval facts cannot be read.") + '</h2><p class="muted">' + tx(r.why || "") + "</p><p>Ask for them in a terminal: <code>./zn approve --queue</code></p></div>" : "";
       const scopeLine = scope ? '<p class="lv-err" role="status"><strong>showing: ' + tx(scope) + ' only</strong>. This queue was made for that scope; run ./zn approve --queue for everything.</p>' : "";
       const unknown = !m.known && m.sections.length ? '<p class="lv-err" role="status">What each ticket unblocks, the lines between them, the risk and the time waited are not known until the units index has loaded.</p>' : "";
       const thNote = a.themes && a.themes.state !== "ok" ? '<p class="lv-err" role="status">What is on its way is not known: ' + tx(a.themes.why || "no theme facts") + ". Write the theme facts in a terminal: <code>./zn board</code></p>" : "";
-      if (!m.sections.length) return head + err + themeLine + apNote + scopeLine + thNote + '<div class="lv-empty"><h2>' + (a.theme ? "Nothing waits and nothing is on its way in theme " + tx(a.theme) + "." : "Nothing waits for your approval, and nothing is on its way.") + '</h2><p class="muted">When a ticket newly waits, every board refresh (<code>./zn sync</code>, every landing, <code>./zn board</code>) or <code>./zn approve --queue</code> remakes the facts and it appears here. ' + tx(sub) + "</p></div>" + ages;
+      if (!m.sections.length) return head + err + themeLine + apNote + scopeLine + thNote + '<div class="lv-empty"><h2>' + (a.theme ? "Nothing waits and nothing is on its way in theme " + tx(a.theme) + "." : "Nothing waits for your approval, and nothing is on its way.") + '</h2><p class="muted">When a ticket newly waits, every board refresh (<code>./zn sync</code>, every merge or landing, <code>./zn board</code>) or <code>./zn approve --queue</code> remakes the facts and it appears here. ' + tx(sub) + "</p></div>" + ages;
       const quiet = m.quiet.length ? '<p class="ap-note" data-quiet="1">Nothing waits and nothing is on its way in: ' + m.quiet.map(tx).join(", ") + ".</p>" : "";
       return head + err + themeLine + apNote + scopeLine + thNote + unknown + ages + '<div class="ap-list">' + m.sections.map((s, i) => sectionHtml(s, m, i)).join("") + "</div>" + quiet;
     }
@@ -1204,9 +1204,9 @@
       const list = flat(scoped(r.facts, a.theme, a.project));
       const scope = r.facts.scope ? String(r.facts.scope) : "";
       const themeLine = a.theme ? '<p class="lv-err" role="status"><strong>showing theme: ' + tx(a.theme) + '</strong>. <button class="btn sm" data-theme-go="" data-k="th-all">Show every theme</button></p>' : "";
-      const sub = "facts read " + pt(num(r.facts.at)) + (r.facts.run ? ", run " + r.facts.run : "") + ". Every board refresh (./zn sync, every landing, ./zn board) or ./zn approve --queue remakes them.";
+      const sub = "facts read " + pt(num(r.facts.at)) + (r.facts.run ? ", run " + r.facts.run : "") + ". Every board refresh (./zn sync, every merge or landing, ./zn board) or ./zn approve --queue remakes them.";
       if (!list.length && a.theme && scope) return head + err + themeLine + coming + '<div class="lv-empty"><h2>These approval facts do not cover theme ' + tx(a.theme) + '.</h2><p class="muted">They were made for ' + tx(scope) + ' only, so they say nothing about this theme. Refresh them for everything: <code>./zn approve --queue</code>. ' + tx(sub) + "</p></div>";
-      if (!list.length) return head + err + themeLine + coming + '<div class="lv-empty"><h2>' + (a.theme ? "Nothing waits in theme " + tx(a.theme) + "." : scope ? "Nothing waits in " + tx(scope) + "." : "Nothing waits for your approval.") + '</h2><p class="muted">' + (scope ? "This was a scoped queue; run ./zn approve --queue for everything. " : "") + 'When a ticket newly waits, every board refresh (<code>./zn sync</code>, every landing, <code>./zn board</code>) or <code>./zn approve --queue</code> remakes them and it appears here. ' + tx(sub) + "</p></div>";
+      if (!list.length) return head + err + themeLine + coming + '<div class="lv-empty"><h2>' + (a.theme ? "Nothing waits in theme " + tx(a.theme) + "." : scope ? "Nothing waits in " + tx(scope) + "." : "Nothing waits for your approval.") + '</h2><p class="muted">' + (scope ? "This was a scoped queue; run ./zn approve --queue for everything. " : "") + 'When a ticket newly waits, every board refresh (<code>./zn sync</code>, every merge or landing, <code>./zn board</code>) or <code>./zn approve --queue</code> remakes them and it appears here. ' + tx(sub) + "</p></div>";
       const idx = Math.max(0, Math.min(list.length - 1, a.idx | 0)), x = list[idx];
       let outline = "", cur = null, curRaft = null;
       list.forEach((y, i) => {

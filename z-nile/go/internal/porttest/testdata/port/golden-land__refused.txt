@@ -2,24 +2,29 @@ $ zn land
 exit 1
 --- stdout
 --- stderr
-land is for capture worktrees (capture-<slug>)
+note: './zn land' is now './zn publish' (alias kept for compatibility)
+publish is for capture worktrees (capture-<slug>)
 $ zn land  (in .worktree/job)
 exit 1
 --- stdout
 --- stderr
-land is for capture worktrees (capture-<slug>)
+note: './zn land' is now './zn publish' (alias kept for compatibility)
+publish is for capture worktrees (capture-<slug>)
 $ zn land  (in .worktree/capture-x)
 exit 1
 --- stdout
 --- stderr
-nothing to land: this branch has no change against origin/main
+note: './zn land' is now './zn publish' (alias kept for compatibility)
+nothing to publish: this branch has no change against origin/main
 $ zn land  (in .worktree/capture-x)
 exit 1
 --- stdout
 --- stderr
+note: './zn land' is now './zn publish' (alias kept for compatibility)
 the tree is not clean: commit everything first
 $ zn land extra --bogus  (in .worktree/capture-x)
 exit 1
 --- stdout
 --- stderr
+note: './zn land' is now './zn publish' (alias kept for compatibility)
 the tree is not clean: commit everything first

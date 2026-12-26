@@ -40,7 +40,7 @@ func (c *command) stagedOnly(id string, r *reader, main *Copy) string {
 	if err != nil || doc == nil || cli.LenientFront(*doc)["design"] != "ready" {
 		return ""
 	}
-	return fmt.Sprintf("%s is prepared in its stage but not landed: run zn land --prep %s first", id, id)
+	return fmt.Sprintf("%s is prepared in its stage but not merged: run ./zn publish --prep %s first", id, id)
 }
 
 // refFiles reads issue id's folder, texts, and promoted specs as commit rev holds them.

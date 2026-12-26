@@ -928,7 +928,7 @@ func ReadyIdeaUnrecaptured(ctx context.Context, dir string, env []string, id, do
 	}
 	recaptured, _, _ := stateutil.IdeaRecaptured(ctx, dir, env, id, entries, front["design"] == "ready", hash, hasHash, head)
 	if !recaptured {
-		return fmt.Sprintf(`%s: idea rework W%d has not been re-captured on origin/main: run zn idea %s --text "<owner note>" and zn land -m "tracker: new %s <title>" first`, id, maxIdeaN, id, id)
+		return fmt.Sprintf(`%s: idea rework W%d has not been re-captured on origin/main: run zn idea %s --text "<owner note>" and ./zn publish -m "tracker: new %s <title>" first`, id, maxIdeaN, id, id)
 	}
 	revText, hasRev := files["idea-review-001.md"]
 	return ReadyPostPrepIdeaProblem(id, doc, revText, hasRev)

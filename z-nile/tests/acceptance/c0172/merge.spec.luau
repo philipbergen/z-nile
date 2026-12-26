@@ -64,7 +64,8 @@ return t.spec("c0172 local merge", function(it)
 
 	it("the gate's own comment does not say CI runs it", function()
 		local text = read("z-nile/check.sh")
-		t.expect(has(text, "(`./zn done`, `./zn land`)")).toBe(true)
+		-- c0372 override: ./zn land renamed to ./zn publish
+		t.expect(has(text, "(`./zn done`, `./zn publish`)")).toBe(true)
 		t.expect(has(text, "CI")).toBe(false)
 	end)
 

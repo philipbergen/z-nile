@@ -28,9 +28,10 @@ return t.spec("c0239 gate by step wording", function(it)
 			f,
 			"**Gate by step**: a game pull request's full gate runs once, at the merge; a tooling pull request's merge runs `--affected` on the branch. Every step before the merge runs `--affected`, `./zn done` included."
 		)
+		-- c0372 override: ./zn land renamed to ./zn publish
 		says(
 			f,
-			"`land` runs `--static`. A game pull request's merge runs `--full` in a clean clone; a tooling pull request's merge runs `--affected` on the branch."
+			"`publish` runs `--static`. A game pull request's merge runs `--full` in a clean clone; a tooling pull request's merge runs `--affected` on the branch."
 		)
 		unsays(f, "On stop:")
 		unsays(f, '(`"$ZN_ROOT/z-nile/check.sh" --project <project> --full`)')
@@ -40,7 +41,8 @@ return t.spec("c0239 gate by step wording", function(it)
 		local rules = "z-nile/skills/zz-rules/SKILL.md"
 		says(rules, "runs the affected gate (`z-nile/check.sh --affected`) on that tree")
 		unsays(rules, "runs the full gate (`z-nile/check.sh --full`) on that tree")
-		says("SETUP.md", "`./zn done` runs the affected gate; `./zn land` runs `--static`.")
+		-- c0372 override: ./zn land renamed to ./zn publish
+		says("SETUP.md", "`./zn done` runs the affected gate; `./zn publish` runs `--static`.")
 		unsays("SETUP.md", "(`./zn land`, `./zn done`, and zz-rules Merging)")
 		unsays(
 			"z-nile/skills/zz-review/SKILL.md",
@@ -72,7 +74,7 @@ return t.spec("c0239 gate by step wording", function(it)
 			"z-nile/templates/prompt.md",
 			"Iterate with `z-nile/check.sh --affected`. The full gate runs once, at the merge."
 		)
-		says("z-nile/skills/zz-rules/SKILL.md", "and `z-nile/check.sh --affected`.") -- Landing step 0, the pre-PR gate
+		says("z-nile/skills/zz-rules/SKILL.md", "and `z-nile/check.sh --affected`.") -- Merging step 0, the pre-PR gate
 	end)
 
 	it(

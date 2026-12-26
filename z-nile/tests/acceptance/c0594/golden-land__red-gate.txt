@@ -5,6 +5,7 @@ gate: z-nile/check.sh --static
 gate --static
 FAIL something
 --- stderr
+note: './zn land' is now './zn publish' (alias kept for compatibility)
 the gate failed: nothing was pushed
 --- origin main
 port: seed

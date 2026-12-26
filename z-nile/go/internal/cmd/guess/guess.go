@@ -107,7 +107,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		return stateutil.EngineErr(err)
 	}
 	if staged {
-		fmt.Fprintf(e.Stdout, "%s recorded for %s in its stage: it lands with the stage\n", newID, id)
+		fmt.Fprintf(e.Stdout, "%s recorded for %s in its stage: it merges with the stage\n", newID, id)
 		return nil
 	}
 	fmt.Fprintf(e.Stdout, "%s recorded for %s: commit it with your work\n", newID, id)

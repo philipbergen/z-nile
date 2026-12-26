@@ -97,7 +97,7 @@ func TestCaptureScope(t *testing.T) {
 			mode: func(p string) (string, bool) { return "100644", !strings.Contains(p, "idea-") }},
 		{name: "a dependency that is no ticket", now: doc("[]", "[R0005]")},
 
-		{name: "nothing", diff: "\n", want: "nothing to land"},
+		{name: "nothing", diff: "\n", want: "nothing to publish"},
 		{name: "a line git never writes", diff: "rubbish\n", want: `cannot read the diff line "rubbish"`},
 		{name: "source", diff: "M\tz-nile/x.luau\n", want: "M z-nile/x.luau (a capture changes only backlog issue documents"},
 		{name: "a new document", diff: "A\t" + path + "\n", want: "a capture changes only backlog issue documents"},
@@ -107,7 +107,7 @@ func TestCaptureScope(t *testing.T) {
 		{name: "spend removed", diff: "D\t" + root + "/issues/c0001/spend.md\n", want: "a capture changes only backlog issue documents"},
 		{name: "spend below spend.d", diff: "A\t" + root + "/issues/c0001/spend.d/x/y.tsv\n", want: "a capture changes only backlog issue documents"},
 		{name: "idea reviews with no rework", diff: edit + "A\t" + root + "/issues/c0001/idea-review-001.md\n", now: doc("old", "new"), want: "idea-review-001.md (a capture changes only"},
-		{name: "idea reviews alone", rework: true, diff: "A\t" + root + "/issues/c0001/idea-review-001.md\n", want: "must land alongside c0001.md"},
+		{name: "idea reviews alone", rework: true, diff: "A\t" + root + "/issues/c0001/idea-review-001.md\n", want: "must merge alongside c0001.md"},
 		{name: "spend beside no ticket", diff: "A\t" + root + "/issues/R0001/spend.md\n", want: "a capture changes only backlog issue documents"},
 		{name: "idea reviews beside no ticket", rework: true, diff: "A\t" + root + "/issues/R0001/idea-review-001.md\n", want: "a capture changes only backlog issue documents"},
 		{name: "a document of no ticket", diff: "M\t" + root + "/issues/R0001/R0001.md\n", want: "a capture changes only backlog issue documents"},
@@ -408,7 +408,7 @@ func TestLandRefusals(t *testing.T) {
 	s := newSite(t)
 	before := s.git(s.main, "rev-parse", "origin/main")
 	code, out := s.run([]string{"PICKMAN_PUBLISH=0"}, nil)
-	s.want(code, 1, out, "land needs publishing")
+	s.want(code, 1, out, "publish needs publishing")
 	code, out = s.run([]string{"PICKMAN_LAND_GATE=exit 75"}, nil) // c0545: no gate queue, so 75 is a failure like any other
 	s.want(code, 1, out, "the gate failed: nothing was pushed")
 	code, out = s.run([]string{"PICKMAN_LAND_GATE=exit 3"}, nil)
@@ -427,7 +427,7 @@ func TestLandRefusals(t *testing.T) {
 
 	s.git(s.tree, "branch", "-m", "x")
 	code, out = s.run(nil, nil)
-	s.want(code, 1, out, "land is for capture worktrees")
+	s.want(code, 1, out, "publish is for capture worktrees")
 	if s.plans != 0 || s.onMain("%H", "-1") != before {
 		t.Error("a refused land did something")
 	}
@@ -457,7 +457,7 @@ func TestLandRace(t *testing.T) {
 		s.git(s.tree, "push", "-q", "origin", sha+":refs/heads/main")
 		return true, ""
 	})
-	s.want(code, 0, out, "landed ")
+	s.want(code, 0, out, "merged ")
 	if s.plans != 3 || s.restores != 2 || s.buffers != 1 || s.marks != 1 || strings.Count(out, "gate: ") != 1 {
 		t.Errorf("plans %d, restores %d, buffers %d, marks %d:\n%s", s.plans, s.restores, s.buffers, s.marks, out)
 	}
@@ -479,7 +479,7 @@ func TestLandNotPushed(t *testing.T) {
 	s.want(code, 1, out, "the push failed (origin/main did not move): denied")
 	clean(1)
 	code, out = s.run(nil, func(string) (bool, string) { s.mainMoves(); return false, "late" })
-	s.want(code, 1, out, "lost the race to main 3 times: run land again")
+	s.want(code, 1, out, "lost the race to main 3 times: run publish again")
 	clean(4)
 }
 
@@ -595,5 +595,27 @@ func TestCaptureScopeDecisions(t *testing.T) {
 	}
 	if why := CaptureScope(diffMod, "origin/main", makeReader(validD1, rewrittenD1)); !strings.Contains(why, "append-only") {
 		t.Fatalf("expected rewrite refusal, got %q", why)
+	}
+}
+
+func TestRunAliasNormalizesEnvAndDelegates(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.git(s.tree, "branch", "-m", "not-a-capture")
+	// nil Stderr exercises env.Normalized() before writing the alias notice.
+	code := RunAlias(context.Background(), guardutil.Env{RepoRoot: s.tree, Environ: s.env, Stderr: nil}, nil)
+	if code != 1 {
+		t.Fatalf("RunAlias with nil Stderr exited %d, want 1", code)
+	}
+	var out, errOut bytes.Buffer
+	code = RunAlias(context.Background(), guardutil.Env{RepoRoot: s.tree, Environ: s.env, Stdout: &out, Stderr: &errOut}, nil)
+	if code != 1 {
+		t.Fatalf("RunAlias exited %d, want 1", code)
+	}
+	if !strings.Contains(errOut.String(), "note: './zn land' is now './zn publish' (alias kept for compatibility)") {
+		t.Errorf("RunAlias stderr missing alias notice: %q", errOut.String())
+	}
+	if !strings.Contains(errOut.String(), "publish is for capture worktrees") {
+		t.Errorf("RunAlias stderr missing delegated publish refusal: %q", errOut.String())
 	}
 }

@@ -21,7 +21,8 @@ func TestWaveB3(t *testing.T) {
 	t.Parallel()
 	checkNative(t, setupWaveCRepo(t), []portedCall{
 		{[]string{"sync", "--fetch"}, 1, "tracker sync: git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main: "},
-		{[]string{"land"}, 1, "land is for capture worktrees"},
+		{[]string{"publish"}, 1, "publish is for capture worktrees"},
+		{[]string{"land"}, 1, "note: './zn land' is now './zn publish' (alias kept for compatibility)\npublish is for capture worktrees"},
 		{[]string{"approve", "--help"}, 0, ""},
 		{[]string{"go-status", "extra"}, 1, "usage: zn go-status"},
 		{[]string{"merge-ready", "--help"}, 0, ""},
@@ -32,7 +33,7 @@ func TestWaveB3(t *testing.T) {
 
 func TestWaveB3GuardRepoRoot(t *testing.T) {
 	t.Parallel()
-	checkRepoGuard(t, [][]string{{"sync"}, {"land"}, {"approve", "--check", "c0001"}}, false)
+	checkRepoGuard(t, [][]string{{"sync"}, {"publish"}, {"land"}, {"approve", "--check", "c0001"}}, false)
 	checkRepoGuard(t, [][]string{{"go-status", "extra"}, {"merge-ready", "--help"}}, true)
 }
 
@@ -135,11 +136,11 @@ func TestWaveB3ApproveEnvGuards(t *testing.T) {
 
 func TestWaveB3HostRefusal(t *testing.T) {
 	t.Parallel()
-	checkHostRefusal(t, []string{"sync", "land", "approve", "go-status", "merge-ready"})
+	checkHostRefusal(t, []string{"sync", "publish", "land", "approve", "go-status", "merge-ready"})
 }
 
 func TestWaveB3PureGoNoPayloadExtract(t *testing.T) {
 	t.Parallel()
 	repo := setupWaveCRepo(t)
-	checkExtracts(t, repo, [][]string{{"sync"}, {"approve", "--help"}, {"go-status", "extra"}, {"land"}, {"merge-ready", "--help"}})
+	checkExtracts(t, repo, [][]string{{"sync"}, {"approve", "--help"}, {"go-status", "extra"}, {"publish"}, {"land"}, {"merge-ready", "--help"}})
 }

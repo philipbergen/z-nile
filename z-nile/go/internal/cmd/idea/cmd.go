@@ -443,7 +443,7 @@ func (s *stage) write(doc, rough string) error {
 	}
 	fmt.Fprintf(s.env.Stdout, "idea: calls %d\n", s.calls)
 	if s.staged {
-		fmt.Fprintf(s.env.Stdout, "idea: verdict %s; written in its stage: land them with zn land --capture %s before zn status %s preparing\n", verdict, s.id, s.id)
+		fmt.Fprintf(s.env.Stdout, "idea: verdict %s; written in its stage: publish them with ./zn publish --capture %s before zn status %s preparing\n", verdict, s.id, s.id)
 		return nil
 	}
 	fmt.Fprintf(s.env.Stdout, "idea: verdict %s; commit these and push them to origin/main before zn status %s preparing\n", verdict, s.id)

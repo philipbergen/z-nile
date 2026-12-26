@@ -211,7 +211,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/cmd/zn/main.go"] = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
 		["tmp <new|root|verify|sweep|jail|rm|leftovers> manage temporary trees under .cache/.tmp"] = "c0194: usage text; writes nothing",
-		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
+		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a merge or landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
 	},
 	["z-nile/go/cmd/zn/workui.go"] = {
 		['if dir := filepath.Dir(bin); filepath.Base(dir) == "bin" && filepath.Base(filepath.Dir(dir)) == ".cache" {'] = "a comparison of path names (is the binary <checkout>/.cache/bin/zn); writes nothing",

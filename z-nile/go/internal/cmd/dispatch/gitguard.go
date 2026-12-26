@@ -393,7 +393,7 @@ func (d *dispatcher) ownTargetLanded(mark, fresh string) string {
 		}
 		ids, _ := trackerstate.Readied(d.inMain, sha+"^", sha, roots)
 		if slices.Contains(ids, target) && !d.guard.brokerPushed[sha] && !d.guard.gateMerged[sha] && !d.prMerged(sha) {
-			return fmt.Sprintf("main has %s, which makes this run's own %s ready by a way other than its broker (zn land inside a step goes through ZN_PUBLISH_BROKER)", sha, target)
+			return fmt.Sprintf("main has %s, which makes this run's own %s ready by a way other than its broker (./zn publish inside a step goes through ZN_PUBLISH_BROKER)", sha, target)
 		}
 	}
 	return ""

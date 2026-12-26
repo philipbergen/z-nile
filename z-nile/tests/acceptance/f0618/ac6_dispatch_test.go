@@ -19,14 +19,15 @@ import (
 	"testing"
 )
 
-// f18DesignScript is a worktree-free z-design of c0010: claim, edit the stage, record it prepared, land it.
+// f18DesignScript is a worktree-free z-design of c0010: claim, edit the stage, record it prepared, publish it.
+// c0372 override: ./zn land renamed to ./zn publish.
 const f18DesignScript = `set -ex
 ./zn status c0010 preparing
 d="$ZN_STAGE_DIR/` + portItems + `c0010"
 sed -i.bak -e 's/^design: draft/design: ready/' "$d/c0010.md"; rm -f "$d/c0010.md.bak"
 mkdir -p "$d/acceptance"; echo '--!strict' > "$d/acceptance/ok.spec.luau"
 ./zn status c0010 prepared
-./zn land --prep c0010 -m "tracker: prep c0010 First chore"
+./zn publish --prep c0010 -m "tracker: prep c0010 First chore"
 `
 
 // f18StepWorktrees are the step worktrees a tracker-only step used to make.
@@ -68,36 +69,36 @@ func TestF0618AC6_DispatchHumanGate(t *testing.T) {
 	f18Designer(f, f18DesignScript)
 	code, said := f18Zn(f, one("dispatch", "c0010", "--cli", "claude"))
 	f18Expect(f, code == 4, "with auto_merge = [] the chain ended %d, not at the human gate (4)", code)
-	f18Expect(f, strings.Contains(said, "zn land --prep c0010"), "the gate does not name the human's ./zn land --prep c0010")
+	f18Expect(f, strings.Contains(said, "zn publish --prep c0010"), "the gate does not name the human's ./zn publish --prep c0010")
 	doc, _ := f18Show(f, "main", portItems+"c0010/c0010.md")
 	f18Expect(f, strings.Contains(doc, "design: draft"), "the prep landed past auto_merge = []")
 	f18Expect(f, f18Ref(f, f.main, "refs/zn/stage/c0010") != "", "the gate dropped the validated stage")
 	f18StepWorktrees(f, "the gated design")
-	code, _ = f18Zn(f, one("land", "--prep", "c0010"))
-	f18Expect(f, code == 0, "the human's ./zn land --prep c0010: exit %d", code)
+	code, _ = f18Zn(f, one("publish", "--prep", "c0010"))
+	f18Expect(f, code == 0, "the human's ./zn publish --prep c0010: exit %d", code)
 	doc, _ = f18Show(f, "main", portItems+"c0010/c0010.md")
 	f18Expect(f, strings.Contains(doc, "design: ready"), "the human's land did not land the prep")
 }
 
-// f18AfterLand is what the step's script printed from its zn land on.
+// f18AfterLand is what the step's script printed from its zn publish on.
 func f18AfterLand(f *fx) string {
 	f.t.Helper()
 	log := f.read(f.fake + "/log")
-	at := strings.Index(log, "+ ./zn land --prep c0010")
+	at := strings.Index(log, "+ ./zn publish --prep c0010")
 	if at < 0 {
-		at = strings.Index(log, "+ env -u ZN_PUBLISH_BROKER -u ZN_PUBLISH_TOKEN ./zn land --prep c0010")
+		at = strings.Index(log, "+ env -u ZN_PUBLISH_BROKER -u ZN_PUBLISH_TOKEN ./zn publish --prep c0010")
 	}
-	f18Expect(f, at >= 0, "the step's script never ran its zn land:\n%s", log)
+	f18Expect(f, at >= 0, "the step's script never ran its zn publish:\n%s", log)
 	return log[at:]
 }
 
 func TestF0618AC6_DispatchClientRefuses(t *testing.T) {
 	f := f18Fx(t, "dispatch-refused")
-	f18Designer(f, strings.Replace(f18DesignScript, "./zn land --prep", "mkdir -p \"$ZN_STAGE_DIR/z-nile/lib\"; echo '# not a prep' > \"$ZN_STAGE_DIR/z-nile/lib/x.sh\"\n./zn land --prep", 1))
+	f18Designer(f, strings.Replace(f18DesignScript, "./zn publish --prep", "mkdir -p \"$ZN_STAGE_DIR/z-nile/lib\"; echo '# not a prep' > \"$ZN_STAGE_DIR/z-nile/lib/x.sh\"\n./zn publish --prep", 1))
 	before := f.git(f.origin, "rev-parse", "main")
 	code, _ := f18Zn(f, one("dispatch", "c0010", "--cli", "claude"))
 	f18Expect(f, code != 0 && code != 5, "a staged source file: the chain ended %d (want a refusal, not success and not the tripwire)", code)
-	f18Expect(f, strings.Contains(f18AfterLand(f), "z-nile/lib/x.sh"), "zn land --prep's refusal under dispatch does not name z-nile/lib/x.sh")
+	f18Expect(f, strings.Contains(f18AfterLand(f), "z-nile/lib/x.sh"), "zn publish --prep's refusal under dispatch does not name z-nile/lib/x.sh")
 	doc, _ := f18Show(f, "main", portItems+"c0010/c0010.md")
 	f18Expect(f, strings.Contains(doc, "design: draft"), "the broker landed a prep that carried a source file")
 	x, _ := f18Show(f, "main", "z-nile/lib/x.sh")
@@ -108,10 +109,10 @@ func TestF0618AC6_DispatchClientRefuses(t *testing.T) {
 func TestF0618AC6_DispatchGateBypassRefused(t *testing.T) {
 	f := f18Fx(t, "dispatch-bypass")
 	f.seed(map[string]string{".models.toml": strings.Replace(portModels, `auto_merge = ["prep"]`, `auto_merge = []`, 1)})
-	f18Designer(f, strings.Replace(f18DesignScript, "./zn land --prep", "env -u ZN_PUBLISH_BROKER -u ZN_PUBLISH_TOKEN ./zn land --prep", 1))
+	f18Designer(f, strings.Replace(f18DesignScript, "./zn publish --prep", "env -u ZN_PUBLISH_BROKER -u ZN_PUBLISH_TOKEN ./zn publish --prep", 1))
 	code, _ := f18Zn(f, one("dispatch", "c0010", "--cli", "claude"))
 	f18Expect(f, code != 0, "a step that unset the broker variables landed its own prep past auto_merge = []")
-	f18Expect(f, strings.Contains(f18AfterLand(f), "inside a dispatched step a land goes through the run's broker"), "the land with no broker inside a step was not refused for that")
+	f18Expect(f, strings.Contains(f18AfterLand(f), "inside a dispatched step a publish goes through the run's broker"), "the publish with no broker inside a step was not refused for that")
 	doc, _ := f18Show(f, "main", portItems+"c0010/c0010.md")
 	f18Expect(f, strings.Contains(doc, "design: draft"), "the prep reached origin's main past auto_merge = []")
 }
@@ -223,7 +224,7 @@ doc="$dir/$id.md"
 g=$(sed -n 's/^grouped: //p' "$doc")
 printf '# Review 001: %s (raft mode)\n\nGrouped: %s\n\nnone\n\nVerdict: approve\n' "$id" "$g" > "$dir/design-review-001.md"
 ./zn status "$id" prepared
-./zn land --raft "$id" -m "tracker: raft $id"
+./zn publish --raft "$id" -m "tracker: raft $id"
 echo "raft=$id"
 `)
 	code, _ := f18Zn(f, one("dispatch", "z-raft", "c0011", "--cli", "claude"))
@@ -279,7 +280,7 @@ id=$(printf '%s\n' "$said" | sed -n 's|.*issues/\([cdf][0-9]*\)/.*|\1|p' | head 
 ./zn stage "$id" --kind capture
 doc=".cache/plumbing/$id/`+portItems+`$id/$id.md"
 printf '\n## Problem\n- The small thing is missing.\n' >> "$doc"
-./zn land --capture "$id" -m "tracker: new $id small thing"
+./zn publish --capture "$id" -m "tracker: new $id small thing"
 echo "captured=$id"
 `)
 	code, _ := f18Zn(f, one("dispatch", "new", "a small thing", "--cli", "claude"))

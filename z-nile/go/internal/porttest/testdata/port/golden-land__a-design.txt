@@ -2,6 +2,7 @@ $ zn land  (in .worktree/capture-x)
 exit 1
 --- stdout
 --- stderr
+note: './zn land' is now './zn publish' (alias kept for compatibility)
 not a capture change: .trackers/z-nile/issues/c0010/c0010.md changes design: (a capture edits only the title, depends_on, tributary, fixes and the sections)
 --- origin main
 port: seed

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="a5c419f97ef002855f65ec8d77fb391c40466253e26f5013a06bd8590c29b04f">
+<meta name="zn-contract" content="3af3709dda02d45679fa4b900048abbf823b89a46016f460071bb8c3e27e576c">
 <title>c0372: Land means implementation merge</title>
 <style>
   :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
@@ -71,6 +71,15 @@
     </ul>
     <ul class="cons">
       <li>Updates 10 golden files and promoted doc pins across docs/Go/specs.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2 (G4): Align pre-existing stale pins exposed by unsuspending overridden specs</h3>
+    <ul class="pros">
+      <li>Editing <code>c0117/docs.spec.luau</code> and <code>c0522/new-status-close.spec.luau</code> unsuspended them under <code>origin/main:z-nile/settings.toml</code>; updating their stale pins to match current <code>origin/main</code> wording keeps <code>z-nile/check.sh --affected</code> green with zero production changes.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds a small adjustment outside the exact land/publish phrase in those two already-overridden specs (<code>c0117/docs.spec.luau:161</code>, <code>c0522/new-status-close.spec.luau:136,236,292,297,323</code>) and requires re-approval because <code>guesses.md</code> gained G4.</li>
     </ul>
   </div>
 </section>
