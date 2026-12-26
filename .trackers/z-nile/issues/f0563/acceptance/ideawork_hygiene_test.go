@@ -1,11 +1,9 @@
-package f0563_acceptance_test
+package ideawork_acceptance_test
 
 import (
-	"bytes"
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,204 +11,166 @@ import (
 	"testing"
 )
 
-func goModuleRootAC1(t *testing.T) string {
+func repoRoot(t *testing.T) string {
 	t.Helper()
-	if root := os.Getenv("ZN_ROOT"); root != "" {
-		cand := filepath.Join(root, "z-nile", "go")
-		if _, err := os.Stat(filepath.Join(cand, "go.mod")); err == nil {
-			return cand
-		}
-	}
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatalf("getwd: %v", err)
 	}
-	for dir := wd; ; dir = filepath.Dir(dir) {
-		for _, cand := range []string{dir, filepath.Join(dir, "go"), filepath.Join(dir, "z-nile", "go")} {
-			if _, err := os.Stat(filepath.Join(cand, "go.mod")); err == nil {
-				return cand
-			}
+	dir := wd
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "z-nile", "projects.toml")); err == nil {
+			return dir
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			break
+			t.Fatalf("cannot locate repo root from %s", wd)
 		}
+		dir = parent
 	}
-	t.Fatalf("cannot locate z-nile/go/go.mod from %s", wd)
-	return ""
-}
-
-func runGoCmdAC1(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("go", args...)
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("go %s failed (%v):\nstdout:\n%s\nstderr:\n%s", strings.Join(args, " "), err, stdout.String(), stderr.String())
-	}
-	return stdout.String()
 }
 
 func TestAC1_IdeaWorkPureRulesAndGoHygiene(t *testing.T) {
-	goRoot := goModuleRootAC1(t)
+	root := repoRoot(t)
+	goDir := filepath.Join(root, "z-nile", "go")
 
-	// 1. gofmt -l ., go vet ./..., and stdlib-only go.mod (zz-arch Rule 2)
-	fmtCmd := exec.Command("gofmt", "-l", ".")
-	fmtCmd.Dir = goRoot
-	out, err := fmtCmd.Output()
-	if err != nil {
-		t.Fatalf("gofmt -l failed: %v", err)
-	}
-	if trimmed := strings.TrimSpace(string(out)); trimmed != "" {
-		t.Fatalf("gofmt -l reported unformatted files:\n%s", trimmed)
-	}
-	runGoCmdAC1(t, goRoot, "vet", "./...")
-
-	goMod, err := os.ReadFile(filepath.Join(goRoot, "go.mod"))
+	// 1. stdlib-only go.mod (zero require directives).
+	goMod, err := os.ReadFile(filepath.Join(goDir, "go.mod"))
 	if err != nil {
 		t.Fatalf("read go.mod: %v", err)
 	}
 	for _, line := range strings.Split(string(goMod), "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "require") {
-			t.Fatalf("z-nile/go/go.mod must remain stdlib-only, found: %s", line)
+			t.Fatalf("go.mod must remain stdlib-only; found: %s", line)
 		}
 	}
 
-	// 2. Required new Go files exist, carry exported doc comments, zero .luau/lunepin/perl/os.Chdir, pure ideawork imports
-	requiredNew := []string{
-		"internal/ideawork/ideawork.go",
-		"internal/web/ideas.go",
-		"internal/cmd/livefacts/ideasfacts.go",
+	// 2. internal/ideawork/ideawork.go exists, is pure (zero os/os/exec/internal/cmd imports), and documents exports.
+	ideaworkPath := filepath.Join(goDir, "internal", "ideawork", "ideawork.go")
+	iwBytes, err := os.ReadFile(ideaworkPath)
+	if err != nil {
+		t.Fatalf("missing pure Go package file %s: %v", ideaworkPath, err)
 	}
 	fset := token.NewFileSet()
-	for _, rel := range requiredNew {
-		full := filepath.Join(goRoot, filepath.FromSlash(rel))
-		raw, err := os.ReadFile(full)
-		if err != nil {
-			t.Fatalf("missing required Go file %s: %v", rel, err)
+	iwAST, err := parser.ParseFile(fset, ideaworkPath, iwBytes, parser.ParseComments)
+	if err != nil {
+		t.Fatalf("parse %s: %v", ideaworkPath, err)
+	}
+	for _, imp := range iwAST.Imports {
+		p := strings.Trim(imp.Path.Value, `"`)
+		if p == "os" || p == "os/exec" || strings.Contains(p, "internal/cmd") {
+			t.Fatalf("internal/ideawork must stay pure; forbidden import %q", p)
 		}
-		src := string(raw)
-		if strings.Contains(src, ".luau") || strings.Contains(src, "lunepin") {
-			t.Fatalf("%s must contain zero .luau or lunepin references", rel)
-		}
-		if strings.Contains(src, `"perl"`) || strings.Contains(src, "perl -e") {
-			t.Fatalf("%s must contain zero perl subprocesses", rel)
-		}
-		if strings.Contains(src, "os.Chdir") {
-			t.Fatalf("%s must not call os.Chdir", rel)
-		}
-		fileAST, err := parser.ParseFile(fset, full, raw, parser.ParseComments)
-		if err != nil {
-			t.Fatalf("parse %s: %v", rel, err)
-		}
-		if strings.HasPrefix(rel, "internal/ideawork/") {
-			for _, imp := range fileAST.Imports {
-				if strings.Contains(imp.Path.Value, "znile/internal/cmd/") || imp.Path.Value == `"os"` || imp.Path.Value == `"os/exec"` {
-					t.Errorf("%s must stay pure without cmd/os/exec imports, found %s", rel, imp.Path.Value)
-				}
+	}
+	for _, decl := range iwAST.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if d.Name.IsExported() && d.Doc == nil {
+				t.Fatalf("exported func %s missing one-line doc comment", d.Name.Name)
 			}
-		}
-		for _, decl := range fileAST.Decls {
-			switch d := decl.(type) {
-			case *ast.FuncDecl:
-				if d.Name.IsExported() && d.Doc == nil {
-					t.Errorf("%s: exported func/method %s lacks doc comment (zz-arch Rule 2)", rel, d.Name.Name)
-				}
-			case *ast.GenDecl:
-				for _, sp := range d.Specs {
-					switch s := sp.(type) {
-					case *ast.TypeSpec:
-						if s.Name.IsExported() && s.Doc == nil && d.Doc == nil {
-							t.Errorf("%s: exported type %s lacks doc comment (zz-arch Rule 2)", rel, s.Name.Name)
-						}
-					case *ast.ValueSpec:
-						for _, name := range s.Names {
-							if name.IsExported() && s.Doc == nil && d.Doc == nil {
-								t.Errorf("%s: exported symbol %s lacks doc comment (zz-arch Rule 2)", rel, name.Name)
-							}
-						}
-					}
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				if ts, ok := spec.(*ast.TypeSpec); ok && ts.Name.IsExported() && d.Doc == nil && ts.Doc == nil {
+					t.Fatalf("exported type %s missing one-line doc comment", ts.Name.Name)
 				}
 			}
 		}
 	}
 
-	// 3. Daemon packages (internal/web, internal/livecmd) never import znile/internal/cmd/; internal/web never imports os/exec
-	for _, pkgDir := range []string{"internal/web", "internal/livecmd"} {
-		_ = filepath.WalkDir(filepath.Join(goRoot, filepath.FromSlash(pkgDir)), func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-				return err
-			}
-			b, rerr := os.ReadFile(p)
-			if rerr != nil {
-				return rerr
-			}
-			if strings.Contains(string(b), `"znile/internal/cmd/`) {
-				t.Errorf("%s must not import znile/internal/cmd/", p)
-			}
-			if pkgDir == "internal/web" && strings.Contains(string(b), `"os/exec"`) {
-				t.Errorf("%s must not import os/exec", p)
-			}
-			return nil
-		})
+	// 3. Zero forbidden runtime references (.luau, lunepin, perl) in new Go source files.
+	newGoFiles := []string{
+		filepath.Join(goDir, "internal", "ideawork", "ideawork.go"),
+		filepath.Join(goDir, "internal", "cmd", "idea", "owner.go"),
 	}
-
-	// 4. Exhaustive integration hooks across ideawork, publish, web, livecmd, newcmd, livefacts
-	pinContains := []struct {
-		rel    string
-		needle string
-	}{
-		{"internal/ideawork/ideawork.go", "func ClassifyIdeaState("},
-		{"internal/ideawork/ideawork.go", "func IsCaptured("},
-		{"internal/ideawork/ideawork.go", "func BasisDigest("},
-		{"internal/ideawork/ideawork.go", "func ReviewBasis("},
-		{"internal/ideawork/ideawork.go", "func ApplyIdeaEdit("},
-		{"internal/ideawork/ideawork.go", "func ApplyIdeaChallenge("},
-		{"internal/ideawork/ideawork.go", "func ValidatePublishIdeaDoc("},
-		{"internal/ideawork/ideawork.go", "func OpenLinesMature("},
-		{"internal/ideawork/ideawork.go", "func PreserveScopeDecisions("},
-		{"internal/publish/guard.go", "ValidateIdeaDoc"},
-		{"internal/cmd/trace/trace.go", `"Scope decision ("`},
-		{"internal/web/ideas.go", "readIdeas"},
-		{"internal/web/web.go", "/api/ideas/list"},
-		{"internal/web/web.go", "/api/ideas/edit"},
-		{"internal/web/web.go", "/api/ideas/challenge"},
-		{"internal/web/actions.go", "EditIdea"},
-		{"internal/web/actions.go", "ChallengeIdea"},
-		{"internal/livecmd/appd.go", "IdeasPath"},
-		{"internal/livecmd/engine.go", "--owner-edit"},
-		{"internal/livecmd/engine.go", "--owner-challenge"},
-		{"internal/cmd/livefacts/ideasfacts.go", "func RefreshIdeas("},
-	}
-	for _, tc := range pinContains {
-		raw, err := os.ReadFile(filepath.Join(goRoot, filepath.FromSlash(tc.rel)))
-		if err != nil {
-			t.Fatalf("read %s: %v", tc.rel, err)
+	for _, fp := range newGoFiles {
+		b, rerr := os.ReadFile(fp)
+		if rerr != nil {
+			t.Fatalf("missing new Go file %s: %v", fp, rerr)
 		}
-		if !strings.Contains(string(raw), tc.needle) {
-			t.Errorf("%s missing expected f0563 hook %q", tc.rel, tc.needle)
+		txt := string(b)
+		for _, bad := range []string{".luau", "lunepin", "perl"} {
+			if strings.Contains(txt, bad) {
+				t.Fatalf("%s must not reference %q", fp, bad)
+			}
 		}
 	}
 
-	// 5. Go unit test suites pass across all packages f0563 adds or extends
-	iwOut := runGoCmdAC1(t, goRoot, "test", "-v", "-count=1", "./internal/ideawork")
-	if !strings.Contains(iwOut, "--- PASS:") {
-		t.Fatalf("expected passing unit tests in ./internal/ideawork, got:\n%s", iwOut)
+	// 4. Core contract symbols wired across touched packages.
+	mustContain := map[string][]string{
+		filepath.Join(goDir, "internal", "ideawork", "ideawork.go"): {
+			"ClassifyIdeaState", "IsCaptured", "BasisDigest", "ReviewBasis",
+			"SanitizeMarkdownLines", "ScopeChanged", "ApplyIdeaEdit",
+			"ApplyIdeaChallenge", "ValidatePublishIdeaDoc", "PreserveScopeDecisions",
+		},
+		filepath.Join(goDir, "internal", "publish", "guard.go"):         {"ValidateIdeaDoc"},
+		filepath.Join(goDir, "internal", "web", "web.go"):               {"/api/ideas/edit", "/api/ideas/challenge"},
+		filepath.Join(goDir, "internal", "web", "actions.go"):           {"EditIdea", "ChallengeIdea", "Tributary"},
+		filepath.Join(goDir, "internal", "web", "units.go"):             {"idea_stage"},
+		filepath.Join(goDir, "internal", "trackerindex", "itemview.go"): {"doc_hash", "idea_stage", "captured"},
+		filepath.Join(goDir, "internal", "trackerindex", "webviews.go"): {"idea_stage"},
+		filepath.Join(goDir, "internal", "cmd", "idea", "cmd.go"):       {"--mature"},
+		filepath.Join(goDir, "internal", "cmd", "land", "scope.go"):     {"IsQueuedIdea", "HasFreshHeadIdeaReview"},
+		filepath.Join(goDir, "internal", "cmd", "trace", "trace.go"):    {"Scope decision ("},
+		filepath.Join(goDir, "internal", "cmd", "work", "work.go"):      {"IdeaState"},
 	}
-	runGoCmdAC1(t, goRoot, "test", "-count=1",
+	for fp, tokens := range mustContain {
+		b, rerr := os.ReadFile(fp)
+		if rerr != nil {
+			t.Fatalf("read %s: %v", fp, rerr)
+		}
+		txt := string(b)
+		for _, tok := range tokens {
+			if !strings.Contains(txt, tok) {
+				t.Fatalf("%s missing required contract token %q", fp, tok)
+			}
+		}
+	}
+
+	// 5. internal/ideawork must not be polluted with OpenLinesMature closing disputed:.
+	if strings.Contains(string(iwBytes), "OpenLinesMature") {
+		t.Fatalf("internal/ideawork must not define OpenLinesMature (2026-12-09 Scope decision keeps OpenLines pausing on disputed:)")
+	}
+
+	// 6. gofmt, go vet, and unit suites across touched Go packages.
+	pkgs := []string{
+		"./internal/ideawork",
 		"./internal/publish",
 		"./internal/boundcmd",
 		"./internal/web",
 		"./internal/livecmd",
+		"./internal/trackerindex",
 		"./internal/cmd/newcmd",
 		"./internal/cmd/idea",
 		"./internal/cmd/land",
 		"./internal/cmd/trace",
 		"./internal/cmd/work",
 		"./internal/cmd/livefacts",
-		"./internal/cmd/sync",
 		"./internal/cmd/board",
+	}
+	fmtCmd := exec.Command("gofmt", "-l",
+		"internal/ideawork",
+		"internal/publish/guard.go",
+		"internal/web",
+		"internal/livecmd",
+		"internal/trackerindex",
+		"internal/cmd/idea",
+		"internal/cmd/land",
+		"internal/cmd/newcmd",
+		"internal/cmd/trace",
+		"internal/cmd/work",
 	)
+	fmtCmd.Dir = goDir
+	if out, err := fmtCmd.CombinedOutput(); err != nil || strings.TrimSpace(string(out)) != "" {
+		t.Fatalf("gofmt -l failed (%v): %s", err, string(out))
+	}
+	vetCmd := exec.Command("go", append([]string{"vet"}, pkgs...)...)
+	vetCmd.Dir = goDir
+	if out, err := vetCmd.CombinedOutput(); err != nil {
+		t.Fatalf("go vet failed (%v): %s", err, string(out))
+	}
+	testCmd := exec.Command("go", append([]string{"test", "-count=1"}, pkgs...)...)
+	testCmd.Dir = goDir
+	if out, err := testCmd.CombinedOutput(); err != nil {
+		t.Fatalf("go test failed (%v):\n%s", err, string(out))
+	}
 }

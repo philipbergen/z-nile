@@ -7,42 +7,42 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0563"
 
-check "AC1: Go hygiene, pure internal/ideawork, publish/boundcmd/work/land/livefacts/web hooks, and Go unit suites" \
-  bash -c '
-    got=$(sed -E "s|[fdcR][0-9]{4}|ID|g" "$1" | shasum -a 256 | cut -d" " -f1)
-    if [[ "$got" != "6da47b4f9d806b433d7ba2f0ee5daa137d789fef283a1cd6fc81d7c4e64cd33c" ]]; then
-      echo "digest mismatch for $1: got $got" >&2
-      exit 1
-    fi
-    cd go && go test -v -count=1 "$1"
-  ' _ "$A/ideawork_hygiene_test.go"
-check "AC2: End-to-end POST /api/ideas queued maturation, work next, zn idea --mature + land, GET /api/ideas/list, and POST /api/ideas/{edit,challenge}" \
-  bash -c '
-    got=$(sed -E "s|[fdcR][0-9]{4}|ID|g" "$1" | shasum -a 256 | cut -d" " -f1)
-    if [[ "$got" != "167b90fe018b92392dd98f5d1b57f83075525ebc0528a3fcf18129bb836c80c7" ]]; then
-      echo "digest mismatch for $1: got $got" >&2
-      exit 1
-    fi
-    cd go && go test -v -count=1 "$1"
-  ' _ "$A/ideas_maturation_routes_test.go"
-check "AC3: Browser SPA #/ideas workspace, filters, owner edit with Scope decision, re-challenge, 409/401/read-only, WCAG AA, and UI regressions" \
-  bash -c '
-    got=$(sed -E "s|[fdcR][0-9]{4}|ID|g" "$1" | shasum -a 256 | cut -d" " -f1)
-    if [[ "$got" != "59aaf3c27c900cb498ae7b916ef40e617d84525e2aa161f6b019cd0f8769b70b" ]]; then
-      echo "digest mismatch for $1: got $got" >&2
-      exit 1
-    fi
-    ZN_APP_DIR="$PWD/app" node --test "$1"
-  ' _ "$A/app-ideas-workspace.test.mjs"
-check "AC4: z-work and zz-rules idea maturation/workspace docs, zero .luau files in acceptance/, and Go watch coverage" \
-  bash -c '
-    grep -qF -- "--mature" skills/z-work/SKILL.md &&
+pin() {
+  local want=$1 file=$2 got
+  got=$(sed -E "s|[fdcR][0-9]{4}|ID|g" "$file" | shasum -a 256 | cut -d" " -f1)
+  if [[ "$got" != "$want" ]]; then
+    echo "digest mismatch for $file: got $got" >&2
+    return 1
+  fi
+}
+
+run_ac1() {
+  pin "d7af894ce0699db283aa32a1a434ed52b00a8edbc2426c47c22d8356582c9a18" "$A/ideawork_hygiene_test.go" &&
+    (cd go && pickman_signal_jail -- go test -v -count=1 "$A/ideawork_hygiene_test.go")
+}
+
+run_ac2() {
+  pin "5197fa9983c632d7aa54292826b7fac9774061936d6052b613c0ea5907d493c2" "$A/ideas_maturation_routes_test.go" &&
+    (cd go && pickman_signal_jail -- go test -v -count=1 "$A/ideas_maturation_routes_test.go")
+}
+
+run_ac3() {
+  pin "5b663cba9a95d1d26f4dd38ca1a6d694750a6064c108297c942e3dffaae9910f" "$A/godview-ideas.test.mjs" &&
+    env ZN_APP_DIR="$PWD/app" node --test "$A/godview-ideas.test.mjs"
+}
+
+run_ac4() {
+  grep -qF -- "--mature" skills/z-work/SKILL.md &&
     grep -qF "idea: queued" skills/zz-rules/SKILL.md &&
     grep -qF "/api/ideas/edit" skills/zz-rules/SKILL.md &&
     grep -qF "/api/ideas/challenge" skills/zz-rules/SKILL.md &&
-    grep -qF "/api/ideas/list" skills/zz-rules/SKILL.md &&
-    ! find "$1" \( -name "*.spec.luau" -o -name "*.luau" \) | grep -q . &&
-    (cd go && go test -count=1 -run ^TestLiveSpecsWatchEveryGoSource$ ./cmd/znlive)
-  ' _ "$A"
+    ! find "$A" \( -name "*.spec.luau" -o -name "*.luau" \) | grep -q . &&
+    (cd go && pickman_signal_jail -- go test -count=1 -run ^TestLiveSpecsWatchEveryGoSource$ ./cmd/znlive)
+}
+
+check "AC1: Go hygiene, pure internal/ideawork, publish/boundcmd/work/land/trace/trackerindex/web hooks, and Go unit suites" run_ac1
+check "AC2: End-to-end POST /api/ideas queued maturation, work next, zn idea --mature + land, trackerindex /api/units & /api/item, and POST /api/ideas/{edit,challenge}" run_ac2
+check "AC3: God View + Idea modal (live surface), Backlog rung status/worker badges, Sidepane Edit & Re-challenge, security, contrast, and regressions" run_ac3
+check "AC4: z-work and zz-rules idea maturation/God View docs, zero .luau files in acceptance/, and Go watch coverage" run_ac4
 
 finish

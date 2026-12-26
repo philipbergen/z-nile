@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="99bbd6dbf05201d6dd9620d591412f70648ddd9015e37f906b6df0dcce3d00b7">
+<title>f0563: UI Ideas workspace and automatic background worker idea maturation</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff3d6;
+    --warn-fg: #7a4f01;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 920px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.88em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>f0563: UI Ideas workspace and automatic background worker idea maturation</h1>
+  <p>Moves the God View <code>+ Idea</code> capture modal from mock to live, matures queued ideas automatically in background workers, and lets the owner edit or re-challenge draft ideas directly inside the God View Item Sidepane.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Today, submitting an idea through <code>POST /api/ideas</code> creates an <code>idea: unchallenged</code> stub that <code>./zn work next</code> refuses to pick up, forcing the owner to run <code>./zn idea</code> manually in a terminal. Meanwhile, God View still ships the mocked <code>&lt;script data-mock="idea"&gt;</code> block and has no Sidepane controls for editing or re-challenging draft ideas.</p>
+  <p>This ticket makes owner-submitted ideas start at <code>idea: queued</code> so background workers automatically claim them, run <code>./zn idea &lt;id&gt; --mature</code> in a capture worktree, land <code>idea: challenged</code> with a verified <code>Basis:</code> review header, and pause for the owner whenever any finding is unanswered or <code>disputed:</code> (preserving z-nile's existing safety invariant per the 2026-12-09 ruling). On the UI side, it reuses <code>f0712</code>'s hot <code>trackerindex</code> and 6-rung God View directly—zero standalone <code>#/ideas</code> page and zero parallel <code>ideas.json</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 170">
+    <rect x="20" y="45" width="150" height="72" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="95" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Mock + Idea modal</text>
+    <text x="95" y="96" text-anchor="middle" font-size="11" fill="#57606a">data-mock="idea"</text>
+    <line x1="170" y1="81" x2="215" y2="81" stroke="#57606a" stroke-width="2"/>
+    <rect x="215" y="45" width="170" height="72" rx="8" fill="#fff3d6" stroke="#7a4f01"/>
+    <text x="300" y="75" text-anchor="middle" font-size="13" fill="#1f2328">idea: unchallenged</text>
+    <text x="300" y="96" text-anchor="middle" font-size="11" fill="#7a4f01">work next stops</text>
+    <line x1="385" y1="81" x2="430" y2="81" stroke="#57606a" stroke-width="2"/>
+    <rect x="430" y="45" width="265" height="72" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="562" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Manual terminal commands</text>
+    <text x="562" y="96" text-anchor="middle" font-size="11" fill="#57606a">zn idea, edit file by hand, no Sidepane edit</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/ideawork/ideawork.go</code> and <code>z-nile/go/internal/ideawork/ideawork_test.go</code>: pure Go state classification, captured check, ID-masked <code>BasisDigest</code>/<code>ReviewBasis</code>, sanitization, edit/challenge rewriters, <code>ValidatePublishIdeaDoc</code>, and <code>PreserveScopeDecisions</code> (keeping <code>idea.OpenLines</code> semantics).</li>
+    <li><code>z-nile/go/internal/publish/guard.go</code> and <code>z-nile/go/internal/publish/publish_test.go</code>: optional fail-closed <code>GuardOptions.ValidateIdeaDoc</code>.</li>
+    <li><code>z-nile/go/internal/boundcmd</code>: PreToolUse hook refusal for <code>--owner-edit</code> and <code>--owner-challenge</code>.</li>
+    <li><code>z-nile/go/internal/web/actions.go</code>, <code>z-nile/go/internal/web/web.go</code>, <code>z-nile/go/internal/web/units.go</code>, <code>z-nile/go/internal/web/approvals_test.go</code>, and <code>z-nile/go/internal/web/actions_test.go</code>: <code>POST /api/ideas/edit</code>, <code>POST /api/ideas/challenge</code>, optional <code>tributary</code> on <code>POST /api/ideas</code>, and <code>idea_stage</code> on <code>/api/units</code>.</li>
+    <li><code>z-nile/go/internal/livecmd/engine.go</code> and <code>z-nile/go/internal/livecmd/owner_test.go</code>: single-flight runner methods for owner edit and re-challenge.</li>
+    <li><code>z-nile/go/internal/trackerindex/types.go</code>, <code>z-nile/go/internal/trackerindex/index.go</code>, <code>z-nile/go/internal/trackerindex/webviews.go</code>, and <code>z-nile/go/internal/trackerindex/itemview.go</code>: index all <code>idea-{review,refute}-NNN.md</code> files and expose <code>idea</code>, <code>idea_stage</code>, <code>captured</code>, and <code>doc_hash</code>.</li>
+    <li><code>z-nile/go/internal/cmd/newcmd/newcmd.go</code> and <code>z-nile/go/internal/cmd/newcmd/newcmd_test.go</code>: <code>--owner-idea</code> writes <code>idea: queued</code> and validates optional <code>--tributary</code>.</li>
+    <li><code>z-nile/go/internal/cmd/idea</code>: <code>--mature</code> (writing <code>Basis:</code> header while keeping <code>OpenLines</code>), <code>--owner-edit</code>, and <code>--owner-challenge</code>.</li>
+    <li><code>z-nile/go/internal/cmd/land</code>: accept <code>idea: queued</code> to <code>idea: challenged</code> only with fresh <code>Basis:</code>-matched <code>HEAD</code> <code>idea-review-001.md</code> and <code>tracker: new &lt;id&gt;</code> subject.</li>
+    <li><code>z-nile/go/internal/cmd/trace</code>: recognize unstarred <code>Scope decision (</code> lines.</li>
+    <li><code>z-nile/go/internal/cmd/work</code> and <code>z-nile/go/internal/cmd/work/skill_fallback.go</code>: claim <code>idea: queued</code> issues as action <code>idea</code> (checking both <code>idea</code> and <code>idea-challenge</code>), and sync <code>DefaultWorkSkill</code> byte-for-byte with <code>z-work/SKILL.md</code>.</li>
+    <li><code>z-nile/go/internal/cmd/livefacts/model.go</code>, <code>z-nile/go/internal/cmd/livefacts/unitsfacts.go</code>, <code>z-nile/go/internal/cmd/livefacts/livefacts_test.go</code>, and <code>z-nile/go/internal/cmd/board/collect.go</code>: parity for <code>idea</code> and <code>idea_stage</code> on <code>units.json</code>.</li>
+    <li><code>z-nile/app/index.html</code> and <code>z-nile/app/live.js</code>: delete <code>&lt;script data-mock="idea"&gt;</code>, keep <code>idea.attach</code> for <code>f0438</code>, register <code>idea</code> live in <code>SURF</code>, add tributary picker to <code>+ Idea</code>, live status/worker badges in the Backlog rung, and Sidepane <code>Edit idea</code> and <code>Re-challenge</code> controls.</li>
+    <li><code>z-nile/tests/tooling/app-live.node.js</code>, <code>z-nile/tests/tooling/app-links.node.js</code>, and <code>z-nile/tests/tooling/live-cli.watch.txt</code>: allowlist the two new POST routes and watch new Go source files.</li>
+    <li><code>z-nile/skills/z-work/SKILL.md</code> and <code>z-nile/skills/zz-rules/SKILL.md</code>: document <code>--mature</code>, <code>idea: queued</code>, <code>/api/ideas/edit</code>, and <code>/api/ideas/challenge</code>.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 170">
+    <rect x="18" y="45" width="150" height="72" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="93" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Live + Idea modal</text>
+    <text x="93" y="96" text-anchor="middle" font-size="11" fill="#1a7f37">project + tributary</text>
+    <line x1="168" y1="81" x2="205" y2="81" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="205" y="45" width="160" height="72" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="285" y="75" text-anchor="middle" font-size="13" fill="#1f2328">idea: queued</text>
+    <text x="285" y="96" text-anchor="middle" font-size="11" fill="#1a7f37">work next -> --mature</text>
+    <line x1="365" y1="81" x2="402" y2="81" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="402" y="45" width="145" height="72" rx="8" fill="#fff3d6" stroke="#7a4f01"/>
+    <text x="474" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Backlog rung</text>
+    <text x="474" y="96" text-anchor="middle" font-size="11" fill="#7a4f01">status + worker badge</text>
+    <line x1="547" y1="81" x2="584" y2="81" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="584" y="45" width="120" height="72" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="644" y="75" text-anchor="middle" font-size="13" fill="#1f2328">Item Sidepane</text>
+    <text x="644" y="96" text-anchor="middle" font-size="11" fill="#1a7f37">Edit &amp; Re-challenge</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Reuse trackerindex and God View instead of parallel ideas.json and #/ideas (G7)</h3>
+    <ul class="pros">
+      <li>Zero duplicate cache or new GET routes; keeps <code>GET /api/ideas</code> returning <code>405</code>.</li>
+      <li>Honors the 2026-12-15 God View scope decision and <code>f0712</code>'s 6-rung layout, cutting estimated size from 2100 to 1450 lines.</li>
+    </ul>
+    <ul class="cons">
+      <li>Requires prerequisite override chore <code>c0778</code> to narrow <code>f0482/app-owner-ui.node.js</code> and <code>f0630/godview.test.mjs</code> before <code>f0563</code> can be readied.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Keep idea.OpenLines pausing on both disputed: and unanswered findings (G8)</h3>
+    <ul class="pros">
+      <li>Honors the owner's 2026-12-09 Option A ruling in <code>answered-1.md</code> and keeps z-nile's <code>idea-challenge</code> safety guard intact.</li>
+    </ul>
+    <ul class="cons">
+      <li>Background ideas with <code>disputed:</code> findings pause for an owner ruling before <code>z-design</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
