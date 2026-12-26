@@ -20,3 +20,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-26 02:05	1 run	0	0	other			4.909	4.166			tokens,ai
 2026-12-26 02:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-26 02:12	c0440: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 02:15	R0489: update trace-001 for 8a82d9f4d	0	0	deliver							tokens,wall,cpu,ai
