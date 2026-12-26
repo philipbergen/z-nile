@@ -24,11 +24,11 @@ blackbox() {
   rm -f "$log"
 }
 
-# AC1: gobudget judges uncached go test -count=1 ./... all green within 45 s on this 18-core Mac.
+# AC1: gobudget judges uncached go test -count=1 ./... all green within 95 s on this 18-core Mac (2026-12-25 Scope decision 3A; unit-test VCS fake split into f0777).
 verdict() {
   source "$FENCE" || return 1
   local g="$PWD/go" out rc report="$ZN_ROOT/.cache/f0670-gobudget.txt"
-  out=$(cd "$g" && GOTELEMETRY=off pickman_signal_jail -- go run ./cmd/gobudget --budget 45s 2>&1)
+  out=$(cd "$g" && GOTELEMETRY=off pickman_signal_jail -- go run ./cmd/gobudget --budget 95s 2>&1)
   rc=$?
   printf '%s\n' "$out"
   rm -rf "$report"
@@ -40,8 +40,8 @@ verdict() {
     echo "FAIL: could not create $report exclusively"
     return 1
   fi
-  if ((rc != 0)) || grep -q ': FAILED' <<<"$out" || ! grep -q 'within the 45s budget' <<<"$out"; then
-    echo "FAIL: gobudget exit $rc; the suite must be all green within 45 s (this machine has $(getconf _NPROCESSORS_ONLN) CPUs)"
+  if ((rc != 0)) || grep -q ': FAILED' <<<"$out" || ! grep -q 'within the 95s budget' <<<"$out"; then
+    echo "FAIL: gobudget exit $rc; the suite must be all green within 95 s (this machine has $(getconf _NPROCESSORS_ONLN) CPUs)"
     return 1
   fi
 }
@@ -73,7 +73,7 @@ ac4() {
   blackbox 4 ac4_parallel_splits_test.go
 }
 
-check "AC1: gobudget --budget 45s judges uncached go test -count=1 ./... in z-nile/go all green within 45 s and writes .cache/f0670-gobudget.txt" verdict
+check "AC1: gobudget --budget 95s judges uncached go test -count=1 ./... in z-nile/go all green within 95 s and writes .cache/f0670-gobudget.txt" verdict
 check "AC2: no test function in the five targeted packages is lost or newly gated behind a build tag, and all five packages plus internal/modtest pass go test -count=1" ac2
 check "AC3: no VCS backend interface, fake backend, or packfile reader is added in the diff, gobudget defaults to 90s, go.mod stays stdlib-only, and gofmt, go vet, and sigguard are clean" ac3
 check "AC4: named serial chains in done, dispatch, proofcache, cmd/zn, and host are split/parallelized while keeping d0607's TestInitControlsUnderInheritedGitConfig cases intact" ac4
