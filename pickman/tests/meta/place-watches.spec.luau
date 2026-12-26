@@ -8,7 +8,6 @@ local t = require("@tests/lib/t")
 
 local CLIENT_SCRIPT_WATCHES: { { spec: string, scripts: { string } } } = {
 	{ spec = "main-walls", scripts = { "pickman/" .. layout.get().clientMainFile } },
-	{ spec = "lobby-pad", scripts = { "pickman/src/lobby/client/LobbyPad.luau" } },
 	{ spec = "camera-pad", scripts = { "pickman/src/client/Camera.luau" } },
 	{ spec = "flow-rank-prompt", scripts = { "pickman/src/client/FlowView.luau" } },
 	{ spec = "hud-shots", scripts = { "pickman/src/client/HudView.luau" } },

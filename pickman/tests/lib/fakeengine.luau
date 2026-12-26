@@ -37,7 +37,6 @@
 local Awareness = require("@logic/Awareness")
 local Flow = require("@logic/Flow")
 local Hud = require("@logic/Hud")
-local Lobby = require("@logic/Lobby")
 local Maze = require("@logic/Maze")
 local Pad = require("@logic/Pad")
 local Session = require("@logic/Session")
@@ -79,7 +78,6 @@ local ARCADE: { [string]: any } = {
 }
 
 local LOGIC: { [string]: any } = {
-	Lobby = Lobby,
 	Flow = Flow,
 	Maze = Maze,
 	Pad = Pad,

@@ -10,7 +10,6 @@
 -- runs the lobby's PayView too, serves Logic under the layout's prefix and the remotes where the layout keeps them
 -- besides the lobby's, before and after f0568.
 local Flow = require("@logic/Flow")
-local Lobby = require("@logic/Lobby")
 local PaidPlay = require("@arcade/Logic/PaidPlay")
 local Prices = require("@arcade/Prices")
 local layout = require("@tests/lib/layout")
@@ -20,10 +19,8 @@ local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 local PICKMAN = layout.get()
-local lobbyPlace = place.load("lobby.project.json")
 
 local NOW = 1792108800
-local SALE = "<s>5 R$</s> 1 R$ SALE"
 
 local function sourceAt(root: any, path: { string }): string
 	local node = root
@@ -233,33 +230,6 @@ local function status(free: boolean, plays: number, revives: number, nextFree: n
 end
 
 return t.spec("c0202 the screens on the arcade's words and test screen", function(it)
-	it("the price of a play is the library's Prices as rich text, and Lobby keeps no price table", function()
-		t.expect(Lobby.salePrice(Prices)).toBe(SALE)
-		t.expect(Lobby.salePrice({ struck = "9 R$", price = "2 R$", sale = "NOW" }))
-			.toBe("<s>9 R$</s> 2 R$ NOW")
-		t.expect((Lobby :: any).PRICE).toBe(nil)
-	end)
-
-	it("the lobby's line from the library's status says what it said before", function()
-		local function line(s: PaidPlay.Status?, mode: string?): string?
-			return Lobby.payLine(s, mode, NOW, Prices)
-		end
-		t.expect(line(nil, "live")).toBe(nil)
-		t.expect(line(status(true, 2, 0), "live")).toBe("FREE GAME")
-		t.expect(line(status(false, 1, 3), "live")).toBe("1 GAME YOU BOUGHT")
-		t.expect(line(status(false, 2, 0), "live")).toBe("2 GAMES YOU BOUGHT")
-		t.expect(line(status(false, 0, 1, NOW + 41 * 60 + 5), "live"))
-			.toBe(`A GAME: {SALE}, NEXT FREE GAME IN 42 MIN`)
-		t.expect(line(status(false, 0, 0), "test")).toBe(`A GAME: {SALE} (TEST: NOTHING IS CHARGED)`)
-		t.expect(line(status(false, 0, 0), nil)).toBe(`A GAME: {SALE} (TEST: NOTHING IS CHARGED)`)
-		t.expect(line(status(false, 0, 0, NOW + 60), "closed"))
-			.toBe("STORE UNAVAILABLE, NEXT FREE GAME IN 1 MIN")
-		t.expect(line(status(true, 0, 0), "test")).toBe("FREE GAME (TEST: NOTHING IS CHARGED)")
-		-- the line for the library's own status of a record
-		local r = PaidPlay.record({ free = NOW - 60, plays = 0, continues = 0, receipts = {} })
-		t.expect(line(PaidPlay.status(r, NOW), "live")).toBe(`A GAME: {SALE}, NEXT FREE GAME IN 59 MIN`)
-	end)
-
 	it("the offer's price line reads the revives held from the library's status", function()
 		local w = offerView()
 		local price = find(w.gui, "Price")
@@ -316,21 +286,6 @@ return t.spec("c0202 the screens on the arcade's words and test screen", functio
 			w.view.show(PLAY)
 			find(w.gui, "Continue").Activated.fire()
 			t.expect(#continues(w)).toBe(2)
-		end
-	)
-
-	it(
-		"PayView draws the line from the library's status and Prices, as rich text, and boots the library's screen",
-		function()
-			local w = client(lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby", "PayView" })
-			t.expect(w.started).toBe(1)
-			local label = find(find(w.gui, "PayLine"), "PayLine") -- the line inside its screen of the same name
-			t.expect(label.ClassName).toBe("TextLabel")
-			t.expect(label.RichText).toBe(true)
-			w.remote("PayStatus").OnClientEvent.fire("live", status(false, 0, 0, NOW + 30 * 60))
-			t.expect(label.Text).toBe(`A GAME: {SALE}, NEXT FREE GAME IN 30 MIN`)
-			w.remote("PayStatus").OnClientEvent.fire("live", status(true, 0, 0))
-			t.expect(label.Text).toBe("FREE GAME")
 		end
 	)
 end)

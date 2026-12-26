@@ -11,7 +11,6 @@ local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
-local lobbyPlace = place.load("lobby.project.json")
 local gamePlace = place.load()
 
 local function sourceOf(root: any, path: { string }): string
@@ -27,7 +26,7 @@ local REQ = "req" .. "uire"
 
 return t.spec("c0200 adapters on arcade Travel", function(it)
 	it("fakeengine resolves arcade Travel and rejects the deleted shared path", function()
-		local s = fake.server(lobbyPlace, { GamePlaceId = 1234 })
+		local s = fake.server(gamePlace, {})
 		local loaded = s.boot(
 			`local T = {REQ}("@game/ReplicatedStorage/Arcade/Logic/Travel")\nreturn \{ start = function() end, T = T \}`
 		)
@@ -42,27 +41,7 @@ return t.spec("c0200 adapters on arcade Travel", function(it)
 		t.expect(string.find(tostring(err), "Shared/Logic/Travel", 1, true) ~= nil).toBe(true)
 	end)
 
-	it("Starts, LobbyView and Returns run on arcade Travel", function()
-		local p = fake.player(42)
-		local s = fake.server(lobbyPlace, { GamePlaceId = 777 })
-		s.here(p)
-		s.boot(sourceOf(lobbyPlace, { "ServerScriptService", "Lobby", "Starts" }))
-		s.engine.mode = "error"
-		s.press(p)
-		t.expect(#s.engine.calls).toBe(1)
-		t.expect(s.engine.calls[1].destination).toBe(777)
-		s.tick(Travel.DEFAULT.coolSeconds)
-		s.engine.mode = "ok"
-		s.press(p)
-		t.expect(#s.engine.calls).toBe(2)
-
-		local c = fake.client(lobbyPlace)
-		c.boot(sourceOf(lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby", "LobbyView" }))
-		c.status("going", true)
-		t.expect(c.find("Start").Text).toBe("STARTING...")
-		c.status("idle", true)
-		t.expect(c.find("Start").Text).toBe("START GAME")
-
+	it("Returns runs on arcade Travel", function()
 		local sss = gamePlace:GetService("ServerScriptService")
 		local hasPortalAttr = sss:GetAttribute("PortalPlaceId") ~= nil
 		local hasLobbyAttr = sss:GetAttribute("LobbyPlaceId") ~= nil

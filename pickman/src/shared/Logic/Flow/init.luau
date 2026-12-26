@@ -2,11 +2,11 @@
 -- Flow: what the screen shows over the maze in each phase of a run, engine-free. The client draws it;
 -- only the server moves a run from phase to phase, and only the server sends a player back to the portal.
 local Game = require("./Game")
-local Lobby = require("./Lobby")
 local Session = require("./Session")
 
 -- How the way back to the portal stands, as the server last reported it.
-export type Trip = { phase: Lobby.TravelPhase, configured: boolean }
+export type TravelPhase = "idle" | "going" | "cooling"
+export type Trip = { phase: TravelPhase, configured: boolean }
 
 export type Overlay = {
 	banner: string?, -- "READY!" or "GAME OVER"
@@ -34,6 +34,7 @@ export type RankView = {
 local Flow = {}
 Flow.FADE_MAX = 0.6
 Flow.FLASH_TICKS = 6
+Flow.REVIVES = "REVIVES"
 Flow.CONTINUE_KEYS = table.freeze({ "Return", "KeypadEnter" })
 Flow.PROMPT = table.freeze({
 	idle = "TAP TO RETURN TO THE PORTAL",
@@ -146,13 +147,26 @@ function Flow.overlay(play: Session.PlayFrame, rules: Game.Config, trip: Trip?):
 	return { fade = 0, flash = false, tap = false, cursor = false }
 end
 
+-- A run's revive count as the end of a run shows it: "REVIVES n", and "REVIVES 0" for none, which is
+-- also what a row stored before f0186 (no count) or a count that is not a whole number of at least one shows.
+function Flow.revivesText(n: any): string
+	local count = if type(n) == "number"
+			and n == n
+			and n == math.floor(n)
+			and n >= 1
+			and n <= 2 ^ 53 - 1
+		then n
+		else 0
+	return `{Flow.REVIVES} {string.format("%d", count)}`
+end
+
 -- The revives line of the GAME OVER overlay (f0186): the continues the run used, "REVIVES 0" for none; nil in every
 -- other phase. FlowView's lines and the overlay stay as they were: the client's RevivesView draws this one.
 function Flow.revivesLine(play: Session.PlayFrame): string?
 	if play.phase ~= "gameover" then
 		return nil
 	end
-	return Lobby.revivesText(play.revives)
+	return Flow.revivesText(play.revives)
 end
 
 -- The extra line at the end of a run for an all-time rank the server sent. Flow does not know the board size.

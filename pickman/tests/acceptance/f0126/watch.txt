@@ -6,7 +6,6 @@ pickman/src/shared/Logic/Ghosts/init.luau
 pickman/src/shared/Logic/Hop/init.luau
 pickman/src/shared/Logic/Hud/init.luau
 pickman/src/shared/Logic/Levels/init.luau
-pickman/src/shared/Logic/Lobby/init.luau
 pickman/src/shared/Logic/Maze/init.luau
 pickman/src/shared/Logic/Movement/init.luau
 pickman/src/shared/Logic/Pellets/init.luau

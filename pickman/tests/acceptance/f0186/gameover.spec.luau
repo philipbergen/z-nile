@@ -8,7 +8,6 @@
 -- every check is unchanged.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
-local Lobby = require("@logic/Lobby")
 local Session = require("@logic/Session")
 local luau = require("@lune/luau")
 local moved = require("@tests/lib/moved")
@@ -104,7 +103,7 @@ return t.spec("f0186 the game over shows the revives", function(it)
 		"the revives line: REVIVES n at the game over, REVIVES 0 for none, nothing in any other phase",
 		function()
 			t.expect(Flow.revivesLine(frame("gameover", 2))).toBe("REVIVES 2")
-			t.expect(Flow.revivesLine(frame("gameover", 1))).toBe(Lobby.revivesText(1))
+			t.expect(Flow.revivesLine(frame("gameover", 1))).toBe(Flow.revivesText(1))
 			t.expect(Flow.revivesLine(frame("gameover", nil))).toBe("REVIVES 0")
 			for _, phase in { "ready", "playing", "dying", "levelclear", "offer" } do
 				t.expect(Flow.revivesLine(frame(phase, 2))).toBe(nil)

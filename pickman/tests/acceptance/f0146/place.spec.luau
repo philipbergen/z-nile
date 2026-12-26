@@ -17,7 +17,6 @@ local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
-local lobbyPlace = place.load("lobby.project.json")
 
 local function node(root: any, path: { string }): any
 	local n: any = moved.find(root, path)
@@ -35,10 +34,6 @@ end
 
 local function client(name: string): string
 	return code(node(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", name }).Source)
-end
-
-local function lobbyClient(name: string): string
-	return code(node(lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby", name }).Source)
 end
 
 local function has(src: string, needle: string): boolean
@@ -122,39 +117,6 @@ return t.spec("f0146 the gamepad's adapters and documents", function(it)
 			local steered = string.find(src, "View.steer(", 1, true)
 			t.expect(looked ~= nil and steered ~= nil and (looked :: number) < (steered :: number)).toBe(true)
 			t.expect(has(src, "FireServer")).toBe(false)
-		end
-	)
-
-	it(
-		"the lobby's Main boots LobbyPad after LobbyView; LobbyPad selects Start for a gamepad only, when nothing is selected",
-		function()
-			local main = lobbyClient("Main")
-			-- patterns, not literals: a literal require string here would read as a require of this spec (tests/meta)
-			local view = string.find(main, 'require%("%./LobbyView"%)%.start%(%)')
-			local pad = string.find(main, 'require%("%./LobbyPad"%)%.start%(%)')
-			t.expect(view ~= nil and pad ~= nil and (view :: number) < (pad :: number)).toBe(true)
-			t.expect(
-				resolvesPad(lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby", "LobbyPad" })
-			)
-				.toBe(true)
-			local src = lobbyClient("LobbyPad")
-			for _, needle in
-				{
-					"SelectedObject",
-					"Pad.isPad(",
-					"GetLastInputType()",
-					"LastInputTypeChanged",
-					'"Start"',
-				}
-			do
-				if not has(src, needle) then
-					error(`LobbyPad lacks {needle}`)
-				end
-			end
-			t.expect(string.find(src, "SelectedObject%s*==%s*nil") ~= nil).toBe(true)
-			-- a cleared selection (ButtonB) is selected again while a controller is in use (design review 001 F6)
-			t.expect(string.find(src, 'GetPropertyChangedSignal%(%s*"SelectedObject"%s*%)') ~= nil).toBe(true)
-			t.expect(has(src, "FireServer")).toBe(false) -- the button's own handler starts the game
 		end
 	)
 

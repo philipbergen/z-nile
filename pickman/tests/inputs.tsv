@@ -20,11 +20,7 @@ tests/acceptance/c0063/narrowed.spec.luau	pickman/tests/acceptance/f0031/present
 tests/acceptance/c0063/narrowed.spec.luau	.trackers/compaction.txt
 tests/acceptance/c0064/docs.spec.luau	SETUP.md
 tests/acceptance/c0064/docs.spec.luau	pickman/skills/pickman-test/SKILL.md
-tests/acceptance/c0064/project.spec.luau	pickman/lobby.project.json
 tests/acceptance/c0064/project.spec.luau	pickman/src/
-tests/acceptance/c0064/runtime.spec.luau	pickman/lobby.project.json
-tests/acceptance/c0064/runtime.spec.luau	pickman/src/
-tests/acceptance/c0064/runtime.spec.luau	pickman/tests/runtime/
 tests/acceptance/c0064/workflow.spec.luau	.github/workflows/check.yml
 tests/acceptance/c0103/narrowed.spec.luau	.trackers/pickman/issues/done/f0014/check.sh
 tests/acceptance/c0103/narrowed.spec.luau	pickman/tests/acceptance/f0014/keys.spec.luau
@@ -73,8 +69,6 @@ tests/acceptance/c0170/layout.spec.luau	pickman/skills/pickman-test/SKILL.md
 tests/acceptance/c0170/layout.spec.luau	pickman/src/
 tests/acceptance/c0170/layout.spec.luau	pickman/tests/
 tests/acceptance/d0124/adapters.spec.luau	pickman/src/client/FlowView.luau
-tests/acceptance/d0124/adapters.spec.luau	pickman/src/lobby/client/LobbyView.luau
-tests/acceptance/d0124/adapters.spec.luau	pickman/src/lobby/server/Boards.luau
 tests/acceptance/d0124/adapters.spec.luau	pickman/src/server/HiscoreStore.luau
 tests/acceptance/d0124/adapters.spec.luau	pickman/src/server/Ranks.luau
 tests/acceptance/d0124/adapters.spec.luau	pickman/src/shared/Logic/
@@ -82,18 +76,11 @@ tests/acceptance/f0024/adapter.spec.luau	pickman/src/server/HiscoreStore.luau
 tests/acceptance/f0025/sessions.spec.luau	pickman/src/server/init.luau
 tests/acceptance/f0025/sessions.spec.luau	pickman/src/server/Sessions.luau
 tests/acceptance/f0025/sessions.spec.luau	pickman/src/server/Submits.luau
-tests/acceptance/f0026/adapters.spec.luau	pickman/lobby.project.json
 tests/acceptance/f0026/adapters.spec.luau	pickman/src/client/FlowView.luau
 tests/acceptance/f0026/adapters.spec.luau	pickman/src/client/init.luau
-tests/acceptance/f0026/adapters.spec.luau	pickman/src/lobby/client/LobbyView.luau
-tests/acceptance/f0026/adapters.spec.luau	pickman/src/lobby/server/Boards.luau
-tests/acceptance/f0026/adapters.spec.luau	pickman/src/lobby/server/Main.server.luau
-tests/acceptance/f0026/adapters.spec.luau	pickman/src/lobby/server/Starts.luau
 tests/acceptance/f0026/adapters.spec.luau	pickman/src/server/init.luau
 tests/acceptance/f0026/adapters.spec.luau	pickman/src/server/Ranks.luau
 tests/acceptance/f0054/docs.spec.luau	pickman/game-design.md
-tests/acceptance/f0061/lobby-tooling.spec.luau	pickman/tests/
-tests/acceptance/f0061/lobby-tooling.spec.luau	z-nile/check.sh
 tests/acceptance/f0065/place.spec.luau	pickman/tests/runtime/structure.luau
 tests/acceptance/f0109/docs.spec.luau	pickman/game-design.md
 tests/acceptance/f0125/docs.spec.luau	pickman/game-design.md
@@ -108,7 +95,6 @@ tests/acceptance/f0568/hosted.spec.luau	portal/src/games/
 tests/meta/architecture.spec.luau	pickman/architecture.md
 tests/meta/architecture.spec.luau	pickman/src/
 tests/meta/architecture.spec.luau	pickman/tests/
-tests/unit/Lobby/layout.spec.luau	pickman/src/lobby/client/LobbyView.luau
 tests/meta/fence.spec.luau	*
 tests/meta/home.spec.luau	pickman/
 tests/meta/home.spec.luau	stylua.toml

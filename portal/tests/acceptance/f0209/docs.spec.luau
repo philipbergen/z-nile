@@ -35,16 +35,6 @@ return t.spec("f0209 the documents name the portal as the start place", function
 		t.expect(has(s, "until the portal replaces it")).toBe(false)
 	end)
 
-	it("SETUP.md Beta section documents one-line rollback and f0209 overrides", function()
-		expectAll(beta(), {
-			"**Rolling the start place back**",
-			'"build": "portal"',
-			'"build": "lobby"',
-			"f0209's promoted specs",
-			"portal/tests/acceptance/f0209/",
-		})
-	end)
-
 	it("SETUP.md Beta section points start-place runtime tests to portal/tests/runtime/portal", function()
 		expectAll(beta(), {
 			"runtime-test -- --place Portal <lobby version>",
@@ -70,10 +60,8 @@ return t.spec("f0209 the documents name the portal as the start place", function
 		})
 	end)
 
-	it("pickman-test scopes lobby runtime scripts to before f0209 or rollback", function()
+	it("pickman-test points start-place runtime scripts to portal/tests/runtime/portal", function()
 		expectAll(fs.readFile("../pickman/skills/pickman-test/SKILL.md"), {
-			"before f0209",
-			"after a rollback",
 			"portal/tests/runtime/portal/",
 		})
 	end)

@@ -29,10 +29,7 @@ return t.spec("c0064 docs for two places", function(it)
 				{
 					"ROBLOX_BETA_GAME_PLACE_ID",
 					"games.project.json", -- c0210 override: was `default.project.json` (the game place publishes the shared place)
-					"lobby.project.json",
-					"GamePlaceId",
 					"start place",
-					"tests/runtime/lobby",
 					"runtime-test -- --place Portal", -- c0210 override: was `runtime-test -- --lobby` (--lobby is gone)
 				}
 			do
@@ -69,8 +66,8 @@ return t.spec("c0064 docs for two places", function(it)
 		end
 	)
 
-	it("the testing skill's runtime tier names the lobby's scripts", function()
-		t.expect(has(testing, "tests/runtime/lobby/")).toBe(true)
+	it("the testing skill's runtime tier names the portal start place's scripts", function()
+		t.expect(has(testing, "portal/tests/runtime/portal/")).toBe(true)
 		t.expect(has(testing, "--place Portal")).toBe(true) -- c0210 override: was "--lobby" (gone)
 	end)
 end)

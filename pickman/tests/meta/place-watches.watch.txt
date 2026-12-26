@@ -1,11 +1,15 @@
 pickman/default.project.json
+pickman/src/shared/Logic/Flow/init.luau
+pickman/tests/acceptance/c0650/namespaced.luau
+pickman/tests/inputs.tsv
+pickman/tests/lib/fakeengine.luau
 pickman/tests/lib/layout.luau
 pickman/tests/lib/t.luau
 pickman/tests/place/camera-pad.watch.txt
 pickman/tests/place/flow-rank-prompt.watch.txt
 pickman/tests/place/hud-shots.watch.txt
-pickman/tests/place/lobby-pad.watch.txt
 pickman/tests/place/main-walls.watch.txt
 pickman/tests/place/revives-view.watch.txt
 pickman/tests/place/sticks-pads.watch.txt
 pickman/tests/place/touch-adapters.watch.txt
+portal/experience.json

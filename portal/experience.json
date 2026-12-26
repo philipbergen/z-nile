@@ -9,11 +9,6 @@
       "runtime": "tests/runtime/games",
       "attributes": { "LobbyPlaceId": "Portal" }
     },
-    "lobby": {
-      "project": "../pickman/lobby.project.json",
-      "runtime": "../pickman/tests/runtime/lobby",
-      "attributes": { "GamePlaceId": "Games" }
-    },
     "portal": { "project": "default.project.json", "runtime": "tests/runtime/portal" }
   }
 }
