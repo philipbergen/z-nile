@@ -4,12 +4,13 @@
 |---|---|---|---|---|---|---|
 | c0786 | chore |  | 269 | 4 | 0.0 | 355099 |
 
-**Total:** +269 / -4 lines, 0.0 agent-minutes, 355099 tokens over 14 records
-<!-- totals: added=269 removed=4 minutes=0.0 records=14 tokens=355099 -->
+**Total:** +269 / -4 lines, 0.0 agent-minutes, 355099 tokens over 17 records
+<!-- totals: added=269 removed=4 minutes=0.0 records=17 tokens=355099 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
 | capture | 0 | 0 | 0.0 | 9716 |
 | prep | 261 | 3 | 0.0 | 287310 |
 | build | 8 | 1 | 0.0 | 0 |
+| code-review | 0 | 0 | 0.0 | 0 |
 | deliver | 0 | 0 | 0.0 | 0 |
