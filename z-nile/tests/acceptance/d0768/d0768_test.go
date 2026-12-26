@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -195,7 +196,30 @@ func contractBody(lines []string, heading string) string {
 	return strings.Join(out, "\n")
 }
 
-func approvalRow(doc, checkSh string) string {
+func readContractHeads(t *testing.T) []string {
+	t.Helper()
+	p := filepath.Join(repoTop(t), "z-nile", "go", "internal", "trackerfmt", "contract.go")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatalf("read contract.go: %v", err)
+	}
+	re := regexp.MustCompile(`contractHeads\s*=\s*\[\]string\{([^}]+)\}`)
+	m := re.FindStringSubmatch(string(data))
+	if len(m) < 2 {
+		t.Fatalf("contractHeads declaration not found in %s", p)
+	}
+	quoted := regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(m[1], -1)
+	heads := make([]string, 0, len(quoted))
+	for _, q := range quoted {
+		heads = append(heads, q[1])
+	}
+	if len(heads) == 0 {
+		t.Fatalf("contractHeads list is empty in %s", p)
+	}
+	return heads
+}
+
+func approvalRow(t *testing.T, doc, checkSh string) string {
 	norm := func(s string) string {
 		s = strings.ReplaceAll(s, "\r\n", "\n")
 		s = strings.ReplaceAll(s, "\r", "\n")
@@ -217,7 +241,7 @@ func approvalRow(doc, checkSh string) string {
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		lines = lines[:len(lines)-1]
 	}
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := readContractHeads(t)
 	chunks := make([]string, 0, len(heads))
 	for _, h := range heads {
 		chunks = append(chunks, "## "+h+"\n"+contractBody(lines, h))
@@ -360,7 +384,7 @@ func newDoneFixture(t *testing.T, markerPath string, includeBaseRaft bool) *done
 	writeFile(t, mainDir, ".trackers/z-nile/issues/c0010/c0010.md", c10Doc, 0o644)
 	writeFile(t, mainDir, ".trackers/z-nile/issues/c0010/check.sh", issueCheck, 0o755)
 	if includeBaseRaft {
-		writeFile(t, mainDir, ".trackers/z-nile/issues/c0010/approval.md", approvalRow(c10Doc, issueCheck), 0o644)
+		writeFile(t, mainDir, ".trackers/z-nile/issues/c0010/approval.md", approvalRow(t, c10Doc, issueCheck), 0o644)
 	}
 
 	mustCmd(t, mainDir, env, gitBin, "add", "-A")
