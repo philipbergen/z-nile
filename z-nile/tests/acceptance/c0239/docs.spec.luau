@@ -26,7 +26,7 @@ return t.spec("c0239 gate by step wording", function(it)
 		local f = "z-nile/skills/zz-test/SKILL.md"
 		says(
 			f,
-			"**Gate by step**: a game pull request's full gate runs once, at the merge; a tooling pull request's merge runs `--affected` on the branch. Every step before the merge runs `--affected`, `./zn done` included."
+			"**Gate by step**: a game pull request's full gate runs once, at the merge; a tooling pull request's merge runs `--affected` on the branch. Every step before the merge runs `--affected`, `zn done` included."
 		)
 		says(
 			f,
@@ -44,7 +44,7 @@ return t.spec("c0239 gate by step wording", function(it)
 		unsays("SETUP.md", "(`./zn land`, `./zn done`, and zz-rules Merging)")
 		unsays(
 			"z-nile/skills/zz-review/SKILL.md",
-			"Run `z-nile/check.sh --full` and each `./zn check <id>` yourself."
+			"Run `z-nile/check.sh --full` and each `zn check <id>` yourself."
 		)
 		unsays("z-nile/templates/prompt.md", "The full gate is `z-nile/check.sh --full`.")
 		unsays("z-nile/templates/prompt.md", "which covers the full repo gate plus every issue's `check.sh`")
@@ -66,7 +66,7 @@ return t.spec("c0239 gate by step wording", function(it)
 	it("AC1: the other files restate each step's gate", function()
 		says(
 			"z-nile/skills/zz-review/SKILL.md",
-			"Run `z-nile/check.sh --affected` and each `./zn check <id>` yourself."
+			"Run `z-nile/check.sh --affected` and each `zn check <id>` yourself."
 		)
 		says(
 			"z-nile/templates/prompt.md",
@@ -90,7 +90,7 @@ return t.spec("c0239 gate by step wording", function(it)
 					"Confirm `z-nile/check.sh --full` passes here.",
 					"Double-check that `z-nile/check.sh --full` passes as well",
 					"Run `z-nile/check.sh --full` and read the whole lint summary",
-					"rerun `z-nile/check.sh --full`, commit with `./zn commit --phase deliver`",
+					"rerun `z-nile/check.sh --full`, commit with `zn commit --phase deliver`",
 					"from a `z-nile/check.sh --full` run in each issue's Verification log",
 				}
 			do
@@ -111,7 +111,7 @@ return t.spec("c0239 gate by step wording", function(it)
 			unsays(ex, "**If main is red, stop.**")
 			says(ex, "Double-check that `z-nile/check.sh --affected` passes as well")
 			says(ex, "Run `z-nile/check.sh --affected` and read the whole lint summary")
-			says(ex, "rerun `z-nile/check.sh --affected`, commit with `./zn commit --phase deliver`")
+			says(ex, "rerun `z-nile/check.sh --affected`, commit with `zn commit --phase deliver`")
 			says(
 				ex,
 				"Record the **gate wall time** and the `slowest:` specs of the merge's gate in the final report and its PR comment"
@@ -122,7 +122,7 @@ return t.spec("c0239 gate by step wording", function(it)
 			-- c0524 override: the selector is the Go zn's `./zn affected` (z-nile/affected.luau is deleted)
 			says(
 				ex,
-				"If the merge's gate fails, post a `BLOCKED:` comment naming the failing specs and stop with the PR ready and unmerged; in the raft worktree at the PR head, for each failing spec that `./zn affected --base $(git merge-base origin/main HEAD)` does not list, file a watch-miss chore (zz-test, Watch miss) and say so in the comment, unless the spec also fails on `origin/main` (then it is a red `main`: say that instead)."
+				"If the merge's gate fails, post a `BLOCKED:` comment naming the failing specs and stop with the PR ready and unmerged; in the raft worktree at the PR head, for each failing spec that `zn affected --base $(git merge-base origin/main HEAD)` does not list, file a watch-miss chore (zz-test, Watch miss) and say so in the comment, unless the spec also fails on `origin/main` (then it is a red `main`: say that instead)."
 			)
 			local rules = "z-nile/skills/zz-rules/SKILL.md"
 			says(rules, "A pull request that changes only tooling")

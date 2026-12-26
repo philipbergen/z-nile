@@ -19,6 +19,13 @@
       "Bash(./zn metrics:*)",
       "Bash(./zn worktree:*)",
       "Bash(./zn worktree-prune:*)",
+      "Bash(zn list:*)",
+      "Bash(zn find:*)",
+      "Bash(zn members:*)",
+      "Bash(zn check:*)",
+      "Bash(zn metrics:*)",
+      "Bash(zn worktree:*)",
+      "Bash(zn worktree-prune:*)",
       "Bash(lune run tests/run:*)",
       "Bash(lune run scripts/affected:*)",
       "Bash(stylua:*)",
@@ -26,7 +33,8 @@
       "Bash(luau-lsp analyze:*)",
       "Bash(rojo build:*)",
       "Bash(rojo sourcemap:*)",
-      "Bash(./zn run:*)"
+      "Bash(./zn run:*)",
+      "Bash(zn run:*)"
     ]
   },
   "hooks": {

@@ -58,16 +58,16 @@ return t.spec("c0248 the documents say it", function(it)
 			unsays(EXECUTE, "Two machines work on different layers of the same raft")
 			says(
 				EXECUTE,
-				"`./zn start` opens the next layer only when this one is complete: finished, green, and for a `risk: risky` ticket reviewed."
+				"`zn start` opens the next layer only when this one is complete: finished, green, and for a `risk: risky` ticket reviewed."
 			)
 			-- zz-execute: per-layer review only when risk: risky, stamped by the tool, open list and harvest in the issue
 			says(
 				EXECUTE,
-				"For a `risk: risky` ticket on a raft readied with `layers: reviewed`, Phase 4 runs per layer after `./zn finish` and before the next `./zn start`; non-risky layers (`easy` or `normal`) skip the per-layer code review and are reviewed in the landing's final review."
+				"For a `risk: risky` ticket on a raft readied with `layers: reviewed`, Phase 4 runs per layer after `zn finish` and before the next `zn start`; non-risky layers (`easy` or `normal`) skip the per-layer code review and are reviewed in the landing's final review."
 			)
 			says(
 				EXECUTE,
-				"Its files are `review-NNN.md` and `refute-NNN.md` in the issue's folder (`<root>/issues/active/<id>/`), numbered from 001 per issue. The tool stamps them: `./zn commit` (or the dispatcher, for a dispatched review) writes `Commit: <sha>` and `Patch: <id>` on their first lines from the layer's finish commit, and a reviewer never writes them."
+				"Its files are `review-NNN.md` and `refute-NNN.md` in the issue's folder (`<root>/issues/active/<id>/`), numbered from 001 per issue. The tool stamps them: `zn commit` (or the dispatcher, for a dispatched review) writes `Commit: <sha>` and `Patch: <id>` on their first lines from the layer's finish commit, and a reviewer never writes them."
 			)
 			says(
 				EXECUTE,
@@ -77,7 +77,7 @@ return t.spec("c0248 the documents say it", function(it)
 			-- zz-execute Phase 5: final review and bind per landing, shorter bind below a block, d0331 anchor kept
 			says(
 				EXECUTE,
-				"Run the final review and `./zn done` once per landing. When a layer is blocked, the green layers below it land now: `./zn done R0010 --through <issue>` lands only the layers up to that issue's, after its own final review (`final-review-NNN.md`) and trace (`trace-NNN.md`) over exactly those layers."
+				"Run the final review and `zn done` once per landing. When a layer is blocked, the green layers below it land now: `zn done R0010 --through <issue>` lands only the layers up to that issue's, after its own final review (`final-review-NNN.md`) and trace (`trace-NNN.md`) over exactly those layers."
 			)
 			says(EXECUTE, "the raft stays in `active/` until its last layer lands")
 			says(
@@ -86,22 +86,22 @@ return t.spec("c0248 the documents say it", function(it)
 			)
 			says(
 				EXECUTE,
-				"A layer that still sits on an older finish of the layer below (a fix made there after it was cut) is refused naming `./zn restack R0010`, which moves only its own commits onto `main`."
+				"A layer that still sits on an older finish of the layer below (a fix made there after it was cut) is refused naming `zn restack R0010`, which moves only its own commits onto `main`."
 			)
-			unsays(EXECUTE, "After an early landing run `./zn restack R0010`")
+			unsays(EXECUTE, "After an early landing run `zn restack R0010`")
 			-- d0331 pinned anchor kept verbatim, followed by c0248's sentence
 			says(
 				EXECUTE,
-				"after the last layer is finished, and the layers above any fixed layer are restacked, print the trace skeleton with `./zn trace <R-id>` and commit that skeleton as `trace.md` with `./zn commit`. On a raft readied with `layers: reviewed`, every name in this step is the landing's: the skeleton is `./zn trace <R-id> [--through <issue>]` over the layers this landing binds, committed as `trace-NNN.md`, and the reviewer writes `final-review-NNN.md` (answered in `final-refute-NNN.md`), where NNN is one more than the highest final review on `origin/main`."
+				"after the last layer is finished, and the layers above any fixed layer are restacked, print the trace skeleton with `zn trace <R-id>` and commit that skeleton as `trace.md` with `zn commit`. On a raft readied with `layers: reviewed`, every name in this step is the landing's: the skeleton is `zn trace <R-id> [--through <issue>]` over the layers this landing binds, committed as `trace-NNN.md`, and the reviewer writes `final-review-NNN.md` (answered in `final-refute-NNN.md`), where NNN is one more than the highest final review on `origin/main`."
 			)
 			says(
 				EXECUTE,
-				"A raft readied without `layers: reviewed` keeps the rule it was readied under: it has one `trace.md` and one `final-review-NNN.md`, and it lands whole with one `./zn done`, which refuses `--through`."
+				"A raft readied without `layers: reviewed` keeps the rule it was readied under: it has one `trace.md` and one `final-review-NNN.md`, and it lands whole with one `zn done`, which refuses `--through`."
 			)
 			-- zz-rules: d0331 anchor kept verbatim, followed by c0248's rule
 			says(
 				RULES,
-				"`--abort` restores the layers not yet pushed and leaves the pushed ones). Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `./zn done` merges the stack onto the newest `main` itself."
+				"`--abort` restores the layers not yet pushed and leaves the pushed ones). Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `zn done` merges the stack onto the newest `main` itself."
 			)
 			says(
 				RULES,
@@ -116,7 +116,7 @@ return t.spec("c0248 the documents say it", function(it)
 			-- zz-review: d0331 anchor kept verbatim, followed by c0248's per-landing clause and risky-only code mode
 			says(
 				REVIEW,
-				"Run once per raft on the finished stack, with the layers above any fixed layer restacked, on the model `./zn model final-review --for <R-id>` prints."
+				"Run once per raft on the finished stack, with the layers above any fixed layer restacked, on the model `zn model final-review --for <R-id>` prints."
 			)
 			says(
 				REVIEW,

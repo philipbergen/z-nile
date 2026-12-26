@@ -28,8 +28,8 @@ local function extractFastMonitor(): (boolean, string)
 		return true, (string.gsub(body :: string, "sleep 20", "sleep 1", 1))
 	end
 	t.assert(
-		string.find(cmd :: string, "./zn run --time 7200 -- ./zn approve --wait --until", 1, true) ~= nil,
-		"canonical command must be either bash -c poll loop or ./zn approve --wait"
+		string.find(cmd :: string, "zn run --time 7200 -- zn approve --wait --until", 1, true) ~= nil,
+		"canonical command must be either bash -c poll loop or zn approve --wait"
 	)
 	return false, ""
 end

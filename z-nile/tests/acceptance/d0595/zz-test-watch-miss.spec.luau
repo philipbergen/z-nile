@@ -40,7 +40,7 @@ return t.spec("d0595: zz-test watch-miss wording and c0263 retirement", function
 		t.expect(
 			has(
 				doc,
-				"That's a hole in the map, a chore (z-idea). `./zn watch-net` fills it and captures it, though it still types the capture a defect (d0353)."
+				"That's a hole in the map, a chore (z-idea). `zn watch-net` fills it and captures it, though it still types the capture a defect (d0353)."
 			)
 		).toBe(true)
 	end)

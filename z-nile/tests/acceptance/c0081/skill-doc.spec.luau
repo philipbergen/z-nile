@@ -42,9 +42,9 @@ return t.spec("c0870 tracker skill", function(it)
 
 	it("a Compaction bullet says how to run it and when, and that in-flight branches remap", function()
 		local line = bullet("- **Compaction**")
-		t.expect(says(line, "./zn compact")).toBe(true)
+		t.expect(says(line, "zn compact")).toBe(true)
 		t.expect(says(line, "--force")).toBe(true)
-		t.expect(says(line, "./zn remap")).toBe(true)
+		t.expect(says(line, "zn remap")).toBe(true)
 		t.expect(says(line, ".trackers/compaction.txt")).toBe(true) -- c0114 override: the map moved
 		-- a busy branch remaps before it merges, and the compaction lands only on the main it was made from
 		t.expect(says(line, "before merging `origin/main`")).toBe(true)
@@ -68,7 +68,7 @@ return t.spec("c0870 tracker skill", function(it)
 		local text = skill()
 		local other = string.match(text, "## Other commands\n(.-)\n## ") :: string
 		t.expect(other ~= nil).toBe(true)
-		for _, c in { "./zn compact", "./zn remap" } do
+		for _, c in { "zn compact", "zn remap" } do
 			t.expect(says(other, c)).toBe(true)
 		end
 	end)

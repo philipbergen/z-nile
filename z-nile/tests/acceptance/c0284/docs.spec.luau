@@ -13,7 +13,7 @@ end
 return t.spec("c0284 docs", function(it)
 	it("zz-rules and the README name the Provenance section", function()
 		local rules = fs.readFile(`{root}/z-nile/skills/zz-rules/SKILL.md`)
-		t.expect(has(rules, "its Provenance (the entries `./zn who` prints for it")).toBe(true)
+		t.expect(has(rules, "its Provenance (the entries `zn who` prints for it")).toBe(true)
 		local readme = fs.readFile(`{root}/z-nile/README.md`)
 		t.expect(has(readme, "lists its Provenance, the same entries `./zn who` prints")).toBe(true)
 		t.expect(

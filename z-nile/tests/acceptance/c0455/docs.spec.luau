@@ -46,7 +46,7 @@ return t.spec("c0455 the harvest rules in the skills", function(it)
 					"graduated.tsv",
 					"legacy-lessons.txt",
 					"never add a line",
-					"./zn lessons --graduate",
+					"zn lessons --graduate",
 				}
 			do
 				if not has(text, needle) then

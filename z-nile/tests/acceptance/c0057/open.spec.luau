@@ -132,7 +132,7 @@ return t.spec("c0550 board opens by default", function(it)
 				row = line
 			end
 		end
-		t.expect(string.find(row, "`./zn board [--out PATH] [-O]`", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(row, "`zn board [--out PATH] [-O]`", 1, true) ~= nil).toBe(true)
 		t.expect(string.find(row, "unless `-O`", 1, true) ~= nil).toBe(true)
 	end)
 end)

@@ -40,9 +40,9 @@ return t.spec("c0527: consolidated autonomy matrix", function(it)
 		has(matrix, "review tactics", "zz-rules Autonomy Matrix")
 
 		has(matrix, "Tier 2", "zz-rules Autonomy Matrix")
-		has(matrix, "./zn guess", "zz-rules Autonomy Matrix")
+		has(matrix, "zn guess", "zz-rules Autonomy Matrix")
 		has(matrix, "guess mode", "zz-rules Autonomy Matrix")
-		has(matrix, "./zn approve", "zz-rules Autonomy Matrix")
+		has(matrix, "zn approve", "zz-rules Autonomy Matrix")
 
 		has(matrix, "Tier 3", "zz-rules Autonomy Matrix")
 		has(matrix, "Hard stop", "zz-rules Autonomy Matrix")

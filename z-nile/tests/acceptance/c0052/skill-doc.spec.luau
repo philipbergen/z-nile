@@ -25,7 +25,7 @@ end
 return t.spec("tracker skill: Conflicts bullet", function(it)
 	it("renumber is called with just the id", function()
 		local line = conflicts()
-		t.expect(says(line, "./zn renumber <ID>")).toBe(true)
+		t.expect(says(line, "zn renumber <ID>")).toBe(true)
 		t.expect(says(line, "<next free>")).toBe(false)
 	end)
 

@@ -31,15 +31,15 @@ end
 
 return t.spec("c0473: headless autonomy bar in skills", function(it)
 	it(
-		"zz-rules Headless section allows autonomous execution mechanics via ./zn guess without halting",
+		"zz-rules Headless section allows autonomous execution mechanics via zn guess without halting",
 		function()
-			local headless = sectionBody(skill("zz-rules"), "## Headless (under `./zn dispatch`)")
+			local headless = sectionBody(skill("zz-rules"), "## Headless (under `zn dispatch`)")
 			has(headless, "ticket ordering", "zz-rules Headless")
 			has(headless, "`depends_on` sequencing", "zz-rules Headless")
 			has(headless, "chore splits", "zz-rules Headless")
 			has(headless, "review tactics", "zz-rules Headless")
 			has(headless, "guesses.md", "zz-rules Headless")
-			has(headless, "./zn guess", "zz-rules Headless")
+			has(headless, "zn guess", "zz-rules Headless")
 			has(headless, "without halting", "zz-rules Headless")
 		end
 	)
@@ -47,7 +47,7 @@ return t.spec("c0473: headless autonomy bar in skills", function(it)
 	it(
 		"zz-rules Headless section still escalates scope changes, invariant violations, and missing credentials",
 		function()
-			local headless = sectionBody(skill("zz-rules"), "## Headless (under `./zn dispatch`)")
+			local headless = sectionBody(skill("zz-rules"), "## Headless (under `zn dispatch`)")
 			has(headless, "scope change", "zz-rules Headless")
 			has(headless, "invariant violation", "zz-rules Headless")
 			has(headless, "missing credential", "zz-rules Headless")
@@ -62,24 +62,24 @@ return t.spec("c0473: headless autonomy bar in skills", function(it)
 	)
 
 	it(
-		"z-design clarifies that mechanical sequencing and review tactics use ./zn guess without halting",
+		"z-design clarifies that mechanical sequencing and review tactics use zn guess without halting",
 		function()
 			local design = skill("z-design")
 			has(design, "review tactics", "z-design")
 			has(design, "mechanical", "z-design")
-			has(design, "./zn guess", "z-design")
+			has(design, "zn guess", "z-design")
 			has(design, "without halting", "z-design")
 			has(design, "$ZN_DISPATCH_DIR/questions.md", "z-design")
 		end
 	)
 
 	it(
-		"zz-review clarifies that review tactics and mechanical sequencing use ./zn guess without halting",
+		"zz-review clarifies that review tactics and mechanical sequencing use zn guess without halting",
 		function()
 			local review = skill("zz-review")
 			has(review, "review tactics", "zz-review")
 			has(review, "mechanical", "zz-review")
-			has(review, "./zn guess", "zz-review")
+			has(review, "zn guess", "zz-review")
 			has(review, "without halting", "zz-review")
 			has(review, "scope", "zz-review")
 			has(review, "invariant violation", "zz-review")

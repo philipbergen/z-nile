@@ -20,6 +20,6 @@ return t.spec("c0460 board docs", function(it)
 			end
 		end
 		t.expect(row ~= "").toBe(true)
-		t.expect(string.find(row, "./zn board", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(row, "zn board", 1, true) ~= nil).toBe(true)
 	end)
 end)

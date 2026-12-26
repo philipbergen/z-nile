@@ -31,7 +31,7 @@ local PINNED = {
 		"z-nile",
 		"c0048",
 		"board-docs.spec.luau",
-		"bf36490d668bce63cf9996961582cb87c77da8437762d059f2bece0d27655251",
+		"0ef5b5dd7d2b535ac0024bfe8ea3cd6963f1842c3170d9bdc0099387b9e851da",
 	},
 	{
 		"z-nile",
@@ -43,7 +43,7 @@ local PINNED = {
 		"z-nile",
 		"c0057",
 		"open.spec.luau",
-		"5cb202e2b16fbdfb63585208c596caa82883952726c70fc883c67275639f1db3",
+		"612bb85895e4208aec7b3ed6facb2bd3acf75d265cc2b7369342722b63f101e6",
 	},
 	{
 		"z-nile",

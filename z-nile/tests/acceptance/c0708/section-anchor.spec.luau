@@ -7,7 +7,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
 
-local HEADING = "## Headless (under `./zn dispatch`)"
+local HEADING = "## Headless (under `zn dispatch`)"
 local FULL_HEADING = "\n" .. HEADING .. "\n"
 local CACHE_BASE = ".cache/c0708-section-anchor"
 
@@ -89,13 +89,13 @@ local function replaceHeadingOnce(rules: string, replacement: string): string
 end
 
 local ALLOW_CASE =
-	"zz-rules Headless section allows autonomous execution mechanics via ./zn guess without halting"
+	"zz-rules Headless section allows autonomous execution mechanics via zn guess without halting"
 local ESCALATE_CASE =
 	"zz-rules Headless section still escalates scope changes, invariant violations, and missing credentials"
 local DESIGN_CASE =
-	"z-design clarifies that mechanical sequencing and review tactics use ./zn guess without halting"
+	"z-design clarifies that mechanical sequencing and review tactics use zn guess without halting"
 local REVIEW_CASE =
-	"zz-review clarifies that review tactics and mechanical sequencing use ./zn guess without halting"
+	"zz-review clarifies that review tactics and mechanical sequencing use zn guess without halting"
 
 return t.spec("c0708: headless-autonomy sectionBody full-line heading anchor", function(it)
 	it("passes when an inline cross-reference to the heading appears before the real heading", function()

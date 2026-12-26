@@ -165,18 +165,18 @@ func TestC0692AC1_AgentsMdParagraph(t *testing.T) {
 	}
 
 	requireAll(t, para, "AGENTS.md **Eager parallel execution:**", []string{
-		"./zn approve <id>",
+		"zn approve <id>",
 		"without stopping for redundant confirmation",
-		"./zn ready <id>",
-		"./zn ready <R-id>",
+		"zn ready <id>",
+		"zn ready <R-id>",
 		"clean `main` checkout",
 		"`z-code`",
-		"./zn work next <R-id>",
+		"zn work next <R-id>",
 		"already-active",
 		"approval monitor",
 		"independent ready issues",
 		"no direct or transitive dependency",
-		"./zn work next",
+		"zn work next",
 		"instead of idling",
 		"Tier 3",
 		"## Autonomy Matrix",
@@ -188,9 +188,9 @@ func TestC0692AC1_AgentsMdParagraph(t *testing.T) {
 		"self-approval",
 		"--check",
 		"ZN_DISPATCH=1",
-		"changes to `./zn` tooling",
+		"changes to `zn` tooling",
 		"remain forbidden",
-		"## Headless (under `./zn dispatch`)",
+		"## Headless (under `zn dispatch`)",
 	})
 	assertNoUnnegatedProhibited(t, para, "AGENTS.md **Eager parallel execution:**")
 }
@@ -205,24 +205,24 @@ func TestC0692AC1_ZzRulesSection(t *testing.T) {
 	_, matIdx := extractSection(t, rules, "## Autonomy Matrix", "zz-rules/SKILL.md")
 	_, monIdx := extractSection(t, rules, "## Approval monitor on wait", "zz-rules/SKILL.md")
 	sec, eagerIdx := extractSection(t, rules, "## Eager parallel execution", "zz-rules/SKILL.md")
-	_, hdIdx := extractSection(t, rules, "## Headless (under `./zn dispatch`)", "zz-rules/SKILL.md")
+	_, hdIdx := extractSection(t, rules, "## Headless (under `zn dispatch`)", "zz-rules/SKILL.md")
 	_, lsIdx := extractSection(t, rules, "## Lessons", "zz-rules/SKILL.md")
 	if !(matIdx < monIdx && monIdx < eagerIdx && eagerIdx < hdIdx && hdIdx < lsIdx) {
 		t.Errorf("zz-rules section order wrong: matrix=%d, monitor=%d, eager=%d, headless=%d, lessons=%d", matIdx, monIdx, eagerIdx, hdIdx, lsIdx)
 	}
 
 	requireAll(t, sec, "zz-rules ## Eager parallel execution", []string{
-		"./zn approve <id>",
-		"./zn approve <id> --check",
+		"zn approve <id>",
+		"zn approve <id> --check",
 		"exit",
 		"clean `main` checkout",
-		"./zn ready <id>",
-		"./zn ready <R-id>",
+		"zn ready <id>",
+		"zn ready <R-id>",
 		"`z-code`",
-		"./zn work next <R-id>",
+		"zn work next <R-id>",
 		"active raft",
 		"## Approval monitor on wait",
-		"./zn work next",
+		"zn work next",
 		"independent ready issues",
 		"no direct or transitive dependency",
 		"Tier 3",
@@ -236,12 +236,12 @@ func TestC0692AC1_ZzRulesSection(t *testing.T) {
 		"No self-approval",
 		"without `--check`",
 		"approval.md",
-		"`./zn` tooling",
+		"`zn` tooling",
 		"ZN_DISPATCH=1",
-		"## Headless (under `./zn dispatch`)",
-		"never run `./zn approve`",
+		"## Headless (under `zn dispatch`)",
+		"never run `zn approve`",
 		"never branch off",
-		"never run `./zn approve` without `--check`",
+		"never run `zn approve` without `--check`",
 		"never edit `approval.md`",
 		"never bypass Tier 3",
 		"never merge pull requests",

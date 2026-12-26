@@ -51,7 +51,7 @@ func TestAC4_ApproveAndRulesSayWhatTasteWrites(t *testing.T) {
 	approve := repoFile(t, "z-nile/skills/z-approve/SKILL.md")
 	mustHave(t, "z-approve", approve, "--taste", "taste-candidates.md")
 	rules := repoFile(t, "z-nile/skills/zz-rules/SKILL.md")
-	mustHave(t, "zz-rules", rules, "./zn taste mine [--last N]", "--taste", ".cache/taste-candidates.md")
+	mustHave(t, "zz-rules", rules, "zn taste mine [--last N]", "--taste", ".cache/taste-candidates.md")
 	arch := repoFile(t, "z-nile/skills/zz-arch/SKILL.md")
 	mustHave(t, "zz-arch", arch, "`internal/taste`")
 }

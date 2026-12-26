@@ -394,7 +394,7 @@ return t.spec("c0611 AC4 Go quality gates, restated docs and the narrowed promot
 
 		local rules = read("z-nile/skills/zz-rules/SKILL.md")
 		t.expect(has(section(rules, "## Worktrees", "\n## "), "`hook`")).toBe(true)
-		t.expect(has(section(rules, "## Other commands", "\n## "), "./zn hook")).toBe(true)
+		t.expect(has(section(rules, "## Other commands", "\n## "), "zn hook")).toBe(true)
 
 		local arch = read("z-nile/skills/zz-arch/SKILL.md")
 		t.expect(has(arch, "internal/cmd/hook")).toBe(true)

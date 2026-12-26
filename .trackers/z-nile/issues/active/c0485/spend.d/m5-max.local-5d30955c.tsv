@@ -1,0 +1,36 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 03:37	affected	0	0	test			256.411	35.118		256.411	tokens,ai
+2026-12-26 03:51	12 specs	0	0	test			54.649	30.548		54.649	tokens,ai
+2026-12-26 03:53	2 specs	0	0	test			9.652	7.029		9.652	tokens,ai
+2026-12-26 03:59	26 runs	0	0	other			2107.513	1072.363			tokens,ai
+2026-12-26 03:59	c0485: sweep live ./zn to zn and update declared overrides (blocked on undeclared drift)	886	879	build							tokens,wall,cpu,ai
+2026-12-26 04:49	2 specs	0	0	test			155.321	7.828		155.321	tokens,ai
+2026-12-26 04:50	2 specs	0	0	test			10.827	3.453		10.827	tokens,ai
+2026-12-26 04:51	2 specs	0	0	test			14.266	3.397		14.266	tokens,ai
+2026-12-26 04:52	1 spec	0	0	test			26.394	5.244		26.394	tokens,ai
+2026-12-26 04:55	affected	0	0	test			187.708	17.345		187.708	tokens,ai
+2026-12-26 05:00	60 specs	0	0	test			221.304	3.747		221.304	tokens,ai
+2026-12-26 05:01	1 spec	0	0	test			6.461	4.763		6.461	tokens,ai
+2026-12-26 05:01	1 spec	0	0	test			7.251	3.295		7.251	tokens,ai
+2026-12-26 05:01	1 spec	0	0	test			10.703	3.012		10.703	tokens,ai
+2026-12-26 05:06	6 specs	0	0	test			21.111	4.536		21.111	tokens,ai
+2026-12-26 05:02	2 runs	0	0	other			0.019	0.014			tokens,ai
+2026-12-26 05:09	c0485: update c0523, f0461, c0716 overrides and record verification	8	8	build							tokens,wall,cpu,ai
+2026-12-26 05:13	static	0	0	test			184.994	19.911		184.994	tokens,ai
+2026-12-26 05:13	c0485: format c0466/docs.spec.luau	75	4	build							tokens,wall,cpu,ai
+2026-12-26 05:19	static	0	0	test			276.139	16.975		276.139	tokens,ai
+2026-12-26 05:23	static	0	0	test			194.399	16.093		194.399	tokens,ai
+2026-12-26 05:35	static	0	0	test			490.254	26.760		490.254	tokens,ai
+2026-12-26 05:39	static	0	0	test			197.720	21.249		197.720	tokens,ai
+2026-12-26 06:24	static	0	0	test			102.665	15.841		102.665	tokens,ai
+2026-12-26 06:26	static	0	0	test			93.755	15.722		93.755	tokens,ai
+2026-12-26 06:26	1 spec	0	0	test			4.521	3.423		4.521	tokens,ai
+2026-12-26 06:27	59 specs	0	0	test			62.078	2.842		62.078	tokens,ai
+2026-12-26 06:28	1 spec	0	0	test			10.638	2.649		10.638	tokens,ai
+2026-12-26 06:28	2 runs	0	0	other			61.052	39.001			tokens,ai
+2026-12-26 06:31	1 spec	0	0	test			6.802	2.869		6.802	tokens,ai
+2026-12-26 07:20	9 specs	0	0	test			25.394	5.256		25.394	tokens,ai
+2026-12-26 07:22	static	0	0	test			102.265	27.232		102.265	tokens,ai
+2026-12-26 07:22	1 spec	0	0	test			5.950	4.502		5.950	tokens,ai
+2026-12-26 07:24	58 specs	0	0	test			77.245	4.484		77.245	tokens,ai
+2026-12-26 07:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

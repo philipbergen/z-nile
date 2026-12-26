@@ -78,14 +78,14 @@ return t.spec("f0421: the skills describe rounds as maximums", function(it)
 			)
 		).toBe(true)
 		t.expect(has(design, "`- design-review-002 F2: ...`")).toBe(true)
-		t.expect(has(design, "`./zn rounds <id> [--kind design]`")).toBe(true)
-		t.expect(has(design, "`./zn guess <id> --step design`")).toBe(true)
+		t.expect(has(design, "`zn rounds <id> [--kind design]`")).toBe(true)
+		t.expect(has(design, "`zn guess <id> --step design`")).toBe(true)
 		local execute = skill("zz-execute")
 		t.expect(has(execute, "Between rounds the author answers every finding in the refute file"))
 			.toBe(true)
 		t.expect(has(execute, "`- final-review-002 F2: ...`")).toBe(true) -- c0458: the one review is the final review
-		t.expect(has(execute, "`./zn guess <id> --step build`")).toBe(true)
-		t.expect(has(execute, "`./zn rounds <R-id> --kind final`")).toBe(true)
+		t.expect(has(execute, "`zn guess <id> --step build`")).toBe(true)
+		t.expect(has(execute, "`zn rounds <R-id> --kind final`")).toBe(true)
 		local rules = skill("zz-rules")
 		t.expect(
 			has(

@@ -53,7 +53,7 @@ return t.spec("f0465 module layout, f0423 handoff, and docs", function(it)
 				.toBe(false)
 			t.expect(has(f423, "normal") and has(f423, "risky")).toBe(true)
 			-- f0423 no longer defines ./zn rework, rework.luau, or AC10-AC12/AC16 as its own build work (S5)
-			t.expect(has(f423, "### 6. Rework (`./zn rework`, `z-nile/engine/rework.luau`)")).toBe(false)
+			t.expect(has(f423, "### 6. Rework (`zn rework`, `z-nile/engine/rework.luau`)")).toBe(false)
 			t.expect(has(f423, "**Rework, design and code stages:** add `rework.luau`")).toBe(false)
 			t.expect(has(f423, "rework.luau")).toBe(false)
 			t.expect(has(f423, "rework.spec.luau -> AC10-AC12")).toBe(false)
@@ -62,7 +62,7 @@ return t.spec("f0465 module layout, f0423 handoff, and docs", function(it)
 	)
 
 	it(
-		"AC9: usage text and skills document pre-code approval, ./zn rework, <ID>/rework.md, and z-design open-rework rules",
+		"AC9: usage text and skills document pre-code approval, zn rework, <ID>/rework.md, and z-design open-rework rules",
 		function()
 			local usage = process.exec("./zn", {}, { cwd = TOP })
 			t.expect(usage.ok).toBe(true)
@@ -74,15 +74,15 @@ return t.spec("f0465 module layout, f0423 handoff, and docs", function(it)
 			t.expect(has(zready, "easy")).toBe(true)
 
 			local zdesign = read("z-nile/skills/z-design/SKILL.md")
-			t.expect(has(zdesign, "./zn rework")).toBe(true)
+			t.expect(has(zdesign, "zn rework")).toBe(true)
 			t.expect(has(zdesign, "rework.md")).toBe(true)
 
 			local zapprove = read("z-nile/skills/z-approve/SKILL.md")
-			t.expect(has(zapprove, "./zn rework is not built")).toBe(false)
-			t.expect(has(zapprove, "./zn rework")).toBe(true)
+			t.expect(has(zapprove, "zn rework is not built")).toBe(false)
+			t.expect(has(zapprove, "zn rework")).toBe(true)
 
 			local zzrules = read("z-nile/skills/zz-rules/SKILL.md")
-			t.expect(has(zzrules, "| rework | `./zn rework")).toBe(true)
+			t.expect(has(zzrules, "| rework | `zn rework")).toBe(true)
 			t.expect(has(zzrules, "<ID>/rework.md")).toBe(true)
 		end
 	)

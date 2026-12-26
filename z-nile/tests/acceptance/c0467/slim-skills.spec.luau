@@ -31,11 +31,11 @@ end
 
 local LESSONS_POINTER = "Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it."
 local HEADLESS_POINTER =
-	"Read the `## Headless (under `./zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step."
+	"Read the `## Headless (under `zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step."
 
 return t.spec("c0467 slim skills to judgment rules", function(it)
 	it(
-		"AC1: zz-execute Phase 5 step 5 drops the ./zn done refusal list and keeps the command, commit record, and recovery",
+		"AC1: zz-execute Phase 5 step 5 drops the zn done refusal list and keeps the command, commit record, and recovery",
 		function()
 			local p5 = section(read("z-nile/skills/zz-execute/SKILL.md"), "Phase 5: Done")
 			-- Removed refusal list (all conditions printed by ./zn done)
@@ -48,8 +48,7 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 				)
 			).toBe(false)
 			-- Replacement naming command and moment, plus unprinted binding-commit fact and recovery
-			t.expect(has(p5, "5. `./zn done R0010` lands the stack once the harvest is confirmed."))
-				.toBe(true)
+			t.expect(has(p5, "5. `zn done R0010` lands the stack once the harvest is confirmed.")).toBe(true)
 			t.expect(
 				has(
 					p5,
@@ -57,17 +56,14 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 				)
 			).toBe(true)
 			t.expect(
-				has(
-					p5,
-					"The human runs `./zn approve <id>` again when the contract changed, then `./zn done`."
-				)
+				has(p5, "The human runs `zn approve <id>` again when the contract changed, then `zn done`.")
 			)
 				.toBe(true)
 		end
 	)
 
 	it(
-		"AC2: z-design Claim it drops the ./zn status preparing refusal sentences and keeps unprinted state, legacy, unfold, and rework rules",
+		"AC2: z-design Claim it drops the zn status preparing refusal sentences and keeps unprinted state, legacy, unfold, and rework rules",
 		function()
 			local s1 = section(read("z-nile/skills/z-design/SKILL.md"), "1. Claim the issue")
 			-- Removed refusal sentences (printed by ./zn status <id> preparing)
@@ -82,7 +78,7 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 			-- Replacement naming command, moment, and unprinted publish effect
 			-- c0637 override: the claim publishes on `origin/main` or on `refs/zn/state/status` (f0617)
 			local claimLine = string.match(s1, "%- %*%*Claim it%*%*:[^\n]+") or ""
-			t.expect(has(claimLine, "- **Claim it**: `./zn status <id> preparing`")).toBe(true)
+			t.expect(has(claimLine, "- **Claim it**: `zn status <id> preparing`")).toBe(true)
 			t.expect(
 				has(claimLine, "publishes the claim on `origin/main` at once")
 					or has(claimLine, "`refs/zn/state/status`")
@@ -92,7 +88,7 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 			t.expect(
 				has(
 					s1,
-					"`./zn new` writes `idea: unchallenged`; `./zn idea` writes `<issue-dir>/idea-review-001.md` and sets `idea: challenged`."
+					"`zn new` writes `idea: unchallenged`; `zn idea` writes `<issue-dir>/idea-review-001.md` and sets `idea: challenged`."
 				)
 			).toBe(true)
 			t.expect(
@@ -101,21 +97,21 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 					"A ticket with no `idea:` key was captured before this stage and may be claimed as before."
 				)
 			).toBe(true)
-			t.expect(has(s1, "Give a claim back with `./zn status <id> new`.")).toBe(true)
+			t.expect(has(s1, "Give a claim back with `zn status <id> new`.")).toBe(true)
 			t.expect(
 				has(
 					s1,
-					"An issue already in a raft is redesigned through its raft: the claim refuses it until z-raft takes it out (`./zn unfold <R-id> <id>`)."
+					"An issue already in a raft is redesigned through its raft: the claim refuses it until z-raft takes it out (`zn unfold <R-id> <id>`)."
 				)
 			).toBe(true)
-			t.expect(has(s1, "The one exception is when the owner sent it back via `./zn rework`")).toBe(true)
+			t.expect(has(s1, "The one exception is when the owner sent it back via `zn rework`")).toBe(true)
 			t.expect(has(s1, "An open `idea` rework must be re-captured first")).toBe(true)
 			t.expect(has(s1, "z-design makes no raft: it ends at a prepared issue with no raft")).toBe(true)
 		end
 	)
 
 	it(
-		"AC3: z-design step 5.5 drops the ./zn status prepared refusal clause and keeps carried and offline recovery",
+		"AC3: z-design step 5.5 drops the zn status prepared refusal clause and keeps carried and offline recovery",
 		function()
 			local s5 = section(read("z-nile/skills/z-design/SKILL.md"), "5. Adversarial design review")
 			-- Removed refusal clause (printed by ./zn status <id> prepared)
@@ -125,7 +121,7 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 			t.expect(
 				has(
 					s5,
-					"When the open list is empty or ruled, set `design: ready` on the issue, **then run `./zn status <id> prepared`** (carried: it edits the local document), and only then make the prep commit (`status` needs an origin: with `PICKMAN_PUBLISH=0` or no origin, edit the `status:` line by hand to `prepared-<three words>` instead)."
+					"When the open list is empty or ruled, set `design: ready` on the issue, **then run `zn status <id> prepared`** (carried: it edits the local document), and only then make the prep commit (`status` needs an origin: with `PICKMAN_PUBLISH=0` or no origin, edit the `status:` line by hand to `prepared-<three words>` instead)."
 				)
 			).toBe(true)
 			t.expect(has(s5, "Do not run it yourself.")).toBe(true)
@@ -133,25 +129,25 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 	)
 
 	it(
-		"AC4: z-ready drops ./zn ready mechanical checks and step 3 check/write recap while keeping unprinted rules and unchecked acceptance specs",
+		"AC4: z-ready drops zn ready mechanical checks and step 3 check/write recap while keeping unprinted rules and unchecked acceptance specs",
 		function()
 			local ready = read("z-nile/skills/z-ready/SKILL.md")
 			-- Step 2: removed mechanical check bullets and intro
-			t.expect(has(ready, "`./zn ready` enforces every rule below except the acceptance specs one"))
+			t.expect(has(ready, "`zn ready` enforces every rule below except the acceptance specs one"))
 				.toBe(false)
 			t.expect(has(ready, "- The raft and every member are `design: ready`.")).toBe(false)
 			t.expect(has(ready, "- Every issue has a `check.sh` with at least one `check`.")).toBe(false)
 			t.expect(
 				has(
 					ready,
-					"- `./zn status <R-id>` prints `prepared`: the prep PR has merged and main is current."
+					"- `zn status <R-id>` prints `prepared`: the prep PR has merged and main is current."
 				)
 			).toBe(false)
 			-- Step 2: replacement intro and kept items (including unchecked acceptance specs and depends_on recovery)
 			t.expect(
 				has(
 					ready,
-					"Run `./zn ready <id>` in step 3 to check the raft's mechanical readiness; check the points below before running it."
+					"Run `zn ready <id>` in step 3 to check the raft's mechanical readiness; check the points below before running it."
 				)
 			).toBe(true)
 			t.expect(has(ready, "Pre-code approval (`f0465`):")).toBe(true)
@@ -171,7 +167,7 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 				has(ready, "The executing agent starts from origin/main, so it must see the same files.")
 			)
 				.toBe(true)
-			t.expect(has(ready, "`./zn ready <R-id> --on <R-id>`")).toBe(true)
+			t.expect(has(ready, "`zn ready <R-id> --on <R-id>`")).toBe(true)
 			-- Step 3: removed printed checks/writes recap
 			t.expect(has(ready, "It checks the main checkout is on `main` and clean")).toBe(false)
 			t.expect(has(ready, "It then pulls the main checkout (a fast-forward)")).toBe(false)
@@ -179,23 +175,23 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 			t.expect(
 				has(
 					ready,
-					"3. **Ready it.** Once readiness checks pass, run `./zn sync` and then `./zn ready <id>` in the main checkout; its published tracker-only commit rewrites item paths in `check.sh`, and git ignores the written `prompt.md`."
+					"3. **Ready it.** Once readiness checks pass, run `zn sync` and then `zn ready <id>` in the main checkout; its published tracker-only commit rewrites item paths in `check.sh`, and git ignores the written `prompt.md`."
 				)
 			).toBe(true)
 		end
 	)
 
 	it(
-		"AC5: zz-review drops the ./zn lessons --check-review refusal sentence while keeping the run instruction and send-back rule",
+		"AC5: zz-review drops the zn lessons --check-review refusal sentence while keeping the run instruction and send-back rule",
 		function()
 			local review = read("z-nile/skills/zz-review/SKILL.md")
 			t.expect(
 				has(
 					review,
-					"`./zn lessons --check-review` refuses a file that has findings and no step lines (unbolded, at the start of a line)."
+					"`zn lessons --check-review` refuses a file that has findings and no step lines (unbolded, at the start of a line)."
 				)
 			).toBe(false)
-			t.expect(has(review, "Before you end, run `./zn lessons --check-review <the file you wrote>`"))
+			t.expect(has(review, "Before you end, run `zn lessons --check-review <the file you wrote>`"))
 				.toBe(true)
 			t.expect(
 				has(
@@ -217,14 +213,14 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 			t.expect(
 				has(
 					section(read("z-nile/skills/z-work/SKILL.md"), "Guess mode"),
-					"Never guess under `./zn dispatch`"
+					"Never guess under `zn dispatch`"
 				)
 			).toBe(true)
 			-- Headless pointer intact in z-idea, z-design, z-code
 			for _, name in { "z-idea", "z-design", "z-code" } do
 				t.expect(
 					has(
-						section(read(`z-nile/skills/{name}/SKILL.md`), "Headless (under `./zn dispatch`)"),
+						section(read(`z-nile/skills/{name}/SKILL.md`), "Headless (under `zn dispatch`)"),
 						HEADLESS_POINTER
 					)
 				).toBe(true)
@@ -247,13 +243,13 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 			end
 			-- Five unchanged in-scope files keep their own steps and sections
 			t.expect(
-				has(read("z-nile/skills/z-idea/SKILL.md"), "4. **Write the idea**: `./zn idea <id> --text")
+				has(read("z-nile/skills/z-idea/SKILL.md"), "4. **Write the idea**: `zn idea <id> --text")
 			)
 				.toBe(true)
 			t.expect(
 				has(
 					read("z-nile/skills/z-work/SKILL.md"),
-					"The ordering is `./zn work next`; this skill has none."
+					"The ordering is `zn work next`; this skill has none."
 				)
 			).toBe(true)
 			t.expect(has(read("z-nile/skills/z-code/SKILL.md"), "There is no separate run protocol."))

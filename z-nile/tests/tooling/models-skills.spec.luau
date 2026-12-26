@@ -22,14 +22,14 @@ local function absent(text: string, needle: string, where: string)
 	t.assert(string.find(text, needle, 1, true) == nil, `{where} still contains: {needle}`)
 end
 
-return t.spec("f0421 step 7: the model of an activity is the one ./zn model names", function(it)
+return t.spec("f0421 step 7: the model of an activity is the one zn model names", function(it)
 	it(
-		"AGENTS.md: the Subagents paragraph names ./zn model, keeps no fork subagents, and says what each exit means",
+		"AGENTS.md: the Subagents paragraph names zn model, keeps no fork subagents, and says what each exit means",
 		function()
 			local text = read("AGENTS.md")
 			has(
 				text,
-				"**Subagents:** don't use `fork` subagents. In an interactive session, an activity (a design, a review, a layer) runs on the model `./zn model <activity> --for <id>` prints",
+				"**Subagents:** don't use `fork` subagents. In an interactive session, an activity (a design, a review, a layer) runs on the model `zn model <activity> --for <id>` prints",
 				"AGENTS.md"
 			)
 			has(
@@ -37,7 +37,7 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 				"start one plain subagent (general-purpose) for that activity, in Claude Code with its `subagent=` word as `model`",
 				"AGENTS.md"
 			)
-			has(text, "Any other subagent uses `./zn model light`", "AGENTS.md")
+			has(text, "Any other subagent uses `zn model light`", "AGENTS.md")
 			has(
 				text,
 				'On exit 1 don\'t do the activity: print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it',
@@ -63,12 +63,12 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 		end
 	)
 
-	it("z-work rule 3 points every action that needs a model at ./zn model", function()
+	it("z-work rule 3 points every action that needs a model at zn model", function()
 		local text = skill("z-work")
 		has(text, "Do that one action and nothing past it. An action that needs a model", "z-work")
 		has(
 			text,
-			"runs on the one `./zn model <activity> --for <id>` prints: in Claude Code a subagent with its `subagent=` word and `effort=`",
+			"runs on the one `zn model <activity> --for <id>` prints: in Claude Code a subagent with its `subagent=` word and `effort=`",
 			"z-work"
 		)
 		has(
@@ -84,40 +84,40 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 		)
 	end)
 
-	it("z-design and z-raft start the writer and the reviewer on the model ./zn model prints", function()
+	it("z-design and z-raft start the writer and the reviewer on the model zn model prints", function()
 		local design = skill("z-design")
-		has(design, "run `./zn model design --for <id>`", "z-design")
-		has(design, "on the model `./zn model design-review --for <id>` prints", "z-design")
+		has(design, "run `zn model design --for <id>`", "z-design")
+		has(design, "on the model `zn model design-review --for <id>` prints", "z-design")
 		has(design, "starts it on that model", "z-design")
 		has(design, "with that line, and never on another model", "z-design")
-		has(design, "`./zn model design-answer --for <id>`", "z-design")
+		has(design, "`zn model design-answer --for <id>`", "z-design")
 		local raft = skill("z-raft")
-		has(raft, "on the model `./zn model raft-review --for <R-id>` prints", "z-raft")
-		has(raft, "run `./zn model raft --for <R-id>` first", "z-raft")
+		has(raft, "on the model `zn model raft-review --for <R-id>` prints", "z-raft")
+		has(raft, "run `zn model raft --for <R-id>` first", "z-raft")
 	end)
 
 	it("zz-review and zz-execute say which model the reviewer and the builder run on", function()
 		local review = skill("zz-review")
 		has(
 			review,
-			"A review runs on the model `./zn model <activity> --for <id>` prints: design-review for design, raft-review for a raft, final-review for the final review",
+			"A review runs on the model `zn model <activity> --for <id>` prints: design-review for design, raft-review for a raft, final-review for the final review",
 			"zz-review"
 		)
 		has(
 			review,
-			"A reviewer on another model than the one that wrote the text is preferred; its own model is allowed, and the record says when it was (`same-model=yes` on `./zn model <activity> --for <id>`, and the review's spend row note). A reviewer is still a clean context: a separate session with no view of the writer's reasoning, which is unchanged and strict.",
+			"A reviewer on another model than the one that wrote the text is preferred; its own model is allowed, and the record says when it was (`same-model=yes` on `zn model <activity> --for <id>`, and the review's spend row note). A reviewer is still a clean context: a separate session with no view of the writer's reasoning, which is unchanged and strict.",
 			"zz-review"
 		)
-		has(review, "on the model `./zn model final-review --for <R-id>` prints", "zz-review")
+		has(review, "on the model `zn model final-review --for <R-id>` prints", "zz-review")
 		local execute = skill("zz-execute")
-		has(execute, "run `./zn model code --for <issue>`", "zz-execute")
-		has(execute, "`./zn model final-answer --for <R-id>`", "zz-execute")
-		has(execute, "on the model `./zn model final-review --for <R-id>` prints", "zz-execute") -- c0458: the one review
+		has(execute, "run `zn model code --for <issue>`", "zz-execute")
+		has(execute, "`zn model final-answer --for <R-id>`", "zz-execute")
+		has(execute, "on the model `zn model final-review --for <R-id>` prints", "zz-execute") -- c0458: the one review
 		has(execute, "starts it on that model", "zz-execute")
 		has(execute, "start the reviewer subagent with that line", "zz-execute")
 		has(
 			execute,
-			"or a fresh subagent on the model `./zn model final-review --for <R-id>` prints, in final mode",
+			"or a fresh subagent on the model `zn model final-review --for <R-id>` prints, in final mode",
 			"zz-execute"
 		)
 	end)

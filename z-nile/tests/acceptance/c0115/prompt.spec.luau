@@ -120,7 +120,7 @@ return t.spec("c0115 a prompt names z-nile's skills and its own project's", func
 			t.expect(has(prompt, "pickman-play/feel")).toBe(false)
 			t.expect(has(prompt, '<file path=".claude/')).toBe(false)
 			t.expect(has(prompt, "This raft is the pickman project's.")).toBe(true)
-			t.expect(has(prompt, "Search with `./zn lessons <terms>`")).toBe(true)
+			t.expect(has(prompt, "Search with `zn lessons <terms>`")).toBe(true)
 			t.expect(has(prompt, "{{")).toBe(false)
 		end
 	)

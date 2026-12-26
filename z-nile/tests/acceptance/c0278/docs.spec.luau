@@ -33,7 +33,7 @@ return t.spec("c0278 docs", function(it)
 		local statuses = bullet(text, "- **Statuses**")
 		t.expect(says(statuses, "`new -> preparing -> prepared -> active -> done`")).toBe(true)
 		t.expect(says(statuses, "`closed` (won't do)")).toBe(true)
-		t.expect(says(statuses, "set only by `./zn close`")).toBe(true)
+		t.expect(says(statuses, "set only by `zn close`")).toBe(true)
 		t.expect(says(statuses, "nothing moves a closed issue")).toBe(true)
 		local published = bullet(text, "- **Published or carried.**")
 		t.expect(says(published, "`close`")).toBe(true)
@@ -50,18 +50,18 @@ return t.spec("c0278 docs", function(it)
 
 	it("zz-rules' commands table has a close row and Other commands lists close and list closed", function()
 		local text = rules()
-		local row = bullet(text, '| close | `./zn close <issue> --reason "<why>" [--carry]` |')
+		local row = bullet(text, '| close | `zn close <issue> --reason "<why>" [--carry]` |')
 		for _, needle in
 			{
 				"`wont_do: <why>`",
 				"`closed-…`",
 				"in a worktree",
 				"`--carry`",
-				"`./zn list closed`",
-				"`./zn find`",
+				"`zn list closed`",
+				"`zn find`",
 				"preparing",
 				"`depends_on`",
-				"`./zn unfold",
+				"`zn unfold",
 			}
 		do
 			if not says(row, needle) then
@@ -70,9 +70,9 @@ return t.spec("c0278 docs", function(it)
 		end
 		local other = string.match(text, "## Other commands\n(.-)\n## ") :: string
 		t.expect(other ~= nil).toBe(true)
-		t.expect(says(other, '- `./zn close <issue> --reason "<why>" [--carry]`')).toBe(true)
-		t.expect(says(other, "- `./zn list [backlog|active|done|closed]`")).toBe(true)
-		t.expect(says(other, "- `./zn list [backlog|active|done]`\n")).toBe(false)
+		t.expect(says(other, '- `zn close <issue> --reason "<why>" [--carry]`')).toBe(true)
+		t.expect(says(other, "- `zn list [backlog|active|done|closed]`")).toBe(true)
+		t.expect(says(other, "- `zn list [backlog|active|done]`\n")).toBe(false)
 	end)
 
 	it(
