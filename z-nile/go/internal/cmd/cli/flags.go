@@ -29,6 +29,7 @@ var defaultBoolFlags = map[string]bool{
 	"--carry":          true,
 	"--one":            true,
 	"--queue":          true,
+	"--rules":          true,
 	"--continue":       true,
 	"--abort":          true,
 	"--cascade":        true,

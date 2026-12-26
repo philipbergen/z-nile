@@ -121,52 +121,60 @@ func (c *command) apply(run, root string, shown []QueueRow) (int, error) {
 	}
 	t := a.tally
 	c.say("%s: %d approved, %d already approved, %d reworked, %d left waiting, %d refused", run, t.recorded, t.already, t.reworked, t.waiting, t.refused)
-	if len(a.touchedRafts) > 0 {
-		units := make([]DepUnit, 0, len(a.touchedRafts))
-		for _, rid := range a.touchedRafts {
-			var waits []string
-			if on := guardutil.ReadyRecordOf(c.ctx, c.env.RepoRoot, c.env.Environ, rid).On; on != "" {
-				waits = []string{on}
-			}
-			units = append(units, DepUnit{ID: rid, WaitsOn: waits})
-		}
-		bands, _ := DepGraphBands(units)
-		ordered := slices.Clone(a.touchedRafts)
-		slices.SortFunc(ordered, func(x, y string) int {
-			if bands[x] != bands[y] {
-				if bands[x] < bands[y] {
-					return -1
-				}
-				return 1
-			}
-			return strings.Compare(x, y)
-		})
-		runDone := c.opts.RunDone
-		if runDone == nil {
-			runDone = cmddone.Run
-		}
-		for _, raftID := range ordered {
-			wtDir := filepath.Join(a.root, ".worktree", raftID)
-			if !guardutil.IsDir(wtDir) {
-				continue
-			}
-			if cli.HasOrigin(c.ctx, wtDir, c.env.Environ) {
-				_, _, _ = stateutil.TryGit(c.ctx, c.within(wtDir), "fetch", "-q", "origin")
-			}
-			dec := stageproof.Decide(CollectLandFact(c.ctx, c.env, wtDir, raftID, false))
-			if !dec.Land {
-				continue
-			}
-			c.say("All approvals hold for %s; running zn done %s", raftID, raftID)
-			doneEnv := c.within(wtDir, "ZN_APPROVE_NO_DONE", "")
-			if code := runDone(c.ctx, doneEnv, []string{raftID}); code != 0 {
-				c.warn("%s: zn done %s failed (%d); approvals remain recorded in applied.tsv. Fix it, then run zn done %s", raftID, raftID, code, raftID)
-				return code, nil
-			}
-		}
+	if code, err := a.autoLandTouchedRafts(); err != nil || code != 0 {
+		return code, err
 	}
 	if t.refused > 0 {
 		return 1, nil
+	}
+	return 0, nil
+}
+
+func (a *applier) autoLandTouchedRafts() (int, error) {
+	if len(a.touchedRafts) == 0 {
+		return 0, nil
+	}
+	units := make([]DepUnit, 0, len(a.touchedRafts))
+	for _, rid := range a.touchedRafts {
+		var waits []string
+		if on := guardutil.ReadyRecordOf(a.ctx, a.env.RepoRoot, a.env.Environ, rid).On; on != "" {
+			waits = []string{on}
+		}
+		units = append(units, DepUnit{ID: rid, WaitsOn: waits})
+	}
+	bands, _ := DepGraphBands(units)
+	ordered := slices.Clone(a.touchedRafts)
+	slices.SortFunc(ordered, func(x, y string) int {
+		if bands[x] != bands[y] {
+			if bands[x] < bands[y] {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(x, y)
+	})
+	runDone := a.opts.RunDone
+	if runDone == nil {
+		runDone = cmddone.Run
+	}
+	for _, raftID := range ordered {
+		wtDir := filepath.Join(a.root, ".worktree", raftID)
+		if !guardutil.IsDir(wtDir) {
+			continue
+		}
+		if cli.HasOrigin(a.ctx, wtDir, a.env.Environ) {
+			_, _, _ = stateutil.TryGit(a.ctx, a.within(wtDir), "fetch", "-q", "origin")
+		}
+		dec := stageproof.Decide(CollectLandFact(a.ctx, a.env, wtDir, raftID, false))
+		if !dec.Land {
+			continue
+		}
+		a.say("All approvals hold for %s; running zn done %s", raftID, raftID)
+		doneEnv := a.within(wtDir, "ZN_APPROVE_NO_DONE", "")
+		if code := runDone(a.ctx, doneEnv, []string{raftID}); code != 0 {
+			a.warn("%s: zn done %s failed (%d); approvals remain recorded in applied.tsv. Fix it, then run zn done %s", raftID, raftID, code, raftID)
+			return code, nil
+		}
 	}
 	return 0, nil
 }
@@ -197,22 +205,33 @@ type subject struct {
 
 // look reads a ruling's ticket again: an earlier ruling of the same pass may have moved it. nil: refused, and said why.
 func (a *applier) look(r Ruling) (*subject, error) {
-	at := slices.IndexFunc(a.queue, func(q QueueRow) bool { return q.ID == r.Ticket })
-	if at < 0 {
-		a.refuse("%s: not in the queue of %s; skipped", r.Ticket, a.run)
+	s, reason, err := a.lookQuiet(r.Ticket)
+	if err != nil {
+		return nil, err
+	}
+	if reason != "" {
+		a.refuse("%s", reason)
 		return nil, nil
+	}
+	return s, nil
+}
+
+func (a *applier) lookQuiet(ticketID string) (*subject, string, error) {
+	at := slices.IndexFunc(a.queue, func(q QueueRow) bool { return q.ID == ticketID })
+	if at < 0 {
+		return nil, fmt.Sprintf("%s: not in the queue of %s; skipped", ticketID, a.run), nil
 	}
 	reader, err := newReader(a.ctx, a.env)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	tracker, err := store.OpenTracker(a.env.RepoRoot)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	item, err := tracker.Find(r.Ticket)
+	item, err := tracker.Find(ticketID)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var resolvedItem store.Item
 	var front map[string]string
@@ -220,42 +239,40 @@ func (a *applier) look(r Ruling) (*subject, error) {
 		resolvedItem = *item
 		front, err = readFront(a.env.RepoRoot, item.Doc)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
-	} else if origItem, origFront, _, found, ferr := reader.findOriginActiveItem(r.Ticket); ferr != nil {
-		return nil, ferr
+	} else if origItem, origFront, _, found, ferr := reader.findOriginActiveItem(ticketID); ferr != nil {
+		return nil, "", ferr
 	} else if found {
 		resolvedItem = origItem
 		front = origFront
 	} else if item == nil {
-		a.refuse("%s: not recorded: it is not an open ticket in this checkout", r.Ticket)
-		return nil, nil
+		return nil, fmt.Sprintf("%s: not recorded: it is not an open ticket in this checkout", ticketID), nil
 	} else {
 		resolvedItem = *item
 		front, err = readFront(a.env.RepoRoot, item.Doc)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	s := &subject{item: resolvedItem, raft: front["raft"], queued: a.queue[at], reader: reader}
 	lands := s.raft != "" && guardutil.ReadyRecordOf(a.ctx, a.env.RepoRoot, a.env.Environ, s.raft).Lands
-	built := resolvedItem.State == store.StateActive && s.reader.isBuiltLayerRef(s.raft, r.Ticket)
+	built := resolvedItem.State == store.StateActive && s.reader.isBuiltLayerRef(s.raft, ticketID)
 	docRaw := ""
 	if b, rerr := readFront(a.env.RepoRoot, resolvedItem.Doc); rerr == nil && b != nil {
 		docRaw = "approval: " + b["approval"] + "\nrisk: " + b["risk"] + "\ntype: " + b["type"] + "\n"
 	}
-	unitMode := s.reader.collapsedRaftMode(tracker, s.raft, r.Ticket, "---\n"+docRaw+"---\n")
+	unitMode := s.reader.collapsedRaftMode(tracker, s.raft, ticketID, "---\n"+docRaw+"---\n")
 	if s.now, err = s.reader.standingOfMode(tracker, resolvedItem, lands, built, unitMode); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if s.now == nil {
-		a.refuse("%s: not recorded: no design of it was found", r.Ticket)
-		return nil, nil
+		return nil, fmt.Sprintf("%s: not recorded: no design of it was found", ticketID), nil
 	}
 	if s.raft != "" && (resolvedItem.State == store.StateActive || s.now.copy.Active) {
 		_, holds, herr := stateutil.ReadEffectiveHoldsWithOpts(a.ctx, a.env, tracker, false, cli.HasOrigin(a.ctx, a.env.RepoRoot, a.env.Environ), false)
 		if herr != nil {
-			return nil, herr
+			return nil, "", herr
 		}
 		if h, held := holds[s.raft]; held {
 			s.now.fact.StackHold = optstack.FormatHold(h)
@@ -264,10 +281,10 @@ func (a *applier) look(r Ruling) (*subject, error) {
 	}
 	doc, _, err := s.reader.read(s.now, resolvedItem.Doc)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.title = titleOf(doc)
-	return s, nil
+	return s, "", nil
 }
 
 // walked reports whether the design is the one that was walked; changed names what differs.
@@ -286,6 +303,9 @@ func (s *subject) walked() (same bool, changed string) {
 }
 
 func (a *applier) one(r Ruling) error {
+	if r.Ticket == digestTicket {
+		return a.applyDigestApprove(r)
+	}
 	if store.IsRaftID(r.Ticket) {
 		return a.applyRaftApprove(r)
 	}
@@ -304,38 +324,7 @@ func (a *applier) applyRaftApprove(r Ruling) error {
 		a.refuse("%s: raft ruling must be approve, got %s", r.Ticket, r.Action)
 		return nil
 	}
-	tracker, err := store.OpenTracker(a.env.RepoRoot)
-	if err != nil {
-		return err
-	}
-	reader, err := newReader(a.ctx, a.env)
-	if err != nil {
-		return err
-	}
-	unitOf := map[string]string{}
-	if list, uerr := universe(a.env.RepoRoot, tracker); uerr == nil {
-		for _, tk := range list {
-			if tk.unit != "" && tk.unit != tk.item.ID {
-				unitOf[tk.item.ID] = tk.unit
-			}
-		}
-	}
-	for rid, rRoot := range reader.originActiveRafts() {
-		if name, ref := reader.originTopLayer(rid); name != "" {
-			if t := reader.at(ref); t != nil {
-				prefix := rRoot + "/issues/active/"
-				for _, p := range t.under(rRoot + "/issues/active") {
-					if rel, ok := strings.CutPrefix(p, prefix); ok {
-						if mid, file, okF := strings.Cut(rel, "/"); okF && store.IsIssueID(mid) && file == mid+".md" {
-							if txt, okT, _ := reader.text(ref, p); okT && cli.LenientFront(txt)["raft"] == rid {
-								unitOf[mid] = rid
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+	unitOf := a.buildUnitOf()
 	var memberIDs []string
 	var subjects []*subject
 	for _, q := range a.queue {

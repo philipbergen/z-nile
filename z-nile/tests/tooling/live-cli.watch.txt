@@ -79,6 +79,9 @@ z-nile/go/cmd/znlive/znlive_test.go
 z-nile/go/go.mod
 z-nile/go/internal/agentenv/agentenv.go
 z-nile/go/internal/agentenv/agentenv_test.go
+z-nile/go/internal/approvalrules/classify.go
+z-nile/go/internal/approvalrules/propose.go
+z-nile/go/internal/approvalrules/rules.go
 z-nile/go/internal/assets/assets.go
 z-nile/go/internal/assets/assets_embed.go
 z-nile/go/internal/assets/assets_none.go
@@ -108,6 +111,7 @@ z-nile/go/internal/cmd/approve/approve.go
 z-nile/go/internal/cmd/approve/approve_test.go
 z-nile/go/internal/cmd/approve/batch.go
 z-nile/go/internal/cmd/approve/batch_test.go
+z-nile/go/internal/cmd/approve/digest.go
 z-nile/go/internal/cmd/approve/f0714_review_test.go
 z-nile/go/internal/cmd/approve/gather.go
 z-nile/go/internal/cmd/approve/land.go
@@ -116,6 +120,7 @@ z-nile/go/internal/cmd/approve/page.go
 z-nile/go/internal/cmd/approve/place.go
 z-nile/go/internal/cmd/approve/plumbing.go
 z-nile/go/internal/cmd/approve/rotation_test.go
+z-nile/go/internal/cmd/approve/rules.go
 z-nile/go/internal/cmd/approve/run.go
 z-nile/go/internal/cmd/approve/wait.go
 z-nile/go/internal/cmd/approve/wait_test.go
@@ -975,6 +980,7 @@ z-nile/go/internal/trackerstate/bindvet_test.go
 z-nile/go/internal/trackerstate/prep.go
 z-nile/go/internal/trackerstate/raft.go
 z-nile/go/internal/trackerstate/raft_test.go
+z-nile/go/internal/trackerstate/rulesvet.go
 z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/go/internal/trackerstate/trackerstate_test.go
 z-nile/go/internal/trackerstate/watchvet.go

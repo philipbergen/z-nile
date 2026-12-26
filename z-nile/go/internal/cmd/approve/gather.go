@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/approvalrules"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
@@ -448,6 +449,7 @@ type gathered struct {
 	drafts  int
 	facts   []livefacts.ApprovalEntry
 	themes  []livefacts.ThemeDef
+	digest  approvalrules.DigestPlan
 }
 
 // unitLayers is what gather knows of a raft: the position of each member, its layers, and whether it lands only when approved.
@@ -818,11 +820,48 @@ func (g *gatherer) gather(scope, root string) (*gathered, error) {
 	slices.Sort(working)
 	g.out.waits, g.out.working = len(placed), len(working)
 	bands, _ := DepGraphBands(unitsOf(picked)) // a cycle's units come last
-	for _, id := range append(WaitingOrder(placed, bands), working...) {
-		if err := g.add(byID[id], standings[id]); err != nil {
-			return nil, err
+	rulesByRoot := make(map[string]approvalrules.RulesFile, len(roots))
+	rulesErrByRoot := make(map[string]error, len(roots))
+	for _, r := range roots {
+		rf, _, lerr := loadRulesFromOrigin(g.ctx, g.env, r)
+		rulesByRoot[r] = rf
+		rulesErrByRoot[r] = lerr
+		if lerr != nil && g.env.Stderr != nil {
+			fmt.Fprintf(g.env.Stderr, "%s/%s: %v (failing closed to high-risk)\n", r, approvalrules.FileName, lerr)
 		}
 	}
+	candsByRoot := make(map[string][]approvalrules.DigestCandidate, len(roots))
+	for _, id := range append(WaitingOrder(placed, bands), working...) {
+		tk := byID[id]
+		st := standings[id]
+		doc, err := g.add(tk, st)
+		if err != nil {
+			return nil, err
+		}
+		if st.verdict.State == "waits" {
+			front := cli.LenientFront(doc)
+			raftID := cmp.Or(front["raft"], tk.front["raft"])
+			hash := cmp.Or(st.copy.Hash, "-")
+			cand := buildDigestCandidate(g.reader, st, tk.item, raftID, g.reader.mainRoot(), doc, front, hash)
+			candsByRoot[tk.item.Root] = append(candsByRoot[tk.item.Root], cand)
+		}
+	}
+	for _, r := range roots {
+		group := candsByRoot[r]
+		if len(group) == 0 {
+			continue
+		}
+		rf := rulesByRoot[r]
+		if rulesErrByRoot[r] != nil {
+			rf = approvalrules.RulesFile{Version: approvalrules.SchemaVersion}
+		}
+		plan := approvalrules.BuildDigest(group, rf)
+		g.out.digest.Covered = append(g.out.digest.Covered, plan.Covered...)
+		g.out.digest.Individual = append(g.out.digest.Individual, plan.Individual...)
+	}
+	slices.SortFunc(g.out.digest.Covered, func(a, b approvalrules.DigestItem) int {
+		return strings.Compare(a.ID, b.ID)
+	})
 	if g.out.themes, err = themesOf(g.env.RepoRoot, g.tracker.Registry, roots); err != nil {
 		return nil, err
 	}
@@ -877,19 +916,19 @@ func (g *gatherer) tributaryLines(t ticket) ([]string, error) {
 	return lines, nil
 }
 
-// add puts a ticket in the queue, the brief and the facts the app shows.
-func (g *gatherer) add(t ticket, s *standing) error {
+// add puts a ticket in the queue, the brief and the facts the app shows, and returns its document text.
+func (g *gatherer) add(t ticket, s *standing) (string, error) {
 	id := t.item.ID
 	doc, ok, err := g.read(s, t.item.Doc)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !ok {
-		return stateutil.CLIFailf("%s: its document %s is not at %s: run zn sync, or walk from %s", id, t.item.Doc, s.place, s.place)
+		return "", stateutil.CLIFailf("%s: its document %s is not at %s: run zn sync, or walk from %s", id, t.item.Doc, s.place, s.place)
 	}
 	guesses, err := g.guessesAt(s, t.item.Dir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	hash, parts := cmp.Or(s.copy.Hash, "-"), "-"
 	if cell, err := query.EncodePartHashes(s.copy.PartHashes); err == nil {
@@ -946,11 +985,11 @@ func (g *gatherer) add(t ticket, s *standing) error {
 		raftTributary = u.front["tributary"]
 		raftDoc, found, err := g.read(s, u.raft.Doc)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if !found && s.originRef != "" {
 			if raftDoc, _, err = g.text(originMain, u.raft.Doc); err != nil {
-				return err
+				return "", err
 			}
 		}
 		fact.UnitTitle = titleOf(raftDoc)
@@ -966,11 +1005,11 @@ func (g *gatherer) add(t ticket, s *standing) error {
 	}
 	fact.Tributary = livefacts.ThemeOf(raftTributary, t.front["tributary"])
 	if fact.Lines, err = g.tributaryLines(t); err != nil {
-		return err
+		return "", err
 	}
 	dir := filepath.Join(g.env.RepoRoot, filepath.FromSlash(t.item.Dir))
 	if fact.Reviews, err = reviewsOf(dir); err != nil {
-		return err
+		return "", err
 	}
 	if tokens, minutes, ok := g.spend(dir); ok {
 		if n := int64(tokens); n > 0 {
@@ -982,5 +1021,5 @@ func (g *gatherer) add(t ticket, s *standing) error {
 	}
 	g.out.entries = append(g.out.entries, entry)
 	g.out.facts = append(g.out.facts, fact)
-	return nil
+	return doc, nil
 }

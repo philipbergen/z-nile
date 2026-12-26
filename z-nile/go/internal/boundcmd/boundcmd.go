@@ -51,7 +51,7 @@ var (
 	// terminalWrappers hold the command in their arguments or script
 	terminalWrappers = setOf("script", "expect", "unbuffer", "socat")
 	// valuedOpts are the options of `zn approve|rework|stack|app|new` that take a value (the value is data: a `--note` may say `--apply`)
-	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste", "--action", "--hash", "--run", "--source", "--page", "--port", "--dir", "--repo", "--repo-root", "--title", "--project", "--desc")
+	valuedOpts = setOf("--ruling", "--walk", "--stage", "--guess", "--note", "--lesson", "--ask", "--into", "--taste", "--action", "--hash", "--run", "--source", "--page", "--port", "--dir", "--repo", "--repo-root", "--title", "--project", "--desc", "--rule-approve", "--rule-reject", "--rule-revoke", "--digest")
 )
 
 var (
@@ -278,10 +278,10 @@ func terminalForm(word string, rest []string) bool {
 	if word == "stack" {
 		return has["resolve"] && !has["--help"]
 	}
-	if has["--apply"] || has["--publish"] || has["--owner-apply"] || has["--owner-answer"] {
+	if has["--apply"] || has["--publish"] || has["--owner-apply"] || has["--owner-answer"] || has["--rule-approve"] || has["--rule-reject"] || has["--rule-revoke"] || has["--digest"] {
 		return true
 	}
-	return !has["--check"] && !has["--queue"] && !has["--ruling"] && !has["--help"] && !has["--wait"]
+	return !has["--check"] && !has["--queue"] && !has["--ruling"] && !has["--rules"] && !has["--help"] && !has["--wait"]
 }
 
 // formAfter is the owner-only command word when rest starts with one and the words after it make a terminal form.

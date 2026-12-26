@@ -1522,3 +1522,493 @@ func TestApproveExplainerGates(t *testing.T) {
 		}
 	}
 }
+
+func TestDigestTableAndConflicts(t *testing.T) {
+	t.Parallel()
+	rows := []DigestRow{
+		{ID: "c0020", Rule: "r1", Hash: "bbbb", Title: "Two\tLine"},
+		{ID: "c0010", Rule: "r1", Hash: "aaaa", Title: "One"},
+	}
+	rendered := RenderDigest(rows)
+	parsed, err := ParseDigest(rendered)
+	if err != nil {
+		t.Fatalf("ParseDigest failed: %v", err)
+	}
+	if len(parsed) != 2 || parsed[0].ID != "c0010" || parsed[1].ID != "c0020" || parsed[1].Title != "Two Line" {
+		t.Fatalf("unexpected parsed digest: %+v", parsed)
+	}
+	for _, bad := range []string{
+		"bad\theader\n",
+		"id\trule\thash\ttitle\nc0010\tr1\th\tt\nc0010\tr1\th\tt\n",
+		"id\trule\thash\ttitle\nR0001\tr1\th\tt\n",
+		"id\trule\thash\ttitle\nc0010\t \th\tt\n",
+		"id\trule\thash\ttitle\nc0010\tr1\t \tt\n",
+	} {
+		if _, err := ParseDigest(bad); err == nil {
+			t.Errorf("expected ParseDigest error for %q", bad)
+		}
+	}
+
+	queue := []QueueRow{
+		{ID: "c0010", State: "waits", Hash: "aaaa"},
+		{ID: "c0020", State: "waits", Hash: "bbbb"},
+	}
+	unitOf := map[string]string{"c0010": "R0001"}
+	digestR := Ruling{Ticket: "digest", Guess: "-", Action: "approve", Stage: "-", Note: "-", Lesson: "-", Ask: "-", Into: "-"}
+	indivR := Ruling{Ticket: "c0010", Guess: "-", Action: "approve", Stage: "-", Note: "-", Lesson: "-", Ask: "-", Into: "-"}
+	raftR := Ruling{Ticket: "R0001", Guess: "-", Action: "approve", Stage: "-", Note: "-", Lesson: "-", Ask: "-", Into: "-"}
+
+	if got := RulingRefusalWithDigest(queue, nil, digestR, unitOf, nil); got == "" {
+		t.Error("expected empty digest refusal")
+	}
+	if got := RulingRefusalWithDigest(queue, nil, digestR, unitOf, parsed); got != "" {
+		t.Errorf("expected digest ruling accepted, got %q", got)
+	}
+	if got := RulingRefusalWithDigest(queue, []Ruling{indivR}, digestR, unitOf, parsed); got == "" {
+		t.Error("expected digest ruling refused when overlapping individual ruling exists")
+	}
+	if got := RulingRefusalWithDigest(queue, []Ruling{raftR}, digestR, unitOf, parsed); got == "" {
+		t.Error("expected digest ruling refused when overlapping raft ruling exists")
+	}
+	if got := RulingRefusalWithDigest(queue, []Ruling{digestR}, indivR, unitOf, parsed); got == "" {
+		t.Error("expected individual ruling refused when digest ruling exists")
+	}
+	if got := RulingRefusalWithDigest(queue, []Ruling{digestR}, raftR, unitOf, parsed); got == "" {
+		t.Error("expected raft ruling refused when digest ruling exists")
+	}
+}
+
+func TestDetectFailedCheckAndWalkFlags(t *testing.T) {
+	t.Parallel()
+	mainRoot := t.TempDir()
+	dDir := filepath.Join(mainRoot, ".cache", "dispatch", "c0010")
+	if err := os.MkdirAll(dDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Non-failure allowlist passes.
+	for _, outcome := range []string{"ok", "awaiting-approval", "awaiting-land", "quota"} {
+		body := "step\toutcome\tstarted\tended\tquestions\nz-design\t" + outcome + "\t2026-12-24T10:00:00Z\t2026-12-24T10:01:00Z\tno\n"
+		if err := os.WriteFile(filepath.Join(dDir, "attempts.tsv"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := detectFailedCheck(nil, nil, store.Item{ID: "c0010"}, "", mainRoot); got != "" {
+			t.Errorf("allowlisted outcome %q flagged as %q", outcome, got)
+		}
+	}
+	// Failure outcomes and malformed attempts.tsv flag.
+	for _, body := range []string{
+		"step\toutcome\tstarted\tended\tquestions\nz-design\tfailed\t2026-12-24T10:00:00Z\t2026-12-24T10:01:00Z\tno\n",
+		"step\toutcome\tstarted\tended\tquestions\nz-design\ttripwire\t2026-12-24T10:00:00Z\t2026-12-24T10:01:00Z\tno\n",
+		"not-a-valid-header\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dDir, "attempts.tsv"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := detectFailedCheck(nil, nil, store.Item{ID: "c0010"}, "", mainRoot); got == "" {
+			t.Errorf("expected failure flagged for %q", body)
+		}
+	}
+
+	// Flag mutual exclusion and --project scoping.
+	s := newSite(t)
+	var out, errBuf bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &out, Stderr: &errBuf}
+	for _, badArgs := range [][]string{
+		{"--rules", "--queue"},
+		{"--rules", "--rule-approve", "r1"},
+		{"--rule-approve", "r1", "--rule-reject", "r1"},
+		{"--rule-approve", "r1", "--digest", "20261224T120000Z-abcd"},
+		{"--digest", "20261224T120000Z-abcd", "--queue"},
+		{"--rules", "--bogus"},
+		{"--rules", "--project", "no-such-project"},
+	} {
+		out.Reset()
+		errBuf.Reset()
+		if code := RunWithOptions(context.Background(), env, badArgs, Options{StdinIsTTY: func() bool { return true }}); code == 0 {
+			t.Errorf("expected non-zero exit for args %v, got 0 (out=%q)", badArgs, out.String())
+		}
+	}
+	// loadRulesFromOrigin: missing file returns clean empty with nil error.
+	if rf, hasFile, err := loadRulesFromOrigin(context.Background(), env, ".trackers/z-nile"); err != nil || hasFile || rf.Version != 1 {
+		t.Errorf("missing rules file: rf=%+v hasFile=%v err=%v", rf, hasFile, err)
+	}
+}
+
+func TestApplyDigestZeroVerifiedRefusesWithoutMarking(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.issue("c0001", "one", "A.")
+	s.push()
+	run := RunID(time.Now().UTC(), 0x1234)
+	queue := []QueueRow{{ID: "c0001", Place: originMain, Hash: "stalehash", State: "waits", Parts: "-", Why: "test"}}
+	if err := WriteRun(s.root, run, queue, "# brief\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteDigest(s.root, run, []DigestRow{{ID: "c0001", Rule: "r1", Hash: "stalehash", Title: "One"}}); err != nil {
+		t.Fatal(err)
+	}
+	r := Ruling{Ticket: digestTicket, Guess: "-", Action: "approve", Stage: "-", Note: "-", Lesson: "-", Ask: "-", Into: "-"}
+	if refused := AddRulingWithDigest(s.root, run, r, nil); refused != "" {
+		t.Fatalf("AddRulingWithDigest refused: %s", refused)
+	}
+	var out, errBuf bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &out, Stderr: &errBuf}
+	prompted := false
+	code := RunWithOptions(context.Background(), env, []string{"--apply", run}, Options{
+		StdinIsTTY:   func() bool { return true },
+		ReadTerminal: func() string { prompted = true; return "y" },
+	})
+	if code == 0 {
+		t.Fatalf("expected non-zero exit when 0 digest tickets verify, out=%q err=%q", out.String(), errBuf.String())
+	}
+	if prompted {
+		t.Fatal("must not prompt when 0 digest tickets remain eligible")
+	}
+	found, err := ReadRun(s.root, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Applied) != 0 {
+		t.Fatalf("must not mark applied.tsv on 0-verified refusal, got %+v", found.Applied)
+	}
+}
+
+func TestDigestApplyLifecycleAndConflicts(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	rules := "version = 1\n\n[[rule]]\nid = \"chore-easy\"\nstatus = \"approved\"\ntype = [\"chore\"]\nrisk = [\"easy\"]\napproved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"\n"
+	s.write(".trackers/z-nile/approval-rules.toml", rules)
+	s.issue("c0001", "one", "A.")
+	s.issue("c0002", "two", "B.")
+	for _, id := range []string{"c0001", "c0002"} {
+		docRel := issueDir(id) + "/" + id + ".md"
+		raw, _ := os.ReadFile(filepath.Join(s.root, docRel))
+		s.write(docRel, strings.Replace(string(raw), "risk: normal", "risk: easy\napproval: pre-code", 1))
+		writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir(id)), id)
+	}
+	s.push()
+
+	var out, errBuf bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &out, Stderr: &errBuf}
+	if code := RunWithOptions(context.Background(), env, []string{"--queue"}, Options{}); code != 0 {
+		t.Fatalf("--queue failed (%d): %s", code, errBuf.String())
+	}
+	var runID string
+	for _, line := range strings.Split(out.String(), "\n") {
+		if rest, ok := strings.CutPrefix(line, "approval run "); ok {
+			runID, _, _ = strings.Cut(rest, ":")
+			break
+		}
+	}
+	if runID == "" {
+		t.Fatalf("no run id in queue output:\n%s", out.String())
+	}
+
+	// Conflicting change ruling on a digest member blocks --digest.
+	conflictR := Ruling{Ticket: "c0001", Guess: "-", Action: "change", Stage: "design", Note: "hold", Lesson: "-", Ask: "-", Into: "-"}
+	if err := os.WriteFile(filepath.Join(RunDir(s.root, runID), RulingsFile), []byte(RenderRulings([]Ruling{conflictR})), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := RunWithOptions(context.Background(), env, []string{"--digest", runID}, Options{StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return "y" }}); code == 0 || !strings.Contains(errBuf.String(), "conflicting ruling") {
+		t.Fatalf("expected --digest conflict refusal, got code=%d err=%q", code, errBuf.String())
+	}
+
+	// Clear conflict, run --digest happy path, then verify idempotent re-run.
+	if err := os.WriteFile(filepath.Join(RunDir(s.root, runID), RulingsFile), []byte(RenderRulings(nil)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := RunWithOptions(context.Background(), env, []string{"--digest", runID}, Options{StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return "y" }}); code != 0 {
+		t.Fatalf("--digest happy path failed (%d): out=%s err=%s", code, out.String(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := RunWithOptions(context.Background(), env, []string{"--digest", runID}, Options{StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return "y" }}); code != 0 || !strings.Contains(out.String(), "already applied") {
+		t.Fatalf("--digest idempotent re-run failed: code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+}
+
+func TestGatherUsesStandingFrontOverStaleLocal(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	rules := "version = 1\n\n[[rule]]\nid = \"small-chore\"\nstatus = \"approved\"\ntype = [\"chore\"]\nrisk = [\"easy\"]\nmax_size = 100\napproved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"\n"
+	s.write(".trackers/z-nile/approval-rules.toml", rules)
+	s.issue("c0001", "one", "A.")
+	docRel := issueDir("c0001") + "/c0001.md"
+	rawDoc, err := os.ReadFile(filepath.Join(s.root, docRel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// origin/main has size: 250 (exceeds max_size=100); unpulled local main will still hold size: 20.
+	large := strings.Replace(string(rawDoc), "risk: normal", "risk: easy\napproval: pre-code\nsize: 250", 1)
+	s.write(docRel, large)
+	s.push()
+	localSmall := strings.Replace(string(rawDoc), "risk: normal", "risk: easy\napproval: pre-code\nsize: 20", 1)
+	if err := os.WriteFile(filepath.Join(s.root, docRel), []byte(localSmall), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errBuf bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &out, Stderr: &errBuf}
+	if code := RunWithOptions(context.Background(), env, []string{"--queue"}, Options{}); code != 0 {
+		t.Fatalf("--queue failed (%d): %s", code, errBuf.String())
+	}
+	if strings.Contains(out.String(), "digest (") {
+		t.Fatalf("stale local size:20 must not override origin/main size:250:\n%s", out.String())
+	}
+}
+
+func TestApplyDigestPinsContractHashAcrossConfirm(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	rules := "version = 1\n\n[[rule]]\nid = \"chore-easy\"\nstatus = \"approved\"\ntype = [\"chore\"]\nrisk = [\"easy\"]\napproved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"\n"
+	s.write(".trackers/z-nile/approval-rules.toml", rules)
+	s.issue("c0001", "one", "A.")
+	docRel := issueDir("c0001") + "/c0001.md"
+	rawDoc, _ := os.ReadFile(filepath.Join(s.root, docRel))
+	s.write(docRel, strings.Replace(string(rawDoc), "risk: normal", "risk: easy\napproval: pre-code", 1))
+	writeTestExplainer(t, s.root, filepath.Join(s.root, issueDir("c0001")), "c0001")
+	s.push()
+
+	var out, errBuf bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &out, Stderr: &errBuf}
+	if code := RunWithOptions(context.Background(), env, []string{"--queue"}, Options{}); code != 0 {
+		t.Fatalf("--queue failed (%d): %s", code, errBuf.String())
+	}
+	var runID string
+	for _, line := range strings.Split(out.String(), "\n") {
+		if rest, ok := strings.CutPrefix(line, "approval run "); ok {
+			runID, _, _ = strings.Cut(rest, ":")
+			break
+		}
+	}
+	out.Reset()
+	errBuf.Reset()
+	code := RunWithOptions(context.Background(), env, []string{"--digest", runID}, Options{
+		StdinIsTTY: func() bool { return true },
+		ReadTerminal: func() string {
+			// Mutate contract on origin/main while confirmation prompt is open.
+			raw, _ := os.ReadFile(filepath.Join(s.root, docRel))
+			s.write(docRel, strings.Replace(string(raw), "A.", "Mutated during confirm.", 1))
+			s.push()
+			return "y"
+		},
+	})
+	if code == 0 {
+		t.Fatalf("expected hash-pin refusal when contract drifts during confirm, out=%q err=%q", out.String(), errBuf.String())
+	}
+	found, err := ReadRun(s.root, runID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Applied) != 0 {
+		t.Fatalf("must not mark applied.tsv on confirm-time drift, got %+v", found.Applied)
+	}
+}
+
+func TestDecideRuleRefusesConcurrentChange(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	initial := "version = 1\n\n[[rule]]\nid = \"chore-easy\"\nstatus = \"proposed\"\ntype = [\"chore\"]\nrisk = [\"easy\"]\n"
+	s.write(".trackers/z-nile/approval-rules.toml", initial)
+	s.push()
+
+	var out, errBuf bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &out, Stderr: &errBuf}
+	code := RunWithOptions(context.Background(), env, []string{"--rule-reject", "chore-easy"}, Options{
+		StdinIsTTY: func() bool { return true },
+		ReadTerminal: func() string {
+			// Concurrent terminal approves chore-easy before this terminal presses y.
+			concurrent := "version = 1\n\n[[rule]]\nid = \"chore-easy\"\nstatus = \"approved\"\ntype = [\"chore\"]\nrisk = [\"easy\"]\napproved_by = \"human:other\"\napproved_at = \"2026-12-24T20:00:00Z\"\n"
+			s.write(".trackers/z-nile/approval-rules.toml", concurrent)
+			s.push()
+			return "y"
+		},
+	})
+	if code == 0 || !strings.Contains(errBuf.String(), "concurrently") {
+		t.Fatalf("expected concurrent modification refusal, got code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+}
+
+func TestApplyDigestPinsWorktreeContractHashAcrossConfirm(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	rules := "version = 1\n\n[[rule]]\nid = \"chore-easy\"\nstatus = \"approved\"\ntype = [\"chore\"]\nrisk = [\"easy\"]\napproved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"\n"
+	s.write(".trackers/z-nile/approval-rules.toml", rules)
+	s.push()
+
+	wt := filepath.Join(s.root, ".worktree", "prep-wt1")
+	s.git(s.root, "worktree", "add", "-q", "-b", "prep-wt1", wt, "origin/main")
+	wtDoc := filepath.Join(wt, issueDir("c0001"), "c0001.md")
+	if err := os.MkdirAll(filepath.Dir(wtDoc), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	docText := "---\nid: c0001\ntype: chore\ntitle: WT Chore\nslug: wt1\nraft: \ndepends_on: []\nrisk: easy\napproval: pre-code\ndesign: ready\nstatus: prepared\n---\n\n# c0001\n\n## Problem\nP.\n\n## Solution\nInitial.\n\n## Acceptance criteria\n- AC1: ok\n\n## Open to the human\nnone\n"
+	if err := os.WriteFile(wtDoc, []byte(docText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, issueDir("c0001"), "check.sh"), []byte("#!/usr/bin/env bash\ntrue\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(wt, issueDir("c0001"), "acceptance"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, issueDir("c0001"), "acceptance", "ok.spec.luau"), []byte("return {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeTestExplainer(t, wt, filepath.Join(wt, issueDir("c0001")), "c0001")
+	s.git(wt, "add", "-A")
+	s.git(wt, "commit", "-qm", "prep c0001")
+	s.git(wt, "push", "-qu", "origin", "prep-wt1")
+
+	// Seed backlog placeholder on main so universe() finds c0001 (with its own design: draft).
+	s.write(issueDir("c0001")+"/c0001.md", strings.Replace(docText, "design: ready", "design: draft", 1))
+	s.push()
+
+	var out, errBuf bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &out, Stderr: &errBuf}
+	wtEnv := guardutil.Env{RepoRoot: wt, Environ: s.env, Stdout: &out, Stderr: &errBuf}
+	if code := RunWithOptions(context.Background(), wtEnv, []string{"--queue"}, Options{}); code != 0 {
+		t.Fatalf("--queue failed (%d): %s", code, errBuf.String())
+	}
+	var runID string
+	for _, line := range strings.Split(out.String(), "\n") {
+		if rest, ok := strings.CutPrefix(line, "approval run "); ok {
+			runID, _, _ = strings.Cut(rest, ":")
+			break
+		}
+	}
+	if runID == "" || !strings.Contains(out.String(), "digest (") {
+		t.Fatalf("expected digest run for worktree ticket, got:\n%s", out.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	code := RunWithOptions(context.Background(), env, []string{"--digest", runID}, Options{
+		StdinIsTTY: func() bool { return true },
+		ReadTerminal: func() string {
+			// Mutate worktree contract during confirmation (wtDir != top).
+			if err := os.WriteFile(wtDoc, []byte(strings.Replace(docText, "Initial.", "Drifted in worktree.", 1)), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s.git(wt, "add", "-A")
+			s.git(wt, "commit", "-qm", "drift contract")
+			return "y"
+		},
+	})
+	if code == 0 {
+		t.Fatalf("expected worktree hash-pin refusal during confirm, out=%q err=%q", out.String(), errBuf.String())
+	}
+	if !strings.Contains(errBuf.String(), "contract changed during confirmation") && !strings.Contains(out.String(), "contract changed during confirmation") {
+		t.Fatalf("expected hash-pin error message, out=%q err=%q", out.String(), errBuf.String())
+	}
+	found, err := ReadRun(s.root, runID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Applied) != 0 {
+		t.Fatalf("must not mark applied.tsv on worktree confirm-time drift, got %+v", found.Applied)
+	}
+}
+
+func TestDigestApplyRaftConflictAndAutoLand(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	rules := "version = 1\n\n[[rule]]\nid = \"chore-easy\"\nstatus = \"approved\"\ntype = [\"chore\"]\nrisk = [\"easy\"]\napproved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"\n"
+	s.write(".trackers/z-nile/approval-rules.toml", rules)
+	s.push()
+
+	const root = ".trackers/z-nile"
+	raftID := "R0010"
+	id := "c0010"
+	raftDir := root + "/rafts/active/" + raftID
+	issueRel := root + "/issues/active/" + id
+	docText := "---\nid: " + id + "\ntype: chore\ntitle: Demo " + id + "\nslug: demo-" + id + "\nraft: " + raftID + "\ndepends_on: []\nemergent: false\ndesign: ready\nrisk: easy\napproval: pre-code\ncreated: 2026-12-06\nidea: challenged\nstatus: active-a-b-c\n---\n\n# " + id + ": Demo " + id + "\n\n## Problem\n- P.\n\n## Solution\n- S.\n\n## Design\n### Short note\n- Problem: P.\n- Change: C.\n- Files: `z-nile/" + id + ".txt`\n- Test: `check.sh`\n- Risk: Low.\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- check.sh :: AC1 -> AC1\n\n## Acceptance criteria\n### Checked\n- AC1: ok\n"
+	s.write(issueRel+"/"+id+".md", docText)
+	s.write(issueRel+"/check.sh", "#!/usr/bin/env bash\nexit 0\n")
+	s.write(raftDir+"/"+raftID+".md", "---\nid: "+raftID+"\ntype: chore\ntitle: Demo "+raftID+"\nslug: demo-"+raftID+"\nissues: ["+id+"]\ndesign: ready\nrisk: easy\nstatus: active-a-b-c\n---\n\n# "+raftID+": Demo "+raftID+"\n")
+	s.write(raftDir+"/check.sh", "#!/usr/bin/env bash\nexit 0\n")
+	s.write("z-nile/settings.toml", "[tracker]\nmode = \"in-repo\"\n\n[gate]\npre_code_approval = \"off\"\n")
+	s.git(s.root, "add", "-A")
+	s.git(s.root, "commit", "-q", "-m", "tracker: ready "+raftID+" "+id)
+	s.git(s.root, "push", "-q", "origin", "main")
+
+	wt := filepath.Join(s.root, ".worktree", raftID)
+	layer := raftID + "/1/" + id
+	s.git(s.root, "worktree", "add", "-q", "-b", layer, wt, "origin/main")
+	if err := os.WriteFile(filepath.Join(wt, "z-nile", id+".txt"), []byte("change "+id+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeTestExplainer(t, wt, filepath.Join(wt, issueRel), id)
+	s.git(wt, "add", "-A")
+	s.git(wt, "commit", "-qm", id+": Demo "+id)
+	lastSHA := s.git(wt, "rev-parse", "HEAD")
+	s.git(wt, "push", "-qu", "origin", layer)
+
+	traceText := "# Trace: " + raftID + "\n\nCommit: " + lastSHA + "\n\n## Claims\n\n| claim | design | test | code |\n|---|---|---|---|\n" +
+		"| " + id + ":P1: P. | " + issueRel + "/" + id + ".md:19 | " + issueRel + "/check.sh:2 | z-nile/" + id + ".txt:1 |\n" +
+		"| " + id + ":S1: S. | " + issueRel + "/" + id + ".md:22 | " + issueRel + "/check.sh:2 | z-nile/" + id + ".txt:1 |\n" +
+		"| " + id + ":AC1: ok | " + issueRel + "/" + id + ".md:37 | " + issueRel + "/check.sh:2 | z-nile/" + id + ".txt:1 |\n\n" +
+		"## Source files\n\n| file | claims |\n|---|---|\n| z-nile/" + id + ".txt | " + id + ":P1, " + id + ":S1, " + id + ":AC1 |\n"
+	if err := os.WriteFile(filepath.Join(wt, raftDir, "trace.md"), []byte(traceText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, raftDir, "final-review-001.md"), []byte("# Review 001: "+raftID+" (final mode)\n\nNo findings.\n\nVerdict: approve\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.git(wt, "add", "-A")
+	s.git(wt, "commit", "-qm", raftID+": trace and review")
+	s.git(wt, "push", "-q", "origin", layer)
+
+	var out, errBuf bytes.Buffer
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &out, Stderr: &errBuf}
+	if code := RunWithOptions(context.Background(), env, []string{"--queue"}, Options{}); code != 0 {
+		t.Fatalf("--queue failed (%d): out=%s err=%s", code, out.String(), errBuf.String())
+	}
+	var runID string
+	for _, line := range strings.Split(out.String(), "\n") {
+		if rest, ok := strings.CutPrefix(line, "approval run "); ok {
+			runID, _, _ = strings.Cut(rest, ":")
+			break
+		}
+	}
+	if runID == "" || !strings.Contains(out.String(), "digest (") {
+		t.Fatalf("expected digest run for clean active raft ticket, got:\n%s", out.String())
+	}
+
+	// 1. Conflicting raft ruling (R0010 approve) in rulings.tsv must block --digest.
+	raftR := Ruling{Ticket: "R0010", Guess: "-", Action: "approve", Stage: "-", Note: "-", Lesson: "-", Ask: "-", Into: "-"}
+	if err := os.WriteFile(filepath.Join(RunDir(s.root, runID), RulingsFile), []byte(RenderRulings([]Ruling{raftR})), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := RunWithOptions(context.Background(), env, []string{"--digest", runID}, Options{StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return "y" }}); code == 0 || !strings.Contains(errBuf.String(), "conflicting raft ruling") {
+		t.Fatalf("expected --digest raft conflict refusal, got code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+
+	// 2. Clear conflict -> --digest approves c0010 and triggers Options.RunDone("R0010").
+	if err := os.WriteFile(filepath.Join(RunDir(s.root, runID), RulingsFile), []byte(RenderRulings(nil)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var doneCalls []string
+	out.Reset()
+	errBuf.Reset()
+	code := RunWithOptions(context.Background(), env, []string{"--digest", runID}, Options{
+		StdinIsTTY:   func() bool { return true },
+		ReadTerminal: func() string { return "y" },
+		OpenPage:     func(string) error { return nil },
+		RunDone: func(_ context.Context, _ guardutil.Env, args []string) int {
+			doneCalls = append(doneCalls, strings.Join(args, " "))
+			return 0
+		},
+	})
+	if code != 0 {
+		t.Fatalf("--digest active raft failed (%d): out=%s err=%s", code, out.String(), errBuf.String())
+	}
+	if !slices.Equal(doneCalls, []string{"R0010"}) {
+		t.Fatalf("expected RunDone([R0010]), got %v (out=%q err=%q)", doneCalls, out.String(), errBuf.String())
+	}
+}
