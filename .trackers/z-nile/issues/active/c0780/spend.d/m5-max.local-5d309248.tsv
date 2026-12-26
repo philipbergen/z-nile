@@ -1,0 +1,9 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 01:37	1 spec	0	0	test			6.004	5.238		6.004	tokens,ai
+2026-12-26 01:38	1 run	0	0	other			5.708	8.092			tokens,ai
+2026-12-26 01:38	c0780: narrow godview live-slot assertions and refresh f0630 G= digest	29	13	build							tokens,wall,cpu,ai
+2026-12-26 01:38	1 spec	0	0	test			6.170	4.837		6.170	tokens,ai
+2026-12-26 01:38	static	0	0	test			8.005	32.152		8.005	tokens,ai
+2026-12-26 01:38	1 spec	0	0	test			5.134	3.737		5.134	tokens,ai
+2026-12-26 01:38	1 spec	0	0	test			5.675	4.474		5.675	tokens,ai
+2026-12-26 01:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
