@@ -50,28 +50,42 @@ type Lesson struct {
 	Body   string
 }
 
-// Entry represents one parsed harvest.md line (either a review finding entry or a note entry).
+// Entry represents one parsed harvest.md line (a review finding, note, question, or escape entry).
 type Entry struct {
-	Item     string
-	Review   string
-	Finding  string
-	Lessons  []string
-	OneOff   string
-	Note     string
-	HasNote  bool
-	Erred    string
-	Upstream string
+	Item       string
+	Review     string
+	Finding    string
+	Lessons    []string
+	OneOff     string
+	Upkeep     string
+	Note       string
+	HasNote    bool
+	Erred      string
+	Upstream   string
+	EscapeKind string
+	EscapeN    int
 }
 
-// Item holds one reviewed tracker item's review files and optional harvest.md text.
+// Item holds one reviewed or escape-tracked tracker item's review files, harvest.md text, and escape facts.
 type Item struct {
-	ID         string
-	Reviews    map[string]string
-	Harvest    string
-	HasHarvest bool
+	ID               string
+	State            string
+	Reviews          map[string]string
+	Harvest          string
+	HasHarvest       bool
+	ChangedApprovals []int
+	ApprovalCount    int
+	PendingRedesign  int
+	RedesignFound    map[int]string
+	ApprovalErr      string
+	Stops            int
+	StopsErr         string
+	Reworks          string
+	approvalLastHash string
+	approvalWhen     map[int]string
 }
 
-// ItemAt reads item id's reviews and harvest from its folder itemDir; any is false when it holds neither.
+// ItemAt reads item id's reviews, harvest, and escape metadata from itemDir; any is false when none exists.
 func ItemAt(id, itemDir string) (item Item, any bool) {
 	item = Item{ID: id, Reviews: make(map[string]string)}
 	entries, err := os.ReadDir(itemDir)
@@ -96,6 +110,9 @@ func ItemAt(id, itemDir string) (item Item, any bool) {
 				any = true
 			}
 		}
+	}
+	if readEscapeMeta(&item, itemDir) {
+		any = true
 	}
 	return item, any
 }
@@ -186,7 +203,7 @@ type Split struct {
 }
 
 const lessonsUsage = "usage: zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n" +
-	"       zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
+	"       zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --escapes [<id>...] | --unattributed [<id>...]"
 
 var (
 	kebabRe         = regexp.MustCompile(`^[a-z0-9]+-?[a-z0-9-]*$`)
@@ -208,6 +225,7 @@ var (
 	stepSingleRe    = regexp.MustCompile(`^erred ([^\s,]+)$`)
 	lessonIDRe      = regexp.MustCompile(`^[A-Za-z0-9-]+/[a-z0-9-]+$`)
 	noteOneOffRe    = regexp.MustCompile(`^- note (.*?\(erred [^()]*\)):\s*one-off:\s*(.*)$`)
+	noteUpkeepRe    = regexp.MustCompile(`^- note (.*):\s*upkeep:\s*([^:]*)$`)
 	noteTrailingRe  = regexp.MustCompile(`^(.*?)\s*\((erred [^()]*)\)$`)
 	noteLessonRe    = regexp.MustCompile(`^- note (.*): ([^:]*)$`)
 	entryLineRe     = regexp.MustCompile(`^- (\S+) ([FQ]\d+)(.*)$`)
@@ -600,6 +618,20 @@ func ParseHarvest(item, text string) ([]Entry, []string) {
 		if !strings.HasPrefix(line, "- ") {
 			continue
 		}
+		if escEntry, escProb, matched := parseEscapeLine(item, line); matched {
+			if escProb != "" {
+				problems = append(problems, escProb)
+				continue
+			}
+			key := fmt.Sprintf("escape %s %d", escEntry.EscapeKind, escEntry.EscapeN)
+			if seen[key] {
+				problems = append(problems, fmt.Sprintf("%s/harvest.md: %s: a second entry for the same escape", item, key))
+				continue
+			}
+			seen[key] = true
+			entries = append(entries, escEntry)
+			continue
+		}
 		if m := noteOneOffRe.FindStringSubmatch(line); m != nil {
 			oneBase, oneReason := m[1], m[2]
 			var base, inner string
@@ -625,6 +657,14 @@ func ParseHarvest(item, text string) ([]Entry, []string) {
 					Upstream: upstream,
 				})
 			}
+			continue
+		}
+		if m := noteUpkeepRe.FindStringSubmatch(line); m != nil {
+			note := strings.TrimSpace(m[1])
+			if tm := noteTrailingRe.FindStringSubmatch(note); tm != nil {
+				note = strings.TrimSpace(tm[1])
+			}
+			problems = append(problems, fmt.Sprintf("%s/harvest.md: note %s: upkeep: is allowed only on escape redesign entries", item, note))
 			continue
 		}
 		if m := noteLessonRe.FindStringSubmatch(line); m != nil {
@@ -702,6 +742,9 @@ func ParseHarvest(item, text string) ([]Entry, []string) {
 				continue
 			}
 			entry.OneOff = reason
+		} else if upkeepValRe.MatchString(target) {
+			problems = append(problems, fmt.Sprintf("%s/harvest.md: %s: upkeep: is allowed only on escape redesign entries", item, key))
+			continue
 		} else {
 			ok := target != ""
 			if ok {
@@ -785,6 +828,8 @@ func Sources(items []Item) map[string][]string {
 					src := fmt.Sprintf("%s %s %s", e.Item, e.Review, e.Finding)
 					if e.HasNote {
 						src = fmt.Sprintf("%s note %s", e.Item, e.Note)
+					} else if e.EscapeKind != "" {
+						src = fmt.Sprintf("%s escape %s %d", e.Item, e.EscapeKind, e.EscapeN)
 					}
 					if !slices.Contains(out[lid], src) {
 						out[lid] = append(out[lid], src)
@@ -825,6 +870,8 @@ func Unattributed(items []Item) []string {
 			if e.Erred == "" {
 				if e.HasNote {
 					out = append(out, fmt.Sprintf("%s note %s", item.ID, e.Note))
+				} else if e.EscapeKind != "" {
+					out = append(out, fmt.Sprintf("%s escape %s %d", item.ID, e.EscapeKind, e.EscapeN))
 				} else {
 					out = append(out, fmt.Sprintf("%s %s %s", item.ID, e.Review, e.Finding))
 				}
@@ -1109,6 +1156,7 @@ func Check(tree Tree) []string {
 	}
 
 	for _, item := range tree.Items {
+		checkEscapeItem(item, tree, add)
 		stepProblems := make(map[string]map[string]bool)
 		lineProblems := make([]lineProb, 0)
 		boundSteps := make(map[string]map[string]FindingSteps)
@@ -1208,6 +1256,10 @@ func Check(tree Tree) []string {
 		}
 
 		for _, e := range entries {
+			if e.EscapeKind != "" {
+				checkEscapeEntry(item, e, tree, retired, add)
+				continue
+			}
 			who := fmt.Sprintf("%s/harvest.md: %s %s", item.ID, e.Review, e.Finding)
 			if e.HasNote {
 				who = fmt.Sprintf("%s/harvest.md: note %s", item.ID, e.Note)
@@ -1621,6 +1673,7 @@ func Load(root string) (Tree, error) {
 		}
 	}
 
+	needActiveLookup := false
 	for _, top := range reg.Roots() {
 		for _, kind := range []string{"issues", "rafts"} {
 			for _, state := range []string{"", "/active", "/done", "/retired"} {
@@ -1630,11 +1683,38 @@ func Load(root string) (Tree, error) {
 						continue
 					}
 					tree.Found[id] = true
-					if item, any := ItemAt(id, filepath.Join(parent, id)); any {
+					itemDir := filepath.Join(parent, id)
+					item, any := ItemAt(id, itemDir)
+					switch state {
+					case "/active":
+						item.State = "active"
+					case "/done":
+						item.State = "done"
+					case "/retired":
+						item.State = "retired"
+					default:
+						item.State = "backlog"
+					}
+					if item.State == "backlog" && item.ApprovalCount > 0 && item.ApprovalErr == "" {
+						if pend, perr := PendingRedesignAt(item, itemDir); perr == nil && pend > 0 {
+							item.PendingRedesign = pend
+							any = true
+						}
+					}
+					if any {
+						if len(item.ChangedApprovals) > 0 {
+							needActiveLookup = true
+						}
 						tree.Items = append(tree.Items, item)
 					}
 				}
 			}
+		}
+	}
+	if needActiveLookup {
+		firstActive, gitOK := firstActiveTimes(root, reg.Roots())
+		for i := range tree.Items {
+			populateRedesignFound(&tree.Items[i], firstActive, gitOK)
 		}
 	}
 	sort.Slice(tree.Items, func(i, j int) bool { return tree.Items[i].ID < tree.Items[j].ID })
@@ -1676,7 +1756,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	known := map[string]bool{
 		"--skill": true, "--when": true, "--tag": true, "--full": true,
 		"--tags": true, "--check": true, "--graduate": true,
-		"--uncovered": true, "--unattributed": true, "--check-review": true,
+		"--uncovered": true, "--escapes": true, "--unattributed": true, "--check-review": true,
 	}
 	optCount := 0
 	for _, k := range guardutil.SortedKeys(flagOpts) {
@@ -1691,13 +1771,13 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		optCount++
 	}
 	modes := 0
-	for _, k := range []string{"--tags", "--check", "--graduate", "--uncovered", "--unattributed", "--check-review"} {
+	for _, k := range []string{"--tags", "--check", "--graduate", "--uncovered", "--escapes", "--unattributed", "--check-review"} {
 		if len(flagOpts[k]) > 0 {
 			modes++
 		}
 	}
-	if modes > 0 && (optCount > 1 || (len(flagOpts["--uncovered"]) == 0 && len(flagOpts["--unattributed"]) == 0 && len(pos) > 0)) {
-		return usage("--tags, --check, --graduate, --check-review, --uncovered and --unattributed take no other option")
+	if modes > 0 && (optCount > 1 || (len(flagOpts["--uncovered"]) == 0 && len(flagOpts["--escapes"]) == 0 && len(flagOpts["--unattributed"]) == 0 && len(pos) > 0)) {
+		return usage("--tags, --check, --graduate, --check-review, --uncovered, --escapes and --unattributed take no other option")
 	}
 	when := ""
 	if vals := flagOpts["--when"]; len(vals) > 0 {
@@ -1713,6 +1793,8 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		harvestFlag = "--check"
 	case len(flagOpts["--uncovered"]) > 0:
 		harvestFlag = "--uncovered"
+	case len(flagOpts["--escapes"]) > 0:
+		harvestFlag = "--escapes"
 	case len(flagOpts["--unattributed"]) > 0:
 		harvestFlag = "--unattributed"
 	}
@@ -1805,7 +1887,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 		return 0
 	}
 
-	if len(flagOpts["--uncovered"]) > 0 || len(flagOpts["--unattributed"]) > 0 {
+	if len(flagOpts["--uncovered"]) > 0 || len(flagOpts["--escapes"]) > 0 || len(flagOpts["--unattributed"]) > 0 {
 		tp := opts.TermProfile()
 		items := tree.Items
 		if len(pos) > 0 {
@@ -1825,10 +1907,12 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 					}
 				}
 				if !found && tree.Found[id] {
-					if tp.Layout {
-						fmt.Fprintln(stdout, tp.Dim(id+": no reviews"))
-					} else {
-						fmt.Fprintf(stdout, "%s: no reviews\n", id)
+					if len(flagOpts["--escapes"]) == 0 {
+						if tp.Layout {
+							fmt.Fprintln(stdout, tp.Dim(id+": no reviews"))
+						} else {
+							fmt.Fprintf(stdout, "%s: no reviews\n", id)
+						}
 					}
 				} else if !found {
 					return usage(id + ": no such item")
@@ -1836,9 +1920,12 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			}
 		}
 		var gaps []string
-		if len(flagOpts["--uncovered"]) > 0 {
-			gaps = Uncovered(items)
-		} else {
+		switch {
+		case len(flagOpts["--uncovered"]) > 0:
+			gaps = append(Uncovered(items), UncoveredEscapes(items)...)
+		case len(flagOpts["--escapes"]) > 0:
+			gaps = UncoveredEscapes(items)
+		default:
 			gaps = Unattributed(items)
 		}
 		if len(gaps) > 0 {
@@ -1851,13 +1938,20 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			}
 			return 1
 		}
-		if len(flagOpts["--uncovered"]) > 0 {
+		switch {
+		case len(flagOpts["--uncovered"]) > 0:
 			if tp.Layout {
 				fmt.Fprintln(stdout, tp.Green("harvest: every finding is covered"))
 			} else {
 				fmt.Fprintln(stdout, "harvest: every finding is covered")
 			}
-		} else {
+		case len(flagOpts["--escapes"]) > 0:
+			if tp.Layout {
+				fmt.Fprintln(stdout, tp.Green("harvest: every escape is covered"))
+			} else {
+				fmt.Fprintln(stdout, "harvest: every escape is covered")
+			}
+		default:
 			if tp.Layout {
 				fmt.Fprintln(stdout, tp.Green("harvest: every entry names its step"))
 			} else {

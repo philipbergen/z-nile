@@ -285,3 +285,23 @@ func TestApprovalFileAllowsDecisions(t *testing.T) {
 		t.Errorf("expected decisions.md to match approvalFileRe")
 	}
 }
+
+func TestIsLedgerFileAllowsLateHarvest(t *testing.T) {
+	t.Parallel()
+	raftDir := ".trackers/z-nile/rafts/active/R0022"
+	if !isAllowedAfterTrace(raftDir+"/harvest.md", "R0022", raftDir) {
+		t.Errorf("raft harvest.md should be allowed after trace")
+	}
+	if !isAllowedAfterTrace("z-nile/skills/zz-execute/lessons/late-harvest-lesson.md", "R0022", raftDir) {
+		t.Errorf("skill lesson file should be allowed after trace")
+	}
+	if isAllowedAfterTrace("z-nile/go/internal/cmd/trace/trace.go", "R0022", raftDir) {
+		t.Errorf("source file must not be allowed after trace")
+	}
+	if !isTrackerFileOf(raftDir+"/harvest.md", "R0022", raftDir, nil) {
+		t.Errorf("raft harvest.md should count as tracker file of raft")
+	}
+	if !isTrackerFileOf("z-nile/skills/zz-execute/lessons/late-harvest-lesson.md", "R0022", raftDir, nil) {
+		t.Errorf("skill lesson file should count as tracker file")
+	}
+}

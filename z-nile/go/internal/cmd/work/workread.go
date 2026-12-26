@@ -105,6 +105,7 @@ type reader struct {
 	hotBranch  string               // optional pre-resolved current branch name (avoids git branch)
 	hotBranchS bool
 	preCodeOff bool
+	harvestOn  bool
 }
 
 // holder is the newest ready commit of a raft.
@@ -876,7 +877,7 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 		raftQ = questions.IsUnanswered(qText)
 	}
 	raft := deliveryutil.ReadyRaft{ID: id, Where: a.state, Status: effStatus, Dir: a.dir, Design: front["design"], Doc: text,
-		Grouped: front["grouped"], Questions: raftQ, PreCodeApprovalOff: r.preCodeOff}
+		Grouped: front["grouped"], Questions: raftQ, PreCodeApprovalOff: r.preCodeOff, HarvestOn: r.harvestOn}
 	if raft.Where != "backlog" || raft.Status != "prepared" {
 		why, _ := deliveryutil.ReadyCheckReason(raft)
 		return why
@@ -912,7 +913,7 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 			IdeaUnrecaptured: deliveryutil.ReadyIdeaUnrecaptured(r.ctx, r.env.RepoRoot, r.env.Environ, member, doc, files, specs, originMain)})
 	}
 	raft.Files = r.folder(a.dir, func(rel string) bool {
-		return rel == "check.sh" || strings.HasPrefix(rel, "design-") && stateutil.IsDesignFile(rel, id)
+		return rel == "check.sh" || rel == "harvest.md" || strings.HasPrefix(rel, "design-") && stateutil.IsDesignFile(rel, id)
 	})
 	// the record first, as `zn ready` judges it: a member redesigned since z-raft grouped it is named for what z-raft must redo, ahead of
 	// its stale approval
@@ -922,6 +923,7 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 	raft.Listed = frontmatter.IDList(front["issues"])
 	raft.Loaded = true
 	raft.PreCodeApprovalOff = r.preCodeOff
+	raft.HarvestOn = r.harvestOn
 	raft.Light = front["light"] == "true"
 	raft.OnMembers = onMembers
 	raft.Landed = landed
@@ -1438,6 +1440,7 @@ func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error
 		}
 		r.preCodeOff = sf.PreCodeApproval == host.SwitchOff
 	}
+	r.harvestOn = deliveryutil.HarvestOn(ctx, env.RepoRoot, env.Environ)
 	in := Input{Asked: asked, Held: r.held(), Author: r.author()}
 	if r.main == "" {
 		return in, nil

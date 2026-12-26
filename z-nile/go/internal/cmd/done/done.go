@@ -318,6 +318,16 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if problem := reviewProblem(e.RepoRoot, tracker, *raft, minRound); problem != "" {
 		return stateutil.CLIFail(problem)
 	}
+	if deliveryutil.HarvestOn(ctx, e.RepoRoot, e.Environ) {
+		ids := make([]string, 0, 1+len(bindIssues))
+		ids = append(ids, raft.ID)
+		for _, m := range bindIssues {
+			ids = append(ids, m.ID)
+		}
+		if why := deliveryutil.HarvestProblem(e.RepoRoot, ids); why != "" {
+			return stateutil.CLIFail(why)
+		}
+	}
 
 	accRes, _, accErr := query.CheckRaftAcceptance(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues, preOntoBase, land, minRound)
 	if accErr != nil {

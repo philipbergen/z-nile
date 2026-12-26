@@ -185,6 +185,8 @@ z-nile/go/internal/cmd/deliveryutil/donetree.go
 z-nile/go/internal/cmd/deliveryutil/donetree_test.go
 z-nile/go/internal/cmd/deliveryutil/exec.go
 z-nile/go/internal/cmd/deliveryutil/guesscheck.go
+z-nile/go/internal/cmd/deliveryutil/harvest.go
+z-nile/go/internal/cmd/deliveryutil/harvest_test.go
 z-nile/go/internal/cmd/deliveryutil/layergit_ext.go
 z-nile/go/internal/cmd/deliveryutil/liveemit.go
 z-nile/go/internal/cmd/deliveryutil/mainguards.go
@@ -317,6 +319,7 @@ z-nile/go/internal/cmd/land/staged_test.go
 z-nile/go/internal/cmd/land/watchkick.go
 z-nile/go/internal/cmd/leadfacts/leadfacts.go
 z-nile/go/internal/cmd/leadfacts/leadfacts_test.go
+z-nile/go/internal/cmd/lessons/escapes.go
 z-nile/go/internal/cmd/lessons/lessons.go
 z-nile/go/internal/cmd/livefacts/approvalfacts.go
 z-nile/go/internal/cmd/livefacts/codemap.go
@@ -333,6 +336,7 @@ z-nile/go/internal/cmd/mergeready/base_test.go
 z-nile/go/internal/cmd/mergeready/judge.go
 z-nile/go/internal/cmd/mergeready/judge_test.go
 z-nile/go/internal/cmd/mergeready/mergeready.go
+z-nile/go/internal/cmd/metrics/escapes.go
 z-nile/go/internal/cmd/metrics/metrics.go
 z-nile/go/internal/cmd/metrics/metrics_test.go
 z-nile/go/internal/cmd/metrics/outcomes.go

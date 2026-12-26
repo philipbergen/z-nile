@@ -116,7 +116,41 @@ var (
 	frontLineKeyRe = regexp.MustCompile(`^([A-Za-z0-9_]+):`)
 	frontLineKVRe  = regexp.MustCompile(`^([A-Za-z0-9_]+):[ ]*(.*?)[ ]*$`)
 	issueIDTokenRe = regexp.MustCompile(`[fdc]\d{4}`)
+	stopCountRe    = regexp.MustCompile(`^[0-9]+$`)
+	stopTipHexRe   = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
+
+func validStopRaftDelta(beforeKeys, afterKeys map[string]string) bool {
+	if beforeKeys["stops"] == afterKeys["stops"] && beforeKeys["stopped_tip"] == afterKeys["stopped_tip"] {
+		return false
+	}
+	rawPrev := strings.TrimSpace(beforeKeys["stops"])
+	prev := 0
+	if rawPrev != "" {
+		if !stopCountRe.MatchString(rawPrev) {
+			return false
+		}
+		n, err := strconv.Atoi(rawPrev)
+		if err != nil || n < 0 {
+			return false
+		}
+		prev = n
+	}
+	rawNext := strings.TrimSpace(afterKeys["stops"])
+	if !stopCountRe.MatchString(rawNext) {
+		return false
+	}
+	next, err := strconv.Atoi(rawNext)
+	if err != nil || next != prev+1 {
+		return false
+	}
+	nextTip := strings.TrimSpace(afterKeys["stopped_tip"])
+	prevTip := strings.TrimSpace(beforeKeys["stopped_tip"])
+	if !stopTipHexRe.MatchString(nextTip) || nextTip == prevTip {
+		return false
+	}
+	return true
+}
 
 // Guarded asks z-nile/lib/fence.sh whether dir is protected by the repository guards (failing closed on any error).
 func Guarded(ctx context.Context, dir string, env []string, stderr io.Writer, quiet bool) bool {
@@ -247,6 +281,9 @@ func GuardOptions(raise *RaiseSpec) publish.GuardOptions {
 	}
 	if raise != nil {
 		opts.ValidateMovedDoc = func(change publish.Change, old string, all []publish.Change, _ map[string]string, read func(string) (string, bool, error)) (bool, error) {
+			if StateOfPath(change.From) != store.StateActive || StateOfPath(change.Path) != store.StateBacklog {
+				return false, nil
+			}
 			id, _, _, ok := publish.ItemPath(change.From)
 			if !ok {
 				return false, nil
@@ -347,6 +384,13 @@ func RaiseEdit(id, old, next string, raise *RaiseSpec) bool {
 		}
 	case id == raise.Raft:
 		keys = map[string]bool{"status": true, "issues": true}
+		if before.keys["stops"] != after.keys["stops"] || before.keys["stopped_tip"] != after.keys["stopped_tip"] {
+			if !validStopRaftDelta(before.keys, after.keys) {
+				return false
+			}
+			keys["stops"] = true
+			keys["stopped_tip"] = true
+		}
 	default:
 		return false
 	}

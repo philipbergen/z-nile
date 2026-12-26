@@ -670,6 +670,11 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				if unnamed != "" {
 					return nil, fmt.Errorf("%s", unnamed)
 				}
+				if !store.IsRaftID(t) && deliveryutil.HarvestOn(ctx, e.RepoRoot, e.Environ) {
+					if why := deliveryutil.PreparedIssueEscapeProblemAt(filepath.Join(local, filepath.FromSlash(localItem.Dir)), t); why != "" {
+						return nil, fmt.Errorf("%s", why)
+					}
+				}
 				if len(rwEntries) > 0 && !store.IsRaftID(t) {
 					if maxIdea, hasIdea := stateutil.MaxIdeaN(rwEntries); hasIdea {
 						recap, _, _ := stateutil.IdeaRecaptured(ctx, e.RepoRoot, e.Environ, t, rwEntries, tf["design"] == "ready", rwOriginHash, rwOriginHash != "", "origin/main")
