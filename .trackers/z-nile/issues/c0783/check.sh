@@ -10,5 +10,6 @@ A="$HERE/acceptance"
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
 # check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: go test ./tests/acceptance/c0713 ./tests/acceptance/d0295 ./tests/acceptance/f0339 ./tests/acceptance/f0663 ./tests/acceptance/f0744" bash -c 'cd z-nile/go && go test ../tests/acceptance/c0713 ../tests/acceptance/d0295 ../tests/acceptance/f0339 ../tests/acceptance/f0663 ../tests/acceptance/f0744'
 
 finish
