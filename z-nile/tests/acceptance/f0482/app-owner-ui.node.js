@@ -334,11 +334,12 @@ function nestedInteractive(html) {
   check("owner: no mock mark inside god.outbox-approve", !!slot && !slot.querySelector('[data-mock-of="god.outbox-approve"]'));
   check("owner: zero nested interactive elements", nestedInteractive(find(ow.h, "#pg-body")?.innerHTML || "").length === 0, JSON.stringify(nestedInteractive(find(ow.h, "#pg-body")?.innerHTML || "")));
   check("owner: hostile XSS escaped in Outbox", !(find(ow.h, ".gv-outbox")?.innerHTML || "").includes("<img src=x"));
-  check("owner: [data-gv-act='open-idea'] still opens f0563 mock idea surface", (() => {
+  check("owner: [data-gv-act='open-idea'] opens f0563 mock or live idea surface", (() => {
     const openIdeaBtn = find(ow.h, '[data-gv-act="open-idea"]');
     if (!openIdeaBtn) return false;
     ow.h.click(openIdeaBtn);
-    const ok = (find(ow.h, "#modal")?.innerHTML || "").includes('data-mock-of="idea"');
+    const html = find(ow.h, "#modal")?.innerHTML || "";
+    const ok = html.includes('data-mock-of="idea"') || html.includes("owner-idea-form") || html.includes('data-owner-act="idea-submit"');
     ow.h.press("Escape");
     return ok;
   })());

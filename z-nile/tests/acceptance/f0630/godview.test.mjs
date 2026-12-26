@@ -673,7 +673,13 @@ test("AC9: slide-in On-Screen Stats Pane (f0446) recomputes synchronously on sel
   h.click('[data-gv-act="open-idea"]');
   await h.flush();
   assert.equal(h.elOf("#modal").hidden, false, "+ Idea opens modal");
-  assert.ok(h.elOf("#modal").innerHTML.includes('data-mock-of="idea"') && h.elOf("#modal").innerHTML.includes('data-owner="f0563"'), "+ Idea modal is marked Mock · f0563");
+  const modalHtml = h.elOf("#modal").innerHTML;
+  assert.ok(
+    (modalHtml.includes('data-mock-of="idea"') && modalHtml.includes('data-owner="f0563"')) ||
+      modalHtml.includes("owner-idea-form") ||
+      modalHtml.includes('data-owner-act="idea-submit"'),
+    "+ Idea modal is marked Mock · f0563 or renders live idea form"
+  );
   assert.ok(h.elOf("#modal").innerHTML.includes('data-mock-of="idea.attach"') && h.elOf("#modal").innerHTML.includes('data-owner="f0438"'), "+ Idea modal includes attachment block Mock · f0438");
 });
 
