@@ -397,7 +397,7 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
       go_test_pkgs=()
       while IFS= read -r go_pkg; do
         [[ -n $go_pkg ]] && go_test_pkgs+=("$go_pkg")
-      done <<<"$go_sel"
+      done < <(printf '%s\n' "$go_sel")
     fi
   else
     touched=$(./zn affected --touches z-nile/go ${base_args[@]+"${base_args[@]}"}) || {
@@ -477,7 +477,7 @@ if [[ -n $plan ]]; then
   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
   if [[ -n $go_checks ]]; then
     printf 'go format: gofmt -l z-nile/go\ngo vet: go vet ./... in z-nile/go\ngo signal-guard: go run ./cmd/sigguard . in z-nile/go\n'
-    printf 'go test: pickman_signal_jail -- go test %s in z-nile/go\n' "${go_test_pkgs[*]}"
+    printf 'go test: pickman_signal_jail -- go test %s in z-nile/go\n' "${go_test_pkgs[*]-}"
   fi
   [[ -n $go_build ]] && printf 'go build: znlive\n'
   [[ -n $go_build && -d z-nile/go/cmd/zn ]] && printf 'go build: zn\n'
@@ -764,7 +764,7 @@ par_wait >"$report" || { cat "$report"; exit 1; }
 cat "$report"
 if static_cache_active && [[ ${#pending_cache_records[@]} -gt 0 ]]; then
   for rec in "${pending_cache_records[@]}"; do
-    IFS='|' read -r rc_kind rc_home rc_proj rc_key <<< "$rec"
+    IFS='|' read -r rc_kind rc_home rc_proj rc_key < <(printf '%s\n' "$rec")
     rc_args=(./zn static-cache record --kind "$rc_kind" --home "$rc_home" --key "$rc_key")
     [[ -n $rc_proj ]] && rc_args+=(--project-file "$rc_proj")
     "${rc_args[@]}" >/dev/null 2>&1 || true
