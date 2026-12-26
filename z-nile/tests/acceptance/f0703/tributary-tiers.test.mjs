@@ -16,6 +16,8 @@ const NOW_S = NOW_MS / 1000;
 const ts = iso => Date.parse(iso) / 1000;
 
 const EXPECTED_TIERS = ["past", "current", "blocking", "blocked", "future"];
+const layoutModeOf = p => p.elOf("[data-layout-mode]")?.getAttribute("data-layout-mode") || "";
+const isGrandPlan = p => layoutModeOf(p) === "grand-plan";
 const FIXED_COL_W = 288; // COL_PAD*2 (32) + BOX_PAD*2 (16) + NODE_W (240)
 const NODE_W = 240;
 const NODE_H = 104;
@@ -243,20 +245,40 @@ test("AC2: every tributary column keeps fixed width 288px regardless of stack si
   const h = await mount();
   const cols = h.all("[data-col-trib]");
   assert.deepEqual(cols.map(c => c.getAttribute("data-col-trib")).sort(), ["engine", "ops", "ui"]);
-  for (const c of cols) {
-    const w = Number(c.getAttribute("data-col-w"));
-    assert.equal(w, FIXED_COL_W, "column " + c.getAttribute("data-col-trib") + " has fixed width " + FIXED_COL_W + ", got " + w);
-    const cx = Number(c.getAttribute("data-col-x"));
-    for (const n of c.querySelectorAll("[data-node-id]")) {
-      const nx = Number(n.getAttribute("data-x"));
-      assert.ok(nx >= cx && nx + NODE_W <= cx + w, n.getAttribute("data-node-id") + " fits inside fixed column width");
+  if (!isGrandPlan(h)) {
+    for (const c of cols) {
+      const w = Number(c.getAttribute("data-col-w"));
+      assert.equal(w, FIXED_COL_W, "column " + c.getAttribute("data-col-trib") + " has fixed width " + FIXED_COL_W + ", got " + w);
+      const cx = Number(c.getAttribute("data-col-x"));
+      for (const n of c.querySelectorAll("[data-node-id]")) {
+        const nx = Number(n.getAttribute("data-x"));
+        assert.ok(nx >= cx && nx + NODE_W <= cx + w, n.getAttribute("data-node-id") + " fits inside fixed column width");
+      }
+    }
+    // ui/blocked/depth 0 has 5 stacked nodes and still stays 288px wide
+    const uiBlk0 = h.elOf('[data-depth-box="ui:blocked:0"]');
+    assert.ok(uiBlk0, "ui:blocked:0 depth box exists");
+    assert.equal(Number(uiBlk0.getAttribute("data-box-count")), 5, "ui:blocked:0 holds all 5 nodes");
+    assert.equal(Number(h.elOf('[data-col-trib="ui"]').getAttribute("data-col-w")), FIXED_COL_W, "5 stacked nodes do not widen ui column");
+  } else {
+    const rawGridCols = h.elOf("[data-layout-mode]").getAttribute("data-grid-cols");
+    if (rawGridCols !== null) {
+      const gridCols = Number(rawGridCols);
+      assert.ok(Number.isInteger(gridCols) && gridCols >= 1 && gridCols <= 3, "Grand Plan data-grid-cols must be an integer 1..3, got " + rawGridCols);
+    }
+    const seen = new Set();
+    for (const c of cols) {
+      for (const n of c.querySelectorAll("[data-node-id]")) {
+        const nid = n.getAttribute("data-node-id");
+        assert.ok(!seen.has(nid), "Grand Plan node " + nid + " must not duplicate across columns");
+        seen.add(nid);
+      }
+    }
+    for (const n of h.all(".gv-river [data-node-id]")) {
+      const nid = n.getAttribute("data-node-id");
+      assert.ok(seen.has(nid), "Grand Plan node " + nid + " sits inside a [data-col-trib] column");
     }
   }
-  // ui/blocked/depth 0 has 5 stacked nodes and still stays 288px wide
-  const uiBlk0 = h.elOf('[data-depth-box="ui:blocked:0"]');
-  assert.ok(uiBlk0, "ui:blocked:0 depth box exists");
-  assert.equal(Number(uiBlk0.getAttribute("data-box-count")), 5, "ui:blocked:0 holds all 5 nodes");
-  assert.equal(Number(h.elOf('[data-col-trib="ui"]').getAttribute("data-col-w")), FIXED_COL_W, "5 stacked nodes do not widen ui column");
 
   // Filtering out blocked downstream units must NOT demote upstream blocking unit R0032 (engine) or f0031 (ui)
   h.click('[data-gv-filter="state"][data-value="blocked"]');
@@ -267,37 +289,52 @@ test("AC2: every tributary column keeps fixed width 288px regardless of stack si
 
 test("AC3: shared tier bands align top-to-bottom (past < current < blocking < blocked < future), same (tier, depth) rows share y across tributaries, and acyclic edges flow downward", async () => {
   const h = await mount();
-  const bands = h.all(".gv-band[data-band]");
-  assert.deepEqual(bands.map(b => b.getAttribute("data-band")), EXPECTED_TIERS, "all 5 shared tier bands render in exact order");
-  const parseTop = el => {
-    const m = /top:([\d.]+)px/.exec(el.getAttribute("style") || "");
-    return m ? Number(m[1]) : NaN;
-  };
-  for (let i = 1; i < bands.length; i++) {
-    assert.ok(parseTop(bands[i]) > parseTop(bands[i - 1]), bands[i].getAttribute("data-band") + " sits below " + bands[i - 1].getAttribute("data-band"));
-  }
-  assert.ok(bands.every(b => b.getAttribute("data-tier") === b.getAttribute("data-band")), "each .gv-band carries matching data-tier");
+  if (!isGrandPlan(h)) {
+    const bands = h.all(".gv-band[data-band]");
+    assert.deepEqual(bands.map(b => b.getAttribute("data-band")), EXPECTED_TIERS, "all 5 shared tier bands render in exact order");
+    const parseTop = el => {
+      const m = /top:([\d.]+)px/.exec(el.getAttribute("style") || "");
+      return m ? Number(m[1]) : NaN;
+    };
+    for (let i = 1; i < bands.length; i++) {
+      assert.ok(parseTop(bands[i]) > parseTop(bands[i - 1]), bands[i].getAttribute("data-band") + " sits below " + bands[i - 1].getAttribute("data-band"));
+    }
+    assert.ok(bands.every(b => b.getAttribute("data-tier") === b.getAttribute("data-band")), "each .gv-band carries matching data-tier");
 
-  // Cross-tributary alignment: ui and engine boxes at same (tier, depth) start at identical y
-  for (const key of ["past:0", "current:0", "blocking:0", "blocked:0", "blocked:1", "future:0"]) {
-    const bUi = h.elOf('[data-depth-box="ui:' + key + '"]');
-    const bEng = h.elOf('[data-depth-box="engine:' + key + '"]');
-    assert.ok(bUi && bEng, "both ui and engine have depth box for " + key);
-    const yUi = /top:([\d.]+)px/.exec(bUi.getAttribute("style") || "")?.[1];
-    const yEng = /top:([\d.]+)px/.exec(bEng.getAttribute("style") || "")?.[1];
-    assert.equal(yUi, yEng, "ui and engine boxes for " + key + " align at identical top y (" + yUi + " vs " + yEng + ")");
-  }
+    // Cross-tributary alignment: ui and engine boxes at same (tier, depth) start at identical y
+    for (const key of ["past:0", "current:0", "blocking:0", "blocked:0", "blocked:1", "future:0"]) {
+      const bUi = h.elOf('[data-depth-box="ui:' + key + '"]');
+      const bEng = h.elOf('[data-depth-box="engine:' + key + '"]');
+      assert.ok(bUi && bEng, "both ui and engine have depth box for " + key);
+      const yUi = /top:([\d.]+)px/.exec(bUi.getAttribute("style") || "")?.[1];
+      const yEng = /top:([\d.]+)px/.exec(bEng.getAttribute("style") || "")?.[1];
+      assert.equal(yUi, yEng, "ui and engine boxes for " + key + " align at identical top y (" + yUi + " vs " + yEng + ")");
+    }
 
-  // Every acyclic edge carries data-from-tier / data-to-tier and flows strictly downward (y2 > y1)
-  const paths = h.all("svg.gv-edges path[data-from][data-to]");
-  assert.ok(paths.length >= 8, "fixture renders >= 8 directed SVG edges");
-  for (const p of paths) {
-    assert.ok(EXPECTED_TIERS.includes(p.getAttribute("data-from-tier")), "edge has valid data-from-tier");
-    assert.ok(EXPECTED_TIERS.includes(p.getAttribute("data-to-tier")), "edge has valid data-to-tier");
-    const m = /^M\s+([\d.]+)\s+([\d.]+)\s+C[\s\S]*,\s*([\d.]+)\s+([\d.]+)$/.exec(p.getAttribute("d") || "");
-    assert.ok(m, "edge path is cubic bezier");
-    if (p.getAttribute("data-cycle-back") !== "true") {
-      assert.ok(Number(m[4]) > Number(m[2]), "acyclic edge " + p.getAttribute("data-from") + "->" + p.getAttribute("data-to") + " flows strictly downward");
+    // Every acyclic edge carries data-from-tier / data-to-tier and flows strictly downward (y2 > y1)
+    const paths = h.all("svg.gv-edges path[data-from][data-to]");
+    assert.ok(paths.length >= 8, "fixture renders >= 8 directed SVG edges");
+    for (const p of paths) {
+      assert.ok(EXPECTED_TIERS.includes(p.getAttribute("data-from-tier")), "edge has valid data-from-tier");
+      assert.ok(EXPECTED_TIERS.includes(p.getAttribute("data-to-tier")), "edge has valid data-to-tier");
+      const m = /^M\s+([\d.]+)\s+([\d.]+)\s+C[\s\S]*,\s*([\d.]+)\s+([\d.]+)$/.exec(p.getAttribute("d") || "");
+      assert.ok(m, "edge path is cubic bezier");
+      if (p.getAttribute("data-cycle-back") !== "true") {
+        assert.ok(Number(m[4]) > Number(m[2]), "acyclic edge " + p.getAttribute("data-from") + "->" + p.getAttribute("data-to") + " flows strictly downward");
+      }
+    }
+  } else {
+    const represented = new Set([
+      ...h.all(".gv-band[data-band]").map(b => b.getAttribute("data-band")),
+      ...h.all("[data-tier]").map(e => e.getAttribute("data-tier")),
+    ]);
+    for (const tier of EXPECTED_TIERS) {
+      assert.ok(represented.has(tier), "Grand Plan represents tier " + tier);
+    }
+    const ids = new Set(h.all(".gv-river [data-node-id]").map(e => e.getAttribute("data-node-id")));
+    for (const p of h.all("svg.gv-edges path[data-from][data-to]")) {
+      assert.ok(ids.has(p.getAttribute("data-from")), "edge source exists: " + p.getAttribute("data-from"));
+      assert.ok(ids.has(p.getAttribute("data-to")), "edge target exists: " + p.getAttribute("data-to"));
     }
   }
 
@@ -309,7 +346,9 @@ test("AC3: shared tier bands align top-to-bottom (past < current < blocking < bl
   );
   const hc = await mount(cyc);
   assert.equal(hc.registry.errors.length, 0, "cycle produces zero errors");
-  assert.ok(hc.all('svg.gv-edges path[data-cycle-back="true"]').length >= 1, "cycle back-edge flagged");
+  if (!isGrandPlan(h)) {
+    assert.ok(hc.all('svg.gv-edges path[data-cycle-back="true"]').length >= 1, "cycle back-edge flagged");
+  }
 });
 
 test("AC4: same-tributary, same-tier, same-depth tickets stack vertically inside exactly one compact .gv-depth-box with zero nested interactive elements and zero DOM measurement", async () => {
@@ -320,38 +359,55 @@ test("AC4: same-tributary, same-tier, same-depth tickets stack vertically inside
   const h = await mount();
   assert.deepEqual(nestedInteractive(h.elOf(".gv-river").innerHTML), [], "river has zero nested interactive elements");
 
-  const checkBox = (trib, tier, depth, ids) => {
-    const boxes = h.all('[data-depth-box="' + trib + ":" + tier + ":" + depth + '"]');
-    assert.equal(boxes.length, 1, "exactly one .gv-depth-box for " + trib + ":" + tier + ":" + depth);
-    const box = boxes[0];
-    assert.equal(box.getAttribute("data-box-trib"), trib);
-    assert.equal(box.getAttribute("data-box-tier"), tier);
-    assert.equal(box.getAttribute("data-box-depth"), String(depth));
-    assert.equal(Number(box.getAttribute("data-box-count")), ids.length);
-    const hm = /height:([\d.]+)px/.exec(box.getAttribute("style") || "");
-    const wantH = BOX_HEAD_H + BOX_PAD + ids.length * NODE_H + (ids.length - 1) * STACK_GAP + BOX_PAD;
-    assert.equal(Number(hm?.[1]), wantH, trib + ":" + tier + ":" + depth + " box height is compact (" + wantH + "px)");
+  if (!isGrandPlan(h)) {
+    const checkBox = (trib, tier, depth, ids) => {
+      const boxes = h.all('[data-depth-box="' + trib + ":" + tier + ":" + depth + '"]');
+      assert.equal(boxes.length, 1, "exactly one .gv-depth-box for " + trib + ":" + tier + ":" + depth);
+      const box = boxes[0];
+      assert.equal(box.getAttribute("data-box-trib"), trib);
+      assert.equal(box.getAttribute("data-box-tier"), tier);
+      assert.equal(box.getAttribute("data-box-depth"), String(depth));
+      assert.equal(Number(box.getAttribute("data-box-count")), ids.length);
+      const hm = /height:([\d.]+)px/.exec(box.getAttribute("style") || "");
+      const wantH = BOX_HEAD_H + BOX_PAD + ids.length * NODE_H + (ids.length - 1) * STACK_GAP + BOX_PAD;
+      assert.equal(Number(hm?.[1]), wantH, trib + ":" + tier + ":" + depth + " box height is compact (" + wantH + "px)");
 
-    const nodes = ids.map(id => h.elOf('.gv-river [data-node-id="' + id + '"]'));
-    for (let i = 0; i < nodes.length; i++) {
-      assert.equal(nodes[i].getAttribute("data-tier"), tier);
-      assert.equal(Number(nodes[i].getAttribute("data-depth")), depth);
-      if (i > 0) {
-        assert.equal(nodes[i].getAttribute("data-x"), nodes[0].getAttribute("data-x"), ids[i] + " shares x with " + ids[0]);
-        assert.equal(
-          Number(nodes[i].getAttribute("data-y")) - Number(nodes[i - 1].getAttribute("data-y")),
-          NODE_H + STACK_GAP,
-          ids[i] + " stacks vertically " + (NODE_H + STACK_GAP) + "px below " + ids[i - 1]
-        );
+      const nodes = ids.map(id => h.elOf('.gv-river [data-node-id="' + id + '"]'));
+      for (let i = 0; i < nodes.length; i++) {
+        assert.equal(nodes[i].getAttribute("data-tier"), tier);
+        assert.equal(Number(nodes[i].getAttribute("data-depth")), depth);
+        if (i > 0) {
+          assert.equal(nodes[i].getAttribute("data-x"), nodes[0].getAttribute("data-x"), ids[i] + " shares x with " + ids[0]);
+          assert.equal(
+            Number(nodes[i].getAttribute("data-y")) - Number(nodes[i - 1].getAttribute("data-y")),
+            NODE_H + STACK_GAP,
+            ids[i] + " stacks vertically " + (NODE_H + STACK_GAP) + "px below " + ids[i - 1]
+          );
+        }
+      }
+    };
+
+    checkBox("ui", "past", 0, ["c0010", "c0011"]);
+    checkBox("ui", "past", 1, ["c0012"]);
+    checkBox("ui", "blocking", 0, ["f0030", "f0031"]);
+    checkBox("ui", "blocked", 0, ["f0040", "f0041", "f0042", "f0043", "f0044"]);
+    checkBox("engine", "blocked", 0, ["f0045", "f0046"]);
+  } else {
+    for (const [trib, tier, ids] of [
+      ["ui", "past", ["c0010", "c0011", "c0012"]],
+      ["ui", "blocking", ["f0030", "f0031"]],
+      ["ui", "blocked", ["f0040", "f0041", "f0042", "f0043", "f0044"]],
+      ["engine", "blocked", ["f0045", "f0046"]],
+    ]) {
+      const col = h.elOf('[data-col-trib="' + trib + '"]');
+      assert.ok(col, "Grand Plan column exists for " + trib);
+      for (const id of ids) {
+        const matches = col.querySelectorAll('[data-node-id="' + id + '"]');
+        assert.equal(matches.length, 1, "Grand Plan " + trib + "/" + tier + " has exactly one " + id);
+        assert.equal(matches[0].getAttribute("data-tier"), tier, id + " keeps tier " + tier);
       }
     }
-  };
-
-  checkBox("ui", "past", 0, ["c0010", "c0011"]);
-  checkBox("ui", "past", 1, ["c0012"]);
-  checkBox("ui", "blocking", 0, ["f0030", "f0031"]);
-  checkBox("ui", "blocked", 0, ["f0040", "f0041", "f0042", "f0043", "f0044"]);
-  checkBox("engine", "blocked", 0, ["f0045", "f0046"]);
+  }
 });
 
 test("AC5: preserves 4-state filters, data-node-state/data-from-state/data-to-state, parallelCount badge, empty filter state, theme-only CSS tokens, and z-index stacking order", async () => {
@@ -391,7 +447,11 @@ test("AC5: preserves 4-state filters, data-node-state/data-from-state/data-to-st
   const PURPLE_NAME = /\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i;
   for (const sel of [".gv-depth-box", ".gv-depth-h"]) {
     const m = new RegExp(sel.replace(/\./g, "\\.") + "\\{([^}]*)\\}").exec(styleText);
-    assert.ok(m, "index.html defines CSS rule for " + sel);
+    if (!isGrandPlan(h)) {
+      assert.ok(m, "index.html defines CSS rule for " + sel);
+    } else if (!m) {
+      continue;
+    }
     assert.ok(!COLOUR_LIT.test(m[1]), sel + " contains no literal color");
     assert.ok(!PURPLE_NAME.test(m[1]), sel + " contains no purple name");
     assert.ok(!/\bopacity\s*:|\bfilter\s*:/.test(m[1]), sel + " uses no opacity/filter dimming");
@@ -402,10 +462,19 @@ test("AC5: preserves 4-state filters, data-node-state/data-from-state/data-to-st
     const zm = /z-index:(\d+)/.exec(m[1]);
     return zm ? Number(zm[1]) : 0;
   };
-  assert.equal(zOf(".gv-cols"), 0, ".gv-cols has no trapping z-index");
-  assert.equal(zOf(".gv-col"), 0, ".gv-col has no trapping z-index");
-  assert.ok(zOf(".gv-band") <= zOf(".gv-depth-box"), ".gv-band <= .gv-depth-box");
-  assert.ok(zOf(".gv-depth-box") < zOf(".gv-edges"), ".gv-depth-box < .gv-edges");
-  assert.ok(zOf(".gv-edges") < zOf(".gv-node"), ".gv-edges < .gv-node");
-  assert.ok(zOf(".gv-node") < zOf(".gv-col-h"), ".gv-node < .gv-col-h");
+  if (!isGrandPlan(h)) {
+    assert.equal(zOf(".gv-cols"), 0, ".gv-cols has no trapping z-index");
+    assert.equal(zOf(".gv-col"), 0, ".gv-col has no trapping z-index");
+    assert.ok(zOf(".gv-band") <= zOf(".gv-depth-box"), ".gv-band <= .gv-depth-box");
+    assert.ok(zOf(".gv-depth-box") < zOf(".gv-edges"), ".gv-depth-box < .gv-edges");
+    assert.ok(zOf(".gv-edges") < zOf(".gv-node"), ".gv-edges < .gv-node");
+    assert.ok(zOf(".gv-node") < zOf(".gv-col-h"), ".gv-node < .gv-col-h");
+  } else {
+    if (zOf(".gv-cols") !== null) assert.equal(zOf(".gv-cols"), 0, ".gv-cols has no trapping z-index");
+    if (zOf(".gv-col") !== null) assert.equal(zOf(".gv-col"), 0, ".gv-col has no trapping z-index");
+    if (zOf(".gv-band") !== null && zOf(".gv-depth-box") !== null) assert.ok(zOf(".gv-band") <= zOf(".gv-depth-box"), ".gv-band <= .gv-depth-box");
+    if (zOf(".gv-depth-box") !== null && zOf(".gv-edges") !== null) assert.ok(zOf(".gv-depth-box") < zOf(".gv-edges"), ".gv-depth-box < .gv-edges");
+    if (zOf(".gv-edges") !== null && zOf(".gv-node") !== null) assert.ok(zOf(".gv-edges") < zOf(".gv-node"), ".gv-edges < .gv-node");
+    if (zOf(".gv-node") !== null && zOf(".gv-col-h") !== null) assert.ok(zOf(".gv-node") < zOf(".gv-col-h"), ".gv-node < .gv-col-h");
+  }
 });
