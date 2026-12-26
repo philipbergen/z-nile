@@ -606,7 +606,14 @@ test("AC8: slide-in Item Sidepane renders live markdown summary sections, handle
     ["god.sidepane-run", "f0566"],
     ["god.sidepane-talk", "f0432"],
   ]) {
-    const m = sp.querySelector('[data-slot="' + slotId + '"] [data-mock-of="' + slotId + '"]');
+    const slot = sp.querySelector('[data-slot="' + slotId + '"]');
+    const m = slot && slot.querySelector('[data-mock-of="' + slotId + '"]');
+    if (slotId === "god.sidepane-talk") {
+      const isMock = m && m.getAttribute("data-owner") === owner;
+      const isLive = !m && slot && slot.innerHTML.trim().length > 0 && !slot.querySelector("[data-not-live]");
+      assert.ok(isMock || isLive, slotId + " is slotted in Sidepane (mock owned by " + owner + " or non-empty live content with no mock marker)");
+      continue;
+    }
     assert.ok(m && m.getAttribute("data-owner") === owner, slotId + " is slotted in Sidepane and marked Mock · " + owner);
   }
 
