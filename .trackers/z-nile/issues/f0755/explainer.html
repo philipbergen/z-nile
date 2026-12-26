@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="df4ad678962c332d422774113c9d507580a26ce98fe7430b2304291189a9540d">
+<title>f0755: Replace God View with Grand Plan tributary view</title>
+<!--
+  Usage:
+  1. Copy z-nile/templates/explainer.html to <issue-dir>/explainer.html.
+  2. Replace every placeholder section, keep inline SVG diagrams distinct and legible,
+     and remove every class="zn-fill" marker.
+  3. Set meta name="zn-contract" to the 64-hex hash printed by `./zn explain <id>`.
+  4. Replace <code class="path"> entries with every path from ### Touched modules.
+  5. For wide diagrams, add `stacked` to <div class="compare"> (`class="compare stacked"`)
+     to stack #before and #after full-width.
+  6. Run `./zn explain <id>` and confirm it prints `ok` (exit 0).
+-->
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  .page:has(.compare.stacked) {
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before before"
+      "after after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+  }
+
+  /* Header */
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+
+  /* Card sections */
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .zn-fill {
+    background: var(--warn-bg);
+    border-color: var(--warn-line);
+  }
+
+  /* Summary callout grid inside #idea */
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+
+  /* Side-by-side Before / After (DOM order stays idea -> before -> changes -> after -> choices) */
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+
+  /* Choices grid */
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+
+  /* Grouped Changes */
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+  .wireframe { margin-top: 0.85rem; padding: 0.85rem 1rem; border: 1px dashed var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+  .wireframe a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .mock-frame { margin: 0.85rem 0 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .mock-frame img { display: block; max-width: 100%; height: auto; border-radius: 4px; }
+  .mock-frame figcaption { margin-top: 0.45rem; font-size: 0.875rem; color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0755</span>
+      <span class="pill ok">Grand Plan grid</span>
+      <span class="pill teal">tributary: ui</span>
+      <span class="pill">contract df4ad678962c</span>
+    </div>
+    <h1>f0755: Replace God View with Grand Plan tributary view</h1>
+    <p class="lead">Replaces the horizontally scrolling God View river canvas inside <code>#/god</code> with a responsive 1–3 column Grand Plan tributary grid that groups tributaries by cross-tributary blocking status, preserves live data and <code>f0482</code> owner-verified approvals, and keeps zero backend changes.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea" class="card">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, tributaries spread horizontally across the God View canvas and are not grouped by whether they are blocked by another tributary, blocking another tributary, actively running, or completed. Grand Plan places each merged tributary into exactly one priority band inside a responsive 1–3 column grid so every tributary fits the viewport without horizontal scrolling.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Strict exclusive placement (<code>Blocked</code> → <code>Blocking Critical Path</code> → <code>Running Now</code> → <code>Most Recent</code> by <code>last_run</code> descending) with a green <code>Done</code> divider and clickable <code>← trib</code> / <code>→ trib</code> cross-tributary pills.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Zero changes to <code>z-nile/go/internal/web/</code> endpoints, schemas, or <code>f0482</code> owner-verified approval semantics. CFD charts, Actions drawer, and right-sidebar drill-down stay split into <code>f0756</code>–<code>f0758</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">horizontal ELK river</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="16" y="28" width="96" height="120" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="64" y="52" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">pipeline</text>
+          <text x="64" y="92" text-anchor="middle" font-size="10" fill="var(--text-2)">fixed 288px</text>
+          <rect x="128" y="28" width="96" height="120" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="176" y="52" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">gate</text>
+          <text x="176" y="92" text-anchor="middle" font-size="10" fill="var(--text-2)">fixed 288px</text>
+          <rect x="240" y="28" width="96" height="120" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="288" y="52" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">ui</text>
+          <text x="288" y="92" text-anchor="middle" font-size="10" fill="var(--text-2)">fixed 288px</text>
+          <rect x="352" y="28" width="96" height="120" rx="8" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="400" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn-fg)">scroll →</text>
+          <text x="400" y="98" text-anchor="middle" font-size="10" fill="var(--text-2)">off-screen</text>
+          <line x1="16" y1="164" x2="440" y2="164" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="438,159 448,164 438,169" fill="var(--accent)"/>
+        </svg>
+      </div>
+      <p class="caption">Side-by-side fixed-width columns overflow horizontally and do not group tributaries by cross-tributary blocking status.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>App UI &amp; styling</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/app/index.html</code>
+              <span class="desc">Adds token-only <code>.gp-*</code> CSS rules for the 1–3 column responsive grid, <code>overflow-x: hidden</code>, section tints, green Done divider, and <code>← trib</code> / <code>→ trib</code> pills.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/app/live.js</code>
+              <span class="desc">Adds <code>R.god.PLACEMENTS</code>, global cross-tributary placement and client-side <code>lastRun</code> sorting, default <code>grand-plan</code> rendering, and jump-link preservation under filters.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Tooling test</span><span class="cnt">1</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/tests/tooling/app-live.node.js</code>
+              <span class="desc">Updates F6/F7 layout assertions for the default <code>grand-plan</code> grid while preserving all filter, outbox, drawer, and owner-mode checks.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">responsive 1–3 column Grand Plan</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="16" y="12" width="428" height="32" rx="6" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="28" y="32" font-size="11" font-weight="700" fill="var(--warn-fg)">1. Blocked (← trib)</text>
+          <rect x="16" y="50" width="428" height="32" rx="6" fill="var(--accent-bg)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="28" y="70" font-size="11" font-weight="700" fill="var(--accent)">2. Blocking Critical Path (→ trib)</text>
+          <rect x="16" y="88" width="428" height="28" rx="6" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="28" y="106" font-size="11" font-weight="700" fill="var(--teal-fg)">3. Running Now</text>
+          <rect x="16" y="122" width="138" height="22" rx="5" fill="var(--surface)" stroke="var(--line-strong)"/>
+          <rect x="161" y="122" width="138" height="22" rx="5" fill="var(--surface)" stroke="var(--line-strong)"/>
+          <rect x="306" y="122" width="138" height="22" rx="5" fill="var(--surface)" stroke="var(--line-strong)"/>
+          <text x="230" y="137" text-anchor="middle" font-size="10" fill="var(--text-2)">4. Most Recent (last_run desc, 1–3 cols)</text>
+          <line x1="16" y1="154" x2="170" y2="154" stroke="var(--ok-fg)" stroke-width="2"/>
+          <rect x="176" y="146" width="108" height="16" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)"/>
+          <text x="230" y="158" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ok-fg)">Done divider</text>
+          <line x1="290" y1="154" x2="444" y2="154" stroke="var(--ok-fg)" stroke-width="2"/>
+          <text x="230" y="174" text-anchor="middle" font-size="9.5" fill="var(--text-2)">Completed tributaries below divider</text>
+        </svg>
+      </div>
+      <p class="caption">Each merged tributary appears once in its highest-priority section inside a 1–3 column CSS Grid with zero horizontal scrolling.</p>
+    </section>
+
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">guesses G1–G3</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>G2: Keep warm gold-e tokens instead of #0f172a / #f8fafc</h3>
+        <div class="tag-row">Guess G2</div>
+        <ul class="pros">
+          <li>Matches <code>taste.md</code> (philip-bergen.com palette) and <code>.cache/grand-plan-mockup.html</code>.</li>
+          <li>Passes <code>f0630/colours.test.mjs</code> and <code>f0482/app-owner-ui.node.js</code> WCAG contrast checks with zero literal hexes in <code>.gv-*</code>/<code>.gp-*</code> CSS.</li>
+        </ul>
+        <ul class="cons">
+          <li>Differs from the literal <code>#0f172a</code> / <code>#f8fafc</code> parenthetical in the capture text until approved.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>G3: Wait on approved chore c0780 and derive last_run client-side</h3>
+        <div class="tag-row">Guess G3</div>
+        <ul class="pros">
+          <li>Reuses <code>c0780</code> (already approved in <code>R0495</code>) so <code>main</code> stays green with zero duplicate narrowing work.</li>
+          <li>Computes <code>last_run</code> from existing <code>unit.since</code> so <code>z-nile/go/internal/web/</code> stays untouched per Non-goals.</li>
+        </ul>
+        <ul class="cons">
+          <li><code>zn ready f0755</code> waits for <code>R0495</code>/<code>c0780</code> to land; undated units fall back to <code>0</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>G1: Risk level normal (0 optional design-review rounds)</h3>
+        <div class="tag-row">Guess G1</div>
+        <ul class="pros">
+          <li>Uses existing read-only APIs and preserves <code>f0482</code> owner-token security with no trust-boundary change.</li>
+        </ul>
+        <ul class="cons">
+          <li>Design is reviewed once at the raft final review rather than a separate pre-code design round.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0755 · zn-contract df4ad678962c332d422774113c9d507580a26ce98fe7430b2304291189a9540d · self-contained explainer · run ./zn explain f0755</footer>
+
+</div>
+</body>
+</html>
