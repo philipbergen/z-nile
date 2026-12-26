@@ -260,7 +260,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['bin = filepath.Join(mainRoot, ".cache", "bin", "znlive")'] = "f0619: the live layer's binary in the main checkout, only run (zn done's train calls): gobuild.sh builds it",
 	},
 	["z-nile/go/internal/cmd/dream/dream.go"] = {
-		['fmt.Fprintf(e.Stdout, "dream: wrote .cache/dream/%s.md (%d lesson, %d taste, %d dead, %d pairs, %d eval%s)\\n",'] = "f0533: stdout message naming the dream report under .cache/dream/; writes nothing",
+		['fmt.Fprintf(e.Stdout, "dream: wrote .cache/dream/%s.md and committed dream-log:%s (%d lesson, %d taste, %d dead, %d pairs, %d eval%s)\\n",'] = "f0533, f0725: stdout message naming the dream report under .cache/dream/ and dream-log commit; writes nothing",
 		['p := filepath.Join(r.root, ".cache", "dream", date+".md")'] = "f0533: dream's dated report under .cache/dream/, replaced atomically via fsx.ReplaceFile",
 		['return skip("the work folder " + phys + " is outside this checkout\'s .cache in a check run")'] = "f0533: check-run skip message; writes nothing",
 		['work := filepath.Join(home, ".cache", "zn", "dream-work")'] = "f0533: external work folder for dream's bounded doc-audit model step; temp subdirs removed on return",

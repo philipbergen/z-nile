@@ -1,0 +1,6 @@
+z-nile/go/internal/cmd/dream/artifact.go
+z-nile/go/internal/cmd/dream/artifact_test.go
+z-nile/go/internal/cmd/dream/dream.go
+z-nile/go/internal/dream/artifact.go
+z-nile/go/internal/dream/artifact_test.go
+z-nile/tests/lib/cachepaths.luau
