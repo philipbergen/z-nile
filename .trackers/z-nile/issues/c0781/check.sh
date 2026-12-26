@@ -3,12 +3,13 @@
 # One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
 source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
-# sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/c0781 after it
-A="$HERE/acceptance"
-[[ -d $A ]] || A="$PWD/tests/acceptance/c0781"
+FENCE="$PWD/lib/fence.sh"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+run_ac1() {
+  (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off ZN_ROOT="$ZN_ROOT" pickman_signal_jail -- go test -count=1 -timeout 600s "$PWD/../tests/acceptance/c0766/narrow_contract_test.go")
+}
+
+check "AC1: tests/acceptance/c0766/narrow_contract_test.go passes against both 5-section and narrowed contractHeads declarations" \
+  run_ac1
 
 finish
