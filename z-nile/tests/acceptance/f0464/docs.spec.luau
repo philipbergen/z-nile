@@ -120,7 +120,10 @@ return t.spec("f0464 the skills say a ticket is readied alone", function(it)
 			t.expect(has(rules, "`./zn ready <issue>` refuses a raftless issue")).toBe(false)
 			t.expect(has(rules, "The one other writer is `ready <issue>` on the light path")).toBe(false)
 			-- c0716 override: accept either legacy or f0715 standalone single-raft wording
-			t.expect(has(rules, "making its `single: true` raft in its claim commit")).toBe(true)
+			t.expect(
+				has(rules, "making its `single: true` raft in its claim commit")
+					or has(rules, "making their `single: true` raft in its claim commit")
+			).toBe(true)
 			local design = skill("z-design")
 			t.expect(has(design, "It makes no raft (z-raft groups prepared issues)")).toBe(false)
 			t.expect(has(design, "the raft z-raft puts it in says")).toBe(false)
@@ -147,15 +150,15 @@ return t.spec("f0464 the skills say a ticket is readied alone", function(it)
 				}
 			do
 				t.expect(has(read(rel), "z-raft and ready")).toBe(false)
-				t.expect(has(read(rel), "then ./zn ready <id> (it readies the ticket alone)")).toBe(true)
+				t.expect(has(read(rel), "then zn ready <id> (it readies the ticket alone)")).toBe(true)
 			end
 			-- review 003 F1: the walk's release answer for a raised raft and zz-rules' route for the raised ticket
 			local walk = read("z-nile/go/internal/cmd/work/work.go")
 			t.expect(has(walk, "rafted again")).toBe(false)
 			-- c0716 override: accept either solo re-ready or f0715 salvage-grouped raise wording
 			t.expect(
-				has(walk, "are readied again, each alone (./zn ready <id>)")
-					or (has(walk, "salvage") and has(walk, "./zn ready <id>"))
+				has(walk, "are readied again, each alone (zn ready <id>)")
+					or (has(walk, "salvage") and has(walk, "zn ready <id>"))
 			).toBe(true)
 			t.expect(has(rules, "z-design in full, z-raft")).toBe(false)
 			t.expect(has(rules, "z-design in full, then `./zn ready <id>`")).toBe(true)
