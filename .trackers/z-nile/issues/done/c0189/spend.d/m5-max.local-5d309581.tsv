@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 20:06	affected	0	0	test			289.259	45.868		289.259	tokens,ai
+2026-12-26 20:06	c0189: implement repository hook and zn hooks	755	14	build							tokens,wall,cpu,ai
+2026-12-26 20:08	static	0	0	test			122.913	11.490		122.913	tokens,ai
+2026-12-26 20:14	static	0	0	test			313.811	10.862		313.811	tokens,ai
+2026-12-26 20:17	static	0	0	test			168.496	11.523		168.496	tokens,ai
+2026-12-26 20:17	1 spec	0	0	test			33.225	4.895		33.225	tokens,ai
+2026-12-26 20:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 20:23	R0515: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 20:24	R0515: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 20:32	affected	0	0	test			214.550	24.080		214.550	tokens,ai
+2026-12-26 20:34	R0515: final-review-001	145	12	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-26 20:35	c0189: treat git config exit 1 as unset in hooks.Run	3	4	code-review							tokens,wall,cpu,ai
+2026-12-26 20:36	R0515: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 20:38	static	0	0	test			113.265	13.129		113.265	tokens,ai
+2026-12-26 20:38	1 spec	0	0	test			3.079	2.359		3.079	tokens,ai
+2026-12-26 20:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 20:38	R0515: update trace-001 skeleton after F1/F2 fixes	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 20:43	affected	0	0	test			274.940	11.059		274.940	tokens,ai
+2026-12-26 20:50	affected	0	0	test			388.201	24.403		388.201	tokens,ai
+2026-12-26 20:51	R0515: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-26 20:51	affected	0	0	test			2.343	3.833		2.343	tokens,ai
+2026-12-26 20:52	R0515: bind c0189	887	14	deliver	27432704	gemini-4-neon-xhigh					wall,cpu,ai

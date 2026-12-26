@@ -307,6 +307,9 @@ z-nile/go/internal/cmd/hook/poststeps.go
 z-nile/go/internal/cmd/hook/preedit.go
 z-nile/go/internal/cmd/hook/preedit_test.go
 z-nile/go/internal/cmd/hook/sessionend.go
+z-nile/go/internal/cmd/hooks/hooks.go
+z-nile/go/internal/cmd/hooks/hooks_test.go
+z-nile/go/internal/cmd/hooks/plan.go
 z-nile/go/internal/cmd/idea/cmd.go
 z-nile/go/internal/cmd/idea/idea.go
 z-nile/go/internal/cmd/idea/idea_test.go

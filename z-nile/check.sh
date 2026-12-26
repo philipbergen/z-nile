@@ -471,6 +471,7 @@ if [[ -n $plan ]]; then
     fi
   done
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
+  [[ -f z-nile/lib/repo-hooks/reference-transaction ]] && printf 'hooks: reference-transaction in the git directory (./zn hooks --check)\n'
   { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
   { [[ $mode == full ]] || picked z-nile; } && app_page_wanted && printf 'app page (node): %s\n' z-nile/app
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
@@ -711,6 +712,8 @@ done
 if [[ -d z-nile/skills ]] && { [[ $mode == full ]] || picked z-nile; }; then
   par_start "skills (./zn skills --check)" ./zn skills --check
 fi
+# the repository hook (c0189): refuses a commit under a fixture identity; a missing one is fixed by ./zn hooks
+[[ -f z-nile/lib/repo-hooks/reference-transaction ]] && par_start "hooks (./zn hooks --check)" ./zn hooks --check
 if [[ -d .agents ]] && { [[ $mode == full ]] || picked z-nile; }; then
   par_start "agents parity (./zn doctor --parity)" ./zn doctor --parity
 fi

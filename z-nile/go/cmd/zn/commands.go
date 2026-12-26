@@ -32,6 +32,7 @@ var nativeGoCommands = []string{
 	"guess",
 	"guesses",
 	"hook",
+	"hooks",
 	"idea",
 	"init",
 	"install",

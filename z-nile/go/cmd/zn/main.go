@@ -22,6 +22,7 @@ import (
 	cmdgocache "znile/internal/cmd/gocache"
 	"znile/internal/cmd/guardutil"
 	cmdhook "znile/internal/cmd/hook"
+	cmdhooks "znile/internal/cmd/hooks"
 	cmdquery "znile/internal/cmd/query"
 	cmdreap "znile/internal/cmd/reap"
 	"znile/internal/cmd/replacefile"
@@ -212,6 +213,9 @@ const usage = `usage: zn <command> ...
   guard-bash                                    judge one tool call on standard input (the pre-bash hook)
   hook <pre-bash|post-edit|post-steps|session-end>
                                                 run an agent hook subcommand in the caller's folder without spawning lune or perl
+  hooks [--check]                               install origin/main's reference-transaction hook (it refuses commits under
+                                                a fixture identity) in the git directory every worktree shares;
+                                                --check writes nothing and exits 1 on a problem
   vacuous-exempt [-- [--write | --check | --gate-needed <old> <new>]]
                                                 the items exempt from the vacuous-spec rule
   local-limit                                   the local CPU and memory limits the gate's stages run under
@@ -514,6 +518,13 @@ func runLocal(args []string, d deps) int {
 			UID:    uidOf(d),
 			Exec:   d.reapExec,
 			Signal: d.reapSignal,
+		})
+	case name == "hooks":
+		return cmdhooks.Run(d.context(), args[1:], cmdhooks.Options{
+			Dir:    callerCwd(d),
+			Env:    d.env,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
 		})
 	case cmdquery.Handles(name):
 		lowerEngineCPU(d)
