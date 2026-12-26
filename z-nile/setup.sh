@@ -104,6 +104,8 @@ if [[ -x ./zn ]]; then
   ./zn install || install_rc=$?
   say "doctor"
   ./zn doctor || doctor_rc=$?
+  say "repository hook"
+  ./zn hooks || install_rc=$?
 fi
 
 say "gate"

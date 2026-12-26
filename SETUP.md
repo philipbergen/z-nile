@@ -30,7 +30,8 @@ Git must be 2.38 or newer (f0618). The tracker-only transitions (capture, prep, 
    - `.luaurc` refers to them through the `lune` alias (`~/.lune/.typedefs/<version>/`). The version in that alias must match `rokit.toml`.
 4. **Install `zn` on `PATH`**: runs `./zn install` to build `origin/main`'s `zn` and install it to `~/.local/bin/zn` (or `/usr/local/bin/zn` as root). Add `~/.local/bin` before `/usr/local/bin` on `PATH` (for example `export PATH="$HOME/.local/bin:$PATH"` in your shell profile).
 5. **Diagnostics**: runs `./zn doctor` (fast, read-only, offline check of `git`, `gh`, `zn`, Rokit tools, optional `go`, `.claude/`/`.agents/` parity, and `.models.toml` CLI coverage). Run `z-nile/setup.sh --doctor`, `zn doctor`, or `./zn doctor` anytime to verify a host without installing tools or running the gate. Run `./zn doctor --models` to query installed CLIs' live model catalogs (`agy models`, `grok models`, `agent models`, `kimi provider list --json`) and verify every configured `.models.toml` model ID exists upstream.
-6. **Gate**: runs `z-nile/check.sh --full`.
+6. **Repository hook**: runs `./zn hooks`, which installs `origin/main`'s `z-nile/lib/repo-hooks/reference-transaction` in the git directory every worktree shares (it refuses a commit under the spec fixtures' identity, `@example.invalid`). The gate checks it (`./zn hooks --check`); a missing one is fixed by running `./zn hooks` again.
+7. **Gate**: runs `z-nile/check.sh --full`.
    - The first run downloads the Roblox type definitions for luau-lsp to `.cache/globalTypes.d.luau`. This is gitignored and fetched again if missing.
 
 ## Optional: Roblox Studio (needed for Observed criteria and playtesting)
@@ -67,6 +68,7 @@ Verification is local. A game pull request's merge runs `z-nile/check.sh --full`
 | luau-lsp can't resolve `@lune/...` | run `lune setup`, and check that the `lune` alias version in `.luaurc` matches `rokit.toml` |
 | `sourcemap parsing failed` | a Rojo `$path` directory has no `.luau` files. Every root needs at least one |
 | `./zn start` fails on `gh pr create` | `gh auth status`. A non-GitHub `origin` skips the draft PR, and with no `origin` the push is skipped too |
+| the gate fails at `hooks (./zn hooks --check)` | the repository hook is missing or older than `origin/main`'s: run `./zn hooks` (in any worktree of this repository: they share one git directory). A message about a hook it does not recognise, a link or a git setting that moves the hooks folder names the file to move or the setting to remove |
 | lifecycle specs fail with "No such file or directory", or git reports missing objects | the checkout is in a cloud-synced folder (iCloud Drive, Dropbox, OneDrive): move it to a plain directory such as ~/code/pickman |
 
 ## Beta publishing (Pickman Beta)
