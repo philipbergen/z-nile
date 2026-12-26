@@ -32,6 +32,7 @@ import (
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
 	"znile/internal/watchmap"
+	"znile/internal/workprofile"
 )
 
 // reviewVerdictRe is legacy Luau's "\n[Vv]erdict:%s*(%a+)": the space class crosses a newline, as Lua's %s does.
@@ -290,33 +291,44 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if err != nil {
 		return stateutil.CLIFail(err.Error())
 	}
-	{
-		checkOnto := preOntoBase
-		for i, layer := range layers {
-			wantPos := posByID[bindIssues[i].ID]
-			if layer.Position != wantPos || layer.Issue != bindIssues[i].ID {
-				return stateutil.CLIFailf("%s layer %d is %s, expected %s", raft.ID, wantPos, layer.Name, bindIssues[i].ID)
-			}
-			tip, okT := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer)
-			if !okT || tip == "" {
-				return stateutil.CLIFailf("%s has no tip", layer.Name)
-			}
-			if !isAncestor(ctx, e, checkOnto, tip) {
-				return stateutil.CLIFailf("%s is not stacked on the layer below: zn restack %s", layer.Name, raft.ID)
-			}
-			// Before reviewProblem, report incomplete finished layers (e.g. unreviewed risky layer);
-			// unfinished layers stay reported after reviewProblem/approval checks to preserve existing refusal order.
-			if guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, checkOnto) {
-				if why := guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues[i], layer, checkOnto, tip); why != "" {
-					return stateutil.CLIFail(why)
-				}
-			}
-			checkOnto = tip
+	prof, perr := workprofile.FromEnv(ctx, e.RepoRoot, e.Environ)
+	if perr != nil {
+		return stateutil.CLIFail(perr.Error())
+	}
+	skipReview := prof != nil && prof.ReviewRounds == 0
+	waiveGuesses := prof != nil && prof.UnapprovedGuesses
+	inFenceSpec := cli.EnvLookup(e.Environ, "PICKMAN_FENCE_SPECS") == "1" && cli.EnvLookup(e.Environ, "PICKMAN_DONE_GATE") != "1"
+	doneGateMode := ""
+	if !inFenceSpec && prof != nil {
+		doneGateMode = prof.Gate.Done
+	}
+	checkOnto := preOntoBase
+	for i, layer := range layers {
+		wantPos := posByID[bindIssues[i].ID]
+		if layer.Position != wantPos || layer.Issue != bindIssues[i].ID {
+			return stateutil.CLIFailf("%s layer %d is %s, expected %s", raft.ID, wantPos, layer.Name, bindIssues[i].ID)
 		}
+		tip, okT := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer)
+		if !okT || tip == "" {
+			return stateutil.CLIFailf("%s has no tip", layer.Name)
+		}
+		if !isAncestor(ctx, e, checkOnto, tip) {
+			return stateutil.CLIFailf("%s is not stacked on the layer below: zn restack %s", layer.Name, raft.ID)
+		}
+		// Before reviewProblem, report incomplete finished layers (e.g. unreviewed risky layer);
+		// unfinished layers stay reported after reviewProblem/approval checks to preserve existing refusal order.
+		if guardutil.LayerFinished(ctx, e.RepoRoot, e.Environ, tracker, layer, checkOnto) {
+			if why := guardutil.CompleteReasonWithWaiver(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues[i], layer, checkOnto, tip, skipReview); why != "" {
+				return stateutil.CLIFail(why)
+			}
+		}
+		checkOnto = tip
 	}
 
-	if problem := reviewProblem(e.RepoRoot, tracker, *raft, minRound); problem != "" {
-		return stateutil.CLIFail(problem)
+	if !skipReview {
+		if problem := reviewProblem(e.RepoRoot, tracker, *raft, minRound); problem != "" {
+			return stateutil.CLIFail(problem)
+		}
 	}
 
 	accRes, _, accErr := query.CheckRaftAcceptance(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues, preOntoBase, land, minRound)
@@ -337,7 +349,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
-	requiredGate := stageproof.GateMode(deliveryutil.DoneGate(e.Environ))
+	requiredGate := deliveryutil.EffectiveDoneGate(e.Environ, prof)
 	var curTree string
 	var existingProof *stageproof.Proof
 	if lsTreeText, _, lsCode, lsErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-tree", "-r", "-z", "--full-tree", land); lsErr == nil && lsCode == 0 && lsTreeText != "" {
@@ -497,7 +509,13 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			_, _, catCode, catErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "cat-file", "-e", "refs/remotes/origin/main:"+m.Dir+"/"+query.ApprovalFile)
 			onMain := catErr == nil && catCode == 0
 			if drift := deliveryutil.ApprovalRefusal(e.RepoRoot, tracker.Registry, m, onMain); drift != "" {
-				return stateutil.CLIFail(drift)
+				appSyntaxBad := false
+				if v, verr := query.CheckApproval(e.RepoRoot, tracker.Registry, m); verr != nil || (v != nil && v.State == "bad") {
+					appSyntaxBad = true
+				}
+				if !waiveGuesses || appSyntaxBad {
+					return stateutil.CLIFail(drift)
+				}
 			}
 			appPath := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), query.ApprovalFile)
 			appText := ""
@@ -511,7 +529,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			if rw.Open && rw.OpenEntry != nil {
 				return stateutil.CLIFailf("%s: %s has open rework W%d (%s): finish the rework before zn done %s", raft.ID, m.ID, rw.OpenEntry.N, rw.OpenEntry.Stage, raft.ID)
 			}
-			if rw.HasSince {
+			if rw.HasSince && !waiveGuesses {
 				return stateutil.CLIFailf("%s: reworked since approval (W%d). Run zn approve %s again.", m.ID, rw.Since, m.ID)
 			}
 		}
@@ -580,7 +598,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				ReworkSince:      rwSince,
 				PostCodeApproved: postCodeApproved,
 			})
-			if v.State != "clear" {
+			if v.State != "clear" && (!waiveGuesses || rw.Open || appState == "bad") {
 				why := v.Why
 				if readyRec.Lands && !anyExplicit && !preCodeOff && len(approvalRaised) == 0 && why == "no approval (0 guesses)" {
 					why = "no approval"
@@ -593,7 +611,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 	if !staging {
-		if len(accRes.ApprovalProblems) > 0 {
+		if len(accRes.ApprovalProblems) > 0 && !waiveGuesses {
 			return stateutil.CLIFailf("%s waits for approval:\n  - %s", raft.ID, strings.Join(accRes.ApprovalProblems, "\n  - "))
 		}
 		if legacyDone {
@@ -605,8 +623,10 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				if !adaptedIDs[m.ID] {
 					continue
 				}
-				if gap := deliveryutil.GuessesWithoutApproval(e.RepoRoot, tracker, m); gap != "" {
-					return stateutil.CLIFail(gap)
+				if !waiveGuesses {
+					if gap := deliveryutil.GuessesWithoutApproval(e.RepoRoot, tracker, m); gap != "" {
+						return stateutil.CLIFail(gap)
+					}
 				}
 			}
 		}
@@ -616,14 +636,16 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if useTrain || matchHead != "" {
 		// D4: a landing nobody types (the train's, or the dispatcher's pinned one) never carries an unapproved guess
 		for _, m := range bindIssues {
-			if gap := deliveryutil.GuessesWithoutApproval(e.RepoRoot, tracker, m); gap != "" {
-				return stateutil.CLIFail(gap)
+			if !waiveGuesses {
+				if gap := deliveryutil.GuessesWithoutApproval(e.RepoRoot, tracker, m); gap != "" {
+					return stateutil.CLIFail(gap)
+				}
 			}
 		}
 	}
 
 	verdict := deliveryutil.ReviewVerdictSince(e.RepoRoot, *raft, minRound)
-	if verdict == "" {
+	if !skipReview && verdict == "" {
 		return stateutil.CLIFailf("%s has no Verdict line: a verdict nobody wrote is not recorded", raft.ID)
 	}
 	if preOntoPr != "main" {
@@ -635,25 +657,27 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		checkOnto := forkBase
 		for i, layer := range layers {
 			tip, _ := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer)
-			if why := guardutil.CompleteReason(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues[i], layer, checkOnto, tip); why != "" {
+			if why := guardutil.CompleteReasonWithWaiver(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues[i], layer, checkOnto, tip, skipReview); why != "" {
 				return stateutil.CLIFail(why)
 			}
 			checkOnto = tip
 		}
 	}
 
-	traceFlags := map[string][]string{"--check": {"true"}}
-	if through != "" {
-		traceFlags["--through"] = []string{through}
-	}
-	var traceOut, traceErr bytes.Buffer
-	if tCode := trace.Run(ctx, []string{raft.ID}, traceFlags, query.Options{
-		Dir:    e.RepoRoot,
-		Env:    e.Environ,
-		Stdout: &traceOut,
-		Stderr: &traceErr,
-	}); tCode != 0 {
-		return stateutil.CLIFailf("%s trace --check failed:\n%s", raft.ID, strings.TrimRight(traceErr.String(), "\n"))
+	if !skipReview {
+		traceFlags := map[string][]string{"--check": {"true"}}
+		if through != "" {
+			traceFlags["--through"] = []string{through}
+		}
+		var traceOut, traceErr bytes.Buffer
+		if tCode := trace.Run(ctx, []string{raft.ID}, traceFlags, query.Options{
+			Dir:    e.RepoRoot,
+			Env:    e.Environ,
+			Stdout: &traceOut,
+			Stderr: &traceErr,
+		}); tCode != 0 {
+			return stateutil.CLIFailf("%s trace --check failed:\n%s", raft.ID, strings.TrimRight(traceErr.String(), "\n"))
+		}
 	}
 
 	traceName := "trace.md"
@@ -836,7 +860,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			if landGateKey != "" && hasPDir {
 				_, gateRecOK = proofcache.ReadReceipt(pDir, landGateKey, proofcache.KindGateAffected)
 			}
-			if canProofCache && hasPDir && hasForkSurface && hasCurSurface && curSurface == forkSurface && gateRecOK && promoteOK {
+			if canProofCache && doneGateMode != "full" && doneGateMode != "static" && hasPDir && hasForkSurface && hasCurSurface && curSurface == forkSurface && gateRecOK && promoteOK {
 				doneMemberInfos := make([]proofcache.DoneMemberInfo, 0, len(st.members))
 				for _, m := range st.members {
 					doneMemberInfos = append(doneMemberInfos, proofcache.DoneMemberInfo{
@@ -877,10 +901,23 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				}
 			}
 			if !proofMatched {
-				fmt.Fprintln(e.Stdout, "\n=== affected gate on the done tree")
-				originMain, _ := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main")
-				gateOK, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash",
-					deliveryutil.DoneGateArgs(mergedOnto, originMain)...)
+				var gateArgs []string
+				gateEnv := e.Environ
+				switch doneGateMode {
+				case "static":
+					fmt.Fprintln(e.Stdout, "\n=== static gate on the done tree")
+					gateArgs = []string{"z-nile/check.sh", "--static"}
+					gateEnv = append(append([]string(nil), e.Environ...), "ZN_PROOF_CACHE=off")
+				case "full":
+					fmt.Fprintln(e.Stdout, "\n=== full gate on the done tree")
+					gateArgs = []string{"z-nile/check.sh", "--full"}
+					gateEnv = append(append([]string(nil), e.Environ...), "ZN_PROOF_CACHE=off")
+				default:
+					fmt.Fprintln(e.Stdout, "\n=== affected gate on the done tree")
+					originMain, _ := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main")
+					gateArgs = deliveryutil.DoneGateArgs(mergedOnto, originMain)
+				}
+				gateOK, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, gateEnv, e.Stdout, e.Stderr, "bash", gateArgs...)
 				if !gateOK {
 					return stateutil.CLIFail("the affected gate fails on the done tree (rolled back); fix and retry done" + deliveryutil.RestackHint(landing.ID))
 				}

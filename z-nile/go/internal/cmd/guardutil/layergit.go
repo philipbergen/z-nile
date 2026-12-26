@@ -1007,6 +1007,11 @@ func IssueRiskOnMain(ctx context.Context, dir string, env []string, issue store.
 
 // CompleteReason returns "" when layer is complete (finished, and if risky on a marked raft, reviewed and current), else a refusal.
 func CompleteReason(ctx context.Context, dir string, env []string, tracker *store.Tracker, raft, issue store.Item, layer Layer, base, overrideTip string) string {
+	return CompleteReasonWithWaiver(ctx, dir, env, tracker, raft, issue, layer, base, overrideTip, false)
+}
+
+// CompleteReasonWithWaiver enforces FinishStamp unconditionally and waives only the per-layer review check when skipPerLayerReview is true.
+func CompleteReasonWithWaiver(ctx context.Context, dir string, env []string, tracker *store.Tracker, raft, issue store.Item, layer Layer, base, overrideTip string, skipPerLayerReview bool) string {
 	tip := overrideTip
 	if tip == "" {
 		tip, _ = LocalOrOriginTip(ctx, dir, env, layer)
@@ -1015,7 +1020,7 @@ func CompleteReason(ctx context.Context, dir string, env []string, tracker *stor
 	if !ok {
 		return fmt.Sprintf("%s is not finished: zn finish %s", issue.ID, issue.ID)
 	}
-	if !Marked(ctx, dir, env, raft) {
+	if skipPerLayerReview || !Marked(ctx, dir, env, raft) {
 		return ""
 	}
 	issueDoc := ""

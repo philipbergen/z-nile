@@ -1034,6 +1034,8 @@ z-nile/go/internal/wire/pool_wire_test.go
 z-nile/go/internal/wire/server.go
 z-nile/go/internal/wire/train_wire_test.go
 z-nile/go/internal/wire/wire_test.go
+z-nile/go/internal/workprofile/workprofile.go
+z-nile/go/internal/workprofile/workprofile_test.go
 z-nile/go/internal/wrapper/self.go
 z-nile/go/internal/wrapper/self_test.go
 z-nile/go/internal/wrapper/wrapper.go

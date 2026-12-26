@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/who"
 	"znile/internal/projects"
+	"znile/internal/workprofile"
 )
 
 // ProvEntry is one provenance entry of an item, the same `./zn who` prints for it.
@@ -162,7 +163,7 @@ func readProvenance(ctx context.Context, dir string, env []string, items []provI
 			}
 		}
 		for _, e := range who.Entries(read.lives[item.id], read.people, rows, item.spend, read.fronts, read.marks[item.id]) {
-			entries[item.id] = append(entries[item.id], ProvEntry{When: e.When, Event: e.Event, Actor: e.Actor, Detail: e.Detail, Source: e.Source, At: e.At})
+			entries[item.id] = append(entries[item.id], ProvEntry{When: e.When, Event: e.Event, Actor: e.Actor, Detail: workprofile.StripProvenanceProfile(e.Detail), Source: e.Source, At: e.At})
 		}
 	}
 	return entries, problems

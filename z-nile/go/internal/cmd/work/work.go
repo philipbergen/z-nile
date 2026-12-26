@@ -95,12 +95,14 @@ type RaftFact struct {
 	Tributary         string // "" is unsorted
 	Single            bool
 
-	PreCodeUnapproved map[string]string     // issue -> short reason when its pre-code approval is missing or stale
-	CodeRework        map[string]CodeRework // issue -> open code rework on its finished layer
-	DispatchOutcome   string                // awaiting-approval or awaiting-land when state.json has no questions.md
-	BudgetWhy         string                // non-empty when backlog start is blocked by a budget envelope or config error
-	Staged            *bool                 // published top-layer staged.md matches non-approval tree and origin/main
-	Dispatched        bool                  // running under ZN_DISPATCH
+	PreCodeUnapproved  map[string]string     // issue -> short reason when its pre-code approval is missing or stale
+	CodeRework         map[string]CodeRework // issue -> open code rework on its finished layer
+	DispatchOutcome    string                // awaiting-approval or awaiting-land when state.json has no questions.md
+	BudgetWhy          string                // non-empty when backlog start is blocked by a budget envelope or config error
+	Staged             *bool                 // published top-layer staged.md matches non-approval tree and origin/main
+	Dispatched         bool                  // running under ZN_DISPATCH
+	AgentCanFinishDone bool                  // active profile allows agent to run done directly
+	HumanOnlyMerge     bool                  // active profile sets merge.who = "human"
 }
 
 // ReworkOpen is the open idea or design rework of a backlog issue.
@@ -182,6 +184,7 @@ type Input struct {
 	Optimistic    bool                // continuous optimistic tributary flow (--optimistic)
 	Claims        map[string]string   // unit id -> the worker that holds its activity
 	Capable       *Capability         // nil: it can deliver everything
+	RaftRequired  *bool               // nil defaults to true; false skips z-raft clustering
 	Plans         map[string][]string // PlanKey(root, tributary) -> ordered ID list
 	PlanErrors    map[string]error    // PlanKey(root, tributary) -> parse/validation error
 	lacking       map[string]string   // set by Decide: unit id -> its waiting line
@@ -630,7 +633,7 @@ func forBuiltRaft(r RaftFact) Decision {
 		return of(r, "trace", fmt.Sprintf("zn trace %s --check does not pass. Fix %s, then ask again.", r.ID, traceFile), "", nil)
 	}
 	onUnlanded := r.On != "" && !r.OnLanded
-	if !onUnlanded && r.Staged != nil && !*r.Staged && (len(r.Unapproved) > 0 || r.Dispatched) {
+	if !onUnlanded && r.Staged != nil && !*r.Staged && (len(r.Unapproved) > 0 || r.Dispatched || r.HumanOnlyMerge) {
 		return of(r, "stage", fmt.Sprintf("Run zn done %[1]s --stage to rehearse the merge and affected gate before owner approval. If staging fails, fix the failure on the branch (re-finishing, re-reviewing, and re-checking trace if code changes) and re-stage; once staging passes, ask again.", r.ID), "", nil)
 	}
 	if len(r.Unapproved) > 0 {
@@ -646,7 +649,7 @@ func forBuiltRaft(r RaftFact) Decision {
 	if r.On != "" && !r.OnLanded {
 		return of(r, "wait", fmt.Sprintf("%s is built on %s, which has not landed. Tell the person, then ask again with no raft.", r.ID, r.On), "", nil)
 	}
-	if r.Dispatched {
+	if (r.Dispatched && !r.AgentCanFinishDone) || r.HumanOnlyMerge {
 		return of(r, "wait", fmt.Sprintf("%[1]s is staged and ready to land; the person runs zn done %[1]s with their own credentials.", r.ID), "", nil)
 	}
 	note := ""

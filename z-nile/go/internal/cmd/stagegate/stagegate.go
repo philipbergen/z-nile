@@ -32,6 +32,7 @@ import (
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
 	"znile/internal/trackerstate"
+	"znile/internal/workprofile"
 )
 
 // raftTemplate is the raft check.sh template a raft's own check.sh is judged against, as the rafting gate does.
@@ -499,12 +500,18 @@ func (g Gate) Raft() (string, error) {
 		return fmt.Sprintf("%s: changed on origin/main since %s grouped it: drop it (zn unfold %s <id>), then fold it again and rerun the coherence review", strings.Join(redesigned, ", "), g.ID, g.ID), nil
 	}
 	if len(members) > 1 {
-		files, ferr := g.folderFiles(g.Merged, folder)
-		if ferr != nil {
-			return "", ferr
+		prof, perr := workprofile.FromEnv(g.Ctx, g.Dir, g.Env)
+		if perr != nil {
+			return "", perr
 		}
-		if !stateutil.ReviewCovers(files, gmap) {
-			return fmt.Sprintf("%s's coherence review predates its record: run a new raft-mode round (zz-review); never edit a review that is already written", g.ID), nil
+		if prof == nil || prof.ReviewRounds != 0 {
+			files, ferr := g.folderFiles(g.Merged, folder)
+			if ferr != nil {
+				return "", ferr
+			}
+			if !stateutil.ReviewCovers(files, gmap) {
+				return fmt.Sprintf("%s's coherence review predates its record: run a new raft-mode round (zz-review); never edit a review that is already written", g.ID), nil
+			}
 		}
 	}
 	if files, ferr := g.folderFiles(g.Merged, folder); ferr == nil {

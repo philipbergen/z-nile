@@ -116,7 +116,7 @@ pickman_fence_env() {
     # credentials to use: no GitHub tokens, an empty gh configuration, no git credential helper (the system
     # gitconfig may name the keychain), no ssh agent and no ssh at all
     export PICKMAN_FENCE_SPECS=1
-    unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN SSH_AUTH_SOCK
+    unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN SSH_AUTH_SOCK ZN_WORK_PROFILE
     # no proxy (loopback is open in the jail, a local proxy would reach the network), and git's own protocol
     # allowlist, which overrides protocol.allow, pinned to local paths (review 002 F2, F5)
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY GIT_PROXY_COMMAND

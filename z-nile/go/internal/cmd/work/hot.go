@@ -22,6 +22,7 @@ import (
 	"znile/internal/questions"
 	"znile/internal/store"
 	"znile/internal/trackerindex"
+	"znile/internal/workprofile"
 )
 
 // readGitUserConfigFast reads user.name and user.email from local/global git config files
@@ -359,6 +360,11 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		r.names = slices.Compact(r.names)
 	}
 
+	prof, perr := workprofile.FromEnv(ctx, env.RepoRoot, env.Environ)
+	if perr != nil {
+		return Input{}, false
+	}
+	r.profile = prof
 	in := Input{
 		Asked:   asked,
 		Held:    held,
@@ -366,6 +372,10 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		Session: guardutil.SessionID(env.RepoRoot, guardutil.EnvMap(env.Environ)),
 		Issues:  make([]IssueFact, 0, len(sum.Items)),
 		Rafts:   make([]RaftFact, 0, len(sum.Rafts)),
+	}
+	if r.profile != nil {
+		req := r.profile.RaftRequired
+		in.RaftRequired = &req
 	}
 	if carriers, cerr := Carriers(mainRoot); cerr == nil {
 		in.Carriers = carriers
@@ -456,7 +466,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			guardutil.IsDir(filepath.Join(mainRoot, ".worktree", "prep-"+it.Slug))
 
 		if fact.Raft == "" {
-			if fact.Status == "new" {
+			if fact.Status == "new" && (r.profile == nil || r.profile.ReviewRounds != 0) {
 				fact.DraftBlock = it.DraftBlock
 			}
 			if fact.Status == "prepared" && fact.DesignReady {

@@ -25,6 +25,7 @@ import (
 	"znile/internal/publish"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
+	"znile/internal/workprofile"
 )
 
 var (
@@ -462,11 +463,16 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 					})
 				}
 			}
-			if why := deliveryutil.ReadyCheckRecord(
+			prof, perr := workprofile.FromEnv(ctx, e.RepoRoot, e.Environ)
+			if perr != nil {
+				return perr.Error()
+			}
+			if why := deliveryutil.ReadyCheckRecordWithWaiver(
 				raft.ID,
 				cli.LenientFront(rt)["grouped"],
 				built,
 				deliveryutil.TreeFolderFiles(snap, rp[:len(rp)-len(raft.ID)-4]),
+				prof != nil && prof.ReviewRounds == 0,
 			); why != "" {
 				return why
 			}

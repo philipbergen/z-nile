@@ -12,6 +12,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 // listTreeFiles returns all repo-relative blob paths under dir at rev.
@@ -79,7 +80,12 @@ func (d *dispatcher) raftFinish(id string, o *onMain, branch string) (ready bool
 	if open := query.OpenPending(raftDoc); len(open) > 0 {
 		return false, open, nil
 	}
-	if strings.TrimSpace(raftFiles["trace.md"]) == "" {
+	prof, perr := workprofile.FromEnv(d.ctx, d.main, d.env.Environ)
+	if perr != nil {
+		return false, nil, nil
+	}
+	skipReview := prof != nil && prof.ReviewRounds == 0
+	if !skipReview && strings.TrimSpace(raftFiles["trace.md"]) == "" {
 		return false, nil, nil
 	}
 
@@ -123,23 +129,27 @@ func (d *dispatcher) raftFinish(id string, o *onMain, branch string) (ready bool
 		return false, nil, nil
 	}
 	maxRounds := guardutil.RoundsOf(layers).Code[level]
-	if maxRounds <= 0 {
-		return false, nil, nil
+	if prof != nil {
+		maxRounds = prof.ReviewRounds
 	}
-
-	mainFiles, mainOK := stateutil.OriginTree(d.ctx, d.main, d.env.Environ)
-	isBacklog := func(itemID string) bool {
-		if !mainOK {
-			return false
+	if !skipReview {
+		if maxRounds <= 0 {
+			return false, nil, nil
 		}
-		doc := stateutil.DocPath(mainFiles, itemID)
-		return doc != "" && stateutil.StateOfPath(doc) == "backlog"
-	}
+		mainFiles, mainOK := stateutil.OriginTree(d.ctx, d.main, d.env.Environ)
+		isBacklog := func(itemID string) bool {
+			if !mainOK {
+				return false
+			}
+			doc := stateutil.DocPath(mainFiles, itemID)
+			return doc != "" && stateutil.StateOfPath(doc) == "backlog"
+		}
 
-	latest := query.LatestRound(raftFiles, "final", raftDoc, isBacklog)
-	step := query.NextRoundStep(latest, maxRounds)
-	if latest == nil || latest.Malformed != "" || latest.Open != "" || !query.VerdictApproves(latest.Verdict) || step.Kind != "settled" {
-		return false, nil, nil
+		latest := query.LatestRound(raftFiles, "final", raftDoc, isBacklog)
+		step := query.NextRoundStep(latest, maxRounds)
+		if latest == nil || latest.Malformed != "" || latest.Open != "" || !query.VerdictApproves(latest.Verdict) || step.Kind != "settled" {
+			return false, nil, nil
+		}
 	}
 
 	readyRec := guardutil.ReadyRecordOf(d.ctx, d.main, d.env.Environ, id)
@@ -190,5 +200,8 @@ func (d *dispatcher) raftFinish(id string, o *onMain, branch string) (ready bool
 		}
 	}
 
+	if prof != nil && prof.UnapprovedGuesses {
+		return true, nil, nil
+	}
 	return true, nil, unapproved
 }

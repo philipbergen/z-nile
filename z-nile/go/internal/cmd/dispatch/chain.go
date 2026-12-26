@@ -17,6 +17,7 @@ import (
 	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 // onMain is an item as origin/main has it.
@@ -84,6 +85,13 @@ func (d *dispatcher) autoMerge(id string) []string {
 		if item != nil {
 			dir = item.Dir
 		}
+	}
+	prof, perr := workprofile.FromEnv(d.ctx, d.main, d.env.Environ)
+	if perr != nil {
+		return nil
+	}
+	if prof != nil {
+		return prof.AutoMergeGates()
 	}
 	layers, err := d.layers(dir)
 	if err != nil {

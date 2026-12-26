@@ -33,6 +33,7 @@ import (
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
 	"znile/internal/tributaryplan"
+	"znile/internal/workprofile"
 )
 
 const (
@@ -90,6 +91,7 @@ type reader struct {
 	reg        projects.Registry
 	main       string // origin/main's commit
 	mainRoot   string // the main checkout, "" when git cannot say
+	profile    *workprofile.Profile
 	names      []string
 	inTree     map[string]bool
 	byID       map[string]at
@@ -462,7 +464,7 @@ func (r *reader) layerFacts(raftItem store.Item, marked bool, issues []string, t
 					return !strings.HasPrefix(s, "tracker: start") && !strings.HasPrefix(s, "tracker: approve")
 				})
 			}
-			if fact.Finished && !fact.Landed && marked {
+			if fact.Finished && !fact.Landed && marked && (r.profile == nil || r.profile.ReviewRounds != 0) {
 				if issItem, ierr := r.tracker.Find(issue); ierr == nil && issItem != nil {
 					fact.ReviewReason = guardutil.CompleteReason(r.ctx, r.env.RepoRoot, r.env.Environ, r.tracker, raftItem, *issItem, t.layer, layerBase, t.sha)
 				}
@@ -722,6 +724,9 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	}
 	fact.Level = query.HighestLevel(levels)
 	fact.CodeMax = guardutil.RoundsOf(layers).Code[fact.Level]
+	if r.profile != nil {
+		fact.CodeMax = r.profile.ReviewRounds
+	}
 	fact.FinalMax = fact.CodeMax
 	qText, hasQ := sides["questions.md"]
 	fact.Questions = (hasQ && questions.IsUnanswered(qText)) || (a.state != "done" && r.mainRoot != "" && questions.HasUnansweredDispatch(filepath.Join(spendutil.DispatchHomeAt(r.mainRoot), id)))
@@ -753,7 +758,10 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 			landingSides[name] = text
 		}
 	}
-	fact.FinalMax = fact.CodeMax + (minRound - 1)
+	fact.FinalMax = 0
+	if fact.CodeMax > 0 {
+		fact.FinalMax = fact.CodeMax + (minRound - 1)
+	}
 	fact.FinalReview, fact.FinalRound, fact.FinalNote = reviewState(landingSides, cmp.Or(sides[id+".md"], text), r.isBacklog, fact.FinalMax)
 	fact.TraceName = "trace.md"
 	if fact.Marked {
@@ -787,6 +795,10 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 		fact.Trace = sides["trace.md"] != ""
 	}
 	fact.TraceOK = fact.Trace && fact.FinalReview == "approved"
+	if r.profile != nil && r.profile.ReviewRounds == 0 {
+		fact.Trace = true
+		fact.TraceOK = fact.FinalReview == "approved"
+	}
 
 	h, readied := r.holders[id]
 	fact.Holder, fact.Since, fact.Lands, fact.On, fact.Optimistic = h.who, h.when, h.lands, h.on, h.optimistic
@@ -876,7 +888,8 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 		raftQ = questions.IsUnanswered(qText)
 	}
 	raft := deliveryutil.ReadyRaft{ID: id, Where: a.state, Status: effStatus, Dir: a.dir, Design: front["design"], Doc: text,
-		Grouped: front["grouped"], Questions: raftQ, PreCodeApprovalOff: r.preCodeOff}
+		Grouped: front["grouped"], Questions: raftQ, PreCodeApprovalOff: r.preCodeOff,
+		UnapprovedGuesses: r.profile != nil && r.profile.UnapprovedGuesses}
 	if raft.Where != "backlog" || raft.Status != "prepared" {
 		why, _ := deliveryutil.ReadyCheckReason(raft)
 		return why
@@ -916,7 +929,7 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 	})
 	// the record first, as `zn ready` judges it: a member redesigned since z-raft grouped it is named for what z-raft must redo, ahead of
 	// its stale approval
-	if why := deliveryutil.ReadyCheckRecord(id, raft.Grouped, raft.Members, raft.Files); why != "" {
+	if why := deliveryutil.ReadyCheckRecordWithWaiver(id, raft.Grouped, raft.Members, raft.Files, r.profile != nil && r.profile.ReviewRounds == 0); why != "" {
 		return why
 	}
 	raft.Listed = frontmatter.IDList(front["issues"])
@@ -1071,13 +1084,20 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 				if !hasApp && rework == "" {
 					continue
 				}
-				if hasApp && c.standing() != "" {
+				if hasApp {
+					if st := c.standing(); st != "" && (r.profile == nil || !r.profile.UnapprovedGuesses || c.err != nil || strings.HasPrefix(st, "approval.md does not parse")) {
+						if fact.PreCodeUnapproved == nil {
+							fact.PreCodeUnapproved = make(map[string]string)
+						}
+						fact.PreCodeUnapproved[id] = st
+					}
+				} else if c.err != nil {
 					if fact.PreCodeUnapproved == nil {
 						fact.PreCodeUnapproved = make(map[string]string)
 					}
-					fact.PreCodeUnapproved[id] = c.standing()
+					fact.PreCodeUnapproved[id] = c.err.Error()
 				} else if rework != "" {
-					if rwWhy := c.reworkedSince(rework, front["design"] == "ready", "backlog", ""); rwWhy != "" {
+					if rwWhy := c.reworkedSince(rework, front["design"] == "ready", "backlog", ""); rwWhy != "" && (r.profile == nil || !r.profile.UnapprovedGuesses || !parses(rework)) {
 						if fact.PreCodeUnapproved == nil {
 							fact.PreCodeUnapproved = make(map[string]string)
 						}
@@ -1087,16 +1107,23 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 				continue
 			}
 			if r.preCodeOff && !hasApp && rework == "" && raftMode != "pre-code" && raftMode != "both" {
+				if c.err != nil {
+					if fact.PreCodeUnapproved == nil {
+						fact.PreCodeUnapproved = make(map[string]string)
+					}
+					fact.PreCodeUnapproved[id] = c.err.Error()
+				}
 				continue
 			}
 			why := ""
-			if raftMode == "pre-code" || raftMode == "both" || !r.preCodeOff || hasApp {
+			if raftMode == "pre-code" || raftMode == "both" || !r.preCodeOff || hasApp || c.err != nil {
 				why = c.standing()
 			}
 			if rework != "" && (why == "" || !parses(rework)) {
 				why = c.reworkedSince(rework, front["design"] == "ready", "backlog", "")
 			}
-			if why != "" {
+			syntaxErr := c.err != nil || strings.HasPrefix(why, "approval.md does not parse") || (rework != "" && !parses(rework))
+			if why != "" && (r.profile == nil || !r.profile.UnapprovedGuesses || syntaxErr) {
 				if fact.PreCodeUnapproved == nil {
 					fact.PreCodeUnapproved = make(map[string]string)
 				}
@@ -1162,7 +1189,9 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 					for _, prob := range accRes.ApprovalProblems {
 						id, _, _ := strings.Cut(prob, ":")
 						postApprovalIDs[strings.TrimSpace(id)] = true
-						fact.Unapproved = append(fact.Unapproved, prob)
+						if r.profile == nil || !r.profile.UnapprovedGuesses {
+							fact.Unapproved = append(fact.Unapproved, prob)
+						}
 					}
 				}
 			}
@@ -1175,21 +1204,24 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 		if legacy {
 			if rework == "" {
 				if _, approved := c.files[approvalFile]; !approved {
-					if adaptedIDs[id] && !postApprovalIDs[id] {
+					if adaptedIDs[id] && !postApprovalIDs[id] && (r.profile == nil || !r.profile.UnapprovedGuesses) {
 						fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (acceptance adaptation requires approval)", id))
 					}
 					continue
 				}
 			}
 			why := ""
-			if _, approved := c.files[approvalFile]; approved && c.parts != nil {
+			if c.err != nil {
+				why = c.err.Error()
+			} else if _, approved := c.files[approvalFile]; approved && c.parts != nil {
 				why = c.standing()
 			}
 			if why == "" && rework != "" {
 				state, patch, _, _ := guardutil.LayerReworkState(r.ctx, r.env.RepoRoot, r.env.Environ, fact.ID, id, shasOf(tips))
 				why = c.reworkedSince(rework, cli.LenientFront(c.files[id+".md"])["design"] == "ready", cmp.Or(state, "backlog"), patch)
 			}
-			if why != "" {
+			legacySyntaxErr := c.err != nil || strings.HasPrefix(why, "approval.md does not parse") || (rework != "" && !parses(rework))
+			if why != "" && (r.profile == nil || !r.profile.UnapprovedGuesses || legacySyntaxErr) {
 				fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, why))
 			}
 			continue
@@ -1249,10 +1281,16 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 			PostCodeApproved: postCodeApproved,
 		})
 		if v.State != "clear" {
-			fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, v.Why))
+			if r.profile == nil || !r.profile.UnapprovedGuesses || rwOpen || appState == "bad" || c.err != nil {
+				fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, v.Why))
+			}
+		} else if c.err != nil {
+			fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, c.err.Error()))
 		}
 	}
 	fact.Dispatched = cli.EnvLookup(r.env.Environ, "ZN_DISPATCH") != ""
+	fact.AgentCanFinishDone = r.profile != nil && r.profile.AgentCanFinishDone()
+	fact.HumanOnlyMerge = r.profile != nil && r.profile.Merge.Who == "human"
 	if fact.TraceOK {
 		s := r.stagedOf(*fact, r.byID[fact.ID].dir, tips)
 		fact.Staged = &s
@@ -1302,7 +1340,7 @@ func (r *reader) stagedOf(fact RaftFact, raftDir string, tips map[int]tip) bool 
 	if !ok || mainSHA == "" {
 		return false
 	}
-	requiredGate := stageproof.GateMode(deliveryutil.DoneGate(r.env.Environ))
+	requiredGate := deliveryutil.EffectiveDoneGate(r.env.Environ, r.profile)
 	return stageproof.Matches(proof, fact.ID, treeHash, mainSHA, requiredGate)
 }
 
@@ -1339,7 +1377,9 @@ func (r *reader) issueFact(id string) IssueFact {
 	if fact.Raft == "" {
 		if fact.Status == "new" {
 			review := r.docs[a.dir+"/"+ideaReview]
-			fact.DraftBlock = stateutil.IdeaDesignRefusal(body, review, review != "", id)
+			if r.profile == nil || r.profile.ReviewRounds != 0 {
+				fact.DraftBlock = stateutil.IdeaDesignRefusal(body, review, review != "", id)
+			}
 		}
 		if fact.Status == "prepared" && fact.DesignReady {
 			// readied alone when `ready <issue>` accepts it, its dependencies taken as done: the one decision, so the walk never answers
@@ -1438,7 +1478,16 @@ func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error
 		}
 		r.preCodeOff = sf.PreCodeApproval == host.SwitchOff
 	}
+	if prof, perr := workprofile.FromEnv(ctx, env.RepoRoot, env.Environ); perr != nil {
+		return Input{}, perr
+	} else {
+		r.profile = prof
+	}
 	in := Input{Asked: asked, Held: r.held(), Author: r.author()}
+	if r.profile != nil {
+		req := r.profile.RaftRequired
+		in.RaftRequired = &req
+	}
 	if r.main == "" {
 		return in, nil
 	}

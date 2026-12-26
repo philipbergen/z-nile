@@ -68,7 +68,7 @@ func TestParseRejectsAmbiguousAndInvalid(t *testing.T) {
 		{"bad main upper", strings.Replace(valid, mainSHA, strings.Repeat("A", 40), 1), "main"},
 		{"bad tree short", strings.Replace(valid, treeSHA, "def", 1), "tree"},
 		{"bad tree upper", strings.Replace(valid, treeSHA, strings.Repeat("F", 64), 1), "tree"},
-		{"bad gate", strings.Replace(valid, "affected", "full", 1), "gate"},
+		{"bad gate", strings.Replace(valid, "affected", "bogus", 1), "gate"},
 		{"bad timestamp format", strings.Replace(valid, "2026-12-06T17:15:00Z", "2026-12-06 17:15:00", 1), "when"},
 		{"bad timestamp month", strings.Replace(valid, "2026-12-06T17:15:00Z", "2026-13-06T17:15:00Z", 1), "when"},
 		{"blank middle line", "raft: R0010\n\nmain: " + mainSHA + "\ntree: " + treeSHA + "\ngate: affected\nwhen: 2026-12-06T17:15:00Z\n", "staged.md"},
@@ -291,5 +291,38 @@ func TestDecidePrecedence(t *testing.T) {
 	f.AllApproved = false
 	if dec := stageproof.Decide(f); dec.Land || !strings.Contains(strings.ToLower(dec.Why), "deferred") {
 		t.Fatalf("expected DeferDone before AllApproved, got %+v", dec)
+	}
+}
+
+func TestMatchesMonotonicGateStrength(t *testing.T) {
+	t.Parallel()
+	mainSHA := strings.Repeat("a", 40)
+	treeSHA := strings.Repeat("b", 64)
+	cases := []struct {
+		proof stageproof.GateMode
+		req   stageproof.GateMode
+		want  bool
+	}{
+		{stageproof.GateStatic, stageproof.GateStatic, true},
+		{stageproof.GateAffected, stageproof.GateStatic, true},
+		{stageproof.GateFull, stageproof.GateStatic, true},
+		{stageproof.GateStatic, stageproof.GateAffected, false},
+		{stageproof.GateAffected, stageproof.GateAffected, true},
+		{stageproof.GateFull, stageproof.GateAffected, true},
+		{stageproof.GateStatic, stageproof.GateFull, false},
+		{stageproof.GateAffected, stageproof.GateFull, false},
+		{stageproof.GateFull, stageproof.GateFull, true},
+		{stageproof.GateStatic, stageproof.GatePromoted, true},
+		{stageproof.GateAffected, stageproof.GatePromoted, true},
+		{stageproof.GateFull, stageproof.GatePromoted, true},
+	}
+	for _, tc := range cases {
+		p := &stageproof.Proof{Raft: "R0010", Main: mainSHA, Tree: treeSHA, Gate: tc.proof, When: "2026-12-06T17:15:00Z"}
+		if got := stageproof.Matches(p, "R0010", treeSHA, mainSHA, tc.req); got != tc.want {
+			t.Errorf("Matches(proof=%s, req=%s) = %v, want %v", tc.proof, tc.req, got, tc.want)
+		}
+		if _, err := stageproof.Parse(stageproof.Render(*p)); err != nil {
+			t.Errorf("Parse(Render(%s)) failed: %v", tc.proof, err)
+		}
 	}
 }

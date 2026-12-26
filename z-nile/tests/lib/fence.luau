@@ -106,6 +106,7 @@ fence.STEP_VARS = {
 	"BASH_MAX_TIMEOUT_MS", -- adapters.STEP_ENV["claude-cli"]: a model step's tool setting; no spec reads it
 	"ZN_STAGE_DIR", -- f0618: the stage a staged step works in; a spec never inherits the run's stage
 	"ZN_STAGE_ROOT", -- f0618: the main checkout of that stage
+	"ZN_WORK_PROFILE", -- c0433: the session's work profile; a spec never inherits it
 }
 
 -- A spec must not depend on which AI CLI runs the gate: no variable that names the caller's CLI (the session variables
