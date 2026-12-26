@@ -170,6 +170,25 @@ func OverridesOf(doc string) Overrides {
 	}
 }
 
+// Effective returns the Overrides entry value joined with its sub-lines.
+func (o Overrides) Effective() string {
+	if len(o.SubLines) == 0 {
+		return o.Value
+	}
+	if o.Value == "" {
+		return strings.Join(o.SubLines, "\n")
+	}
+	return o.Value + "\n" + strings.Join(o.SubLines, "\n")
+}
+
+// HasPathToken reports whether target appears as a bounded path token inside the Overrides entry.
+func (o Overrides) HasPathToken(target string) bool {
+	if !o.OK || o.IsNone || o.Template || target == "" {
+		return false
+	}
+	return containsPathToken(o.Effective(), target)
+}
+
 // OverridesEqual reports whether base and tip have identical canonical Overrides entries.
 func OverridesEqual(base, tip Overrides) bool {
 	return base.OK == tip.OK &&

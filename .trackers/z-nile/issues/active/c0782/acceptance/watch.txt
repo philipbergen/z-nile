@@ -1,0 +1,6 @@
+z-nile/go/internal/cmd/query/acceptance.go
+z-nile/go/internal/cmd/query/acceptance_test.go
+z-nile/go/internal/trackerfmt/acceptance_audit.go
+z-nile/go/internal/trackerfmt/done_check_digest.go
+z-nile/go/internal/trackerfmt/done_check_digest_test.go
+z-nile/go/internal/trackerfmt/overrides.go

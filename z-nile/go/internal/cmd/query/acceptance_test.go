@@ -3,9 +3,12 @@ package query_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -402,6 +405,152 @@ func TestAcceptanceReview001Regressions(t *testing.T) {
 		}
 		if revNoRoot != "final-review-001.md" || len(sumNoRoot.Audits) != 1 || sumNoRoot.Audits[0].Status != "pass" {
 			t.Fatalf("expected empty-Root CollectAcceptanceSummary to infer root and find final-review-001.md, got rev=%q audits=%+v", revNoRoot, sumNoRoot.Audits)
+		}
+	})
+}
+
+func TestAcceptanceDiffInDoneAndCrossRootMoves(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("D+A move from active to done and cross-root done to done both set InDone false", func(t *testing.T) {
+		t.Parallel()
+		d, e, _ := newAccFixture(t)
+		accWriteFile(t, d, "z-nile/projects.toml", "[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n", 0o644)
+		accWriteFile(t, d, ".trackers/pickman/issues/active/c0030/check.sh", "#!/usr/bin/env bash\n# old\n", 0o755)
+		accWriteFile(t, d, ".trackers/pickman/issues/done/c0031/check.sh", "#!/usr/bin/env bash\n# old\n", 0o755)
+		accRunGit(t, d, e, "add", "-A")
+		accRunGit(t, d, e, "commit", "-q", "-m", "seed moves")
+		b := accRunGit(t, d, e, "rev-parse", "HEAD")
+
+		if err := os.Remove(filepath.Join(d, ".trackers/pickman/issues/active/c0030/check.sh")); err != nil {
+			t.Fatal(err)
+		}
+		accWriteFile(t, d, ".trackers/pickman/issues/done/c0030/check.sh", "#!/usr/bin/env bash\n# new\n", 0o755)
+		if err := os.Remove(filepath.Join(d, ".trackers/pickman/issues/done/c0031/check.sh")); err != nil {
+			t.Fatal(err)
+		}
+		accWriteFile(t, d, ".trackers/z-nile/issues/done/c0031/check.sh", "#!/usr/bin/env bash\n# new\n", 0o755)
+		accRunGit(t, d, e, "add", "-A")
+		accRunGit(t, d, e, "commit", "-q", "-m", "move and edit both")
+		tip := accRunGit(t, d, e, "rev-parse", "HEAD")
+
+		changes, err := query.AcceptanceDiff(ctx, d, e, []string{".trackers/pickman", ".trackers/z-nile"}, b, tip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(changes) != 2 {
+			t.Fatalf("expected 2 moved check.sh changes, got %+v", changes)
+		}
+		for _, ch := range changes {
+			if ch.InDone {
+				t.Fatalf("expected InDone=false on D+A move %+v", ch)
+			}
+			if ch.Path == "" {
+				t.Fatalf("expected Path populated on %+v", ch)
+			}
+		}
+	})
+
+	t.Run("legacy backlog-to-active move uses backlog BaseTargetTypes fallback", func(t *testing.T) {
+		t.Parallel()
+		d, e, _ := newAccFixture(t)
+		accWriteFile(t, d, "z-nile/projects.toml", "[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n", 0o644)
+		maskRe := regexp.MustCompile(`[fdcR][0-9]{4}`)
+		maskedHex := func(s string) string {
+			sum := sha256.Sum256(maskRe.ReplaceAll([]byte(s), []byte("ID")))
+			return hex.EncodeToString(sum[:])
+		}
+		makeSame := func(dig string) string {
+			return "#!/usr/bin/env bash\n" +
+				"A=\"$HERE/acceptance\"\n" +
+				"[[ -d $A ]] || A=\"$PWD/tests/acceptance/f0630\"\n" +
+				"digest() { cat \"$@\" | sed -E \"s|[fdcR][0-9]{4}|ID|g\" | shasum -a 256 | cut -d\" \" -f1; }\n" +
+				"same() {\n  local want=$1 got\n  shift\n  got=$(digest \"$@\")\n  [[ $got == \"$want\" ]] && return 0\n  return 1\n}\n" +
+				"G=" + dig + "\n" +
+				"check \"AC1: g\" same \"$G\" \"$A/godview.test.mjs\"\n" +
+				"finish\n"
+		}
+		origSpec := "// orig\n"
+		newSpec := "// narrowed\n"
+		digOrig := maskedHex(origSpec)
+		digNew := maskedHex(newSpec)
+		ov := "Overrides: `z-nile/tests/acceptance/f0630/godview.test.mjs` (c0040), `.trackers/z-nile/issues/done/f0630/check.sh` (c0040)"
+		accWriteFile(t, d, "z-nile/tests/acceptance/f0630/godview.test.mjs", origSpec, 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/done/f0630/f0630.md", "---\nid: f0630\ntype: feature\nslug: gv\ntitle: gv\nstatus: done\n---\n# f0630\n", 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/done/f0630/check.sh", makeSame(digOrig), 0o755)
+		accWriteFile(t, d, ".trackers/z-nile/issues/c0040/c0040.md", "---\nid: c0040\ntype: chore\nslug: ch\ntitle: ch\nstatus: prepared\nraft: R0040\n---\n## Problem\n- p\n\n## Regression guard\n"+ov+"\n", 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/c0040/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		accWriteFile(t, d, ".trackers/z-nile/rafts/R0040/R0040.md", "---\nid: R0040\ntype: chore\nslug: rch\ntitle: rch\nstatus: prepared\nissues: [c0040]\n---\n# R0040\n", 0o644)
+		// Also seed a feature that tries to self-promote to chore on a legacy move.
+		ovF := "Overrides: `z-nile/tests/acceptance/f0630/godview.test.mjs` (f0041), `.trackers/z-nile/issues/done/f0630/check.sh` (f0041)"
+		accWriteFile(t, d, ".trackers/z-nile/issues/f0041/f0041.md", "---\nid: f0041\ntype: feature\nslug: fe\ntitle: fe\nstatus: prepared\nraft: R0041\n---\n## Problem\n- p\n\n## Regression guard\n"+ovF+"\n", 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/f0041/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		accWriteFile(t, d, ".trackers/z-nile/rafts/R0041/R0041.md", "---\nid: R0041\ntype: feature\nslug: rfe\ntitle: rfe\nstatus: prepared\nissues: [f0041]\n---\n# R0041\n", 0o644)
+		accRunGit(t, d, e, "add", "-A")
+		accRunGit(t, d, e, "commit", "-q", "-m", "seed legacy backlog")
+		base := accRunGit(t, d, e, "rev-parse", "HEAD")
+
+		// Move c0040 to active and update digest.
+		if err := os.RemoveAll(filepath.Join(d, ".trackers/z-nile/issues/c0040")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(filepath.Join(d, ".trackers/z-nile/rafts/R0040")); err != nil {
+			t.Fatal(err)
+		}
+		accWriteFile(t, d, ".trackers/z-nile/issues/active/c0040/c0040.md", "---\nid: c0040\ntype: chore\nslug: ch\ntitle: ch\nstatus: active\nraft: R0040\n---\n## Problem\n- p\n\n## Regression guard\n"+ov+"\n", 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/active/c0040/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		accWriteFile(t, d, ".trackers/z-nile/rafts/active/R0040/R0040.md", "---\nid: R0040\ntype: chore\nslug: rch\ntitle: rch\nstatus: active\nissues: [c0040]\n---\n# R0040\n", 0o644)
+		accWriteFile(t, d, "z-nile/tests/acceptance/f0630/godview.test.mjs", newSpec, 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/done/f0630/check.sh", makeSame(digNew), 0o755)
+		accRunGit(t, d, e, "add", "-A")
+		accRunGit(t, d, e, "commit", "-q", "-m", "legacy chore move")
+		tipChore := accRunGit(t, d, e, "rev-parse", "HEAD")
+
+		trChore, err := store.OpenTracker(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r40, _ := trChore.Get("R0040")
+		c40, _ := trChore.Get("c0040")
+		resChore, _, err := query.CheckRaftAcceptance(ctx, d, e, trChore, *r40, []store.Item{*c40}, base, tipChore, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(resChore.Problems) != 0 {
+			t.Fatalf("expected legacy chore move to pass via backlog BaseTargetTypes fallback, got %v", resChore.Problems)
+		}
+
+		// Move f0041 to active and self-promote to chore -> must refuse because backlog baseType is "feature".
+		accRunGit(t, d, e, "reset", "-q", "--hard", base)
+		if err := os.RemoveAll(filepath.Join(d, ".trackers/z-nile/issues/f0041")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(filepath.Join(d, ".trackers/z-nile/rafts/R0041")); err != nil {
+			t.Fatal(err)
+		}
+		accWriteFile(t, d, ".trackers/z-nile/issues/active/f0041/f0041.md", "---\nid: f0041\ntype: chore\nslug: fe\ntitle: fe\nstatus: active\nraft: R0041\n---\n## Problem\n- p\n\n## Regression guard\n"+ovF+"\n", 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/active/f0041/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		accWriteFile(t, d, ".trackers/z-nile/rafts/active/R0041/R0041.md", "---\nid: R0041\ntype: chore\nslug: rfe\ntitle: rfe\nstatus: active\nissues: [f0041]\n---\n# R0041\n", 0o644)
+		accWriteFile(t, d, "z-nile/tests/acceptance/f0630/godview.test.mjs", newSpec, 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/done/f0630/check.sh", makeSame(digNew), 0o755)
+		accRunGit(t, d, e, "add", "-A")
+		accRunGit(t, d, e, "commit", "-q", "-m", "legacy feature self promote")
+		tipFeat := accRunGit(t, d, e, "rev-parse", "HEAD")
+
+		trFeat, err := store.OpenTracker(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r41, _ := trFeat.Get("R0041")
+		f41, _ := trFeat.Get("f0041")
+		resFeat, _, err := query.CheckRaftAcceptance(ctx, d, e, trFeat, *r41, []store.Item{*f41}, base, tipFeat, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		joined := strings.ToLower(strings.Join(resFeat.Problems, "\n"))
+		if len(resFeat.Problems) == 0 || !strings.Contains(joined, "type") || !strings.Contains(joined, "chore") {
+			t.Fatalf("expected legacy feature->chore refusal naming type/chore, got %v", resFeat.Problems)
 		}
 	})
 }
