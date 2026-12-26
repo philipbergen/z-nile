@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -807,6 +808,17 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 					}
 				}
 			}
+			if !hasPromotedSpecs {
+				raftAccAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(landing.Dir), "acceptance")
+				if ents, rerr := os.ReadDir(raftAccAbs); rerr == nil {
+					for _, ent := range ents {
+						if !ent.IsDir() && strings.HasSuffix(ent.Name(), ".spec.luau") {
+							hasPromotedSpecs = true
+							break
+						}
+					}
+				}
+			}
 			if pIn, okP := proofcache.ComputePromoteInput(ctx, e.RepoRoot, e.Environ, landing.ID, "raft", landing.Dir, mDirs, mIDs); okP {
 				if pk, okK := proofcache.PromoteCheckKey(pIn); okK {
 					landPromoteKey = pk
@@ -841,7 +853,11 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		if st.layerBranch != "" {
 			_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "switch", "--quiet", st.layerBranch)
 		}
-		for _, d := range st.movedDirs {
+		dirs := append([]string(nil), st.movedDirs...)
+		sort.SliceStable(dirs, func(i, j int) bool {
+			return strings.Count(dirs[i], "/") > strings.Count(dirs[j], "/")
+		})
+		for _, d := range dirs {
 			abs := filepath.Join(e.RepoRoot, filepath.FromSlash(d))
 			if ents, rerr := os.ReadDir(abs); rerr == nil && len(ents) == 0 {
 				if err := os.Remove(abs); err != nil {
@@ -899,7 +915,17 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 						PromotedDir: st.promotedDirByID[m.ID],
 					})
 				}
-				if proofcache.VerifyStagedDoneTree(ctx, e.RepoRoot, e.Environ, land, landRaftProjName, landReg, landExtra, doneMemberInfos) {
+				raftActiveDir := st.raftActiveDir
+				if raftActiveDir == "" {
+					raftActiveDir = landing.Dir
+				}
+				raftInfo := proofcache.DoneRaftInfo{
+					ID:          landing.ID,
+					DoneDir:     st.doneDirs[landing.ID],
+					ActiveDir:   raftActiveDir,
+					PromotedDir: st.raftPromotedDir,
+				}
+				if proofcache.VerifyStagedDoneTree(ctx, e.RepoRoot, e.Environ, land, landRaftProjName, landReg, landExtra, raftInfo, doneMemberInfos) {
 					// the done tree's check, in Go, with the harness's rules evaluated from this tree (R0310 final-review-001
 					// F3, F5; R0319 final-review-001 F6)
 					valOK, valSaid := deliveryutil.ValidateDoneTree(ctx, e.RepoRoot, e.Environ, proofcache.DoneValidateInput{
@@ -907,12 +933,8 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 						Project:      landRaftProjName,
 						Home:         landRaftHome,
 						CheckResults: true,
-						Raft: proofcache.DoneRaftInfo{
-							ID:        landing.ID,
-							DoneDir:   st.doneDirs[landing.ID],
-							ActiveDir: landing.Dir,
-						},
-						Members: doneMemberInfos,
+						Raft:         raftInfo,
+						Members:      doneMemberInfos,
 					}, nil)
 					if !valOK {
 						return stateutil.CLIFailf("done fast validation failed (rolled back); ZN_PROOF_CACHE=off zn done %s runs the gate instead:\n%s", landing.ID, valSaid)
@@ -1030,7 +1052,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				destRel := deliveryutil.PromotedDir(workTracker.Registry, m)
 				st.promotedDirByID[m.ID] = destRel
 				destAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(destRel))
-				if mkErr := os.MkdirAll(filepath.Dir(destAbs), 0o755); mkErr != nil {
+				if mkErr := mkdirTracked(&st.movedDirs, e.RepoRoot, destRel); mkErr != nil {
 					return nil, failWith(st, stateutil.EngineErr(mkErr))
 				}
 				if gout, mvErr, mvCode, mvExecErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "mv", accRel, destRel); mvExecErr != nil || mvCode != 0 {
@@ -1045,6 +1067,42 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				}
 			} else {
 				st.promotedDirByID[m.ID] = ""
+			}
+		}
+
+		st.raftActiveDir = curRaft.Dir
+		if !early {
+			accRel := curRaft.Dir + "/acceptance"
+			accAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(accRel))
+			entries, rerr := os.ReadDir(accAbs)
+			if rerr == nil && len(entries) > 0 {
+				destRel := deliveryutil.PromotedDir(workTracker.Registry, curRaft)
+				st.raftPromotedDir = destRel
+				destAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(destRel))
+				if mkErr := mkdirTracked(&st.movedDirs, e.RepoRoot, destRel); mkErr != nil {
+					return nil, failWith(st, stateutil.EngineErr(mkErr))
+				}
+				if gout, mvErr, mvCode, mvExecErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "mv", accRel, destRel); mvExecErr != nil || mvCode != 0 {
+					return nil, failWith(st, deliveryutil.GitFailure([]string{"mv", accRel, destRel}, mvCode, gout, mvErr, mvExecErr))
+				}
+				hasRaftSpec := false
+				hasRaftWatch := false
+				if destEnts, derr := os.ReadDir(destAbs); derr == nil {
+					for _, de := range destEnts {
+						if !de.IsDir() && strings.HasSuffix(de.Name(), ".spec.luau") {
+							st.promoted = append(st.promoted, destRel+"/"+de.Name())
+							hasRaftSpec = true
+						}
+						if !de.IsDir() && de.Name() == "watch.txt" {
+							hasRaftWatch = true
+						}
+					}
+				}
+				if hasRaftSpec && !hasRaftWatch {
+					if werr := deliveryutil.WatchCaptureFolder(ctx, e, curRaft.ID, destRel, raftDiff); werr != nil {
+						return nil, failWith(st, werr)
+					}
+				}
 			}
 		}
 
@@ -1428,6 +1486,8 @@ type bindState struct {
 	promoted        []string
 	activeDirByID   map[string]string
 	promotedDirByID map[string]string
+	raftActiveDir   string
+	raftPromotedDir string
 	doneDirs        map[string]string
 	movedDirs       []string
 	mergedOnto      string
@@ -1496,6 +1556,29 @@ func afterLanding(ctx context.Context, e guardutil.Env, tracker *store.Tracker, 
 		fmt.Fprintf(e.Stdout, "landed %s\n", raft.ID)
 	}
 	return nil
+}
+
+// mkdirTracked records non-existent destRel and its parent directory (child before parent, deduplicated)
+// before creating the parent directory for git mv, so rollbackOf removes any empty dirs it introduced.
+func mkdirTracked(moved *[]string, repoRoot, destRel string) error {
+	appendUnique := func(rel string) {
+		for _, existing := range *moved {
+			if existing == rel {
+				return
+			}
+		}
+		*moved = append(*moved, rel)
+	}
+	parentRel := path.Dir(destRel)
+	for _, rel := range []string{destRel, parentRel} {
+		if rel == "." || rel == "/" || rel == "" {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(repoRoot, filepath.FromSlash(rel))); os.IsNotExist(err) {
+			appendUnique(rel)
+		}
+	}
+	return os.MkdirAll(filepath.Join(repoRoot, filepath.FromSlash(parentRel)), 0o755)
 }
 
 func moveItem(ctx context.Context, e guardutil.Env, tracker *store.Tracker, item store.Item, state store.State) (store.Item, error) {

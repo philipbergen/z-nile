@@ -372,6 +372,20 @@ func TestValidateDoneTreeAllowedShapes(t *testing.T) {
 	if ok, said, _ := dtValidate(t, in); !ok {
 		t.Errorf("symlink cycle in tests/ failed: %s", said)
 	}
+
+	// raft-level promoted spec with valid watch.txt passes without requiring results.txt on the raft
+	root, in = dtTree(t)
+	dtWrite(t, root, "z-nile/tests/acceptance/R0090/rc1.spec.luau", dtSpec)
+	dtWrite(t, root, "z-nile/tests/acceptance/R0090/watch.txt", "z-nile/lib/target.luau\n")
+	in.Raft.PromotedDir = "z-nile/tests/acceptance/R0090"
+	if ok, said, _ := dtValidate(t, in); !ok {
+		t.Errorf("raft promoted spec with watch.txt and no results.txt failed: %s", said)
+	}
+	// raft-level promoted spec missing watch.txt fails closed
+	os.Remove(filepath.Join(root, "z-nile/tests/acceptance/R0090/watch.txt"))
+	if ok, said, _ := dtValidate(t, in); ok || !strings.Contains(said, "z-nile/tests/acceptance/R0090/watch.txt: missing watch.txt for promoted specs") {
+		t.Errorf("raft promoted spec missing watch.txt: ok=%v said=%q", ok, said)
+	}
 }
 
 func TestValidateDoneTreeUnreadableDirsFailClosed(t *testing.T) {

@@ -1205,6 +1205,12 @@ func WatchCapture(ctx context.Context, env guardutil.Env, memberID, memberDest s
 	return watchErr(watchmap.Capture(ctx, e.RepoRoot, e.Environ, memberID, memberDest, all, e.Stdout))
 }
 
+// WatchCaptureFolder writes and stages watch.txt for one acceptance folder without rewriting other watch files (watchmap.CaptureFolder).
+func WatchCaptureFolder(ctx context.Context, env guardutil.Env, id, destDir string, all []string) error {
+	e := env.Normalized()
+	return watchErr(watchmap.CaptureFolder(ctx, e.RepoRoot, e.Environ, id, destDir, all, e.Stdout))
+}
+
 // watchErr prints a watch file that does not parse as its own line, and anything else as the engine's error.
 func watchErr(err error) error {
 	var bad watchmap.BadWatch

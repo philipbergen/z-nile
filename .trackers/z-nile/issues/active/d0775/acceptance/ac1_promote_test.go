@@ -77,7 +77,7 @@ func seedD0775PromoteFixture(t *testing.T, raftAccSpec string, doneFirst bool, w
 	if withGit {
 		gitRun := func(args ...string) {
 			t.Helper()
-			cmd := exec.Command("git", args...)
+			cmd := exec.Command(gittest.RealGit(t), args...)
 			cmd.Dir = root
 			cmd.Env = env
 			if out, err := cmd.CombinedOutput(); err != nil {
@@ -116,7 +116,7 @@ func mergePromoteEnv(base []string, overrides ...string) []string {
 func TestD0775AC1_PromotedItemsAndPromoteCheck(t *testing.T) {
 	t.Parallel()
 	const colliding = "--!strict\nlocal d = \".cache/d0775-collide\"\nreturn d\n"
-	root, env := seedD0775PromoteFixture(t, colliding, false, false)
+	root, _ := seedD0775PromoteFixture(t, colliding, false, false)
 
 	tracker, err := store.OpenTracker(root)
 	if err != nil {
@@ -161,10 +161,11 @@ func TestD0775AC1_PromotedItemsAndPromoteCheck(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+			tcRoot, tcEnv := seedD0775PromoteFixture(t, colliding, false, false)
 			var out, errBuf bytes.Buffer
-			runEnv := mergePromoteEnv(env, tc.extraEnv...)
+			runEnv := mergePromoteEnv(tcEnv, tc.extraEnv...)
 			code := RunPromoteCheck(context.Background(), guardutil.Env{
-				RepoRoot: root,
+				RepoRoot: tcRoot,
 				Environ:  runEnv,
 				Stdout:   &out,
 				Stderr:   &errBuf,

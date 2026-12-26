@@ -39,3 +39,19 @@
 - Pros: Preserves PromoteCheckKeyInput schema (c0613), prevents early-run cache poisoning, and includes raft acceptance on the final landing after --through
 - Cons: Early/partial runs bypass promote-check receipt caching
 - Ref: none
+
+## D6 | implementation | 2026-12-26 | Sort rollbackOf dirs deepest-first
+- Trigger: choice
+- Choice: Copy and sort st.movedDirs by descending slash count inside rollbackOf while keeping mkdirTracked appending child before parent deduplicated
+- Alternatives: Insert raft child before existing parent in mkdirTracked, or keep plain insertion order
+- Pros: Guarantees parent <home>/tests/acceptance is only checked after all children across member and raft promotions regardless of order
+- Cons: One small sort.SliceStable over a handful of strings during rollback
+- Ref: none
+
+## D7 | implementation | 2026-12-26 | Adapt ac1_promote_test.go fixture isolation and git binary
+- Trigger: assumption
+- Choice: Use gittest.RealGit(t) and per-subtest fixture directories in acceptance/ac1_promote_test.go
+- Alternatives: Block waiting for human approval of fixture bug, or relax z-nile/bin/git
+- Pros: Preserves every AC1 invariant and keeps subtests parallel both inside and outside zn dispatch
+- Cons: Touches one regular file under acceptance/ (recorded as G1 for Acceptance audit)
+- Ref: G1

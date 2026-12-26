@@ -205,6 +205,23 @@ func Capture(ctx context.Context, repoRoot string, env []string, memberID, destD
 	return nil
 }
 
+// CaptureFolder writes and stages watch.txt for one acceptance folder from allPaths (falling back to the folder's
+// specs' resolved requires) without rewriting or staging any watch files outside destDir.
+func CaptureFolder(ctx context.Context, repoRoot string, env []string, id, destDir string, allPaths []string, stdout io.Writer) error {
+	l := &layer{root: repoRoot, env: env, out: stdout}
+	if reg, err := projects.Load(repoRoot); err == nil {
+		l.reg = &reg
+	}
+	changed := make([]string, 0, len(allPaths))
+	for _, p := range allPaths {
+		if isFile(repoRoot, p) {
+			changed = append(changed, p)
+		}
+	}
+	l.sources = SourceOf(changed)
+	return l.folder(ctx, id, destDir)
+}
+
 // Upkeep rewrites and stages the tracked watch files that name a path the index renames or deletes, so the rewrite lands
 // in the same commit. A watch file that does not parse is reported and left.
 func Upkeep(ctx context.Context, repoRoot string, env []string, stdout, stderr io.Writer) error {

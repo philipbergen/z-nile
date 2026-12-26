@@ -554,3 +554,127 @@ func TestAcceptanceDiffInDoneAndCrossRootMoves(t *testing.T) {
 		}
 	})
 }
+
+func TestAcceptanceDiffDoneRaftPromotion(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const specBody = "--!strict\nreturn true\n"
+
+	seedMultiProj := func(t *testing.T) (dir string, env []string, base string) {
+		t.Helper()
+		d, e, _ := newAccFixture(t)
+		accWriteFile(t, d, "z-nile/projects.toml", "[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n", 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/rafts/done/R0371/R0371.md", "---\nid: R0371\nslug: r\ntitle: r\nstatus: done\nissues: []\n---\n# R0371\n", 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/rafts/done/R0371/acceptance/rc1.spec.luau", specBody, 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/rafts/active/R0512/R0512.md", "---\nid: R0512\nslug: p\ntitle: p\nstatus: active\nissues: [d0775]\n---\n# R0512\n", 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/active/d0775/d0775.md", "---\nid: d0775\nslug: p\ntitle: p\nstatus: active\nraft: R0512\n---\n## Problem\n- p\n\n## Regression guard\nOverrides: none\n", 0o644)
+		accWriteFile(t, d, ".trackers/z-nile/issues/active/d0775/check.sh", "#!/usr/bin/env bash\nexit 0\n", 0o755)
+		accRunGit(t, d, e, "add", "-A")
+		accRunGit(t, d, e, "commit", "-q", "-m", "seed done R0371 and active R0512")
+		return d, e, accRunGit(t, d, e, "rev-parse", "HEAD")
+	}
+
+	t.Run("pure R100 done raft promotion passes CheckRaftAcceptance on unrelated raft", func(t *testing.T) {
+		t.Parallel()
+		d, e, base := seedMultiProj(t)
+		accWriteFile(t, d, "z-nile/tests/acceptance/R0371/rc1.spec.luau", specBody, 0o644)
+		if err := os.Remove(filepath.Join(d, ".trackers/z-nile/rafts/done/R0371/acceptance/rc1.spec.luau")); err != nil {
+			t.Fatal(err)
+		}
+		accRunGit(t, d, e, "add", "-A")
+		accRunGit(t, d, e, "commit", "-q", "-m", "promote R0371")
+		tip := accRunGit(t, d, e, "rev-parse", "HEAD")
+		tr, err := store.OpenTracker(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raft, _ := tr.Get("R0512")
+		issue, _ := tr.Get("d0775")
+		res, _, err := query.CheckRaftAcceptance(ctx, d, e, tr, *raft, []store.Item{*issue}, base, tip, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Problems) != 0 {
+			t.Fatalf("expected pure R100 done raft promotion allowed, got %v", res.Problems)
+		}
+	})
+
+	for _, tc := range []struct {
+		name   string
+		mutate func(t *testing.T, d string)
+	}{
+		{
+			name: "delete without promotion rejected",
+			mutate: func(t *testing.T, d string) {
+				if err := os.Remove(filepath.Join(d, ".trackers/z-nile/rafts/done/R0371/acceptance/rc1.spec.luau")); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "modified blob promotion rejected",
+			mutate: func(t *testing.T, d string) {
+				accWriteFile(t, d, "z-nile/tests/acceptance/R0371/rc1.spec.luau", "--!strict\nreturn false\n", 0o644)
+				if err := os.Remove(filepath.Join(d, ".trackers/z-nile/rafts/done/R0371/acceptance/rc1.spec.luau")); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "symlink mode swap rejected",
+			mutate: func(t *testing.T, d string) {
+				if err := os.Remove(filepath.Join(d, ".trackers/z-nile/rafts/done/R0371/acceptance/rc1.spec.luau")); err != nil {
+					t.Fatal(err)
+				}
+				dst := filepath.Join(d, "z-nile/tests/acceptance/R0371/rc1.spec.luau")
+				if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(specBody, dst); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "wrong project home rejected",
+			mutate: func(t *testing.T, d string) {
+				accWriteFile(t, d, "pickman/tests/acceptance/R0371/rc1.spec.luau", specBody, 0o644)
+				if err := os.Remove(filepath.Join(d, ".trackers/z-nile/rafts/done/R0371/acceptance/rc1.spec.luau")); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "active item acceptance move before done rejected",
+			mutate: func(t *testing.T, d string) {
+				accWriteFile(t, d, "pickman/tests/acceptance/c0001/a.spec.luau", "--!strict\nreturn true\n", 0o644)
+				if err := os.Remove(filepath.Join(d, ".trackers/pickman/issues/active/c0001/acceptance/a.spec.luau")); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+	} {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d, e, base := seedMultiProj(t)
+			tc.mutate(t, d)
+			accRunGit(t, d, e, "add", "-A")
+			accRunGit(t, d, e, "commit", "-q", "-m", tc.name)
+			tip := accRunGit(t, d, e, "rev-parse", "HEAD")
+			tr, err := store.OpenTracker(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raft, _ := tr.Get("R0512")
+			issue, _ := tr.Get("d0775")
+			res, _, err := query.CheckRaftAcceptance(ctx, d, e, tr, *raft, []store.Item{*issue}, base, tip, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(res.Problems) == 0 {
+				t.Fatalf("expected %s to be rejected by CheckRaftAcceptance", tc.name)
+			}
+		})
+	}
+}
