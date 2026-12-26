@@ -4,6 +4,8 @@ package explainer
 
 import (
 	"fmt"
+	"html"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -318,6 +320,119 @@ func checkCSS(css string, page string, add func(string)) {
 	}
 }
 
+func hasUnsafeByte(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] <= 0x20 || s[i] == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+func isLocalMockupForm(s string) bool {
+	const prefix = "mockup/"
+	if len(s) <= len(prefix) || !strings.HasPrefix(strings.ToLower(s), prefix) {
+		return false
+	}
+	if strings.ContainsAny(s, `:\`) || strings.Contains(s, "//") || strings.Contains(s, "..") || hasUnsafeByte(s) {
+		return false
+	}
+	pathPart := s
+	if idx := strings.IndexAny(s, "?#"); idx >= 0 {
+		pathPart = s[:idx]
+	}
+	return len(pathPart) > len(prefix)
+}
+
+func isLocalMockupHref(raw string) bool {
+	v := strings.TrimSpace(raw)
+	if v == "" || hasUnsafeByte(v) || !isLocalMockupForm(v) {
+		return false
+	}
+	h := html.UnescapeString(v)
+	if !isLocalMockupForm(h) {
+		return false
+	}
+	u, err := url.PathUnescape(h)
+	if err != nil || !isLocalMockupForm(u) {
+		return false
+	}
+	if u != h && strings.Contains(u, "%") {
+		return false
+	}
+	return true
+}
+
+func checkSelfContainedTags(stripped string, tags []htmlTag, page string, add func(string)) {
+	for _, t := range tags {
+		if t.closing {
+			continue
+		}
+		if t.name == "meta" {
+			if he, ok := t.attr("http-equiv"); ok && strings.EqualFold(strings.TrimSpace(he), "refresh") {
+				add(fmt.Sprintf("%s: refreshes to another page", page))
+			}
+		}
+		if t.name == "script" {
+			add(fmt.Sprintf("%s: runs a <script>", page))
+		}
+		if t.name == "iframe" {
+			add(fmt.Sprintf("%s: embeds an <iframe>", page))
+		}
+		for _, a := range t.attrs {
+			if strings.HasPrefix(a.name, "on") && len(a.name) > 2 {
+				add(fmt.Sprintf("%s: runs an event handler (%s)", page, a.name))
+			}
+			if a.name == "style" {
+				checkCSS(a.value, page, add)
+			}
+			if slices.Contains(FetchAttrs, a.name) {
+				val := strings.TrimSpace(a.value)
+				if isSelfContainedRef(val) {
+					continue
+				}
+				if t.name == "a" && a.name == "href" && isLocalMockupHref(val) {
+					continue
+				}
+				add(fmt.Sprintf("%s: fetches %s=%q", page, a.name, val))
+			}
+		}
+	}
+
+	for _, m := range styleBlockRe.FindAllStringSubmatch(stripped, -1) {
+		checkCSS(m[1], page, add)
+	}
+
+	// Strip xmlns/xmlns:* only inside tags, reject any remaining "://".
+	var withoutXMLNS strings.Builder
+	cursor := 0
+	for _, t := range tags {
+		withoutXMLNS.WriteString(stripped[cursor:t.start])
+		withoutXMLNS.WriteString(xmlnsAttrRe.ReplaceAllString(stripped[t.start:t.end], ""))
+		cursor = t.end
+	}
+	withoutXMLNS.WriteString(stripped[cursor:])
+	for _, match := range urlBackstopRe.FindAllString(withoutXMLNS.String(), -1) {
+		add(fmt.Sprintf("%s: names a web address (%s)", page, match))
+	}
+}
+
+// CheckSelfContained validates that htmlSrc fetches no external or disallowed local resources, returning "<page>: <reason>" problems.
+func CheckSelfContained(htmlSrc, page string) []string {
+	stripped := htmlCommentRe.ReplaceAllString(htmlSrc, "")
+	tags := scanTags(stripped)
+	var problems []string
+	seen := map[string]bool{}
+	add := func(msg string) {
+		if !seen[msg] {
+			seen[msg] = true
+			problems = append(problems, msg)
+		}
+	}
+	checkSelfContainedTags(stripped, tags, page, add)
+	return problems
+}
+
 // Check validates html against the contract hash and touched module paths,
 // returning one "<page>: <reason>" line per problem.
 func Check(html, page, hash string, touched []string) []string {
@@ -342,9 +457,6 @@ func Check(html, page, hash string, touched []string) []string {
 		if name, ok := t.attr("name"); ok && strings.EqualFold(strings.TrimSpace(name), "zn-contract") {
 			val, _ := t.attr("content")
 			metaVals = append(metaVals, strings.TrimSpace(val))
-		}
-		if he, ok := t.attr("http-equiv"); ok && strings.EqualFold(strings.TrimSpace(he), "refresh") {
-			add(fmt.Sprintf("%s: refreshes to another page", page))
 		}
 	}
 	switch len(metaVals) {
@@ -477,51 +589,16 @@ func Check(html, page, hash string, touched []string) []string {
 		}
 	}
 
-	// 6. Security & placeholder scan across all tags
+	// 6. Placeholder & self-containment scan across all tags
 	for _, t := range tags {
 		if t.closing {
 			continue
 		}
-		if t.name == "script" {
-			add(fmt.Sprintf("%s: runs a <script>", page))
-		}
 		if t.hasClass(FillClass) {
 			add(fmt.Sprintf(`%s: still has a class="%s" placeholder`, page, FillClass))
 		}
-		for _, a := range t.attrs {
-			if strings.HasPrefix(a.name, "on") && len(a.name) > 2 {
-				add(fmt.Sprintf("%s: runs an event handler (%s)", page, a.name))
-			}
-			if a.name == "style" {
-				checkCSS(a.value, page, add)
-			}
-			if slices.Contains(FetchAttrs, a.name) {
-				val := strings.TrimSpace(a.value)
-				if isSelfContainedRef(val) {
-					continue
-				}
-				add(fmt.Sprintf("%s: fetches %s=%q", page, a.name, val))
-			}
-		}
 	}
-
-	// 7. <style> blocks CSS fetch scan
-	for _, m := range styleBlockRe.FindAllStringSubmatch(stripped, -1) {
-		checkCSS(m[1], page, add)
-	}
-
-	// 8. Prose/attribute URI backstop: strip xmlns/xmlns:* only inside tags, reject any remaining "://"
-	var withoutXMLNS strings.Builder
-	cursor := 0
-	for _, t := range tags {
-		withoutXMLNS.WriteString(stripped[cursor:t.start])
-		withoutXMLNS.WriteString(xmlnsAttrRe.ReplaceAllString(stripped[t.start:t.end], ""))
-		cursor = t.end
-	}
-	withoutXMLNS.WriteString(stripped[cursor:])
-	for _, match := range urlBackstopRe.FindAllString(withoutXMLNS.String(), -1) {
-		add(fmt.Sprintf("%s: names a web address (%s)", page, match))
-	}
+	checkSelfContainedTags(stripped, tags, page, add)
 
 	return problems
 }

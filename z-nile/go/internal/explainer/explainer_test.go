@@ -148,3 +148,99 @@ func TestCheckRejectsBadPages(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckSelfContainedMockupLinks(t *testing.T) {
+	t.Parallel()
+	hash := strings.Repeat("56", 32)
+	touched := []string{"z-nile/go/internal/explainer/explainer.go"}
+	page := "p/explainer.html"
+	good := sampleValid(hash)
+
+	const pngURI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	const webpURI = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA="
+
+	allowed := []struct {
+		name   string
+		markup string
+	}{
+		{"index", `<a href="mockup/index.html">Open</a>`},
+		{"nested", `<a href="mockup/sub/view.html">View</a>`},
+		{"fragment", `<a href="mockup/index.html#tab-2">Tab</a>`},
+		{"query", `<a href="mockup/index.html?view=after&mode=light">Query</a>`},
+		{"uppercase", `<a href="MOCKUP/INDEX.HTML">Upper</a>`},
+		{"padded", `<a href=" mockup/index.html ">Padded</a>`},
+		{"png data uri", `<figure class="mock-frame"><img src="` + pngURI + `" alt="before"></figure>`},
+		{"webp data uri", `<figure class="mock-frame"><img src="` + webpURI + `" alt="after"></figure>`},
+		{"commented script", `<!-- <script>alert(1)</script> https://example.com -->`},
+	}
+	for _, tc := range allowed {
+		t.Run("allow/"+tc.name, func(t *testing.T) {
+			t.Parallel()
+			html := strings.Replace(good, "</body>", tc.markup+"</body>", 1)
+			if probs := CheckSelfContained(html, page); len(probs) != 0 {
+				t.Fatalf("CheckSelfContained(%s) unexpected problems: %v", tc.name, probs)
+			}
+			if probs := Check(html, page, hash, touched); len(probs) != 0 {
+				t.Fatalf("Check(%s) unexpected problems: %v", tc.name, probs)
+			}
+		})
+	}
+
+	rejected := []struct {
+		name   string
+		markup string
+		want   string
+	}{
+		{"http scheme", `<a href="http://example.com/mockup/index.html">x</a>`, "fetches href="},
+		{"https scheme", `<a href="https://example.com/mockup/index.html">x</a>`, "fetches href="},
+		{"file scheme", `<a href="file:///etc/passwd">x</a>`, "fetches href="},
+		{"javascript scheme", `<a href="javascript:alert(1)">x</a>`, "fetches href="},
+		{"protocol relative", `<a href="//example.com/mockup/index.html">x</a>`, "fetches href="},
+		{"root relative", `<a href="/mockup/index.html">x</a>`, "fetches href="},
+		{"bare mockup", `<a href="mockup/">x</a>`, "fetches href="},
+		{"empty before hash", `<a href="mockup/#tab">x</a>`, "fetches href="},
+		{"empty before query", `<a href="mockup/?v=1">x</a>`, "fetches href="},
+		{"double slash", `<a href="mockup//evil.com">x</a>`, "fetches href="},
+		{"traversal", `<a href="mockup/../secret.html">x</a>`, "fetches href="},
+		{"double dot name", `<a href="mockup/a..b.html">x</a>`, "fetches href="},
+		{"backslash", `<a href="mockup\index.html">x</a>`, "fetches href="},
+		{"nested backslash", `<a href="mockup/a\b.html">x</a>`, "fetches href="},
+		{"percent traversal", `<a href="mockup/%2e%2e/secret.html">x</a>`, "fetches href="},
+		{"percent backslash", `<a href="mockup/%5csecret.html">x</a>`, "fetches href="},
+		{"percent colon", `<a href="mockup/%3a/evil">x</a>`, "fetches href="},
+		{"double encoded", `<a href="mockup/%252e%252e/secret.html">x</a>`, "fetches href="},
+		{"entity traversal", `<a href="mockup/&#x2e;&#x2e;/secret.html">x</a>`, "fetches href="},
+		{"entity slash", `<a href="mockup&#x2f;index.html">x</a>`, "fetches href="},
+		{"space in href", `<a href="mockup/my page.html">x</a>`, "fetches href="},
+		{"tab in href", "<a href=\"mockup/a\tb.html\">x</a>", "fetches href="},
+		{"del in href", "<a href=\"mockup/a\x7fb.html\">x</a>", "fetches href="},
+		{"invalid percent", `<a href="mockup/index.html?q=100%">x</a>`, "fetches href="},
+		{"sibling html", `<a href="other.html">x</a>`, "fetches href="},
+		{"link href", `<link rel="stylesheet" href="mockup/style.css">`, "fetches href="},
+		{"area href", `<area href="mockup/index.html">`, "fetches href="},
+		{"base href", `<base href="mockup/index.html">`, "fetches href="},
+		{"anchor xlink", `<svg><a xlink:href="mockup/index.html"><rect width="1" height="1"/></a></svg>`, "fetches xlink:href="},
+		{"img src", `<img src="mockup/pic.png" alt="bad">`, "fetches src="},
+		{"css url", `<div style="background: url(mockup/bg.png)">x</div>`, "fetches url("},
+		{"script", `<script>1</script>`, "runs a <script>"},
+		{"iframe bare", `<iframe></iframe>`, "embeds an <iframe>"},
+		{"iframe srcdoc", `<iframe srcdoc="<p>x</p>"></iframe>`, "embeds an <iframe>"},
+		{"iframe src", `<iframe src="mockup/index.html"></iframe>`, "embeds an <iframe>"},
+		{"event handler", `<a href="mockup/index.html" onclick="f()">x</a>`, "runs an event handler"},
+		{"meta refresh", `<meta http-equiv="refresh" content="0;url=mockup/index.html">`, "refreshes to another page"},
+	}
+	for _, tc := range rejected {
+		t.Run("reject/"+tc.name, func(t *testing.T) {
+			t.Parallel()
+			html := strings.Replace(good, "</body>", tc.markup+"</body>", 1)
+			probs := CheckSelfContained(html, page)
+			if !strings.Contains(strings.Join(probs, "\n"), tc.want) {
+				t.Fatalf("CheckSelfContained(%s) want %q in %v", tc.name, tc.want, probs)
+			}
+			checkProbs := Check(html, page, hash, touched)
+			if !strings.Contains(strings.Join(checkProbs, "\n"), tc.want) {
+				t.Fatalf("Check(%s) want %q in %v", tc.name, tc.want, checkProbs)
+			}
+		})
+	}
+}

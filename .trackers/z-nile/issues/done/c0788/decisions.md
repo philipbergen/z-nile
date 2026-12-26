@@ -23,3 +23,11 @@
 - Pros: Blocks entity, percent, double-encoding, whitespace, and parser-confusion bypasses while preserving Check's uppercase page test compatibility.
 - Cons: Adds stdlib html and net/url imports and ~30 lines of validation code.
 - Ref: none
+
+## D4 | implementation | 2026-12-26 | Preserve #idea class=zn-fill after c0787 restack
+- Trigger: choice
+- Choice: Keep #idea as class=zn-fill and style section.card, section#idea in CSS
+- Alternatives: Edit acceptance/mockup_slots_test.go (breaks hardcoded T1 digest in immutable check.sh); or block with questions.md
+- Pros: Preserves c0787 visual styling and keeps both c0787 and c0788 acceptance tests green with zero sequestered edits
+- Cons: Minor class attribute difference from c0787 prose description
+- Ref: none
