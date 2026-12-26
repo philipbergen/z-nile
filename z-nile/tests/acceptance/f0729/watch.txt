@@ -1,0 +1,9 @@
+z-nile/go/cmd/zn/commands.go
+z-nile/go/cmd/zn/commands_test.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/wave_d1.go
+z-nile/go/internal/cmd/gostatus/gostatus_test.go
+z-nile/go/internal/cmd/rebalance/plan.go
+z-nile/go/internal/cmd/rebalance/rebalance.go
+z-nile/go/internal/cmd/rebalance/rebalance_test.go
+z-nile/go/internal/cmd/stateutil/render.go

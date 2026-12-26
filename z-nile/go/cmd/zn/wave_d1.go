@@ -17,6 +17,7 @@ import (
 	cmdplan "znile/internal/cmd/plan"
 	"znile/internal/cmd/preflight"
 	"znile/internal/cmd/reachcheck"
+	"znile/internal/cmd/rebalance"
 	cmdroots "znile/internal/cmd/roots"
 	"znile/internal/cmd/specs"
 	cmdvacuousexempt "znile/internal/cmd/vacuousexempt"
@@ -47,11 +48,12 @@ var waveD1 = map[string]waveCommand{
 	"dream": {run: func(ctx context.Context, env guardutil.Env, args []string) int {
 		return cmddream.Run(ctx, env, args, nativeGoCommands)
 	}, readOnly: true},
-	"eval": {run: cmdeval.Run, beat: true},
-	"idea": {run: idea.Run, beat: true},
-	"pdi":  {run: cmdpdi.Run, beat: true},
-	"plan": {run: cmdplan.Run},
-	"work": {run: work.Run}, // it registers the worker itself, so it needs no beat
+	"eval":                  {run: cmdeval.Run, beat: true},
+	"idea":                  {run: idea.Run, beat: true},
+	"pdi":                   {run: cmdpdi.Run, beat: true},
+	"plan":                  {run: cmdplan.Run},
+	"rebalance-tributaries": {run: rebalance.Run},
+	"work":                  {run: work.Run}, // it registers the worker itself, so it needs no beat
 
 	"watch-bootstrap": {run: watchcmd.RunBootstrap, beat: true},
 	"watch-kick":      {run: watchcmd.RunKick, beat: true},
