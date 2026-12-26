@@ -1,0 +1,5 @@
+raft: R0489
+main: e881e1b538b72522a7c55262cffa4b213917e358
+tree: d97d9ac16b379cc70715c3cad9bc6afc45ab278f84d8ab16f2be5013a95cf620
+gate: affected
+when: 2026-12-26T02:21:19Z
