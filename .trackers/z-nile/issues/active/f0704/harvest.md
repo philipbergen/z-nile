@@ -9,3 +9,7 @@
 - design-review-001 F7 (erred z-design): one-off: `explainer.html` was deferred until after Round 1; now generated and passing `./zn explain f0704`.
 - design-review-002 F1 (erred z-design): one-off: `ResealRework` needed separate old/new hash pairs for `idea` vs `design` plus pre-rewrite capture in `keeprecords.go`, `designHash` retention in `preparePendingItem`/`publishPending`, and `"", true` in `workread.go:1116`.
 - design-review-002 F2 (erred zz-test, upstream z-design): zz-test/no-vacuous-pass
+- review-001 F1 (erred z-design, upstream zz-review): z-design/run-the-other-rafts-specs
+- review-001 F2 (erred zz-execute, upstream z-design): one-off: `BacklogReworkAt` passed unfiltered `promoted` files via `ReadyCheckSpecs` to `BuildDesignReworkContract` instead of sharing `query.PartsOf`'s `.spec.luau` filter via `query.DesignReworkPartsOf`.
+- review-001 F3 (erred zz-execute): one-off: `approve/place.go` added a duplicate `designHashInTree` filesystem walk swallowing read errors instead of extracting `collectContractInputs` / `query.CollectContracts` in `query/guesses.go`.
+- questions.md Q1 (erred z-design, upstream zz-review): z-design/run-the-other-rafts-specs

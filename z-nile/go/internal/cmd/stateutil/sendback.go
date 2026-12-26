@@ -136,9 +136,9 @@ func AfterISO(now, floor string) string {
 	return trackerfmt.AfterISO(now, floor)
 }
 
-// EntryOpen reports whether one rework entry remains open against the item's design, contract hash, and layer state.
-func EntryOpen(entry ReworkEntry, designReady bool, contractHash string, hasContractHash bool, layerState, finishPatchID string) bool {
-	return trackerfmt.EntryOpen(entry, designReady, contractHash, hasContractHash, layerState, finishPatchID)
+// EntryOpen reports whether one rework entry remains open against the item's design, 3-section contract hash, 5-section design-rework hash, and layer state.
+func EntryOpen(entry ReworkEntry, designReady bool, contractHash string, hasContractHash bool, designHash string, hasDesignHash bool, layerState, finishPatchID string) bool {
+	return trackerfmt.EntryOpen(entry, designReady, contractHash, hasContractHash, designHash, hasDesignHash, layerState, finishPatchID)
 }
 
 // LastApprovalWhen returns the UTC timestamp of the newest approval.md row, or "" when absent or unparseable.
@@ -146,9 +146,9 @@ func LastApprovalWhen(approvalText string) string {
 	return trackerfmt.LastApprovalWhen(approvalText)
 }
 
-// EvalReworkState evaluates all rework.md entries against current design, contract hash, layer state, and latest approval.
-func EvalReworkState(entries []ReworkEntry, designReady bool, contractHash string, hasContractHash bool, layerState, finishPatchID, lastApprovalWhen string) ReworkState {
-	return trackerfmt.EvalReworkState(entries, designReady, contractHash, hasContractHash, layerState, finishPatchID, lastApprovalWhen)
+// EvalReworkState evaluates all rework.md entries against current design, 3-section contract hash, 5-section design-rework hash, layer state, and latest approval.
+func EvalReworkState(entries []ReworkEntry, designReady bool, contractHash string, hasContractHash bool, designHash string, hasDesignHash bool, layerState, finishPatchID, lastApprovalWhen string) ReworkState {
+	return trackerfmt.EvalReworkState(entries, designReady, contractHash, hasContractHash, designHash, hasDesignHash, layerState, finishPatchID, lastApprovalWhen)
 }
 
 // FormatReworkSummary formats one rework entry for user-facing refusal or status output.
@@ -161,8 +161,7 @@ func FormatReworkOpenList(entries []ReworkEntry) string {
 	return trackerfmt.FormatReworkOpenList(entries)
 }
 
-// TreeParts builds canonical approval contract parts for an issue folder inside a publish snapshot.
-func TreeParts(ctx context.Context, cwd string, env []string, id, itemDir string, paths []string, read func(string) (string, bool, error)) (map[string]string, error) {
+func treePartsWith(ctx context.Context, cwd string, env []string, id, itemDir string, paths []string, read func(string) (string, bool, error), build func(doc, checkSh string, specs map[string]string, guessesText string) (map[string]string, error)) (map[string]string, error) {
 	folder := TreeFolderFiles(paths, read, itemDir)
 	specs := make(map[string]string)
 	for rel, body := range folder {
@@ -190,7 +189,17 @@ func TreeParts(ctx context.Context, cwd string, env []string, id, itemDir string
 			return nil, fmt.Errorf("%s/%s: %s", itemDir, query.GuessesFile, err.Error())
 		}
 	}
-	return query.BuildContract(doc, checkSh, specs, guessesText)
+	return build(doc, checkSh, specs, guessesText)
+}
+
+// TreeParts builds canonical 3-section approval contract parts for an issue folder inside a publish snapshot.
+func TreeParts(ctx context.Context, cwd string, env []string, id, itemDir string, paths []string, read func(string) (string, bool, error)) (map[string]string, error) {
+	return treePartsWith(ctx, cwd, env, id, itemDir, paths, read, query.BuildContract)
+}
+
+// TreeDesignReworkParts builds 5-section design-rework contract parts for an issue folder inside a publish snapshot.
+func TreeDesignReworkParts(ctx context.Context, cwd string, env []string, id, itemDir string, paths []string, read func(string) (string, bool, error)) (map[string]string, error) {
+	return treePartsWith(ctx, cwd, env, id, itemDir, paths, read, query.BuildDesignReworkContract)
 }
 
 // IdeaRecaptured reports whether the newest idea rework in entries has been re-captured on head (default origin/main).
@@ -228,7 +237,7 @@ func IdeaRecaptured(ctx context.Context, dir string, env []string, id string, en
 			}
 		}
 	}
-	return !EntryOpen(*maxEntry, originDesignReady, originContractHash, hasHash, "backlog", ""), maxIdeaN, true
+	return !EntryOpen(*maxEntry, originDesignReady, originContractHash, hasHash, "", false, "backlog", ""), maxIdeaN, true
 }
 
 // ReadOriginRework reads and parses rework.md for id across origin/main's roots (active and backlog).
@@ -261,10 +270,13 @@ func ReadOriginRework(ctx context.Context, dir string, env []string, id, ref str
 
 var contractHashRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// ResealRework moves the idea and design entries of a rework.md that rejected the contract oldHash to newHash, after a rewrite that
-// changed only ids. It is false when nothing changed. A code entry rejects a patch, not a contract, and stays.
-func ResealRework(text, oldHash, newHash string) (string, bool) {
-	if oldHash == "" || oldHash == newHash || !contractHashRe.MatchString(newHash) {
+// ResealRework moves idea entries rejecting oldContractHash to newContractHash and design entries rejecting oldDesignHash to
+// newDesignHash, after a rewrite that changed only ids. Each stage is checked independently so a Design-only rewrite still reseals
+// design entries when the 3-section contract hash is unchanged. It returns false when nothing changed. Code entries stay untouched.
+func ResealRework(text, oldContractHash, newContractHash, oldDesignHash, newDesignHash string) (string, bool) {
+	contractOK := oldContractHash != "" && oldContractHash != newContractHash && contractHashRe.MatchString(newContractHash)
+	designOK := oldDesignHash != "" && oldDesignHash != newDesignHash && contractHashRe.MatchString(newDesignHash)
+	if !contractOK && !designOK {
 		return "", false
 	}
 	entries, err := ParseRework(text)
@@ -273,8 +285,12 @@ func ResealRework(text, oldHash, newHash string) (string, bool) {
 	}
 	changed := false
 	for i := range entries {
-		if e := &entries[i]; (e.Stage == "idea" || e.Stage == "design") && e.Rejected == oldHash {
-			e.Rejected = newHash
+		e := &entries[i]
+		if e.Stage == "idea" && contractOK && e.Rejected == oldContractHash {
+			e.Rejected = newContractHash
+			changed = true
+		} else if e.Stage == "design" && designOK && e.Rejected == oldDesignHash {
+			e.Rejected = newDesignHash
 			changed = true
 		}
 	}

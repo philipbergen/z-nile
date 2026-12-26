@@ -161,8 +161,12 @@ func (d *dispatcher) raftFinish(id string, o *onMain, branch string) (ready bool
 				return false, nil, nil
 			}
 			hash := query.HashContract(parts)
+			designHash, hasDesignHash := "", false
+			if dParts, derr := query.DesignReworkPartsOf(mid, mFiles, promoted); derr == nil {
+				designHash, hasDesignHash = query.HashContract(dParts), true
+			}
 			designReady := cli.LenientFront(mFiles[mid+".md"])["design"] == "ready"
-			rwState = stateutil.EvalReworkState(entries, designReady, hash, hash != "", "", "", stateutil.LastApprovalWhen(appText))
+			rwState = stateutil.EvalReworkState(entries, designReady, hash, hash != "", designHash, hasDesignHash, "", "", stateutil.LastApprovalWhen(appText))
 			if rwState.Open {
 				return false, nil, nil
 			}

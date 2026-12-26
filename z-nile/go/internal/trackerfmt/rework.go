@@ -434,10 +434,13 @@ func AfterISO(now, floor string) string {
 	return NextISO(floor)
 }
 
-// EntryOpen reports whether one rework entry remains open against the item's design, contract hash, and layer state.
-func EntryOpen(entry ReworkEntry, designReady bool, contractHash string, hasContractHash bool, layerState, finishPatchID string) bool {
-	if entry.Stage == "idea" || entry.Stage == "design" {
+// EntryOpen reports whether one rework entry remains open against the item's design, 3-section contract hash, 5-section design-rework hash, and layer state.
+func EntryOpen(entry ReworkEntry, designReady bool, contractHash string, hasContractHash bool, designHash string, hasDesignHash bool, layerState, finishPatchID string) bool {
+	if entry.Stage == "idea" {
 		return (!designReady) || (!hasContractHash) || (contractHash == entry.Rejected)
+	}
+	if entry.Stage == "design" {
+		return (!designReady) || (!hasDesignHash) || (designHash == entry.Rejected)
 	}
 	if entry.Stage == "code" {
 		if layerState == "backlog" {
@@ -467,8 +470,8 @@ func LastApprovalWhen(approvalText string) string {
 	return rows[len(rows)-1].When
 }
 
-// EvalReworkState evaluates all rework.md entries against current design, contract hash, layer state, and latest approval.
-func EvalReworkState(entries []ReworkEntry, designReady bool, contractHash string, hasContractHash bool, layerState, finishPatchID, lastApprovalWhen string) ReworkState {
+// EvalReworkState evaluates all rework.md entries against current design, 3-section contract hash, 5-section design-rework hash, layer state, and latest approval.
+func EvalReworkState(entries []ReworkEntry, designReady bool, contractHash string, hasContractHash bool, designHash string, hasDesignHash bool, layerState, finishPatchID, lastApprovalWhen string) ReworkState {
 	openEntries := make([]ReworkEntry, 0)
 	needsIdea := false
 	maxIdea, hasMaxIdea := MaxIdeaN(entries)
@@ -486,14 +489,16 @@ func EvalReworkState(entries []ReworkEntry, designReady bool, contractHash strin
 		isOpen := false
 		if e.Stage == "code" {
 			if layerState == "finished" {
-				isOpen = EntryOpen(e, designReady, contractHash, hasContractHash, layerState, finishPatchID)
+				isOpen = EntryOpen(e, designReady, contractHash, hasContractHash, designHash, hasDesignHash, layerState, finishPatchID)
 			} else if layerState == "unfinished" && newer {
 				isOpen = true
 			}
 		} else {
 			if newer {
-				isOpen = EntryOpen(e, designReady, contractHash, hasContractHash, layerState, finishPatchID)
-			} else if hasContractHash && contractHash == e.Rejected {
+				isOpen = EntryOpen(e, designReady, contractHash, hasContractHash, designHash, hasDesignHash, layerState, finishPatchID)
+			} else if e.Stage == "idea" && hasContractHash && contractHash == e.Rejected {
+				isOpen = true
+			} else if e.Stage == "design" && hasDesignHash && designHash == e.Rejected {
 				isOpen = true
 			}
 		}

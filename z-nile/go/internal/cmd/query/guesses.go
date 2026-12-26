@@ -68,9 +68,14 @@ func sortContractNames(names []string) {
 	trackerfmt.SortContractNames(names)
 }
 
-// ContractHeads lists the five document sections the approval contract hashes, in order.
+// ContractHeads lists the three document sections the approval contract hashes, in order.
 func ContractHeads() []string {
 	return trackerfmt.ContractHeads()
+}
+
+// DisplayHeads lists the five displayed document sections used for UI rendering, fenced-heading checks, and design-rework detection.
+func DisplayHeads() []string {
+	return trackerfmt.DisplayHeads()
 }
 
 // ContractSection returns the body of the `## heading` section of doc (normalized), by the contract's own rule: up to the next line that starts with `## `.
@@ -78,9 +83,14 @@ func ContractSection(doc, heading string) string {
 	return trackerfmt.ContractSection(doc, heading)
 }
 
-// BuildContract constructs the canonical approval contract parts map matching contract.luau:build.
+// BuildContract constructs the canonical approval contract parts map using the three hashed sections (Problem, Solution, Acceptance criteria).
 func BuildContract(doc, checkSh string, specs map[string]string, guessesText string) (map[string]string, error) {
 	return trackerfmt.BuildContract(doc, checkSh, specs, guessesText)
+}
+
+// BuildDesignReworkContract constructs the 5-section parts map (DisplayHeads) used only for --stage design rework detection.
+func BuildDesignReworkContract(doc, checkSh string, specs map[string]string, guessesText string) (map[string]string, error) {
+	return trackerfmt.BuildDesignReworkContract(doc, checkSh, specs, guessesText)
 }
 
 // HashContract computes the canonical SHA-256 hex digest over all contract parts.
@@ -155,45 +165,71 @@ func readIfFile(path string) (text string, ok bool, err error) {
 	return string(raw), err == nil, err
 }
 
-// CollectContract reads item's contract from the checkout at dir: its parts, and the repo-relative paths of the files that make
-// them, which are returned also when the parts cannot be built.
-func CollectContract(dir string, reg projects.Registry, item store.Item) (parts map[string]string, paths []string, err error) {
+func collectContractInputs(dir string, reg projects.Registry, item store.Item) (doc, checkSh string, specs map[string]string, guessText string, paths []string, err error) {
 	at := func(rel string) string { return filepath.Join(dir, filepath.FromSlash(rel)) }
 	paths = []string{item.Doc}
-	doc, _, err := readIfFile(at(item.Doc))
+	doc, _, err = readIfFile(at(item.Doc))
 	if err != nil {
-		return nil, paths, err
+		return "", "", nil, "", paths, err
 	}
 	checkRel := item.Dir + "/check.sh"
-	checkSh, ok, err := readIfFile(at(checkRel))
+	var ok bool
+	checkSh, ok, err = readIfFile(at(checkRel))
 	if err != nil {
-		return nil, paths, err
+		return "", "", nil, "", paths, err
 	}
 	if ok {
 		paths = append(paths, checkRel)
 	}
-	specs := make(map[string]string)
+	specs = make(map[string]string)
 	found, err := walkSpecs(dir, item.Dir+"/acceptance", specs)
 	if err == nil && len(specs) == 0 {
 		found, err = walkSpecs(dir, reg.PromotedDir(item.Root, item.ID), specs)
 	}
 	paths = append(paths, found...)
 	if err != nil {
-		return nil, paths, err
+		return "", "", nil, "", paths, err
 	}
 	guessRel := item.Dir + "/" + GuessesFile
-	guessText, ok, err := readIfFile(at(guessRel))
+	guessText, ok, err = readIfFile(at(guessRel))
 	if err != nil {
-		return nil, paths, err
+		return "", "", nil, "", paths, err
 	}
 	if ok {
 		paths = append(paths, guessRel)
 		if _, err := ParseGuesses(guessText); err != nil {
-			return nil, paths, fmt.Errorf("%s: %w", guessRel, err)
+			return "", "", nil, "", paths, fmt.Errorf("%s: %w", guessRel, err)
 		}
+	}
+	return doc, checkSh, specs, guessText, paths, nil
+}
+
+// CollectContract reads item's contract from the checkout at dir: its parts, and the repo-relative paths of the files that make
+// them, which are returned also when the parts cannot be built.
+func CollectContract(dir string, reg projects.Registry, item store.Item) (parts map[string]string, paths []string, err error) {
+	doc, checkSh, specs, guessText, paths, err := collectContractInputs(dir, reg, item)
+	if err != nil {
+		return nil, paths, err
 	}
 	parts, err = BuildContract(doc, checkSh, specs, guessText)
 	return parts, paths, err
+}
+
+// CollectContracts reads item's 3-section approval contract and 5-section design-rework contract in one fail-closed pass.
+func CollectContracts(dir string, reg projects.Registry, item store.Item) (parts, designParts map[string]string, paths []string, err error) {
+	doc, checkSh, specs, guessText, paths, err := collectContractInputs(dir, reg, item)
+	if err != nil {
+		return nil, nil, paths, err
+	}
+	parts, err = BuildContract(doc, checkSh, specs, guessText)
+	if err != nil {
+		return nil, nil, paths, err
+	}
+	designParts, err = BuildDesignReworkContract(doc, checkSh, specs, guessText)
+	if err != nil {
+		return nil, nil, paths, err
+	}
+	return parts, designParts, paths, nil
 }
 
 // CheckApproval evaluates item's approval.md against its on-disk contract parts.

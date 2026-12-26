@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 01:05	1 spec	0	0	test			17.076	4.341		17.076	tokens,ai
+2026-12-26 01:06	1 spec	0	0	test			34.836	4.123		34.836	tokens,ai
+2026-12-26 01:08	affected	0	0	test			112.702	32.875		112.702	tokens,ai
+2026-12-26 01:12	affected	0	0	test			185.344	19.786		185.344	tokens,ai
+2026-12-26 01:12	f0704: Re-approval only when a PR's intent or shape changes	419	128	build							tokens,wall,cpu,ai
+2026-12-26 01:14	static	0	0	test			114.611	12.076		114.611	tokens,ai
+2026-12-26 01:15	1 spec	0	0	test			57.546	5.853		57.546	tokens,ai
+2026-12-26 01:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:20	affected	0	0	test			173.350	24.944		173.350	tokens,ai
+2026-12-26 01:24	affected	0	0	test			8.150	7.669		8.150	tokens,ai
+2026-12-26 01:32	review-001	0	0	code-review	372141	gemini-4-neon-high	691.349	500.132	691.349		
+2026-12-26 01:33	f0704: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 01:36	f0704: fix review-001 F2 and F3 (DesignReworkPartsOf, CollectContracts)	207	87	build							tokens,wall,cpu,ai
+2026-12-26 01:41	static	0	0	test			136.315	22.941		136.315	tokens,ai
+2026-12-26 01:46	1 spec	0	0	test			297.230	19.362		297.230	tokens,ai
+2026-12-26 01:46	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:47	f0704: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 02:39	14 specs	0	0	test			128.854	5.000		128.854	tokens,ai
+2026-12-26 02:53	static	0	0	test			661.068	21.447		661.068	tokens,ai
+2026-12-26 02:59	static	0	0	test			212.216	14.847		212.216	tokens,ai
+2026-12-26 03:00	1 spec	0	0	test			6.726	4.880		6.726	tokens,ai
+2026-12-26 03:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

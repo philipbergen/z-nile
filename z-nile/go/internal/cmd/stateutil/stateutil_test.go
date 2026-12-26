@@ -175,9 +175,14 @@ func TestSendbackGuardsAndState(t *testing.T) {
 	}
 
 	entries, _ := ParseRework(w1)
-	st := EvalReworkState(entries, true, hash64, true, "backlog", "", "2026-12-02T00:00:00Z")
+	other64 := strings.Repeat("b", 64)
+	st := EvalReworkState(entries, true, other64, true, hash64, true, "backlog", "", "2026-12-02T00:00:00Z")
 	if !st.Open {
-		t.Fatalf("expected reverting to rejected hash to remain open even after newer approval")
+		t.Fatalf("expected reverting design hash to remain open even after newer approval")
+	}
+	stClosed := EvalReworkState(entries, true, hash64, true, other64, true, "backlog", "", "2026-12-02T00:00:00Z")
+	if stClosed.Open {
+		t.Fatalf("expected design rework to close when 5-section design hash changes even if 3-section hash matches")
 	}
 }
 

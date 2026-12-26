@@ -261,7 +261,7 @@ func ReworkStateFor(ctx context.Context, env guardutil.Env, tracker *store.Track
 		}
 	}
 	if len(entries) == 0 {
-		return stateutil.EvalReworkState(nil, true, "", false, "backlog", "", approvalWhen), nil
+		return stateutil.EvalReworkState(nil, true, "", false, "", false, "backlog", "", approvalWhen), nil
 	}
 	docBytes, _ := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(issue.Doc)))
 	fm := cli.LenientFront(string(docBytes))
@@ -269,17 +269,21 @@ func ReworkStateFor(ctx context.Context, env guardutil.Env, tracker *store.Track
 	if err != nil {
 		return stateutil.ReworkState{}, stateutil.EngineErr(err)
 	}
-	parts, hasHash := collectContractParts(e.RepoRoot, reg, issue)
-	hash := ""
+	parts, designParts, hasHash := collectContractParts(e.RepoRoot, reg, issue)
+	hash, designHash := "", ""
 	if hasHash {
 		hash = query.HashContract(parts)
+	}
+	hasDesignHash := designParts != nil
+	if hasDesignHash {
+		designHash = query.HashContract(designParts)
 	}
 	layerState := "backlog"
 	finishPatchID := ""
 	if issue.State == store.StateActive && fm["raft"] != "" {
 		layerState, finishPatchID = LayerReworkState(ctx, e, tracker, fm["raft"], issue.ID)
 	}
-	return stateutil.EvalReworkState(entries, fm["design"] == "ready", hash, hasHash, layerState, finishPatchID, approvalWhen), nil
+	return stateutil.EvalReworkState(entries, fm["design"] == "ready", hash, hasHash, designHash, hasDesignHash, layerState, finishPatchID, approvalWhen), nil
 }
 
 // filesAt reads every file under dir as the commit rev holds it, by its path in dir. A file it lists and cannot read is an error.
@@ -332,21 +336,25 @@ func BacklogReworkAt(ctx context.Context, env guardutil.Env, reg projects.Regist
 		}
 	}
 	hash, hasHash := "", false
+	designHash, hasDesignHash := "", false
 	if parts, err := query.PartsOf(id, files, promoted); err == nil {
 		hash, hasHash = query.HashContract(parts), true
+		if dParts, derr := query.DesignReworkPartsOf(id, files, promoted); derr == nil {
+			designHash, hasDesignHash = query.HashContract(dParts), true
+		}
 	}
 	ready := cli.LenientFront(doc)["design"] == "ready"
-	st := stateutil.EvalReworkState(entries, ready, hash, hasHash, "backlog", "", stateutil.LastApprovalWhen(files[query.ApprovalFile]))
+	st := stateutil.EvalReworkState(entries, ready, hash, hasHash, designHash, hasDesignHash, "backlog", "", stateutil.LastApprovalWhen(files[query.ApprovalFile]))
 	return &st, nil
 }
 
-func collectContractParts(dir string, reg projects.Registry, issue store.Item) (map[string]string, bool) {
+func collectContractParts(dir string, reg projects.Registry, issue store.Item) (map[string]string, map[string]string, bool) {
 	docBytes, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(issue.Doc)))
 	checkBytes, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(issue.Dir), "check.sh"))
 	guessBytes, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(issue.Dir), query.GuessesFile))
 	if len(guessBytes) > 0 {
 		if _, err := query.ParseGuesses(string(guessBytes)); err != nil {
-			return nil, false
+			return nil, nil, false
 		}
 	}
 	specs := make(map[string]string)
@@ -356,9 +364,10 @@ func collectContractParts(dir string, reg projects.Registry, issue store.Item) (
 	}
 	parts, err := query.BuildContract(string(docBytes), string(checkBytes), specs, string(guessBytes))
 	if err != nil {
-		return nil, false
+		return nil, nil, false
 	}
-	return parts, true
+	designParts, _ := query.BuildDesignReworkContract(string(docBytes), string(checkBytes), specs, string(guessBytes))
+	return parts, designParts, true
 }
 
 func walkSpecFiles(baseDir, prefix string, out map[string]string) {

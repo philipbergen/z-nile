@@ -502,7 +502,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		}
 		rejected := codeRejected
 		if rejected == "" {
-			parts, perr := stateutil.TreeParts(ctx, e.RepoRoot, e.Environ, id, curDir, snap.Paths, snap.Read)
+			var parts map[string]string
+			var perr error
+			if stage == "design" {
+				parts, perr = stateutil.TreeDesignReworkParts(ctx, e.RepoRoot, e.Environ, id, curDir, snap.Paths, snap.Read)
+			} else {
+				parts, perr = stateutil.TreeParts(ctx, e.RepoRoot, e.Environ, id, curDir, snap.Paths, snap.Read)
+			}
 			if perr != nil || parts == nil {
 				return nil, fmt.Errorf("%s: cannot build contract hash on origin/main", id)
 			}

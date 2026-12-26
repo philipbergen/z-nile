@@ -58,7 +58,8 @@ var (
 	guessSteps      = []string{"design", "raft", "build"}
 	guessLineRe     = regexp.MustCompile(`^- G([0-9]+) \(([A-Za-z]+), ([0-9-]+)\): (.*)$`)
 	guessDateRe     = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
-	contractHeads   = []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	contractHeads   = []string{"Problem", "Solution", "Acceptance criteria"}
+	displayHeads    = []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
 	approvalHexRe   = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 	approvalWhenRe  = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
 	orderIssueIDRe  = regexp.MustCompile(`[fdc][0-9]{4}`)
@@ -297,11 +298,11 @@ func contractBodyOf(lines []string, heading string) string {
 	return strings.Join(acc, "\n")
 }
 
-func contractDesignText(doc string) string {
+func contractDesignText(heads []string, doc string) string {
 	norm := NormalizeContractText(doc)
 	lines := contractLinesOf(norm)
-	chunks := make([]string, 0, len(contractHeads))
-	for _, h := range contractHeads {
+	chunks := make([]string, 0, len(heads))
+	for _, h := range heads {
 		chunks = append(chunks, "## "+h+"\n"+contractBodyOf(lines, h))
 	}
 	return NormalizeContractText(strings.Join(chunks, "\n"))
@@ -333,9 +334,14 @@ func SortContractNames(names []string) {
 	})
 }
 
-// ContractHeads lists the five document sections the approval contract hashes, in order.
+// ContractHeads lists the three document sections the approval contract hashes, in order.
 func ContractHeads() []string {
 	return append([]string(nil), contractHeads...)
+}
+
+// DisplayHeads lists the five displayed document sections used for UI rendering, fenced-heading checks, and design-rework detection.
+func DisplayHeads() []string {
+	return append([]string(nil), displayHeads...)
 }
 
 // ContractSection returns the body of the `## heading` section of doc (normalized), by the contract's own rule: up to the next line that starts with `## `.
@@ -352,11 +358,9 @@ func sortedMapKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// BuildContract constructs the canonical approval contract parts map matching contract.luau:build.
-// specs must be keyed by relative path under acceptance/ (without the "acceptance/" prefix).
-func BuildContract(doc, checkSh string, specs map[string]string, guessesText string) (map[string]string, error) {
+func buildContract(heads []string, doc, checkSh string, specs map[string]string, guessesText string) (map[string]string, error) {
 	parts := map[string]string{
-		"design":   contractDesignText(doc),
+		"design":   contractDesignText(heads, doc),
 		"check.sh": CanonCheckSh(checkSh),
 	}
 	for _, name := range sortedMapKeys(specs) {
@@ -374,6 +378,17 @@ func BuildContract(doc, checkSh string, specs map[string]string, guessesText str
 		parts["guesses"] = ng
 	}
 	return parts, nil
+}
+
+// BuildContract constructs the canonical approval contract parts map using the three hashed sections (Problem, Solution, Acceptance criteria).
+// specs must be keyed by relative path under acceptance/ (without the "acceptance/" prefix).
+func BuildContract(doc, checkSh string, specs map[string]string, guessesText string) (map[string]string, error) {
+	return buildContract(contractHeads, doc, checkSh, specs, guessesText)
+}
+
+// BuildDesignReworkContract constructs the 5-section parts map (DisplayHeads) used only for --stage design rework detection.
+func BuildDesignReworkContract(doc, checkSh string, specs map[string]string, guessesText string) (map[string]string, error) {
+	return buildContract(displayHeads, doc, checkSh, specs, guessesText)
 }
 
 // HashContract computes the canonical SHA-256 hex digest over all contract parts.

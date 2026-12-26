@@ -564,7 +564,7 @@ func TestApproveReview001Regressions(t *testing.T) {
 		write(wt2, ".trackers/z-nile/issues/active/c0002/approval.md", appText2, 0o644)
 		s.git(wt2, "add", "-A")
 		s.git(wt2, "commit", "-q", "-m", "approved R0012")
-		write(wt2, ".trackers/z-nile/issues/active/c0002/c0002.md", strings.Replace(activeDoc2, "D1.", "D2.", 1), 0o644)
+		write(wt2, ".trackers/z-nile/issues/active/c0002/c0002.md", strings.Replace(activeDoc2, "## Solution\nS.", "## Solution\nS2.", 1), 0o644)
 		write(wt2, ".trackers/z-nile/issues/active/c0002/guesses.md", "# guesses\n- G1 (build, 2026-12-24): acceptance/b_test.go quirk Chose: minimal Why: env\n", 0o644)
 		write(wt2, ".trackers/z-nile/issues/active/c0002/acceptance/b_test.go", "package b\n// adapted after approval\n", 0o644)
 		s.git(wt2, "add", "-A")

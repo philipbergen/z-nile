@@ -15,7 +15,7 @@ type DesignPart = trackerfmt.DesignPart
 // FencedHeading is a section the contract reads short, because it ends at a heading inside a code block: Lines are outside the contract.
 type FencedHeading = trackerfmt.FencedHeading
 
-// ExtractedSections is a document's five contract sections, whole, without the template comments (Comments counts those dropped).
+// ExtractedSections is a document's five displayed sections, whole, without the template comments (Comments counts those dropped).
 type ExtractedSections = trackerfmt.ExtractedSections
 
 // ClipAt cuts text at capBytes bytes, never inside a UTF-8 character, and ends a cut text with "...".
@@ -60,7 +60,7 @@ func FencedEnds(doc string) []FencedHeading {
 	return trackerfmt.FencedEnds(doc)
 }
 
-// Sections reads a document's five contract sections by the contract's own section rule, dropping and counting template comments.
+// Sections reads a document's five displayed sections by the contract's own section rule, dropping and counting template comments.
 func Sections(doc string, templates map[string]bool) ExtractedSections {
 	return trackerfmt.Sections(doc, templates)
 }

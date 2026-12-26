@@ -86,7 +86,7 @@ return t.spec("a raft lands as a stack of layers", function(it)
 				"c0040",
 				"delta",
 				"R0030",
-				"## Design\none\n"
+				"## Solution\none\n"
 			),
 		}
 		for _, dir in
@@ -216,9 +216,7 @@ return t.spec("a raft lands as a stack of layers", function(it)
 			local r = trackerfix.tr(f, f.main, args, env)
 			t.expect(`{mode}: {r.code}`).toBe(`{mode}: 1`)
 			t.expect(r.stderr .. r.stdout)
-				.toBe(
-					`restack must run inside a worktree: cd "$(./zn worktree R0010)" && ./zn restack R0010{mode}\n`
-				)
+				.toBe(`restack must run inside a worktree: cd "$(zn worktree R0010)" && zn restack R0010{mode}\n`)
 			t.expect(state()).toBe(before)
 		end
 		t.expect(fs.isFile(`{f.main}/.git/zn-restack.state`)).toBe(false)
@@ -259,7 +257,7 @@ return t.spec("a raft lands as a stack of layers", function(it)
 		t.expect(git(f.main, { "rev-parse", "origin/R0010/1/c0010" })).toBe(lower)
 		t.expect(git(f.main, { "rev-parse", "origin/R0010/2/c0020" })).toBe(layer2)
 		-- d0434: the conflict left the rebase in progress; give it up, then put layer 1 back on the restacked tip
-		t.expect(has(stopped.stderr, "./zn restack R0010 --continue")).toBe(true)
+		t.expect(has(stopped.stderr, "zn restack R0010 --continue")).toBe(true)
 		zn(wt, { "restack", "R0010", "--abort" })
 		-- the conflicting commit was only on layer 1; put that layer back on the restacked tip
 		git(wt, { "switch", "-q", "R0010/1/c0010" })

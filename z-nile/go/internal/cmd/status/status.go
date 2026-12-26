@@ -555,8 +555,14 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 					rwOriginHash = query.HashContract(parts)
 					hasHash = true
 				}
+				rwOriginDesignHash := ""
+				hasDesignHash := false
+				if dParts, derr := stateutil.TreeDesignReworkParts(ctx, e.RepoRoot, e.Environ, t, tDir, listed, readOrigin); derr == nil && dParts != nil {
+					rwOriginDesignHash = query.HashContract(dParts)
+					hasDesignHash = true
+				}
 				appText, _, _ := readOrigin(tDir + "/" + query.ApprovalFile)
-				eval := stateutil.EvalReworkState(parsed, tf["design"] == "ready", rwOriginHash, hasHash, "backlog", "", stateutil.LastApprovalWhen(appText))
+				eval := stateutil.EvalReworkState(parsed, tf["design"] == "ready", rwOriginHash, hasHash, rwOriginDesignHash, hasDesignHash, "backlog", "", stateutil.LastApprovalWhen(appText))
 				rwState = &eval
 			}
 

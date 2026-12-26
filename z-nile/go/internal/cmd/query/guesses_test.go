@@ -1,12 +1,15 @@
 package query_test
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"znile/internal/cmd/query"
+	"znile/internal/projects"
+	"znile/internal/store"
 )
 
 func TestParseGuessesRules(t *testing.T) {
@@ -96,6 +99,64 @@ func TestOrderMembersAndContractHashing(t *testing.T) {
 	if changed := query.ChangedParts(row, parts); !slices.Equal(changed, []string{"design"}) {
 		t.Fatalf("ChangedParts design = %v", changed)
 	}
+
+	// Design and Test plan edits preserve the 3-section contract hash while changing BuildDesignReworkContract;
+	// Problem, Solution, and Acceptance criteria edits change both.
+	baseDoc := "---\nrisk: normal\n---\n\n## Problem\nP\n\n## Solution\nS\n\n## Design\nD1\n\n## Acceptance criteria\nAC\n\n## Test plan\nTP1\n"
+	baseParts, err := query.BuildContract(baseDoc, "check \"AC1\" true\n", nil, "")
+	if err != nil {
+		t.Fatalf("BuildContract base: %v", err)
+	}
+	baseDesign, err := query.BuildDesignReworkContract(baseDoc, "check \"AC1\" true\n", nil, "")
+	if err != nil {
+		t.Fatalf("BuildDesignReworkContract base: %v", err)
+	}
+	baseH := query.HashContract(baseParts)
+	baseDH := query.HashContract(baseDesign)
+	if baseH == baseDH {
+		t.Fatalf("expected 3-section hash to differ from 5-section design-rework hash (%s)", baseH)
+	}
+	proseEdited := "---\nrisk: normal\n---\n\n## Problem\nP\n\n## Solution\nS\n\n## Design\nD2\n\n## Acceptance criteria\nAC\n\n## Test plan\nTP2\n"
+	p2, err := query.BuildContract(proseEdited, "check \"AC1\" true\n", nil, "")
+	if err != nil {
+		t.Fatalf("BuildContract proseEdited: %v", err)
+	}
+	d2, err := query.BuildDesignReworkContract(proseEdited, "check \"AC1\" true\n", nil, "")
+	if err != nil {
+		t.Fatalf("BuildDesignReworkContract proseEdited: %v", err)
+	}
+	if query.HashContract(p2) != baseH {
+		t.Fatalf("Design/Test plan edit changed BuildContract hash: got %s want %s", query.HashContract(p2), baseH)
+	}
+	if query.HashContract(d2) == baseDH {
+		t.Fatalf("Design/Test plan edit did not change BuildDesignReworkContract hash")
+	}
+	for name, edited := range map[string]string{
+		"Problem":             strings.Replace(baseDoc, "\nP\n", "\nP2\n", 1),
+		"Solution":            strings.Replace(baseDoc, "\nS\n", "\nS2\n", 1),
+		"Acceptance criteria": strings.Replace(baseDoc, "\nAC\n", "\nAC2\n", 1),
+	} {
+		ep, err := query.BuildContract(edited, "check \"AC1\" true\n", nil, "")
+		if err != nil {
+			t.Fatalf("BuildContract %s: %v", name, err)
+		}
+		ed, err := query.BuildDesignReworkContract(edited, "check \"AC1\" true\n", nil, "")
+		if err != nil {
+			t.Fatalf("BuildDesignReworkContract %s: %v", name, err)
+		}
+		if query.HashContract(ep) == baseH {
+			t.Fatalf("%s edit did not change BuildContract hash", name)
+		}
+		if query.HashContract(ed) == baseDH {
+			t.Fatalf("%s edit did not change BuildDesignReworkContract hash", name)
+		}
+	}
+	if !slices.Equal(query.ContractHeads(), []string{"Problem", "Solution", "Acceptance criteria"}) {
+		t.Fatalf("ContractHeads = %v", query.ContractHeads())
+	}
+	if !slices.Equal(query.DisplayHeads(), []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}) {
+		t.Fatalf("DisplayHeads = %v", query.DisplayHeads())
+	}
 }
 
 func TestGuessesCommand(t *testing.T) {
@@ -135,5 +196,88 @@ func TestGuessesCommand(t *testing.T) {
 	c, _, e, _ = execQueryQ(physDir, nil, "guesses", "--", "c0010")
 	if c != 1 || strings.TrimSpace(e) != "usage: guesses <issue-id|R-id> [--check] (unknown option --)" {
 		t.Fatalf("guesses -- = (%d, %q)", c, e)
+	}
+}
+
+func TestDesignReworkPartsOfAndCollectContracts(t *testing.T) {
+	t.Parallel()
+	doc := "---\nid: c0010\nrisk: normal\n---\n\n## Problem\nP\n\n## Solution\nS\n\n## Design\nD1\n\n## Acceptance criteria\nAC\n\n## Test plan\nTP1\n"
+	checkSh := "check \"AC1\" true\n"
+	spec := "--!strict\nreturn true\n"
+	files := map[string]string{
+		"c0010.md": doc,
+		"check.sh": checkSh,
+	}
+	promoted := map[string]string{
+		"ok.spec.luau":     spec,
+		"watch.txt":        "z-nile/go/internal/trackerfmt/contract.go\n",
+		"contract_test.go": "package foo_test\n",
+		"design":           "should-be-ignored-not-reserved-error",
+	}
+	got, err := query.DesignReworkPartsOf("c0010", files, promoted)
+	if err != nil {
+		t.Fatalf("DesignReworkPartsOf: %v", err)
+	}
+	if _, ok := got["watch.txt"]; ok {
+		t.Fatalf("DesignReworkPartsOf hashed promoted watch.txt: %v", got)
+	}
+	if _, ok := got["contract_test.go"]; ok {
+		t.Fatalf("DesignReworkPartsOf hashed promoted *_test.go: %v", got)
+	}
+	if _, ok := got["ok.spec.luau"]; !ok {
+		t.Fatalf("DesignReworkPartsOf missed promoted ok.spec.luau: %v", got)
+	}
+	want, err := query.BuildDesignReworkContract(doc, checkSh, map[string]string{"ok.spec.luau": spec}, "")
+	if err != nil {
+		t.Fatalf("BuildDesignReworkContract: %v", err)
+	}
+	if query.HashContract(got) != query.HashContract(want) {
+		t.Fatalf("DesignReworkPartsOf hash mismatch: got %s want %s", query.HashContract(got), query.HashContract(want))
+	}
+
+	badGuesses := map[string]string{
+		"c0010.md":   doc,
+		"guesses.md": "bad header\n",
+	}
+	if _, err := query.DesignReworkPartsOf("c0010", badGuesses, nil); err == nil {
+		t.Fatalf("DesignReworkPartsOf accepted invalid guesses.md")
+	}
+
+	dir := t.TempDir()
+	physDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFileQ(t, filepath.Join(physDir, "z-nile", "projects.toml"),
+		"retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	itemDir := ".trackers/z-nile/issues/c0010"
+	writeFileQ(t, filepath.Join(physDir, filepath.FromSlash(itemDir), "c0010.md"), doc)
+	writeFileQ(t, filepath.Join(physDir, filepath.FromSlash(itemDir), "check.sh"), checkSh)
+	writeFileQ(t, filepath.Join(physDir, "z-nile", "tests", "acceptance", "c0010", "ok.spec.luau"), spec)
+	writeFileQ(t, filepath.Join(physDir, "z-nile", "tests", "acceptance", "c0010", "watch.txt"), "ignored\n")
+	reg, err := projects.Load(physDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := store.Item{ID: "c0010", Kind: store.KindIssue, State: store.StateBacklog, Root: ".trackers/z-nile", Dir: itemDir, Doc: itemDir + "/c0010.md"}
+	p3, p5, paths, err := query.CollectContracts(physDir, reg, item)
+	if err != nil {
+		t.Fatalf("CollectContracts: %v", err)
+	}
+	if query.HashContract(p5) != query.HashContract(want) {
+		t.Fatalf("CollectContracts 5-section mismatch: got %s want %s", query.HashContract(p5), query.HashContract(want))
+	}
+	if query.HashContract(p3) == query.HashContract(p5) {
+		t.Fatalf("CollectContracts expected 3-section and 5-section hashes to differ")
+	}
+	if !slices.Contains(paths, itemDir+"/check.sh") {
+		t.Fatalf("CollectContracts missing check.sh path: %v", paths)
+	}
+	// Fail closed on invalid guesses.md.
+	if err := os.WriteFile(filepath.Join(physDir, filepath.FromSlash(itemDir), "guesses.md"), []byte("bad\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := query.CollectContracts(physDir, reg, item); err == nil {
+		t.Fatalf("CollectContracts accepted invalid guesses.md")
 	}
 }

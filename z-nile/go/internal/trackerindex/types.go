@@ -140,6 +140,7 @@ type IndexedItem struct {
 	StatusStamp         string
 	CloseReason         string
 	ApprovalHash        string
+	DesignReworkHash    string
 	ApprovalContractErr string
 	ApprovalWhy         string
 	ApprovalState       string // "none", "holds", "changed", "bad"

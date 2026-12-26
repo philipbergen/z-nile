@@ -176,7 +176,7 @@ func (r *reader) standingOfMode(tracker *store.Tracker, item store.Item, lands, 
 		s.fact.Changed = merged
 	}
 	if len(entries) > 0 {
-		st := stateutil.EvalReworkState(entries, c.Ready, c.Hash, c.HasHash, layerState, patch, c.ApprovalWhen)
+		st := stateutil.EvalReworkState(entries, c.Ready, c.Hash, c.HasHash, c.DesignHash, c.HasDesignHash, layerState, patch, c.ApprovalWhen)
 		s.fact.ReworkOpen = st.Open
 		if st.HasSince {
 			s.fact.ReworkSince = &st.Since

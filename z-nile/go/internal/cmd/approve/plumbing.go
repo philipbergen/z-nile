@@ -257,7 +257,11 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 			if lerr != nil {
 				return lerr
 			}
-			st := stateutil.EvalReworkState(entries, cli.LenientFront(doc)["design"] == "ready", hash, true, layerState, patch, lastWhen)
+			designHash, hasDesignHash := "", false
+			if dParts, derr := query.BuildDesignReworkContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile]); derr == nil {
+				designHash, hasDesignHash = query.HashContract(dParts), true
+			}
+			st := stateutil.EvalReworkState(entries, cli.LenientFront(doc)["design"] == "ready", hash, true, designHash, hasDesignHash, layerState, patch, lastWhen)
 			if err := w.refuseOpenRework(st, ": finish the rework before approving"); err != nil {
 				return err
 			}
@@ -491,7 +495,7 @@ func (c *command) approveMainPlumbing(id string, r *reader, main *Copy) error {
 	latestRework := ""
 	if len(entries) > 0 {
 		latestRework = entries[len(entries)-1].When
-		st := stateutil.EvalReworkState(entries, main.Ready, main.Hash, main.HasHash, "backlog", "", lastWhen)
+		st := stateutil.EvalReworkState(entries, main.Ready, main.Hash, main.HasHash, main.DesignHash, main.HasDesignHash, "backlog", "", lastWhen)
 		if err := w.refuseOpenRework(st, ": finish the rework before approving"); err != nil {
 			return err
 		}
@@ -560,7 +564,7 @@ func (c *command) keepPending(w *work, approvalText, record string, why error) e
 // the ref once it counts.
 func (c *command) publishPending(id string, r *reader) error {
 	ref := pendingRef(id)
-	f, _, _, err := r.originFiles(id)
+	f, files, promoted, err := r.originFiles(id)
 	if err != nil {
 		return stateutil.CLIFailf("%s: %s", id, err)
 	}
@@ -592,7 +596,11 @@ func (c *command) publishPending(id string, r *reader) error {
 		return err
 	}
 	if len(entries) > 0 {
-		st := stateutil.EvalReworkState(entries, true, newest.Hash, true, "backlog", "", newest.When)
+		designHash, hasDesignHash := "", false
+		if dParts, derr := query.DesignReworkPartsOf(id, files, promoted); derr == nil {
+			designHash, hasDesignHash = query.HashContract(dParts), true
+		}
+		st := stateutil.EvalReworkState(entries, true, newest.Hash, true, designHash, hasDesignHash, "backlog", "", newest.When)
 		if st.Open {
 			return stateutil.CLIFailf("%s: rework W%d (%s) is still open", id, st.OpenEntry.N, st.OpenEntry.Stage)
 		}
