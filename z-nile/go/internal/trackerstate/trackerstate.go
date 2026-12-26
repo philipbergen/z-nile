@@ -39,7 +39,7 @@ const Tombstone = publish.Tombstone
 
 var (
 	// git's settings and the ones that grant authority, a gate or a limit: never tracker state, in any case
-	configNames = map[string]bool{".gitattributes": true, ".gitmodules": true, ".models.toml": true, ".luaurc": true, ".config.luau": true}
+	configNames = map[string]bool{".gitattributes": true, ".gitmodules": true, ".models.toml": true, ".luaurc": true, ".config.luau": true, "approval-rules.toml": true}
 	regular     = map[string]bool{"100644": true, "100755": true}
 
 	rawLine  = regexp.MustCompile(`^:([0-9]+) ([0-9]+) ([0-9a-f]+) ([0-9a-f]+) ([A-Z])[0-9]*\t(.+)$`)

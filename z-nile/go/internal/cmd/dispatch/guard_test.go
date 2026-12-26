@@ -917,3 +917,36 @@ func TestPrewarmTestPoolGuards(t *testing.T) {
 		t.Fatalf("fake znlive args = %q, want %q", strings.TrimSpace(string(got)), "pool-status --autostart")
 	}
 }
+
+func TestVetMainAcceptsApprovalRulesCommit(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	d := r.dispatcher()
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("initial vetMainResult = (%+v, %v)", res, err)
+	}
+	validTOML := "version = 1\n\n[[rule]]\nid = \"chore-easy\"\nstatus = \"approved\"\ntype = [\"chore\"]\nrisk = [\"easy\"]\napproved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"\n"
+	root := filepath.Dir(strings.TrimSuffix(items, "/"))
+	rulesPath := filepath.Join(r.other, root, "approval-rules.toml")
+	r.write(rulesPath, validTOML)
+	if err := os.Chmod(rulesPath, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.git(r.other, "add", root+"/approval-rules.toml")
+	r.git(r.other, "commit", "-qm", "tracker: approve-rule chore-easy approve")
+	r.git(r.other, "push", "-q", "origin", "main")
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+		t.Fatalf("valid approval-rules commit paused main: (%+v, %v)", res, err)
+	}
+
+	r.write(rulesPath, "version = 9\n")
+	if err := os.Chmod(rulesPath, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.git(r.other, "add", root+"/approval-rules.toml")
+	r.git(r.other, "commit", "-qm", "tracker: approve-rule chore-easy approve")
+	r.git(r.other, "push", "-q", "origin", "main")
+	if res, err := d.vetMainResult(); err != nil || res.Kind != vetPausedMain {
+		t.Fatalf("invalid approval-rules commit should pause main, got (%+v, %v)", res, err)
+	}
+}

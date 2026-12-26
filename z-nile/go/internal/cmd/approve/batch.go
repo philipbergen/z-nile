@@ -349,7 +349,7 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 	// publishable backlog approvals into mainItems and push remaining branches once per branch.
 	for _, wtDir := range wtOrder {
 		group := wtGroups[wtDir]
-		there := &command{ctx: c.ctx, env: c.within(wtDir, "ZN_APPROVE_IN", wtDir), opts: c.opts}
+		there := &command{ctx: c.ctx, env: c.within(wtDir, "ZN_APPROVE_IN", wtDir), opts: c.opts, wantHashes: c.wantHashes}
 		if wtDir == top {
 			there = c
 		}
@@ -508,6 +508,13 @@ type wtPendingWrite struct {
 
 // recordWorktreeBatch validates each ticket in ids, writes all valid approval.md/provenance.md files,
 // and commits them in a single commit using formatApproveMessage.
+func (c *command) checkWantHash(id, hash string) error {
+	if want, ok := c.wantHashes[id]; ok && want != "" && hash != want {
+		return stateutil.CLIFailf("%s: contract changed during confirmation (was %.12s, now %.12s): re-run zn approve", id, want, hash)
+	}
+	return nil
+}
+
 func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who string, errs map[string]error) []string {
 	var writes []wtPendingWrite
 	for _, id := range ids {
@@ -529,6 +536,10 @@ func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who 
 		parts, paths, err := query.CollectContract(w.env.RepoRoot, w.tracker.Registry, w.item)
 		if err != nil {
 			errs[id] = stateutil.CLIFailf("%s: %s", w.id, err)
+			continue
+		}
+		if err := c.checkWantHash(w.id, query.HashContract(parts)); err != nil {
+			errs[id] = err
 			continue
 		}
 		line, err := w.dirty(paths...)
@@ -833,6 +844,9 @@ func (c *command) prepareMainItem(id string, r *reader, main *Copy, who string) 
 	if err != nil {
 		return nil, stateutil.CLIFailf("%s: %s", id, err)
 	}
+	if err := c.checkWantHash(id, query.HashContract(parts)); err != nil {
+		return nil, err
+	}
 	var rows []query.ApprovalRow
 	replaces := false
 	if was, ok := files[query.ApprovalFile]; ok {
@@ -900,6 +914,9 @@ func (c *command) preparePendingItem(id string, r *reader) (*mainBatchItem, erro
 		return nil, stateutil.CLIFailf("%s: %s in %s does not parse", id, w.path, ref)
 	}
 	newest := rows[len(rows)-1]
+	if err := c.checkWantHash(id, newest.Hash); err != nil {
+		return nil, err
+	}
 	var matched *stateutil.ProvenanceRow
 	if prov, ok, _ := r.text(ref, w.rec); ok {
 		if list, err := stateutil.ParseProvenance(prov); err == nil {
@@ -1161,6 +1178,10 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 				continue
 			}
 			hash := query.HashContract(parts)
+			if err := c.checkWantHash(id, hash); err != nil {
+				errs[id] = err
+				continue
+			}
 			if attempt == 1 {
 				initialHashes[id] = hash
 				initialBaseSHA = baseSHA
@@ -1428,6 +1449,10 @@ func (c *command) classifyWorktreePublish(ids []string, top string, tr *store.Tr
 			continue
 		}
 		newest := rows[len(rows)-1]
+		if err := c.checkWantHash(id, newest.Hash); err != nil {
+			errs[id] = err
+			continue
+		}
 		onMain, _, merr := r.text(originMain, w.path)
 		if merr != nil {
 			errs[id] = merr

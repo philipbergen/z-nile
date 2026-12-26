@@ -1,0 +1,27 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 00:36	affected	0	0	test			359.330	49.950		359.330	tokens,ai
+2026-12-26 00:37	f0639: risk-tiered approval digest and history-only rule lifecycle	2505	31	build							tokens,wall,cpu,ai
+2026-12-26 00:43	static	0	0	test			194.751	14.411		194.751	tokens,ai
+2026-12-26 00:51	static	0	0	test			485.541	18.441		485.541	tokens,ai
+2026-12-26 00:54	static	0	0	test			155.139	12.245		155.139	tokens,ai
+2026-12-26 00:54	1 spec	0	0	test			14.829	5.382		14.829	tokens,ai
+2026-12-26 00:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:02	affected	0	0	test			110.170	12.491		110.170	tokens,ai
+2026-12-26 01:07	review-001	0	0	code-review	376783	gemini-4-neon-high	547.582	328.484	547.582		
+2026-12-26 01:08	f0639: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 01:12	f0639: fix review-001 F1-F6	616	110	code-review							tokens,wall,cpu,ai
+2026-12-26 01:19	static	0	0	test			276.490	25.720		276.490	tokens,ai
+2026-12-26 01:19	1 spec	0	0	test			17.682	5.021		17.682	tokens,ai
+2026-12-26 01:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:20	f0639: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 01:23	R0491: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 01:24	R0491: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 01:37	affected	0	0	test			381.368	23.098		381.368	tokens,ai
+2026-12-26 01:38	R0491: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 01:47	R0491: fix final-review-001 F1-F4	269	66	code-review							tokens,wall,cpu,ai
+2026-12-26 01:58	static	0	0	test			496.053	23.523		496.053	tokens,ai
+2026-12-26 02:07	static	0	0	test			476.721	15.809		476.721	tokens,ai
+2026-12-26 02:07	1 spec	0	0	test			16.134	5.105		16.134	tokens,ai
+2026-12-26 02:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 02:09	R0491: final-refute-001, harvest, and trace-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 02:13	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

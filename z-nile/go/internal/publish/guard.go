@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/approvalrules"
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/questions"
@@ -64,6 +65,8 @@ type GuardOptions struct {
 	ValidateDocEdit func(path, id, existing, content string) (handled bool, err error)
 	// ValidatePlan validates a write to <root>/plans/<tributary>.toml (fails closed when nil).
 	ValidatePlan func(path, root, tributary, existing string, hasExisting bool, content string) error
+	// ValidateApprovalRules validates a write to <root>/approval-rules.toml (fails closed when nil).
+	ValidateApprovalRules func(path, root, existing string, hasExisting bool, content string) error
 }
 
 var (
@@ -150,6 +153,15 @@ func containsStr(slice []string, target string) bool {
 	return false
 }
 
+func approvalRulesRoot(p string, roots []string) (string, bool) {
+	for _, root := range roots {
+		if p == root+"/"+approvalrules.FileName {
+			return root, true
+		}
+	}
+	return "", false
+}
+
 // Allowed reports whether p is an allowed tracker publish path under roots or the live counter.
 func Allowed(p string, roots []string, counter string) bool {
 	if counter == "" {
@@ -165,6 +177,9 @@ func Allowed(p string, roots []string, counter string) bool {
 		return false
 	}
 	if _, _, ok := tributaryplan.ParsePlanPath(p, roots); ok {
+		return true
+	}
+	if _, ok := approvalRulesRoot(p, roots); ok {
 		return true
 	}
 	id, rel, root, ok := ItemPath(p)
@@ -738,6 +753,18 @@ func ValidateChanges(
 				return fmt.Errorf("%s: plan write refused without a configured ValidatePlan guard", c.Path)
 			}
 			if err := opts.ValidatePlan(c.Path, planRoot, planTrib, existing, hasExisting, c.Content); err != nil {
+				return fmt.Errorf("%s: %w", c.Path, err)
+			}
+			continue
+		}
+		if rulesRoot, isRules := approvalRulesRoot(c.Path, roots); isRules {
+			if c.Mode != "" && c.Mode != "100644" {
+				return fmt.Errorf("%s: approval-rules.toml must have mode 100644, got %q", c.Path, c.Mode)
+			}
+			if opts.ValidateApprovalRules == nil {
+				return fmt.Errorf("%s: approval-rules.toml write refused without a configured ValidateApprovalRules guard", c.Path)
+			}
+			if err := opts.ValidateApprovalRules(c.Path, rulesRoot, existing, hasExisting, c.Content); err != nil {
 				return fmt.Errorf("%s: %w", c.Path, err)
 			}
 			continue

@@ -114,6 +114,10 @@ const usage = `usage: zn <command> ...
                                                 ticket, or the folder's project): writes a run, starts the CLI on it, then --apply
   approve --ruling <run> <issue-id> approve|change ...   a session writes one ruling; it records nothing
   approve --apply <run>                         the person's y/N for each ruling in a terminal; only this records
+  approve --digest <run>                        apply only the low-risk digest ruling of a run (human terminal only)
+  approve --rules [--project <name>]            list origin/main approval rules and history-only proposals (read-only)
+  approve --rule-approve|--rule-reject|--rule-revoke <rule-id> [--project <name>]
+                                                approve, reject, or revoke a low-risk rule on origin/main (human terminal only)
   rework <issue-id> --stage idea|design|code [--guess G<n>|none] --note "<owner>" [--lesson "<rule>" --ask "<question?>"] [--into <skill>/<slug>] | --lessons
                                                 send an issue back to idea, design or code (human terminal only)
   guess <issue-id> --step design|raft|build --open <text> --chose <text> --why <text>

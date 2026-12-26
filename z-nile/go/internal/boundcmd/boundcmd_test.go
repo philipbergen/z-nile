@@ -242,3 +242,32 @@ func TestBareZnGuardsMatchDotSlash(t *testing.T) {
 		}
 	}
 }
+
+func TestApproveRuleAndDigestGuards(t *testing.T) {
+	t.Parallel()
+	ctx := &Context{ZN: "./zn", Checkout: "/repo", Cwd: "/repo"}
+	for _, allowed := range []string{
+		`./zn approve --rules`,
+		`./zn approve --rules --project z-nile`,
+	} {
+		if got := Check(allowed, ctx); !got.OK {
+			t.Errorf("expected %q allowed, got %+v", allowed, got)
+		}
+	}
+	for _, refused := range []string{
+		`./zn approve --rule-approve chore-easy`,
+		`./zn approve --rule-reject chore-easy`,
+		`./zn approve --rule-revoke chore-easy`,
+		`./zn approve --digest 20261224T120000Z-abcd`,
+		`./zn approve --rules --rule-approve chore-easy`,
+		`./zn approve --check --digest 20261224T120000Z-abcd`,
+		`./zn approve --rule-approve --help`,
+		`./zn approve --rule-reject --rules`,
+		`./zn approve --rule-revoke --check`,
+		`./zn approve --digest --help`,
+	} {
+		if got := Check(refused, ctx); got.OK {
+			t.Errorf("expected %q refused, got OK", refused)
+		}
+	}
+}
