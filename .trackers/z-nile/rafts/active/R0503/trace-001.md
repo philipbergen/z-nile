@@ -1,6 +1,6 @@
 # Trace: R0503
 
-Commit: 1f1a0ddb17fef50b7acdb24c53189fcbd026a348
+Commit: eca55ce0d1d78eb11a4b72b78d5fc30d2fc18564
 
 ## Claims
 
@@ -40,8 +40,10 @@ Commit: 1f1a0ddb17fef50b7acdb24c53189fcbd026a348
 | z-nile/go/internal/cmd/dispatch/step.go | c0433:AC4, c0433:AC6 |
 | z-nile/go/internal/cmd/dispatch/workprofile_finish_test.go | c0433:AC4 |
 | z-nile/go/internal/cmd/done/done.go | c0433:AC4 |
-| z-nile/go/internal/cmd/finish/finish.go | c0433:AC4 |
-| z-nile/go/internal/cmd/finish/workprofile_cache_test.go | c0433:AC4 |
+| z-nile/go/internal/cmd/done/workprofile_done_test.go | c0433:AC4 |
+| z-nile/go/internal/cmd/finish/finish.go | c0433:AC4, c0433:AC5 |
+| z-nile/go/internal/cmd/finish/workprofile_cache_test.go | c0433:AC4, c0433:AC5 |
+| z-nile/go/internal/cmd/guardutil/layergit.go | c0433:AC4 |
 | z-nile/go/internal/cmd/idea/cmd.go | c0433:AC4, c0433:AC5, c0433:AC6 |
 | z-nile/go/internal/cmd/land/land.go | c0433:AC4 |
 | z-nile/go/internal/cmd/land/staged.go | c0433:AC4 |
