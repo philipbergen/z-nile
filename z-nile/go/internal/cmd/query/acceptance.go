@@ -31,22 +31,30 @@ func gitReaderFor(ctx context.Context, repoRoot string, env []string) *gitx.Read
 	return gitx.PoolReader(opts)
 }
 
-func readTextAt(ctx context.Context, repoRoot string, env []string, tipRef, relPath string) (string, bool, error) {
+func readBytesAt(ctx context.Context, repoRoot string, env []string, tipRef, relPath string) ([]byte, bool, error) {
 	if tipRef == "" {
 		raw, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(relPath)))
 		if err != nil {
 			if os.IsNotExist(err) {
-				return "", false, nil
+				return nil, false, nil
 			}
-			return "", false, err
+			return nil, false, err
 		}
-		return string(raw), true, nil
+		return raw, true, nil
 	}
 	obj, ok, err := gitReaderFor(ctx, repoRoot, env).Read(tipRef + ":" + relPath)
 	if err != nil || !ok {
+		return nil, false, err
+	}
+	return obj.Data, true, nil
+}
+
+func readTextAt(ctx context.Context, repoRoot string, env []string, tipRef, relPath string) (string, bool, error) {
+	raw, ok, err := readBytesAt(ctx, repoRoot, env, tipRef, relPath)
+	if err != nil || !ok {
 		return "", false, err
 	}
-	return string(obj.Data), true, nil
+	return string(raw), true, nil
 }
 
 func listNamesAt(ctx context.Context, repoRoot string, env []string, tipRef, relDir string) ([]string, error) {
@@ -167,6 +175,8 @@ func AcceptanceDiff(ctx context.Context, repoRoot string, env []string, roots []
 		ch := trackerfmt.AcceptanceChange{
 			IssueID: item.ID,
 			RelPath: item.Rel,
+			Path:    e.Path,
+			InDone:  strings.HasSuffix(item.Dir, "/issues/done/"+item.ID),
 			Status:  e.Status,
 			OldMode: e.OldMode,
 			NewMode: e.NewMode,
@@ -206,6 +216,8 @@ func AcceptanceDiff(ctx context.Context, repoRoot string, env []string, roots []
 			result = append(result, trackerfmt.AcceptanceChange{
 				IssueID: k.issueID,
 				RelPath: k.relPath,
+				Path:    a.Path,
+				InDone:  false,
 				Status:  "M",
 				OldMode: d.OldMode,
 				NewMode: a.NewMode,
@@ -301,35 +313,37 @@ func inferRoot(dir string, roots []string) string {
 	return ""
 }
 
-func collectOverridesFor(ctx context.Context, repoRoot string, env []string, baseRef, tipRef string, issue store.Item) (baseOv, tipOv trackerfmt.Overrides, ok bool, err error) {
+func collectOverridesFor(ctx context.Context, repoRoot string, env []string, baseRef, tipRef string, issue store.Item) (baseOv, tipOv trackerfmt.Overrides, baseType, tipType string, ok bool, err error) {
 	if issue.Doc == "" {
-		return trackerfmt.Overrides{}, trackerfmt.Overrides{}, false, nil
+		return trackerfmt.Overrides{}, trackerfmt.Overrides{}, "", "", false, nil
 	}
 	baseBody, hasBase, errB := readTextAt(ctx, repoRoot, env, baseRef, issue.Doc)
 	if errB != nil {
-		return trackerfmt.Overrides{}, trackerfmt.Overrides{}, false, fmt.Errorf("read %s:%s for Overrides: %w", baseRef, issue.Doc, errB)
+		return trackerfmt.Overrides{}, trackerfmt.Overrides{}, "", "", false, fmt.Errorf("read %s:%s for Overrides: %w", baseRef, issue.Doc, errB)
 	}
 	if !hasBase && issue.State == store.StateActive && issue.ID != "" && issue.Root != "" {
 		backlogDoc := store.DirFor(store.KindIssue, store.StateBacklog, issue.ID, issue.Root) + "/" + issue.ID + ".md"
 		baseBody, hasBase, errB = readTextAt(ctx, repoRoot, env, baseRef, backlogDoc)
 		if errB != nil {
-			return trackerfmt.Overrides{}, trackerfmt.Overrides{}, false, fmt.Errorf("read %s:%s for Overrides: %w", baseRef, backlogDoc, errB)
+			return trackerfmt.Overrides{}, trackerfmt.Overrides{}, "", "", false, fmt.Errorf("read %s:%s for Overrides: %w", baseRef, backlogDoc, errB)
 		}
 	}
 	tipBody, hasTip, errT := readTextAt(ctx, repoRoot, env, tipRef, issue.Doc)
 	if errT != nil {
-		return trackerfmt.Overrides{}, trackerfmt.Overrides{}, false, fmt.Errorf("read %s:%s for Overrides: %w", tipRef, issue.Doc, errT)
+		return trackerfmt.Overrides{}, trackerfmt.Overrides{}, "", "", false, fmt.Errorf("read %s:%s for Overrides: %w", tipRef, issue.Doc, errT)
 	}
 	if !hasBase && !hasTip {
-		return trackerfmt.Overrides{}, trackerfmt.Overrides{}, false, nil
+		return trackerfmt.Overrides{}, trackerfmt.Overrides{}, "", "", false, nil
 	}
 	if hasBase {
 		baseOv = trackerfmt.OverridesOf(baseBody)
+		baseType = strings.TrimSpace(cli.LenientFront(baseBody)["type"])
 	}
 	if hasTip {
 		tipOv = trackerfmt.OverridesOf(tipBody)
+		tipType = strings.TrimSpace(cli.LenientFront(tipBody)["type"])
 	}
-	return baseOv, tipOv, true, nil
+	return baseOv, tipOv, baseType, tipType, true, nil
 }
 
 func resolveMinRound(ctx context.Context, repoRoot string, env []string, raftDir, raftID, root string, state store.State, minRound int) int {
@@ -414,7 +428,10 @@ func CheckRaftAcceptance(ctx context.Context, repoRoot string, env []string, tra
 	guessErrByIssue := make(map[string]string)
 	baseOverrides := make(map[string]trackerfmt.Overrides)
 	tipOverrides := make(map[string]trackerfmt.Overrides)
+	baseTargetTypes := make(map[string]string)
+	tipTargetTypes := make(map[string]string)
 	postApprovalEdits := make(map[string][]string)
+	loadedOverrides := make(map[string]bool)
 
 	for issueID, issueChanges := range changesByIssue {
 		it, ok := byID[issueID]
@@ -430,16 +447,111 @@ func CheckRaftAcceptance(ctx context.Context, repoRoot string, env []string, tra
 		} else {
 			guessesByIssue[issueID] = gs
 		}
-		if baseOv, tipOv, okOv, ovErr := collectOverridesFor(ctx, repoRoot, env, baseRef, tipRef, it); ovErr != nil {
+		loadedOverrides[issueID] = true
+		if baseOv, tipOv, baseType, tipType, okOv, ovErr := collectOverridesFor(ctx, repoRoot, env, baseRef, tipRef, it); ovErr != nil {
 			return trackerfmt.AcceptanceGateResult{}, "", ovErr
 		} else if okOv {
 			baseOverrides[issueID] = baseOv
 			tipOverrides[issueID] = tipOv
+			baseTargetTypes[issueID] = baseType
+			tipTargetTypes[issueID] = tipType
 		}
 		if edits, perr := PostApprovalAcceptanceEdits(ctx, repoRoot, env, it.Dir, baseRef, tipRef, issueChanges); perr != nil {
 			return trackerfmt.AcceptanceGateResult{}, "", perr
 		} else if len(edits) > 0 {
 			postApprovalEdits[issueID] = edits
+		}
+	}
+
+	var doneCheckInputs map[string]trackerfmt.DoneCheckDigestInput
+	hasDoneCheckEdit := false
+	for _, ch := range changes {
+		if ch.RelPath == "check.sh" && ch.InDone {
+			hasDoneCheckEdit = true
+			break
+		}
+	}
+	if hasDoneCheckEdit {
+		for _, it := range bindIssues {
+			if loadedOverrides[it.ID] {
+				continue
+			}
+			if it.Root == "" && it.Dir != "" {
+				it.Root = inferRoot(it.Dir, tracker.Registry.Roots())
+			}
+			loadedOverrides[it.ID] = true
+			if baseOv, tipOv, baseType, tipType, okOv, ovErr := collectOverridesFor(ctx, repoRoot, env, baseRef, tipRef, it); ovErr != nil {
+				return trackerfmt.AcceptanceGateResult{}, "", ovErr
+			} else if okOv {
+				baseOverrides[it.ID] = baseOv
+				tipOverrides[it.ID] = tipOv
+				baseTargetTypes[it.ID] = baseType
+				tipTargetTypes[it.ID] = tipType
+			}
+		}
+		changedFiles := make(map[string]bool)
+		if baseRef != "" {
+			out, errOut, code, gerr := cli.GitRun(ctx, repoRoot, env, "-c", "core.quotePath=false", "diff-tree", "-r", "--name-only", "--no-renames", baseRef, tipRef, "--")
+			if gerr != nil || code != 0 {
+				return trackerfmt.AcceptanceGateResult{}, "", fmt.Errorf("git diff-tree --name-only %s %s: code=%d %s", baseRef, tipRef, code, strings.TrimSpace(errOut))
+			}
+			for _, line := range strings.Split(out, "\n") {
+				if line != "" {
+					changedFiles[line] = true
+				}
+			}
+		}
+		doneCheckInputs = make(map[string]trackerfmt.DoneCheckDigestInput)
+		for _, ch := range changes {
+			if ch.RelPath != "check.sh" || !ch.InDone || ch.Status != "M" || !isRegularGitMode(ch.OldMode) || !isRegularGitMode(ch.NewMode) {
+				continue
+			}
+			home := tracker.Registry.HomeOf(ch.Path)
+			baseText, hasBase, errB := readTextAt(ctx, repoRoot, env, baseRef, ch.Path)
+			if errB != nil {
+				return trackerfmt.AcceptanceGateResult{}, "", fmt.Errorf("read %s:%s for digest check: %w", baseRef, ch.Path, errB)
+			}
+			tipText, hasTip, errT := readTextAt(ctx, repoRoot, env, tipRef, ch.Path)
+			if errT != nil {
+				return trackerfmt.AcceptanceGateResult{}, "", fmt.Errorf("read %s:%s for digest check: %w", tipRef, ch.Path, errT)
+			}
+			tipFileBytes := make(map[string][]byte)
+			tipFileExists := make(map[string]bool)
+			if hasBase && hasTip {
+				if edits, diffErr := trackerfmt.DiffDoneCheckDigests(baseText, tipText); diffErr == "" {
+					for _, edit := range edits {
+						targets, resErr := trackerfmt.ResolveDigestTargets(baseText, ch.IssueID, home, edit.Var)
+						if resErr != "" {
+							continue
+						}
+						for _, p := range targets {
+							if _, seen := tipFileExists[p]; seen {
+								continue
+							}
+							raw, exists, rerr := readBytesAt(ctx, repoRoot, env, tipRef, p)
+							if rerr != nil {
+								return trackerfmt.AcceptanceGateResult{}, "", fmt.Errorf("read %s:%s for digest check: %w", tipRef, p, rerr)
+							}
+							tipFileExists[p] = exists
+							if exists {
+								tipFileBytes[p] = raw
+							}
+						}
+					}
+				}
+			}
+			doneCheckInputs[ch.Path] = trackerfmt.DoneCheckDigestInput{
+				IssueID:       ch.IssueID,
+				Path:          ch.Path,
+				Home:          home,
+				BaseText:      baseText,
+				TipText:       tipText,
+				HasBase:       hasBase,
+				HasTip:        hasTip,
+				ChangedFiles:  changedFiles,
+				TipFileBytes:  tipFileBytes,
+				TipFileExists: tipFileExists,
+			}
 		}
 	}
 
@@ -453,6 +565,9 @@ func CheckRaftAcceptance(ctx context.Context, repoRoot string, env []string, tra
 		ReviewName:        reviewName,
 		BaseOverrides:     baseOverrides,
 		TipOverrides:      tipOverrides,
+		BaseTargetTypes:   baseTargetTypes,
+		TipTargetTypes:    tipTargetTypes,
+		DoneCheckInputs:   doneCheckInputs,
 		PostApprovalEdits: postApprovalEdits,
 	})
 	return res, reviewName, nil
@@ -530,7 +645,7 @@ func CollectAcceptanceSummary(ctx context.Context, repoRoot string, env []string
 		} else {
 			guessesByIssue[issue.ID] = gs
 		}
-		if baseOv, tipOv, okOv, ovErr := collectOverridesFor(ctx, repoRoot, env, baseRef, effTip, issue); ovErr != nil {
+		if baseOv, tipOv, _, _, okOv, ovErr := collectOverridesFor(ctx, repoRoot, env, baseRef, effTip, issue); ovErr != nil {
 			return trackerfmt.AcceptanceGateResult{}, "", ovErr
 		} else if okOv {
 			baseOverrides[issue.ID] = baseOv

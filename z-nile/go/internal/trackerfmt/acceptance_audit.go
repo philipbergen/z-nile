@@ -12,6 +12,8 @@ import (
 type AcceptanceChange struct {
 	IssueID string
 	RelPath string
+	Path    string
+	InDone  bool
 	Status  string
 	OldMode string
 	NewMode string
@@ -47,6 +49,9 @@ type AcceptanceGateInput struct {
 	ReviewName        string
 	BaseOverrides     map[string]Overrides
 	TipOverrides      map[string]Overrides
+	BaseTargetTypes   map[string]string
+	TipTargetTypes    map[string]string
+	DoneCheckInputs   map[string]DoneCheckDigestInput
 	PostApprovalEdits map[string][]string
 }
 
@@ -277,7 +282,85 @@ func CheckAcceptanceAdaptations(in AcceptanceGateInput) AcceptanceGateResult {
 			continue
 		}
 		if ch.RelPath == "check.sh" {
-			res.Problems = append(res.Problems, fmt.Sprintf("%s: check.sh may not be edited during execution", ch.IssueID))
+			if !ch.InDone {
+				res.Problems = append(res.Problems, fmt.Sprintf("%s: check.sh may not be edited during execution", ch.IssueID))
+				continue
+			}
+			if targetSet[ch.IssueID] {
+				res.Problems = append(res.Problems, fmt.Sprintf("%s: check.sh may not be edited during execution (done check.sh belongs to a landing target)", ch.IssueID))
+				continue
+			}
+			if ch.Status == "T" {
+				res.Problems = append(res.Problems, fmt.Sprintf("%s: %s has non-regular file mode (%s -> %s); only 100644/100755 files may be adapted", ch.IssueID, ch.RelPath, ch.OldMode, ch.NewMode))
+				continue
+			}
+			if ch.Status != "M" {
+				switch ch.Status {
+				case "A":
+					res.Problems = append(res.Problems, fmt.Sprintf("%s: adding %s is refused (only existing regular done check.sh files may have digests updated)", ch.IssueID, ch.RelPath))
+				case "D":
+					res.Problems = append(res.Problems, fmt.Sprintf("%s: deleting %s is refused (only existing regular done check.sh files may have digests updated)", ch.IssueID, ch.RelPath))
+				default:
+					res.Problems = append(res.Problems, fmt.Sprintf("%s: %s has disallowed change status %q (only modification M is allowed)", ch.IssueID, ch.RelPath, ch.Status))
+				}
+				continue
+			}
+			if !isRegularMode(ch.OldMode) || !isRegularMode(ch.NewMode) {
+				res.Problems = append(res.Problems, fmt.Sprintf("%s: %s has non-regular file mode (%s -> %s); only 100644/100755 files may be adapted", ch.IssueID, ch.RelPath, ch.OldMode, ch.NewMode))
+				continue
+			}
+			var declaringIDs []string
+			var declaringOvs []Overrides
+			refusedDecl := false
+			for _, tid := range in.TargetIDs {
+				baseOv, hasBase := in.BaseOverrides[tid]
+				tipOv, hasTip := in.TipOverrides[tid]
+				if !baseOv.HasPathToken(ch.Path) && !tipOv.HasPathToken(ch.Path) {
+					continue
+				}
+				if !hasBase || !hasTip || !OverridesEqual(baseOv, tipOv) {
+					res.Problems = append(res.Problems, fmt.Sprintf("%s: Overrides: in Regression guard changed alongside %s (refused)", tid, ch.Path))
+					refusedDecl = true
+					continue
+				}
+				baseType := in.BaseTargetTypes[tid]
+				tipType := in.TipTargetTypes[tid]
+				if baseType != tipType {
+					res.Problems = append(res.Problems, fmt.Sprintf("%s: frontmatter type changed between base (%q) and tip (%q) alongside %s (refused)", tid, baseType, tipType, ch.Path))
+					refusedDecl = true
+					continue
+				}
+				if baseType != "chore" || tipType != "chore" {
+					res.Problems = append(res.Problems, fmt.Sprintf("%s: only a target chore may declare %s in Overrides: (got type %q)", tid, ch.Path, baseType))
+					refusedDecl = true
+					continue
+				}
+				if baseOv.OK && tipOv.OK && !baseOv.IsNone {
+					declaringIDs = append(declaringIDs, tid)
+					declaringOvs = append(declaringOvs, baseOv)
+				}
+			}
+			if refusedDecl {
+				continue
+			}
+			if len(declaringIDs) == 0 {
+				res.Problems = append(res.Problems, fmt.Sprintf("%s: check.sh may not be edited during execution (not declared in any target chore's Overrides:)", ch.IssueID))
+				continue
+			}
+			dIn, ok := in.DoneCheckInputs[ch.Path]
+			if !ok {
+				res.Problems = append(res.Problems, fmt.Sprintf("%s: check.sh may not be edited during execution (missing base/tip digest input)", ch.IssueID))
+				continue
+			}
+			if why := ValidateDoneCheckDigest(dIn, declaringOvs); why != "" {
+				res.Problems = append(res.Problems, fmt.Sprintf("%s: %s digest override refused: %s", ch.IssueID, ch.Path, why))
+				continue
+			}
+			res.Reports = append(res.Reports, AcceptanceAdaptationReport{
+				Change:      ch,
+				GuessID:     "Overrides:" + strings.Join(declaringIDs, ","),
+				AuditStatus: "digest-ok",
+			})
 			continue
 		}
 		if !targetSet[ch.IssueID] {

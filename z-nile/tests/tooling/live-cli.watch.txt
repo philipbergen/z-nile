@@ -970,6 +970,8 @@ z-nile/go/internal/trackerfmt/approval.go
 z-nile/go/internal/trackerfmt/approval_test.go
 z-nile/go/internal/trackerfmt/closing.go
 z-nile/go/internal/trackerfmt/contract.go
+z-nile/go/internal/trackerfmt/done_check_digest.go
+z-nile/go/internal/trackerfmt/done_check_digest_test.go
 z-nile/go/internal/trackerfmt/overrides.go
 z-nile/go/internal/trackerfmt/provenance.go
 z-nile/go/internal/trackerfmt/ready.go

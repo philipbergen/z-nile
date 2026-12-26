@@ -23,3 +23,11 @@
 - Pros: Prevents tampering with unrelated digests or non-digest helpers and avoids executing untrusted branch shell code in CheckRaftAcceptance
 - Cons: Adding a new check.sh helper pattern later requires updating ResolveDigestTargets
 - Ref: none
+
+## D4 | implementation | 2026-12-26 | Register new trackerfmt Go file in live-cli.watch.txt
+- Trigger: choice
+- Choice: Added done_check_digest.go and done_check_digest_test.go to z-nile/tests/tooling/live-cli.watch.txt
+- Alternatives: Modify TestLiveSpecsWatchEveryGoSource to exempt trackerfmt (weakens guard); leave out (breaks modtest)
+- Pros: Satisfies TestLiveSpecsWatchEveryGoSource without weakening guards
+- Cons: Minor touch outside Touched modules list (watch file only)
+- Ref: none
