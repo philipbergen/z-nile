@@ -396,8 +396,11 @@ func TestF0744AC3_SkillsDocumentWalkthrough(t *testing.T) {
 			"decisions.md",
 			"No interesting choices.",
 			"alternatives would change behaviour, cost or scope",
-			"./zn decision",
 		)
+		text := read(rel)
+		if !strings.Contains(text, "./zn decision") && !strings.Contains(text, "zn decision") {
+			t.Errorf("%s is missing anchor phrase %q (or %q)", rel, "./zn decision", "zn decision")
+		}
 	}
 	need("z-nile/skills/zz-review/SKILL.md", "decisions.md", "guesses.md")
 	need("z-nile/skills/zz-rules/SKILL.md",

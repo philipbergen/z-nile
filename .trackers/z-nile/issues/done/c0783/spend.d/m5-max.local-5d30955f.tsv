@@ -1,0 +1,10 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 04:30	c0783: accept bare zn in five promoted skill-doc tests	60	10	build							tokens,wall,cpu,ai
+2026-12-26 04:31	static	0	0	test			6.990	32.392		6.990	tokens,ai
+2026-12-26 04:31	1 spec	0	0	test			4.534	3.474		4.534	tokens,ai
+2026-12-26 04:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 04:37	affected	0	0	test			119.005	32.023		119.005	tokens,ai
+2026-12-26 04:37	R0504: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 04:42	affected	0	0	test			6.501	6.491		6.501	tokens,ai
+2026-12-26 04:42	R0504: final-review-001	0	0	code-review		gemini-4-neon-low					tokens,wall,cpu,ai
+2026-12-26 04:44	R0504: bind c0783	0	0	deliver	25169217	gemini-4-neon-xhigh					wall,cpu,ai

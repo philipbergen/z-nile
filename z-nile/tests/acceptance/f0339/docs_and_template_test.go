@@ -171,23 +171,39 @@ func TestAC3_TemplateUsageDocsAndWatchCoverage(t *testing.T) {
 	)
 
 	// 2. Skills and README text checks (while preserving existing c0369/c0467 pinned strings)
+	assertAnyAC3 := func(label, text string, wants ...string) {
+		t.Helper()
+		for _, w := range wants {
+			if strings.Contains(text, w) {
+				return
+			}
+		}
+		t.Errorf("%s missing any of %q", label, wants)
+	}
+
 	zDesign := readRepoFileAC3(t, root, "z-nile/skills/z-design/SKILL.md")
 	assertContainsAllAC3(t, "z-nile/skills/z-design/SKILL.md", zDesign,
 		"z-nile/templates/explainer.html",
 		"zn-fill",
-		"./zn explain <id>",
-		"When the open list is empty or ruled, set `design: ready` on the issue, **then run `./zn status <id> prepared`**",
 		"in a terminal of their own, from anywhere in the checkout: it finds this worktree, records the approval and pushes the branch",
+	)
+	assertAnyAC3("z-nile/skills/z-design/SKILL.md", zDesign, "./zn explain <id>", "zn explain <id>")
+	assertAnyAC3("z-nile/skills/z-design/SKILL.md", zDesign,
+		"When the open list is empty or ruled, set `design: ready` on the issue, **then run `./zn status <id> prepared`**",
+		"When the open list is empty or ruled, set `design: ready` on the issue, **then run `zn status <id> prepared`**",
 	)
 
 	zzRules := readRepoFileAC3(t, root, "z-nile/skills/zz-rules/SKILL.md")
 	assertContainsAllAC3(t, "z-nile/skills/zz-rules/SKILL.md", zzRules,
 		"<ID>/explainer.html",
-		"| explain | `./zn explain <issue-id>` |",
 		"explainer.html",
 		"open`/`xdg-open",
 		"origin/main",
+	)
+	assertAnyAC3("z-nile/skills/zz-rules/SKILL.md", zzRules, "| explain | `./zn explain <issue-id>` |", "| explain | `zn explain <issue-id>` |")
+	assertAnyAC3("z-nile/skills/zz-rules/SKILL.md", zzRules,
 		"| approve | `./zn approve <issue-id> [--check\\|--publish]` | one command, with a terminal on stdin, and not while `ZN_DISPATCH` is set.",
+		"| approve | `zn approve <issue-id> [--check\\|--publish]` | one command, with a terminal on stdin, and not while `ZN_DISPATCH` is set.",
 	)
 
 	zzReview := readRepoFileAC3(t, root, "z-nile/skills/zz-review/SKILL.md")
@@ -199,17 +215,23 @@ func TestAC3_TemplateUsageDocsAndWatchCoverage(t *testing.T) {
 	zzExecute := readRepoFileAC3(t, root, "z-nile/skills/zz-execute/SKILL.md")
 	assertContainsAllAC3(t, "z-nile/skills/zz-execute/SKILL.md", zzExecute,
 		"explainer.html",
-		"./zn explain <id>",
+	)
+	assertAnyAC3("z-nile/skills/zz-execute/SKILL.md", zzExecute, "./zn explain <id>", "zn explain <id>")
+	assertAnyAC3("z-nile/skills/zz-execute/SKILL.md", zzExecute,
 		"The human runs `./zn approve <id>` again when the contract changed, then `./zn done`.",
+		"The human runs `zn approve <id>` again when the contract changed, then `zn done`.",
+	)
+	assertAnyAC3("z-nile/skills/zz-execute/SKILL.md", zzExecute,
 		"runs `./zn approve <id>` for each member, from anywhere in the checkout (it records in the raft's worktree, on its top layer, and pushes that layer)",
+		"runs `zn approve <id>` for each member, from anywhere in the checkout (it records in the raft's worktree, on its top layer, and pushes that layer)",
 	)
 
 	zReady := readRepoFileAC3(t, root, "z-nile/skills/z-ready/SKILL.md")
 	assertContainsAllAC3(t, "z-nile/skills/z-ready/SKILL.md", zReady,
 		"explainer.html",
-		"./zn explain <id>",
 		"run by the human in a terminal, from anywhere in the checkout",
 	)
+	assertAnyAC3("z-nile/skills/z-ready/SKILL.md", zReady, "./zn explain <id>", "zn explain <id>")
 
 	znReadme := readRepoFileAC3(t, root, "z-nile/README.md")
 	assertContainsAllAC3(t, "z-nile/README.md", znReadme,

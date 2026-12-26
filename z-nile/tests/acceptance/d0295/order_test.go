@@ -515,6 +515,15 @@ func TestAC3_DocsTemplatesAndLessonsAgree(t *testing.T) {
 			t.Errorf("%s missing %q", name, needle)
 		}
 	}
+	needAny := func(name, text string, needles ...string) {
+		t.Helper()
+		for _, needle := range needles {
+			if strings.Contains(text, needle) {
+				return
+			}
+		}
+		t.Errorf("%s missing any of %q", name, needles)
+	}
 	forbid := func(name, text, needle string) {
 		t.Helper()
 		if strings.Contains(text, needle) {
@@ -527,8 +536,14 @@ func TestAC3_DocsTemplatesAndLessonsAgree(t *testing.T) {
 	need("z-raft SKILL.md", zraft, "under `## Cross-raft waits`")
 	need("z-raft SKILL.md", zraft, "Write `None.` when there are none.")
 	need("z-raft SKILL.md", zraft, "reads every item id in this section as a layer")
-	need("z-raft SKILL.md", zraft, "refuses a raft that `./zn start` would refuse for its order")
-	need("z-raft SKILL.md", zraft, "`./zn ready` and `./zn work` refuse the same faults of the Order's text")
+	needAny("z-raft SKILL.md", zraft,
+		"refuses a raft that `./zn start` would refuse for its order",
+		"refuses a raft that `zn start` would refuse for its order",
+	)
+	needAny("z-raft SKILL.md", zraft,
+		"`./zn ready` and `./zn work` refuse the same faults of the Order's text",
+		"`zn ready` and `zn work` refuse the same faults of the Order's text",
+	)
 
 	cwLesson := readFile(t, filepath.Join(top, "z-nile/skills/z-raft/lessons/cross-raft-order-written-in-both.md"))
 	need("cross-raft-order-written-in-both.md", cwLesson, "under `## Cross-raft waits`")

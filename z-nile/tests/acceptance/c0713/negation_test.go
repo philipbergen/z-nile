@@ -195,12 +195,19 @@ func TestC0713AC2_ZzRulesNegation(t *testing.T) {
 		return rules[:insertAt] + line + "\n" + rules[insertAt:]
 	}
 
+	approveRuleOld := "never run `./zn approve` without `--check`"
+	approveRuleNew := "run `./zn approve` without `--check`"
+	if !strings.Contains(sec, approveRuleOld) {
+		approveRuleOld = "never run `zn approve` without `--check`"
+		approveRuleNew = "run `zn approve` without `--check`"
+	}
+
 	cases := []struct {
 		name  string
 		rules string
 	}{
 		{"drop never branch off", mutateSec("never branch off", "branch off", "drop-branch-off")},
-		{"drop never run approve without --check", mutateSec("never run `./zn approve` without `--check`", "run `./zn approve` without `--check`", "drop-no-check")},
+		{"drop never run approve without --check", mutateSec(approveRuleOld, approveRuleNew, "drop-no-check")},
 		{"drop never edit approval.md", mutateSec("never edit `approval.md`", "edit `approval.md`", "drop-edit-approval")},
 		{"drop never bypass Tier 3", mutateSec("never bypass Tier 3", "bypass Tier 3", "drop-tier3")},
 		{"append unnegated optimistic branching", appendToSec("- Agents may branch off unapproved upstream work.")},
