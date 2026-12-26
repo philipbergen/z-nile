@@ -189,9 +189,13 @@ func split(text string) parts {
 			}
 			i++
 		case c == `\`:
-			word.WriteString(sub(text, i+1, i+1))
-			started = true
-			i += 2
+			if sub(text, i+1, i+1) == "\n" {
+				i += 2
+			} else {
+				word.WriteString(sub(text, i+1, i+1))
+				started = true
+				i += 2
+			}
 		case sub(text, i, i+2) == "$((":
 			if j, ok := scanArith(text, i, 3, addInner); ok {
 				word.WriteString(sub(text, i, j-1))
@@ -236,9 +240,9 @@ func split(text string) parts {
 			if two == "&&" || two == "||" || two == "|&" {
 				sep = two
 			}
-			if sep == "&" && len(words) == 0 && !started && len(p.ends) > 0 {
-				p.ends[len(p.ends)-1] = "&" // `(cmd)&` and `{ cmd; }&`: the group before it is the job
-				segStart = i + 1
+			if len(words) == 0 && !started && len(p.ends) > 0 && (sep == "&" || ((p.ends[len(p.ends)-1] == ")" || p.ends[len(p.ends)-1] == "}") && sep != "(" && sep != ")")) {
+				p.ends[len(p.ends)-1] = sep // `(cmd)&`, `{ cmd; }&`, and `(cmd)`/`{ cmd }<op> next`: attach the operator after the group
+				segStart = i + len(sep)
 			} else {
 				endCommand(sep, i)
 			}
@@ -254,7 +258,12 @@ func split(text string) parts {
 			endWord()
 			i++
 		case (c == "{" || c == "}") && !started:
-			endCommand(c, i) // a brace group word: `{ cmd; }` starts a command, the brace is no program
+			if c == "}" && len(words) == 0 && len(p.ends) > 0 && (p.ends[len(p.ends)-1] == ";" || p.ends[len(p.ends)-1] == "\n") {
+				p.ends[len(p.ends)-1] = "}" // POSIX/bash `{ cmd; }` / `{ cmd\n }`: mark group close so the operator after `}` attaches
+				segStart = i + 1
+			} else {
+				endCommand(c, i) // a brace group word: `{ cmd; }` starts a command, the brace is no program
+			}
 			i++
 		default:
 			word.WriteString(c)

@@ -38,6 +38,9 @@ type Verdict struct {
 // runMaxTime is the longest --time ./zn run accepts (c0585), quoted in every refusal that advises it.
 const runMaxTime = 129600
 
+// cdRefusalFormat explains why a non-&& operator after cd is refused (c0440).
+const cdRefusalFormat = "a `%s` after `cd` still runs the next command in the original folder if `cd` fails. Join every command after `cd` with `&&` throughout, or use an absolute path instead of `cd`."
+
 // ToolingTargets are the `lune run <target>` targets of the gate's own tooling: jailed, swept and CPU-limited by the runner.
 var ToolingTargets = setOf(
 	"tests/run", "z-nile/tests/run", "pickman/tests/run", "z-nile/tests/validate-done",
@@ -430,6 +433,106 @@ func refuse(rule, program, command, say string, args ...any) Verdict {
 	return Verdict{Rule: rule, Program: program, Command: command, Say: say}
 }
 
+// checkCdChain refuses `;`, newline, `||`, single `&`, and direct pipes after a `cd` (c0440).
+func checkCdChain(p parts) Verdict {
+	seenCD, inAnd := false, false
+	for k := 0; k < len(p.commands)-1; k++ {
+		if program, _, _, ok := resolve(p.commands[k]); ok && basename(program) == "cd" {
+			seenCD = true
+			inAnd = false
+		}
+		if !seenCD {
+			continue
+		}
+		sep := p.ends[k]
+		switch sep {
+		case "&&":
+			inAnd = true
+		case "|", "|&":
+			if !inAnd {
+				return refuse("cd", "cd", cut100(strings.Join(p.commands[k], " ")), cdRefusalFormat, sep)
+			}
+		case ";", "\n", "||", "&":
+			shown := sep
+			if sep == "\n" {
+				shown = "newline"
+			}
+			return refuse("cd", "cd", cut100(strings.Join(p.commands[k], " ")), cdRefusalFormat, shown)
+		}
+	}
+	return verdictOK
+}
+
+// checkCdOnly enforces only checkCdChain on commands wrapped inside `./zn run [opts] -- <cmd>`,
+// without re-applying unbounded/loop/follow/background rules to commands `./zn run` already bounds (c0440).
+func checkCdOnly(words []string, depth int) Verdict {
+	if depth > 6 {
+		return verdictOK
+	}
+	program, args, _, ok := resolve(words)
+	if !ok {
+		return verdictOK
+	}
+	name := basename(program)
+	switch {
+	case shells[name]:
+		for k, a := range args {
+			if shellCommandFlag.MatchString(a) && k+1 < len(args) {
+				at := k + 1
+				if args[at] == "--" && at+1 < len(args) {
+					at++
+				}
+				return textCdOnly(args[at], depth+1)
+			}
+		}
+	case name == "eval":
+		return textCdOnly(strings.Join(args, " "), depth+1)
+	case name == "zn":
+		if len(args) > 0 && args[0] == "run" {
+			if dash := slices.Index(args, "--"); dash >= 0 {
+				return checkCdOnly(args[dash+1:], depth+1)
+			}
+		}
+	case name == "caffeinate":
+		if at := slices.Index(args, "-t"); at >= 0 && at+2 < len(args) {
+			return checkCdOnly(args[at+2:], depth+1)
+		}
+	}
+	return verdictOK
+}
+
+func textCdOnly(text string, depth int) Verdict {
+	if depth > 6 {
+		return verdictOK
+	}
+	stripped, shBodies, _ := WithoutHeredocs(text)
+	p := split(stripped)
+	for k, words := range p.commands {
+		for _, inner := range p.cmdInner[k] {
+			if v := textCdOnly(inner, depth+1); !v.OK {
+				return v
+			}
+		}
+		if v := checkCdOnly(words, depth); !v.OK {
+			return v
+		}
+	}
+	if v := checkCdChain(p); !v.OK {
+		return v
+	}
+	for _, inner := range p.inner {
+		if v := textCdOnly(inner, depth+1); !v.OK {
+			return v
+		}
+	}
+	for _, body := range shBodies {
+		if v := textCdOnly(body, depth+1); !v.OK {
+			return v
+		}
+	}
+	return verdictOK
+}
+
 // command judges one simple command. raw is its own text, quotes and all, when the caller has it.
 func (j *judge) command(words []string, depth int, raw string, hasRaw bool) Verdict {
 	program, args, loop, ok := resolve(words)
@@ -514,11 +617,16 @@ func (j *judge) command(words []string, depth int, raw string, hasRaw bool) Verd
 	case name == "git":
 		return j.checkGitMainMutation(words, args, line)
 	case name == "zn":
-		if j.mainFenced() && len(args) > 0 && args[0] == "run" {
+		if len(args) > 0 && args[0] == "run" {
 			if dash := slices.Index(args, "--"); dash >= 0 {
-				return j.runInEnvScope(words, func() Verdict {
-					return j.checkMainOnly(args[dash+1:], depth+1)
-				})
+				if j.mainFenced() {
+					if v := j.runInEnvScope(words, func() Verdict {
+						return j.checkMainOnly(args[dash+1:], depth+1)
+					}); !v.OK {
+						return v
+					}
+				}
+				return checkCdOnly(args[dash+1:], depth+1)
 			}
 		}
 	case name == "rojo":
@@ -647,6 +755,10 @@ func (j *judge) text(text string, depth int) Verdict {
 				j.dir = j.moveDir(args[0])
 			}
 		}
+	}
+	if v := checkCdChain(p); !v.OK {
+		j.dir = start
+		return v
 	}
 	j.dir = start
 	for _, inner := range p.inner {

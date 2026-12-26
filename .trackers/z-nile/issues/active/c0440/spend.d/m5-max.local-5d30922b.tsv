@@ -1,0 +1,21 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 00:28	affected	0	0	test			205.025	27.212		205.025	tokens,ai
+2026-12-26 00:28	c0440: refuse non-&& operators after cd in boundcmd	237	6	build							tokens,wall,cpu,ai
+2026-12-26 00:35	static	0	0	test			328.502	14.465		328.502	tokens,ai
+2026-12-26 00:35	1 spec	0	0	test			21.739	5.486		21.739	tokens,ai
+2026-12-26 00:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 00:39	affected	0	0	test			180.107	24.978		180.107	tokens,ai
+2026-12-26 00:41	R0489: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 00:51	affected	0	0	test			397.636	32.980		397.636	tokens,ai
+2026-12-26 00:53	R0489: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 01:00	affected	0	0	test			9.194	7.539		9.194	tokens,ai
+2026-12-26 01:03	review-001	0	0	code-review	246454	gemini-4-neon-high	430.739	17.349	430.739		
+2026-12-26 01:52	c0440: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 01:55	c0440: fix review-001 F1 (zn run cd check) and F2 (POSIX brace group close)	177	5	code-review							tokens,wall,cpu,ai
+2026-12-26 01:57	c0440: update Verification log and harvest for review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 02:00	static	0	0	test			143.567	14.837		143.567	tokens,ai
+2026-12-26 02:07	static	0	0	test			95.218	12.858		95.218	tokens,ai
+2026-12-26 02:11	static	0	0	test			201.058	13.038		201.058	tokens,ai
+2026-12-26 02:11	1 spec	0	0	test			27.357	6.191		27.357	tokens,ai
+2026-12-26 02:05	1 run	0	0	other			4.909	4.166			tokens,ai
+2026-12-26 02:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
