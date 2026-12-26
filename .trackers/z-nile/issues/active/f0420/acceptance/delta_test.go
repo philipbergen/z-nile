@@ -171,7 +171,7 @@ func newFixture(t *testing.T) *fx {
 	writeFile(t, filepath.Join(mainDir, ".trackers", "next"), "issue 100 alpha-bravo-charlie\nraft 100 delta-echo-foxtrot\n", 0o644)
 	writeFile(t, filepath.Join(mainDir, "z-nile", "settings.toml"), "[tracker]\nmode = \"in-repo\"\n\n[gate]\nluau_specs = \"suspended\"\nmutants = \"suspended\"\nlessons_harvest = \"suspended\"\npre_code_approval = \"off\"\n", 0o644)
 	writeFile(t, filepath.Join(mainDir, "z-nile", "templates", "raft", "doc.md"), "---\nid: {{ID}}\ntype: {{TYPE}}\ntitle: {{TITLE}}\nslug: {{SLUG}}\nsingle: {{SINGLE}}\nissues: [{{ISSUES}}]\ndesign: draft\ncreated: {{DATE}}\nstatus: new-alpha-bravo-charlie\n---\n\n# {{ID}}: {{TITLE}}\n\n## Theme\n<!-- theme -->\n\n## Order & dependencies\n<!-- order -->\n", 0o644)
-	writeFile(t, filepath.Join(mainDir, "z-nile", "templates", "raft", "check.sh"), "#!/usr/bin/env bash\necho ok\n", 0o755)
+	writeFile(t, filepath.Join(mainDir, "z-nile", "templates", "raft", "check.sh"), "#!/usr/bin/env bash\ncheck \"RC0: ok\" true\n", 0o755)
 	writeFile(t, filepath.Join(mainDir, "z-nile", "templates", "prompt.md"), "# {{ID}}\n", 0o644)
 	writeFile(t, filepath.Join(mainDir, "base.txt"), "base\n", 0o644)
 	writeFile(t, filepath.Join(mainDir, "z-nile", "check.sh"), "#!/usr/bin/env bash\nexit 0\n", 0o755)

@@ -368,6 +368,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/cmd/work/livecall.go"] = {
 		['bin = filepath.Join(root, ".cache", "bin", "znlive")'] = "the live layer's binary (f0424), only run, never written: gobuild.sh builds it",
 	},
+	["z-nile/go/internal/cmd/work/workrun.go"] = {
+		['stateDir := filepath.Join(c.env.RepoRoot, ".cache", "work-run", workerID)'] = "f0420: per-worker runtime state folder passed to modelstep.Drive after symlink check",
+	},
 	["z-nile/go/internal/dispatch/prompt.go"] = {
 		[ [=[stage := "the stage its command opens under `.cache/plumbing/<id>/` (`zn idea <id>` or `zn stage <id>` for an issue, `zn new raft` prints a raft's)"]=] ] = "f0618: prompt text naming where a staged step works; writes nothing",
 	},

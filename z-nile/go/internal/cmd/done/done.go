@@ -627,8 +627,33 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFailf("%s has no Verdict line: a verdict nobody wrote is not recorded", raft.ID)
 	}
 	if preOntoPr != "main" {
-		on := readyRec.On
-		return stateutil.CLIFailf("%s is built on %s, which has not landed: zn done %s first, then zn restack %s", raft.ID, on, on, raft.ID)
+		ons := readyRec.Ons
+		if len(ons) == 0 && readyRec.On != "" {
+			ons = []string{readyRec.On}
+		}
+		var unlanded []string
+		for _, onID := range ons {
+			done := false
+			for _, root := range tracker.Roots() {
+				doc := fmt.Sprintf("%s/%s.md", store.DirFor(store.KindRaft, store.StateDone, onID, root), onID)
+				if _, _, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "cat-file", "-e", "origin/main:"+doc); cerr == nil && code == 0 {
+					done = true
+					break
+				}
+			}
+			if !done {
+				unlanded = append(unlanded, onID)
+			}
+		}
+		if len(unlanded) <= 1 {
+			on := readyRec.On
+			if len(unlanded) == 1 {
+				on = unlanded[0]
+			}
+			return stateutil.CLIFailf("%s is built on %s, which has not landed: zn done %s first, then zn restack %s", raft.ID, on, on, raft.ID)
+		}
+		joined := strings.Join(unlanded, " ")
+		return stateutil.CLIFailf("%s is built on %s, which have not landed: zn done %s first, then zn restack %s", raft.ID, joined, unlanded[0], raft.ID)
 	}
 	forkBase := preOntoBase
 	{

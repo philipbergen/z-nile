@@ -421,8 +421,14 @@ func QueryWorkSummary(s *Snapshot, q WorkQuery) (WorkSummary, error) {
 					}
 				}
 			}
-			if rh, ok := s.ReadyHolders[it.ID]; ok && rh.On != "" {
-				landed(rh.On)
+			if rh, ok := s.ReadyHolders[it.ID]; ok {
+				ons := rh.Ons
+				if len(ons) == 0 && rh.On != "" {
+					ons = []string{rh.On}
+				}
+				for _, onID := range ons {
+					landed(onID)
+				}
 			}
 			rafts = append(rafts, WorkRaftSummary{
 				ID:              it.ID,

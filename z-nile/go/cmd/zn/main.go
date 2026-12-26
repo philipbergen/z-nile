@@ -62,7 +62,7 @@ const usage = `usage: zn <command> ...
                                                 prepared (design ready) or new (z-raft)
   release [--dry-run] [--tag <name>] [--repo <owner/repo>] [--out-dir <dir>]
                                                 build zn from origin/main and publish it as a GitHub Release
-  raft-plan [--apply]                           propose concept-coupled new raft / fold commands (--apply executes them)
+  raft-plan [--apply] [--closure <id>]          propose concept-coupled new raft / fold commands (--apply executes them; --closure scopes to one id's depends_on closure)
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, landed by the branch's pull request)
@@ -120,7 +120,7 @@ const usage = `usage: zn <command> ...
                                                 record one guess in the issue's guesses.md (commits nothing)
   guesses <issue-id|R-id> [--check]             print each issue's guesses and its approval state (--check: do they parse)
   decision <add|none|show|check> <issue-id>     manage or inspect an issue's didactic decisions.md walkthrough
-  ready <R-id|issue-id> [--on <R-id>] [--optimistic]  claim the raft, move it to active/ on origin/main, write <root>/rafts/active/<R>/prompt.md
+  ready <R-id|issue-id> [--on <R-id>]... [--optimistic]  claim the raft (up to 3 --on bases), move it to active/ on origin/main, write <root>/rafts/active/<R>/prompt.md
   stop <R-id>                                   give back a readied or started raft: move it out of active/ on origin/main, remove its prompt
   stop <issue>                                  give back one active issue whose raft is retired, missing or empty
   start <R-id>                                  open the next layer: branch R0010/1/c0010, claim commit, draft PR on the layer below
@@ -165,8 +165,13 @@ const usage = `usage: zn <command> ...
   promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
   prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)
   work [<R-id>|<issue-id>|<tributary>] [--ui]   print the z-work skill (the worker a person starts; --ui opens the web app). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
-  work next [--fresh] [--released <n>] [--gave <unit>] [--one] [--optimistic] [<R-id>|<issue-id>|<tributary>]
-                                                the one next action. Nothing named: the next step of any ticket in this folder's project, or any project from the checkout root (most unblocking first). A tributary named: the same, limited to its units and the units they depend on. A raft named: the next step of the raft or of a raft it waits on (--one: the raft's own)
+  work next [--fresh] [--released <n>] [--gave <unit>] [--one] [--optimistic] [--cli <name>] [<R-id>|<issue-id>|<tributary>]
+                                                the one next action. Nothing named: the next step of any ticket in this folder's project, or any project from the checkout root (most unblocking first). A tributary named: the same, limited to its units and the units they depend on. A raft named: the next step of the raft or of a raft it waits on (--one: the raft's own). --cli none returns only mechanical actions
+  work wait [--timeout <s>] [--cli <name>] [<R-id>|<issue-id>|<tributary>]
+                                                wait for deliverable work without polling a model (exit 0 when claimed, 75 on timeout)
+  work run --cli <name> [--once] [--max <n>] [--for <s>] [<R-id>|<issue-id>|<tributary>]
+                                                loop claiming and running fresh headless sessions (summary line on exit)
+  work release <unit> [--back]                  release a worker's live claim (refuses dirty or unpushed worktrees)
   work fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>]
                                                 plan or run bounded parallel idea/design dispatches and disjoint ready rafts, isolating stopped items and dependents
   work graph <R-id>                             the raft and every unit it waits on, by band, with what each needs and what is owed

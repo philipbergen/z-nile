@@ -576,7 +576,8 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 	if err != nil {
 		return stateutil.CLIFail(err.Error())
 	}
-	wasOn := guardutil.ReadyRecordOf(r.ctx, r.e.RepoRoot, r.e.Environ, raft.ID).On != ""
+	readyRec := guardutil.ReadyRecordOf(r.ctx, r.e.RepoRoot, r.e.Environ, raft.ID)
+	wasOn := len(readyRec.Ons) > 0 || readyRec.On != ""
 	hasRemote := cli.HasOrigin(r.ctx, r.e.RepoRoot, r.e.Environ)
 	state.Red = ""
 	state.RedSHA = ""
