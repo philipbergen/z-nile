@@ -287,11 +287,14 @@ Fixture raft %s.
 `, id, title, slug, issues, status, id, title, id, issues)
 }
 
-func TestAC2_QueueAPIClaimReleaseAndWorkerSpawn(t *testing.T) {
+func TestAC2_QueueAPI_Trail_Pause_ClaimReleaseAndWorkerSpawn(t *testing.T) {
 	goRoot := goRootAC2(t)
 	repoTop := filepath.Dir(filepath.Dir(goRoot))
 
 	tmp := t.TempDir()
+	if real, err := filepath.EvalSymlinks(tmp); err == nil {
+		tmp = real
+	}
 	binDir := filepath.Join(tmp, "b")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -384,7 +387,7 @@ func TestAC2_QueueAPIClaimReleaseAndWorkerSpawn(t *testing.T) {
 
 	// Start znlive serve with short lost-after=0.25s and tick-every=0.1s so we can test live silent workers deterministically
 	ctx, cancel := context.WithCancel(context.Background())
-	daemon := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo", mainDir, "--lost-after", "0.25", "--tick-every", "0.1")
+	daemon := exec.CommandContext(ctx, znliveBin, "serve", "--dir", stateDir, "--sock-dir", sockDir, "--repo-root", mainDir, "--lost-after", "0.25", "--tick-every", "0.1")
 	daemon.Env = env
 	var dErr bytes.Buffer
 	daemon.Stderr = &dErr
@@ -404,13 +407,19 @@ func TestAC2_QueueAPIClaimReleaseAndWorkerSpawn(t *testing.T) {
 		}
 		cancel()
 	})
-	sockPath := filepath.Join(sockDir, "sock")
+	sockPath := ""
 	ready := false
 	for i := 0; i < 150; i++ {
-		if c, err := net.DialTimeout("unix", sockPath, 100*time.Millisecond); err == nil {
-			_ = c.Close()
-			ready = true
-			break
+		if b, err := os.ReadFile(filepath.Join(stateDir, "socket")); err == nil {
+			cand := strings.TrimSpace(string(b))
+			if cand != "" {
+				if c, err := net.DialTimeout("unix", cand, 100*time.Millisecond); err == nil {
+					_ = c.Close()
+					sockPath = cand
+					ready = true
+					break
+				}
+			}
 		}
 		time.Sleep(30 * time.Millisecond)
 	}
@@ -505,9 +514,9 @@ func TestAC2_QueueAPIClaimReleaseAndWorkerSpawn(t *testing.T) {
 		t.Fatalf("GET /api/queue missing expected silent/expired/active claims: %s", qRaw)
 	}
 
-	// 3. HTTP security matrix for POST /api/claims/release & POST /api/workers/spawn
+	// 3. HTTP security matrix for POST /api/claims/release, POST /api/workers/spawn, and POST /api/run/control
 	client := &http.Client{Timeout: 10 * time.Second}
-	for _, route := range []string{"/api/claims/release", "/api/workers/spawn"} {
+	for _, route := range []string{"/api/claims/release", "/api/workers/spawn", "/api/run/control"} {
 		for _, m := range []string{"GET", "PUT", "DELETE"} {
 			req, _ := http.NewRequest(m, "http://"+addr+route, nil)
 			resp, err := client.Do(req)
@@ -539,8 +548,8 @@ func TestAC2_QueueAPIClaimReleaseAndWorkerSpawn(t *testing.T) {
 			resp, _ := client.Do(req)
 			b, _ := io.ReadAll(resp.Body)
 			_ = resp.Body.Close()
-			if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(string(b), "./zn app --owner") {
-				t.Fatalf("no-token POST %s = %d (%s), want 401 naming ./zn app --owner", route, resp.StatusCode, string(b))
+			if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(string(b), "zn app --owner") {
+				t.Fatalf("no-token POST %s = %d (%s), want 401 naming zn app --owner", route, resp.StatusCode, string(b))
 			}
 			if resp.Header.Get("Cache-Control") != "no-store" {
 				t.Fatalf("POST %s Cache-Control = %q", route, resp.Header.Get("Cache-Control"))
@@ -569,13 +578,12 @@ func TestAC2_QueueAPIClaimReleaseAndWorkerSpawn(t *testing.T) {
 	if code, obj, body := postJSONAC2(t, addr, "/api/claims/release", tok, map[string]any{"id": "c0001", "kind": "live", "worker": "silent-w1"}); code != http.StatusOK || obj["ok"] != true || obj["live_released"] != true {
 		t.Fatalf("silent live release = %d (%s), want 200 ok + live_released", code, body)
 	}
-	// 4d. Orphaned preparing issue c0002 -> 200 status-new, origin/main becomes new + provenance unblocked, main checkout clean
+	// 4d. Orphaned preparing issue c0002 -> 200 status-new, refs/zn/state/status becomes new + provenance unblocked, main checkout clean
 	if code, obj, body := postJSONAC2(t, addr, "/api/claims/release", tok, map[string]any{"id": "c0002", "kind": "preparing"}); code != http.StatusOK || obj["ok"] != true || obj["action"] != "status-new" {
 		t.Fatalf("orphan preparing c0002 release = %d (%s), want 200 status-new", code, body)
 	}
-	c2Doc := mustGitAC2(t, mainDir, env, "show", "origin/main:.trackers/z-nile/issues/c0002/c0002.md")
-	if !strings.Contains(c2Doc, "status: new-") {
-		t.Fatalf("c0002 not reset to status: new-:\n%s", c2Doc)
+	if so, se, rc := runCmdAC2(t, mainDir, env, znBin, "status", "c0002"); rc != 0 || !strings.Contains(so, "new") {
+		t.Fatalf("c0002 not reset to new via zn status (%d): stdout=%q stderr=%q", rc, so, se)
 	}
 	c2Prov := mustGitAC2(t, mainDir, env, "show", "origin/main:.trackers/z-nile/issues/c0002/provenance.md")
 	if !strings.Contains(c2Prov, "| unblocked |") {
@@ -585,17 +593,15 @@ func TestAC2_QueueAPIClaimReleaseAndWorkerSpawn(t *testing.T) {
 	if code, obj, body := postJSONAC2(t, addr, "/api/claims/release", tok, map[string]any{"id": "R0002", "kind": "preparing"}); code != http.StatusOK || obj["ok"] != true || obj["action"] != "release-raft" {
 		t.Fatalf("orphan preparing R0002 release = %d (%s), want 200 release-raft", code, body)
 	}
-	r2Doc := mustGitAC2(t, mainDir, env, "show", "origin/main:.trackers/z-nile/rafts/R0002/R0002.md")
-	if !strings.Contains(r2Doc, "status: prepared-") {
-		t.Fatalf("R0002 not reset to prepared-:\n%s", r2Doc)
+	if so, se, rc := runCmdAC2(t, mainDir, env, znBin, "status", "R0002"); rc != 0 || !strings.Contains(so, "prepared") {
+		t.Fatalf("R0002 not reset to prepared via zn status (%d): stdout=%q stderr=%q", rc, so, se)
 	}
 	// 4f. Active raft R0001 -> 200 stop-raft, moved back to backlog prepared, prompt.md removed, main checkout clean
 	if code, obj, body := postJSONAC2(t, addr, "/api/claims/release", tok, map[string]any{"id": "R0001", "kind": "active"}); code != http.StatusOK || obj["ok"] != true || obj["action"] != "stop-raft" {
 		t.Fatalf("active raft R0001 stop = %d (%s), want 200 stop-raft", code, body)
 	}
-	r1Doc := mustGitAC2(t, mainDir, env, "show", "origin/main:.trackers/z-nile/rafts/R0001/R0001.md")
-	if !strings.Contains(r1Doc, "status: prepared-") {
-		t.Fatalf("R0001 not moved to backlog prepared-:\n%s", r1Doc)
+	if so, se, rc := runCmdAC2(t, mainDir, env, znBin, "status", "R0001"); rc != 0 || !strings.Contains(so, "prepared") {
+		t.Fatalf("R0001 not moved to backlog prepared via zn status (%d): stdout=%q stderr=%q", rc, so, se)
 	}
 	if _, err := os.Stat(filepath.Join(mainDir, ".trackers/z-nile/rafts/active/R0001/prompt.md")); err == nil {
 		t.Fatalf("R0001 prompt.md must be removed on stop")
@@ -621,7 +627,48 @@ func TestAC2_QueueAPIClaimReleaseAndWorkerSpawn(t *testing.T) {
 		t.Fatalf("rank-1 next_pick %q disagrees with ./zn work next (%d): stdout=%q stderr=%q", firstUnit, wnCode, wnOut, wnErr)
 	}
 
-	// 5. PreToolUse guard-bash refuses `zn release --owner-release` while allowing plain `zn release R0002 --force`
+	// 5. GET /api/trail/<id> (absent, ok with bounded tail & no path leaks, ETag 304, bad id rejected)
+	if code, _, trAbsent, trRaw := getJSONAC2(t, addr, "/api/trail/c0009", ""); code != http.StatusOK || trAbsent["state"] != "absent" {
+		t.Fatalf("GET /api/trail/c0009 = %d (%s), want 200 state=absent", code, trRaw)
+	}
+	if code, _, _, _ := getJSONAC2(t, addr, "/api/trail/../etc/passwd", ""); code != http.StatusBadRequest && code != http.StatusNotFound {
+		t.Fatalf("traversal GET /api/trail/../etc/passwd = %d, want 400 or 404", code)
+	}
+	trailDir := filepath.Join(mainDir, ".cache", "dispatch", "c0002")
+	writeFileAC2(t, filepath.Join(trailDir, "state.json"), `{"dir":"x","history":{},"id":"c0002","merged":{},"mode":"step","outcome":"running","pending":{},"pushed":{}}`, 0o644)
+	writeFileAC2(t, filepath.Join(trailDir, "trail.log"), "step 1\nstep 2 ok\n", 0o644)
+	code, trEtag, trOK, trRaw := getJSONAC2(t, addr, "/api/trail/c0002", "")
+	if code != http.StatusOK || trOK["state"] != "ok" || trOK["running"] != true || trEtag == "" {
+		t.Fatalf("GET /api/trail/c0002 = %d etag=%q body=%s", code, trEtag, trRaw)
+	}
+	if strings.Contains(trRaw, mainDir) || strings.Contains(trRaw, stateDir) {
+		t.Fatalf("GET /api/trail/c0002 leaked filesystem path: %s", trRaw)
+	}
+	if code304, _, _, _ := getJSONAC2(t, addr, "/api/trail/c0002", trEtag); code304 != http.StatusNotModified {
+		t.Fatalf("GET /api/trail/c0002 with ETag = %d, want 304", code304)
+	}
+
+	// 6. POST /api/run/control global and per-unit pause/resume reflected in GET /api/state
+	if code, obj, body := postJSONAC2(t, addr, "/api/run/control", tok, map[string]any{"action": "pause"}); code != http.StatusOK || obj["ok"] != true {
+		t.Fatalf("POST /api/run/control pause = %d (%s), want 200 ok", code, body)
+	}
+	if code, _, stObj, stRaw := getJSONAC2(t, addr, "/api/state", ""); code != http.StatusOK || stObj["paused"] != true {
+		t.Fatalf("GET /api/state after global pause = %d (%s), want paused=true", code, stRaw)
+	}
+	if code, obj, body := postJSONAC2(t, addr, "/api/run/control", tok, map[string]any{"action": "pause", "id": "c0002"}); code != http.StatusOK || obj["ok"] != true {
+		t.Fatalf("POST /api/run/control unit pause = %d (%s), want 200 ok", code, body)
+	}
+	if code, obj, body := postJSONAC2(t, addr, "/api/run/control", tok, map[string]any{"action": "resume", "id": "c0002"}); code != http.StatusOK || obj["ok"] != true {
+		t.Fatalf("POST /api/run/control unit resume = %d (%s), want 200 ok", code, body)
+	}
+	if code, obj, body := postJSONAC2(t, addr, "/api/run/control", tok, map[string]any{"action": "resume"}); code != http.StatusOK || obj["ok"] != true {
+		t.Fatalf("POST /api/run/control resume = %d (%s), want 200 ok", code, body)
+	}
+	if code, _, stObj, stRaw := getJSONAC2(t, addr, "/api/state", ""); code != http.StatusOK || stObj["paused"] == true {
+		t.Fatalf("GET /api/state after global resume = %d (%s), want paused=false", code, stRaw)
+	}
+
+	// 7. PreToolUse guard-bash refuses `zn release --owner-release` while allowing plain `zn release R0002 --force`
 	runGuard := func(command string) (int, string) {
 		c := exec.Command(znBin, "guard-bash")
 		c.Stdin = strings.NewReader(fmt.Sprintf(`{"tool_name":"Bash","tool_input":{"command":%q}}`, command))

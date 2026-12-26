@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="b4cc74ed6346fd0fa33b27bb10561db615c6d46d2f83bf29cac1a87c17b427d6">
+<title>f0566: Live God View run controls, queue frontier, expired claims, and trail tail</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.2rem;
+    line-height: 1.15;
+    margin: 0 0 0.6rem;
+  }
+  .lead { margin: 0; font-size: 1.02rem; color: var(--text-2); max-width: 74ch; }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
+  h2 { margin: 0; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .sec-note { font-size: 0.82rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.86em; background: var(--surface-2); padding: 0.08em 0.35em; border-radius: 4px; }
+  .idea-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem; margin-top: 1rem; }
+  .callout { border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem 1rem; background: var(--surface-2); }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); flex: 1; }
+  svg.diagram { display: block; width: 100%; min-width: 380px; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.9rem; }
+  .choice { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.05rem; background: var(--bg); display: flex; flex-direction: column; gap: 0.55rem; }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.45rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.84rem; display: flex; flex-direction: column; gap: 0.12rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.82rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0566</span>
+      <span class="pill ok">God View Control Center</span>
+      <span class="pill teal">risk: normal · depends on c0780</span>
+      <span class="pill">contract b4cc74ed6346</span>
+    </div>
+    <h1>f0566: Live Workers queue view, expired-claim visibility and UI claim controls</h1>
+    <p class="lead">Replaces both mocked God View run-control slots (<code>god.run-controls</code> and <code>god.sidepane-run</code>) with live <code>./zn work</code> queue ordering, silent and expired claim visibility, owner-authenticated pause/resume/start/stop and claim-recovery actions, detached <code>./zn work</code> spawn, and a streaming <code>trail.log</code> tail.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, clicking Start, Stop, Pause, or Resume in God View's Running toolbar or Item Sidepane only toggles mock state in the browser. Operators cannot see real <code>./zn work</code> queue ordering, silent or expired worker claims, or live <code>trail.log</code> output without leaving for a terminal. This ticket connects both slots directly to the live daemon and native Go CLI commands.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Live frontier ordering, skipped queue reasons, silent/expired claim badges, owner-authenticated recovery/spawn/pause/resume controls, and escaped streaming <code>trail.log</code> output all live inside God View.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>No standalone <code>#/workers</code> page, no cross-host process control, no manual queue reordering, and no custom CLI flags or raft assignment from the browser. Prerequisite mock narrowing is handled by already-approved chore <code>c0780</code> (<code>R0495</code>).</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">mocked slots &amp; hidden claims</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="28" width="190" height="60" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="115" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">god.run-controls</text>
+          <text x="115" y="73" text-anchor="middle" font-size="11" fill="var(--text-2)">&lt;script data-mock&gt; toggle</text>
+          <rect x="20" y="106" width="190" height="60" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="115" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">god.sidepane-run</text>
+          <text x="115" y="151" text-anchor="middle" font-size="11" fill="var(--text-2)">fake idle/running label</text>
+          <line x1="210" y1="95" x2="256" y2="95" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4"/>
+          <rect x="260" y="38" width="180" height="114" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="350" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Terminal Only</text>
+          <text x="350" y="92" text-anchor="middle" font-size="11" fill="var(--text-2)">./zn work queue</text>
+          <text x="350" y="110" text-anchor="middle" font-size="11" fill="var(--text-2)">./zn release / stop</text>
+          <text x="350" y="128" text-anchor="middle" font-size="11" fill="var(--text-2)">tail .cache/dispatch/.../trail.log</text>
+        </svg>
+      </div>
+      <p class="caption">God View renders static mock controls while real queue order, stale claims, and logs stay locked in terminal commands.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">42 paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Pure queue, CLI &amp; hooks</span><span class="cnt">19</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/work/queuefacts.go</code><span class="desc">Pure <code>BuildQueueFacts</code> and <code>ClassifyClaim</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/queuefacts_test.go</code><span class="desc">Unit tests for queue order and claim classification.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/cmd.go</code><span class="desc">Honors daemon pause flag and calls fast queue refresh.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/workerlive.go</code><span class="desc">Reads daemon pause state for live worker picks.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/livefacts/queuefacts.go</code><span class="desc">Atomic <code>queue.json</code> writer and poke emitter.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/livefacts/livefacts_test.go</code><span class="desc">Tests for unchanged-skip and atomic queue writes.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/release/release.go</code><span class="desc">Adds <code>--owner-release</code> using status bus CAS and <code>stop</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/release/release_test.go</code><span class="desc">Tests plain release parity and owner-release guards.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/sync/sync.go</code><span class="desc">Calls <code>RefreshQueue</code> after sync.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/board.go</code><span class="desc">Calls <code>RefreshQueue</code> on board refresh.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/status/status.go</code><span class="desc">Calls <code>RefreshQueue</code> on status mutations.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/stop/stop.go</code><span class="desc">Calls <code>RefreshQueue</code> after stopping a raft.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/ready/ready.go</code><span class="desc">Calls <code>RefreshQueue</code> after readying.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/done/done.go</code><span class="desc">Calls <code>RefreshQueue</code> after binding a raft.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/approve/approve.go</code><span class="desc">Calls <code>RefreshQueue</code> after approval.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/rework/rework.go</code><span class="desc">Calls <code>RefreshQueue</code> after rework.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/newcmd/newcmd.go</code><span class="desc">Calls <code>RefreshQueue</code> after creating an item.</span></li>
+            <li><code class="path">z-nile/go/internal/boundcmd/boundcmd.go</code><span class="desc">Refuses agent <code>zn release --owner-release</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/boundcmd/boundcmd_test.go</code><span class="desc">Tests bare and wrapped hook refusals.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Daemon, HTTP API &amp; bridge</span><span class="cnt">17</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/live/core.go</code><span class="desc">Holds persisted global/per-unit pause state.</span></li>
+            <li><code class="path">z-nile/go/internal/live/ops.go</code><span class="desc">Adds <code>pause</code> and <code>resume</code> daemon ops.</span></li>
+            <li><code class="path">z-nile/go/internal/live/types.go</code><span class="desc">Adds pause fields to <code>Snapshot</code> and events.</span></li>
+            <li><code class="path">z-nile/go/internal/live/live_test.go</code><span class="desc">Tests pause/resume persistence and events.</span></li>
+            <li><code class="path">z-nile/go/internal/web/web.go</code><span class="desc">Adds <code>Silent</code>, <code>LostSince</code>, <code>Paused</code>, <code>QueuePath</code>, <code>DispatchDir</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/web/web_test.go</code><span class="desc">Tests additive <code>/api/state</code> fields.</span></li>
+            <li><code class="path">z-nile/go/internal/web/queue.go</code><span class="desc">Serves <code>GET /api/queue</code> with ETag/304 and symlink guards.</span></li>
+            <li><code class="path">z-nile/go/internal/web/queue_test.go</code><span class="desc">Tests strict decode, caps, and ETag/304.</span></li>
+            <li><code class="path">z-nile/go/internal/web/trail.go</code><span class="desc">Serves bounded <code>GET /api/trail/&lt;id&gt;</code> tail without path leaks.</span></li>
+            <li><code class="path">z-nile/go/internal/web/trail_test.go</code><span class="desc">Tests ID validation, tailing, symlinks, and 304.</span></li>
+            <li><code class="path">z-nile/go/internal/web/approvals.go</code><span class="desc">Registers new routes in <code>routes</code> and <code>postOnlyRoutes</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/web/actions.go</code><span class="desc">Adds owner POST handlers and strict validators.</span></li>
+            <li><code class="path">z-nile/go/internal/web/actions_test.go</code><span class="desc">Tests auth, Origin, strict JSON, and 409 handling.</span></li>
+            <li><code class="path">z-nile/go/internal/web/approvals_test.go</code><span class="desc">Reviews expanded route set and isolation bans.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/appd.go</code><span class="desc">Wires <code>QueuePath</code> and <code>DispatchDir</code> into <code>web.Handler</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/engine.go</code><span class="desc">Implements <code>ReleaseClaim</code>, <code>SpawnWorker</code>, and <code>RunControl</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/livecmd/owner_test.go</code><span class="desc">Tests detached spawn, log rotation, and active-worker 409.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>God View UI, regressions &amp; docs</span><span class="cnt">6</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/app/index.html</code><span class="desc">Deletes <code>god.run-controls</code> and <code>god.sidepane-run</code> mock blocks.</span></li>
+            <li><code class="path">z-nile/app/live.js</code><span class="desc">Registers both live slots, queue drawer, claim recovery, and trail tail.</span></li>
+            <li><code class="path">z-nile/tests/tooling/app-live.node.js</code><span class="desc">Updates God View live regression fixtures.</span></li>
+            <li><code class="path">z-nile/tests/tooling/app-links.node.js</code><span class="desc">Keeps link assertions aligned with live run controls.</span></li>
+            <li><code class="path">z-nile/tests/tooling/live-cli.watch.txt</code><span class="desc">Watches new Go sources for live CLI tests.</span></li>
+            <li><code class="path">z-nile/skills/zz-rules/SKILL.md</code><span class="desc">Documents new routes and <code>--owner-release</code>.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">live daemon &amp; isolated web routes</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="20" width="132" height="150" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="82" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">Pure Go + CLI</text>
+          <text x="82" y="72" text-anchor="middle" font-size="10.5" fill="var(--text-2)">work/queuefacts.go</text>
+          <text x="82" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-2)">livefacts/queue.json</text>
+          <text x="82" y="112" text-anchor="middle" font-size="10.5" fill="var(--text-2)">release --owner-release</text>
+          <text x="82" y="132" text-anchor="middle" font-size="10.5" fill="var(--text-2)">boundcmd hook guard</text>
+          <text x="82" y="152" text-anchor="middle" font-size="10.5" fill="var(--text-2)">refs/zn/state/status CAS</text>
+          <line x1="148" y1="95" x2="174" y2="95" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="170,90 180,95 170,100" fill="var(--ok-fg)"/>
+          <rect x="180" y="20" width="130" height="150" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="245" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">znlive Daemon</text>
+          <text x="245" y="72" text-anchor="middle" font-size="10.5" fill="var(--text-2)">paused.json + SSE</text>
+          <text x="245" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-2)">GET /api/queue</text>
+          <text x="245" y="112" text-anchor="middle" font-size="10.5" fill="var(--text-2)">GET /api/trail/&lt;id&gt;</text>
+          <text x="245" y="132" text-anchor="middle" font-size="10.5" fill="var(--text-2)">POST /claims/release</text>
+          <text x="245" y="152" text-anchor="middle" font-size="10.5" fill="var(--text-2)">POST /spawn &amp; /control</text>
+          <line x1="310" y1="95" x2="334" y2="95" stroke="var(--teal-fg)" stroke-width="2"/>
+          <polygon points="330,90 340,95 330,100" fill="var(--teal-fg)"/>
+          <rect x="340" y="20" width="106" height="150" rx="10" fill="var(--accent-bg)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="393" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">God View UI</text>
+          <text x="393" y="78" text-anchor="middle" font-size="10.5" fill="var(--text-2)">god.run-controls</text>
+          <text x="393" y="100" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Running badges</text>
+          <text x="393" y="122" text-anchor="middle" font-size="10.5" fill="var(--text-2)">god.sidepane-run</text>
+          <text x="393" y="144" text-anchor="middle" font-size="10.5" fill="var(--text-2)">live trail.log tail</text>
+        </svg>
+      </div>
+      <p class="caption">Every read stays isolated and ETag-cached; every mutation requires an owner token and delegates to native Go CLI commands.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs (G1–G5)</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Reuse <code>work</code> + <code>queue.json</code></h3>
+        <div class="tag-row">Decision · G2</div>
+        <ul class="pros">
+          <li>Zero duplicated planner logic; rank-1 pick always matches <code>./zn work next</code>.</li>
+          <li><code>internal/web</code> never reads <code>.trackers/</code> or spawns <code>os/exec</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds one atomic facts file (<code>&lt;liveDir&gt;/queue.json</code>) refreshed on tracker mutations.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: <code>zn release --owner-release</code> on status bus</h3>
+        <div class="tag-row">Decision · G3</div>
+        <ul class="pros">
+          <li>Reuses <code>bus.MutateStatusCAS</code> and <code>stop.Run</code>; plain <code>./zn release</code> stays unchanged.</li>
+          <li>Blocked for agents by both <code>agentenv.All()</code> and <code>boundcmd</code> hook (<code>approve</code>).</li>
+        </ul>
+        <ul class="cons">
+          <li>Healthy live <code>working</code> workers return <code>409 Conflict</code> instead of releasing.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 3: God View slots + approved chore <code>c0780</code></h3>
+        <div class="tag-row">Decision · G5</div>
+        <ul class="pros">
+          <li>Deletes both mock blocks inside the single God View Control Center with zero duplicate pages.</li>
+          <li>Reuses already-approved narrowing chore <code>c0780</code> (<code>R0495</code>) instead of filing a duplicate.</li>
+        </ul>
+        <ul class="cons">
+          <li>Waits for <code>R0495</code> to bind onto <code>origin/main</code> before <code>f0566</code> can be readied.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0566 · zn-contract b4cc74ed6346 · self-contained explainer · run ./zn explain f0566</footer>
+
+</div>
+</body>
+</html>

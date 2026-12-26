@@ -82,6 +82,7 @@ func TestAC1_QueueFactsClaimClassificationAndGoHygiene(t *testing.T) {
 		"internal/cmd/work/queuefacts.go",
 		"internal/cmd/livefacts/queuefacts.go",
 		"internal/web/queue.go",
+		"internal/web/trail.go",
 	}
 	fset := token.NewFileSet()
 	for _, rel := range requiredNew {
@@ -125,7 +126,7 @@ func TestAC1_QueueFactsClaimClassificationAndGoHygiene(t *testing.T) {
 		}
 	}
 
-	// 3. Pure internal/cmd/work/queuefacts.go has zero os/os/exec I/O imports; internal/web/queue.go has zero os/exec or internal/cmd imports
+	// 3. Pure queuefacts.go has zero os/os/exec/net/http imports; internal/web/{queue,trail}.go have zero os/exec or internal/cmd imports
 	checkNoImports := func(rel string, banned []string) {
 		full := filepath.Join(goRoot, filepath.FromSlash(rel))
 		raw, err := os.ReadFile(full)
@@ -147,8 +148,9 @@ func TestAC1_QueueFactsClaimClassificationAndGoHygiene(t *testing.T) {
 	}
 	checkNoImports("internal/cmd/work/queuefacts.go", []string{"os", "os/exec", "net/http"})
 	checkNoImports("internal/web/queue.go", []string{"os/exec", "znile/internal/cmd"})
+	checkNoImports("internal/web/trail.go", []string{"os/exec", "znile/internal/cmd"})
 
-	// 4. Exhaustive integration hooks across work, livefacts, release, boundcmd, web, and livecmd
+	// 4. Integration hooks across work, livefacts, release, boundcmd, live, web, and livecmd
 	checkContains := func(rel string, needles ...string) {
 		full := filepath.Join(goRoot, filepath.FromSlash(rel))
 		raw, err := os.ReadFile(full)
@@ -166,11 +168,14 @@ func TestAC1_QueueFactsClaimClassificationAndGoHygiene(t *testing.T) {
 	checkContains("internal/cmd/livefacts/queuefacts.go", "RefreshQueue", "queue.json")
 	checkContains("internal/cmd/release/release.go", "--owner-release")
 	checkContains("internal/boundcmd/boundcmd.go", "--owner-release")
-	checkContains("internal/web/web.go", "QueuePath", "Silent")
+	checkContains("internal/live/ops.go", `"pause"`, `"resume"`)
+	checkContains("internal/web/web.go", "QueuePath", "DispatchDir", "Silent", "Paused")
+	checkContains("internal/web/approvals.go", "/api/queue", "/api/claims/release", "/api/workers/spawn", "/api/run/control")
 	checkContains("internal/web/queue.go", "O_NOFOLLOW", "O_NONBLOCK", "/api/queue")
-	checkContains("internal/web/actions.go", "/api/claims/release", "/api/workers/spawn", "ReleaseClaim", "SpawnWorker")
-	checkContains("internal/livecmd/appd.go", "queue.json")
-	checkContains("internal/livecmd/engine.go", "ReleaseClaim", "SpawnWorker", "Setsid", "worker-spawn.log")
+	checkContains("internal/web/trail.go", "O_NOFOLLOW", "O_NONBLOCK", "trail.log")
+	checkContains("internal/web/actions.go", "ReleaseClaim", "SpawnWorker", "RunControl")
+	checkContains("internal/livecmd/appd.go", "queue.json", "DispatchDir")
+	checkContains("internal/livecmd/engine.go", "ReleaseClaim", "SpawnWorker", "RunControl", "Setsid", "worker-spawn.log")
 
 	// 5. Run Go unit suites across all touched packages
 	runGoAC1(t, goRoot, "test", "-count=1",
@@ -178,6 +183,7 @@ func TestAC1_QueueFactsClaimClassificationAndGoHygiene(t *testing.T) {
 		"./internal/cmd/livefacts",
 		"./internal/cmd/release",
 		"./internal/boundcmd",
+		"./internal/live",
 		"./internal/web",
 		"./internal/livecmd",
 	)
