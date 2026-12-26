@@ -1,0 +1,5 @@
+Commit: e1fad3427ce1e9d6b855c17007aa38362cdc56a1
+Patch: 75c7a42ea11f28d337d978f12298d2c41f783766
+# Refute 001: c0359 (code mode)
+
+- F1: fixed b70030aee: Replaced `changed="$(git diff ...)"` + `printf '%s\n' "$changed" | grep -Eq ...` in `.github/workflows/static.yml` with a second temp file (`changed="$(mktemp)"`, initialized alongside `list` before `trap 'rm -f "$list" "$changed"' EXIT`), writing `git diff --name-only "$DIFF_BASE" HEAD >"$changed"` as a standalone statement and running `if grep -Eq '(^|/)(stylua|selene)\.toml$' "$changed"; then`; consequences: eliminates SIGPIPE (exit 141) under `set -euo pipefail` and avoids buffering large diffs in shell memory, keeps `set -e` failing closed on `git diff` errors, and ensures `set -u` never trips inside the `EXIT` trap on `workflow_dispatch` or early exit; verified by bounded probe (`diff_bytes=117512`, `rc=1`, caught `existing_bad.luau`) and `./zn check c0359` (5/5 PASS) without editing sequestered `acceptance/ac1_static_workflow_test.go`.
