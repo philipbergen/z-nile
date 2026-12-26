@@ -143,13 +143,20 @@ return t.spec("the rule and its call sites", function(it)
 
 	it("AC6: ./zn sync runs the reaper, through the same --auto path, before it fetches", function()
 		-- c0524 override: the sync command is the Go zn's (z-nile/engine is deleted): internal/cmd/sync/sync.go
+		-- c0779 override: d0740 moved git fetch into stateutil.FetchMain in internal/cmd/stateutil/stophelper.go
 		local function goCode(text: string): string
 			return (string.gsub(text, "//[^\n]*", "")) -- a commented call is no call
 		end
 		local body = goCode(read("z-nile/go/internal/cmd/sync/sync.go"))
 		local call = string.find(body, "opts.ReapAuto(ctx, env)", 1, true)
-		local fetch = string.find(body, '"fetch"', 1, true)
+		local fetch = string.find(body, "stateutil.FetchMain(ctx, env)", 1, true)
 		t.expect(call ~= nil and fetch ~= nil and (call :: number) < (fetch :: number)).toBe(true)
+		local stophelper = goCode(read("z-nile/go/internal/cmd/stateutil/stophelper.go"))
+		local fmStart = string.find(stophelper, "func FetchMain(", 1, true)
+		t.expect(fmStart ~= nil).toBe(true)
+		local fmEnd = string.find(stophelper, "\nfunc ", (fmStart :: number) + 1, true)
+		local fetchMain = string.sub(stophelper, fmStart :: number, fmEnd)
+		t.expect(has(fetchMain, '"fetch"')).toBe(true)
 		-- and the call is the --auto one: the reaper's, asking the guards quietly
 		t.expect(has(body, '[]string{"--auto"}')).toBe(true)
 		local engine = ""
