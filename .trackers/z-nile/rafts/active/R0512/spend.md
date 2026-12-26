@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0775 | defect |  | 3338 | 96 | 0.0 | 1925707 |
 
-**Total:** +3338 / -96 lines, 0.0 agent-minutes, 1925707 tokens over 29 records
-<!-- totals: added=3338 removed=96 minutes=0.0 records=29 tokens=1925707 -->
+**Total:** +3338 / -96 lines, 0.0 agent-minutes, 1925707 tokens over 32 records
+<!-- totals: added=3338 removed=96 minutes=0.0 records=32 tokens=1925707 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
@@ -14,3 +14,4 @@
 | design-review | 0 | 0 | 0.0 | 593840 |
 | build | 1930 | 88 | 0.0 | 0 |
 | code-review | 364 | 3 | 0.0 | 558132 |
+| deliver | 0 | 0 | 0.0 | 0 |
