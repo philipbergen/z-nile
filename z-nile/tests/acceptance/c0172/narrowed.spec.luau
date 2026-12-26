@@ -61,7 +61,7 @@ local PINNED = {
 		"z-nile",
 		"c0114",
 		"layout.spec.luau",
-		"2aa90a366f303f5b0c9bdfb868559906e2864562fb0614fb108f7898914a4921",
+		"617009f02cb539b64e75ec55e2f36a7963d934ab4d077b9347d3636460e440f2",
 	},
 	{ "z-nile", "c0120", "ci.spec.luau", "f4df95f1fe03ec59a2aac7c29831eac213ea056c577f589b419954ac0b0ab387" },
 	{

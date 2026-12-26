@@ -176,7 +176,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		at(s, "| release | `./zn release <R-id> [--force]` |", w)
 		at(
 			s,
-			"`lessons`, `raft-plan` (without `--apply`), `skills --check` and `capture <id>` (they only read)",
+			"`lessons`, `raft-plan` (without `--apply`), `plan show|check` (they only read), `decision show|check` (read-only), `skills --check` and `capture <id>` (they only read)",
 			w
 		)
 		at(

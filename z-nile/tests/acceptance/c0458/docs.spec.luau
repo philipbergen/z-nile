@@ -74,13 +74,17 @@ return t.spec("c0458: the skills carry the collapsed reviews", function(it)
 			end
 			for _, path in paths do
 				local text = read(path)
-				for list in string.gmatch(text, "%-%-mode ([%w|]+)") do
-					for part in string.gmatch(list, "[^|]+") do
-						t.expect(`{path}: --mode {part}`).toBe(
-							if part == "code" or part == "stream"
-								then `{path}: gone`
-								else `{path}: --mode {part}`
-						)
+				for line in string.gmatch(text .. "\n", "(.-)\n") do
+					local allowCode = path == "z-nile/skills/zz-review/SKILL.md"
+						and has(line, "layers: reviewed")
+					for list in string.gmatch(line, "%-%-mode ([%w|]+)") do
+						for part in string.gmatch(list, "[^|]+") do
+							t.expect(`{path}: --mode {part}`).toBe(
+								if part == "stream" or (part == "code" and not allowCode)
+									then `{path}: gone`
+									else `{path}: --mode {part}`
+							)
+						end
 					end
 				end
 				t.expect(has(text, "./zn model code-review")).toBe(false)

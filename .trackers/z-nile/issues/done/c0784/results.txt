@@ -1,0 +1,39 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0116/docs.spec.luau
+	z-design designs one issue, claims it alone, keeps its reviews on it, and makes no raft
+	z-raft holds the policy, the lock, the commands, the raft's design and the coherence review
+	zz-rules states the lock, the commands in every list, and who sets design:
+	zz-review, zz-stats, z-ready, the README, AGENTS.md and the usage move with it
+z-nile/tests/acceptance/c0117/docs.spec.luau
+	every model step's skill carries the same headless section, before its lessons
+	who reviews is the model ./zn model names, wherever a skill says so
+	z-idea lands without asking, and a layer is not reviewed on its own (c0458)
+	z-code ends at Ready to merge under the dispatcher
+	zz-rules has the Dispatch section and names the dispatcher in its lists
+	zz-test lists a model CLI started by a check as caught only by review
+	the README draws the dispatcher and .models.toml as built
+	AGENTS.md and the usage name the dispatcher
+	the raft's prompt template names skills and the architecture path and pastes neither
+z-nile/tests/acceptance/c0172/narrowed.spec.luau
+	each narrowed spec is exactly the narrowed text
+z-nile/tests/acceptance/c0458/docs.spec.luau
+	AC3: zz-review keeps every Code check under a `## Code mode` heading, has no Stream mode, and Final mode applies the checks to every raft
+	AC3: z-design requires a passing design review only for a risky ticket, and no skill names the removed modes or the removed engine answers
+z-nile/tests/acceptance/c0523/ready-stop-start.spec.luau
+	Go ready, stop, and start pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0547/stack-checkdesign-lessons-trace.spec.luau
+	Go stack, check-design, lessons, and trace pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0611/go-and-docs.spec.luau
+	gofmt, vet, sigguard, stdlib-only go.mod, doc comments, approval guard, TestNativeGoCommands and the gostatus command count
+	cachepaths, the fence's allow list, usage and skills restate the hooks and the cache
+	c0191/hooks.spec.luau is pinned whole: the stand-in answers zn hook, no real zn starts, the CPU and exit cases stay
+	c0524/gate-and-hooks.spec.luau is pinned whole: the hooks run zn hook with no perl, fence.sh keeps its perl
+	no promoted acceptance spec other than the two Overrides names is changed
+z-nile/tests/acceptance/f0464/docs.spec.luau
+	AC6: z-design ends at ./zn ready <issue-id>, not z-raft
+	AC6: z-ready readies a raftless issue alone, light only by light.luau, --on outside the dispatcher
+	AC6: z-raft has no default raft and keeps the rafting PR and coherence review for named rafts
+	AC6: z-work's ready <issue> is for any level, and the walk to a named issue readies, not rafts
+	AC6: zz-rules' raft-plan row, ready row and the dispatcher's chain say there is no rafting step
+	AC6: no skill, document or engine message still says z-raft makes every raft or groups a raftless ticket
+	AC6: the README's flow and AGENTS.md's table say the same

@@ -156,7 +156,11 @@ return t.spec("c0117 docs", function(it)
 	-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)
 	it("z-idea lands without asking, and a layer is not reviewed on its own (c0458)", function()
 		at(skill("z-idea"), "Under the dispatcher, land without asking (the user started it)", "z-idea")
-		at(skill("zz-execute"), "A layer is not reviewed on its own (c0458)", "zz-execute")
+		at(
+			skill("zz-execute"),
+			"There is no review of a layer or of a ticket on its own (c0458)",
+			"zz-execute"
+		)
 	end)
 
 	-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)

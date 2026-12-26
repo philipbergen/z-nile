@@ -101,12 +101,12 @@ local LUAU_RUNS: { { args: string, code: number, stdout: string, stderr: string 
 		args = "check-design c0011",
 		code = 1,
 		stderr = "",
-		stdout = '(a) AC1 is under ### Checked but check.sh has no check "AC1: ..." line\n(c) Regression guard: has no Regression guard section\n',
+		stdout = '(a) AC1 is under ### Checked but check.sh has no check "AC1: ..." line\n(c) Regression guard: has no Regression guard section\nSteelman: a normal design needs a "Simpler:" line under "## Steelman": the simpler architecture you would choose if the project were your own (z-design step 3)\n',
 	},
 	{
 		args = "check-design",
 		code = 1,
-		stderr = "usage: ./zn check-design <id|R-id>\n",
+		stderr = "usage: zn check-design <id|R-id>\n",
 		stdout = "",
 	},
 	{
@@ -154,7 +154,7 @@ local LUAU_RUNS: { { args: string, code: number, stdout: string, stderr: string 
 	{
 		args = "lessons --check --tags",
 		code = 2,
-		stderr = "--tags, --check, --graduate, --check-review, --uncovered and --unattributed take no other option\nusage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n       ./zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]\n",
+		stderr = "--tags, --check, --graduate, --check-review, --uncovered and --unattributed take no other option\nusage: zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n       zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]\n",
 		stdout = "",
 	},
 	{
@@ -172,7 +172,7 @@ local LUAU_RUNS: { { args: string, code: number, stdout: string, stderr: string 
 	{
 		args = "trace R0001 --check",
 		code = 1,
-		stderr = "no .trackers/z-nile/rafts/active/R0001/trace.md: run ./zn trace R0001 and fill the table\n",
+		stderr = "no .trackers/z-nile/rafts/active/R0001/trace.md: run zn trace R0001 and fill the table\n",
 		stdout = "",
 	},
 	{
@@ -295,7 +295,7 @@ return t.spec(
 				fs.writeDir(`{repo}/.trackers/z-nile/issues/active/c0010/acceptance`)
 				fs.writeFile(
 					`{repo}/.trackers/z-nile/issues/active/c0010/c0010.md`,
-					"---\nid: c0010\ntype: chore\ntitle: Demo layer\nslug: demo-layer\nraft: R0001\ndepends_on: []\nemergent: false\nrisk: normal\ndesign: ready\ncreated: 2026-12-01\nstatus: active-a-b-c\n---\n\n# c0010: Demo layer\n\n## Problem\n- Something must work.\n\n## Solution\n- Make it work.\n\n## Design\nDetails.\n\n## Unknowns & experiments\n- E1 (read): inspected repo.\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- acceptance/demo.spec.luau :: works as expected -> AC1\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: works as expected\n"
+					"---\nid: c0010\ntype: chore\ntitle: Demo layer\nslug: demo-layer\nraft: R0001\ndepends_on: []\nemergent: false\nrisk: normal\ndesign: ready\ncreated: 2026-12-01\nstatus: active-a-b-c\n---\n\n# c0010: Demo layer\n\n## Problem\n- Something must work.\n\n## Solution\n- Make it work.\n\n## Steelman\nSimpler: none — demo fixture.\n\n## Design\nDetails.\n\n## Unknowns & experiments\n- E1 (read): inspected repo.\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- acceptance/demo.spec.luau :: works as expected -> AC1\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: works as expected\n"
 				)
 				fs.writeFile(
 					`{repo}/.trackers/z-nile/issues/active/c0010/check.sh`,

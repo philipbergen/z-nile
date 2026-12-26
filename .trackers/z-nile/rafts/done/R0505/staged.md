@@ -1,0 +1,5 @@
+raft: R0505
+main: bcb0a499c0c447840e817fcaebcc87ae3cca0013
+tree: 477d6d1753de5216d1fccb86c74598789166398b1a51aaa1a66f49cbe39f5037
+gate: affected
+when: 2026-12-26T07:15:30Z
