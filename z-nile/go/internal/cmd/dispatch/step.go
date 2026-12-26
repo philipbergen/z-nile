@@ -567,6 +567,31 @@ func (r *modelRun) prompt() (string, error) {
 	if in.Lapsed, err = r.lapsed(r.step, r.opts.mode, r.id); err != nil {
 		return "", err
 	}
+	if r.step == reviewStep && (r.opts.mode == "final" || r.opts.mode == "code") {
+		var raftItem *store.Item
+		if r.opts.mode == "final" && r.item != nil && r.item.Kind == store.KindRaft {
+			raftItem = r.item
+		} else if r.opts.mode == "code" && r.item != nil && r.item.Kind == store.KindIssue {
+			if rawDoc, rerr := os.ReadFile(filepath.Join(r.itemRoot(), filepath.FromSlash(r.item.Doc))); rerr == nil {
+				if raftID := cli.LenientFront(string(rawDoc))["raft"]; raftID != "" {
+					if tr, terr := store.OpenTracker(r.cwd); terr == nil {
+						if ri, gerr := tr.Find(raftID); gerr == nil && ri != nil {
+							raftItem = ri
+						}
+					}
+				}
+			}
+		}
+		if raftItem != nil {
+			if raftDoc, ok := deliveryutil.ReadRaftDocForClosing(r.ctx, r.cwd, r.env.Environ, *raftItem); ok {
+				diffs, _, derr := deliveryutil.LoadClosesDiffs(r.ctx, r.cwd, r.env.Environ, raftDoc)
+				if derr != nil {
+					return "", derr
+				}
+				in.ClosesDiffs = diffs
+			}
+		}
+	}
 	return dispatch.Prompt(in), nil
 }
 

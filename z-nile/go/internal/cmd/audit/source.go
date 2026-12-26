@@ -11,6 +11,7 @@ import (
 	"znile/internal/gitx"
 	"znile/internal/outcomes"
 	"znile/internal/projects"
+	"znile/internal/trackerfmt"
 )
 
 // TreeCache caches git blob bytes by lowercase hex object ID across revisions of one audit comparison.
@@ -42,12 +43,13 @@ type lsTreeRecord struct {
 }
 
 type gitTreeSource struct {
-	dir       string
-	entries   map[string]gitTreeEntry
-	dirs      map[string][]DirEntry
-	childSeen map[string]map[string]bool
-	allFiles  []string
-	blobs     map[string][]byte
+	dir         string
+	entries     map[string]gitTreeEntry
+	dirs        map[string][]DirEntry
+	childSeen   map[string]map[string]bool
+	allFiles    []string
+	blobs       map[string][]byte
+	preSplitDoc func(id string) (string, bool)
 }
 
 func isRegularMode(mode string) bool { return mode == "100644" || mode == "100755" }
@@ -194,12 +196,13 @@ func (s *gitTreeSource) filesUnder(dir string) []string {
 
 func (s *gitTreeSource) tree() Tree {
 	return Tree{
-		Root:       s.dir,
-		ReadFile:   s.readFile,
-		ReadDir:    s.readDir,
-		IsFile:     s.isFile,
-		IsDir:      s.isDir,
-		FilesUnder: s.filesUnder,
+		Root:        s.dir,
+		ReadFile:    s.readFile,
+		ReadDir:     s.readDir,
+		IsFile:      s.isFile,
+		IsDir:       s.isDir,
+		FilesUnder:  s.filesUnder,
+		PreSplitDoc: s.preSplitDoc,
 	}
 }
 
@@ -323,7 +326,12 @@ func OpenTree(ctx context.Context, dir string, env []string, rev string, cache *
 	src.sortDirs()
 	found := scanItemsTree(src.tree(), reg)
 
-	candidates := make([]string, 0, 1+len(guardutil.LegacyCounters)+len(reg.Roots())+2*len(found))
+	rootsCopy := append([]string(nil), reg.Roots()...)
+	src.preSplitDoc = func(id string) (string, bool) {
+		return preSplitDocFromGitAt(ctx, src.dir, env, rootsCopy, rev, id)
+	}
+
+	candidates := make([]string, 0, 1+len(guardutil.LegacyCounters)+len(reg.Roots())+3*len(found))
 	candidates = append(candidates, guardutil.CounterFile)
 	candidates = append(candidates, guardutil.LegacyCounters...)
 	for _, r := range reg.Roots() {
@@ -332,6 +340,9 @@ func OpenTree(ctx context.Context, dir string, env []string, rev string, cache *
 	for _, item := range found {
 		candidates = append(candidates, item.Path+"/"+item.ID+".md")
 		candidates = append(candidates, item.Path+"/provenance.md")
+		if item.Kind == "issue" {
+			candidates = append(candidates, item.Path+"/"+trackerfmt.GuessesFile)
+		}
 	}
 
 	pendingOID := make(map[string]bool)

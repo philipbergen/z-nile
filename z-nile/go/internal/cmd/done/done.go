@@ -315,6 +315,10 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
+	if err := checkClosingDone(ctx, e, *raft, bindIssues, marked, minRound); err != nil {
+		return err
+	}
+
 	if problem := reviewProblem(e.RepoRoot, tracker, *raft, minRound); problem != "" {
 		return stateutil.CLIFail(problem)
 	}
@@ -533,7 +537,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			guessCount := 0
 			if raw, rerr := os.ReadFile(filepath.Join(mDir, query.GuessesFile)); rerr == nil {
 				if gs, gerr := query.ParseGuesses(string(raw)); gerr == nil {
-					guessCount = len(gs)
+					guessCount = trackerfmt.CountActiveGuesses(gs)
 					totalGuesses += guessCount
 				}
 			}

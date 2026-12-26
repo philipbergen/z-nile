@@ -890,8 +890,9 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 		item.HasGuesses = true
 		item.GuessesText = gText
 		if gs, gerr := trackerfmt.ParseGuesses(gText); gerr == nil {
-			facts := make([]GuessFact, 0, len(gs))
-			for _, g := range gs {
+			active := trackerfmt.ActiveGuesses(gs)
+			facts := make([]GuessFact, 0, len(active))
+			for _, g := range active {
 				facts = append(facts, GuessFact{
 					ID: g.ID, Step: g.Step, When: g.When, Open: g.Open, Chose: g.Chose, Why: g.Why,
 				})

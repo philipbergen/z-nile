@@ -215,7 +215,7 @@ func CopyOf(doc string, parts map[string]string, approval, guesses *string, acti
 	if guesses != nil {
 		c.HasGuesses = true
 		if list, err := query.ParseGuesses(*guesses); err == nil {
-			c.Guesses = len(list)
+			c.Guesses = query.CountActiveGuesses(list)
 		}
 	}
 	if approval == nil {

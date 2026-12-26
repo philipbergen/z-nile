@@ -54,6 +54,21 @@ func AppendGuess(existing, step, when, open, chose, why string) (text string, id
 	return trackerfmt.AppendGuess(existing, step, when, open, chose, why)
 }
 
+// ActiveGuesses returns only guesses whose MovedTo field is empty.
+func ActiveGuesses(list []Guess) []Guess {
+	return trackerfmt.ActiveGuesses(list)
+}
+
+// CountActiveGuesses returns the number of guesses whose MovedTo field is empty.
+func CountActiveGuesses(list []Guess) int {
+	return trackerfmt.CountActiveGuesses(list)
+}
+
+// GuessesExtend reports whether after preserves every guess in before unchanged (allowing MovedTo "" -> target only).
+func GuessesExtend(before, after []Guess) (ok bool, lostID string) {
+	return trackerfmt.GuessesExtend(before, after)
+}
+
 // NormalizeContractText normalizes CR/CRLF line endings to LF and ensures a trailing LF on non-empty text.
 func NormalizeContractText(text string) string {
 	return trackerfmt.NormalizeContractText(text)
@@ -334,7 +349,13 @@ func RunGuesses(ctx context.Context, pos []string, flagOpts map[string][]string,
 				}
 			}
 		}
-		fmt.Fprintf(opts.Stdout, "%s: %d guesses, %s\n", issue.ID, len(list), state)
+		activeCount := CountActiveGuesses(list)
+		movedCount := len(list) - activeCount
+		if movedCount > 0 {
+			fmt.Fprintf(opts.Stdout, "%s: %d guesses (%d moved), %s\n", issue.ID, activeCount, movedCount, state)
+		} else {
+			fmt.Fprintf(opts.Stdout, "%s: %d guesses, %s\n", issue.ID, activeCount, state)
+		}
 		if hasFile && problem == "" {
 			for _, line := range strings.Split(text, "\n") {
 				if strings.HasPrefix(line, "- ") {

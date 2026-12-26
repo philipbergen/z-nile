@@ -214,7 +214,7 @@ func (r *reader) guessesAt(s *standing, dir string) ([]query.Guess, error) {
 	if err != nil {
 		return nil, nil // its verdict already counts none, as the contract does
 	}
-	return list, nil
+	return query.ActiveGuesses(list), nil
 }
 
 // revision is the short commit of the place.

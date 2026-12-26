@@ -9,6 +9,12 @@ import (
 	"znile/internal/handoff"
 )
 
+// ClosesDiff pairs one Closes: commit SHA with its git patch text for closing-raft review briefs.
+type ClosesDiff struct {
+	SHA  string
+	Diff string
+}
+
 // PromptInput is what a model step's prompt names.
 type PromptInput struct {
 	Step        string
@@ -28,6 +34,7 @@ type PromptInput struct {
 	Lapsed      string // a final review: why the raft, readied as light, is not light at its tip
 	Staged      bool   // a tracker-only step that works from the main checkout, which Worktree then names (f0618)
 	StageDir    string // a staged step: the item's stage, "" when its command opens one
+	ClosesDiffs []ClosesDiff
 }
 
 // the checks of zz-review's Code mode, which every final review applies
@@ -57,6 +64,45 @@ func CodeChecks() []string { return slices.Clone(codeChecks) }
 func FinalBrief(id string) string {
 	return fmt.Sprintf(" This final review is the raft's one adversarial review: no per-layer code review is run. It covers the code as well as the fit to the idea. Read the diff (git diff origin/main...HEAD) and the tests, not only trace.md, apply every check of zz-review's Code checks to it (%s) and record them in final-review-NNN.md. For each ticket with no passing design-review-NNN.md (an easy ticket's short note, or a normal ticket whose designer skipped the review), judge its design with zz-review design mode's checks; and if the ticket needs more than it has, say so with a line in the review: an easy ticket that is not easy, Level: normal or Level: risky; a ticket that needs a design review, Level: risky (in a raft of several tickets name the ticket: Level: <ticket> <level>). A line below the ticket's own level raises nothing, and one at it raises only a ticket that has just a short note. Run it on a model other than the one that built it (zn model final-review --for %s names it). Rounds follow the code maximum of the raft's highest level.",
 		strings.Join(codeChecks, ", "), id)
+}
+
+// ClosingBrief renders closing-raft instructions and fenced diffs for code-review and final-review briefs.
+func ClosingBrief(diffs []ClosesDiff) string {
+	if len(diffs) == 0 {
+		return ""
+	}
+	shas := make([]string, 0, len(diffs))
+	for _, d := range diffs {
+		shas = append(shas, d.SHA)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n\nThis is a closing raft covering already-merged commits on origin/main. Read every diff below and record a top-level `Read: %s` line in your review listing every Closes: commit you read.\n", strings.Join(shas, ", "))
+	for _, d := range diffs {
+		fence := fenceFor(d.Diff)
+		fmt.Fprintf(&b, "\n### Merged commit %s\n%sdiff\n%s", d.SHA, fence, d.Diff)
+		if !strings.HasSuffix(d.Diff, "\n") {
+			b.WriteByte('\n')
+		}
+		fmt.Fprintf(&b, "%s\n", fence)
+	}
+	return b.String()
+}
+
+func fenceFor(text string) string {
+	maxRun := 0
+	cur := 0
+	for i := 0; i < len(text); i++ {
+		if text[i] == '`' {
+			cur++
+			if cur > maxRun {
+				maxRun = cur
+			}
+		} else {
+			cur = 0
+		}
+	}
+	n := max(4, maxRun+1)
+	return strings.Repeat("`", n)
 }
 
 // LapsedNote tells the final review of a raft readied as light what the light rule measured at its tip.
@@ -102,11 +148,11 @@ func task(in PromptInput) string {
 		if in.Marked {
 			traceOut = "trace-NNN.md"
 		}
-		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in final mode. The skeleton is from `zn trace %[2]s%[7]s`. Fill it at `%[3]s/trace.md`, then verify with `zn trace %[2]s%[7]s --check --file %[3]s/trace.md`: a stale line names a commit that came after the table. Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers both and moves them into place as `final-review-NNN.md` and `%[8]s`.%[4]s%[5]s %[6]s",
-			in.SkillPath, in.ID, in.StateDir, FinalBrief(in.ID), lapsed, check, throughFlag, traceOut)
+		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in final mode. The skeleton is from `zn trace %[2]s%[7]s`. Fill it at `%[3]s/trace.md`, then verify with `zn trace %[2]s%[7]s --check --file %[3]s/trace.md`: a stale line names a commit that came after the table. Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers both and moves them into place as `final-review-NNN.md` and `%[8]s`.%[4]s%[5]s %[6]s%[9]s",
+			in.SkillPath, in.ID, in.StateDir, FinalBrief(in.ID), lapsed, check, throughFlag, traceOut, ClosingBrief(in.ClosesDiffs))
 	case in.Step == review && in.Mode == "code":
-		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in code mode (per-layer review of a risk: risky layer). Include `Verdict:` and `Inputs: <commit sha>` lines and do NOT write `Commit:` or `Patch:` lines (the dispatcher stamps them). Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers and stamps it into `%[2]s`'s folder as `review-NNN.md`. %[4]s",
-			in.SkillPath, in.ID, in.StateDir, check)
+		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in code mode (per-layer review of a risk: risky layer). Include `Verdict:` and `Inputs: <commit sha>` lines and do NOT write `Commit:` or `Patch:` lines (the dispatcher stamps them). Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers and stamps it into `%[2]s`'s folder as `review-NNN.md`. %[4]s%[5]s",
+			in.SkillPath, in.ID, in.StateDir, check, ClosingBrief(in.ClosesDiffs))
 	case in.Step == review:
 		mode := in.Mode
 		if mode == "" {

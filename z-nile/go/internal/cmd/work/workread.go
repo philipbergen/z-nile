@@ -21,6 +21,7 @@ import (
 	"znile/internal/cmd/restack"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/cmd/trace"
 	"znile/internal/completion"
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
@@ -802,6 +803,16 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 		fact.Layers = r.layerFacts(raftStoreItem, fact.Marked, fact.Issues, tips, base)
 		fact.Stacked = r.stacked(fact.Issues, fact.Layers, tips, base, h.on == "" || fact.OnLanded)
 		fact.RestackStopped = r.restackStopped(id)
+		if _, isClosing, cerr := trackerfmt.ParseCloses(text); cerr != nil {
+			fact.ClosesProblem = fmt.Sprintf("%s: invalid Closes: line: %s", id, cerr.Error())
+		} else if isClosing {
+			diffs, _, derr := deliveryutil.LoadClosesDiffs(r.ctx, r.env.RepoRoot, r.env.Environ, text)
+			if derr != nil {
+				fact.ClosesProblem = fmt.Sprintf("%s: failed to load Closes: diffs: %s", id, derr.Error())
+			} else {
+				fact.ClosesDiffs = diffs
+			}
+		}
 	}
 	// only a raft whose document says `light: true` is ever light, and only an active one is judged
 	marked := front["light"] == "true" || cli.LenientFront(sides[id+".md"])["light"] == "true"
@@ -925,8 +936,15 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 	raft.Light = front["light"] == "true"
 	raft.OnMembers = onMembers
 	raft.Landed = landed
-	why, _ := deliveryutil.ReadyCheckReason(raft)
-	return why
+	if why, _ := deliveryutil.ReadyCheckReason(raft); why != "" {
+		return why
+	}
+	if _, isClosing, cerr := trackerfmt.ParseCloses(text); cerr != nil || isClosing {
+		if verr := deliveryutil.ValidateClosingRaft(r.ctx, r.env.RepoRoot, r.env.Environ, id, text, members, originMain, trace.IsSourcePath); verr != nil {
+			return verr.Error()
+		}
+	}
+	return ""
 }
 
 // memberCopy is an active member as a layer's tree has it.
@@ -1220,7 +1238,7 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 		guessCount := 0
 		if gt := c.files[query.GuessesFile]; gt != "" {
 			if parsed, gerr := query.ParseGuesses(gt); gerr == nil {
-				guessCount = len(parsed)
+				guessCount = trackerfmt.CountActiveGuesses(parsed)
 			}
 		}
 		rwOpen := false
