@@ -1,0 +1,36 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 02:42	2 specs	0	0	test			10.911	6.328		10.911	tokens,ai
+2026-12-26 02:53	affected	0	0	test			648.978	39.400		648.978	tokens,ai
+2026-12-26 02:53	4 runs	0	0	other			41.128	0.523			tokens,ai
+2026-12-26 02:53	c0359: extract CheckLuau, gate judgePR, add static.yml, update zz-rules	209	16	build							tokens,wall,cpu,ai
+2026-12-26 02:56	2 specs	0	0	test			6.890	5.369		6.890	tokens,ai
+2026-12-26 02:58	static	0	0	test			142.778	15.433		142.778	tokens,ai
+2026-12-26 02:59	1 spec	0	0	test			19.873	6.545		19.873	tokens,ai
+2026-12-26 02:59	1 spec	0	0	test			3.051	1.451		3.051	tokens,ai
+2026-12-26 02:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 03:02	affected	0	0	test			153.342	26.817		153.342	tokens,ai
+2026-12-26 03:13	2 specs	0	0	test			5.534	4.216		5.534	tokens,ai
+2026-12-26 03:14	affected	0	0	test			13.731	9.281		13.731	tokens,ai
+2026-12-26 03:17	review-001	0	0	code-review	291911	gemini-4-neon-high	514.006	303.821	514.006		
+2026-12-26 03:14	2 runs	0	0	other			29.244	89.883			tokens,ai
+2026-12-26 03:17	c0359: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 03:19	2 specs	0	0	test			4.027	3.066		4.027	tokens,ai
+2026-12-26 03:18	1 run	0	0	other			8.734	3.227			tokens,ai
+2026-12-26 03:19	c0359: avoid pipefail SIGPIPE in static.yml config check	4	3	code-review							tokens,wall,cpu,ai
+2026-12-26 03:20	c0359: harvest and verification log for review-001 F1	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 03:22	2 specs	0	0	test			50.195	5.988		50.195	tokens,ai
+2026-12-26 03:23	2 specs	0	0	test			5.249	3.971		5.249	tokens,ai
+2026-12-26 03:27	static	0	0	test			211.930	14.823		211.930	tokens,ai
+2026-12-26 03:27	1 spec	0	0	test			4.068	2.953		4.068	tokens,ai
+2026-12-26 03:27	1 spec	0	0	test			0.606	0.658		0.606	tokens,ai
+2026-12-26 03:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 03:27	c0359: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 03:30	R0498: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 03:31	R0498: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 03:37	affected	0	0	test			204.624	25.027		204.624	tokens,ai
+2026-12-26 03:39	affected	0	0	test			31.661	9.523		31.661	tokens,ai
+2026-12-26 03:39	3 specs	0	0	test			10.225	4.771		10.225	tokens,ai
+2026-12-26 03:39	3 runs	0	0	other			30.926	68.393			tokens,ai
+2026-12-26 03:40	R0498: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 03:47	affected	0	0	test			147.399	34.008		147.399	tokens,ai
+2026-12-26 03:52	R0498: bind c0359	208	15	deliver	24987479	gemini-4-neon-xhigh					wall,cpu,ai

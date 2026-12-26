@@ -150,6 +150,17 @@ func (d *dispatcher) judgePR(gate, id string, pr *dispatch.PR, folder string) (s
 	if why := trackerstate.Check(d.inMain, base, ref, reg.Roots(), opts); why != "" {
 		return why, nil
 	}
+	raw, _, ok := d.gitRaw(d.main, "diff-tree", "-r", "--raw", "--no-renames", "--no-abbrev", base, ref)
+	if !ok {
+		return "what it changes could not be read for the static stages", nil
+	}
+	entries, err := trackerstate.ParseRaw(raw)
+	if err != nil {
+		return err.Error(), nil
+	}
+	if why, err := stagegate.CheckLuau(d.ctx, d.main, d.env.Environ, entries); why != "" || err != nil {
+		return why, err
+	}
 	return d.backstop(pr.Number, main, ref, reg.Roots(), rafts, doc)
 }
 

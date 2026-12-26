@@ -138,6 +138,20 @@ One procedure for every change: a raft, a capture, a prep or an edit.
 3. **Merge** a PR only when the conditions under Merging hold. A raft is landed by `./zn done` (one `--no-ff` merge, not a squash) once its review is resolved. Any other PR is merged with `gh pr merge --squash`. A prep the user didn't ask for is not merged without asking, and a capture they didn't ask for is not landed without asking. Under the dispatcher, a step neither asks nor merges: once its PR is open and its spend recorded it ends, and the dispatcher passes the prep and rafting gates itself (the user started it, c0117 G4). (A capture has no PR: `./zn land` in step 2 is its landing.)
 4. **After the merge, one chained command, run last**: `[ -n "${dir:-}" ] &&` `./zn tmp rm "$dir"`; `"<root>/zn" sync; git -C <root> worktree remove <path> && git -C <root> branch -D <branch>; git -C <root> worktree prune`. `<root>` is the first path in `git worktree list`; `sync` fast-forwards the root and rebuilds its board. When the session works inside the worktree (with z-work it started in the main checkout and `cd`'d into the worktree), removing it removes the session's own directory, so every command after it must use `-C <root>` or absolute paths, and nothing should run after this command: post the final report first. The alternative is to leave removal to `./zn worktree-prune`, run later from the main checkout.
 
+**CI green is not the gate.** `.github/workflows/deploy.yml` runs no gate and `.github/workflows/static.yml` runs only `stylua --check` and `selene --quiet`. Whoever merges a PR by hand must first run `stylua --check` and `selene --quiet` over the PR head's changed `.luau` files **inside the PR's worktree** (never in the main checkout where `HEAD == origin/main`):
+
+```bash
+set -euo pipefail
+git fetch origin main
+list="$(mktemp)"
+trap 'rm -f "$list"' EXIT
+git diff --name-only --diff-filter=ACMR -z origin/main...HEAD -- '*.luau' >"$list"
+xargs -0 -r -n 100 stylua --check -- <"$list"
+xargs -0 -r -n 100 selene --quiet -- <"$list"
+```
+
+This rule records the 2026-11-15 incident (`#397`, `#399`, `#408`, `#417` left `main` failing `stylua --check` on 16 files and `selene` on two warnings until `#433`) and `c0292`'s `E3`.
+
 ## Merging
 The agent that delivered the change merges its own PR once the evidence is in. Don't wait for a human. Merge only when **all** of these hold:
 1. **For a raft**, `./zn done` succeeded: the one review (the final review) is answered and the raft's `check.sh` passed. The PR is ready, not draft, and has no unresolved `BLOCKED:` comment. The review is already on the PR as a comment (zz-execute Phase 4). A refuted finding, a high finding that was not fixed, or a failed Judged criterion stays open until the raft document's `## Open to the human` records `Ruled (user, YYYY-MM-DD):` for it; `./zn done` refuses before that. A medium or low finding that is fixed, or deferred to a backlog issue, does not block (zz-execute Phase 4 step 6).

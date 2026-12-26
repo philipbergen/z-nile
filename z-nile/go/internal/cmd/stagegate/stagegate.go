@@ -271,30 +271,42 @@ func (g Gate) Prep() (string, error) {
 	return Audit(g.Ctx, g.Dir, g.Env, g.Home, g.Main, g.Merged, roots, nil, docPath)
 }
 
-// static is why what the candidate changes fails a static stage the gate runs, "" when none does: every Luau file it
-// adds or changes passes stylua --check and selene, read from the candidate under its own path in the repository
-// (so each finds the configuration the gate's run finds), and the lessons check finds no problem on the candidate
-// that main does not have. A prep or a raft lands with no pull request, so no branch gate ran these.
-func (g Gate) static(reg projects.Registry, roots []string, entries []trackerstate.Entry) (string, error) {
-	lessonTouched := false
+// CheckLuau checks every added or modified .luau entry with stylua --check and selene --quiet,
+// returning the first refusal naming the path and tool, or "" when all pass.
+func CheckLuau(ctx context.Context, dir string, env []string, entries []trackerstate.Entry) (string, error) {
 	for _, e := range entries {
-		if dispatch.IsLesson(e.Path) {
-			lessonTouched = true
-		}
 		if e.Status == "D" || !strings.HasSuffix(e.Path, ".luau") {
 			continue
 		}
-		text, ok := g.gitRaw("cat-file", "blob", e.NewBlob)
-		if !ok {
+		text, _, code, err := cli.GitRun(ctx, dir, env, "cat-file", "blob", e.NewBlob)
+		if err != nil || code != 0 {
 			return fmt.Sprintf("%s could not be read for the static stages", e.Path), nil
 		}
 		for _, tool := range [][]string{
 			{"stylua", "--check", "--stdin-filepath", e.Path, "-"},
 			{"selene", "--quiet", "-"},
 		} {
-			if said, ok := g.tool(text, tool...); !ok {
+			if said, ok := runTool(ctx, dir, env, text, tool...); !ok {
 				return fmt.Sprintf("%s does not pass %s: %s", e.Path, tool[0], said), nil
 			}
+		}
+	}
+	return "", nil
+}
+
+// static is why what the candidate changes fails a static stage the gate runs, "" when none does: every Luau file it
+// adds or changes passes stylua --check and selene, read from the candidate under its own path in the repository
+// (so each finds the configuration the gate's run finds), and the lessons check finds no problem on the candidate
+// that main does not have. A prep or a raft lands with no pull request, so no branch gate ran these.
+func (g Gate) static(reg projects.Registry, roots []string, entries []trackerstate.Entry) (string, error) {
+	if why, err := CheckLuau(g.Ctx, g.Dir, g.Env, entries); why != "" || err != nil {
+		return why, err
+	}
+	lessonTouched := false
+	for _, e := range entries {
+		if dispatch.IsLesson(e.Path) {
+			lessonTouched = true
+			break
 		}
 	}
 	if !lessonTouched && !g.harvestOn() {
@@ -303,9 +315,9 @@ func (g Gate) static(reg projects.Registry, roots []string, entries []trackersta
 	return g.lessonsAdded(reg, roots)
 }
 
-// tool runs a static tool in the repository with text on its standard input; said is what it printed.
-func (g Gate) tool(text string, args ...string) (said string, ok bool) {
-	cmd, err := stateutil.CommandInEnv(g.Ctx, g.Dir, g.Env, args[0], args[1:]...)
+// runTool runs a static tool in the repository with text on its standard input; said is what it printed.
+func runTool(ctx context.Context, dir string, env []string, text string, args ...string) (said string, ok bool) {
+	cmd, err := stateutil.CommandInEnv(ctx, dir, env, args[0], args[1:]...)
 	if err != nil {
 		return err.Error(), false
 	}

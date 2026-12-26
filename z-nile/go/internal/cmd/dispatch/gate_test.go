@@ -285,3 +285,29 @@ func TestAfterMerge(t *testing.T) {
 	pr.JudgedMain = ""
 	after("never judged", "")
 }
+
+func TestJudgePRStaticLuauChecks(t *testing.T) {
+	t.Parallel()
+	folder := strings.TrimSuffix(items, "/") + "/c0010"
+	doc := folder + "/c0010.md"
+	ready := issueDoc("c0010", "prepared-amber-walrus-copper", "", "ready")
+	r := newRig(t, map[string]string{
+		folder + "/acceptance/del.spec.luau": "--!strict\nlocal _ = 1\n",
+	})
+	for i, tc := range []struct {
+		name  string
+		gate  string
+		files map[string]string
+		want  string
+	}{
+		{"prep clean and deleted", dispatch.GatePrep, map[string]string{doc: ready, folder + "/acceptance/ok.spec.luau": "--!strict\nlocal _ = 1\n", folder + "/acceptance/del.spec.luau": "-"}, ""},
+		{"prep unformatted", dispatch.GatePrep, map[string]string{doc: ready, folder + "/acceptance/bad.spec.luau": "local _=1\n"}, "stylua"},
+		{"prep selene warning", dispatch.GatePrep, map[string]string{doc: ready, folder + "/acceptance/warn.spec.luau": "--!strict\nlocal a = 1\nlocal function f()\n\tlocal a = 2\n\treturn a\nend\nreturn f, a\n"}, "selene"},
+		{"raft unformatted", dispatch.GateRaft, map[string]string{rafts + "R0013/experiments/bad.luau": "local _=1\n"}, "stylua"},
+		{"raft selene warning", dispatch.GateRaft, map[string]string{rafts + "R0013/experiments/warn.luau": "--!strict\nlocal a = 1\nlocal function f()\n\tlocal a = 2\n\treturn a\nend\nreturn f, a\n"}, "selene"},
+		{"clean still hits backstop", dispatch.GatePrep, map[string]string{doc: "no frontmatter\n", folder + "/acceptance/ok2.spec.luau": "--!strict\nlocal _ = 1\n"}, "its merge would add an audit error"},
+	} {
+		why, _ := r.judge(tc.gate, "c0010", folder, "origin/main", 200+i, tc.files)
+		expectWhy(t, tc.name, why, tc.want)
+	}
+}
