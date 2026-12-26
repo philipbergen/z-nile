@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="b9083ebacc8a43446e78b84589073b1f9e34137e7a89627ca5440b026cd5a648">
+<title>c0780: Narrow God View Grand Plan and live slot acceptance tests</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff3d6;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0780: Narrow God View Grand Plan and live slot assertions</h1>
+  <p>Test-only chore unblocking <code>f0755</code> (Grand Plan 1–3 column grid), <code>f0562</code> (explainer and staged slots), <code>f0566</code> (run-controls and sidepane-run slots), and <code>f0446</code> (stats slot) with zero production code changes.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Four promoted acceptance suites currently require the old fixed-width river/ELK layout and require five God View slots to stay mocked forever. That blocks replacing those mocks with live UX piece by piece (as the God View scope decision asks) and blocks switching the canvas to Grand Plan's responsive 1–3 column tributary grid. This chore narrows only those exact assertions so both the current mocked river/ELK layout and the incoming live slots and 1–3 column Grand Plan grids pass, while keeping every unreplaced mock check, DOM-measurement ban, nested-interactive check, cycle-safety check, and 4-state filter check strict. It also retargets AC12's mock-isolation mutant to <code>god.bundling</code> and refreshes the stale <code>G=</code> digest in <code>done/f0630/check.sh</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180">
+    <rect x="20" y="25" width="180" height="55" rx="8" fill="#fff3d6" stroke="#7a5a18"/>
+    <text x="110" y="48" text-anchor="middle" font-size="13" fill="#2c2723">5 target slots</text>
+    <text x="110" y="66" text-anchor="middle" font-size="11" fill="#6e655a">must stay Mock only</text>
+    <rect x="230" y="25" width="180" height="55" rx="8" fill="#fff3d6" stroke="#7a5a18"/>
+    <text x="320" y="48" text-anchor="middle" font-size="13" fill="#2c2723">f0630/f0703/f0712</text>
+    <text x="320" y="66" text-anchor="middle" font-size="11" fill="#6e655a">fixed 288px river / elk only</text>
+    <rect x="440" y="25" width="180" height="55" rx="8" fill="#fff3d6" stroke="#7a5a18"/>
+    <text x="530" y="48" text-anchor="middle" font-size="13" fill="#2c2723">m-iso &amp; done/f0630</text>
+    <text x="530" y="66" text-anchor="middle" font-size="11" fill="#6e655a">god.stats + stale G= digest</text>
+    <rect x="140" y="108" width="360" height="46" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="320" y="136" text-anchor="middle" font-size="13" fill="#2c2723">Blocks f0755, f0562, f0566, and f0446</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/tests/acceptance/f0630/godview.test.mjs</code>: branch AC4 on <code>data-layout-mode="grand-plan"</code> (preserving river mode verbatim and all non-layout invariants); narrow AC5 (<code>god.run-controls</code>), AC6 (<code>god.outbox-staged</code>), AC8 (<code>god.sidepane-explainer</code>, <code>god.sidepane-run</code>), and AC9 (<code>god.stats</code>) to accept owned mock or non-empty live slot content; retarget AC12 <code>m-iso</code> from <code>god.stats</code> to <code>god.bundling</code>.</li>
+    <li><code>z-nile/tests/acceptance/f0703/tributary-tiers.test.mjs</code>: add <code>isGrandPlan</code> helper and branch AC2–AC5 for <code>data-layout-mode="grand-plan"</code> (1–3 column bounds, unique tributaries/nodes, kept tier/filter/DOM-measurement/theme-token checks) while leaving river mode verbatim.</li>
+    <li><code>z-nile/tests/acceptance/f0712/godview-elk.test.mjs</code>: accept <code>data-layout-mode</code> <code>"elk"</code> or <code>"grand-plan"</code> in AC1 (1–3 column bounds, unique tributaries/nodes, zero dangling endpoints) and allow cross-tributary jump links in AC2 under <code>"grand-plan"</code>, leaving ELK mode, AC3, and AC5 verbatim.</li>
+    <li><code>z-nile/tests/acceptance/c0705/narrowed.spec.luau</code>: update line 76 anchor to <code>"if (runMark) {"</code> while keeping every other AC5 anchor and mutant kill intact.</li>
+    <li><code>.trackers/z-nile/issues/done/f0630/check.sh</code>: refresh only <code>G=</code> to the masked SHA-256 digest of the narrowed <code>godview.test.mjs</code> + <code>page-harness.mjs</code> + <code>facts.mjs</code> (restoring the stale digest left by <code>c0746</code> and keeping <code>C=</code> unchanged).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180">
+    <rect x="20" y="25" width="180" height="58" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="110" y="48" text-anchor="middle" font-size="13" fill="#2c2723">5 target slots</text>
+    <text x="110" y="66" text-anchor="middle" font-size="11" fill="#1a7f37">owned mock OR live non-empty</text>
+    <rect x="230" y="25" width="180" height="58" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="320" y="48" text-anchor="middle" font-size="13" fill="#2c2723">Mode-aware layout</text>
+    <text x="320" y="66" text-anchor="middle" font-size="11" fill="#1a7f37">river/elk strict + grand-plan 1-3 col</text>
+    <rect x="440" y="25" width="180" height="58" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="530" y="48" text-anchor="middle" font-size="13" fill="#2c2723">m-iso &amp; done/f0630</text>
+    <text x="530" y="66" text-anchor="middle" font-size="11" fill="#1a7f37">god.bundling + fresh G= digest</text>
+    <rect x="140" y="110" width="360" height="46" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="320" y="138" text-anchor="middle" font-size="13" fill="#2c2723">Unblocks f0755, f0562, f0566, and f0446 cleanly</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Branch layout checks on existing <code>data-layout-mode="grand-plan"</code></h3>
+    <ul class="pros">
+      <li>Preserves all strict 288px river and ELK checks verbatim until <code>f0755</code> lands.</li>
+      <li>Reuses the existing <code>data-layout-mode</code> attribute without inventing speculative CSS selectors.</li>
+    </ul>
+    <ul class="cons">
+      <li><code>f0755</code> must emit <code>data-layout-mode="grand-plan"</code> (and optional <code>data-grid-cols</code> 1–3).</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Retarget AC12 <code>m-iso</code> mutant to <code>god.bundling</code></h3>
+    <ul class="pros">
+      <li>Keeps mock-isolation verification unconditionally active after <code>f0446</code> removes <code>god.stats</code>.</li>
+    </ul>
+    <ul class="cons">
+      <li>Needs retargeting again only if <code>f0565</code> later removes <code>god.bundling</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
