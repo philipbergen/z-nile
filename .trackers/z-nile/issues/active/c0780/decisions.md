@@ -15,3 +15,19 @@
 - Pros: Keeps the mock-isolation negative check unconditionally active even after f0446 deletes the god.stats mock block
 - Cons: Will need updating again only if f0565 later removes god.bundling
 - Ref: none
+
+## D3 | implementation | 2026-12-26 | Exclude data-not-live from narrowed live slot checks
+- Trigger: choice
+- Choice: Add !slot.querySelector('[data-not-live]') on all five narrowed live slots in f0630/godview.test.mjs
+- Alternatives: Leave innerHTML.trim().length > 0 only
+- Pros: Fails closed when fillSlots() falls back to MOCK.render()->notLive()
+- Cons: Requires one extra selector check per narrowed live slot
+- Ref: none
+
+## D4 | implementation | 2026-12-26 | Adapt synthetic fixture in acceptance/godview_narrow_test.go
+- Trigger: guess
+- Choice: Add part:()=>innerHTML, substitute model.statsScope.key for god.stats, and remove unused money/prng KIT helpers in noStatsApp
+- Alternatives: Escalate for a spec edit round
+- Pros: Matches live.js register()/statsScope contracts and app-surfaces unused-kit check without changing any AC invariant or Overrides entry
+- Cons: Modifies existing acceptance fixture (recorded as G1/G2 for final-review Acceptance audit)
+- Ref: G1, G2

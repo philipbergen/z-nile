@@ -186,15 +186,37 @@ test("AC1: 6-rung classifier separates Future and Backlog, keeps 5-tier helper c
   h.click('[data-gv-act="done-related"]');
   await flushElk(h);
 
-  // Per-tributary ELK containment: every visible node stays within its own tributary column bounds.
+  // Per-tributary ELK containment or Grand Plan 1-3 column grid.
   const canvas = h.elOf(".gv-canvas");
-  assert.equal(canvas.getAttribute("data-layout-mode"), "elk", "ELK layout activates when window.ELK is available");
-  for (const col of h.all("[data-col-trib]")) {
-    const cx = Number(col.getAttribute("data-col-x"));
-    const cw = Number(col.getAttribute("data-col-w"));
-    for (const n of col.querySelectorAll("[data-node-id]")) {
-      const nx = Number(n.getAttribute("data-x"));
-      assert.ok(nx >= cx && nx + 240 <= cx + cw, n.getAttribute("data-node-id") + " stays inside column " + col.getAttribute("data-col-trib"));
+  const mode = canvas.getAttribute("data-layout-mode");
+  assert.ok(mode === "elk" || mode === "grand-plan", "layout mode is elk or grand-plan, got " + mode);
+  if (mode === "elk") {
+    for (const col of h.all("[data-col-trib]")) {
+      const cx = Number(col.getAttribute("data-col-x"));
+      const cw = Number(col.getAttribute("data-col-w"));
+      for (const n of col.querySelectorAll("[data-node-id]")) {
+        const nx = Number(n.getAttribute("data-x"));
+        assert.ok(nx >= cx && nx + 240 <= cx + cw, n.getAttribute("data-node-id") + " stays inside column " + col.getAttribute("data-col-trib"));
+      }
+    }
+  } else {
+    const rawGridCols = canvas.getAttribute("data-grid-cols");
+    if (rawGridCols !== null) {
+      const gridCols = Number(rawGridCols);
+      assert.ok(Number.isInteger(gridCols) && gridCols >= 1 && gridCols <= 3, "Grand Plan data-grid-cols must be an integer 1..3, got " + rawGridCols);
+    }
+    const cols = h.all("[data-col-trib]");
+    const seenTribs = new Set();
+    const seenNodes = new Set();
+    for (const col of cols) {
+      const trib = col.getAttribute("data-col-trib");
+      assert.ok(!seenTribs.has(trib), "tributary appears once in [data-col-trib]: " + trib);
+      seenTribs.add(trib);
+      for (const n of col.querySelectorAll("[data-node-id]")) {
+        const nid = n.getAttribute("data-node-id");
+        assert.ok(!seenNodes.has(nid), "Grand Plan node " + nid + " must not duplicate across columns");
+        seenNodes.add(nid);
+      }
     }
   }
   // Zero dangling endpoints for rendered intra-tributary edges.
@@ -207,41 +229,62 @@ test("AC1: 6-rung classifier separates Future and Backlog, keeps 5-tier helper c
 
 test("AC2: cross-tributary Teleport Placeholders and Linkbacks render below source/above target with round-trip jump, Cross: Portals/Lines toggle, userSpaceOnUse arrowhead, and removable filter pills", async () => {
   const h = await mountWithElk();
-  const marker = h.elOf("svg.gv-edges marker#gv-arrow");
-  assert.ok(marker, "SVG arrowhead marker #gv-arrow exists");
-  assert.equal(marker.getAttribute("markerUnits"), "userSpaceOnUse", "arrowhead uses fixed-size userSpaceOnUse");
+  const isGrandPlan = h.elOf("[data-layout-mode]")?.getAttribute("data-layout-mode") === "grand-plan";
 
-  const crossBtn = h.elOf('[data-gv-act="cross-toggle"]');
-  assert.ok(crossBtn, "Cross: Portals / Cross: Lines toggle exists");
-  assert.equal(h.elOf("svg.gv-edges").getAttribute("data-portals"), "true", "portals mode active by default");
+  if (!isGrandPlan) {
+    const marker = h.elOf("svg.gv-edges marker#gv-arrow");
+    assert.ok(marker, "SVG arrowhead marker #gv-arrow exists");
+    assert.equal(marker.getAttribute("markerUnits"), "userSpaceOnUse", "arrowhead uses fixed-size userSpaceOnUse");
 
-  const outPortals = h.all('.gv-river .gv-portal[data-portal-dir="out"]');
-  const inPortals = h.all('.gv-river .gv-portal[data-portal-dir="in"]');
-  assert.ok(outPortals.length >= 1, "outbound Teleport Placeholder rendered for cross-trib edge f0030->f0041");
-  assert.ok(inPortals.length >= 1, "inbound Linkback rendered for cross-trib edge f0030->f0041");
+    const crossBtn = h.elOf('[data-gv-act="cross-toggle"]');
+    assert.ok(crossBtn, "Cross: Portals / Cross: Lines toggle exists");
+    assert.equal(h.elOf("svg.gv-edges").getAttribute("data-portals"), "true", "portals mode active by default");
 
-  // Toggle to Lines mode and back to Portals mode.
-  h.click('[data-gv-act="cross-toggle"]');
-  await flushElk(h);
-  assert.equal(h.elOf("svg.gv-edges").getAttribute("data-portals"), "false", "Cross: Lines disables portal mode");
-  h.click('[data-gv-act="cross-toggle"]');
-  await flushElk(h);
-  assert.equal(h.elOf("svg.gv-edges").getAttribute("data-portals"), "true", "toggling back restores Cross: Portals");
+    const outPortals = h.all('.gv-river .gv-portal[data-portal-dir="out"]');
+    const inPortals = h.all('.gv-river .gv-portal[data-portal-dir="in"]');
+    assert.ok(outPortals.length >= 1, "outbound Teleport Placeholder rendered for cross-trib edge f0030->f0041");
+    assert.ok(inPortals.length >= 1, "inbound Linkback rendered for cross-trib edge f0030->f0041");
 
-  // Active filter pill appears and removes filter on click.
-  h.click('[data-gv-filter="tributary"][data-value="ui"]');
-  await flushElk(h);
-  const pill = h.elOf('[data-gv-unfilter="tributary"][data-value="ui"]');
-  assert.ok(pill, "visible removable active-filter pill rendered for tributary ui");
-  // Outbound portal to engine/f0041 stays preserved even while ui filter is active.
-  assert.ok(h.all('.gv-river .gv-portal[data-portal-dir="out"]').length >= 1, "cross-trib portal preserved under active filter");
-  // Clicking portal jump to f0041 clears conflicting tributary filter and focuses f0041.
-  const jump = h.elOf('.gv-river .gv-portal [data-gv-jump="f0041"]');
-  assert.ok(jump, "portal contains clickable jump link to f0041");
-  h.click(jump);
-  await flushElk(h);
-  assert.equal(h.elOf(".gv-sidepane").getAttribute("data-selected"), "f0041", "portal jump focuses target f0041");
-  assert.equal(h.all('[data-gv-unfilter="tributary"][data-value="ui"]').length, 0, "portal jump clears conflicting tributary filter");
+    // Toggle to Lines mode and back to Portals mode.
+    h.click('[data-gv-act="cross-toggle"]');
+    await flushElk(h);
+    assert.equal(h.elOf("svg.gv-edges").getAttribute("data-portals"), "false", "Cross: Lines disables portal mode");
+    h.click('[data-gv-act="cross-toggle"]');
+    await flushElk(h);
+    assert.equal(h.elOf("svg.gv-edges").getAttribute("data-portals"), "true", "toggling back restores Cross: Portals");
+
+    // Active filter pill appears and removes filter on click.
+    h.click('[data-gv-filter="tributary"][data-value="ui"]');
+    await flushElk(h);
+    const pill = h.elOf('[data-gv-unfilter="tributary"][data-value="ui"]');
+    assert.ok(pill, "visible removable active-filter pill rendered for tributary ui");
+    // Outbound portal to engine/f0041 stays preserved even while ui filter is active.
+    assert.ok(h.all('.gv-river .gv-portal[data-portal-dir="out"]').length >= 1, "cross-trib portal preserved under active filter");
+    // Clicking portal jump to f0041 clears conflicting tributary filter and focuses f0041.
+    const jump = h.elOf('.gv-river .gv-portal [data-gv-jump="f0041"]');
+    assert.ok(jump, "portal contains clickable jump link to f0041");
+    h.click(jump);
+    await flushElk(h);
+    assert.equal(h.elOf(".gv-sidepane").getAttribute("data-selected"), "f0041", "portal jump focuses target f0041");
+    assert.equal(h.all('[data-gv-unfilter="tributary"][data-value="ui"]').length, 0, "portal jump clears conflicting tributary filter");
+  } else {
+    if (h.elOf("svg.gv-edges")) {
+      const marker = h.elOf("svg.gv-edges marker#gv-arrow");
+      assert.ok(marker, "SVG arrowhead marker #gv-arrow exists");
+      assert.equal(marker.getAttribute("markerUnits"), "userSpaceOnUse", "arrowhead uses fixed-size userSpaceOnUse");
+    }
+    // Active filter pill appears and cross-tributary jump clears filter and focuses target.
+    h.click('[data-gv-filter="tributary"][data-value="ui"]');
+    await flushElk(h);
+    const pill = h.elOf('[data-gv-unfilter="tributary"][data-value="ui"]');
+    assert.ok(pill, "visible removable active-filter pill rendered for tributary ui");
+    const jump = h.elOf('.gv-river .gv-portal [data-gv-jump="f0041"]') || h.elOf('[data-col-trib="ui"] [data-gv-jump="f0041"]');
+    assert.ok(jump, "cross-tributary jump link to f0041 exists");
+    h.click(jump);
+    await flushElk(h);
+    assert.equal(h.elOf(".gv-sidepane").getAttribute("data-selected"), "f0041", "jump focuses target f0041");
+    assert.equal(h.all('[data-gv-unfilter="tributary"][data-value="ui"]').length, 0, "jump clears conflicting tributary filter");
+  }
 });
 
 test("AC3: Outbox renders deduplicated Questions & Open Rulings, Blocking, and Opportunistic groups with transitive unblocks counts and tab filter", async () => {

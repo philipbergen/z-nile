@@ -1,0 +1,11 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 02:27	1 spec	0	0	test			5.430	4.756		5.430	tokens,ai
+2026-12-26 02:29	1 spec	0	0	test			7.320	4.809		7.320	tokens,ai
+2026-12-26 02:30	1 spec	0	0	test			6.510	5.502		6.510	tokens,ai
+2026-12-26 02:29	7 runs	0	0	other			21.520	21.180			tokens,ai
+2026-12-26 02:30	c0780: narrow God View layout and live-slot assertions	359	177	build							tokens,wall,cpu,ai
+2026-12-26 02:31	1 spec	0	0	test			5.590	4.285		5.590	tokens,ai
+2026-12-26 02:31	static	0	0	test			6.727	12.149		6.727	tokens,ai
+2026-12-26 02:31	1 spec	0	0	test			6.376	4.388		6.376	tokens,ai
+2026-12-26 02:31	1 spec	0	0	test			10.259	4.795		10.259	tokens,ai
+2026-12-26 02:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

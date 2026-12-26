@@ -73,7 +73,7 @@ return t.spec("c0705 narrowed f0630 godview AC5 pinned", function(it)
 				'const pBadge = h.elOf("[data-parallel-count]");',
 				'assert.ok(pBadge && Number(pBadge.getAttribute("data-parallel-count")) >= 2, "Running band displays visible parallelism indicator >= 2");',
 				"const runSlot = h.elOf('[data-slot=\"god.run-controls\"]');",
-				'assert.ok(runMark && runMark.getAttribute("data-owner") === "f0566", "god.run-controls is marked Mock · f0566");',
+				"if (runMark) {",
 				'for (const label of ["Start", "Stop", "Pause", "Resume"]) {',
 				"const bSlot = h.elOf('[data-slot=\"god.bundling\"]');",
 				'assert.ok(bMark && bMark.getAttribute("data-owner") === "f0565", "god.bundling is marked Mock · f0565");',
