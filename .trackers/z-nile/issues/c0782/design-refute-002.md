@@ -1,0 +1,3 @@
+# Design refute 002
+
+- F1: fixed: updated `c0782.md` Design section 3 step 3 to route `ch.Status == "T"` explicitly to the non-regular file mode refusal (`%s: %s has non-regular file mode (%s -> %s); only 100644/100755 files may be adapted`) while keeping `A`/`D`/other non-`M` statuses on add/delete/status refusals (and step 4 catching `Status: "M"` non-regular edits such as `120000 -> 120000`), added `Status: "T"`, `Status: "A"` (`OldMode: "000000"`), `Status: "D"` (`NewMode: "000000"`), and `Status: "M"` (`120000 -> 120000`) to the editable unit test plan, and refreshed `<meta name="zn-contract">` in `explainer.html`; consequences: `TestC0782AC2` symlink swap matches Design section 3 verbatim without altering `T1`, and `A`/`D` diagnostics remain exact.

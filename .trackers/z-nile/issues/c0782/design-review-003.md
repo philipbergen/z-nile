@@ -1,0 +1,12 @@
+# Review 003: c0782 (design mode)
+Inputs: stage `.cache/plumbing/c0782` (base `82562970fa4207296a41237ec43d5daf77af5e39`), `.trackers/z-nile/issues/c0782/{design-review-002.md,design-refute-002.md,c0782.md,check.sh,explainer.html,harvest.md,decisions.md,acceptance/done_check_digest_test.go,acceptance/done_cmd_digest_test.go}`, `z-nile/go/internal/trackerfmt/{acceptance_audit.go,contract.go}`, `z-nile/go/internal/cmd/query/acceptance.go`, `z-nile/go/internal/trackerstate/trackerstate.go` (delta-only check of Round 2 answer; `origin/main` has no `acceptance/` files for `c0782`, 0 adapted files)
+
+Round 2 answer verified — F1 is accepted and closed:
+- `c0782.md` Design section 3 step 3 now routes `ch.Status == "T"` explicitly to the non-regular file mode refusal (`%s: %s has non-regular file mode (%s -> %s); only 100644/100755 files may be adapted`) while keeping `A`/`D`/other non-`M` statuses on add/delete/status refusals, and step 4 stays right after to catch `Status: "M"` non-regular edits (`120000 -> 120000`). Verified against `trackerstate.ParseRaw` (which parses `T` verbatim), `query.AcceptanceDiff`, `query.CheckRaftAcceptance`, and sequestered `TestC0782AC2` (`acceptance/done_check_digest_test.go:415-423`): an in-place symlink swap emits `Status: "T"` (`100755 -> 120000`), hits step 3 before step 6 (`DoneCheckInputs`), and satisfies `c0782RequireRefusal(..., "symlink", "non-regular", "mode")` without changing `T1`.
+- `c0782.md` `## Test plan` includes editable unit test coverage for `Status: "T"` (symlink swap), `Status: "A"` (`OldMode: "000000"`), `Status: "D"` (`NewMode: "000000"`), and `Status: "M"` (`120000 -> 120000`).
+- `explainer.html` `<meta name="zn-contract">` (`55c2b9c1252f9701ff0930cc7f170edbe29f9a87e5a8acbc1a751c4b14a2572e`) matches `trackerfmt.BuildContract` + `trackerfmt.HashContract` for the updated `c0782.md` and `check.sh`.
+- `check.sh` `T1` (`191023012424550019e04f6f12e66d4e55f930954a3e93cdcee0b6785a31e410`) and `T2` (`4f3d5f0257f261f69245b407b381bfbdd07aa34c43490d44ec42e2b2dc182f33`) still match the masked SHA-256 digests of `acceptance/done_check_digest_test.go` and `acceptance/done_cmd_digest_test.go`.
+- `harvest.md` records `design-review-002 F1 (erred z-design, upstream zz-review): z-design/walk-refute-added-cases-against-the-order-of-effects`, matching `design-review-002.md` and an existing `when: design` lesson.
+- No new defects found in the touched lines; `origin/main` has no `acceptance/` files for `c0782` (0 adapted files).
+
+Verdict: approve

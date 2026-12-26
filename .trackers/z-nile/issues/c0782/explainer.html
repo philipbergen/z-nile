@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="55c2b9c1252f9701ff0930cc7f170edbe29f9a87e5a8acbc1a751c4b14a2572e">
+<title>c0782: Allow done check digest override</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --err-bg: #fdecec;
+    --err-fg: #9f1239;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .meta { color: var(--text-2); font-size: 0.95rem; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0782: Allow done check digest override</h1>
+  <p class="meta">Unblocks narrowing chores like <code>c0778</code> by allowing strictly verified, digest-only edits to <code>done/&lt;id&gt;/check.sh</code> when declared in <code>Overrides:</code>.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Some finished issues pin SHA-256 hashes of their promoted test files inside <code>done/&lt;id&gt;/check.sh</code> (for example, <code>G=&lt;64-hex&gt;</code> in <code>f0630/check.sh</code>). When a later narrowing chore updates one of those promoted test files, it also has to update the matching hash line in <code>done/&lt;id&gt;/check.sh</code>. Today, <code>CheckAcceptanceAdaptations</code> unconditionally rejects every <code>check.sh</code> modification during execution, deadlocking chores like <code>c0778</code> (<code>R0496</code>) and <code>c0780</code> (<code>R0495</code>).</p>
+  <p>This chore adds a narrow, fail-closed exception only for <code>done/&lt;id&gt;/check.sh</code> files when a target chore explicitly declares both the <code>done/&lt;id&gt;/check.sh</code> path and every changed hashed test file in its unchanged <code>Overrides:</code> entry, the diff touches only pinned 64-hex digest lines, and the new digest equals the exact ID-masked SHA-256 of the tip test files.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 150">
+    <rect x="20" y="42" width="190" height="64" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="115" y="70" text-anchor="middle" font-size="13" fill="#1f2328">Narrowing chore</text>
+    <text x="115" y="90" text-anchor="middle" font-size="11" fill="#57606a">updates G= in done/check.sh</text>
+    <line x1="210" y1="74" x2="265" y2="74" stroke="#57606a" stroke-width="2"/>
+    <rect x="265" y="42" width="200" height="64" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="365" y="70" text-anchor="middle" font-size="13" fill="#1f2328">CheckRaftAcceptance</text>
+    <text x="365" y="90" text-anchor="middle" font-size="11" fill="#57606a">unconditional check.sh ban</text>
+    <line x1="465" y1="74" x2="515" y2="74" stroke="#9f1239" stroke-width="2"/>
+    <rect x="515" y="42" width="145" height="64" rx="8" fill="#fdecec" stroke="#9f1239"/>
+    <text x="587" y="70" text-anchor="middle" font-size="13" fill="#9f1239">REFUSED</text>
+    <text x="587" y="90" text-anchor="middle" font-size="11" fill="#9f1239">deadlocks R0496/R0495</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/trackerfmt/overrides.go</code> — add <code>Effective()</code> and <code>HasPathToken(target string) bool</code> to match both backticked and bare bounded path tokens strictly inside the <code>Overrides:</code> entry.</li>
+    <li><code>z-nile/go/internal/trackerfmt/done_check_digest.go</code> — new pure stdlib verifier: <code>MaskedSHA256</code>, <code>DiffDoneCheckDigests</code>, <code>ResolveDigestTargets</code>, and <code>ValidateDoneCheckDigest</code> (fails closed on non-digest edits, duplicate/unused vars, unrecognized helpers, unchanged target groups, missing tip files, or hash mismatch).</li>
+    <li><code>z-nile/go/internal/trackerfmt/acceptance_audit.go</code> — extend <code>AcceptanceChange</code> with <code>Path</code>/<code>InDone</code> and <code>AcceptanceGateInput</code> with <code>BaseTargetTypes</code>/<code>TipTargetTypes</code>/<code>DoneCheckInputs</code>; allow verified <code>done/&lt;id&gt;/check.sh</code> digest-only edits while keeping every other refusal verbatim.</li>
+    <li><code>z-nile/go/internal/trackerfmt/done_check_digest_test.go</code> — unit tests for pure digest diffing, helper resolution, masking, and edge cases.</li>
+    <li><code>z-nile/go/internal/cmd/query/acceptance.go</code> — set <code>Path</code> and <code>InDone</code> in <code>AcceptanceDiff</code> (setting <code>InDone: false</code> on every <code>D</code>+<code>A</code> move pair), return <code>baseType</code>/<code>tipType</code> from <code>collectOverridesFor</code> (reusing its backlog fallback), reuse <code>Registry.HomeOf</code> and <code>inferRoot</code>, and read base/tip files, target chore types/overrides, and changed paths in <code>CheckRaftAcceptance</code> only when a <code>done/&lt;id&gt;/check.sh</code> changed.</li>
+    <li><code>z-nile/go/internal/cmd/query/acceptance_test.go</code> — regression coverage including <code>InDone</code> on move pairs.</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 150">
+    <rect x="20" y="38" width="175" height="72" rx="8" fill="#eaeef2" stroke="#57606a"/>
+    <text x="107" y="66" text-anchor="middle" font-size="13" fill="#1f2328">Target chore</text>
+    <text x="107" y="84" text-anchor="middle" font-size="11" fill="#57606a">Overrides: done/check.sh</text>
+    <text x="107" y="99" text-anchor="middle" font-size="11" fill="#57606a">+ changed test files</text>
+    <line x1="195" y1="74" x2="235" y2="74" stroke="#57606a" stroke-width="2"/>
+    <rect x="235" y="28" width="235" height="92" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="352" y="54" text-anchor="middle" font-size="13" fill="#7a5a18">ValidateDoneCheckDigest</text>
+    <text x="352" y="73" text-anchor="middle" font-size="11" fill="#2c2723">1. In done/ on base &amp; tip (M, regular)</text>
+    <text x="352" y="89" text-anchor="middle" font-size="11" fill="#2c2723">2. Only VAR=&lt;64-hex&gt; lines differ</text>
+    <text x="352" y="105" text-anchor="middle" font-size="11" fill="#2c2723">3. Tip MaskedSHA256 == new hex</text>
+    <line x1="470" y1="74" x2="510" y2="74" stroke="#1a7f37" stroke-width="2"/>
+    <rect x="510" y="38" width="150" height="72" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="585" y="68" text-anchor="middle" font-size="13" fill="#1a7f37">ALLOWED</text>
+    <text x="585" y="88" text-anchor="middle" font-size="11" fill="#1a7f37">all other edits refused</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Match both bare and backticked path tokens inside Overrides only</h3>
+    <ul class="pros">
+      <li>Unblocks <code>c0778</code> without editing its doc and keeps <code>c0705</code>-style bullet lists working.</li>
+      <li>Rejects prose mentions outside <code>Overrides:</code> (such as <code>c0780</code>'s paragraph above <code>Overrides:</code>) and prefix collisions.</li>
+    </ul>
+    <ul class="cons">
+      <li>Accepts slightly looser Markdown formatting inside <code>Overrides:</code> than backtick-only <code>Overrides.Paths</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Verify tip MaskedSHA256 against NewHex without pinning OldHex</h3>
+    <ul class="pros">
+      <li>Works when an earlier chore left a finished check script's digest stale on <code>main</code> (as <code>c0746</code> did to <code>f0630</code>'s <code>G=</code>).</li>
+      <li>Still proves every changed digest variable matches the actual masked SHA-256 of the tip files and covers at least one changed file.</li>
+    </ul>
+    <ul class="cons">
+      <li>Does not flag a pre-existing stale digest on <code>main</code> if no file hashed by it changes.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Parse only the three repository masked-digest helpers</h3>
+    <ul class="pros">
+      <li>Covers all ten real masked-digest <code>done/*/check.sh</code> scripts (<code>pinned</code> helper/inline, <code>same</code>, <code>gotest</code>) without running untrusted shell code.</li>
+      <li>Fails closed on any unrecognized helper, duplicate variable, or unmasked hash.</li>
+    </ul>
+    <ul class="cons">
+      <li>A new helper convention added later requires extending <code>ResolveDigestTargets</code>.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
