@@ -880,7 +880,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				fmt.Fprintln(e.Stdout, "\n=== affected gate on the done tree")
 				originMain, _ := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/main")
 				gateOK, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash",
-					deliveryutil.DoneGateArgs(forkBase, mergedOnto, originMain, forkSurface, curSurface)...)
+					deliveryutil.DoneGateArgs(mergedOnto, originMain)...)
 				if !gateOK {
 					return stateutil.CLIFail("the affected gate fails on the done tree (rolled back); fix and retry done" + deliveryutil.RestackHint(landing.ID))
 				}

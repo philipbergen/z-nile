@@ -578,6 +578,16 @@ local function readVacuousState(requireAssertions: boolean): (boolean, { [string
 	return true, parsedList, nil, false
 end
 
+local function printFailed(inputFiles: { string }, failedSet: { [string]: boolean })
+	local seen: { [string]: boolean } = {}
+	for _, file in inputFiles do
+		if failedSet[file] and not seen[file] then
+			seen[file] = true
+			print(`failed: {file}`)
+		end
+	end
+end
+
 -- Unjailed top-level spec pass cache orchestrator (f0507): computes deterministic fingerprints and serves
 -- hits from ~/.cache/zn/spec-pass/ outside the spec jail; routes misses to a single jailed --cache-child.
 local function runCacheOrchestrator()
@@ -967,8 +977,22 @@ local function runCacheOrchestrator()
 			serde.encode("json" :: "json", { jail = stageJail, files = merged })
 		)
 	end
+	local failedSet: { [string]: boolean } = {}
+	for _, rec in merged do
+		if not rec.loaded then
+			failedSet[rec.file] = true
+		else
+			for _, c in rec.cases do
+				if not c.ok then
+					failedSet[rec.file] = true
+					break
+				end
+			end
+		end
+	end
 	printSlowest(merged)
 	print(speccache.summaryLine(cachedCount, #missIndices))
+	printFailed(files, failedSet)
 	print(`{totalPassed} passed, {totalFailed} failed, {#files} spec files`)
 	process.exit(
 		if totalFailed == 0 and child.code == 0 then 0 else (if child.code ~= 0 then child.code else 1)
@@ -1283,11 +1307,15 @@ end
 local function runConcurrently()
 	local outcomes: { Outcome } = {}
 	local passed, failed = 0, 0
+	local failedFiles: { [string]: boolean } = {}
 	local function report(o: Outcome, manifestFile: string?)
 		local p, f, lines = splitOutcome(o)
 		if p ~= nil and f ~= nil then
 			passed += p
 			failed += f
+			if f > 0 then
+				failedFiles[o.file] = true
+			end
 			if #lines > 0 then
 				print(table.concat(lines, "\n"))
 			end
@@ -1299,6 +1327,7 @@ local function runConcurrently()
 			end
 		else
 			failed += 1
+			failedFiles[o.file] = true
 			local all = {}
 			for line in string.gmatch(o.stdout .. o.stderr, "[^\n]+") do
 				table.insert(all, line)
@@ -1443,6 +1472,7 @@ local function runConcurrently()
 			table.insert(slowest, string.format("%s %.1fs", bySpeed[i].file, bySpeed[i].seconds))
 		end
 		print(`slowest: {table.concat(slowest, ", ")}`)
+		printFailed(files, failedFiles)
 		print(`{passed} passed, {failed} failed, {#files} spec files`)
 	end
 	process.exit(if failed == 0 then 0 else 1)
@@ -1453,6 +1483,7 @@ if parsed.traceOut ~= nil or (jobs > 1 and (#files >= 2 or (parsed.forceConcurre
 end
 
 local passed, failed = 0, 0
+local serialFailed: { [string]: boolean } = {}
 local results: { FileResult } = {}
 local resultsFile = resultsPath()
 for fileIndex, file in files do
@@ -1469,6 +1500,9 @@ for fileIndex, file in files do
 		if p ~= nil and f ~= nil then
 			passed += p
 			failed += f
+			if f > 0 then
+				serialFailed[file] = true
+			end
 			if #lines > 0 then
 				print(table.concat(lines, "\n"))
 			end
@@ -1481,6 +1515,7 @@ for fileIndex, file in files do
 			end
 		else
 			failed += 1
+			serialFailed[file] = true
 			local all = {}
 			for line in string.gmatch(outcome.stdout .. outcome.stderr, "[^\n]+") do
 				table.insert(all, line)
@@ -1515,6 +1550,7 @@ for fileIndex, file in files do
 	local ok, spec = pcall(require, modPath)
 	if not ok or type(spec) ~= "table" or type((spec :: any).cases) ~= "table" then
 		failed += 1
+		serialFailed[file] = true
 		local line = `FAIL {file}: could not load spec: {spec}`
 		print(line)
 		table.insert(
@@ -1545,6 +1581,7 @@ for fileIndex, file in files do
 		else
 			failed += 1
 			fileFailed = true
+			serialFailed[file] = true
 			local line = `FAIL {file} :: {case.name}\n     {err}`
 			print(line)
 			record.detail ..= (if record.detail == "" then "" else "\n") .. line
@@ -1573,6 +1610,9 @@ if not reportSeconds then
 	copiedLine()
 end
 if not suppressSummary then
+	if not reportSeconds then
+		printFailed(files, serialFailed)
+	end
 	print(`{passed} passed, {failed} failed, {#files} spec files`)
 end
 process.exit(if failed == 0 then 0 else 1)
