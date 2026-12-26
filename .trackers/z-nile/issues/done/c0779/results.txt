@@ -1,0 +1,13 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0191/docs.spec.luau
+	AC6: AGENTS.md, zz-test and zz-execute say plainly that a /clear ends the cleared conversation's background commands
+	AC6: AGENTS.md and zz-test say what a subagent's command does
+	AC6: every place that restates the rule says it in the same words
+	AC6: the old recipe is gone: no skill or lesson tells anyone to run a command under an alarm
+	AC6: zz-test names the runner, the hook, the reaper and the spec runner's CPU limit under one heading
+	AC6: zz-review checks that probes and experiments were bounded in design mode and in code mode
+	AC6: ./zn reap runs at the start of the gate, before its first stage and never in --plan mode
+	AC6: ./zn sync runs the reaper, through the same --auto path, before it fetches
+	AC6: the usage text and the lists of commands allowed in the main checkout name both commands
+	AC6: a Lune entry the gate runs joins the hook's list, and agents are told to wrap what the hook refuses
+	AC6: zz-arch's layout lists the new files, and zz-test's hooks list names both hooks
