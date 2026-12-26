@@ -31,6 +31,7 @@ import (
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 const reviewStep = "zz-review"
@@ -527,8 +528,22 @@ func (r *modelRun) roundStep(tracker *store.Tracker) (*dispatch.RoundStep, error
 	}
 	r.minRound = minRound
 	step, _, err := query.StepForSince(r.itemRoot(), tracker, r.item, kind, minRound, func(itemDir string) (query.RoundLimits, error) {
-		layers, err := r.layers(itemDir)
-		return query.RoundLimits(guardutil.RoundsOf(layers)), err
+		layers, lerr := r.layers(itemDir)
+		if lerr != nil {
+			return query.RoundLimits{}, lerr
+		}
+		limits := query.RoundLimits(guardutil.RoundsOf(layers))
+		if prof, perr := workprofile.FromEnv(r.ctx, r.cwd, r.env.Environ); perr != nil {
+			return query.RoundLimits{}, perr
+		} else if prof != nil {
+			n := prof.ReviewRounds
+			return query.RoundLimits{
+				Idea:   n,
+				Design: map[string]int{"easy": n, "normal": n, "risky": n},
+				Code:   map[string]int{"easy": n, "normal": n, "risky": n},
+			}, nil
+		}
+		return limits, nil
 	})
 	if err != nil {
 		return nil, err
@@ -1220,6 +1235,19 @@ func (r *modelRun) fileReview() string {
 			stamped := completion.Stamp(string(rawDraft), fsha, pid)
 			if werr := os.WriteFile(r.draft(), []byte(stamped), 0o644); werr != nil {
 				why = fmt.Sprintf("could not stamp review (%v)", werr)
+			}
+		}
+	}
+	if why == "" {
+		if profile, _ := workprofile.RawFromEnv(r.env.Environ); profile != "" {
+			rawDraft, rerr := os.ReadFile(r.draft())
+			if rerr != nil {
+				why = fmt.Sprintf("could not read review draft (%v)", rerr)
+			} else {
+				stamped := workprofile.StampReview(string(rawDraft), profile)
+				if werr := os.WriteFile(r.draft(), []byte(stamped), 0o644); werr != nil {
+					why = fmt.Sprintf("could not stamp review profile (%v)", werr)
+				}
 			}
 		}
 	}

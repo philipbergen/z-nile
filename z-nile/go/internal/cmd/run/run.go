@@ -19,6 +19,7 @@ import (
 	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/proc"
+	"znile/internal/workprofile"
 )
 
 // DefaultTime is the default wall-clock limit in seconds when --time is omitted.
@@ -636,16 +637,18 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		if id == "" {
 			id = readFocusID(top)
 		}
+		profile, _ := workprofile.RawFromEnv(env)
 		_ = AppendBuffer(top, BufferRow{
-			MS:      time.Now().UnixMilli(),
-			Kind:    m.kind,
-			Phase:   m.phase,
-			Subject: m.subject,
-			WallSec: res.Timing.Wall.Seconds(),
-			CPUSec:  res.Timing.CPU.Seconds(),
-			ID:      id,
-			Branch:  branch,
-			Head:    head,
+			MS:          time.Now().UnixMilli(),
+			Kind:        m.kind,
+			Phase:       m.phase,
+			Subject:     m.subject,
+			WallSec:     res.Timing.Wall.Seconds(),
+			CPUSec:      res.Timing.CPU.Seconds(),
+			ID:          id,
+			Branch:      branch,
+			Head:        head,
+			WorkProfile: profile,
 		})
 	}
 

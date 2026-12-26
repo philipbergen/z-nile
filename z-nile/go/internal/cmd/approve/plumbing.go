@@ -379,6 +379,7 @@ func (c *command) approveOriginLayer(id string, r *reader, layerName string) err
 		if r.isBuiltLayerRef(layer.Raft, id) {
 			detail = approvedDetailFor(newest.Hash, true)
 		}
+		detail = stampProfile(c.env.Environ, detail)
 		matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: detail}
 		record, err := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
 		if err != nil {
@@ -523,7 +524,8 @@ func (c *command) approveMainPlumbing(id string, r *reader, main *Copy) error {
 		return err
 	}
 	minute := when[:10] + " " + when[11:16]
-	matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: approvedDetail(hash)}
+	detail := stampProfile(c.env.Environ, approvedDetail(hash))
+	matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: detail}
 	record, err := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
 	if err != nil {
 		return stateutil.CLIFailf("%s: %s", id, err)
@@ -579,7 +581,7 @@ func (c *command) publishPending(id string, r *reader) error {
 		if list, err := stateutil.ParseProvenance(prov); err == nil {
 			actor, detail := stateutil.ProvenanceHuman(newest.Who), approvedDetail(newest.Hash)
 			for i := len(list) - 1; i >= 0; i-- {
-				if list[i].Event == "approved" && list[i].Actor == actor && list[i].Detail == detail {
+				if list[i].Event == "approved" && list[i].Actor == actor && approvedDetailMatches(list[i].Detail, detail) {
 					row := list[i]
 					matched = &row
 					break

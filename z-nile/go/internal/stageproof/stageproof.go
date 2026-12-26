@@ -18,8 +18,12 @@ const File = "staged.md"
 type GateMode string
 
 const (
+	// GateStatic indicates only static checks ran on the merged done tree.
+	GateStatic GateMode = "static"
 	// GateAffected indicates the affected gate ran on the merged done tree.
 	GateAffected GateMode = "affected"
+	// GateFull indicates the full gate ran on the merged done tree.
+	GateFull GateMode = "full"
 	// GatePromoted indicates only promoted acceptance specs ran (inside a spec run).
 	GatePromoted GateMode = "promoted"
 )
@@ -86,8 +90,8 @@ func Parse(text string) (*Proof, error) {
 		return nil, fmt.Errorf("%s key %q must be 64 lowercase hex chars: %q", File, "tree", seen["tree"])
 	}
 	gate := GateMode(seen["gate"])
-	if gate != GateAffected && gate != GatePromoted {
-		return nil, fmt.Errorf("%s key %q must be %q or %q: %q", File, "gate", GateAffected, GatePromoted, seen["gate"])
+	if gate != GateStatic && gate != GateAffected && gate != GateFull && gate != GatePromoted {
+		return nil, fmt.Errorf("%s key %q must be %q, %q, %q or %q: %q", File, "gate", GateStatic, GateAffected, GateFull, GatePromoted, seen["gate"])
 	}
 	if !utcStampRe.MatchString(seen["when"]) {
 		return nil, fmt.Errorf("%s key %q must be UTC RFC3339 (YYYY-MM-DDTHH:MM:SSZ): %q", File, "when", seen["when"])
@@ -253,7 +257,20 @@ func NonApprovalTreeHash(lsTreeText, raftDir string, memberDirs []string) (strin
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// Matches reports whether proof matches raftID, treeHash, mainSHA, and satisfies requiredGate.
+func gateRank(g GateMode) int {
+	switch g {
+	case GateStatic:
+		return 1
+	case GateAffected:
+		return 2
+	case GateFull:
+		return 3
+	default:
+		return 0
+	}
+}
+
+// Matches reports whether proof matches raftID, treeHash, mainSHA, and satisfies requiredGate monotonically.
 func Matches(proof *Proof, raftID, treeHash, mainSHA string, requiredGate GateMode) bool {
 	if proof == nil || treeHash == "" || mainSHA == "" {
 		return false
@@ -261,5 +278,9 @@ func Matches(proof *Proof, raftID, treeHash, mainSHA string, requiredGate GateMo
 	if proof.Raft != raftID || proof.Tree != treeHash || proof.Main != mainSHA {
 		return false
 	}
-	return requiredGate == GatePromoted || proof.Gate == GateAffected
+	if requiredGate == GatePromoted {
+		return true
+	}
+	pr, rr := gateRank(proof.Gate), gateRank(requiredGate)
+	return pr > 0 && rr > 0 && pr >= rr
 }

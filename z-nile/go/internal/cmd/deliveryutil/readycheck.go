@@ -24,6 +24,7 @@ import (
 	"znile/internal/questions"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
+	"znile/internal/workprofile"
 )
 
 // LightBound is the maximum non-exempt changed line count allowed on the light path.
@@ -61,6 +62,7 @@ var (
 		"z-nile/lib/znbuild.sh":                     true,
 		"z-nile/lib/goenv.sh":                       true,
 		"z-nile/settings.toml":                      true,
+		"z-nile/work-profiles.toml":                 true,
 		"z-nile/tests/run.luau":                     true,
 		"z-nile/tests/validate-done.luau":           true,
 		"z-nile/tests/lib/testsettings.luau":        true,
@@ -121,6 +123,7 @@ type ReadyRaft struct {
 	Loaded             bool
 	RequireApproval    bool
 	PreCodeApprovalOff bool
+	UnapprovedGuesses  bool
 	Light              bool
 	OnMembers          []string
 	Landed             map[string]bool
@@ -595,6 +598,11 @@ func ReadyGuessedProblem(id, doc, own string, textOf func(string) string) string
 
 // ReadyCheckRecord checks a raft's grouped: record hashes and coherence review coverage.
 func ReadyCheckRecord(id, grouped string, members []ReadyMember, reviewFiles map[string]string) string {
+	return ReadyCheckRecordWithWaiver(id, grouped, members, reviewFiles, false)
+}
+
+// ReadyCheckRecordWithWaiver checks a raft's grouped: record hashes and, unless skipCoherenceReview is true, coherence review coverage.
+func ReadyCheckRecordWithWaiver(id, grouped string, members []ReadyMember, reviewFiles map[string]string, skipCoherenceReview bool) string {
 	m, problem := stateutil.ParseGrouped(grouped)
 	if problem != "" {
 		return fmt.Sprintf("%s: %s", id, problem)
@@ -607,7 +615,7 @@ func ReadyCheckRecord(id, grouped string, members []ReadyMember, reviewFiles map
 	if len(redesigned) > 0 {
 		return fmt.Sprintf("%s: %s changed on origin/main since %s grouped it: z-raft drops it (zn unfold %s <id>) or folds it again with a new coherence review", id, strings.Join(redesigned, ", "), id, id)
 	}
-	if len(members) > 1 && !stateutil.ReviewCovers(reviewFiles, m) {
+	if !skipCoherenceReview && len(members) > 1 && !stateutil.ReviewCovers(reviewFiles, m) {
 		return fmt.Sprintf("%s's coherence review predates its record: run a new raft-mode round (z-raft, zz-review); never edit a review that is already written", id)
 	}
 	return ""
@@ -825,17 +833,22 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 				return fmt.Sprintf("%s: rework %s is open (%s)", m.ID, head, stateutil.FormatReworkOpenList(eval.OpenEntries)), true
 			}
 		}
-		needsApproval := raftMode == "pre-code" || raftMode == "both" || (!anyExplicit && !r.PreCodeApprovalOff && r.RequireApproval)
+		if m.HasApproval {
+			if _, aErr := query.ParseApproval(m.Approval); aErr != nil {
+				return fmt.Sprintf("%s: %s does not parse: %s", m.ID, query.ApprovalFile, aErr.Error()), true
+			}
+		}
+		needsApproval := !r.UnapprovedGuesses && (raftMode == "pre-code" || raftMode == "both" || (!anyExplicit && !r.PreCodeApprovalOff && r.RequireApproval))
 		if needsApproval {
 			if changed := ApprovalReasonOf(m.ID, m.ApprovalFile, parts, m.Approval, m.HasApproval, true); changed != "" {
 				return changed, true
 			}
-		} else if m.HasApproval {
+		} else if m.HasApproval && !r.UnapprovedGuesses {
 			if ApprovalStanding(m.Approval, parts) == "stale" {
 				return ApprovalReasonOf(m.ID, m.ApprovalFile, parts, m.Approval, true, true), true
 			}
 		}
-		if rw != nil && rw.HasSince {
+		if rw != nil && rw.HasSince && !r.UnapprovedGuesses {
 			return fmt.Sprintf("%s: reworked since approval (W%d). Run zn approve %s again.", m.ID, rw.Since, m.ID), true
 		}
 	}
@@ -1042,6 +1055,10 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 			}
 		}
 	}
+	prof, perr := workprofile.FromEnv(ctx, dir, env)
+	if perr != nil {
+		return perr.Error()
+	}
 	why, _ := ReadyCheckReason(ReadyRaft{
 		ID:                 raft.ID,
 		Where:              string(raft.State),
@@ -1057,6 +1074,7 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 		Loaded:             true,
 		RequireApproval:    requireApproval,
 		PreCodeApprovalOff: preCodeOff,
+		UnapprovedGuesses:  prof != nil && prof.UnapprovedGuesses,
 		Light:              raftFM["light"] == "true",
 		OnMembers:          onMembers,
 		Landed:             landed,
@@ -1194,6 +1212,10 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 		}
 	}
 	appText, hasApp := files["approval.md"]
+	prof, perr := workprofile.FromEnv(ctx, dir, env)
+	if perr != nil {
+		return SingleReadyCheck{Why: perr.Error()}
+	}
 	refused, _ := ReadyCheckReason(ReadyRaft{
 		ID:     "R0000",
 		Where:  "backlog",
@@ -1216,6 +1238,7 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 		Loaded:             true,
 		RequireApproval:    opts.Dispatched,
 		PreCodeApprovalOff: preCodeOff,
+		UnapprovedGuesses:  prof != nil && prof.UnapprovedGuesses,
 		Light:              isLight,
 		OnMembers:          opts.OnMembers,
 	})

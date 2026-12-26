@@ -14,7 +14,9 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/projects"
+	"znile/internal/stageproof"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 // MutantsLine is the canonical Test plan marker that enables build-time mutant tracking.
@@ -586,6 +588,17 @@ func DoneGate(env []string) string {
 		return "promoted"
 	}
 	return "affected"
+}
+
+// EffectiveDoneGate returns the required stageproof gate mode for env and active profile prof.
+func EffectiveDoneGate(env []string, prof *workprofile.Profile) stageproof.GateMode {
+	if DoneGate(env) == "promoted" {
+		return stageproof.GatePromoted
+	}
+	if prof != nil {
+		return stageproof.GateMode(prof.Gate.Done)
+	}
+	return stageproof.GateAffected
 }
 
 // PreflightGate returns "promoted" inside a spec run unless PICKMAN_PREFLIGHT=1, else "affected".

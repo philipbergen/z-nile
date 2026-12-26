@@ -157,6 +157,23 @@ func TestFormatAndAppendBuffer(t *testing.T) {
 		t.Fatalf("unexpected cols: %q", cols)
 	}
 
+	profRow := cmdrun.FormatBufferRow(cmdrun.BufferRow{
+		MS:          1700000000123,
+		Kind:        "run",
+		Phase:       "test",
+		Subject:     "profiled",
+		WallSec:     1.0,
+		CPUSec:      0.2,
+		ID:          "c0521",
+		Branch:      "R0010/1/c0521",
+		Head:        "abc123",
+		WorkProfile: "fast\t1",
+	})
+	profCols := strings.Split(profRow, "\t")
+	if len(profCols) != 15 || profCols[14] != "fast 1" {
+		t.Fatalf("profiled row cols=%d (%q), want 15 ending in \"fast 1\"", len(profCols), profRow)
+	}
+
 	dir := t.TempDir()
 	if err := cmdrun.AppendBuffer(dir, cmdrun.BufferRow{MS: 1, Kind: "run", Phase: "other", Subject: "run", ID: "c0521", Branch: "main", Head: "h1"}); err != nil {
 		t.Fatalf("AppendBuffer: %v", err)

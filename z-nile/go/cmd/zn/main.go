@@ -33,6 +33,7 @@ import (
 	"znile/internal/host"
 	"znile/internal/livecmd"
 	"znile/internal/termstyle"
+	"znile/internal/workprofile"
 )
 
 // build is stamped by the build with -ldflags -X main.build=<id>.
@@ -318,6 +319,20 @@ func run(args []string, d deps) int {
 		d.extractApp = assets.ExtractApp
 	}
 	d = withLauncher(args, d)
+	if _, set := workprofile.RawFromEnv(d.env); set {
+		top := d.launcherTop
+		if top == "" {
+			if t, _, ok := d.repoTop(callerCwd(d), d.env); ok {
+				top = t
+			} else {
+				top = callerCwd(d)
+			}
+		}
+		if _, err := workprofile.FromEnv(d.context(), top, d.env); err != nil {
+			fmt.Fprintln(d.stderr, err.Error())
+			return 2
+		}
+	}
 	if len(args) == 0 {
 		return printUsage(d)
 	}

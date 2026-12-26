@@ -24,6 +24,7 @@ import (
 	"znile/internal/slowtier"
 	"znile/internal/store"
 	"znile/internal/watchmap"
+	"znile/internal/workprofile"
 )
 
 // Run executes `./zn finish <issue-id>` and returns its exit code (0 or 1).
@@ -142,6 +143,15 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 
 	readyRec := guardutil.ReadyRecordOf(ctx, e.RepoRoot, e.Environ, raft.ID)
+	prof, perr := workprofile.FromEnv(ctx, e.RepoRoot, e.Environ)
+	if perr != nil {
+		return stateutil.CLIFail(perr.Error())
+	}
+	inFenceSpec := cli.EnvLookup(e.Environ, "PICKMAN_FENCE_SPECS") == "1" && cli.EnvLookup(e.Environ, "PICKMAN_DONE_GATE") != "1"
+	finishGateMode := "affected"
+	if !inFenceSpec && prof != nil {
+		finishGateMode = prof.Gate.Finish
+	}
 	if readyRec.Lands {
 		gap, gerr := deliveryutil.ApprovalGap(e.RepoRoot, tracker.Registry, *issue)
 		if gerr != nil {
@@ -154,8 +164,12 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		_, _, catCode, catErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "cat-file", "-e", "refs/remotes/origin/main:"+issue.Dir+"/"+query.ApprovalFile)
 		onMain := catErr == nil && catCode == 0
 		if drift := deliveryutil.ApprovalRefusal(e.RepoRoot, tracker.Registry, *issue, onMain); drift != "" {
-			allowed := false
-			if onMain {
+			appSyntaxBad := false
+			if v, verr := query.CheckApproval(e.RepoRoot, tracker.Registry, *issue); verr != nil || (v != nil && v.State == "bad") {
+				appSyntaxBad = true
+			}
+			allowed := prof != nil && prof.UnapprovedGuesses && !appSyntaxBad
+			if onMain && !allowed {
 				if v, verr := query.CheckApproval(e.RepoRoot, tracker.Registry, *issue); verr == nil && v != nil && v.State == "changed" {
 					if ok, _ := query.CanFinishAdaptationDrift(ctx, e.RepoRoot, e.Environ, tracker.Registry, *issue, v.Changed, "refs/remotes/origin/main"); ok {
 						fmt.Fprintf(e.Stdout, "note: %s is not approved (changed: %s): %s will wait for zn approve %s before it lands\n", id, strings.Join(v.Changed, ", "), raft.ID, id)
@@ -224,6 +238,8 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 	preflightOn := deliveryutil.PreflightGate(e.Environ) != "promoted"
 	specsOn := deliveryutil.DoneGate(e.Environ) != "promoted"
 	canCache := hasPDir && preflightOn && specsOn
+	canCacheRead := canCache && finishGateMode != "full"
+	canCacheWrite := canCache && finishGateMode != "static"
 	preFinishKey := ""
 	preGateKey := ""
 	issueProjName := ""
@@ -260,7 +276,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 
 	var finishHitReceipt proofcache.Receipt
 	hasFinishHit := false
-	if cleanAfterWatch && preFinishKey != "" && hasPDir {
+	if canCacheRead && cleanAfterWatch && preFinishKey != "" && hasPDir {
 		if rec, okR := proofcache.ReadReceipt(pDir, preFinishKey, proofcache.KindFinish); okR {
 			finishHitReceipt = rec
 			hasFinishHit = true
@@ -274,7 +290,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		fmt.Fprintf(e.Stdout, "proof-cache: hit finish %s (%s); skipping preflight and affected specs\n", id, preFinishKey[:12])
 	} else {
 		gateHit := false
-		if cleanAfterWatch && preGateKey != "" && hasPDir {
+		if canCacheRead && cleanAfterWatch && preGateKey != "" && hasPDir {
 			if _, okR := proofcache.ReadReceipt(pDir, preGateKey, proofcache.KindGateAffected); okR {
 				gateHit = true
 			}
@@ -343,7 +359,17 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 
 		if !specsOn {
 			fmt.Fprintln(e.Stdout, "finish: inside a spec run, so the affected specs are skipped")
+		} else if finishGateMode == "static" {
+			fmt.Fprintln(e.Stdout, "finish: gate.finish=static; skipping affected specs")
 		} else {
+			if finishGateMode == "full" {
+				gateOK, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--full")
+				if !gateOK {
+					_ = os.Remove(resultsAbs)
+					cleanupScratch()
+					return stateutil.CLIFailf("%s: full gate failed", id)
+				}
+			}
 			for _, project := range tracker.Registry.Projects {
 				lOut, lErr, lOK := deliveryutil.OwnAcceptanceSpecs(ctx, e, project.Name, paths)
 				if !lOK {
@@ -399,18 +425,20 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 			v := reading.AI
 			aiPtr = &v
 		}
+		rowProfile, _ := workprofile.RawFromEnv(e.Environ)
 		row := model.SpendRow{
-			When:       time.Now().UTC().Format("2006-01-02 15:04"),
-			Subject:    "finish " + reading.Note,
-			Added:      0,
-			Removed:    0,
-			Minutes:    0,
-			How:        "measured",
-			Phase:      "build",
-			Tokens:     tokPtr,
-			Model:      reading.Model,
-			AI:         aiPtr,
-			Unmeasured: guardutil.SessionFlags(reading),
+			When:        time.Now().UTC().Format("2006-01-02 15:04"),
+			Subject:     "finish " + reading.Note,
+			Added:       0,
+			Removed:     0,
+			Minutes:     0,
+			How:         "measured",
+			Phase:       "build",
+			Tokens:      tokPtr,
+			Model:       reading.Model,
+			AI:          aiPtr,
+			Unmeasured:  guardutil.SessionFlags(reading),
+			WorkProfile: rowProfile,
 		}
 		planned := deliveryutil.PlanCostRows(ctx, top, e.Environ, map[string]string{id: issue.Dir}, map[string][]model.SpendRow{id: {row}}, false)
 		if _, werr := deliveryutil.WriteCostFiles(top, planned); werr == nil {
@@ -436,7 +464,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 	if gout, cErr, cCode, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", message); cerr != nil || cCode != 0 {
 		return deliveryutil.GitFailure([]string{"commit", "--quiet", "-m", message}, cCode, gout, cErr, cerr)
 	}
-	if finishHead, hErr := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD"); hErr == nil && canCache && hasPDir && proofcache.IsCleanTree(ctx, e.RepoRoot, e.Environ) {
+	if finishHead, hErr := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD"); hErr == nil && canCacheWrite && hasPDir && proofcache.IsCleanTree(ctx, e.RepoRoot, e.Environ) {
 		finalResults := ""
 		if raw, rErr := os.ReadFile(resultsAbs); rErr == nil {
 			finalResults = string(raw)
@@ -470,7 +498,7 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		if mbRef == "" {
 			mbRef = "main"
 		}
-		if mbOut, _, mbCode, mbErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge-base", "HEAD", mbRef); mbErr == nil && mbCode == 0 {
+		if mbOut, _, mbCode, mbErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge-base", "HEAD", mbRef); mbErr == nil && mbCode == 0 && finishGateMode != "static" {
 			mbSha := strings.TrimSpace(mbOut)
 			if mbSha != "" && base == mbSha {
 				if postDiff, dErr := deliveryutil.DiffPaths(ctx, e, mbSha); dErr == nil {

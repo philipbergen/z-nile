@@ -590,6 +590,9 @@ func LatestRound(files map[string]string, kind, doc string, isBacklog func(strin
 // NextRoundStep computes the next review step from the latest round and maximum allowed rounds.
 func NextRoundStep(latest *RoundInfo, max int) RoundStep {
 	if latest == nil {
+		if max == 0 {
+			return RoundStep{Kind: "settled", Number: 0, Max: 0, Reason: "review_rounds=0"}
+		}
 		return RoundStep{Kind: "file", Number: 1, Max: max}
 	}
 	n := latest.Number

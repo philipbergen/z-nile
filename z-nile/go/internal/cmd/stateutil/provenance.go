@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/fsx"
+	"znile/internal/workprofile"
 )
 
 // ProvenanceRow aliases guardutil's canonical provenance table row.
@@ -254,9 +255,9 @@ func CheckRecord(dir, itemDir string) error {
 	return nil
 }
 
-// AppendAndStage appends one provenance row to itemDir/provenance.md and stages it with git add.
+// AppendAndStage appends one provenance row to itemDir/provenance.md (stamping ZN_WORK_PROFILE from env) and stages it with git add.
 func AppendAndStage(ctx context.Context, dir string, env []string, itemDir, id, event, actor, detail string) error {
-	if err := AppendProvenance(dir, itemDir, id, event, actor, detail); err != nil {
+	if err := AppendProvenanceEnv(env, dir, itemDir, id, event, actor, detail); err != nil {
 		return err
 	}
 	relPath := itemDir + "/provenance.md"
@@ -264,6 +265,13 @@ func AppendAndStage(ctx context.Context, dir string, env []string, itemDir, id, 
 		return EngineErr(fmt.Errorf("git add %s: %s", relPath, strings.TrimSpace(stderr)))
 	}
 	return nil
+}
+
+// AppendProvenanceEnv stamps ZN_WORK_PROFILE from env onto detail and appends the provenance row without staging it.
+func AppendProvenanceEnv(env []string, dir, itemDir, id, event, actor, detail string) error {
+	profile, _ := workprofile.RawFromEnv(env)
+	detail = workprofile.StampProvenanceDetail(detail, profile)
+	return AppendProvenance(dir, itemDir, id, event, actor, detail)
 }
 
 // AppendProvenance appends an event row to the provenance.md under dir/itemDir, creating it, without staging it.
@@ -353,12 +361,32 @@ func RaftedProblem(old string, hasOld bool, next, id, raft string) string {
 		if !IsLiveActor(row.Actor) {
 			return "a rafted row's actor is not a live form: " + row.Actor
 		}
-		via, hasVia := strings.CutPrefix(row.Detail, RaftDetail(raft, "")+"; via=")
-		if row.Detail != RaftDetail(raft, "") && !(hasVia && provViaRe.MatchString(via)) {
-			return fmt.Sprintf("a rafted row's detail is not raft=%s[; via=dispatch:<step>]: %s", raft, row.Detail)
+		if !validRaftedDetail(row.Detail, raft) {
+			return fmt.Sprintf("a rafted row's detail is not raft=%s[; via=dispatch:<step>][; profile=<name>]: %s", raft, row.Detail)
 		}
 	}
 	return ""
+}
+
+func validRaftedDetail(detail, raft string) bool {
+	base := RaftDetail(raft, "")
+	if detail == base {
+		return true
+	}
+	rest, ok := strings.CutPrefix(detail, base+"; ")
+	if !ok {
+		return false
+	}
+	if via, hasVia := strings.CutPrefix(rest, "via="); hasVia {
+		if viaOnly, prof, hasProf := strings.Cut(via, "; profile="); hasProf {
+			return provViaRe.MatchString(viaOnly) && workprofile.ValidName(prof)
+		}
+		return provViaRe.MatchString(via)
+	}
+	if prof, hasProf := strings.CutPrefix(rest, "profile="); hasProf {
+		return workprofile.ValidName(prof)
+	}
+	return false
 }
 
 func provenanceExtends(base, side []ProvenanceRow) int {

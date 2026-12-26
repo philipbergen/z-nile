@@ -313,7 +313,7 @@ func (r *RaftSpace) Record(ctx context.Context, e guardutil.Env, itemDir, id, ev
 	if r.Stage == nil {
 		return AppendAndStage(ctx, r.Dir, e.Environ, itemDir, id, event, actor, detail)
 	}
-	return AppendProvenance(r.Dir, itemDir, id, event, actor, detail)
+	return AppendProvenanceEnv(e.Environ, r.Dir, itemDir, id, event, actor, detail)
 }
 
 // Move moves a folder (a retired raft): git mv in a worktree, a rename in a view.

@@ -517,6 +517,7 @@ func parseSpendEntries(entries map[string][]byte) (map[string]map[string]string,
 // so rows present in base and removed by RemapItemIDs on one branch are never resurrected
 // even when compaction reuses the same item ID for a different ticket.
 func mergeSpendTSV3Way(baseBody, remoteBody, localBody string) (string, error) {
+	needProfile := false
 	rowSet := func(body string) (map[string]bool, []string) {
 		set := make(map[string]bool)
 		var ordered []string
@@ -525,9 +526,17 @@ func mergeSpendTSV3Way(baseBody, remoteBody, localBody string) (string, error) {
 			if strings.TrimSpace(line) == "" || line == SpendHeader {
 				continue
 			}
-			if !set[line] {
-				set[line] = true
-				ordered = append(ordered, line)
+			if line == ProfileSpendHeader {
+				needProfile = true
+				continue
+			}
+			key := normSpendTSVRow(line)
+			if len(strings.Split(key, "\t")) >= 13 {
+				needProfile = true
+			}
+			if !set[key] {
+				set[key] = true
+				ordered = append(ordered, key)
 			}
 		}
 		return set, ordered
@@ -553,7 +562,11 @@ func mergeSpendTSV3Way(baseBody, remoteBody, localBody string) (string, error) {
 	if len(kept) == 0 {
 		return "", nil
 	}
-	return MergeSpendTSV("", SpendHeader+"\n"+strings.Join(kept, "\n")+"\n")
+	hdr := SpendHeader
+	if needProfile {
+		hdr = ProfileSpendHeader
+	}
+	return MergeSpendTSV("", hdr+"\n"+strings.Join(kept, "\n")+"\n")
 }
 
 func mergeSpendMaps(remote, local map[string]map[string]string) (map[string]map[string]string, error) {

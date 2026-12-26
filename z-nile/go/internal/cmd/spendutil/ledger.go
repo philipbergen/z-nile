@@ -27,20 +27,21 @@ const (
 
 // Row represents one spend entry from spend.md or spend.d/*.tsv.
 type Row struct {
-	When       string
-	Subject    string
-	Added      int
-	Removed    int
-	Minutes    float64
-	How        string
-	Phase      string
-	Tokens     *int64
-	Model      string
-	Wall       *float64
-	CPU        *float64
-	AI         *float64
-	Test       *float64
-	Unmeasured string
+	When        string
+	Subject     string
+	Added       int
+	Removed     int
+	Minutes     float64
+	How         string
+	Phase       string
+	Tokens      *int64
+	Model       string
+	Wall        *float64
+	CPU         *float64
+	AI          *float64
+	Test        *float64
+	Unmeasured  string
+	WorkProfile string
 }
 
 // Totals holds summed lines, minutes, record count, and tokens across spend rows.
@@ -499,7 +500,8 @@ func sameRow(a, b Row) bool {
 		sameFloat64Ptr(a.CPU, b.CPU) &&
 		sameFloat64Ptr(a.AI, b.AI) &&
 		sameFloat64Ptr(a.Test, b.Test) &&
-		a.Unmeasured == b.Unmeasured
+		a.Unmeasured == b.Unmeasured &&
+		a.WorkProfile == b.WorkProfile
 }
 
 // LedgerExtends reports whether every row in prefix equals the corresponding leading row in rows.

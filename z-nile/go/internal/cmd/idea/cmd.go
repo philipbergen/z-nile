@@ -22,6 +22,7 @@ import (
 	"znile/internal/plumbing"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
+	"znile/internal/workprofile"
 )
 
 var (
@@ -305,8 +306,9 @@ func (s *stage) call(spec guardutil.Spec, activity, author, prompt, phase string
 			if callSpec.SameAsAuthor && callSpec.Writer != "" {
 				subject += " " + spendutil.ReviewRecNote(callSpec.Writer)
 			}
+			profile, _ := workprofile.RawFromEnv(s.env.Environ)
 			line := spendutil.BufferLine{Kind: "row", Phase: phase, Subject: subject, Wall: a.Wall, CPU: a.CPU,
-				Model: driven.Model, ID: s.id, Branch: branch, Head: head}
+				Model: driven.Model, ID: s.id, Branch: branch, Head: head, WorkProfile: profile}
 			var missing []string
 			shown := map[string]string{"tokens": "unmeasured", "wall": "unmeasured", "cpu": "unmeasured"}
 			if a.CPU != nil {
@@ -510,6 +512,11 @@ func (s *stage) rounds(rough string, preserved []string) (result, error) {
 	}
 	out.draft = *draft
 	limit, basis := guardutil.RoundsOf(s.layers).Idea, rough
+	if prof, perr := workprofile.FromEnv(s.ctx, s.env.RepoRoot, s.env.Environ); perr != nil {
+		return out, perr
+	} else if prof != nil {
+		limit = prof.ReviewRounds
+	}
 	var latest *query.RoundInfo
 	for range limit {
 		step := query.NextRoundStep(latest, limit)
@@ -545,7 +552,8 @@ func (s *stage) rounds(rough string, preserved []string) (result, error) {
 		}
 		name := fmt.Sprintf("idea-review-%03d", step.Number)
 		review := s.item.Dir + "/" + name + ".md"
-		out.files = append(out.files, file{review, ReviewText(findings, out.verdict, step.Number)})
+		profile, _ := workprofile.RawFromEnv(s.env.Environ)
+		out.files = append(out.files, file{review, workprofile.StampReview(ReviewText(findings, out.verdict, step.Number), profile)})
 		out.reviews = append(out.reviews, review)
 		if len(findings) > 0 {
 			refute := fmt.Sprintf("%s/idea-refute-%03d.md", s.item.Dir, step.Number)

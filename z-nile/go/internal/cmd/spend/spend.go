@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/gitx"
 	"znile/internal/store"
+	"znile/internal/workprofile"
 )
 
 var spendPhases = []string{"capture", "prep", "design-review", "deliver"}
@@ -203,16 +204,18 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 	branch, head := spendutil.BranchOf(ctx, top, e.Environ)
+	profile, _ := workprofile.RawFromEnv(e.Environ)
 	tp := e.TermProfile()
 	if len(opts["--begin"]) > 0 {
 		if err := spendutil.AppendBufferLine(top, spendutil.BufferLine{
-			MS:      0,
-			Kind:    "begin",
-			Phase:   phase,
-			Subject: note,
-			ID:      id,
-			Branch:  branch,
-			Head:    head,
+			MS:          0,
+			Kind:        "begin",
+			Phase:       phase,
+			Subject:     note,
+			ID:          id,
+			Branch:      branch,
+			Head:        head,
+			WorkProfile: profile,
 		}); err != nil {
 			return stateutil.CLIFail("spend: could not record the stage start")
 		}
@@ -330,17 +333,18 @@ func run(ctx context.Context, e guardutil.Env, args []string) error {
 			}
 		}
 		extra[share.ID] = []spendutil.Row{{
-			When:       when,
-			Subject:    noteText,
-			Added:      share.Added,
-			Removed:    share.Removed,
-			Minutes:    0,
-			How:        "measured",
-			Phase:      phase,
-			Tokens:     useTok,
-			Model:      modelID,
-			AI:         useAI,
-			Unmeasured: cellFlags,
+			When:        when,
+			Subject:     noteText,
+			Added:       share.Added,
+			Removed:     share.Removed,
+			Minutes:     0,
+			How:         "measured",
+			Phase:       phase,
+			Tokens:      useTok,
+			Model:       modelID,
+			AI:          useAI,
+			Unmeasured:  cellFlags,
+			WorkProfile: profile,
 		}}
 	}
 	if store.IsRaftID(id) {
