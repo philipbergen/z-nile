@@ -38,7 +38,8 @@ return t.spec("c0172 deploy workflow", function(it)
 	it("the only workflow file is deploy.yml", function()
 		local names = fs.readDir(`{TOP}/.github/workflows`)
 		table.sort(names)
-		t.expect(names).toEqual({ "deploy.yml" })
+		-- c0359 override: static.yml runs stylua --check and selene on pull requests
+		t.expect(names).toEqual({ "deploy.yml", "static.yml" })
 	end)
 
 	it("the gate workflow, the board workflow and ci-verify are absent", function()

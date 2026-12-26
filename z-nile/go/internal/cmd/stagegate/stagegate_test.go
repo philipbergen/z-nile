@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"znile/internal/projects"
+	"znile/internal/trackerstate"
 )
 
 func sgGit(t *testing.T, dir string, args ...string) string {
@@ -266,4 +269,79 @@ func TestGateRaftOrderValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCheckLuau(t *testing.T) {
+	t.Parallel()
+	repo, baseSHA := sgSeed(t)
+	sgWrite(t, repo, "z-nile/settings.toml", "[gate]\nlessons_harvest = \"suspended\"\n")
+	baseSHA = sgCommit(t, repo, "suspend harvest")
+	sgGit(t, repo, "update-ref", "refs/remotes/origin/main", baseSHA)
+	ctx := context.Background()
+	env := os.Environ()
+
+	blob := func(rel, content string) string {
+		t.Helper()
+		sgWrite(t, repo, rel, content)
+		return sgGit(t, repo, "hash-object", "-w", rel)
+	}
+	clean := blob(".trackers/z-nile/issues/c0010/acceptance/clean.spec.luau", "--!strict\nlocal _ = 1\n")
+	unfmt := blob(".trackers/z-nile/issues/c0010/acceptance/unfmt.spec.luau", "local _=1\n")
+	warn := blob(".trackers/z-nile/issues/c0010/acceptance/warn.spec.luau", "--!strict\nlocal a = 1\nlocal function f()\n\tlocal a = 2\n\treturn a\nend\nreturn f, a\n")
+	selErr := blob(".trackers/z-nile/issues/c0010/acceptance/err.spec.luau", "--!strict\nlocal unused = 1\n")
+
+	t.Run("skips deleted and non-luau and passes clean", func(t *testing.T) {
+		t.Parallel()
+		why, err := CheckLuau(ctx, repo, env, []trackerstate.Entry{
+			{Status: "A", Path: ".trackers/z-nile/issues/c0010/acceptance/clean.spec.luau", NewBlob: clean},
+			{Status: "D", Path: ".trackers/z-nile/issues/c0010/acceptance/old.spec.luau", NewBlob: strings.Repeat("0", 40)},
+			{Status: "M", Path: ".trackers/z-nile/issues/c0010/c0010.md", NewBlob: clean},
+		})
+		if err != nil || why != "" {
+			t.Fatalf("got why=%q err=%v, want empty", why, err)
+		}
+	})
+
+	t.Run("rejects unformatted", func(t *testing.T) {
+		t.Parallel()
+		why, err := CheckLuau(ctx, repo, env, []trackerstate.Entry{
+			{Status: "A", Path: ".trackers/z-nile/issues/c0010/acceptance/unfmt.spec.luau", NewBlob: unfmt},
+		})
+		if err != nil || !strings.Contains(why, "unfmt.spec.luau") || !strings.Contains(why, "stylua") {
+			t.Fatalf("got why=%q err=%v, want path and stylua", why, err)
+		}
+	})
+
+	t.Run("rejects selene warning and error", func(t *testing.T) {
+		t.Parallel()
+		for name, b := range map[string]string{"warn": warn, "err": selErr} {
+			why, err := CheckLuau(ctx, repo, env, []trackerstate.Entry{
+				{Status: "A", Path: ".trackers/z-nile/issues/c0010/acceptance/" + name + ".spec.luau", NewBlob: b},
+			})
+			if err != nil || !strings.Contains(why, name+".spec.luau") || !strings.Contains(why, "selene") {
+				t.Fatalf("%s: got why=%q err=%v, want path and selene", name, why, err)
+			}
+		}
+	})
+
+	t.Run("fails closed on unreadable blob", func(t *testing.T) {
+		t.Parallel()
+		why, err := CheckLuau(ctx, repo, env, []trackerstate.Entry{
+			{Status: "A", Path: ".trackers/z-nile/issues/c0010/acceptance/missing.spec.luau", NewBlob: strings.Repeat("e", 40)},
+		})
+		if err != nil || why != ".trackers/z-nile/issues/c0010/acceptance/missing.spec.luau could not be read for the static stages" {
+			t.Fatalf("got why=%q err=%v", why, err)
+		}
+	})
+
+	t.Run("gate static delegates", func(t *testing.T) {
+		t.Parallel()
+		g := Gate{Ctx: ctx, Dir: repo, Env: env, Main: baseSHA, Merged: baseSHA}
+		why, err := g.static(projects.Registry{}, nil, []trackerstate.Entry{
+			{Status: "A", Path: ".trackers/z-nile/issues/c0010/acceptance/unfmt.spec.luau", NewBlob: unfmt},
+		})
+		if err != nil || !strings.Contains(why, "unfmt.spec.luau") || !strings.Contains(why, "stylua") {
+			t.Fatalf("got why=%q err=%v, want path and stylua", why, err)
+		}
+	})
 }

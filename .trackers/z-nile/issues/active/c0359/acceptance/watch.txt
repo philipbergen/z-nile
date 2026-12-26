@@ -1,0 +1,5 @@
+.github/workflows/static.yml
+z-nile/go/internal/cmd/dispatch/gate.go
+z-nile/go/internal/cmd/dispatch/gate_test.go
+z-nile/go/internal/cmd/stagegate/stagegate.go
+z-nile/go/internal/cmd/stagegate/stagegate_test.go
