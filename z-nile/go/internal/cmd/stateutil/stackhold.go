@@ -227,19 +227,29 @@ func ReadStackGraphWithOpts(ctx context.Context, env guardutil.Env, tracker *sto
 			issueRaft[id] = rid
 		}
 		designReady := front["design"] == "ready"
-		needHash := false
+		needContractHash := false
+		needDesignHash := false
 		for _, ent := range entries {
-			if ent.Stage == "idea" || ent.Stage == "design" {
-				needHash = true
-				break
+			if ent.Stage == "idea" {
+				needContractHash = true
+			} else if ent.Stage == "design" {
+				needDesignHash = true
 			}
 		}
 		contractHash := ""
 		hasHash := false
-		if needHash {
+		if needContractHash {
 			if parts, herr := TreeParts(ctx, e.RepoRoot, e.Environ, id, loc.dir, paths, readBlob); herr == nil && parts != nil {
 				contractHash = query.HashContract(parts)
 				hasHash = true
+			}
+		}
+		designHash := ""
+		hasDesignHash := false
+		if needDesignHash {
+			if dParts, derr := TreeDesignReworkParts(ctx, e.RepoRoot, e.Environ, id, loc.dir, paths, readBlob); derr == nil && dParts != nil {
+				designHash = query.HashContract(dParts)
+				hasDesignHash = true
 			}
 		}
 		layerState := "backlog"
@@ -254,7 +264,7 @@ func ReadStackGraphWithOpts(ctx context.Context, env guardutil.Env, tracker *sto
 		if ab, ok := blobs[loc.dir+"/"+query.ApprovalFile]; ok {
 			appWhen = LastApprovalWhen(string(ab))
 		}
-		if EvalReworkState(entries, designReady, contractHash, hasHash, layerState, finishPID, appWhen).Open {
+		if EvalReworkState(entries, designReady, contractHash, hasHash, designHash, hasDesignHash, layerState, finishPID, appWhen).Open {
 			reworkOpenByIssue[id] = true
 		}
 	}

@@ -931,9 +931,10 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 
 // memberCopy is an active member as a layer's tree has it.
 type memberCopy struct {
-	files map[string]string
-	parts map[string]string // nil when the contract cannot be built
-	err   error
+	files       map[string]string
+	parts       map[string]string // nil when the contract cannot be built
+	designParts map[string]string // nil when the 5-section design-rework contract cannot be built
+	err         error
 }
 
 func (r *reader) memberAt(ref, root, id string) memberCopy {
@@ -959,9 +960,12 @@ func (r *reader) memberAt(ref, root, id string) memberCopy {
 			promoted[path[len(dest)+1:]] = got[ref+":"+path]
 		}
 	}
-	c.parts, c.err = query.BuildContract(c.files[id+".md"], c.files["check.sh"], deliveryutil.ReadyCheckSpecs(c.files, promoted), c.files[query.GuessesFile])
+	checkSpecs := deliveryutil.ReadyCheckSpecs(c.files, promoted)
+	c.parts, c.err = query.BuildContract(c.files[id+".md"], c.files["check.sh"], checkSpecs, c.files[query.GuessesFile])
 	if c.err != nil {
 		c.parts = nil
+	} else {
+		c.designParts, _ = query.BuildDesignReworkContract(c.files[id+".md"], c.files["check.sh"], checkSpecs, c.files[query.GuessesFile])
 	}
 	return c
 }
@@ -995,7 +999,11 @@ func (c memberCopy) reworkedSince(rework string, designReady bool, layerState, p
 	if c.parts != nil {
 		hash = query.HashContract(c.parts)
 	}
-	st := stateutil.EvalReworkState(entries, designReady, hash, true, layerState, patch, stateutil.LastApprovalWhen(c.files[approvalFile]))
+	designHash := ""
+	if c.designParts != nil {
+		designHash = query.HashContract(c.designParts)
+	}
+	st := stateutil.EvalReworkState(entries, designReady, hash, c.parts != nil, designHash, c.designParts != nil, layerState, patch, stateutil.LastApprovalWhen(c.files[approvalFile]))
 	if !st.HasSince {
 		return ""
 	}
@@ -1113,7 +1121,7 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 		if built {
 			approval, _ = r.git("show", fmt.Sprintf("%s:%s/issues/active/%s/%s", top.sha, fact.Root, id, approvalFile))
 		}
-		if st := stateutil.EvalReworkState(entries, true, "", true, "finished", patch, stateutil.LastApprovalWhen(approval)); st.Open {
+		if st := stateutil.EvalReworkState(entries, true, "", true, "", true, "finished", patch, stateutil.LastApprovalWhen(approval)); st.Open {
 			if fact.CodeRework == nil {
 				fact.CodeRework = make(map[string]CodeRework)
 			}
@@ -1228,7 +1236,11 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 		if rework != "" {
 			if entries, perr := guardutil.ParseRework(rework); perr == nil {
 				state, patch, _, _ := guardutil.LayerReworkState(r.ctx, r.env.RepoRoot, r.env.Environ, fact.ID, id, shasOf(tips))
-				st := stateutil.EvalReworkState(entries, cli.LenientFront(c.files[id+".md"])["design"] == "ready", hash, c.parts != nil, cmp.Or(state, "backlog"), patch, stateutil.LastApprovalWhen(appText))
+				designHash := ""
+				if c.designParts != nil {
+					designHash = query.HashContract(c.designParts)
+				}
+				st := stateutil.EvalReworkState(entries, cli.LenientFront(c.files[id+".md"])["design"] == "ready", hash, c.parts != nil, designHash, c.designParts != nil, cmp.Or(state, "backlog"), patch, stateutil.LastApprovalWhen(appText))
 				rwOpen = st.Open
 				if st.HasSince {
 					s := st.Since
@@ -1390,7 +1402,13 @@ func (r *reader) reworkOpen(id string, a at, body string, fact IssueFact) *Rewor
 	if err == nil && parts != nil {
 		hash = query.HashContract(parts)
 	}
-	st := stateutil.EvalReworkState(entries, fact.DesignReady, hash, true, "backlog", "", stateutil.LastApprovalWhen(files[approvalFile]))
+	designHash, hasDesignHash := "", false
+	if err == nil {
+		if dParts, derr := query.DesignReworkPartsOf(id, files, r.promoted[a.dir]); derr == nil {
+			designHash, hasDesignHash = query.HashContract(dParts), true
+		}
+	}
+	st := stateutil.EvalReworkState(entries, fact.DesignReady, hash, err == nil && parts != nil, designHash, hasDesignHash, "backlog", "", stateutil.LastApprovalWhen(files[approvalFile]))
 	if !st.Open {
 		return nil
 	}

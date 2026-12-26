@@ -815,7 +815,11 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 				}
 			}
 			lastApp := stateutil.LastApprovalWhen(m.Approval)
-			eval := stateutil.EvalReworkState(entries, m.Design == "ready", query.HashContract(parts), true, "backlog", "", lastApp)
+			designHash, hasDesignHash := "", false
+			if dParts, dErr := query.BuildDesignReworkContract(m.Doc, m.Files["check.sh"], m.Specs, guessText); dErr == nil {
+				designHash, hasDesignHash = query.HashContract(dParts), true
+			}
+			eval := stateutil.EvalReworkState(entries, m.Design == "ready", query.HashContract(parts), true, designHash, hasDesignHash, "backlog", "", lastApp)
 			rw = &eval
 			if eval.Open {
 				head := "open"

@@ -133,6 +133,6 @@ func FormatMap(idMap map[string]string, header string) string {
 }
 
 // ResealRework is stateutil.ResealRework, for the callers of this package.
-func ResealRework(text, oldHash, newHash string) (string, bool) {
-	return stateutil.ResealRework(text, oldHash, newHash)
+func ResealRework(text, oldContractHash, newContractHash, oldDesignHash, newDesignHash string) (string, bool) {
+	return stateutil.ResealRework(text, oldContractHash, newContractHash, oldDesignHash, newDesignHash)
 }

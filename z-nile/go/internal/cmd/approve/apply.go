@@ -407,6 +407,9 @@ func (a *applier) continuing(r Ruling, s *subject) bool {
 		if e.Stage == "code" {
 			return e.Run == a.run && s.now.copy.Hash == s.queued.Hash
 		}
+		if e.Stage == "design" {
+			return e.Run == a.run && s.now.copy.HasDesignHash && e.Rejected == s.now.copy.DesignHash && s.now.copy.Hash == s.queued.Hash
+		}
 		return e.Run == a.run && e.Rejected == s.queued.Hash
 	})
 }

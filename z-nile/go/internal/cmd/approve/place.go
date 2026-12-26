@@ -29,6 +29,8 @@ type Copy struct {
 	State             string // the last approval row against this copy's contract: "none" | "changed" | "holds" | "bad"
 	Hash              string // the contract's hash, when HasHash
 	HasHash           bool   // false when the contract cannot be built
+	DesignHash        string // the 5-section design-rework hash, when HasDesignHash
+	HasDesignHash     bool   // false when the 5-section design-rework contract cannot be built
 	Active            bool   // the copy is in its root's issues/active/
 	Raft              string
 	Guesses           int
@@ -491,6 +493,11 @@ func (r *reader) atRev(rev, id string) (*Copy, error) {
 		parts = nil // a spec's name that cannot be hashed: the copy has no contract
 	}
 	c := CopyOf(doc, parts, optional(query.ApprovalFile), optional(query.GuessesFile), strings.Contains(f.dir, "/issues/active/"))
+	if parts != nil {
+		if dParts, derr := query.BuildDesignReworkContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile]); derr == nil {
+			c.DesignHash, c.HasDesignHash = query.HashContract(dParts), true
+		}
+	}
 	if prov, ok := files[provenanceFile]; ok {
 		c.ProvText = prov
 	}
@@ -526,8 +533,11 @@ func inTree(root, id string) (c *Copy, why, err error) {
 			if err != nil {
 				return nil, nil, err
 			}
-			parts, _, why := query.CollectContract(root, reg, item)
+			parts, designParts, _, why := query.CollectContracts(root, reg, item)
 			copied := CopyOf(*doc, parts, approval, guesses, state == store.StateActive)
+			if why == nil && designParts != nil {
+				copied.DesignHash, copied.HasDesignHash = query.HashContract(designParts), true
+			}
 			if prov, perr := optionalFile(filepath.Join(root, filepath.FromSlash(dir), provenanceFile)); perr == nil && prov != nil {
 				copied.ProvText = *prov
 			}
@@ -1151,7 +1161,7 @@ func (r *reader) sinceMain(w *Seen, id string) error {
 }
 
 func markReworked(entries []stateutil.ReworkEntry, c *Copy, layerState, patch string) {
-	st := stateutil.EvalReworkState(entries, c.Ready, c.Hash, c.HasHash, layerState, patch, c.ApprovalWhen)
+	st := stateutil.EvalReworkState(entries, c.Ready, c.Hash, c.HasHash, c.DesignHash, c.HasDesignHash, layerState, patch, c.ApprovalWhen)
 	if st.HasSince || st.Open {
 		c.Reworked = true
 	}

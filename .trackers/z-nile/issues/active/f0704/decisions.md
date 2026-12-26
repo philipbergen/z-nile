@@ -31,3 +31,19 @@
 - Pros: Editing ## Design or ## Test plan closes a design rework cleanly, no-op design: ready flips remain refused, and approval.md keeps zero legacy fallback.
 - Cons: Threads designHash through EntryOpen, EvalReworkState, and all rework callers (~16 Go files).
 - Ref: none
+
+## D5 | implementation | 2026-12-26 | Update two stale restack message assertions in stack-land.spec.luau
+- Trigger: assumption
+- Choice: Update lines 219 and 262 in stack-land.spec.luau from ./zn restack to zn restack.
+- Alternatives: Leave lines 219 and 262 stale (causes stack-land.spec.luau to fail when modified on this branch); or file a separate chore first.
+- Pros: Keeps the modified spec passing under suspended luau_specs without blocking R0494.
+- Cons: Includes a 2-line pre-existing test expectation fix alongside the ## Design -> ## Solution edit.
+- Ref: none
+
+## D6 | implementation | 2026-12-26 | Update acceptance_audit_test.go contract-drift edit to Solution
+- Trigger: assumption
+- Choice: Change acceptance_audit_test.go line 567 from editing ## Design (D1. -> D2.) to editing ## Solution (S. -> S2.).
+- Alternatives: Drop the design assertion from TestApproveReview001Regressions.
+- Pros: Preserves full regression coverage of Changed merging across design, guesses, and PostApprovalEdits.
+- Cons: Touches one unit test file outside the original Touched modules list.
+- Ref: none

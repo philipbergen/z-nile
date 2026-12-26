@@ -33,7 +33,7 @@ type FencedHeading struct {
 	Lines   int    `json:"lines"`
 }
 
-// ExtractedSections is a document's five contract sections, whole, without template comments (Comments counts those dropped).
+// ExtractedSections is a document's five displayed sections, whole, without template comments (Comments counts those dropped).
 type ExtractedSections struct {
 	Problem    string
 	Solution   string
@@ -340,12 +340,12 @@ func DesignParts(body string) []DesignPart {
 	return out
 }
 
-// FencedEnds finds contract sections terminated early by a `## ` line inside a fenced code block.
+// FencedEnds finds displayed sections terminated early by a `## ` line inside a fenced code block.
 func FencedEnds(doc string) []FencedHeading {
 	lines := splitDocLines(NormalizeContractText(doc))
 	inFence, _ := CodeMap(lines)
 	out := []FencedHeading{}
-	for _, heading := range ContractHeads() {
+	for _, heading := range DisplayHeads() {
 		start := -1
 		for i, line := range lines {
 			if line == sectionMark+heading {
@@ -382,7 +382,7 @@ func FencedEnds(doc string) []FencedHeading {
 	return out
 }
 
-// Sections reads a document's five contract sections by the contract's own section rule, dropping and counting template comments.
+// Sections reads a document's five displayed sections by the contract's own section rule, dropping and counting template comments.
 func Sections(doc string, templates map[string]bool) ExtractedSections {
 	out := ExtractedSections{Fenced: FencedEnds(doc)}
 	read := func(heading string) string {

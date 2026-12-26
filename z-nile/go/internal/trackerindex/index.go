@@ -1005,6 +1005,9 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 					item.ApprovalState = "bad"
 				} else {
 					item.ApprovalHash = trackerfmt.HashContract(parts)
+					if dParts, derr := trackerfmt.BuildDesignReworkContract(docText, item.CheckShText, specs, item.GuessesText); derr == nil {
+						item.DesignReworkHash = trackerfmt.HashContract(dParts)
+					}
 					item.HasPostCodeApproval = trackerfmt.HasPostCodeApproval(item.ProvenanceText, item.ApprovalHash)
 					verdict := trackerfmt.EvalApproval(item.ApprovalText, item.HasApproval, parts)
 					item.ApprovalState = verdict.State
@@ -1020,7 +1023,7 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 				if where == "active" {
 					layerState = "unfinished"
 				}
-				rwSt := trackerfmt.EvalReworkState(item.ReworkEntries, item.Design == "ready", item.ApprovalHash, item.ApprovalHash != "", layerState, "", item.LastApprovalWhen)
+				rwSt := trackerfmt.EvalReworkState(item.ReworkEntries, item.Design == "ready", item.ApprovalHash, item.ApprovalHash != "", item.DesignReworkHash, item.DesignReworkHash != "", layerState, "", item.LastApprovalWhen)
 				item.ReworkOpen = rwSt.Open
 				if rwSt.OpenEntry != nil {
 					item.ReworkStage = rwSt.OpenEntry.Stage

@@ -851,7 +851,7 @@ func (c *command) prepareMainItem(id string, r *reader, main *Copy, who string) 
 	latestRework := ""
 	if len(entries) > 0 {
 		latestRework = entries[len(entries)-1].When
-		st := stateutil.EvalReworkState(entries, main.Ready, main.Hash, main.HasHash, "backlog", "", lastWhen)
+		st := stateutil.EvalReworkState(entries, main.Ready, main.Hash, main.HasHash, main.DesignHash, main.HasDesignHash, "backlog", "", lastWhen)
 		if err := w.refuseOpenRework(st, ": finish the rework before approving"); err != nil {
 			return nil, err
 		}
@@ -886,7 +886,7 @@ func (c *command) prepareMainItem(id string, r *reader, main *Copy, who string) 
 // preparePendingItem validates and loads one refs/zn/pending-approve/<id> item without writing to git.
 func (c *command) preparePendingItem(id string, r *reader) (*mainBatchItem, error) {
 	ref := pendingRef(id)
-	f, _, _, err := r.originFiles(id)
+	f, files, promoted, err := r.originFiles(id)
 	if err != nil {
 		return nil, stateutil.CLIFailf("%s: %s", id, err)
 	}
@@ -918,7 +918,11 @@ func (c *command) preparePendingItem(id string, r *reader) (*mainBatchItem, erro
 		return nil, err
 	}
 	if len(entries) > 0 {
-		st := stateutil.EvalReworkState(entries, true, newest.Hash, true, "backlog", "", newest.When)
+		designHash, hasDesignHash := "", false
+		if dParts, derr := query.DesignReworkPartsOf(id, files, promoted); derr == nil {
+			designHash, hasDesignHash = query.HashContract(dParts), true
+		}
+		st := stateutil.EvalReworkState(entries, true, newest.Hash, true, designHash, hasDesignHash, "backlog", "", newest.When)
 		if st.Open {
 			return nil, stateutil.CLIFailf("%s: rework W%d (%s) is still open", id, st.OpenEntry.N, st.OpenEntry.Stage)
 		}
@@ -1202,7 +1206,11 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 					errs[id] = lerr
 					continue
 				}
-				st := stateutil.EvalReworkState(entries, cli.LenientFront(doc)["design"] == "ready", hash, true, layerState, patch, lastWhen)
+				designHash, hasDesignHash := "", false
+				if dParts, derr := query.BuildDesignReworkContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile]); derr == nil {
+					designHash, hasDesignHash = query.HashContract(dParts), true
+				}
+				st := stateutil.EvalReworkState(entries, cli.LenientFront(doc)["design"] == "ready", hash, true, designHash, hasDesignHash, layerState, patch, lastWhen)
 				if err := w.refuseOpenRework(st, ": finish the rework before approving"); err != nil {
 					errs[id] = err
 					continue
