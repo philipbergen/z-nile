@@ -3,3 +3,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-26 04:02	c0783 ok	0	0	idea-challenge	18257	gemini-4-neon-low	12.946	1.840			
 2026-12-26 04:02	c0783 ok	0	0	idea	18470	gemini-helium-low	8.485	1.951			
 2026-12-26 04:03	capture claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=37753 in=34329 out=3424	0	0	capture	37753	gemini-4-neon-xhigh					wall,cpu,ai
+2026-12-26 04:06	prep lines; measure in dispatch row	1	0	prep							tokens,wall,cpu,ai
