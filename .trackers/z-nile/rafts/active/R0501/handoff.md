@@ -84,3 +84,29 @@
 ### Tried and failed
 - `./zn finish c0485` attempt 1 (`task-50`, load `7.50`): 98/99 Go packages passed in 98.5s; only `cmd/znlive :: TestIdleExit` flaked (`left after 169.6ms, before the idle time` because `r.serve` waited while the 1s idle clock ran).
 - `./zn finish c0485` attempt 2 (`task-55`): 99/99 Go packages passed in 90.1s; failed at `OwnAcceptanceSpecs` with `c0485: a spec the watch map selects is red` (50/59 pass, 9 fail).
+
+## 2026-12-26, c0485, step
+### Decided and why
+- Followed `answered-3.md`: merged `origin/main` (`ff47f345ea`, containing `c0784`/`R0505` and `d0785`/`R0506`), resolved the single conflict in `c0523/ready-stop-start.spec.luau` (keeping `origin/main`'s `c0006`-before-`c0005` order and `c0485`'s bare `zn ready c0005` / `6514` / `7047`), finished `c0485` cleanly, and ran per-layer `zz-review c0485 --mode code`.
+- Left `done/f0529/check.sh:66` and `done/f0627/check.sh:64,70` untouched after `review-001` F1 [high] flagged their hardcoded ID-masked SHA-256 digests (`034e2bef...` vs `a52796ec...`, `e1f29d66...` vs `d9725385...`, `ac0ba725...` vs `cd8de322...`), escalating under `c0485.md` `## Open to the human` and `.cache/dispatch/R0501/questions.md` rather than editing sequestered `check.sh` files or ruling on F1 without the owner.
+- Fixed `review-001` F2 [medium] on the top layer (`764470cdb`) without re-running `zn finish c0485`, keeping `review-001.md`'s finish stamp on `8154ebe1c2` and `approval.md` intact.
+
+### Done and left
+- Done (all pushed on `R0501/1/c0485`):
+  - Merged `origin/main` (`ff47f345ea`) at `6e792b49e`; all 9 previously failing Luau specs passed (`38 passed, 0 failed, 9 spec files`).
+  - `./zn finish c0485` succeeded (`8154ebe1c2`): 4/4 `c0485` criteria pass, all static/build checks pass, `go test (z-nile/go)` passed in 98.1s, and **58/58 fast-tier edited Luau specs (`253 passed, 0 failed`)** passed.
+  - `bash .trackers/z-nile/rafts/active/R0501/check.sh` passed (`3/3 criteria passed`, 3m12s); `zn promote-check R0501` passed (`promote-check OK`).
+  - Slow-tier edited Luau specs passed (`13 passed, 0 failed, 3 spec files`: `c0115/prompt` 4/4 in 6.7s, `c0111/prompt-lessons` 2/2 in 7.4s, `c0057/open` 7/7 in 1384.1s).
+  - Per-layer `review-001.md` (`gemini-4-neon-high`, `Verdict: changes`, F1 high + F2 medium) committed, harvested in `c0485/harvest.md`, and answered in `c0485/refute-001.md`.
+  - Updated `c0485.md` `## Verification log` and added F1 under `## Open to the human` (`764470cdb`); `zn approve c0485 --check` passes.
+- Left:
+  - Owner rules on `c0485.md` `## Open to the human` F1 (`questions.md` Q1: Option A follow-up chore [recommended], Option B authorize editing `done/f0529` and `done/f0627` `check.sh` inside `R0501`, or Option C accept red `done/` re-runs).
+  - Run `review-002` (or finalize per-layer review if ruled), `trace-001.md` skeleton, `final-review-001.md`, and `./zn done --stage R0501` (still holding `./zn done R0501` for `OC1` `./zn install`).
+
+### Key files
+- `.trackers/z-nile/issues/active/c0485/{c0485.md,review-001.md,refute-001.md,harvest.md}`
+- `.trackers/z-nile/issues/done/{f0529,f0627}/check.sh` (untouched, sequestered)
+- `.cache/dispatch/R0501/questions.md`
+
+### Tried and failed
+- `review-001` F1 verified: `f0529/check.sh:66` and `f0627/check.sh:64,70` fail ID-masked SHA-256 digest checks after `c0485`'s declared overrides.

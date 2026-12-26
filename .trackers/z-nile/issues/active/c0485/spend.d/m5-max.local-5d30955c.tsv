@@ -44,3 +44,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-26 07:39	c0485: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
 2026-12-26 08:03	3 specs	0	0	test			1388.743	3.726		1388.743	tokens,ai
 2026-12-26 08:03	c0485: update verification log, harvest review-001, open F1 to human	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 08:04	c0485: refute-001 and handoff (escalate F1 digest pins)	0	0	code-review							tokens,wall,cpu,ai
