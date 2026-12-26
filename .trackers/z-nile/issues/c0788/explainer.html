@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="25b5d91b8d35f196194ecd6e3b9a84e30945140b23b7d4de0574126a9842acc2">
+<title>c0788: Explainer wireframe mock slots</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --line: #e3e0d6;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --ok-bg: #d9f6e2;
+    --ok-fg: #1a7f37;
+    --warn-bg: #fff6dc;
+    --warn-fg: #7a5a18;
+  }
+  body { font-family: "Geist", system-ui, -apple-system, sans-serif; line-height: 1.5; max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; color: var(--text); background: var(--bg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; margin: 0 0 0.5rem; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.9em; background: #f1efe9; padding: 0.1em 0.35em; border-radius: 4px; }
+  section { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  h2 { margin-top: 0; font-size: 1.15rem; color: var(--accent); }
+  svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .choice { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .pros, .cons { margin: 0.35rem 0; padding-left: 1.25rem; }
+  .note { color: var(--text-2); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>c0788: Explainer wireframe mock slots</h1>
+  <p class="note">Lets ticket explainer pages link to local interactive mockups under <code>mockup/</code> and adds optional styled slots for HTML/CSS wireframes and embedded PNG/WebP screenshots.</p>
+</header>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Ticket explainer pages already enforce strict offline self-containment so opening them for approval cannot run scripts or fetch external assets. Right now, however, even a safe relative link like <code>&lt;a href="mockup/index.html"&gt;</code> is rejected, and the shared template only offers inline SVG boxes in Before and After.</p>
+  <p>This chore exports <code>CheckSelfContained</code> from <code>internal/explainer</code> to allow strictly local relative <code>&lt;a href="mockup/..."&gt;</code> links (refusing schemes, protocol-relative paths, parent traversal, backslashes, encoded bypasses, control chars, bare/<code>srcdoc</code> <code>&lt;iframe&gt;</code>, and non-<code>&lt;a&gt;</code> attributes), and adds optional commented <code>.wireframe</code> and <code>.mock-frame</code> slots with matching styles to <code>z-nile/templates/explainer.html</code>.</p>
+</section>
+
+<section id="before">
+  <h2>Before</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 170">
+    <rect x="28" y="34" width="250" height="102" rx="8" fill="#ffffff" stroke="#e3e0d6"/>
+    <text x="153" y="64" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">explainer.go</text>
+    <text x="153" y="88" text-anchor="middle" font-size="12" fill="#6e655a">No CheckSelfContained export</text>
+    <text x="153" y="108" text-anchor="middle" font-size="12" fill="#7a5a18">Rejects &lt;a href="mockup/..."&gt;</text>
+
+    <rect x="356" y="34" width="256" height="102" rx="8" fill="#fff6dc" stroke="#7a5a18"/>
+    <text x="484" y="64" text-anchor="middle" font-size="13" font-weight="600" fill="#2c2723">templates/explainer.html</text>
+    <text x="484" y="88" text-anchor="middle" font-size="12" fill="#6e655a">Inline SVG only in Before/After</text>
+    <text x="484" y="108" text-anchor="middle" font-size="12" fill="#7a5a18">No .wireframe or .mock-frame CSS</text>
+  </svg>
+</section>
+
+<section id="changes">
+  <h2>What changes where</h2>
+  <ul>
+    <li><code>z-nile/go/internal/explainer/explainer.go</code>: export <code>CheckSelfContained(htmlSrc, page string) []string</code>, extract shared <code>checkSelfContainedTags</code> (adding bare/<code>srcdoc</code> <code>&lt;iframe&gt;</code> refusal and moving <code>meta http-equiv="refresh"</code> in), add strict <code>isLocalMockupHref</code> allowing <code>mockup/...</code> only on <code>&lt;a href&gt;</code>, and delegate from <code>Check</code>.</li>
+    <li><code>z-nile/go/internal/explainer/explainer_test.go</code>: add unit tests for allowed local <code>mockup/</code> links, refused escapes/external schemes/encoded bypasses/non-<code>&lt;a&gt;</code> attributes/<code>&lt;iframe&gt;</code>, and embedded PNG/WebP data URIs.</li>
+    <li><code>z-nile/templates/explainer.html</code>: add zero-purple CSS rules for <code>.wireframe</code> and <code>.mock-frame</code> using existing palette tokens, plus commented optional slot snippets inside <code>#before</code> and <code>#after</code> (<code>mockup/index.html</code> link, PNG and WebP <code>data:image</code> examples).</li>
+  </ul>
+</section>
+
+<section id="after">
+  <h2>After</h2>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 170">
+    <rect x="28" y="26" width="268" height="118" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="162" y="54" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">CheckSelfContained + Check</text>
+    <text x="162" y="78" text-anchor="middle" font-size="12" fill="#2c2723">Allows &lt;a href="mockup/..."&gt; strictly</text>
+    <text x="162" y="98" text-anchor="middle" font-size="12" fill="#2c2723">Blocks .., \, //, :, %/entity bypasses</text>
+    <text x="162" y="118" text-anchor="middle" font-size="12" fill="#2c2723">Blocks &lt;script&gt;, &lt;iframe&gt;, non-&lt;a&gt; fetches</text>
+
+    <rect x="342" y="26" width="270" height="118" rx="8" fill="#d9f6e2" stroke="#1a7f37"/>
+    <text x="477" y="54" text-anchor="middle" font-size="13" font-weight="600" fill="#1a7f37">templates/explainer.html</text>
+    <text x="477" y="78" text-anchor="middle" font-size="12" fill="#2c2723">Reuses existing tokens (zero purple)</text>
+    <text x="477" y="98" text-anchor="middle" font-size="12" fill="#2c2723">Optional .wireframe + mockup link</text>
+    <text x="477" y="118" text-anchor="middle" font-size="12" fill="#2c2723">Optional .mock-frame (PNG / WebP data)</text>
+  </svg>
+</section>
+
+<section id="choices">
+  <h2>Choices</h2>
+  <div class="choice">
+    <h3>Choice 1: Export CheckSelfContained with a shared helper</h3>
+    <ul class="pros">
+      <li>Matches the issue solution wording directly and supports standalone black-box testing.</li>
+      <li>Sharing <code>checkSelfContainedTags</code> with <code>Check</code> prevents duplicated validation rules.</li>
+    </ul>
+    <ul class="cons">
+      <li>Adds one exported function and doc comment to <code>internal/explainer</code>.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 2: Commented optional slots in the template</h3>
+    <ul class="pros">
+      <li>Keeps non-UI ticket explainer pages uncluttered and preserves <code>f0339</code>'s exact two-problem template check.</li>
+      <li>Gives UI tickets ready-to-uncomment <code>.wireframe</code> and <code>.mock-frame</code> blocks.</li>
+    </ul>
+    <ul class="cons">
+      <li>UI ticket authors must uncomment the slot markup before filling it in.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3: Case-insensitive mockup/ prefix with decoded safety checks</h3>
+    <ul class="pros">
+      <li>Stops HTML-entity, percent, double-encoding, whitespace, and control-character bypasses while keeping uppercase page tests passing.</li>
+    </ul>
+    <ul class="cons">
+      <li>Uses stdlib <code>html</code> and <code>net/url</code> imports with extra check lines compared with raw prefix matching.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
