@@ -1,0 +1,21 @@
+# Trace: R0495
+
+Commit: d5a0d8a56c631992e1f2ea3f4276d2ecbdda1f49
+
+## Claims
+
+| claim | design | test | code |
+|---|---|---|---|
+| c0780:P1: Narrow f0630/f0703/f0712/c0705 layout and mock assertions for Grand Plan and live God View slots |  |  |  |
+| c0780:AC1: godview.test.mjs accepts non-empty live slots (god.run-controls, god.outbox-staged, god.sidepane-explainer, god.sidepane-run, god.stats), rejects empty live slots, keeps unreplaced mocks strict, and retargets AC12 m-iso to god.bundling |  |  |  |
+| c0780:AC2: f0630 AC4, f0703 AC2-AC5, and f0712 AC1-AC2 accept valid Grand Plan 1-3 column grids while rejecting invalid 4-column grids |  |  |  |
+| c0780:AC3: c0705/narrowed.spec.luau pins if (runMark) { with kept AC5 anchors intact, done/f0630/check.sh refreshes only G=, and no undeclared production or harness file changes |  |  |  |
+| c0780:AC4: narrowed f0630, f0703, f0712, and c0705 suites all pass on z-nile/app |  |  |  |
+
+## Source files
+
+| file | claims |
+|---|---|
+| z-nile/tests/acceptance/f0630/godview.test.mjs |  |
+| z-nile/tests/acceptance/f0703/tributary-tiers.test.mjs |  |
+| z-nile/tests/acceptance/f0712/godview-elk.test.mjs |  |
