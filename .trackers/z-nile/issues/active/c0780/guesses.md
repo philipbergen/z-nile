@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-26): acceptance/godview_narrow_test.go synthetic fixture adaptations Chose: Register part:()=>innerHTML, substitute model.statsScope.key for god.stats, and strip unused money/prng KIT helpers in noStatsApp Why: c0780.md AC1 requires live-slot and no-god.stats tests; without part() live slot rendering throws, without statsScope.key AC9 fails, and without stripping unused KIT helpers app-surfaces rejects unused helpers when god.stats mock block is stripped

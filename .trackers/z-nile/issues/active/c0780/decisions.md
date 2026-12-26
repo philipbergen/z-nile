@@ -15,3 +15,11 @@
 - Pros: Keeps the mock-isolation negative check unconditionally active even after f0446 deletes the god.stats mock block
 - Cons: Will need updating again only if f0565 later removes god.bundling
 - Ref: none
+
+## D3 | implementation | 2026-12-26 | Synthetic fixture adaptations in acceptance/godview_narrow_test.go
+- Trigger: guess
+- Choice: Register part:()=>innerHTML, substitute model.statsScope.key for god.stats, and strip unused money/prng KIT helpers in noStatsApp
+- Alternatives: Leave acceptance/godview_narrow_test.go unadapted and block
+- Pros: AC1-AC4 execute cleanly on live-slot and no-god.stats copies without changing any AC invariant
+- Cons: Requires final reviewer Acceptance audit line against origin/main
+- Ref: G1

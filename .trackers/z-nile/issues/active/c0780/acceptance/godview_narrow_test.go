@@ -131,7 +131,7 @@ func makeLiveSlotApp(t *testing.T, root, slotID, innerHTML string) string {
 	live := readFile(t, livePath)
 	if slotID == "god.stats" {
 		needle := `el.innerHTML = mockApi.render("god.stats", st.route);`
-		repl := fmt.Sprintf(`el.innerHTML = %q;`, innerHTML)
+		repl := fmt.Sprintf(`el.innerHTML = (%q).replace("filtered:0", (model && model.statsScope && model.statsScope.key) || "filtered:0");`, innerHTML)
 		if !strings.Contains(live, needle) {
 			t.Fatalf("missing god.stats render needle in %s", livePath)
 		}
@@ -145,7 +145,7 @@ func makeLiveSlotApp(t *testing.T, root, slotID, innerHTML string) string {
 		live = strings.Replace(live, needle, repl, 1)
 	}
 	// Register slot as live so AC1's dynamic expectedMocks stays consistent if checked.
-	live += fmt.Sprintf("\n;(function(){if(globalThis.LiveApp&&LiveApp.result&&typeof LiveApp.result.register==='function'){LiveApp.result.register(%q,{paint(){},fetch(){},refresh(){},err:()=>null});}})();\n", slotID)
+	live += fmt.Sprintf("\n;(function(){if(globalThis.LiveApp&&LiveApp.result&&typeof LiveApp.result.register==='function'){LiveApp.result.register(%q,{part:()=>%q,paint(){},fetch(){},refresh(){},err:()=>null});}})();\n", slotID, innerHTML)
 	writeFile(t, livePath, live)
 	return dst
 }
@@ -209,8 +209,12 @@ func TestAC1_LiveSlotsAndMutantRetarget(t *testing.T) {
 		}
 	}
 
-	// Retargeted AC12 m-iso mutant must pass even after god.stats mock block is removed.
+	// Retargeted AC12 m-iso mutant must pass even after god.stats mock block is removed (along with its now-unused KIT helpers).
 	noStatsApp := makeLiveSlotApp(t, root, "god.stats", `<div data-stats-scope="filtered:0">live stats</div>`)
+	nsIdxPath := filepath.Join(noStatsApp, "index.html")
+	nsIdx := readFile(t, nsIdxPath)
+	nsIdx = regexp.MustCompile(`(?m)^(?:const money =|function prng\().*\n`).ReplaceAllString(nsIdx, "")
+	writeFile(t, nsIdxPath, nsIdx)
 	code, out := runNodeTest(root, noStatsApp, godview, "^AC12:")
 	if code != 0 {
 		t.Fatalf("AC12 must pass when god.stats mock block is removed (m-iso retargeted to god.bundling):\n%s", out)
