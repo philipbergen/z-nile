@@ -14,3 +14,4 @@
 - design-review-002 F4 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
 - design-review-003 F1 (erred zz-test, upstream z-design): one-off: w.fireKey passed a fresh { Name = keyName } table instead of the singleton enum.KeyCode[keyName]
 - design-review-003 F2 (erred z-design): one-off: Round 2 added Endings.luau and init.luau to Design/Touched modules but missed updating Implementation steps and Affected specs
+- review-001 F1 (erred zz-execute, upstream z-design): one-off: OfferView.render set Active=false without setting Visible=false on REVIVE and DECLINE buttons outside phase=="offer"; deferred to c0824

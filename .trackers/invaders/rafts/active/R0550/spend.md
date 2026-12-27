@@ -5,8 +5,8 @@
 | f0218 | feature |  | 5260 | 93 | 0.6 | 4293080 |
 | f0219 | feature |  | 4638 | 28 | 0.6 | 3033805 |
 
-**Total:** +9898 / -121 lines, 1.2 agent-minutes, 7326885 tokens over 366 records
-<!-- totals: added=9898 removed=121 minutes=1.2 records=366 tokens=7326885 -->
+**Total:** +9898 / -121 lines, 1.2 agent-minutes, 7326885 tokens over 367 records
+<!-- totals: added=9898 removed=121 minutes=1.2 records=367 tokens=7326885 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
