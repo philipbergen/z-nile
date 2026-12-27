@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="96c0bb3511d2360a96f76029ed9ff0923fe2a93a9414eb609c9e0343dd26df03">
+<title>c0809: Runner dir args</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, sans-serif;
+  }
+  .page {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 3rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1rem;
+  }
+  section, header, footer {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+  }
+  header.hero { grid-area: hero; border-top: 3px solid var(--accent-line); }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; }
+  #after { grid-area: after; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  footer { grid-area: foot; font-size: 0.85rem; color: var(--text-2); }
+  .eyebrow { font-family: ui-monospace, monospace; font-size: 0.8rem; color: var(--text-2); margin-bottom: 0.4rem; }
+  h1 { margin: 0 0 0.4rem; font-size: 1.45rem; }
+  h2 { margin: 0 0 0.6rem; font-size: 1.05rem; }
+  p, ul { margin: 0.35rem 0; }
+  code.path { font-family: ui-monospace, monospace; background: var(--surface-2); padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.88em; }
+  svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero">
+    <div class="eyebrow">c0809 &middot; chore &middot; z-nile &middot; R0546 &middot; risk: easy</div>
+    <h1>Runner dir args</h1>
+    <p>Expand explicit directory arguments passed after <code>--</code> to <code>lune run tests/run</code> so they match <code>zz-test</code> and <code>pickman-test</code> documentation.</p>
+  </header>
+
+  <section id="idea">
+    <h2>What problem this solves</h2>
+    <p>Passing a directory path such as <code>tests/unit/Flow/</code> after <code>--</code> to <code>lune run tests/run</code> previously tried to load the directory as a single module and failed with <code>no module present at resolved path</code>. Now <code>parseArgs()</code> expands directory arguments (with or without a trailing slash) via the existing <code>collect</code> helper, while explicit spec files continue to run and missing non-directory paths continue to fail.</p>
+  </section>
+
+  <section id="before">
+    <h2>Before</h2>
+    <svg viewBox="0 0 420 150" role="img" aria-label="Before: directory argument fails to load as a single module">
+      <rect x="20" y="25" width="150" height="44" rx="8" fill="#ffffff" stroke="#c9bfa7"/>
+      <text x="95" y="51" text-anchor="middle" font-size="12" fill="#2c2723">tests/unit/Flow/</text>
+      <line x1="170" y1="47" x2="215" y2="47" stroke="#7a5a18" stroke-width="2"/>
+      <polygon points="215,47 207,42 207,52" fill="#7a5a18"/>
+      <rect x="220" y="20" width="180" height="54" rx="8" fill="#fff6dc" stroke="#d4a550"/>
+      <text x="310" y="43" text-anchor="middle" font-size="11" fill="#7a5a18">Inserted raw into files[]</text>
+      <text x="310" y="61" text-anchor="middle" font-size="11" fill="#7a5a18">FAIL: no module present</text>
+      <rect x="20" y="92" width="380" height="36" rx="6" fill="#f2efe8" stroke="#e2ddd0"/>
+      <text x="210" y="114" text-anchor="middle" font-size="11" fill="#655c51">collect() only ran when #files == 0</text>
+    </svg>
+  </section>
+
+  <section id="changes">
+    <h2>Touched modules</h2>
+    <ul>
+      <li><code class="path">z-nile/tests/run.luau</code></li>
+      <li><code class="path">z-nile/tests/tooling/runner-dir-args.spec.luau</code></li>
+    </ul>
+  </section>
+
+  <section id="after">
+    <h2>After</h2>
+    <svg viewBox="0 0 420 150" role="img" aria-label="After: directory argument expands via collect and empty dir runs 0 specs">
+      <rect x="16" y="25" width="128" height="44" rx="8" fill="#ffffff" stroke="#c9bfa7"/>
+      <text x="80" y="51" text-anchor="middle" font-size="12" fill="#2c2723">tests/unit/Flow/</text>
+      <line x1="144" y1="47" x2="178" y2="47" stroke="#146c34" stroke-width="2"/>
+      <polygon points="178,47 170,42 170,52" fill="#146c34"/>
+      <rect x="182" y="20" width="106" height="54" rx="8" fill="#dcfce7" stroke="#86efac"/>
+      <text x="235" y="43" text-anchor="middle" font-size="11" fill="#146c34">fs.isDir(arg)</text>
+      <text x="235" y="61" text-anchor="middle" font-size="11" fill="#146c34">collect(dir, files)</text>
+      <line x1="288" y1="47" x2="314" y2="47" stroke="#146c34" stroke-width="2"/>
+      <polygon points="314,47 306,42 306,52" fill="#146c34"/>
+      <rect x="318" y="20" width="88" height="54" rx="8" fill="#dcfce7" stroke="#86efac"/>
+      <text x="362" y="43" text-anchor="middle" font-size="11" fill="#146c34">flow.spec</text>
+      <text x="362" y="61" text-anchor="middle" font-size="11" fill="#146c34">rank.spec</text>
+      <rect x="16" y="92" width="390" height="36" rx="6" fill="#e6f7ed" stroke="#86efac"/>
+      <text x="211" y="114" text-anchor="middle" font-size="11" fill="#146c34">hadExplicitPaths = true: empty dir runs 0 specs (no full-suite fallback)</text>
+    </svg>
+  </section>
+
+  <section id="choices">
+    <h2>Guesses and review fix</h2>
+    <div class="choice">
+      <p><strong>G1 (build):</strong> In <code>final-review-001</code>, F1 noted that an explicit empty directory left <code>#files == 0</code> and triggered the full-suite fallback. Fixed in <code>dd45868019</code> by tracking <code>hadExplicitPaths</code> so explicit empty directories run 0 specs and never prune durations.</p>
+      <ul class="pros"><li>Explicit empty directories run 0 specs instead of accidentally running the whole suite or pruning recorded durations.</li></ul>
+      <ul class="cons"><li>Adds one local boolean (<code>hadExplicitPaths</code>) in <code>parseArgs()</code>.</li></ul>
+    </div>
+  </section>
+
+  <footer>
+    AC1: <code>lune run tests/run -- tests/tooling/runner-dir-args.spec.luau</code> &middot; R0546 RC0: 3/3 PASS.
+  </footer>
+</main>
+</body>
+</html>

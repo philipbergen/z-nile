@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-27): final-review-001 settled at max round (1/1) with F1 [high] answered (empty directory arg fell back to full suite) Chose: Fixed F1 in dd45868019 with hadExplicitPaths so explicit empty directories run 0 specs instead of falling back to the full suite Why: Satisfies the explicit-path contract without changing non-directory or no-arg runs; verified with ./zn check c0809

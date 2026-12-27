@@ -186,6 +186,7 @@ end
 
 local function parseArgs()
 	local files: { string } = {}
+	local hadExplicitPaths = false
 	local flagJobs: number? = nil
 	local slowOnly, excludeSlow = false, false
 	local reportSeconds = false
@@ -234,13 +235,22 @@ local function parseArgs()
 			end
 			traceOut = resolved
 		elseif arg ~= "--" then
+			hadExplicitPaths = true
 			-- accept absolute paths inside the repo (check.sh passes them)
 			if string.sub(arg, 1, #process.cwd) == process.cwd then
 				arg = string.sub(arg, #process.cwd + 1)
 			elseif string.sub(arg, 1, #ROOT + 1) == ROOT .. "/" then
 				arg = (if HOME == "." then "" else "../") .. string.sub(arg, #ROOT + 2)
 			end
-			table.insert(files, arg)
+			if fs.isDir(arg) then
+				local dir = string.gsub(arg, "/+$", "")
+				if dir == "" then
+					dir = "."
+				end
+				collect(dir, files)
+			else
+				table.insert(files, arg)
+			end
 		end
 		i += 1
 	end
@@ -256,8 +266,8 @@ local function parseArgs()
 	end
 	local tiers = if HOME == "z-nile" then slow.load(ROOT) else {}
 	-- a fast full run (no paths, not --slow) is the one that may drop durations for specs that left the home
-	local fastFull = #files == 0 and not slowOnly
-	if #files == 0 then
+	local fastFull = not hadExplicitPaths and not slowOnly
+	if not hadExplicitPaths then
 		local all: { string } = {}
 		if fs.isDir("tests") then
 			collect("tests", all)
