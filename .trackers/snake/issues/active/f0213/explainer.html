@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="be44441d7ec2cf16993d66a2bd3b54a84585c9f98a31aceb601a39fce4a8a93f">
+<meta name="zn-contract" content="a635604da26686739126a44626e5ace99b41d333de0020adc629b3f7f7151e1d">
 <title>f0213: Snake first person view</title>
 <style>
   :root { --bg:#f8f7f4; --surface:#fff; --surface-2:#f2efe8; --line:#e2ddd0; --text:#2c2723; --text-2:#655c51; --accent:#7a5a18; --accent-line:#d4a550; --radius:12px; }
@@ -34,7 +34,7 @@
     <li><code class="path">.trackers/snake/issues/f0213/acceptance</code></li><li><code class="path">snake/tests/acceptance/f0213</code></li>
   </ul></section>
   <section id="after"><h2>After</h2><svg viewBox="0 0 420 130" role="img" aria-label="After: Snake mounted in shared game place"><rect x="16" y="38" width="120" height="54" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="76" y="69" text-anchor="middle" font-size="11" fill="#146c34">SnakeSession</text><line x1="136" y1="65" x2="162" y2="65" stroke="#146c34" stroke-width="2"/><rect x="162" y="38" width="118" height="54" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="221" y="69" text-anchor="middle" font-size="11" fill="#146c34">SnakeView + HUD</text><line x1="280" y1="65" x2="306" y2="65" stroke="#146c34" stroke-width="2"/><rect x="306" y="38" width="98" height="54" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="355" y="69" text-anchor="middle" font-size="11" fill="#146c34">Shared Place</text></svg></section>
-  <section id="choices"><h2>Key decisions (G1&ndash;G10)</h2><div class="choice"><p>Mount Snake under <code>ReplicatedStorage.Snake</code>, <code>ReplicatedStorage.Games.snake</code>, and <code>ServerStorage.Games.snake</code>; bind controls at priority 2500; hide only the viewer's own head cube; error cleanly on unsupported <code>context.mode</code> until <code>f0212</code> lands.</p><ul class="pros"><li>Follows the shared game place contract and keeps <code>f0212</code>/<code>f0215</code> cleanly layered.</li></ul><ul class="cons"><li>Touches 3 <code>portal/</code> wiring files alongside <code>snake/</code>.</li></ul></div></section>
+  <section id="choices"><h2>Key decisions (G1&ndash;G11)</h2><div class="choice"><p>Mount Snake under <code>ReplicatedStorage.Snake</code>, <code>ReplicatedStorage.Games.snake</code>, and <code>ServerStorage.Games.snake</code>; bind controls at priority 2500; hide only the viewer's own head cube; error cleanly on unsupported <code>context.mode</code> until <code>f0212</code> lands. G11 adds minimal strict-Luau annotations in <code>acceptance/adapters.spec.luau:1451</code> (<code>("H" :: "H")</code>) and <code>acceptance/session.spec.luau:68-73</code> (parenthesized multi-return calls) with zero runtime or assertion changes (audited pass in <code>final-review-002.md</code>).</p><ul class="pros"><li>Follows the shared game place contract and keeps <code>f0212</code>/<code>f0215</code> cleanly layered.</li></ul><ul class="cons"><li>Touches 3 <code>portal/</code> wiring files alongside <code>snake/</code>.</li></ul></div></section>
   <footer>Contract refresh for <code>f0213</code> &middot; Snake first-person view.</footer>
 </main>
 </body>
