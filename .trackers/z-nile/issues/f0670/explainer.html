@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="b62519ac0113c5b76b15471e230ac2de20d1e8419f373824d50b2ae449c5d363">
+<meta name="zn-contract" content="095b91ca8320bdb6aa309ee5319cb49c155a6abdb73dd8c56c7555ba4a52a606">
 <title>f0670: Critical-path Go test splits and optional env seams</title>
 <style>
   :root {
@@ -28,7 +28,7 @@
 <body>
 <header>
   <h1>f0670: Parallelize critical-path Go tests and add optional env seams</h1>
-  <p>Breaks serial bottlenecks in the five slowest <code>z-nile/go</code> test packages and enforces the 95 s real-git floor via <code>gobudget --budget 95s</code> (per the 2026-12-25 Scope decision splitting the dedicated unit-test VCS fake into <code>f0777</code>).</p>
+  <p>Breaks serial bottlenecks in the five slowest <code>z-nile/go</code> test packages and enforces the 140 s full-suite floor via <code>gobudget --budget 140s</code> (per the 2026-12-26 Scope decision Bucket A #8; dedicated unit-test VCS fake stays split into <code>f0777</code>).</p>
 </header>
 
 <section id="idea">
@@ -55,7 +55,7 @@
     <li><code>z-nile/go/cmd/zn/wave_b_test.go</code>: gives each <code>TestWaveB</code> subtest its own repo copy via <code>setupWaveBRepo(t)</code> and enables <code>t.Parallel()</code>.</li>
     <li><code>z-nile/go/cmd/zn/wave_b2_test.go</code>: gives each <code>TestWaveB2</code> subtest its own repo copy via <code>setupWaveB2Repo(t)</code> and enables <code>t.Parallel()</code>.</li>
     <li><code>z-nile/go/internal/cmd/dispatch/guard_test.go</code>: splits <code>TestStagedRePrepAndRaftAndFastForwardPastPause</code> and <code>TestVetMainBindMultiOrderAndEmergent</code> into parallel subtests with independent <code>newRig</code> copies.</li>
-    <li><code>z-nile/go/internal/cmd/dispatch/gate_test.go</code>: splits independent refusal cases in <code>TestJudgePr</code> into parallel subtests where profiling confirms benefit.</li>
+    <li><code>z-nile/go/internal/cmd/dispatch/gate_test.go</code>: splits independent refusal cases in <code>TestJudgePr</code> into parallel subtests (pushing PR #1 inside <code>refusals_and_missing_refs</code> on its own <code>newRig</code> copy).</li>
     <li><code>z-nile/go/internal/cmd/dispatch/run_test.go</code>: splits multi-scenario serial blocks in <code>TestReviewFiling</code>, <code>TestDispatchQuotaFallback</code>, <code>TestQuestionsAndRetry</code>, and <code>TestStepOutcomes</code> into parallel subtests.</li>
     <li><code>z-nile/go/internal/host/init.go</code>: adds optional <code>Env []string</code> to <code>InitOptions</code> (defaulting to <code>os.Environ()</code>) and forwards it to <code>openWithEnv</code>.</li>
     <li><code>z-nile/go/internal/host/host.go</code>: adds unexported <code>openWithEnv</code> used by <code>Init</code> while keeping <code>Open</code>'s public signature unchanged.</li>
@@ -64,11 +64,14 @@
     <li><code>z-nile/go/internal/host/init_review_test.go</code>: extracts helpers and enables <code>t.Parallel()</code> on <code>TestInitRunsNoGlobalHooks</code> and <code>TestInitHostileTracker</code>.</li>
     <li><code>z-nile/go/internal/host/control_env_test.go</code>: keeps <code>TestInitControlsUnderInheritedGitConfig</code> serial under <code>inherit()</code> and invokes the extracted helpers without <code>t.Parallel()</code>, preserving every exact <code>d0607</code> subtest name.</li>
     <li><code>z-nile/go/internal/host/front_round_test.go</code>: runs each case of <code>TestTheTrackerTreeIsDataOnly</code> as a parallel subtest on its own <code>newFrontFixture(t)</code>.</li>
-    <li><code>z-nile/go/internal/host/front_review_test.go</code>: runs each case of <code>TestTheTrackerHoldsNoCode</code> as a parallel subtest on its own <code>newFrontFixture(t)</code>.</li>
+    <li><code>z-nile/go/internal/host/front_round3_test.go</code>: sets <code>HOME</code>/<code>XDG_CONFIG_HOME</code> via <code>t.Setenv</code> in serial <code>TestTheStandingCheckoutRunsNoUserFilter</code> (which calls <code>Locate</code>/<code>Prepare</code> rather than <code>InitOptions.Env</code>).</li>
+    <li><code>z-nile/go/internal/host/front_review_test.go</code>: runs each case of <code>TestTheTrackerHoldsNoCode</code> as a parallel subtest on its own <code>newFrontFixture(t)</code> and sets <code>HOME</code>/<code>XDG_CONFIG_HOME</code> in serial <code>TestARewrittenPushAddressIsRefused/global</code>.</li>
     <li><code>z-nile/go/internal/cmd/done/f0714_review_test.go</code>: splits the 4 serial approval-mode iterations of <code>TestDoneRefusesChangedApprovalAndInvalidMode</code> into 4 parallel subtests.</li>
     <li><code>z-nile/go/internal/cmd/done/landing_test.go</code>: splits the 2 sequential scenarios of <code>TestDonePostPushPRSyncOrderAndNonBlocking</code> into 2 parallel subtests.</li>
     <li><code>z-nile/go/internal/proofcache/proofcache.go</code>: adds unexported <code>lookPathInEnv</code> and uses it in <code>probeToolVersion</code> so explicit <code>PATH=</code> entries in <code>environ</code> are respected without mutating process <code>PATH</code>.</li>
+    <li><code>z-nile/go/internal/proofcache/proofcache_test.go</code>: adds <code>TestLookPathInEnv</code> covering missing/empty/relative <code>PATH</code>, directory/non-exec skipping, first executable match, missing binary, and path separator.</li>
     <li><code>z-nile/go/internal/cmd/proofcache/cmd_test.go</code>: passes <code>PATH</code> through <code>env</code> in <code>TestProofCacheKeyRoundTrip</code> (removing <code>t.Setenv("PATH", ...)</code>) and enables <code>t.Parallel()</code>.</li>
+    <li><code>z-nile/tests/lib/cachepaths.luau</code>: updates the two <code>z-nile/go/internal/host/init.go</code> allowlist lines from <code>Open(...)</code> to <code>openWithEnv(..., o.Env)</code> and <code>openWithEnv(..., env)</code> so <code>TestZnGuardsTwin/cache-paths</code> passes.</li>
   </ul>
 </section>
 
@@ -80,20 +83,20 @@
     <rect x="330" y="25" width="290" height="44" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
     <text x="475" y="52" text-anchor="middle" font-size="13" fill="#1f2328">Scoped Env seams (InitOptions.Env, lookPathInEnv)</text>
     <rect x="110" y="105" width="420" height="48" rx="8" fill="#dafbe1" stroke="#1a7f37"/>
-    <text x="320" y="134" text-anchor="middle" font-size="13" fill="#1f2328">All tests preserved; gobudget --budget 95s real-git floor (f0777 targets &lt;35s)</text>
+    <text x="320" y="134" text-anchor="middle" font-size="13" fill="#1f2328">All tests preserved; gobudget --budget 140s full-suite floor (f0777 targets &lt;35s)</text>
   </svg>
 </section>
 
 <section id="choices">
   <h2>Choices</h2>
   <div class="choice">
-    <h3>Choice 1: Land parallel test splits at the 95 s real-git floor now and split unit-test VCS fake into f0777</h3>
+    <h3>Choice 1: Land parallel test splits at the 140 s full-suite floor now (vs 5-package 45 s budget)</h3>
     <ul class="pros">
-      <li>Captures immediate wall-time wins across the five slowest packages with zero production behavior changes and zero external dependencies.</li>
-      <li>Preserves every existing real-git integration test while giving <code>f0777</code> a dedicated, reviewed design for an in-memory unit-test VCS fake targeting &lt; 35 s.</li>
+      <li>Captures immediate wall-time wins across the five slowest packages with zero production behavior changes and zero external dependencies, while keeping <code>AC1</code> as a full-suite regression check covering <code>main</code>'s ~135 s baseline.</li>
+      <li>Avoids failing on unmeasured single-package <code>cmd/zn</code> variance before quiet-machine execution; <code>f0777</code> still owns the in-memory unit-test VCS fake targeting &lt; 35 s.</li>
     </ul>
     <ul class="cons">
-      <li>Real-git process startup overhead caps how low wall time can go under <code>f0670</code> alone (~60-95 s depending on load) until <code>f0777</code> lands.</li>
+      <li>Full-suite wall time stays coupled to unrelated new packages landing on <code>main</code> until <code>f0777</code> lands.</li>
     </ul>
   </div>
   <div class="choice">
