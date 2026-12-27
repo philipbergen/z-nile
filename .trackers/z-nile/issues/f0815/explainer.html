@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="7f7a25a461047c0c74658fcb46af3df9b04d1568fee5d55ec7e82f264e5efda1">
+<title>f0815: Tributary ownership schema</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0815</span>
+      <span class="pill ok">schema &amp; api</span>
+      <span class="pill teal">tributary: ui</span>
+      <span class="pill">risk: normal</span>
+      <span class="pill">contract 7f7a25a46104</span>
+    </div>
+    <h1>f0815: Tributary ownership schema</h1>
+    <p class="lead">Adds optional <code>deadline</code>, <code>poc</code>, and <code>assignees</code> fields to <code>tributaries.toml</code> and optional <code>assignees</code> to issue frontmatter, validates them through one shared pure helper, and surfaces them on <code>/api/themes</code>, <code>/api/units</code>, and <code>/api/item/&lt;id&gt;</code> so God View (<code>f0745</code>) can display ownership without extra reads.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, tributaries only know their <code>name</code> and <code>purpose</code>, and tickets have no <code>assignees</code> field. Adding these optional fields in Go parsing, validation, the hot tracker index, board facts, and live HTTP APIs unblocks the Grand Plan UI and filters in <code>f0745</code> while leaving every existing tributary file and ticket untouched and valid.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Tributaries carry optional <code>deadline</code> (<code>YYYY-MM-DD</code>), <code>poc</code>, and <code>assignees</code>; issues carry optional <code>assignees</code>; <code>zn audit</code> rejects malformed values; live APIs emit set fields and omit empty ones.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>No UI changes in <code>z-nile/app/</code> (<code>f0745</code> owns Grand Plan UI, filters, and Approval Walkthrough) and no backfilling of existing <code>tributaries.toml</code> or ticket documents.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">current state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="24" width="175" height="62" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="107" y="50" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">tributaries.toml</text>
+          <text x="107" y="68" text-anchor="middle" font-size="11" fill="var(--text-2)">name, purpose only</text>
+
+          <rect x="20" y="106" width="175" height="62" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="107" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Issue frontmatter</text>
+          <text x="107" y="150" text-anchor="middle" font-size="11" fill="var(--text-2)">no assignees key</text>
+
+          <line x1="195" y1="55" x2="255" y2="85" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="195" y1="137" x2="255" y2="107" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="251,80 262,88 249,90" fill="var(--accent)"/>
+          <polygon points="249,102 262,104 251,112" fill="var(--accent)"/>
+
+          <rect x="266" y="42" width="174" height="106" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="353" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Live APIs &amp; Parser</text>
+          <text x="353" y="92" text-anchor="middle" font-size="11" fill="var(--text-2)">unknown keys rejected</text>
+          <text x="353" y="110" text-anchor="middle" font-size="11" fill="var(--text-2)">line-split TOML parser</text>
+          <text x="353" y="128" text-anchor="middle" font-size="11" fill="var(--text-2)">no deadline / poc / assignees</text>
+        </svg>
+      </div>
+      <p class="caption">Ownership fields are rejected in <code>tributaries.toml</code>, absent from issue frontmatter, and missing from <code>/api/themes</code>, <code>/api/units</code>, and <code>/api/item/&lt;id&gt;</code>. <code>trackerindex</code> also used a line-by-line TOML parser that cannot read array values.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">26 paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Shared pure validation</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/trackerfmt/ownership.go</code><span class="desc">New pure helpers: ISO date, POC, and assignee validation, sanitization, and frontmatter list parsing.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerfmt/ownership_test.go</code><span class="desc">Unit tests covering valid, empty, quoted, malformed, control-char, and duplicate inputs.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Query &amp; Audit</span><span class="cnt">6</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/query/tributaries.go</code><span class="desc">Extend <code>Tributary</code> and <code>ParseTributaries</code> for optional <code>deadline</code>, <code>poc</code>, and <code>assignees</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/tributaryfacts.go</code><span class="desc">Validate optional ownership fields in <code>CheckTributaries</code> and expose them on <code>TributaryRow</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/list_test.go</code><span class="desc">Parser tests for valid and rejected ownership keys.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/tributaryfacts_test.go</code><span class="desc">CheckTributaries tests and <code>reflect.DeepEqual</code> on <code>TributaryRow</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/audit/audit.go</code><span class="desc">Validate issue <code>assignees:</code> frontmatter via <code>trackerfmt.ParseAssignees</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/audit/audit_test.go</code><span class="desc">Audit tests for valid and invalid tributary ownership and issue <code>assignees:</code>.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Live facts &amp; Board</span><span class="cnt">8</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/livefacts/approvalfacts.go</code><span class="desc">Add <code>Deadline</code>, <code>POC</code>, and <code>Assignees</code> to <code>ThemeDef</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/livefacts/themefacts.go</code><span class="desc">Add <code>omitempty</code> ownership fields to <code>ThemeFact</code> and copy from <code>ThemeDef</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/livefacts/model.go</code><span class="desc">Add <code>Assignees</code> to <code>IssueFact</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/livefacts/unitsfacts.go</code><span class="desc">Add <code>omitempty</code> <code>Assignees</code> to <code>UnitFact</code> and include it in <code>InputsSig</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/livefacts/livefacts_test.go</code><span class="desc">Tests for theme/unit ownership propagation and <code>InputsSig</code> invalidation.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/model.go</code><span class="desc">Add <code>omitempty</code> <code>Assignees</code> to <code>Issue</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/collect.go</code><span class="desc">Parse issue <code>assignees:</code> and copy tributary ownership into <code>livefacts.ThemeDef</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/board/board_test.go</code><span class="desc">Board collection tests for tributary and issue ownership fields.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Tracker index &amp; Web API</span><span class="cnt">10</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/trackerindex/types.go</code><span class="desc">Add ownership fields to <code>TributaryDef</code> and <code>Assignees</code> to <code>IndexedItem</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/parse.go</code><span class="desc">Parse <code>tributaries.toml</code> via <code>tomlx.Parse</code> and validate optional fields defensively.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/index.go</code><span class="desc">Populate <code>IndexedItem.Assignees</code> for issues inside <code>buildIndexedItem</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/webviews.go</code><span class="desc">Emit and sanitize ownership fields in <code>encodeThemesView</code> and <code>encodeUnitsView</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/itemview.go</code><span class="desc">Emit <code>omitempty</code> <code>assignees</code> on <code>wireItem</code> and <code>wireMember</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/trackerindex_test.go</code><span class="desc">Index tests covering multi-line arrays, omission, and defensive dropping.</span></li>
+            <li><code class="path">z-nile/go/internal/web/themes.go</code><span class="desc">Add <code>omitempty</code> ownership fields and sanitize in <code>readThemes</code> counting drops.</span></li>
+            <li><code class="path">z-nile/go/internal/web/units.go</code><span class="desc">Add <code>omitempty</code> <code>assignees</code> and sanitize in <code>readUnits</code> counting drops.</span></li>
+            <li><code class="path">z-nile/go/internal/web/themes_test.go</code><span class="desc">Tests for valid ownership passthrough, <code>omitempty</code>, and sanitization drops.</span></li>
+            <li><code class="path">z-nile/go/internal/web/units_test.go</code><span class="desc">Tests for ticket <code>assignees</code> passthrough, <code>omitempty</code>, and sanitization drops.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">proposed state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="18" y="22" width="144" height="62" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="90" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok-fg)">tributaries.toml</text>
+          <text x="90" y="66" text-anchor="middle" font-size="10.5" fill="var(--text-2)">+ deadline, poc, assignees</text>
+
+          <rect x="18" y="106" width="144" height="62" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="90" y="132" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok-fg)">Issue frontmatter</text>
+          <text x="90" y="150" text-anchor="middle" font-size="10.5" fill="var(--text-2)">+ assignees: [a, b]</text>
+
+          <line x1="162" y1="53" x2="188" y2="85" stroke="var(--ok-fg)" stroke-width="2"/>
+          <line x1="162" y1="137" x2="188" y2="105" stroke="var(--ok-fg)" stroke-width="2"/>
+
+          <rect x="190" y="60" width="108" height="70" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="244" y="88" text-anchor="middle" font-size="11" font-weight="700" fill="var(--teal-fg)">trackerfmt</text>
+          <text x="244" y="105" text-anchor="middle" font-size="10" fill="var(--text-2)">ownership.go</text>
+          <text x="244" y="119" text-anchor="middle" font-size="10" fill="var(--text-2)">single validator</text>
+
+          <line x1="298" y1="95" x2="322" y2="95" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="319,89 330,95 319,101" fill="var(--ok-fg)"/>
+
+          <rect x="332" y="24" width="112" height="142" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="388" y="52" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ok-fg)">APIs &amp; Audit</text>
+          <text x="388" y="76" text-anchor="middle" font-size="10.5" fill="var(--text-2)">/api/themes</text>
+          <text x="388" y="96" text-anchor="middle" font-size="10.5" fill="var(--text-2)">/api/units</text>
+          <text x="388" y="116" text-anchor="middle" font-size="10.5" fill="var(--text-2)">/api/item/&lt;id&gt;</text>
+          <text x="388" y="136" text-anchor="middle" font-size="10.5" fill="var(--text-2)">zn audit (strict)</text>
+          <text x="388" y="154" text-anchor="middle" font-size="9.5" fill="var(--text-2)">omitempty when unset</text>
+        </svg>
+      </div>
+      <p class="caption">One pure validator feeds both strict commands (<code>zn audit</code>, <code>zn list</code>, <code>zn board</code>) and defensive readers (<code>trackerindex</code>, <code>web</code>). Invalid optional fields are dropped cleanly without hiding valid tributaries.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Quoted YYYY-MM-DD strings for deadlines</h3>
+        <div class="tag-row">Decision D1</div>
+        <ul class="pros">
+          <li>Works directly with existing <code>internal/tomlx</code> (which only parses bool, float, and int scalars).</li>
+          <li>Matches <code>created: YYYY-MM-DD</code> across tracker documents and JSON API payloads.</li>
+        </ul>
+        <ul class="cons">
+          <li>Requires quotes around dates in <code>tributaries.toml</code> (e.g. <code>deadline = "2027-01-15"</code>).</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Shared validators in trackerfmt + tomlx in trackerindex</h3>
+        <div class="tag-row">Decision D2</div>
+        <ul class="pros">
+          <li>Single source of truth with zero <code>internal/cmd/</code> imports from leaf packages.</li>
+          <li>Supports single-line and multi-line TOML arrays in <code>trackerindex</code> without churning <code>query.ParseTributaries</code> callers.</li>
+        </ul>
+        <ul class="cons">
+          <li>Replaces the existing hand-rolled line parser in <code>trackerindex/parse.go</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 3: omitempty on JSON APIs &amp; defensive dropping</h3>
+        <div class="tag-row">Decision D3</div>
+        <ul class="pros">
+          <li>Zero wire growth when unset; preserves exact key sets tested by existing web specs.</li>
+          <li>Keeps the live dashboard serving valid tributaries while <code>zn audit</code> fails closed on bad input.</li>
+        </ul>
+        <ul class="cons">
+          <li>API consumers treat missing optional keys as unset rather than null.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0815 · zn-contract 7f7a25a46104 · self-contained explainer · run ./zn explain f0815</footer>
+
+</div>
+</body>
+</html>
