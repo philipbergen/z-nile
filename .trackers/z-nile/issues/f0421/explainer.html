@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="cbe001ef0e7ddc60bc40832e4fbde26d19d82d3746eb02fb86750ee0b8327151">
+<title>f0421: Risk scaled rounds and models</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0421</span>
+      <span class="pill ok">Go model resolution</span>
+      <span class="pill teal">zero routing drift</span>
+      <span class="pill">contract cbe001ef0e7d</span>
+    </div>
+    <h1>f0421: Risk scaled rounds and models</h1>
+    <p class="lead">Wire the already-parsed <code>[catalog]</code> and per-CLI <code>offers</code> lists into Go model resolution under strict preference order (<code>c0801</code>), and seed root <code>.models.toml</code> from today's exact lineup without changing any active route.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, z-nile parses and checks <code>[catalog]</code> and per-CLI <code>offers</code> in <code>.models.toml</code>, but resolution still looks only at explicit per-CLI alias and review tables. This change adds a small pure fallback in Go so any CLI level without an explicit list draws from root <code>[catalog]</code> filtered by that CLI's <code>offers</code> in strict preference order, and seeds root <code>.models.toml</code> with today's 16 models and 5 CLI offer lists.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Every model caller (<code>zn model</code>, <code>zn dispatch</code>, <code>zn work</code>, <code>zn doctor</code>, and fallback selection) shares one catalog-aware view while existing root routing stays byte-for-byte identical.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Session <code>--prefer</code> reordering lives in <code>f0802</code>; consented one-level-down substitutes live in <code>f0803</code>; strict preference order already landed in <code>c0801</code>; regex guards (<code>modelOfCLI</code>) stay intact (<code>G23</code>).</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">parse-only catalog &amp; offers</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="24" width="175" height="62" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="107" y="51" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">[catalog] + offers</text>
+          <text x="107" y="69" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Parsed &amp; validated only</text>
+
+          <line x1="107" y1="86" x2="107" y2="112" stroke="var(--warn-fg)" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <rect x="20" y="114" width="175" height="52" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="107" y="137" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Ignored at runtime</text>
+          <text x="107" y="154" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Root file has no seed</text>
+
+          <rect x="255" y="48" width="185" height="86" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="347" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">levelOf(def, setting)</text>
+          <text x="347" y="99" text-anchor="middle" font-size="10.5" fill="var(--text-2)">1. def.Review[alias]</text>
+          <text x="347" y="116" text-anchor="middle" font-size="10.5" fill="var(--text-2)">2. def.Aliases[alias] → nil</text>
+        </svg>
+      </div>
+      <p class="caption">A CLI that omits an explicit alias table resolves nothing even when <code>[catalog]</code> and <code>offers</code> supply valid models, and root <code>.models.toml</code> has neither section.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">4 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Go tooling (guardutil)</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/guardutil/models.go</code>
+              <span class="desc">Add pure <code>offeredForCLI</code> and <code>catalogLevel</code> (with <code>!ident.Fast</code>, non-<code>agent</code> exact-offer check, effort splitting, and <code>ofCLI</code> gate); thread <code>cfg.Catalog</code> through <code>levelOf</code>, <code>specFor</code>, <code>mergeNew</code>, <code>entriesAt</code>, <code>resolveAt</code>, <code>ResolveActivityAlias</code>, and <code>ResolveAlias</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/guardutil/modelpreflight.go</code>
+              <span class="desc">In <code>ConfiguredEntries</code>, fall back to <code>catalogLevel</code> when a CLI omits an explicit <code>def.Aliases[alias]</code> and <code>cfg.Catalog != nil</code>, so live preflight and <code>zn doctor --models</code> cover catalog-only CLIs.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/guardutil/catalog_test.go</code>
+              <span class="desc">New unit tests for <code>offeredForCLI</code>, <code>catalogLevel</code> edge cases, <code>grok-4.7-high-fast</code> (prefix skip, exact preserve, <code>agent</code> derive), direct model fallback ranking, <code>ConfiguredEntries</code>, and closer-file <code>offers</code>.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Configuration</span><span class="cnt">1</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">.models.toml</code>
+              <span class="desc">Add the minimal 16-entry <code>[catalog]</code> block (keeping <code>context = 1000000</code> on <code>claude-fable-5-2-high</code>) and per-CLI <code>offers</code> lines on all five CLIs; keep every explicit alias table, review table, and header comment unchanged.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">catalog-backed preference order</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="18" y="26" width="168" height="136" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="102" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">levelOf(cli, def, cat)</text>
+          <text x="102" y="79" text-anchor="middle" font-size="10.5" fill="var(--text)">1. def.Review[alias]</text>
+          <text x="102" y="99" text-anchor="middle" font-size="10.5" fill="var(--text)">2. def.Aliases[alias]</text>
+          <text x="102" y="119" text-anchor="middle" font-size="10.5" fill="var(--ok-fg)">3. catalogLevel(...)</text>
+          <text x="102" y="141" text-anchor="middle" font-size="9.5" fill="var(--text-2)">explicit lists stay exclusive</text>
+
+          <line x1="186" y1="94" x2="236" y2="94" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="234,88 246,94 234,100" fill="var(--ok-fg)"/>
+
+          <rect x="250" y="26" width="192" height="62" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="346" y="53" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">offeredForCLI + ofCLI</text>
+          <text x="346" y="71" text-anchor="middle" font-size="10" fill="var(--text-2)">splits valid efforts; guards -fast</text>
+
+          <rect x="250" y="102" width="192" height="60" rx="10" fill="var(--accent-bg)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="346" y="128" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">Minimal root seed</text>
+          <text x="346" y="146" text-anchor="middle" font-size="10" fill="var(--text-2)">16 entries, 5 offers, 0 route diffs</text>
+        </svg>
+      </div>
+      <p class="caption">Explicit CLI lists stay exclusive; missing levels fall back to root <code>[catalog]</code> filtered by <code>offers</code> and <code>ofCLI</code> in strict preference order. Root <code>.models.toml</code> passes all 15 <code>c0494</code>/<code>c0500</code> checks with zero route changes.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs &amp; guesses</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>D1: Minimal root catalog seed</h3>
+        <div class="tag-row">Decision (Q3=A)</div>
+        <ul class="pros">
+          <li>Zero routing changes on <code>main</code>; every <code>c0494</code>, <code>c0500</code>, <code>f0612</code>, <code>c0492</code>, and <code>f0661</code> check stays green.</li>
+          <li>Unblocks <code>f0802</code> and <code>f0803</code> immediately.</li>
+        </ul>
+        <ul class="cons">
+          <li>Root CLI tables temporarily repeat entries also listed in <code>[catalog]</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D2: Shared <code>offeredForCLI</code> matcher</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>One predicate governs both validation and derivation, preventing drift.</li>
+          <li>Supports both base offers (<code>grok-4.7</code>) and exact effort offers (<code>claude-opus-5-5-high</code>).</li>
+        </ul>
+        <ul class="cons">
+          <li>Two-branch predicate instead of a single string lookup.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D3: Split <code>--prefer</code> and <code>--consent</code></h3>
+        <div class="tag-row">Decision (Q2=B, Q4=A)</div>
+        <ul class="pros">
+          <li>Keeps <code>f0421</code> small (~160 lines) and independently verifiable.</li>
+          <li>Lets <code>f0802</code> and <code>f0803</code> carry their own focused reviews and acceptance specs.</li>
+        </ul>
+        <ul class="cons">
+          <li>Three sequential tickets rather than one bundled change.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D4 / G23: Reconcile <code>G1</code>–<code>G22</code> &amp; keep <code>ofCLI</code></h3>
+        <div class="tag-row">Guess (reverses G5)</div>
+        <ul class="pros">
+          <li>Preserves append-only <code>guesses.md</code> and clearly marks the <code>G5</code> reversal for owner approval.</li>
+          <li>Keeps regex family checks as defense-in-depth alongside <code>offers</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li><code>modelOfCLI</code> remains in <code>models.go</code> until a separate cleanup chore.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0421 · zn-contract cbe001ef0e7d · self-contained explainer · run ./zn explain f0421</footer>
+
+</div>
+</body>
+</html>
