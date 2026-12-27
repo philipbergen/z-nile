@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="a677b9bc5f3f40274265033bbcb1c65073f872da0c66e79407a7a5ce5ae2e81d">
+<title>c0135: New issue refuses a used slug</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0135</span>
+      <span class="pill ok">chore · risky</span>
+      <span class="pill teal">Go redesign</span>
+      <span class="pill">contract a677b9bc5f3f</span>
+    </div>
+    <h1>c0135: New issue refuses a used slug</h1>
+    <p class="lead">Every slug names at most one distinct item ID of its kind across all project roots and lifecycle states. Manual creation refuses duplicates, <code>audit</code> catches any that arrive by merge, and every repeating automated writer picks a free suffixed slug via one shared Go helper.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Previously, <code>new issue</code> and <code>new raft</code> accepted slugs already in use, automated writers like <code>watch-net</code>, <code>raft-plan</code>, and <code>zn ready</code> reused bare slugs after old items closed or retired, and <code>zn audit</code> stayed silent. Now that <code>c0796</code> has cleaned up all existing duplicate slugs with zero allowlist, this Go redesign enforces uniqueness everywhere through one pure helper file.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p><code>new issue</code> and <code>new raft</code> refuse taken slugs without writing or publishing (and without suggesting <code>PICKMAN_PUBLISH=0</code>); <code>zn audit</code> emits <code>slug-duplicate</code>; automated writers pick free <code>&lt;base&gt;-&lt;n&gt;</code> slugs (<code>n &gt;= 2</code>).</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>An issue and a raft may still share a slug. Two copies of one ID are a duplicate ID, not a slug clash. <code>zn list</code> keeps working on clashed trees, and <code>internal/publish</code> is untouched.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">unbounded reuse</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="24" width="175" height="60" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="107" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">new issue / new raft</text>
+          <text x="107" y="68" text-anchor="middle" font-size="11" fill="var(--text-2)">no slug lookup</text>
+          <rect x="20" y="106" width="175" height="60" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="107" y="131" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">watch-net / ready / plan</text>
+          <text x="107" y="150" text-anchor="middle" font-size="11" fill="var(--text-2)">fixed bare slugs</text>
+          <line x1="195" y1="54" x2="258" y2="90" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="195" y1="136" x2="258" y2="100" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="256,83 266,94 252,96" fill="var(--accent)"/>
+          <polygon points="252,94 266,96 256,107" fill="var(--accent)"/>
+          <rect x="270" y="54" width="170" height="82" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="355" y="86" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Duplicate slugs</text>
+          <text x="355" y="106" text-anchor="middle" font-size="11" fill="var(--text-2)">audit stays silent</text>
+          <text x="355" y="122" text-anchor="middle" font-size="11" fill="var(--text-2)">compact proceeds</text>
+        </svg>
+      </div>
+      <p class="caption">Manual creation and repeating automated writers can all emit colliding slugs without failing creation or audit.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Core helpers &amp; audit</span><span class="cnt">4</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/trackerfmt/slugs.go</code><span class="desc">New pure helpers: <code>SlugOwner</code>, <code>SlugClashes</code>, <code>FreeSlug</code>, <code>MatchesSuffixedSlug</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerfmt/slugs_test.go</code><span class="desc">Unit tests for ownership, sorting, deduplication, bounded suffixes, and canonical <code>n &gt;= 2</code> matching.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/audit/audit.go</code><span class="desc">Emits <code>error slug-duplicate</code> once per clash with kind-specific fix hints.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/audit/audit_test.go</code><span class="desc">Unit tests for issue/raft clashes, cross-kind allowance, and duplicate-ID non-clash.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Manual creation &amp; publisher helper</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/newcmd/newcmd.go</code><span class="desc">Adds <code>slugTakenHere</code>, <code>slugRefusal</code> (one <code>git grep</code> on <code>snap.Base</code>), and offline-hint-free refusals.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/newcmd/newcmd_test.go</code><span class="desc">Unit tests for local, origin, emergent, closed, padded, and cross-kind cases.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/stateutil/render.go</code><span class="desc">Adds <code>ReserveIDOnOriginCheck</code> so emergent <code>--raft</code> checks origin slugs before reserving.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Automated writers &amp; watchvet</span><span class="cnt">9</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/ready/ready.go</code><span class="desc">Picks free raft slug via <code>FreeSlug</code> inside single-raft claim callback.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/ready/ready_test.go</code><span class="desc">Covers single-raft slug collision avoidance.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/cluster.go</code><span class="desc">Adds <code>PlanCoupledRaftsScopedWithSlugs</code> allocating distinct free raft slugs.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/cluster_test.go</code><span class="desc">Tests taken suffixes, intra-plan distinctness, and ignoring issue slugs.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/query/raftplan.go</code><span class="desc">Passes all raft slugs (including <code>retired/</code>) into cluster planning.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/workpick.go</code><span class="desc">Suggests free raft slug for coupled clusters.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/watchcmd/defect.go</code><span class="desc">Matches open suffixed items via <code>MatchesSuffixedSlug</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/watchcmd/net.go</code><span class="desc">Allocates free issue slugs for <code>slow-tier-red</code>, <code>suite-red</code>, and <code>watch-map-miss</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/watchcmd/watchcmd_test.go</code><span class="desc">Updates non-blocking history test to expect <code>watch-map-miss-2</code> and adds suffix dedupe checks.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Guards, tests &amp; skills</span><span class="cnt">7</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/trackerstate/watchvet.go</code><span class="desc">Accepts canonical <code>&lt;base&gt;</code> or <code>&lt;base&gt;-&lt;n&gt;</code> (<code>n &gt;= 2</code>) for all three watch-net slugs.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerstate/watchvet_test.go</code><span class="desc">Covers valid and invalid suffixes alongside existing guard checks.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/remap/remap_test.go</code><span class="desc">Gives distinct fixture issues distinct slugs so <code>remap</code> audit passes.</span></li>
+            <li><code class="path">z-nile/skills/zz-rules/SKILL.md</code><span class="desc">Adds <strong>Slugs</strong> rule after Duplicate ids.</span></li>
+            <li><code class="path">z-nile/skills/z-idea/SKILL.md</code><span class="desc">Adds taken-slug handling guidance in step 2.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0082/cli.spec.luau</code><span class="desc">Override: distinct slugs for <code>c0010</code> and <code>c0020</code>.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0135</code><span class="desc">Sequestered Go acceptance tests (<code>slugs_cli_test.go</code>, <code>watchvet_slugs_test.go</code>) promoted on <code>done</code>.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">one pure rule</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="20" width="165" height="62" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="102" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">new issue / new raft</text>
+          <text x="102" y="64" text-anchor="middle" font-size="11" fill="var(--text-2)">git grep snap.Base + local</text>
+          <rect x="20" y="106" width="165" height="62" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="102" y="131" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">automated writers</text>
+          <text x="102" y="150" text-anchor="middle" font-size="11" fill="var(--text-2)">FreeSlug(base, taken)</text>
+          <line x1="185" y1="51" x2="255" y2="51" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="253,45 264,51 253,57" fill="var(--ok-fg)"/>
+          <line x1="185" y1="137" x2="255" y2="137" stroke="var(--teal-fg)" stroke-width="2"/>
+          <polygon points="253,131 264,137 253,143" fill="var(--teal-fg)"/>
+          <rect x="268" y="20" width="172" height="62" rx="10" fill="var(--surface)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="354" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">Refuse + name owner</text>
+          <text x="354" y="64" text-anchor="middle" font-size="11" fill="var(--text-2)">no offline bypass hint</text>
+          <rect x="268" y="106" width="172" height="62" rx="10" fill="var(--surface)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="354" y="131" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">audit + watchvet</text>
+          <text x="354" y="150" text-anchor="middle" font-size="11" fill="var(--text-2)">slug-duplicate; n &gt;= 2</text>
+        </svg>
+      </div>
+      <p class="caption">Every writer and guard shares <code>internal/trackerfmt/slugs.go</code>; <code>new</code> refuses clashes cleanly, automated writers suffix past taken slugs, and <code>audit</code> catches any merge-time duplicate.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs &amp; guesses</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Shared helpers in <code>internal/trackerfmt/slugs.go</code> (G8)</h3>
+        <div class="tag-row">Architecture</div>
+        <ul class="pros">
+          <li>Zero import cycles across <code>trackerstate</code>, <code>audit</code>, <code>newcmd</code>, <code>ready</code>, <code>query</code>, <code>work</code>, and <code>watchcmd</code>.</li>
+          <li>Pure stdlib-only code; single definition for both allocation and vetting.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds one small file to <code>internal/trackerfmt</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>One <code>git grep</code> on <code>snap.Base</code> (G6)</h3>
+        <div class="tag-row">Performance</div>
+        <ul class="pros">
+          <li>0.07 s at 441 docs instead of 4.7 s reading every document.</li>
+          <li>Leaves <code>internal/publish</code> completely untouched.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds one bounded <code>git grep</code> subprocess per publishing creation.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Scoped AC7 &amp; minimal Overrides (G9, G10, G11)</h3>
+        <div class="tag-row">Verification</div>
+        <ul class="pros">
+          <li>Avoids failing on unrelated pre-existing <code>f0428</code> <code>moved-guess</code> error while still checking real-tree <code>slug-duplicate</code>.</li>
+          <li>Overrides only the existing promoted spec <code>c0082/cli.spec.luau</code> and updates <code>z-idea</code> (not redirect stub <code>z-ticket</code>).</li>
+        </ul>
+        <ul class="cons">
+          <li>Does not enforce unrelated audit errors outside <code>c0135</code>'s contract.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Round 4 of 3 settled; Go redesign goes to final review (G8)</h3>
+        <div class="tag-row">Review cap</div>
+        <ul class="pros">
+          <li>Respects the <code>risky</code> design review cap (4 of 3 already recorded in <code>design-review-001..004.md</code>).</li>
+          <li>Final review inspects the finished Go design, <code>watchvet.go</code>, and code together.</li>
+        </ul>
+        <ul class="cons">
+          <li>No separate <code>design-review-005.md</code> before coding; owner reviews G8–G11 at approval.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0135 · zn-contract a677b9bc5f3f · self-contained explainer · run ./zn explain c0135</footer>
+
+</div>
+</body>
+</html>
