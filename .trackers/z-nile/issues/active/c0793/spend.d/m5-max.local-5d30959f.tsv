@@ -1,0 +1,17 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 01:24	c0793: add failing TestPortBoard spec	64	0	build							tokens,wall,cpu,ai
+2026-12-27 01:25	c0793: strip kzone in portBoard when dated is false	2	0	build							tokens,wall,cpu,ai
+2026-12-27 01:27	static	0	0	test			112.460	43.662		112.460	tokens,ai
+2026-12-27 01:27	c0793: mark TestPortBoard parallel	2	0	build							tokens,wall,cpu,ai
+2026-12-27 01:29	static	0	0	test			53.026	13.300		53.026	tokens,ai
+2026-12-27 01:30	1 spec	0	0	test			43.038	5.860		43.038	tokens,ai
+2026-12-27 01:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 01:37	affected	0	0	test			355.135	32.750		355.135	tokens,ai
+2026-12-27 01:45	R0522: add trace-001.md skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 01:47	c0793: record no interesting choices in decisions.md	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 01:47	affected	0	0	test			3.721	5.299		3.721	tokens,ai
+2026-12-27 01:48	R0522: final-review-001	0	0	code-review		gemini-4-neon-low					tokens,wall,cpu,ai
+2026-12-27 01:48	c0793: restore unrelated R0526 files deleted during restack	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 01:49	R0522: address final-review-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 01:51	1 spec	0	0	test			3.381	2.549		3.381	tokens,ai
+2026-12-27 01:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
