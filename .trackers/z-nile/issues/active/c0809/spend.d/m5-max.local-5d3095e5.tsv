@@ -1,0 +1,25 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 07:27	1 spec	0	0	test			73.958	6.734		73.958	tokens,ai
+2026-12-27 07:27	1 spec	0	0	test			6.303	4.540		6.303	tokens,ai
+2026-12-27 07:28	c0809: add failing runner-dir-args spec	173	0	build							tokens,wall,cpu,ai
+2026-12-27 07:28	1 spec	0	0	test			4.996	3.496		4.996	tokens,ai
+2026-12-27 07:28	c0809: expand directory args in tests/run	9	1	build							tokens,wall,cpu,ai
+2026-12-27 07:29	1 spec	0	0	test			59.952	5.971		59.952	tokens,ai
+2026-12-27 07:30	static	0	0	test			41.872	42.015		41.872	tokens,ai
+2026-12-27 07:30	1 spec	0	0	test			5.332	4.025		5.332	tokens,ai
+2026-12-27 07:30	1 spec	0	0	test			5.059	3.475		5.059	tokens,ai
+2026-12-27 07:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 07:32	R0546: trace skeleton and decisions	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 07:36	affected	0	0	test			156.423	37.483		156.423	tokens,ai
+2026-12-27 07:37	R0546: final-review-001	0	0	code-review		gemini-4-neon-low					tokens,wall,cpu,ai
+2026-12-27 07:37	1 spec	0	0	test			4.680	3.068		4.680	tokens,ai
+2026-12-27 07:37	c0809: avoid full-suite fallback for empty directory args	13	2	code-review							tokens,wall,cpu,ai
+2026-12-27 07:37	R0546: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 07:45	R0546: record G1 guess and prompt-failure note for final-review-001	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 07:45	R0546: format prompt-failure note for final-review-001	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 07:46	R0546: cite fallbacks-name-the-modes-they-cover in harvest.md	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 07:46	1 spec	0	0	test			4.334	2.858		4.334	tokens,ai
+2026-12-27 07:46	static	0	0	test			9.324	10.654		9.324	tokens,ai
+2026-12-27 07:46	1 spec	0	0	test			3.306	2.552		3.306	tokens,ai
+2026-12-27 07:46	1 spec	0	0	test			3.747	2.454		3.747	tokens,ai
+2026-12-27 07:46	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

@@ -1,0 +1,2 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: empty directory arg edge case missed when expanding explicit directory args in `parseArgs()`.
+- note max final rounds (1), design prompt unclear (erred z-design): z-design/fallbacks-name-the-modes-they-cover
