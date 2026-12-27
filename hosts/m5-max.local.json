@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "host": "m5-max.local",
+  "seq": 10054,
+  "updated_at": 1798402728.475,
+  "workers": [
+    {
+      "id": "agy-42312@M5-Max.local",
+      "cli": "agy",
+      "model": "gemini-helium-medium",
+      "mode": "session",
+      "state": "idle",
+      "started": 1798402450.668,
+      "heard": 1798402693.273,
+      "can": [
+        "design/easy",
+        "design/normal",
+        "design/risky",
+        "design-review/easy",
+        "design-review/normal",
+        "design-review/risky",
+        "raft/easy",
+        "raft/normal",
+        "raft/risky",
+        "raft-review/easy",
+        "raft-review/normal",
+        "raft-review/risky",
+        "code/easy",
+        "code/normal",
+        "code/risky",
+        "final-review/easy",
+        "final-review/normal",
+        "final-review/risky"
+      ]
+    },
+    {
+      "id": "agy-49018@M5-Max.local",
+      "cli": "agy",
+      "model": "gemini-helium-medium",
+      "mode": "session",
+      "state": "idle",
+      "started": 1798354940.789,
+      "heard": 1798402693.273,
+      "can": [
+        "design/easy",
+        "design/normal",
+        "design/risky",
+        "design-review/easy",
+        "design-review/normal",
+        "design-review/risky",
+        "raft/easy",
+        "raft/normal",
+        "raft/risky",
+        "raft-review/easy",
+        "raft-review/normal",
+        "raft-review/risky",
+        "code/easy",
+        "code/normal",
+        "code/risky",
+        "final-review/easy",
+        "final-review/normal",
+        "final-review/risky"
+      ]
+    }
+  ]
+}
