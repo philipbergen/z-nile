@@ -65,12 +65,12 @@ return t.spec("f0213 SnakeSession", function(it)
 		t.expect(kB2).toBe("boost")
 		t.expect(vB2).toBe(false)
 
-		t.expect(SnakeSession.validateIntent("turn", "Back")).toBe(false)
-		t.expect(SnakeSession.validateIntent("turn", "Up")).toBe(false)
-		t.expect(SnakeSession.validateIntent("boost", "true")).toBe(false)
-		t.expect(SnakeSession.validateIntent("boost", 1)).toBe(false)
-		t.expect(SnakeSession.validateIntent("teleport", { x = 1, y = 1 })).toBe(false)
-		t.expect(SnakeSession.validateIntent(nil, nil)).toBe(false)
+		t.expect((SnakeSession.validateIntent("turn", "Back"))).toBe(false)
+		t.expect((SnakeSession.validateIntent("turn", "Up"))).toBe(false)
+		t.expect((SnakeSession.validateIntent("boost", "true"))).toBe(false)
+		t.expect((SnakeSession.validateIntent("boost", 1))).toBe(false)
+		t.expect((SnakeSession.validateIntent("teleport", { x = 1, y = 1 }))).toBe(false)
+		t.expect((SnakeSession.validateIntent(nil, nil))).toBe(false)
 	end)
 
 	it(

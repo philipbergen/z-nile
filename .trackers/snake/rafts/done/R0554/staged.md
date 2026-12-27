@@ -1,0 +1,5 @@
+raft: R0554
+main: 50ab50ad6e394aa17d31e103cfa2fef001fb597f
+tree: 2ba0763f2afb736c071611c8eb9930a1c77558d8d7af4cb39523b0d3849f0f8f
+gate: affected
+when: 2026-12-27T22:26:07Z

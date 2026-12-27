@@ -51,8 +51,6 @@ snake/.luaurc
 snake/check.sh
 snake/default.project.json
 snake/selene.toml
-snake/src/client/Main.client.luau
-snake/src/server/Main.server.luau
 snake/src/shared/Logic/.gitkeep
 snake/stylua.toml
 snake/tests/inputs.tsv
