@@ -1,0 +1,8 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 03:56	3 specs	0	0	test			82.123	6.561		82.123	tokens,ai
+2026-12-27 03:57	c0801: retire f0661 list rotation for strict preference order	125	177	build							tokens,wall,cpu,ai
+2026-12-27 03:57	3 specs	0	0	test			13.012	3.138		13.012	tokens,ai
+2026-12-27 04:00	static	0	0	test			116.066	28.022		116.066	tokens,ai
+2026-12-27 04:00	1 spec	0	0	test			4.339	3.219		4.339	tokens,ai
+2026-12-27 04:00	3 specs	0	0	test			13.645	3.230		13.645	tokens,ai
+2026-12-27 04:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

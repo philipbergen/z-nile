@@ -157,7 +157,7 @@ type Spec struct {
 	Context      int
 	SameAsAuthor bool
 	Writer       string
-	Entry        int // 1-based: the entry of its level's list the rotation picked (f0661); 0 when unset
+	Entry        int // 1-based: the entry of its level's list selected by strict preference order (c0801); 0 when unset
 	Entries      int // how many entries the level holds
 }
 
@@ -700,7 +700,7 @@ func parseLevel(path, label, cliName string, v any) (Setting, error) {
 		if err != nil {
 			return Setting{}, err
 		}
-		// f0661: a list may name a model more than once: a repeat weights it in the rotation
+		// duplicate entries are allowed in a list (f0661); strict preference order takes the first non-author entry (c0801)
 		entries = append(entries, entry)
 	}
 	first := entries[0]
@@ -1276,8 +1276,8 @@ func levelOf(def *CliDef, setting Setting, review bool) *Setting {
 	return nil
 }
 
-// specFor resolves setting on cliName for activity on turn (f0661): an alias's level picks its entry by PickIndex, and a
-// review (review) steps past the entries of authors' models.
+// specFor resolves setting on cliName for activity on turn: an alias's level starts at PickIndex (0, strict preference
+// order, c0801), and a review steps past the entries of authors' models.
 func specFor(cliName string, def *CliDef, setting Setting, maxTokens int, review bool, activity string, turn int, authors []string) (*Spec, string) {
 	if setting.Alias != "" {
 		d := levelOf(def, setting, review)
@@ -1914,9 +1914,9 @@ func resolveIn(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level,
 	return resolveAt(cfg, layers, cliName, activity, level, authors, session, 0)
 }
 
-// resolveAt resolves activity at level on cliName for turn (f0661). A review with authors steps past their models
-// (R7) and is marked same-model when it cannot; a session of a CLI that holds several models runs a non-delegated
-// activity only on the turn's pick.
+// resolveAt resolves activity at level on cliName for turn under strict preference order (c0801). A review with authors
+// steps past their models (R7) and is marked same-model when it cannot; a session of a CLI that holds several models
+// runs a non-delegated activity only on the list's preferred pick.
 func resolveAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int) (*Spec, string, error) {
 	act, err := settingActivity(activity)
 	if err != nil {
@@ -1985,7 +1985,7 @@ func ResolveActivityErr(layers []ModelsLayer, cliName, activity, level, author, 
 	return ResolveActivityAt(layers, cliName, activity, level, author, session, 0)
 }
 
-// ResolveActivityAt resolves activity at level on cliName for the ticket whose turn is turn (f0661).
+// ResolveActivityAt resolves activity at level on cliName for turn under strict preference order (c0801).
 func ResolveActivityAt(layers []ModelsLayer, cliName, activity, level, author, session string, turn int) (*Spec, string, error) {
 	cfg, err := Config(layers)
 	if err != nil {
@@ -2093,7 +2093,8 @@ func ResolveActivityAlias(layers []ModelsLayer, cliName, activity, alias string)
 	return sp, why, nil
 }
 
-// ResolveReviewAt resolves a review activity for turn (f0661), scanning past authors' models and marking SameAsAuthor when all match.
+// ResolveReviewAt resolves a review activity for turn under strict preference order (c0801), scanning past authors'
+// models and marking SameAsAuthor when all match.
 func ResolveReviewAt(layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int) (*Spec, string, error) {
 	cfg, err := Config(layers)
 	if err != nil {
@@ -2213,8 +2214,7 @@ func Waiting(layers []ModelsLayer, activity, level string) (string, error) {
 	return WaitingAt(layers, activity, level, 0)
 }
 
-// WaitingAt is Waiting for the ticket whose turn is turn: a CLI that runs one model per session is named with the
-// turn's pick (f0661).
+// WaitingAt is Waiting for turn: a CLI that runs one model per session is named with the list's preferred pick (c0801).
 func WaitingAt(layers []ModelsLayer, activity, level string, turn int) (string, error) {
 	lvl := level
 	if lvl == "" {
@@ -2350,7 +2350,7 @@ func FallbackSpecs(layers []ModelsLayer, primaryCLI, activity, level string, aut
 	return FallbackSpecsAt(layers, primaryCLI, activity, level, authors, 0)
 }
 
-// FallbackSpecsAt is FallbackSpecs for the ticket whose turn is turn (f0661).
+// FallbackSpecsAt is FallbackSpecs for turn under strict preference order (c0801).
 func FallbackSpecsAt(layers []ModelsLayer, primaryCLI, activity, level string, authors []string, turn int) ([]Spec, error) {
 	cfg, err := Config(layers)
 	if err != nil {

@@ -197,20 +197,21 @@ func TestF0661AC1Ordinals(t *testing.T) {
 	}
 }
 
+// c0801 override: strict preference order replaces f0661 ticket-index rotation; PickIndex always returns 0.
 func TestF0661AC1PickIndex(t *testing.T) {
 	cases := []struct {
 		act        string
 		turn, n, i int
 	}{
-		{"design", 661, 3, (2 + 661) % 3},
-		{"design-review", 661, 3, (3 + 661) % 3},
+		{"design", 661, 3, 0},
+		{"design-review", 661, 3, 0},
 		{"approve", 0, 4, 0},
-		{"code", 0, 4, 2},
+		{"code", 0, 4, 0},
 		{"final-review", 5, 4, 0},
 		{"idea", 7, 1, 0},
 		{"idea", 7, 0, 0},
 		{"", 7, 3, 0},
-		{"final-answer", 1, 4, 3},
+		{"final-answer", 1, 4, 0},
 	}
 	for _, c := range cases {
 		if got := g.PickIndex(c.act, c.turn, c.n); got != c.i {
@@ -243,12 +244,12 @@ func TestF0661AC1TurnOf(t *testing.T) {
 func TestF0661AC1Resolution(t *testing.T) {
 	l := layersOf(t, rotating)
 	heavy := []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}
+	// c0801 override: strict preference order always picks entry 1 regardless of turn.
 	for turn := 0; turn < 9; turn++ {
 		for _, act := range []string{"design", "approve", "design-answer"} {
 			s := at(t, l, "claude", act, "normal", turn)
-			i := (g.Ordinal(act) + turn) % 3
-			if s.Model != heavy[i] || s.Entry != i+1 || s.Entries != 3 {
-				t.Errorf("claude %s turn %d: %s entry %d/%d, want %s entry %d/3", act, turn, s.Model, s.Entry, s.Entries, heavy[i], i+1)
+			if s.Model != heavy[0] || s.Entry != 1 || s.Entries != 3 {
+				t.Errorf("claude %s turn %d: %s entry %d/%d, want %s entry 1/3", act, turn, s.Model, s.Entry, s.Entries, heavy[0])
 			}
 		}
 	}
@@ -369,63 +370,53 @@ func TestF0661AC3Avoidance(t *testing.T) {
 	if s.Model != "claude-haiku-5-5" || s.SameAsAuthor {
 		t.Errorf("authors opus and sonnet: %s same %v, want haiku", s.Model, s.SameAsAuthor)
 	}
-	// the scan wraps: on turn 2 the index is 2 (haiku)
+	// c0801 override: under strict preference order, reviews start at entry 0 on every turn.
+	// the scan wraps: on turn 2 the scan still starts at 0 (opus), skips opus and haiku, and selects sonnet
 	s = review(t, l, "claude", "design-review", "normal", []string{"claude-haiku-5-5", "claude-opus-5-5"}, 2)
 	if s.Model != "claude-sonnet-5-5" {
 		t.Errorf("wrap: %s, want sonnet", s.Model)
 	}
-	// every entry the author's: the indexed entry stays, marked
+	// every entry the author's: entry 0 (opus) stays, marked
 	s = review(t, l, "claude", "design-review", "normal", []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}, 1)
-	if s.Model != "claude-sonnet-5-5" || !s.SameAsAuthor || s.Writer == "" {
-		t.Errorf("all the authors': %s same %v writer %q, want sonnet marked", s.Model, s.SameAsAuthor, s.Writer)
+	if s.Model != "claude-opus-5-5" || !s.SameAsAuthor || s.Writer == "" {
+		t.Errorf("all the authors': %s same %v writer %q, want opus marked", s.Model, s.SameAsAuthor, s.Writer)
 	}
-	// a writer activity never scans: design normal on turn 2 indexes (2+2) mod 3 = 1 (sonnet), its author's model
-	if w, _, _ := g.ResolveActivityAt(l, "claude", "design", "normal", "claude-sonnet-5-5", "", 2); w == nil || w.Model != "claude-sonnet-5-5" {
+	// a writer activity never scans: design normal on turn 2 picks entry 0 (opus) even when opus is the author
+	if w, _, _ := g.ResolveActivityAt(l, "claude", "design", "normal", "claude-opus-5-5", "", 2); w == nil || w.Model != "claude-opus-5-5" {
 		t.Errorf("design scanned: %+v", w)
 	}
 }
 
-// neon:opus:opus:neon on agent's heavy, which agent's design and design-review normal both resolve: the index alone
-// gives the reviewer the writer's model on every odd turn, and the avoidance rule makes them take turns on every turn
+// c0801 override: strict preference order always picks entry 0 (gemini-4-neon) for writing;
+// review without authors picks entry 0 (gemini-4-neon), and review avoiding neon picks claude-opus-5-5.
 func TestF0661AC3NeonOpusOpusNeon(t *testing.T) {
 	l := layersOf(t, rotating)
-	wantWriter := []string{"claude-opus-5-5", "gemini-4-neon", "gemini-4-neon", "claude-opus-5-5"}
 	for turn := 0; turn < 16; turn++ {
 		for _, pair := range [][2]string{{"design", "design-review"}} {
 			w := at(t, l, "agent", pair[0], "normal", turn)
-			if w.Model != wantWriter[turn%4] {
-				t.Errorf("turn %d writer %s, want %s", turn, w.Model, wantWriter[turn%4])
+			if w.Model != "gemini-4-neon" {
+				t.Errorf("turn %d writer %s, want gemini-4-neon", turn, w.Model)
 			}
 			raw := review(t, l, "agent", pair[1], "normal", nil, turn)
-			if (raw.Model == w.Model) != (turn%2 == 1) {
-				t.Errorf("turn %d: index alone gives reviewer %s for writer %s", turn, raw.Model, w.Model)
+			if raw.Model != "gemini-4-neon" {
+				t.Errorf("turn %d: index alone gives reviewer %s, want gemini-4-neon", turn, raw.Model)
 			}
 			r := review(t, l, "agent", pair[1], "normal", []string{w.Model}, turn)
-			if r.Model == w.Model || r.SameAsAuthor {
-				t.Errorf("turn %d: reviewer %s for writer %s", turn, r.Model, w.Model)
+			if r.Model != "claude-opus-5-5" || r.SameAsAuthor {
+				t.Errorf("turn %d: reviewer %s for writer %s, want claude-opus-5-5", turn, r.Model, w.Model)
 			}
 		}
-	}
-	// over four tickets each model writes twice and reviews twice
-	wrote := map[string]int{}
-	for turn := 0; turn < 4; turn++ {
-		wrote[at(t, l, "agent", "design", "normal", turn).Model]++
-	}
-	if wrote["gemini-4-neon"] != 2 || wrote["claude-opus-5-5"] != 2 {
-		t.Errorf("writers over four turns: %v", wrote)
 	}
 }
 
-// hydrogen:sonnet:hydrogen on agy's xlight: hydrogen runs two turns in three for every activity that resolves xlight
+// c0801 override: strict preference order always picks entry 0 (gemini-4-hydrogen-medium) on agy's xlight.
 func TestF0661AC3HydrogenSonnetHydrogen(t *testing.T) {
 	l := layersOf(t, rotating)
 	for _, al := range [][2]string{{"idea", "normal"}, {"design", "easy"}, {"raft", "easy"}, {"code", "easy"}} {
-		count := map[string]int{}
-		for turn := 0; turn < 300; turn++ {
-			count[at(t, l, "agy", al[0], al[1], turn).Model]++
-		}
-		if count["gemini-4-hydrogen-medium"] != 200 || count["claude-sonnet-5-5-low"] != 100 || len(count) != 2 {
-			t.Errorf("agy %s/%s over 300 turns: %v", al[0], al[1], count)
+		for turn := 0; turn < 20; turn++ {
+			if got := at(t, l, "agy", al[0], al[1], turn).Model; got != "gemini-4-hydrogen-medium" {
+				t.Errorf("agy %s/%s turn %d: %s, want gemini-4-hydrogen-medium", al[0], al[1], turn, got)
+			}
 		}
 	}
 }
@@ -583,8 +574,9 @@ func TestF0661AC5Preflight(t *testing.T) {
 
 func TestF0661AC6GrokRotates(t *testing.T) {
 	l := layersOf(t, rotating)
-	if s := at(t, l, "grok", "design", "normal", 1); s.Model != "gemini-4-neon" {
-		t.Errorf("grok design normal turn 1: %s", s.Model)
+	// c0801 override: strict preference order picks entry 0 (claude-opus-5-5) for grok design/normal on every turn.
+	if s := at(t, l, "grok", "design", "normal", 1); s.Model != "claude-opus-5-5" {
+		t.Errorf("grok design normal turn 1: %s, want claude-opus-5-5", s.Model)
 	}
 	for _, act := range []string{"design", "design-review", "raft", "raft-review", "code", "final-review", "design-answer", "final-answer", "trace", "fix"} {
 		if !g.Delegated("grok", act) {

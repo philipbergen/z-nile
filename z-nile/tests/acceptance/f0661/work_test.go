@@ -90,7 +90,7 @@ func TestF0661AC4TurnIn(t *testing.T) {
 	}
 }
 
-// idea-challenge on review.light [sonnet-medium, sonnet-medium, neon-medium] picks (1 + turn) mod 3
+// c0801 override: strict preference order always picks entry 0 (claude-sonnet-5-5-medium) on review.light across every turn.
 func TestF0661AC4LacksByTurn(t *testing.T) {
 	l, err := g.Parse(agyTable, ".models.toml")
 	if err != nil {
@@ -100,11 +100,7 @@ func TestF0661AC4LacksByTurn(t *testing.T) {
 	on := work.CapabilityOf(layers, "agy", "gemini-4-neon-medium")
 	for turn := 0; turn < 6; turn++ {
 		lack := on.Lacks("idea-challenge", "normal", turn)
-		picksNeon := (1+turn)%3 == 2
-		if picksNeon && lack != "" {
-			t.Errorf("turn %d picks the session's neon-medium and lacks: %s", turn, lack)
-		}
-		if !picksNeon && !strings.Contains(lack, "idea-challenge/normal") {
+		if !strings.Contains(lack, "idea-challenge/normal") || !strings.Contains(lack, "agy running claude-sonnet-5-5-medium") {
 			t.Errorf("turn %d picks sonnet-medium and the neon session is not filtered: %q", turn, lack)
 		}
 		// design is handed on to dispatch whatever the session runs
@@ -112,7 +108,7 @@ func TestF0661AC4LacksByTurn(t *testing.T) {
 			t.Errorf("turn %d: design lacks %s", turn, lack)
 		}
 	}
-	// the waiting line names the turn's pick, not turn 0's
+	// the waiting line names entry 0 (sonnet-medium) on turn 21 as well
 	if lack := on.Lacks("idea-challenge", "normal", 21); !strings.Contains(lack, "agy running claude-sonnet-5-5-medium") {
 		t.Errorf("turn 21 waits for %q", lack)
 	}

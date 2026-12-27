@@ -107,20 +107,7 @@ local function family(id: string): string
 	return (string.gsub(string.lower(id), "%-%a+$", ""))
 end
 
--- f0661 override: a [clis.*] level may be a list that rotates. An activity with no ticket (turn 0) resolves the entry at
--- its ordinal mod the list's length (idea 0 ... approve 8), a bare alias the first; an entry is a model id or a table.
-local ORDINAL: { [string]: number } = {
-	idea = 0,
-	["idea-challenge"] = 1,
-	design = 2,
-	["design-review"] = 3,
-	raft = 4,
-	["raft-review"] = 5,
-	code = 6,
-	["final-review"] = 7,
-	approve = 8,
-}
-
+-- c0801 override: a [clis.*] level may be a list resolved in strict preference order (always entry 1).
 local function entriesOf(v: any): { any }
 	if type(v) == "table" and v[1] ~= nil then
 		local out = {}
@@ -132,11 +119,10 @@ local function entriesOf(v: any): { any }
 	return { v }
 end
 
--- the model id an activity resolves on level v with no ticket ("" for the bare alias, which takes the first entry)
-local function pick(v: any, act: string): string
+-- c0801 override: strict preference order replaces f0661 ticket-index rotation; always return entry 1.
+local function pick(v: any, _act: string): string
 	local all = entriesOf(v)
-	local i = if act == "" then 0 else ORDINAL[act] % #all
-	return all[i + 1].model
+	return all[1].model
 end
 
 return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and docs", function(it)

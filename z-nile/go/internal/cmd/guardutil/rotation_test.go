@@ -108,8 +108,8 @@ func TestRotationHelpers(t *testing.T) {
 	if got := g.TurnOf("f0661", nil); got != 661 {
 		t.Errorf("TurnOf issue = %d, want 661", got)
 	}
-	if got := g.PickIndex("design", 661, 3); got != (2+661)%3 {
-		t.Errorf("PickIndex = %d, want %d", got, (2+661)%3)
+	if got := g.PickIndex("design", 661, 3); got != 0 {
+		t.Errorf("PickIndex = %d, want 0", got)
 	}
 	if got := g.PickIndex("", 661, 3); got != 0 {
 		t.Errorf("PickIndex bare alias = %d, want 0", got)
@@ -130,9 +130,9 @@ func TestRotationResolutionAndAvoidance(t *testing.T) {
 	if err != nil || sp == nil || sp.Model != "claude-haiku-5-5" || sp.Effort != "low" || sp.Entries != 1 {
 		t.Fatalf("claude plain id: sp=%+v why=%q err=%v", sp, why, err)
 	}
-	// Repeat entries allowed on agent.heavy (neon:opus:opus:neon).
+	// Repeat entries allowed on agent.heavy (neon:opus:opus:neon); strict preference order picks entry 1.
 	sp, why, err = g.ResolveActivityAt(layers, "agent", "design", "normal", "", "", 0)
-	if err != nil || sp == nil || sp.Entries != 4 || sp.Model != "claude-opus-5-5" {
+	if err != nil || sp == nil || sp.Entries != 4 || sp.Model != "gemini-4-neon" || sp.Entry != 1 {
 		t.Fatalf("agent design turn 0: sp=%+v why=%q err=%v", sp, why, err)
 	}
 	// Review scans past writer model when indexed entry matches.
@@ -140,10 +140,10 @@ func TestRotationResolutionAndAvoidance(t *testing.T) {
 	if err != nil || rv == nil || rv.SameAsAuthor || rv.Model != "claude-opus-5-5" {
 		t.Fatalf("agent review turn 1 avoiding neon: rv=%+v why=%q err=%v", rv, why, err)
 	}
-	// All authors match: keep indexed entry and mark SameAsAuthor.
+	// All authors match: keep entry 1 and mark SameAsAuthor.
 	allAuthors := []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}
 	rv, _, err = g.ResolveReviewAt(layers, "claude", "design-review", "normal", allAuthors, "", 1)
-	if err != nil || rv == nil || !rv.SameAsAuthor || rv.Model != "claude-sonnet-5-5" {
+	if err != nil || rv == nil || !rv.SameAsAuthor || rv.Model != "claude-opus-5-5" || rv.Entry != 1 {
 		t.Fatalf("claude review all match: rv=%+v err=%v", rv, err)
 	}
 	// Direct model setting matches non-first entry in a list.
