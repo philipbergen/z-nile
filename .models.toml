@@ -113,12 +113,23 @@ effort = "high"
 # it can deliver: a partial list is valid (grok takes xlight and light — grok's xlight matches agent's — kimi only heavy, agent and agy all four), and `./zn work next` never hands a
 # CLI an activity whose alias it lacks (it waits, and `./zn model` exits 1). Each activity names, per risk level, the alias it
 # needs. This is an editable list, not a rule: change the aliases, or add a CLI, here or in a closer file.
+# Seeded strictly from the explicit CLI lineup below (f0421). Every entry has one catalog level;
+# explicit CLI lists remain exclusive, and levels without an explicit list draw from [catalog]
+# filtered by `offers` in strict preference order.
+[catalog]
+xlight = ["claude-haiku-5-5-low", "grok-4.7", "gemini-helium-low"]
+light = ["claude-sonnet-5-6-medium", "grok-4.7-high", "gemini-helium", "gemini-helium-medium", "gemini-4-neon-low"]
+heavy = ["claude-opus-5-5-high", "gemini-4-neon", "kimi-code-k3.1-pro", "gemini-helium-high", "gemini-4-neon-medium"]
+ultra = [{ id = "claude-fable-5-2-high", context = 1000000 }, "gemini-4-carbon", "gemini-helium-xhigh", "gemini-4-neon-high"]
+
 [clis.claude]
+offers = ["claude-"]
 xlight = { model = "claude-haiku-5-5", effort = "low" }
 light = { model = "claude-sonnet-5-6", effort = "medium" }
 heavy = { model = "claude-opus-5-5", effort = "high" }
 ultra = { model = "claude-fable-5-2", effort = "high", context = 1000000 }
 [clis.grok]
+offers = ["grok-4.7"]
 # grok's xlight matches [clis.agent].xlight (grok-4.7)
 xlight = { model = "grok-4.7" }
 light = { model = "grok-4.7", effort = "high" }
@@ -129,6 +140,7 @@ light = { model = "grok-4.7", effort = "high" }
 # activity on another of agent's models to `./zn dispatch <step> <id> --cli agent`. idea, idea-challenge and approve
 # have no dispatch step, so they wait for a session already on that model.
 [clis.agent]
+offers = ["grok-4.7", "gemini-helium", "gemini-4-neon", "gemini-4-carbon"]
 xlight = { model = "grok-4.7" }
 light = { model = "gemini-helium" }
 heavy = { model = "gemini-4-neon" }
@@ -136,6 +148,7 @@ ultra = { model = "gemini-4-carbon" }
 max_calls = 200
 max_minutes = 240
 [clis.kimi]
+offers = ["kimi-code-"]
 heavy = { model = "kimi-code-k3.1-pro" }
 # agy (Antigravity) runs writing on Gemini Helium (low/medium/high/xhigh) and reviews on Gemini 4 Neon (low/medium/high):
 # xlight = gemini-helium-low, light = gemini-helium-medium, heavy = gemini-helium-high, ultra = gemini-helium-xhigh;
@@ -153,6 +166,7 @@ heavy = { model = "kimi-code-k3.1-pro" }
 # c0671 (owner, 2026-12-18): writing uses Gemini Helium (low/medium/high/xhigh) and reviews use Gemini 4 Neon (low/medium/high).
 
 [clis.agy]
+offers = ["gemini-helium-", "gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high"]
 xlight = { model = "gemini-helium-low" }
 light  = { model = "gemini-helium-medium" }
 heavy  = { model = "gemini-helium-high" }
