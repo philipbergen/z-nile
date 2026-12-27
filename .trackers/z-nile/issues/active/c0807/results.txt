@@ -1,0 +1,10 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0494/lineup-invariants.spec.luau
+	AC4: all four lineup specs pass on the real repository and still pass when .models.toml swaps every agy model to another valid non-xhigh lineup
+	AC4: the four lineup specs fail when .models.toml violates structural invariants and keep exact pins on synthetic fixtures
+z-nile/tests/acceptance/c0500/promoted-specs.spec.luau
+	AC1: all 6 promoted specs pass on real .models.toml and still pass after swapping every model string, prose comments, and regenerated pin fixture
+	AC1: all 6 promoted specs still fail when their structural invariants are violated
+z-nile/tests/acceptance/c0500/tooling-specs.spec.luau
+	AC2: all 6 tooling specs and c0474/review-table-checks pass on real .models.toml and still pass after swapping every model string in .models.toml
+	AC2: tooling specs still fail when their structural invariants are violated
