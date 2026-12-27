@@ -81,6 +81,7 @@ type command struct {
 	env           guardutil.Env
 	opts          Options
 	ownerWantHash string
+	wantHashes    map[string]string
 }
 
 func (c *command) say(format string, args ...any) { fmt.Fprintf(c.env.Stdout, format+"\n", args...) }
@@ -222,13 +223,86 @@ func (c *command) run(args []string) (int, error) {
 	if slices.Contains(args, "--owner-answer") {
 		return c.ownerAnswer(args)
 	}
-	pos, opts := cli.ParseFlags(args, map[string]bool{"--publish": false, "--wait": false, "--until": true, "--time": true})
+	pos, opts := cli.ParseFlags(args, map[string]bool{
+		"--publish":      false,
+		"--wait":         false,
+		"--until":        true,
+		"--time":         true,
+		"--rules":        false,
+		"--rule-approve": true,
+		"--rule-reject":  true,
+		"--rule-revoke":  true,
+		"--digest":       true,
+		"--project":      true,
+	})
 	if has(opts, "--help") {
 		c.say(usageHelp)
 		return 0, nil
 	}
 	if has(opts, "--wait") {
 		return c.wait(pos, opts)
+	}
+	if has(opts, "--rules") {
+		if len(pos) > 0 || has(opts, "--rule-approve", "--rule-reject", "--rule-revoke", "--digest", "--queue", "--walk", "--ruling", "--apply", "--check", "--publish") {
+			return 0, stateutil.CLIFail("usage: approve --rules [--project <name>]")
+		}
+		if k := unknown(opts, "--rules", "--project"); k != "" {
+			return 0, stateutil.CLIFailf("usage: approve --rules [--project <name>] (unknown option %s)", k)
+		}
+		proj := ""
+		if vals := opts["--project"]; len(vals) > 0 {
+			proj = vals[len(vals)-1]
+			if strings.TrimSpace(proj) == "" {
+				return 0, stateutil.CLIFail("usage: approve --rules [--project <name>]")
+			}
+		}
+		return c.showRules(proj)
+	}
+	ruleActions := []struct{ flag, action string }{
+		{"--rule-approve", "approve"},
+		{"--rule-reject", "reject"},
+		{"--rule-revoke", "revoke"},
+	}
+	ruleCount := 0
+	var chosenRule struct{ flag, action string }
+	for _, ra := range ruleActions {
+		if has(opts, ra.flag) {
+			ruleCount++
+			chosenRule = ra
+		}
+	}
+	if ruleCount > 0 {
+		if ruleCount > 1 || len(pos) > 0 || has(opts, "--digest", "--queue", "--walk", "--ruling", "--apply", "--check", "--publish") {
+			return 0, stateutil.CLIFail("usage: approve --rule-approve|--rule-reject|--rule-revoke <rule-id> [--project <name>]")
+		}
+		if k := unknown(opts, chosenRule.flag, "--project"); k != "" {
+			return 0, stateutil.CLIFailf("usage: approve %s <rule-id> [--project <name>] (unknown option %s)", chosenRule.flag, k)
+		}
+		ruleID := strings.TrimSpace(opts[chosenRule.flag][len(opts[chosenRule.flag])-1])
+		if ruleID == "" {
+			return 0, stateutil.CLIFailf("usage: approve %s <rule-id> [--project <name>]", chosenRule.flag)
+		}
+		proj := ""
+		if vals := opts["--project"]; len(vals) > 0 {
+			proj = vals[len(vals)-1]
+			if strings.TrimSpace(proj) == "" {
+				return 0, stateutil.CLIFailf("usage: approve %s <rule-id> [--project <name>]", chosenRule.flag)
+			}
+		}
+		return c.decideRule(chosenRule.action, ruleID, proj)
+	}
+	if has(opts, "--digest") {
+		if len(pos) > 0 || has(opts, "--queue", "--walk", "--ruling", "--apply", "--check", "--publish") {
+			return 0, stateutil.CLIFail("usage: approve --digest <run>")
+		}
+		if k := unknown(opts, "--digest"); k != "" {
+			return 0, stateutil.CLIFailf("usage: approve --digest <run> (unknown option %s)", k)
+		}
+		run := strings.TrimSpace(opts["--digest"][len(opts["--digest"])-1])
+		if run == "" {
+			return 0, stateutil.CLIFail("usage: approve --digest <run>")
+		}
+		return c.digestApply(run)
 	}
 	walks := has(opts, "--queue", "--ruling", "--apply", "--walk") || len(pos) == 0 || !store.IsIssueID(pos[0])
 	if !walks {
@@ -339,6 +413,17 @@ func (c *command) projectRoot() (string, error) {
 	return root, err
 }
 
+func digestRowsOf(g *gathered) []DigestRow {
+	if g == nil || len(g.digest.Covered) == 0 {
+		return nil
+	}
+	rows := make([]DigestRow, 0, len(g.digest.Covered))
+	for _, d := range g.digest.Covered {
+		rows = append(rows, DigestRow{ID: d.ID, Rule: d.RuleID, Hash: d.Hash, Title: d.Title})
+	}
+	return rows
+}
+
 // newRun makes the folder of a run for what g holds, and returns its id.
 func newRun(root, scope string, g *gathered) (string, error) {
 	now := time.Now()
@@ -349,8 +434,15 @@ func newRun(root, scope string, g *gathered) (string, error) {
 	if err != nil {
 		return "", stateutil.CLIFailf("approve: %s", err)
 	}
-	if err := WriteRun(root, run, g.rows, RenderBrief(run, scopeText(scope), g.entries, g.notes, g.drafts)); err != nil {
+	digestRows := digestRowsOf(g)
+	brief := RenderBriefWithDigest(run, scopeText(scope), g.entries, g.notes, g.drafts, digestRows)
+	if err := WriteRun(root, run, g.rows, brief); err != nil {
 		return "", stateutil.CLIFailf("approve: %s", err)
+	}
+	if len(digestRows) > 0 {
+		if err := WriteDigest(root, run, digestRows); err != nil {
+			return "", stateutil.CLIFailf("approve: %s", err)
+		}
 	}
 	return run, nil
 }
@@ -499,6 +591,24 @@ func (c *command) printQueue(run, root string, g *gathered) {
 	for _, line := range raftCheckpointLines(run, g.entries) {
 		c.say("  %s", line)
 	}
+	if len(g.digest.Covered) > 0 {
+		c.say("  digest (%d low-risk tickets; 1 ruling: ./zn approve --ruling %s digest approve):", len(g.digest.Covered), run)
+		for _, d := range g.digest.Covered {
+			c.say("    - %s %s [rule=%s]", d.ID, d.Title, d.RuleID)
+		}
+		if len(g.digest.Individual) > 0 {
+			c.say("  one-at-a-time (%d tickets):", len(g.digest.Individual))
+			for i, d := range g.digest.Individual {
+				tag := "[high-risk]"
+				if len(d.Reasons) > 0 {
+					tag = "[notable: " + strings.Join(d.Reasons, ", ") + "]"
+				}
+				c.say("    %d. %s %s: %s %s", i+1, d.ID, d.Title, d.Why, tag)
+			}
+		}
+		c.say("brief: %s", filepath.Join(RunDir(root, run), BriefFile))
+		return
+	}
 	n := 0
 	for at, row := range g.rows {
 		if row.State == "waits" {
@@ -556,34 +666,7 @@ func (c *command) ruling(pos []string, opts map[string][]string) error {
 	if r.Action == "approve" && (r.Note != "-" || r.Lesson != "-" || r.Ask != "-" || r.Into != "-") {
 		return stateutil.CLIFailf("%s: an approval takes no --note, --lesson, --ask or --into; the owner approves, nothing else", r.Ticket)
 	}
-	unitOf := map[string]string{}
-	if tracker, terr := store.OpenTracker(c.env.RepoRoot); terr == nil {
-		if list, uerr := universe(c.env.RepoRoot, tracker); uerr == nil {
-			for _, tk := range list {
-				if tk.unit != "" && tk.unit != tk.item.ID {
-					unitOf[tk.item.ID] = tk.unit
-				}
-			}
-		}
-		if r, rerr := newReader(c.ctx, c.env); rerr == nil {
-			for rid, rRoot := range r.originActiveRafts() {
-				if name, ref := r.originTopLayer(rid); name != "" {
-					if t := r.at(ref); t != nil {
-						prefix := rRoot + "/issues/active/"
-						for _, p := range t.under(rRoot + "/issues/active") {
-							if rel, ok := strings.CutPrefix(p, prefix); ok {
-								if mid, file, okF := strings.Cut(rel, "/"); okF && store.IsIssueID(mid) && file == mid+".md" {
-									if txt, okT, _ := r.text(ref, p); okT && cli.LenientFront(txt)["raft"] == rid {
-										unitOf[mid] = rid
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+	unitOf := c.buildUnitOf()
 	if refused := AddRulingWithUnits(root, run, r, unitOf); refused != "" {
 		return stateutil.CLIFailf("approve --ruling: %s", refused)
 	}

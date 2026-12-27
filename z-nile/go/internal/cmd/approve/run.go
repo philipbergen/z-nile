@@ -73,6 +73,7 @@ type Applied struct {
 // RunRecord is the content of a run's folder.
 type RunRecord struct {
 	Queue   []QueueRow
+	Digest  []DigestRow
 	Rulings []Ruling
 	Applied []Applied
 }
@@ -202,7 +203,7 @@ func ParseRulings(text string) ([]Ruling, error) {
 	}
 	out := make([]Ruling, 0, len(rows))
 	for _, c := range rows {
-		if (!ValidTicket(c[0]) && !store.IsRaftID(c[0])) || !ValidGuess(c[1]) {
+		if (c[0] != digestTicket && !ValidTicket(c[0]) && !store.IsRaftID(c[0])) || !ValidGuess(c[1]) {
 			return nil, fmt.Errorf(`%s: "%s %s" is not a ticket and a guess`, RulingsFile, c[0], c[1])
 		}
 		if c[2] != "approve" && c[2] != "change" {
@@ -230,7 +231,7 @@ func ParseApplied(text string) ([]Applied, error) {
 	}
 	out := make([]Applied, 0, len(rows))
 	for _, c := range rows {
-		if (!ValidTicket(c[0]) && !store.IsRaftID(c[0])) || !ValidGuess(c[1]) || !slices.Contains([]string{"recorded", "already-approved", "reworked"}, c[2]) {
+		if (c[0] != digestTicket && !ValidTicket(c[0]) && !store.IsRaftID(c[0])) || !ValidGuess(c[1]) || !slices.Contains([]string{"recorded", "already-approved", "reworked"}, c[2]) {
 			return nil, fmt.Errorf(`%s: "%s %s %s" is not a ticket, a guess and an outcome`, AppliedFile, c[0], c[1], c[2])
 		}
 		out = append(out, Applied{Ticket: c[0], Guess: c[1], Outcome: c[2], When: c[3]})
@@ -245,6 +246,50 @@ func RulingRefusal(queue []QueueRow, rulings []Ruling, r Ruling) string {
 
 // RulingRefusalWithUnits validates r including raft-level approve rulings and cross-level conflicts using unitOf.
 func RulingRefusalWithUnits(queue []QueueRow, rulings []Ruling, r Ruling, unitOf map[string]string) string {
+	return RulingRefusalWithDigest(queue, rulings, r, unitOf, nil)
+}
+
+// RulingRefusalWithDigest validates r including digest and raft rulings and bidirectional overlap conflicts.
+func RulingRefusalWithDigest(queue []QueueRow, rulings []Ruling, r Ruling, unitOf map[string]string, digest []DigestRow) string {
+	inDigest := func(id string) bool {
+		return slices.ContainsFunc(digest, func(d DigestRow) bool { return d.ID == id })
+	}
+	digestHasMember := func(raftID string) string {
+		for _, d := range digest {
+			if unitOf[d.ID] == raftID {
+				return d.ID
+			}
+		}
+		return ""
+	}
+	if r.Ticket == digestTicket {
+		if len(digest) == 0 {
+			return "this run has no low-risk digest to approve"
+		}
+		if r.Action != "approve" {
+			return fmt.Sprintf("a digest ruling must be approve, not %s (file change rulings on individual tickets)", r.Action)
+		}
+		if !ValidGuess(r.Guess) {
+			return r.Guess + " is not a guess id (G<n>) or none"
+		}
+		if r.Guess != "-" || r.Stage != "-" {
+			return "an approval of digest takes no guess and no stage"
+		}
+		for _, old := range rulings {
+			if old.Ticket == digestTicket {
+				return "digest already has a ruling in this run"
+			}
+			if inDigest(old.Ticket) {
+				return fmt.Sprintf("%s already has a ruling that conflicts with digest approve", old.Ticket)
+			}
+			if store.IsRaftID(old.Ticket) {
+				if mid := digestHasMember(old.Ticket); mid != "" {
+					return fmt.Sprintf("%s already has a raft ruling (%s) overlapping digest member %s", old.Ticket, old.Ticket, mid)
+				}
+			}
+		}
+		return ""
+	}
 	if store.IsRaftID(r.Ticket) {
 		if unitOf == nil {
 			return r.Ticket + " is not a ticket id"
@@ -270,6 +315,11 @@ func RulingRefusalWithUnits(queue []QueueRow, rulings []Ruling, r Ruling, unitOf
 		for _, old := range rulings {
 			if old.Ticket == r.Ticket {
 				return fmt.Sprintf("%s already has a ruling in this run", r.Ticket)
+			}
+			if old.Ticket == digestTicket {
+				if mid := digestHasMember(r.Ticket); mid != "" {
+					return fmt.Sprintf("digest already has a ruling overlapping %s member %s", r.Ticket, mid)
+				}
 			}
 			if unitOf[old.Ticket] == r.Ticket {
 				return fmt.Sprintf("%s already has a member ruling (%s) that conflicts with %s approve", r.Ticket, old.Ticket, r.Ticket)
@@ -313,6 +363,13 @@ func RulingRefusalWithUnits(queue []QueueRow, rulings []Ruling, r Ruling, unitOf
 		for _, old := range rulings {
 			if old.Ticket == u {
 				return fmt.Sprintf("%s already has a raft ruling (%s) that conflicts with %s %s", r.Ticket, u, r.Ticket, r.Action)
+			}
+		}
+	}
+	if inDigest(r.Ticket) {
+		for _, old := range rulings {
+			if old.Ticket == digestTicket {
+				return fmt.Sprintf("digest already has a ruling that conflicts with %s %s", r.Ticket, r.Action)
 			}
 		}
 	}
@@ -378,12 +435,25 @@ func briefText(b *strings.Builder, label, text string) {
 // RenderBrief is brief.md: each waiting ticket in queue order with the text its approval will record. notes are problems met reading
 // the scope, drafts the count of tickets still being designed.
 func RenderBrief(run, scope string, entries []BriefEntry, notes []string, drafts int) string {
+	return RenderBriefWithDigest(run, scope, entries, notes, drafts, nil)
+}
+
+// RenderBriefWithDigest renders brief.md, adding a low-risk digest section when digest is non-empty.
+func RenderBriefWithDigest(run, scope string, entries []BriefEntry, notes []string, drafts int, digest []DigestRow) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Approval run %s\n\n", run)
 	fmt.Fprintf(&b, "Scope: %s. Explain from this brief: it holds the text of each ticket as it will be approved, and its revision. Open other files only for extra context, and say so when they differ from the brief. Read it once, then walk the owner through the tickets in this order (work that others build on comes first).\n", scope)
 	fmt.Fprintf(&b, "Write each ruling with `zn approve --ruling %s <ticket> approve` or `... change --stage idea|design|code ...`; never record anything else.\n\n", run)
 	for _, note := range notes {
 		fmt.Fprintf(&b, "Note: %s\n\n", note)
+	}
+	if len(digest) > 0 {
+		fmt.Fprintf(&b, "## Low-risk digest (%d)\n\n", len(digest))
+		fmt.Fprintf(&b, "One ruling approves all covered tickets: `zn approve --ruling %s digest approve`\n\n", run)
+		for _, d := range digest {
+			fmt.Fprintf(&b, "- %s %s [rule=%s, contract=%.12s]\n", d.ID, d.Title, d.Rule, d.Hash)
+		}
+		b.WriteByte('\n')
 	}
 	var waits []BriefEntry
 	var working []string
@@ -582,6 +652,14 @@ func ReadRun(root, run string) (*RunRecord, error) {
 	if out.Queue, err = ParseQueue(text); err != nil {
 		return nil, err
 	}
+	if text, err = read(DigestFile, ""); err != nil {
+		return nil, err
+	}
+	if text != "" {
+		if out.Digest, err = ParseDigest(text); err != nil {
+			return nil, err
+		}
+	}
 	if text, err = read(RulingsFile, rulingsHead+"\n"); err != nil {
 		return nil, err
 	}
@@ -604,11 +682,16 @@ func AddRuling(root, runID string, r Ruling) string {
 
 // AddRulingWithUnits validates r against unitOf before appending to rulings.tsv.
 func AddRulingWithUnits(root, runID string, r Ruling, unitOf map[string]string) string {
+	return AddRulingWithDigest(root, runID, r, unitOf)
+}
+
+// AddRulingWithDigest validates r against unitOf and digest.tsv before appending to rulings.tsv.
+func AddRulingWithDigest(root, runID string, r Ruling, unitOf map[string]string) string {
 	found, err := ReadRun(root, runID)
 	if err != nil {
 		return err.Error()
 	}
-	if refused := RulingRefusalWithUnits(found.Queue, found.Rulings, r, unitOf); refused != "" {
+	if refused := RulingRefusalWithDigest(found.Queue, found.Rulings, r, unitOf, found.Digest); refused != "" {
 		return refused
 	}
 	text := RenderRulings(append(found.Rulings, r))
