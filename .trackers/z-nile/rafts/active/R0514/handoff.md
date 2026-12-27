@@ -62,3 +62,22 @@
 
 ### Tried and failed
 - `./zn done R0514 --stage`: failed `go test (z-nile/go)` with `signal-jail: signal confinement could not be enforced on macOS (/usr/bin/sandbox-exec unavailable or outer sandbox does not confine signals); refusing to start` because `znlive pool-status --dir /Users/philipbergen/code/pickman/.cache/live` reports `live daemon not running` (`daemon.log`: `the binary /Users/philipbergen/code/pickman/.cache/bin/znlive was replaced, exiting`) and the outer sandbox denies nested `/usr/bin/sandbox-exec`.
+
+## 2026-12-26, f0750, step
+
+### Decided and why
+- `R0514` passed `final-review-002.md` (`approve`), `trace-002.md`, and `./zn done R0514 --stage` (`52de05ba20`).
+- Only one tiny metadata mismatch blocks owner `./zn approve f0750`: `.trackers/z-nile/issues/active/f0750/explainer.html` line 5 still has pre-`f0704` hash `dcca4fb77f2c18130c482569ef25fcdc7dbd4b1d55ba343fb29757ba210727f9` instead of `9da8bd4ad9bd31b7c45c8f06d548e116180340f561c092f83691f9afb929aabf`.
+
+### Done and left
+- Done: implementation, `final-review-002`, `trace-002`, `staged.md` (`52de05ba20`).
+- Left (ONLY action for this run — do NOT re-run `zn finish`, `final-review`, or `zn done --stage`):
+  1. Edit line 5 of `.trackers/z-nile/issues/active/f0750/explainer.html` changing `<meta name="zn-contract" content="dcca4fb77f2c18130c482569ef25fcdc7dbd4b1d55ba343fb29757ba210727f9">` to `<meta name="zn-contract" content="9da8bd4ad9bd31b7c45c8f06d548e116180340f561c092f83691f9afb929aabf">`.
+  2. Verify `./zn explain f0750` exits `0` (`ok`).
+  3. Commit both `explainer.html` and `handoff.md` via `./zn commit -m "R0514: refresh f0750 explainer contract hash after f0704" --phase deliver`, push `origin R0514/1/f0750`, and stop cleanly for owner `./zn approve f0750`.
+
+### Key files
+- `.trackers/z-nile/issues/active/f0750/explainer.html`
+
+### Tried and failed
+- none

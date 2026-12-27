@@ -29,3 +29,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-27 00:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-27 00:35	R0514: update trace-002 commit after restack onto f0704	0	0	deliver							tokens,wall,cpu,ai
 2026-12-27 00:42	affected	0	0	test			316.136	33.083		316.136	tokens,ai
+2026-12-27 01:02	2 runs	0	0	other			80.038	25.513			tokens,ai
+2026-12-27 01:19	R0514: refresh f0750 explainer contract hash after f0704	0	0	deliver							tokens,wall,cpu,ai
