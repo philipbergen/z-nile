@@ -153,6 +153,10 @@ func waveEnv(d deps) guardutil.Env {
 	}
 	environ := d.env
 	if cwd := callerCwd(d); cwd != "" {
+		env.CallerDir = cwd
+		if phys, perr := cli.PhysicalDir(cwd); perr == nil {
+			env.CallerDir = phys
+		}
 		env.RepoRoot = cwd
 		if top, rel, ok := d.repoTop(cwd, d.env); ok {
 			env.RepoRoot, env.RelCwd = top, rel

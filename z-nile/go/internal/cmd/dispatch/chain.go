@@ -280,12 +280,18 @@ func (d *dispatcher) chain(st *State, id string, opts options) (int, error) {
 			stepOpts := opts
 			stepOpts.forIssue = id
 			capture := action.Step == "z-ticket"
+			pushesBefore := len(st.Pushes)
 			if capture {
 				stepOpts.before = d.issuesOnMain()
 			}
 			outcome, err := d.modelStep(st, action.Step, action.Target, stepOpts)
 			if err != nil {
 				return 0, err
+			}
+			if code, handled, qerr := d.handleStepQuestions(st, action.Step, id, pushesBefore, false); qerr != nil {
+				return 0, qerr
+			} else if handled {
+				return code, nil
 			}
 			if capture && outcome == dispatch.OutcomeOK { // adopt already locked st.Dir and unlocked the "new" folder
 				id, description = st.ID, ""

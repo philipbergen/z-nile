@@ -23,3 +23,11 @@
 - Pros: Resolves relative --answer-file both inside and outside the checkout without leaking new env vars to fence.sh or child CLIs
 - Cons: Requires adding one struct field to guardutil.Env
 - Ref: none
+
+## D4 | implementation | 2026-12-27 | Seed step-mode state.json in TestAC3 fLink fixture
+- Trigger: guess
+- Choice: Seed mode=step step=z-design state.json (no sealed) in fLink subtest
+- Alternatives: Change dispatch retry default when state.json is absent to step mode instead of chain mode
+- Pros: Preserves symlink refusal and exchange-forgotten-* invariants while matching sibling TestAC1/AC2/AC3 subtests without altering production retry default
+- Cons: Modifies one fixture line under acceptance/dispatch_exchange_test.go (requires final reviewer Acceptance audit)
+- Ref: G1

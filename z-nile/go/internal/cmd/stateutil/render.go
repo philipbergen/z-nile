@@ -115,7 +115,7 @@ const UsageText = `usage: zn <command> ...
   dispatch <step> <id> [--mode design|raft|final] [--dry-run] [--cli <name>]
                                                 run one step: a model step on the one CLI that runs it (--cli, ZN_CLI or the role's), a script step itself
   dispatch stop|retry|status <id> [--cli <name>]
-                                                stop a running step (its process group), rerun the failed step, show it
+                                                stop a running step (its process group), rerun the failed step, show it; retry takes --answer "<text>" | --answer-file <path>, and --forget-exchange sets a damaged exchange aside
   done <R-id>                                   land the stack: one --no-ff merge onto main, one binding commit (refuses an unfinished layer)
   watch-bootstrap                               write every spec's watch file from the commit that added it (once)
   watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)

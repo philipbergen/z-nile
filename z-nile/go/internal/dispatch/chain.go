@@ -260,11 +260,15 @@ func Next(f Facts) Action {
 }
 
 func stopFirst(f Facts) (a Action, stopped bool) {
+	id := f.ID
+	if id == "" {
+		id = "new"
+	}
 	if f.Questions {
-		return stop(ExitUser, "needs the user: answer questions.md, then zn dispatch retry %s", f.ID), true
+		return stop(ExitUser, "needs the user: answer questions.md, then zn dispatch retry %s", id), true
 	}
 	if len(f.OpenHuman) > 0 {
-		return stop(ExitUser, "needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then zn dispatch retry %[1]s", f.ID, strings.Join(f.OpenHuman, ", ")), true
+		return stop(ExitUser, "needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then zn dispatch retry %[1]s", id, strings.Join(f.OpenHuman, ", ")), true
 	}
 	if f.StagedGate != "" && (f.Last == nil || (f.Last.Outcome != OutcomeTripwire && f.Last.Outcome != OutcomePausedMain && f.Last.Outcome != OutcomeNetwork)) {
 		if f.StagedGate == GateRaft {
@@ -277,15 +281,15 @@ func stopFirst(f Facts) (a Action, stopped bool) {
 	}
 	switch last := *f.Last; {
 	case last.Outcome == OutcomeTripwire && last.Step == StepMergeCheck:
-		return stop(ExitTripwire, "a gate merge did not land on the main it was judged against (state.json names it): look at main, then run zn dispatch retry %s: nothing else clears it", f.ID), true
+		return stop(ExitTripwire, "a gate merge did not land on the main it was judged against (state.json names it): look at main, then run zn dispatch retry %s: nothing else clears it", id), true
 	case last.Outcome == OutcomeTripwire:
-		return stop(ExitTripwire, "%s tripped the wire: main or the main checkout moved in a way the dispatcher did not make (state.json names it); a human looks first, then runs zn dispatch retry %s: nothing else clears it", last.Step, f.ID), true
+		return stop(ExitTripwire, "%s tripped the wire: main or the main checkout moved in a way the dispatcher did not make (state.json names it); a human looks first, then runs zn dispatch retry %s: nothing else clears it", last.Step, id), true
 	case last.Outcome == OutcomePausedMain:
-		return stop(ExitPaused, "%s paused because origin/main received an unverified external commit (state.json names it); worktree preserved; run zn dispatch retry %s once main is checked", last.Step, f.ID), true
+		return stop(ExitPaused, "%s paused because origin/main received an unverified external commit (state.json names it); worktree preserved; run zn dispatch retry %s once main is checked", last.Step, id), true
 	case last.Outcome == OutcomeNetwork:
-		return stop(ExitFailure, "%s stopped on a transient network error (state.json names it); rerun zn dispatch %s once the network is back", last.Step, f.ID), true
+		return stop(ExitFailure, "%s stopped on a transient network error (state.json names it); rerun zn dispatch %s once the network is back", last.Step, id), true
 	case last.Outcome != OutcomeOK && !IsAwaitingOutcome(last.Outcome):
-		return stop(ExitFailure, "%s ended %s: zn dispatch retry %s", last.Step, last.Outcome, f.ID), true
+		return stop(ExitFailure, "%s ended %s: zn dispatch retry %s", last.Step, last.Outcome, id), true
 	case slices.Contains(reviewSteps, last.Step) && len(f.Uncovered) > 0:
 		return stop(ExitFailure, "%s left unharvested findings (%s): harvest them before the chain goes on", last.Step, strings.Join(f.Uncovered, "; ")), true
 	}

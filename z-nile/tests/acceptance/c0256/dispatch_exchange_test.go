@@ -610,6 +610,7 @@ func TestAC3_RetryAnswersAndSafety(t *testing.T) {
 	// Symlink in exchange is refused; --forget-exchange sets it aside without deleting.
 	fLink := newFX(t)
 	fLink.mkdir(fLink.exDir("c0010"))
+	fLink.write(filepath.Join(fLink.stateDir("c0010"), "state.json"), fmt.Sprintf(`{"dir":%q,"history":{},"id":"c0010","merged":{},"mode":"step","outcome":"failed","pending":{},"pushed":{},"step":"z-design"}`+"\n", fLink.stateDir("c0010")))
 	target := filepath.Join(fLink.base, "secret.txt")
 	fLink.write(target, "secret")
 	if err := os.Symlink(target, filepath.Join(fLink.exDir("c0010"), "001-ask.md")); err != nil {

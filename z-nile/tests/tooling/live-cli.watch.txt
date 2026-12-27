@@ -219,6 +219,7 @@ z-nile/go/internal/cmd/dispatch/budget_test.go
 z-nile/go/internal/cmd/dispatch/chain.go
 z-nile/go/internal/cmd/dispatch/cmd.go
 z-nile/go/internal/cmd/dispatch/credential.go
+z-nile/go/internal/cmd/dispatch/exchange.go
 z-nile/go/internal/cmd/dispatch/finish.go
 z-nile/go/internal/cmd/dispatch/fixture_test.go
 z-nile/go/internal/cmd/dispatch/gate.go
@@ -601,6 +602,7 @@ z-nile/go/internal/decisions/decisions_test.go
 z-nile/go/internal/dispatch/chain.go
 z-nile/go/internal/dispatch/choiceprompts_test.go
 z-nile/go/internal/dispatch/dispatch_test.go
+z-nile/go/internal/dispatch/exchange.go
 z-nile/go/internal/dispatch/filing.go
 z-nile/go/internal/dispatch/prompt.go
 z-nile/go/internal/dispatch/report.go

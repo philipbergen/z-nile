@@ -1,0 +1,16 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 18:50	affected	0	0	test			124.321	32.848		124.321	tokens,ai
+2026-12-27 18:51	c0256: implement dispatch exchange and retry --answer	1538	77	build							tokens,wall,cpu,ai
+2026-12-27 18:59	static	0	0	test			313.775	13.164		313.775	tokens,ai
+2026-12-27 19:06	static	0	0	test			309.078	15.525		309.078	tokens,ai
+2026-12-27 19:06	1 spec	0	0	test			3.761	2.999		3.761	tokens,ai
+2026-12-27 19:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=33601957 in=31695532 out=1906425	0	0	build	33601957	gemini-helium-medium					wall,cpu,ai
+2026-12-27 19:14	R0547: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 19:26	R0547: address final-review-001 F1-F3, F5, F6	299	83	code-review							tokens,wall,cpu,ai
+2026-12-27 19:33	R0547: final-refute-001, harvest, handoff	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 19:45	static	0	0	test			511.010	13.446		511.010	tokens,ai
+2026-12-27 19:45	1 spec	0	0	test			10.405	5.316		10.405	tokens,ai
+2026-12-27 19:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=33727630 in=31807181 out=1920449	0	0	build	33727630	gemini-helium-medium					wall,cpu,ai
+2026-12-27 19:46	R0547: mark F4 fixed after unsandboxed finish 0083f85a2b (same-model: reviewed on gemini-helium-medium's model, which wrote the text)	0	0	code-review		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-27 19:55	R0547: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 22:51	R0547: bind c0256	1746	77	deliver	34760651	gemini-helium-medium					wall,cpu,ai

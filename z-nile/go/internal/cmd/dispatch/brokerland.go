@@ -22,6 +22,10 @@ const landTries = 3
 // and stagegate judges the merged commit as `zn land` does. It then pushes with a lease on that main, re-merging when
 // main moved under it, and records what it pushed for the tripwire. A refusal moves nothing.
 func (d *dispatcher) brokerLand(target string, req publish.BrokerRequest) publish.BrokerResult {
+	return d.brokerLandWithIntent(target, req, nil)
+}
+
+func (d *dispatcher) brokerLandWithIntent(target string, req publish.BrokerRequest, intent func(base, sha string) error) publish.BrokerResult {
 	refuse := func(format string, args ...any) publish.BrokerResult {
 		return publish.BrokerResult{Message: fmt.Sprintf(format, args...)}
 	}
@@ -81,6 +85,11 @@ func (d *dispatcher) brokerLand(target string, req publish.BrokerRequest) publis
 		}
 		if why != "" {
 			return refuse("%s", why)
+		}
+		if intent != nil {
+			if err := intent(fresh, final); err != nil {
+				return refuse("the broker could not record push intent: %s", err)
+			}
 		}
 		if _, said, ok := d.gitRaw(d.main, "push", "-q", "--force-with-lease=refs/heads/main:"+fresh, origin.push, final+":refs/heads/main"); !ok {
 			if try < landTries {

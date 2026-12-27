@@ -80,15 +80,18 @@ func (d Deps) withDefaults() Deps {
 }
 
 type options struct {
-	dryRun      bool
-	cli         string
-	cliGiven    bool
-	project     string
-	mode        string
-	through     string
-	description string
-	forIssue    string   // a raft step: the issue whose worktree it works in
-	before      []string // a capture: the issues main had before it
+	dryRun         bool
+	cli            string
+	cliGiven       bool
+	project        string
+	mode           string
+	through        string
+	description    string
+	forIssue       string   // a raft step: the issue whose worktree it works in
+	before         []string // a capture: the issues main had before it
+	answer         string
+	answerSet      bool
+	forgetExchange bool
 }
 
 // dispatcher is one run of the command.
@@ -128,7 +131,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string, deps Deps) int {
 }
 
 func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) (int, error) {
-	pos, given := cli.ParseFlags(args, nil)
+	pos, given := cli.ParseFlags(args, map[string]bool{"--forget-exchange": false})
 	if len(pos) == 0 {
 		return 0, stateutil.CLIFail(usage)
 	}
@@ -156,7 +159,56 @@ func run(ctx context.Context, env guardutil.Env, args []string, deps Deps) (int,
 	}
 	_, dry := given["--dry-run"]
 	_, cliGiven := given["--cli"]
-	return d.command(pos, options{dryRun: dry, cli: first("--cli"), cliGiven: cliGiven, project: first("--project"), mode: first("--mode"), through: first("--through")})
+	_, forget := given["--forget-exchange"]
+	ansValues, ansRaw := given["--answer"]
+	ansFileValues, ansFile := given["--answer-file"]
+	if len(ansValues) > 1 {
+		return 0, stateutil.CLIFail("--answer may only be given once")
+	}
+	if len(ansFileValues) > 1 {
+		return 0, stateutil.CLIFail("--answer-file may only be given once")
+	}
+	if ansRaw && ansFile {
+		return 0, stateutil.CLIFail("pass either --answer or --answer-file, not both")
+	}
+	ansText := ""
+	if ansRaw {
+		ansText = ansValues[0]
+		if why := dispatch.AnswerRefusal(ansText); why != "" {
+			return 0, stateutil.CLIFail(why)
+		}
+	} else if ansFile {
+		p := ansFileValues[0]
+		if !filepath.IsAbs(p) {
+			base := env.CallerDir
+			if base == "" {
+				base = root
+			}
+			p = filepath.Join(base, p)
+		}
+		if isLink(p) || !isRegularFile(p) {
+			return 0, stateutil.CLIFailf("--answer-file %s is not a regular file (missing, symlink, or directory)", p)
+		}
+		raw, rerr := os.ReadFile(p)
+		if rerr != nil {
+			return 0, stateutil.CLIFailf("cannot read --answer-file %s: %v", p, rerr)
+		}
+		ansText = string(raw)
+		if why := dispatch.AnswerRefusal(ansText); why != "" {
+			return 0, stateutil.CLIFailf("%s (%s)", why, p)
+		}
+	}
+	return d.command(pos, options{
+		dryRun:         dry,
+		cli:            first("--cli"),
+		cliGiven:       cliGiven,
+		project:        first("--project"),
+		mode:           first("--mode"),
+		through:        first("--through"),
+		answer:         ansText,
+		answerSet:      ansRaw || ansFile,
+		forgetExchange: forget,
+	})
 }
 
 // end gives back what the run took, whatever happened: its own fetch refs and its locks.
@@ -187,7 +239,30 @@ func (d *dispatcher) command(pos []string, opts options) (int, error) {
 			return 0, stateutil.CLIFail(usageNew)
 		}
 		opts.description = arg
-		return d.top("", opts, func(st *State) (int, error) { return d.chain(st, "", opts) })
+		return d.top("", opts, func(st *State) (int, error) {
+			if !opts.dryRun {
+				if pathExists(filepath.Join(st.Dir, questionsFile)) {
+					return 0, stateutil.CLIFail("a capture is already waiting on questions.md: run zn dispatch retry new")
+				}
+				if st.Outcome == outcomeFailed || st.Outcome == outcomeLost {
+					if entries, _, rerr := d.exchangeRead(st); rerr == nil && len(entries) > 0 && entries[0].Kind == "ask" {
+						return 0, stateutil.CLIFail("the last capture did not finish; run zn dispatch retry new (or zn dispatch retry new --forget-exchange to start over)")
+					}
+				}
+				if _, err := d.setAsideExchange(st, fmt.Sprintf("exchange-%d", d.deps.Now().Unix())); err != nil {
+					return 0, err
+				}
+				st.Pushes = nil
+				st.Answering = ""
+				if err := save(st); err != nil {
+					return 0, err
+				}
+				if _, err := d.exchangeAdd(st, "ask", opts.description, ""); err != nil {
+					return 0, err
+				}
+			}
+			return d.chain(st, "", opts)
+		})
 	case verb == "status" || verb == "stop" || verb == "retry":
 		if err := needID(); err != nil {
 			return 0, err
@@ -381,24 +456,151 @@ func (d *dispatcher) retry(id string, opts options) (int, error) {
 		return dispatch.ExitFailure, nil
 	}
 	st := loadAt(id, dir)
+	qPath := filepath.Join(dir, questionsFile)
+	if isLink(qPath) {
+		return 0, stateutil.CLIFailf("%s is a symlink (refused)", qPath)
+	}
+	qExists := isRegularFile(qPath)
+	if opts.forgetExchange && opts.answerSet && (id == "new" || !qExists) {
+		return 0, stateutil.CLIFail("cannot combine --forget-exchange with --answer/--answer-file here")
+	}
 	if code, stopped, err := d.begin(st); stopped || err != nil {
 		return code, err
 	}
 	if err := d.flush(st); err != nil {
 		return 0, err
 	}
-	if questions := filepath.Join(dir, questionsFile); guardutil.IsFile(questions) {
-		n := 1
-		for guardutil.IsFile(answered(dir, n)) {
-			n++
+	var qText string
+	if qExists {
+		raw, rerr := os.ReadFile(qPath)
+		if rerr != nil {
+			return 0, rerr
 		}
-		if err := os.Rename(questions, answered(dir, n)); err != nil {
+		qText = string(raw)
+	}
+	// Half-state recovery: answer was already recorded before questions.md was renamed.
+	if st.Answering != "" && qExists && sha256String(qText) == st.Answering {
+		if opts.answerSet {
+			return 0, stateutil.CLIFail("an answer is already recorded for questions.md; run zn dispatch retry " + id + " without --answer/--answer-file")
+		}
+		if _, err := setAsideQuestions(dir, "answered"); err != nil {
+			return 0, err
+		}
+		st.Answering = ""
+		if err := save(st); err != nil {
+			return 0, err
+		}
+		qExists = false
+		qText = ""
+	}
+	if opts.forgetExchange {
+		if _, err := d.setAsideExchange(st, fmt.Sprintf("exchange-forgotten-%d", d.deps.Now().Unix())); err != nil {
+			return 0, err
+		}
+		if id == "new" {
+			st.Pushes = nil
+			if err := save(st); err != nil {
+				return 0, err
+			}
+		}
+	}
+	entries, _, err := d.exchangeRead(st)
+	if err != nil {
+		return 0, err
+	}
+	if id == "new" {
+		if len(entries) == 0 || entries[0].Kind != "ask" {
+			if opts.answerSet {
+				return 0, stateutil.CLIFail("cannot pass --answer/--answer-file to a legacy capture with no 001-ask.md")
+			}
+			if qExists {
+				if _, err := setAsideQuestions(dir, "answered"); err != nil {
+					return 0, err
+				}
+			}
+			st.Outcome, st.Detail, st.Step = "", "", ""
+			if err := save(st); err != nil {
+				return 0, err
+			}
+			d.say("dispatch: cleared legacy capture; start again with zn dispatch new \"<words>\"")
+			return dispatch.ExitDone, nil
+		}
+		if ids, why := d.issuesAddedBy(st.Pushes); why != "" {
+			return 0, fmt.Errorf("%s", why)
+		} else if len(ids) == 1 {
+			return d.finishCapture(st, ids[0], opts)
+		} else if len(ids) > 1 {
+			return 0, fmt.Errorf("capture pushed multiple issues (%s); resolve and run zn dispatch retry new --forget-exchange", strings.Join(ids, ", "))
+		}
+		opts.description = entries[0].Body
+	}
+	lastIsQuestion := len(entries) > 0 && entries[len(entries)-1].Kind == "question"
+	if qExists {
+		qHash := sha256String(qText)
+		if !lastIsQuestion {
+			if why := dispatch.QuestionRefusal(qText); why != "" {
+				return 0, stateutil.CLIFail(why)
+			}
+			stepName := st.Step
+			if stepName == "" {
+				stepName = "unknown"
+			}
+			if _, err := d.exchangeAdd(st, "question", qText, stepName); err != nil {
+				return 0, err
+			}
+			reply := dispatch.ExchangeUnknownReply
+			if opts.answerSet {
+				reply = opts.answer
+			}
+			if _, err := d.exchangeAddWith(st, "answer", reply, "", qHash); err != nil {
+				return 0, err
+			}
+		} else {
+			normFile := dispatch.NormalizeForCompare(qText)
+			normLast := dispatch.NormalizeForCompare(entries[len(entries)-1].Body)
+			edited := normFile != normLast
+			blankFile := strings.TrimSpace(qText) == ""
+			var reply string
+			switch {
+			case edited && !blankFile && opts.answerSet:
+				return 0, stateutil.CLIFail("questions.md was edited and --answer/--answer-file was also given; use only one")
+			case edited && !blankFile:
+				if why := dispatch.AnswerRefusal(qText); why != "" {
+					return 0, stateutil.CLIFail(why)
+				}
+				reply = qText
+			case blankFile && !opts.answerSet:
+				return 0, stateutil.CLIFail("questions.md is blank; edit it with your answer or pass --answer/--answer-file")
+			case opts.answerSet:
+				reply = opts.answer
+			default:
+				reply = dispatch.ExchangeNoReply
+			}
+			if _, err := d.exchangeAddWith(st, "answer", reply, "", qHash); err != nil {
+				return 0, err
+			}
+		}
+		if _, err := setAsideQuestions(dir, "answered"); err != nil {
+			return 0, err
+		}
+		st.Answering = ""
+		if err := save(st); err != nil {
+			return 0, err
+		}
+	} else if opts.answerSet {
+		if !lastIsQuestion {
+			return 0, stateutil.CLIFail("no question is waiting for an answer")
+		}
+		if _, err := d.exchangeAdd(st, "answer", opts.answer, ""); err != nil {
 			return 0, err
 		}
 	}
 	st.Outcome, st.Detail = "", ""
 	if err := save(st); err != nil {
 		return 0, err
+	}
+	if id == "new" {
+		return d.chain(st, "", opts)
 	}
 	if st.Mode != modeStep || st.Step == "" {
 		return d.chain(st, id, opts)
@@ -408,8 +610,6 @@ func (d *dispatcher) retry(id string, opts options) (int, error) {
 	}
 	return d.oneStep(st.Step, id, opts, st, nil)
 }
-
-func answered(dir string, n int) string { return filepath.Join(dir, fmt.Sprintf("answered-%d.md", n)) }
 
 // oneStep runs one step on one item. Started from inside a dispatched step, as a review from its author, it gets a state folder of its own
 // under the author's.
@@ -430,7 +630,17 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 		return dispatch.ExitDone, d.planStep(def, step, id, opts, extra)
 	}
 	body := func(st *State) (int, error) {
+		nested := d.getenv("ZN_DISPATCH_DIR") != ""
+		displayID := id
+		if displayID == "" {
+			displayID = "new"
+		}
+		if given == nil && !nested && pathExists(filepath.Join(st.Dir, questionsFile)) {
+			d.say("stop: a question waits for an answer: zn dispatch retry %s --answer \"<text>\"", displayID)
+			return dispatch.ExitUser, nil
+		}
 		st.Mode = modeStep
+		pushesBefore := len(st.Pushes)
 		var outcome string
 		var err error
 		if def.Kind == dispatch.StepKindScript {
@@ -438,12 +648,15 @@ func (d *dispatcher) oneStep(step, id string, opts options, given *State, extra 
 		} else {
 			outcome, err = d.modelStep(st, step, id, opts)
 		}
-		switch {
-		case err != nil:
+		if err != nil {
 			return 0, err
-		case guardutil.IsFile(filepath.Join(st.Dir, questionsFile)):
-			d.say("stop: needs the user: answer %s/questions.md, then zn dispatch retry %s", st.Dir, id)
-			return dispatch.ExitUser, nil
+		}
+		if code, handled, qerr := d.handleStepQuestions(st, step, displayID, pushesBefore, nested); qerr != nil {
+			return 0, qerr
+		} else if handled {
+			return code, nil
+		}
+		switch {
 		case outcome == dispatch.OutcomeTripwire:
 			return dispatch.ExitTripwire, nil
 		case outcome == dispatch.OutcomePausedMain:

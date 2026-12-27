@@ -87,27 +87,36 @@ type group struct {
 	PGID     int    `json:"pgid"`
 }
 
+// PushIntent records a broker push (base and candidate SHA) before git push runs.
+type PushIntent struct {
+	Base string `json:"base"`
+	SHA  string `json:"sha"`
+}
+
 // State is a run's state.json. Its keys stand in alphabetical order, as the Luau engine writes them.
 type State struct {
-	CLI        string        `json:"cli,omitempty"`
-	Detail     string        `json:"detail,omitempty"`
-	Dir        string        `json:"dir"`               // the folder this state lives in
-	Follows    string        `json:"follows,omitempty"` // the raft an issue's chain went on to
-	History    list[Attempt] `json:"history"`
-	ID         string        `json:"id"`
-	Merged     list[int]     `json:"merged"` // the pull requests the dispatcher merged
-	Mode       string        `json:"mode"`   // "chain" or "step"
-	Model      string        `json:"model,omitempty"`
-	Outcome    string        `json:"outcome,omitempty"`
-	Pending    list[Row]     `json:"pending"`
-	Pushed     list[string]  `json:"pushed"` // the commits its broker put on main
-	ReviewMode string        `json:"reviewMode,omitempty"`
-	Run        *group        `json:"run,omitempty"`
-	Runtime    string        `json:"runtime,omitempty"`
-	StartedAt  string        `json:"startedAt,omitempty"`
-	Step       string        `json:"step,omitempty"`
-	Tokens     *int64        `json:"tokens,omitempty"`
-	Worktree   string        `json:"worktree,omitempty"`
+	Answering  string            `json:"answering,omitempty"` // SHA-256 of questions.md while recording its answer
+	CLI        string            `json:"cli,omitempty"`
+	Detail     string            `json:"detail,omitempty"`
+	Dir        string            `json:"dir"`               // the folder this state lives in
+	Follows    string            `json:"follows,omitempty"` // the raft an issue's chain went on to
+	History    list[Attempt]     `json:"history"`
+	ID         string            `json:"id"`
+	Merged     list[int]         `json:"merged"` // the pull requests the dispatcher merged
+	Mode       string            `json:"mode"`   // "chain" or "step"
+	Model      string            `json:"model,omitempty"`
+	Outcome    string            `json:"outcome,omitempty"`
+	Pending    list[Row]         `json:"pending"`
+	Pushed     list[string]      `json:"pushed"`           // the commits its broker put on main
+	Pushes     []PushIntent      `json:"pushes,omitempty"` // broker push intents recorded before git push
+	ReviewMode string            `json:"reviewMode,omitempty"`
+	Run        *group            `json:"run,omitempty"`
+	Runtime    string            `json:"runtime,omitempty"`
+	Sealed     map[string]string `json:"sealed,omitempty"` // SHA-256 hex digest per file in exchange/
+	StartedAt  string            `json:"startedAt,omitempty"`
+	Step       string            `json:"step,omitempty"`
+	Tokens     *int64            `json:"tokens,omitempty"`
+	Worktree   string            `json:"worktree,omitempty"`
 }
 
 func (st *State) text() (string, error) {
