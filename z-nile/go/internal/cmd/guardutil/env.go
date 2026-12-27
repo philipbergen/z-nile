@@ -16,6 +16,7 @@ import (
 type Env struct {
 	RepoRoot    string
 	RelCwd      string
+	CallerDir   string
 	Environ     []string
 	Stdin       io.Reader
 	Stdout      io.Writer

@@ -22,18 +22,19 @@ type PromptInput struct {
 	Mode        string // zz-review's mode
 	SkillPath   string
 	Worktree    string
-	StateDir    string // where questions.md and review.md go
-	PromptPath  string // z-run: the raft's readied prompt.md
-	Description string // z-ticket: the user's words
-	Project     string // z-ticket: the project to capture into
-	Round       int    // zz-review in design, code, or final mode: the round it files
-	MinRound    int    // zz-review in final mode: first round number of this landing (default 1)
-	Through     string // zz-review in final mode: optional --through <issue> landing limit
-	Marked      bool   // zz-review in final mode: true when the raft carries layers: reviewed (trace-NNN.md)
-	Light       bool   // ignored: the final brief is in every final review's prompt
-	Lapsed      string // a final review: why the raft, readied as light, is not light at its tip
-	Staged      bool   // a tracker-only step that works from the main checkout, which Worktree then names (f0618)
-	StageDir    string // a staged step: the item's stage, "" when its command opens one
+	StateDir    string        // where questions.md and review.md go
+	PromptPath  string        // z-run: the raft's readied prompt.md
+	Description string        // z-ticket: the user's words
+	Project     string        // z-ticket: the project to capture into
+	Round       int           // zz-review in design, code, or final mode: the round it files
+	MinRound    int           // zz-review in final mode: first round number of this landing (default 1)
+	Through     string        // zz-review in final mode: optional --through <issue> landing limit
+	Marked      bool          // zz-review in final mode: true when the raft carries layers: reviewed (trace-NNN.md)
+	Light       bool          // ignored: the final brief is in every final review's prompt
+	Lapsed      string        // a final review: why the raft, readied as light, is not light at its tip
+	Staged      bool          // a tracker-only step that works from the main checkout, which Worktree then names (f0618)
+	StageDir    string        // a staged step: the item's stage, "" when its command opens one
+	Exchange    *ExchangeInfo // optional ordered message exchange for re-runs, captures, and nested steps
 	ClosesDiffs []ClosesDiff
 }
 
@@ -185,15 +186,58 @@ func Prompt(in PromptInput) string {
 	if in.ID != "" {
 		item = " for " + in.ID
 	}
-	return strings.Join([]string{
+	lines := []string{
 		fmt.Sprintf("You are running the z-nile step %s%s, headless and unattended, under zn dispatch.", in.Step, item),
+	}
+	if para := exchangeParagraph(in.Exchange); para != "" {
+		lines = append(lines, para)
+	}
+	lines = append(lines,
 		what,
 		"Search with `zn lessons <terms>` when you are about to do something a lesson might cover.",
 		where(in),
 		fmt.Sprintf("Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `%s/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. Word each question and option as the `## Choice prompts` section of `z-nile/skills/zz-rules/SKILL.md` says. When a raft is fully built, green, and its final review is approved and only human `zn approve` or `zn done` remains, do not write `questions.md`; end the step cleanly with a `Ready to merge` comment so the dispatcher records `outcome: \"awaiting-approval\"` or `outcome: \"awaiting-land\"`. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.", in.StateDir),
 		"Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.",
 		"Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.",
-	}, "\n") + "\n"
+	)
+	return strings.Join(lines, "\n") + "\n"
+}
+
+func exchangeParagraph(ex *ExchangeInfo) string {
+	if ex == nil {
+		return ""
+	}
+	var parts []string
+	if len(ex.Files) > 0 {
+		_, firstKind, _ := ParseExchangeName(ex.Files[0])
+		_, lastKind, _ := ParseExchangeName(ex.Files[len(ex.Files)-1])
+		switch {
+		case len(ex.Files) == 1 && firstKind == "ask":
+			parts = append(parts, fmt.Sprintf("The user's own request, word for word, is in `%s/%s`. No step has asked the user anything yet.", ex.Dir, ex.Files[0]))
+		case ex.AskStep != "" && ex.AskStep == ex.LastStep:
+			tail := "the last file is the user's reply; do not ask again what it settles."
+			switch {
+			case lastKind == "question":
+				tail = "the last file is your question and it has no reply."
+			case ex.ReplyKind == "no-reply" || ex.ReplyKind == "withdrawn":
+				tail = "the last file records no reply; your question stands unanswered."
+			case ex.ReplyKind == "unknown-reply":
+				tail = "the reply is unknown; read the answer in the question file."
+			}
+			parts = append(parts, fmt.Sprintf("This is a re-run; the messages exchanged with the user so far are in `%s` (%s); %s", ex.Dir, strings.Join(ex.Files, ", "), tail))
+		default:
+			parts = append(parts, fmt.Sprintf("Earlier steps of this run have already exchanged messages with the user in `%s` (%s). They settle those steps' questions, not yours: an approval there is not an answer to a question you must ask the user.", ex.Dir, strings.Join(ex.Files, ", ")))
+		}
+	}
+	if ex.Parent != nil && len(ex.Parent.Files) > 0 {
+		_, firstKind, _ := ParseExchangeName(ex.Parent.Files[0])
+		if len(ex.Parent.Files) == 1 && firstKind == "ask" {
+			parts = append(parts, fmt.Sprintf("The run that started this step keeps the user's own request in `%s/%s`. No step of that run has asked the user anything yet. You only read it.", ex.Parent.Dir, ex.Parent.Files[0]))
+		} else {
+			parts = append(parts, fmt.Sprintf("The run that started this step has exchanged messages with the user in `%s` (%s); an answer there may settle a question you asked before. You only read it.", ex.Parent.Dir, strings.Join(ex.Parent.Files, ", ")))
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 // where is the line that says where a step works: its worktree, or for a tracker-only step (f0618) the main checkout,

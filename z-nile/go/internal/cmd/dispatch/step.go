@@ -263,6 +263,7 @@ type modelRun struct {
 	budgetPrimary      string
 	budgetThemes       []string
 	budgetChecked      bool
+	pushedThisAttempt  bool
 }
 
 func (r *modelRun) addAttempt(a Attempt, spec *guardutil.Spec) {
@@ -326,10 +327,21 @@ func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string
 			return "", err
 		}
 	}
+	if r.outcome == dispatch.OutcomeOK {
+		if _, _, terr := r.exchangeRead(st); terr != nil {
+			r.outcome = outcomeFailed
+			if n := len(r.attempts); n > 0 {
+				r.attempts[n-1].Detail = terr.Error()
+			} else {
+				r.refuse(outcomeFailed, "", "", "", terr.Error())
+			}
+			r.warn("dispatch: %s", terr.Error())
+		}
+	}
 	st.History = append(st.History, r.attempts...)
 	target := id
 	var adoptedFrom string
-	if step == "z-ticket" && r.outcome == dispatch.OutcomeOK {
+	if step == "z-ticket" && r.outcome == dispatch.OutcomeOK && !pathExists(filepath.Join(r.stateDir, questionsFile)) {
 		target, adoptedFrom = r.adopt()
 	}
 	if step == "z-raft" && r.outcome == dispatch.OutcomeOK && !store.IsRaftID(id) {
@@ -556,6 +568,31 @@ func (r *modelRun) prompt() (string, error) {
 	in := dispatch.PromptInput{Step: r.step, ID: r.id, Mode: r.opts.mode, Through: r.opts.through, Marked: r.opts.mode == "final" && r.item != nil && guardutil.Marked(r.ctx, r.cwd, r.env.Environ, *r.item), SkillPath: "z-nile/skills/" + dispatch.SkillName(r.step) + "/SKILL.md",
 		Worktree: r.cwd, StateDir: r.stateDir, Description: r.opts.description, Project: r.opts.project,
 		Staged: r.cwd == r.main && r.step != reviewStep || r.stageDir != "", StageDir: r.stageDir}
+	if r.st != nil {
+		if entries, _, err := r.exchangeRead(r.st); err != nil {
+			return "", err
+		} else {
+			if r.getenv("ZN_DISPATCH_DIR") == "" && len(entries) > 0 && entries[len(entries)-1].Kind == "question" && !pathExists(filepath.Join(r.stateDir, questionsFile)) {
+				if _, aerr := r.exchangeAdd(r.st, "answer", dispatch.ExchangeWithdrawn, ""); aerr != nil {
+					return "", aerr
+				}
+				entries, _, err = r.exchangeRead(r.st)
+				if err != nil {
+					return "", err
+				}
+			}
+			ex := exchangeInfoFrom(r.st, entries, r.step)
+			if parentDir := r.getenv("ZN_DISPATCH_DIR"); parentDir != "" {
+				if parentEx, perr := r.exchangeReadParent(parentDir); perr == nil && parentEx != nil {
+					if ex == nil {
+						ex = &dispatch.ExchangeInfo{Dir: exchangeDir(r.stateDir)}
+					}
+					ex.Parent = parentEx
+				}
+			}
+			in.Exchange = ex
+		}
+	}
 	if r.step == "z-run" {
 		path, _, ok := r.zn(r.main, "prompt", r.id, "--path")
 		if !ok {
@@ -780,6 +817,7 @@ func (r *modelRun) start(prompt string) error {
 		return err
 	}
 	runOne := func(spec guardutil.Spec, isFallback bool) (string, string, error) {
+		r.pushedThisAttempt = false
 		specCopy := spec
 		model := guardutil.SpecID(spec)
 		adapter, err := modelstep.Get(spec.Runtime)
@@ -881,7 +919,20 @@ func (r *modelRun) start(prompt string) error {
 		var attemptStart time.Time
 		serve := func() {
 			serveBroker(brokerDir, brokerToken, func(req publish.BrokerRequest) publish.BrokerResult {
-				res := r.answerStep(r.id, req)
+				var intent func(base, sha string) error
+				if r.step == "z-ticket" {
+					intent = func(base, sha string) error {
+						r.pushedThisAttempt = true
+						st.Pushes = append(st.Pushes, PushIntent{Base: base, SHA: sha})
+						return save(st)
+					}
+				} else {
+					intent = func(_, _ string) error {
+						r.pushedThisAttempt = true
+						return nil
+					}
+				}
+				res := r.answerStepWithIntent(r.id, req, intent)
 				if res.OK && req.Ref == "" {
 					st.Pushed = append(st.Pushed, res.SHA)
 				}
@@ -972,11 +1023,14 @@ func (r *modelRun) start(prompt string) error {
 		}
 	}
 	primary := *r.pick.spec
+	pushesBefore := len(r.st.Pushes)
 	primaryOutcome, primaryDetail, err := runWithSchemaRetry(primary, false)
 	if err != nil {
 		return err
 	}
-	if primaryOutcome == "quota" {
+	if primaryOutcome == "quota" && (r.pushedThisAttempt || len(r.st.Pushes) > pushesBefore || pathExists(filepath.Join(r.stateDir, questionsFile))) {
+		r.say("dispatch: %s hit quota after pushing or writing questions.md; not falling back", primary.CLI)
+	} else if primaryOutcome == "quota" {
 		r.primaryQuotaDetail = primaryDetail
 		prevCLI := primary.CLI
 		fallbacks, err := guardutil.FallbackSpecsAt(r.pick.layers, r.pick.cli, r.pick.activity, r.pick.level, r.pick.authors, r.pick.turn)
@@ -998,6 +1052,10 @@ func (r *modelRun) start(prompt string) error {
 			if fbOutcome == "quota" {
 				r.outcome = "quota"
 				prevCLI = fb.CLI
+				if r.pushedThisAttempt || len(r.st.Pushes) > pushesBefore || pathExists(filepath.Join(r.stateDir, questionsFile)) {
+					r.say("dispatch: %s hit quota after pushing or writing questions.md; not falling back", fb.CLI)
+					break
+				}
 				continue
 			}
 			if fbOutcome != "skip" {
@@ -1369,6 +1427,18 @@ func (r *modelRun) adopt() (string, string) {
 		r.refuse(outcomeFailed, "", "", "", refusal)
 		return r.id, ""
 	}
+	if pathExists(filepath.Join(newDir, "state.json")) {
+		r.unlock(newDir)
+		r.refuse(outcomeFailed, "", "", "", fmt.Sprintf("%s already has dispatch state; run zn dispatch retry new to adopt its exchange without overwriting it", newID))
+		return r.id, ""
+	}
+	if err := r.joinAndMoveExchange(r.st, newID, newDir); err != nil {
+		r.unlock(newDir)
+		r.refuse(outcomeFailed, "", "", "", err.Error())
+		return r.id, ""
+	}
+	r.st.Sealed = nil
+	r.st.Pushes = nil
 	if wasDir != "" && wasDir != newDir {
 		_ = os.Remove(filepath.Join(wasDir, "state.json"))
 	}
@@ -1384,6 +1454,9 @@ func (r *modelRun) adopt() (string, string) {
 		}
 		if len(existing.Pushed) > 0 {
 			r.st.Pushed = append(existing.Pushed, r.st.Pushed...)
+		}
+		if len(existing.Sealed) > 0 {
+			r.st.Sealed = existing.Sealed
 		}
 	}
 	r.st.ID, r.st.Dir = newID, newDir

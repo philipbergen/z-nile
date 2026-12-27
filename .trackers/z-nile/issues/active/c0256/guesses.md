@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-27): acceptance/dispatch_exchange_test.go TestAC3 fLink had no state.json so retry ran chain() movedNothing instead of retrying z-design as a step Chose: seed mode=step step=z-design state.json (no sealed) in fLink so retry exercises --forget-exchange without hitting chain movedNothing Why: preserves symlink refusal and exchange-forgotten-* invariant while matching how all other TestAC1/AC2/AC3 subtests set step mode

@@ -4,7 +4,7 @@ exit 1
 next: z-ticket 
 dispatch: z-ticket  on claude (claude-cli, claude-light-medium, max_tokens 500000)
 dispatch: z-ticket on claude: ok (done), 123 tokens
-stop: z-ticket ended failed: zn dispatch retry 
+stop: z-ticket ended failed: zn dispatch retry new
 --- stderr
 --- file ../fakes/log
 cli=claude mode=ok cwd=<FX>/main
@@ -13,6 +13,7 @@ token=fake-agent-token/fake-agent-token ghdir=<FX>/main/.cache/dispatch/new/gh s
 session= path0=<FX>/main/z-nile/bin
 arg=-p
 arg=You are running the z-nile step z-ticket, headless and unattended, under zn dispatch.
+The user's own request, word for word, is in `<FX>/main/.cache/dispatch/new/exchange/001-ask.md`. No step has asked the user anything yet.
 Read `z-nile/skills/z-idea/SKILL.md` and follow it to capture this as one issue: "a small thing".
 Search with `zn lessons <terms>` when you are about to do something a lesson might cover.
 Run `zn` in `<FX>/main`: it is your working directory, the main checkout, which you read and never edit. The item's files are in the stage its command opens under `.cache/plumbing/<id>/` (`zn idea <id>` or `zn stage <id>` for an issue, `zn new raft` prints a raft's), the only folder you write; land it with `zn land --capture <id>`, which goes through the run's broker.

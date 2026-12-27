@@ -160,7 +160,7 @@ const usage = `usage: zn <command> ...
   dispatch <step> <id> [--mode design|raft|final] [--dry-run] [--cli <name>]
                                                 run one step: a model step on the one CLI that runs it (--cli, ZN_CLI or the role's), a script step itself
   dispatch stop|retry|status <id> [--cli <name>]
-                                                stop a running step (its process group), rerun the failed step, show it
+                                                stop a running step (its process group), rerun the failed step, show it; retry takes --answer "<text>" | --answer-file <path>, and --forget-exchange sets a damaged exchange aside
   done <R-id> [--stage]                         land the stack: one --no-ff merge onto main, one binding commit (--stage: rehearse merge and gate, roll back, record staged.md)
   watch-bootstrap                               write every spec's watch file from the commit that added it (once)
   watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)
@@ -595,7 +595,7 @@ func callerCwd(d deps) string {
 // withLauncher reads ZN_LAUNCHER_TOP, the checkout the root ./zn shim names, and keeps it from every program zn starts.
 // A standalone zn (one that carries its assets) trusts none of the launcher's or a caller's folders and resolves from
 // the folder it runs in alone (f0480). A checkout's zn runs in the shim's checkout, as the shell launcher did, except
-// that `work` started in another worktree of the same repository runs in that worktree.
+// that `work` and `dispatch zz-review` started in another worktree of the same repository run in that worktree.
 func withLauncher(args []string, d deps) deps {
 	top := envLookup(d.env, "ZN_LAUNCHER_TOP")
 	d.env = withoutEnv(d.env, "ZN_LAUNCHER_TOP")
@@ -611,7 +611,7 @@ func withLauncher(args []string, d deps) deps {
 		top = real
 	}
 	d.shimTop, d.launcherTop = top, top
-	if len(args) > 0 && args[0] == "work" {
+	if len(args) > 0 && (args[0] == "work" || (args[0] == "dispatch" && len(args) > 1 && args[1] == "zz-review")) {
 		if other := sameRepoWorktree(callerCwd(d), top, d.env); other != "" {
 			d.launcherTop = other
 		}

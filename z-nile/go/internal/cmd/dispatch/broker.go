@@ -52,6 +52,10 @@ func answerRequest(file, token string, answer func(publish.BrokerRequest) publis
 // answerStep is how a step's broker answers: a state ref push, a staged landing (kind prep or raft, bound to target,
 // the step's item) or a plain tracker-state push.
 func (d *dispatcher) answerStep(target string, req publish.BrokerRequest) publish.BrokerResult {
+	return d.answerStepWithIntent(target, req, nil)
+}
+
+func (d *dispatcher) answerStepWithIntent(target string, req publish.BrokerRequest, intent func(base, sha string) error) publish.BrokerResult {
 	var ok bool
 	var said string
 	switch {
@@ -61,9 +65,9 @@ func (d *dispatcher) answerStep(target string, req publish.BrokerRequest) publis
 		}
 		ok, said = d.brokerPushRef(req.Ref, req.SHA)
 	case req.Kind != "":
-		return d.brokerLand(target, req)
+		return d.brokerLandWithIntent(target, req, intent)
 	default:
-		ok, said = d.brokerPush(req.SHA)
+		ok, said = d.brokerPushWithIntent(req.SHA, intent)
 	}
 	res := publish.BrokerResult{OK: ok, Message: said}
 	if ok {
@@ -124,6 +128,10 @@ func (d *dispatcher) readiedIn(from, to string) string {
 // brokerPush puts sha on main with the person's credential: only a fast-forward of a main fetched now, only tracker state, judged commit by
 // commit as the tripwire does, and never forced.
 func (d *dispatcher) brokerPush(sha string) (bool, string) {
+	return d.brokerPushWithIntent(sha, nil)
+}
+
+func (d *dispatcher) brokerPushWithIntent(sha string, intent func(base, sha string) error) (bool, string) {
 	origin := d.pinOrigin()
 	fresh, _, err := d.fetchInto(d.main, origin.fetch, "refs/heads/main", "broker")
 	if err != nil {
@@ -140,6 +148,11 @@ func (d *dispatcher) brokerPush(sha string) (bool, string) {
 	}
 	if why := d.readiedIn(fresh, sha); why != "" {
 		return false, why + ": only a staged landing makes an item ready (zn land --prep or --raft, which asks the broker with its kind)"
+	}
+	if intent != nil {
+		if err := intent(fresh, sha); err != nil {
+			return false, "the broker could not record push intent: " + err.Error()
+		}
 	}
 	if _, said, ok := d.gitRaw(d.main, "push", "-q", origin.push, sha+":refs/heads/main"); !ok {
 		return false, strings.TrimRight(said, " \t\r\n")
