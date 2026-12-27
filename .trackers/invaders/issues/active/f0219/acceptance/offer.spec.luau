@@ -145,7 +145,8 @@ return t.spec("f0219 offer", function(it)
 	end)
 
 	it("offers a revive on both lives and invasion game over and clones the snapshot", function()
-		for _, reason in { "lives" :: RunEnd.Reason, "invasion" :: RunEnd.Reason } do
+		for i = 1, 2 do
+			local reason: RunEnd.Reason = if i == 1 then "lives" else "invasion"
 			local s = RunEnd.new("solo", RunEnd.OFFER_TICKS)
 			local input = snap(450, 2, 0, reason)
 			local ok, events = RunEnd.enterGameOver(s, input)

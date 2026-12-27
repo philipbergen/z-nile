@@ -1,10 +1,14 @@
 --!strict
--- Invaders server entry (f0218): thin shared-place adapter running solo Classic seats or one
--- TwoPlayer match through CannonSession. Zero load-time side effects; everything runs in start().
+-- Invaders server entry (f0218, f0219): thin shared-place adapter running solo Classic seats or one
+-- TwoPlayer match through CannonSession, wired to Endings for boards, revives, and portal returns.
+-- Zero load-time side effects; everything runs in start().
 local CannonSession = require("@game/ReplicatedStorage/Invaders/Logic/CannonSession")
+local Classic = require("@game/ReplicatedStorage/Invaders/Logic/Classic")
+local Endings = require("@self/Endings")
 local Places = require("@game/ReplicatedStorage/Arcade/Places")
 local Receipts = require("@game/ServerStorage/Arcade/Receipts")
 local Remotes = require("@game/ReplicatedStorage/Invaders/Remotes")
+local RunEnd = require("@game/ReplicatedStorage/Invaders/Logic/RunEnd")
 local TwoPlayer = require("@game/ReplicatedStorage/Invaders/Logic/TwoPlayer")
 local Wallet = require("@game/ServerStorage/Arcade/Wallet")
 
@@ -55,6 +59,18 @@ function Server.start(context: Context)
 	local readyPending: { [Player]: boolean } = {}
 	local sentBack: { [Player]: boolean } = {}
 	local byId: { [string]: Player } = {}
+	local endingsAdmitted: { [Player]: boolean } = {}
+	local endingsListeners: { (player: Player) -> () } = {}
+	local endingsAcc = 0
+
+	local function endingsOnAdmit(fn: (player: Player) -> ())
+		table.insert(endingsListeners, fn)
+		for player in endingsAdmitted do
+			if player.Parent ~= nil and context.admitted(player) then
+				fn(player)
+			end
+		end
+	end
 
 	local function inStudio(): boolean
 		local ok, isSt = pcall(function(): boolean
@@ -90,6 +106,15 @@ function Server.start(context: Context)
 		end)
 	end
 
+	local teleportInitFailed = (TeleportService :: any).TeleportInitFailed
+	if teleportInitFailed ~= nil then
+		teleportInitFailed:Connect(function(player: Player)
+			if sentBack[player] and player.Parent ~= nil then
+				player:Kick(BACK_MESSAGE)
+			end
+		end)
+	end
+
 	local function admitIntoSession(player: Player)
 		local id = tostring(player.UserId)
 		byId[id] = player
@@ -114,6 +139,10 @@ function Server.start(context: Context)
 			end
 			arrived[player] = true
 			admitIntoSession(player)
+			endingsAdmitted[player] = true
+			for _, fn in table.clone(endingsListeners) do
+				fn(player)
+			end
 		end)
 	end)
 
@@ -121,6 +150,33 @@ function Server.start(context: Context)
 	local readyRemote = getRemote(remotesFolder, Remotes.READY)
 	local inputRemote = getRemote(remotesFolder, Remotes.INPUT)
 	local snapshotRemote = getRemote(remotesFolder, Remotes.SNAPSHOT)
+
+	Endings.start({
+		mode = mode,
+		admitted = context.admitted,
+		onAdmit = endingsOnAdmit,
+		revive = function(player: Player): boolean
+			local info = CannonSession.runOf(session, tostring(player.UserId))
+			if info == nil then
+				return false
+			end
+			if info.mode == "solo" then
+				return if info.run ~= nil then Classic.revive(info.run) else false
+			end
+			return if info.match ~= nil then TwoPlayer.revive(info.match, info.slot) else false
+		end,
+		retire = function(player: Player)
+			if session.mode ~= "pair" then
+				return
+			end
+			local info = CannonSession.runOf(session, tostring(player.UserId))
+			if info ~= nil and info.match ~= nil and TwoPlayer.retire(info.match, info.slot) then
+				table.insert(session.pairEvents, { kind = "FlyOff", player = info.slot })
+				session.pairEmitNow = true
+			end
+		end,
+		remotes = remotesFolder,
+	})
 
 	readyRemote.OnServerEvent:Connect(function(player: Player)
 		if not context.admitted(player) then
@@ -145,28 +201,92 @@ function Server.start(context: Context)
 		readyPending[player] = nil
 		arrived[player] = nil
 		sentBack[player] = nil
+		endingsAdmitted[player] = nil
 		byId[id] = nil
 		CannonSession.leave(session, id)
 	end)
 
 	RunService.Heartbeat:Connect(function(dt: number)
-		-- Pre-f0219 fallback: retire any pair side reaching gameover so the partner's wave completes.
-		if session.mode == "pair" and session.pair ~= nil then
-			for slot = 1, #session.pair.sides do
-				local side = session.pair.sides[slot]
-				if side.run.phase == "gameover" and not side.out then
-					if TwoPlayer.retire(session.pair, slot) then
-						table.insert(session.pairEvents, { kind = "FlyOff", player = slot })
-						session.pairEmitNow = true
-					end
-				end
-			end
-		end
 		local emissions = CannonSession.step(session, dt)
 		for _, em in emissions do
 			local player: Player? = byId[em.playerId]
 			if player ~= nil and player.Parent ~= nil and context.admitted(player) then
 				snapshotRemote:FireClient(player, em.snapshot)
+			end
+		end
+
+		if session.mode == "solo" then
+			for _, playerId in session.soloOrder do
+				local seat = session.solo[playerId]
+				local player: Player? = byId[playerId]
+				if
+					seat ~= nil
+					and seat.run.phase == "gameover"
+					and player ~= nil
+					and player.Parent ~= nil
+					and context.admitted(player)
+				then
+					local reason: RunEnd.Reason = if seat.run.reason == "invasion"
+						then "invasion"
+						else "lives"
+					Endings.enterGameOver(player, {
+						score = seat.run.score,
+						wave = seat.run.wave,
+						revives = seat.run.revives,
+						reason = reason,
+					})
+				end
+			end
+		elseif session.pair ~= nil then
+			for playerId, slot in session.pairSlots do
+				local side = session.pair.sides[slot]
+				local player: Player? = byId[playerId]
+				if
+					side ~= nil
+					and side.run.phase == "gameover"
+					and not side.out
+					and player ~= nil
+					and player.Parent ~= nil
+					and context.admitted(player)
+				then
+					local reason: RunEnd.Reason = if side.run.reason == "invasion"
+						then "invasion"
+						else "lives"
+					Endings.enterGameOver(player, {
+						score = side.run.score,
+						wave = session.pair.wave,
+						revives = side.run.revives,
+						reason = reason,
+					})
+				end
+			end
+		end
+
+		local clampedDt = if type(dt) == "number"
+				and dt == dt
+				and dt > 0
+			then math.min(dt, CannonSession.MAX_DT)
+			else 0
+		endingsAcc += clampedDt
+		local tickRate = if type(RunEnd.TICK_RATE) == "number" and RunEnd.TICK_RATE > 0
+			then RunEnd.TICK_RATE
+			else session.tickRate
+		local stepDt = 1 / tickRate
+		local ticks = 0
+		while ticks < CannonSession.MAX_TICKS_PER_STEP and endingsAcc + 1e-9 >= stepDt do
+			endingsAcc = math.max(0, endingsAcc - stepDt)
+			ticks += 1
+		end
+		if endingsAcc >= stepDt then
+			endingsAcc = 0
+		end
+		if ticks > 0 then
+			for player in endingsAdmitted do
+				if player.Parent ~= nil and context.admitted(player) then
+					for _ = 1, ticks do
+						Endings.step(player)
+					end
+				end
 			end
 		end
 	end)

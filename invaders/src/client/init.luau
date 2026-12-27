@@ -3,7 +3,9 @@
 -- waiting for ReplicatedStorage.Invaders.Remotes inside task.spawn, and throttling Input sends.
 -- Zero load-time side effects; everything runs in start().
 local Input = require("@self/Input")
+local OfferView = require("@self/OfferView")
 local Remotes = require("@game/ReplicatedStorage/Invaders/Remotes")
+local ReturnView = require("@self/ReturnView")
 local TestPurchase = require("@game/ReplicatedStorage/Arcade/TestPurchase")
 local View = require("@self/View")
 
@@ -21,6 +23,8 @@ function Client.start()
 
 	TestPurchase.start()
 	Input.start()
+	OfferView.start()
+	ReturnView.start()
 	View.start()
 
 	local inputRemote: RemoteEvent? = nil
@@ -50,10 +54,12 @@ function Client.start()
 
 	RunService.RenderStepped:Connect(function(dt: number)
 		local intent = Input.step()
-		if inputRemote ~= nil and (intent.move ~= lastMove or intent.fire) then
-			inputRemote:FireServer(intent)
+		if inputRemote ~= nil then
+			if intent.move ~= lastMove or intent.fire then
+				inputRemote:FireServer(intent)
+			end
+			lastMove = intent.move
 		end
-		lastMove = intent.move
 		if latestSnap ~= nil then
 			if #pendingEvents > 0 then
 				local drained = pendingEvents

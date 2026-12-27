@@ -1,0 +1,10 @@
+invaders/src/client/OfferView.luau
+invaders/src/client/ReturnView.luau
+invaders/src/client/init.luau
+invaders/src/server/Endings.luau
+invaders/src/server/Ranks.luau
+invaders/src/server/Returns.luau
+invaders/src/server/Revives.luau
+invaders/src/server/Submits.luau
+invaders/src/server/init.luau
+invaders/src/shared/Logic/RunEnd/init.luau
