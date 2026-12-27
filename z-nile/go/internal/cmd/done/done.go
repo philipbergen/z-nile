@@ -1476,6 +1476,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			if obsPRSection != "" {
 				deliveryutil.UpdateObsolescencePR(ctx, e, topLayer.Name, obsPRSection)
 			}
+			deliveryutil.CloseDoneDraftPRs(ctx, e, obsTracker, raft.ID, bindIDs, early)
 		}
 	}
 	zeroDigest := ""

@@ -203,6 +203,7 @@ z-nile/go/internal/cmd/deliveryutil/obsolescence.go
 z-nile/go/internal/cmd/deliveryutil/origin.go
 z-nile/go/internal/cmd/deliveryutil/prbody.go
 z-nile/go/internal/cmd/deliveryutil/prbody_test.go
+z-nile/go/internal/cmd/deliveryutil/prclose.go
 z-nile/go/internal/cmd/deliveryutil/promoted.go
 z-nile/go/internal/cmd/deliveryutil/publishguards.go
 z-nile/go/internal/cmd/deliveryutil/readycheck.go
