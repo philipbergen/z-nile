@@ -1,6 +1,6 @@
 # Trace: R0559
 
-Commit: ac5adeef81c2b58448e1220588ff753a301f2851
+Commit: 595c92ff942b62796375deeb3488be9398ff754c
 
 ## Claims
 
@@ -37,6 +37,7 @@ Commit: ac5adeef81c2b58448e1220588ff753a301f2851
 | z-nile/go/internal/stageproof/stageproof_test.go |  |
 | z-nile/go/internal/stageproof/status.go |  |
 | z-nile/go/internal/trackerindex/index.go |  |
+| z-nile/go/internal/trackerindex/staged_test.go |  |
 | z-nile/go/internal/trackerindex/types.go |  |
 | z-nile/go/internal/trackerindex/webviews.go |  |
 | z-nile/go/internal/web/actions.go |  |
