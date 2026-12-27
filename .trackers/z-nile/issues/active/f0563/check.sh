@@ -22,7 +22,7 @@ run_ac1() {
 }
 
 run_ac2() {
-  pin "5197fa9983c632d7aa54292826b7fac9774061936d6052b613c0ea5907d493c2" "$A/ideas_maturation_routes_test.go" &&
+  pin "82d7d66a1716bf4dd79a8c468e62122e26777546d0f908ffec9b14d67d726dd2" "$A/ideas_maturation_routes_test.go" &&
     (cd go && pickman_signal_jail -- go test -v -count=1 "$A/ideas_maturation_routes_test.go")
 }
 
