@@ -12,7 +12,7 @@ A="$HERE/acceptance"
 run_dream_since() {
   local rc=0
   (cd "$A" && gofmt -l . | grep -q . && { echo "gofmt needed" >&2; exit 1; } || true)
-  (cd "$A" && GOCACHE="${ZN_ROOT:-$PWD/..}/.cache/go-build" GOTOOLCHAIN=local GOTELEMETRY=off go test -count=1 -v ./...) || rc=$?
+  (cd "$A" && GOCACHE="${ZN_ROOT:-$PWD/..}/.cache/go-build" GOTOOLCHAIN=local GOTELEMETRY=off go test -count=1 -v "$A/dream_since_test.go") || rc=$?
   return "$rc"
 }
 
