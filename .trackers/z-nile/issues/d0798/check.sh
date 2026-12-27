@@ -7,8 +7,11 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/d0798"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+run_ac1() {
+  test -z "$(gofmt -l "$A")" || return 1
+  ZN_TEST_BIN="$(cd "$PWD/.." && pwd)/zn" pickman_signal_jail -- go test -v -count=1 "$A/d0798_test.go"
+}
+
+check "AC1: explicit --model flag takes precedence over measured session model in zn spend" run_ac1
 
 finish
