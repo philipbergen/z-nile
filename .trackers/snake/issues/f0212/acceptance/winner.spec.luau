@@ -26,6 +26,19 @@ local function line(x: number, y: number, heading: Maps.Heading, n: number): { M
 	return out
 end
 
+local function advance(a: Arena.Arena, total: number, d: Maps.Draw): { Arena.Event }
+	local out: { Arena.Event } = {}
+	local left = total
+	while left > 1e-9 do
+		local slice = math.min(left, Arena.MAX_DT)
+		left -= slice
+		for _, e in Arena.step(a, slice, d) do
+			table.insert(out, e)
+		end
+	end
+	return out
+end
+
 return t.spec("f0212 winner and top 3", function(it)
 	it("awards 250 x k total bonus to the winner and sets the banner naming the winner", function()
 		local d = drawOf(201)
@@ -44,7 +57,7 @@ return t.spec("f0212 winner and top 3", function(it)
 		s2.heading = "E"
 		table.insert(w.apples, { x = 11, y = 10 })
 
-		Arena.step(a, 0.25, d)
+		advance(a, 0.25, d)
 		t.expect(w.phase).toBe("clear")
 		-- 50 initial + 10 apple + 250 win bonus = 310 (not 160 and not 410)
 		t.expect(s1.score).toBe(50 + World.TUNING.applePoints * 1 + Arena.WIN_BONUS * 1)
@@ -56,7 +69,7 @@ return t.spec("f0212 winner and top 3", function(it)
 		t.expect(hud.winnerBanner).toBe("Alice WINS MAP 1!")
 
 		-- Banner clears when the next map starts
-		Arena.step(a, World.TUNING.clearSeconds + 0.05, d)
+		advance(a, World.TUNING.clearSeconds + 0.05, d)
 		t.expect(w.map).toBe(2)
 		t.expect(a.winner).toBe(nil)
 		t.expect(Arena.hud(a).winnerBanner).toBe("")
@@ -80,7 +93,7 @@ return t.spec("f0212 winner and top 3", function(it)
 		table.insert(w.apples, { x = 11, y = 8 })
 		table.insert(w.apples, { x = 11, y = 18 })
 
-		Arena.step(a, 0.25, d)
+		advance(a, 0.25, d)
 		t.expect((a.winner :: Arena.Winner).name).toBe("Second")
 		-- Second gets 250 win bonus; First keeps World's 100 clear bonus
 		t.expect(s2.score).toBe(200 + 10 + 250)
@@ -128,7 +141,7 @@ return t.spec("f0212 winner and top 3", function(it)
 		s1.heading = "E"
 		table.insert(w.apples, { x = 11, y = 10 })
 
-		Arena.step(a, 0.25, d)
+		advance(a, 0.25, d)
 		t.expect(Arena.hud(a).winnerBanner).toBe("Champ WINS MAP 1!")
 		Arena.leave(a, "u1")
 		t.expect(Arena.hud(a).winnerBanner).toBe("Champ WINS MAP 1!")

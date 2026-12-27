@@ -36,6 +36,19 @@ local function countEvents(events: { Arena.Event }, kind: string): number
 	return n
 end
 
+local function advance(a: Arena.Arena, total: number, d: Maps.Draw): { Arena.Event }
+	local out: { Arena.Event } = {}
+	local left = total
+	while left > 1e-9 do
+		local slice = math.min(left, Arena.MAX_DT)
+		left -= slice
+		for _, e in Arena.step(a, slice, d) do
+			table.insert(out, e)
+		end
+	end
+	return out
+end
+
 return t.spec("f0212 arena lifecycle", function(it)
 	it("enforces Arena.CAP = 24 and rejects duplicates or overflow", function()
 		local d = drawOf(101)
@@ -78,8 +91,8 @@ return t.spec("f0212 arena lifecycle", function(it)
 		local initialSide = w.layout.side
 		t.expect(initialSide).toBe(Maps.side(2))
 
-		-- Advance past Ready
-		Arena.step(a, 2.0, d)
+		-- Advance past Ready (sliced to respect Arena.MAX_DT)
+		advance(a, 2.0, d)
 		-- Compute expected safest tile before joining Bob's rival Charlie
 		local expected = World.safest(w, 3)
 		t.expect(expected ~= nil).toBe(true)
@@ -143,14 +156,14 @@ return t.spec("f0212 arena lifecycle", function(it)
 			s1.body = line(10, 10, "E", Maps.goal(1) - 1)
 			s1.heading = "E"
 			table.insert(w.apples, { x = 11, y = 10 })
-			local evClear = Arena.step(a, 0.25, d)
+			local evClear = advance(a, 0.25, d)
 			t.expect(countEvents(evClear, "cleared")).toBe(1)
 			t.expect(w.phase).toBe("clear")
 			-- Joining during MAP CLEAR queues into pendingJoins (3 active total for map 2)
 			t.expect(Arena.join(a, "u7", "Latecomer", d)).toBe(true)
 			t.expect(Arena.count(a)).toBe(3)
-			-- Advance past MAP CLEAR
-			Arena.step(a, World.TUNING.clearSeconds + 0.05, d)
+			-- Advance past MAP CLEAR (sliced to respect Arena.MAX_DT)
+			advance(a, World.TUNING.clearSeconds + 0.05, d)
 			t.expect(w.map).toBe(2)
 			t.expect(#w.snakes).toBe(3)
 			t.expect(w.layout.side).toBe(Maps.side(3))

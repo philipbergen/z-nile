@@ -13,7 +13,7 @@ check "AC2: winner gets 250 x k total bonus with deterministic tie-break, winner
   lune run tests/run -- "$A/winner.spec.luau"
 check "AC3: per-player intent validation/rate limiting (unthrottled boost release), dt clamping, and compact snapshots within E6 budget" \
   lune run tests/run -- "$A/replication.spec.luau"
-check "AC4: server ArenaSession integrates with f0550 Host/Wallet/Remotes and client ArenaHud renders winner banner and top-3 panel" \
+check "AC4: Option 1 shared-place ArenaSession integrates with Host/Wallet/Snake.Remotes, server/init routes arena, and ArenaHud renders banner/top-3" \
   lune run tests/run -- "$A/adapters.spec.luau"
 
 finish
