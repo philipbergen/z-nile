@@ -6,6 +6,7 @@ var nativeGoCommands = []string{
 	"app",
 	"approve",
 	"audit",
+	"backtest",
 	"board",
 	"budget",
 	"busy",

@@ -91,8 +91,19 @@ func runGit(t *testing.T, dir string, args ...string) string {
 func cleanEnv() []string {
 	var out []string
 	for _, kv := range os.Environ() {
-		k, _, _ := strings.Cut(kv, "=")
+		k, v, _ := strings.Cut(kv, "=")
 		if strings.HasPrefix(k, "GIT_") || strings.HasPrefix(k, "ZN_") {
+			continue
+		}
+		if k == "PATH" {
+			var parts []string
+			for _, seg := range filepath.SplitList(v) {
+				clean := filepath.ToSlash(filepath.Clean(seg))
+				if seg != "" && clean != "z-nile/bin" && !strings.HasSuffix(clean, "/z-nile/bin") {
+					parts = append(parts, seg)
+				}
+			}
+			out = append(out, "PATH="+strings.Join(parts, string(os.PathListSeparator)))
 			continue
 		}
 		out = append(out, kv)
