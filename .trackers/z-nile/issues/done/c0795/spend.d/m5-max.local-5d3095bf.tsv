@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 02:31	5 specs	0	0	test			16.844	2.973		16.844	tokens,ai
+2026-12-27 02:32	c0795: fix 5 drifted luau specs	6	6	build							tokens,wall,cpu,ai
+2026-12-27 02:31	5 specs	0	0	test			28.766	6.028		28.766	tokens,ai
+2026-12-27 02:33	5 specs	0	0	test			35.303	5.503		35.303	tokens,ai
+2026-12-27 02:34	static	0	0	test			6.484	31.209		6.484	tokens,ai
+2026-12-27 02:34	1 spec	0	0	test			3.979	3.009		3.979	tokens,ai
+2026-12-27 02:34	5 specs	0	0	test			16.845	3.060		16.845	tokens,ai
+2026-12-27 02:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 02:37	affected	0	0	test			31.112	24.134		31.112	tokens,ai
+2026-12-27 02:37	5 specs	0	0	test			25.424	4.670		25.424	tokens,ai
+2026-12-27 02:38	R0531: final-review-001	0	0	code-review		gemini-4-neon-low					tokens,wall,cpu,ai
+2026-12-27 02:41	R0531: bind c0795	0	0	deliver	30191949	gemini-4-neon-xhigh					wall,cpu,ai

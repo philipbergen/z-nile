@@ -262,7 +262,7 @@ local LUAU_STEPS: { Out } = {
 	{
 		code = 0,
 		stderr = "",
-		stdout = "c0006 raised to risky: risk: risky, design: draft, no raft; z-design takes it from the start (a risky ticket needs a design review)\nc0005 is prepared with no raft: zn ready c0005 readies it alone\nR0002/1/c0005 and its pull request, if any are left as they are: close or keep them yourself\nstopped R0002 (c0005, c0006)\n",
+		stdout = "c0006 raised to risky: risk: risky, design: draft, no raft; z-design takes it from the start (a risky ticket needs a design review)\nc0005 is prepared with no raft: zn ready c0005 readies it alone\nstop 1 of R0002 is an escape: its lesson goes in R0002's harvest.md before it is readied again (- escape stop 1 (erred <skill>): ...)\nR0002/1/c0005 and its pull request, if any are left as they are: close or keep them yourself\nstopped R0002 (c0005, c0006)\n",
 	},
 	{
 		code = 0,

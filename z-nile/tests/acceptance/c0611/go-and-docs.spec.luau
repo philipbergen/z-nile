@@ -336,9 +336,9 @@ return t.spec("c0611 AC4 Go quality gates, restated docs and the narrowed promot
 				)
 				t.assert(r.ok, `{case.name} failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
 			end
-			-- the cutover count names all current Go commands (99 in gostatus_test.go)
+			-- the cutover count names all current Go commands (101 in gostatus_test.go)
 			local gs = read("z-nile/go/internal/cmd/gostatus/gostatus_test.go")
-			t.expect(has(gs, "n != 99")).toBe(true)
+			t.expect(has(gs, "n != 101")).toBe(true)
 		end
 	)
 

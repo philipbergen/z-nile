@@ -154,7 +154,7 @@ return t.spec("c0266 the docs let z-nile's root hold every type", function(it)
 		)
 		at(
 			read("z-nile/skills/zz-stats/SKILL.md"),
-			"Chores are excluded, and that includes every fix of a wrong spec, even one that is a bug. Every root's features and defects count, z-nile's included (c0266). The target is **under 20%** on all three.",
+			"Chores are excluded, and that includes every fix of a wrong spec, even one that is a bug. Every root's features and defects count, z-nile's included (c0266). The 20% target is history (`z-nile/README.md, Goals`): the target is no escape after a merge.",
 			"zz-stats"
 		)
 		at(
