@@ -9,6 +9,7 @@ import (
 	"znile/internal/frontmatter"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/watchmap"
 )
 
 // BindMsg holds the parsed fields of a ./zn done Rxxxx: bind commit message.
@@ -197,9 +198,13 @@ func promotedPrefix(home, id string) string {
 }
 
 // JudgeBindDelta verifies that entries between mechanical merge tree M and bind commit sha match only valid bind promotions and moves.
-func JudgeBindDelta(entries []Entry, baseTree, resultTree Tree, readBlob func(string) (string, bool), msg BindMsg, raftRoot string, memberRoots, memberHomes map[string]string) string {
+func JudgeBindDelta(entries []Entry, baseTree, resultTree Tree, readBlob func(string) (string, bool), msg BindMsg, raftRoot, raftHome string, memberRoots, memberHomes map[string]string) string {
+	if raftHome == "" {
+		return fmt.Sprintf("missing home for raft %s", msg.RaftID)
+	}
 	raftActivePrefix := raftRoot + "/rafts/active/" + msg.RaftID + "/"
 	raftDonePrefix := raftRoot + "/rafts/done/" + msg.RaftID + "/"
+	raftPromPfx := promotedPrefix(raftHome, msg.RaftID)
 	doneDirs := map[string]string{msg.RaftID: raftRoot + "/rafts/done/" + msg.RaftID}
 	for _, id := range msg.IssueIDs {
 		mr, okR := memberRoots[id]
@@ -230,7 +235,20 @@ func JudgeBindDelta(entries []Entry, baseTree, resultTree Tree, readBlob func(st
 			return fmt.Sprintf("missing done member doc %s", docPath)
 		}
 	}
+	raftHasSpecLuau := false
 	for path, blob := range baseTree {
+		if rel, ok := strings.CutPrefix(path, raftActivePrefix+"acceptance/"); ok {
+			if !strings.Contains(rel, "/") && strings.HasSuffix(rel, ".spec.luau") {
+				raftHasSpecLuau = true
+			}
+			dest := raftPromPfx + rel
+			if resultTree[dest] != blob {
+				return fmt.Sprintf("acceptance spec %s not promoted identically to %s", path, dest)
+			}
+			if _, still := resultTree[path]; still {
+				return fmt.Sprintf("acceptance spec %s was not removed from active/", path)
+			}
+		}
 		for _, id := range msg.IssueIDs {
 			accPrefix := memberRoots[id] + "/issues/active/" + id + "/acceptance/"
 			if rel, ok := strings.CutPrefix(path, accPrefix); ok {
@@ -291,13 +309,20 @@ func JudgeBindDelta(entries []Entry, baseTree, resultTree Tree, readBlob func(st
 			if e.Status != "D" {
 				return fmt.Sprintf("%s: active raft file must be deleted", e.Path)
 			}
-			if _, okDone := resultTree[raftDonePrefix+rel]; !okDone {
+			if accRel, isAcc := strings.CutPrefix(rel, "acceptance/"); isAcc {
+				if resultTree[raftPromPfx+accRel] != e.OldBlob {
+					return fmt.Sprintf("%s: acceptance spec not promoted identically", e.Path)
+				}
+			} else if _, okDone := resultTree[raftDonePrefix+rel]; !okDone {
 				return fmt.Sprintf("%s: missing moved raft file in done/", e.Path)
 			}
 			handled = true
 		} else if rel, ok := strings.CutPrefix(e.Path, raftDonePrefix); ok {
 			if e.Status != "A" {
 				return fmt.Sprintf("%s: done raft file must be newly added", e.Path)
+			}
+			if strings.HasPrefix(rel, "acceptance/") {
+				return fmt.Sprintf("%s: acceptance specs must be promoted, not moved to done/", e.Path)
 			}
 			oldBlob, hasOld := baseTree[raftActivePrefix+rel]
 			switch {
@@ -325,6 +350,41 @@ func JudgeBindDelta(entries []Entry, baseTree, resultTree Tree, readBlob func(st
 			default:
 				if !hasOld || e.NewBlob != oldBlob {
 					return fmt.Sprintf("%s: unexpected or modified raft file", e.Path)
+				}
+			}
+			handled = true
+		} else if accRel, ok := strings.CutPrefix(e.Path, raftPromPfx); ok {
+			if e.Status != "A" {
+				return fmt.Sprintf("%s: promoted acceptance spec must be newly added", e.Path)
+			}
+			srcPath := raftActivePrefix + "acceptance/" + accRel
+			_, hasSrcWatch := baseTree[raftActivePrefix+"acceptance/watch.txt"]
+			if accRel == "watch.txt" && !hasSrcWatch {
+				if !raftHasSpecLuau {
+					return fmt.Sprintf("%s: synthesized watch.txt requires promoted *.spec.luau", e.Path)
+				}
+				text, okN := readBlob(e.NewBlob)
+				if !okN {
+					return fmt.Sprintf("%s: unreadable synthesized watch.txt", e.Path)
+				}
+				paths, why := watchmap.Parse(text)
+				if why != "" {
+					return fmt.Sprintf("%s: invalid synthesized watch.txt: %s", e.Path, why)
+				}
+				if len(paths) == 0 {
+					return fmt.Sprintf("%s: empty synthesized watch.txt", e.Path)
+				}
+				for _, p := range paths {
+					if _, exists := resultTree[p]; !exists {
+						return fmt.Sprintf("%s: synthesized watch.txt names missing path %s", e.Path, p)
+					}
+				}
+			} else {
+				if srcBlob, hasSrc := baseTree[srcPath]; !hasSrc || srcBlob != e.NewBlob {
+					return fmt.Sprintf("%s: promoted blob does not match %s", e.Path, srcPath)
+				}
+				if _, still := resultTree[srcPath]; still {
+					return fmt.Sprintf("%s: %s still present in active/", e.Path, srcPath)
 				}
 			}
 			handled = true
@@ -495,7 +555,8 @@ func VetBindCommit(git Git, sha string, regAtParent func(ref string) (projects.R
 	for _, proj := range reg.Projects {
 		rootToHome[proj.Root] = proj.Home
 	}
-	if _, ok := rootToHome[raftRoot]; !ok {
+	raftHome, ok := rootToHome[raftRoot]
+	if !ok {
 		return false, fmt.Sprintf("raft root %s is not registered in P1", raftRoot)
 	}
 
@@ -690,7 +751,7 @@ func VetBindCommit(git Git, sha string, regAtParent func(ref string) (projects.R
 	if revVerdict := highestReviewVerdict(resultTree, doneRaftPrefix, readBlob); revVerdict == "" || revVerdict != msg.Verdict {
 		return false, fmt.Sprintf("highest final-review verdict does not match %s", msg.Verdict)
 	}
-	if why := JudgeBindDelta(entries, baseTree, resultTree, readBlob, msg, raftRoot, memberRoots, memberHomes); why != "" {
+	if why := JudgeBindDelta(entries, baseTree, resultTree, readBlob, msg, raftRoot, raftHome, memberRoots, memberHomes); why != "" {
 		return false, why
 	}
 	return true, ""

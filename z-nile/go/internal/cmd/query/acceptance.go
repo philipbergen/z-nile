@@ -147,6 +147,44 @@ func isRegularGitMode(mode string) bool {
 
 // AcceptanceDiff returns all sequestered changes between baseRef and tipRef across roots, catching case variants and mode swaps.
 func AcceptanceDiff(ctx context.Context, repoRoot string, env []string, roots []string, baseRef, tipRef string) ([]trackerfmt.AcceptanceChange, error) {
+	return acceptanceDiff(ctx, repoRoot, env, roots, nil, baseRef, tipRef)
+}
+
+// AcceptanceDiffWithRegistry behaves like AcceptanceDiff, and additionally suppresses pure R100 promotions of a done item's
+// acceptance/ file to reg.PromotedDir(root, id)/<rel> when blob SHA and regular file mode match exactly.
+func AcceptanceDiffWithRegistry(ctx context.Context, repoRoot string, env []string, reg projects.Registry, baseRef, tipRef string) ([]trackerfmt.AcceptanceChange, error) {
+	return acceptanceDiff(ctx, repoRoot, env, reg.Roots(), &reg, baseRef, tipRef)
+}
+
+func doneAcceptanceDest(path string, roots []string, reg *projects.Registry) (string, bool) {
+	if reg == nil {
+		return "", false
+	}
+	root, rest, ok := projects.RootOf(path, roots)
+	if !ok {
+		return "", false
+	}
+	item, ok := trackerstate.ItemOf(path, roots)
+	if !ok {
+		return "", false
+	}
+	var prefix string
+	switch {
+	case strings.HasPrefix(rest, "issues/done/"+item.ID+"/acceptance/"):
+		prefix = "issues/done/" + item.ID + "/acceptance/"
+	case strings.HasPrefix(rest, "rafts/done/"+item.ID+"/acceptance/"):
+		prefix = "rafts/done/" + item.ID + "/acceptance/"
+	default:
+		return "", false
+	}
+	accRel := strings.TrimPrefix(rest, prefix)
+	if accRel == "" {
+		return "", false
+	}
+	return reg.PromotedDir(root, item.ID) + "/" + accRel, true
+}
+
+func acceptanceDiff(ctx context.Context, repoRoot string, env []string, roots []string, reg *projects.Registry, baseRef, tipRef string) ([]trackerfmt.AcceptanceChange, error) {
 	if len(roots) == 0 || baseRef == "" || tipRef == "" || baseRef == tipRef {
 		return nil, nil
 	}
@@ -165,6 +203,7 @@ func AcceptanceDiff(ctx context.Context, repoRoot string, env []string, roots []
 		relPath string
 	}
 	var rawChanges []trackerfmt.AcceptanceChange
+	var rawPaths []string
 	dByKey := make(map[pairKey]trackerfmt.AcceptanceChange)
 	aByKey := make(map[pairKey]trackerfmt.AcceptanceChange)
 	for _, e := range entries {
@@ -191,6 +230,7 @@ func AcceptanceDiff(ctx context.Context, repoRoot string, env []string, roots []
 			aByKey[k] = ch
 		}
 		rawChanges = append(rawChanges, ch)
+		rawPaths = append(rawPaths, e.Path)
 	}
 	paired := make(map[pairKey]bool)
 	emittedPair := make(map[pairKey]bool)
@@ -203,8 +243,55 @@ func AcceptanceDiff(ctx context.Context, repoRoot string, env []string, roots []
 			}
 		}
 	}
+	doneDests := make(map[int]string)
+	destSeen := make(map[string]bool)
+	var candidateDests []string
+	if reg != nil {
+		for idx, ch := range rawChanges {
+			k := pairKey{issueID: ch.IssueID, relPath: ch.RelPath}
+			if paired[k] || ch.Status != "D" || !isRegularGitMode(ch.OldMode) {
+				continue
+			}
+			if dest, ok := doneAcceptanceDest(rawPaths[idx], roots, reg); ok {
+				doneDests[idx] = dest
+				if !destSeen[dest] {
+					destSeen[dest] = true
+					candidateDests = append(candidateDests, dest)
+				}
+			}
+		}
+	}
+	suppressedDonePromo := make(map[int]bool)
+	if len(candidateDests) > 0 {
+		sort.Strings(candidateDests)
+		pArgs := []string{"-c", "core.quotePath=false", "diff-tree", "-r", "--raw", "--no-renames", baseRef, tipRef, "--"}
+		pArgs = append(pArgs, candidateDests...)
+		pOut, pErrOut, pCode, pErr := cli.GitRun(ctx, repoRoot, env, pArgs...)
+		if pErr != nil || pCode != 0 {
+			return nil, fmt.Errorf("git diff-tree promoted %s %s: code=%d %s", baseRef, tipRef, pCode, strings.TrimSpace(pErrOut))
+		}
+		pEntries, perr := trackerstate.ParseRaw(pOut)
+		if perr != nil {
+			return nil, perr
+		}
+		promotedAdds := make(map[string]trackerstate.Entry, len(pEntries))
+		for _, pe := range pEntries {
+			if pe.Status == "A" {
+				promotedAdds[pe.Path] = pe
+			}
+		}
+		for idx, dest := range doneDests {
+			d := rawChanges[idx]
+			if pe, ok := promotedAdds[dest]; ok && pe.NewBlob == d.OldBlob && pe.NewMode == d.OldMode && isRegularGitMode(pe.NewMode) {
+				suppressedDonePromo[idx] = true
+			}
+		}
+	}
 	var result []trackerfmt.AcceptanceChange
-	for _, ch := range rawChanges {
+	for idx, ch := range rawChanges {
+		if suppressedDonePromo[idx] {
+			continue
+		}
 		k := pairKey{issueID: ch.IssueID, relPath: ch.RelPath}
 		if paired[k] {
 			if emittedPair[k] {
@@ -397,7 +484,7 @@ func CheckRaftAcceptance(ctx context.Context, repoRoot string, env []string, tra
 	var changes []trackerfmt.AcceptanceChange
 	if baseRef != "" {
 		var err error
-		changes, err = AcceptanceDiff(ctx, repoRoot, env, tracker.Registry.Roots(), baseRef, tipRef)
+		changes, err = AcceptanceDiffWithRegistry(ctx, repoRoot, env, tracker.Registry, baseRef, tipRef)
 		if err != nil {
 			return trackerfmt.AcceptanceGateResult{}, "", err
 		}
@@ -591,7 +678,7 @@ func CollectAcceptanceSummary(ctx context.Context, repoRoot string, env []string
 	var allChanges []trackerfmt.AcceptanceChange
 	if baseRef != "" {
 		var err error
-		allChanges, err = AcceptanceDiff(ctx, repoRoot, env, tracker.Registry.Roots(), baseRef, effTip)
+		allChanges, err = AcceptanceDiffWithRegistry(ctx, repoRoot, env, tracker.Registry, baseRef, effTip)
 		if err != nil {
 			return trackerfmt.AcceptanceGateResult{}, "", err
 		}

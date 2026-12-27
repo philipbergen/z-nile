@@ -1,0 +1,35 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 18:57	d0775: promote raft acceptance and R0371	1930	88	build							tokens,wall,cpu,ai
+2026-12-26 19:05	static	0	0	test			179.699	36.095		179.699	tokens,ai
+2026-12-26 19:06	static	0	0	test			6.247	13.154		6.247	tokens,ai
+2026-12-26 19:12	static	0	0	test			249.857	16.946		249.857	tokens,ai
+2026-12-26 19:20	static	0	0	test			311.616	17.475		311.616	tokens,ai
+2026-12-26 19:27	static	0	0	test			395.476	17.198		395.476	tokens,ai
+2026-12-26 19:55	static	0	0	test			207.559	10.503		207.559	tokens,ai
+2026-12-26 19:56	1 spec	0	0	test			58.113	9.555		58.113	tokens,ai
+2026-12-26 19:56	1 spec	0	0	test			12.479	3.928		12.479	tokens,ai
+2026-12-26 19:56	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 20:06	affected	0	0	test			292.104	12.207		292.104	tokens,ai
+2026-12-26 20:07	review-001	0	0	code-review	558132	gemini-4-neon-high	569.360	65.354	569.360		
+2026-12-26 20:08	d0775: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 20:16	d0775: fix review-001 F1 and F2	364	3	code-review							tokens,wall,cpu,ai
+2026-12-26 20:25	static	0	0	test			293.944	18.605		293.944	tokens,ai
+2026-12-26 20:26	d0775: update explainer and harvest review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 20:32	static	0	0	test			132.550	14.798		132.550	tokens,ai
+2026-12-26 20:32	1 spec	0	0	test			4.055	2.926		4.055	tokens,ai
+2026-12-26 20:32	1 spec	0	0	test			8.285	2.542		8.285	tokens,ai
+2026-12-26 20:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 20:33	d0775: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 20:44	affected	0	0	test			296.333	33.685		296.333	tokens,ai
+2026-12-26 20:49	affected	0	0	test			267.092	17.670		267.092	tokens,ai
+2026-12-26 20:50	R0512: final Verification log and Addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 20:50	R0512: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 20:55	affected	0	0	test			10.735	11.970		10.735	tokens,ai
+2026-12-26 20:56	affected	0	0	test			5.478	12.075		5.478	tokens,ai
+2026-12-26 20:56	affected	0	0	test			5.186	11.867		5.186	tokens,ai
+2026-12-26 20:56	affected	0	0	test			4.998	11.609		4.998	tokens,ai
+2026-12-26 20:58	R0512: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 21:01	affected	0	0	test			131.621	22.144		131.621	tokens,ai
+2026-12-26 21:03	affected	0	0	test			125.952	12.717		125.952	tokens,ai
+2026-12-26 23:25	2 runs	0	0	other			8393.481	1081.996			tokens,ai
+2026-12-27 00:07	R0512: bind d0775	777	91	deliver	28730723	gemini-4-neon-xhigh					wall,cpu,ai

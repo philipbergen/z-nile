@@ -302,33 +302,55 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 		rel, name, text string
 		verdict         int
 	}
+	type promotedTarget struct {
+		doneDir        string
+		activeDir      string
+		promotedDir    string
+		requireResults bool
+	}
 	type promotedDir struct {
-		member proofcache.DoneMemberInfo
+		target promotedTarget
 		files  []promotedFile
 		specs  []string
 		watch  bool
 	}
-	dirs := []promotedDir{}
+	promotedTargets := make([]promotedTarget, 0, len(input.Members)+1)
+	if input.Raft.PromotedDir != "" {
+		promotedTargets = append(promotedTargets, promotedTarget{
+			doneDir:        input.Raft.DoneDir,
+			activeDir:      input.Raft.ActiveDir,
+			promotedDir:    input.Raft.PromotedDir,
+			requireResults: false,
+		})
+	}
 	for _, m := range input.Members {
-		if m.PromotedDir == "" {
-			continue
+		if m.PromotedDir != "" {
+			promotedTargets = append(promotedTargets, promotedTarget{
+				doneDir:        m.DoneDir,
+				activeDir:      m.ActiveDir,
+				promotedDir:    m.PromotedDir,
+				requireResults: true,
+			})
 		}
-		st, err := os.Lstat(abs(m.PromotedDir))
+	}
+	dirs := []promotedDir{}
+	for _, pt := range promotedTargets {
+		st, err := os.Lstat(abs(pt.promotedDir))
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			add(m.PromotedDir + ": unreadable promoted directory: " + err.Error())
+			add(pt.promotedDir + ": unreadable promoted directory: " + err.Error())
 			continue
 		}
 		if st.Mode()&fs.ModeSymlink != 0 || !st.IsDir() {
-			add(m.PromotedDir + ": non-directory or symlinked promoted directory")
+			add(pt.promotedDir + ": non-directory or symlinked promoted directory")
 			continue
 		}
-		pd := promotedDir{member: m}
-		entries, err := os.ReadDir(abs(m.PromotedDir))
+		pd := promotedDir{target: pt}
+		entries, err := os.ReadDir(abs(pt.promotedDir))
 		if err != nil {
-			add(m.PromotedDir + ": unreadable promoted directory: " + err.Error())
+			add(pt.promotedDir + ": unreadable promoted directory: " + err.Error())
 			continue
 		}
 		names := make([]string, 0, len(entries))
@@ -337,7 +359,7 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 		}
 		sort.Strings(names)
 		for _, name := range names {
-			rel := m.PromotedDir + "/" + name
+			rel := pt.promotedDir + "/" + name
 			if name == "watch.txt" {
 				pd.watch = true
 				state, text := readRegular(abs(rel), 256<<10)
@@ -445,12 +467,12 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 			continue
 		}
 		if !pd.watch {
-			add(pd.member.PromotedDir + "/watch.txt: missing watch.txt for promoted specs")
+			add(pd.target.promotedDir + "/watch.txt: missing watch.txt for promoted specs")
 		}
-		if !input.CheckResults {
+		if !input.CheckResults || !pd.target.requireResults {
 			continue
 		}
-		resRel := pd.member.DoneDir + "/results.txt"
+		resRel := pd.target.doneDir + "/results.txt"
 		state, text := readRegular(abs(resRel), 2<<20)
 		if state != readOK {
 			add(resRel + ": missing or non-regular results.txt")
@@ -462,9 +484,9 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 			continue
 		}
 		for _, name := range pd.specs {
-			cases := results[pd.member.ActiveDir+"/acceptance/"+name]
+			cases := results[pd.target.activeDir+"/acceptance/"+name]
 			if cases == nil {
-				cases = results[pd.member.PromotedDir+"/"+name]
+				cases = results[pd.target.promotedDir+"/"+name]
 			}
 			if len(cases) == 0 {
 				add(resRel + ": missing green results.txt entry for " + name)

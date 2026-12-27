@@ -132,29 +132,34 @@ func TestJudgeBindDelta(t *testing.T) {
 		{OldMode: noMode, NewMode: "100644", OldBlob: "0", NewBlob: "provnew", Status: "A", Path: ".trackers/pickman/issues/done/c0020/provenance.md"},
 		{OldMode: noMode, NewMode: "100644", OldBlob: "0", NewBlob: "accblob", Status: "A", Path: "pickman/tests/acceptance/c0020/a.spec.luau"},
 	}
-	if why := JudgeBindDelta(entries, baseTree, resultTree, readBlob, msg, ".trackers/pickman", memberRoots, memberHomes); why != "" {
+	if why := JudgeBindDelta(entries, baseTree, resultTree, readBlob, msg, ".trackers/pickman", "pickman", memberRoots, memberHomes); why != "" {
 		t.Fatalf("valid bind delta rejected: %s", why)
+	}
+
+	// Empty raftHome must fail closed.
+	if why := JudgeBindDelta(entries, baseTree, resultTree, readBlob, msg, ".trackers/pickman", "", memberRoots, memberHomes); why == "" || !strings.Contains(why, "missing home for raft") {
+		t.Fatalf("empty raftHome: want missing home error, got %q", why)
 	}
 
 	// Extra smuggled source file must fail closed.
 	smuggled := append(append([]Entry(nil), entries...), Entry{
 		OldMode: noMode, NewMode: "100644", OldBlob: "0", NewBlob: "accblob", Status: "A", Path: "pickman/src/evil.luau",
 	})
-	if why := JudgeBindDelta(smuggled, baseTree, resultTree, readBlob, msg, ".trackers/pickman", memberRoots, memberHomes); why == "" {
+	if why := JudgeBindDelta(smuggled, baseTree, resultTree, readBlob, msg, ".trackers/pickman", "pickman", memberRoots, memberHomes); why == "" {
 		t.Fatal("smuggled source file was accepted")
 	}
 
 	// Tampered promoted acceptance spec blob must fail closed.
 	tampered := append([]Entry(nil), entries...)
 	tampered[len(tampered)-1].NewBlob = "badspend"
-	if why := JudgeBindDelta(tampered, baseTree, resultTree, readBlob, msg, ".trackers/pickman", memberRoots, memberHomes); why == "" {
+	if why := JudgeBindDelta(tampered, baseTree, resultTree, readBlob, msg, ".trackers/pickman", "pickman", memberRoots, memberHomes); why == "" {
 		t.Fatal("tampered promoted acceptance blob was accepted")
 	}
 
 	// Raft spend.md without "# Spend: R0010" header must fail closed.
 	badSpend := append([]Entry(nil), entries...)
 	badSpend[6].NewBlob = "badspend"
-	if why := JudgeBindDelta(badSpend, baseTree, resultTree, readBlob, msg, ".trackers/pickman", memberRoots, memberHomes); why == "" {
+	if why := JudgeBindDelta(badSpend, baseTree, resultTree, readBlob, msg, ".trackers/pickman", "pickman", memberRoots, memberHomes); why == "" {
 		t.Fatal("malformed raft spend.md header was accepted")
 	}
 }

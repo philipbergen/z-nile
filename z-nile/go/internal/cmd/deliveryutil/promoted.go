@@ -30,12 +30,19 @@ func PromotedDir(reg projects.Registry, item store.Item) string {
 	return reg.PromotedDir(item.Root, item.ID)
 }
 
-// PromotedItems returns item itself for an issue, or its member issues for a raft.
+// PromotedItems returns item itself for an issue, or its member issues followed by item itself for a raft.
 func PromotedItems(tracker *store.Tracker, item store.Item) ([]store.Item, error) {
 	if item.Kind == store.KindIssue {
 		return []store.Item{item}, nil
 	}
-	return tracker.Members(item.ID)
+	members, err := tracker.Members(item.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.Item, 0, len(members)+1)
+	out = append(out, members...)
+	out = append(out, item)
+	return out, nil
 }
 
 // PromotedChecks runs luau-lsp analyze, architecture.spec.luau, spec-isolation.spec.luau, and optional promoted specs for home.

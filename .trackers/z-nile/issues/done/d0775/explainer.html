@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="fb657a896d2867ed6e558bd546c94db904286ff9d292506b77b2a250a0a86f9c">
+<meta name="zn-contract" content="71b7856986b323d036f2d21a34f16d55f90674fc3c24e7bdf78370eae6af3f4b">
 <title>d0775: Done promotes raft acceptance</title>
 <style>
   :root {
@@ -79,7 +79,8 @@
     <li><code>z-nile/go/internal/trackerstate/bindvet.go</code> — <code>JudgeBindDelta</code> accepts <code>raftHome</code> (passed by <code>VetBindCommit</code>), requires identical promotion of raft <code>acceptance/</code> to <code>&lt;raftHome&gt;/tests/acceptance/&lt;R-id&gt;/</code>, forbids moving <code>acceptance/</code> into <code>rafts/done/</code>, allows a valid synthesized <code>watch.txt</code> only when promoting raft <code>*.spec.luau</code> with no existing <code>acceptance/watch.txt</code>, and rejects tampered, dropped, extra, or wrong-home files.</li>
     <li><code>z-nile/go/internal/proofcache/donevalidate.go</code> — adds <code>PromotedDir</code> to <code>DoneRaftInfo</code> and checks 1-to-1 blob parity for raft promotion in <code>VerifyStagedDoneTree</code> via a shared helper (allowing a synthesized regular <code>watch.txt</code> when <code>srcMap</code> has <code>*.spec.luau</code> and lacks <code>watch.txt</code>).</li>
     <li><code>z-nile/go/internal/cmd/deliveryutil/donetree.go</code> — validates <code>input.Raft.PromotedDir</code> with the same file/fence/strict/requires/collision/watch checks as members, without requiring <code>results.txt</code> on the raft.</li>
-    <li><code>z-nile/go/internal/trackerstate/bindvet_test.go</code>, <code>z-nile/go/internal/proofcache/tree_test.go</code>, and <code>z-nile/go/internal/cmd/deliveryutil/donetree_test.go</code> — unit coverage for the updated raft promotion and validation helpers.</li>
+    <li><code>z-nile/go/internal/trackerstate/bindvet_test.go</code>, <code>z-nile/go/internal/proofcache/tree_test.go</code>, <code>z-nile/go/internal/cmd/deliveryutil/donetree_test.go</code>, and <code>z-nile/go/internal/watchmap/capture_test.go</code> — unit coverage for the updated raft promotion, <code>CaptureFolder</code> isolation/fallback, and validation helpers (including synthesized-<code>watch.txt</code> negative guards).</li>
+    <li><code>z-nile/go/internal/cmd/query/acceptance.go</code> and <code>z-nile/go/internal/cmd/query/acceptance_test.go</code> — adds <code>AcceptanceDiffWithRegistry</code> so pure <code>R100</code> promotions of done-item <code>acceptance/</code> files to their registered promoted directory pass <code>CheckRaftAcceptance</code> and <code>CollectAcceptanceSummary</code> while all other mutations remain refused.</li>
     <li><code>.trackers/z-nile/rafts/done/R0371/acceptance/rc1-cluster-approval.spec.luau</code> → <code>z-nile/tests/acceptance/R0371/rc1-cluster-approval.spec.luau</code> — exact rename promoting <code>R0371</code>'s stranded acceptance spec.</li>
     <li><code>z-nile/tests/acceptance/R0371/watch.txt</code> — watch file for the promoted <code>R0371</code> spec so <code>zn watch-check</code> exits 0.</li>
   </ul>

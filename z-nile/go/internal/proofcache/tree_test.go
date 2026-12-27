@@ -97,29 +97,120 @@ func TestProofCacheVerifyStagedDoneTree(t *testing.T) {
 	}
 
 	stage(t)
-	if !VerifyStagedDoneTree(ctx, c.Work, c.Env, land, "z-nile", reg, nil, members) {
+	if !VerifyStagedDoneTree(ctx, c.Work, c.Env, land, "z-nile", reg, nil, DoneRaftInfo{}, members) {
 		t.Fatal("a 1-to-1 promotion and a move to done/ was refused")
 	}
 
 	stage(t)
 	c.Write(c.Work, map[string]string{promoted + "/x.spec.luau": "--!strict\nreturn 2\n"})
 	c.Git(c.Work, "add", "-A")
-	if VerifyStagedDoneTree(ctx, c.Work, c.Env, land, "z-nile", reg, nil, members) {
+	if VerifyStagedDoneTree(ctx, c.Work, c.Env, land, "z-nile", reg, nil, DoneRaftInfo{}, members) {
 		t.Error("a promoted spec whose blob changed was accepted")
 	}
 
 	stage(t)
 	c.Write(c.Work, map[string]string{"z-nile/lib/a.luau": "return 9\n"})
 	c.Git(c.Work, "add", "-A")
-	if VerifyStagedDoneTree(ctx, c.Work, c.Env, land, "z-nile", reg, nil, members) {
+	if VerifyStagedDoneTree(ctx, c.Work, c.Env, land, "z-nile", reg, nil, DoneRaftInfo{}, members) {
 		t.Error("a staged source change outside the tracker was accepted")
 	}
 
 	stage(t)
 	c.Write(c.Work, map[string]string{promoted + "/extra.spec.luau": "--!strict\nreturn 3\n"})
 	c.Git(c.Work, "add", "-A")
-	if VerifyStagedDoneTree(ctx, c.Work, c.Env, land, "z-nile", reg, nil, members) {
+	if VerifyStagedDoneTree(ctx, c.Work, c.Env, land, "z-nile", reg, nil, DoneRaftInfo{}, members) {
 		t.Error("a promoted folder with a file the ticket never had was accepted")
+	}
+
+	// Raft-level acceptance promotion with synthesized watch.txt when active lacks watch.txt.
+	raftActive := ".trackers/z-nile/rafts/active/R0001"
+	raftDone := ".trackers/z-nile/rafts/done/R0001"
+	raftPromoted := "z-nile/tests/acceptance/R0001"
+	rc := gittest.NewCheckouts(t, map[string]string{
+		"z-nile/projects.toml":                  fixtureRegistry,
+		"z-nile/lib/a.luau":                     "return 1\n",
+		raftActive + "/R0001.md":                "---\nid: R0001\n---\n",
+		raftActive + "/acceptance/rc.spec.luau": "--!strict\nreturn 1\n",
+	})
+	rLand := rc.Git(rc.Work, "rev-parse", "HEAD")
+	raftInfo := DoneRaftInfo{ID: "R0001", DoneDir: raftDone, ActiveDir: raftActive, PromotedDir: raftPromoted}
+	stageRaft := func(withWatch bool, extra map[string]string) {
+		t.Helper()
+		rc.Git(rc.Work, "reset", "-q", "--hard", rLand)
+		rc.Git(rc.Work, "clean", "-qfd")
+		if err := os.MkdirAll(filepath.Join(rc.Work, filepath.FromSlash(raftPromoted)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		rc.Git(rc.Work, "mv", raftActive+"/acceptance/rc.spec.luau", raftPromoted+"/rc.spec.luau")
+		if withWatch {
+			rc.Write(rc.Work, map[string]string{raftPromoted + "/watch.txt": "z-nile/lib/a.luau\n"})
+		}
+		if len(extra) > 0 {
+			rc.Write(rc.Work, extra)
+		}
+		if err := os.MkdirAll(filepath.Join(rc.Work, filepath.FromSlash(filepath.Dir(raftDone))), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		rc.Git(rc.Work, "mv", raftActive, raftDone)
+		rc.Git(rc.Work, "add", "-A")
+	}
+	stageRaft(true, nil)
+	if !VerifyStagedDoneTree(ctx, rc.Work, rc.Env, rLand, "z-nile", reg, nil, raftInfo, nil) {
+		t.Error("raft promotion with synthesized watch.txt was refused")
+	}
+	stageRaft(true, map[string]string{raftPromoted + "/extra.spec.luau": "--!strict\nreturn 2\n"})
+	if VerifyStagedDoneTree(ctx, rc.Work, rc.Env, rLand, "z-nile", reg, nil, raftInfo, nil) {
+		t.Error("raft promotion with extra unmatched file was accepted")
+	}
+	stageRaft(true, nil)
+	if VerifyStagedDoneTree(ctx, rc.Work, rc.Env, rLand, "z-nile", reg, nil, DoneRaftInfo{ID: "R0001", DoneDir: raftDone, ActiveDir: "", PromotedDir: raftPromoted}, nil) {
+		t.Error("raft promotion with empty ActiveDir and non-empty PromotedDir was accepted")
+	}
+
+	// Negative guard: tampering with a pre-existing raft acceptance/watch.txt must fail closed.
+	wrc := gittest.NewCheckouts(t, map[string]string{
+		"z-nile/projects.toml":                  fixtureRegistry,
+		"z-nile/lib/a.luau":                     "return 1\n",
+		raftActive + "/R0001.md":                "---\nid: R0001\n---\n",
+		raftActive + "/acceptance/rc.spec.luau": "--!strict\nreturn 1\n",
+		raftActive + "/acceptance/watch.txt":    "z-nile/lib/a.luau\n",
+	})
+	wLand := wrc.Git(wrc.Work, "rev-parse", "HEAD")
+	if err := os.MkdirAll(filepath.Join(wrc.Work, filepath.FromSlash(raftPromoted)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wrc.Git(wrc.Work, "mv", raftActive+"/acceptance/rc.spec.luau", raftPromoted+"/rc.spec.luau")
+	wrc.Git(wrc.Work, "mv", raftActive+"/acceptance/watch.txt", raftPromoted+"/watch.txt")
+	wrc.Write(wrc.Work, map[string]string{raftPromoted + "/watch.txt": "z-nile/lib/tampered.luau\n"})
+	if err := os.MkdirAll(filepath.Join(wrc.Work, filepath.FromSlash(filepath.Dir(raftDone))), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wrc.Git(wrc.Work, "mv", raftActive, raftDone)
+	wrc.Git(wrc.Work, "add", "-A")
+	if VerifyStagedDoneTree(ctx, wrc.Work, wrc.Env, wLand, "z-nile", reg, nil, raftInfo, nil) {
+		t.Error("raft promotion tampering with pre-existing acceptance/watch.txt was accepted")
+	}
+
+	// Negative guard: synthesizing watch.txt when raft acceptance/ has no *.spec.luau must fail closed.
+	trc := gittest.NewCheckouts(t, map[string]string{
+		"z-nile/projects.toml":             fixtureRegistry,
+		"z-nile/lib/a.luau":                "return 1\n",
+		raftActive + "/R0001.md":           "---\nid: R0001\n---\n",
+		raftActive + "/acceptance/rc1.txt": "hello\n",
+	})
+	tLand := trc.Git(trc.Work, "rev-parse", "HEAD")
+	if err := os.MkdirAll(filepath.Join(trc.Work, filepath.FromSlash(raftPromoted)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	trc.Git(trc.Work, "mv", raftActive+"/acceptance/rc1.txt", raftPromoted+"/rc1.txt")
+	trc.Write(trc.Work, map[string]string{raftPromoted + "/watch.txt": "z-nile/lib/a.luau\n"})
+	if err := os.MkdirAll(filepath.Join(trc.Work, filepath.FromSlash(filepath.Dir(raftDone))), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	trc.Git(trc.Work, "mv", raftActive, raftDone)
+	trc.Git(trc.Work, "add", "-A")
+	if VerifyStagedDoneTree(ctx, trc.Work, trc.Env, tLand, "z-nile", reg, nil, raftInfo, nil) {
+		t.Error("raft promotion synthesizing watch.txt without *.spec.luau was accepted")
 	}
 }
 

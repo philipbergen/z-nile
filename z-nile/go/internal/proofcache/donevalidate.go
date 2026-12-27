@@ -17,11 +17,12 @@ import (
 	"znile/internal/watchmap"
 )
 
-// DoneRaftInfo describes a raft moving from active/ to done/.
+// DoneRaftInfo describes a raft moving from active/ to done/ with optional promoted acceptance dir.
 type DoneRaftInfo struct {
-	ID        string `json:"id"`
-	DoneDir   string `json:"doneDir"`
-	ActiveDir string `json:"activeDir"`
+	ID          string `json:"id"`
+	DoneDir     string `json:"doneDir"`
+	ActiveDir   string `json:"activeDir"`
+	PromotedDir string `json:"promotedDir,omitempty"`
 }
 
 // DoneMemberInfo describes one raft member moving from active/ to done/ with optional promoted acceptance dir.
@@ -241,8 +242,79 @@ func isTrackerFilePath(path string, roots []string) bool {
 	return false
 }
 
+func verifyPromotedPair(ctx context.Context, root string, environ []string, landSHA, stagedTree, activeDir, promotedDir string, allowSynthWatch bool) bool {
+	if activeDir == "" {
+		return promotedDir == ""
+	}
+	srcOut, _, sCode, sErr := gitRun(ctx, root, environ, "ls-tree", "-r", "-z", landSHA, "--", activeDir+"/acceptance")
+	if sErr != nil || sCode != 0 {
+		return false
+	}
+	srcEnts, ok := parseLsTree(srcOut)
+	if !ok {
+		return false
+	}
+	srcMap := make(map[string]lsEntry, len(srcEnts))
+	srcPfx := activeDir + "/acceptance/"
+	hasSpecLuau := false
+	hasWatch := false
+	for _, e := range srcEnts {
+		if !regularModes[e.mode] || e.kind != "blob" || !strings.HasPrefix(e.name, srcPfx) {
+			return false
+		}
+		rel := e.name[len(srcPfx):]
+		srcMap[rel] = e
+		if !strings.Contains(rel, "/") && strings.HasSuffix(rel, ".spec.luau") {
+			hasSpecLuau = true
+		}
+		if rel == "watch.txt" {
+			hasWatch = true
+		}
+	}
+	if len(srcMap) == 0 {
+		if promotedDir != "" {
+			dstOut, _, dCode, dErr := gitRun(ctx, root, environ, "ls-tree", "-r", "-z", stagedTree, "--", promotedDir)
+			if dErr != nil || dCode != 0 || dstOut != "" {
+				return false
+			}
+		}
+		return true
+	}
+	if promotedDir == "" {
+		return false
+	}
+	dstOut, _, dCode, dErr := gitRun(ctx, root, environ, "ls-tree", "-r", "-z", stagedTree, "--", promotedDir)
+	if dErr != nil || dCode != 0 {
+		return false
+	}
+	dstEnts, ok := parseLsTree(dstOut)
+	if !ok {
+		return false
+	}
+	allowExtraWatch := allowSynthWatch && hasSpecLuau && !hasWatch
+	dstPfx := promotedDir + "/"
+	matched := 0
+	for _, e := range dstEnts {
+		if !regularModes[e.mode] || e.kind != "blob" || !strings.HasPrefix(e.name, dstPfx) {
+			return false
+		}
+		rel := e.name[len(dstPfx):]
+		if want, exists := srcMap[rel]; exists {
+			if want.mode != e.mode || want.sha != e.sha {
+				return false
+			}
+			matched++
+		} else if allowExtraWatch && rel == "watch.txt" {
+			// Content and target checks for synthesized raft watch.txt are enforced by ValidateDoneTree.
+		} else {
+			return false
+		}
+	}
+	return matched == len(srcMap)
+}
+
 // VerifyStagedDoneTree verifies 1-to-1 promoted blob parity and blast-radius equality between landSHA and staged tree.
-func VerifyStagedDoneTree(ctx context.Context, root string, environ []string, landSHA, raftProject string, reg projects.Registry, extra any, members []DoneMemberInfo) bool {
+func VerifyStagedDoneTree(ctx context.Context, root string, environ []string, landSHA, raftProject string, reg projects.Registry, extra any, raft DoneRaftInfo, members []DoneMemberInfo) bool {
 	wtOut, _, wtCode, wtErr := gitRun(ctx, root, environ, "write-tree")
 	if wtErr != nil || wtCode != 0 {
 		return false
@@ -251,56 +323,21 @@ func VerifyStagedDoneTree(ctx context.Context, root string, environ []string, la
 	if !hex40Re.MatchString(stagedTree) {
 		return false
 	}
-	promotedPrefixes := make(map[string]bool, len(members))
+	promotedPrefixes := make(map[string]bool, len(members)+1)
+	if raft.ActiveDir != "" || raft.PromotedDir != "" {
+		if raft.PromotedDir != "" {
+			promotedPrefixes[raft.PromotedDir+"/"] = true
+		}
+		if !verifyPromotedPair(ctx, root, environ, landSHA, stagedTree, raft.ActiveDir, raft.PromotedDir, true) {
+			return false
+		}
+	}
 	for _, m := range members {
 		if m.PromotedDir != "" {
 			promotedPrefixes[m.PromotedDir+"/"] = true
 		}
-		srcOut, _, sCode, sErr := gitRun(ctx, root, environ, "ls-tree", "-r", "-z", landSHA, "--", m.ActiveDir+"/acceptance")
-		if sErr != nil || sCode != 0 {
+		if !verifyPromotedPair(ctx, root, environ, landSHA, stagedTree, m.ActiveDir, m.PromotedDir, false) {
 			return false
-		}
-		srcEnts, ok := parseLsTree(srcOut)
-		if !ok {
-			return false
-		}
-		srcMap := make(map[string]lsEntry, len(srcEnts))
-		srcPfx := m.ActiveDir + "/acceptance/"
-		for _, e := range srcEnts {
-			if !regularModes[e.mode] || e.kind != "blob" || !strings.HasPrefix(e.name, srcPfx) {
-				return false
-			}
-			srcMap[e.name[len(srcPfx):]] = e
-		}
-		if len(srcMap) == 0 {
-			if m.PromotedDir != "" {
-				dstOut, _, dCode, dErr := gitRun(ctx, root, environ, "ls-tree", "-r", "-z", stagedTree, "--", m.PromotedDir)
-				if dErr != nil || dCode != 0 || dstOut != "" {
-					return false
-				}
-			}
-			continue
-		}
-		if m.PromotedDir == "" {
-			return false
-		}
-		dstOut, _, dCode, dErr := gitRun(ctx, root, environ, "ls-tree", "-r", "-z", stagedTree, "--", m.PromotedDir)
-		if dErr != nil || dCode != 0 {
-			return false
-		}
-		dstEnts, ok := parseLsTree(dstOut)
-		if !ok || len(dstEnts) != len(srcMap) {
-			return false
-		}
-		dstPfx := m.PromotedDir + "/"
-		for _, e := range dstEnts {
-			if !regularModes[e.mode] || e.kind != "blob" || !strings.HasPrefix(e.name, dstPfx) {
-				return false
-			}
-			want, exists := srcMap[e.name[len(dstPfx):]]
-			if !exists || want.mode != e.mode || want.sha != e.sha {
-				return false
-			}
 		}
 	}
 

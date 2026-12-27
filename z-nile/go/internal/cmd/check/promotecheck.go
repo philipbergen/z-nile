@@ -79,17 +79,26 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 	}
 	var lintMembers []deliveryutil.CheckLintTarget
 	var members []store.Item
+	includeRaft := false
 	if raft.Kind == store.KindRaft {
 		ms, merr := tracker.Members(raft.ID)
 		if merr != nil {
 			return stateutil.EngineErr(merr)
 		}
+		allNonDone := make(map[string]bool)
+		for _, m := range ms {
+			if m.State != store.StateDone {
+				allNonDone[m.ID] = true
+			}
+		}
+		earlySet := strings.TrimSpace(cli.EnvLookup(e.Environ, "ZN_BIND_EARLY")) != ""
 		if raw := strings.TrimSpace(cli.EnvLookup(e.Environ, "ZN_BIND_MEMBERS")); raw != "" {
 			byID := make(map[string]store.Item, len(ms))
 			for _, m := range ms {
 				byID[m.ID] = m
 			}
 			filtered := make([]store.Item, 0)
+			included := make(map[string]bool)
 			for _, part := range strings.Split(raw, ",") {
 				id := strings.TrimSpace(part)
 				if id == "" {
@@ -100,8 +109,20 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 					return stateutil.CLIFailf("ZN_BIND_MEMBERS: %s is not a member of %s", id, raft.ID)
 				}
 				filtered = append(filtered, m)
+				included[id] = true
 			}
 			ms = filtered
+			if !earlySet {
+				includeRaft = true
+				for id := range allNonDone {
+					if !included[id] {
+						includeRaft = false
+						break
+					}
+				}
+			}
+		} else {
+			includeRaft = !earlySet
 		}
 		members = ms
 		lintMembers = make([]deliveryutil.CheckLintTarget, 0, len(ms))
@@ -122,6 +143,9 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 	pDir := proofcache.ProofDir(e.Environ)
 	hasPDir := pDir != ""
 	canCache := hasPDir && (deliveryutil.DoneGate(e.Environ) != "promoted" || cli.EnvLookup(e.Environ, "ZN_PROOF_CACHE_DIR") != "")
+	if raft.Kind == store.KindRaft && !includeRaft {
+		canCache = false
+	}
 	recKey := ""
 	recHead := ""
 	recBlast := ""
@@ -164,7 +188,11 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 		fmt.Fprintln(e.Stdout, head)
 	}
 	items := members
-	if raft.Kind != store.KindRaft {
+	if raft.Kind == store.KindRaft && includeRaft {
+		items = make([]store.Item, 0, len(members)+1)
+		items = append(items, members...)
+		items = append(items, *raft)
+	} else if raft.Kind != store.KindRaft {
 		items, err = deliveryutil.PromotedItems(tracker, *raft)
 		if err != nil {
 			return stateutil.EngineErr(err)
