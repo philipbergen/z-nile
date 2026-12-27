@@ -1,0 +1,31 @@
+# Review 001: R0537 (final mode)
+Inputs: commit 8f6da5998a (top code commit 1391865508), `git diff origin/main...HEAD`, `.trackers/z-nile/rafts/active/R0537/R0537.md`, `.trackers/z-nile/rafts/active/R0537/check.sh`, `.trackers/z-nile/issues/active/c0806/c0806.md`, `.trackers/z-nile/issues/active/c0806/check.sh`, `.trackers/z-nile/issues/active/c0806/acceptance/agy_config_offers_test.go`, `.trackers/z-nile/issues/active/c0806/decisions.md`, `.trackers/z-nile/issues/active/c0806/explainer.html`, `z-nile/tests/acceptance/c0494/lineup-invariants.spec.luau`, `z-nile/tests/acceptance/f0661/narrowed.spec.luau`, `z-nile/go/internal/cmd/guardutil/models.go`, `taste.md`, `z-nile/README.md`
+
+### F1 [low] Acceptance test does not exercise a `guardutil.Parse`-valid extra key or pin the rest of `lineup-invariants.spec.luau`
+Where: `.trackers/z-nile/issues/active/c0806/acceptance/agy_config_offers_test.go:231-265` and `.trackers/z-nile/issues/active/c0806/check.sh:34-39`
+Evidence: `TestC0806AC2_AgyConfigRejectsMissingRequiredOrUnknownKey` tests `missing ultra with offers` (already caught by `lineup-invariants.spec.luau:513-516` and `526-528`) and `unknown key with offers` using `extra_unknown = "foo"` (already rejected by `guardutil.Parse` at `z-nile/go/internal/cmd/guardutil/models.go:801` before `agyConfig` reaches line 512). A wrong edit that deleted line 512 altogether (allowing `guardutil.Parse`-valid keys such as `max_calls = 10` or `models = [...]` in `[clis.agy]`) or deleted assertions outside `f0661/narrowed.spec.luau`'s nine `NARROWED[1]` substrings would still pass AC1, AC2, and AC3.
+Critique: Because `c0806` had no `design-review-NNN.md`, this gap in the sequestered acceptance checks was not caught during design. For this raft, the actual diff (`git diff origin/main...HEAD`) is a single exact line at `z-nile/tests/acceptance/c0494/lineup-invariants.spec.luau:512` with zero other assertions removed or weakened, so the shipped code itself is completely sound and does not warrant blocking landing or re-prepping.
+Consequences: Future edits to `lineup-invariants.spec.luau` will rely on `c0494` / `f0661` and code review rather than `c0806`'s promoted test to catch deletion of line 512. No runtime or product risk is introduced.
+Recommendation: No change required for R0537 (do not edit sequestered `acceptance/` or `check.sh` during execution). In future chores that narrow a promoted spec, include a case that specifically fails if the narrowed assertion is removed (here, a `guardutil.Parse`-valid non-allowed key like `max_calls = 10` in `[clis.agy]`) and pin the edited promoted spec's text against its merge base per `zz-test`.
+Lesson: z-design/an-ac-that-runs-the-edited-spec-pins-its-text
+Erred: z-design
+Upstream: none
+
+## Checks summary
+- **Correctness**: Pass. Line 512 of `z-nile/tests/acceptance/c0494/lineup-invariants.spec.luau` accepts sorted key slices `{"heavy", "light", "review", "ultra", "xlight"}` and `{"heavy", "light", "offers", "review", "ultra", "xlight"}`, matching line 518's idiom. `stylua --check` and `selene --quiet` pass with 0 errors/warnings. `./zn check c0806` (proof-cache hit `06b4bc100750`; uncached `ZN_PROOF_CACHE=off ./zn check c0806` ran AC1 PASS and AC2 PASS live; AC3 hits nested `sandbox-exec` in this sandboxed review shell and is recorded green outside the sandbox in Verification log and proof-cache), `z-nile/check.sh --affected` (`GATE PASSED (affected)`), and `./zn promote-check R0537` (`promote-check OK`) all pass.
+- **Sequestration**: Pass. `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**' '.trackers/**/check.sh' '.trackers/**/acceptance/**'` is empty; no sequestered files were modified.
+- **Weak tests**: Noted in F1 [low] above; `TestC0806AC1` and `TestC0806AC2` use `t.Parallel()`, build the real `DRIVER_GO` via `go build -overlay`, and have zero wall-clock or random dependencies.
+- **Design adherence & unreviewed design (`c0806`, `risk: normal`)**: Pass. The 1-line diff matches `c0806.md`'s Design verbatim. Scope fidelity checked against `./zn capture c0806`: `f0661/narrowed.spec.luau` is already promoted (`IS_SEQUESTERED` is false) so its digest check is inactive and its 9 `NARROWED[1]` substrings do not touch line 512; keeping it unmodified and verified green in AC3 preserves the captured outcome without needless promoted-spec churn. Producer/Consumer/Lifecycle matrix, `explainer.html` (`./zn explain c0806` ok, distinct Before/After SVGs, zero purple), behavioral rules R1–R4, and stub-fixture check E2 are all present. `c0806` is appropriately scoped at `normal` (no `Level:` raise needed).
+- **Architecture rules**: Pass. No production code changed; new Go acceptance test uses stdlib only and runs via `pickman_signal_jail -- go test`.
+- **Performance**: Pass. Single extra `slices.Equal` on a 6-element slice in a test driver.
+- **Repository safety**: Pass. `agy_config_offers_test.go` writes only inside `t.TempDir()` and `z-nile/.cache/go-build`, reads the repo read-only, touches no guards, uses no `syscall.Kill` or shell group-kills, and sets no `PICKMAN_TEST_*`/`PICKMAN_FENCE_*` overrides.
+- **Bounded commands**: Pass. Design experiments E2/E3 used `./zn run --time` and `./zn tmp new`/`rm`; no unbounded commands in diff or `check.sh`.
+- **Regressions & Overrides**: Pass. `Overrides: z-nile/tests/acceptance/c0494/lineup-invariants.spec.luau` matches the sole modified promoted spec; `f0661/narrowed.spec.luau` and `c0049/spec-isolation.spec.luau` remain unmodified and green.
+- **Mutants, Lessons, Ruling lines, Comprehension goldfish, Evidence verification, Code simplification**: Pass. `origin/main:z-nile/settings.toml` sets `[gate] mutants = "suspended"` and `lessons_harvest = "suspended"`; no `shipped:` or `Ruled (user, ...)` lines in diff; Verification log cites real observed outputs; minimal 1-line change.
+- **Avoid list & Taste**: Pass. Checked `z-nile/README.md` (`## Avoid / Tried & rejected`) and `taste.md`; no violations (Go acceptance test, zero purple in `explainer.html`).
+- **Trace**: Filled and verified via `./zn trace R0537 --check --file ...`.
+
+## Judged criteria (final mode)
+None.
+
+Verdict: approve
