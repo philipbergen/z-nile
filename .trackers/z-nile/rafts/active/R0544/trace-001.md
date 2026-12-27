@@ -1,6 +1,6 @@
 # Trace: R0544
 
-Commit: dead3eb4190e19ca78dcba0c01ee8521d481e8ff
+Commit: bcb03b61b0690d3ca08239d8b72be0d303f9c130
 
 ## Claims
 
@@ -38,12 +38,19 @@ Commit: dead3eb4190e19ca78dcba0c01ee8521d481e8ff
 | z-nile/go/internal/cmd/stateutil/render.go | c0135:AC1, c0135:AC2 |
 | z-nile/go/internal/cmd/watchcmd/defect.go | c0135:AC4 |
 | z-nile/go/internal/cmd/watchcmd/watchcmd_test.go | c0135:AC4, c0135:AC8 |
+| z-nile/go/internal/cmd/work/c0135_slugs_test.go | c0135:AC2, c0135:AC8 |
 | z-nile/go/internal/cmd/work/f0420_test.go | c0135:AC8 |
 | z-nile/go/internal/cmd/work/hot.go | c0135:AC2 |
+| z-nile/go/internal/cmd/work/hot_parity_test.go | c0135:AC2, c0135:AC8 |
+| z-nile/go/internal/cmd/work/plan_test.go | c0135:AC2, c0135:AC8 |
 | z-nile/go/internal/cmd/work/work.go | c0135:AC2 |
 | z-nile/go/internal/cmd/work/workpick.go | c0135:AC2 |
 | z-nile/go/internal/cmd/work/workread.go | c0135:AC2 |
+| z-nile/go/internal/livecmd/busindex.go | c0135:AC2 |
 | z-nile/go/internal/trackerfmt/slugs.go | c0135:P2, c0135:S1, c0135:AC1, c0135:AC2, c0135:AC3, c0135:AC4, c0135:AC5, c0135:AC8 |
 | z-nile/go/internal/trackerfmt/slugs_test.go | c0135:AC8 |
+| z-nile/go/internal/trackerindex/c0135_slugs_test.go | c0135:AC2, c0135:AC8 |
+| z-nile/go/internal/trackerindex/query.go | c0135:AC2 |
+| z-nile/go/internal/trackerindex/types.go | c0135:AC2 |
 | z-nile/go/internal/trackerstate/watchvet.go | c0135:AC5 |
 | z-nile/go/internal/trackerstate/watchvet_test.go | c0135:AC5, c0135:AC8 |
