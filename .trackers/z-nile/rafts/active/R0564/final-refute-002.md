@@ -1,0 +1,1 @@
+- F1: fixed a98c213cb6: re-ran `GOFLAGS="-p=2" ./zn finish f0758` in `.worktree/R0564`, folding the accepted Round 1 F1–F3 code and test fixes into the single layer finish commit `a98c213cb6` with refreshed `results.txt` (5/5 ACs, app-page/contrast/app-md, and all Go tests passing); consequences: `./zn trace R0564` and `./zn trace R0564 --check` pass cleanly against `a98c213cb6`.
