@@ -24,8 +24,6 @@ invaders/.luaurc
 invaders/check.sh
 invaders/default.project.json
 invaders/selene.toml
-invaders/src/client/Main.client.luau
-invaders/src/server/Main.server.luau
 invaders/src/shared/Logic/.gitkeep
 invaders/stylua.toml
 invaders/tests/lib/renamed.luau

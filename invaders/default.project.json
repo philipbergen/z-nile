@@ -6,18 +6,34 @@
       "$properties": { "CharacterAutoLoads": false }
     },
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" },
-      "Arcade": { "$path": "../arcade/src/shared" }
+      "Invaders": {
+        "$path": "src/shared",
+        "Remotes": {
+          "$className": "Folder",
+          "Ready": { "$className": "RemoteEvent" },
+          "Input": { "$className": "RemoteEvent" },
+          "Snapshot": { "$className": "RemoteEvent" }
+        }
+      },
+      "Arcade": { "$path": "../arcade/src/shared" },
+      "Games": {
+        "$className": "Folder",
+        "invaders": { "$path": "src/client" }
+      }
     },
     "ServerStorage": {
-      "Arcade": { "$path": "../arcade/src/server" }
+      "Arcade": { "$path": "../arcade/src/server" },
+      "Games": {
+        "$className": "Folder",
+        "invaders": { "$path": "src/server" }
+      }
     },
     "ServerScriptService": {
-      "Server": { "$path": "src/server" }
+      "Bootstrap": { "$path": "src/bootstrap/server" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
+        "Bootstrap": { "$path": "src/bootstrap/client" }
       }
     }
   }

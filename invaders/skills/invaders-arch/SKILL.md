@@ -14,10 +14,12 @@ Read `pickman/skills/pickman-arch/SKILL.md` first. Its Layout rows, Rules 1 to 8
 ## Layout (Rojo: `default.project.json` is the game place)
 | path | Roblox location | contains |
 |---|---|---|
-| `src/shared/Logic/<Feature>/` | ReplicatedStorage.Shared.Logic | **pure game logic**, as pickman's |
-| `src/shared/` (outside Logic) | ReplicatedStorage.Shared | shared adapters: types, remotes, config tables. ModuleScripts only |
-| `src/server/` | ServerScriptService.Server | server adapters. `Main.server.luau` boots them |
-| `src/client/` | StarterPlayerScripts.Client | client adapters: camera, input, rendering, HUD. `Main.client.luau` boots them |
+| `src/shared/Logic/<Feature>/` | ReplicatedStorage.Invaders.Logic | **pure game logic**, as pickman's |
+| `src/shared/` (outside Logic) | ReplicatedStorage.Invaders | shared adapters: types, config tables, and `ReplicatedStorage.Invaders.Remotes`. ModuleScripts only |
+| `src/server/` | ServerStorage.Games.invaders | server adapters. `init.luau` exports `start(context)` with zero load-time side effects (no `*.server.luau`) |
+| `src/client/` | ReplicatedStorage.Games.invaders | client adapters: camera, input, rendering, HUD. `init.luau` exports `start()` with zero load-time side effects (no `*.client.luau`) |
+| `src/bootstrap/server/` | ServerScriptService.Bootstrap | standalone server bootstrap (`Main.server.luau`, never mounted in `portal/games.project.json`) |
+| `src/bootstrap/client/` | StarterPlayerScripts.Bootstrap | standalone client bootstrap (`Main.client.luau`, never mounted in `portal/games.project.json`) |
 
 `tests/meta/architecture.spec.luau` enforces the structural rules here: it runs pickman's meta spec from this home, so it reads `invaders/src` and `invaders/architecture.md`.
 

@@ -27,10 +27,20 @@
           "Snapshot": { "$className": "RemoteEvent" }
         }
       },
+      "Invaders": {
+        "$path": "../invaders/src/shared",
+        "Remotes": {
+          "$className": "Folder",
+          "Ready": { "$className": "RemoteEvent" },
+          "Input": { "$className": "RemoteEvent" },
+          "Snapshot": { "$className": "RemoteEvent" }
+        }
+      },
       "Games": {
         "$className": "Folder",
         "pickman": { "$path": "../pickman/src/client" },
-        "snake": { "$path": "../snake/src/client" }
+        "snake": { "$path": "../snake/src/client" },
+        "invaders": { "$path": "../invaders/src/client" }
       }
     },
     "ServerStorage": {
@@ -38,7 +48,8 @@
       "Games": {
         "$className": "Folder",
         "pickman": { "$path": "../pickman/src/server" },
-        "snake": { "$path": "../snake/src/server" }
+        "snake": { "$path": "../snake/src/server" },
+        "invaders": { "$path": "../invaders/src/server" }
       }
     },
     "ServerScriptService": {
