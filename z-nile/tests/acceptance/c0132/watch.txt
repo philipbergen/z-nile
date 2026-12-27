@@ -1,0 +1,2 @@
+z-nile/tests/lib/fence.luau
+z-nile/tests/lib/fencerules.luau

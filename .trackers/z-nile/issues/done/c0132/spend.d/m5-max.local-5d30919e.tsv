@@ -1,0 +1,28 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-24 20:58	1 spec	0	0	test			8.213	3.740		8.213	tokens,ai
+2026-12-24 21:00	1 spec	0	0	test			17.194	5.016		17.194	tokens,ai
+2026-12-24 21:01	1 spec	0	0	test			3.401	2.912		3.401	tokens,ai
+2026-12-24 21:01	6 specs	0	0	test			7.526	3.640		7.526	tokens,ai
+2026-12-24 21:01	c0132: report who was in the specs' group when the sweeper is killed	36	7	build							tokens,wall,cpu,ai
+2026-12-24 21:03	affected	0	0	test			112.418	29.331		112.418	tokens,ai
+2026-12-24 21:06	1 spec	0	0	test			11.281	3.939		11.281	tokens,ai
+2026-12-24 21:07	1 spec	0	0	test			12.662	4.545		12.662	tokens,ai
+2026-12-24 22:51	static	0	0	test			76.532	9.372		76.532	tokens,ai
+2026-12-24 22:51	1 spec	0	0	test			2.918	2.259		2.918	tokens,ai
+2026-12-24 22:52	1 spec	0	0	test			7.244	2.239		7.244	tokens,ai
+2026-12-24 22:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 00:07	1 spec	0	0	test			9.651	3.844		9.651	tokens,ai
+2026-12-27 00:09	static	0	0	test			109.043	12.746		109.043	tokens,ai
+2026-12-27 00:09	1 spec	0	0	test			6.414	3.376		6.414	tokens,ai
+2026-12-27 00:10	1 spec	0	0	test			19.768	5.325		19.768	tokens,ai
+2026-12-27 00:10	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 00:32	1 run	0	0	other			0.012	0.010			tokens,ai
+2026-12-27 00:39	static	0	0	test			312.472	13.973		312.472	tokens,ai
+2026-12-27 00:42	7 specs	0	0	test			91.860	5.653		91.860	tokens,ai
+2026-12-27 00:43	affected	0	0	test			131.634	17.701		131.634	tokens,ai
+2026-12-27 00:47	R0440: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 00:56	affected	0	0	test			6.308	12.198		6.308	tokens,ai
+2026-12-27 01:02	affected	0	0	test			92.719	18.953		92.719	tokens,ai
+2026-12-27 01:12	affected	0	0	test			440.842	57.633		440.842	tokens,ai
+2026-12-27 01:20	R0440: add c0132 explainer	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 06:39	R0440: bind c0132	36	7	deliver	31229457	gemini-4-neon-xhigh					wall,cpu,ai
