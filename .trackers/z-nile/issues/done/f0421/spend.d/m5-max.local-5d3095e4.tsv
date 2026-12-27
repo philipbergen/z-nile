@@ -1,0 +1,42 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 07:15	5 specs	0	0	test			43.563	7.591		43.563	tokens,ai
+2026-12-27 07:19	5 specs	0	0	test			100.804	6.969		100.804	tokens,ai
+2026-12-27 07:20	2 specs	0	0	test			34.175	8.628		34.175	tokens,ai
+2026-12-27 07:22	5 specs	0	0	test			37.609	7.053		37.609	tokens,ai
+2026-12-27 07:25	5 specs	0	0	test			129.501	6.758		129.501	tokens,ai
+2026-12-27 07:25	1 spec	0	0	test			31.080	7.167		31.080	tokens,ai
+2026-12-27 07:26	5 specs	0	0	test			15.436	3.655		15.436	tokens,ai
+2026-12-27 07:27	5 specs	0	0	test			75.702	6.557		75.702	tokens,ai
+2026-12-27 07:28	5 specs	0	0	test			0.853	0.885		0.853	tokens,ai
+2026-12-27 07:28	f0421: wire catalog/offers resolution and seed root .models.toml	341	20	build							tokens,wall,cpu,ai
+2026-12-27 07:30	5 specs	0	0	test			18.492	5.264		18.492	tokens,ai
+2026-12-27 07:32	static	0	0	test			94.872	31.963		94.872	tokens,ai
+2026-12-27 07:32	1 spec	0	0	test			4.174	3.103		4.174	tokens,ai
+2026-12-27 07:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 07:35	affected	0	0	test			179.629	25.318		179.629	tokens,ai
+2026-12-27 07:39	5 specs	0	0	test			14.647	3.552		14.647	tokens,ai
+2026-12-27 07:40	affected	0	0	test			33.104	9.647		33.104	tokens,ai
+2026-12-27 07:44	review-007	0	0	code-review	231351	gemini-4-neon-high	450.573	47.955	450.573		
+2026-12-27 07:45	f0421: review-007	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 07:46	R0545: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 07:46	R0545: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 07:51	5 specs	0	0	test			102.418	7.048		102.418	tokens,ai
+2026-12-27 07:52	affected	0	0	test			8.749	8.376		8.749	tokens,ai
+2026-12-27 07:54	R0545: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 07:55	5 specs	0	0	test			15.290	3.915		15.290	tokens,ai
+2026-12-27 07:55	f0421: guard effort-suffix slice against trailing bracket markers	78	2	code-review							tokens,wall,cpu,ai
+2026-12-27 07:56	5 specs	0	0	test			10.645	2.771		10.645	tokens,ai
+2026-12-27 07:57	static	0	0	test			93.676	18.379		93.676	tokens,ai
+2026-12-27 07:57	1 spec	0	0	test			3.301	2.526		3.301	tokens,ai
+2026-12-27 07:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 07:58	R0545: final-refute-001, harvest, and trace-001 update	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 08:01	5 specs	0	0	test			11.042	2.743		11.042	tokens,ai
+2026-12-27 08:03	affected	0	0	test			114.483	23.679		114.483	tokens,ai
+2026-12-27 08:03	review-008	0	0	code-review	169463	gemini-4-neon-high	251.256	37.485	251.256		
+2026-12-27 08:03	f0421: review-008	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 08:05	5 specs	0	0	test			10.508	2.756		10.508	tokens,ai
+2026-12-27 08:06	affected	0	0	test			3.265	4.890		3.265	tokens,ai
+2026-12-27 08:06	R0545: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 08:08	affected	0	0	test			6.692	4.311		6.692	tokens,ai
+2026-12-27 08:09	affected	0	0	test			94.637	22.594		94.637	tokens,ai
+2026-12-27 08:11	R0545: bind f0421	418	21	deliver	31785589	gemini-helium-medium					wall,cpu,ai

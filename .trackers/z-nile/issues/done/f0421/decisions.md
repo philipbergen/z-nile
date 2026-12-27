@@ -31,3 +31,11 @@
 - Pros: Preserves append-only guesses.md, surfaces the exact G5 reversal at approval, and keeps f0421's diff minimal and fail-closed
 - Cons: Keeps regex family checks alongside offers until a later cleanup chore
 - Ref: G23
+
+## D5 | implementation | 2026-12-27 | Exact gemini-4-neon IDs in [clis.agy].offers
+- Trigger: choice
+- Choice: List gemini-4-neon-low, gemini-4-neon-medium, and gemini-4-neon-high explicitly in [clis.agy].offers instead of the gemini-4-neon- prefix
+- Alternatives: Broaden offers to gemini-; or edit promoted c0500 swapAllModels specs
+- Pros: Satisfies c0500 swapAllModels invariance without touching promoted specs, stays strictly inside f0421 Touched modules, and matches today's lineup even more tightly
+- Cons: Adding a new gemini-4-neon-* effort later requires naming it in [clis.agy].offers
+- Ref: none

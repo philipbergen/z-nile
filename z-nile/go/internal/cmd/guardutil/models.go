@@ -672,7 +672,7 @@ func parseEntry(path, label string, idx int, v any, cliName string) (Setting, er
 			return Setting{}, fmt.Errorf(`%s: %s names %s, whose family still holds %s once its effort is removed: state its family ({ id = "%s", family = "..." })`, path, label, id, marker, id)
 		}
 	}
-	if cliName != "" && effortFlag[cliName] && s.Effort == "" && ident.Effort != "" && !ident.Fast {
+	if cliName != "" && effortFlag[cliName] && s.Effort == "" && ident.Effort != "" && !ident.Fast && strings.HasSuffix(strings.ToLower(id), "-"+ident.Effort) {
 		if !slices.Contains(efforts, ident.Effort) {
 			return Setting{}, fmt.Errorf("%s: %s names %s: %s takes its effort as a flag, and %s is not one (%s)", path, label, id, cliName, ident.Effort, strings.Join(efforts, ", "))
 		}
@@ -1263,8 +1263,67 @@ func needOf(s Setting) string {
 	return s.Model
 }
 
-// levelOf is the level setting names on cliName (review picks the [clis.<cli>.review] alias first), nil when undefined.
-func levelOf(def *CliDef, setting Setting, review bool) *Setting {
+// offeredForCLI reports whether offers permits id on cliName (effort-flag CLIs also match the split model name).
+func offeredForCLI(cliName string, offers []string, id, model string) bool {
+	return Offered(offers, id) || (effortFlag[cliName] && Offered(offers, model))
+}
+
+// catalogLevel derives alias's ordered entries for cliName from root catalog filtered by def.Offers and ofCLI.
+func catalogLevel(cliName string, def *CliDef, catalog map[string][]Setting, alias string) *Setting {
+	if def == nil || len(def.Offers) == 0 || catalog == nil || alias == "" {
+		return nil
+	}
+	entries := catalog[alias]
+	if len(entries) == 0 {
+		return nil
+	}
+	matched := make([]Setting, 0, len(entries))
+	for _, e := range entries {
+		id := entryID(e)
+		ident := IdentityOf(id)
+		if ident.Fast && cliName != "agent" {
+			exact := false
+			for _, o := range def.Offers {
+				if strings.EqualFold(o, id) {
+					exact = true
+					break
+				}
+			}
+			if !exact {
+				continue
+			}
+		}
+		model, effort := e.Model, e.Effort
+		if effortFlag[cliName] && effort == "" && ident.Effort != "" && !ident.Fast && strings.HasSuffix(strings.ToLower(id), "-"+ident.Effort) {
+			if !slices.Contains(efforts, ident.Effort) {
+				continue
+			}
+			model = id[:len(id)-len(ident.Effort)-1]
+			effort = ident.Effort
+		}
+		if !ofCLI(cliName, model) || !offeredForCLI(cliName, def.Offers, id, model) {
+			continue
+		}
+		matched = append(matched, Setting{
+			Model:   model,
+			Effort:  effort,
+			Context: e.Context,
+			Family:  e.Family,
+			Listed:  true,
+		})
+	}
+	if len(matched) == 0 {
+		return nil
+	}
+	first := matched[0]
+	if len(matched) > 1 {
+		first.Rest = matched[1:]
+	}
+	return &first
+}
+
+// levelOf is the level setting names on cliName (review table, then explicit alias, then catalog fallback), nil when undefined.
+func levelOf(cliName string, def *CliDef, catalog map[string][]Setting, setting Setting, review bool) *Setting {
 	if def == nil || setting.Alias == "" {
 		return nil
 	}
@@ -1276,14 +1335,14 @@ func levelOf(def *CliDef, setting Setting, review bool) *Setting {
 	if as, ok := def.Aliases[setting.Alias]; ok {
 		return &as
 	}
-	return nil
+	return catalogLevel(cliName, def, catalog, setting.Alias)
 }
 
 // specFor resolves setting on cliName for activity on turn: an alias's level starts at PickIndex (0, strict preference
 // order, c0801), and a review steps past the entries of authors' models.
-func specFor(cliName string, def *CliDef, setting Setting, maxTokens int, review bool, activity string, turn int, authors []string) (*Spec, string) {
+func specFor(cliName string, def *CliDef, catalog map[string][]Setting, setting Setting, maxTokens int, review bool, activity string, turn int, authors []string) (*Spec, string) {
 	if setting.Alias != "" {
-		d := levelOf(def, setting, review)
+		d := levelOf(cliName, def, catalog, setting, review)
 		if d == nil || def == nil {
 			return nil, fmt.Sprintf("%s does not define %s", cliName, setting.Alias)
 		}
@@ -1317,8 +1376,17 @@ func specFor(cliName string, def *CliDef, setting Setting, maxTokens int, review
 			}
 			return false
 		}
-		for a, d := range def.Aliases {
-			if holds(d) {
+		for _, a := range Aliases {
+			var d Setting
+			hasD := false
+			if explicit, ok := def.Aliases[a]; ok {
+				d = explicit
+				hasD = true
+			} else if derived := catalogLevel(cliName, def, catalog, a); derived != nil {
+				d = *derived
+				hasD = true
+			}
+			if hasD && holds(d) {
 				has = true
 				if aliasRank[a] > rank {
 					rank = aliasRank[a]
@@ -1495,16 +1563,20 @@ func mergeNew(layers []ModelsLayer) (ModelsConfig, error) {
 		}
 		src := keyAt[cliName]
 		offers := def.Offers
-		notOffered := func(label, key, spelled string) error {
-			if offers != nil && !Offered(offers, spelled) {
+		notOffered := func(label, key, id, model string) error {
+			if offers != nil && !offeredForCLI(cliName, offers, id, model) {
 				i1, ok1 := src[key]
 				i2, ok2 := src["offers"]
+				spelled := id
+				if effortFlag[cliName] {
+					spelled = model
+				}
 				return fmt.Errorf("%s: %s names %s, which clis.%s.offers (set in %s) does not hold", at(i1, ok1), label, spelled, cliName, at(i2, ok2))
 			}
 			return nil
 		}
 		for _, m := range def.Models {
-			if err := notOffered(fmt.Sprintf("clis.%s.models", cliName), "models", m); err != nil {
+			if err := notOffered(fmt.Sprintf("clis.%s.models", cliName), "models", m, m); err != nil {
 				return ModelsConfig{}, err
 			}
 		}
@@ -1542,11 +1614,7 @@ func mergeNew(layers []ModelsLayer) (ModelsConfig, error) {
 							return ModelsConfig{}, fmt.Errorf(`%s: %s names %s: -fast is agent's spelling; on %s name the plain id (%s), the single form ({ model = "%s" }), or hold the exact id in clis.%s.offers`, file, label, id, cliName, id[:len(id)-5], id, cliName)
 						}
 					}
-					spelled := id
-					if effortFlag[cliName] {
-						spelled = model
-					}
-					if err := notOffered(label, key, spelled); err != nil {
+					if err := notOffered(label, key, id, model); err != nil {
 						return ModelsConfig{}, err
 					}
 					if cfg.Catalog != nil {
@@ -1631,7 +1699,7 @@ func mergeNew(layers []ModelsLayer) (ModelsConfig, error) {
 				if d, ok := cfg.CLIs[cliName]; ok {
 					defPtr = &d
 				}
-				if sp, _ := specFor(cliName, defPtr, setting, 1, reviewAct[act], act, 0, nil); sp != nil {
+				if sp, _ := specFor(cliName, defPtr, cfg.Catalog, setting, 1, reviewAct[act], act, 0, nil); sp != nil {
 					delivered = true
 					break
 				}
@@ -1898,7 +1966,7 @@ func entriesAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level 
 	if d, ok := cfg.CLIs[cliName]; ok {
 		defPtr = &d
 	}
-	d := levelOf(defPtr, setting, reviewAct[act])
+	d := levelOf(cliName, defPtr, cfg.Catalog, setting, reviewAct[act])
 	if d == nil {
 		return []string{sp.Model}
 	}
@@ -1943,7 +2011,7 @@ func resolveAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level 
 		if d, ok := cfg.CLIs[cliName]; ok {
 			defPtr = &d
 		}
-		spec, why = specFor(cliName, defPtr, setting, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors)
+		spec, why = specFor(cliName, defPtr, cfg.Catalog, setting, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors)
 	}
 	if spec == nil {
 		return nil, why, nil
@@ -2087,7 +2155,7 @@ func ResolveActivityAlias(layers []ModelsLayer, cliName, activity, alias string)
 	if d, ok := cfg.CLIs[cliName]; ok {
 		defPtr = &d
 	}
-	sp, why := specFor(cliName, defPtr, Setting{Alias: alias}, cfg.Activities[act].MaxTokens, reviewAct[act], "", 0, nil)
+	sp, why := specFor(cliName, defPtr, cfg.Catalog, Setting{Alias: alias}, cfg.Activities[act].MaxTokens, reviewAct[act], "", 0, nil)
 	return sp, why, nil
 }
 
@@ -2339,7 +2407,7 @@ func ResolveAlias(layers []ModelsLayer, cliName, alias string) (*Spec, string, e
 	if d, ok := cfg.CLIs[cliName]; ok {
 		defPtr = &d
 	}
-	sp, why := specFor(cliName, defPtr, Setting{Alias: alias}, 1, false, "", 0, nil)
+	sp, why := specFor(cliName, defPtr, cfg.Catalog, Setting{Alias: alias}, 1, false, "", 0, nil)
 	return sp, why, nil
 }
 

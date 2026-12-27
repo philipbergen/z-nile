@@ -1,0 +1,17 @@
+Commit: c966b94f5571a430226a9170893fc627a1b59659
+Patch: a59e1c4a889a21798cbe5ed33832366fddc7f110
+# Review 002: f0421 (code mode)
+Inputs: b5c9a3a7f582028d9b0ad6b9770e45f9770d7fcf (layer finish commit c966b94f5571a430226a9170893fc627a1b59659; delta from a67362396adde9804b0318a9b220a52de6646c48; z-nile/go/internal/cmd/guardutil/models.go, z-nile/go/internal/cmd/guardutil/catalog_test.go, z-nile/go/internal/cmd/guardutil/modelpreflight.go, z-nile/go/internal/cmd/guardutil/env.go, .models.toml, .trackers/z-nile/issues/active/f0421/f0421.md, .trackers/z-nile/issues/active/f0421/check.sh, .trackers/z-nile/issues/active/f0421/decisions.md, .trackers/z-nile/issues/active/f0421/guesses.md, .trackers/z-nile/issues/active/f0421/review-007.md, .trackers/z-nile/rafts/active/R0545/final-review-001.md, .trackers/z-nile/rafts/active/R0545/final-refute-001.md, .trackers/z-nile/rafts/active/R0545/harvest.md)
+
+No findings.
+
+## Delta verification (Round 2)
+- **Prior finding (`final-review-001` F1)**: Verified the delta between Round 1 (`a67362396a`, approved in `review-007.md`) and the updated layer finish commit (`c966b94f55`, plus `final-refute-001.md` / `harvest.md` / `trace-001.md` in `b5c9a3a7f5`). Both `parseEntry` (`z-nile/go/internal/cmd/guardutil/models.go:675`) and `catalogLevel` (`z-nile/go/internal/cmd/guardutil/models.go:1297`) now guard effort-suffix slicing with `&& strings.HasSuffix(strings.ToLower(id), "-"+ident.Effort)`. Because `IsModelID` (`env.go:107`) permits only ASCII characters (`len(strings.ToLower(id)) == len(id)`) and every `modelOfCLI` regex (`models.go:183-194`) rejects `[` and `]`, trailing bracket context markers (`[1m]`) stay un-sliced and fail closed via `ofCLI` on both catalog derivation and explicit CLI lists, while all valid unbracketed effort-suffixed IDs split identically to before.
+- **Added unit test**: Verified `TestCatalogAndParseEntryBracketContextSafety` (`z-nile/go/internal/cmd/guardutil/catalog_test.go:116-190`) calls `t.Parallel()` at top level and in every subtest, has no outside reads or timing dependence, asserts `catalogLevel` returns `nil` on `claude-opus-4-6-high[1m]`, `claude-haiku-5-5-low[1m]`, and `grok-4.7-high[1m]`, and asserts `Config` rejects an explicit CLI list entry `claude-opus-4-6-high[1m]` via `ofCLI` naming the un-truncated ID.
+- **Correctness & gates**: Ran `ZN_PROOF_CACHE=off ./zn check f0421` (`5/5 criteria passed` in 35s, including `gofmt -l`, `go vet ./...`, `cmd/sigguard`, `go test -count=1` on touched/caller packages, `TestF0421AC1`–`AC4`, and all 5 promoted root lineup specs under `ZN_LUAU_SPECS=run`) and `z-nile/check.sh --affected` (`GATE PASSED (affected)` in 113.7s, including `znile/internal/cmd/guardutil`, `znile/internal/modtest`, and `znile/cmd/zn`).
+- **Sequestration & tracker checks**: `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**' '.trackers/**/check.sh' '.trackers/**/acceptance/**'` lists only `A .trackers/z-nile/issues/active/f0421/acceptance/watch.txt`; `check.sh` and both sequestered `acceptance/*_test.go` files are untouched. `./zn approve f0421 --check`, `./zn guesses f0421 --check`, `./zn decision check f0421`, `./zn watch-check`, `./zn promote-check R0545`, and `./zn lessons --check` all pass.
+
+## Judged criteria (code mode)
+None in `f0421.md`.
+
+Verdict: approve

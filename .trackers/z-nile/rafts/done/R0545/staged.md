@@ -1,0 +1,5 @@
+raft: R0545
+main: ab5dc0fd5b688fb5891665a3032a11a48eb4693a
+tree: a41f86acbb8fedea7ff32a89205fd14ee2e1768941c150d7e43451fbb648b0d6
+gate: affected
+when: 2026-12-27T08:09:56Z
