@@ -68,3 +68,36 @@
 - Re-running `watch-map.spec.luau` solo with `ZN_TEST_POOL=off` and without it: outer macOS sandbox refuses nested `sandbox-exec`.
 - `./zn live pool-status --autostart`: exit 3 (`outer sandbox prevents autostarting the default daemon`).
 - `./zn finish c0135` (`task-248`): AC1–AC6 & AC8 failed with `signal-jail: signal confinement could not be enforced on macOS` and AC7 failed unable to jail `c0082/cli.spec.luau`.
+
+## 2026-12-27, c0135, step
+
+### Decided and why
+- `znlive` was back up (`can_sandbox: true`, `ok: true`), so completed the full verification, finish, final-review-002, and per-layer review-001 pipeline.
+- Fixed two assertion bugs caught by running `z-nile/tests/tooling/watch-map.spec.luau` under `ZN_LUAU_SPECS=run`: `watchmap-red-chore` now checks `"(suite-red-2)"`, `"pushed defect suite-red"` (per `net.go:639`), and `#suiteRedOnMain(f, "suite-red-2") == 1`; `watchmap-red-quote` was restored to `"pushed defect suite-red"` and `#suiteRedOnMain(f) == 1` (since `d0901` only quotes `slug: suite-red` in its body).
+- Updated `c0135.md` Verification log and `final-refute-001.md` to match the observed `16 passed, 0 failed` output.
+- Ran `./zn dispatch zz-review R0544 --mode final` (`final-review-002.md`: `Verdict: approve`, F1 & F2 closed, zero findings) and `./zn dispatch zz-review c0135 --mode code` (`review-001.md`: `Verdict: approve`, zero findings, stamped to finish commit `bcb03b61b0`, required because `R0544` has `layers: reviewed` and `c0135` is `risk: risky`).
+- Stopped at `questions.md` Q1 without editing `acceptance_audit.go`, `c0135.md`'s `Overrides:`, or `origin/main` because `./zn done R0544 --stage` and `./zn work next R0544` both refuse with `c0135: Overrides: in Regression guard changed alongside acceptance/slugs_cli_test.go (refused)` (`z-nile/go/internal/trackerfmt/acceptance_audit.go:386-393`).
+
+### Done and left
+- Done (all green, committed, and pushed at `645bcff3b1`):
+  - `watch-map.spec.luau` under `ZN_LUAU_SPECS=run` -> PASS (`16 passed, 0 failed`); `d0694/watch-map-miss-dedupe.spec.luau` -> PASS (`4 passed, 0 failed`).
+  - `./zn finish c0135` -> PASS (8/8 ACs, all Go packages green, squashed to `bcb03b61b0`).
+  - `bash .trackers/z-nile/rafts/active/R0544/check.sh` -> PASS (`3/3 criteria passed`).
+  - `./zn trace R0544 --check` -> `ok: R0544`; `./zn promote-check R0544` -> `promote-check OK`; `./zn explain c0135` -> `ok` (`contract dd5b0bd3eeb3`).
+  - `final-review-002.md` -> `Verdict: approve` (zero findings, `Acceptance audit: c0135 pass`); `trace-002.md` committed.
+  - `c0135/review-001.md` -> `Verdict: approve` (zero findings, stamped to `bcb03b61b0`, `Acceptance audit: c0135 pass`).
+- Left:
+  - Owner resolves Q1 in `.cache/dispatch/R0544/questions.md` (Option 1 recommended: land `Overrides:` addition and optionally `G12`/`G13` fixture fix on `origin/main`, sync `R0544`, re-finish/re-stage).
+  - Owner approves `c0135` (`./zn approve c0135` for `G12`/`G13`/`G14` and updated `Overrides:`) and lands (`./zn done R0544`).
+
+### Key files
+- `z-nile/tests/tooling/watch-map.spec.luau`
+- `z-nile/go/internal/trackerfmt/acceptance_audit.go:386-393` (guard refusing `Overrides:` + `acceptance/` edit together)
+- `.trackers/z-nile/issues/active/c0135/{c0135.md,review-001.md,guesses.md,decisions.md,explainer.html,acceptance/slugs_cli_test.go}`
+- `.trackers/z-nile/rafts/active/R0544/{final-review-002.md,final-refute-001.md,trace-001.md,trace-002.md,handoff.md}`
+- `.cache/dispatch/R0544/questions.md`
+
+### Tried and failed
+- First `./zn finish c0135` (`task-70`): hit unrelated 40ms timing flake in `znile/internal/cmd/done` (`TestPRSyncReconcileConcurrentAndFallback`, `maxInFlight=1`); passed cleanly on retry (`task-79`).
+- First `watch-map.spec.luau` run (`task-40`): failed lines 238 (`"pushed defect suite-red-2"` vs `net.go:639`'s `"pushed defect suite-red"`) and 253 (`watchmap-red-quote` mistakenly changed to `suite-red-2`); fixed and passed 16/16 (`task-61`).
+- `./zn done R0544 --stage`: initially refused because `74c2d01f10` wasn't pushed to `origin/R0544/1/c0135` (pushed), then refused for missing `review-001.md` (ran per-layer `zz-review --mode code`, committed & pushed), then refused at `acceptance_audit.go:391` (`Overrides:` changed alongside `acceptance/slugs_cli_test.go`).
