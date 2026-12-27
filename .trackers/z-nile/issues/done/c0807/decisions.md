@@ -23,3 +23,11 @@
 - Pros: Tests the real Luau swapAgyBlock functions in under 1s inside pickman_signal_jail -- go test without nested sandbox-exec, while AC3 covers end-to-end tests/run
 - Cons: Couples extraction to top-level local function swapAgyBlock(...) ... end
 - Ref: none
+
+## D4 | implementation | 2026-12-27 | Align drifted pre-f0661 withXhigh expectation in c0500/tooling-specs.spec.luau
+- Trigger: choice
+- Choice: Update line 318 of z-nile/tests/acceptance/c0500/tooling-specs.spec.luau (Q1 Option 1) to expect true for models-pin, models-review-table, and models-activities and false for model-cmd, matching main's landed f0661 contract and c0500/promoted-specs.spec.luau
+- Alternatives: Leave line 318 broken (keeps z-nile/check.sh --affected red on modified spec); or revert swapAgyBlock edit in tooling-specs.spec.luau (fails c0807 AC1)
+- Pros: Unblocks z-nile/check.sh --affected while aligning stale pre-f0661 expectation to main's landed contract; tooling-specs.spec.luau is already declared in c0807 Overrides
+- Cons: Modifies one assertion outside swapAgyBlock inside the same file (recorded per Q1 resolution)
+- Ref: none

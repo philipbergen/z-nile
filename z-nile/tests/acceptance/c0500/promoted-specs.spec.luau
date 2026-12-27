@@ -133,11 +133,84 @@ local function runSpec(repo: string, entry: Entry, failFast: boolean?): fixture.
 end
 
 local function swapAgyBlock(raw: string, block: string): string
-	local a = string.find(raw, "\n%[clis%.agy%]\n")
+	local function bracketDelta(line: string): number
+		local delta = 0
+		local inDouble = false
+		local inSingle = false
+		local escaped = false
+		for i = 1, #line do
+			local ch = string.sub(line, i, i)
+			if inDouble then
+				if escaped then
+					escaped = false
+				elseif ch == "\\" then
+					escaped = true
+				elseif ch == '"' then
+					inDouble = false
+				end
+			elseif inSingle then
+				if ch == "'" then
+					inSingle = false
+				end
+			elseif ch == "#" then
+				break
+			elseif ch == '"' then
+				inDouble = true
+			elseif ch == "'" then
+				inSingle = true
+			elseif ch == "[" then
+				delta += 1
+			elseif ch == "]" then
+				delta -= 1
+			end
+		end
+		return delta
+	end
+
+	local lines = string.split(raw, "\n")
+	local kept: { string } = {}
+	local section = ""
+	local inCatalog = false
+	local offersDepth = 0
+	for _, line in lines do
+		if offersDepth > 0 then
+			offersDepth += bracketDelta(line)
+			if offersDepth < 0 then
+				offersDepth = 0
+			end
+			continue
+		end
+		local hdr = string.match(line, "^%s*%[([^%]]+)%]%s*$") or string.match(line, "^%s*%[([^%]]+)%]%s*#")
+		if hdr then
+			section = (string.gsub(hdr, "^%s*(.-)%s*$", "%1"))
+			inCatalog = section == "catalog" or string.sub(section, 1, 8) == "catalog."
+			if inCatalog then
+				continue
+			end
+			table.insert(kept, line)
+		elseif inCatalog then
+			continue
+		elseif
+			string.sub(section, 1, 5) == "clis."
+			and string.find(section, ".", 6, true) == nil
+			and string.match(line, "^%s*offers%s*=") ~= nil
+		then
+			local d = bracketDelta(line)
+			if d > 0 then
+				offersDepth = d
+			end
+			continue
+		else
+			table.insert(kept, line)
+		end
+	end
+
+	local padded = "\n" .. table.concat(kept, "\n")
+	local a = string.find(padded, "\n%[clis%.agy%]\n")
 	assert(a ~= nil, "missing [clis.agy] in .models.toml")
-	local b = string.find(raw, "\n%[activities%.", (a :: number) + 1)
+	local b = string.find(padded, "\n%[activities%.", (a :: number) + 1)
 	assert(b ~= nil, "missing [activities.*] after [clis.agy] in .models.toml")
-	return string.sub(raw, 1, a :: number) .. block .. string.sub(raw, b :: number)
+	return string.sub(string.sub(padded, 1, a :: number) .. block .. string.sub(padded, b :: number), 2)
 end
 
 -- Swaps EVERY model string across all 5 CLIs ([clis.*], [clis.agy.review], [roles.*], [fallback.*])

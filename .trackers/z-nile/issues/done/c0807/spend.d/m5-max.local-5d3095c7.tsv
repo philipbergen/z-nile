@@ -1,0 +1,17 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 05:27	3 specs	0	0	test			13.642	4.300		13.642	tokens,ai
+2026-12-27 05:27	affected	0	0	test			15.979	35.965		15.979	tokens,ai
+2026-12-27 05:27	c0807: update swapAgyBlock in 3 specs and record handoff (blocked on Q1)	228	9	build							tokens,wall,cpu,ai
+2026-12-27 05:30	3 specs	0	0	test			10.017	3.965		10.017	tokens,ai
+2026-12-27 05:30	affected	0	0	test			20.221	24.138		20.221	tokens,ai
+2026-12-27 05:30	c0807: align tooling-specs withXhigh per Q1 Option 1, record D4 and verification log	4	2	build							tokens,wall,cpu,ai
+2026-12-27 05:31	3 specs	0	0	test			5.533	3.033		5.533	tokens,ai
+2026-12-27 05:32	3 specs	0	0	test			82.505	3.574		82.505	tokens,ai
+2026-12-27 05:33	static	0	0	test			20.135	16.349		20.135	tokens,ai
+2026-12-27 05:33	1 spec	0	0	test			3.898	2.909		3.898	tokens,ai
+2026-12-27 05:33	3 specs	0	0	test			8.425	2.860		8.425	tokens,ai
+2026-12-27 05:33	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 05:35	affected	0	0	test			17.323	20.516		17.323	tokens,ai
+2026-12-27 05:38	affected	0	0	test			5.025	6.198		5.025	tokens,ai
+2026-12-27 05:40	R0539: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 05:44	R0539: bind c0807	0	0	deliver	31078192	gemini-4-neon-xhigh					wall,cpu,ai

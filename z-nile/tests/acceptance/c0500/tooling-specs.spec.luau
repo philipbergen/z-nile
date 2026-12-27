@@ -152,11 +152,84 @@ local function runSpec(repo: string, rel: string, failFast: boolean?): fixture.R
 end
 
 local function swapAgyBlock(raw: string, block: string): string
-	local a = string.find(raw, "\n%[clis%.agy%]\n")
+	local function bracketDelta(line: string): number
+		local delta = 0
+		local inDouble = false
+		local inSingle = false
+		local escaped = false
+		for i = 1, #line do
+			local ch = string.sub(line, i, i)
+			if inDouble then
+				if escaped then
+					escaped = false
+				elseif ch == "\\" then
+					escaped = true
+				elseif ch == '"' then
+					inDouble = false
+				end
+			elseif inSingle then
+				if ch == "'" then
+					inSingle = false
+				end
+			elseif ch == "#" then
+				break
+			elseif ch == '"' then
+				inDouble = true
+			elseif ch == "'" then
+				inSingle = true
+			elseif ch == "[" then
+				delta += 1
+			elseif ch == "]" then
+				delta -= 1
+			end
+		end
+		return delta
+	end
+
+	local lines = string.split(raw, "\n")
+	local kept: { string } = {}
+	local section = ""
+	local inCatalog = false
+	local offersDepth = 0
+	for _, line in lines do
+		if offersDepth > 0 then
+			offersDepth += bracketDelta(line)
+			if offersDepth < 0 then
+				offersDepth = 0
+			end
+			continue
+		end
+		local hdr = string.match(line, "^%s*%[([^%]]+)%]%s*$") or string.match(line, "^%s*%[([^%]]+)%]%s*#")
+		if hdr then
+			section = (string.gsub(hdr, "^%s*(.-)%s*$", "%1"))
+			inCatalog = section == "catalog" or string.sub(section, 1, 8) == "catalog."
+			if inCatalog then
+				continue
+			end
+			table.insert(kept, line)
+		elseif inCatalog then
+			continue
+		elseif
+			string.sub(section, 1, 5) == "clis."
+			and string.find(section, ".", 6, true) == nil
+			and string.match(line, "^%s*offers%s*=") ~= nil
+		then
+			local d = bracketDelta(line)
+			if d > 0 then
+				offersDepth = d
+			end
+			continue
+		else
+			table.insert(kept, line)
+		end
+	end
+
+	local padded = "\n" .. table.concat(kept, "\n")
+	local a = string.find(padded, "\n%[clis%.agy%]\n")
 	assert(a ~= nil, "missing [clis.agy] in .models.toml")
-	local b = string.find(raw, "\n%[activities%.", (a :: number) + 1)
+	local b = string.find(padded, "\n%[activities%.", (a :: number) + 1)
 	assert(b ~= nil, "missing [activities.*] after [clis.agy] in .models.toml")
-	return string.sub(raw, 1, a :: number) .. block .. string.sub(raw, b :: number)
+	return string.sub(string.sub(padded, 1, a :: number) .. block .. string.sub(padded, b :: number), 2)
 end
 
 local function swapAllModels(raw: string): string
@@ -223,7 +296,8 @@ return t.spec("c0500 AC2: tooling specs are invariant to root model swaps", func
 			t.expect(`invalid-toml:{rel}:{r.ok}`).toBe(`invalid-toml:{rel}:false`)
 		end
 
-		-- 2. xhigh in [clis.agy] fails models-pin, models-review-table, models-activities, and model-cmd
+		-- 2. xhigh introduced into [clis.agy] is now allowed for plain aliases (owner ruling 2026-12-20 / f0661),
+		--    while model-cmd still fails on xhigh
 		local withXhigh = swapAgyBlock(
 			realModels,
 			table.concat({
@@ -242,7 +316,8 @@ return t.spec("c0500 AC2: tooling specs are invariant to root model swaps", func
 		for _, idx in { 1, 2, 4, 5 } do
 			local rel = TOOL_SPECS[idx]
 			local r = runSpec(repo, rel, true)
-			t.expect(`xhigh:{rel}:{r.ok}`).toBe(`xhigh:{rel}:false`)
+			local want = idx ~= 4
+			t.expect(`xhigh:{rel}:{r.ok}`).toBe(`xhigh:{rel}:{want}`)
 		end
 
 		-- 3. Reviewer family equals writer family on agy fails models-review-table and models-activities
