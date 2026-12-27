@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +32,7 @@ var (
 	levelNumberRe     = regexp.MustCompile(`^\d+[.)]\s+`)
 	levelLineRe       = regexp.MustCompile(`^level\s*:\s*(.*?)\s*$`)
 	levelWordRe       = regexp.MustCompile(`^([A-Za-z0-9]+)\s*([A-Za-z0-9]*)`)
+	nonNegStopIntRe   = regexp.MustCompile(`^[0-9]+$`)
 )
 
 // MainCheckoutGuards verifies env.RepoRoot is the clean main checkout on branch main with publishing enabled.
@@ -532,6 +534,31 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 		return fmt.Sprintf("%s is %s on origin/main, not active: nothing to stop", id, now)
 	}
 
+	_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "fetch", "--quiet", "--prune", "origin")
+	layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
+
+	rawStops := strings.TrimSpace(raftFM["stops"])
+	prevStops := 0
+	if rawStops != "" {
+		n, cerr := strconv.Atoi(rawStops)
+		if !nonNegStopIntRe.MatchString(rawStops) || cerr != nil || n < 0 {
+			return CLIFailf("stop: %s: stops: must be a non-negative integer, got %q", raft.ID, rawStops)
+		}
+		prevStops = n
+	}
+	newStops := 0
+	tipSHA := ""
+	stopEscape := false
+	if raft.State == store.StateActive && len(layers) > 0 {
+		if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layers[len(layers)-1]); ok && len(tip) == 40 {
+			if tip != strings.TrimSpace(raftFM["stopped_tip"]) {
+				newStops = prevStops + 1
+				tipSHA = tip
+				stopEscape = true
+			}
+		}
+	}
+
 	raised, levelProblem := RaisedOf(ctx, e.RepoRoot, e.Environ, tracker, *raft)
 	if levelProblem != "" {
 		return CLIFailf("stop: %s: %s: fix the review's Level line before stopping the raft", raft.ID, levelProblem)
@@ -585,6 +612,10 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 
 		edits := map[string]map[string]string{
 			raft.ID: {"issues": "[]"},
+		}
+		if stopEscape {
+			edits[raft.ID]["stops"] = strconv.Itoa(newStops)
+			edits[raft.ID]["stopped_tip"] = tipSHA
 		}
 		released := make([]string, 0)
 		named := make([]string, 0)
@@ -664,12 +695,21 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 			}
 		}
 	} else if raft.State == store.StateActive {
-		_, pubErr = MoveOnOrigin(ctx, e, all, store.StateBacklog, value, fmt.Sprintf("tracker: stop %s %s", raft.ID, rtitle), stillActive, nil, nil, nil)
+		var edits map[string]map[string]string
+		if stopEscape {
+			edits = map[string]map[string]string{
+				raft.ID: {"stops": strconv.Itoa(newStops), "stopped_tip": tipSHA},
+			}
+		}
+		_, pubErr = MoveOnOrigin(ctx, e, all, store.StateBacklog, value, fmt.Sprintf("tracker: stop %s %s", raft.ID, rtitle), stillActive, nil, edits, nil)
 	} else {
 		_, pubErr = restampOnOrigin(ctx, e, all, value, fmt.Sprintf("tracker: %s prepared", raft.ID), stillActive)
 	}
 	if pubErr != nil {
 		return CLIFailf("stop: %s", pubErr.Error())
+	}
+	if stopEscape {
+		fmt.Fprintf(e.Stdout, "stop %d of %s is an escape: its lesson goes in %s's harvest.md before it is readied again (- escape stop %d (erred <skill>): ...)\n", newStops, raft.ID, raft.ID, newStops)
 	}
 	if len(left) > 0 {
 		fmt.Fprintf(e.Stderr, "warning: %s name %s but were not claimed with it; left as they are\n", strings.Join(left, ", "), raft.ID)
@@ -686,9 +726,7 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 		return CLIFailf("stopped on origin/main, but pulling the main checkout failed: %s", failed)
 	}
 	RemoveClaim(e.RepoRoot, raft.ID)
-	_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "fetch", "--quiet", "--prune", "origin")
 
-	layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
 	branch := fmt.Sprintf("%s-%s", raft.ID, raft.Slug)
 	exists := false
 	if len(layers) > 0 {

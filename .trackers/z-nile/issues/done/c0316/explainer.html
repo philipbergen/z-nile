@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="a0298aa547fe5e9e9d8d52088b027311b6a738509a407f8c9fdd2bb519a6ee3c">
+<meta name="zn-contract" content="dd5168bc81f7c7ae5fe9d0ebdb6e58b79f0f7dfda06c91b96e1398500945a9f2">
 <title>c0316: Goals and escapes</title>
 <style>
   :root {
@@ -83,6 +83,8 @@
     <li><code>z-nile/go/internal/cmd/status/status.go</code>: enforce defect <code>reworks:</code>, <code>HarvestProblem</code>, and pending backlog <code>redesign</code> at <code>status &lt;id&gt; prepared</code>.</li>
     <li><code>z-nile/go/internal/cmd/stagegate/stagegate.go</code>: enforce the same precedence for staged prep landings.</li>
     <li><code>z-nile/go/internal/cmd/done/done.go</code>: run <code>HarvestProblem</code> across raft and members when <code>harvestOn()</code> is true.</li>
+    <li><code>z-nile/go/internal/cmd/guardutil/layergit.go</code>: allow raft-level <code>harvest.md</code> and strict non-dot relative skill lesson files in <code>IsPostFinishPath</code>.</li>
+    <li><code>z-nile/go/internal/trackerstate/bindvet.go</code>: allow member-issue <code>harvest.md</code> and the same strict non-dot relative skill lesson files in <code>IsPostFinishPath</code> (alongside raft-level <code>harvest.md</code>) so post-finish harvest commits pass bind vetting.</li>
     <li><code>z-nile/go/internal/cmd/work/workread.go</code>: populate <code>HarvestOn</code> and load raft <code>harvest.md</code> in cold <code>work next</code>.</li>
     <li><code>z-nile/go/internal/cmd/work/hot.go</code>: populate <code>HarvestOn</code> in hot <code>work next</code> for parity.</li>
     <li><code>z-nile/go/internal/cmd/work/z-work.md</code>: document <code>stops:</code>, <code>stopped_tip:</code>, and <code>harvest-&lt;R&gt;</code> PRs (kept byte-identical to <code>z-work/SKILL.md</code>).</li>
@@ -167,6 +169,16 @@
     </ul>
     <ul class="cons">
       <li>The first lesson filename differs from the retired historical lesson, and <code>trace</code> skips ledger files for staleness.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Build guess G1: Add <code>.gitignore</code> to <code>acceptance/c0316_test.go</code>'s throwaway fixture</h3>
+    <ul class="pros">
+      <li>Adds a 1-line <code>.gitignore</code> (<code>.worktree/</code>, <code>.cache/</code>, <code>**/prompt.md</code>) inside <code>newFixture</code> so the throwaway git repo mirrors the real repository's ignored directories instead of committing a nested <code>capture-rw</code> gitlink or leaving lock/prompt files dirty before <code>stop</code>/<code>ready</code>.</li>
+      <li>Preserves all AC1–AC6 assertions, invariants, and <code>Overrides: none</code> unchanged (audit passed in <code>final-review-003.md</code>).</li>
+    </ul>
+    <ul class="cons">
+      <li>Modifies an existing file under <code>acceptance/</code>, which changes the contract hash from <code>a0298aa547fe</code> to <code>dd5168bc81f7</code> and requires human re-approval via <code>./zn approve c0316</code>.</li>
     </ul>
   </div>
 </section>

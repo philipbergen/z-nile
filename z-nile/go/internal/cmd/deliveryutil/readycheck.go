@@ -125,6 +125,7 @@ type ReadyRaft struct {
 	PreCodeApprovalOff bool
 	UnapprovedGuesses  bool
 	Light              bool
+	HarvestOn          bool
 	OnMembers          []string
 	Landed             map[string]bool
 }
@@ -702,6 +703,12 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 	if r.Questions {
 		return fmt.Sprintf("%s has questions.md: a human has to answer before it can be readied", r.ID), true
 	}
+	if r.HarvestOn {
+		harvestText, hasHarvest := r.Files["harvest.md"]
+		if why := StopHarvestProblem(r.ID, r.Doc, harvestText, hasHarvest); why != "" {
+			return why, true
+		}
+	}
 	if len(r.Members) == 0 {
 		return fmt.Sprintf("%s has no member issues", r.ID), true
 	}
@@ -1033,11 +1040,12 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 		})
 	}
 	raftFiles := walkFilesMatching(filepath.Join(dir, filepath.FromSlash(raft.Dir)), func(rel string) bool {
-		return rel == "check.sh" || rel == "questions.md" ||
+		return rel == "check.sh" || rel == "harvest.md" || rel == "questions.md" ||
 			rcDesignReviewNameRe.MatchString(rel) ||
 			strings.HasPrefix(rel, "design-refute-") && strings.HasSuffix(rel, ".md")
 	})
 	preCodeOff, _ := PreCodeApprovalOff(ctx, dir, env)
+	harvestOn := HarvestOn(ctx, dir, env)
 	for i := range built {
 		mf := cli.LenientFront(built[i].Doc)
 		built[i].IssueType = mf["type"]
@@ -1082,6 +1090,7 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 		PreCodeApprovalOff: preCodeOff,
 		UnapprovedGuesses:  prof != nil && prof.UnapprovedGuesses,
 		Light:              raftFM["light"] == "true",
+		HarvestOn:          harvestOn,
 		OnMembers:          onMembers,
 		Landed:             landed,
 	})

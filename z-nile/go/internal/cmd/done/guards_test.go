@@ -32,6 +32,7 @@ func layered(t *testing.T, o deliverytest.Options, verdict string) *deliverytest
 	r.StartLayer()
 	if verdict != "" {
 		r.Write(deliverytest.RaftDir+"/final-review-001.md", "# Review 001\n\n### F1 [high] something\nWhere: x\n\nVerdict: "+verdict+"\n")
+		r.Write(deliverytest.RaftDir+"/harvest.md", "- final-review-001 F1 (erred zz-execute): one-off: fixture finding\n")
 		r.Commit("R0001: final-review-001")
 	}
 	return r

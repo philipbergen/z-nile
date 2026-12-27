@@ -206,7 +206,7 @@ func ReworkLines(rows []ReworkRow, verdicts []ReworkVerdict, historyKnown bool) 
 	}
 
 	out := []string{
-		"Rework = shipped defects / (shipped defects + features). Target: under 20%.",
+		"Rework = shipped defects / (shipped defects + features). The 20% target is history: the target is no escape after a merge.",
 		"Rework counts every phase, capture to deliver. A defect counts when what it fixes (fixes:) was done when it was captured.",
 		"  by lines added:  " + formatReworkShare(float64(shipped.added), float64(shipped.added+feature.added), true),
 		"  by issues:       " + formatReworkShare(float64(shipped.count), float64(shipped.count+feature.count), true),
