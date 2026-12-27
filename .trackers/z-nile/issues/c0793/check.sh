@@ -9,6 +9,7 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: portBoard strips kzone when dated is false and stays byte-identical to c0594" \
+  bash -c 'cmp -s go/internal/porttest/port_cases_test.go tests/acceptance/c0594/port_cases_test.go && grep -q "delete(data, \"kzone\")" go/internal/porttest/port_cases_test.go && cd go && go test ./internal/porttest -run TestPortBoard'
 
 finish
