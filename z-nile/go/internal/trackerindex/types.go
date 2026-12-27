@@ -420,6 +420,7 @@ type WorkItemSummary struct {
 // WorkRaftSummary captures the indexed facts for one non-done raft in QueryWorkSummary.
 type WorkRaftSummary struct {
 	ID              string   `json:"id"`
+	Slug            string   `json:"slug,omitempty"`
 	Title           string   `json:"title,omitempty"`
 	Where           string   `json:"where,omitempty"`
 	Root            string   `json:"root,omitempty"`
@@ -451,6 +452,7 @@ type WorkSummary struct {
 	TrackerTreeSHA     string                 `json:"tracker_tree"`
 	PreCodeApprovalOff bool                   `json:"pre_code_approval_off"`
 	DoneDeps           []string               `json:"done_deps,omitempty"`
+	TakenRaftSlugs     []string               `json:"taken_raft_slugs,omitempty"`
 	Items              []WorkItemSummary      `json:"items"`
 	Rafts              []WorkRaftSummary      `json:"rafts"`
 	Claims             []IndexedClaim         `json:"claims"`

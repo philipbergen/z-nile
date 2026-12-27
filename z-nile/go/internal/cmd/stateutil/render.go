@@ -342,6 +342,11 @@ func ReserveID(space string, used []string, read func(string) (string, bool, err
 
 // ReserveIDOnOrigin pushes only the raised counter to origin/main and returns the reserved number (hasCounter=false if absent).
 func ReserveIDOnOrigin(ctx context.Context, env guardutil.Env, space string, extra []string) (int, bool, error) {
+	return ReserveIDOnOriginCheck(ctx, env, space, extra, nil)
+}
+
+// ReserveIDOnOriginCheck checks snap via check before reserving and pushing only the raised counter to origin/main.
+func ReserveIDOnOriginCheck(ctx context.Context, env guardutil.Env, space string, extra []string, check func(publish.Snapshot) error) (int, bool, error) {
 	e := env.Normalized()
 	pub := Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
 	if err := RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
@@ -350,6 +355,11 @@ func ReserveIDOnOrigin(ctx context.Context, env guardutil.Env, space string, ext
 	chosen := 0
 	hasCounter := false
 	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+		if check != nil {
+			if err := check(snap); err != nil {
+				return nil, err
+			}
+		}
 		kind := "issue"
 		if space == "raft" {
 			kind = "raft"
@@ -378,6 +388,10 @@ func ReserveIDOnOrigin(ctx context.Context, env guardutil.Env, space string, ext
 		Env:   e.Environ,
 	})
 	if err != nil {
+		var ce CLIFailError
+		if errors.As(err, &ce) {
+			return 0, false, err
+		}
 		return 0, false, CLIFailf("could not reserve a number on origin/main: %s", err.Error())
 	}
 	return chosen, hasCounter, nil
@@ -388,4 +402,31 @@ func storeKindOf(space string) store.Kind {
 		return store.KindRaft
 	}
 	return store.KindIssue
+}
+
+// ItemDocPath matches <root>/<dir>/[active/|done/|retired/]<id>/<id>.md across roots (unlike publish.ItemPath, it includes retired/).
+func ItemDocPath(rel string, roots []string, dir string, isID func(string) bool) (id, itemDir string, ok bool) {
+	for _, root := range roots {
+		rest, hasRoot := strings.CutPrefix(rel, root+"/"+dir+"/")
+		if !hasRoot {
+			continue
+		}
+		for _, st := range []string{"active/", "done/", "retired/"} {
+			if s, found := strings.CutPrefix(rest, st); found {
+				rest = s
+				break
+			}
+		}
+		slash := strings.IndexByte(rest, '/')
+		if slash <= 0 {
+			return "", "", false
+		}
+		candID := rest[:slash]
+		candRel := rest[slash+1:]
+		if !isID(candID) || candRel != candID+".md" {
+			return "", "", false
+		}
+		return candID, rel[:len(rel)-len(candRel)-1], true
+	}
+	return "", "", false
 }

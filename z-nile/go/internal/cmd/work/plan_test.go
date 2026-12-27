@@ -248,6 +248,7 @@ func TestCollectAndCollectHotPlanParityAndIsolation(t *testing.T) {
 				"tracker_tree":          res.TrackerTreeSHA,
 				"pre_code_approval_off": res.PreCodeApprovalOff,
 				"done_deps":             res.DoneDeps,
+				"taken_raft_slugs":      res.TakenRaftSlugs,
 				"items":                 res.ItemsRaw,
 				"rafts":                 res.RaftsRaw,
 				"claims":                res.ClaimsRaw,

@@ -165,9 +165,9 @@ return t.spec("d0694 AC2: watch-map-miss deduplication rules", function(it)
 			}, { "pickman/tests/unit/miss.spec.luau" })
 
 			local out = zn(f, { "watch-net" })
-			t.assert(has(out, "(watch-map-miss)"), out)
+			t.assert(has(out, "(watch-map-miss-2)"), out)
 			t.assert(not has(out, "is already open"), out)
-			t.expect(#openChoresNamed(f, "watch-map-miss")).toBe(1)
+			t.expect(#openChoresNamed(f, "watch-map-miss-2")).toBe(1)
 		end
 	)
 

@@ -16,6 +16,7 @@ import (
 	"znile/internal/fsx"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 const (
@@ -178,12 +179,15 @@ func docsNaming(ctx context.Context, r repo, slug string) []string {
 // openItem reports whether an item of itemType with this slug is open. A document that only quotes the slug, in a design or a review, is none.
 func openItem(ctx context.Context, r repo, itemType, slug string) bool {
 	for _, rel := range docsNaming(ctx, r, slug) {
+		if !strings.Contains(rel, "/issues/") {
+			continue
+		}
 		raw, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(rel)))
 		if err != nil {
 			continue
 		}
 		front := cli.LenientFront(string(raw))
-		if front["type"] == itemType && front["slug"] == slug && IsOpenDefect(rel, string(raw)) {
+		if front["type"] == itemType && trackerfmt.MatchesSuffixedSlug(front["slug"], slug) && IsOpenDefect(rel, string(raw)) {
 			return true
 		}
 	}
@@ -198,6 +202,33 @@ func openDefect(ctx context.Context, r repo, slug string) bool {
 // openChore reports whether a chore with this slug is open.
 func openChore(ctx context.Context, r repo, slug string) bool {
 	return openItem(ctx, r, "chore", slug)
+}
+
+func scanIssueSlugs(dir string, reg projects.Registry) map[string]bool {
+	taken := make(map[string]bool)
+	for _, root := range reg.Roots() {
+		for _, st := range []string{"", "active/", "done/", "retired/"} {
+			base := filepath.Join(dir, filepath.FromSlash(root+"/issues/"+st))
+			entries, err := os.ReadDir(base)
+			if err != nil {
+				continue
+			}
+			for _, e := range entries {
+				name := e.Name()
+				if !e.IsDir() || !store.IsIssueID(name) {
+					continue
+				}
+				raw, rerr := os.ReadFile(filepath.Join(base, name, name+".md"))
+				if rerr != nil {
+					continue
+				}
+				if s := cli.LenientFront(string(raw))["slug"]; s != "" {
+					taken[s] = true
+				}
+			}
+		}
+	}
+	return taken
 }
 
 // write adds the defect to z-nile's tracker in the worktree, under the next free number, and raises the counter.
@@ -233,6 +264,10 @@ func (n *net) write(ctx context.Context, d defect) (string, error) {
 				used = append(used, m[1])
 			}
 		}
+	}
+	takenIssues := scanIssueSlugs(dir, reg)
+	if d.slug != "" {
+		d.slug = trackerfmt.FreeSlug(d.slug, takenIssues)
 	}
 	number := stateutil.NextFreeID("issue", counter, used)
 	prefix := d.idPrefix

@@ -10,6 +10,7 @@ import (
 	"znile/internal/outcomes"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/trackerfmt"
 	"znile/internal/watchmap"
 )
 
@@ -240,7 +241,7 @@ func vetWatchNetItems(zRoot string, itemEntries map[string][]Entry, baseTree, re
 			if typ != "chore" {
 				return nil, fmt.Sprintf("%s type is %q, want chore", docEntry.Path, typ)
 			}
-			if slug != "watch-map-miss" {
+			if !trackerfmt.MatchesSuffixedSlug(slug, "watch-map-miss") {
 				return nil, fmt.Sprintf("%s has unsupported watch-net chore slug %q", docEntry.Path, slug)
 			}
 			if normCheck != watchNetStubMapMiss {
@@ -255,11 +256,11 @@ func vetWatchNetItems(zRoot string, itemEntries map[string][]Entry, baseTree, re
 				if normCheck != watchNetStubMiss {
 					return nil, fmt.Sprintf("%s check.sh does not match watch-miss stub", checkEntry.Path)
 				}
-			case slug == "suite-red":
+			case trackerfmt.MatchesSuffixedSlug(slug, "suite-red"):
 				if normCheck != watchNetStubFull {
 					return nil, fmt.Sprintf("%s check.sh does not match suite-red stub", checkEntry.Path)
 				}
-			case slug == "slow-tier-red":
+			case trackerfmt.MatchesSuffixedSlug(slug, "slow-tier-red"):
 				if normCheck != watchNetStubSlow {
 					return nil, fmt.Sprintf("%s check.sh does not match slow-tier-red stub", checkEntry.Path)
 				}
@@ -525,9 +526,9 @@ func VetWatchNetCommit(git Git, sha string, regAtParent func(ref string) (projec
 		mapMissCount := 0
 		for _, it := range items {
 			switch {
-			case it.typ == "chore" && it.slug == "watch-map-miss":
+			case it.typ == "chore" && trackerfmt.MatchesSuffixedSlug(it.slug, "watch-map-miss"):
 				mapMissCount++
-			case it.typ == "defect" && it.slug == "suite-red":
+			case it.typ == "defect" && trackerfmt.MatchesSuffixedSlug(it.slug, "suite-red"):
 				suiteRedCount++
 				outcomeDefectID = it.id
 			case it.typ == "defect" && strings.HasPrefix(it.slug, "watch-miss-"):
@@ -542,12 +543,12 @@ func VetWatchNetCommit(git Git, sha string, regAtParent func(ref string) (projec
 			return false, fmt.Sprintf("extend commit may add at most 1 suite-red defect (got %d)", suiteRedCount)
 		}
 	case watchNetSubjSuiteRed:
-		if len(items) != 1 || items[0].typ != "defect" || items[0].slug != "suite-red" {
+		if len(items) != 1 || items[0].typ != "defect" || !trackerfmt.MatchesSuffixedSlug(items[0].slug, "suite-red") {
 			return false, fmt.Sprintf("suite-red commit must add exactly 1 suite-red defect (got %d)", len(items))
 		}
 		outcomeDefectID = items[0].id
 	case watchNetSubjSlowRed:
-		if len(items) != 1 || items[0].typ != "defect" || items[0].slug != "slow-tier-red" {
+		if len(items) != 1 || items[0].typ != "defect" || !trackerfmt.MatchesSuffixedSlug(items[0].slug, "slow-tier-red") {
 			return false, fmt.Sprintf("slow-tier-red commit must add exactly 1 slow-tier-red defect (got %d)", len(items))
 		}
 		outcomeDefectID = items[0].id

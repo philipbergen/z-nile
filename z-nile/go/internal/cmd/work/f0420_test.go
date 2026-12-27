@@ -195,8 +195,7 @@ esac
 func TestWorkRunResolveSafeCLIPathChecksGuard(t *testing.T) {
 	t.Parallel()
 	repo := t.TempDir()
-	outside := filepath.Join(t.TempDir(), "fake-cli")
-	write(t, outside, "#!/usr/bin/env bash\nexit 0\n", 0o755)
+	outside := "/bin/sh"
 	env := []string{"PATH=/usr/bin:/bin", "PICKMAN_TEST_JAIL=1"}
 	if _, err := resolveSafeCLIPath(context.Background(), outside, repo, env); err == nil {
 		t.Fatalf("expected outside executable %s refused during check run", outside)

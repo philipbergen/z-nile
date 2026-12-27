@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // ClusterIssue holds the facts for one issue used by concept-coupled clustering.
@@ -535,6 +536,17 @@ func FilterClusterScope(issues []ClusterIssue, rafts []ClusterRaft, allowed map[
 
 // PlanCoupledRaftsScoped turns issues and rafts into deterministic raft-plan proposals limited to allowed IDs (nil for all).
 func PlanCoupledRaftsScoped(issues []ClusterIssue, rafts []ClusterRaft, allowed map[string]bool) RaftPlan {
+	return PlanCoupledRaftsScopedWithSlugs(issues, rafts, allowed, nil)
+}
+
+// PlanCoupledRaftsScopedWithSlugs turns issues and rafts into deterministic proposals, picking free suffixed slugs against takenRafts.
+func PlanCoupledRaftsScopedWithSlugs(issues []ClusterIssue, rafts []ClusterRaft, allowed map[string]bool, takenRafts map[string]bool) RaftPlan {
+	taken := make(map[string]bool, len(takenRafts))
+	for s, used := range takenRafts {
+		if used && s != "" {
+			taken[s] = true
+		}
+	}
 	issues, rafts = FilterClusterScope(issues, rafts, allowed)
 	byID := make(map[string]ClusterIssue, len(issues))
 	for _, it := range issues {
@@ -576,10 +588,12 @@ func PlanCoupledRaftsScoped(issues []ClusterIssue, rafts []ClusterRaft, allowed 
 		}
 		if len(g.Members) >= 2 {
 			first := g.Members[0]
+			slug := trackerfmt.FreeSlug("coupled-"+first, taken)
+			taken[slug] = true
 			plan.Proposals = append(plan.Proposals, RaftProposal{
 				Action:  "new-raft",
 				Type:    g.Type,
-				Slug:    "coupled-" + first,
+				Slug:    slug,
 				Project: byID[first].Project,
 				Members: g.Members,
 				Reason:  g.Reason,

@@ -298,6 +298,19 @@ func QueryWorkSummary(s *Snapshot, q WorkQuery) (WorkSummary, error) {
 		}
 	}
 
+	takenRaftSlugSet := make(map[string]bool)
+	for _, id := range s.ItemIDs {
+		it := s.Items[id]
+		if it != nil && it.Kind == "raft" && it.DocExists && strings.HasPrefix(it.Slug, "coupled-") {
+			takenRaftSlugSet[it.Slug] = true
+		}
+	}
+	takenRaftSlugs := make([]string, 0, len(takenRaftSlugSet))
+	for slug := range takenRaftSlugSet {
+		takenRaftSlugs = append(takenRaftSlugs, slug)
+	}
+	sort.Strings(takenRaftSlugs)
+
 	items := make([]WorkItemSummary, 0)
 	rafts := make([]WorkRaftSummary, 0)
 	for _, id := range s.ItemIDs {
@@ -432,6 +445,7 @@ func QueryWorkSummary(s *Snapshot, q WorkQuery) (WorkSummary, error) {
 			}
 			rafts = append(rafts, WorkRaftSummary{
 				ID:              it.ID,
+				Slug:            it.Slug,
 				Title:           it.Title,
 				Where:           it.Where,
 				Root:            it.Root,
@@ -482,6 +496,7 @@ func QueryWorkSummary(s *Snapshot, q WorkQuery) (WorkSummary, error) {
 		TrackerTreeSHA:     s.Key.TrackerTreeSHA,
 		PreCodeApprovalOff: s.PreCodeApprovalOff,
 		DoneDeps:           doneDeps,
+		TakenRaftSlugs:     takenRaftSlugs,
 		Items:              items,
 		Rafts:              rafts,
 		Claims:             claims,

@@ -1001,6 +1001,7 @@ z-nile/go/internal/trackerfmt/ready_test.go
 z-nile/go/internal/trackerfmt/rework.go
 z-nile/go/internal/trackerfmt/rounds.go
 z-nile/go/internal/trackerfmt/sections.go
+z-nile/go/internal/trackerfmt/slugs.go
 z-nile/go/internal/trackerfmt/spend.go
 z-nile/go/internal/trackerindex/f0420_test.go
 z-nile/go/internal/trackerindex/f0714_review_test.go

@@ -365,6 +365,7 @@ func RunAuditTree(t Tree) []Problem {
 	byID := make(map[string][]string)
 	byIDOrder := make([]string, 0)
 	used := make([]string, 0, len(found))
+	slugged := make([]trackerfmt.Slugged, 0, len(found))
 
 	for _, f := range found {
 		key := f.Kind + ":" + f.ID
@@ -379,6 +380,12 @@ func RunAuditTree(t Tree) []Problem {
 		}
 		relDoc := f.Path + "/" + f.ID + ".md"
 		if _, fm, ok := readDoc(relDoc); ok {
+			slugged = append(slugged, trackerfmt.Slugged{
+				Kind: f.Kind,
+				Slug: fm["slug"],
+				ID:   f.ID,
+				Path: f.Path,
+			})
 			if fm["id"] != "" && fm["id"] != f.ID {
 				add("error", "id-mismatch", f.Path, fmt.Sprintf("%s.md says id: %s", f.ID, fm["id"]))
 			}
@@ -453,6 +460,14 @@ func RunAuditTree(t Tree) []Problem {
 				add("error", "duplicate", p, "the same id is also at "+strings.Join(others, ", "))
 			}
 		}
+	}
+
+	for _, c := range trackerfmt.SlugClashes(slugged) {
+		hint := "edit slug: in all but one; branch and worktree names need not follow"
+		if c.Kind == "raft" {
+			hint = "edit slug: in all but one, never in a raft that has its <id>-<slug> branch (one cut before layer branches): the branch name is derived from it"
+		}
+		add("error", "slug-duplicate", c.Paths[0], fmt.Sprintf("%s %s: %s (%s)", c.Kind, c.Slug, strings.Join(c.IDs, ", "), hint))
 	}
 
 	type itemInfo struct {

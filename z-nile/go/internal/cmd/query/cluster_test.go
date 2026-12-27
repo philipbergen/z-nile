@@ -212,3 +212,22 @@ func TestClosureOfAndPlanCoupledRaftsScoped(t *testing.T) {
 		t.Fatalf("ClosureOf(f9999) = %v, want nil", miss)
 	}
 }
+
+func TestPlanCoupledRaftsScopedWithSlugs(t *testing.T) {
+	t.Parallel()
+	issues := []query.ClusterIssue{
+		{ID: "c0010", Root: ".trackers/z-nile", Project: "z-nile", Type: "chore", Status: "prepared", DesignReady: true, Cohort: "a"},
+		{ID: "c0011", Root: ".trackers/z-nile", Project: "z-nile", Type: "chore", Status: "prepared", DesignReady: true, Cohort: "a"},
+	}
+	taken := map[string]bool{
+		"coupled-c0010":   true,
+		"coupled-c0010-2": true,
+	}
+	plan := query.PlanCoupledRaftsScopedWithSlugs(issues, nil, nil, taken)
+	if len(plan.Proposals) != 1 || plan.Proposals[0].Slug != "coupled-c0010-3" {
+		t.Fatalf("got proposals %+v, want coupled-c0010-3", plan.Proposals)
+	}
+	if taken["coupled-c0010-3"] {
+		t.Fatal("PlanCoupledRaftsScopedWithSlugs must not mutate caller's taken map")
+	}
+}

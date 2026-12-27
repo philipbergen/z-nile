@@ -646,3 +646,75 @@ func TestCheckReadyTributary(t *testing.T) {
 		t.Fatalf("missing tributaries.toml with non-empty tributary should fail naming id, tributary, and tributaries.toml; got %v", err)
 	}
 }
+
+func TestTakenRaftSlugsOnOriginFailsClosed(t *testing.T) {
+	t.Parallel()
+	env := guardutil.Env{RepoRoot: t.TempDir(), Environ: []string{"PATH=" + readyTestCleanPath()}}
+	snap := publish.Snapshot{Roots: []string{".trackers/z-nile"}, Base: ""}
+	if _, err := takenRaftSlugsOnOrigin(context.Background(), env, snap, "foo"); err == nil {
+		t.Fatal("empty snapshot base should fail closed")
+	}
+	// Bad revision must fail closed (git grep exit != 0 and != 1).
+	dir := t.TempDir()
+	git := readyTestRealGit(t)
+	gitEnv := []string{
+		"PATH=" + readyTestCleanPath(),
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_SYSTEM=/dev/null",
+		"GIT_AUTHOR_NAME=t",
+		"GIT_AUTHOR_EMAIL=t@example.invalid",
+		"GIT_COMMITTER_NAME=t",
+		"GIT_COMMITTER_EMAIL=t@example.invalid",
+	}
+	cmd := exec.Command(git, "init", "-q", "-b", "main", dir)
+	cmd.Env = gitEnv
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	env2 := guardutil.Env{RepoRoot: dir, Environ: gitEnv}
+	snap2 := publish.Snapshot{Roots: []string{".trackers/z-nile"}, Base: "0000000000000000000000000000000000000000"}
+	if _, err := takenRaftSlugsOnOrigin(context.Background(), env2, snap2, "foo"); err == nil {
+		t.Fatal("non-existent git grep base revision must fail closed")
+	}
+
+	// Retired raft on snap.Base must be detected (publish.ItemPath omits retired/).
+	retiredPath := ".trackers/z-nile/rafts/retired/R0013/R0013.md"
+	retiredBody := "---\nid: R0013\ntype: chore\nslug: solo-re-ready\nretired: R0011\nstatus: retired\n---\n# R0013\n"
+	if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(retiredPath)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, retiredPath), []byte(retiredBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"add", "-A"}, {"commit", "-qm", "seed retired"}} {
+		c := exec.Command(git, args...)
+		c.Dir, c.Env = dir, gitEnv
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	revCmd := exec.Command(git, "rev-parse", "HEAD")
+	revCmd.Dir, revCmd.Env = dir, gitEnv
+	shaRaw, err := revCmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap3 := publish.Snapshot{
+		Roots: []string{".trackers/z-nile"},
+		Base:  strings.TrimSpace(string(shaRaw)),
+		Read: func(p string) (string, bool, error) {
+			if p == retiredPath {
+				return retiredBody, true, nil
+			}
+			return "", false, nil
+		},
+	}
+	taken, err := takenRaftSlugsOnOrigin(context.Background(), env2, snap3, "solo-re-ready")
+	if err != nil {
+		t.Fatalf("takenRaftSlugsOnOrigin(retired): %v", err)
+	}
+	if !taken["solo-re-ready"] {
+		t.Fatalf("expected retired raft slug detected, got %v", taken)
+	}
+}
