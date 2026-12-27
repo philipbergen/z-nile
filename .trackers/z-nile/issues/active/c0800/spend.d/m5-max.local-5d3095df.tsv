@@ -4,3 +4,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-27 05:26	static	0	0	test			115.810	11.342		115.810	tokens,ai
 2026-12-27 05:26	1 spec	0	0	test			5.838	3.523		5.838	tokens,ai
 2026-12-27 05:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 05:29	R0540: add trace-001.md skeleton	0	0	deliver							tokens,wall,cpu,ai
