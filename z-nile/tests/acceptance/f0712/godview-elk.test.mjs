@@ -266,7 +266,7 @@ test("AC2: cross-tributary Teleport Placeholders and Linkbacks render below sour
     assert.equal(h.elOf(".gv-sidepane").getAttribute("data-selected"), "f0041", "portal jump focuses target f0041");
     assert.equal(h.all('[data-gv-unfilter="tributary"][data-value="ui"]').length, 0, "portal jump clears conflicting tributary filter");
   } else {
-    if (h.elOf("svg.gv-edges")) {
+    if (h.all("svg.gv-edges").length > 0) {
       const marker = h.elOf("svg.gv-edges marker#gv-arrow");
       assert.ok(marker, "SVG arrowhead marker #gv-arrow exists");
       assert.equal(marker.getAttribute("markerUnits"), "userSpaceOnUse", "arrowhead uses fixed-size userSpaceOnUse");
@@ -276,7 +276,7 @@ test("AC2: cross-tributary Teleport Placeholders and Linkbacks render below sour
     await flushElk(h);
     const pill = h.elOf('[data-gv-unfilter="tributary"][data-value="ui"]');
     assert.ok(pill, "visible removable active-filter pill rendered for tributary ui");
-    const jump = h.elOf('.gv-river .gv-portal [data-gv-jump="f0041"]') || h.elOf('[data-col-trib="ui"] [data-gv-jump="f0041"]');
+    const jump = h.all('.gv-river .gv-portal [data-gv-jump="f0041"]')[0] || h.all('[data-col-trib="ui"] [data-gv-jump="f0041"]')[0];
     assert.ok(jump, "cross-tributary jump link to f0041 exists");
     h.click(jump);
     await flushElk(h);

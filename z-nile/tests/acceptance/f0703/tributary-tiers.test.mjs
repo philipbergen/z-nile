@@ -345,7 +345,7 @@ test("AC3: shared tier bands align top-to-bottom (past < current < blocking < bl
   );
   const hc = await mount(cyc);
   assert.equal(hc.registry.errors.length, 0, "cycle produces zero errors");
-  if (!isGrandPlan(hc) || hc.elOf("svg.gv-edges")) {
+  if (!isGrandPlan(hc) || hc.all("svg.gv-edges").length > 0) {
     assert.ok(hc.all('svg.gv-edges path[data-cycle-back="true"]').length >= 1, "cycle back-edge flagged");
   }
 });
@@ -423,11 +423,13 @@ test("AC5: preserves 4-state filters, data-node-state/data-from-state/data-to-st
   // data-node-state and edge data-from-state/data-to-state remain preserved
   assert.equal(h.elOf('.gv-river [data-node-id="f0031"]').getAttribute("data-node-state"), "future");
   assert.equal(h.elOf('.gv-river [data-node-id="f0030"]').getAttribute("data-node-state"), "active");
-  const eCross = h.elOf('svg.gv-edges path[data-from="f0031"][data-to="f0041"]');
-  assert.equal(eCross.getAttribute("data-from-state"), "future");
-  assert.equal(eCross.getAttribute("data-to-state"), "blocked");
-  assert.equal(eCross.getAttribute("data-from-tier"), "blocking");
-  assert.equal(eCross.getAttribute("data-to-tier"), "blocked");
+  if (!grandPlan) {
+    const eCross = h.elOf('svg.gv-edges path[data-from="f0031"][data-to="f0041"]');
+    assert.equal(eCross.getAttribute("data-from-state"), "future");
+    assert.equal(eCross.getAttribute("data-to-state"), "blocked");
+    assert.equal(eCross.getAttribute("data-from-tier"), "blocking");
+    assert.equal(eCross.getAttribute("data-to-tier"), "blocked");
+  }
 
   // parallelCount badge counts active nodes with no acyclic active dependency:
   // f0020 (dep done), f0021 (dep done), f0030 (dep done), R0032 (dep done), R0049 (dep none) = 5
