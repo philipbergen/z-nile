@@ -1,0 +1,25 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 19:39	4 runs	0	0	other			19.905	13.389			tokens,ai
+2026-12-27 19:41	f0755: Grand Plan tributary grid view	229	56	build							tokens,wall,cpu,ai
+2026-12-27 19:44	static	0	0	test			33.612	44.939		33.612	tokens,ai
+2026-12-27 19:44	1 spec	0	0	test			9.938	5.414		9.938	tokens,ai
+2026-12-27 19:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 19:47	R0551: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 19:49	affected	0	0	test			54.971	35.579		54.971	tokens,ai
+2026-12-27 19:53	affected	0	0	test			10.404	7.086		10.404	tokens,ai
+2026-12-27 19:55	R0551: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 19:55	2 runs	0	0	other			0.583	0.687			tokens,ai
+2026-12-27 19:55	f0755: sync cross-toggle on layout switch (F2)	19	1	code-review							tokens,wall,cpu,ai
+2026-12-27 19:56	R0551: final-refute-001, open F1, and handoff	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 22:20	static	0	0	test			80.116	43.492		80.116	tokens,ai
+2026-12-27 22:22	static	0	0	test			39.461	21.221		39.461	tokens,ai
+2026-12-27 22:22	1 spec	0	0	test			23.319	6.726		23.319	tokens,ai
+2026-12-27 22:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 22:25	affected	0	0	test			37.278	32.916		37.278	tokens,ai
+2026-12-27 22:25	affected	0	0	test			11.441	7.765		11.441	tokens,ai
+2026-12-27 22:27	R0551: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 22:27	R0551: refresh explainer.html for G5 and answer final-review-002 F1	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 22:27	R0551: record prompt-failure note, harvest, and refute-002 sha	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 22:28	R0551: fix Prompt failure quote format	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 22:28	R0551: cite z-design/conflict-claims-read-the-other-edit in harvest	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 23:18	R0551: bind f0755	234	45	deliver	18712122	gemini-helium-medium					wall,cpu,ai

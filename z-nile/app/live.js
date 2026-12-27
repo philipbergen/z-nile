@@ -1685,6 +1685,9 @@
     const GV_TIER_LABEL = Object.freeze({ past: "Past", current: "Current", blocking: "Blocking", blocked: "Blocked", future: "Future" });
     const GV_RUNGS = Object.freeze(["past", "current", "blocking", "blocked", "future", "backlog"]);
     const GV_RUNG_LABEL = Object.freeze({ past: "Recently Done", current: "Running", blocking: "Blocking", blocked: "Blocked", future: "Future", backlog: "Backlog" });
+    const GV_PLACEMENTS = Object.freeze(["blocked", "blocking", "running", "recent"]);
+    const GV_PLACEMENT_LABEL = Object.freeze({ blocked: "Blocked", blocking: "Blocking Critical Path", running: "Running Now", recent: "Most Recent" });
+    const GV_TIER_RANK = Object.freeze({ past: 0, current: 1, blocking: 2, blocked: 3, future: 4, backlog: 5 });
     function isPreparedUnit(u) {
       if (!u) return false;
       if (u.kind === "raft") return true;
@@ -1839,6 +1842,51 @@
       const searchQ = S(flt.query || "").trim().toLowerCase();
 
       const allTopUnits = allUnits.filter(u => !raftOfMember.has(u.id));
+      const blockedByTribsMap = new Map();
+      const blockingTribsMap = new Map();
+      const globalXUpMap = new Map();
+      const globalXDownMap = new Map();
+      const tribLastRun = new Map();
+      const addTribEdge = (map, k, v) => {
+        if (!map.has(k)) map.set(k, new Set());
+        map.get(k).add(v);
+      };
+      const addXRef = (map, id, ref) => {
+        if (!map.has(id)) map.set(id, []);
+        const list = map.get(id);
+        if (!list.some(x => x.trib === ref.trib)) list.push(ref);
+      };
+      const bumpLastRun = (trib, sec) => {
+        if (typeof sec !== "number" || !Number.isFinite(sec) || sec < 0) return;
+        const prev = tribLastRun.get(trib) || 0;
+        if (sec > prev) tribLastRun.set(trib, sec);
+      };
+      for (const u of allTopUnits) {
+        if (u.state === "closed" || u.state === "retired" || u.state === "withdrawn") continue;
+        const uTrib = u.tributary || "unsorted";
+        bumpLastRun(uTrib, u.since);
+        if (u.state !== "backlog" && u.state !== "active") continue;
+        for (const d of effOf(u)) {
+          const du = indexById.get(d);
+          if (!du || (du.state !== "backlog" && du.state !== "active")) continue;
+          const dTrib = du.tributary || "unsorted";
+          if (dTrib !== uTrib) {
+            addTribEdge(blockedByTribsMap, uTrib, dTrib);
+            addTribEdge(blockingTribsMap, dTrib, uTrib);
+            addXRef(globalXUpMap, u.id, { trib: dTrib, id: du.id, proj: du.project || "" });
+            addXRef(globalXDownMap, du.id, { trib: uTrib, id: u.id, proj: u.project || "" });
+          }
+        }
+      }
+      if (thOk) {
+        for (const t of themesResp.facts.themes) {
+          if (!isObj(t) || !t.id) continue;
+          const tTrib = S(t.id);
+          for (const tu of Array.isArray(t.units) ? t.units : []) {
+            if (isObj(tu)) bumpLastRun(tTrib, tu.since);
+          }
+        }
+      }
       const unlandedDepCount = new Map();
       for (const u of allTopUnits) {
         if (u.state !== "backlog" && u.state !== "active") continue;
@@ -1986,8 +2034,8 @@
           worker,
           unblocks: unlandedDepCountOf(u.id),
           unmetCount,
-          xUpTribs: [],
-          xDownTribs: [],
+          xUpTribs: (globalXUpMap.get(u.id) || []).slice(),
+          xDownTribs: (globalXDownMap.get(u.id) || []).slice(),
           chain: "",
           members: u.kind === "raft" ? topoMembers(u.members) : [],
           deps,
@@ -2226,13 +2274,30 @@
       }
 
       const nodes = sortedIds.map(id => nodeMap.get(id));
+      const formatUtcDate = sec => (sec > 0 ? new Date(sec * 1000).toISOString().slice(0, 10) : "—");
       const columns = colOrder.map(trib => {
         const cm = colMeta.get(trib);
         const colNodes = nodes.filter(n => n.tributary === trib).sort((p, q) => (p.y - q.y) || (p.x - q.x));
         const colBoxes = depthBoxes.filter(b => b.tributary === trib).sort((p, q) => p.y - q.y);
         const cs = colStats.get(trib) || { run: 0, wait: 0, blocking: 0, open: 0, total: colNodes.length };
-        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes, depthBoxes: colBoxes, stats: cs };
+        const blockedByTribs = Array.from(blockedByTribsMap.get(trib) || []).sort();
+        const blockingTribs = Array.from(blockingTribsMap.get(trib) || []).sort();
+        const hasActiveNode = colNodes.some(n => n.state === "active");
+        const placement = blockedByTribs.length > 0 ? "blocked" : blockingTribs.length > 0 ? "blocking" : hasActiveNode ? "running" : "recent";
+        const isDone = colNodes.length > 0 && !colNodes.some(n => n.state !== "done");
+        const lastRun = tribLastRun.get(trib) || 0;
+        const lastRunLabel = formatUtcDate(lastRun);
+        const projects = Array.from(new Set(colNodes.map(n => n.project).filter(Boolean))).sort();
+        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes, depthBoxes: colBoxes, stats: cs, placement, isDone, blockedByTribs, blockingTribs, lastRun, lastRunLabel, projects };
       });
+      const sortGpCols = (p, q) => (q.lastRun - p.lastRun) || (p.tributary < q.tributary ? -1 : p.tributary > q.tributary ? 1 : 0);
+      const grandPlan = {
+        blocked: columns.filter(c => c.placement === "blocked").sort(sortGpCols),
+        blocking: columns.filter(c => c.placement === "blocking").sort(sortGpCols),
+        running: columns.filter(c => c.placement === "running").sort(sortGpCols),
+        recentOpen: columns.filter(c => c.placement === "recent" && !c.isDone).sort(sortGpCols),
+        recentDone: columns.filter(c => c.placement === "recent" && c.isDone).sort(sortGpCols),
+      };
 
       // Global unblocks counts over all units for Outbox classification
       let unblocksMap = null;
@@ -2347,6 +2412,7 @@
         projects: Array.from(projSet).sort(),
         tributaries: Array.from(tribSet).sort(),
         columns,
+        grandPlan,
         bands,
         depthBoxes,
         tiers: tierList,
@@ -2460,7 +2526,7 @@
       "</div>";
     }
 
-    function renderNode(n, selectedId, colX, nodeW, nodeH, sixRungs) {
+    function renderNode(n, selectedId, colX, nodeW, nodeH, sixRungs, isGrandPlan) {
       const focused = selectedId && n.id === selectedId;
       const kind = n.kind === "raft" ? "raft" : "ticket";
       const linkHref = "#/" + kind + "/" + esc(encodeURIComponent(n.id));
@@ -2498,8 +2564,8 @@
         ? (xUp || xDown ? '<div class="gv-node-foot">' + xUp + xDown + xMore + "</div>" : "") + membersHtml
         : "";
       const chainAttr = n.chain ? ' data-chain="' + esc(n.chain) + '"' : "";
-      const posStyle = ' style="left:' + (n.x - (colX || 0)) + "px;top:" + n.y + "px;width:" + (nodeW || 240) + "px;height:" + (nodeH || 104) + 'px"';
-      return '<article class="gv-node" data-node-id="' + esc(n.id) + '" data-node-state="' + esc(n.state) + '" data-tier="' + esc(n.tier) + '" data-depth="' + n.depth + '" data-node-proj="' + esc(n.project) + '" data-node-trib="' + esc(n.tributary) + '" data-x="' + n.x + '" data-y="' + n.y + '" data-focused="' + (focused ? "true" : "false") + '"' + chainAttr + posStyle + ">" +
+      const posAttrs = isGrandPlan ? "" : (' data-x="' + n.x + '" data-y="' + n.y + '" style="left:' + (n.x - (colX || 0)) + "px;top:" + n.y + "px;width:" + (nodeW || 240) + "px;height:" + (nodeH || 104) + 'px"');
+      return '<article class="gv-node" data-node-id="' + esc(n.id) + '" data-node-state="' + esc(n.state) + '" data-tier="' + esc(n.tier) + '" data-depth="' + n.depth + '" data-node-proj="' + esc(n.project) + '" data-node-trib="' + esc(n.tributary) + '" data-focused="' + (focused ? "true" : "false") + '"' + chainAttr + posAttrs + ">" +
         '<div class="gv-node-title"><a class="lk mono" href="' + linkHref + '" data-gv-link="' + kind + '">' + esc(n.id) + "</a> " + esc(md.visible(n.title)) + "</div>" +
         '<div class="gv-node-top">' + projBadgeLink(n.project) +
           (footBadges.length ? footBadges.join("") : '<span class="chip">' + esc(statusLabel) + "</span>") +
@@ -2508,13 +2574,59 @@
       "</article>";
     }
 
+    function renderGrandPlanCard(c, selectedId, sixRungs) {
+      const cs = c.stats || {};
+      const pills = '<span class="gv-col-pills">' +
+        (c.projects || []).map(p => projBadgeLink(p)).join("") +
+        (c.isDone ? '<span class="chip c-ok">Done</span>' : "") +
+        (cs.run ? '<span class="chip c-ok">' + cs.run + " run</span>" : "") +
+        (cs.wait ? '<span class="chip c-wait">' + cs.wait + " wait</span>" : "") +
+        '<span class="chip">' + c.nodes.length + "</span></span>";
+      const inPills = (c.blockedByTribs || []).map(tr =>
+        '<a class="gv-xdep gv-xdep-up gp-xdep-in" href="#/tributary/' + esc(encodeURIComponent(tr)) + '" data-gv-link="tributary">← ' + esc(tr) + "</a>"
+      ).join("");
+      const outPills = (c.blockingTribs || []).map(tr =>
+        '<a class="gv-xdep gv-xdep-down gp-xdep-out" href="#/tributary/' + esc(encodeURIComponent(tr)) + '" data-gv-link="tributary">→ ' + esc(tr) + "</a>"
+      ).join("");
+      const xdepRow = (inPills || outPills) ? '<div class="gp-xdep-row">' + inPills + outPills + "</div>" : "";
+      const orderedNodes = c.nodes.slice().sort((p, q) => {
+        const rp = GV_TIER_RANK[p.tier] == null ? 99 : GV_TIER_RANK[p.tier];
+        const rq = GV_TIER_RANK[q.tier] == null ? 99 : GV_TIER_RANK[q.tier];
+        return (rp - rq) || (p.depth - q.depth) || (p.id < q.id ? -1 : p.id > q.id ? 1 : 0);
+      });
+      return '<section class="gv-col gp-trib-card" data-col-trib="' + esc(c.tributary) + '" data-placement="' + esc(c.placement) + '" data-last-run="' + c.lastRun + '" data-done="' + (c.isDone ? "true" : "false") + '">' +
+        '<header class="gv-col-h gp-card-h">' +
+          '<div class="gp-card-title">' +
+            '<a class="lk" href="#/tributary/' + esc(encodeURIComponent(c.tributary)) + '" data-gv-link="tributary">' + esc(c.tributary) + "</a>" +
+            '<span class="gp-last-run mono">last run ' + esc(c.lastRunLabel || "—") + "</span>" +
+          "</div>" +
+          pills +
+        "</header>" +
+        xdepRow +
+        '<div class="gp-card-nodes">' +
+          orderedNodes.map(n => renderNode(n, selectedId, 0, 0, 0, sixRungs, true)).join("") +
+        "</div>" +
+      "</section>";
+    }
+
+    function renderGrandPlanSection(secKey, label, cols, selectedId, sixRungs) {
+      if (!cols || !cols.length) return "";
+      const countTxt = cols.length + " trib" + (cols.length === 1 ? "" : "s");
+      return '<section class="gp-band gp-band-' + secKey + '" data-gp-section="' + secKey + '">' +
+        '<header class="gp-band-h"><span class="gp-band-title">' + esc(label) + '</span><span class="gp-band-cnt mono">' + esc(countTxt) + "</span></header>" +
+        '<div class="gp-grid">' + cols.map(c => renderGrandPlanCard(c, selectedId, sixRungs)).join("") + "</div>" +
+      "</section>";
+    }
+
     function renderRiver(model, opts) {
       opts = opts || {};
-      const layoutMode = opts.layout === "elk" ? "elk" : "columns";
+      const layoutMode = opts.layout === "elk" ? "elk" : opts.layout === "columns" ? "columns" : "grand-plan";
+      const isGrandPlan = layoutMode === "grand-plan";
       const zoom = typeof opts.zoom === "number" && opts.zoom > 0 ? Math.max(0.35, Math.min(1.6, opts.zoom)) : 1;
       const zoomPct = Math.round(zoom * 100);
       const wrapW = Math.ceil(model.svgW * zoom);
       const wrapH = Math.ceil(model.svgH * zoom);
+      const emptyHtml = '<div class="gv-empty"><p><strong>No units match the current filters.</strong></p><button type="button" class="btn primary sm" data-gv-act="reset-filters" data-k="gv-reset">Reset filters</button></div>';
       const svgPaths = model.edges.map(e => {
         const cls = "gv-edge" + (e.crossTrib ? " gv-edge-cross" : "") + (e.cycleBack ? " gv-edge-cycle" : "") + (e.highlight === "up" ? " gv-edge-up" : e.highlight === "down" ? " gv-edge-down" : "");
         const hl = e.highlight ? ' data-highlight="' + e.highlight + '"' : "";
@@ -2522,35 +2634,55 @@
       }).join("");
       const hasFocus = model.edges.some(e => e.highlight);
       const crossMode = opts.crossLines === "all" ? "all" : (model.sixRungs ? "focus" : "all");
-      const svg = '<svg class="gv-edges" width="' + model.svgW + '" height="' + model.svgH + '" viewBox="0 0 ' + model.svgW + " " + model.svgH + '" data-cross-mode="' + crossMode + '"' + (hasFocus ? ' data-has-focus="true"' : "") + ' aria-hidden="true">' +
-        '<defs>' +
-          '<marker id="gv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge-down)"></path></marker>' +
-          '<marker id="gv-arrow-up" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge-up)"></path></marker>' +
-          '<marker id="gv-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--line-ui)"></path></marker>' +
-        "</defs>" +
-        svgPaths + "</svg>";
-      const bandsHtml = (model.bands || []).map((b, idx) => {
-        const extra = model.sixRungs && b.tier === "past"
-          ? '<button type="button" class="gv-band-act" data-gv-act="done-hide" data-k="gv-band-hide-done">Hide</button>' +
-            (model.hiddenDoneCount > 0 ? '<button type="button" class="gv-band-act" data-gv-act="done-all" data-k="gv-band-all-done">+' + model.hiddenDoneCount + " more</button>" : "")
-          : "";
-        return '<div class="gv-band" data-band="' + esc(b.id) + '" data-tier="' + esc(b.tier || b.id) + '"' + (idx === 0 ? ' data-first-band="true"' : "") + ' style="top:' + b.y + "px;width:" + Math.max(240, model.svgW - 32) + "px;height:" + b.h + 'px"><span class="gv-band-h">' + esc(b.label) + (b.count != null ? " (" + b.count + ")" : "") + extra + "</span></div>";
-      }).join("");
-      const colsHtml = model.columns.length ? '<div class="gv-zoom-wrap" style="width:' + wrapW + "px;height:" + wrapH + 'px"><div class="gv-canvas" data-layout-mode="' + layoutMode + '" style="width:' + model.svgW + "px;height:" + model.svgH + "px;transform:scale(" + zoom + ')">' + bandsHtml + svg + '<div class="gv-cols">' + model.columns.map(c => {
-        const cs = c.stats || {};
-        const pills = '<span class="gv-col-pills">' +
-          (cs.run ? '<span class="chip c-ok">' + cs.run + " run</span>" : "") +
-          (cs.wait ? '<span class="chip c-wait">' + cs.wait + " wait</span>" : "") +
-          '<span class="chip">' + c.nodes.length + "</span></span>";
-        return '<section class="gv-col" data-col-trib="' + esc(c.tributary) + '" data-col-x="' + c.x + '" data-col-w="' + c.w + '" style="left:' + c.x + "px;width:" + c.w + "px;height:" + model.svgH + 'px">' +
-          '<header class="gv-col-h"><a class="lk" href="#/tributary/' + esc(encodeURIComponent(c.tributary)) + '" data-gv-link="tributary">' + esc(c.tributary) + "</a>" + pills + "</header>" +
-          (c.depthBoxes || []).map(b =>
-            '<div class="gv-depth-box" data-depth-box="' + esc(b.tributary + ":" + b.tier + ":" + b.depth) + '" data-box-trib="' + esc(b.tributary) + '" data-box-tier="' + esc(b.tier) + '" data-box-depth="' + b.depth + '" data-box-count="' + b.count + '" style="left:' + (b.x - c.x) + "px;top:" + b.y + "px;width:" + b.w + "px;height:" + b.h + 'px"><span class="gv-depth-h">Depth ' + b.depth + "</span></div>"
-          ).join("") +
-          c.nodes.map(n => renderNode(n, model.selectedId, c.x, model.nodeW, model.nodeH, model.sixRungs)).join("") +
-        "</section>";
-      }).join("") + "</div></div></div>"
-        : '<div class="gv-empty"><p><strong>No units match the current filters.</strong></p><button type="button" class="btn primary sm" data-gv-act="reset-filters" data-k="gv-reset">Reset filters</button></div>';
+      let colsHtml;
+      if (!model.columns.length) {
+        colsHtml = emptyHtml;
+      } else if (isGrandPlan) {
+        const gp = model.grandPlan || { blocked: [], blocking: [], running: [], recentOpen: [], recentDone: [] };
+        const gridCols = Math.max(1, Math.min(3, model.columns.length));
+        const parts = [];
+        if (gp.blocked.length) parts.push(renderGrandPlanSection("blocked", GV_PLACEMENT_LABEL.blocked, gp.blocked, model.selectedId, model.sixRungs));
+        if (gp.blocking.length) parts.push(renderGrandPlanSection("blocking", GV_PLACEMENT_LABEL.blocking, gp.blocking, model.selectedId, model.sixRungs));
+        if (gp.running.length) parts.push(renderGrandPlanSection("running", GV_PLACEMENT_LABEL.running, gp.running, model.selectedId, model.sixRungs));
+        if (gp.recentOpen.length || gp.recentDone.length) {
+          parts.push('<div class="gp-now-divider"><span class="gp-now-label">' + esc(GV_PLACEMENT_LABEL.recent) + " · Ordered by last run ↓</span></div>");
+          if (gp.recentOpen.length) parts.push(renderGrandPlanSection("recent", GV_PLACEMENT_LABEL.recent, gp.recentOpen, model.selectedId, model.sixRungs));
+          if (gp.recentDone.length) {
+            parts.push('<div class="gp-done-divider" id="done-divider" data-gp-divider="done"><span class="gp-done-label">Done</span></div>');
+            parts.push(renderGrandPlanSection("done", "Done", gp.recentDone, model.selectedId, model.sixRungs));
+          }
+        }
+        colsHtml = '<div class="gv-canvas" data-layout-mode="grand-plan" data-grid-cols="' + gridCols + '"><div class="gp-wrap">' + parts.join("") + "</div></div>";
+      } else {
+        const svg = '<svg class="gv-edges" width="' + model.svgW + '" height="' + model.svgH + '" viewBox="0 0 ' + model.svgW + " " + model.svgH + '" data-cross-mode="' + crossMode + '"' + (hasFocus ? ' data-has-focus="true"' : "") + ' aria-hidden="true">' +
+          '<defs>' +
+            '<marker id="gv-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge-down)"></path></marker>' +
+            '<marker id="gv-arrow-up" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge-up)"></path></marker>' +
+            '<marker id="gv-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--line-ui)"></path></marker>' +
+          "</defs>" +
+          svgPaths + "</svg>";
+        const bandsHtml = (model.bands || []).map((b, idx) => {
+          const extra = model.sixRungs && b.tier === "past"
+            ? '<button type="button" class="gv-band-act" data-gv-act="done-hide" data-k="gv-band-hide-done">Hide</button>' +
+              (model.hiddenDoneCount > 0 ? '<button type="button" class="gv-band-act" data-gv-act="done-all" data-k="gv-band-all-done">+' + model.hiddenDoneCount + " more</button>" : "")
+            : "";
+          return '<div class="gv-band" data-band="' + esc(b.id) + '" data-tier="' + esc(b.tier || b.id) + '"' + (idx === 0 ? ' data-first-band="true"' : "") + ' style="top:' + b.y + "px;width:" + Math.max(240, model.svgW - 32) + "px;height:" + b.h + 'px"><span class="gv-band-h">' + esc(b.label) + (b.count != null ? " (" + b.count + ")" : "") + extra + "</span></div>";
+        }).join("");
+        colsHtml = '<div class="gv-zoom-wrap" style="width:' + wrapW + "px;height:" + wrapH + 'px"><div class="gv-canvas" data-layout-mode="' + layoutMode + '" style="width:' + model.svgW + "px;height:" + model.svgH + "px;transform:scale(" + zoom + ')">' + bandsHtml + svg + '<div class="gv-cols">' + model.columns.map(c => {
+          const cs = c.stats || {};
+          const pills = '<span class="gv-col-pills">' +
+            (cs.run ? '<span class="chip c-ok">' + cs.run + " run</span>" : "") +
+            (cs.wait ? '<span class="chip c-wait">' + cs.wait + " wait</span>" : "") +
+            '<span class="chip">' + c.nodes.length + "</span></span>";
+          return '<section class="gv-col" data-col-trib="' + esc(c.tributary) + '" data-col-x="' + c.x + '" data-col-w="' + c.w + '" style="left:' + c.x + "px;width:" + c.w + "px;height:" + model.svgH + 'px">' +
+            '<header class="gv-col-h"><a class="lk" href="#/tributary/' + esc(encodeURIComponent(c.tributary)) + '" data-gv-link="tributary">' + esc(c.tributary) + "</a>" + pills + "</header>" +
+            (c.depthBoxes || []).map(b =>
+              '<div class="gv-depth-box" data-depth-box="' + esc(b.tributary + ":" + b.tier + ":" + b.depth) + '" data-box-trib="' + esc(b.tributary) + '" data-box-tier="' + esc(b.tier) + '" data-box-depth="' + b.depth + '" data-box-count="' + b.count + '" style="left:' + (b.x - c.x) + "px;top:" + b.y + "px;width:" + b.w + "px;height:" + b.h + 'px"><span class="gv-depth-h">Depth ' + b.depth + "</span></div>"
+            ).join("") +
+            c.nodes.map(n => renderNode(n, model.selectedId, c.x, model.nodeW, model.nodeH, model.sixRungs, false)).join("") +
+          "</section>";
+        }).join("") + "</div></div></div>";
+      }
       const parText = model.parallelCount + " runnable in parallel";
       const idxTime = model.unitsAt ? new Date(model.unitsAt * 1000).toTimeString().slice(0, 5) : "";
       const idxWarn = model.unitsStatus === "ok" && model.unitsCount <= 10;
@@ -2574,10 +2706,11 @@
             '<span class="gv-par-badge" data-parallel-count="' + model.parallelCount + '">' + esc(parText) + "</span>" +
             '<span class="gv-idx-badge' + (idxWarn ? " warn" : "") + '" data-idx-count="' + model.unitsCount + '">' + esc(idxText) + "</span>" +
             '<div class="gv-ctl-group" role="group" aria-label="Layout">' +
+              '<button type="button" class="gv-ctl-btn" data-gv-act="layout-grand-plan" data-k="gv-lay-gp" aria-pressed="' + (isGrandPlan ? "true" : "false") + '">Grand Plan</button>' +
               '<button type="button" class="gv-ctl-btn" data-gv-act="layout-columns" data-k="gv-lay-col" aria-pressed="' + (layoutMode === "columns" ? "true" : "false") + '">Columns</button>' +
               '<button type="button" class="gv-ctl-btn" data-gv-act="layout-elk" data-k="gv-lay-elk" aria-pressed="' + (layoutMode === "elk" ? "true" : "false") + '">ELK</button>' +
             "</div>" +
-            (model.sixRungs
+            (model.sixRungs && !isGrandPlan
               ? '<div class="gv-ctl-group" role="group" aria-label="Cross-tributary links">' +
                   '<button type="button" class="gv-ctl-btn" data-gv-act="cross-toggle" data-k="gv-cross-tog" aria-pressed="' + (crossMode === "all" ? "true" : "false") + '">' +
                     (crossMode === "all" ? "Cross: Lines" : "Cross: Portals") +
@@ -2596,7 +2729,7 @@
           '<div data-slot="god.bundling"></div>' +
         "</div>" +
         tribStrip +
-        '<div class="gv-river" data-region="river">' + colsHtml + "</div>";
+        '<div class="gv-river" data-region="river" data-river-mode="' + layoutMode + '">' + colsHtml + "</div>";
     }
 
     function renderOutboxRow(item, selectedId) {
@@ -3003,7 +3136,7 @@
       "</div>";
     }
 
-    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
+    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
 
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };
@@ -3374,7 +3507,7 @@
       crossLines: "focus",
       outboxTab: "all",
       filtersOpen: false,
-      layout: "elk",
+      layout: "grand-plan",
       zoom: 1,
       timeline: { preset: "month", from: "", to: "" },
       selectedId: "",
@@ -4034,12 +4167,25 @@
             const zBtn = oldTb.querySelector(".gv-zoom-val");
             const freshZ = newTb.querySelector(".gv-zoom-val");
             if (zBtn && freshZ) zBtn.textContent = freshZ.textContent;
-            for (const actName of ["layout-columns", "layout-elk", "cross-toggle"]) {
+            for (const actName of ["layout-grand-plan", "layout-columns", "layout-elk", "cross-toggle"]) {
               const bOld = oldTb.querySelector('[data-gv-act="' + actName + '"]');
               const bNew = newTb.querySelector('[data-gv-act="' + actName + '"]');
               if (bOld && bNew) {
                 bOld.setAttribute("aria-pressed", bNew.getAttribute("aria-pressed"));
                 bOld.textContent = bNew.textContent;
+              }
+            }
+            const oldCross = oldTb.querySelector('[data-gv-act="cross-toggle"]');
+            const newCross = newTb.querySelector('[data-gv-act="cross-toggle"]');
+            if (oldCross && !newCross) {
+              const oldGrp = oldCross.closest ? oldCross.closest(".gv-ctl-group") : null;
+              if (oldGrp && oldGrp.remove) oldGrp.remove();
+            } else if (!oldCross && newCross) {
+              const layBtn = oldTb.querySelector('[data-gv-act="layout-elk"]');
+              const layGrp = layBtn && layBtn.closest ? layBtn.closest(".gv-ctl-group") : null;
+              const newGrp = newCross.closest ? newCross.closest(".gv-ctl-group") : null;
+              if (layGrp && newGrp && typeof layGrp.insertAdjacentHTML === "function") {
+                layGrp.insertAdjacentHTML("afterend", newGrp.outerHTML);
               }
             }
           }
@@ -4049,7 +4195,10 @@
           else if (oldStrip && !newStrip) oldStrip.remove();
           else if (!oldStrip && newStrip && riverEl && typeof riverEl.insertAdjacentHTML === "function") riverEl.insertAdjacentHTML("beforebegin", newStrip.outerHTML);
           const newRiver = tmp.querySelector(".gv-river");
-          if (riverEl && newRiver) riverEl.innerHTML = newRiver.innerHTML;
+          if (riverEl && newRiver) {
+            riverEl.setAttribute("data-river-mode", newRiver.getAttribute("data-river-mode") || "");
+            riverEl.innerHTML = newRiver.innerHTML;
+          }
           const oldBan = mainEl.querySelector(".gv-banners");
           if (oldBan) oldBan.outerHTML = freshBanners;
           else if (freshBanners && typeof mainEl.insertAdjacentHTML === "function") mainEl.insertAdjacentHTML("afterbegin", freshBanners);
@@ -4748,6 +4897,10 @@
           if (act === "clear-search") {
             GV.query = "";
             paintGod(true);
+            return;
+          }
+          if (act === "layout-grand-plan") {
+            if (GV.layout !== "grand-plan") { GV.layout = "grand-plan"; _elkLastKey = ""; paintGod(true); }
             return;
           }
           if (act === "layout-columns") {
