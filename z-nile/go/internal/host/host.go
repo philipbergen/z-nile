@@ -48,6 +48,10 @@ type Repo struct {
 // Open returns the repository at dir, which must be the repository whose main checkout is root. hooksDir is an empty
 // folder inside root (created when missing) that stops every hook from running during zn's own git writes.
 func Open(root, dir, hooksDir string) (*Repo, error) {
+	return openWithEnv(root, dir, hooksDir, nil)
+}
+
+func openWithEnv(root, dir, hooksDir string, env []string) (*Repo, error) {
 	r := &Repo{}
 	var err error
 	if r.root, err = resolve(root); err != nil {
@@ -75,8 +79,12 @@ func Open(root, dir, hooksDir string) (*Repo, error) {
 	if filepath.Base(r.root) == ".trackers" {
 		roots = append(roots, filepath.Dir(r.root))
 	}
-	r.reads = withoutRootPath(readEnv(os.Environ(), ceiling), roots...)
-	r.writes = withoutRootPath(writeEnv(os.Environ(), ceiling), roots...)
+	baseEnv := env
+	if len(baseEnv) == 0 {
+		baseEnv = os.Environ()
+	}
+	r.reads = withoutRootPath(readEnv(baseEnv, ceiling), roots...)
+	r.writes = withoutRootPath(writeEnv(baseEnv, ceiling), roots...)
 	out, err := r.git("rev-parse", "--path-format=absolute", "--show-toplevel", "--absolute-git-dir", "--git-common-dir")
 	if err != nil {
 		return nil, fmt.Errorf("host: %q is not a repository inside the allowed root %q: %w", dir, root, err)

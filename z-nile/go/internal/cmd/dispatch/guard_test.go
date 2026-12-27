@@ -352,7 +352,7 @@ func TestVetMainBindCommit(t *testing.T) {
 
 func TestVetMainBindMultiOrderAndEmergent(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, map[string]string{
+	seed := map[string]string{
 		".trackers/demo/rafts/active/R0092/R0092.md":  "---\nid: R0092\ntype: chore\ntitle: order-raft\nslug: order-raft\nissues: [c0092, c0093]\nstatus: active-a-b-c\n---\n",
 		".trackers/demo/issues/active/c0092/c0092.md": "---\nid: c0092\ntype: chore\ntitle: Order first\nslug: order-first\nraft: R0092\nstatus: active-a-b-c\n---\n",
 		".trackers/demo/issues/active/c0093/c0093.md": "---\nid: c0093\ntype: chore\ntitle: Order second\nslug: order-second\nraft: R0092\nstatus: active-a-b-c\n---\n",
@@ -363,15 +363,13 @@ func TestVetMainBindMultiOrderAndEmergent(t *testing.T) {
 		".trackers/demo/rafts/active/R0095/R0095.md":  "---\nid: R0095\ntype: chore\ntitle: foreign-raft\nslug: foreign-raft\nissues: [c0096]\nstatus: active-a-b-c\n---\n",
 		".trackers/demo/issues/active/c0096/c0096.md": "---\nid: c0096\ntype: chore\ntitle: Own item\nslug: own-item\nraft: R0095\nstatus: active-a-b-c\n---\n",
 		".trackers/demo/issues/active/c0097/c0097.md": "---\nid: c0097\ntype: chore\ntitle: Foreign item\nslug: foreign-item\nraft: R0099\nemergent: true\nstatus: active-a-b-c\n---\n",
-	})
-	d := r.dispatcher()
-	expectWhy(t, "initial main", need[string](t, "vetMain")(d.vetMain()), "")
+	}
 
 	type member struct {
 		id, title, src string
 		createDoc      string
 	}
-	pushBind := func(raftID string, members []member) {
+	pushBind := func(t *testing.T, r *rig, raftID string, members []member) {
 		t.Helper()
 		r.git(r.other, "fetch", "-q", "origin", "main")
 		r.git(r.other, "checkout", "-q", "-B", "layer-"+raftID, "FETCH_HEAD")
@@ -410,35 +408,59 @@ func TestVetMainBindMultiOrderAndEmergent(t *testing.T) {
 		r.git(r.other, "push", "-q", "origin", "HEAD:main")
 	}
 
-	// 1. Multi-issue bind whose subject order differs from raft issues: [c0092, c0093].
-	pushBind("R0092", []member{
-		{id: "c0093", title: "Order second", src: "demo/src/o2.luau"},
-		{id: "c0092", title: "Order first", src: "demo/src/o1.luau"},
-	})
-	expectWhy(t, "subject order differs from issues:", need[string](t, "vetMain")(d.vetMain()), "")
+	cases := []struct {
+		name    string
+		raftID  string
+		members []member
+		want    string
+	}{
+		{
+			name:   "subject order differs from issues",
+			raftID: "R0092",
+			members: []member{
+				{id: "c0093", title: "Order second", src: "demo/src/o2.luau"},
+				{id: "c0092", title: "Order first", src: "demo/src/o1.luau"},
+			},
+		},
+		{
+			name:   "emergent member after listed",
+			raftID: "R0093",
+			members: []member{
+				{id: "c0094", title: "Base after", src: "demo/src/ea1.luau"},
+				{id: "d0094", title: "Emergent after", src: "demo/src/ea2.luau",
+					createDoc: "---\nid: d0094\ntype: defect\ntitle: Emergent after\nslug: em-a\nraft: R0093\nemergent: true\nstatus: active-a-b-c\n---\n"},
+			},
+		},
+		{
+			name:   "emergent member before listed",
+			raftID: "R0094",
+			members: []member{
+				{id: "d0095", title: "Emergent before", src: "demo/src/eb1.luau",
+					createDoc: "---\nid: d0095\ntype: defect\ntitle: Emergent before\nslug: em-b\nraft: R0094\nemergent: true\nstatus: active-a-b-c\n---\n"},
+				{id: "c0095", title: "Base before", src: "demo/src/eb2.luau"},
+			},
+		},
+		{
+			name:   "member naming another raft",
+			raftID: "R0095",
+			members: []member{
+				{id: "c0096", title: "Own item", src: "demo/src/f1.luau"},
+				{id: "c0097", title: "Foreign item", src: "demo/src/f2.luau"},
+			},
+			want: "is not tracker state",
+		},
+	}
 
-	// 2. Emergent member absent from issues: placed AFTER the listed member.
-	pushBind("R0093", []member{
-		{id: "c0094", title: "Base after", src: "demo/src/ea1.luau"},
-		{id: "d0094", title: "Emergent after", src: "demo/src/ea2.luau",
-			createDoc: "---\nid: d0094\ntype: defect\ntitle: Emergent after\nslug: em-a\nraft: R0093\nemergent: true\nstatus: active-a-b-c\n---\n"},
-	})
-	expectWhy(t, "emergent member after listed", need[string](t, "vetMain")(d.vetMain()), "")
-
-	// 3. Emergent member absent from issues: placed BEFORE the listed member.
-	pushBind("R0094", []member{
-		{id: "d0095", title: "Emergent before", src: "demo/src/eb1.luau",
-			createDoc: "---\nid: d0095\ntype: defect\ntitle: Emergent before\nslug: em-b\nraft: R0094\nemergent: true\nstatus: active-a-b-c\n---\n"},
-		{id: "c0095", title: "Base before", src: "demo/src/eb2.luau"},
-	})
-	expectWhy(t, "emergent member before listed", need[string](t, "vetMain")(d.vetMain()), "")
-
-	// 4. Subject id whose P2 document names another raft must be rejected.
-	pushBind("R0095", []member{
-		{id: "c0096", title: "Own item", src: "demo/src/f1.luau"},
-		{id: "c0097", title: "Foreign item", src: "demo/src/f2.luau"},
-	})
-	expectWhy(t, "member naming another raft", need[string](t, "vetMain")(d.vetMain()), "is not tracker state")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t, seed)
+			d := r.dispatcher()
+			expectWhy(t, "initial main", need[string](t, "vetMain")(d.vetMain()), "")
+			pushBind(t, r, tc.raftID, tc.members)
+			expectWhy(t, tc.name, need[string](t, "vetMain")(d.vetMain()), tc.want)
+		})
+	}
 }
 
 func TestBrokerRefusesValidBindCommit(t *testing.T) {
@@ -637,7 +659,7 @@ func TestStagedRePrepAndRaftAndFastForwardPastPause(t *testing.T) {
 			"]\ntributary: demo\ndesign: " + design + "\ncreated: 2026-12-20\nstatus: " + status +
 			"\n---\n\n# " + id + "\n\n## Theme\nOne.\n\n## Order & dependencies\n1. first\n"
 	}
-	r := newRig(t, map[string]string{
+	seed := map[string]string{
 		"z-nile/templates/raft/check.sh":  raftTmpl,
 		items + "c0010/c0010.md":          prepDoc("c0010", "ready", "prepared-a-b-c", "", "target"),
 		items + "c0010/check.sh":          "#!/usr/bin/env bash\nfinish\n",
@@ -647,8 +669,8 @@ func TestStagedRePrepAndRaftAndFastForwardPastPause(t *testing.T) {
 		items + "c0011/acceptance/a.luau": "--!strict\nreturn 1\n",
 		rafts + "R0020/R0020.md":          raftDoc("R0020", "draft", "preparing-g-h-i", ""),
 		rafts + "R0020/check.sh":          raftCheckR20,
-	})
-	pushMsg := func(msg string, files map[string]string, modes map[string]os.FileMode) string {
+	}
+	pushMsg := func(t *testing.T, r *rig, msg string, files map[string]string, modes map[string]os.FileMode) string {
 		t.Helper()
 		r.git(r.other, "fetch", "-q", "origin", "main")
 		r.git(r.other, "checkout", "-q", "-B", "d0719-unit", "FETCH_HEAD")
@@ -674,85 +696,97 @@ func TestStagedRePrepAndRaftAndFastForwardPastPause(t *testing.T) {
 		return r.git(r.other, "rev-parse", "HEAD")
 	}
 
-	// Concurrent staged re-prep and staged raft for another item pass vetMainResult.
-	d := r.dispatcher()
-	d.guard.target = "c0010"
-	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
-		t.Fatalf("initial = (%+v, %v)", res, err)
-	}
-	pushMsg("tracker: prep c0011", map[string]string{
-		items + "c0011/c0011.md":          prepDoc("c0011", "ready", "prepared-d-e-f", "", "other v2"),
-		items + "c0011/acceptance/a.luau": "--!strict\nreturn 2\n",
-	}, nil)
-	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
-		t.Fatalf("re-prep c0011 = (%+v, %v), want vetOK", res, err)
-	}
-	pushMsg("tracker: raft R0020", map[string]string{
-		rafts + "R0020/R0020.md":                 raftDoc("R0020", "ready", "prepared-g-h-i", "c0011"),
-		rafts + "R0020/check.sh":                 "#!/usr/bin/env bash\n# R0020 of z-nile\ncheck \"RC0: the layers pass\" true\ncheck \"RC1: ok\" true\nfinish\n",
-		rafts + "R0020/acceptance/rc1.spec.luau": "--!strict\n",
-		items + "c0011/c0011.md":                 prepDoc("c0011", "ready", "prepared-d-e-f", "R0020", "other v2"),
-		items + "c0011/provenance.md":            "# Provenance: c0011\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-12-20 06:00 | rafted | agent:test effort high | raft=R0020 |\n",
-	}, map[string]os.FileMode{rafts + "R0020/check.sh": 0o755})
-	if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
-		t.Fatalf("raft R0020 = (%+v, %v), want vetOK", res, err)
-	}
+	t.Run("concurrent staged re-prep and raft", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, seed)
+		d := r.dispatcher()
+		d.guard.target = "c0010"
+		if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+			t.Fatalf("initial = (%+v, %v)", res, err)
+		}
+		pushMsg(t, r, "tracker: prep c0011", map[string]string{
+			items + "c0011/c0011.md":          prepDoc("c0011", "ready", "prepared-d-e-f", "", "other v2"),
+			items + "c0011/acceptance/a.luau": "--!strict\nreturn 2\n",
+		}, nil)
+		if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+			t.Fatalf("re-prep c0011 = (%+v, %v), want vetOK", res, err)
+		}
+		pushMsg(t, r, "tracker: raft R0020", map[string]string{
+			rafts + "R0020/R0020.md":                 raftDoc("R0020", "ready", "prepared-g-h-i", "c0011"),
+			rafts + "R0020/check.sh":                 "#!/usr/bin/env bash\n# R0020 of z-nile\ncheck \"RC0: the layers pass\" true\ncheck \"RC1: ok\" true\nfinish\n",
+			rafts + "R0020/acceptance/rc1.spec.luau": "--!strict\n",
+			items + "c0011/c0011.md":                 prepDoc("c0011", "ready", "prepared-d-e-f", "R0020", "other v2"),
+			items + "c0011/provenance.md":            "# Provenance: c0011\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-12-20 06:00 | rafted | agent:test effort high | raft=R0020 |\n",
+		}, map[string]os.FileMode{rafts + "R0020/check.sh": 0o755})
+		if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+			t.Fatalf("raft R0020 = (%+v, %v), want vetOK", res, err)
+		}
+	})
 
-	// Fast-forward past paused commit to a vetted commit returns vetPausedMain with mark unchanged.
-	r.git(r.main, "pull", "-q", "--ff-only")
-	before := d.snapshot()
-	paused := pushMsg("unverified", map[string]string{"demo/src/bad.luau": "return 9\n"}, nil)
-	pushMsg("tracker: note", map[string]string{items + "c0011/notes.md": "ok\n"}, nil)
-	r.git(r.main, "pull", "-q", "--ff-only")
-	res, err := d.tripwire(before)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Kind != vetPausedMain || res.pausedSHA != paused || d.guard.mark != before.head {
-		t.Fatalf("tripwire = %+v (mark=%s), want vetPausedMain at %s with mark=%s", res, d.guard.mark, paused, before.head)
-	}
+	t.Run("fast-forward past paused commit", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, seed)
+		d := r.dispatcher()
+		if res, err := d.vetMainResult(); err != nil || res.Kind != vetOK {
+			t.Fatalf("initial = (%+v, %v)", res, err)
+		}
+		before := d.snapshot()
+		paused := pushMsg(t, r, "unverified", map[string]string{"demo/src/bad.luau": "return 9\n"}, nil)
+		pushMsg(t, r, "tracker: note", map[string]string{items + "c0011/notes.md": "ok\n"}, nil)
+		r.git(r.main, "pull", "-q", "--ff-only")
+		res, err := d.tripwire(before)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Kind != vetPausedMain || res.pausedSHA != paused || d.guard.mark != before.head {
+			t.Fatalf("tripwire = %+v (mark=%s), want vetPausedMain at %s with mark=%s", res, d.guard.mark, paused, before.head)
+		}
+	})
 
-	// Side-branch vetted commit merged as second parent past pausedSHA is NOT on --first-parent: must return vetTripwire.
-	r.git(r.main, "pull", "-q", "--ff-only")
-	dSide := r.dispatcher()
-	if res, err := dSide.vetMainResult(); err != nil || res.Kind != vetOK {
-		t.Fatalf("dSide initial = (%+v, %v)", res, err)
-	}
-	beforeSide := dSide.snapshot()
-	pausedSide := pushMsg("unverified side base", map[string]string{"demo/src/bad2.luau": "return 10\n"}, nil)
-	r.git(r.other, "checkout", "-q", "-B", "side-branch", pausedSide)
-	r.write(filepath.Join(r.other, items+"c0011/side.md"), "side tracker\n")
-	r.git(r.other, "add", "-A")
-	r.git(r.other, "commit", "-q", "-m", "tracker: side")
-	sideCommit := r.git(r.other, "rev-parse", "HEAD")
-	r.git(r.other, "checkout", "-q", "-B", "main-next", pausedSide)
-	r.write(filepath.Join(r.other, items+"c0011/main-next.md"), "main tracker\n")
-	r.git(r.other, "add", "-A")
-	r.git(r.other, "commit", "-q", "-m", "tracker: main next")
-	r.git(r.other, "merge", "-q", "--no-ff", "-m", "merge side", sideCommit)
-	r.git(r.other, "push", "-q", "origin", "HEAD:main")
-	r.git(r.main, "fetch", "-q", "origin", sideCommit)
-	r.git(r.main, "checkout", "-q", "--detach", sideCommit)
-	if res, err := dSide.tripwire(beforeSide); err != nil || res.Kind != vetTripwire {
-		t.Fatalf("side-branch second-parent HEAD = (%+v, %v), want vetTripwire", res, err)
-	}
-	r.git(r.main, "checkout", "-q", "main")
-	r.git(r.main, "pull", "-q", "--ff-only")
+	t.Run("side-branch second-parent HEAD rejected", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, seed)
+		dSide := r.dispatcher()
+		if res, err := dSide.vetMainResult(); err != nil || res.Kind != vetOK {
+			t.Fatalf("dSide initial = (%+v, %v)", res, err)
+		}
+		beforeSide := dSide.snapshot()
+		pausedSide := pushMsg(t, r, "unverified side base", map[string]string{"demo/src/bad2.luau": "return 10\n"}, nil)
+		r.git(r.other, "checkout", "-q", "-B", "side-branch", pausedSide)
+		r.write(filepath.Join(r.other, items+"c0011/side.md"), "side tracker\n")
+		r.git(r.other, "add", "-A")
+		r.git(r.other, "commit", "-q", "-m", "tracker: side")
+		sideCommit := r.git(r.other, "rev-parse", "HEAD")
+		r.git(r.other, "checkout", "-q", "-B", "main-next", pausedSide)
+		r.write(filepath.Join(r.other, items+"c0011/main-next.md"), "main tracker\n")
+		r.git(r.other, "add", "-A")
+		r.git(r.other, "commit", "-q", "-m", "tracker: main next")
+		r.git(r.other, "merge", "-q", "--no-ff", "-m", "merge side", sideCommit)
+		r.git(r.other, "push", "-q", "origin", "HEAD:main")
+		r.git(r.main, "fetch", "-q", "origin", sideCommit)
+		r.git(r.main, "checkout", "-q", "--detach", sideCommit)
+		if res, err := dSide.tripwire(beforeSide); err != nil || res.Kind != vetTripwire {
+			t.Fatalf("side-branch second-parent HEAD = (%+v, %v), want vetTripwire", res, err)
+		}
+	})
 
-	// Offline origin with local forward HEAD still returns vetTripwire.
-	offline := r.origin + ".offline"
-	if err := os.Rename(r.origin, offline); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.Rename(offline, r.origin) }()
-	dOff := r.dispatcher()
-	beforeOff := dOff.snapshot()
-	r.write(filepath.Join(r.main, "demo/src/local.luau"), "return 1\n")
-	r.git(r.main, "add", "-A")
-	r.git(r.main, "commit", "-qm", "local while offline")
-	if res, err := dOff.tripwire(beforeOff); err != nil || res.Kind != vetTripwire {
-		t.Fatalf("offline local HEAD = (%+v, %v), want vetTripwire", res, err)
-	}
+	t.Run("offline local forward HEAD rejected", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, seed)
+		offline := r.origin + ".offline"
+		if err := os.Rename(r.origin, offline); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = os.Rename(offline, r.origin) }()
+		dOff := r.dispatcher()
+		beforeOff := dOff.snapshot()
+		r.write(filepath.Join(r.main, "demo/src/local.luau"), "return 1\n")
+		r.git(r.main, "add", "-A")
+		r.git(r.main, "commit", "-qm", "local while offline")
+		if res, err := dOff.tripwire(beforeOff); err != nil || res.Kind != vetTripwire {
+			t.Fatalf("offline local HEAD = (%+v, %v), want vetTripwire", res, err)
+		}
+	})
 }
 
 func TestTripwireStateIsolationAndViolations(t *testing.T) {

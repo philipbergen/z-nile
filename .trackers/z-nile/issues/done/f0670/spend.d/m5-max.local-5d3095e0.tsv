@@ -1,0 +1,12 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 06:12	1 run	0	0	other			1.625	0.076			tokens,ai
+2026-12-27 06:21	f0670: parallelize critical-path tests in five Go packages	697	423	build							tokens,wall,cpu,ai
+2026-12-27 06:34	2 runs	0	0	other			0.141	0.111			tokens,ai
+2026-12-27 08:59	static	0	0	test			121.627	44.475		121.627	tokens,ai
+2026-12-27 08:59	1 spec	0	0	test			3.872	2.903		3.872	tokens,ai
+2026-12-27 08:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 09:00	R0541: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 09:00	R0541: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 09:04	affected	0	0	test			100.353	17.414		100.353	tokens,ai
+2026-12-27 09:06	R0541: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 18:33	R0541: bind f0670	697	423	deliver	33477226	gemini-helium-medium					wall,cpu,ai

@@ -199,3 +199,48 @@ func TestProofCacheReceiptIOAndSymlinks(t *testing.T) {
 		t.Fatalf("WriteReceipt must refuse symlinked ancestor")
 	}
 }
+
+func TestLookPathInEnv(t *testing.T) {
+	t.Parallel()
+	dir1 := t.TempDir()
+	dir2 := t.TempDir()
+	nonExec := filepath.Join(dir1, "tool")
+	if err := os.WriteFile(nonExec, []byte("#!/bin/sh\necho no\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir1, "dirtool"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	execTool := filepath.Join(dir2, "tool")
+	if err := os.WriteFile(execTool, []byte("#!/bin/sh\necho ok\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Explicit empty or missing PATH never falls back to parent process PATH.
+	if got, ok := lookPathInEnv([]string{"HOME=/tmp"}, "sh"); ok || got != "" {
+		t.Errorf("missing PATH: got (%q, %v), want (\"\", false)", got, ok)
+	}
+	if got, ok := lookPathInEnv([]string{"PATH="}, "sh"); ok || got != "" {
+		t.Errorf("empty PATH: got (%q, %v), want (\"\", false)", got, ok)
+	}
+	// Directory and non-executable files are skipped; first executable match wins.
+	env := []string{"PATH=" + dir1 + string(os.PathListSeparator) + dir2}
+	if got, ok := lookPathInEnv(env, "dirtool"); ok || got != "" {
+		t.Errorf("directory entry: got (%q, %v), want (\"\", false)", got, ok)
+	}
+	if got, ok := lookPathInEnv(env, "tool"); !ok || got != execTool {
+		t.Errorf("first executable: got (%q, %v), want (%q, true)", got, ok, execTool)
+	}
+	// Relative PATH entries are ignored.
+	if got, ok := lookPathInEnv([]string{"PATH=relative/bin"}, "tool"); ok || got != "" {
+		t.Errorf("relative PATH: got (%q, %v), want (\"\", false)", got, ok)
+	}
+	// Missing binary returns false.
+	if got, ok := lookPathInEnv(env, "does-not-exist-f0670"); ok || got != "" {
+		t.Errorf("missing binary: got (%q, %v), want (\"\", false)", got, ok)
+	}
+	// Explicit path separator delegates to exec.LookPath.
+	if got, ok := lookPathInEnv([]string{"PATH="}, execTool); !ok || got != execTool {
+		t.Errorf("path separator: got (%q, %v), want (%q, true)", got, ok, execTool)
+	}
+}
