@@ -478,12 +478,46 @@ func portBoard(t testing.TB, path string, dated bool) string {
 	if !dated {
 		delete(data, "charts")
 		delete(data, "stats")
+		delete(data, "kzone")
 	}
 	text, err := json.MarshalIndent(data, "", " ")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return string(text) + "\n"
+}
+
+func TestPortBoard(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "board.html")
+	html := `<!doctype html><script id="board-data">{"asOf":"2026-12-26","charts":[1],"stats":{"open":1},"kzone":"active","title":"board"}</script>`
+	if err := os.WriteFile(path, []byte(html), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var undated map[string]any
+	if err := json.Unmarshal([]byte(portBoard(t, path, false)), &undated); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"asOf", "charts", "stats", "kzone"} {
+		if _, ok := undated[k]; ok {
+			t.Errorf("dated=false kept volatile key %q", k)
+		}
+	}
+	if undated["title"] != "board" {
+		t.Errorf("dated=false title = %v, want board", undated["title"])
+	}
+	var dated map[string]any
+	if err := json.Unmarshal([]byte(portBoard(t, path, true)), &dated); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := dated["asOf"]; ok {
+		t.Errorf("dated=true kept asOf")
+	}
+	for _, k := range []string{"charts", "stats", "kzone"} {
+		if _, ok := dated[k]; !ok {
+			t.Errorf("dated=true dropped key %q", k)
+		}
+	}
 }
 
 func boardCases() []portCase {
