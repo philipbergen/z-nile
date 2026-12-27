@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="6d296b6367bc9da244fc4ba9a6a674b3dcdd67bdc4eb3316b472d8aed0394d0c">
+<title>c0800: Model id bracket and legacy author match</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0800</span>
+      <span class="pill ok">chore · normal</span>
+      <span class="pill teal">approval: auto</span>
+      <span class="pill">contract 6d296b6367bc</span>
+    </div>
+    <h1>Model id bracket and legacy author match</h1>
+    <p class="lead">Let Go model ID parsing and identity normalization handle a single trailing context marker like <code>[1m]</code>, and compare legacy <code>[roles.*]</code> authors by model family without effort.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, model IDs carrying a trailing context-window marker such as <code>claude-opus-4-6[1m]</code> are rejected by <code>IsModelID</code> and keep <code>[1m]</code> glued onto their family name in <code>IdentityOf</code>. Separately, legacy <code>[roles.*]</code> configs check whether a reviewer matches its author using exact <code>SpecID</code> equality, so the same model at a different effort level is treated as a different model.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Exactly one trailing <code>[A-Za-z0-9._-]+</code> marker is accepted by both <code>IsModelID</code> checks and stripped before <code>-fast</code>/effort in <code>IdentityOf</code>, and legacy <code>[roles.*]</code> author matching uses <code>SameModel</code> while keeping the full author ID in <code>Spec.Writer</code>.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Stacked markers like <code>[1m][2m]</code> are rejected by <code>IsModelID</code> and retain <code>[1m]</code> in <code>IdentityOf</code>. <code>modelOfCLI</code>, <code>spendutil.IsModel</code>, <code>internal/setup/models.go</code>, and Luau <code>c0325</code> stay unchanged.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">current state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="24" width="180" height="58" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="110" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">claude-opus-4-6-high[1m]</text>
+          <text x="110" y="68" text-anchor="middle" font-size="10.5" fill="var(--text-2)">2 duplicated regexes</text>
+          <line x1="200" y1="53" x2="256" y2="53" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="254,47 266,53 254,59" fill="var(--accent)"/>
+          <rect x="268" y="24" width="172" height="58" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="354" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">IsModelID = false</text>
+          <text x="354" y="68" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Family keeps -high[1m]</text>
+
+          <rect x="20" y="108" width="180" height="58" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="110" y="133" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">legacy [roles.*] check</text>
+          <text x="110" y="152" text-anchor="middle" font-size="10.5" fill="var(--text-2)">opus-medium vs opus-high</text>
+          <line x1="200" y1="137" x2="256" y2="137" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="254,131 266,137 254,143" fill="var(--accent)"/>
+          <rect x="268" y="108" width="172" height="58" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="354" y="133" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">SameAsAuthor = false</text>
+          <text x="354" y="152" text-anchor="middle" font-size="10.5" fill="var(--text-2)">exact SpecID equality</text>
+        </svg>
+      </div>
+      <p class="caption">Trailing context markers fail validation and block effort stripping, and legacy role checks compare full <code>SpecID</code> strings instead of model families.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">5 touched files</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>guardutil</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/guardutil/env.go</code>
+              <span class="desc">Extend <code>modelIDRe</code> to allow one optional trailing <code>[A-Za-z0-9._-]+</code> marker and add compiled <code>trailingBracketRe</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/guardutil/models.go</code>
+              <span class="desc">Strip at most one trailing bracket marker in <code>IdentityOf</code> before <code>-fast</code>/effort; use <code>SameModel</code> in <code>legacySpec</code> (line 1839) and <code>resolveAt</code> (line 1954) while keeping <code>ResolveRole</code> line 1808 storing full <code>SpecID</code> for <code>Spec.Writer</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/guardutil/guardutil_test.go</code>
+              <span class="desc">Add parallel unit tests for bracket stripping, <code>IsModelID</code> validation, and legacy role author matching.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>deliveryutil</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/cmd/deliveryutil/recording.go</code>
+              <span class="desc">Drop duplicate <code>ledgerModelIDRe</code> and delegate <code>IsModelID</code> to <code>guardutil.IsModelID</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/cmd/deliveryutil/deliveryutil_test.go</code>
+              <span class="desc">Add parallel unit test verifying <code>deliveryutil.IsModelID</code> matches <code>guardutil.IsModelID</code> on bracket cases.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">proposed state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="24" width="180" height="58" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="110" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">claude-opus-4-6-high[1m]</text>
+          <text x="110" y="68" text-anchor="middle" font-size="10.5" fill="var(--text-2)">1 shared IsModelID rule</text>
+          <line x1="200" y1="53" x2="256" y2="53" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="254,47 266,53 254,59" fill="var(--ok-fg)"/>
+          <rect x="268" y="24" width="172" height="58" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="354" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">IsModelID = true</text>
+          <text x="354" y="68" text-anchor="middle" font-size="10.5" fill="var(--text-2)">opus-4-6 · effort: high</text>
+
+          <rect x="20" y="108" width="180" height="58" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="110" y="133" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">legacy [roles.*] check</text>
+          <text x="110" y="152" text-anchor="middle" font-size="10.5" fill="var(--text-2)">SameModel(model, author)</text>
+          <line x1="200" y1="137" x2="256" y2="137" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="254,131 266,137 254,143" fill="var(--ok-fg)"/>
+          <rect x="268" y="108" width="172" height="58" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="354" y="133" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">SameAsAuthor = true</text>
+          <text x="354" y="152" text-anchor="middle" font-size="10.5" fill="var(--text-2)">Writer keeps full ID</text>
+        </svg>
+      </div>
+      <p class="caption">One shared grammar allows at most one trailing marker, <code>IdentityOf</code> strips it once before <code>-fast</code>/effort, and legacy role checks match model families cleanly.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs (D1–D3)</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Keep ResolveRole.AuthorModel as full SpecID</h3>
+        <div class="tag-row">Decision D1</div>
+        <ul class="pros">
+          <li>Preserves full author spend-row ID in <code>Spec.Writer</code>, matching <code>resolveAt</code>.</li>
+          <li>Normalizing at comparison sites via <code>SameModel</code> ignores effort and one bracket marker.</li>
+        </ul>
+        <ul class="cons">
+          <li>A hypothetical legacy role combining <code>-fast</code> with separate <code>effort</code> wouldn't match; unused and refused by non-agent parsing.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Delegate deliveryutil.IsModelID to guardutil</h3>
+        <div class="tag-row">Decision D2</div>
+        <ul class="pros">
+          <li>Removes duplicate regex so grammar stays single-source-of-truth.</li>
+          <li>Leaves out-of-scope <code>spendutil.IsModel</code> and <code>setup/models.go</code> untouched.</li>
+        </ul>
+        <ul class="cons">
+          <li>Those other two packages keep their existing unbracketed regex until a separate ticket requests changing them.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Strict single trailing bracket grammar</h3>
+        <div class="tag-row">Decision D3</div>
+        <ul class="pros">
+          <li>Accepts <code>[1m]</code>, <code>[200k]</code>, <code>[1.5m]</code>, <code>[ctx_1m]</code> case-insensitively.</li>
+          <li>Fails closed on empty, bare, nested, whitespace, invalid-char, and stacked <code>[1m][2m]</code> markers.</li>
+        </ul>
+        <ul class="cons">
+          <li>Context markers using characters outside <code>[A-Za-z0-9._-]</code> are rejected.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0800 · zn-contract 6d296b6367bc · self-contained explainer · offline verified</footer>
+
+</div>
+</body>
+</html>
