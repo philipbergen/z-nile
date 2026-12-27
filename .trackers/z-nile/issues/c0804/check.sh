@@ -10,5 +10,6 @@ A="$HERE/acceptance"
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
 # check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: TestKzoneStderr passes and port_golden_test.go copies match" bash -c 'cd "$PWD/go" && cmp -s internal/porttest/port_golden_test.go ../tests/acceptance/c0594/port_golden_test.go && go test ./internal/porttest -run TestKzoneStderr'
 
 finish
