@@ -257,9 +257,12 @@ func ofCLI(cliName, id string) bool {
 	return false
 }
 
-// IdentityOf splits a model ID into family, trailing effort word, and -fast flag.
+// IdentityOf splits a model ID into family, trailing effort word, and -fast flag, stripping at most one trailing bracket context marker first.
 func IdentityOf(id string) Identity {
 	s := strings.ToLower(id)
+	if loc := trailingBracketRe.FindStringIndex(s); loc != nil && loc[0] > 0 {
+		s = s[:loc[0]]
+	}
 	fast := false
 	if len(s) > 5 && strings.HasSuffix(s, "-fast") {
 		fast = true
@@ -1836,7 +1839,7 @@ func legacySpec(layers []ModelsLayer, cliName, activity string) (*Spec, string, 
 	if !ok {
 		return nil, fmt.Sprintf("%s is not the cli of role %s or one of its fallbacks", cliName, role), nil
 	}
-	if r.AuthorModel != "" && SpecID(sp) == r.AuthorModel {
+	if r.AuthorModel != "" && SameModel(sp.Model, r.AuthorModel) {
 		sp.SameAsAuthor = true
 		sp.Writer = r.AuthorModel
 	}
@@ -1949,12 +1952,7 @@ func resolveAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level 
 		if author == "" {
 			continue
 		}
-		same := false
-		if cfg.Legacy {
-			same = SpecID(*spec) == author
-		} else {
-			same = SameModel(spec.Model, author)
-		}
+		same := SameModel(spec.Model, author)
 		if same && !spec.SameAsAuthor {
 			cp := *spec
 			cp.SameAsAuthor = true

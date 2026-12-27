@@ -633,3 +633,37 @@ func TestReviewNoteForDelegatesToSpendutil(t *testing.T) {
 		t.Fatalf("ReviewNoteFor(R0030, prep, error) = %q, want empty", got)
 	}
 }
+
+func TestIsModelIDMatchesGuardutil(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id   string
+		want bool
+	}{
+		{"claude-opus-4-6", true},
+		{"claude-opus-4-6[1m]", true},
+		{"claude-opus-4-6[200k]", true},
+		{"claude-opus-4-6-high[1m]", true},
+		{"claude-opus-4-6[1.5m]", true},
+		{"gpt-5.4[ctx_1m]", true},
+		{"", false},
+		{"[1m]", false},
+		{"claude-opus-4-6[]", false},
+		{"claude-opus-4-6[1m][2m]", false},
+		{"claude-opus-4-6[1m]-high", false},
+		{"claude-opus-4-6[[1m]]", false},
+		{"claude-opus-4-6[1m", false},
+		{"claude-opus-4-6[1 m]", false},
+		{"claude-opus-4-6[1/m]", false},
+		{"claude-opus-4-6[1m]]", false},
+	}
+	for _, tc := range cases {
+		want := guardutil.IsModelID(tc.id)
+		if want != tc.want {
+			t.Errorf("guardutil.IsModelID(%q) = %v, want %v", tc.id, want, tc.want)
+		}
+		if got := IsModelID(tc.id); got != want {
+			t.Errorf("deliveryutil.IsModelID(%q) = %v, want %v", tc.id, got, want)
+		}
+	}
+}

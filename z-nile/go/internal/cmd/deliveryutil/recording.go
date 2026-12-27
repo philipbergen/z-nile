@@ -92,7 +92,6 @@ const (
 )
 
 var (
-	ledgerModelIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	ledgerPhases    = []string{"capture", "prep", "design-review", "build", "code-review", "deliver"}
 	ledgerAllPhases = map[string]bool{"capture": true, "prep": true, "design-review": true, "build": true, "code-review": true, "deliver": true, "test": true, "other": true, "idea": true, "idea-challenge": true}
 	htmlCommentRe   = regexp.MustCompile(`(?s)<!--.*?-->`)
@@ -105,7 +104,7 @@ var (
 
 // IsModelID reports whether s is a valid spend ledger model identifier.
 func IsModelID(s string) bool {
-	return ledgerModelIDRe.MatchString(s)
+	return guardutil.IsModelID(s)
 }
 
 // IsSpendPhase reports whether s is a valid spend phase.
