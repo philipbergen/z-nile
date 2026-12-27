@@ -687,6 +687,9 @@ func Problems(input Input) []string {
 	for _, p := range av.Problems {
 		out = append(out, "Avoid: "+p)
 	}
+	if prob := trackerfmt.DefectSiblingsProblem(input.Doc); prob != "" {
+		out = append(out, prob)
+	}
 	explicitApp := frontField(input.Doc, "approval")
 	issueType := frontField(input.Doc, "type")
 	newMode, appErr := trackerfmt.ResolveApprovalMode(explicitApp, risk, issueType, input.PreCodeOff)

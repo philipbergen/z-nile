@@ -799,6 +799,12 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 		if memberGap := rcDesignAndCheck(m.ID, m.Design, m.Doc, m.Files); memberGap != "" {
 			return memberGap, true
 		}
+		if r.HarvestOn {
+			harvestText, hasHarvest := m.Files["harvest.md"]
+			if why := DefectReworkHarvestProblem(m.ID, m.Doc, harvestText, hasHarvest); why != "" {
+				return why, true
+			}
+		}
 		if _, levelBad := EasyRaised(EasyReviewTexts(m.Files)); levelBad != "" {
 			return fmt.Sprintf("%s: %s: fix the review's Level line before it is readied", m.ID, levelBad), true
 		}
@@ -1007,6 +1013,7 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 		files := walkFilesMatching(filepath.Join(dir, filepath.FromSlash(m.Dir)), func(rel string) bool {
 			return stateutil.IsDesignFile(rel, m.ID) ||
 				rel == "approval.md" ||
+				rel == "harvest.md" ||
 				rel == query.GuessesFile ||
 				rel == guardutil.ReworkFile ||
 				rel == "idea-review-001.md"
@@ -1184,7 +1191,7 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 	prefix := folder + "/"
 	for _, p := range paths {
 		if rel, has := strings.CutPrefix(p, prefix); has {
-			if stateutil.IsDesignFile(rel, id) || rel == "approval.md" || rel == query.GuessesFile || rel == guardutil.ReworkFile || rel == "idea-review-001.md" {
+			if stateutil.IsDesignFile(rel, id) || rel == "approval.md" || rel == "harvest.md" || rel == query.GuessesFile || rel == guardutil.ReworkFile || rel == "idea-review-001.md" {
 				if body, bok, berr := read(p); berr == nil && bok {
 					files[rel] = body
 				}
@@ -1255,6 +1262,7 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 		PreCodeApprovalOff: preCodeOff,
 		UnapprovedGuesses:  prof != nil && prof.UnapprovedGuesses,
 		Light:              isLight,
+		HarvestOn:          HarvestOn(ctx, dir, env),
 		OnMembers:          opts.OnMembers,
 	})
 	return SingleReadyCheck{

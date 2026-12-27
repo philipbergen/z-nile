@@ -411,7 +411,8 @@ type result struct {
 // as it was.
 func (s *stage) write(doc, rough string) error {
 	preserved := PreservedProblemLines(doc)
-	out, err := s.rounds(rough, preserved)
+	isDefect := cli.LenientFront(doc)["type"] == "defect"
+	out, err := s.rounds(rough, preserved, isDefect)
 	if err != nil {
 		return err
 	}
@@ -475,7 +476,7 @@ func (s *stage) removeStale(written map[string]bool, last int) error {
 
 // rounds drafts the idea and has it challenged: it stops at the first approval with no findings, and a round whose
 // findings were answered files the next one, up to [rounds] idea.
-func (s *stage) rounds(rough string, preserved []string) (result, error) {
+func (s *stage) rounds(rough string, preserved []string, isDefect bool) (result, error) {
 	var out result
 	author, err := s.spec("idea", "")
 	if err != nil {
@@ -503,7 +504,7 @@ func (s *stage) rounds(rough string, preserved []string) (result, error) {
 		return draft != nil
 	}
 	draftWhy = ""
-	current, wrote, err := s.call(author, "idea", "", AuthorPromptWithPreserved(rough, preserved), "idea", drafted)
+	current, wrote, err := s.call(author, "idea", "", AuthorPromptFor(rough, preserved, isDefect), "idea", drafted)
 	if err != nil {
 		if draftWhy != "" && strings.Contains(err.Error(), "the answer was not in the required shape") {
 			return out, stateutil.CLIFailf("idea: idea: %s", draftWhy)
@@ -538,7 +539,7 @@ func (s *stage) rounds(rough string, preserved []string) (result, error) {
 		answers := map[string]string{}
 		if !query.VerdictApproves(out.verdict) || len(findings) > 0 {
 			draftWhy = ""
-			current, wrote, err = s.call(author, "idea", "", AnswerPromptWithPreserved(basis, findings, preserved), "idea", func(text string) bool {
+			current, wrote, err = s.call(author, "idea", "", AnswerPromptFor(basis, findings, preserved, isDefect), "idea", func(text string) bool {
 				answers = ParseAnswers(text)
 				return drafted(text)
 			})

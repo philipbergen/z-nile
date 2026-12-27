@@ -31,7 +31,7 @@ var (
 	fenceRe         = regexp.MustCompile("(?s)```[^\n]*\n(.*?)\n```")
 	findingRe       = regexp.MustCompile(`(?s)^(F[0-9]+):[ \t\n\v\f\r]*(.+)$`)
 	keyRe           = regexp.MustCompile(`\nidea:[ \t\n\v\f\r]*([A-Za-z0-9-]+)`)
-	preservedLineRe = regexp.MustCompile(`^(?:[-*+][ \t]+)?(?:\*\*)?(?:Decided(?:\s+with\s+the\s+user\b|\s*\(|\s*:)|Scope\s+decision\b|(?i:carried[\s-]+from\b))`)
+	preservedLineRe = regexp.MustCompile(`^(?:[-*+][ \t]+)?(?:\*\*)?(?:Decided(?:\s+with\s+the\s+user\b|\s*\(|\s*:)|Scope\s+decision\b|(?i:carried[\s-]+from\b)|(?:Reproduction|Root\s+cause)(?:\*\*)?:)`)
 )
 
 func walkUnfencedLines(body string, fn func(line string)) {
@@ -340,14 +340,31 @@ func preservedPromptSuffix(preserved []string) string {
 	return "\n\nKeep every line below word for word inside ## Problem, on its own line (do not reword, drop, add/remove bullet markers, or move them to ## Solution or ## Non-goals):\n" + strings.Join(preserved, "\n")
 }
 
+func defectPromptSuffix(isDefect bool) string {
+	if !isDefect {
+		return ""
+	}
+	return "\n\nBecause this is a defect, include both lines inside ## Problem:\n- **Reproduction**: `<failing test path or command>` showing the defect fails today.\n- **Root cause**: <at least two words stating the root cause, naming the introducing change when known or why it cannot be named>."
+}
+
 // AuthorPromptWithPreserved asks the author for the first draft while keeping required ## Problem lines verbatim.
 func AuthorPromptWithPreserved(rough string, preserved []string) string {
 	return AuthorPrompt(rough) + preservedPromptSuffix(preserved)
 }
 
+// AuthorPromptFor asks the author for the first draft with preserved lines and defect guidance when isDefect is true.
+func AuthorPromptFor(rough string, preserved []string, isDefect bool) string {
+	return AuthorPromptWithPreserved(rough, preserved) + defectPromptSuffix(isDefect)
+}
+
 // AnswerPromptWithPreserved asks the author to revise the idea and answer each finding while keeping required ## Problem lines verbatim.
 func AnswerPromptWithPreserved(rough string, findings []Finding, preserved []string) string {
 	return AnswerPrompt(rough, findings) + preservedPromptSuffix(preserved)
+}
+
+// AnswerPromptFor asks the author to revise the idea and answer each finding with preserved lines and defect guidance when isDefect is true.
+func AnswerPromptFor(rough string, findings []Finding, preserved []string, isDefect bool) string {
+	return AnswerPromptWithPreserved(rough, findings, preserved) + defectPromptSuffix(isDefect)
 }
 
 // AnswerPrompt asks the author to revise the idea and answer each finding.

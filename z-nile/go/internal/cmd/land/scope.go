@@ -319,6 +319,11 @@ func (s *scope) document(id, root, path string) string {
 	if stateutil.ClosedDoc(theirs) {
 		return refuse("is closed (won't do): its document is never published again")
 	}
+	if now["type"] == "defect" && now["idea"] == "challenged" {
+		if prob := trackerfmt.DefectIdeaProblem(mine); prob != "" {
+			return refuse("%s", prob)
+		}
+	}
 	before := frontmatter.IDList(was["depends_on"])
 	for _, dep := range frontmatter.IDList(now["depends_on"]) {
 		if slices.Contains(before, dep) || !store.IsIssueID(dep) {

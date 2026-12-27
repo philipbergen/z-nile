@@ -711,8 +711,17 @@ func ParseHarvest(item, text string) ([]Entry, []string) {
 				continue
 			}
 			key := fmt.Sprintf("escape %s %d", escEntry.EscapeKind, escEntry.EscapeN)
+			dupMsg := fmt.Sprintf("%s/harvest.md: %s: a second entry for the same escape", item, key)
+			if isDefectID(item) && escEntry.EscapeKind == "rework" && escEntry.EscapeN == 1 {
+				st := string(StageOfStep(escEntry.Erred))
+				if st == "" {
+					st = escEntry.Erred
+				}
+				key = fmt.Sprintf("escape rework 1 (%s)", st)
+				dupMsg = fmt.Sprintf("%s/harvest.md: %s: a second entry for the same escape (%s)", item, key, st)
+			}
 			if seen[key] {
-				problems = append(problems, fmt.Sprintf("%s/harvest.md: %s: a second entry for the same escape", item, key))
+				problems = append(problems, dupMsg)
 				continue
 			}
 			seen[key] = true
@@ -916,7 +925,7 @@ func Sources(items []Item) map[string][]string {
 					if e.HasNote {
 						src = fmt.Sprintf("%s note %s", e.Item, e.Note)
 					} else if e.EscapeKind != "" {
-						src = fmt.Sprintf("%s escape %s %d", e.Item, e.EscapeKind, e.EscapeN)
+						src = formatEscapeSource(e)
 					}
 					if !slices.Contains(out[lid], src) {
 						out[lid] = append(out[lid], src)
@@ -958,7 +967,7 @@ func Unattributed(items []Item) []string {
 				if e.HasNote {
 					out = append(out, fmt.Sprintf("%s note %s", item.ID, e.Note))
 				} else if e.EscapeKind != "" {
-					out = append(out, fmt.Sprintf("%s escape %s %d", item.ID, e.EscapeKind, e.EscapeN))
+					out = append(out, formatEscapeSource(e))
 				} else {
 					out = append(out, fmt.Sprintf("%s %s %s", item.ID, e.Review, e.Finding))
 				}
