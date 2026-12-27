@@ -1,0 +1,21 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+z-nile/tests/acceptance/c0248/docs.spec.luau
+	AC13: zz-execute, zz-rules, zz-review, z-work, the prompt template and the raft template say it
+	AC14: the README's Stacked delivery, its Roadmap row and the raft c0248 lands in
+z-nile/tests/acceptance/c0266/docs.spec.luau
+	no doc still says tooling, CI or test fixes are always chores
+	z-idea classifies a z-nile behaviour that is wrong as a defect, and a wrong spec as a chore
+	the README, zz-rules, zz-test, zz-stats and the chore checklist say the same
+	every line of z-idea, zz-execute and zz-test that names a watch miss calls it a chore
+z-nile/tests/acceptance/c0523/ready-stop-start.spec.luau
+	Go ready, stop, and start pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0611/go-and-docs.spec.luau
+	gofmt, vet, sigguard, stdlib-only go.mod, doc comments, approval guard, TestNativeGoCommands and the gostatus command count
+	cachepaths, the fence's allow list, usage and skills restate the hooks and the cache
+	c0191/hooks.spec.luau is pinned whole: the stand-in answers zn hook, no real zn starts, the CPU and exit cases stay
+	c0524/gate-and-hooks.spec.luau is pinned whole: the hooks run zn hook with no perl, fence.sh keeps its perl
+	no promoted acceptance spec other than the two Overrides names is changed
+z-nile/tests/acceptance/d0331/docs.spec.luau
+	AC10: zz-execute Phase 5 no longer orders a restack because main moved, and says when one is needed
+	AC10: zz-rules says layer 1 only has to sit on a commit of main
+	AC10: zz-execute's final review step and zz-review's final mode no longer ask for a restacked stack

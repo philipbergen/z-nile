@@ -101,7 +101,7 @@ return t.spec("c0248 the documents say it", function(it)
 			-- zz-rules: d0331 anchor kept verbatim, followed by c0248's rule
 			says(
 				RULES,
-				"`--abort` restores the layers not yet pushed and leaves the pushed ones). Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `./zn done` merges the stack onto the newest `main` itself."
+				"`--abort` restores the layers not yet pushed and leaves the pushed ones). A restack keeps every commit of each layer, or refuses that layer and leaves it as it was. Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `./zn done` merges the stack onto the newest `main` itself."
 			)
 			says(
 				RULES,
