@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0805 | defect |  | 449 | 5 | 0.0 | 393508 |
 
-**Total:** +449 / -5 lines, 0.0 agent-minutes, 393508 tokens over 19 records
-<!-- totals: added=449 removed=5 minutes=0.0 records=19 tokens=393508 -->
+**Total:** +449 / -5 lines, 0.0 agent-minutes, 393508 tokens over 23 records
+<!-- totals: added=449 removed=5 minutes=0.0 records=23 tokens=393508 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
