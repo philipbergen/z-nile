@@ -184,3 +184,9 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-27 23:36	review-001	0	0	code-review	315845	gemini-4-neon-high	398.723	17.740	398.723		
 2026-12-27 23:36	f0219: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
 2026-12-27 23:38	f0219: refute-001 (defer F1 to c0824) and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 23:41	12 specs	0	0	test			7.480	3.611		7.480	tokens,ai
+2026-12-27 23:41	1 spec	0	0	test			8.604	3.950		8.604	tokens,ai
+2026-12-27 23:42	1 spec	0	0	test			8.324	2.534		8.324	tokens,ai
+2026-12-27 23:42	1 spec	0	0	test			5.167	2.407		5.167	tokens,ai
+2026-12-27 23:41	2 runs	0	0	other			0.122	0.067			tokens,ai
+2026-12-27 23:43	R0550: handoff on restack pushed-ref guard and nested sandbox block	0	0	deliver							tokens,wall,cpu,ai
