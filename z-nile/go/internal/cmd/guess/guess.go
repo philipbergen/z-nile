@@ -9,6 +9,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/lessons"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
@@ -108,8 +109,18 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	}
 	if staged {
 		fmt.Fprintf(e.Stdout, "%s recorded for %s in its stage: it lands with the stage\n", newID, id)
-		return nil
+	} else {
+		fmt.Fprintf(e.Stdout, "%s recorded for %s: commit it with your work\n", newID, id)
 	}
-	fmt.Fprintf(e.Stdout, "%s recorded for %s: commit it with your work\n", newID, id)
+	if matched, merr := lessons.MatchingRuled(e.RepoRoot, lastVal("--open"), 3); merr == nil && len(matched) > 0 {
+		fmt.Fprintln(e.Stdout, "related ruled lessons:")
+		for _, l := range matched {
+			label := l.Check
+			if label == "" {
+				label = l.Title
+			}
+			fmt.Fprintf(e.Stdout, "  - %s: %s\n", l.ID, label)
+		}
+	}
 	return nil
 }

@@ -1215,6 +1215,36 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 			fact.CodeRework[id] = CodeRework{Summary: stateutil.FormatReworkOpenList(st.OpenEntries), Layer: layer.Name}
 		}
 	}
+	if built && fact.FinalReview != "approved" {
+		allFinished := len(fact.Issues) > 0
+		for i, id := range fact.Issues {
+			if r.landed(id) {
+				continue
+			}
+			layer := layerAt(*fact, i+1, id)
+			if layer == nil || !layer.Finished {
+				allFinished = false
+				break
+			}
+		}
+		if allFinished {
+			for _, id := range fact.Issues {
+				if r.landed(id) {
+					continue
+				}
+				c := copies[id]
+				v, guessCount, appState, _, rwSince := r.evalMemberApproval(fact.ID, id, c, r.rework(id), tips, raftMode, fact.Lands)
+				if guessCount == 0 {
+					continue
+				}
+				if appState == "none" || appState == "guesses" || appState == "stale" || appState == "bad" || rwSince != nil {
+					if v.State != "clear" {
+						fact.GuessUnapproved = append(fact.GuessUnapproved, fmt.Sprintf("%s (%s)", id, v.Why))
+					}
+				}
+			}
+		}
+	}
 	if fact.FinalReview != "approved" || !built {
 		return
 	}
@@ -1294,64 +1324,7 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 			}
 			continue
 		}
-		appText, hasApp := c.files[approvalFile]
-		appState := "none"
-		var changed []string
-		hash := ""
-		if c.parts != nil {
-			hash = query.HashContract(c.parts)
-		}
-		if hasApp {
-			rows, perr := query.ParseApproval(appText)
-			if perr != nil {
-				appState = "bad"
-			} else if c.parts != nil {
-				changed = query.ChangedParts(rows[len(rows)-1], c.parts)
-				switch {
-				case len(changed) == 0:
-					appState = "holds"
-				case len(changed) == 1 && changed[0] == "guesses":
-					appState = "guesses"
-				default:
-					appState = "stale"
-				}
-			}
-		}
-		guessCount := 0
-		if gt := c.files[query.GuessesFile]; gt != "" {
-			if parsed, gerr := query.ParseGuesses(gt); gerr == nil {
-				guessCount = trackerfmt.CountActiveGuesses(parsed)
-			}
-		}
-		rwOpen := false
-		var rwSince *int
-		if rework != "" {
-			if entries, perr := guardutil.ParseRework(rework); perr == nil {
-				state, patch, _, _ := guardutil.LayerReworkState(r.ctx, r.env.RepoRoot, r.env.Environ, fact.ID, id, shasOf(tips))
-				designHash := ""
-				if c.designParts != nil {
-					designHash = query.HashContract(c.designParts)
-				}
-				st := stateutil.EvalReworkState(entries, cli.LenientFront(c.files[id+".md"])["design"] == "ready", hash, c.parts != nil, designHash, c.designParts != nil, cmp.Or(state, "backlog"), patch, stateutil.LastApprovalWhen(appText))
-				rwOpen = st.Open
-				if st.HasSince {
-					s := st.Since
-					rwSince = &s
-				}
-			}
-		}
-		postCodeApproved := hash != "" && trackerfmt.HasPostCodeApproval(c.files["provenance.md"], hash)
-		v := trackerfmt.EvalApprovalWaiting(trackerfmt.ApprovalWaitInput{
-			Stage:            "built",
-			Mode:             raftMode,
-			Approval:         appState,
-			Changed:          changed,
-			Guesses:          guessCount,
-			Lands:            fact.Lands,
-			ReworkOpen:       rwOpen,
-			ReworkSince:      rwSince,
-			PostCodeApproved: postCodeApproved,
-		})
+		v, _, appState, rwOpen, _ := r.evalMemberApproval(fact.ID, id, c, rework, tips, raftMode, fact.Lands)
 		if v.State != "clear" {
 			if r.profile == nil || !r.profile.UnapprovedGuesses || rwOpen || appState == "bad" || c.err != nil {
 				fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, v.Why))
@@ -1367,6 +1340,65 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 		s := r.stagedOf(*fact, r.byID[fact.ID].dir, tips)
 		fact.Staged = &s
 	}
+}
+
+func (r *reader) evalMemberApproval(raftID, id string, c memberCopy, rework string, tips map[int]tip, raftMode string, lands bool) (v trackerfmt.ApprovalWaitVerdict, guessCount int, appState string, rwOpen bool, rwSince *int) {
+	appText, hasApp := c.files[approvalFile]
+	appState = "none"
+	var changed []string
+	hash := ""
+	if c.parts != nil {
+		hash = query.HashContract(c.parts)
+	}
+	if hasApp {
+		rows, perr := query.ParseApproval(appText)
+		if perr != nil {
+			appState = "bad"
+		} else if c.parts != nil {
+			changed = query.ChangedParts(rows[len(rows)-1], c.parts)
+			switch {
+			case len(changed) == 0:
+				appState = "holds"
+			case len(changed) == 1 && changed[0] == "guesses":
+				appState = "guesses"
+			default:
+				appState = "stale"
+			}
+		}
+	}
+	if gt := c.files[query.GuessesFile]; gt != "" {
+		if parsed, gerr := query.ParseGuesses(gt); gerr == nil {
+			guessCount = trackerfmt.CountActiveGuesses(parsed)
+		}
+	}
+	if rework != "" {
+		if entries, perr := guardutil.ParseRework(rework); perr == nil {
+			state, patch, _, _ := guardutil.LayerReworkState(r.ctx, r.env.RepoRoot, r.env.Environ, raftID, id, shasOf(tips))
+			designHash := ""
+			if c.designParts != nil {
+				designHash = query.HashContract(c.designParts)
+			}
+			st := stateutil.EvalReworkState(entries, cli.LenientFront(c.files[id+".md"])["design"] == "ready", hash, c.parts != nil, designHash, c.designParts != nil, cmp.Or(state, "backlog"), patch, stateutil.LastApprovalWhen(appText))
+			rwOpen = st.Open
+			if st.HasSince {
+				s := st.Since
+				rwSince = &s
+			}
+		}
+	}
+	postCodeApproved := hash != "" && trackerfmt.HasPostCodeApproval(c.files["provenance.md"], hash)
+	v = trackerfmt.EvalApprovalWaiting(trackerfmt.ApprovalWaitInput{
+		Stage:            "built",
+		Mode:             raftMode,
+		Approval:         appState,
+		Changed:          changed,
+		Guesses:          guessCount,
+		Lands:            lands,
+		ReworkOpen:       rwOpen,
+		ReworkSince:      rwSince,
+		PostCodeApproved: postCodeApproved,
+	})
+	return v, guessCount, appState, rwOpen, rwSince
 }
 
 func (r *reader) stagedOf(fact RaftFact, raftDir string, tips map[int]tip) bool {

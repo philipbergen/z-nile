@@ -29,7 +29,7 @@ Read the raft folder's `handoff.md` first when it has one (`./zn stop` names it)
 ## Guess mode
 A **guess** is any choice the approved contract of an issue does not already make: an open question answered, a judgement call, a ruling you would otherwise ask for, a deviation while building. Guess mode is a session that takes its actions from `./zn work next` and is not under `./zn dispatch`.
 - See `z-nile/skills/zz-rules/SKILL.md` (`## Autonomy Matrix`) for the full Tier 1–3 autonomy boundaries.
-- Record each guess with `./zn guess <issue-id> --step design|raft|build` at the moment you make the choice, not later. Mark it in the document where it decides something (z-design says how).
+- Record each guess with `./zn guess <issue-id> --step design|raft|build` at the moment you make the choice, not later. Search `./zn lessons --tag ruled <words>` before guessing, cite any matching lesson in `--why`, and record unproven assumptions as `--open "assumed: ..."`. Mark it in the document where it decides something (z-design says how).
 - Never guess under `./zn dispatch`: there nobody answers, and its Headless section stands.
 - Two limits: never guess an idea's open line, and never guess a choice that would drop or shrink a captured outcome. Only the user changes scope.
 - Nothing unapproved lands. The person reads `./zn guesses <R-id>` and runs `./zn approve`; `./zn done` checks the approval, so a raft with a member that is not approved ends at `wait`.

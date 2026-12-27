@@ -1,0 +1,15 @@
+z-nile/go/cmd/zn/main_test.go
+z-nile/go/internal/cmd/approve/approve_test.go
+z-nile/go/internal/cmd/approve/gather.go
+z-nile/go/internal/cmd/approve/run.go
+z-nile/go/internal/cmd/approve/walk.go
+z-nile/go/internal/cmd/done/done.go
+z-nile/go/internal/cmd/guess/guess.go
+z-nile/go/internal/cmd/rework/lessons.go
+z-nile/go/internal/cmd/rework/rework.go
+z-nile/go/internal/cmd/rework/rework_test.go
+z-nile/go/internal/cmd/work/work.go
+z-nile/go/internal/cmd/work/work_test.go
+z-nile/go/internal/cmd/work/workread.go
+z-nile/go/internal/porttest/testdata/port/golden-approve__queue.txt
+z-nile/go/internal/porttest/testdata/port/golden-approve__walk.txt
