@@ -1,6 +1,6 @@
 // f0505 AC2: [dispatch].fallbacks and [activities.<act>].fallbacks validate CLI lists,
 // stack cleanly across layers, replace (never merge) parent/global lists, support empty [],
-// preserve exact-alias non-downgrade, f0661 rotation, review non-same-model ordering, and
+// preserve exact-alias non-downgrade, strict preference order (c0801 override), review non-same-model ordering, and
 // leave legacy [roles.*].fallbacks unchanged.
 // SEQUESTERED: check.sh overlays this into internal/cmd/guardutil.
 package guardutil_test
@@ -99,9 +99,9 @@ func TestF0505AC2_FallbackLists(t *testing.T) {
 	if !slices.Equal(f0505CLIs(got), []string{"kimi", "claude"}) {
 		t.Fatalf("global order = %v, want [kimi claude]", f0505CLIs(got))
 	}
-	// f0661 rotation preserved for claude heavy list on turn 1 (design ordinal=2, (2+1)%2=1 -> claude-sonnet-5-5).
-	if got[1].Model != "claude-sonnet-5-5" {
-		t.Fatalf("claude rotating model = %q, want claude-sonnet-5-5", got[1].Model)
+	// c0801 override: strict preference order resolves entry 1 (claude-opus-5-5) regardless of turn.
+	if got[1].Model != "claude-opus-5-5" {
+		t.Fatalf("claude preferred model = %q, want claude-opus-5-5", got[1].Model)
 	}
 
 	// Activity list replaces global list (and writer-backed design-answer inherits design).

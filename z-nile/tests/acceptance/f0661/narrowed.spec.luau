@@ -252,18 +252,14 @@ func expect(ok bool, format string, a ...any) {]=],
 ]=],
 				new = [=[
 
-// f0661 override: a level written as a list rotates, so an activity with no ticket (turn 0) resolves the entry at its
-// ordinal (its index in g.Activities) mod the list's length, and an alias resolves the first; picked returns that entry,
-// its 1-based place and the list's length
+// c0801 override: strict preference order replaces f0661 ticket-index rotation; picked always returns entry 0,
+// its 1-based place (1) and the list's length
 func picked(e g.Setting, act string) (g.Setting, int, int) {
+	_ = act
 	all := append([]g.Setting{e}, e.Rest...)
-	i := 0
-	if act != "" {
-		i = slices.Index(g.Activities, act) % len(all)
-	}
-	one := all[i]
+	one := all[0]
 	one.Rest = nil
-	return one, i + 1, len(all)
+	return one, 1, len(all)
 }
 
 // --- the checks, one per promoted spec of c0500 ---
@@ -462,7 +458,7 @@ func expectedLine(act, lvl, cli, alias string, whole g.Setting) string {
 			},
 		},
 		comment = [=[
-// f0661 override: a level written as a list rotates, so an activity with no ticket (turn 0) resolves the entry at its]=],
+// c0801 override: strict preference order replaces f0661 ticket-index rotation; picked always returns entry 0,]=],
 		kept = [=[
 func expect(ok bool, format string, a ...any) {]=],
 	},
@@ -600,20 +596,7 @@ return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and
 ]=],
 				new = [=[
 
--- f0661 override: a [clis.*] level may be a list that rotates. An activity with no ticket (turn 0) resolves the entry at
--- its ordinal mod the list's length (idea 0 ... approve 8), a bare alias the first; an entry is a model id or a table.
-local ORDINAL: { [string]: number } = {
-	idea = 0,
-	["idea-challenge"] = 1,
-	design = 2,
-	["design-review"] = 3,
-	raft = 4,
-	["raft-review"] = 5,
-	code = 6,
-	["final-review"] = 7,
-	approve = 8,
-}
-
+-- c0801 override: a [clis.*] level may be a list resolved in strict preference order (always entry 1).
 local function entriesOf(v: any): { any }
 	if type(v) == "table" and v[1] ~= nil then
 		local out = {}
@@ -625,11 +608,10 @@ local function entriesOf(v: any): { any }
 	return { v }
 end
 
--- the model id an activity resolves on level v with no ticket ("" for the bare alias, which takes the first entry)
-local function pick(v: any, act: string): string
+-- c0801 override: strict preference order replaces f0661 ticket-index rotation; always return entry 1.
+local function pick(v: any, _act: string): string
 	local all = entriesOf(v)
-	local i = if act == "" then 0 else ORDINAL[act] % #all
-	return all[i + 1].model
+	return all[1].model
 end
 
 return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and docs", function(it)
@@ -760,7 +742,7 @@ return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and
 			},
 		},
 		comment = [=[
--- f0661 override: a [clis.*] level may be a list that rotates. An activity with no ticket (turn 0) resolves the entry at]=],
+-- c0801 override: a [clis.*] level may be a list resolved in strict preference order (always entry 1).]=],
 		kept = [=[
 t.expect(cfg.activities.code.normal).toBe("light")]=],
 	},

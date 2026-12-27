@@ -52,14 +52,14 @@ all = "heavy"
 	d := r.dispatcher()
 	d.cli = "claude"
 	p13, err := d.resolve("z-design", "f0013", "", "")
-	if err != nil || p13.spec == nil || p13.spec.Model != "claude-opus-5-5" || p13.turn != 13 {
+	if err != nil || p13.spec == nil || p13.spec.Model != "claude-opus-5-5" || p13.spec.Entry != 1 || p13.turn != 13 {
 		t.Fatalf("f0013 resolve: turn=%d spec=%+v err=%v", p13.turn, p13.spec, err)
 	}
 	p21, err := d.resolve("z-design", "f0021", "", "")
-	if err != nil || p21.spec == nil || p21.spec.Model != "claude-haiku-5-5" || p21.turn != 21 {
+	if err != nil || p21.spec == nil || p21.spec.Model != "claude-opus-5-5" || p21.spec.Entry != 1 || p21.turn != 21 {
 		t.Fatalf("f0021 resolve: turn=%d spec=%+v err=%v", p21.turn, p21.spec, err)
 	}
-	if !strings.Contains(strings.Join(p21.describe(), "\n"), "model=claude-haiku-5-5") {
+	if !strings.Contains(strings.Join(p21.describe(), "\n"), "model=claude-opus-5-5") {
 		t.Errorf("describe missing picked model: %v", p21.describe())
 	}
 }

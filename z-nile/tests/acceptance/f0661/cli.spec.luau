@@ -171,21 +171,21 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 	end)
 
 	it(
-		"./zn model --for an issue picks (ordinal + its number) mod the list's length and prints the entry",
+		"./zn model --for an issue picks entry 1 under strict preference order and prints the entry",
 		function()
-			-- design normal, heavy of three: f0013 is (2 + 13) mod 3 = 0, f0021 is (2 + 21) mod 3 = 2
+			-- c0801 override: strict preference order always picks entry 1 (claude-opus-5-5) regardless of ticket number
 			local ok, out, err = zn({ "model", "design", "--for", "f0013", "--cli", "claude" })
 			t.assert(ok, err)
 			t.expect(has(out, " model=claude-opus-5-5 ")).toBe(true)
 			t.expect(ends(out, " entry=1/3")).toBe(true)
 			ok, out, err = zn({ "model", "design", "--for", "f0021", "--cli", "claude" })
 			t.assert(ok, err)
-			t.expect(has(out, " model=claude-haiku-5-5 ")).toBe(true)
-			t.expect(ends(out, " entry=3/3")).toBe(true)
+			t.expect(has(out, " model=claude-opus-5-5 ")).toBe(true)
+			t.expect(ends(out, " entry=1/3")).toBe(true)
 			-- design-answer is the writer's: the same entry as design
 			ok, out, err = zn({ "model", "design-answer", "--for", "f0021", "--cli", "claude" })
 			t.assert(ok, err)
-			t.expect(has(out, " model=claude-haiku-5-5 ")).toBe(true)
+			t.expect(has(out, " model=claude-opus-5-5 ")).toBe(true)
 		end
 	)
 
@@ -198,17 +198,18 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 		ok, out, err = zn({ "model", "code", "--for", "R0020", "--cli", "claude" })
 		t.assert(ok, err)
 		t.expect(has(out, " model=claude-sonnet-5-5 ")).toBe(true)
-		-- final-review normal on claude is heavy: (7 + 4) mod 3 = 2
+		-- c0801 override: final-review normal on claude picks entry 1 (claude-opus-5-5) under strict preference order
 		ok, out, err = zn({ "model", "final-review", "--for", "R0020", "--cli", "claude" })
 		t.assert(ok, err)
-		t.expect(has(out, " model=claude-haiku-5-5 ")).toBe(true)
+		t.expect(has(out, " model=claude-opus-5-5 ")).toBe(true)
 	end)
 
-	it("no ticket is turn 0, and a bare alias is the first entry", function()
+	it("no ticket and a bare alias both pick the first entry", function()
+		-- c0801 override: strict preference order picks entry 1 with no ticket as well
 		local ok, out, err = zn({ "model", "design", "--risk", "normal", "--cli", "claude" })
 		t.assert(ok, err)
-		t.expect(has(out, " model=claude-haiku-5-5 ")).toBe(true)
-		t.expect(ends(out, " entry=3/3")).toBe(true)
+		t.expect(has(out, " model=claude-opus-5-5 ")).toBe(true)
+		t.expect(ends(out, " entry=1/3")).toBe(true)
 		ok, out, err = zn({ "model", "heavy", "--cli", "claude" })
 		t.assert(ok, err)
 		t.expect(has(out, " model=claude-opus-5-5 ")).toBe(true)
@@ -219,11 +220,12 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 		t.expect(has(out, "entry=")).toBe(false)
 	end)
 
-	it("./zn dispatch --dry-run runs the step on the ticket's pick", function()
+	it("./zn dispatch --dry-run runs the step on entry 1", function()
+		-- c0801 override: strict preference order picks claude-opus-5-5 for both f0021 and f0013
 		local ok, out, err = zn({ "dispatch", "z-design", "f0021", "--dry-run", "--cli", "claude" })
 		t.assert(ok, `{out}{err}`)
 		t.expect(has(out .. err, "cli=claude runtime=")).toBe(true)
-		t.expect(has(out .. err, " model=claude-haiku-5-5 ")).toBe(true)
+		t.expect(has(out .. err, " model=claude-opus-5-5 ")).toBe(true)
 		ok, out, err = zn({ "dispatch", "z-design", "f0013", "--dry-run", "--cli", "claude" })
 		t.assert(ok, `{out}{err}`)
 		t.expect(has(out .. err, "cli=claude runtime=")).toBe(true)
@@ -246,22 +248,24 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 		-- the line names the ticket's pick, not turn 0's (which is the session's own model)
 		t.expect(has(err, "agy running claude-sonnet-5-5-medium")).toBe(true)
 		t.expect(has(err, "agy running gemini-4-neon-medium")).toBe(false)
-		-- f0013 is (1 + 13) mod 2 = 0 too; c0004 is (1 + 4) mod 2 = 1 (neon-medium)
-		ok, out, err =
-			zn({ "model", "idea-challenge", "--for", "c0004", "--cli", "agy" }, agyOn("gemini-4-neon-medium"))
+		-- c0801 override: strict preference order picks entry 1 (sonnet-medium) for c0004 as well
+		ok, out, err = zn(
+			{ "model", "idea-challenge", "--for", "c0004", "--cli", "agy" },
+			agyOn("claude-sonnet-5-5-medium")
+		)
 		t.assert(ok, err)
-		t.expect(has(out, " model=gemini-4-neon-medium ")).toBe(true)
+		t.expect(has(out, " model=claude-sonnet-5-5-medium ")).toBe(true)
 	end)
 
 	it("a grok session on another entry hands the step to ./zn dispatch --cli grok", function()
-		-- design normal, grok heavy of two: f0021 is (2 + 21) mod 2 = 1 (gemini-4-neon)
+		-- c0801 override: strict preference order picks entry 1 (claude-opus-5-5) on grok heavy
 		local ok, out, err =
-			zn({ "model", "design", "--for", "f0021", "--cli", "grok" }, grokOn("claude-opus-5-5"))
+			zn({ "model", "design", "--for", "f0021", "--cli", "grok" }, grokOn("gemini-4-neon"))
 		t.assert(ok, err)
-		t.expect(has(out, " model=gemini-4-neon ")).toBe(true)
-		t.expect(ends(out, " session=claude-opus-5-5 run=dispatch")).toBe(true)
+		t.expect(has(out, " model=claude-opus-5-5 ")).toBe(true)
+		t.expect(ends(out, " session=gemini-4-neon run=dispatch")).toBe(true)
 		t.expect(has(err, "zn dispatch z-design f0021 --cli grok")).toBe(true)
-		ok, out, err = zn({ "model", "design", "--for", "f0021", "--cli", "grok" }, grokOn("gemini-4-neon"))
+		ok, out, err = zn({ "model", "design", "--for", "f0021", "--cli", "grok" }, grokOn("claude-opus-5-5"))
 		t.assert(ok, err)
 		t.expect(has(out, "run=dispatch")).toBe(false)
 		ok, out, err = zn({ "model", "--can", "--cli", "grok" }, grokOn("gemini-4-neon"))
@@ -269,7 +273,7 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 		t.expect(has(out, "design/normal")).toBe(true)
 		t.expect(has(out, "idea-challenge/normal")).toBe(true)
 	end)
-	it("the lifecycle guard holds a grok session to its ticket's pick", function()
+	it("the lifecycle guard holds a grok session to entry 1", function()
 		local wt = `{f.main}/.worktree/f0661-guard`
 		fixture.git(f.main, { "worktree", "add", "-q", "-b", "f0661-guard", wt, "HEAD" })
 		local function zw(args: { string }, extra: { [string]: string }): (boolean, string, string)
@@ -284,14 +288,14 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 			local r = process.exec(`{wt}/zn`, args, { cwd = wt, env = env })
 			return r.ok, r.stdout, r.stderr
 		end
-		-- design normal on grok heavy [opus, neon]: f0021 is (2 + 21) mod 2 = 1, gemini-4-neon
-		local ok, out, err = zw({ "status", "f0021", "preparing" }, grokOn("claude-opus-5-5"))
+		-- c0801 override: design normal on grok heavy [opus, neon] picks entry 1 (claude-opus-5-5)
+		local ok, out, err = zw({ "status", "f0021", "preparing" }, grokOn("gemini-4-neon"))
 		t.expect(ok).toBe(false)
-		t.expect(has(out .. err, "this grok session runs claude-opus-5-5")).toBe(true)
-		t.expect(has(out .. err, "gemini-4-neon")).toBe(true)
+		t.expect(has(out .. err, "this grok session runs gemini-4-neon")).toBe(true)
+		t.expect(has(out .. err, "claude-opus-5-5")).toBe(true)
 		t.expect(has(out .. err, "zn dispatch z-design f0021 --cli grok")).toBe(true)
 		-- two CLIs' session variables and no ZN_CLI: refused, never waved through
-		local clash = grokOn("gemini-4-neon")
+		local clash = grokOn("claude-opus-5-5")
 		clash.CLAUDE_CODE_SESSION_ID = "f0661-claude"
 		ok, out, err = zw({ "status", "f0021", "preparing" }, clash)
 		t.expect(ok).toBe(false)
@@ -304,7 +308,7 @@ return t.spec("f0661 AC8: the commands rotate a level's list by the ticket", fun
 		t.expect(has(out .. err, "grok session")).toBe(true)
 		t.expect(has(out .. err, "ANTIGRAVITY")).toBe(false)
 		-- on the pick the guard says nothing
-		ok, out, err = zw({ "status", "f0021", "preparing" }, grokOn("gemini-4-neon"))
+		ok, out, err = zw({ "status", "f0021", "preparing" }, grokOn("claude-opus-5-5"))
 		t.assert(ok, out .. err)
 		t.expect(has(out .. err, "grok session runs")).toBe(false)
 		t.expect(has(out .. err, "model guard")).toBe(false)

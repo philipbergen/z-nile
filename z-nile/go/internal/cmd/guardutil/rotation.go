@@ -6,8 +6,9 @@ import (
 	"strings"
 )
 
-// Rotation (f0661): a level given as a list of models resolves, for an activity on a ticket, the entry at
-// (activity ordinal + turn) mod the list's length. One model is a list of one, so it resolves as before on every turn.
+// Strict preference order (c0801, replacing f0661 ticket-index rotation): a level given as a list of models always
+// starts at the first entry (index 0). Writers and bare aliases take entry 0; reviews scan forward past authors' models
+// and fall back to entry 0 marked SameAsAuthor when every entry matches an author. One model is a list of one.
 
 // Ordinal is activity's index in Activities, an answer taking its writer's (design-answer is design's; final-answer,
 // trace and fix are code's), and -1 for a name that is no activity.
@@ -45,18 +46,9 @@ func idNumber(id string) int {
 	return n
 }
 
-// PickIndex is the 0-based entry a list of n entries resolves for activity on turn: (Ordinal + turn) mod n, and 0
-// for no activity (a bare alias), an unknown one, or n below 2.
+// PickIndex returns 0 under strict preference order (c0801, replacing f0661 ticket-index rotation).
 func PickIndex(activity string, turn, n int) int {
-	ord := Ordinal(activity)
-	if n < 2 || ord < 0 {
-		return 0
-	}
-	i := (ord + turn) % n
-	if i < 0 {
-		i += n
-	}
-	return i
+	return 0
 }
 
 // EntriesOf is a level's entries in order: the setting and its Rest, each with Rest cleared.
@@ -71,8 +63,8 @@ func EntriesOf(s Setting) []Setting {
 	return out
 }
 
-// pickEntry picks the entry of all that activity resolves on turn; a review (scan) steps forward past every entry
-// whose model is an author's, and keeps the indexed entry when every entry is.
+// pickEntry picks the entry of all that activity resolves under strict preference order (starting at PickIndex, 0);
+// a review (scan) steps forward past every entry whose model is an author's, and keeps entry 0 when every entry is.
 func pickEntry(all []Setting, activity string, turn int, scan bool, authors []string) int {
 	i := PickIndex(activity, turn, len(all))
 	if !scan || len(authors) == 0 || !anySame(all[i].Model, authors) {

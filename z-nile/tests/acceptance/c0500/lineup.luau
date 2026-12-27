@@ -224,18 +224,14 @@ func reviewOf(layer g.ModelsLayer, cli string) (map[string]g.Setting, bool) {
 	return r, ok
 }
 
-// f0661 override: a level written as a list rotates, so an activity with no ticket (turn 0) resolves the entry at its
-// ordinal (its index in g.Activities) mod the list's length, and an alias resolves the first; picked returns that entry,
-// its 1-based place and the list's length
+// c0801 override: strict preference order replaces f0661 ticket-index rotation; picked always returns entry 0,
+// its 1-based place (1) and the list's length
 func picked(e g.Setting, act string) (g.Setting, int, int) {
+	_ = act
 	all := append([]g.Setting{e}, e.Rest...)
-	i := 0
-	if act != "" {
-		i = slices.Index(g.Activities, act) % len(all)
-	}
-	one := all[i]
+	one := all[0]
 	one.Rest = nil
-	return one, i + 1, len(all)
+	return one, 1, len(all)
 }
 
 // --- the checks, one per promoted spec of c0500 ---

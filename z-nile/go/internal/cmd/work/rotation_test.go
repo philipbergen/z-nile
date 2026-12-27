@@ -62,8 +62,8 @@ all = "heavy"
 		t.Fatal(err)
 	}
 	on := CapabilityOf([]g.ModelsLayer{l}, "agy", "gemini-4-neon-medium")
-	if lack := on.Lacks("idea-challenge", "normal", 1); lack != "" {
-		t.Errorf("turn 1 picks neon-medium, got lack=%q", lack)
+	if lack := on.Lacks("idea-challenge", "normal", 1); !strings.Contains(lack, "claude-sonnet-5-5-medium") {
+		t.Errorf("turn 1 picks sonnet-medium (entry 1), got lack=%q", lack)
 	}
 	if lack := on.Lacks("idea-challenge", "normal", 0); !strings.Contains(lack, "claude-sonnet-5-5-medium") {
 		t.Errorf("turn 0 picks sonnet-medium, got lack=%q", lack)

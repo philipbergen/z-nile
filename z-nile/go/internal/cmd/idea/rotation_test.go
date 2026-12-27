@@ -47,9 +47,9 @@ all = "heavy"
 		t.Fatal(err)
 	}
 	s := &stage{id: "f0001", cli: "claude", layers: []g.ModelsLayer{l}}
-	// idea (ord 0) + turn 1 = 1 -> sonnet; idea-challenge (ord 1) + turn 1 = 0 -> haiku.
+	// Strict preference order: idea picks entry 1 (haiku); idea-challenge avoiding haiku steps to opus.
 	author, err := s.spec("idea", "")
-	if err != nil || author.Model != "claude-sonnet-5-5" {
+	if err != nil || author.Model != "claude-haiku-5-5" {
 		t.Fatalf("idea author = %+v err=%v", author, err)
 	}
 	// If author were haiku, idea-challenge must step past haiku to opus.
