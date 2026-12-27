@@ -60,8 +60,8 @@ go_tidy() {
   t=$(mktemp -d "$PWD/.cache/c0256-tidy.XXXXXX") || return 1
   (
     cd "$PWD/go" &&
-      GOCACHE="$cache" TMPDIR="$t" GOTOOLCHAIN=local GOTELEMETRY=off go vet "${pkgs[@]}" &&
-      GOCACHE="$cache" TMPDIR="$t" GOTOOLCHAIN=local GOTELEMETRY=off \
+      GOCACHE="$cache" GOTOOLCHAIN=local GOTELEMETRY=off go vet "${pkgs[@]}" &&
+      GOCACHE="$cache" GOTOOLCHAIN=local GOTELEMETRY=off \
         pickman_signal_jail -- go test -count=1 -timeout 600s "${pkgs[@]}"
   ) || rc=$?
   rm -rf "$t"
