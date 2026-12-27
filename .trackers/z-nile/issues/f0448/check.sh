@@ -28,7 +28,7 @@ _f0448_go() {
   (source "$FENCE" && cd "$PWD/go" && GOTELEMETRY=off F0448_TOP="$ZN_ROOT" F0448_ZN_BIN="$bin" \
     pickman_signal_jail -- go test -count=1 -v -timeout 120s -run "^${test_name}\$" "$A/f0448_test.go") >"$log" 2>&1
   rc=$?
-  if ((rc != 0)) || [[ $(grep -c -- "^--- PASS: ${test_name}( |$)" "$log") -ne 1 ]] || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
+  if ((rc != 0)) || [[ $(grep -cE -- "^--- PASS: ${test_name}( |$)" "$log") -ne 1 ]] || grep -qE -- '--- (FAIL|SKIP):' "$log"; then
     cat "$log"
     rm -rf "$tmpdir"
     return 1

@@ -124,6 +124,10 @@ func newFixture(t *testing.T) *fixture {
 	writeFile(t, filepath.Join(repo, "z-nile/lib/fence.sh"), "pickman_guarded() { echo unguarded; }\n")
 	writeFile(t, filepath.Join(repo, "z-nile/templates/prompt.md"),
 		"# Mission: {{RAFT_ID}} {{RAFT_TITLE}}\n{{THEME}}\n{{ORDER}}\n{{INTERFACES}}\n{{WORKSTREAMS}}\n{{ARCHITECTURE}}\n{{ISSUES}}\n{{SKILLS}}\n")
+	writeFile(t, filepath.Join(repo, "z-nile/templates/raft/doc.md"),
+		"---\nid: {{ID}}\ntype: {{TYPE}}\ntitle: {{TITLE}}\nslug: {{SLUG}}\nsingle: {{SINGLE}}\nissues: [{{ISSUES}}]\ntributary:\ndesign: draft\ncreated: {{DATE}}\n---\n\n# {{ID}}: {{TITLE}}\n\n## Theme\n<!-- t -->\n\n## Order & dependencies\n<!-- o -->\n")
+	writeFile(t, filepath.Join(repo, "z-nile/templates/raft/check.sh"),
+		"#!/usr/bin/env bash\ncheck \"RC0: ok\" true\nfinish\n")
 	writeFile(t, filepath.Join(repo, "z-nile/skills/z-idea/SKILL.md"), "---\nname: z-idea\ndescription: idea\n---\n# Idea\n")
 	writeFile(t, filepath.Join(repo, "z-nile/skills/z-design/SKILL.md"), "---\nname: z-design\ndescription: design\n---\n# Design\n")
 	writeFile(t, filepath.Join(repo, "z-nile/skills/z-raft/SKILL.md"), "---\nname: z-raft\ndescription: raft\n---\n# Raft\n")
@@ -445,7 +449,7 @@ func TestF0448AC3_ThreeStageReworkEscape(t *testing.T) {
 	f.git(rWT, "add", "-A")
 	f.git(rWT, "commit", "-q", "-m", "d0013: fix")
 	writeFile(t, filepath.Join(rWT, ".trackers/z-nile/rafts/active/R0010/final-review-001.md"),
-		"# Final review 001: R0010\n\n## Findings\nnone\n\n## Verdict\napprove\n")
+		"# Final review 001: R0010\n\n## Findings\nnone\n\nVerdict: approve\n")
 	f.git(rWT, "add", "-A")
 	f.git(rWT, "commit", "-q", "-m", "tracker: final review R0010")
 	if out, code := f.znDir(rWT, "done", "R0010"); code == 0 {
