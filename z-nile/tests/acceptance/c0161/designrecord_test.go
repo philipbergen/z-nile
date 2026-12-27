@@ -183,6 +183,7 @@ func newFixture(t *testing.T, files map[string]string) *fixture {
 	f.mustGit(t, f.main, "config", "user.name", "Fixture")
 	f.mustGit(t, f.main, "config", "user.email", "fixture@example.invalid")
 
+	writeFile(t, f.main, ".gitignore", ".cache/\n.worktree/\n")
 	writeFile(t, f.main, "z-nile/projects.toml", "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
 	writeFile(t, f.main, "z-nile/settings.toml", "[tracker]\nmode = \"in-repo\"\n\n[gate]\nluau_specs = \"suspended\"\nmutants = \"suspended\"\nlessons_harvest = \"suspended\"\npre_code_approval = \"off\"\n")
 	writeFile(t, f.main, "z-nile/lib/ac.sh", "#!/usr/bin/env bash\ncheck() { :; }\nfinish() { exit 0; }\n")
@@ -296,6 +297,10 @@ func readFile(t *testing.T, root, rel string) string {
 }
 
 func issueDoc(id, typ, slug, risk, design, status, raft, designBody string) string {
+	extra := ""
+	if typ == "defect" {
+		extra = "\nSiblings: checked all callers; none found.\n"
+	}
 	return fmt.Sprintf(`---
 id: %s
 type: %s
@@ -322,7 +327,7 @@ Solution for %s.
 Simpler: single file. This design matches the scope.
 
 ## Design
-%s
+%s%s
 
 ### Touched modules
 - `+"`z-nile/go/internal/trackerfmt/designrecord.go`"+`
@@ -343,7 +348,7 @@ Mutants: mutants.md
 
 ## Implementation steps
 1. Do it.
-`, id, typ, id, slug, raft, risk, design, status, id, id, id, id, designBody)
+`, id, typ, id, slug, raft, risk, design, status, id, id, id, id, designBody, extra)
 }
 
 func trivialCheck(id string) string {
@@ -512,7 +517,7 @@ func TestAC2_StatusPreparedPolicyAndQuoteRules(t *testing.T) {
 
 func TestAC3_RaftCarriedMoveMembersOnly(t *testing.T) {
 	seed := map[string]string{}
-	mergeFiles(seed, seedIssueFiles("d0010", "defect", "raft-closure", "normal", "ready", "new-a-b-c", "", "No code change. Not reproducible."))
+	mergeFiles(seed, seedIssueFiles("d0010", "defect", "raft-closure", "normal", "ready", "new-a-b-c", "R0010", "No code change. Not reproducible."))
 	seed[zRoot+"/rafts/R0010/R0010.md"] = `---
 id: R0010
 type: defect
@@ -589,6 +594,11 @@ func TestAC4_CheckAtNextReadAndRaftPlan(t *testing.T) {
 	f.mustZn(t, wt, "new", "raft", "chore", "refreshed-raft", "c0010", "--project", "z-nile")
 
 	// Editing c0012 on origin/main after its quote makes ready refuse the prepared raft.
+	r100Path := zRoot + "/rafts/R0100/R0100.md"
+	r100Doc := readFile(t, wt, r100Path)
+	r100Doc = replaceFront(r100Doc, "status", "prepared-a-b-c")
+	r100Doc = replaceFront(r100Doc, "design", "ready")
+	writeFile(t, wt, r100Path, r100Doc)
 	dir12 := zRoot + "/issues/c0012"
 	writeFile(t, wt, dir12+"/c0012.md", strings.Replace(readFile(t, wt, dir12+"/c0012.md"), "Design fresh.", "Design edited.", 1))
 	f.pushMain(t, wt, "tracker: stale c0012")

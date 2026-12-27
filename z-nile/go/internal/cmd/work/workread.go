@@ -174,7 +174,7 @@ func (r *reader) under(dir string) []string {
 
 // designFile says whether a file of an issue's folder is part of its design or of what its approval is judged on.
 func designFile(rel, id string) bool {
-	return stateutil.IsDesignFile(rel, id) || slices.Contains([]string{approvalFile, query.GuessesFile, guardutil.ReworkFile, ideaReview}, rel)
+	return stateutil.IsDesignFile(rel, id) || strings.HasPrefix(rel, "experiments/") || slices.Contains([]string{approvalFile, query.GuessesFile, guardutil.ReworkFile, ideaReview}, rel)
 }
 
 func (r *reader) design(id string, a at) map[string]string {

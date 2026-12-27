@@ -131,8 +131,30 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 		return st
 	}
 
+	_, _, vcode, verr := cli.GitRun(ctx, opts.Dir, opts.Env, "rev-parse", "--verify", "-q", "origin/main")
+	hasOriginMain := verr == nil && vcode == 0
+	originFolderFiles := func(itemDir string) (map[string]string, bool) {
+		listed, _, lcode, lerr := cli.GitRun(ctx, opts.Dir, opts.Env, "ls-tree", "-r", "--name-only", "origin/main", "--", itemDir+"/")
+		if lerr != nil || lcode != 0 {
+			return nil, false
+		}
+		out := make(map[string]string)
+		prefix := itemDir + "/"
+		for _, p := range strings.Split(listed, "\n") {
+			if p == "" {
+				continue
+			}
+			shown, _, scode, serr := cli.GitRun(ctx, opts.Dir, opts.Env, "show", "origin/main:"+p)
+			if serr == nil && scode == 0 && strings.HasPrefix(p, prefix) {
+				out[p[len(prefix):]] = shown
+			}
+		}
+		return out, true
+	}
+
 	clusterIssues := make([]ClusterIssue, 0, len(rawIssues))
 	preparedRaftless := 0
+	var staleSkips []string
 	for _, it := range rawIssues {
 		raw, rerr := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(it.Doc)))
 		if rerr != nil {
@@ -151,6 +173,14 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 		}
 		designReady := fm["design"] == "ready"
 		if it.State == store.StateBacklog && st == "prepared" && designReady && fm["raft"] == "" {
+			if hasOriginMain {
+				if files, ok := originFolderFiles(it.Dir); ok {
+					if prob := trackerfmt.PreparedReadProblem(files, trackerfmt.DesignRecord(it.ID, files)); prob != "" {
+						staleSkips = append(staleSkips, fmt.Sprintf("skip %s: is prepared on origin/main but %s", it.ID, prob))
+						continue
+					}
+				}
+			}
 			preparedRaftless++
 		}
 		reworkOpen := it.State == store.StateBacklog && hasOpenBacklogRework(opts.Dir, it.Dir, designReady)
@@ -209,8 +239,13 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 		}
 	}
 
+	for _, s := range staleSkips {
+		fmt.Fprintln(opts.Stdout, s)
+	}
 	if preparedRaftless == 0 {
-		fmt.Fprintln(opts.Stdout, "raft-plan: nothing to raft (no prepared issue without a raft)")
+		if len(staleSkips) == 0 {
+			fmt.Fprintln(opts.Stdout, "raft-plan: nothing to raft (no prepared issue without a raft)")
+		}
 		return nil
 	}
 

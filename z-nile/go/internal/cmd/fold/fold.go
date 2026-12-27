@@ -85,6 +85,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if uerr := stateutil.RefuseUnraftable(space.Dir, tracker, *issue, *raft); uerr != nil {
 			return uerr
 		}
+		if rerr := stateutil.PreparedReadRefusal(ctx, e.RepoRoot, e.Environ, id, issue.Dir); rerr != nil {
+			return rerr
+		}
 		if s, _ := fm.Get("solo"); s == "true" && len(members)+len(ids) > 1 {
 			solo = id
 		}

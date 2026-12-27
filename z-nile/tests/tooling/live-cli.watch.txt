@@ -211,6 +211,7 @@ z-nile/go/internal/cmd/deliveryutil/session_model.go
 z-nile/go/internal/cmd/deliveryutil/stages.go
 z-nile/go/internal/cmd/deliveryutil/stages_test.go
 z-nile/go/internal/cmd/deliveryutil/treehash.go
+z-nile/go/internal/cmd/designrecord/designrecord.go
 z-nile/go/internal/cmd/dispatch/broker.go
 z-nile/go/internal/cmd/dispatch/brokerland.go
 z-nile/go/internal/cmd/dispatch/budget_test.go
@@ -992,6 +993,7 @@ z-nile/go/internal/trackerfmt/approval.go
 z-nile/go/internal/trackerfmt/approval_test.go
 z-nile/go/internal/trackerfmt/closing.go
 z-nile/go/internal/trackerfmt/contract.go
+z-nile/go/internal/trackerfmt/designrecord.go
 z-nile/go/internal/trackerfmt/done_check_digest.go
 z-nile/go/internal/trackerfmt/done_check_digest_test.go
 z-nile/go/internal/trackerfmt/overrides.go

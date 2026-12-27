@@ -13,6 +13,7 @@ import (
 	cmdcheckdesign "znile/internal/cmd/checkdesign"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
+	cmddesignrecord "znile/internal/cmd/designrecord"
 	cmddoctor "znile/internal/cmd/doctor"
 	"znile/internal/cmd/guardutil"
 	cmdlessons "znile/internal/cmd/lessons"
@@ -26,7 +27,7 @@ import (
 
 func isWaveA3Cmd(name string) bool {
 	switch name {
-	case "audit", "skills", "doctor", "model", "capture", "busy", "check-design", "lessons", "trace":
+	case "audit", "skills", "doctor", "model", "capture", "design-record", "busy", "check-design", "lessons", "trace":
 		return true
 	}
 	return false
@@ -34,7 +35,7 @@ func isWaveA3Cmd(name string) bool {
 
 func waveA3NeedsRepoRootGuard(name string) bool {
 	switch name {
-	case "skills", "model", "capture", "busy", "check-design", "lessons":
+	case "skills", "model", "capture", "design-record", "busy", "check-design", "lessons":
 		return true
 	}
 	return false
@@ -87,6 +88,8 @@ func dispatchWaveA3(ctx context.Context, name string, args []string, opts cmdque
 		return cmdmodel.Run(ctx, pos, flagOpts, opts)
 	case "capture":
 		return cmdcapture.Run(ctx, pos, flagOpts, opts)
+	case "design-record":
+		return cmddesignrecord.Run(ctx, pos, flagOpts, opts)
 	case "busy":
 		return cmdbusy.Run(ctx, pos, flagOpts, opts)
 	case "check-design":

@@ -1,0 +1,25 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 07:09	affected	0	0	test			87.300	46.658		87.300	tokens,ai
+2026-12-27 07:10	c0161: implement design-record gate, check-at-next-read, KeepRecords, and skill updates	869	26	build							tokens,wall,cpu,ai
+2026-12-27 07:15	static	0	0	test			254.257	17.103		254.257	tokens,ai
+2026-12-27 07:15	c0161: satisfy gostatus, modtest parallel rule, and live-cli.watch.txt guards	11	2	build							tokens,wall,cpu,ai
+2026-12-27 07:19	static	0	0	test			129.337	20.430		129.337	tokens,ai
+2026-12-27 07:25	static	0	0	test			361.806	21.255		361.806	tokens,ai
+2026-12-27 07:27	static	0	0	test			109.818	11.684		109.818	tokens,ai
+2026-12-27 07:28	1 spec	0	0	test			11.117	4.821		11.117	tokens,ai
+2026-12-27 07:28	1 spec	0	0	test			25.484	5.826		25.484	tokens,ai
+2026-12-27 07:31	1 spec	0	0	test			124.128	6.251		124.128	tokens,ai
+2026-12-27 07:32	1 spec	0	0	test			91.205	5.582		91.205	tokens,ai
+2026-12-27 07:32	c0161: update f0465 fixture with design-record quotes and harvest lines	28	9	build							tokens,wall,cpu,ai
+2026-12-27 07:36	static	0	0	test			110.018	15.224		110.018	tokens,ai
+2026-12-27 07:36	1 spec	0	0	test			4.090	3.015		4.090	tokens,ai
+2026-12-27 07:36	1 spec	0	0	test			23.685	3.385		23.685	tokens,ai
+2026-12-27 07:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 07:43	static	0	0	test			110.454	24.093		110.454	tokens,ai
+2026-12-27 07:43	1 spec	0	0	test			3.608	2.704		3.608	tokens,ai
+2026-12-27 07:43	1 spec	0	0	test			21.827	2.791		21.827	tokens,ai
+2026-12-27 07:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 07:52	affected	0	0	test			194.081	29.946		194.081	tokens,ai
+2026-12-27 07:53	2 specs	0	0	test			15.259	2.992		15.259	tokens,ai
+2026-12-27 07:55	R0542: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 18:41	R0542: bind c0161	850	28	deliver	33493139	gemini-helium-medium					wall,cpu,ai

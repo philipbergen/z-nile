@@ -16,6 +16,7 @@ var nativeGoCommands = []string{
 	"commit",
 	"compact",
 	"decision",
+	"design-record",
 	"dispatch",
 	"doctor",
 	"done",

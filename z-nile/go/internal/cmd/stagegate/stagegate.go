@@ -242,6 +242,11 @@ func (g Gate) Prep() (string, error) {
 	} else if unnamed != "" {
 		return unnamed, nil
 	}
+	if own, ferr := g.folderFiles(g.Merged, folder); ferr != nil {
+		return "", ferr
+	} else if prob := trackerfmt.DesignReviewProblem(own, own[g.ID+".md"], stateutil.DesignRecord(g.ID, own)); prob != "" {
+		return fmt.Sprintf("%s %s", g.ID, prob), nil
+	}
 	if g.harvestOn() {
 		itemDir := filepath.Join(view, filepath.FromSlash(folder))
 		if why := deliveryutil.PreparedIssueEscapeProblemAt(itemDir, g.ID); why != "" {

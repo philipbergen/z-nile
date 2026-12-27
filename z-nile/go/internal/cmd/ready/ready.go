@@ -491,9 +491,13 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			for _, m := range members {
 				mp := stateutil.DocPath(snap.Paths, m.ID)
 				if mp != "" {
+					mFiles := deliveryutil.TreeFolderFiles(snap, mp[:len(mp)-len(m.ID)-4])
+					if prob := trackerfmt.PreparedReadProblem(mFiles, stateutil.DesignRecord(m.ID, mFiles)); prob != "" {
+						return fmt.Sprintf("%s is prepared on origin/main but %s", m.ID, prob)
+					}
 					built = append(built, deliveryutil.ReadyMember{
 						ID:    m.ID,
-						Files: deliveryutil.TreeFolderFiles(snap, mp[:len(mp)-len(m.ID)-4]),
+						Files: mFiles,
 					})
 				}
 			}
