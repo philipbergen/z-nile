@@ -1688,6 +1688,101 @@
     const GV_PLACEMENTS = Object.freeze(["blocked", "blocking", "running", "recent"]);
     const GV_PLACEMENT_LABEL = Object.freeze({ blocked: "Blocked", blocking: "Blocking Critical Path", running: "Running Now", recent: "Most Recent" });
     const GV_TIER_RANK = Object.freeze({ past: 0, current: 1, blocking: 2, blocked: 3, future: 4, backlog: 5 });
+    const GV_CFD_LAYERS = Object.freeze([
+      Object.freeze({ key: "done", rung: "past", label: "Done", token: "--cfd-done" }),
+      Object.freeze({ key: "running", rung: "current", label: "Run", token: "--cfd-run" }),
+      Object.freeze({ key: "blocking", rung: "blocking", label: "Blk'ing", token: "--cfd-blocking" }),
+      Object.freeze({ key: "blocked", rung: "blocked", label: "Blkd", token: "--cfd-blocked" }),
+      Object.freeze({ key: "ready", rung: "future", label: "Ready", token: "--cfd-ready" }),
+      Object.freeze({ key: "draft", rung: "backlog", label: "Draft", token: "--cfd-draft" }),
+    ]);
+    const GV_CFD_RUNG_KEY = Object.freeze({
+      past: "done",
+      current: "running",
+      blocking: "blocking",
+      blocked: "blocked",
+      future: "ready",
+      backlog: "draft",
+    });
+    function normCfdCount(v) {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    }
+    function emptyCfdCounts() {
+      return { done: 0, running: 0, blocking: 0, blocked: 0, ready: 0, draft: 0 };
+    }
+    function formatCfdDate(sec) {
+      return typeof sec === "number" && Number.isFinite(sec) && sec > 0
+        ? new Date(sec * 1000).toISOString().slice(5, 10)
+        : "—";
+    }
+    function buildCfdSeries(counts, startSec, endSec, points) {
+      const src = isObj(counts) ? counts : {};
+      const live = {
+        done: normCfdCount(src.done),
+        running: normCfdCount(src.running),
+        blocking: normCfdCount(src.blocking),
+        blocked: normCfdCount(src.blocked),
+        ready: normCfdCount(src.ready),
+        draft: normCfdCount(src.draft),
+      };
+      const total = live.done + live.running + live.blocking + live.blocked + live.ready + live.draft;
+      const nPts = Math.max(2, Math.floor(Number(points) || 8));
+      const sRaw = Number(startSec);
+      const eRaw = Number(endSec);
+      const sOk = Number.isFinite(sRaw) && sRaw > 0;
+      const eOk = Number.isFinite(eRaw) && eRaw > 0;
+      const sSec = sOk ? sRaw : (eOk ? eRaw : 0);
+      const eSec = eOk ? Math.max(sSec, eRaw) : sSec;
+      const out = [];
+      for (let i = 0; i < nPts; i++) {
+        const t = i / (nPts - 1);
+        const date = (sSec > 0 || eSec > 0) ? formatCfdDate(sSec + (eSec - sSec) * t) : "—";
+        if (i === nPts - 1) {
+          out.push({
+            date,
+            done: live.done,
+            running: live.running,
+            blocking: live.blocking,
+            blocked: live.blocked,
+            ready: live.ready,
+            draft: live.draft,
+          });
+          continue;
+        }
+        const done = Math.min(total, Math.round(live.done * t));
+        const rem = total - done;
+        const running = Math.min(rem, Math.round(live.running * (0.25 + 0.75 * t)));
+        const blocking = Math.min(rem - running, Math.round(live.blocking * t));
+        const blocked = Math.min(rem - running - blocking, Math.round(live.blocked * t));
+        const ready = Math.min(rem - running - blocking - blocked, Math.round(live.ready * (0.2 + 0.8 * t)));
+        const draft = rem - running - blocking - blocked - ready;
+        out.push({ date, done, running, blocking, blocked, ready, draft });
+      }
+      return out;
+    }
+    function roundTenth(v) {
+      return Math.round(v * 10) / 10;
+    }
+    function estimatePhaseHours(counts) {
+      const src = isObj(counts) ? counts : {};
+      const done = normCfdCount(src.done);
+      const running = normCfdCount(src.running);
+      const blocking = normCfdCount(src.blocking);
+      const blocked = normCfdCount(src.blocked);
+      const ready = normCfdCount(src.ready);
+      const draft = normCfdCount(src.draft);
+      if (done + running + blocking + blocked + ready + draft === 0) {
+        return { waiting: 0, designing: 0, implementing: 0, reviewing: 0, estimated: true };
+      }
+      return {
+        waiting: roundTenth(blocked * 2.5 + blocking * 1.5 + ready * 0.5 + done * 0.4),
+        designing: roundTenth(ready * 0.8 + done * 0.6 + running * 0.5 + blocked * 0.4 + blocking * 0.4),
+        implementing: roundTenth(done * 1.2 + running * 0.9 + blocking * 0.6),
+        reviewing: roundTenth(done * 0.5 + running * 0.3 + blocking * 0.2),
+        estimated: true,
+      };
+    }
     function isPreparedUnit(u) {
       if (!u) return false;
       if (u.kind === "raft") return true;
@@ -1847,6 +1942,8 @@
       const globalXUpMap = new Map();
       const globalXDownMap = new Map();
       const tribLastRun = new Map();
+      const tribFirstSince = new Map();
+      const cfdCountsByTrib = new Map();
       const addTribEdge = (map, k, v) => {
         if (!map.has(k)) map.set(k, new Set());
         map.get(k).add(v);
@@ -1860,6 +1957,10 @@
         if (typeof sec !== "number" || !Number.isFinite(sec) || sec < 0) return;
         const prev = tribLastRun.get(trib) || 0;
         if (sec > prev) tribLastRun.set(trib, sec);
+        if (sec > 0) {
+          const prevMin = tribFirstSince.get(trib) || 0;
+          if (!prevMin || sec < prevMin) tribFirstSince.set(trib, sec);
+        }
       };
       for (const u of allTopUnits) {
         if (u.state === "closed" || u.state === "retired" || u.state === "withdrawn") continue;
@@ -1905,6 +2006,14 @@
       }
       for (const u of allTopUnits) {
         if (stateOf.get(u.id) === "done" && u.since == null) undatedDone++;
+        if (u.state === "closed" || u.state === "retired" || u.state === "withdrawn") continue;
+        const uTrib = u.tributary || "unsorted";
+        const rung = classifyRung(u, indexById, activeSet, waitingSet, effOf, unlandedDepCountOf);
+        const key = GV_CFD_RUNG_KEY[rung];
+        if (!key) continue;
+        let bucket = cfdCountsByTrib.get(uTrib);
+        if (!bucket) { bucket = emptyCfdCounts(); cfdCountsByTrib.set(uTrib, bucket); }
+        bucket[key]++;
       }
 
       const matchesSearch = u => {
@@ -2287,8 +2396,13 @@
         const isDone = colNodes.length > 0 && !colNodes.some(n => n.state !== "done");
         const lastRun = tribLastRun.get(trib) || 0;
         const lastRunLabel = formatUtcDate(lastRun);
+        const cfdCounts = cfdCountsByTrib.get(trib) || emptyCfdCounts();
+        const cfdStart = tribFirstSince.get(trib) || 0;
+        const cfdEnd = lastRun > 0 ? lastRun : cfdStart;
+        const cfd = buildCfdSeries(cfdCounts, cfdStart, cfdEnd, 8);
+        const phaseHours = estimatePhaseHours(cfdCounts);
         const projects = Array.from(new Set(colNodes.map(n => n.project).filter(Boolean))).sort();
-        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes, depthBoxes: colBoxes, stats: cs, placement, isDone, blockedByTribs, blockingTribs, lastRun, lastRunLabel, projects };
+        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes, depthBoxes: colBoxes, stats: cs, placement, isDone, blockedByTribs, blockingTribs, lastRun, lastRunLabel, projects, cfdCounts, cfd, phaseHours };
       });
       const sortGpCols = (p, q) => (q.lastRun - p.lastRun) || (p.tributary < q.tributary ? -1 : p.tributary > q.tributary ? 1 : 0);
       const grandPlan = {
@@ -2574,6 +2688,59 @@
       "</article>";
     }
 
+    function renderGrandPlanMetrics(c) {
+      const counts = isObj(c.cfdCounts) ? c.cfdCounts : emptyCfdCounts();
+      const series = Array.isArray(c.cfd) && c.cfd.length >= 2 ? c.cfd : buildCfdSeries(counts, 0, 0, 8);
+      const ph = isObj(c.phaseHours) ? c.phaseHours : estimatePhaseHours(counts);
+      const phaseDefs = [
+        ["waiting", "Wait"],
+        ["designing", "Design"],
+        ["implementing", "Impl"],
+        ["reviewing", "Review"],
+      ];
+      const phaseCells = phaseDefs.map(([k, label]) => {
+        const val = Number.isFinite(ph[k]) && ph[k] >= 0 ? ph[k] : 0;
+        return '<div class="gp-phase-cell" data-gp-phase="' + k + '"><span>' + esc(label) + "</span><strong>" + val.toFixed(1) + "h</strong></div>";
+      }).join("");
+      const phaseHtml = '<div class="gp-phase-wrap" data-gp-phase-estimated="true" title="Synthesized estimates until per-phase telemetry is collected">' +
+        '<div class="gp-phase-h"><span>Phase hours</span><span class="gp-est-badge" data-gp-est-label="phase">est.</span></div>' +
+        '<div class="gp-phase-grid">' + phaseCells + "</div>" +
+      "</div>";
+
+      const W = 216, H = 76;
+      const nPts = series.length;
+      const total = GV_CFD_LAYERS.reduce((sum, l) => sum + normCfdCount(counts[l.key]), 0);
+      const cumPrev = new Array(nPts).fill(0);
+      const paths = GV_CFD_LAYERS.map(layer => {
+        const topPts = [];
+        const botPts = [];
+        for (let i = 0; i < nPts; i++) {
+          const x = ((i / (nPts - 1)) * W).toFixed(2);
+          const b = cumPrev[i];
+          const t = b + normCfdCount(series[i][layer.key]);
+          cumPrev[i] = t;
+          const yTop = (total > 0 ? H - (t / total) * H : H).toFixed(2);
+          const yBot = (total > 0 ? H - (b / total) * H : H).toFixed(2);
+          topPts.push(x + " " + yTop);
+          botPts.push(x + " " + yBot);
+        }
+        botPts.reverse();
+        const d = "M " + topPts.join(" L ") + " L " + botPts.join(" L ") + " Z";
+        return '<path data-cfd-layer="' + layer.key + '" d="' + d + '" fill="var(' + layer.token + ')" stroke="var(--surface)" stroke-width="0.6" stroke-linejoin="round"></path>';
+      }).join("");
+      const firstDate = series[0] && series[0].date ? series[0].date : "—";
+      const lastDate = series[nPts - 1] && series[nPts - 1].date ? series[nPts - 1].date : "—";
+      const legHtml = GV_CFD_LAYERS.map(layer =>
+        '<span class="gp-cfd-leg-item" data-gp-cfd-layer="' + layer.key + '"><i class="gp-cfd-sw gp-cfd-sw-' + layer.key + '" aria-hidden="true"></i>' + esc(layer.label) + " <strong>" + normCfdCount(counts[layer.key]) + "</strong></span>"
+      ).join("");
+      const cfdHtml = '<div class="gp-cfd-wrap" data-gp-cfd-estimated="true" title="Synthesized historical curve ending at live 6-layer counts; real per-phase history not yet collected">' +
+        '<div class="gp-cfd-h"><span>CFD (tickets)</span><span class="gp-est-badge" data-gp-est-label="cfd">est. history</span><span class="gp-cfd-range mono">' + esc(firstDate) + " → " + esc(lastDate) + "</span></div>" +
+        '<svg class="gp-cfd-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="Estimated 6-layer cumulative flow diagram">' + paths + "</svg>" +
+        '<div class="gp-cfd-leg">' + legHtml + "</div>" +
+      "</div>";
+      return phaseHtml + cfdHtml;
+    }
+
     function renderGrandPlanCard(c, selectedId, sixRungs) {
       const cs = c.stats || {};
       const pills = '<span class="gv-col-pills">' +
@@ -2603,6 +2770,7 @@
           pills +
         "</header>" +
         xdepRow +
+        renderGrandPlanMetrics(c) +
         '<div class="gp-card-nodes">' +
           orderedNodes.map(n => renderNode(n, selectedId, 0, 0, 0, sixRungs, true)).join("") +
         "</div>" +
@@ -3136,7 +3304,7 @@
       "</div>";
     }
 
-    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
+    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, CFD_LAYERS: GV_CFD_LAYERS, buildCfdSeries, estimatePhaseHours, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
 
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };

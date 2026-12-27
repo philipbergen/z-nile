@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 23:34	1 run	0	0	other			31.016	16.600			tokens,ai
+2026-12-27 23:34	f0756: add Grand Plan 6-layer CFD and phase hours (blocked on znlive signal-jail)	192	2	build							tokens,wall,cpu,ai
+2026-12-27 23:36	static	0	0	test			13.840	14.377		13.840	tokens,ai
+2026-12-27 23:36	1 spec	0	0	test			15.038	7.834		15.038	tokens,ai
+2026-12-27 23:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=18825428 in=17782454 out=1042974	0	0	build	18825428	gemini-helium-medium					wall,cpu,ai
+2026-12-27 23:42	affected	0	0	test			23.464	25.185		23.464	tokens,ai
+2026-12-27 23:42	R0566: verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 23:42	R0566: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 23:44	affected	0	0	test			10.922	6.897		10.922	tokens,ai
+2026-12-27 23:45	6 runs	0	0	other			27.204	13.741			tokens,ai
+2026-12-27 23:48	R0566: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 23:52	affected	0	0	test			27.480	54.442		27.480	tokens,ai
+2026-12-27 23:53	R0566: bind f0756	192	2	deliver	19137714	gemini-helium-medium					wall,cpu,ai
