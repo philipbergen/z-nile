@@ -9,6 +9,6 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: done f0529 and f0627 check.sh files drop hardcoded sha256 digest pins while keeping Go test and E13 label checks" lune run tests/run -- "tests/unit/retire_promoted_check_sha256_pins.spec.luau"
 
 finish
