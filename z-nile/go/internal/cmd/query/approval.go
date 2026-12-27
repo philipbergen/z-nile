@@ -20,9 +20,7 @@ const (
 
 const specSuffix = ".spec.luau"
 
-// PartsOf builds an issue's contract from the files of its folder (path relative to it -> text). Its specs are the ones under
-// acceptance/, or, when it has none there, the promoted ones.
-func PartsOf(id string, files, promoted map[string]string) (map[string]string, error) {
+func partsOf(id string, files, promoted map[string]string, build func(string, string, map[string]string, string) (map[string]string, error)) (map[string]string, error) {
 	specs := make(map[string]string)
 	for rel, text := range files {
 		if name, ok := strings.CutPrefix(rel, "acceptance/"); ok && strings.HasSuffix(name, specSuffix) && name != specSuffix {
@@ -41,7 +39,19 @@ func PartsOf(id string, files, promoted map[string]string) (map[string]string, e
 			return nil, fmt.Errorf("%s: %w", GuessesFile, err)
 		}
 	}
-	return BuildContract(files[id+".md"], files["check.sh"], specs, files[GuessesFile])
+	return build(files[id+".md"], files["check.sh"], specs, files[GuessesFile])
+}
+
+// PartsOf builds an issue's 3-section approval contract from the files of its folder (path relative to it -> text). Its specs are the
+// ones under acceptance/, or, when it has none there, the promoted .spec.luau files.
+func PartsOf(id string, files, promoted map[string]string) (map[string]string, error) {
+	return partsOf(id, files, promoted, BuildContract)
+}
+
+// DesignReworkPartsOf builds an issue's 5-section design-rework contract from the files of its folder, filtering promoted files to
+// .spec.luau and validating guesses.md identically to PartsOf.
+func DesignReworkPartsOf(id string, files, promoted map[string]string) (map[string]string, error) {
+	return partsOf(id, files, promoted, BuildDesignReworkContract)
 }
 
 // ApprovalStanding is how the last row of an approval.md stands against parts.

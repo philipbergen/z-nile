@@ -48,7 +48,7 @@ type ApprovalRow = { when: string, who: string, hash: string, parts: Parts }
 
 local APPROVAL_FILE = "approval.md"
 local GUESSES_FILE = "guesses.md"
-local CONTRACT_HEADS = { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" }
+local CONTRACT_HEADS = { "Problem", "Solution", "Acceptance criteria" }
 local HEX = string.rep("%x", 64)
 local WHEN = "%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%dZ"
 local APPROVAL_HEADER = "# approval\nwhen\twho\thash\tparts\n"

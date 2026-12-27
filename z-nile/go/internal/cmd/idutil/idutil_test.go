@@ -182,6 +182,13 @@ func TestKeepRecords(t *testing.T) {
 		}
 		return got
 	}
+	designParts := func(id, text string) map[string]string {
+		got, err := query.BuildDesignReworkContract(doc(id, text), "", nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
 	approval := func(parts map[string]string) string {
 		text, err := query.RenderApproval([]query.ApprovalRow{{When: "2026-12-01T00:00:00Z", Who: "seed", Hash: query.HashContract(parts), Parts: query.PartHashes(parts)}})
 		if err != nil {
@@ -204,7 +211,7 @@ func TestKeepRecords(t *testing.T) {
 	root, env := repo(t, map[string]string{
 		tracker + "issues/c0010/c0010.md":          doc("c0010", "held"),
 		tracker + "issues/c0010/approval.md":       approval(parts("c0010", "held", "")),
-		tracker + "issues/c0010/rework.md":         rework("design", query.HashContract(parts("c0010", "held", ""))),
+		tracker + "issues/c0010/rework.md":         rework("design", query.HashContract(designParts("c0010", "held"))),
 		tracker + "issues/c0011/c0011.md":          doc("c0011", "guessed"),
 		tracker + "issues/c0011/guesses.md":        guess,
 		tracker + "issues/c0011/approval.md":       approval(parts("c0011", "guessed", "")),
@@ -228,8 +235,8 @@ func TestKeepRecords(t *testing.T) {
 	if got := standing("c0003", "changed", ""); got != query.ApprovalStale {
 		t.Errorf("the stale approval is %s", got)
 	}
-	if got := read(t, root, tracker+"issues/c0001/rework.md"); !strings.Contains(got, query.HashContract(parts("c0001", "held", ""))) {
-		t.Errorf("rework.md does not name the contract it rejected: %s", got)
+	if got := read(t, root, tracker+"issues/c0001/rework.md"); !strings.Contains(got, query.HashContract(designParts("c0001", "held"))) {
+		t.Errorf("rework.md does not name the 5-section design contract it rejected: %s", got)
 	}
 	now := stateutil.RecordHash("c0001", map[string]string{"c0001.md": doc("c0001", "held")})
 	if got := read(t, root, tracker+"rafts/R0001/R0001.md"); !strings.Contains(got, "grouped: [c0001@"+now+", c0003@000000000000]") {
@@ -245,11 +252,13 @@ func TestKeepRecords(t *testing.T) {
 
 func TestResealRework(t *testing.T) {
 	t.Parallel()
-	oldH := strings.Repeat("a", 64)
-	newH := strings.Repeat("b", 64)
+	oldC := strings.Repeat("a", 64)
+	newC := strings.Repeat("b", 64)
+	oldD := strings.Repeat("e", 64)
+	newD := strings.Repeat("f", 64)
 	otherH := strings.Repeat("c", 64)
 	patch := "patch " + strings.Repeat("d", 40)
-	if _, ok := ResealRework("not a rework", oldH, newH); ok {
+	if _, ok := ResealRework("not a rework", oldC, newC, oldD, newD); ok {
 		t.Error("a text that does not parse was resealed")
 	}
 	appendEntry := func(cur string, e stateutil.NewReworkEntry) string {
@@ -260,11 +269,11 @@ func TestResealRework(t *testing.T) {
 		}
 		return next
 	}
-	mixed := appendEntry("", stateutil.NewReworkEntry{Stage: "idea", When: "2026-12-01T00:00:00Z", Guess: "none", Rejected: oldH, Owner: "clarify"})
-	mixed = appendEntry(mixed, stateutil.NewReworkEntry{Stage: "design", When: "2026-12-01T01:00:00Z", Guess: "G1", Rejected: oldH, Owner: "rethink"})
+	mixed := appendEntry("", stateutil.NewReworkEntry{Stage: "idea", When: "2026-12-01T00:00:00Z", Guess: "none", Rejected: oldC, Owner: "clarify"})
+	mixed = appendEntry(mixed, stateutil.NewReworkEntry{Stage: "design", When: "2026-12-01T01:00:00Z", Guess: "G1", Rejected: oldD, Owner: "rethink"})
 	mixed = appendEntry(mixed, stateutil.NewReworkEntry{Stage: "design", When: "2026-12-01T02:00:00Z", Guess: "none", Rejected: otherH, Owner: "older"})
 	mixed = appendEntry(mixed, stateutil.NewReworkEntry{Stage: "code", When: "2026-12-01T03:00:00Z", Guess: "none", Rejected: patch, Owner: "fix"})
-	got, ok := ResealRework(mixed, oldH, newH)
+	got, ok := ResealRework(mixed, oldC, newC, oldD, newD)
 	if !ok {
 		t.Fatal("mixed rework was not resealed")
 	}
@@ -272,21 +281,33 @@ func TestResealRework(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resealed rework failed ParseRework: %v\n%s", err, got)
 	}
-	if len(entries) != 4 || entries[0].Rejected != newH || entries[1].Rejected != newH || entries[2].Rejected != otherH || entries[3].Rejected != patch {
+	if len(entries) != 4 || entries[0].Rejected != newC || entries[1].Rejected != newD || entries[2].Rejected != otherH || entries[3].Rejected != patch {
 		t.Errorf("resealed entries = %+v", entries)
 	}
+	// Design-only rewrite: 3-section contract hash unchanged, 5-section design hash changed.
+	designOnly, ok := ResealRework(mixed, oldC, oldC, oldD, newD)
+	if !ok {
+		t.Fatal("design-only rewrite was not resealed")
+	}
+	dEntries, err := stateutil.ParseRework(designOnly)
+	if err != nil {
+		t.Fatalf("design-only resealed rework failed ParseRework: %v\n%s", err, designOnly)
+	}
+	if dEntries[0].Rejected != oldC || dEntries[1].Rejected != newD || dEntries[2].Rejected != otherH || dEntries[3].Rejected != patch {
+		t.Errorf("design-only resealed entries = %+v", dEntries)
+	}
 	codeOnly := appendEntry("", stateutil.NewReworkEntry{Stage: "code", When: "2026-12-01T03:00:00Z", Guess: "none", Rejected: patch, Owner: "fix"})
-	for name, tc := range map[string]struct{ text, old, next string }{
-		"uppercase newHash": {mixed, oldH, strings.Repeat("B", 64)},
-		"short newHash":     {mixed, oldH, strings.Repeat("b", 63)},
-		"non-hex newHash":   {mixed, oldH, strings.Repeat("g", 64)},
-		"empty oldHash":     {mixed, "", newH},
-		"empty newHash":     {mixed, oldH, ""},
-		"equal hashes":      {mixed, oldH, oldH},
-		"unmatched oldHash": {mixed, strings.Repeat("9", 64), newH},
-		"code only":         {codeOnly, patch, newH},
+	for name, tc := range map[string]struct{ text, oldC, newC, oldD, newD string }{
+		"uppercase newHash": {mixed, oldC, strings.Repeat("B", 64), oldD, strings.Repeat("F", 64)},
+		"short newHash":     {mixed, oldC, strings.Repeat("b", 63), oldD, strings.Repeat("f", 63)},
+		"non-hex newHash":   {mixed, oldC, strings.Repeat("g", 64), oldD, strings.Repeat("z", 64)},
+		"empty oldHash":     {mixed, "", newC, "", newD},
+		"empty newHash":     {mixed, oldC, "", oldD, ""},
+		"equal hashes":      {mixed, oldC, oldC, oldD, oldD},
+		"unmatched oldHash": {mixed, strings.Repeat("9", 64), newC, strings.Repeat("8", 64), newD},
+		"code only":         {codeOnly, patch, newC, patch, newD},
 	} {
-		if res, ok := ResealRework(tc.text, tc.old, tc.next); ok || res != "" {
+		if res, ok := ResealRework(tc.text, tc.oldC, tc.newC, tc.oldD, tc.newD); ok || res != "" {
 			t.Errorf("%s: ResealRework returned (%q, %v), want (\"\", false)", name, res, ok)
 		}
 	}

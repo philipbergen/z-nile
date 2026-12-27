@@ -56,7 +56,7 @@ func hasOpenBacklogRework(dir, itemDir string, designReady bool) bool {
 		return true
 	}
 	for _, e := range entries {
-		if trackerfmt.EntryOpen(e, designReady, "", false, "", "") {
+		if trackerfmt.EntryOpen(e, designReady, "", false, "", false, "", "") {
 			return true
 		}
 	}

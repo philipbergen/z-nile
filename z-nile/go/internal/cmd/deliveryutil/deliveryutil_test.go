@@ -10,7 +10,9 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/cmd/stateutil"
 	"znile/internal/gittest"
+	"znile/internal/projects"
 	"znile/internal/store"
 )
 
@@ -497,5 +499,63 @@ func TestRebaseUpstream(t *testing.T) {
 		if got := RebaseUpstream(tc.raftID, tc.finishParent, tc.rows); got != tc.want {
 			t.Errorf("%s: RebaseUpstream(%q, %q, %v) = %q, want %q", tc.name, tc.raftID, tc.finishParent, tc.rows, got, tc.want)
 		}
+	}
+}
+
+func TestBacklogReworkAtIgnoresNonSpecPromotedFiles(t *testing.T) {
+	t.Parallel()
+	repo := t.TempDir()
+	env := gittest.Env(t, "ZN_LIVE=off")
+	gittest.Run(t, repo, env, "init", "-q", "-b", "main")
+	gittest.Run(t, repo, env, "config", "user.name", gittest.Name)
+	gittest.Run(t, repo, env, "config", "user.email", gittest.Email)
+
+	doc := "---\nid: c0010\ntype: chore\ntitle: Demo\nslug: demo\nraft:\ndepends_on: []\nrisk: normal\ndesign: ready\nstatus: prepared-amber-otter-lynx\n---\n\n## Problem\nP\n\n## Solution\nS\n\n## Design\nD1\n\n## Acceptance criteria\n- AC1: ok\n\n## Test plan\nTP1\n"
+	checkSh := "check \"AC1: ok\" true\n"
+	spec := "--!strict\nreturn true\n"
+	designParts, err := query.BuildDesignReworkContract(doc, checkSh, map[string]string{"ok.spec.luau": spec}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rwText, _, err := stateutil.AppendRework("", stateutil.NewReworkEntry{
+		Stage:    "design",
+		When:     "2026-12-25T00:00:00Z",
+		Guess:    "none",
+		Rejected: query.HashContract(designParts),
+		Owner:    "tighten design",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	write := func(rel, content string) {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/issues/c0010/c0010.md", doc)
+	write(".trackers/z-nile/issues/c0010/check.sh", checkSh)
+	write(".trackers/z-nile/issues/c0010/rework.md", rwText)
+	write("z-nile/tests/acceptance/c0010/ok.spec.luau", spec)
+	write("z-nile/tests/acceptance/c0010/watch.txt", "z-nile/go/internal/trackerfmt/contract.go\n")
+	write("z-nile/tests/acceptance/c0010/contract_test.go", "package c0010_test\n")
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "seed")
+
+	reg, err := projects.Load(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := BacklogReworkAt(context.Background(), guardutil.Env{RepoRoot: repo, Environ: env}, reg, "c0010", "HEAD", ".trackers/z-nile")
+	if err != nil {
+		t.Fatalf("BacklogReworkAt: %v", err)
+	}
+	if st == nil || !st.Open {
+		t.Fatalf("expected no-op design rework with promoted watch.txt/*_test.go to stay Open, got %+v", st)
 	}
 }
