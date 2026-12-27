@@ -43,3 +43,22 @@
 
 ### Tried and failed
 - `./zn done R0514 --stage`: passed `f0750` acceptance checks and `promote-check`, failed `RC0: project gate passes (affected)` solely on `== hooks (./zn hooks --check)` because local `core.hooksPath` points to `/Users/philipbergen/.cursor/agent-hooks/L1VzZXJzL3BoaWxpcGJlcmdlbi9jb2RlL3BpY2ttYW4` and `.git/hooks/reference-transaction` is missing; sandbox cannot lock `/Users/philipbergen/code/pickman/.git/config` (`Operation not permitted`).
+
+## 2026-12-26, f0750, step
+
+### Decided and why
+- Ran `./zn work next R0514` (returned `stage` because `origin/main` moved to `7b4d55b710`, `R0490: bind c0316`).
+- Confirmed the earlier `hooks --check` blocker is resolved (`hooks: reference-transaction installed in /Users/philipbergen/code/pickman/.git/hooks, ok`).
+- Escalated the host-side `znlive` daemon stop to `/Users/philipbergen/code/pickman/.cache/dispatch/R0514/questions.md` (`Q1`, `Escape: host`) rather than starting/bypassing host services or weakening `signal-jail`.
+
+### Done and left
+- Done: `f0750` implementation, `final-review-002.md` (`Verdict: approve`, `Acceptance audit: f0750 pass`), `trace-002.md`, `proof-cache: hit item-check R0514`, and `stylua`/`selene`/`luau-lsp`/`skills --check`/`hooks --check`/`doctor --parity`/`gofmt`/`go vet`/`go build` all passed during `./zn done R0514 --stage`.
+- Left: Host owner restarts `znlive` (or runs `./zn done R0514 --stage` outside the sandbox), then approves `f0750` (for `G3`) and runs `./zn done R0514`.
+
+### Key files
+- `/Users/philipbergen/code/pickman/.cache/live/daemon.log`
+- `/Users/philipbergen/code/pickman/.cache/dispatch/R0514/questions.md`
+- `.trackers/z-nile/rafts/active/R0514/handoff.md`
+
+### Tried and failed
+- `./zn done R0514 --stage`: failed `go test (z-nile/go)` with `signal-jail: signal confinement could not be enforced on macOS (/usr/bin/sandbox-exec unavailable or outer sandbox does not confine signals); refusing to start` because `znlive pool-status --dir /Users/philipbergen/code/pickman/.cache/live` reports `live daemon not running` (`daemon.log`: `the binary /Users/philipbergen/code/pickman/.cache/bin/znlive was replaced, exiting`) and the outer sandbox denies nested `/usr/bin/sandbox-exec`.
