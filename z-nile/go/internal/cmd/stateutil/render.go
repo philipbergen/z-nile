@@ -40,6 +40,8 @@ const UsageText = `usage: zn <command> ...
   rebalance-tributaries [--project <name>] [--apply]
                                                 preview or assign unassigned/absent open idle backlog tickets to
                                                 tributaries.toml (--apply runs in a worktree only)
+  tributary-describe [--project <name>] [--tributary <name>] [--refresh] [--force] [--quiet] [--cli <name>] [--json]
+                                                generate, cache, and print didactic descriptions for tributaries
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, landed by the branch's pull request)

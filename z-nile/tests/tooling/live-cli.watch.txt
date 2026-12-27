@@ -522,6 +522,12 @@ z-nile/go/internal/cmd/tmp/tmp.go
 z-nile/go/internal/cmd/trace/trace.go
 z-nile/go/internal/cmd/trace/trace_file_test.go
 z-nile/go/internal/cmd/trace/trace_test.go
+z-nile/go/internal/cmd/tributarydesc/cache.go
+z-nile/go/internal/cmd/tributarydesc/collect.go
+z-nile/go/internal/cmd/tributarydesc/generate.go
+z-nile/go/internal/cmd/tributarydesc/refresh.go
+z-nile/go/internal/cmd/tributarydesc/tributarydesc.go
+z-nile/go/internal/cmd/tributarydesc/tributarydesc_test.go
 z-nile/go/internal/cmd/trustfacts/trustfacts.go
 z-nile/go/internal/cmd/unfold/dead_test.go
 z-nile/go/internal/cmd/unfold/unfold.go
@@ -1009,6 +1015,8 @@ z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/go/internal/trackerstate/trackerstate_test.go
 z-nile/go/internal/trackerstate/watchvet.go
 z-nile/go/internal/trackerstate/watchvet_test.go
+z-nile/go/internal/tributarydesc/tributarydesc.go
+z-nile/go/internal/tributarydesc/tributarydesc_test.go
 z-nile/go/internal/tributaryplan/mutate.go
 z-nile/go/internal/tributaryplan/plan.go
 z-nile/go/internal/tributaryplan/plan_test.go

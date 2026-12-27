@@ -10,6 +10,7 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stagegate"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/cmd/tributarydesc"
 	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/publish"
@@ -283,6 +284,9 @@ func (s *stagedLanding) done(sha string) error {
 	}
 	if err := s.opts.WatchKick(s.ctx, s.env); err != nil {
 		s.warn("watch-net: not started (%s)", err)
+	}
+	if s.opts.RefreshTributaries != nil {
+		s.opts.RefreshTributaries(s.ctx, s.env, tributarydesc.TargetsForItem(s.st.Main, s.id, s.st.Meta.ItemDir, s.kind == plumbing.KindRaft))
 	}
 	return nil
 }

@@ -476,6 +476,13 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		["root [--dir <dir>]                               ensure .cache/.tmp and print its path"] = "c0194: usage text; writes nothing",
 		['if parts[i] == ".tmp" && parts[i-1] == ".cache" {'] = "c0194: pure ancestor lookup; writes nothing",
 	},
+	["z-nile/go/internal/cmd/tributarydesc/tributarydesc.go"] = {
+		["Cached:        r.cached,"] = "f0750: a field name (r.cached), not a path",
+		["fmt.Fprint(e.Stdout, td.FormatText(r.entry, r.cached))"] = "f0750: a field name (r.cached), not a path",
+	},
+	["z-nile/go/internal/tributarydesc/tributarydesc.go"] = {
+		['const CacheDirRel = ".cache/tributary-descriptions"'] = "f0750: constant naming the local tributary description cache folder; internal/cmd/tributarydesc refuses symlinks via Lstat and writes atomically via fsx.ReplaceFile",
+	},
 	["z-nile/lib/tmp.sh"] = {
 		["*/.cache/.tmp | */.cache/.tmp/*)"] = "c0194: pattern matching TMPDIR inside .cache/.tmp; writes nothing",
 		["*/.cache/.tmp)"] = "c0194: pattern matching TMPDIR equal to .cache/.tmp; writes nothing",

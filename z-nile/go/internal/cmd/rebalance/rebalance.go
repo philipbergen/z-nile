@@ -14,12 +14,14 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/cmd/tributarydesc"
 	"znile/internal/frontmatter"
 	"znile/internal/fsx"
 	"znile/internal/projects"
 	"znile/internal/statebus"
 	"znile/internal/store"
 	"znile/internal/trackerfmt"
+	td "znile/internal/tributarydesc"
 )
 
 // Usage is the command-line usage banner for rebalance-tributaries.
@@ -183,6 +185,14 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 			return 1
 		}
 	}
+	tribTargets := make([]td.Target, 0, len(total.Assignments)*2)
+	for _, a := range total.Assignments {
+		tribTargets = append(tribTargets,
+			td.Target{Project: a.Project, Tributary: a.From},
+			td.Target{Project: a.Project, Tributary: a.To},
+		)
+	}
+	tributarydesc.TriggerAsync(ctx, e, tribTargets)
 	fmt.Fprintln(e.Stdout, FormatSummary(total, true))
 	return 0
 }

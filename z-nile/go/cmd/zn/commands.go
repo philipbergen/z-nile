@@ -88,6 +88,7 @@ var nativeGoCommands = []string{
 	"taste",
 	"tmp",
 	"trace",
+	"tributary-describe",
 	"unfold",
 	"upgrade",
 	"vacuous-exempt",

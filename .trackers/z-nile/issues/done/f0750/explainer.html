@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="849a322dda7ff4e3c6bd5d027a75f74222749e2c1e0540abc67d291493eca762">
+<meta name="zn-contract" content="9da8bd4ad9bd31b7c45c8f06d548e116180340f561c092f83691f9afb929aabf">
 <title>f0750: Tributary didactic descriptions</title>
 <style>
   :root { --bg: #f8f7f4; --surface: #ffffff; --line: #e3e0d6; --text: #2c2723; --text-2: #6e655a; --accent: #7a5a18; }
@@ -82,6 +82,16 @@
     </ul>
     <ul class="cons">
       <li>Background auto-refresh is opt-in (<code>ZN_TRIB_DESC_REFRESH=on</code>) inside dispatched runs.</li>
+    </ul>
+  </div>
+  <div class="choice">
+    <h3>Choice 3 (G3): Bounded teardown wait in <code>acceptance/tributary_describe_test.go</code></h3>
+    <ul class="pros">
+      <li>Prevents <code>t.TempDir()</code> <code>RemoveAll</code> races with detached refresh cleanup in <code>TestF0750AC4</code> and <code>TestF0750AC5</code> via a bounded 15s post-assertion <code>waitForDetachQuiet</code> helper.</li>
+      <li>No AC invariant, <code>check.sh</code>, or <code>Overrides:</code> entry changed (audited <code>pass</code> in <code>final-review-002.md</code>).</li>
+    </ul>
+    <ul class="cons">
+      <li>Modifies a regular file under <code>acceptance/</code>, which requires owner re-approval of <code>f0750</code>.</li>
     </ul>
   </div>
 </section>
