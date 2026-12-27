@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"znile/internal/projects"
 )
 
 var roots = []string{"tracker", ".trackers/z-nile"}
@@ -373,5 +375,102 @@ func TestIsValidStagedPrepEdgeCases(t *testing.T) {
 	})
 	if id, ok := IsValidStagedPrep(r.git, base, seqDraft, baseRoots); ok {
 		t.Fatalf("sequestered case trick on draft->ready accepted as %q", id)
+	}
+}
+
+func TestApprovalRulesProtectedAndVet(t *testing.T) {
+	t.Parallel()
+	if !IsConfig(".trackers/z-nile/approval-rules.toml") || !IsConfig("approval-rules.toml") {
+		t.Fatalf("approval-rules.toml must be treated as config")
+	}
+	r := d719UnitRepo(t)
+	base := r.commit("", "base", map[string]string{
+		"z-nile/projects.toml": "retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
+	}, nil)
+	regAt := func(ref string) (projects.Registry, bool) {
+		raw, ok := r.git("show", ref+":z-nile/projects.toml")
+		if !ok {
+			return projects.Registry{}, false
+		}
+		reg, err := projects.Parse(raw)
+		return reg, err == nil
+	}
+	validTOML := "version = 1\n\n[[rule]]\nid = \"chore-easy\"\nstatus = \"approved\"\ntype = [\"chore\"]\nrisk = [\"easy\"]\napproved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"\n"
+	good := r.commit(base, "tracker: approve-rule chore-easy approve", map[string]string{
+		".trackers/z-nile/approval-rules.toml": validTOML,
+	}, nil)
+	if ok, why := VetApprovalRulesCommit(r.git, good, regAt); !ok {
+		t.Fatalf("expected valid approval-rules commit accepted, got: %s", why)
+	}
+
+	// Bad subject.
+	badSubj := r.commit(base, "tracker: edit rules", map[string]string{
+		".trackers/z-nile/approval-rules.toml": validTOML,
+	}, nil)
+	if ok, _ := VetApprovalRulesCommit(r.git, badSubj, regAt); ok {
+		t.Fatalf("bad subject must be rejected")
+	}
+
+	// Multi-file commit.
+	multi := r.commit(base, "tracker: approve-rule chore-easy approve", map[string]string{
+		".trackers/z-nile/approval-rules.toml": validTOML,
+		".trackers/z-nile/extra.txt":           "nope\n",
+	}, nil)
+	if ok, _ := VetApprovalRulesCommit(r.git, multi, regAt); ok {
+		t.Fatalf("multi-file commit must be rejected")
+	}
+
+	// Non-human approver.
+	nonHuman := r.commit(base, "tracker: approve-rule chore-easy approve", map[string]string{
+		".trackers/z-nile/approval-rules.toml": strings.Replace(validTOML, "human:alice", "agent:bot", 1),
+	}, nil)
+	if ok, _ := VetApprovalRulesCommit(r.git, nonHuman, regAt); ok {
+		t.Fatalf("non-human approved_by must be rejected")
+	}
+
+	// Invalid TOML.
+	badTOML := r.commit(base, "tracker: approve-rule chore-easy approve", map[string]string{
+		".trackers/z-nile/approval-rules.toml": "version = 9\n",
+	}, nil)
+	if ok, _ := VetApprovalRulesCommit(r.git, badTOML, regAt); ok {
+		t.Fatalf("invalid TOML must be rejected")
+	}
+
+	// Delete commit.
+	del := r.commit(good, "tracker: approve-rule chore-easy revoke", nil, nil, ".trackers/z-nile/approval-rules.toml")
+	if ok, _ := VetApprovalRulesCommit(r.git, del, regAt); ok {
+		t.Fatalf("delete commit must be rejected")
+	}
+
+	// Subject rule-id / action mismatch (e.g. claims dummy revoke while approving other-rule).
+	mismatch := r.commit(good, "tracker: approve-rule dummy revoke", map[string]string{
+		".trackers/z-nile/approval-rules.toml": validTOML + "\n[[rule]]\nid = \"other-rule\"\nstatus = \"approved\"\ntype = [\"defect\"]\nrisk = [\"easy\"]\napproved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"\n",
+	}, nil)
+	if ok, _ := VetApprovalRulesCommit(r.git, mismatch, regAt); ok {
+		t.Fatalf("subject rule-id/action mismatch must be rejected")
+	}
+
+	// Unrelated rule mutated while updating target rule.
+	secondTOML := validTOML + "\n[[rule]]\nid = \"second-rule\"\nstatus = \"approved\"\ntype = [\"defect\"]\nrisk = [\"easy\"]\napproved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"\n"
+	withTwo := r.commit(good, "tracker: approve-rule second-rule approve", map[string]string{
+		".trackers/z-nile/approval-rules.toml": secondTOML,
+	}, nil)
+	if ok, why := VetApprovalRulesCommit(r.git, withTwo, regAt); !ok {
+		t.Fatalf("adding second-rule with matching subject failed: %s", why)
+	}
+	mutatedOther := strings.Replace(strings.Replace(secondTOML, `status = "approved"`, `status = "revoked"`, 1), `type = ["defect"]`, `type = ["chore"]`, 1)
+	mutatedOther = strings.Replace(mutatedOther, "approved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"", "decided_by = \"human:alice\"\ndecided_at = \"2026-12-24T21:00:00Z\"", 1)
+	if ok, _ := VetApprovalRulesCommit(r.git, r.commit(withTwo, "tracker: approve-rule chore-easy revoke", map[string]string{
+		".trackers/z-nile/approval-rules.toml": mutatedOther,
+	}, nil), regAt); ok {
+		t.Fatalf("mutating unrelated rule must be rejected")
+	}
+	// Deleting unrelated rule while revoking target rule.
+	revokedOnlyFirst := strings.Replace(validTOML, `status = "approved"`, `status = "revoked"`, 1)
+	revokedOnlyFirst = strings.Replace(revokedOnlyFirst, "approved_by = \"human:alice\"\napproved_at = \"2026-12-24T20:00:00Z\"", "decided_by = \"human:alice\"\ndecided_at = \"2026-12-24T21:00:00Z\"", 1)
+	if ok, _ := VetApprovalRulesCommit(r.git, r.commit(withTwo, "tracker: approve-rule chore-easy revoke", map[string]string{
+		".trackers/z-nile/approval-rules.toml": revokedOnlyFirst,
+	}, nil), regAt); ok {
+		t.Fatalf("deleting unrelated rule must be rejected")
 	}
 }

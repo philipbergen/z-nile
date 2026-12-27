@@ -1,0 +1,44 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 00:36	affected	0	0	test			359.330	49.950		359.330	tokens,ai
+2026-12-26 00:37	f0639: risk-tiered approval digest and history-only rule lifecycle	2505	31	build							tokens,wall,cpu,ai
+2026-12-26 00:43	static	0	0	test			194.751	14.411		194.751	tokens,ai
+2026-12-26 00:51	static	0	0	test			485.541	18.441		485.541	tokens,ai
+2026-12-26 00:54	static	0	0	test			155.139	12.245		155.139	tokens,ai
+2026-12-26 00:54	1 spec	0	0	test			14.829	5.382		14.829	tokens,ai
+2026-12-26 00:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:02	affected	0	0	test			110.170	12.491		110.170	tokens,ai
+2026-12-26 01:07	review-001	0	0	code-review	376783	gemini-4-neon-high	547.582	328.484	547.582		
+2026-12-26 01:08	f0639: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 01:12	f0639: fix review-001 F1-F6	616	110	code-review							tokens,wall,cpu,ai
+2026-12-26 01:19	static	0	0	test			276.490	25.720		276.490	tokens,ai
+2026-12-26 01:19	1 spec	0	0	test			17.682	5.021		17.682	tokens,ai
+2026-12-26 01:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 01:20	f0639: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 01:23	R0491: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 01:24	R0491: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 01:37	affected	0	0	test			381.368	23.098		381.368	tokens,ai
+2026-12-26 01:38	R0491: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 01:47	R0491: fix final-review-001 F1-F4	269	66	code-review							tokens,wall,cpu,ai
+2026-12-26 01:58	static	0	0	test			496.053	23.523		496.053	tokens,ai
+2026-12-26 02:07	static	0	0	test			476.721	15.809		476.721	tokens,ai
+2026-12-26 02:07	1 spec	0	0	test			16.134	5.105		16.134	tokens,ai
+2026-12-26 02:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 02:09	R0491: final-refute-001, harvest, and trace-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 02:13	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 02:14	R0491: update trace-001 commit	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 02:20	review-002	0	0	code-review	169407	gemini-4-neon-high	257.249	305.424	257.249		
+2026-12-26 02:20	f0639: review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 02:25	affected	0	0	test			199.315	25.395		199.315	tokens,ai
+2026-12-26 02:26	R0491: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-26 02:33	R0491: handoff after restack push refusal	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 00:17	affected	0	0	test			374.963	24.011		374.963	tokens,ai
+2026-12-27 00:19	review-003	0	0	code-review	152977	gemini-4-neon-high	629.564	75.718	629.564		
+2026-12-27 03:12	static	0	0	test			157.773	25.260		157.773	tokens,ai
+2026-12-27 03:12	1 spec	0	0	test			3.342	2.452		3.342	tokens,ai
+2026-12-27 03:06	7 runs	0	0	other			78.058	44.129			tokens,ai
+2026-12-27 03:12	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 03:16	affected	0	0	test			126.025	11.506		126.025	tokens,ai
+2026-12-27 03:17	review-004	0	0	code-review	126821	gemini-4-neon-high	232.364	26.554	232.364		
+2026-12-27 03:17	f0639: review-004	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 03:18	R0491: update trace-002 for 9a27579f31	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 06:41	R0491: bind f0639	3325	142	deliver	31233982	gemini-4-neon-xhigh					wall,cpu,ai

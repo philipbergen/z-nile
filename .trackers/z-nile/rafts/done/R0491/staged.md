@@ -1,0 +1,5 @@
+raft: R0491
+main: 7485bac19ff3a1e294b12d702fa61e0484df30f9
+tree: bb11313c5e48d11d1128a9cffecb252d42b82b69e9cb282d8dcdd1f90e1b65a3
+gate: affected
+when: 2026-12-27T03:27:25Z

@@ -281,6 +281,9 @@ func (d *dispatcher) acceptMainCommit(sha string) bool {
 	if ok, _ := trackerstate.VetWatchNetCommit(d.inMain, sha, d.registryAt); ok {
 		return true
 	}
+	if ok, _ := trackerstate.VetApprovalRulesCommit(d.inMain, sha, d.registryAt); ok {
+		return true
+	}
 	if parent, ok := d.inMain("rev-parse", "--verify", "-q", sha+"^1"); ok {
 		if roots, ok := d.rootsAt(parent); ok {
 			if id, ok := trackerstate.IsValidStagedPrep(d.inMain, parent, sha, roots); ok && id != d.guard.target {
