@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0799 | defect |  | 603 | 61 | 0.0 | 457130 |
 
-**Total:** +603 / -61 lines, 0.0 agent-minutes, 457130 tokens over 7 records
-<!-- totals: added=603 removed=61 minutes=0.0 records=7 tokens=457130 -->
+**Total:** +603 / -61 lines, 0.0 agent-minutes, 457130 tokens over 11 records
+<!-- totals: added=603 removed=61 minutes=0.0 records=11 tokens=457130 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
