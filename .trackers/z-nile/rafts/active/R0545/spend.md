@@ -2,15 +2,15 @@
 
 | issue | type | emergent | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|---|---|
-| f0421 | feature |  | 419 | 22 | 0.0 | 2371686 |
+| f0421 | feature |  | 419 | 22 | 0.0 | 2541149 |
 
-**Total:** +419 / -22 lines, 0.0 agent-minutes, 2371686 tokens over 37 records
-<!-- totals: added=419 removed=22 minutes=0.0 records=37 tokens=2371686 -->
+**Total:** +419 / -22 lines, 0.0 agent-minutes, 2541149 tokens over 41 records
+<!-- totals: added=419 removed=22 minutes=0.0 records=41 tokens=2541149 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
 | prep | 0 | 0 | 0.0 | 1670183 |
 | design-review | 0 | 0 | 0.0 | 470152 |
 | build | 341 | 20 | 0.0 | 0 |
-| code-review | 78 | 2 | 0.0 | 231351 |
+| code-review | 78 | 2 | 0.0 | 400814 |
 | deliver | 0 | 0 | 0.0 | 0 |

@@ -30,3 +30,7 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-27 07:57	1 spec	0	0	test			3.301	2.526		3.301	tokens,ai
 2026-12-27 07:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-27 07:58	R0545: final-refute-001, harvest, and trace-001 update	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 08:01	5 specs	0	0	test			11.042	2.743		11.042	tokens,ai
+2026-12-27 08:03	affected	0	0	test			114.483	23.679		114.483	tokens,ai
+2026-12-27 08:03	review-008	0	0	code-review	169463	gemini-4-neon-high	251.256	37.485	251.256		
+2026-12-27 08:03	f0421: review-008	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
