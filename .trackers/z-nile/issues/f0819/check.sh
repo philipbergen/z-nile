@@ -9,6 +9,13 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+run_dream_since() {
+  local rc=0
+  (cd "$A" && gofmt -l . | grep -q . && { echo "gofmt needed" >&2; exit 1; } || true)
+  (cd "$A" && GOCACHE="${ZN_ROOT:-$PWD/..}/.cache/go-build" GOTOOLCHAIN=local GOTELEMETRY=off go test -count=1 -v ./...) || rc=$?
+  return "$rc"
+}
+
+check "AC1: zn dream --since accepts positive integers with d/w/m/q/y, rejects invalid values, and documents the format" run_dream_since
 
 finish
