@@ -66,6 +66,8 @@ func dispatchWaveA3(ctx context.Context, name string, args []string, opts cmdque
 	var valued map[string]bool
 	if name == "model" {
 		valued = map[string]bool{"--can": false}
+	} else if name == "lessons" {
+		valued = map[string]bool{"--diff": false, "--stale": false}
 	}
 	pos, flagOpts := cli.ParseFlags(args, valued)
 	if name != "doctor" {

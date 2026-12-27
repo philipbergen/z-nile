@@ -1,0 +1,8 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: hardcoded sinceCheck equal to later in printLessonRecurrence; fixed in 0a2472d9f with TestLessonRecurrenceSinceCheck.
+- final-review-001 F2 (erred zz-execute): one-off: O(N^2) CheckRounds loop inside metrics; fixed in 0a2472d9f via CheckRoundsItem and cached lessons.Tree on metrics.report.
+- final-review-001 F3 (erred zz-execute): one-off: missing z-nile/lesson-areas.md failed open on --for/--mode/--stale; fixed in 0a2472d9f to fail closed.
+- final-review-001 F4 (erred zz-execute): one-off: checkStaleSources scanned all blobs on clean branches and omitted missing-origin warning; fixed in 0a2472d9f.
+- final-review-001 F5 (erred zz-execute, upstream z-design): one-off: 23 obvious subsystem tags in z-nile/lesson-areas.md mapped to @skill instead of real prefixes; fixed in 0a2472d9f.
+- final-review-002 F1 (erred zz-execute): one-off: printLessonRecurrence used per-lesson/per-blob git subprocesses and HEAD-only harvest paths; fixed in 8e06d7b35 with batched git log + cat-file --batch and lifecycle move test.
+- final-review-002 F2 (erred zz-execute): one-off: forgot to re-run ./zn finish c0166 after review fix commit 0a2472d9f; re-finished at 8e06d7b35 and regenerated trace-001.md.
+- note max final rounds (2), ready prompt unclear (erred zz-execute): zz-execute/final-lessons-ride-a-refinish

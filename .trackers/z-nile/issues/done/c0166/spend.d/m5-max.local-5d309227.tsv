@@ -1,0 +1,32 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-25 07:45	affected	0	0	test			357.860	37.438		357.860	tokens,ai
+2026-12-25 07:35	2 runs	0	0	other			0.231	0.095			tokens,ai
+2026-12-25 07:46	c0166: implement relevant review lessons, area table, stale and rounds checks	1840	25	build							tokens,wall,cpu,ai
+2026-12-25 07:48	static	0	0	test			82.770	10.738		82.770	tokens,ai
+2026-12-25 07:50	static	0	0	test			95.582	11.037		95.582	tokens,ai
+2026-12-25 07:50	1 spec	0	0	test			8.899	4.030		8.899	tokens,ai
+2026-12-25 07:33	3 runs	0	0	other			0.157	0.112			tokens,ai
+2026-12-25 07:50	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 07:55	affected	0	0	test			213.967	27.077		213.967	tokens,ai
+2026-12-25 07:59	R0485: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 08:03	c0166: address final-review-001 F1-F5	427	122	code-review							tokens,wall,cpu,ai
+2026-12-25 08:04	R0485: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-25 08:10	affected	0	0	test			114.634	24.375		114.634	tokens,ai
+2026-12-25 08:08	2 runs	0	0	other			75.629	3.405			tokens,ai
+2026-12-25 08:11	R0485: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-25 08:14	4 runs	0	0	other			78.295	9.332			tokens,ai
+2026-12-25 08:14	c0166: batch lesson recurrence git reads across lifecycle moves	201	48	code-review							tokens,wall,cpu,ai
+2026-12-25 08:16	static	0	0	test			87.390	13.053		87.390	tokens,ai
+2026-12-25 08:16	1 spec	0	0	test			5.329	4.001		5.329	tokens,ai
+2026-12-25 08:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-25 08:17	R0485: trace-001, final-refute-002 and harvest	0	0	deliver							tokens,wall,cpu,ai
+2026-12-25 08:17	R0485: fill trace-001 and list settled round-2 items under Open to the human	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 01:01	8 runs	0	0	other			80.455	35.126			tokens,ai
+2026-12-27 01:10	c0166: resolve renamed skill paths in latestCheckCommits and guard blob type	129	1	build							tokens,wall,cpu,ai
+2026-12-27 01:18	static	0	0	test			135.773	32.250		135.773	tokens,ai
+2026-12-27 01:18	c0166: satisfy 4-word check floor in TestLoadAndCheckNotesFolders	2	2	build							tokens,wall,cpu,ai
+2026-12-27 01:24	static	0	0	test			329.514	16.134		329.514	tokens,ai
+2026-12-27 01:27	static	0	0	test			143.063	16.444		143.063	tokens,ai
+2026-12-27 01:28	1 spec	0	0	test			37.892	6.401		37.892	tokens,ai
+2026-12-27 01:28	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 06:34	R0485: bind c0166	2433	32	deliver	31199234	gemini-4-neon-xhigh					wall,cpu,ai
