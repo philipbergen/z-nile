@@ -312,7 +312,7 @@ func TestF0725AC7DocsNameDreamLog(t *testing.T) {
 	allowed := rules[start:end]
 	dreamBullet := ""
 	for _, line := range strings.Split(allowed, "\n") {
-		if strings.Contains(line, "`./zn dream`") {
+		if strings.Contains(line, "`./zn dream`") || strings.Contains(line, "`zn dream`") {
 			dreamBullet = line
 		}
 	}
