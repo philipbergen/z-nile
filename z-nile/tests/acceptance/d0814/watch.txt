@@ -1,0 +1,4 @@
+z-nile/go/internal/cmd/approve/apply.go
+z-nile/go/internal/cmd/approve/batch.go
+z-nile/go/internal/cmd/approve/batch_test.go
+z-nile/go/internal/cmd/approve/digest.go

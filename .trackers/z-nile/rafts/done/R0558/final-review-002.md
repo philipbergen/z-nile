@@ -1,0 +1,38 @@
+# Review 002: R0558 (final mode)
+Inputs: commit d35bbc6bb2 (fix commit 17dc3d35cc, build commit be6b11c357, base origin/main 50ab50ad6e), git diff 26c376db31..HEAD, git diff origin/main...HEAD, .trackers/z-nile/rafts/active/R0558/{R0558.md,final-review-001.md,final-refute-001.md,trace-001.md}, .trackers/z-nile/issues/active/d0814/d0814.md, z-nile/go/internal/cmd/approve/{batch.go,batch_test.go,walk.go,plumbing.go}
+
+## Round 1 resolution
+- **F1 (`commitOriginLayerBatch` TOCTOU fail-open & stale overwrite)**: **accepted**. `refreshOriginLayerWrites` (`batch.go:1738-1807`) is shared by both the `if confirm` TOCTOU path and `attempt > 1` retry path, fails closed on `r.refFiles`, `query.BuildContract`, `ParseApproval`, `nextApproval`, `r.text`, and `RecordProvenance` errors, checks `reHash` and `checkSequesteredUnchanged`, and regenerates `approvalText`/`provText` from `baseSHA`. Verified by `TestBatchOriginLayerTOCTOUAndPhase1Validation` (`PASS`, `154.77s`).
+- **F2 (Phase 1 explainer validation for `origin/main` and `origin/<layer>`)**: **partially fixed; new race introduced in touched lines (see F2 below)**. Passing `confirm bool` into `prepareMainItem` and `prepareOriginLayerBatch` validates explainers in Phase 1 while preserving `batchPreconfirmed`, and `prepareOriginLayerBatch` runs sequentially on the main goroutine; however, `prepareMainItem` runs inside `runBatchWorkers` and now writes to unsynchronized `c.env.Stderr` via `w.warn`.
+- **F3 (`reworks: f0709` in `d0814.md`)**: **accepted**. Set `reworks: f0709` in frontmatter; `./zn approve --check d0814` passes (`d0814 approved 337a2d0836d7afd91bb694ad3554df66d15ad2bfc16f61abb3f2f989805940d5`).
+- **F4 (unreachable `promPrefix` scan in `mainContractHashFromSnap`)**: **accepted**. Replaced dead `snap.Paths` prefix scan with `r.refFiles(snap.Base, it.id)` when `it.promotedDir != ""` (local object-store read, no extra network fetch).
+
+### F1 [high] Layer `R0558/1/d0814` was not re-finished after commit `17dc3d35cca8`, leaving `zn trace R0558` failing and `trace.md` stale
+Where: .trackers/z-nile/rafts/active/R0558/trace-001.md, branch R0558/1/d0814 (commit 17dc3d35cca8)
+Evidence: Commit `17dc3d35cca8` (`R0558: address final-review-001 F1-F4`) modified `z-nile/go/internal/cmd/approve/batch.go`, `z-nile/go/internal/cmd/approve/batch_test.go`, and `.trackers/z-nile/issues/active/d0814/d0814.md` after the finish commit `be6b11c357` and `trace-001.md` (`70ceab503a`) without re-running `./zn finish d0814`. Running `./zn trace R0558` exits 1 with `d0814 is not finished: zn finish d0814`, and running `./zn trace R0558 --check --file /Users/philipbergen/code/pickman/.cache/dispatch/R0558/zz-review-final-R0558-2/trace.md` exits 1 with `row Commit, commit: table is stale (commit 17dc3d35cca8 added to R0558/1/d0814 after trace.md)`.
+Critique: Per `zz-review` Final mode step 2 and `zz-execute` Phase 5 step 3, any post-trace edit to source files must ride a re-finish of the layer so the finish commit covers the fixed code and `./zn trace R0558 --check` passes; leaving `17dc3d35cca8` un-finished blocks `./zn done R0558` from landing the raft.
+Consequences: Re-running `./zn finish d0814` squashes the layer commits (including `17dc3d35cca8` and the F2 fix below) into a new finish commit SHA, requiring `trace.md`'s `Commit:` header to be updated to that new SHA, verified with `./zn trace R0558 --check`, and pushed with `--force-with-lease`.
+Recommendation: After fixing F2 below, run `./zn finish d0814`, update the trace table's `Commit:` header to the new finish SHA, verify `./zn trace R0558 --check` outputs `ok: R0558`, and push the updated layer branch.
+Lesson: zz-execute/final-lessons-ride-a-refinish
+Erred: zz-execute
+Upstream: none
+
+### F2 [high] Data race on unsynchronized `c.env.Stderr` when `prepareMainItem` calls `validateExplainerHTML` inside `runBatchWorkers`
+Where: z-nile/go/internal/cmd/approve/batch.go:315, z-nile/go/internal/cmd/approve/batch.go:1048-1050, z-nile/go/internal/cmd/approve/batch.go:1126-1130, z-nile/go/internal/cmd/approve/walk.go:89-91
+Evidence: Commit `17dc3d35cca8` added a call to `validateExplainerHTML(w, html, page, newest.Hash, touched, hasPage)` inside `prepareMainItem` (`batch.go:1127`), which runs concurrently across up to 8 worker goroutines inside `runBatchWorkers` (`batch.go:240-335`). On any missing or invalid `explainer.html`, `validateExplainerHTML` calls `w.warn("%s", p)` -> `c.warn` (`walk.go:90`) -> `fmt.Fprintf(c.env.Stderr, format+"\n", args...)` without synchronization. When a batch contains two or more invalid `origin/main` tickets, concurrent worker goroutines race on `c.env.Stderr` (causing a Go data race / buffer corruption on `*bytes.Buffer` in `RunWithOptions` callers and interleaved non-deterministic warnings on `os.Stderr`). `TestBatchOriginLayerTOCTOUAndPhase1Validation` only included one invalid `origin/main` ticket (`c0002`), so it did not exercise concurrent warnings.
+Critique: Unsynchronized concurrent writes to `c.env.Stderr` from worker goroutines fail `go test -race` and can corrupt or panic `*bytes.Buffer` callers. The author will be tempted to wrap `c.warn` in a mutex only.
+Consequences: A mutex alone removes the memory race but still emits Phase 1 warnings in non-deterministic goroutine scheduling order. Moving `validateExplainerHTML` (or emitting its returned `problems`) into the sequential `for _, p := range plans` loop at `batch.go:346` (after `runBatchWorkers` finishes and before Phase 2 starts) both eliminates the data race and guarantees warnings are emitted in deterministic first-seen input order, matching `prepareWorktreeBatch` and `prepareOriginLayerBatch`.
+Recommendation: Do not call `w.warn` inside `runBatchWorkers`. Validate `origin/main` explainers (when `confirm` is true) in the sequential `for _, p := range plans` loop at `batch.go:346` (or return `problems` on `approvePlan` and warn sequentially there) before Phase 2 opens any browser. Add a second invalid `origin/main` ticket to `TestBatchOriginLayerTOCTOUAndPhase1Validation` (or a sibling test) in `z-nile/go/internal/cmd/approve/batch_test.go` and verify `go test -race` passes with both warnings emitted in input order.
+Erred: zz-execute
+Upstream: none
+
+## Code and design checks summary (Round 2 delta)
+- **Correctness**: `./zn check d0814` passed (`proof-cache: hit item-check d0814 (766c9325ac6c)`); `go test -v -run 'TestBatchOriginLayerTOCTOUAndPhase1Validation|TestBatchExplainerSequentialAndPreconfirmed|TestD0814' ./internal/cmd/approve/...` passed (`TestBatchExplainerSequentialAndPreconfirmed` `37.64s`, `TestBatchOriginLayerTOCTOUAndPhase1Validation` `154.77s`); `go vet ./internal/cmd/approve/...` and `go run ./cmd/sigguard .` passed. Data race found in new `prepareMainItem` -> `validateExplainerHTML` path (F2).
+- **Sequestration & acceptance audit**: `git diff --find-renames=100% --name-status origin/main...HEAD -- '.trackers/**/check.sh' '.trackers/**/acceptance/**'` lists only `A .trackers/z-nile/issues/active/d0814/acceptance/watch.txt` (generated by `./zn finish`, permitted per `zz-review/lessons/finish-watch-is-generated.md`). Zero adapted `acceptance/` files (no `Acceptance audit:` lines required).
+- **Repository safety**: New test `TestBatchOriginLayerTOCTOUAndPhase1Validation` uses `t.TempDir()`, `gittest.Env`, and `@example.invalid`; `sigguard` clean; no real-repo writes or guard weakening.
+- **Trace**: Filled `/Users/philipbergen/code/pickman/.cache/dispatch/R0558/zz-review-final-R0558-2/trace.md` with updated line numbers; `./zn trace R0558 --check --file ...` fails only on stale commit `17dc3d35cca8` (F1).
+
+## Judged criteria (final mode)
+- None (no Judged criteria in `d0814.md`).
+
+Verdict: changes
