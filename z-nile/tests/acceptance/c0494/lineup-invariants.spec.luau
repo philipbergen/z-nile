@@ -509,7 +509,7 @@ func agyConfig(repo string) {
 	if raw, l, ok := root(repo); ok {
 		layer := l[0]
 		expect(slices.Equal(keys(layer.CLIs), []string{"agent", "agy", "claude", "grok", "kimi"}), "[clis.*] %v", keys(layer.CLIs))
-		expect(slices.Equal(keys(layer.CLIs["agy"]), []string{"heavy", "light", "review", "ultra", "xlight"}), "[clis.agy] %v", keys(layer.CLIs["agy"]))
+		expect(slices.Equal(keys(layer.CLIs["agy"]), []string{"heavy", "light", "review", "ultra", "xlight"}) || slices.Equal(keys(layer.CLIs["agy"]), []string{"heavy", "light", "offers", "review", "ultra", "xlight"}), "[clis.agy] %v", keys(layer.CLIs["agy"]))
 		for _, a := range g.Aliases {
 			e, has := entryOf(layer, "agy", a)
 			expect(has && e.Model != "" && e.Effort == "", "agy.%s missing or has an effort", a)

@@ -1,0 +1,11 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 04:38	2 specs	0	0	test			9.103	4.030		9.103	tokens,ai
+2026-12-27 04:38	2 specs	0	0	test			4.655	3.253		4.655	tokens,ai
+2026-12-27 04:39	affected	0	0	test			16.072	41.876		16.072	tokens,ai
+2026-12-27 04:39	c0806: allow optional offers key in agy lineup pin	1	1	build							tokens,wall,cpu,ai
+2026-12-27 04:39	2 specs	0	0	test			5.620	3.126		5.620	tokens,ai
+2026-12-27 04:40	2 specs	0	0	test			11.557	5.432		11.557	tokens,ai
+2026-12-27 04:41	static	0	0	test			6.264	11.612		6.264	tokens,ai
+2026-12-27 04:41	1 spec	0	0	test			24.234	4.635		24.234	tokens,ai
+2026-12-27 04:41	1 spec	0	0	test			7.761	4.805		7.761	tokens,ai
+2026-12-27 04:41	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

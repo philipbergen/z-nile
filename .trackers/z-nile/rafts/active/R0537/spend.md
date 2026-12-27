@@ -1,0 +1,14 @@
+# Spend: R0537 Allow offers in agy lineup pin
+
+| issue | type | emergent | +lines | -lines | minutes | tokens |
+|---|---|---|---|---|---|---|
+| c0806 | chore |  | 2 | 2 | 0.0 | 408076 |
+
+**Total:** +2 / -2 lines, 0.0 agent-minutes, 408076 tokens over 11 records
+<!-- totals: added=2 removed=2 minutes=0.0 records=11 tokens=408076 -->
+
+| phase | +lines | -lines | minutes | tokens |
+|---|---|---|---|---|
+| capture | 0 | 0 | 0.0 | 13443 |
+| prep | 1 | 1 | 0.0 | 338906 |
+| build | 1 | 1 | 0.0 | 0 |
