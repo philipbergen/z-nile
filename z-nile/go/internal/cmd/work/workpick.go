@@ -9,6 +9,7 @@ import (
 
 	"znile/internal/cmd/query"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 // Unmet returns the depends_on ids that have not landed: the ones in the list, which holds no done issue.
@@ -554,10 +555,24 @@ func evalClusterCandidate(i IssueFact, all []IssueFact, rafts []RaftFact, tier i
 			proj = strings.TrimPrefix(first.Root, ".trackers/")
 		}
 	}
+	takenRafts := make(map[string]bool, len(rafts))
+	if in != nil {
+		for s, ok := range in.TakenRaftSlugs {
+			if ok && s != "" {
+				takenRafts[s] = true
+			}
+		}
+	}
+	for _, r := range rafts {
+		if r.Slug != "" {
+			takenRafts[r.Slug] = true
+		}
+	}
+	slug := trackerfmt.FreeSlug("coupled-"+g.Members[0], takenRafts)
 	return Decision{
 		Ticket: g.Members[0],
 		Action: "rafting",
-		Why:    fmt.Sprintf("Cluster [%s] is prepared (%s): create one raft with zn new raft %s coupled-%s %s --project %s, then ask again.", joined, g.Reason, g.Type, g.Members[0], joined, proj),
+		Why:    fmt.Sprintf("Cluster [%s] is prepared (%s): create one raft with zn new raft %s %s %s --project %s, then ask again.", joined, g.Reason, g.Type, slug, joined, proj),
 	}, true, ""
 }
 

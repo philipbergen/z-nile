@@ -44,6 +44,7 @@ type CodeRework struct {
 // RaftFact is a raft as the planner reads it. A pointer field is nil when the reader has not judged it.
 type RaftFact struct {
 	ID             string
+	Slug           string
 	Title          string
 	Where          string // backlog, active, done
 	Status         string
@@ -184,6 +185,7 @@ type Input struct {
 	Scope          string // a project's tracker root; "" is every project
 	Rafts          []RaftFact
 	Issues         []IssueFact
+	TakenRaftSlugs map[string]bool     // global taken raft slugs across backlog, active, done, and retired
 	Session        string              // "" when it cannot be named: nothing held is resumed
 	Carriers       map[string]Carrier  // by raft or issue id
 	One            bool                // a named raft answers only its own next action

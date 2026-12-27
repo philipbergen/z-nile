@@ -33,11 +33,12 @@ local function zn(f: trackerfix.Fixture, args: { string }, env: { [string]: stri
 end
 
 -- the documents on origin/main whose own frontmatter is a suite-red defect, as `origin/main:<path>`
-local function suiteRedOnMain(f: trackerfix.Fixture): { string }
+local function suiteRedOnMain(f: trackerfix.Fixture, expectedSlug: string?): { string }
+	local slug = expectedSlug or "suite-red"
 	fixture.git(f.main, { "fetch", "-q", "origin", "main" })
 	local r = process.exec(
 		"git",
-		{ "grep", "-l", "-F", "slug: suite-red", "origin/main", "--", "*.md" },
+		{ "grep", "-l", "-F", `slug: {slug}`, "origin/main", "--", "*.md" },
 		{ cwd = f.main }
 	)
 	local out: { string } = {}
@@ -45,7 +46,7 @@ local function suiteRedOnMain(f: trackerfix.Fixture): { string }
 		local front = string.match(fixture.git(f.main, { "show", name }), "^%-%-%-\n(.-)\n%-%-%-") or ""
 		if
 			has("\n" .. front .. "\n", "\ntype: defect\n")
-			and has("\n" .. front .. "\n", "\nslug: suite-red\n")
+			and has("\n" .. front .. "\n", `\nslug: {slug}\n`)
 		then
 			table.insert(out, name)
 		end
@@ -234,8 +235,9 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 					.. "status: backlog\n---\n\n# c0900\n",
 			})
 			local out = zn(f, { "watch-net" })
+			t.assert(has(out, "(suite-red-2)"), out)
 			t.assert(has(out, "pushed defect suite-red"), out)
-			t.expect(#suiteRedOnMain(f)).toBe(1)
+			t.expect(#suiteRedOnMain(f, "suite-red-2")).toBe(1)
 		end
 	)
 

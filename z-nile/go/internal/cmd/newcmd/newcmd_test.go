@@ -213,3 +213,45 @@ func TestOwnerIdeaRefusesWithoutPublishingAndWithRaft(t *testing.T) {
 		t.Fatalf("owner-idea with --raft = (%d, %q), want exit 2 naming --raft", code, errBuf.String())
 	}
 }
+
+func TestNewIssueSlugRefusalAndNoOfflineHint(t *testing.T) {
+	t.Parallel()
+	mainDir, _, env := setupRepoFixture(t)
+	writeFile(t, filepath.Join(mainDir, ".trackers/demo/issues/done/c0005/c0005.md"), "---\nid: c0005\ntype: chore\ntitle: Done\nslug: taken-slug\nraft: \ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-01-01\nstatus: done-a-b-c\n---\n# c0005\n")
+	writeFile(t, filepath.Join(mainDir, ".trackers/demo/rafts/retired/R0005/R0005.md"), "---\nid: R0005\ntype: chore\ntitle: Ret\nslug: raft-only\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-01-01\nretired: R0001\nstatus: retired\n---\n# R0005\n")
+	runGit(t, mainDir, env, "add", ".")
+	runGit(t, mainDir, env, "commit", "-m", "seed slug fixtures")
+	runGit(t, mainDir, env, "push", "origin", "main")
+
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), guardutil.Env{
+		RepoRoot: mainDir,
+		Environ:  env,
+		Stdout:   &out,
+		Stderr:   &errBuf,
+		SkipBeat: true,
+	}, []string{"issue", "c", "taken-slug", "--project", "demo"})
+	combined := out.String() + errBuf.String()
+	if code == 0 {
+		t.Fatalf("expected taken-slug refusal, got exit 0: %s", combined)
+	}
+	if !strings.Contains(combined, "c0005") || !strings.Contains(combined, ".trackers/demo/issues/done/c0005") {
+		t.Fatalf("refusal missing owner/path: %s", combined)
+	}
+	if strings.Contains(combined, "PICKMAN_PUBLISH") {
+		t.Fatalf("refusal must not suggest PICKMAN_PUBLISH=0: %s", combined)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), guardutil.Env{
+		RepoRoot: mainDir,
+		Environ:  env,
+		Stdout:   &out,
+		Stderr:   &errBuf,
+		SkipBeat: true,
+	}, []string{"issue", "c", "raft-only", "--project", "demo"})
+	if code != 0 {
+		t.Fatalf("expected cross-kind raft-only slug allowed, got %d: %s%s", code, out.String(), errBuf.String())
+	}
+}

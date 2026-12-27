@@ -670,6 +670,7 @@ func wireIndexWork(idx *trackerindex.Index, core *live.Core) func(context.Contex
 			"tracker_tree":          res.TrackerTreeSHA,
 			"pre_code_approval_off": res.PreCodeApprovalOff,
 			"done_deps":             res.DoneDeps,
+			"taken_raft_slugs":      res.TakenRaftSlugs,
 			"items":                 itemsVal,
 			"rafts":                 raftsVal,
 			"claims":                claimsVal,

@@ -396,3 +396,47 @@ func TestAuditValidAndBadOutcomes(t *testing.T) {
 		t.Fatal("expected bad-outcomes error for malformed outcomes.md")
 	}
 }
+
+func TestAuditSlugDuplicate(t *testing.T) {
+	t.Parallel()
+	dir := makeMinimalTree(t)
+	// Same slug across two distinct issues (different states/folders).
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/issues/done/c0011/c0011.md"), "---\nid: c0011\ntype: chore\nslug: ok-item\nstatus: done-a-b-c\n---\n# dup\n")
+	// Same slug across two distinct rafts (including retired).
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/rafts/R0010/R0010.md"), "---\nid: R0010\ntype: chore\nslug: raft-dup\nstatus: new-a-b-c\n---\n# r10\n")
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/rafts/retired/R0011/R0011.md"), "---\nid: R0011\ntype: chore\nslug: raft-dup\nretired: R0010\nstatus: retired\n---\n# r11\n")
+	// Cross-kind share is allowed.
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/issues/c0020/c0020.md"), "---\nid: c0020\ntype: chore\nslug: cross-kind\nstatus: new-a-b-c\n---\n# c20\n")
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/rafts/R0020/R0020.md"), "---\nid: R0020\ntype: chore\nslug: cross-kind\nstatus: new-a-b-c\n---\n# r20\n")
+	// Same ID copied into done/ is duplicate, NOT slug-duplicate.
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/issues/c0030/c0030.md"), "---\nid: c0030\ntype: chore\nslug: same-id\nstatus: new-a-b-c\n---\n# c30\n")
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/issues/done/c0030/c0030.md"), "---\nid: c0030\ntype: chore\nslug: same-id\nstatus: done-a-b-c\n---\n# c30\n")
+	// Stray file inside an item folder must be ignored.
+	writeFile(t, filepath.Join(dir, ".trackers/z-nile/issues/c0030/extra.md"), "---\nid: c0099\ntype: chore\nslug: ok-item\nstatus: new-a-b-c\n---\n# stray\n")
+
+	probs := RunAudit(context.Background(), dir, nil)
+	var slugProbs []Problem
+	for _, p := range probs {
+		if p.Code == "slug-duplicate" {
+			slugProbs = append(slugProbs, p)
+		}
+	}
+	if len(slugProbs) != 2 {
+		t.Fatalf("got %d slug-duplicate problems (%+v), want 2", len(slugProbs), slugProbs)
+	}
+	var gotIssue, gotRaft bool
+	for _, p := range slugProbs {
+		if p.Level != "error" {
+			t.Errorf("slug-duplicate level = %q, want error", p.Level)
+		}
+		if strings.Contains(p.Message, "issue ok-item: c0010, c0011") && strings.Contains(p.Message, "branch and worktree names need not follow") {
+			gotIssue = true
+		}
+		if strings.Contains(p.Message, "raft raft-dup: R0010, R0011") && strings.Contains(p.Message, "one cut before layer branches") {
+			gotRaft = true
+		}
+	}
+	if !gotIssue || !gotRaft {
+		t.Fatalf("missing expected issue/raft slug-duplicate messages: %+v", slugProbs)
+	}
+}

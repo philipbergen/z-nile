@@ -16,7 +16,7 @@ import (
 const items = ".trackers/z-nile/issues/"
 
 func issue(id, raft string) string {
-	return fmt.Sprintf("---\nid: %s\ntype: chore\ntitle: One\nslug: one\nraft: %s\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-01-02\nidea: challenged\nrisk: normal\nsize: 40\nstatus: prepared-quiet-lucky-otter\n---\n\n# %s: One\n", id, raft, id)
+	return fmt.Sprintf("---\nid: %s\ntype: chore\ntitle: One\nslug: one-%s\nraft: %s\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-01-02\nidea: challenged\nrisk: normal\nsize: 40\nstatus: prepared-quiet-lucky-otter\n---\n\n# %s: One\n", id, strings.ToLower(id), raft, id)
 }
 
 func counter(n int) string {

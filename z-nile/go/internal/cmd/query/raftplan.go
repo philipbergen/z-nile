@@ -214,7 +214,20 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 		return nil
 	}
 
-	plan := PlanCoupledRaftsScoped(clusterIssues, clusterRafts, closureIDs)
+	takenRafts := make(map[string]bool)
+	for _, it := range ScanItems(opts.Dir, tracker.Registry) {
+		if it.Kind != "raft" {
+			continue
+		}
+		raw, rerr := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(it.Path+"/"+it.ID+".md")))
+		if rerr != nil {
+			continue
+		}
+		if s := cli.LenientFront(string(raw))["slug"]; s != "" {
+			takenRafts[s] = true
+		}
+	}
+	plan := PlanCoupledRaftsScopedWithSlugs(clusterIssues, clusterRafts, closureIDs, takenRafts)
 	for _, p := range plan.Proposals {
 		fmt.Fprintln(opts.Stdout, FormatProposal(p))
 	}

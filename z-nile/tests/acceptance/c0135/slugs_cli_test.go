@@ -140,6 +140,7 @@ func newFixture(t *testing.T) *fixture {
 	f.write(f.main, "z-nile/templates/issue/check.sh", "#!/usr/bin/env bash\ncheck \"AC1: ok\" true\nfinish\n")
 	f.write(f.main, "z-nile/templates/raft/doc.md", "---\nid: {{ID}}\ntype: {{TYPE}}\ntitle: {{TITLE}}\nslug: {{SLUG}}\nsingle: {{SINGLE}}\nissues: [{{ISSUES}}]\ndesign: draft\ncreated: {{DATE}}\nstatus: new-a-b-c\n---\n\n# {{ID}}: {{TITLE}}\n\n## Theme\n<!-- t -->\n\n## Order & dependencies\n<!-- o -->\n")
 	f.write(f.main, "z-nile/templates/raft/check.sh", "#!/usr/bin/env bash\ncheck \"RC0: ok\" true\nfinish\n")
+	f.write(f.main, "z-nile/templates/prompt.md", "# Prompt {{RAFT_ID}}\n\n{{RAFT_TITLE}}\n{{ISSUES}}\n")
 	f.write(f.main, "z-nile/lib/ac.sh", "check() { :; }\nfinish() { :; }\n")
 	f.write(f.main, "z-nile/lib/fence.sh", "pickman_fence_all() { return 0; }\npickman_guarded() { echo unguarded; }\n")
 	f.write(f.main, "z-nile/settings.toml", "[gate]\npre_code_approval = \"off\"\n")
@@ -467,8 +468,8 @@ func TestC0135AC4(t *testing.T) {
 	if code != 0 || !strings.Contains(out+errOut, "(slow-tier-red-3)") {
 		t.Fatalf("watch-net slow tier should file slow-tier-red-3 (exit %d):\n%s%s", code, out, errOut)
 	}
-	f.write(f.main, "z-nile/lib/old.luau", "-- change 1\n")
 	f.mustGit(f.main, "pull", "-q", "--rebase", "origin", "main")
+	f.write(f.main, "z-nile/lib/old.luau", "-- change 1\n")
 	f.commitPush("change 1")
 	code, out, errOut = f.runZN(f.main, nil, "watch-net")
 	if code != 0 || !strings.Contains(out+errOut, "already open") {

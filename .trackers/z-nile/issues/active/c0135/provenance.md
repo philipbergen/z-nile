@@ -1,5 +1,0 @@
-# Provenance: c0135
-
-| when | event | actor | detail |
-|---|---|---|---|
-| 2026-12-27 06:18 | approved | human:Phil Bergen | design=a677b9bc5f3f |

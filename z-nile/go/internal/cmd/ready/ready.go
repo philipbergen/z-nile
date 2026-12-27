@@ -340,6 +340,11 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			if slug == "" {
 				slug = issue.ID
 			}
+			takenRafts, terr := takenRaftSlugsOnOrigin(ctx, e, snap, slug)
+			if terr != nil {
+				return nil, terr
+			}
+			slug = trackerfmt.FreeSlug(slug, takenRafts)
 			projName, _ := stateutil.ProjectNameOf(e.RepoRoot, root)
 			vars := map[string]string{
 				"ID":      chosen,
@@ -662,6 +667,56 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 	fmt.Fprintf(e.Stdout, "prompt for %s (%s): %d chars -> %s\n", raft.ID, strings.Join(ids, ", "), len(text), promptPath)
 	fmt.Fprintln(e.Stdout, parallel)
 	return nil
+}
+
+func takenRaftSlugsOnOrigin(ctx context.Context, e guardutil.Env, snap publish.Snapshot, base string) (map[string]bool, error) {
+	taken := make(map[string]bool)
+	if base == "" || len(snap.Roots) == 0 {
+		return taken, nil
+	}
+	if snap.Base == "" {
+		return nil, fmt.Errorf("origin raft slug lookup failed: snapshot base commit is empty")
+	}
+	pathspecs := make([]string, 0, len(snap.Roots))
+	for _, r := range snap.Roots {
+		pathspecs = append(pathspecs, r+"/rafts/")
+	}
+	pattern := "^slug:[[:space:]]*" + regexp.QuoteMeta(base) + "(-[0-9]+)?[[:space:]]*$"
+	args := append([]string{"grep", "-l", "-E", pattern, snap.Base, "--"}, pathspecs...)
+	out, errOut, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, args...)
+	if code != 0 && code != 1 {
+		msg := strings.TrimSpace(errOut)
+		if msg == "" && gerr != nil {
+			msg = gerr.Error()
+		}
+		return nil, fmt.Errorf("origin raft slug lookup failed (git grep exit %d): %s", code, msg)
+	}
+	if code == 1 || strings.TrimSpace(out) == "" {
+		return taken, nil
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if line == "" {
+			continue
+		}
+		rel, ok := strings.CutPrefix(line, snap.Base+":")
+		if !ok {
+			continue
+		}
+		if _, _, ok := stateutil.ItemDocPath(rel, snap.Roots, "rafts", store.IsRaftID); !ok {
+			continue
+		}
+		text, exists, rerr := snap.Read(rel)
+		if rerr != nil {
+			return nil, rerr
+		}
+		if !exists {
+			continue
+		}
+		if s := cli.LenientFront(text)["slug"]; s != "" {
+			taken[s] = true
+		}
+	}
+	return taken, nil
 }
 
 func checkReadyTributary(root, id, declared string, read func(string) (string, bool, error)) error {

@@ -91,6 +91,119 @@ func ValidSlug(slug string) bool {
 	return slugRe.MatchString(slug)
 }
 
+type slugTakenError struct {
+	msg string
+}
+
+func (e slugTakenError) Error() string { return e.msg }
+
+func slugTakenHere(repoRoot string, reg projects.Registry, kind, slug string) error {
+	if slug == "" {
+		return nil
+	}
+	found := query.ScanItems(repoRoot, reg)
+	items := make([]trackerfmt.Slugged, 0, len(found))
+	for _, it := range found {
+		if it.Kind != kind {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(it.Path+"/"+it.ID+".md")))
+		if err != nil {
+			continue
+		}
+		fm := cli.LenientFront(string(raw))
+		if fm["slug"] == "" {
+			continue
+		}
+		items = append(items, trackerfmt.Slugged{
+			Kind: it.Kind,
+			Slug: fm["slug"],
+			ID:   it.ID,
+			Path: it.Path,
+		})
+	}
+	if owner := trackerfmt.SlugOwner(items, kind, slug); owner != nil {
+		return slugTakenError{msg: fmt.Sprintf("slug %s is already used by %s (%s)", slug, owner.ID, owner.Path)}
+	}
+	return nil
+}
+
+func slugTakenOnOrigin(ctx context.Context, e guardutil.Env, snap publish.Snapshot, kind, slug string) error {
+	if slug == "" || len(snap.Roots) == 0 {
+		return nil
+	}
+	if snap.Base == "" {
+		return fmt.Errorf("origin slug lookup failed: snapshot base commit is empty")
+	}
+	dir := "issues"
+	if kind == "raft" {
+		dir = "rafts"
+	}
+	pathspecs := make([]string, 0, len(snap.Roots))
+	for _, r := range snap.Roots {
+		pathspecs = append(pathspecs, r+"/"+dir+"/")
+	}
+	pattern := "^slug:[[:space:]]*" + regexp.QuoteMeta(slug) + "[[:space:]]*$"
+	args := append([]string{"grep", "-l", "-E", pattern, snap.Base, "--"}, pathspecs...)
+	out, errOut, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, args...)
+	if code != 0 && code != 1 {
+		msg := strings.TrimSpace(errOut)
+		if msg == "" && gerr != nil {
+			msg = gerr.Error()
+		}
+		return fmt.Errorf("origin slug lookup failed (git grep exit %d): %s", code, msg)
+	}
+	if code == 1 || strings.TrimSpace(out) == "" {
+		return nil
+	}
+	isID := store.IsIssueID
+	if kind == "raft" {
+		isID = store.IsRaftID
+	}
+	items := make([]trackerfmt.Slugged, 0)
+	for _, line := range strings.Split(out, "\n") {
+		if line == "" {
+			continue
+		}
+		rel, ok := strings.CutPrefix(line, snap.Base+":")
+		if !ok {
+			continue
+		}
+		id, itemDir, ok := stateutil.ItemDocPath(rel, snap.Roots, dir, isID)
+		if !ok {
+			continue
+		}
+		text, exists, rerr := snap.Read(rel)
+		if rerr != nil {
+			return rerr
+		}
+		if !exists {
+			continue
+		}
+		fm := cli.LenientFront(text)
+		if fm["slug"] == "" {
+			continue
+		}
+		items = append(items, trackerfmt.Slugged{
+			Kind: kind,
+			Slug: fm["slug"],
+			ID:   id,
+			Path: itemDir,
+		})
+	}
+	if owner := trackerfmt.SlugOwner(items, kind, slug); owner != nil {
+		return slugTakenError{msg: fmt.Sprintf("slug %s is already used by %s (%s)", slug, owner.ID, owner.Path)}
+	}
+	return nil
+}
+
+func slugRefusal(ctx context.Context, e guardutil.Env, reg projects.Registry, snap publish.Snapshot, kind, slug string) error {
+	if err := slugTakenHere(e.RepoRoot, reg, kind, slug); err != nil {
+		return err
+	}
+	return slugTakenOnOrigin(ctx, e, snap, kind, slug)
+}
+
 func formatOutputPath(e guardutil.Env, rel string) string {
 	if e.AbsPaths || cli.EnvLookup(e.Environ, "ZN_ABSOLUTE_PATHS") == "1" {
 		base := e.RepoRoot
@@ -330,6 +443,9 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			if !slices.Contains(snap.Roots, root) {
 				return nil, fmt.Errorf("%s is not a project root in origin/main's %s", root, projects.File)
 			}
+			if serr := slugRefusal(ctx, e, tracker.Registry, snap, "issue", slug); serr != nil {
+				return nil, serr
+			}
 			ids := stateutil.IDsOf(snap.Paths, store.KindIssue)
 			ids = append(ids, stateutil.LocalIDs(e.RepoRoot, tracker.Registry, "issue")...)
 			n, hasCounter, raise, rerr := stateutil.ReserveID("issue", ids, snap.Read, snap.Counter)
@@ -412,6 +528,13 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			Env:   e.Environ,
 		})
 		if perr != nil {
+			var se slugTakenError
+			if errors.As(perr, &se) {
+				if ownerIdea {
+					return ownerErr(1, "new: %s", se.msg)
+				}
+				return stateutil.CLIFail("new: " + se.msg)
+			}
 			if ownerIdea {
 				return ownerErr(3, "new: could not publish to origin/main: %s", perr.Error())
 			}
@@ -448,11 +571,23 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 		return nil
 	}
 
+	if err := slugTakenHere(e.RepoRoot, tracker.Registry, "issue", slug); err != nil {
+		return stateutil.CLIFail("new: " + err.Error())
+	}
 	var n int
 	hasReserved := false
 	if pub {
 		var rerr error
-		n, hasReserved, rerr = stateutil.ReserveIDOnOrigin(ctx, e, "issue", stateutil.LocalIDs(e.RepoRoot, tracker.Registry, "issue"))
+		n, hasReserved, rerr = stateutil.ReserveIDOnOriginCheck(ctx, e, "issue", stateutil.LocalIDs(e.RepoRoot, tracker.Registry, "issue"), func(snap publish.Snapshot) error {
+			if serr := slugTakenOnOrigin(ctx, e, snap, "issue", slug); serr != nil {
+				var se slugTakenError
+				if errors.As(serr, &se) {
+					return stateutil.CLIFail("new: " + se.msg)
+				}
+				return serr
+			}
+			return nil
+		})
 		if rerr != nil {
 			return rerr
 		}
@@ -626,6 +761,9 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 			}
 			if root != "" && !slices.Contains(snap.Roots, root) {
 				return nil, fmt.Errorf("%s is not a project root in origin/main's %s", root, projects.File)
+			}
+			if serr := slugRefusal(ctx, e, tracker.Registry, snap, "raft", slug); serr != nil {
+				return nil, serr
 			}
 			known := stateutil.IDsOf(snap.Paths, store.KindRaft)
 			localRafts, lerr := tracker.All(store.KindRaft)
@@ -845,6 +983,9 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 		return nil
 	}
 
+	if err := slugTakenHere(e.RepoRoot, tracker.Registry, "raft", slug); err != nil {
+		return stateutil.CLIFail("new raft: " + err.Error())
+	}
 	members := make([]store.Item, 0)
 	for i := 3; i < len(pos); i++ {
 		issue, gerr := tracker.Get(pos[i])

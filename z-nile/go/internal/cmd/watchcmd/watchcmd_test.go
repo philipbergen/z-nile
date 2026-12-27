@@ -233,6 +233,7 @@ func TestNetMissMultiAndDedupe(t *testing.T) {
 		f.write(".trackers/z-nile/issues/retired/c0002/c0002.md", "---\nid: c0002\ntype: chore\nslug: watch-map-miss\nstatus: done\n---\n")
 		f.write(".trackers/z-nile/issues/c0003/c0003.md", "---\nid: c0003\ntype: chore\nslug: watch-map-miss\nstatus: closed-a-b-c\n---\n")
 		f.write(".trackers/z-nile/issues/d0004/d0004.md", "---\nid: d0004\ntype: defect\nslug: watch-map-miss\nstatus: backlog\n---\n")
+		f.write(".trackers/z-nile/rafts/R0006/R0006.md", "---\nid: R0006\ntype: chore\nslug: watch-map-miss-2\nstatus: new-a-b-c\n---\n")
 		f.write(".trackers/z-nile/issues/c0005/c0005.md", "---\nid: c0005\ntype: chore\nslug: other\nstatus: backlog\n---\nslug: watch-map-miss\n")
 		f.land("seed non-blocking docs")
 		f.net(0)
@@ -240,7 +241,7 @@ func TestNetMissMultiAndDedupe(t *testing.T) {
 		f.land("a source")
 		f.gate("full", 1, "FAIL tests/a.spec.luau :: it\n")
 		said := f.net(0)
-		f.has(said, "captured .trackers/z-nile/issues/c0010/c0010.md (watch-map-miss)", "pushed main")
+		f.has(said, "captured .trackers/z-nile/issues/c0010/c0010.md (watch-map-miss-2)", "pushed main")
 		if strings.Contains(said, "is already open") {
 			t.Errorf("non-blocking docs suppressed filing:\n%s", said)
 		}

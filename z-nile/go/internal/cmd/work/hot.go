@@ -371,12 +371,18 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 	}
 	r.profile = prof
 	in := Input{
-		Asked:   asked,
-		Held:    held,
-		Author:  author,
-		Session: guardutil.SessionID(env.RepoRoot, guardutil.EnvMap(env.Environ)),
-		Issues:  make([]IssueFact, 0, len(sum.Items)),
-		Rafts:   make([]RaftFact, 0, len(sum.Rafts)),
+		Asked:          asked,
+		Held:           held,
+		Author:         author,
+		Session:        guardutil.SessionID(env.RepoRoot, guardutil.EnvMap(env.Environ)),
+		Issues:         make([]IssueFact, 0, len(sum.Items)),
+		Rafts:          make([]RaftFact, 0, len(sum.Rafts)),
+		TakenRaftSlugs: make(map[string]bool, len(sum.TakenRaftSlugs)),
+	}
+	for _, slug := range sum.TakenRaftSlugs {
+		if slug != "" {
+			in.TakenRaftSlugs[slug] = true
+		}
 	}
 	if r.profile != nil {
 		req := r.profile.RaftRequired
@@ -423,6 +429,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 		}
 		fact := RaftFact{
 			ID:            rf.ID,
+			Slug:          cmp.Or(rf.Slug, cli.LenientFront(r.docs[r.byID[rf.ID].path])["slug"]),
 			Title:         cmp.Or(rf.Title, rf.ID),
 			Where:         rf.Where,
 			Status:        rf.Status,

@@ -698,7 +698,7 @@ func (r *reader) raftFact(id string) (RaftFact, error) {
 	}
 	effStatus, effStamp := r.effectiveStatusFor(front, a.state, a.path, id)
 	fact := RaftFact{
-		ID: id, Title: cmp.Or(front["title"], id), Where: a.state, Status: effStatus, Root: a.root(),
+		ID: id, Slug: front["slug"], Title: cmp.Or(front["title"], id), Where: a.state, Status: effStatus, Root: a.root(),
 		Stamp: effStamp, Kind: front["type"], Tributary: front["tributary"], Single: front["single"] == "true", DesignReady: front["design"] == "ready", DepsMet: true,
 	}
 	listed := frontmatter.IDList(front["issues"])
@@ -1658,7 +1658,64 @@ func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error
 	}
 	applyBudgetBlocks(ctx, env, &in)
 	loadPlans(ctx, env, r.reg, &in)
+	taken, terr := r.takenCoupledRaftSlugs()
+	if terr != nil {
+		return Input{}, terr
+	}
+	in.TakenRaftSlugs = taken
 	return in, err
+}
+
+// takenCoupledRaftSlugs collects every coupled-* raft slug on origin/main across all roots
+// and lifecycle states (including done/ and retired/) in one git grep plus one batch blob read.
+func (r *reader) takenCoupledRaftSlugs() (map[string]bool, error) {
+	taken := make(map[string]bool)
+	roots := r.reg.Roots()
+	if len(roots) == 0 {
+		return taken, nil
+	}
+	pathspecs := make([]string, 0, len(roots))
+	for _, root := range roots {
+		pathspecs = append(pathspecs, root+"/rafts/")
+	}
+	args := append([]string{"grep", "-l", "-E", "^slug:[[:space:]]*coupled-", originMain, "--"}, pathspecs...)
+	out, errOut, code, gerr := cli.GitRun(r.ctx, r.env.RepoRoot, r.env.Environ, args...)
+	if code != 0 && code != 1 {
+		msg := strings.TrimSpace(errOut)
+		if msg == "" && gerr != nil {
+			msg = gerr.Error()
+		}
+		return nil, fmt.Errorf("work: coupled raft slug lookup failed (git grep exit %d): %s", code, msg)
+	}
+	if code == 1 || strings.TrimSpace(out) == "" {
+		return taken, nil
+	}
+	var paths []string
+	for _, line := range strings.Split(out, "\n") {
+		if line == "" {
+			continue
+		}
+		rel, ok := strings.CutPrefix(line, originMain+":")
+		if !ok {
+			continue
+		}
+		if _, _, ok := stateutil.ItemDocPath(rel, roots, "rafts", store.IsRaftID); !ok {
+			continue
+		}
+		paths = append(paths, rel)
+	}
+	if len(paths) == 0 {
+		return taken, nil
+	}
+	if err := r.fetch(paths); err != nil {
+		return nil, err
+	}
+	for _, p := range paths {
+		if slug := strings.TrimSpace(cli.LenientFront(r.docs[p])["slug"]); slug != "" {
+			taken[slug] = true
+		}
+	}
+	return taken, nil
 }
 
 // loadPlans reads <root>/plans/*.toml from origin/main via gitx.SessionReader when available,

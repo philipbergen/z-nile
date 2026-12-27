@@ -41,12 +41,12 @@ local function write(path: string, text: string)
 	fs.writeDir(string.match(path, "^(.*)/[^/]+$") :: string)
 	fs.writeFile(path, text)
 end
-local function doc(id: string, body: string): string
-	return `---\nid: {id}\ntype: chore\ntitle: T {id}\nslug: s\nraft: \ndepends_on: []\ndesign: draft\n---\n\n# {id}: T\n\n{body}\n`
+local function doc(id: string, body: string, slug: string): string
+	return `---\nid: {id}\ntype: chore\ntitle: T {id}\nslug: {slug}\nraft: \ndepends_on: []\ndesign: draft\n---\n\n# {id}: T\n\n{body}\n`
 end
-local C10 = doc("c0010", "The one in the backlog.")
-local DONE10 = doc("c0010", "The emergent one that was filed in done.")
-local C20 = doc("c0020", "Waits for c0010.")
+local C10 = doc("c0010", "The one in the backlog.", "first-item")
+local DONE10 = doc("c0010", "The emergent one that was filed in done.", "done-item")
+local C20 = doc("c0020", "Waits for c0010.", "second-item")
 
 return t.spec("c0880 audit, list and renumber by directory", function(it)
 	it("sets up a tracker repository", function()
