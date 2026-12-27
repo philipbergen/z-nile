@@ -38,7 +38,7 @@ func TestAC1_IdentityOfAndSameModelBracketMarker(t *testing.T) {
 	}{
 		{"claude-opus-4-6[1m]", "claude-opus-4-6-high", true},
 		{"claude-opus-4-6[1m][2m]", "claude-opus-4-6", false},
-		{"claude-opus-4-6[1m][2m]", "claude-opus-4-6[1m]", true},
+		{"claude-opus-4-6[1m][2m]", "claude-opus-4-6[1m]", false},
 		{"claude-opus-4-6[1m]", "claude-sonnet-4-6[1m]", false},
 	}
 	for _, tc := range sameCases {
