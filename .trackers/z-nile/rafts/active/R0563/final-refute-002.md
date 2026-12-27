@@ -1,0 +1,1 @@
+- F1: fixed b0b5be7d79: re-ran `GOFLAGS="-p=2" ./zn finish f0815` in `.worktree/R0563`, folding the accepted Round 1 F1–F2 Go changes and unit tests into the single layer finish commit `b0b5be7d79` with refreshed `results.txt` (5/5 ACs and all Go tests passing); consequences: `R0563/1/f0815` is cleanly finished and ready to land.
