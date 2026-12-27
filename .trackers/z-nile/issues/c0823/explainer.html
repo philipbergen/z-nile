@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="f0c4e0ee511741b7d4cb4b84bea83c4b05b442011c8ca24b0450ecd4cc02df5d">
+<title>c0823: Approve command in updates</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0823</span>
+      <span class="pill ok">chore · normal</span>
+      <span class="pill teal">docs only · 0 overrides</span>
+      <span class="pill">contract f0c4e0ee5117</span>
+    </div>
+    <h1>c0823: Approve command in updates</h1>
+    <p class="lead">Add written guidance in <code>AGENTS.md</code> and <code>z-nile/skills/zz-rules/SKILL.md</code> so agents always repeat the exact single-line <code>./zn approve &lt;id1&gt; [&lt;id2&gt; ...]</code> command while an issue awaits owner approval.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, status updates, wait messages, and approval-monitor re-armed log lines often say an issue is waiting on approval without repeating the exact command the owner needs to run. This chore appends one sentence to <code>AGENTS.md</code> and one bullet to <code>z-nile/skills/zz-rules/SKILL.md</code> instructing agents to include the single-line copy-pasteable <code>./zn approve &lt;id1&gt; [&lt;id2&gt; ...]</code> command with all pending issue ids in every such update.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>The owner can copy and run the exact approval command from the latest status update, wait message, or monitor re-arm line without scrolling back or asking for it.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Written guidance only. Approval gating, tokens, <code>zn approve</code> execution semantics, the canonical fenced monitor command, and all existing safety fences stay untouched.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">current state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="34" width="172" height="122" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="106" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Agent wait updates</text>
+          <text x="106" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">Status update</text>
+          <text x="106" y="108" text-anchor="middle" font-size="11" fill="var(--text-2)">Wait message</text>
+          <text x="106" y="128" text-anchor="middle" font-size="11" fill="var(--text-2)">Monitor re-armed line</text>
+          <line x1="192" y1="95" x2="254" y2="95" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="252,89 264,95 252,101" fill="var(--accent)"/>
+          <rect x="268" y="48" width="172" height="94" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="354" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">"waiting on approval"</text>
+          <text x="354" y="104" text-anchor="middle" font-size="11" fill="var(--text-2)">No command repeated;</text>
+          <text x="354" y="122" text-anchor="middle" font-size="11" fill="var(--text-2)">owner must scroll back</text>
+        </svg>
+      </div>
+      <p class="caption">Existing rules require launching the background monitor, but do not require repeating the owner's approve command in updates or re-arm log lines.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">2 markdown files · 0 code files</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Repo instructions</span><span class="cnt">1</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">AGENTS.md</code>
+              <span class="desc">Append one sentence inside the existing <code>**Approval monitor on wait:**</code> paragraph requiring the single-line <code>./zn approve &lt;id1&gt; [&lt;id2&gt; ...]</code> command in status updates, wait messages, and re-armed log lines.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Canonical skill rule</span><span class="cnt">1</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/skills/zz-rules/SKILL.md</code>
+              <span class="desc">Append one bullet (<code>Repeat the approve command in updates</code>) at the end of <code>## Approval monitor on wait</code>, preserving the fenced monitor command and every existing bullet verbatim.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">proposed state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="34" width="172" height="122" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="106" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">Guided wait updates</text>
+          <text x="106" y="88" text-anchor="middle" font-size="11" fill="var(--text)">Status update</text>
+          <text x="106" y="108" text-anchor="middle" font-size="11" fill="var(--text)">Wait message</text>
+          <text x="106" y="128" text-anchor="middle" font-size="11" fill="var(--text)">Monitor re-armed line</text>
+          <line x1="192" y1="95" x2="254" y2="95" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="252,89 264,95 252,101" fill="var(--ok-fg)"/>
+          <rect x="268" y="44" width="172" height="102" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="354" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">Exact single-line command</text>
+          <text x="354" y="99" text-anchor="middle" font-size="10.5" font-family="ui-monospace, monospace" fill="var(--text)">./zn approve &lt;id1&gt; [&lt;id2&gt;]</text>
+          <text x="354" y="122" text-anchor="middle" font-size="11" fill="var(--text-2)">Copy-paste ready immediately</text>
+        </svg>
+      </div>
+      <p class="caption">Appending inside the existing paragraph and section keeps ordering, fenced commands, and all existing promoted doc specs green with zero overrides.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Extend existing blocks instead of adding new sections</h3>
+        <div class="tag-row">Decision · Simplest option</div>
+        <ul class="pros">
+          <li>Zero overrides: preserves paragraph/section ordering and the canonical fenced <code>bash</code> command checked by <code>c0560</code>, <code>c0585</code>, <code>c0692</code>, and <code>f0598</code>.</li>
+          <li>Minimal 2-line diff right where agents already read approval-wait rules.</li>
+        </ul>
+        <ul class="cons">
+          <li>Must coexist with active <code>R0501</code>/<code>c0485</code> if it sweeps <code>./zn</code> to bare <code>zn</code> before or after this lands (trivial text sync).</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Exclude pre-existing broken <code>models-skills.spec.luau</code> from AC2</h3>
+        <div class="tag-row">Regression check scope</div>
+        <ul class="pros">
+          <li>Avoids blocking <code>c0823</code> on an unrelated failure already on <code>origin/main</code> (<code>c0820</code> edited line 241 while <code>luau_specs = "suspended"</code>).</li>
+          <li>Still runs every passing Go and Luau doc spec that checks <code>AGENTS.md</code> and <code>zz-rules/SKILL.md</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>That unrelated spec stays red until a separate chore updates it or <code>luau_specs</code> is unsuspended.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0823 · zn-contract f0c4e0ee5117 · self-contained explainer · run ./zn explain c0823</footer>
+
+</div>
+</body>
+</html>
