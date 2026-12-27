@@ -1,0 +1,19 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 20:52	c0811: close draft prs on done and close	748	0	build							tokens,wall,cpu,ai
+2026-12-27 21:02	static	0	0	test			386.117	51.896		386.117	tokens,ai
+2026-12-27 21:03	c0811: watch prclose.go in live-cli.watch.txt	1	0	build							tokens,wall,cpu,ai
+2026-12-27 21:11	static	0	0	test			254.908	16.932		254.908	tokens,ai
+2026-12-27 21:16	static	0	0	test			205.704	16.330		205.704	tokens,ai
+2026-12-27 21:22	static	0	0	test			382.822	16.424		382.822	tokens,ai
+2026-12-27 21:23	1 spec	0	0	test			10.608	5.877		10.608	tokens,ai
+2026-12-27 21:23	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 21:25	R0555: final verification log and trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 21:35	affected	0	0	test			338.839	18.262		338.839	tokens,ai
+2026-12-27 21:38	R0555: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 21:39	c0811: fail closed when active rafts cannot be read (F1)	56	6	code-review							tokens,wall,cpu,ai
+2026-12-27 21:39	R0555: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 22:05	static	0	0	test			1308.988	18.905		1308.988	tokens,ai
+2026-12-27 22:16	static	0	0	test			644.684	16.080		644.684	tokens,ai
+2026-12-27 22:22	static	0	0	test			292.142	15.215		292.142	tokens,ai
+2026-12-27 22:22	1 spec	0	0	test			7.916	5.635		7.916	tokens,ai
+2026-12-27 22:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

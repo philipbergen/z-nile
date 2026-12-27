@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
@@ -226,6 +227,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if inMain, merr := cli.InMainCheckout(ctx, e.RepoRoot, e.Environ); merr == nil && inMain {
 		_, _ = stateutil.PullMain(ctx, e)
 	}
+	deliveryutil.CloseClosedIssueDraftPRs(ctx, e, id, reason)
 	fmt.Fprintf(e.Stdout, "closed %s on origin/main (%s): %s\n", id, res.SHA, reason)
 	return nil
 }
