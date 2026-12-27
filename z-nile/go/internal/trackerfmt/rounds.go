@@ -85,6 +85,23 @@ var (
 	anyDigitMdRe     = regexp.MustCompile(`^[0-9]+\.md$`)
 	ideaKeyNLRe      = regexp.MustCompile(`\nidea:\s*([A-Za-z0-9-]+)`)
 	ideaKeyStartRe   = regexp.MustCompile(`^idea:\s*([A-Za-z0-9-]+)`)
+	typeKeyNLRe      = regexp.MustCompile(`\ntype:[ \t]*([A-Za-z0-9-]+)`)
+	typeKeyStartRe   = regexp.MustCompile(`^type:[ \t]*([A-Za-z0-9-]+)`)
+	nonEmptyTickRe   = regexp.MustCompile("`([^`]*\\S[^`]*)`")
+	defectReproRe    = regexp.MustCompile(`^(?:[-*][ \t]+)?(?:\*\*)?Reproduction(?:\*\*)?:(?:\*\*)?[ \t]*(.*)$`)
+	defectRootRe     = regexp.MustCompile(`^(?:[-*][ \t]+)?(?:\*\*)?Root cause(?:\*\*)?:(?:\*\*)?[ \t]*(.*)$`)
+	defectSiblingsRe = regexp.MustCompile(`^(?:[-*][ \t]+)?(?:\*\*)?Siblings(?:\*\*)?:(?:\*\*)?[ \t]*(.*)$`)
+
+	defectPlaceholders = map[string]bool{
+		"none":    true,
+		"n/a":     true,
+		"na":      true,
+		"tbd":     true,
+		"todo":    true,
+		"-":       true,
+		"?":       true,
+		"pending": true,
+	}
 
 	roundLevels = []string{"easy", "normal", "risky"}
 	roundKinds  = map[string][2]string{
@@ -651,6 +668,130 @@ func IdeaDesignRefusal(doc, review string, hasReview bool, id string) string {
 	pending := OpenPending(doc)
 	if len(pending) > 0 {
 		return fmt.Sprintf("open to the human (%s): record each under ## Open to the human with Ruled (user, YYYY-MM-DD):", strings.Join(pending, ", "))
+	}
+	if prob := DefectIdeaProblem(doc); prob != "" {
+		return prob
+	}
+	return ""
+}
+
+func frontTypeOf(doc string) string {
+	if !strings.HasPrefix(doc, "---\n") {
+		return ""
+	}
+	rest := doc[len("---\n"):]
+	end := strings.Index(rest, "\n---")
+	if end < 0 {
+		return ""
+	}
+	block := rest[:end]
+	if m := typeKeyNLRe.FindStringSubmatch(block); m != nil {
+		return m[1]
+	}
+	if m := typeKeyStartRe.FindStringSubmatch(block); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+func unfencedSectionLines(doc, heading string) []string {
+	var out []string
+	target := "## " + heading
+	inSection := false
+	inFence := false
+	inComment := false
+	for _, raw := range strings.Split(doc, "\n") {
+		trimmed := strings.TrimLeft(raw, " \t")
+		if inFence {
+			if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
+				inFence = false
+			}
+			continue
+		}
+		if !inComment && (strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~")) {
+			inFence = true
+			continue
+		}
+		line, nextComment := stripHTMLCommentsLine(raw, inComment)
+		inComment = nextComment
+		lineTrim := strings.TrimLeft(line, " \t")
+		if !inComment && (strings.HasPrefix(lineTrim, "```") || strings.HasPrefix(lineTrim, "~~~")) {
+			inFence = true
+			continue
+		}
+		if strings.HasPrefix(line, "## ") {
+			h := strings.TrimSpace(line)
+			if h == target {
+				inSection = true
+				continue
+			}
+			if inSection {
+				break
+			}
+		}
+		if inSection {
+			out = append(out, strings.TrimSpace(line))
+		}
+	}
+	return out
+}
+
+func isDefectPlaceholder(val string) bool {
+	v := strings.TrimSpace(val)
+	if v == "" {
+		return true
+	}
+	low := strings.ToLower(strings.TrimSpace(strings.TrimSuffix(v, ".")))
+	if defectPlaceholders[low] {
+		return true
+	}
+	return strings.HasPrefix(v, "<") && strings.HasSuffix(v, ">")
+}
+
+// DefectIdeaProblem checks that a type: defect document has concrete Reproduction: and Root cause: lines in ## Problem.
+func DefectIdeaProblem(doc string) string {
+	if frontTypeOf(doc) != "defect" {
+		return ""
+	}
+	var repro, root string
+	hasRepro, hasRoot := false, false
+	for _, line := range unfencedSectionLines(doc, "Problem") {
+		if m := defectReproRe.FindStringSubmatch(line); m != nil && !hasRepro {
+			repro = strings.TrimSpace(m[1])
+			hasRepro = true
+		} else if m := defectRootRe.FindStringSubmatch(line); m != nil && !hasRoot {
+			root = strings.TrimSpace(m[1])
+			hasRoot = true
+		}
+	}
+	var probs []string
+	if !hasRepro || isDefectPlaceholder(repro) || !nonEmptyTickRe.MatchString(repro) {
+		probs = append(probs, "Reproduction: must name a failing test path or command in backticks (`...`)")
+	}
+	if !hasRoot || isDefectPlaceholder(root) || len(strings.Fields(root)) < 2 {
+		probs = append(probs, "Root cause: must state the root cause in at least two words (naming the introducing change when known)")
+	}
+	if len(probs) == 0 {
+		return ""
+	}
+	return "defect ## Problem incomplete (" + strings.Join(probs, "; ") + ")"
+}
+
+// DefectSiblingsProblem checks that a type: defect document has a concrete Siblings: line in ## Design.
+func DefectSiblingsProblem(doc string) string {
+	if frontTypeOf(doc) != "defect" {
+		return ""
+	}
+	var sib string
+	hasSib := false
+	for _, line := range unfencedSectionLines(doc, "Design") {
+		if m := defectSiblingsRe.FindStringSubmatch(line); m != nil && !hasSib {
+			sib = strings.TrimSpace(m[1])
+			hasSib = true
+		}
+	}
+	if !hasSib || isDefectPlaceholder(sib) || (!nonEmptyTickRe.MatchString(sib) && len(strings.Fields(sib)) < 2) {
+		return "defect ## Design needs a concrete Siblings: line (name what callers/places were checked, fixed here, or captured as their own issues)"
 	}
 	return ""
 }

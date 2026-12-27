@@ -1,0 +1,10 @@
+z-nile/go/internal/cmd/checkdesign/checkdesign.go
+z-nile/go/internal/cmd/deliveryutil/defect_harvest_test.go
+z-nile/go/internal/cmd/deliveryutil/harvest.go
+z-nile/go/internal/cmd/deliveryutil/readycheck.go
+z-nile/go/internal/cmd/idea/cmd.go
+z-nile/go/internal/cmd/idea/defect_test.go
+z-nile/go/internal/cmd/idea/idea.go
+z-nile/go/internal/cmd/land/scope.go
+z-nile/go/internal/trackerfmt/defect_test.go
+z-nile/go/internal/trackerfmt/rounds.go

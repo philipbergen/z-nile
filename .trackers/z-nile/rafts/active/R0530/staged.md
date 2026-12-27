@@ -1,0 +1,5 @@
+raft: R0530
+main: 76f7042b871f133d3472eacac89cb31b34d14f27
+tree: 50f32cd61bec3dccac28042eadbcb8bcfc8b3780fc44b7555974b490990cb0ac
+gate: affected
+when: 2026-12-27T02:36:30Z

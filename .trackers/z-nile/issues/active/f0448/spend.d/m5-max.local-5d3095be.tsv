@@ -1,0 +1,17 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 02:12	f0448: defect idea, siblings, and 3-stage rework escape checks	621	17	build							tokens,wall,cpu,ai
+2026-12-27 02:17	static	0	0	test			205.145	35.524		205.145	tokens,ai
+2026-12-27 02:22	static	0	0	test			321.187	11.391		321.187	tokens,ai
+2026-12-27 02:25	static	0	0	test			110.792	11.797		110.792	tokens,ai
+2026-12-27 02:25	1 spec	0	0	test			4.135	3.283		4.135	tokens,ai
+2026-12-27 02:25	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 02:30	affected	0	0	test			281.953	19.066		281.953	tokens,ai
+2026-12-27 02:34	affected	0	0	test			139.272	21.676		139.272	tokens,ai
+2026-12-27 02:35	R0530: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 02:36	affected	0	0	test			5.118	6.004		5.118	tokens,ai
+2026-12-27 06:48	affected	0	0	test			142.728	33.761		142.728	tokens,ai
+2026-12-27 06:54	static	0	0	test			7.836	46.207		7.836	tokens,ai
+2026-12-27 06:57	static	0	0	test			111.985	13.334		111.985	tokens,ai
+2026-12-27 06:57	1 spec	0	0	test			3.493	2.610		3.493	tokens,ai
+2026-12-27 06:21	2 runs	0	0	other			13395.053	1906.824			tokens,ai
+2026-12-27 06:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

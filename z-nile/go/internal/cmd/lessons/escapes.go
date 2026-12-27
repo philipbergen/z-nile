@@ -415,14 +415,36 @@ func parseEscapeLine(item, line string) (Entry, string, bool) {
 	return entry, "", true
 }
 
+func isDefectID(id string) bool {
+	return store.IsIssueID(id) && id[0] == 'd'
+}
+
+func defectReworkStage(e Entry) Stage {
+	if !isDefectID(e.Item) || e.EscapeKind != "rework" || e.EscapeN != 1 {
+		return ""
+	}
+	return StageOfStep(e.Erred)
+}
+
+func formatEscapeSource(e Entry) string {
+	if st := defectReworkStage(e); st != "" {
+		return fmt.Sprintf("%s escape rework 1 (%s)", e.Item, st)
+	}
+	return fmt.Sprintf("%s escape %s %d", e.Item, e.EscapeKind, e.EscapeN)
+}
+
 // UncoveredEscapes returns unharvested redesign, stop, and rework escapes across items.
 func UncoveredEscapes(items []Item) []string {
 	out := make([]string, 0)
 	for _, item := range sortedItems(items) {
 		covered := make(map[string]bool)
+		coveredStages := make(map[Stage]bool)
 		for _, e := range entriesOf(item) {
 			if e.EscapeKind != "" {
 				covered[fmt.Sprintf("%s %d", e.EscapeKind, e.EscapeN)] = true
+				if st := defectReworkStage(e); st != "" {
+					coveredStages[st] = true
+				}
 			}
 		}
 		for _, n := range item.ChangedApprovals {
@@ -437,8 +459,16 @@ func UncoveredEscapes(items []Item) []string {
 				out = append(out, fmt.Sprintf("%s escape %s", item.ID, key))
 			}
 		}
-		if item.Reworks != "" && !covered["rework 1"] {
-			out = append(out, fmt.Sprintf("%s escape rework 1", item.ID))
+		if item.Reworks != "" {
+			if isDefectID(item.ID) {
+				for _, st := range Stages {
+					if !coveredStages[st] {
+						out = append(out, fmt.Sprintf("%s escape rework 1 (%s)", item.ID, st))
+					}
+				}
+			} else if !covered["rework 1"] {
+				out = append(out, fmt.Sprintf("%s escape rework 1", item.ID))
+			}
 		}
 	}
 	return out
@@ -472,6 +502,8 @@ func checkEscapeEntry(item Item, e Entry, tree Tree, retired func(who, itemID, l
 	case "rework":
 		if e.EscapeN != 1 || item.Reworks == "" {
 			add(fmt.Sprintf("%s: invalid rework %d (only rework 1 is valid when reworks: is set)", who, e.EscapeN))
+		} else if isDefectID(item.ID) && e.Erred == "none" {
+			add(fmt.Sprintf("%s: a defect's rework escape must name a skill for idea, design, or implementation, not none", who))
 		}
 	}
 
@@ -611,7 +643,30 @@ func Escapes(item Item) []Escape {
 
 	if item.Reworks != "" {
 		esc := Escape{Item: item.ID, Kind: "rework", Ref: "rework 1", Found: "merged"}
-		if e, ok := escapeEntries["rework 1"]; ok {
+		if isDefectID(item.ID) {
+			byStage := make(map[Stage]Entry)
+			for _, e := range entries {
+				if st := defectReworkStage(e); st != "" {
+					byStage[st] = e
+				}
+			}
+			allCovered := true
+			for _, st := range Stages {
+				if _, ok := byStage[st]; !ok {
+					allCovered = false
+					break
+				}
+			}
+			if allCovered {
+				esc.Made = StageImpl
+				for _, st := range Stages {
+					if len(byStage[st].Lessons) > 0 {
+						esc.Made = st
+						break
+					}
+				}
+			}
+		} else if e, ok := escapeEntries["rework 1"]; ok {
 			esc.Made = earlierStage(StageOfStep(e.Erred), StageOfStep(e.Upstream))
 		}
 		out = append(out, esc)

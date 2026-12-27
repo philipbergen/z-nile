@@ -78,7 +78,16 @@ func harvestProblemForDirs(ids []string, dirs map[string]string) string {
 	first := all[0]
 	hint := fmt.Sprintf("- %s (erred <skill>): ...", first)
 	if _, rest, ok := strings.Cut(first, " "); ok {
-		hint = fmt.Sprintf("- %s (erred <skill>): ...", rest)
+		switch rest {
+		case "escape rework 1 (idea)":
+			hint = "- escape rework 1 (erred z-idea): ..."
+		case "escape rework 1 (design)":
+			hint = "- escape rework 1 (erred z-design): ..."
+		case "escape rework 1 (implementation)":
+			hint = "- escape rework 1 (erred zz-execute): ..."
+		default:
+			hint = fmt.Sprintf("- %s (erred <skill>): ...", rest)
+		}
 	}
 	extra := ""
 	if len(all) > 1 {
@@ -166,4 +175,42 @@ func StopHarvestProblem(id, doc, harvest string, hasHarvest bool) string {
 		label = rest
 	}
 	return fmt.Sprintf(`%s was stopped after it started (%s) and its harvest.md has no entry for it: add "- escape %s (erred <skill>): ..." in a harvest-%s PR, then ready it again`, id, label, label, id)
+}
+
+// DefectReworkHarvestProblem checks that a defect with reworks: has all three rework 1 stage entries in harvest.md.
+func DefectReworkHarvestProblem(id, doc, harvest string, hasHarvest bool) string {
+	fm := cli.LenientFront(doc)
+	reworks := strings.TrimSpace(fm["reworks"])
+	if fm["type"] != "defect" || reworks == "" {
+		return ""
+	}
+	if hasHarvest {
+		if _, probs := lessons.ParseHarvest(id, harvest); len(probs) > 0 {
+			return probs[0]
+		}
+	}
+	uncov := lessons.UncoveredEscapes([]lessons.Item{{
+		ID:         id,
+		Reworks:    reworks,
+		Harvest:    harvest,
+		HasHarvest: hasHarvest,
+	}})
+	if len(uncov) == 0 {
+		return ""
+	}
+	first := uncov[0]
+	label := first
+	if _, rest, ok := strings.Cut(first, " escape "); ok {
+		label = rest
+	}
+	example := "erred <skill>"
+	switch label {
+	case "rework 1 (idea)":
+		example = "erred z-idea"
+	case "rework 1 (design)":
+		example = "erred z-design"
+	case "rework 1 (implementation)":
+		example = "erred zz-execute"
+	}
+	return fmt.Sprintf(`%s is a defect with reworks: %s and its harvest.md is missing %s: add "- escape rework 1 (%s): ..." to %s/harvest.md`, id, reworks, label, example, id)
 }
