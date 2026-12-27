@@ -12,6 +12,8 @@ return t.spec("f0223 outcome", function(it)
 		t.expect(Outcome.OFFER_TICKS).toBe(600)
 		t.expect(Outcome.RECEIPT_WAIT_TICKS).toBe(1800)
 		t.expect(Outcome.REVIVE_LIVES).toBe(3)
+		t.expect(Outcome.RETURN_PRIORITY).toBe(2400)
+		t.expect(Outcome.OFFER_PRIORITY).toBe(2600)
 		t.expect(Outcome.OFFER.price).toBe("1 R$")
 	end)
 

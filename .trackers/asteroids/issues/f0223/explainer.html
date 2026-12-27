@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="da0fa629efb4a7e191d6d81c628bf508e4f0f2f820e00cf2775a3f384f1c5003">
+<meta name="zn-contract" content="bba6af9eab3d5218344878c64218a10223f30bd84c459dff93dd9ad868ae1bdb">
 <title>f0223: Asteroids scores and revives</title>
 <style>
   :root { --bg:#f8f7f4; --surface:#fff; --surface-2:#f2efe8; --line:#e2ddd0; --text:#2c2723; --text-2:#655c51; --accent-line:#d4a550; --radius:12px; }
@@ -20,18 +20,18 @@
 <body>
 <main class="page">
   <header class="hero"><div>f0223 &middot; feature &middot; asteroids &middot; risk: normal</div><h1>Asteroids scores and revives</h1><p>Classic outcome rules, highscore submission, revive offers, and portal return flow for Asteroids.</p></header>
-  <section id="idea"><h2>What problem this solves</h2><p>Wires Asteroids game-over outcomes into shared <code>arcade</code> boards, paid revives, and return-to-portal screens via <code>Logic/Classic</code>, <code>Logic/Outcome</code>, server <code>Submits</code>/<code>Revives</code>/<code>Returns</code>, and client <code>OfferView</code>/<code>ReturnView</code>.</p></section>
+  <section id="idea"><h2>What problem this solves</h2><p>Wires Asteroids game-over outcomes into the shared game place (<code>f0550</code>, Option 1 shared place) using shared <code>arcade</code> boards, additive <code>Receipts.start</code> (<code>c0569</code>), paid revives, and return-to-portal screens via <code>ReplicatedStorage.Asteroids.Logic.Outcome</code>, <code>ReplicatedStorage.Asteroids.Remotes</code>, server <code>ServerStorage.Games.asteroids.{Submits,Revives,Returns}</code>, and client <code>ReplicatedStorage.Games.asteroids.{OfferView,ReturnView}</code>.</p></section>
   <section id="before"><h2>Before</h2><svg viewBox="0 0 420 120" role="img" aria-label="Before: run ends without scores or revive offer"><rect x="30" y="34" width="160" height="52" rx="8" fill="#fff" stroke="#c9bfa7"/><text x="110" y="64" text-anchor="middle" font-size="12" fill="#2c2723">Asteroids run ends</text><rect x="230" y="34" width="160" height="52" rx="8" fill="#fff6dc" stroke="#d4a550"/><text x="310" y="64" text-anchor="middle" font-size="12" fill="#7a5a18">No board / revive / return</text></svg></section>
   <section id="changes"><h2>Touched modules</h2><ul>
     <li><code class="path">asteroids/src/shared/Logic/Classic</code></li><li><code class="path">asteroids/src/shared/Logic/Outcome</code></li>
     <li><code class="path">asteroids/src/server/Submits.luau</code></li><li><code class="path">asteroids/src/server/Revives.luau</code></li><li><code class="path">asteroids/src/server/Returns.luau</code></li>
     <li><code class="path">asteroids/src/client/OfferView.luau</code></li><li><code class="path">asteroids/src/client/ReturnView.luau</code></li>
-    <li><code class="path">asteroids/src/server/Main.server.luau</code></li><li><code class="path">asteroids/src/client/Main.client.luau</code></li>
+    <li><code class="path">asteroids/src/server/init.luau</code></li><li><code class="path">asteroids/src/client/init.luau</code></li>
     <li><code class="path">asteroids/tests/unit/Classic</code></li><li><code class="path">asteroids/tests/unit/Outcome</code></li>
   </ul></section>
-  <section id="after"><h2>After</h2><svg viewBox="0 0 420 120" role="img" aria-label="After: outcomes wired to arcade boards and revives"><rect x="18" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="77" y="64" text-anchor="middle" font-size="11" fill="#146c34">Classic + Outcome</text><rect x="150" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="209" y="64" text-anchor="middle" font-size="11" fill="#146c34">Submits + Revives</text><rect x="282" y="34" width="120" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="342" y="64" text-anchor="middle" font-size="11" fill="#146c34">Offer + ReturnView</text></svg></section>
-  <section id="choices"><h2>Key decisions</h2><div class="choice"><p>Reuses shared <code>arcade</code> boards, revives, and return flow on top of <code>f0222</code> with zero changes to the core simulation.</p><ul class="pros"><li>Consistent scoring and revive UX across all arcade games.</li></ul><ul class="cons"><li>Depends on <code>f0222</code> landing below it in the Asteroids raft.</li></ul></div></section>
-  <footer>Contract refresh for <code>f0223</code> &middot; Asteroids scores and revives.</footer>
+  <section id="after"><h2>After</h2><svg viewBox="0 0 420 120" role="img" aria-label="After: outcomes wired to arcade boards and revives in the shared game place"><rect x="18" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="77" y="64" text-anchor="middle" font-size="11" fill="#146c34">Asteroids.Logic</text><rect x="150" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="209" y="64" text-anchor="middle" font-size="11" fill="#146c34">Games.asteroids</text><rect x="282" y="34" width="120" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="342" y="64" text-anchor="middle" font-size="11" fill="#146c34">Asteroids.Remotes</text></svg></section>
+  <section id="choices"><h2>Key decisions</h2><div class="choice"><p><strong>W1 rework (2026-12-27):</strong> Option 1 shared place — align with <code>f0550</code> and <code>f0222</code> (<code>ReplicatedStorage.Asteroids.Remotes</code>, <code>Games.asteroids</code>, <code>src/{server,client}/init.luau</code>, admission gating via <code>admitted</code>/<code>onAdmit</code>, additive <code>Receipts.start</code> from <code>c0569</code>, and input priorities <code>2400 &lt; 2600 &lt; 3000</code>).</p><ul class="pros"><li>Consistent namespacing, zero load-time side effects, and zero collisions with other games in <code>portal/games.project.json</code>.</li></ul><ul class="cons"><li>Depends on <code>f0222</code> landing below it in the Asteroids queue.</li></ul></div></section>
+  <footer>Option 1 shared-place rework (W1) for <code>f0223</code> &middot; Asteroids scores and revives.</footer>
 </main>
 </body>
 </html>

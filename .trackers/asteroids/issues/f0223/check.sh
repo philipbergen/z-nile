@@ -8,11 +8,11 @@ A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0223"
 
 check "AC1: Classic.revive restores lives and preserves score, wave, and field" lune run tests/run -- "$A/classic.spec.luau"
-check "AC2: Outcome offer state machine, text, keys, and Hiscores integration" lune run tests/run -- "$A/outcome.spec.luau"
-check "AC3: Submits writes Asteroids runs to Boards and notifies ranks" lune run tests/run -- "$A/submits.spec.luau"
-check "AC4: Revives handles Wallet, Receipts, close-before-receipt, and refunds" lune run tests/run -- "$A/revives.spec.luau"
-check "AC5: Returns teleports to PortalPlaceId through Travel" lune run tests/run -- "$A/returns.spec.luau"
-check "AC6: OfferView and ReturnView render controls, price, revives, and TestPurchase gating" lune run tests/run -- "$A/client.spec.luau"
+check "AC2: Outcome offer state machine, priorities, text, keys, and Hiscores integration" lune run tests/run -- "$A/outcome.spec.luau"
+check "AC3: Submits writes Asteroids runs to Boards via Asteroids.Remotes and notifies ranks" lune run tests/run -- "$A/submits.spec.luau"
+check "AC4: Revives handles Wallet, additive Receipts, admission gating, close-before-receipt, and refunds" lune run tests/run -- "$A/revives.spec.luau"
+check "AC5: Returns teleports to PortalPlaceId through Travel with admission gating" lune run tests/run -- "$A/returns.spec.luau"
+check "AC6: OfferView and ReturnView use Asteroids.Remotes, priorities 2600/2400, and TestPurchase gating" lune run tests/run -- "$A/client.spec.luau"
 check "AC7: architecture and library place checks pass" lune run tests/run -- tests/meta/architecture.spec.luau tests/place/library.spec.luau
 
 finish

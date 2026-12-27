@@ -61,11 +61,29 @@ local function loadReturns(attrs: { [string]: any }, teleportOk: boolean?)
 		FindFirstChild = function(_: any, name: string): any
 			return remotesChildren[name]
 		end,
+		WaitForChild = function(_: any, name: string): any
+			return remotesChildren[name]
+		end,
+	}
+
+	local asteroidsFolder = {
+		Name = "Asteroids",
+		FindFirstChild = function(_: any, name: string): any
+			return if name == "Remotes" then remotes else nil
+		end,
+		WaitForChild = function(_: any, name: string): any
+			assert(name == "Remotes", `expected Remotes under Asteroids, got {name}`)
+			return remotes
+		end,
 	}
 
 	local ReplicatedStorage = {
 		FindFirstChild = function(_: any, name: string): any
-			return if name == "Remotes" then remotes else nil
+			return if name == "Asteroids" then asteroidsFolder else nil
+		end,
+		WaitForChild = function(_: any, name: string): any
+			assert(name == "Asteroids", `expected Asteroids folder, got {name}`)
+			return asteroidsFolder
 		end,
 	}
 
@@ -176,7 +194,7 @@ local function loadReturns(attrs: { [string]: any }, teleportOk: boolean?)
 		end,
 	}
 
-	local src = sourceAt({ "ServerScriptService", "Server", "Returns" })
+	local src = sourceAt({ "ServerStorage", "Games", "asteroids", "Returns" })
 	local chunk = luau.load(src, { debugName = "Returns", environment = env :: any })
 	local Returns = chunk()
 	return {
@@ -260,5 +278,37 @@ return t.spec("f0223 returns", function(it)
 		h.advance(5)
 		h.heartbeat.fire()
 		t.expect(h.statusFires[#h.statusFires].phase).toBe("cooling")
+	end)
+
+	it("gates ToPortal, TeleportInitFailed, Heartbeat, and initial push on admitted/onAdmit (R5)", function()
+		local h = loadReturns({ PortalPlaceId = 555 })
+		local guest = { UserId = 10, Parent = {} }
+		local outsider = { UserId = 11, Parent = {} }
+		local admitFn: ((any) -> ())? = nil
+		h.Returns.start(function()
+			return true
+		end, function(p: any): boolean
+			return p == guest
+		end, function(fn: (any) -> ())
+			admitFn = fn
+		end)
+		-- PlayerAdded does not push when onAdmit is supplied
+		h.added.fire(outsider)
+		t.expect(#h.statusFires).toBe(0)
+		h.toPortal.fire(outsider)
+		h.initFailed.fire(outsider)
+		h.heartbeat.fire()
+		t.expect(#h.teleports).toBe(0)
+		t.expect(#h.statusFires).toBe(0)
+		-- onAdmit pushes initial status for admitted player
+		assert(admitFn ~= nil, "onAdmit callback registered")
+		local callAdmit = admitFn :: (any) -> ()
+		callAdmit(guest)
+		t.expect(#h.statusFires).toBe(1)
+		t.expect(h.statusFires[1].player).toBe(guest)
+		t.expect(h.statusFires[1].phase).toBe("idle")
+		t.expect(h.statusFires[1].configured).toBe(true)
+		h.toPortal.fire(guest)
+		t.expect(#h.teleports).toBe(1)
 	end)
 end)

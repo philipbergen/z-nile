@@ -115,10 +115,17 @@ local function makeClientHarness()
 		end,
 	}
 
+	local asteroidsFolder = {
+		WaitForChild = function(_: any, name: string): any
+			assert(name == "Remotes", `expected WaitForChild Remotes under Asteroids, got {name}`)
+			return remotesFolder
+		end,
+	}
+
 	local ReplicatedStorage = {
 		WaitForChild = function(_: any, name: string): any
-			assert(name == "Remotes", `unexpected WaitForChild {name}`)
-			return remotesFolder
+			assert(name == "Asteroids", `unexpected WaitForChild {name}`)
+			return asteroidsFolder
 		end,
 	}
 
@@ -167,8 +174,10 @@ local function makeClientHarness()
 		end,
 	}
 	local fakeEnum = enumProxy()
+	local spawnCount = 0
 	local fakeTask = {
 		spawn = function(fn: () -> ())
+			spawnCount += 1
 			fn()
 		end,
 	}
@@ -198,7 +207,7 @@ local function makeClientHarness()
 			require = function(spec: string): any
 				if spec == "@game/ReplicatedStorage/Arcade/TestPurchase" then
 					return fakeTestPurchase
-				elseif spec == "@game/ReplicatedStorage/Shared/Logic/Outcome" then
+				elseif spec == "@game/ReplicatedStorage/Asteroids/Logic/Outcome" then
 					return Outcome
 				end
 				error(`unexpected require {spec}`, 2)
@@ -221,15 +230,19 @@ local function makeClientHarness()
 		testStarts = function()
 			return testStarts
 		end,
+		spawnCount = function()
+			return spawnCount
+		end,
 	}
 end
 
 return t.spec("f0223 client views", function(it)
 	it("OfferView draws controls, updates price, boots TestPurchase, and gates input", function()
 		local h = makeClientHarness()
-		local OfferView = h.loadModule({ "StarterPlayer", "StarterPlayerScripts", "Client", "OfferView" })
+		local OfferView = h.loadModule({ "ReplicatedStorage", "Games", "asteroids", "OfferView" })
 		OfferView.start()
 		t.expect(h.testStarts()).toBe(1)
+		t.expect(h.spawnCount() >= 1).toBe(true)
 
 		local gui = h.guis.Offer
 		assert(gui ~= nil, "Offer gui created")
@@ -249,10 +262,10 @@ return t.spec("f0223 client views", function(it)
 		h.remoteSignals.PayStatus.fire("live", { revives = 2 })
 		t.expect(price.Text).toBe("YOU HOLD A REVIVE")
 
-		-- CAS binding strictly below 3000
+		-- CAS binding strictly above CockpitInput (2000) and below TestPurchase (3000)
 		local bind = h.actions.AsteroidsOffer
 		assert(bind ~= nil, "AsteroidsOffer bound")
-		t.expect((bind.priority :: number) < 3000).toBe(true)
+		t.expect(bind.priority).toBe(2600)
 
 		local s = Outcome.new(600)
 		Outcome.onRunOver(s, 100, 1, 0)
@@ -283,15 +296,16 @@ return t.spec("f0223 client views", function(it)
 
 	it("ReturnView draws game over, revives, rank, portal prompt, and gates input", function()
 		local h = makeClientHarness()
-		local ReturnView = h.loadModule({ "StarterPlayer", "StarterPlayerScripts", "Client", "ReturnView" })
+		local ReturnView = h.loadModule({ "ReplicatedStorage", "Games", "asteroids", "ReturnView" })
 		ReturnView.start()
+		t.expect(h.spawnCount() >= 1).toBe(true)
 
 		local gui = h.guis.EndOverlay
 		assert(gui ~= nil, "EndOverlay gui created")
 		t.expect(gui.DisplayOrder).toBe(10)
 		local bind = h.actions.AsteroidsReturn
 		assert(bind ~= nil, "AsteroidsReturn bound")
-		t.expect((bind.priority :: number) < 3000).toBe(true)
+		t.expect(bind.priority).toBe(2400)
 
 		h.remoteSignals.PortalStatus.fire("idle", true)
 		h.remoteSignals.Rank.fire(1, 4, nil)

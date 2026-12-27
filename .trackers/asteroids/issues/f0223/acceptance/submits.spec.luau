@@ -45,11 +45,29 @@ local function loadSubmits()
 		FindFirstChild = function(_: any, name: string): any
 			return remotesChildren[name]
 		end,
+		WaitForChild = function(_: any, name: string): any
+			return remotesChildren[name]
+		end,
+	}
+
+	local asteroidsFolder = {
+		Name = "Asteroids",
+		FindFirstChild = function(_: any, name: string): any
+			return if name == "Remotes" then remotes else nil
+		end,
+		WaitForChild = function(_: any, name: string): any
+			assert(name == "Remotes", `expected Remotes under Asteroids, got {name}`)
+			return remotes
+		end,
 	}
 
 	local ReplicatedStorage = {
 		FindFirstChild = function(_: any, name: string): any
-			return if name == "Remotes" then remotes else nil
+			return if name == "Asteroids" then asteroidsFolder else nil
+		end,
+		WaitForChild = function(_: any, name: string): any
+			assert(name == "Asteroids", `expected Asteroids folder, got {name}`)
+			return asteroidsFolder
 		end,
 	}
 
@@ -154,9 +172,11 @@ local function loadSubmits()
 		end,
 	}
 
-	local src = sourceAt({ "ServerScriptService", "Server", "Submits" })
+	local src = sourceAt({ "ServerStorage", "Games", "asteroids", "Submits" })
 	local chunk = luau.load(src, { debugName = "Submits", environment = env :: any })
 	local Submits = chunk()
+	assert(openedPrefix == nil, "Submits must not call Boards.open at load time")
+	assert(bindCloseFn == nil, "Submits must not call BindToClose at load time")
 	return {
 		Submits = Submits,
 		openedPrefix = function(): string?

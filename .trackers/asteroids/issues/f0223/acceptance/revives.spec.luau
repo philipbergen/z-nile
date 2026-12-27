@@ -66,11 +66,29 @@ local function loadRevives(modeName: string)
 		FindFirstChild = function(_: any, name: string): any
 			return remotesChildren[name]
 		end,
+		WaitForChild = function(_: any, name: string): any
+			return remotesChildren[name]
+		end,
+	}
+
+	local asteroidsFolder = {
+		Name = "Asteroids",
+		FindFirstChild = function(_: any, name: string): any
+			return if name == "Remotes" then remotes else nil
+		end,
+		WaitForChild = function(_: any, name: string): any
+			assert(name == "Remotes", `expected Remotes under Asteroids, got {name}`)
+			return remotes
+		end,
 	}
 
 	local ReplicatedStorage = {
 		FindFirstChild = function(_: any, name: string): any
-			return if name == "Remotes" then remotes else nil
+			return if name == "Asteroids" then asteroidsFolder else nil
+		end,
+		WaitForChild = function(_: any, name: string): any
+			assert(name == "Asteroids", `expected Asteroids folder, got {name}`)
+			return asteroidsFolder
 		end,
 	}
 
@@ -159,16 +177,17 @@ local function loadRevives(modeName: string)
 				return fakeReceipts
 			elseif spec == "@game/ServerStorage/Arcade/Wallet" then
 				return fakeWallet
-			elseif spec == "@game/ReplicatedStorage/Shared/Logic/Outcome" then
+			elseif spec == "@game/ReplicatedStorage/Asteroids/Logic/Outcome" then
 				return Outcome
 			end
 			error(`unexpected require {spec}`, 2)
 		end,
 	}
 
-	local src = sourceAt({ "ServerScriptService", "Server", "Revives" })
+	local src = sourceAt({ "ServerStorage", "Games", "asteroids", "Revives" })
 	local chunk = luau.load(src, { debugName = "Revives", environment = env :: any })
 	local Revives = chunk()
+	assert(handlers == nil, "Revives must not call Receipts.start at load time")
 	return {
 		Revives = Revives,
 		reviveSig = reviveSig,
@@ -412,5 +431,42 @@ return t.spec("f0223 revives", function(it)
 		t.expect(h.reads()).toBe(1)
 		t.expect(#h.statusFires).toBe(1)
 		ctrl.leaving(p)
+	end)
+
+	it("gates Revive remote, Receipts callbacks, and tells on admitted (V7)", function()
+		local h = loadRevives("live")
+		local o = Outcome.new(600)
+		local outsider = { UserId = 99, Parent = {} }
+		local applied = 0
+		Outcome.onRunOver(o, 400, 2, 0)
+		local ctrl = h.Revives.start({
+			outcome = function()
+				return o
+			end,
+			applyRevive = function()
+				applied += 1
+				return true
+			end,
+			admitted = function()
+				return false
+			end,
+		})
+		h.setUseFn(function()
+			return true
+		end)
+		h.reviveSig.fire(outsider, "ask")
+		h.reviveSig.fire(outsider, "decline")
+		h.handlers().closed(outsider, "asteroids", "revive", true)
+		h.handlers().granted(outsider, "asteroids", "revive")
+		ctrl.tell(outsider)
+		ctrl.tellMode(outsider)
+		t.expect(applied).toBe(0)
+		t.expect(h.useCalls()).toBe(0)
+		t.expect(h.reads()).toBe(0)
+		t.expect(h.asks()).toBe(0)
+		t.expect(#h.statusFires).toBe(0)
+		t.expect(o.phase).toBe("offer")
+		t.expect(o.waiting).toBe(0)
+		t.expect(o.held).toBe(false)
 	end)
 end)
