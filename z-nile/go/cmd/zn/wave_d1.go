@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/rebalance"
 	cmdroots "znile/internal/cmd/roots"
 	"znile/internal/cmd/specs"
+	cmdtributarydesc "znile/internal/cmd/tributarydesc"
 	cmdvacuousexempt "znile/internal/cmd/vacuousexempt"
 	cmdwatchcheck "znile/internal/cmd/watchcheck"
 	"znile/internal/cmd/watchcmd"
@@ -48,6 +49,7 @@ var waveD1 = map[string]waveCommand{
 	"dream": {run: func(ctx context.Context, env guardutil.Env, args []string) int {
 		return cmddream.Run(ctx, env, args, nativeGoCommands)
 	}, readOnly: true},
+	"tributary-describe":    {run: cmdtributarydesc.Run, readOnly: true},
 	"eval":                  {run: cmdeval.Run, beat: true},
 	"idea":                  {run: idea.Run, beat: true},
 	"pdi":                   {run: cmdpdi.Run, beat: true},

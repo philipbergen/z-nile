@@ -1,0 +1,29 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 20:08	f0750: tributary didactic descriptions	2015	8	build							tokens,wall,cpu,ai
+2026-12-26 20:14	static	0	0	test			312.819	11.501		312.819	tokens,ai
+2026-12-26 20:21	static	0	0	test			138.204	15.622		138.204	tokens,ai
+2026-12-26 20:22	f0750: sort live-cli.watch.txt	2	2	build							tokens,wall,cpu,ai
+2026-12-26 20:27	static	0	0	test			89.935	10.535		89.935	tokens,ai
+2026-12-26 20:27	1 spec	0	0	test			10.169	5.320		10.169	tokens,ai
+2026-12-26 20:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 20:31	R0514: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 20:36	affected	0	0	test			141.500	28.587		141.500	tokens,ai
+2026-12-26 20:38	R0514: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-26 20:38	R0514: address final-review-001 F1-F4	64	13	code-review							tokens,wall,cpu,ai
+2026-12-26 20:38	R0514: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 20:46	static	0	0	test			159.047	11.019		159.047	tokens,ai
+2026-12-26 20:50	static	0	0	test			149.826	14.483		149.826	tokens,ai
+2026-12-26 20:50	1 spec	0	0	test			3.457	2.589		3.457	tokens,ai
+2026-12-26 20:50	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-26 20:50	R0514: refresh trace-001 after review fixes	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 20:54	affected	0	0	test			133.451	18.705		133.451	tokens,ai
+2026-12-26 20:56	R0514: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-26 21:04	R0514: update trace-002 commit after restack	0	0	deliver							tokens,wall,cpu,ai
+2026-12-26 21:06	affected	0	0	test			89.520	12.919		89.520	tokens,ai
+2026-12-26 21:08	affected	0	0	test			98.997	11.733		98.997	tokens,ai
+2026-12-26 21:08	R0514: handoff (blocked on host hooks --check)	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 00:16	affected	0	0	test			385.248	32.904		385.248	tokens,ai
+2026-12-27 00:19	static	0	0	test			109.952	14.114		109.952	tokens,ai
+2026-12-27 00:22	static	0	0	test			131.513	14.320		131.513	tokens,ai
+2026-12-27 00:22	1 spec	0	0	test			7.490	4.956		7.490	tokens,ai
+2026-12-27 00:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

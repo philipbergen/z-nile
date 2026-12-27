@@ -15,11 +15,13 @@ import (
 	"znile/internal/cmd/model"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/cmd/tributarydesc"
 	"znile/internal/gitx"
 	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
+	td "znile/internal/tributarydesc"
 	"znile/internal/workprofile"
 )
 
@@ -50,10 +52,11 @@ type SpendPlanner interface {
 
 // Options are what a caller replaces of the world around the command; nil is the real one.
 type Options struct {
-	Spend      SpendPlanner
-	BrokerPush func(ctx context.Context, dir, token, sha string) (pushed bool, words string)
-	WatchKick  func(ctx context.Context, env guardutil.Env) error
-	GateRunner func(ctx context.Context, env guardutil.Env, gate string) (ok bool, exitCode int)
+	Spend              SpendPlanner
+	BrokerPush         func(ctx context.Context, dir, token, sha string) (pushed bool, words string)
+	WatchKick          func(ctx context.Context, env guardutil.Env) error
+	GateRunner         func(ctx context.Context, env guardutil.Env, gate string) (ok bool, exitCode int)
+	RefreshTributaries func(ctx context.Context, env guardutil.Env, targets []td.Target)
 }
 
 type spendPlanner struct{}
@@ -122,6 +125,9 @@ func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts 
 			Kick(ctx, env, KickOptions{}) // it says itself why no net started: the landing stands
 			return nil
 		}
+	}
+	if opts.RefreshTributaries == nil {
+		opts.RefreshTributaries = tributarydesc.TriggerAsync
 	}
 	_, flags := cli.ParseFlags(args, nil)
 	l := &lander{ctx: ctx, env: env, opts: opts}
@@ -547,6 +553,9 @@ func (l *lander) landed(sha, branch string, overridden bool) error {
 	}
 	if err := l.opts.WatchKick(l.ctx, l.env); err != nil {
 		l.warn("watch-net: not started (%s)", err)
+	}
+	if l.opts.RefreshTributaries != nil {
+		l.opts.RefreshTributaries(l.ctx, l.env, tributarydesc.TargetsForHomes(l.root, l.homes))
 	}
 	return nil
 }

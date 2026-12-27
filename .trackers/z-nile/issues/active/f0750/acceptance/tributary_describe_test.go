@@ -452,6 +452,19 @@ func waitForCalls(logPath string, want int, timeout time.Duration) bool {
 	return callCount(logPath) >= want
 }
 
+func waitForDetachQuiet(repo string, timeout time.Duration) {
+	cacheDir := filepath.Join(repo, ".cache", "tributary-descriptions")
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		locks, _ := filepath.Glob(filepath.Join(cacheDir, "*", "*.lock"))
+		works, _ := filepath.Glob(filepath.Join(cacheDir, "work", "run-*"))
+		if len(locks) == 0 && len(works) == 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 func TestF0750AC4_LandAndRebalanceTriggerNonBlockingRefresh(t *testing.T) {
 	t.Parallel()
 	zn := znBin(t)
@@ -537,6 +550,8 @@ func TestF0750AC4_LandAndRebalanceTriggerNonBlockingRefresh(t *testing.T) {
 	if !waitForCalls(rebLog, 1, 15*time.Second) {
 		t.Fatalf("expected async refresh after rebalance-tributaries --apply")
 	}
+	// Let detached refresh processes finish removing transient lock/work dirs before t.TempDir() cleanup.
+	waitForDetachQuiet(repo, 15*time.Second)
 }
 
 func TestF0750AC5_DoneTriggersNonBlockingRefresh(t *testing.T) {
@@ -590,6 +605,7 @@ func TestF0750AC5_DoneTriggersNonBlockingRefresh(t *testing.T) {
 	if !waitForCalls(logPath, 1, 15*time.Second) {
 		t.Fatalf("expected async refresh after zn done to invoke fake claude (stderr=%q)", doneErr)
 	}
+	waitForDetachQuiet(repo, 15*time.Second)
 }
 
 func TestF0750AC6_RegistrationAndWiring(t *testing.T) {

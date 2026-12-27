@@ -389,8 +389,8 @@ func TestAfterTheCutoverEveryCommandIsGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := len(ParseGoCommands(string(commands)))
-	if n != 101 { // c0189: hooks, f0706: outcome, f0744: decision, f0597: plan, f0730: questions, f0339: explain, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval, c0194: tmp, f0533: dream, f0601: pdi, d0760: gocache, f0729: rebalance-tributaries
-		t.Errorf("commands.go lists %d commands, want 101", n)
+	if n != 102 { // c0189: hooks, f0706: outcome, f0744: decision, f0597: plan, f0730: questions, f0339: explain, f0600: budget, f0531: taste, c0152: merge-ready, f0529: eval, c0194: tmp, f0533: dream, f0601: pdi, d0760: gocache, f0729: rebalance-tributaries, f0750: tributary-describe
+		t.Errorf("commands.go lists %d commands, want 102", n)
 	}
 	for _, c := range res.LineCounts {
 		if c.Files != 0 || c.Lines != 0 {

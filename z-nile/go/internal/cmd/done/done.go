@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/trace"
+	"znile/internal/cmd/tributarydesc"
 	"znile/internal/completion"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
@@ -1526,6 +1527,7 @@ func afterLanding(ctx context.Context, e guardutil.Env, tracker *store.Tracker, 
 			moved = true
 		}
 	}
+	refreshEnv := e
 	if !moved {
 		root, rerr := cli.MainRoot(ctx, e.RepoRoot, e.Environ)
 		if rerr == nil && root != "" {
@@ -1537,6 +1539,8 @@ func afterLanding(ctx context.Context, e guardutil.Env, tracker *store.Tracker, 
 			}
 			if words != "" {
 				fmt.Fprintf(e.Stderr, "landed on origin/main, but pulling the main checkout failed: %s\n", words)
+			} else {
+				refreshEnv.RepoRoot = root
 			}
 		}
 	}
@@ -1555,6 +1559,7 @@ func afterLanding(ctx context.Context, e guardutil.Env, tracker *store.Tracker, 
 	} else {
 		fmt.Fprintf(e.Stdout, "landed %s\n", raft.ID)
 	}
+	tributarydesc.TriggerAsync(ctx, refreshEnv, tributarydesc.TargetsForRaft(refreshEnv.RepoRoot, tracker, raft))
 	return nil
 }
 
