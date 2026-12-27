@@ -263,18 +263,17 @@ return t.spec("repository fence", function(it)
 		if process.exec("touch", { "-c", "-r", `{here}/.cache`, `{here}/.cache` }).ok then
 			table.insert(escaped, "the .cache entry itself")
 		end
-		-- the run's TMPDIR is a fresh pickman-run.* under this home's .cache/.tmp (or pooled zp-*/w-*/pickman-run.*),
-		-- and a plain `mktemp -d` lands in it; the rest of .cache/.tmp is closed to the specs (c0194)
+		-- the run's TMPDIR is a fresh pickman-run.* under this home's .cache/.tmp (or pooled zp-*/w-*/pickman-run.*,
+		-- or the configured /Volumes/zn-scratch/tmp scratch volume), and a plain `mktemp -d` lands in it;
+		-- the rest of .cache/.tmp is closed to the specs (c0194, d0817)
 		local tmp = env.TMPDIR or ""
 		local escHere = string.gsub(here, "%p", "%%%0")
-		t.expect(
-			string.match(tmp, `^{escHere}/%.cache/%.tmp/pickman%-run%.[%w]+$`) ~= nil
-				or string.match(
-						tmp,
-						`^{escHere}/%.cache/%.tmp/zp%-[0-9a-f]+/w%-[0-9]+/pickman%-run%.[%w]+$`
-					)
-					~= nil
-		).toBe(true)
+		local function matchesRunTmp(base: string): boolean
+			return string.match(tmp, `^{base}/pickman%-run%.[%w]+$`) ~= nil
+				or string.match(tmp, `^{base}/zp%-[0-9a-f]+/w%-[0-9]+/pickman%-run%.[%w]+$`) ~= nil
+		end
+		t.expect(matchesRunTmp(`{escHere}/%.cache/%.tmp`) or matchesRunTmp("/Volumes/zn%-scratch/tmp"))
+			.toBe(true)
 		local made = trim(process.exec("mktemp", { "-d" }).stdout)
 		t.expect(made ~= "" and string.sub(made, 1, #tmp) == tmp).toBe(true)
 		pcall(fs.removeDir, made)
