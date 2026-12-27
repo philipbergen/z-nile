@@ -37,10 +37,18 @@ func (f *initFixture) noMarker(t *testing.T, marker string) {
 
 // A: the checkout is of the commit that was scanned. A tag named main must not win, and no program defined in the
 // user's config runs, whatever the tracker's attributes say.
-// serial: changes the process's environment (t.Setenv)
 func TestInitCheckoutIsOfTheScannedCommit(t *testing.T) {
-	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
+	t.Parallel()
+	runInitCheckoutIsOfTheScannedCommit(t, true)
+}
+
+func runInitCheckoutIsOfTheScannedCommit(t *testing.T, parallel bool) {
+	t.Helper()
+	// serial: sequential when called from TestInitControlsUnderInheritedGitConfig under t.Setenv
 	t.Run("a tag named main", func(t *testing.T) {
+		if parallel {
+			t.Parallel()
+		}
 		f := newInitFixture(t)
 		marker := f.evilFilter(t)
 		f.seedTracker(t, "main", map[string]string{"z-nile/projects.toml": registryTOML})
@@ -69,8 +77,11 @@ func TestInitCheckoutIsOfTheScannedCommit(t *testing.T) {
 			t.Fatal("control: the unprotected checkout does not run the program, so the test proves nothing")
 		}
 	})
-	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
+	// serial: sequential when called from TestInitControlsUnderInheritedGitConfig under t.Setenv
 	t.Run("an attributes macro in the user's own file", func(t *testing.T) {
+		if parallel {
+			t.Parallel()
+		}
 		f := newInitFixture(t)
 		marker := f.evilFilter(t)
 		attrs := filepath.Join(f.home, "attrs")

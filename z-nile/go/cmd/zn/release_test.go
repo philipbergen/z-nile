@@ -169,10 +169,13 @@ func TestReleaseWrapperScript(t *testing.T) {
 				return err
 			}
 			if d.IsDir() {
-				if rel == "internal/assets/embedded" || d.Name() == ".git" {
+				if rel == "internal/assets/embedded" || d.Name() == ".git" || d.Name() == "testdata" {
 					return filepath.SkipDir
 				}
 				return os.MkdirAll(filepath.Join(dstRoot, rel), 0o755)
+			}
+			if strings.HasSuffix(d.Name(), "_test.go") {
+				return nil
 			}
 			info, err := d.Info()
 			if err != nil {

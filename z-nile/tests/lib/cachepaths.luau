@@ -402,7 +402,8 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/host/init.go"] = {
 		["Gitignore bool      // hide .tracker, .worktree and .cache in the host's tracked .gitignore instead of its info/exclude"] = "a field's comment",
 		['hostRepo, err := Open(root, root, filepath.Join(root, ".cache", "nohooks"))'] = "f0428: the host's empty hooks folder, passed to Open, which refuses one outside the host's .cache",
-		['return Open(dir, dir, filepath.Join(dir, ".cache", "nohooks"))'] = "f0428: the host's empty hooks folder, passed to Open, which refuses one outside the host's .cache",
+		['hostRepo, err := openWithEnv(root, root, filepath.Join(root, ".cache", "nohooks"), o.Env)'] = "f0428/f0670: the host's empty hooks folder, passed to openWithEnv, which refuses one outside the host's .cache",
+		['return openWithEnv(dir, dir, filepath.Join(dir, ".cache", "nohooks"), env)'] = "f0428/f0670: the host's empty hooks folder, passed to openWithEnv, which refuses one outside the host's .cache",
 		['var znFolders = []string{".trackers/", ".worktree/", ".cache/"}'] = "ignore lines zn writes for a host; names, not paths it writes under",
 		['{".gitignore", "# machine-local state zn keeps in this checkout\\n.cache/\\nprompt.md\\n.worktree/\\n"},'] = "the text of a new host's .gitignore; names, not a path written under .cache",
 	},

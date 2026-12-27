@@ -121,12 +121,16 @@ func TestInitControlsUnderInheritedGitConfig(t *testing.T) {
 		// serial: runs inside a serial test (changes the process's environment (t.Setenv))
 		t.Run(name, func(t *testing.T) {
 			inherit(t, cases[name])
-			// serial: the subtest function is shared by the cases, which run in order
-			t.Run("TestInitCheckoutIsOfTheScannedCommit", TestInitCheckoutIsOfTheScannedCommit)
-			// serial: the subtest function is shared by the cases, which run in order
-			t.Run("TestInitRunsNoGlobalHooks", TestInitRunsNoGlobalHooks)
-			// serial: the subtest function is shared by the cases, which run in order
-			t.Run("TestInitHostileTracker", TestInitHostileTracker)
+			// serial: runs sequentially under inherit()'s t.Setenv
+			t.Run("TestInitCheckoutIsOfTheScannedCommit", func(t *testing.T) {
+				runInitCheckoutIsOfTheScannedCommit(t, false)
+			})
+			// serial: runs sequentially under inherit()'s t.Setenv
+			t.Run("TestInitRunsNoGlobalHooks", runInitRunsNoGlobalHooks)
+			// serial: runs sequentially under inherit()'s t.Setenv
+			t.Run("TestInitHostileTracker", func(t *testing.T) {
+				runInitHostileTracker(t, false)
+			})
 		})
 	}
 }

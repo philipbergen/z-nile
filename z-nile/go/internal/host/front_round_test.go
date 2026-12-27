@@ -69,14 +69,14 @@ func TestTheTrackerTreeIsDataOnly(t *testing.T) {
 		{"a Lune script folder", map[string]*string{".lune/x.luau": str("x")}, nil, ".lune/x.luau"},
 		{"another case of AGENTS.md", map[string]*string{"Agents.md": str("x")}, nil, "Agents.md"},
 	}
-	f := newFrontFixture(t) // one fixture: each case is pushed, refused, and taken out again
-	tr := f.located(t)
-	if _, err := tr.Prepare(); err != nil {
-		t.Fatal(err)
-	}
 	for _, c := range cases {
-		// serial: the cases share the parent's f
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFrontFixture(t)
+			tr := f.located(t)
+			if _, err := tr.Prepare(); err != nil {
+				t.Fatal(err)
+			}
 			f.refusedThenCleared(t, tr, c.files, c.links, c.want)
 		})
 	}

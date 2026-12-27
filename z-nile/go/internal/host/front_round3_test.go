@@ -143,6 +143,8 @@ func TestAttributesThatRunAProgramAreRefused(t *testing.T) {
 func TestTheStandingCheckoutRunsNoUserFilter(t *testing.T) {
 	f := newFrontFixture(t)
 	f.ownHome(t)
+	t.Setenv("HOME", f.home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(f.home, ".config"))
 	marker := filepath.Join(f.base, "smudged")
 	attrs := filepath.Join(f.home, "attrs")
 	os.WriteFile(attrs, []byte("* filter=evil\n"), 0o644)

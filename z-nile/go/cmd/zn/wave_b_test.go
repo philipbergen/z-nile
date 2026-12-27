@@ -93,10 +93,10 @@ func setupWaveBRepo(t *testing.T) (repo, bare string) {
 
 func TestWaveB(t *testing.T) {
 	t.Parallel()
-	repo, _ := setupWaveBRepo(t)
 
-	// serial: its subtests share one repository and its origin: one pushes counter commits and stages files while another fetches and reads the tracker (final-review-001 F3)
 	t.Run("payloadless_local_dispatch_all_9", func(t *testing.T) {
+		t.Parallel()
+		repo, _ := setupWaveBRepo(t)
 		traceDir := filepath.Join(resolved(t), ".cache", "spec-trace", "waveb")
 		if err := os.MkdirAll(traceDir, 0o755); err != nil {
 			t.Fatal(err)
@@ -148,8 +148,9 @@ func TestWaveB(t *testing.T) {
 		}
 	})
 
-	// serial: its subtests share one repository and its origin: one pushes counter commits and stages files while another fetches and reads the tracker (final-review-001 F3)
 	t.Run("spec_trace_invalid_exits_2", func(t *testing.T) {
+		t.Parallel()
+		repo, _ := setupWaveBRepo(t)
 		f := newFake(t, false)
 		f.d.cwd = func() (string, error) { return repo, nil }
 		f.d.env = append(f.d.env, "ZN_SPEC_TRACE=relative/bad.log")
@@ -158,8 +159,9 @@ func TestWaveB(t *testing.T) {
 		}
 	})
 
-	// serial: its subtests share one repository and its origin: one pushes counter commits and stages files while another fetches and reads the tracker (final-review-001 F3)
 	t.Run("release_github_vs_tracker", func(t *testing.T) {
+		t.Parallel()
+		repo, _ := setupWaveBRepo(t)
 		f := newFake(t, false)
 		f.d.cwd = func() (string, error) { return repo, nil }
 		if code := run([]string{"release", "--dry-run"}, f.d); code != exitRefused {

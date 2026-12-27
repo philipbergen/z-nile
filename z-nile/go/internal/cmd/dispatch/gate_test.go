@@ -76,11 +76,9 @@ func TestFrontValue(t *testing.T) {
 
 func TestJudgePr(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, nil)
 	folder := strings.TrimSuffix(items, "/") + "/c0010"
 	doc := folder + "/c0010.md"
 	ready := issueDoc("c0010", "prepared-amber-walrus-copper", "", "ready")
-	n := 0
 	for name, c := range map[string]struct {
 		files map[string]string
 		want  string
@@ -91,45 +89,62 @@ func TestJudgePr(t *testing.T) {
 		"another issue's check":              {map[string]string{items + "c0011/check.sh": "true\n"}, "c0011/check.sh"},
 		"a raft that does not list the item": {map[string]string{doc: issueDoc("c0010", "prepared-amber-walrus-copper", "R0013", "ready")}, "its merge would"},
 	} {
-		n++
-		why, pr := r.judge(dispatch.GatePrep, "c0010", folder, "origin/main", n, c.files)
-		expectWhy(t, name, why, c.want)
-		if pr.JudgedMain == "" || len(pr.ItemIDs) != 1 || pr.ItemIDs[0] != "c0010" {
-			t.Errorf("%s: judged against %q for %v", name, pr.JudgedMain, pr.ItemIDs)
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t, nil)
+			why, pr := r.judge(dispatch.GatePrep, "c0010", folder, "origin/main", 1, c.files)
+			expectWhy(t, name, why, c.want)
+			if pr.JudgedMain == "" || len(pr.ItemIDs) != 1 || pr.ItemIDs[0] != "c0010" {
+				t.Errorf("%s: judged against %q for %v", name, pr.JudgedMain, pr.ItemIDs)
+			}
+		})
+	}
+
+	t.Run("refusals and missing refs", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, nil)
+		head := r.change("origin/main", map[string]string{doc: ready})
+		r.git(r.other, "push", "-q", "origin", head+":refs/pull/1/head")
+		d := r.dispatcher()
+		judge := need[string](t, "judgePR")
+		expectWhy(t, "no head", judge(d.judgePR(dispatch.GatePrep, "c0010", &dispatch.PR{Number: 1}, folder)), "its head commit is unknown")
+		expectWhy(t, "another head than GitHub reports", judge(d.judgePR(dispatch.GatePrep, "c0010", &dispatch.PR{Number: 1, Head: strings.Repeat("a", 40)}, folder)), "is not the head GitHub reports")
+		expectWhy(t, "no such pull request", judge(d.judgePR(dispatch.GatePrep, "c0010", &dispatch.PR{Number: 99, Head: strings.Repeat("a", 40)}, folder)), "its head could not be fetched")
+	})
+
+	t.Run("no folder on main", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, nil)
+		lesson := map[string]string{"z-nile/skills/z-design/lessons/b.md": "# b\n"}
+		why, pr := r.judge(dispatch.GatePrep, "c0010", "", "origin/main", 50, lesson)
+		expectWhy(t, "no folder, a lesson", why, "")
+		if len(pr.ItemIDs) != 0 {
+			t.Errorf("it carries %v", pr.ItemIDs)
 		}
-	}
+		why, _ = r.judge(dispatch.GatePrep, "c0010", "", "origin/main", 51, map[string]string{doc: ready})
+		expectWhy(t, "no folder, another file", why, "outside the issue's own folder")
+	})
 
-	d := r.dispatcher()
-	judge := need[string](t, "judgePR")
-	expectWhy(t, "no head", judge(d.judgePR(dispatch.GatePrep, "c0010", &dispatch.PR{Number: 1}, folder)), "its head commit is unknown")
-	expectWhy(t, "another head than GitHub reports", judge(d.judgePR(dispatch.GatePrep, "c0010", &dispatch.PR{Number: 1, Head: strings.Repeat("a", 40)}, folder)), "is not the head GitHub reports")
-	expectWhy(t, "no such pull request", judge(d.judgePR(dispatch.GatePrep, "c0010", &dispatch.PR{Number: 99, Head: strings.Repeat("a", 40)}, folder)), "its head could not be fetched")
+	t.Run("orphan head and broken origin", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, nil)
+		d := r.dispatcher()
+		judge := need[string](t, "judgePR")
+		r.git(r.other, "checkout", "-q", "--orphan", "apart")
+		r.git(r.other, "rm", "-rqf", ".")
+		r.write(r.other+"/"+doc, ready)
+		r.git(r.other, "add", "-A")
+		r.git(r.other, "commit", "-qm", "apart")
+		r.git(r.other, "push", "-q", "origin", "HEAD:refs/pull/60/head")
+		apart := dispatch.PR{Number: 60, Head: r.git(r.other, "rev-parse", "HEAD")}
+		expectWhy(t, "a rafting pull request with no shared history", judge(d.judgePR(dispatch.GateRaft, "c0010", &apart, folder)), "it shares no history with origin's main")
+		expectWhy(t, "a prep with no shared history", judge(d.judgePR(dispatch.GatePrep, "c0010", &apart, folder)), "its merge with origin's main conflicts or could not be made")
 
-	// an issue with no folder on main has only its lessons to carry
-	lesson := map[string]string{"z-nile/skills/z-design/lessons/b.md": "# b\n"}
-	why, pr := r.judge(dispatch.GatePrep, "c0010", "", "origin/main", 50, lesson)
-	expectWhy(t, "no folder, a lesson", why, "")
-	if len(pr.ItemIDs) != 0 {
-		t.Errorf("it carries %v", pr.ItemIDs)
-	}
-	why, _ = r.judge(dispatch.GatePrep, "c0010", "", "origin/main", 51, map[string]string{doc: ready})
-	expectWhy(t, "no folder, another file", why, "outside the issue's own folder")
-
-	// a head that shares no commit with main is judged whole, and never as a rafting pull request
-	r.git(r.other, "checkout", "-q", "--orphan", "apart")
-	r.git(r.other, "rm", "-rqf", ".")
-	r.write(r.other+"/"+doc, ready)
-	r.git(r.other, "add", "-A")
-	r.git(r.other, "commit", "-qm", "apart")
-	r.git(r.other, "push", "-q", "origin", "HEAD:refs/pull/60/head")
-	apart := dispatch.PR{Number: 60, Head: r.git(r.other, "rev-parse", "HEAD")}
-	expectWhy(t, "a rafting pull request with no shared history", judge(d.judgePR(dispatch.GateRaft, "c0010", &apart, folder)), "it shares no history with origin's main")
-	expectWhy(t, "a prep with no shared history", judge(d.judgePR(dispatch.GatePrep, "c0010", &apart, folder)), "its merge with origin's main conflicts or could not be made")
-
-	r.push(map[string]string{"z-nile/projects.toml": "not a registry\n"})
-	expectWhy(t, "a main whose registry cannot be read", judge(d.judgePR(dispatch.GateRaft, "c0010", &apart, folder)), "the registry could not be read")
-	r.git(r.main, "remote", "set-url", "origin", r.base+"/nowhere.git")
-	expectWhy(t, "no origin", judge(r.dispatcher().judgePR(dispatch.GatePrep, "c0010", &apart, folder)), "origin's main could not be fetched")
+		r.push(map[string]string{"z-nile/projects.toml": "not a registry\n"})
+		expectWhy(t, "a main whose registry cannot be read", judge(d.judgePR(dispatch.GateRaft, "c0010", &apart, folder)), "the registry could not be read")
+		r.git(r.main, "remote", "set-url", "origin", r.base+"/nowhere.git")
+		expectWhy(t, "no origin", judge(r.dispatcher().judgePR(dispatch.GatePrep, "c0010", &apart, folder)), "origin's main could not be fetched")
+	})
 }
 
 func TestJudgeRaftingPr(t *testing.T) {

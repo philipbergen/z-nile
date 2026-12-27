@@ -322,8 +322,13 @@ func TestInitWritesTheIgnoreFileWhole(t *testing.T) {
 }
 
 // No hook of the user's, set through their global core.hooksPath, runs in the tracker clone, commit or push.
-// serial: changes the process's environment (t.Setenv)
 func TestInitRunsNoGlobalHooks(t *testing.T) {
+	t.Parallel()
+	runInitRunsNoGlobalHooks(t)
+}
+
+func runInitRunsNoGlobalHooks(t *testing.T) {
+	t.Helper()
 	for _, history := range []bool{false, true} {
 		f := newInitFixture(t)
 		marker := filepath.Join(f.base, "marker")
@@ -384,10 +389,18 @@ func TestInitNamesGitsOwnPackPrograms(t *testing.T) {
 
 // A tracker with history is attacker-controlled content: a .gitattributes that selects a filter driver the user's
 // config defines must not run it, and symlinks and submodules inside it write nothing.
-// serial: changes the process's environment (t.Setenv)
 func TestInitHostileTracker(t *testing.T) {
-	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
+	t.Parallel()
+	runInitHostileTracker(t, true)
+}
+
+func runInitHostileTracker(t *testing.T, parallel bool) {
+	t.Helper()
+	// serial: sequential when called from TestInitControlsUnderInheritedGitConfig under t.Setenv
 	t.Run("a filter driver", func(t *testing.T) {
+		if parallel {
+			t.Parallel()
+		}
 		f := newInitFixture(t)
 		marker := filepath.Join(f.base, "marker")
 		smudge := script(t, filepath.Join(f.base, "bin"), "smudge", marker, "cat")
@@ -407,8 +420,11 @@ func TestInitHostileTracker(t *testing.T) {
 			t.Fatal("control: the filter does not run in a plain clone, so the test proves nothing")
 		}
 	})
-	// serial: runs inside a serial test (changes the process's environment (t.Setenv))
+	// serial: sequential when called from TestInitControlsUnderInheritedGitConfig under t.Setenv
 	t.Run("a symlink and a submodule", func(t *testing.T) {
+		if parallel {
+			t.Parallel()
+		}
 		f := newInitFixture(t)
 		outside := filepath.Join(f.base, "outside")
 		os.WriteFile(outside, []byte("keep\n"), 0o644)

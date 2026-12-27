@@ -55,7 +55,6 @@ func (r *rig) writes(text string) {
 
 func TestStepOutcomes(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, nil)
 	for _, c := range []struct {
 		outcome, detail string
 		code            int
@@ -83,52 +82,56 @@ func TestStepOutcomes(t *testing.T) {
 	}
 
 	// what stops a step before its CLI starts
-	r.drove, r.drive = nil, nil
-	r.expect(r.in(r.main, []string{"ZN_AGENT_TOKEN_FILE=/nonexistent"}, "z-design", "c0010", "--cli", "claude"), 1, "no agent credential")
-	r.expect(r.run("z-design", "c0010", "--cli", "grok"), 1, "grok")
-	if st := r.state("c0010"); st.History[len(st.History)-1].Outcome != "undeliverable" {
-		t.Errorf("a CLI without the model: %+v", st.History[len(st.History)-1])
-	}
-	if outside := t.TempDir(); !strings.Contains(outside, "/.cache/") { // a jailed run's temporary folder is in the cache itself
-		r.write(outside+"/claude", "#!/bin/sh\nexit 0\n")
-		r.expect(r.in(r.main, []string{"PATH=" + outside + ":/usr/bin:/bin"}, "z-design", "c0010", "--cli", "claude"), 1, "only a CLI under this checkout's .cache may start")
-	}
-	// /usr/bin is not "no claude": a machine with claude installed there must still take the missing-CLI path.
-	r.expect(r.in(r.main, []string{"PATH=" + pathWithoutClaude(t)}, "z-design", "c0010", "--cli", "claude"), 1, "claude is not installed")
-	// grok lists its models, and not the one this step needs
-	r.write(r.main+"/.cache/bin/grok", "#!/bin/sh\necho '  - grok-other'\n")
-	r.expect(r.run("new", "fix it", "--cli", "grok"), 1, "dispatch: live model preflight failed for grok")
-	if len(r.drove) != 0 {
-		t.Errorf("%d CLIs started", len(r.drove))
-	}
-	r.expect(r.run("z-design", "c0010", "--cli", "nothere"), 1, "--cli nothere is not a supported CLI (claude, ")
-	r.expect(r.run("zz-review", "c0010", "--cli", "claude", "--mode", "code"), 1, "mode")
-	// an item with no stage is reviewed in its author's worktree, never the main checkout (c0010's z-design above
-	// opened its stage, which a review from the main checkout files into: R0340 final-review-001 F3)
-	r.expect(r.run("zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
-	if said := r.run("zz-review", "c0010", "--cli", "claude", "--mode", "design"); strings.Contains(said.out, "not the main checkout") {
-		t.Errorf("a staged item's review was refused in the main checkout:\n%s", said.out)
-	}
-	// Symlink and relative path pointing to the main checkout must also be refused by zz-review.
-	mainLink := filepath.Join(t.TempDir(), "main-link")
-	if err := os.Symlink(r.main, mainLink); err != nil {
-		t.Fatal(err)
-	}
-	r.expect(r.in(mainLink, nil, "zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
-	// affected: local (a path relative to the rig's own checkout; nothing outside the package is read)
-	if wd, err := os.Getwd(); err == nil {
-		if rel, err := filepath.Rel(wd, r.main); err == nil {
-			r.expect(r.in(rel, nil, "zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+	t.Run("preflight_refusals", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, nil)
+		r.drove, r.drive = nil, nil
+		r.expect(r.in(r.main, []string{"ZN_AGENT_TOKEN_FILE=/nonexistent"}, "z-design", "c0010", "--cli", "claude"), 1, "no agent credential")
+		r.expect(r.run("z-design", "c0010", "--cli", "grok"), 1, "grok")
+		if st := r.state("c0010"); st.History[len(st.History)-1].Outcome != "undeliverable" {
+			t.Errorf("a CLI without the model: %+v", st.History[len(st.History)-1])
 		}
-	}
-	r.expect(r.run("z-nope", "c0010"), 1, "z-nope")
-	r.expect(r.run("c0999"), 1, "c0999")
+		if outside := t.TempDir(); !strings.Contains(outside, "/.cache/") { // a jailed run's temporary folder is in the cache itself
+			r.write(outside+"/claude", "#!/bin/sh\nexit 0\n")
+			r.expect(r.in(r.main, []string{"PATH=" + outside + ":/usr/bin:/bin"}, "z-design", "c0010", "--cli", "claude"), 1, "only a CLI under this checkout's .cache may start")
+		}
+		// /usr/bin is not "no claude": a machine with claude installed there must still take the missing-CLI path.
+		r.expect(r.in(r.main, []string{"PATH=" + pathWithoutClaude(t)}, "z-design", "c0010", "--cli", "claude"), 1, "claude is not installed")
+		// grok lists its models, and not the one this step needs
+		r.write(r.main+"/.cache/bin/grok", "#!/bin/sh\necho '  - grok-other'\n")
+		r.expect(r.run("new", "fix it", "--cli", "grok"), 1, "dispatch: live model preflight failed for grok")
+		if len(r.drove) != 0 {
+			t.Errorf("%d CLIs started", len(r.drove))
+		}
+		r.expect(r.run("z-design", "c0010", "--cli", "nothere"), 1, "--cli nothere is not a supported CLI (claude, ")
+		r.expect(r.run("zz-review", "c0010", "--cli", "claude", "--mode", "code"), 1, "mode")
+		// an item with no stage is reviewed in its author's worktree, never the main checkout (c0010's z-design above
+		// opened its stage, which a review from the main checkout files into: R0340 final-review-001 F3)
+		r.expect(r.run("zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+		if said := r.run("zz-review", "c0010", "--cli", "claude", "--mode", "design"); strings.Contains(said.out, "not the main checkout") {
+			t.Errorf("a staged item's review was refused in the main checkout:\n%s", said.out)
+		}
+		// Symlink and relative path pointing to the main checkout must also be refused by zz-review.
+		mainLink := filepath.Join(t.TempDir(), "main-link")
+		if err := os.Symlink(r.main, mainLink); err != nil {
+			t.Fatal(err)
+		}
+		r.expect(r.in(mainLink, nil, "zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+		// affected: local (a path relative to the rig's own checkout; nothing outside the package is read)
+		if wd, err := os.Getwd(); err == nil {
+			if rel, err := filepath.Rel(wd, r.main); err == nil {
+				r.expect(r.in(rel, nil, "zz-review", "c0011", "--cli", "claude", "--mode", "design"), 1, "not the main checkout")
+			}
+		}
+		r.expect(r.run("z-nope", "c0010"), 1, "z-nope")
+		r.expect(r.run("c0999"), 1, "c0999")
 
-	r.write(r.base+"/zn.log.no-worktree", "")
-	// a design works in its stage (f0618); a code step still makes its worktree
-	if got := r.run("z-run", "R0013", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "zn worktree R0013: no worktree today") {
-		t.Errorf("no worktree: %+v", got)
-	}
+		r.write(r.base+"/zn.log.no-worktree", "")
+		// a design works in its stage (f0618); a code step still makes its worktree
+		if got := r.run("z-run", "R0013", "--cli", "claude"); got.code != 1 || !strings.Contains(got.err, "zn worktree R0013: no worktree today") {
+			t.Errorf("no worktree: %+v", got)
+		}
+	})
 }
 
 func TestStepScript(t *testing.T) {
@@ -207,59 +210,86 @@ func TestNestedRun(t *testing.T) {
 
 func TestReviewFiling(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, nil)
-	tree := r.author("job")
-	folder := tree + "/" + items + "c0010/"
-	review := func(mode, id string, code int, words ...string) {
-		t.Helper()
-		r.expect(r.in(tree, nil, "zz-review", id, "--cli", "claude", "--mode", mode), code, words...)
-	}
-	r.write(r.home("c0010")+"/review.md", approved) // one an earlier run left
-	review("design", "c0010", 1, "the reviewer wrote no review")
-	if st := r.state("c0010"); r.read(folder+"design-review-001.md") != "" || st.Outcome != "failed" || len(st.History) != 2 {
-		t.Errorf("a stale review was filed, or the state is wrong: %+v", st)
-	}
-
-	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
-		r.write(req.StateDir+"/review.md", "half a rev")
-		return ended("quota", "five_hour", 10)
-	}
-	review("design", "c0010", 1, "out of quota")
-	if r.read(r.home("c0010")+"/review-attempt-1.md") != "half a rev" || r.read(folder+"design-review-001.md") != "" {
-		t.Error("an unfinished review was not moved aside")
-	}
-
-	r.writes(finding)
-	review("design", "c0010", 0, "dispatch: the review is "+items+"c0010/design-review-001.md")
-	if r.read(folder+"design-review-001.md") != finding || !strings.Contains(r.read(r.home("c0010")+"/filed.log"), "design-review-001.md") {
-		t.Error("the review is not where it was said to be")
-	}
-	if prompt := strings.Join(r.drove[len(r.drove)-1].Argv, "\n"); !strings.Contains(prompt, "zz-review") || !strings.Contains(prompt, r.home("c0010")+"/review.md") {
-		t.Errorf("the reviewer was asked: %s", prompt)
-	}
-	starts := len(r.drove)
-	review("design", "c0010", 1, "design-review-001.md") // round 1 waits for its author's answer
-	if len(r.drove) != starts {
-		t.Error("a round that is not due started a CLI")
-	}
-
-	// one that cannot be filed is kept, under a number no run uses again
-	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
-		r.write(req.StateDir+"/review.md", approved)
-		r.write(req.StateDir+"/review-unfiled-4.md", "older")
-		if err := os.Chmod(tree+"/"+items+"c0011", 0o555); err != nil {
-			t.Error(err)
+	t.Run("stale and quota reviews", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, nil)
+		tree := r.author("job")
+		folder := tree + "/" + items + "c0010/"
+		review := func(mode, id string, code int, words ...string) {
+			t.Helper()
+			r.expect(r.in(tree, nil, "zz-review", id, "--cli", "claude", "--mode", mode), code, words...)
 		}
-		return ended("ok", "done", 100)
-	}
-	t.Cleanup(func() { _ = os.Chmod(tree+"/"+items+"c0011", 0o755) })
-	review("design", "c0011", 1, "could not be written", "the review is kept at "+r.home("c0011")+"/review-unfiled-5.md")
-	if st := r.state("c0011"); st.Outcome != "failed" || r.read(r.home("c0011")+"/review-unfiled-5.md") != approved {
-		t.Errorf("the state: %+v", st)
-	}
+		r.write(r.home("c0010")+"/review.md", approved) // one an earlier run left
+		review("design", "c0010", 1, "the reviewer wrote no review")
+		if st := r.state("c0010"); r.read(folder+"design-review-001.md") != "" || st.Outcome != "failed" || len(st.History) != 2 {
+			t.Errorf("a stale review was filed, or the state is wrong: %+v", st)
+		}
 
-	r.writes("# Review\n\n## Verdict\napprove\n")
-	review("raft", "R0013", 0, rafts+"R0013/design-review-001.md")
+		r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+			r.write(req.StateDir+"/review.md", "half a rev")
+			return ended("quota", "five_hour", 10)
+		}
+		review("design", "c0010", 1, "out of quota")
+		if r.read(r.home("c0010")+"/review-attempt-1.md") != "half a rev" || r.read(folder+"design-review-001.md") != "" {
+			t.Error("an unfinished review was not moved aside")
+		}
+	})
+
+	t.Run("finding filed and round 2 waits", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, nil)
+		tree := r.author("job")
+		folder := tree + "/" + items + "c0010/"
+		review := func(mode, id string, code int, words ...string) {
+			t.Helper()
+			r.expect(r.in(tree, nil, "zz-review", id, "--cli", "claude", "--mode", mode), code, words...)
+		}
+		r.writes(finding)
+		review("design", "c0010", 0, "dispatch: the review is "+items+"c0010/design-review-001.md")
+		if r.read(folder+"design-review-001.md") != finding || !strings.Contains(r.read(r.home("c0010")+"/filed.log"), "design-review-001.md") {
+			t.Error("the review is not where it was said to be")
+		}
+		if prompt := strings.Join(r.drove[len(r.drove)-1].Argv, "\n"); !strings.Contains(prompt, "zz-review") || !strings.Contains(prompt, r.home("c0010")+"/review.md") {
+			t.Errorf("the reviewer was asked: %s", prompt)
+		}
+		starts := len(r.drove)
+		review("design", "c0010", 1, "design-review-001.md") // round 1 waits for its author's answer
+		if len(r.drove) != starts {
+			t.Error("a round that is not due started a CLI")
+		}
+	})
+
+	t.Run("unfileable review kept", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, nil)
+		tree := r.author("job")
+		review := func(mode, id string, code int, words ...string) {
+			t.Helper()
+			r.expect(r.in(tree, nil, "zz-review", id, "--cli", "claude", "--mode", mode), code, words...)
+		}
+		// one that cannot be filed is kept, under a number no run uses again
+		r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+			r.write(req.StateDir+"/review.md", approved)
+			r.write(req.StateDir+"/review-unfiled-4.md", "older")
+			if err := os.Chmod(tree+"/"+items+"c0011", 0o555); err != nil {
+				t.Error(err)
+			}
+			return ended("ok", "done", 100)
+		}
+		t.Cleanup(func() { _ = os.Chmod(tree+"/"+items+"c0011", 0o755) })
+		review("design", "c0011", 1, "could not be written", "the review is kept at "+r.home("c0011")+"/review-unfiled-5.md")
+		if st := r.state("c0011"); st.Outcome != "failed" || r.read(r.home("c0011")+"/review-unfiled-5.md") != approved {
+			t.Errorf("the state: %+v", st)
+		}
+	})
+
+	t.Run("raft review approve", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, nil)
+		tree := r.author("job")
+		r.writes("# Review\n\n## Verdict\napprove\n")
+		r.expect(r.in(tree, nil, "zz-review", "R0013", "--cli", "claude", "--mode", "raft"), 0, rafts+"R0013/design-review-001.md")
+	})
 }
 
 func TestQuestionsAndRetry(t *testing.T) {
@@ -946,59 +976,74 @@ all = "heavy"
 max_tokens = 5000
 all = "heavy"
 `
-	r := newRig(t, map[string]string{".models.toml": multi})
-	agyBin := filepath.Join(r.main, ".cache", "bin", "agy")
-	r.write(agyBin, "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-4-hydrogen-medium\\tH\\ngemini-4-neon-medium\\tN\\ngemini-4-neon-high\\tNH\\ngemini-4-carbon-high\\tCH\\n'; exit 0; fi\nexit 0\n")
-	if err := os.Chmod(agyBin, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	var tried []string
-	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
-		tried = append(tried, req.Argv[0])
-		if req.Argv[0] == "agy" {
-			return ended("quota", "rate limit", 12)
+	setup := func(t *testing.T) *rig {
+		t.Helper()
+		r := newRig(t, map[string]string{".models.toml": multi})
+		agyBin := filepath.Join(r.main, ".cache", "bin", "agy")
+		r.write(agyBin, "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-4-hydrogen-medium\\tH\\ngemini-4-neon-medium\\tN\\ngemini-4-neon-high\\tNH\\ngemini-4-carbon-high\\tCH\\n'; exit 0; fi\nexit 0\n")
+		if err := os.Chmod(agyBin, 0o755); err != nil {
+			t.Fatal(err)
 		}
-		return ended("ok", "done", 99)
-	}
-	r.expect(r.run("z-design", "c0010", "--cli", "agy"), 0, "falling back to claude")
-	if len(tried) != 2 || tried[0] != "agy" || tried[1] != "claude" {
-		t.Fatalf("tried = %v, want [agy claude]", tried)
-	}
-	st := r.state("c0010")
-	if st.Outcome != "ok" || st.CLI != "claude" || len(st.History) != 2 {
-		t.Fatalf("unexpected state: %+v", st)
+		return r
 	}
 
-	// Exhaustion across all delivering CLIs ends quota with primary's message.
-	tried = nil
-	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
-		tried = append(tried, req.Argv[0])
-		return ended("quota", "rate limit", 5)
-	}
-	r.expect(r.run("z-design", "c0010", "--cli", "agy"), 1, "agy is out of quota; rerun with --cli <name> to run it on another CLI")
-	if len(tried) != 2 || tried[0] != "agy" || tried[1] != "claude" {
-		t.Fatalf("exhaustion tried = %v, want [agy claude]", tried)
-	}
-	st = r.state("c0010")
-	if st.Outcome != "quota" || !strings.HasPrefix(st.Detail, "agy is out of quota") {
-		t.Fatalf("exhaustion state = %+v", st)
-	}
-
-	// Non-quota outcomes stalled and stopped must never trigger fallback to claude.
-	for _, nonQuota := range []modelstep.RunOutcome{"stalled", "stopped"} {
-		tried = nil
-		outcome := nonQuota
+	t.Run("fallback to claude on quota", func(t *testing.T) {
+		t.Parallel()
+		r := setup(t)
+		var tried []string
 		r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
 			tried = append(tried, req.Argv[0])
-			return ended(outcome, "halt", 5)
+			if req.Argv[0] == "agy" {
+				return ended("quota", "rate limit", 12)
+			}
+			return ended("ok", "done", 99)
 		}
-		r.expect(r.run("z-design", "c0010", "--cli", "agy"), 1)
-		if len(tried) != 1 || tried[0] != "agy" {
-			t.Fatalf("%s triggered fallback: tried=%v, want [agy]", nonQuota, tried)
+		r.expect(r.run("z-design", "c0010", "--cli", "agy"), 0, "falling back to claude")
+		if len(tried) != 2 || tried[0] != "agy" || tried[1] != "claude" {
+			t.Fatalf("tried = %v, want [agy claude]", tried)
 		}
-		if got := r.state("c0010").Outcome; got != string(nonQuota) {
-			t.Fatalf("%s state outcome = %q, want %q", nonQuota, got, nonQuota)
+		st := r.state("c0010")
+		if st.Outcome != "ok" || st.CLI != "claude" || len(st.History) != 2 {
+			t.Fatalf("unexpected state: %+v", st)
 		}
+	})
+
+	t.Run("exhaustion across all CLIs", func(t *testing.T) {
+		t.Parallel()
+		r := setup(t)
+		var tried []string
+		r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+			tried = append(tried, req.Argv[0])
+			return ended("quota", "rate limit", 5)
+		}
+		r.expect(r.run("z-design", "c0010", "--cli", "agy"), 1, "agy is out of quota; rerun with --cli <name> to run it on another CLI")
+		if len(tried) != 2 || tried[0] != "agy" || tried[1] != "claude" {
+			t.Fatalf("exhaustion tried = %v, want [agy claude]", tried)
+		}
+		st := r.state("c0010")
+		if st.Outcome != "quota" || !strings.HasPrefix(st.Detail, "agy is out of quota") {
+			t.Fatalf("exhaustion state = %+v", st)
+		}
+	})
+
+	for _, nonQuota := range []modelstep.RunOutcome{"stalled", "stopped"} {
+		t.Run("non-quota "+string(nonQuota)+" does not fallback", func(t *testing.T) {
+			t.Parallel()
+			r := setup(t)
+			var tried []string
+			outcome := nonQuota
+			r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+				tried = append(tried, req.Argv[0])
+				return ended(outcome, "halt", 5)
+			}
+			r.expect(r.run("z-design", "c0010", "--cli", "agy"), 1)
+			if len(tried) != 1 || tried[0] != "agy" {
+				t.Fatalf("%s triggered fallback: tried=%v, want [agy]", nonQuota, tried)
+			}
+			if got := r.state("c0010").Outcome; got != string(nonQuota) {
+				t.Fatalf("%s state outcome = %q, want %q", nonQuota, got, nonQuota)
+			}
+		})
 	}
 }
 
