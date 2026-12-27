@@ -67,6 +67,12 @@ func TestKzoneStderr(t *testing.T) {
 			"zero values": "$ zn work next\nexit 0\n--- stdout\nok\n--- stderr\n" +
 				"data.kalloc.1024: 0 (warn 0, refuse 0)\nzn: note\n" +
 				"$ zn work status\nexit 0\n--- stdout\n--- stderr\n",
+			"d0426 warn suffix": "$ zn work next\nexit 0\n--- stdout\nok\n--- stderr\n" +
+				"data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000) — a reboot is due (panicked at 5000000, d0426)\nzn: note\n" +
+				"$ zn work status\nexit 0\n--- stdout\n--- stderr\n",
+			"d0426 refuse suffix": "$ zn work next\nexit 0\n--- stdout\nok\n--- stderr\n" +
+				"data.kalloc.1024: 10000001 (warn 5000000, refuse 10000000) — not started: reboot now (panicked at 10000000, d0426)\nzn: note\n" +
+				"$ zn work status\nexit 0\n--- stdout\n--- stderr\n",
 		}
 		for label, in := range cases {
 			got, err := portKzoneStderr("work/nothing-ready", in)
@@ -138,15 +144,19 @@ func TestKzoneStderr(t *testing.T) {
 	t.Run("fails closed on malformed data.kalloc.1024 lines in work stderr", func(t *testing.T) {
 		t.Parallel()
 		bad := map[string]string{
-			"no trailing newline": "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000)",
-			"non-numeric count":   "data.kalloc.1024: abc (warn 5000000, refuse 10000000)\n",
-			"non-numeric warn":    "data.kalloc.1024: 5000001 (warn x, refuse 10000000)\n",
-			"non-numeric refuse":  "data.kalloc.1024: 5000001 (warn 5000000, refuse y)\n",
-			"trailing junk":       "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000) extra\n",
-			"missing spaces":      "data.kalloc.1024: 5000001 (warn 5000000,refuse 10000000)\n",
-			"empty value":         "data.kalloc.1024:\n",
-			"negative count":      "data.kalloc.1024: -1 (warn 5000000, refuse 10000000)\n",
-			"crlf":                "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000)\r\n",
+			"no trailing newline":  "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000)",
+			"non-numeric count":    "data.kalloc.1024: abc (warn 5000000, refuse 10000000)\n",
+			"non-numeric warn":     "data.kalloc.1024: 5000001 (warn x, refuse 10000000)\n",
+			"non-numeric refuse":   "data.kalloc.1024: 5000001 (warn 5000000, refuse y)\n",
+			"trailing junk":        "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000) extra\n",
+			"missing spaces":       "data.kalloc.1024: 5000001 (warn 5000000,refuse 10000000)\n",
+			"empty value":          "data.kalloc.1024:\n",
+			"negative count":       "data.kalloc.1024: -1 (warn 5000000, refuse 10000000)\n",
+			"crlf":                 "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000)\r\n",
+			"unknown suffix":       "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000) — something else (panicked at 5000000, d0426)\n",
+			"wrong ticket id":      "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000) — a reboot is due (panicked at 5000000, d0427)\n",
+			"non-numeric panic":    "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000) — not started: reboot now (panicked at abc, d0426)\n",
+			"suffix trailing junk": "data.kalloc.1024: 5000001 (warn 5000000, refuse 10000000) — a reboot is due (panicked at 5000000, d0426) extra\n",
 		}
 		for label, line := range bad {
 			in := "$ zn work next\nexit 0\n--- stdout\n--- stderr\n" + line
