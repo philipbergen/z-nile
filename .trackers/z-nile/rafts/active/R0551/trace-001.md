@@ -1,6 +1,6 @@
 # Trace: R0551
 
-Commit: 19100aa812b97f6854e4c7fd6482764901c4ad04
+Commit: 89e3bd3e4004ef2aebb5c66ca7e7b91e7830a941
 
 ## Claims
 
@@ -20,7 +20,4 @@ Commit: 19100aa812b97f6854e4c7fd6482764901c4ad04
 |---|---|
 | z-nile/app/index.html | f0755:P1, f0755:S1, f0755:AC2, f0755:AC3 |
 | z-nile/app/live.js | f0755:P1, f0755:S1, f0755:AC1, f0755:AC2, f0755:AC4 |
-| z-nile/tests/acceptance/f0630/godview.test.mjs | f0755:AC5 |
-| z-nile/tests/acceptance/f0703/tributary-tiers.test.mjs | f0755:AC5 |
-| z-nile/tests/acceptance/f0712/godview-elk.test.mjs | f0755:AC5 |
 | z-nile/tests/tooling/app-live.node.js | f0755:AC5 |
