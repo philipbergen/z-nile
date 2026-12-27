@@ -471,6 +471,7 @@ if [[ -n $plan ]]; then
     fi
   done
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
+  { [[ $mode == full ]] || picked z-nile; } && [[ -f z-nile/lesson-areas.md ]] && printf 'lessons: stale sources (%s)\n' z-nile/lesson-areas.md
   [[ -f z-nile/lib/repo-hooks/reference-transaction ]] && printf 'hooks: reference-transaction in the git directory (./zn hooks --check)\n'
   { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
   { [[ $mode == full ]] || picked z-nile; } && app_page_wanted && printf 'app page (node): %s\n' z-nile/app
@@ -711,6 +712,9 @@ done
 # an affected or static run checks them when z-nile's files changed (a game-only change does not).
 if [[ -d z-nile/skills ]] && { [[ $mode == full ]] || picked z-nile; }; then
   par_start "skills (./zn skills --check)" ./zn skills --check
+fi
+if [[ -f z-nile/lesson-areas.md ]] && { [[ $mode == full ]] || picked z-nile; }; then
+  par_start "lessons: stale sources" ./zn lessons --stale
 fi
 # the repository hook (c0189): refuses a commit under a fixture identity; a missing one is fixed by ./zn hooks
 [[ -f z-nile/lib/repo-hooks/reference-transaction ]] && par_start "hooks (./zn hooks --check)" ./zn hooks --check

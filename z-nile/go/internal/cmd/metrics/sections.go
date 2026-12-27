@@ -6,6 +6,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/leadfacts"
+	"znile/internal/cmd/lessons"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/leadtime"
 	"znile/internal/store"
@@ -13,11 +14,27 @@ import (
 
 // report is what every registered section reads: the run's environment and tracker, every issue, and the history on HEAD, read once.
 type report struct {
-	m       *metricsRunner
-	issues  []store.Item
-	hist    *spendutil.ParsedHistory
-	histed  bool
-	mainDir string
+	m             *metricsRunner
+	issues        []store.Item
+	hist          *spendutil.ParsedHistory
+	histed        bool
+	lessonsTree   *lessons.Tree
+	lessonsLoaded bool
+	lessonsErr    error
+	mainDir       string
+}
+
+func (r *report) lessonsData() (*lessons.Tree, error) {
+	if !r.lessonsLoaded {
+		r.lessonsLoaded = true
+		t, err := lessons.Load(r.m.e.RepoRoot)
+		if err == nil {
+			r.lessonsTree = &t
+		} else {
+			r.lessonsErr = err
+		}
+	}
+	return r.lessonsTree, r.lessonsErr
 }
 
 // history reads the tracker history on HEAD the first time a section asks; nil when the checkout has none.
@@ -39,6 +56,8 @@ var sections = []section{
 	{"lead time", printLeadTime},
 	{"trust streaks", printTrustStreaks},
 	{"outcomes", printOutcomes},
+	{"review rounds at max", printReviewRoundsAtMax},
+	{"lesson recurrence", printLessonRecurrence},
 }
 
 func (m *metricsRunner) printSections(issues []store.Item) error {
