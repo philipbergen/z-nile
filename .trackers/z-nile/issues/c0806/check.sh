@@ -9,6 +9,6 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: tests/acceptance/f0661/narrowed.spec.luau" env ZN_LUAU_SPECS=run lune run tests/run -- tests/acceptance/f0661/narrowed.spec.luau
 
 finish
