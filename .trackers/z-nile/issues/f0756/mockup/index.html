@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0756 Mockup — Grand Plan 6-layer CFD &amp; phase hours</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc;
+  --line:#e3e0d6; --line-soft:#ece9e0; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a;
+  --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --ok:#146c34; --ok-bg:#d9f6e2;
+  --easy:#0b6b62; --easy-bg:#d5f5ef;
+  --normal:#7a4a00; --normal-bg:#fbefc6;
+  --back:#9a3705; --back-bg:#ffe6d3;
+  --mock:#0f5f7a; --mock-bg:#e1f3f8;
+  --cfd-done:#22c55e; --cfd-run:#38bdf8; --cfd-blocking:#fbbf24; --cfd-blocked:#fb7185; --cfd-ready:#2dd4bf; --cfd-draft:#e7e5e4;
+  --display:"Instrument Serif",Georgia,serif;
+  --sans:"Geist",system-ui,-apple-system,sans-serif;
+  --mono:"Geist Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038;
+  --line:#55493f; --line-soft:#3a332e; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba;
+  --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --ok:#86efac; --ok-bg:#123824;
+  --easy:#5eead4; --easy-bg:#0f3438;
+  --normal:#fcd34d; --normal-bg:#372d10;
+  --back:#fdba74; --back-bg:#412912;
+  --mock:#7fd4ec; --mock-bg:#123a45;
+  --cfd-done:#4ade80; --cfd-run:#38bdf8; --cfd-blocking:#fcd34d; --cfd-blocked:#fda4af; --cfd-ready:#5eead4; --cfd-draft:#57534e;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);padding:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px}
+.top h1{font-family:var(--display);font-size:26px;font-weight:400;margin:0}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:8px;padding:5px 10px;font:600 12.5px var(--sans);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed="true"]{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.mock-note{color:var(--mock);background:var(--mock-bg);border:1px dashed var(--mock);border-radius:999px;padding:2px 9px;font:650 11px var(--mono)}
+.gp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+@media (max-width:1020px){.gp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:680px){.gp-grid{grid-template-columns:minmax(0,1fr)}}
+.gp-trib-card{border:1.5px solid var(--line-ui);border-radius:10px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+.gp-card-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
+.gp-card-h h2{font-family:var(--display);font-size:21px;font-weight:400;margin:0}
+.mono{font-family:var(--mono)}
+.gp-last-run{font-size:11px;color:var(--text-2)}
+.gp-xdep-row{display:flex;flex-wrap:wrap;gap:4px;padding:5px 10px;background:var(--surface-2);border-bottom:1px solid var(--line-soft)}
+.pill{display:inline-flex;border-radius:999px;padding:1px 7px;font-size:10.5px;font-weight:700;border:1px solid currentColor}
+.pill-in{color:var(--back);background:var(--back-bg)}
+.pill-out{color:var(--normal);background:var(--normal-bg)}
+.pill-ok{color:var(--ok);background:var(--ok-bg)}
+.gp-phase-wrap{border-bottom:1px solid var(--line-soft);padding:6px 10px;background:var(--surface);display:flex;flex-direction:column;gap:3px}
+.gp-phase-h{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--text-2);font-weight:600}
+.gp-est-badge{display:inline-block;padding:0 5px;border-radius:999px;font-family:var(--mono);font-size:9.5px;font-weight:650;color:var(--mock);background:var(--mock-bg);border:1px dashed var(--mock)}
+.gp-phase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px;font-size:10.5px}
+.gp-phase-grid div{display:flex;justify-content:space-between;gap:4px}
+.gp-phase-grid span{color:var(--text-2)}
+.gp-phase-grid strong{font-family:var(--mono);font-weight:600;color:var(--text)}
+.gp-cfd-wrap{background:var(--bg);border-bottom:1px solid var(--line-soft);padding:6px 10px}
+.gp-cfd-h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:var(--text-2);margin-bottom:4px;flex-wrap:wrap}
+.gp-cfd-svg{width:100%;height:78px;display:block;border:1px solid var(--line-soft);border-radius:6px;background:var(--surface)}
+.gp-cfd-leg{display:flex;flex-wrap:wrap;gap:3px 7px;font-size:9.5px;color:var(--text-2);margin-top:4px}
+.gp-cfd-leg span{display:inline-flex;align-items:center;gap:3px}
+.gp-cfd-leg strong{font-family:var(--mono);font-weight:650;color:var(--text)}
+.gp-cfd-sw{display:inline-block;width:7px;height:7px;border-radius:2px;flex:none;border:1px solid var(--line)}
+.gp-cfd-sw-done{background:var(--cfd-done)}
+.gp-cfd-sw-running{background:var(--cfd-run)}
+.gp-cfd-sw-blocking{background:var(--cfd-blocking)}
+.gp-cfd-sw-blocked{background:var(--cfd-blocked)}
+.gp-cfd-sw-ready{background:var(--cfd-ready)}
+.gp-cfd-sw-draft{background:var(--cfd-draft)}
+.gp-card-nodes{padding:8px;display:flex;flex-direction:column;gap:6px}
+.node{border:1px solid var(--line-ui);border-left:4px solid var(--easy);border-radius:8px;background:var(--surface);padding:6px 8px;font-size:12px}
+.node.done{border-left-color:var(--ok)}
+.node.blocked{border-left-color:var(--back)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>f0756 Mockup — Grand Plan 6-layer CFD &amp; phase hours</h1>
+    <span class="mock-note">Made-up sample data · synthesized phase hours &amp; history clearly labeled</span>
+  </div>
+  <div class="controls">
+    <button class="btn" id="toggle-theme" type="button">Dark mode</button>
+    <button class="btn" id="toggle-related" type="button" aria-pressed="true">doneScope: related (shows 2 cards, counts keep all)</button>
+  </div>
+</header>
+<main class="gp-grid" id="grid"></main>
+<script>
+"use strict";
+const LAYERS = [
+  { key: "done", label: "Done", token: "--cfd-done" },
+  { key: "running", label: "Run", token: "--cfd-run" },
+  { key: "blocking", label: "Blk'ing", token: "--cfd-blocking" },
+  { key: "blocked", label: "Blkd", token: "--cfd-blocked" },
+  { key: "ready", label: "Ready", token: "--cfd-ready" },
+  { key: "draft", label: "Draft", token: "--cfd-draft" },
+];
+const SAMPLE = [
+  {
+    name: "pipeline", lastRun: "2026-12-23", inTribs: ["gate"], outTribs: ["ui"],
+    counts: { done: 9, running: 2, blocking: 1, blocked: 1, ready: 2, draft: 3 },
+    nodes: [
+      { id: "f0101", title: "Ready queue prioritization", cls: "" },
+      { id: "f0102", title: "Retry backoff on push conflict", cls: "blocked" },
+      { id: "c0098", title: "Prune stale lock files", cls: "done" },
+      { id: "c0094", title: "Faster claim lookup", cls: "done" },
+      { id: "c0090", title: "Guard check output format", cls: "done" },
+    ],
+  },
+  {
+    name: "ui", lastRun: "2026-12-22", inTribs: [], outTribs: ["pipeline"],
+    counts: { done: 4, running: 1, blocking: 1, blocked: 0, ready: 2, draft: 2 },
+    nodes: [
+      { id: "f0755", title: "Grand Plan tributary grid", cls: "" },
+      { id: "f0756", title: "6-layer CFD and phase hours", cls: "" },
+      { id: "c0780", title: "Narrow legacy layout assertions", cls: "done" },
+      { id: "f0482", title: "One-click approval wiring", cls: "done" },
+    ],
+  },
+  {
+    name: "empty-docs", lastRun: "2026-12-10", inTribs: [], outTribs: [],
+    counts: { done: 6, running: 0, blocking: 0, blocked: 0, ready: 0, draft: 0 },
+    nodes: [
+      { id: "c0401", title: "Archive retired handbook", cls: "done" },
+    ],
+  },
+];
+let relatedOnly = true;
+function buildSeries(c) {
+  const n = 8, total = LAYERS.reduce((a, l) => a + c[l.key], 0), out = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const label = "12-" + String(10 + i * 2).padStart(2, "0");
+    if (i === n - 1) { out.push(Object.assign({ date: label }, c)); continue; }
+    const d = Math.round(c.done * t), rem = total - d;
+    const r = Math.min(rem, Math.round(c.running * (0.25 + 0.75 * t)));
+    const bg = Math.min(rem - r, Math.round(c.blocking * t));
+    const bd = Math.min(rem - r - bg, Math.round(c.blocked * t));
+    const ry = Math.min(rem - r - bg - bd, Math.round(c.ready * (0.2 + 0.8 * t)));
+    out.push({ date: label, done: d, running: r, blocking: bg, blocked: bd, ready: ry, draft: rem - r - bg - bd - ry });
+  }
+  return out;
+}
+function estHours(c) {
+  const r1 = v => (Math.round(v * 10) / 10).toFixed(1);
+  return {
+    waiting: r1(c.blocked * 2.5 + c.blocking * 1.5 + c.ready * 0.5 + c.done * 0.4),
+    designing: r1(c.ready * 0.8 + c.done * 0.6 + c.running * 0.5 + c.blocked * 0.4 + c.blocking * 0.4),
+    implementing: r1(c.done * 1.2 + c.running * 0.9 + c.blocking * 0.6),
+    reviewing: r1(c.done * 0.5 + c.running * 0.3 + c.blocking * 0.2),
+  };
+}
+function renderSvg(series) {
+  const w = 216, h = 76, n = series.length;
+  const maxY = Math.max(1, ...series.map(p => LAYERS.reduce((a, l) => a + p[l.key], 0)));
+  const xAt = i => (i / Math.max(1, n - 1)) * w;
+  const yAt = v => h - (v / maxY) * (h - 6);
+  const cum = Array(n).fill(0);
+  const paths = LAYERS.map(l => {
+    const base = cum.slice();
+    const top = cum.map((v, i) => v + series[i][l.key]);
+    top.forEach((v, i) => { cum[i] = v; });
+    const up = top.map((v, i) => (i === 0 ? "M" : "L") + xAt(i).toFixed(1) + "," + yAt(v).toFixed(1)).join(" ");
+    const lo = base.slice().reverse().map((v, i) => "L" + xAt(n - 1 - i).toFixed(1) + "," + yAt(v).toFixed(1)).join(" ");
+    return '<path data-cfd-layer="' + l.key + '" d="' + up + " " + lo + ' Z" fill="var(' + l.token + ')" stroke="var(--surface)" stroke-width="0.6" stroke-linejoin="round"/>';
+  });
+  return '<svg class="gp-cfd-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' + paths.join("") + "</svg>";
+}
+function render() {
+  document.getElementById("grid").innerHTML = SAMPLE.map(t => {
+    const s = buildSeries(t.counts), ph = estHours(t.counts);
+    const pills = t.inTribs.map(x => '<span class="pill pill-in">← ' + x + "</span>").concat(
+      t.outTribs.map(x => '<span class="pill pill-out">→ ' + x + "</span>")
+    ).join("");
+    let shownDone = 0;
+    const nodes = t.nodes.filter(n => n.cls !== "done" || !relatedOnly || ++shownDone <= 2);
+    return '<section class="gp-trib-card">' +
+      '<header class="gp-card-h"><h2>' + t.name + '</h2><span class="gp-last-run mono">last run ' + t.lastRun + "</span></header>" +
+      (pills ? '<div class="gp-xdep-row">' + pills + "</div>" : "") +
+      '<div class="gp-phase-wrap" data-gp-phase-estimated="true" title="Synthesized estimates until per-phase telemetry is collected">' +
+        '<div class="gp-phase-h"><span>Phase hours</span><span class="gp-est-badge">est.</span></div>' +
+        '<div class="gp-phase-grid">' +
+          "<div><span>Wait</span><strong>" + ph.waiting + "h</strong></div>" +
+          "<div><span>Design</span><strong>" + ph.designing + "h</strong></div>" +
+          "<div><span>Impl</span><strong>" + ph.implementing + "h</strong></div>" +
+          "<div><span>Review</span><strong>" + ph.reviewing + "h</strong></div>" +
+        "</div>" +
+      "</div>" +
+      '<div class="gp-cfd-wrap" data-gp-cfd-estimated="true" title="Synthesized historical curve ending at live 6-layer counts">' +
+        '<div class="gp-cfd-h"><span>CFD (tickets) <span class="gp-est-badge">est. history</span></span><span class="mono">' + s[0].date + " → " + s[s.length - 1].date + "</span></div>" +
+        renderSvg(s) +
+        '<div class="gp-cfd-leg">' + LAYERS.map(l => '<span><i class="gp-cfd-sw gp-cfd-sw-' + l.key + '"></i>' + l.label + " <strong>" + t.counts[l.key] + "</strong></span>").join("") + "</div>" +
+      "</div>" +
+      '<div class="gp-card-nodes">' + nodes.map(n => '<div class="node ' + n.cls + '"><span class="mono">' + n.id + "</span> " + n.title + "</div>").join("") + "</div>" +
+    "</section>";
+  }).join("");
+}
+document.getElementById("toggle-theme").addEventListener("click", (e) => {
+  const root = document.documentElement;
+  const dark = root.getAttribute("data-theme") === "dark";
+  root.setAttribute("data-theme", dark ? "light" : "dark");
+  e.target.textContent = dark ? "Dark mode" : "Light mode";
+});
+document.getElementById("toggle-related").addEventListener("click", (e) => {
+  relatedOnly = !relatedOnly;
+  e.target.setAttribute("aria-pressed", String(relatedOnly));
+  e.target.textContent = relatedOnly ? "doneScope: related (shows 2 cards, counts keep all)" : "doneScope: all (shows all cards)";
+  render();
+});
+render();
+</script>
+</body>
+</html>
