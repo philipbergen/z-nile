@@ -1,0 +1,5 @@
+raft: R0557
+main: bf2cc6a0b17c553ac89a187b617ee53753cdc7e9
+tree: 8aad78e2880d2d6a1a8462b4b2005a916ba7d5551e75abe063c4613e0f3b5fd6
+gate: affected
+when: 2026-12-27T21:51:06Z
