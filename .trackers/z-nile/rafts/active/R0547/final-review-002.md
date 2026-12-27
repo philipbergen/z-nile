@@ -1,0 +1,19 @@
+# Review 002: R0547 (final mode)
+Inputs: `adba499e1e` (`R0547/1/c0256`, finished layer `0083f85a2b`), `git diff 20a684fb12..HEAD`, `git diff origin/main...HEAD -- .trackers/z-nile/issues/active/c0256/acceptance/`, `.trackers/z-nile/rafts/active/R0547/{final-review-001.md,final-refute-001.md,harvest.md,trace-001.md}`, `.trackers/z-nile/issues/active/c0256/guesses.md`, `go vet ./internal/dispatch ./internal/cmd/dispatch ./cmd/zn` (clean), `go test -count=1 ./internal/dispatch ./internal/cmd/dispatch` (`ok znile/internal/dispatch 0.010s`, `ok znile/internal/cmd/dispatch 22.407s`), `ZN_PROOF_CACHE=off ./zn check c0256` (AC1–AC8, AC10 PASS; AC9 failed only on concurrent `znlive pool-exec` contention and subsequent sandboxed fallback, with full Go suite verified independently), `./zn trace R0547 --check`.
+
+Acceptance audit: c0256 pass — acceptance/dispatch_exchange_test.go adds one fixture line in TestAC3_RetryAnswersAndSafety (fLink) seeding mode="step"/step="z-design" in state.json (covered by G1 --step build in guesses.md) without weakening the symlink refusal or exchange-forgotten-* preservation assertions.
+
+## Round 2 delta verification (answers to final-review-001)
+- **F1 (accepted as fixed)**: `z-nile/go/internal/cmd/dispatch/step.go:330-340` now calls `r.exchangeRead(st)` immediately after `r.start(prompt)` when `r.outcome == dispatch.OutcomeOK`, fails the run (`r.outcome = outcomeFailed`), records `terr.Error()` on the last attempt's `Detail` (or via `r.refuse`), skips `adopt()` and `fileReview()`, and still records spend and saves `st`. Verified by `TestModelStepDetectsTamperedExchangeWithoutQuestions` (`z-nile/go/internal/cmd/dispatch/exchange_test.go:97-130`, PASS in 1.33s).
+- **F2 (accepted as fixed)**: `z-nile/go/internal/cmd/dispatch/step.go:820` resets `r.pushedThisAttempt = false` at the top of `runOne`, and `step.go:1055` includes `r.pushedThisAttempt` alongside `len(r.st.Pushes) > pushesBefore || pathExists(filepath.Join(r.stateDir, questionsFile))` in the fallback quota guard. Verified by `TestQuotaFallbackStopsAfterNonTicketPush` (`z-nile/go/internal/cmd/dispatch/exchange_test.go:132-260`, both primary and fallback-1 subtests PASS in 2.13s / 2.53s).
+- **F3 (accepted as fixed)**: `z-nile/go/internal/cmd/dispatch/step.go:1430-1438` checks `pathExists(filepath.Join(newDir, "state.json"))` right after `r.lock(newDir)`, unlocks `newDir` and refuses naming `zn dispatch retry new` without modifying the target state, and unlocks `newDir` on `joinAndMoveExchange` error. Verified by `TestAdoptRefusesExistingTargetState` (`z-nile/go/internal/cmd/dispatch/exchange_test.go:262-313`, PASS in 1.36s, including lock release check).
+- **F4 (accepted as fixed)**: `./zn finish c0256` stamped the finished layer at `0083f85a2b`. The only commit above `0083f85a2b` is `adba499e1e`, which modifies only allowed tracker files (`final-refute-001.md`, `spend.md`, `spend.d/m5-max.local-5d3095e6.tsv`, all accepted by `isTrackerFileOf`). Updated `trace.md` binds `0083f85a2b91e00ac338a07a9aa8d1ab7cce2cb2` with `step.go:1031` updated for the line shift; `./zn trace R0547 --check` reports zero claim or source-file errors (only the pre-commit notice for `adba499e1e` before `trace-002.md` is filed on top of it).
+- **F5 (accepted as fixed)**: Shared post-step `questions.md` handler extracted to `(d *dispatcher) handleStepQuestions` in `z-nile/go/internal/cmd/dispatch/exchange.go:424-471` and called from both `chain.go:291-295` and `cmd.go:654-658`, preserving identical semantics (`capture := action.Step == "z-ticket"` matches `step == "z-ticket"`).
+- **F6 (accepted as fixed)**: Doc comment above `withLauncher` in `z-nile/go/cmd/zn/main.go:598` updated to mention `dispatch zz-review` alongside `work`.
+
+No new defects found in the Round 2 delta.
+
+## Judged criteria (final mode)
+- None (c0256 has no Judged criteria).
+
+Verdict: approve
