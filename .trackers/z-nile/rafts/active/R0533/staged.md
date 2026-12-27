@@ -1,0 +1,5 @@
+raft: R0533
+main: 37cbbeb60b4562c78761fa278e657bda5710ef15
+tree: a776d70f9ca3f9f8cb9a9aa67c58d43c08aa09029b1b06bde027e8b9a64df101
+gate: affected
+when: 2026-12-27T04:06:07Z
