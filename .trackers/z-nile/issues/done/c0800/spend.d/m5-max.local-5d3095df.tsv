@@ -1,0 +1,12 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 05:24	affected	0	0	test			121.485	36.705		121.485	tokens,ai
+2026-12-27 05:24	c0800: model id bracket and legacy author match	191	12	build							tokens,wall,cpu,ai
+2026-12-27 05:26	static	0	0	test			115.810	11.342		115.810	tokens,ai
+2026-12-27 05:26	1 spec	0	0	test			5.838	3.523		5.838	tokens,ai
+2026-12-27 05:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 05:29	R0540: add trace-001.md skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 05:30	affected	0	0	test			114.641	21.330		114.641	tokens,ai
+2026-12-27 05:33	affected	0	0	test			138.724	20.212		138.724	tokens,ai
+2026-12-27 05:34	R0540: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 05:35	affected	0	0	test			3.427	4.719		3.427	tokens,ai
+2026-12-27 05:36	R0540: bind c0800	191	12	deliver	31056547	gemini-4-neon-xhigh					wall,cpu,ai
