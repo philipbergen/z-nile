@@ -129,6 +129,7 @@ func (c *collector) addIssues() {
 		}
 		at, from := c.doneAt(i.id)
 		risk, _ := query.ParseRiskLevel(i.front["risk"])
+		assignees, _ := trackerfmt.ParseAssignees(i.front["assignees"])
 		kind := typeOf(i.front["type"])
 		c.m.Issues = append(c.m.Issues, Issue{
 			ID:        i.id,
@@ -154,6 +155,7 @@ func (c *collector) addIssues() {
 			DoneAt:    at,
 			DoneFrom:  from,
 			Risk:      risk,
+			Assignees: assignees,
 			Since:     c.sinceOf(i.id),
 			Spend:     spendOf(i.spend),
 			Dispatch:  c.facts.dispatch[i.id],
@@ -912,7 +914,14 @@ func (m *Model) trackerModel(dropped []livefacts.Dropped) livefacts.TrackerModel
 	for _, p := range m.Projects {
 		for _, row := range m.Tributaries[p.Name] {
 			if !row.Implicit {
-				out.Themes = append(out.Themes, livefacts.ThemeDef{Project: p.Name, Name: row.Name, Purpose: row.Purpose})
+				out.Themes = append(out.Themes, livefacts.ThemeDef{
+					Project:   p.Name,
+					Name:      row.Name,
+					Purpose:   row.Purpose,
+					Deadline:  row.Deadline,
+					POC:       row.POC,
+					Assignees: row.Assignees,
+				})
 			}
 		}
 	}
@@ -928,10 +937,11 @@ func (m *Model) trackerModel(dropped []livefacts.Dropped) livefacts.TrackerModel
 				Claimed: i.Claimed, ClaimedAt: i.ClaimedAt, Asks: i.Asks, DesignStage: i.Design,
 				OpenHuman: openHuman, InFlight: i.InFlight, Work: i.Work,
 			},
-			Raft:   i.Raft,
-			Risk:   i.Risk,
-			Since:  i.Since,
-			DoneAt: i.DoneAt,
+			Raft:      i.Raft,
+			Risk:      i.Risk,
+			Assignees: i.Assignees,
+			Since:     i.Since,
+			DoneAt:    i.DoneAt,
 		})
 	}
 	for _, r := range m.Rafts {

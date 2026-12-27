@@ -82,6 +82,7 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		Title         string        `json:"title"`
 		State         string        `json:"state"`
 		Risk          string        `json:"risk,omitempty"`
+		Assignees     []string      `json:"assignees,omitempty"`
 		DesignStage   string        `json:"design_stage,omitempty"`
 		Problem       string        `json:"problem,omitempty"`
 		Solution      string        `json:"solution,omitempty"`
@@ -105,6 +106,7 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		Members     []string      `json:"members"`
 		DependsOn   []string      `json:"depends_on"`
 		Risk        string        `json:"risk,omitempty"`
+		Assignees   []string      `json:"assignees,omitempty"`
 		DesignStage string        `json:"design_stage,omitempty"`
 		Created     string        `json:"created,omitempty"`
 		Since       *float64      `json:"since,omitempty"`
@@ -295,6 +297,7 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 				Title:         mTitle,
 				State:         mState,
 				Risk:          mRisk,
+				Assignees:     mi.Assignees,
 				DesignStage:   mi.Design,
 				Problem:       trackerfmt.ClipAt(mProb, itemFileClipCap),
 				Solution:      trackerfmt.ClipAt(mSol, itemFileClipCap),
@@ -321,6 +324,7 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		Members:     members,
 		DependsOn:   deps,
 		Risk:        risk,
+		Assignees:   it.Assignees,
 		DesignStage: it.Design,
 		Created:     it.Created,
 		Since:       it.Since,

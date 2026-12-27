@@ -29,8 +29,12 @@ type IndexKey struct {
 
 // TributaryDef describes one defined tributary from a project's tributaries.toml.
 type TributaryDef struct {
-	Name    string `json:"name"`
-	Purpose string `json:"purpose"`
+	Name      string   `json:"name"`
+	Purpose   string   `json:"purpose"`
+	Deadline  string   `json:"deadline,omitempty"`
+	POC       string   `json:"poc,omitempty"`
+	Assignees []string `json:"assignees,omitempty"`
+	Dropped   int      `json:"-"`
 }
 
 // SectionPart holds one markdown section heading, body text, and full byte size.
@@ -122,6 +126,7 @@ type IndexedItem struct {
 	Raft                string
 	Design              string
 	Risk                string
+	Assignees           []string
 	ApprovalMode        string
 	UnitMode            string
 	ProvenanceText      string

@@ -541,3 +541,23 @@ func TestUnitsDesignStageAndOpenHumanAreShapeChecked(t *testing.T) {
 		t.Errorf("dropped %v, want 1 (bogus design_stage)", got["dropped"])
 	}
 }
+
+func TestUnitsSanitizesAssignees(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, "", 0)
+	r.h.UnitsPath = writeUnits(t, `{"version":1,"at":1,"sig":"s","units":[
+ {"id":"f0001","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[],"assignees":[" alice ","alice",""]},
+ {"id":"f0002","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[],"assignees":["","   "]}]}`)
+	facts := unitsOf(t, r)["facts"].(map[string]any)
+	us := facts["units"].([]any)
+	a, b := us[0].(map[string]any), us[1].(map[string]any)
+	if got := a["assignees"].([]any); len(got) != 1 || got[0] != "alice" {
+		t.Errorf("f0001 assignees = %v, want [alice]", got)
+	}
+	if _, has := b["assignees"]; has {
+		t.Errorf("f0002 assignees should be omitted when all dropped: %v", b["assignees"])
+	}
+	if facts["dropped"] != float64(4) {
+		t.Errorf("dropped = %v, want 4", facts["dropped"])
+	}
+}

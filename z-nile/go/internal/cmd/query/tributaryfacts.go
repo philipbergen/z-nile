@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"znile/internal/trackerfmt"
 )
 
 // Purposes of the two implicit tributaries.
@@ -46,6 +48,21 @@ func CheckTributaries(list []Tributary) []string {
 		names[tr.Name] = true
 		if strings.TrimSpace(tr.Purpose) == "" {
 			problems = append(problems, fmt.Sprintf("tributary %s has no purpose", tr.Name))
+		}
+		if tr.Deadline != "" {
+			if err := trackerfmt.ValidateISODate(tr.Deadline); err != nil {
+				problems = append(problems, fmt.Sprintf("tributary %s has an invalid deadline: %s", tr.Name, err.Error()))
+			}
+		}
+		if tr.POC != "" {
+			if err := trackerfmt.ValidatePOC(tr.POC); err != nil {
+				problems = append(problems, fmt.Sprintf("tributary %s has an invalid poc: %s", tr.Name, err.Error()))
+			}
+		}
+		if len(tr.Assignees) > 0 {
+			if _, err := trackerfmt.ValidateAssignees(tr.Assignees); err != nil {
+				problems = append(problems, fmt.Sprintf("tributary %s has invalid assignees: %s", tr.Name, err.Error()))
+			}
 		}
 	}
 	return problems
@@ -125,13 +142,16 @@ func ClassifyUnit(u UnitFact) Standing {
 
 // TributaryRow is one tributary with the four counts of its units.
 type TributaryRow struct {
-	Name       string `json:"name"`
-	Purpose    string `json:"purpose"`
-	Implicit   bool   `json:"implicit"`
-	Done       int    `json:"done"`
-	InFlight   int    `json:"inFlight"`
-	Waiting    int    `json:"waiting"`
-	NotStarted int    `json:"notStarted"`
+	Name       string   `json:"name"`
+	Purpose    string   `json:"purpose"`
+	Deadline   string   `json:"deadline,omitempty"`
+	POC        string   `json:"poc,omitempty"`
+	Assignees  []string `json:"assignees,omitempty"`
+	Implicit   bool     `json:"implicit"`
+	Done       int      `json:"done"`
+	InFlight   int      `json:"inFlight"`
+	Waiting    int      `json:"waiting"`
+	NotStarted int      `json:"notStarted"`
 }
 
 // TributaryMember is one unit counted under a tributary.
@@ -151,7 +171,15 @@ func CountTributaries(list []Tributary, members []TributaryMember) []TributaryRo
 	}
 	for _, tr := range list {
 		if _, ok := at[tr.Name]; !ok {
-			add(tr.Name, tr.Purpose, false)
+			at[tr.Name] = len(rows)
+			rows = append(rows, TributaryRow{
+				Name:      tr.Name,
+				Purpose:   tr.Purpose,
+				Deadline:  tr.Deadline,
+				POC:       tr.POC,
+				Assignees: slices.Clone(tr.Assignees),
+				Implicit:  false,
+			})
 		}
 	}
 	if slices.ContainsFunc(members, func(m TributaryMember) bool {

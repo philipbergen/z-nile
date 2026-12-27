@@ -10,6 +10,7 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/projects"
+	"znile/internal/trackerfmt"
 )
 
 // Tributary constants name the tributaries definition file and the two implicit tributaries.
@@ -21,8 +22,11 @@ const (
 
 // Tributary describes one named tributary definition from tributaries.toml.
 type Tributary struct {
-	Name    string
-	Purpose string
+	Name      string
+	Purpose   string
+	Deadline  string
+	POC       string
+	Assignees []string
 }
 
 // ParseTributaries parses a project root's tributaries.toml text and validates its schema.
@@ -61,7 +65,7 @@ func ParseTributaries(text string) ([]Tributary, error) {
 			if k == "units" {
 				return nil, fmt.Errorf("%s: tributary %d has a units key: membership is the unit's own tributary: line, not a list here", TributariesFile, idx)
 			}
-			if k != "name" && k != "purpose" {
+			if k != "name" && k != "purpose" && k != "deadline" && k != "poc" && k != "assignees" {
 				return nil, fmt.Errorf("%s: tributary %d has an unknown key %s", TributariesFile, idx, k)
 			}
 		}
@@ -78,7 +82,55 @@ func ParseTributaries(text string) ([]Tributary, error) {
 			}
 			purpose = pStr
 		}
-		out = append(out, Tributary{Name: name, Purpose: purpose})
+		deadline := ""
+		if dVal, hasDeadline := entry["deadline"]; hasDeadline {
+			dStr, okDeadline := dVal.(string)
+			if !okDeadline {
+				return nil, fmt.Errorf("%s: tributary %s has a deadline that is not a string", TributariesFile, name)
+			}
+			if err := trackerfmt.ValidateISODate(dStr); err != nil {
+				return nil, fmt.Errorf("%s: tributary %s has an invalid deadline: %s", TributariesFile, name, err.Error())
+			}
+			deadline = dStr
+		}
+		poc := ""
+		if pVal, hasPOC := entry["poc"]; hasPOC {
+			pStr, okPOC := pVal.(string)
+			if !okPOC {
+				return nil, fmt.Errorf("%s: tributary %s has a poc that is not a string", TributariesFile, name)
+			}
+			if err := trackerfmt.ValidatePOC(pStr); err != nil {
+				return nil, fmt.Errorf("%s: tributary %s has an invalid poc: %s", TributariesFile, name, err.Error())
+			}
+			poc = strings.TrimSpace(pStr)
+		}
+		var assignees []string
+		if aVal, hasAssignees := entry["assignees"]; hasAssignees {
+			aList, okList := aVal.([]any)
+			if !okList {
+				return nil, fmt.Errorf("%s: tributary %s has assignees that is not a list", TributariesFile, name)
+			}
+			raw := make([]string, 0, len(aList))
+			for _, item := range aList {
+				s, okStr := item.(string)
+				if !okStr {
+					return nil, fmt.Errorf("%s: tributary %s has assignees with a non-string entry", TributariesFile, name)
+				}
+				raw = append(raw, s)
+			}
+			validated, err := trackerfmt.ValidateAssignees(raw)
+			if err != nil {
+				return nil, fmt.Errorf("%s: tributary %s has invalid assignees: %s", TributariesFile, name, err.Error())
+			}
+			assignees = validated
+		}
+		out = append(out, Tributary{
+			Name:      name,
+			Purpose:   purpose,
+			Deadline:  deadline,
+			POC:       poc,
+			Assignees: assignees,
+		})
 	}
 	return out, nil
 }

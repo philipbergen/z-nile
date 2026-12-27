@@ -6,7 +6,10 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"syscall"
+
+	"znile/internal/trackerfmt"
 )
 
 // The themes facts are written by the engine's board refresh (themes.json); these types are the shape the daemon passes on,
@@ -31,13 +34,16 @@ type themeUnit struct {
 	Ids       list[string] `json:"ids"`
 }
 type themeRow struct {
-	ID      string          `json:"id"`
-	Project string          `json:"project"`
-	Title   string          `json:"title"`
-	Purpose string          `json:"purpose"`
-	Counts  themeCounts     `json:"counts"`
-	Workers list[string]    `json:"workers"`
-	Units   list[themeUnit] `json:"units"`
+	ID        string          `json:"id"`
+	Project   string          `json:"project"`
+	Title     string          `json:"title"`
+	Purpose   string          `json:"purpose"`
+	Deadline  string          `json:"deadline,omitempty"`
+	POC       string          `json:"poc,omitempty"`
+	Assignees list[string]    `json:"assignees,omitempty"`
+	Counts    themeCounts     `json:"counts"`
+	Workers   list[string]    `json:"workers"`
+	Units     list[themeUnit] `json:"units"`
 }
 type themeFacts struct {
 	Version        int            `json:"version"`
@@ -107,6 +113,23 @@ func (h *Handler) readThemes() (themesView, string) {
 	kept := make(list[themeRow], 0, len(fs.Themes))
 	for _, th := range fs.Themes {
 		if nameShape.MatchString(th.ID) {
+			if th.Deadline != "" && trackerfmt.ValidateISODate(th.Deadline) != nil {
+				th.Deadline = ""
+				fs.Dropped++
+			}
+			if th.POC != "" {
+				if trackerfmt.ValidatePOC(th.POC) != nil {
+					th.POC = ""
+					fs.Dropped++
+				} else {
+					th.POC = strings.TrimSpace(th.POC)
+				}
+			}
+			if len(th.Assignees) > 0 {
+				keptA, dropA := trackerfmt.SanitizeAssignees(th.Assignees)
+				th.Assignees = keptA
+				fs.Dropped += dropA
+			}
 			kept = append(kept, th)
 		} else {
 			fs.Dropped++

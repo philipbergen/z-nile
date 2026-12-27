@@ -1001,6 +1001,8 @@ z-nile/go/internal/trackerfmt/designrecord.go
 z-nile/go/internal/trackerfmt/done_check_digest.go
 z-nile/go/internal/trackerfmt/done_check_digest_test.go
 z-nile/go/internal/trackerfmt/overrides.go
+z-nile/go/internal/trackerfmt/ownership.go
+z-nile/go/internal/trackerfmt/ownership_test.go
 z-nile/go/internal/trackerfmt/provenance.go
 z-nile/go/internal/trackerfmt/ready.go
 z-nile/go/internal/trackerfmt/ready_test.go

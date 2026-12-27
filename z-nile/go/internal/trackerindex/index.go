@@ -856,6 +856,11 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 			item.Type = t
 		}
 	}
+	if kind == "issue" && fm["assignees"] != "" {
+		if parsed, err := trackerfmt.ParseAssignees(fm["assignees"]); err == nil {
+			item.Assignees = parsed
+		}
+	}
 	if sz, err := strconv.Atoi(strings.TrimSpace(fm["size"])); err == nil {
 		item.Size = sz
 	}

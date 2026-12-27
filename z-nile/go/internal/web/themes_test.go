@@ -121,6 +121,33 @@ func TestThemesServesTheFactsAndOnlyTheKnownFields(t *testing.T) {
 	}
 }
 
+func TestThemesSanitizesOwnershipFields(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, "", 0)
+	r.h.ThemesPath = writeThemes(t, `{"version":1,"at":1,"live":true,"approvalsScope":"","commit":"abc","themes":[
+ {"id":"ui","project":"p","title":"ui","purpose":"p","deadline":"2027-01-15","poc":" philip ","assignees":["alice","bob"],"counts":{},"workers":[],"units":[]},
+ {"id":"bad","project":"p","title":"bad","purpose":"p","deadline":"2026-02-30","poc":"  ","assignees":["ok","ok",""],"counts":{},"workers":[],"units":[]}]}`)
+	facts := themesOf(t, r)["facts"].(map[string]any)
+	themes := facts["themes"].([]any)
+	ui := themes[0].(map[string]any)
+	if ui["deadline"] != "2027-01-15" || ui["poc"] != "philip" || len(ui["assignees"].([]any)) != 2 {
+		t.Errorf("ui = %+v", ui)
+	}
+	bad := themes[1].(map[string]any)
+	if _, has := bad["deadline"]; has {
+		t.Errorf("bad deadline not dropped: %+v", bad)
+	}
+	if _, has := bad["poc"]; has {
+		t.Errorf("bad poc not dropped: %+v", bad)
+	}
+	if a := bad["assignees"].([]any); len(a) != 1 || a[0] != "ok" {
+		t.Errorf("bad assignees = %+v", a)
+	}
+	if facts["dropped"] != float64(4) {
+		t.Errorf("dropped = %v, want 4", facts["dropped"])
+	}
+}
+
 func TestThemesUnreadableFileIsNamedNotServed(t *testing.T) {
 	t.Parallel()
 	for name, text := range map[string]string{"not json": "{", "wrong version": `{"version":2,"themes":[]}`, "no themes": `{"version":1}`, "wrong shape": `{"version":1,"themes":{"a":1}}`} {

@@ -8,6 +8,8 @@ import (
 	"os"
 	"regexp"
 	"syscall"
+
+	"znile/internal/trackerfmt"
 )
 
 // maxUnits is the largest units file the daemon reads (the real one is a few hundred KB).
@@ -51,6 +53,7 @@ type unit struct {
 	HasQuestions bool         `json:"has_questions,omitempty"`
 	HasOpenHuman bool         `json:"has_open_human,omitempty"`
 	OpenHuman    list[string] `json:"open_human,omitempty"`
+	Assignees    list[string] `json:"assignees,omitempty"`
 }
 type unitFacts struct {
 	Version      int        `json:"version"`
@@ -191,6 +194,11 @@ func (h *Handler) readUnits() (unitsView, string) {
 		if u.Since != nil && *u.Since < 0 {
 			u.Since = nil
 			fs.Dropped++
+		}
+		if len(u.Assignees) > 0 {
+			keptA, dropA := trackerfmt.SanitizeAssignees(u.Assignees)
+			u.Assignees = keptA
+			fs.Dropped += dropA
 		}
 		kept = append(kept, u)
 	}

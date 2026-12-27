@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"znile/internal/store"
+	"znile/internal/tomlx"
 	"znile/internal/trackerfmt"
 )
 
@@ -62,44 +63,62 @@ func effectiveMainStatus(fm map[string]string, where string) string {
 }
 
 func parseTributariesTOML(text string) []TributaryDef {
-	var out []TributaryDef
-	var cur *TributaryDef
-	for _, rawLine := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		line := strings.TrimSpace(rawLine)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if line == "[[tributary]]" {
-			out = append(out, TributaryDef{})
-			cur = &out[len(out)-1]
-			continue
-		}
-		if cur == nil {
-			continue
-		}
-		k, v, ok := strings.Cut(line, "=")
+	doc, err := tomlx.Parse(text)
+	if err != nil {
+		return nil
+	}
+	rawList, ok := doc["tributary"].([]any)
+	if !ok {
+		return nil
+	}
+	filtered := make([]TributaryDef, 0, len(rawList))
+	for _, rawEntry := range rawList {
+		entry, ok := rawEntry.(map[string]any)
 		if !ok {
 			continue
 		}
-		k = strings.TrimSpace(k)
-		v = strings.TrimSpace(v)
-		if unq, uerr := strconv.Unquote(v); uerr == nil {
-			v = unq
-		} else if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
-			v = v[1 : len(v)-1]
+		name, ok := entry["name"].(string)
+		if !ok || name == "" {
+			continue
 		}
-		switch k {
-		case "name":
-			cur.Name = v
-		case "purpose":
-			cur.Purpose = v
+		tr := TributaryDef{Name: name}
+		if p, ok := entry["purpose"].(string); ok {
+			tr.Purpose = p
 		}
-	}
-	filtered := make([]TributaryDef, 0, len(out))
-	for _, tr := range out {
-		if tr.Name != "" {
-			filtered = append(filtered, tr)
+		if rawD, hasD := entry["deadline"]; hasD {
+			if d, ok := rawD.(string); ok && trackerfmt.ValidateISODate(d) == nil {
+				tr.Deadline = d
+			} else {
+				tr.Dropped++
+			}
 		}
+		if rawP, hasP := entry["poc"]; hasP {
+			if p, ok := rawP.(string); ok && trackerfmt.ValidatePOC(p) == nil {
+				tr.POC = strings.TrimSpace(p)
+			} else {
+				tr.Dropped++
+			}
+		}
+		if rawA, hasA := entry["assignees"]; hasA {
+			if aList, ok := rawA.([]any); ok {
+				raw := make([]string, 0, len(aList))
+				for _, item := range aList {
+					if s, okStr := item.(string); okStr {
+						raw = append(raw, s)
+					} else {
+						tr.Dropped++
+					}
+				}
+				kept, dropped := trackerfmt.SanitizeAssignees(raw)
+				tr.Dropped += dropped
+				if len(kept) > 0 {
+					tr.Assignees = kept
+				}
+			} else {
+				tr.Dropped++
+			}
+		}
+		filtered = append(filtered, tr)
 	}
 	return filtered
 }

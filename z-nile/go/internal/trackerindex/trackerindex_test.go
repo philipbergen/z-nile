@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -270,4 +271,91 @@ func warmPass(ctx context.Context, t *testing.T, idx *trackerindex.Index) time.D
 	p95 := durs[len(durs)*95/100]
 	t.Logf("E3 820-item warm query latency: min=%v median=%v p95=%v max=%v", durs[0], durs[50], p95, durs[len(durs)-1])
 	return p95
+}
+
+func TestThemesAndUnitsOwnershipViews(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFile := func(rel, body string) {
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeFile(".trackers/z-nile/tributaries.toml", strings.Join([]string{
+		"[[tributary]]",
+		`name = "ui"`,
+		`purpose = "UI work"`,
+		`deadline = "2027-01-15"`,
+		`poc = " philip "`,
+		"assignees = [",
+		`  "alice",`,
+		`  'bob',`,
+		"]",
+		"",
+		"[[tributary]]",
+		`name = "bad"`,
+		`purpose = "Still kept"`,
+		`deadline = "2026-02-30"`,
+		`poc = "   "`,
+		`assignees = ["ok", "ok", ""]`,
+		"",
+		"[[tributary]]",
+		`name = "BAD_NAME"`,
+		`purpose = "Invalid name"`,
+		`deadline = "2028-05-01"`,
+		`poc = "ghost"`,
+		`assignees = ["ghost"]`,
+	}, "\n"))
+	writeFile(".trackers/z-nile/issues/f0001/f0001.md", "---\nid: f0001\ntype: feature\ntitle: Owned\nslug: owned\ntributary: ui\nassignees: [alice, 'bob']\ndesign: draft\nstatus: new-a-b-c\n---\n# f0001\n")
+	gitRun(t, dir, "init", "-b", "main")
+	gitRun(t, dir, "add", ".")
+	gitRun(t, dir, "commit", "-m", "fixture")
+
+	idx := trackerindex.New(trackerindex.Config{RepoRoot: dir})
+	ctx := context.Background()
+	snap, _, err := idx.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defs := snap.Tributaries[".trackers/z-nile"]
+	if len(defs) != 3 {
+		t.Fatalf("defs = %+v", defs)
+	}
+	if defs[0].Deadline != "2027-01-15" || defs[0].POC != "philip" || !slices.Equal(defs[0].Assignees, []string{"alice", "bob"}) {
+		t.Errorf("defs[0] = %+v", defs[0])
+	}
+	if defs[1].Name != "bad" || defs[1].Purpose != "Still kept" || defs[1].Deadline != "" || defs[1].POC != "" || !slices.Equal(defs[1].Assignees, []string{"ok"}) || defs[1].Dropped != 4 {
+		t.Errorf("defs[1] = %+v (want Dropped=4)", defs[1])
+	}
+	thBody, _, ok := idx.ThemesJSON(ctx)
+	if !ok {
+		t.Fatal("ThemesJSON not ok")
+	}
+	var thEnv struct {
+		Facts struct {
+			Themes  []map[string]any `json:"themes"`
+			Dropped int              `json:"dropped"`
+		} `json:"facts"`
+	}
+	if err := json.Unmarshal(thBody, &thEnv); err != nil {
+		t.Fatal(err)
+	}
+	if thEnv.Facts.Dropped != 4 {
+		t.Errorf("facts.dropped = %d, want 4", thEnv.Facts.Dropped)
+	}
+	if thEnv.Facts.Themes[0]["deadline"] != "2027-01-15" || thEnv.Facts.Themes[0]["poc"] != "philip" {
+		t.Errorf("theme[0] = %+v", thEnv.Facts.Themes[0])
+	}
+	for _, th := range thEnv.Facts.Themes {
+		if th["id"] == "unsorted" {
+			if th["deadline"] != nil || th["poc"] != nil || th["assignees"] != nil {
+				t.Errorf("unsorted row mutated by invalid tributary name: %+v", th)
+			}
+		}
+	}
 }

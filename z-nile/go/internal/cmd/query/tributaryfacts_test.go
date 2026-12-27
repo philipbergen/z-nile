@@ -1,6 +1,7 @@
 package query
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -8,8 +9,10 @@ import (
 func TestCheckTributaries(t *testing.T) {
 	t.Parallel()
 	got := CheckTributaries([]Tributary{
-		{Name: "fine-name", Purpose: "p"}, {Name: "fine-name", Purpose: "p"}, {Purpose: "p"},
+		{Name: "fine-name", Purpose: "p", Deadline: "2027-01-15", POC: "philip", Assignees: []string{"alice", "bob"}},
+		{Name: "fine-name", Purpose: "p"}, {Purpose: "p"},
 		{Name: "done", Purpose: "p"}, {Name: "Bad", Purpose: "p"}, {Name: "a--b", Purpose: "p"}, {Name: "x"},
+		{Name: "bad-own", Purpose: "p", Deadline: "2026-02-30", POC: "   ", Assignees: []string{"a", "a"}},
 	})
 	want := []string{
 		"tributary fine-name is named twice",
@@ -18,6 +21,9 @@ func TestCheckTributaries(t *testing.T) {
 		"tributary Bad: a name is lowercase words joined by hyphens",
 		"tributary a--b: a name is lowercase words joined by hyphens",
 		"tributary x has no purpose",
+		`tributary bad-own has an invalid deadline: invalid calendar date "2026-02-30"`,
+		"tributary bad-own has an invalid poc: must not be empty or blank",
+		`tributary bad-own has invalid assignees: duplicate assignee "a"`,
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("problems = %q", got)
@@ -67,19 +73,22 @@ func TestClassifyUnitOrder(t *testing.T) {
 
 func TestCountTributaries(t *testing.T) {
 	t.Parallel()
-	list := []Tributary{{Name: "a", Purpose: "pa"}, {Name: "b", Purpose: "pb"}}
+	list := []Tributary{
+		{Name: "a", Purpose: "pa", Deadline: "2027-01-15", POC: "philip", Assignees: []string{"alice"}},
+		{Name: "b", Purpose: "pb"},
+	}
 	rows := CountTributaries(list, []TributaryMember{
 		{"a", StandingDone}, {"a", StandingFlight}, {"a", StandingOwner}, {"a", StandingApproval}, {"a", StandingOpen},
 		{"gone", StandingOpen}, {TributaryEarlier, StandingDone},
 	})
 	want := []TributaryRow{
-		{Name: "a", Purpose: "pa", Done: 1, InFlight: 1, Waiting: 2, NotStarted: 1},
+		{Name: "a", Purpose: "pa", Deadline: "2027-01-15", POC: "philip", Assignees: []string{"alice"}, Done: 1, InFlight: 1, Waiting: 2, NotStarted: 1},
 		{Name: "b", Purpose: "pb"},
 		{Name: TributaryUnsorted, Purpose: UnsortedPurpose, Implicit: true, NotStarted: 1},
 		{Name: TributaryEarlier, Purpose: EarlierPurpose, Implicit: true, Done: 1},
 	}
-	if !slices.Equal(rows, want) {
-		t.Errorf("rows = %+v", rows)
+	if !reflect.DeepEqual(rows, want) {
+		t.Errorf("rows = %+v, want %+v", rows, want)
 	}
 	if got := CountTributaries(list, nil); len(got) != 2 {
 		t.Errorf("an implicit tributary with no units is a row: %+v", got)

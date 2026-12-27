@@ -23,3 +23,11 @@
 - Pros: Zero wire growth when unused, keeps existing exact-key web tests green, and keeps live dashboard available while zn audit fails closed
 - Cons: Consumers must treat missing optional keys as unset
 - Ref: none
+
+## D4 | implementation | 2026-12-27 | Check control chars before trimming assignees
+- Trigger: choice
+- Choice: Call hasControlChar(raw) before strings.TrimSpace(raw) in ValidateAssignees and SanitizeAssignees
+- Alternatives: TrimSpace first then check control chars
+- Pros: Rejects/drops trailing newlines and tabs instead of silently stripping them
+- Cons: Slightly stricter than post-trim check; spaces are still trimmed
+- Ref: none

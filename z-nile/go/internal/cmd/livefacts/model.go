@@ -24,10 +24,11 @@ type ItemFact struct {
 // IssueFact is an issue of the model.
 type IssueFact struct {
 	ItemFact
-	Raft   string   // "" when none
-	Risk   string   // its `risk:` level ("normal" when absent, "" when invalid)
-	Since  *float64 // when its current status began (history's last open spell), UTC epoch seconds
-	DoneAt *float64 // when it entered done/, UTC epoch seconds
+	Raft      string   // "" when none
+	Risk      string   // its `risk:` level ("normal" when absent, "" when invalid)
+	Assignees []string // optional ticket assignees from frontmatter
+	Since     *float64 // when its current status began (history's last open spell), UTC epoch seconds
+	DoneAt    *float64 // when it entered done/, UTC epoch seconds
 }
 
 // RaftItemFact is a raft of the model.

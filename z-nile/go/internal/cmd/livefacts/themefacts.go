@@ -54,13 +54,16 @@ type ComingUnit struct {
 
 // ThemeFact is one row of the themes overview.
 type ThemeFact struct {
-	ID      string       `json:"id"`
-	Project string       `json:"project"`
-	Title   string       `json:"title"`
-	Purpose string       `json:"purpose"`
-	Counts  ThemeCounts  `json:"counts"`
-	Workers []string     `json:"workers"`
-	Units   []ComingUnit `json:"units"`
+	ID        string       `json:"id"`
+	Project   string       `json:"project"`
+	Title     string       `json:"title"`
+	Purpose   string       `json:"purpose"`
+	Deadline  string       `json:"deadline,omitempty"`
+	POC       string       `json:"poc,omitempty"`
+	Assignees []string     `json:"assignees,omitempty"`
+	Counts    ThemeCounts  `json:"counts"`
+	Workers   []string     `json:"workers"`
+	Units     []ComingUnit `json:"units"`
 }
 
 // ThemeFacts is the content of themes.json.
@@ -192,7 +195,10 @@ func BuildThemeFacts(in ThemeInput) ThemeFacts {
 		return rows[k]
 	}
 	for _, def := range in.Themes {
-		row(def.Project, def.Name, def.Purpose)
+		r := row(def.Project, def.Name, def.Purpose)
+		r.Deadline = def.Deadline
+		r.POC = def.POC
+		r.Assignees = slices.Clone(def.Assignees)
 	}
 	for _, u := range in.Units {
 		seen := make(map[string]bool)

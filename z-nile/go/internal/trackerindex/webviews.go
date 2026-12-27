@@ -312,6 +312,7 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 		HasQuestions bool       `json:"has_questions,omitempty"`
 		HasOpenHuman bool       `json:"has_open_human,omitempty"`
 		OpenHuman    []string   `json:"open_human,omitempty"`
+		Assignees    []string   `json:"assignees,omitempty"`
 	}
 	type wireUnitsFacts struct {
 		Version      int        `json:"version"`
@@ -379,6 +380,9 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 			DependsOn: deps,
 			Risk:      risk,
 			Since:     it.Since,
+		}
+		if it.Kind == "issue" && len(it.Assignees) > 0 {
+			wu.Assignees = slices.Clone(it.Assignees)
 		}
 		if state == "backlog" || state == "active" {
 			wu.Problem = it.Preview.Problem
@@ -469,6 +473,11 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 			u.Since = nil
 			dropped++
 		}
+		if len(u.Assignees) > 0 {
+			keptA, dropA := trackerfmt.SanitizeAssignees(u.Assignees)
+			u.Assignees = keptA
+			dropped += dropA
+		}
 		units = append(units, u)
 	}
 
@@ -510,13 +519,16 @@ func encodeThemesView(snap *Snapshot) ([]byte, string) {
 		IDs       []string `json:"ids"`
 	}
 	type wireThemeRow struct {
-		ID      string          `json:"id"`
-		Project string          `json:"project"`
-		Title   string          `json:"title"`
-		Purpose string          `json:"purpose"`
-		Counts  wireCounts      `json:"counts"`
-		Workers []string        `json:"workers"`
-		Units   []wireThemeUnit `json:"units"`
+		ID        string          `json:"id"`
+		Project   string          `json:"project"`
+		Title     string          `json:"title"`
+		Purpose   string          `json:"purpose"`
+		Deadline  string          `json:"deadline,omitempty"`
+		POC       string          `json:"poc,omitempty"`
+		Assignees []string        `json:"assignees,omitempty"`
+		Counts    wireCounts      `json:"counts"`
+		Workers   []string        `json:"workers"`
+		Units     []wireThemeUnit `json:"units"`
 	}
 	type wireThemesFacts struct {
 		Version        int            `json:"version"`
@@ -563,9 +575,39 @@ func encodeThemesView(snap *Snapshot) ([]byte, string) {
 		return a
 	}
 
+	dropped := 0
+	seenOwner := map[string]bool{}
 	for _, p := range snap.Projects {
 		for _, tr := range snap.Tributaries[p.Root] {
-			ensureTheme(p.Name, tr.Name, tr.Purpose)
+			dropped += tr.Dropped
+			a := ensureTheme(p.Name, tr.Name, tr.Purpose)
+			if !tributaryNameRe.MatchString(tr.Name) {
+				continue
+			}
+			tk := p.Name + "\x00" + tr.Name
+			if seenOwner[tk] {
+				continue
+			}
+			seenOwner[tk] = true
+			if tr.Deadline != "" {
+				if trackerfmt.ValidateISODate(tr.Deadline) == nil {
+					a.row.Deadline = tr.Deadline
+				} else {
+					dropped++
+				}
+			}
+			if tr.POC != "" {
+				if trackerfmt.ValidatePOC(tr.POC) == nil {
+					a.row.POC = strings.TrimSpace(tr.POC)
+				} else {
+					dropped++
+				}
+			}
+			if len(tr.Assignees) > 0 {
+				keptA, droppedA := trackerfmt.SanitizeAssignees(tr.Assignees)
+				dropped += droppedA
+				a.row.Assignees = keptA
+			}
 		}
 	}
 
@@ -675,7 +717,7 @@ func encodeThemesView(snap *Snapshot) ([]byte, string) {
 			ApprovalsScope: "",
 			Commit:         shortSHA(snap.Key.MainCommitSHA),
 			Themes:         rows,
-			Dropped:        0,
+			Dropped:        dropped,
 		},
 	}
 	b, err := json.Marshal(env)
