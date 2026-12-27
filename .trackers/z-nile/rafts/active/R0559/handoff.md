@@ -70,3 +70,28 @@
 - Editing `G16` in place was refused by `./zn finish` (`guesses.md` is append-only); resolved by restoring `G16` verbatim and appending `G17`.
 - Local `v == "approve"` check in `trackerindex/index.go` failed `TestNoGoSourceRecordsAnApproval`; resolved by reusing `trackerfmt.VerdictOf`/`trackerfmt.VerdictPasses`.
 - `./zn finish f0562` failed `preflight static -> go test (z-nile/go)` with `signal-jail: signal confinement could not be enforced on macOS` after shared `znlive` (`pid 87226`) restarted with `"can_sandbox": false`.
+
+## 2026-12-27, f0562, step
+
+### Decided and why
+- Confirmed all 4 fixes from `final-review-001.md` (`F1`–`F4`) are committed in finish commit `595c92ff94` (pushed to `origin/R0559/1/f0562`).
+- Verified `./zn explain f0562` (`contract 75f2ea0bbbdc3984fa2b53faa80e3893c6f2ca244ad29b30a2b01a9449457713`, `ok`), `TestEvalWorktreeStaged_ReadinessAndGateMode` (`PASS`, 25.50s), and `app-explainer-staged.test.mjs` (`pass 1, fail 0`, 3090.15ms).
+- Updated `trace.md` skeleton to `595c92ff942b62796375deeb3488be9398ff754c` (including `z-nile/go/internal/trackerindex/staged_test.go`), wrote `final-refute-001.md` answering `F1`–`F4` with `consequences:`, committed with `--phase code-review`, and posted `Review 001 addressed` on PR #1712.
+- Did not launch Round 2 final review because `./zn work next R0559` returns `wait - R0559 waits for approval before final review: f0562 (changed: guesses); walk them with ./zn approve R0559.`
+
+### Done and left
+- Done:
+  - `f0562` finished at `595c92ff94`, `explainer.html` valid (`./zn explain f0562` ok).
+  - `final-review-001.md` answered in `final-refute-001.md` and `trace.md` updated to `595c92ff94`.
+- Left:
+  - Human runs `./zn approve f0562` (or `./zn approve R0559`) to approve build-step guesses `G7`–`G17` and the audited acceptance fixture adaptations.
+  - After approval, resume `z-code` to run final review Round 2 (`./zn dispatch zz-review R0559 --mode final`), confirm harvest, and land via `./zn done R0559`.
+
+### Key files
+- `.trackers/z-nile/rafts/active/R0559/{final-review-001.md,final-refute-001.md,trace.md,handoff.md}`
+- `.trackers/z-nile/issues/active/f0562/{explainer.html,guesses.md,f0562.md}`
+- `z-nile/go/internal/trackerindex/{index.go,staged_test.go}`
+- `z-nile/app/live.js`
+
+### Tried and failed
+- Running `node --test` on `app-explainer-staged.test.mjs` without `./zn run --time` was refused by the pre-tool hook, and running from repo root failed to resolve `tests/tooling/app-page-harness.js`; succeeded from `z-nile/` via `../zn run --time 60 -- node --test ...`.
