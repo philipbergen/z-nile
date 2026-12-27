@@ -1103,9 +1103,34 @@ local REAPER = table.concat({
 	-- the command holds neither end, so it can't keep the watchdog waiting
 	'close $r; close $w; exec { $ARGV[0] } @ARGV or die "exec: $!"; }',
 	-- the launcher keeps $w open until it exits
-	"close $r; setpgrp($pid, $pid);",
+	"close $r; setpgrp($pid, $pid); my $t0 = time;",
 	"for my $s (qw(INT TERM HUP)) { $SIG{$s} = sub { kill $s, -$pid } }",
 	"waitpid($pid, 0); my $st = $?;",
+	-- c0132: a killed sweeper is reported before the group is stopped, while everything left in it is still there. The
+	-- watchdog was forked before sandbox-exec, so it is outside the jail: a spec's group signal can't reach it, a group
+	-- signal from outside does. It is the member whose command line is this launcher's own (a fork, never exec'd). pgrep,
+	-- not ps: /bin/ps is setuid, which the jail refuses to exec. What can't be read is `?`, never a finding
+	[=[my $swept = ($ENV{PICKMAN_REAP_SWEPT} // '') eq '1' && ($st & 127); my @report;]=],
+	[=[if ($swept) { my $secs = time - $t0; my $at = localtime;]=],
+	[=[my $top = $ENV{PICKMAN_REAP_TOP} // ''; my $up = 'unknown';]=],
+	[=[if ($top =~ /^[1-9]\d*$/) { $up = (kill(0, $top) || $!{EPERM}) ? 'alive' : 'gone' } else { $top = '?' }]=],
+	[=[my ($mem) = (`sysctl -n kern.memorystatus_level 2>/dev/null` // '') =~ /^(\d+)/; $mem //= '?';]=],
+	[=[my ($swap) = (`sysctl -n vm.swapusage 2>/dev/null` // '') =~ /used = (\S+)/; $swap //= '?';]=],
+	[=[my $self = $$; my $own = getpgrp(); my $me;]=],
+	[=[for (`pgrep -lf -a -g $own 2>/dev/null`) { $me = $1 if /^$self (.*)$/ }]=],
+	[=[my @group = `pgrep -lf -a -g $pid 2>/dev/null`; my $x = ($? == -1 || ($? & 127)) ? -1 : $? >> 8;]=],
+	[=[my $wd = '?'; my @list; my $count = 'group unread'; my $reading = 'unread, no conclusion';]=],
+	[=[if (defined $me && ($x == 0 || $x == 1)) { $wd = 'gone';]=],
+	[=[for (@group) { next unless /^(\d+) (.*)$/; my ($p, $c) = ($1, $2);]=],
+	[=[if ($c eq $me) { $wd = "alive (pid $p)" } else { push @list, "tests/run:   $p " . substr($c, 0, 200) . "\n" } }]=],
+	[=[my $n = @list; $count = "$n other process(es) still in the group";]=],
+	[=[if ($wd eq 'gone') { $reading = $n ? "the watchdog was signalled with the sweeper, the rest of the group was not"]=],
+	[=[: "the whole group was signalled from outside the jail" }]=],
+	[=[else { $reading = $n ? "the sweeper's pid alone was signalled"]=],
+	[=[: "the whole group was signalled from inside the jail, or the sweeper alone after the specs ended" } }]=],
+	[=[@report = (sprintf("tests/run: the jail's sweeper was killed (signal %d): processes the specs left may still run. Stop and report this.\n", $st & 127),]=],
+	[=["tests/run: who: at $at, ${secs}s after the specs started; launcher $self (the run's top process $top, $up); memory $mem% free, swap used $swap; specs group $pid (the sweeper's own pid); watchdog $wd; $count; reading: $reading\n",]=],
+	[=[@list) }]=],
 	-- whatever is left in the group, the watchdog included
 	"kill 'KILL', -$pid;",
 	-- with the specs stopped, unlink every symlink at the top of the cache folder it was given, never following one
@@ -1114,12 +1139,10 @@ local REAPER = table.concat({
 	"my $c = $ENV{PICKMAN_REAP_CACHE}; if (defined $c && $c ne '' && opendir(my $dh, $c)) {",
 	"for my $e (readdir $dh) { unlink \"$c/$e\" if $e ne '.' && $e ne '..' && -l \"$c/$e\" } closedir $dh }",
 	-- a spec can kill the jail's sweeper (same sandbox): then its leftovers may live on, so the run fails (c0076)
-	"if (($ENV{PICKMAN_REAP_SWEPT} // '') eq '1' && ($st & 127)) {",
+	"if ($swept) {",
 	"if (defined $c && $c ne '' && opendir(my $sdh, $c)) {",
 	'for my $se (readdir $sdh) { unlink "$c/$se" if $se =~ /^spec-cache-stage-.*\\.json$/ } closedir $sdh }',
-	"printf STDERR",
-	'"tests/run: the jail\'s sweeper was killed (signal %d): processes the specs left may still run. Stop and report this.\\n",',
-	"$st & 127; exit 1 }",
+	"print STDERR @report; exit 1 }",
 	"exit($st & 127 ? 128 + ($st & 127) : $st >> 8);",
 }, " ")
 fence.REAPER = REAPER
@@ -1570,7 +1593,7 @@ function fence.enter()
 	local before = snapshot(cache)
 	local argv = {
 		"-c",
-		"unset PICKMAN_REAP_SWEPT PICKMAN_REAP_CACHE ZN_SCRATCH_DIR "
+		"unset PICKMAN_REAP_SWEPT PICKMAN_REAP_CACHE PICKMAN_REAP_TOP ZN_SCRATCH_DIR "
 			.. table.concat(fence.STEP_VARS, " ")
 			.. " "
 			.. table.concat(fence.CLI_VARS, " ")
@@ -1609,6 +1632,7 @@ function fence.enter()
 	local launchEnv: { [string]: string } = {
 		PICKMAN_REAP_CACHE = cache,
 		PICKMAN_REAP_SWEPT = if prefix[1] == "sandbox-exec" then "1" else "",
+		PICKMAN_REAP_TOP = myPid(),
 	}
 	-- c0524 (G2): the Go zn the runner built before the jail, which a fixture's ./zn inside the jail runs
 	fence.passPrebuiltZn(launchEnv)
