@@ -1,0 +1,5 @@
+raft: R0514
+main: 5ff7a7302be66aa713c3b6b2976e3652833d762c
+tree: 370228c7ad4f13a6e2ff851ead730ac3c0c8bec01ff04fb2384070a7dac2b00d
+gate: affected
+when: 2026-12-27T00:29:23Z
