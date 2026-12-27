@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="aec55b1f30bdc86d54e3919526c1e0491bc9ee2ddd1c8cab9edd5d8a0be85292">
+<title>c0256: Dispatch retry passes answer</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead { margin: 0; font-size: 1.02rem; color: var(--text-2); max-width: 72ch; }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
+  h2 { margin: 0; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .sec-note { font-size: 0.82rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.86em; background: var(--surface-2); padding: 0.08em 0.35em; border-radius: 4px; }
+  .idea-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem; margin-top: 1rem; }
+  .callout { border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem 1rem; background: var(--surface-2); }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); flex: 1; }
+  svg.diagram { display: block; width: 100%; min-width: 380px; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.9rem; }
+  .choice { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.05rem; background: var(--bg); display: flex; flex-direction: column; gap: 0.55rem; }
+  .choice h3 { margin: 0; font-size: 0.96rem; line-height: 1.3; color: var(--text); }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.89rem; }
+  .choice li { position: relative; padding-left: 1.25rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; top: 0; font-family: "Geist Mono", ui-monospace, monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); margin-top: 0.15rem; }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-group-head span.cnt { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.15rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.84rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0256</span>
+      <span class="pill ok">chore · Go redesign</span>
+      <span class="pill teal">normal · ~950 lines</span>
+      <span class="pill">contract aec55b1f30bd</span>
+    </div>
+    <h1>c0256: Dispatch retry passes answer</h1>
+    <p class="lead">Gives headless <code>./zn dispatch</code> a sealed, dated <code>exchange/</code> log of asks, questions, and replies so <code>./zn dispatch retry</code> carries the user's answer into the re-run step and safely adopts captures without double-filing issues.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">Go-native redesign after c0524</span>
+    </div>
+    <p style="margin:0">Previously, when a headless <code>./zn dispatch</code> step wrote <code>questions.md</code> and stopped, running <code>./zn dispatch retry &lt;id&gt;</code> renamed the file to <code>answered-N.md</code> and re-ran the step with no link to the question or reply. This chore records every ask, question, and reply as dated <code>NNN-&lt;kind&gt;.md</code> files under <code>.cache/dispatch/&lt;id&gt;/exchange/</code>, validates integrity with SHA-256 digests in <code>state.json</code>, accepts <code>--answer</code>, <code>--answer-file</code>, or edited <code>questions.md</code>, and tracks broker push intents so captures are never created twice.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Every re-run step receives the ordered, dated conversation in its prompt; captures survive crashes and stops via <code>retry new</code> and move or join their exchange onto the created issue.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Coexists with <code>c0250</code>'s escalation/block flow per ruling <code>F4(a)</code> (2026-12-20). Zero game code changes; prompts with no exchange stay byte-for-byte identical.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">c0117 Go dispatcher</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="34" width="128" height="62" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="84" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Step stops</text>
+          <text x="84" y="79" text-anchor="middle" font-size="10.5" fill="var(--text-2)">questions.md</text>
+          <line x1="148" y1="65" x2="180" y2="65" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="178,59 190,65 178,71" fill="var(--accent)"/>
+          <rect x="192" y="34" width="116" height="62" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="250" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">retry &lt;id&gt;</text>
+          <text x="250" y="79" text-anchor="middle" font-size="10.5" fill="var(--warn-fg)">moves to answered-1</text>
+          <line x1="308" y1="65" x2="340" y2="65" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="338,59 350,65 338,71" fill="var(--accent)"/>
+          <rect x="352" y="34" width="88" height="62" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="396" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="var(--warn-fg)">Re-run</text>
+          <text x="396" y="79" text-anchor="middle" font-size="10.5" fill="var(--warn-fg)">no answer</text>
+          <rect x="20" y="120" width="420" height="46" rx="8" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1"/>
+          <text x="230" y="140" text-anchor="middle" font-size="11" fill="var(--text-2)">dispatch new counts origin's whole issue list</text>
+          <text x="230" y="156" text-anchor="middle" font-size="10.5" fill="var(--text-2)">no original words kept · no push intent · blank retry ID</text>
+        </svg>
+      </div>
+      <p class="caption">Answers written to <code>questions.md</code> were moved aside and never named in the re-run prompt; captures lost original words and could collide with concurrent sessions.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">25 paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Pure dispatch core</span><span class="cnt">4</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/dispatch/exchange.go</code><span class="desc">New pure module: naming, strict date/step parsing, ordering, 999 cap, seal diff, 64 KiB/NUL checks, editor compare.</span></li>
+            <li><code class="path">z-nile/go/internal/dispatch/exchange_test.go</code><span class="desc">Pure unit tests covering edge cases and mutants.</span></li>
+            <li><code class="path">z-nile/go/internal/dispatch/prompt.go</code><span class="desc">Adds <code>ExchangeInfo</code> with ask-only, asker re-run, no-reply/withdrawn/unknown, other-step, and nested parent forms.</span></li>
+            <li><code class="path">z-nile/go/internal/dispatch/chain.go</code><span class="desc">Uses display ID <code>new</code> when <code>Facts.ID</code> is empty on capture stops.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Dispatcher adapter &amp; broker</span><span class="cnt">8</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/exchange.go</code><span class="desc">New safe adapter: <code>Lstat</code> symlink guards, <code>fsx.ReplaceFile</code>, <code>freeName</code>, strict read/append, set-aside, and join helpers.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/exchange_test.go</code><span class="desc">Adapter unit tests (planted links, adoption lock refusal, tampering spend, merge-base failures).</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/cmd.go</code><span class="desc">Parses <code>--answer</code>, <code>--answer-file</code>, <code>--forget-exchange</code>; handles pre-flight refusals, half-state recovery, and by-hand guards.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/step.go</code><span class="desc">Records push intents in broker hook, guards quota fallback after action, withdraws deleted questions, handles nested stops.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/broker.go</code><span class="desc">Adds <code>brokerPushWithIntent</code>; keeps <code>brokerPush</code> wrapper for existing callers.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/brokerland.go</code><span class="desc">Accepts optional intent hook before pushing staged landings.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/state.go</code><span class="desc">Adds optional alphabetical fields <code>Answering</code>, <code>Pushes</code>, and <code>Sealed</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/chain.go</code><span class="desc">Wires capture start/adoption state updates into the chain loop.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>CLI caller dir &amp; help</span><span class="cnt">4</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/guardutil/env.go</code><span class="desc">Adds <code>CallerDir string</code> field to <code>guardutil.Env</code>.</span></li>
+            <li><code class="path">z-nile/go/cmd/zn/wave_d1.go</code><span class="desc">Populates <code>CallerDir</code> in <code>waveEnv</code> so relative <code>--answer-file</code> resolves inside or outside the checkout.</span></li>
+            <li><code class="path">z-nile/go/cmd/zn/main.go</code><span class="desc">Documents <code>--answer</code>, <code>--answer-file</code>, and <code>--forget-exchange</code> in usage text.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/stateutil/render.go</code><span class="desc">Mirrors the updated dispatch retry usage text.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Overridden goldens &amp; docs</span><span class="cnt">9</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/porttest/testdata/port/golden-dispatch__questions.txt</code><span class="desc">Updated for <code>sealed</code> in <code>state.json</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/porttest/testdata/port/golden-dispatch__new.txt</code><span class="desc">Updated for <code>retry new</code> and ask-only prompt paragraph.</span></li>
+            <li><code class="path">z-nile/go/internal/porttest/testdata/port/golden-dispatch__new-in-a-project.txt</code><span class="desc">Updated for <code>retry new</code> and ask-only prompt paragraph.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0594/golden-dispatch__questions.txt</code><span class="desc">Mirror of porttest golden.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0594/golden-dispatch__new.txt</code><span class="desc">Mirror of porttest golden.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0594/golden-dispatch__new-in-a-project.txt</code><span class="desc">Mirror of porttest golden.</span></li>
+            <li><code class="path">z-nile/skills/zz-rules/SKILL.md</code><span class="desc">Appends <strong>Questions and answers</strong> (c0256) bullet to Dispatch.</span></li>
+            <li><code class="path">z-nile/skills/z-idea/SKILL.md</code><span class="desc">Appends ask-before-creating sentences to step 2.</span></li>
+            <li><code class="path">z-nile/README.md</code><span class="desc">Appends one sentence to <strong>The dispatcher.</strong> bullet.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">sealed exchange + intent tracking</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="18" y="30" width="132" height="72" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="84" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">exchange/</text>
+          <text x="84" y="74" text-anchor="middle" font-size="10" fill="var(--ok-fg)">001-ask · 002-question</text>
+          <text x="84" y="90" text-anchor="middle" font-size="10" fill="var(--ok-fg)">003-answer (sealed)</text>
+          <line x1="150" y1="66" x2="180" y2="66" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="178,60 190,66 178,72" fill="var(--ok-fg)"/>
+          <rect x="192" y="30" width="124" height="72" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="254" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">retry &lt;id|new&gt;</text>
+          <text x="254" y="74" text-anchor="middle" font-size="10" fill="var(--teal-fg)">--answer / --answer-file</text>
+          <text x="254" y="90" text-anchor="middle" font-size="10" fill="var(--teal-fg)">or edited questions.md</text>
+          <line x1="316" y1="66" x2="346" y2="66" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="344,60 356,66 344,72" fill="var(--ok-fg)"/>
+          <rect x="358" y="30" width="84" height="72" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="400" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">Re-run</text>
+          <text x="400" y="76" text-anchor="middle" font-size="10" fill="var(--ok-fg)">reads full</text>
+          <text x="400" y="90" text-anchor="middle" font-size="10" fill="var(--ok-fg)">history</text>
+          <rect x="18" y="120" width="424" height="46" rx="8" fill="var(--accent-bg)" stroke="var(--accent-line)" stroke-width="1"/>
+          <text x="230" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="var(--accent)">Broker records {base, sha} push intent before git push</text>
+          <text x="230" y="156" text-anchor="middle" font-size="10.5" fill="var(--text-2)">retry new adopts exact capture issue · joins exchanges under lock</text>
+        </svg>
+      </div>
+      <p class="caption">Every message is dated, sealed, and symlink-checked. Crashed or stopped captures adopt cleanly without duplicating issues or overwriting live issue state.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs (D1–D3 in decisions.md)</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Numbered markdown files with SHA-256 seal</h3>
+        <div class="tag-row">Format &amp; integrity (D1)</div>
+        <ul class="pros">
+          <li>Matches <code>c0260</code>'s human-readable dated markdown contract.</li>
+          <li>SHA-256 seal and <code>os.Lstat</code> checks catch tampering and symlinks.</li>
+        </ul>
+        <ul class="cons">
+          <li>More small files (capped at 999) than a single JSONL log.</li>
+          <li>Damaged exchanges require <code>--forget-exchange</code> to recover.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Black-box Go acceptance suite</h3>
+        <div class="tag-row">Testing (D2)</div>
+        <ul class="pros">
+          <li>Follows <code>c0720</code> (Go-only) and <code>c0665</code> (black-box contract cap).</li>
+          <li>Runs identically pre- and post-promotion with zero helper coupling.</li>
+        </ul>
+        <ul class="cons">
+          <li>Compiles <code>zn</code> once per AC run (~1–2s with shared build cache).</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 3: <code>guardutil.Env.CallerDir</code></h3>
+        <div class="tag-row">CLI resolution (D3)</div>
+        <ul class="pros">
+          <li>Resolves relative <code>--answer-file</code> inside and outside the checkout.</li>
+          <li>Avoids exporting a new env var that could leak to child CLIs or <code>fence.sh</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds one struct field to <code>guardutil.Env</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0256 · zn-contract aec55b1f30bd · self-contained explainer · run ./zn explain c0256</footer>
+
+</div>
+</body>
+</html>
