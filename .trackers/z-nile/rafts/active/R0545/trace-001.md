@@ -1,6 +1,6 @@
 # Trace: R0545
 
-Commit: a67362396adde9804b0318a9b220a52de6646c48
+Commit: c966b94f5571a430226a9170893fc627a1b59659
 
 ## Claims
 
@@ -29,7 +29,7 @@ Commit: a67362396adde9804b0318a9b220a52de6646c48
 | f0421:AC2: shared callers and exact effort-carrying offers stay consistent across guardutil | .trackers/z-nile/issues/active/f0421/f0421.md:70 | .trackers/z-nile/issues/active/f0421/check.sh:58 | z-nile/go/internal/cmd/guardutil/models.go:1267, z-nile/go/internal/cmd/guardutil/models.go:1566, z-nile/go/internal/cmd/guardutil/modelpreflight.go:204 |
 | f0421:AC3: catalog guardrails fail closed for closer catalogs, unplaced or upward entries, duplicates, -fast, and missing offers | .trackers/z-nile/issues/active/f0421/f0421.md:72 | .trackers/z-nile/issues/active/f0421/check.sh:59 | z-nile/go/internal/cmd/guardutil/models.go:1272, z-nile/go/internal/cmd/guardutil/models.go:1566 |
 | f0421:AC4: root .models.toml carries the minimal catalog and offers seed with zero routing changes | .trackers/z-nile/issues/active/f0421/f0421.md:71 | .trackers/z-nile/issues/active/f0421/check.sh:60 | .models.toml:119, .models.toml:126, .models.toml:132, .models.toml:143, .models.toml:151, .models.toml:169 |
-| f0421:AC5: Go hygiene, touched package unit tests, and promoted root lineup specs pass | .trackers/z-nile/issues/active/f0421/f0421.md:133 | .trackers/z-nile/issues/active/f0421/check.sh:61 | z-nile/go/internal/cmd/guardutil/catalog_test.go:8, z-nile/go/internal/cmd/guardutil/catalog_test.go:37, z-nile/go/internal/cmd/guardutil/catalog_test.go:81, z-nile/go/internal/cmd/guardutil/catalog_test.go:118 |
+| f0421:AC5: Go hygiene, touched package unit tests, and promoted root lineup specs pass | .trackers/z-nile/issues/active/f0421/f0421.md:133 | .trackers/z-nile/issues/active/f0421/check.sh:61 | z-nile/go/internal/cmd/guardutil/catalog_test.go:8, z-nile/go/internal/cmd/guardutil/catalog_test.go:37, z-nile/go/internal/cmd/guardutil/catalog_test.go:81, z-nile/go/internal/cmd/guardutil/catalog_test.go:116, z-nile/go/internal/cmd/guardutil/catalog_test.go:192 |
 | f0421:AC6: None. | .trackers/z-nile/issues/active/f0421/f0421.md:218 | .trackers/z-nile/issues/active/f0421/check.sh:61 | z-nile/go/internal/cmd/guardutil/models.go:1272 |
 | f0421:AC7: None. | .trackers/z-nile/issues/active/f0421/f0421.md:221 | .trackers/z-nile/issues/active/f0421/check.sh:61 | z-nile/go/internal/cmd/guardutil/models.go:1272 |
 
