@@ -201,6 +201,10 @@ func ConfiguredEntries(layers []ModelsLayer, cliFilter string) ([]ConfiguredEntr
 			for _, alias := range Aliases {
 				if s, has := def.Aliases[alias]; has {
 					pushSetting(cliName, fmt.Sprintf("[clis.%s].%s", cliName, alias), s)
+				} else if cfg.Catalog != nil {
+					if cd := catalogLevel(cliName, &def, cfg.Catalog, alias); cd != nil {
+						pushSetting(cliName, fmt.Sprintf("[clis.%s].%s", cliName, alias), *cd)
+					}
 				}
 			}
 			for _, alias := range Aliases {

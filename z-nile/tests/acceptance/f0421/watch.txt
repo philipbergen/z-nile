@@ -1,0 +1,4 @@
+.models.toml
+z-nile/go/internal/cmd/guardutil/catalog_test.go
+z-nile/go/internal/cmd/guardutil/modelpreflight.go
+z-nile/go/internal/cmd/guardutil/models.go
