@@ -1164,33 +1164,7 @@ func RecordAndCommit(ctx context.Context, env guardutil.Env, tracker *store.Trac
 
 // ReviewNoteFor returns the same-model review note when modelName matches a writer spend row of item in phase.
 func ReviewNoteFor(dir string, tracker *store.Tracker, item store.Item, phase, modelName string) string {
-	owners := []store.Item{item}
-	if item.Kind == store.KindRaft && phase == "build" {
-		if members, err := tracker.Members(item.ID); err == nil {
-			owners = members
-		}
-	}
-	writers := make([]string, 0)
-	seen := make(map[string]bool)
-	for _, owner := range owners {
-		lifeCut := spendutil.ItemLifeCut(filepath.Join(dir, filepath.FromSlash(owner.Doc)))
-		rows, err := spendutil.RowsForItem(context.Background(), dir, nil, owner.ID, filepath.Join(dir, filepath.FromSlash(owner.Dir)), lifeCut, false)
-		if err != nil {
-			return ""
-		}
-		for _, r := range rows {
-			if r.Phase == phase && r.Model != "" && !seen[r.Model] {
-				seen[r.Model] = true
-				writers = append(writers, r.Model)
-			}
-		}
-	}
-	for _, w := range writers {
-		if guardutil.SameModel(modelName, w) {
-			return fmt.Sprintf("(same-model: reviewed on %s's model, which wrote the text)", w)
-		}
-	}
-	return ""
+	return spendutil.ReviewRecNoteFor(tracker, item, phase, modelName, dir)
 }
 
 // WatchUpkeep rewrites tracked watch files when staged renames or deletes touch watched paths (watchmap.Upkeep).

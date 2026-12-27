@@ -6,10 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"znile/internal/gitx"
+	"znile/internal/projects"
 	"znile/internal/store"
 )
 
@@ -353,5 +355,108 @@ func TestParseHistoryAndDoneDays(t *testing.T) {
 	days := HistoryDoneDays(context.Background(), tmp, env)
 	if days == nil || days["f0010"] == "" {
 		t.Fatalf("expected f0010 done day, got %+v", days)
+	}
+}
+
+func TestSpendWritersRaftPrepAndErrors(t *testing.T) {
+	t.Parallel()
+	env := cleanTestEnv(t)
+	repo := t.TempDir()
+	runGit(t, repo, env, "init", "-q", "-b", "main")
+	write := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/rafts/R0010/R0010.md", "---\nid: R0010\ntype: chore\ntitle: Sample\nslug: sample\nissues: [c0010, c0011]\nstatus: prepared-a-b-c\n---\n# R0010\n")
+	write(".trackers/z-nile/issues/c0010/c0010.md", "---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nraft: R0010\ndepends_on: []\nstatus: prepared-a-b-c\n---\n# c0010\n")
+	write(".trackers/z-nile/issues/c0010/spend.d/host-00000001.tsv",
+		"when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n"+
+			"2026-12-21 10:00\tprep\t12\t2\tprep\t500\tclaude-opus-4-6\t\t\t\t\twall,cpu,ai\n"+
+			"2026-12-21 10:01\tprep\t1\t0\tprep\t100\t\t\t\t\t\twall,cpu,ai\n")
+	write(".trackers/z-nile/issues/c0011/c0011.md", "---\nid: c0011\ntype: chore\ntitle: Two\nslug: two\nraft: R0010\ndepends_on: []\nstatus: prepared-a-b-c\n---\n# c0011\n")
+	write(".trackers/z-nile/issues/c0011/spend.d/host-00000002.tsv",
+		"when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n"+
+			"2026-12-21 10:02\tprep\t5\t1\tprep\t200\tclaude-opus-4-6\t\t\t\t\twall,cpu,ai\n"+
+			"2026-12-21 10:03\tprep\t3\t0\tprep\t150\tclaude-sonnet-4-6\t\t\t\t\twall,cpu,ai\n"+
+			"2026-12-21 10:04\tbuild\t9\t1\tbuild\t300\tgemini-4-neon\t\t\t\t\twall,cpu,ai\n")
+	write(".trackers/z-nile/rafts/R0020/R0020.md", "---\nid: R0020\ntype: chore\ntitle: Empty\nslug: empty\nissues: []\nstatus: prepared-a-b-c\n---\n# R0020\n")
+	write(".trackers/z-nile/rafts/R0030/R0030.md", "---\nid: R0030\ntype: chore\ntitle: Broken\nslug: broken\nissues: [c9999]\nstatus: prepared-a-b-c\n---\n# R0030\n")
+	runGit(t, repo, env, "add", "-A")
+	runGit(t, repo, env, "commit", "-qm", "seed")
+
+	reg, err := projects.Load(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := store.NewTracker(repo, reg)
+
+	// Raft prep discovers unique models across members in order, skipping empty models and ignoring subject prefix.
+	r10, err := tr.Get("R0010")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, why := SpendWriters(tr, *r10, "prep", repo)
+	want := []string{"claude-opus-4-6", "claude-sonnet-4-6"}
+	if why != "" || !slices.Equal(got, want) {
+		t.Fatalf("SpendWriters(R0010, prep) = (%v, %q), want (%v, \"\")", got, why, want)
+	}
+
+	// Raft build still discovers member build rows.
+	gotBuild, whyBuild := SpendWriters(tr, *r10, "build", repo)
+	if whyBuild != "" || !slices.Equal(gotBuild, []string{"gemini-4-neon"}) {
+		t.Fatalf("SpendWriters(R0010, build) = (%v, %q), want ([gemini-4-neon], \"\")", gotBuild, whyBuild)
+	}
+
+	// Raft with no members returns empty list and exact missing-row reason.
+	r20, err := tr.Get("R0020")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotEmpty, whyEmpty := SpendWriters(tr, *r20, "prep", repo)
+	if len(gotEmpty) != 0 || whyEmpty != "R0020 has no prep spend row with a model" {
+		t.Fatalf("SpendWriters(R0020, prep) = (%v, %q)", gotEmpty, whyEmpty)
+	}
+
+	// tr.Members error propagates with the expected refusal wording.
+	badRepo := t.TempDir()
+	badWrite := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(badRepo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	badWrite("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	badWrite(".trackers/z-nile/rafts/R0030/R0030.md", "---\nid: R0030\ntype: chore\ntitle: Broken\nslug: broken\nissues: [c0030]\nstatus: prepared-a-b-c\n---\n# R0030\n")
+	badWrite(".trackers/z-nile/issues/c0030/c0030.md", "---\nid: c0030\nbroken frontmatter without closing fence\n")
+	badReg, err := projects.Load(badRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badTr := store.NewTracker(badRepo, badReg)
+	r30, err := badTr.Get("R0030")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotErr, whyErr := SpendWriters(badTr, *r30, "prep", badRepo)
+	if len(gotErr) != 0 || !strings.HasPrefix(whyErr, "the spend rows of R0030 could not be read (") {
+		t.Fatalf("SpendWriters(R0030, prep) = (%v, %q)", gotErr, whyErr)
+	}
+
+	// ReviewRecNoteFor matches member prep writers for raft design-review.
+	note := ReviewRecNoteFor(tr, *r10, "prep", "claude-opus-4-6", repo)
+	wantNote := "(same-model: reviewed on claude-opus-4-6's model, which wrote the text)"
+	if note != wantNote {
+		t.Fatalf("ReviewRecNoteFor(R0010, prep) = %q, want %q", note, wantNote)
 	}
 }
