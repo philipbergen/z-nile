@@ -177,3 +177,9 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-27 23:20	static	0	0	test			22.713	3.041		22.713	tokens,ai
 2026-12-27 23:22	R0550: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
 2026-12-27 23:28	f0219: update explainer.html for contract 181c38071b38 (G4)	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 23:33	static	0	0	test			2.377	2.911		2.377	tokens,ai
+2026-12-27 23:33	1 spec	0	0	test			8.290	3.029		8.290	tokens,ai
+2026-12-27 23:33	1 spec	0	0	test			9.399	3.212		9.399	tokens,ai
+2026-12-27 23:33	2 specs	0	0	test			6.738	3.117		6.738	tokens,ai
+2026-12-27 23:36	review-001	0	0	code-review	315845	gemini-4-neon-high	398.723	17.740	398.723		
+2026-12-27 23:36	f0219: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
