@@ -21,3 +21,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-27 22:27	R0551: refresh explainer.html for G5 and answer final-review-002 F1	0	0	code-review							tokens,wall,cpu,ai
 2026-12-27 22:27	R0551: record prompt-failure note, harvest, and refute-002 sha	0	0	deliver							tokens,wall,cpu,ai
 2026-12-27 22:28	R0551: fix Prompt failure quote format	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 22:28	R0551: cite z-design/conflict-claims-read-the-other-edit in harvest	0	0	deliver							tokens,wall,cpu,ai

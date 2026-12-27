@@ -1,4 +1,4 @@
 - final-review-001 F1 (erred zz-execute, upstream z-design): one-off: c0780 narrowing missed h.elOf() truthy EMPTY stub and !grandPlan guard on eCross; fixed by prerequisite chore c0812 on origin/main
 - final-review-001 F2 (erred zz-execute): one-off: paintGod(true) omitted inserting optional cross-toggle control group on grand-plan to columns/elk layout switch
 - final-review-002 F1 (erred zz-execute): one-off: explainer.html needed contract hash refresh and G4/G5 card after appending G5
-- note max final rounds (2), design prompt unclear (erred z-design): one-off: E3 read-only inspection of c0780 missed elOf() truthy stub and !grandPlan guard on eCross
+- note max final rounds (2), design prompt unclear (erred z-design): z-design/conflict-claims-read-the-other-edit
