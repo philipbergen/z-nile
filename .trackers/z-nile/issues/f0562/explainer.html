@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="3cc311904da494442fc9281dce6ed162b8f1e7d7c32feb15c54276d82ee7402b">
+<meta name="zn-contract" content="ab589f3468ab75235920ae96f8b4ea38e95324a73e33896115a2d9ad30e24473">
 <title>f0562 — Web approve integrates explainer pages and staged auto-landing</title>
 <style>
   :root {
@@ -202,7 +202,7 @@
       <span class="pill accent">f0562</span>
       <span class="pill ok">feature · normal</span>
       <span class="pill teal">tributary: ui</span>
-      <span class="pill">contract 3cc311904da4</span>
+      <span class="pill">contract ab589f3468ab</span>
     </div>
     <h1>f0562: Web approve integrates explainer pages and staged auto-landing</h1>
     <p class="lead">Surface validated <code>explainer.html</code> sections and <code>staged.md</code> merge-rehearsal controls inside God View's Item Sidepane and Approval Outbox, and make <code>POST /api/approve</code> validate explainers headless and auto-land staged active rafts on final approval.</p>
@@ -346,14 +346,14 @@
     </div>
     <div class="choices-grid">
       <div class="choice">
-        <h3>Choice 1: Depend on active chore c0780 (G5)</h3>
+        <h3>Choice 1: Depend on prerequisite chore c0780 (G5)</h3>
         <div class="tag-row">Override sequencing</div>
         <ul class="pros">
-          <li>Reuses active chore <code>c0780</code> (<code>R0495</code>) that already narrows <code>f0630/godview.test.mjs</code> for both slots.</li>
+          <li>Reuses prerequisite chore <code>c0780</code> (<code>R0495</code>, now <code>done</code>) that narrowed <code>f0630/godview.test.mjs</code> for both slots.</li>
           <li>Drops closed <code>c0576</code> (<code>f0482</code> already committed its explainer fixtures).</li>
         </ul>
         <ul class="cons">
-          <li><code>./zn ready f0562</code> waits until <code>R0495</code> moves <code>c0780</code> into <code>done/</code>.</li>
+          <li>Sequenced behind <code>R0495</code> moving <code>c0780</code> into <code>done/</code> (now satisfied on <code>origin/main</code>).</li>
         </ul>
       </div>
       <div class="choice">
@@ -381,7 +381,7 @@
     </div>
   </section>
 
-  <footer class="foot">f0562 · zn-contract 3cc311904da4 · self-contained explainer · run ./zn explain f0562</footer>
+  <footer class="foot">f0562 · zn-contract ab589f3468ab · self-contained explainer · run ./zn explain f0562</footer>
 
 </div>
 </body>
