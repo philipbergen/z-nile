@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="36bd40046d6e4bf33edc3263b73be74f879d697b352e4d181e1a5711369de126">
+<title>c0801: Retire f0661 list rotation</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0801</span>
+      <span class="pill ok">chore · normal</span>
+      <span class="pill teal">approval: auto</span>
+      <span class="pill">contract 36bd40046d6e</span>
+    </div>
+    <h1>c0801: Retire f0661 list rotation</h1>
+    <p class="lead">Replace ticket-index model rotation in <code>guardutil.PickIndex</code> with strict preference order (first entry for writing and aliases, first non-author entry for reviews), and narrow the conflicting promoted specs so <code>f0421</code> can land cleanly.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">unblocks f0421</span>
+    </div>
+    <p style="margin:0">Today, when a <code>[clis.*]</code> level in <code>.models.toml</code> holds a list of models, <code>guardutil.PickIndex</code> rotates by <code>(activity ordinal + ticket number) mod len</code>. Per the owner ruling on <code>f0421</code> (Q1=Option B), this chore switches selection to strict preference order by returning <code>0</code> from <code>PickIndex</code>, while keeping the existing forward scan for reviews avoiding an author.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Writers and bare aliases always pick entry 1; reviews pick entry 1 unless it matches an author, in which case they pick the first non-author entry (or entry 1 marked <code>same-model=yes</code> if all match).</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Non-rotation <code>f0661</code> features stay intact: grok multi-family support, <code>GrokModel</code>, <code>modelguard</code>, <code>entry=&lt;i&gt;/&lt;n&gt;</code> output, plain-id parsing, <code>tomlx</code>, and <code>setup.RotatingLevels</code> overwrite protection. Single-entry root <code>.models.toml</code> routing is unchanged.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">f0661 ticket-index rotation</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="20" y="50" width="150" height="80" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="95" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Model list [A, B, C]</text>
+          <text x="95" y="102" text-anchor="middle" font-size="11" fill="var(--text-2)">(ordinal + turn) % 3</text>
+          <line x1="170" y1="90" x2="245" y2="90" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="243,84 255,90 243,96" fill="var(--accent)"/>
+          <rect x="259" y="42" width="181" height="96" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="349" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">Ticket-dependent pick</text>
+          <text x="349" y="96" text-anchor="middle" font-size="11" fill="var(--text-2)">f0013 -&gt; A, f0021 -&gt; C</text>
+          <text x="349" y="114" text-anchor="middle" font-size="11" fill="var(--text-2)">conflicts with f0421 order</text>
+        </svg>
+      </div>
+      <p class="caption">Rotating by ticket number sends different issues to different list positions, conflicting with <code>f0421</code> preference order.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">15 touched paths</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Core &amp; unit tests</span><span class="cnt">6</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/cmd/guardutil/rotation.go</code><span class="desc"><code>PickIndex</code> returns <code>0</code>; update doc comments.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/guardutil/models.go</code><span class="desc">Update rotation doc comments to strict preference order.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/guardutil/rotation_test.go</code><span class="desc">Expect index 0 for <code>PickIndex</code> and writer resolution.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/dispatch/rotation_test.go</code><span class="desc">Expect entry 1 for both <code>f0013</code> and <code>f0021</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/idea/rotation_test.go</code><span class="desc">Expect entry 1 for <code>idea</code>; review still avoids author.</span></li>
+            <li><code class="path">z-nile/go/internal/cmd/work/rotation_test.go</code><span class="desc">Expect entry 1 on every turn for <code>idea-challenge</code>.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Docs &amp; config comments</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li><code class="path">.models.toml</code><span class="desc">Update lines 10–11 comments; keep model tables and <code>c0492</code> pins unchanged.</span></li>
+            <li><code class="path">z-nile/skills/zz-rules/SKILL.md</code><span class="desc">Document strict preference order in the <code>.models.toml</code> paragraph.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Narrowed promoted specs</span><span class="cnt">7</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/tests/acceptance/f0661/rotation_test.go</code><span class="desc">Update 7 rotation-expecting cases to strict preference order.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0661/work_test.go</code><span class="desc">Update <code>TestF0661AC4LacksByTurn</code> to entry 0.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0661/cli.spec.luau</code><span class="desc">Update rotated CLI picks to entry 1.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0661/narrowed.spec.luau</code><span class="desc">Update pins for <code>c0500/lineup.luau</code> and <code>f0612/model-defaults.spec.luau</code>.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0505/ac2_fallback_lists_test.go</code><span class="desc">Update turn-1 claude heavy check to entry 1 (<code>claude-opus-5-5</code>).</span></li>
+            <li><code class="path">z-nile/tests/acceptance/c0500/lineup.luau</code><span class="desc">Update <code>picked</code> helper to return entry 0.</span></li>
+            <li><code class="path">z-nile/tests/acceptance/f0612/model-defaults.spec.luau</code><span class="desc">Update <code>pick</code> helper to return entry 0.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">strict preference order</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="20" y="42" width="160" height="96" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="100" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">PickIndex -&gt; 0</text>
+          <text x="100" y="96" text-anchor="middle" font-size="11" fill="var(--text-2)">writers &amp; aliases: entry 1</text>
+          <text x="100" y="114" text-anchor="middle" font-size="11" fill="var(--text-2)">reviews scan if author=entry 1</text>
+          <line x1="180" y1="90" x2="255" y2="90" stroke="var(--ok-fg)" stroke-width="2"/>
+          <polygon points="253,84 265,90 253,96" fill="var(--ok-fg)"/>
+          <rect x="269" y="42" width="171" height="96" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="354" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-fg)">Predictable order</text>
+          <text x="354" y="96" text-anchor="middle" font-size="11" fill="var(--text-2)">A preferred on every ticket</text>
+          <text x="354" y="114" text-anchor="middle" font-size="11" fill="var(--text-2)">review skips A -&gt; picks B</text>
+        </svg>
+      </div>
+      <p class="caption">Every writer and bare alias picks the highest-priority model first; reviews skip matching authors in preference order.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">recorded in decisions.md</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>D1: Keep exported API signatures and change only PickIndex</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Minimal blast radius across six Go packages and promoted drivers.</li>
+          <li><code>pickEntry</code> already implements strict preference order once <code>PickIndex</code> returns <code>0</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Leaves turn parameters in place until <code>f0421</code> or a later cleanup removes them.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D2: Keep entry=&lt;i&gt;/&lt;n&gt; on zn model output</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Shows when a review skipped entry 1 to avoid an author.</li>
+          <li>Avoids unnecessary edits to <code>model.go</code> and <code>c0500/lineup.luau</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Writer lines on multi-entry lists still print <code>entry=1/&lt;n&gt;</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>D3: Keep non-rotation f0661 features and narrow f0505 too</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Preserves grok multi-family support, <code>GrokModel</code>, <code>tomlx</code>, and setup overwrite protection.</li>
+          <li>Prevents <code>f0505/ac2_fallback_lists_test.go</code> from breaking on turn 1.</li>
+        </ul>
+        <ul class="cons">
+          <li>Narrows one promoted spec outside <code>f0661</code> plus <code>c0500/lineup.luau</code> and <code>f0612/model-defaults.spec.luau</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0801 · zn-contract 36bd40046d6e · self-contained explainer · run ./zn explain c0801</footer>
+
+</div>
+</body>
+</html>
