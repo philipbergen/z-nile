@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 04:40	affected	0	0	test			49.848	37.932		49.848	tokens,ai
+2026-12-27 04:39	1 run	0	0	other			5.335	0.079			tokens,ai
+2026-12-27 04:40	d0805: use merge-base for acceptance checks on main	122	1	build							tokens,wall,cpu,ai
+2026-12-27 04:41	static	0	0	test			39.590	10.826		39.590	tokens,ai
+2026-12-27 04:41	1 spec	0	0	test			4.520	3.423		4.520	tokens,ai
+2026-12-27 04:41	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 04:43	affected	0	0	test			49.109	21.167		49.109	tokens,ai
+2026-12-27 04:44	R0536: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 04:44	R0536: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 04:46	affected	0	0	test			2.917	4.879		2.917	tokens,ai
+2026-12-27 04:49	R0536: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 04:49	2 runs	0	0	other			1.816	0.108			tokens,ai
+2026-12-27 04:50	d0805: keep preOntoBase when origin/main is absent (F1)	73	1	code-review							tokens,wall,cpu,ai
+2026-12-27 04:51	static	0	0	test			39.412	11.198		39.412	tokens,ai
+2026-12-27 04:51	1 spec	0	0	test			3.385	2.559		3.385	tokens,ai
+2026-12-27 04:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 04:51	R0536: final-refute-001 and trace-001 update	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 04:54	affected	0	0	test			47.767	21.138		47.767	tokens,ai
+2026-12-27 04:54	R0536: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 04:56	affected	0	0	test			4.170	5.488		4.170	tokens,ai
+2026-12-27 04:57	affected	0	0	test			44.356	21.081		44.356	tokens,ai
+2026-12-27 05:00	R0536: bind d0805	194	1	deliver	30888358	gemini-4-neon-xhigh					wall,cpu,ai
