@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="0f447f732c07708bc4e0b3e2c4d107404819321cc75d37baee19d8b9c2c09955">
+<title>f0745 — Temporal God View, tributary ownership, and approval walkthrough</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 2.25rem 1.5rem 4rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "hero hero" "idea idea" "before after" "choices choices" "changes changes" "foot foot"; gap: 1.25rem; }
+  header.hero { grid-area: hero; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent-line); border-radius: var(--radius); padding: 1.5rem 1.75rem; }
+  .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.65rem; font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.78rem; color: var(--text-2); }
+  .pill { display: inline-flex; align-items: center; padding: 0.15rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-weight: 600; }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2.15rem; line-height: 1.15; margin: 0 0 0.6rem; }
+  .lead { margin: 0; font-size: 1rem; color: var(--text-2); max-width: 74ch; }
+  .toc { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+  .toc a { font-size: 0.84rem; font-weight: 500; color: var(--text-2); text-decoration: none; padding: 0.2rem 0.6rem; border-radius: 6px; background: var(--surface-2); }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.35rem 1.5rem; min-width: 0; }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
+  h2 { margin: 0; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .sec-note { font-size: 0.82rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; }
+  code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 0.85em; background: var(--surface-2); padding: 0.08em 0.35em; border-radius: 4px; }
+  .idea-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem; margin-top: 1rem; }
+  .callout { border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem 1rem; background: var(--surface-2); }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); flex: 1; }
+  svg.diagram { display: block; width: 100%; min-width: 380px; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.9rem; }
+  .choice { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.05rem; background: var(--bg); display: flex; flex-direction: column; gap: 0.5rem; }
+  .choice h3 { margin: 0; font-size: 0.95rem; line-height: 1.3; }
+  .choice ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; }
+  .choice li { position: relative; padding-left: 1.2rem; }
+  .pros li::before { content: "+"; position: absolute; left: 0; font-family: "Geist Mono", monospace; font-weight: 700; color: var(--ok-fg); }
+  .cons li::before { content: "−"; position: absolute; left: 0; font-family: "Geist Mono", monospace; font-weight: 700; color: var(--warn-fg); }
+  .tag-row { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); }
+  .mod-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0.95rem; }
+  .mod-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+  .mod-group-head { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.85rem; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .mod-list { list-style: none; margin: 0; padding: 0; }
+  .mod-list li { padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.12rem; }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path { background: transparent; padding: 0; font-weight: 600; color: var(--accent); word-break: break-all; }
+  .mod-list span.desc { color: var(--text-2); font-size: 0.83rem; }
+  footer.foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); font-family: "Geist Mono", ui-monospace, monospace; padding-top: 0.5rem; }
+  .wireframe { margin-top: 0.75rem; padding: 0.75rem 0.95rem; border: 1px dashed var(--line-strong); border-radius: 8px; background: var(--bg); font-size: 0.88rem; }
+  .wireframe a { color: var(--accent); font-weight: 600; }
+  @media (max-width: 780px) { .page { grid-template-areas: "hero hero" "idea idea" "before before" "after after" "choices choices" "changes changes" "foot foot"; } }
+  @media (max-width: 560px) { .mod-groups { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0745</span>
+      <span class="pill ok">Grand Plan UI + Walkthrough</span>
+      <span class="pill teal">risk: risky · pre-code</span>
+      <span class="pill">tributary: ui</span>
+    </div>
+    <h1>Temporal God View, tributary ownership, and approval walkthrough</h1>
+    <p class="lead">Layers the owner-ruled 6-band vertical time axis, per-card deadline drift and urgency badges, POC/assignee/worked-by display and five fast filters, and an in-sidepane Approval Walkthrough over <code>f0744</code> decision records directly inside the single Grand Plan God View (<code>#/god</code>).</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">single god view</span>
+    </div>
+    <p style="margin:0">Reviewers opening Grand Plan today cannot tell which tributaries are overdue, who owns each tributary or ticket, who actually built a ticket, or step through <code>f0744</code> decision records while jumping straight to the full design and contract diff. This ticket brings all of those signals into the existing <code>#/god</code> screen and right sidepane, reusing <code>f0755</code>'s Grand Plan grid, <code>f0758</code>'s tributary drill-down, <code>f0815</code>'s ownership schema, and <code>internal/decisions.Parse</code>.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Ordered 6-band vertical axis (<code>Running → Blocked → Blocking → Ready → Most Recent → Done</code>), deadline drift pills, five fast filters, and a step-by-step Approval Walkthrough inside <code>.gv-sidepane</code> with one-click jumps to full unclipped design, diff, and reviews.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Zero new HTTP routes, zero second views/pages, zero schema duplication (<code>f0815</code> owns <code>tributaries.toml</code> and <code>assignees:</code> parsing), and all 5 existing <code>[data-gv-sp-tab]</code> sidepane tabs preserved untouched for <code>f0712</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">f0755 5-band grid</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 210">
+          <rect x="18" y="20" width="248" height="170" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="142" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Grand Plan (5 bands)</text>
+          <rect x="34" y="54" width="216" height="24" rx="5" fill="var(--warn-bg)" stroke="var(--warn-line)"/>
+          <text x="142" y="70" text-anchor="middle" font-size="11" fill="var(--warn-fg)">Blocked → Blocking → Running</text>
+          <rect x="34" y="86" width="216" height="24" rx="5" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="142" y="102" text-anchor="middle" font-size="11" fill="var(--text-2)">Most Recent (hidden when ELK active)</text>
+          <rect x="34" y="118" width="216" height="24" rx="5" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="142" y="134" text-anchor="middle" font-size="11" fill="var(--text-2)">No deadlines, POC, or assignees</text>
+          <rect x="34" y="150" width="216" height="24" rx="5" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="142" y="166" text-anchor="middle" font-size="11" fill="var(--text-2)">No wait / risk / owner / worker filters</text>
+          <rect x="284" y="20" width="158" height="170" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="363" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Sidepane (5 tabs)</text>
+          <text x="363" y="96" text-anchor="middle" font-size="11" fill="var(--text-2)">summary · design · tests</text>
+          <text x="363" y="114" text-anchor="middle" font-size="11" fill="var(--text-2)">reviews · diff</text>
+          <text x="363" y="148" text-anchor="middle" font-size="11" fill="var(--warn-fg)">No decision walkthrough</text>
+        </svg>
+      </div>
+      <p class="caption">No urgency badges, no ownership or worked-by filters, completed-only bands hidden by default under <code>ELK</code>, and no decision walkthrough mode.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">10 touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Go backend (trackerindex &amp; web)</span><span class="cnt">7</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/go/internal/trackerindex/types.go</code><span class="desc">Adds <code>WorkedBy</code>, <code>DecisionsText</code>, <code>Decisions</code>, and <code>DecisionsErrs</code> to <code>IndexedItem</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/index.go</code><span class="desc">Loads <code>decisions.md</code>/<code>provenance.md</code>/<code>spend</code> for open and <code>done</code> issues via <code>shouldReadItemFile</code>, parses with <code>decisions.Parse</code>, computes <code>workedByOf</code> (excluding <code>approved</code>), and refreshes overlay copies.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/webviews.go</code><span class="desc">Emits and sanitizes <code>omitempty</code> <code>worked_by</code>, <code>decisions_count</code>, and <code>decisions_none</code> outside the open-only guard.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/itemview.go</code><span class="desc">Adds <code>omitempty</code> <code>worked_by</code> and <code>decisions</code> (with <code>entries: []</code> and fail-closed <code>errors</code>) on <code>wireItem</code> and raft <code>wireMember</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/trackerindex/trackerindex_test.go</code><span class="desc">Unit coverage for <code>workedByOf</code>, <code>done</code> loading, malformed <code>decisions.md</code>, raft members, and <code>omitempty</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/web/units.go</code><span class="desc">Defensive validation and <code>dropped</code> counting for optional <code>worked_by</code>, <code>decisions_count</code>, and <code>decisions_none</code> in file-backed <code>units.json</code>.</span></li>
+            <li><code class="path">z-nile/go/internal/web/units_test.go</code><span class="desc">Sanitization and backward-compatible key-set regression tests.</span></li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Grand Plan UI &amp; tooling tests</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li><code class="path">z-nile/app/index.html</code><span class="desc">Gold-e token-only CSS for vertical axis rail, deadline urgency pills, ownership rows, and Approval Walkthrough panel (zero purple, zero literal colors, zero opacity dimming).</span></li>
+            <li><code class="path">z-nile/app/live.js</code><span class="desc">Retains fields in <code>normUnit</code>, defaults <code>doneScope</code> to <code>all</code> in Grand Plan, implements 6-band ordering, <code>deadlineStatus</code>, ownership display, 5 fast filters, and <code>data-sp-view="walkthrough"</code> mode.</span></li>
+            <li><code class="path">z-nile/tests/tooling/app-live.node.js</code><span class="desc">Regression assertions for 6-band order, filters, and walkthrough navigation.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">6-band temporal view + walkthrough</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 210">
+          <rect x="18" y="20" width="244" height="170" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="140" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">Grand Plan (data-gp-axis="vertical")</text>
+          <rect x="30" y="50" width="220" height="26" rx="5" fill="var(--teal-bg)" stroke="var(--teal-line)"/>
+          <text x="140" y="67" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--teal-fg)">Running → Blocked → Blocking</text>
+          <rect x="30" y="82" width="220" height="24" rx="5" fill="var(--accent-bg)" stroke="var(--accent-line)"/>
+          <text x="140" y="98" text-anchor="middle" font-size="10.5" fill="var(--accent)">Ready (upcoming backlog)</text>
+          <rect x="30" y="112" width="220" height="24" rx="5" fill="var(--surface)" stroke="var(--ok-line)"/>
+          <text x="140" y="128" text-anchor="middle" font-size="10.5" fill="var(--ok-fg)">Most Recent (≤ 7d) ── Done</text>
+          <rect x="30" y="144" width="220" height="34" rx="5" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="140" y="159" text-anchor="middle" font-size="10" fill="var(--text)">POC · assignees · worked-by · drift</text>
+          <text x="140" y="172" text-anchor="middle" font-size="9.5" fill="var(--text-2)">5 filters: wait · risk · assignee · POC · worker</text>
+          <rect x="280" y="20" width="162" height="170" rx="10" fill="var(--accent-bg)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="361" y="40" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">Sidepane Walkthrough</text>
+          <rect x="292" y="52" width="138" height="72" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="361" y="72" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text)">Step X of N (D1..Dn)</text>
+          <text x="361" y="90" text-anchor="middle" font-size="9.5" fill="var(--text-2)">Choice · Alts · Pros · Cons</text>
+          <text x="361" y="108" text-anchor="middle" font-size="9.5" fill="var(--text-2)">sentinel / errors fail-closed</text>
+          <rect x="292" y="132" width="138" height="22" rx="5" fill="var(--teal-bg)" stroke="var(--teal-line)"/>
+          <text x="361" y="147" text-anchor="middle" font-size="10" font-weight="600" fill="var(--teal-fg)">Open full design · diff · G1</text>
+          <text x="361" y="172" text-anchor="middle" font-size="9.5" fill="var(--text-2)">← Back to walkthrough</text>
+        </svg>
+      </div>
+      <p class="caption">All 6 bands visible on initial load even with <code>ELK</code> loaded; one-click walkthrough jumps stay inside the single <code>.gv-sidepane</code>.</p>
+      <div class="wireframe">Interactive preview with made-up data: <a href="mockup/index.html">Open clickable mockup</a></div>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices &amp; guesses</h2>
+      <span class="sec-note">D1–D4 · G1–G3</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Mount Walkthrough as sidepane mode (D1)</h3>
+        <div class="tag-row">Decision</div>
+        <ul class="pros">
+          <li>Preserves <code>f0712</code> AC5's exact 5 <code>[data-gv-sp-tab]</code> tabs with zero extra override chores.</li>
+          <li>Keeps one single God View with no separate route or page.</li>
+        </ul>
+        <ul class="cons">
+          <li>Opened from a toolbar, card, or sidebar button rather than a persistent 6th tab.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>7-day Most Recent vs Done cutoff (G1)</h3>
+        <div class="tag-row">Guess G1</div>
+        <ul class="pros">
+          <li>Gives all 6 owner-ruled bands a crisp, non-empty, mutually exclusive meaning.</li>
+          <li>Keeps this week's landed tributaries visible above the green Done divider.</li>
+        </ul>
+        <ul class="cons">
+          <li>Day cutoff is a convention (easy to tune via <code>GP_RECENT_DAYS</code>).</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Deadline urgency thresholds (G2)</h3>
+        <div class="tag-row">Guess G2</div>
+        <ul class="pros">
+          <li>Four weekly-cadence bands: overdue (&lt;0d), urgent (0–3d), soon (4–7d), on-track (&gt;7d).</li>
+          <li>Completed tributaries display deadlines neutrally with no overdue alarm.</li>
+        </ul>
+        <ul class="cons">
+          <li>Day-level granularity only (no hour countdowns).</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Exclude <code>approved</code> from <code>worked_by</code> (G3)</h3>
+        <div class="tag-row">Guess G3</div>
+        <ul class="pros">
+          <li>Prevents an owner who only clicked approve from appearing as the worker who built an agent's ticket.</li>
+          <li>Combines active claim, newest deliver/build spend model, and build/delivery provenance actors.</li>
+        </ul>
+        <ul class="cons">
+          <li>Approvers are filtered out if someone expects approval activity inside <code>worked-by</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0745 · zn-contract 0f447f732c07 · self-contained explainer · run ./zn explain f0745</footer>
+</div>
+</body>
+</html>
