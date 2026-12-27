@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0814 | defect |  | 2303 | 412 | 0.0 | 559738 |
 
-**Total:** +2303 / -412 lines, 0.0 agent-minutes, 559738 tokens over 18 records
-<!-- totals: added=2303 removed=412 minutes=0.0 records=18 tokens=559738 -->
+**Total:** +2303 / -412 lines, 0.0 agent-minutes, 559738 tokens over 22 records
+<!-- totals: added=2303 removed=412 minutes=0.0 records=22 tokens=559738 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
