@@ -16,3 +16,8 @@
 - design-review-003 F1 (erred zz-test, upstream z-design): one-off: client.spec.luau sent Gamepad2 magnitude 0.0 contradicting Pad.track; fixed with drift 0.2 + same-sign switch -0.5 + DPadLeft
 - design-review-003 F2 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
 - design-review-003 F3 (erred zz-test, upstream z-design): zz-test/source-pins-name-what-the-design-names
+- review-001 F1 (erred zz-execute, upstream z-design): one-off: standalone Main.server.luau marked admitted before listener registration and re-called admit instead of replaying fn with task.spawn
+- review-001 F2 (erred zz-execute, upstream z-design): one-off: client/init.luau overwrote latestSnap without buffering events arriving between RenderStepped frames
+- review-001 F3 (erred zz-execute): one-off: Input.luau forgot DPad resets on controller switch, inactive-pad End guard, and nil-guarded UserInputState.Cancel
+- review-001 F4 (erred zz-execute, upstream z-design): one-off: View.luau froze InvadersTouch layout at startup ViewportSize without Touch.screenSize resize sync
+- review-001 F5 (erred zz-execute): one-off: View.luau gated bunker radar dot on bPer>0 with unused locals and Input.luau duplicated touch tracking
