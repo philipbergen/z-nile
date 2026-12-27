@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="caf8c6fba0b4005a3b833b83789d285a6a5780ea078888afd7bad3c3911f5dec">
+<title>c0816: Dynamic pool workers</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 380px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.5rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 780px) {
+    .page {
+      grid-template-areas:
+        "hero hero"
+        "idea idea"
+        "before before"
+        "after after"
+        "choices choices"
+        "changes changes"
+        "foot foot";
+    }
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0816</span>
+      <span class="pill ok">chore · normal</span>
+      <span class="pill teal">z-nile testpool &amp; znlive</span>
+      <span class="pill">contract caf8c6fba0b4</span>
+    </div>
+    <h1>c0816: Dynamic pool workers</h1>
+    <p class="lead">Replace the hardcoded <code>DefaultMaxWorkers = 8</code> and <code>MaxWorkersLimit = 16</code> caps in <code>z-nile/go/internal/testpool</code> with <code>runtime.NumCPU()</code>, and add <code>ZN_POOL_MAX_WORKERS</code> and <code>znlive serve --max-workers</code> overrides without breaking <code>--pool-max</code>.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today the warm test worker pool under <code>znlive</code> defaults to 8 workers and silently clamps every request above 16 down to 16. On an 18-core machine (or larger hosts), that leaves cores idle with no environment or <code>--max-workers</code> flag to raise the limit. This chore scales the default to the host CPU count, removes the fixed ceiling of 16, and lets callers configure any positive worker count via <code>ZN_POOL_MAX_WORKERS</code> or <code>znlive serve --max-workers</code>.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Default pool capacity follows <code>runtime.NumCPU()</code> (minimum 1). Explicit values above 16 work unclamped via Go config, <code>ZN_POOL_MAX_WORKERS</code>, or <code>znlive serve --max-workers</code>. Invalid values fail loudly.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Execution semantics, scheduling, <code>DefaultMaxPerKey = 4</code>, and existing named-dir <code>--pool-max</code> behavior stay identical so promoted <code>f0616</code> acceptance tests pass with zero overrides.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">hardcoded 8 / 16 cap</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="20" y="34" width="175" height="58" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="107" y="59" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">DefaultMaxWorkers = 8</text>
+          <text x="107" y="77" text-anchor="middle" font-size="10.5" fill="var(--text-2)">ignores 18 host CPUs</text>
+
+          <rect x="20" y="108" width="175" height="58" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="107" y="133" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">--pool-max only</text>
+          <text x="107" y="151" text-anchor="middle" font-size="10.5" fill="var(--text-2)">no env var, named --dir only</text>
+
+          <line x1="195" y1="63" x2="255" y2="95" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="195" y1="137" x2="255" y2="105" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="252,90 264,100 250,104" fill="var(--accent)"/>
+
+          <rect x="266" y="58" width="174" height="84" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="353" y="88" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--warn-fg)">MaxWorkersLimit = 16</text>
+          <text x="353" y="108" text-anchor="middle" font-size="10.5" fill="var(--text-2)">silently clamps higher</text>
+          <text x="353" y="124" text-anchor="middle" font-size="10.5" fill="var(--text-2)">values down to 16</text>
+        </svg>
+      </div>
+      <p class="caption">Every pool defaults to 8 workers and silently clamps any value above 16. <code>DaemonEnv</code> also drops <code>ZN_POOL_MAX_WORKERS</code>.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">10 paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>testpool</span><span class="cnt">3</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/testpool/types.go</code>
+              <span class="desc">Remove <code>MaxWorkersLimit</code> and const <code>DefaultMaxWorkers = 8</code>; add <code>ErrBadMaxWorkers</code>, <code>func DefaultMaxWorkers() int</code>, pure <code>ResolveMaxWorkers</code>, and strip <code>ZN_POOL_MAX_WORKERS</code> in <code>strippedSpecVars</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/testpool/pool.go</code>
+              <span class="desc">In <code>New</code>, resolve <code>cfg.MaxWorkers &lt;= 0</code> via <code>ResolveMaxWorkers(os.Getenv("ZN_POOL_MAX_WORKERS"))</code> and drop the upper clamp.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/testpool/pool_test.go</code>
+              <span class="desc">Unit tests for <code>DefaultMaxWorkers</code>, <code>ResolveMaxWorkers</code>, unclamped values, and env precedence.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>livecmd</span><span class="cnt">4</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/opts.go</code>
+              <span class="desc">Add <code>maxWorkers int</code> to <code>optsState</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/livecmd.go</code>
+              <span class="desc">Bind <code>--max-workers</code> only when <code>op == "serve"</code> so other subcommands reject it with exit 2.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/serve.go</code>
+              <span class="desc">Add <code>resolveServeMaxWorkers</code> (conflict check, positive check, <code>--pool-max</code> compat, <code>ZN_POOL_MAX_WORKERS</code> fallback); pass resolved limit to <code>testpool.New</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/pool_test.go</code>
+              <span class="desc">Unit tests for <code>resolveServeMaxWorkers</code>, <code>serve</code>-only flag binding, and default-dir <code>--max-workers</code>.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>where</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/where/where.go</code>
+              <span class="desc">Allowlist <code>ZN_POOL_MAX_WORKERS</code> in <code>DaemonEnv</code> so autostarted daemons inherit it.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/where/where_test.go</code>
+              <span class="desc">Verify <code>DaemonEnv</code> forwards <code>ZN_POOL_MAX_WORKERS</code>.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>acceptance</span><span class="cnt">1</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/tests/acceptance/c0816/dynamic_workers_test.go</code>
+              <span class="desc">Black-box Go acceptance tests covering AC1 (<code>testpool</code>), AC2 (<code>znlive serve</code>), and AC3 (<code>DaemonEnv</code>, <code>SanitizeSpecEnv</code>, no <code>MaxWorkersLimit</code>).</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">CPU-scaled &amp; overridable</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 190">
+          <rect x="16" y="20" width="166" height="44" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="99" y="39" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--ok-fg)">--max-workers / --pool-max</text>
+          <text x="99" y="54" text-anchor="middle" font-size="10" fill="var(--text-2)">1st: CLI flag (conflict → exit 2)</text>
+
+          <rect x="16" y="74" width="166" height="44" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="99" y="93" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--teal-fg)">ZN_POOL_MAX_WORKERS</text>
+          <text x="99" y="108" text-anchor="middle" font-size="10" fill="var(--text-2)">2nd: forwarded by DaemonEnv</text>
+
+          <rect x="16" y="128" width="166" height="44" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="99" y="147" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text)">DefaultMaxWorkers()</text>
+          <text x="99" y="162" text-anchor="middle" font-size="10" fill="var(--text-2)">3rd: max(1, runtime.NumCPU())</text>
+
+          <line x1="182" y1="42" x2="254" y2="88" stroke="var(--ok-fg)" stroke-width="2"/>
+          <line x1="182" y1="96" x2="254" y2="96" stroke="var(--teal-fg)" stroke-width="2"/>
+          <line x1="182" y1="150" x2="254" y2="104" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="252,90 264,96 252,102" fill="var(--ok-fg)"/>
+
+          <rect x="266" y="54" width="178" height="84" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="355" y="84" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ok-fg)">Unclamped MaxWorkers</text>
+          <text x="355" y="104" text-anchor="middle" font-size="10.5" fill="var(--text-2)">invalid value fails closed</text>
+          <text x="355" y="120" text-anchor="middle" font-size="10.5" fill="var(--text-2)">stripped from spec sandboxes</text>
+        </svg>
+      </div>
+      <p class="caption">One pure resolver applies strict precedence (CLI flag &gt; env var &gt; host CPU count) with no upper clamp and fail-closed validation.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">4 recorded decisions (D1–D4)</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Keep <code>--pool-max</code> alongside new <code>--max-workers</code></h3>
+        <div class="tag-row">Decision · D1</div>
+        <ul class="pros">
+          <li>Meets the captured Solution verbatim and keeps promoted <code>f0616</code> tests green with zero overrides.</li>
+          <li>Refuses passing both flags together so intent is never ambiguous.</li>
+        </ul>
+        <ul class="cons">
+          <li>Two flag names exist on <code>znlive serve</code> for the same pool setting.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Function <code>DefaultMaxWorkers()</code> + pure <code>ResolveMaxWorkers</code></h3>
+        <div class="tag-row">Decision · D2</div>
+        <ul class="pros">
+          <li>Immutable exported API (no mutable package-level var).</li>
+          <li>Single pure string parser shared by <code>testpool.New</code> and <code>livecmd/serve.go</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Slightly more code than a single package-level variable.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 3: Forward <code>ZN_POOL_MAX_WORKERS</code> in <code>DaemonEnv</code>, strip in specs</h3>
+        <div class="tag-row">Decision · D3</div>
+        <ul class="pros">
+          <li>Direct Go callers, <code>znlive serve</code>, and autostarted daemons all honor the variable consistently.</li>
+          <li>Sandboxed spec runs never observe host pool sizing.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds one variable to both <code>DaemonEnv</code> and <code>strippedSpecVars</code>.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 4: Bind <code>--max-workers</code> only on <code>serve</code>, allow any state dir</h3>
+        <div class="tag-row">Decision · D4</div>
+        <ul class="pros">
+          <li>Unrelated subcommands reject <code>--max-workers</code> with exit 2 instead of ignoring it.</li>
+          <li>Operators can tune the shared daemon directly while <code>--pool-max</code> keeps its named-<code>--dir</code> guard.</li>
+        </ul>
+        <ul class="cons">
+          <li>Slight asymmetry between <code>--max-workers</code> and legacy <code>--pool-max</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0816 · zn-contract caf8c6fba0b4 · self-contained explainer · run ./zn explain c0816</footer>
+
+</div>
+</body>
+</html>
