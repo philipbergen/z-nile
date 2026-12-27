@@ -12,9 +12,11 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
+	"znile/internal/cmd/explain"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/explainer"
 	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/publish"
@@ -151,6 +153,14 @@ type mainBatchItem struct {
 	replaces    bool
 	isNewMain   bool // true for choice.Kind == "main"
 	isPending   bool // true for choice.Kind == "pending-main"
+	doc         string
+	page        string
+	html        string
+	hasPage     bool
+	touched     []string
+	dir         string
+	promotedDir string
+	mainBaseSHA string
 }
 
 type approvePlan struct {
@@ -166,8 +176,18 @@ type approvePlan struct {
 }
 
 // batch approves or publishes multiple deduplicated issue IDs with one guard check, single fetches, bounded parallel validation,
-// and one commit/push per destination.
+// sequential explainer confirmation in first-seen input order (when !publishOnly), and one commit/push per destination.
 func (c *command) batch(ids []string, publishOnly bool) (int, error) {
+	return c.batchWith(ids, publishOnly, !publishOnly)
+}
+
+// batchPreconfirmed approves multiple already-confirmed ticket IDs (digest or raft checkpoint callers)
+// without opening explainer pages or emitting per-ticket [y/N] prompts.
+func (c *command) batchPreconfirmed(ids []string) (int, error) {
+	return c.batchWith(ids, false, false)
+}
+
+func (c *command) batchWith(ids []string, publishOnly, confirm bool) (int, error) {
 	hint := "zn approve " + strings.Join(ids, " ")
 	if publishOnly {
 		hint += " --publish"
@@ -180,7 +200,7 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 		return 0, err
 	}
 	if !cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) || cli.EnvLookup(c.env.Environ, "ZN_APPROVE_IN") == top {
-		return c.hereBatch(ids, top, publishOnly)
+		return c.hereBatch(ids, top, publishOnly, confirm)
 	}
 
 	c.fetchMain()
@@ -210,6 +230,7 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 		}
 	}
 	r.loadOriginLayers()
+	mainBaseSHA, _, _ := stateutil.TryGit(c.ctx, c.env, "rev-parse", "--verify", originMain+"^{commit}")
 
 	who := ""
 	if !publishOnly {
@@ -291,7 +312,7 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 		p.main, p.seen, p.choice = main, seen, choice
 		switch choice.Kind {
 		case "main":
-			it, err := c.prepareMainItem(id, r, main, who)
+			it, err := c.prepareMainItem(id, r, main, who, mainBaseSHA)
 			if err != nil {
 				p.err = err
 			} else {
@@ -314,7 +335,7 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 	})
 
 	errs := make(map[string]error)
-	var mainItems []*mainBatchItem
+	mainByID := make(map[string]*mainBatchItem)
 	layerOrder := []string{}
 	layerGroups := make(map[string][]approvePlan)
 	wtOrder := []string{}
@@ -330,8 +351,16 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 			c.say("%s is already approved on origin/main", p.id)
 		case "pushed":
 			c.sayPushed(p.id, p.main, p.seen, p.choice)
-		case "main", "pending-main":
-			mainItems = append(mainItems, p.mainIt)
+		case "main":
+			if confirm {
+				if err := validateExplainerHTML(p.mainIt.work, p.mainIt.html, p.mainIt.page, p.mainIt.hash, p.mainIt.touched, p.mainIt.hasPage); err != nil {
+					errs[p.id] = err
+					continue
+				}
+			}
+			mainByID[p.id] = p.mainIt
+		case "pending-main":
+			mainByID[p.id] = p.mainIt
 		case "origin-layer":
 			if _, exists := layerGroups[p.layerTo]; !exists {
 				layerOrder = append(layerOrder, p.layerTo)
@@ -345,8 +374,20 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 		}
 	}
 
-	// Process worktree groups: record valid tickets in one commit per worktree, then route
-	// publishable backlog approvals into mainItems and push remaining branches once per branch.
+	// Phase 1: Prepare every worktree and origin/<layer> group without writing or prompting.
+	type wtGroupState struct {
+		wtDir      string
+		there      *command
+		tracker    *store.Tracker
+		pubOnlyIDs []string
+		prepared   []wtPendingWrite
+		confirmed  []wtPendingWrite
+	}
+	wtStates := make(map[string]*wtGroupState, len(wtOrder))
+	wtPreparedByID := make(map[string]struct {
+		state *wtGroupState
+		write wtPendingWrite
+	})
 	for _, wtDir := range wtOrder {
 		group := wtGroups[wtDir]
 		there := &command{ctx: c.ctx, env: c.within(wtDir, "ZN_APPROVE_IN", wtDir), opts: c.opts, wantHashes: c.wantHashes}
@@ -356,10 +397,8 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 		var recIDs, pubOnlyIDs []string
 		for _, p := range group {
 			if p.wtRec {
-				c.say("%s: approving in %s", p.id, p.choice.Name)
 				recIDs = append(recIDs, p.id)
 			} else {
-				c.say("%s: publishing from %s", p.id, p.choice.Name)
 				pubOnlyIDs = append(pubOnlyIDs, p.id)
 			}
 		}
@@ -377,18 +416,103 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 			}
 			continue
 		}
-		recorded := there.recordWorktreeBatch(recIDs, tr, who, errs)
-		checkPub := append(append([]string(nil), recorded...), pubOnlyIDs...)
+		st := &wtGroupState{wtDir: wtDir, there: there, tracker: tr, pubOnlyIDs: pubOnlyIDs}
+		st.prepared = there.prepareWorktreeBatch(recIDs, tr, who, confirm, errs)
+		wtStates[wtDir] = st
+		for _, wr := range st.prepared {
+			wtPreparedByID[wr.w.id] = struct {
+				state *wtGroupState
+				write wtPendingWrite
+			}{state: st, write: wr}
+		}
+	}
+
+	layerStates := make(map[string]*originLayerBatchState, len(layerOrder))
+	layerPreparedByID := make(map[string]struct {
+		state *originLayerBatchState
+		write originLayerWrite
+	})
+	for _, layerName := range layerOrder {
+		st := c.prepareOriginLayerBatch(layerGroups[layerName], r, layerName, who, confirm, errs)
+		if st == nil {
+			continue
+		}
+		layerStates[layerName] = st
+		for _, wr := range st.writes {
+			layerPreparedByID[wr.plan.id] = struct {
+				state *originLayerBatchState
+				write originLayerWrite
+			}{state: st, write: wr}
+		}
+	}
+
+	// Phase 2: Confirm sequentially in first-seen input order across all destinations.
+	var mainItems []*mainBatchItem
+	for _, id := range ids {
+		if _, failed := errs[id]; failed {
+			continue
+		}
+		if it, ok := mainByID[id]; ok {
+			if confirm && it.isNewMain {
+				if err := it.work.confirmExplainerHTML(it.html, it.page, it.hash, it.touched, it.hasPage); err != nil {
+					errs[id] = err
+					continue
+				}
+			}
+			mainItems = append(mainItems, it)
+			continue
+		}
+		if entry, ok := wtPreparedByID[id]; ok {
+			if confirm {
+				if !entry.state.there.confirmWorktreeWrite(entry.write, entry.state.tracker, errs) {
+					continue
+				}
+			}
+			entry.state.confirmed = append(entry.state.confirmed, entry.write)
+			continue
+		}
+		if entry, ok := layerPreparedByID[id]; ok {
+			if confirm {
+				for _, line := range entry.write.accSummary {
+					c.say("%s", line)
+				}
+				if err := entry.write.work.confirmExplainerHTML(entry.write.html, entry.write.page, entry.write.hash, entry.write.touched, entry.write.hasPage); err != nil {
+					errs[id] = err
+					continue
+				}
+			}
+			entry.state.confirmed = append(entry.state.confirmed, entry.write)
+		}
+	}
+
+	// Phase 3: Commit and push once per destination.
+	for _, wtDir := range wtOrder {
+		st, ok := wtStates[wtDir]
+		if !ok {
+			continue
+		}
+		for _, p := range wtGroups[wtDir] {
+			if _, failed := errs[p.id]; failed {
+				continue
+			}
+			if p.wtRec {
+				c.say("%s: approving in %s", p.id, p.choice.Name)
+			} else {
+				c.say("%s: publishing from %s", p.id, p.choice.Name)
+			}
+		}
+		recorded := st.there.commitWorktreeBatch(st.confirmed, st.tracker, !confirm, errs)
+		checkPub := append(append([]string(nil), recorded...), st.pubOnlyIDs...)
 		if len(checkPub) == 0 {
 			continue
 		}
-		wtMain, branchPush, activePush := there.classifyWorktreePublish(checkPub, wtDir, tr, r, errs)
+		wtMain, branchPush, activePush := st.there.classifyWorktreePublish(checkPub, wtDir, st.tracker, r, errs)
 		mainItems = append(mainItems, wtMain...)
 		if len(branchPush) > 0 {
-			there.pushWorktreeBranchesBatch(branchPush, errs)
+			st.there.pushWorktreeBranchesBatch(branchPush, errs)
 		}
 		if len(activePush) > 0 {
-			there.pushActiveLayersBatch(activePush, errs)
+			st.there.pushActiveLayersBatch(activePush, errs)
 		}
 	}
 
@@ -399,7 +523,9 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 
 	// Process each origin/<layerName> destination in one commit + one non-forced push.
 	for _, layerName := range layerOrder {
-		c.approveOriginLayerBatch(layerGroups[layerName], r, layerName, who, errs)
+		if st, ok := layerStates[layerName]; ok {
+			c.commitOriginLayerBatch(st, r, confirm, errs)
+		}
 	}
 
 	// Report any partial failures in deterministic input order.
@@ -418,7 +544,7 @@ func (c *command) batch(ids []string, publishOnly bool) (int, error) {
 
 // hereBatch records approvals locally in top in one commit, and (when origin exists) splits publishing
 // across origin/main vs local branch pushes.
-func (c *command) hereBatch(ids []string, top string, publishOnly bool) (int, error) {
+func (c *command) hereBatch(ids []string, top string, publishOnly, confirm bool) (int, error) {
 	if err := cli.RefuseInMainCheckout(c.ctx, c.env.RepoRoot, c.env.Environ, "approve", "", ""); err != nil {
 		return 0, stateutil.CLIFail(err.Error())
 	}
@@ -436,7 +562,17 @@ func (c *command) hereBatch(ids []string, top string, publishOnly bool) (int, er
 		if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
 			_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "--quiet", "origin")
 		}
-		validIDs = c.recordWorktreeBatch(ids, tr, who, errs)
+		prepared := c.prepareWorktreeBatch(ids, tr, who, confirm, errs)
+		var confirmed []wtPendingWrite
+		for _, wr := range prepared {
+			if confirm {
+				if !c.confirmWorktreeWrite(wr, tr, errs) {
+					continue
+				}
+			}
+			confirmed = append(confirmed, wr)
+		}
+		validIDs = c.commitWorktreeBatch(confirmed, tr, !confirm, errs)
 		if !cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
 			failed := false
 			for _, id := range ids {
@@ -498,16 +634,19 @@ func (c *command) openWith(id, top string, tracker *store.Tracker) (*work, error
 }
 
 type wtPendingWrite struct {
-	w        *work
-	raft     string
-	hash     string
-	text     string
-	record   string
-	replaces bool
+	w             *work
+	raft          string
+	hash          string
+	text          string
+	record        string
+	replaces      bool
+	page          string
+	pageAbs       string
+	contractPaths []string
+	headBefore    string
 }
 
-// recordWorktreeBatch validates each ticket in ids, writes all valid approval.md/provenance.md files,
-// and commits them in a single commit using formatApproveMessage.
+// checkWantHash verifies that hash matches c.wantHashes[id] when set.
 func (c *command) checkWantHash(id, hash string) error {
 	if want, ok := c.wantHashes[id]; ok && want != "" && hash != want {
 		return stateutil.CLIFailf("%s: contract changed during confirmation (was %.12s, now %.12s): re-run zn approve", id, want, hash)
@@ -515,7 +654,9 @@ func (c *command) checkWantHash(id, hash string) error {
 	return nil
 }
 
-func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who string, errs map[string]error) []string {
+// prepareWorktreeBatch validates each ticket in ids (including explainer checks and dirty page checks when confirm is true)
+// without writing files, prompting, or committing.
+func (c *command) prepareWorktreeBatch(ids []string, tracker *store.Tracker, who string, confirm bool, errs map[string]error) []wtPendingWrite {
 	var writes []wtPendingWrite
 	for _, id := range ids {
 		w, err := c.openWith(id, c.env.RepoRoot, tracker)
@@ -554,6 +695,37 @@ func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who 
 		if err := w.rightBranch(raft); err != nil {
 			errs[id] = err
 			continue
+		}
+		var page, pageAbs, headBefore string
+		if confirm {
+			var pageHash string
+			var problems []string
+			page, pageHash, problems, err = explain.CheckItem(w.env.RepoRoot, w.tracker, w.item)
+			if err != nil {
+				errs[id] = stateutil.CLIFailf("%s: %s", w.id, err)
+				continue
+			}
+			if len(problems) > 0 {
+				for _, p := range problems {
+					w.warn("%s", p)
+				}
+				errs[id] = stateutil.CLIFailf("%s: the explainer page does not hold: %s", w.id, strings.Join(problems, "; "))
+				continue
+			}
+			if pageDirty, perr := w.dirty(page); perr != nil {
+				errs[id] = perr
+				continue
+			} else if pageDirty != "" {
+				errs[id] = stateutil.CLIFailf("%s: commit %s first (%s), then zn approve %s", w.id, page, pageDirty, w.id)
+				continue
+			}
+			headBefore, err = stateutil.MustGit(w.ctx, w.env, "rev-parse", "--verify", "HEAD")
+			if err != nil {
+				errs[id] = stateutil.CLIFailf("%s: could not read HEAD before confirmation: %s", w.id, err)
+				continue
+			}
+			pageAbs = w.abs(page)
+			_ = pageHash
 		}
 		current, err := optionalFile(w.abs(w.path))
 		if err != nil {
@@ -630,8 +802,69 @@ func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who 
 			errs[id] = stateutil.CLIFailf("%s: %s", w.id, err)
 			continue
 		}
-		writes = append(writes, wtPendingWrite{w: w, raft: raft, hash: row.Hash, text: text, record: record, replaces: replaces})
+		writes = append(writes, wtPendingWrite{
+			w:             w,
+			raft:          raft,
+			hash:          row.Hash,
+			text:          text,
+			record:        record,
+			replaces:      replaces,
+			page:          page,
+			pageAbs:       pageAbs,
+			contractPaths: paths,
+			headBefore:    headBefore,
+		})
 	}
+	return writes
+}
+
+// confirmWorktreeWrite opens wr's explainer page, prompts [y/N], and verifies HEAD, contract hash,
+// and dirty paths did not drift while the page was open.
+func (c *command) confirmWorktreeWrite(wr wtPendingWrite, tracker *store.Tracker, errs map[string]error) bool {
+	if wr.w.item.State == store.StateActive {
+		if sum, revName, serr := query.CollectAcceptanceSummary(c.ctx, c.env.RepoRoot, c.env.Environ, tracker, wr.w.item, "", "HEAD", 0); serr == nil {
+			for _, line := range trackerfmt.FormatAcceptanceSummary(sum, revName) {
+				wr.w.say("%s", line)
+			}
+		}
+	}
+	if err := wr.w.confirmExplainer(wr.pageAbs, wr.hash); err != nil {
+		errs[wr.w.id] = err
+		return false
+	}
+	headAfter, herr := stateutil.MustGit(wr.w.ctx, wr.w.env, "rev-parse", "--verify", "HEAD")
+	if herr != nil {
+		errs[wr.w.id] = stateutil.CLIFailf("%s: could not verify HEAD after confirmation: %s", wr.w.id, herr)
+		return false
+	}
+	if headAfter != wr.headBefore {
+		errs[wr.w.id] = stateutil.CLIFailf("%s: HEAD changed while the page was open (was %.12s, now %.12s): nothing recorded", wr.w.id, wr.headBefore, headAfter)
+		return false
+	}
+	reParts, _, rerr := query.CollectContract(wr.w.env.RepoRoot, wr.w.tracker.Registry, wr.w.item)
+	if rerr != nil {
+		errs[wr.w.id] = stateutil.CLIFailf("%s: %s", wr.w.id, rerr)
+		return false
+	}
+	dirtyPaths := append(append([]string(nil), wr.contractPaths...), wr.page)
+	if wr.w.item.State == store.StateActive {
+		dirtyPaths = append(dirtyPaths, wr.w.item.Dir+"/acceptance")
+	}
+	dirtyAfter, derr := wr.w.dirty(dirtyPaths...)
+	if derr != nil {
+		errs[wr.w.id] = derr
+		return false
+	}
+	if reHash := query.HashContract(reParts); reHash != wr.hash || dirtyAfter != "" {
+		errs[wr.w.id] = stateutil.CLIFailf("%s: the contract changed while the page was open (was %.12s, now %.12s): nothing recorded", wr.w.id, wr.hash, reHash)
+		return false
+	}
+	return true
+}
+
+// commitWorktreeBatch writes all confirmed approval.md/provenance.md files and commits them in a single commit
+// using formatApproveMessage.
+func (c *command) commitWorktreeBatch(writes []wtPendingWrite, tracker *store.Tracker, emitActiveSummary bool, errs map[string]error) []string {
 	if len(writes) == 0 {
 		return nil
 	}
@@ -668,7 +901,7 @@ func (c *command) recordWorktreeBatch(ids []string, tracker *store.Tracker, who 
 	}
 	for _, wr := range writes {
 		stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: wr.w.id, Raft: wr.raft})
-		if wr.w.item.State == store.StateActive {
+		if emitActiveSummary && wr.w.item.State == store.StateActive {
 			if sum, revName, serr := query.CollectAcceptanceSummary(c.ctx, c.env.RepoRoot, c.env.Environ, tracker, wr.w.item, "", "HEAD", 0); serr == nil {
 				for _, line := range trackerfmt.FormatAcceptanceSummary(sum, revName) {
 					c.say("%s", line)
@@ -811,8 +1044,26 @@ func (c *command) pushActiveLayersBatch(items []*work, errs map[string]error) {
 	}
 }
 
+// validateExplainerHTML validates html against hash and touched modules, warning on each problem.
+func validateExplainerHTML(w *work, html, page, hash string, touched []string, hasPage bool) error {
+	var problems []string
+	if !hasPage {
+		problems = []string{explainer.MissingProblem(page, hash)}
+	} else {
+		problems = explainer.Check(html, page, hash, touched)
+	}
+	if len(problems) > 0 {
+		for _, p := range problems {
+			w.warn("%s", p)
+		}
+		return stateutil.CLIFailf("%s: the explainer page does not hold: %s", w.id, strings.Join(problems, "; "))
+	}
+	return nil
+}
+
 // prepareMainItem validates and renders one origin/main ticket's approval and provenance without writing to git.
-func (c *command) prepareMainItem(id string, r *reader, main *Copy, who string) (*mainBatchItem, error) {
+// Explainer validation runs sequentially in the caller loop after runBounded so c.env.Stderr warnings never race.
+func (c *command) prepareMainItem(id string, r *reader, main *Copy, who, mainBaseSHA string) (*mainBatchItem, error) {
 	f, files, promoted, err := r.originFiles(id)
 	if err != nil {
 		return nil, stateutil.CLIFailf("%s: %s", id, err)
@@ -875,6 +1126,12 @@ func (c *command) prepareMainItem(id string, r *reader, main *Copy, who string) 
 	if err != nil {
 		return nil, err
 	}
+	page := explainer.PagePath(f.dir)
+	html, hasPage, err := r.text(originMain, page)
+	if err != nil {
+		return nil, err
+	}
+	touched := query.TouchedModules(doc)
 	provWas, provOK, err := r.text(originMain, w.rec)
 	if err != nil {
 		return nil, err
@@ -896,6 +1153,14 @@ func (c *command) prepareMainItem(id string, r *reader, main *Copy, who string) 
 		hash:        newest.Hash,
 		replaces:    replaces,
 		isNewMain:   true,
+		doc:         doc,
+		page:        page,
+		html:        html,
+		hasPage:     hasPage,
+		touched:     touched,
+		dir:         f.dir,
+		promotedDir: f.promoted,
+		mainBaseSHA: mainBaseSHA,
 	}, nil
 }
 
@@ -959,34 +1224,78 @@ func (c *command) preparePendingItem(id string, r *reader) (*mainBatchItem, erro
 	}, nil
 }
 
+// mainContractHashFromSnap recomputes an origin/main item's contract hash from a publish.Snapshot
+// without performing any additional git fetch, and reports whether the document bytes themselves changed.
+// Note: publish.Snapshot.Paths only lists tracker roots (never tests/acceptance/), so promoted specs
+// are read from r at snap.Base when it.promotedDir is set.
+func mainContractHashFromSnap(snap publish.Snapshot, r *reader, it *mainBatchItem) (hash string, ok bool, docChanged bool, err error) {
+	reFiles := map[string]string{}
+	rePromoted := map[string]string{}
+	docPath := it.dir + "/" + it.id + ".md"
+	doc, exists, err := snap.Read(docPath)
+	if err != nil {
+		return "", false, false, err
+	}
+	if !exists {
+		return "", false, true, nil
+	}
+	docChanged = doc != it.doc
+	reFiles[it.id+".md"] = doc
+	if ck, exists, rerr := snap.Read(it.dir + "/check.sh"); rerr != nil {
+		return "", false, false, rerr
+	} else if exists {
+		reFiles["check.sh"] = ck
+	}
+	if g, exists, rerr := snap.Read(it.dir + "/" + query.GuessesFile); rerr != nil {
+		return "", false, false, rerr
+	} else if exists {
+		reFiles[query.GuessesFile] = g
+	}
+	accPrefix := it.dir + "/acceptance/"
+	for _, p := range snap.Paths {
+		if rel, matched := strings.CutPrefix(p, accPrefix); matched {
+			txt, exists, rerr := snap.Read(p)
+			if rerr != nil {
+				return "", false, false, rerr
+			}
+			if exists {
+				reFiles["acceptance/"+rel] = txt
+			}
+		}
+	}
+	if it.promotedDir != "" && r != nil {
+		if _, _, promoted, ferr := r.refFiles(snap.Base, it.id); ferr != nil {
+			return "", false, false, ferr
+		} else {
+			rePromoted = promoted
+		}
+	}
+	reParts, err := query.BuildContract(reFiles[it.id+".md"], reFiles["check.sh"], deliveryutil.ReadyCheckSpecs(reFiles, rePromoted), reFiles[query.GuessesFile])
+	if err != nil {
+		return "", true, docChanged, err
+	}
+	return query.HashContract(reParts), true, docChanged, nil
+}
+
 // publishMainBatch publishes all eligible origin/main tickets in one atomic stateutil.PublishCommit call,
 // validating each ticket individually via ApprovedPublishProblem and a fresh per-attempt besidePair map.
 func (c *command) publishMainBatch(items []*mainBatchItem, r *reader, errs map[string]error) {
-	var ready []*mainBatchItem
-	for _, it := range items {
-		if it.isNewMain {
-			if _, ok := r.git("rev-parse", "-q", "--verify", pendingRef(it.id)); ok {
-				if _, words, ok := stateutil.TryGit(c.ctx, c.env, "update-ref", "-d", pendingRef(it.id)); !ok {
-					errs[it.id] = stateutil.CLIFailf("%s: %s cannot be removed: %s", it.id, pendingRef(it.id), words)
-					continue
-				}
-			}
-			if it.replaces {
-				c.say("%s: origin/main's %s does not parse: this approval replaces it", it.id, it.work.path)
-			}
-			c.say("%s: approving in %s", it.id, originMain)
-			stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: it.id})
-			c.say("approved %s %s on origin/main's design", it.id, it.hash)
-		} else if it.isPending {
-			c.say("%s: publishing from %s", it.id, pendingRef(it.id))
-		}
-		ready = append(ready, it)
-	}
+	ready := slices.Clone(items)
 	if len(ready) == 0 {
 		return
 	}
 	if !stateutil.Publishing(c.ctx, c.env.RepoRoot, c.env.Environ, c.env.Stderr) {
 		for _, it := range ready {
+			if it.isNewMain {
+				if it.replaces {
+					c.say("%s: origin/main's %s does not parse: this approval replaces it", it.id, it.work.path)
+				}
+				c.say("%s: approving in %s", it.id, originMain)
+				stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: it.id})
+				c.say("approved %s %s on origin/main's design", it.id, it.hash)
+			} else if it.isPending {
+				c.say("%s: publishing from %s", it.id, pendingRef(it.id))
+			}
 			why := it.work.notYet("publishing is off (PICKMAN_PUBLISH=0, or inside a check)")
 			if it.isNewMain {
 				errs[it.id] = c.keepPending(it.work, it.approvalTxt, it.recordTxt, why)
@@ -998,6 +1307,16 @@ func (c *command) publishMainBatch(items []*mainBatchItem, r *reader, errs map[s
 	}
 	if err := stateutil.RefuseStale(c.ctx, c.env.RepoRoot, c.env.Environ, true); err != nil {
 		for _, it := range ready {
+			if it.isNewMain {
+				if it.replaces {
+					c.say("%s: origin/main's %s does not parse: this approval replaces it", it.id, it.work.path)
+				}
+				c.say("%s: approving in %s", it.id, originMain)
+				stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: it.id})
+				c.say("approved %s %s on origin/main's design", it.id, it.hash)
+			} else if it.isPending {
+				c.say("%s: publishing from %s", it.id, pendingRef(it.id))
+			}
 			why := it.work.notYet("%s", err)
 			if it.isNewMain {
 				errs[it.id] = c.keepPending(it.work, it.approvalTxt, it.recordTxt, why)
@@ -1010,11 +1329,23 @@ func (c *command) publishMainBatch(items []*mainBatchItem, r *reader, errs map[s
 
 	var beside map[string]besidePair
 	var writeIDs []string
+	var drifted map[string]error
 	build := func(snap publish.Snapshot) ([]publish.Change, error) {
 		beside = make(map[string]besidePair, len(ready))
+		drifted = make(map[string]error)
 		writeIDs = nil
 		var changes []publish.Change
 		for _, it := range ready {
+			if it.isNewMain && it.mainBaseSHA != "" && snap.Base != it.mainBaseSHA {
+				reHash, ok, docChanged, herr := mainContractHashFromSnap(snap, r, it)
+				if herr != nil {
+					return nil, herr
+				}
+				if !ok || reHash != it.hash || docChanged {
+					drifted[it.id] = stateutil.CLIFailf("%s: the contract changed while the page was open (was %.12s, now %.12s): nothing recorded", it.id, it.hash, reHash)
+					continue
+				}
+			}
 			was, ok, err := snap.Read(it.work.path)
 			if err != nil {
 				return nil, err
@@ -1059,6 +1390,20 @@ func (c *command) publishMainBatch(items []*mainBatchItem, r *reader, errs map[s
 	message := func() string { return formatApproveMessage(writeIDs) }
 	if _, err := stateutil.PublishCommit(c.ctx, c.env, build, message, publish.Options{Guard: guard, Env: c.env.Environ}); err != nil {
 		for _, it := range ready {
+			if derr, isDrifted := drifted[it.id]; isDrifted {
+				errs[it.id] = derr
+				continue
+			}
+			if it.isNewMain {
+				if it.replaces {
+					c.say("%s: origin/main's %s does not parse: this approval replaces it", it.id, it.work.path)
+				}
+				c.say("%s: approving in %s", it.id, originMain)
+				stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: it.id})
+				c.say("approved %s %s on origin/main's design", it.id, it.hash)
+			} else if it.isPending {
+				c.say("%s: publishing from %s", it.id, pendingRef(it.id))
+			}
 			why := it.work.notYet("%s", err)
 			if it.isNewMain {
 				errs[it.id] = c.keepPending(it.work, it.approvalTxt, it.recordTxt, why)
@@ -1069,8 +1414,25 @@ func (c *command) publishMainBatch(items []*mainBatchItem, r *reader, errs map[s
 		return
 	}
 	for _, it := range ready {
-		if it.isPending {
+		if derr, isDrifted := drifted[it.id]; isDrifted {
+			errs[it.id] = derr
+			continue
+		}
+		if it.isNewMain {
+			if _, ok := r.git("rev-parse", "-q", "--verify", pendingRef(it.id)); ok {
+				if _, words, ok := stateutil.TryGit(c.ctx, c.env, "update-ref", "-d", pendingRef(it.id)); !ok {
+					c.warn("%s: %s could not be removed (%s); it is no longer needed", it.id, pendingRef(it.id), words)
+				}
+			}
+			if it.replaces {
+				c.say("%s: origin/main's %s does not parse: this approval replaces it", it.id, it.work.path)
+			}
+			c.say("%s: approving in %s", it.id, originMain)
+			stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: it.id})
+			c.say("approved %s %s on origin/main's design", it.id, it.hash)
+		} else if it.isPending {
 			ref := pendingRef(it.id)
+			c.say("%s: publishing from %s", it.id, ref)
 			if _, words, ok := stateutil.TryGit(c.ctx, c.env, "update-ref", "-d", ref); !ok {
 				c.warn("%s: %s could not be removed (%s); it is no longer needed", it.id, ref, words)
 			}
@@ -1082,284 +1444,439 @@ func (c *command) publishMainBatch(items []*mainBatchItem, r *reader, errs map[s
 	}
 }
 
-// approveOriginLayerBatch records approvals for all eligible tickets on origin/<layerName> in one plumbing commit
-// and one non-forced push, retrying only non-fast-forward rejections and never creating pending-approve refs.
-func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerName, who string, errs map[string]error) {
+type originLayerWrite struct {
+	plan         approvePlan
+	work         *work
+	hash         string
+	raft         string
+	approvalPath string
+	approvalText string
+	provPath     string
+	provText     string
+	accSummary   []string
+	page         string
+	html         string
+	hasPage      bool
+	touched      []string
+	rows         []query.ApprovalRow
+	latestRework string
+	parts        map[string]string
+}
+
+type originLayerBatchState struct {
+	layerName      string
+	layer          guardutil.Layer
+	who            string
+	initialBaseSHA string
+	mainSHA        string
+	writes         []originLayerWrite
+	confirmed      []originLayerWrite
+}
+
+// prepareOriginLayerBatch fetches origin/<layerName> once, validates all candidate tickets without prompting
+// (including explainer.html when confirm is true), and reads each ticket's explainer.html from baseSHA.
+func (c *command) prepareOriginLayerBatch(plans []approvePlan, r *reader, layerName, who string, confirm bool, errs map[string]error) *originLayerBatchState {
 	if len(plans) == 0 {
-		return
+		return nil
 	}
 	layer, ok := guardutil.ParseLayer(layerName)
 	if !ok {
 		for _, p := range plans {
 			errs[p.id] = stateutil.CLIFailf("%s: %s is not a valid layer branch", p.id, layerName)
 		}
-		return
+		return nil
 	}
 	if !stateutil.Publishing(c.ctx, c.env.RepoRoot, c.env.Environ, c.env.Stderr) {
 		for _, p := range plans {
 			errs[p.id] = stateutil.CLIFailf("%s: cannot approve on origin/%s: publishing is off (PICKMAN_PUBLISH=0, or inside a check)", p.id, layerName)
 		}
-		return
+		return nil
 	}
-	remaining := slices.Clone(plans)
-	initialHashes := make(map[string]string, len(plans))
-	initialBaseSHA := ""
-	for attempt := 1; attempt <= originLayerMaxTries && len(remaining) > 0; attempt++ {
-		if _, words, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "refs/heads/"+layerName+":refs/remotes/origin/"+layerName); !ok {
-			rem := stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words)
-			for _, p := range remaining {
-				errs[p.id] = stateutil.CLIFailf("%s: origin/%s could not be fetched: %s", p.id, layerName, rem)
-			}
-			return
+	if _, words, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "refs/heads/"+layerName+":refs/remotes/origin/"+layerName); !ok {
+		rem := stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words)
+		for _, p := range plans {
+			errs[p.id] = stateutil.CLIFailf("%s: origin/%s could not be fetched: %s", p.id, layerName, rem)
 		}
-		if attempt > 1 {
-			if _, words, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "main"); !ok {
-				rem := stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words)
-				for _, p := range remaining {
-					errs[p.id] = stateutil.CLIFailf("%s: origin/main could not be fetched on retry: %s", p.id, rem)
-				}
-				return
-			}
-			if err := c.originStillTopLayer(remaining[0].id, layer.Raft, layerName); err != nil {
-				for _, p := range remaining {
-					errs[p.id] = err
-				}
-				return
-			}
+		return nil
+	}
+	baseSHA, err := stateutil.MustGit(c.ctx, c.env, "rev-parse", "--verify", "refs/remotes/origin/"+layerName+"^{commit}")
+	if err != nil {
+		for _, p := range plans {
+			errs[p.id] = stateutil.CLIFailf("%s: %s", p.id, err)
 		}
-		baseSHA, err := stateutil.MustGit(c.ctx, c.env, "rev-parse", "--verify", "refs/remotes/origin/"+layerName+"^{commit}")
+		return nil
+	}
+	mainSHA, err := stateutil.MustGit(c.ctx, c.env, "rev-parse", "--verify", originMain+"^{commit}")
+	if err != nil {
+		for _, p := range plans {
+			errs[p.id] = stateutil.CLIFailf("%s: %s", p.id, err)
+		}
+		return nil
+	}
+	st := &originLayerBatchState{
+		layerName:      layerName,
+		layer:          layer,
+		who:            who,
+		initialBaseSHA: baseSHA,
+		mainSHA:        mainSHA,
+	}
+	for _, p := range plans {
+		id := p.id
+		f, files, promoted, err := r.refFiles(baseSHA, id)
 		if err != nil {
-			for _, p := range remaining {
-				errs[p.id] = stateutil.CLIFailf("%s: %s", p.id, err)
-			}
-			return
+			errs[id] = stateutil.CLIFailf("%s: %s", id, err)
+			continue
 		}
-		mainSHA, err := stateutil.MustGit(c.ctx, c.env, "rev-parse", "--verify", originMain+"^{commit}")
+		doc := files[id+".md"]
+		raft := cli.LenientFront(doc)["raft"]
+		if !strings.Contains(f.dir, "/issues/active/") || raft != layer.Raft || !r.raftActiveOnMainAt(mainSHA, raft) {
+			errs[id] = stateutil.CLIFailf("%s: %s is not active on origin/main: refusing to approve on origin/%s", id, layer.Raft, layerName)
+			continue
+		}
+		root := ""
+		if t := r.at(baseSHA); t != nil {
+			root = rootOfDir(f.dir, t.reg.Roots())
+		}
+		w := c.originLayerWork(id, f, layerName, root)
+		if rawGuesses, ok := files[query.GuessesFile]; ok {
+			if _, err := query.ParseGuesses(rawGuesses); err != nil {
+				errs[id] = stateutil.CLIFailf("%s: %s/%s: %s", id, f.dir, query.GuessesFile, err)
+				continue
+			}
+		}
+		parts, err := query.BuildContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile])
 		if err != nil {
-			for _, p := range remaining {
-				errs[p.id] = stateutil.CLIFailf("%s: %s", p.id, err)
-			}
-			return
+			errs[id] = stateutil.CLIFailf("%s: %s", id, err)
+			continue
 		}
-
-		type layerWrite struct {
-			plan         approvePlan
-			hash         string
-			raft         string
-			approvalPath string
-			approvalText string
-			provPath     string
-			provText     string
-			accSummary   []string
+		hash := query.HashContract(parts)
+		if err := c.checkWantHash(id, hash); err != nil {
+			errs[id] = err
+			continue
 		}
-		var nextRemaining []approvePlan
-		var writes []layerWrite
-		for _, p := range remaining {
-			id := p.id
-			f, files, promoted, err := r.refFiles(baseSHA, id)
+		var rows []query.ApprovalRow
+		if was, ok := files[query.ApprovalFile]; ok {
+			rows, err = query.ParseApproval(was)
 			if err != nil {
-				errs[id] = stateutil.CLIFailf("%s: %s", id, err)
+				errs[id] = stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, err)
 				continue
 			}
-			doc := files[id+".md"]
-			raft := cli.LenientFront(doc)["raft"]
-			if !strings.Contains(f.dir, "/issues/active/") || raft != layer.Raft || !r.raftActiveOnMainAt(mainSHA, raft) {
-				errs[id] = stateutil.CLIFailf("%s: %s is not active on origin/main: refusing to approve on origin/%s", id, layer.Raft, layerName)
+		}
+		lastWhen := ""
+		if len(rows) > 0 {
+			lastWhen = rows[len(rows)-1].When
+		}
+		entries, _, err := stateutil.ReadOriginRework(c.ctx, c.env.RepoRoot, c.env.Environ, id, mainSHA)
+		if err != nil {
+			errs[id] = err
+			continue
+		}
+		latestRework := ""
+		reworkedSince := false
+		if len(entries) > 0 {
+			latestRework = entries[len(entries)-1].When
+			layerState, patch, _, lerr := guardutil.LayerReworkState(c.ctx, c.env.RepoRoot, c.env.Environ, raft, id, map[int]string{layer.Position: baseSHA})
+			if lerr != nil {
+				errs[id] = lerr
 				continue
 			}
-			root := ""
-			if t := r.at(baseSHA); t != nil {
-				root = rootOfDir(f.dir, t.reg.Roots())
+			designHash, hasDesignHash := "", false
+			if dParts, derr := query.BuildDesignReworkContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile]); derr == nil {
+				designHash, hasDesignHash = query.HashContract(dParts), true
 			}
-			w := c.originLayerWork(id, f, layerName, root)
-			if rawGuesses, ok := files[query.GuessesFile]; ok {
-				if _, err := query.ParseGuesses(rawGuesses); err != nil {
-					errs[id] = stateutil.CLIFailf("%s: %s/%s: %s", id, f.dir, query.GuessesFile, err)
-					continue
-				}
-			}
-			parts, err := query.BuildContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile])
-			if err != nil {
-				errs[id] = stateutil.CLIFailf("%s: %s", id, err)
-				continue
-			}
-			hash := query.HashContract(parts)
-			if err := c.checkWantHash(id, hash); err != nil {
+			stRework := stateutil.EvalReworkState(entries, cli.LenientFront(doc)["design"] == "ready", hash, true, designHash, hasDesignHash, layerState, patch, lastWhen)
+			if err := w.refuseOpenRework(stRework, ": finish the rework before approving"); err != nil {
 				errs[id] = err
 				continue
 			}
-			if attempt == 1 {
-				initialHashes[id] = hash
-				initialBaseSHA = baseSHA
-			} else {
-				if hash != initialHashes[id] {
-					errs[id] = stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run zn approve %s", id, layerName, initialHashes[id], hash, id)
-					continue
+			reworkedSince = stRework.HasSince
+		}
+		needsPostCode := false
+		var accSummary []string
+		var postApprovalEdits []string
+		tr, terr := store.OpenTracker(c.env.RepoRoot)
+		if terr != nil {
+			errs[id] = stateutil.CLIFailf("%s: acceptance check failed: %s", id, terr)
+			continue
+		}
+		if r.isBuiltLayerRef(raft, id) && r.collapsedRaftMode(tr, raft, id, doc) == "both" {
+			provTxt, _, _ := r.text(baseSHA, w.rec)
+			needsPostCode = !trackerfmt.HasPostCodeApproval(provTxt, hash)
+		}
+		sum, revName, aerr := query.CollectAcceptanceSummary(c.ctx, c.env.RepoRoot, c.env.Environ, tr, w.item, "", baseSHA, 0)
+		if aerr != nil {
+			errs[id] = stateutil.CLIFailf("%s: acceptance check failed: %s", id, aerr)
+			continue
+		}
+		accSummary = trackerfmt.FormatAcceptanceSummary(sum, revName)
+		for _, rep := range sum.Reports {
+			if rep.NeedsReapproval {
+				postApprovalEdits = append(postApprovalEdits, rep.Change.RelPath)
+			}
+		}
+		if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince && !needsPostCode && len(postApprovalEdits) == 0 {
+			for _, line := range accSummary {
+				c.say("%s", line)
+			}
+			c.say("%s is already approved on origin/%s", id, layerName)
+			continue
+		}
+		guessed := func() (string, error) {
+			return stateutil.GuessedProblem(id, doc, id, func(other string) (string, bool) {
+				if !store.IsIssueID(other) {
+					return "", false
 				}
-				if baseSHA != initialBaseSHA {
-					if err := checkSequesteredUnchanged(c.ctx, c.env, id, initialBaseSHA, baseSHA, "on retry"); err != nil {
-						errs[id] = err
+				for _, rev := range []string{baseSHA, mainSHA} {
+					t := r.at(rev)
+					if t == nil {
 						continue
 					}
-				}
-			}
-			var rows []query.ApprovalRow
-			if was, ok := files[query.ApprovalFile]; ok {
-				rows, err = query.ParseApproval(was)
-				if err != nil {
-					errs[id] = stateutil.CLIFailf("%s: %s does not parse: %s", id, w.path, err)
-					continue
-				}
-			}
-			lastWhen := ""
-			if len(rows) > 0 {
-				lastWhen = rows[len(rows)-1].When
-			}
-			entries, _, err := stateutil.ReadOriginRework(c.ctx, c.env.RepoRoot, c.env.Environ, id, mainSHA)
-			if err != nil {
-				errs[id] = err
-				continue
-			}
-			latestRework := ""
-			reworkedSince := false
-			if len(entries) > 0 {
-				latestRework = entries[len(entries)-1].When
-				layerState, patch, _, lerr := guardutil.LayerReworkState(c.ctx, c.env.RepoRoot, c.env.Environ, raft, id, map[int]string{layer.Position: baseSHA})
-				if lerr != nil {
-					errs[id] = lerr
-					continue
-				}
-				designHash, hasDesignHash := "", false
-				if dParts, derr := query.BuildDesignReworkContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile]); derr == nil {
-					designHash, hasDesignHash = query.HashContract(dParts), true
-				}
-				st := stateutil.EvalReworkState(entries, cli.LenientFront(doc)["design"] == "ready", hash, true, designHash, hasDesignHash, layerState, patch, lastWhen)
-				if err := w.refuseOpenRework(st, ": finish the rework before approving"); err != nil {
-					errs[id] = err
-					continue
-				}
-				reworkedSince = st.HasSince
-			}
-			needsPostCode := false
-			var accSummary []string
-			var postApprovalEdits []string
-			tr, terr := store.OpenTracker(c.env.RepoRoot)
-			if terr != nil {
-				errs[id] = stateutil.CLIFailf("%s: acceptance check failed: %s", id, terr)
-				continue
-			}
-			if r.isBuiltLayerRef(raft, id) && r.collapsedRaftMode(tr, raft, id, doc) == "both" {
-				provTxt, _, _ := r.text(baseSHA, w.rec)
-				needsPostCode = !trackerfmt.HasPostCodeApproval(provTxt, hash)
-			}
-			sum, revName, aerr := query.CollectAcceptanceSummary(c.ctx, c.env.RepoRoot, c.env.Environ, tr, w.item, "", baseSHA, 0)
-			if aerr != nil {
-				errs[id] = stateutil.CLIFailf("%s: acceptance check failed: %s", id, aerr)
-				continue
-			}
-			accSummary = trackerfmt.FormatAcceptanceSummary(sum, revName)
-			for _, rep := range sum.Reports {
-				if rep.NeedsReapproval {
-					postApprovalEdits = append(postApprovalEdits, rep.Change.RelPath)
-				}
-			}
-			if len(rows) > 0 && len(query.ChangedParts(rows[len(rows)-1], parts)) == 0 && !reworkedSince && !needsPostCode && len(postApprovalEdits) == 0 {
-				for _, line := range accSummary {
-					c.say("%s", line)
-				}
-				c.say("%s is already approved on origin/%s", id, layerName)
-				continue
-			}
-			guessed := func() (string, error) {
-				return stateutil.GuessedProblem(id, doc, id, func(other string) (string, bool) {
-					if !store.IsIssueID(other) {
-						return "", false
+					of := t.folderOf(other)
+					if of == nil {
+						continue
 					}
-					for _, rev := range []string{baseSHA, mainSHA} {
-						t := r.at(rev)
-						if t == nil {
-							continue
-						}
-						of := t.folderOf(other)
-						if of == nil {
-							continue
-						}
-						text, ok, err := r.text(rev, of.dir+"/"+query.GuessesFile)
-						if ok && err == nil {
-							return text, true
-						}
-					}
-					return "", false
-				}), nil
-			}
-			kept := func() (string, error) {
-				t := r.at(mainSHA)
-				if t == nil {
-					return "", nil
-				}
-				layerGuesses, hasLayerGuesses := files[query.GuessesFile]
-				for _, root := range t.reg.Roots() {
-					for _, st := range []store.State{store.StateBacklog, store.StateActive, store.StateDone} {
-						at := store.DirFor(store.KindIssue, st, id, root) + "/" + query.GuessesFile
-						mainGuesses, ok, err := r.text(mainSHA, at)
-						if err != nil {
-							return "", err
-						}
-						if ok {
-							if prob := deliveryutil.GuessesDroppedProblem(id, mainGuesses, layerGuesses, hasLayerGuesses); prob != "" {
-								return prob, nil
-							}
-						}
+					text, ok, err := r.text(rev, of.dir+"/"+query.GuessesFile)
+					if ok && err == nil {
+						return text, true
 					}
 				}
+				return "", false
+			}), nil
+		}
+		kept := func() (string, error) {
+			t := r.at(mainSHA)
+			if t == nil {
 				return "", nil
 			}
-			openGap := func() (string, error) { return deliveryutil.DesignOpenFiles(files, doc), nil }
-			hasCheck := func() bool { _, ok := files["check.sh"]; return ok }
-			if err := approvable(id, doc, openGap, []func() (string, error){guessed, kept}, hasCheck); err != nil {
-				errs[id] = err
-				continue
+			layerGuesses, hasLayerGuesses := files[query.GuessesFile]
+			for _, root := range t.reg.Roots() {
+				for _, s := range []store.State{store.StateBacklog, store.StateActive, store.StateDone} {
+					at := store.DirFor(store.KindIssue, s, id, root) + "/" + query.GuessesFile
+					mainGuesses, ok, err := r.text(mainSHA, at)
+					if err != nil {
+						return "", err
+					}
+					if ok {
+						if prob := deliveryutil.GuessesDroppedProblem(id, mainGuesses, layerGuesses, hasLayerGuesses); prob != "" {
+							return prob, nil
+						}
+					}
+				}
 			}
-			newest, approvalText, err := nextApproval(id, rows, who, parts, latestRework)
-			if err != nil {
-				errs[id] = err
-				continue
-			}
-			provWas, provOK, err := r.text(baseSHA, w.rec)
-			if err != nil {
-				errs[id] = err
-				continue
-			}
-			minute := newest.When[:10] + " " + newest.When[11:16]
-			detail := approvedDetail(newest.Hash)
-			if r.isBuiltLayerRef(layer.Raft, id) {
-				detail = approvedDetailFor(newest.Hash, true)
-			}
-			detail = stampProfile(c.env.Environ, detail)
-			matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: detail}
-			record, err := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
-			if err != nil {
-				errs[id] = stateutil.CLIFailf("%s: %s", id, err)
-				continue
-			}
-			nextRemaining = append(nextRemaining, p)
-			writes = append(writes, layerWrite{
-				plan:         p,
-				hash:         newest.Hash,
-				raft:         raft,
-				approvalPath: w.path,
-				approvalText: approvalText,
-				provPath:     w.rec,
-				provText:     record,
-				accSummary:   accSummary,
-			})
+			return "", nil
 		}
-		if len(writes) == 0 {
+		openGap := func() (string, error) { return deliveryutil.DesignOpenFiles(files, doc), nil }
+		hasCheck := func() bool { _, ok := files["check.sh"]; return ok }
+		if err := approvable(id, doc, openGap, []func() (string, error){guessed, kept}, hasCheck); err != nil {
+			errs[id] = err
+			continue
+		}
+		newest, approvalText, err := nextApproval(id, rows, who, parts, latestRework)
+		if err != nil {
+			errs[id] = err
+			continue
+		}
+		provWas, provOK, err := r.text(baseSHA, w.rec)
+		if err != nil {
+			errs[id] = err
+			continue
+		}
+		page := explainer.PagePath(f.dir)
+		html, hasPage, err := r.text(baseSHA, page)
+		if err != nil {
+			errs[id] = err
+			continue
+		}
+		touched := query.TouchedModules(doc)
+		if confirm {
+			if err := validateExplainerHTML(w, html, page, newest.Hash, touched, hasPage); err != nil {
+				errs[id] = err
+				continue
+			}
+		}
+		minute := newest.When[:10] + " " + newest.When[11:16]
+		detail := approvedDetail(newest.Hash)
+		if r.isBuiltLayerRef(layer.Raft, id) {
+			detail = approvedDetailFor(newest.Hash, true)
+		}
+		detail = stampProfile(c.env.Environ, detail)
+		matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(who), Detail: detail}
+		record, err := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
+		if err != nil {
+			errs[id] = stateutil.CLIFailf("%s: %s", id, err)
+			continue
+		}
+		st.writes = append(st.writes, originLayerWrite{
+			plan:         p,
+			work:         w,
+			hash:         newest.Hash,
+			raft:         raft,
+			approvalPath: w.path,
+			approvalText: approvalText,
+			provPath:     w.rec,
+			provText:     record,
+			accSummary:   accSummary,
+			page:         page,
+			html:         html,
+			hasPage:      hasPage,
+			touched:      touched,
+			rows:         rows,
+			latestRework: latestRework,
+			parts:        parts,
+		})
+	}
+	return st
+}
+
+// approveOriginLayerBatch prepares and commits approvals on origin/<layerName> without interactive explainer prompts.
+// Interactive multi-ID batch approval calls prepareOriginLayerBatch, confirms sequentially in input order, then calls commitOriginLayerBatch.
+func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerName, who string, errs map[string]error) {
+	st := c.prepareOriginLayerBatch(plans, r, layerName, who, false, errs)
+	if st == nil {
+		return
+	}
+	st.confirmed = slices.Clone(st.writes)
+	c.commitOriginLayerBatch(st, r, false, errs)
+}
+
+// refreshOriginLayerWrites re-reads each ticket in remaining at baseSHA, fails closed on any git/parse/build error,
+// verifies contract hash and sequestered files against initialHashes and st.initialBaseSHA, and regenerates
+// approvalText and provText from baseSHA so concurrent non-contract rows are never overwritten.
+func (c *command) refreshOriginLayerWrites(st *originLayerBatchState, r *reader, remaining []originLayerWrite, initialHashes map[string]string, baseSHA, verb string, errs map[string]error) []originLayerWrite {
+	var refreshed []originLayerWrite
+	for _, wr := range remaining {
+		id := wr.plan.id
+		f, reFiles, rePromoted, ferr := r.refFiles(baseSHA, id)
+		if ferr != nil {
+			errs[id] = stateutil.CLIFailf("%s: %s", id, ferr)
+			continue
+		}
+		reParts, perr := query.BuildContract(reFiles[id+".md"], reFiles["check.sh"], deliveryutil.ReadyCheckSpecs(reFiles, rePromoted), reFiles[query.GuessesFile])
+		if perr != nil {
+			errs[id] = stateutil.CLIFailf("%s: %s", id, perr)
+			continue
+		}
+		reHash := query.HashContract(reParts)
+		if reHash != initialHashes[id] {
+			if verb == "while the page was open" {
+				errs[id] = stateutil.CLIFailf("%s: the contract changed %s (was %.12s, now %.12s): nothing recorded", id, verb, initialHashes[id], reHash)
+			} else {
+				errs[id] = stateutil.CLIFailf("%s: origin/%s moved and its contract changed (was %.12s, now %.12s): re-run zn approve %s", id, st.layerName, initialHashes[id], reHash, id)
+			}
+			continue
+		}
+		if baseSHA != st.initialBaseSHA {
+			if err := checkSequesteredUnchanged(c.ctx, c.env, id, st.initialBaseSHA, baseSHA, verb); err != nil {
+				errs[id] = err
+				continue
+			}
+		}
+		var rows []query.ApprovalRow
+		if was, ok := reFiles[query.ApprovalFile]; ok {
+			var err error
+			rows, err = query.ParseApproval(was)
+			if err != nil {
+				errs[id] = stateutil.CLIFailf("%s: %s/%s does not parse: %s", id, f.dir, query.ApprovalFile, err)
+				continue
+			}
+		}
+		newest, approvalText, nerr := nextApproval(id, rows, st.who, reParts, wr.latestRework)
+		if nerr != nil {
+			errs[id] = nerr
+			continue
+		}
+		provWas, provOK, perr := r.text(baseSHA, wr.provPath)
+		if perr != nil {
+			errs[id] = perr
+			continue
+		}
+		minute := newest.When[:10] + " " + newest.When[11:16]
+		detail := approvedDetail(newest.Hash)
+		if r.isBuiltLayerRef(st.layer.Raft, id) {
+			detail = approvedDetailFor(newest.Hash, true)
+		}
+		detail = stampProfile(c.env.Environ, detail)
+		matched := &stateutil.ProvenanceRow{When: minute, Event: "approved", Actor: stateutil.ProvenanceHuman(st.who), Detail: detail}
+		record, rerr := stateutil.RecordProvenance(provWas, provOK, id, "approved", matched.Actor, matched.Detail, minute)
+		if rerr != nil {
+			errs[id] = stateutil.CLIFailf("%s: %s", id, rerr)
+			continue
+		}
+		wr.hash = newest.Hash
+		wr.approvalText = approvalText
+		wr.provText = record
+		refreshed = append(refreshed, wr)
+	}
+	return refreshed
+}
+
+// commitOriginLayerBatch performs one TOCTOU re-fetch (when confirm is true), then builds one plumbing commit
+// and pushes non-forced to origin/<layerName>, retrying non-fast-forward rejections without re-prompting.
+func (c *command) commitOriginLayerBatch(st *originLayerBatchState, r *reader, confirm bool, errs map[string]error) {
+	if st == nil || len(st.confirmed) == 0 {
+		return
+	}
+	layerName := st.layerName
+	layer := st.layer
+	remaining := slices.Clone(st.confirmed)
+	initialBaseSHA := st.initialBaseSHA
+	baseSHA := st.initialBaseSHA
+	initialHashes := make(map[string]string, len(remaining))
+	for _, wr := range remaining {
+		initialHashes[wr.plan.id] = wr.hash
+	}
+
+	if confirm {
+		if _, _, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "refs/heads/"+layerName+":refs/remotes/origin/"+layerName); ok {
+			if reSHA, rerr := stateutil.MustGit(c.ctx, c.env, "rev-parse", "--verify", "refs/remotes/origin/"+layerName+"^{commit}"); rerr == nil && reSHA != initialBaseSHA {
+				remaining = c.refreshOriginLayerWrites(st, r, remaining, initialHashes, reSHA, "while the page was open", errs)
+				baseSHA = reSHA
+			}
+		}
+		if len(remaining) == 0 {
 			return
 		}
-		changes := make([]gitx.TreeChange, 0, len(writes)*2)
-		writeIDs := make([]string, 0, len(writes))
-		for _, wr := range writes {
+	}
+
+	for attempt := 1; attempt <= originLayerMaxTries && len(remaining) > 0; attempt++ {
+		if attempt > 1 {
+			if _, words, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "refs/heads/"+layerName+":refs/remotes/origin/"+layerName); !ok {
+				rem := stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words)
+				for _, wr := range remaining {
+					errs[wr.plan.id] = stateutil.CLIFailf("%s: origin/%s could not be fetched: %s", wr.plan.id, layerName, rem)
+				}
+				return
+			}
+			if _, words, ok := stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "main"); !ok {
+				rem := stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words)
+				for _, wr := range remaining {
+					errs[wr.plan.id] = stateutil.CLIFailf("%s: origin/main could not be fetched on retry: %s", wr.plan.id, rem)
+				}
+				return
+			}
+			if err := c.originStillTopLayer(remaining[0].plan.id, layer.Raft, layerName); err != nil {
+				for _, wr := range remaining {
+					errs[wr.plan.id] = err
+				}
+				return
+			}
+			var err error
+			baseSHA, err = stateutil.MustGit(c.ctx, c.env, "rev-parse", "--verify", "refs/remotes/origin/"+layerName+"^{commit}")
+			if err != nil {
+				for _, wr := range remaining {
+					errs[wr.plan.id] = stateutil.CLIFailf("%s: %s", wr.plan.id, err)
+				}
+				return
+			}
+			remaining = c.refreshOriginLayerWrites(st, r, remaining, initialHashes, baseSHA, "on retry", errs)
+			if len(remaining) == 0 {
+				return
+			}
+		}
+
+		changes := make([]gitx.TreeChange, 0, len(remaining)*2)
+		writeIDs := make([]string, 0, len(remaining))
+		for _, wr := range remaining {
 			changes = append(changes,
 				gitx.TreeChange{Path: wr.approvalPath, Content: []byte(wr.approvalText), Mode: "100644"},
 				gitx.TreeChange{Path: wr.provPath, Content: []byte(wr.provText), Mode: "100644"},
@@ -1372,7 +1889,7 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 			Env:     c.env.Environ,
 		})
 		if err != nil {
-			for _, wr := range writes {
+			for _, wr := range remaining {
 				errs[wr.plan.id] = stateutil.CLIFailf("%s: could not build approval commit for origin/%s: %s", wr.plan.id, layerName, err)
 			}
 			return
@@ -1383,10 +1900,12 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 					c.warn("%s: origin/%s tracking ref was not updated: %v", strings.Join(writeIDs, ", "), layerName, uerr)
 				}
 			}
-			for _, wr := range writes {
+			for _, wr := range remaining {
 				stateutil.LiveEmit(c.ctx, c.env, "approved", stateutil.LiveFields{Unit: wr.plan.id, Raft: wr.raft})
-				for _, line := range wr.accSummary {
-					c.say("%s", line)
+				if !confirm {
+					for _, line := range wr.accSummary {
+						c.say("%s", line)
+					}
 				}
 				c.say("approved %s %s on origin/%s", wr.plan.id, wr.hash, layerName)
 				c.say("It lands with %s: pushed to origin/%s, nothing to publish.", wr.raft, layerName)
@@ -1395,18 +1914,17 @@ func (c *command) approveOriginLayerBatch(plans []approvePlan, r *reader, layerN
 			return
 		} else if !isNonFastForward(words) {
 			rem := stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words)
-			for _, wr := range writes {
+			for _, wr := range remaining {
 				errs[wr.plan.id] = stateutil.CLIFailf("%s: failed to push approval to origin/%s: %s", wr.plan.id, layerName, rem)
 			}
 			return
 		} else if attempt == originLayerMaxTries {
 			rem := stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words)
-			for _, wr := range writes {
+			for _, wr := range remaining {
 				errs[wr.plan.id] = stateutil.CLIFailf("%s: push to origin/%s rejected as non-fast-forward after %d tries: %s", wr.plan.id, layerName, originLayerMaxTries, rem)
 			}
 			return
 		}
-		remaining = nextRemaining
 	}
 }
 

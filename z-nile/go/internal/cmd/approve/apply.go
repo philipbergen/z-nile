@@ -365,7 +365,7 @@ func (a *applier) applyRaftApprove(r Ruling) error {
 		return nil
 	}
 	batchCmd := &command{ctx: a.ctx, env: a.within(a.top, "ZN_APPROVE_RUN", a.run, "ZN_APPROVE_NO_DONE", "1"), opts: a.opts}
-	if code := batchCmd.exit(batchCmd.batch(memberIDs, false)); code != 0 {
+	if code := batchCmd.exit(batchCmd.batchPreconfirmed(memberIDs)); code != 0 {
 		a.refuse("%s: batch approve failed (%d); nothing is marked applied: fix it, then zn approve --apply %s", r.Ticket, code, a.run)
 		return nil
 	}

@@ -273,7 +273,7 @@ func (a *applier) applyDigestApprove(r Ruling) error {
 		return nil
 	}
 	batchCmd := &command{ctx: a.ctx, env: a.within(a.top, "ZN_APPROVE_RUN", a.run, "ZN_APPROVE_NO_DONE", "1"), opts: a.opts, wantHashes: wantHashes}
-	if code := batchCmd.exit(batchCmd.batch(verifiedIDs, false)); code != 0 {
+	if code := batchCmd.exit(batchCmd.batchPreconfirmed(verifiedIDs)); code != 0 {
 		a.refuse("digest: batch approve failed (%d); nothing is marked applied: fix it, then zn approve --apply %s", code, a.run)
 		return nil
 	}
