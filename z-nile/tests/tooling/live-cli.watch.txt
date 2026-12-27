@@ -296,6 +296,7 @@ z-nile/go/internal/cmd/guardutil/modelpreflight.go
 z-nile/go/internal/cmd/guardutil/modelpreflight_cache.go
 z-nile/go/internal/cmd/guardutil/models.go
 z-nile/go/internal/cmd/guardutil/pickreviewer_test.go
+z-nile/go/internal/cmd/guardutil/prefer.go
 z-nile/go/internal/cmd/guardutil/provenance.go
 z-nile/go/internal/cmd/guardutil/rotation.go
 z-nile/go/internal/cmd/guardutil/rotation_test.go

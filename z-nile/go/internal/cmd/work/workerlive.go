@@ -118,6 +118,110 @@ func registerArgs(cliName string, pid int, can []string, session string) []strin
 	return args
 }
 
+// prefer returns the validated ZN_PREFER override for this worker session, "" when unset.
+func (w *worker) prefer() string {
+	return strings.TrimSpace(cli.EnvLookup(w.env.Environ, "ZN_PREFER"))
+}
+
+// preferMatched reports whether any model or resolved spec on cliName satisfies prefer,
+// returning the first resolved SpecID that matched (or "" when none resolved).
+func preferMatched(layers []guardutil.ModelsLayer, cliName, prefer string) (matched bool, topID string, models []string) {
+	models, _ = guardutil.ModelsOf(layers, cliName)
+	for _, m := range models {
+		if guardutil.MatchesPrefer(m, "", prefer) {
+			matched = true
+			break
+		}
+	}
+	for _, act := range guardutil.Activities {
+		for _, lvl := range guardutil.LevelsOf(act) {
+			sp, _, err := guardutil.ResolveActivityPreferred(layers, cliName, act, lvl, "", "", 0, prefer)
+			if err != nil || sp == nil {
+				continue
+			}
+			id := guardutil.SpecID(*sp)
+			if guardutil.MatchesPrefer(id, sp.Family, prefer) {
+				matched = true
+				if topID == "" {
+					topID = id
+				}
+			}
+		}
+	}
+	return matched, topID, models
+}
+
+// PreferUnmatchedNotice returns a stderr notice when prefer matches no model configured for cliName,
+// keeping strict preference order without crashing.
+func PreferUnmatchedNotice(layers []guardutil.ModelsLayer, cliName, prefer string) string {
+	if prefer == "" || cliName == "" || layers == nil {
+		return ""
+	}
+	if _, err := guardutil.Config(layers); err != nil {
+		return ""
+	}
+	matched, _, models := preferMatched(layers, cliName, prefer)
+	if matched {
+		return ""
+	}
+	list := "none"
+	if len(models) > 0 {
+		list = strings.Join(models, ", ")
+	}
+	return fmt.Sprintf("--prefer %s matches no model configured for %s (%s); keeping strict preference order", prefer, cliName, list)
+}
+
+// PreferMismatchPrompt returns a single stderr line when a live session model does not match prefer.
+func PreferMismatchPrompt(layers []guardutil.ModelsLayer, cliName, session, prefer string) string {
+	if prefer == "" || cliName == "" || session == "" || layers == nil {
+		return ""
+	}
+	if guardutil.MatchesPrefer(session, "", prefer) {
+		return ""
+	}
+	if _, err := guardutil.Config(layers); err != nil {
+		return ""
+	}
+	matched, topID, _ := preferMatched(layers, cliName, prefer)
+	if matched && topID != "" {
+		return fmt.Sprintf("session model mismatch: %s is running %s, which does not match --prefer %s; run /model %s to switch", cliName, session, prefer, topID)
+	}
+	return fmt.Sprintf("session model mismatch: %s is running %s, which does not match --prefer %s; remove --prefer (ZN_PREFER) or switch CLIs", cliName, session, prefer)
+}
+
+// reportPrefer emits unmatched notice and session mismatch prompt once when ZN_PREFER is set
+// and ZN_DISPATCH is unset.
+func (w *worker) reportPrefer() {
+	if cli.EnvLookup(w.env.Environ, "ZN_DISPATCH") != "" {
+		return
+	}
+	prefer := w.prefer()
+	if prefer == "" {
+		return
+	}
+	environ := guardutil.EnvMap(w.env.Environ)
+	name, _ := guardutil.CLIOf("", environ)
+	if name == "" || !slices.Contains(guardutil.CLIs, name) {
+		return
+	}
+	layers := w.layersOf()
+	if layers == nil {
+		return
+	}
+	if _, err := guardutil.Config(layers); err != nil {
+		return
+	}
+	if notice := PreferUnmatchedNotice(layers, name, prefer); notice != "" {
+		w.say(notice)
+	}
+	session, problem, err := model.SessionModel(environ, layers, name)
+	if err == nil && problem == "" && session != "" {
+		if prompt := PreferMismatchPrompt(layers, name, session, prefer); prompt != "" {
+			w.say(prompt)
+		}
+	}
+}
+
 // capability is what this session's CLI can deliver, for `work next` to filter by. When there is no filter, why is a line the person
 // should see, "" for a dispatcher's step (the dispatcher settles its own CLI).
 func (w *worker) capability() (can *Capability, why string) {
@@ -155,7 +259,7 @@ func (w *worker) capability() (can *Capability, why string) {
 			return fmt.Sprintf("a session that names its model (%s)", problem)
 		}}, ""
 	}
-	return CapabilityOf(layers, name, session), ""
+	return CapabilityOfPreferred(layers, name, session, w.prefer()), ""
 }
 
 // waitingLines names the active rafts whose next activity no registered worker can deliver.
@@ -167,8 +271,9 @@ func (w *worker) waitingLines(rafts []RaftFact, workers []board.LiveWorker) []st
 	if _, err := guardutil.Config(layers); err != nil {
 		return nil
 	}
+	prefer := w.prefer()
 	return WaitingFor(rafts, workers, func(activity, level string, turn int) string {
-		need, err := guardutil.WaitingAt(layers, activity, level, turn)
+		need, err := guardutil.WaitingPreferred(layers, activity, level, turn, prefer)
 		if err != nil {
 			return activity + "/" + level
 		}
@@ -291,6 +396,9 @@ func (w *worker) decide(ctx context.Context, in Input) Decision {
 		can, why := w.capability()
 		in.Capable = can
 		w.say(why)
+	}
+	if w.prefer() != "" {
+		w.reportPrefer()
 	}
 	m, refused := w.join(ctx)
 	if refused != "" {

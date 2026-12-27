@@ -175,8 +175,8 @@ const usage = `usage: zn <command> ...
   plan <show|set|add|remove|move|check> ...     manage per-tributary delivery order files (<root>/plans/<tributary>.toml)
   promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
   prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)
-  work [<R-id>|<issue-id>|<tributary>] [--ui]   print the z-work skill (the worker a person starts; --ui opens the web app). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
-  work next [--fresh] [--released <n>] [--gave <unit>] [--one] [--optimistic] [--cli <name>] [<R-id>|<issue-id>|<tributary>]
+  work [<R-id>|<issue-id>|<tributary>] [--ui] [--prefer <model-or-family>]   print the z-work skill (the worker a person starts; --ui opens the web app). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
+  work next [--fresh] [--released <n>] [--gave <unit>] [--one] [--optimistic] [--cli <name>] [--prefer <model-or-family>] [<R-id>|<issue-id>|<tributary>]
                                                 the one next action. Nothing named: the next step of any ticket in this folder's project, or any project from the checkout root (most unblocking first). A tributary named: the same, limited to its units and the units they depend on. A raft named: the next step of the raft or of a raft it waits on (--one: the raft's own). --cli none returns only mechanical actions
   work wait [--timeout <s>] [--cli <name>] [<R-id>|<issue-id>|<tributary>]
                                                 wait for deliverable work without polling a model (exit 0 when claimed, 75 on timeout)

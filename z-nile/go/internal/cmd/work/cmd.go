@@ -26,7 +26,7 @@ import (
 	"znile/internal/workprofile"
 )
 
-const usage = "[<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>] | fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>] | graph <R-id> | queue | status [--fresh]"
+const usage = "[--prefer <model-or-family>] [<R-id>|<issue-id>|<tributary>] | next [--fresh] [--released <n>] [--gave <unit>] [--one] [--prefer <model-or-family>] [<R-id>|<issue-id>|<tributary>] | fanout [--dry-run] [--json] [--fresh] [--concurrency <n>] [--max-waves <n>] | graph <R-id> | queue | status [--fresh]"
 
 var digitsRe = regexp.MustCompile(`^\d+$`)
 
@@ -75,13 +75,14 @@ func run(ctx context.Context, env guardutil.Env, args []string) error {
 		"--concurrency": true,
 		"--max-waves":   true,
 		"--cli":         true,
+		"--prefer":      true,
 		"--timeout":     true,
 		"--max":         true,
 		"--for":         true,
 	}
 	c.pos, c.opts = cli.ParseFlags(args, valued)
 	for _, option := range sortedKeys(c.opts) {
-		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui", "--fresh", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves", "--cli", "--back", "--timeout", "--once", "--max", "--for"}, option) {
+		if !slices.Contains([]string{"--released", "--one", "--gave", "--ui", "--fresh", "--optimistic", "--dry-run", "--json", "--concurrency", "--max-waves", "--cli", "--prefer", "--back", "--timeout", "--once", "--max", "--for"}, option) {
 			return stateutil.CLIFailf("usage: work %s (unknown option %s)", usage, option)
 		}
 	}
@@ -473,8 +474,8 @@ func (c *command) printGraph(raft string) error {
 }
 
 func (c *command) next(released int) error {
-	if len(c.pos) > 2 || !c.allowOnly("--fresh", "--released", "--gave", "--one", "--optimistic", "--cli") {
-		return stateutil.CLIFail("usage: zn work next [--fresh] [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>]")
+	if len(c.pos) > 2 || !c.allowOnly("--fresh", "--released", "--gave", "--one", "--optimistic", "--cli", "--prefer") {
+		return stateutil.CLIFail("usage: zn work next [--fresh] [--released <n>] [--one] [--prefer <model-or-family>] [<R-id>|<issue-id>|<tributary>]")
 	}
 	asked, theme := "", ""
 	if len(c.pos) == 2 {
@@ -519,6 +520,13 @@ func (c *command) next(released int) error {
 	} else if cliVal != "" {
 		workerEnv.Environ = stateutil.WithEnvOverride(workerEnv.Environ, "ZN_CLI", cliVal)
 	}
+	prefer, err := parsePrefer(c.opts["--prefer"], workerEnv.Environ)
+	if err != nil {
+		return err
+	}
+	if prefer != "" {
+		workerEnv.Environ = stateutil.WithEnvOverride(workerEnv.Environ, "ZN_PREFER", prefer)
+	}
 	// a named raft is walked with its dependencies, unless --one asks for its own next action; the dispatcher runs one raft at a time
 	in.One = c.has("--one") || cli.EnvLookup(c.env.Environ, "ZN_DISPATCH") != ""
 	d := newWorker(c.ctx, workerEnv).decide(c.ctx, in)
@@ -555,8 +563,16 @@ func (c *command) carry(in Input, d Decision, asked string) error {
 
 // start registers the session as a worker and prints the skill it follows, with what it was started for.
 func (c *command) start(sub string) error {
-	if !c.allowOnly("--ui") || len(c.pos) > 1 {
+	if !c.allowOnly("--ui", "--prefer") || len(c.pos) > 1 {
 		return stateutil.CLIFail("usage: zn work " + usage)
+	}
+	workerEnv := c.env
+	prefer, err := parsePrefer(c.opts["--prefer"], workerEnv.Environ)
+	if err != nil {
+		return err
+	}
+	if prefer != "" {
+		workerEnv.Environ = stateutil.WithEnvOverride(workerEnv.Environ, "ZN_PREFER", prefer)
 	}
 	isID := store.IsRaftID(sub) || store.IsIssueID(sub)
 	if sub != "" && !isID {
@@ -568,7 +584,11 @@ func (c *command) start(sub string) error {
 	if c.has("--ui") && cli.EnvLookup(c.env.Environ, "ZN_WORK_UI_OPENED") != "1" && cli.EnvLookup(c.env.Environ, "ZN_LIVE") == "off" {
 		fmt.Fprintln(c.env.Stderr, "zn work --ui: live UI disabled (ZN_LIVE=off)")
 	}
-	newWorker(c.ctx, c.env).register(c.ctx) // silent, best effort
+	w := newWorker(c.ctx, workerEnv)
+	w.register(c.ctx) // silent, best effort
+	if prefer != "" {
+		w.reportPrefer()
+	}
 	if profile, _ := workprofile.RawFromEnv(c.env.Environ); profile != "" {
 		c.print("Work profile: " + profile)
 	}
@@ -577,6 +597,9 @@ func (c *command) start(sub string) error {
 		return err
 	}
 	fmt.Fprint(c.env.Stdout, skillBody(text))
+	if prefer != "" {
+		c.print(fmt.Sprintf("This session's preferred model order is %s. Pass --prefer %s to every zn work next (or set ZN_PREFER=%s).", prefer, prefer, prefer))
+	}
 	switch {
 	case sub == "":
 	case !isID:
@@ -588,6 +611,28 @@ func (c *command) start(sub string) error {
 		c.print(fmt.Sprintf("This session's issue is %s. Pass it to every zn work next.", sub))
 	}
 	return nil
+}
+
+// parsePrefer validates --prefer (overriding ZN_PREFER) or ZN_PREFER against guardutil.IsModelID.
+func parsePrefer(raw []string, environ []string) (string, error) {
+	if raw != nil {
+		if len(raw) != 1 {
+			return "", stateutil.CLIFail("--prefer accepts a single model or family id (matching IsModelID)")
+		}
+		val := strings.TrimSpace(raw[0])
+		if val == "" || !guardutil.IsModelID(val) {
+			return "", stateutil.CLIFailf("--prefer %q is not a valid model or family id (letters, digits, '.', '_', '-')", raw[0])
+		}
+		return val, nil
+	}
+	val := strings.TrimSpace(cli.EnvLookup(environ, "ZN_PREFER"))
+	if val == "" {
+		return "", nil
+	}
+	if !guardutil.IsModelID(val) {
+		return "", stateutil.CLIFailf("ZN_PREFER=%q is not a valid model or family id (letters, digits, '.', '_', '-')", val)
+	}
+	return val, nil
 }
 
 // parseCLIFlag validates a single non-empty --cli flag value (rejecting repeated or blank values).

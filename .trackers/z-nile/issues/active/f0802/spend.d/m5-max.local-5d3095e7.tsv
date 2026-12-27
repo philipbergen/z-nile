@@ -1,0 +1,9 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 18:48	f0802: session prefer model order	676	15	build							tokens,wall,cpu,ai
+2026-12-27 18:52	static	0	0	test			99.865	31.191		99.865	tokens,ai
+2026-12-27 18:52	f0802: add t.Parallel() and live-cli watch entry	7	0	build							tokens,wall,cpu,ai
+2026-12-27 18:58	static	0	0	test			302.716	12.427		302.716	tokens,ai
+2026-12-27 19:00	static	0	0	test			107.600	12.100		107.600	tokens,ai
+2026-12-27 19:03	static	0	0	test			170.732	15.965		170.732	tokens,ai
+2026-12-27 19:04	1 spec	0	0	test			49.282	6.015		49.282	tokens,ai
+2026-12-27 19:05	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
