@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0757 Mockup — Grand Plan Actions Drawer &amp; Hover/Bus Connectors</title>
+<style>
+  :root{
+    --bg:#f8f7f4;--surface:#ffffff;--surface-2:#f4f1e8;--line:#e3e0d6;--line-soft:#ece9e0;--line-ui:#8a7f70;
+    --text:#2c2723;--text-2:#6e655a;--accent:#7a5a18;--accent-strong:#f4d98e;--on-accent:#2c2723;--tint:#f8efd6;
+    --risky:#b4123a;--risky-bg:#fde0e6;--back:#9a3705;--back-bg:#ffe6d3;--land:#075985;--land-bg:#d9efff;
+    --ok:#146c34;--ok-bg:#d9f6e2;--normal:#7a4a00;--normal-bg:#fbefc6;--easy:#0b6b62;--easy-bg:#d5f5ef;
+    --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+    --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  }
+  [data-theme="dark"]{
+    --bg:#241f1b;--surface:#2c2723;--surface-2:#3a332e;--line:#55493f;--line-soft:#3a332e;--line-ui:#8a7c6c;
+    --text:#fdfcfa;--text-2:#cfc6ba;--accent:#f4d98e;--accent-strong:#f4d98e;--on-accent:#2c2723;--tint:#3a332e;
+    --risky:#fda4af;--risky-bg:#41202b;--back:#fdba74;--back-bg:#412912;--land:#7dd3fc;--land-bg:#11314a;
+    --ok:#86efac;--ok-bg:#123824;--normal:#fcd34d;--normal-bg:#372d10;--easy:#5eead4;--easy-bg:#0f3438;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);overflow:hidden}
+  .top{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .top h1{font-size:15px;margin:0}
+  .sp{flex:1}
+  .btn{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:8px;padding:4px 10px;font:650 12px var(--sans);cursor:pointer}
+  .btn[aria-pressed="true"]{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+  .badge{display:inline-block;padding:0 6px;border-radius:999px;background:var(--risky-bg);color:var(--risky);font:700 11px var(--mono);margin-left:4px}
+  .shell{display:grid;grid-template-columns:270px minmax(0,1fr) 220px;gap:10px;height:calc(100vh - 46px);padding:10px}
+  .shell[data-left="false"]{grid-template-columns:minmax(0,1fr) 220px}
+  .shell[data-left="false"] .gp-actions-drawer{display:none}
+  .gp-actions-drawer,.gp-outbox{background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+  .drawer-h{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:700}
+  .filters{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line-soft)}
+  .act-list{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+  .gp-act-card{border:1px solid var(--line);border-left:4px solid var(--line-ui);border-radius:8px;background:var(--bg);padding:8px;display:grid;gap:4px;cursor:pointer}
+  .gp-act-card[data-kind="approval"]{border-left-color:var(--risky)}
+  .gp-act-card[data-kind="question"]{border-left-color:var(--back)}
+  .gp-act-card[data-kind="landing"]{border-left-color:var(--land)}
+  .gp-act-card:hover,.gp-act-card[data-active="true"]{border-color:var(--accent);background:var(--tint)}
+  .pill{font:700 10px var(--sans);text-transform:uppercase;padding:1px 6px;border-radius:999px}
+  .pill.approval{color:var(--risky);background:var(--risky-bg)}
+  .pill.question{color:var(--back);background:var(--back-bg)}
+  .pill.landing{color:var(--land);background:var(--land-bg)}
+  .act-owner{display:flex;gap:4px;margin-top:2px}
+  .act-owner .btn{padding:2px 7px;font-size:11px}
+  .act-owner .ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+  .river{overflow-y:auto;overflow-x:hidden;padding:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+  .trib{background:var(--bg);border:1.5px solid var(--line-ui);border-radius:10px;overflow:hidden}
+  .trib[data-hi="true"]{border:2px solid var(--accent);background:var(--tint)}
+  .trib-h{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--line);font-weight:700}
+  .act-b{font:700 10.5px var(--mono);padding:1px 6px;border-radius:999px;background:var(--risky-bg);color:var(--risky);border:1px solid var(--risky)}
+  .node{margin:8px;padding:8px;border:1px solid var(--line-ui);border-radius:8px;background:var(--surface);font-size:12px}
+  .overlay{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:20;overflow:visible}
+  .gp-ov-line{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.5}
+  .gp-ov-line[data-kind="approval"]{stroke:var(--risky)}
+  .gp-ov-line[data-kind="question"]{stroke:var(--back)}
+  .gp-ov-line[data-kind="landing"]{stroke:var(--land)}
+  .gp-ov-line[data-hi="true"]{stroke-width:3.5}
+  .outbox-note{padding:10px;color:var(--text-2);font-size:12px}
+  .mono{font-family:var(--mono)}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="btn" id="btn-toggle" aria-pressed="true">Actions <span class="badge" id="act-total">3</span></button>
+  <h1>f0757 Mockup — Actions Drawer &amp; Hover/Bus Lines</h1>
+  <div class="sp"></div>
+  <button class="btn" id="btn-mode" aria-pressed="false">Owner mode: Off</button>
+  <button class="btn" id="btn-lines" aria-pressed="false">Lines: Hover</button>
+  <button class="btn" id="btn-theme">Theme</button>
+</header>
+<div class="shell" id="shell" data-left="true">
+  <aside class="gp-actions-drawer" aria-label="Actions needed from you">
+    <div class="drawer-h"><span>Actions Needed</span><button class="btn" id="btn-hide">Hide</button></div>
+    <div class="filters" id="filters">
+      <button class="btn" data-f="all" aria-pressed="true">All</button>
+      <button class="btn" data-f="approval" aria-pressed="false">Approvals</button>
+      <button class="btn" data-f="question" aria-pressed="false">Questions</button>
+      <button class="btn" data-f="landing" aria-pressed="false">Landings</button>
+    </div>
+    <div class="act-list" id="act-list"></div>
+  </aside>
+  <main class="river" id="river">
+    <div class="grid">
+      <section class="trib" data-trib="ui">
+        <div class="trib-h"><span>ui</span><span class="act-b">1 act</span></div>
+        <div class="node"><span class="mono">f0757</span> Actions drawer &amp; connector lines</div>
+      </section>
+      <section class="trib" data-trib="gate">
+        <div class="trib-h"><span>gate</span><span class="act-b">1 act</span></div>
+        <div class="node"><span class="mono">R0901</span> Staged merge rehearsal passed</div>
+      </section>
+      <section class="trib" data-trib="engine">
+        <div class="trib-h"><span>engine</span><span class="act-b">1 act</span></div>
+        <div class="node"><span class="mono">f0810</span> Waiting on question Q1</div>
+      </section>
+      <section class="trib" data-trib="ops">
+        <div class="trib-h"><span>ops</span></div>
+        <div class="node"><span class="mono">c0501</span> No pending actions</div>
+      </section>
+    </div>
+  </main>
+  <aside class="gp-outbox" aria-label="Docked Approval Outbox">
+    <div class="drawer-h"><span>Outbox</span></div>
+    <div class="outbox-note">Existing docked Approval Outbox remains intact. Zero connector lines are drawn from the right sidebar.</div>
+  </aside>
+</div>
+<svg class="overlay" id="ov" aria-hidden="true"></svg>
+<script>
+"use strict";
+const ACTIONS = [
+  { id: "ap:f0757", kind: "approval", item: "f0757", trib: "ui", title: "Approve Actions drawer design", detail: "risk: normal · waiting" },
+  { id: "q:f0810", kind: "question", item: "f0810", trib: "engine", title: "Pick cache eviction strategy", detail: "questions.md Q1" },
+  { id: "land:R0901", kind: "landing", item: "R0901", trib: "gate", title: "Ready to auto-land R0901", detail: "staged.md · merge rehearsal passed" },
+];
+let leftOpen = true, filter = "all", linesMode = "hover", owner = false, hovered = null;
+const list = document.getElementById("act-list");
+const ov = document.getElementById("ov");
+const shell = document.getElementById("shell");
+const river = document.getElementById("river");
+
+function corner45(sx, sy, tx, ty) {
+  return `M${sx},${sy} L${tx - 18},${ty - 18} L${tx},${ty}`;
+}
+
+function draw() {
+  const vr = river.getBoundingClientRect();
+  const paths = [];
+  if (leftOpen) {
+    for (const card of list.querySelectorAll(".gp-act-card")) {
+      const hi = hovered === card.dataset.id;
+      if (linesMode === "hover" && !hi) continue;
+      const t = document.querySelector(`.trib[data-trib="${card.dataset.trib}"]`);
+      if (!t) continue;
+      const cr = card.getBoundingClientRect();
+      const tr = t.getBoundingClientRect();
+      if (tr.right < vr.left || tr.left > vr.right) continue;
+      const d = corner45(cr.right, cr.top + cr.height / 2, tr.left, Math.max(vr.top + 12, Math.min(vr.bottom - 12, tr.top)));
+      paths.push(`<path class="gp-ov-line" data-kind="${card.dataset.kind}" data-hi="${hi}" d="${d}"/>`);
+    }
+  }
+  ov.innerHTML = paths.join("");
+  for (const t of document.querySelectorAll(".trib")) {
+    const match = hovered && ACTIONS.some(a => a.id === hovered && a.trib === t.dataset.trib);
+    t.setAttribute("data-hi", String(!!match));
+  }
+}
+
+function render() {
+  shell.setAttribute("data-left", String(leftOpen));
+  document.getElementById("btn-toggle").setAttribute("aria-pressed", String(leftOpen));
+  document.getElementById("btn-lines").textContent = linesMode === "hover" ? "Lines: Hover" : "Lines: Bus";
+  document.getElementById("btn-lines").setAttribute("aria-pressed", String(linesMode === "bus"));
+  document.getElementById("btn-mode").textContent = owner ? "Owner mode: On" : "Owner mode: Off";
+  document.getElementById("btn-mode").setAttribute("aria-pressed", String(owner));
+  const shown = ACTIONS.filter(a => filter === "all" || a.kind === filter);
+  list.innerHTML = shown.map(a => `
+    <div class="gp-act-card" data-id="${a.id}" data-kind="${a.kind}" data-trib="${a.trib}">
+      <div><span class="pill ${a.kind}">${a.kind}</span> <strong class="mono">${a.item}</strong> → ${a.trib}</div>
+      <div>${a.title}</div>
+      <div style="font-size:11.5px;color:var(--text-2)">${a.detail}</div>
+      ${owner ? `<div class="act-owner"><button class="btn ${a.kind === "landing" ? "ok" : ""}" type="button">${a.kind === "landing" ? "Approve & land" : a.kind === "question" ? "Answer" : "Approve"}</button></div>` : ""}
+    </div>
+  `).join("");
+  for (const c of list.querySelectorAll(".gp-act-card")) {
+    c.addEventListener("mouseenter", () => { hovered = c.dataset.id; draw(); });
+    c.addEventListener("mouseleave", () => { hovered = null; draw(); });
+  }
+  draw();
+}
+
+document.getElementById("btn-toggle").onclick = () => { leftOpen = !leftOpen; render(); };
+document.getElementById("btn-hide").onclick = () => { leftOpen = false; render(); };
+document.getElementById("btn-lines").onclick = () => { linesMode = linesMode === "hover" ? "bus" : "hover"; render(); };
+document.getElementById("btn-mode").onclick = () => { owner = !owner; render(); };
+document.getElementById("btn-theme").onclick = () => {
+  const r = document.documentElement;
+  r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+};
+for (const b of document.querySelectorAll("#filters button")) {
+  b.onclick = () => {
+    filter = b.dataset.f;
+    for (const x of document.querySelectorAll("#filters button")) x.setAttribute("aria-pressed", String(x === b));
+    render();
+  };
+}
+window.addEventListener("resize", draw);
+river.addEventListener("scroll", draw);
+render();
+</script>
+</body>
+</html>

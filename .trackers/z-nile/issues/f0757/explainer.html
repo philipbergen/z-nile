@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="ee9ec8ae06747e7223f2b7c00984b20dad4a535e3b39ceb55d366c2ded71761d">
+<title>f0757: Grand Plan Actions drawer and hover/bus connector lines</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 2rem 1.5rem 3.5rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "hero hero" "idea idea" "before after" "choices choices" "changes changes" "foot foot"; gap: 1.25rem; }
+  header.hero { grid-area: hero; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; }
+  .eyebrow { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.65rem; }
+  .pill { font-size: 0.75rem; font-weight: 600; padding: 0.18rem 0.6rem; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text-2); }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 { margin: 0 0 0.4rem; font-size: 1.65rem; line-height: 1.2; }
+  .lead { margin: 0; color: var(--text-2); }
+  .toc { display: flex; flex-wrap: wrap; gap: 0.9rem; margin-top: 1rem; font-size: 0.875rem; }
+  .toc a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  #idea { grid-area: idea; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem 1.5rem; }
+  .compare { display: contents; }
+  #before { grid-area: before; }
+  #after { grid-area: after; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem 1.5rem; }
+  .sec-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.75rem; border-bottom: 1px solid var(--line); padding-bottom: 0.45rem; }
+  .sec-head h2 { margin: 0; font-size: 1.15rem; }
+  .sec-note { font-size: 0.78rem; color: var(--text-2); }
+  .idea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; margin-top: 0.9rem; }
+  .callout { border-radius: 10px; padding: 0.8rem 0.95rem; border: 1px solid var(--line); }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout p { margin: 0.25rem 0 0; font-size: 0.9rem; }
+  .diagram-wrap { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.75rem; }
+  .diagram { display: block; width: 100%; height: auto; }
+  .caption { margin: 0.6rem 0 0; font-size: 0.86rem; color: var(--text-2); }
+  .choices-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+  .choice { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem; }
+  .choice h3 { margin: 0 0 0.35rem; font-size: 0.95rem; }
+  .tag-row { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); margin-bottom: 0.45rem; }
+  .pros, .cons { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.86rem; }
+  .mod-groups { display: grid; gap: 0.75rem; }
+  .mod-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .mod-list li { display: grid; gap: 0.18rem; padding: 0.6rem 0.75rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
+  code.path { font-family: ui-monospace, Menlo, monospace; font-size: 0.84rem; font-weight: 600; color: var(--accent); }
+  .desc { font-size: 0.86rem; color: var(--text-2); }
+  .foot { grid-area: foot; text-align: center; font-size: 0.8rem; color: var(--text-2); padding-top: 0.5rem; }
+  @media (max-width: 780px) { .page { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "idea" "before" "after" "choices" "changes" "foot"; } .idea-grid, .choices-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">f0757</span>
+      <span class="pill ok">Grand Plan UI</span>
+      <span class="pill teal">risk: normal</span>
+      <span class="pill">contract ee9ec8ae0674</span>
+    </div>
+    <h1>f0757: Grand Plan Actions drawer and hover/bus connector lines</h1>
+    <p class="lead">Adds a collapsible left Actions drawer to Grand Plan consolidating pending approvals, open questions, and real staged landings with filter pills, per-card <code>N act</code> badges, owner-verified 1-click actions, and an optional Hover/Bus SVG connector overlay.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#changes">What changes where</a>
+      <a href="#choices">Choices</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">In Grand Plan, pending work waiting on the owner is tucked inside the right Outbox without visual links to the tributary cards it blocks. This change adds a collapsible left Actions drawer with All / Approvals / Questions / Landings filter pills, <code>N act</code> badges on tributary cards, real <code>staged.md</code> Landing rows from <code>f0562</code>, working <code>f0482</code> owner-verified 1-click actions, and an SVG overlay connecting left drawer cards to each target tributary card's top-left corner using fixed <code>18px</code> 45-degree stubs.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Spot every waiting approval, question, and ready-to-land raft from one collapsible left drawer, filter by kind, hover (or switch to Lines: Bus) to trace it directly to its tributary card, and click Approve / Approve &amp; land in owner mode.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p>Zero connector lines from the right sidebar (<code>gv-sidepane</code> / <code>gv-outbox</code>), zero backend or schema changes, zero browser storage, and <code>getBoundingClientRect</code> isolated solely inside <code>updateActionsOverlay()</code> (narrowed by <code>c0822</code>).</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">current state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="20" y="28" width="290" height="124" rx="10" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="165" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Grand Plan Tributary Grid</text>
+          <rect x="36" y="70" width="76" height="62" rx="6" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+          <text x="74" y="104" text-anchor="middle" font-size="11" fill="var(--text-2)">ui</text>
+          <rect x="126" y="70" width="76" height="62" rx="6" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+          <text x="164" y="104" text-anchor="middle" font-size="11" fill="var(--text-2)">gate</text>
+          <rect x="216" y="70" width="76" height="62" rx="6" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+          <text x="254" y="104" text-anchor="middle" font-size="11" fill="var(--text-2)">engine</text>
+          <rect x="328" y="28" width="112" height="124" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="384" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn-fg)">Right Outbox</text>
+          <text x="384" y="102" text-anchor="middle" font-size="10" fill="var(--text-2)">No left drawer</text>
+          <text x="384" y="116" text-anchor="middle" font-size="10" fill="var(--text-2)">No N act / lines</text>
+        </svg>
+      </div>
+      <p class="caption">No left Actions drawer, no filter pills for Landings, no <code>N act</code> badges on tributary cards, and no visual connector lines from waiting actions to their tributary cards.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <ul class="mod-list">
+          <li>
+            <code class="path">z-nile/app/index.html</code>
+            <span class="desc">Adds token-only gold-e CSS for <code>.gp-actions-drawer</code>, <code>.gp-act-card</code>, <code>.gp-act-badge</code>, <code>.gp-trib-act-badge</code>, <code>.gp-overlay-svg</code>, and <code>.gp-ov-line</code> with zero literal colors, zero purple, and zero opacity/filter dimming.</span>
+          </li>
+          <li>
+            <code class="path">z-nile/app/live.js</code>
+            <span class="desc">Adds pure <code>buildActions</code>, <code>corner45Path</code>, and <code>renderActionsDrawer</code>, toolbar toggles, <code>N act</code> badges, owner-verified 1-click actions reusing <code>f0482</code>, and the single isolated <code>updateActionsOverlay()</code> helper.</span>
+          </li>
+          <li>
+            <code class="path">z-nile/tests/tooling/app-live.node.js</code>
+            <span class="desc">Updates the static DOM-measurement assertion to strip <code>updateActionsOverlay()</code> before asserting zero measurement elsewhere in <code>live.js</code>.</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">proposed state</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180">
+          <rect x="14" y="24" width="108" height="132" rx="10" fill="var(--accent-bg)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="68" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="var(--accent)">Actions Drawer</text>
+          <rect x="24" y="58" width="88" height="26" rx="5" fill="var(--surface)" stroke="var(--line-strong)"/>
+          <text x="68" y="75" text-anchor="middle" font-size="9.5" fill="var(--text)">Approval</text>
+          <rect x="24" y="90" width="88" height="26" rx="5" fill="var(--surface)" stroke="var(--line-strong)"/>
+          <text x="68" y="107" text-anchor="middle" font-size="9.5" fill="var(--text)">Question</text>
+          <rect x="24" y="122" width="88" height="26" rx="5" fill="var(--ok-bg)" stroke="var(--ok-line)"/>
+          <text x="68" y="139" text-anchor="middle" font-size="9.5" fill="var(--ok-fg)">Landing (staged)</text>
+          <rect x="164" y="24" width="194" height="132" rx="10" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <rect x="178" y="54" width="76" height="44" rx="6" fill="var(--surface-2)" stroke="var(--ok-line)"/>
+          <text x="216" y="74" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">ui · 1 act</text>
+          <rect x="268" y="96" width="76" height="44" rx="6" fill="var(--surface-2)" stroke="var(--teal-line)"/>
+          <text x="306" y="116" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">gate · 1 act</text>
+          <path d="M112,71 L160,36 L178,54" fill="none" stroke="var(--accent)" stroke-width="2"/>
+          <path d="M112,135 L250,78 L268,96" fill="none" stroke="var(--teal-fg)" stroke-width="2"/>
+          <rect x="372" y="24" width="74" height="132" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+          <text x="409" y="84" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text-2)">Outbox</text>
+          <text x="409" y="100" text-anchor="middle" font-size="9" fill="var(--text-2)">(intact)</text>
+        </svg>
+      </div>
+      <p class="caption">Left drawer connects via Hover (default) or Bus toggle using <code>18px</code> 45-degree stubs into each tributary card's top-left corner; right Outbox remains intact with zero right-side connector lines.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">ruled by Scope decision (user, 2026-12-27)</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Choice 1: Isolated overlay measure</h3>
+        <div class="tag-row">Q1 Option A</div>
+        <ul class="pros">
+          <li>Pixel-accurate connectors into variable-height grid cards.</li>
+          <li>Layout code stays measurement-free; only <code>updateActionsOverlay()</code> reads rects.</li>
+        </ul>
+        <ul class="cons">
+          <li>Depends on chore <code>c0822</code> to narrow 4 promoted regex checks.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 2: Real staged.md landings</h3>
+        <div class="tag-row">Q2 Option A</div>
+        <ul class="pros">
+          <li>Zero mocked Landing rows; real <code>Approve &amp; land</code> via <code>POST /api/approve</code>.</li>
+          <li>Unstaged rafts stay cleanly omitted.</li>
+        </ul>
+        <ul class="cons">
+          <li>Depends on <code>f0562</code> (<code>R0559</code>) landing first.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Choice 3: Left-drawer Hover/Bus &amp; 18px stubs</h3>
+        <div class="tag-row">Q3 Option B</div>
+        <ul class="pros">
+          <li>Matches approved mockup geometry for the left drawer.</li>
+          <li>Defaults to clean Hover mode; right sidebar stays line-free.</li>
+        </ul>
+        <ul class="cons">
+          <li>Slightly more overlay geometry than straight lines.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">f0757 · zn-contract ee9ec8ae0674 · self-contained explainer · run ./zn explain f0757</footer>
+
+</div>
+</body>
+</html>
