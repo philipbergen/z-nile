@@ -3,6 +3,7 @@
 -- (ghost-free timeout, either-slot wait, leave), rejects unadmitted input, and coalesces snapshots per step.
 local Classic = require("@logic/Classic")
 local CockpitSession = require("@logic/CockpitSession")
+local TwoPlayer = require("@logic/TwoPlayer")
 local t = require("@tests/lib/t")
 
 local TICK = 1 / Classic.TICK_RATE
@@ -192,5 +193,47 @@ return t.spec("f0222 cockpit session", function(it)
 		local m = s.pair :: any
 		t.expect(m.pilots[1].phase).toBe("gameover")
 		t.expect(m.pilots[2].phase).toBe("playing")
+	end)
+
+	it("emits final solo gameover snapshot once and resumes stepping after revive", function()
+		local s = CockpitSession.new("solo", 1, 800)
+		CockpitSession.admit(s, "p1")
+		CockpitSession.ready(s, "p1")
+		local run = s.solo.p1.run
+		run.phase = "gameover"
+		local em1 = CockpitSession.step(s, TICK)
+		t.expect(#em1).toBe(1)
+		t.expect(em1[1].snapshot.phase).toBe("gameover")
+		t.expect(#CockpitSession.step(s, TICK * 4)).toBe(0)
+
+		-- Downstream f0223 Classic.revive returns run.phase to "playing": doneSent must clear
+		run.phase = "playing"
+		run.lives = run.config.lives
+		run.shipState = "dead"
+		local em3 = CockpitSession.step(s, TICK)
+		t.expect(#em3).toBe(1)
+		t.expect(em3[1].snapshot.phase).toBe("playing")
+	end)
+
+	it("emits final pair gameover snapshot once and resumes stepping after TwoPlayer.revive", function()
+		local s = CockpitSession.new("pair", 2, 801)
+		CockpitSession.admit(s, "p1")
+		CockpitSession.admit(s, "p2")
+		CockpitSession.ready(s, "p1")
+		CockpitSession.ready(s, "p2")
+		local m = s.pair :: TwoPlayer.Match
+		m.pilots[1].phase = "gameover"
+		m.pilots[2].phase = "gameover"
+		m.phase = "gameover"
+		local em1 = CockpitSession.step(s, TICK)
+		t.expect(#em1).toBe(2)
+		t.expect(em1[1].snapshot.phase).toBe("gameover")
+		t.expect(#CockpitSession.step(s, TICK * 4)).toBe(0)
+
+		-- Downstream f0223 revives slot 1: pairDoneSent must clear and snapshots resume
+		t.expect(TwoPlayer.revive(m, 1)).toBe(true)
+		local em3 = CockpitSession.step(s, TICK)
+		t.expect(#em3).toBe(2)
+		t.expect(em3[1].snapshot.phase).toBe("playing")
 	end)
 end)

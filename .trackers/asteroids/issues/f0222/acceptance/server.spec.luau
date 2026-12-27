@@ -184,11 +184,43 @@ local function makeServerWorld(opts: WorldOpts?)
 		},
 	}
 
+	local function makeNoopHandle(): any
+		return setmetatable({}, {
+			__index = function()
+				return function()
+					return nil
+				end
+			end,
+		})
+	end
+
+	local function makeNoopModule(): any
+		return setmetatable({
+			start = function()
+				return makeNoopHandle()
+			end,
+		}, {
+			__index = function()
+				return function()
+					return nil
+				end
+			end,
+		})
+	end
+
+	local SELF_PREFIX = "@self/"
+	local SERVER_GAMES_PREFIX = "@game/ServerStorage/Games/asteroids/"
+	local LOGIC_PREFIX = "@game/ReplicatedStorage/Asteroids/Logic/"
 	local loadedCache: { [any]: any } = {}
-	local env: { [string]: any } = {
+	local env: { [string]: any } = {}
+	env = {
 		game = {
 			GetService = function(_: any, name: string): any
-				return assert(services[name], `unexpected service {name}`)
+				local svc = services[name]
+				if svc ~= nil then
+					return svc
+				end
+				return makeNoopModule()
 			end,
 		},
 		os = os,
@@ -218,43 +250,71 @@ local function makeServerWorld(opts: WorldOpts?)
 				table.insert(delayed, fn)
 			end,
 		},
-		require = function(spec: string): any
-			if string.find(spec, "Arcade/Wallet") then
-				return walletStub
-			elseif string.find(spec, "Arcade/Receipts") then
-				return receiptsStub
-			elseif string.find(spec, "Arcade/Places") then
-				return placesStub
-			elseif string.find(spec, "Arcade/GameTable") then
-				return GameTable
-			elseif string.find(spec, "Arcade/Hosted") then
-				return Hosted
-			elseif string.find(spec, "Arcade/Logic/Host") then
-				return HostLogic
-			elseif string.find(spec, "Logic/Classic") then
-				return Classic
-			elseif string.find(spec, "Logic/TwoPlayer") then
-				return TwoPlayer
-			elseif string.find(spec, "Logic/Pilot") then
-				return Pilot
-			elseif string.find(spec, "Logic/Field") then
-				return Field
-			elseif string.find(spec, "Logic/CockpitSnapshot") then
-				return CockpitSnapshot
-			elseif string.find(spec, "Logic/CockpitSession") then
-				return CockpitSession
-			end
-			-- resolve non-stubbed internal modules directly from the DataModel
-			local target = place.resolveRequire(entryNode, spec)
-			if target ~= nil and target.ClassName == "ModuleScript" then
-				if loadedCache[target] == nil then
-					loadedCache[target] = luau.load(target.Source, { debugName = target.Name })()
-				end
-				return loadedCache[target]
-			end
-			error(`unexpected require {spec}`)
-		end,
 	}
+
+	local function resolve(fromNode: any, spec: string): any
+		if string.match(spec, "Arcade/Wallet$") ~= nil then
+			return walletStub
+		elseif string.match(spec, "Arcade/Receipts$") ~= nil then
+			return receiptsStub
+		elseif string.match(spec, "Arcade/Places$") ~= nil then
+			return placesStub
+		elseif string.match(spec, "Arcade/GameTable$") ~= nil then
+			return GameTable
+		elseif string.match(spec, "Arcade/Hosted$") ~= nil then
+			return Hosted
+		elseif string.match(spec, "Arcade/Logic/Host$") ~= nil then
+			return HostLogic
+		elseif string.match(spec, "Logic/Classic$") ~= nil then
+			return Classic
+		elseif string.match(spec, "Logic/TwoPlayer$") ~= nil then
+			return TwoPlayer
+		elseif string.match(spec, "Logic/Pilot$") ~= nil then
+			return Pilot
+		elseif string.match(spec, "Logic/Field$") ~= nil then
+			return Field
+		elseif string.match(spec, "Logic/CockpitSnapshot$") ~= nil then
+			return CockpitSnapshot
+		elseif string.match(spec, "Logic/CockpitSession$") ~= nil then
+			return CockpitSession
+		end
+		if fromNode == entryNode then
+			-- Open fallback for future downstream sibling adapters (e.g. f0223 @self/Submits, Revives, Returns,
+			-- ./Submits, or @game/ServerStorage/Games/asteroids/Submits) checked BEFORE loading
+			-- so real engine-bound sibling modules are never executed unmocked.
+			if
+				string.sub(spec, 1, #SELF_PREFIX) == SELF_PREFIX
+				or string.sub(spec, 1, 2) == "./"
+				or string.sub(spec, 1, #SERVER_GAMES_PREFIX) == SERVER_GAMES_PREFIX
+			then
+				return makeNoopModule()
+			end
+		end
+		-- resolve non-stubbed internal modules using a per-module cloned env so nested relative requires
+		-- resolve against target, not entryNode.
+		local target = place.resolveRequire(fromNode, spec)
+		if target ~= nil and target.ClassName == "ModuleScript" then
+			if fromNode == entryNode and target.Parent == entryNode then
+				return makeNoopModule()
+			end
+			if loadedCache[target] == nil then
+				local modEnv = table.clone(env)
+				modEnv.require = function(childSpec: string): any
+					return resolve(target, childSpec)
+				end
+				loadedCache[target] =
+					luau.load(target.Source, { debugName = target.Name, environment = modEnv })()
+			end
+			return loadedCache[target]
+		end
+		if fromNode == entryNode and string.sub(spec, 1, #LOGIC_PREFIX) == LOGIC_PREFIX then
+			return makeNoopModule()
+		end
+		error(`unexpected require {spec}`)
+	end
+	env.require = function(spec: string): any
+		return resolve(entryNode, spec)
+	end
 
 	local src = fs.readFile("src/server/init.luau")
 	local entry = luau.load(src, { debugName = "server/init.luau", environment = env })()

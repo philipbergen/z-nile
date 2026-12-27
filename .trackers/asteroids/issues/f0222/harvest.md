@@ -15,3 +15,6 @@
 - design-review-002 F2 (erred zz-test, upstream z-design): one-off: server.spec missed active PlayerRemoving slot release, revoked-admission Heartbeat gating, and delayed vs immediate Kick; fixed in server.spec and E8 round-2
 - design-review-002 F3 (erred zz-test, upstream z-design): one-off: place.spec omitted RemoteEvent assertions on portal/games.project.json Remotes folder; fixed in place.spec
 - design-review-002 F4 (erred z-design): one-off: guesses.md G5 drifted from updated Rule C5 slot-agnostic wait; fixed in guesses.md
+- design-review-004 F1 (erred zz-test, upstream z-design): one-off: shared env.require hijacked nested ./ and @self/ requires, noop fallback returned false instead of nil, and full @game sibling paths bypassed stub fallback; fixed with per-module resolve(fromNode, spec), nil noop returns, and Games/asteroids prefix guard
+- design-review-004 F2 (erred z-design): one-off: W1 rework omitted the mandatory Producer / Consumer / Lifecycle Matrix and left Affected specs stale (missing f0568/f0187 and R0554 concurrent blast radius); fixed in f0222.md
+- design-review-004 F3 (erred z-design): one-off: W1 rework edited four acceptance specs without recording a W1 stub-fixture run in Unknowns & experiments; fixed with E9 (26/26 passed)

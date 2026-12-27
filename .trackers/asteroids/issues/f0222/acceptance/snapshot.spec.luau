@@ -102,4 +102,61 @@ return t.spec("f0222 cockpit snapshot", function(it)
 		sparse.rocks = hole :: any
 		t.expect(CockpitSnapshot.isSafe(sparse)).toBe(false)
 	end)
+
+	it("accepts optional revives and 9-field outcome and rejects malformed outcome or revives", function()
+		local m = TwoPlayer.new(77)
+		m.pilots[1].revives = 2
+		local pairSnap = CockpitSnapshot.fromTwoPlayer(2, m, 1, {})
+		t.expect(pairSnap.ships[1].revives).toBe(2)
+		t.expect(pairSnap.ships[2].revives).toBe(0)
+		t.expect(pairSnap.outcome).toBe(nil)
+		t.expect(CockpitSnapshot.isSafe(pairSnap)).toBe(true)
+
+		pairSnap.outcome = {
+			phase = "offer",
+			offerTicks = 600,
+			timer = 450,
+			held = false,
+			waiting = 0,
+			score = 1200,
+			wave = 3,
+			revives = 2,
+			refused = false,
+		}
+		t.expect(CockpitSnapshot.isSafe(pairSnap)).toBe(true)
+		local round = serde.decode("json", serde.encode("json", pairSnap))
+		t.expect(CockpitSnapshot.isSafe(round)).toBe(true)
+
+		local badRevives = CockpitSnapshot.fromClassic(3, Classic.new(1), {})
+		badRevives.ships[1].revives = math.huge
+		t.expect(CockpitSnapshot.isSafe(badRevives)).toBe(false)
+
+		local badPhase = CockpitSnapshot.fromClassic(4, Classic.new(1), {})
+		badPhase.outcome = {
+			phase = "bogus",
+			offerTicks = 600,
+			timer = 0,
+			held = false,
+			waiting = 0,
+			score = 0,
+			wave = 1,
+			revives = 0,
+			refused = false,
+		}
+		t.expect(CockpitSnapshot.isSafe(badPhase)).toBe(false)
+
+		local badTimer = CockpitSnapshot.fromClassic(5, Classic.new(1), {})
+		badTimer.outcome = {
+			phase = "offer",
+			offerTicks = 600,
+			timer = 0 / 0,
+			held = false,
+			waiting = 0,
+			score = 0,
+			wave = 1,
+			revives = 0,
+			refused = false,
+		}
+		t.expect(CockpitSnapshot.isSafe(badTimer)).toBe(false)
+	end)
 end)

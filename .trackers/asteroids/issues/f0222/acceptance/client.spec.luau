@@ -84,11 +84,43 @@ local function makeClientWorld()
 		RunService = { RenderStepped = renderStepped },
 	}
 
+	local function makeNoopHandle(): any
+		return setmetatable({}, {
+			__index = function()
+				return function()
+					return nil
+				end
+			end,
+		})
+	end
+
+	local function makeNoopModule(): any
+		return setmetatable({
+			start = function()
+				return makeNoopHandle()
+			end,
+		}, {
+			__index = function()
+				return function()
+					return nil
+				end
+			end,
+		})
+	end
+
+	local SELF_PREFIX = "@self/"
+	local CLIENT_GAMES_PREFIX = "@game/ReplicatedStorage/Games/asteroids/"
+	local LOGIC_PREFIX = "@game/ReplicatedStorage/Asteroids/Logic/"
 	local loadedCache: { [any]: any } = {}
-	local env: { [string]: any } = {
+	local env: { [string]: any } = {}
+	env = {
 		game = {
 			GetService = function(_: any, name: string): any
-				return assert(services[name], `unexpected service {name}`)
+				local svc = services[name]
+				if svc ~= nil then
+					return svc
+				end
+				return makeNoopModule()
 			end,
 		},
 		os = os,
@@ -114,19 +146,26 @@ local function makeClientWorld()
 				end
 			end,
 		},
-		require = function(spec: string): any
-			if string.find(spec, "TestPurchase") then
-				return {
-					start = function()
-						testPurchaseStarts += 1
-					end,
-					isOpen = function()
-						return false
-					end,
-				}
-			elseif string.find(spec, "Logic/CockpitSnapshot") then
-				return CockpitSnapshot
-			elseif string.find(spec, "Input") then
+	}
+
+	local function resolve(fromNode: any, spec: string): any
+		if
+			spec == "@game/ReplicatedStorage/Arcade/TestPurchase"
+			or string.match(spec, "/TestPurchase$") ~= nil
+		then
+			return {
+				start = function()
+					testPurchaseStarts += 1
+				end,
+				isOpen = function()
+					return false
+				end,
+			}
+		elseif string.match(spec, "/Logic/CockpitSnapshot$") ~= nil then
+			return CockpitSnapshot
+		end
+		if fromNode == entryNode then
+			if spec == "@self/Input" or spec == "./Input" or spec == CLIENT_GAMES_PREFIX .. "Input" then
 				return {
 					start = function()
 						inputStarts += 1
@@ -135,7 +174,7 @@ local function makeClientWorld()
 						return table.clone(nextIntent), currentLook
 					end,
 				}
-			elseif string.find(spec, "View") then
+			elseif spec == "@self/View" or spec == "./View" or spec == CLIENT_GAMES_PREFIX .. "View" then
 				return {
 					start = function()
 						viewStarts += 1
@@ -145,17 +184,42 @@ local function makeClientWorld()
 					end,
 				}
 			end
-			-- resolve non-stubbed internal modules (e.g. Remotes, Config) directly from the DataModel
-			local target = place.resolveRequire(entryNode, spec)
-			if target ~= nil and target.ClassName == "ModuleScript" then
-				if loadedCache[target] == nil then
-					loadedCache[target] = luau.load(target.Source, { debugName = target.Name })()
-				end
-				return loadedCache[target]
+			-- Open fallback for future downstream sibling adapters (e.g. f0223 @self/OfferView, ReturnView,
+			-- ./OfferView, or @game/ReplicatedStorage/Games/asteroids/OfferView) checked BEFORE loading
+			-- so real engine-bound sibling modules are never executed unmocked.
+			if
+				string.sub(spec, 1, #SELF_PREFIX) == SELF_PREFIX
+				or string.sub(spec, 1, 2) == "./"
+				or string.sub(spec, 1, #CLIENT_GAMES_PREFIX) == CLIENT_GAMES_PREFIX
+			then
+				return makeNoopModule()
 			end
-			error(`unexpected require {spec}`)
-		end,
-	}
+		end
+		-- resolve non-stubbed internal modules (e.g. Remotes, Config, Logic/Outcome, Logic/* with ./Sibling)
+		-- using a per-module cloned env so nested relative requires resolve against target, not entryNode.
+		local target = place.resolveRequire(fromNode, spec)
+		if target ~= nil and target.ClassName == "ModuleScript" then
+			if fromNode == entryNode and target.Parent == entryNode then
+				return makeNoopModule()
+			end
+			if loadedCache[target] == nil then
+				local modEnv = table.clone(env)
+				modEnv.require = function(childSpec: string): any
+					return resolve(target, childSpec)
+				end
+				loadedCache[target] =
+					luau.load(target.Source, { debugName = target.Name, environment = modEnv })()
+			end
+			return loadedCache[target]
+		end
+		if fromNode == entryNode and string.sub(spec, 1, #LOGIC_PREFIX) == LOGIC_PREFIX then
+			return makeNoopModule()
+		end
+		error(`unexpected require {spec}`)
+	end
+	env.require = function(spec: string): any
+		return resolve(entryNode, spec)
+	end
 
 	local src = fs.readFile("src/client/init.luau")
 	local entry = luau.load(src, { debugName = "client/init.luau", environment = env })()

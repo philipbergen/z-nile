@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="71cee2cd03476434c167a6545eab3dc990bd6550451aa029bf11fbcff6c606b9">
+<meta name="zn-contract" content="9137f727d0057c23ab630119081825235f8c4da264e3193abdfb6be76fc46e45">
 <title>f0222: Asteroids cockpit view</title>
 <style>
   :root { --bg:#f8f7f4; --surface:#fff; --surface-2:#f2efe8; --line:#e2ddd0; --text:#2c2723; --text-2:#655c51; --accent-line:#d4a550; --radius:12px; }
@@ -37,7 +37,7 @@
   </ul></section>
   <section id="after"><h2>After</h2><svg viewBox="0 0 420 120" role="img" aria-label="After: Asteroids mounted in shared game place"><rect x="16" y="34" width="124" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="78" y="64" text-anchor="middle" font-size="11" fill="#146c34">CockpitSession</text><rect x="154" y="34" width="124" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="216" y="64" text-anchor="middle" font-size="11" fill="#146c34">Tiling + Radar + View</text><rect x="292" y="34" width="112" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="348" y="64" text-anchor="middle" font-size="11" fill="#146c34">Shared Place</text></svg></section>
   <section id="choices"><h2>Key decisions (G1&ndash;G7)</h2><div class="choice"><p>3&times;3 wrap ring capped at 128 nearest copies, rear-danger glow cone, 30 Hz snapshots, cockpit input at priority 2000 (below <code>TestPurchase</code> 3000), and shared-place wiring matching Snake and Invaders.</p><ul class="pros"><li>Bounded draw cost and consistent shared-place integration.</li></ul><ul class="cons"><li>Touches 3 <code>portal/</code> wiring files shared with Snake and Invaders.</li></ul></div></section>
-  <footer>Contract refresh for <code>f0222</code> &middot; Asteroids cockpit view.</footer>
+  <footer>Contract refresh (W1 revive resume, optional outcome snapshot, open stub loaders) for <code>f0222</code> &middot; Asteroids cockpit view.</footer>
 </main>
 </body>
 </html>
