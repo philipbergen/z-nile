@@ -111,6 +111,7 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		Problem     string        `json:"problem,omitempty"`
 		NonGoals    string        `json:"non_goals,omitempty"`
 		Solution    string        `json:"solution,omitempty"`
+		Theme       string        `json:"theme,omitempty"`
 		Design      []wireSection `json:"design"`
 		Extra       []wireSection `json:"extra"`
 		CheckSh     string        `json:"check_sh,omitempty"`
@@ -175,23 +176,12 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 	if it.Kind != "raft" {
 		risk, _ = trackerfmt.ParseRiskLevel(it.Risk)
 	}
-	extractNonGoals := func(doc string) string {
-		if doc == "" {
-			return ""
-		}
-		hay := "\n" + strings.ReplaceAll(doc, "\r\n", "\n")
-		idx := strings.Index(hay, "\n## Non-goals\n")
-		if idx < 0 {
-			return ""
-		}
-		rest := hay[idx+len("\n## Non-goals\n"):]
-		if nxt := strings.Index(rest, "\n## "); nxt >= 0 {
-			rest = rest[:nxt]
-		}
-		return strings.TrimSpace(rest)
-	}
 	prob, sol, design, extra := sectionsOf(it)
-	nonGoals := extractNonGoals(it.DocText)
+	nonGoals := extractSection(it.DocText, "Non-goals")
+	theme := ""
+	if it.Kind == "raft" {
+		theme = extractSection(it.DocText, "Theme")
+	}
 
 	specMap := itemSpecs(it)
 	specNames := make([]string, 0, len(specMap))
@@ -327,6 +317,7 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		Problem:     trackerfmt.ClipAt(prob, itemFileClipCap),
 		NonGoals:    trackerfmt.ClipAt(nonGoals, itemFileClipCap),
 		Solution:    trackerfmt.ClipAt(sol, itemFileClipCap),
+		Theme:       trackerfmt.ClipAt(theme, itemFileClipCap),
 		Design:      design,
 		Extra:       extra,
 		CheckSh:     trackerfmt.ClipAt(it.CheckShText, itemFileClipCap),
@@ -346,4 +337,21 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		return nil, "", false
 	}
 	return b, weakETag(b), true
+}
+
+func extractSection(doc, heading string) string {
+	if doc == "" || heading == "" {
+		return ""
+	}
+	hay := "\n" + strings.ReplaceAll(doc, "\r\n", "\n")
+	marker := "\n## " + heading + "\n"
+	idx := strings.Index(hay, marker)
+	if idx < 0 {
+		return ""
+	}
+	rest := hay[idx+len(marker):]
+	if nxt := strings.Index(rest, "\n## "); nxt >= 0 {
+		rest = rest[:nxt]
+	}
+	return strings.TrimSpace(rest)
 }

@@ -388,5 +388,61 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   check("f0482 F3: all-answered questions hide question-open button in Outbox",
     !hDoneQ.elOf('[data-slot="god.outbox-approve"]').innerHTML.includes('data-owner-act="question-open"'));
 
+  // 14. f0758: Grand Plan right-sidebar drill-down (buildTribDetail, reverseUnblocks, Back scroll restore).
+  const fGp = sampleFacts();
+  fGp["/api/item/R0020"] = {
+    state: "ok",
+    item: {
+      id: "R0020", kind: "raft", title: "Gameplay raft", project: "pickman", state: "active",
+      tributary: "gameplay", members: ["c0026", "c0025"], depends_on: [], risk: "normal",
+      theme: "Raft theme text for R0020.", design: [], extra: [], guesses: [], reviews: [], refutes: [], open_human: [], rework: [], links: {},
+    },
+  };
+  const hGp = pinNow(H.loadPage({
+    dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: fGp,
+  }));
+  await hGp.flush();
+  hGp.click('[data-gp-open-trib="gameplay"]');
+  await hGp.flush();
+  const gpSp = () => hGp.elOf(".gv-sidepane");
+  check("f0758: Details button opens gameplay trib view",
+    gpSp().getAttribute("data-open") === "true" &&
+    gpSp().getAttribute("data-sp-view") === "trib" &&
+    gpSp().getAttribute("data-selected-trib") === "gameplay" &&
+    gpSp().getAttribute("data-selected") === "");
+  gpSp().scrollTop = 183;
+  hGp.click('.gp-raft-head[data-gp-open-id="R0020"]');
+  for (let i = 0; i < 6; i++) await hGp.flush();
+  check("f0758: raft click opens item view with theme and Back button at top",
+    gpSp().getAttribute("data-sp-view") === "item" &&
+    gpSp().getAttribute("data-selected") === "R0020" &&
+    gpSp().scrollTop === 0 &&
+    !!gpSp().querySelector('[data-gp-act="back-to-trib"]') &&
+    H.textOf(H.parse(gpSp().innerHTML)).includes("Raft theme text for R0020."));
+  hGp.click('[data-gp-act="back-to-trib"]');
+  await hGp.flush();
+  check("f0758: Back restores tributary view and exact scrollTop",
+    gpSp().getAttribute("data-sp-view") === "trib" &&
+    gpSp().getAttribute("data-selected-trib") === "gameplay" &&
+    gpSp().scrollTop === 183);
+  check("f0758 F1: .gp-id-link uses var(--accent) not var(--accent-strong)",
+    /\.gp-id-link\{[^}]*color:var\(--accent\)/.test(page) &&
+    !/\.gp-id-link\{[^}]*color:var\(--accent-strong\)/.test(page));
+  check("f0758 F2: .gv-sp-body uses flex column layout",
+    /\.gv-sp-body\{[^}]*display:flex[^}]*flex-direction:column/.test(page));
+  {
+    const fakeBtn = hGp.elOf(".gv-sidepane").querySelector('.gp-id-link[data-gp-open-id]');
+    if (fakeBtn) {
+      fakeBtn.setAttribute("data-gp-open-id", "f9999");
+      fakeBtn.click();
+    }
+  }
+  for (let i = 0; i < 4; i++) await hGp.flush();
+  check("f0758 F3: missing unit drilled from trib keeps Back button",
+    gpSp().getAttribute("data-sp-view") === "item" &&
+    gpSp().getAttribute("data-selected") === "f9999" &&
+    !!gpSp().querySelector('[data-gp-act="back-to-trib"]') &&
+    H.textOf(H.parse(gpSp().innerHTML)).includes("No unit f9999 in the tracker."));
+
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error("app-live crashed: " + (e && e.stack || e)); process.exit(1); });

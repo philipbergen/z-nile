@@ -23,3 +23,11 @@
 - Pros: Matches captured contract (Back at top restores tributary list and previous scroll position) cleanly even after drilling trib -> raft -> ticket -> dep, with minimal state and zero stale Back buttons.
 - Cons: Back jumps directly to the originating tributary rather than stepping backward through intermediate items.
 - Ref: none
+
+## D4 | implementation | 2026-12-27 | Suppress self-ID autolinking in mdMake
+- Trigger: choice
+- Choice: Add optional opt.selfId in mdMake so an item's own ID stays plain text inside its Theme, Problem, and Solution prose
+- Alternatives: Remove mdOpt from Theme/Problem/Solution; edit sequestered sidebar_detail_test.go
+- Pros: Preserves f0630 cross-link and md-miss behavior, avoids useless self-links, and keeps H.textOf contiguous for TestAC2
+- Cons: One small optional field on mdMake options
+- Ref: none
