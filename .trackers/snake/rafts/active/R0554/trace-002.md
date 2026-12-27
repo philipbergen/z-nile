@@ -1,6 +1,6 @@
 # Trace: R0554
 
-Commit: c39c0ef9239abde20e716a3469b2b3a50f9d3581
+Commit: 63e182c7e1addf49446dad80316702b15d630670
 
 ## Claims
 
@@ -19,7 +19,7 @@ Commit: c39c0ef9239abde20e716a3469b2b3a50f9d3581
 | f0213:AC4: Namespaced project files, shared-place mounting, lazy loaders, server `start(context)`/`Sessions` (load silence, error on unsupported mode, yielding `Wallet.arrive`, `readyPending`, `"back"` refusal, `Intent`/`Heartbeat`/`PlayerRemoving`, `Sessions` free of `Receipts.start()`), client adapters (`client/init`, `Controls`, `BoardView`, `Minimap`, `HudView`), and bootstraps match contract (`acceptance/adapters.spec.luau`). | .trackers/snake/issues/active/f0213/f0213.md:272 | .trackers/snake/issues/active/f0213/check.sh:13 | snake/src/server/init.luau:14 |
 | f0213:AC5: None: every behavioural rule is deterministic and covered by Checked criteria. | .trackers/snake/issues/active/f0213/f0213.md:435 | .trackers/snake/issues/active/f0213/check.sh:10 | snake/src/shared/Logic/SnakeView/init.luau:83 |
 | f0213:AC6: OC1: In Studio (or Beta once `c0210` publishes `portal/games.project.json` with `snake` mounted), launch Snake solo from the portal's PLAY card (confirming the card flips from `"coming soon"` once `GamesHosted` includes `snake`); confirm the camera sits low in the snake's head without clipping its own head cube, turns ease smoothly over ~120 ms, the top-right minimap clearly shows walls, food, and your snake, apples/golden apples/crumbs/boost FOV look distinct, `MAP CLEAR` (2 s) and `Ready` (2 s) banners appear on time, and keyboard, gamepad, and phone touch controls (`LEFT`, `RIGHT`, `BOOST` `>= 44 pt`, touch drag look) all respond cleanly. | .trackers/snake/issues/active/f0213/f0213.md:439 | .trackers/snake/issues/active/f0213/check.sh:13 | snake/src/client/init.luau:6 |
-| f0213:AC7: OC2: Confirm a second solo player joining the same `Games` server gets an independent solo arena without seeing or interfering with the first player's snake. | .trackers/snake/issues/active/f0213/f0213.md:440 | .trackers/snake/issues/active/f0213/check.sh:13 | snake/src/server/Sessions.luau:69 |
+| f0213:AC7: OC2: Confirm a second solo player joining the same `Games` server gets an independent solo arena without seeing or interfering with the first player's snake. | .trackers/snake/issues/active/f0213/f0213.md:440 | .trackers/snake/issues/active/f0213/check.sh:13 | snake/src/server/Sessions.luau:81 |
 
 ## Source files
 
