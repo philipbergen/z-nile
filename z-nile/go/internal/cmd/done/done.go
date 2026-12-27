@@ -346,7 +346,13 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
-	accRes, _, accErr := query.CheckRaftAcceptance(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues, preOntoBase, land, minRound)
+	accBase := preOntoBase
+	if preOntoPr == "main" {
+		if _, ok := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "refs/remotes/origin/main"); ok {
+			accBase = ""
+		}
+	}
+	accRes, _, accErr := query.CheckRaftAcceptance(ctx, e.RepoRoot, e.Environ, tracker, *raft, bindIssues, accBase, land, minRound)
 	if accErr != nil {
 		return stateutil.EngineErr(accErr)
 	}
