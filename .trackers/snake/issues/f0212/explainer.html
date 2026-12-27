@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="f572012da362a3f0ff4d441bc4ecf76df3d2b030bb4d29c687c49fec5849f2fb">
+<title>f0212: Shared snake arena</title>
+<style>
+  :root { --bg:#f8f7f4; --surface:#fff; --surface-2:#f2efe8; --line:#e2ddd0; --text:#2c2723; --text-2:#655c51; --accent-line:#d4a550; --radius:12px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,sans-serif; }
+  .page { max-width:980px; margin:0 auto; padding:2rem 1.25rem 3rem; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"hero hero" "idea idea" "before after" "changes changes" "choices choices" "foot foot"; gap:1rem; }
+  section,header,footer { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:1.25rem 1.5rem; }
+  header.hero { grid-area:hero; border-top:3px solid var(--accent-line); }
+  #idea { grid-area:idea; } #before { grid-area:before; } #changes { grid-area:changes; } #after { grid-area:after; } #choices { grid-area:choices; } footer { grid-area:foot; font-size:.85rem; color:var(--text-2); }
+  code.path { font-family:ui-monospace,monospace; background:var(--surface-2); padding:.1rem .35rem; border-radius:4px; font-size:.86em; }
+  svg { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+  h1 { margin:.25rem 0 .4rem; font-size:1.4rem; } h2 { margin:0 0 .5rem; font-size:1.05rem; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero"><div>f0212 &middot; feature &middot; snake &middot; risk: risky</div><h1>Shared snake arena</h1><p>Server-authoritative multiplayer Snake arena with dynamic sizing, head counts, and arena HUD.</p></header>
+  <section id="idea"><h2>What problem this solves</h2><p><code>f0213</code> only hosts solo Snake. This ticket adds <code>Logic/Arena</code>, <code>server/ArenaSession.luau</code>, and <code>client/ArenaHud.luau</code> so multiple players share one server-authoritative Snake arena cleanly.</p></section>
+  <section id="before"><h2>Before</h2><svg viewBox="0 0 420 120" role="img" aria-label="Before: solo mode only"><rect x="30" y="34" width="160" height="52" rx="8" fill="#fff" stroke="#c9bfa7"/><text x="110" y="64" text-anchor="middle" font-size="12" fill="#2c2723">context.mode == solo</text><rect x="230" y="34" width="160" height="52" rx="8" fill="#fff6dc" stroke="#d4a550"/><text x="310" y="64" text-anchor="middle" font-size="12" fill="#7a5a18">arena mode refused</text></svg></section>
+  <section id="changes"><h2>Touched modules</h2><ul>
+    <li><code class="path">snake/architecture.md</code></li><li><code class="path">snake/src/shared/Logic/Arena</code></li>
+    <li><code class="path">snake/src/server/ArenaSession.luau</code></li><li><code class="path">snake/src/client/ArenaHud.luau</code></li>
+    <li><code class="path">snake/tests/unit/Arena</code></li><li><code class="path">.trackers/snake/issues/f0212/acceptance</code></li><li><code class="path">snake/tests/acceptance/f0212</code></li>
+  </ul></section>
+  <section id="after"><h2>After</h2><svg viewBox="0 0 420 120" role="img" aria-label="After: shared multiplayer arena"><rect x="20" y="34" width="175" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="107" y="64" text-anchor="middle" font-size="12" fill="#146c34">Arena + ArenaSession</text><line x1="195" y1="60" x2="230" y2="60" stroke="#146c34" stroke-width="2"/><rect x="230" y="34" width="170" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="315" y="64" text-anchor="middle" font-size="12" fill="#146c34">ArenaHud (n-player)</text></svg></section>
+  <section id="choices"><h2>Key decisions</h2><div class="choice"><p>Keep Pickman's session clock/intent limiter in Pickman (not moved into arcade); add pure <code>Logic/Arena</code> for shared-world sizing and lifecycle rules layered directly on <code>f0213</code>.</p><ul class="pros"><li>Minimal cross-project coupling and zero changes to Pickman.</li></ul><ul class="cons"><li>Follow-up refactor if a third arena game needs the same limiter.</li></ul></div></section>
+  <footer>Contract refresh for <code>f0212</code> &middot; Shared snake arena.</footer>
+</main>
+</body>
+</html>

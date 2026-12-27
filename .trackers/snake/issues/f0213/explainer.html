@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="be44441d7ec2cf16993d66a2bd3b54a84585c9f98a31aceb601a39fce4a8a93f">
+<title>f0213: Snake first person view</title>
+<style>
+  :root { --bg:#f8f7f4; --surface:#fff; --surface-2:#f2efe8; --line:#e2ddd0; --text:#2c2723; --text-2:#655c51; --accent:#7a5a18; --accent-line:#d4a550; --radius:12px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,sans-serif; }
+  .page { max-width:980px; margin:0 auto; padding:2rem 1.25rem 3rem; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"hero hero" "idea idea" "before after" "changes changes" "choices choices" "foot foot"; gap:1rem; }
+  section,header,footer { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:1.25rem 1.5rem; }
+  header.hero { grid-area:hero; border-top:3px solid var(--accent-line); }
+  #idea { grid-area:idea; } #before { grid-area:before; } #changes { grid-area:changes; } #after { grid-area:after; } #choices { grid-area:choices; } footer { grid-area:foot; font-size:.85rem; color:var(--text-2); }
+  code.path { font-family:ui-monospace,monospace; background:var(--surface-2); padding:.1rem .35rem; border-radius:4px; font-size:.86em; }
+  svg { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+  h1 { margin:.25rem 0 .4rem; font-size:1.4rem; } h2 { margin:0 0 .5rem; font-size:1.05rem; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero"><div>f0213 &middot; feature &middot; snake &middot; risk: risky</div><h1>Snake first person view</h1><p>First-person 3D Snake view and server session mounted into the shared game place under <code>ReplicatedStorage.Snake</code>.</p></header>
+  <section id="idea"><h2>What problem this solves</h2><p>Snake has pure game logic (<code>Maps</code>, <code>World</code>) but no playable first-person Roblox view, controls, HUD, minimap, or shared-place mounting. This ticket adds <code>SnakeView</code>, <code>SnakeSession</code>, thin Roblox adapters, standalone bootstraps, and lazy loaders in <code>portal/games.project.json</code>.</p></section>
+  <section id="before"><h2>Before</h2><svg viewBox="0 0 420 130" role="img" aria-label="Before: pure Snake logic only"><rect x="20" y="38" width="160" height="54" rx="8" fill="#fff" stroke="#c9bfa7"/><text x="100" y="69" text-anchor="middle" font-size="12" fill="#2c2723">Logic/Maps + World</text><rect x="230" y="38" width="170" height="54" rx="8" fill="#fff6dc" stroke="#d4a550"/><text x="315" y="69" text-anchor="middle" font-size="12" fill="#7a5a18">No 3D view / not mounted</text></svg></section>
+  <section id="changes"><h2>Touched modules</h2><ul>
+    <li><code class="path">snake/architecture.md</code></li><li><code class="path">snake/skills/snake-arch/SKILL.md</code></li><li><code class="path">snake/default.project.json</code></li>
+    <li><code class="path">snake/src/shared/Logic/SnakeView</code></li><li><code class="path">snake/src/shared/Logic/SnakeSession</code></li><li><code class="path">snake/src/shared/Remotes.luau</code></li>
+    <li><code class="path">snake/src/server/Main.server.luau</code></li><li><code class="path">snake/src/server/init.luau</code></li><li><code class="path">snake/src/server/Sessions.luau</code></li>
+    <li><code class="path">snake/src/client/Main.client.luau</code></li><li><code class="path">snake/src/client/init.luau</code></li><li><code class="path">snake/src/client/Camera.luau</code></li>
+    <li><code class="path">snake/src/client/Controls.luau</code></li><li><code class="path">snake/src/client/BoardView.luau</code></li><li><code class="path">snake/src/client/Minimap.luau</code></li>
+    <li><code class="path">snake/src/client/HudView.luau</code></li><li><code class="path">snake/src/bootstrap/server/Main.server.luau</code></li><li><code class="path">snake/src/bootstrap/client/Main.client.luau</code></li>
+    <li><code class="path">snake/tests/unit/SnakeView</code></li><li><code class="path">snake/tests/unit/SnakeSession</code></li>
+    <li><code class="path">portal/games.project.json</code></li><li><code class="path">portal/src/games/server/Main.server.luau</code></li><li><code class="path">portal/src/games/client/Main.client.luau</code></li>
+    <li><code class="path">.trackers/snake/issues/f0213/acceptance</code></li><li><code class="path">snake/tests/acceptance/f0213</code></li>
+  </ul></section>
+  <section id="after"><h2>After</h2><svg viewBox="0 0 420 130" role="img" aria-label="After: Snake mounted in shared game place"><rect x="16" y="38" width="120" height="54" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="76" y="69" text-anchor="middle" font-size="11" fill="#146c34">SnakeSession</text><line x1="136" y1="65" x2="162" y2="65" stroke="#146c34" stroke-width="2"/><rect x="162" y="38" width="118" height="54" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="221" y="69" text-anchor="middle" font-size="11" fill="#146c34">SnakeView + HUD</text><line x1="280" y1="65" x2="306" y2="65" stroke="#146c34" stroke-width="2"/><rect x="306" y="38" width="98" height="54" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="355" y="69" text-anchor="middle" font-size="11" fill="#146c34">Shared Place</text></svg></section>
+  <section id="choices"><h2>Key decisions (G1&ndash;G10)</h2><div class="choice"><p>Mount Snake under <code>ReplicatedStorage.Snake</code>, <code>ReplicatedStorage.Games.snake</code>, and <code>ServerStorage.Games.snake</code>; bind controls at priority 2500; hide only the viewer's own head cube; error cleanly on unsupported <code>context.mode</code> until <code>f0212</code> lands.</p><ul class="pros"><li>Follows the shared game place contract and keeps <code>f0212</code>/<code>f0215</code> cleanly layered.</li></ul><ul class="cons"><li>Touches 3 <code>portal/</code> wiring files alongside <code>snake/</code>.</li></ul></div></section>
+  <footer>Contract refresh for <code>f0213</code> &middot; Snake first-person view.</footer>
+</main>
+</body>
+</html>

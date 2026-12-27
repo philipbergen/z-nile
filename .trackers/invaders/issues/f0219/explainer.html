@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="05147d604d043b3a0c3e50da9f39414e9c05592aa1a436ce057048bcbdae7cfa">
+<title>f0219: Invaders scores and revives</title>
+<style>
+  :root { --bg:#f8f7f4; --surface:#fff; --surface-2:#f2efe8; --line:#e2ddd0; --text:#2c2723; --text-2:#655c51; --accent-line:#d4a550; --radius:12px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,sans-serif; }
+  .page { max-width:980px; margin:0 auto; padding:2rem 1.25rem 3rem; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"hero hero" "idea idea" "before after" "changes changes" "choices choices" "foot foot"; gap:1rem; }
+  section,header,footer { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:1.25rem 1.5rem; }
+  header.hero { grid-area:hero; border-top:3px solid var(--accent-line); }
+  #idea { grid-area:idea; } #before { grid-area:before; } #changes { grid-area:changes; } #after { grid-area:after; } #choices { grid-area:choices; } footer { grid-area:foot; font-size:.85rem; color:var(--text-2); }
+  code.path { font-family:ui-monospace,monospace; background:var(--surface-2); padding:.1rem .35rem; border-radius:4px; font-size:.86em; }
+  svg { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+  h1 { margin:.25rem 0 .4rem; font-size:1.4rem; } h2 { margin:0 0 .5rem; font-size:1.05rem; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero"><div>f0219 &middot; feature &middot; invaders &middot; risk: risky</div><h1>Invaders scores and revives</h1><p>Run endings, highscore submissions, paid revives, ranks, and portal return flow for Space Invaders.</p></header>
+  <section id="idea"><h2>What problem this solves</h2><p>Wires Space Invaders endings into shared <code>arcade</code> boards, revives, and return-to-portal screens via <code>Logic/RunEnd</code>, server <code>Endings</code>/<code>Revives</code>/<code>Submits</code>/<code>Ranks</code>/<code>Returns</code>, and client <code>OfferView</code>/<code>ReturnView</code>.</p></section>
+  <section id="before"><h2>Before</h2><svg viewBox="0 0 420 120" role="img" aria-label="Before: no endings or boards"><rect x="30" y="34" width="160" height="52" rx="8" fill="#fff" stroke="#c9bfa7"/><text x="110" y="64" text-anchor="middle" font-size="12" fill="#2c2723">Invaders wave ends</text><rect x="230" y="34" width="160" height="52" rx="8" fill="#fff6dc" stroke="#d4a550"/><text x="310" y="64" text-anchor="middle" font-size="12" fill="#7a5a18">No revive / rank / return</text></svg></section>
+  <section id="changes"><h2>Touched modules</h2><ul>
+    <li><code class="path">invaders/src/shared/Logic/RunEnd</code></li><li><code class="path">invaders/src/server/Endings.luau</code></li>
+    <li><code class="path">invaders/src/server/Revives.luau</code></li><li><code class="path">invaders/src/server/Submits.luau</code></li><li><code class="path">invaders/src/server/Ranks.luau</code></li>
+    <li><code class="path">invaders/src/server/Returns.luau</code></li><li><code class="path">invaders/src/server/init.luau</code></li><li><code class="path">invaders/src/server/Main.server.luau</code></li>
+    <li><code class="path">invaders/src/client/OfferView.luau</code></li><li><code class="path">invaders/src/client/ReturnView.luau</code></li>
+    <li><code class="path">invaders/src/client/init.luau</code></li><li><code class="path">invaders/src/client/Main.client.luau</code></li>
+    <li><code class="path">invaders/architecture.md</code></li><li><code class="path">invaders/tests/unit/RunEnd</code></li>
+  </ul></section>
+  <section id="after"><h2>After</h2><svg viewBox="0 0 420 120" role="img" aria-label="After: endings wired to arcade boards and revives"><rect x="18" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="77" y="64" text-anchor="middle" font-size="11" fill="#146c34">RunEnd + Endings</text><rect x="150" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="209" y="64" text-anchor="middle" font-size="11" fill="#146c34">OfferView (2000)</text><rect x="282" y="34" width="120" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="342" y="64" text-anchor="middle" font-size="11" fill="#146c34">ReturnView (1000)</text></svg></section>
+  <section id="choices"><h2>Key decisions</h2><div class="choice"><p>Uses shared-place namespacing (<code>ReplicatedStorage.Invaders.Remotes</code>) and keeps <code>CannonInput (500) &lt; ReturnView (1000) &lt; OfferView (2000)</code>; gated cleanly behind <code>Endings.start(cfg) == true</code>.</p><ul class="pros"><li>Clean separation from <code>f0218</code> with no input conflicts.</li></ul><ul class="cons"><li>Depends on <code>f0218</code> landing below it in the Invaders raft.</li></ul></div></section>
+  <footer>Contract refresh for <code>f0219</code> &middot; Invaders scores and revives.</footer>
+</main>
+</body>
+</html>

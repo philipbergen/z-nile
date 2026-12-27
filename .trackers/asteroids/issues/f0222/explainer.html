@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="71cee2cd03476434c167a6545eab3dc990bd6550451aa029bf11fbcff6c606b9">
+<title>f0222: Asteroids cockpit view</title>
+<style>
+  :root { --bg:#f8f7f4; --surface:#fff; --surface-2:#f2efe8; --line:#e2ddd0; --text:#2c2723; --text-2:#655c51; --accent-line:#d4a550; --radius:12px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,sans-serif; }
+  .page { max-width:980px; margin:0 auto; padding:2rem 1.25rem 3rem; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"hero hero" "idea idea" "before after" "changes changes" "choices choices" "foot foot"; gap:1rem; }
+  section,header,footer { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:1.25rem 1.5rem; }
+  header.hero { grid-area:hero; border-top:3px solid var(--accent-line); }
+  #idea { grid-area:idea; } #before { grid-area:before; } #changes { grid-area:changes; } #after { grid-area:after; } #choices { grid-area:choices; } footer { grid-area:foot; font-size:.85rem; color:var(--text-2); }
+  code.path { font-family:ui-monospace,monospace; background:var(--surface-2); padding:.1rem .35rem; border-radius:4px; font-size:.86em; }
+  svg { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+  h1 { margin:.25rem 0 .4rem; font-size:1.4rem; } h2 { margin:0 0 .5rem; font-size:1.05rem; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero"><div>f0222 &middot; feature &middot; asteroids &middot; risk: risky</div><h1>Asteroids cockpit view</h1><p>First-person cockpit view with wrap tiling, radar, rear-danger glow, session loop, and shared-place mounting.</p></header>
+  <section id="idea"><h2>What problem this solves</h2><p>Asteroids has pure simulation logic but no first-person cockpit view, input adapter, or shared-place mounting. This ticket adds <code>Tiling</code>, <code>Radar</code>, <code>RearDanger</code>, <code>CockpitInput</code>, <code>CockpitSnapshot</code>, <code>CockpitSession</code>, adapters, standalone bootstraps, and <code>portal/games.project.json</code> wiring.</p></section>
+  <section id="before"><h2>Before</h2><svg viewBox="0 0 420 120" role="img" aria-label="Before: pure Asteroids rules only"><rect x="24" y="34" width="166" height="52" rx="8" fill="#fff" stroke="#c9bfa7"/><text x="107" y="64" text-anchor="middle" font-size="12" fill="#2c2723">Asteroids pure Logic</text><rect x="228" y="34" width="168" height="52" rx="8" fill="#fff6dc" stroke="#d4a550"/><text x="312" y="64" text-anchor="middle" font-size="12" fill="#7a5a18">No cockpit view / mount</text></svg></section>
+  <section id="changes"><h2>Touched modules</h2><ul>
+    <li><code class="path">asteroids/src/shared/Logic/Tiling</code></li><li><code class="path">asteroids/src/shared/Logic/Radar</code></li><li><code class="path">asteroids/src/shared/Logic/RearDanger</code></li>
+    <li><code class="path">asteroids/src/shared/Logic/CockpitInput</code></li><li><code class="path">asteroids/src/shared/Logic/CockpitSnapshot</code></li><li><code class="path">asteroids/src/shared/Logic/CockpitSession</code></li>
+    <li><code class="path">asteroids/src/shared/Config.luau</code></li><li><code class="path">asteroids/src/shared/Remotes.luau</code></li>
+    <li><code class="path">asteroids/src/server/init.luau</code></li><li><code class="path">asteroids/src/server/Main.server.luau</code></li>
+    <li><code class="path">asteroids/src/client/init.luau</code></li><li><code class="path">asteroids/src/client/Main.client.luau</code></li>
+    <li><code class="path">asteroids/src/client/Input.luau</code></li><li><code class="path">asteroids/src/client/View.luau</code></li>
+    <li><code class="path">asteroids/src/bootstrap/server/Main.server.luau</code></li><li><code class="path">asteroids/src/bootstrap/client/Main.client.luau</code></li>
+    <li><code class="path">asteroids/default.project.json</code></li><li><code class="path">asteroids/architecture.md</code></li><li><code class="path">asteroids/skills/asteroids-arch/SKILL.md</code></li>
+    <li><code class="path">asteroids/tests/inputs.tsv</code></li><li><code class="path">asteroids/tests/unit/Tiling</code></li><li><code class="path">asteroids/tests/unit/Radar</code></li>
+    <li><code class="path">asteroids/tests/unit/RearDanger</code></li><li><code class="path">asteroids/tests/unit/CockpitInput</code></li><li><code class="path">asteroids/tests/unit/CockpitSnapshot</code></li><li><code class="path">asteroids/tests/unit/CockpitSession</code></li>
+    <li><code class="path">portal/games.project.json</code></li><li><code class="path">portal/src/games/server/Main.server.luau</code></li><li><code class="path">portal/src/games/client/Main.client.luau</code></li>
+  </ul></section>
+  <section id="after"><h2>After</h2><svg viewBox="0 0 420 120" role="img" aria-label="After: Asteroids mounted in shared game place"><rect x="16" y="34" width="124" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="78" y="64" text-anchor="middle" font-size="11" fill="#146c34">CockpitSession</text><rect x="154" y="34" width="124" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="216" y="64" text-anchor="middle" font-size="11" fill="#146c34">Tiling + Radar + View</text><rect x="292" y="34" width="112" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="348" y="64" text-anchor="middle" font-size="11" fill="#146c34">Shared Place</text></svg></section>
+  <section id="choices"><h2>Key decisions (G1&ndash;G7)</h2><div class="choice"><p>3&times;3 wrap ring capped at 128 nearest copies, rear-danger glow cone, 30 Hz snapshots, cockpit input at priority 2000 (below <code>TestPurchase</code> 3000), and shared-place wiring matching Snake and Invaders.</p><ul class="pros"><li>Bounded draw cost and consistent shared-place integration.</li></ul><ul class="cons"><li>Touches 3 <code>portal/</code> wiring files shared with Snake and Invaders.</li></ul></div></section>
+  <footer>Contract refresh for <code>f0222</code> &middot; Asteroids cockpit view.</footer>
+</main>
+</body>
+</html>
