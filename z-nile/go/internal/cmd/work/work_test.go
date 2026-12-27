@@ -530,3 +530,28 @@ func TestRaftFactDetectsZeroByteAndNestedDispatchQuestions(t *testing.T) {
 		t.Fatalf("expected nested dispatch questions.md to set R0021 Questions=true")
 	}
 }
+
+func TestForBuiltRaftGuessUnapproved(t *testing.T) {
+	t.Parallel()
+	base := RaftFact{
+		ID:          "R0099",
+		Issues:      []string{"f0099"},
+		Stacked:     true,
+		Trace:       true,
+		FinalReview: "missing",
+	}
+
+	waiting := base
+	waiting.GuessUnapproved = []string{"f0099 (no approval (1 guesses))"}
+	actWait := forBuiltRaft(waiting)
+	if actWait.Action != "wait" || !strings.Contains(actWait.Why, "before final review") || !strings.Contains(actWait.Why, "f0099") {
+		t.Fatalf("expected wait before final review when GuessUnapproved is non-empty, got %+v", actWait)
+	}
+
+	approved := base
+	approved.GuessUnapproved = nil
+	actGo := forBuiltRaft(approved)
+	if actGo.Action != "final-review" {
+		t.Fatalf("expected final-review when guesses are approved (GuessUnapproved empty), got %+v", actGo)
+	}
+}

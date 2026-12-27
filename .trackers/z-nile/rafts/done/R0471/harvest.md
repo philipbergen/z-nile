@@ -1,0 +1,6 @@
+- final-review-001 F1 (erred zz-execute): one-off: missed caching `lessons.Load` across tickets inside `gatherer.add`
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: wrote lesson files inside the validation loop before validating subsequent `--into` targets
+- final-review-001 F3 (erred zz-execute, upstream z-design): one-off: skipped adding editable Go unit tests alongside sequestered acceptance tests
+- final-review-001 F4 (erred none): one-off: minor duplication of approval evaluation in `workread.go` extracted during review
+- final-review-001 F5 (erred zz-execute): one-off: omitted `<tributary>` from `z-approve/SKILL.md` step 1 parenthetical list
+- final-review-002 F1 (erred zz-execute): one-off: deferred `--into` write loop re-read the original file from disk for duplicate targets within one batch

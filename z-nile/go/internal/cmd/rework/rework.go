@@ -176,7 +176,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		return nil
 	}
 	if len(opts["--lessons"]) > 0 {
-		return stateutil.CLIFail("rework: --lessons is not built yet (f0423)")
+		return runLessons(ctx, e, pos, opts)
 	}
 	id := ""
 	if len(pos) > 0 {
