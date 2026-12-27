@@ -553,31 +553,36 @@ func TestAC4_WiringAndDocs(t *testing.T) {
 		t.Fatalf("internal/cmd/hooks/plan.go must define core.hooksPath")
 	}
 
+	znHooksRe := regexp.MustCompile(`(?:\./)?\bzn hooks\b`)
 	for _, rel := range []string{
 		"z-nile/skills/z-design/SKILL.md",
 		"z-nile/skills/zz-execute/SKILL.md",
 		"z-nile/skills/zz-test/SKILL.md",
 	} {
 		txt := readFileMust(t, filepath.Join(root, filepath.FromSlash(rel)))
-		for _, want := range []string{".cache/.tmp/", "scratch clone (never a `git worktree add`)", "@example.invalid", "./zn hooks"} {
+		for _, want := range []string{".cache/.tmp/", "scratch clone (never a `git worktree add`)", "@example.invalid"} {
 			if !strings.Contains(txt, want) {
 				t.Fatalf("%s missing prototype rule anchor %q", rel, want)
 			}
+		}
+		if !znHooksRe.MatchString(txt) {
+			t.Fatalf("%s missing prototype rule anchor for zn hooks", rel)
 		}
 		if strings.Contains(txt, "or the scratchpad") || strings.Contains(txt, "into `$TMPDIR`") {
 			t.Fatalf("%s still directs scratch clones to $TMPDIR or the scratchpad", rel)
 		}
 	}
 
+	retryRuleRe := regexp.MustCompile("retry the gate or `(?:\\./)?zn land` once")
 	zzTest := readFileMust(t, filepath.Join(root, "z-nile", "skills", "zz-test", "SKILL.md"))
 	if !strings.Contains(zzTest, "git branch -m") || !strings.Contains(zzTest, "git branch -c") {
 		t.Fatalf("zz-test must note git branch -m / -c limit")
 	}
-	if !strings.Contains(zzTest, "retry the gate or `./zn land` once") {
+	if !retryRuleRe.MatchString(zzTest) {
 		t.Fatalf("zz-test must state retry-once rule")
 	}
 	agents := readFileMust(t, filepath.Join(root, "AGENTS.md"))
-	if !strings.Contains(agents, "retry the gate or `./zn land` once") {
+	if !retryRuleRe.MatchString(agents) {
 		t.Fatalf("AGENTS.md must state retry-once rule")
 	}
 
@@ -591,7 +596,7 @@ func TestAC4_WiringAndDocs(t *testing.T) {
 	}
 	mergeIdx := strings.Index(zzRules, "## Merging")
 	spawnIdx := strings.Index(zzRules[mergeIdx:], "Spawn `z-nile/check.sh --full`")
-	if mergeIdx < 0 || spawnIdx < 0 || !strings.Contains(zzRules[mergeIdx:mergeIdx+spawnIdx], "./zn hooks") {
+	if mergeIdx < 0 || spawnIdx < 0 || !znHooksRe.MatchString(zzRules[mergeIdx:mergeIdx+spawnIdx]) {
 		t.Fatalf("zz-rules Merging step 2 must run ./zn hooks before spawning z-nile/check.sh --full")
 	}
 
