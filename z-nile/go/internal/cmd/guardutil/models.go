@@ -155,6 +155,7 @@ type Spec struct {
 	MaxMinutes   int
 	Alias        string
 	Context      int
+	Family       string
 	SameAsAuthor bool
 	Writer       string
 	Entry        int // 1-based: the entry of its level's list selected by strict preference order (c0801); 0 when unset
@@ -1341,12 +1342,16 @@ func levelOf(cliName string, def *CliDef, catalog map[string][]Setting, setting 
 // specFor resolves setting on cliName for activity on turn: an alias's level starts at PickIndex (0, strict preference
 // order, c0801), and a review steps past the entries of authors' models.
 func specFor(cliName string, def *CliDef, catalog map[string][]Setting, setting Setting, maxTokens int, review bool, activity string, turn int, authors []string) (*Spec, string) {
+	return specForPrefer(cliName, def, catalog, setting, maxTokens, review, activity, turn, authors, "")
+}
+
+func specForPrefer(cliName string, def *CliDef, catalog map[string][]Setting, setting Setting, maxTokens int, review bool, activity string, turn int, authors []string, prefer string) (*Spec, string) {
 	if setting.Alias != "" {
 		d := levelOf(cliName, def, catalog, setting, review)
 		if d == nil || def == nil {
 			return nil, fmt.Sprintf("%s does not define %s", cliName, setting.Alias)
 		}
-		all := EntriesOf(*d)
+		all := PreferOrder(EntriesOf(*d), prefer)
 		i := pickEntry(all, activity, turn, review, authors)
 		e := all[i]
 		return &Spec{
@@ -1354,6 +1359,7 @@ func specFor(cliName string, def *CliDef, catalog map[string][]Setting, setting 
 			Model:      e.Model,
 			Effort:     e.Effort,
 			Context:    e.Context,
+			Family:     e.Family,
 			Alias:      setting.Alias,
 			Rank:       aliasRank[setting.Alias],
 			Runtime:    def.Runtime,
@@ -1989,6 +1995,10 @@ func resolveIn(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level,
 // steps past their models (R7) and is marked same-model when it cannot; a session of a CLI that holds several models
 // runs a non-delegated activity only on the list's preferred pick.
 func resolveAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int) (*Spec, string, error) {
+	return resolveAtPrefer(cfg, layers, cliName, activity, level, authors, session, turn, "")
+}
+
+func resolveAtPrefer(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level string, authors []string, session string, turn int, prefer string) (*Spec, string, error) {
 	act, err := settingActivity(activity)
 	if err != nil {
 		return nil, "", err
@@ -2011,7 +2021,7 @@ func resolveAt(cfg ModelsConfig, layers []ModelsLayer, cliName, activity, level 
 		if d, ok := cfg.CLIs[cliName]; ok {
 			defPtr = &d
 		}
-		spec, why = specFor(cliName, defPtr, cfg.Catalog, setting, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors)
+		spec, why = specForPrefer(cliName, defPtr, cfg.Catalog, setting, cfg.Activities[act].MaxTokens, reviewAct[act], activity, turn, authors, prefer)
 	}
 	if spec == nil {
 		return nil, why, nil

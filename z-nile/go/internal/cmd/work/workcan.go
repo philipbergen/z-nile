@@ -17,12 +17,17 @@ func knownLevel(level string) string {
 // CapabilityOf returns what cli can deliver by the models files. session is the model the session runs, for a CLI whose table holds
 // several. A file that cannot be asked filters nothing.
 func CapabilityOf(layers []guardutil.ModelsLayer, cli, session string) *Capability {
+	return CapabilityOfPreferred(layers, cli, session, "")
+}
+
+// CapabilityOfPreferred is CapabilityOf with level lists stably reordered by prefer.
+func CapabilityOfPreferred(layers []guardutil.ModelsLayer, cli, session, prefer string) *Capability {
 	return &Capability{CLI: cli, Lacks: func(activity, level string, turn int) string {
 		level = knownLevel(level)
-		if spec, _, err := guardutil.ResolveActivityAt(layers, cli, activity, level, "", session, turn); err != nil || spec != nil {
+		if spec, _, err := guardutil.ResolveActivityPreferred(layers, cli, activity, level, "", session, turn, prefer); err != nil || spec != nil {
 			return ""
 		}
-		need, err := guardutil.WaitingAt(layers, activity, level, turn)
+		need, err := guardutil.WaitingPreferred(layers, activity, level, turn, prefer)
 		if err != nil {
 			return ""
 		}
