@@ -1,0 +1,5 @@
+raft: R0541
+main: 3de4f49563f7e5f911d417d14966a49aeca2e57c
+tree: d0dabb9063dd1299e4a2a8af4fbf237ed23149e8ecb8002af8515b16d85a3b6a
+gate: affected
+when: 2026-12-27T09:09:56Z
