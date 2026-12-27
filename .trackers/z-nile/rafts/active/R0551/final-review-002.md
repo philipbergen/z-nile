@@ -1,0 +1,22 @@
+# Review 002: R0551 (final mode)
+Inputs: 89e3bd3e4004ef2aebb5c66ca7e7b91e7830a941 (layer tip; HEAD 47a9d2e36e `trace-001.md` refresh); `git diff origin/main...HEAD`; `.trackers/z-nile/rafts/active/R0551/{R0551.md,final-review-001.md,final-refute-001.md,trace-001.md}`; `.trackers/z-nile/issues/active/f0755/{f0755.md,guesses.md,decisions.md,approval.md,explainer.html,acceptance/watch.txt}`
+
+### F1 [high] `explainer.html` is still stale after appending `G5`, blocking `./zn approve f0755`
+Where: `.trackers/z-nile/issues/active/f0755/explainer.html`, `.trackers/z-nile/issues/active/f0755/guesses.md:5-6`
+Evidence: `final-review-001.md` F1 flagged that appending `G4` made `.trackers/z-nile/issues/active/f0755/explainer.html` stale (`explains contract df4ad678962c, not cc418eaf214c`). In `final-refute-001.md`, the author reverted the three promoted acceptance spec edits by rebasing onto `c0812` (`f9d387c7cb`), kept `G4` append-only, and appended `G5` (`guesses.md:6`), but did not refresh `explainer.html`. Running `./zn approve --check f0755` now exits 1 (`f0755's contract changed since approval: guesses. Run zn approve f0755 again.`), and `./zn explain f0755` exits 1 (`- .trackers/z-nile/issues/active/f0755/explainer.html: explains contract df4ad678962c, not 059379915691`).
+Critique: Both interactive approval paths in `z-nile/go/internal/cmd/approve/plumbing.go:353,511` call `confirmExplainerHTML` (`z-nile/go/internal/cmd/approve/page.go:108`), which refuses to approve an item whose `explainer.html` fails `explainer.Check`. Leaving `explainer.html` at `df4ad678962c` means the owner cannot run `./zn approve f0755` to approve `G5` and land `R0551`. The author will be tempted to only bump the hex hash string in `explainer.html` without mentioning why `guesses.md` changed (`G4`/`G5`).
+Consequences: Updating `explainer.html` to include the current contract hash (`0593799156910b0a0865081de4bcd983d9693da722d79bccd6a1d92a5d5142e0`) and briefly noting `G4`/`G5` (that `c0812` landed the promoted spec harness fixes so `f0755` touches only `z-nile/app/{index.html,live.js}` and `z-nile/tests/tooling/app-live.node.js`) is allowed post-finish by `guardutil.IsPostFinishPath` and `trace`'s `approvalFileRe`, so it does not invalidate `trace-001.md` or require re-running `./zn finish`.
+Recommendation: Update `.trackers/z-nile/issues/active/f0755/explainer.html` to reference contract `0593799156910b0a0865081de4bcd983d9693da722d79bccd6a1d92a5d5142e0` and briefly explain `G5` (superseding `G4` after `c0812` landed), then verify `./zn explain f0755` exits 0.
+Erred: zz-execute
+Upstream: none
+
+## Prior-round verification (Round 2 delta)
+- **Round 1 F1 (code & promoted specs)**: Verified fixed. `R0551` is rebased onto `origin/main` (`50ab50ad6e`, containing `c0812` at `f9d387c7cb`); `git diff origin/main...HEAD -- z-nile/tests/acceptance/` is empty, `acceptance/watch.txt` lists only `z-nile/app/index.html`, `z-nile/app/live.js`, and `z-nile/tests/tooling/app-live.node.js`, `D4` and `## Open to the human` F1 are removed, and `./zn check f0755`, `./zn check R0551` (3/3), `z-nile/check.sh --project z-nile --affected`, `./zn check f0703` (6/6), `./zn check f0712` (6/6), and `./zn check f0630` (12/12) all pass. Only the `explainer.html` contract refresh remains open (re-raised above as F1).
+- **Round 1 F2 (`cross-toggle` toolbar sync)**: Verified fixed. `paintGod(true)` (`z-nile/app/live.js:4178-4191`) inserts the `[data-gv-act="cross-toggle"]` `.gv-ctl-group` immediately after the layout `.gv-ctl-group` when switching from `grand-plan` to `columns`/`elk` (with `model.sixRungs` true) and removes it when switching back to `grand-plan`, without disturbing `[data-slot="god.run-controls"]` or `[data-slot="god.bundling"]`. `z-nile/tests/tooling/app-live.node.js:191-194,224-226` verifies the full round-trip and passes.
+- **Sequestration**: `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**' '.trackers/**/check.sh' '.trackers/**/acceptance/**'` lists only `A .trackers/z-nile/issues/active/f0755/acceptance/watch.txt`. Zero `acceptance/` test files were adapted in `origin/main...HEAD`.
+- **Trace**: Verified `/Users/philipbergen/code/pickman/.cache/dispatch/R0551/zz-review-final-R0551-2/trace.md` with `./zn trace R0551 --check` (`ok: R0551`).
+
+## Judged criteria (final mode)
+none
+
+Verdict: changes
