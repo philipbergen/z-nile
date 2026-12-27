@@ -32,7 +32,7 @@ func approvalRowFor(when, who, doc, checkSh string) string {
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		lines = lines[:len(lines)-1]
 	}
-	heads := []string{"Problem", "Solution", "Design", "Acceptance criteria", "Test plan"}
+	heads := []string{"Problem", "Solution", "Acceptance criteria"}
 	var chunks []string
 	for _, h := range heads {
 		target := "## " + h
@@ -576,10 +576,12 @@ func TestC0316AC3_UncoveredAndEscapesCLI(t *testing.T) {
 
 func TestC0316AC4_GatesAndTrace(t *testing.T) {
 	f := newFixture(t)
-	// Seed d0020 on origin/main in preparing state so status <id> prepared reaches local gates.
+	// Seed d0020 (defect) and c0020 (chore) on origin/main in preparing state so status <id> prepared reaches local gates.
 	baseDoc := "---\nid: d0020\ntype: defect\ntitle: Defect without reworks\nslug: def\nraft: \ndepends_on: []\nemergent: false\nrisk: normal\ndesign: draft\ncreated: 2026-12-01\nstatus: preparing-a-b-c\n---\n# d0020\n\n## Problem\nbug\n\n## Solution\nfix\n"
+	c20BaseDoc := "---\nid: c0020\ntype: chore\ntitle: Chore gate fixture\nslug: chore-gate\nraft: \ndepends_on: []\nemergent: false\nrisk: normal\ndesign: draft\ncreated: 2026-12-01\nstatus: preparing-a-b-c\n---\n# c0020\n\n## Problem\np\n\n## Solution\ns\n"
 	writeFile(t, filepath.Join(f.repo, ".trackers/z-nile/issues/d0020/d0020.md"), baseDoc)
-	f.commitAll("seed d0020")
+	writeFile(t, filepath.Join(f.repo, ".trackers/z-nile/issues/c0020/c0020.md"), c20BaseDoc)
+	f.commitAll("seed d0020 and c0020")
 	f.git(f.repo, "push", "origin", "main")
 	wt := filepath.Join(f.repo, ".worktree", "prep-ac4")
 	f.git(f.repo, "worktree", "add", "-b", "prep-ac4", wt, "origin/main")
@@ -596,19 +598,21 @@ func TestC0316AC4_GatesAndTrace(t *testing.T) {
 	}
 	requireContains(t, "defect reworks refusal", out, "reworks:")
 
-	// Add reworks: untracked, then test unparseable harvest.md and approval.md.
-	doc := strings.Replace(readyDoc, "depends_on: []\n", "depends_on: []\nreworks: untracked\n", 1)
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/d0020.md"), doc)
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/harvest.md"), "- not a valid harvest line\n")
-	out, code = f.znDir(wt, "status", "d0020", "prepared")
+	// Use type: chore fixture c0020 with reworks: untracked for harvest.md, approval.md, redesign 2, and design-review-001 checks.
+	doc := "---\nid: c0020\ntype: chore\ntitle: Chore gate fixture\nslug: chore-gate\nraft: \ndepends_on: []\nreworks: untracked\nemergent: false\nrisk: normal\ndesign: ready\ncreated: 2026-12-01\nstatus: preparing-a-b-c\n---\n# c0020\n\n## Problem\np\n\n## Solution\ns\n\n## Steelman\nSimpler: direct fix.\n\n## Design\nfix\n\n## Regression guard\nOverrides: none\n\n## Test plan\nMutants: mutants.md\n\n## Acceptance criteria\n- AC1: ok\n\n## Open to the human\nnone\n"
+	c20Check := "#!/usr/bin/env bash\ncheck \"AC1: ok\" true\nfinish\n"
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/c0020.md"), doc)
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/check.sh"), c20Check)
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/harvest.md"), "- not a valid harvest line\n")
+	out, code = f.znDir(wt, "status", "c0020", "prepared")
 	if code == 0 {
 		t.Fatalf("expected status prepared to refuse unparseable harvest.md, got 0:\n%s", out)
 	}
 	requireContains(t, "unparseable harvest refusal", out, "harvest.md")
 
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/harvest.md"), "")
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/approval.md"), "not-valid-approval-tsv\n")
-	out, code = f.znDir(wt, "status", "d0020", "prepared")
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/harvest.md"), "")
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/approval.md"), "not-valid-approval-tsv\n")
+	out, code = f.znDir(wt, "status", "c0020", "prepared")
 	if code == 0 {
 		t.Fatalf("expected status prepared to refuse unparseable approval.md, got 0:\n%s", out)
 	}
@@ -618,54 +622,54 @@ func TestC0316AC4_GatesAndTrace(t *testing.T) {
 	// then pass once redesign 2 is harvested.
 	hA := strings.Repeat("a", 64)
 	h1 := strings.Repeat("1", 64)
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/harvest.md"), "- escape rework 1 (erred z-design): one-off: fixture defect\n")
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/approval.md"),
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/harvest.md"), "- escape rework 1 (erred z-design): one-off: fixture defect\n")
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/approval.md"),
 		"# approval\nwhen\twho\thash\tparts\n2026-12-01T00:00:00Z\tOwner\t"+hA+"\tdesign="+h1+"\n")
-	out, code = f.znDir(wt, "status", "d0020", "prepared")
+	out, code = f.znDir(wt, "status", "c0020", "prepared")
 	if code == 0 {
 		t.Fatalf("expected status prepared to refuse pending redesign 2, got 0:\n%s", out)
 	}
 	requireContains(t, "pending redesign refusal", out, "redesign 2")
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/harvest.md"),
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/harvest.md"),
 		"- escape rework 1 (erred z-design): one-off: fixture defect\n"+
 			"- escape redesign 2 (erred z-design): upkeep: changed fixture\n")
-	if out, code = f.znDir(wt, "status", "d0020", "prepared"); code != 0 {
+	if out, code = f.znDir(wt, "status", "c0020", "prepared"); code != 0 {
 		t.Fatalf("expected status prepared to pass once pending redesign 2 is harvested, got %d:\n%s", code, out)
 	}
 
 	// Unchanged approved contract passes without a redesign entry.
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/harvest.md"), "- escape rework 1 (erred z-design): one-off: fixture defect\n")
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/approval.md"),
-		"# approval\nwhen\twho\thash\tparts\n"+approvalRowFor("2026-12-01T00:00:00Z", "Owner", doc, d20Check))
-	if out, code = f.znDir(wt, "status", "d0020", "prepared"); code != 0 {
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/harvest.md"), "- escape rework 1 (erred z-design): one-off: fixture defect\n")
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/approval.md"),
+		"# approval\nwhen\twho\thash\tparts\n"+approvalRowFor("2026-12-01T00:00:00Z", "Owner", doc, c20Check))
+	if out, code = f.znDir(wt, "status", "c0020", "prepared"); code != 0 {
 		t.Fatalf("expected status prepared to pass on unchanged approved contract without redesign entry, got %d:\n%s", code, out)
 	}
 
 	// Remove approval.md; unharvested design-review finding refuses, then unharvested rework 1 refuses, then passes.
-	if err := os.Remove(filepath.Join(wt, ".trackers/z-nile/issues/d0020/approval.md")); err != nil {
+	if err := os.Remove(filepath.Join(wt, ".trackers/z-nile/issues/c0020/approval.md")); err != nil {
 		t.Fatalf("remove approval.md: %v", err)
 	}
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/harvest.md"), "")
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/design-review-001.md"),
-		"# Review 001: d0020 (design mode)\n### F1 [low] wording\nErred: z-design\nUpstream: none\nVerdict: approve\n")
-	out, code = f.znDir(wt, "status", "d0020", "prepared")
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/harvest.md"), "")
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/design-review-001.md"),
+		"# Review 001: c0020 (design mode)\n### F1 [low] wording\nErred: z-design\nUpstream: none\nVerdict: approve\n")
+	out, code = f.znDir(wt, "status", "c0020", "prepared")
 	if code == 0 {
 		t.Fatalf("expected status prepared to refuse unharvested finding, got 0:\n%s", out)
 	}
 	requireContains(t, "finding refusal", out, "design-review-001 F1")
 
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/harvest.md"),
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/harvest.md"),
 		"- design-review-001 F1 (erred z-design): one-off: wording\n")
-	out, code = f.znDir(wt, "status", "d0020", "prepared")
+	out, code = f.znDir(wt, "status", "c0020", "prepared")
 	if code == 0 {
 		t.Fatalf("expected status prepared to refuse unharvested rework escape, got 0:\n%s", out)
 	}
 	requireContains(t, "rework escape refusal", out, "- escape rework 1")
 
-	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/d0020/harvest.md"),
+	writeFile(t, filepath.Join(wt, ".trackers/z-nile/issues/c0020/harvest.md"),
 		"- design-review-001 F1 (erred z-design): one-off: wording\n"+
 			"- escape rework 1 (erred z-design): one-off: fixture defect\n")
-	out, code = f.znDir(wt, "status", "d0020", "prepared")
+	out, code = f.znDir(wt, "status", "c0020", "prepared")
 	if code != 0 {
 		t.Fatalf("expected status prepared to pass once harvested, got %d:\n%s", code, out)
 	}
