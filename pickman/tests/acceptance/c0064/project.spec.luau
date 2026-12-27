@@ -102,21 +102,6 @@ return t.spec("c0064 Beta.project", function(it)
 		end).toThrow()
 	end)
 
-	it(
-		"the real lobby, copied with the game's id and built elsewhere, differs only in GamePlaceId",
-		function()
-			local text = fs.readFile(`{root}/lobby.project.json`)
-			fs.writeFile(`{work}/lobby.project.json`, Beta.project(text, root, { GamePlaceId = 4815162342 }))
-			local copied, copiedAttrs = shape(build(`{work}/lobby.project.json`))
-			local original, originalAttrs = shape(build(`{root}/lobby.project.json`))
-			t.expect(#copied > 20).toBe(true) -- the scripts and the shared Logic came along
-			t.expect(copied).toEqual(original)
-			t.expect(originalAttrs).toEqual({ GamePlaceId = 0 })
-			t.expect(copiedAttrs).toEqual({ GamePlaceId = 4815162342 })
-			t.expect(fs.readFile(`{root}/lobby.project.json`)).toBe(text) -- the checked-in project is unchanged
-		end
-	)
-
 	it("the real game place, copied with no attributes and built elsewhere, is the same place", function()
 		local text = fs.readFile(`{root}/default.project.json`)
 		fs.writeFile(`{work}/game.project.json`, Beta.project(text, root, {}))

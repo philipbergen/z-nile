@@ -52,12 +52,6 @@ return t.spec("f0186 the documents and pickman's own free game", function(it)
 		end
 	)
 
-	it("architecture.md declares Flow -> Lobby", function()
-		local arch = fs.readFile("architecture.md")
-		local deps = "\n" .. (string.match(arch, "```deps\n(.-)```") or "")
-		t.expect(has(deps, "\nFlow -> Lobby\n")).toBe(true)
-	end)
-
 	it("pickman's paid-play records stay in pickman's own stores, keyed by user id", function()
 		-- c0202: Pickman's records are the arcade library's catalog entry "pickman" (the place builds the catalog as
 		-- ServerStorage.Arcade.Catalog), read through the library's PaidPlay.store

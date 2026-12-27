@@ -15,7 +15,6 @@ local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
-local lobby = place.load("lobby.project.json")
 local gamePlace = place.load()
 local PICKMAN = layout.get()
 
@@ -156,86 +155,10 @@ local function load(e: Engine, source: string, name: string): any
 	return luau.load(source, { debugName = name, environment = e.env })()
 end
 
-local LOBBY_BESTS = { "ServerScriptService", "Lobby", "Bests" }
 local GAME_BESTS = layout.under(PICKMAN.server, "Bests")
 local SESSIONS = layout.under(PICKMAN.server, "Sessions")
 
 return t.spec("f0148 the server adapters", function(it)
-	-- the lobby -------------------------------------------------------------------------------------------------------
-
-	it("the lobby puts each arriving player's stored best on the player, and a fresh player's 1", function()
-		local e = engine()
-		e.stores.data[Best.STORE] = { ["21"] = { best = 4, next = 2 } }
-		local mod = load(e, sourceOf(lobby, LOBBY_BESTS), "Bests")
-		mod.start()
-		local a, b = player(21, e.players), player(22, e.players)
-		e.players.PlayerAdded:fire(a)
-		t.expect(e.stores.names[1]).toBe(Best.STORE) -- opened on first use
-		e.players.PlayerAdded:fire(b)
-		t.expect(a:GetAttribute(Best.ATTRIBUTE)).toBe(4)
-		t.expect(b:GetAttribute(Best.ATTRIBUTE)).toBe(1)
-	end)
-
-	it("the lobby reads players already in when it starts, and sets nothing when the store fails", function()
-		local e = engine()
-		e.stores.data[Best.STORE] = { ["23"] = { best = 3 } }
-		local early = player(23, e.players)
-		table.insert(e.players.list, early)
-		local mod = load(e, sourceOf(lobby, LOBBY_BESTS), "Bests")
-		mod.start()
-		t.expect(early:GetAttribute(Best.ATTRIBUTE)).toBe(3)
-		e.stores.mode = "fail"
-		local late = player(24, e.players)
-		e.players.PlayerAdded:fire(late)
-		t.expect(late:GetAttribute(Best.ATTRIBUTE)).toBe(nil)
-	end)
-
-	it(
-		"the lobby stores the chosen level, bounded by the stored best; a failing store is no error",
-		function()
-			local e = engine()
-			e.stores.data[Best.STORE] = { ["25"] = { best = 4 } }
-			local mod = load(e, sourceOf(lobby, LOBBY_BESTS), "Bests")
-			mod.start()
-			local p = player(25, e.players)
-			mod.choose(p, 2)
-			t.expect(e.stores.data[Best.STORE]["25"]).toEqual({ best = 4, next = 2 })
-			mod.choose(p, 9) -- more than the best: level 1
-			t.expect(e.stores.data[Best.STORE]["25"]).toEqual({ best = 4, next = 1 })
-			mod.choose(p, 3)
-			mod.choose(p, "3") -- not a number: level 1
-			t.expect(e.stores.data[Best.STORE]["25"]).toEqual({ best = 4, next = 1 })
-			mod.choose(p, 3)
-			mod.choose(p, nil) -- START GAME: level 1
-			t.expect(e.stores.data[Best.STORE]["25"]).toEqual({ best = 4, next = 1 })
-			mod.choose(p, 3)
-			e.stores.mode = "fail"
-			mod.choose(p, 1)
-			t.expect(e.stores.data[Best.STORE]["25"]).toEqual({ best = 4, next = 3 })
-		end
-	)
-
-	it(
-		"the lobby's write waits at most Bests.CHOOSE_WAIT seconds, so a silent store never holds the teleport",
-		function()
-			local e = engine()
-			local mod = load(e, sourceOf(lobby, LOBBY_BESTS), "Bests")
-			mod.start()
-			local p = player(26, e.players)
-			e.stores.mode = "hang"
-			local before = e.clock.now
-			mod.choose(p, 2) -- returns: the teleport can go
-			t.expect(e.clock.now - before >= mod.CHOOSE_WAIT).toBe(true)
-			t.expect(e.clock.now - before < mod.CHOOSE_WAIT + 1).toBe(true)
-			t.expect(mod.CHOOSE_WAIT).toBe(5)
-			t.expect(mod.CHOOSE_WAIT < 60).toBe(true) -- under Travel's cap
-			e.stores.mode = "ok"
-			before = e.clock.now
-			mod.choose(p, 2) -- an answering store does not wait out the limit
-			t.expect(e.clock.now - before < 1).toBe(true)
-		end
-	)
-
 	-- the game place --------------------------------------------------------------------------------------------------
 
 	it("the game place claims each arriving player's chosen start once and clears it", function()
@@ -317,15 +240,7 @@ return t.spec("f0148 the server adapters", function(it)
 		end
 	)
 
-	it("a place that cannot open the store still boots and plays: no picker, level 1, no error", function()
-		local lobbyEngine = engine()
-		lobbyEngine.stores.mode = "noopen"
-		local lobbyBests = load(lobbyEngine, sourceOf(lobby, LOBBY_BESTS), "Bests")
-		lobbyBests.start()
-		local a = player(61, lobbyEngine.players)
-		lobbyEngine.players.PlayerAdded:fire(a)
-		t.expect(a:GetAttribute(Best.ATTRIBUTE)).toBe(nil)
-		lobbyBests.choose(a, 2)
+	it("a place that cannot open the store still boots and plays: level 1, no error", function()
 		local gameEngine = engine()
 		gameEngine.stores.mode = "noopen"
 		local gameBests = load(gameEngine, sourceOf(gamePlace, GAME_BESTS), "Bests")
@@ -516,28 +431,14 @@ return t.spec("f0148 the server adapters", function(it)
 	end
 
 	it(
-		"each place's Main hands the hooks over: the store adapter starts first, then the hooks, then what uses them",
+		"the game place's Main hands the hooks over: the store adapter starts first, then the hooks, then what uses them",
 		function()
-			local lobbyMain = code(lobby, { "ServerScriptService", "Lobby", "Main" })
-			t.expect(
-				order(
-					lobbyMain,
-					{ "Bests%.start%(%)", "%.choosing%(%s*Bests%.choose%s*%)", 'Starts"?%)?%.start%(' }
-				)
-			).toBe(true)
 			local gameMain = code(gamePlace, PICKMAN.serverMain)
 			t.expect(order(gameMain, {
 				if PICKMAN.namespaced then "Bests%.start%(%s*context%.onAdmit%s*%)" else "Bests%.start%(%)",
 				"Sessions%.starts%(%s*Bests%.startOf%s*%)",
 				"Sessions%.listen%(%s*Bests%.reached%s*%)",
 				"Sessions%.start%(",
-			})).toBe(true)
-			local clientMain = code(lobby, { "StarterPlayer", "StarterPlayerScripts", "Lobby", "Main" })
-			t.expect(order(clientMain, {
-				'LobbyView"%)%.start%(%)',
-				'LobbyPicker"?%)?%.new%(%)', -- an inline require or a local bound to it
-				"%.usePicker%(%s*picker%s*%)",
-				"picker%.attach%(%)",
 			})).toBe(true)
 		end
 	)

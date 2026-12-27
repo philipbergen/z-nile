@@ -216,7 +216,6 @@ return t.spec("c0185 the graph follows code shared across homes", function(it)
 			t.expect(graph.placeInputs(`{base}/bare/`)).toEqual({
 				`{base}/bare/src`,
 				`{base}/bare/default.project.json`,
-				`{base}/bare/lobby.project.json`,
 			})
 			write("broken/default.project.json", "{ not json")
 			t.expect(function()

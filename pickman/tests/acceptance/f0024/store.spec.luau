@@ -2,7 +2,6 @@
 -- f0024 AC4: the fake keeps one row per user per board, N is 10, and store names have no
 -- environment prefix. Page reads unpack the ordered value field, and use at most two page sizes.
 local Hiscores = require("@arcade/Logic/Hiscores")
-local Lobby = require("@logic/Lobby")
 local t = require("@tests/lib/t")
 
 local FRI = 1792108800
@@ -13,10 +12,8 @@ local function attempt(userId: string, score: number, level: number, name: strin
 end
 
 return t.spec("f0024 in-memory store", function(it)
-	it("N matches the lobby panel and is not raised", function()
-		t.expect(Lobby.MAX_ROWS).toBe(10)
+	it("N is 10 and store names have no environment prefix", function()
 		t.expect(Hiscores.N).toBe(10)
-		t.expect(Hiscores.N).toBe(Lobby.MAX_ROWS)
 		local names = Hiscores.names("")
 		t.expect(names.ordered).toBe("Hiscores")
 		t.expect(names.companion).toBe("HiscoreEntries")

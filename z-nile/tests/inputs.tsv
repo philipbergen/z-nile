@@ -173,7 +173,6 @@ tests/acceptance/c0120/gate-homes.spec.luau	pickman/check.sh
 tests/acceptance/c0120/gate-homes.spec.luau	pickman/scripts/check.sh
 tests/acceptance/c0120/graph-homes.spec.luau	pickman/.luaurc
 tests/acceptance/c0120/graph-homes.spec.luau	pickman/default.project.json
-tests/acceptance/c0120/graph-homes.spec.luau	pickman/lobby.project.json
 tests/acceptance/c0120/graph-homes.spec.luau	pickman/src/
 tests/acceptance/c0120/graph-homes.spec.luau	pickman/tests/
 tests/acceptance/c0120/graph-homes.spec.luau	z-nile/tests/
@@ -195,7 +194,6 @@ tests/acceptance/c0120/runner-home.spec.luau	pickman/tests/run.luau
 tests/acceptance/c0127/reuse.spec.luau	.gitignore
 tests/acceptance/c0172/cicd.spec.luau	pickman/.luaurc
 tests/acceptance/c0172/cicd.spec.luau	pickman/default.project.json
-tests/acceptance/c0172/cicd.spec.luau	pickman/lobby.project.json
 tests/acceptance/c0172/cicd.spec.luau	pickman/scripts/
 tests/acceptance/c0172/cicd.spec.luau	pickman/src/
 tests/acceptance/c0172/cicd.spec.luau	pickman/tests/runtime/

@@ -331,7 +331,6 @@ return t.spec("c0650 the layout helper and the fake engine", function(it)
 				"`layout.get()` reads `default.project.json` once",
 				"`layout.start`",
 				"is an error, never a fallback",
-				"the lobby place keeps its own names",
 			}
 		do
 			t.expect(`{needle}: {has(skill, needle)}`).toBe(`{needle}: true`)

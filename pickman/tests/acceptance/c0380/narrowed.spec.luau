@@ -22,56 +22,46 @@ local t = require("@tests/lib/t")
 -- `cuts` is how many board texts the file passes through `upToLevel` (its definition not counted).
 local PINS: { { path: string, sha: string, cuts: number } } = {
 	{
-		path = "tests/acceptance/d0124/lobby.spec.luau",
-		sha = "9c9edcda2bc0a636240582eff8267dc75e04250b66df3d79bbebe691fb49ecfc",
-		cuts = 4,
-	},
-	{
 		path = "tests/acceptance/d0124/adapters.spec.luau",
-		sha = "259060afd11e48603f000ac2d2d3475df42b009cbad6ba79fd29e14a8658633b",
-		cuts = 2,
+		sha = "86efac8145134242cb4b09658595967ecdb02b5820f778ae103ac7a9541d069f",
+		cuts = 0,
 	},
 	{
 		path = "tests/acceptance/f0026/adapters.spec.luau",
-		sha = "32c7be72b0a92bee54916abad9f79ca348a623c37451e796a87f002b91eb52e3",
-		cuts = 3,
+		sha = "03a40df42a06146e0b06019179a13b9b41d23073a9e38580ff9c4003c54c3f60",
+		cuts = 0,
 	},
 	{
 		path = "tests/acceptance/f0026/endtoend.spec.luau",
-		sha = "2170eb65b7504088829f63f37257bd0ec3c485f4e3e110526874f2b1f1db1332",
-		cuts = 1,
-	},
-	{
-		path = "tests/acceptance/f0026/lobby.spec.luau",
-		sha = "1a565dfca38e0d3125b1904a2a4ce5bd8183bac33f2249ca64689fdf47a5d3f8",
-		cuts = 1,
+		sha = "bbc3a20a339f1672d3a8b5be4af50c74332628fd7d6585827877e27ceb11fa3f",
+		cuts = 0,
 	},
 	{
 		path = "tests/acceptance/f0145/lives.spec.luau",
-		sha = "c74f76fcefed12664bd104489c90877e6ed02fefcdd2eb89ad9bbfb993d8f2b8",
-		cuts = 1,
+		sha = "0306e7d7e1d53c5d402a51865981ecbfee4de98f5f5073e3ecfa1fe5220855ee",
+		cuts = 0,
 	},
 	{
 		path = "tests/acceptance/f0145/top.spec.luau",
-		sha = "7ac496efae5c16cfbbdba2882afd23968ce8be82893b93747f4e02373bbe46f2",
-		cuts = 1,
+		sha = "f4a941cc74b6df67f83296699ca07a845120e3f6c9793725a2eb8e1ae428ee8d",
+		cuts = 0,
 	},
 	{
 		path = "tests/acceptance/f0145/views.spec.luau",
 		-- c0202: every Lobby.payLine call passes the arcade library's Prices
-		sha = "7783e4a23124e5524dfc66d5a44c3367dec3c440a4a79f0eb28954a7078dc99c",
+		sha = "7d27a0c9663b80e2395e19a2e071fd2b315ae101732e0b1b60f5f2739c2c705b",
 		cuts = 0,
 	},
 	{
 		path = "tests/acceptance/f0145/place.spec.luau",
 		-- c0202: architecture.md's Pay row and Lobby -> Pay are no longer pinned (paid play is the library's)
-		sha = "0cc8d04ca81b498fbe8a370ef7c54ede43c5d0eae51818285ba81dd4f7af6964",
+		sha = "8ccdd8aa50c414421a5183d82a21c0aa1d96234b37821c4a1ebbb950f387c41f",
 		cuts = 0,
 	},
 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
 	{
 		path = "tests/acceptance/c0128/golden.spec.luau",
-		sha = "d3dd1994ce38b855a5538b954952ff17fc08e74d19bef6f4678db6474669fb89",
+		sha = "96a6e82419924ffe89b0251564bf82e3b86f01b99eb6e16a6f2ca001fec9e2a7",
 		cuts = 0,
 	},
 }
@@ -79,7 +69,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 -- c0128's digest of f0026's adapters.spec before the narrowing, and after it (c0128's own normalisation; c0650: after
 -- c0650's narrowing on top of it)
 local OLD_D26 = "744eeb0f1d525ee47f52c01dd8cab3c4bcd511fd2edf28919f894712f64cbfc6"
-local NEW_D26 = "12143e7c4811f67891021645c05fb7bbeb606147da98432c6d2546cf3825dea7"
+local NEW_D26 = "b7cbaf70f523adf46e220ae1777a77a753c931de0d1b4fcf2d2232acbb00840a"
 
 -- the one cut every narrowed file defines, word for word
 local HELPER = [[
@@ -162,16 +152,22 @@ return t.spec("c0380 the board pins f0186 changes, narrowed and pinned whole", f
 			t.expect(count(src, "1 ROBUX A GAME")).toBe(0)
 			t.expect(count(src, '"lives spent"')).toBe(0)
 		end
-		local golden = exact(fs.readFile(PINS[10].path))
+		local goldenPath = ""
+		for _, pin in PINS do
+			if pin.path == "tests/acceptance/c0128/golden.spec.luau" then
+				goldenPath = pin.path
+				break
+			end
+		end
+		t.expect(goldenPath ~= "").toBe(true)
+		local golden = exact(fs.readFile(goldenPath))
 		t.expect(count(golden, OLD_D26)).toBe(0)
 		t.expect(count(golden, NEW_D26)).toBe(1)
 	end)
 
 	it("a line joined onto the comment above it changes the pinned text", function()
 		local src = exact(fs.readFile(PINS[1].path))
-		local comment = exact(
-			"-- the best line ends as the row of the same score and level ends (nothing, or f0186's revives)"
-		)
+		local comment = exact("-- the game server's store adapter")
 		local at = string.find(src, comment .. "\n", 1, true)
 		t.expect(at ~= nil).toBe(true)
 		local cut = (at :: number) + #comment

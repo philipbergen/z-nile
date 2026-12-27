@@ -18,10 +18,6 @@ local CANARY_GAMES = {
 	snake = { prefix = "Snake", progress = "Map" },
 }
 
-local function stripped(path: string): string
-	return string.gsub(fs.readFile(path), "%-%-[^\n]*", "")
-end
-
 local function makeRemote(name: string): any
 	local remote: any = {
 		Name = name,
@@ -267,74 +263,6 @@ return t.spec("c0198 Pickman adapters wired to arcade Boards", function(it)
 			t.expect(#made.Rank.toClient).toBe(2)
 			t.expect(made.Rank.toClient[1].args).toEqual({ 2, 3, nil } :: { any })
 			t.expect(made.Rank.toClient[2].args).toEqual({ 3, nil, 10 } :: { any })
-		end
-	)
-
-	it(
-		"lobby/server/Boards creates Board under Remotes, serves via arcade Boards using HiscoreGames.pickman.prefix, and holds no store code",
-		function()
-			local opened: { string } = {}
-			local servedRemote: any = nil
-			local remotes = makeRemotesFolder()
-			local made: { [string]: any } = {}
-			local modules: { [string]: any } = {
-				[ARCADE_GAMES] = CANARY_GAMES,
-				[ARCADE_BOARDS] = {
-					open = function(prefix: string): any
-						table.insert(opened, prefix)
-						return {
-							serve = function(remote: any)
-								servedRemote = remote
-							end,
-						}
-					end,
-				},
-			}
-			local env: { [string]: any } = {
-				game = {
-					GetService = function(_: any, name: string): any
-						assert(name == "ReplicatedStorage", `unexpected service: {name}`)
-						return {
-							WaitForChild = function(_: any, child: string): any
-								assert(child == "Remotes", `expected WaitForChild("Remotes"), got "{child}"`)
-								return remotes
-							end,
-						}
-					end,
-				},
-				Instance = {
-					new = function(className: string): any
-						assert(className == "RemoteEvent", `expected RemoteEvent, got {className}`)
-						local r = makeRemote("")
-						return setmetatable({}, {
-							__index = r,
-							__newindex = function(_: any, k: string, v: any)
-								r[k] = v
-								if k == "Parent" and v == remotes then
-									made[r.Name] = r
-								end
-							end,
-						})
-					end,
-				},
-				require = function(spec: string): any
-					return assert(modules[spec], `unexpected require: {spec}`)
-				end,
-			}
-			local Boards = luau.load(fs.readFile("src/lobby/server/Boards.luau"), {
-				environment = env,
-				debugName = "Boards",
-			})() :: any
-			Boards.start()
-			t.expect(opened).toEqual({ "Canary" })
-			t.expect(made.Board ~= nil).toBe(true)
-			t.expect(servedRemote ~= nil).toBe(true)
-			t.expect(servedRemote.Name).toBe("Board")
-
-			local src = stripped("src/lobby/server/Boards.luau")
-			for _, banned in { "DataStore", "SetAsync", "UpdateAsync", "HiscoreStore", "AdvanceToNextPage" } do
-				t.expect((string.find(src, banned, 1, true))).toBe(nil)
-			end
 		end
 	)
 end)

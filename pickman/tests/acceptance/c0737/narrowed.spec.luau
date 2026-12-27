@@ -15,11 +15,11 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/d0124/adapters.spec.luau",
-		sha = "259060afd11e48603f000ac2d2d3475df42b009cbad6ba79fd29e14a8658633b",
+		sha = "86efac8145134242cb4b09658595967ecdb02b5820f778ae103ac7a9541d069f",
 	},
 	{
 		path = "tests/acceptance/c0200/adapters.spec.luau",
-		sha = "0f2ae3433c9dfc291cf21bec34e21194a9d2270b6edc4177877b6b35fbc97498",
+		sha = "659e7a56972028d897b85f98556847296fa009c7cfa4bd195128de6b83de57ba",
 	},
 	{
 		path = "tests/acceptance/c0202/arrival.spec.luau",
@@ -59,7 +59,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/f0145/place.spec.luau",
-		sha = "0cc8d04ca81b498fbe8a370ef7c54ede43c5d0eae51818285ba81dd4f7af6964",
+		sha = "8ccdd8aa50c414421a5183d82a21c0aa1d96234b37821c4a1ebbb950f387c41f",
 	},
 	{
 		path = "tests/acceptance/f0146/flow.spec.luau",
@@ -75,23 +75,23 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/c0380/narrowed.spec.luau",
-		sha = "d64717538f52d6a2212c4b29cbc16dba86b3c0dfc32b0347b00e836d54ca33cb",
+		sha = "31060e2ae52768de20529941aa2bca08a1194e4f6dfed4ca49f3cefe7ae503a5",
 	},
 	{
 		path = "tests/acceptance/c0200/narrowed.spec.luau",
-		sha = "9e69179d5f8c0806c821ae93c5c079490d0b3fb000b7d7838eb8c36cb4f0007c",
+		sha = "ad9e7ca1ba8739111cf806a14dc435ace915c6c93f59d33dd2ee765976d429bf",
 	},
 	{
 		path = "tests/acceptance/c0649/narrowed.spec.luau",
-		sha = "a2b95c2ffd2436ee2295b829e3f23ada5167ae256d7f77b6a3b4f827128488f9",
+		sha = "c5e803d6f36ab1b5474a66bbf8ede8ecf70e4eeb134674a7134d21994c201abc",
 	},
 	{
 		path = "tests/acceptance/c0650/pinned.spec.luau",
-		sha = "d7153e60cf1ee2fca18953eb39e41f70b121cb128bce23885157cb7238fabae0",
+		sha = "ba77a56ae48d3f199170c262853a3f39c573719834dff624f5e7b896985a442f",
 	},
 	{
 		path = "tests/acceptance/c0198/narrowed.spec.luau",
-		sha = "141b7863a131587b6610b5597d11cdb41be76803a1ebc7eb80df04885c5b80e6",
+		sha = "a4d75b9211bff06190bfa0a99f76cfa03afaf0a32f72c36aa0477fdfb3dd6a7e",
 	},
 }
 
