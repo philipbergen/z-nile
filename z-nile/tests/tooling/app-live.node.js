@@ -116,6 +116,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     });
     const shell = g.renderShell(model, { sidepaneOpen: true, units: LIVE.un, approvals: LIVE.ap.resp, themes: LIVE.th.resp, nowMs: ${NOW_MS} });
     const river = g.renderRiver(model);
+    const riverCols = g.renderRiver(model, { layout: "columns" });
     const outbox = g.renderOutbox(model);
     const top = g.renderTopFilters(model);
     const sp = g.renderSidepane(model, { open: true, units: LIVE.un, approvals: LIVE.ap.resp, themes: LIVE.th.resp, nowMs: ${NOW_MS} });
@@ -137,7 +138,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
       noUnitsOppLen: noUnitsModel.outbox.opportunistic.length,
       noUnitsUnknown: noUnitsModel.outbox.unknownUnblocks,
       shellOk: shell.includes("gv-shell") && shell.includes("gv-river") && shell.includes("gv-outbox"),
-      riverOk: river.includes("gv-edges") && river.includes('id="gv-arrow"') && river.includes('data-node-id="R0020"'),
+      riverOk: river.includes('data-layout-mode="grand-plan"') && river.includes('data-grid-cols=') && river.includes('data-node-id="R0020"') && riverCols.includes("gv-edges") && riverCols.includes('id="gv-arrow"') && riverCols.includes('data-node-id="R0020"'),
       outboxOk: outbox.includes('data-outbox-group="blocking"') && outbox.includes('data-outbox-group="opportunistic"'),
       topOk: top.includes('id="gv-timeline"') && top.includes('data-gv-preset="6mo"'),
       spOk: sp.includes("gv-sidepane") && sp.includes('data-selected="f0020"'),
@@ -163,7 +164,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   // 3. Mounted page checks (ensures installed "god" live surface works)
   const nodes = h.all(".gv-river [data-node-id]");
   check("mounted God View renders river nodes", nodes.length >= 6, String(nodes.length));
-  check("mounted God View renders SVG edges", h.all("svg.gv-edges path[data-from][data-to]").length >= 4);
+  check("mounted God View defaults to grand-plan layout", h.elOf("[data-layout-mode]").getAttribute("data-layout-mode") === "grand-plan");
   check("mounted God View renders Outbox", h.all(".gv-outbox [data-outbox-id]").length === 2);
   check("mounted God View loads with zero errors", h.registry.errors.length === 0, h.registry.errors.join("; "));
   check("mounted God View hides #mocktag", h.elOf("#mocktag").hidden === true);
@@ -185,7 +186,12 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   await hAbs.flush();
   check("F5: absent Outbox displays approvals.why", hAbs.elOf('[data-region="outbox-note"]').innerHTML.includes("Missing approvals queue test"));
 
-  // 6. F6: River nodes lie within fixed-width (288px) tributary column tracks, same-tier/depth items stack vertically inside a depth box, SVG size matches viewBox
+  // 6. F6: Switch to columns mode to verify fixed-width (288px) tributary column tracks, vertical stacking, SVG viewBox, and cross-toggle sync
+  h.run("window.ELK = class { layout(g) { return Promise.resolve(g); } };");
+  check("F2: grand-plan toolbar omits cross-toggle", h.all('[data-gv-act="cross-toggle"]').length === 0);
+  h.click('[data-gv-act="layout-columns"]');
+  await h.flush();
+  check("F2: switching grand-plan -> columns mounts cross-toggle", h.all('[data-gv-act="cross-toggle"]').length === 1);
   const f6Cols = h.all("[data-col-trib]");
   let colBoundsOk = f6Cols.length >= 2;
   let fixedWidthOk = f6Cols.length >= 2;
@@ -215,6 +221,10 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   check("F7: downstream edge highlighted with gv-edge-down", !!downEdge && downEdge.getAttribute("data-highlight") === "down" && downEdge.getAttribute("class").includes("gv-edge-down"));
   const r20Html = h.elOf('.gv-river [data-node-id="R0020"] .gv-members').innerHTML;
   check("F7: raft R0020 members sorted topologically (c0025 before c0026)", r20Html.indexOf("c0025") >= 0 && r20Html.indexOf("c0025") < r20Html.indexOf("c0026"), r20Html);
+  h.click('[data-gv-act="layout-grand-plan"]');
+  await h.flush();
+  check("F2: switching columns -> grand-plan removes cross-toggle", h.all('[data-gv-act="cross-toggle"]').length === 0);
+  h.run("delete window.ELK;");
 
   // 8. F8: date input data-k, focus-running toggle, and Escape closing topmost pane
   check("F8: date inputs carry data-k", h.elOf("#gv-tl-from").getAttribute("data-k") === "gvt-from" && h.elOf("#gv-tl-to").getAttribute("data-k") === "gvt-to");
