@@ -459,8 +459,8 @@ test("AC4: merged multi-tributary river DAG places Done at top, flows downward v
       const nid = n.getAttribute("data-node-id");
       assert.ok(seen.has(nid), "grand-plan node " + nid + " sits inside one [data-col-trib] column");
     }
-    const svg = h.elOf("svg.gv-edges");
-    if (svg) {
+    if (h.all("svg.gv-edges").length > 0) {
+      const svg = h.elOf("svg.gv-edges");
       assert.ok(svg.innerHTML.includes('id="gv-arrow"'), "SVG defines directed arrowhead marker #gv-arrow");
       const paths = svg.querySelectorAll("path[data-from][data-to]");
       for (const p of paths) {
@@ -496,7 +496,7 @@ test("AC4: merged multi-tributary river DAG places Done at top, flows downward v
     "/api/units": { state: "ok", facts: { version: 1, at: NOW_MS / 1000, commit: "abc", sig: "cyc-1", withdrawn_cut: 0, dropped: 0, units: cycUnits } },
   });
   assert.equal(hc.registry.errors.length, 0, "cycle in depends_on terminates with zero errors");
-  if (!isGrandPlan || hc.elOf("svg.gv-edges")) {
+  if (!isGrandPlan || hc.all("svg.gv-edges").length > 0) {
     const cycPaths = hc.all('svg.gv-edges path[data-cycle-back="true"]');
     assert.ok(cycPaths.length >= 1, "cycle back-edge is explicitly marked data-cycle-back=true");
   }
