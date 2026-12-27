@@ -26,12 +26,6 @@ var (
 	claimStampRe     = regexp.MustCompile(`^(preparing-[A-Za-z0-9-]+)$`)
 	designRevNumRe   = regexp.MustCompile(`^design-review-(\d+)\.md$`)
 	listsModelsCLIs  = map[string]bool{"agent": true, "agy": true, "grok": true}
-	writerPhase      = map[string]string{
-		"design-review": "prep",
-		"raft-review":   "prep",
-		"code-review":   "build",
-		"final-review":  "build",
-	}
 )
 
 // SubagentWord returns the Claude Agent tool model family word for model on cliName, or "-".
@@ -206,33 +200,13 @@ func raftOf(dir string, item *store.Item) string {
 }
 
 func authorsOf(dir string, tracker *store.Tracker, item *store.Item, activity string) ([]string, string) {
-	phase, ok := writerPhase[activity]
+	phase, ok := spendutil.WriterPhase[activity]
 	if item == nil || !ok {
 		return nil, ""
 	}
-	owners := []store.Item{*item}
-	if item.Kind == store.KindRaft && phase == "build" {
-		mItems, err := tracker.Members(item.ID)
-		if err != nil {
-			return nil, fmt.Sprintf("model: the writer's model could not be read (the spend rows of %s could not be read (%s)): same-model is not reported", item.ID, err.Error())
-		}
-		owners = mItems
-	}
-	found := make([]string, 0)
-	for _, owner := range owners {
-		lifeCut := spendutil.ItemLifeCut(filepath.Join(dir, filepath.FromSlash(owner.Doc)))
-		rows, err := spendutil.RowsForItem(context.Background(), dir, nil, owner.ID, filepath.Join(dir, filepath.FromSlash(owner.Dir)), lifeCut, false)
-		if err != nil {
-			return nil, fmt.Sprintf("model: the writer's model could not be read (the spend rows of %s could not be read (%s)): same-model is not reported", item.ID, err.Error())
-		}
-		for _, row := range rows {
-			if row.Phase == phase && row.Model != "" && !slices.Contains(found, row.Model) {
-				found = append(found, row.Model)
-			}
-		}
-	}
+	found, why := spendutil.SpendWriters(tracker, *item, phase, dir)
 	if len(found) == 0 {
-		return nil, fmt.Sprintf("model: the writer's model could not be read (%s has no %s spend row with a model): same-model is not reported", item.ID, phase)
+		return nil, fmt.Sprintf("model: the writer's model could not be read (%s): same-model is not reported", why)
 	}
 	return found, ""
 }

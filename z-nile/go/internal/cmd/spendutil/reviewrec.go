@@ -21,7 +21,7 @@ var WriterPhase = map[string]string{
 // SpendWriters returns the unique models recorded in item's spend rows for phase under cwd, or a refusal reason when none exist.
 func SpendWriters(tr *store.Tracker, item store.Item, phase, cwd string) ([]string, string) {
 	owners := []store.Item{item}
-	if item.Kind == store.KindRaft && phase == "build" {
+	if item.Kind == store.KindRaft && (phase == "build" || phase == "prep") {
 		m, err := tr.Members(item.ID)
 		if err != nil {
 			return []string{}, fmt.Sprintf("the spend rows of %s could not be read (%s)", item.ID, err.Error())

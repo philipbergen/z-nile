@@ -6,11 +6,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/projects"
+	"znile/internal/store"
 )
 
 func gitInitWithOriginMain(t *testing.T, dir string, files map[string]string) {
@@ -309,5 +312,44 @@ all = "heavy"
 	line, err := dispatchLine("code", "c0557", "R0301", "agent")
 	if err != nil || line != "zn dispatch z-code R0301 --cli agent" {
 		t.Fatalf("dispatchLine = (%q, %v)", line, err)
+	}
+}
+
+func TestAuthorsOfRaftPrepAndErrors(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	gitInitWithOriginMain(t, dir, map[string]string{
+		"z-nile/projects.toml":                   "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
+		".trackers/z-nile/rafts/R0010/R0010.md":  "---\nid: R0010\ntype: chore\ntitle: Sample\nslug: sample\nissues: [c0010]\nstatus: prepared-a-b-c\n---\n# R0010\n",
+		".trackers/z-nile/issues/c0010/c0010.md": "---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nraft: R0010\ndepends_on: []\nstatus: prepared-a-b-c\n---\n# c0010\n",
+		".trackers/z-nile/issues/c0010/spend.d/host-00000001.tsv": "when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n" +
+			"2026-12-21 10:00\tprep\t12\t2\tprep\t500\tclaude-opus-4-6\t\t\t\t\twall,cpu,ai\n",
+		".trackers/z-nile/rafts/R0020/R0020.md": "---\nid: R0020\ntype: chore\ntitle: Empty\nslug: empty\nissues: []\nstatus: prepared-a-b-c\n---\n# R0020\n",
+	})
+	reg, err := projects.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := store.NewTracker(dir, reg)
+	r10, err := tr.Get("R0010")
+	if err != nil {
+		t.Fatal(err)
+	}
+	authors, note := authorsOf(dir, tr, r10, "raft-review")
+	if note != "" || !slices.Equal(authors, []string{"claude-opus-4-6"}) {
+		t.Fatalf("authorsOf(R0010, raft-review) = (%v, %q), want ([claude-opus-4-6], \"\")", authors, note)
+	}
+	r20, err := tr.Get("R0020")
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing, missingNote := authorsOf(dir, tr, r20, "raft-review")
+	wantNote := "model: the writer's model could not be read (R0020 has no prep spend row with a model): same-model is not reported"
+	if len(missing) != 0 || missingNote != wantNote {
+		t.Fatalf("authorsOf(R0020, raft-review) = (%v, %q), want (nil, %q)", missing, missingNote, wantNote)
+	}
+	unknown, unknownNote := authorsOf(dir, tr, r10, "unknown-activity")
+	if len(unknown) != 0 || unknownNote != "" {
+		t.Fatalf("authorsOf(R0010, unknown-activity) = (%v, %q), want (nil, \"\")", unknown, unknownNote)
 	}
 }

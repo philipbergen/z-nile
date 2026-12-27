@@ -559,3 +559,77 @@ func TestBacklogReworkAtIgnoresNonSpecPromotedFiles(t *testing.T) {
 		t.Fatalf("expected no-op design rework with promoted watch.txt/*_test.go to stay Open, got %+v", st)
 	}
 }
+
+func TestReviewNoteForDelegatesToSpendutil(t *testing.T) {
+	t.Parallel()
+	repo := t.TempDir()
+	env := append(os.Environ(),
+		"GIT_AUTHOR_NAME="+gittest.Name,
+		"GIT_AUTHOR_EMAIL="+gittest.Email,
+		"GIT_COMMITTER_NAME="+gittest.Name,
+		"GIT_COMMITTER_EMAIL="+gittest.Email,
+	)
+	write := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	write(".trackers/z-nile/rafts/R0010/R0010.md", "---\nid: R0010\ntype: chore\ntitle: Sample\nslug: sample\nissues: [c0010]\nstatus: prepared-a-b-c\n---\n# R0010\n")
+	write(".trackers/z-nile/issues/c0010/c0010.md", "---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nraft: R0010\ndepends_on: []\nstatus: prepared-a-b-c\n---\n# c0010\n")
+	write(".trackers/z-nile/issues/c0010/spend.d/host-00000001.tsv",
+		"when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n"+
+			"2026-12-21 10:00\tprep\t12\t2\tprep\t500\tclaude-opus-4-6\t\t\t\t\twall,cpu,ai\n")
+	write(".trackers/z-nile/rafts/R0030/R0030.md", "---\nid: R0030\ntype: chore\ntitle: Broken\nslug: broken\nissues: [c9999]\nstatus: prepared-a-b-c\n---\n# R0030\n")
+	gittest.Run(t, repo, env, "init", "-q", "-b", "main")
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-qm", "seed")
+
+	reg, err := projects.Load(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := store.NewTracker(repo, reg)
+	r10, err := tr.Get("R0010")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "(same-model: reviewed on claude-opus-4-6's model, which wrote the text)"
+	if got := ReviewNoteFor(repo, tr, *r10, "prep", "claude-opus-4-6"); got != want {
+		t.Fatalf("ReviewNoteFor(R0010, prep, match) = %q, want %q", got, want)
+	}
+	if got := ReviewNoteFor(repo, tr, *r10, "prep", "claude-sonnet-4-6"); got != "" {
+		t.Fatalf("ReviewNoteFor(R0010, prep, nomatch) = %q, want empty", got)
+	}
+	badRepo := t.TempDir()
+	badWrite := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(badRepo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	badWrite("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	badWrite(".trackers/z-nile/rafts/R0030/R0030.md", "---\nid: R0030\ntype: chore\ntitle: Broken\nslug: broken\nissues: [c0030]\nstatus: prepared-a-b-c\n---\n# R0030\n")
+	badWrite(".trackers/z-nile/issues/c0030/c0030.md", "---\nid: c0030\nbroken frontmatter without closing fence\n")
+	badReg, err := projects.Load(badRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badTr := store.NewTracker(badRepo, badReg)
+	r30, err := badTr.Get("R0030")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ReviewNoteFor(badRepo, badTr, *r30, "prep", "claude-opus-4-6"); got != "" {
+		t.Fatalf("ReviewNoteFor(R0030, prep, error) = %q, want empty", got)
+	}
+}
