@@ -62,3 +62,10 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-26 19:01	4 runs	0	0	other			63.840	7.086			tokens,ai
 2026-12-26 19:01	R0490: harvest c0316 redesign 2 and review-002; refresh trace commit	0	0	code-review							tokens,wall,cpu,ai
 2026-12-26 19:02	c0316: refute-002	0	0	code-review							tokens,wall,cpu,ai
+2026-12-26 19:19	affected	0	0	test			831.986	13.450		831.986	tokens,ai
+2026-12-27 00:21	7 specs	0	0	test			107.865	6.009		107.865	tokens,ai
+2026-12-27 00:23	7 specs	0	0	test			134.288	7.893		134.288	tokens,ai
+2026-12-27 00:29	affected	0	0	test			318.099	42.684		318.099	tokens,ai
+2026-12-27 00:30	review-003	0	0	code-review	269905	gemini-4-neon-high	1267.339	190.123	1267.339		
+2026-12-26 19:02	5 runs	0	0	other			6.257	3.847			tokens,ai
+2026-12-27 00:34	c0316: review-003	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
