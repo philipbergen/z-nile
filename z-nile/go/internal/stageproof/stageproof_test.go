@@ -326,3 +326,41 @@ func TestMatchesMonotonicGateStrength(t *testing.T) {
 		}
 	}
 }
+
+func TestEvaluateStatus(t *testing.T) {
+	t.Parallel()
+	mainSHA := strings.Repeat("a", 40)
+	treeSHA := strings.Repeat("b", 64)
+	valid := stageproof.Render(stageproof.Proof{
+		Raft: "R0010",
+		Main: mainSHA,
+		Tree: treeSHA,
+		Gate: stageproof.GateAffected,
+		When: "2026-12-06T17:15:00Z",
+	})
+
+	if st := stageproof.EvaluateStatus("", false, "R0010", treeSHA, mainSHA, stageproof.GateAffected, true, ""); st.State != "unstaged" || st.Ready || !strings.Contains(st.Why, "R0010") {
+		t.Fatalf("unstaged = %+v", st)
+	}
+	if st := stageproof.EvaluateStatus("bad", true, "R0010", treeSHA, mainSHA, stageproof.GateAffected, true, ""); st.State != "invalid" || st.Ready || st.Why == "" {
+		t.Fatalf("invalid = %+v", st)
+	}
+	if st := stageproof.EvaluateStatus(valid, true, "R0011", treeSHA, mainSHA, stageproof.GateAffected, true, ""); st.State != "stale" || st.Ready || !strings.Contains(st.Why, "raft id") {
+		t.Fatalf("raft mismatch = %+v", st)
+	}
+	if st := stageproof.EvaluateStatus(valid, true, "R0010", treeSHA, strings.Repeat("c", 40), stageproof.GateAffected, true, ""); st.State != "stale" || st.Ready || !strings.Contains(st.Why, "origin/main") {
+		t.Fatalf("main mismatch = %+v", st)
+	}
+	if st := stageproof.EvaluateStatus(valid, true, "R0010", strings.Repeat("d", 64), mainSHA, stageproof.GateAffected, true, ""); st.State != "stale" || st.Ready || !strings.Contains(st.Why, "tree") {
+		t.Fatalf("tree mismatch = %+v", st)
+	}
+	if st := stageproof.EvaluateStatus(valid, true, "R0010", treeSHA, mainSHA, stageproof.GateFull, true, ""); st.State != "stale" || st.Ready || !strings.Contains(st.Why, "gate mode") {
+		t.Fatalf("gate mismatch = %+v", st)
+	}
+	if st := stageproof.EvaluateStatus(valid, true, "R0010", treeSHA, mainSHA, stageproof.GateAffected, false, "review not resolved"); st.State != "staged" || st.Ready || st.Why != "review not resolved" {
+		t.Fatalf("staged not ready = %+v", st)
+	}
+	if st := stageproof.EvaluateStatus(valid, true, "R0010", treeSHA, mainSHA, stageproof.GateAffected, true, ""); st.State != "staged" || !st.Ready || st.Gate != "affected" || st.Main != mainSHA || st.Tree != treeSHA {
+		t.Fatalf("staged ready = %+v", st)
+	}
+}

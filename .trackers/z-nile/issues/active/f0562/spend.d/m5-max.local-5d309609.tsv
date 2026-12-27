@@ -1,0 +1,22 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 21:12	7 runs	0	0	other			35.999	5.481			tokens,ai
+2026-12-27 22:04	f0562: implement explainer extraction, staged auto-land, and God View live slots	1434	136	build							tokens,wall,cpu,ai
+2026-12-27 22:21	5 runs	0	0	other			798.430	539.594			tokens,ai
+2026-12-27 22:24	static	0	0	test			111.462	17.561		111.462	tokens,ai
+2026-12-27 22:25	1 spec	0	0	test			7.375	4.853		7.375	tokens,ai
+2026-12-27 22:25	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 22:28	2 runs	0	0	other			36.009	156.449			tokens,ai
+2026-12-27 22:31	R0559: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 22:34	7 runs	0	0	other			34.606	17.955			tokens,ai
+2026-12-27 22:34	f0562: fix final-review-001 findings (F1-F4)	415	15	code-review							tokens,wall,cpu,ai
+2026-12-27 22:34	f0562: restore G16, add G17, and update explainer.html contract hash	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 22:36	f0562: reuse trackerfmt.VerdictOf/VerdictPasses in trackerindex	10	13	code-review							tokens,wall,cpu,ai
+2026-12-27 22:38	static	0	0	test			23.531	18.197		23.531	tokens,ai
+2026-12-27 22:38	f0562: update watch.txt	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 22:39	static	0	0	test			6.855	15.319		6.855	tokens,ai
+2026-12-27 22:46	static	0	0	test			312.617	1161.160		312.617	tokens,ai
+2026-12-27 23:04	static	0	0	test			767.493	16.568		767.493	tokens,ai
+2026-12-27 23:18	static	0	0	test			826.320	18.923		826.320	tokens,ai
+2026-12-27 23:27	static	0	0	test			499.558	18.821		499.558	tokens,ai
+2026-12-27 23:28	1 spec	0	0	test			28.701	6.497		28.701	tokens,ai
+2026-12-27 23:28	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=18781317 in=17741735 out=1039582	0	0	build	18781317	gemini-helium-medium					wall,cpu,ai

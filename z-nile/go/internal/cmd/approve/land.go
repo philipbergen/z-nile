@@ -333,6 +333,31 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 	return f
 }
 
+func nonApprovalReadyOf(f stageproof.LandFact) (bool, string) {
+	switch {
+	case !f.Active:
+		return false, "not an active raft"
+	case f.HasOpenRework:
+		return false, "member has open rework"
+	case f.StackHeld:
+		return false, "raft is held in inbox pending stack resolution"
+	case !f.CleanTree:
+		return false, "worktree is not clean"
+	case !f.OnTopLayer:
+		return false, "worktree is not on the top layer"
+	case !f.ReviewOK:
+		return false, "final review is not resolved"
+	case !f.TraceOK:
+		return false, "trace --check does not pass"
+	case !f.LayersFinished:
+		return false, "not all layers are finished and stacked"
+	case f.OnUnlanded:
+		return false, "raft is built on an unlanded raft"
+	default:
+		return true, ""
+	}
+}
+
 // MaybeAutoLand invokes runDone in-process rooted at wtDir when all auto-land preconditions for raftID hold.
 func MaybeAutoLand(ctx context.Context, env guardutil.Env, wtDir, raftID string, runDone func(context.Context, guardutil.Env, []string) int) (bool, int) {
 	e := env.Normalized()

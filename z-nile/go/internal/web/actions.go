@@ -40,6 +40,8 @@ type ApproveResp struct {
 	ID      string `json:"id"`
 	Hash    string `json:"hash"`
 	Applied bool   `json:"applied"`
+	Landed  bool   `json:"landed"`
+	Raft    string `json:"raft,omitempty"`
 }
 
 // AnswerItem is one answered section inside POST /api/answer.

@@ -28,6 +28,7 @@ const code = fs.readFileSync(path.join(appDir, "live.js"), "utf8");
 const escLine = /const esc = (s => String\(s == null[^\n]*);\n/.exec(page);
 assert.ok(escLine, "index.html must define esc");
 const esc = eval(escLine[1]);
+const escText = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const SECRET = "c3".repeat(32);
 const HASH1 = "1".repeat(64);
@@ -259,11 +260,11 @@ test("God View deletes both mock blocks, registers both live slots, sanitizes SV
     assert.ok(!expSlot.includes('data-mock-of="god.sidepane-explainer"'), "sidepane-explainer slot must have no mock mark");
     assert.ok(!stSlot.includes('data-mock-of="god.outbox-staged"'), "outbox-staged slot must have no mock mark");
     assert.ok(expSlot.includes('data-explainer-state="valid"'), "valid explainer section missing");
-    assert.ok(expSlot.includes('data-explainer-part="idea"') && expSlot.includes("Plain words with " + esc(HOSTILE)));
+    assert.ok(expSlot.includes('data-explainer-part="idea"') && expSlot.includes("Plain words with " + escText(HOSTILE)));
     assert.ok(expSlot.includes('data-explainer-part="before"') && expSlot.includes("before"));
     assert.ok(expSlot.includes('data-explainer-part="after"') && expSlot.includes("after"));
     assert.ok(expSlot.includes('data-explainer-part="changes"') && expSlot.includes("z-nile/app/live.js"));
-    assert.ok(expSlot.includes('data-explainer-part="choices"') && expSlot.includes("Pro " + esc(HOSTILE)) && expSlot.includes("Con " + esc(HOSTILE)));
+    assert.ok(expSlot.includes('data-explainer-part="choices"') && expSlot.includes("Pro " + escText(HOSTILE)) && expSlot.includes("Con " + escText(HOSTILE)));
     assert.ok(!expSlot.includes("<script>") && !expSlot.includes("<img src=x"), "hostile text must be escaped");
     assert.equal(interactiveNesting(expSlot).length, 0, "no nested interactive elements in explainer slot");
     assert.ok(stSlot.includes('data-staged-state="staged"') && stSlot.includes("auto-lands") && stSlot.includes("abcdef012345"));

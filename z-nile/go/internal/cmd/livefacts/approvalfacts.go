@@ -1,13 +1,17 @@
 package livefacts
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 
 	"znile/internal/cmd/query"
+	"znile/internal/explainer"
 	"znile/internal/questions"
+	"znile/internal/stageproof"
 )
 
 const (
@@ -62,6 +66,8 @@ type ApprovalEntry struct {
 	Minutes   *float64
 	PR        string
 	Branch    string
+	Explainer *explainer.View
+	Staged    *stageproof.StagedStatus
 }
 
 // IdeaFact is a ticket's Problem and Solution.
@@ -84,29 +90,31 @@ type LinksFact struct {
 
 // TicketFact is one waiting ticket with everything its approval covers.
 type TicketFact struct {
-	ID       string          `json:"id"`
-	Title    string          `json:"title"`
-	Hash     string          `json:"hash"`
-	Why      string          `json:"why"`
-	Place    string          `json:"place"`
-	Idea     IdeaFact        `json:"idea"`
-	Design   []DesignPart    `json:"design"`
-	Extra    []DesignPart    `json:"extra"` // Acceptance criteria and Test plan, when the document has them
-	Comments int             `json:"comments"`
-	Fenced   []FencedHeading `json:"fenced"`
-	Guesses  []GuessFact     `json:"guesses"`
-	Reviews  []ReviewFact    `json:"reviews"`
-	Cost     *CostFact       `json:"cost,omitempty"`
-	Links    LinksFact       `json:"links"`
+	ID        string          `json:"id"`
+	Title     string          `json:"title"`
+	Hash      string          `json:"hash"`
+	Why       string          `json:"why"`
+	Place     string          `json:"place"`
+	Idea      IdeaFact        `json:"idea"`
+	Design    []DesignPart    `json:"design"`
+	Extra     []DesignPart    `json:"extra"` // Acceptance criteria and Test plan, when the document has them
+	Comments  int             `json:"comments"`
+	Fenced    []FencedHeading `json:"fenced"`
+	Guesses   []GuessFact     `json:"guesses"`
+	Reviews   []ReviewFact    `json:"reviews"`
+	Cost      *CostFact       `json:"cost,omitempty"`
+	Links     LinksFact       `json:"links"`
+	Explainer *explainer.View `json:"explainer,omitempty"`
 }
 
 // RaftFact is one waiting unit: a raft with its waiting tickets, or a ticket of its own (Single).
 type RaftFact struct {
-	ID      string       `json:"id"`
-	Title   string       `json:"title"`
-	Single  bool         `json:"single"`
-	Themes  []string     `json:"themes"` // every theme the raft belongs to
-	Tickets []TicketFact `json:"tickets"`
+	ID      string                   `json:"id"`
+	Title   string                   `json:"title"`
+	Single  bool                     `json:"single"`
+	Themes  []string                 `json:"themes"` // every theme the raft belongs to
+	Staged  *stageproof.StagedStatus `json:"staged,omitempty"`
+	Tickets []TicketFact             `json:"tickets"`
 }
 
 // ApprovalTheme is one theme with the units that wait in it.
@@ -188,6 +196,7 @@ func ticketOf(e ApprovalEntry) TicketFact {
 	if e.Tokens != nil || e.Minutes != nil {
 		t.Cost = &CostFact{Tokens: e.Tokens, Minutes: e.Minutes}
 	}
+	t.Explainer = e.Explainer
 	return t
 }
 
@@ -245,6 +254,9 @@ func BuildApprovals(in ApprovalInput) ApprovalFacts {
 			}
 		}
 		raft.Tickets = append(raft.Tickets, ticketOf(e))
+		if raft.Staged == nil && e.Staged != nil {
+			raft.Staged = e.Staged
+		}
 	}
 	for _, p := range projects {
 		order = append(order, themeKey{p, query.TributaryUnsorted})
@@ -292,8 +304,9 @@ type rawTheme struct {
 }
 
 type rawRaft struct {
-	ID      string          `json:"id"`
-	Tickets json.RawMessage `json:"tickets"`
+	ID      string                   `json:"id"`
+	Staged  *stageproof.StagedStatus `json:"staged"`
+	Tickets json.RawMessage          `json:"tickets"`
 }
 
 func rawFacts(raw []byte) (version float64, at float64, scope string, themes []rawTheme, err error) {
@@ -350,11 +363,25 @@ func WaitingFromJSON(raw []byte) (Waiting, error) {
 	return out, nil
 }
 
-// ApprovalPair identifies one waiting ticket entry (id, contract hash, project) in approvals.json for skip-write comparison.
+func digestJSON(v any) string {
+	if v == nil {
+		return ""
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:8])
+}
+
+// ApprovalPair identifies one waiting ticket entry (id, contract hash, project, explainer and staged digests) in approvals.json for skip-write comparison.
 type ApprovalPair struct {
-	ID      string
-	Hash    string
-	Project string
+	ID              string
+	Hash            string
+	Project         string
+	ExplainerDigest string
+	StagedDigest    string
 }
 
 func pairsOf(themes []rawTheme) ([]ApprovalPair, bool) {
@@ -369,9 +396,11 @@ func pairsOf(themes []rawTheme) ([]ApprovalPair, bool) {
 			project = *th.Project
 		}
 		for _, r := range rafts {
+			stagedDig := digestJSON(r.Staged)
 			tickets, err := UnmarshalArrayOrEmptyObject[struct {
-				ID   *string `json:"id"`
-				Hash *string `json:"hash"`
+				ID        *string         `json:"id"`
+				Hash      *string         `json:"hash"`
+				Explainer *explainer.View `json:"explainer"`
 			}](r.Tickets)
 			if err != nil || len(r.Tickets) == 0 {
 				return nil, false
@@ -380,7 +409,13 @@ func pairsOf(themes []rawTheme) ([]ApprovalPair, bool) {
 				if t.ID == nil || t.Hash == nil || th.Project == nil {
 					return nil, false
 				}
-				pairs = append(pairs, ApprovalPair{ID: *t.ID, Hash: *t.Hash, Project: project})
+				pairs = append(pairs, ApprovalPair{
+					ID:              *t.ID,
+					Hash:            *t.Hash,
+					Project:         project,
+					ExplainerDigest: digestJSON(t.Explainer),
+					StagedDigest:    stagedDig,
+				})
 			}
 		}
 	}
@@ -450,13 +485,20 @@ func QuestionKeys(f ApprovalFacts) []QuestionKey {
 	return out
 }
 
-// ApprovalPairs returns the (ticket, contract hash, project) tuples of f in their order.
+// ApprovalPairs returns the (ticket, contract hash, project, explainer/staged digests) tuples of f in their order.
 func ApprovalPairs(f ApprovalFacts) []ApprovalPair {
 	pairs := []ApprovalPair{}
 	for _, th := range f.Themes {
 		for _, r := range th.Rafts {
+			sd := digestJSON(r.Staged)
 			for _, t := range r.Tickets {
-				pairs = append(pairs, ApprovalPair{ID: t.ID, Hash: t.Hash, Project: th.Project})
+				pairs = append(pairs, ApprovalPair{
+					ID:              t.ID,
+					Hash:            t.Hash,
+					Project:         th.Project,
+					ExplainerDigest: digestJSON(t.Explainer),
+					StagedDigest:    sd,
+				})
 			}
 		}
 	}

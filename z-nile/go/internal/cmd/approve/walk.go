@@ -82,6 +82,10 @@ type command struct {
 	env           guardutil.Env
 	opts          Options
 	ownerWantHash string
+	ownerMode     bool
+	ownerLanded   bool
+	ownerRaft     string
+	ownerDoneCode int
 	wantHashes    map[string]string
 }
 

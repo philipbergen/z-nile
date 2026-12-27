@@ -20,6 +20,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/explainer"
 	"znile/internal/frontmatter"
 	"znile/internal/optstack"
 	"znile/internal/projects"
@@ -1041,6 +1042,28 @@ func (g *gatherer) add(t ticket, s *standing) (string, error) {
 	fact := livefacts.ApprovalEntry{
 		Project: projectName(g.tracker.Registry, t.item.Root), Hash: hash, ID: id, Title: entry.Title, Unit: t.unit, UnitTitle: entry.Title,
 		State: s.verdict.State, Why: s.verdict.Why, Place: s.place, Sections: livefacts.Sections(doc, g.templates),
+	}
+	if s.verdict.State == "waits" {
+		page := explainer.PagePath(t.item.Dir)
+		htmlText, hasPage, _ := g.read(s, page)
+		if !hasPage {
+			v := explainer.View{Valid: false, Problems: []string{explainer.MissingProblem(page, hash)}}
+			fact.Explainer = &v
+		} else {
+			v := explainer.Extract(page, htmlText, hash, query.TouchedModules(doc))
+			fact.Explainer = &v
+		}
+		if t.item.State == store.StateActive && t.unit != t.item.ID {
+			nonReady, why := false, "raft has no local worktree"
+			wtDir := ""
+			if s.where != "" {
+				wtDir = s.where
+				lf := CollectLandFact(g.ctx, g.env, wtDir, t.unit, false)
+				nonReady, why = nonApprovalReadyOf(lf)
+			}
+			st := deliveryutil.ReadStagedStatus(g.ctx, g.env, wtDir, t.unit, nonReady, why)
+			fact.Staged = &st
+		}
 	}
 	var openQuery []string
 	for _, w := range guesses {

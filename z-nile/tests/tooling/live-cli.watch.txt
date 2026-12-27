@@ -208,6 +208,7 @@ z-nile/go/internal/cmd/deliveryutil/publishguards.go
 z-nile/go/internal/cmd/deliveryutil/readycheck.go
 z-nile/go/internal/cmd/deliveryutil/recording.go
 z-nile/go/internal/cmd/deliveryutil/session_model.go
+z-nile/go/internal/cmd/deliveryutil/staged.go
 z-nile/go/internal/cmd/deliveryutil/stages.go
 z-nile/go/internal/cmd/deliveryutil/stages_test.go
 z-nile/go/internal/cmd/deliveryutil/treehash.go
@@ -634,6 +635,8 @@ z-nile/go/internal/eval/runner_test.go
 z-nile/go/internal/eval/types.go
 z-nile/go/internal/explainer/explainer.go
 z-nile/go/internal/explainer/explainer_test.go
+z-nile/go/internal/explainer/extract.go
+z-nile/go/internal/explainer/extract_test.go
 z-nile/go/internal/frontmatter/frontmatter.go
 z-nile/go/internal/frontmatter/frontmatter_test.go
 z-nile/go/internal/fsx/fsx.go
@@ -937,6 +940,7 @@ z-nile/go/internal/slowtier/slowtier_test.go
 z-nile/go/internal/stageproof/approveland.go
 z-nile/go/internal/stageproof/stageproof.go
 z-nile/go/internal/stageproof/stageproof_test.go
+z-nile/go/internal/stageproof/status.go
 z-nile/go/internal/statebus/budget.go
 z-nile/go/internal/statebus/bus.go
 z-nile/go/internal/statebus/codec.go
