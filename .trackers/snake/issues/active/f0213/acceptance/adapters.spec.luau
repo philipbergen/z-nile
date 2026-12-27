@@ -1448,7 +1448,7 @@ return t.spec("f0213 adapters and hosting", function(it)
 					goal = 12,
 					phase = "play",
 					timer = 0,
-					walls = { { x = 5, y = 5, dir = "H", length = 3 } },
+					walls = { { x = 5, y = 5, dir = "H" :: "H", length = 3 } },
 					apples = { { x = 10, y = 10 } },
 					golden = { x = 8, y = 8, timer = 4 },
 					crumbs = { { x = 6, y = 6 } },

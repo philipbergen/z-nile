@@ -18,16 +18,27 @@
           "PortalStatus": { "$className": "RemoteEvent" }
         }
       },
+      "Snake": {
+        "$path": "../snake/src/shared",
+        "Remotes": {
+          "$className": "Folder",
+          "Ready": { "$className": "RemoteEvent" },
+          "Intent": { "$className": "RemoteEvent" },
+          "Snapshot": { "$className": "RemoteEvent" }
+        }
+      },
       "Games": {
         "$className": "Folder",
-        "pickman": { "$path": "../pickman/src/client" }
+        "pickman": { "$path": "../pickman/src/client" },
+        "snake": { "$path": "../snake/src/client" }
       }
     },
     "ServerStorage": {
       "Arcade": { "$path": "../arcade/src/server" },
       "Games": {
         "$className": "Folder",
-        "pickman": { "$path": "../pickman/src/server" }
+        "pickman": { "$path": "../pickman/src/server" },
+        "snake": { "$path": "../snake/src/server" }
       }
     },
     "ServerScriptService": {

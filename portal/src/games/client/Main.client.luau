@@ -6,4 +6,7 @@ require("./Dispatch").start({
 	pickman = function()
 		return require("@game/ReplicatedStorage/Games/pickman")
 	end,
+	snake = function()
+		return require("@game/ReplicatedStorage/Games/snake")
+	end,
 })

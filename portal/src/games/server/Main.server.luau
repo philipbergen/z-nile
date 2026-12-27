@@ -6,4 +6,7 @@ require("@game/ServerStorage/Arcade/Host").start({
 	pickman = function()
 		return require("@game/ServerStorage/Games/pickman")
 	end,
+	snake = function()
+		return require("@game/ServerStorage/Games/snake")
+	end,
 })

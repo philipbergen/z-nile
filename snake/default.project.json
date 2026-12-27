@@ -6,18 +6,38 @@
       "$properties": { "CharacterAutoLoads": false }
     },
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" },
-      "Arcade": { "$path": "../arcade/src/shared" }
+      "Arcade": { "$path": "../arcade/src/shared" },
+      "Snake": {
+        "$path": "src/shared",
+        "Remotes": {
+          "$className": "Folder",
+          "Ready": { "$className": "RemoteEvent" },
+          "Intent": { "$className": "RemoteEvent" },
+          "Snapshot": { "$className": "RemoteEvent" }
+        }
+      },
+      "Games": {
+        "$className": "Folder",
+        "snake": { "$path": "src/client" }
+      }
     },
     "ServerStorage": {
-      "Arcade": { "$path": "../arcade/src/server" }
+      "Arcade": { "$path": "../arcade/src/server" },
+      "Games": {
+        "$className": "Folder",
+        "snake": { "$path": "src/server" }
+      }
     },
     "ServerScriptService": {
-      "Server": { "$path": "src/server" }
+      "$attributes": {
+        "PortalPlaceId": 0,
+        "PaidPlay": "test"
+      },
+      "Bootstrap": { "$path": "src/bootstrap/server" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
+        "Bootstrap": { "$path": "src/bootstrap/client" }
       }
     }
   }
