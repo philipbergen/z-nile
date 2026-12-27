@@ -504,7 +504,7 @@ function graph.resolve(from: string, spec: string, game: { GameRoot }?): string?
 			return graph.resolveGame(spec, game)
 		end
 		local dir = placeDirOf(from)
-		-- When a non-default *.project.json in `dir` owns `from` (e.g. portal/games.project.json or pickman/lobby.project.json),
+		-- When a non-default *.project.json in `dir` owns `from` (e.g. portal/games.project.json),
 		-- resolve @game against that project's roots instead of default.project.json alone.
 		local relFrom = if dir == "." then from else string.sub(from, #dir + 2)
 		local defaultRoots = gameRootsAt(dir)
@@ -717,7 +717,7 @@ function graph.placeInputs(home: string): { string }
 	local dir = if home == "" then "." else string.sub(home, 1, -2)
 	local found = projectsIn(dir)
 	if #found == 0 then
-		return { home .. "src", home .. "default.project.json", home .. "lobby.project.json" }
+		return { home .. "src", home .. "default.project.json" }
 	end
 	local out: { string } = {}
 	for _, entry in found do

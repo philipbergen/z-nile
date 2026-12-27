@@ -13,7 +13,6 @@ local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 local PICKMAN = layout.get()
-local lobbyPlace = place.load("lobby.project.json")
 
 local function node(root: any, path: { string }): any
 	local n = root
@@ -62,8 +61,8 @@ local function resolved(from: any): { any }
 end
 
 return t.spec("c0200 Pickman's Travel is the arcade library's", function(it)
-	it("both places map arcade Travel and have no Shared Travel", function()
-		for _, spot in { { gamePlace, PICKMAN.root }, { lobbyPlace, "Shared" } } :: { any } do
+	it("the game place maps arcade Travel and has no own Travel copy", function()
+		for _, spot in { { gamePlace, PICKMAN.root } } :: { any } do
 			local root, shared = spot[1], spot[2]
 			local arcadeTravel = node(root, { "ReplicatedStorage", "Arcade", "Logic", "Travel" })
 			t.expect(arcadeTravel ~= nil).toBe(true)
@@ -86,10 +85,8 @@ return t.spec("c0200 Pickman's Travel is the arcade library's", function(it)
 		end
 	end)
 
-	it("all four adapters require arcade Travel and resolve to it", function()
+	it("the game place adapters require arcade Travel and resolve to it", function()
 		local spots: { { root: any, path: { string } } } = {
-			{ root = lobbyPlace, path = { "ServerScriptService", "Lobby", "Starts" } },
-			{ root = lobbyPlace, path = { "StarterPlayer", "StarterPlayerScripts", "Lobby", "LobbyView" } },
 			{ root = gamePlace, path = layout.under(PICKMAN.server, "Continues") },
 			{ root = gamePlace, path = layout.under(PICKMAN.server, "Returns") },
 		}

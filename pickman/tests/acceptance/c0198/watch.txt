@@ -1,3 +1,2 @@
-pickman/src/lobby/server/Boards.luau
 pickman/src/server/Ranks.luau
 pickman/src/server/Submits.luau

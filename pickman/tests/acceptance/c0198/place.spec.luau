@@ -55,8 +55,8 @@ return t.spec("c0198 old copy deleted and places mapped", function(it)
 		end
 	)
 
-	it("keeps ReplicatedStorage.Arcade and ServerStorage.Arcade mapped in both project files", function()
-		for _, path in { "default.project.json", "lobby.project.json" } do
+	it("keeps ReplicatedStorage.Arcade and ServerStorage.Arcade mapped in default.project.json", function()
+		for _, path in { "default.project.json" } do
 			local project = serde.decode("json", fs.readFile(path))
 			t.expect(project.tree.ReplicatedStorage.Arcade["$path"]).toBe("../arcade/src/shared")
 			t.expect(project.tree.ServerStorage.Arcade["$path"]).toBe("../arcade/src/server")

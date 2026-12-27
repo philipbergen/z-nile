@@ -3,7 +3,6 @@
 -- with unchanged button and overlay behaviour.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
-local Lobby = require("@logic/Lobby")
 local Session = require("@logic/Session")
 local Travel = require("@arcade/Logic/Travel")
 local fs = require("@lune/fs")
@@ -18,15 +17,15 @@ local function gameover(): Session.PlayFrame
 end
 
 return t.spec("c0200 Logic uses TravelPhase without requiring Travel", function(it)
-	it("Lobby and Flow do not require Travel", function()
-		for _, path in { "src/shared/Logic/Lobby/init.luau", "src/shared/Logic/Flow/init.luau" } do
+	it("Flow does not require Travel", function()
+		for _, path in { "src/shared/Logic/Flow/init.luau" } do
 			local text = stripped(path)
 			t.expect((string.find(text, 'Travel"', 1, true))).toBe(nil)
 			t.expect((string.find(text, "/Travel", 1, true))).toBe(nil)
 		end
 	end)
 
-	it("Lobby.button and Flow.overlay handle every arcade Travel.Phase", function()
+	it("Flow.overlay handles every arcade Travel.Phase", function()
 		local tr = Travel.new()
 		local idle: Travel.Phase = Travel.status(tr, "p1", 0)
 		t.expect(idle).toBe("idle")
@@ -36,14 +35,6 @@ return t.spec("c0200 Logic uses TravelPhase without requiring Travel", function(
 		Travel.failed(tr, "p1", 2)
 		local cooling: Travel.Phase = Travel.status(tr, "p1", 3)
 		t.expect(cooling).toBe("cooling")
-
-		t.expect(Lobby.button(idle, true)).toEqual({ text = "START GAME", enabled = true })
-		t.expect(Lobby.button(idle, true, 3)).toEqual({ text = "START LEVEL 3", enabled = true })
-		t.expect(Lobby.button(going, true)).toEqual({ text = "STARTING...", enabled = false })
-		t.expect(Lobby.button(cooling, true))
-			.toEqual({ text = "START GAME", enabled = false, message = "Could not start. Try again in a moment." })
-		t.expect(Lobby.button(idle, false))
-			.toEqual({ text = "UNAVAILABLE", enabled = false, message = "Starting is not set up yet." })
 
 		local rules = Game.CLASSIC_CONFIG
 		local f = gameover()

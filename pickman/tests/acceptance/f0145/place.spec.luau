@@ -20,7 +20,6 @@ local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 local PICKMAN = layout.get()
-local lobbyPlace = place.load("lobby.project.json")
 
 local function source(root: any, path: { string }): string
 	local node = root
@@ -64,28 +63,10 @@ return t.spec("f0145 the places and the documents", function(it)
 		end
 	)
 
-	it(
-		"the lobby server puts Paid in front of Starts; the lobby client boots PayView after LobbyView",
-		function()
-			local server = source(lobbyPlace, { "ServerScriptService", "Lobby", "Main" })
-			t.expect(
-				string.find(
-					server,
-					'Paid%.start%(%s*[%w_%.%(%)"/]-Starts"?%)?%.start%(%s*Paid%.allow%s*%)%s*%)'
-				) ~= nil
-			).toBe(true)
-			local client = source(lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby", "Main" })
-			local view = string.find(client, 'require%("%./LobbyView"%)%.start%(%)')
-			local pay = string.find(client, 'require%("%./PayView"%)%.start%(%)')
-			t.expect(view ~= nil and pay ~= nil and (view :: number) < (pay :: number)).toBe(true)
-		end
-	)
-
-	it("no client script requires Purchases; both places keep their remote lists", function()
+	it("no client script requires Purchases; the game place keeps its remote list", function()
 		for _, spot in
 			{
 				{ gamePlace, PICKMAN.client },
-				{ lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby" } },
 			} :: { any }
 		do
 			local node = spot[1]
@@ -106,8 +87,6 @@ return t.spec("f0145 the places and the documents", function(it)
 			names == "Intent,LobbyStatus,Ready,Snapshot,ToLobby"
 				or names == "Intent,PortalStatus,Ready,Snapshot,ToPortal"
 		).toBe(true)
-		t.expect(remoteNames(lobbyPlace, { "ReplicatedStorage", "Remotes" }))
-			.toEqual({ "StartGame", "Status" })
 	end)
 
 	it("game-design.md states the paid play; architecture.md declares Pay and Lobby -> Pay", function()

@@ -4,27 +4,9 @@
 -- 0 for none). The lobby's panel still keeps each row's rank, name, score and level first and no lives mark on a
 -- row without lives.
 local Hiscores = require("@arcade/Logic/Hiscores")
-local Lobby = require("@logic/Lobby")
 local t = require("@tests/lib/t")
 
 local NOW = 1792108800
-
--- c0380: what follows the level changes (f0145's lives, then f0186's revives), so a board's lines are pinned up to
--- the level: each line of `text` that is the line `want` has there, or starts with it and a space, is cut back to it;
--- every other line, and the number of lines, stay as they are, so a compare with `want` still shows them.
-local function upToLevel(text: any, want: string): any
-	if type(text) ~= "string" then
-		return text
-	end
-	local got, keep = string.split(text, "\n"), string.split(want, "\n")
-	for i, line in got do
-		local w = keep[i]
-		if w ~= nil and (line == w or string.sub(line, 1, #w + 1) == w .. " ") then
-			got[i] = w
-		end
-	end
-	return table.concat(got, "\n")
-end
 
 return t.spec("f0145 lives spent on the hiscore rows", function(it)
 	it("arcade Hiscores keeps revives (0 for none) in place of lives", function()
@@ -70,18 +52,4 @@ return t.spec("f0145 lives spent on the hiscore rows", function(it)
 		)
 		t.expect((rows :: { Hiscores.Row })[1].revives).toBe(0)
 	end)
-
-	it(
-		"the lobby's panel keeps each row's rank, name, score and level first, and no lives mark for a row without lives",
-		function()
-			local rows: { Lobby.Row } = {
-				{ rank = 1, name = "Ada", score = 800, level = 3, lives = 6 },
-				{ rank = 2, name = "Bea", score = 600, level = 1, lives = nil },
-			}
-			local p = Lobby.panel(rows)
-			local text = Lobby.lines(p)
-			t.expect(upToLevel(text, "1 Ada 800 3\n2 Bea 600 1")).toBe("1 Ada 800 3\n2 Bea 600 1")
-			t.expect(string.find(string.split(text, "\n")[2], "♥", 1, true) == nil).toBe(true)
-		end
-	)
 end)
