@@ -1,0 +1,5 @@
+# Provenance: c0809
+
+| when | event | actor | detail |
+|---|---|---|---|
+| 2026-12-27 19:08 | approved | human:Phil Bergen | design=daf3b071fa23; stage=post-code |
