@@ -189,6 +189,7 @@ const usage = `usage: zn <command> ...
   work queue                                    one line per raft in that same set that work next will not take, the first reason
   work status                                   who holds which raft in that same set, which layer, since when
   capture <id>                                  print the item's document as captured (read-only)
+  design-record <issue-id>                      print the issue's 12-hex design record hash from the work tree or stage (read-only)
   who <id>                                      print the item's provenance, from git and its record (read-only)
   model <activity|alias> [--risk easy|normal|risky | --for <id>] [--cli <name>]
                                                 print the one line naming the model, effort and context the CLI runs it on (exit 1: it cannot deliver it)

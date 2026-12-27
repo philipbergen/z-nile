@@ -672,6 +672,13 @@ func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[str
 				if st == "prepared" && fm["design"] != "ready" {
 					return nil, fmt.Errorf("%s is prepared on origin/main without design: ready", id)
 				}
+				if st == "prepared" {
+					mDir := p[:len(p)-len(id)-4]
+					mFiles := stateutil.TreeFolderFiles(snap.Paths, snap.Read, mDir)
+					if prob := trackerfmt.PreparedReadProblem(mFiles, stateutil.DesignRecord(id, mFiles)); prob != "" {
+						return nil, fmt.Errorf("%s is prepared on origin/main but %s", id, prob)
+					}
+				}
 				if st != "new" && st != "prepared" {
 					return nil, fmt.Errorf("%s is %s on origin/main, not new or prepared", id, st)
 				}

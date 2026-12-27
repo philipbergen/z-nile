@@ -134,6 +134,9 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 		if uerr := stateutil.RefuseUnraftable(space.Dir, tracker, m, *keeper); uerr != nil {
 			return uerr
 		}
+		if rerr := stateutil.PreparedReadRefusal(ctx, e.RepoRoot, e.Environ, m.ID, m.Dir); rerr != nil {
+			return rerr
+		}
 		fm, ferr := tracker.ReadFront(m.Doc)
 		if ferr != nil {
 			return stateutil.EngineErr(ferr)

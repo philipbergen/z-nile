@@ -11,6 +11,7 @@ description: Ready a raft for execution, which claims it, moves it and its issue
    - The acceptance specs that each `check.sh` names exist. `ready` doesn't check this one, so look before you run it.
    - Every `depends_on` of a member issue that isn't a member of this raft names an item in `done/` (`./zn find <id>`), for example the chore that removes a promoted spec the issue overrides. If one isn't, stop and say which.
    - If the raft was previously stopped after starting (`stops:`), `<R>/harvest.md` must cover every stop with `- escape stop <n> (erred <skill>): ...` (`z-stop`, `z-nile/README.md, Goals`); `ready` refuses until it does.
+   - Check at next read: any member with a quoted `Design record:` line in its `design-review-NNN.md` files must end on an approving round matching `origin/main`'s record (unquoted legacy issues remain exempt). To recover a stale rafted member, `unfold` it with the edit and new approving round, land, then `fold` it again and rerun the coherence review (`z-raft` §5).
    - The executing agent starts from origin/main, so it must see the same files.
    - A raft built on a raft that has not landed is readied with `./zn ready <R-id> --on <R-id>`: its first layer is cut from the other raft's top layer (`<R-id>/base`), and `./zn work next` offers it only when that is the next action.
 3. **Ready it.** Once readiness checks pass, run `./zn sync` and then `./zn ready <id>` in the main checkout; its published tracker-only commit rewrites item paths in `check.sh`, and git ignores the written `prompt.md`.

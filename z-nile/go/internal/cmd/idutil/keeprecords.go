@@ -13,6 +13,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 var designReviewRe = regexp.MustCompile(`^design-review-\d+\.md$`)
@@ -51,6 +52,25 @@ type reworkHashes struct{ contract, design string }
 
 type groupedRecord struct{ raft, id, hash string }
 
+type designRecordKeep struct {
+	id      string
+	oldHash string
+	reviews []string
+}
+
+func hasDesignReviewFile(absDir string) bool {
+	entries, err := os.ReadDir(absDir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !e.IsDir() && designReviewRe.MatchString(e.Name()) {
+			return true
+		}
+	}
+	return false
+}
+
 // KeepRecords runs rewrite, which gives items new ids by idMap and changes nothing else, and records again what hashes the rewritten
 // texts: each approval that held, each rework that rejected the contract as it stood, and each `grouped:` entry that matched its
 // member, in the raft's document and in the coherence reviews that quote it. A record that did not match before still does not.
@@ -61,11 +81,31 @@ func KeepRecords(ctx context.Context, root string, env []string, idMap map[strin
 	}
 	approved := make(map[string]string)       // issue -> how its approval stood
 	reworked := make(map[string]reworkHashes) // issue -> pre-rewrite 3-section and 5-section hashes
+	var keptRecords []designRecordKeep
 	var kept []groupedRecord
 	before := folders(root, reg)
 	for _, id := range guardutil.SortedKeys(before) {
 		dir := before[id]
 		if store.IsIssueID(id) {
+			if hasDesignReviewFile(filepath.Join(root, filepath.FromSlash(dir))) {
+				wtFiles, werr := stateutil.GitFolderFiles(ctx, root, env, dir, false)
+				if werr != nil {
+					return werr
+				}
+				oldRec := stateutil.DesignRecord(id, wtFiles)
+				var matching []string
+				for name, text := range wtFiles {
+					if strings.Contains(name, "/") || !designReviewRe.MatchString(name) {
+						continue
+					}
+					if _, quoted, prob := trackerfmt.RoundLines(text); prob == "" && quoted == oldRec {
+						matching = append(matching, name)
+					}
+				}
+				if len(matching) > 0 {
+					keptRecords = append(keptRecords, designRecordKeep{id: id, oldHash: oldRec, reviews: matching})
+				}
+			}
 			files, parts, designParts, err := contractOf(ctx, root, env, reg, id, dir)
 			if err != nil {
 				return err
@@ -154,6 +194,29 @@ func KeepRecords(ctx context.Context, root string, env []string, idMap map[strin
 		})
 		if err != nil {
 			return err
+		}
+	}
+	for _, k := range keptRecords {
+		newID := now(k.id)
+		dir := after[newID]
+		if dir == "" {
+			continue
+		}
+		wtFiles, werr := stateutil.GitFolderFiles(ctx, root, env, dir, false)
+		if werr != nil {
+			return werr
+		}
+		newRec := stateutil.DesignRecord(newID, wtFiles)
+		for _, revName := range k.reviews {
+			err := rewriteFile(filepath.Join(root, filepath.FromSlash(dir), revName), func(text string) string {
+				if out, changed := trackerfmt.RewriteDesignRecord(text, k.oldHash, newRec); changed {
+					return out
+				}
+				return text
+			})
+			if err != nil {
+				return err
+			}
 		}
 	}
 	for _, k := range kept {

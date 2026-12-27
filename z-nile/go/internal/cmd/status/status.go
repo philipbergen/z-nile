@@ -677,6 +677,22 @@ func setStatus(ctx context.Context, e guardutil.Env, id, to string, opts map[str
 				if unnamed != "" {
 					return nil, fmt.Errorf("%s", unnamed)
 				}
+				if !store.IsRaftID(t) {
+					var own map[string]string
+					var ferr error
+					if staged != nil {
+						own, ferr = stateutil.FolderFilesOnDisk(local, localItem.Dir)
+					} else {
+						own, ferr = stateutil.GitFolderFiles(ctx, e.RepoRoot, e.Environ, localItem.Dir, false)
+					}
+					if ferr != nil {
+						return nil, ferr
+					}
+					rec := stateutil.DesignRecord(t, own)
+					if prob := trackerfmt.DesignReviewProblem(own, own[t+".md"], rec); prob != "" {
+						return nil, fmt.Errorf("%s %s", t, prob)
+					}
+				}
 				if !store.IsRaftID(t) && deliveryutil.HarvestOn(ctx, e.RepoRoot, e.Environ) {
 					if why := deliveryutil.PreparedIssueEscapeProblemAt(filepath.Join(local, filepath.FromSlash(localItem.Dir)), t); why != "" {
 						return nil, fmt.Errorf("%s", why)

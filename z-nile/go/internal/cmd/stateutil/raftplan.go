@@ -16,6 +16,7 @@ import (
 	"znile/internal/fsx"
 	"znile/internal/projects"
 	"znile/internal/store"
+	"znile/internal/trackerfmt"
 )
 
 var (
@@ -25,22 +26,29 @@ var (
 
 // DesignHash computes the 12-hex SHA-256 prefix of a document with status:, raft:, tributary:, and cohort: frontmatter lines omitted.
 func DesignHash(text string) string {
-	lines := strings.Split(text, "\n")
-	kept := make([]string, 0, len(lines))
-	inFront := false
-	seen := 0
-	for _, line := range lines {
-		if line == "---" && seen < 2 {
-			seen++
-			inFront = seen == 1
-			kept = append(kept, line)
-		} else if inFront && (strings.HasPrefix(line, "status:") || strings.HasPrefix(line, "raft:") || strings.HasPrefix(line, "tributary:") || strings.HasPrefix(line, "cohort:")) {
-			continue
-		} else {
-			kept = append(kept, line)
-		}
+	return fsx.SHA256Bytes([]byte(trackerfmt.StripFrontLines(text, "status:", "raft:", "tributary:", "cohort:")))[:12]
+}
+
+// RecordPaths returns the sorted relative paths covered by a design review round.
+func RecordPaths(id string, files map[string]string, specsOnly bool) []string {
+	return trackerfmt.RecordPaths(id, files, specsOnly)
+}
+
+// DesignRecord computes the 12-hex design record hash for issue id over files.
+func DesignRecord(id string, files map[string]string) string {
+	return trackerfmt.DesignRecord(id, files)
+}
+
+// PreparedReadRefusal checks a prepared issue's origin/main design record quote and returns a refusal if stale or malformed.
+func PreparedReadRefusal(ctx context.Context, dir string, env []string, id, itemDir string) error {
+	files, err := OriginFolderFiles(ctx, dir, env, itemDir)
+	if err != nil {
+		return err
 	}
-	return fsx.SHA256Bytes([]byte(strings.Join(kept, "\n")))[:12]
+	if prob := trackerfmt.PreparedReadProblem(files, DesignRecord(id, files)); prob != "" {
+		return CLIFailf("%s is prepared on origin/main but %s", id, prob)
+	}
+	return nil
 }
 
 // IsDesignFile reports whether rel (relative to an item's folder) is part of a member's reviewed design record.

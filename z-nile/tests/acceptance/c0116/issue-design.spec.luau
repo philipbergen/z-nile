@@ -161,6 +161,8 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 		fs.writeFile(path, string.sub(text, 1, s) .. "design: ready\n" .. string.sub(text, e + 1))
 		local mid = fixture.git(f.origin, { "rev-parse", "main" })
 		local midBus = stateRefTip(f.origin)
+		local recHash = (string.gsub(trackerfix.trOk(f, wt, { "design-record", id }), "%s+$", ""))
+		write(`{dir}/design-review-001.md`, `{REVIEW}Design record: {recHash}\n`)
 		trackerfix.trOk(f, wt, { "status", id, "prepared" })
 		t.expect(fixture.git(f.origin, { "rev-parse", "main" })).toBe(mid)
 		t.expect(stateRefTip(f.origin)).toBe(midBus)

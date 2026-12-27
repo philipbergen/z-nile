@@ -796,6 +796,9 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 		}
 	}
 	for _, m := range r.Members {
+		if prob := trackerfmt.PreparedReadProblem(m.Files, stateutil.DesignRecord(m.ID, m.Files)); prob != "" {
+			return fmt.Sprintf("%s is prepared on origin/main but %s", m.ID, prob), true
+		}
 		if memberGap := rcDesignAndCheck(m.ID, m.Design, m.Doc, m.Files); memberGap != "" {
 			return memberGap, true
 		}
@@ -1012,6 +1015,7 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 		mf := cli.LenientFront(mDoc)
 		files := walkFilesMatching(filepath.Join(dir, filepath.FromSlash(m.Dir)), func(rel string) bool {
 			return stateutil.IsDesignFile(rel, m.ID) ||
+				strings.HasPrefix(rel, "experiments/") ||
 				rel == "approval.md" ||
 				rel == "harvest.md" ||
 				rel == query.GuessesFile ||
@@ -1191,7 +1195,7 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 	prefix := folder + "/"
 	for _, p := range paths {
 		if rel, has := strings.CutPrefix(p, prefix); has {
-			if stateutil.IsDesignFile(rel, id) || rel == "approval.md" || rel == "harvest.md" || rel == query.GuessesFile || rel == guardutil.ReworkFile || rel == "idea-review-001.md" {
+			if stateutil.IsDesignFile(rel, id) || strings.HasPrefix(rel, "experiments/") || rel == "approval.md" || rel == "harvest.md" || rel == query.GuessesFile || rel == guardutil.ReworkFile || rel == "idea-review-001.md" {
 				if body, bok, berr := read(p); berr == nil && bok {
 					files[rel] = body
 				}

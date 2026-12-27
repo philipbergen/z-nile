@@ -407,6 +407,17 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 			fs.writeFile(docPath, redesigned)
 			t.expect(has(redesigned, "\nraft: R0030\n")).toBe(true)
 
+			local rec14 = (
+				string.gsub(
+					expectOk(tr(wtPrep, { "design-record", "c0014" }), "design-record c0014"),
+					"%s+$",
+					""
+				)
+			)
+			fs.writeFile(
+				`{wtPrep}/{ROOT}/issues/c0014/design-review-002.md`,
+				`# Design Review 002\n\nVerdict: approve\nDesign record: {rec14}\n`
+			)
 			local missingG2 = tr(wtPrep, { "status", "c0014", "prepared" })
 			t.expect(missingG2.ok).toBe(false)
 			t.expect(has(say(missingG2), "G2")).toBe(true)
@@ -417,6 +428,10 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 				gPath,
 				fs.readFile(gPath)
 					.. `- G2 (build, {TODAY}): Layer build choice. Chose: Path B. Why: Needed during build.\n`
+			)
+			fs.writeFile(
+				`{wtPrep}/{ROOT}/issues/c0014/harvest.md`,
+				"- escape redesign 2 (erred z-design): upkeep: rework test fixture\n"
 			)
 			expectOk(tr(wtPrep, { "status", "c0014", "prepared" }), "status c0014 prepared with G2")
 		end
@@ -533,6 +548,21 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 					fs.readFile(`{wtPrep12}/{ROOT}/issues/c0012/guesses.md`)
 				)
 			)
+			local rec12 = (
+				string.gsub(
+					expectOk(tr(wtPrep12, { "design-record", "c0012" }), "design-record c0012"),
+					"%s+$",
+					""
+				)
+			)
+			fs.writeFile(
+				`{wtPrep12}/{ROOT}/issues/c0012/design-review-002.md`,
+				`# Design Review 002\n\nVerdict: approve\nDesign record: {rec12}\n`
+			)
+			fs.writeFile(
+				`{wtPrep12}/{ROOT}/issues/c0012/harvest.md`,
+				"- escape redesign 2 (erred z-design): upkeep: rework test fixture\n"
+			)
 			expectOk(tr(wtPrep12, { "status", "c0012", "prepared" }), "status c0012 prepared")
 			fixture.git(wtPrep12, { "add", "-A" })
 			fixture.git(wtPrep12, { "commit", "-qm", "tracker: prep c0012 reworked" })
@@ -584,6 +614,17 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 				"Attempted redesign without idea re-capture."
 			)
 			fs.writeFile(pDoc15, updated15)
+			local rec15 = (
+				string.gsub(
+					expectOk(tr(wtPrep15, { "design-record", "c0015" }), "design-record c0015"),
+					"%s+$",
+					""
+				)
+			)
+			fs.writeFile(
+				`{wtPrep15}/{ROOT}/issues/c0015/design-review-002.md`,
+				`# Design Review 002\n\nVerdict: approve\nDesign record: {rec15}\n`
+			)
 			local bypassPrepared = tr(wtPrep15, { "status", "c0015", "prepared" })
 			t.expect(bypassPrepared.ok).toBe(false)
 			t.expect(has(say(bypassPrepared), "W1")).toBe(true)

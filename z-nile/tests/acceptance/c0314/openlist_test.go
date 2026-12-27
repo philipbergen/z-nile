@@ -553,6 +553,12 @@ func TestC0314AC2_TaggedRefuteLinesParsed(t *testing.T) {
 		if code != 0 || !strings.Contains(out, "round 1 answered") || strings.Contains(out, "answer design-review-001.md") {
 			t.Fatalf("rounds should treat tagged fixed answers as answered, got exit=%d out=%q err=%q", code, out, errOut)
 		}
+		rc, recOut, recErr := f.runZn(t, wt, "design-record", "c0020")
+		if rc != 0 {
+			t.Fatalf("design-record failed: exit=%d out=%q err=%q", rc, recOut, recErr)
+		}
+		writeFile(t, wt, ".trackers/z-nile/issues/c0020/design-review-002.md",
+			"# Design review 002\n\nVerdict: approve\nDesign record: "+strings.TrimSpace(recOut)+"\n")
 		if code, out, errOut = f.runZn(t, wt, "status", "c0020", "prepared"); code != 0 || strings.Contains(out+errOut, "open to the human") {
 			t.Fatalf("status prepared should accept tagged fixed answers, got exit=%d out=%q err=%q", code, out, errOut)
 		}
