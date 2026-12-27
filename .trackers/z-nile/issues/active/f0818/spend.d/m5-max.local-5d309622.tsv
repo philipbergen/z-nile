@@ -1,0 +1,18 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 21:43	1 run	0	0	other			3.016	2.436			tokens,ai
+2026-12-27 21:43	f0818: implement zn backtest command and unit tests	1228	5	build							tokens,wall,cpu,ai
+2026-12-27 21:57	static	0	0	test			680.751	22.544		680.751	tokens,ai
+2026-12-27 21:58	f0818: fix modtest cache-paths and live-cli.watch.txt	4	2	build							tokens,wall,cpu,ai
+2026-12-27 22:05	static	0	0	test			316.526	22.162		316.526	tokens,ai
+2026-12-27 22:08	static	0	0	test			181.047	16.307		181.047	tokens,ai
+2026-12-27 22:15	static	0	0	test			361.184	15.979		361.184	tokens,ai
+2026-12-27 22:20	static	0	0	test			258.276	16.020		258.276	tokens,ai
+2026-12-27 22:21	1 spec	0	0	test			25.594	6.399		25.594	tokens,ai
+2026-12-27 22:21	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 22:24	R0561: final verification log and trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-27 22:34	affected	0	0	test			279.183	31.791		279.183	tokens,ai
+2026-12-27 22:35	R0561: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 22:36	R0561: fix final-review-001 F1 (sanitize all git envs) and F2 (return runCheck errors)	126	21	build							tokens,wall,cpu,ai
+2026-12-27 22:39	static	0	0	test			118.695	899.643		118.695	tokens,ai
+2026-12-27 22:39	1 spec	0	0	test			21.845	6.032		21.845	tokens,ai
+2026-12-27 22:40	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=34665186 in=32636370 out=2028816	0	0	build	34665186	gemini-helium-medium					wall,cpu,ai

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	cmdaffected "znile/internal/cmd/affected"
+	cmdbacktest "znile/internal/cmd/backtest"
 	"znile/internal/cmd/cli"
 	cmddream "znile/internal/cmd/dream"
 	cmdeval "znile/internal/cmd/eval"
@@ -38,6 +39,7 @@ type waveCommand struct {
 // waveD1 is the gate's, the hook's and the worker's commands (c0555).
 var waveD1 = map[string]waveCommand{
 	"affected":       {run: cmdaffected.Run, readOnly: true},
+	"backtest":       {run: cmdbacktest.Run, readOnly: true},
 	"roots":          {run: cmdroots.Run, readOnly: true},
 	"guard-bash":     {run: guardbash.Run, readOnly: true, ownLimits: true},
 	"preflight":      {run: preflight.Run, readOnly: true},

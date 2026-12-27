@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-27): acceptance/backtest_test.go cleanEnv() stripped ZN_REAL_GIT while leaving z-nile/bin on PATH under zn dispatch, causing fixture zn backtest calls to fail in the git wrapper Chose: Strip z-nile/bin entries from PATH in cleanEnv() inside acceptance/backtest_test.go (matching gittest.CleanPath) and also in backtest.SanitizeEnv Why: No acceptance criterion invariant or Overrides entry changes; lets fixture runs execute real git without leaking ZN_REAL_GIT into untrusted check commands

@@ -109,6 +109,8 @@ const usage = `usage: zn <command> ...
   renumber <old|item directory> [<new>]         step an id (conflict resolution), or one copy of a duplicated id;
                                                 <new> defaults to the next free number (.trackers/next, by one)
   audit                                         check the whole tracker tree: duplicates, documents, the counter
+  backtest --check "<cmd>" [--check "<cmd>"]... [--project <name>] [--limit <n>] [--timeout <sec>] [--json]
+                                                run check commands against done/d* pre-fix commits and main (read-only)
   compact [--force]                             renumber every item from 0001 (a fresh worktree on origin/main)
   remap                                         bring a branch from before a compaction onto the new ids
   migrate                                       rename legacy-named documents to <ID>.md (adds slug: to the frontmatter)

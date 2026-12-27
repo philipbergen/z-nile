@@ -23,3 +23,11 @@
 - Pros: Unambiguously resolves 70/73 real defects without false-matching tracker layout move commit R0223: bind c0489; avoids aborting on legacy pre-bind defects
 - Cons: 3 legacy pre-bind pickman defects are skipped and reported
 - Ref: none
+
+## D4 | implementation | 2026-12-27 | Strip z-nile/bin from PATH when ZN_REAL_GIT is dropped
+- Trigger: guess
+- Choice: Strip z-nile/bin entries from PATH in both backtest.SanitizeEnv and acceptance/backtest_test.go cleanEnv()
+- Alternatives: Forward ZN_REAL_GIT into untrusted check commands
+- Pros: Matches gittest.CleanPath, eval/runner.go, and livecmd/client.go; avoids leaking ZN_* variables into untrusted checks; lets git work under zn dispatch
+- Cons: Modifies one helper line in acceptance/backtest_test.go (recorded as G1 for reviewer audit)
+- Ref: G1
