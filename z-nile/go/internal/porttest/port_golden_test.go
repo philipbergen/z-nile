@@ -1351,7 +1351,7 @@ func portIdeaHint(name, got string) (string, error) {
 }
 
 // portKzoneLine matches the optional macOS kernel-zone warning emitted on stderr by zn work next (d0426).
-var portKzoneLine = regexp.MustCompile(`^data\.kalloc\.1024: [0-9]+ \(warn [0-9]+, refuse [0-9]+\)$`)
+var portKzoneLine = regexp.MustCompile(`^data\.kalloc\.1024: [0-9]+ \(warn [0-9]+, refuse [0-9]+\)(?: — (?:a reboot is due|not started: reboot now) \(panicked at [0-9]+, d0426\))?$`)
 
 // portKzoneStderr strips optional well-formed data.kalloc.1024 warning lines inside stderr blocks of work/
 // golden cases (c0769). Records without such lines, stdout blocks, other stderr lines, and non-work cases
