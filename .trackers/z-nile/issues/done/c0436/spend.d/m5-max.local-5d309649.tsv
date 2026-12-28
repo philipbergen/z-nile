@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 06:22	c0436: finish display-word cleanup for stage names	85	24	build							tokens,wall,cpu,ai
+2026-12-28 06:46	static	0	0	test			1196.720	18.932		1196.720	tokens,ai
+2026-12-28 08:04	static	0	0	test			936.402	11.111		936.402	tokens,ai
+2026-12-28 08:26	static	0	0	test			1245.755	17.921		1245.755	tokens,ai
+2026-12-28 08:26	1 spec	0	0	test			7.551	4.679		7.551	tokens,ai
+2026-12-28 08:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=21608749 in=20367709 out=1241040	0	0	build	21608749	gemini-helium-medium					wall,cpu,ai
+2026-12-28 08:31	c0436: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 08:32	R0577: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 08:37	4 runs	0	0	other			1.914	1.399			tokens,ai
+2026-12-28 08:39	R0577: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-28 08:42	c0436: fix final-review-001 F1 and F2	149	4	code-review							tokens,wall,cpu,ai
+2026-12-28 08:42	R0577: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-28 08:45	2 runs	0	0	other			6.687	3.039			tokens,ai
+2026-12-28 08:47	R0577: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-28 09:03	static	0	0	test			830.966	14.969		830.966	tokens,ai
+2026-12-28 09:12	static	0	0	test			457.490	14.371		457.490	tokens,ai
+2026-12-28 09:15	static	0	0	test			102.099	8.363		102.099	tokens,ai
+2026-12-28 09:15	1 spec	0	0	test			14.672	4.984		14.672	tokens,ai
+2026-12-28 09:15	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=21768120 in=20515043 out=1253077	0	0	build	21768120	gemini-helium-medium					wall,cpu,ai
+2026-12-28 15:59	affected	0	0	test			567.345	28.798		567.345	tokens,ai
+2026-12-28 15:59	R0577: bind c0436	226	19	deliver	22389452	gemini-helium-medium					wall,cpu,ai
+2026-12-28 15:40	affected	0	0	test			407.087	24.074		407.087	tokens,ai

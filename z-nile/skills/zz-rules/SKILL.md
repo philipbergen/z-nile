@@ -83,6 +83,21 @@ Every change is made in its own git worktree under `<repo>/.worktree/` and lands
 
 **Tracker-only transitions run from the main checkout (f0618).** Capture, prep, raft, approve, rework and close need no `.worktree/` checkout. `zn stage <id> [--kind capture|prep|raft]` opens (or reuses) the item's stage, `.cache/plumbing/<id>/` (ignored, with `refs/zn/stage/<id>`), which holds only the item's own folder (a raft's stage keeps its members' edits in the ref). Edit the item there, run `zn check <id>` against it, and land it with `zn land --capture <id>`, `zn land --prep <id>` or `zn land --raft <R-id>`: one `git merge-tree --write-tree` merge onto a fresh `origin/main`, the same validation the dispatcher's broker runs, the gate, and one push, with no pull request. `zn stage status <id>` shows a stage and `zn stage drop <id>` drops it. Inside a dispatched step a land goes through the run's broker, and `vetMain` trips on the step's own item made ready any other way. `zn approve <id>` in the main checkout builds its approval commit with plumbing; one whose push fails waits on `refs/zn/pending-approve/<id>` for `zn approve <id> --publish`. A command run in a worktree reads that worktree, whatever stage the main checkout holds. The code-building commands (`ready`, `start`, `worktree <R-id>`, `finish`, `done`) keep their worktrees.
 
+## The seven stages
+A person reads one set of names for where a ticket is: **idea, design, bundle, code, review, approval, landed** (c0436). A bundle is the tickets that belong together, delivered together; z-nile calls one bundle a raft, and its id, its commands and its folders keep that word. On the board, `"Ready"` is a waiting-for-worker column sub-state label, not an eighth stage. The stored `status:` values and folders stand for the stages like this (they are not renamed):
+
+| stage | skill | `status:` | folder |
+|---|---|---|---|
+| idea | `z-idea` | `new` | `issues/` |
+| design | `z-design` | `preparing` → `prepared` | `issues/` |
+| bundle | `z-raft` | `prepared` (the ticket gains its raft) | `rafts/` |
+| code | `z-code` (`z-work`) | `active` | `active/` |
+| review | `z-work`, `zz-execute` | `active` | `active/` |
+| approval | `z-approve` | `active`, with an `approval.md` once the owner approves | `active/` |
+| landed | `z-work` | `done` | `done/` |
+
+A ticket or raft that left the flow without landing is `closed` (an issue whose `status:` is stamped `closed-…` by `zn close`, or a raft under `rafts/retired/`).
+
 ## Lifecycle: the directory and the status
 - **Paths**: `<root>/rafts/retired/<ID>` is a raft `recombine` retired (its review history, never an item to work); `<root>/{issues,rafts}/<ID>` is backlog (`<root>` is the item's project root, `.trackers/<name>` for a project of `z-nile/projects.toml`, such as `.trackers/pickman` or `.trackers/z-nile`), `…/active/<ID>` is in progress, and `…/done/<ID>` is finished; a closed issue stays in its backlog folder with status `closed` (`zn close`). On `main`, `active/` holds the rafts that `ready` has handed out (and their issues), not only the branch you are on: the current raft is the active raft whose branch is the current branch.
 - **The design field**: frontmatter `design:` moves `draft` → `reviewed` → `ready`; `z-design` sets an issue's and `z-raft` a raft's.

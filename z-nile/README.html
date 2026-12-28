@@ -337,13 +337,13 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
       <div class="mono">preparing → prepared</div>
       <div class="mono">prepared (bundle)</div>
       <div class="mono">active</div>
-      <div class="mono">reviewing</div>
-      <div class="mono">approval → complete</div>
+      <div class="mono">active</div>
+      <div class="mono">active (approval.md once approved)</div>
       <div class="mono">done</div>
     </div>
   </div>
   <div class="legend">
-    <span><b>Status.</b> The status a ticket carries in each stage. <code>reviewing</code>, <code>approval</code> and <code>complete</code> are new: today a ticket in review or waiting for approval still carries <code>active</code>. Ticket c0436 brings in the new statuses and puts the seven stage names everywhere a person reads a stage. <span class="pill">planned</span></span>
+    <span><b>Status.</b> The stored status a ticket carries in each stage (<code>new</code>, <code>preparing</code>, <code>prepared</code>, <code>active</code>, <code>done</code>). Stored status values are unchanged in c0436; renaming them is split into a separate follow-up ticket.</span>
     
   </div>
 

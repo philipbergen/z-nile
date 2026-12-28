@@ -456,11 +456,11 @@ func (d *dispatcher) handleStepQuestions(st *State, step, displayID string, push
 	if step == "z-ticket" {
 		ids, why := d.issuesAddedBy(st.Pushes[pushesBefore:])
 		if why != "" {
-			d.say("stop: cannot tell whether z-ticket pushed an issue (%s); leaving questions.md waiting", why)
+			d.say("stop: cannot tell whether z-idea pushed an issue (%s); leaving questions.md waiting", why)
 			return dispatch.ExitUser, true, nil
 		}
 		if len(ids) > 0 {
-			return failQuestion(fmt.Sprintf("z-ticket pushed %s and also left questions.md; continue with zn dispatch retry new, zn dispatch %s, or zn dispatch retry new --forget-exchange", strings.Join(ids, ", "), ids[0]))
+			return failQuestion(fmt.Sprintf("z-idea pushed %s and also left questions.md; continue with zn dispatch retry new, zn dispatch %s, or zn dispatch retry new --forget-exchange", strings.Join(ids, ", "), ids[0]))
 		}
 	}
 	if _, err := d.exchangeAdd(st, "question", qText, step); err != nil {

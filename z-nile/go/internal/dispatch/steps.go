@@ -119,7 +119,7 @@ func LookupStep(typed string) (Step, error) {
 	if IsProjectSkill(name) {
 		return Step{}, fmt.Errorf("%s is a project's skill, read inside a step: it is not a step", name)
 	}
-	return Step{}, fmt.Errorf("unknown step %s (model steps: z-ticket, z-design, z-raft, z-run, zz-review)", name)
+	return Step{}, fmt.Errorf("unknown step %s (model steps: z-idea, z-design, z-raft, z-code, zz-review)", name)
 }
 
 // ScriptArgv returns a script step's command line, ./zn first.

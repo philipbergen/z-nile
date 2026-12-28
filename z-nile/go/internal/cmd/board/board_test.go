@@ -3,8 +3,10 @@ package board
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -347,8 +349,14 @@ func TestBuildHTML(t *testing.T) {
 	if strings.Contains(page, "{{DATA}}") || strings.Contains(page, `"body":"</script>`) || !strings.Contains(page, `\u003c/script>`) {
 		t.Error("a document's text can end the page's script")
 	}
-	if strings.Contains(page, "c0004") {
-		t.Error("the page names a closed ticket")
+	for _, i := range m.Issues {
+		if i.ID == "c0004" {
+			t.Error("closed issue c0004 must stay out of m.Issues")
+		}
+	}
+	if len(m.Closed) != 2 || m.Closed[0].ID != "R0002" || m.Closed[0].Stage != "closed" || m.Closed[0].Reason != "retired" ||
+		m.Closed[1].ID != "c0004" || m.Closed[1].Stage != "closed" || m.Closed[1].Reason != "closed" {
+		t.Errorf("closed = %+v", m.Closed)
 	}
 	again, _, _, err := BuildHTML(context.Background(), env, root, Deps{})
 	if err != nil || again != page {
@@ -526,5 +534,149 @@ func TestTrackerModelCarriesOwnership(t *testing.T) {
 	}
 	if len(tm.Issues) != 1 || !slices.Equal(tm.Issues[0].Assignees, []string{"bob"}) {
 		t.Fatalf("tm.Issues = %+v", tm.Issues)
+	}
+}
+
+func TestBoardClosedItemsRenderJS(t *testing.T) {
+	t.Parallel()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not installed")
+	}
+	// affected: local (reads z-nile/templates/board.html relative to package dir; covered by TestBoardClosedItemsRenderJS)
+	tplPath, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "templates", "board.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(tplPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(raw)
+	const openTag = "<script>\n"
+	const closeTag = "\n</script>\n</body>"
+	start := strings.Index(html, openTag)
+	end := strings.Index(html, closeTag)
+	if start < 0 || end < 0 || end <= start {
+		t.Fatalf("could not extract inline script from %s", tplPath)
+	}
+	script := html[start+len(openTag) : end]
+
+	m := &Model{
+		InitialView: "board",
+		Projects: []Project{
+			{Name: "alpha", Root: ".trackers/alpha"},
+			{Name: "beta", Root: ".trackers/beta"},
+			{Name: "gamma", Root: ".trackers/gamma"},
+		},
+		Windows: []int{7},
+		Window:  7,
+		Ranges:  []ChartRange{{Key: "4w", Label: "4w"}},
+		Range:   "4w",
+		Rafts:   []Raft{},
+		Issues:  []Issue{},
+		Closed: []ClosedItem{
+			{ID: "c0002", Kind: "issue", Title: "Closed alpha issue", Project: "alpha", Stage: "closed", Reason: "closed"},
+			{ID: "R0002", Kind: "raft", Title: "Retired alpha raft", Project: "alpha", Stage: "closed", Reason: "retired"},
+			{ID: "c0099", Kind: "issue", Title: "Closed beta issue", Project: "beta", Stage: "closed", Reason: "closed"},
+		},
+		Columns: map[string]map[string][]ColumnBand{
+			"alpha": {},
+			"beta":  {},
+			"gamma": {},
+		},
+		Tributaries: map[string][]query.TributaryRow{},
+		Charts:      map[string]ProjectCharts{},
+		Stats:       Stats{Today: "2026-12-28"},
+	}
+	modelJSON, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	harness := `
+const modelJSON = process.env.BOARD_MODEL_JSON;
+function makeEl(id) {
+  const attrs = {};
+  const handlers = {};
+  return {
+    id,
+    innerHTML: "",
+    textContent: id === "board-data" ? modelJSON : "",
+    value: "",
+    className: "",
+    hidden: false,
+    classList: { toggle() {}, add() {}, remove() {} },
+    setAttribute(k, v) { attrs[k] = String(v); if (k === "hidden") this.hidden = true; },
+    removeAttribute(k) { delete attrs[k]; if (k === "hidden") this.hidden = false; },
+    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+    addEventListener(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); },
+    trigger(ev, target) { (handlers[ev] || []).forEach(fn => fn({ target, preventDefault() {} })); },
+    querySelectorAll() { return []; },
+    focus() {},
+    select() {},
+  };
+}
+const els = {};
+global.document = {
+  getElementById(id) { return els[id] || (els[id] = makeEl(id)); },
+  addEventListener() {},
+};
+global.location = { hash: "" };
+global.history = { replaceState() {} };
+global.marked = { use() {}, parse(s) { return s; } };
+global.localStorage = { getItem() { return null; }, setItem() {} };
+` + script + `
+function switchProject(name) {
+  const p = document.getElementById("projects");
+  p.trigger("click", {
+    closest(sel) {
+      if (sel === "button[data-project]") {
+        return { getAttribute(k) { return k === "data-project" ? name : null; } };
+      }
+      return null;
+    },
+  });
+}
+const closed = document.getElementById("closed-items");
+const results = {};
+for (const name of ["alpha", "beta", "gamma"]) {
+  switchProject(name);
+  results[name] = { hidden: closed.hasAttribute("hidden"), html: closed.innerHTML };
+}
+console.log(JSON.stringify(results));
+`
+	cmd := exec.Command(node, "-e", harness)
+	cmd.Env = append(os.Environ(), "BOARD_MODEL_JSON="+string(modelJSON))
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("node failed: %v\n%s", err, out)
+	}
+	var got map[string]struct {
+		Hidden bool   `json:"hidden"`
+		HTML   string `json:"html"`
+	}
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatalf("unmarshal node output %q: %v", out, err)
+	}
+	alpha := got["alpha"]
+	if alpha.Hidden {
+		t.Errorf("alpha #closed-items must not be hidden; got %+v", alpha)
+	}
+	for _, want := range []string{"Closed (2)", "c0002", "R0002", `badge s-closed`, ">closed<", ">retired<"} {
+		if !strings.Contains(alpha.HTML, want) {
+			t.Errorf("alpha #closed-items HTML missing %q: %s", want, alpha.HTML)
+		}
+	}
+	if strings.Contains(alpha.HTML, "c0099") {
+		t.Errorf("alpha #closed-items must exclude beta item c0099: %s", alpha.HTML)
+	}
+	beta := got["beta"]
+	if beta.Hidden || !strings.Contains(beta.HTML, "c0099") || strings.Contains(beta.HTML, "c0002") {
+		t.Errorf("beta #closed-items unexpected: %+v", beta)
+	}
+	gamma := got["gamma"]
+	if !gamma.Hidden || gamma.HTML != "" {
+		t.Errorf("gamma #closed-items must be hidden and empty: %+v", gamma)
 	}
 }

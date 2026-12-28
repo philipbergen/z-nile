@@ -536,7 +536,7 @@ func TestDispatchNewAdopt(t *testing.T) {
 			return ended(dispatch.OutcomeOK, "captured two", 30)
 		}
 		r.expect(r.run("new", "two issues", "--cli", "claude"), 1, "stop: z-ticket ended failed")
-		if newSt := loadAt("new", r.home("new")); newSt.Outcome != outcomeFailed || newSt.Run != nil || !strings.Contains(newSt.Detail, "z-ticket made 2 issues on origin/main, not one") {
+		if newSt := loadAt("new", r.home("new")); newSt.Outcome != outcomeFailed || newSt.Run != nil || !strings.Contains(newSt.Detail, "z-idea made 2 issues on origin/main, not one") {
 			t.Errorf("new/state.json = %+v", newSt)
 		}
 	})

@@ -870,6 +870,17 @@ func collect(ctx context.Context, env guardutil.Env) (*Model, []livefacts.Droppe
 	for n := range c.m.Rafts {
 		c.m.Rafts[n].Provenance = entries[c.m.Rafts[n].ID]
 	}
+	for _, d := range r.dropped {
+		c.m.Closed = append(c.m.Closed, ClosedItem{
+			ID:        d.ID,
+			Kind:      d.Kind,
+			Title:     d.Title,
+			Project:   d.Project,
+			Tributary: d.Tributary,
+			Stage:     "closed",
+			Reason:    d.State,
+		})
+	}
 	c.m.Problems = append(r.problems, problems...)
 	slices.Sort(c.m.Problems)
 	return c.m, r.dropped, nil

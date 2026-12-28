@@ -309,7 +309,7 @@ func movedNothing(f Facts, done string) string {
 	case done == "z-ready" && issue && f.Raft == "":
 		return fmt.Sprintf("z-ready ended but %s has no raft on origin/main", f.ID)
 	case done == "z-run" && raft && f.Where == "active" && (f.PR == nil || f.PR.State != "OPEN") && !(f.ReadyToFinish && (len(f.Unapproved) > 0 || !slices.Contains(f.AutoMerge, GateRun))):
-		return fmt.Sprintf("z-run ended but %s's top layer has no open pull request", f.ID)
+		return fmt.Sprintf("z-code ended but %s's top layer has no open pull request", f.ID)
 	}
 	return ""
 }
