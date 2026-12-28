@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f0843 Mockup — Sidepane Explainer, Full Ticket, 60% Width</title>
+<style>
+:root{
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc;
+  --line:#e3e0d6; --line-soft:#ece9e0; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a; --accent:#7a5a18; --accent-strong:#f4d98e;
+  --on-accent:#2c2723; --tint:#f8efd6; --tint-line:#a97f26; --focus:#7a5a18;
+  --shadow:0 10px 30px rgba(44,39,35,.16);
+  --easy:#0b6b62; --easy-bg:#d5f5ef; --normal:#7a4a00; --normal-bg:#fbefc6;
+  --ok:#146c34; --ok-bg:#d9f6e2; --back:#9a3705; --back-bg:#ffe6d3;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Geist",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038;
+  --line:#55493f; --line-soft:#3a332e; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba; --accent:#f4d98e; --accent-strong:#f4d98e;
+  --on-accent:#2c2723; --tint:#3a332e; --tint-line:#d4a550; --focus:#f4d98e;
+  --shadow:0 10px 30px rgba(0,0,0,.45);
+  --easy:#5eead4; --easy-bg:#0f3438; --normal:#fcd34d; --normal-bg:#372d10;
+  --ok:#86efac; --ok-bg:#123824; --back:#fdba74; --back-bg:#412912;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.55 var(--sans);overflow:hidden}
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh}
+.top{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.top h1{margin:0;font-family:var(--display);font-weight:400;font-size:21px}
+.top .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:8px;padding:4px 10px;font:inherit;font-size:12.5px;font-weight:650;cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--accent);background:var(--tint)}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn[aria-pressed="true"]{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.mono{font-family:var(--mono);font-size:.92em}
+.muted{color:var(--text-2)}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:650;border:1px solid var(--line);background:var(--surface-2);color:var(--text-2)}
+.c-normal{color:var(--normal);background:var(--normal-bg);border-color:var(--normal)}
+.c-ok{color:var(--ok);background:var(--ok-bg);border-color:var(--ok)}
+.c-easy{color:var(--easy);background:var(--easy-bg);border-color:var(--easy)}
+.board{padding:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-content:start;overflow:auto}
+.card{border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);padding:12px;display:grid;gap:6px;cursor:pointer;text-align:left;color:var(--text)}
+.card:hover{border-color:var(--accent);background:var(--tint)}
+.card[aria-current="true"]{border:2px solid var(--accent);background:var(--tint)}
+.card .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gv-sidepane{position:fixed;top:52px;right:0;bottom:0;width:min(520px,96vw);z-index:65;background:var(--surface);color:var(--text);border-left:2px solid var(--line-ui);box-shadow:var(--shadow);padding:14px 16px 40px;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:10px;transition:width .16s ease}
+.gv-sidepane[data-expanded="true"]{width:60vw}
+.gv-sidepane[data-open="false"]{display:none}
+.gv-pane-h{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px;min-width:0}
+.gv-pane-h h2{margin:0;font-size:17px;min-width:0;overflow-wrap:anywhere}
+.gv-pane-h-acts{display:flex;align-items:center;gap:6px;flex:none}
+.gv-sp-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.gv-sp-tab{border:1px solid var(--line-ui);background:var(--surface-2);color:var(--text);border-radius:8px;padding:4px 10px;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.gv-sp-tab[aria-selected="true"]{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.gv-sp-sec{border:1px solid var(--line-soft);border-radius:10px;padding:10px;background:var(--bg);display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.gv-sp-sec h3,.gv-sp-sec h4{margin:0;font-size:13.5px}
+.gv-sp-sec p{margin:0;font-size:13px}
+.gv-sp-actions{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.gv-code{margin:0;font-family:var(--mono);font-size:11.5px;line-height:1.45;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-x:auto;white-space:pre;max-height:none}
+.gv-sp-member{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);display:grid;gap:4px;font-size:12.5px}
+.exp-note{position:fixed;left:12px;bottom:10px;background:var(--back-bg);color:var(--back);border:1px solid var(--back);border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>God View — Sidepane Mockup (f0843)</h1>
+    <span class="chip c-normal">made-up data</span>
+    <span class="sp"></span>
+    <span class="muted mono" id="width-readout">width: min(520px, 96vw)</span>
+    <button type="button" class="btn ghost" id="theme-btn">Dark theme</button>
+  </header>
+  <main class="board" id="board"></main>
+</div>
+
+<aside class="gv-sidepane" id="sp" data-open="true" data-expanded="false" aria-label="Item Sidepane">
+  <header class="gv-pane-h">
+    <h2 id="sp-title">f0901</h2>
+    <div class="gv-pane-h-acts">
+      <button type="button" class="btn ghost" id="expand-btn" aria-pressed="false" aria-label="Expand side pane to 60% width">Expand 60%</button>
+      <button type="button" class="btn ghost" id="close-btn">Close</button>
+    </div>
+  </header>
+  <div id="sp-body"></div>
+</aside>
+
+<div class="exp-note">Mockup: made-up data, nothing is saved</div>
+
+<script>
+"use strict";
+const ITEMS = {
+  f0901: {
+    id: "f0901",
+    kind: "ticket",
+    title: "Show full ticket markdown with direct explainer link",
+    risk: "normal",
+    state: "active",
+    hasExplainer: true,
+    hash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    summary: [
+      ["Problem", "The side pane previously showed clipped previews ending in ellipses and dropped sections such as Steelman, Unknowns & experiments, Regression guard, Implementation steps, and Verification log."],
+      ["Non-goals", "Do not mark cards that lack an explainer.html file. Do not persist width in localStorage. Do not add a drag-resize handle."],
+      ["Solution", "Serve committed explainer.html at GET /explainer/<id> with a strict no-script CSP, include unclipped doc_sections in /api/item/<id>, remove .gv-code max-height inside the side pane, and add an Expand 60% header toggle."],
+      ["Steelman", "Simpler: return every ## section directly in /api/item/<id> without introducing a second markdown endpoint or client-side parser."],
+    ],
+    design: [
+      ["Architecture", "Reuses trackerfmt.CodeMap so fenced ## headings are never mistaken for section breaks. All ticket sections scroll vertically inside .gv-sidepane with overflow-x: hidden."],
+      ["Unknowns & experiments", "E1 (run): Verified 122 explainer.html files total 1.57 MB across trackers; done explainers are read lazily by blob SHA so startup RAM stays flat."],
+      ["Regression guard", "Overrides: none. Keeps 64 KiB cap on specs[] per f0712 while removing truncation on ticket markdown fields."],
+      ["Implementation steps", "1. Index has_explainer + blob SHA.\n2. Serve GET /explainer/<id> with strict CSP.\n3. Add doc_sections to ItemJSON.\n4. Render all sections + Open explainer link + Expand 60% toggle."],
+    ],
+    tests: [
+      ["Acceptance criteria", "AC1: /explainer/<id> serves HTML with strict CSP and 404/405/403 guards.\nAC2: has_explainer links only tickets that have explainer.html.\nAC3: doc_sections returns every ## heading unclipped.\nAC4: side pane shows complete ticket with zero ellipsis truncation.\nAC5: Expand 60% toggles data-expanded and width:60vw."],
+      ["Verification log", "2026-12-28: Stub sanity check passed in .cache/.tmp. End of verification log stays fully visible with vertical scrolling."],
+    ],
+    checkSh: Array.from({ length: 24 }, (_, i) => `check "AC${(i % 5) + 1}: line ${i + 1} stays fully visible without a 360px box cap" true`).join("\n"),
+    reviews: [["design-review-001.md", "No findings yet — normal tickets are reviewed at final review."]],
+    diff: "Last approved: 2026-12-28",
+  },
+  f0902: {
+    id: "f0902",
+    kind: "ticket",
+    title: "Ticket without explainer page (no badge on card)",
+    risk: "normal",
+    state: "backlog",
+    hasExplainer: false,
+    hash: "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+    summary: [
+      ["Problem", "This ticket has no explainer.html yet."],
+      ["Solution", "Neither the card nor the side pane displays an Open explainer link or a missing-explainer indicator."],
+    ],
+    design: [["Architecture", "Omitting has_explainer hides the action link cleanly."]],
+    tests: [["Acceptance criteria", "AC2: Absent explainer omits link and emits no missing indicator."]],
+    checkSh: 'check "AC2: no explainer link" true',
+    reviews: [],
+    diff: "No recorded approval baseline yet.",
+  },
+  R0900: {
+    id: "R0900",
+    kind: "raft",
+    title: "Sidepane improvements raft",
+    risk: "normal",
+    state: "active",
+    hasExplainer: false,
+    members: ["f0901", "f0902"],
+    summary: [
+      ["Theme", "Bring explainer links, complete untruncated ticket rendering, and 60% width expansion to the God View side pane."],
+    ],
+    design: [["Order", "f0901 then f0902."]],
+    tests: [["RC1", "All member checks green."]],
+    checkSh: "",
+    reviews: [],
+    diff: "Member contract states displayed in full.",
+  },
+};
+
+let sel = "f0901", tab = "summary", expanded = false, open = true;
+const sp = document.getElementById("sp");
+const board = document.getElementById("board");
+const expandBtn = document.getElementById("expand-btn");
+const widthReadout = document.getElementById("width-readout");
+
+function renderBoard() {
+  board.innerHTML = Object.values(ITEMS).map(it =>
+    `<button type="button" class="card" data-pick="${it.id}" aria-current="${open && sel === it.id ? "true" : "false"}">` +
+    `<div class="row"><span class="mono"><strong>${it.id}</strong></span><span class="chip">${it.state}</span><span class="chip c-normal">${it.risk}</span></div>` +
+    `<div>${it.title}</div>` +
+    `</button>`
+  ).join("");
+}
+
+function renderPane() {
+  const it = ITEMS[sel];
+  sp.setAttribute("data-open", open ? "true" : "false");
+  sp.setAttribute("data-expanded", expanded ? "true" : "false");
+  expandBtn.setAttribute("aria-pressed", expanded ? "true" : "false");
+  expandBtn.textContent = expanded ? "Default width" : "Expand 60%";
+  expandBtn.setAttribute("aria-label", expanded ? "Collapse side pane to default width" : "Expand side pane to 60% width");
+  widthReadout.textContent = expanded ? "width: 60vw" : "width: min(520px, 96vw)";
+  document.getElementById("sp-title").textContent = it.id;
+
+  const expLink = it.hasExplainer
+    ? `<a class="btn" href="#explainer-${it.id}" id="open-exp">Open explainer</a>`
+    : "";
+  const tabs = ["summary", "design", "tests", "reviews", "diff"];
+  const tabBar = `<div class="gv-sp-tabs" role="tablist">${tabs.map(t =>
+    `<button type="button" class="gv-sp-tab" role="tab" data-tab="${t}" aria-selected="${tab === t ? "true" : "false"}">${t[0].toUpperCase() + t.slice(1)}</button>`
+  ).join("")}</div>`;
+
+  let body = "";
+  if (tab === "summary") {
+    body += `<div class="gv-sp-sec"><h3><span class="mono">${it.id}</span> ${it.title}</h3><div class="gv-sp-actions">${expLink}<button type="button" class="btn">Copy path cmd</button></div></div>`;
+    if (it.members) {
+      body += `<div class="gv-sp-sec"><h4>Members (${it.members.length})</h4>` + it.members.map(mid => {
+        const m = ITEMS[mid];
+        return `<div class="gv-sp-member"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="mono"><strong>${m.id}</strong></span><span class="chip">${m.state}</span>${m.hasExplainer ? `<a class="chip c-easy" href="#explainer-${m.id}">Explainer</a>` : ""}</div><div>${m.title}</div></div>`;
+      }).join("") + `</div>`;
+    }
+    body += it.summary.map(([h, t]) => `<div class="gv-sp-sec"><h4>${h}</h4><p>${t}</p></div>`).join("");
+  } else if (tab === "design") {
+    body += it.design.map(([h, t]) => `<div class="gv-sp-sec"><h4>${h}</h4><p style="white-space:pre-wrap">${t}</p></div>`).join("");
+  } else if (tab === "tests") {
+    body += it.tests.map(([h, t]) => `<div class="gv-sp-sec"><h4>${h}</h4><p style="white-space:pre-wrap">${t}</p></div>`).join("");
+    if (it.checkSh) body += `<div class="gv-sp-sec"><h4>check.sh (full, no 360px max-height)</h4><pre class="gv-code"><code>${it.checkSh}</code></pre></div>`;
+  } else if (tab === "reviews") {
+    body += it.reviews.length
+      ? it.reviews.map(([n, t]) => `<div class="gv-sp-sec"><h4 class="mono">${n}</h4><p>${t}</p></div>`).join("")
+      : `<div class="gv-sp-sec"><p class="muted">No reviews recorded.</p></div>`;
+  } else {
+    body += `<div class="gv-sp-sec"><h4>Contract &amp; approval</h4><p>${it.diff}</p>${it.hash ? `<p class="muted">Contract hash: <code class="mono" style="overflow-wrap:anywhere">${it.hash}</code></p>` : ""}</div>`;
+  }
+  document.getElementById("sp-body").innerHTML = tabBar + body;
+}
+
+board.addEventListener("click", e => {
+  const b = e.target.closest("[data-pick]");
+  if (!b) return;
+  sel = b.getAttribute("data-pick");
+  open = true;
+  renderBoard();
+  renderPane();
+});
+document.getElementById("sp-body").addEventListener("click", e => {
+  const tb = e.target.closest("[data-tab]");
+  if (tb) { tab = tb.getAttribute("data-tab"); renderPane(); return; }
+  const ex = e.target.closest("#open-exp");
+  if (ex) { e.preventDefault(); alert("Live app opens GET /explainer/" + sel + " in a new tab with strict no-script CSP."); }
+});
+expandBtn.addEventListener("click", () => { expanded = !expanded; renderPane(); });
+document.getElementById("close-btn").addEventListener("click", () => { open = false; expanded = false; renderBoard(); renderPane(); });
+document.getElementById("theme-btn").addEventListener("click", e => {
+  const root = document.documentElement;
+  const dark = root.getAttribute("data-theme") !== "dark";
+  root.setAttribute("data-theme", dark ? "dark" : "light");
+  e.target.textContent = dark ? "Light theme" : "Dark theme";
+});
+renderBoard();
+renderPane();
+</script>
+</body>
+</html>
