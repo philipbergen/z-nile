@@ -1,0 +1,5 @@
+z-nile/app/index.html
+z-nile/app/live.js
+z-nile/go/internal/trackerindex/itemview.go
+z-nile/go/internal/trackerindex/parity_test.go
+z-nile/tests/tooling/app-live.node.js

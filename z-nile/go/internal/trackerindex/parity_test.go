@@ -741,3 +741,68 @@ func TestItemJSONIncludesGoAndNodeSpecsExcludesWatch(t *testing.T) {
 		t.Fatalf("AcceptanceSpecs (approval-hash parity) unexpectedly includes non-.spec.luau files: %v", snap.Items["f0070"].AcceptanceSpecs)
 	}
 }
+
+func TestItemJSONServesRaftTheme(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	env := gittest.Env(t)
+	tmp := t.TempDir()
+	origin := filepath.Join(tmp, "origin.git")
+	repo := filepath.Join(tmp, "repo")
+	gittest.Run(t, tmp, env, "init", "-q", "--bare", "-b", "main", origin)
+	gittest.Run(t, tmp, env, "clone", "-q", origin, repo)
+
+	writeFile := func(rel, body string) {
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeFile(".trackers/z-nile/tributaries.toml", "[[tributary]]\nname = \"ui\"\npurpose = \"UI\"\n")
+	writeFile(".trackers/z-nile/rafts/R0080/R0080.md", "---\nid: R0080\ntype: feature\ntitle: Theme raft\nslug: theme-raft\nissues: [f0081]\ntributary: ui\ndesign: ready\ncreated: 2026-12-21\nstatus: prepared\n---\n\n# R0080\r\n\r\n## Theme\r\nRaft theme body text.\r\n\r\n## Order & dependencies\r\nf0081\r\n")
+	writeFile(".trackers/z-nile/issues/f0081/f0081.md", "---\nid: f0081\ntype: feature\ntitle: Theme child\nslug: theme-child\nraft: R0080\ntributary: ui\ndesign: ready\ncreated: 2026-12-21\nstatus: prepared\n---\n\n# f0081\n\n## Problem\nP\n\n## Theme\nIgnored on issue.\n")
+	gittest.Run(t, repo, env, "add", "-A")
+	gittest.Run(t, repo, env, "commit", "-q", "-m", "seed R0080")
+	gittest.Run(t, repo, env, "push", "-q", "origin", "main")
+
+	idx := New(Config{RepoRoot: repo})
+	rb, _, ok := idx.ItemJSON(ctx, "R0080")
+	if !ok {
+		t.Fatal("ItemJSON(R0080) returned ok=false")
+	}
+	var rEnv struct {
+		Item map[string]any `json:"item"`
+	}
+	if err := json.Unmarshal(rb, &rEnv); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := rEnv.Item["theme"].(string); got != "Raft theme body text." {
+		t.Fatalf("R0080 theme = %q, want %q", got, "Raft theme body text.")
+	}
+	ib, _, ok := idx.ItemJSON(ctx, "f0081")
+	if !ok {
+		t.Fatal("ItemJSON(f0081) returned ok=false")
+	}
+	var iEnv struct {
+		Item map[string]any `json:"item"`
+	}
+	if err := json.Unmarshal(ib, &iEnv); err != nil {
+		t.Fatal(err)
+	}
+	if _, has := iEnv.Item["theme"]; has {
+		t.Fatalf("f0081 unexpectedly carries theme key: %v", iEnv.Item["theme"])
+	}
+	if got := extractSection("", "Theme"); got != "" {
+		t.Fatalf("extractSection empty doc = %q, want empty", got)
+	}
+	if got := extractSection("## Theme\nBody", ""); got != "" {
+		t.Fatalf("extractSection empty heading = %q, want empty", got)
+	}
+	if got := extractSection("## Other\nBody", "Theme"); got != "" {
+		t.Fatalf("extractSection missing heading = %q, want empty", got)
+	}
+}

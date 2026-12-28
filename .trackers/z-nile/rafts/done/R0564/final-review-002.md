@@ -1,0 +1,31 @@
+# Review 002: R0564 (final mode)
+Inputs: commit 55067308d65a9ce35ce61a2b7cf548b44abea8e2 (`git diff origin/main...HEAD`), delta commits `10f0ebb9b05a`..`55067308d65a`, `.trackers/z-nile/rafts/active/R0564/{final-review-001.md,final-refute-001.md,trace-001.md}`, `z-nile/app/{index.html,live.js}`, `z-nile/tests/tooling/app-live.node.js`, sequestration diff against `origin/main`
+
+### F1 [high] Round 1 fixes landed after the finish commit without re-running `./zn finish f0758`, leaving the trace stale and `final-refute-001.md` citing an empty commit
+Where: `R0564/1/f0758` (`10f0ebb9b05a`, `104f0094f48d`), `.trackers/z-nile/rafts/active/R0564/final-refute-001.md:1-3`, `.trackers/z-nile/rafts/active/R0564/trace-001.md:3`
+Evidence:
+- `./zn trace R0564` exits 1 with `f0758 is not finished: zn finish f0758`.
+- `./zn trace R0564 --check --file /Users/philipbergen/code/pickman/.cache/dispatch/R0564/trace.md` (and on `trace-001.md`) exits 1 with `row Commit, commit: table is stale (commit 10f0ebb9b05a on R0564/1/f0758 touches non-tracker file z-nile/app/index.html after finish)`.
+- `git show --stat 10f0ebb9b05a` (`R0564: final-review-001`) contains the F1–F3 code edits to `z-nile/app/index.html`, `z-nile/app/live.js`, and `z-nile/tests/tooling/app-live.node.js` on top of the finish commit `15480af6e109` (`f0758: Grand Plan right-sidebar drill-down with Back scroll restore`).
+- `git show --stat 104f0094f48d` (`R0564/f0758: fix final-review-001 F1-F3 ...`) has `+0/-0` code changes (only `spend.d/m5-max.local-5d309625.tsv` and `spend.md`), contradicting `fixed 104f0094f4` in `.trackers/z-nile/rafts/active/R0564/final-refute-001.md:1-3`.
+Critique: While the code and test changes for Round 1 F1–F3 are themselves correct and pass all checks, leaving non-tracker edits committed after the layer's finish commit breaks `./zn trace R0564`, fails `./zn trace R0564 --check`, and will block `./zn done R0564`. A tempting shortcut is to hand-edit `Commit:` in `trace.md` to `10f0ebb9b05a` or `55067308d65a`, which still fails `zn trace --check` because `StaleReasonFor` requires all non-tracker edits to be inside the top layer's single finish commit (`f0758: Grand Plan right-sidebar drill-down with Back scroll restore`).
+Consequences: Running `./zn finish f0758` squashes the layer (including the F1–F3 fixes and review/refute/trace files) into a fresh finish commit on `R0564/1/f0758` and updates `results.txt`; repointing `trace.md`'s `Commit:` to that new finish SHA and pushing with `--force-with-lease` makes `./zn trace R0564` and `./zn trace R0564 --check` pass cleanly so `./zn done R0564` can land.
+Recommendation: Run `./zn finish f0758` in `.worktree/R0564` so the F1–F3 edits are folded into `f0758`'s finish commit, verify `./zn trace R0564` succeeds, update `trace.md`'s `Commit:` to the new finish SHA, verify `./zn trace R0564 --check` exits 0, and record the actual finish SHA in `final-refute-002.md`.
+Lesson: zz-execute/final-lessons-ride-a-refinish
+Erred: zz-execute
+Upstream: none
+
+## Round 1 answers audit
+- **F1 [high] (`.gp-id-link` contrast)**: Accepted (code fix verified). `z-nile/app/index.html:350` changes `color:var(--accent-strong)` to `color:var(--accent)`, and `z-nile/tests/tooling/app-live.node.js:428-430` adds the regression check. (See F1 above for commit/finish hygiene.)
+- **F2 [medium] (`.gv-sp-body` flex layout)**: Accepted (code fix verified). `z-nile/app/index.html:336` adds `.gv-sp-body{display:flex;flex-direction:column;gap:10px;min-width:0}`, line 338 removes the redundant `margin-bottom:8px` on `.gp-rp-back`, `.gv-sp-tabs`/`.gv-sp-panel` remain unaffected, and `z-nile/tests/tooling/app-live.node.js:431-432` adds the regression check.
+- **F3 [low] (Back button on missing unit)**: Accepted (code fix verified). `z-nile/app/live.js:3062-3066` moves `backBtnHtml` above `if (!u && !apEntry && !full)` and prepends it in the missing-unit branch; `z-nile/tests/tooling/app-live.node.js:433-445` tests drilling into missing `f9999` and asserts the Back button and message both render.
+
+## Audit summary (Round 2 delta)
+- **Tests re-run on HEAD (`55067308d65a`)**: `TestAC1`–`TestAC5` in `sidebar_detail_test.go` (5/5 pass, 19.83s), `app-live.node.js` (including new F1–F3 assertions), `app-surfaces.node.js`, `app-links.node.js`, `f0482/app-owner-ui.node.js`, `f0630/colours.test.mjs`, `f0580/colours.test.mjs`, `f0703/tributary-tiers.test.mjs`, `f0712/godview-elk.test.mjs`, and `./zn promote-check R0564` all passed. (`./zn check f0758` failed only on `pickman_signal_jail` because this outer sandbox disallows nested `sandbox-exec`, same as Round 1.)
+- **Sequestration & Acceptance audit**: Pass. `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**' '.trackers/**/check.sh' '.trackers/**/acceptance/**'` lists only `A .trackers/z-nile/issues/active/f0758/acceptance/watch.txt` (generated by `./zn finish`); zero existing files under `acceptance/` or `check.sh` were modified, so no adapted acceptance files require `Acceptance audit:` lines.
+- **Trace check**: Failed — see F1 (`table is stale` because `10f0ebb9b05a` modified non-tracker files after finish commit `15480af6e109`).
+
+## Judged criteria (final mode)
+- none (`f0758` has Checked criteria AC1–AC5 only).
+
+Verdict: changes

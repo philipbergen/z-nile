@@ -272,6 +272,7 @@
       }
       const aTag = (href, inner) => { node("a"); return '<a href="' + esc(href) + '">' + inner + "</a>"; };
       const idHtml = (id, ctx) => {
+        if (opt.selfId && id === opt.selfId) return null;
         const href = idHref(id, known);
         if (href) return aTag(href, esc(id));
         if (typeof opt.missing === "string" && opt.missing) { node("span"); return '<span class="md-miss" title="' + esc(opt.missing) + '">' + esc(id) + "</span>"; }
@@ -1988,6 +1989,21 @@
           }
         }
       }
+      const tribPurposes = new Map();
+      if (thOk) {
+        for (const t of themesResp.facts.themes) {
+          if (!isObj(t) || !t.id) continue;
+          const tid = S(t.id);
+          const pText = S(t.purpose).trim();
+          if (!pText) continue;
+          if (!tribPurposes.has(tid)) tribPurposes.set(tid, []);
+          const list = tribPurposes.get(tid);
+          const proj = S(t.project);
+          if (!list.some(x => x.project === proj && x.text === pText)) {
+            list.push({ project: proj, text: pText });
+          }
+        }
+      }
       const unlandedDepCount = new Map();
       for (const u of allTopUnits) {
         if (u.state !== "backlog" && u.state !== "active") continue;
@@ -2402,7 +2418,14 @@
         const cfd = buildCfdSeries(cfdCounts, cfdStart, cfdEnd, 8);
         const phaseHours = estimatePhaseHours(cfdCounts);
         const projects = Array.from(new Set(colNodes.map(n => n.project).filter(Boolean))).sort();
-        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes, depthBoxes: colBoxes, stats: cs, placement, isDone, blockedByTribs, blockingTribs, lastRun, lastRunLabel, projects, cfdCounts, cfd, phaseHours };
+        const rawPurposes = tribPurposes.get(trib) || [];
+        const distinctTexts = [];
+        for (const p of rawPurposes) {
+          if (distinctTexts.indexOf(p.text) < 0) distinctTexts.push(p.text);
+        }
+        const purposes = distinctTexts.length === 1 ? [{ project: "", text: distinctTexts[0] }] : rawPurposes.slice();
+        const purpose = distinctTexts.join("\n\n");
+        return { tributary: trib, x: cm.x, w: cm.w, nodes: colNodes, depthBoxes: colBoxes, stats: cs, placement, isDone, blockedByTribs, blockingTribs, lastRun, lastRunLabel, projects, purpose, purposes, cfdCounts, cfd, phaseHours };
       });
       const sortGpCols = (p, q) => (q.lastRun - p.lastRun) || (p.tributary < q.tributary ? -1 : p.tributary > q.tributary ? 1 : 0);
       const grandPlan = {
@@ -2562,6 +2585,8 @@
         waitKindOf,
         effOf,
         stateOf,
+        tierOf,
+        tribPurposes,
         topoMembers,
         nodeW: NODE_W,
         nodeH: NODE_H,
@@ -2768,6 +2793,7 @@
             '<span class="gp-last-run mono">last run ' + esc(c.lastRunLabel || "—") + "</span>" +
           "</div>" +
           pills +
+          '<button type="button" class="gv-ctl-btn gp-open-trib-btn" data-gp-open-trib="' + esc(c.tributary) + '" aria-label="Inspect ' + esc(c.tributary) + ' tributary">Details</button>' +
         "</header>" +
         xdepRow +
         renderGrandPlanMetrics(c) +
@@ -2960,8 +2986,225 @@
       "</aside>";
     }
 
+    function reverseUnblocks(model, id) {
+      if (!model || !id || !model.indexById || typeof model.effOf !== "function") return [];
+      const out = [];
+      for (const other of model.indexById.values()) {
+        if (!other || other.id === id) continue;
+        if (other.state === "closed" || other.state === "retired" || other.state === "withdrawn") continue;
+        if (model.effOf(other).indexOf(id) >= 0) out.push(other);
+      }
+      out.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+      return out;
+    }
+
+    function buildTribDetail(model, trib) {
+      const t = S(trib);
+      const col = model && Array.isArray(model.columns) ? model.columns.find(c => c.tributary === t) || null : null;
+      const rawPurposes = model && model.tribPurposes && model.tribPurposes.has(t) ? model.tribPurposes.get(t) : [];
+      const distinctTexts = [];
+      for (const p of rawPurposes) {
+        if (distinctTexts.indexOf(p.text) < 0) distinctTexts.push(p.text);
+      }
+      const purposes = distinctTexts.length === 1 ? [{ project: "", text: distinctTexts[0] }] : rawPurposes.slice();
+      const isTerminal = u => !u || u.state === "closed" || u.state === "retired" || u.state === "withdrawn";
+      const allById = model && model.indexById ? model.indexById : new Map();
+      const rankOf = tier => (GV_TIER_RANK[tier] == null ? 99 : GV_TIER_RANK[tier]);
+      const tierOfUnit = u => (model && model.tierOf && model.tierOf.has(u.id) ? model.tierOf.get(u.id) : (u.state === "done" ? "past" : u.state === "active" ? "current" : "backlog"));
+      const depTribsOf = u => {
+        if (!u || typeof model.effOf !== "function") return [];
+        const set = new Set();
+        for (const d of model.effOf(u)) {
+          const du = allById.get(d);
+          if (!du || du.state !== "backlog" && du.state !== "active") continue;
+          const dt = du.tributary || "unsorted";
+          if (dt && dt !== t) set.add(dt);
+        }
+        return Array.from(set).sort();
+      };
+      const projSet = new Set(col && Array.isArray(col.projects) ? col.projects : []);
+      const raftList = [];
+      const memberSet = new Set();
+      const looseList = [];
+      const blockedBySet = new Set(col && Array.isArray(col.blockedByTribs) ? col.blockedByTribs : []);
+      const blockingSet = new Set(col && Array.isArray(col.blockingTribs) ? col.blockingTribs : []);
+      let lastRun = col && typeof col.lastRun === "number" ? col.lastRun : 0;
+      let hasOpen = false;
+      let hasAny = false;
+      for (const u of allById.values()) {
+        if (isTerminal(u)) continue;
+        if (u.kind === "raft") {
+          for (const mid of u.members || []) memberSet.add(mid);
+        }
+      }
+      for (const u of allById.values()) {
+        if (isTerminal(u)) continue;
+        const uTrib = u.tributary || "unsorted";
+        if (uTrib !== t) continue;
+        hasAny = true;
+        if (u.project) projSet.add(u.project);
+        if (u.state !== "done") hasOpen = true;
+        if (typeof u.since === "number" && u.since > lastRun) lastRun = u.since;
+        if (u.kind === "raft") {
+          const members = [];
+          for (const mid of u.members || []) {
+            const mu = allById.get(mid);
+            if (isTerminal(mu)) continue;
+            members.push({
+              id: mu.id,
+              title: mu.title,
+              state: mu.state,
+              tier: tierOfUnit(mu),
+              risk: mu.risk,
+              depTribs: depTribsOf(mu),
+            });
+          }
+          raftList.push({
+            id: u.id,
+            title: u.title,
+            project: u.project,
+            state: u.state,
+            tier: tierOfUnit(u),
+            risk: u.risk,
+            design_stage: u.design_stage,
+            depTribs: depTribsOf(u),
+            members,
+          });
+        } else if (!u.raft && !memberSet.has(u.id)) {
+          looseList.push({
+            id: u.id,
+            title: u.title,
+            project: u.project,
+            state: u.state,
+            tier: tierOfUnit(u),
+            risk: u.risk,
+            depTribs: depTribsOf(u),
+          });
+        }
+      }
+      for (const u of allById.values()) {
+        if (isTerminal(u) || (u.state !== "backlog" && u.state !== "active")) continue;
+        if (u.raft || memberSet.has(u.id)) continue;
+        const uTrib = u.tributary || "unsorted";
+        for (const d of (typeof model.effOf === "function" ? model.effOf(u) : [])) {
+          const du = allById.get(d);
+          if (!du || (du.state !== "backlog" && du.state !== "active")) continue;
+          const dTrib = du.tributary || "unsorted";
+          if (uTrib === t && dTrib !== t) blockedBySet.add(dTrib);
+          if (dTrib === t && uTrib !== t) blockingSet.add(uTrib);
+        }
+      }
+      const sortEntry = (p, q) => (rankOf(p.tier) - rankOf(q.tier)) || (p.id < q.id ? -1 : p.id > q.id ? 1 : 0);
+      raftList.sort(sortEntry);
+      looseList.sort(sortEntry);
+      const blockedByTribs = Array.from(blockedBySet).sort();
+      const blockingTribs = Array.from(blockingSet).sort();
+      const exists = !!col || hasAny || rawPurposes.length > 0 || (model && Array.isArray(model.tributaries) && model.tributaries.indexOf(t) >= 0);
+      const isDone = col ? col.isDone : (hasAny && !hasOpen);
+      const lastRunLabel = lastRun > 0 ? new Date(lastRun * 1000).toISOString().slice(0, 10) : "—";
+      const placement = col ? col.placement : (blockedByTribs.length > 0 ? "blocked" : blockingTribs.length > 0 ? "blocking" : "recent");
+      let ticketCount = looseList.length;
+      for (const rf of raftList) ticketCount += rf.members.length;
+      return {
+        tributary: t,
+        exists,
+        purposes,
+        projects: Array.from(projSet).sort(),
+        placement,
+        isDone,
+        lastRun,
+        lastRunLabel,
+        blockedByTribs,
+        blockingTribs,
+        rafts: raftList,
+        looseTickets: looseList,
+        raftCount: raftList.length,
+        ticketCount,
+      };
+    }
+
+    function formatCostMeta(cost) {
+      if (!isObj(cost)) return "unmeasured";
+      const parts = [];
+      if (typeof cost.tokens === "number" && Number.isFinite(cost.tokens) && cost.tokens > 0) {
+        parts.push(cost.tokens.toLocaleString("en-US") + " tok");
+      }
+      if (typeof cost.usd === "number" && Number.isFinite(cost.usd) && cost.usd > 0) {
+        parts.push("$" + cost.usd.toFixed(2));
+      }
+      return parts.length ? parts.join(" · ") : "unmeasured";
+    }
+
     function renderSidepane(model, opts) {
       opts = opts || {};
+      const spView = opts.sidepaneView === "trib" ? "trib" : "item";
+      const selTrib = S(opts.selectedTrib);
+      const originTrib = S(opts.originTrib);
+      const slotsHtml = '<div class="gv-sp-slots">' +
+        '<div data-slot="god.sidepane-tabs"></div>' +
+        '<div data-slot="god.sidepane-openers"></div>' +
+        '<div data-slot="god.sidepane-explainer"></div>' +
+        '<div data-slot="god.sidepane-triage"></div>' +
+        '<div data-slot="god.sidepane-run"></div>' +
+        '<div data-slot="god.sidepane-talk"></div>' +
+      "</div>";
+      if (spView === "trib") {
+        const open = !!opts.open && !!selTrib;
+        const det = selTrib ? buildTribDetail(model, selTrib) : null;
+        let bodyHtml = '<p class="muted">Select a tributary to inspect its description, rafts, loose tickets, and cross-tributary dependencies.</p>';
+        let heading = "Tributary";
+        if (det) {
+          heading = det.tributary + " (" + det.raftCount + " " + (det.raftCount === 1 ? "raft" : "rafts") + ", " + det.looseTickets.length + " loose)";
+          const purposeHtml = det.purposes.length
+            ? det.purposes.map(p => '<div class="gp-rp-purpose-item">' + (p.project ? '<span class="gv-proj ' + projectBadge(p.project).cls + '">' + esc(p.project) + "</span>" : "") + "<span>" + esc(p.text) + "</span></div>").join("")
+            : '<p class="muted">No description recorded for this tributary.</p>';
+          const xIn = det.blockedByTribs.map(tr => '<button type="button" class="gv-xdep gv-xdep-up" data-gp-open-trib="' + esc(tr) + '">← ' + esc(tr) + "</button>").join("");
+          const xOut = det.blockingTribs.map(tr => '<button type="button" class="gv-xdep gv-xdep-down" data-gp-open-trib="' + esc(tr) + '">→ ' + esc(tr) + "</button>").join("");
+          const xDepsHtml = (xIn || xOut) ? '<div class="gp-rp-xdeps">' + xIn + xOut + "</div>" : "";
+          const renderTicketRow = m => {
+            const dChips = (m.depTribs || []).length
+              ? '<span class="gp-dep-chips">' + m.depTribs.map(dt => '<button type="button" class="gv-xdep gv-xdep-up" data-gp-open-trib="' + esc(dt) + '">← ' + esc(dt) + "</button>").join("") + "</span>"
+              : "";
+            return '<div class="gp-ticket-row">' +
+              '<button type="button" class="gp-id-link mono" data-gp-open-id="' + esc(m.id) + '">' + esc(m.id) + "</button>" +
+              '<span class="gp-ticket-title">' + esc(md.visible(m.title || m.id)) + "</span>" +
+              (m.state ? '<span class="chip">' + esc(m.state) + "</span>" : "") +
+              (m.risk ? '<span class="chip ' + (m.risk === "risky" ? "c-risky" : m.risk === "easy" ? "c-easy" : "c-normal") + '">' + esc(m.risk) + "</span>" : "") +
+              dChips +
+            "</div>";
+          };
+          const raftsHtml = det.rafts.map(rf => {
+            const mRows = rf.members.map(renderTicketRow).join("");
+            const rDeps = (rf.depTribs || []).length
+              ? '<span class="gp-dep-chips">' + rf.depTribs.map(dt => '<span class="chip">← ' + esc(dt) + "</span>").join("") + "</span>"
+              : "";
+            return '<section class="gp-raft-card">' +
+              '<button type="button" class="gp-raft-head" data-gp-open-id="' + esc(rf.id) + '">' +
+                '<span class="mono">' + esc(rf.id) + "</span>" +
+                '<span>' + esc(md.visible(rf.title || rf.id)) + "</span>" +
+                (rf.state ? '<span class="chip">' + esc(rf.state) + "</span>" : "") +
+                (rf.risk ? '<span class="chip ' + (rf.risk === "risky" ? "c-risky" : rf.risk === "easy" ? "c-easy" : "c-normal") + '">' + esc(rf.risk) + "</span>" : "") +
+                rDeps +
+              "</button>" +
+              (mRows || '<div class="gp-ticket-row"><span class="muted">No active or backlog members.</span></div>') +
+            "</section>";
+          }).join("");
+          const looseHtml = det.looseTickets.length
+            ? '<section class="gp-raft-card" data-gp-loose="true">' +
+                '<div class="gp-raft-head"><span>Loose tickets (' + det.looseTickets.length + ")</span></div>" +
+                det.looseTickets.map(renderTicketRow).join("") +
+              "</section>"
+            : "";
+          const emptyTrib = (!raftsHtml && !looseHtml) ? '<p class="muted">No non-terminal rafts or loose tickets in this tributary.</p>' : "";
+          bodyHtml = '<div class="gp-rp-purpose">' + purposeHtml + "</div>" + xDepsHtml + raftsHtml + looseHtml + emptyTrib;
+        }
+        return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-selected="" data-sp-view="trib" data-selected-trib="' + esc(open ? selTrib : "") + '" aria-label="Item Sidepane">' +
+          '<header class="gv-pane-h"><h2>' + esc(heading) + '</h2><button type="button" class="btn ghost sm" data-gv-act="close-sidepane" data-k="gv-sp-close">Close</button></header>' +
+          '<div data-region="owner-sidepane"></div>' +
+          '<div class="gv-sp-body">' + bodyHtml + "</div>" +
+          slotsHtml +
+        "</aside>";
+      }
       const open = !!opts.open && !!model.selectedId;
       const id = open ? model.selectedId : "";
       const activeTab = ["summary", "design", "tests", "reviews", "diff"].indexOf(opts.sidepaneTab) >= 0 ? opts.sidepaneTab : "summary";
@@ -2978,9 +3221,17 @@
           now: opts.nowMs == null ? env.now() : opts.nowMs,
           linkProjects: true,
         });
-        const mdOpt = lctx.opt;
+        const mdOpt = lctx.opt
+          ? Object.assign({}, lctx.opt, {
+              selfId: id,
+              sig: lctx.opt.sig + "|self:" + id,
+            })
+          : undefined;
+        const backBtnHtml = originTrib
+          ? '<button type="button" class="gv-ctl-btn gp-rp-back" id="gp-rp-back" data-gp-act="back-to-trib">← Back to ' + esc(originTrib) + "</button>"
+          : "";
         if (!u && !apEntry && !full) {
-          bodyHtml = '<div class="gv-sp-sec"><p><strong>No unit ' + esc(id) + " in the tracker.</strong></p></div>";
+          bodyHtml = backBtnHtml + '<div class="gv-sp-sec"><p><strong>No unit ' + esc(id) + " in the tracker.</strong></p></div>";
         } else {
           const title = (full && full.title) || (u && u.title) || (apEntry && apEntry.ticket.title) || id;
           const proj = (full && full.project) || (u && u.project) || (apEntry && apEntry.theme.project) || "";
@@ -2999,12 +3250,25 @@
           if (trib) quickCmds.push('<button type="button" class="gv-ctl-btn" data-gv-isolate-trib="' + esc(trib) + '">Isolate ' + esc(trib) + "</button>");
 
           const summaryParts = [];
+          const kindStr = (full && full.kind) || (u && u.kind) || "";
+          const raftIdStr = (full && full.raft) || (u && u.raft) || "";
+          const createdStr = (full && full.created) || "";
+          const costStr = formatCostMeta(full && full.cost);
           summaryParts.push('<div class="gv-sp-sec"><div class="gv-node-top">' + projBadgeLink(proj) +
             (trib ? '<a class="chip lk" href="#/tributary/' + esc(encodeURIComponent(trib)) + '" data-gv-link="tributary">' + esc(trib) + "</a>" : "") +
             (stateStr ? '<span class="chip">' + esc(stateStr) + "</span>" : "") +
             (designStage ? '<span class="chip c-trib">design: ' + esc(designStage) + "</span>" : "") +
             (riskStr ? '<span class="chip ' + (riskStr === "risky" ? "c-risky" : riskStr === "easy" ? "c-easy" : "c-normal") + '">' + esc(riskStr) + "</span>" : "") +
             "</div><h3>" + mono(id) + " " + esc(md.visible(title)) + "</h3>" +
+            '<div class="gp-rp-meta">' +
+              '<div class="gp-rp-meta-item"><span class="gv-flabel">Type</span><span>' + esc(kindStr || "—") + "</span></div>" +
+              '<div class="gp-rp-meta-item"><span class="gv-flabel">Risk</span><span>' + esc(riskStr || "—") + "</span></div>" +
+              '<div class="gp-rp-meta-item"><span class="gv-flabel">Design</span><span>' + esc(designStage || "—") + "</span></div>" +
+              '<div class="gp-rp-meta-item"><span class="gv-flabel">Tributary</span>' + (trib ? '<button type="button" class="chip lk gp-meta-link" data-gp-open-trib="' + esc(trib) + '">' + esc(trib) + "</button>" : "<span>—</span>") + "</div>" +
+              '<div class="gp-rp-meta-item"><span class="gv-flabel">Raft</span>' + (raftIdStr ? '<button type="button" class="chip lk mono gp-meta-link" data-gp-open-id="' + esc(raftIdStr) + '">' + esc(raftIdStr) + "</button>" : "<span>—</span>") + "</div>" +
+              '<div class="gp-rp-meta-item"><span class="gv-flabel">Created</span><span class="mono">' + esc(createdStr || "—") + "</span></div>" +
+              '<div class="gp-rp-meta-item"><span class="gv-flabel">Cost</span><span class="mono">' + esc(costStr) + "</span></div>" +
+            "</div>" +
             '<div class="gv-sp-actions">' + quickCmds.join("") + "</div></div>");
           if (u && u.state === "withdrawn") {
             summaryParts.push('<div class="gv-sp-sec"><h4>Withdrawn</h4><p>' + esc(u.when + " — " + u.subject + " (" + u.fate + (u.to ? " -> " + u.to : "") + ")") + "</p></div>");
@@ -3055,24 +3319,22 @@
           }
           if (u && typeof model.effOf === "function") {
             const upDeps = model.effOf(u);
-            const downDeps = [];
-            for (const other of model.indexById.values()) {
-              if (other.id === u.id || other.state === "closed" || other.state === "retired" || other.state === "withdrawn") continue;
-              if (model.effOf(other).indexOf(u.id) >= 0) downDeps.push(other);
-            }
+            const downDeps = reverseUnblocks(model, u.id);
             if (upDeps.length || downDeps.length) {
               const upHtml = upDeps.length ? '<div><span class="gv-flabel">Depends on</span><div class="gv-sp-deps">' + upDeps.map(did => {
                 const du = model.indexById.get(did);
                 const xTrib = du && du.tributary && du.tributary !== trib;
                 return '<a class="' + (xTrib ? "gv-xdep gv-xdep-up" : "chip lk") + '" href="#/' + (did[0] === "R" ? "raft" : "ticket") + "/" + esc(encodeURIComponent(did)) + '" data-gv-jump="' + esc(did) + '" data-gv-jump-trib="' + esc((du && du.tributary) || "") + '" data-gv-jump-proj="' + esc((du && du.project) || "") + '">' + esc(did) + (du && du.tributary ? " · " + esc(du.tributary) : "") + "</a>";
               }).join("") + "</div></div>" : "";
-              const downHtml = downDeps.length ? '<div><span class="gv-flabel">Unblocks</span><div class="gv-sp-deps">' + downDeps.slice(0, 12).map(du => {
+              const downHtml = downDeps.length ? '<div><span class="gv-flabel">Unblocks</span><div class="gv-sp-deps">' + downDeps.map(du => {
                 const xTrib = du.tributary && du.tributary !== trib;
                 return '<a class="' + (xTrib ? "gv-xdep gv-xdep-down" : "chip lk") + '" href="#/' + (du.kind === "raft" ? "raft" : "ticket") + "/" + esc(encodeURIComponent(du.id)) + '" data-gv-jump="' + esc(du.id) + '" data-gv-jump-trib="' + esc(du.tributary || "") + '" data-gv-jump-proj="' + esc(du.project || "") + '">' + esc(du.id) + (du.tributary ? " · " + esc(du.tributary) : "") + "</a>";
               }).join("") + "</div></div>" : "";
               summaryParts.push('<div class="gv-sp-sec"><h4>Dependencies</h4>' + upHtml + downHtml + "</div>");
             }
           }
+          const themeProse = isRaft && full && S(full.theme);
+          if (themeProse) summaryParts.push('<div class="gv-sp-sec"><h4>Theme</h4>' + md.safe(themeProse, mdOpt) + "</div>");
           const prob = (full && full.problem) || (apEntry && apEntry.ticket.idea && apEntry.ticket.idea.problem) || (u && u.problem) || "";
           const nonGoals = (full && full.non_goals) || "";
           const sol = (full && full.solution) || (apEntry && apEntry.ticket.idea && apEntry.ticket.idea.solution) || (u && u.solution) || "";
@@ -3250,7 +3512,7 @@
             "</button>"
           ).join("") + "</div>";
 
-          bodyHtml = tabBar +
+          bodyHtml = backBtnHtml + tabBar +
             '<div class="gv-sp-panel" data-sp-panel="summary"' + (activeTab === "summary" ? "" : " hidden") + ">" + summaryParts.join("") + "</div>" +
             '<div class="gv-sp-panel" data-sp-panel="design"' + (activeTab === "design" ? "" : " hidden") + ">" + designParts.join("") + "</div>" +
             '<div class="gv-sp-panel" data-sp-panel="tests"' + (activeTab === "tests" ? "" : " hidden") + ">" + testParts.join("") + "</div>" +
@@ -3258,18 +3520,11 @@
             '<div class="gv-sp-panel" data-sp-panel="diff"' + (activeTab === "diff" ? "" : " hidden") + ">" + diffParts.join("") + "</div>";
         }
       }
-      return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-selected="' + esc(id) + '" aria-label="Item Sidepane">' +
+      return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-selected="' + esc(id) + '" data-sp-view="item" data-selected-trib="" aria-label="Item Sidepane">' +
         '<header class="gv-pane-h"><h2>' + (id ? esc(id) : "Item Sidepane") + '</h2><button type="button" class="btn ghost sm" data-gv-act="close-sidepane" data-k="gv-sp-close">Close</button></header>' +
         '<div data-region="owner-sidepane"></div>' +
         '<div class="gv-sp-body">' + bodyHtml + "</div>" +
-        '<div class="gv-sp-slots">' +
-          '<div data-slot="god.sidepane-tabs"></div>' +
-          '<div data-slot="god.sidepane-openers"></div>' +
-          '<div data-slot="god.sidepane-explainer"></div>' +
-          '<div data-slot="god.sidepane-triage"></div>' +
-          '<div data-slot="god.sidepane-run"></div>' +
-          '<div data-slot="god.sidepane-talk"></div>' +
-        "</div>" +
+        slotsHtml +
       "</aside>";
     }
 
@@ -3304,7 +3559,7 @@
       "</div>";
     }
 
-    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, CFD_LAYERS: GV_CFD_LAYERS, buildCfdSeries, estimatePhaseHours, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
+    const god = { PRESETS: GV_PRESETS, TIERS: GV_TIERS, RUNGS: GV_RUNGS, PLACEMENTS: GV_PLACEMENTS, PLACEMENT_LABEL: GV_PLACEMENT_LABEL, CFD_LAYERS: GV_CFD_LAYERS, buildCfdSeries, estimatePhaseHours, projectBadge, timelineWindow, effectiveDeps, classifyState, classifyTier, classifyRung, buildModel, buildTribDetail, reverseUnblocks, renderShell, renderTopFilters, renderRiver, renderOutbox, renderSidepane };
 
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };
@@ -3679,6 +3934,10 @@
       zoom: 1,
       timeline: { preset: "month", from: "", to: "" },
       selectedId: "",
+      sidepaneView: "item",
+      selectedTrib: "",
+      originTrib: "",
+      originScroll: 0,
       sidepaneOpen: false,
       sidepaneTab: "summary",
       statsOpen: false,
@@ -3688,6 +3947,55 @@
     };
     const ITEM_CACHE = new Map(); // id -> { status: "loading"|"ok"|"absent"|"error", etag, data }
     let _itemRouteUnsupported = false;
+    function openTribDetail(trib) {
+      const tr = String(trib || "");
+      if (!tr) return;
+      GV.sidepaneView = "trib";
+      GV.selectedTrib = tr;
+      GV.selectedId = "";
+      GV.originTrib = "";
+      GV.originScroll = 0;
+      GV.sidepaneOpen = true;
+      paintGod(true);
+      const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
+      if (spEl) spEl.scrollTop = 0;
+    }
+    function openDetailFromSidebar(id) {
+      const tid = String(id || "");
+      if (!tid) return;
+      const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
+      if (GV.sidepaneOpen && GV.sidepaneView === "trib" && GV.selectedTrib) {
+        GV.originTrib = GV.selectedTrib;
+        GV.originScroll = spEl ? (spEl.scrollTop || 0) : 0;
+      }
+      GV.sidepaneView = "item";
+      GV.selectedId = tid;
+      GV.sidepaneOpen = true;
+      paintGod(true);
+      const afterEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
+      if (afterEl) afterEl.scrollTop = 0;
+    }
+    function backFromDetail() {
+      const savedScroll = GV.originScroll || 0;
+      const targetTrib = GV.originTrib || GV.selectedTrib;
+      GV.sidepaneView = "trib";
+      GV.selectedTrib = targetTrib;
+      GV.selectedId = "";
+      GV.originTrib = "";
+      paintGod(true);
+      const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
+      if (spEl) spEl.scrollTop = savedScroll;
+      GV.originScroll = 0;
+    }
+    function resetSidepane() {
+      GV.sidepaneOpen = false;
+      GV.selectedId = "";
+      GV.selectedTrib = "";
+      GV.sidepaneView = "item";
+      GV.originTrib = "";
+      GV.originScroll = 0;
+      GV.sidepaneTab = "summary";
+    }
     function paintSidepaneOnly() {
       const spEl = typeof doc.querySelector === "function" ? doc.querySelector(".gv-sidepane") : null;
       if (!spEl) return;
@@ -3695,6 +4003,9 @@
       const tmp = doc.createElement("div");
       tmp.innerHTML = R.god.renderSidepane(model, {
         open: GV.sidepaneOpen,
+        sidepaneView: GV.sidepaneView,
+        selectedTrib: GV.selectedTrib,
+        originTrib: GV.originTrib,
         sidepaneTab: GV.sidepaneTab,
         itemDetail: GV.selectedId ? ITEM_CACHE.get(GV.selectedId) : null,
         units: UN, approvals: AP.resp, themes: TH.resp, nowMs: Date.now(),
@@ -3703,6 +4014,8 @@
       if (!freshSp) return;
       spEl.setAttribute("data-open", freshSp.getAttribute("data-open"));
       spEl.setAttribute("data-selected", freshSp.getAttribute("data-selected"));
+      spEl.setAttribute("data-sp-view", freshSp.getAttribute("data-sp-view"));
+      spEl.setAttribute("data-selected-trib", freshSp.getAttribute("data-selected-trib"));
       const oldH = spEl.querySelector(".gv-pane-h"), newH = freshSp.querySelector(".gv-pane-h");
       if (oldH && newH) oldH.innerHTML = newH.innerHTML;
       const oldB = spEl.querySelector(".gv-sp-body"), newB = freshSp.querySelector(".gv-sp-body");
@@ -4287,8 +4600,11 @@
       }
       const spEl = qs(".gv-sidepane");
       if (spEl) {
-        spEl.setAttribute("data-open", GV.sidepaneOpen && !!GV.selectedId ? "true" : "false");
-        spEl.setAttribute("data-selected", GV.sidepaneOpen && GV.selectedId ? GV.selectedId : "");
+        const spOpen = GV.sidepaneOpen && (GV.sidepaneView === "trib" ? !!GV.selectedTrib : !!GV.selectedId);
+        spEl.setAttribute("data-open", spOpen ? "true" : "false");
+        spEl.setAttribute("data-selected", spOpen && GV.sidepaneView !== "trib" && GV.selectedId ? GV.selectedId : "");
+        spEl.setAttribute("data-sp-view", GV.sidepaneView === "trib" ? "trib" : "item");
+        spEl.setAttribute("data-selected-trib", spOpen && GV.selectedTrib ? GV.selectedTrib : "");
       }
       const stEl = qs(".gv-stats-pane");
       if (stEl) stEl.setAttribute("data-open", GV.statsOpen ? "true" : "false");
@@ -4397,10 +4713,13 @@
           }
         }
         if (spEl) {
-          if (GV.sidepaneOpen && GV.selectedId) ensureItemDetail(GV.selectedId);
+          if (GV.sidepaneOpen && GV.sidepaneView !== "trib" && GV.selectedId) ensureItemDetail(GV.selectedId);
           const tmp = doc.createElement("div");
           tmp.innerHTML = R.god.renderSidepane(model, {
             open: GV.sidepaneOpen,
+            sidepaneView: GV.sidepaneView,
+            selectedTrib: GV.selectedTrib,
+            originTrib: GV.originTrib,
             sidepaneTab: GV.sidepaneTab,
             itemDetail: GV.selectedId ? ITEM_CACHE.get(GV.selectedId) : null,
             units: UN, approvals: AP.resp, themes: TH.resp, nowMs: Date.now(),
@@ -4409,11 +4728,11 @@
           if (freshSp) {
             spEl.setAttribute("data-open", freshSp.getAttribute("data-open"));
             spEl.setAttribute("data-selected", freshSp.getAttribute("data-selected"));
-            const oldH = spEl.querySelector(".gv-pane-h");
-            const newH = freshSp.querySelector(".gv-pane-h");
+            spEl.setAttribute("data-sp-view", freshSp.getAttribute("data-sp-view"));
+            spEl.setAttribute("data-selected-trib", freshSp.getAttribute("data-selected-trib"));
+            const oldH = spEl.querySelector(".gv-pane-h"), newH = freshSp.querySelector(".gv-pane-h");
             if (oldH && newH) oldH.innerHTML = newH.innerHTML;
-            const oldB = spEl.querySelector(".gv-sp-body");
-            const newB = freshSp.querySelector(".gv-sp-body");
+            const oldB = spEl.querySelector(".gv-sp-body"), newB = freshSp.querySelector(".gv-sp-body");
             if (oldB && newB) oldB.innerHTML = newB.innerHTML;
           }
         }
@@ -4425,13 +4744,16 @@
       }
       withFocus(() => {
         $("#pg-h").innerHTML = "";
-        if (GV.sidepaneOpen && GV.selectedId) ensureItemDetail(GV.selectedId);
+        if (GV.sidepaneOpen && GV.sidepaneView !== "trib" && GV.selectedId) ensureItemDetail(GV.selectedId);
         const shellHtml = R.god.renderShell(model, {
           layout: GV.layout,
           zoom: GV.zoom,
           crossLines: GV.crossLines,
           outboxTab: GV.outboxTab,
           sidepaneOpen: GV.sidepaneOpen,
+          sidepaneView: GV.sidepaneView,
+          selectedTrib: GV.selectedTrib,
+          originTrib: GV.originTrib,
           sidepaneTab: GV.sidepaneTab,
           itemDetail: GV.selectedId ? ITEM_CACHE.get(GV.selectedId) : null,
           statsOpen: GV.statsOpen,
@@ -4457,7 +4779,7 @@
       GV.appliedRouteKey = key;
       const r = st.route || {};
       if (r.kind === "ticket" || r.kind === "raft" || r.kind === "approvals") {
-        if (r.id) { GV.selectedId = r.id; GV.sidepaneOpen = true; }
+        if (r.id) { GV.sidepaneView = "item"; GV.selectedTrib = ""; GV.originTrib = ""; GV.originScroll = 0; GV.selectedId = r.id; GV.sidepaneOpen = true; }
       } else if (r.kind === "project" && r.id) {
         if (GV.projects.indexOf(r.id) < 0) GV.projects.push(r.id);
       } else if (r.kind === "tributary" && r.id) {
@@ -5123,7 +5445,7 @@
             return;
           }
           if (act === "close-sidepane") {
-            GV.sidepaneOpen = false; GV.selectedId = ""; GV.sidepaneTab = "summary";
+            resetSidepane();
             clearDrawerRoute();
             paintGod(true);
             return;
@@ -5224,11 +5546,33 @@
           paintGod(true);
           return;
         }
+        const gpBack = e.target.closest('[data-gp-act="back-to-trib"]');
+        if (gpBack) {
+          backFromDetail();
+          return;
+        }
+        const gpOpenId = e.target.closest("[data-gp-open-id]");
+        if (gpOpenId) {
+          const gid = gpOpenId.getAttribute("data-gp-open-id") || "";
+          if (gid) openDetailFromSidebar(gid);
+          return;
+        }
+        const gpOpenTrib = e.target.closest("[data-gp-open-trib]");
+        if (gpOpenTrib) {
+          const gtr = gpOpenTrib.getAttribute("data-gp-open-trib") || "";
+          if (gtr) openTribDetail(gtr);
+          return;
+        }
         const jumpEl = e.target.closest("[data-gv-jump]");
         if (jumpEl) {
           if (typeof e.preventDefault === "function") e.preventDefault();
           const jid = jumpEl.getAttribute("data-gv-jump") || "";
           if (jid) {
+            const inSidebar = typeof e.target.closest === "function" && !!e.target.closest(".gv-sidepane");
+            if (inSidebar && GV.sidepaneOpen && (GV.sidepaneView === "trib" || GV.originTrib)) {
+              openDetailFromSidebar(jid);
+              return;
+            }
             const gm = godModel();
             const targetUnit = gm && gm.indexById ? gm.indexById.get(jid) : null;
             const targetState = targetUnit && gm.stateOf ? (gm.stateOf.get(jid) || targetUnit.state || "") : "";
@@ -5256,6 +5600,7 @@
               changed = true;
             }
             if (changed) _elkLastKey = "";
+            GV.sidepaneView = "item"; GV.selectedTrib = ""; GV.originTrib = ""; GV.originScroll = 0;
             GV.selectedId = jid; GV.sidepaneOpen = true;
             _pendingScrollId = jid;
             paintGod(true);
@@ -5273,6 +5618,12 @@
             if (typeof e.preventDefault === "function") e.preventDefault();
             if (m[1] === "project") { toggleInList(GV.projects, id); _elkLastKey = ""; paintGod(true); return; }
             if (m[1] === "tributary") { toggleInList(GV.tributaries, id); _elkLastKey = ""; paintGod(true); return; }
+            const inSidebar = typeof e.target.closest === "function" && !!e.target.closest(".gv-sidepane");
+            if (inSidebar && GV.sidepaneOpen && (GV.sidepaneView === "trib" || GV.originTrib)) {
+              openDetailFromSidebar(id);
+              return;
+            }
+            GV.sidepaneView = "item"; GV.selectedTrib = ""; GV.originTrib = ""; GV.originScroll = 0;
             GV.selectedId = id; GV.sidepaneOpen = true;
             paintGod(true);
             g.setTimeout(() => scrollToNode(id), 60);
@@ -5283,8 +5634,17 @@
         if (nodeEl) {
           const nid = nodeEl.getAttribute("data-node-id") || "";
           if (nid) {
+            GV.sidepaneView = "item"; GV.selectedTrib = ""; GV.originTrib = ""; GV.originScroll = 0;
             GV.selectedId = nid; GV.sidepaneOpen = true;
             paintGod(true);
+            return;
+          }
+        }
+        const tribCardEl = e.target.closest(".gp-trib-card[data-col-trib]");
+        if (tribCardEl && !e.target.closest("a[href], button, .gv-node")) {
+          const ctr = tribCardEl.getAttribute("data-col-trib") || "";
+          if (ctr) {
+            openTribDetail(ctr);
             return;
           }
         }
@@ -5351,7 +5711,7 @@
           if (act === "question-open") {
             const qid = owBtn.getAttribute("data-owner-id") || "";
             const q = allFactQuestions().find(x => x.id === qid && !x.answered) || activeQuestion();
-            if (q) { GV.selectedId = q.id; GV.sidepaneOpen = true; paintGod(true); }
+            if (q) { GV.sidepaneView = "item"; GV.selectedTrib = ""; GV.originTrib = ""; GV.originScroll = 0; GV.selectedId = q.id; GV.sidepaneOpen = true; paintGod(true); }
             return;
           }
           if (act === "answer-submit") {
@@ -5633,7 +5993,7 @@
         if (GV.setupOpen) { GV.setupOpen = false; clearDrawerRoute(); paintGodDrawers(); e.preventDefault(); return; }
         if (GV.coverageOpen) { GV.coverageOpen = false; clearDrawerRoute(); paintGodDrawers(); e.preventDefault(); return; }
         if (GV.statsOpen) { GV.statsOpen = false; clearDrawerRoute(); paintGodDrawers(); e.preventDefault(); return; }
-        if (GV.sidepaneOpen) { GV.sidepaneOpen = false; GV.selectedId = ""; clearDrawerRoute(); paintGod(true); e.preventDefault(); return; }
+        if (GV.sidepaneOpen) { resetSidepane(); clearDrawerRoute(); paintGod(true); e.preventDefault(); return; }
         return;
       }
       if (isGodPage() && ownerToken && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -5649,7 +6009,7 @@
             if (tk) { e.preventDefault(); openOwnerRework(tk, ""); return; }
           } else if (e.key === "q") {
             const q = activeQuestion();
-            if (q) { e.preventDefault(); GV.selectedId = q.id; GV.sidepaneOpen = true; paintGod(true); return; }
+            if (q) { e.preventDefault(); GV.sidepaneView = "item"; GV.selectedTrib = ""; GV.originTrib = ""; GV.originScroll = 0; GV.selectedId = q.id; GV.sidepaneOpen = true; paintGod(true); return; }
           } else if (e.key === "i") {
             e.preventDefault();
             openOwnerIdeaModal();
