@@ -1,8 +1,10 @@
 --!strict
--- Asteroids client view adapter (f0222): renders the first-person cockpit camera, pooled tiled 3-D
--- wrap copies (self excluded), rock tumble, local canopy/ally respawn flicker, wrap-aware
--- snapshot interpolation, radar, rear-danger edge glow, touch buttons, and non-alive overlays
--- (hiding GAME OVER when snap.outcome ~= nil). Zero load-time side effects; everything runs in start().
+-- Asteroids client view adapter (f0222, d0841): renders the first-person cockpit camera with smooth
+-- predicted steering, pooled tiled 3-D wrap copies (self excluded, spherical rocks matching hitboxes),
+-- velocity-extrapolated shots, rock tumble, hit bursts, center crosshair, dark starry space backdrop,
+-- local canopy/ally respawn flicker, wrap-aware snapshot interpolation, radar, rear-danger edge glow,
+-- inset-aware HUD labels, touch buttons, and non-alive overlays (hiding GAME OVER when snap.outcome ~= nil).
+-- Zero load-time side effects; everything runs in start().
 local CockpitInput = require("@game/ReplicatedStorage/Asteroids/Logic/CockpitInput")
 local CockpitSnapshot = require("@game/ReplicatedStorage/Asteroids/Logic/CockpitSnapshot")
 local Config = require("@game/ReplicatedStorage/Asteroids/Config")
@@ -12,6 +14,8 @@ local Radar = require("@game/ReplicatedStorage/Asteroids/Logic/Radar")
 local RearDanger = require("@game/ReplicatedStorage/Asteroids/Logic/RearDanger")
 local Tiling = require("@game/ReplicatedStorage/Asteroids/Logic/Tiling")
 local Touch = require("@game/ReplicatedStorage/Arcade/Logic/Touch")
+
+export type Explosion = { x: number, y: number, radius: number, age: number, maxAge: number }
 
 local View = {}
 local started = false
@@ -24,6 +28,8 @@ local pools: { [Tiling.BodyKind]: { BasePart } } = {
 	saucerShot = {},
 	ship = {},
 }
+local explosionPool: { BasePart } = {}
+local explosions: { Explosion } = {}
 local worldFolder: Folder? = nil
 local gui: ScreenGui? = nil
 local guiService: GuiService? = nil
@@ -32,6 +38,8 @@ local scoreLabel: TextLabel? = nil
 local livesLabel: TextLabel? = nil
 local waveLabel: TextLabel? = nil
 local allyLabel: TextLabel? = nil
+local crosshairFrame: Frame? = nil
+local crosshairParts: { Frame } = {}
 local shieldBorder: UIStroke? = nil
 local canopyFrame: Frame? = nil
 local overlayFrame: Frame? = nil
@@ -47,14 +55,19 @@ local touchFrames: { [string]: Frame } = {}
 local lastTouchW = -1
 local lastTouchH = -1
 local lastTouchVisible = false
+local lastTopInset = -1
 
 local prevSnap: CockpitSnapshot.Snapshot? = nil
 local currSnap: CockpitSnapshot.Snapshot? = nil
 local snapElapsed = 0
+local predictedHeading: number? = nil
+local renderedHeading: number? = nil
+local hitFlashTimer = 0
 
 local FALLBACK_W = 844
 local FALLBACK_H = 390
 local SAUCER_BLEND_MAX_DIST = 30
+local EXPLOSION_POOL_SIZE = 8
 
 local function findShip(snap: CockpitSnapshot.Snapshot?, slot: number): CockpitSnapshot.ShipSnap?
 	if snap == nil then
@@ -94,7 +107,8 @@ local function makePart(kind: Tiling.BodyKind, parent: Instance): BasePart
 	p.Material = Enum.Material.SmoothPlastic
 	if kind == "rock" then
 		p.Color = rgb(Config.COLORS.ROCK)
-		p.Shape = Enum.PartType.Block
+		p.Shape = Enum.PartType.Ball
+		p.Material = Enum.Material.Slate
 	elseif kind == "saucer" then
 		p.Color = rgb(Config.COLORS.SAUCER)
 		p.Shape = Enum.PartType.Cylinder
@@ -124,9 +138,120 @@ local function makeLabel(parent: Instance, name: string, pos: UDim2, size: UDim2
 	lbl.Font = Enum.Font.Code
 	lbl.TextSize = textSize
 	lbl.TextColor3 = Color3.fromRGB(235, 240, 255)
+	lbl.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	lbl.TextStrokeTransparency = 0.45
 	lbl.Text = ""
 	lbl.Parent = parent
 	return lbl
+end
+
+local function makeExplosionPart(parent: Instance): BasePart
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.Shape = Enum.PartType.Ball
+	p.Material = Enum.Material.Neon
+	p.Color = rgb(Config.COLORS.EXPLOSION)
+	p.Transparency = 1
+	p.Parent = parent
+	return p
+end
+
+local function makeCrosshairTick(parent: Instance, name: string, pos: UDim2, size: UDim2): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = pos
+	f.Size = size
+	f.BackgroundColor3 = Color3.fromRGB(245, 250, 255)
+	f.BorderSizePixel = 0
+	local s = Instance.new("UIStroke")
+	s.Color = Color3.fromRGB(0, 0, 0)
+	s.Thickness = 1
+	s.Transparency = 0.45
+	s.Parent = f
+	f.Parent = parent
+	return f
+end
+
+local function setupSpaceBackdrop()
+	pcall(function()
+		local lighting: any = game:GetService("Lighting")
+		lighting.ClockTime = 0
+		lighting.Brightness = 1.4
+		lighting.Ambient = Color3.fromRGB(85, 92, 115)
+		lighting.OutdoorAmbient = Color3.fromRGB(70, 78, 100)
+		lighting.FogColor = Color3.fromRGB(4, 6, 14)
+		lighting.FogEnd = 450
+		local existing = lighting:FindFirstChild("AsteroidsSpaceSky")
+		local sky: any = existing
+		if sky == nil then
+			sky = Instance.new("Sky")
+			sky.Name = "AsteroidsSpaceSky"
+			sky.Parent = lighting
+		end
+		sky.CelestialBodiesShown = false
+		sky.SunAngularSize = 0
+		sky.MoonAngularSize = 0
+		sky.StarCount = 3000
+	end)
+end
+
+local function topInset(): number
+	local ok, v = pcall(function(): number
+		if guiService == nil then
+			return Config.HUD_TOP_FALLBACK
+		end
+		local tl = guiService:GetGuiInset()
+		if typeof(tl) == "Vector2" and tl.Y > 0 then
+			return tl.Y
+		end
+		return Config.HUD_TOP_FALLBACK
+	end)
+	if ok and type(v) == "number" and v == v and v > 0 then
+		return math.max(v + 8, Config.HUD_TOP_FALLBACK)
+	end
+	return Config.HUD_TOP_FALLBACK
+end
+
+local function applyHudInset()
+	local top = topInset()
+	if top == lastTopInset then
+		return
+	end
+	lastTopInset = top
+	if scoreLabel ~= nil then
+		scoreLabel.Position = UDim2.fromOffset(16, top)
+	end
+	if livesLabel ~= nil then
+		livesLabel.Position = UDim2.fromOffset(16, top + 28)
+	end
+	if waveLabel ~= nil then
+		waveLabel.Position = UDim2.fromOffset(16, top + 54)
+	end
+	if allyLabel ~= nil then
+		allyLabel.Position = UDim2.new(1, -236, 0, top)
+	end
+end
+
+local function spawnExplosion(x: number, y: number, radius: number)
+	if #explosions >= EXPLOSION_POOL_SIZE then
+		table.remove(explosions, 1)
+	end
+	table.insert(explosions, {
+		x = x,
+		y = y,
+		radius = radius,
+		age = 0,
+		maxAge = Config.EXPLOSION_SECONDS,
+	})
+end
+
+local function wrapDiffHeading(from: number, to: number): number
+	return (to - from + 128) % 256 - 128
 end
 
 local function makeGlow(parent: Instance, name: string, pos: UDim2, size: UDim2): Frame
@@ -199,6 +324,13 @@ function View.start()
 	initPool("saucerShot", 16)
 	initPool("ship", 9)
 
+	explosionPool = {}
+	for _ = 1, EXPLOSION_POOL_SIZE do
+		table.insert(explosionPool, makeExplosionPart(folder))
+	end
+	explosions = {}
+	setupSpaceBackdrop()
+
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "AsteroidsHUD"
 	screen.IgnoreGuiInset = true
@@ -221,10 +353,35 @@ function View.start()
 	stroke.Parent = canopy
 	shieldBorder = stroke
 
-	scoreLabel = makeLabel(screen, "Score", UDim2.fromOffset(16, 12), UDim2.fromOffset(220, 28), 20)
-	livesLabel = makeLabel(screen, "Lives", UDim2.fromOffset(16, 40), UDim2.fromOffset(220, 24), 18)
-	waveLabel = makeLabel(screen, "Wave", UDim2.fromOffset(16, 66), UDim2.fromOffset(220, 24), 16)
-	allyLabel = makeLabel(screen, "Ally", UDim2.new(1, -236, 0, 12), UDim2.fromOffset(220, 28), 16)
+	scoreLabel = makeLabel(
+		screen,
+		"Score",
+		UDim2.fromOffset(16, Config.HUD_TOP_FALLBACK),
+		UDim2.fromOffset(220, 28),
+		20
+	)
+	livesLabel = makeLabel(
+		screen,
+		"Lives",
+		UDim2.fromOffset(16, Config.HUD_TOP_FALLBACK + 28),
+		UDim2.fromOffset(220, 24),
+		18
+	)
+	waveLabel = makeLabel(
+		screen,
+		"Wave",
+		UDim2.fromOffset(16, Config.HUD_TOP_FALLBACK + 54),
+		UDim2.fromOffset(220, 24),
+		16
+	)
+	allyLabel = makeLabel(
+		screen,
+		"Ally",
+		UDim2.new(1, -236, 0, Config.HUD_TOP_FALLBACK),
+		UDim2.fromOffset(220, 28),
+		16
+	)
+	applyHudInset()
 	if scoreLabel ~= nil then
 		scoreLabel.TextXAlignment = Enum.TextXAlignment.Left
 	end
@@ -237,6 +394,23 @@ function View.start()
 	if allyLabel ~= nil then
 		allyLabel.TextXAlignment = Enum.TextXAlignment.Right
 	end
+
+	local crosshair = Instance.new("Frame")
+	crosshair.Name = "Crosshair"
+	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+	crosshair.Position = UDim2.fromScale(0.5, 0.5)
+	crosshair.Size = UDim2.fromOffset(28, 28)
+	crosshair.BackgroundTransparency = 1
+	crosshair.BorderSizePixel = 0
+	crosshair.Parent = screen
+	crosshairFrame = crosshair
+	crosshairParts = {
+		makeCrosshairTick(crosshair, "Dot", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(3, 3)),
+		makeCrosshairTick(crosshair, "Up", UDim2.new(0.5, 0, 0.5, -9), UDim2.fromOffset(2, 7)),
+		makeCrosshairTick(crosshair, "Down", UDim2.new(0.5, 0, 0.5, 9), UDim2.fromOffset(2, 7)),
+		makeCrosshairTick(crosshair, "Left", UDim2.new(0.5, -9, 0.5, 0), UDim2.fromOffset(7, 2)),
+		makeCrosshairTick(crosshair, "Right", UDim2.new(0.5, 9, 0.5, 0), UDim2.fromOffset(7, 2)),
+	}
 
 	glowLeft = makeGlow(screen, "GlowLeft", UDim2.fromScale(0, 0), UDim2.new(0, 26, 1, 0))
 	glowRight = makeGlow(screen, "GlowRight", UDim2.new(1, -26, 0, 0), UDim2.new(0, 26, 1, 0))
@@ -343,43 +517,117 @@ local function updateTouchLayout(cam: Camera?)
 	end
 end
 
-function View.render(snap: CockpitSnapshot.Snapshot, look: Look.Look, dt: number)
+function View.render(
+	snap: CockpitSnapshot.Snapshot,
+	look: Look.Look,
+	dt: number,
+	localIntent: CockpitInput.Intent?
+)
 	if not started or worldFolder == nil or gui == nil then
 		return
 	end
 	local safeDt = if type(dt) == "number" and dt == dt and dt > 0 then dt else 0
 	elapsed += safeDt
+	hitFlashTimer = math.max(0, hitFlashTimer - safeDt)
 
+	local resetState = false
 	if currSnap == nil or currSnap.mode ~= snap.mode then
 		prevSnap = nil
 		currSnap = snap
 		snapElapsed = 0
+		resetState = true
 	elseif snap.seq ~= currSnap.seq then
 		local prevMeSnap = findShip(currSnap, currSnap.you)
 		local nextMeSnap = findShip(snap, snap.you)
 		if prevMeSnap ~= nil and nextMeSnap ~= nil and prevMeSnap.state ~= nextMeSnap.state then
 			prevSnap = nil
+			resetState = true
 		else
 			prevSnap = currSnap
 		end
 		currSnap = snap
 		snapElapsed = 0
+		if prevSnap ~= nil and snap.events ~= nil then
+			for _, ev in snap.events do
+				if ev.kind == "RockHit" and ev.id ~= nil then
+					local hitRock = findRock(prevSnap, ev.id)
+					if hitRock ~= nil then
+						spawnExplosion(hitRock.x, hitRock.y, rockRadius(ev.size or hitRock.size))
+						if ev.by == "shot" then
+							hitFlashTimer = Config.HIT_FLASH_SECONDS
+						end
+					end
+				elseif ev.kind == "SaucerHit" and prevSnap.saucer ~= nil then
+					spawnExplosion(
+						prevSnap.saucer.x,
+						prevSnap.saucer.y,
+						saucerRadius(ev.saucer or prevSnap.saucer.kind)
+					)
+					if ev.by == "shot" then
+						hitFlashTimer = Config.HIT_FLASH_SECONDS
+					end
+				end
+			end
+		end
 	else
 		snapElapsed += safeDt
 	end
 
+	if resetState then
+		predictedHeading = nil
+		renderedHeading = nil
+		if currSnap == nil or (currSnap ~= nil and prevSnap == nil) then
+			table.clear(explosions)
+		end
+	end
+
 	local alpha = if prevSnap ~= nil then Look.alpha(snapElapsed, Config.SNAPSHOT_RATE) else 1
+	local ticksAhead = math.min(snapElapsed * Config.SIM_TICK_RATE, Config.SHOT_EXTRAPOLATE_MAX_TICKS)
 	local field: Field.Field = { width = snap.fieldW, height = snap.fieldH }
 	local me = findShip(snap, snap.you)
 	if me == nil then
 		return
 	end
 
-	local meX, meY, meHeading = me.x, me.y, me.heading
+	local meX, meY = me.x, me.y
 	local prevMe = findShip(prevSnap, snap.you)
 	if prevMe ~= nil and prevMe.state == "alive" and me.state == "alive" then
 		meX, meY = CockpitSnapshot.blendPos(field, prevMe.x, prevMe.y, me.x, me.y, alpha)
-		meHeading = CockpitSnapshot.blendHeading(prevMe.heading, me.heading, alpha)
+	end
+
+	local localTurn = if localIntent ~= nil then localIntent.turn else 0
+	local meHeading = me.heading
+	if resetState or me.state ~= "alive" or predictedHeading == nil or renderedHeading == nil then
+		predictedHeading = me.heading
+		renderedHeading = me.heading
+		meHeading = me.heading
+	else
+		local pred = predictedHeading :: number
+		if localTurn ~= 0 then
+			pred = (pred + localTurn * Config.TURN_RATE_PER_SECOND * safeDt) % 256
+			if math.abs(wrapDiffHeading(pred, me.heading)) > Config.HEADING_SNAP_THRESHOLD then
+				pred = me.heading
+			end
+		else
+			local err = wrapDiffHeading(pred, me.heading)
+			if math.abs(err) > Config.HEADING_SNAP_THRESHOLD then
+				pred = me.heading
+			else
+				local k = 1 - math.exp(-Config.HEADING_RECONCILE_RATE * safeDt)
+				pred = (pred + err * k) % 256
+			end
+		end
+		predictedHeading = pred
+		local rend = renderedHeading :: number
+		local rErr = wrapDiffHeading(rend, pred)
+		if math.abs(rErr) > Config.HEADING_SNAP_THRESHOLD then
+			rend = pred
+		else
+			local rk = 1 - math.exp(-Config.HEADING_SMOOTH_RATE * safeDt)
+			rend = (rend + rErr * rk) % 256
+		end
+		renderedHeading = rend
+		meHeading = rend
 	end
 
 	local cam = workspace.CurrentCamera
@@ -472,18 +720,19 @@ function View.render(snap: CockpitSnapshot.Snapshot, look: Look.Look, dt: number
 		table.insert(threats, { kind = "saucer", x = saX, y = saY, vx = sa.vx, vy = sa.vy, radius = rad })
 	end
 	for i, ss in snap.saucerShots do
+		local sx, sy = Field.wrap(field, ss.x + ss.vx * ticksAhead, ss.y + ss.vy * ticksAhead)
 		table.insert(bodies, {
 			id = 800000 + i,
 			kind = "saucerShot",
-			x = ss.x,
-			y = ss.y,
+			x = sx,
+			y = sy,
 			radius = Config.SAUCER_SHOT_RADIUS,
 		})
-		table.insert(blips, { kind = "saucerShot", x = ss.x, y = ss.y })
+		table.insert(blips, { kind = "saucerShot", x = sx, y = sy })
 		table.insert(threats, {
 			kind = "saucershot",
-			x = ss.x,
-			y = ss.y,
+			x = sx,
+			y = sy,
 			vx = ss.vx,
 			vy = ss.vy,
 			radius = Config.SAUCER_SHOT_RADIUS,
@@ -508,11 +757,9 @@ function View.render(snap: CockpitSnapshot.Snapshot, look: Look.Look, dt: number
 		table.insert(threats, { kind = "rock", x = rx, y = ry, vx = r.vx, vy = r.vy, radius = rad })
 	end
 	for i, sh in snap.shots do
-		table.insert(
-			bodies,
-			{ id = 700000 + i, kind = "shot", x = sh.x, y = sh.y, radius = Config.SHOT_RADIUS }
-		)
-		table.insert(blips, { kind = "shot", x = sh.x, y = sh.y })
+		local sx, sy = Field.wrap(field, sh.x + sh.vx * ticksAhead, sh.y + sh.vy * ticksAhead)
+		table.insert(bodies, { id = 700000 + i, kind = "shot", x = sx, y = sy, radius = Config.SHOT_RADIUS })
+		table.insert(blips, { kind = "shot", x = sx, y = sy })
 	end
 
 	local copies = Tiling.copies(field, meX, meY, bodies)
@@ -570,6 +817,49 @@ function View.render(snap: CockpitSnapshot.Snapshot, look: Look.Look, dt: number
 	hideTail("shot")
 	hideTail("saucerShot")
 	hideTail("ship")
+
+	-- Hit / explosion bursts
+	local keptExplosions: { Explosion } = {}
+	for _, ex in explosions do
+		ex.age += safeDt
+		if ex.age < ex.maxAge then
+			table.insert(keptExplosions, ex)
+		end
+	end
+	explosions = keptExplosions
+	for i, part in explosionPool do
+		local ex = explosions[i]
+		if ex ~= nil then
+			local t = math.clamp(ex.age / ex.maxAge, 0, 1)
+			local dx, dy = Field.delta(field, meX, meY, ex.x, ex.y)
+			local diam = math.max(1.5, ex.radius * 2 * scale * (0.5 + 1.3 * t))
+			part.Size = Vector3.new(diam, diam, diam)
+			part.CFrame = CFrame.new(dx * scale, Config.CAMERA_HEIGHT, -dy * scale)
+			part.Transparency = 0.1 + 0.9 * t
+		else
+			part.Transparency = 1
+		end
+	end
+
+	-- Crosshair visibility & hit flash
+	if crosshairFrame ~= nil then
+		local alive = me.state == "alive" and me.phase ~= "gameover"
+		crosshairFrame.Visible = alive
+		if alive then
+			local lookingAway = math.abs(look.yaw) > 0.04 or math.abs(look.pitch) > 0.04
+			local color = if hitFlashTimer > 0
+				then rgb(Config.COLORS.EXPLOSION)
+				else Color3.fromRGB(245, 250, 255)
+			local trans = if lookingAway then 0.6 else 0.05
+			for _, tick in crosshairParts do
+				tick.BackgroundColor3 = color
+				tick.BackgroundTransparency = trans
+			end
+		end
+	end
+
+	-- Safe-area HUD inset
+	applyHudInset()
 
 	-- Radar blips
 	if radarFrame ~= nil then

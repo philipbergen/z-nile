@@ -1,7 +1,8 @@
 --!strict
--- Asteroids client input adapter (f0222): binds keyboard, gamepad (via Pad steer.held + right stick),
--- and touch (via Touch.track with look halves outside the 5 bottom buttons) at ACTION_PRIORITY (2000),
--- strictly below TestPurchase.PRIORITY (3000). Zero load-time side effects; everything runs in start().
+-- Asteroids client input adapter (f0222, d0841): binds keyboard (A/D & Left/Right rotate, W & Up thrust,
+-- Space fire, Shift hyperspace), gamepad (via Pad steer.held + right stick look), and touch (via Touch.track
+-- with look halves outside the 5 bottom buttons) at ACTION_PRIORITY (2000), strictly below TestPurchase.PRIORITY (3000).
+-- Zero load-time side effects; everything runs in start().
 local CockpitInput = require("@game/ReplicatedStorage/Asteroids/Logic/CockpitInput")
 local Look = require("@game/ReplicatedStorage/Arcade/Logic/Look")
 local Pad = require("@game/ReplicatedStorage/Arcade/Logic/Pad")
@@ -13,8 +14,6 @@ local ACTION_NAME = "AsteroidsCockpitControls"
 local Input = {}
 local started = false
 local state = CockpitInput.new()
-local arrows = Look.arrows()
-local springState = Look.rest()
 local pendingLook: Look.Look = Look.snap()
 local rightStickX = 0
 local rightStickY = 0
@@ -41,7 +40,6 @@ function Input.start()
 		rightStickX = 0
 		rightStickY = 0
 		CockpitInput.reset(state)
-		arrows = Look.arrows()
 		local cleared, _ = Touch.reset(touchState)
 		touchState = cleared
 		table.clear(touchIds)
@@ -72,15 +70,6 @@ function Input.start()
 		local up = inputState == Enum.UserInputState.End or (cancelState ~= nil and inputState == cancelState)
 		if not (down or up) then
 			return Enum.ContextActionResult.Pass
-		end
-
-		local arrow = CockpitInput.arrowDir(keyName)
-		if arrow ~= nil then
-			if down and purchaseOpen then
-				return Enum.ContextActionResult.Pass
-			end
-			arrows = Look.press(arrows, arrow :: Look.Dir, down)
-			return Enum.ContextActionResult.Sink
 		end
 
 		if keyName == "ButtonR2" or keyName == "ButtonA" or keyName == "ButtonB" then
@@ -119,7 +108,6 @@ function Input.start()
 		Enum.KeyCode.LeftShift,
 		Enum.KeyCode.RightShift,
 		Enum.KeyCode.Up,
-		Enum.KeyCode.Down,
 		Enum.KeyCode.Left,
 		Enum.KeyCode.Right,
 		Enum.KeyCode.ButtonR2,
@@ -229,9 +217,8 @@ function Input.step(dt: number): (CockpitInput.Intent, Look.Look)
 		local dyaw, dpitch = Pad.look(rightStickX, rightStickY, dt, padTuning)
 		look = Look.turn(look, dyaw, dpitch)
 	end
-	springState = Look.spring(springState, look, arrows, dt)
-	pendingLook = springState.look
-	return CockpitInput.consume(state), springState.look
+	pendingLook = look
+	return CockpitInput.consume(state), look
 end
 
 return Input

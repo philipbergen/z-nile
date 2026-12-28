@@ -4,7 +4,7 @@
 export type Intent = { turn: number, thrust: boolean, fire: boolean, hyperspace: boolean }
 export type TouchRect = { name: string, side: "left" | "right", x: number, y: number, w: number, h: number }
 export type State = {
-	keys: { a: boolean, d: boolean, w: boolean },
+	keys: { a: boolean, d: boolean, w: boolean, left: boolean, right: boolean, up: boolean },
 	padDir: string?,
 	padThrust: boolean,
 	touch: { rotateLeft: boolean, rotateRight: boolean, thrust: boolean, fire: boolean, hyper: boolean },
@@ -21,7 +21,7 @@ CockpitInput.MIN_TARGET = 44
 
 function CockpitInput.new(): State
 	return {
-		keys = { a = false, d = false, w = false },
+		keys = { a = false, d = false, w = false, left = false, right = false, up = false },
 		padDir = nil,
 		padThrust = false,
 		touch = {
@@ -43,16 +43,31 @@ function CockpitInput.setKey(s: State, key: string, down: boolean, purchaseOpen:
 			return
 		end
 		s.keys.a = down
+	elseif key == "Left" then
+		if down and blocked then
+			return
+		end
+		s.keys.left = down
 	elseif key == "D" then
 		if down and blocked then
 			return
 		end
 		s.keys.d = down
+	elseif key == "Right" then
+		if down and blocked then
+			return
+		end
+		s.keys.right = down
 	elseif key == "W" then
 		if down and blocked then
 			return
 		end
 		s.keys.w = down
+	elseif key == "Up" then
+		if down and blocked then
+			return
+		end
+		s.keys.up = down
 	elseif key == "Space" then
 		if down and not blocked then
 			s.firePending = true
@@ -129,6 +144,9 @@ function CockpitInput.reset(s: State)
 	s.keys.a = false
 	s.keys.d = false
 	s.keys.w = false
+	s.keys.left = false
+	s.keys.right = false
+	s.keys.up = false
 	s.padDir = nil
 	s.padThrust = false
 	s.touch.rotateLeft = false
@@ -141,10 +159,10 @@ function CockpitInput.reset(s: State)
 end
 
 function CockpitInput.consume(s: State): Intent
-	local left = s.keys.a or s.padDir == "left" or s.touch.rotateLeft
-	local right = s.keys.d or s.padDir == "right" or s.touch.rotateRight
+	local left = s.keys.a or s.keys.left or s.padDir == "left" or s.touch.rotateLeft
+	local right = s.keys.d or s.keys.right or s.padDir == "right" or s.touch.rotateRight
 	local turn = (if left then 1 else 0) - (if right then 1 else 0)
-	local thrust = s.keys.w or s.padThrust or s.touch.thrust
+	local thrust = s.keys.w or s.keys.up or s.padThrust or s.touch.thrust
 	local fire = s.firePending
 	local hyperspace = s.hyperPending
 	s.firePending = false
