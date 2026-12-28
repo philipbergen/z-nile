@@ -16,6 +16,7 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/dispatch"
+	"znile/internal/ideawork"
 	"znile/internal/plumbing"
 )
 
@@ -895,4 +896,145 @@ func TestReview001Fixes(t *testing.T) {
 			t.Fatalf("finished units must not enter Isolated, got %+v", plan.Isolated)
 		}
 	})
+}
+
+func TestQueuedIdeaFanoutAndWorkWalk(t *testing.T) {
+	t.Parallel()
+	homes := []string{"z-nile"}
+	homeOf := func(string) string { return "z-nile" }
+	const draftBlock = "no idea-review-001.md (the idea was not challenged): zn idea f0010"
+
+	in := Input{
+		Issues: []IssueFact{
+			{ID: "f0010", Status: "new", DesignReady: false, IdeaState: "queued", DraftBlock: draftBlock, Tributary: "ui"},
+			{ID: "f0011", Status: "new", DesignReady: false, IdeaState: "unchallenged", DraftBlock: draftBlock, Tributary: "ui"},
+			{ID: "f0012", Status: "new", DesignReady: false, Deps: []string{"f0010"}, Tributary: "ui"},
+		},
+	}
+	plan := PlanFanout(in, FanoutOpts{MaxConcurrency: 4, Homes: homes, HomeOf: homeOf})
+	tasks := fanoutTaskMap(plan)
+	if got := tasks["f0010"].Argv; !slices.Equal(got, []string{"zn", "idea", "f0010", "--mature"}) {
+		t.Fatalf("queued fanout argv = %v, want [zn idea f0010 --mature]", got)
+	}
+	var ran [][]string
+	code, reason, _ := executeFanoutTask(context.Background(), tasks["f0010"], func(_ context.Context, argv []string) (int, string) {
+		ran = append(ran, slices.Clone(argv))
+		return 0, ""
+	}, nil)
+	if code != 0 || reason != "" {
+		t.Fatalf("executeFanoutTask queued failed: code=%d reason=%q", code, reason)
+	}
+	if len(ran) != 2 || !slices.Equal(ran[0], []string{"zn", "idea", "f0010", "--mature"}) || !slices.Equal(ran[1], []string{"zn", "land", "--capture", "f0010", "-m", "tracker: new f0010"}) {
+		t.Fatalf("unexpected fanout commands: %v", ran)
+	}
+
+	// Named walk (One: false) on queued idea returns action "idea".
+	inQ := in
+	inQ.Asked = "f0010"
+	inQ.One = false
+	if d := Decide(inQ); d.Action != "idea" || d.Ticket != "f0010" {
+		t.Fatalf("Decide(f0010, One=false) = %+v, want idea f0010", d)
+	}
+	// Dependent walk on f0012 (depends on queued f0010) returns action "idea" for f0010.
+	inDep := in
+	inDep.Asked = "f0012"
+	inDep.One = false
+	if d := Decide(inDep); d.Action != "idea" || d.Ticket != "f0010" {
+		t.Fatalf("Decide(f0012, One=false) = %+v, want idea f0010", d)
+	}
+	// Unchallenged idea still waits for the person.
+	inU := in
+	inU.Asked = "f0011"
+	inU.One = false
+	if d := Decide(inU); d.Action != "wait" {
+		t.Fatalf("Decide(f0011 unchallenged) = %+v, want wait", d)
+	}
+	// PickTributaryUnit skips queued idea when Capable has "idea" but lacks "idea-challenge".
+	inTrib := Input{
+		Issues: []IssueFact{{ID: "f0010", Status: "new", IdeaState: "queued", DraftBlock: draftBlock, Tributary: "ui"}},
+		Capable: &Capability{
+			CLI: "test",
+			Lacks: func(activity, _ string, _ int) string {
+				if activity == "idea-challenge" {
+					return "ultra"
+				}
+				return ""
+			},
+		},
+	}
+	if d, ok, err := PickTributaryUnit(inTrib, "ui"); err != nil || ok {
+		t.Fatalf("PickTributaryUnit should skip queued idea lacking idea-challenge: d=%+v ok=%v err=%v", d, ok, err)
+	}
+}
+
+func TestDefaultStageProbeQueuedRechallenge(t *testing.T) {
+	t.Parallel()
+	repo := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(),
+			"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+			"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid",
+			"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid",
+		)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(rel, body string) {
+		t.Helper()
+		p := filepath.Join(repo, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const itemDir = ".trackers/z-nile/issues/f0042"
+	baseDoc := "---\nid: f0042\ntype: feature\ntitle: Requeued\nslug: requeued\ndesign: draft\nidea: queued\nstatus: new-a-b-c\n---\n\n# f0042: Requeued\n\n## Problem\n- p\n"
+	challengedDoc := strings.Replace(baseDoc, "idea: queued", "idea: challenged", 1)
+	freshRev := "# Idea review 001\nBasis: " + ideawork.BasisDigest(baseDoc) + "\n\n## Verdict\napprove\n"
+	staleRev := "# Idea review 001\nBasis: 0000000000000000000000000000000000000000000000000000000000000000\n\n## Verdict\napprove\n"
+
+	git("init", "-b", "main")
+	write(itemDir+"/f0042.md", baseDoc)
+	write(itemDir+"/idea-review-001.md", staleRev)
+	git("add", ".")
+	git("commit", "-q", "-m", "seed")
+	baseSHA := git("rev-parse", "HEAD")
+
+	meta := `{"version":1,"kind":"capture","id":"f0042","base_sha":"` + baseSHA + `","root":".trackers/z-nile","item_dir":"` + itemDir + `","stage_ref":"refs/zn/stage/f0042"}`
+	write(".cache/plumbing/f0042/"+plumbing.StageMetaFile, meta)
+	// Case 1: unmatured stage (idea: queued) carrying pre-existing review file must NOT skip --mature.
+	write(".cache/plumbing/f0042/"+itemDir+"/f0042.md", baseDoc)
+	write(".cache/plumbing/f0042/"+itemDir+"/idea-review-001.md", freshRev)
+	var ran []string
+	code, reason, _ := executeFanoutTask(
+		context.Background(),
+		FanoutTask{ID: "f0042", Kind: "idea", Argv: []string{"zn", "idea", "f0042", "--mature"}},
+		func(_ context.Context, argv []string) (int, string) {
+			ran = append(ran, strings.Join(argv, " "))
+			return 0, ""
+		},
+		defaultStageProbe(repo),
+	)
+	if code != 0 || reason != "" || !slices.Equal(ran, []string{"zn idea f0042 --mature", "zn land --capture f0042 -m tracker: new f0042"}) {
+		t.Fatalf("unmatured queued stage must run --mature then land, got code=%d reason=%q ran=%v", code, reason, ran)
+	}
+	// Case 2: challenged stage with stale Basis: review must NOT skip --mature.
+	write(".cache/plumbing/f0042/"+itemDir+"/f0042.md", challengedDoc)
+	write(".cache/plumbing/f0042/"+itemDir+"/idea-review-001.md", staleRev)
+	if exists, hasRev := defaultStageProbe(repo)("f0042", "capture"); !exists || hasRev {
+		t.Fatalf("stale Basis: review on queued base must return (true, false), got (%v, %v)", exists, hasRev)
+	}
+	// Case 3: challenged stage with fresh Basis: review skips --mature.
+	write(".cache/plumbing/f0042/"+itemDir+"/idea-review-001.md", freshRev)
+	if exists, hasRev := defaultStageProbe(repo)("f0042", "capture"); !exists || !hasRev {
+		t.Fatalf("fresh Basis: review on queued base must return (true, true), got (%v, %v)", exists, hasRev)
+	}
 }

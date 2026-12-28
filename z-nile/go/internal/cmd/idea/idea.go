@@ -294,7 +294,16 @@ func Apply(doc string, draft Draft, openLines []string) string {
 
 // ReviewText is a round's idea-review file.
 func ReviewText(findings []Finding, verdict string, round int) string {
-	lines := []string{fmt.Sprintf("# Idea review %03d", round), "", "## Findings", ""}
+	return ReviewTextWithBasis(findings, verdict, round, "")
+}
+
+// ReviewTextWithBasis renders a round's idea-review file, inserting a Basis: header line when basis is non-empty.
+func ReviewTextWithBasis(findings []Finding, verdict string, round int, basis string) string {
+	lines := []string{fmt.Sprintf("# Idea review %03d", round)}
+	if basis != "" {
+		lines = append(lines, "Basis: "+basis)
+	}
+	lines = append(lines, "", "## Findings", "")
 	if len(findings) == 0 {
 		lines = append(lines, "none")
 	}

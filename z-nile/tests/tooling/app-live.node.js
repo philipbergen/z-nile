@@ -727,5 +727,132 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
       hOv.all("svg.gp-overlay-svg path.gp-ov-line").length === 0);
   }
 
+  {
+    // f0563 review-001 F4: worker badge, project->tributary dropdown, edit draft survival, post-edit Sidepane summary.
+    const hIdea = "a".repeat(64);
+    const fIdea = {
+      "/api/themes": { state: "ok", facts: { version: 1, at: 1000, projects: ["z-nile", "pickman"], themes: [
+        { id: "ui", title: "UI", purpose: "", project: "z-nile", counts: {}, workers: [], units: [] },
+        { id: "pipeline", title: "Pipeline", purpose: "", project: "z-nile", counts: {}, workers: [], units: [] },
+        { id: "maze", title: "Maze", purpose: "", project: "pickman", counts: {}, workers: [], units: [] },
+      ] } },
+      "/api/units": { state: "ok", facts: { version: 1, at: 1000, commit: "abc1234", sig: "s1", dropped: 0, withdrawn_cut: 0, units: [
+        { id: "f0101", kind: "ticket", title: "Old idea title", project: "z-nile", state: "backlog", tributary: "ui", themes: ["ui"], raft: "", members: [], depends_on: [], design_stage: "draft", idea: "queued", idea_stage: "queued", problem: "Old problem", solution: "Old sol", design: [] },
+      ] } },
+      "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", projects: ["z-nile", "pickman"], themes: [], questions: [] } },
+      "/api/state": { seq: 1, now: 1000, workers: [{ id: "w-1@host", cli: "agy", state: "working", mode: "auto", started: 900, heard: 999, can: ["idea/normal"], holds: { unit: "f0101", activity: "idea", since: 950 } }], claims: [{ unit: "f0101", worker: "w-1@host", activity: "idea", since: 950 }] },
+      "/api/item/f0101": { state: "ok", item: { id: "f0101", kind: "ticket", title: "Old idea title", project: "z-nile", state: "backlog", status: "new", tributary: "ui", raft: "", members: [], design_stage: "draft", idea: "queued", idea_stage: "queued", captured: true, doc_hash: hIdea, problem: "Old problem", solution: "Old sol", non_goals: "None", depends_on: [], design: [], extra: [], specs: [], guesses: [], reviews: [], refutes: [], open_human: [], rework: [], links: {} } },
+    };
+    const hF4 = pinNow(H.loadPage({
+      dir, protocol: "http:", hash: "#/god#t=" + tok64, live: true, now: NOW_MS, facts: fIdea,
+      fetch: async (url, init) => {
+        if (init && init.method === "POST" && url === "/api/ideas/edit") {
+          return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, id: "f0101", hash: "b".repeat(64), scopeChanged: true, scopeLine: 'Scope decision (user, 2026-12-27): "New scope"' }) };
+        }
+        const key = String(url).split("?")[0];
+        if (Object.prototype.hasOwnProperty.call(fIdea, key)) {
+          const body = JSON.stringify(fIdea[key]);
+          return { ok: true, status: 200, headers: { get: () => "" }, text: async () => body, json: async () => JSON.parse(body) };
+        }
+        return { ok: false, status: 404, headers: { get: () => "" }, text: async () => "{}" };
+      },
+    }));
+    const fireDoc = (type, target) => {
+      for (const l of hF4.box.document._reg.listeners) {
+        if (l.on === "document" && l.type === type) l.fn({ type, target, preventDefault() {}, stopPropagation() {} });
+      }
+    };
+    await hF4.flush();
+    const riverHtml = hF4.elOf(".gv-river").innerHTML;
+    check("f0563 F4: worker badge says Maturing now · w-1 without trailing · idea",
+      riverHtml.includes("Maturing now · w-1</span>") && !riverHtml.includes("Maturing now · w-1 · idea"),
+      riverHtml.slice(0, 400));
+    // Open + Idea modal, type Title, switch Project to pickman -> Tributary options become pickman's.
+    hF4.click('[data-gv-act="open-idea"]');
+    await hF4.flush();
+    const titleEl = hF4.elOf('[data-owner-idea-title]');
+    titleEl.value = "Keep my title";
+    fireDoc("input", titleEl);
+    const projEl = hF4.elOf('[data-owner-idea-project]');
+    projEl.value = "pickman";
+    fireDoc("change", projEl);
+    const tribHtml = hF4.elOf('[data-owner-idea-tributary]').innerHTML;
+    check("f0563 F4: + Idea project change repopulates tributary selector without wiping title",
+      tribHtml.includes('value="maze"') && !tribHtml.includes('value="pipeline"') && hF4.elOf('[data-owner-idea-title]').value === "Keep my title",
+      tribHtml);
+    hF4.click('[data-owner-act="idea-cancel"]');
+    await hF4.flush();
+    // Select f0101, open Sidepane Edit idea, type draft, save, confirm Sidepane header and Summary update.
+    hF4.click('.gv-river [data-node-id="f0101"] a[data-gv-link="ticket"]');
+    await hF4.flush();
+    hF4.click('[data-owner-act="idea-edit-open"]');
+    await hF4.flush();
+    const edTitle = hF4.elOf('[data-owner-idea-edit-title]');
+    const edScope = hF4.elOf('[data-owner-idea-edit-scope]');
+    edTitle.value = "Edited idea title";
+    fireDoc("input", edTitle);
+    edScope.value = "New scope";
+    fireDoc("input", edScope);
+    hF4.click('[data-owner-act="idea-edit-submit"]');
+    await hF4.flush();
+    const spAfter = hF4.elOf("#view").innerHTML;
+    check("f0563 F4: post-edit 200 OK repaints Sidepane header and Summary immediately",
+      spAfter.includes("Edited idea title"),
+      "Edited idea title missing after Save");
+
+    // f0563 final-review-001 F2: synthetic "unsorted" never appears in + Idea or Edit idea pickers, and saving an unsorted idea posts tributary "".
+    const fUns = {
+      "/api/themes": { state: "ok", facts: { version: 1, at: 1000, projects: ["z-nile"], themes: [
+        { id: "ui", title: "UI", purpose: "", project: "z-nile", counts: {}, workers: [], units: [] },
+        { id: "unsorted", title: "Unsorted", purpose: "", project: "z-nile", counts: {}, workers: [], units: [] },
+      ] } },
+      "/api/units": { state: "ok", facts: { version: 1, at: 1000, commit: "abc1234", sig: "s1", dropped: 0, withdrawn_cut: 0, units: [
+        { id: "f0102", kind: "ticket", title: "Unsorted idea", project: "z-nile", state: "backlog", tributary: "unsorted", themes: ["unsorted"], raft: "", members: [], depends_on: [], design_stage: "draft", idea: "queued", idea_stage: "queued", problem: "P", solution: "S", design: [] },
+      ] } },
+      "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", projects: ["z-nile"], themes: [], questions: [] } },
+      "/api/state": { seq: 1, now: 1000, workers: [], claims: [] },
+      "/api/item/f0102": { state: "ok", item: { id: "f0102", kind: "ticket", title: "Unsorted idea", project: "z-nile", state: "backlog", status: "new", tributary: "unsorted", raft: "", members: [], design_stage: "draft", idea: "queued", idea_stage: "queued", captured: false, doc_hash: hIdea, problem: "P", solution: "S", non_goals: "None", depends_on: [], design: [], extra: [], specs: [], guesses: [], reviews: [], refutes: [], open_human: [], rework: [], links: {} } },
+    };
+    const editPostsF2 = [];
+    const hF2 = pinNow(H.loadPage({
+      dir, protocol: "http:", hash: "#/god#t=" + tok64, live: true, now: NOW_MS, facts: fUns,
+      fetch: async (url, init) => {
+        if (init && init.method === "POST" && url === "/api/ideas/edit") {
+          editPostsF2.push(JSON.parse(init.body));
+          return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, id: "f0102", hash: "c".repeat(64), scopeChanged: false, scopeLine: "" }) };
+        }
+        const key = String(url).split("?")[0];
+        if (Object.prototype.hasOwnProperty.call(fUns, key)) {
+          const body = JSON.stringify(fUns[key]);
+          return { ok: true, status: 200, headers: { get: () => "" }, text: async () => body, json: async () => JSON.parse(body) };
+        }
+        return { ok: false, status: 404, headers: { get: () => "" }, text: async () => "{}" };
+      },
+    }));
+    await hF2.flush();
+    hF2.click('[data-gv-act="open-idea"]');
+    await hF2.flush();
+    const newTribHtml = hF2.elOf('[data-owner-idea-tributary]').innerHTML;
+    check("f0563 final-review F2: + Idea picker omits synthetic unsorted",
+      newTribHtml.includes('value="ui"') && !newTribHtml.includes('value="unsorted"'),
+      newTribHtml);
+    hF2.click('[data-owner-act="idea-cancel"]');
+    await hF2.flush();
+    hF2.click('.gv-river [data-node-id="f0102"] a[data-gv-link="ticket"]');
+    await hF2.flush();
+    hF2.click('[data-owner-act="idea-edit-open"]');
+    await hF2.flush();
+    const edTribEl = hF2.elOf('[data-owner-idea-edit-tributary]');
+    const edTribHtml = edTribEl.innerHTML;
+    check("f0563 final-review F2: Edit idea picker omits synthetic unsorted and defaults to empty",
+      edTribHtml.includes('value="ui"') && !edTribHtml.includes('value="unsorted"') && edTribEl.value === "",
+      `${edTribHtml} value=${edTribEl.value}`);
+    hF2.click('[data-owner-act="idea-edit-submit"]');
+    await hF2.flush();
+    check("f0563 final-review F2: saving unsorted idea posts tributary empty string",
+      editPostsF2.length === 1 && editPostsF2[0].tributary === "",
+      JSON.stringify(editPostsF2));
+  }
+
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error("app-live crashed: " + (e && e.stack || e)); process.exit(1); });

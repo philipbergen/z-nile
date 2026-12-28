@@ -119,6 +119,10 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		WorkedBy    []string       `json:"worked_by,omitempty"`
 		Decisions   *wireDecisions `json:"decisions,omitempty"`
 		DesignStage string         `json:"design_stage,omitempty"`
+		Idea        string         `json:"idea,omitempty"`
+		IdeaStage   string         `json:"idea_stage,omitempty"`
+		Captured    bool           `json:"captured,omitempty"`
+		DocHash     string         `json:"doc_hash,omitempty"`
 		Created     string         `json:"created,omitempty"`
 		Since       *float64       `json:"since,omitempty"`
 		Problem     string         `json:"problem,omitempty"`
@@ -350,6 +354,10 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		WorkedBy:    slices.Clone(it.WorkedBy),
 		Decisions:   decisionsOf(it),
 		DesignStage: it.Design,
+		Idea:        it.Idea,
+		IdeaStage:   it.IdeaStage,
+		Captured:    it.Captured,
+		DocHash:     it.DocHash,
 		Created:     it.Created,
 		Since:       it.Since,
 		Problem:     trackerfmt.ClipAt(prob, itemFileClipCap),

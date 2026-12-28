@@ -18,9 +18,9 @@ import (
 // maxFacts is the largest facts file the daemon reads.
 const maxFacts = 8 << 20
 
-// routes is every path the handler answers, the one table ServeHTTP looks in: the four audited owner POST routes
-// (/api/approve, /api/answer, /api/rework, /api/ideas) plus /api/setup require same-origin headers and an in-memory owner
-// token minted by ./zn app --owner (f0482, f0483); every other route stays GET-only. Adding a route fails approvals_test.go
+// routes is every path the handler answers, the one table ServeHTTP looks in: the audited owner POST routes
+// (/api/approve, /api/answer, /api/rework, /api/ideas, /api/ideas/edit, /api/ideas/challenge) plus /api/setup require same-origin headers and an in-memory owner
+// token minted by ./zn app --owner (f0482, f0483, f0563); every other route stays GET-only. Adding a route fails approvals_test.go
 // until its author has argued it there (Routes lists every path).
 var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/": func(h *Handler, w http.ResponseWriter, _ *http.Request) {
@@ -32,31 +32,35 @@ var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/elk.bundled.js": func(h *Handler, w http.ResponseWriter, _ *http.Request) {
 		h.asset(w, "elk.bundled.js", "text/javascript; charset=utf-8")
 	},
-	"/api/state":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.state(w, r) },
-	"/api/events":         func(h *Handler, w http.ResponseWriter, r *http.Request) { h.events(w, r) },
-	"/api/approvals":      func(h *Handler, w http.ResponseWriter, r *http.Request) { h.approvals(w, r) },
-	"/api/themes":         func(h *Handler, w http.ResponseWriter, r *http.Request) { h.themes(w, r) },
-	"/api/units":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.units(w, r) },
-	"/api/queue":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.queue(w, r) },
-	"/api/setup":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.setup(w, r) },
-	"/api/approve":        func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleApprove(w, r) },
-	"/api/answer":         func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleAnswer(w, r) },
-	"/api/rework":         func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleRework(w, r) },
-	"/api/ideas":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleIdeas(w, r) },
-	"/api/claims/release": func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleClaimRelease(w, r) },
-	"/api/workers/spawn":  func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleWorkerSpawn(w, r) },
-	"/api/run/control":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleRunControl(w, r) },
+	"/api/state":           func(h *Handler, w http.ResponseWriter, r *http.Request) { h.state(w, r) },
+	"/api/events":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.events(w, r) },
+	"/api/approvals":       func(h *Handler, w http.ResponseWriter, r *http.Request) { h.approvals(w, r) },
+	"/api/themes":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.themes(w, r) },
+	"/api/units":           func(h *Handler, w http.ResponseWriter, r *http.Request) { h.units(w, r) },
+	"/api/queue":           func(h *Handler, w http.ResponseWriter, r *http.Request) { h.queue(w, r) },
+	"/api/setup":           func(h *Handler, w http.ResponseWriter, r *http.Request) { h.setup(w, r) },
+	"/api/approve":         func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleApprove(w, r) },
+	"/api/answer":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleAnswer(w, r) },
+	"/api/rework":          func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleRework(w, r) },
+	"/api/ideas":           func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleIdeas(w, r) },
+	"/api/ideas/edit":      func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleIdeasEdit(w, r) },
+	"/api/ideas/challenge": func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleIdeasChallenge(w, r) },
+	"/api/claims/release":  func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleClaimRelease(w, r) },
+	"/api/workers/spawn":   func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleWorkerSpawn(w, r) },
+	"/api/run/control":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleRunControl(w, r) },
 }
 
-// postOnlyRoutes are the audited owner POST routes (f0482, f0566).
+// postOnlyRoutes are the audited owner POST routes (f0482, f0563, f0566).
 var postOnlyRoutes = map[string]bool{
-	"/api/approve":        true,
-	"/api/answer":         true,
-	"/api/rework":         true,
-	"/api/ideas":          true,
-	"/api/claims/release": true,
-	"/api/workers/spawn":  true,
-	"/api/run/control":    true,
+	"/api/approve":         true,
+	"/api/answer":          true,
+	"/api/rework":          true,
+	"/api/ideas":           true,
+	"/api/ideas/edit":      true,
+	"/api/ideas/challenge": true,
+	"/api/claims/release":  true,
+	"/api/workers/spawn":   true,
+	"/api/run/control":     true,
 }
 
 // Routes lists the paths of routes (plus prefix routes answered by ServeHTTP) in sorted order.

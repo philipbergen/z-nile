@@ -9,8 +9,10 @@ import (
 	"strings"
 	"sync"
 
-	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/cli"
 	"znile/internal/dispatch"
+	"znile/internal/gitx"
+	"znile/internal/ideawork"
 	"znile/internal/plumbing"
 )
 
@@ -90,8 +92,33 @@ func defaultStageProbe(mainRoot string) StageProbe {
 			return false, false
 		}
 		if kind == "capture" {
-			revPath := filepath.Join(dir, filepath.FromSlash(meta.ItemDir), ideaReview)
-			hasIdeaReview = guardutil.IsFile(revPath)
+			itemPath := filepath.Join(dir, filepath.FromSlash(meta.ItemDir))
+			revPath := filepath.Join(itemPath, ideaReview)
+			docPath := filepath.Join(itemPath, id+".md")
+			revBytes, revErr := os.ReadFile(revPath)
+			if revErr != nil || strings.TrimSpace(string(revBytes)) == "" {
+				return true, false
+			}
+			docBytes, docErr := os.ReadFile(docPath)
+			if docErr != nil {
+				// Synthetic stage fixture carrying only the review file.
+				return true, true
+			}
+			stagedIdea := strings.TrimSpace(cli.LenientFront(string(docBytes))["idea"])
+			if stagedIdea == "queued" {
+				return true, false
+			}
+			if meta.BaseSHA != "" {
+				baseDoc, _, gerr := gitx.Run(context.Background(), mainRoot, nil, "show", meta.BaseSHA+":"+meta.ItemDir+"/"+id+".md")
+				if gerr != nil {
+					return true, false
+				}
+				if strings.TrimSpace(cli.LenientFront(baseDoc)["idea"]) == "queued" {
+					hasIdeaReview = stagedIdea == "challenged" && ideawork.ReviewBasis(string(revBytes)) == ideawork.BasisDigest(baseDoc)
+					return true, hasIdeaReview
+				}
+			}
+			hasIdeaReview = true
 		}
 		return true, hasIdeaReview
 	}
@@ -105,13 +132,21 @@ func executeFanoutTask(ctx context.Context, task FanoutTask, execFn ExecFunc, st
 			exists, hasRev = stageProbe(task.ID, "capture")
 		}
 		if !(exists && hasRev) {
-			code, out := execFn(ctx, []string{"zn", "idea", task.ID})
+			ideaArgv := []string{"zn", "idea", task.ID}
+			if slices.Contains(task.Argv, "--mature") {
+				ideaArgv = append(ideaArgv, "--mature")
+			}
+			code, out := execFn(ctx, ideaArgv)
 			if code != 0 {
 				r, g := ClassifyStop(code, out)
 				return code, r, g
 			}
 		}
-		code, out := execFn(ctx, []string{"zn", "land", "--capture", task.ID})
+		landArgv := []string{"zn", "land", "--capture", task.ID}
+		if slices.Contains(task.Argv, "--mature") {
+			landArgv = append(landArgv, "-m", "tracker: new "+task.ID)
+		}
+		code, out := execFn(ctx, landArgv)
 		if code != 0 {
 			r, g := ClassifyStop(code, out)
 			return code, r, g

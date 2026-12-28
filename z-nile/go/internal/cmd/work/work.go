@@ -150,6 +150,7 @@ type IssueFact struct {
 	Touched        []string
 	Solo           bool
 	Questions      bool `json:"questions,omitempty"`
+	IdeaState      string
 	ReworkOpen     *ReworkOpen
 	BudgetWhy      string // non-empty when backlog start is blocked by a budget envelope or config error
 }
@@ -223,6 +224,7 @@ const WaitingWords = "waiting for a worker with "
 
 // activityOf is the activity (.models.toml) an action is; the actions left out need no model.
 var activityOf = map[string]string{
+	"idea":         "idea",
 	"draft":        "design",
 	"rafting":      "raft",
 	"implement":    "code",

@@ -694,25 +694,6 @@ const MOCK = (() => {
     },
   };
 });</script>
-<script data-mock="idea">MOCK.block("idea", () => {
-  let text = "";
-  return {
-    render() {
-      return '<div class="gv-sp-sec"><h2>New Idea</h2>' +
-        '<p class="muted">Capture a feature, defect, or chore (mocked).</p>' +
-        '<textarea id="idea-text" rows="3" placeholder="Describe the idea..." data-k="idea-text">' + esc(text) + "</textarea>" +
-        '<div data-slot="idea.attach"></div>' +
-        '<div class="mactions"><button type="button" class="btn ghost" data-act="close" data-k="idea-cancel">Close</button>' +
-        '<button type="button" class="btn primary" data-act="capture" data-k="idea-save">Capture idea</button></div></div>';
-    },
-    act(name, data) {
-      if (name === "input" && data.id === "idea-text") { text = data.value || ""; return null; }
-      if (name === "capture") return { toast: "Idea captured (mock)", close: true };
-      if (name === "close") return { close: true };
-      return null;
-    },
-  };
-});</script>
 <script data-mock="idea.attach">MOCK.block("idea.attach", () => {
   let files = [];
   return {
@@ -831,6 +812,7 @@ function actOn(mark, name, data, from) {
 document.addEventListener("click", e => {
   const gv = e.target && e.target.closest ? e.target.closest("[data-gv-act]") : null;
   if (gv && gv.dataset.gvAct === "open-idea") {
+    if (typeof window.openIdeaModal === "function" && window.openIdeaModal(gv)) return;
     showModal("idea", fillSlots(MOCK.inner("idea", st.route), st.route), gv);
     return;
   }

@@ -1,0 +1,50 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-26 20:03	29 runs	0	0	other			158.258	24.360			tokens,ai
+2026-12-26 20:03	f0563: implement UI Ideas workspace, maturation pipeline, and handoff note	2122	89	build							tokens,wall,cpu,ai
+2026-12-27 19:05	affected	0	0	test			232.477	71.057		232.477	tokens,ai
+2026-12-27 19:06	3 runs	0	0	other			27.825	11.397			tokens,ai
+2026-12-27 19:06	f0563: fix TestPortGolden regressions (board JSON, idea usage) and append handoff note	2	2	build							tokens,wall,cpu,ai
+2026-12-27 19:18	affected	0	0	test			461.779	33.916		461.779	tokens,ai
+2026-12-27 19:10	4 runs	0	0	other			0.724	0.252			tokens,ai
+2026-12-27 19:33	static	0	0	test			370.307	16.780		370.307	tokens,ai
+2026-12-27 19:51	static	0	0	test			338.217	15.480		338.217	tokens,ai
+2026-12-27 19:52	f0563: sort ideawork entries in live-cli.watch.txt	2	2	build							tokens,wall,cpu,ai
+2026-12-27 20:00	static	0	0	test			256.898	16.064		256.898	tokens,ai
+2026-12-27 20:16	static	0	0	test			867.048	19.981		867.048	tokens,ai
+2026-12-27 20:22	static	0	0	test			186.958	63.968		186.958	tokens,ai
+2026-12-27 21:12	static	0	0	test			1818.873	111.487		1818.873	tokens,ai
+2026-12-27 21:25	static	0	0	test			497.798	19.514		497.798	tokens,ai
+2026-12-27 21:37	static	0	0	test			623.474	23.556		623.474	tokens,ai
+2026-12-27 21:41	static	0	0	test			174.477	19.797		174.477	tokens,ai
+2026-12-27 21:41	1 spec	0	0	test			16.238	7.533		16.238	tokens,ai
+2026-12-27 21:37	2 runs	0	0	other			0.362	0.072			tokens,ai
+2026-12-27 21:41	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 21:57	affected	0	0	test			883.076	21.545		883.076	tokens,ai
+2026-12-27 22:15	affected	0	0	test			414.758	23.699		414.758	tokens,ai
+2026-12-27 22:18	review-001	0	0	code-review	489170	gemini-4-neon-high	993.584	61.753	993.584		
+2026-12-27 22:18	f0563: review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 22:26	15 runs	0	0	other			36.119	15.032			tokens,ai
+2026-12-27 22:26	f0563: fix review-001 F1-F6	690	77	build							tokens,wall,cpu,ai
+2026-12-27 22:28	f0563: normalize zn binary in executeFanoutTask	3	3	build							tokens,wall,cpu,ai
+2026-12-27 22:34	static	0	0	test			302.310	19.942		302.310	tokens,ai
+2026-12-27 22:34	1 spec	0	0	test			8.286	4.800		8.286	tokens,ai
+2026-12-27 22:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-27 22:35	f0563: refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 22:46	9 runs	0	0	other			150.288	270.427			tokens,ai
+2026-12-27 22:51	R0513: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-27 22:58	10 runs	0	0	other			13.407	2.408			tokens,ai
+2026-12-27 23:05	f0563: fix final-review-001 F1-F6	681	32	code-review							tokens,wall,cpu,ai
+2026-12-27 23:19	static	0	0	test			735.993	21.939		735.993	tokens,ai
+2026-12-27 23:22	f0563: record final-review-001 F1-F6 verification log	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 23:27	static	0	0	test			288.849	19.732		288.849	tokens,ai
+2026-12-27 23:28	1 spec	0	0	test			30.288	6.490		30.288	tokens,ai
+2026-12-27 23:28	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 15:38	affected	0	0	test			455.295	14.395		455.295	tokens,ai
+2026-12-28 16:00	static	0	0	test			274.877	28.369		274.877	tokens,ai
+2026-12-28 16:03	static	0	0	test			173.401	19.556		173.401	tokens,ai
+2026-12-28 16:04	1 spec	0	0	test			7.103	4.461		7.103	tokens,ai
+2026-12-28 15:46	6 runs	0	0	other			15.675	2.879			tokens,ai
+2026-12-28 16:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 16:18	static	0	0	test			152.071	27.055		152.071	tokens,ai
+2026-12-28 16:19	1 spec	0	0	test			3.619	2.715		3.619	tokens,ai
+2026-12-28 16:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

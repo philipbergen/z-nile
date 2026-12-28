@@ -50,6 +50,8 @@ type unit struct {
 	Risk           string       `json:"risk,omitempty"`
 	Since          *float64     `json:"since,omitempty"`
 	DesignStage    string       `json:"design_stage,omitempty"`
+	Idea           string       `json:"idea,omitempty"`
+	IdeaStage      string       `json:"idea_stage,omitempty"`
 	HasQuestions   bool         `json:"has_questions,omitempty"`
 	HasOpenHuman   bool         `json:"has_open_human,omitempty"`
 	OpenHuman      list[string] `json:"open_human,omitempty"`

@@ -55,7 +55,21 @@ func (s *stubActions) NewIdea(_ context.Context, req web.IdeaReq) (web.IdeaResp,
 	if s.err != nil {
 		return web.IdeaResp{}, s.code, s.err
 	}
-	return web.IdeaResp{OK: true, ID: "f0999", Path: ".trackers/z-nile/issues/f0999/f0999.md"}, http.StatusOK, nil
+	return web.IdeaResp{OK: true, ID: "f0999", Path: ".trackers/z-nile/issues/f0999/f0999.md", Idea: "queued"}, http.StatusOK, nil
+}
+
+func (s *stubActions) EditIdea(_ context.Context, req web.EditIdeaReq) (web.EditIdeaResp, int, error) {
+	if s.err != nil {
+		return web.EditIdeaResp{}, s.code, s.err
+	}
+	return web.EditIdeaResp{OK: true, ID: req.ID, Hash: strings.Repeat("b", 64), ScopeChanged: true}, http.StatusOK, nil
+}
+
+func (s *stubActions) ChallengeIdea(_ context.Context, req web.ChallengeIdeaReq) (web.ChallengeIdeaResp, int, error) {
+	if s.err != nil {
+		return web.ChallengeIdeaResp{}, s.code, s.err
+	}
+	return web.ChallengeIdeaResp{OK: true, ID: req.ID, Hash: strings.Repeat("c", 64), Idea: "queued"}, http.StatusOK, nil
 }
 
 func (s *stubActions) ReleaseClaim(_ context.Context, req web.ClaimReleaseReq) (web.ClaimReleaseResp, int, error) {
@@ -265,5 +279,51 @@ func TestHandleReworkPrefersHotIndexOverStaleDiskFacts(t *testing.T) {
 	rec409 := doOwnerPost(h, "/api/rework", tok, `{"id":"c0002","stage":"design","reason":"redo","hash":"`+oldHash+`"}`)
 	if rec409.Code != http.StatusConflict {
 		t.Fatalf("rework with stale disk hash = (%d, %s), want 409", rec409.Code, rec409.Body.String())
+	}
+}
+
+func TestIdeasEditAndChallengeValidation(t *testing.T) {
+	t.Parallel()
+	const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	stub := &stubActions{}
+	h, tok := newActionHandler(t, stub)
+
+	badEdit := []struct {
+		name string
+		body string
+	}{
+		{"bad id", `{"id":"bad","hash":"` + hash + `","title":"ok"}`},
+		{"bad hash", `{"id":"f0010","hash":"short","title":"ok"}`},
+		{"unknown field", `{"id":"f0010","hash":"` + hash + `","extra":1}`},
+		{"title too long", `{"id":"f0010","hash":"` + hash + `","title":"` + strings.Repeat("a", 121) + `"}`},
+		{"scope too long", `{"id":"f0010","hash":"` + hash + `","scopeDecision":"` + strings.Repeat("a", 501) + `"}`},
+		{"control char title", `{"id":"f0010","hash":"` + hash + `","title":"a\nb"}`},
+	}
+	for _, tc := range badEdit {
+		rec := doOwnerPost(h, "/api/ideas/edit", tok, tc.body)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("edit %s: got %d (%s), want 400", tc.name, rec.Code, rec.Body.String())
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{"bad id", `{"id":"R0010","hash":"` + hash + `"}`},
+		{"bad hash", `{"id":"f0010","hash":"xyz"}`},
+		{"unknown field", `{"id":"f0010","hash":"` + hash + `","extra":true}`},
+	} {
+		rec := doOwnerPost(h, "/api/ideas/challenge", tok, tc.body)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("challenge %s: got %d (%s), want 400", tc.name, rec.Code, rec.Body.String())
+		}
+	}
+	hNil, tokNil := newActionHandler(t, nil)
+	hNil.Actions = nil
+	if rec := doOwnerPost(hNil, "/api/ideas/edit", tokNil, `{"id":"f0010","hash":"`+hash+`","title":"ok"}`); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("nil Actions edit: got %d, want 503", rec.Code)
+	}
+	if rec := doOwnerPost(hNil, "/api/ideas/challenge", tokNil, `{"id":"f0010","hash":"`+hash+`"}`); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("nil Actions challenge: got %d, want 503", rec.Code)
 	}
 }

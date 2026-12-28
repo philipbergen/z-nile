@@ -273,6 +273,11 @@ func issuePick(i IssueFact, issues []IssueFact, tier int, free bool, rafts []Raf
 			}
 			action = "fix"
 		}
+	case i.Status == "new" && i.IdeaState == "queued":
+		if i.Questions {
+			return "", "needs a human (questions.md)"
+		}
+		action = "idea"
 	case i.Status == "new":
 		if i.DraftBlock != "" {
 			return "", fmt.Sprintf("its idea needs the person (%s)", i.DraftBlock)
@@ -309,6 +314,9 @@ func issueDecision(i IssueFact, action string, issues []IssueFact, rafts []RaftF
 	switch action {
 	case "rework-draft":
 		return reworkDraftDecision(i, issues)
+	case "idea":
+		d.Action = "idea"
+		d.Why = fmt.Sprintf("Mature queued idea %[1]s in a capture worktree (capture-%[1]s): run zn idea %[1]s --mature and land it with zn land -m \"tracker: new %[1]s <title>\".%s", i.ID, tail)
 	case "resume":
 		d.Action = "draft"
 		d.Why = fmt.Sprintf("%s is being designed and its prep worktree is here: resume it (z-design, guess mode), then ask again.%s", i.ID, tail)

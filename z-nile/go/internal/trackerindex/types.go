@@ -145,6 +145,9 @@ type IndexedItem struct {
 	Created             string
 	WontDo              string
 	Idea                string
+	IdeaStage           string
+	Captured            bool
+	DocHash             string
 	DocBlobSHA          string
 	MainStatus          string
 	MainStatusRaw       string

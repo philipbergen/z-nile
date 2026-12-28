@@ -96,6 +96,7 @@ type Issue struct {
 	Title      string      `json:"title"`
 	State      string      `json:"state"`
 	Design     string      `json:"design"`
+	Idea       string      `json:"-"`
 	Status     string      `json:"status"`
 	Stage      string      `json:"stage"`
 	Raft       string      `json:"raft,omitempty"` // left out when it names none, or one that does not exist

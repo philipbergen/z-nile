@@ -245,7 +245,8 @@ func sectionBody(md, heading string) (string, bool) {
 func isPrepAdditionLine(trimmed string) bool {
 	return strings.HasPrefix(trimmed, "(Added in prep") ||
 		strings.HasPrefix(trimmed, "Decided with the user") ||
-		strings.HasPrefix(trimmed, "**Scope decision")
+		strings.HasPrefix(trimmed, "**Scope decision") ||
+		strings.HasPrefix(trimmed, "Scope decision (")
 }
 
 func stripComments(text string) string {

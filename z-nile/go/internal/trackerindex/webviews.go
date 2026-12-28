@@ -311,6 +311,8 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 		Risk           string     `json:"risk,omitempty"`
 		Since          *float64   `json:"since,omitempty"`
 		DesignStage    string     `json:"design_stage,omitempty"`
+		Idea           string     `json:"idea,omitempty"`
+		IdeaStage      string     `json:"idea_stage,omitempty"`
 		HasQuestions   bool       `json:"has_questions,omitempty"`
 		HasOpenHuman   bool       `json:"has_open_human,omitempty"`
 		OpenHuman      []string   `json:"open_human,omitempty"`
@@ -411,6 +413,10 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 			wu.Clipped = it.Preview.Clipped
 			if unitDesignStages[it.Design] {
 				wu.DesignStage = it.Design
+			}
+			if it.Kind == "issue" && state == "backlog" {
+				wu.Idea = it.Idea
+				wu.IdeaStage = it.IdeaStage
 			}
 			wu.HasQuestions = it.HasQuestions
 			if len(it.OpenHuman) > 0 {

@@ -46,6 +46,10 @@ type ScopeReader struct {
 	Show              func(rev, path string) (text string, ok bool)
 	ListAtBase        func(base, path string) (stdout string, exitCode int, ok bool)
 	HasOpenIdeaRework func(id, root, base string) bool
+	// IsQueuedIdea reports whether id at base is an open queued idea awaiting background maturation.
+	IsQueuedIdea func(id, root, base string) bool
+	// HasFreshHeadIdeaReview reports whether HEAD holds a non-empty idea-review-001.md whose Basis: matches base:<id>.md.
+	HasFreshHeadIdeaReview func(id, root, base string) bool
 	// IdeaRounds is the [rounds] idea limit of the base's .models.toml (f0618's capture-completion case); nil takes
 	// no idea round of a completing capture.
 	IdeaRounds func(base string) int
@@ -93,17 +97,30 @@ type scope struct {
 	base     string
 	roots    []string
 	captured map[string]bool
+	matured  map[string]bool
 }
 
-// completing says whether the base has id's stub as zn new issue published it: idea: unchallenged and design:
+// completing says whether the base has id's stub as zn new issue published it: idea: unchallenged or idea: queued and design:
 // draft. A capture completing it may also challenge the idea, set the risk, add its idea rounds and its guesses.
+func (s *scope) isQueued(id, root string) bool {
+	if s.IsQueuedIdea != nil {
+		return s.IsQueuedIdea(id, root, s.base)
+	}
+	text, ok := s.Show(s.base, root+"/issues/"+id+"/"+id+".md")
+	if !ok {
+		return false
+	}
+	fm := cli.LenientFront(text)
+	return fm["idea"] == "queued" && fm["design"] == "draft"
+}
+
 func (s *scope) completing(id, root string) bool {
 	text, ok := s.Show(s.base, root+"/issues/"+id+"/"+id+".md")
 	if !ok {
 		return false
 	}
 	fm := cli.LenientFront(text)
-	return fm["idea"] == "unchallenged" && fm["design"] == "draft"
+	return (fm["idea"] == "unchallenged" || fm["idea"] == "queued") && fm["design"] == "draft"
 }
 
 // roundAllowed says whether a completing capture may add idea round n.
@@ -123,8 +140,11 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 	if err != nil {
 		return fmt.Sprintf("cannot read the project roots at %s: %s", base, err)
 	}
-	s := &scope{ScopeReader: r, base: base, roots: reg.Roots(), captured: make(map[string]bool)}
-	type companion struct{ id, refusal string }
+	s := &scope{ScopeReader: r, base: base, roots: reg.Roots(), captured: make(map[string]bool), matured: make(map[string]bool)}
+	type companion struct {
+		id, refusal string
+		needMatured bool
+	}
 	var companions []companion
 	seen := false
 	for _, line := range strings.Split(diff, "\n") {
@@ -143,14 +163,21 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 			if refused := s.notPlain(path); refused != "" {
 				return refused
 			}
-			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's spend record belongs to an issue document this land changes)", path)})
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's spend record belongs to an issue document this land changes)", path), false})
 			continue
 		}
-		if m := ideaFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && kind == "A" && s.completing(m[1], root) && s.roundAllowed(m[2]) {
+		if m := ideaFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && kind == "A" && s.completing(m[1], root) && !s.isQueued(m[1], root) && s.roundAllowed(m[2]) {
 			if refused := s.notPlain(path); refused != "" {
 				return refused
 			}
-			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's idea round must land alongside %s.md)", path, m[1])})
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's idea round must land alongside %s.md)", path, m[1]), false})
+			continue
+		}
+		if m := ideaFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && s.isQueued(m[1], root) && ((put && s.roundAllowed(m[2])) || kind == "D") {
+			if refused := s.notPlain(path); put && refused != "" {
+				return refused
+			}
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a queued idea's review/refute file may only change during an idea: queued -> idea: challenged maturation of %s.md)", path, m[1]), true})
 			continue
 		}
 		if m := guessFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && put && s.completing(m[1], root) {
@@ -160,7 +187,7 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 			if refused := s.guesses(m[1], path, kind); refused != "" {
 				return refused
 			}
-			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's guesses must land alongside %s.md)", path, m[1])})
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's guesses must land alongside %s.md)", path, m[1]), false})
 			continue
 		}
 		if m := decisionFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && put {
@@ -170,14 +197,14 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 			if refused := s.decisions(m[1], path, kind); refused != "" {
 				return refused
 			}
-			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's decisions.md must land alongside %s.md)", path, m[1])})
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (a capture's decisions.md must land alongside %s.md)", path, m[1]), false})
 			continue
 		}
 		if m := ideaFileRe.FindStringSubmatch(rest); m != nil && store.IsIssueID(m[1]) && (put || kind == "D") && r.HasOpenIdeaRework(m[1], root, base) {
 			if refused := s.notPlain(path); put && refused != "" {
 				return refused
 			}
-			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (an idea rework's review/refute file must land alongside %s.md)", path, m[1])})
+			companions = append(companions, companion{m[1], fmt.Sprintf("not a capture change: %s (an idea rework's review/refute file must land alongside %s.md)", path, m[1]), false})
 			continue
 		}
 		m = issueFileRe.FindStringSubmatch(rest)
@@ -190,7 +217,7 @@ func CaptureScope(diff, base string, r ScopeReader) string {
 		}
 	}
 	for _, c := range companions {
-		if !s.captured[c.id] {
+		if !s.captured[c.id] || (c.needMatured && !s.matured[c.id]) {
 			return c.refusal
 		}
 	}
@@ -295,15 +322,24 @@ func (s *scope) document(id, root, path string) string {
 	if now["id"] != id {
 		return refuse("must keep id: %s", id)
 	}
-	completing := was["idea"] == "unchallenged" && was["design"] == "draft"
+	completing := (was["idea"] == "unchallenged" || was["idea"] == "queued") && was["design"] == "draft"
 	for _, k := range append(wasKeys, nowKeys...) {
 		before, had := was[k]
 		after, has := now[k]
 		if CaptureKeys[k] || had == has && before == after {
 			continue
 		}
-		if k == "idea" && after == "challenged" && (completing || s.HasOpenIdeaRework(id, root, s.base)) {
-			continue
+		if k == "idea" && after == "challenged" {
+			if s.isQueued(id, root) {
+				if s.HasFreshHeadIdeaReview == nil || !s.HasFreshHeadIdeaReview(id, root, s.base) {
+					return refuse("cannot transition idea: queued to idea: challenged without a fresh Basis:-matched idea-review-001.md at HEAD")
+				}
+				s.matured[id] = true
+				continue
+			}
+			if completing || s.HasOpenIdeaRework(id, root, s.base) {
+				continue
+			}
 		}
 		if k == "risk" && completing && (after == "easy" || after == "normal" || after == "risky") {
 			continue
@@ -363,6 +399,29 @@ func IdeaReworkSubjectRefusal(diff, base, plannedSubject string, roots []string,
 		checked[id] = true
 		if hasOpenIdeaRework(id, root, base) && !slices.Contains(named, id) {
 			return fmt.Sprintf(`%s: has an open idea rework: land its re-capture with zn land -m "tracker: new %s <title>" (got "%s")`, id, id, plannedSubject)
+		}
+	}
+	return ""
+}
+
+// QueuedIdeaSubjectRefusal refuses landing a queued->challenged transition unless plannedSubject names the issue.
+func QueuedIdeaSubjectRefusal(diff, base, plannedSubject string, roots []string, isQueued func(id, root, base string) bool) string {
+	named := guardutil.NamedIDs(plannedSubject)
+	checked := make(map[string]bool)
+	for _, line := range strings.Split(diff, "\n") {
+		m := diffLineRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		root, rest, _ := projects.RootOf(m[2], roots)
+		in := issuePathRe.FindStringSubmatch(rest)
+		if in == nil || !store.IsIssueID(in[1]) || checked[in[1]] {
+			continue
+		}
+		id := in[1]
+		checked[id] = true
+		if isQueued(id, root, base) && !slices.Contains(named, id) {
+			return fmt.Sprintf(`%s: is a queued idea: land its maturation with zn land -m "tracker: new %s <title>" (got "%s")`, id, id, plannedSubject)
 		}
 	}
 	return ""

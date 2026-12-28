@@ -1959,6 +1959,8 @@
       const activeSet = new Set();
       const holderOf = new Map();
       const workerHandleOf = new Map();
+      const shortHolderOf = new Map();
+      const activityOfClaim = new Map();
       if (stateResp) {
         for (const c of Array.isArray(stateResp.claims) ? stateResp.claims : []) {
           if (isObj(c) && typeof c.unit === "string") {
@@ -1967,6 +1969,8 @@
             const shortW = rawW.split("@")[0];
             holderOf.set(c.unit, shortW + (c.activity ? " · " + S(c.activity) : ""));
             if (rawW) workerHandleOf.set(c.unit, rawW);
+            shortHolderOf.set(c.unit, shortW);
+            if (c.activity) activityOfClaim.set(c.unit, S(c.activity));
           }
         }
         for (const w of Array.isArray(stateResp.workers) ? stateResp.workers : []) {
@@ -1976,6 +1980,8 @@
             const shortW = rawW.split("@")[0];
             holderOf.set(w.holds.unit, shortW + (w.holds.activity ? " · " + S(w.holds.activity) : ""));
             if (rawW) workerHandleOf.set(w.holds.unit, rawW);
+            shortHolderOf.set(w.holds.unit, shortW);
+            if (w.holds.activity) activityOfClaim.set(w.holds.unit, S(w.holds.activity));
           }
         }
       }
@@ -2343,8 +2349,10 @@
           }
         }
         let worker = holderOf.get(u.id) || "";
+        let workerShort = shortHolderOf.get(u.id) || "";
+        let workerActivity = activityOfClaim.get(u.id) || "";
         if (!worker && u.kind === "raft") {
-          for (const m of u.members || []) if (holderOf.has(m)) { worker = holderOf.get(m); break; }
+          for (const m of u.members || []) if (holderOf.has(m)) { worker = holderOf.get(m); workerShort = shortHolderOf.get(m) || ""; workerActivity = activityOfClaim.get(m) || ""; break; }
         }
         const tmNode = tribMetaOf(u.tributary || "unsorted");
         const nodeAssignees = Array.from(new Set(L(u.assignees).map(x => x.trim()).filter(Boolean))).sort();
@@ -2362,6 +2370,10 @@
           waiting: isWaiting,
           waitKind: wKind,
           worker,
+          workerShort,
+          workerActivity,
+          idea: S(u.idea),
+          ideaStage: S(u.idea_stage),
           assignees: nodeAssignees,
           workedBy: nodeWorkedBy,
           tribPoc: tmNode.poc,
@@ -2964,7 +2976,8 @@
         footBadges.push('<span class="chip c-ok">Done</span>');
       } else {
         const cl = typeof claimForId === "function" ? claimForId(n.id) : null;
-        if (n.worker) footBadges.push('<span class="gv-worker-pill">● ' + esc(n.worker) + "</span>");
+        if (n.worker && n.workerActivity === "idea") footBadges.push('<span class="gv-idea-worker">Maturing now · ' + esc(n.workerShort || n.worker) + "</span>");
+        else if (n.worker) footBadges.push('<span class="gv-worker-pill">● ' + esc(n.worker) + "</span>");
         else if (cl && cl.state === "active" && cl.worker) footBadges.push('<span class="gv-worker-pill">● ' + esc(cl.worker) + "</span>");
         if (cl && (cl.state === "silent" || cl.state === "expired" || cl.state === "orphaned")) {
           footBadges.push('<span class="chip c-risky" data-claim-state="' + esc(cl.state) + '">' + esc(cl.state) + "</span>");
@@ -2972,6 +2985,10 @@
             claimActionHtml = '<div class="gv-node-claim"><button type="button" class="btn sm warn" data-owner-act="claim-release" data-owner-id="' + esc(n.id) + '" data-owner-kind="' + esc(cl.kind || "active") + '" data-owner-worker="' + esc(cl.worker || "") + '">' + (cl.kind === "active" ? "Stop raft" : "Release claim") + "</button></div>";
           }
         }
+        if (n.ideaStage === "queued") footBadges.push('<span class="chip gv-idea-st-queued">Queued</span>');
+        else if (n.ideaStage === "unchallenged") footBadges.push('<span class="chip gv-idea-st-unchallenged">Unchallenged</span>');
+        else if (n.ideaStage === "needs-ruling") footBadges.push('<span class="chip gv-idea-st-needs-ruling">Needs ruling</span>');
+        else if (n.ideaStage === "challenged") footBadges.push('<span class="chip gv-idea-st-challenged">Challenged</span>');
         if (n.unblocks > 0) footBadges.push('<span class="chip c-normal">unblocks ' + n.unblocks + "</span>");
         if (n.waiting && n.waitKind === "question") footBadges.push('<span class="gv-q-pill">Question</span>');
         else if (n.waiting) footBadges.push('<span class="chip c-wait">Approval</span>');
@@ -4313,6 +4330,18 @@
     { sel: ".staged-banner.is-ready", kind: "text", fg: "var(--ok)", bg: "var(--ok-bg)" },
     { sel: ".staged-banner.is-stale", kind: "border", fg: "var(--back)", bg: "var(--back-bg)" },
     { sel: ".staged-banner.is-stale", kind: "text", fg: "var(--back)", bg: "var(--back-bg)" },
+    { sel: ".gv-idea-st-queued", kind: "text", fg: "var(--land)", bg: "var(--land-bg)" },
+    { sel: ".gv-idea-st-queued", kind: "border", fg: "var(--land)", bg: "var(--surface)" },
+    { sel: ".gv-idea-st-unchallenged", kind: "text", fg: "var(--normal)", bg: "var(--normal-bg)" },
+    { sel: ".gv-idea-st-unchallenged", kind: "border", fg: "var(--normal)", bg: "var(--surface)" },
+    { sel: ".gv-idea-st-needs-ruling", kind: "text", fg: "var(--back)", bg: "var(--back-bg)" },
+    { sel: ".gv-idea-st-needs-ruling", kind: "border", fg: "var(--back)", bg: "var(--surface)" },
+    { sel: ".gv-idea-st-challenged", kind: "text", fg: "var(--ok)", bg: "var(--ok-bg)" },
+    { sel: ".gv-idea-st-challenged", kind: "border", fg: "var(--ok)", bg: "var(--surface)" },
+    { sel: ".gv-idea-worker", kind: "text", fg: "var(--easy)", bg: "var(--easy-bg)" },
+    { sel: ".gv-idea-worker", kind: "border", fg: "var(--easy)", bg: "var(--surface)" },
+    { sel: ".gv-idea-edit-box", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
+    { sel: ".gv-idea-edit-box", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
   ];
   const OWNER_CSS =
     ".ruling-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}" +
@@ -4323,8 +4352,14 @@
     ".owner-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:600}" +
     ".owner-ok{border:1px solid var(--ok);background:var(--ok-bg);color:var(--ok);border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:600}" +
     ".owner-sp{display:grid;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}" +
-    ".owner-idea-form,.owner-rework-form{display:grid;gap:8px}" +
-    ".owner-idea-form textarea,.owner-idea-form input,.owner-idea-form select,.owner-rework-form textarea,.owner-rework-form select,.q-card textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line-ui);border-radius:8px;padding:6px 8px}" +
+    ".owner-idea-form,.owner-rework-form,.gv-idea-edit-box{display:grid;gap:8px}" +
+    ".gv-idea-edit-box{padding:10px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}" +
+    ".gv-idea-st-queued{color:var(--land);background:var(--land-bg);border:1px solid var(--land)}" +
+    ".gv-idea-st-unchallenged{color:var(--normal);background:var(--normal-bg);border:1px solid var(--normal)}" +
+    ".gv-idea-st-needs-ruling{color:var(--back);background:var(--back-bg);border:1px solid var(--back)}" +
+    ".gv-idea-st-challenged{color:var(--ok);background:var(--ok-bg);border:1px solid var(--ok)}" +
+    ".gv-idea-worker{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:700;color:var(--easy);background:var(--easy-bg);border:1px solid var(--easy)}" +
+    ".owner-idea-form textarea,.owner-idea-form input,.owner-idea-form select,.owner-rework-form textarea,.owner-rework-form select,.gv-idea-edit-box textarea,.gv-idea-edit-box input,.gv-idea-edit-box select,.q-card textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line-ui);border-radius:8px;padding:6px 8px}" +
     ".exp-card{display:grid;gap:8px;padding:10px;border:1px solid var(--line-ui);border-radius:10px;background:var(--surface);color:var(--text)}" +
     ".exp-card h4{margin:0;font-size:12.5px;color:var(--text)}" +
     ".exp-diagrams{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}" +
@@ -4893,6 +4928,7 @@
       if (oldH && newH) oldH.innerHTML = newH.innerHTML;
       const oldB = spEl.querySelector(".gv-sp-body"), newB = freshSp.querySelector(".gv-sp-body");
       if (oldB && newB) oldB.innerHTML = newB.innerHTML;
+      paintGodSidepaneOwner();
     }
     function markItemsStale() {
       for (const rec of ITEM_CACHE.values()) {
@@ -5965,8 +6001,12 @@
       qFree: {},
       ideaKind: "feature",
       ideaProject: "",
+      ideaTributary: "",
       ideaTitle: "",
       ideaDesc: "",
+      ideaEditOpen: false,
+      ideaEditTarget: "",
+      ideaEditDraft: null,
     };
     function apFacts() {
       return AP.resp && AP.resp.state === "ok" && AP.resp.facts ? AP.resp.facts : null;
@@ -6106,12 +6146,84 @@
         ownerStatusHtml() +
       "</div>";
     }
+    function editableTributary(t) {
+      const s = _str(t);
+      return (s === "unsorted" || s === "earlier-work") ? "" : s;
+    }
+    function themeNamesForProject(proj) {
+      const f = TH.resp && TH.resp.state === "ok" && TH.resp.facts ? TH.resp.facts : null;
+      const themes = f && Array.isArray(f.themes) ? f.themes : [];
+      const seen = new Set();
+      const out = [];
+      for (const th of themes) {
+        if (!th || !th.id || th.id === "earlier-work" || th.id === "unsorted") continue;
+        if (proj && th.project && th.project !== proj) continue;
+        if (!seen.has(th.id)) { seen.add(th.id); out.push(th.id); }
+      }
+      return out;
+    }
+    function _str(x) { return x == null ? "" : String(x); }
+    function _isPlainObj(x) { return x !== null && typeof x === "object" && !Array.isArray(x); }
+    function selectedIdeaItem() {
+      if (!GV.selectedId) return null;
+      const rec = ITEM_CACHE.get(GV.selectedId);
+      const full = rec && (rec.status === "ok" || rec.status === "stale") && _isPlainObj(rec.data) ? rec.data : null;
+      if (full && full.kind === "ticket" && full.state === "backlog" && full.design_stage === "draft" && full.status !== "preparing") {
+        return full;
+      }
+      return null;
+    }
+    function renderOwnerIdeaSection(it) {
+      const showEdit = OWN.ideaEditOpen && OWN.ideaEditTarget === it.id;
+      const draft = (showEdit && OWN.ideaEditDraft && OWN.ideaEditDraft.id === it.id)
+        ? OWN.ideaEditDraft
+        : {
+            id: it.id,
+            title: _str(it.title),
+            tributary: editableTributary(it.tributary),
+            problem: _str(it.problem),
+            solution: _str(it.solution),
+            nonGoals: _str(it.non_goals),
+            scopeDecision: "",
+          };
+      const tribs = themeNamesForProject(it.project || "");
+      const tribOpts = ['<option value="">(default)</option>'].concat(tribs.map(t => '<option value="' + esc(t) + '"' + (draft.tributary === t ? " selected" : "") + ">" + esc(t) + "</option>")).join("");
+      const hasHash = typeof it.doc_hash === "string" && /^[0-9a-f]{64}$/.test(it.doc_hash);
+      const disAttr = hasHash ? "" : ' disabled="disabled"';
+      const editBox = showEdit
+        ? '<div class="gv-idea-edit-box">' +
+            "<h4>Edit idea " + esc(it.id) + "</h4>" +
+            '<label>Title <input type="text" data-owner-idea-edit-title="1" value="' + esc(draft.title) + '" maxlength="120" /></label>' +
+            '<label>Tributary <select data-owner-idea-edit-tributary="1">' + tribOpts + "</select></label>" +
+            '<label>Problem <textarea data-owner-idea-edit-problem="1" rows="3">' + esc(draft.problem) + "</textarea></label>" +
+            '<label>Solution <textarea data-owner-idea-edit-solution="1" rows="3">' + esc(draft.solution) + "</textarea></label>" +
+            '<label>Non-goals <textarea data-owner-idea-edit-nongoals="1" rows="2">' + esc(draft.nonGoals) + "</textarea></label>" +
+            '<label>Scope decision note' + (it.captured ? " (required when changing scope)" : " (optional)") + ' <input type="text" data-owner-idea-edit-scope="1" value="' + esc(draft.scopeDecision) + '" maxlength="500" placeholder="Why scope changed" /></label>' +
+            '<div class="ruling-bar">' +
+              '<button type="button" class="owner-btn" data-owner-act="idea-edit-submit" data-owner-id="' + esc(it.id) + '"' + disAttr + ">Save idea</button>" +
+              '<button type="button" class="btn sm ghost" data-owner-act="idea-edit-cancel">Cancel</button>' +
+            "</div>" +
+          "</div>"
+        : "";
+      return '<div class="owner-sp" data-owner-idea="' + esc(it.id) + '">' +
+        '<div class="ruling-bar">' +
+          '<button type="button" class="btn sm" data-owner-act="idea-edit-open" data-owner-id="' + esc(it.id) + '"' + disAttr + ">Edit idea</button>" +
+          '<button type="button" class="owner-btn" data-owner-act="idea-challenge" data-owner-id="' + esc(it.id) + '"' + disAttr + ">Re-challenge</button>" +
+        "</div>" +
+        editBox +
+        ownerStatusHtml() +
+      "</div>";
+    }
     function renderOwnerSidepaneSection() {
       if (!ownerToken) return "";
       const q = selectedQuestion();
       if (q) return renderOwnerQuestionForm(q);
       const tk = selectedApprovalTicket();
-      if (!tk) return "";
+      if (!tk) {
+        const ideaIt = selectedIdeaItem();
+        if (ideaIt) return renderOwnerIdeaSection(ideaIt);
+        return "";
+      }
       const guessCards = (Array.isArray(tk.guesses) ? tk.guesses : []).map(gs =>
         '<button type="button" class="option-card" data-g-choice="reject" data-g-id="' + esc(gs.id) + '" data-owner-id="' + esc(tk.id) + '">' +
           "<strong>" + esc(gs.id) + (gs.chose ? ": " + esc(gs.chose) : "") + "</strong>" +
@@ -6146,6 +6258,7 @@
     function downgradeOwner(msg) {
       ownerToken = "";
       OWN.reworkOpen = false;
+      OWN.ideaEditOpen = false;
       OWN.err = msg || "Owner token expired or invalid. Run ./zn app --owner in a terminal.";
       OWN.msg = "";
       const modal = doc.getElementById("modal");
@@ -6215,6 +6328,8 @@
         if (gm && Array.isArray(gm.projects)) projs = gm.projects.filter(Boolean);
       }
       const projOpts = ['<option value="">(default)</option>'].concat(projs.map(p => '<option value="' + esc(p) + '"' + (OWN.ideaProject === p ? " selected" : "") + ">" + esc(p) + "</option>")).join("");
+      const tribs = themeNamesForProject(OWN.ideaProject);
+      const tribOpts = ['<option value="">(default)</option>'].concat(tribs.map(t => '<option value="' + esc(t) + '"' + (OWN.ideaTributary === t ? " selected" : "") + ">" + esc(t) + "</option>")).join("");
       modal.innerHTML = '<div class="modal-card owner-idea-form" role="dialog" aria-label="New Idea">' +
         '<h2>New Idea</h2>' +
         '<label>Kind <select data-owner-idea-kind="1">' +
@@ -6223,15 +6338,37 @@
           '<option value="chore"' + (OWN.ideaKind === "chore" ? " selected" : "") + '>chore</option>' +
         "</select></label>" +
         '<label>Project <select data-owner-idea-project="1">' + projOpts + "</select></label>" +
+        '<label>Tributary <select data-owner-idea-tributary="1">' + tribOpts + "</select></label>" +
         '<label>Title <input type="text" data-owner-idea-title="1" value="' + esc(OWN.ideaTitle) + '" maxlength="120" /></label>' +
         '<label>Description <textarea data-owner-idea-desc="1" rows="4" placeholder="Describe the idea">' + esc(OWN.ideaDesc) + "</textarea></label>" +
+        '<div data-slot="idea.attach"></div>' +
         ownerStatusHtml() +
         '<div class="ruling-bar">' +
           '<button type="button" class="owner-btn" data-owner-act="idea-submit">Create idea</button>' +
           '<button type="button" class="btn sm ghost" data-owner-act="idea-cancel">Cancel</button>' +
         "</div>" +
       "</div>";
+      if (typeof g.fillSlots === "function") modal.innerHTML = g.fillSlots(modal.innerHTML, st.route);
       modal.hidden = false;
+    }
+    if (LIVE.on) {
+      g.openIdeaModal = () => {
+        if (ownerToken) {
+          openOwnerIdeaModal();
+          return true;
+        }
+        const modal = doc.getElementById("modal");
+        if (!modal) return false;
+        const attachHtml = typeof g.fillSlots === "function" ? g.fillSlots('<div data-slot="idea.attach"></div>', st.route) : '<div data-slot="idea.attach"></div>';
+        modal.innerHTML = '<div class="modal-card owner-idea-form" role="dialog" aria-label="New Idea">' +
+          '<h2>New Idea</h2>' +
+          '<p class="muted">Read-only mode. Run <code>./zn app --owner</code> in a terminal to capture ideas.</p>' +
+          attachHtml +
+          '<div class="mactions"><button type="button" class="btn ghost" data-act="close">Close</button></div>' +
+        "</div>";
+        modal.hidden = false;
+        return true;
+      };
     }
     function activeApprovalPair() {
       const f = apFacts();
@@ -6581,6 +6718,9 @@
       for (const el of els) el.innerHTML = html;
     }
 
+    liveSurface("idea", {
+      part: () => (ownerToken ? '<button type="button" class="btn sm" data-owner-act="idea-open">+ Idea (i)</button>' : ""),
+    });
     liveSurface("god.outbox-approve", {
       part: () => renderOwnerOutboxSlot(),
     });
@@ -7227,21 +7367,117 @@
             const modal = doc.getElementById("modal");
             const kEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-kind]") : null;
             const pEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-project]") : null;
+            const trEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-tributary]") : null;
             const tEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-title]") : null;
             const dEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-desc]") : null;
             const kind = kEl ? kEl.value : OWN.ideaKind;
             const project = pEl ? pEl.value : OWN.ideaProject;
+            const tributary = trEl ? trEl.value : OWN.ideaTributary;
             const title = tEl ? tEl.value : OWN.ideaTitle;
             const desc = String(dEl ? dEl.value : OWN.ideaDesc).trim();
-            OWN.ideaKind = kind; OWN.ideaProject = project; OWN.ideaTitle = title; OWN.ideaDesc = desc;
+            OWN.ideaKind = kind; OWN.ideaProject = project; OWN.ideaTributary = tributary; OWN.ideaTitle = title; OWN.ideaDesc = desc;
             if (!desc) { paintOwnerStatus("Description is required.", true); return; }
             const body = { kind, desc };
             if (title.trim()) body.title = title.trim();
             if (project) body.project = project;
+            if (tributary) body.tributary = tributary;
             postOwnerJSON("/api/ideas", body, data => {
               OWN.ideaTitle = ""; OWN.ideaDesc = "";
               if (modal) { modal.hidden = true; modal.innerHTML = ""; }
               return "Created " + (data && data.id ? data.id : "idea");
+            });
+            return;
+          }
+          if (act === "idea-edit-open") {
+            const it = selectedIdeaItem();
+            if (!it) return;
+            OWN.ideaEditOpen = true;
+            OWN.ideaEditTarget = it.id;
+            OWN.ideaEditDraft = {
+              id: it.id,
+              title: _str(it.title),
+              tributary: editableTributary(it.tributary),
+              problem: _str(it.problem),
+              solution: _str(it.solution),
+              nonGoals: _str(it.non_goals),
+              scopeDecision: "",
+            };
+            OWN.err = "";
+            OWN.msg = "";
+            paintGodSidepaneOwner();
+            return;
+          }
+          if (act === "idea-edit-cancel") {
+            OWN.ideaEditOpen = false;
+            OWN.ideaEditTarget = "";
+            OWN.ideaEditDraft = null;
+            paintGodSidepaneOwner();
+            return;
+          }
+          if (act === "idea-edit-submit") {
+            const it = selectedIdeaItem();
+            if (!it || !it.doc_hash) return;
+            const sp = doc.querySelector(".gv-idea-edit-box") || doc;
+            const tEl = sp.querySelector ? sp.querySelector("[data-owner-idea-edit-title]") : null;
+            const trEl = sp.querySelector ? sp.querySelector("[data-owner-idea-edit-tributary]") : null;
+            const pEl = sp.querySelector ? sp.querySelector("[data-owner-idea-edit-problem]") : null;
+            const sEl = sp.querySelector ? sp.querySelector("[data-owner-idea-edit-solution]") : null;
+            const nEl = sp.querySelector ? sp.querySelector("[data-owner-idea-edit-nongoals]") : null;
+            const scEl = sp.querySelector ? sp.querySelector("[data-owner-idea-edit-scope]") : null;
+            const cur = OWN.ideaEditDraft && OWN.ideaEditDraft.id === it.id ? OWN.ideaEditDraft : {};
+            const title = tEl ? String(tEl.value) : _str(cur.title != null ? cur.title : it.title);
+            const tributary = trEl ? String(trEl.value) : editableTributary(cur.tributary != null ? cur.tributary : it.tributary);
+            const problem = pEl ? String(pEl.value) : _str(cur.problem != null ? cur.problem : it.problem);
+            const solution = sEl ? String(sEl.value) : _str(cur.solution != null ? cur.solution : it.solution);
+            const nonGoals = nEl ? String(nEl.value) : _str(cur.nonGoals != null ? cur.nonGoals : it.non_goals);
+            const scopeDecision = scEl ? String(scEl.value).trim() : _str(cur.scopeDecision).trim();
+            OWN.ideaEditDraft = { id: it.id, title, tributary, problem, solution, nonGoals, scopeDecision };
+            const scopeChanged = title.trim() !== _str(it.title).trim()
+              || problem.trim() !== _str(it.problem).trim()
+              || solution.trim() !== _str(it.solution).trim()
+              || nonGoals.trim() !== _str(it.non_goals).trim();
+            if (it.captured && scopeChanged && !scopeDecision) {
+              paintOwnerStatus("Scope decision note is required when editing a captured idea.", true);
+              return;
+            }
+            const body = {
+              id: it.id,
+              hash: it.doc_hash,
+              title,
+              tributary,
+              problem,
+              solution,
+              nonGoals,
+            };
+            if (scopeDecision) body.scopeDecision = scopeDecision;
+            postOwnerJSON("/api/ideas/edit", body, data => {
+              if (data && data.hash) it.doc_hash = data.hash;
+              it.title = title;
+              it.tributary = tributary || "unsorted";
+              it.problem = problem;
+              if (data && data.scopeLine) {
+                const baseProb = String(it.problem || "").replace(/\n+$/, "");
+                it.problem = baseProb ? (baseProb + "\n\n" + data.scopeLine) : data.scopeLine;
+              }
+              it.solution = solution;
+              it.non_goals = nonGoals;
+              OWN.ideaEditOpen = false;
+              OWN.ideaEditTarget = "";
+              OWN.ideaEditDraft = null;
+              paintGod(true);
+              return "Updated " + it.id;
+            });
+            return;
+          }
+          if (act === "idea-challenge") {
+            const it = selectedIdeaItem();
+            if (!it || !it.doc_hash) return;
+            postOwnerJSON("/api/ideas/challenge", { id: it.id, hash: it.doc_hash }, data => {
+              if (data && data.hash) it.doc_hash = data.hash;
+              it.idea = "queued";
+              it.idea_stage = "queued";
+              paintGod(true);
+              return "Queued " + it.id + " for re-challenge";
             });
             return;
           }
@@ -7366,6 +7602,39 @@
         OWN.ideaDesc = e.target.value || "";
         return;
       }
+      if (isGodPage() && e.target && e.target.hasAttribute && e.target.hasAttribute("data-owner-idea-title")) {
+        OWN.ideaTitle = e.target.value || "";
+        return;
+      }
+      if (isGodPage() && e.target && e.target.hasAttribute) {
+        const editMap = [
+          ["data-owner-idea-edit-title", "title"],
+          ["data-owner-idea-edit-tributary", "tributary"],
+          ["data-owner-idea-edit-problem", "problem"],
+          ["data-owner-idea-edit-solution", "solution"],
+          ["data-owner-idea-edit-nongoals", "nonGoals"],
+          ["data-owner-idea-edit-scope", "scopeDecision"],
+        ];
+        for (const [attr, key] of editMap) {
+          if (e.target.hasAttribute(attr)) {
+            const it = selectedIdeaItem();
+            const targetId = OWN.ideaEditTarget || (it ? it.id : "");
+            if (!OWN.ideaEditDraft || OWN.ideaEditDraft.id !== targetId) {
+              OWN.ideaEditDraft = {
+                id: targetId,
+                title: it ? _str(it.title) : "",
+                tributary: it ? editableTributary(it.tributary) : "",
+                problem: it ? _str(it.problem) : "",
+                solution: it ? _str(it.solution) : "",
+                nonGoals: it ? _str(it.non_goals) : "",
+                scopeDecision: "",
+              };
+            }
+            OWN.ideaEditDraft[key] = e.target.value || "";
+            return;
+          }
+        }
+      }
       if (isGodPage() && e.target && (e.target.id === "gv-tl-from" || e.target.id === "gv-tl-to")) {
         const fEl = doc.getElementById("gv-tl-from");
         const tEl = doc.getElementById("gv-tl-to");
@@ -7415,6 +7684,39 @@
       msgs[x.ticket.id] = e.target.value; AP.msg = e.target.value; sbBox(x);
     });
     doc.addEventListener("change", e => {
+      if (isGodPage() && e.target && e.target.hasAttribute) {
+        if (e.target.hasAttribute("data-owner-idea-project")) {
+          OWN.ideaProject = e.target.value || "";
+          const modal = doc.getElementById("modal");
+          const trEl = modal && modal.querySelector ? modal.querySelector("[data-owner-idea-tributary]") : null;
+          const tribs = themeNamesForProject(OWN.ideaProject);
+          if (OWN.ideaTributary && tribs.indexOf(OWN.ideaTributary) < 0) OWN.ideaTributary = "";
+          if (trEl) {
+            trEl.innerHTML = ['<option value="">(default)</option>'].concat(tribs.map(t => '<option value="' + esc(t) + '"' + (OWN.ideaTributary === t ? " selected" : "") + ">" + esc(t) + "</option>")).join("");
+            trEl.value = OWN.ideaTributary;
+          }
+          return;
+        }
+        if (e.target.hasAttribute("data-owner-idea-tributary")) { OWN.ideaTributary = e.target.value || ""; return; }
+        if (e.target.hasAttribute("data-owner-idea-kind")) { OWN.ideaKind = e.target.value || "feature"; return; }
+        if (e.target.hasAttribute("data-owner-idea-edit-tributary")) {
+          const it = selectedIdeaItem();
+          const targetId = OWN.ideaEditTarget || (it ? it.id : "");
+          if (!OWN.ideaEditDraft || OWN.ideaEditDraft.id !== targetId) {
+            OWN.ideaEditDraft = {
+              id: targetId,
+              title: it ? _str(it.title) : "",
+              tributary: it ? editableTributary(it.tributary) : "",
+              problem: it ? _str(it.problem) : "",
+              solution: it ? _str(it.solution) : "",
+              nonGoals: it ? _str(it.non_goals) : "",
+              scopeDecision: "",
+            };
+          }
+          OWN.ideaEditDraft.tributary = e.target.value || "";
+          return;
+        }
+      }
       if ((st.view === "setup" || GV.setupOpen) && SU.draft && e.target) {
         if (e.target.name === "su-mode") { SU.draft.mode = e.target.value; paintSetup(); return; }
         if (e.target.id === "su-gitignore") { SU.draft.gitignore = !!e.target.checked; return; }

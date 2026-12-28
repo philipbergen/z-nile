@@ -11,6 +11,7 @@ import (
 	"znile/internal/cmd/stagegate"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/tributarydesc"
+	"znile/internal/ideawork"
 	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/publish"
@@ -176,6 +177,30 @@ func (s *stagedLanding) captureScope(mainSHA, merged string) (string, error) {
 		}
 		return rev
 	}
+	show := func(rev, path string) (string, bool) {
+		text, _, code, err := cli.GitRun(s.ctx, s.st.Main, s.env.Environ, "show", head(rev)+":"+path)
+		return text, err == nil && code == 0
+	}
+	isQueuedIdea := func(id, root, base string) bool {
+		doc, ok := show(base, root+"/issues/"+id+"/"+id+".md")
+		if !ok {
+			return false
+		}
+		fm := cli.LenientFront(doc)
+		return fm["idea"] == "queued" && fm["design"] == "draft"
+	}
+	hasFreshHeadIdeaReview := func(id, root, base string) bool {
+		baseDoc, okBase := show(base, root+"/issues/"+id+"/"+id+".md")
+		if !okBase {
+			return false
+		}
+		review, okRev := show("HEAD", root+"/issues/"+id+"/idea-review-001.md")
+		if !okRev || strings.TrimSpace(review) == "" {
+			return false
+		}
+		basis := ideawork.ReviewBasis(review)
+		return basis != "" && basis == ideawork.BasisDigest(baseDoc)
+	}
 	refused := CaptureScope(diff, mainSHA, ScopeReader{
 		RegistryAt: func(string) (projects.Registry, error) { return reg, nil },
 		ModeAtHead: func(path string) (string, bool) {
@@ -183,20 +208,22 @@ func (s *stagedLanding) captureScope(mainSHA, merged string) (string, error) {
 			mode, _, _ := strings.Cut(listed, " ")
 			return mode, ok
 		},
-		Show: func(rev, path string) (string, bool) {
-			text, _, code, err := cli.GitRun(s.ctx, s.st.Main, s.env.Environ, "show", head(rev)+":"+path)
-			return text, err == nil && code == 0
-		},
+		Show: show,
 		ListAtBase: func(base, path string) (string, int, bool) {
 			listed, _, code, err := cli.GitRun(s.ctx, s.st.Main, s.env.Environ, "ls-tree", base, "--", path)
 			return listed, code, err == nil && code == 0
 		},
-		HasOpenIdeaRework: reworks.idea,
-		IdeaRounds:        s.ideaRounds,
+		HasOpenIdeaRework:      reworks.idea,
+		IsQueuedIdea:           isQueuedIdea,
+		HasFreshHeadIdeaReview: hasFreshHeadIdeaReview,
+		IdeaRounds:             s.ideaRounds,
 	})
 	if reworks.err == nil && refused == "" {
 		subject, _, _ := strings.Cut(s.message, "\n")
 		refused = IdeaReworkSubjectRefusal(diff, mainSHA, subject, reg.Roots(), reworks.idea)
+		if refused == "" {
+			refused = QueuedIdeaSubjectRefusal(diff, mainSHA, subject, reg.Roots(), isQueuedIdea)
+		}
 	}
 	if reworks.err != nil {
 		return "", reworks.err

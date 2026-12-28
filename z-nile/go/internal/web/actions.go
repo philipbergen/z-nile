@@ -86,12 +86,13 @@ type ReworkResp struct {
 
 // IdeaReq is the validated payload of POST /api/ideas.
 type IdeaReq struct {
-	Kind    string `json:"kind,omitempty"`
-	Type    string `json:"type,omitempty"`
-	Slug    string `json:"slug,omitempty"`
-	Title   string `json:"title,omitempty"`
-	Desc    string `json:"desc"`
-	Project string `json:"project,omitempty"`
+	Kind      string `json:"kind,omitempty"`
+	Type      string `json:"type,omitempty"`
+	Slug      string `json:"slug,omitempty"`
+	Title     string `json:"title,omitempty"`
+	Desc      string `json:"desc"`
+	Project   string `json:"project,omitempty"`
+	Tributary string `json:"tributary,omitempty"`
 }
 
 // IdeaResp is the JSON body returned by POST /api/ideas on success.
@@ -99,6 +100,42 @@ type IdeaResp struct {
 	OK   bool   `json:"ok"`
 	ID   string `json:"id"`
 	Path string `json:"path"`
+	Idea string `json:"idea,omitempty"`
+}
+
+// EditIdeaReq is the validated payload of POST /api/ideas/edit.
+type EditIdeaReq struct {
+	ID            string  `json:"id"`
+	Hash          string  `json:"hash"`
+	Title         *string `json:"title,omitempty"`
+	Problem       *string `json:"problem,omitempty"`
+	Solution      *string `json:"solution,omitempty"`
+	NonGoals      *string `json:"nonGoals,omitempty"`
+	Tributary     *string `json:"tributary,omitempty"`
+	ScopeDecision string  `json:"scopeDecision,omitempty"`
+}
+
+// EditIdeaResp is the JSON body returned by POST /api/ideas/edit on success.
+type EditIdeaResp struct {
+	OK           bool   `json:"ok"`
+	ID           string `json:"id"`
+	Hash         string `json:"hash"`
+	ScopeChanged bool   `json:"scopeChanged"`
+	ScopeLine    string `json:"scopeLine,omitempty"`
+}
+
+// ChallengeIdeaReq is the validated payload of POST /api/ideas/challenge.
+type ChallengeIdeaReq struct {
+	ID   string `json:"id"`
+	Hash string `json:"hash"`
+}
+
+// ChallengeIdeaResp is the JSON body returned by POST /api/ideas/challenge on success.
+type ChallengeIdeaResp struct {
+	OK   bool   `json:"ok"`
+	ID   string `json:"id"`
+	Hash string `json:"hash"`
+	Idea string `json:"idea"`
 }
 
 // ClaimReleaseReq is the validated payload of POST /api/claims/release.
@@ -150,6 +187,8 @@ type ActionRunner interface {
 	ReleaseClaim(ctx context.Context, req ClaimReleaseReq) (ClaimReleaseResp, int, error)
 	SpawnWorker(ctx context.Context, req SpawnWorkerReq) (SpawnWorkerResp, int, error)
 	RunControl(ctx context.Context, req RunControlReq) (RunControlResp, int, error)
+	EditIdea(ctx context.Context, req EditIdeaReq) (EditIdeaResp, int, error)
+	ChallengeIdea(ctx context.Context, req ChallengeIdeaReq) (ChallengeIdeaResp, int, error)
 }
 
 // ClearOwnerToken wipes the in-memory owner token so subsequent owner requests fail with 401.
@@ -389,6 +428,10 @@ func validateIdeaReq(req *IdeaReq) string {
 			return "project must be a valid project identifier"
 		}
 	}
+	req.Tributary = strings.TrimSpace(req.Tributary)
+	if req.Tributary != "" && !nameShape.MatchString(req.Tributary) {
+		return "tributary must be a valid lowercase identifier"
+	}
 	if req.Slug != "" {
 		if !reSlug.MatchString(req.Slug) || strings.HasSuffix(req.Slug, "-") {
 			return "slug must match ^[a-z][a-z0-9-]{0,39}$ without a trailing hyphen"
@@ -569,6 +612,52 @@ func validateRunControlReq(req *RunControlReq) string {
 	return ""
 }
 
+func validateEditIdeaReq(req *EditIdeaReq) string {
+	if !reIssueID.MatchString(req.ID) {
+		return "id must be an issue id (f/d/c + 4 digits)"
+	}
+	if !reHex64.MatchString(req.Hash) {
+		return "hash must be a 64-character lowercase hex digest"
+	}
+	if req.Title != nil {
+		t := strings.TrimSpace(*req.Title)
+		if t == "" || len(t) > maxTitleText || hasControlChar(t) {
+			return "title must be single-line printable text within 120 bytes"
+		}
+		req.Title = &t
+	}
+	if req.Tributary != nil {
+		tr := strings.TrimSpace(*req.Tributary)
+		if tr != "" && !nameShape.MatchString(tr) {
+			return "tributary must be a valid lowercase identifier"
+		}
+		req.Tributary = &tr
+	}
+	for name, ptr := range map[string]*string{"problem": req.Problem, "solution": req.Solution, "nonGoals": req.NonGoals} {
+		if ptr == nil {
+			continue
+		}
+		if len(*ptr) > maxAnswerText || hasBadMultilineControl(*ptr) {
+			return name + " must be printable text within 16 KiB"
+		}
+	}
+	req.ScopeDecision = strings.TrimSpace(req.ScopeDecision)
+	if len(req.ScopeDecision) > 500 || hasControlChar(req.ScopeDecision) {
+		return "scopeDecision must be single-line printable text within 500 bytes"
+	}
+	return ""
+}
+
+func validateChallengeIdeaReq(req *ChallengeIdeaReq) string {
+	if !reIssueID.MatchString(req.ID) {
+		return "id must be an issue id (f/d/c + 4 digits)"
+	}
+	if !reHex64.MatchString(req.Hash) {
+		return "hash must be a 64-character lowercase hex digest"
+	}
+	return ""
+}
+
 func (h *Handler) handleClaimRelease(w http.ResponseWriter, r *http.Request) {
 	if !h.checkOwnerPost(w, r) {
 		return
@@ -640,6 +729,60 @@ func (h *Handler) handleRunControl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp, code, err := h.Actions.RunControl(r.Context(), req)
+	if err != nil {
+		if code == 0 {
+			code = http.StatusInternalServerError
+		}
+		writeJSONError(w, code, err.Error())
+		return
+	}
+	writeJSONHeaders(w, http.StatusOK, resp)
+}
+
+func (h *Handler) handleIdeasEdit(w http.ResponseWriter, r *http.Request) {
+	if !h.checkOwnerPost(w, r) {
+		return
+	}
+	var req EditIdeaReq
+	if !decodeStrictJSON(w, r, &req) {
+		return
+	}
+	if msg := validateEditIdeaReq(&req); msg != "" {
+		writeJSONError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if h.Actions == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "owner actions are unavailable in this daemon")
+		return
+	}
+	resp, code, err := h.Actions.EditIdea(r.Context(), req)
+	if err != nil {
+		if code == 0 {
+			code = http.StatusInternalServerError
+		}
+		writeJSONError(w, code, err.Error())
+		return
+	}
+	writeJSONHeaders(w, http.StatusOK, resp)
+}
+
+func (h *Handler) handleIdeasChallenge(w http.ResponseWriter, r *http.Request) {
+	if !h.checkOwnerPost(w, r) {
+		return
+	}
+	var req ChallengeIdeaReq
+	if !decodeStrictJSON(w, r, &req) {
+		return
+	}
+	if msg := validateChallengeIdeaReq(&req); msg != "" {
+		writeJSONError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if h.Actions == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "owner actions are unavailable in this daemon")
+		return
+	}
+	resp, code, err := h.Actions.ChallengeIdea(r.Context(), req)
 	if err != nil {
 		if code == 0 {
 			code = http.StatusInternalServerError

@@ -155,14 +155,14 @@ func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
 
 // The hard rule: approving is the person's own act. The daemon has no unauthenticated route that records an approval or a ruling,
 // and the set of routes is the reviewed one: adding a route fails this test until its author has argued it here.
-// /api/approve, /api/answer, /api/rework, and /api/ideas (f0482) and /api/setup (f0483) are POST-only (setup also allows GET)
+// /api/approve, /api/answer, /api/rework, /api/ideas, /api/ideas/edit, and /api/ideas/challenge (f0482, f0563) and /api/setup (f0483) are POST-only (setup also allows GET)
 // routes gated by Host, same-origin Origin, Sec-Fetch-Site: same-origin, and a constant-time in-memory owner token minted on a
 // clean human TTY by ./zn app --owner, with Cache-Control: no-store and strict 64 KiB JSON decoding.
 // /api/item/ is strictly read-only GET (validated item ID shape only) serving full tracker markdown/check/spec/review data
 // from the hot in-memory index; it never accepts input or records approvals/rulings.
 func TestRoutesAreTheReviewedSet(t *testing.T) {
 	t.Parallel()
-	want := []string{"/", "/api/answer", "/api/approvals", "/api/approve", "/api/claims/release", "/api/events", "/api/ideas", "/api/item/", "/api/queue", "/api/rework", "/api/run/control", "/api/setup", "/api/state", "/api/themes", "/api/trail/", "/api/units", "/api/workers/spawn", "/elk.bundled.js", "/live.js"}
+	want := []string{"/", "/api/answer", "/api/approvals", "/api/approve", "/api/claims/release", "/api/events", "/api/ideas", "/api/ideas/challenge", "/api/ideas/edit", "/api/item/", "/api/queue", "/api/rework", "/api/run/control", "/api/setup", "/api/state", "/api/themes", "/api/trail/", "/api/units", "/api/workers/spawn", "/elk.bundled.js", "/live.js"}
 	got := append([]string(nil), web.Routes...)
 	sort.Strings(got)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -179,7 +179,7 @@ func TestNoRouteOrMethodCanApprove(t *testing.T) {
 			t.Errorf("GET %s answered %d, want 404", path, resp.StatusCode)
 		}
 	}
-	for _, path := range []string{"/api/approve", "/api/answer", "/api/rework", "/api/ideas", "/api/claims/release", "/api/workers/spawn", "/api/run/control"} {
+	for _, path := range []string{"/api/approve", "/api/answer", "/api/rework", "/api/ideas", "/api/ideas/edit", "/api/ideas/challenge", "/api/claims/release", "/api/workers/spawn", "/api/run/control"} {
 		for _, m := range []string{"GET", "PUT", "PATCH", "DELETE"} {
 			req := httptest.NewRequest(m, path, strings.NewReader(`{}`))
 			req.Host = r.host
