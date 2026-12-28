@@ -1,0 +1,36 @@
+# Review 001: R0577 (final mode)
+Inputs: 00a4e8e802 (layer finish dc4d78e505), git diff origin/main...HEAD, .trackers/z-nile/rafts/active/R0577/R0577.md, .trackers/z-nile/issues/active/c0436/c0436.md, .trackers/z-nile/issues/active/c0436/check.sh, .trackers/z-nile/issues/active/c0436/acceptance/stage_names_test.go, .trackers/z-nile/issues/active/c0436/guesses.md, .trackers/z-nile/issues/active/c0436/decisions.md, .trackers/z-nile/issues/active/c0436/mockup/index.html, .trackers/z-nile/issues/active/c0436/explainer.html, taste.md, z-nile/README.md
+
+### F1 [high] Board Closed section never renders because `model.closed.filter(inProject)` always returns empty
+Where: z-nile/templates/board.html:386 (with `inProject` at z-nile/templates/board.html:182-183)
+Evidence: `renderBoard()` filters closed items with `var closedList = (model.closed || []).filter(inProject);`. `inProject(id)` calls `itemOf(id)` (`has(byId, id) ? byId[id] : issueById[id]`) and checks `!!it && it.project === project`. Every element of `model.closed` is a `ClosedItem` object (`{id, kind, title, project, stage, reason}`), not an ID string, and closed issues / retired rafts are intentionally omitted from `model.issues` (`issueById`) and `model.rafts` (`byId`). Executing `board.html`'s inline script in Node with `model.closed` containing `c0002` and `R0002` (`project: "z-nile"`) produces `closed-items hidden? true` and `closed-items innerHTML: ""`. Neither `board_test.go:355-358` (which only asserts on Go `m.Closed`) nor sequestered `TestC0436AC2_BoardLabelsAndClosed` (`stage_names_test.go:264`, which only checks `strings.Contains(page, "model.closed")`) executed the script.
+Critique: AC2 ("shows closed/retired items as closed outside the Kanban columns") is broken at runtime in the rendered board: `#closed-items` stays hidden for every project. Simply changing the filter predicate fixes the bug, but without a JS execution test in `board_test.go` the template logic remains untested and can silently regress.
+Consequences: Replacing `inProject` with `function (it) { return it.project === project; }` renders `#closed-items` for the active project and re-hides it when switching to a project with no closed items (since `renderBoard()` runs on project switch). Because `acceptance/stage_names_test.go` is sequestered and cannot be edited during execution, the behavioral JS test must live in `z-nile/go/internal/cmd/board/board_test.go`.
+Recommendation: In `z-nile/templates/board.html:386`, replace `(model.closed || []).filter(inProject)` with `(model.closed || []).filter(function (it) { return it.project === project; })`. Add a `node`-backed test in `z-nile/go/internal/cmd/board/board_test.go` that executes the generated `board.html` script against a multi-project model containing closed issues and retired rafts and asserts: (1) `#closed-items` is unhidden and renders the active project's closed/retired items with `badge("closed")` and their `reason`, (2) closed items from another project are excluded, and (3) a project with no closed items sets `hidden` and clears `#closed-items`.
+Lesson: zz-test/no-vacuous-pass
+Erred: zz-execute
+Upstream: z-design
+
+### F2 [low] `## The seven stages` heading splits `## Lifecycle: the directory and the status` mid-list
+Where: z-nile/skills/zz-rules/SKILL.md:86-103
+Evidence: `## The seven stages` (H2) is inserted immediately after the `- **Paths**: ...` bullet of `## Lifecycle: the directory and the status`, stranding `- **The design field**:`, `- **Operational state bus**:`, `- **Everything worked is a raft.**`, `- **One layer per ticket.**`, and the lifecycle command table under `## The seven stages`.
+Critique: Splitting an H2 section mid-list misattributes lifecycle rules and the command table to the stage-names table section. Demoting to `### The seven stages` would break sequestered `TestC0436AC3_DocsAndStageTable`, which asserts `"## The seven stages"`.
+Consequences: Moving the `## The seven stages` section immediately before `## Lifecycle: the directory and the status` preserves the exact `"## The seven stages"` heading required by AC3 while keeping `## Lifecycle: the directory and the status` intact as a single section.
+Recommendation: Move `## The seven stages` (lines 89-102) immediately above `## Lifecycle: the directory and the status` (line 86) so `## Lifecycle: the directory and the status` keeps all of its bullets and command table together.
+Erred: zz-execute
+Upstream: z-design
+
+## Checks summary
+- **Correctness**: `go vet ./...`, Go unit tests (`internal/dispatch`, `internal/cmd/dispatch`, `internal/cmd/board`, `internal/cmd/skills`, `internal/cmd/lessons`), `TestPortGolden/dispatch`, and `stage_names_test.go` (AC1–AC3) all pass; however, Node execution of `board.html` failed on `#closed-items` (F1).
+- **Sequestration**: Pass. `git diff --find-renames=100% --name-status origin/main...HEAD` shows only `A .trackers/z-nile/issues/active/c0436/acceptance/watch.txt` (generated by `zn finish`, permitted per `zz-review/finish-watch-is-generated`). No edits to `check.sh` or `stage_names_test.go`.
+- **Weak tests**: Flagged in F1 (`board_test.go` lacked a JS execution test for `#closed-items`, and sequestered AC2 only checked `strings.Contains(page, "model.closed")`).
+- **Design adherence & unreviewed normal design**: Checked `c0436.md` against `zn capture c0436`, `guesses.md`, `decisions.md`, `explainer.html` (`zn explain c0436` ok), `mockup/index.html`, Producer/Consumer/Lifecycle Matrix, and `git diff origin/main...HEAD`. All five dispatch messages, `ClosedItem` / `Model.Closed`, `GROUP_LABEL.done = "Landed"`, `README.html`, and `zz-rules/SKILL.md` match the Design and owner rulings (Q1=C, Q2=A, Q3=C), except F1 and F2. `risk: normal` is appropriate; no `Level:` raise needed.
+- **Architecture, Performance, Repository safety, Bounded commands**: Pass. No new package cycles, no extra I/O, no guard weakening, fixtures stay under temp dirs with `@example.invalid`.
+- **Overrides**: Pass. All five modified promoted `c0594` golden files are named on `c0436.md`'s `Overrides:` line.
+- **Mutants & Lessons harvest**: Both `[gate] mutants = "suspended"` and `[gate] lessons_harvest = "suspended"` in `z-nile/settings.toml`.
+- **Ruling lines, Avoid list, Taste, Mockup**: Pass. No unattributed ruling lines added; does not touch `z-nile/README.md` Avoid entry (`f0437 G40`); `taste.md` respected (Go tooling, zero purple, clickable HTML mockup present).
+
+## Judged criteria (final mode)
+- None declared in `c0436.md`.
+
+Verdict: changes

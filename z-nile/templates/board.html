@@ -42,6 +42,7 @@ h3 { margin: 20px 0 4px; font-size: 13px; text-transform: uppercase; letter-spac
 a.jump { color: #2563eb; cursor: pointer; font-family: ui-monospace, monospace; }
 .badge { font-size: 11px; border-radius: 9px; padding: 0 7px; border: 1px solid var(--line); }
 .s-done { background: #9ca3af33; color: var(--mut); }
+.s-closed { background: var(--sel); color: var(--mut); }
 .s-active { background: #3b82f633; }
 .s-prepared { background: #22c55e33; }
 .s-preparing { background: #f59e0b33; }
@@ -146,7 +147,7 @@ table.prov td.mut { color: var(--mut); }
 </header>
 <div id="notice">{{NOTICE}}</div>
 <section id="stats" hidden>{{STATS}}</section>
-<main><nav id="projects" aria-label="Projects"></nav><section id="board" hidden><div id="board-controls"><label>Done cards from the last <select id="window"></select></label><label>Charts over <select id="range"></select></label><span id="as-of" class="note"></span></div><div id="problems"></div><div id="columns"></div><div id="charts"></div></section><section id="flow" hidden></section><ul id="list"></ul><section id="pane"></section></main>
+<main><nav id="projects" aria-label="Projects"></nav><section id="board" hidden><div id="board-controls"><label>Done cards from the last <select id="window"></select></label><label>Charts over <select id="range"></select></label><span id="as-of" class="note"></span></div><div id="problems"></div><div id="columns"></div><details id="closed-items" hidden></details><div id="charts"></div></section><section id="flow" hidden></section><ul id="list"></ul><section id="pane"></section></main>
 <script type="application/json" id="board-data">{{DATA}}</script>
 <script>
 (function () {
@@ -154,7 +155,7 @@ table.prov td.mut { color: var(--mut); }
   var model = JSON.parse($("board-data").textContent);
   var VIEWS = ["flow", "board", "rafts", "issues"];
   var GROUPS = ["ready", "not", "done"];
-  var GROUP_LABEL = { ready: "Ready", not: "Not ready", done: "Done" };
+  var GROUP_LABEL = { ready: "Ready", not: "Not ready", done: "Landed" };
   var COLUMNS = ["ticket", "design", "raft", "ready", "run", "done"];
   var COLUMN_LABEL = { ticket: "Idea", design: "Design", raft: "Bundle", ready: "Ready", run: "Code", done: "Landed" };
   var search = $("search"), list = $("list"), pane = $("pane");
@@ -380,6 +381,22 @@ table.prov td.mut { color: var(--mut); }
       html += '<div class="col" data-column="' + c + '"><h3>' + COLUMN_LABEL[c] + ' <span class="n">' + count + "</span></h3>" + body + "</div>";
     });
     columnsEl.innerHTML = html;
+    var closedEl = $("closed-items");
+    if (closedEl) {
+      var closedList = (model.closed || []).filter(function (it) { return it.project === project; });
+      if (closedList.length) {
+        closedEl.removeAttribute("hidden");
+        var chHtml = "<summary>Closed (" + closedList.length + ")</summary><ul>";
+        closedList.forEach(function (it) {
+          chHtml += '<li><span class="id">' + esc(it.id) + '</span> ' + esc(it.title) + " " + badge("closed") + ' <span class="note">' + esc(it.reason) + "</span></li>";
+        });
+        chHtml += "</ul>";
+        closedEl.innerHTML = chHtml;
+      } else {
+        closedEl.setAttribute("hidden", "");
+        closedEl.innerHTML = "";
+      }
+    }
     if (problemsEl) problemsEl.innerHTML = problemsHtml();
     if (chartsEl) {
       var ch = model.charts[project];

@@ -162,10 +162,22 @@ type ProjectCharts struct {
 	Captions ChartCaptions     `json:"captions"`
 }
 
+// ClosedItem is an item that left the flow without landing (a closed issue or a retired raft).
+type ClosedItem struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"` // "issue" or "raft"
+	Title     string `json:"title"`
+	Project   string `json:"project"`
+	Tributary string `json:"tributary,omitempty"`
+	Stage     string `json:"stage"`  // always "closed"
+	Reason    string `json:"reason"` // "closed" (won't do) or "retired" (folded raft)
+}
+
 // Model is everything the page shows; it is embedded in the page whole.
 type Model struct {
 	Rafts       []Raft                             `json:"rafts"`
 	Issues      []Issue                            `json:"issues"`
+	Closed      []ClosedItem                       `json:"closed,omitempty"`
 	Views       Views                              `json:"views"`
 	Tributaries map[string][]query.TributaryRow    `json:"tributaries"`
 	Budgets     map[string]budget.Status           `json:"budgets,omitempty"`

@@ -12,7 +12,7 @@ $ zn dispatch z-nope c0010
 exit 1
 --- stdout
 --- stderr
-tracker dispatch: unknown step z-nope (model steps: z-ticket, z-design, z-raft, z-run, zz-review)
+tracker dispatch: unknown step z-nope (model steps: z-idea, z-design, z-raft, z-code, zz-review)
 $ zn dispatch zz-execute c0010
 exit 1
 --- stdout

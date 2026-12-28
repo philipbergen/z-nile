@@ -104,7 +104,7 @@ func (d *dispatcher) writers(tracker *store.Tracker, item store.Item, activity s
 	case strings.Contains(why, "could not be read"):
 		return nil, why
 	case phase == "build":
-		return nil, item.ID + " has no build spend row with a model and no z-run row in the dispatcher's state"
+		return nil, item.ID + " has no build spend row with a model and no z-code row in the dispatcher's state"
 	}
 	return nil, fmt.Sprintf("%s has no %s spend row with a model", item.ID, phase)
 }
@@ -1430,7 +1430,7 @@ func (r *modelRun) adopt() (string, string) {
 		}
 	}
 	if len(made) != 1 {
-		r.refuse(outcomeFailed, "", "", "", fmt.Sprintf("z-ticket made %d issues on origin/main, not one", len(made)))
+		r.refuse(outcomeFailed, "", "", "", fmt.Sprintf("z-idea made %d issues on origin/main, not one", len(made)))
 		return r.id, ""
 	}
 	newID := made[0]
