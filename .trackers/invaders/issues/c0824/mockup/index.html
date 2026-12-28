@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>c0824 mockup — Invaders OfferView button visibility</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f4f1e8;
+    --surface-3: #ece8dc;
+    --line: #e3e0d6;
+    --line-ui: #8a7f70;
+    --text: #2c2723;
+    --text-2: #6e655a;
+    --accent: #7a5a18;
+    --accent-bg: #f8efd6;
+    --accent-line: #a97f26;
+    --ok: #146c34;
+    --ok-bg: #d9f6e2;
+    --ok-line: #86efac;
+    --easy: #0b6b62;
+    --easy-bg: #d5f5ef;
+    --normal: #7a4a00;
+    --normal-bg: #fbefc6;
+    --risky: #b4123a;
+    --risky-bg: #fde0e6;
+    --display: "Instrument Serif", Georgia, "Times New Roman", serif;
+    --sans: "Geist", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #241f1b;
+      --surface: #2c2723;
+      --surface-2: #3a332e;
+      --surface-3: #4a4038;
+      --line: #55493f;
+      --line-ui: #8a7c6c;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3a332e;
+      --accent-line: #d4a550;
+      --ok: #86efac;
+      --ok-bg: #123824;
+      --ok-line: #22c55e;
+      --easy: #5eead4;
+      --easy-bg: #0f3438;
+      --normal: #fcd34d;
+      --normal-bg: #372d10;
+      --risky: #fda4af;
+      --risky-bg: #41202b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 var(--sans);
+    padding: 2rem 1.25rem 3.5rem;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 1.25rem; }
+  header {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+  }
+  .eyebrow {
+    display: flex; flex-wrap: wrap; gap: 0.45rem;
+    font: 600 0.76rem var(--mono); color: var(--text-2); margin-bottom: 0.5rem;
+  }
+  .pill {
+    padding: 0.14rem 0.55rem; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--text);
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.easy { background: var(--easy-bg); color: var(--easy); }
+  h1 { margin: 0 0 0.35rem; font: 400 2rem/1.15 var(--display); }
+  p.lead { margin: 0; color: var(--text-2); }
+  .controls {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+  }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  button.tab {
+    font: 500 0.85rem var(--mono);
+    padding: 0.42rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--line-ui);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button.tab[aria-pressed="true"] {
+    background: var(--accent-bg);
+    border-color: var(--accent-line);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1.1rem 1.2rem;
+    display: flex; flex-direction: column; gap: 0.85rem;
+  }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font: 700 0.8rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2);
+  }
+  .stage {
+    position: relative;
+    min-height: 240px;
+    border: 1px dashed var(--line-ui);
+    border-radius: 10px;
+    background: var(--surface-2);
+    display: flex; align-items: center; justify-content: center;
+    padding: 1rem;
+  }
+  .screen-off {
+    font: 500 0.84rem var(--mono);
+    color: var(--text-2);
+    text-align: center;
+  }
+  .panel {
+    width: 100%;
+    max-width: 340px;
+    background: var(--surface);
+    border: 2px solid var(--line-ui);
+    border-radius: 10px;
+    padding: 0.9rem;
+    display: grid; gap: 0.45rem;
+    text-align: center;
+  }
+  .panel.hidden { display: none; }
+  .stats { font: 600 0.78rem var(--mono); color: var(--text); letter-spacing: 0.03em; }
+  .price { font: 700 1.25rem var(--mono); color: var(--accent); }
+  .status { font: 500 0.86rem var(--mono); color: var(--text-2); min-height: 1.3em; }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.35rem; min-height: 44px; }
+  .action {
+    border: 1px solid var(--line-ui);
+    border-radius: 8px;
+    padding: 0.65rem 0.5rem;
+    font: 700 0.85rem var(--mono);
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .action.revive { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
+  .action.decline { background: var(--surface-3); border-color: var(--line-ui); color: var(--text); }
+  .action.inactive { opacity: 0.48; cursor: not-allowed; }
+  .action.is-hidden { visibility: hidden; }
+  .action.bug-ghost { outline: 2px dashed var(--risky); outline-offset: 2px; }
+  table.props { width: 100%; border-collapse: collapse; font: 0.8rem var(--mono); }
+  table.props th, table.props td {
+    text-align: left; padding: 0.32rem 0.4rem; border-top: 1px solid var(--line);
+  }
+  table.props th { color: var(--text-2); font-weight: 500; }
+  .badge-true { color: var(--ok); font-weight: 700; }
+  .badge-false { color: var(--text-2); }
+  .badge-bug { color: var(--risky); font-weight: 700; }
+  .note { font-size: 0.84rem; color: var(--text-2); margin: 0; }
+  .note-box {
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-line);
+    border-radius: 8px;
+    padding: 0.55rem 0.75rem;
+    font: 0.82rem var(--mono);
+    color: var(--accent);
+    min-height: 2.2rem;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">
+      <span class="pill accent">c0824</span>
+      <span class="pill easy">risk: easy</span>
+      <span class="pill">invaders/src/client/OfferView.luau</span>
+    </div>
+    <h1>OfferView button visibility</h1>
+    <p class="lead">Click a phase below to compare <strong>Before</strong> (<code>f0219</code>) and <strong>After</strong> (<code>c0824</code>). Notice the <code>GAME OVER</code> state, where <code>screen.Enabled</code> stays <code>true</code> for score and rank.</p>
+  </header>
+
+  <section class="controls" aria-label="Phase selector">
+    <div class="btn-group" id="phases"></div>
+    <span style="font: 500 0.8rem var(--mono); color: var(--text-2);">Mock data · offline</span>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head"><span>Before (f0219)</span><span id="before-tag"></span></div>
+      <div class="stage" id="before-stage"></div>
+      <table class="props" id="before-props"></table>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span>After (c0824)</span><span id="after-tag"></span></div>
+      <div class="stage" id="after-stage"></div>
+      <table class="props" id="after-props"></table>
+    </section>
+  </div>
+
+  <div class="note-box" id="log">Click a phase button above or try clicking REVIVE / DECLINE to inspect state.</div>
+</div>
+
+<script>
+const STATES = [
+  {
+    id: "nil",
+    label: "nil (creation)",
+    screen: false,
+    stats: "",
+    price: "",
+    status: "",
+    before: { reviveVis: true, declineVis: true, reviveAct: true, declineAct: true, note: "Hidden only because ScreenGui.Enabled is false" },
+    after:  { reviveVis: false, declineVis: false, reviveAct: true, declineAct: true, note: "Both buttons explicitly Visible = false" }
+  },
+  {
+    id: "playing",
+    label: "playing",
+    screen: false,
+    stats: "SCORE 420  WAVE 2  REVIVES 0",
+    price: "",
+    status: "",
+    before: { reviveVis: true, declineVis: true, reviveAct: false, declineAct: false, note: "Visible left true under disabled ScreenGui" },
+    after:  { reviveVis: false, declineVis: false, reviveAct: false, declineAct: false, note: "Explicitly hidden in playing/else branch" }
+  },
+  {
+    id: "offer",
+    label: "offer",
+    screen: true,
+    stats: "SCORE 1230  WAVE 4  REVIVES 0",
+    price: "9 R$",
+    status: "10s",
+    before: { reviveVis: true, declineVis: true, reviveAct: true, declineAct: true, note: "Active offer" },
+    after:  { reviveVis: true, declineVis: true, reviveAct: true, declineAct: true, note: "Unchanged: both buttons visible and active" }
+  },
+  {
+    id: "offer-held",
+    label: "offer (held)",
+    screen: true,
+    stats: "SCORE 1230  WAVE 4  REVIVES 0",
+    price: "9 R$",
+    status: "PAUSED",
+    before: { reviveVis: true, declineVis: true, reviveAct: false, declineAct: true, note: "Offer held: REVIVE inactive, DECLINE active" },
+    after:  { reviveVis: true, declineVis: true, reviveAct: false, declineAct: true, note: "Unchanged: both buttons visible, REVIVE inactive" }
+  },
+  {
+    id: "over",
+    label: "over",
+    screen: true,
+    stats: "SCORE 1230  WAVE 4  REVIVES 1",
+    price: "GAME OVER",
+    status: "RANK #5",
+    before: { reviveVis: true, declineVis: true, reviveAct: false, declineAct: false, bug: true, note: "BUG (F1): buttons stay drawn on GAME OVER" },
+    after:  { reviveVis: false, declineVis: false, reviveAct: false, declineAct: false, note: "Summary & rank stay visible; buttons hidden" }
+  }
+];
+
+let current = "over";
+const logEl = document.getElementById("log");
+
+function fmtBool(val, warn) {
+  if (warn && val) return '<span class="badge-bug">true (drawn!)</span>';
+  return val ? '<span class="badge-true">true</span>' : '<span class="badge-false">false</span>';
+}
+
+function renderPanel(stageEl, propsEl, tagEl, st, side) {
+  const d = st[side];
+  tagEl.textContent = d.bug ? "stale buttons" : (st.screen ? "ScreenGui on" : "ScreenGui off");
+  if (!st.screen) {
+    stageEl.innerHTML = `<div class="screen-off">ScreenGui.Enabled = false<br><small>${d.note}</small></div>`;
+  } else {
+    const rCls = ["action revive", d.reviveAct ? "" : "inactive", d.reviveVis ? "" : "is-hidden", (d.bug && d.reviveVis) ? "bug-ghost" : ""].join(" ");
+    const cCls = ["action decline", d.declineAct ? "" : "inactive", d.declineVis ? "" : "is-hidden", (d.bug && d.declineVis) ? "bug-ghost" : ""].join(" ");
+    stageEl.innerHTML = `
+      <div class="panel">
+        <div class="stats">${st.stats}</div>
+        <div class="price">${st.price}</div>
+        <div class="status">${st.status}</div>
+        <div class="btn-row">
+          <button class="${rCls}" data-side="${side}" data-btn="REVIVE">REVIVE</button>
+          <button class="${cCls}" data-side="${side}" data-btn="DECLINE">DECLINE</button>
+        </div>
+      </div>`;
+    stageEl.querySelectorAll("button.action").forEach((b) => {
+      b.addEventListener("click", () => {
+        const name = b.dataset.btn;
+        const active = name === "REVIVE" ? d.reviveAct : d.declineAct;
+        logEl.textContent = active && st.id.startsWith("offer")
+          ? `[${side}] ${name} clicked during ${st.label}: fires Revive remote.`
+          : `[${side}] ${name} clicked during ${st.label}: dropped by send() (not in offer phase or inactive).`;
+      });
+    });
+  }
+  propsEl.innerHTML = `
+    <tr><th>screen.Enabled</th><td>${fmtBool(st.screen, false)}</td></tr>
+    <tr><th>reviveBtn.Visible</th><td>${fmtBool(d.reviveVis, Boolean(d.bug))}</td></tr>
+    <tr><th>declineBtn.Visible</th><td>${fmtBool(d.declineVis, Boolean(d.bug))}</td></tr>
+    <tr><th>reviveBtn.Active</th><td>${fmtBool(d.reviveAct, false)}</td></tr>
+    <tr><th>declineBtn.Active</th><td>${fmtBool(d.declineAct, false)}</td></tr>
+  `;
+}
+
+function render() {
+  const st = STATES.find((s) => s.id === current);
+  document.querySelectorAll("#phases button").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.id === current));
+  });
+  renderPanel(
+    document.getElementById("before-stage"),
+    document.getElementById("before-props"),
+    document.getElementById("before-tag"),
+    st,
+    "before"
+  );
+  renderPanel(
+    document.getElementById("after-stage"),
+    document.getElementById("after-props"),
+    document.getElementById("after-tag"),
+    st,
+    "after"
+  );
+  logEl.textContent = st.id === "over"
+    ? "Phase 'over': Before still draws both REVIVE and DECLINE (outlined); After hides them while keeping SCORE/WAVE/REVIVES and RANK visible."
+    : `Viewing phase '${st.label}'. Click any other phase above to inspect transitions.`;
+}
+
+const phasesEl = document.getElementById("phases");
+STATES.forEach((st) => {
+  const btn = document.createElement("button");
+  btn.className = "tab";
+  btn.dataset.id = st.id;
+  btn.textContent = st.label;
+  btn.addEventListener("click", () => {
+    current = st.id;
+    render();
+  });
+  phasesEl.appendChild(btn);
+});
+render();
+</script>
+</body>
+</html>
