@@ -142,3 +142,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-28 09:04	1 spec	0	0	test			3.955	2.800		3.955	tokens,ai
 2026-12-28 07:50	1 run	0	0	other			1094.424	145.979			tokens,ai
 2026-12-28 09:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 09:08	affected	0	0	test			25.484	8.489		25.484	tokens,ai
+2026-12-28 09:10	review-006	0	0	code-review	218208	gemini-4-neon-high	337.976	45.906	337.976		
+2026-12-28 09:11	c0394: review-006	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
