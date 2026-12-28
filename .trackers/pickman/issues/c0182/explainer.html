@@ -51,7 +51,10 @@
   </ul></section>
   <section id="after"><h2>After</h2><svg viewBox="0 0 420 120" role="img" aria-label="After: 4 removed, 18 narrowed and SHA-256 pinned"><rect x="18" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="77" y="64" text-anchor="middle" font-size="11" fill="#146c34">4 obsolete gone</text><rect x="150" y="34" width="118" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="209" y="64" text-anchor="middle" font-size="11" fill="#146c34">18 pinned whole</text><rect x="282" y="34" width="120" height="52" rx="8" fill="#dcfce7" stroke="#86efac"/><text x="342" y="64" text-anchor="middle" font-size="11" fill="#146c34">d0149 unblocked</text></svg></section>
   <section id="choices"><h2>Design &amp; verification</h2>
-    <div class="choice"><strong>Choice:</strong> Narrow where a rule survives on both sides of <code>d0149</code>, remove only the 4 files with no surviving rule, and pin all 18 kept files whole by exact-text SHA-256 on current <code>main</code> (keeping <code>c0489</code>'s <code>../.trackers/pickman/issues/done/</code> and <code>c0649</code>'s <code>@tests/lib/moved</code>).</div>
+    <div class="choice"><strong>Choice:</strong> Narrow where a rule survives on both sides of <code>d0149</code>, remove only the 4 files with no surviving rule, and pin all 18 kept files whole by exact-text SHA-256 on current <code>main</code> (keeping <code>c0489</code>'s <code>../.trackers/pickman/issues/done/</code> and <code>c0649</code>'s <code>@tests/lib/moved</code>).
+      <ul class="pros"><li>Keeps <code>main</code> green on both sides of <code>d0149</code> while preserving full sequestration and exact-text pins.</li></ul>
+      <ul class="cons"><li>Requires updating 18 digests once whenever a narrowed spec migrates paths before execution.</li></ul>
+    </div>
     <p>Verified in a scratch clone: AC1 (<code>narrowed.spec.luau</code>) 20/20 passed, AC2 (all 18 narrowed specs with <code>F0158_EXACT=1</code>) 82/82 passed, <code>selene</code> 0 errors/warnings.</p>
   </section>
   <footer>No runtime code under <code>pickman/src/</code> changes. Prepared for re-readying <code>R0147</code>.</footer>
