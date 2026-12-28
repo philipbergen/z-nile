@@ -119,3 +119,30 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-28 05:34	37 specs	0	0	test			24.547	4.080		24.547	tokens,ai
 2026-12-28 05:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-28 05:35	R0562: final-refute-001, harvest, and trace-001 refresh	0	0	code-review							tokens,wall,cpu,ai
+2026-12-28 05:38	2 specs	0	0	test			12.272	1.801		12.272	tokens,ai
+2026-12-28 05:41	affected	0	0	test			200.535	39.195		200.535	tokens,ai
+2026-12-28 05:44	affected	0	0	test			258.849	49.045		258.849	tokens,ai
+2026-12-28 05:44	1 spec	0	0	test			10.667	5.068		10.667	tokens,ai
+2026-12-28 05:44	1 spec	0	0	test			11.109	4.739		11.109	tokens,ai
+2026-12-28 05:44	1 spec	0	0	test			12.595	4.838		12.595	tokens,ai
+2026-12-28 05:45	1 spec	0	0	test			16.257	5.144		16.257	tokens,ai
+2026-12-28 05:45	1 spec	0	0	test			9.406	4.541		9.406	tokens,ai
+2026-12-28 05:45	1 spec	0	0	test			8.439	4.589		8.439	tokens,ai
+2026-12-28 05:45	1 spec	0	0	test			11.611	5.506		11.611	tokens,ai
+2026-12-28 05:45	1 spec	0	0	test			1.497	1.298		1.497	tokens,ai
+2026-12-28 05:45	1 spec	0	0	test			2.743	1.652		2.743	tokens,ai
+2026-12-28 05:45	1 spec	0	0	test			4.266	3.221		4.266	tokens,ai
+2026-12-28 05:46	1 spec	0	0	test			2.912	2.386		2.912	tokens,ai
+2026-12-28 05:46	2 specs	0	0	test			0.766	0.805		0.766	tokens,ai
+2026-12-28 05:46	1 spec	0	0	test			2.685	2.268		2.685	tokens,ai
+2026-12-28 05:46	1 spec	0	0	test			3.132	2.481		3.132	tokens,ai
+2026-12-28 05:46	1 spec	0	0	test			8.589	4.251		8.589	tokens,ai
+2026-12-28 05:46	1 spec	0	0	test			5.283	3.667		5.283	tokens,ai
+2026-12-28 05:46	1 spec	0	0	test			9.547	4.347		9.547	tokens,ai
+2026-12-28 05:46	1 spec	0	0	test			6.942	4.105		6.942	tokens,ai
+2026-12-28 05:46	2 specs	0	0	test			0.790	0.841		0.790	tokens,ai
+2026-12-28 05:46	1 spec	0	0	test			7.979	4.447		7.979	tokens,ai
+2026-12-28 05:47	affected	0	0	test			12.271	14.950		12.271	tokens,ai
+2026-12-28 05:47	4 specs	0	0	test			0.826	0.796		0.826	tokens,ai
+2026-12-28 05:47	3 specs	0	0	test			2.230	1.554		2.230	tokens,ai
+2026-12-28 05:48	R0562: final-review-002	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
