@@ -1,10 +1,10 @@
 {
   "version": 1,
   "id": "R0147",
-  "state": "preparing",
-  "stamp": "preparing-jolly-sunny-indigo",
+  "state": "new",
+  "stamp": "new-copper-walrus-copper",
   "base_doc_blob": "00c7ec09cd2aa551ededbf087dbb7a02ed391bad",
-  "updated_at": 1798477309.629,
-  "actor": "unfold",
-  "via": "unfold"
+  "updated_at": 1798478002.372,
+  "actor": "agent:unknown effort unknown",
+  "via": ""
 }
