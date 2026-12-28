@@ -1,7 +1,7 @@
 # Trace: R0516
 
-Commit: 33bdc29972cc566b7488ccc77c052a64eaf63ae1
-Updated: 2026-12-28 (re-finished onto 9490b38647 with review-005 F1 fix; G10 recorded)
+Commit: d21cce0bf1f4ec36a0d7728f3c408168ce9fd983
+Updated: 2026-12-28 (re-finished onto f493826375 with conflicts_test.go reject classification; review-006 approved)
 
 ## Claims
 
@@ -49,6 +49,7 @@ Updated: 2026-12-28 (re-finished onto 9490b38647 with review-005 F1 fix; G10 rec
 |---|---|
 | z-nile/go/cmd/zn/commands.go | c0394:AC9, c0394:AC16 |
 | z-nile/go/cmd/zn/commands_test.go | c0394:AC9, c0394:AC16 |
+| z-nile/go/cmd/zn/conflicts_test.go | c0394:AC9 |
 | z-nile/go/cmd/zn/main.go | c0394:AC16 |
 | z-nile/go/cmd/zn/wave_b.go | c0394:AC9 |
 | z-nile/go/internal/added/added.go | c0394:AC1, c0394:AC10 |

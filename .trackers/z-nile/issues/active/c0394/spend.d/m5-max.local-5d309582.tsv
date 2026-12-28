@@ -145,3 +145,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-28 09:08	affected	0	0	test			25.484	8.489		25.484	tokens,ai
 2026-12-28 09:10	review-006	0	0	code-review	218208	gemini-4-neon-high	337.976	45.906	337.976		
 2026-12-28 09:11	c0394: review-006	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-12-28 09:11	R0516: update trace-003 for d21cce0bf1 and review-006	0	0	deliver							tokens,wall,cpu,ai
