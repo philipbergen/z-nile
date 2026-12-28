@@ -1,5 +1,1 @@
-asteroids/src/shared
-invaders/src/shared
-pickman/src/shared
 portal/games.project.json
-snake/src/shared
