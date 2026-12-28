@@ -191,3 +191,328 @@ func TestPrepStatsUncommittedAndUntracked(t *testing.T) {
 		t.Fatalf("offline prepStats = (%d, %d), want (5, 1)", added, removed)
 	}
 }
+
+func TestRecordedModelInDispatch(t *testing.T) {
+	t.Parallel()
+
+	okState := `{"id":"f0010","step":"zz-review","reviewMode":"code","outcome":"ok","model":"gemini-4-neon-high"}`
+	cases := []struct {
+		name  string
+		state string
+		log   string
+		issue string
+		stem  string
+		want  string
+	}{
+		{
+			name:  "matching active issue review",
+			state: okState,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "gemini-4-neon-high",
+		},
+		{
+			name:  "matching issue review without active segment",
+			state: okState,
+			log:   "dispatch: the review is .trackers/z-nile/issues/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "gemini-4-neon-high",
+		},
+		{
+			name:  "multi-round log accepts last line only",
+			state: okState,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-002.md\ndispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "gemini-4-neon-high",
+		},
+		{
+			name:  "multi-round log rejects earlier line",
+			state: okState,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-002.md\ndispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-002",
+			want:  "",
+		},
+		{
+			name:  "trailing non-review line ignored after matching review",
+			state: okState,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\ninfo: done\r\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "gemini-4-neon-high",
+		},
+		{
+			name:  "empty trailing dispatch line clears match",
+			state: okState,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\ndispatch: the review is \n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+		{
+			name:  "wrong state id",
+			state: `{"id":"f9999","step":"zz-review","reviewMode":"code","outcome":"ok","model":"gemini-4-neon-high"}`,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+		{
+			name:  "wrong step",
+			state: `{"id":"f0010","step":"z-design","reviewMode":"code","outcome":"ok","model":"gemini-4-neon-high"}`,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+		{
+			name:  "wrong reviewMode",
+			state: `{"id":"f0010","step":"zz-review","reviewMode":"final","outcome":"ok","model":"gemini-4-neon-high"}`,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+		{
+			name:  "non-ok outcome",
+			state: `{"id":"f0010","step":"zz-review","reviewMode":"code","outcome":"failed","model":"gemini-4-neon-high"}`,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+		{
+			name:  "empty model",
+			state: `{"id":"f0010","step":"zz-review","reviewMode":"code","outcome":"ok","model":""}`,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+		{
+			name:  "malformed json",
+			state: `{not-json`,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+		{
+			name:  "done issue path rejected",
+			state: okState,
+			log:   "dispatch: the review is .trackers/z-nile/issues/done/f0010/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+		{
+			name:  "wrong stem rejected",
+			state: okState,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-002.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+		{
+			name:  "wrong issue in log rejected",
+			state: okState,
+			log:   "dispatch: the review is .trackers/z-nile/issues/active/f0020/review-003.md\n",
+			issue: "f0010",
+			stem:  "review-003",
+			want:  "",
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := recordedModelInDispatch(tc.state, tc.log, tc.issue, tc.stem); got != tc.want {
+				t.Fatalf("recordedModelInDispatch() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestReadRegularCappedAndIssueDispatchGuards(t *testing.T) {
+	t.Parallel()
+
+	t.Run("accepts exact cap and rejects over cap", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		exact := filepath.Join(dir, "exact.txt")
+		over := filepath.Join(dir, "over.txt")
+		writeModelFile(t, exact, "abcd")
+		writeModelFile(t, over, "abcde")
+		if got, err := readRegularCapped(exact, 4); err != nil || string(got) != "abcd" {
+			t.Fatalf("readRegularCapped(exact, 4) = (%q, %v), want (\"abcd\", nil)", string(got), err)
+		}
+		if _, err := readRegularCapped(over, 4); err == nil {
+			t.Fatalf("expected error for file over cap")
+		}
+	})
+
+	t.Run("rejects symlink and directory", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		target := filepath.Join(dir, "target.txt")
+		link := filepath.Join(dir, "link.txt")
+		writeModelFile(t, target, "ok")
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readRegularCapped(link, 16); err == nil {
+			t.Fatalf("expected symlink to be rejected")
+		}
+		if _, err := readRegularCapped(dir, 16); err == nil {
+			t.Fatalf("expected directory to be rejected")
+		}
+	})
+
+	t.Run("rejects symlinked dispatch dirs and oversized files", func(t *testing.T) {
+		t.Parallel()
+		base := t.TempDir()
+		homeDir := filepath.Join(base, "home")
+		if err := os.MkdirAll(homeDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		env := []string{
+			"PATH=" + testCleanPathForModel(),
+			"HOME=" + homeDir,
+			"XDG_CONFIG_HOME=" + filepath.Join(base, "xdg"),
+			"GIT_CONFIG_NOSYSTEM=1",
+			"GIT_CONFIG_GLOBAL=/dev/null",
+			"GIT_CONFIG_SYSTEM=/dev/null",
+			"GIT_AUTHOR_NAME=Test User",
+			"GIT_AUTHOR_EMAIL=test@example.invalid",
+			"GIT_COMMITTER_NAME=Test User",
+			"GIT_COMMITTER_EMAIL=test@example.invalid",
+			"ZN_LIVE=off",
+		}
+		repo := filepath.Join(base, "repo")
+		runModelGit(t, base, env, "init", "-b", "main", repo)
+		bufPath := filepath.Join(repo, ".cache", "measure.tsv")
+		ge := guardutil.Env{RepoRoot: repo, Environ: env}
+
+		realDispatch := filepath.Join(base, "real-f0010")
+		writeModelFile(t, filepath.Join(realDispatch, "state.json"), `{"id":"f0010","step":"zz-review","reviewMode":"code","outcome":"ok","model":"gemini-4-neon-high"}`)
+		writeModelFile(t, filepath.Join(realDispatch, "filed.log"), "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n")
+
+		// Symlinked issue dispatchDir refused.
+		dispHome := filepath.Join(repo, ".cache", "dispatch")
+		if err := os.MkdirAll(dispHome, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(realDispatch, filepath.Join(dispHome, "f0010")); err != nil {
+			t.Fatal(err)
+		}
+		if got := recordedIssueReviewModel(context.Background(), ge, bufPath, "f0010", "review-003"); got != "" {
+			t.Fatalf("expected symlinked dispatch dir to fail closed, got %q", got)
+		}
+
+		// Plain dir with symlinked filed.log refused.
+		_ = os.Remove(filepath.Join(dispHome, "f0010"))
+		issueDir := filepath.Join(dispHome, "f0010")
+		writeModelFile(t, filepath.Join(issueDir, "state.json"), `{"id":"f0010","step":"zz-review","reviewMode":"code","outcome":"ok","model":"gemini-4-neon-high"}`)
+		if err := os.Symlink(filepath.Join(realDispatch, "filed.log"), filepath.Join(issueDir, "filed.log")); err != nil {
+			t.Fatal(err)
+		}
+		if got := recordedIssueReviewModel(context.Background(), ge, bufPath, "f0010", "review-003"); got != "" {
+			t.Fatalf("expected symlinked filed.log to fail closed, got %q", got)
+		}
+
+		// Regular files over 1 MiB refused.
+		_ = os.Remove(filepath.Join(issueDir, "filed.log"))
+		oversized := strings.Repeat(" ", 1<<20+1) + "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n"
+		writeModelFile(t, filepath.Join(issueDir, "filed.log"), oversized)
+		if got := recordedIssueReviewModel(context.Background(), ge, bufPath, "f0010", "review-003"); got != "" {
+			t.Fatalf("expected oversized filed.log to fail closed, got %q", got)
+		}
+
+		// Plain dir with valid files succeeds.
+		writeModelFile(t, filepath.Join(issueDir, "filed.log"), "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n")
+		if got := recordedIssueReviewModel(context.Background(), ge, bufPath, "f0010", "review-003"); got != "gemini-4-neon-high" {
+			t.Fatalf("expected valid dispatch files to return model, got %q", got)
+		}
+
+		// Symlinked .cache parent refused.
+		otherRepo := filepath.Join(base, "other-repo")
+		runModelGit(t, base, env, "init", "-b", "main", otherRepo)
+		realCache := filepath.Join(base, "real-cache")
+		writeModelFile(t, filepath.Join(realCache, "dispatch", "f0010", "state.json"), `{"id":"f0010","step":"zz-review","reviewMode":"code","outcome":"ok","model":"gemini-4-neon-high"}`)
+		writeModelFile(t, filepath.Join(realCache, "dispatch", "f0010", "filed.log"), "dispatch: the review is .trackers/z-nile/issues/active/f0010/review-003.md\n")
+		if err := os.Symlink(realCache, filepath.Join(otherRepo, ".cache")); err != nil {
+			t.Fatal(err)
+		}
+		if got := recordedIssueReviewModel(context.Background(), guardutil.Env{RepoRoot: otherRepo, Environ: env}, filepath.Join(otherRepo, ".cache", "no-measure.tsv"), "f0010", "review-003"); got != "" {
+			t.Fatalf("expected symlinked .cache parent to fail closed, got %q", got)
+		}
+	})
+}
+
+func TestCheckGuardIssueReviewMessages(t *testing.T) {
+	t.Parallel()
+
+	issuePhaseNoRec := CheckGuard(GuardFacts{
+		Command:     "commit-final-review",
+		ID:          "f0010",
+		Raft:        "R0010",
+		ReviewIssue: "f0010",
+		Review:      "review-003",
+		Phase:       "build",
+		CLI:         "agy",
+		Expected:    "gemini-4-neon-high",
+		Session:     "gemini-helium-high",
+	})
+	if !strings.Contains(issuePhaseNoRec, "a code review's file (review-003.md)") || !strings.Contains(issuePhaseNoRec, "zn dispatch zz-review f0010 --mode code --cli agy") {
+		t.Fatalf("unexpected issue review wrong-phase refusal (no record): %q", issuePhaseNoRec)
+	}
+
+	issuePhaseRec := CheckGuard(GuardFacts{
+		Command:     "commit-final-review",
+		ID:          "f0010",
+		Raft:        "R0010",
+		ReviewIssue: "f0010",
+		Review:      "review-003",
+		Phase:       "build",
+		Recorded:    "gemini-4-neon-high",
+		CLI:         "agy",
+		Expected:    "gemini-4-neon-high",
+		Session:     "gemini-helium-high",
+	})
+	if !strings.Contains(issuePhaseRec, "a code review's file (review-003.md)") || !strings.Contains(issuePhaseRec, "--phase code-review --model gemini-4-neon-high") {
+		t.Fatalf("unexpected issue review wrong-phase refusal (recorded): %q", issuePhaseRec)
+	}
+
+	issueNoRec := CheckGuard(GuardFacts{
+		Command:     "commit-final-review",
+		ID:          "f0010",
+		Raft:        "R0010",
+		ReviewIssue: "f0010",
+		Review:      "review-003",
+		Phase:       "code-review",
+		CLI:         "agy",
+		Expected:    "gemini-4-neon-high",
+		Session:     "gemini-helium-high",
+	})
+	if !strings.Contains(issueNoRec, "no dispatched review recorded review-003") || !strings.Contains(issueNoRec, "zn dispatch zz-review f0010 --mode code --cli agy") {
+		t.Fatalf("unexpected issue review no-record refusal: %q", issueNoRec)
+	}
+
+	finalPhaseNoRec := CheckGuard(GuardFacts{
+		Command:  "commit-final-review",
+		ID:       "R0010",
+		Raft:     "R0010",
+		Review:   "final-review-001",
+		Phase:    "build",
+		CLI:      "agy",
+		Expected: "gemini-4-neon-high",
+		Session:  "gemini-helium-high",
+	})
+	if !strings.Contains(finalPhaseNoRec, "a final review's file (final-review-001.md)") || !strings.Contains(finalPhaseNoRec, "zn dispatch zz-review R0010 --mode final --cli agy") {
+		t.Fatalf("unexpected final review wrong-phase refusal: %q", finalPhaseNoRec)
+	}
+}
