@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="zn-contract" content="a52063a3d778537ebc9d437ee2b61f0a611b2127cb19c7fa5f26202c0f034a39">
+<title>c0837: Goaffected narrow porttest edge</title>
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2efe8;
+    --line: #e2ddd0;
+    --line-strong: #c9bfa7;
+    --text: #2c2723;
+    --text-2: #655c51;
+    --accent: #7a5a18;
+    --accent-bg: #fff6dc;
+    --accent-line: #d4a550;
+    --ok-bg: #dcfce7;
+    --ok-fg: #146c34;
+    --ok-line: #86efac;
+    --teal-bg: #d9f5ef;
+    --teal-fg: #0b6e63;
+    --teal-line: #5eead4;
+    --warn-bg: #fff3d6;
+    --warn-fg: #854d0e;
+    --warn-line: #fcd34d;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #201c18;
+      --surface: #2c2723;
+      --surface-2: #38312b;
+      --line: #4b4138;
+      --line-strong: #736456;
+      --text: #fdfcfa;
+      --text-2: #cfc6ba;
+      --accent: #f4d98e;
+      --accent-bg: #3b3019;
+      --accent-line: #d4a550;
+      --ok-bg: #133923;
+      --ok-fg: #86efac;
+      --ok-line: #22c55e;
+      --teal-bg: #0e3531;
+      --teal-fg: #5eead4;
+      --teal-line: #2dd4bf;
+      --warn-bg: #3d2e12;
+      --warn-fg: #fcd34d;
+      --warn-line: #d97706;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 "Geist", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "hero hero"
+      "idea idea"
+      "before before"
+      "after after"
+      "choices choices"
+      "changes changes"
+      "foot foot";
+    gap: 1.25rem;
+  }
+  header.hero {
+    grid-area: hero;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent-line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+  }
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pill.accent { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent); }
+  .pill.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+  .pill.teal { background: var(--teal-bg); border-color: var(--teal-line); color: var(--teal-fg); }
+  h1 {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.6rem;
+  }
+  .lead {
+    margin: 0;
+    font-size: 1.02rem;
+    color: var(--text-2);
+    max-width: 74ch;
+  }
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .toc a {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .toc a:hover { color: var(--accent); background: var(--accent-bg); }
+  section.card, section#idea {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.35rem 1.5rem;
+    min-width: 0;
+  }
+  #idea { grid-area: idea; }
+  #before { grid-area: before; display: flex; flex-direction: column; }
+  #after { grid-area: after; display: flex; flex-direction: column; }
+  #choices { grid-area: choices; }
+  #changes { grid-area: changes; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .sec-note {
+    font-size: 0.82rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+  }
+  code {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+  }
+  .idea-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+  .callout {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: var(--surface-2);
+  }
+  .callout.ok { background: var(--ok-bg); border-color: var(--ok-line); }
+  .callout.teal { background: var(--teal-bg); border-color: var(--teal-line); }
+  .callout strong {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.25rem;
+  }
+  .callout.ok strong { color: var(--ok-fg); }
+  .callout.teal strong { color: var(--teal-fg); }
+  .callout p { margin: 0; font-size: 0.92rem; }
+  .compare { display: contents; }
+  .diagram-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    flex: 1;
+  }
+  svg.diagram {
+    display: block;
+    width: 100%;
+    min-width: 620px;
+    height: auto;
+  }
+  .caption {
+    margin: 0.6rem 0 0;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.9rem;
+  }
+  .choice {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1rem 1.05rem;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .choice h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .choice ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.89rem;
+  }
+  .choice li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+  .pros li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--ok-fg);
+  }
+  .cons li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 700;
+    color: var(--warn-fg);
+  }
+  .tag-row {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 0.15rem;
+  }
+  .mod-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    gap: 0.95rem;
+  }
+  .mod-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .mod-group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .mod-group-head span.cnt {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-weight: 600;
+  }
+  .mod-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mod-list li {
+    padding: 0.55rem 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.86rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mod-list li:first-child { border-top: 0; }
+  .mod-list code.path {
+    background: transparent;
+    padding: 0;
+    font-weight: 600;
+    color: var(--accent);
+    word-break: break-all;
+  }
+  .mod-list span.desc {
+    color: var(--text-2);
+    font-size: 0.84rem;
+  }
+  footer.foot {
+    grid-area: foot;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    font-family: "Geist Mono", ui-monospace, monospace;
+    padding-top: 0.5rem;
+  }
+  @media (max-width: 560px) {
+    .mod-groups { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span class="pill accent">c0837</span>
+      <span class="pill ok">chore · risk normal</span>
+      <span class="pill teal">goaffected · ~95 lines</span>
+      <span class="pill">contract a52063a3d778</span>
+    </div>
+    <h1>c0837: Goaffected narrow porttest edge</h1>
+    <p class="lead">Stops leaf Go packages imported by <code>cmd/zn</code> from transitively pulling <code>internal/porttest</code> and <code>internal/cmd/sync</code> on every edit, while keeping <code>porttest</code> running for every command package it actually exercises.</p>
+    <nav class="toc">
+      <a href="#idea">The idea</a>
+      <a href="#before">Before &amp; After</a>
+      <a href="#choices">Choices</a>
+      <a href="#changes">What changes where</a>
+    </nav>
+  </header>
+
+  <section id="idea">
+    <div class="sec-head">
+      <h2>The idea</h2>
+      <span class="sec-note">plain-English summary</span>
+    </div>
+    <p style="margin:0">Today, <code>RuntimeEdges()["cmd/zn"]</code> sits inside the transitive reverse-dependency graph of <code>cmd/goaffected</code>. Because <code>cmd/zn</code> imports 165 of the module's 180 packages, editing any unrelated leaf command such as <code>dream</code>, <code>pdi</code>, or <code>eval</code> drags in both <code>internal/porttest</code> and <code>internal/cmd/sync</code>. This chore applies <code>RuntimeEdges()["cmd/zn"]</code> only when <code>cmd/zn</code> itself is seeded, and adds an explicit <code>PorttestPackages()</code> list covering the 33 command packages <code>internal/porttest</code> actually executes via the compiled binary.</p>
+    <div class="idea-grid">
+      <div class="callout ok">
+        <strong>Outcome</strong>
+        <p>Removes 74 unnecessary <code>internal/cmd/sync</code> triggers and 49 unnecessary <code>internal/porttest</code> triggers on leaf edits, with zero regression blind spot for golden tests or direct <code>cmd/zn</code> changes.</p>
+      </div>
+      <div class="callout teal">
+        <strong>Boundary</strong>
+        <p><code>RuntimeEdges()</code> keeps its exact map shape and values, <code>AlwaysOn()</code> (<code>internal/modtest</code>) is untouched, and non-<code>cmd/zn</code> runtime edges stay transitive. <code>Overrides: none</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="compare stacked">
+    <section id="before" class="card">
+      <div class="sec-head">
+        <h2>Before</h2>
+        <span class="sec-note">transitive hop through cmd/zn</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 220">
+          <defs>
+            <marker id="arr-warn" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 10 3, 0 6" fill="var(--warn-fg)"/>
+            </marker>
+          </defs>
+          <rect x="20" y="20" width="210" height="52" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="125" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Unexercised leaf (49 pkgs)</text>
+          <text x="125" y="60" text-anchor="middle" font-size="11" fill="var(--text-2)">dream, pdi, eval, ...</text>
+
+          <rect x="20" y="86" width="210" height="52" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="125" y="108" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Porttest commands (33 roots)</text>
+          <text x="125" y="126" text-anchor="middle" font-size="11" fill="var(--text-2)">land, compact, idea, idutil, ...</text>
+
+          <rect x="20" y="152" width="210" height="52" rx="8" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <text x="125" y="174" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">cmd/zn wiring / watched</text>
+          <text x="125" y="192" text-anchor="middle" font-size="11" fill="var(--text-2)">cmd/zn/main.go, lib/fence.sh</text>
+
+          <line x1="230" y1="46" x2="316" y2="104" stroke="var(--warn-fg)" stroke-width="2" marker-end="url(#arr-warn)"/>
+          <line x1="230" y1="112" x2="316" y2="112" stroke="var(--warn-fg)" stroke-width="2" marker-end="url(#arr-warn)"/>
+          <line x1="230" y1="178" x2="316" y2="120" stroke="var(--warn-fg)" stroke-width="2" marker-end="url(#arr-warn)"/>
+
+          <rect x="320" y="72" width="160" height="80" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="400" y="104" text-anchor="middle" font-size="14" font-weight="700" fill="var(--warn-fg)">cmd/zn</text>
+          <text x="400" y="124" text-anchor="middle" font-size="11" fill="var(--text-2)">imports 165 / 180 pkgs</text>
+          <text x="400" y="140" text-anchor="middle" font-size="10" fill="var(--warn-fg)">transitive RuntimeEdges</text>
+
+          <line x1="480" y1="98" x2="574" y2="62" stroke="var(--warn-fg)" stroke-width="2.2" marker-end="url(#arr-warn)"/>
+          <line x1="480" y1="126" x2="574" y2="162" stroke="var(--warn-fg)" stroke-width="2.2" marker-end="url(#arr-warn)"/>
+
+          <rect x="580" y="28" width="218" height="64" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="689" y="56" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">internal/porttest</text>
+          <text x="689" y="75" text-anchor="middle" font-size="11" fill="var(--text-2)">runs on all 165 pkgs (+49 wasted)</text>
+
+          <rect x="580" y="130" width="218" height="64" rx="10" fill="var(--warn-bg)" stroke="var(--warn-line)" stroke-width="1.5"/>
+          <text x="689" y="158" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn-fg)">internal/cmd/sync</text>
+          <text x="689" y="177" text-anchor="middle" font-size="11" fill="var(--text-2)">runs on all 165 pkgs (+74 wasted)</text>
+        </svg>
+      </div>
+      <p class="caption">Every non-test edit in any of 165 packages flows into <code>cmd/zn</code> and crosses <code>RuntimeEdges()["cmd/zn"]</code> in <code>reverse(g)</code>, unconditionally triggering both <code>internal/porttest</code> and <code>internal/cmd/sync</code>.</p>
+    </section>
+
+    <section id="changes" class="card">
+      <div class="sec-head">
+        <h2>What changes where</h2>
+        <span class="sec-note">paths from ### Touched modules</span>
+      </div>
+      <div class="mod-groups">
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Selector core &amp; tests</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/goaffected/goaffected.go</code>
+              <span class="desc">Document direct-only <code>cmd/zn</code> rule on <code>RuntimeEdges()</code>, add exported <code>PorttestPackages() []string</code> (33 sorted packages), skip <code>src == "cmd/zn"</code> in <code>reverse(g)</code> while wiring <code>PorttestPackages() -&gt; internal/porttest</code>, and apply <code>RuntimeEdges()["cmd/zn"]</code> directly in <code>Select()</code> when <code>cmd/zn</code> is in <code>seeds</code>.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/goaffected/goaffected_test.go</code>
+              <span class="desc">Validate <code>PorttestPackages()</code> in <code>TestTablesNameModuleFolders</code>, add <code>TestPorttestPackagesCoverGoldens</code> against sibling <code>testdata/port/golden-*.txt</code>, and add <code>TestSelectNarrowsCmdZnRuntimeEdge</code> covering leaf, porttest-only, transitive, test-only, and non-<code>cmd/zn</code> edges.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="mod-group">
+          <div class="mod-group-head"><span>Docs &amp; acceptance</span><span class="cnt">2</span></div>
+          <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/skills/zz-test/SKILL.md</code>
+              <span class="desc">Update line 30's <code>RuntimeEdges()</code> summary to state that <code>cmd/zn</code> reaches <code>porttest</code> and <code>sync</code> directly when seeded, while <code>PorttestPackages()</code> reaches <code>porttest</code> transitively.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/tests/acceptance/c0837/c0837_test.go</code>
+              <span class="desc">Black-box acceptance tests for AC1 (leaf excludes both), AC2 (porttest-exercised + transitive deps select porttest only; sync importer keeps sync), and AC3 (direct <code>cmd/zn</code>, watched script, sync keep edges; <code>cmd/zn</code> tests stay local).</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="after" class="card">
+      <div class="sec-head">
+        <h2>After</h2>
+        <span class="sec-note">direct cmd/zn edges + PorttestPackages()</span>
+      </div>
+      <div class="diagram-wrap">
+        <svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 220">
+          <defs>
+            <marker id="arr-ok" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 10 3, 0 6" fill="var(--ok-fg)"/>
+            </marker>
+            <marker id="arr-teal" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 10 3, 0 6" fill="var(--teal-fg)"/>
+            </marker>
+            <marker id="arr-muted" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 10 3, 0 6" fill="var(--line-strong)"/>
+            </marker>
+          </defs>
+          <rect x="20" y="16" width="228" height="48" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="134" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="var(--teal-fg)">Unexercised leaf (49 pkgs)</text>
+          <text x="134" y="53" text-anchor="middle" font-size="11" fill="var(--text-2)">dream, pdi, eval -&gt; own + cmd/zn</text>
+
+          <rect x="20" y="76" width="228" height="48" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="134" y="97" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">PorttestPackages() (116 closure)</text>
+          <text x="134" y="113" text-anchor="middle" font-size="11" fill="var(--text-2)">land, compact, idea, idutil, ...</text>
+
+          <rect x="20" y="136" width="228" height="42" rx="8" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="134" y="155" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">Real Go deps of sync (91 closure)</text>
+          <text x="134" y="170" text-anchor="middle" font-size="10.5" fill="var(--text-2)">board, sync, ... via p.Deps</text>
+
+          <rect x="20" y="186" width="228" height="28" rx="6" fill="var(--accent-bg)" stroke="var(--accent-line)" stroke-width="1.5"/>
+          <text x="134" y="204" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">Direct seed: cmd/zn or WatchedScripts</text>
+
+          <line x1="248" y1="40" x2="334" y2="40" stroke="var(--teal-fg)" stroke-width="2" marker-end="url(#arr-teal)"/>
+          <rect x="340" y="18" width="160" height="44" rx="8" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
+          <text x="420" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--teal-fg)">own + ./cmd/zn</text>
+          <text x="420" y="53" text-anchor="middle" font-size="10.5" fill="var(--text-2)">no porttest, no sync</text>
+
+          <line x1="248" y1="100" x2="574" y2="78" stroke="var(--ok-fg)" stroke-width="2.2" marker-end="url(#arr-ok)"/>
+          <line x1="248" y1="157" x2="574" y2="157" stroke="var(--ok-fg)" stroke-width="2.2" marker-end="url(#arr-ok)"/>
+          <path d="M 248 200 L 520 200 L 520 96 L 574 96" fill="none" stroke="var(--line-strong)" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-muted)"/>
+          <path d="M 248 200 L 520 200 L 520 176 L 574 176" fill="none" stroke="var(--line-strong)" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-muted)"/>
+
+          <rect x="580" y="42" width="218" height="66" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="689" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">internal/porttest</text>
+          <text x="689" y="88" text-anchor="middle" font-size="11" fill="var(--text-2)">116 closure + direct cmd/zn</text>
+
+          <rect x="580" y="128" width="218" height="66" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
+          <text x="689" y="156" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ok-fg)">internal/cmd/sync</text>
+          <text x="689" y="174" text-anchor="middle" font-size="11" fill="var(--text-2)">91 real Go deps + direct cmd/zn</text>
+        </svg>
+      </div>
+      <p class="caption"><code>Select()</code> applies <code>RuntimeEdges()["cmd/zn"]</code> only when <code>cmd/zn</code> is directly seeded (non-test <code>cmd/zn</code> change or <code>WatchedScripts()</code> row). <code>reverse(g)</code> wires the 33 <code>PorttestPackages()</code> roots to <code>internal/porttest</code>, while <code>internal/cmd/sync</code> relies on its real Go dependency closure.</p>
+    </section>
+  </div>
+
+  <section id="choices" class="card">
+    <div class="sec-head">
+      <h2>Choices</h2>
+      <span class="sec-note">key trade-offs</span>
+    </div>
+    <div class="choices-grid">
+      <div class="choice">
+        <h3>Direct-only cmd/zn edge + PorttestPackages() table</h3>
+        <div class="tag-row">Chosen over direct-only without table</div>
+        <ul class="pros">
+          <li>Drops 49 wasted <code>porttest</code> triggers and 74 wasted <code>sync</code> triggers on unrelated leaf packages.</li>
+          <li>Still catches regressions in all 33 command packages (116-pkg closure) that <code>internal/porttest</code> executes via <code>./cmd/zn</code>.</li>
+          <li><code>TestPorttestPackagesCoverGoldens</code> guards against new <code>golden-*</code> command prefixes being forgotten.</li>
+        </ul>
+        <ul class="cons">
+          <li>Adds one 33-entry table (~15 lines) to maintain when <code>porttest</code> adds a new command prefix.</li>
+        </ul>
+      </div>
+      <div class="choice">
+        <h3>Keep RuntimeEdges()["cmd/zn"] map shape unchanged</h3>
+        <div class="tag-row">Compatibility</div>
+        <ul class="pros">
+          <li><code>internal/modtest</code>'s <code>TestOutsideReadsAreWatched</code>, <code>goaffected_test.go</code>, and promoted <code>f0615</code> tests keep passing with zero overrides.</li>
+          <li>Non-<code>cmd/zn</code> runtime edges stay transitive in <code>reverse(g)</code>.</li>
+        </ul>
+        <ul class="cons">
+          <li>Readers must check the doc comment to know <code>"cmd/zn"</code> is applied directly in <code>Select()</code> rather than transitively in <code>reverse(g)</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">c0837 · zn-contract a52063a3d778 · self-contained explainer · offline only</footer>
+
+</div>
+</body>
+</html>
