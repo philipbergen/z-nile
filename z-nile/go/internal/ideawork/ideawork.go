@@ -22,7 +22,7 @@ const MaxScopeDecisionBytes = 500
 // ErrStateConflict marks owner edit/challenge rejections caused by closed, active/done, or non-draft issue state (HTTP 409).
 var ErrStateConflict = errors.New("idea state conflict")
 
-// IdeaState classifies a backlog issue's maturation stage for God View Backlog badges.
+// IdeaState classifies a backlog issue's maturation stage for Grand Plan Backlog badges.
 type IdeaState string
 
 // Idea maturation state values emitted in /api/units and /api/item/<id>.
