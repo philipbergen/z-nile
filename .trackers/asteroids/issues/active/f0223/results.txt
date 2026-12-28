@@ -1,0 +1,569 @@
+.trackers/asteroids/issues/active/f0223/acceptance/classic.spec.luau
+	initializes revives to 0 on a new solo run
+	refuses Classic.revive while playing and changes nothing
+	leaves Classic.GameOver event fields unchanged on the last life
+	revives a finished solo run preserving score, nextExtra, wave, and field
+	respawns the revived ship protected once the centre is clear
+	counts multiple revives across consecutive losses
+.trackers/asteroids/issues/active/f0223/acceptance/client.spec.luau
+	OfferView draws controls, updates price, boots TestPurchase, and gates input
+	ReturnView draws game over, revives, rank, portal prompt, and gates input
+.trackers/asteroids/issues/active/f0223/acceptance/outcome.spec.luau
+	exposes constants matching Asteroids 60 Hz and Prices.revive
+	validates offerTicks in new and allowOffer (O1)
+	emits GameOver immediately when offer is off and is idempotent (O2)
+	runs the offer countdown, hold, receipt wait, and expiration (O2, O3, O4)
+	ends on the next tick when declined and ignores decline outside offer (O5)
+	revives back to playing and submits once through Hiscores.onStep (O6)
+	submits immediately on leave during offer and never emits twice (O7)
+	refuses without emitting GameOver so nothing submits (O8)
+	formats countdown seconds, prices, keys, revives, and overlays (O9, O10, O11)
+	tracks rank and miss lines across runs (O12)
+.trackers/asteroids/issues/active/f0223/acceptance/returns.spec.luau
+	uses PortalPlaceId and ignores LobbyPlaceId when portal is unset
+	refuses ToPortal while the run is not over
+	teleports to PortalPlaceId and cools down on TeleportInitFailed
+	cools down when TeleportAsync throws and cleans up on leave
+	gates ToPortal, TeleportInitFailed, Heartbeat, and initial push on admitted/onAdmit (R5)
+.trackers/asteroids/issues/active/f0223/acceptance/revives.spec.luau
+	uses a held revive, calls applyRevive and onRevived, and tells PayStatus (V1, V2)
+	refunds when applyRevive returns false or player declined during write (V2, V3)
+	opens Receipts.ask when no revive is held and holds the countdown (V4)
+	handles close-before-receipt, late grants, test release, and live retry (V5)
+	tellMode sends mode and nil without reading the store (V6)
+	gates Revive remote, Receipts callbacks, and tells on admitted (V7)
+.trackers/asteroids/issues/active/f0223/acceptance/submits.spec.luau
+	opens Boards with HiscoreGames.asteroids.prefix and binds close
+	submits score, wave, and revives once per run and drops immediately when away
+	forwards rank and miss notifications only to a present player
+	holds BindToClose while boards writes are pending
+arcade/tests/unit/Host/host.spec.luau
+	leave drops waiting players before started resolves
+	lineup includes only hosted entries and ignores unhosted ones
+	parse checks title, mode, and whole cap in 1..limit
+	read -> starting -> started(true) admits waiting up to cap and refuses overflow full
+	read timeout, bad record, failed start, and start timeout refuse permanently
+	starts reading with a read due immediately and retries every RETRY_SECONDS
+asteroids/tests/acceptance/f0220/field.spec.luau
+	is 1,024 wide and 768 high, and the run plays on it
+	wraps a point that leaves any edge onto the opposite edge
+	measures the short way across the wrap
+	has 256 headings, counter-clockwise from +x
+	finds where a moving point first comes within a radius, along its whole move
+	wraps every body on the field: the ship, a rock, a shot and a saucer
+	hits across the wrap too: a ram, a saucer's ram, a saucer's shot and the ship's shot
+asteroids/tests/acceptance/f0220/game.spec.luau
+	runs at 60 ticks a second
+	replays the same seed and inputs to the same run, tick for tick
+	plays a different run from a different seed
+	floors a seed with a fraction, and counts a seed that is not a finite number as 0
+	keeps its state and its events JSON-safe as it plays
+	gives every event its kind's fields
+	comes to its end with nobody steering well, and the end is the last life lost
+asteroids/tests/acceptance/f0220/hyperspace.spec.luau
+	takes the ship off the field to a drawn spot, at rest, over a fire and a turn the same tick
+	jumps only on a hyperspace of exactly true
+	sends different runs to different spots
+	keeps the ship away 30 ticks, out of reach and out of control, then brings it back where it went
+	can bring the ship back onto a rock, which then hits it
+	explodes on re-entry when the draw of its odds is 1, and the life is lost
+	runs the protection down while the ship is away, and keeps it through the jump
+	explodes on re-entry whether or not the ship is protected
+	explodes about 1 jump in 6
+	cannot jump while the ship is lost
+asteroids/tests/acceptance/f0220/lives.spec.luau
+	starts with 3 lives, no score, wave 1, playing
+	waits 120 ticks after a loss, ignoring input, then comes back at the centre, at rest, pointing up
+	waits until no rock or saucer comes within 80 of the centre
+	protects the respawned ship for 120 ticks, from rocks, the saucer and its shots
+	lets the protected ship fly and fire
+	keeps the lost ship's shots flying, and they still score
+	gives a life each time the score reaches another 10,000, after the hit that earned it
+	gives the life a ram earns before the ram's own loss, so the last ship plays on
+	moves the ship's shots before the collisions: a shot breaks the rock the ship is about to ram
+	moves the ship's shots before the saucer's: the life a shot earns comes before a saucer shot's loss
+	loses the ship once a tick: a saucer shot and a rock on the same tick cost one life
+	ends the run when the last life is lost, and then nothing changes
+asteroids/tests/acceptance/f0220/rocks.spec.luau
+	has three sizes: large, medium and small, of radius 40, 20 and 10, worth 20, 50 and 100
+	splits a large rock hit by a shot into 2 medium at its centre, and scores 20
+	splits a medium rock into 2 small and scores 50
+	destroys a small rock and scores 100
+	gives each piece its own drawn heading and a speed from its size's range
+	starts each wave's large rocks at a speed from the large range
+	drifts in a straight line at a steady speed
+	costs a life when the ship rams a rock, and the rock still splits and scores
+	rams one rock a tick: the first the ship overlaps
+	touches the ship when their centres are closer than the two radii added up
+asteroids/tests/acceptance/f0220/saucers.spec.luau
+	waits 900 ticks in wave 1, 120 fewer each wave, never under 360
+	appears once the field has had no saucer for the wave's wait, whether or not the ship is there
+	is small on a draw of at most the wave's share in eighths, and comes in level from a drawn side and height
+	crosses the field edge to edge and leaves: the large in 512 ticks, the small in 342
+	changes course every 60 ticks: down, level or up at its own speed
+	the large saucer fires every 60 ticks from its centre, in a drawn direction
+	the small saucer fires every 40 ticks, aimed at the ship
+	aims the small saucer's shot the short way across the wrap
+	aims more closely as the score rises: a spread of 16, 8 from 10,000, 4 from 20,000, none from 40,000
+	aims from the run's own score
+	fires only while the ship is on the field, and a shot due while it is away waits for it
+	its shot destroys an exposed ship, and passes a protected one
+	scores 200 for a shot large saucer and 1,000 for a small one, and starts the wait again
+	costs a life when the ship rams a saucer, and scores it
+	passes through rocks, and so do its shots (prep)
+asteroids/tests/acceptance/f0220/ship.spec.luau
+	starts at the centre of the field, at rest, pointing up
+	turns 3 headings a tick: 1 to the left, -1 to the right, round past 0
+	turns only on a turn of exactly 1 or -1
+	thrusts 0.1 along the heading it has after this tick's turn
+	keeps its velocity when the thrust stops, and drifts on it, losing 1% a tick before it moves
+	drags while it thrusts too
+	never goes faster than 6 a tick, however long it thrusts
+	reaches its top speed after 93 ticks of thrust from rest (about 1.5 s)
+	thrusts only on a thrust of exactly true
+asteroids/tests/acceptance/f0220/shots.spec.luau
+	fires from the ship's nose along its heading at 8 a tick, and moves on the tick it is fired
+	adds the ship's velocity to the shot's
+	flies 60 ticks: the tick it is fired and 59 more, wrapping round the field
+	has at most 4 shots on the field, ignores a fifth fire and does not remember it
+	fires only on a fire of exactly true
+	hits a rock its move passes within reach of, though neither end of the move is inside it
+	passes a rock it never comes within reach of
+	hits the target nearest along its move, whatever the order they are listed in
+	lets two shots in one tick split a rock and then hit one of its pieces
+asteroids/tests/acceptance/f0220/waves.spec.luau
+	starts wave 1 with 4 large rocks, and each later wave with 2 more, up to 11
+	starts every rock on the field's edge, the bottom or the left, well away from the ship
+	clears the wave with its last rock, and starts the next 120 ticks later
+	moves a rock that would start within 160 of the ship half its edge along
+	runs the wave clock while the ship is lost
+	changes nothing else when a wave starts: score, lives, shots, the saucer and its clock
+	ends the run, with no wave cleared, when the last rock is rammed with the last life
+asteroids/tests/acceptance/f0221/contact.spec.luau
+	defaults to no friendly fire and ships that bounce
+	lets a shot pass through the other player's ship by default
+	with friendly fire on, destroys the other player's exposed ship, scores nothing and names the shooter
+	with friendly fire on, passes a protected ship and the shooter's own
+	with friendly fire on, gives the shot to a rock or the saucer before the other ship along its move
+	bounces two ships that touch: they move apart and swap their speeds along the line between them
+	swaps only the speeds along the line between them, and bounces across the wrap
+	separates ships that touch while moving apart, and keeps their speeds
+	never pushes a ship past the top speed
+	bounces protected ships too, but not a ship in hyperspace or lost
+	with bouncing off, lets the ships pass through each other unharmed
+asteroids/tests/acceptance/f0221/field.spec.luau
+	starts both ships on one solo field, on opposite sides, at rest and pointing up
+	has 1.5 x the solo rocks in every wave, rounded down: 6, 9, 12, 15, then 16
+	starts each later wave with its 1.5 x count, after the shared wave clears
+	keeps every other solo number
+	shares one set of rocks, one saucer and one wave between both players
+	starts every rock 160 from both ships, or at the farther of its two points
+asteroids/tests/acceptance/f0221/match.spec.luau
+	runs at the solo 60 ticks a second
+	replays the same seed and inputs to the same match, tick for tick
+	plays a different match from a different seed
+	reads each player's input as the solo input: exactly 1 or -1, exactly true
+	keeps its state and its events JSON-safe as it plays
+	tags every event of a player's own with their slot, and the field's with none
+	comes to its end with nobody steering well, both players out
+asteroids/tests/acceptance/f0221/scores.spec.luau
+	steers player 1 by inputs[1] and player 2 by inputs[2]
+	gives each player their own 4 shots, from their own nose
+	scores a rock for the player whose shot breaks it
+	scores a ram for the player who rams, and costs only that player a life
+	gives each player their own extra life at every 10,000
+	brings each lost ship back at its own home, protected
+	fires the saucer at the nearer ship on the field, aimed from that player's score
+	holds the saucer's fire while neither ship is on the field, and fires at the one that is
+	lets a saucer shot destroy the first exposed ship it reaches, and pass a protected one
+	leads with player 1 on the first tick and player 2 on the next, and the lead wins a tie
+asteroids/tests/acceptance/f0221/survivor.spec.luau
+	ends one player's run at their last life, and the other plays on
+	takes an out player's shots off the field on the tick they go out
+	keeps the out player's score and revives, and the wave, for the boards
+	keeps the waves coming to the survivor at 1.5 x the rocks, clear of the survivor only
+	ends the match when both are out, and then nothing changes
+	revives an out player with 3 new lives, keeping their score and next extra life
+	brings a revived ship back only once its home is clear
+	restarts a finished match with a revive, and the revived player plays on
+	refuses a revive for a player still playing, or one who has left
+	lets a player leave: out for good at once, ship and shots gone, and the other plays on
+asteroids/tests/contract/lifecycle.spec.luau
+	runs solo gameover -> post-doneSent countdown -> revive -> decline submit -> ToPortal
+	gives departed pair pilot an offer with m.wave and submits on leave while partner plays on
+	routes snap.outcome through real OfferView and ReturnView while hiding View StatusOverlay
+asteroids/tests/contract/revives.spec.luau
+	releases hold on failed live onGranted (empty and unknown retry) without stranding offer
+	returns busy on concurrent test onGranted and ask mid-write without dropping hold or opening ask
+asteroids/tests/contract/view.spec.luau
+	sets CameraType to Scriptable at start and re-enforces after camera replacement (F1)
+	lays out touch buttons in ScreenInsets.None space, updates on rotation, and guards zero size (F2)
+	renders all 4 ally wrap copies, prioritizes ally/saucer/saucerShot on radar, and hides tails only (F3)
+	interpolates wrap-crossing snapshots and snaps without sliding on hyperspace (F4)
+asteroids/tests/unit/Classic/classic.spec.luau
+	ignores extra keys on the input table
+	treats a seed of -0 the same as 0
+	caps rockCount at maxRocks
+	spawns a wave with no ships and with two ships
+	checks clearAt at points off the field centre
+	holds saucer fire when target is nil
+	initializes revives to 0 and ignores revive while playing
+	revives a gameover run preserving score, wave, and nextExtra
+asteroids/tests/unit/CockpitInput/cockpitinput.spec.luau
+	ignores unknown keys, pad buttons, and touch buttons cleanly
+	combines keyboard, pad, and touch turn inputs and cancels opposites
+	keeps Space and Shift releases harmless when purchaseOpen is true
+	keeps ACTION_PRIORITY strictly below 3000
+asteroids/tests/unit/CockpitSession/cockpitsession.spec.luau
+	returns false when leaving an unadmitted player
+	ignores non-positive and NaN dt without spiraling
+	starts pair immediately when one player leaves pre-start while the other is ready
+	returns existing slot on duplicate pair admit and rejects third player
+asteroids/tests/unit/CockpitSnapshot/cockpitsnapshot.spec.luau
+	clamps blend alpha to [0, 1] and treats NaN as 1
+	rejects outcome with wrong field types in isSafe
+asteroids/tests/unit/Field/field.spec.luau
+	maps each axis direction and one ulp off to the expected heading
+	sweeps a move longer than the radius in both directions
+	wraps negative values more than one field width away
+asteroids/tests/unit/Outcome/outcome.spec.luau
+	treats invalid offerTicks in new and allowOffer as 0 / no-op
+	returns early from tick when held without receipt wait
+	falls back to incrementing revives when revive receives invalid count
+	formats overlay for going state and handles unknown offerPrice mode
+	keeps pending rank across non-gameover frames and replaces with miss
+asteroids/tests/unit/Pilot/pilot.spec.luau
+	keeps two pilot tables stepped by the same functions independent
+	returns true from lose only on the last life
+	ignores extra keys and non-exact values in controls
+	returns the configured home or falls back to the field centre
+	loses and respawns at the pilot home when set
+asteroids/tests/unit/Radar/radar.spec.luau
+	returns an empty list for zero blips
+	projects a blip behind the ship to -ry and keeps unit-circle boundary unclamped
+	skips NaN and -huge coordinates
+asteroids/tests/unit/RearDanger/reardanger.spec.luau
+	ignores zero-distance overlapping threats without NaN
+	breaks equal-score ties by smaller edge distance
+	clamps edge distance to 0 when overlapping inside threat radius
+	returns none at exact boundary ed == maxDist and active at ed == maxDist - 1
+asteroids/tests/unit/Rocks/rocks.spec.luau
+	computes steps 1 and 8 of every size range
+	splits a small rock into an empty list
+	numbers split pieces sequentially from firstId at the parent centre
+asteroids/tests/unit/Saucers/saucers.spec.luau
+	moves a small saucer entering from the right edge across the field
+	clamps smallShare to the last entry beyond the share table
+asteroids/tests/unit/Ship/ship.spec.luau
+	places the nose at headings 0 and 128
+	wraps the nose across the field edge
+	passes once round after 86 ticks turning by 1
+asteroids/tests/unit/Tiling/tiling.spec.luau
+	returns an empty list for zero bodies
+	returns no copies when maxCopies is 0 or negative
+	breaks equal-distance ties by id, then tileX, then tileY
+	produces unwrapped angles for large elapsed and treats inf as 0
+asteroids/tests/unit/TwoPlayer/twoplayer.spec.luau
+	does not bounce ships at exactly 24 apart, and bounces them at 23.9
+	refuses revive and leave for slots 0 and 3
+	treats a string inputs argument as no input for either player
+invaders/tests/acceptance/f0218/beat.spec.luau
+	computes shrinking gapSeconds and non-decreasing playback rate capped at 4
+	cycles 4 bass notes on viewer March and Advance events only, ignoring the opponent's side
+	tracks mystery loop, solo/viewer/opponent CannonHit flash, safe tick dt, and fly-off event
+invaders/tests/acceptance/f0218/client.spec.luau
+	loads real Config/Remotes, handles keyboard/gamepad/touch/TestPurchase/focus, and throttles Input sends
+	renders pooled 3-D parts, flyers, FlyOff motion/fade, radar dots, HUD, touch overlay, and MarchBeat
+invaders/tests/acceptance/f0218/input.spec.luau
+	constants keep action priority below TestPurchase and min target at least Touch.MIN_TARGET
+	drives gamepad horizontal steer continuously from Pad steer.held, plus D-pad, A and R2 fire
+	lays out LEFT/RIGHT and square FIRE disc without overlap on landscape and narrow portrait screens
+	maps A/D and Left/Right independently with opposite cancellation and Space fire edge
+	maps touch LEFT/RIGHT/FIRE buttons and drops presses while allowing releases during purchaseOpen
+invaders/tests/acceptance/f0218/place.spec.luau
+	documents features in a single deps block, updates invaders-arch, and registers cross-home inputs.tsv
+	mounts invaders and its Remotes in portal/games.project.json and both shared-place Main lazy loaders
+	namespaces invaders/default.project.json with working standalone bootstraps and zero Scripts in src/server or src/client
+invaders/tests/acceptance/f0218/radar.spec.luau
+	maps field center base line to world origin, +x to +X, and +d downrange to -Z
+	places camera behind and above the cannon with full width in 16:9 FOV and guards non-finite cannonX
+	projects radar coordinates, clamps bounds, and returns (0.5, 0.5) on non-finite or non-positive inputs
+invaders/tests/acceptance/f0218/server.spec.luau
+	calls Wallet.arrive, buffers early Ready, and gates remotes and Heartbeat on admitted
+	does nothing at load, rejects invalid mode, and starts idempotently
+	handles back verdict outside Studio (teleport, error kick, nil kick), pcall-guards IsStudio, and allows Studio
+	leaks no cap-1 solo slot on post-yield disconnect or unadmit with early Ready
+	retires a leaving player in pair mode and notifies the survivor with FlyOff
+invaders/tests/acceptance/f0218/session.spec.luau
+	emits final solo gameover snapshot once and resumes stepping after Classic.revive
+	rejects invalid modes on construction
+	runs independent solo seats up to cap, gates ready, sanitizes input, and latches fire
+	starts pair early when slot 1 leaves before start while slot 2 is ready
+	starts pair match when both ready, replicates viewer frames, and retires leavers with FlyOff
+	throttles quiet ticks to SNAPSHOT_EVERY (2) and emits immediately on events
+	waits on slot 2 ready alone, holds before PAIR_WAIT_SECONDS, and removes timed-out slot 1
+invaders/tests/acceptance/f0218/snapshot.spec.luau
+	encodes solo Classic runs as JSON-safe viewer-frame snapshots with matching alienBox and bunkerBlockBox
+	isSafe rejects bad shapes, sparse arrays, non-finite fields, and invalid bitstrings
+	round-trips boolean arrays through packBits and unpackBits
+	transforms every entity (shots, bombs, mystery, flyers, alienBox, bunkerBlockBox) into each viewer frame
+invaders/tests/unit/BeatCue/beatcue.spec.luau
+	clamps very slow intervals to rate 0.5
+	computes shrinking gapSeconds and clamped rate for thinning intervals
+	cycles notes 1..4 on viewer March/Advance events and ignores opponent
+	passes through PlayerFire, AlienHit, and FlyOff cues
+	updates mysteryActive, flashes hitFlash for viewer/solo only, and ignores bad dt
+invaders/tests/unit/CannonInput/cannoninput.spec.luau
+	clears all held state and pending fire on reset
+	drops presses while purchaseOpen is true and lets releases clear held state
+	exposes ACTION_PRIORITY below 3000 and MIN_TARGET 44
+	ignores unknown keys, buttons, and pad directions
+	latches Space, ButtonA, ButtonR2, and touch fire as single-use edges
+	lays out left, right, and square fire buttons without overlap on small and wide screens
+	tracks A/D and Left/Right independently with opposite cancellation
+invaders/tests/unit/CannonSession/cannonsession.spec.luau
+	emits FlyOff once on pair leave and marks session finished when both leave
+	manages solo admission, cap, re-admit, ready, input, and leave
+	rejects invalid modes
+	resumes solo stepping when Classic.revive leaves gameover
+	starts pair on single ready after PAIR_WAIT_SECONDS and removes timed-out slot
+invaders/tests/unit/CannonSnapshot/cannonsnapshot.spec.luau
+	encodes solo Classic run with canonical alienBox and bunkerBlockBox
+	masks waiting aliens and flips mirrored entities in pair snapshots
+	packs and unpacks boolean arrays losslessly
+	rejects unsafe shapes, sparse arrays, non-finite numbers, and bad bitstrings
+invaders/tests/unit/FieldRadar/fieldradar.spec.luau
+	maps field center base line to origin and scales x and depth
+	positions camera behind and above cannon, defaulting width and guarding NaN
+	projects radar coordinates, clamps to [0, 1], and guards bad inputs
+pickman/tests/acceptance/f0187/adapters.spec.luau
+	wires Returns, FlowView and Continues to Portal* and teleports to PortalPlaceId
+pickman/tests/acceptance/f0187/flow.spec.luau
+	names the portal in Flow.PROMPT and keeps overlay tap and cursor rules
+pickman/tests/acceptance/f0187/places.spec.luau
+	defines ToPortal, PortalStatus and PortalPlaceId = 0 in standalone and shared places
+pickman/tests/acceptance/f0568/client.spec.luau
+	requiring pickman/src/client/init.luau runs nothing at load
+	start() connects Pickman.Remotes.Snapshot, boots all 11 adapters in order (OfferView after FlowView), fires Ready once, and handles frames
+pickman/tests/acceptance/f0568/docs.spec.luau
+	pickman-arch Layout documents Pickman's namespaced roots and standalone bootstraps
+	pickman/architecture.md documents shared-place mounting and the cross-project exception
+pickman/tests/acceptance/f0568/hosted.spec.luau
+	Dispatch starts Pickman's client once when ArcadeGame=pickman and ArcadeAdmitted=true, and never when refused
+	Host starts Pickman from portal/games.project.json, admits up to cap, and refuses over-cap players without touching Pickman
+	standalone server and client bootstraps start Pickman once with a solo context that tracks Players
+pickman/tests/acceptance/f0568/place.spec.luau
+	both shared-place Mains register pickman lazily without requiring it at load
+	every adapter in src/server and src/client requires Pickman Logic under ReplicatedStorage.Pickman and reads Pickman.Remotes
+	every string require in pickman/default.project.json resolves to a ModuleScript
+	pickman/default.project.json mounts Pickman under its own name with standalone bootstraps and no legacy roots
+	pickman/lobby.project.json stays unchanged while present (Non-goal)
+	portal/games.project.json mounts Pickman shared, remotes, server and client entries with only Host.Main and Dispatch.Main running
+	src/server and src/client contain only ModuleScripts (init.luau entry points, no *.server.luau or *.client.luau)
+pickman/tests/acceptance/f0568/server.spec.luau
+	a player who loses admission while Ready waits on Bests.startOf gets no session when the claim answers
+	individual adapters still accept zero-context calls for direct adapter specs
+	requiring pickman/src/server/init.luau runs nothing at load
+	start(context) returns promptly without yielding, creates runtime remotes under Pickman.Remotes, and is idempotent
+	unadmitted players have no start level claimed, no session started, no Wallet.arrive, and no remotes answered
+portal/tests/acceptance/f0550/cards.spec.luau
+	Card.published: hosted and in a place with an id, and never when not hosted, with no place or with no id
+	a published card still gets its free state, a coming-soon card gets none
+	per-game place ids publish nothing, and with no Games id every card is coming soon
+	the cards' config names no place: where a game is played is the game table's
+	with GamesPlaceId, exactly the games GamesHosted names are published, every other one is coming soon
+	with nothing hosted every card is coming soon
+	without the hosted argument it counts as hosted (f0205's calls)
+portal/tests/acceptance/f0550/client.spec.luau
+	a game it does not hold starts nothing and raises nothing
+	a refusal already set at start is shown, and a reason it does not know reads as unknown
+	a refusal shows the reason's message on a ScreenGui named ArcadeRefused in the player's PlayerGui
+	a refused player never starts the game, whichever came first
+	one message at a time: a second refusal replaces the first
+	starts the game the server names, once, when the name is there at start and the player is admitted
+	starts the game when its name arrives later, and only that game
+	the game is named but the player is not admitted: nothing starts, and once admitted after the name it starts once
+portal/tests/acceptance/f0550/docs.spec.luau
+	Places has two names, and every mention of a per-game place attribute is marked superseded
+	it has a section for the shared game place, naming the host, the record and the reserved server
+	portal-arch's Layout names the shared place's project and its two folders
+	the arcade's architecture names the game table as the one table of every game's place
+	the cross-project exception is written beside the rule it bends
+	the host is a leaf in the arcade's dependency map
+	the portal's architecture gives the shared place its section and its two script folders
+	the portal's architecture says the cards' config names no place: the game table does
+	the portal's game design records the owner's decision of 2026-12-08, with its source
+portal/tests/acceptance/f0550/host.spec.luau
+	a late read after the host decided changes nothing
+	a leave frees a seat, a refused player's leave frees none
+	a new host is reading, and a read is due at once
+	a player who left while waiting or starting is neither admitted nor refused, and takes no seat
+	a record moves the host to starting and admits nobody yet
+	a record the place cannot use refuses everyone unknown at once, and for good
+	a start is not ended by the read's deadline
+	a start not back within START_SECONDS refuses everyone unknown, and its late answer changes nothing
+	a start that raised refuses everyone unknown, and for good
+	a start that returned admits the waiting in arrival order up to the cap and refuses the rest full
+	an admitted player arriving again keeps their one seat
+	arrivals while starting wait, each once
+	lineup holds only the hosted games, each mode at the table's cap
+	no record by READ_SECONDS after boot refuses the waiting unknown, and every later arrival
+	no record is read again RETRY_SECONDS later, while READ_SECONDS have not passed
+	nothing mutates the record, the table or the lineup it is given
+	parse accepts a hosted game's mode with a cap from 1 to the table's, and answers a fresh copy
+	parse refuses anything else: not a table, a game or mode not hosted, a cap out of range
+	record is the value the portal writes: exactly title, mode and cap
+	the four texts a refused player sees, exactly (Guess G9)
+	the record lives in ArcadeServers for an hour, the read tries each second for 15 s, a start has 10 s
+	tick ends a read that never answers at READ_SECONDS, and not a moment before
+	while hosting, arrivals are admitted until cap admitted players are here, then refused full
+	while reading, arrivals wait, each player waits once
+portal/tests/acceptance/f0550/hosted.spec.luau
+	Hosted requires only the game table, so a Lune deploy script loads it as @arcade/Hosted
+	encode lists the table's names in the table's order, once each, and drops the rest
+	encode then parse gives back exactly the table's names
+	mounted names every game whose two entries the project mounts, in the table's order
+	one side only, a name outside the table, or a project with no Games folders mounts nothing
+	parse keeps the game table's names from a comma list, spaces around ignored, and drops the rest
+	parse of anything that is not a string is empty, and its answer is frozen
+	the attribute is GamesHosted and the folder Games
+portal/tests/acceptance/f0550/place.spec.luau
+	exactly two scripts run: the host's server Main and the dispatcher's client Main
+	it builds, mapping the arcade library once on each side
+	the Mains check fails for a Main that drifts from the mounts
+	the client's Main starts the dispatcher, and the dispatcher reaches nothing server-only
+	the host's rules are a Logic leaf, and its server module reaches only ReplicatedStorage and its folder
+	the place ids are ServerScriptService attributes, PortalPlaceId and GamesPlaceId, 0 as checked in
+	the portal's own place is unchanged: no host and no dispatcher run there
+	the server's Main starts the arcade's Host from ServerStorage, once
+	the shared place has its two Games folders, and both Mains start exactly the games mounted in them
+portal/tests/acceptance/f0550/places.spec.luau
+	a published place's id comes back under its name, through the place-id check
+	game answers the id of the place the table puts the game in: every game in Games
+	game follows the table, not the game's name: it reads the entry's place
+	game is nil for a name the table does not have, the portal's own name included
+	game is nil when the game's place is not published, even if the portal is
+	in the built library place Places requires Travel and the game table, and nothing else
+	read reads the two attributes once each, in order, and nothing else
+	the places are the portal and the shared game place, in that order, frozen
+	their attributes are PortalPlaceId and GamesPlaceId, a per-game place is no place any more
+portal/tests/acceptance/f0550/plays.spec.luau
+	2 PLAYERS: one record { game, pair, 2 } under a fresh id, then one teleport of both
+	ARENA joins the game's arena (its record keyed by the title) at the table's arena cap
+	PLAY joins the solo pool, writes the record, then teleports into that reserved server of Games
+	a game the shared place does not contain plays nothing, even with every place published
+	a mode with no seat in the table plays nothing
+	a pair's first player who leaves during the record write: nobody is sent and the second fails
+	a pair's pressing player who leaves during the record write: nobody is sent and the first fails
+	a pair's record write not back in time fails both, and its late answer sends nobody
+	a player who leaves during the record write is sent nothing
+	a pressing player with no writes left fails alone: the waiting player keeps their place and pairs with the next
+	a record that cannot be written fails the start and sends nobody
+	a record write not back within WRITE_SECONDS fails the start, its late answer sends nobody
+	a solo server takes the table's solo cap: the next player after it opens a new one
+	a solo start costs two of the player's writes: the fourth failing start in a minute writes nothing
+	nothing rides in TeleportData: the call takes the place, the players and options with only the id
+	the destination is GamesPlaceId alone: per-game ids lead nowhere, and no Games id plays nothing
+	the next solo players join the same server, and each start writes its record again
+	while a pair's record is written, the first player's cancel and other presses do nothing, and both go once
+portal/tests/acceptance/f0550/pool.spec.luau
+	a pool closes OPEN_SECONDS after it opened, whatever its cap
+	a pool with cap 8 takes its eighth player and sends the ninth to a new server
+	key: an arena's key is its title, a solo or pair pool's is '<title>:<mode>'
+	no cap, or a cap that is not a whole number of at least 1, is Arena.CAP
+	nothing mutates the record it is given
+	the cap given wins over Arena.CAP both ways: above it and below it
+portal/tests/acceptance/f0550/server.spec.luau
+	a game whose start raises: one warning, everyone refused unknown and sent back, no one admitted
+	a game whose start yields admits nobody until it returns
+	a leave frees its seat: the next arrival is admitted, the one after is refused
+	a listener registered after admissions hears those players first, in order
+	a listener that raises does not stop the others
+	a private server a player owns reads nothing and refuses everyone, in Studio too
+	a public server (no reserved server id) reads nothing and refuses everyone
+	a read that never answers ends at 15 s: everyone refused, its late answer changes nothing
+	a read that raises is read again like a missing one, and a later record still decides
+	a record this place cannot use refuses at once with one read: a game it does not hold, a bad cap
+	a refused player still here REFUSE_SECONDS later is kicked with the reason's kick text
+	a refused player who leaves before the retry is not sent again
+	a send-back that raises is tried once more a second later
+	a start that never returns ends at START_SECONDS: everyone refused unknown
+	an admitted player carries ArcadeAdmitted, a refused or waiting one does not
+	an arrival over the cap is refused full: told, sent alone to the portal, never admitted
+	arrivals before the record answers wait, then they are admitted in order and the game hears them
+	in Studio with no StudioGame, or one this place does not hold, everyone is refused
+	in Studio with no reserved server id it hosts the StudioGame attribute's game solo at the table's solo cap
+	no record is read again each second, at 15 s everyone is refused unknown and no game starts
+	nothing a client sends decides: no join data is read and the code names no TeleportData
+	outside Studio the StudioGame attribute is ignored
+	reads its record once by its reserved server id from ArcadeServers, and starts that game once
+	start twice listens once: one arrival is one decision
+	the cap is the record's: a solo server with cap 1 admits one player
+	the game attribute is set, then the game started, and only then is anyone admitted
+	with no portal id a refused player is kicked at once, and nothing is teleported
+portal/tests/acceptance/f0550/table.spec.luau
+	all four games are in the one shared game place, Games (owner, 2026-12-08)
+	cap is the table's limit for each of a game's seats, nil for a mode the game lacks or anything unknown
+	each game has solo first, each mode at most once, every mode one of solo, pair and arena
+	each game's place is a place of the arcade's Places and never the portal
+	entry finds a game by its name, and nothing else
+	every cap is a whole number of players, at least 1, pair is 2 and arena 24 wherever they appear
+	every seat of the table has its button in Modes, and Modes names no game the table lacks (Guess G6)
+	no entry carries an open flag: whether a game plays is the shared place's contents (decided 2026-12-08)
+	one entry per Catalog title, in the Catalog's order, and the table is frozen
+	the table requires nothing, so a Lune deploy script loads it as @arcade/GameTable
+portal/tests/unit/Arena/arena.spec.luau
+	key keeps an arena title and qualifies other modes as '<title>:<mode>'
+	open and join respect an explicit cap and fall back to Arena.CAP for invalid caps
+	with no arena open, the first player opens one
+snake/tests/acceptance/f0213/adapters.spec.luau
+	client Camera tracks head tile changes at eyeHeight and widens FOV when boosting; BoardView, Minimap, HudView, and client/init wire snapshots cleanly
+	client Controls uses memoized Enum, binds priority 2500, wires {lookBy, arrows, padLook} hooks, passes releases under TestPurchase/TextBox, resets on controller switch/focus loss/viewport resize, and translates touch insets
+	keeps zero running scripts in src/server and src/client, starts files strict, and loads Remotes and standalone bootstraps cleanly
+	namespaces snake/default.project.json and mounts snake in portal/games.project.json with lazy loaders
+	server entry is silent at load, errors synchronously on bogus mode before started=true, is idempotent, forwards intents, steps Heartbeat, and cleans up on leave
+	server handles yielding Wallet.arrive (early Ready buffer, disconnect cleanup), non-Studio back refusal + TeleportAsync kick fallback, and Studio back allowed
+snake/tests/acceptance/f0213/input.spec.luau
+	composes Look.ease (~120 ms turn), Look.spring (arrows), Pad.steer (horizontal), and Pad.look (right stick)
+	composes Touch.track for LEFT/RIGHT/BOOST hold/release, focus-loss reset, and look drags into Look.mouse
+	maps gamepad D-pad and RT boost and keeps Controls priority between ReturnView and OfferView
+	maps keyboard A/D, arrow look, and Space boost and rejects unknown keys
+	places LEFT, RIGHT, and BOOST touch buttons >= 44 pt in bottom corners without overlap, clamps on short viewports, and enables look halves
+snake/tests/acceptance/f0213/session.spec.luau
+	creates a solo 20x20 world on map 1 with Ready snake, -inf timestamps, and initial dirty snapshot
+	ignores non-positive or non-finite dt and clamps lag spikes to MAX_DT
+	rate-limits intents by INTENT_MIN_GAP, returns World refusal without updating lastIntentAt, marks dirty on boost change, and never drops boost release
+	throttles steady snapshots, omits walls on steady ticks, emits mapChanged on map 2, handles non-finite now, and clones snapshot tables
+	validates intents strictly and rejects Back, unknown kinds, and bad types
+snake/tests/acceptance/f0213/view.spec.luau
+	assigns deterministic colours and hides only the viewer's own head cube in 3D view
+	formats HUD fields, MAP CLEAR and Ready banners, boost indicator, golden timer, and missing selfId safely
+	interpolates small head steps, clamps alpha, and snaps on respawn or map jumps
+	maps tile coords with +x east and +z south and yaw matching Maps.turn and Look
+	projects walls, apples, golden apple, crumbs, and snakes onto normalized minimap coordinates
+	sets camera eye height to 0.6 tile and walls/bodies to 1.0 tile
+	widens FOV only when boosting and alive
+snake/tests/contract/clientAdapters.spec.luau
+	accepts Rect userdata in insetArea and aligns SnakeTouch with CoreUISafeInsets
+	blocks inactive gamepad drift, ignores button End takeover, and gates stick Change while blocked
+	clears active gamepad look and latched steering when blocked by TestPurchase or focused TextBox
+	disables GuiService.TouchControlsEnabled and gates SnakeTouch on UserInputService.TouchEnabled
+	renders Minimap SelfHeading pip oriented along self snake heading and hides it for remote/over snakes
+	resets Camera easedYaw on map change, ready respawn, and >2 tile jump and binds after Camera priority
+snake/tests/contract/serverSessions.spec.luau
+	kicks immediately without scheduling a delayed fallback when TeleportAsync throws
+	schedules a delayed fallback Kick after TeleportAsync succeeds and skips it after leave
+snake/tests/unit/SnakeSession/snakeSession.spec.luau
+	emits forced snapshot even when now is non-finite without poisoning lastSnapshotAt
+	exposes expected rate and clamp constants
+	increments seq monotonically and isolates cloned walls, golden, and crumbs
+	marks dirty on golden spawn/expire and boost transitions via intent
+	returns false without advancing lastIntentAt when World refuses an intent during clear phase
+snake/tests/unit/SnakeView/snakeView.spec.luau
+	clamps golden fraction in minimap and goldenSeconds ceil boundary in hud
+	clamps id in color() for zero, negative, and fractional ids
+	freezes all constant tables and exposes 8 distinct palette colors
+	handles dying and over states cleanly in hud
+	interpolates at Manhattan distance 2 and snaps at distance 3
+	orders touch buttons LEFT, RIGHT, BOOST and enforces minimum target size on tiny viewports
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau

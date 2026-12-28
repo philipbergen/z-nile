@@ -19,6 +19,7 @@ c0184 scaffolds this home and c0185 gates code shared across homes. Shared code 
 | `CockpitInput` | keyboard, gamepad (`steer.held`), and 5 bottom-region touch buttons with open look halves and `TestPurchase` priority gating | f0222 |
 | `CockpitSnapshot` | JSON-safe solo and pair snapshots (optional `ship.revives` and 9-field `outcome`), respawn flicker, wrap-aware interpolation, and `isSafe` validation | f0222 |
 | `CockpitSession` | fixed 60 Hz server session coordinator for solo runs and one shared pair match, per-seat throttling, coalescing, ready gating, ghost-free pair timeout, and revive resume | f0222 |
+| `Outcome` | pure leaf state machine for one player's post-run revive offer, countdown hold, 30 s receipt wait, decline, leave-immediate submission, refusal, priorities (`2400`/`2600`), overlay text, keys, and rank/miss view | f0223 |
 
 Asteroids is mounted in the shared game place (`f0550`) via `portal/games.project.json`, `portal/src/games/server/Main.server.luau`, and `portal/src/games/client/Main.client.luau` (`ReplicatedStorage.Asteroids` with `Remotes/{Ready,Input,Snapshot}`, `ServerStorage.Games.asteroids`, `ReplicatedStorage.Games.asteroids`).
 

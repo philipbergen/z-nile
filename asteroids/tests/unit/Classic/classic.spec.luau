@@ -77,4 +77,32 @@ return t.spec("Classic unit", function(it)
 		t.expect(#g.saucerShots).toBe(0)
 		t.expect(#events).toBe(0)
 	end)
+
+	it("initializes revives to 0 and ignores revive while playing", function()
+		local g = Classic.new(12)
+		t.expect(g.revives).toBe(0)
+		t.expect(Classic.revive(g)).toBe(false)
+		t.expect(g.revives).toBe(0)
+	end)
+
+	it("revives a gameover run preserving score, wave, and nextExtra", function()
+		local g = Classic.new(12)
+		g.phase = "gameover"
+		g.lives = 0
+		g.score = 4200
+		g.wave = 3
+		g.nextExtra = 10000
+		g.shots = { { x = 1, y = 2, vx = 3, vy = 4, life = 10 } }
+		t.expect(Classic.revive(g)).toBe(true)
+		t.expect(g.phase).toBe("playing")
+		t.expect(g.lives).toBe(g.config.lives)
+		t.expect(g.revives).toBe(1)
+		t.expect(g.score).toBe(4200)
+		t.expect(g.wave).toBe(3)
+		t.expect(g.nextExtra).toBe(10000)
+		t.expect(#g.shots).toBe(0)
+		t.expect(g.shipState).toBe("dead")
+		t.expect(g.timer).toBe(0)
+		t.expect(g.protect).toBe(0)
+	end)
 end)

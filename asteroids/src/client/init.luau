@@ -1,10 +1,13 @@
 --!strict
--- Asteroids client entry (f0222): thin shared-place adapter booting TestPurchase, Input, and View,
--- waiting for ReplicatedStorage.Asteroids.Remotes inside task.spawn, and sending Input on change/edge.
--- Zero load-time side effects; everything runs in start().
+-- Asteroids client entry (f0222, f0223): thin shared-place adapter booting TestPurchase, Input, View,
+-- ReturnView, and OfferView in priority order, waiting for ReplicatedStorage.Asteroids.Remotes inside
+-- task.spawn, and sending Input on change/edge. Zero load-time side effects; everything runs in start().
 local CockpitSnapshot = require("@game/ReplicatedStorage/Asteroids/Logic/CockpitSnapshot")
 local Input = require("@self/Input")
+local OfferView = require("@self/OfferView")
+local Outcome = require("@game/ReplicatedStorage/Asteroids/Logic/Outcome")
 local Remotes = require("@game/ReplicatedStorage/Asteroids/Remotes")
+local ReturnView = require("@self/ReturnView")
 local TestPurchase = require("@game/ReplicatedStorage/Arcade/TestPurchase")
 local View = require("@self/View")
 
@@ -23,6 +26,8 @@ function Client.start()
 	TestPurchase.start()
 	Input.start()
 	View.start()
+	ReturnView.start()
+	OfferView.start()
 
 	local inputRemote: RemoteEvent? = nil
 	local latestSnap: CockpitSnapshot.Snapshot? = nil
@@ -53,6 +58,11 @@ function Client.start()
 		end
 		if latestSnap ~= nil then
 			View.render(latestSnap, look, dt)
+			if latestSnap.outcome ~= nil then
+				local overlay = Outcome.overlay(latestSnap.outcome :: any, ReturnView.trip())
+				ReturnView.show(overlay)
+				OfferView.show(overlay)
+			end
 		end
 	end)
 end
