@@ -5,6 +5,8 @@ package dream
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -12,15 +14,48 @@ import (
 // DefaultSince is the window `zn dream` reads when --since is not given.
 const DefaultSince = "7d"
 
-// ParseSince reads --since: exactly "1d" or "7d".
+var sinceUnitDays = map[byte]int64{
+	'd': 1,
+	'w': 7,
+	'm': 30,
+	'q': 90,
+	'y': 365,
+}
+
+const maxSinceDays = int64(math.MaxInt64 / (24 * time.Hour))
+
+func invalidSinceErr(s string) error {
+	return fmt.Errorf("--since takes <N><d|w|m|q|y> with positive integer N (max %dd, got %q)", maxSinceDays, s)
+}
+
+// ParseSince reads --since: a positive integer followed by d, w, m, q, or y, returning the duration in days.
 func ParseSince(s string) (int, error) {
-	switch s {
-	case "1d":
-		return 1, nil
-	case "7d":
-		return 7, nil
+	if len(s) < 2 {
+		return 0, invalidSinceErr(s)
 	}
-	return 0, fmt.Errorf("--since takes 1d or 7d (got %q)", s)
+	unit := s[len(s)-1]
+	mult, ok := sinceUnitDays[unit]
+	if !ok {
+		return 0, invalidSinceErr(s)
+	}
+	num := s[:len(s)-1]
+	for i := 0; i < len(num); i++ {
+		if num[i] < '0' || num[i] > '9' {
+			return 0, invalidSinceErr(s)
+		}
+	}
+	n, err := strconv.ParseInt(num, 10, 64)
+	if err != nil || n < 1 {
+		return 0, invalidSinceErr(s)
+	}
+	limit := maxSinceDays
+	if int64(math.MaxInt) < limit {
+		limit = int64(math.MaxInt)
+	}
+	if n > limit/mult {
+		return 0, invalidSinceErr(s)
+	}
+	return int(n * mult), nil
 }
 
 // Window is the N days ending at the run's time: From = To - N*24h; nothing before From is read.

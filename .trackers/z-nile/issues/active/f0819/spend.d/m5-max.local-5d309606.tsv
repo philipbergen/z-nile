@@ -1,0 +1,10 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 21:06	f0819: support d/w/m/q/y ranges in ParseSince and dream usage (handoff: blocked on check.sh)	110	11	build							tokens,wall,cpu,ai
+2026-12-28 06:01	static	0	0	test			55.422	274.761		55.422	tokens,ai
+2026-12-28 06:01	1 spec	0	0	test			10.207	6.177		10.207	tokens,ai
+2026-12-28 06:01	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=36444136 in=34328230 out=2115906	0	0	build	36444136	gemini-helium-medium					wall,cpu,ai
+2026-12-28 17:43	affected	0	0	test			107.503	34.099		107.503	tokens,ai
+2026-12-28 17:43	f0819: align ParseSince, tests, and zz-rules dream row	27	17	build							tokens,wall,cpu,ai
+2026-12-28 17:45	static	0	0	test			108.198	10.563		108.198	tokens,ai
+2026-12-28 17:45	1 spec	0	0	test			4.085	3.117		4.085	tokens,ai
+2026-12-28 17:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

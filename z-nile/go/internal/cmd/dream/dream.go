@@ -99,7 +99,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string, knownCommands []
 		case args[i] == "schedule":
 			return ScheduleMain(ctx, args[i+1:], e.RepoRoot, e.Environ, e.Stdout, e.Stderr)
 		default:
-			fmt.Fprintln(e.Stderr, "usage: zn dream [--since 1d|7d] [--cli <name>] | zn dream schedule on [--cli <name>]|off|status")
+			fmt.Fprintln(e.Stderr, "usage: zn dream [--since <N><d|w|m|q|y>] [--cli <name>] | zn dream schedule on [--cli <name>]|off|status")
 			return 2
 		}
 	}
