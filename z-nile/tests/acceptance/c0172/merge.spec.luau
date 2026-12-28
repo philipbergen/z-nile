@@ -49,7 +49,7 @@ return t.spec("c0172 local merge", function(it)
 		t.expect(
 			has(
 				text,
-				"`z-nile/check.sh`, `./zn affected`, `./zn roots`, `setup.sh` | the gate, the affected-spec selector, the registry's shell reader and the bootstrap"
+				"`z-nile/check.sh`, `zn affected`, `zn roots`, `setup.sh` | the gate, the affected-spec selector, the registry's shell reader and the bootstrap"
 			)
 		).toBe(true)
 	end)
@@ -85,7 +85,7 @@ return t.spec("c0172 local merge", function(it)
 		t.expect(
 			has(
 				text,
-				"the local full gate, `z-nile/check.sh --full`, in a clone of the exact head under the checkout's `.cache/.tmp/` that `./zn tmp verify` calls isolated"
+				"the local full gate, `z-nile/check.sh --full`, in a clone of the exact head under the checkout's `.cache/.tmp/` that `zn tmp verify` calls isolated"
 			)
 		).toBe(true)
 		t.expect(has(text, "CI green")).toBe(false)
@@ -96,7 +96,7 @@ return t.spec("c0172 local merge", function(it)
 		t.expect(
 			has(
 				text,
-				"The final check for a pull request that changes a game is `z-nile/check.sh --full` in a clone of the exact head under the checkout's `.cache/.tmp/` that `./zn tmp verify` calls isolated."
+				"The final check for a pull request that changes a game is `z-nile/check.sh --full` in a clone of the exact head under the checkout's `.cache/.tmp/` that `zn tmp verify` calls isolated."
 			)
 		).toBe(true)
 		t.expect(has(text, "CI, which checks out the branch alone, is the final check")).toBe(false)

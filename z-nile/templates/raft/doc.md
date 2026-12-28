@@ -21,7 +21,7 @@ created: {{DATE}}
 
 ## Order & dependencies
 <!-- Execution order of member issues and why. The order here is the stack's order.
-     Member ids only, each once: ./zn start reads every f/d/cNNNN here as a layer. Raft ids (R<NNNN>) may appear. -->
+     Member ids only, each once: zn start reads every f/d/cNNNN here as a layer. Raft ids (R<NNNN>) may appear. -->
 
 ## Cross-raft waits
 <!-- Orders against other rafts or their issues (R<NNNN> or <issue-id>), written in both rafts' documents.
@@ -33,7 +33,7 @@ created: {{DATE}}
 
 ## Exit criteria
 <!-- Exact, machine-checkable goal state. Implemented by this raft's check.sh (RCn labels).
-     "Done" == `./zn done {{ID}}` succeeds. -->
+     "Done" == `zn done {{ID}}` succeeds. -->
 
 ## Risks & rollback
 

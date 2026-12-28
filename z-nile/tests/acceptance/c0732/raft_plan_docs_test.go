@@ -78,7 +78,7 @@ func TestC0732AC1_ZzRulesRaftPlanAndChain(t *testing.T) {
 
 	var raftPlanRows []string
 	for _, line := range strings.Split(doc, "\n") {
-		if strings.HasPrefix(line, "| raft-plan | `./zn raft-plan [--apply]` |") {
+		if strings.HasPrefix(line, "| raft-plan | `zn raft-plan [--apply]` |") {
 			raftPlanRows = append(raftPlanRows, line)
 		}
 	}
@@ -116,7 +116,7 @@ func TestC0732AC1_ZzRulesRaftPlanAndChain(t *testing.T) {
 		"raft-plan",
 		"coupled",
 		"`z-ready`",
-		"./zn ready <id>",
+		"zn ready <id>",
 		"makes the ticket's single raft",
 	)
 	ac1ForbidAll(t, "zz-rules Dispatch 'The chain.'", chainBullets[0],

@@ -63,7 +63,7 @@ func TestF0627ZzExecuteReadsFirstAndSaysWhoWrites(t *testing.T) {
 		WriteAtStop, "**Who writes it.**", "a person who stops a raft from a terminal writes none", "z-work step 5",
 		"(z-work, Handoff)", "a `questions.md` stop included", "**Never written.**", "a killed worker cannot write one",
 		"does not summarise transcripts", "the quota leaves none", "neither does a raise-stop", "`handoff.Parse`",
-		"never refuses for it", "`./zn done` removes it in the binding commit", "`escalation.md` (c0250)", "(c0277)",
+		"never refuses for it", "`zn done` removes it in the binding commit", "`escalation.md` (c0250)", "(c0277)",
 		"`handoff.Render`", "`handoff.NoteProblems`", "`handoff.WriterProblems`", "Until c0250 lands")
 	if i, j := strings.Index(ex, "\n## Stop conditions"), strings.Index(ex, "\n## Handoff note (f0627)"); i < 0 || j < i {
 		t.Error("zz-execute's Handoff note does not follow its Stop conditions")
@@ -73,7 +73,7 @@ func TestF0627ZzExecuteReadsFirstAndSaysWhoWrites(t *testing.T) {
 func TestF0627ZWorkReadsFirstAndWritesAtAQuotaSwitch(t *testing.T) {
 	work := f0627Read(t, "z-nile/skills/z-work/SKILL.md")
 	f0627Has(t, "z-work Handoff", f0627Section(work, "## Handoff (f0627)", "## "), ReadFirst+" "+WriteAtStop,
-		"**A quota switch.**", "(kind `quota`)", "`./zn work next <R>`", "A CLI cut off before it could write leaves none",
+		"**A quota switch.**", "(kind `quota`)", "`zn work next <R>`", "A CLI cut off before it could write leaves none",
 		"**A stop.**", "(kind `stop`)", "A raise-stop writes none")
 	if i, j := strings.Index(work, "\n## Handoff (f0627)"), strings.Index(work, "\n## Guess mode"); i < 0 || j < i {
 		t.Error("z-work's Handoff section is not before Guess mode")

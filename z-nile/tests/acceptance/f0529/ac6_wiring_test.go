@@ -76,11 +76,11 @@ func TestF0529AC6_Docs(t *testing.T) {
 	top := repoTop(t)
 	rules := read(t, filepath.Join(top, "z-nile", "skills", "zz-rules", "SKILL.md"))
 	for _, want := range []string{
-		"| eval | `./zn eval <target> [--trials N] [--model <alias>]... [--holdout]",
+		"| eval | `zn eval <target> [--trials N] [--model <alias>]... [--holdout]",
 		"--relock --reason",
 		"--set-baseline <report.json>",
 		".cache/evals/<target>/<date>.md",
-		"`./zn eval` runs in the main checkout",
+		"`zn eval` runs in the main checkout",
 		"a worktree nothing else edits",
 	} {
 		contains(t, "zz-rules SKILL.md", rules, want)

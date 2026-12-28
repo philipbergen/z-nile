@@ -144,12 +144,12 @@ return t.spec("c0266 the docs let z-nile's root hold every type", function(it)
 		at(
 			zt,
 			-- c0436 override: z-idea and z-code are the renamed z-ticket and z-run
-			"That's a hole in the map, a chore (z-idea). `./zn watch-net` fills it and captures it, though it still types the capture a defect (d0353).",
+			"That's a hole in the map, a chore (z-idea). `zn watch-net` fills it and captures it, though it still types the capture a defect (d0353).",
 			"zz-test"
 		)
 		at(
 			zt,
-			"is slow-gate upkeep, a chore while the gate's results are right (c0266): **optimise** it now if it is in your Touched modules, otherwise file one (`./zn new issue c gate-slow-<what> --project z-nile`).",
+			"is slow-gate upkeep, a chore while the gate's results are right (c0266): **optimise** it now if it is in your Touched modules, otherwise file one (`zn new issue c gate-slow-<what> --project z-nile`).",
 			"zz-test"
 		)
 		at(

@@ -88,7 +88,7 @@ func TestOverpinDocs(t *testing.T) {
 		"throwaway implementation",
 		"reachable",
 		"satisfiable",
-		"./zn run --time",
+		"zn run --time",
 	)
 
 	zzReviewBytes, err := os.ReadFile(filepath.Join(skills, "zz-review", "SKILL.md"))

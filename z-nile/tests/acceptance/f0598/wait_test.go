@@ -1081,7 +1081,7 @@ func TestF0598AC6_DocsUpdated(t *testing.T) {
 		para = para[:end]
 	}
 	for _, want := range []string{
-		"./zn run --time 7200 -- ./zn approve --wait --until",
+		"zn run --time 7200 -- zn approve --wait --until",
 		"129600",
 		"7200 seconds",
 		"60-second",
@@ -1112,7 +1112,7 @@ func TestF0598AC6_DocsUpdated(t *testing.T) {
 	if sec == "" {
 		t.Fatalf("zz-rules/SKILL.md missing ## Approval monitor on wait")
 	}
-	wantCmd := `./zn run --time 7200 -- ./zn approve --wait --until "$(( $(date +%s) + 129600 ))" <id1> [<id2> ...]`
+	wantCmd := `zn run --time 7200 -- zn approve --wait --until "$(( $(date +%s) + 129600 ))" <id1> [<id2> ...]`
 	if !strings.Contains(sec, "```bash\n"+wantCmd+"\n```") {
 		t.Errorf("zz-rules ## Approval monitor on wait missing canonical fenced command:\n%s", wantCmd)
 	}
@@ -1120,10 +1120,10 @@ func TestF0598AC6_DocsUpdated(t *testing.T) {
 		"1 second",
 		"60-second",
 		"git fetch -q origin",
-		"./zn sync",
+		"zn sync",
 		"ZN_DISPATCH=1",
 		"prep-",
-		"./zn worktree",
+		"zn worktree",
 		"main checkout",
 		"run_in_background: true",
 		"timeout: 7200000",

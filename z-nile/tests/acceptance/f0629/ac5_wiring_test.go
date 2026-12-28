@@ -40,15 +40,15 @@ func TestF0629AC5_Docs(t *testing.T) {
 	if row == "" {
 		t.Fatal("zz-rules has no eval row")
 	}
-	for _, want := range []string{"`./zn eval optimize <target> --max-cost <tokens> [--max-iters N]`", "`optimize_cost_margin`",
+	for _, want := range []string{"`zn eval optimize <target> --max-cost <tokens> [--max-iters N]`", "`optimize_cost_margin`",
 		"`.cache/evals/<target>/optimize-<date>.md`", "`eval-optimize/<target>-<stamp>`", "never pushes",
 		// f0529's and f0628's pins stay
-		"`./zn eval <target> [--trials N] [--model <alias>]... [--holdout]", "--relock --reason", "--set-baseline <report.json>",
-		".cache/evals/<target>/<date>.md", "`./zn eval calibrate <target>", "--ablate", "--ab <ref-a> <ref-b>", "z-nile/evals/<target>.calibration.md"} {
+		"`zn eval <target> [--trials N] [--model <alias>]... [--holdout]", "--relock --reason", "--set-baseline <report.json>",
+		".cache/evals/<target>/<date>.md", "`zn eval calibrate <target>", "--ablate", "--ab <ref-a> <ref-b>", "z-nile/evals/<target>.calibration.md"} {
 		contains(t, "zz-rules eval row", row, want)
 	}
-	for _, want := range []string{"`./zn eval optimize` refuses there", "`./zn eval` runs in the main checkout", "a worktree nothing else edits",
-		"`./zn eval calibrate` refuses there"} {
+	for _, want := range []string{"`zn eval optimize` refuses there", "`zn eval` runs in the main checkout", "a worktree nothing else edits",
+		"`zn eval calibrate` refuses there"} {
 		contains(t, "zz-rules", rules, want)
 	}
 	arch := read(t, filepath.Join(top, "z-nile", "skills", "zz-arch", "SKILL.md"))

@@ -18,7 +18,7 @@ func TestF0533DocsNameDream(t *testing.T) {
 	allowed := rules[start:end]
 	bullet := ""
 	for _, line := range strings.Split(allowed, "\n") {
-		if strings.HasPrefix(line, "   - `./zn dream`") {
+		if strings.HasPrefix(line, "   - `zn dream`") {
 			bullet = line
 			break
 		}
@@ -26,7 +26,7 @@ func TestF0533DocsNameDream(t *testing.T) {
 	if bullet == "" {
 		t.Errorf("the main checkout's list does not allow ./zn dream:\n%s", allowed)
 	} else {
-		for _, want := range []string{"`./zn dream`", "`./zn dream schedule on|off|status`", "`.cache/dream/`"} {
+		for _, want := range []string{"`zn dream`", "`zn dream schedule on|off|status`", "`.cache/dream/`"} {
 			if !strings.Contains(bullet, want) {
 				t.Errorf("the main checkout's ./zn dream bullet lacks %q:\n%s", want, bullet)
 			}
@@ -38,7 +38,7 @@ func TestF0533DocsNameDream(t *testing.T) {
 			row = line
 		}
 	}
-	for _, want := range []string{"`./zn dream [--since 1d\\|7d] [--cli <name>]`", "`.cache/dream/<YYYY-MM-DD>.md`",
+	for _, want := range []string{"`zn dream [--since 1d\\|7d] [--cli <name>]`", "`.cache/dream/<YYYY-MM-DD>.md`",
 		"`doc audit skipped: <why>`", "launchd on macOS, cron on Linux"} {
 		if !strings.Contains(row, want) {
 			t.Errorf("zz-rules' dream row lacks %q:\n%s", want, row)

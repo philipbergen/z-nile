@@ -193,13 +193,13 @@ func TestF0627NoteProblems(t *testing.T) {
 }
 
 func TestF0627TheTwoSentences(t *testing.T) {
-	for _, n := range []string{"`handoff.md`", "Tried and failed", "what differs this time", "`./zn stop`"} {
+	for _, n := range []string{"`handoff.md`", "Tried and failed", "what differs this time", "`zn stop`"} {
 		if !strings.Contains(ReadFirst, n) {
 			t.Errorf("ReadFirst lacks %q", n)
 		}
 	}
-	for _, n := range []string{"`./zn stop`", "quota", "dispatched step", "`## YYYY-MM-DD, <the layer's issue>, <stop|quota|step>`",
-		fmt.Sprint(MaxLines), "never editing an earlier entry", "`./zn commit`"} {
+	for _, n := range []string{"`zn stop`", "quota", "dispatched step", "`## YYYY-MM-DD, <the layer's issue>, <stop|quota|step>`",
+		fmt.Sprint(MaxLines), "never editing an earlier entry", "`zn commit`"} {
 		if !strings.Contains(WriteAtStop, n) {
 			t.Errorf("WriteAtStop lacks %q", n)
 		}

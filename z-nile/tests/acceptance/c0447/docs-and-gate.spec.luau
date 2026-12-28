@@ -32,7 +32,7 @@ return t.spec("c0447 gate wiring, migration plan and skills", function(it)
 			local gate = read("z-nile/check.sh")
 			-- c0524 override: the gate runs the Go reach check; neither retired script is a Lune target the hook lets
 			-- through any more (both are gone), and the hook's list holds the gate's runners
-			t.expect(has(gate, "./zn reach-check")).toBe(true)
+			t.expect(has(gate, "zn reach-check")).toBe(true)
 			local bound = read("z-nile/go/internal/boundcmd/boundcmd.go")
 			t.expect(has(bound, "var ToolingTargets = setOf(")).toBe(true)
 			t.expect(has(bound, '"z-nile/reach-check"')).toBe(false)
@@ -84,7 +84,7 @@ return t.spec("c0447 gate wiring, migration plan and skills", function(it)
 			t.expect(has(arch, "reach-check")).toBe(true)
 
 			local testSkill = read("z-nile/skills/zz-test/SKILL.md")
-			t.expect(has(testSkill, "./zn reach-check")).toBe(true)
+			t.expect(has(testSkill, "zn reach-check")).toBe(true)
 			t.expect(has(testSkill, "z-nile/go-parity")).toBe(true)
 			t.expect(has(testSkill, "ZN_GO_BIN")).toBe(true)
 

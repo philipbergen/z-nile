@@ -147,7 +147,7 @@ return t.spec("c0493 affected selects spec-isolation on non-sequestered spec cha
 			t.expect(
 				string.find(
 					skill,
-					`runs its \`tests/meta\`, \`{ISO_REPO_REL}\` (also run by \`./zn promote-check\`), and the promoted specs`,
+					`runs its \`tests/meta\`, \`{ISO_REPO_REL}\` (also run by \`zn promote-check\`), and the promoted specs`,
 					1,
 					true
 				) ~= nil

@@ -26,10 +26,10 @@ local function extractCommand(): (string, string, boolean)
 		return concrete, body :: string, true
 	end
 	t.assert(
-		string.find(trimmed, "./zn run --time 7200 -- ./zn approve --wait --until", 1, true) ~= nil,
-		"canonical command must be either bash -c poll loop or ./zn approve --wait"
+		string.find(trimmed, "zn run --time 7200 -- zn approve --wait --until", 1, true) ~= nil,
+		"canonical command must be either bash -c poll loop or zn approve --wait"
 	)
-	local inner = string.match(concrete, "^%./zn run %-%-time %d+ %-%- (.+)$")
+	local inner = string.match(concrete, "^zn run %-%-time %d+ %-%- (.+)$")
 	t.assert(
 		inner ~= nil and #(inner :: string) > 0,
 		"cannot extract inner command from canonical wait command"

@@ -40,7 +40,7 @@ return t.spec("c0450 override check", function(it)
 			for _, token in
 				{
 					-- c0524 override: the selector is the Go zn (z-nile/affected.luau is deleted)
-					"./zn affected",
+					"zn affected",
 					"grep -rlF",
 					"tests/acceptance",
 					"ALL",
@@ -77,7 +77,7 @@ return t.spec("c0450 override check", function(it)
 			{
 				"Overrides:",
 				-- c0524 override: the selector is the Go zn (z-nile/affected.luau is deleted)
-				"./zn affected",
+				"zn affected",
 				"grep -rlF",
 				"carries no list",
 				"tests/acceptance",

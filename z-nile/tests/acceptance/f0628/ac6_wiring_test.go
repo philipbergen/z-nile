@@ -37,12 +37,12 @@ func TestF0628AC6_Docs(t *testing.T) {
 	if row == "" {
 		t.Fatal("zz-rules has no eval row")
 	}
-	for _, want := range []string{"`./zn eval calibrate <target>", "--ablate", "--ab <ref-a> <ref-b>", "z-nile/evals/<target>.calibration.md",
+	for _, want := range []string{"`zn eval calibrate <target>", "--ablate", "--ab <ref-a> <ref-b>", "z-nile/evals/<target>.calibration.md",
 		// f0529's pins stay
-		"`./zn eval <target> [--trials N] [--model <alias>]... [--holdout]", "--relock --reason", "--set-baseline <report.json>", ".cache/evals/<target>/<date>.md"} {
+		"`zn eval <target> [--trials N] [--model <alias>]... [--holdout]", "--relock --reason", "--set-baseline <report.json>", ".cache/evals/<target>/<date>.md"} {
 		contains(t, "zz-rules eval row", row, want)
 	}
-	for _, want := range []string{"`./zn eval` runs in the main checkout", "a worktree nothing else edits", "`./zn eval calibrate` refuses there",
+	for _, want := range []string{"`zn eval` runs in the main checkout", "a worktree nothing else edits", "`zn eval calibrate` refuses there",
 		"no agent writes or edits `z-nile/evals/<target>.calibration.md`"} {
 		contains(t, "zz-rules", rules, want)
 	}

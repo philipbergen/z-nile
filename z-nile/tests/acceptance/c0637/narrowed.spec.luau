@@ -267,10 +267,10 @@ return t.spec("c0637 narrowed remaining status and spend specs pinned", function
 		function()
 			narrowed(S_SLIM, {
 				[==[has(claimLine, "`refs/zn/state/status`")]==],
-				[==[t.expect(has(s1, "Give a claim back with `./zn status <id> new`.")).toBe(true)]==],
+				[==[t.expect(has(s1, "Give a claim back with `zn status <id> new`.")).toBe(true)]==],
 				[==[(carried: it edits the local document)]==],
 			}, {
-				[==["- **Claim it**: `./zn status <id> preparing` publishes the claim on `origin/main` at once; run it before drafting."]==],
+				[==["- **Claim it**: `zn status <id> preparing` publishes the claim on `origin/main` at once; run it before drafting."]==],
 			})
 		end
 	)
