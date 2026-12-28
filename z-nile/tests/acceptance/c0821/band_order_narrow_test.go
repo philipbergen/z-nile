@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +72,17 @@ func copyAppDir(t *testing.T, srcApp, dstApp string) {
 			t.Fatalf("write app file %s: %v", e.Name(), err)
 		}
 	}
+}
+
+var gvPlacementsDeclRe = regexp.MustCompile(`const GV_PLACEMENTS = Object\.freeze\(\[[^\]]*\]\);`)
+
+func replaceGVPlacements(t *testing.T, liveJS, replacement string) string {
+	t.Helper()
+	locs := gvPlacementsDeclRe.FindAllStringIndex(liveJS, 2)
+	if len(locs) != 1 {
+		t.Fatalf("expected exactly 1 GV_PLACEMENTS declaration in live.js, found %d", len(locs))
+	}
+	return liveJS[:locs[0][0]] + replacement + liveJS[locs[0][1]:]
 }
 
 const gpBlockStart = "      } else if (isGrandPlan) {"
@@ -149,9 +161,7 @@ func TestAC1_AcceptsFiveAndSixBandModes(t *testing.T) {
 	// 2. f0745-style 6-band layout (running, blocked, ready, recent, done) with different
 	// R.god.PLACEMENTS must pass (Q2 Option B: do not lock f0745 internals).
 	f0745App := buildStubApp(t, repoRoot, func(live string) string {
-		live = strings.Replace(live,
-			`const GV_PLACEMENTS = Object.freeze(["blocked", "blocking", "running", "recent"]);`,
-			`const GV_PLACEMENTS = Object.freeze(["custom-six-band-internal"]);`, 1)
+		live = replaceGVPlacements(t, live, `const GV_PLACEMENTS = Object.freeze(["custom-six-band-internal"]);`)
 		return replaceGrandPlanBlock(t, live, stubSixBandBody(`
         parts.push(renderGrandPlanSection("running", "Running Now", pick(["blocked-both", "blocking-only", "run-only"]), model.selectedId, model.sixRungs));
         parts.push(renderGrandPlanSection("blocked", "Blocked", pick(["recent-target"]), model.selectedId, model.sixRungs));
@@ -275,11 +285,14 @@ func TestAC2_RejectsInvalidBandOrderAndInvariants(t *testing.T) {
 		{
 			name: "5-band wrong R.god.PLACEMENTS",
 			patch: func(live string) string {
-				const old = `const GV_PLACEMENTS = Object.freeze(["blocked", "blocking", "running", "recent"]);`
-				if !strings.Contains(live, old) {
-					t.Fatalf("live.js missing expected GV_PLACEMENTS declaration")
-				}
-				return strings.Replace(live, old, `const GV_PLACEMENTS = Object.freeze(["blocking", "blocked", "running", "recent"]);`, 1)
+				live = replaceGVPlacements(t, live, `const GV_PLACEMENTS = Object.freeze(["blocking", "blocked", "running", "recent"]);`)
+				return replaceGrandPlanBlock(t, live, stubSixBandBody(`
+        parts.push(renderGrandPlanSection("blocked", "Blocked", pick(["blocked-both", "recent-target"]), model.selectedId, model.sixRungs));
+        parts.push(renderGrandPlanSection("blocking", "Blocking Critical Path", pick(["blocking-only"]), model.selectedId, model.sixRungs));
+        parts.push(renderGrandPlanSection("running", "Running Now", pick(["run-only"]), model.selectedId, model.sixRungs));
+        parts.push(renderGrandPlanSection("recent", "Most Recent", pick(["recent-newer", "recent-older"]), model.selectedId, model.sixRungs));
+        parts.push('<div class="gp-done-divider" id="done-divider" data-gp-divider="done"><span class="gp-done-label">Done</span></div>');
+        parts.push(renderGrandPlanSection("done", "Done", pick(["done-newer", "done-older"]), model.selectedId, model.sixRungs));`))
 			},
 		},
 	}
