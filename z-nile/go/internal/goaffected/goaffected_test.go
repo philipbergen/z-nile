@@ -139,6 +139,18 @@ func TestTablesNameModuleFolders(t *testing.T) {
 	if !reflect.DeepEqual(RuntimeEdges()["cmd/zn"], []string{"internal/porttest", "internal/cmd/sync"}) {
 		t.Errorf("RuntimeEdges() = %v", RuntimeEdges())
 	}
+	portPkgs := PorttestPackages()
+	if len(portPkgs) == 0 {
+		t.Fatal("PorttestPackages() must not be empty")
+	}
+	for i, p := range portPkgs {
+		if strings.HasPrefix(p, "./") || strings.HasPrefix(p, "/") || p == "" {
+			t.Errorf("PorttestPackages()[%d] = %q: want a module-relative folder", i, p)
+		}
+		if i > 0 && p <= portPkgs[i-1] {
+			t.Errorf("PorttestPackages() must be sorted and unique: %q after %q", p, portPkgs[i-1])
+		}
+	}
 }
 
 func TestParseGoListKeepsTheMainModule(t *testing.T) {
@@ -281,6 +293,164 @@ func TestSelectGuardWatchedPathsAreLeafOnly(t *testing.T) {
 	wantAC := Result{Packages: []string{"./cmd/zn", "./internal/cmd/sync", "./internal/porttest", "./internal/proofcache", "./internal/znguards/repoguards"}}
 	if !reflect.DeepEqual(acGot, wantAC) {
 		t.Errorf("Select(z-nile/lib/ac.sh) = %+v, want %+v", acGot, wantAC)
+	}
+}
+
+func TestPorttestPackagesCoverGoldens(t *testing.T) {
+	t.Parallel()
+	// affected: z-nile/go/internal/porttest/testdata/port
+	entries, err := os.ReadDir(filepath.Join("..", "porttest", "testdata", "port"))
+	if err != nil {
+		t.Fatalf("read porttest goldens: %v", err)
+	}
+	listed := map[string]bool{}
+	for _, p := range PorttestPackages() {
+		listed[p] = true
+	}
+	aliases := map[string]string{
+		"go-status":       "gostatus",
+		"guard":           "guardutil",
+		"guard-bash":      "guardbash",
+		"local-limit":     "locallimit",
+		"proof-cache":     "proofcache",
+		"reach-check":     "reachcheck",
+		"static-cache":    "staticcache",
+		"vacuous-exempt":  "vacuousexempt",
+		"watch-bootstrap": "watchcmd",
+		"watch-check":     "watchcheck",
+		"watch-kick":      "watchcmd",
+		"watch-net":       "watchcmd",
+		"watch-trace":     "watchtrace",
+	}
+	seen := 0
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasPrefix(name, "golden-") || !strings.HasSuffix(name, ".txt") {
+			continue
+		}
+		prefix, _, ok := strings.Cut(strings.TrimPrefix(name, "golden-"), "__")
+		if !ok || prefix == "" {
+			continue
+		}
+		seen++
+		pkg := prefix
+		if mapped, ok := aliases[prefix]; ok {
+			pkg = mapped
+		}
+		want := "internal/cmd/" + pkg
+		if !listed[want] {
+			t.Errorf("golden prefix %q (file %s) maps to %s, which is missing from PorttestPackages()", prefix, name, want)
+		}
+	}
+	if seen == 0 {
+		t.Fatal("found no golden-*.txt files under ../porttest/testdata/port")
+	}
+}
+
+func TestSelectNarrowsCmdZnRuntimeEdge(t *testing.T) {
+	t.Parallel()
+	g := graph(map[string][]string{
+		"cmd/zn":                {"internal/cmd/dream", "internal/cmd/land", "internal/cmd/run", "internal/cmd/sync", "internal/cmd/worktree", "internal/cmd/wrap"},
+		"internal/cmd/dream":    nil,
+		"internal/cmd/land":     {"internal/cmd/idutil"},
+		"internal/cmd/idutil":   nil,
+		"internal/cmd/run":      nil,
+		"internal/cmd/worktree": nil,
+		"internal/cmd/wrap":     nil,
+		"internal/cmd/sync":     {"internal/syncdep"},
+		"internal/syncdep":      nil,
+		"internal/goaffected":   nil,
+		"internal/porttest":     nil,
+		"internal/modtest":      nil,
+		"internal/proc":         nil,
+		"internal/other":        nil,
+		"internal/otherleaf":    nil,
+		"internal/othercaller":  nil,
+	}, nil, nil)
+	mod := []string{"./internal/modtest"}
+	cases := []struct {
+		name    string
+		changed []string
+		want    Result
+	}{
+		{
+			name:    "unexercised leaf imported by cmd/zn excludes porttest and sync",
+			changed: []string{"z/internal/cmd/dream/dream.go"},
+			want:    Result{Packages: append([]string{"./cmd/zn", "./internal/cmd/dream"}, mod...)},
+		},
+		{
+			name:    "porttest-exercised package not imported by sync selects porttest only",
+			changed: []string{"z/internal/cmd/land/land.go"},
+			want:    Result{Packages: append([]string{"./cmd/zn", "./internal/cmd/land", "./internal/porttest"}, mod...)},
+		},
+		{
+			name:    "transitive dep of porttest-exercised package not imported by sync selects porttest only",
+			changed: []string{"z/internal/cmd/idutil/ids.go"},
+			want:    Result{Packages: append([]string{"./cmd/zn", "./internal/cmd/idutil", "./internal/cmd/land", "./internal/porttest"}, mod...)},
+		},
+		{
+			name:    "direct dep of sync still selects sync via Go reverse closure",
+			changed: []string{"z/internal/syncdep/dep.go"},
+			want:    Result{Packages: append([]string{"./cmd/zn", "./internal/cmd/sync", "./internal/porttest", "./internal/syncdep"}, mod...)},
+		},
+		{
+			name:    "cmd/zn test edit stays local without triggering runtime edges",
+			changed: []string{"z/cmd/zn/main_test.go"},
+			want:    Result{Packages: append([]string{"./cmd/zn"}, mod...)},
+		},
+		{
+			name:    "direct cmd/zn production edit retains porttest and sync",
+			changed: []string{"z/cmd/zn/main.go"},
+			want:    Result{Packages: append([]string{"./cmd/zn", "./internal/cmd/sync", "./internal/porttest"}, mod...)},
+		},
+		{
+			name:    "watched script seeding cmd/zn retains porttest and sync",
+			changed: []string{"z-nile/lib/fence.sh"},
+			want:    Result{Packages: []string{"./cmd/zn", "./internal/cmd/sync", "./internal/porttest", "./internal/proc"}},
+		},
+		{
+			name:    "subprocess-exercised run selects porttest without sync",
+			changed: []string{"z/internal/cmd/run/run.go"},
+			want:    Result{Packages: append([]string{"./cmd/zn", "./internal/cmd/run", "./internal/porttest"}, mod...)},
+		},
+		{
+			name:    "subprocess-exercised worktree selects porttest without sync",
+			changed: []string{"z/internal/cmd/worktree/worktree.go"},
+			want:    Result{Packages: append([]string{"./cmd/zn", "./internal/cmd/worktree", "./internal/porttest"}, mod...)},
+		},
+		{
+			name:    "subprocess-exercised wrap selects porttest without sync",
+			changed: []string{"z/internal/cmd/wrap/wrap.go"},
+			want:    Result{Packages: append([]string{"./cmd/zn", "./internal/cmd/wrap", "./internal/porttest"}, mod...)},
+		},
+	}
+	for _, c := range cases {
+		got := Select(g, "z", c.changed)
+		sortStrings(c.want.Packages)
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: Select(%v) = %+v, want %+v", c.name, c.changed, got, c.want)
+		}
+	}
+
+	goldenGot := Select(g, "z-nile/go", []string{"z-nile/go/internal/porttest/testdata/port/golden-pdi__new.txt"})
+	wantGolden := Result{Packages: []string{"./internal/goaffected", "./internal/porttest"}}
+	if !reflect.DeepEqual(goldenGot, wantGolden) {
+		t.Errorf("new golden file under testdata/port selects goaffected and porttest: got %+v, want %+v", goldenGot, wantGolden)
+	}
+
+	// Non-"cmd/zn" RuntimeEdges entries stay transitive in reverseWith.
+	rev := reverseWith(g, map[string][]string{
+		"internal/other": {"internal/othercaller"},
+		"cmd/zn":         {"internal/porttest", "internal/cmd/sync"},
+	})
+	otherIP := g.DirToPkg["internal/other"]
+	callerIP := g.DirToPkg["internal/othercaller"]
+	if !reflect.DeepEqual(rev[otherIP], []string{callerIP}) {
+		t.Errorf("non-cmd/zn RuntimeEdges entry must stay in reverse graph: rev[%s] = %v, want [%s]", otherIP, rev[otherIP], callerIP)
+	}
+	znIP := g.DirToPkg["cmd/zn"]
+	if len(rev[znIP]) != 0 {
+		t.Errorf("cmd/zn RuntimeEdges entry must not be added to reverse graph: rev[%s] = %v", znIP, rev[znIP])
 	}
 }
 

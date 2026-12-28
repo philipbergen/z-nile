@@ -96,14 +96,61 @@ func WatchedScripts() []WatchedScript {
 		{"pickman/skills", []string{"internal/wrapper"}},
 		{"rokit.toml", []string{"internal/cmd/check", "internal/proofcache"}},
 		{"z-nile/go/cmd/zn/commands.go", []string{"internal/cmd/gostatus"}},
+		{"z-nile/go/internal/porttest/testdata/port", []string{"internal/goaffected"}},
 	}
 }
 
 // RuntimeEdges returns, for a package folder, the folders whose tests build or run it at test time with no Go import
-// (`go build ./cmd/zn`), which go list cannot see.
+// (`go build ./cmd/zn`), which go list cannot see. Select applies the "cmd/zn" entry only when "cmd/zn" itself is
+// directly seeded (a non-test change inside cmd/zn or a WatchedScripts row naming "cmd/zn"), never transitively from
+// packages cmd/zn imports; non-"cmd/zn" entries stay transitive in reverse.
 func RuntimeEdges() map[string][]string {
 	return map[string][]string{
 		"cmd/zn": {"internal/porttest", "internal/cmd/sync"},
+	}
+}
+
+// PorttestPackages returns the sorted module-relative internal/cmd package folders exercised by internal/porttest
+// through the compiled zn binary (all golden-* prefixes, direct commands guardutil, newcmd, ready, recombine, stage,
+// status, stop, unfold, and subprocess-exercised handlers run, worktree, wrap).
+func PorttestPackages() []string {
+	return []string{
+		"internal/cmd/affected",
+		"internal/cmd/approve",
+		"internal/cmd/board",
+		"internal/cmd/compact",
+		"internal/cmd/dispatch",
+		"internal/cmd/gostatus",
+		"internal/cmd/guardbash",
+		"internal/cmd/guardutil",
+		"internal/cmd/idea",
+		"internal/cmd/land",
+		"internal/cmd/locallimit",
+		"internal/cmd/migrate",
+		"internal/cmd/newcmd",
+		"internal/cmd/proofcache",
+		"internal/cmd/reachcheck",
+		"internal/cmd/ready",
+		"internal/cmd/recombine",
+		"internal/cmd/remap",
+		"internal/cmd/renumber",
+		"internal/cmd/roots",
+		"internal/cmd/run",
+		"internal/cmd/settings",
+		"internal/cmd/specs",
+		"internal/cmd/stage",
+		"internal/cmd/staticcache",
+		"internal/cmd/status",
+		"internal/cmd/stop",
+		"internal/cmd/sync",
+		"internal/cmd/unfold",
+		"internal/cmd/vacuousexempt",
+		"internal/cmd/watchcheck",
+		"internal/cmd/watchcmd",
+		"internal/cmd/watchtrace",
+		"internal/cmd/work",
+		"internal/cmd/worktree",
+		"internal/cmd/wrap",
 	}
 }
 
@@ -264,6 +311,13 @@ func Select(g Graph, goPrefix string, changed []string) Result {
 			}
 		}
 	}
+	if znIP, ok := g.DirToPkg["cmd/zn"]; ok && seeds[znIP] {
+		for _, dst := range RuntimeEdges()["cmd/zn"] {
+			if d, ok := g.DirToPkg[dst]; ok {
+				direct[d] = true
+			}
+		}
+	}
 	if anyGo {
 		for _, d := range AlwaysOn() {
 			if ip, ok := g.DirToPkg[d]; ok {
@@ -322,6 +376,12 @@ func nearest(g Graph, dir string) (string, bool) {
 // reverse maps each module package to the module packages that import it (directly, from tests, or transitively) or
 // build it at test time.
 func reverse(g Graph) map[string][]string {
+	return reverseWith(g, RuntimeEdges())
+}
+
+// reverseWith builds the reverse-dependency map using edges for non-"cmd/zn" RuntimeEdges entries
+// and PorttestPackages() -> internal/porttest.
+func reverseWith(g Graph, edges map[string][]string) map[string][]string {
 	rev := map[string][]string{}
 	add := func(dep, user string) {
 		if _, ok := g.Packages[dep]; ok && dep != user && !slices.Contains(rev[dep], user) {
@@ -335,7 +395,10 @@ func reverse(g Graph) map[string][]string {
 			}
 		}
 	}
-	for src, dsts := range RuntimeEdges() {
+	for src, dsts := range edges {
+		if src == "cmd/zn" {
+			continue
+		}
 		s, ok := g.DirToPkg[src]
 		if !ok {
 			continue
@@ -343,6 +406,13 @@ func reverse(g Graph) map[string][]string {
 		for _, dst := range dsts {
 			if d, ok := g.DirToPkg[dst]; ok {
 				add(s, d)
+			}
+		}
+	}
+	if portIP, ok := g.DirToPkg["internal/porttest"]; ok {
+		for _, src := range PorttestPackages() {
+			if s, ok := g.DirToPkg[src]; ok {
+				add(s, portIP)
 			}
 		}
 	}

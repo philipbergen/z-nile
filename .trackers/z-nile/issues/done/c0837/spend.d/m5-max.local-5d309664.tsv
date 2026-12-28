@@ -1,0 +1,22 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 07:27	affected	0	0	test			551.186	44.146		551.186	tokens,ai
+2026-12-28 07:27	c0837: narrow cmd/zn runtime edge with PorttestPackages	213	3	build							tokens,wall,cpu,ai
+2026-12-28 07:30	static	0	0	test			170.153	11.306		170.153	tokens,ai
+2026-12-28 07:30	1 spec	0	0	test			3.374	2.613		3.374	tokens,ai
+2026-12-28 07:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 07:31	R0581: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 07:37	7 runs	0	0	other			3.541	7.407			tokens,ai
+2026-12-28 07:39	R0581: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-28 07:40	R0581: fix final-review-001 F1 and F2	44	14	code-review							tokens,wall,cpu,ai
+2026-12-28 07:40	R0581: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-28 07:43	static	0	0	test			92.744	14.192		92.744	tokens,ai
+2026-12-28 07:43	1 spec	0	0	test			3.082	2.391		3.082	tokens,ai
+2026-12-28 07:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-28 07:48	affected	0	0	test			211.371	17.933		211.371	tokens,ai
+2026-12-28 07:49	R0581: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-28 08:48	affected	0	0	test			385.112	1419.633		385.112	tokens,ai
+2026-12-28 09:03	static	0	0	test			820.042	15.317		820.042	tokens,ai
+2026-12-28 09:03	1 spec	0	0	test			39.614	5.931		39.614	tokens,ai
+2026-12-28 09:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=37178605 in=34980512 out=2198093	0	0	build	37178605	gemini-helium-medium					wall,cpu,ai
+2026-12-28 15:47	R0581: bind c0837	243	3	deliver	37704108	gemini-helium-medium					wall,cpu,ai
+2026-12-28 15:47	affected	0	0	test			455.942	38.021		455.942	tokens,ai
