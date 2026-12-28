@@ -9,3 +9,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-28 00:55	affected	0	0	test			351.711	17.955		351.711	tokens,ai
 2026-12-28 00:58	affected	0	0	test			189.474	28.588		189.474	tokens,ai
 2026-12-28 00:59	R0570: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-28 00:59	R0570: trace-001 skeleton	0	0	deliver							tokens,wall,cpu,ai
