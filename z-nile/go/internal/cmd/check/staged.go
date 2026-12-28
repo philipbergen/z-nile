@@ -16,6 +16,7 @@ import (
 	"znile/internal/plumbing"
 	"znile/internal/store"
 	"znile/internal/termstyle"
+	"znile/internal/tmp"
 	"znile/internal/znguards"
 )
 
@@ -217,8 +218,8 @@ func fenceScan(_ context.Context, e guardutil.Env, id string) error {
 // promoteTempDir creates the throwaway promote-check clone parent under st.Main/.cache/.tmp so it
 // never lands inside the system TMPDIR / ZN_SCRATCH_DIR (d0844).
 func promoteTempDir(st stateutil.Staged, id string) (string, error) {
-	parent := filepath.Join(st.Main, ".cache", ".tmp")
-	if err := os.MkdirAll(parent, 0o755); err != nil {
+	parent, err := tmp.Root(st.Main)
+	if err != nil {
 		return "", err
 	}
 	return os.MkdirTemp(parent, "zn-promote-check-"+id+"-")
