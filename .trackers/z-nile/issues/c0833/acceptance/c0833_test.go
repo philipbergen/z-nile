@@ -5,6 +5,7 @@ package c0833
 
 import (
 	"bytes"
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -318,7 +319,9 @@ func TestC0833AC1_ZnliveHardenedBudget(t *testing.T) {
 }
 
 // AC2: notify_test.go completion waits are >= 10s (while negative/non-blocking checks stay <= 500ms),
-// TestMain in livecmd_test.go sets os.Setenv("ZN_LIVE_CALL_BUDGET", "20"), and the livecmd tests pass.
+// TestMain in livecmd_test.go sets os.Setenv("ZN_LIVE_CALL_BUDGET", "20"),
+// TestOpenURLOutsideCallBudgetAndBounded pre-warms app before lowering ZN_LIVE_CALL_BUDGET (1.5s vs 1.8s sleep),
+// and the livecmd tests pass.
 func TestC0833AC2_LivecmdHardenedTimeouts(t *testing.T) {
 	t.Parallel()
 	root := goRoot(t)
@@ -481,6 +484,86 @@ func TestC0833AC2_LivecmdHardenedTimeouts(t *testing.T) {
 		t.Fatal("TestMain in internal/livecmd/livecmd_test.go must call os.Setenv(\"ZN_LIVE_CALL_BUDGET\", \"20\")")
 	}
 
+	openURLFn := findFunc(livecmdTestFile, "", "TestOpenURLOutsideCallBudgetAndBounded")
+	if openURLFn == nil {
+		t.Fatal("missing TestOpenURLOutsideCallBudgetAndBounded in internal/livecmd/livecmd_test.go")
+	}
+	var warmPos, setBudgetPos, openPos token.Pos
+	var slowBudget float64
+	var slowSleep float64
+	hasPart2Bound := false
+	ast.Inspect(openURLFn.Body, func(n ast.Node) bool {
+		if n == nil {
+			return false
+		}
+		switch node := n.(type) {
+		case *ast.CallExpr:
+			if id, ok := node.Fun.(*ast.Ident); ok && id.Name == "RunLive" {
+				if hasStringLit(node, "app") {
+					if hasStringLit(node, "--open") {
+						if openPos == 0 || node.Pos() < openPos {
+							openPos = node.Pos()
+						}
+					} else if warmPos == 0 || node.Pos() < warmPos {
+						warmPos = node.Pos()
+					}
+				}
+			}
+			if isSelectorCall(node, "t", "Setenv") && len(node.Args) == 2 {
+				k, okK := stringLitValue(node.Args[0])
+				v, okV := stringLitValue(node.Args[1])
+				if okK && okV && k == "ZN_LIVE_CALL_BUDGET" {
+					setBudgetPos = node.Pos()
+					f, err := strconv.ParseFloat(v, 64)
+					if err != nil {
+						t.Errorf("TestOpenURLOutsideCallBudgetAndBounded: ZN_LIVE_CALL_BUDGET=%q is not numeric", v)
+					} else {
+						slowBudget = f
+					}
+				}
+			}
+		case *ast.BasicLit:
+			if node.Kind != token.STRING {
+				return true
+			}
+			s, err := strconv.Unquote(node.Value)
+			if err != nil || !strings.Contains(s, "sleep ") {
+				return true
+			}
+			for _, line := range strings.Split(s, "\n") {
+				line = strings.TrimSpace(line)
+				if !strings.HasPrefix(line, "sleep ") {
+					continue
+				}
+				secStr := strings.TrimSpace(strings.TrimPrefix(line, "sleep "))
+				f, err := strconv.ParseFloat(secStr, 64)
+				if err != nil || f == 5 {
+					continue
+				}
+				slowSleep = f
+			}
+		case *ast.BinaryExpr:
+			if node.Op == token.GTR {
+				if d, ok := evalDuration(node.Y); ok && d == 2*time.Second {
+					hasPart2Bound = true
+				}
+			}
+		}
+		return true
+	})
+	if warmPos == 0 || setBudgetPos == 0 || openPos == 0 || warmPos >= setBudgetPos || setBudgetPos >= openPos {
+		t.Fatalf("TestOpenURLOutsideCallBudgetAndBounded must run pre-warm RunLive(\"app\", ...) < t.Setenv(\"ZN_LIVE_CALL_BUDGET\", ...) < RunLive(\"app\", \"--open\", ...) (warm=%d setenv=%d open=%d)", warmPos, setBudgetPos, openPos)
+	}
+	if slowBudget < 1.5 || slowBudget >= 5.0 {
+		t.Fatalf("TestOpenURLOutsideCallBudgetAndBounded slow-open ZN_LIVE_CALL_BUDGET=%v; want in [1.5, 5.0)", slowBudget)
+	}
+	if slowSleep <= slowBudget || slowSleep >= 5.0 {
+		t.Fatalf("TestOpenURLOutsideCallBudgetAndBounded slow-open sleep=%v; want in (%v, 5.0)", slowSleep, slowBudget)
+	}
+	if !hasPart2Bound {
+		t.Fatal("TestOpenURLOutsideCallBudgetAndBounded part 2 must preserve its 2s openURL upper bound")
+	}
+
 	runGoTest(t, root, "./internal/livecmd",
 		"^(TestRunNotifierOffRequestPathAndFiltered|TestClient.*|TestOwnerAppTokenAndGuards|TestRunAppWithAppRootAgainstRepoDaemon|TestOpenURLOutsideCallBudgetAndBounded|TestPoolNamedDirFlagRefusal|TestTermNoAutoStartAndFallback|TestTermAsksARunningDaemon)$",
 		[]string{
@@ -496,8 +579,10 @@ func TestC0833AC2_LivecmdHardenedTimeouts(t *testing.T) {
 		})
 }
 
-// AC3: Production 2s defaults stay unchanged and TestOneShotBudgetEndsAStoppedDaemonCall
-// explicitly clears ZN_LIVE_CALL_BUDGET= via r.znEnv and passes with TestBudgetIsSettableAndWaitIsExempt.
+// AC3: Production 2s defaults stay unchanged, autostart.go honors ZN_LIVE_CALL_BUDGET > 2s via
+// autostartBudget(env) with last-entry-wins lookup (TestAutostartBudget passes), and
+// TestOneShotBudgetEndsAStoppedDaemonCall explicitly clears ZN_LIVE_CALL_BUDGET= via r.znEnv
+// and passes with TestBudgetIsSettableAndWaitIsExempt.
 func TestC0833AC3_DefaultBudgetPreserved(t *testing.T) {
 	t.Parallel()
 	root := goRoot(t)
@@ -525,6 +610,197 @@ func TestC0833AC3_DefaultBudgetPreserved(t *testing.T) {
 	_, autostartFile := parseGoFile(t, filepath.Join(root, "internal", "livecmd", "autostart.go"))
 	if d, ok := findDurationConst(autostartFile, "startBudget"); !ok || d != 2*time.Second {
 		t.Fatalf("startBudget in internal/livecmd/autostart.go = %v (found=%v), want 2s", d, ok)
+	}
+	budgetHelperFn := findFunc(autostartFile, "", "autostartBudget")
+	if budgetHelperFn == nil {
+		t.Fatal("missing autostartBudget in internal/livecmd/autostart.go")
+	}
+	usesLookupEnvList := false
+	usesFirstMatchEnvLookup := false
+	ast.Inspect(budgetHelperFn.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if id, ok := call.Fun.(*ast.Ident); ok {
+			if id.Name == "lookupEnvList" {
+				usesLookupEnvList = true
+			}
+			if id.Name == "envLookup" {
+				usesFirstMatchEnvLookup = true
+			}
+		}
+		return true
+	})
+	if usesFirstMatchEnvLookup {
+		t.Fatal("autostartBudget must not use first-match envLookup; use last-entry-wins lookupEnvList")
+	}
+	if !usesLookupEnvList {
+		t.Fatal("autostartBudget must use last-entry-wins lookupEnvList")
+	}
+	autostartFn := findFunc(autostartFile, "", "autostart")
+	if autostartFn == nil {
+		t.Fatal("missing autostart in internal/livecmd/autostart.go")
+	}
+	budgetVars := map[string]bool{}
+	isAutostartBudgetCall := func(expr ast.Expr) bool {
+		for {
+			if p, ok := expr.(*ast.ParenExpr); ok {
+				expr = p.X
+				continue
+			}
+			break
+		}
+		call, ok := expr.(*ast.CallExpr)
+		if !ok {
+			return false
+		}
+		id, ok := call.Fun.(*ast.Ident)
+		return ok && id.Name == "autostartBudget"
+	}
+	ast.Inspect(autostartFn.Body, func(n ast.Node) bool {
+		assign, ok := n.(*ast.AssignStmt)
+		if !ok || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
+			return true
+		}
+		if id, ok := assign.Lhs[0].(*ast.Ident); ok && id.Name != "_" && isAutostartBudgetCall(assign.Rhs[0]) {
+			budgetVars[id.Name] = true
+		}
+		return true
+	})
+	isBudgetExpr := func(expr ast.Expr) bool {
+		for {
+			if p, ok := expr.(*ast.ParenExpr); ok {
+				expr = p.X
+				continue
+			}
+			break
+		}
+		if isAutostartBudgetCall(expr) {
+			return true
+		}
+		if id, ok := expr.(*ast.Ident); ok && budgetVars[id.Name] {
+			return true
+		}
+		return false
+	}
+	deadlineUsesBudget := false
+	errUsesBudget := false
+	ast.Inspect(autostartFn.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Add" {
+			if recvCall, ok := sel.X.(*ast.CallExpr); ok && isSelectorCall(recvCall, "time", "Now") && len(call.Args) == 1 {
+				if isBudgetExpr(call.Args[0]) {
+					deadlineUsesBudget = true
+				} else if argID, ok := call.Args[0].(*ast.Ident); ok && argID.Name == "startBudget" {
+					t.Error("autostart must pass autostartBudget(env) result, not hardcoded startBudget, to time.Now().Add")
+				}
+			}
+		}
+		if isSelectorCall(call, "fmt", "Errorf") && hasStringLit(call, "the daemon did not answer within %s (see %s)") {
+			if len(call.Args) >= 2 && isBudgetExpr(call.Args[1]) {
+				errUsesBudget = true
+			} else if len(call.Args) >= 2 {
+				if argID, ok := call.Args[1].(*ast.Ident); ok && argID.Name == "startBudget" {
+					t.Error("autostart timeout error must report autostartBudget(env) result, not hardcoded startBudget")
+				}
+			}
+		}
+		return true
+	})
+	if !deadlineUsesBudget {
+		t.Fatal("autostart in internal/livecmd/autostart.go must pass autostartBudget(env) result to time.Now().Add")
+	}
+	if !errUsesBudget {
+		t.Fatal("autostart timeout fmt.Errorf must report autostartBudget(env) result")
+	}
+
+	// Execute a sequestered runtime test of autostartBudget(env) via go test -overlay without
+	// writing inside the repository.
+	evalRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatalf("eval root %s: %v", root, err)
+	}
+	tmpOverlayDir := t.TempDir()
+	overlayTestPath := filepath.Join(tmpOverlayDir, "zz_c0833_ac3_overlay_test.go")
+	overlayTestSrc := `package livecmd
+
+import (
+	"testing"
+	"time"
+)
+
+// serial: changes the process's environment (t.Setenv)
+func TestC0833SequesteredAutostartBudget(t *testing.T) {
+	t.Setenv("ZN_LIVE_CALL_BUDGET", "")
+	if got := autostartBudget(nil); got != 2*time.Second {
+		t.Fatalf("nil env with empty process var: got %v, want 2s", got)
+	}
+	t.Setenv("ZN_LIVE_CALL_BUDGET", "20")
+	if got := autostartBudget(nil); got != 20*time.Second {
+		t.Fatalf("nil env with ZN_LIVE_CALL_BUDGET=20: got %v, want 20s", got)
+	}
+	if got := autostartBudget([]string{}); got != 2*time.Second {
+		t.Fatalf("non-nil empty env while process var is 20: got %v, want 2s", got)
+	}
+	cases := []struct {
+		name string
+		env  []string
+		want time.Duration
+	}{
+		{"empty value", []string{"ZN_LIVE_CALL_BUDGET="}, 2 * time.Second},
+		{"invalid", []string{"ZN_LIVE_CALL_BUDGET=abc"}, 2 * time.Second},
+		{"zero", []string{"ZN_LIVE_CALL_BUDGET=0"}, 2 * time.Second},
+		{"negative", []string{"ZN_LIVE_CALL_BUDGET=-5"}, 2 * time.Second},
+		{"sub-floor 0.5", []string{"ZN_LIVE_CALL_BUDGET=0.5"}, 2 * time.Second},
+		{"sub-floor 1", []string{"ZN_LIVE_CALL_BUDGET=1"}, 2 * time.Second},
+		{"equal 2", []string{"ZN_LIVE_CALL_BUDGET=2"}, 2 * time.Second},
+		{"above 2.5", []string{"ZN_LIVE_CALL_BUDGET=2.5"}, 2500 * time.Millisecond},
+		{"above 20", []string{"ZN_LIVE_CALL_BUDGET=20"}, 20 * time.Second},
+		{"dup clear wins", []string{"ZN_LIVE_CALL_BUDGET=20", "ZN_LIVE_CALL_BUDGET="}, 2 * time.Second},
+		{"dup short wins", []string{"ZN_LIVE_CALL_BUDGET=20", "ZN_LIVE_CALL_BUDGET=1"}, 2 * time.Second},
+		{"dup long wins", []string{"ZN_LIVE_CALL_BUDGET=", "ZN_LIVE_CALL_BUDGET=15"}, 15 * time.Second},
+	}
+	for _, tc := range cases {
+		if got := autostartBudget(tc.env); got != tc.want {
+			t.Errorf("%s (%v): got %v, want %v", tc.name, tc.env, got, tc.want)
+		}
+	}
+}
+`
+	if err := os.WriteFile(overlayTestPath, []byte(overlayTestSrc), 0o600); err != nil {
+		t.Fatalf("write overlay test: %v", err)
+	}
+	overlayCfg := struct {
+		Replace map[string]string
+	}{
+		Replace: map[string]string{
+			filepath.Join(evalRoot, "internal", "livecmd", "zz_c0833_ac3_overlay_test.go"): overlayTestPath,
+		},
+	}
+	overlayJSON, err := json.Marshal(overlayCfg)
+	if err != nil {
+		t.Fatalf("marshal overlay json: %v", err)
+	}
+	overlayJSONPath := filepath.Join(tmpOverlayDir, "overlay.json")
+	if err := os.WriteFile(overlayJSONPath, overlayJSON, 0o600); err != nil {
+		t.Fatalf("write overlay json: %v", err)
+	}
+	overlayCmd := exec.Command("go", "test", "-overlay="+overlayJSONPath, "-count=1", "-v", "-timeout", "120s", "-run", "^TestC0833SequesteredAutostartBudget$", "./internal/livecmd")
+	overlayCmd.Dir = evalRoot
+	overlayCmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOTELEMETRY=off")
+	var overlayOut bytes.Buffer
+	overlayCmd.Stdout = &overlayOut
+	overlayCmd.Stderr = &overlayOut
+	if err := overlayCmd.Run(); err != nil {
+		t.Fatalf("sequestered autostartBudget overlay test failed: %v\n%s", err, overlayOut.String())
+	}
+	overlayText := overlayOut.String()
+	if strings.Contains(overlayText, "--- FAIL:") || strings.Contains(overlayText, "--- SKIP:") || !strings.Contains(overlayText, "--- PASS: TestC0833SequesteredAutostartBudget ") {
+		t.Fatalf("unexpected sequestered autostartBudget overlay test output:\n%s", overlayText)
 	}
 
 	_, wireFile := parseGoFile(t, filepath.Join(root, "internal", "wire", "client.go"))
@@ -568,5 +844,10 @@ func TestC0833AC3_DefaultBudgetPreserved(t *testing.T) {
 		[]string{
 			"TestOneShotBudgetEndsAStoppedDaemonCall",
 			"TestBudgetIsSettableAndWaitIsExempt",
+		})
+	runGoTest(t, root, "./internal/livecmd",
+		"^TestAutostartBudget$",
+		[]string{
+			"TestAutostartBudget",
 		})
 }

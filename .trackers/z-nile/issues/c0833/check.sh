@@ -40,7 +40,7 @@ blackbox() {
 }
 
 check "AC1: cmd/znlive r.env() and starter() use only ZN_LIVE_CALL_BUDGET=20 and hardened tests pass" blackbox 1
-check "AC2: internal/livecmd TestMain sets ZN_LIVE_CALL_BUDGET=20, notify waits are >= 10s (negative checks <= 500ms), and tests pass" blackbox 2
-check "AC3: production 2s defaults stay unchanged and TestOneShotBudgetEndsAStoppedDaemonCall explicitly clears ZN_LIVE_CALL_BUDGET=" blackbox 3
+check "AC2: internal/livecmd TestMain sets ZN_LIVE_CALL_BUDGET=20, notify waits are >= 10s (negative checks <= 500ms), TestOpenURLOutsideCallBudgetAndBounded pre-warms app with widened slow-open budget, and tests pass" blackbox 2
+check "AC3: production 2s defaults stay unchanged, autostart.go honors ZN_LIVE_CALL_BUDGET > 2s with last-entry-wins lookup (TestAutostartBudget), and TestOneShotBudgetEndsAStoppedDaemonCall clears ZN_LIVE_CALL_BUDGET=" blackbox 3
 
 finish

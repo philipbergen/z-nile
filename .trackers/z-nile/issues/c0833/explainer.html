@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="zn-contract" content="08173dd87dff39024640717242ff5733521c1f0f428d065a2fd5fcfdbf022fd8">
+<meta name="zn-contract" content="23f748a5bea52834d9cb640f08a11f840109d4f759341d23d97784cdbf4d548c">
 <title>c0833: Znlive load resilient timeouts</title>
 <style>
   :root {
@@ -200,12 +200,12 @@
   <header class="hero">
     <div class="eyebrow">
       <span class="pill accent">c0833</span>
-      <span class="pill ok">test-only</span>
-      <span class="pill teal">5 files · ~10 lines</span>
-      <span class="pill">contract 08173dd87dff</span>
+      <span class="pill ok">2s default preserved</span>
+      <span class="pill teal">7 files · ~95 lines</span>
+      <span class="pill">contract 23f748a5bea5</span>
     </div>
     <h1>c0833: Znlive load resilient timeouts</h1>
-    <p class="lead">Give <code>cmd/znlive</code> and <code>internal/livecmd</code> tests load-resilient wait budgets centrally so full-suite CPU contention stops flaking unrelated gates with <code>no answer in 2s</code>, while keeping every production 2s default unchanged and tested.</p>
+    <p class="lead">Give <code>cmd/znlive</code> and <code>internal/livecmd</code> tests load-resilient wait budgets centrally, honor explicit <code>ZN_LIVE_CALL_BUDGET &gt; 2s</code> in <code>autostart.go</code>, and pre-warm <code>TestOpenURLOutsideCallBudgetAndBounded</code> part 1 so full-suite CPU contention stops flaking unrelated gates while keeping every production 2s default unchanged and tested.</p>
     <nav class="toc">
       <a href="#idea">The idea</a>
       <a href="#before">Before &amp; After</a>
@@ -219,15 +219,15 @@
       <h2>The idea</h2>
       <span class="sec-note">plain-English summary</span>
     </div>
-    <p style="margin:0">Under heavy CPU load (40–124), full-suite test runs frequently fail in <code>cmd/znlive</code> (such as <code>TestWriteRightAfterShutdown</code>, <code>TestAppKeepsItsPortAcrossRestart</code>, and <code>stopAutostarted</code>) and <code>internal/livecmd</code> because the test harnesses leave <code>ZN_LIVE_CALL_BUDGET</code> unset (falling back to the 2s production default, which is shorter than <code>autostart.go</code>'s 10s <code>drainWait</code>) and use 2s/3s completion waits in <code>notify_test.go</code>. Setting <code>ZN_LIVE_CALL_BUDGET=20</code> centrally in the test helpers and widening the positive completion waits eliminates those flakes without touching a single line of production code.</p>
+    <p style="margin:0">Under heavy CPU load (40–124), full-suite test runs failed in <code>cmd/znlive</code> (such as <code>TestWriteRightAfterShutdown</code>, <code>TestAppKeepsItsPortAcrossRestart</code>, and <code>stopAutostarted</code>) and <code>internal/livecmd</code> because the test harnesses left <code>ZN_LIVE_CALL_BUDGET</code> unset (2s default), <code>autostart.go</code> ignored <code>ZN_LIVE_CALL_BUDGET</code> with a hardcoded 2s <code>startBudget</code> (<code>R0583/1/c0833</code> <code>review-001</code> F1), <code>notify_test.go</code> used 2s/3s completion waits, and <code>TestOpenURLOutsideCallBudgetAndBounded</code> part 1 raced cold HTTP listener startup against a 0.2s budget (F2). This amendment (<code>W1</code>, Q2 Option 1) fixes all four at the source while keeping every default 2s timeout untouched.</p>
     <div class="idea-grid">
       <div class="callout ok">
         <strong>Outcome</strong>
-        <p>All 81 <code>r.zn(...)</code> calls, <code>starter()</code>, <code>stopAutostarted</code>, <code>notify_test.go</code> completion waits, and every <code>internal/livecmd</code> test (via <code>TestMain</code>) survive full-suite CPU spikes with zero extra wall time when calm.</p>
+        <p>All 81 <code>r.zn(...)</code> calls, <code>starter()</code>, <code>stopAutostarted</code>, <code>autostart()</code> (when <code>ZN_LIVE_CALL_BUDGET &gt; 2s</code>), <code>notify_test.go</code> completion waits, and <code>TestOpenURLOutsideCallBudgetAndBounded</code> part 1 survive full-suite CPU spikes without weakening assertions.</p>
       </div>
       <div class="callout teal">
         <strong>Boundary</strong>
-        <p>Production 2s defaults (<code>callBudget()</code>, <code>startBudget</code>, <code>dialBudget</code>) stay untouched, and <code>TestOneShotBudgetEndsAStoppedDaemonCall</code> explicitly clears <code>ZN_LIVE_CALL_BUDGET=</code> so the 2s default stays pinned.</p>
+        <p>Production 2s defaults (<code>callBudget()</code>, <code>startBudget</code>, <code>dialBudget</code>) stay untouched. Unset, empty, invalid, zero, negative, and <code>&lt;= 2s</code> values in <code>autostartBudget</code> return 2s, and <code>TestOneShotBudgetEndsAStoppedDaemonCall</code> explicitly clears <code>ZN_LIVE_CALL_BUDGET=</code>.</p>
       </div>
     </div>
   </section>
@@ -265,7 +265,7 @@
     <section id="changes" class="card">
       <div class="sec-head">
         <h2>What changes where</h2>
-        <span class="sec-note">5 touched test files</span>
+        <span class="sec-note">7 touched files</span>
       </div>
       <div class="mod-groups">
         <div class="mod-group">
@@ -286,15 +286,23 @@
           </ul>
         </div>
         <div class="mod-group">
-          <div class="mod-group-head"><span>internal/livecmd tests</span><span class="cnt">2</span></div>
+          <div class="mod-group-head"><span>internal/livecmd &amp; tests</span><span class="cnt">4</span></div>
           <ul class="mod-list">
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/autostart.go</code>
+              <span class="desc">Add <code>autostartBudget(env)</code> reusing last-entry-wins <code>lookupEnvList</code>: keep <code>startBudget = 2s</code> default/floor, honor explicit <code>ZN_LIVE_CALL_BUDGET &gt; 2s</code> for deadline and timeout error.</span>
+            </li>
+            <li>
+              <code class="path">z-nile/go/internal/livecmd/client_autostart_test.go</code>
+              <span class="desc">Add serial <code>TestAutostartBudget</code> covering nil/empty/invalid/zero/negative/<code>&lt;= 2s</code>/<code>&gt; 2s</code> and duplicate-key last-entry-wins cases.</span>
+            </li>
             <li>
               <code class="path">z-nile/go/internal/livecmd/notify_test.go</code>
               <span class="desc">Widen the two completion <code>time.After</code> waits and the <code>notified.tsv</code> poll deadline from 2s/3s to 10s.</span>
             </li>
             <li>
               <code class="path">z-nile/go/internal/livecmd/livecmd_test.go</code>
-              <span class="desc">Call <code>os.Setenv("ZN_LIVE_CALL_BUDGET", "20")</code> in <code>TestMain</code> for every test in <code>internal/livecmd</code> (including subprocess helpers).</span>
+              <span class="desc">Set <code>ZN_LIVE_CALL_BUDGET=20</code> in <code>TestMain</code>; in <code>TestOpenURLOutsideCallBudgetAndBounded</code> part 1, pre-warm <code>app</code> before lowering budget/sleep from <code>0.2/0.4</code> to <code>1.5/1.8</code>.</span>
             </li>
           </ul>
         </div>
@@ -318,13 +326,13 @@
           <text x="354" y="70" text-anchor="middle" font-size="11" fill="var(--text-2)">covers stopAutostarted too</text>
 
           <rect x="18" y="106" width="175" height="62" rx="10" fill="var(--ok-bg)" stroke="var(--ok-line)" stroke-width="1.5"/>
-          <text x="105" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">budget_test.go</text>
-          <text x="105" y="152" text-anchor="middle" font-size="11" fill="var(--text-2)">clears ZN_LIVE_CALL_BUDGET=</text>
+          <text x="105" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok-fg)">autostartBudget &amp; openURL</text>
+          <text x="105" y="152" text-anchor="middle" font-size="11" fill="var(--text-2)">2s floor; pre-warm 1.5s/1.8s</text>
           <line x1="193" y1="137" x2="255" y2="137" stroke="var(--ok-fg)" stroke-width="2"/>
           <polygon points="253,131 265,137 253,143" fill="var(--ok-fg)"/>
           <rect x="267" y="106" width="175" height="62" rx="10" fill="var(--teal-bg)" stroke="var(--teal-line)" stroke-width="1.5"/>
           <text x="354" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="var(--teal-fg)">2s default pinned</text>
-          <text x="354" y="152" text-anchor="middle" font-size="11" fill="var(--text-2)">production code untouched</text>
+          <text x="354" y="152" text-anchor="middle" font-size="11" fill="var(--text-2)">budget_test.go clears env</text>
         </svg>
       </div>
       <p class="caption">One line in <code>r.env()</code> plus <code>starter()</code> and <code>livecmd</code>'s <code>TestMain</code> covers every non-budget client call; <code>budget_test.go</code> still proves the 2s production default.</p>
@@ -338,25 +346,25 @@
     </div>
     <div class="choices-grid">
       <div class="choice">
-        <h3>Centralize ZN_LIVE_CALL_BUDGET=20 in r.env() instead of patching call sites</h3>
-        <div class="tag-row">Decision</div>
+        <h3>Honor ZN_LIVE_CALL_BUDGET &gt; 2s in autostart.go instead of raising startBudget or retrying in tests</h3>
+        <div class="tag-row">Decision (W1, Q2 Option 1)</div>
         <ul class="pros">
-          <li>Covers all 81 <code>r.zn</code> calls, <code>r.serve</code>, and <code>stopAutostarted</code> with one line.</li>
-          <li>Future <code>cmd/znlive</code> tests inherit the hardened budget automatically.</li>
+          <li>Fixes <code>TestWriteRightAfterShutdown</code> and all other autostarting tests under load 40–124.</li>
+          <li>Reuses last-entry-wins <code>lookupEnvList</code> and preserves the 2s default for all real callers.</li>
         </ul>
         <ul class="cons">
-          <li>Requires explicitly clearing <code>ZN_LIVE_CALL_BUDGET=</code> in <code>budget_test.go</code> (one line).</li>
+          <li>Touches one small production helper (~22 lines) and adds unit tests in <code>client_autostart_test.go</code>.</li>
         </ul>
       </div>
       <div class="choice">
-        <h3>Leave --timeout 2 in TestFollowPrintsWhileRunning and negative bounds untouched</h3>
-        <div class="tag-row">Decision</div>
+        <h3>Pre-warm app listener and widen slow-open test part 1 to 1.5s / 1.8s</h3>
+        <div class="tag-row">Decision (W1, Q2 Option 1)</div>
         <ul class="pros">
-          <li>Avoids adding fixed wall-clock sleep to every test run (protects the Go suite budget).</li>
-          <li>Keeps fast-fail checks in <code>livecmd_test.go:456</code> and <code>term_test.go:256,282</code> sharp.</li>
+          <li>Removes cold HTTP listener setup from the slow-browser budget check while staying under <code>openURLTimeout = 5s</code>.</li>
+          <li>Keeps part 2's fast-fail bound (<code>120ms</code> / <code>2s</code>) and <code>TestFollowPrintsWhileRunning</code> sharp.</li>
         </ul>
         <ul class="cons">
-          <li>If <code>TestFollowPrintsWhileRunning</code> ever flakes under extreme load, it needs a separate follow-up.</li>
+          <li>Adds ~1.4s wall time to one test in <code>internal/livecmd</code>.</li>
         </ul>
       </div>
       <div class="choice">
@@ -373,7 +381,7 @@
     </div>
   </section>
 
-  <footer class="foot">c0833 · zn-contract 08173dd87dff · self-contained explainer · run zn explain c0833</footer>
+  <footer class="foot">c0833 · zn-contract 23f748a5bea5 · self-contained explainer · run zn explain c0833</footer>
 
 </div>
 </body>
