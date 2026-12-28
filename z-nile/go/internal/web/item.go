@@ -3,8 +3,13 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"strings"
 )
+
+const explainerCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+var issueIDShape = regexp.MustCompile(`^[cfd][0-9]{4}$`)
 
 // item answers GET /api/item/<id> from the hot in-memory tracker index. It is strictly read-only, validates the item id
 // shape fail-closed, and supports ETag / 304 caching.
@@ -33,4 +38,33 @@ func (h *Handler) item(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	servePreEncoded(w, r, body, tag)
+}
+
+// explainer answers GET /explainer/<id> with a ticket's committed or worktree explainer.html under a strict no-script CSP.
+func (h *Handler) explainer(w http.ResponseWriter, r *http.Request) {
+	hd := w.Header()
+	hd.Set("Content-Security-Policy", explainerCSP)
+	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("X-Frame-Options", "DENY")
+	hd.Set("Referrer-Policy", "no-referrer")
+	hd.Set("Cache-Control", "no-store")
+	id := strings.TrimPrefix(r.URL.Path, "/explainer/")
+	if !issueIDShape.MatchString(id) || h.Index == nil {
+		http.NotFound(w, r)
+		return
+	}
+	body, tag, ok := h.Index.ExplainerHTML(r.Context(), id)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if tag != "" {
+		hd.Set("ETag", tag)
+		if strings.TrimSpace(r.Header.Get("If-None-Match")) == tag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
+	hd.Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(body)
 }

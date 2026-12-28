@@ -645,7 +645,7 @@ const facts = {
   // Tributary and walkthrough views also expose data-expanded and toggle button
   const hTrib = H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_S * 1000, facts });
   await hTrib.flush();
-  hTrib.click('[data-gp-act="open-trib"]');
+  hTrib.click('[data-gp-open-trib]');
   await hTrib.flush();
   if (hTrib.elOf(".gv-sidepane").getAttribute("data-open") === "true") {
     assert.equal(hTrib.elOf(".gv-sidepane").getAttribute("data-expanded"), "false", "trib view starts collapsed");

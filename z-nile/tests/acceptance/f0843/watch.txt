@@ -1,0 +1,13 @@
+z-nile/app/index.html
+z-nile/app/live.js
+z-nile/go/internal/livecmd/busindex.go
+z-nile/go/internal/trackerindex/index.go
+z-nile/go/internal/trackerindex/itemview.go
+z-nile/go/internal/trackerindex/types.go
+z-nile/go/internal/trackerindex/webviews.go
+z-nile/go/internal/web/approvals.go
+z-nile/go/internal/web/approvals_scoped_test.go
+z-nile/go/internal/web/approvals_test.go
+z-nile/go/internal/web/item.go
+z-nile/go/internal/web/item_test.go
+z-nile/go/internal/web/web.go

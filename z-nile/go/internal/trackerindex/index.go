@@ -1013,6 +1013,14 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 		item.IdeaApproved = trackerfmt.VerdictPasses(trackerfmt.VerdictOf(irText))
 	}
 	if kind == "issue" {
+		if sha := blobSHAs[explainer.File]; sha != "" {
+			item.HasExplainer = true
+			item.ExplainerBlobSHA = sha
+		}
+		if expHTML, ok := files[explainer.File]; ok {
+			item.HasExplainer = true
+			item.ExplainerHTML = expHTML
+		}
 		item.ProvenanceText = files["provenance.md"]
 		item.CommittedSpend = parseCommittedSpend(files)
 		if dText, ok := files["decisions.md"]; ok {
@@ -2487,31 +2495,32 @@ func (idx *Index) scanWorktreeWaiting(base *Snapshot) []WorktreeWaiting {
 						wtStaged = &st
 					}
 					out = append(out, WorktreeWaiting{
-						ID:        built.ID,
-						Title:     built.Title,
-						Project:   proj.Name,
-						Root:      proj.Root,
-						Raft:      raftID,
-						RaftTitle: raftTitle,
-						Single:    single,
-						Tributary: own,
-						Themes:    []string{own},
-						Hash:      built.ApprovalHash,
-						Why:       why,
-						Place:     "worktree " + wtName,
-						Branch:    wtName,
-						Problem:   built.Problem,
-						Solution:  built.Solution,
-						Design:    built.DesignParts,
-						Extra:     built.ExtraParts,
-						Comments:  built.Comments,
-						Fenced:    built.Fenced,
-						Guesses:   built.Guesses,
-						Reviews:   built.Reviews,
-						Cost:      built.Cost,
-						Links:     LinksFact{Branch: wtName},
-						Explainer: built.Explainer,
-						Staged:    wtStaged,
+						ID:            built.ID,
+						Title:         built.Title,
+						Project:       proj.Name,
+						Root:          proj.Root,
+						Raft:          raftID,
+						RaftTitle:     raftTitle,
+						Single:        single,
+						Tributary:     own,
+						Themes:        []string{own},
+						Hash:          built.ApprovalHash,
+						Why:           why,
+						Place:         "worktree " + wtName,
+						Branch:        wtName,
+						Problem:       built.Problem,
+						Solution:      built.Solution,
+						Design:        built.DesignParts,
+						Extra:         built.ExtraParts,
+						Comments:      built.Comments,
+						Fenced:        built.Fenced,
+						Guesses:       built.Guesses,
+						Reviews:       built.Reviews,
+						Cost:          built.Cost,
+						Links:         LinksFact{Branch: wtName},
+						Explainer:     built.Explainer,
+						ExplainerHTML: built.ExplainerHTML,
+						Staged:        wtStaged,
 					})
 				}
 			}

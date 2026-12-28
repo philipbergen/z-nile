@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-12-28): acceptance/sidepane_explainer_full_test.go line 648 used non-existent selector [data-gp-act="open-trib"] Chose: Updated fixture selector in acceptance/sidepane_explainer_full_test.go to [data-gp-open-trib] without altering any AC invariant or Overrides Why: z-nile/app/live.js uses data-gp-open-trib (lines 3272, 3793, 3794, 3798, 3939, 7182); minimal fixture adaptation per zz-execute Phase 2 step 2
