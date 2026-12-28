@@ -55,6 +55,8 @@ type UnitFact struct {
 	Risk         string   `json:"risk,omitempty"`
 	Since        *float64 `json:"since,omitempty"`
 	DesignStage  string   `json:"design_stage,omitempty"`
+	Idea         string   `json:"idea,omitempty"`
+	IdeaStage    string   `json:"idea_stage,omitempty"`
 	HasQuestions bool     `json:"has_questions,omitempty"`
 	HasOpenHuman bool     `json:"has_open_human,omitempty"`
 	OpenHuman    []string `json:"open_human,omitempty"`
@@ -158,6 +160,10 @@ func unitOf(i ItemFact, kind string, templates map[string]bool) UnitFact {
 	if i.State == "backlog" || i.State == "active" {
 		u.UnitPreview = previewOf(i.Body, templates)
 		u.DesignStage = validDesignStage(i.DesignStage)
+		if kind == "ticket" && i.State == "backlog" {
+			u.Idea = i.Idea
+			u.IdeaStage = i.IdeaStage
+		}
 		u.HasQuestions = i.Asks
 		if oh := clipOpenHuman(i.OpenHuman); len(oh) > 0 {
 			u.HasOpenHuman = true
@@ -277,7 +283,7 @@ func InputsSig(m TrackerModel, deletionHead, templatesText, mapText string) stri
 	hash := func(s string) string { return fsx.SHA256Bytes([]byte(s)) }
 	item := func(i ItemFact, between []string, extra ...string) string {
 		fields := append([]string{i.ID, i.State, i.Title, i.Project, i.Tributary, strings.Join(i.Themes, ",")}, between...)
-		fields = append(fields, strings.Join(i.DependsOn, ","), i.DesignStage, strconv.FormatBool(i.Asks), strings.Join(i.OpenHuman, ","))
+		fields = append(fields, strings.Join(i.DependsOn, ","), i.DesignStage, i.Idea, i.IdeaStage, strconv.FormatBool(i.Asks), strings.Join(i.OpenHuman, ","))
 		fields = append(fields, extra...)
 		return strings.Join(append(fields, hash(i.Body)), "\x02")
 	}

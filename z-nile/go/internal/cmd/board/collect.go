@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/ideawork"
 	"znile/internal/trackerfmt"
 	"znile/internal/tributaryplan"
 )
@@ -146,6 +147,7 @@ func (c *collector) addIssues() {
 			Title:     i.front["title"],
 			State:     i.state,
 			Design:    i.front["design"],
+			Idea:      i.front["idea"],
 			Status:    statusOf(i.state, i.front["design"]),
 			Stage:     cli.EffectiveStatus(i.front, i.state),
 			Raft:      raft,
@@ -950,11 +952,16 @@ func (m *Model) trackerModel(dropped []livefacts.Dropped) livefacts.TrackerModel
 		if i.State != "done" {
 			openHuman = trackerfmt.OpenPending(i.Body)
 		}
+		ideaStage := ""
+		if i.State == "backlog" {
+			ideaStage = string(ideawork.ClassifyIdeaState(i.Stage, i.Design, i.Idea, len(openHuman)))
+		}
 		out.Issues = append(out.Issues, livefacts.IssueFact{
 			ItemFact: livefacts.ItemFact{
 				ID: i.ID, Title: i.Title, Body: i.Body, Project: i.Project, State: i.State, Stage: i.Stage,
 				Tributary: i.Tributary, Themes: i.Themes, DependsOn: i.DependsOn, Holders: i.Holders,
 				Claimed: i.Claimed, ClaimedAt: i.ClaimedAt, Asks: i.Asks, DesignStage: i.Design,
+				Idea: i.Idea, IdeaStage: ideaStage,
 				OpenHuman: openHuman, InFlight: i.InFlight, Work: i.Work,
 			},
 			Raft:      i.Raft,

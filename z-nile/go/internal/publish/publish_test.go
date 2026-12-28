@@ -430,3 +430,59 @@ func TestValidateStopRaftMoveEdit(t *testing.T) {
 		t.Errorf("issue move with stops should be refused")
 	}
 }
+
+func TestValidateIdeaDocGuard(t *testing.T) {
+	t.Parallel()
+	roots := []string{".trackers/z-nile"}
+	docPath := ".trackers/z-nile/issues/c0005/c0005.md"
+	existing := "---\nid: c0005\ntype: chore\ndesign: draft\nidea: challenged\nstatus: new-alpha-beta-gamma\n---\n\n## Problem\nOld.\n"
+	next := "---\nid: c0005\ntype: chore\ndesign: draft\nidea: queued\nstatus: new-alpha-beta-gamma\n---\n\n## Problem\nOld.\n"
+	files := map[string]string{docPath: existing}
+	onOrigin := map[string]string{docPath: "100644"}
+	read := func(p string) (string, bool, error) {
+		v, ok := files[p]
+		return v, ok, nil
+	}
+	// Nil ValidateIdeaDoc fails closed.
+	if err := publish.ValidateChanges([]publish.Change{{Path: docPath, Content: next}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{}); err == nil {
+		t.Fatal("expected nil ValidateIdeaDoc to refuse non-status edit")
+	}
+	// Handled error refuses.
+	errRefuse := publish.ValidateChanges([]publish.Change{{Path: docPath, Content: next}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{
+		ValidateIdeaDoc: func(path, id, ex, ct string) (bool, error) {
+			return true, os.ErrPermission
+		},
+	})
+	if errRefuse == nil {
+		t.Fatal("expected ValidateIdeaDoc error to refuse")
+	}
+	// Handled nil allows.
+	if err := publish.ValidateChanges([]publish.Change{{Path: docPath, Content: next}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{
+		ValidateIdeaDoc: func(path, id, ex, ct string) (bool, error) {
+			return path == docPath && id == "c0005", nil
+		},
+	}); err != nil {
+		t.Fatalf("expected handled ValidateIdeaDoc to allow: %v", err)
+	}
+	// Active/done doc edit is not routed to ValidateIdeaDoc (fails closed).
+	doneDocPath := ".trackers/z-nile/issues/done/c0006/c0006.md"
+	files[doneDocPath] = existing
+	onOrigin[doneDocPath] = "100644"
+	if err := publish.ValidateChanges([]publish.Change{{Path: doneDocPath, Content: next}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{
+		ValidateIdeaDoc: func(path, id, ex, ct string) (bool, error) {
+			return true, nil
+		},
+	}); err == nil {
+		t.Fatal("expected done doc edit to be refused even when ValidateIdeaDoc is configured")
+	}
+	retiredDocPath := ".trackers/z-nile/issues/retired/c0007/c0007.md"
+	files[retiredDocPath] = existing
+	onOrigin[retiredDocPath] = "100644"
+	if err := publish.ValidateChanges([]publish.Change{{Path: retiredDocPath, Content: next}}, onOrigin, read, roots, publish.CounterFile, publish.GuardOptions{
+		ValidateIdeaDoc: func(path, id, ex, ct string) (bool, error) {
+			return true, nil
+		},
+	}); err == nil {
+		t.Fatal("expected retired doc edit to be refused even when ValidateIdeaDoc is configured")
+	}
+}

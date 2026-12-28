@@ -2,6 +2,7 @@ package idea
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"znile/internal/fsx"
 	"znile/internal/gitx"
 	"znile/internal/host"
+	"znile/internal/ideawork"
 	"znile/internal/modelstep"
 	"znile/internal/plumbing"
 	"znile/internal/store"
@@ -32,18 +34,20 @@ var (
 
 // stage is one run of the idea stage on one ticket.
 type stage struct {
-	ctx      context.Context
-	env      guardutil.Env
-	id       string
-	item     store.Item
-	cli      string
-	layers   []guardutil.ModelsLayer
-	legacy   bool // .models.toml still names roles: an author is then told by its exact id
-	settings guardutil.Settings
-	checking func() bool
-	calls    int
-	base     string // where the ticket's files are: the checkout, or its stage (f0618)
-	staged   bool
+	ctx         context.Context
+	env         guardutil.Env
+	id          string
+	item        store.Item
+	cli         string
+	layers      []guardutil.ModelsLayer
+	legacy      bool // .models.toml still names roles: an author is then told by its exact id
+	settings    guardutil.Settings
+	checking    func() bool
+	calls       int
+	base        string // where the ticket's files are: the checkout, or its stage (f0618)
+	staged      bool
+	mature      bool
+	basisDigest string
 }
 
 // Run drafts ticket <id>'s idea, has it challenged for up to [rounds] idea rounds and writes the ticket and its review files,
@@ -53,17 +57,39 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	defer endSession()
 	e := env.Normalized()
 	if err := run(ctx, e, args); err != nil {
+		var oe ownerExitError
+		if errors.As(err, &oe) {
+			if oe.msg != "" {
+				fmt.Fprintln(e.Stderr, oe.msg)
+			}
+			return oe.code
+		}
 		return stateutil.WriteErr(e.Stderr, "idea", err)
 	}
 	return 0
 }
 
 func run(ctx context.Context, env guardutil.Env, args []string) error {
-	pos, opts := cli.ParseFlags(args, map[string]bool{"--stage": false})
-	if len(pos) == 0 || !issueRe.MatchString(pos[0]) {
-		return stateutil.CLIFail("usage: idea <id> [--text <rough>] [--cli <name>] [--stage]")
+	pos, opts := cli.ParseFlags(args, map[string]bool{
+		"--stage":           false,
+		"--mature":          false,
+		"--owner-edit":      false,
+		"--owner-challenge": false,
+		"--hash":            true,
+	})
+	if len(opts["--owner-edit"]) > 0 && len(opts["--owner-challenge"]) > 0 {
+		return ownerErr(2, "idea takes one of --owner-edit and --owner-challenge")
 	}
-	s := &stage{ctx: ctx, env: env, id: pos[0], base: env.RepoRoot}
+	if len(opts["--owner-edit"]) > 0 {
+		return runOwnerEdit(ctx, env, pos, opts)
+	}
+	if len(opts["--owner-challenge"]) > 0 {
+		return runOwnerChallenge(ctx, env, pos, opts)
+	}
+	if len(pos) == 0 || !issueRe.MatchString(pos[0]) {
+		return stateutil.CLIFail("usage: idea <id> [--text <rough>] [--cli <name>] [--stage] [--mature]")
+	}
+	s := &stage{ctx: ctx, env: env, id: pos[0], base: env.RepoRoot, mature: len(opts["--mature"]) > 0}
 	// f0618: in the main checkout (or with a stage named) the idea is written into the ticket's stage, never the
 	// checkout; a capture worktree keeps writing in place.
 	st, found, err := stateutil.FindStaged(ctx, env, s.id)
@@ -412,11 +438,15 @@ type result struct {
 func (s *stage) write(doc, rough string) error {
 	preserved := PreservedProblemLines(doc)
 	isDefect := cli.LenientFront(doc)["type"] == "defect"
+	if s.mature {
+		s.basisDigest = ideawork.BasisDigest(doc)
+	}
 	out, err := s.rounds(rough, preserved, isDefect)
 	if err != nil {
 		return err
 	}
 	applied := Apply(doc, out.draft, out.open)
+	applied = ideawork.PreserveScopeDecisions(doc, applied)
 	if len(preserved) > 0 {
 		probBody, _ := section(led(applied), "Problem")
 		if missing := MissingPreservedLines(preserved, probBody); len(missing) > 0 {
@@ -445,7 +475,14 @@ func (s *stage) write(doc, rough string) error {
 		verdict = "nil"
 	}
 	fmt.Fprintf(s.env.Stdout, "idea: calls %d\n", s.calls)
+	if s.mature {
+		fmt.Fprintf(s.env.Stdout, "idea: open %d\n", len(out.open))
+	}
 	if s.staged {
+		if s.mature {
+			fmt.Fprintf(s.env.Stdout, "idea: verdict %s; written in its stage: land them with zn land --capture %s -m \"tracker: new %s <title>\" before zn status %s preparing\n", verdict, s.id, s.id, s.id)
+			return nil
+		}
 		fmt.Fprintf(s.env.Stdout, "idea: verdict %s; written in its stage: land them with zn land --capture %s before zn status %s preparing\n", verdict, s.id, s.id)
 		return nil
 	}
@@ -560,7 +597,11 @@ func (s *stage) rounds(rough string, preserved []string, isDefect bool) (result,
 		name := fmt.Sprintf("idea-review-%03d", step.Number)
 		review := s.item.Dir + "/" + name + ".md"
 		profile, _ := workprofile.RawFromEnv(s.env.Environ)
-		out.files = append(out.files, file{review, workprofile.StampReview(ReviewText(findings, out.verdict, step.Number), profile)})
+		basis := ""
+		if s.mature {
+			basis = s.basisDigest
+		}
+		out.files = append(out.files, file{review, workprofile.StampReview(ReviewTextWithBasis(findings, out.verdict, step.Number, basis), profile)})
 		out.reviews = append(out.reviews, review)
 		if len(findings) > 0 {
 			refute := fmt.Sprintf("%s/idea-refute-%03d.md", s.item.Dir, step.Number)

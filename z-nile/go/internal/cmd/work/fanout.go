@@ -267,8 +267,12 @@ func HasUnapprovedUpstream(in Input, raftID string) (bool, string) {
 	return false, ""
 }
 
+func isQueuedIdea(i IssueFact) bool {
+	return i.Status == "new" && i.IdeaState == "queued"
+}
+
 func isUnchallengedIdea(i IssueFact) bool {
-	return i.Status == "new" && strings.Contains(i.DraftBlock, "no idea-review")
+	return i.Status == "new" && !isQueuedIdea(i) && strings.Contains(i.DraftBlock, "no idea-review")
 }
 
 type pathReservation struct {
@@ -299,7 +303,7 @@ func PlanFanout(in Input, opts FanoutOpts) FanoutPlan {
 				stops[i.ID] = "questions.md"
 			}
 		}
-		if i.Status == "new" && i.DraftBlock != "" && !isUnchallengedIdea(i) {
+		if i.Status == "new" && i.DraftBlock != "" && !isUnchallengedIdea(i) && !isQueuedIdea(i) {
 			if _, ok := stops[i.ID]; !ok {
 				stops[i.ID] = "idea needs human: " + i.DraftBlock
 			}
@@ -553,6 +557,11 @@ func PlanFanout(in Input, opts FanoutOpts) FanoutPlan {
 		var kind, activity, why string
 		var argv []string
 		switch {
+		case isQueuedIdea(*i):
+			kind = "idea"
+			activity = "idea"
+			argv = []string{"zn", "idea", i.ID, "--mature"}
+			why = "queued idea ready for zn idea --mature"
 		case isUnchallengedIdea(*i):
 			kind = "idea"
 			activity = "idea"
@@ -574,7 +583,12 @@ func PlanFanout(in Input, opts FanoutOpts) FanoutPlan {
 		level := cmp.Or(i.Level, "normal")
 		d := Decision{Ticket: i.ID, Action: "draft"}
 		if in.Capable != nil && activity != "" {
-			if need := in.Capable.Lacks(activity, level, TurnIn(in, d, activity)); need != "" {
+			turn := TurnIn(in, d, activity)
+			need := in.Capable.Lacks(activity, level, turn)
+			if need == "" && kind == "idea" {
+				need = in.Capable.Lacks("idea-challenge", "normal", turn)
+			}
+			if need != "" {
 				addSkip(i.ID, fmt.Sprintf("%s%s: %s %s needs it and %s cannot deliver it", WaitingWords, need, i.ID, kind, in.Capable.CLI))
 				continue
 			}

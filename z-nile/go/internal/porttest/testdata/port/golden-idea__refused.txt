@@ -7,7 +7,7 @@ $ zn idea  (in .worktree/job)
 exit 1
 --- stdout
 --- stderr
-usage: idea <id> [--text <rough>] [--cli <name>] [--stage]
+usage: idea <id> [--text <rough>] [--cli <name>] [--stage] [--mature]
 $ zn idea c0999  (in .worktree/job)
 exit 1
 --- stdout

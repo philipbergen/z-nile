@@ -372,6 +372,9 @@ func (e *engineRunner) NewIdea(ctx context.Context, req web.IdeaReq) (web.IdeaRe
 	if req.Project != "" {
 		args = append(args, "--project", req.Project)
 	}
+	if req.Tributary != "" {
+		args = append(args, "--tributary", req.Tributary)
+	}
 	out, errOut, code, err := e.run(ctx, req.Desc, args...)
 	if err != nil {
 		st, mapped := mapEngineError(out, errOut, code, err)
@@ -387,7 +390,56 @@ func (e *engineRunner) NewIdea(ctx context.Context, req web.IdeaReq) (web.IdeaRe
 	if id == "" || path == "" {
 		return web.IdeaResp{}, http.StatusInternalServerError, fmt.Errorf("unexpected new-idea output: %q", strings.TrimSpace(out))
 	}
-	return web.IdeaResp{OK: true, ID: id, Path: path}, http.StatusOK, nil
+	return web.IdeaResp{OK: true, ID: id, Path: path, Idea: "queued"}, http.StatusOK, nil
+}
+
+// EditIdea applies an owner idea edit through `zn idea --owner-edit`.
+func (e *engineRunner) EditIdea(ctx context.Context, req web.EditIdeaReq) (web.EditIdeaResp, int, error) {
+	payload := struct {
+		Title         *string `json:"title,omitempty"`
+		Problem       *string `json:"problem,omitempty"`
+		Solution      *string `json:"solution,omitempty"`
+		NonGoals      *string `json:"nonGoals,omitempty"`
+		Tributary     *string `json:"tributary,omitempty"`
+		ScopeDecision string  `json:"scopeDecision,omitempty"`
+	}{
+		Title:         req.Title,
+		Problem:       req.Problem,
+		Solution:      req.Solution,
+		NonGoals:      req.NonGoals,
+		Tributary:     req.Tributary,
+		ScopeDecision: req.ScopeDecision,
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return web.EditIdeaResp{}, http.StatusBadRequest, err
+	}
+	out, errOut, code, err := e.run(ctx, string(body), "idea", "--owner-edit", req.ID, "--hash", req.Hash)
+	if err != nil {
+		st, mapped := mapEngineError(out, errOut, code, err)
+		return web.EditIdeaResp{}, st, mapped
+	}
+	var resp web.EditIdeaResp
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) == 0 || json.Unmarshal([]byte(strings.TrimSpace(lines[len(lines)-1])), &resp) != nil || !resp.OK {
+		return web.EditIdeaResp{}, http.StatusInternalServerError, fmt.Errorf("unexpected edit-idea output: %q", strings.TrimSpace(out))
+	}
+	return resp, http.StatusOK, nil
+}
+
+// ChallengeIdea re-queues a backlog idea through `zn idea --owner-challenge`.
+func (e *engineRunner) ChallengeIdea(ctx context.Context, req web.ChallengeIdeaReq) (web.ChallengeIdeaResp, int, error) {
+	out, errOut, code, err := e.run(ctx, "", "idea", "--owner-challenge", req.ID, "--hash", req.Hash)
+	if err != nil {
+		st, mapped := mapEngineError(out, errOut, code, err)
+		return web.ChallengeIdeaResp{}, st, mapped
+	}
+	var resp web.ChallengeIdeaResp
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) == 0 || json.Unmarshal([]byte(strings.TrimSpace(lines[len(lines)-1])), &resp) != nil || !resp.OK {
+		return web.ChallengeIdeaResp{}, http.StatusInternalServerError, fmt.Errorf("unexpected challenge-idea output: %q", strings.TrimSpace(out))
+	}
+	return resp, http.StatusOK, nil
 }
 
 // ReleaseClaim frees a silent live claim in live.Core or releases an orphaned/active tracker claim via `zn release --owner-release`.

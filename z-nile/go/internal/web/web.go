@@ -174,7 +174,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hd.Set("Referrer-Policy", "no-referrer")
 	hd.Set("X-Frame-Options", "DENY")
 	hd.Set("Content-Security-Policy", csp)
-	if postOnlyRoutes[r.URL.Path] {
+	if postOnlyRoutes[r.URL.Path] { // includes /api/ideas, /api/ideas/edit, /api/ideas/challenge
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
 			h.refuse(w, http.StatusMethodNotAllowed, "this route accepts POST only")

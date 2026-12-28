@@ -1709,6 +1709,7 @@ func (r *reader) issueFact(id string) IssueFact {
 		ID: id, Root: a.root(), Status: effStatus, Raft: front["raft"], DesignReady: front["design"] == "ready",
 		Sized: sized, Deps: frontmatter.IDList(front["depends_on"]), Added: added, Level: level, Tributary: front["tributary"],
 		Type: iType, Project: projName, Cohort: front["cohort"], Touched: trackerfmt.TouchedModules(body), Solo: front["solo"] == "true",
+		IdeaState: front["idea"],
 		Questions: r.inTree[a.dir+"/questions.md"] || (r.mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(r.mainRoot), id, "questions.md"))),
 	}
 	fact.Mine = fact.Status == "preparing" && r.mainRoot != "" && guardutil.IsDir(filepath.Join(r.mainRoot, ".worktree", "prep-"+front["slug"]))

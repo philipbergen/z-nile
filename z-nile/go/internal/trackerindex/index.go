@@ -26,6 +26,7 @@ import (
 	"znile/internal/explainer"
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
+	"znile/internal/ideawork"
 	"znile/internal/projects"
 	"znile/internal/questions"
 	"znile/internal/stageproof"
@@ -1102,6 +1103,23 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 		item.ReviewFiles = reviewFiles
 
 		if kind == "issue" {
+			if docText != "" {
+				sum := sha256.Sum256([]byte(docText))
+				item.DocHash = hex.EncodeToString(sum[:])
+			}
+			hasAnyIdeaRev := item.HasIdeaReview
+			if !hasAnyIdeaRev {
+				for k := range reviewFiles {
+					if strings.HasPrefix(k, "idea-review-") && strings.HasSuffix(k, ".md") {
+						hasAnyIdeaRev = true
+						break
+					}
+				}
+			}
+			item.Captured = ideawork.IsCaptured(item.Idea, hasAnyIdeaRev)
+			if where == "backlog" {
+				item.IdeaStage = string(ideawork.ClassifyIdeaState(item.EffectiveStatus, item.Design, item.Idea, len(item.OpenHuman)))
+			}
 			item.ApprovalMode = fm["approval"]
 			if guessesErr != "" {
 				item.ApprovalContractErr = guessesErr

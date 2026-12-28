@@ -12,6 +12,7 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gittest"
+	"znile/internal/ideawork"
 	"znile/internal/projects"
 )
 
@@ -595,5 +596,77 @@ func TestCaptureScopeDecisions(t *testing.T) {
 	}
 	if why := CaptureScope(diffMod, "origin/main", makeReader(validD1, rewrittenD1)); !strings.Contains(why, "append-only") {
 		t.Fatalf("expected rewrite refusal, got %q", why)
+	}
+}
+
+func TestQueuedIdeaRechallengeScope(t *testing.T) {
+	t.Parallel()
+	const id = "f0042"
+	docPath := root + "/issues/" + id + "/" + id + ".md"
+	revPath := root + "/issues/" + id + "/idea-review-001.md"
+	refPath := root + "/issues/" + id + "/idea-refute-001.md"
+	baseQueued := "---\nid: " + id + "\ntype: feature\ntitle: Queued idea\nslug: queued-idea\ndesign: draft\nidea: queued\nstatus: new-a-b-c\n---\n\n# " + id + ": Queued idea\n\n## Problem\n- p\n"
+	headChallenged := strings.Replace(baseQueued, "idea: queued", "idea: challenged", 1)
+	freshRev := "# Idea review 001\nBasis: " + ideawork.BasisDigest(baseQueued) + "\n\n## Verdict\napprove\n"
+	staleRev := "# Idea review 001\nBasis: 0000000000000000000000000000000000000000000000000000000000000000\n\n## Verdict\napprove\n"
+	baseUnch := strings.Replace(baseQueued, "idea: queued", "idea: unchallenged", 1)
+
+	makeReader := func(baseDoc, headDoc, rev string) ScopeReader {
+		return ScopeReader{
+			RegistryAt: func(string) (projects.Registry, error) {
+				return projects.Registry{Projects: []projects.Project{{Name: "z-nile", Root: root}}}, nil
+			},
+			ModeAtHead: func(string) (string, bool) { return plainFile, true },
+			Show: func(revName, p string) (string, bool) {
+				switch {
+				case p == docPath && revName == "origin/main":
+					return baseDoc, true
+				case p == docPath && revName == "HEAD":
+					return headDoc, true
+				case p == revPath && revName == "HEAD":
+					return rev, rev != ""
+				default:
+					return "", false
+				}
+			},
+			ListAtBase:        func(string, string) (string, int, bool) { return "", 0, true },
+			HasOpenIdeaRework: func(string, string, string) bool { return false },
+			IsQueuedIdea: func(gotID, _, _ string) bool {
+				return gotID == id && strings.Contains(baseDoc, "idea: queued")
+			},
+			HasFreshHeadIdeaReview: func(gotID, _, _ string) bool {
+				return gotID == id && ideawork.ReviewBasis(rev) == ideawork.BasisDigest(baseDoc)
+			},
+			IdeaRounds: func(string) int { return 1 },
+		}
+	}
+
+	diffRechallenge := "M\t" + docPath + "\nM\t" + revPath + "\nD\t" + refPath + "\n"
+	if why := CaptureScope(diffRechallenge, "origin/main", makeReader(baseQueued, headChallenged, freshRev)); why != "" {
+		t.Fatalf("expected queued re-challenge M review + D stale refute to pass, got %q", why)
+	}
+	if why := CaptureScope(diffRechallenge, "origin/main", makeReader(baseQueued, headChallenged, staleRev)); !strings.Contains(why, "Basis:") {
+		t.Fatalf("expected stale Basis: refusal, got %q", why)
+	}
+	if why := CaptureScope(diffRechallenge, "origin/main", makeReader(baseUnch, headChallenged, freshRev)); !strings.Contains(why, "not a capture change") {
+		t.Fatalf("expected unchallenged M/D review refusal, got %q", why)
+	}
+	// Editing the queued doc without transitioning idea: queued -> idea: challenged must not permit D or M on review files.
+	headStillQueued := strings.Replace(baseQueued, "- p", "- p2", 1)
+	if why := CaptureScope("M\t"+docPath+"\nD\t"+revPath+"\n", "origin/main", makeReader(baseQueued, headStillQueued, "")); !strings.Contains(why, "queued -> idea: challenged") {
+		t.Fatalf("expected refusal when deleting idea-review-001.md while keeping idea: queued, got %q", why)
+	}
+	if why := CaptureScope("M\t"+docPath+"\nM\t"+revPath+"\n", "origin/main", makeReader(baseQueued, headStillQueued, freshRev)); !strings.Contains(why, "queued -> idea: challenged") {
+		t.Fatalf("expected refusal when modifying idea-review-001.md while keeping idea: queued, got %q", why)
+	}
+	if why := CaptureScope("M\t"+docPath+"\nD\t"+refPath+"\n", "origin/main", makeReader(baseQueued, headStillQueued, "")); !strings.Contains(why, "queued -> idea: challenged") {
+		t.Fatalf("expected refusal when deleting idea-refute-001.md while keeping idea: queued, got %q", why)
+	}
+	isQ := func(gotID, _, _ string) bool { return gotID == id }
+	if why := QueuedIdeaSubjectRefusal("M\t"+docPath+"\n", "origin/main", "tracker: capture "+id, []string{root}, isQ); !strings.Contains(why, "tracker: new "+id) {
+		t.Fatalf("expected tracker: new subject refusal, got %q", why)
+	}
+	if why := QueuedIdeaSubjectRefusal("M\t"+docPath+"\n", "origin/main", "tracker: new "+id+" queued-idea", []string{root}, isQ); why != "" {
+		t.Fatalf("expected tracker: new subject to pass, got %q", why)
 	}
 }

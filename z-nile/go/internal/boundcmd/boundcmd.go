@@ -278,6 +278,9 @@ func terminalForm(word string, rest []string) bool {
 	if word == "release" {
 		return has["--owner-release"]
 	}
+	if word == "idea" {
+		return has["--owner-edit"] || has["--owner-challenge"]
+	}
 	if word == "rework" {
 		return has["--owner-apply"] || (!has["--lessons"] && !has["--help"])
 	}
@@ -298,12 +301,15 @@ func formAfter(rest []string) string {
 	if len(rest) >= 2 && rest[0] == "live" && rest[1] == "app" && terminalForm("app", rest[2:]) {
 		return "app"
 	}
-	if len(rest) > 0 && (rest[0] == "app" || rest[0] == "approve" || rest[0] == "rework" || rest[0] == "stack" || rest[0] == "new" || rest[0] == "release") && terminalForm(rest[0], rest[1:]) {
+	if len(rest) > 0 && (rest[0] == "app" || rest[0] == "approve" || rest[0] == "rework" || rest[0] == "stack" || rest[0] == "new" || rest[0] == "release" || rest[0] == "idea") && terminalForm(rest[0], rest[1:]) {
 		if rest[0] == "approve" && (slices.Contains(rest[1:], "--owner-apply") || slices.Contains(rest[1:], "--owner-answer")) {
 			return "owner-approve"
 		}
 		if rest[0] == "rework" && slices.Contains(rest[1:], "--owner-apply") {
 			return "owner-rework"
+		}
+		if rest[0] == "idea" {
+			return "owner-idea"
 		}
 		return rest[0]
 	}
@@ -410,6 +416,8 @@ func terminalSay(form string) string {
 		return "only the person records an approval: `zn new issue --owner-idea` is an owner UI action and runs only from the person's own terminal."
 	case "release":
 		return "only the person releases an owner claim: `zn release --owner-release` runs only from the owner UI. An agent may run plain `zn release <R-id> [--force]`."
+	case "owner-idea":
+		return "only the person records an approval: `zn idea --owner-edit` and `--owner-challenge` are owner UI actions and run only from the person's own terminal."
 	default:
 		return "`zn approve` in this form records an approval or starts a walkthrough, and only the person does that, in a terminal, even through `script`, `expect`, `unbuffer` or a here-string that feeds `y`. An agent may run `zn approve <id> --check`, `zn approve <scope> --queue` and `zn approve --ruling <run> <id> approve|change ...`, then asks the person to run `zn approve --apply <run>`."
 	}

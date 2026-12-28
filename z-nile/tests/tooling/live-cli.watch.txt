@@ -338,6 +338,7 @@ z-nile/go/internal/cmd/hooks/plan.go
 z-nile/go/internal/cmd/idea/cmd.go
 z-nile/go/internal/cmd/idea/idea.go
 z-nile/go/internal/cmd/idea/idea_test.go
+z-nile/go/internal/cmd/idea/owner.go
 z-nile/go/internal/cmd/idea/rotation_test.go
 z-nile/go/internal/cmd/idutil/apply.go
 z-nile/go/internal/cmd/idutil/evals_test.go
@@ -735,6 +736,8 @@ z-nile/go/internal/host/roles.go
 z-nile/go/internal/host/settings.go
 z-nile/go/internal/host/unusual.go
 z-nile/go/internal/host/unusual_test.go
+z-nile/go/internal/ideawork/ideawork.go
+z-nile/go/internal/ideawork/ideawork_test.go
 z-nile/go/internal/leadtime/leadtime.go
 z-nile/go/internal/lessonareas/lessonareas.go
 z-nile/go/internal/live/core.go

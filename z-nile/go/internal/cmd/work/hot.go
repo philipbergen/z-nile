@@ -489,6 +489,7 @@ func CollectHot(ctx context.Context, env guardutil.Env, asked string) (Input, bo
 			Cohort:      it.Cohort,
 			Touched:     it.Touched,
 			Solo:        it.Solo,
+			IdeaState:   it.Idea,
 			Questions:   it.HasQuestions || (mainRoot != "" && guardutil.IsFile(filepath.Join(spendutil.DispatchHomeAt(mainRoot), it.ID, "questions.md"))),
 			LightWhy:    "it is in a raft",
 		}

@@ -255,3 +255,50 @@ func TestNewIssueSlugRefusalAndNoOfflineHint(t *testing.T) {
 		t.Fatalf("expected cross-kind raft-only slug allowed, got %d: %s%s", code, out.String(), errBuf.String())
 	}
 }
+
+func TestNewIssueLocalTributaryAndOwnerUnknownTributary(t *testing.T) {
+	t.Parallel()
+	mainDir, wt, env := setupRepoFixture(t)
+	tribBody := "[[tributary]]\nname = \"ui\"\npurpose = \"UI work\"\n"
+	writeFile(t, filepath.Join(mainDir, ".trackers", "demo", "tributaries.toml"), tribBody)
+	writeFile(t, filepath.Join(wt, ".trackers", "demo", "tributaries.toml"), tribBody)
+	runGit(t, mainDir, env, "add", ".trackers/demo/tributaries.toml")
+	runGit(t, mainDir, env, "commit", "-qm", "add tributaries")
+	runGit(t, mainDir, env, "push", "-q", "origin", "main")
+
+	localEnv := append(append([]string(nil), env...), "PICKMAN_PUBLISH=0")
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), guardutil.Env{
+		RepoRoot: wt, Environ: localEnv, Stdout: &out, Stderr: &errBuf, SkipBeat: true,
+	}, []string{"issue", "f", "local-bad-trib", "--project", "demo", "--tributary", "nope"})
+	if code == 0 || !strings.Contains(errBuf.String(), "unknown tributary") {
+		t.Fatalf("expected local unknown tributary refusal, got code=%d err=%q", code, errBuf.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), guardutil.Env{
+		RepoRoot: wt, Environ: localEnv, Stdout: &out, Stderr: &errBuf, SkipBeat: true,
+	}, []string{"issue", "f", "local-good-trib", "--project", "demo", "--tributary", "ui"})
+	if code != 0 {
+		t.Fatalf("expected local valid tributary ok, got code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+	docPath := strings.TrimSpace(out.String())
+	b, err := os.ReadFile(filepath.Join(wt, docPath))
+	if err != nil {
+		t.Fatalf("read %s: %v", docPath, err)
+	}
+	if !strings.Contains(string(b), "tributary: ui\n") {
+		t.Fatalf("local issue missing tributary: ui:\n%s", b)
+	}
+
+	// Publishing --owner-idea with unknown tributary exits with code 2 (mapped to HTTP 400).
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), guardutil.Env{
+		RepoRoot: mainDir, Environ: env, Stdout: &out, Stderr: &errBuf, SkipBeat: true,
+	}, []string{"issue", "f", "owner-bad-trib", "--project", "demo", "--owner-idea", "--tributary", "nope"})
+	if code != 2 || !strings.Contains(errBuf.String(), "unknown tributary") {
+		t.Fatalf("expected --owner-idea unknown tributary exit 2, got code=%d err=%q", code, errBuf.String())
+	}
+}

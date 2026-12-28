@@ -473,7 +473,7 @@ func issueAnswer(i IssueFact, in *Input, waits []string, closure map[string]bool
 		}
 		return act(reworkDraftDecision(i, all))
 	}
-	if i.Status == "preparing" || (i.Status == "new" && i.DraftBlock != "") {
+	if i.Status == "preparing" || (i.Status == "new" && i.DraftBlock != "" && !(i.Raft == "" && i.IdeaState == "queued")) {
 		return memberAnswer(nil, i, all)
 	}
 	if i.Status == "prepared" && i.DesignReady && i.GroupedBy != "" {
@@ -783,14 +783,8 @@ func PickTributaryUnit(in Input, tributary string) (Decision, bool, error) {
 	decisions := make(map[string]Decision, len(theme))
 
 	capableOK := func(d Decision) bool {
-		if in.Capable == nil {
-			return true
-		}
-		activity, _, level := ActivityOf(in, d)
-		if activity == "" {
-			return true
-		}
-		return in.Capable.Lacks(activity, level, TurnIn(in, d, activity)) == ""
+		_, line := decisionLacks(in, d)
+		return line == ""
 	}
 
 	for _, id := range theme {
@@ -1035,7 +1029,7 @@ func (p picker) pick(tier int) (Decision, bool) {
 	}
 	// a prepared issue to ready (or cluster to raft/design first), one ready refuses to repair, an open rework (a raft's member first),
 	// a design of this checkout to resume, an issue to design
-	for _, action := range []string{"ready", "fix", "rework-draft", "resume", "draft"} {
+	for _, action := range []string{"ready", "fix", "rework-draft", "resume", "idea", "draft"} {
 		if action == "ready" {
 			if d, ok := p.clusterOrReady(tier); ok {
 				return d, true
@@ -1143,6 +1137,23 @@ func ActivityOf(in Input, d Decision) (activity, unit, level string) {
 	return activity, unit, level
 }
 
+// decisionLacks returns the unit and waiting line when in.Capable cannot deliver d (checking idea-challenge too for queued/unchallenged idea actions).
+func decisionLacks(in Input, d Decision) (unit, line string) {
+	activity, unit, level := ActivityOf(in, d)
+	if in.Capable == nil || activity == "" {
+		return unit, ""
+	}
+	turn := TurnIn(in, d, activity)
+	need := in.Capable.Lacks(activity, level, turn)
+	if need == "" && d.Action == "idea" {
+		need = in.Capable.Lacks("idea-challenge", "normal", turn)
+	}
+	if need == "" {
+		return unit, ""
+	}
+	return unit, fmt.Sprintf("%s%s: %s %s needs it and %s cannot deliver it", WaitingWords, need, unit, d.Action, in.Capable.CLI)
+}
+
 var raftID = regexp.MustCompile(`^R\d`)
 
 // Decide returns the one next action. With a capability, a unit whose next activity this CLI lacks is taken out of the candidates (never
@@ -1156,7 +1167,7 @@ func Decide(in Input) Decision {
 	var order []string
 	in.lacking = lacking
 	lackOf := func(d Decision) (unit, line string) {
-		activity, unit, level := ActivityOf(in, d)
+		activity, unit, _ := ActivityOf(in, d)
 		if in.MechanicalOnly && !mechanicalActions[d.Action] {
 			return unit, fmt.Sprintf("%s %s needs a model (--cli none runs only mechanical actions)", unit, d.Action)
 		}
@@ -1166,11 +1177,7 @@ func Decide(in Input) Decision {
 		if in.MechanicalOnly || in.Capable == nil || activity == "" {
 			return unit, ""
 		}
-		need := in.Capable.Lacks(activity, level, TurnIn(in, d, activity))
-		if need == "" {
-			return unit, ""
-		}
-		return unit, fmt.Sprintf("%s%s: %s %s needs it and %s cannot deliver it", WaitingWords, need, unit, d.Action, in.Capable.CLI)
+		return decisionLacks(in, d)
 	}
 	waitFor := func(unit, line string) Decision {
 		if raftID.MatchString(unit) {

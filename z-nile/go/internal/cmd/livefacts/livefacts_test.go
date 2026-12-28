@@ -552,3 +552,35 @@ func TestOwnershipFieldsAndInputsSig(t *testing.T) {
 		t.Fatalf("InputsSig did not change when Assignees changed: %q", sig0)
 	}
 }
+
+func TestUnitFactIdeaAndInputsSig(t *testing.T) {
+	t.Parallel()
+	m := TrackerModel{
+		Issues: []IssueFact{
+			{ItemFact: ItemFact{ID: "f0010", State: "backlog", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}, Idea: "queued", IdeaStage: "queued"}},
+			{ItemFact: ItemFact{ID: "f0011", State: "done", Project: "z-nile", Tributary: "ui", Themes: []string{"ui"}, Idea: "challenged", IdeaStage: "challenged"}},
+		},
+	}
+	uf, err := BuildUnits(UnitsInput{At: 1, Model: m})
+	if err != nil {
+		t.Fatalf("BuildUnits: %v", err)
+	}
+	byID := map[string]UnitFact{}
+	for _, u := range uf.Units {
+		byID[u.ID] = u
+	}
+	if byID["f0010"].Idea != "queued" || byID["f0010"].IdeaStage != "queued" {
+		t.Fatalf("f0010 idea fields = %+v", byID["f0010"])
+	}
+	if byID["f0011"].Idea != "" || byID["f0011"].IdeaStage != "" {
+		t.Fatalf("done f0011 should omit idea fields: %+v", byID["f0011"])
+	}
+	sig0 := InputsSig(m, "head", "", "")
+	m.Issues[0].Idea = "challenged"
+	sig1 := InputsSig(m, "head", "", "")
+	m.Issues[0].IdeaStage = "needs-ruling"
+	sig2 := InputsSig(m, "head", "", "")
+	if sig0 == sig1 || sig1 == sig2 {
+		t.Errorf("InputsSig missed Idea/IdeaStage change: %q %q %q", sig0, sig1, sig2)
+	}
+}

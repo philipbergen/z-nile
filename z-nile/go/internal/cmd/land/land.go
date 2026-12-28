@@ -17,6 +17,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/tributarydesc"
 	"znile/internal/gitx"
+	"znile/internal/ideawork"
 	"znile/internal/plumbing"
 	"znile/internal/projects"
 	"znile/internal/publish"
@@ -253,6 +254,26 @@ func (l *lander) take(base string) error {
 		text, _, code, err := cli.GitRun(l.ctx, l.env.RepoRoot, l.env.Environ, "show", rev+":"+path)
 		return text, err == nil && code == 0
 	}
+	isQueuedIdea := func(id, root, base string) bool {
+		doc, ok := show(base, root+"/issues/"+id+"/"+id+".md")
+		if !ok {
+			return false
+		}
+		fm := cli.LenientFront(doc)
+		return fm["idea"] == "queued" && fm["design"] == "draft"
+	}
+	hasFreshHeadIdeaReview := func(id, root, base string) bool {
+		baseDoc, okBase := show(base, root+"/issues/"+id+"/"+id+".md")
+		if !okBase {
+			return false
+		}
+		review, okRev := show("HEAD", root+"/issues/"+id+"/idea-review-001.md")
+		if !okRev || strings.TrimSpace(review) == "" {
+			return false
+		}
+		basis := ideawork.ReviewBasis(review)
+		return basis != "" && basis == ideawork.BasisDigest(baseDoc)
+	}
 	refused := CaptureScope(diff, base, ScopeReader{
 		RegistryAt: func(string) (projects.Registry, error) { return reg, nil },
 		ModeAtHead: func(path string) (string, bool) {
@@ -265,7 +286,9 @@ func (l *lander) take(base string) error {
 			listed, _, code, err := cli.GitRun(l.ctx, l.env.RepoRoot, l.env.Environ, "ls-tree", base, "--", path)
 			return listed, code, err == nil && code == 0
 		},
-		HasOpenIdeaRework: reworks.idea,
+		HasOpenIdeaRework:      reworks.idea,
+		IsQueuedIdea:           isQueuedIdea,
+		HasFreshHeadIdeaReview: hasFreshHeadIdeaReview,
 		IdeaRounds: func(base string) int {
 			return ideaRoundsAt(l, base, ".")
 		},
@@ -279,6 +302,9 @@ func (l *lander) take(base string) error {
 		}
 		subject, _, _ = strings.Cut(subject, "\n")
 		refused = IdeaReworkSubjectRefusal(diff, base, subject, reg.Roots(), reworks.idea)
+		if refused == "" {
+			refused = QueuedIdeaSubjectRefusal(diff, base, subject, reg.Roots(), isQueuedIdea)
+		}
 		if refused == "" {
 			refused = SteelmanRefusal(diff, subject, reg.Roots(), show, base)
 		}

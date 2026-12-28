@@ -16,6 +16,8 @@ type ItemFact struct {
 	ClaimedAt   string   // the day the stamp was written, where git says
 	Asks        bool     // it or a member holds questions.md
 	DesignStage string   // frontmatter `design:` stage ("draft", "reviewed", or "ready")
+	Idea        string   // frontmatter `idea:` key ("queued", "unchallenged", "challenged")
+	IdeaStage   string   // classified backlog idea maturation stage
 	OpenHuman   []string // unresolved `## Open to the human` finding identifiers
 	InFlight    bool     // it is in active/
 	Work        bool     // an open raft with members, or an open issue in no raft

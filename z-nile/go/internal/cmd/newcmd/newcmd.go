@@ -97,6 +97,28 @@ type slugTakenError struct {
 
 func (e slugTakenError) Error() string { return e.msg }
 
+type badInputError struct {
+	msg string
+}
+
+func (e badInputError) Error() string { return e.msg }
+
+func validateTributaryText(tributary, tribText string, hasTrib bool, root string) error {
+	if !hasTrib {
+		return badInputError{msg: fmt.Sprintf("unknown tributary %q: %s/%s not found", tributary, root, query.TributariesFile)}
+	}
+	defs, err := query.ParseTributaries(tribText)
+	if err != nil {
+		return badInputError{msg: err.Error()}
+	}
+	for _, td := range defs {
+		if td.Name == tributary {
+			return nil
+		}
+	}
+	return badInputError{msg: fmt.Sprintf("unknown tributary %q in %s/%s", tributary, root, query.TributariesFile)}
+}
+
 func slugTakenHere(repoRoot string, reg projects.Registry, kind, slug string) error {
 	if slug == "" {
 		return nil
@@ -232,6 +254,7 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		"--desc-stdin": false,
 		"--title":      true,
 		"--project":    true,
+		"--tributary":  true,
 		"--raft":       true,
 		"--desc":       true,
 		"--fixes":      true,
@@ -305,6 +328,16 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 		}
 		if len(customTitle) > 120 || hasBadSingleLineControl(customTitle) {
 			return ownerErr(2, "invalid --title: must be single-line printable text within 120 bytes")
+		}
+	}
+	tributary := ""
+	if vals := opts["--tributary"]; len(vals) > 0 {
+		tributary = strings.TrimSpace(vals[0])
+		if tributary != "" && (hasBadSingleLineControl(tributary) || len(tributary) > 64) {
+			if ownerIdea {
+				return ownerErr(2, "invalid --tributary: %q", tributary)
+			}
+			return stateutil.CLIFailf("invalid --tributary: %q", tributary)
 		}
 	}
 	if descStdin {
@@ -542,6 +575,15 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 			if serr := slugRefusal(ctx, e, tracker.Registry, snap, "issue", slug); serr != nil {
 				return nil, serr
 			}
+			if tributary != "" {
+				tribText, hasTrib, terr := snap.Read(root + "/" + query.TributariesFile)
+				if terr != nil {
+					return nil, terr
+				}
+				if verr := validateTributaryText(tributary, tribText, hasTrib, root); verr != nil {
+					return nil, verr
+				}
+			}
 			ids := stateutil.IDsOf(snap.Paths, store.KindIssue)
 			ids = append(ids, stateutil.LocalIDs(e.RepoRoot, tracker.Registry, "issue")...)
 			n, hasCounter, raise, rerr := stateutil.ReserveID("issue", ids, snap.Read, snap.Counter)
@@ -601,7 +643,17 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 					}
 				}
 			} else {
-				doc, derr = stateutil.WithFront(doc, "idea", "unchallenged")
+				ideaState := "unchallenged"
+				if ownerIdea {
+					ideaState = "queued"
+				}
+				doc, derr = stateutil.WithFront(doc, "idea", ideaState)
+				if derr != nil {
+					return nil, derr
+				}
+			}
+			if tributary != "" {
+				doc, derr = stateutil.WithFront(doc, "tributary", tributary)
 				if derr != nil {
 					return nil, derr
 				}
@@ -655,6 +707,13 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 					return ownerErr(1, "new: %s", se.msg)
 				}
 				return stateutil.CLIFail("new: " + se.msg)
+			}
+			var bi badInputError
+			if errors.As(perr, &bi) {
+				if ownerIdea {
+					return ownerErr(2, "new: %s", bi.msg)
+				}
+				return stateutil.CLIFail("new: " + bi.msg)
 			}
 			if ownerIdea {
 				return ownerErr(3, "new: could not publish to origin/main: %s", perr.Error())
@@ -776,6 +835,19 @@ func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 		}
 	} else {
 		doc, err = stateutil.WithFront(doc, "idea", "unchallenged")
+		if err != nil {
+			return err
+		}
+	}
+	if tributary != "" {
+		tribBytes, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(root), query.TributariesFile))
+		if rerr != nil && !os.IsNotExist(rerr) {
+			return stateutil.EngineErr(rerr)
+		}
+		if verr := validateTributaryText(tributary, string(tribBytes), rerr == nil, root); verr != nil {
+			return stateutil.CLIFail("new: " + verr.Error())
+		}
+		doc, err = stateutil.WithFront(doc, "tributary", tributary)
 		if err != nil {
 			return err
 		}
