@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"znile/internal/decisions"
 	"znile/internal/explainer"
 	"znile/internal/live"
 	"znile/internal/projects"
@@ -129,6 +130,10 @@ type IndexedItem struct {
 	Design              string
 	Risk                string
 	Assignees           []string
+	WorkedBy            []string
+	DecisionsText       string
+	Decisions           *decisions.Document
+	DecisionsErrs       []string
 	ApprovalMode        string
 	UnitMode            string
 	ProvenanceText      string

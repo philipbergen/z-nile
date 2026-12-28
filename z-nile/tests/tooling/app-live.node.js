@@ -79,7 +79,7 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
   const escLine = /const esc = (s => String\(s == null[^\n]*);\n/.exec(page);
   check("index.html keeps single-line esc", !!escLine);
   const f = sampleFacts();
-  const pinNow = p => { p.box.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [NOW_MS])); } static now() { return NOW_MS; } }; return p; };
+  const pinNow = (p, ms = NOW_MS) => { p.box.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } }; return p; };
   const h = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: NOW_MS, facts: f }));
   await h.flush();
   h.run("renderView();");
@@ -443,6 +443,189 @@ check("live.js has zero web storage/cookie access", !/\b(localStorage|sessionSto
     gpSp().getAttribute("data-selected") === "f9999" &&
     !!gpSp().querySelector('[data-gp-act="back-to-trib"]') &&
     H.textOf(H.parse(gpSp().innerHTML)).includes("No unit f9999 in the tracker."));
+
+  // 15. f0745: 6-band vertical axis, deadline drift/urgency cues, ownership + 5 fast filters, and Approval Walkthrough.
+  {
+    const F_NOW = Date.parse("2026-06-15T12:00:00Z");
+    const F_S = F_NOW / 1000;
+    const DAY = 86400;
+    const f745 = {
+      "/api/state": { seq: 1, now: F_S, workers: [], claims: [] },
+      "/api/units": {
+        state: "ok",
+        facts: {
+          version: 1, at: F_S, commit: "abc", sig: "f0745-live", withdrawn_cut: 0, dropped: 0,
+          units: [
+            { id: "f0701", kind: "ticket", title: "Active work", project: "z-nile", state: "active", tributary: "alpha", themes: ["alpha"], raft: "", members: [], depends_on: [], risk: "risky", assignees: ["alice"], worked_by: ["bot-a"], decisions_count: 2, since: F_S - DAY },
+            { id: "f0702", kind: "ticket", title: "Ready work", project: "z-nile", state: "backlog", tributary: "beta", themes: ["beta"], raft: "", members: [], depends_on: [], risk: "easy", assignees: ["bob"], worked_by: ["bot-b"], decisions_none: true, since: F_S - 2 * DAY },
+            { id: "c0703", kind: "ticket", title: "Recent done", project: "z-nile", state: "done", tributary: "gamma", themes: ["gamma"], raft: "", members: [], depends_on: [], risk: "normal", since: F_S - 3 * DAY },
+            { id: "c0704", kind: "ticket", title: "Old done", project: "z-nile", state: "done", tributary: "delta", themes: ["delta"], raft: "", members: [], depends_on: [], risk: "normal", since: F_S - 10 * DAY },
+          ],
+        },
+      },
+      "/api/themes": {
+        state: "ok",
+        facts: {
+          version: 1, at: F_S, live: true, approvalsScope: "", commit: "abc", dropped: 0,
+          themes: [
+            { id: "alpha", project: "z-nile", title: "Alpha", purpose: "A", deadline: "2026-06-15", poc: "philip", assignees: ["alice"], counts: {}, units: [], workers: [] },
+            { id: "beta", project: "z-nile", title: "Beta", purpose: "B", deadline: "2026-06-19", poc: "maya", assignees: ["bob"], counts: {}, units: [], workers: [] },
+            { id: "gamma", project: "z-nile", title: "Gamma", purpose: "G", deadline: "2026-06-10", poc: "philip", assignees: [], counts: {}, units: [], workers: [] },
+            { id: "delta", project: "z-nile", title: "Delta", purpose: "D", deadline: "2026-06-01", poc: "philip", assignees: [], counts: {}, units: [], workers: [] },
+          ],
+        },
+      },
+      "/api/approvals": { state: "ok", facts: { version: 2, at: F_S, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+      "/api/item/f0701": {
+        state: "ok",
+        item: {
+          id: "f0701", kind: "ticket", title: "Active work", project: "z-nile", state: "active", tributary: "alpha", raft: "", members: [], depends_on: [], risk: "risky",
+          assignees: ["alice"], worked_by: ["bot-a"], design: [{ heading: "Design", text: "Unclipped f0701 design", size: 22 }], extra: [], specs: [], guesses: [], reviews: [], refutes: [], open_human: [], rework: [], links: {},
+          decisions: { none: false, entries: [
+            { id: "D1", stage: "design", date: "2026-06-14", title: "Choice one", trigger: "choice", choice: "A", alternatives: "B", pros: "P", cons: "C", ref: "none" },
+            { id: "D2", stage: "implementation", date: "2026-06-15", title: "Choice two", trigger: "assumption", choice: "C", alternatives: "D", pros: "P2", cons: "C2", ref: "none" },
+          ] },
+        },
+      },
+    };
+    const h745 = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: F_NOW, facts: f745 }), F_NOW);
+    for (let i = 0; i < 6; i++) await h745.flush();
+    const axis = h745.elOf('[data-gp-axis="vertical"]');
+    check("f0745: vertical axis and 6-band order rendered", !!axis &&
+      h745.all("[data-gp-section]").map(el => el.getAttribute("data-gp-section")).join(",") === "running,ready,recent,done");
+    check("f0745: data-axis-state attributes match bands",
+      h745.elOf('[data-gp-section="running"]').getAttribute("data-axis-state") === "active" &&
+      h745.elOf('[data-gp-section="ready"]').getAttribute("data-axis-state") === "upcoming" &&
+      h745.elOf('[data-gp-section="recent"]').getAttribute("data-axis-state") === "completed" &&
+      h745.elOf('[data-gp-section="done"]').getAttribute("data-axis-state") === "completed");
+    check("f0745: deadline urgency due today vs soon vs done",
+      h745.elOf('[data-col-trib="alpha"]').getAttribute("data-deadline-urgency") === "urgent" &&
+      h745.elOf('[data-col-trib="beta"]').getAttribute("data-deadline-urgency") === "soon" &&
+      h745.elOf('[data-col-trib="gamma"]').getAttribute("data-deadline-urgency") === "done");
+    // Open walkthrough, advance, open design, verify Back preserves step
+    h745.click('[data-gp-open-walk="f0701"]');
+    for (let i = 0; i < 4; i++) await h745.flush();
+    const sp745 = () => h745.elOf(".gv-sidepane");
+    check("f0745: walkthrough opens with step 1",
+      sp745().getAttribute("data-sp-view") === "walkthrough" &&
+      sp745().innerHTML.includes("Choice one"));
+    h745.click('[data-gp-walk="next"]'); await h745.flush();
+    check("f0745: walkthrough advances to step 2", sp745().innerHTML.includes("Choice two"));
+    h745.click('[data-gp-walk-open="design"]'); await h745.flush();
+    check("f0745: Open full design switches to item view design tab",
+      sp745().getAttribute("data-sp-view") === "item" &&
+      sp745().querySelectorAll("[data-gv-sp-tab]").map(e => e.getAttribute("data-gv-sp-tab")).join(",") === "summary,design,tests,reviews,diff" &&
+      sp745().innerHTML.includes("Unclipped f0701 design"));
+    h745.click('[data-gp-act="back-to-walkthrough"]'); await h745.flush();
+    check("f0745: Back to walkthrough restores step 2",
+      sp745().getAttribute("data-sp-view") === "walkthrough" &&
+      sp745().innerHTML.includes("Choice two"));
+    // Undated done unit visibility check under preset=all (pure buildModel) vs default month
+    const fUndated = JSON.parse(JSON.stringify(f745));
+    fUndated["/api/units"].facts.units.push({ id: "c0705", kind: "ticket", title: "Undated done", project: "z-nile", state: "done", tributary: "epsilon", themes: ["epsilon"], raft: "", members: [], depends_on: [], risk: "normal" });
+    const hUn = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: F_NOW, facts: fUndated }), F_NOW);
+    for (let i = 0; i < 6; i++) await hUn.flush();
+    check("f0745: undated done excluded in month preset", hUn.doc.querySelector('[data-col-trib="epsilon"]') === null);
+    const mAll = hUn.box.LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => "", WSTATE: {}, fmtDur: () => "", ptTime: () => "", pl: () => "", now: () => F_NOW }).god.buildModel({
+      unitsResp: fUndated["/api/units"], themesResp: fUndated["/api/themes"], approvalsResp: fUndated["/api/approvals"], stateResp: fUndated["/api/state"],
+      layout: "grand-plan", timeline: { preset: "all", from: "", to: "" }, doneScope: "all", nowMs: F_NOW,
+    });
+    check("f0745: undated done visible in grand-plan preset=all", mAll.grandPlan.done.some(c => c.tributary === "epsilon"));
+  }
+
+  // 16. f0745 review-001 regressions (F1 raft decisions aggregation, F3 outbox walkthrough reset, F5 claim dedup & sidepane parity).
+  {
+    const R_NOW = Date.parse("2026-06-15T12:00:00Z");
+    const R_S = R_NOW / 1000;
+    const fRev = {
+      "/api/state": { seq: 1, now: R_S, workers: [], claims: [{ unit: "f0801", activity: "build", worker: "bot@host", since: R_S - 60 }] },
+      "/api/units": {
+        state: "ok",
+        facts: {
+          version: 1, at: R_S, commit: "abc", sig: "f0745-rev1", withdrawn_cut: 0, dropped: 0,
+          units: [
+            // Realistic trackerindex-shaped raft: no decisions_count/decisions_none on raft itself.
+            { id: "R0800", kind: "raft", title: "Real raft", project: "z-nile", state: "active", tributary: "ui", themes: ["ui"], raft: "", members: ["f0801"], depends_on: [], risk: "risky", since: R_S - 100 },
+            { id: "f0801", kind: "ticket", title: "Raft member", project: "z-nile", state: "active", tributary: "ui", themes: ["ui"], raft: "R0800", members: [], depends_on: [], risk: "risky", assignees: ["alice"], worked_by: ["bot@host"], decisions_count: 2, since: R_S - 100 },
+            { id: "f0802", kind: "ticket", title: "Outbox target", project: "z-nile", state: "backlog", tributary: "ui", themes: ["ui"], raft: "", members: [], depends_on: [], risk: "normal", has_questions: true, decisions_count: 1, since: R_S - 200 },
+            { id: "c0803", kind: "ticket", title: "Closed with dec", project: "z-nile", state: "closed", tributary: "ui", themes: ["ui"], raft: "", members: [], depends_on: [], risk: "easy", decisions_count: 1 },
+          ],
+        },
+      },
+      "/api/themes": { state: "ok", facts: { version: 1, at: R_S, live: true, approvalsScope: "", commit: "abc", dropped: 0, themes: [] } },
+      "/api/approvals": { state: "ok", facts: { version: 2, at: R_S, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+      "/api/item/R0800": {
+        state: "ok",
+        item: {
+          id: "R0800", kind: "raft", title: "Real raft", project: "z-nile", state: "active", tributary: "ui", raft: "", members: ["f0801"], depends_on: [], risk: "risky",
+          design: [], extra: [], specs: [], guesses: [], reviews: [], refutes: [], open_human: [], rework: [], links: {},
+          member_items: [{
+            id: "f0801", title: "Raft member", state: "active", assignees: ["alice"], worked_by: ["bot@host"], design: [], extra: [],
+            decisions: { none: false, entries: [
+              { id: "D1", stage: "design", date: "2026-06-14", title: "Raft step 1", trigger: "choice", choice: "A", alternatives: "B", pros: "P", cons: "C", ref: "none" },
+              { id: "D2", stage: "implementation", date: "2026-06-15", title: "Raft step 2", trigger: "assumption", choice: "C", alternatives: "D", pros: "P2", cons: "C2", ref: "none" },
+            ] },
+          }],
+        },
+      },
+      "/api/item/f0802": {
+        state: "ok",
+        item: {
+          id: "f0802", kind: "ticket", title: "Outbox target", project: "z-nile", state: "backlog", tributary: "ui", raft: "", members: [], depends_on: [], risk: "normal",
+          design: [], extra: [], specs: [], guesses: [], reviews: [], refutes: [], open_human: [], rework: [], links: {},
+          decisions: { none: false, entries: [{ id: "D1", stage: "design", date: "2026-06-14", title: "F0802 step 1", trigger: "choice", choice: "X", alternatives: "Y", pros: "P", cons: "C", ref: "none" }] },
+        },
+      },
+    };
+    const hRev = pinNow(H.loadPage({ dir, protocol: "http:", hash: "#/god", live: true, now: R_NOW, facts: fRev }), R_NOW);
+    for (let i = 0; i < 6; i++) await hRev.flush();
+    const spRev = () => hRev.elOf(".gv-sidepane");
+
+    // F1: raft card shows Walk (2), walkthroughQueue contains R0800 (not f0801 or closed c0803)
+    const rWalkBtn = hRev.doc.querySelector('[data-gp-open-walk="R0800"]');
+    check("f0745 F1: trackerindex-shaped raft card renders Walk (2)", !!rWalkBtn && rWalkBtn.textContent.includes("2"));
+    const godApi = hRev.box.LiveApp.make({ esc: s => String(s), mono: s => s, ic: () => "", WSTATE: {}, fmtDur: () => "", ptTime: () => "", pl: () => "", now: () => R_NOW }).god;
+    const mRev = godApi.buildModel({ unitsResp: fRev["/api/units"], themesResp: fRev["/api/themes"], approvalsResp: fRev["/api/approvals"], stateResp: fRev["/api/state"], layout: "grand-plan", nowMs: R_NOW });
+    const qRev = godApi.walkthroughQueue(mRev);
+    check("f0745 F1: walkthroughQueue maps members to parent raft and skips closed",
+      qRev.includes("R0800") && !qRev.includes("f0801") && !qRev.includes("c0803"));
+
+    // F5: active bus claim bot@host deduplicates with worked_by: ["bot@host"] (exactly 1 worked-by filter chip and 1 chip on f0801)
+    const wbOpts = hRev.all('[data-gv-filter="worked-by"]').map(el => el.getAttribute("data-value"));
+    check("f0745 F5: bot@host claim deduplicates in worked-by filter options",
+      wbOpts.length === 1 && wbOpts[0] === "bot@host", JSON.stringify(wbOpts));
+
+    // F1 + F5: raft sidepane shows aggregated assignees, worked-by, and Walkthrough button
+    hRev.click('[data-node-id="R0800"]');
+    for (let i = 0; i < 4; i++) await hRev.flush();
+    check("f0745 F1+F5: raft item sidepane shows Walkthrough, assignees, and worked-by",
+      !!spRev().querySelector('[data-gp-open-walk="R0800"]') &&
+      spRev().innerHTML.includes("alice") &&
+      spRev().innerHTML.includes("bot@host"));
+
+    // F3: clicking outbox row from walkthrough mode resets to item view with no Back to walkthrough
+    hRev.click('[data-gp-open-walk="R0800"]');
+    for (let i = 0; i < 4; i++) await hRev.flush();
+    hRev.click('[data-gp-walk="next"]'); await hRev.flush();
+    hRev.click('.gv-outbox-row[data-outbox-id="f0802"]');
+    for (let i = 0; i < 4; i++) await hRev.flush();
+    check("f0745 F3: outbox click from walkthrough resets to item view cleanly",
+      spRev().getAttribute("data-sp-view") === "item" &&
+      spRev().getAttribute("data-selected") === "f0802" &&
+      !spRev().querySelector('[data-gp-act="back-to-walkthrough"]'));
+
+    // F3: clicking outbox row from walkReturn=true item view clears stale Back to walkthrough
+    hRev.click('[data-gp-open-walk="R0800"]');
+    for (let i = 0; i < 4; i++) await hRev.flush();
+    hRev.click('[data-gp-walk-open="design"]'); await hRev.flush();
+    check("f0745 F3 setup: walkReturn Back button visible", !!spRev().querySelector('[data-gp-act="back-to-walkthrough"]'));
+    hRev.click('.gv-outbox-row[data-outbox-id="f0802"]');
+    for (let i = 0; i < 4; i++) await hRev.flush();
+    check("f0745 F3: outbox click from walkReturn item view clears Back to walkthrough",
+      spRev().getAttribute("data-sp-view") === "item" &&
+      spRev().getAttribute("data-selected") === "f0802" &&
+      !spRev().querySelector('[data-gp-act="back-to-walkthrough"]'));
+  }
 
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error("app-live crashed: " + (e && e.stack || e)); process.exit(1); });

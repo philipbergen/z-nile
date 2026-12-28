@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"znile/internal/decisions"
 	"znile/internal/explainer"
 	"znile/internal/frontmatter"
 	"znile/internal/gitx"
@@ -457,11 +458,17 @@ func shouldReadItemFile(where, id, rel string) bool {
 	if rel == id+".md" {
 		return true
 	}
-	if where == "done" || where == "retired" {
-		return rel == "approval.md"
+	if where == "done" {
+		if rel == "approval.md" || rel == "decisions.md" || rel == "provenance.md" || rel == "spend.md" {
+			return true
+		}
+		return strings.HasPrefix(rel, "spend.d/") && (strings.HasSuffix(rel, ".tsv") || strings.HasSuffix(rel, ".md"))
+	}
+	if where == "retired" {
+		return rel == "approval.md" || rel == "decisions.md"
 	}
 	switch rel {
-	case "check.sh", "guesses.md", "approval.md", "provenance.md", "rework.md", "idea-review-001.md", "idea-refute-001.md", "questions.md", "trace.md", "spend.md", "explainer.html":
+	case "check.sh", "guesses.md", "approval.md", "decisions.md", "provenance.md", "rework.md", "idea-review-001.md", "idea-refute-001.md", "questions.md", "trace.md", "spend.md", "explainer.html":
 		return true
 	}
 	if strings.HasPrefix(rel, "spend.d/") && (strings.HasSuffix(rel, ".tsv") || strings.HasSuffix(rel, ".md")) {
@@ -800,6 +807,83 @@ func parseCommittedSpend(files map[string]string) []trackerfmt.SpendRow {
 	return rows
 }
 
+func workedByOf(provenanceText string, spend []trackerfmt.SpendRow, busTSVs map[string]string, lifeCut, claimWorker string) []string {
+	var raw []string
+	if cw := strings.TrimSpace(claimWorker); cw != "" {
+		raw = append(raw, cw)
+	}
+	allSpend := make([]trackerfmt.SpendRow, 0, len(spend)+len(busTSVs)*4)
+	seenSpend := make(map[string]bool, len(spend)+len(busTSVs)*4)
+	for _, r := range spend {
+		allSpend = append(allSpend, r)
+		seenSpend[trackerfmt.RenderSpendTSVRow(r)] = true
+	}
+	if len(busTSVs) > 0 {
+		keys := make([]string, 0, len(busTSVs))
+		for k := range busTSVs {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			parsed, err := trackerfmt.ParseSpendTSV(busTSVs[k])
+			if err != nil {
+				continue
+			}
+			for _, r := range parsed {
+				if lifeCut != "" && len(r.When) >= len(lifeCut) && r.When[:len(lifeCut)] < lifeCut {
+					continue
+				}
+				key := trackerfmt.RenderSpendTSVRow(r)
+				if seenSpend[key] {
+					continue
+				}
+				seenSpend[key] = true
+				allSpend = append(allSpend, r)
+			}
+		}
+	}
+	for _, phase := range []string{"deliver", "build"} {
+		var best *trackerfmt.SpendRow
+		for i := range allSpend {
+			r := allSpend[i]
+			if r.Phase == phase && r.Model != "" {
+				if best == nil || r.When >= best.When {
+					rc := r
+					best = &rc
+				}
+			}
+		}
+		if best != nil {
+			raw = append(raw, best.Model)
+			break
+		}
+	}
+	if provenanceText != "" {
+		if rows, err := trackerfmt.ParseProvenance(provenanceText); err == nil {
+			for _, row := range rows {
+				switch row.Event {
+				case "delivered", "unblocked", "rafted", "confirmed", "ranked":
+				default:
+					continue
+				}
+				actor := strings.TrimSuffix(row.Actor, " (from git, first add)")
+				actor = strings.TrimSuffix(actor, " (from git)")
+				actor = strings.TrimSpace(actor)
+				if actor == "" || actor == "unknown" {
+					continue
+				}
+				raw = append(raw, actor)
+			}
+		}
+	}
+	kept, _ := trackerfmt.SanitizeAssignees(raw)
+	if len(kept) == 0 {
+		return nil
+	}
+	sort.Strings(kept)
+	return kept
+}
+
 func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHAs map[string]string, legacyDoc string, templates map[string]bool, promotedSpecs map[string]string, preCodeOff bool) IndexedItem {
 	docRel := id + ".md"
 	docText, docExists := files[docRel]
@@ -925,6 +1009,24 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 		item.IdeaReviewText = irText
 		item.IdeaApproved = trackerfmt.VerdictPasses(trackerfmt.VerdictOf(irText))
 	}
+	if kind == "issue" {
+		item.ProvenanceText = files["provenance.md"]
+		item.CommittedSpend = parseCommittedSpend(files)
+		if dText, ok := files["decisions.md"]; ok {
+			item.DecisionsText = dText
+			doc, derrs := decisions.Parse(dText)
+			if len(derrs) == 0 {
+				item.Decisions = &doc
+			} else {
+				item.DecisionsErrs = derrs
+			}
+		}
+		lifeCut := ""
+		if len(item.Created) >= 10 {
+			lifeCut = item.Created[:10]
+		}
+		item.WorkedBy = workedByOf(item.ProvenanceText, item.CommittedSpend, nil, lifeCut, "")
+	}
 	if where != "done" && where != "retired" && docText != "" {
 		openPending := trackerfmt.OpenPending(docText)
 		item.HasOpenHuman = len(openPending) > 0
@@ -999,8 +1101,6 @@ func buildIndexedItem(root, project, kind, where, id, dir string, files, blobSHA
 
 		if kind == "issue" {
 			item.ApprovalMode = fm["approval"]
-			item.ProvenanceText = files["provenance.md"]
-			item.CommittedSpend = parseCommittedSpend(files)
 			if guessesErr != "" {
 				item.ApprovalContractErr = guessesErr
 				item.ApprovalState = "bad"
@@ -2056,8 +2156,20 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 		if br := idx.layerBranches[id]; br != "" {
 			links.Branch = br
 		}
+		nextWorkedBy := orig.WorkedBy
+		if orig.Kind == "issue" && ((cl != nil && cl.Worker != "") || len(idx.busSpend[id]) > 0) {
+			lifeCut := ""
+			if len(orig.Created) >= 10 {
+				lifeCut = orig.Created[:10]
+			}
+			claimWorker := ""
+			if cl != nil {
+				claimWorker = cl.Worker
+			}
+			nextWorkedBy = workedByOf(orig.ProvenanceText, orig.CommittedSpend, idx.busSpend[id], lifeCut, claimWorker)
+		}
 		builtFlag := orig.Built || idx.layerBuilt[id]
-		if orig.EffectiveStatus == eff && orig.StatusStamp == stamp && orig.Claim == cl && orig.Since == since && orig.Cost == nil && cost == nil && orig.Links == links && orig.Built == builtFlag {
+		if orig.EffectiveStatus == eff && orig.StatusStamp == stamp && orig.Claim == cl && orig.Since == since && orig.Cost == nil && cost == nil && orig.Links == links && orig.Built == builtFlag && slices.Equal(orig.WorkedBy, nextWorkedBy) {
 			items[id] = orig
 			continue
 		}
@@ -2065,6 +2177,7 @@ func (idx *Index) applyOverlaysLocked(ctx context.Context, base *Snapshot, fast 
 		cp.EffectiveStatus = eff
 		cp.StatusStamp = stamp
 		cp.Built = builtFlag
+		cp.WorkedBy = nextWorkedBy
 		if cp.Built != orig.Built && cp.Kind == "issue" {
 			lands := false
 			if cp.Raft != "" {
