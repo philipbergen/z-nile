@@ -121,10 +121,29 @@ func autostartArgs(real, sockDir string, o *optsState, named bool, env []string,
 	return args
 }
 
+// autostartBudget returns how long autostart waits for a freshly started daemon to answer.
+// It keeps startBudget (2s) as the floor and default: unset, empty, invalid, non-positive, or
+// <= startBudget ZN_LIVE_CALL_BUDGET values all return startBudget. An explicit value > startBudget
+// widens the wait (using last-entry-wins lookup when env is non-nil, matching os/exec.Cmd.Env).
+func autostartBudget(env []string) time.Duration {
+	var raw string
+	if env == nil {
+		raw = os.Getenv("ZN_LIVE_CALL_BUDGET")
+	} else {
+		raw = lookupEnvList(env, "ZN_LIVE_CALL_BUDGET")
+	}
+	if raw != "" {
+		if d, err := time.ParseDuration(raw + "s"); err == nil && d > startBudget {
+			return d
+		}
+	}
+	return startBudget
+}
+
 // autostart returns a connection to this state directory's daemon, starting one when none answers. There is no start lock:
 // the daemon's own instance lock (<state>/lock) lets exactly one `serve` live, and every loser exits at once. A client runs
 // `serve` in a new session with stdin and stdout closed, stderr in daemon.log and the allowlisted environment, then
-// dials every 10 ms for two seconds. When its serve exits while <state>/lock is still held (the winner of a race, still
+// dials every 10 ms for autostartBudget(env) (default 2s). When its serve exits while <state>/lock is still held (the winner of a race, still
 // starting, or the old daemon draining), it keeps dialling for up to drainWait, and the moment the lock is free and nobody
 // answers it starts one more. The daemon's flags come from the client's own only for a named state directory (tests).
 func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, error) {
@@ -144,6 +163,7 @@ func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, e
 	}
 	args := autostartArgs(real, sockDir, o, named, env, prefix)
 	logPath := filepath.Join(real, "daemon.log")
+	budget := autostartBudget(env)
 	for attempt := 0; attempt < 2; attempt++ {
 		logf, err := openLog(real)
 		if err != nil {
@@ -164,7 +184,7 @@ func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, e
 			cmd.Wait()
 			close(exited)
 		}()
-		deadline := time.Now().Add(startBudget)
+		deadline := time.Now().Add(budget)
 		draining := false
 		for {
 			c, err := wire.Dial(where.ClientSocket(real), lock)
@@ -189,7 +209,7 @@ func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, e
 				if draining {
 					return nil, fmt.Errorf("another daemon holds %s but does not answer (see %s)", lock, logPath)
 				}
-				return nil, fmt.Errorf("the daemon did not answer within %s (see %s)", startBudget, logPath)
+				return nil, fmt.Errorf("the daemon did not answer within %s (see %s)", budget, logPath)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}

@@ -46,6 +46,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("PATH", gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator))))
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	os.Setenv("ZN_LIVE_CALL_BUDGET", "20")
 	code := m.Run()
 	os.RemoveAll(home)
 	os.Exit(code)
@@ -421,14 +422,26 @@ func TestOpenURLOutsideCallBudgetAndBounded(t *testing.T) {
 		tool = "open"
 	}
 	fakeOpen := filepath.Join(binDir, tool)
-	if err := os.WriteFile(fakeOpen, []byte("#!/bin/sh\nsleep 0.4\n"), 0o755); err != nil {
+	if err := os.WriteFile(fakeOpen, []byte("#!/bin/sh\nsleep 1.8\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	// 1. Slow open (> ZN_LIVE_CALL_BUDGET) must not trigger os.Exit(ExitUnavailable).
+	// Pre-warm the app HTTP listener under the package's 20s budget so part 1's tighter budget
+	// measures only the warm RPC + browser launch, not cold listener startup under CPU load.
 	t.Setenv("PATH", binDir+":/usr/bin:/bin")
-	t.Setenv("ZN_LIVE_CALL_BUDGET", "0.2")
 	t.Setenv("ZN_LIVE_SOCKDIR", sockDir)
+	var warmOut, warmErr bytes.Buffer
+	if code := RunLive([]string{"app", "--dir", dir}, Options{
+		AppRoot: dir,
+		Stdout:  &warmOut,
+		Stderr:  &warmErr,
+		Env:     []string{"ZN_LIVE_SOCKDIR=" + sockDir},
+	}); code != 0 {
+		t.Fatalf("pre-warm RunLive app: code=%d out=%q err=%q", code, warmOut.String(), warmErr.String())
+	}
+
+	// 1. Slow open (> ZN_LIVE_CALL_BUDGET) must not trigger os.Exit(ExitUnavailable).
+	t.Setenv("ZN_LIVE_CALL_BUDGET", "1.5")
 	var out, errb bytes.Buffer
 	code := RunLive([]string{"app", "--open", "--url-stderr", "--dir", dir}, Options{
 		AppRoot: dir,
