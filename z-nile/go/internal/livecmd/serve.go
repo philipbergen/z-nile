@@ -52,6 +52,23 @@ func durationOpt(o *optsState, flagVal, env string, def time.Duration) (time.Dur
 	return d, nil
 }
 
+// resolveServeMaxWorkers determines the effective pool max-workers value for znlive serve.
+func resolveServeMaxWorkers(o *optsState, envVal string) (int, error) {
+	if o.visited["max-workers"] && o.visited["pool-max"] {
+		return 0, errors.New("--max-workers and --pool-max cannot both be set")
+	}
+	if o.visited["max-workers"] {
+		if o.maxWorkers <= 0 {
+			return 0, fmt.Errorf("--max-workers must be a positive integer (got %d)", o.maxWorkers)
+		}
+		return o.maxWorkers, nil
+	}
+	if o.visited["pool-max"] && o.poolMax > 0 {
+		return o.poolMax, nil
+	}
+	return testpool.ResolveMaxWorkers(envVal)
+}
+
 // serve runs the daemon until SIGTERM, shutdown, idle exit or a replaced binary, and writes the snapshot on the way out.
 func serve(o *optsState, opts Options) int {
 	stderr := opts.err()
@@ -70,6 +87,10 @@ func serve(o *optsState, opts Options) int {
 	trainVerify, e8 := durationOpt(o, o.trainVerifyTimeout, "", mergetrain.DefaultVerifyTimeout)
 	if err := errors.Join(e1, e2, e3, e4, e5, e6, e7, e8); err != nil {
 		return fail(ExitUsage, "%v", err)
+	}
+	maxWorkers, mwErr := resolveServeMaxWorkers(o, os.Getenv("ZN_POOL_MAX_WORKERS"))
+	if mwErr != nil {
+		return fail(ExitUsage, "%v", mwErr)
 	}
 	checkEvery = min(checkEvery, maxCheck)
 	dir, named, err := resolveDir(o)
@@ -173,7 +194,7 @@ func serve(o *optsState, opts Options) int {
 		WorkerBin:    workerBin,
 		ExecPrefix:   opts.ServePrefix,
 		ScratchRoot:  o.poolScratch,
-		MaxWorkers:   o.poolMax,
+		MaxWorkers:   maxWorkers,
 		MaxPerKey:    o.poolPerKey,
 		IdleTimeout:  poolIdle,
 	})

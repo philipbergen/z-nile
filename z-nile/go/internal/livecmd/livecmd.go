@@ -144,6 +144,9 @@ func RunLive(args []string, opts Options) int {
 	fs.SetOutput(stderr)
 	o := &optsState{limit: limits{}}
 	o.bind(fs)
+	if op == "serve" {
+		fs.IntVar(&o.maxWorkers, "max-workers", 0, "serve: max warm test pool workers (overrides ZN_POOL_MAX_WORKERS; conflicts with --pool-max)")
+	}
 	if err := fs.Parse(rest); err != nil {
 		return ExitUsage
 	}

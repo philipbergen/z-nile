@@ -183,10 +183,11 @@ func New(cfg Config) (*Pool, error) {
 		cfg.GOOS = runtime.GOOS
 	}
 	if cfg.MaxWorkers <= 0 {
-		cfg.MaxWorkers = DefaultMaxWorkers
-	}
-	if cfg.MaxWorkers > MaxWorkersLimit {
-		cfg.MaxWorkers = MaxWorkersLimit
+		maxW, err := ResolveMaxWorkers(os.Getenv("ZN_POOL_MAX_WORKERS"))
+		if err != nil {
+			return nil, err
+		}
+		cfg.MaxWorkers = maxW
 	}
 	if cfg.MaxPerKey <= 0 {
 		cfg.MaxPerKey = DefaultMaxPerKey

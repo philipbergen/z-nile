@@ -29,7 +29,7 @@ type optsState struct {
 	visited                                    map[string]bool
 	skill, done, now, next, status             string
 	doneCount, total                           int
-	poolMax, poolPerKey                        int
+	poolMax, poolPerKey, maxWorkers            int
 	poolIdle, poolScratch                      string
 	bindSHA, tip, forkBase, slot, result, sha  string
 	why, trainLandTimeout, trainVerifyTimeout  string

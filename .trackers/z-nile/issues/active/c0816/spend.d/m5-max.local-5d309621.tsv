@@ -1,0 +1,13 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 21:17	c0816: dynamic pool workers from runtime.NumCPU()	59	12	build							tokens,wall,cpu,ai
+2026-12-27 21:25	static	0	0	test			368.872	35.098		368.872	tokens,ai
+2026-12-27 21:35	static	0	0	test			506.318	14.453		506.318	tokens,ai
+2026-12-27 22:01	static	0	0	test			806.705	18.130		806.705	tokens,ai
+2026-12-27 23:52	static	0	0	test			152.428	1232.422		152.428	tokens,ai
+2026-12-27 23:52	1 spec	0	0	test			4.085	3.720		4.085	tokens,ai
+2026-12-27 23:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=29661438 in=29344945 out=316493	0	0	build	29661438	gemini-helium-medium					wall,cpu,ai
+2026-12-27 23:56	affected	0	0	test			11.137	16.058		11.137	tokens,ai
+2026-12-28 00:03	static	0	0	test			87.841	1156.312		87.841	tokens,ai
+2026-12-28 00:03	1 spec	0	0	test			4.033	3.660		4.033	tokens,ai
+2026-12-27 23:57	5 runs	0	0	other			9.192	22.638			tokens,ai
+2026-12-28 00:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=29862158 in=29529502 out=332656	0	0	build	29862158	gemini-helium-medium					wall,cpu,ai

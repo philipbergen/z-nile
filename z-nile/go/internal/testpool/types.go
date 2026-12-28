@@ -10,6 +10,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,10 +21,6 @@ const (
 	KindSpec = "spec"
 	// KindSignal identifies a macOS Seatbelt signal-jail worker pool kind.
 	KindSignal = "signal"
-	// DefaultMaxWorkers is the default global cap on warm pool workers.
-	DefaultMaxWorkers = 8
-	// MaxWorkersLimit is the hard upper bound on MaxWorkers.
-	MaxWorkersLimit = 16
 	// DefaultMaxPerKey is the default per-PoolKey cap on warm pool workers.
 	DefaultMaxPerKey = 4
 	// DefaultIdleTimeout is the default idle recycling timeout for warm workers.
@@ -42,6 +40,8 @@ var (
 	ErrCheckoutScope = errors.New("testpool: checkout outside daemon repository")
 	// ErrBadScratchDir reports an invalid or unsafe ZN_SCRATCH_DIR value.
 	ErrBadScratchDir = errors.New("testpool: invalid ZN_SCRATCH_DIR")
+	// ErrBadMaxWorkers reports an invalid ZN_POOL_MAX_WORKERS value.
+	ErrBadMaxWorkers = errors.New("testpool: invalid ZN_POOL_MAX_WORKERS")
 	// ErrSandboxUnavailable reports that sandbox-exec cannot be entered on this host or outer sandbox.
 	ErrSandboxUnavailable = errors.New("testpool: sandbox-exec unavailable")
 	// ErrPoolClosed reports a request sent to a closed pool.
@@ -305,6 +305,27 @@ func ComputeToolPin(kind, buildID, toolVersion, rokitTOML, scratchBase string) s
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// DefaultMaxWorkers returns the default global cap on warm pool workers derived from runtime.NumCPU() (minimum 1).
+func DefaultMaxWorkers() int {
+	if n := runtime.NumCPU(); n > 0 {
+		return n
+	}
+	return 1
+}
+
+// ResolveMaxWorkers parses an explicit ZN_POOL_MAX_WORKERS value or returns DefaultMaxWorkers() when empty.
+func ResolveMaxWorkers(raw string) (int, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return DefaultMaxWorkers(), nil
+	}
+	n, err := strconv.Atoi(trimmed)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("%w: got %q (want positive integer)", ErrBadMaxWorkers, raw)
+	}
+	return n, nil
+}
+
 var strippedSpecVars = map[string]bool{
 	// fence.STEP_VARS
 	"ZN_DISPATCH":         true,
@@ -323,6 +344,7 @@ var strippedSpecVars = map[string]bool{
 	"ZN_VIA":              true,
 	"BASH_MAX_TIMEOUT_MS": true,
 	"ZN_STAGE_DIR":        true, // f0618: the stage a staged step works in
+	"ZN_POOL_MAX_WORKERS": true, // c0816: host pool sizing never leaks into sandboxed specs
 	"ZN_STAGE_ROOT":       true, // f0618: the main checkout of that stage
 	"ZN_WORK_PROFILE":     true, // c0433: the session's work profile
 	// fence.CLI_VARS

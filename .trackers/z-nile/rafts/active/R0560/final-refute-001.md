@@ -1,0 +1,3 @@
+# Refute 001: R0560 (final mode)
+
+- F1: Accept. Added editable Go unit tests required by `c0816.md` step 5 across `z-nile/go/internal/testpool/pool_test.go`, `z-nile/go/internal/livecmd/pool_test.go`, and `z-nile/go/internal/where/where_test.go` (covering `DefaultMaxWorkers`, `ResolveMaxWorkers` whitespace/invalid/`ErrBadMaxWorkers`, `New` unclamped `MaxWorkers: 32` & `ZN_POOL_MAX_WORKERS` precedence, `SanitizeSpecEnv` stripping, `resolveServeMaxWorkers` conflict/precedence/fallback branches, non-`serve` `--max-workers` exit 2, and `TestDaemonEnv` forwarding). All new tests follow `internal/modtest` rules (`t.Parallel()` or `// serial: uses t.Setenv`).

@@ -255,7 +255,7 @@ func RealPath(p string) (string, error) {
 }
 
 // DaemonEnv filters env to the allowlist a newly autostarted znlive daemon inherits:
-// PATH, HOME, USER, LOGNAME, LANG, TZ, LC_*, ZN_LIVE_BUS_SYNC, and active spec/git fence variables.
+// PATH, HOME, USER, LOGNAME, LANG, TZ, LC_*, ZN_LIVE_BUS_SYNC, ZN_POOL_MAX_WORKERS, and active spec/git fence variables.
 // When any spec-fence variable is present and ZN_LIVE_BUS_SYNC is unset, it injects ZN_LIVE_BUS_SYNC=off.
 func DaemonEnv(env []string) []string {
 	out := make([]string, 0, len(env))
@@ -264,7 +264,7 @@ func DaemonEnv(env []string) []string {
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")
 		switch name {
-		case "PATH", "HOME", "USER", "LOGNAME", "LANG", "TZ",
+		case "PATH", "HOME", "USER", "LOGNAME", "LANG", "TZ", "ZN_POOL_MAX_WORKERS",
 			"GIT_CEILING_DIRECTORIES", "GIT_ALLOW_PROTOCOL",
 			"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_COUNT":
 			out = append(out, kv)

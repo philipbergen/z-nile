@@ -268,6 +268,7 @@ func TestDaemonEnv(t *testing.T) {
 		"HOME=/tmp/h",
 		"LC_ALL=C",
 		"ZN_DISPATCH=1",
+		"ZN_POOL_MAX_WORKERS=24",
 		"TMPDIR=/tmp/x",
 		"PICKMAN_FENCE_SPECS=1",
 		"GIT_CEILING_DIRECTORIES=/tmp",
@@ -276,7 +277,7 @@ func TestDaemonEnv(t *testing.T) {
 	}
 	got := where.DaemonEnv(in)
 	joined := "\n" + strings.Join(got, "\n") + "\n"
-	for _, want := range []string{"PATH=/usr/bin", "HOME=/tmp/h", "LC_ALL=C", "PICKMAN_FENCE_SPECS=1", "GIT_CEILING_DIRECTORIES=/tmp", "GIT_CONFIG_KEY_0=protocol.allow", "GIT_CONFIG_VALUE_0=never", "ZN_LIVE_BUS_SYNC=off"} {
+	for _, want := range []string{"PATH=/usr/bin", "HOME=/tmp/h", "LC_ALL=C", "ZN_POOL_MAX_WORKERS=24", "PICKMAN_FENCE_SPECS=1", "GIT_CEILING_DIRECTORIES=/tmp", "GIT_CONFIG_KEY_0=protocol.allow", "GIT_CONFIG_VALUE_0=never", "ZN_LIVE_BUS_SYNC=off"} {
 		if !strings.Contains(joined, "\n"+want+"\n") {
 			t.Fatalf("DaemonEnv missing %q in %v", want, got)
 		}
