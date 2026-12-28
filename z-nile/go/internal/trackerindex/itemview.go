@@ -13,6 +13,12 @@ import (
 
 const itemFileClipCap = 64 * 1024
 
+type wireSection struct {
+	Heading string `json:"heading"`
+	Text    string `json:"text"`
+	Size    int    `json:"size"`
+}
+
 // ItemJSON returns the full unclipped /api/item/<id> wire payload and weak ETag from RAM.
 func (idx *Index) ItemJSON(ctx context.Context, id string) (body []byte, etag string, ok bool) {
 	if !unitIDShape.MatchString(id) {
@@ -22,7 +28,43 @@ func (idx *Index) ItemJSON(ctx context.Context, id string) (body []byte, etag st
 	if err != nil || snap == nil {
 		return nil, "", false
 	}
-	return encodeItemView(snap, id)
+	idx.mu.RLock()
+	templates := idx.templates
+	idx.mu.RUnlock()
+	return encodeItemView(snap, id, templates)
+}
+
+// ExplainerHTML returns the committed or worktree explainer.html bytes and weak ETag for an issue id.
+// Open items are served from RAM; done items fetch the single indexed blob lazily.
+func (idx *Index) ExplainerHTML(ctx context.Context, id string) (body []byte, etag string, ok bool) {
+	if !isIssueID(id) {
+		return nil, "", false
+	}
+	snap, _, err := idx.Get(ctx)
+	if err != nil || snap == nil {
+		return nil, "", false
+	}
+	if it := snap.Items[id]; it != nil && it.DocExists && it.Kind == "issue" {
+		if it.ExplainerHTML != "" {
+			b := []byte(it.ExplainerHTML)
+			return b, weakETag(b), true
+		}
+		if it.ExplainerBlobSHA != "" && it.ExplainerBlobSHA != "wt" {
+			if blobs, berr := idx.batchCatFile(ctx, []string{it.ExplainerBlobSHA}); berr == nil {
+				if raw, found := blobs[it.ExplainerBlobSHA]; found {
+					b := []byte(raw)
+					return b, weakETag(b), true
+				}
+			}
+		}
+	}
+	for _, wt := range snap.WorktreeApprovals {
+		if wt.ID == id && wt.ExplainerHTML != "" {
+			b := []byte(wt.ExplainerHTML)
+			return b, weakETag(b), true
+		}
+	}
+	return nil, "", false
 }
 
 func isDisplaySpec(name string) bool {
@@ -42,15 +84,10 @@ func itemSpecs(it *IndexedItem) map[string]string {
 	return it.AcceptanceSpecs
 }
 
-func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
+func encodeItemView(snap *Snapshot, id string, templates map[string]bool) ([]byte, string, bool) {
 	it := snap.Items[id]
 	if it == nil || !it.DocExists {
 		return nil, "", false
-	}
-	type wireSection struct {
-		Heading string `json:"heading"`
-		Text    string `json:"text"`
-		Size    int    `json:"size"`
 	}
 	type wireFile struct {
 		Name string `json:"name"`
@@ -102,46 +139,49 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		SpecCount     int            `json:"spec_count"`
 		ApprovalState string         `json:"approval_state,omitempty"`
 		ApprovalWhy   string         `json:"approval_why,omitempty"`
+		HasExplainer  bool           `json:"has_explainer,omitempty"`
 	}
 	type wireItem struct {
-		ID          string         `json:"id"`
-		Kind        string         `json:"kind"`
-		Title       string         `json:"title"`
-		Project     string         `json:"project"`
-		State       string         `json:"state"`
-		Status      string         `json:"status,omitempty"`
-		Tributary   string         `json:"tributary"`
-		Raft        string         `json:"raft,omitempty"`
-		Members     []string       `json:"members"`
-		DependsOn   []string       `json:"depends_on"`
-		Risk        string         `json:"risk,omitempty"`
-		Assignees   []string       `json:"assignees,omitempty"`
-		WorkedBy    []string       `json:"worked_by,omitempty"`
-		Decisions   *wireDecisions `json:"decisions,omitempty"`
-		DesignStage string         `json:"design_stage,omitempty"`
-		Idea        string         `json:"idea,omitempty"`
-		IdeaStage   string         `json:"idea_stage,omitempty"`
-		Captured    bool           `json:"captured,omitempty"`
-		DocHash     string         `json:"doc_hash,omitempty"`
-		Created     string         `json:"created,omitempty"`
-		Since       *float64       `json:"since,omitempty"`
-		Problem     string         `json:"problem,omitempty"`
-		NonGoals    string         `json:"non_goals,omitempty"`
-		Solution    string         `json:"solution,omitempty"`
-		Theme       string         `json:"theme,omitempty"`
-		Design      []wireSection  `json:"design"`
-		Extra       []wireSection  `json:"extra"`
-		CheckSh     string         `json:"check_sh,omitempty"`
-		Specs       []wireFile     `json:"specs"`
-		Guesses     []GuessFact    `json:"guesses"`
-		Reviews     []wireReview   `json:"reviews"`
-		Refutes     []wireFile     `json:"refutes"`
-		OpenHuman   []string       `json:"open_human"`
-		Approval    *wireApproval  `json:"approval,omitempty"`
-		Rework      []wireRework   `json:"rework"`
-		Cost        *CostFact      `json:"cost,omitempty"`
-		Links       LinksFact      `json:"links"`
-		MemberItems []wireMember   `json:"member_items,omitempty"`
+		ID           string         `json:"id"`
+		Kind         string         `json:"kind"`
+		Title        string         `json:"title"`
+		Project      string         `json:"project"`
+		State        string         `json:"state"`
+		Status       string         `json:"status,omitempty"`
+		Tributary    string         `json:"tributary"`
+		Raft         string         `json:"raft,omitempty"`
+		Members      []string       `json:"members"`
+		DependsOn    []string       `json:"depends_on"`
+		Risk         string         `json:"risk,omitempty"`
+		Assignees    []string       `json:"assignees,omitempty"`
+		WorkedBy     []string       `json:"worked_by,omitempty"`
+		Decisions    *wireDecisions `json:"decisions,omitempty"`
+		DesignStage  string         `json:"design_stage,omitempty"`
+		Idea         string         `json:"idea,omitempty"`
+		IdeaStage    string         `json:"idea_stage,omitempty"`
+		Captured     bool           `json:"captured,omitempty"`
+		DocHash      string         `json:"doc_hash,omitempty"`
+		Created      string         `json:"created,omitempty"`
+		Since        *float64       `json:"since,omitempty"`
+		Problem      string         `json:"problem,omitempty"`
+		NonGoals     string         `json:"non_goals,omitempty"`
+		Solution     string         `json:"solution,omitempty"`
+		Theme        string         `json:"theme,omitempty"`
+		Design       []wireSection  `json:"design"`
+		Extra        []wireSection  `json:"extra"`
+		DocSections  []wireSection  `json:"doc_sections,omitempty"`
+		HasExplainer bool           `json:"has_explainer,omitempty"`
+		CheckSh      string         `json:"check_sh,omitempty"`
+		Specs        []wireFile     `json:"specs"`
+		Guesses      []GuessFact    `json:"guesses"`
+		Reviews      []wireReview   `json:"reviews"`
+		Refutes      []wireFile     `json:"refutes"`
+		OpenHuman    []string       `json:"open_human"`
+		Approval     *wireApproval  `json:"approval,omitempty"`
+		Rework       []wireRework   `json:"rework"`
+		Cost         *CostFact      `json:"cost,omitempty"`
+		Links        LinksFact      `json:"links"`
+		MemberItems  []wireMember   `json:"member_items,omitempty"`
 	}
 	type wireEnv struct {
 		State string   `json:"state"`
@@ -152,11 +192,11 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 		prob, sol = src.Problem, src.Solution
 		design = make([]wireSection, 0, len(src.DesignParts))
 		for _, dp := range src.DesignParts {
-			design = append(design, wireSection{Heading: dp.Heading, Text: trackerfmt.ClipAt(dp.Text, itemFileClipCap), Size: dp.Size})
+			design = append(design, wireSection{Heading: dp.Heading, Text: dp.Text, Size: dp.Size})
 		}
 		extra = make([]wireSection, 0, len(src.ExtraParts))
 		for _, ep := range src.ExtraParts {
-			extra = append(extra, wireSection{Heading: ep.Heading, Text: trackerfmt.ClipAt(ep.Text, itemFileClipCap), Size: ep.Size})
+			extra = append(extra, wireSection{Heading: ep.Heading, Text: ep.Text, Size: ep.Size})
 		}
 		// Done/retired items do not pre-split DocText during snapshot build; parse on demand for the reader.
 		if prob == "" && sol == "" && len(design) == 0 && len(extra) == 0 && src.DocText != "" {
@@ -164,13 +204,13 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 			prob = sec.Problem
 			sol = sec.Solution
 			for _, dp := range sec.Design {
-				design = append(design, wireSection{Heading: dp.Heading, Text: trackerfmt.ClipAt(dp.Text, itemFileClipCap), Size: len(dp.Text)})
+				design = append(design, wireSection{Heading: dp.Heading, Text: dp.Text, Size: len(dp.Text)})
 			}
 			if sec.Acceptance != "" {
-				extra = append(extra, wireSection{Heading: "Acceptance criteria", Text: trackerfmt.ClipAt(sec.Acceptance, itemFileClipCap), Size: len(sec.Acceptance)})
+				extra = append(extra, wireSection{Heading: "Acceptance criteria", Text: sec.Acceptance, Size: len(sec.Acceptance)})
 			}
 			if sec.TestPlan != "" {
-				extra = append(extra, wireSection{Heading: "Test plan", Text: trackerfmt.ClipAt(sec.TestPlan, itemFileClipCap), Size: len(sec.TestPlan)})
+				extra = append(extra, wireSection{Heading: "Test plan", Text: sec.TestPlan, Size: len(sec.TestPlan)})
 			}
 		}
 		return prob, sol, design, extra
@@ -199,6 +239,7 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 	if it.Kind == "raft" {
 		theme = extractSection(it.DocText, "Theme")
 	}
+	docSections := extractAllDocSections(it.DocText, templates)
 
 	specMap := itemSpecs(it)
 	specNames := make([]string, 0, len(specMap))
@@ -231,15 +272,15 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 	for _, k := range revNames {
 		body := it.ReviewFiles[k]
 		stem := strings.TrimSuffix(k, ".md")
-		reviews = append(reviews, wireReview{Name: k, Verdict: verdictByName[stem], Text: trackerfmt.ClipAt(body, itemFileClipCap), Size: len(body)})
+		reviews = append(reviews, wireReview{Name: k, Verdict: verdictByName[stem], Text: body, Size: len(body)})
 	}
 	if len(reviews) == 0 && it.HasIdeaReview && it.IdeaReviewText != "" {
-		reviews = append(reviews, wireReview{Name: "idea-review-001.md", Verdict: trackerfmt.VerdictOf(it.IdeaReviewText), Text: trackerfmt.ClipAt(it.IdeaReviewText, itemFileClipCap), Size: len(it.IdeaReviewText)})
+		reviews = append(reviews, wireReview{Name: "idea-review-001.md", Verdict: trackerfmt.VerdictOf(it.IdeaReviewText), Text: it.IdeaReviewText, Size: len(it.IdeaReviewText)})
 	}
 	refutes := make([]wireFile, 0, len(refNames))
 	for _, k := range refNames {
 		body := it.ReviewFiles[k]
-		refutes = append(refutes, wireFile{Name: k, Text: trackerfmt.ClipAt(body, itemFileClipCap), Size: len(body)})
+		refutes = append(refutes, wireFile{Name: k, Text: body, Size: len(body)})
 	}
 
 	guesses := make([]GuessFact, 0, len(it.Guesses))
@@ -270,7 +311,7 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 			Hash:     it.ApprovalHash,
 			LastWhen: it.LastApprovalWhen,
 			Changed:  ch,
-			Raw:      trackerfmt.ClipAt(it.ApprovalText, itemFileClipCap),
+			Raw:      it.ApprovalText,
 		}
 	}
 
@@ -325,64 +366,125 @@ func encodeItemView(snap *Snapshot, id string) ([]byte, string, bool) {
 				WorkedBy:      slices.Clone(mi.WorkedBy),
 				Decisions:     decisionsOf(mi),
 				DesignStage:   mi.Design,
-				Problem:       trackerfmt.ClipAt(mProb, itemFileClipCap),
-				Solution:      trackerfmt.ClipAt(mSol, itemFileClipCap),
+				Problem:       mProb,
+				Solution:      mSol,
 				Design:        mDes,
 				Extra:         mExt,
 				HasCheckSh:    mi.HasCheckSh,
-				CheckSh:       trackerfmt.ClipAt(mi.CheckShText, itemFileClipCap),
+				CheckSh:       mi.CheckShText,
 				SpecCount:     len(itemSpecs(mi)),
 				ApprovalState: mi.ApprovalState,
 				ApprovalWhy:   mi.ApprovalWhy,
+				HasExplainer:  mi.Kind == "issue" && mi.HasExplainer,
 			})
 		}
 	}
 
 	wi := wireItem{
-		ID:          it.ID,
-		Kind:        kind,
-		Title:       title,
-		Project:     it.Project,
-		State:       state,
-		Status:      it.EffectiveStatus,
-		Tributary:   trib,
-		Raft:        it.Raft,
-		Members:     members,
-		DependsOn:   deps,
-		Risk:        risk,
-		Assignees:   it.Assignees,
-		WorkedBy:    slices.Clone(it.WorkedBy),
-		Decisions:   decisionsOf(it),
-		DesignStage: it.Design,
-		Idea:        it.Idea,
-		IdeaStage:   it.IdeaStage,
-		Captured:    it.Captured,
-		DocHash:     it.DocHash,
-		Created:     it.Created,
-		Since:       it.Since,
-		Problem:     trackerfmt.ClipAt(prob, itemFileClipCap),
-		NonGoals:    trackerfmt.ClipAt(nonGoals, itemFileClipCap),
-		Solution:    trackerfmt.ClipAt(sol, itemFileClipCap),
-		Theme:       trackerfmt.ClipAt(theme, itemFileClipCap),
-		Design:      design,
-		Extra:       extra,
-		CheckSh:     trackerfmt.ClipAt(it.CheckShText, itemFileClipCap),
-		Specs:       specs,
-		Guesses:     guesses,
-		Reviews:     reviews,
-		Refutes:     refutes,
-		OpenHuman:   openHuman,
-		Approval:    approval,
-		Rework:      rework,
-		Cost:        it.Cost,
-		Links:       it.Links,
-		MemberItems: memberItems,
+		ID:           it.ID,
+		Kind:         kind,
+		Title:        title,
+		Project:      it.Project,
+		State:        state,
+		Status:       it.EffectiveStatus,
+		Tributary:    trib,
+		Raft:         it.Raft,
+		Members:      members,
+		DependsOn:    deps,
+		Risk:         risk,
+		Assignees:    it.Assignees,
+		WorkedBy:     slices.Clone(it.WorkedBy),
+		Decisions:    decisionsOf(it),
+		DesignStage:  it.Design,
+		Idea:         it.Idea,
+		IdeaStage:    it.IdeaStage,
+		Captured:     it.Captured,
+		DocHash:      it.DocHash,
+		Created:      it.Created,
+		Since:        it.Since,
+		Problem:      prob,
+		NonGoals:     nonGoals,
+		Solution:     sol,
+		Theme:        theme,
+		Design:       design,
+		Extra:        extra,
+		DocSections:  docSections,
+		HasExplainer: it.Kind == "issue" && it.HasExplainer,
+		CheckSh:      it.CheckShText,
+		Specs:        specs,
+		Guesses:      guesses,
+		Reviews:      reviews,
+		Refutes:      refutes,
+		OpenHuman:    openHuman,
+		Approval:     approval,
+		Rework:       rework,
+		Cost:         it.Cost,
+		Links:        it.Links,
+		MemberItems:  memberItems,
 	}
 	b, err := json.Marshal(wireEnv{State: "ok", Item: wi})
 	if err != nil {
 		return nil, "", false
 	}
 	return b, weakETag(b), true
+}
+
+// extractAllDocSections splits every top-level "## <heading>" section in document order,
+// ignoring headings inside fenced code blocks, dropping template comments, omitting empty
+// sections, and applying no truncation cap.
+func extractAllDocSections(doc string, templates map[string]bool) []wireSection {
+	if doc == "" {
+		return nil
+	}
+	norm := strings.ReplaceAll(doc, "\r\n", "\n")
+	lines := strings.Split(norm, "\n")
+	start := 0
+	if len(lines) > 0 && lines[0] == "---" {
+		for i := 1; i < len(lines); i++ {
+			if lines[i] == "---" {
+				start = i + 1
+				break
+			}
+		}
+	}
+	bodyLines := lines[start:]
+	inFence, _ := trackerfmt.CodeMap(bodyLines)
+
+	var out []wireSection
+	curHeading := ""
+	var curBody []string
+	flush := func() {
+		if curHeading == "" {
+			curBody = nil
+			return
+		}
+		raw := strings.Join(curBody, "\n")
+		if templates != nil {
+			raw, _ = trackerfmt.DropTemplates(raw, templates)
+		}
+		text := strings.TrimSpace(raw)
+		if text != "" {
+			out = append(out, wireSection{
+				Heading: curHeading,
+				Text:    text,
+				Size:    len(text),
+			})
+		}
+		curHeading = ""
+		curBody = nil
+	}
+	for i, line := range bodyLines {
+		if !inFence[i] && strings.HasPrefix(line, "## ") {
+			flush()
+			curHeading = strings.TrimSpace(strings.TrimPrefix(line, "## "))
+			continue
+		}
+		if curHeading != "" {
+			curBody = append(curBody, line)
+		}
+	}
+	flush()
+	return out
 }
 
 func extractSection(doc, heading string) string {

@@ -198,31 +198,34 @@ type IndexedItem struct {
 	Since               *float64
 	Claim               *IndexedClaim
 
-	Problem         string
-	Solution        string
-	ProblemSize     int
-	SolutionSize    int
-	DesignParts     []SectionPart
-	ExtraParts      []SectionPart
-	Preview         trackerfmt.UnitPreview
-	Fenced          []FencedPart
-	Clipped         bool
-	Guesses         []GuessFact
-	Reviews         []ReviewFact
-	Comments        int
-	Cost            *CostFact
-	CommittedSpend  []trackerfmt.SpendRow
-	Links           LinksFact
-	DocText         string
-	CheckShText     string
-	GuessesText     string
-	ApprovalText    string
-	ReworkText      string
-	IdeaReviewText  string
-	AcceptanceSpecs map[string]string
-	DisplaySpecs    map[string]string
-	ReviewFiles     map[string]string
-	Explainer       *explainer.View
+	Problem          string
+	Solution         string
+	ProblemSize      int
+	SolutionSize     int
+	DesignParts      []SectionPart
+	ExtraParts       []SectionPart
+	Preview          trackerfmt.UnitPreview
+	Fenced           []FencedPart
+	Clipped          bool
+	Guesses          []GuessFact
+	Reviews          []ReviewFact
+	Comments         int
+	Cost             *CostFact
+	CommittedSpend   []trackerfmt.SpendRow
+	Links            LinksFact
+	DocText          string
+	CheckShText      string
+	GuessesText      string
+	ApprovalText     string
+	ReworkText       string
+	IdeaReviewText   string
+	AcceptanceSpecs  map[string]string
+	DisplaySpecs     map[string]string
+	ReviewFiles      map[string]string
+	Explainer        *explainer.View
+	HasExplainer     bool
+	ExplainerBlobSHA string
+	ExplainerHTML    string
 }
 
 // WithdrawnStub describes one removed or renumbered item stub for /api/units parity.
@@ -240,31 +243,32 @@ type WithdrawnStub struct {
 
 // WorktreeWaiting holds one unmerged waiting-approval ticket discovered in .worktree/{prep-*,R*}.
 type WorktreeWaiting struct {
-	ID        string
-	Title     string
-	Project   string
-	Root      string
-	Raft      string
-	RaftTitle string
-	Single    bool
-	Tributary string
-	Themes    []string
-	Hash      string
-	Why       string
-	Place     string
-	Branch    string
-	Problem   string
-	Solution  string
-	Design    []SectionPart
-	Extra     []SectionPart
-	Comments  int
-	Fenced    []FencedPart
-	Guesses   []GuessFact
-	Reviews   []ReviewFact
-	Cost      *CostFact
-	Links     LinksFact
-	Explainer *explainer.View
-	Staged    *stageproof.StagedStatus
+	ID            string
+	Title         string
+	Project       string
+	Root          string
+	Raft          string
+	RaftTitle     string
+	Single        bool
+	Tributary     string
+	Themes        []string
+	Hash          string
+	Why           string
+	Place         string
+	Branch        string
+	Problem       string
+	Solution      string
+	Design        []SectionPart
+	Extra         []SectionPart
+	Comments      int
+	Fenced        []FencedPart
+	Guesses       []GuessFact
+	Reviews       []ReviewFact
+	Cost          *CostFact
+	Links         LinksFact
+	Explainer     *explainer.View
+	ExplainerHTML string
+	Staged        *stageproof.StagedStatus
 }
 
 // ItemProblem describes one audit item-code problem reported by list.

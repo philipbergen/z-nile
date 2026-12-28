@@ -3667,6 +3667,9 @@
 
     function renderSidepane(model, opts) {
       opts = opts || {};
+      const expanded = !!opts.sidepaneExpanded;
+      const expandBtnHtml = '<button type="button" class="btn ghost sm" data-gv-act="toggle-sidepane-width" data-k="gv-sp-expand" aria-pressed="' + (expanded ? "true" : "false") + '" aria-label="' + (expanded ? "Collapse side pane to default width" : "Expand side pane to 60% width") + '">' + (expanded ? "Default width" : "Expand 60%") + "</button>";
+      const headerActsHtml = '<div class="gv-pane-h-acts">' + expandBtnHtml + '<button type="button" class="btn ghost sm" data-gv-act="close-sidepane" data-k="gv-sp-close">Close</button></div>';
       const spView = opts.sidepaneView === "trib" ? "trib" : (opts.sidepaneView === "walkthrough" ? "walkthrough" : "item");
       const selTrib = S(opts.selectedTrib);
       const originTrib = S(opts.originTrib);
@@ -3762,8 +3765,8 @@
         }
         const bodyHtml = '<div class="gp-walk-panel" data-gp-walkthrough="true">' + qControls + inner + "</div>";
         const heading = id ? ("Walkthrough — " + id) : "Walkthrough";
-        return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-selected="' + esc(id) + '" data-sp-view="walkthrough" data-selected-trib="" aria-label="Item Sidepane">' +
-          '<header class="gv-pane-h"><h2>' + esc(heading) + '</h2><button type="button" class="btn ghost sm" data-gv-act="close-sidepane" data-k="gv-sp-close">Close</button></header>' +
+        return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-expanded="' + (expanded ? "true" : "false") + '" data-selected="' + esc(id) + '" data-sp-view="walkthrough" data-selected-trib="" aria-label="Item Sidepane">' +
+          '<header class="gv-pane-h"><h2>' + esc(heading) + "</h2>" + headerActsHtml + "</header>" +
           '<div data-region="owner-sidepane"></div>' +
           '<div class="gv-sp-body">' + bodyHtml + "</div>" +
           slotsHtml +
@@ -3827,8 +3830,8 @@
           const emptyTrib = (!raftsHtml && !looseHtml) ? '<p class="muted">No non-terminal rafts or loose tickets in this tributary.</p>' : "";
           bodyHtml = detOwnerHtml + '<div class="gp-rp-purpose">' + purposeHtml + "</div>" + xDepsHtml + raftsHtml + looseHtml + emptyTrib;
         }
-        return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-selected="" data-sp-view="trib" data-selected-trib="' + esc(open ? selTrib : "") + '" aria-label="Item Sidepane">' +
-          '<header class="gv-pane-h"><h2>' + esc(heading) + '</h2><button type="button" class="btn ghost sm" data-gv-act="close-sidepane" data-k="gv-sp-close">Close</button></header>' +
+        return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-expanded="' + (expanded ? "true" : "false") + '" data-selected="" data-sp-view="trib" data-selected-trib="' + esc(open ? selTrib : "") + '" aria-label="Item Sidepane">' +
+          '<header class="gv-pane-h"><h2>' + esc(heading) + "</h2>" + headerActsHtml + "</header>" +
           '<div data-region="owner-sidepane"></div>' +
           '<div class="gv-sp-body">' + bodyHtml + "</div>" +
           slotsHtml +
@@ -3879,6 +3882,12 @@
           }
           quickCmds.push('<button type="button" class="gv-ctl-btn" data-gv-copy="' + esc("./zn find " + id) + '">Copy path cmd</button>');
           if (trib) quickCmds.push('<button type="button" class="gv-ctl-btn" data-gv-isolate-trib="' + esc(trib) + '">Isolate ' + esc(trib) + "</button>");
+          const hasExplainer = (full && full.has_explainer === true) ||
+            (u && u.has_explainer === true) ||
+            !!(apEntry && apEntry.ticket && apEntry.ticket.id === id && apEntry.ticket.explainer && apEntry.ticket.explainer.valid === true);
+          if (hasExplainer) {
+            quickCmds.push('<a class="gv-ctl-btn gv-sp-explainer-link" href="/explainer/' + esc(encodeURIComponent(id)) + '" target="_blank" rel="noopener noreferrer">Open explainer</a>');
+          }
 
           const summaryParts = [];
           const kindStr = (full && full.kind) || (u && u.kind) || "";
@@ -3948,9 +3957,11 @@
               const mSolSrc = (mf && mf.solution) || (mu && mu.solution) || "";
               const mProb = mProbSrc ? '<div><strong>Problem</strong>' + md.safe(mProbSrc, mdOpt) + "</div>" : "";
               const mSol = mSolSrc ? '<div><strong>Solution</strong>' + md.safe(mSolSrc, mdOpt) + "</div>" : "";
+              const mHasExplainer = (mf && mf.has_explainer === true) || (mu && mu.has_explainer === true);
               return '<div class="gv-sp-member"><div class="gv-node-top"><a class="lk mono" href="#/ticket/' + esc(encodeURIComponent(m)) + '" data-gv-link="ticket">' + esc(m) + "</a>" +
                 (mState ? '<span class="chip">' + esc(mState) + "</span>" : "") +
-                (mf && mf.has_check_sh ? '<span class="chip c-ok">check.sh</span>' : "") + "</div>" +
+                (mf && mf.has_check_sh ? '<span class="chip c-ok">check.sh</span>' : "") +
+                (mHasExplainer ? '<a class="chip lk gv-member-explainer" href="/explainer/' + esc(encodeURIComponent(m)) + '" target="_blank" rel="noopener noreferrer">Explainer</a>' : "") + "</div>" +
                 (mTitle ? "<div><strong>" + mTitle + "</strong></div>" : "") + mProb + mSol + "</div>";
             }).join("");
             summaryParts.push('<div class="gv-sp-sec"><h4>Members (' + memberIds.length + ")</h4>" + mCards + "</div>");
@@ -4035,9 +4046,6 @@
               designParts.push('<details class="gv-sp-file" open><summary>' + mono(m) + " " + esc(md.visible((mf && mf.title) || (mu && mu.title) || "")) + '<span class="chip">' + mDes.length + " section" + (mDes.length === 1 ? "" : "s") + "</span></summary>" + inner + "</details>");
             }
           }
-          if (!designParts.length) {
-            designParts.push('<div class="gv-sp-sec"><p class="muted">' + (designStage === "draft" ? "Design is still a draft — no detailed Design sections written yet." : "No Design sections found for " + esc(id) + ".") + "</p></div>");
-          }
 
           // Tests tab: Acceptance criteria, Test plan, check.sh, and acceptance/* specs.
           const testParts = [];
@@ -4069,6 +4077,28 @@
                 (mf.check_sh ? '<h5>check.sh</h5><pre class="gv-code"><code>' + esc(mf.check_sh) + "</code></pre>" : "");
               testParts.push('<details class="gv-sp-file"><summary>' + mono(m) + " " + esc(md.visible(mf.title || "")) + (mf.has_check_sh ? '<span class="chip c-ok">check.sh</span>' : "") + (mf.spec_count ? '<span class="chip">' + mf.spec_count + " spec" + (mf.spec_count === 1 ? "" : "s") + "</span>" : "") + "</summary>" + inner + "</details>");
             }
+          }
+          if (full && Array.isArray(full.doc_sections)) {
+            const skipDoc = new Set(["problem", "non-goals", "solution", "theme", "design", "acceptance criteria", "test plan"]);
+            for (const ds of full.doc_sections) {
+              if (!isObj(ds)) continue;
+              const h = S(ds.heading).trim();
+              const txt = S(ds.text);
+              if (!h || !txt) continue;
+              const key = h.toLowerCase();
+              if (skipDoc.has(key)) continue;
+              const block = '<div class="gv-sp-sec"><h4>' + esc(h) + "</h4>" + md.safe(txt, mdOpt) + "</div>";
+              if (key === "unknowns & experiments" || key === "regression guard" || key === "implementation steps") {
+                designParts.push(block);
+              } else if (key === "verification log") {
+                testParts.push(block);
+              } else {
+                summaryParts.push(block);
+              }
+            }
+          }
+          if (!designParts.length) {
+            designParts.push('<div class="gv-sp-sec"><p class="muted">' + (designStage === "draft" ? "Design is still a draft — no detailed Design sections written yet." : "No Design sections found for " + esc(id) + ".") + "</p></div>");
           }
           const testCount = extraSecs.length + (checkSh ? 1 : 0) + specsList.length;
           if (!testParts.length) {
@@ -4131,7 +4161,7 @@
               (apWhy ? "<p><strong>" + esc(md.visible(apWhy)) + "</strong></p>" : "") +
               (apChanged.length ? '<div><span class="gv-flabel">Changed parts</span><div class="gv-sp-deps">' + apChanged.map(c => '<span class="chip c-normal mono">' + esc(c) + "</span>").join("") + "</div></div>" : "") +
               (appr && appr.last_when ? '<div class="muted">Last approved: ' + esc(appr.last_when) + "</div>" : "") +
-              (apHash ? '<div class="muted">Contract hash: <span class="mono">' + esc(apHash.slice(0, 16)) + "</span></div>" : "") +
+              (apHash ? '<div class="muted">Contract hash: <span class="mono">' + esc(apHash) + "</span></div>" : "") +
               '<div class="gv-sp-actions"><button type="button" class="gv-ctl-btn" data-gv-copy="' + esc("./zn approve " + id) + '">Copy ./zn approve ' + esc(id) + "</button></div></div>");
           } else if (isRaft && full && Array.isArray(full.member_items) && full.member_items.length) {
             diffParts.push('<div class="gv-sp-sec"><h4>Member contract states</h4>' + full.member_items.map(mf => {
@@ -4177,8 +4207,8 @@
             '<div class="gv-sp-panel" data-sp-panel="diff"' + (activeTab === "diff" ? "" : " hidden") + ">" + diffParts.join("") + "</div>";
         }
       }
-      return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-selected="' + esc(id) + '" data-sp-view="item" data-selected-trib="" aria-label="Item Sidepane">' +
-        '<header class="gv-pane-h"><h2>' + (id ? esc(id) : "Item Sidepane") + '</h2><button type="button" class="btn ghost sm" data-gv-act="close-sidepane" data-k="gv-sp-close">Close</button></header>' +
+      return '<aside class="gv-sidepane" data-region="sidepane" data-open="' + (open ? "true" : "false") + '" data-expanded="' + (expanded ? "true" : "false") + '" data-selected="' + esc(id) + '" data-sp-view="item" data-selected-trib="" aria-label="Item Sidepane">' +
+        '<header class="gv-pane-h"><h2>' + (id ? esc(id) : "Item Sidepane") + "</h2>" + headerActsHtml + "</header>" +
         '<div data-region="owner-sidepane"></div>' +
         '<div class="gv-sp-body">' + bodyHtml + "</div>" +
         slotsHtml +
@@ -4800,6 +4830,7 @@
       walkStep: 0,
       walkReturn: false,
       sidepaneOpen: false,
+      sidepaneExpanded: false,
       sidepaneTab: "summary",
       statsOpen: false,
       setupOpen: false,
@@ -4893,6 +4924,7 @@
     }
     function resetSidepane() {
       GV.sidepaneOpen = false;
+      GV.sidepaneExpanded = false;
       GV.selectedId = "";
       GV.selectedTrib = "";
       GV.sidepaneView = "item";
@@ -4909,6 +4941,7 @@
       const tmp = doc.createElement("div");
       tmp.innerHTML = R.god.renderSidepane(model, {
         open: GV.sidepaneOpen,
+        sidepaneExpanded: GV.sidepaneExpanded,
         sidepaneView: GV.sidepaneView,
         selectedTrib: GV.selectedTrib,
         originTrib: GV.originTrib,
@@ -4921,6 +4954,7 @@
       const freshSp = tmp.querySelector(".gv-sidepane");
       if (!freshSp) return;
       spEl.setAttribute("data-open", freshSp.getAttribute("data-open"));
+      spEl.setAttribute("data-expanded", freshSp.getAttribute("data-expanded") || "false");
       spEl.setAttribute("data-selected", freshSp.getAttribute("data-selected"));
       spEl.setAttribute("data-sp-view", freshSp.getAttribute("data-sp-view"));
       spEl.setAttribute("data-selected-trib", freshSp.getAttribute("data-selected-trib"));
@@ -5513,6 +5547,7 @@
         const spOpen = GV.sidepaneOpen && (GV.sidepaneView === "trib" ? !!GV.selectedTrib : !!GV.selectedId);
         const spViewAttr = GV.sidepaneView === "trib" ? "trib" : (GV.sidepaneView === "walkthrough" ? "walkthrough" : "item");
         spEl.setAttribute("data-open", spOpen ? "true" : "false");
+        spEl.setAttribute("data-expanded", GV.sidepaneExpanded ? "true" : "false");
         spEl.setAttribute("data-selected", spOpen && spViewAttr !== "trib" && GV.selectedId ? GV.selectedId : "");
         spEl.setAttribute("data-sp-view", spViewAttr);
         spEl.setAttribute("data-selected-trib", spOpen && GV.selectedTrib ? GV.selectedTrib : "");
@@ -5714,6 +5749,7 @@
           const tmp = doc.createElement("div");
           tmp.innerHTML = R.god.renderSidepane(model, {
             open: GV.sidepaneOpen,
+            sidepaneExpanded: GV.sidepaneExpanded,
             sidepaneView: GV.sidepaneView,
             selectedTrib: GV.selectedTrib,
             originTrib: GV.originTrib,
@@ -5726,6 +5762,7 @@
           const freshSp = tmp.querySelector(".gv-sidepane");
           if (freshSp) {
             spEl.setAttribute("data-open", freshSp.getAttribute("data-open"));
+            spEl.setAttribute("data-expanded", freshSp.getAttribute("data-expanded") || "false");
             spEl.setAttribute("data-selected", freshSp.getAttribute("data-selected"));
             spEl.setAttribute("data-sp-view", freshSp.getAttribute("data-sp-view"));
             spEl.setAttribute("data-selected-trib", freshSp.getAttribute("data-selected-trib"));
@@ -5759,6 +5796,7 @@
           hoverAction: GV.hoverAction,
           owner: !!ownerToken,
           sidepaneOpen: GV.sidepaneOpen,
+          sidepaneExpanded: GV.sidepaneExpanded,
           sidepaneView: GV.sidepaneView,
           selectedTrib: GV.selectedTrib,
           originTrib: GV.originTrib,
@@ -6427,7 +6465,7 @@
         "</div>";
       }).join("");
       return '<section class="exp-card" data-explainer-state="valid">' +
-        '<h4>Explainer</h4>' +
+        '<div class="gv-node-top"><h4>Explainer</h4><a class="gv-ctl-btn gv-sp-explainer-link" href="/explainer/' + esc(encodeURIComponent(tk.id)) + '" target="_blank" rel="noopener noreferrer">Open full explainer</a></div>' +
         '<div data-explainer-part="idea"><p>' + esc(exp.idea || "") + "</p></div>" +
         '<div class="exp-diagrams">' +
           renderExplainerDiagram("before", "Before", exp.beforeSvg || "") +
@@ -6943,6 +6981,11 @@
             resetSidepane();
             clearDrawerRoute();
             paintGod(true);
+            return;
+          }
+          if (act === "toggle-sidepane-width") {
+            GV.sidepaneExpanded = !GV.sidepaneExpanded;
+            paintSidepaneOnly();
             return;
           }
           if (act === "toggle-stats") {

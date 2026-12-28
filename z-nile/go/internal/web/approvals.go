@@ -65,7 +65,7 @@ var postOnlyRoutes = map[string]bool{
 
 // Routes lists the paths of routes (plus prefix routes answered by ServeHTTP) in sorted order.
 var Routes = func() []string {
-	out := []string{"/api/item/", "/api/trail/"}
+	out := []string{"/api/item/", "/api/trail/", "/explainer/"}
 	for p := range routes {
 		out = append(out, p)
 	}

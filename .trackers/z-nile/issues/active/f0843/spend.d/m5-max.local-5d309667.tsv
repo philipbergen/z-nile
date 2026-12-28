@@ -1,0 +1,6 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-28 16:50	9 runs	0	0	other			11.214	24.786			tokens,ai
+2026-12-28 16:51	f0843: sidepane explainer link, full doc sections, and 60vw expand toggle	416	199	build							tokens,wall,cpu,ai
+2026-12-28 16:55	static	0	0	test			123.910	33.680		123.910	tokens,ai
+2026-12-28 16:55	1 spec	0	0	test			3.437	2.805		3.437	tokens,ai
+2026-12-28 16:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=22781096 in=21483964 out=1297132	0	0	build	22781096	gemini-helium-medium					wall,cpu,ai

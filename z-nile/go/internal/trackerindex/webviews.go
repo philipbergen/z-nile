@@ -320,6 +320,7 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 		WorkedBy       []string   `json:"worked_by,omitempty"`
 		DecisionsCount int        `json:"decisions_count,omitempty"`
 		DecisionsNone  bool       `json:"decisions_none,omitempty"`
+		HasExplainer   bool       `json:"has_explainer,omitempty"`
 	}
 	type wireUnitsFacts struct {
 		Version      int        `json:"version"`
@@ -375,18 +376,19 @@ func encodeUnitsView(snap *Snapshot) ([]byte, string) {
 		deps = append(deps, it.DependsOn...)
 
 		wu := wireUnit{
-			ID:        it.ID,
-			Kind:      kind,
-			Title:     title,
-			Project:   it.Project,
-			State:     state,
-			Tributary: trib,
-			Themes:    themes,
-			Raft:      raft,
-			Members:   members,
-			DependsOn: deps,
-			Risk:      risk,
-			Since:     it.Since,
+			ID:           it.ID,
+			Kind:         kind,
+			Title:        title,
+			Project:      it.Project,
+			State:        state,
+			Tributary:    trib,
+			Themes:       themes,
+			Raft:         raft,
+			Members:      members,
+			DependsOn:    deps,
+			Risk:         risk,
+			Since:        it.Since,
+			HasExplainer: it.Kind == "issue" && it.HasExplainer,
 		}
 		if it.Kind == "issue" && len(it.Assignees) > 0 {
 			wu.Assignees = slices.Clone(it.Assignees)

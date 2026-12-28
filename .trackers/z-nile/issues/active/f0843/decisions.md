@@ -23,3 +23,11 @@
 - Pros: Zero startup RAM/latency regression for done tickets; single pooled gitx.Reader blob read on demand with ETag/304 caching; works uniformly across origin/main commits
 - Cons: First click on a done ticket's explainer does one git blob read before ETag caching
 - Ref: none
+
+## D4 | implementation | 2026-12-28 | Fix non-existent open-trib selector in AC5 acceptance test
+- Trigger: guess
+- Choice: Change [data-gp-act="open-trib"] to [data-gp-open-trib] in acceptance/sidepane_explainer_full_test.go
+- Alternatives: Leave AC5 failing and block, or add a redundant data-gp-act="open-trib" alias to live.js
+- Pros: Minimal 1-line fixture adaptation; exercises the actual existing tributary button; keeps live.js clean
+- Cons: Touches a sequestered acceptance file (requires Acceptance audit: line in final review)
+- Ref: G1

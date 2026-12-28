@@ -47,6 +47,11 @@ func (a webIndexAdapter) ItemJSON(ctx context.Context, id string) ([]byte, strin
 	return a.idx.ItemJSON(ctx, id)
 }
 
+// ExplainerHTML returns the explainer.html bytes and weak ETag for an issue id from the hot tracker index.
+func (a webIndexAdapter) ExplainerHTML(ctx context.Context, id string) ([]byte, string, bool) {
+	return a.idx.ExplainerHTML(ctx, id)
+}
+
 // BusClaims returns active cross-host claims projected from the hot tracker index.
 func (a webIndexAdapter) BusClaims(ctx context.Context) []web.BusClaim {
 	src := a.idx.BusClaims(ctx)

@@ -22,6 +22,9 @@ func (s stubIndexProvider) ApprovalsJSON(context.Context) ([]byte, string, bool)
 func (s stubIndexProvider) ItemJSON(context.Context, string) ([]byte, string, bool) {
 	return nil, "", false
 }
+func (s stubIndexProvider) ExplainerHTML(context.Context, string) ([]byte, string, bool) {
+	return nil, "", false
+}
 func (s stubIndexProvider) BusClaims(context.Context) []BusClaim   { return nil }
 func (s stubIndexProvider) BusWorkers(context.Context) []BusWorker { return nil }
 

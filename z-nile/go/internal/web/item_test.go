@@ -27,6 +27,9 @@ func (s itemTestIndex) ItemJSON(_ context.Context, id string) ([]byte, string, b
 	}
 	return []byte(body), `W/"idx-item-` + id + `"`, true
 }
+func (s itemTestIndex) ExplainerHTML(context.Context, string) ([]byte, string, bool) {
+	return nil, "", false
+}
 
 func TestItemRouteValidatesIDIsGetOnlyAndSupportsETag(t *testing.T) {
 	t.Parallel()
