@@ -93,6 +93,8 @@ const (
 	WarnThemes = "theme facts not written (%s): the app's themes view keeps showing the earlier facts, with the time they were made"
 	// WarnUnits is for units.json.
 	WarnUnits = "units index not written (%s): the app's ids stay links to what the earlier index held, with the time it was made"
+	// WarnQueue is for queue.json.
+	WarnQueue = "queue facts not written (%s): the app's queue view keeps showing the earlier facts, with the time they were made"
 )
 
 // Warn says on stderr that a refresh failed, in one of the Warn forms: the earlier file stays, and nothing else fails for it.
@@ -117,6 +119,9 @@ func refreshFacts(ctx context.Context, env guardutil.Env, mainRoot string, m *Mo
 	}
 	if err := livefacts.RefreshUnits(ctx, env, mainRoot, model, commit); err != nil {
 		Warn(env, WarnUnits, err)
+	}
+	if err := livefacts.RefreshQueue(ctx, env, mainRoot, commit); err != nil {
+		Warn(env, WarnQueue, err)
 	}
 }
 

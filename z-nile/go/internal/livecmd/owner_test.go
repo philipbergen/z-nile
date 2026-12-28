@@ -158,7 +158,7 @@ func TestRunAppWithAppRootAgainstRepoDaemon(t *testing.T) {
 
 func TestEngineRunnerSanitizesPathAndStripsAgentEnv(t *testing.T) {
 	t.Parallel()
-	e := newEngineRunner(t.TempDir(), t.TempDir(), false)
+	e := newEngineRunner(t.TempDir(), t.TempDir(), false, nil)
 	env := e.buildEnv("/owner/home", sanitizeOwnerPath("/repo/z-nile/bin:/usr/bin:/bin"), []string{"ZN_GO_BIN=/evil/zn"})
 	gotMap := map[string]string{}
 	for _, kv := range env {

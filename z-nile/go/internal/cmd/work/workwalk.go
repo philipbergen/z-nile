@@ -858,6 +858,23 @@ func decideOnce(in *Input) Decision {
 	if in.Asked != "" {
 		return decideNamed(in)
 	}
+	if in.Paused {
+		return blank("wait", "paused by owner", "")
+	}
+	if len(in.PausedUnits) > 0 {
+		claims := make(map[string]string, len(in.Claims)+len(in.PausedUnits))
+		for k, v := range in.Claims {
+			claims[k] = v
+		}
+		for u, paused := range in.PausedUnits {
+			if paused {
+				if _, already := claims[u]; !already {
+					claims[u] = "paused by owner"
+				}
+			}
+		}
+		in.Claims = claims
+	}
 	if in.Optimistic {
 		return decideOptimistic(in)
 	}

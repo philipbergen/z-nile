@@ -58,6 +58,27 @@ func (s *stubActions) NewIdea(_ context.Context, req web.IdeaReq) (web.IdeaResp,
 	return web.IdeaResp{OK: true, ID: "f0999", Path: ".trackers/z-nile/issues/f0999/f0999.md"}, http.StatusOK, nil
 }
 
+func (s *stubActions) ReleaseClaim(_ context.Context, req web.ClaimReleaseReq) (web.ClaimReleaseResp, int, error) {
+	if s.err != nil {
+		return web.ClaimReleaseResp{}, s.code, s.err
+	}
+	return web.ClaimReleaseResp{OK: true, ID: req.ID, Action: "status-new", Summary: "released"}, http.StatusOK, nil
+}
+
+func (s *stubActions) SpawnWorker(_ context.Context, _ web.SpawnWorkerReq) (web.SpawnWorkerResp, int, error) {
+	if s.err != nil {
+		return web.SpawnWorkerResp{}, s.code, s.err
+	}
+	return web.SpawnWorkerResp{OK: true, Launched: true, Command: "./zn work"}, http.StatusOK, nil
+}
+
+func (s *stubActions) RunControl(_ context.Context, req web.RunControlReq) (web.RunControlResp, int, error) {
+	if s.err != nil {
+		return web.RunControlResp{}, s.code, s.err
+	}
+	return web.RunControlResp{OK: true, Action: req.Action, ID: req.ID, Summary: "ok"}, http.StatusOK, nil
+}
+
 func newActionHandler(t *testing.T, actions web.ActionRunner) (*web.Handler, string) {
 	t.Helper()
 	h := &web.Handler{

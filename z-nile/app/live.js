@@ -2959,10 +2959,19 @@
         ? '<span class="chip" title="' + esc(allUp.map(x => "← " + x.trib + " (" + x.id + ")").concat(allDown.map(x => "→ " + x.trib + " (" + x.id + ")")).join(", ")) + '">+' + hiddenX + "</span>"
         : "";
       const footBadges = [];
+      let claimActionHtml = "";
       if (n.tier === "past") {
         footBadges.push('<span class="chip c-ok">Done</span>');
       } else {
+        const cl = typeof claimForId === "function" ? claimForId(n.id) : null;
         if (n.worker) footBadges.push('<span class="gv-worker-pill">● ' + esc(n.worker) + "</span>");
+        else if (cl && cl.state === "active" && cl.worker) footBadges.push('<span class="gv-worker-pill">● ' + esc(cl.worker) + "</span>");
+        if (cl && (cl.state === "silent" || cl.state === "expired" || cl.state === "orphaned")) {
+          footBadges.push('<span class="chip c-risky" data-claim-state="' + esc(cl.state) + '">' + esc(cl.state) + "</span>");
+          if (ownerToken && cl.releasable) {
+            claimActionHtml = '<div class="gv-node-claim"><button type="button" class="btn sm warn" data-owner-act="claim-release" data-owner-id="' + esc(n.id) + '" data-owner-kind="' + esc(cl.kind || "active") + '" data-owner-worker="' + esc(cl.worker || "") + '">' + (cl.kind === "active" ? "Stop raft" : "Release claim") + "</button></div>";
+          }
+        }
         if (n.unblocks > 0) footBadges.push('<span class="chip c-normal">unblocks ' + n.unblocks + "</span>");
         if (n.waiting && n.waitKind === "question") footBadges.push('<span class="gv-q-pill">Question</span>');
         else if (n.waiting) footBadges.push('<span class="chip c-wait">Approval</span>');
@@ -2981,8 +2990,8 @@
             walkBtn +
           "</div>"
         : "";
-      const footRow = (xUp || xDown || membersHtml || ownerChips)
-        ? (xUp || xDown ? '<div class="gv-node-foot">' + xUp + xDown + xMore + "</div>" : "") + ownerChips + membersHtml
+      const footRow = (xUp || xDown || membersHtml || claimActionHtml || ownerChips)
+        ? (xUp || xDown ? '<div class="gv-node-foot">' + xUp + xDown + xMore + "</div>" : "") + claimActionHtml + ownerChips + membersHtml
         : "";
       const ownerAttrs = (nAssignees.length ? ' data-node-assignees="' + esc(nAssignees.join(",")) + '"' : "") +
         (nWorkedBy.length ? ' data-node-worked-by="' + esc(nWorkedBy.join(",")) + '"' : "");
@@ -5695,6 +5704,8 @@
         paintOwnerSlot();
         paintGodSidepaneOwner();
         updateActionsOverlay();
+        paintRunControlsSlot();
+        paintSidepaneRunSlot();
         return;
       }
       withFocus(() => {
@@ -5736,6 +5747,8 @@
       paintOwnerSlot();
       paintGodSidepaneOwner();
       updateActionsOverlay();
+      paintRunControlsSlot();
+      paintSidepaneRunSlot();
     }
     function applyGodRoute() {
       const key = String(g.location.hash || "") || "#/god";
@@ -5926,6 +5939,8 @@
       if (!TH.resp && !TH.err) refreshThemes();
       refreshUnits();
       if (!AP.resp && !AP.err) refreshApprovalsFacts();
+      refreshQueueFacts();
+      if (GV.sidepaneOpen && GV.selectedId) refreshTrailFacts(GV.selectedId);
     }
     function paintCoverage() {
       if (isGodPage()) {
@@ -6008,6 +6023,8 @@
       for (const el of els) {
         el.className = isErr ? "owner-err" : (text ? "owner-ok" : "");
         el.setAttribute("data-owner-status", isErr ? "err" : (text ? "ok" : ""));
+        if (isErr) el.setAttribute("role", "alert");
+        else el.removeAttribute("role");
         el.textContent = text;
       }
     }
@@ -6143,6 +6160,8 @@
         const actions = R.god.buildActions(godModel(), apFactsNow());
         actDrawer.outerHTML = R.god.renderActionsDrawer(actions, { open: GV.actionsOpen, filter: GV.actionFilter, owner: false, hoverAction: GV.hoverAction });
       }
+      paintRunControlsSlot();
+      paintSidepaneRunSlot();
     }
     function postOwnerJSON(url, payload, onOK) {
       if (!ownerToken) {
@@ -6179,6 +6198,8 @@
         refreshThemes();
         refreshUnits();
         refreshApprovalsFacts();
+        refreshQueueFacts();
+        if (GV.sidepaneOpen && GV.selectedId) refreshTrailFacts(GV.selectedId);
       }).catch(e => {
         OWN.busy = false;
         paintOwnerStatus(e && e.message ? e.message : String(e), true);
@@ -6338,6 +6359,228 @@
       paintGod(true);
     }
 
+    /* f0566: live God View Running controls (god.run-controls) and Item Sidepane run controls + trail.log tail (god.sidepane-run). */
+    const QF = { resp: null, etag: "", err: null, busy: false, open: false };
+    const TR = { id: "", resp: null, etag: "", err: null, busy: false, timer: null };
+    function stopTrailPoll() {
+      if (TR.timer) { clearInterval(TR.timer); TR.timer = null; }
+    }
+    function refreshQueueFacts() {
+      if (QF.busy || typeof g.fetch !== "function") return;
+      QF.busy = true;
+      const hdrs = QF.etag ? { "If-None-Match": QF.etag } : {};
+      g.fetch("/api/queue", { cache: "no-store", headers: hdrs }).then(r => {
+        if (r.status === 304) return null;
+        if (!r.ok) return r.text().then(t => Promise.reject(new Error(t || "HTTP " + r.status)));
+        const tag = r.headers && typeof r.headers.get === "function" ? (r.headers.get("etag") || "") : "";
+        return r.json().then(d => ({ d, tag }));
+      }).then(res => {
+        QF.busy = false;
+        if (!res) return;
+        QF.resp = res.d;
+        QF.etag = res.tag;
+        QF.err = null;
+        if (isGodPage()) paintGod(true);
+        else {
+          paintRunControlsSlot();
+          paintSidepaneRunSlot();
+        }
+      }).catch(e => {
+        QF.busy = false;
+        QF.err = e && e.message ? e.message : String(e);
+        paintRunControlsSlot();
+      });
+    }
+    function refreshTrailFacts(id) {
+      const target = String(id || "");
+      if (!target || !/^[fdcR][0-9]{4}$/.test(target) || typeof g.fetch !== "function") {
+        stopTrailPoll();
+        return;
+      }
+      if (TR.id !== target) {
+        TR.id = target;
+        TR.resp = null;
+        TR.etag = "";
+        TR.err = null;
+        TR.busy = false;
+      }
+      if (TR.busy) return;
+      TR.busy = true;
+      const hdrs = TR.etag ? { "If-None-Match": TR.etag } : {};
+      g.fetch("/api/trail/" + encodeURIComponent(target), { cache: "no-store", headers: hdrs }).then(r => {
+        if (r.status === 304) return null;
+        if (!r.ok) return r.text().then(t => Promise.reject(new Error(t || "HTTP " + r.status)));
+        const tag = r.headers && typeof r.headers.get === "function" ? (r.headers.get("etag") || "") : "";
+        return r.json().then(d => ({ d, tag }));
+      }).then(res => {
+        TR.busy = false;
+        if (TR.id !== target) return;
+        if (res) {
+          TR.resp = res.d;
+          TR.etag = res.tag;
+          TR.err = null;
+        }
+        if (TR.resp && TR.resp.running && GV.sidepaneOpen && GV.selectedId === target) {
+          if (!TR.timer && typeof setInterval === "function") {
+            TR.timer = setInterval(() => {
+              if (!GV.sidepaneOpen || GV.selectedId !== target) { stopTrailPoll(); return; }
+              refreshTrailFacts(target);
+            }, 2000);
+          }
+        } else {
+          stopTrailPoll();
+        }
+        paintSidepaneRunSlot();
+      }).catch(e => {
+        TR.busy = false;
+        if (TR.id !== target) return;
+        TR.err = e && e.message ? e.message : String(e);
+        stopTrailPoll();
+        paintSidepaneRunSlot();
+      });
+    }
+    function queueFactsData() {
+      return QF.resp && QF.resp.state === "ok" && QF.resp.facts ? QF.resp.facts : null;
+    }
+    function claimForId(id) {
+      const f = queueFactsData();
+      if (f && Array.isArray(f.claims)) {
+        const hit = f.claims.find(c => c.id === id);
+        if (hit) return hit;
+      }
+      const st = LIVE.state;
+      if (st && Array.isArray(st.claims)) {
+        const lc = st.claims.find(c => c.unit === id);
+        if (lc) {
+          return {
+            id: lc.unit,
+            kind: "live",
+            state: lc.silent ? "silent" : "active",
+            releasable: !!lc.silent,
+            worker: lc.worker || "",
+            age_sec: 0,
+            why: lc.silent ? "live worker is quiet past lost-after threshold" : "held by an active live worker",
+          };
+        }
+      }
+      return null;
+    }
+    function renderRunControlsSlot() {
+      const st = LIVE.state || {};
+      const ws = Array.isArray(st.workers) ? st.workers : [];
+      const working = ws.filter(w => w.state === "working").length;
+      const idle = ws.filter(w => w.state === "idle").length;
+      const lost = ws.filter(w => w.state === "lost").length;
+      const paused = !!st.paused;
+      const qf = queueFactsData();
+      const picks = qf && Array.isArray(qf.next_picks) ? qf.next_picks : [];
+      const skipped = qf && Array.isArray(qf.skipped) ? qf.skipped : [];
+      const claims = qf && Array.isArray(qf.claims) ? qf.claims : [];
+      const stale = claims.filter(c => c.state === "silent" || c.state === "expired" || c.state === "orphaned");
+      const statusChip = paused
+        ? '<span class="chip c-wait">Paused</span>'
+        : '<span class="chip c-ok">Running</span>';
+      const workersChip = '<span class="chip c-normal">Workers: ' + working + " working / " + idle + " idle" + (lost ? " / " + lost + " lost" : "") + "</span>";
+      const frontierChip = qf
+        ? '<span class="chip c-normal">Frontier: ' + picks.length + (picks[0] ? " (next: " + esc(picks[0].unit) + ")" : "") + "</span>"
+        : '<span class="chip c-wait">Queue: ' + esc(QF.resp ? QF.resp.state : "loading") + "</span>";
+      const staleChip = stale.length
+        ? '<span class="chip c-risky">' + stale.length + " stale claim" + (stale.length === 1 ? "" : "s") + "</span>"
+        : "";
+      const queueToggle = '<button type="button" class="btn sm ghost" data-gv-act="queue-toggle" aria-expanded="' + (QF.open ? "true" : "false") + '">' + (QF.open ? "Hide queue" : "Queue") + "</button>";
+      let controls = "";
+      if (ownerToken) {
+        controls = '<div class="gv-slot-row" data-run-state="' + (paused ? "paused" : "running") + '">' +
+          '<button type="button" class="btn sm ok" data-owner-act="run-start" data-k="rc-start">Start</button>' +
+          '<button type="button" class="btn sm warn" data-owner-act="run-stop" data-k="rc-stop">Stop</button>' +
+          '<button type="button" class="btn sm" data-owner-act="run-pause" data-k="rc-pause">Pause</button>' +
+          '<button type="button" class="btn sm" data-owner-act="run-resume" data-k="rc-resume">Resume</button>' +
+          '<button type="button" class="btn sm ghost" data-owner-act="worker-spawn" data-k="rc-spawn">Spawn worker</button>' +
+          "</div>";
+      } else {
+        controls = '<p class="muted">Read-only mode: run <code>zn app --owner</code> to enable Start/Stop/Pause/Resume and claim recovery.</p>';
+      }
+      let queueList = "";
+      if (QF.open || stale.length > 0) {
+        const pickRows = picks.slice(0, 5).map(p => '<li><span class="mono">#' + p.rank + " " + esc(p.unit) + "</span> " + esc(p.activity) + (p.why ? " — " + esc(p.why) : "") + "</li>").join("");
+        const staleRows = stale.map(c => {
+          const btn = ownerToken && c.releasable
+            ? ' <button type="button" class="btn sm warn" data-owner-act="claim-release" data-owner-id="' + esc(c.id) + '" data-owner-kind="' + esc(c.kind) + '" data-owner-worker="' + esc(c.worker || "") + '">' + (c.kind === "active" ? "Stop raft" : "Release claim") + "</button>"
+            : "";
+          return '<li><span class="chip c-risky">' + esc(c.state) + '</span> <span class="mono">' + esc(c.id) + "</span>" + (c.worker ? " (" + esc(c.worker) + ")" : "") + " — " + esc(c.why) + btn + "</li>";
+        }).join("");
+        const skipRows = skipped.slice(0, 5).map(s => '<li><span class="mono">' + esc(s.unit) + "</span> [" + esc(s.category) + "] " + esc(s.why) + "</li>").join("");
+        queueList = '<div class="gv-queue-drawer">' +
+          (pickRows ? "<div><strong>Next up</strong><ul>" + pickRows + "</ul></div>" : "") +
+          (staleRows ? "<div><strong>Silent &amp; expired claims</strong><ul>" + staleRows + "</ul></div>" : "") +
+          (skipRows ? "<div><strong>Skipped</strong><ul>" + skipRows + "</ul></div>" : "") +
+          "</div>";
+      }
+      return '<div class="gv-run-controls">' +
+        '<div class="gv-slot-row">' + statusChip + workersChip + frontierChip + staleChip + queueToggle + "</div>" +
+        controls +
+        ownerStatusHtml() +
+        queueList +
+      "</div>";
+    }
+    function renderSidepaneRunSlot() {
+      const id = GV.selectedId || "";
+      if (!id || !/^[fdcR][0-9]{4}$/.test(id)) {
+        stopTrailPoll();
+        return '<div class="gv-slot-row"><span class="muted">Select an item to inspect its run state and trail.</span></div>';
+      }
+      if (TR.id !== id && GV.sidepaneOpen) {
+        refreshTrailFacts(id);
+      }
+      const cl = claimForId(id);
+      const st = LIVE.state || {};
+      const pausedUnits = Array.isArray(st.paused_units) ? st.paused_units : [];
+      const isUnitPaused = pausedUnits.indexOf(id) >= 0;
+      const claimHtml = cl
+        ? '<div class="gv-slot-row"><span class="chip ' + (cl.state === "active" ? "c-ok" : "c-risky") + '">' + esc(cl.state) + "</span>" +
+          '<span class="muted">' + esc(cl.kind) + (cl.worker ? " · " + esc(cl.worker) : "") + (cl.why ? " · " + esc(cl.why) : "") + "</span></div>"
+        : '<div class="gv-slot-row"><span class="muted">No active or stale claim</span></div>';
+      let controls = "";
+      if (ownerToken) {
+        const relBtn = cl && cl.releasable
+          ? '<button type="button" class="btn sm warn" data-owner-act="claim-release" data-owner-id="' + esc(id) + '" data-owner-kind="' + esc(cl.kind) + '" data-owner-worker="' + esc(cl.worker || "") + '">' + (cl.kind === "active" ? "Stop raft" : "Release claim") + "</button>"
+          : '<button type="button" class="btn sm warn" data-owner-act="claim-release" data-owner-id="' + esc(id) + '" data-owner-kind="preparing">Release claim</button>';
+        controls = '<div class="gv-slot-row">' +
+          '<button type="button" class="btn sm ok" data-owner-act="run-start" data-owner-id="' + esc(id) + '">Start</button>' +
+          '<button type="button" class="btn sm warn" data-owner-act="run-stop" data-owner-id="' + esc(id) + '">Stop</button>' +
+          '<button type="button" class="btn sm" data-owner-act="run-pause" data-owner-id="' + esc(id) + '">' + (isUnitPaused ? "Paused" : "Pause") + "</button>" +
+          '<button type="button" class="btn sm" data-owner-act="run-resume" data-owner-id="' + esc(id) + '">Resume</button>' +
+          relBtn +
+          "</div>";
+      } else {
+        controls = '<p class="muted">Read-only mode: run <code>zn app --owner</code> to control this item.</p>';
+      }
+      let trailHtml = "";
+      if (TR.id === id && TR.resp) {
+        if (TR.resp.state === "ok" && Array.isArray(TR.resp.lines)) {
+          trailHtml = '<div class="gv-trail-panel"><strong>Trail log' + (TR.resp.running ? " (running)" : "") + "</strong>" +
+            '<pre class="mono gv-trail-pre">' + esc(TR.resp.lines.join("\n")) + "</pre></div>";
+        } else if (TR.resp.state === "unreadable") {
+          trailHtml = '<p class="muted">Trail unreadable: ' + esc(TR.resp.why || "unknown error") + "</p>";
+        } else {
+          trailHtml = '<p class="muted">No trail.log yet for ' + esc(id) + ".</p>";
+        }
+      } else if (TR.err) {
+        trailHtml = '<p class="muted">Trail unavailable: ' + esc(TR.err) + "</p>";
+      }
+      return '<div class="gv-sp-run">' + claimHtml + controls + ownerStatusHtml() + trailHtml + "</div>";
+    }
+    function paintRunControlsSlot() {
+      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.run-controls"]') : [];
+      const html = renderRunControlsSlot();
+      for (const el of els) el.innerHTML = html;
+    }
+    function paintSidepaneRunSlot() {
+      const els = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll('[data-slot="god.sidepane-run"]') : [];
+      const html = renderSidepaneRunSlot();
+      for (const el of els) el.innerHTML = html;
+    }
+
     liveSurface("god.outbox-approve", {
       part: () => renderOwnerOutboxSlot(),
     });
@@ -6347,11 +6590,17 @@
     liveSurface("god.sidepane-explainer", {
       part: () => renderSidepaneExplainerSlot(),
     });
+    liveSurface("god.run-controls", {
+      part: () => renderRunControlsSlot(),
+    });
+    liveSurface("god.sidepane-run", {
+      part: () => renderSidepaneRunSlot(),
+    });
     liveSurface("god", {
       paint() { applyGodRoute(); paintGod(true); },
       fetch: refreshGodAll,
-      refresh() { refreshThemes(); refreshUnits(); refreshApprovalsFacts(); },
-      err: () => LIVE.err || UN.err || AP.err || TH.err,
+      refresh() { refreshThemes(); refreshUnits(); refreshApprovalsFacts(); refreshQueueFacts(); if (GV.sidepaneOpen && GV.selectedId) refreshTrailFacts(GV.selectedId); },
+      err: () => LIVE.err || UN.err || AP.err || TH.err || QF.err,
       stream: true,
     });
     liveSurface("setup", {
@@ -6440,6 +6689,11 @@
         const actBtn = e.target.closest("[data-gv-act]");
         if (actBtn) {
           const act = actBtn.getAttribute("data-gv-act");
+          if (act === "queue-toggle") {
+            QF.open = !QF.open;
+            paintRunControlsSlot();
+            return;
+          }
           if (act === "toggle-filters") {
             GV.filtersOpen = !GV.filtersOpen;
             paintGodTop(godModel());
@@ -6813,7 +7067,7 @@
             return;
           }
         }
-        const nodeEl = e.target.closest(".gv-node[data-node-id]");
+        const nodeEl = !e.target.closest("[data-owner-act]") && e.target.closest(".gv-node[data-node-id]");
         if (nodeEl) {
           const nid = nodeEl.getAttribute("data-node-id") || "";
           if (nid) {
@@ -6847,12 +7101,35 @@
             if (!OWN.qDrafts[q.sha256]) OWN.qDrafts[q.sha256] = {};
             OWN.qDrafts[q.sha256][key] = choice;
             paintGodSidepaneOwner();
+      paintRunControlsSlot();
+      paintSidepaneRunSlot();
           }
           return;
         }
         const owBtn = e.target.closest("[data-owner-act]");
         if (owBtn && ownerToken) {
           const act = owBtn.getAttribute("data-owner-act");
+          if (act === "run-start" || act === "run-stop" || act === "run-pause" || act === "run-resume") {
+            const action = act.replace(/^run-/, "");
+            const tid = owBtn.getAttribute("data-owner-id") || "";
+            const body = tid ? { action, id: tid } : { action };
+            postOwnerJSON("/api/run/control", body, res => (res && res.summary) || ("Applied " + action));
+            return;
+          }
+          if (act === "worker-spawn") {
+            postOwnerJSON("/api/workers/spawn", {}, () => "Launched detached ./zn work worker");
+            return;
+          }
+          if (act === "claim-release") {
+            const tid = owBtn.getAttribute("data-owner-id") || "";
+            const kind = owBtn.getAttribute("data-owner-kind") || "";
+            const worker = owBtn.getAttribute("data-owner-worker") || "";
+            const body = { id: tid };
+            if (kind) body.kind = kind;
+            if (worker) body.worker = worker;
+            postOwnerJSON("/api/claims/release", body, res => (res && res.summary) || ("Released " + tid));
+            return;
+          }
           if (act === "approve") {
             const tid = owBtn.getAttribute("data-owner-id") || "";
             const tk = allFactTickets().find(t => t.id === tid) || activeApprovalTicket();
@@ -6868,6 +7145,8 @@
           if (act === "rework-cancel") {
             OWN.reworkOpen = false;
             paintGodSidepaneOwner();
+      paintRunControlsSlot();
+      paintSidepaneRunSlot();
             return;
           }
           if (act === "rework-submit") {

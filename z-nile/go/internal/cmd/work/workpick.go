@@ -343,6 +343,10 @@ func issueDecision(i IssueFact, action string, issues []IssueFact, rafts []RaftF
 func skippedIssues(issues, all []IssueFact, in *Input) []string {
 	var lines []string
 	for _, i := range issues {
+		if in != nil && in.PausedUnits[i.ID] {
+			lines = append(lines, i.ID+": paused by owner")
+			continue
+		}
 		var rafts []RaftFact
 		if in != nil {
 			rafts = in.Rafts

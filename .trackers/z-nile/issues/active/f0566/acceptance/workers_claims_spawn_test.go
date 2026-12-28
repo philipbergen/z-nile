@@ -330,6 +330,7 @@ func TestAC2_QueueAPI_Trail_Pause_ClaimReleaseAndWorkerSpawn(t *testing.T) {
 		"z-nile/templates/raft/doc.md",
 		"z-nile/templates/raft/check.sh",
 		"z-nile/vendor/marked.umd.js",
+		"z-nile/lib/fence.sh",
 	} {
 		if raw, err := os.ReadFile(filepath.Join(repoTop, filepath.FromSlash(rel))); err == nil {
 			writeFileAC2(t, filepath.Join(mainDir, filepath.FromSlash(rel)), string(raw), 0o644)
@@ -350,6 +351,7 @@ func TestAC2_QueueAPI_Trail_Pause_ClaimReleaseAndWorkerSpawn(t *testing.T) {
 	writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/issues/c0001/c0001.md"),
 		issueDocAC2("c0001", "workable-one", "Workable one", "draft", "new-red-fox-oak", ""), 0o644)
 	writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/issues/c0001/check.sh"), checkBody, 0o755)
+	writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/issues/c0001/idea-review-001.md"), "# Idea review\n\nVerdict: pass\n", 0o644)
 
 	// c0002: orphaned preparing issue (no live worker, no carrier -> expired -> releasable via POST /api/claims/release)
 	writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/issues/c0002/c0002.md"),
@@ -379,6 +381,8 @@ func TestAC2_QueueAPI_Trail_Pause_ClaimReleaseAndWorkerSpawn(t *testing.T) {
 		raftDocAC2("R0002", "orphan-raft", "Orphan raft", "", "preparing-gold-fox-oak"), 0o644)
 	writeFileAC2(t, filepath.Join(mainDir, ".trackers/z-nile/rafts/R0002/check.sh"), checkBody, 0o755)
 
+	// Ignore .cache/ and prompt.md so the main checkout stays clean, matching the real repository's .gitignore
+	writeFileAC2(t, filepath.Join(mainDir, ".gitignore"), ".cache/\n.trackers/**/prompt.md\n", 0o644)
 	mustGitAC2(t, mainDir, env, "add", "-A")
 	mustGitAC2(t, mainDir, env, "commit", "-qm", "seed f0566 fixture")
 	mustGitAC2(t, mainDir, env, "push", "-qu", "origin", "main")

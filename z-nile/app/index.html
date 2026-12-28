@@ -565,25 +565,6 @@ const MOCK = (() => {
   };
 })();
 </script>
-<script data-mock="god.run-controls">MOCK.block("god.run-controls", () => {
-  let state = "running";
-  return {
-    render() {
-      return '<div class="gv-slot-row" data-run-state="' + esc(state) + '">' +
-        '<button type="button" class="btn sm ok" data-act="start" data-k="rc-start">Start</button>' +
-        '<button type="button" class="btn sm warn" data-act="stop" data-k="rc-stop">Stop</button>' +
-        '<button type="button" class="btn sm" data-act="pause" data-k="rc-pause">Pause</button>' +
-        '<button type="button" class="btn sm" data-act="resume" data-k="rc-resume">Resume</button>' +
-        '<span class="muted">Status: ' + esc(state) + "</span></div>";
-    },
-    act(name) {
-      if (name === "start" || name === "resume") state = "running";
-      else if (name === "pause") state = "paused";
-      else if (name === "stop") state = "stopped";
-      return null;
-    },
-  };
-});</script>
 <script data-mock="god.bundling">MOCK.block("god.bundling", () => {
   const $w = world();
   let note = "No pending raft edits";
@@ -669,23 +650,6 @@ const MOCK = (() => {
     act(name) {
       if (name === "triage-up") prio = "high";
       else if (name === "triage-down") prio = "deferred";
-      return null;
-    },
-  };
-});</script>
-<script data-mock="god.sidepane-run">MOCK.block("god.sidepane-run", () => {
-  let mode = "idle";
-  return {
-    render() {
-      return '<div class="gv-slot-row">' +
-        '<button type="button" class="btn sm ok" data-act="item-start" data-k="spr-start">Start</button>' +
-        '<button type="button" class="btn sm warn" data-act="item-stop" data-k="spr-stop">Stop</button>' +
-        '<button type="button" class="btn sm" data-act="item-pause" data-k="spr-pause">Pause</button>' +
-        '<button type="button" class="btn sm" data-act="item-resume" data-k="spr-resume">Resume</button>' +
-        '<span class="muted">' + esc(mode) + "</span></div>";
-    },
-    act(name) {
-      mode = name.replace(/^item-/, "");
       return null;
     },
   };

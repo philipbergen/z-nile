@@ -8,14 +8,16 @@ import (
 	"znile/internal/live"
 )
 
-// Snapshot is the workers and the claims as the live daemon holds them, and the time they were taken.
+// Snapshot is the workers, claims, and pause state as the live daemon holds them, and the time they were taken.
 type Snapshot struct {
-	At      int64
-	Workers []any
-	Claims  []any
+	At          int64
+	Workers     []any
+	Claims      []any
+	Paused      bool
+	PausedUnits []string
 }
 
-// LiveSnapshot asks the daemon for its workers and claims; nil when the live layer is off or does not answer. It never starts a
+// LiveSnapshot asks the daemon for its workers, claims, and pause state; nil when the live layer is off or does not answer. It never starts a
 // daemon, and an answer that does not come silences no later event.
 func LiveSnapshot(ctx context.Context, env guardutil.Env) *Snapshot {
 	env = env.Normalized()
@@ -40,5 +42,18 @@ func LiveSnapshot(ctx context.Context, env guardutil.Env) *Snapshot {
 	if !ok {
 		return nil
 	}
-	return &Snapshot{At: time.Now().Unix(), Workers: workers, Claims: claims}
+	snap := &Snapshot{At: time.Now().Unix(), Workers: workers, Claims: claims}
+	if code, reply := ask(ctx, env, "status", nil, live.Request{Op: "status"}, false); code == 0 && reply != nil {
+		if p, ok := reply["paused"].(bool); ok {
+			snap.Paused = p
+		}
+		if raw, ok := reply["paused_units"].([]any); ok {
+			for _, v := range raw {
+				if s, ok := v.(string); ok && s != "" {
+					snap.PausedUnits = append(snap.PausedUnits, s)
+				}
+			}
+		}
+	}
+	return snap
 }

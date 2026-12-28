@@ -162,7 +162,7 @@ func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
 // from the hot in-memory index; it never accepts input or records approvals/rulings.
 func TestRoutesAreTheReviewedSet(t *testing.T) {
 	t.Parallel()
-	want := []string{"/", "/api/answer", "/api/approvals", "/api/approve", "/api/events", "/api/ideas", "/api/item/", "/api/rework", "/api/setup", "/api/state", "/api/themes", "/api/units", "/elk.bundled.js", "/live.js"}
+	want := []string{"/", "/api/answer", "/api/approvals", "/api/approve", "/api/claims/release", "/api/events", "/api/ideas", "/api/item/", "/api/queue", "/api/rework", "/api/run/control", "/api/setup", "/api/state", "/api/themes", "/api/trail/", "/api/units", "/api/workers/spawn", "/elk.bundled.js", "/live.js"}
 	got := append([]string(nil), web.Routes...)
 	sort.Strings(got)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -179,7 +179,7 @@ func TestNoRouteOrMethodCanApprove(t *testing.T) {
 			t.Errorf("GET %s answered %d, want 404", path, resp.StatusCode)
 		}
 	}
-	for _, path := range []string{"/api/approve", "/api/answer", "/api/rework", "/api/ideas"} {
+	for _, path := range []string{"/api/approve", "/api/answer", "/api/rework", "/api/ideas", "/api/claims/release", "/api/workers/spawn", "/api/run/control"} {
 		for _, m := range []string{"GET", "PUT", "PATCH", "DELETE"} {
 			req := httptest.NewRequest(m, path, strings.NewReader(`{}`))
 			req.Host = r.host

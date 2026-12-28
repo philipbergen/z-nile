@@ -16,31 +16,75 @@ import (
 	"time"
 
 	"znile/internal/agentenv"
+	"znile/internal/fsx"
+	"znile/internal/live"
 	"znile/internal/proc"
 	"znile/internal/web"
 )
 
-const engineActionTimeout = 120 * time.Second
+const (
+	engineActionTimeout = 120 * time.Second
+	workerSpawnLogBytes = 1 << 20
+	pausedFileName      = "paused.json"
+)
+
+type persistedPause struct {
+	Version     int      `json:"version"`
+	Paused      bool     `json:"paused"`
+	PausedUnits []string `json:"paused_units"`
+}
+
+func loadPausedState(liveDir string) (bool, []string) {
+	if liveDir == "" {
+		return false, nil
+	}
+	raw, err := os.ReadFile(filepath.Join(liveDir, pausedFileName))
+	if err != nil {
+		return false, nil
+	}
+	var p persistedPause
+	if json.Unmarshal(raw, &p) != nil || p.Version != 1 {
+		return false, nil
+	}
+	return p.Paused, p.PausedUnits
+}
+
+func savePausedState(liveDir string, paused bool, units []string) error {
+	if liveDir == "" {
+		return nil
+	}
+	if units == nil {
+		units = []string{}
+	}
+	raw, err := json.Marshal(persistedPause{Version: 1, Paused: paused, PausedUnits: units})
+	if err != nil {
+		return err
+	}
+	return fsx.ReplaceFile(filepath.Join(liveDir, pausedFileName), append(raw, '\n'), 0o600)
+}
 
 // engineRunner implements web.ActionRunner by serializing bounded native Go zn invocations in the canonical checkout.
 type engineRunner struct {
 	repoRoot string
 	liveDir  string
 	named    bool
+	core     *live.Core
 
 	envMu     sync.RWMutex
 	ownerHome string
 	ownerPath string
 	ownerEnv  []string
 
-	execMu sync.Mutex
+	execMu  sync.Mutex
+	spawnMu sync.Mutex
 }
 
-func newEngineRunner(repoRoot, liveDir string, named bool) *engineRunner {
+func newEngineRunner(repoRoot, liveDir string, named bool, core *live.Core) *engineRunner {
 	return &engineRunner{
 		repoRoot: repoRoot,
 		liveDir:  liveDir,
 		named:    named,
+		core:     core,
 	}
 }
 
@@ -344,4 +388,214 @@ func (e *engineRunner) NewIdea(ctx context.Context, req web.IdeaReq) (web.IdeaRe
 		return web.IdeaResp{}, http.StatusInternalServerError, fmt.Errorf("unexpected new-idea output: %q", strings.TrimSpace(out))
 	}
 	return web.IdeaResp{OK: true, ID: id, Path: path}, http.StatusOK, nil
+}
+
+// ReleaseClaim frees a silent live claim in live.Core or releases an orphaned/active tracker claim via `zn release --owner-release`.
+func (e *engineRunner) ReleaseClaim(ctx context.Context, req web.ClaimReleaseReq) (web.ClaimReleaseResp, int, error) {
+	if e.core != nil {
+		snap := e.core.Snapshot()
+		workerByID := make(map[string]*live.Worker, len(snap.Workers))
+		for _, w := range snap.Workers {
+			workerByID[w.ID] = w
+		}
+		for _, cl := range snap.Claims {
+			if cl.Unit != req.ID {
+				continue
+			}
+			wk := workerByID[cl.Worker]
+			if wk != nil && wk.State == "working" {
+				return web.ClaimReleaseResp{}, http.StatusConflict, fmt.Errorf("%s is held by active worker %s", req.ID, wk.ID)
+			}
+			if req.Kind == "live" || (wk != nil && wk.State == "lost") {
+				targetWorker := cl.Worker
+				if req.Worker != "" {
+					targetWorker = req.Worker
+				}
+				rep := e.core.Do(live.Request{
+					Op:      "release",
+					Proto:   live.Proto,
+					Worker:  targetWorker,
+					Unit:    req.ID,
+					Outcome: "back",
+				})
+				if !rep.OK() {
+					return web.ClaimReleaseResp{}, http.StatusConflict, fmt.Errorf("live release %s failed: %v", req.ID, rep["why"])
+				}
+				return web.ClaimReleaseResp{
+					OK:           true,
+					ID:           req.ID,
+					Action:       "live-release",
+					LiveReleased: true,
+					Summary:      fmt.Sprintf("released silent live claim on %s from %s", req.ID, targetWorker),
+				}, http.StatusOK, nil
+			}
+		}
+		if req.Kind == "live" {
+			return web.ClaimReleaseResp{}, http.StatusConflict, fmt.Errorf("no live claim found for %s", req.ID)
+		}
+	}
+	out, errOut, code, err := e.run(ctx, "", "release", req.ID, "--owner-release")
+	if err != nil {
+		st, mapped := mapEngineError(out, errOut, code, err)
+		return web.ClaimReleaseResp{}, st, mapped
+	}
+	resp := web.ClaimReleaseResp{OK: true, ID: req.ID, Action: "release"}
+	trimmed := strings.TrimSpace(out)
+	if lines := strings.Split(trimmed, "\n"); len(lines) > 0 {
+		last := strings.TrimSpace(lines[len(lines)-1])
+		var parsed struct {
+			Action  string `json:"action"`
+			Summary string `json:"summary"`
+		}
+		if json.Unmarshal([]byte(last), &parsed) == nil {
+			if parsed.Action != "" {
+				resp.Action = parsed.Action
+			}
+			if parsed.Summary != "" {
+				resp.Summary = parsed.Summary
+			}
+		}
+	}
+	return resp, http.StatusOK, nil
+}
+
+func openSpawnLog(liveDir string) (*os.File, error) {
+	if err := os.MkdirAll(liveDir, 0o700); err != nil {
+		return nil, err
+	}
+	logPath := filepath.Join(liveDir, "worker-spawn.log")
+	if st, err := os.Stat(logPath); err == nil && st.Size() >= workerSpawnLogBytes {
+		_ = os.Rename(logPath, logPath+".1")
+	}
+	return os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+}
+
+// SpawnWorker launches a detached `./zn work` process with a rotating 0600 log and an owned reaper goroutine.
+func (e *engineRunner) SpawnWorker(_ context.Context, _ web.SpawnWorkerReq) (web.SpawnWorkerResp, int, error) {
+	e.spawnMu.Lock()
+	defer e.spawnMu.Unlock()
+
+	if e.repoRoot == "" {
+		return web.SpawnWorkerResp{}, http.StatusInternalServerError, errors.New("repository root is not configured for worker spawn")
+	}
+	e.envMu.RLock()
+	home := e.ownerHome
+	path := e.ownerPath
+	extra := append([]string(nil), e.ownerEnv...)
+	e.envMu.RUnlock()
+	if home == "" {
+		home = os.Getenv("HOME")
+	}
+	if path == "" {
+		path = sanitizeOwnerPath(os.Getenv("PATH"))
+	}
+	znBin, ok := resolveZnBin(e.repoRoot, path, extra, e.named)
+	if !ok {
+		return web.SpawnWorkerResp{}, http.StatusInternalServerError, errors.New("zn binary not found for worker spawn")
+	}
+	logFile, err := openSpawnLog(e.liveDir)
+	if err != nil {
+		return web.SpawnWorkerResp{}, http.StatusInternalServerError, fmt.Errorf("cannot open worker spawn log: %w", err)
+	}
+	cmd := exec.Command(znBin, "work")
+	cmd.Dir = e.repoRoot
+	cmd.Env = e.buildEnv(home, path, extra)
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		_ = logFile.Close()
+		return web.SpawnWorkerResp{}, http.StatusInternalServerError, fmt.Errorf("cannot launch worker: %w", err)
+	}
+	// Owned reaper goroutine: exits as soon as the detached child finishes and closes the log file.
+	go func() {
+		defer logFile.Close()
+		_ = cmd.Wait()
+	}()
+	if e.core != nil {
+		e.core.Do(live.Request{Op: "poke", Proto: live.Proto, Reason: "worker-spawn"})
+	}
+	return web.SpawnWorkerResp{OK: true, Launched: true, Command: "./zn work"}, http.StatusOK, nil
+}
+
+// RunControl handles start, stop, pause, and resume globally or for a single item ID.
+func (e *engineRunner) RunControl(ctx context.Context, req web.RunControlReq) (web.RunControlResp, int, error) {
+	switch req.Action {
+	case "pause":
+		if e.core == nil {
+			return web.RunControlResp{}, http.StatusServiceUnavailable, errors.New("live core is unavailable")
+		}
+		rep := e.core.Do(live.Request{Op: "pause", Proto: live.Proto, Unit: req.ID, Reason: "owner"})
+		if !rep.OK() {
+			return web.RunControlResp{}, http.StatusInternalServerError, fmt.Errorf("pause failed: %v", rep["why"])
+		}
+		paused, units := e.core.PausedState()
+		if err := savePausedState(e.liveDir, paused, units); err != nil {
+			return web.RunControlResp{}, http.StatusInternalServerError, fmt.Errorf("cannot persist paused state: %w", err)
+		}
+		return web.RunControlResp{OK: true, Action: "pause", ID: req.ID, Summary: "paused"}, http.StatusOK, nil
+	case "resume":
+		if e.core == nil {
+			return web.RunControlResp{}, http.StatusServiceUnavailable, errors.New("live core is unavailable")
+		}
+		rep := e.core.Do(live.Request{Op: "resume", Proto: live.Proto, Unit: req.ID, Reason: "owner"})
+		if !rep.OK() {
+			return web.RunControlResp{}, http.StatusInternalServerError, fmt.Errorf("resume failed: %v", rep["why"])
+		}
+		paused, units := e.core.PausedState()
+		if err := savePausedState(e.liveDir, paused, units); err != nil {
+			return web.RunControlResp{}, http.StatusInternalServerError, fmt.Errorf("cannot persist paused state: %w", err)
+		}
+		return web.RunControlResp{OK: true, Action: "resume", ID: req.ID, Summary: "resumed"}, http.StatusOK, nil
+	case "start":
+		if e.core != nil {
+			e.core.Do(live.Request{Op: "resume", Proto: live.Proto, Unit: req.ID, Reason: "owner-start"})
+			paused, units := e.core.PausedState()
+			if err := savePausedState(e.liveDir, paused, units); err != nil {
+				return web.RunControlResp{}, http.StatusInternalServerError, fmt.Errorf("cannot persist paused state: %w", err)
+			}
+		}
+		if _, st, err := e.SpawnWorker(ctx, web.SpawnWorkerReq{}); err != nil {
+			return web.RunControlResp{}, st, err
+		}
+		return web.RunControlResp{OK: true, Action: "start", ID: req.ID, Summary: "resumed and launched worker"}, http.StatusOK, nil
+	case "stop":
+		if req.ID == "" {
+			if e.core == nil {
+				return web.RunControlResp{}, http.StatusServiceUnavailable, errors.New("live core is unavailable")
+			}
+			snap := e.core.Snapshot()
+			for _, w := range snap.Workers {
+				e.core.Do(live.Request{Op: "stop", Proto: live.Proto, Worker: w.ID})
+			}
+			e.core.Do(live.Request{Op: "pause", Proto: live.Proto, Reason: "owner-stop"})
+			paused, units := e.core.PausedState()
+			if err := savePausedState(e.liveDir, paused, units); err != nil {
+				return web.RunControlResp{}, http.StatusInternalServerError, fmt.Errorf("cannot persist paused state: %w", err)
+			}
+			return web.RunControlResp{OK: true, Action: "stop", Summary: "sent stop to local workers and paused dispatch"}, http.StatusOK, nil
+		}
+		if e.core != nil {
+			snap := e.core.Snapshot()
+			workerByID := make(map[string]*live.Worker, len(snap.Workers))
+			for _, w := range snap.Workers {
+				workerByID[w.ID] = w
+			}
+			for _, cl := range snap.Claims {
+				if cl.Unit == req.ID {
+					if wk := workerByID[cl.Worker]; wk != nil && wk.State == "working" {
+						e.core.Do(live.Request{Op: "stop", Proto: live.Proto, Worker: wk.ID})
+						return web.RunControlResp{OK: true, Action: "stop", ID: req.ID, Summary: "sent stop to local worker " + wk.ID}, http.StatusOK, nil
+					}
+				}
+			}
+		}
+		rel, st, err := e.ReleaseClaim(ctx, web.ClaimReleaseReq{ID: req.ID, Kind: "active"})
+		if err != nil {
+			return web.RunControlResp{}, st, err
+		}
+		return web.RunControlResp{OK: true, Action: rel.Action, ID: req.ID, Summary: rel.Summary}, http.StatusOK, nil
+	default:
+		return web.RunControlResp{}, http.StatusBadRequest, errors.New("action must be start, stop, pause, or resume")
+	}
 }

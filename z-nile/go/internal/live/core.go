@@ -15,15 +15,17 @@ type Core struct {
 	cfg Config
 	seq int64
 	// step 5: the events are trimmed to the current segment; --since reads of older segments come from the store.
-	events   []Event
-	notify   chan struct{} // closed and replaced on every event
-	workers  map[string]*Worker
-	claims   map[string]*Claim    // by unit
-	held     map[string]string    // worker -> unit
-	waiters  map[string]int       // worker -> open wait calls
-	progress map[string]*Progress // by session; at most MaxProgress
-	lastTick time.Duration        // monotonic time of the previous Tick; valid when ticked
-	ticked   bool
+	events      []Event
+	notify      chan struct{} // closed and replaced on every event
+	workers     map[string]*Worker
+	claims      map[string]*Claim    // by unit
+	held        map[string]string    // worker -> unit
+	waiters     map[string]int       // worker -> open wait calls
+	progress    map[string]*Progress // by session; at most MaxProgress
+	paused      bool
+	pausedUnits map[string]bool
+	lastTick    time.Duration // monotonic time of the previous Tick; valid when ticked
+	ticked      bool
 }
 
 // New returns an empty Core. A nil Now, Sink or Probe gets a default: the clock, no storage, no process view.
@@ -49,7 +51,7 @@ func New(cfg Config) *Core {
 	}
 	return &Core{cfg: cfg, notify: make(chan struct{}), workers: map[string]*Worker{},
 		claims: map[string]*Claim{}, held: map[string]string{}, waiters: map[string]int{},
-		progress: map[string]*Progress{}}
+		progress: map[string]*Progress{}, pausedUnits: map[string]bool{}}
 }
 
 type nullSink struct{}
@@ -94,6 +96,12 @@ func (c *Core) Restore(snap *Snapshot, events []Event) {
 		for _, p := range snap.Progress {
 			cp := *p
 			c.progress[p.Session] = &cp
+		}
+		c.paused = snap.Paused
+		for _, u := range snap.PausedUnits {
+			if u != "" {
+				c.pausedUnits[u] = true
+			}
 		}
 	}
 	for _, e := range events {
@@ -141,6 +149,14 @@ func (c *Core) Snapshot() Snapshot {
 		s.Progress = append(s.Progress, &cp)
 	}
 	sort.Slice(s.Progress, func(i, j int) bool { return s.Progress[i].Session < s.Progress[j].Session })
+	s.Paused = c.paused
+	if len(c.pausedUnits) > 0 {
+		s.PausedUnits = make([]string, 0, len(c.pausedUnits))
+		for u := range c.pausedUnits {
+			s.PausedUnits = append(s.PausedUnits, u)
+		}
+		sort.Strings(s.PausedUnits)
+	}
 	return s
 }
 
@@ -220,7 +236,44 @@ func (c *Core) apply(e Event) {
 		if w != nil {
 			w.Stop = true
 		}
+	case "paused":
+		if e.Unit == "" {
+			c.paused = true
+		} else {
+			c.pausedUnits[e.Unit] = true
+		}
+	case "resumed":
+		if e.Unit == "" {
+			c.paused = false
+		} else {
+			delete(c.pausedUnits, e.Unit)
+		}
 	}
+}
+
+// RestorePaused seeds global and per-unit pause flags from persisted state without emitting events.
+func (c *Core) RestorePaused(paused bool, units []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.paused = paused
+	c.pausedUnits = make(map[string]bool, len(units))
+	for _, u := range units {
+		if u != "" {
+			c.pausedUnits[u] = true
+		}
+	}
+}
+
+// PausedState returns a copy of the global pause flag and sorted paused unit IDs.
+func (c *Core) PausedState() (bool, []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make([]string, 0, len(c.pausedUnits))
+	for u := range c.pausedUnits {
+		out = append(out, u)
+	}
+	sort.Strings(out)
+	return c.paused, out
 }
 
 // dropProgress forgets a session's progress once no worker has the session. The caller holds mu.

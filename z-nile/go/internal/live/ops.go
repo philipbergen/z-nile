@@ -38,7 +38,7 @@ func init() {
 
 // ownKinds are the kinds the ops themselves append; emit refuses them.
 var ownKinds = map[string]bool{"registered": true, "claimed": true, "released": true, "gone": true,
-	"lost": true, "revived": true, "stop": true, "poke": true}
+	"lost": true, "revived": true, "stop": true, "poke": true, "paused": true, "resumed": true}
 
 // showsState lists the ops whose reply shows the worker the state it decides from, so its seen moves to that reply.
 // Every other reply (beat, emit, poke, register, release, gone, stop) leaves seen where it was, or a wake that
@@ -271,13 +271,34 @@ func (c *Core) do(r Request, start string) Reply {
 	case "emit":
 		return c.emitOp(r)
 	case "status":
-		return c.reply(Reply{"workers": len(c.workers), "claims": len(c.claims)})
+		return c.reply(Reply{"workers": len(c.workers), "claims": len(c.claims), "paused": c.paused, "paused_units": c.sortedPausedUnitsLocked()})
 	case "progress":
 		return c.setProgress(r)
 	case "session":
 		return c.sessionOf(r.Session)
+	case "pause":
+		e, err := c.emit(Event{Kind: "paused", Unit: r.Unit, Reason: r.Reason})
+		if err != nil {
+			return c.failed(err)
+		}
+		return c.reply(Reply{"event": e, "paused": c.paused, "paused_units": c.sortedPausedUnitsLocked()})
+	case "resume":
+		e, err := c.emit(Event{Kind: "resumed", Unit: r.Unit, Reason: r.Reason})
+		if err != nil {
+			return c.failed(err)
+		}
+		return c.reply(Reply{"event": e, "paused": c.paused, "paused_units": c.sortedPausedUnitsLocked()})
 	}
 	return c.usage("unknown op " + r.Op)
+}
+
+func (c *Core) sortedPausedUnitsLocked() []string {
+	out := make([]string, 0, len(c.pausedUnits))
+	for u := range c.pausedUnits {
+		out = append(out, u)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // revive turns a lost worker back into a working or idle one.

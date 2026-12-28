@@ -101,12 +101,55 @@ type IdeaResp struct {
 	Path string `json:"path"`
 }
 
+// ClaimReleaseReq is the validated payload of POST /api/claims/release.
+type ClaimReleaseReq struct {
+	ID     string `json:"id"`
+	Worker string `json:"worker,omitempty"`
+	Kind   string `json:"kind,omitempty"`
+}
+
+// ClaimReleaseResp is the JSON body returned by POST /api/claims/release on success.
+type ClaimReleaseResp struct {
+	OK           bool   `json:"ok"`
+	ID           string `json:"id"`
+	Action       string `json:"action"`
+	LiveReleased bool   `json:"live_released,omitempty"`
+	Summary      string `json:"summary"`
+}
+
+// SpawnWorkerReq is the strict empty payload of POST /api/workers/spawn.
+type SpawnWorkerReq struct{}
+
+// SpawnWorkerResp is the JSON body returned by POST /api/workers/spawn on success without leaking PIDs or paths.
+type SpawnWorkerResp struct {
+	OK       bool   `json:"ok"`
+	Launched bool   `json:"launched"`
+	Command  string `json:"command"`
+}
+
+// RunControlReq is the validated payload of POST /api/run/control.
+type RunControlReq struct {
+	Action string `json:"action"`
+	ID     string `json:"id,omitempty"`
+}
+
+// RunControlResp is the JSON body returned by POST /api/run/control on success.
+type RunControlResp struct {
+	OK      bool   `json:"ok"`
+	Action  string `json:"action"`
+	ID      string `json:"id,omitempty"`
+	Summary string `json:"summary,omitempty"`
+}
+
 // ActionRunner executes owner-authenticated repository mutations by delegating to the native Go zn binary.
 type ActionRunner interface {
 	Approve(ctx context.Context, req ApproveReq) (ApproveResp, int, error)
 	Answer(ctx context.Context, req AnswerReq) (AnswerResp, int, error)
 	Rework(ctx context.Context, req ReworkReq) (ReworkResp, int, error)
 	NewIdea(ctx context.Context, req IdeaReq) (IdeaResp, int, error)
+	ReleaseClaim(ctx context.Context, req ClaimReleaseReq) (ClaimReleaseResp, int, error)
+	SpawnWorker(ctx context.Context, req SpawnWorkerReq) (SpawnWorkerResp, int, error)
+	RunControl(ctx context.Context, req RunControlReq) (RunControlResp, int, error)
 }
 
 // ClearOwnerToken wipes the in-memory owner token so subsequent owner requests fail with 401.
@@ -485,6 +528,118 @@ func (h *Handler) handleIdeas(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp, code, err := h.Actions.NewIdea(r.Context(), req)
+	if err != nil {
+		if code == 0 {
+			code = http.StatusInternalServerError
+		}
+		writeJSONError(w, code, err.Error())
+		return
+	}
+	writeJSONHeaders(w, http.StatusOK, resp)
+}
+
+func validateClaimReleaseReq(req *ClaimReleaseReq) string {
+	if !reItemID.MatchString(req.ID) {
+		return "id must be an issue or raft id (f/d/c/R + 4 digits)"
+	}
+	if req.Worker != "" && (len(req.Worker) > 128 || hasControlChar(req.Worker) || strings.ContainsAny(req.Worker, " \t\r\n")) {
+		return "worker must be a short printable identifier without spaces"
+	}
+	switch req.Kind {
+	case "", "live", "preparing", "active":
+	default:
+		return "kind must be empty, live, preparing, or active"
+	}
+	return ""
+}
+
+func validateSpawnWorkerReq(_ *SpawnWorkerReq) string {
+	return ""
+}
+
+func validateRunControlReq(req *RunControlReq) string {
+	switch req.Action {
+	case "start", "stop", "pause", "resume":
+	default:
+		return "action must be start, stop, pause, or resume"
+	}
+	if req.ID != "" && !reItemID.MatchString(req.ID) {
+		return "id must be empty or an issue or raft id (f/d/c/R + 4 digits)"
+	}
+	return ""
+}
+
+func (h *Handler) handleClaimRelease(w http.ResponseWriter, r *http.Request) {
+	if !h.checkOwnerPost(w, r) {
+		return
+	}
+	var req ClaimReleaseReq
+	if !decodeStrictJSON(w, r, &req) {
+		return
+	}
+	if msg := validateClaimReleaseReq(&req); msg != "" {
+		writeJSONError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if h.Actions == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "owner actions are unavailable in this daemon")
+		return
+	}
+	resp, code, err := h.Actions.ReleaseClaim(r.Context(), req)
+	if err != nil {
+		if code == 0 {
+			code = http.StatusInternalServerError
+		}
+		writeJSONError(w, code, err.Error())
+		return
+	}
+	writeJSONHeaders(w, http.StatusOK, resp)
+}
+
+func (h *Handler) handleWorkerSpawn(w http.ResponseWriter, r *http.Request) {
+	if !h.checkOwnerPost(w, r) {
+		return
+	}
+	var req SpawnWorkerReq
+	if !decodeStrictJSON(w, r, &req) {
+		return
+	}
+	if msg := validateSpawnWorkerReq(&req); msg != "" {
+		writeJSONError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if h.Actions == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "owner actions are unavailable in this daemon")
+		return
+	}
+	resp, code, err := h.Actions.SpawnWorker(r.Context(), req)
+	if err != nil {
+		if code == 0 {
+			code = http.StatusInternalServerError
+		}
+		writeJSONError(w, code, err.Error())
+		return
+	}
+	writeJSONHeaders(w, http.StatusOK, resp)
+}
+
+func (h *Handler) handleRunControl(w http.ResponseWriter, r *http.Request) {
+	if !h.checkOwnerPost(w, r) {
+		return
+	}
+	var req RunControlReq
+	if !decodeStrictJSON(w, r, &req) {
+		return
+	}
+	if msg := validateRunControlReq(&req); msg != "" {
+		writeJSONError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if h.Actions == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "owner actions are unavailable in this daemon")
+		return
+	}
+	resp, code, err := h.Actions.RunControl(r.Context(), req)
 	if err != nil {
 		if code == 0 {
 			code = http.StatusInternalServerError

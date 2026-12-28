@@ -1063,3 +1063,45 @@ func TestRegisterModelAcrossSessions(t *testing.T) {
 		t.Fatalf("the same model under another session id: %+v", w)
 	}
 }
+
+func TestPauseResumeAndRestore(t *testing.T) {
+	t.Parallel()
+	r := newRig(0)
+	if rep := r.c.Do(live.Request{Op: "emit", Kind: "paused"}); rep.OK() {
+		t.Fatalf("emit must refuse reserved kind paused: %v", rep)
+	}
+	if rep := r.c.Do(live.Request{Op: "emit", Kind: "resumed"}); rep.OK() {
+		t.Fatalf("emit must refuse reserved kind resumed: %v", rep)
+	}
+	if rep := r.c.Do(live.Request{Op: "pause", Reason: "owner"}); !rep.OK() {
+		t.Fatalf("global pause failed: %v", rep)
+	}
+	if rep := r.c.Do(live.Request{Op: "pause", Unit: "R0010", Reason: "owner"}); !rep.OK() {
+		t.Fatalf("unit pause failed: %v", rep)
+	}
+	st := r.c.Do(live.Request{Op: "status"})
+	if p, _ := st["paused"].(bool); !p {
+		t.Fatalf("status paused = %v, want true", st["paused"])
+	}
+	if units, _ := st["paused_units"].([]string); len(units) != 1 || units[0] != "R0010" {
+		t.Fatalf("status paused_units = %v, want [R0010]", st["paused_units"])
+	}
+	snap := r.c.Snapshot()
+	if !snap.Paused || len(snap.PausedUnits) != 1 || snap.PausedUnits[0] != "R0010" {
+		t.Fatalf("snapshot pause = (%v, %v), want (true, [R0010])", snap.Paused, snap.PausedUnits)
+	}
+	r2 := newRig(0)
+	r2.c.RestorePaused(snap.Paused, snap.PausedUnits)
+	if p, u := r2.c.PausedState(); !p || len(u) != 1 || u[0] != "R0010" {
+		t.Fatalf("restored pause = (%v, %v), want (true, [R0010])", p, u)
+	}
+	if rep := r2.c.Do(live.Request{Op: "resume", Unit: "R0010"}); !rep.OK() {
+		t.Fatalf("unit resume failed: %v", rep)
+	}
+	if rep := r2.c.Do(live.Request{Op: "resume"}); !rep.OK() {
+		t.Fatalf("global resume failed: %v", rep)
+	}
+	if p, u := r2.c.PausedState(); p || len(u) != 0 {
+		t.Fatalf("after resume = (%v, %v), want (false, [])", p, u)
+	}
+}

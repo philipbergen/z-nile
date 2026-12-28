@@ -110,6 +110,10 @@ type Snapshot struct {
 	Claims  []*Claim  `json:"claims"`
 	// Progress is each session's latest step summary, sorted by session.
 	Progress []*Progress `json:"progress,omitempty"`
+	// Paused reports whether global worker dispatch is paused.
+	Paused bool `json:"paused,omitempty"`
+	// PausedUnits lists individually paused unit ids in sorted order.
+	PausedUnits []string `json:"paused_units,omitempty"`
 }
 
 // Request is the one request shape on the wire; fields an op does not use are ignored.

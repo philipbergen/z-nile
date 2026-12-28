@@ -43,6 +43,7 @@ z-nile/go/cmd/zn/live_launcher_test.go
 z-nile/go/cmd/zn/login_within_test.go
 z-nile/go/cmd/zn/main.go
 z-nile/go/cmd/zn/main_test.go
+z-nile/go/cmd/zn/queue_wire.go
 z-nile/go/cmd/zn/release.go
 z-nile/go/cmd/zn/release_test.go
 z-nile/go/cmd/zn/tty.go
@@ -357,6 +358,7 @@ z-nile/go/internal/cmd/livefacts/codemap.go
 z-nile/go/internal/cmd/livefacts/jsoncompat.go
 z-nile/go/internal/cmd/livefacts/livefacts_test.go
 z-nile/go/internal/cmd/livefacts/model.go
+z-nile/go/internal/cmd/livefacts/queuefacts.go
 z-nile/go/internal/cmd/livefacts/refresh.go
 z-nile/go/internal/cmd/livefacts/sections.go
 z-nile/go/internal/cmd/livefacts/themefacts.go
@@ -587,6 +589,7 @@ z-nile/go/internal/cmd/work/hot.go
 z-nile/go/internal/cmd/work/hot_parity_test.go
 z-nile/go/internal/cmd/work/livecall.go
 z-nile/go/internal/cmd/work/plan_test.go
+z-nile/go/internal/cmd/work/queuefacts.go
 z-nile/go/internal/cmd/work/rotation_test.go
 z-nile/go/internal/cmd/work/skill_fallback.go
 z-nile/go/internal/cmd/work/testdata/decisions.jsonl
@@ -1088,9 +1091,11 @@ z-nile/go/internal/web/limit.go
 z-nile/go/internal/web/limits_test.go
 z-nile/go/internal/web/page.go
 z-nile/go/internal/web/page_test.go
+z-nile/go/internal/web/queue.go
 z-nile/go/internal/web/setup.go
 z-nile/go/internal/web/themes.go
 z-nile/go/internal/web/themes_test.go
+z-nile/go/internal/web/trail.go
 z-nile/go/internal/web/units.go
 z-nile/go/internal/web/units_test.go
 z-nile/go/internal/web/web.go
