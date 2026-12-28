@@ -337,6 +337,7 @@ function loadPage(opts = {}) {
     addEventListener(type, fn) { winLs.push({ type, fn }); registry.listeners.push({ on: "window", type, fn }); }, removeEventListener() {},
     fetch(u, init) {
       registry.fetches.push({ url: u, init: init || {} });
+      if (typeof opts.fetch === "function") return opts.fetch(u, init);
       if (!Object.prototype.hasOwnProperty.call(facts, u)) return new Promise(() => {});
       const body = typeof facts[u] === "string" ? facts[u] : JSON.stringify(facts[u]);
       return Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve(body), json: () => Promise.resolve(JSON.parse(body)) });

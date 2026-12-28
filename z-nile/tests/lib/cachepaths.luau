@@ -442,6 +442,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/go/internal/questions/files.go"] = {
 		['dispDir := filepath.Join(root, ".cache", "dispatch")'] = "f0482: discovers top-level and one-level-nested dispatch questions.md files under the main checkout's dispatcher state; read-only discovery, writes nothing",
 	},
+	["z-nile/go/internal/livecmd/appd.go"] = {
+		['dispatchDir = filepath.Join(repo, ".cache", "dispatch")'] = "f0566: wires read-only dispatch trail.log directory into web.Handler for GET /api/trail/<id>; writes nothing",
+	},
 	["z-nile/go/internal/staticcache/staticcache.go"] = {
 		['return clean + "/.cache/zn/static-pass"'] = "c0614: user cache dir under HOME/.cache/zn/static-pass; verified symlink-safe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
 		['return path == ".cache" || strings.HasPrefix(path, ".cache/") || strings.HasSuffix(path, "/.cache") ||'] = "c0614: exclusion predicate matching .cache paths; writes nothing",

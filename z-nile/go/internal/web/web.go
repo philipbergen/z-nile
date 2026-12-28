@@ -75,6 +75,8 @@ type Handler struct {
 	FactsPath     string        // the approval facts the engine wrote (<state>/approvals.json); empty means none
 	ThemesPath    string        // the themes facts the board refresh wrote (<state>/themes.json); empty means none
 	UnitsPath     string        // the units index the board refresh wrote (<state>/units.json); empty means none
+	QueuePath     string        // the queue facts the board/work refresh wrote (<state>/queue.json); empty means none
+	DispatchDir   string        // the dispatch state directory for GET /api/trail/<id>
 	Setup         SetupBackend  // optional backend answering /api/setup when an owner token is presented
 	Actions       ActionRunner  // optional backend answering the audited owner POST routes (f0482)
 
@@ -206,6 +208,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.item(w, r)
 		return
 	}
+	if strings.HasPrefix(r.URL.Path, "/api/trail/") {
+		h.trail(w, r)
+		return
+	}
 	http.NotFound(w, r)
 }
 
@@ -262,13 +268,15 @@ type workerView struct {
 	Holds     *holds   `json:"holds"`
 }
 
-// claimView is one claim as the page shows it: the unit, the activity, who holds it and since when.
+// claimView is one claim as the page shows it: the unit, the activity, who holds it, since when, and silence state.
 type claimView struct {
-	Unit     string  `json:"unit"`
-	Activity string  `json:"activity"`
-	Step     string  `json:"step,omitempty"`
-	Worker   string  `json:"worker"`
-	Since    float64 `json:"since"`
+	Unit      string  `json:"unit"`
+	Activity  string  `json:"activity"`
+	Step      string  `json:"step,omitempty"`
+	Worker    string  `json:"worker"`
+	Since     float64 `json:"since"`
+	Silent    bool    `json:"silent,omitempty"`
+	LostSince float64 `json:"lost_since,omitempty"`
 }
 
 // eventView is one event as the feed shows it; the host, the pid, the reason and the reference stay in the daemon.
@@ -287,22 +295,40 @@ type eventView struct {
 
 // stateView is the whole of /api/state.
 type stateView struct {
-	Seq     int64        `json:"seq"`
-	Now     float64      `json:"now"`
-	Workers []workerView `json:"workers"`
-	Claims  []claimView  `json:"claims"`
+	Seq         int64        `json:"seq"`
+	Now         float64      `json:"now"`
+	Paused      bool         `json:"paused,omitempty"`
+	PausedUnits []string     `json:"paused_units,omitempty"`
+	Workers     []workerView `json:"workers"`
+	Claims      []claimView  `json:"claims"`
 }
 
 func (h *Handler) state(w http.ResponseWriter, r *http.Request) {
 	snap := h.Core.Snapshot()
 	by := map[string]*live.Claim{}
+	workerByID := map[string]*live.Worker{}
 	seenClaims := map[string]bool{}
 	seenWorkers := map[string]bool{}
-	v := stateView{Seq: snap.Seq, Now: float64(time.Now().UnixMilli()) / 1000, Workers: []workerView{}, Claims: []claimView{}}
+	v := stateView{
+		Seq:         snap.Seq,
+		Now:         float64(time.Now().UnixMilli()) / 1000,
+		Paused:      snap.Paused,
+		PausedUnits: snap.PausedUnits,
+		Workers:     []workerView{},
+		Claims:      []claimView{},
+	}
+	for _, wk := range snap.Workers {
+		workerByID[wk.ID] = wk
+	}
 	for _, c := range snap.Claims {
 		by[c.Worker] = c
 		seenClaims[c.Unit+"\x00"+c.Activity+"\x00"+c.Worker] = true
-		v.Claims = append(v.Claims, claimView{Unit: c.Unit, Activity: c.Activity, Step: c.Step, Worker: c.Worker, Since: c.Since})
+		cv := claimView{Unit: c.Unit, Activity: c.Activity, Step: c.Step, Worker: c.Worker, Since: c.Since}
+		if wk := workerByID[c.Worker]; wk != nil && wk.State == "lost" {
+			cv.Silent = true
+			cv.LostSince = wk.LostSince
+		}
+		v.Claims = append(v.Claims, cv)
 	}
 	for _, wk := range snap.Workers {
 		seenWorkers[wk.ID] = true

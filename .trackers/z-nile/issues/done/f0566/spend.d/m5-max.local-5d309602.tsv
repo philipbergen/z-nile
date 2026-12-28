@@ -1,0 +1,46 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-27 19:45	20 runs	0	0	other			17.929	2.567			tokens,ai
+2026-12-27 19:48	f0566: live queue view, expired-claim visibility and UI claim controls	1945	89	build							tokens,wall,cpu,ai
+2026-12-27 19:53	static	0	0	test			181.286	21.311		181.286	tokens,ai
+2026-12-27 19:54	f0566: satisfy modtest parallel and cache-paths guards	7	1	build							tokens,wall,cpu,ai
+2026-12-27 20:07	static	0	0	test			712.757	15.419		712.757	tokens,ai
+2026-12-27 20:16	static	0	0	test			430.048	20.361		430.048	tokens,ai
+2026-12-27 21:15	static	0	0	test			3084.051	71.093		3084.051	tokens,ai
+2026-12-27 22:45	static	0	0	test			344.168	1214.275		344.168	tokens,ai
+2026-12-27 22:45	1 spec	0	0	test			8.797	6.567		8.797	tokens,ai
+2026-12-27 22:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=18590649 in=17565761 out=1024888	0	0	build	18590649	gemini-helium-medium					wall,cpu,ai
+2026-12-27 22:50	affected	0	0	test			59.831	25.155		59.831	tokens,ai
+2026-12-27 22:50	1 run	0	0	other			1.675	0.268			tokens,ai
+2026-12-27 22:53	R0552: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 22:56	2 runs	0	0	other			0.957	0.291			tokens,ai
+2026-12-27 22:57	R0552: fix final-review-001 F1-F5	444	55	code-review							tokens,wall,cpu,ai
+2026-12-27 22:57	R0552: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 23:00	3 runs	0	0	other			2.001	0.503			tokens,ai
+2026-12-27 23:03	R0552: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-27 23:05	2 runs	0	0	other			0.270	0.305			tokens,ai
+2026-12-27 23:05	R0552: fix final-review-002 F1-F3	34	24	code-review							tokens,wall,cpu,ai
+2026-12-27 23:05	R0552: final-refute-002, harvest, open item, and handoff	0	0	code-review							tokens,wall,cpu,ai
+2026-12-27 23:22	static	0	0	test			887.233	24.907		887.233	tokens,ai
+2026-12-27 23:33	static	0	0	test			461.238	17.467		461.238	tokens,ai
+2026-12-27 23:36	static	0	0	test			166.318	1000.455		166.318	tokens,ai
+2026-12-27 23:36	1 spec	0	0	test			17.929	6.971		17.929	tokens,ai
+2026-12-27 23:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=18825428 in=17782454 out=1042974	0	0	build	18825428	gemini-helium-medium					wall,cpu,ai
+2026-12-28 00:36	R0552: close final-review-002 F4 and update trace-002 to 6915f882dd	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 00:38	R0552: trace-002 updated to post-restack finish commit 3c86797b48	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 00:58	affected	0	0	test			1173.485	45.638		1173.485	tokens,ai
+2026-12-28 01:14	R0552: trace-002 updated to post-restack finish commit 59118c431a	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 01:16	affected	0	0	test			124.481	1101.192		124.481	tokens,ai
+2026-12-28 05:22	R0552/f0566: update explainer.html zn-contract to e8f1f659d3a3	0	0	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 05:23	1 run	0	0	other			84.092	22.053			tokens,ai
+2026-12-28 05:29	R0552/f0566: restore f0566 app route docs in zz-rules/SKILL.md	1	1	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 05:31	R0552/f0566: restore --owner-release doc sentence in zz-rules/SKILL.md	1	1	deliver		gemini-helium-medium					tokens,wall,cpu,ai
+2026-12-28 05:45	static	0	0	test			604.208	21.447		604.208	tokens,ai
+2026-12-28 05:46	1 spec	0	0	test			3.743	3.073		3.743	tokens,ai
+2026-12-28 05:46	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=20894819 in=19709612 out=1185207	0	0	build	20894819	gemini-helium-medium					wall,cpu,ai
+2026-12-28 05:52	static	0	0	test			270.811	13.514		270.811	tokens,ai
+2026-12-28 05:52	1 spec	0	0	test			9.494	4.496		9.494	tokens,ai
+2026-12-28 05:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=21083765 in=19883621 out=1200144	0	0	build	21083765	gemini-helium-medium					wall,cpu,ai
+2026-12-28 08:38	static	0	0	test			328.725	21.236		328.725	tokens,ai
+2026-12-28 08:39	1 spec	0	0	test			20.424	5.947		20.424	tokens,ai
+2026-12-28 08:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=21662149 in=20417537 out=1244612	0	0	build	21662149	gemini-helium-medium					wall,cpu,ai
+2026-12-28 15:31	R0552: bind f0566	2361	99	deliver	22054051	gemini-helium-medium					wall,cpu,ai

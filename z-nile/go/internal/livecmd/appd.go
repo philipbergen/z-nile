@@ -242,7 +242,11 @@ func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bo
 		sroot = a.canonRepo()
 	}
 	if a.engine == nil {
-		a.engine = newEngineRunner(a.canonRepo(), a.dir, a.named)
+		a.engine = newEngineRunner(a.canonRepo(), a.dir, a.named, a.core)
+	}
+	var dispatchDir string
+	if repo := a.canonRepo(); repo != "" {
+		dispatchDir = filepath.Join(repo, ".cache", "dispatch")
 	}
 	h := &web.Handler{
 		Core:          a.core,
@@ -254,6 +258,8 @@ func (a *appd) ensureLocked(port int, page string, pages web.Pages, canonical bo
 		FactsPath:     filepath.Join(a.dir, "approvals.json"),
 		ThemesPath:    filepath.Join(a.dir, "themes.json"),
 		UnitsPath:     filepath.Join(a.dir, "units.json"),
+		QueuePath:     filepath.Join(a.dir, "queue.json"),
+		DispatchDir:   dispatchDir,
 		Setup:         daemonSetupBackend{root: sroot, liveDir: a.dir},
 		Actions:       a.engine,
 	}

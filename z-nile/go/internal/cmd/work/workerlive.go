@@ -400,12 +400,27 @@ func (w *worker) decide(ctx context.Context, in Input) Decision {
 	if w.prefer() != "" {
 		w.reportPrefer()
 	}
+	if !in.Paused && in.PausedUnits == nil && !w.live.gone {
+		if snap := stateutil.LiveSnapshot(ctx, w.env); snap != nil {
+			in.Paused = snap.Paused
+			if len(snap.PausedUnits) > 0 {
+				in.PausedUnits = make(map[string]bool, len(snap.PausedUnits))
+				for _, u := range snap.PausedUnits {
+					in.PausedUnits[u] = true
+				}
+			}
+		}
+	}
 	m, refused := w.join(ctx)
 	if refused != "" {
 		return Decision{Action: "none", Why: refused}
 	}
 	if m == nil {
 		return Decide(in)
+	}
+	if in.Paused && in.Asked == "" {
+		w.release(ctx, m)
+		return Decision{Action: "wait", Why: "paused by owner"}
 	}
 	gateSlots := guardutil.WorkersOf(w.layersOf()).GateSlots
 	unit, holder := "", ""

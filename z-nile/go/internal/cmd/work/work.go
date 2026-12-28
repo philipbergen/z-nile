@@ -192,6 +192,8 @@ type Input struct {
 	Tributary      string              // an unnamed pick is limited to this tributary and what it depends on
 	Optimistic     bool                // continuous optimistic tributary flow (--optimistic)
 	Claims         map[string]string   // unit id -> the worker that holds its activity
+	Paused         bool                // daemon global pause flag (f0566)
+	PausedUnits    map[string]bool     // daemon per-unit pause flags (f0566)
 	Capable        *Capability         // nil: it can deliver everything
 	MechanicalOnly bool                // --cli none: return only mechanical actions
 	ExcludeGating  bool                // cap refusal retry: skip gating actions
@@ -402,6 +404,9 @@ func nextClaimable(rafts []RaftFact, in *Input) *RaftFact {
 
 // oneReason returns the first reason this raft is not offered, "" when it is offered or done. all is nil when the issues were not read.
 func oneReason(r RaftFact, all []IssueFact, in *Input) string {
+	if in != nil && in.PausedUnits[r.ID] {
+		return "paused by owner"
+	}
 	if r.Where == "backlog" && r.BudgetWhy != "" {
 		return r.BudgetWhy
 	}

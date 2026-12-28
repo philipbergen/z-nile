@@ -134,6 +134,9 @@ func serve(o *optsState, opts Options) int {
 	}
 	core := live.New(live.Config{Sink: st, Probe: where.OSProbe{}, LostAfter: lostAfter, TickEvery: tickEvery})
 	core.Restore(snap, events)
+	if paused, pausedUnits := loadPausedState(real); paused || len(pausedUnits) > 0 {
+		core.RestorePaused(paused, pausedUnits)
+	}
 	sock := where.SocketPathIn(sockDir, real)
 	os.Remove(sock) // stale from a crash: the flock proves no live daemon owns it
 	os.Remove(filepath.Join(real, "http"))

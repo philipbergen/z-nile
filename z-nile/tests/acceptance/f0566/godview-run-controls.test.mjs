@@ -170,7 +170,7 @@ test("AC3: God View live run controls, queue frontier, silent/expired claims, tr
   assert.ok(pausePost && pausePost.headers["X-Zn-Token"] === SECRET, "owner action must POST with X-Zn-Token");
 
   // Open c0010 in Item Sidepane -> live god.sidepane-run + escaped trail.log
-  ow.click('.gv-river [data-node-id="c0010"] a[data-gv-link="ticket"]');
+  ow.click('.gv-river a[href="#/ticket/c0010"][data-gv-link="ticket"]');
   await ow.flush();
   const spSlot = ow.elOf('[data-slot="god.sidepane-run"]');
   assert.ok(spSlot && spSlot.innerHTML.trim().length > 0, "god.sidepane-run must mount live content");
@@ -185,12 +185,12 @@ test("AC3: God View live run controls, queue frontier, silent/expired claims, tr
     ow.click(relBtn);
     await ow.flush();
     assert.ok(ow.elOf('[role="alert"]') && ow.elOf('[role="alert"]').textContent.includes("w-live"), "409 must show role=alert naming worker");
-    assert.ok(ow.elOf('[data-slot="god.run-controls"] [data-owner-act]'), "409 must keep owner controls mounted");
+    assert.ok(ow.elOf('[data-slot="god.run-controls"]').querySelector('[data-owner-act]'), "409 must keep owner controls mounted");
   }
 
   // 401 drops owner controls cleanly
   replies.push({ status: 401, body: { ok: false, error: "valid owner token required" } });
   ow.click('[data-slot="god.run-controls"] [data-owner-act*="resume"]');
   await ow.flush();
-  assert.ok(!ow.elOf('[data-slot="god.run-controls"] [data-owner-act]'), "401 must remove owner action buttons");
+  assert.ok(!ow.elOf('[data-slot="god.run-controls"]').querySelector('[data-owner-act]'), "401 must remove owner action buttons");
 });

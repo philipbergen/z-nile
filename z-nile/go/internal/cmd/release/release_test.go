@@ -123,3 +123,20 @@ func TestReleaseOwnershipAndForce(t *testing.T) {
 		t.Fatalf("unexpected release stdout: %q", out.String())
 	}
 }
+
+func TestOwnerReleaseRefusesAgentEnv(t *testing.T) {
+	t.Parallel()
+	var out, errBuf bytes.Buffer
+	env := []string{
+		"PATH=" + testCleanPath(),
+		"CLAUDECODE=1",
+		"ZN_LIVE=off",
+	}
+	code := Run(context.Background(), guardutil.Env{RepoRoot: t.TempDir(), Environ: env, Stdout: &out, Stderr: &errBuf, SkipBeat: true}, []string{"c0001", "--owner-release"})
+	if code != 2 {
+		t.Fatalf("expected exit 2 with CLAUDECODE set, got %d stderr=%q", code, errBuf.String())
+	}
+	if !strings.Contains(errBuf.String(), "CLAUDECODE") {
+		t.Fatalf("expected stderr to name CLAUDECODE, got %q", errBuf.String())
+	}
+}
