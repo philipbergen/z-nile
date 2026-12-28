@@ -128,6 +128,17 @@ func run(ctx context.Context, e guardutil.Env, pos []string) error {
 		}
 		ids = append(ids, issue.ID)
 	}
+	if expanded, eerr := stateutil.ExpandBound(tracker, ids); eerr == nil {
+		for _, eid := range expanded[len(ids):] {
+			if it, gerr := tracker.Get(eid); gerr == nil {
+				if fm, ferr := tracker.ReadFront(it.Doc); ferr == nil {
+					if r, _ := fm.Get("raft"); r == raftID {
+						ids = append(ids, eid)
+					}
+				}
+			}
+		}
+	}
 
 	mine := stateutil.RememberedClaim(e.RepoRoot, raftID)
 	claim, err := stateutil.FreshStamp(ctx, e.RepoRoot, e.Environ, "preparing")

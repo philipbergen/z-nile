@@ -12,15 +12,17 @@ import (
 
 // LayerInput holds the pure inputs for checking whether one raft layer is complete.
 type LayerInput struct {
-	Risk       string            // "easy", "normal", "" (treated as normal), or "risky"
-	FinishSHA  string            // the layer's finish commit SHA
-	PatchID    string            // git patch-id --stable of FinishSHA
-	Review     string            // newest review-NNN.md text ("" when absent)
-	Refute     string            // matching refute-NNN.md text ("" when absent)
-	Doc        string            // the issue document text (reads ## Open to the human)
-	ReviewName string            // e.g. "review-001.md"
-	RefuteName string            // e.g. "refute-001.md"
-	IsBacklog  func(string) bool // lookup for deferred backlog issue IDs
+	Risk       string                  // "easy", "normal", "" (treated as normal), or "risky"
+	FinishSHA  string                  // the layer's finish commit SHA
+	PatchID    string                  // git patch-id --stable of FinishSHA
+	Review     string                  // newest review-NNN.md text ("" when absent)
+	Refute     string                  // matching refute-NNN.md text ("" when absent)
+	Doc        string                  // the issue document text (reads ## Open to the human)
+	ReviewName string                  // e.g. "review-001.md"
+	RefuteName string                  // e.g. "refute-001.md"
+	TargetID   string                  // reviewed layer issue ID for high-added validation
+	IsBacklog  func(string) bool       // lookup for deferred backlog issue IDs
+	Checks     trackerfmt.AnswerChecks // full review answer checks (dropped/added/deferred)
 }
 
 // StackRow describes one layer row for PR body rendering.
@@ -85,7 +87,9 @@ func Layer(in LayerInput) string {
 			Doc:        in.Doc,
 			ReviewName: revName,
 			RefuteName: refName,
+			TargetID:   in.TargetID,
 			IsBacklog:  in.IsBacklog,
+			Checks:     in.Checks,
 		}); problem != "" {
 			return problem
 		}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -32,6 +34,11 @@ type collector struct {
 	cyclic       []string
 	unblocks     map[string]int
 	budgetBroken bool
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func typeOf(value string) string {
@@ -150,6 +157,8 @@ func (c *collector) addIssues() {
 			OwnLine:   i.front["tributary"],
 			Work:      raft == "" && i.state != "done",
 			Emergent:  i.front["emergent"] == "true",
+			Waiting:   i.front["waits"] == "approval" && i.state != "done" && !fileExists(filepath.Join(c.dir, filepath.FromSlash(i.dir), query.ApprovalFile)),
+			Found:     i.front["found"],
 			Body:      i.body,
 			Project:   i.project,
 			DoneAt:    at,

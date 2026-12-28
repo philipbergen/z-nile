@@ -525,19 +525,15 @@ type oldFinish struct {
 }
 
 func readOldFinishCommits(ctx context.Context, e guardutil.Env, tracker *store.Tracker, fromID, mainTip string) map[string]oldFinish {
-	layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, fromID)
-	byPos := make(map[int]guardutil.Layer, len(layers))
-	for _, l := range layers {
-		byPos[l.Position] = l
-	}
+	layers := guardutil.OrderedLayers(ctx, e.RepoRoot, e.Environ, tracker, fromID, guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, fromID))
 	out := make(map[string]oldFinish)
-	for _, layer := range layers {
+	for i, layer := range layers {
 		tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer)
 		if !ok || tip == "" {
 			continue
 		}
 		base := ""
-		if layer.Position == 1 {
+		if i == 0 {
 			baseName := fromID + "/base"
 			baseRef, hasBase := guardutil.SHAOf(ctx, e.RepoRoot, e.Environ, "origin/"+baseName)
 			if !hasBase {
@@ -548,8 +544,8 @@ func readOldFinishCommits(ctx context.Context, e guardutil.Env, tracker *store.T
 			} else if mbOut, _, mbCode, mbErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge-base", mainTip, tip); mbErr == nil && mbCode == 0 {
 				base = strings.TrimSpace(mbOut)
 			}
-		} else if prev, ok := byPos[layer.Position-1]; ok {
-			base, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, prev)
+		} else {
+			base, _ = guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layers[i-1])
 		}
 		if base != "" {
 			if fsha, fok := guardutil.LayerFinishSHA(ctx, e.RepoRoot, e.Environ, tracker, layer, base, ""); fok && fsha != "" {

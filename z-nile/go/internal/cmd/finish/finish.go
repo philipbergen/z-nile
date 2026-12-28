@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/added"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
@@ -94,17 +95,42 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 	} else if dropped != "" {
 		return stateutil.CLIFail(dropped)
 	}
-	issues, err := deliveryutil.OrderedMembers(e.RepoRoot, tracker, *raft)
+	issues, facts, err := deliveryutil.OrderedMembersWithFacts(ctx, e, tracker, *raft)
 	if err != nil {
 		return err
 	}
-	base, basePr, err := guardutil.LayerOneBase(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, "HEAD", "")
+	factByID := make(map[string]added.Fact, len(facts))
+	for _, f := range facts {
+		factByID[f.ID] = f
+	}
+	allLayers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
+	byIssue := guardutil.LayersByIssue(allLayers)
+	for i, iss := range issues {
+		if iss.ID != id {
+			continue
+		}
+		for j := i - 1; j >= 0; j-- {
+			prev := issues[j]
+			if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, prev.ID) {
+				continue
+			}
+			if _, hasLayer := byIssue[prev.ID]; hasLayer {
+				break
+			}
+			if !added.IsWaiting(factByID[prev.ID]) {
+				belowName := guardutil.Branch(raft.ID, j+1, prev.ID)
+				return stateutil.CLIFailf("%s does not exist: finish the layer below first", belowName)
+			}
+		}
+		break
+	}
+	mainTip, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
+	base, basePr, err := guardutil.LayerBelow(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, allLayers, id, mainTip)
 	if err != nil {
 		return stateutil.CLIFail(err.Error())
 	}
 	belowName := basePr
-	if layer.Position == 1 && basePr == "main" {
-		mainTip, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
+	if basePr == "main" {
 		if mbOut, _, mbCode, mbErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge-base", mainTip, "HEAD"); mbErr == nil && mbCode == 0 {
 			mbSha := strings.TrimSpace(mbOut)
 			if mbSha != "" && mbSha != base && isAncestor(ctx, e, base, mbSha) {
@@ -112,27 +138,9 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 			}
 		}
 	}
-	if layer.Position > 1 {
-		if layer.Position-2 >= len(issues) {
-			return stateutil.CLIFailf("%s has no issue at layer %d", raft.ID, layer.Position-1)
-		}
-		below := issues[layer.Position-2]
-		belowName = guardutil.Branch(raft.ID, layer.Position-1, below.ID)
-		tip, tok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, guardutil.Layer{
-			Raft:     raft.ID,
-			Position: layer.Position - 1,
-			Issue:    below.ID,
-			Name:     belowName,
-		})
-		if !tok || tip == "" {
-			return stateutil.CLIFailf("%s does not exist: finish the layer below first", belowName)
-		}
-		base = tip
-	}
 	if !isAncestor(ctx, e, base, "HEAD") {
 		return stateutil.CLIFailf("%s is not based on the layer below: zn restack %s", branch, raft.ID)
 	}
-	mainTip, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
 	if mainTip != "" {
 		if mbOut, _, mbCode, mbErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge-base", mainTip, "HEAD"); mbErr == nil && mbCode == 0 {
 			mbHead := strings.TrimSpace(mbOut)

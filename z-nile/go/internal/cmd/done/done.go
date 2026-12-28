@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/added"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
@@ -53,23 +54,28 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 }
 
 func reviewProblem(repoRoot string, tracker *store.Tracker, raft store.Item, minRound int) string {
+	prob, _ := reviewProblemWithDeferred(context.Background(), nil, repoRoot, tracker, raft, minRound)
+	return prob
+}
+
+func reviewProblemWithDeferred(ctx context.Context, env []string, repoRoot string, tracker *store.Tracker, raft store.Item, minRound int) (string, bool) {
 	reviewPrefix, refutePrefix, latest := deliveryutil.LatestReview(repoRoot, raft)
 	if latest == 0 && minRound <= 1 {
-		return "no final-review-NNN.md (no review-NNN.md may stand in for the final review): run the final review first"
+		return "no final-review-NNN.md (no review-NNN.md may stand in for the final review): run the final review first", false
 	}
 	if latest < minRound {
-		return fmt.Sprintf("no final-review-%03d.md for this landing (earlier rounds on origin/main cannot stand in for it): run the final review first", minRound)
+		return fmt.Sprintf("no final-review-%03d.md for this landing (earlier rounds on origin/main cannot stand in for it): run the final review first", minRound), false
 	}
 	num := fmt.Sprintf("%03d", latest)
 	reviewName := fmt.Sprintf("%s-%s.md", reviewPrefix, num)
 	refuteName := fmt.Sprintf("%s-%s.md", refutePrefix, num)
 	reviewRaw, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(raft.Dir), reviewName))
 	if err != nil {
-		return err.Error()
+		return err.Error(), false
 	}
 	review := "\n" + string(reviewRaw)
 	if m := reviewVerdictRe.FindStringSubmatch(review); m != nil && query.VerdictApproves(m[1]) {
-		return ""
+		return "", false
 	}
 	raftDoc := ""
 	if raw, rerr := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(raft.Doc))); rerr == nil {
@@ -79,17 +85,17 @@ func reviewProblem(repoRoot string, tracker *store.Tracker, raft store.Item, min
 	if raw, rerr := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(raft.Dir), refuteName)); rerr == nil {
 		refuteText = string(raw)
 	}
+	checks := guardutil.AnswerChecksFor(ctx, repoRoot, env, tracker, raft)
+	hasDeferred := query.HasDeferred(refuteText)
 	return query.Unanswered(query.JudgedReview{
 		Review:     string(reviewRaw),
 		Refute:     refuteText,
 		Doc:        raftDoc,
 		ReviewName: reviewName,
 		RefuteName: refuteName,
-		IsBacklog: func(id string) bool {
-			item, ierr := tracker.Find(id)
-			return ierr == nil && item != nil && item.Kind == store.KindIssue && item.State == store.StateBacklog
-		},
-	})
+		IsBacklog:  checks.IsBacklog,
+		Checks:     checks,
+	}), hasDeferred
 }
 
 func resolveLandedBase(ctx context.Context, e guardutil.Env, spec, fallback string) string {
@@ -179,7 +185,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
-	issues, err := deliveryutil.OrderedMembers(e.RepoRoot, tracker, *raft)
+	issues, facts, err := deliveryutil.OrderedMembersWithFacts(ctx, e, tracker, *raft)
 	if err != nil {
 		return err
 	}
@@ -188,18 +194,39 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFailf("%s was readied before layers were reviewed one by one (no layers: reviewed): it lands whole, so done takes no --through", raft.ID)
 	}
 	orderedIDs := make([]string, len(issues))
-	posByID := make(map[string]int, len(issues))
 	issueByID := make(map[string]store.Item, len(issues))
 	landed := make(map[string]bool, len(issues))
 	unlandedCount := 0
 	for i, iss := range issues {
 		orderedIDs[i] = iss.ID
-		posByID[iss.ID] = i + 1
 		issueByID[iss.ID] = iss
 		if guardutil.Landed(ctx, e.RepoRoot, e.Environ, tracker, iss.ID) {
 			landed[iss.ID] = true
 		} else {
 			unlandedCount++
+		}
+	}
+	waitingBlocker, waitingBelow := added.Blocker(orderedIDs, facts)
+	if waitingBlocker != "" {
+		if through == "" {
+			if waitingBelow == "" {
+				return stateutil.CLIFailf("%s has nothing to land: %s waits for ./zn approve %s, or ./zn reject %s", raft.ID, waitingBlocker, waitingBlocker, waitingBlocker)
+			}
+			through = waitingBelow
+			direct = true
+		} else {
+			tIdx, bIdx := -1, -1
+			for i, id := range orderedIDs {
+				if id == through {
+					tIdx = i
+				}
+				if id == waitingBlocker {
+					bIdx = i
+				}
+			}
+			if tIdx >= 0 && bIdx >= 0 && tIdx >= bIdx {
+				return stateutil.CLIFailf("%s cannot land through %s: %s waits for ./zn approve %s, or ./zn reject %s", raft.ID, through, waitingBlocker, waitingBlocker, waitingBlocker)
+			}
 		}
 	}
 	bindIDs, bErr := completion.BindMembers(orderedIDs, landed, through)
@@ -217,13 +244,10 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if len(allLayers) == 0 {
 		return stateutil.CLIFailf("%s has no layers: zn start %s", raft.ID, raft.ID)
 	}
-	have := make(map[int]guardutil.Layer, len(allLayers))
-	for _, l := range allLayers {
-		have[l.Position] = l
-	}
+	byIssue := guardutil.LayersByIssue(allLayers)
 	layers := make([]guardutil.Layer, 0, len(bindIssues))
 	for _, iss := range bindIssues {
-		if l, ok := have[posByID[iss.ID]]; ok {
+		if l, ok := byIssue[iss.ID]; ok {
 			layers = append(layers, l)
 		}
 	}
@@ -289,8 +313,7 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 
 	// Verify every layer in the binding range is stacked, finished, and complete (risky layers reviewed & current).
 	mainSHA, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
-	firstPos := posByID[bindIssues[0].ID]
-	preOntoBase, preOntoPr, err := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, firstPos, mainSHA)
+	preOntoBase, preOntoPr, err := guardutil.LayerBelow(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, allLayers, bindIssues[0].ID, mainSHA)
 	if err != nil {
 		return stateutil.CLIFail(err.Error())
 	}
@@ -307,9 +330,8 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	}
 	checkOnto := preOntoBase
 	for i, layer := range layers {
-		wantPos := posByID[bindIssues[i].ID]
-		if layer.Position != wantPos || layer.Issue != bindIssues[i].ID {
-			return stateutil.CLIFailf("%s layer %d is %s, expected %s", raft.ID, wantPos, layer.Name, bindIssues[i].ID)
+		if layer.Issue != bindIssues[i].ID {
+			return stateutil.CLIFailf("%s layer for %s is %s", raft.ID, bindIssues[i].ID, layer.Name)
 		}
 		tip, okT := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layer)
 		if !okT || tip == "" {
@@ -332,8 +354,11 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return err
 	}
 
+	hasLegacyDeferred := false
 	if !skipReview {
-		if problem := reviewProblem(e.RepoRoot, tracker, *raft, minRound); problem != "" {
+		problem, hadDef := reviewProblemWithDeferred(ctx, e.Environ, e.RepoRoot, tracker, *raft, minRound)
+		hasLegacyDeferred = hadDef
+		if problem != "" {
 			return stateutil.CLIFail(problem)
 		}
 	}
@@ -436,15 +461,15 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFail(optstack.FormatHold(h))
 	}
 	preCodeOff, _ := deliveryutil.PreCodeApprovalOff(ctx, e.RepoRoot, e.Environ)
-	floorModes := make(map[string]string, len(issues))
+	floorModes := make(map[string]string, len(bindIssues))
 	anyExplicit := false
 	anyApprovalRow := false
 	totalGuesses := 0
 	totalRework := 0
 	highestRisk := "easy"
 	riskRank := map[string]int{"easy": 0, "normal": 1, "risky": 2}
-	digestMembers := make([]trackerfmt.ZeroApprovalMember, 0, len(issues))
-	for _, m := range issues {
+	digestMembers := make([]trackerfmt.ZeroApprovalMember, 0, len(bindIssues))
+	for _, m := range bindIssues {
 		mRaw, _ := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(m.Doc)))
 		bmf := cli.LenientFront(string(mRaw))
 		originRaw, _, oCode, oErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "show", "origin/main:"+m.Doc)
@@ -502,8 +527,8 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	if approvalProb != "" {
 		return stateutil.CLIFailf("%s: %s: fix the review's Approval line before landing", raft.ID, approvalProb)
 	}
-	modeList := make([]string, 0, len(issues))
-	for _, m := range issues {
+	modeList := make([]string, 0, len(bindIssues))
+	for _, m := range bindIssues {
 		mode := floorModes[m.ID]
 		if raised, ok := approvalRaised[m.ID]; ok {
 			mode = trackerfmt.EffectiveApprovalFloor(mode, raised)
@@ -1461,9 +1486,14 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				layerNames = append(layerNames, layer.Name)
 			}
 			if early {
-				lastPos := posByID[bindIssues[len(bindIssues)-1].ID]
-				if nxt, ok := have[lastPos+1]; ok {
-					layerNames = append(layerNames, nxt.Name)
+				lastID := bindIssues[len(bindIssues)-1].ID
+				for i, iss := range issues {
+					if iss.ID == lastID && i+1 < len(issues) {
+						if nxt, ok := byIssue[issues[i+1].ID]; ok {
+							layerNames = append(layerNames, nxt.Name)
+						}
+						break
+					}
 				}
 			}
 			report := ReconcilePRs(ctx, strings.TrimSpace(remoteURL), layerNames, func(callCtx context.Context, ghArgs ...string) (string, string, int, error) {
@@ -1494,6 +1524,12 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 	landNote := ""
 	if early {
 		landNote = fmt.Sprintf("through %s", bindIDs[len(bindIDs)-1])
+	}
+	if waitingBlocker != "" && early {
+		landNote = fmt.Sprintf("through %s: %s waits for ./zn approve %s", bindIDs[len(bindIDs)-1], waitingBlocker, waitingBlocker)
+	}
+	if hasLegacyDeferred {
+		fmt.Fprintln(e.Stdout, "deferred is legacy (c0394): answer dropped or added")
 	}
 	if viaTrain {
 		// the train gave the next slot its push when it accepted this landing: the pull requests are reconciled after it,

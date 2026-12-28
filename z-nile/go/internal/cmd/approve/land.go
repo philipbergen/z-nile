@@ -83,16 +83,15 @@ func landReviewOK(ctx context.Context, env guardutil.Env, tracker *store.Tracker
 		if raw, rerr := os.ReadFile(filepath.Join(env.RepoRoot, filepath.FromSlash(raft.Dir), refuteName)); rerr == nil {
 			refuteText = string(raw)
 		}
+		checks := guardutil.AnswerChecksFor(ctx, env.RepoRoot, env.Environ, tracker, raft)
 		problem := query.Unanswered(query.JudgedReview{
 			Review:     string(reviewRaw),
 			Refute:     refuteText,
 			Doc:        raftDoc,
 			ReviewName: reviewName,
 			RefuteName: refuteName,
-			IsBacklog: func(id string) bool {
-				item, ierr := tracker.Find(id)
-				return ierr == nil && item != nil && item.Kind == store.KindIssue && item.State == store.StateBacklog
-			},
+			IsBacklog:  checks.IsBacklog,
+			Checks:     checks,
 		})
 		if problem != "" {
 			return false
@@ -151,15 +150,21 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 	stOut, _, stCode, stErr := cli.GitRun(ctx, wtDir, e.Environ, "status", "--porcelain")
 	f.CleanTree = stErr == nil && stCode == 0 && stOut == ""
 
+	allIssues, issues, frontBlocked, oerr := deliveryutil.LandingScope(ctx, e, tracker, *raft)
 	layers := guardutil.LayersOf(ctx, wtDir, e.Environ, raftID)
+	byIssue := guardutil.LayersByIssue(layers)
+	bindLayers := make([]guardutil.Layer, 0, len(issues))
+	for _, iss := range issues {
+		if l, ok := byIssue[iss.ID]; ok {
+			bindLayers = append(bindLayers, l)
+		}
+	}
 	if len(layers) > 0 {
-		topLayer := layers[len(layers)-1]
+		topLayer, _ := deliveryutil.LandingTopLayer(ctx, e, tracker, raftID, issues, frontBlocked, layers)
 		land, okLand := guardutil.LayerTip(ctx, wtDir, e.Environ, topLayer)
 		here, _, hCode, hErr := cli.GitRun(ctx, wtDir, e.Environ, "rev-parse", "HEAD")
 		f.OnTopLayer = okLand && land != "" && hErr == nil && hCode == 0 && strings.TrimSpace(here) == land
 	}
-
-	issues, oerr := deliveryutil.OrderedMembers(wtDir, tracker, *raft)
 	readyRec := guardutil.ReadyRecordOf(ctx, wtDir, e.Environ, raftID)
 	if oerr == nil && len(issues) > 0 {
 		preCodeOff, _ := deliveryutil.PreCodeApprovalOff(ctx, wtDir, e.Environ)
@@ -301,24 +306,18 @@ func CollectLandFact(ctx context.Context, env guardutil.Env, wtDir, raftID strin
 	_, ontoPr, baseErr := guardutil.RaftBase(ctx, wtDir, e.Environ, tracker, raftID)
 	f.OnUnlanded = baseErr != nil || ontoPr != "main"
 
-	if len(layers) > 0 && oerr == nil && len(layers) == len(issues) && !f.OnUnlanded {
-		if tip0, ok0 := guardutil.LayerTip(ctx, wtDir, e.Environ, layers[0]); ok0 && tip0 != "" {
-			if onto, _, lerr := guardutil.LayerOneBase(ctx, wtDir, e.Environ, tracker, raftID, tip0, ""); lerr == nil {
-				allFin := true
-				for i, layer := range layers {
-					if layer.Position != i+1 || layer.Issue != issues[i].ID {
-						allFin = false
-						break
-					}
-					tip, okT := guardutil.LayerTip(ctx, wtDir, e.Environ, layer)
-					if !okT || tip == "" || !isGitAncestor(ctx, e, onto, tip) || !guardutil.LayerFinished(ctx, wtDir, e.Environ, tracker, layer, onto) {
-						allFin = false
-						break
-					}
-					onto = tip
+	if !frontBlocked && len(bindLayers) > 0 && oerr == nil && len(bindLayers) == len(issues) && !f.OnUnlanded {
+		if onto, _, lerr := guardutil.LayerBelow(ctx, wtDir, e.Environ, tracker, raftID, allIssues, layers, issues[0].ID, ""); lerr == nil && onto != "" {
+			allFin := true
+			for _, layer := range bindLayers {
+				tip, okT := guardutil.LayerTip(ctx, wtDir, e.Environ, layer)
+				if !okT || tip == "" || !isGitAncestor(ctx, e, onto, tip) || !guardutil.LayerFinished(ctx, wtDir, e.Environ, tracker, layer, onto) {
+					allFin = false
+					break
 				}
-				f.LayersFinished = allFin
+				onto = tip
 			}
+			f.LayersFinished = allFin
 		}
 	}
 

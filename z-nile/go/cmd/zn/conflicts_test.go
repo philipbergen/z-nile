@@ -103,7 +103,7 @@ func TestEveryNativeCommandClassified(t *testing.T) {
 		"finish": true, "focus": true, "fold": true, "guess": true, "hooks": true,
 		"idea": true, "land": true, "migrate": true, "new": true, "outcome": true,
 		"pdi": true, "plan": true, "provenance": true, "ready": true,
-		"rebalance-tributaries": true, "recombine": true, "record": true, "release": true,
+		"rebalance-tributaries": true, "recombine": true, "record": true, "reject": true, "release": true,
 		"remap": true, "renumber": true, "restack": true, "rework": true, "salvage": true,
 		"skills": true, "spend": true, "stack": true, "stage": true, "start": true,
 		"stop": true, "sync": true, "tributary-describe": true, "unfold": true, "watch-bootstrap": true,

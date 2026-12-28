@@ -322,16 +322,43 @@ func (r *runner) upstreamOf(layer guardutil.Layer, raftID, tip, onto string) (st
 	return forkSHA, nil
 }
 
-func (r *runner) lowerTipIn(layer guardutil.Layer, forkSHA string, metas []commitMeta) string {
-	if layer.Position <= 1 || len(metas) == 0 {
-		return ""
-	}
-	lower := make([]guardutil.Layer, 0, len(r.layers))
-	for _, l := range r.layers {
-		if l.Position < layer.Position {
-			lower = append(lower, l)
+func (r *runner) layerIndex(name string) int {
+	for i, l := range r.layers {
+		if l.Name == name {
+			return i
 		}
 	}
+	return -1
+}
+
+func (r *runner) orderLayers(raft store.Item, layers []guardutil.Layer) []guardutil.Layer {
+	issues, err := deliveryutil.OrderedMembers(r.e.RepoRoot, r.tracker, raft)
+	if err != nil || len(issues) == 0 {
+		return layers
+	}
+	byIssue := guardutil.LayersByIssue(layers)
+	seen := make(map[string]bool, len(layers))
+	out := make([]guardutil.Layer, 0, len(layers))
+	for _, iss := range issues {
+		if l, ok := byIssue[iss.ID]; ok {
+			out = append(out, l)
+			seen[l.Name] = true
+		}
+	}
+	for _, l := range layers {
+		if !seen[l.Name] {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func (r *runner) lowerTipIn(layer guardutil.Layer, forkSHA string, metas []commitMeta) string {
+	idx := r.layerIndex(layer.Name)
+	if idx <= 0 || len(metas) == 0 {
+		return ""
+	}
+	lower := r.layers[:idx]
 	if len(lower) == 0 {
 		return ""
 	}
@@ -506,7 +533,7 @@ func (r *runner) settleRebase(went gitExecResult, maxStops int) (gitExecResult, 
 }
 
 func (r *runner) retarget(layer guardutil.Layer, wasOn bool, basePr string) {
-	if !(layer.Position == 1 && wasOn && basePr == "main") {
+	if !(r.layerIndex(layer.Name) == 0 && wasOn && basePr == "main") {
 		return
 	}
 	out, _, code, err := deliveryutil.CaptureCommand(r.ctx, r.e.RepoRoot, r.e.Environ,
@@ -578,7 +605,7 @@ func (r *runner) walk(raft store.Item, state *State, continued bool) error {
 }
 
 func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
-	layers := guardutil.LayersOf(r.ctx, r.e.RepoRoot, r.e.Environ, raft.ID)
+	layers := r.orderLayers(raft, guardutil.LayersOf(r.ctx, r.e.RepoRoot, r.e.Environ, raft.ID))
 	if len(layers) == 0 {
 		return stateutil.CLIFailf("%s has no layers", raft.ID)
 	}
@@ -626,14 +653,14 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 	}
 
 	prevLanded := false
-	for _, layer := range layers {
+	for idx, layer := range layers {
 		if guardutil.Landed(r.ctx, r.e.RepoRoot, r.e.Environ, r.tracker, layer.Issue) {
 			prevLanded = true
 			below = baseTip
 			continue
 		}
 		onto := below
-		if layer.Position == 1 || prevLanded {
+		if idx == 0 || prevLanded {
 			onto = baseTip
 		}
 		prevLanded = false
@@ -1006,7 +1033,7 @@ func (r *runner) continueRun(raft store.Item) error {
 		layer, hasLayer := guardutil.ParseLayer(st.Conflict)
 		upstream := ""
 		if onto != "" && before != "" && hasLayer {
-			r.layers = guardutil.LayersOf(r.ctx, r.e.RepoRoot, r.e.Environ, raft.ID)
+			r.layers = r.orderLayers(raft, guardutil.LayersOf(r.ctx, r.e.RepoRoot, r.e.Environ, raft.ID))
 			r.origByLayer = make(map[string]string, len(st.Orig))
 			for _, o := range st.Orig {
 				if o.SHA != "" {
@@ -1364,8 +1391,8 @@ func (r *runner) runCascade(raft store.Item) error {
 		}
 		parentLayers := guardutil.LayersOf(r.ctx, wtPath, stepEnv.Environ, step.Parent)
 		parentTip := ""
-		if len(parentLayers) > 0 {
-			parentTip, _ = guardutil.LayerTip(r.ctx, wtPath, stepEnv.Environ, parentLayers[len(parentLayers)-1])
+		if top, ok := guardutil.OrderedTopLayer(r.ctx, wtPath, stepEnv.Environ, stepTracker, step.Parent, parentLayers); ok {
+			parentTip, _ = guardutil.LayerTip(r.ctx, wtPath, stepEnv.Environ, top)
 		}
 
 		stepRunner := &runner{

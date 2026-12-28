@@ -128,8 +128,7 @@ func (c *command) originStillTopLayer(id, raft, layerName string) error {
 	if !ok {
 		return stateutil.CLIFailf("%s: could not verify top layer of %s on origin: %s", id, raft, stateutil.RemoteWords(c.ctx, c.env.RepoRoot, c.env.Environ, words))
 	}
-	var best guardutil.Layer
-	found := false
+	var remoteLayers []guardutil.Layer
 	for _, line := range gitLines(out) {
 		_, ref, ok := strings.Cut(line, "\t")
 		if !ok {
@@ -143,11 +142,9 @@ func (c *command) originStillTopLayer(id, raft, layerName string) error {
 		if !ok || l.Raft != raft {
 			continue
 		}
-		if !found || l.Position > best.Position || (l.Position == best.Position && l.Name > best.Name) {
-			best = l
-			found = true
-		}
+		remoteLayers = append(remoteLayers, l)
 	}
+	best, found := guardutil.OrderedTopLayer(c.ctx, c.env.RepoRoot, c.env.Environ, nil, raft, remoteLayers)
 	if !found {
 		return stateutil.CLIFailf("%s: origin/%s is no longer on origin", id, layerName)
 	}

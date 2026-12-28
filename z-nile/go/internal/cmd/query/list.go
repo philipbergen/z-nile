@@ -677,6 +677,20 @@ func runListWith(ctx context.Context, pos []string, flagOpts map[string][]string
 				suffix := ""
 				if state == "closed" {
 					suffix = fmt.Sprintf("  (won't do: %s)", strings.TrimSpace(wontDoVal))
+				} else if kind == "issue" && (state == "active" || state == "backlog") {
+					if raw, rerr := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(d.relDoc))); rerr == nil {
+						fm := cli.LenientFront(string(raw))
+						if fm["waits"] == "approval" {
+							appPath := filepath.Join(opts.Dir, filepath.FromSlash(filepath.Dir(d.relDoc)), ApprovalFile)
+							if _, serr := os.Stat(appPath); serr != nil {
+								if fnd := strings.TrimSpace(fm["found"]); fnd != "" {
+									suffix = fmt.Sprintf("  waits (%s)", fnd)
+								} else {
+									suffix = "  waits"
+								}
+							}
+						}
+					}
 				}
 				if p.Layout {
 					proj := "default"

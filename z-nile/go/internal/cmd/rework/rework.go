@@ -353,8 +353,7 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	slug := originFront["slug"]
 	if itemState == store.StateActive && raftID != "" {
 		layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raftID)
-		if len(layers) > 0 {
-			topLayer := layers[len(layers)-1]
+		if topLayer, okTop := guardutil.OrderedTopLayer(ctx, e.RepoRoot, e.Environ, nil, raftID, layers); okTop {
 			topLayerName = topLayer.Name
 			if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, topLayer); ok && tip != "" {
 				// the layer's guesses.md and approval.md in one batched read; a layer whose files cannot be read has neither
@@ -686,8 +685,8 @@ func resolveOwnerLiveHash(ctx context.Context, e guardutil.Env, reg projects.Reg
 			}
 		}
 		layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raftID)
-		if len(layers) > 0 {
-			if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, layers[len(layers)-1]); ok && tip != "" {
+		if topLayer, okTop := guardutil.OrderedTopLayer(ctx, e.RepoRoot, e.Environ, nil, raftID, layers); okTop {
+			if tip, ok := guardutil.LayerTip(ctx, e.RepoRoot, e.Environ, topLayer); ok && tip != "" {
 				if h := treeHashAtRef(ctx, e, tip, id, itemDir); h != "" {
 					return h, "layer"
 				}

@@ -499,23 +499,13 @@ func (r *modelRun) codeFinishStamp(tracker *store.Tracker) (finishSHA, patchID s
 	if oerr != nil {
 		return "", "", false, oerr
 	}
-	have := make(map[int]guardutil.Layer)
-	for _, l := range guardutil.LayersOf(r.ctx, r.cwd, r.env.Environ, raftID) {
-		have[l.Position] = l
-	}
-	pos := 0
-	for i, iss := range issues {
-		if iss.ID == r.item.ID {
-			pos = i + 1
-			break
-		}
-	}
-	layer, hasLayer := have[pos]
+	allLayers := guardutil.LayersOf(r.ctx, r.cwd, r.env.Environ, raftID)
+	layer, hasLayer := guardutil.LayersByIssue(allLayers)[r.item.ID]
 	if !hasLayer {
 		return "", "", false, nil
 	}
 	mainSHA, _ := guardutil.MainTip(r.ctx, r.cwd, r.env.Environ)
-	base, _, berr := guardutil.BaseFor(r.ctx, r.cwd, r.env.Environ, tracker, raftID, issues, have, pos, mainSHA)
+	base, _, berr := guardutil.LayerBelow(r.ctx, r.cwd, r.env.Environ, tracker, raftID, issues, allLayers, r.item.ID, mainSHA)
 	if berr != nil || base == "" {
 		return "", "", false, nil
 	}
@@ -1278,6 +1268,8 @@ func (r *modelRun) filing() (dispatch.Filing, error) {
 				Doc:        docText,
 				ReviewName: revName,
 				RefuteName: refName,
+				TargetID:   r.item.ID,
+				Checks:     guardutil.AnswerChecksFor(r.ctx, r.cwd, r.env.Environ, tracker, *r.item),
 				IsBacklog: func(id string) bool {
 					found, ferr := tracker.Find(id)
 					return ferr == nil && found != nil && found.Kind == store.KindIssue && found.State == store.StateBacklog

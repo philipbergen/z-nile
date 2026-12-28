@@ -6,28 +6,56 @@ import (
 	"path/filepath"
 	"strings"
 
+	"znile/internal/added"
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
 	"znile/internal/dispatch"
 	"znile/internal/frontmatter"
 	"znile/internal/modelstep"
 	"znile/internal/proc"
+	"znile/internal/store"
 )
 
-// runBranch is a raft's run pull request's branch: its top layer, the layer branch origin holds with the highest position (an emergent
-// member, filed during the run, has a layer of its own and no place in issues:), else <R-id>/<n>/<id> from the raft document's issues:
+// runBranch is a raft's run pull request's branch: its execution-order top layer among the unlanded landing prefix (below any waiting
+// added issue when lower layers exist), else the highest-position origin layer, else <R-id>/<n>/<id> from the raft document's issues:
 // in order, n their count and id the last, as ./zn start names layers. "" when there is neither.
 func (d *dispatcher) runBranch(raft, issues string) string {
-	top := guardutil.Layer{}
+	var layers []guardutil.Layer
 	if out, ok := d.git(d.main, "ls-remote", "--heads", d.pinOrigin().fetch, "refs/heads/"+raft+"/*"); ok {
 		for _, line := range strings.Split(out, "\n") {
 			_, ref, _ := strings.Cut(strings.TrimSpace(line), "\t")
-			if l, ok := guardutil.ParseLayer(strings.TrimPrefix(ref, "refs/heads/")); ok && l.Raft == raft && l.Position > top.Position {
-				top = l
+			if l, ok := guardutil.ParseLayer(strings.TrimPrefix(ref, "refs/heads/")); ok && l.Raft == raft {
+				layers = append(layers, l)
 			}
 		}
 	}
-	if top.Name != "" {
+	if len(layers) > 0 {
+		if tr, terr := store.OpenTracker(d.main); terr == nil {
+			if rItem, rerr := tr.Find(raft); rerr == nil && rItem != nil {
+				if ordItems, facts, oerr := query.OrderedRaftMembers(d.ctx, d.main, d.env.Environ, tr, *rItem); oerr == nil && len(ordItems) > 0 {
+					ids := make([]string, len(ordItems))
+					for i, it := range ordItems {
+						ids[i] = it.ID
+					}
+					byIssue := guardutil.LayersByIssue(layers)
+					if waitID, waitBelow := added.Blocker(ids, facts); waitID != "" && waitBelow != "" {
+						if l, ok := byIssue[waitBelow]; ok {
+							return l.Name
+						}
+					}
+				}
+			}
+			if top, ok := guardutil.OrderedTopLayer(d.ctx, d.main, d.env.Environ, tr, raft, layers); ok {
+				return top.Name
+			}
+		}
+		top := layers[0]
+		for _, l := range layers[1:] {
+			if l.Position > top.Position || (l.Position == top.Position && l.Name > top.Name) {
+				top = l
+			}
+		}
 		return top.Name
 	}
 	return listedTop(raft, issues)

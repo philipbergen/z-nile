@@ -209,8 +209,8 @@ func newFixture(t *testing.T, extraProjects ...string) *fixture {
 	f.write(main, "z-nile/check.sh", "#!/usr/bin/env bash\nexit 0\n")
 	_ = os.Chmod(filepath.Join(main, "z-nile/check.sh"), 0o755)
 
-	// Copy board template and vendored JS required by `zn board --out <path> -O`.
-	for _, rel := range []string{"z-nile/templates/board.html", "z-nile/vendor/marked.umd.js"} {
+	// Copy board template, vendored JS, and fence helpers required by `zn board` and `stateutil.Publishing`.
+	for _, rel := range []string{"z-nile/templates/board.html", "z-nile/vendor/marked.umd.js", "z-nile/lib/fence.sh", "z-nile/lib/gitpath.sh"} {
 		b, err := os.ReadFile(filepath.Join(f.root, filepath.FromSlash(rel)))
 		if err != nil {
 			t.Fatalf("read %s: %v", rel, err)
@@ -232,6 +232,9 @@ func newFixture(t *testing.T, extraProjects ...string) *fixture {
 	f.write(main, ".trackers/z-nile/issues/active/c0010/check.sh", "#!/usr/bin/env bash\ncheck() { :; }\ncheck \"AC1: ok\" true\necho 'PASS AC1'\n")
 	_ = os.Chmod(filepath.Join(main, ".trackers/z-nile/issues/active/c0010/check.sh"), 0o755)
 
+	f.write(main, ".gitignore", ".worktree/\n.cache/\n")
+	f.mustGit(main, "config", "user.name", "Fixture")
+	f.mustGit(main, "config", "user.email", "fixture@example.invalid")
 	f.mustGit(main, "add", "-A")
 	f.mustGit(main, "commit", "-q", "-m", "fixture seed")
 	f.mustGit(main, "push", "-q", "-u", "origin", "main")
@@ -243,7 +246,7 @@ func issueDoc(id, title, raft, design, extraFront string) string {
 }
 
 func explainerHTML(hash string) string {
-	return fmt.Sprintf(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="zn-contract" content="%s"><title>ok</title></head><body><section id="idea"><h2>Idea</h2><p>ok</p></section><section id="before"><h2>Before</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="80" height="20"/></svg></section><section id="changes"><h2>Changes</h2><ul><li>ok</li></ul></section><section id="after"><h2>After</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="80" height="20"/></svg></section><section id="choices"><h2>Choices</h2><p>none</p></section></body></html>`, hash)
+	return fmt.Sprintf(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="zn-contract" content="%s"><title>ok</title></head><body><section id="idea"><h2>Idea</h2><p>ok</p></section><section id="before"><h2>Before</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="80" height="20"/></svg></section><section id="changes"><h2>Changes</h2><ul><li>ok</li></ul></section><section id="after"><h2>After</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><circle cx="50" cy="20" r="15"/></svg></section><section id="choices"><h2>Choices</h2><div class="choice"><h3>Choice</h3><ul class="pros"><li>ok</li></ul><ul class="cons"><li>none</li></ul></div></section></body></html>`, hash)
 }
 
 func (f *fixture) write(dir, rel, body string) {
@@ -425,9 +428,19 @@ func fillTraceRows(skeleton, claimID, codeFile string) string {
 
 func (f *fixture) writeLandingReviewAndTrace(wt string, ids ...string) {
 	f.t.Helper()
-	f.write(wt, ".trackers/z-nile/rafts/active/R0010/final-review-001.md", "# Final review 001: R0010\n\nVerdict: approve\n")
-	f.mustGit(wt, "add", ".trackers/z-nile/rafts/active/R0010/final-review-001.md")
-	f.mustGit(wt, "commit", "-q", "-m", "final review 001")
+	round := 1
+	raftDir := ".trackers/z-nile/rafts/active/R0010"
+	for {
+		p := filepath.Join(wt, filepath.FromSlash(raftDir), fmt.Sprintf("final-review-%03d.md", round))
+		if _, err := os.Stat(p); err != nil {
+			break
+		}
+		round++
+	}
+	revFile := fmt.Sprintf("%s/final-review-%03d.md", raftDir, round)
+	f.write(wt, revFile, fmt.Sprintf("# Final review %03d: R0010\n\nVerdict: approve\n", round))
+	f.mustGit(wt, "add", revFile)
+	f.mustGit(wt, "commit", "-q", "-m", fmt.Sprintf("final review %03d", round))
 	args := []string{"trace", "R0010"}
 	if len(ids) > 0 {
 		args = append(args, "--through", ids[len(ids)-1])
@@ -437,7 +450,10 @@ func (f *fixture) writeLandingReviewAndTrace(wt string, ids ...string) {
 		claimID = ids[0]
 	}
 	traceOut := fillTraceRows(f.mustZn(wt, args...), claimID, claimID+".txt")
-	traceFile := ".trackers/z-nile/rafts/active/R0010/trace.md"
+	traceFile := raftDir + "/trace.md"
+	if round > 1 {
+		traceFile = fmt.Sprintf("%s/trace-%03d.md", raftDir, round)
+	}
 	f.write(wt, traceFile, traceOut)
 	f.mustGit(wt, "add", traceFile)
 	f.mustGit(wt, "commit", "-q", "-m", "trace")
@@ -643,6 +659,7 @@ func TestAC9_RejectAndStop(t *testing.T) {
 		t.Fatal("reject under ZN_DISPATCH=1 must refuse")
 	}
 	// Under a PTY, ordinary lesson must refuse naming not-worth-doing.
+	f.mustGit(f.main, "pull", "-q", "--ff-only", "origin", "main")
 	f.write(f.main, "z-nile/skills/zz-rules/lessons/ordinary.md", "---\ntitle: Ordinary\nwhen: both\ntags: [style]\ncheck: Ordinary?\nfrom: fixture\n---\n\nOrdinary.\n")
 	f.mustGit(f.main, "add", "z-nile/skills/zz-rules/lessons/ordinary.md")
 	f.mustGit(f.main, "commit", "-q", "-m", "ordinary lesson")
@@ -692,6 +709,7 @@ func TestAC11_ReviewAnswers(t *testing.T) {
 	f.mustZn(wt, "finish", "c0010")
 
 	// Legacy deferred stays accepted and done prints legacy notice once.
+	f.mustGit(f.main, "pull", "-q", "--ff-only", "origin", "main")
 	f.write(f.main, ".trackers/z-nile/issues/c0099/c0099.md", issueDoc("c0099", "Backlog", "", "ready", ""))
 	f.mustGit(f.main, "add", "-A")
 	f.mustGit(f.main, "commit", "-q", "-m", "backlog c0099")
@@ -708,9 +726,11 @@ func TestAC11_ReviewAnswers(t *testing.T) {
 	if pCode, pOut := f.runPTY(wt, nil, "reject", "c0100", "--lesson", "zz-rules/not-worth"); pCode != 0 {
 		t.Fatalf("reject c0100 failed (%d): %s", pCode, pOut)
 	}
-	f.mustZn(wt, "trace", "R0010")
+	traceOut := fillTraceRows(f.mustZn(wt, "trace", "R0010"), "c0010", "c0010.txt")
+	f.write(wt, ".trackers/z-nile/rafts/active/R0010/trace.md", traceOut)
 	f.mustGit(wt, "add", ".trackers/z-nile/rafts/active/R0010/")
 	f.mustGit(wt, "commit", "-q", "-m", "trace")
+	f.mustGit(wt, "push", "-q", "origin", "HEAD")
 	doneOut := f.mustZn(wt, "done", "R0010", "--direct")
 	if !strings.Contains(doneOut, "deferred is legacy (c0394)") {
 		t.Fatalf("done must print legacy deferred notice once, got:\n%s", doneOut)
@@ -720,7 +740,8 @@ func TestAC11_ReviewAnswers(t *testing.T) {
 func TestAC12_BoundIssueAtDesign(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "pickman")
-	f.write(f.main, ".trackers/z-nile/issues/c0020/c0020.md", issueDoc("c0020", "Parent", "", "ready", "idea: challenged\n"))
+	f.write(f.main, ".trackers/z-nile/issues/c0020/c0020.md", strings.Replace(issueDoc("c0020", "Parent", "", "ready", "idea: challenged\n"), "status: active-one-two-three", "status: new-one-two-three", 1))
+	f.write(f.main, ".trackers/z-nile/issues/c0020/idea-review-001.md", "# Idea review 001\n\n## Findings\nnone\n\n## Verdict\napprove\n")
 	f.write(f.main, ".trackers/z-nile/issues/c0020/check.sh", "#!/usr/bin/env bash\necho 'PASS AC1'\n")
 	f.mustGit(f.main, "add", "-A")
 	f.mustGit(f.main, "commit", "-q", "-m", "parent")
@@ -728,10 +749,10 @@ func TestAC12_BoundIssueAtDesign(t *testing.T) {
 	f.mustZn(f.main, "status", "c0020", "preparing")
 
 	out := f.mustZn(f.main, "new", "issue", "f", "bound-feat", "--with", "c0020", "--found", "c0020 design review 001 F1")
-	if !strings.Contains(out, "c0100") {
-		t.Fatalf("expected new bound issue id c0100, got: %q", out)
+	if !strings.Contains(out, "f0100") {
+		t.Fatalf("expected new bound issue id f0100, got: %q", out)
 	}
-	boundDoc := f.readOrigin(".trackers/z-nile/issues/c0100/c0100.md")
+	boundDoc := f.readOrigin(".trackers/z-nile/issues/f0100/f0100.md")
 	for _, want := range []string{"with: c0020", "waits: approval", "found: c0020 design review 001 F1", "idea: finding"} {
 		if !strings.Contains(boundDoc, want) {
 			t.Errorf("bound issue doc missing %q:\n%s", want, boundDoc)
@@ -742,10 +763,10 @@ func TestAC12_BoundIssueAtDesign(t *testing.T) {
 		t.Fatalf("expected --with project-mismatch refusal, got code=%d stderr=%q", code, errOut)
 	}
 	// Bound issue moves new -> preparing without an idea challenge.
-	f.mustZn(f.main, "status", "c0100", "preparing")
+	f.mustZn(f.main, "status", "f0100", "preparing")
 	planOut := f.mustZn(f.main, "raft-plan")
-	if !strings.Contains(planOut, "c0020") || !strings.Contains(planOut, "c0100") {
-		t.Fatalf("raft-plan must group bound pair c0020 and c0100 together:\n%s", planOut)
+	if !strings.Contains(planOut, "c0020") || !strings.Contains(planOut, "f0100") {
+		t.Fatalf("raft-plan must group bound pair c0020 and f0100 together:\n%s", planOut)
 	}
 }
 
@@ -825,16 +846,16 @@ func TestAC15_ZnileDocsAndLessonStaging(t *testing.T) {
 		t.Errorf("z-idea/SKILL.md must state the z-nile ticket rule (user ask or second occurrence; first incident is a lesson)")
 	}
 	f := newFixture(t)
-	// First confirm c0455 staging still fails an ordinary un-cited lesson.
+	// First confirm c0455 staging still fails an ordinary un-cited lesson (run with ZN_LESSONS_HARVEST=run so fixture's suspended setting does not skip it).
 	f.write(f.main, "z-nile/skills/zz-rules/lessons/ordinary.md", "---\ntitle: Ordinary\nwhen: both\ntags: [style]\ncheck: Ordinary?\nfrom: fixture\n---\n\nOrdinary.\n")
-	if out, errOut, code := f.zn(f.main, "lessons", "--check"); code == 0 || !strings.Contains(out+errOut, "ordinary") {
+	if out, errOut, code := f.run(f.main, f.bin, []string{"ZN_LESSONS_HARVEST=run"}, "lessons", "--check"); code == 0 || !strings.Contains(out+errOut, "ordinary") {
 		t.Fatalf("lessons --check must still reject ordinary un-cited lesson under c0455, got code=%d out=%s err=%s", code, out, errOut)
 	}
 	// Removing ordinary.md leaves only tags: [not-worth-doing], which must pass.
 	if err := os.Remove(filepath.Join(f.main, "z-nile/skills/zz-rules/lessons/ordinary.md")); err != nil {
 		t.Fatal(err)
 	}
-	if out, errOut, code := f.zn(f.main, "lessons", "--check"); code != 0 {
+	if out, errOut, code := f.run(f.main, f.bin, []string{"ZN_LESSONS_HARVEST=run"}, "lessons", "--check"); code != 0 {
 		t.Fatalf("lessons --check must accept tags: [not-worth-doing] lesson alone, got code=%d out=%s err=%s", code, out, errOut)
 	}
 }

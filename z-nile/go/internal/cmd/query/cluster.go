@@ -24,6 +24,7 @@ type ClusterIssue struct {
 	Deps        []string
 	Tributary   string
 	Cohort      string
+	With        string
 	Touched     []string
 	ReworkOpen  bool
 	GroupedBy   string
@@ -85,8 +86,11 @@ func ValidCohort(s string) bool {
 	return cohortSlugRe.MatchString(s)
 }
 
-func isEligibleClusterIssue(it ClusterIssue) bool {
-	if it.Raft != "" || it.Solo {
+func isEligibleClusterIssue(it ClusterIssue, hasWithChild ...bool) bool {
+	if it.Raft != "" {
+		return false
+	}
+	if it.Solo && it.With == "" && !(len(hasWithChild) > 0 && hasWithChild[0]) {
 		return false
 	}
 	return it.Status == "new" || it.Status == "preparing" || it.Status == "prepared"
@@ -116,6 +120,16 @@ func coupledPairReason(a, b ClusterIssue) string {
 	if a.ID == b.ID || a.Root != b.Root {
 		return ""
 	}
+	if a.With != "" && a.With == b.ID {
+		return "with:" + b.ID
+	}
+	if b.With != "" && b.With == a.ID {
+		return "with:" + a.ID
+	}
+	// A solo: true parent enters clustering only for its with: chain, never coupling to unrelated issues.
+	if a.Solo || b.Solo {
+		return ""
+	}
 	if strings.HasPrefix(a.Cohort, "salvage-") || strings.HasPrefix(b.Cohort, "salvage-") {
 		if a.Cohort != "" && a.Cohort == b.Cohort {
 			return "cohort:" + a.Cohort
@@ -136,7 +150,9 @@ func coupledPairReason(a, b ClusterIssue) string {
 
 // CoupledReason returns the direct coupling reason between two eligible open backlog issues, or "".
 func CoupledReason(a, b ClusterIssue) string {
-	if !isEligibleClusterIssue(a) || !isEligibleClusterIssue(b) {
+	aHasChild := b.With == a.ID
+	bHasChild := a.With == b.ID
+	if !isEligibleClusterIssue(a, aHasChild) || !isEligibleClusterIssue(b, bHasChild) {
 		return ""
 	}
 	return coupledPairReason(a, b)
@@ -250,10 +266,16 @@ func firstGroupReason(members []ClusterIssue) string {
 // PartitionCoupledGroups partitions eligible open backlog issues into compatible concept-coupled groups.
 func PartitionCoupledGroups(issues []ClusterIssue, rafts []ClusterRaft) []CoupledGroup {
 	byID := make(map[string]ClusterIssue, len(issues))
-	eligible := make([]ClusterIssue, 0, len(issues))
+	hasWithChild := make(map[string]bool)
 	for _, it := range issues {
 		byID[it.ID] = it
-		if isEligibleClusterIssue(it) {
+		if it.With != "" && it.Raft == "" && (it.Status == "new" || it.Status == "preparing" || it.Status == "prepared") {
+			hasWithChild[it.With] = true
+		}
+	}
+	eligible := make([]ClusterIssue, 0, len(issues))
+	for _, it := range issues {
+		if isEligibleClusterIssue(it, hasWithChild[it.ID]) {
 			eligible = append(eligible, it)
 		}
 	}
@@ -263,7 +285,7 @@ func PartitionCoupledGroups(issues []ClusterIssue, rafts []ClusterRaft) []Couple
 	adj := make(map[string][]string, len(eligible))
 	for i := 0; i < len(eligible); i++ {
 		for j := i + 1; j < len(eligible); j++ {
-			if CoupledReason(eligible[i], eligible[j]) != "" {
+			if coupledPairReason(eligible[i], eligible[j]) != "" {
 				a, b := eligible[i].ID, eligible[j].ID
 				adj[a] = append(adj[a], b)
 				adj[b] = append(adj[b], a)
@@ -318,31 +340,58 @@ func PartitionCoupledGroups(issues []ClusterIssue, rafts []ClusterRaft) []Couple
 		for _, m := range comp {
 			inComp[m.ID] = m
 		}
-		var featGroup, defGroup []ClusterIssue
+		// Keep with:-bound clusters indivisible across feature/defect splitting (AC12).
+		withAdj := make(map[string][]string, len(comp))
 		for _, m := range comp {
-			if m.Type == "feature" {
-				featGroup = append(featGroup, m)
+			if m.With != "" {
+				if _, ok := inComp[m.With]; ok {
+					withAdj[m.ID] = append(withAdj[m.ID], m.With)
+					withAdj[m.With] = append(withAdj[m.With], m.ID)
+				}
+			}
+		}
+		var featGroup, defGroup []ClusterIssue
+		blockSeen := make(map[string]bool, len(comp))
+		for _, m := range comp {
+			if blockSeen[m.ID] {
 				continue
 			}
-			if m.Type == "defect" {
-				defGroup = append(defGroup, m)
-				continue
-			}
-			// Assign chore to direct depends_on non-chore neighbor (lowest ID on tie).
-			depTarget := ""
-			depID := ""
-			for _, dep := range m.Deps {
-				if nb, ok := inComp[dep]; ok && (nb.Type == "feature" || nb.Type == "defect") {
-					if depID == "" || nb.ID < depID {
-						depID = nb.ID
-						depTarget = nb.Type
+			var block []ClusterIssue
+			bq := []string{m.ID}
+			blockSeen[m.ID] = true
+			for len(bq) > 0 {
+				cur := bq[0]
+				bq = bq[1:]
+				block = append(block, inComp[cur])
+				for _, nb := range withAdj[cur] {
+					if !blockSeen[nb] {
+						blockSeen[nb] = true
+						bq = append(bq, nb)
 					}
 				}
 			}
-			if depTarget == "" {
-				// Also check reverse depends_on (a non-chore in comp that depends on this chore).
-				for _, nb := range comp {
-					if (nb.Type == "feature" || nb.Type == "defect") && slices.Contains(nb.Deps, m.ID) {
+			blockHasFeat, blockHasDef := false, false
+			for _, bm := range block {
+				if bm.Type == "feature" {
+					blockHasFeat = true
+				} else if bm.Type == "defect" {
+					blockHasDef = true
+				}
+			}
+			if blockHasFeat {
+				featGroup = append(featGroup, block...)
+				continue
+			}
+			if blockHasDef {
+				defGroup = append(defGroup, block...)
+				continue
+			}
+			// Chore-only block: assign to direct depends_on non-chore neighbor (lowest ID on tie).
+			depTarget := ""
+			depID := ""
+			for _, bm := range block {
+				for _, dep := range bm.Deps {
+					if nb, ok := inComp[dep]; ok && (nb.Type == "feature" || nb.Type == "defect") {
 						if depID == "" || nb.ID < depID {
 							depID = nb.ID
 							depTarget = nb.Type
@@ -351,21 +400,34 @@ func PartitionCoupledGroups(issues []ClusterIssue, rafts []ClusterRaft) []Couple
 				}
 			}
 			if depTarget == "" {
-				// Fall back to lowest-ID directly coupled non-chore neighbor.
-				for _, nbID := range adj[m.ID] {
-					if nb, ok := inComp[nbID]; ok && (nb.Type == "feature" || nb.Type == "defect") {
-						if depID == "" || nb.ID < depID {
-							depID = nb.ID
-							depTarget = nb.Type
+				for _, bm := range block {
+					for _, nb := range comp {
+						if (nb.Type == "feature" || nb.Type == "defect") && slices.Contains(nb.Deps, bm.ID) {
+							if depID == "" || nb.ID < depID {
+								depID = nb.ID
+								depTarget = nb.Type
+							}
+						}
+					}
+				}
+			}
+			if depTarget == "" {
+				for _, bm := range block {
+					for _, nbID := range adj[bm.ID] {
+						if nb, ok := inComp[nbID]; ok && (nb.Type == "feature" || nb.Type == "defect") {
+							if depID == "" || nb.ID < depID {
+								depID = nb.ID
+								depTarget = nb.Type
+							}
 						}
 					}
 				}
 			}
 			if depTarget == "defect" {
-				defGroup = append(defGroup, m)
+				defGroup = append(defGroup, block...)
 			} else {
 				// feature wins ties and chore-only chains.
-				featGroup = append(featGroup, m)
+				featGroup = append(featGroup, block...)
 			}
 		}
 		if len(featGroup) > 0 {
@@ -405,9 +467,36 @@ func PartitionCoupledGroups(issues []ClusterIssue, rafts []ClusterRaft) []Couple
 			if r.Root != root {
 				continue
 			}
+			rMembers := make(map[string]bool, len(r.Members))
+			for _, mid := range r.Members {
+				rMembers[mid] = true
+			}
+			sgMembers := make(map[string]bool, len(sg))
+			for _, m := range sg {
+				sgMembers[m.ID] = true
+			}
+			boundToRaft := func(id string) bool {
+				seen := map[string]bool{}
+				cur := id
+				for cur != "" && !seen[cur] {
+					seen[cur] = true
+					it, ok := byID[cur]
+					if !ok || it.With == "" {
+						return false
+					}
+					if rMembers[it.With] {
+						return true
+					}
+					if !sgMembers[it.With] {
+						return false
+					}
+					cur = it.With
+				}
+				return false
+			}
 			compatible := true
 			for _, m := range sg {
-				if !store.CanRaftContain(r.Type, m.Type) {
+				if !store.CanRaftContain(r.Type, m.Type) && !boundToRaft(m.ID) {
 					compatible = false
 					break
 				}
@@ -455,11 +544,15 @@ func PartitionCoupledGroups(issues []ClusterIssue, rafts []ClusterRaft) []Couple
 	return groups
 }
 
-// ClosureOf returns the transitive open depends_on closure starting from issue or raft id without crossing tributary+overlap edges.
+// ClosureOf returns the transitive open depends_on and with: closure starting from issue or raft id without crossing tributary+overlap edges.
 func ClosureOf(issues []ClusterIssue, rafts []ClusterRaft, id string) map[string]bool {
 	byID := make(map[string]ClusterIssue, len(issues))
+	withChildren := make(map[string][]string)
 	for _, it := range issues {
 		byID[it.ID] = it
+		if it.With != "" {
+			withChildren[it.With] = append(withChildren[it.With], it.ID)
+		}
 	}
 	var start []string
 	if store.IsRaftID(id) {
@@ -498,6 +591,18 @@ func ClosureOf(issues []ClusterIssue, rafts []ClusterRaft, id string) map[string
 			if !closure[dep] {
 				closure[dep] = true
 				queue = append(queue, dep)
+			}
+		}
+		if cur.With != "" {
+			if p, exists := byID[cur.With]; exists && p.Status != "closed" && p.Status != "done" && !closure[cur.With] {
+				closure[cur.With] = true
+				queue = append(queue, cur.With)
+			}
+		}
+		for _, ch := range withChildren[curID] {
+			if c, exists := byID[ch]; exists && c.Status != "closed" && c.Status != "done" && !closure[ch] {
+				closure[ch] = true
+				queue = append(queue, ch)
 			}
 		}
 	}

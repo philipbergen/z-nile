@@ -79,6 +79,7 @@ z-nile/go/cmd/znlive/review_test.go
 z-nile/go/cmd/znlive/watch_test.go
 z-nile/go/cmd/znlive/znlive_test.go
 z-nile/go/go.mod
+z-nile/go/internal/added/added.go
 z-nile/go/internal/agentenv/agentenv.go
 z-nile/go/internal/agentenv/agentenv_test.go
 z-nile/go/internal/approvalrules/classify.go
@@ -294,6 +295,7 @@ z-nile/go/internal/cmd/gostatus/load.go
 z-nile/go/internal/cmd/gostatus/scan.go
 z-nile/go/internal/cmd/guardbash/guardbash.go
 z-nile/go/internal/cmd/guardbash/guardbash_test.go
+z-nile/go/internal/cmd/guardutil/answers.go
 z-nile/go/internal/cmd/guardutil/batch.go
 z-nile/go/internal/cmd/guardutil/env.go
 z-nile/go/internal/cmd/guardutil/f0420_test.go
@@ -383,6 +385,7 @@ z-nile/go/internal/cmd/model/model_test.go
 z-nile/go/internal/cmd/model/modelguard.go
 z-nile/go/internal/cmd/model/modelguard_test.go
 z-nile/go/internal/cmd/model/rotation_test.go
+z-nile/go/internal/cmd/newcmd/added.go
 z-nile/go/internal/cmd/newcmd/newcmd.go
 z-nile/go/internal/cmd/newcmd/newcmd_test.go
 z-nile/go/internal/cmd/outcome/outcome.go
@@ -401,6 +404,7 @@ z-nile/go/internal/cmd/provenance/provenance.go
 z-nile/go/internal/cmd/provenance/provenance_test.go
 z-nile/go/internal/cmd/query/acceptance.go
 z-nile/go/internal/cmd/query/acceptance_test.go
+z-nile/go/internal/cmd/query/added_order.go
 z-nile/go/internal/cmd/query/approval.go
 z-nile/go/internal/cmd/query/cluster.go
 z-nile/go/internal/cmd/query/cluster_test.go
@@ -446,6 +450,7 @@ z-nile/go/internal/cmd/recombine/recombine.go
 z-nile/go/internal/cmd/recombine/recombine_test.go
 z-nile/go/internal/cmd/record/record.go
 z-nile/go/internal/cmd/record/record_test.go
+z-nile/go/internal/cmd/reject/reject.go
 z-nile/go/internal/cmd/release/release.go
 z-nile/go/internal/cmd/release/release_test.go
 z-nile/go/internal/cmd/remap/remap.go
@@ -507,6 +512,7 @@ z-nile/go/internal/cmd/stagegate/stagegate_test.go
 z-nile/go/internal/cmd/start/guards_test.go
 z-nile/go/internal/cmd/start/start.go
 z-nile/go/internal/cmd/start/start_test.go
+z-nile/go/internal/cmd/stateutil/bound.go
 z-nile/go/internal/cmd/stateutil/bus.go
 z-nile/go/internal/cmd/stateutil/claims.go
 z-nile/go/internal/cmd/stateutil/closing.go

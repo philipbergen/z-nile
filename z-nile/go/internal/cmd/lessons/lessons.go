@@ -1223,7 +1223,7 @@ func Check(tree Tree) []string {
 			add(fmt.Sprintf("%s: is in graduated.tsv: delete the lesson file", id))
 		}
 		cnt := len(distinctItemsOf(sources[id]))
-		way := cnt >= 2 || legacy[id] || (cnt >= 1 && slices.Contains(l.Tags, "ruled"))
+		way := cnt >= 2 || legacy[id] || (cnt >= 1 && slices.Contains(l.Tags, "ruled")) || slices.Contains(l.Tags, "not-worth-doing")
 		if l.Cause != "" {
 			m := causeDefectRe.FindStringSubmatch(l.Cause)
 			if m == nil {

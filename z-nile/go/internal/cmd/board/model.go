@@ -115,6 +115,8 @@ type Issue struct {
 	OwnLine    string      `json:"ownLine"`
 	Work       bool        `json:"work"` // an open issue in no raft
 	Emergent   bool        `json:"emergent"`
+	Waiting    bool        `json:"waiting,omitempty"`
+	Found      string      `json:"found,omitempty"`
 	Command    string      `json:"command,omitempty"`
 	Body       string      `json:"body"`
 	Project    string      `json:"project"`

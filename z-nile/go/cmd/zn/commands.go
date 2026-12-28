@@ -65,6 +65,7 @@ var nativeGoCommands = []string{
 	"rebalance-tributaries",
 	"recombine",
 	"record",
+	"reject",
 	"release",
 	"remap",
 	"renumber",

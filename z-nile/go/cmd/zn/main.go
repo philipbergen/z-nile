@@ -49,9 +49,11 @@ const exitRefused = 4
 // usage is `./zn --help`: every command zn runs.
 const usage = `usage: zn <command> ...
   [--no-color | --color=auto|always|never]      control ANSI color and terminal layout (auto|always|never)
-  new issue <f|d|c> <slug> [--raft R0010] [--desc "<line>"] [--fixes <ids>] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]
-                                                create an issue (emergent if the raft is active) in the project
+  new issue <f|d|c> <slug> [--raft R0010] [--wait --found "<where>" [--before <id>]] [--with <id> --found "<where>" [--before <member>]] [--desc "<line>"] [--fixes <ids>] [--project <name>] [--approval <auto|post-code|pre-code|both>] [--cohort <slug>]
+                                                create an issue (emergent if the raft is active; --wait adds a waiting
+                                                issue to an active raft; --with binds at design time) in the project
                                                 whose folder you are in, or --project (refused elsewhere)
+  reject <issue-id> --lesson <skill/slug>       reject a waiting added issue with a not-worth-doing lesson (human terminal only)
   new raft <feature|defect|chore> <slug> <issue>... [--single] [--project <name>]
                                                 make a raft of new issues (claimed with it) or prepared ones (z-raft)
   pdi <new|list|show|report|check|promote|close> ...

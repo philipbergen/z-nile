@@ -530,7 +530,13 @@ func (s *stage) rounds(rough string, preserved []string, isDefect bool) (result,
 		if err != nil {
 			return out, err
 		}
-		if _, _, err := s.call(challenger, "idea-challenge", wrote, ChallengePrompt(current), "idea-challenge", func(text string) bool {
+		project := ""
+		if tr, terr := store.OpenTracker(s.env.RepoRoot); terr == nil {
+			if p, ok := tr.Registry.ProjectOf(s.item.Root); ok {
+				project = p.Name
+			}
+		}
+		if _, _, err := s.call(challenger, "idea-challenge", wrote, ChallengePromptFor(current, project), "idea-challenge", func(text string) bool {
 			findings, out.verdict = ParseReview(text)
 			return out.verdict != ""
 		}); err != nil {

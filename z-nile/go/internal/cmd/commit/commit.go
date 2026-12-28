@@ -286,12 +286,9 @@ func checkAndStampLayerReviews(ctx context.Context, e guardutil.Env, tracker *st
 		if err != nil {
 			return "", "", false
 		}
-		have := make(map[int]guardutil.Layer)
-		for _, l := range guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID) {
-			have[l.Position] = l
-		}
+		allLayers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
 		mainSHA, _ := guardutil.MainTip(ctx, e.RepoRoot, e.Environ)
-		base, _, bErr := guardutil.BaseFor(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, have, layer.Position, mainSHA)
+		base, _, bErr := guardutil.LayerBelow(ctx, e.RepoRoot, e.Environ, tracker, raft.ID, issues, allLayers, layer.Issue, mainSHA)
 		if bErr != nil || base == "" {
 			return "", "", false
 		}

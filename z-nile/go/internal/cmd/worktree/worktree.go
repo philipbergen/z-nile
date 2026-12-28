@@ -92,7 +92,12 @@ func runWorktree(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 		dirName = target
 		layers := guardutil.LayersOf(ctx, e.RepoRoot, e.Environ, raft.ID)
 		if len(layers) > 0 {
-			branch = layers[len(layers)-1].Name
+			issues, _ := deliveryutil.OrderedMembers(e.RepoRoot, tracker, *raft)
+			if top, ok := guardutil.TopLayer(issues, layers, ""); ok {
+				branch = top.Name
+			} else {
+				branch = layers[len(layers)-1].Name
+			}
 		} else {
 			detach = true
 		}
@@ -127,6 +132,11 @@ func runWorktree(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	}
 	for _, w := range entries {
 		if w.Path == path {
+			if raftIDRe.MatchString(target) && branch != "" && w.Branch != branch {
+				if st, _, sc, serr := cli.GitRun(ctx, path, e.Environ, "status", "--porcelain"); serr == nil && sc == 0 && st == "" {
+					_, _, _, _ = cli.GitRun(ctx, path, e.Environ, "switch", "--quiet", branch)
+				}
+			}
 			if serr := scratch.StampNoIndex(root + "/.worktree"); serr != nil {
 				return stateutil.CLIFail(serr.Error())
 			}

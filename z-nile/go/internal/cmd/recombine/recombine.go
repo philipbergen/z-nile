@@ -82,16 +82,44 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 	if err != nil {
 		return stateutil.EngineErr(err)
 	}
-	if !store.CanRaftContain(keeperType, otherType) {
+	otherMembers, err := tracker.Members(otherID)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	boundAcross := false
+	if km, kerr := tracker.Members(keeperID); kerr == nil {
+		kSet := make(map[string]bool, len(km))
+		for _, m := range km {
+			kSet[m.ID] = true
+		}
+		oSet := make(map[string]bool, len(otherMembers))
+		for _, m := range otherMembers {
+			oSet[m.ID] = true
+		}
+		for _, m := range otherMembers {
+			if fm, ferr := tracker.ReadFront(m.Doc); ferr == nil {
+				if w, _ := fm.Get("with"); w != "" && kSet[w] {
+					boundAcross = true
+					break
+				}
+			}
+		}
+		if !boundAcross {
+			for _, m := range km {
+				if fm, ferr := tracker.ReadFront(m.Doc); ferr == nil {
+					if w, _ := fm.Get("with"); w != "" && oSet[w] {
+						boundAcross = true
+						break
+					}
+				}
+			}
+		}
+	}
+	if !boundAcross && !store.CanRaftContain(keeperType, otherType) {
 		if keeperType == "chore" {
 			return stateutil.CLIFailf("%s is a %s raft; a chore raft cannot contain it", otherID, otherType)
 		}
 		return stateutil.CLIFailf("%s is a %s raft; a %s raft cannot contain it (only supporting chores may join a %s raft)", otherID, otherType, keeperType, keeperType)
-	}
-
-	otherMembers, err := tracker.Members(otherID)
-	if err != nil {
-		return stateutil.EngineErr(err)
 	}
 	inOther := make(map[string]bool, len(otherMembers))
 	otherIDs := make([]string, 0, len(otherMembers))
@@ -109,6 +137,13 @@ func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]s
 				return stateutil.CLIFailf("%s is named twice: name each member once", arg)
 			}
 			moving = append(moving, arg)
+		}
+		if expanded, eerr := stateutil.ExpandBound(tracker, moving); eerr == nil {
+			for _, eid := range expanded[len(moving):] {
+				if inOther[eid] {
+					moving = append(moving, eid)
+				}
+			}
 		}
 	} else {
 		moving = append(moving, otherIDs...)

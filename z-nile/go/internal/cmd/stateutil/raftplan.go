@@ -214,7 +214,29 @@ func RefuseUnraftable(dir string, tracker *store.Tracker, issue, raft store.Item
 	if err != nil {
 		return EngineErr(err)
 	}
-	if !store.CanRaftContain(raftType, issueType) {
+	boundToRaft := false
+	if withID, _ := fm.Get("with"); withID != "" {
+		if parent, perr := tracker.Get(withID); perr == nil && parent != nil {
+			if pfm, ferr := tracker.ReadFront(parent.Doc); ferr == nil {
+				if pr, _ := pfm.Get("raft"); pr == raft.ID {
+					boundToRaft = true
+				}
+			}
+		}
+	}
+	if !boundToRaft {
+		if rMembers, merr := tracker.Members(raft.ID); merr == nil {
+			for _, rm := range rMembers {
+				if rfm, ferr := tracker.ReadFront(rm.Doc); ferr == nil {
+					if w, _ := rfm.Get("with"); w == issue.ID {
+						boundToRaft = true
+						break
+					}
+				}
+			}
+		}
+	}
+	if !boundToRaft && !store.CanRaftContain(raftType, issueType) {
 		if raftType == "chore" {
 			return CLIFailf("%s is a %s; a chore raft cannot contain it", issue.ID, issueType)
 		}

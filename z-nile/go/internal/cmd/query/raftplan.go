@@ -196,6 +196,7 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 			Deps:        frontmatter.IDList(fm["depends_on"]),
 			Tributary:   fm["tributary"],
 			Cohort:      fm["cohort"],
+			With:        fm["with"],
 			Touched:     trackerfmt.TouchedModules(docText),
 			ReworkOpen:  reworkOpen,
 		})
@@ -243,7 +244,14 @@ func RunRaftPlan(ctx context.Context, pos []string, flagOpts map[string][]string
 		fmt.Fprintln(opts.Stdout, s)
 	}
 	if preparedRaftless == 0 {
-		if len(staleSkips) == 0 {
+		anyBound := false
+		for _, it := range clusterIssues {
+			if it.With != "" && it.Raft == "" {
+				anyBound = true
+				fmt.Fprintf(opts.Stdout, "bound %s with %s (not prepared yet): group together when prepared\n", it.ID, it.With)
+			}
+		}
+		if !anyBound && len(staleSkips) == 0 {
 			fmt.Fprintln(opts.Stdout, "raft-plan: nothing to raft (no prepared issue without a raft)")
 		}
 		return nil

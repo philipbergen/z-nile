@@ -90,6 +90,7 @@ type RaftFact struct {
 	LevelProblem      string  // a final review's Level line holds no level
 	Raised            map[string]string
 	ApprovalProblem   string
+	Waiting           map[string]string // issueID -> found: for unapproved unlanded waits: approval members
 	ApprovalRaised    map[string]string
 	AcceptanceProblem string
 	Mine              bool   // preparing, and a worktree of this checkout remembers that very claim
@@ -474,9 +475,9 @@ func of(r RaftFact, action, why, ticket string, layer *LayerFact) Decision {
 	return d
 }
 
-func layerAt(r RaftFact, position int, issue string) *LayerFact {
+func layerAt(r RaftFact, _ int, issue string) *LayerFact {
 	for i := range r.Layers {
-		if r.Layers[i].Position == position && r.Layers[i].Issue == issue {
+		if r.Layers[i].Issue == issue {
 			return &r.Layers[i]
 		}
 	}
@@ -589,9 +590,24 @@ func ForRaft(r RaftFact, all []IssueFact) Decision {
 	if isForeignHost(r) {
 		return of(r, "wait", fmt.Sprintf("%s is held on %s: ask again once that host releases or R0100 takes it over", r.ID, r.Host), "", nil)
 	}
+	below := ""
 	for i, issue := range r.Issues {
-		if d, ok := forLayer(r, issue, layerAt(r, i+1, issue)); ok {
+		layer := layerAt(r, i+1, issue)
+		if _, waiting := r.Waiting[issue]; waiting && (layer == nil || !layer.Landed) {
+			if below == "" {
+				if d, ok := forLayer(r, issue, layer); ok {
+					return d
+				}
+			}
+			// At least one unlanded member sits below this waiting issue:
+			// stop here and proceed to forBuiltRaft scoped to <= below.
+			break
+		}
+		if d, ok := forLayer(r, issue, layer); ok {
 			return d
+		}
+		if layer == nil || !layer.Landed {
+			below = issue
 		}
 	}
 	if r.AcceptanceProblem != "" {
@@ -634,6 +650,12 @@ func forLayer(r RaftFact, issue string, layer *LayerFact) (Decision, bool) {
 		return Decision{}, false
 	}
 	if layer == nil {
+		if found, waiting := r.Waiting[issue]; waiting {
+			if found != "" {
+				return of(r, "wait", fmt.Sprintf("%s waits for approval (%s): ./zn approve %s, or ./zn reject %s", issue, found, issue, issue), issue, nil), true
+			}
+			return of(r, "wait", fmt.Sprintf("%s waits for approval: ./zn approve %s, or ./zn reject %s", issue, issue, issue), issue, nil), true
+		}
 		if unapproved {
 			return preCode(), true
 		}

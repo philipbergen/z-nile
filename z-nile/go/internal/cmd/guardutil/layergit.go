@@ -11,8 +11,10 @@ import (
 	"strconv"
 	"strings"
 
+	"znile/internal/added"
 	"znile/internal/cmd/cli"
 	"znile/internal/completion"
+	"znile/internal/frontmatter"
 	"znile/internal/gitx"
 	"znile/internal/handoff"
 	"znile/internal/stageproof"
@@ -699,6 +701,7 @@ func LayerReworkState(ctx context.Context, dir string, env []string, raftID, iss
 	if terr != nil {
 		return "", "", "", terr
 	}
+	layers = OrderedLayers(ctx, dir, env, tracker, raftID, layers)
 	tipOf := func(layer Layer) string {
 		if tipOverrides != nil {
 			if ov, ok := tipOverrides[layer.Position]; ok && ov != "" {
@@ -928,6 +931,230 @@ func BaseOf(ctx context.Context, dir string, env []string, tracker *store.Tracke
 	return prevTip, "", nil
 }
 
+// LayersByIssue indexes layers by their issue ID.
+func LayersByIssue(layers []Layer) map[string]Layer {
+	out := make(map[string]Layer, len(layers))
+	for _, l := range layers {
+		out[l.Issue] = l
+	}
+	return out
+}
+
+// NextLayerPos returns the next free layer branch number (1 when none exist, else max position + 1).
+func NextLayerPos(layers []Layer) int {
+	best := 0
+	for _, l := range layers {
+		if l.Position > best {
+			best = l.Position
+		}
+	}
+	return best + 1
+}
+
+// OrderedLayers reorders layers by raft execution order (Order & dependencies plus added.Place) without renaming branches.
+func OrderedLayers(ctx context.Context, dir string, env []string, tracker *store.Tracker, raftID string, layers []Layer) []Layer {
+	if len(layers) <= 1 || raftID == "" {
+		return layers
+	}
+	if tracker == nil {
+		var err error
+		tracker, err = store.OpenTracker(dir)
+		if err != nil {
+			return layers
+		}
+	}
+	raft, err := tracker.Get(raftID)
+	if err != nil || raft == nil {
+		return layers
+	}
+	ref := ""
+	if raft.State == store.StateActive {
+		ref = MainRef(ctx, dir, env)
+	}
+	reader := gitx.ReaderFor(ctx, gitx.ReaderOptions{Dir: dir, Env: env})
+	raftDoc := ""
+	if ref != "" {
+		if obj, ok, rerr := reader.Read(ref + ":" + raft.Doc); rerr == nil && ok {
+			raftDoc = string(obj.Data)
+		}
+	}
+	if raftDoc == "" {
+		if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(raft.Doc))); rerr == nil {
+			raftDoc = string(raw)
+		}
+	}
+	raftFM := cli.LenientFront(raftDoc)
+	byIssue := LayersByIssue(layers)
+	idSet := make(map[string]bool, len(layers)+4)
+	for _, l := range layers {
+		idSet[l.Issue] = true
+	}
+	for _, id := range frontmatter.IDList(raftFM["issues"]) {
+		idSet[id] = true
+	}
+	facts := make([]added.Fact, 0, len(idSet))
+	baseSet := make(map[string]bool, len(idSet))
+	specs := make([]trackerfmt.OrderMember, 0, len(idSet))
+	for id := range idSet {
+		doc := ""
+		docDir := ""
+		if ref != "" {
+			for _, st := range []store.State{store.StateDone, store.StateActive, store.StateBacklog} {
+				candDir := store.DirFor(store.KindIssue, st, id, raft.Root)
+				candDoc := candDir + "/" + id + ".md"
+				if obj, ok, rerr := reader.Read(ref + ":" + candDoc); rerr == nil && ok {
+					doc = string(obj.Data)
+					docDir = candDir
+					break
+				}
+			}
+		}
+		if doc == "" {
+			if it, ferr := tracker.Find(id); ferr == nil && it != nil {
+				if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(it.Doc))); rerr == nil {
+					doc = string(raw)
+					docDir = it.Dir
+				}
+			}
+		}
+		fm := cli.LenientFront(doc)
+		waits := fm["waits"]
+		approved := false
+		if waits != "" && docDir != "" {
+			if ref != "" {
+				_, _, _, ok, _ := reader.Info(ref + ":" + docDir + "/approval.md")
+				approved = ok
+			} else {
+				_, serr := os.Stat(filepath.Join(dir, filepath.FromSlash(docDir), "approval.md"))
+				approved = serr == nil
+			}
+		}
+		facts = append(facts, added.Fact{
+			ID:       id,
+			Landed:   Landed(ctx, dir, env, tracker, id),
+			Waits:    waits,
+			Before:   fm["before"],
+			Approved: approved,
+		})
+		if waits == "" {
+			baseSet[id] = true
+			specs = append(specs, trackerfmt.OrderMember{
+				ID:        id,
+				DependsOn: frontmatter.IDList(fm["depends_on"]),
+			})
+		}
+	}
+	var baseIDs []string
+	if orderedBase, oerr := trackerfmt.OrderMembers(raftID, trackerfmt.OrderSection(raftDoc), specs); oerr == nil && len(orderedBase) > 0 {
+		baseIDs = orderedBase
+	} else {
+		baseIDs = make([]string, 0, len(baseSet))
+		seenBase := make(map[string]bool, len(baseSet))
+		for _, id := range frontmatter.IDList(trackerfmt.OrderSection(raftDoc)) {
+			if baseSet[id] && !seenBase[id] {
+				seenBase[id] = true
+				baseIDs = append(baseIDs, id)
+			}
+		}
+		var rest []string
+		for id := range baseSet {
+			if !seenBase[id] {
+				rest = append(rest, id)
+			}
+		}
+		sort.Strings(rest)
+		baseIDs = append(baseIDs, rest...)
+	}
+	ordered := added.Place(baseIDs, facts)
+	out := make([]Layer, 0, len(layers))
+	seen := make(map[string]bool, len(layers))
+	for _, id := range ordered {
+		if l, ok := byIssue[id]; ok {
+			out = append(out, l)
+			seen[id] = true
+		}
+	}
+	for _, l := range layers {
+		if !seen[l.Issue] {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// OrderedTopLayer returns the last layer of raftID in execution order.
+func OrderedTopLayer(ctx context.Context, dir string, env []string, tracker *store.Tracker, raftID string, layers []Layer) (Layer, bool) {
+	if len(layers) == 0 {
+		return Layer{}, false
+	}
+	ordered := OrderedLayers(ctx, dir, env, tracker, raftID, layers)
+	return ordered[len(ordered)-1], true
+}
+
+// TopLayer returns the last ordered member in issues (up to through when set) that has a layer branch.
+func TopLayer(issues []store.Item, layers []Layer, through string) (Layer, bool) {
+	if len(layers) == 0 {
+		return Layer{}, false
+	}
+	if len(issues) == 0 {
+		return layers[len(layers)-1], true
+	}
+	byIssue := LayersByIssue(layers)
+	limit := len(issues)
+	if through != "" {
+		for i, iss := range issues {
+			if iss.ID == through {
+				limit = i + 1
+				break
+			}
+		}
+	}
+	for i := limit - 1; i >= 0; i-- {
+		if l, ok := byIssue[issues[i].ID]; ok {
+			return l, true
+		}
+	}
+	return Layer{}, false
+}
+
+// LayerBelow returns the base commit SHA and PR base branch name for issueID using ordered issues and existing layers.
+func LayerBelow(ctx context.Context, dir string, env []string, tracker *store.Tracker, raftID string, issues []store.Item, layers []Layer, issueID, mainSHA string) (string, string, error) {
+	byIssue := LayersByIssue(layers)
+	idx := -1
+	for i, iss := range issues {
+		if iss.ID == issueID {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return "", "", fmt.Errorf("%s is not a member of %s", issueID, raftID)
+	}
+	tip := ""
+	if cur, ok := byIssue[issueID]; ok {
+		tip, _ = LocalOrOriginTip(ctx, dir, env, cur)
+	}
+	anyLanded := false
+	for j := idx - 1; j >= 0; j-- {
+		if Landed(ctx, dir, env, tracker, issues[j].ID) {
+			anyLanded = true
+			continue
+		}
+		if prev, ok := byIssue[issues[j].ID]; ok {
+			prevTip, _ := LocalOrOriginTip(ctx, dir, env, prev)
+			b, _, err := BaseOf(ctx, dir, env, tracker, raftID, 2, issueID, tip, prevTip, false, mainSHA)
+			if err != nil {
+				return "", "", err
+			}
+			return b, prev.Name, nil
+		}
+	}
+	if anyLanded {
+		return BaseOf(ctx, dir, env, tracker, raftID, 2, issueID, tip, "", true, mainSHA)
+	}
+	return BaseOf(ctx, dir, env, tracker, raftID, 1, issueID, tip, "", false, mainSHA)
+}
+
 // BaseFor computes the base commit SHA and PR base branch name for pos (1-based) using ordered issues and existing layers.
 func BaseFor(ctx context.Context, dir string, env []string, tracker *store.Tracker, raftID string, issues []store.Item, have map[int]Layer, pos int, mainSHA string) (string, string, error) {
 	if pos < 1 || pos > len(issues) {
@@ -1079,6 +1306,10 @@ func CompleteReasonWithWaiver(ctx context.Context, dir string, env []string, tra
 		return ""
 	}
 	revName, revText, refName, refText, _ := LatestIssueReview(ctx, dir, env, tip, issue.Dir)
+	checks := AnswerChecksFor(ctx, dir, env, tracker, issue)
+	checks.HasNotWorthDoingLesson = func(id string) bool {
+		return HasNotWorthDoingLessonAt(ctx, dir, env, tracker.Registry, tip, id)
+	}
 	why := completion.Layer(completion.LayerInput{
 		Risk:       risk,
 		FinishSHA:  finishSHA,
@@ -1088,10 +1319,9 @@ func CompleteReasonWithWaiver(ctx context.Context, dir string, env []string, tra
 		Doc:        issueDoc,
 		ReviewName: revName,
 		RefuteName: refName,
-		IsBacklog: func(id string) bool {
-			found, ferr := tracker.Find(id)
-			return ferr == nil && found != nil && found.Kind == store.KindIssue && found.State == store.StateBacklog
-		},
+		TargetID:   issue.ID,
+		IsBacklog:  checks.IsBacklog,
+		Checks:     checks,
 	})
 	if why != "" {
 		return fmt.Sprintf("%s is not complete: %s", issue.ID, why)
