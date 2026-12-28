@@ -2,20 +2,30 @@ package model
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"syscall"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/cmd/spendutil"
 	"znile/internal/store"
 )
+
+const maxDispatchFileBytes int64 = 1 << 20
+
+var issueReviewPathRe = regexp.MustCompile(`(?:^|/)issues/(?:active/)?([fdc][0-9]{4})/(review-[0-9]{3})\.md$`)
 
 // GuardExtra carries optional commit/review context for the lifecycle model guard.
 type GuardExtra struct {
 	Review string
+	Issue  string
 	Flag   string
 	Raft   string
 	Phase  string
@@ -36,6 +46,7 @@ type GuardFacts struct {
 	Also        string
 	Phase       string
 	Review      string
+	ReviewIssue string
 	Recorded    string
 	Flag        string
 	HandOff     string
@@ -97,11 +108,11 @@ func CheckGuard(f GuardFacts) string {
 		if revName == "" {
 			revName = "final-review-NNN"
 		}
+		line, noun := reviewDispatchLine(f, who)
 		if f.Recorded == "" {
-			line, _ := dispatchLine("final-review", f.ID, f.Raft, who)
-			return fmt.Sprintf("%s: a final review's file (%s.md) is committed with --phase code-review, and no dispatched review recorded it: remove the file, then run %s, and commit the review with the line it prints", label, revName, line)
+			return fmt.Sprintf("%s: %s (%s.md) is committed with --phase code-review, and no dispatched review recorded it: remove the file, then run %s, and commit the review with the line it prints", label, noun, revName, line)
 		}
-		return fmt.Sprintf("%s: a final review's file (%s.md) is committed with --phase code-review --model %s, the model the dispatcher recorded for it", label, revName, f.Recorded)
+		return fmt.Sprintf("%s: %s (%s.md) is committed with --phase code-review --model %s, the model the dispatcher recorded for it", label, noun, revName, f.Recorded)
 	}
 	if f.Expected == "" {
 		why := f.ExpectedWhy
@@ -124,6 +135,9 @@ func CheckGuard(f GuardFacts) string {
 		return ""
 	}
 	line, _ := dispatchLine(activity, f.ID, f.Raft, who)
+	if isReview {
+		line, _ = reviewDispatchLine(f, who)
+	}
 	needs := f.Expected
 	if f.Also != "" && f.Also != f.Expected {
 		needs = fmt.Sprintf("%s (the layer's) or %s (the raft's)", f.Expected, f.Also)
@@ -152,15 +166,109 @@ func CheckGuard(f GuardFacts) string {
 	return fmt.Sprintf("%s: nothing is committed; run %s: the step works in this same worktree and starts from the changes there", head, line)
 }
 
-func recordedModelInBuffer(lines []BufferLine, raft, stem string) string {
+func reviewDispatchLine(f GuardFacts, who string) (line, noun string) {
+	if f.ReviewIssue != "" {
+		return fmt.Sprintf("zn dispatch zz-review %s --mode code --cli %s", f.ReviewIssue, who), "a code review's file"
+	}
+	line, _ = dispatchLine("final-review", f.ID, f.Raft, who)
+	return line, "a final review's file"
+}
+
+func recordedModelInBuffer(lines []BufferLine, id, stem string) string {
 	found := ""
 	for _, l := range lines {
 		named := l.Subject == stem || strings.HasPrefix(l.Subject, stem+" ")
-		if l.Kind == "row" && l.Phase == "code-review" && l.ID == raft && named {
+		if l.Kind == "row" && l.Phase == "code-review" && l.ID == id && named {
 			found = l.Model
 		}
 	}
 	return found
+}
+
+func recordedModelInDispatch(stateJSON, filedLog, issue, stem string) string {
+	var st struct {
+		ID         string `json:"id"`
+		Step       string `json:"step"`
+		ReviewMode string `json:"reviewMode"`
+		Outcome    string `json:"outcome"`
+		Model      string `json:"model"`
+	}
+	if err := json.Unmarshal([]byte(stateJSON), &st); err != nil {
+		return ""
+	}
+	if st.ID != issue || st.Step != "zz-review" || st.ReviewMode != "code" || st.Outcome != "ok" || st.Model == "" {
+		return ""
+	}
+	const prefix = "dispatch: the review is "
+	last := ""
+	for _, line := range strings.Split(filedLog, "\n") {
+		trimmed := strings.TrimLeft(strings.TrimSuffix(line, "\r"), " \t")
+		if strings.HasPrefix(trimmed, prefix) {
+			last = strings.TrimSpace(strings.TrimPrefix(trimmed, prefix))
+		}
+	}
+	if last == "" {
+		return ""
+	}
+	m := issueReviewPathRe.FindStringSubmatch(filepath.ToSlash(last))
+	if m == nil || m[1] != issue || m[2] != stem {
+		return ""
+	}
+	return st.Model
+}
+
+func isNonSymlinkDir(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode()&os.ModeSymlink == 0 && info.IsDir()
+}
+
+func readRegularCapped(path string, maxBytes int64) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("%s exceeds %d bytes", path, maxBytes)
+	}
+	return data, nil
+}
+
+func recordedIssueReviewModel(ctx context.Context, env guardutil.Env, bufPath, issue, stem string) string {
+	if raw, rerr := os.ReadFile(bufPath); rerr == nil {
+		if m := recordedModelInBuffer(parseBufferLines(string(raw)), issue, stem); m != "" {
+			return m
+		}
+	}
+	mainDir, err := cli.MainRoot(ctx, env.RepoRoot, env.Environ)
+	if err != nil {
+		return ""
+	}
+	dispatchHome := spendutil.DispatchHomeAt(mainDir)
+	dispatchDir := filepath.Join(dispatchHome, issue)
+	if !isNonSymlinkDir(filepath.Dir(dispatchHome)) || !isNonSymlinkDir(dispatchHome) || !isNonSymlinkDir(dispatchDir) {
+		return ""
+	}
+	stateRaw, err := readRegularCapped(filepath.Join(dispatchDir, "state.json"), maxDispatchFileBytes)
+	if err != nil {
+		return ""
+	}
+	filedRaw, err := readRegularCapped(filepath.Join(dispatchDir, "filed.log"), maxDispatchFileBytes)
+	if err != nil {
+		return ""
+	}
+	return recordedModelInDispatch(string(stateRaw), string(filedRaw), issue, stem)
 }
 
 func handOffFirstWithName(ctx context.Context, dir string, env []string, tracker *store.Tracker, activity string, item *store.Item, raft string) (first, blocked, name string, err error) {
@@ -270,6 +378,7 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 		if extra != nil {
 			facts.Phase = extra.Phase
 			facts.Review = extra.Review
+			facts.ReviewIssue = extra.Issue
 			facts.Flag = extra.Flag
 		}
 		if command == "status-prepared" || command == "status-raft-prepared" {
@@ -303,9 +412,11 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 				facts.Also = raftSpec.Model
 			}
 		}
-		if extra != nil && extra.Review != "" && facts.Raft != "" {
+		if extra != nil && extra.Review != "" && (facts.Raft != "" || extra.Issue != "") {
 			bufPath := filepath.Join(env.RepoRoot, ".cache", "measure.tsv")
-			if raw, rerr := os.ReadFile(bufPath); rerr == nil {
+			if extra.Issue != "" {
+				facts.Recorded = recordedIssueReviewModel(ctx, env, bufPath, extra.Issue, extra.Review)
+			} else if raw, rerr := os.ReadFile(bufPath); rerr == nil {
 				facts.Recorded = recordedModelInBuffer(parseBufferLines(string(raw)), facts.Raft, extra.Review)
 			}
 		}

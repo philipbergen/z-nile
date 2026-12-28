@@ -94,18 +94,34 @@ func runCommit(ctx context.Context, e guardutil.Env, args []string) error {
 	if err != nil || pCode != 0 {
 		return deliveryutil.GitFailure([]string{"status", "--porcelain", "--untracked-files=all"}, pCode, porcelain, pErr, err)
 	}
-	reviewFile := deliveryutil.AddedReview(porcelain)
+	targets := deliveryutil.AddedReviewTargets(porcelain)
+	if len(targets) > 1 {
+		paths := make([]string, len(targets))
+		for i, t := range targets {
+			paths[i] = t.Path
+		}
+		return stateutil.CLIFailf("cannot commit more than one added review file at once: %s", strings.Join(paths, ", "))
+	}
+	reviewFile := ""
+	reviewIssue := ""
+	if len(targets) == 1 {
+		reviewFile = targets[0].Stem
+		reviewIssue = targets[0].IssueID
+	}
 	addsReview := reviewFile != ""
 	key := "commit-" + phase
 	if addsReview {
 		key = "commit-final-review"
 	}
 	targetID := raft.ID
-	if onLayer && !addsReview {
+	if reviewIssue != "" {
+		targetID = reviewIssue
+	} else if onLayer && !addsReview {
 		targetID = parsedLayer.Issue
 	}
 	refusal, err := model.Guard(ctx, e, key, targetID, &model.GuardExtra{
 		Review: reviewFile,
+		Issue:  reviewIssue,
 		Flag:   modelName,
 		Raft:   raft.ID,
 		Phase:  phase,
