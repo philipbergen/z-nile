@@ -36,3 +36,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-28 01:03	R0571: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
 2026-12-28 01:03	c0826: refresh explainer.html contract hash after G1	0	0	code-review							tokens,wall,cpu,ai
 2026-12-28 01:04	R0571: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-28 01:06	R0571: final-review-002	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
