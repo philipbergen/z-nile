@@ -279,6 +279,8 @@ z-nile/go/internal/cmd/explain/explain_test.go
 z-nile/go/internal/cmd/finish/finish.go
 z-nile/go/internal/cmd/finish/finish_test.go
 z-nile/go/internal/cmd/finish/guards_test.go
+z-nile/go/internal/cmd/finish/preserve_approval.go
+z-nile/go/internal/cmd/finish/preserve_approval_test.go
 z-nile/go/internal/cmd/focus/focus.go
 z-nile/go/internal/cmd/focus/focus_test.go
 z-nile/go/internal/cmd/fold/fold.go
