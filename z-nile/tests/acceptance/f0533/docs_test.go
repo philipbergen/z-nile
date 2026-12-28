@@ -38,7 +38,11 @@ func TestF0533DocsNameDream(t *testing.T) {
 			row = line
 		}
 	}
-	for _, want := range []string{"`zn dream [--since 1d\\|7d] [--cli <name>]`", "`.cache/dream/<YYYY-MM-DD>.md`",
+	if !strings.Contains(row, "`zn dream [--since 1d\\|7d] [--cli <name>]`") &&
+		!strings.Contains(row, "`zn dream [--since <N><d\\|w\\|m\\|q\\|y>] [--cli <name>]`") {
+		t.Errorf("zz-rules' dream row lacks --since usage:\n%s", row)
+	}
+	for _, want := range []string{"`.cache/dream/<YYYY-MM-DD>.md`",
 		"`doc audit skipped: <why>`", "launchd on macOS, cron on Linux"} {
 		if !strings.Contains(row, want) {
 			t.Errorf("zz-rules' dream row lacks %q:\n%s", want, row)
