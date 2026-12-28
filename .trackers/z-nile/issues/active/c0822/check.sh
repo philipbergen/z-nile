@@ -75,7 +75,7 @@ run_suites() {
   (
     source "$FENCE" &&
       cd "$w" &&
-      F0755_REPO_ROOT="$ZN_ROOT" F0755_APP_DIR="$PWD/../app" \
+      F0755_REPO_ROOT="$ZN_ROOT" F0755_APP_DIR="$ZN_ROOT/z-nile/app" \
         F0755_HARNESS_PATH="$ZN_ROOT/z-nile/tests/tooling/app-page-harness.js" \
         GOTELEMETRY=off GOTOOLCHAIN=local \
         pickman_signal_jail -- go test -count=1 -v -timeout 120s -run '^TestAC2_ResponsiveGridAndCrossTribPills$' .
