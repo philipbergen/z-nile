@@ -231,7 +231,7 @@ function makeSandbox(opts = {}) {
     console: { error() {} },
     st: { view: opts.view || "god", route: { view: opts.view || "god", kind: null, id: null } },
     sim: { sel: null },
-    NAV: [["god", "chart", "God View"]],
+    NAV: [["god", "chart", "Grand Plan"]],
     WSTATE: { working: ["c-ok", "spark", "Working"], idle: ["c-trib", "moon", "Idle"], lost: ["c-risky", "alert", "Lost"] },
     esc,
     mono: (s) => '<span class="mono">' + esc(s) + "</span>",
@@ -332,14 +332,14 @@ test("AC4: god.stats mock removed from index.html, live surface registered, zero
   }
 });
 
-test("AC4: R.stats pure query supports 10 God View timeline presets, raft refusal, raft member-ticket scoping, 3-kind rework, list-price labels, SVG chart, and XSS escaping", () => {
+test("AC4: R.stats pure query supports 10 Grand Plan timeline presets, raft refusal, raft member-ticket scoping, 3-kind rework, list-price labels, SVG chart, and XSS escaping", () => {
   const { box } = makeSandbox({ protocol: "file:" });
   const R = box.LiveApp.make({ esc: box.esc, mono: box.mono, ic: box.ic, WSTATE: box.WSTATE, fmtDur: box.fmtDur, ptTime: box.ptTime, pl: box.pl, now: () => 1765000000000 });
   assert.ok(R.stats && typeof R.stats.query === "function" && typeof R.stats.view === "function", "R.stats must expose query and view");
 
-  // All 10 God View Done Timeline presets supported.
+  // All 10 Grand Plan Done Timeline presets supported.
   for (const preset of DONE_TIMELINE_PRESETS) {
-    assert.ok(R.stats.RANGES.some((r) => r === preset || r.id === preset), `R.stats.RANGES must include God View preset ${preset}`);
+    assert.ok(R.stats.RANGES.some((r) => r === preset || r.id === preset), `R.stats.RANGES must include Grand Plan preset ${preset}`);
   }
 
   // Raft slice & measure explicitly refused.

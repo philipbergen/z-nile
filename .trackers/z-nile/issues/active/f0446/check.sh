@@ -25,7 +25,7 @@ check "AC2: Native Go spend/record/stats measures, 22-col (col-12 work_profile)+
   run_go_ac stats_measures_and_rework_test.go
 check "AC3: Native Go live emit telemetry, GET /api/stats, same-origin POST /api/stats/views, CLI saved views, and SSE live updates" \
   run_go_ac stats_web_and_live_test.go
-check "AC4: God View slide-in god.stats live pane (live.js, mock deleted from index.html), 10 timeline presets, raft member-ticket scoping, SVG charts, saved views, WCAG AA, and zero storage" \
+check "AC4: Grand Plan slide-in god.stats live pane (live.js, mock deleted from index.html), 10 timeline presets, raft member-ticket scoping, SVG charts, saved views, WCAG AA, and zero storage" \
   env ZN_APP_DIR="$PWD/app" node --test "$A/stats-explorer-ui.test.mjs"
 check "AC5: zz-rules and zz-stats documentation, zero .luau/.spec.luau files in acceptance/, and Go watch-file coverage" \
   bash -c '

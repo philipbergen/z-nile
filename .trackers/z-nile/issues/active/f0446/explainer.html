@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="zn-contract" content="17716305ebe62810d4c5f8175d208d6a4654eec57aa307a6be58db03750cf18d">
-<title>f0446: Stats explorer (God View On-Screen Stats Pane)</title>
+<title>f0446: Stats explorer (Grand Plan On-Screen Stats Pane)</title>
 <style>
   :root {
     --bg: #f8f7f4;
@@ -132,12 +132,12 @@
   <header class="hero">
     <div class="eyebrow">
       <span class="pill accent">f0446</span>
-      <span class="pill ok">native Go + God View god.stats</span>
+      <span class="pill ok">native Go + Grand Plan god.stats</span>
       <span class="pill teal">tributary: ui</span>
       <span class="pill">contract 17716305ebe6</span>
     </div>
     <h1>f0446: Stats explorer</h1>
-    <p class="lead">Replaces the fixed <code>./zn metrics</code> snapshot and the mocked God View <code>god.stats</code> pane with a pure Go stats engine, extended 22-column spend telemetry (preserving <code>c0433</code>'s column-12 <code>work_profile</code>), live daemon endpoints (<code>GET /api/stats</code> and same-origin <code>POST /api/stats/views</code>), and an interactive slide-in On-Screen Stats Pane scoped to the selected ticket, raft member tickets, or active river filters.</p>
+    <p class="lead">Replaces the fixed <code>./zn metrics</code> snapshot and the mocked Grand Plan <code>god.stats</code> pane with a pure Go stats engine, extended 22-column spend telemetry (preserving <code>c0433</code>'s column-12 <code>work_profile</code>), live daemon endpoints (<code>GET /api/stats</code> and same-origin <code>POST /api/stats/views</code>), and an interactive slide-in On-Screen Stats Pane scoped to the selected ticket, raft member tickets, or active river filters.</p>
     <nav class="toc">
       <a href="#idea">The idea</a>
       <a href="#before">Before</a>
@@ -152,15 +152,15 @@
       <h2>The idea</h2>
       <span class="sec-note">plain-English summary</span>
     </div>
-    <p style="margin:0">Every recorded step forward now captures list-price dollars reported by the AI CLI itself (never estimated from a price table), input/output/cached tokens, AI/wall/gate seconds, lines added/removed/changed, ticket/review/finding/guess/send-back/gate-run/landing counts, <code>skills_sha</code>, <code>work_profile</code>, and first-pass vs 3-kind rework (<code>review-finding</code>, <code>send-back</code>, and causal <code>defect</code>). One pure Go stats package powers both <code>./zn stats</code> and God View's live slide-in <code>god.stats</code> pane with saved views and SSE auto-refresh.</p>
+    <p style="margin:0">Every recorded step forward now captures list-price dollars reported by the AI CLI itself (never estimated from a price table), input/output/cached tokens, AI/wall/gate seconds, lines added/removed/changed, ticket/review/finding/guess/send-back/gate-run/landing counts, <code>skills_sha</code>, <code>work_profile</code>, and first-pass vs 3-kind rework (<code>review-finding</code>, <code>send-back</code>, and causal <code>defect</code>). One pure Go stats package powers both <code>./zn stats</code> and Grand Plan's live slide-in <code>god.stats</code> pane with saved views and SSE auto-refresh.</p>
     <div class="idea-grid">
       <div class="callout ok">
         <strong>Outcome</strong>
-        <p>Slice 29 measures by 13 dimensions and 11 denominators (including <code>cache_hit_pct</code>, <code>cost_per_landed_line</code>, lifecycle/wait times, 1st-round findings, and unchanged guesses) across all 10 God View Done Timeline presets plus custom date ranges, updating live without page reload.</p>
+        <p>Slice 29 measures by 13 dimensions and 11 denominators (including <code>cache_hit_pct</code>, <code>cost_per_landed_line</code>, lifecycle/wait times, 1st-round findings, and unchanged guesses) across all 10 Grand Plan Done Timeline presets plus custom date ranges, updating live without page reload.</p>
       </div>
       <div class="callout teal">
         <strong>Boundary</strong>
-        <p>Rafts are never a measure or a slice (2026-11-21 ruling). Selecting a raft in God View scopes strictly to its member tickets. Dollars are list price claimed by the CLI only, with zero custom price tables and zero web storage.</p>
+        <p>Rafts are never a measure or a slice (2026-11-21 ruling). Selecting a raft in Grand Plan scopes strictly to its member tickets. Dollars are list price claimed by the CLI only, with zero custom price tables and zero web storage.</p>
       </div>
     </div>
   </section>
@@ -183,7 +183,7 @@
           <text x="230" y="149" text-anchor="middle" font-size="11" fill="var(--text-2)">estimated random dollars, no charts or SSE</text>
         </svg>
       </div>
-      <p class="caption">Today's tooling records only 12/13 spend columns, reports fixed metrics with defects as the sole rework signal, and shows a mocked <code>god.stats</code> block inside God View.</p>
+      <p class="caption">Today's tooling records only 12/13 spend columns, reports fixed metrics with defects as the sole rework signal, and shows a mocked <code>god.stats</code> block inside Grand Plan.</p>
     </section>
 
     <section id="changes" class="card">
@@ -240,7 +240,7 @@
           </ul>
         </div>
         <div class="mod-group">
-          <div class="mod-group-head"><span>God View UI</span><span class="cnt">2</span></div>
+          <div class="mod-group-head"><span>Grand Plan UI</span><span class="cnt">2</span></div>
           <ul class="mod-list">
             <li><code class="path">z-nile/app/index.html</code><span class="desc">Delete &lt;script data-mock="god.stats"&gt; (keep SURFACES row).</span></li>
             <li><code class="path">z-nile/app/live.js</code><span class="desc">Live god.stats part, R.stats, STATS_RULES/CSS, SVG charts, saved views, SSE refresh.</span></li>
@@ -249,7 +249,7 @@
         <div class="mod-group">
           <div class="mod-group-head"><span>Tooling tests, watches &amp; docs</span><span class="cnt">7</span></div>
           <ul class="mod-list">
-            <li><code class="path">z-nile/tests/tooling/app-live.node.js</code><span class="desc">Align live God View and stats assertions.</span></li>
+            <li><code class="path">z-nile/tests/tooling/app-live.node.js</code><span class="desc">Align live Grand Plan and stats assertions.</span></li>
             <li><code class="path">z-nile/tests/tooling/app-links.node.js</code><span class="desc">Permit reviewed /api/stats/views route if checked.</span></li>
             <li><code class="path">z-nile/tests/tooling/live-cli.watch.txt</code><span class="desc">Watch new non-test Go source files.</span></li>
             <li><code class="path">z-nile/tests/tooling/live-autostart.watch.txt</code><span class="desc">Watch new non-test Go source files.</span></li>
@@ -282,7 +282,7 @@
           <line x1="378" y1="80" x2="330" y2="108" stroke="var(--teal-fg)" stroke-width="2"/>
         </svg>
       </div>
-      <p class="caption">One pure Go engine feeds both <code>./zn stats</code> and <code>znlive</code>'s <code>/api/stats</code> routes, driving the live <code>god.stats</code> pane inside God View with atomic saved views and SSE redraws.</p>
+      <p class="caption">One pure Go engine feeds both <code>./zn stats</code> and <code>znlive</code>'s <code>/api/stats</code> routes, driving the live <code>god.stats</code> pane inside Grand Plan with atomic saved views and SSE redraws.</p>
     </section>
   </div>
 
@@ -304,7 +304,7 @@
       <div class="choice">
         <h3>Raft selection scopes to member tickets (G5)</h3>
         <div class="tag-row">Decision · harmonizes 2026-11-21 &amp; 2026-12-15 rulings</div>
-        <ul class="pros"><li>Honors God View raft clicking (<code>data-stats-scope="item:RNNNN"</code>) while refusing rafts as any measure or slice.</li></ul>
+        <ul class="pros"><li>Honors Grand Plan raft clicking (<code>data-stats-scope="item:RNNNN"</code>) while refusing rafts as any measure or slice.</li></ul>
         <ul class="cons"><li>Empty rafts display zero member ticket steps.</li></ul>
       </div>
       <div class="choice">

@@ -4,7 +4,7 @@
 - Trigger: guess
 - Choice: Scope raft selection in god.stats to its member tickets ([cfd]NNNN) while preserving data-stats-scope=item:RNNNN and keeping rafts refused as measures/slices
 - Alternatives: Exclude rafts from god.stats selection entirely; or expose raft as a slice
-- Pros: Satisfies both the 2026-12-15 God View scope decision and f0630/godview.test.mjs without breaking the 2026-11-21 raft ruling
+- Pros: Satisfies both the 2026-12-15 Grand Plan scope decision and f0630/godview.test.mjs without breaking the 2026-11-21 raft ruling
 - Cons: Selecting an empty raft with no member ticket steps displays zero steps
 - Ref: G5
 
