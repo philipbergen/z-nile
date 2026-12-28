@@ -3,8 +3,8 @@
 -- ContinueProductId), fail-closed validation (including > 2^53-1, non-digits, API key redaction),
 -- Live.deploy & Live.runtime drivers (build-all-first, tmp cleanup, GITHUB_OUTPUT, runtime dir selection),
 -- and Beta staying in test mode.
-local Beta = require("@scripts/lib/beta")
-local Live = require("@scripts/lib/live")
+local Beta = require("@pickman_scripts/lib/beta")
+local Live = require("@pickman_scripts/lib/live")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
